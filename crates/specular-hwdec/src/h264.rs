@@ -803,6 +803,11 @@ pub struct H264Job<'a> {
     pub iq: IqMatrixH264,
     pub slices: Vec<(SliceParamH264, &'a [u8])>,
     pub slot: usize,
+    /// A leading picture of the recovery point decoding started at: never shown, and only
+    /// decodable with the stand-in references of `slices`. DXVA's short slice format leaves
+    /// the reference lists to the driver, so D3D12 can't pass those on and skips the picture.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub leading: bool,
 }
 
 /// The pictures of one sample.
@@ -1395,6 +1400,7 @@ impl H264Stream {
             iq,
             slices,
             slot,
+            leading: leading.is_some(),
         };
         // A leading picture is decoded for the DPB only.
         Ok(Some((

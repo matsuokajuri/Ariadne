@@ -16,8 +16,8 @@ use windows::Win32::Media::MediaFoundation::{
 
 use super::dxva::{self, Blob};
 use super::{
-    ALIGN_H, ALIGN_W, Engine, Mode, Scratch, Textures, copy_out, decode_frame, map_planes,
-    open_adapter, probe_profile, texture_desc,
+    ALIGN_H, ALIGN_W, Engine, Mode, Scratch, Textures, copy_out, decode_frame, hevc_size,
+    map_planes, open_adapter, probe_profile, texture_desc,
 };
 use crate::Error;
 use crate::h264::H264Stream;
@@ -71,6 +71,8 @@ impl D3dVideo {
                     main10: main10.is_some(),
                 };
                 let st = HevcStream::new(config, lim).map_err(reject)?;
+                let (w, h) = st.coded;
+                hevc_size(w, h)?;
                 if st.bit_depth > 8 {
                     let (m10, _, _) = main10
                         .ok_or_else(|| Error::Unsupported("no HEVC Main 10 decoder".into()))?;
@@ -225,7 +227,11 @@ impl D3dVideo {
             Stream::H264(st) => {
                 let acc = st.prepare(sample, ids).map_err(reject)?;
                 let mut last = Ok(0);
-                for job in &acc.jobs {
+                // Leading pictures of an open GOP decoding started at are never shown, and what
+                // follows the recovery point does not refer to them. Their own references are
+                // missing: the driver would build its lists from surfaces never decoded, and
+                // the pictures after them came out damaged now and then (NVIDIA).
+                for job in acc.jobs.iter().filter(|j| !j.leading) {
                     if let Err(e) =
                         crate::gate::h264(&job.pic, Some(&job.iq), &job.slices, ids, size)
                     {

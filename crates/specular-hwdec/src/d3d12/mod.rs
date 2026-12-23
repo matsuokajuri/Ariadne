@@ -94,6 +94,10 @@ pub(super) const ALIGN_W: u32 = 16;
 pub(super) const ALIGN_H: u32 = 32;
 /// The bitstream upload buffer's first size (grown when a picture needs more).
 const BITSTREAM_START: u64 = 1 << 20;
+/// The smallest width and height of HEVC pictures NVIDIA decodes. Its driver reports smaller
+/// ones as supported, but decoding one removes the device, and with it every other D3D12
+/// device of the process on this GPU.
+const MIN_HEVC: u32 = 144;
 /// How long an engine waits for the GPU before releasing its resources, and for a slot to be
 /// reused.
 const RELEASE_WAIT: Duration = Duration::from_secs(2);
@@ -265,6 +269,16 @@ pub(super) fn probe_profile(
     ))
 }
 
+/// Refuses HEVC pictures of a coded size too small for the hardware (see [`MIN_HEVC`]).
+pub(super) fn hevc_size(w: u32, h: u32) -> Result<(), Error> {
+    if w.min(h) < MIN_HEVC {
+        return Err(Error::Unsupported(format!(
+            "{w}×{h} HEVC: too small to decode in hardware"
+        )));
+    }
+    Ok(())
+}
+
 /// The first non-software adapter, high-performance ones first, whose D3D12 device has a video
 /// decoder: the device, its video interface and the adapter's name.
 pub(super) fn open_adapter() -> Result<(ID3D12Device, ID3D12VideoDevice, String), String> {
@@ -342,6 +356,7 @@ impl Device {
             return Ok(());
         }
         hw.pool = None;
+        hevc_size(w, h)?;
         let mode = if ten_bit {
             hw.main10
                 .ok_or_else(|| Error::Unsupported("no HEVC Main 10 decoder".into()))?
@@ -1374,6 +1389,13 @@ mod tests {
 
     /// What this machine's D3D12 decoder says about each profile (`--nocapture` shows it;
     /// nothing is asserted: a machine without a decoder passes).
+    #[test]
+    fn small_hevc_is_refused() {
+        assert!(hevc_size(144, 144).is_ok());
+        assert!(hevc_size(160, 120).is_err());
+        assert!(hevc_size(136, 240).is_err());
+    }
+
     #[test]
     fn probe_report() {
         let (device, caps) = match Device::open() {
