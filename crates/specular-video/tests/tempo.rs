@@ -361,8 +361,10 @@ fn clock_follows_what_is_heard_at_1_5x() {
         worst * 1000.0
     );
     assert!(onsets >= 85, "{onsets} bursts heard");
+    // A hop's middle is on the clock: its ends are half a hop of (speed − 1) off it, and the
+    // segment it takes up to the search distance (±15 ms). Under 45 ms nobody sees it.
     assert!(
-        worst < 0.020,
+        worst < 0.030,
         "clock {:.1} ms off what is heard",
         worst * 1000.0
     );
