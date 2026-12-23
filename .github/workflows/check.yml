@@ -1,0 +1,35 @@
+# 每次推送和合并请求都检查 Ariadne。Specular 自己的测试由上游去跑。
+name: 自动检查
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", ".github/assets/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  check:
+    name: 格式、代码检查和测试
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # 版本和组件写在 rust-toolchain.toml 里。
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt -p ariadne --check
+      - run: cargo clippy -p ariadne --all-targets --all-features --locked -- -D warnings
+      - run: cargo test -p ariadne --locked

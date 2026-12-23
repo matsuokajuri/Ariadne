@@ -1,28 +1,9 @@
-# Security policy
+# 安全问题 / Security
 
-Specular opens files from anywhere, so parser bugs matter to us. Thank you for reporting them
-responsibly.
+Ariadne 会打开来路不明的文件，所以解析文件时的漏洞很重要。发现了请不要公开提 issue，用 [GitHub 的私密报告](https://github.com/matsuokajuri/Ariadne/security/advisories/new)告诉我。
 
-## Reporting a vulnerability
+解码库来自 [Specular](https://github.com/amazynk/specular)。如果同一个文件在 Specular 里也会出事，请同时按[它的说明](https://github.com/amazynk/specular/security/policy)报告给他们。
 
-Please **do not open a public issue**. Report it privately through
-[GitHub's private vulnerability reporting](https://github.com/amazynk/specular/security/advisories/new),
-or by email to [help@amazynk.com](mailto:help@amazynk.com) if you can't use GitHub.
+---
 
-Include the version, your OS, what an attacker could achieve, and a file or steps that reproduce
-it. We will acknowledge the report within a few days, keep you updated while we fix it, and credit
-you in the advisory unless you prefer otherwise.
-
-## Scope
-
-In scope: memory-safety bugs, sandbox escapes from the decode host, crashes or hangs from crafted
-files, path traversal when extracting archives, and anything that makes Specular send data over the
-network without the user asking.
-
-Out of scope: problems that need an attacker who can already change your settings or binaries, and
-bugs in libraries you install yourself (ODA File Converter, OpenCASCADE, libCZI, vendor SDKs);
-please report those to their authors.
-
-## Supported versions
-
-Until 1.0, only the latest release gets security fixes.
+Please report vulnerabilities through [GitHub's private reporting](https://github.com/matsuokajuri/Ariadne/security/advisories/new), not in a public issue. The decoders come from Specular: if the same file also causes trouble there, please [report it to them](https://github.com/amazynk/specular/security/policy) as well.

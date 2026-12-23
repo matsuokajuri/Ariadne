@@ -1,68 +1,35 @@
-# Contributing to Specular
+# 参与开发
 
-Thanks for helping. Bug reports, sample files, translations and pull requests are all welcome.
+有问题、有想法、发现放不了的文件，都请[提一个 issue](https://github.com/matsuokajuri/Ariadne/issues)。安全问题不要公开提，见 [SECURITY.md](SECURITY.md)。
 
-- **Questions and ideas:** [GitHub Discussions](https://github.com/amazynk/specular/discussions)
-- **Chat:** [Discord](https://amazynk.com/discord/?source=specular)
-- **Bugs and format requests:** [issues](https://github.com/amazynk/specular/issues/new/choose)
-- **Security problems:** privately, as described in [SECURITY.md](SECURITY.md), never in a public
-  issue
+## 反馈问题时请写上
 
-## Ways to help
+- 做了什么、看到了什么、本来以为会怎样；
+- Windows 版本和显卡型号；
+- 是哪种文件。能附上文件或一小段最好，但请先确认可以公开。
 
-- **Files that don't open, or open wrong.** These are the most useful reports. Attach the file, or
-  a small one that fails the same way, if you're allowed to share it.
-- **Translations.** Specular speaks 19 languages, and some of them were machine-drafted. Native
-  speakers reviewing a language help a lot. The catalogues are in `crates/specular-i18n/i18n/`,
-  and each language has a glossary in [docs/i18n-glossary](docs/i18n-glossary).
-- **Formats.** Each format has its own crate under `crates/formats/`. [HACKING.md](HACKING.md)
-  explains how to add one.
-- **Platforms.** Testing on hardware we don't have, such as particular GPUs, HDR displays,
-  cameras for tethering, pen tablets and screen readers.
+解码方面的问题，先用原版 [Specular](https://github.com/amazynk/specular) 打开同一个文件试试。如果它也不行，那是解码库的问题，两边都需要知道，请在 issue 里写明。
 
-## Reporting a bug
+## 改代码
 
-Open an [issue](https://github.com/amazynk/specular/issues/new/choose) with:
+怎么编译见 [README](README.md#自己编译)。界面和操作都在 `app/ariadne`：
 
-- your OS and version, your GPU, and the Specular version (shown in the About window);
-- what you did, what you expected and what happened;
-- the file that fails, when you can share it. **Save diagnostics bundle…** (in the command palette
-  or the About window) writes a zip you can attach. It lists everything it contains first, never
-  includes images, passwords or server addresses, and can replace your file names.
+| 位置 | 内容 |
+|---|---|
+| `ui/*.slint` | 界面：窗口、各个页面、按钮和颜色 |
+| `src/input.rs` | 所有按键和滚轮的意思。只在这里决定，别处不判断按键 |
+| `src/app.rs` | 打开文件、切换页面、连接界面和播放 |
+| `src/playing.rs`、`src/sound.rs` | 播放、暂停、快进和声音 |
+| `src/roll.rs`、`src/lyrics.rs`、`src/subs.rs` | MIDI 卷帘、歌词、字幕 |
 
-## Pull requests
+提交之前请跑一遍，自动检查跑的也是这些：
 
-- For anything larger than a fix, open a discussion or an issue first, so we can agree on the
-  approach before you spend time on it.
-- Keep each pull request to one change, and say why it is needed.
-- Add or update tests with the change. Decoders get a small fixture that exercises them.
-- `cargo fmt`, `cargo clippy` and the tests should pass. CI runs them on Linux, Windows and macOS.
-- If the UI changed on purpose, re-bless the screenshot goldens (see [HACKING.md](HACKING.md)) and
-  include the new PNGs.
-- User-visible text goes in `crates/specular-i18n/i18n/en/*.ftl`. Other languages may lag behind.
+```powershell
+cargo fmt -p ariadne --check
+cargo clippy -p ariadne --all-targets --all-features -- -D warnings
+cargo test -p ariadne
+```
 
-Building, testing, the repository layout and how a file opens are covered in
-[HACKING.md](HACKING.md).
+新加的 `unsafe` 要写清楚为什么安全，并登记到 [UNSAFE.md](UNSAFE.md)。`crates/` 里大多是 Specular 的代码，尽量少改，这样以后好合并它的更新。
 
-## Rules the code follows
-
-The full set is in [docs/DESIGN.md](docs/DESIGN.md). The ones reviewers check most:
-
-- **No `unsafe` without a reason.** `unsafe_code` is denied workspace-wide. An exception needs
-  `#[allow(unsafe_code)]` on the smallest item, a `// SAFETY:` comment and an entry in
-  [UNSAFE.md](UNSAFE.md).
-- **Dependencies must be permissively licensed.** No GPL or AGPL, and no statically linked LGPL.
-  `deny.toml` holds the allow list, and `cargo-deny` enforces it.
-- **Untrusted C and C++ decoders run in the sandboxed decode host** (`specular-decode-host`), never
-  in the viewer process.
-- **Never look at the code of GPL-licensed viewers or editors** while writing an equivalent
-  feature. Work from specifications, papers and observed behaviour.
-- **No network access without the user asking for it.** Specular collects no telemetry.
-
-## Licence
-
-Specular is licensed under the [MIT License](LICENSE). Unless you say otherwise, any contribution
-you submit for inclusion in Specular is licensed the same way, without any additional terms or
-conditions.
-
-Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+你的贡献同样按 [MIT 许可证](LICENSE)发布。
