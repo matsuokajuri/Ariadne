@@ -1,0 +1,670 @@
+// 主窗口：上面标题栏，中间画面，下面控制栏。
+// 控件位置固定、始终可见，不会随内容换地方；只有全屏时才收起，动一下鼠标就回来。
+
+import { ListView, Palette } from "std-widgets.slint";
+import { P, Icons, Icon, Mark, Label, IconButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuLine, Hint } from "parts.slint";
+import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome } from "pages.slint";
+
+export { Track, Lyric, Caption, Picture, Piece, P }
+
+// 琴键上的音名和它的高度
+export struct KeyName {
+    name: string,
+    y: length,
+}
+
+export struct Choice {
+    text: string,
+    note: string,
+    on: bool,
+}
+
+export component AppWindow inherits Window {
+    title: root.name == "" ? "Ariadne" : root.name;
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 720px;
+    min-height: 420px;
+    no-frame: true;
+    resize-border-width: root.full || root.fills-screen ? 0px : 5px;
+    background: root.full ? black : P.base;
+    // 不指定的话，系统会给日文字体，“图”“频”“进”等简体字显示成方框。
+    default-font-family: "Microsoft YaHei UI";
+
+    // 内容
+    in property <string> name;
+    // 类型、尺寸、大小
+    in property <string> note;
+    in property <string> place;
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <bool> backdrop;
+    in property <length> pic-x;
+    in property <length> pic-y;
+    in property <length> pic-w;
+    in property <length> pic-h;
+    in property <string> message;
+    in property <string> toast;
+    // 提示后面跟着的按钮，按下就是 act("restart")
+    in property <string> toast-button;
+    // 0 空，1 图片，2 文档，3 音视频
+    in property <int> kind;
+    in property <bool> can-play;
+    in property <bool> playing;
+    in property <bool> has-files;
+    in property <float> progress;
+    in property <string> time-now;
+    in property <string> time-total;
+    in property <string> time-hover;
+    in property <string> pages;
+    in property <string> zoom;
+    in property <float> volume;
+    in property <bool> muted;
+    in property <bool> full;
+    in property <bool> fills-screen;
+    // 全屏时控件是否收起
+    in property <bool> idle;
+
+    in property <string> speed: "1×";
+    in property <[Choice]> speeds;
+    in property <[Choice]> subs;
+    in property <bool> subs-on;
+    in property <[Choice]> voices;
+    in property <[Caption]> caps-bottom;
+    in property <[Caption]> caps-top;
+    in property <[Caption]> caps-free;
+    in property <[Picture]> cap-pictures;
+
+    // 音视频里再分：0 有画面，1 音乐页，2 钢琴卷帘
+    in property <int> page;
+    in property <string> song-title;
+    in property <string> song-artist;
+    in property <string> song-album;
+    in property <image> cover;
+    in property <image> haze;
+    in property <float> cover-aspect: 1;
+    in property <[Lyric]> lyrics;
+    // 正唱第几句；-1 是还没开口
+    in property <int> lyric-at: -1;
+    in property <bool> lyrics-timed;
+    in property <image> roll;
+    in property <[KeyName]> key-names;
+    in property <bool> song-list;
+    in property <[Track]> tracks;
+    in property <int> track-at;
+
+    // 显示内容的区域（窗口里不被标题栏和控制栏盖住；全屏时铺满）
+    out property <length> area-w: stage.width;
+    out property <length> area-h: stage.height;
+    // 曲目列表在右边；窗口太窄或者全屏时收起，把地方让给内容
+    property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width >= 900px;
+    out property <length> page-w: stage.width - (root.list-shown ? 316px : 0px);
+    // 有歌词时封面让出一半地方
+    out property <length> cover-side: max(96px, min(420px, min(root.lyrics.length > 0 ? root.page-w * 0.44 - 48px : root.page-w - 96px, stage.height - 200px)));
+
+    callback act(string);
+    callback key(string, bool, bool) -> bool;
+    callback wheel(length, length, length, length, bool) -> bool;
+    callback drag(length, length);
+    callback release();
+    callback play-track(int);
+    callback click();
+    callback double-click();
+    callback resized();
+    callback hover-time(float);
+    callback scrub(float);
+    callback seek(float);
+    callback set-volume(float);
+    callback pick-speed(int);
+    // -1 是关闭
+    callback pick-sub(int);
+    callback pick-voice(int);
+    callback pick-lyric(int);
+    callback wake();
+
+    // 全屏时鼠标不停的话控件留着；菜单开着也留着
+    property <bool> bar-shown: !root.full || !root.idle || root.menu != 0;
+    // 0 没有菜单，1 倍速，2 字幕，3 音轨
+    in-out property <int> menu;
+    property <length> menu-middle;
+    // 不重要的小字；盖在画面上时要亮一些才看得清
+    property <color> faint: root.full ? P.ink : P.ink3;
+    // 视频在放：后面一律是黑的
+    property <bool> movie: root.kind == 3 && root.page == 0;
+
+    public function use-light(on: bool) {
+        Palette.color-scheme = on ? ColorScheme.light : ColorScheme.dark;
+    }
+    // 让正在放的那一行露出来
+    public function reveal-track() { list.reveal(); }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (root.menu != 0 && e.text == Key.Escape) {
+                root.menu = 0;
+                return accept;
+            }
+            root.key(e.text, e.modifiers.control, e.modifiers.alt) ? accept : reject
+        }
+    }
+    forward-focus: keys;
+    init => { P.window-width = root.width; }
+    changed page-w => { root.resized(); }
+    changed width => { P.window-width = root.width; root.menu = 0; }
+    changed full => { P.over-picture = root.full; root.menu = 0; }
+    changed kind => { root.menu = 0; }
+
+    stage := Rectangle {
+        x: 0;
+        y: root.full ? 0px : title-bar.height;
+        width: root.width;
+        height: root.full ? root.height : root.height - title-bar.height - bar.height;
+        clip: true;
+        background: root.full || root.movie ? black : P.ground;
+        changed width => { root.resized(); }
+        changed height => { root.resized(); }
+
+        if root.backdrop && root.has-picture: Rectangle {
+            x: root.pic-x;
+            y: root.pic-y;
+            width: root.pic-w;
+            height: root.pic-h;
+            background: #f2f2f2;
+        }
+        if root.has-picture: Image {
+            x: root.pic-x;
+            y: root.pic-y;
+            width: root.pic-w;
+            height: root.pic-h;
+            source: root.picture;
+            image-fit: fill;
+            image-rendering: smooth;
+        }
+
+        if root.page == 2: Image {
+            x: 0;
+            y: 0;
+            width: root.page-w;
+            height: stage.height;
+            source: root.roll;
+            image-fit: fill;
+        }
+        if root.page == 2: Rectangle {
+            for k in root.key-names: Text {
+                x: 34px;
+                y: k.y - self.height / 2;
+                width: 18px;
+                text: k.name;
+                font-size: 9px;
+                color: #3a3e43;
+                horizontal-alignment: right;
+            }
+        }
+
+        hand := TouchArea {
+            property <length> last-x;
+            property <length> last-y;
+            property <length> travelled;
+            mouse-cursor: root.full && !root.bar-shown ? none : default;
+            moved => {
+                self.travelled += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                root.drag(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+                self.last-x = self.mouse-x;
+                self.last-y = self.mouse-y;
+            }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    self.last-x = self.mouse-x;
+                    self.last-y = self.mouse-y;
+                    self.travelled = 0px;
+                }
+                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.release(); }
+            }
+            // 拖动图片松手不算点击
+            clicked => { if (self.travelled < 5px) { root.click(); } }
+            double-clicked => { root.double-click(); }
+            scroll-event(e) => {
+                root.wheel(e.delta-x, e.delta-y, self.mouse-x, self.mouse-y, e.modifiers.control) ? accept : reject
+            }
+        }
+
+        // 在拖动区上面：歌词要能点、能滚。别处没有自己的触摸区，照样落到下面
+        if root.page == 1: Song {
+            x: 0;
+            width: stage.width;
+            height: stage.height;
+            haze: root.haze;
+            cover: root.cover;
+            side: root.cover-side;
+            aspect: root.cover-aspect;
+            name: root.song-title;
+            artist: root.song-artist;
+            album: root.song-album;
+            room: root.page-w;
+            lyrics: root.lyrics;
+            lyric-at: root.lyric-at;
+            lyrics-timed: root.lyrics-timed;
+            pick-lyric(i) => { root.pick-lyric(i); }
+        }
+
+        // 全屏时控件后面的渐暗，亮画面上也看得清；在字幕下面，不把字幕压暗
+        if root.full: Rectangle {
+            y: 0;
+            height: 96px;
+            visible: root.bar-shown;
+            background: @linear-gradient(180deg, #000000b0 0%, #00000000 100%);
+        }
+        if root.full: Rectangle {
+            y: root.height - self.height;
+            height: bar.height + 64px;
+            visible: root.bar-shown;
+            background: @linear-gradient(0deg, #000000d8 0%, #00000098 55%, #00000000 100%);
+        }
+
+        // 字幕按画面露在外面的部分排，放大了也看得见
+        if root.movie && root.has-picture: Captions {
+            x: max(0px, root.pic-x);
+            y: max(0px, root.pic-y);
+            width: min(stage.width, root.pic-x + root.pic-w) - self.x;
+            height: min(stage.height, root.pic-y + root.pic-h) - self.y;
+            covered: root.full && root.bar-shown ? max(0px, self.y + self.height - (stage.height - bar.height - 8px)) : 0px;
+            bottom: root.caps-bottom;
+            top: root.caps-top;
+            free: root.caps-free;
+            pictures: root.cap-pictures;
+        }
+
+        list := TrackList {
+            x: root.width - 308px;
+            y: 8px;
+            width: 300px;
+            height: stage.height - 16px;
+            visible: root.list-shown;
+            tracks: root.tracks;
+            at: root.track-at;
+            play(i) => { root.play-track(i); }
+        }
+
+        if root.kind == 0 && root.message == "": Welcome { open => { root.act("open"); } }
+        if root.message != "": VerticalLayout {
+            x: 0;
+            width: root.page-w;
+            alignment: center;
+            padding: 40px;
+            Label { text: root.message; wrap: word-wrap; font-size: 15px; horizontal-alignment: center; color: P.ink2; }
+        }
+    }
+
+    // 刚做了什么：音量、跳转、缩放
+    pill := Rectangle {
+        property <string> last;
+        property <string> now: root.toast;
+        changed now => { if (self.now != "") { self.last = self.now; } }
+        y: stage.y + 20px;
+        width: toast-row.preferred-width;
+        height: 36px;
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        opacity: root.toast != "" ? 1 : 0;
+        visible: self.opacity > 0;
+        animate opacity { duration: P.quick; easing: ease-out; }
+        toast-row := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: root.toast-button == "" ? 16px : 4px;
+            spacing: 12px;
+            Label { text: pill.last; }
+            if root.toast-button != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: again.preferred-width + 20px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: again-ta.pressed ? P.press : P.hover;
+                    again := Label { text: root.toast-button; color: P.accent; }
+                    again-ta := TouchArea { clicked => { root.act("restart"); } }
+                }
+            }
+        }
+    }
+
+    // 菜单开着时，点别处就是关掉它，不会点到画面
+    if root.menu != 0: TouchArea { clicked => { root.menu = 0; } }
+
+    title-bar := Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 44px;
+        visible: root.bar-shown;
+        WindowMoveArea {
+            enabled: !root.full;
+            TouchArea {
+                double-clicked => { if (!root.full) { root.act("maximize"); } }
+            }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 200px;
+                spacing: 10px;
+                if root.kind == 0: VerticalLayout {
+                    alignment: center;
+                    Mark { }
+                }
+                if root.kind != 0: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        ink: P.ink2;
+                        commands: root.kind == 1 ? Icons.picture : root.kind == 2 ? Icons.document
+                            : root.page == 1 ? Icons.note : root.page == 2 ? Icons.keys : Icons.movie;
+                    }
+                }
+                Label { text: root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
+                if root.note != "": Label { text: root.note; font-size: 12px; color: root.faint; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+        HorizontalLayout {
+            x: parent.width - self.width;
+            width: self.preferred-width;
+            VerticalLayout {
+                alignment: center;
+                padding-right: root.full ? 10px : 6px;
+                IconButton {
+                    tip: "打开文件";
+                    keys: "Ctrl+O";
+                    below: true;
+                    side: 32px;
+                    icon-size: 18px;
+                    icon: Icons.folder;
+                    clicked => { root.act("open"); }
+                }
+            }
+            if !root.full: CaptionButton { label: "最小化"; icon: "M0 5h10"; clicked => { root.act("minimize"); } }
+            if !root.full: CaptionButton {
+                label: root.fills-screen ? "还原" : "最大化";
+                icon: root.fills-screen
+                    ? "M.5 2.500h7v7h-7zM2.500 2.500v-2h7v7h-2"
+                    : "M.5.5h9v9h-9z";
+                clicked => { root.act("maximize"); }
+            }
+            if !root.full: CaptionButton { label: "关闭"; danger: true; icon: "M.5.5l9 9M9.500.5l-9 9"; clicked => { root.act("close"); } }
+        }
+        if !root.full: Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
+    }
+
+    bar := Rectangle {
+        property <length> buttons-y: self.height - 48px;
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        // 有时间轴的多一排进度；按钮贴着底边，位置不变
+        height: root.kind == 3 ? 88px : 56px;
+        visible: root.bar-shown;
+        // 挡住点击，别穿到画面上
+        TouchArea { }
+        if !root.full: Rectangle { y: 0; height: 1px; background: P.line; }
+
+        if root.kind == 3: HorizontalLayout {
+            x: 0;
+            y: 10px;
+            width: parent.width;
+            height: 28px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            Label { text: root.time-now; font-size: 12px; min-width: 30px; }
+            Slider {
+                horizontal-stretch: 1;
+                label: "进度";
+                enabled: root.can-play;
+                value: root.progress;
+                hover-text: root.time-hover;
+                hovered(f) => { root.hover-time(f); }
+                dragged(f) => { root.scrub(f); }
+                released(f) => { root.seek(f); }
+            }
+            Label { text: root.time-total; font-size: 12px; min-width: 30px; horizontal-alignment: right; color: root.faint; }
+        }
+
+        // 左：在哪儿
+        HorizontalLayout {
+            x: 16px;
+            y: parent.buttons-y;
+            height: 40px;
+            spacing: 14px;
+            alignment: start;
+            if root.kind != 0 || root.message != "": Label { text: root.place; font-size: 12px; color: root.faint; }
+            if root.kind == 2: VerticalLayout {
+                alignment: center;
+                Stepper {
+                    text: root.pages;
+                    can-press: false;
+                    icon-less: Icons.left;
+                    icon-more: Icons.right;
+                    tip-less: "上一页";
+                    keys-less: "←";
+                    tip-more: "下一页";
+                    keys-more: "→";
+                    less => { root.act("page-prev"); }
+                    more => { root.act("page-next"); }
+                }
+            }
+        }
+
+        // 中：换文件和播放。窗口窄时往左让，不和右边的叠在一起
+        HorizontalLayout {
+            x: min((parent.width - self.width) / 2, tools.x - self.width - 12px);
+            y: parent.buttons-y;
+            width: 132px;
+            height: 40px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: "上一个文件";
+                    keys: "PageUp";
+                    enabled: root.has-files;
+                    icon: Icons.prev;
+                    clicked => { root.act("prev"); }
+                }
+            }
+            IconButton {
+                side: 40px;
+                icon-size: 26px;
+                filled: true;
+                tip: root.playing ? "暂停" : "播放";
+                keys: "空格";
+                enabled: root.can-play;
+                icon: root.playing ? Icons.pause : Icons.play;
+                clicked => { root.act("play"); }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: "下一个文件";
+                    keys: "PageDown";
+                    enabled: root.has-files;
+                    icon: Icons.next;
+                    clicked => { root.act("next"); }
+                }
+            }
+        }
+
+        // 右：怎么看、怎么听
+        tools := HorizontalLayout {
+            x: root.width - self.width - 12px;
+            y: parent.buttons-y;
+            width: self.preferred-width;
+            height: 40px;
+            spacing: 4px;
+            if root.kind == 1 || root.kind == 2 || root.page == 2: VerticalLayout {
+                alignment: center;
+                padding-right: 4px;
+                Stepper {
+                    text: root.zoom;
+                    icon-less: Icons.minus;
+                    icon-more: Icons.plus;
+                    tip-less: "缩小";
+                    keys-less: "−";
+                    tip-more: "放大";
+                    keys-more: "+";
+                    tip: "适应窗口 / 原始大小";
+                    keys: "0  1";
+                    less => { root.act("zoom-out"); }
+                    more => { root.act("zoom-in"); }
+                    pressed => { root.act("fit-toggle"); }
+                }
+            }
+            // 不是每个视频都有，放在最左边，出现时别的按钮不挪地方
+            if root.movie && root.voices.length > 1: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: "音轨";
+                    keys: "A";
+                    icon: Icons.voice;
+                    on: root.menu == 3;
+                    clicked => {
+                        root.menu-middle = self.middle;
+                        root.menu = root.menu == 3 ? 0 : 3;
+                    }
+                }
+            }
+            if root.kind == 3: VerticalLayout {
+                alignment: center;
+                speed-button := Rectangle {
+                    property <bool> on: root.menu == 1;
+                    width: 52px;
+                    height: 36px;
+                    border-radius: 8px;
+                    background: speed-ta.pressed ? P.press : speed-ta.has-hover || self.on ? P.hover : transparent;
+                    animate background { duration: P.quick; easing: ease-out; }
+                    accessible-role: button;
+                    accessible-label: "倍速";
+                    accessible-action-default => { speed-ta.clicked(); }
+                    // 不是正常速度时亮起来，免得忘了
+                    Label { text: root.speed; font-weight: 600; color: root.speed == "1×" ? P.ink : P.accent; }
+                    speed-ta := TouchArea {
+                        enabled: root.can-play;
+                        clicked => {
+                            root.menu-middle = speed-button.absolute-position.x + speed-button.width / 2;
+                            root.menu = root.menu == 1 ? 0 : 1;
+                        }
+                    }
+                    Hint {
+                        text: "倍速";
+                        keys: "[  ]";
+                        hover: speed-ta.has-hover && !speed-button.on;
+                        anchor-x: speed-button.absolute-position.x;
+                        anchor-w: speed-button.width;
+                    }
+                }
+            }
+            if root.movie: VerticalLayout {
+                alignment: center;
+                sub-button := IconButton {
+                    tip: "字幕";
+                    keys: "V";
+                    icon: Icons.subtitle;
+                    on: root.menu == 2;
+                    clicked => {
+                        root.menu-middle = self.middle;
+                        root.menu = root.menu == 2 ? 0 : 2;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: root.muted ? "取消静音" : "静音";
+                    keys: "M";
+                    icon: root.muted || root.volume == 0 ? Icons.muted : Icons.sound;
+                    clicked => { root.act("mute"); }
+                }
+            }
+            Slider {
+                width: 84px;
+                label: "音量";
+                value: root.volume;
+                fill: root.muted ? P.ink3 : P.ink;
+                dragged(v) => { root.set-volume(v); }
+            }
+            Rectangle { width: 8px; }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: root.full ? "退出全屏" : "全屏";
+                    keys: "F";
+                    icon: root.full ? Icons.shrink : Icons.expand;
+                    clicked => { root.act("full"); }
+                }
+            }
+        }
+    }
+
+    if root.menu == 1: Menu {
+        middle: root.menu-middle;
+        width: 172px;
+        height: speed-rows.preferred-height;
+        y: bar.y + bar.buttons-y - self.height - 4px;
+        speed-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            for s[i] in root.speeds: MenuRow {
+                text: s.text;
+                keys: s.note;
+                on: s.on;
+                clicked => { root.menu = 0; root.pick-speed(i); }
+            }
+        }
+    }
+    if root.menu == 2: Menu {
+        middle: root.menu-middle;
+        width: 320px;
+        height: sub-rows.preferred-height;
+        y: bar.y + bar.buttons-y - self.height - 4px;
+        sub-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            MenuRow {
+                text: "不显示字幕";
+                keys: "V";
+                on: !root.subs-on;
+                clicked => { root.menu = 0; root.pick-sub(-1); }
+            }
+            if root.subs.length > 0: MenuLine { }
+            if root.subs.length > 0: ListView {
+                height: min(root.subs.length * 32px, max(96px, root.height - 260px));
+                horizontal-scrollbar-policy: always-off;
+                for s[i] in root.subs: MenuRow {
+                    text: s.text;
+                    note: s.note;
+                    on: root.subs-on && s.on;
+                    clicked => { root.menu = 0; root.pick-sub(i); }
+                }
+            }
+            MenuLine { }
+            MenuRow { text: "选择字幕文件…"; clicked => { root.menu = 0; root.act("sub-file"); } }
+        }
+    }
+    if root.menu == 3: Menu {
+        middle: root.menu-middle;
+        width: 320px;
+        height: voice-rows.preferred-height;
+        y: bar.y + bar.buttons-y - self.height - 4px;
+        voice-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            ListView {
+                height: min(root.voices.length * 32px, max(96px, root.height - 220px));
+                horizontal-scrollbar-policy: always-off;
+                for v[i] in root.voices: MenuRow {
+                    text: v.text;
+                    note: v.note;
+                    on: v.on;
+                    clicked => { root.menu = 0; root.pick-voice(i); }
+                }
+            }
+        }
+    }
+}

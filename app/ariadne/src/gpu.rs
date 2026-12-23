@@ -1,0 +1,558 @@
+//! 视频帧在显卡上转色，钢琴卷帘也在显卡上画，得到的贴图直接交给界面，不绕回内存。
+
+use std::num::NonZeroU64;
+
+use slint::wgpu_30::{WGPUConfiguration, wgpu};
+use specular_core::{Orientation, PixelLayout, Raster, RasterPlane, YuvEncoding, YuvMatrix};
+
+use crate::roll::Quad;
+
+/// 找显卡、开设备，只做一次。
+///
+/// 交给 Slint 自动做的话，它会把 Vulkan 和 DX12 都加载并探测两遍，窗口要晚一两秒才出来。
+/// 所以一次只试一种；`WGPU_BACKEND` 可以指定。
+///
+/// `glass`：窗口要能透出后面的云母背景。Windows 上只有 DX12 走 DirectComposition 时画面才能带
+/// 透明，所以先试它；返回的第二项是有没有做到。
+pub fn start(glass: bool) -> Result<(WGPUConfiguration, bool), String> {
+    let order = match wgpu::Backends::from_env() {
+        Some(b) if !b.is_empty() => vec![(b, false)],
+        _ => {
+            let dx = glass.then_some((wgpu::Backends::DX12, true));
+            let plain = [wgpu::Backends::VULKAN, wgpu::Backends::PRIMARY];
+            dx.into_iter()
+                .chain(plain.map(|b| (b, false)))
+                .collect::<Vec<_>>()
+        }
+    };
+    let mut why = String::from("没有可用的显卡");
+    for (i, (backends, glass)) in order.iter().enumerate() {
+        let last = i + 1 == order.len();
+        match pollster::block_on(open(*backends, *glass, last)) {
+            Ok(c) => return Ok((c, *glass)),
+            Err(e) => why = e,
+        }
+    }
+    Err(why)
+}
+
+async fn open(
+    backends: wgpu::Backends,
+    glass: bool,
+    software_ok: bool,
+) -> Result<WGPUConfiguration, String> {
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.flags = wgpu::InstanceFlags::empty().with_env();
+    desc.backends = backends;
+    // 默认会先去 PATH 里找 dxcompiler.dll，找到谁家的都用；只用系统自带的编译器。
+    desc.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+    if glass {
+        desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+        // 系统的编译器优化起来很慢，窗口要晚出来一百多毫秒；显卡驱动反正会再优化一遍。
+        desc.flags |= wgpu::InstanceFlags::DEBUG;
+    }
+    let instance = wgpu::Instance::new(desc);
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("没有可用的显卡：{e}"))?;
+    if !software_ok && adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+        return Err("只有软件模拟的显卡".into());
+    }
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("ariadne"),
+            // 默认会一次预留几百 MB；画面不大也不多，按需要拿就行。
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
+            // 默认上限的贴图边长不够放照片。
+            required_limits: wgpu::Limits {
+                max_texture_dimension_2d: crate::pixels::MAX_SIDE,
+                ..wgpu::Limits::downlevel_defaults()
+            },
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("显卡打不开：{e}"))?;
+    Ok(WGPUConfiguration::Manual {
+        instance,
+        adapter,
+        device,
+        queue,
+    })
+}
+
+pub struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipe: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    uniforms: wgpu::Buffer,
+    planes: Vec<wgpu::Texture>,
+    belt: Option<Belt>,
+    out: Outputs,
+    quads: Option<Quads>,
+}
+
+/// 往显卡传画面用的内存，几块轮流写。每帧现开的话，DX12 上 4K 的一帧要花十几毫秒，会丢帧。
+struct Belt {
+    /// 一帧要多少字节；画面大小变了就换一套。
+    size: u64,
+    belt: wgpu::util::StagingBelt,
+}
+
+/// 传给显卡时每行的字节数：要凑成 256 的倍数。
+fn row_bytes(p: &RasterPlane, sample: usize) -> usize {
+    (p.width as usize * sample).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize)
+}
+
+/// 轮流写的输出：界面可能还在用上一张。
+#[derive(Default)]
+struct Outputs {
+    textures: Vec<wgpu::Texture>,
+    next: usize,
+}
+
+const OUTPUTS: usize = 3;
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+impl Gpu {
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Gpu {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ariadne yuv"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("yuv.wgsl").into()),
+        });
+        let plane = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Uint,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("ariadne yuv"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                plane(1),
+                plane(2),
+                plane(3),
+            ],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ariadne yuv"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ariadne yuv"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ariadne yuv"),
+            size: 80,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Gpu {
+            device,
+            queue,
+            pipe,
+            layout,
+            uniforms,
+            planes: Vec::new(),
+            belt: None,
+            out: Outputs::default(),
+            quads: None,
+        }
+    }
+
+    /// 按顺序叠画方块（见 [Quad]），底色是 `back`。
+    pub fn draw(&mut self, quads: &[Quad], size: (u32, u32), back: [f32; 3]) -> wgpu::Texture {
+        self.quads
+            .get_or_insert_with(|| Quads::new(&self.device))
+            .draw(&self.device, &self.queue, quads, size, back)
+    }
+
+    /// 转好的贴图；这种画面不适合走显卡（HDR、带透明、少见的色彩矩阵）时为 `None`。
+    pub fn convert(&mut self, r: &Raster, o: Orientation) -> Option<wgpu::Texture> {
+        let PixelLayout::Yuv(e) = r.layout else {
+            return None;
+        };
+        let [y, cb, cr] = r.planes.get(..3)? else {
+            return None;
+        };
+        let odd = matches!(e.matrix, YuvMatrix::Identity | YuvMatrix::YCgCo);
+        let max = self.device.limits().max_texture_dimension_2d;
+        if e.colour.is_hdr() || e.alpha || odd || r.width.max(r.height) > max {
+            return None;
+        }
+        let format = if e.bits > 8 {
+            wgpu::TextureFormat::R16Uint
+        } else {
+            wgpu::TextureFormat::R8Uint
+        };
+        let bytes = e.sample_bytes();
+        let size = [y, cb, cr]
+            .iter()
+            .map(|p| (row_bytes(p, bytes) * p.height as usize) as u64)
+            .sum();
+        if self.belt.as_ref().is_none_or(|b| b.size != size) {
+            self.belt = Some(Belt {
+                size,
+                belt: wgpu::util::StagingBelt::new(self.device.clone(), size),
+            });
+        }
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        for (i, p) in [y, cb, cr].into_iter().enumerate() {
+            self.upload(&mut enc, i, p, format, bytes)?;
+        }
+        if let Some(b) = &mut self.belt {
+            b.belt.finish();
+        }
+        self.queue.write_buffer(
+            &self.uniforms,
+            0,
+            bytemuck::cast_slice(&uniforms(r, e, cb, o)),
+        );
+        let (w, h) = o.display_size(r.width, r.height);
+        let target = self.out.next(&self.device, w, h);
+        let view = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
+        let planes: Vec<_> = self.planes.iter().map(view).collect();
+        let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ariadne yuv"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&planes[0]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&planes[1]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&planes[2]),
+                },
+            ],
+        });
+        let out = view(&target);
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ariadne yuv"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &out,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipe);
+            pass.set_bind_group(0, &bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit([enc.finish()]);
+        // 显卡抄完以后，这块内存回来接着用。
+        if let Some(b) = &mut self.belt {
+            b.belt.recall();
+        }
+        Some(target)
+    }
+
+    fn upload(
+        &mut self,
+        enc: &mut wgpu::CommandEncoder,
+        i: usize,
+        p: &RasterPlane,
+        format: wgpu::TextureFormat,
+        sample: usize,
+    ) -> Option<()> {
+        let size = wgpu::Extent3d {
+            width: p.width,
+            height: p.height,
+            depth_or_array_layers: 1,
+        };
+        if self
+            .planes
+            .get(i)
+            .is_none_or(|t| t.size() != size || t.format() != format)
+        {
+            let t = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ariadne plane"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            self.planes.truncate(i);
+            self.planes.push(t);
+        }
+        let used = p.width as usize * sample;
+        debug_assert!(p.stride >= used);
+        let row = row_bytes(p, sample);
+        let len = NonZeroU64::new((row * p.height as usize) as u64)?;
+        let align = NonZeroU64::new(u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT))?;
+        let slice = self.belt.as_mut()?.belt.allocate(len, align);
+        {
+            let mut to = slice.get_mapped_range_mut().ok()?;
+            for (k, line) in p.data.chunks(p.stride).take(p.height as usize).enumerate() {
+                to.slice(k * row..k * row + used)
+                    .copy_from_slice(&line[..used]);
+            }
+        }
+        enc.copy_buffer_to_texture(
+            wgpu::TexelCopyBufferInfo {
+                buffer: slice.buffer(),
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: slice.offset(),
+                    bytes_per_row: Some(row as u32),
+                    rows_per_image: None,
+                },
+            },
+            self.planes[i].as_image_copy(),
+            size,
+        );
+        Some(())
+    }
+}
+
+impl Outputs {
+    fn next(&mut self, device: &wgpu::Device, w: u32, h: u32) -> wgpu::Texture {
+        if self
+            .textures
+            .first()
+            .is_none_or(|t| (t.width(), t.height()) != (w, h))
+        {
+            self.textures = (0..OUTPUTS)
+                .map(|_| {
+                    device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some("ariadne frame"),
+                        size: wgpu::Extent3d {
+                            width: w,
+                            height: h,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: FORMAT,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING
+                            | wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::COPY_SRC,
+                        view_formats: &[],
+                    })
+                })
+                .collect();
+        }
+        self.next = (self.next + 1) % OUTPUTS;
+        self.textures[self.next].clone()
+    }
+}
+
+/// 一次画完很多方块，每个方块是一个实例。
+struct Quads {
+    pipe: wgpu::RenderPipeline,
+    bind: wgpu::BindGroup,
+    size: wgpu::Buffer,
+    boxes: wgpu::Buffer,
+    out: Outputs,
+}
+
+impl Quads {
+    fn new(device: &wgpu::Device) -> Quads {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ariadne quads"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("quads.wgsl").into()),
+        });
+        let attributes = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32];
+        let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ariadne quads"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<Quad>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &attributes,
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: FORMAT,
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let size = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ariadne quads size"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ariadne quads"),
+            layout: &pipe.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: size.as_entire_binding(),
+            }],
+        });
+        Quads {
+            bind,
+            size,
+            boxes: boxes(device, 1024),
+            pipe,
+            out: Outputs::default(),
+        }
+    }
+
+    fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        quads: &[Quad],
+        (w, h): (u32, u32),
+        back: [f32; 3],
+    ) -> wgpu::Texture {
+        let bytes: &[u8] = bytemuck::cast_slice(quads);
+        if self.boxes.size() < bytes.len() as u64 {
+            self.boxes = boxes(device, quads.len().next_power_of_two());
+        }
+        queue.write_buffer(&self.boxes, 0, bytes);
+        queue.write_buffer(
+            &self.size,
+            0,
+            bytemuck::cast_slice(&[w as f32, h as f32, 0.0, 0.0]),
+        );
+        let target = self.out.next(device, w, h);
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        let [r, g, b] = back.map(f64::from);
+        let mut enc = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ariadne quads"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a: 1.0 }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipe);
+            pass.set_bind_group(0, &self.bind, &[]);
+            pass.set_vertex_buffer(0, self.boxes.slice(..));
+            pass.draw(0..4, 0..quads.len() as u32);
+        }
+        queue.submit([enc.finish()]);
+        target
+    }
+}
+
+fn boxes(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("ariadne quads"),
+        size: (count * size_of::<Quad>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+/// `yuv.wgsl` 里的 `U`。
+fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u32; 20] {
+    let unit = f32::from(1u16 << (e.bits - 8));
+    let max = f32::from(u16::MAX >> (16 - e.bits));
+    // 亮度和色度各自的零点和跨度。
+    let (y0, ys, c0, cs) = if e.full_range {
+        (0.0, max, 128.0 * unit, max)
+    } else {
+        (16.0 * unit, 219.0 * unit, 128.0 * unit, 224.0 * unit)
+    };
+    let mut u = [0u32; 20];
+    for (i, m) in e.matrix.to_rgb().into_iter().enumerate() {
+        let k = [m[0] / ys, m[1] / cs, m[2] / cs];
+        let off = -(k[0] * y0 + (k[1] + k[2]) * c0);
+        for (j, v) in [k[0], k[1], k[2], off].into_iter().enumerate() {
+            u[i * 4 + j] = v.to_bits();
+        }
+    }
+    let (dx, dy) = (f32::from(cb.h_div.max(1)), f32::from(cb.v_div.max(1)));
+    let site = |first: bool, last: bool, d: f32| {
+        if first {
+            0.0
+        } else if last {
+            d - 1.0
+        } else {
+            (d - 1.0) / 2.0
+        }
+    };
+    let (turn, flip) = o.to_rotation_flip();
+    u[12] = (r.width as f32).to_bits();
+    u[13] = (r.height as f32).to_bits();
+    u[14] = dx.to_bits();
+    u[15] = dy.to_bits();
+    u[16] = site(e.cosited_x, e.right_x, dx).to_bits();
+    u[17] = site(e.cosited_y, e.bottom_y, dy).to_bits();
+    u[18] = u32::from(turn);
+    u[19] = u32::from(flip);
+    u
+}

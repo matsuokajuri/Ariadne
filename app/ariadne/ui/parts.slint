@@ -1,0 +1,378 @@
+// 颜色、图标和小控件。整个界面只从这里取，改一处全都跟着变。
+//
+// 规矩：间距是 4 的倍数；圆角 4（小标签）、8（按钮、列表行）、12（面板、菜单）；
+// 文字分三级深浅；强调色只给进度、选中和唯一的主按钮，用系统设置里的那个颜色。
+
+import { Palette } from "std-widgets.slint";
+
+export global P {
+    in-out property <length> window-width;
+    // 全屏时控件盖在画面上，一律用深色。
+    in-out property <bool> over-picture;
+    out property <bool> dark: root.over-picture || Palette.color-scheme != ColorScheme.light;
+    // 窗口后面有系统的云母背景：底色都是半透明的，叠在它上面。
+    in-out property <bool> glass;
+    // 从远到近：窗口（标题栏和控制栏）、画面后面的底、卡片、浮在上面的菜单
+    out property <color> base: root.glass ? transparent : root.surface;
+    out property <color> ground: root.glass ? (root.dark ? #0000004d : #0000000d) : root.dark ? #0f1011 : #e9ebee;
+    out property <color> surface: root.glass ? (root.dark ? #ffffff0d : #ffffffa6) : root.dark ? #18191c : #f6f7f9;
+    out property <color> raised: root.dark ? #25262a : #ffffff;
+    out property <color> ink: root.dark ? #e7e9ed : #1b1d22;
+    out property <color> ink2: root.dark ? #a4a9b3 : #5a606b;
+    out property <color> ink3: root.dark ? #70757f : #8a909b;
+    out property <color> line: root.dark ? #ffffff14 : #00000014;
+    out property <color> line2: root.dark ? #ffffff24 : #00000024;
+    out property <color> hover: root.dark ? #ffffff12 : #0000000d;
+    out property <color> press: root.dark ? #ffffff1f : #00000017;
+    out property <color> track: root.dark ? #ffffff2c : #00000024;
+    out property <color> accent: Palette.accent-background;
+    out property <color> on-accent: Palette.accent-foreground;
+    out property <duration> quick: 167ms;
+}
+
+// 线条图标，24×24 的格子，线宽统一。
+export global Icons {
+    out property <string> prev: "M6.5 6v12M18 6.2v11.6L9.5 12z";
+    out property <string> next: "M17.5 6v12M6 6.2v11.6l8.5-5.8z";
+    out property <string> play: "M8 5.6v12.8a.9.9 0 0 0 1.4.75l9.9-6.4a.9.9 0 0 0 0-1.5L9.4 4.85A.9.9 0 0 0 8 5.6z";
+    out property <string> pause: "M7.6 5h1.8a.9.9 0 0 1 .9.9v12.2a.9.9 0 0 1-.9.9H7.6a.9.9 0 0 1-.9-.9V5.9a.9.9 0 0 1 .9-.9zM14.6 5h1.8a.9.9 0 0 1 .9.9v12.2a.9.9 0 0 1-.9.9h-1.8a.9.9 0 0 1-.9-.9V5.9a.9.9 0 0 1 .9-.9z";
+    out property <string> left: "M14 7l-5 5 5 5";
+    out property <string> right: "M10 7l5 5-5 5";
+    out property <string> minus: "M7 12h10";
+    out property <string> plus: "M12 7v10M7 12h10";
+    out property <string> check: "M5.5 12.5l4.2 4.2 8.8-9.2";
+    out property <string> sound: "M4 9.7v4.6h3.4l4.6 3.9V5.8L7.4 9.7zM15.6 9.2a4 4 0 0 1 0 5.6M18.2 6.7a7.6 7.6 0 0 1 0 10.6";
+    out property <string> muted: "M4 9.7v4.6h3.4l4.6 3.9V5.8L7.4 9.7zM16 9.8l4.4 4.4M20.4 9.8L16 14.2";
+    out property <string> folder: "M3.5 17.5v-11a1.5 1.5 0 0 1 1.5-1.5h4l2.2 2.5H19a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z";
+    out property <string> expand: "M4.5 9V6A1.5 1.5 0 0 1 6 4.5h3M15 4.5h3A1.5 1.5 0 0 1 19.5 6v3M19.5 15v3a1.5 1.5 0 0 1-1.5 1.5h-3M9 19.5H6A1.5 1.5 0 0 1 4.5 18v-3";
+    out property <string> shrink: "M9 4.5v3A1.5 1.5 0 0 1 7.5 9h-3M19.5 9h-3A1.5 1.5 0 0 1 15 7.5v-3M15 19.5v-3a1.5 1.5 0 0 1 1.5-1.5h3M4.5 15h3A1.5 1.5 0 0 1 9 16.5v3";
+    out property <string> subtitle: "M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5zM6.5 11.5h5M14.5 11.5h3M6.5 15h3M12.5 15h5";
+    out property <string> voice: "M4 10.2v3.600M8 7.200v9.600M12 4.500v15M16 8.200v7.600M20 10.600v2.800";
+    out property <string> picture: "M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5zM4.8 16.5l4.4-4.6 3.6 3.7 2.4-2.4 4.1 4.1M15.6 8.2v.6";
+    out property <string> document: "M7 3.5h6.5L18.5 8.500v10.5a1.500 1.500 0 0 1-1.5 1.500H7a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 7 3.500zM13.500 3.500V8.500h5M8.500 13h7M8.500 16.500h4.500";
+    out property <string> movie: "M5.500 5h13A2 2 0 0 1 20.500 7v10a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10.200 9.200v5.600l4.600-2.800z";
+    out property <string> note: "M9.500 17.500V6.200l9.500-2v11.300M9.500 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z";
+    out property <string> keys: "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5zM9.200 5v7.500M14.800 5v7.500M9.200 12.500V19M14.800 12.500V19";
+}
+
+export component Label inherits Text {
+    color: P.ink;
+    font-size: 13px;
+    vertical-alignment: center;
+}
+
+export component Icon inherits Path {
+    in property <length> size: 18px;
+    in property <color> ink: P.ink;
+    in property <bool> filled;
+    width: root.size;
+    height: root.size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: root.filled ? root.ink : transparent;
+    stroke: root.filled ? transparent : root.ink;
+    stroke-width: root.filled ? 0px : 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// 程序的标志，和 `icon/ariadne-small.svg` 一样：太阳，和一笔画成的山、声波、文字行
+export component Mark inherits Rectangle {
+    in property <length> size: 18px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.26;
+    background: @linear-gradient(180deg, #f8f3ea, #eae1d3);
+    // 浅色界面里靠它分出边
+    border-width: P.dark ? 0px : 1px;
+    border-color: #3a2c1a4d;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 232;
+        viewbox-height: 232;
+        viewbox-x: 12;
+        viewbox-y: 12;
+        fill: #f0512a;
+        commands: "M159.200 59a25 25 0 0 1 50 0a25 25 0 0 1 -50 0z";
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 232;
+        viewbox-height: 232;
+        viewbox-x: 12;
+        viewbox-y: 12;
+        fill: transparent;
+        stroke: #1c1b1f;
+        stroke-width: root.size * 20.5 / 232;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        commands: "M46 140L47.550 140A13 13 0 0 0 59.920 131.020L79.750 69.980A13 13 0 0 1 104.480 69.980L119.110 115.020A13 13 0 0 0 143.840 115.020L144.820 111.980A13 13 0 0 1 169.550 111.980L175.740 131.020A13 13 0 0 0 187.650 140A19 19 0 0 1 187.650 178L65 178A19 19 0 0 0 65 216L134 216";
+    }
+}
+
+// 按键的样子
+export component Keycap inherits Rectangle {
+    in property <string> text;
+    width: max(self.height, t.preferred-width + 12px);
+    height: 20px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: P.hover;
+    t := Text { text: root.text; font-size: 11px; color: P.ink2; }
+}
+
+// 悬停片刻后出现的说明：做什么，按哪个键。不会超出窗口边。
+export component Hint inherits Rectangle {
+    in property <string> text;
+    in property <string> keys;
+    in property <bool> hover;
+    in property <bool> below;
+    in property <length> anchor-x;
+    in property <length> anchor-w;
+    in property <length> anchor-h;
+    property <bool> ready;
+    property <length> want: root.anchor-w / 2 - self.width / 2;
+    x: max(8px - root.anchor-x, min(P.window-width - root.anchor-x - self.width - 8px, root.want));
+    y: root.below ? root.anchor-h + 8px : -self.height - 8px;
+    width: row.preferred-width;
+    height: 32px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: P.raised;
+    visible: self.opacity > 0;
+    opacity: root.ready ? 1 : 0;
+    animate opacity { duration: 100ms; }
+    changed hover => { if (!root.hover) { root.ready = false; } }
+    Timer {
+        interval: 400ms;
+        running: root.hover && !root.ready;
+        triggered => { root.ready = true; }
+    }
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: root.keys == "" ? 10px : 6px;
+        spacing: 8px;
+        Label { text: root.text; font-size: 12px; }
+        if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tip;
+    in property <string> keys;
+    in property <bool> enabled: true;
+    in property <bool> filled;
+    in property <bool> on;
+    in property <bool> below;
+    in property <length> side: 36px;
+    in property <length> icon-size: 20px;
+    // 以窗口为准的中线，菜单对着它弹出
+    out property <length> middle: self.absolute-position.x + self.width / 2;
+    callback clicked();
+    width: root.side;
+    height: root.side;
+    border-radius: 8px;
+    background: !root.enabled ? transparent : ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        size: root.icon-size;
+        commands: root.icon;
+        filled: root.filled;
+        ink: !root.enabled ? P.ink3.with-alpha(50%) : P.ink;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    Hint {
+        text: root.tip;
+        keys: root.keys;
+        below: root.below;
+        hover: ta.has-hover && !root.on;
+        anchor-x: root.absolute-position.x;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+}
+
+// 中间一个数字，两边各一个小按钮：缩放、翻页
+export component Stepper inherits Rectangle {
+    in property <string> text;
+    in property <string> icon-less;
+    in property <string> icon-more;
+    in property <string> tip-less;
+    in property <string> tip-more;
+    in property <string> keys-less;
+    in property <string> keys-more;
+    in property <string> tip;
+    in property <string> keys;
+    in property <bool> can-press: true;
+    callback less();
+    callback more();
+    callback pressed();
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: P.line;
+    row := HorizontalLayout {
+        IconButton { side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; clicked => { root.less(); } }
+        Rectangle {
+            width: max(48px, t.preferred-width + 12px);
+            border-radius: 8px;
+            background: ta.has-hover ? P.hover : transparent;
+            t := Label { text: root.text; font-size: 12px; color: P.ink2; }
+            ta := TouchArea { enabled: root.can-press; clicked => { root.pressed(); } }
+            Hint {
+                text: root.tip;
+                keys: root.keys;
+                hover: ta.has-hover;
+                anchor-x: parent.absolute-position.x;
+                anchor-w: parent.width;
+            }
+        }
+        IconButton { side: 32px; icon-size: 18px; icon: root.icon-more; tip: root.tip-more; keys: root.keys-more; clicked => { root.more(); } }
+    }
+}
+
+// 进度和音量共用的横条
+export component Slider inherits Rectangle {
+    in property <float> value;
+    in property <color> fill: P.accent;
+    in property <bool> enabled: true;
+    in property <string> label;
+    // 指着哪儿的说明，由程序给
+    in property <string> hover-text;
+    callback hovered(float);
+    callback dragged(float);
+    callback released(float);
+    property <float> at: max(0, min(1, ta.mouse-x / max(1px, root.width)));
+    property <float> shown: ta.pressed ? root.at : root.value;
+    property <bool> busy: ta.has-hover || ta.pressed;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value * 100);
+    Rectangle {
+        height: root.busy ? 6px : 4px;
+        animate height { duration: P.quick; easing: ease-out; }
+        border-radius: self.height / 2;
+        background: P.track;
+        Rectangle {
+            x: 0;
+            width: parent.width * root.shown;
+            border-radius: parent.border-radius;
+            background: root.fill;
+        }
+    }
+    Rectangle {
+        x: root.width * root.shown - self.width / 2;
+        width: root.busy ? 14px : 0px;
+        height: self.width;
+        animate width { duration: P.quick; easing: ease-out; }
+        border-radius: self.width / 2;
+        background: P.dark ? #ffffff : root.fill;
+    }
+    if ta.has-hover && root.hover-text != "": Rectangle {
+        x: max(0px, min(root.width - self.width, ta.mouse-x - self.width / 2));
+        y: root.height / 2 - self.height - 14px;
+        width: t.preferred-width + 16px;
+        height: 26px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        t := Label { text: root.hover-text; font-size: 12px; }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        moved => { root.dragged(root.at); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.move) { root.hovered(root.at); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.dragged(root.at); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.released(root.at); }
+        }
+    }
+}
+
+// 标题栏右边的系统按钮
+export component CaptionButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> danger;
+    callback clicked();
+    width: 46px;
+    background: root.danger && ta.pressed ? #b3271e : root.danger && ta.has-hover ? #c42b1c
+        : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Path {
+        width: 10px;
+        height: 10px;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        commands: root.icon;
+        fill: transparent;
+        stroke: root.danger && ta.has-hover ? #ffffff : P.ink;
+        stroke-width: 1px;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// 从按钮上方弹出的菜单
+export component Menu inherits Rectangle {
+    in property <length> middle;
+    property <bool> up;
+    x: max(8px, min(P.window-width - self.width - 8px, root.middle - self.width / 2));
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: P.raised;
+    opacity: root.up ? 1 : 0;
+    animate opacity { duration: P.quick; easing: ease-out; }
+    init => { root.up = true; }
+    // 点在空隙里不算点到外面
+    TouchArea { }
+    @children
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> note;
+    in property <string> keys;
+    in property <bool> on;
+    callback clicked();
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 4px;
+        width: parent.width - 8px;
+        border-radius: 8px;
+        background: ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+        ta := TouchArea { clicked => { root.clicked(); } }
+        if root.on: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
+        HorizontalLayout {
+            padding-left: 34px;
+            padding-right: root.keys == "" ? 12px : 7px;
+            spacing: 12px;
+            Label { text: root.text; overflow: elide; horizontal-stretch: 1; }
+            if root.note != "": Label { text: root.note; font-size: 12px; color: P.ink3; }
+            if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
+        }
+    }
+}
+
+export component MenuLine inherits Rectangle {
+    height: 9px;
+    Rectangle { height: 1px; background: P.line; }
+}

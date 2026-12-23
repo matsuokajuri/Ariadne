@@ -1,0 +1,61 @@
+[package]
+name = "ariadne"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+repository = "https://github.com/matsuokajuri/Ariadne"
+description = "聚合播放器：一套操作看图、看文档、放视频和音乐"
+
+[dependencies]
+specular-core = { path = "../../crates/specular-core" }
+specular-decode = { path = "../../crates/specular-decode" }
+specular-video = { path = "../../crates/specular-video" }
+specular-anim = { path = "../../crates/specular-anim" }
+specular-thread = { path = "../../crates/specular-thread" }
+specular-synth = { path = "../../crates/formats/specular-synth" }
+specular-subs = { path = "../../crates/specular-subs" }
+specular-hwdec = { path = "../../crates/specular-hwdec" }
+bytemuck = "1"
+cpal = "0.17.3"
+encoding_rs = "0.8"
+pollster = "0.4"
+rayon = "1"
+rfd = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 只用来问系统版本；和 specular-core 用的是同一个。
+sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+# 画面用 wgpu 纹理直接交给 Slint，两边的 wgpu 主版本必须一致。
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg-wgpu",
+    "unstable-wgpu-30",
+    "unstable-winit-030",
+] }
+
+[target.'cfg(windows)'.dependencies]
+# 分屏布局（src/frame.rs）；和 Slint、wgpu 用的是同一个版本。
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+# 自动操作检查：`ariadne --script 文件`，按脚本按键、点鼠标、截图（见 src/script.rs）。
+script = []
+
+[build-dependencies]
+slint-build = "1.19.1"
+# 图标和版本信息（build.rs）；和 app/specular 用的是同一个。
+embed-resource = "3.0.11"
+
+[lints]
+workspace = true

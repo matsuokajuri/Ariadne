@@ -1,0 +1,357 @@
+//! 正在播放的内容：画面跟着声音的时钟走。
+//! 音画配合的做法取自 Specular 的 `app/specular/src/anim.rs`（MIT）。
+
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+
+use specular_anim::{DelayPolicy, LoopMode, Player, PlayerConfig, StripConfig, TickResult, Waker};
+use specular_core::Source;
+use specular_decode::Session;
+use specular_video::audio::{AudioPlayer, Silence};
+
+use crate::loader::as_sound;
+use crate::sound::Speaker;
+
+pub struct Playing {
+    player: Player,
+    /// 还没开始做拖动预览的小图。
+    strip: Option<Arc<dyn Session>>,
+    /// 从这里开始放：时间轴要等第一批画面解出来才有，有了才能跳过去。
+    start_at: Option<Duration>,
+    /// 第一帧已经显示，在攒后面几帧；攒够再起步，开头就不会丢帧。
+    warming: Option<Instant>,
+    source: Arc<Source>,
+    wake: Waker,
+    sound: Option<AudioPlayer>,
+    opening: Option<mpsc::Receiver<Result<AudioPlayer, Silence>>>,
+    lap: u64,
+    clock_set: bool,
+    /// 为什么没有声音，只说一次。
+    silence: Option<Silence>,
+    pub dropped: u64,
+    /// 每次丢帧：片子放到第几秒、丢了几帧、离上次更新隔了多少毫秒（检查用）。
+    #[cfg(feature = "script")]
+    pub losses: Vec<(f32, u64, f32)>,
+    #[cfg(feature = "script")]
+    ticked: Instant,
+}
+
+/// 在后台打开声音：第 `track` 条，或者文件默认的。
+fn open_sound(
+    source: Arc<Source>,
+    track: Option<u64>,
+    wake: Waker,
+) -> mpsc::Receiver<Result<AudioPlayer, Silence>> {
+    let (tx, rx) = mpsc::channel();
+    specular_thread::spawn("ariadne-sound", move || {
+        let out = Box::new(Speaker::default());
+        let _ = tx.send(specular_video::session::open_sound_track(
+            source, out, track,
+        ));
+        wake();
+    });
+    rx
+}
+
+/// 解码太慢时最多等这么久就起步。
+const WARM_LIMIT: Duration = Duration::from_millis(500);
+
+/// 留多少解好的画面：二十来帧，够顶住偶尔的停顿。
+fn cache_bytes(s: &dyn Session) -> usize {
+    let info = s.info();
+    let (w, h) = info.display_size();
+    // 每个像素一个半采样（4:2:0），超过 8 位的每个采样占两字节。
+    let frame = w as usize * h as usize * if info.bit_depth > 8 { 3 } else { 1 };
+    let frame = if info.bit_depth > 8 {
+        frame
+    } else {
+        frame * 3 / 2
+    };
+    (frame * 24).clamp(48 << 20, 256 << 20)
+}
+
+impl Playing {
+    /// 不会动的内容给 `None`。`track` 是要听的音轨，不指定就用文件默认的。
+    pub fn new(
+        session: &Arc<dyn Session>,
+        movie: bool,
+        track: Option<u64>,
+        wake: Waker,
+    ) -> Result<Option<Playing>, String> {
+        let cfg = if movie {
+            PlayerConfig {
+                delay_policy: DelayPolicy::AS_STORED,
+                loop_mode: LoopMode::Times(1),
+                budget_bytes: cache_bytes(&**session),
+                ..PlayerConfig::default()
+            }
+        } else {
+            PlayerConfig::default()
+        };
+        let sound_file = as_sound(&**session);
+        let player = match (sound_file, session.animation()) {
+            (Some(s), Some(info)) => Some(Player::new(
+                s.clock_frames(),
+                info,
+                cfg,
+                Some(Arc::clone(&wake)),
+            )),
+            _ => Player::from_session(&**session, 1, cfg, Some(Arc::clone(&wake)))
+                .map_err(|e| e.to_string())?,
+        };
+        let Some(mut player) = player else {
+            return Ok(None);
+        };
+        let now = Instant::now();
+        let video = movie && sound_file.is_none();
+        if video {
+            player.pause(now);
+        }
+        let source = Arc::clone(session.source());
+        let opening = movie.then(|| open_sound(Arc::clone(&source), track, Arc::clone(&wake)));
+        Ok(Some(Playing {
+            player,
+            strip: video.then(|| Arc::clone(session)),
+            start_at: None,
+            warming: video.then_some(now),
+            source,
+            wake,
+            sound: None,
+            opening,
+            lap: 0,
+            clock_set: false,
+            silence: None,
+            dropped: 0,
+            #[cfg(feature = "script")]
+            losses: Vec::new(),
+            #[cfg(feature = "script")]
+            ticked: Instant::now(),
+        }))
+    }
+
+    pub fn tick(&mut self, now: Instant, volume: f32, muted: bool) -> TickResult {
+        self.take_sound(volume, muted);
+        let mut r = self.player.tick(now);
+        if let Some(t) = self.start_at {
+            // 还没跳过去：开头的画面和声音都不放出来。
+            if self.player.index_at(t).is_none() {
+                r.show = None;
+                return r;
+            }
+            self.seek(t);
+            r = self.player.tick(now);
+        }
+        self.dropped += r.dropped;
+        if let Some(since) = self.warming {
+            if self.warm(since, now) {
+                self.warming = None;
+                self.player.play(now);
+                r.next_deadline = Some(now);
+            } else {
+                r.next_deadline = Some(now + Duration::from_millis(5));
+            }
+        }
+        self.follow(now);
+        #[cfg(feature = "script")]
+        {
+            let gap = now.saturating_duration_since(self.ticked).as_secs_f32() * 1e3;
+            self.ticked = now;
+            if r.dropped > 0 {
+                let t = self.time(now).as_secs_f32();
+                self.losses.push((t, r.dropped, gap));
+            }
+        }
+        r
+    }
+
+    /// 后面几帧解好了，或者等得够久了。
+    fn warm(&self, since: Instant, now: Instant) -> bool {
+        let Some(at) = self.player.current().map(|f| f.index) else {
+            return false;
+        };
+        let end = self.player.frame_count().unwrap_or(u32::MAX);
+        let ready = |i| i >= end || self.player.cached(i).is_some();
+        self.player.position().pending.is_none()
+            && ((at + 1..=at + 4).all(ready) || now.duration_since(since) > WARM_LIMIT)
+    }
+
+    /// 刚打开时用：第一眼看到的就是 `t` 处的画面。
+    pub fn start_from(&mut self, t: Duration) {
+        self.start_at = Some(t);
+    }
+
+    /// 换一条音轨：画面照常走，新的声音准备好了从那时的位置接上。
+    pub fn listen(&mut self, track: u64) {
+        if let Some(old) = self.sound.take() {
+            old.pause();
+            self.player.set_clock(None);
+            self.clock_set = false;
+            // 关声音设备要等一下，别让界面等。
+            specular_thread::spawn("ariadne-drop", move || drop(old));
+        }
+        self.silence = None;
+        self.opening = Some(open_sound(
+            Arc::clone(&self.source),
+            Some(track),
+            Arc::clone(&self.wake),
+        ));
+    }
+
+    fn take_sound(&mut self, volume: f32, muted: bool) {
+        let Some(rx) = &self.opening else { return };
+        match rx.try_recv() {
+            Ok(Ok(s)) => {
+                s.set_volume(volume);
+                s.set_muted(muted);
+                // 倍速时音调不变，它的时钟也按倍速走。
+                s.set_speed(self.player.speed());
+                self.sound = Some(s);
+            }
+            Ok(Err(why)) => self.silence = Some(why),
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => {}
+        }
+        self.opening = None;
+    }
+
+    /// 让声音和画面的状态一致：画面在放它就响，跳转、重播时从画面的位置重新开始。
+    fn follow(&mut self, now: Instant) {
+        let Some(s) = &self.sound else { return };
+        if !self.clock_set {
+            self.player.set_clock(Some(s.clock()));
+            self.clock_set = true;
+        }
+        let p = self.player.position();
+        if !p.playing || p.finished || p.pending.is_some() || p.scrubbing {
+            if s.is_playing() {
+                s.pause();
+            }
+            return;
+        }
+        if (!s.is_playing() || p.lap != self.lap)
+            && let Some(t) = self.player.time(now)
+        {
+            s.play(t);
+            self.lap = p.lap;
+        }
+    }
+
+    fn jumped(&self) {
+        if let Some(s) = &self.sound {
+            s.pause();
+        }
+    }
+
+    pub fn toggle(&mut self, now: Instant) {
+        // 还没起步就按了暂停：停在第一帧。
+        if self.warming.take().is_some() {
+            return;
+        }
+        if self.finished() {
+            self.jumped();
+            self.player.play(now);
+        } else {
+            self.player.toggle(now);
+        }
+    }
+
+    pub fn set_speed(&mut self, speed: f64, now: Instant) {
+        self.player.set_speed(speed, now);
+        if let Some(s) = &self.sound {
+            s.set_speed(self.player.speed());
+        }
+    }
+
+    pub fn is_playing(&self) -> bool {
+        let p = self.player.position();
+        (p.playing || self.warming.is_some()) && !p.finished
+    }
+
+    pub fn finished(&self) -> bool {
+        self.player.position().finished
+    }
+
+    /// 自己放完的，不是正拖着进度条停在末尾。
+    pub fn ended(&self) -> bool {
+        let p = self.player.position();
+        p.finished && !p.scrubbing && p.pending.is_none()
+    }
+
+    pub fn time(&self, now: Instant) -> Duration {
+        self.start_at
+            .or_else(|| self.player.time(now))
+            .unwrap_or_default()
+    }
+
+    pub fn duration(&self) -> Option<Duration> {
+        self.player.duration()
+    }
+
+    /// 还在等要显示的那一帧。
+    #[cfg(feature = "script")]
+    pub fn pending(&self) -> bool {
+        self.start_at.is_some() || self.player.position().pending.is_some()
+    }
+
+    /// 声音此刻放到哪儿（检查音画是否同步用）。
+    #[cfg(feature = "script")]
+    pub fn heard(&self, now: Instant) -> Option<Duration> {
+        self.sound.as_ref().and_then(|s| s.clock()(now))
+    }
+
+    /// 画面上这一帧的时间。
+    #[cfg(feature = "script")]
+    pub fn frame_index(&self) -> Option<u32> {
+        self.player.current().map(|f| f.index)
+    }
+
+    pub fn seek(&mut self, t: Duration) {
+        self.start_at = None;
+        let end = self.duration().unwrap_or(t);
+        if let Some(i) = self.player.index_at(t.min(end)) {
+            self.player.seek(i);
+            self.jumped();
+        }
+    }
+
+    /// 快要拖进度条了：在后台备好小图，拖动时先显示附近的，不用等解码。
+    /// 它要另开一个解码器，很占内存，所以不碰进度条就不做。
+    pub fn prepare_scrub(&mut self) {
+        if let Some(s) = self.strip.take() {
+            let cfg = StripConfig {
+                budget_bytes: 64 << 20,
+                ..StripConfig::default()
+            };
+            self.player.start_strip(Box::new(move || s.frames(1)), cfg);
+        }
+    }
+
+    pub fn scrub(&mut self, t: Duration) {
+        self.prepare_scrub();
+        self.start_at = None;
+        if let Some(i) = self.player.index_at(t) {
+            self.player.scrub(i);
+            self.jumped();
+        }
+    }
+
+    pub fn set_volume(&self, volume: f32, muted: bool) {
+        if let Some(s) = &self.sound {
+            s.set_volume(volume);
+            s.set_muted(muted);
+        }
+    }
+
+    pub fn take_silence(&mut self) -> Option<Silence> {
+        if let Some(s) = &self.sound
+            && s.take_lost()
+        {
+            return Some(Silence::NoDevice("lost".into()));
+        }
+        self.silence.take()
+    }
+
+    pub fn error(&self) -> Option<String> {
+        self.player.error()
+    }
+}

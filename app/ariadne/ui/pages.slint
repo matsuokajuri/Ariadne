@@ -1,0 +1,415 @@
+// 画面区域里的内容：开始页、音乐页、曲目列表、字幕。
+
+import { ListView } from "std-widgets.slint";
+import { P, Icons, Icon, Label, Keycap } from "parts.slint";
+
+export struct Track {
+    title: string,
+    artist: string,
+}
+
+// 一句歌词，和它的翻译
+export struct Lyric {
+    text: string,
+    more: string,
+}
+
+// 字幕里样式相同的一小段
+export struct Piece {
+    text: string,
+    color: color,
+    bold: bool,
+    italic: bool,
+}
+
+export struct Caption {
+    text: string,
+    // 混着几种样式：逐行逐段画；否则整段一起排，能自动换行
+    mixed: bool,
+    lines: [[Piece]],
+    color: color,
+    outline: color,
+    bold: bool,
+    italic: bool,
+    scale: float,
+    // 左中右 0 1 2；下中上 0 1 2
+    col: int,
+    row: int,
+    // 自己指定位置时，占画面宽高的多少
+    x: float,
+    y: float,
+    margin: float,
+}
+
+// 图形字幕（蓝光、DVD）
+export struct Picture {
+    image: image,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+component Outlined inherits Text {
+    in property <color> outline;
+    stroke: root.outline;
+    stroke-width: max(1px, min(4px, self.font-size * 0.07));
+    stroke-style: outside;
+}
+
+component CaptionText inherits VerticalLayout {
+    in property <Caption> c;
+    in property <length> line;
+    property <length> size: max(11px, min(120px, root.line * root.c.scale));
+    if !root.c.mixed: Outlined {
+        text: root.c.text;
+        font-size: root.size;
+        font-weight: root.c.bold ? 700 : 600;
+        font-italic: root.c.italic;
+        color: root.c.color;
+        outline: root.c.outline;
+        wrap: word-wrap;
+        horizontal-alignment: root.c.col == 0 ? left : root.c.col == 2 ? right : center;
+    }
+    if root.c.mixed: VerticalLayout {
+        for pieces in root.c.lines: HorizontalLayout {
+            alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
+            for p in pieces: Outlined {
+                text: p.text;
+                font-size: root.size;
+                font-weight: p.bold ? 700 : 600;
+                font-italic: p.italic;
+                color: p.color;
+                outline: root.c.outline;
+            }
+        }
+    }
+}
+
+// 铺在画面上的一层字幕；自己的位置和大小就是画面的
+export component Captions inherits Rectangle {
+    in property <[Caption]> bottom;
+    in property <[Caption]> top;
+    in property <[Caption]> free;
+    in property <[Picture]> pictures;
+    // 画面底边往上多少被控件盖住了
+    in property <length> covered;
+    property <length> line: root.height * 0.048;
+    for p in root.pictures: Image {
+        x: root.width * p.x;
+        y: root.height * p.y;
+        width: root.width * p.w;
+        height: root.height * p.h;
+        source: p.image;
+        image-fit: fill;
+        image-rendering: smooth;
+    }
+    if root.bottom.length > 0: VerticalLayout {
+        x: root.width * 0.05;
+        y: 0;
+        width: root.width * 0.9;
+        height: root.height - max(root.covered, root.height * root.bottom[root.bottom.length - 1].margin);
+        alignment: end;
+        spacing: root.line * 0.2;
+        for c in root.bottom: CaptionText { c: c; line: root.line; }
+    }
+    if root.top.length > 0: VerticalLayout {
+        x: root.width * 0.05;
+        y: root.height * root.top[0].margin;
+        width: root.width * 0.9;
+        alignment: start;
+        spacing: root.line * 0.2;
+        for c in root.top: CaptionText { c: c; line: root.line; }
+    }
+    for c in root.free: CaptionText {
+        c: c;
+        line: root.line;
+        x: root.width * c.x - self.width * c.col / 2;
+        y: root.height * c.y - self.height * (2 - c.row) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+    }
+}
+
+component LyricLine inherits Rectangle {
+    in property <Lyric> line;
+    in property <bool> current;
+    in property <bool> timed;
+    callback picked();
+    accessible-role: button;
+    accessible-label: root.line.text;
+    accessible-action-default => { root.picked(); }
+    Rectangle {
+        border-radius: 8px;
+        background: ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+        animate background { duration: P.quick; easing: ease-out; }
+    }
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 4px;
+        Label {
+            text: root.line.text;
+            font-size: 18px;
+            font-weight: 600;
+            wrap: word-wrap;
+            color: root.current || !root.timed ? P.ink : P.ink.with-alpha(42%);
+            animate color { duration: 250ms; easing: ease-out; }
+        }
+        if root.line.more != "": Label {
+            text: root.line.more;
+            font-size: 14px;
+            wrap: word-wrap;
+            color: root.current || !root.timed ? P.ink2 : P.ink2.with-alpha(50%);
+        }
+    }
+    ta := TouchArea { enabled: root.timed; clicked => { root.picked(); } }
+}
+
+// 歌词：正唱的那句停在中间偏上，滚轮能翻看，三秒不动又跟上
+component Lyrics inherits Rectangle {
+    in property <[Lyric]> lines;
+    in property <int> at;
+    in property <bool> timed;
+    callback pick(int);
+    clip: true;
+    property <length> center: root.height * 0.42;
+    // 正唱的那句的中线，从第一句的上边算起
+    property <length> middle;
+    property <bool> browsing;
+    property <length> browsed;
+    property <bool> free: root.browsing || !root.timed;
+    // 翻看时最多露到哪儿
+    property <length> highest: root.timed ? root.center : 40px;
+    property <length> lowest: root.timed ? root.center - column.height : min(40px, root.height - column.height - 40px);
+    changed lines => { root.browsing = false; root.browsed = root.highest; root.middle = 0px; }
+    changed at => { if (root.at < 0) { root.middle = 0px; } }
+    Timer {
+        interval: 3s;
+        running: root.browsing;
+        triggered => { root.browsing = false; }
+    }
+    TouchArea {
+        scroll-event(e) => {
+            if (!root.free) { root.browsed = root.center - root.middle; }
+            root.browsed = max(root.lowest, min(root.highest, root.browsed + e.delta-y * 1.5));
+            root.browsing = false;
+            root.browsing = root.timed;
+            accept
+        }
+    }
+    column := VerticalLayout {
+        x: 0;
+        y: root.free ? max(root.lowest, min(root.highest, root.browsed)) : root.center - root.middle;
+        width: root.width;
+        animate y { duration: root.free ? 100ms : 420ms; easing: ease-out; }
+        for l[i] in root.lines: line := LyricLine {
+            property <length> mid: self.y + self.height / 2;
+            property <length> off: abs(self.mid + column.y - root.height / 2);
+            line: l;
+            timed: root.timed;
+            current: root.timed && i == root.at;
+            // 上下两头渐渐隐去
+            opacity: max(0, min(1, (root.height / 2 - self.off) / 56px));
+            changed current => { if (self.current) { root.middle = self.mid; } }
+            changed mid => { if (self.current) { root.middle = self.mid; } }
+            picked => { root.browsing = false; root.pick(i); }
+        }
+    }
+}
+
+// 音乐页：封面、歌名、歌手、专辑，背后是化开的封面；有歌词时排在右边
+export component Song inherits Rectangle {
+    in property <image> cover;
+    in property <image> haze;
+    // 左边留给封面和歌名的宽度，右边是曲目列表
+    in property <length> room;
+    in property <length> side;
+    in property <float> aspect: 1;
+    in property <string> name;
+    in property <string> artist;
+    in property <string> album;
+    in property <[Lyric]> lyrics;
+    in property <int> lyric-at;
+    in property <bool> lyrics-timed;
+    callback pick-lyric(int);
+    property <bool> sung: root.lyrics.length > 0;
+    if root.haze.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.haze;
+        image-fit: fill;
+        image-rendering: smooth;
+        opacity: P.dark ? 0.26 : 0.24;
+    }
+    VerticalLayout {
+        x: 0;
+        width: root.sung ? root.room * 0.44 : root.room;
+        alignment: center;
+        padding-left: 32px;
+        padding-right: root.sung ? 16px : 32px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.side * min(1, root.aspect);
+                height: root.side / max(1, root.aspect);
+                Rectangle {
+                    border-radius: 12px;
+                    clip: true;
+                    background: P.surface;
+                    if root.cover.width == 0: Icon { size: 88px; commands: Icons.note; ink: P.ink3; }
+                    if root.cover.width > 0: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.cover;
+                        image-fit: fill;
+                        image-rendering: smooth;
+                    }
+                }
+                Rectangle { border-radius: 12px; border-width: 1px; border-color: P.line; }
+            }
+        }
+        Rectangle { height: 24px; }
+        Label { text: root.name; font-size: 24px; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        if root.artist != "": Rectangle { height: 8px; }
+        if root.artist != "": Label { text: root.artist; font-size: 15px; color: P.ink2; horizontal-alignment: center; overflow: elide; }
+        if root.album != "": Rectangle { height: 4px; }
+        if root.album != "": Label { text: root.album; color: P.ink3; horizontal-alignment: center; overflow: elide; }
+    }
+    if root.sung: Lyrics {
+        x: root.room * 0.44 + 8px;
+        y: 8px;
+        width: root.room * 0.56 - 24px;
+        height: root.height - 16px;
+        lines: root.lyrics;
+        at: root.lyric-at;
+        timed: root.lyrics-timed;
+        pick(i) => { root.pick-lyric(i); }
+    }
+}
+
+component TrackRow inherits Rectangle {
+    in property <Track> track;
+    in property <bool> current;
+    callback play();
+    height: 52px;
+    accessible-role: list-item;
+    accessible-label: root.track.title;
+    accessible-action-default => { root.play(); }
+    Rectangle {
+        x: 6px;
+        y: 2px;
+        width: parent.width - 12px;
+        height: parent.height - 4px;
+        border-radius: 8px;
+        background: ta.pressed ? P.press
+            : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%)
+            : ta.has-hover ? P.hover : transparent;
+        animate background { duration: P.quick; easing: ease-out; }
+        if root.current: Rectangle { x: 0; width: 3px; height: 18px; border-radius: 1.5px; background: P.accent; }
+        VerticalLayout {
+            padding-left: 14px;
+            padding-right: 12px;
+            alignment: center;
+            spacing: 2px;
+            Label { text: root.track.title; overflow: elide; font-weight: root.current ? 600 : 400; }
+            if root.track.artist != "": Label { text: root.track.artist; overflow: elide; font-size: 12px; color: P.ink2; }
+        }
+        ta := TouchArea { clicked => { root.play(); } }
+    }
+}
+
+export component TrackList inherits Rectangle {
+    in property <[Track]> tracks;
+    in property <int> at;
+    callback play(int);
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: P.line;
+    background: P.glass ? P.surface : P.surface.with-alpha(86%);
+    // 挡住点击，别变成播放和暂停
+    TouchArea { }
+    // 后面几首也露出来，知道接着是什么
+    public function reveal() {
+        list.ensure-row-visible(min(root.at + 3, root.tracks.length - 1), ScrollBehavior.instant);
+        list.ensure-row-visible(root.at, ScrollBehavior.instant);
+    }
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        height: 44px;
+        padding-left: 20px;
+        padding-right: 20px;
+        Label { text: "曲目"; font-weight: 600; horizontal-stretch: 1; }
+        Label { text: (root.at + 1) + " / " + root.tracks.length; font-size: 12px; color: P.ink3; }
+    }
+    list := ListView {
+        x: 0;
+        y: 44px;
+        width: parent.width;
+        height: parent.height - 50px;
+        horizontal-scrollbar-policy: always-off;
+        for t[i] in root.tracks: TrackRow {
+            track: t;
+            current: i == root.at;
+            play => { root.play(i); }
+        }
+    }
+}
+
+component KeyHelp inherits HorizontalLayout {
+    in property <string> text;
+    in property <[string]> keys;
+    spacing: 6px;
+    for k in root.keys: Keycap { text: k; }
+    Label { text: root.text; font-size: 12px; color: P.ink3; }
+}
+
+// 什么都没打开时
+export component Welcome inherits VerticalLayout {
+    callback open();
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: P.line;
+            background: P.surface;
+            Icon { size: 32px; commands: Icons.folder; ink: P.ink2; }
+        }
+    }
+    Rectangle { height: 20px; }
+    Label { text: "把文件拖进来"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Rectangle { height: 8px; }
+    Label { text: "图片、视频、音乐、MIDI、PDF 都可以"; color: P.ink2; horizontal-alignment: center; }
+    Rectangle { height: 24px; }
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 128px;
+            height: 36px;
+            border-radius: 8px;
+            background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
+            animate background { duration: P.quick; easing: ease-out; }
+            accessible-role: button;
+            accessible-label: "打开文件";
+            accessible-action-default => { root.open(); }
+            Label { text: "打开文件…"; color: P.on-accent; font-weight: 600; }
+            ta := TouchArea { clicked => { root.open(); } }
+        }
+    }
+    Rectangle { height: 40px; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 24px;
+        KeyHelp { keys: ["空格"]; text: "播放"; }
+        KeyHelp { keys: ["←", "→"]; text: "前后走"; }
+        KeyHelp { keys: ["PgUp", "PgDn"]; text: "换文件"; }
+        KeyHelp { keys: ["F"]; text: "全屏"; }
+    }
+}

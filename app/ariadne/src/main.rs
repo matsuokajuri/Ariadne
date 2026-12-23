@@ -1,0 +1,167 @@
+//! Ariadne，聚合播放器，后端用 Specular 的解码和播放引擎。
+// 自动检查要在命令行里打印结果，平时不带黑窗口。
+#![cfg_attr(not(feature = "script"), windows_subsystem = "windows")]
+
+mod app;
+mod files;
+mod frame;
+mod gpu;
+mod input;
+mod loader;
+mod lyrics;
+mod memory;
+mod pixels;
+mod playing;
+mod roll;
+#[cfg(feature = "script")]
+mod script;
+mod sound;
+mod subs;
+mod text;
+mod tracks;
+mod view;
+mod voices;
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+use slint::{ComponentHandle, GraphicsAPI, RenderingState};
+
+slint::include_modules!();
+
+/// Slint 启动时会另外把所有显卡查两遍，看是不是只有软件模拟的；有的驱动查一遍就要一百多毫秒。
+/// `gpu::start` 已经查过，用它自己的开关跳过。
+#[allow(unsafe_code)]
+fn skip_second_probe() {
+    // SAFETY: `main` 的第一句就调用，这时没有别的线程，不会有谁同时在读写环境变量。
+    unsafe { std::env::set_var("SLINT_WGPU_CPU", "1") };
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    skip_second_probe();
+    specular_video::install();
+    // 视频交给显卡的解码器：省 CPU，也省内存。它不认识的编码会自动退回软件解码。
+    specular_hwdec::set_enabled(std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none());
+    // 找显卡解码器要一百毫秒，趁准备窗口时在后台做，第一个视频就不用等。
+    let probe = || {
+        specular_thread::spawn("ariadne-hwdec", || {
+            specular_hwdec::probe();
+        });
+    };
+    // 界面也用 DX12 时放在开显卡之后：两边同时初始化同一个驱动，反而互相等。
+    let mica = frame::mica();
+    if !mica {
+        probe();
+    }
+    let (config, glass) = gpu::start(mica)?;
+    if mica {
+        probe();
+    }
+    // Slint 把设备存在线程局部变量里，退出时才释放，而 wgpu 那时已不能工作，会崩溃。
+    // 多留一份引用，设备就不会在那时释放，随进程一起由系统回收。
+    std::mem::forget(config.clone());
+    slint::BackendSelector::new()
+        .require_wgpu_30(config)
+        .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass))
+        .select()?;
+    let ui = AppWindow::new()?;
+    ui.global::<P>().set_glass(glass);
+    let app = app::App::new(&ui);
+
+    macro_rules! on {
+        ($hook:ident, |$a:ident $(, $arg:ident)*| $body:expr) => {{
+            let app = Rc::clone(&app);
+            ui.$hook(move |$($arg),*| {
+                let mut $a = app.borrow_mut();
+                $body
+            });
+        }};
+    }
+    on!(on_act, |a, name| a.button(&name));
+    on!(on_key, |a, text, ctrl, alt| a.key(&text, ctrl, alt));
+    on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
+        dx,
+        dy,
+        (x, y),
+        ctrl
+    ));
+    on!(on_drag, |a, dx, dy| a.drag(dx, dy));
+    on!(on_release, |a| a.release());
+    on!(on_play_track, |a, row| a.play_track(row));
+    on!(on_click, |a| a.click());
+    on!(on_double_click, |a| a.act(input::Act::Fullscreen));
+    on!(on_resized, |a| a.layout());
+    on!(on_hover_time, |a, f| a.hover_time(f));
+    on!(on_scrub, |a, f| a.scrub(f));
+    on!(on_seek, |a, f| a.seek(f));
+    on!(on_set_volume, |a, v| a.set_volume(v));
+    on!(on_pick_speed, |a, i| a.pick_speed(i));
+    on!(on_pick_sub, |a, i| a.pick_sub(i));
+    on!(on_pick_voice, |a, i| a.pick_voice(i));
+    on!(on_pick_lyric, |a, i| a.pick_lyric(i));
+    on!(on_wake, |a| a.tick());
+
+    // 显卡设备在第一次绘制前才有；之后每次绘制前更新卷帘。
+    let hook = Rc::clone(&app);
+    let weak = ui.as_weak();
+    ui.window().set_rendering_notifier(move |state, api| {
+        let Ok(mut a) = hook.try_borrow_mut() else {
+            return;
+        };
+        match (state, api) {
+            (RenderingState::RenderingSetup, GraphicsAPI::WGPU30 { device, queue, .. }) => {
+                // 画出第一帧要编译界面的着色器，得几百毫秒。窗口的背景是系统画的，先亮出来。
+                if let Some(ui) = weak.upgrade().filter(|_| glass) {
+                    ui.window().with_winit_window(|w| w.set_visible(true));
+                }
+                a.gpu = Some(gpu::Gpu::new(device.clone(), queue.clone()));
+            }
+            (RenderingState::BeforeRendering, _) => a.paint(),
+            _ => {}
+        }
+    })?;
+
+    // 拖文件进来；鼠标在窗口里任何地方动，全屏的控件都出来。
+    let hook = Rc::clone(&app);
+    let mut pointer = (f64::MIN, f64::MIN);
+    let weak = ui.as_weak();
+    let mut fresh = true;
+    ui.window().on_winit_window_event(move |w, e| {
+        if std::mem::take(&mut fresh) {
+            w.with_winit_window(frame::snap_layouts);
+        }
+        match e {
+            WindowEvent::DroppedFile(p) => hook.borrow_mut().dropped(p),
+            WindowEvent::Resized(_) => {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_fills_screen(w.is_maximized());
+                }
+            }
+            // Windows 会在鼠标没动时也报告位置。
+            WindowEvent::CursorMoved { position, .. } if (position.x, position.y) != pointer => {
+                pointer = (position.x, position.y);
+                hook.borrow().stirred();
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
+
+    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
+    let first = args.next();
+    #[cfg(feature = "script")]
+    if first.as_deref() == Some("--script".as_ref()) {
+        let file = args.next().ok_or("--script 后面要有脚本文件")?;
+        script::start(&ui, &app, &std::fs::read_to_string(file)?);
+        ui.run()?;
+        app.borrow_mut().quit();
+        return Ok(());
+    }
+    if let Some(p) = first {
+        app.borrow_mut().open(&p);
+    }
+    ui.run()?;
+    app.borrow_mut().quit();
+    Ok(())
+}

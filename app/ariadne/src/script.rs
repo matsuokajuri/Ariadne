@@ -1,0 +1,174 @@
+//! 自动操作：按脚本发按键和鼠标事件、截图、打印状态，用来检查真实窗口里的操作。
+//!
+//! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`move x y`、`click x y`、
+//! `double x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`quit`、
+//! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
+
+use slint::platform::{Key, PointerEventButton as Button, WindowEvent as E};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString, Timer};
+
+use crate::AppWindow;
+use crate::app::App;
+
+pub fn start(ui: &AppWindow, app: &Rc<RefCell<App>>, text: &str) {
+    app.borrow_mut().be_silent();
+    let lines: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect();
+    step(ui.as_weak(), Rc::downgrade(app), Rc::new(lines), 0);
+}
+
+fn settle(
+    ui: slint::Weak<AppWindow>,
+    app: Weak<RefCell<App>>,
+    lines: Rc<Vec<String>>,
+    at: usize,
+    from: Instant,
+) {
+    Timer::single_shot(Duration::from_millis(4), move || {
+        let ms = from.elapsed().as_secs_f64() * 1e3;
+        let Some(a) = app.upgrade() else { return };
+        if a.borrow().settled() || ms > 15_000.0 {
+            println!("{:<20} {ms:.0} ms", lines[at].trim_start_matches("settle "));
+            step(ui, app, lines, at + 1);
+        } else {
+            settle(ui, app, lines, at, from);
+        }
+    });
+}
+
+fn step(ui: slint::Weak<AppWindow>, app: Weak<RefCell<App>>, lines: Rc<Vec<String>>, at: usize) {
+    let Some(line) = lines.get(at).cloned() else {
+        let _ = slint::quit_event_loop();
+        return;
+    };
+    let (cmd, rest) = line.split_once(' ').unwrap_or((&line, ""));
+    let wait = if cmd == "wait" {
+        rest.parse().unwrap_or(0)
+    } else {
+        0
+    };
+    let done = Duration::from_millis(wait);
+    if cmd == "settle" {
+        return settle(ui, app, lines, at, Instant::now());
+    }
+    let rest = rest.to_owned();
+    let cmd = cmd.to_owned();
+    Timer::single_shot(done, move || {
+        // 窗口关了就到此为止。
+        let (Some(w), Some(a)) = (ui.upgrade(), app.upgrade()) else {
+            return;
+        };
+        run(&w, &a, &cmd, &rest);
+        step(ui, app, lines, at + 1);
+    });
+}
+
+fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
+    let n: Vec<f32> = rest
+        .split_whitespace()
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    let p = || LogicalPosition::new(n[0], n[1]);
+    let send = |e: E| ui.window().dispatch_event(e);
+    let press = |text: SharedString| {
+        send(E::KeyPressed { text: text.clone() });
+        send(E::KeyReleased { text });
+    };
+    let button = Button::Left;
+    let click = || {
+        send(E::PointerPressed {
+            position: p(),
+            button,
+        });
+        send(E::PointerReleased {
+            position: p(),
+            button,
+        });
+    };
+    match cmd {
+        "open" => app.borrow_mut().open(rest.as_ref()),
+        "drop" => app.borrow_mut().dropped(rest.as_ref()),
+        "light" => {
+            use slint::winit_030::{WinitWindowAccessor, winit::window::Theme};
+            let on = rest == "on";
+            // 窗口后面的云母也跟着换。
+            let theme = if on { Theme::Light } else { Theme::Dark };
+            ui.window().with_winit_window(|w| w.set_theme(Some(theme)));
+            ui.invoke_use_light(on);
+        }
+        "key" => press(key(rest)),
+        "ctrl" => {
+            let ctrl = SharedString::from(char::from(Key::Control));
+            send(E::KeyPressed { text: ctrl.clone() });
+            press(key(rest));
+            send(E::KeyReleased { text: ctrl });
+        }
+        "move" => send(E::PointerMoved { position: p() }),
+        "click" => click(),
+        "double" => {
+            click();
+            click();
+        }
+        "down" => send(E::PointerPressed {
+            position: p(),
+            button,
+        }),
+        "up" => send(E::PointerReleased {
+            position: p(),
+            button,
+        }),
+        "wheel" => send(E::PointerScrolled {
+            position: p(),
+            delta_x: 0.0,
+            delta_y: n[2],
+        }),
+        "size" => ui.window().set_size(LogicalSize::new(n[0], n[1])),
+        "state" => println!("{rest:<14} {}", app.borrow().describe()),
+        "snap" => match ui.window().take_snapshot() {
+            Ok(b) => save(rest, &b),
+            Err(e) => println!("截图失败：{e}"),
+        },
+        "quit" => {
+            let _ = slint::quit_event_loop();
+        }
+        _ => {}
+    }
+}
+
+fn key(name: &str) -> SharedString {
+    let k = match name {
+        "right" => Key::RightArrow,
+        "left" => Key::LeftArrow,
+        "up" => Key::UpArrow,
+        "down" => Key::DownArrow,
+        "pagedown" => Key::PageDown,
+        "pageup" => Key::PageUp,
+        "esc" => Key::Escape,
+        "f11" => Key::F11,
+        "space" => return " ".into(),
+        c => return c.into(),
+    };
+    char::from(k).into()
+}
+
+/// 存成 PAM，ffmpeg 能读。
+fn save(path: &str, b: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
+    let mut out = format!(
+        "P7\nWIDTH {}\nHEIGHT {}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n",
+        b.width(),
+        b.height()
+    )
+    .into_bytes();
+    out.extend_from_slice(b.as_bytes());
+    if let Err(e) = std::fs::write(path, out) {
+        println!("存不了截图 {path}：{e}");
+    }
+}

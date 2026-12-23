@@ -1,0 +1,13 @@
+[package]
+name = "specular-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Headless check: opens files through the decode and video crates with no UI crate linked"
+
+[dependencies]
+specular-core = { path = "../../crates/specular-core" }
+specular-decode = { path = "../../crates/specular-decode" }
+specular-video = { path = "../../crates/specular-video" }
+specular-hwdec = { path = "../../crates/specular-hwdec" }
