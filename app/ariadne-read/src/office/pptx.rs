@@ -34,6 +34,19 @@ fn holder(sp: &El) -> Option<(&str, &str)> {
     Some((ph.at("type").unwrap_or("body"), ph.at("idx").unwrap_or("0")))
 }
 
+/// 这一张的演讲者备注，一段一行。
+fn speech(pkg: &Package, slide: &Sheet) -> Option<String> {
+    let page = pkg.xml(slide.rels.of("notesSlide")?)?;
+    let body = page
+        .down("cSld/spTree")?
+        .kids
+        .iter()
+        .find(|k| holder(k).is_some_and(|h| h.0 == "body"))?
+        .kid("txBody")?;
+    let lines: Vec<String> = body.all("p").map(|p| p.words()).collect();
+    Some(lines.join("\n").trim().to_owned())
+}
+
 /// 在版式、母版里找对应的占位符。
 fn matching<'a>(tree: &'a El, kind: &str, idx: &str, by_index: bool) -> Option<&'a El> {
     let same = |a: &str, b: &str| {
@@ -235,6 +248,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
             pages.push(Page {
                 name: format!("第 {} 张读不出来", n + 1),
                 level: 0,
+                notes: String::new(),
             });
             let _ = write!(
                 html,
@@ -399,10 +413,19 @@ pub fn convert(pkg: Package) -> Option<Made> {
         let mut name = title
             .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
             .unwrap_or_default();
+        let notes = kit
+            .pkg
+            .as_ref()
+            .and_then(|pkg| speech(pkg, &slide))
+            .unwrap_or_default();
         if slide.e.flag("show") == Some(false) {
             name = format!("（隐藏）{name}");
         }
-        pages.push(Page { name, level: 0 });
+        pages.push(Page {
+            name,
+            level: 0,
+            notes,
+        });
     }
     if pages.is_empty() {
         return None;

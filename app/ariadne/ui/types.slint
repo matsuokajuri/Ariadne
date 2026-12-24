@@ -1,0 +1,206 @@
+// 程序和界面之间传的东西。
+
+import { P } from "parts.slint";
+
+// 打开的是哪一类内容；每一类有自己的版式和工具。
+export enum Desk {
+    empty,
+    picture,
+    slides,
+    paper,
+    book,
+    text,
+    table,
+    font,
+    model,
+    drawing,
+    map,
+    scan,
+    video,
+    music,
+    midi,
+}
+
+export struct Choice {
+    text: string,
+    note: string,
+    on: bool,
+    swatch: color,
+}
+
+// 一页（一块）摆在哪儿
+export struct Leaf {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    shown: bool,
+}
+
+export struct Thumb {
+    print: image,
+    number: string,
+    name: string,
+    // 宽是高的几倍
+    aspect: float,
+}
+
+// 胶片条里的一张
+export struct Film {
+    x: length,
+    at: int,
+    shown: bool,
+    on: bool,
+}
+
+export struct Fact {
+    label: string,
+    value: string,
+}
+
+// 表格边上的一个列标或行号
+export struct Head {
+    at: length,
+    size: length,
+    text: string,
+    on: bool,
+}
+
+// 多页的内容：幻灯片、文档、书、代码、字体样张
+export global Doc {
+    in property <[Leaf]> leaves;
+    in property <[image]> prints;
+    // 放得很大时，看得见的那一块另画清楚
+    in property <[Leaf]> parts;
+    in property <[image]> part-prints;
+    in property <color> paper: white;
+    in property <color> paper-ink: black;
+    in property <bool> ready;
+    in property <float> value;
+    in property <float> portion: 1;
+    in property <string> hint;
+    in property <string> page-no;
+    in property <string> pages;
+    // 0 连续，1 单页，2 对开
+    in property <int> flow;
+    // 0 适合宽度，1 整页，2 自己定
+    in property <int> fit;
+    // 0 白，1 米黄，2 夜间
+    in property <int> tone;
+    in property <string> letters: "100%";
+    in property <string> chapter;
+    in property <string> percent;
+    in property <bool> wide-pages;
+    // 演讲者备注
+    // 这份幻灯片里有没有备注；有的话，没写的那几张下面也留着地方，翻页时画面不跳
+    in property <bool> has-notes;
+    in property <string> notes;
+    in property <[Thumb]> thumbs;
+    in property <int> thumb-at: -1;
+    in property <float> thumb-aspect: 0.75;
+    // 字体试写
+    in-out property <string> trial;
+    in property <image> trial-print;
+    in property <length> trial-h;
+    in-out property <float> trial-size: 0.3;
+
+    callback set-flow(int);
+    callback set-fit(int);
+    callback set-tone(int);
+    callback set-letters(int);
+    callback go(string);
+    callback go-page(int);
+    callback scroll-to(float);
+    callback try-out();
+}
+
+// 表格
+export global Cells {
+    in property <length> gutter: 40px;
+    in property <length> strip: 24px;
+    in property <length> hold-w;
+    in property <length> hold-h;
+    // 四块：正文、上面冻结的行、左边冻结的列、左上角
+    in property <[Leaf]> body;
+    in property <[image]> body-prints;
+    in property <[Leaf]> top;
+    in property <[image]> top-prints;
+    in property <[Leaf]> side;
+    in property <[image]> side-prints;
+    in property <[Leaf]> corner;
+    in property <[image]> corner-prints;
+    // 往右、往下滚过没有
+    in property <bool> moved-x;
+    in property <bool> moved-y;
+    in property <[Head]> columns;
+    in property <[Head]> rows;
+    // 选中的一片、光标那一格在四块里各在哪儿
+    in property <[Leaf]> areas;
+    in property <[Leaf]> cursors;
+    // 整张就是一幅图表，没有格子
+    in property <bool> chart;
+    in property <string> spot;
+    in property <string> content;
+    in property <string> formula;
+    in-out property <bool> tall;
+    in property <string> tally;
+    in property <float> value-x;
+    in property <float> portion-x: 1;
+    in property <float> value-y;
+    in property <float> portion-y: 1;
+    in property <string> hint;
+    // 位置；接着原来的选
+    callback press(length, length, bool);
+    callback stretch(length, length);
+    callback scroll-x(float);
+    callback scroll-y(float);
+}
+
+// 两边和底下的板子
+export global Side {
+    in property <bool> rail;
+    in property <bool> has-rail;
+    // 窗口窄的时候，这一栏临时盖在内容上面
+    in-out property <bool> rail-over;
+    // 0 缩略图，1 目录
+    in property <int> rail-tab;
+    in property <bool> has-thumbs;
+    // 0 没有，1 信息，2 图层和看法，3 图里的几个部分，4 明暗窗口
+    in property <int> panel;
+    in property <[Fact]> facts;
+    // 底下的标签：工作表、图纸
+    in property <[string]> tabs;
+    in property <int> tab-at;
+    // 右下角的一行小字：坐标
+    in property <string> readout;
+    in property <bool> strip;
+    // 文件夹里不止这一张图
+    in property <bool> has-strip;
+    in property <[Film]> films;
+    in property <[image]> film-prints;
+    in property <length> film-x;
+    // 明暗窗口
+    in property <bool> has-window;
+    in property <float> window-center;
+    in property <float> window-width;
+    in property <string> window-text;
+    in property <[Choice]> windows;
+    // 量尺
+    in property <bool> ruler;
+    in property <bool> ruler-shown;
+    in property <Leaf> ruler-line;
+    in property <string> ruler-text;
+    in property <length> scale-w;
+    in property <string> scale-text;
+    in property <bool> spinning;
+
+    callback toggle-rail();
+    callback pick-rail(int);
+    callback toggle-panel(int);
+    callback pick-tab(int);
+    callback pick-film(int);
+    callback film-wheel(length);
+    callback set-window(float, float);
+    callback pick-window(int);
+    callback hovered(length, length);
+}

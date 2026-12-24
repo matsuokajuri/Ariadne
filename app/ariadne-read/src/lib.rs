@@ -6,6 +6,7 @@
 mod code;
 mod dwg;
 mod emoji;
+mod facts;
 mod fonts;
 mod metafile;
 mod names;
@@ -15,6 +16,7 @@ pub mod pixels;
 mod plain;
 mod postscript;
 mod scratch;
+mod shape;
 mod slices;
 pub mod solid;
 mod substitute;
@@ -24,8 +26,12 @@ mod web;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+pub use facts::{Facts, facts, lonlat, size, trim};
 pub use names::{Names, Scale};
-pub use slices::members;
+pub use office::table::{Lines, Plan, Spot, Table, Tally};
+pub use plain::{Leaf, set_leaf};
+pub use shape::{Shape, has_notes, notes, shape, table, write_with};
+pub use slices::{Window, members, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
@@ -97,6 +103,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if solid::is_solid(e) => solid_or_other(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
         e if office::is_office(e) => office_named(source, e),
+        // 字幕和歌词单独打开，就是一份文字。
+        "srt" | "vtt" | "ass" | "ssa" | "lrc" => as_text(source),
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
         "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
         "log" if !specular_decode::sniff::is_skyscan_log(path) => {

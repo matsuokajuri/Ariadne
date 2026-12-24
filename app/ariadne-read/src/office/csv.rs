@@ -5,12 +5,15 @@ use std::sync::Arc;
 
 use specular_core::{CancelToken, Source};
 use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
+use specular_drawpage::kurbo::Rect;
 use specular_textdoc::{Bytes, TableFile};
 
 use super::grid::{
     Across, Book, Cell, Column, Down, Edge, Face, Fill, Grid, Phrase, Row, Style, Tab, Value, cuts,
 };
+use super::table::{Lines, Plan, Spot, Table, Tally, name, paint};
 use crate::page::{Pages, Sheet, session};
+use crate::pixels::Rgba;
 
 /// 格子不超过这么多的，整个读进来，长文字可以换行；再大的按页读。
 const SMALL: u64 = 300_000;
@@ -73,10 +76,10 @@ pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
         .len()
         .saturating_mul(file.table.columns.max(1) as u64)
         <= SMALL;
-    let pages: Box<dyn Pages> = if small {
-        Box::new(whole(&file, skip, name, what))
+    let pages: Arc<dyn Pages> = if small {
+        Arc::new(whole(&file, skip, name, what))
     } else {
-        Box::new(Long::new(file, skip, name, what))
+        Arc::new(Long::new(file, skip, name, what))
     };
     session(pages, source, format)
 }
@@ -221,6 +224,7 @@ struct Long {
     size: (f32, f32),
     name: String,
     what: String,
+    plan: Vec<Plan>,
 }
 
 impl Long {
@@ -241,7 +245,21 @@ impl Long {
             .collect();
         let cols = cuts(&xs, super::grid::WIDEST, 0.0, Vec::new());
         let header = header.then(|| row(0, &sample[0], true));
+        let mut wide = xs.clone();
+        for _ in 0..SPARE.1 {
+            wide.push(wide.last().copied().unwrap_or_default() + 54.0);
+        }
+        let count = file.table.len() - skip;
+        let plan = Plan {
+            name: name.clone(),
+            columns: Lines::Each(wide.into()),
+            rows: Lines::Even(count + SPARE.0, HIGH),
+            frozen: (u64::from(header.is_some()), 0),
+            chart: None,
+            used: (count, widths.len() as u64),
+        };
         let mut l = Long {
+            plan: vec![plan],
             from: skip + u64::from(header.is_some()),
             skip,
             file,
@@ -331,4 +349,116 @@ impl Pages for Long {
     fn describe(&self) -> String {
         self.what.clone()
     }
+
+    fn shape(&self) -> crate::Shape {
+        crate::Shape::Table
+    }
+
+    fn table(self: Arc<Self>) -> Option<Arc<dyn Table>> {
+        Some(self)
+    }
+}
+
+/// 大表格补几行几列空的。
+const SPARE: (u64, usize) = (50, 12);
+
+impl Table for Long {
+    fn tabs(&self) -> &[Plan] {
+        &self.plan
+    }
+
+    fn piece(
+        &self,
+        _: usize,
+        at: (f64, f64),
+        k: f64,
+        size: (u32, u32),
+        cancel: &CancelToken,
+    ) -> Option<Rgba> {
+        let (w, h) = (f64::from(size.0) / k, f64::from(size.1) / k);
+        let first = (at.1 / HIGH).max(0.0) as u64;
+        let count = (h / HIGH).ceil() as u64 + 2;
+        let read = self.file.rows(self.skip + first, count as usize);
+        let head = first == 0 && self.header.is_some();
+        let mut widths = self.widths.clone();
+        widths.resize(widths.len() + SPARE.1, 54.0);
+        let mut tab = Tab {
+            rows: read
+                .iter()
+                .enumerate()
+                .map(|(i, r)| row(i as u32, r, head && i == 0))
+                .collect(),
+            columns: columns(&widths),
+            default_width: 54.0,
+            default_height: HIGH,
+            lines: true,
+            zeros: true,
+            ..Tab::default()
+        };
+        for r in &mut tab.rows {
+            r.height = Some(HIGH as f32);
+        }
+        let styles: Vec<Style> = styles()
+            .into_iter()
+            .map(|s| Style { wrap: false, ..s })
+            .collect();
+        tab.lay_out(&styles, (count as u32, widths.len() as u32), &[]);
+        let mut book = Book::of(vec![tab]);
+        book.styles = styles;
+        let grid = book.into_one(0..count as u32, 0..widths.len() as u32);
+        let y = at.1 - first as f64 * HIGH;
+        paint(
+            grid.block(0, Rect::new(at.0, y, at.0 + w, y + h))?,
+            k,
+            size,
+            cancel,
+        )
+    }
+
+    fn spot(&self, _: usize, row: u64, column: u64) -> Spot {
+        let read = self.file.rows(self.skip + row, 1);
+        let text = read.first().and_then(|r| r.get(column as usize));
+        Spot {
+            name: name(row, column),
+            text: text.cloned().unwrap_or_default(),
+            formula: None,
+            area: [row, column, row, column],
+        }
+    }
+
+    fn tally(&self, _: usize, [r0, c0, r1, c1]: [u64; 4], cancel: &CancelToken) -> Tally {
+        const STEP: u64 = 5000;
+        let mut out = Tally::default();
+        let end = (r1 + 1).min(self.file.table.len().saturating_sub(self.skip));
+        let mut at = r0;
+        while at < end && !cancel.is_cancelled() {
+            let n = STEP.min(end - at);
+            for r in self.file.rows(self.skip + at, n as usize) {
+                for f in r.iter().take(c1 as usize + 1).skip(c0 as usize) {
+                    if !f.is_empty() {
+                        out.add(amount(f));
+                    }
+                }
+            }
+            at += n;
+        }
+        out
+    }
+}
+
+/// 写成 `1,234.5`、`¥12`、`8%` 的数。
+fn amount(s: &str) -> Option<f64> {
+    if !numeric(s) {
+        return None;
+    }
+    let bare: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | 'e' | 'E'))
+        .collect();
+    let v: f64 = bare.parse().ok()?;
+    Some(if s.trim_end().ends_with('%') {
+        v / 100.0
+    } else {
+        v
+    })
 }

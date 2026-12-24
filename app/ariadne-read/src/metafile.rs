@@ -19,6 +19,9 @@ struct Drawing {
 }
 
 impl Pages for Drawing {
+    fn shape(&self) -> crate::Shape {
+        crate::Shape::Whole
+    }
     fn count(&self) -> u32 {
         1
     }
@@ -48,7 +51,7 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     )?;
     let image = Image::from_rgba(p.w, p.h, p.data)?;
     Some(crate::page::session(
-        Box::new(Drawing {
+        Arc::new(Drawing {
             size: (w as f32, h as f32),
             image: Arc::new(image),
         }),

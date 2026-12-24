@@ -45,6 +45,54 @@ pub fn members(s: &dyn Session) -> Vec<PathBuf> {
     }
 }
 
+/// 摊开成一层层的扫描。
+pub fn is_stack(s: &dyn Session) -> bool {
+    s.as_any().is_some_and(|a| a.is::<Slide>())
+}
+
+/// 灰度扫描把哪一段数值画成从黑到白。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    pub center: f64,
+    pub width: f64,
+}
+
+/// 文件自己定的窗口，和数值的范围；不是灰度的返回 `None`。
+pub fn window(s: &dyn Session, cancel: &CancelToken) -> Option<(Window, (f64, f64))> {
+    let f = s.modality_frame(cancel)?.ok()?;
+    if !f.is_grey() {
+        return None;
+    }
+    let range = f.value_range()?;
+    let whole = Window {
+        center: (range.0 + range.1) / 2.0,
+        width: (range.1 - range.0).max(1.0),
+    };
+    let own = match f.default_voi().0 {
+        Voi::Window { center, width, .. } => Window { center, width },
+        Voi::Lut(_) => whole,
+    };
+    Some((own, range))
+}
+
+/// 换一个窗口画。
+pub fn windowed(s: &dyn Session, w: Window, cancel: &CancelToken) -> Option<Result<Raster>> {
+    let voi = Voi::Window {
+        center: w.center,
+        width: w.width.max(1.0),
+        function: specular_dicom::VoiFunction::Linear,
+    };
+    let f = match s.modality_frame(cancel)? {
+        Ok(f) => f,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(
+        f.render(&voi)
+            .map(picture)
+            .map_err(|e| DecodeError::Malformed(e.to_string())),
+    )
+}
+
 struct Deck {
     base: Arc<dyn Session>,
     what: What,
@@ -645,9 +693,6 @@ impl Session for Slide {
         self.whole.as_ref()?.drawing()
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
-        if matches!(self.deck.what, What::Files(_)) {
-            return Some(self);
-        }
-        self.whole.as_ref()?.as_any()
+        Some(self)
     }
 }

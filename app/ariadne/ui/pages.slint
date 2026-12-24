@@ -1,7 +1,8 @@
 // 画面区域里的内容：开始页、音乐页、曲目列表、字幕。
 
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Keycap } from "parts.slint";
+import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
+import { SpeedButton, Volume } from "desks.slint";
 
 export struct Track {
     title: string,
@@ -235,6 +236,26 @@ export component Song inherits Rectangle {
     in property <int> lyric-at;
     in property <bool> lyrics-timed;
     callback pick-lyric(int);
+    in property <bool> playing;
+    in property <bool> can-play;
+    in property <bool> many;
+    in property <float> progress;
+    in property <string> time-now;
+    in property <string> time-total;
+    in property <string> time-hover;
+    // 0 顺着放，1 整张循环，2 单曲循环，3 随便放
+    in property <int> order;
+    in property <string> speed;
+    in property <bool> speed-open;
+    in property <float> volume;
+    in property <bool> muted;
+    callback act(string);
+    callback hover-time(float);
+    callback scrub(float);
+    callback seek(float);
+    callback set-volume(float);
+    callback open-speed(length);
+    property <length> desk-w: min(420px, (root.sung ? root.room * 0.44 - 48px : root.room - 64px));
     property <bool> sung: root.lyrics.length > 0;
     if root.haze.width > 0: Image {
         width: 100%;
@@ -277,6 +298,73 @@ export component Song inherits Rectangle {
         if root.artist != "": Label { text: root.artist; font-size: 15px; color: P.ink2; horizontal-alignment: center; overflow: elide; }
         if root.album != "": Rectangle { height: 4px; }
         if root.album != "": Label { text: root.album; color: P.ink3; horizontal-alignment: center; overflow: elide; }
+        Rectangle { height: 16px; }
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: root.desk-w;
+                Slider {
+                    height: 24px;
+                    label: "进度";
+                    enabled: root.can-play;
+                    value: root.progress;
+                    hover-text: root.time-hover;
+                    hovered(f) => { root.hover-time(f); }
+                    dragged(f) => { root.scrub(f); }
+                    released(f) => { root.seek(f); }
+                }
+                HorizontalLayout {
+                    height: 16px;
+                    Label { text: root.time-now; font-size: 11px; color: P.ink2; }
+                    Rectangle { }
+                    Label { text: root.time-total; font-size: 11px; color: P.ink3; }
+                }
+                Rectangle { height: 8px; }
+                HorizontalLayout {
+                    height: 52px;
+                    alignment: space-between;
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            tip: root.order == 0 ? "放完就停" : root.order == 1 ? "整张循环" : root.order == 2 ? "单曲循环" : "随机播放";
+                            icon: root.order == 2 ? Icons.repeat-one : root.order == 3 ? Icons.shuffle : Icons.repeat;
+                            lit: root.order != 0;
+                            clicked => { root.act("order"); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton { side: 44px; icon-size: 24px; tip: "上一首"; keys: ""; enabled: root.many; icon: Icons.prev; clicked => { root.act("song-prev"); } }
+                    }
+                    Rectangle {
+                        width: 52px;
+                        height: 52px;
+                        border-radius: 26px;
+                        background: big.pressed ? P.accent.darker(12%) : big.has-hover ? P.accent.brighter(8%) : P.accent;
+                        animate background { duration: P.quick; easing: ease-out; }
+                        accessible-role: button;
+                        accessible-label: root.playing ? "暂停" : "播放";
+                        accessible-action-default => { root.act("play"); }
+                        Icon { size: 28px; filled: true; commands: root.playing ? Icons.pause : Icons.play; ink: P.on-accent; }
+                        big := TouchArea { enabled: root.can-play; clicked => { root.act("play"); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton { side: 44px; icon-size: 24px; tip: "下一首"; keys: ""; enabled: root.many; icon: Icons.next; clicked => { root.act("song-next"); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        speeds := SpeedButton { speed: root.speed; on: root.speed-open; enabled: root.can-play; clicked => { root.open-speed(self.middle); } }
+                    }
+                }
+                Rectangle { height: 8px; }
+                HorizontalLayout {
+                    alignment: center;
+                    height: 36px;
+                    Volume { value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
+                }
+            }
+        }
     }
     if root.sung: Lyrics {
         x: root.room * 0.44 + 8px;
@@ -386,7 +474,7 @@ export component Welcome inherits VerticalLayout {
     Rectangle { height: 20px; }
     Label { text: "把文件拖进来"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
-    Label { text: "图片、视频、音乐、MIDI、PDF 都可以"; color: P.ink2; horizontal-alignment: center; }
+    Label { text: "看图、看片、听歌，也看文档、表格、幻灯片、电子书、三维模型和图纸"; color: P.ink2; horizontal-alignment: center; }
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
@@ -407,9 +495,9 @@ export component Welcome inherits VerticalLayout {
     HorizontalLayout {
         alignment: center;
         spacing: 24px;
-        KeyHelp { keys: ["空格"]; text: "播放"; }
+        KeyHelp { keys: ["空格"]; text: "继续往下"; }
         KeyHelp { keys: ["←", "→"]; text: "前后走"; }
-        KeyHelp { keys: ["PgUp", "PgDn"]; text: "换文件"; }
+        KeyHelp { keys: ["Ctrl", "←", "→"]; text: "换文件"; }
         KeyHelp { keys: ["F"]; text: "全屏"; }
     }
 }

@@ -22,6 +22,10 @@ const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yam
 const SOUND: &str = " mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff \
 mod s3m xm it mid midi kar rmi ";
 
+/// 照片和图画：胶片条里列出来，放映时一张张换。
+const PICTURE: &str = " jpg jpeg jpe jfif png apng gif webp avif jxl jp2 j2k heic heif tif tiff bmp ico tga \
+qoi pnm ppm pgm pbm dds svg svgz exr hdr psd psb xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw ";
+
 fn listed(p: &Path, list: &str) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
@@ -34,6 +38,10 @@ pub fn is_media(p: &Path) -> bool {
 
 fn is_text(p: &Path) -> bool {
     listed(p, TEXT) || !is_media(p) && ariadne_read::is_code(p)
+}
+
+pub fn is_picture(p: &Path) -> bool {
+    listed(p, PICTURE)
 }
 
 pub fn is_sound(p: &Path) -> bool {

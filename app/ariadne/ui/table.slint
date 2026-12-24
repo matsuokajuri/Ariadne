@@ -1,0 +1,232 @@
+// 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
+
+import { P, Icons, Icon, Label, Scroller } from "parts.slint";
+import { Leaf, Head, Cells, Side } from "types.slint";
+
+component Pane inherits Rectangle {
+    in property <[Leaf]> tiles;
+    in property <[image]> prints;
+    in property <Leaf> area;
+    in property <Leaf> cursor;
+    clip: true;
+    background: white;
+    for t[i] in root.tiles: Image {
+        x: t.x;
+        y: t.y;
+        width: t.w;
+        height: t.h;
+        visible: t.shown;
+        source: root.prints[i];
+        image-fit: fill;
+    }
+    Rectangle {
+        x: root.area.x;
+        y: root.area.y;
+        width: root.area.w;
+        height: root.area.h;
+        visible: root.area.shown;
+        background: P.accent.with-alpha(16%);
+    }
+    Rectangle {
+        x: root.cursor.x - 1px;
+        y: root.cursor.y - 1px;
+        width: root.cursor.w + 2px;
+        height: root.cursor.h + 2px;
+        visible: root.cursor.shown;
+        border-width: 2px;
+        border-color: P.accent;
+    }
+}
+
+component HeadCell inherits Rectangle {
+    in property <Head> head;
+    in property <bool> flat;
+    background: root.head.on ? P.accent.with-alpha(22%) : transparent;
+    Label {
+        text: root.head.text;
+        font-size: 11px;
+        color: root.head.on ? P.ink : P.ink2;
+        font-weight: root.head.on ? 600 : 400;
+        horizontal-alignment: center;
+        overflow: clip;
+    }
+    Rectangle {
+        x: root.flat ? parent.width - 1px : 0px;
+        y: root.flat ? 0px : parent.height - 1px;
+        width: root.flat ? 1px : parent.width;
+        height: root.flat ? parent.height : 1px;
+        background: P.line;
+    }
+}
+
+export component Table inherits Rectangle {
+    callback wheel(length, length, bool);
+    callback touched();
+    property <length> left: Cells.gutter;
+    property <length> up: Cells.strip;
+    property <length> body-x: root.left + Cells.hold-w;
+    property <length> body-y: root.up + Cells.hold-h;
+    clip: true;
+    // 正文
+    Pane {
+        x: root.body-x;
+        y: root.body-y;
+        width: max(0px, root.width - root.body-x);
+        height: max(0px, root.height - root.body-y);
+        tiles: Cells.body;
+        prints: Cells.body-prints;
+        area: Cells.areas[0];
+        cursor: Cells.cursors[0];
+    }
+    if Cells.hold-h > 0px: Pane {
+        x: root.body-x;
+        y: root.up;
+        width: max(0px, root.width - root.body-x);
+        height: Cells.hold-h;
+        tiles: Cells.top;
+        prints: Cells.top-prints;
+        area: Cells.areas[1];
+        cursor: Cells.cursors[1];
+    }
+    if Cells.hold-w > 0px: Pane {
+        x: root.left;
+        y: root.body-y;
+        width: Cells.hold-w;
+        height: max(0px, root.height - root.body-y);
+        tiles: Cells.side;
+        prints: Cells.side-prints;
+        area: Cells.areas[2];
+        cursor: Cells.cursors[2];
+    }
+    if Cells.hold-w > 0px && Cells.hold-h > 0px: Pane {
+        x: root.left;
+        y: root.up;
+        width: Cells.hold-w;
+        height: Cells.hold-h;
+        tiles: Cells.corner;
+        prints: Cells.corner-prints;
+        area: Cells.areas[3];
+        cursor: Cells.cursors[3];
+    }
+    // 冻结线：滚过去以后才深一点
+    if Cells.hold-h > 0px: Rectangle { x: root.left; y: root.body-y - 1px; width: root.width; height: 1px; background: Cells.moved-y ? #00000055 : #0000002e; }
+    if Cells.hold-w > 0px: Rectangle { x: root.body-x - 1px; y: root.up; width: 1px; height: root.height; background: Cells.moved-x ? #00000055 : #0000002e; }
+
+    hand := TouchArea {
+        x: root.left;
+        y: root.up;
+        width: parent.width - root.left;
+        height: parent.height - root.up;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.touched();
+                Cells.press(self.mouse-x, self.mouse-y, e.modifiers.shift);
+            }
+        }
+        moved => { Cells.stretch(self.mouse-x, self.mouse-y); }
+        scroll-event(e) => {
+            if (e.modifiers.shift && e.delta-x == 0px) { root.wheel(e.delta-y, 0px, e.modifiers.control); }
+            else { root.wheel(e.delta-x, e.delta-y, e.modifiers.control); }
+            accept
+        }
+    }
+
+    Rectangle {
+        x: root.left;
+        y: 0;
+        width: parent.width - root.left;
+        height: root.up;
+        background: P.surface;
+        clip: true;
+        for c in Cells.columns: HeadCell { x: c.at; width: c.size; height: parent.height; head: c; flat: true; }
+        Rectangle { y: parent.height - 1px; height: 1px; background: P.line2; }
+    }
+    Rectangle {
+        x: 0;
+        y: root.up;
+        width: root.left;
+        height: parent.height - root.up;
+        background: P.surface;
+        clip: true;
+        for r in Cells.rows: HeadCell { y: r.at; width: parent.width; height: r.size; head: r; }
+        Rectangle { x: parent.width - 1px; width: 1px; background: P.line2; }
+    }
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.left;
+        height: root.up;
+        visible: !Cells.chart;
+        background: P.surface;
+        Rectangle { x: parent.width - 1px; width: 1px; background: P.line2; }
+        Rectangle { y: parent.height - 1px; height: 1px; background: P.line2; }
+    }
+    Scroller {
+        x: parent.width - self.width;
+        y: root.body-y;
+        width: 14px;
+        height: parent.height - root.body-y - 14px;
+        value: Cells.value-y;
+        portion: Cells.portion-y;
+        hint: Cells.hint;
+        moved-to(f) => { Cells.scroll-y(f); }
+    }
+    Scroller {
+        x: root.body-x;
+        y: parent.height - self.height;
+        width: parent.width - root.body-x - 14px;
+        height: 14px;
+        flat: true;
+        value: Cells.value-x;
+        portion: Cells.portion-x;
+        moved-to(f) => { Cells.scroll-x(f); }
+    }
+}
+
+// 表格上面一条：选中的是哪一格，里面写了什么，公式是什么
+export component SpotBar inherits Rectangle {
+    height: Cells.tall ? 104px : 36px;
+    TouchArea { }
+    Rectangle {
+        x: 8px;
+        y: 4px;
+        width: 84px;
+        height: 28px;
+        border-radius: 6px;
+        background: P.hover;
+        Label { text: Cells.spot; font-size: 12px; font-weight: 600; }
+    }
+    if Cells.formula != "": Label { x: 104px; y: 4px; height: 28px; text: "ƒ"; font-size: 15px; font-italic: true; color: P.ink3; }
+    // 换行多的内容按下箭头展开
+    Rectangle {
+        x: Cells.formula != "" ? 124px : 104px;
+        y: 4px;
+        width: root.width - self.x - 44px;
+        height: root.height - 8px;
+        clip: true;
+        TextInput {
+            width: 100%;
+            height: 100%;
+            read-only: true;
+            single-line: !Cells.tall;
+            wrap: Cells.tall ? word-wrap : no-wrap;
+            text: Cells.formula != "" ? Cells.formula + (Cells.content != "" ? "    →  " + Cells.content : "") : Cells.content;
+            font-size: 13px;
+            color: P.ink;
+            selection-background-color: P.accent.with-alpha(40%);
+            vertical-alignment: Cells.tall ? top : center;
+            accessible-label: "这一格的内容";
+        }
+    }
+    Rectangle {
+        x: parent.width - 36px;
+        y: 4px;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: more.pressed ? P.press : more.has-hover ? P.hover : transparent;
+        Icon { size: 16px; commands: Cells.tall ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"; ink: P.ink2; }
+        more := TouchArea { clicked => { Cells.tall = !Cells.tall; } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
+}

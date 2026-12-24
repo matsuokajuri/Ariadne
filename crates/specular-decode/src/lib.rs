@@ -157,6 +157,7 @@ pub use dicom_dec::{
     Calibration, DEFAULT_CINE_FRAME, Graphics, MedicalSummary, ModalityFrame, SpacingKind,
     Uncalibrated, Voi, VoiFunction, VoiSource, open_dicom_frame,
 };
+pub use epub_dec::set_book_page;
 pub use exif::{
     exif_date_taken, exif_facts, exif_orientation, exif_position, jpeg_exif, png_date_taken,
 };

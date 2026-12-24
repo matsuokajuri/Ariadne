@@ -122,7 +122,7 @@ pub fn open(
         starts,
         count,
     };
-    Some(session(Box::new(book), source, format))
+    Some(session(Arc::new(book), source, format))
 }
 
 impl One {
@@ -232,6 +232,39 @@ impl<'a> Setter<'a> {
             em: f32::from(em.max(1)),
             marks: Vec::new(),
         })
+    }
+
+    /// 一行放得下几个字节，尽量在空格处断开。至少一个字。
+    fn fits(&self, text: &str, size: f32, room: f32) -> usize {
+        let shaper = self.shaper.shaper(&self.font).build();
+        let mut buffer = UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.guess_segment_properties();
+        let out = shaper.shape(buffer, ShapeOptions::new());
+        let mut steps: Vec<(usize, f32)> = out
+            .glyph_infos()
+            .iter()
+            .zip(out.glyph_positions())
+            .map(|(g, p)| (g.cluster as usize, p.x_advance as f32 * size / self.em))
+            .collect();
+        // 从右往左的文字，次序是反的。
+        steps.sort_by_key(|s| s.0);
+        let mut pen = 0.0;
+        let end = steps.iter().find(|(_, w)| {
+            pen += w;
+            pen > room
+        });
+        let Some(&(end, _)) = end else {
+            return text.len();
+        };
+        let end = text.floor_char_boundary(end);
+        if end == 0 {
+            return text.chars().next().map_or(0, char::len_utf8);
+        }
+        match text[..end].rfind(' ') {
+            Some(i) if i > 0 && !text[end..].starts_with(' ') => i,
+            _ => end,
+        }
     }
 
     /// 从 `x` 开始、基线在 `y`。
@@ -638,7 +671,40 @@ fn thousands(n: usize) -> String {
     out
 }
 
+/// 试写最多排多少行。
+const MOST_LINES: usize = 60;
+
 impl Pages for Book {
+    fn shape(&self) -> crate::Shape {
+        crate::Shape::Font
+    }
+
+    fn write(&self, n: u32, text: &str, size: f32, width: f32) -> Option<Sheet> {
+        let (one, _) = self.leaf(n)?;
+        let face = self.face(one);
+        let mut set = Setter::new(&one.font, face.metrics.units_per_em).ok()?;
+        let step = size * 1.35;
+        let mut lines = Vec::new();
+        for l in text.lines() {
+            let mut rest = l;
+            while lines.len() < MOST_LINES {
+                let n = set.fits(rest, size, width);
+                lines.push(&rest[..n]);
+                rest = rest[n..].trim_start();
+                if rest.is_empty() {
+                    break;
+                }
+            }
+        }
+        for (i, l) in lines.iter().enumerate() {
+            let y = step * i as f32 + size * 1.02;
+            set.text(l, size, (0.0, y), f32::MAX, None);
+        }
+        let mut sheet = Sheet::new((width, step * lines.len().max(1) as f32));
+        sheet.marks = set.marks;
+        Some(sheet)
+    }
+
     fn count(&self) -> u32 {
         self.count as u32
     }

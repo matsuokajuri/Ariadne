@@ -46,6 +46,138 @@ const COLORS: [[f32; 3]; 16] = [
     [0.88, 0.60, 0.72],
 ];
 
+/// 通用 MIDI 规定的一百二十八种乐器。
+const INSTRUMENTS: [&str; 128] = [
+    "大钢琴",
+    "亮音钢琴",
+    "电子大钢琴",
+    "酒吧钢琴",
+    "电钢琴 1",
+    "电钢琴 2",
+    "羽管键琴",
+    "击弦古钢琴",
+    "钢片琴",
+    "钟琴",
+    "八音盒",
+    "颤音琴",
+    "马林巴",
+    "木琴",
+    "管钟",
+    "扬琴",
+    "拉杆风琴",
+    "打击风琴",
+    "摇滚风琴",
+    "管风琴",
+    "簧风琴",
+    "手风琴",
+    "口琴",
+    "探戈手风琴",
+    "尼龙弦吉他",
+    "钢弦吉他",
+    "爵士电吉他",
+    "清音电吉他",
+    "闷音电吉他",
+    "过载吉他",
+    "失真吉他",
+    "吉他泛音",
+    "原声贝斯",
+    "指弹电贝斯",
+    "拨片电贝斯",
+    "无品贝斯",
+    "击弦贝斯 1",
+    "击弦贝斯 2",
+    "合成贝斯 1",
+    "合成贝斯 2",
+    "小提琴",
+    "中提琴",
+    "大提琴",
+    "低音提琴",
+    "弦乐震音",
+    "弦乐拨奏",
+    "竖琴",
+    "定音鼓",
+    "弦乐合奏 1",
+    "弦乐合奏 2",
+    "合成弦乐 1",
+    "合成弦乐 2",
+    "人声“啊”",
+    "人声“嘟”",
+    "合成人声",
+    "乐队齐奏",
+    "小号",
+    "长号",
+    "大号",
+    "弱音小号",
+    "圆号",
+    "铜管组",
+    "合成铜管 1",
+    "合成铜管 2",
+    "高音萨克斯",
+    "中音萨克斯",
+    "次中音萨克斯",
+    "上低音萨克斯",
+    "双簧管",
+    "英国管",
+    "大管",
+    "单簧管",
+    "短笛",
+    "长笛",
+    "竖笛",
+    "排箫",
+    "吹瓶",
+    "尺八",
+    "口哨",
+    "陶笛",
+    "方波主音",
+    "锯齿波主音",
+    "汽笛主音",
+    "吹管主音",
+    "电吉他主音",
+    "人声主音",
+    "五度主音",
+    "贝斯加主音",
+    "新世纪铺底",
+    "温暖铺底",
+    "复音铺底",
+    "合唱铺底",
+    "弓弦铺底",
+    "金属铺底",
+    "光环铺底",
+    "扫频铺底",
+    "雨滴",
+    "电影声轨",
+    "水晶",
+    "大气",
+    "明亮",
+    "精灵",
+    "回声",
+    "科幻",
+    "西塔琴",
+    "班卓琴",
+    "三味线",
+    "日本筝",
+    "卡林巴",
+    "风笛",
+    "民间提琴",
+    "唢呐",
+    "碎铃",
+    "阿哥哥铃",
+    "钢鼓",
+    "木鱼",
+    "太鼓",
+    "旋律筒鼓",
+    "合成鼓",
+    "反镲",
+    "吉他换把声",
+    "呼吸声",
+    "海浪",
+    "鸟鸣",
+    "电话铃",
+    "直升机",
+    "掌声",
+    "枪声",
+];
+
 /// 一个方块：左上右下（物理像素）、颜色和不透明度、圆角半径。
 pub type Quad = [f32; 9];
 
@@ -62,9 +194,20 @@ struct Note {
     channel: u8,
 }
 
+/// 一个声部：一个通道上的音。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Voice {
+    pub channel: u8,
+    /// 用什么乐器。
+    pub name: &'static str,
+    pub notes: usize,
+    pub color: [u8; 3],
+}
+
 /// 一首曲子的音符，按开始时间排好。
 pub struct Roll {
     notes: Vec<Note>,
+    pub voices: Vec<Voice>,
     /// 到这个音为止，最晚结束在什么时候；用来跳过已经过去的。
     reach: Vec<u64>,
     low: u8,
@@ -119,10 +262,16 @@ impl Roll {
         let mut notes: Vec<Note> = Vec::with_capacity(song.notes);
         // 每个通道每个键按下还没松开的音；同一个键重复按下时，先按的先松开。
         let mut held: Vec<VecDeque<usize>> = vec![VecDeque::new(); 16 * 128];
+        // 每个通道此刻的乐器、弹第一个音时的乐器、有多少音。
+        let (mut program, mut first, mut count) = ([0u8; 16], [None; 16], [0usize; 16]);
         let slot = |channel: u8, key: u8| usize::from(channel & 15) * 128 + usize::from(key & 127);
         for e in &song.events {
             match e.kind {
+                Kind::Program(p) => program[usize::from(e.channel & 15)] = p & 127,
                 Kind::NoteOn { key, .. } => {
+                    let c = usize::from(e.channel & 15);
+                    first[c].get_or_insert(program[c]);
+                    count[c] += 1;
                     held[slot(e.channel, key)].push_back(notes.len());
                     notes.push(Note {
                         start: e.us,
@@ -164,8 +313,25 @@ impl Roll {
             notes.iter().map(|n| n.key).min()?,
             notes.iter().map(|n| n.key).max()?,
         );
+        let voices = (0..16u8)
+            .filter_map(|channel| {
+                let c = usize::from(channel);
+                Some(Voice {
+                    channel,
+                    name: if channel == DRUMS {
+                        "鼓"
+                    } else {
+                        INSTRUMENTS[usize::from(first[c]?)]
+                    },
+                    notes: count[c],
+                    color: COLORS[c].map(|v| (v * 255.0) as u8),
+                })
+                .filter(|v| v.notes > 0)
+            })
+            .collect();
         Some(Roll {
             notes,
+            voices,
             reach,
             low,
             high,
@@ -193,8 +359,8 @@ impl Roll {
             .filter(move |n| n.end >= left)
     }
 
-    /// 时间走到 `t` 秒时的画面，按先后顺序叠上去。
-    pub fn scene(&self, t: f64, look: Look, out: &mut Vec<Quad>) {
+    /// 时间走到 `t` 秒时的画面，按先后顺序叠上去。`faded` 里的通道（一位一个）只留个影子。
+    pub fn scene(&self, t: f64, look: Look, faded: u16, out: &mut Vec<Quad>) {
         out.clear();
         let (w, h, u) = (look.w, look.h, look.unit);
         let (keys, head, second) = (look.keys(), look.head(), look.second());
@@ -225,14 +391,16 @@ impl Roll {
                 // 右边留一条缝，连着弹的同一个音才分得开；再短的音也看得见。
                 let x1 = (x_of(n.end) - hair).max(x0 + 3.0 * u);
                 let mut c = COLORS[usize::from(n.channel)];
+                let pale = faded >> n.channel & 1 == 1;
                 let sounding = n.start <= now && now < n.end;
-                if sounding {
+                if sounding && !pale {
                     if !drums {
                         lit[usize::from(n.key)] = Some(c);
                     }
                     c = c.map(|v| v + (1.0 - v) * 0.45);
                 }
                 let a = if n.end <= now { 0.38 } else { 1.0 };
+                let a = if pale { a * 0.18 } else { a };
                 let r = (3.0 * u).min((y1 - y0) / 2.0 - gap).min((x1 - x0) / 2.0);
                 out.push(quad([x0, y0 + gap, x1, y1 - gap], c, a, r.max(0.0)));
             }
@@ -353,7 +521,7 @@ mod tests {
     /// 颜色和不透明度都对得上的方块。
     fn boxes(r: &Roll, t: f64, color: [f32; 3], a: f32) -> Vec<Quad> {
         let mut v = Vec::new();
-        r.scene(t, LOOK, &mut v);
+        r.scene(t, LOOK, 0, &mut v);
         v.retain(|q| q[4..8] == [color[0], color[1], color[2], a] && q[0] >= 0.0);
         v
     }
@@ -443,7 +611,7 @@ mod tests {
     fn only_real_notes_light_the_keyboard() {
         let whole = |r: &Roll, c: [f32; 3]| {
             let mut v = Vec::new();
-            r.scene(0.5, LOOK, &mut v);
+            r.scene(0.5, LOOK, 0, &mut v);
             v.iter().any(|q| q[0] == 0.0 && q[4..7] == c)
         };
         let piano = roll(vec![on(0, 0, 60), off(1_000_000, 0, 60)]);

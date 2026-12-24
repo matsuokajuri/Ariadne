@@ -25,6 +25,9 @@ pub struct Left {
     /// 放到第几秒。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<f64>,
+    /// 看到文档的几分之几。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<f64>,
     /// 亲自选过的字幕。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle: Option<String>,
@@ -35,12 +38,30 @@ pub struct Left {
     pub used: u64,
 }
 
+/// 一类文档怎么摆。
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Style {
+    /// 0 往下滚，1 一次一页，2 两页并排。
+    pub flow: u8,
+    /// 0 适合宽度，1 整页。
+    pub fit: u8,
+    /// 0 白纸，1 米黄，2 夜间；没选过就跟着界面的深浅。
+    pub tone: Option<u8>,
+    /// 书里的字放大多少。
+    pub letters: f32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
     volume: f32,
     /// 字幕开着。
     subtitles: bool,
+    /// 音乐放完一首以后：0 停，1 整张循环，2 单曲循环，3 随便放。
+    order: u8,
+    /// 左边一栏、胶片条开着没有，按类别的名字。
+    rails: HashMap<String, bool>,
+    styles: HashMap<String, Style>,
     files: HashMap<String, Left>,
 }
 
@@ -49,6 +70,9 @@ impl Default for Saved {
         Saved {
             volume: 0.8,
             subtitles: true,
+            order: 0,
+            rails: HashMap::new(),
+            styles: HashMap::new(),
             files: HashMap::new(),
         }
     }
@@ -102,6 +126,30 @@ impl Memory {
 
     pub fn set_subtitles(&mut self, on: bool) {
         self.saved.subtitles = on;
+    }
+
+    pub fn order(&self) -> u8 {
+        self.saved.order.min(3)
+    }
+
+    pub fn set_order(&mut self, o: u8) {
+        self.saved.order = o;
+    }
+
+    pub fn rail(&self, desk: &str) -> Option<bool> {
+        self.saved.rails.get(desk).copied()
+    }
+
+    pub fn set_rail(&mut self, desk: &str, on: bool) {
+        self.saved.rails.insert(desk.to_owned(), on);
+    }
+
+    pub fn style(&self, desk: &str) -> Option<Style> {
+        self.saved.styles.get(desk).copied()
+    }
+
+    pub fn set_style(&mut self, desk: &str, s: Style) {
+        self.saved.styles.insert(desk.to_owned(), s);
     }
 
     pub fn get(&self, key: &str) -> Left {

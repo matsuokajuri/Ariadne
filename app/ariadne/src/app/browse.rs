@@ -1,0 +1,346 @@
+//! 换文件、胶片条、放映，左边一栏和右边的面板。
+
+use super::*;
+
+/// 放映照片时一张停多久。
+const HOLD: Duration = Duration::from_secs(5);
+
+/// 右边面板的几种，和 `types.slint` 里的 `Side.panel` 一致。
+const INFO: i32 = 1;
+const WAYS: i32 = 2;
+const PARTS: i32 = 3;
+const SHADES: i32 = 4;
+
+impl App {
+    // --- 胶片条 ---
+
+    pub(super) fn show_films(&mut self) {
+        let Some(own) = self.path().cloned() else {
+            return;
+        };
+        if self.desk() != Desk::Picture {
+            return;
+        }
+        let ui = self.ui();
+        if !self
+            .films
+            .as_ref()
+            .is_some_and(|f| f.same(&self.files, &own))
+        {
+            self.films = Some(Films::new(&ui, &self.files, &own, self.waker()));
+        }
+        if let Some(f) = &mut self.films {
+            ui.global::<Side>().set_has_strip(f.len() > 1);
+            f.show(&ui, &own);
+        }
+    }
+
+    pub(super) fn take_films(&mut self) {
+        let ui = self.ui();
+        if let Some(f) = &mut self.films
+            && f.take()
+        {
+            f.layout(&ui);
+        }
+    }
+
+    pub fn pick_film(&mut self, i: i32) {
+        let to = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.films.as_ref()?.path(i))
+            .and_then(|p| self.files.iter().position(|f| f == p));
+        if let Some(at) = to {
+            self.go_file(at);
+        }
+    }
+
+    pub fn film_wheel(&mut self, d: f32) {
+        let ui = self.ui();
+        if let Some(f) = &mut self.films {
+            f.wheel(&ui, d);
+        }
+    }
+
+    // --- 左边一栏 ---
+
+    /// 缩略图、目录、章节：有就能打开，开没开着按类别记着。
+    pub(super) fn show_rail(&mut self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let desk = self.desk();
+        let pages = self.item.as_ref().map_or(0, |i| i.pages);
+        let thumbs = matches!(desk, Desk::Slides | Desk::Paper) && pages > 1;
+        let listed = ui.get_chapters().row_count() > 0;
+        side.set_has_thumbs(thumbs);
+        side.set_has_rail(thumbs || listed);
+        side.set_rail_over(false);
+        // 有目录的先看目录；幻灯片认画面比认标题快。
+        side.set_rail_tab(i32::from(listed && (desk != Desk::Slides || !thumbs)));
+        let own = matches!(desk, Desk::Slides | Desk::Paper);
+        side.set_rail(self.memory.rail(desk::name(desk)).unwrap_or(own));
+    }
+
+    /// 左边一栏；看图时是底下的胶片条。
+    pub fn toggle_rail(&mut self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let desk = self.desk();
+        if desk == Desk::Picture {
+            let on = !side.get_strip();
+            side.set_strip(on);
+            self.memory.set_rail("picture", on);
+        } else if side.get_has_rail() && ui.get_narrow() {
+            return side.set_rail_over(!side.get_rail_over());
+        } else if side.get_has_rail() {
+            let on = !side.get_rail();
+            side.set_rail(on);
+            self.memory.set_rail(desk::name(desk), on);
+        } else {
+            return self.toast("这个文件没有目录");
+        }
+        self.save_later();
+    }
+
+    pub fn pick_rail(&mut self, tab: i32) {
+        self.ui().global::<Side>().set_rail_tab(tab);
+        self.ui().invoke_reveal_page();
+    }
+
+    // --- 右边的面板 ---
+
+    fn has_panel(&self, p: i32) -> bool {
+        let ui = self.ui();
+        match p {
+            INFO => self.item.is_some(),
+            WAYS => ui.get_ways().row_count() > 0,
+            PARTS => ui.get_parts().row_count() > 1,
+            SHADES => ui.global::<Side>().get_has_window(),
+            _ => false,
+        }
+    }
+
+    /// 换了文件：信息开着就还是信息，不然看这一类自己的面板上次开没开着。
+    pub(super) fn show_panel(&mut self) {
+        let own = desk::panel(self.desk());
+        let parts = self.item.as_ref().is_some_and(|i| i.pages > 1);
+        let has = match own {
+            // 名字还没读出来，不过一定会有。
+            PARTS => parts,
+            SHADES => self.item.as_ref().is_some_and(|i| i.shade.is_some()),
+            p => self.has_panel(p),
+        };
+        let open = |name: &str, usual| self.memory.rail(name).unwrap_or(usual);
+        let p = if open("info", false) {
+            INFO
+        } else if has && open(&panel_name(self.desk()), own == PARTS) {
+            own
+        } else {
+            0
+        };
+        self.ui().global::<Side>().set_panel(p);
+        if p == INFO {
+            self.ask_facts();
+        }
+    }
+
+    pub fn toggle_panel(&mut self, p: i32) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        if p == 0 || !self.has_panel(p) {
+            if self.item.is_some() {
+                self.toast("这个文件没有可选的");
+            }
+            return;
+        }
+        let on = side.get_panel() != p;
+        side.set_panel(if on { p } else { 0 });
+        if p == INFO {
+            self.memory.set_rail("info", on);
+        } else {
+            self.memory.set_rail(&panel_name(self.desk()), on);
+            // 换成别的面板，就不再是一直开着信息。
+            self.memory.set_rail("info", false);
+        }
+        self.save_later();
+        if p == INFO && on {
+            self.ask_facts();
+        }
+    }
+
+    fn ask_facts(&mut self) {
+        let (Some(item), Some(path)) = (&self.item, self.path().cloned()) else {
+            return;
+        };
+        let session = Arc::clone(&item.session);
+        let visit = self.visit;
+        self.work("ariadne-facts", move || {
+            Some(Reply::Facts(visit, ariadne_read::facts(&path, &*session)))
+        });
+    }
+
+    pub(super) fn show_facts(&self, all: &[Facts]) {
+        let title = |t: &str| Fact {
+            label: t.into(),
+            value: slint::SharedString::default(),
+        };
+        let rows = all.iter().flat_map(|f| {
+            std::iter::once(title(&f.title)).chain(f.rows.iter().map(|(k, v)| Fact {
+                label: k.as_str().into(),
+                value: v.as_str().into(),
+            }))
+        });
+        self.ui()
+            .global::<Side>()
+            .set_facts(ModelRc::new(VecModel::from_iter(rows)));
+    }
+
+    // --- 放映 ---
+
+    pub(super) fn toggle_show(&mut self) {
+        if self.show.is_some() {
+            self.leave_show();
+        } else {
+            self.start_show();
+        }
+    }
+
+    /// 幻灯片和文档从正看的这一张起，一张占满屏幕；图片一张张自己换。别的就是全屏。
+    pub(super) fn start_show(&mut self) {
+        if !matches!(self.desk(), Desk::Slides | Desk::Paper | Desk::Picture) {
+            return self.act(Act::Fullscreen);
+        }
+        self.show = Some(Show {
+            kept: None,
+            run: true,
+            over: false,
+            full: self.full,
+        });
+        self.ui().set_show(true);
+        self.view.set_fit();
+        if !self.full {
+            self.set_full(true);
+        }
+        self.keep_showing();
+        self.stirred();
+        self.layout();
+    }
+
+    /// 放映时打开了一个文件：接着放。
+    pub(super) fn keep_showing(&mut self) {
+        let ui = self.ui();
+        let Some(show) = &mut self.show else { return };
+        show.over = false;
+        ui.set_show_over(false);
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            let s = &mut r.strip;
+            show.kept = Some((s.flow, s.fit, s.frame));
+            let page = s.page();
+            s.frame = Frame {
+                gap: 0.0,
+                pad: 0.0,
+                gutter: 0.0,
+                cap: f32::INFINITY,
+                corner: false,
+            };
+            s.flow = Flow::Page;
+            s.set_fit(Fit::Page);
+            s.go(page);
+            return self.layout();
+        }
+        ui.set_playing(show.run);
+        if show.run {
+            self.after(&self.step_timer, HOLD, |a| a.step_show(true));
+        } else {
+            self.step_timer.stop();
+        }
+    }
+
+    pub(super) fn leave_show(&mut self) {
+        let Some(show) = self.show.take() else { return };
+        self.step_timer.stop();
+        let ui = self.ui();
+        ui.set_show(false);
+        ui.set_show_over(false);
+        ui.set_playing(self.playing.as_ref().is_some_and(Playing::is_playing));
+        if let (Some((flow, fit, frame)), Some(r)) = (show.kept, &mut self.reader) {
+            let page = r.page();
+            r.strip.frame = frame;
+            r.strip.flow = flow;
+            r.strip.set_fit(fit);
+            r.strip.go(page);
+        }
+        if self.full != show.full {
+            self.set_full(show.full);
+        }
+        self.stirred();
+        self.layout();
+    }
+
+    /// 放映时往前、往后一张。最后一张再往后是结束的黑屏，再按一下回去。
+    pub(super) fn step_show(&mut self, forward: bool) {
+        let ui = self.ui();
+        let Some(show) = &mut self.show else { return };
+        let Some(r) = &mut self.reader else {
+            return self.step_photo(forward);
+        };
+        if show.over {
+            if forward {
+                return self.leave_show();
+            }
+            show.over = false;
+        } else if !r.strip.turn(forward) {
+            show.over = forward;
+        }
+        ui.set_show_over(show.over);
+        self.layout();
+    }
+
+    /// 放照片：只在图里走，放完了从头再来。
+    fn step_photo(&mut self, forward: bool) {
+        let list: Vec<usize> = (0..self.files.len())
+            .filter(|&i| i == self.at || files::is_picture(&self.files[i]))
+            .collect();
+        let n = list.len();
+        let here = list.iter().position(|&i| i == self.at).unwrap_or(0);
+        let to = list[if forward { here + 1 } else { here + n - 1 } % n];
+        if to == self.at {
+            return self.keep_showing();
+        }
+        self.go_file(to);
+    }
+
+    /// 停在这张，或者接着换。
+    pub(super) fn hold_show(&mut self) {
+        if let Some(s) = &mut self.show {
+            s.run = !s.run;
+            self.keep_showing();
+        }
+    }
+
+    /// 放映时按键的意思；没管的照平常处理。
+    pub(super) fn act_in_show(&mut self, a: Act) -> bool {
+        match a {
+            Act::NextPage | Act::ScreenDown => self.step_show(true),
+            Act::PrevPage | Act::ScreenUp => self.step_show(false),
+            Act::Leave | Act::Show | Act::Fullscreen => self.leave_show(),
+            Act::PlayPause => self.hold_show(),
+            Act::Start | Act::End => {
+                if let Some(s) = &mut self.show {
+                    s.over = false;
+                }
+                self.ui().set_show_over(false);
+                self.go_edge(a == Act::Start);
+            }
+            // 放映时没有这些。
+            Act::Rail | Act::Panel | Act::Info | Act::Ruler | Act::Rotate => {}
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// 这一类自己的面板开没开着，记在哪个名字下。
+fn panel_name(d: Desk) -> String {
+    format!("{}-panel", desk::name(d))
+}

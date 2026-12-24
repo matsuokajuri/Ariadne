@@ -286,6 +286,11 @@ impl Scene {
         self.cam.orbit(f64::from(dx) * TURN, f64::from(dy) * TURN);
     }
 
+    /// 转台：绕着竖轴转 `a` 弧度。
+    pub fn spin(&mut self, a: f64) {
+        self.cam.orbit(a, 0.0);
+    }
+
     /// 平移，`win` 是窗口大小，都是逻辑像素。
     pub fn slide(&mut self, dx: f32, dy: f32, win: (f32, f32)) {
         self.fitted = false;

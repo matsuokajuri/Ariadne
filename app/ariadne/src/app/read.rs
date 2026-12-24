@@ -1,0 +1,684 @@
+//! 文档、幻灯片、书、代码、字体和表格：翻页、滚动、版式、目录、试写。
+
+use specular_decode::ContentsEntry;
+
+use super::*;
+use crate::reader::flow_of;
+
+/// 书页离边多远、两页中间留多少，和 `reader.rs` 里书的边框一致。
+const EDGE: f32 = 12.0;
+/// 窗口有这么宽才摊开两页。
+const WIDE: f32 = 1000.0;
+const LETTERS: std::ops::RangeInclusive<f32> = 0.6..=2.6;
+
+/// 书在这么大的地方排成多大的一页。
+fn book(area: (f32, f32), flow: Flow) -> (f32, f32) {
+    let (w, h) = (area.0 - 2.0 * EDGE, area.1 - 2.0 * EDGE);
+    // 一行太长，眼睛找不到下一行。
+    let w = match flow {
+        Flow::Spread => w / 2.0,
+        _ => w,
+    }
+    .clamp(320.0, 720.0)
+    .floor();
+    match flow {
+        Flow::Scroll => (w, (w * std::f32::consts::SQRT_2).floor()),
+        _ => (w, h.clamp(240.0, w * 1.7).floor()),
+    }
+}
+
+impl App {
+    // --- 刚打开 ---
+
+    pub(super) fn open_reader(&mut self, again: Option<f64>) {
+        let Some((desk, doc, size, start)) = self
+            .item
+            .as_ref()
+            .and_then(|l| Some((l.desk, l.doc.clone()?, l.size, l.page)))
+        else {
+            return;
+        };
+        let ui = self.ui();
+        let session = self.item.as_ref().map(|i| &i.session);
+        ui.global::<Doc>()
+            .set_has_notes(session.is_some_and(|s| ariadne_read::has_notes(&**s)));
+        self.style = self.style_of(desk);
+        let left = self.recall();
+        let place = again.or(left.place);
+        let mut style = self.style;
+        if desk == Desk::Book {
+            style.flow = self.book_flow(&ui) as u8;
+        }
+        let mut r = Reader::new(
+            &ui,
+            desk,
+            doc,
+            size,
+            style,
+            place.unwrap_or(0.0),
+            self.waker(),
+        );
+        if place.is_none() && start > 0 {
+            r.strip.go(start);
+        }
+        if desk == Desk::Text && (self.style.letters - 1.0).abs() > 0.01 {
+            r.strip.set_fit(Fit::Free(self.style.letters));
+        }
+        let d = ui.global::<Doc>();
+        d.set_wide_pages(r.wide());
+        d.set_chapter(slint::SharedString::default());
+        d.set_trial(slint::SharedString::default());
+        d.set_trial_print(Image::default());
+        if again.is_none() && r.page() > 0 && place.is_some() {
+            let at = match desk {
+                Desk::Book => format!("{:.0}%", r.strip.place_end() * 100.0),
+                _ => format!("第 {} 页", r.page() + 1),
+            };
+            self.toast_with(&format!("接着上次看：{at}"), "回到开头");
+        }
+        self.reader = Some(r);
+        self.show_letters();
+        // 栏杆、脚注这些摆好以后，地方和打开以前估的不一样大。
+        self.reflow_if_moved(Duration::ZERO);
+    }
+
+    pub(super) fn open_table(&mut self) {
+        let Some(table) = self.item.as_ref().and_then(|i| i.table.clone()) else {
+            return;
+        };
+        let ui = self.ui();
+        self.grid = Some(Grid::new(&ui, table, self.waker()));
+    }
+
+    fn style_of(&self, desk: Desk) -> Style {
+        let saved = self.memory.style(desk::name(desk));
+        reader::style(desk, saved, self.ui().get_dark_ui())
+    }
+
+    fn save_style(&mut self) {
+        let mut s = self.style;
+        let desk = self.desk();
+        // 没亲自选过纸色的，还是跟着界面的深浅走。
+        let auto = reader::style(desk, None, self.ui().get_dark_ui()).tone;
+        if s.tone == auto
+            && self
+                .memory
+                .style(desk::name(desk))
+                .is_none_or(|o| o.tone.is_none())
+        {
+            s.tone = None;
+        }
+        self.memory.set_style(desk::name(desk), s);
+        self.save_later();
+    }
+
+    /// 后台画好了、量好了。
+    pub(super) fn take_pages(&mut self) {
+        let mut said = None;
+        match (&mut self.reader, &mut self.grid) {
+            (Some(r), _) => said = r.take(),
+            (_, Some(g)) => g.take(),
+            _ => return,
+        }
+        if let Some(t) = said {
+            self.toast(&t);
+        }
+        self.layout();
+    }
+
+    pub(super) fn lay_reader(&mut self) {
+        let ui = self.ui();
+        let Some(r) = &mut self.reader else { return };
+        r.layout(&ui);
+        let page = r.page();
+        let d = ui.global::<Doc>();
+        // 这一页上有好几节的，算第一节；没有新的一节，就还在前面那一节里。
+        let at = self.chapters.iter().position(|&p| p == page);
+        let at = at.or_else(|| self.chapters.iter().rposition(|&p| p < page));
+        let at = at.map_or(-1, |i| i as i32);
+        if ui.get_chapter_at() != at || d.get_chapter().is_empty() {
+            let name = ui.get_chapters().row_data(at.max(0) as usize);
+            d.set_chapter(
+                name.filter(|_| at >= 0)
+                    .map(|c| c.text.trim().into())
+                    .unwrap_or_default(),
+            );
+            if ui.get_chapter_at() != at {
+                ui.set_chapter_at(at);
+                ui.invoke_reveal_page();
+            }
+        }
+        let chapter = d.get_chapter();
+        d.set_hint(if chapter.is_empty() {
+            d.get_page_no()
+        } else {
+            format!("{}　{chapter}", d.get_page_no()).into()
+        });
+        if self.desk() == Desk::Text {
+            d.set_letters(ui.get_zoom());
+        }
+    }
+
+    // --- 书 ---
+
+    /// 放得下才摊开两页。
+    fn book_flow(&self, ui: &AppWindow) -> Flow {
+        match flow_of(self.style.flow) {
+            Flow::Spread if ui.get_area_w() < WIDE => Flow::Page,
+            f => f,
+        }
+    }
+
+    /// 下一本书照此刻的地方排。
+    pub(super) fn fit_book(&mut self, ui: &AppWindow) {
+        if self.desk() != Desk::Book {
+            self.style = self.style_of(Desk::Book);
+        }
+        let (w, h) = if self.desk() == Desk::Book {
+            (ui.get_area_w(), ui.get_area_h())
+        } else {
+            // 还没换过去，照窗口减去标题栏和底下一条估。
+            let unit = ui.window().scale_factor().max(0.1);
+            let s = ui.window().size();
+            (s.width as f32 / unit, s.height as f32 / unit - 76.0)
+        };
+        let mut flow = flow_of(self.style.flow);
+        if flow == Flow::Spread && w < WIDE {
+            flow = Flow::Page;
+        }
+        let size = book((w, h), flow);
+        self.leaf = (size.0, size.1, self.style.letters);
+        ariadne_read::set_leaf(ariadne_read::Leaf {
+            size,
+            margin: (size.0 * 0.09).clamp(24.0, 60.0),
+            letters: self.style.letters,
+        });
+    }
+
+    fn reflow_if_moved(&mut self, wait: Duration) {
+        if self.desk() != Desk::Book || self.reader.is_none() {
+            return;
+        }
+        let ui = self.ui();
+        let size = book((ui.get_area_w(), ui.get_area_h()), self.book_flow(&ui));
+        let (w, h, letters) = self.leaf;
+        let same = (size.0 - w).abs() < 2.0 && (size.1 - h).abs() < 2.0;
+        if same && letters == self.style.letters {
+            return self.reflow_timer.stop();
+        }
+        if wait.is_zero() {
+            self.reflow();
+        } else {
+            self.after(&self.reflow_timer, wait, App::reflow);
+        }
+    }
+
+    /// 窗口大小变了：停手以后重新排。
+    pub(super) fn reflow_later(&mut self) {
+        self.reflow_if_moved(Duration::from_millis(400));
+    }
+
+    /// 重新排一遍，还停在原来那儿。
+    fn reflow(&mut self) {
+        let (Some(r), Some(path)) = (&self.reader, self.path().cloned()) else {
+            return;
+        };
+        // 上一次还没排完又变了：位置还是原来那个。
+        self.again = Some(self.again.unwrap_or_else(|| r.strip.place()));
+        let ui = self.ui();
+        self.fit_book(&ui);
+        self.start(Job::Open(path));
+    }
+
+    // --- 目录和页码 ---
+
+    pub(super) fn show_contents(&mut self, c: &[ContentsEntry]) {
+        // 没有落点的条目（只是分组）去它下面第一条的那页。
+        let mut next = 0;
+        let mut pages: Vec<u32> = c
+            .iter()
+            .rev()
+            .map(|e| {
+                next = e.page.unwrap_or(next);
+                next
+            })
+            .collect();
+        pages.reverse();
+        self.chapters = pages;
+        self.ui()
+            .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| Choice {
+                text: ("　".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
+                note: format!("{}", p + 1).into(),
+                ..Choice::default()
+            })));
+        self.ui().set_chapter_at(-1);
+    }
+
+    pub fn pick_chapter(&mut self, row: i32) {
+        let Ok(i) = usize::try_from(row) else { return };
+        if let Some(t) = self.marks.get(i)
+            && let Some(p) = &mut self.playing
+        {
+            p.seek(Duration::from_secs_f64(*t));
+            return self.tick();
+        }
+        if let Some(&n) = self.chapters.get(i) {
+            self.go_page(n);
+        }
+    }
+
+    /// 在页码框里写的。
+    pub fn go_typed(&mut self, text: &str) {
+        let n: Option<u32> = text.trim().parse().ok();
+        let Some(r) = &self.reader else { return };
+        match n {
+            Some(n) if (1..=r.strip.count()).contains(&n) => self.go_page(n - 1),
+            _ => {
+                let all = r.strip.count();
+                self.toast(&format!("一共 {all} 页"));
+                // 框里写的不算数，换回正看的那页。
+                let now = format!("{}", r.page() + 1);
+                let ui = self.ui();
+                let d = ui.global::<Doc>();
+                d.set_page_no(slint::SharedString::default());
+                d.set_page_no(now.into());
+            }
+        }
+    }
+
+    pub fn go_thumb(&mut self, n: i32) {
+        if let Ok(n) = u32::try_from(n) {
+            self.go_page(n);
+        }
+    }
+
+    pub fn scroll_to(&mut self, f: f32) {
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            r.strip.bar_to(f);
+            self.layout();
+        }
+    }
+
+    // --- 走动 ---
+
+    /// 左右键：前后一页；没有“里面”的，一步就是一个文件。
+    pub(super) fn turn_page(&mut self, forward: bool) {
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            if r.strip.turn(forward) {
+                return self.layout();
+            }
+            return self.toast(if forward {
+                "已经是最后一页"
+            } else {
+                "已经是第一页"
+            });
+        }
+        let inside = self
+            .item
+            .as_ref()
+            .filter(|i| i.pages > 1 && i.desk != Desk::Picture)
+            .map(|i| (i.desk, self.going.unwrap_or(i.page), i.pages));
+        match inside {
+            None if self.desk() == Desk::Scan => {}
+            None => self.step_file(forward),
+            Some((Desk::Scan, ..)) => self.step_slices(if forward { 1 } else { -1 }),
+            Some((_, p, all)) if forward && p + 1 >= all => self.toast("已经是最后一张"),
+            Some((_, 0, _)) if !forward => self.toast("已经是第一张"),
+            Some((_, p, _)) => self.go_page(if forward { p + 1 } else { p - 1 }),
+        }
+    }
+
+    pub(super) fn screen(&mut self, down: bool) {
+        let ui = self.ui();
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            if !r.strip.screen(down) {
+                self.toast(if down {
+                    "已经到底了"
+                } else {
+                    "已经在开头"
+                });
+            }
+        } else if let Some(g) = &mut self.grid {
+            g.screen(&ui, down);
+        } else if self.desk() == Desk::Scan {
+            return self.step_slices(if down { 10 } else { -10 });
+        }
+        self.layout();
+    }
+
+    pub(super) fn line(&mut self, down: bool) {
+        self.roll_by(0.0, if down { -NOTCH } else { NOTCH });
+    }
+
+    pub(super) fn go_edge(&mut self, start: bool) {
+        let ui = self.ui();
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            if start {
+                r.strip.go(0);
+            } else {
+                r.strip.go_end();
+            }
+        } else if let Some(g) = &mut self.grid {
+            g.corner(&ui, start);
+        } else if let Some(p) = &mut self.playing {
+            if start {
+                p.seek(Duration::ZERO);
+            }
+            return self.tick();
+        } else if let Some(i) = &self.item {
+            return self.go_page(if start { 0 } else { i.pages - 1 });
+        }
+        self.layout();
+    }
+
+    /// 滚轮：往下滚的接着滚；一次一页的先在页里挪，到边了再翻。
+    pub(super) fn roll_by(&mut self, dx: f32, dy: f32) {
+        let ui = self.ui();
+        if let Some(g) = &mut self.grid {
+            g.wheel(&ui, dx, dy, NOTCH);
+            ui.window().request_redraw();
+            return self.layout();
+        }
+        let Some(r) = &mut self.reader else { return };
+        if r.strip.flow == Flow::Scroll {
+            r.wheel(dx, dy, NOTCH);
+            ui.window().request_redraw();
+            return self.layout();
+        }
+        if r.strip.scroll(dx, dy) {
+            self.steps = 0.0;
+            return self.layout();
+        }
+        self.steps -= dy / NOTCH;
+        if self.steps.abs() < 1.0 {
+            return;
+        }
+        let down = self.steps > 0.0;
+        self.steps = 0.0;
+        if r.strip.turn(down) {
+            if !down {
+                r.strip.go_tail();
+            }
+            self.layout();
+        }
+    }
+
+    pub(super) fn push_paper(&mut self, dx: f32, dy: f32) {
+        if let Some(r) = &mut self.reader
+            && r.strip.scroll(dx, dy)
+        {
+            self.layout();
+        }
+    }
+
+    /// 点书的左边往前翻，右边往后翻。
+    pub(super) fn click_book(&mut self, x: f32) {
+        if self
+            .reader
+            .as_ref()
+            .is_none_or(|r| r.strip.flow == Flow::Scroll)
+        {
+            return;
+        }
+        let part = x / self.ui().get_area_w().max(1.0);
+        if !(0.33..0.67).contains(&part) {
+            self.turn_page(part > 0.5);
+        }
+    }
+
+    // --- 版式 ---
+
+    pub fn set_flow(&mut self, i: i32) {
+        self.style.flow = i.clamp(0, 2) as u8;
+        self.save_style();
+        let ui = self.ui();
+        let flow = if self.desk() == Desk::Book {
+            self.book_flow(&ui)
+        } else {
+            flow_of(self.style.flow)
+        };
+        if self.desk() == Desk::Book && flow != flow_of(self.style.flow) {
+            self.toast("窗口再宽一点才放得下两页");
+        }
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            // 两页并排时看的是整页；一直往下滚的看宽度。
+            let fit = match flow {
+                Flow::Scroll => Fit::Width,
+                _ => Fit::Page,
+            };
+            r.strip.set_flow(flow);
+            r.strip.set_fit(fit);
+            self.style.fit = u8::from(fit == Fit::Page);
+        }
+        self.save_style();
+        self.layout();
+        self.reflow_if_moved(Duration::ZERO);
+    }
+
+    pub fn set_fit(&mut self, i: i32) {
+        self.style.fit = u8::from(i == 1);
+        self.save_style();
+        if let Some(r) = &mut self.reader {
+            r.strip.set_fit(if i == 1 { Fit::Page } else { Fit::Width });
+        }
+        self.layout();
+    }
+
+    pub fn set_tone(&mut self, i: i32) {
+        let ui = self.ui();
+        self.style.tone = Some(i.clamp(0, 2) as u8);
+        let desk = self.desk();
+        self.memory.set_style(desk::name(desk), self.style);
+        self.save_later();
+        if let Some(r) = &mut self.reader {
+            r.set_tone(&ui, i.clamp(0, 2) as u8);
+        }
+    }
+
+    /// 界面换了深浅：没选过纸色的跟着换。
+    pub(super) fn retone(&mut self) {
+        let ui = self.ui();
+        let desk = self.desk();
+        if self.reader.is_none() {
+            return;
+        }
+        let tone = self.style_of(desk).tone;
+        if tone != self.style.tone {
+            self.style.tone = tone;
+            if let Some(r) = &mut self.reader {
+                r.set_tone(&ui, tone.unwrap_or(0));
+            }
+        }
+    }
+
+    /// 字大一点、小一点；0 是原来的大小。书重新排，代码直接放大。
+    pub fn set_letters(&mut self, d: i32) {
+        if self.desk() == Desk::Text {
+            return match d {
+                0 => self.fit_reader(false),
+                d => self.zoom_reader(if d > 0 { 1.1 } else { 1.0 / 1.1 }, None),
+            };
+        }
+        let to = match d {
+            0 => 1.0,
+            d => ((self.style.letters + 0.1 * d as f32) * 10.0).round() / 10.0,
+        };
+        self.style.letters = to.clamp(*LETTERS.start(), *LETTERS.end());
+        self.show_letters();
+        self.save_style();
+        self.reflow_if_moved(Duration::from_millis(150));
+    }
+
+    fn show_letters(&self) {
+        if self.desk() != Desk::Text {
+            self.ui()
+                .global::<Doc>()
+                .set_letters(format!("{:.0}%", self.style.letters * 100.0).into());
+        }
+    }
+
+    pub(super) fn zoom_reader(&mut self, factor: f32, at: Option<(f32, f32)>) {
+        // 书没有“放大一页”，只有字的大小。
+        if self.desk() == Desk::Book {
+            self.steps += factor.ln() / ZOOM_STEP.ln();
+            if self.steps.abs() >= 0.99 {
+                let d = self.steps.signum() as i32;
+                self.steps = 0.0;
+                self.set_letters(d);
+                self.toast(&format!("字号 {:.0}%", self.style.letters * 100.0));
+            }
+            return;
+        }
+        let Some(r) = &mut self.reader else { return };
+        r.stop();
+        let (w, h) = r.strip.win;
+        r.strip.zoom_by(factor, at.unwrap_or((w / 2.0, h / 2.0)));
+        self.layout();
+        self.keep_letters();
+        self.toast(&self.ui().get_zoom());
+    }
+
+    /// 代码的字号记下来，下次还这么大。
+    fn keep_letters(&mut self) {
+        if self.desk() == Desk::Text
+            && let Some(r) = &self.reader
+        {
+            self.style.letters = r.strip.zoom();
+            self.save_style();
+        }
+    }
+
+    pub(super) fn fit_reader(&mut self, all: bool) {
+        match self.desk() {
+            Desk::Book => {
+                self.set_letters(0);
+                return self.toast("字号 100%");
+            }
+            Desk::Text => {
+                let Some(r) = &mut self.reader else { return };
+                let room = r.strip.win.0 - 2.0 * r.strip.frame.pad;
+                let whole = (room / r.strip.sizes[0].0).min(1.0);
+                r.strip.set_fit(Fit::Free(if all { whole } else { 1.0 }));
+                self.layout();
+                self.keep_letters();
+                return self.toast(&self.ui().get_zoom());
+            }
+            _ => {}
+        }
+        if self.show.is_none() {
+            self.set_fit(i32::from(all));
+            self.toast(if all { "看到整页" } else { "适合宽度" });
+        }
+    }
+
+    // --- 表格 ---
+
+    pub(super) fn zoom_table(&mut self, factor: f32, at: Option<(f32, f32)>) {
+        let ui = self.ui();
+        if let Some(g) = &mut self.grid {
+            let to = g.zoom * factor;
+            g.zoom_to(&ui, to, at);
+            g.layout(&ui);
+            self.toast(&ui.get_zoom());
+        }
+    }
+
+    /// 对表格做一件事，再摆好。
+    pub fn on_table(&mut self, f: impl FnOnce(&mut Grid, &AppWindow)) {
+        let ui = self.ui();
+        if let Some(g) = &mut self.grid {
+            f(g, &ui);
+            g.layout(&ui);
+        }
+    }
+
+    pub(super) fn move_cell(&mut self, x: i8, y: i8, more: bool) {
+        self.on_table(|g, ui| g.step(ui, x, y, more));
+    }
+
+    /// 底下的标签：工作表、图纸、几份数据。
+    pub fn pick_tab(&mut self, i: i32) {
+        if self.grid.is_some() {
+            let i = usize::try_from(i).unwrap_or(0);
+            return self.on_table(|g, ui| g.pick_tab(ui, i));
+        }
+        self.go_thumb(i);
+    }
+
+    /// 到头就停。
+    pub(super) fn step_tab(&mut self, by: i32) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let to = side.get_tab_at() + by;
+        if (0..side.get_tabs().row_count() as i32).contains(&to) {
+            self.pick_tab(to);
+        }
+    }
+
+    // --- 字体试写 ---
+
+    pub fn try_out(&mut self) {
+        self.after(
+            &self.reflow_timer,
+            Duration::from_millis(40),
+            App::write_out,
+        );
+    }
+
+    fn write_out(&mut self) {
+        let ui = self.ui();
+        let d = ui.global::<Doc>();
+        let text = d.get_trial().to_string();
+        let Some(session) = self.item.as_ref().map(|i| Arc::clone(&i.session)) else {
+            return;
+        };
+        if text.trim().is_empty() {
+            return;
+        }
+        // 12 到 200 像素，滑块上每一段放大的倍数一样。
+        let px = 12.0 * (200.0f32 / 12.0).powf(d.get_trial_size().clamp(0.0, 1.0));
+        let unit = f64::from(ui.window().scale_factor().max(0.1));
+        let wide = (ui.get_area_w() - 64.0).max(100.0) * 0.75;
+        let (visit, cancel) = (self.visit, self.visiting.clone());
+        self.work("ariadne-trial", move || {
+            let k = unit * 96.0 / 72.0;
+            let r = ariadne_read::write_with(&*session, &text, px * 0.75, wide, k, &cancel)?;
+            Some(Reply::Trial(
+                visit,
+                slint::SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h),
+            ))
+        });
+    }
+
+    pub(super) fn show_trial(&self, p: slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
+        let ui = self.ui();
+        let d = ui.global::<Doc>();
+        d.set_trial_h(p.height() as f32 / ui.window().scale_factor().max(0.1));
+        d.set_trial_print(Image::from_rgba8(p));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn book_pages_fit_the_window() {
+        // 摊开两页，各占一半。
+        assert_eq!(book((1200.0, 700.0), Flow::Spread), (588.0, 676.0));
+        // 再宽的窗口，一行也不会长过七百多。
+        assert_eq!(book((3000.0, 1400.0), Flow::Spread).0, 720.0);
+        assert_eq!(book((3000.0, 1400.0), Flow::Page).0, 720.0);
+        // 又高又窄的屏幕不排成长条。
+        let (w, h) = book((800.0, 3000.0), Flow::Page);
+        assert!(h <= w * 1.7);
+        // 往下滚的按纸的样子。
+        let (w, h) = book((900.0, 500.0), Flow::Scroll);
+        assert!((h / w - 1.414).abs() < 0.01);
+    }
+}

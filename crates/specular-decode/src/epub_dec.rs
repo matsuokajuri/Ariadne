@@ -8,7 +8,7 @@
 //! from the laid-out page. The table of contents ([`Session::contents`]) gives each entry's
 //! page. Locked books (DRM) are refused with the scheme's name.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
 use specular_epub::{Book, Direction, Layout, PageSetup, Pages};
@@ -20,6 +20,21 @@ use crate::{
 
 /// CSS px per point.
 const PX_PER_PT: f32 = 4.0 / 3.0;
+
+/// Page setup for the reflowable books opened from now on; `None` uses the defaults.
+static PAGE: Mutex<Option<(f32, f32, f32, f32)>> = Mutex::new(None);
+
+/// Lays out the reflowable books opened from now on for pages of `width` × `height` with
+/// `margin` around the text and `font_size` as the base font size (all CSS px).
+pub fn set_book_page(width: f32, height: f32, margin: f32, font_size: f32) {
+    let page = (
+        width.clamp(200.0, 2000.0),
+        height.clamp(200.0, 4000.0),
+        margin.clamp(0.0, 90.0),
+        font_size.clamp(6.0, 64.0),
+    );
+    *PAGE.lock().unwrap_or_else(PoisonError::into_inner) = Some(page);
+}
 
 /// The largest picture decoded for a page (pixels).
 const MAX_PICTURE_PIXELS: u64 = 64_000_000;
@@ -223,7 +238,10 @@ pub(crate) fn open_book(
     source: Arc<Source>,
     format: Format,
 ) -> Result<Arc<dyn Session>> {
-    let setup = PageSetup::default();
+    let mut setup = PageSetup::default();
+    if let Some(p) = *PAGE.lock().unwrap_or_else(PoisonError::into_inner) {
+        (setup.width, setup.height, setup.margin, setup.font_size) = p;
+    }
     let pages = book
         .paginate(&setup, Arc::new(Pictures(source.clone())), &|| false)
         .map_err(map_err)?;

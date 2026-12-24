@@ -21,6 +21,7 @@ mod pptx;
 mod rules;
 mod shapes;
 mod smart;
+pub mod table;
 mod xlsx;
 mod xml;
 
@@ -37,6 +38,8 @@ use specular_decode::{
 struct Page {
     name: String,
     level: u8,
+    /// 演讲者备注。
+    notes: String,
 }
 
 /// 换好的网页。
@@ -284,7 +287,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
             Format::Ooxml
         };
         return crate::page::session(
-            Box::new(workbook(source)?.into_pages()),
+            Arc::new(workbook(source)?.into_pages()),
             Arc::clone(source),
             format,
         );
@@ -318,6 +321,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         }
     }
     let book = Arc::new(Book {
+        slides: !made.flow,
+        notes: made.pages.iter().map(|p| p.notes.clone()).collect(),
         names,
         contents: (contents.len() > 1).then(|| contents.into()),
     });
@@ -329,6 +334,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
 }
 
 struct Book {
+    slides: bool,
+    notes: Vec<String>,
     names: Vec<Arc<str>>,
     contents: Option<Arc<[ContentsEntry]>>,
 }
@@ -396,4 +403,26 @@ impl Session for Leaf {
     fn page_points(&self) -> Option<(f32, f32)> {
         self.inner.page_points()
     }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+}
+
+fn leaf(s: &dyn Session) -> Option<&Leaf> {
+    s.as_any()?.downcast_ref()
+}
+
+/// 是演示文稿，不是一般的文档。
+pub fn is_slides(s: &dyn Session) -> bool {
+    leaf(s).is_some_and(|l| l.book.slides)
+}
+
+pub fn has_notes(s: &dyn Session) -> bool {
+    leaf(s).is_some_and(|l| l.book.notes.iter().any(|n| !n.trim().is_empty()))
+}
+
+pub fn notes(s: &dyn Session) -> Option<&str> {
+    let l = leaf(s)?;
+    let n = l.book.notes.get(l.inner.page_index() as usize)?;
+    (!n.is_empty()).then_some(n.as_str())
 }

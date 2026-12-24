@@ -19,6 +19,9 @@ specular-pdf = { path = "../../crates/formats/specular-pdf" }
 specular-font = { path = "../../crates/formats/specular-font" }
 specular-gis = { path = "../../crates/formats/specular-gis" }
 specular-log = { path = "../../crates/specular-log" }
+# 信息面板：照片的拍摄信息、文档的属性，带中文说明。
+specular-metadata = { path = "../../crates/specular-metadata" }
+specular-office = { path = "../../crates/formats/specular-office" }
 # STEP、IGES 的零件：三角形交给和别的模型一样的查看器。
 specular-mesh = { path = "../../crates/formats/specular-mesh" }
 spade = "2.15"

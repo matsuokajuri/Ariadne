@@ -1,6 +1,7 @@
 //! 自动操作：按脚本发按键和鼠标事件、截图、打印状态，用来检查真实窗口里的操作。
 //!
-//! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`move x y`、`click x y`、
+//! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`shift 名字`、`type 一段字`、
+//! `move x y`、`click x y`、`right x y`（右键点）、
 //! `double x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`quit`、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
 
@@ -111,11 +112,36 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             press(key(rest));
             send(E::KeyReleased { text: ctrl });
         }
-        "move" => send(E::PointerMoved { position: p() }),
+        "shift" => {
+            let shift = SharedString::from(char::from(Key::Shift));
+            send(E::KeyPressed {
+                text: shift.clone(),
+            });
+            press(key(rest));
+            send(E::KeyReleased { text: shift });
+        }
+        // 在有光标的地方写一段字。
+        "type" => rest.chars().for_each(|c| press(c.into())),
+        "move" => {
+            // 真鼠标动的时候，main.rs 里也会叫这一声。
+            app.borrow().stirred();
+            send(E::PointerMoved { position: p() });
+        }
         "click" => click(),
         "double" => {
             click();
             click();
+        }
+        "right" => {
+            let button = Button::Right;
+            send(E::PointerPressed {
+                position: p(),
+                button,
+            });
+            send(E::PointerReleased {
+                position: p(),
+                button,
+            });
         }
         "down" => send(E::PointerPressed {
             position: p(),
@@ -154,7 +180,9 @@ fn key(name: &str) -> SharedString {
         "home" => Key::Home,
         "end" => Key::End,
         "esc" => Key::Escape,
+        "f5" => Key::F5,
         "f11" => Key::F11,
+        "enter" => Key::Return,
         "space" => return " ".into(),
         c => return c.into(),
     };

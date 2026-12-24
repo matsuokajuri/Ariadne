@@ -25,7 +25,11 @@ export global P {
     out property <color> hover: root.dark ? #ffffff12 : #0000000d;
     out property <color> press: root.dark ? #ffffff1f : #00000017;
     out property <color> track: root.dark ? #ffffff2c : #00000024;
-    out property <color> accent: Palette.accent-background;
+    // 浅色主题的强调色是深蓝，压在画面上看不清，兑白了用。
+    out property <color> accent-over: Palette.color-scheme == ColorScheme.light ? Palette.accent-background.mix(white, 45%) : Palette.accent-background;
+    out property <color> accent: root.over-picture ? root.accent-over : Palette.accent-background;
+    // 直接压在画面上的字和图标，不跟主题走
+    out property <color> ink-over: #e7e9ed;
     out property <color> on-accent: Palette.accent-foreground;
     out property <duration> quick: 167ms;
 }
@@ -55,6 +59,33 @@ export global Icons {
     out property <string> cube: "M12 3.200L19.500 7.500V16.500L12 20.800L4.500 16.500V7.500ZM4.500 7.500L12 11.800L19.500 7.500M12 11.800V20.800";
     out property <string> movie: "M5.500 5h13A2 2 0 0 1 20.500 7v10a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10.200 9.200v5.600l4.600-2.800z";
     out property <string> note: "M9.500 17.500V6.200l9.500-2v11.300M9.500 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z";
+    // 左边的缩略图和目录
+    out property <string> rail: "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM9.700 4.500v15";
+    // 右边的面板
+    out property <string> panel: "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM14.300 4.500v15";
+    // 放映：幕布，支在架子上
+    out property <string> present: "M3.500 4.500h17M5 4.500v9.500a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4.500M12 15v2.200M8.500 20l3.500-2.800L15.500 20M10.500 7.700v4l3.400-2z";
+    out property <string> rotate: "M19 12a7 7 0 1 1-2.200-5.100M19 4v3.500h-3.500";
+    out property <string> info: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8v.01";
+    out property <string> film: "M5 5.500h14v8H5zM5 17.500h3M10.500 17.500h3M16 17.500h3";
+    out property <string> ruler: "M4 15.500L15.500 4L20 8.500L8.500 20zM7.500 12l1.800 1.800M10.500 9l2.500 2.500M13.500 6l1.800 1.800";
+    // 转台：一个模型在盘子上转
+    out property <string> spin: "M12 3.500l4.500 2.500v5L12 13.500L7.500 11V6zM5.500 13c-1.300.700-2 1.500-2 2.300 0 2.300 3.800 4.200 8.500 4.200 4.300 0 8-1.600 8.500-3.700M20.500 13v2.800h-2.800";
+    out property <string> contrast: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M12 8h3.500M12 12h5M12 16h3.500";
+    out property <string> letters: "M3.500 18L8.500 6l5 12M5.200 14h6.600M20 12.200v5.800M20 15.100a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 0 1 5.600 0z";
+    out property <string> pages-flow: "M7 3.500v5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-5M7 20.500v-6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v6";
+    out property <string> page-one: "M8 4.500h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z";
+    out property <string> page-two: "M12 6v13M12 6c-1.800-1.200-4.500-1.500-8-1.500V17.500c3.500 0 6.200.300 8 1.500c1.800-1.200 4.500-1.500 8-1.500V4.500c-3.500 0-6.200.300-8 1.500z";
+    out property <string> speech: "M5.500 4.500h13A1.500 1.500 0 0 1 20 6v9a1.500 1.500 0 0 1-1.500 1.500H11L7 20v-3.500H5.500A1.500 1.500 0 0 1 4 15V6a1.500 1.500 0 0 1 1.500-1.500zM8 8.700h8M8 12.200h5";
+    out property <string> repeat: "M4.500 11V9A2.500 2.500 0 0 1 7 6.500h11.500M15.500 3.500l3 3l-3 3M19.500 13v2a2.500 2.500 0 0 1-2.500 2.500H5.500M8.500 20.500l-3-3l3-3";
+    out property <string> repeat-one: "M4.500 11V9A2.500 2.500 0 0 1 7 6.500h11.500M15.500 3.500l3 3l-3 3M19.500 13v2a2.500 2.500 0 0 1-2.500 2.500H5.500M8.500 20.500l-3-3l3-3M11 10.700l1.400-.700v4.200";
+    out property <string> shuffle: "M4 7h2.500c4.500 0 5.500 10 10.500 10h3M4 17h2.500c1.700 0 2.900-1.400 4-3.200M13.500 10.200C14.600 8.400 15.600 7 17 7h3M17.500 4.500L20 7l-2.500 2.500M17.500 14.500L20 17l-2.500 2.500";
+    out property <string> cross: "M7 7l10 10M17 7L7 17";
+    out property <string> table: "M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM4 9.500h16M4 14.200h16M9.500 5v14";
+    out property <string> code: "M8.500 7.500L4 12l4.500 4.500M15.500 7.500L20 12l-4.500 4.500M13.300 5.500l-2.600 13";
+    out property <string> map: "M9 5L4 7v12l5-2 6 2 5-2V5l-5 2zM9 5v12M15 7v12";
+    out property <string> plan: "M4.500 19.500v-15l15 15zM8.500 15.500v-4l4 4z";
+    out property <string> scan: "M4.500 8V6A1.500 1.500 0 0 1 6 4.500h2M16 4.500h2A1.500 1.500 0 0 1 19.500 6v2M19.500 16v2a1.500 1.500 0 0 1-1.500 1.500h-2M8 19.500H6A1.500 1.500 0 0 1 4.500 18v-2M7.500 9.500h9M7.500 12h9M7.500 14.500h9";
     out property <string> keys: "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5zM9.200 5v7.500M14.800 5v7.500M9.200 12.500V19M14.800 12.500V19";
 }
 
@@ -171,7 +202,11 @@ export component IconButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> filled;
     in property <bool> on;
+    // 这个功能开着
+    in property <bool> lit;
     in property <bool> below;
+    // 直接压在画面上
+    in property <bool> over;
     in property <length> side: 36px;
     in property <length> icon-size: 20px;
     // 以窗口为准的中线，菜单对着它弹出
@@ -180,7 +215,7 @@ export component IconButton inherits Rectangle {
     width: root.side;
     height: root.side;
     border-radius: 8px;
-    background: !root.enabled ? transparent : ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
+    background: !root.enabled ? transparent : ta.pressed ? (root.over ? #ffffff30 : P.press) : ta.has-hover || root.on ? (root.over ? #ffffff20 : P.hover) : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.tip;
@@ -189,7 +224,7 @@ export component IconButton inherits Rectangle {
         size: root.icon-size;
         commands: root.icon;
         filled: root.filled;
-        ink: !root.enabled ? P.ink3.with-alpha(50%) : P.ink;
+        ink: !root.enabled ? P.ink3.with-alpha(50%) : root.lit ? P.accent : root.over ? P.ink-over : P.ink;
     }
     ta := TouchArea {
         enabled: root.enabled;
@@ -218,16 +253,18 @@ export component Stepper inherits Rectangle {
     in property <string> tip;
     in property <string> keys;
     in property <bool> can-press: true;
+    in property <bool> below;
+    in property <bool> framed: true;
     callback less();
     callback more();
     callback pressed();
     height: 32px;
     width: row.preferred-width;
     border-radius: 8px;
-    border-width: 1px;
+    border-width: root.framed ? 1px : 0px;
     border-color: P.line;
     row := HorizontalLayout {
-        IconButton { side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; clicked => { root.less(); } }
+        IconButton { side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; below: root.below; clicked => { root.less(); } }
         Rectangle {
             width: max(48px, t.preferred-width + 12px);
             border-radius: 8px;
@@ -238,18 +275,21 @@ export component Stepper inherits Rectangle {
                 text: root.tip;
                 keys: root.keys;
                 hover: ta.has-hover;
+                below: root.below;
                 anchor-x: parent.absolute-position.x;
                 anchor-w: parent.width;
+                anchor-h: parent.height;
             }
         }
-        IconButton { side: 32px; icon-size: 18px; icon: root.icon-more; tip: root.tip-more; keys: root.keys-more; clicked => { root.more(); } }
+        IconButton { side: 32px; icon-size: 18px; icon: root.icon-more; tip: root.tip-more; keys: root.keys-more; below: root.below; clicked => { root.more(); } }
     }
 }
 
 // 进度和音量共用的横条
 export component Slider inherits Rectangle {
     in property <float> value;
-    in property <color> fill: P.accent;
+    in property <bool> over;
+    in property <color> fill: root.over ? P.accent-over : P.accent;
     in property <bool> enabled: true;
     in property <string> label;
     // 指着哪儿的说明，由程序给
@@ -267,7 +307,7 @@ export component Slider inherits Rectangle {
         height: root.busy ? 6px : 4px;
         animate height { duration: P.quick; easing: ease-out; }
         border-radius: self.height / 2;
-        background: P.track;
+        background: root.over ? #ffffff38 : P.track;
         Rectangle {
             x: 0;
             width: parent.width * root.shown;
@@ -281,7 +321,7 @@ export component Slider inherits Rectangle {
         height: self.width;
         animate width { duration: P.quick; easing: ease-out; }
         border-radius: self.width / 2;
-        background: P.dark ? #ffffff : root.fill;
+        background: P.dark || root.over ? #ffffff : root.fill;
     }
     if ta.has-hover && root.hover-text != "": Rectangle {
         x: max(0px, min(root.width - self.width, ta.mouse-x - self.width / 2));
@@ -330,6 +370,119 @@ export component CaptionButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
+// 每一类里最要紧的那件事：放映
+export component MainButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <string> tip;
+    in property <string> keys;
+    callback clicked();
+    width: row.preferred-width;
+    height: 32px;
+    border-radius: 8px;
+    background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 14px;
+        spacing: 6px;
+        VerticalLayout { alignment: center; Icon { commands: root.icon; ink: P.on-accent; } }
+        Label { text: root.text; color: P.on-accent; font-weight: 600; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Hint {
+        text: root.tip;
+        keys: root.keys;
+        below: true;
+        hover: ta.has-hover;
+        anchor-x: root.absolute-position.x;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+}
+
+// 几选一，并排
+export component Segments inherits Rectangle {
+    in property <[string]> names;
+    in property <int> at;
+    callback picked(int);
+    height: 32px;
+    border-radius: 8px;
+    background: P.hover;
+    HorizontalLayout {
+        padding: 2px;
+        for n[i] in root.names: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 48px;
+            border-radius: 6px;
+            background: i == root.at ? P.raised : seg-ta.has-hover ? P.hover : transparent;
+            border-width: i == root.at ? 1px : 0px;
+            border-color: P.line;
+            accessible-role: button;
+            accessible-label: n;
+            accessible-action-default => { root.picked(i); }
+            Label { text: n; font-size: 12px; color: i == root.at ? P.ink : P.ink2; }
+            seg-ta := TouchArea { clicked => { root.picked(i); } }
+        }
+    }
+}
+
+// 竖着或横着的滚动条：`value` 是走了多少，`portion` 是露出多少
+export component Scroller inherits Rectangle {
+    in property <bool> flat;
+    in property <float> value;
+    in property <float> portion;
+    in property <string> hint;
+    // 拖到哪儿了，0 到 1
+    callback moved-to(float);
+    callback let-go();
+    property <length> long: root.flat ? root.width : root.height;
+    property <length> knob: max(36px, root.long * min(1, root.portion));
+    property <length> room: max(1px, root.long - root.knob);
+    property <length> start: root.room * max(0, min(1, root.value));
+    property <length> grip;
+    property <length> pointer: root.flat ? ta.mouse-x : ta.mouse-y;
+    property <bool> busy: ta.has-hover || ta.pressed;
+    visible: root.portion < 0.999;
+    accessible-role: slider;
+    accessible-label: "滚动";
+    accessible-value: round(root.value * 100);
+    bar := Rectangle {
+        x: root.flat ? root.start : root.width - self.width - 3px;
+        y: root.flat ? root.height - self.height - 3px : root.start;
+        width: root.flat ? root.knob : root.busy ? 8px : 4px;
+        height: root.flat ? (root.busy ? 8px : 4px) : root.knob;
+        border-radius: 4px;
+        background: ta.pressed ? P.ink3 : root.busy ? P.ink3.with-alpha(80%) : P.track;
+        animate width, height, background { duration: P.quick; easing: ease-out; }
+    }
+    if ta.pressed && root.hint != "": Rectangle {
+        x: root.flat ? bar.x : -self.width - 8px;
+        y: root.flat ? -self.height - 8px : max(0px, min(root.height - self.height, root.start + root.knob / 2 - self.height / 2));
+        width: min(320px, bubble.preferred-width + 24px);
+        height: 32px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        bubble := Label { x: 12px; width: parent.width - 24px; text: root.hint; font-size: 12px; overflow: elide; }
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                // 按在空处：滑块的中间挪到手指下面
+                root.grip = root.pointer >= root.start && root.pointer <= root.start + root.knob ? root.pointer - root.start : root.knob / 2;
+                root.moved-to(max(0, min(1, (root.pointer - root.grip) / root.room)));
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.let-go(); }
+        }
+        moved => { root.moved-to(max(0, min(1, (root.pointer - root.grip) / root.room))); }
+    }
+}
+
 // 从按钮上方弹出的菜单
 export component Menu inherits Rectangle {
     in property <length> middle;
@@ -354,6 +507,8 @@ export component MenuRow inherits Rectangle {
     in property <bool> on;
     // 图层的颜色；透明就是没有
     in property <color> swatch;
+    // 关掉的图层，字淡一些
+    in property <bool> dim;
     callback clicked();
     height: 32px;
     accessible-role: button;
@@ -374,7 +529,7 @@ export component MenuRow inherits Rectangle {
                 alignment: center;
                 Rectangle { width: 12px; height: 12px; border-radius: 3px; border-width: 1px; border-color: P.line2; background: root.swatch; }
             }
-            Label { text: root.text; overflow: elide; horizontal-stretch: 1; }
+            Label { text: root.text; overflow: elide; horizontal-stretch: 1; color: root.dim ? P.ink3 : P.ink; }
             if root.note != "": Label { text: root.note; font-size: 12px; color: P.ink3; }
             if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
         }

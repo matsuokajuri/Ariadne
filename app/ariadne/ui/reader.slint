@@ -1,0 +1,247 @@
+// 看文档：页面、左边的缩略图和目录。
+
+import { ListView } from "std-widgets.slint";
+import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow } from "parts.slint";
+import { Leaf, Thumb, Choice, Doc, Side, Desk } from "types.slint";
+
+component Sheet inherits Rectangle {
+    in property <Leaf> at;
+    in property <image> print;
+    in property <Leaf> part;
+    in property <image> part-print;
+    in property <bool> joined;
+    x: root.at.x;
+    y: root.at.y;
+    width: root.at.w;
+    height: root.at.h;
+    visible: root.at.shown;
+    background: Doc.paper;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.print;
+        image-fit: fill;
+        image-rendering: smooth;
+    }
+    if root.part.shown: Image {
+        x: root.part.x;
+        y: root.part.y;
+        width: root.part.w;
+        height: root.part.h;
+        source: root.part-print;
+        image-fit: fill;
+        image-rendering: smooth;
+    }
+    if !root.joined: Rectangle {
+        x: -1px;
+        y: -1px;
+        width: parent.width + 2px;
+        height: parent.height + 2px;
+        border-width: 1px;
+        border-color: P.dark ? #00000066 : #00000024;
+    }
+}
+
+export component Reader inherits Rectangle {
+    // 页和页接在一起，没有缝
+    in property <bool> joined;
+    in property <bool> bare;
+    in property <bool> spread;
+    background: root.joined ? Doc.paper : transparent;
+    for l[i] in Doc.leaves: Sheet {
+        at: l;
+        print: Doc.prints[i];
+        part: Doc.parts[i];
+        part-print: Doc.part-prints[i];
+        joined: root.joined;
+    }
+    // 摊开的书，中间一道浅浅的缝
+    if root.joined && root.spread: Rectangle {
+        x: parent.width / 2;
+        y: parent.height * 6%;
+        width: 1px;
+        height: parent.height * 88%;
+        background: Doc.paper-ink.with-alpha(10%);
+    }
+}
+
+component ThumbCell inherits Rectangle {
+    in property <Thumb> thumb;
+    in property <bool> current;
+    // 幻灯片：编号在左边，像放在桌上的一叠
+    in property <bool> slides;
+    in property <length> box-w;
+    in property <length> box-h;
+    callback picked();
+    property <float> k: min(root.box-w / 1px / max(0.01, root.thumb.aspect), root.box-h / 1px);
+    accessible-role: list-item;
+    accessible-label: "第 " + root.thumb.number + " 页";
+    accessible-action-default => { root.picked(); }
+    Rectangle {
+        x: root.slides ? 34px : (parent.width - self.width) / 2;
+        y: 8px;
+        width: root.box-w;
+        height: root.box-h;
+        frame := Rectangle {
+            width: max(1px, root.k * root.thumb.aspect * 1px);
+            height: max(1px, root.k * 1px);
+            background: Doc.paper;
+            Image { width: 100%; height: 100%; source: root.thumb.print; image-fit: fill; image-rendering: smooth; }
+        }
+        Rectangle {
+            width: frame.width + (root.current ? 6px : 2px);
+            height: frame.height + (root.current ? 6px : 2px);
+            border-radius: root.current ? 3px : 0px;
+            border-width: root.current ? 2px : 1px;
+            border-color: root.current ? P.accent : ta.has-hover ? P.ink3 : P.line2;
+        }
+    }
+    Label {
+        x: root.slides ? 0px : 0px;
+        y: root.slides ? 8px : 12px + root.box-h;
+        width: root.slides ? 26px : parent.width;
+        height: 18px;
+        horizontal-alignment: root.slides ? right : center;
+        text: root.thumb.number;
+        font-size: 12px;
+        font-weight: root.current ? 600 : 400;
+        color: root.current ? P.ink : P.ink3;
+    }
+    ta := TouchArea { clicked => { root.picked(); } }
+}
+
+component ContentsRow inherits Rectangle {
+    in property <Choice> entry;
+    in property <bool> current;
+    callback picked();
+    height: 32px;
+    accessible-role: list-item;
+    accessible-label: root.entry.text;
+    accessible-action-default => { root.picked(); }
+    Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        border-radius: 8px;
+        background: ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
+        if root.current: Rectangle { x: 0; width: 3px; height: 16px; border-radius: 1.5px; background: P.accent; }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 10px;
+            spacing: 8px;
+            Label { text: root.entry.text; overflow: elide; horizontal-stretch: 1; font-weight: root.current ? 600 : 400; }
+            Label { text: root.entry.note; font-size: 12px; color: P.ink3; }
+        }
+        ta := TouchArea { clicked => { root.picked(); } }
+    }
+}
+
+// 左边一栏：页的缩略图，或者目录
+export component Rail inherits Rectangle {
+    in property <bool> slides;
+    in property <[Choice]> chapters;
+    in property <int> chapter-at: -1;
+    callback pick-chapter(int);
+    property <bool> both: Side.has-thumbs && root.chapters.length > 0;
+    // 全屏时侧栏收成 0 宽，缩略图不能跟着变成负的
+    property <length> box-w: root.slides ? max(40px, root.width - 56px) : 112px;
+    property <length> box-h: min(180px, root.box-w * min(1.5, Doc.thumb-aspect));
+    property <length> row-h: root.slides ? root.box-h + 16px : root.box-h + 38px;
+    property <length> top: root.both ? 48px : 4px;
+    TouchArea { }
+    // 正看的这一页总露在外面
+    public function reveal() {
+        reveal-now.running = true;
+    }
+    reveal-now := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (thumbs.visible && Doc.thumb-at >= 0) { thumbs.ensure-row-visible(Doc.thumb-at, ScrollBehavior.instant); }
+            if (contents.visible && root.chapter-at >= 0) { contents.ensure-row-visible(root.chapter-at, ScrollBehavior.instant); }
+        }
+    }
+    if root.both: Segments {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        names: ["缩略图", "目录"];
+        at: Side.rail-tab;
+        picked(i) => { Side.pick-rail(i); }
+    }
+    thumbs := ListView {
+        x: 0;
+        y: root.top;
+        width: parent.width;
+        height: parent.height - root.top;
+        visible: Side.has-thumbs && Side.rail-tab == 0;
+        horizontal-scrollbar-policy: always-off;
+        for t[i] in Doc.thumbs: ThumbCell {
+            height: root.row-h;
+            thumb: t;
+            current: i == Doc.thumb-at;
+            slides: root.slides;
+            box-w: root.box-w;
+            box-h: root.box-h;
+            picked => { Doc.go-page(i); }
+        }
+    }
+    contents := ListView {
+        x: 0;
+        y: root.top;
+        width: parent.width;
+        height: parent.height - root.top;
+        visible: root.chapters.length > 0 && Side.rail-tab == 1;
+        horizontal-scrollbar-policy: always-off;
+        for c[i] in root.chapters: ContentsRow {
+            entry: c;
+            current: i == root.chapter-at;
+            picked => { root.pick-chapter(i); }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: P.line; }
+}
+
+// 写页码的格子：点一下就能改
+export component PageField inherits Rectangle {
+    callback left();
+    height: 32px;
+    width: row.preferred-width;
+    border-radius: 8px;
+    background: input.has-focus || ta.has-hover ? P.hover : transparent;
+    border-width: input.has-focus ? 1px : 0px;
+    border-color: P.accent;
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 4px;
+        input := TextInput {
+            width: max(12px, self.preferred-width);
+            text: Doc.page-no;
+            font-size: 12px;
+            color: P.ink;
+            selection-background-color: P.accent.with-alpha(40%);
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            single-line: true;
+            accessible-label: "页码";
+            accepted => { Doc.go(self.text); root.left(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.left(); return accept; }
+                reject
+            }
+            // 走开以后写着的又是正看的这一页
+            changed has-focus => {
+                if (self.has-focus) { self.select-all(); } else { self.text = Doc.page-no; }
+            }
+        }
+        Label { text: "/ " + Doc.pages; font-size: 12px; color: P.ink3; }
+    }
+    ta := TouchArea {
+        enabled: !input.has-focus;
+        mouse-cursor: text;
+        clicked => { input.focus(); }
+    }
+    property <string> now: Doc.page-no;
+    changed now => { if (!input.has-focus) { input.text = root.now; } }
+}

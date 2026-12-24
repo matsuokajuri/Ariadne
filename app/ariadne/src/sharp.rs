@@ -205,6 +205,27 @@ impl Part {
         Some(Part { full, x, y, w, h })
     }
 
+    /// 画面顺时针转 `turns` 个直角以前，这一块在哪儿。
+    fn before(&self, turns: u8) -> Part {
+        let (fw, fh) = (self.full.0 as u32, self.full.1 as u32);
+        let far = |all: u32, a: u32, long: u32| all.saturating_sub(a + long);
+        let (x, y) = match turns % 4 {
+            0 => return *self,
+            1 => (self.y, far(fw, self.x, self.w)),
+            2 => (far(fw, self.x, self.w), far(fh, self.y, self.h)),
+            _ => (far(fh, self.y, self.h), self.x),
+        };
+        let across = turns % 2 == 1;
+        let swap = |a, b| if across { (b, a) } else { (a, b) };
+        let (w, h) = swap(self.w, self.h);
+        let full = if across {
+            (self.full.1, self.full.0)
+        } else {
+            self.full
+        };
+        Part { full, x, y, w, h }
+    }
+
     pub fn covers(&self, o: &Part) -> bool {
         (self.full.0 - o.full.0).abs() < 0.5
             && self.x <= o.x
@@ -222,6 +243,8 @@ pub struct Ask {
     pub unit: f64,
     /// 图层变了，整张也重画。
     pub whole: bool,
+    /// 转过来看的：转了几个直角。`part` 是转过以后的那一块。
+    pub turns: u8,
 }
 
 #[derive(Default)]
@@ -239,13 +262,41 @@ pub fn run(ask: Ask, cancel: CancelToken, reply: impl FnOnce(Got) + Send + 'stat
             got.whole = ask.sheet.as_ref().and_then(Sheet::whole);
         }
         if let Some(p) = ask.part.filter(|_| !cancel.is_cancelled()) {
-            got.detail = draw(&ask, p, &cancel)
-                .map(|r| (p, SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h)));
+            got.detail = draw(&ask, p.before(ask.turns), &cancel).map(|r| {
+                let r = turned(r, ask.turns);
+                (p, SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h))
+            });
         }
         if !cancel.is_cancelled() {
             reply(got);
         }
     });
+}
+
+/// 顺时针转 `turns` 个直角。
+fn turned(r: Rgba, turns: u8) -> Rgba {
+    let turns = turns % 4;
+    if turns == 0 {
+        return r;
+    }
+    let (w, h) = (r.w as usize, r.h as usize);
+    let (nw, nh) = if turns == 2 { (w, h) } else { (h, w) };
+    let mut data = vec![0; r.data.len()];
+    for (i, p) in r.data.chunks_exact(4).enumerate() {
+        let (x, y) = (i % w, i / w);
+        let (nx, ny) = match turns {
+            1 => (h - 1 - y, x),
+            2 => (w - 1 - x, h - 1 - y),
+            _ => (y, w - 1 - x),
+        };
+        let at = (ny * nw + nx) * 4;
+        data[at..at + 4].copy_from_slice(p);
+    }
+    Rgba {
+        w: nw as u32,
+        h: nh as u32,
+        data,
+    }
 }
 
 fn draw(ask: &Ask, p: Part, cancel: &CancelToken) -> Option<Rgba> {
@@ -300,6 +351,42 @@ mod tests {
         let far = Part::seen(full, (-2600.0, -100.0), win, 0.0).unwrap();
         assert!(!drawn.covers(&far));
         assert!(Part::seen(full, (2000.0, 0.0), win, 0.25).is_none());
+    }
+
+    /// 转过来看时，要的那一块画出来再转过去，正好是同一块。
+    #[test]
+    fn a_turned_piece_is_the_same_piece() {
+        // 每个像素写着自己的位置，5 × 3。
+        let whole = |w: u32, h: u32| Rgba {
+            w,
+            h,
+            data: (0..h)
+                .flat_map(|y| (0..w).flat_map(move |x| [x as u8, y as u8, 0, 255]))
+                .collect(),
+        };
+        let cut = |r: &Rgba, p: &Part| Rgba {
+            w: p.w,
+            h: p.h,
+            data: (p.y..p.y + p.h)
+                .flat_map(|y| (p.x..p.x + p.w).map(move |x| (x, y)))
+                .flat_map(|(x, y)| {
+                    let i = ((y * r.w + x) * 4) as usize;
+                    r.data[i..i + 4].to_vec()
+                })
+                .collect(),
+        };
+        for turns in 0..4 {
+            let all = turned(whole(5, 3), turns);
+            let part = Part {
+                full: (all.w.into(), all.h.into()),
+                x: 1,
+                y: 0,
+                w: 2,
+                h: 2,
+            };
+            let own = turned(cut(&whole(5, 3), &part.before(turns)), turns);
+            assert_eq!(own.data, cut(&all, &part).data, "{turns}");
+        }
     }
 
     #[test]

@@ -15,6 +15,9 @@ use specular_decode::{
 use specular_drawpage::kurbo::{Affine, BezPath, Rect, Stroke};
 pub use specular_drawpage::{Image, Op, Paint, Rgba};
 
+use crate::office::table::Table;
+use crate::shape::Shape;
+
 pub const BLACK: Rgba = [0, 0, 0, 255];
 pub const WHITE: Rgba = [255, 255, 255, 255];
 
@@ -311,10 +314,21 @@ pub trait Pages: Send + Sync {
     fn describe(&self) -> String {
         String::new()
     }
+    fn shape(&self) -> Shape {
+        Shape::Paper
+    }
+    /// 当一整张表格看。
+    fn table(self: Arc<Self>) -> Option<Arc<dyn Table>> {
+        None
+    }
+    /// 用第 `n` 页的字体写一段字：字号和宽度是点。
+    fn write(&self, _n: u32, _text: &str, _size: f32, _width: f32) -> Option<Sheet> {
+        None
+    }
 }
 
 struct Shared {
-    pages: Box<dyn Pages>,
+    pages: Arc<dyn Pages>,
     contents: Arc<[ContentsEntry]>,
     source: Arc<Source>,
     format: Format,
@@ -333,7 +347,7 @@ pub struct PageSession {
 const LONG_SIDE: f32 = 2200.0;
 
 pub fn session(
-    pages: Box<dyn Pages>,
+    pages: Arc<dyn Pages>,
     source: Arc<Source>,
     format: Format,
 ) -> Result<Arc<dyn Session>> {
@@ -377,6 +391,18 @@ impl PageSession {
             info,
             drawn: OnceLock::new(),
         }
+    }
+
+    pub fn shape(&self) -> Shape {
+        self.shared.pages.shape()
+    }
+
+    pub fn table(&self) -> Option<Arc<dyn Table>> {
+        Arc::clone(&self.shared.pages).table()
+    }
+
+    pub fn write(&self, text: &str, size: f32, width: f32) -> Option<Sheet> {
+        self.shared.pages.write(self.n, text, size, width)
     }
 
     fn page(&self, cancel: &CancelToken) -> Result<Arc<specular_drawpage::Page>> {

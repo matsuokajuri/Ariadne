@@ -98,12 +98,6 @@ impl View {
         self.off = self.clamped(s);
         (self.off.0 - before.0).abs() + (self.off.1 - before.1).abs() > 0.5
     }
-
-    /// 翻页后停在新页的顶部或底部，缩放不变。
-    pub fn move_to_edge(&mut self, top: bool, s: Space) {
-        self.off.1 = if top { f32::MAX / 4.0 } else { f32::MIN / 4.0 };
-        self.off = self.clamped(s);
-    }
 }
 
 #[cfg(test)]
@@ -168,15 +162,5 @@ mod tests {
         assert!(v.pan(1e6, 0.0, S));
         assert_eq!(v.rect(S).x, 0.0);
         assert!(!v.pan(10.0, 0.0, S));
-    }
-
-    #[test]
-    fn page_edges() {
-        let mut v = View::default();
-        v.zoom_to(1.0, (500.0, 300.0), S);
-        v.move_to_edge(true, S);
-        assert_eq!(v.rect(S).y, 0.0);
-        v.move_to_edge(false, S);
-        assert_eq!(v.rect(S).y, 600.0 - 3000.0);
     }
 }

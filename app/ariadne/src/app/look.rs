@@ -1,0 +1,948 @@
+//! 图片、三维模型、图纸、地图、断层扫描：缩放、挪动、换个样子看、量一量。
+
+use ariadne_read::{lonlat, trim};
+use specular_decode::Session;
+use specular_decode::drawing::specular_measure::P;
+use specular_decode::geo::GeoRef;
+
+use super::*;
+use crate::scene::Scene;
+
+/// 转台一秒转多少弧度：四十秒一圈，看得清又不晕。
+const SPIN: f64 = std::f64::consts::TAU / 40.0;
+/// 一层层放时，一层停多久；文件自己说了就听它的。
+const LAYER: Duration = Duration::from_millis(80);
+/// 名字最多读多少个：几百张图纸的，后面的就只有编号。
+const NAMES: u32 = 400;
+
+/// CT 片常看的几种窗口：窗位、窗宽。
+const CT: [(&str, f64, f64); 5] = [
+    ("肺窗", -600.0, 1500.0),
+    ("纵隔窗", 40.0, 350.0),
+    ("腹部窗", 40.0, 400.0),
+    ("骨窗", 300.0, 1500.0),
+    ("脑窗", 40.0, 80.0),
+];
+
+impl App {
+    // --- 刚打开 ---
+
+    pub(super) fn open_picture(&mut self) {
+        let Some(item) = &self.item else { return };
+        let ui = self.ui();
+        // 会动的图片。
+        if item.desk == Desk::Picture && item.session.animation().is_some() {
+            match Playing::new(&item.session, false, None, self.waker()) {
+                Ok(p) => self.playing = p,
+                Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
+            }
+            ui.set_can_play(self.playing.is_some());
+        } else if item.desk == Desk::Scan {
+            ui.set_can_play(item.pages > 1);
+        }
+        self.show_windows();
+    }
+
+    /// 同一份里换了一页（一层、一张图纸、图标的另一个尺寸）：视角、缩放、图层都留着。
+    pub(super) fn turned(&mut self, mut l: Loaded) {
+        if let Some(old) = self.item.take() {
+            if let (Some(new), Some(old)) = (&mut l.scene, &old.scene) {
+                new.like(old);
+            }
+            if let (Some(new), Some(old)) = (&mut l.sheet, &old.sheet) {
+                new.like(old);
+                self.stale = true;
+            }
+            l.shade = old.shade;
+            l.note = old.note;
+        }
+        self.drop_detail();
+        self.level = None;
+        self.plain = l.scene.is_some();
+        self.ui().set_backdrop(l.alpha);
+        self.item = Some(l);
+        self.show_page();
+        self.show_ways();
+        self.layout();
+    }
+
+    /// 第几页、这一页叫什么。
+    pub(super) fn show_page(&self) {
+        let Some(l) = &self.item else { return };
+        let ui = self.ui();
+        ui.set_page_at(l.page as i32);
+        ui.set_page_count(l.pages as i32);
+        ui.set_page_name(l.label.as_str().into());
+        ui.global::<Side>().set_tab_at(l.page as i32);
+        if desk::reads(l.desk) || desk::plays(l.desk) {
+            return;
+        }
+        let at = self.chapters.iter().rposition(|&p| p <= l.page);
+        ui.set_chapter_at(at.map_or(-1, |i| i as i32));
+        ui.invoke_reveal_page();
+    }
+
+    /// 几个部分各叫什么、多大：图层和尺寸列在右边，图纸和数据排在底下。
+    pub(super) fn name_parts(&mut self) {
+        let Some(l) = self.item.as_ref().filter(|l| {
+            l.pages > 1
+                && matches!(
+                    l.desk,
+                    Desk::Picture | Desk::Model | Desk::Drawing | Desk::Map
+                )
+        }) else {
+            return;
+        };
+        let Some(doc) = l.doc.clone() else { return };
+        let count = l.pages;
+        // 名字要一份份打开才知道，先用编号顶着。
+        self.parts_named((0..count).map(|n| (numbered(n), String::new())).collect());
+        let (visit, cancel) = (self.visit, self.visiting.clone());
+        self.work("ariadne-parts", move || {
+            let mut v = Vec::new();
+            for n in 0..count {
+                if cancel.is_cancelled() {
+                    return None;
+                }
+                let leaf = (n < NAMES).then(|| loader::leaf(&doc, n).ok()).flatten();
+                v.push(leaf.map_or_else(|| (numbered(n), String::new()), |s| named(&*s, n)));
+            }
+            Some(Reply::Parts(visit, v))
+        });
+    }
+
+    pub(super) fn parts_named(&mut self, names: Vec<(String, String)>) {
+        let ui = self.ui();
+        if self.desk() == Desk::Picture {
+            ui.set_parts(choices(names.into_iter().map(|(name, size)| Choice {
+                text: name.into(),
+                note: size.into(),
+                ..Choice::default()
+            })));
+        } else {
+            let names = names.into_iter().map(|(n, _)| n.into());
+            ui.global::<Side>()
+                .set_tabs(ModelRc::new(VecModel::from_iter(names)));
+        }
+    }
+
+    // --- 换一页 ---
+
+    /// 去第 `n` 页。拖着走时一路上要去很多页：解完一页再去最新要的那页，画面跟着手走。
+    pub(super) fn go_page(&mut self, n: u32) {
+        if let Some(r) = &mut self.reader {
+            r.stop();
+            r.strip.go(n);
+            return self.layout();
+        }
+        self.fetch(n, false);
+    }
+
+    fn fetch(&mut self, n: u32, again: bool) {
+        let Some((doc, page)) = self
+            .item
+            .as_ref()
+            .and_then(|i| Some((i.doc.clone()?, i.page)))
+        else {
+            return;
+        };
+        if self.loading {
+            // 正在打开别的文件时不算。
+            if self.going.is_some() {
+                self.want = Some(n);
+                self.going = Some(n);
+            }
+        } else if n != page || again {
+            self.going = Some(n);
+            self.start(Job::Page(doc, n, self.shade));
+        }
+    }
+
+    /// 一层层往下、往上走。
+    pub(super) fn step_slices(&mut self, d: i64) {
+        let Some(i) = self.item.as_ref().filter(|i| i.pages > 1) else {
+            return;
+        };
+        let at = i64::from(self.going.unwrap_or(i.page));
+        let to = (at + d).clamp(0, i64::from(i.pages) - 1);
+        if to == at {
+            return self.toast(if d > 0 {
+                "已经是最后一层"
+            } else {
+                "已经是第一层"
+            });
+        }
+        self.go_page(to as u32);
+    }
+
+    /// 自己一层层放，到头再从头来。
+    pub(super) fn toggle_cine(&mut self) {
+        self.cine = !self.cine;
+        self.ui().set_playing(self.cine);
+        if self.cine {
+            self.step_cine();
+        } else {
+            self.step_timer.stop();
+        }
+    }
+
+    fn step_cine(&mut self) {
+        let Some(i) = self.item.as_ref().filter(|_| self.cine) else {
+            return;
+        };
+        let (page, pages) = (i.page, i.pages);
+        let own = i.doc.as_ref().and_then(|d| {
+            let t = d.cine_timing()?;
+            t.get(page as usize % t.len().max(1)).copied()
+        });
+        let wait = own.filter(|d| !d.is_zero()).unwrap_or(LAYER);
+        if !self.loading {
+            self.go_page((page + 1) % pages);
+        }
+        self.after(&self.step_timer, wait, App::step_cine);
+    }
+
+    // --- 明暗窗口 ---
+
+    fn shade_range(&self) -> Option<(Window, (f64, f64))> {
+        let (own, range) = self.item.as_ref()?.shade?;
+        Some((self.shade.unwrap_or(own), range))
+    }
+
+    /// 常用的几种：片子自己的（没写的自动定）、全部范围，CT 还有各部位的。
+    fn windows(&self) -> Vec<(&'static str, Option<Window>)> {
+        let Some((_, (low, high))) = self.item.as_ref().and_then(|i| i.shade) else {
+            return Vec::new();
+        };
+        let medical = self.item.as_ref().and_then(|i| i.session.medical());
+        let named = medical.is_some_and(|m| m.modality.is_some());
+        let mut v = vec![
+            (if named { "片子自己的" } else { "自动" }, None),
+            (
+                "全部范围",
+                Some(Window {
+                    center: (low + high) / 2.0,
+                    width: (high - low).max(1.0),
+                }),
+            ),
+        ];
+        // 研究用的格式不写是哪种片子；从空气的 -1000 到骨头的几百，只有 CT 是这样。
+        let ct = match medical.and_then(|m| m.modality.as_deref()) {
+            Some(m) => m == "CT",
+            None => low <= -900.0 && high >= 600.0,
+        };
+        if ct {
+            let ct = |(name, center, width)| (name, Some(Window { center, width }));
+            v.extend(CT.map(ct));
+        }
+        v
+    }
+
+    pub(super) fn show_windows(&self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let Some((w, (low, high))) = self.shade_range() else {
+            side.set_has_window(false);
+            side.set_window_text(slint::SharedString::default());
+            return;
+        };
+        let long = (high - low).max(1.0);
+        side.set_has_window(true);
+        side.set_window_center(((w.center - low) / long) as f32);
+        side.set_window_width((w.width / long) as f32);
+        side.set_window_text(
+            format!("窗位 {}　窗宽 {}", trim(w.center, 0), trim(w.width, 0)).into(),
+        );
+        side.set_windows(choices(self.windows().into_iter().map(|(name, to)| {
+            Choice {
+                text: name.into(),
+                note: to
+                    .map_or_else(String::new, |w| {
+                        format!("{} / {}", trim(w.center, 0), trim(w.width, 0))
+                    })
+                    .into(),
+                on: self.shade == to,
+                ..Choice::default()
+            }
+        })));
+    }
+
+    fn reshade(&mut self, to: Option<Window>) {
+        self.shade = to;
+        self.show_windows();
+        if let Some(i) = &self.item {
+            self.fetch(self.going.unwrap_or(i.page), true);
+        }
+    }
+
+    pub fn pick_window(&mut self, row: i32) {
+        let to = usize::try_from(row)
+            .ok()
+            .and_then(|i| self.windows().get(i).copied());
+        if let Some((_, to)) = to {
+            self.reshade(to);
+        }
+    }
+
+    /// 拖滑块：窗位、窗宽各是整个范围的几分之几。
+    pub fn set_window(&mut self, center: f32, width: f32) {
+        if let Some((_, (low, high))) = self.shade_range() {
+            let long = (high - low).max(1.0);
+            self.reshade(Some(Window {
+                center: low + f64::from(center) * long,
+                width: (f64::from(width) * long).max(1.0),
+            }));
+        }
+    }
+
+    // --- 换个样子看 ---
+
+    pub(super) fn show_ways(&mut self) {
+        let mut rows: Vec<(Option<Pick>, Choice)> = Vec::new();
+        let line = || (None, Choice::default());
+        let item = self.item.as_ref();
+        if let Some(s) = item.and_then(|i| i.scene.as_ref()) {
+            rows.extend(s.ways().into_iter().map(|w| match w {
+                Some((way, name, on)) => (Some(Pick::Way(way)), choice(name, on, None)),
+                None => line(),
+            }));
+        } else if let Some(s) = item.and_then(|i| i.sheet.as_ref()) {
+            let layers = s.layers();
+            // 只有一层就没什么可选的。
+            if layers.len() > 1 {
+                let all = layers.iter().all(|l| l.shown);
+                rows.push((Some(Pick::AllLayers), choice("全部图层", all, None)));
+                rows.push(line());
+                rows.extend(layers.iter().map(|l| {
+                    (
+                        Some(Pick::Layer(l.index)),
+                        choice(&l.name, l.shown, Some(l.color)),
+                    )
+                }));
+            }
+        } else if let Some(r) = self.roll().filter(|r| r.voices.len() > 1) {
+            let on = |channel: u8| self.faded >> channel & 1 == 0;
+            let all = r.voices.iter().all(|v| on(v.channel));
+            rows.push((Some(Pick::AllLayers), choice("全部声部", all, None)));
+            rows.push(line());
+            rows.extend(r.voices.iter().map(|v| {
+                let mut c = choice(v.name, on(v.channel), Some(v.color));
+                c.note = format!("{} 个音", v.notes).into();
+                (Some(Pick::Channel(v.channel)), c)
+            }));
+        }
+        let (ways, rows): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+        let ui = self.ui();
+        // 原地改勾选，长列表滚到哪儿就停在哪儿。
+        let old = ui.get_ways();
+        if old.row_count() == rows.len() && !rows.is_empty() {
+            for (i, r) in rows.into_iter().enumerate() {
+                if old.row_data(i).as_ref() != Some(&r) {
+                    old.set_row_data(i, r);
+                }
+            }
+        } else {
+            ui.set_ways(choices(rows.into_iter()));
+        }
+        self.ways = ways;
+    }
+
+    pub fn pick_way(&mut self, row: i32) {
+        let way = usize::try_from(row)
+            .ok()
+            .and_then(|i| self.ways.get(i).copied().flatten());
+        let (Some(way), Some(item)) = (way, &mut self.item) else {
+            return;
+        };
+        match (way, &mut item.scene, &mut item.sheet) {
+            (Pick::Way(w), Some(s), _) => s.pick(w),
+            (Pick::Layer(i), _, Some(s)) => s.toggle(i),
+            (Pick::AllLayers, _, Some(s)) => s.toggle_all(),
+            (Pick::Channel(c), ..) => self.faded ^= 1 << c,
+            (Pick::AllLayers, ..) => self.faded = if self.faded == 0 { u16::MAX } else { 0 },
+            _ => return,
+        }
+        if self.item.as_ref().is_some_and(|i| i.sheet.is_some()) {
+            self.stale = true;
+            self.sharpen();
+        }
+        self.show_ways();
+        self.layout();
+    }
+
+    /// 转台：模型自己慢慢转，再按一下停住。
+    pub(super) fn toggle_spin(&mut self) {
+        let on = self.spinning.is_none();
+        self.spinning = on.then(Instant::now);
+        self.ui().global::<Side>().set_spinning(on);
+        self.show_ways();
+        self.ui().window().request_redraw();
+    }
+
+    /// 转个直角看，只是显示，文件不动。
+    pub(super) fn rotate(&mut self) {
+        if self.item.is_none() {
+            return;
+        }
+        self.turns = (self.turns + 1) % 4;
+        self.ui().set_turns(self.turns.into());
+        self.drop_detail();
+        self.level = None;
+        self.view.set_fit();
+        self.layout();
+    }
+
+    // --- 摆画面 ---
+
+    pub(super) fn space(&self) -> Space {
+        let ui = self.ui();
+        let sf = ui.window().scale_factor().max(0.1);
+        let (size, grow) = self.item.as_ref().map_or(((1.0, 1.0), false), |i| {
+            let k = if i.paper { 1.0 } else { 1.0 / sf };
+            // 放映时小图也放大一些，但不放到糊。
+            let show = self.show.is_some() && i.size.0 * 3.0 >= ui.get_area_w() * sf;
+            ((i.size.0 * k, i.size.1 * k), i.grow || show)
+        });
+        let deep = self.item.as_ref().is_some_and(|i| i.sheet.is_some());
+        Space {
+            content: if self.turns % 2 == 1 {
+                (size.1, size.0)
+            } else {
+                size
+            },
+            win: (ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)),
+            grow,
+            max: if deep { MAX_DEEP } else { MAX_ZOOM },
+        }
+    }
+
+    /// 按当前缩放摆好画面，并换上清晰度合适的一级。
+    pub(super) fn lay_picture(&mut self, ui: &AppWindow) {
+        let (w, h) = self.space().win;
+        if let Some(scene) = self.scene() {
+            // 三维画面铺满整个区域，由 `paint` 按镜头画。
+            scene.refit((w, h));
+            ui.set_pic_x(0.0);
+            ui.set_pic_y(0.0);
+            ui.set_pic_w(w);
+            ui.set_pic_h(h);
+            ui.set_zoom(format!("{:.0}%", scene.zoom() * 100.0).into());
+            ui.window().request_redraw();
+            return;
+        }
+        if self.item.is_none() {
+            return;
+        }
+        let s = self.space();
+        let r = self.view.rect(s);
+        ui.set_pic_x(r.x);
+        ui.set_pic_y(r.y);
+        ui.set_pic_w(r.w);
+        ui.set_pic_h(r.h);
+        ui.set_zoom(format!("{:.0}%", self.percent(s)).into());
+        self.watch_detail();
+        self.show_ruler();
+        self.show_scale();
+        let Some(item) = &self.item else { return };
+        // 视频和动图由播放器给画面。
+        if item.levels.is_empty() || self.playing.is_some() {
+            return;
+        }
+        let need = self.across(r.w, r.h) * ui.window().scale_factor();
+        let level = item
+            .levels
+            .iter()
+            .rposition(|l| l.width() as f32 >= need * 0.999)
+            .unwrap_or(0);
+        if self.level != Some(level) {
+            self.level = Some(level);
+            ui.set_picture(Image::from_rgba8(item.levels[level].clone()));
+            ui.set_has_picture(true);
+        }
+    }
+
+    /// 画面没转以前的宽。
+    fn across(&self, w: f32, h: f32) -> f32 {
+        if self.turns % 2 == 1 { h } else { w }
+    }
+
+    /// 此刻放大到百分之几。
+    fn percent(&self, s: Space) -> f32 {
+        let free = self.item.as_ref().is_some_and(|i| i.free);
+        self.view.zoom(s) / if free { s.fit() } else { 1.0 } * 100.0
+    }
+
+    /// 画面在窗口里的大小和位置，物理像素。
+    fn place(&self, spare: f64) -> Option<Part> {
+        let s = self.space();
+        let r = self.view.rect(s);
+        let unit = f64::from(self.ui().window().scale_factor().max(0.1));
+        let px = |v: f32| f64::from(v) * unit;
+        // 一张贴图放得下多少就多画多少。
+        let room = f64::from(pixels::MAX_SIDE) / px(s.win.0.max(s.win.1));
+        Part::seen(
+            (px(r.w), px(r.h)),
+            (px(r.x), px(r.y)),
+            (px(s.win.0), px(s.win.1)),
+            spare.min((room - 1.0) / 2.0).max(0.0),
+        )
+    }
+
+    /// 叠着的那一块跟着画面走；现有的像素不够清楚就去重画。
+    fn watch_detail(&mut self) {
+        let ui = self.ui();
+        let r = self.view.rect(self.space());
+        if let Some(p) = &self.detail {
+            let (kx, ky) = (f64::from(r.w) / p.full.0, f64::from(r.h) / p.full.1);
+            ui.set_detail_x(r.x + (f64::from(p.x) * kx) as f32);
+            ui.set_detail_y(r.y + (f64::from(p.y) * ky) as f32);
+            ui.set_detail_w((f64::from(p.w) * kx) as f32);
+            ui.set_detail_h((f64::from(p.h) * ky) as f32);
+        }
+        let Some(item) = &self.item else { return };
+        let Some(have) = item.levels.first().filter(|_| !self.plain) else {
+            return;
+        };
+        let need = f64::from(self.across(r.w, r.h) * ui.window().scale_factor());
+        if item.sheet.is_none() && need <= f64::from(have.width()) * 1.05 {
+            return self.drop_detail();
+        }
+        let Some(seen) = self.place(0.0) else { return };
+        let done = |p: &Option<Part>| p.is_some_and(|p| p.covers(&seen));
+        if done(&self.detail) || done(&self.asked) {
+            return;
+        }
+        self.after(&self.sharp_timer, Duration::from_millis(40), App::sharpen);
+    }
+
+    pub(super) fn drop_detail(&mut self) {
+        self.sharp_seq += 1;
+        self.sharp_cancel.cancel();
+        self.sharp_timer.stop();
+        self.asked = None;
+        if self.detail.take().is_some() {
+            let ui = self.ui();
+            ui.set_has_detail(false);
+            ui.set_detail(Image::default());
+        }
+    }
+
+    pub(super) fn sharpen(&mut self) {
+        let part = self.place(0.25);
+        let Some(item) = &self.item else { return };
+        let ask = Ask {
+            session: Arc::clone(&item.session),
+            sheet: item.sheet.clone(),
+            part,
+            unit: f64::from(self.ui().window().scale_factor()),
+            whole: self.stale,
+            turns: self.turns,
+        };
+        self.asked = part;
+        self.sharp_seq += 1;
+        self.sharp_cancel.cancel();
+        self.sharp_cancel = CancelToken::new();
+        let (tx, seq, wake) = (self.tx.clone(), self.sharp_seq, self.waker());
+        sharp::run(ask, self.sharp_cancel.clone(), move |got| {
+            let _ = tx.send(Reply::Sharp(seq, got));
+            wake();
+        });
+    }
+
+    pub(super) fn sharpened(&mut self, got: Got) {
+        self.asked = None;
+        let Some(item) = &mut self.item else { return };
+        if let Some(w) = got.whole {
+            item.levels = w;
+            self.level = None;
+            self.stale = false;
+        }
+        match got.detail {
+            Some((part, pixels)) => {
+                let ui = self.ui();
+                ui.set_detail(Image::from_rgba8(pixels));
+                ui.set_has_detail(true);
+                self.detail = Some(part);
+            }
+            None => self.plain = item.sheet.is_none(),
+        }
+        self.layout();
+    }
+
+    /// 三维画面按镜头重画；还在读的边读边画。
+    pub(super) fn paint_scene(&mut self) {
+        let ui = self.ui();
+        let unit = ui.window().scale_factor().max(0.1);
+        let side = |v: f32| (v * unit).round().clamp(1.0, pixels::MAX_SIDE as f32) as u32;
+        let size = (side(ui.get_area_w()), side(ui.get_area_h()));
+        let Some(scene) = self.item.as_mut().and_then(|i| i.scene.as_mut()) else {
+            return;
+        };
+        if let Some(last) = &mut self.spinning {
+            let now = Instant::now();
+            // 窗口挡住一阵子再回来，不猛地转过去。
+            let t = now.duration_since(*last).as_secs_f64().min(0.1);
+            *last = now;
+            scene.spin(t * SPIN);
+            ui.window().request_redraw();
+        }
+        let more = match scene.paint(size, unit) {
+            Paint::Same => false,
+            Paint::Later => true,
+            Paint::New(t, more) => {
+                match Image::try_from(t) {
+                    Ok(i) => {
+                        ui.set_picture(i);
+                        ui.set_has_picture(true);
+                    }
+                    Err(e) => eprintln!("三维画面画不出来：{e}"),
+                }
+                more
+            }
+        };
+        if more {
+            self.after(&self.scene_timer, Duration::from_millis(15), |a| {
+                a.ui().window().request_redraw();
+            });
+        }
+    }
+
+    // --- 缩放和挪动 ---
+
+    pub(super) fn scene(&mut self) -> Option<&mut Scene> {
+        self.item.as_mut()?.scene.as_mut()
+    }
+
+    pub(super) fn zoom_picture(&mut self, factor: f32, at: Option<(f32, f32)>) {
+        if self.item.is_none() {
+            return;
+        }
+        let s = self.space();
+        let at = at.unwrap_or((s.win.0 / 2.0, s.win.1 / 2.0));
+        if let Some(scene) = self.scene() {
+            scene.zoom_by(factor, at, s.win);
+        } else {
+            self.view.zoom_by(factor, at, s);
+        }
+        self.zoomed(s);
+    }
+
+    pub(super) fn fit_picture(&mut self, all: bool) {
+        if self.item.is_none() {
+            return;
+        }
+        let s = self.space();
+        if let Some(scene) = self.scene() {
+            // 模型没有“原始大小”，1 就是回到刚打开的角度。
+            if all {
+                scene.fit();
+            } else {
+                scene.reset();
+            }
+            self.zoomed(s);
+            return self.show_ways();
+        }
+        // 地图和芯片也没有原始大小。
+        if all || self.item.as_ref().is_some_and(|i| i.free) {
+            self.view.set_fit();
+        } else {
+            self.view.zoom_to(1.0, (s.win.0 / 2.0, s.win.1 / 2.0), s);
+        }
+        self.zoomed(s);
+    }
+
+    fn zoomed(&mut self, s: Space) {
+        self.layout();
+        let fit = (self.view.is_fit(), self.percent(s));
+        let (fit, zoom) = self.scene().map_or(fit, |c| (c.is_fit(), c.zoom() * 100.0));
+        self.toast(&if fit {
+            "适应窗口".to_owned()
+        } else {
+            format!("{zoom:.0}%")
+        });
+    }
+
+    pub(super) fn drag_picture(&mut self, dx: f32, dy: f32, slide: bool) {
+        let s = self.space();
+        if self.ui().global::<Side>().get_ruler() && !slide {
+            let (from, gone) = self.ruling.unwrap_or((self.pressed, (0.0, 0.0)));
+            let gone = (gone.0 + dx, gone.1 + dy);
+            self.ruling = Some((from, gone));
+            let r = self.view.rect(s);
+            let of = |x: f32, y: f32| {
+                let (x, y) = ((x - r.x) / r.w.max(1.0), (y - r.y) / r.h.max(1.0));
+                (f64::from(x), f64::from(y))
+            };
+            self.ruler = Some([of(from.0, from.1), of(from.0 + gone.0, from.1 + gone.1)]);
+            return self.show_ruler();
+        }
+        if let Some(scene) = self.scene() {
+            if slide {
+                scene.slide(dx, dy, s.win);
+            } else {
+                scene.turn(dx, dy);
+            }
+            return self.layout();
+        }
+        if self.item.is_some() && self.view.pan(dx, dy, s) {
+            self.layout();
+        }
+    }
+
+    // --- 量和坐标 ---
+
+    pub(super) fn toggle_ruler(&mut self) {
+        if !matches!(self.desk(), Desk::Drawing | Desk::Map) {
+            return;
+        }
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let on = !side.get_ruler();
+        side.set_ruler(on);
+        self.ruler = None;
+        self.show_ruler();
+        self.toast(if on {
+            "从一头拖到另一头"
+        } else {
+            "量完了"
+        });
+    }
+
+    fn show_ruler(&self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let Some([a, b]) = self.ruler else {
+            return side.set_ruler_shown(false);
+        };
+        let r = self.view.rect(self.space());
+        let at = |p: (f64, f64)| (r.x + p.0 as f32 * r.w, r.y + p.1 as f32 * r.h);
+        let ((x, y), (w, h)) = (at(a), at(b));
+        side.set_ruler_line(crate::Leaf {
+            x,
+            y,
+            w,
+            h,
+            shown: true,
+        });
+        side.set_ruler_text(self.distance(a, b).into());
+        side.set_ruler_shown(true);
+    }
+
+    /// 两点（按画面的几分之几）之间有多远。
+    fn distance(&self, a: (f64, f64), b: (f64, f64)) -> String {
+        let Some(s) = self.item.as_ref().map(|i| &i.session) else {
+            return String::new();
+        };
+        let (a, b) = (stored(&**s, a), stored(&**s, b));
+        if let Some(g) = s.geo() {
+            return ground(&g, a, b).unwrap_or_else(|| {
+                let (p, q) = (g.map_at(a.0, a.1), g.map_at(b.0, b.1));
+                trim((p.0 - q.0).hypot(p.1 - q.1), 3)
+            });
+        }
+        let scale = s.drawing_scale();
+        if let Some(r) = scale
+            .as_ref()
+            .and_then(|d| d.regions.get(d.region_at(a.0, a.1)?))
+        {
+            let d = r.cal.distance(P::new(a.0, a.1), P::new(b.0, b.1));
+            return format!("{} {}", neat(d), r.cal.unit.symbol());
+        }
+        // 没有自己的尺寸，就说印在纸上有多长。
+        let (dx, dy) = (a.0 - b.0, a.1 - b.1);
+        match scale.and_then(|d| d.paper_mm_per_px) {
+            Some(mm) => format!("{} mm", neat(dx.hypot(dy) * mm)),
+            None => format!("{} 像素", trim(dx.hypot(dy), 0)),
+        }
+    }
+
+    /// 鼠标停在内容的哪儿：图纸和地图报坐标。
+    pub fn hovered(&mut self, x: f32, y: f32) {
+        let Some(item) = self
+            .item
+            .as_ref()
+            .filter(|i| matches!(i.desk, Desk::Drawing | Desk::Map))
+        else {
+            return;
+        };
+        let r = self.view.rect(self.space());
+        let at = (
+            f64::from((x - r.x) / r.w.max(1.0)),
+            f64::from((y - r.y) / r.h.max(1.0)),
+        );
+        let inside = (0.0..=1.0).contains(&at.0) && (0.0..=1.0).contains(&at.1);
+        let text = inside.then(|| spot(&*item.session, at)).flatten();
+        self.ui()
+            .global::<Side>()
+            .set_readout(text.unwrap_or_default().into());
+    }
+
+    /// 地图左下角的比例尺。
+    fn show_scale(&self) {
+        let Some(item) = self.item.as_ref().filter(|i| i.desk == Desk::Map) else {
+            return;
+        };
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let r = self.view.rect(self.space());
+        let s = &*item.session;
+        // 看着的中间那儿，屏幕上一个逻辑像素是多少米。
+        let (w, h) = self.space().win;
+        let at = |v: f32, from: f32, long: f32| f64::from((v / 2.0 - from) / long.max(1.0));
+        let (x, y) = stored(s, (at(w, r.x, r.w), at(h, r.y, r.h)));
+        let metres = s.geo().and_then(|g| g.metres_per_pixel(x, y));
+        let Some(per) = metres
+            .map(|m| m * f64::from(s.info().width) / f64::from(r.w.max(1.0)))
+            .filter(|m| m.is_finite() && *m > 0.0)
+        else {
+            return side.set_scale_w(0.0);
+        };
+        let long = round_down(per * 140.0);
+        side.set_scale_w((long / per) as f32);
+        side.set_scale_text(metric(long).into());
+    }
+}
+
+fn numbered(n: u32) -> String {
+    format!("第 {} 幅", n + 1)
+}
+
+fn named(s: &dyn Session, n: u32) -> (String, String) {
+    let i = s.info();
+    let size = format!("{} × {}", i.width, i.height);
+    let name = s
+        .page_label()
+        .and_then(|l| ariadne_read::page_name(&l))
+        .filter(|t| !t.trim().is_empty());
+    match name {
+        Some(name) => (name, size),
+        // 图标的几个尺寸没有名字，大小就是名字。
+        None if s.mesh().is_none() && s.drawing().is_none() => (size, String::new()),
+        None => (numbered(n), size),
+    }
+}
+
+fn choice(name: &str, on: bool, color: Option<[u8; 3]>) -> Choice {
+    Choice {
+        text: name.into(),
+        on,
+        swatch: color
+            .map(|[r, g, b]| slint::Color::from_rgb_u8(r, g, b))
+            .unwrap_or_default(),
+        ..Choice::default()
+    }
+}
+
+/// 画面的几分之几处，是存着的画面的哪一点。
+fn stored(s: &dyn Session, p: (f64, f64)) -> (f64, f64) {
+    let i = s.info();
+    (p.0 * f64::from(i.width), p.1 * f64::from(i.height))
+}
+
+/// 这一点的坐标。
+fn spot(s: &dyn Session, at: (f64, f64)) -> Option<String> {
+    let (x, y) = stored(s, at);
+    if let Some(g) = s.geo() {
+        let (mx, my) = g.map_at(x, y);
+        let world = g.crs.as_ref().and_then(|c| c.to_wgs84(mx, my));
+        return Some(match world {
+            Some(p) => lonlat(p),
+            None => format!("{}，{}", trim(mx, 3), trim(my, 3)),
+        });
+    }
+    let scale = s.drawing_scale()?;
+    let r = scale.regions.get(scale.region_at(x, y)?)?;
+    // 从左下角量起，和图纸的习惯一样。
+    let [x0, _, _, y1] = r
+        .bounds
+        .unwrap_or([0.0, 0.0, 0.0, f64::from(s.info().height)]);
+    let side = |a: P, b: P| r.cal.distance(a, b);
+    let across = side(P::new(x0, y), P::new(x, y));
+    let up = side(P::new(x, y1), P::new(x, y));
+    let mut t = format!("{}，{} {}", neat(across), neat(up), r.cal.unit.symbol());
+    if let Some(ratio) = &r.ratio {
+        t += &format!("　比例 {ratio}");
+    }
+    Some(t)
+}
+
+/// 地面上的距离。
+fn ground(g: &GeoRef, a: (f64, f64), b: (f64, f64)) -> Option<String> {
+    let crs = g.crs.as_ref()?;
+    let on = |p: (f64, f64)| {
+        let (x, y) = g.map_at(p.0, p.1);
+        crs.to_wgs84(x, y)
+    };
+    Some(metric(sphere(on(a)?, on(b)?)))
+}
+
+/// 地球表面两点（经度、纬度）之间最近的路，米。
+fn sphere(a: (f64, f64), b: (f64, f64)) -> f64 {
+    const R: f64 = 6_371_008.8;
+    let (la, lb) = (a.1.to_radians(), b.1.to_radians());
+    let (dy, dx) = ((lb - la) / 2.0, (b.0 - a.0).to_radians() / 2.0);
+    let h = dy.sin().powi(2) + la.cos() * lb.cos() * dx.sin().powi(2);
+    2.0 * R * h.sqrt().clamp(0.0, 1.0).asin()
+}
+
+fn metric(m: f64) -> String {
+    if m >= 1000.0 {
+        format!("{} 公里", neat(m / 1000.0))
+    } else {
+        format!("{} 米", neat(m))
+    }
+}
+
+/// 大数不带小数，小数留够用的几位。
+fn neat(v: f64) -> String {
+    let digits = match v.abs() {
+        a if a >= 1000.0 => 0,
+        a if a >= 100.0 => 1,
+        a if a >= 1.0 => 2,
+        a if a >= 0.01 => 4,
+        _ => 6,
+    };
+    trim(v, digits)
+}
+
+/// 不超过 `v` 的 1、2、5 乘十的几次方。
+fn round_down(v: f64) -> f64 {
+    let ten = 10f64.powf(v.log10().floor());
+    let k = v / ten;
+    ten * if k >= 5.0 {
+        5.0
+    } else if k >= 2.0 {
+        2.0
+    } else {
+        1.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scale_bars_use_round_numbers() {
+        for (v, want) in [(7.3, 5.0), (4.9, 2.0), (1.0, 1.0), (0.0312, 0.02)] {
+            assert!((round_down(v) - want).abs() < 1e-9, "{v}");
+        }
+        assert_eq!(metric(2000.0), "2 公里");
+        assert_eq!(metric(50.0), "50 米");
+    }
+
+    /// 北京到上海一千多公里。
+    #[test]
+    fn the_ground_is_round() {
+        let d = sphere((116.40, 39.90), (121.47, 31.23)) / 1000.0;
+        assert!((1060.0..1075.0).contains(&d), "{d}");
+        assert_eq!(sphere((10.0, 10.0), (10.0, 10.0)), 0.0);
+    }
+
+    #[test]
+    fn numbers_keep_what_matters() {
+        assert_eq!(neat(12345.678), "12346");
+        assert_eq!(neat(12.345), "12.35");
+        assert_eq!(neat(0.01234), "0.0123");
+    }
+}

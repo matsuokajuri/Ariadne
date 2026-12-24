@@ -3,20 +3,28 @@
 #![cfg_attr(not(feature = "script"), windows_subsystem = "windows")]
 
 mod app;
+mod cells;
+mod desk;
 mod files;
+mod films;
 mod frame;
+mod glide;
 mod gpu;
 mod input;
 mod loader;
 mod lyrics;
 mod memory;
 mod playing;
+mod press;
+mod reader;
 mod roll;
 mod scene;
 #[cfg(feature = "script")]
 mod script;
 mod sharp;
+mod slots;
 mod sound;
+mod strip;
 mod subs;
 mod text;
 mod tracks;
@@ -75,28 +83,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = app::App::new(&ui);
 
     macro_rules! on {
-        ($hook:ident, |$a:ident $(, $arg:ident)*| $body:expr) => {{
+        ($hook:ident, |$a:ident $(, $arg:ident)*| $body:expr) => {
+            on!(@ ui, $hook, $a, ($($arg),*), $body)
+        };
+        ($part:ident . $hook:ident, |$a:ident $(, $arg:ident)*| $body:expr) => {
+            on!(@ ui.global::<$part>(), $hook, $a, ($($arg),*), $body)
+        };
+        (@ $on:expr, $hook:ident, $a:ident, ($($arg:ident),*), $body:expr) => {{
             let app = Rc::clone(&app);
-            ui.$hook(move |$($arg),*| {
+            $on.$hook(move |$($arg),*| {
                 let mut $a = app.borrow_mut();
                 $body
             });
         }};
     }
     on!(on_act, |a, name| a.button(&name));
-    on!(on_key, |a, text, ctrl, alt| a.key(&text, ctrl, alt));
+    on!(on_key, |a, text, ctrl, alt, shift| a
+        .key(&text, ctrl, alt, shift));
     on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
         dx,
         dy,
         (x, y),
         ctrl
     ));
+    on!(on_press, |a, x, y| a.press(x, y));
     on!(on_drag, |a, dx, dy, slide| a.drag(dx, dy, slide));
     on!(on_release, |a| a.release());
+    on!(on_click, |a, x, _y, right| a.click(x, right));
+    on!(on_double_click, |a| a.double_click());
+    on!(on_resized, |a| a.resized());
     on!(on_play_track, |a, row| a.play_track(row));
-    on!(on_click, |a| a.click());
-    on!(on_double_click, |a| a.act(input::Act::Fullscreen));
-    on!(on_resized, |a| a.layout());
     on!(on_hover_time, |a, f| a.hover_time(f));
     on!(on_scrub, |a, f| a.scrub(f));
     on!(on_seek, |a, f| a.seek(f));
@@ -106,7 +122,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_pick_voice, |a, i| a.pick_voice(i));
     on!(on_pick_lyric, |a, i| a.pick_lyric(i));
     on!(on_pick_chapter, |a, i| a.pick_chapter(i));
+    on!(on_pick_part, |a, i| a.pick_tab(i));
     on!(on_pick_way, |a, i| a.pick_way(i));
+
+    on!(Doc.on_set_flow, |a, i| a.set_flow(i));
+    on!(Doc.on_set_fit, |a, i| a.set_fit(i));
+    on!(Doc.on_set_tone, |a, i| a.set_tone(i));
+    on!(Doc.on_set_letters, |a, i| a.set_letters(i));
+    on!(Doc.on_go, |a, text| a.go_typed(&text));
+    on!(Doc.on_go_page, |a, n| a.go_thumb(n));
+    on!(Doc.on_scroll_to, |a, f| a.scroll_to(f));
+    on!(Doc.on_try_out, |a| a.try_out());
+
+    on!(Cells.on_press, |a, x, y, more| a
+        .on_table(|g, ui| g.press(ui, x, y, more)));
+    on!(Cells.on_stretch, |a, x, y| a
+        .on_table(|g, ui| g.stretch(ui, x, y)));
+    on!(Cells.on_scroll_x, |a, f| a
+        .on_table(|g, ui| g.bar(ui, f, false)));
+    on!(Cells.on_scroll_y, |a, f| a
+        .on_table(|g, ui| g.bar(ui, f, true)));
+
+    on!(Side.on_toggle_rail, |a| a.toggle_rail());
+    on!(Side.on_pick_rail, |a, i| a.pick_rail(i));
+    on!(Side.on_toggle_panel, |a, i| a.toggle_panel(i));
+    on!(Side.on_pick_tab, |a, i| a.pick_tab(i));
+    on!(Side.on_pick_film, |a, i| a.pick_film(i));
+    on!(Side.on_film_wheel, |a, d| a.film_wheel(d));
+    on!(Side.on_set_window, |a, c, w| a.set_window(c, w));
+    on!(Side.on_pick_window, |a, i| a.pick_window(i));
+    on!(Side.on_hovered, |a, x, y| a.hovered(x, y));
+
     sharp::set_dark(ui.get_dark_ui());
     on!(on_theme_changed, |a| a.themed());
     on!(on_wake, |a| a.tick());

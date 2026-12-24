@@ -15,7 +15,7 @@ use super::format;
 use super::formula::Formula;
 use super::grid::{
     Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Phrase,
-    Picture, Row, Spark, Style, Tab, Table, TableLook, Thing, Value,
+    Picture, Row, Spark, Style, Tab, Table, TableLook, Thing, Value, Written,
 };
 use super::rules::{Mark3, Rule, Test, TextTest, icon_set};
 use super::xml::{El, Package, Rels, number, truth};
@@ -775,8 +775,14 @@ fn address(s: &[u8]) -> Option<(u32, u32)> {
     (n > 0 && (1..=16384).contains(&c) && (1..=1_048_576).contains(&r)).then(|| (r - 1, c - 1))
 }
 
-fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face) -> Vec<Row> {
+fn rows(
+    text: &str,
+    strings: &[Arc<Phrase>],
+    colors: &Colors<'_>,
+    normal: &Face,
+) -> (Vec<Row>, Vec<Written>) {
     let mut out: Vec<Row> = Vec::new();
+    let mut written: Vec<Written> = Vec::new();
     let mut r = Reader::from_str(text);
     let mut g = Gather::new(colors, normal);
     // 正在读的格子：列、格式、类型、值、公式。
@@ -817,6 +823,17 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
         let here = (row.n, col);
         if let (Some(i), false) = (group, formula.is_empty()) {
             shared.insert(i, Arc::new(Formula::new(formula, here)));
+        }
+        let own = group.and_then(|i| shared.get(&i));
+        if let Some((text, home)) = own
+            .map(|f| (f.text.as_str(), f.home))
+            .or((!formula.is_empty()).then_some((formula.as_str(), here)))
+        {
+            written.push(Written {
+                at: here,
+                text: text.into(),
+                home,
+            });
         }
         let empty = matches!(made, Value::Blank);
         let made = match group.and_then(|i| shared.get(&i)) {
@@ -953,7 +970,10 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
             r.cells.sort_by_key(|c| c.col);
         }
     }
-    out
+    if !written.is_sorted_by_key(|w| w.at) {
+        written.sort_by_key(|w| w.at);
+    }
+    (out, written)
 }
 
 fn iso_date(s: &str) -> Option<f64> {
@@ -1024,7 +1044,7 @@ impl Desk<'_> {
             zeros: true,
             ..Tab::default()
         };
-        t.rows = rows(&text[cut], self.strings, self.colors, &self.sheets.normal);
+        (t.rows, t.formulas) = rows(&text[cut], self.strings, self.colors, &self.sheets.normal);
 
         let f = x.kid("sheetFormatPr");
         let get = |k: &str| f.and_then(|f| f.num(k));
@@ -1730,7 +1750,7 @@ mod tests {
             &colors,
             &Face::default(),
         );
-        rows(s, &strings, &colors, &Face::default())
+        rows(s, &strings, &colors, &Face::default()).0
     }
 
     #[test]

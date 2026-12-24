@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rayon::prelude::*;
 use specular_core::{CancelToken, Source};
@@ -19,12 +19,32 @@ const BLOCK: u64 = 256;
 const MAX_HIGHLIGHT: usize = 4 << 20;
 
 const NUMBER: Rgba = [150, 154, 162, 255];
+/// 代码一行写多少个字母再折。
+const CODE_COLUMNS: f32 = 120.0;
+
+/// 小说和电子书照窗口的大小排版，单位是逻辑像素（1/96 英寸）；下一次打开时生效。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Leaf {
+    pub size: (f32, f32),
+    pub margin: f32,
+    /// 字放大多少。
+    pub letters: f32,
+}
+
+static LEAF: Mutex<Option<Leaf>> = Mutex::new(None);
+
+pub fn set_leaf(l: Leaf) {
+    specular_decode::set_book_page(l.size.0, l.size.1, l.margin, 16.0 * l.letters);
+    *LEAF.lock().unwrap_or_else(PoisonError::into_inner) = Some(l);
+}
 
 /// 版面。
 #[derive(Clone, Debug)]
 struct Shape {
     page: (f32, f32),
     margin: f32,
+    /// 上下的边。
+    top: f32,
     look: Look,
     /// 行高（点）。
     step: f32,
@@ -39,19 +59,33 @@ struct Shape {
 impl Shape {
     /// 小说、说明文字：小开本，行距宽。
     fn prose() -> Shape {
-        Shape::new((420.0, 595.0), 38.0, Look::new(11.5), 19.5, 8)
+        let leaf = *LEAF.lock().unwrap_or_else(PoisonError::into_inner);
+        let (page, margin, k) = leaf.map_or(((420.0, 595.0), 38.0, 1.0), |l| {
+            let pt = |px: f32| px * 72.0 / 96.0;
+            ((pt(l.size.0), pt(l.size.1)), pt(l.margin), l.letters)
+        });
+        Shape::new(page, (margin, margin), Look::new(12.0 * k), 20.5 * k, 8)
     }
 
-    /// 代码和日志：等宽字体。
+    /// 代码和日志：等宽字体。上下不留边，一页页接起来就是一整篇。
     fn code() -> Shape {
-        Shape::new((640.0, 760.0), 24.0, Look::mono(9.5), 14.0, 4)
+        const STEP: f32 = 14.0;
+        Shape::new((0.0, STEP * 56.0), (24.0, 0.0), Look::mono(9.5), STEP, 4)
     }
 
-    fn new(page: (f32, f32), margin: f32, look: Look, step: f32, tab: usize) -> Shape {
-        let rows = ((page.1 - 2.0 * margin) / step) as u64;
+    fn new(
+        page: (f32, f32),
+        (margin, top): (f32, f32),
+        look: Look,
+        step: f32,
+        tab: usize,
+    ) -> Shape {
+        // 除出来差一点点的也算整行。
+        let rows = ((page.1 - 2.0 * top) / step + 0.01) as u64;
         Shape {
             page,
             margin,
+            top,
             look,
             step,
             rows,
@@ -207,6 +241,8 @@ impl Plain {
         if numbers {
             let digits = count.max(1).ilog10() + 1;
             shape.gutter = (digits.max(3) as f32 + 2.0) * meter.ascii[usize::from(b'0')];
+            shape.page.0 =
+                2.0 * shape.margin + shape.gutter + CODE_COLUMNS * meter.ascii[usize::from(b'0')];
         }
         if !shape.wrap {
             shape.page.0 = Plain::widest(&file, &meter, &shape) + 2.0 * shape.margin;
@@ -419,8 +455,7 @@ impl Pages for Plain {
         let lines = set.lines(&text, &spans, &[], &Setting::default());
         for (i, (mut l, (last, number))) in lines.into_iter().zip(ends).enumerate() {
             // 基线放在行高里偏下的地方，每行一样，混排时不会跳动。
-            let y =
-                shape.margin + i as f32 * shape.step + shape.step * 0.5 + shape.look.size * 0.36;
+            let y = shape.top + i as f32 * shape.step + shape.step * 0.5 + shape.look.size * 0.36;
             if !last && shape.gutter == 0.0 && shape.wrap {
                 justify(&mut l, width, shape.look.size);
             }
@@ -436,6 +471,14 @@ impl Pages for Plain {
 
     fn contents(&self) -> Vec<ContentsEntry> {
         self.contents.clone()
+    }
+
+    fn shape(&self) -> crate::Shape {
+        if self.shape.top > 0.0 {
+            crate::Shape::Book
+        } else {
+            crate::Shape::Text
+        }
     }
 
     fn describe(&self) -> String {
@@ -549,9 +592,10 @@ pub fn show(
             // 行距等于字高，上下的方块才接得起来。
             let look = Look::mono(9.0);
             let l = setter().plain("█", &look);
+            let step = l.ascent + l.descent;
             Shape {
                 wrap: false,
-                ..Shape::new((0.0, 760.0), 24.0, look, l.ascent + l.descent, 8)
+                ..Shape::new((0.0, step * 64.0), (24.0, 0.0), look, step, 8)
             }
         }
     };
@@ -562,7 +606,7 @@ pub fn show(
     // 全是空行也要有一页。
     shape.rows = shape.rows.max(1);
     let pages = Plain::new(file, shape, paint, numbers, kind == Kind::Prose);
-    session(Box::new(pages), source, format)
+    session(Arc::new(pages), source, format)
 }
 
 #[cfg(test)]

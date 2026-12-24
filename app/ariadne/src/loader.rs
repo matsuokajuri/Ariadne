@@ -9,21 +9,21 @@ use specular_core::{CancelToken, Source};
 use specular_decode::{ContentsEntry, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
 
-use ariadne_read::explain;
+use ariadne_read::{Window, explain};
 
-use crate::input::Kind;
 use crate::lyrics::Words;
 use crate::pixels;
 use crate::roll::Roll;
 use crate::scene::{self, Scene};
 use crate::sharp::Sheet;
 use crate::tracks::Named;
+use crate::{Desk, desk};
 
 /// 从大到小、每级减半的画面，按当前缩放挑一级显示，缩小时才不会出现锯齿。
 pub type Levels = Vec<SharedPixelBuffer<Rgba8Pixel>>;
 
 pub struct Loaded {
-    pub kind: Kind,
+    pub desk: Desk,
     /// 这一页（或整个文件）的会话。
     pub session: Arc<dyn Session>,
     /// 多页文档本身，翻页用。
@@ -48,6 +48,10 @@ pub struct Loaded {
     pub scene: Option<Scene>,
     /// 图纸和地图：放大时重画，图层能开关。
     pub sheet: Option<Sheet>,
+    /// 当表格看。
+    pub table: Option<Arc<dyn ariadne_read::Table>>,
+    /// 灰度扫描：文件自己定的明暗窗口，和数值从多少到多少。刚打开时才有。
+    pub shade: Option<(Window, (f64, f64))>,
     /// 没有“原始大小”，百分比按刚好装满窗口算。
     pub free: bool,
     /// 标题旁的一行小字：类型、尺寸、大小。翻页时为空。
@@ -65,7 +69,8 @@ pub struct Song {
 
 pub enum Job {
     Open(PathBuf),
-    Page(Arc<dyn Session>, u32),
+    /// 哪一页；扫描还可以换个明暗窗口。
+    Page(Arc<dyn Session>, u32, Option<Window>),
 }
 
 /// 做完后调用 `reply`（在后台线程上）。
@@ -77,7 +82,7 @@ pub fn run(
     let r = specular_thread::builder("ariadne-open").spawn(move || {
         let r = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open(p) => open(&p, &cancel),
-            Job::Page(doc, n) => page(doc, n, &cancel),
+            Job::Page(doc, n, w) => page(doc, n, w, &cancel),
         }));
         reply(r.unwrap_or_else(|_| Err("解码时出错，这个文件可能已损坏".into())));
     });
@@ -107,7 +112,19 @@ fn note(path: &Path, l: &Loaded) -> String {
         if l.pages > 1 {
             v.push(format!("{} 张图", l.pages));
         }
-    } else if l.kind == Kind::Pages && l.paper {
+    } else if let Some(t) = &l.table {
+        // 图表工作表没有行列。
+        if let Some(p) = t.tabs().first().filter(|p| p.chart.is_none()) {
+            v.push(format!("{} 行 × {} 列", p.used.0, p.used.1));
+        }
+        if t.tabs().len() > 1 {
+            v.push(format!("{} 张表", t.tabs().len()));
+        }
+    } else if l.desk == Desk::Slides {
+        v.push(format!("{} 张", l.pages));
+    } else if l.desk == Desk::Scan && l.pages > 1 {
+        v.push(format!("{} 层", l.pages));
+    } else if desk::reads(l.desk) {
         v.push(format!("{} 页", l.pages));
     } else if l.song.is_none() {
         let (w, h) = l.session.info().display_size();
@@ -124,43 +141,40 @@ fn note(path: &Path, l: &Loaded) -> String {
     {
         v.push(c.clone());
     }
-    // 网页这样先换个样子再显示的，看的也是原来的文件。
-    let on_disk = std::fs::metadata(path).ok().filter(|m| m.is_file());
-    v.push(bytes(on_disk.map_or_else(
-        || l.session.source().bytes().len(),
-        |m| m.len() as usize,
-    )));
+    v.push(ariadne_read::size(path, &*l.session));
     v.extend(ariadne_read::missing(&*l.session));
     v.join("  ·  ")
-}
-
-/// 三位有效数字的文件大小。
-fn bytes(n: usize) -> String {
-    let mut v = n as f64;
-    let mut unit = "B";
-    for u in ["KB", "MB", "GB", "TB"] {
-        if v < 1000.0 {
-            break;
-        }
-        v /= 1024.0;
-        unit = u;
-    }
-    let digits = match v {
-        _ if unit == "B" => 0,
-        v if v < 9.995 => 2,
-        v if v < 99.95 => 1,
-        _ => 0,
-    };
-    format!("{v:.digits$} {unit}")
 }
 
 fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
     let source = Source::open(path).map_err(|e| format!("读不到文件：{e}"))?;
     let session = ariadne_read::open(Arc::new(source)).map_err(|e| explain(&e))?;
-    if ariadne_read::paper(&*session).is_some() || ariadne_read::is_paged(&*session) {
+    let desk = desk::of(&*session);
+    let table = (desk == Desk::Table)
+        .then(|| ariadne_read::table(&session))
+        .flatten();
+    if desk::reads(desk) || table.is_some() {
+        return Ok(Loaded {
+            page: session.page_index(),
+            pages: session.page_count().max(1),
+            contents: session.contents(),
+            size: leaf_size(&*session),
+            doc: Some(Arc::clone(&session)),
+            table,
+            ..Loaded::new(desk, session)
+        });
+    }
+    if session.page_count() > 1 || desk == Desk::Scan || ariadne_read::paper(&*session).is_some() {
         let n = session.page_index();
         let contents = session.contents();
-        return page(session, n, cancel).map(|l| Loaded { contents, ..l });
+        let shade = (desk == Desk::Scan)
+            .then(|| ariadne_read::window(&*session, cancel))
+            .flatten();
+        return page(session, n, None, cancel).map(|l| Loaded {
+            contents,
+            shade,
+            ..l
+        });
     }
     let (w, h) = session.info().display_size();
     if let Some(s) = as_sound(&*session) {
@@ -182,50 +196,29 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
         };
         let levels = cover.map_or_else(Vec::new, |c| halved(pixels::within_limit(c)));
         return Ok(Loaded {
-            kind: Kind::Timeline,
-            doc: None,
-            page: 0,
-            pages: 1,
-            label: String::new(),
-            contents: None,
             size: levels
                 .first()
                 .map_or((1.0, 1.0), |l| (l.width() as f32, l.height() as f32)),
-            paper: false,
-            alpha: false,
             grow: true,
             levels,
-            song: Some(song),
-            scene: None,
-            sheet: None,
-            free: false,
-            note: String::new(),
-            session,
-        });
+            ..Loaded::new(
+                if song.roll.is_some() {
+                    Desk::Midi
+                } else {
+                    Desk::Music
+                },
+                session,
+            )
+        }
+        .with(song));
     }
     let timeline = session.video().is_some() && session.animation().is_some();
     let mut l = Loaded {
-        kind: if timeline {
-            Kind::Timeline
-        } else {
-            Kind::Image
-        },
-        doc: None,
-        page: 0,
-        pages: 1,
-        label: String::new(),
-        contents: None,
         size: (w as f32, h as f32 * ariadne_read::stretch(&*session)),
-        paper: false,
         alpha: session.info().has_alpha,
+        // 扫描的像素大小没有意义，铺满了看。
         grow: timeline || session.info().format == Format::Svg,
-        levels: Vec::new(),
-        song: None,
-        scene: None,
-        sheet: None,
-        free: false,
-        note: String::new(),
-        session,
+        ..Loaded::new(if timeline { Desk::Video } else { desk }, session)
     };
     if timeline {
         // 像素不是方的（DVD 等）：按显示比例拉宽。
@@ -237,60 +230,102 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
         }
         l.alpha = false;
     } else {
-        l.show(cancel)?;
+        l.show(None, cancel)?;
     }
     Ok(l)
 }
 
-fn page(doc: Arc<dyn Session>, n: u32, cancel: &CancelToken) -> Result<Loaded, String> {
-    let pages = doc.page_count().max(1);
-    let session = if n == doc.page_index() {
-        Arc::clone(&doc)
-    } else {
-        doc.open_page(n).map_err(|e| explain(&e))?
-    };
-    let (w, h) = session.info().display_size();
-    // 纸张大小：1 点 = 1/72 英寸，屏幕按 96 dpi。
-    let paper = ariadne_read::paper(&*session).map(|(w, h)| (w * 96.0 / 72.0, h * 96.0 / 72.0));
+fn page(
+    doc: Arc<dyn Session>,
+    n: u32,
+    window: Option<Window>,
+    cancel: &CancelToken,
+) -> Result<Loaded, String> {
+    let session = leaf(&doc, n).map_err(|e| explain(&e))?;
     let mut l = Loaded {
-        kind: Kind::Pages,
         page: n,
-        pages,
+        pages: doc.page_count().max(1),
         label: session
             .page_label()
             .and_then(|l| ariadne_read::page_name(&l))
             .unwrap_or_default(),
-        contents: None,
-        size: paper.unwrap_or((w as f32, h as f32 * ariadne_read::stretch(&*session))),
-        paper: paper.is_some(),
+        size: leaf_size(&*session),
+        paper: ariadne_read::paper(&*session).is_some(),
         alpha: session.info().has_alpha,
-        grow: true,
-        levels: Vec::new(),
-        song: None,
-        scene: None,
-        sheet: None,
-        free: false,
-        note: String::new(),
-        doc: Some(doc),
-        session,
+        // 一幅画的几个部分照原来的大小看。
+        grow: desk::of(&*doc) != Desk::Picture,
+        ..Loaded::new(desk::of(&*doc), session)
     };
-    l.show(cancel)?;
+    l.doc = Some(doc);
+    l.show(window, cancel)?;
     Ok(l)
 }
 
+/// 文档的第 `n` 页。
+pub fn leaf(doc: &Arc<dyn Session>, n: u32) -> specular_decode::Result<Arc<dyn Session>> {
+    if n == doc.page_index() {
+        Ok(Arc::clone(doc))
+    } else {
+        doc.open_page(n)
+    }
+}
+
+/// 100% 时多大：有纸张大小的是逻辑像素（1 点 = 1/72 英寸，屏幕按 96 dpi），别的一格一个像素。
+pub fn leaf_size(s: &dyn Session) -> (f32, f32) {
+    let (w, h) = s.info().display_size();
+    ariadne_read::paper(s).map_or((w as f32, h as f32 * ariadne_read::stretch(s)), |(w, h)| {
+        (w * 96.0 / 72.0, h * 96.0 / 72.0)
+    })
+}
+
 impl Loaded {
+    fn new(desk: Desk, session: Arc<dyn Session>) -> Loaded {
+        Loaded {
+            desk,
+            session,
+            doc: None,
+            page: 0,
+            pages: 1,
+            label: String::new(),
+            contents: None,
+            size: (1.0, 1.0),
+            paper: false,
+            alpha: false,
+            grow: false,
+            levels: Vec::new(),
+            song: None,
+            scene: None,
+            sheet: None,
+            table: None,
+            shade: None,
+            free: false,
+            note: String::new(),
+        }
+    }
+
+    fn with(self, song: Song) -> Loaded {
+        Loaded {
+            song: Some(song),
+            ..self
+        }
+    }
+
     /// 准备画面：能转的内容传给显卡，其余解成图片。
-    fn show(&mut self, cancel: &CancelToken) -> Result<(), String> {
+    fn show(&mut self, window: Option<Window>, cancel: &CancelToken) -> Result<(), String> {
         self.scene = scene::of(&*self.session);
         if self.scene.is_some() {
-            self.kind = Kind::Solid;
+            self.desk = Desk::Model;
             self.alpha = false;
             return Ok(());
         }
         if let Some(sheet) = Sheet::of(&self.session)
             && let Some(levels) = sheet.whole()
         {
-            self.kind = Kind::Solid;
+            self.desk = if self.session.geo().is_some() {
+                Desk::Map
+            } else {
+                Desk::Drawing
+            };
             self.grow = true;
             let paper = sheet.paper();
             self.paper = paper.is_some();
@@ -302,7 +337,15 @@ impl Loaded {
             self.sheet = Some(sheet);
             return Ok(());
         }
-        self.levels = still(&*self.session, cancel)?;
+        let shaded = window.and_then(|w| ariadne_read::windowed(&*self.session, w, cancel));
+        self.levels = match shaded {
+            Some(r) => {
+                let r = r.map_err(|e| explain(&e))?;
+                let turned = pixels::to_rgba(r, self.session.info().orientation)?;
+                halved(pixels::within_limit(turned))
+            }
+            None => still(&*self.session, cancel)?,
+        };
         Ok(())
     }
 }
@@ -311,7 +354,7 @@ pub fn as_sound(s: &dyn Session) -> Option<&SoundSession> {
     s.as_any().and_then(|a| a.downcast_ref())
 }
 
-fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
+pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
     let info = s.info();
     // 特大的画面直接按解码器的缩小倍数解，省内存。
     let side = info.width.max(info.height);
@@ -328,6 +371,30 @@ fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
     )?)))
 }
 
+/// 一张小图：长边不小于 `side` 就行，能用文件里自带的就不解整张。
+pub fn small(s: &dyn Session, side: u32, cancel: &CancelToken) -> Option<pixels::Rgba> {
+    let info = s.info();
+    let o = info.orientation;
+    let turned = |r| pixels::to_rgba(r, o).ok();
+    let own = s
+        .decode_preview_for(side)
+        .and_then(Result::ok)
+        .and_then(turned)
+        .filter(|p| p.w.max(p.h) * 5 / 4 >= side);
+    let r = own
+        .or_else(|| s.decode_sampled(side, cancel)?.ok().and_then(turned))
+        .or_else(|| {
+            let long = info.width.max(info.height);
+            let scale = [8, 4, 2]
+                .into_iter()
+                .find(|k| long / k >= side)
+                .unwrap_or(1);
+            turned(s.decode(&DecodeRequest::full(scale), cancel).ok()?)
+        })?;
+    let k = (r.w.max(r.h) / side.max(1)) as usize;
+    Some(if k > 1 { pixels::shrink(&r, k) } else { r })
+}
+
 pub fn halved(mut r: pixels::Rgba) -> Levels {
     let mut v = Vec::new();
     loop {
@@ -336,19 +403,5 @@ pub fn halved(mut r: pixels::Rgba) -> Levels {
             return v;
         }
         r = pixels::shrink(&r, 2);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::bytes;
-
-    #[test]
-    fn sizes_people_read() {
-        assert_eq!(bytes(999), "999 B");
-        assert_eq!(bytes(1000), "0.98 KB");
-        assert_eq!(bytes(20_030_345), "19.1 MB");
-        assert_eq!(bytes(150_067_927), "143 MB");
-        assert_eq!(bytes(5 << 30), "5.00 GB");
     }
 }

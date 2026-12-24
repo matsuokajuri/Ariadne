@@ -1,0 +1,976 @@
+//! 音乐、视频、MIDI：播放、倍速、字幕、音轨、歌词、曲目。
+
+use super::*;
+
+/// 放完一首以后（记在 `Memory` 里的数）：1 整张循环，2 单曲循环，3 随机。
+const LOOP: u8 = 1;
+const ONE: u8 = 2;
+const SHUFFLE: u8 = 3;
+
+/// 0 到 `n - 1` 里随便一个，挑歌用。
+fn dice(n: u64) -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    RandomState::new().hash_one(Instant::now()) % n.max(1)
+}
+
+impl App {
+    /// 点了曲目列表的第 `row` 行。
+    pub fn play_track(&mut self, row: i32) {
+        let at = usize::try_from(row)
+            .ok()
+            .and_then(|r| self.tracks.get(r).copied());
+        if let Some(at) = at.filter(|&at| at != self.at) {
+            self.at = at;
+            self.load(false);
+        }
+    }
+
+    /// 按放完以后的规矩换到下一首；没有下一首就停在这里。`auto` 是自己放完的，不是用户按的。
+    pub(super) fn next_track(&mut self, auto: bool) -> bool {
+        let list: Vec<usize> = if self.queue {
+            (0..self.files.len()).collect()
+        } else {
+            self.tracks.clone()
+        };
+        let here = list.iter().position(|&i| i == self.at);
+        let next = match (self.memory.order(), here) {
+            (SHUFFLE, Some(h)) if list.len() > 1 => {
+                // 随便挑一首，不挑刚放完的这一首。
+                let k = dice(list.len() as u64 - 1) as usize;
+                list.get(if k >= h { k + 1 } else { k })
+            }
+            (LOOP, Some(h)) if h + 1 == list.len() => list.first().filter(|_| list.len() > 1),
+            _ => list.iter().find(|&&i| i > self.at),
+        };
+        if let Some(&at) = next {
+            self.at = at;
+            self.load(auto);
+        }
+        next.is_some()
+    }
+
+    /// 音乐页上的上一首、下一首：只在曲目里走。
+    pub(super) fn step_track(&mut self, forward: bool) {
+        if forward {
+            if !self.next_track(false) {
+                self.toast("已经是最后一首");
+            }
+            return;
+        }
+        // 放了一会儿的，先回到开头；再按一次才是上一首。
+        if let Some(p) = &mut self.playing
+            && p.time(Instant::now()) > Duration::from_secs(3)
+        {
+            p.seek(Duration::ZERO);
+            return self.tick();
+        }
+        let before = self.tracks.iter().rev().find(|&&i| i < self.at);
+        match before.copied() {
+            Some(at) => {
+                self.at = at;
+                self.load(false);
+            }
+            None => self.toast("已经是第一首"),
+        }
+    }
+
+    pub(super) fn step_order(&mut self) {
+        let next = (self.memory.order() + 1) % 4;
+        self.memory.set_order(next);
+        self.ui().set_order(next.into());
+        self.toast(["放完这一张就停", "整张循环", "单曲循环", "随机播放"][usize::from(next)]);
+        self.save_later();
+    }
+
+    /// 放完了。
+    fn ended(&mut self) {
+        if self.memory.order() == ONE {
+            if let Some(p) = &mut self.playing {
+                p.seek(Duration::ZERO);
+                if !p.is_playing() {
+                    p.toggle(Instant::now());
+                }
+            }
+            return self.tick();
+        }
+        self.next_track(true);
+    }
+
+    pub(super) fn stop_playing(&mut self) {
+        self.remember();
+        self.save_later();
+        self.mark = None;
+        self.marks.clear();
+        self.subs = None;
+        self.voices = Voices::default();
+        self.show_voices();
+        self.show_cues(Screen::default());
+        self.tick_timer.stop();
+        self.grab = None;
+        if let Some(p) = self.playing.take() {
+            p.set_volume(0.0, true);
+            // 关声音设备要等一下，别让界面等。
+            specular_thread::spawn("ariadne-drop", move || drop(p));
+        }
+    }
+
+    /// 刚打开的音视频：换上歌名、封面、歌词，接着上次的地方放。
+    pub(super) fn open_player(&mut self) {
+        let Some(item) = &self.item else { return };
+        let ui = self.ui();
+        let session = Arc::clone(&item.session);
+        let video = item.desk == Desk::Video;
+        self.faded = 0;
+        if let Some(s) = &item.song {
+            ui.set_song_title(s.named.title.as_str().into());
+            ui.set_song_artist(s.named.artist.as_str().into());
+            ui.set_song_album(s.named.album.as_str().into());
+            ui.set_cover_aspect(item.size.0 / item.size.1);
+            ui.set_cover(Image::default());
+            ui.set_haze(s.haze.clone().map(Image::from_rgba8).unwrap_or_default());
+        }
+        self.show_lyrics();
+        self.show_ways();
+        if session.animation().is_none() {
+            self.toast("这个文件的声音暂时放不了");
+            if self.auto {
+                self.next_track(true);
+            }
+            return;
+        }
+        let left = self.recall();
+        match Playing::new(&session, true, left.voice, self.waker()) {
+            Ok(p) => self.playing = p,
+            Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
+        }
+        ui.set_can_play(self.playing.is_some());
+        self.resume(video, left);
+    }
+
+    /// 音乐页的封面、卷帘的音名。
+    pub(super) fn lay_song(&mut self, ui: &AppWindow) {
+        let Some(item) = &self.item else { return };
+        if let Some(roll) = item.song.as_ref().and_then(|s| s.roll.as_ref()) {
+            let names = roll.names(look(ui, self.roll_zoom));
+            ui.set_key_names(ModelRc::new(VecModel::from_iter(names.into_iter().map(
+                |(name, y)| KeyName {
+                    name: name.into(),
+                    y,
+                },
+            ))));
+            ui.set_zoom(format!("{:.0}%", self.roll_zoom * 100.0).into());
+            ui.window().request_redraw();
+        }
+        let need = ui.get_cover_side() * ui.window().scale_factor();
+        let level = item
+            .levels
+            .iter()
+            .rposition(|l| l.width().max(l.height()) as f32 >= need * 0.999)
+            .unwrap_or(0);
+        if self.level != Some(level)
+            && let Some(l) = item.levels.get(level)
+        {
+            self.level = Some(level);
+            ui.set_cover(Image::from_rgba8(l.clone()));
+        }
+    }
+
+    /// 把卷帘画到此刻；在放的时候接着要下一次刷新。
+    pub(super) fn paint_roll(&mut self) {
+        let Some(roll) = self
+            .item
+            .as_ref()
+            .and_then(|i| i.song.as_ref()?.roll.as_ref())
+        else {
+            return;
+        };
+        let Some(gpu) = &mut self.gpu else { return };
+        let ui = self.ui.unwrap();
+        let look = look(&ui, self.roll_zoom);
+        let now = Instant::now();
+        let t = match (&self.grab, &self.playing) {
+            (Some(g), Some(p)) if g.moved => g.time(look, p),
+            (_, Some(p)) => p.time(now).as_secs_f64(),
+            _ => 0.0,
+        };
+        let what = Some((t, look, self.seq, self.faded));
+        if self.painted != what {
+            self.painted = what;
+            roll.scene(t, look, self.faded, &mut self.quads);
+            let texture = gpu.draw(&self.quads, (look.w as u32, look.h as u32), roll::BACK);
+            match Image::try_from(texture) {
+                Ok(i) => ui.set_roll(i),
+                Err(e) => eprintln!("卷帘画不出来：{e}"),
+            }
+            #[cfg(feature = "script")]
+            self.smooth.get_mut().paint(now, t);
+        }
+        if self.playing.as_ref().is_some_and(Playing::is_playing) {
+            ui.window().request_redraw();
+        }
+    }
+
+    /// 正要放的文件上次的情况。
+    pub(super) fn recall(&mut self) -> Left {
+        self.mark = self.files.get(self.at).and_then(|p| memory::key(p));
+        self.mark
+            .as_deref()
+            .map(|k| self.memory.get(k))
+            .unwrap_or_default()
+    }
+
+    /// 刚打开的音视频：接着上次的地方放，找它的字幕和音轨。
+    pub(super) fn resume(&mut self, video: bool, left: Left) {
+        let Some(path) = self.files.get(self.at).cloned() else {
+            return;
+        };
+        let now = Instant::now();
+        if let Some(p) = &mut self.playing {
+            p.set_speed(self.speed, now);
+            // 自动接着放下一首时从头开始。
+            if let Some(at) = left.position.filter(|_| !self.auto) {
+                let (at, d) = (
+                    Duration::from_secs_f64(at),
+                    p.duration().unwrap_or_default(),
+                );
+                p.start_from(at);
+                self.toast(&format!("从 {} 接着放", clock(at, d)));
+                self.ui().set_toast_button("从头放".into());
+                self.hide_toast(Duration::from_secs(5));
+            }
+        }
+        if !video {
+            return;
+        }
+        self.voices = Voices::new(left.voice);
+        self.subs = Some(Subs::new(&path, left.subtitle));
+        self.read_sub();
+        let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
+        if let Some(source) = source {
+            let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
+            specular_thread::spawn("ariadne-extras", move || {
+                let x = specular_video::extras::read(source.bytes());
+                let _ = tx.send(Reply::Extras(seq, Box::new(x)));
+                wake();
+            });
+        }
+    }
+
+    /// 记下这个文件此刻的情况（先记在内存里）。
+    pub(super) fn remember(&mut self) {
+        let Some(key) = &self.mark else { return };
+        let left = if let Some(r) = &self.reader {
+            Left {
+                // 在开头或者已经看完，就不用记。
+                place: (!r.strip.at_end() && r.page() > 0).then(|| r.strip.place()),
+                ..Left::default()
+            }
+        } else if let Some(p) = &self.playing {
+            let d = p.duration().unwrap_or_default();
+            Left {
+                position: (!p.finished())
+                    .then(|| memory::worth(p.time(Instant::now()), d, self.song().is_some()))
+                    .flatten(),
+                subtitle: self.subs.as_ref().and_then(Subs::remembered),
+                voice: self.voices.remembered(),
+                ..Left::default()
+            }
+        } else {
+            return;
+        };
+        self.memory.put(key, left);
+    }
+
+    /// 在后台写到磁盘，不耽误画面。
+    pub(super) fn save_later(&mut self) {
+        self.saved_at = Instant::now();
+        let m = self.memory.clone();
+        specular_thread::spawn("ariadne-save", move || m.save());
+    }
+
+    /// 窗口关了：记住放到哪儿再退出。
+    pub fn quit(&mut self) {
+        self.remember();
+        self.memory.save();
+        // 接下来可能还要等一会儿临时文件，窗口都关了，声音不能还响着。
+        if let Some(p) = &self.playing {
+            p.set_volume(0.0, true);
+        }
+    }
+
+    /// 列出同一文件夹里的曲目，并标出正在放的这一首。
+    pub(super) fn show_list(&mut self, on: bool) {
+        self.ui().set_song_list(on);
+        if !on {
+            return;
+        }
+        self.tracks = (0..self.files.len())
+            .filter(|&i| self.queue || i == self.at || files::is_sound(&self.files[i]))
+            .collect();
+        let at = self.tracks.iter().position(|&i| i == self.at).unwrap_or(0);
+        let listed: Vec<_> = self.tracks.iter().map(|&i| self.files[i].clone()).collect();
+        if listed != self.listed {
+            // 先用文件名顶着，读到歌名再换。
+            self.rows.set_vec(
+                listed
+                    .iter()
+                    .map(|p| row(&Named::of_file(p)))
+                    .collect::<Vec<_>>(),
+            );
+            self.listed = listed;
+            self.list_seq += 1;
+            self.list_cancel.cancel();
+            self.list_cancel = CancelToken::new();
+            let (tx, seq, wake) = (self.tx.clone(), self.list_seq, self.waker());
+            tracks::read(
+                self.listed.clone(),
+                at,
+                self.list_cancel.clone(),
+                move |names| {
+                    let _ = tx.send(Reply::Names(seq, names));
+                    wake();
+                },
+            );
+        }
+        let ui = self.ui();
+        ui.set_track_at(at as i32);
+        ui.invoke_reveal_track();
+    }
+
+    pub(super) fn song(&self) -> Option<&Song> {
+        self.item.as_ref()?.song.as_ref()
+    }
+
+    pub(super) fn roll(&self) -> Option<&Roll> {
+        self.song()?.roll.as_ref()
+    }
+
+    pub(super) fn show_frame(&mut self, f: &FrameRef) {
+        let Some(item) = &self.item else { return };
+        if item.song.is_some() {
+            return;
+        }
+        let o: Orientation = item.session.info().orientation;
+        let texture = self.gpu.as_mut().and_then(|g| g.convert(&f.raster, o));
+        let image = match texture.map(Image::try_from) {
+            Some(Ok(i)) => i,
+            _ => match pixels::to_rgba(f.raster.clone(), o) {
+                Ok(r) => {
+                    let r = pixels::within_limit(r);
+                    Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
+                        &r.data, r.w, r.h,
+                    ))
+                }
+                Err(e) => return self.toast(&e),
+            },
+        };
+        let ui = self.ui();
+        ui.set_picture(image);
+        ui.set_has_picture(true);
+    }
+
+    // --- 播放 ---
+
+    /// 到了该换一帧的时候。
+    pub(super) fn tick_playing(&mut self) {
+        let now = Instant::now();
+        let Some(p) = &mut self.playing else { return };
+        let r = p.tick(now, self.volume, self.muted || self.silent);
+        let silence = p.take_silence();
+        let error = p.error();
+        let ended = p.ended();
+        let song = self.song().is_some();
+        if let Some(f) = r.show {
+            self.show_frame(&f);
+        }
+        self.follow_subs(now);
+        if self.saved_at.elapsed() > SAVE_EVERY
+            && self.playing.as_ref().is_some_and(Playing::is_playing)
+        {
+            self.remember();
+            self.save_later();
+        }
+        if let Some(why) = silence {
+            use specular_video::audio::Silence as S;
+            match why {
+                S::NoTrack => {}
+                S::Unsupported(c) if song => {
+                    self.toast(&format!("放不了：{c} 声音暂时不支持"));
+                    if self.auto && self.next_track(true) {
+                        return;
+                    }
+                }
+                S::Unsupported(c) => self.voice_failed(&c),
+                S::NoDevice(_) => self.toast("没有可用的声音设备"),
+                S::Failed(_) => self.toast("声音解码中断了"),
+            }
+        }
+        if let Some(e) = error {
+            self.toast(&format!("播放中断：{e}"));
+        }
+        self.show_transport(now);
+        if let Some(at) = r.next_deadline {
+            self.after(
+                &self.tick_timer,
+                at.saturating_duration_since(now),
+                App::tick,
+            );
+        }
+        if self.roll().is_some() {
+            self.ui().window().request_redraw();
+        }
+        if song && ended {
+            self.ended();
+        }
+    }
+
+    pub(super) fn show_transport(&self, now: Instant) {
+        let Some(p) = &self.playing else { return };
+        let ui = self.ui();
+        if self.show.is_none() {
+            ui.set_playing(p.is_playing());
+        }
+        let (t, d) = (p.time(now), p.duration().unwrap_or_default());
+        // 总长四舍五入（2.99 秒是 3 秒的片子），放完时两边一致。
+        let total = Duration::from_secs((d.as_secs_f64() + 0.5) as u64);
+        let t = if p.finished() { d } else { t };
+        ui.set_time_now(clock(if p.finished() { total } else { t }, d).into());
+        ui.set_time_total(clock(total, d).into());
+        ui.set_progress(if d.is_zero() {
+            0.0
+        } else {
+            (t.as_secs_f64() / d.as_secs_f64()) as f32
+        });
+        if let Some(w) = self.song().and_then(|s| s.words.as_ref()) {
+            ui.set_lyric_at(w.at(t.as_secs_f64()).map_or(-1, |i| i as i32));
+        }
+        if !self.marks.is_empty() {
+            // 时间落在刚好开头的那一帧上，也算进了这一章。
+            let t = t.as_secs_f64() + 0.02;
+            let at = self.marks.partition_point(|m| *m <= t) as i32 - 1;
+            if ui.get_chapter_at() != at {
+                ui.set_chapter_at(at);
+                ui.invoke_reveal_page();
+            }
+        }
+    }
+
+    /// 片子里的章节，列在左边，点了就从那里放。
+    pub(super) fn show_marks(&mut self, x: &Extras) {
+        let total = self
+            .playing
+            .as_ref()
+            .and_then(Playing::duration)
+            .unwrap_or_default();
+        let from = x.picture_start_us;
+        self.marks = x
+            .chapters
+            .iter()
+            .map(|c| (c.start_us - from).max(0) as f64 / 1e6)
+            .collect();
+        let rows = x.chapters.iter().zip(&self.marks).enumerate();
+        self.ui().set_chapters(choices(rows.map(|(i, (c, t))| {
+            let name = c.name("zh").map(str::trim).filter(|n| !n.is_empty());
+            Choice {
+                text: name
+                    .map_or_else(|| format!("第 {} 章", i + 1), str::to_owned)
+                    .into(),
+                note: clock(Duration::from_secs_f64(*t), total).into(),
+                ..Choice::default()
+            }
+        })));
+        self.show_rail();
+    }
+
+    pub(super) fn at_fraction(&self, f: f32) -> Option<Duration> {
+        let d = self.playing.as_ref()?.duration()?;
+        Some(d.mul_f64(f64::from(f).clamp(0.0, 1.0)))
+    }
+
+    /// 右边那一条上的位置是第几层。
+    pub(super) fn page_at(&self, f: f32) -> Option<u32> {
+        let l = self.item.as_ref().filter(|l| l.desk == Desk::Scan)?;
+        Some((f.clamp(0.0, 1.0) * (l.pages - 1) as f32).round() as u32)
+    }
+
+    pub fn hover_time(&mut self, f: f32) {
+        if let Some(n) = self.page_at(f) {
+            return self.ui().set_time_hover(format!("{}", n + 1).into());
+        }
+        if let Some(p) = &mut self.playing {
+            p.prepare_scrub();
+        }
+        if let Some(t) = self.at_fraction(f) {
+            let d = self
+                .playing
+                .as_ref()
+                .and_then(Playing::duration)
+                .unwrap_or_default();
+            self.ui().set_time_hover(clock(t, d).into());
+        }
+    }
+
+    pub fn scrub(&mut self, f: f32) {
+        self.hover_time(f);
+        if let Some(n) = self.page_at(f) {
+            return self.go_page(n);
+        }
+        if let (Some(t), Some(p)) = (self.at_fraction(f), &mut self.playing) {
+            p.scrub(t);
+            self.tick();
+        }
+    }
+
+    pub fn seek(&mut self, f: f32) {
+        if let Some(n) = self.page_at(f) {
+            return self.go_page(n);
+        }
+        if let (Some(t), Some(p)) = (self.at_fraction(f), &mut self.playing) {
+            p.seek(t);
+            self.tick();
+        }
+    }
+
+    pub(super) fn seek_by(&mut self, forward: bool) {
+        let now = Instant::now();
+        let Some(p) = &mut self.playing else { return };
+        let (at, d) = (p.time(now), p.duration().unwrap_or_default());
+        let t = if forward {
+            (at + STEP).min(d)
+        } else {
+            at.saturating_sub(STEP)
+        };
+        p.seek(t);
+        self.toast(&format!(
+            "{}  {}",
+            if forward {
+                "前进 5 秒"
+            } else {
+                "后退 5 秒"
+            },
+            clock(t, d)
+        ));
+        self.tick();
+    }
+
+    // --- 倍速 ---
+
+    pub fn pick_speed(&mut self, i: i32) {
+        if let Some(&v) = usize::try_from(i).ok().and_then(|i| SPEEDS.get(i)) {
+            self.set_speed(v);
+        }
+    }
+
+    pub(super) fn step_speed(&mut self, up: bool) {
+        let next = if up {
+            SPEEDS.iter().find(|v| **v > self.speed)
+        } else {
+            SPEEDS.iter().rev().find(|v| **v < self.speed)
+        };
+        self.set_speed(next.copied().unwrap_or(self.speed));
+    }
+
+    pub(super) fn set_speed(&mut self, v: f64) {
+        self.speed = v;
+        if let Some(p) = &mut self.playing {
+            p.set_speed(v, Instant::now());
+        }
+        self.show_speed();
+        self.toast(&format!("{v}× 速度"));
+        self.tick();
+    }
+
+    pub(super) fn show_speed(&self) {
+        let ui = self.ui();
+        ui.set_speed(format!("{}×", self.speed).into());
+        ui.set_speeds(choices(SPEEDS.iter().map(|v| {
+            Choice {
+                text: if *v == 1.0 {
+                    "正常".into()
+                } else {
+                    format!("{v}×").into()
+                },
+                note: match *v {
+                    0.5 => "[",
+                    3.0 => "]",
+                    _ => "",
+                }
+                .into(),
+                on: *v == self.speed,
+                ..Choice::default()
+            }
+        })));
+    }
+
+    // --- 字幕 ---
+
+    /// 菜单里选了第 `row` 条；-1 是不显示。
+    pub fn pick_sub(&mut self, row: i32) {
+        let Some(s) = &mut self.subs else { return };
+        if let Ok(row) = usize::try_from(row) {
+            s.choose(row);
+        }
+        self.show_subs(row >= 0);
+    }
+
+    pub(super) fn add_sub(&mut self, file: &Path) {
+        if let Some(s) = &mut self.subs {
+            s.add(file);
+            self.show_subs(true);
+        }
+    }
+
+    pub(super) fn toggle_subs(&mut self) {
+        let Some(s) = &mut self.subs else { return };
+        if s.sources.is_empty() {
+            return self.toast("这个视频没有字幕");
+        }
+        let on = !(self.memory.subtitles() && s.current().is_some());
+        if on && s.current().is_none() {
+            s.choose(0);
+        }
+        self.show_subs(on);
+    }
+
+    pub(super) fn show_subs(&mut self, on: bool) {
+        self.memory.set_subtitles(on);
+        let name = self
+            .subs
+            .as_ref()
+            .and_then(Subs::current)
+            .map(|c| c.label.clone());
+        self.toast(&match name.filter(|_| on) {
+            Some(n) => format!("字幕：{n}"),
+            None => "字幕已关闭".into(),
+        });
+        self.read_sub();
+        self.tick();
+    }
+
+    /// 更新菜单；选中的那条还没读就去读。
+    pub(super) fn read_sub(&mut self) {
+        let on = self.memory.subtitles();
+        let Some(s) = &mut self.subs else { return };
+        s.refresh();
+        let ui = self.ui.unwrap();
+        ui.set_subs(choices(s.sources.iter().map(|c| Choice {
+            text: c.label.as_str().into(),
+            note: c.note.as_str().into(),
+            on: Some(&c.key) == s.chosen.as_ref(),
+            ..Choice::default()
+        })));
+        ui.set_subs_on(on && s.current().is_some());
+        if let Some(job) = s.job().filter(|_| on) {
+            let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
+            specular_thread::spawn("ariadne-subs", move || {
+                let (key, r) = job();
+                let _ = tx.send(Reply::Cues(seq, key, r));
+                wake();
+            });
+        }
+    }
+
+    pub(super) fn sub_ready(&mut self, key: String, r: Result<Cues, String>) {
+        let Some(s) = &mut self.subs else { return };
+        if s.chosen.as_ref() != Some(&key) {
+            return;
+        }
+        match r {
+            Ok(t) => s.loaded(key, t),
+            Err(e) => {
+                s.failed(key);
+                self.toast(&format!("字幕{e}"));
+                self.read_sub();
+            }
+        }
+    }
+
+    /// 换上此刻该显示的字幕。
+    pub(super) fn follow_subs(&mut self, now: Instant) {
+        let on = self.memory.subtitles();
+        let aspect = self.item.as_ref().map_or(1.0, |i| i.size.0 / i.size.1);
+        let (Some(s), Some(p)) = (&mut self.subs, &self.playing) else {
+            return;
+        };
+        if let Some(screen) = s.at(p.time(now).as_secs_f64(), on, aspect) {
+            self.show_cues(screen);
+        }
+    }
+
+    pub(super) fn show_cues(&self, s: Screen) {
+        let ui = self.ui();
+        ui.set_caps_bottom(ModelRc::new(VecModel::from(s.bottom)));
+        ui.set_caps_top(ModelRc::new(VecModel::from(s.top)));
+        ui.set_caps_free(ModelRc::new(VecModel::from(s.free)));
+        ui.set_cap_pictures(ModelRc::new(VecModel::from(s.pictures)));
+    }
+
+    // --- 音轨 ---
+
+    /// 菜单里选了第 `row` 条。
+    pub fn pick_voice(&mut self, row: i32) {
+        if let Some(id) = usize::try_from(row)
+            .ok()
+            .and_then(|r| self.voices.choose(r))
+        {
+            self.listen(id);
+            self.show_voices();
+        }
+        if let Some(v) = self.voices.current() {
+            self.toast(&format!("音轨：{}", v.label));
+        }
+    }
+
+    pub(super) fn next_voice(&mut self) {
+        // 只有视频才分音轨。
+        if self.subs.is_none() {
+            return;
+        }
+        match self.voices.next() {
+            Some(i) => self.pick_voice(i as i32),
+            None => self.toast("没有别的音轨"),
+        }
+    }
+
+    pub(super) fn listen(&mut self, id: u64) {
+        if let Some(p) = &mut self.playing {
+            p.listen(id);
+            self.tick();
+        }
+    }
+
+    /// 正在听的这条放不了：换一条能放的。
+    pub(super) fn voice_failed(&mut self, codec: &str) {
+        let next = self.voices.failed();
+        let name = self.voices.current().map(|v| v.label.clone());
+        self.toast(&match (next, name) {
+            (Some(_), Some(n)) => format!("{codec} 声音暂时不支持，换成：{n}"),
+            _ => format!("只有画面：{codec} 声音暂时不支持"),
+        });
+        if let Some(id) = next {
+            self.listen(id);
+        }
+        self.show_voices();
+    }
+
+    pub(super) fn show_voices(&self) {
+        let at = self.voices.at();
+        self.ui()
+            .set_voices(choices(self.voices.list.iter().enumerate().map(
+                |(i, v)| Choice {
+                    text: v.label.as_str().into(),
+                    note: v.note.as_str().into(),
+                    on: Some(i) == at,
+                    ..Choice::default()
+                },
+            )));
+    }
+
+    // --- 歌词 ---
+
+    pub(super) fn add_lyrics(&mut self, file: &Path) {
+        let Some(words) = Words::read(file) else {
+            return self.toast("这个歌词文件读不了");
+        };
+        if let Some(s) = self.item.as_mut().and_then(|i| i.song.as_mut()) {
+            s.words = Some(words);
+        }
+        self.show_lyrics();
+        self.layout();
+        self.show_transport(Instant::now());
+        self.toast("已换上这份歌词");
+    }
+
+    pub(super) fn show_lyrics(&self) {
+        let ui = self.ui();
+        let words = self.song().and_then(|s| s.words.as_ref());
+        ui.set_lyric_at(-1);
+        ui.set_lyrics_timed(words.is_some_and(|w| w.timed));
+        ui.set_lyrics(ModelRc::new(VecModel::from_iter(
+            words.iter().flat_map(|w| &w.lines).map(|l| Lyric {
+                text: l.text.as_str().into(),
+                more: l.more.as_str().into(),
+            }),
+        )));
+    }
+
+    /// 点了第 `row` 句：从那里唱。
+    pub fn pick_lyric(&mut self, row: i32) {
+        let at = usize::try_from(row)
+            .ok()
+            .and_then(|i| self.song()?.words.as_ref()?.start(i));
+        if let (Some(t), Some(p)) = (at, &mut self.playing) {
+            p.seek(Duration::from_secs_f64(t));
+            self.tick();
+        }
+    }
+
+    // --- 音量 ---
+
+    pub fn set_volume(&mut self, v: f32) {
+        // 静音时调音量就是想听到声音。
+        self.muted = false;
+        self.volume = (v.clamp(0.0, 1.0) * 100.0).round() / 100.0;
+        self.memory.set_volume(self.volume);
+        self.apply_volume();
+    }
+
+    #[cfg(feature = "script")]
+    pub fn be_silent(&mut self) {
+        self.silent = true;
+    }
+
+    pub(super) fn apply_volume(&mut self) {
+        if let Some(p) = &self.playing {
+            p.set_volume(self.volume, self.muted || self.silent);
+        }
+        self.show_volume();
+        self.toast(&if self.muted {
+            "静音".to_owned()
+        } else {
+            format!("音量 {:.0}%", self.volume * 100.0)
+        });
+    }
+
+    pub(super) fn show_volume(&self) {
+        let ui = self.ui();
+        ui.set_volume(self.volume);
+        ui.set_muted(self.muted);
+    }
+
+    /// 卷帘的缩放是一秒画多宽。音乐页没有能缩放的东西。
+    pub(super) fn zoom_roll(&mut self, z: f32) {
+        if self.roll().is_none() {
+            return;
+        }
+        self.roll_zoom = z.clamp(*roll::ZOOM.start(), *roll::ZOOM.end());
+        self.layout();
+        self.toast(&format!("{:.0}%", self.roll_zoom * 100.0));
+    }
+
+    /// 拖动卷帘：画面跟着手走，松手后从那里接着放。
+    pub(super) fn drag_roll(&mut self, dx: f32) {
+        if self.roll().is_none() {
+            return;
+        }
+        let look = look(&self.ui(), self.roll_zoom);
+        let Some(p) = &mut self.playing else { return };
+        let mut g = self.grab.unwrap_or_else(|| Grab {
+            from: p.time(Instant::now()),
+            dx: 0.0,
+            moved: false,
+        });
+        g.dx += dx;
+        g.moved |= g.dx.abs() >= CLICK;
+        self.grab = Some(g);
+        if g.moved {
+            p.scrub(Duration::from_secs_f64(g.time(look, p)));
+            self.tick();
+        }
+    }
+
+    pub(super) fn drop_roll(&mut self) {
+        let Some(g) = self.grab.take().filter(|g| g.moved) else {
+            return;
+        };
+        let look = look(&self.ui(), self.roll_zoom);
+        if let Some(p) = &mut self.playing {
+            // 播放位置以十分之一秒为一格，取最近的一格。
+            p.seek(Duration::from_secs_f64(g.time(look, p) + 0.05));
+            self.tick();
+        }
+    }
+}
+
+pub(super) fn row(n: &Named) -> Track {
+    Track {
+        title: n.title.as_str().into(),
+        artist: n.artist.as_str().into(),
+    }
+}
+
+pub(super) fn choices(v: impl Iterator<Item = Choice>) -> ModelRc<Choice> {
+    ModelRc::new(VecModel::from_iter(v))
+}
+
+pub(super) fn look(ui: &AppWindow, zoom: f32) -> Look {
+    let unit = ui.window().scale_factor().max(0.1);
+    let side = |v: f32| (v * unit).round().clamp(1.0, pixels::MAX_SIDE as f32);
+    Look {
+        w: side(ui.get_page_w()),
+        h: side(ui.get_area_h()),
+        unit,
+        zoom,
+    }
+}
+
+impl Grab {
+    /// 往右拖是往回看。
+    pub fn time(&self, look: Look, p: &Playing) -> f64 {
+        let end = p.duration().unwrap_or_default().as_secs_f64();
+        (self.from.as_secs_f64() - look.seconds(self.dx)).clamp(0.0, end)
+    }
+}
+
+/// 卷帘滚得匀不匀：相邻两次画的时间差，和真正过去的时间差多少。
+#[cfg(feature = "script")]
+#[derive(Default)]
+pub(super) struct Smooth {
+    last: Option<(Instant, f64)>,
+    count: u32,
+    gap: f64,
+    worst: f64,
+}
+
+#[cfg(feature = "script")]
+impl Smooth {
+    pub fn paint(&mut self, now: Instant, t: f64) {
+        if let Some((at, was)) = self.last {
+            let real = now.duration_since(at).as_secs_f64();
+            // 跳转、暂停之后重新算。
+            if (t - was - real).abs() < 0.05 && real < 0.2 {
+                self.count += 1;
+                self.gap = self.gap.max(real);
+                self.worst = self.worst.max((t - was - real).abs());
+            } else {
+                *self = Smooth::default();
+            }
+        }
+        self.last = Some((now, t));
+    }
+}
+
+#[cfg(feature = "script")]
+impl std::fmt::Display for Smooth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "连画 {} 次 最长间隔 {:.1}ms 最大偏差 {:.2}ms",
+            self.count,
+            self.gap * 1e3,
+            self.worst * 1e3
+        )
+    }
+}
+
+/// `1:23` 或 `1:02:03`，位数跟着总长走，数字不会跳动。
+pub(super) fn clock(t: Duration, total: Duration) -> String {
+    let s = t.as_secs();
+    if total.as_secs() >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_text() {
+        let s = Duration::from_secs;
+        assert_eq!(clock(s(83), s(200)), "1:23");
+        assert_eq!(clock(s(83), s(7200)), "0:01:23");
+    }
+}

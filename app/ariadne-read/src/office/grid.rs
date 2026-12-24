@@ -438,6 +438,14 @@ pub struct Spark {
     pub range: Option<(f64, f64)>,
 }
 
+/// 一条公式：在哪格、怎么写的、原来写在哪格（几格共用一条时）。
+#[derive(Debug)]
+pub struct Written {
+    pub at: (u32, u32),
+    pub text: Arc<str>,
+    pub home: (u32, u32),
+}
+
 #[derive(Debug, Default)]
 pub struct Tab {
     pub name: String,
@@ -465,6 +473,8 @@ pub struct Tab {
 
     /// 从第几行起，行号要多加多少（大表格只装进来一页）。
     pub jump: (u32, u64),
+    /// 哪格是公式算出来的，按行列排好。
+    pub formulas: Vec<Written>,
 
     /// 每列左边、每行上边的位置；最后多一个。
     pub xs: Vec<f64>,
@@ -505,6 +515,40 @@ impl Tab {
 
     pub fn cell(&self, r: u32, c: u32) -> Option<&Cell> {
         self.row(r)?.cell(c)
+    }
+
+    /// 这一格的公式，带等号。
+    pub fn formula(&self, r: u32, c: u32) -> Option<String> {
+        let i = self.formulas.binary_search_by_key(&(r, c), |f| f.at).ok()?;
+        let f = &self.formulas[i];
+        let by = |a: u32, b: u32| i64::from(a) - i64::from(b);
+        let text = super::table::moved(&f.text, by(r, f.home.0), by(c, f.home.1));
+        Some(format!("={text}"))
+    }
+
+    /// 后面补上空的行列，窗口再大也是满满的格子。
+    fn pad(&mut self) {
+        let more = |v: &mut Vec<f64>, one: f64, least: usize, room: f64| {
+            let one = if one > 1.0 { one } else { 15.0 };
+            let end = v.last().copied().unwrap_or_default() + room;
+            while v.len() <= least || v.last().is_some_and(|x| *x < end) {
+                v.push(v.last().copied().unwrap_or_default() + one);
+            }
+        };
+        more(&mut self.xs, self.default_width, 26, 700.0);
+        more(&mut self.ys, self.default_height, 50, 500.0);
+    }
+
+    /// 写了东西的有几行几列。
+    fn filled(&self) -> (u32, u32) {
+        let mut end = (0, 0);
+        for r in &self.rows {
+            let last = r.cells.iter().filter(|c| !matches!(c.value, Value::Blank));
+            if let Some(c) = last.map(|c| u32::from(c.col) + 1).max() {
+                end = (end.0.max(r.n + 1), end.1.max(c));
+            }
+        }
+        end
     }
 
     /// 算好每行每列的位置。`least` 是至少几行几列；`floats` 是格子上面的图形，它们占到的地方也要有格子。
@@ -875,10 +919,11 @@ impl Book {
             leaves: vec![leaf],
             first: vec![0],
             paper,
+            plans: Vec::new(),
         }
     }
 
-    pub fn into_pages(self) -> Grid {
+    pub fn into_pages(mut self) -> Grid {
         let mut leaves = Vec::new();
         let mut first = Vec::new();
         let mut paper = Vec::new();
@@ -915,7 +960,15 @@ impl Book {
             }
             paper.push((size.0 + t.gutter + 0.5, size.1 + STRIP + 0.5));
         }
+        let mut used = Vec::new();
+        for t in &mut self.tabs {
+            used.push(t.filled());
+            if !t.chart {
+                t.pad();
+            }
+        }
         Grid {
+            plans: super::table::plans(&self.tabs, &used),
             book: self,
             leaves,
             first,
@@ -956,7 +1009,8 @@ impl Leaf {
 }
 
 pub struct Grid {
-    book: Book,
+    pub(super) book: Book,
+    pub(super) plans: Vec<super::table::Plan>,
     leaves: Vec<Leaf>,
     /// 每张工作表从第几页起、纸有多大。
     first: Vec<u32>,
@@ -1001,6 +1055,14 @@ impl Pages for Grid {
         self.book.about.clone()
     }
 
+    fn shape(&self) -> crate::Shape {
+        crate::Shape::Table
+    }
+
+    fn table(self: Arc<Self>) -> Option<Arc<dyn super::table::Table>> {
+        Some(self)
+    }
+
     fn draw(&self, n: u32, cancel: &CancelToken) -> Result<Sheet> {
         let mut sheet = Sheet::new(self.size(n));
         let Some(leaf) = self.leaves.get(n as usize) else {
@@ -1038,6 +1100,46 @@ impl Pages for Grid {
 }
 
 impl Grid {
+    /// 第 `i` 张里的一块（点），左上角挪到纸的左上角。
+    pub(super) fn block(&self, i: usize, area: Rect) -> Option<Sheet> {
+        let tab = self.book.tabs.get(i)?;
+        let mut sheet = Sheet::new((area.width() as f32, area.height() as f32));
+        if tab.chart {
+            for t in &tab.things {
+                self.thing(t, (-area.x0, -area.y0), &mut sheet.marks);
+            }
+            return Some(sheet);
+        }
+        let span = |v: &[f64], a: f64, b: f64| {
+            let from = v.partition_point(|x| *x <= a).saturating_sub(1);
+            let to = v.partition_point(|x| *x < b).min(v.len() - 1);
+            (from < to && v[from] < b).then_some(from as u32..to as u32)
+        };
+        let (Some(rows), Some(cols)) = (
+            span(&tab.ys, area.y0, area.y1),
+            span(&tab.xs, area.x0, area.x1),
+        ) else {
+            return Some(sheet);
+        };
+        let at = |v: &[f64], i: u32| v[i as usize];
+        let mut p = Pane {
+            grid: self,
+            tab,
+            rect: Rect::new(
+                at(&tab.xs, cols.start) - area.x0,
+                at(&tab.ys, rows.start) - area.y0,
+                at(&tab.xs, cols.end) - area.x0,
+                at(&tab.ys, rows.end) - area.y0,
+            ),
+            rows,
+            cols,
+            marks: Vec::new(),
+        };
+        p.draw(&mut setter());
+        sheet.marks = p.marks;
+        Some(sheet)
+    }
+
     /// 浮在上面的图。`shift` 是工作表的坐标换到页面要加多少。
     fn thing(&self, t: &Thing, shift: (f64, f64), out: &mut Vec<Mark>) {
         let at = t.at + specular_drawpage::kurbo::Vec2::new(shift.0, shift.1);
@@ -2252,6 +2354,33 @@ fn dress(t: &Table, r: u32, c: u32, s: &Style, out: &mut Seen) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 图表工作表一格也没有；补出来的空格子不算写了东西的。
+    #[test]
+    fn counts_only_what_is_written() {
+        let chart = Tab {
+            chart: true,
+            ..Tab::default()
+        };
+        let cell = |col, value| Cell {
+            col,
+            style: 0,
+            value,
+        };
+        let text = || Value::Text(Arc::new(Phrase::plain("字")));
+        let mut sheet = Tab {
+            rows: vec![Row {
+                n: 2,
+                cells: vec![cell(1, text()), cell(6, Value::Blank)],
+                ..Row::default()
+            }],
+            ..Tab::default()
+        };
+        sheet.lay_out(&[Style::default()], (10, 10), &[]);
+        let g = Book::of(vec![chart, sheet]).into_pages();
+        assert_eq!(g.plans[0].used, (0, 0));
+        assert_eq!(g.plans[1].used, (3, 2));
+    }
 
     #[test]
     fn addresses() {
