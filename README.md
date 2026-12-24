@@ -85,7 +85,7 @@
 - **字幕**：内嵌的和放在旁边的 SRT、ASS、蓝光图形字幕都能用，会自动辨认文字编码。
 - **音轨和倍速**：有多条声音时可以随时切换，画面不停。0.5 到 3 倍速，声音不变调。
 - **接着上次看**：记得长视频、有声书、文档和电子书看到哪儿，也记得选了哪条字幕和音轨。
-- **显卡解码**：H.264 和 HEVC 交给显卡，显卡做不了就换成软件解码。
+- **显卡解码**：H.264、HEVC、AV1 和 VP9 交给显卡，显卡做不了就换成软件解码。
 - **跟着系统走**：深色和浅色界面、云母背景，鼠标停在最大化按钮上会弹出 Windows 11 的分屏布局。
 
 ## 能打开什么
@@ -154,10 +154,10 @@ Ariadne 还在早期，暂时没有现成的安装包。目前只在 64 位的 W
 ```powershell
 git clone https://github.com/matsuokajuri/Ariadne.git
 cd Ariadne
-cargo build -p ariadne
+cargo build --profile dist -p ariadne
 ```
 
-程序在 `target\debug\ariadne.exe`。这个配置已经开了优化，平时用足够；第一次要编译五百多个依赖，得等几分钟。
+程序在 `target\dist\ariadne.exe`。第一次要编译五百多个依赖，得等几分钟。改代码时去掉 `--profile dist`，编译更快，程序稍慢，在 `target\debug` 里。
 
 要看 EPS、PS 和老版本的 AI，再编译一次 Ghostscript，大约三分钟。它会从官网下载源码，编译好放到 `ariadne.exe` 旁边：
 

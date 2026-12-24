@@ -279,6 +279,14 @@ lto = "thin"
 codegen-units = 16
 debug = true
 
+# Ariadne 正式用的版本：`cargo build --profile dist -p ariadne`，程序在 target/dist。
+# 比 release 编得快很多（整个程序一起优化要多等十几分钟），播放和打开文件的速度量不出差别。
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+debug = false
+
 # unrar_sys with Specular's handle-I/O patch to UnRAR (third_party/unrar_sys/patches): the
 # sandboxed decode host reads archives only through handles the app passes in.
 [patch.crates-io]

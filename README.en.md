@@ -85,7 +85,7 @@ And more: video controls sit over the picture and hide when the mouse rests, wit
 - **Subtitles**: SRT, ASS and Blu-ray picture subtitles, embedded or next to the video, with the text encoding detected.
 - **Audio tracks and speed**: switch tracks without stopping the picture. 0.5× to 3×, with the pitch unchanged.
 - **Picks up where you left off**: remembers the position in long videos, audiobooks, documents and e-books, and the subtitles and audio track you chose.
-- **GPU decoding**: H.264 and HEVC are decoded on the graphics card, or in software when it can't.
+- **GPU decoding**: H.264, HEVC, AV1 and VP9 are decoded on the graphics card, or in software when it can't.
 - **At home on Windows 11**: dark and light, Mica, and snap layouts on the maximise button.
 
 ## Formats
@@ -154,10 +154,10 @@ Ariadne is at an early stage and there is no ready-made download yet. So far it 
 ```powershell
 git clone https://github.com/matsuokajuri/Ariadne.git
 cd Ariadne
-cargo build -p ariadne
+cargo build --profile dist -p ariadne
 ```
 
-The program is `target\debug\ariadne.exe`. This profile is already optimised, so it is fine for everyday use. The first build compiles over five hundred dependencies and takes a few minutes.
+The program is `target\dist\ariadne.exe`. The first build compiles over five hundred dependencies and takes a few minutes. While changing the code, leave out `--profile dist`: it compiles faster, runs a little slower, and lands in `target\debug`.
 
 To see EPS, PS and old AI files, build Ghostscript once as well. This takes about three minutes: the script downloads the official source and puts the program next to `ariadne.exe`.
 

@@ -1,13 +1,13 @@
 # 编译 Ghostscript，放到 Ariadne 旁边：看 EPS、PS 和老版本的 AI 要用它。
 #
-#   pwsh app/ghostscript.ps1                    放进 target\debug
+#   pwsh app/ghostscript.ps1                    放进 target\dist
 #   pwsh app/ghostscript.ps1 -To D:\Ariadne     放进别的文件夹
 #
 # 用的是官方源码，加上 ghostscript.patch 里的几处修改（竖排的字），再关掉用不上的部分。
 # 许可证是 AGPL-3.0：把编译好的 gswin64c.exe 给别人时，要一起给 gswin64c-LICENSE.txt，
 # 里面写着源码在哪里下载、改了什么。
 param(
-    [string]$To = "$PSScriptRoot\..\target\debug",
+    [string]$To = "$PSScriptRoot\..\target\dist",
     # 源码和编译的中间文件放哪里；路径太长编不了的话换个短的。
     [string]$Work = "$PSScriptRoot\..\target\ghostscript",
     # 已经下载好的源码包。
