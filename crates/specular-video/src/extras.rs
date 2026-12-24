@@ -368,8 +368,10 @@ fn read_mkv(data: &[u8]) -> Extras {
     let mut clusters: Vec<mkv::El> = Vec::new();
     let mut tracks_seen = false;
     let mut p = seg.body;
+    let mut ahead = mkv::top_level(data, &seg).into_iter();
     while p < seg_end {
-        let Some(e) = mkv::element(data, p) else {
+        let next = ahead.next().map(|(_, e)| e);
+        let Some(e) = next.or_else(|| mkv::element(data, p)) else {
             break;
         };
         match e.id {
@@ -416,10 +418,13 @@ fn read_mkv(data: &[u8]) -> Extras {
         return x;
     }
     let want: Vec<u64> = subs.iter().map(|t| t.info.id).collect();
-    let mut frames = Vec::new();
-    for e in &clusters {
+    let lists = crate::ts::in_order(mkv::AT_ONCE, 0..clusters.len(), |i| {
+        let mut frames = Vec::new();
+        let e = &clusters[i];
         mkv::cluster(data, e.body, e.end, e.unknown, &want, &mut frames);
-    }
+        frames
+    });
+    let frames: Vec<_> = lists.into_iter().flat_map(|(_, l)| l).collect();
     let us = |ticks: i64| -> i64 {
         (i128::from(ticks) * i128::from(scale_ns) / 1000).clamp(i64::MIN as i128, i64::MAX as i128)
             as i64

@@ -17,9 +17,15 @@
 use std::borrow::Cow;
 use std::fmt;
 
-/// Most samples a track may have (a minute at 240 fps is 14 400; six hours of 48 kHz AAC is
-/// about a million).
-pub const MAX_SAMPLES: usize = 1 << 20;
+/// Most samples a track may have (a minute at 240 fps is 14 400; two days of 48 kHz AAC are
+/// about eight million).
+pub const MAX_SAMPLES: usize = 1 << 23;
+
+/// The most samples a track of a movie this long may have: a small file whose table claims
+/// millions is refused.
+fn most_samples(movie_len: u64) -> usize {
+    (movie_len / 2).clamp(1 << 20, MAX_SAMPLES as u64) as usize
+}
 /// Deepest box nesting followed.
 const MAX_DEPTH: usize = 12;
 /// Seconds from 1904-01-01 (the QuickTime epoch) to 1970-01-01.
@@ -1142,7 +1148,7 @@ fn trak(
             return Ok(Track::Audio(Some(Box::new(a))));
         }
         if samples {
-            if n > MAX_SAMPLES {
+            if n > most_samples(movie_len) {
                 return Ok(Track::Audio(None));
             }
             match tables.expand(n, movie_len) {
@@ -1154,7 +1160,7 @@ fn trak(
     }
     let (stsz, _) = tables.stsz.ok_or_else(|| bad("no stsz"))?;
     let n = Rd(stsz).u32(8)? as usize;
-    if n > MAX_SAMPLES {
+    if n > most_samples(movie_len) {
         return Err(Error::Unsupported(format!("{n} samples")));
     }
     let mut v = VideoTrack {

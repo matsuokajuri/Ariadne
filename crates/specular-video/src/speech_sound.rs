@@ -44,7 +44,7 @@ impl SpeechSound {
         let movie =
             crate::parse_movie_with(source.bytes(), true, track).map_err(|_| Silence::NoTrack)?;
         let t = movie.audio.ok_or(Silence::NoTrack)?;
-        crate::audio::playable(&t)?;
+        crate::audio::playable_in(&t, source.bytes())?;
         let dec = TrackDecoder::new(&t, &source)?;
         let ts = f64::from(t.timescale.max(1));
         let duration = t

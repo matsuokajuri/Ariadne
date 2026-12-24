@@ -1,4 +1,4 @@
-//! Bare Dolby TrueHD and MLP streams (`.thd`, `.mlp`): one track sample an access unit. This
+//! Bare Dolby TrueHD and MLP streams (`.thd`, `.mlp`): one track sample a few access units. This
 //! crate has no decoder for them; the app may bring one ([`crate::foreign`]).
 
 use crate::mp4::{AudioCodec, AudioTrack, Error, Result, Sample};
@@ -55,14 +55,24 @@ pub(crate) fn sniff(d: &[u8]) -> bool {
 pub(crate) fn track(d: &[u8]) -> Result<AudioTrack> {
     let s = sync(d).ok_or_else(|| Error::Malformed("no TrueHD sync".into()))?;
     let mut samples: Vec<Sample> = Vec::new();
-    let mut at = 0;
-    while at < d.len() && samples.len() < 8 * crate::sound_file::MAX_SAMPLES {
-        let Some(n) = unit_len(&d[at..]).filter(|n| at + n <= d.len()) else {
+    let (mut at, mut t) = (0, 0);
+    while at < d.len() && samples.len() < crate::sound_file::MAX_SAMPLES {
+        // A unit lasts 1/1200 s: some forty milliseconds of them.
+        let from = at;
+        let mut units = 0;
+        while units < 48
+            && let Some(n) = unit_len(d.get(at..).unwrap_or_default())
+            && at + n <= d.len()
+        {
+            at += n;
+            units += 1;
+        }
+        if units == 0 {
             break;
-        };
-        let t = samples.len() as u64 * u64::from(s.unit);
-        samples.push(crate::sound_file::sample(at, n, t, u64::from(s.unit)));
-        at += n;
+        }
+        let long = units * u64::from(s.unit);
+        samples.push(crate::sound_file::sample(from, at - from, t, long));
+        t += long;
     }
     let codec = if s.truehd { *b"mlpa" } else { *b"mlp " };
     Ok(crate::sound_file::track(

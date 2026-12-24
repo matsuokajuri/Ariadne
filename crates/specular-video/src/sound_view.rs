@@ -177,7 +177,7 @@ impl SoundSession {
             .unwrap_or(0);
         let frame_us = (FRAME.as_micros() as u64).max(duration_us.div_ceil(MAX_FRAMES));
         let frames = duration_us.div_ceil(frame_us).clamp(1, MAX_FRAMES) as u32;
-        let mut facts = crate::session::facts(&movie, frames, None, false);
+        let mut facts = crate::session::facts(source.bytes(), &movie, frames, None, false);
         facts.duration_us = (duration_us > 0).then_some(duration_us);
         facts.codec = String::new();
         facts.frame_rate = None;

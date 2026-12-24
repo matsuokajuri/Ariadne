@@ -82,7 +82,13 @@ fn open_movie(source: Arc<Source>, format: Format, movie: Movie) -> Result<Video
     let frames = play::plain_timeline_in(source.bytes(), v).len() as u32;
     let unplayable = unplayable(source.bytes(), v);
     let interlaced = play::track_interlaced(v);
-    let mut facts = facts(&movie, frames, unplayable.clone(), interlaced);
+    let mut facts = facts(
+        source.bytes(),
+        &movie,
+        frames,
+        unplayable.clone(),
+        interlaced,
+    );
     if facts.tags.is_none() {
         // AVI's RIFF INFO, an Ogg video's Vorbis comments, ID3 or APE tags: read as a sound
         // file's are.
@@ -296,6 +302,7 @@ pub(crate) fn unplayable(data: &[u8], v: &mp4::VideoTrack) -> Option<String> {
 }
 
 pub(crate) fn facts(
+    data: &[u8],
     m: &Movie,
     frames: u32,
     unplayable: Option<String>,
@@ -343,7 +350,7 @@ pub(crate) fn facts(
     let silent_reason = m
         .audio
         .as_ref()
-        .and_then(|a| crate::audio::playable(a).err())
+        .and_then(|a| crate::audio::playable_in(a, data).err())
         .and_then(|s| match s {
             crate::audio::Silence::Unsupported(codec) => Some(codec),
             _ => None,

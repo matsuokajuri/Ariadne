@@ -334,7 +334,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         } else if audio.as_ref().is_some_and(|a| a.0 == stream && a.1 == sub) {
             apieces.push(piece);
         }
-        if vpieces.len() + apieces.len() > 16 * MAX_SAMPLES {
+        if vpieces.len() + apieces.len() > 2 * MAX_SAMPLES {
             return Err(Error::Unsupported("too many packets".into()));
         }
         Ok(())
@@ -464,7 +464,7 @@ fn video_track(
         }
         specular_mpeg2::start_codes(pl, |i, c| codes.push((k, i, es.starts[k] + i as u64, c)));
         tail = pl[pl.len().saturating_sub(3)..].to_vec();
-        if codes.len() > 64 * MAX_SAMPLES {
+        if codes.len() > 8 * MAX_SAMPLES {
             return Err(Error::Unsupported("too many pictures".into()));
         }
     }

@@ -330,7 +330,7 @@ fn scan(data: &[u8], tl: &WtvFile) -> Result<Scan> {
                     pts: pending.remove(&sid),
                 });
                 total += 1;
-                if total > 4 * MAX_SAMPLES {
+                if total > MAX_SAMPLES {
                     return Err(Error::Unsupported("over four million WTV packets".into()));
                 }
             }

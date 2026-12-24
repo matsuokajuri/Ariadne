@@ -29,6 +29,7 @@ use crate::mp4::{
 };
 use std::borrow::Cow;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(crate) mod coding;
 pub use coding::Coding;
@@ -39,12 +40,23 @@ use coding::Refusal;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MkvLayout {
     pub coding: Arc<Coding>,
+    /// Each sample is a run of whole blocks of this track (see [`bundle`]).
+    pub blocks: Option<u64>,
 }
 
 impl MkvLayout {
     /// A sample's readable bytes from its bytes as stored.
     pub fn read<'a>(&self, raw: &'a [u8]) -> Option<Cow<'a, [u8]>> {
-        self.coding.frame(raw)
+        let Some(track) = self.blocks else {
+            return self.coding.frame(raw);
+        };
+        let mut frames = Vec::new();
+        cluster(raw, 0, raw.len(), false, &[track], &mut frames);
+        let mut out = Vec::with_capacity(raw.len());
+        for (_, f) in frames {
+            out.extend_from_slice(&self.coding.frame(raw.get(f.offset..f.offset + f.size)?)?);
+        }
+        Some(Cow::Owned(out))
     }
 }
 
@@ -55,6 +67,7 @@ fn layout(coding: &Coding) -> Layout {
     } else {
         Layout::Mkv(MkvLayout {
             coding: Arc::new(coding.clone()),
+            blocks: None,
         })
     }
 }
@@ -545,6 +558,47 @@ pub(crate) struct Frame {
     pub(crate) duration: Option<u64>,
     key: Option<bool>,
     invisible: bool,
+    /// How far the block (or its group) reaches before and after the frame's bytes.
+    around: (u32, u32),
+}
+
+/// The most frames read of a file this long, a cap that a small file of empty laced frames
+/// can't stretch.
+fn most_frames(len: usize) -> usize {
+    (len / 16).clamp(2 << 20, 2 * MAX_SAMPLES)
+}
+
+/// Whether a codec's frames are so short that they are read a run of blocks at a time: Dolby
+/// TrueHD's units last 1/1200 s, ten million in a film.
+fn bundled(codec_id: &str) -> bool {
+    codec_id == "A_TRUEHD"
+}
+
+/// Puts the blocks of `track` that lie one after another, for up to `most` ticks, together:
+/// a frame that covers whole blocks, as [`MkvLayout::read`] takes them apart.
+fn bundle(frames: &mut Vec<(u64, Frame)>, track: u64, most: i64) {
+    let mut open: Option<usize> = None;
+    let mut kept = 0;
+    for i in 0..frames.len() {
+        let (t, mut f) = frames[i];
+        if t == track {
+            f.offset -= f.around.0 as usize;
+            f.size += (f.around.0 + f.around.1) as usize;
+            (f.around, f.lace, f.duration) = ((0, 0), (0, 1), None);
+            if let Some(k) = open {
+                let run = &mut frames[k].1;
+                let end = run.offset + run.size;
+                if f.offset <= end && f.ticks.saturating_sub(run.ticks) < most {
+                    run.size = end.max(f.offset + f.size) - run.offset;
+                    continue;
+                }
+            }
+            open = Some(kept);
+        }
+        frames[kept] = (t, f);
+        kept += 1;
+    }
+    frames.truncate(kept);
 }
 
 /// The frames of a block body at `b..end` of a track in `want` (by track number).
@@ -560,7 +614,7 @@ fn block_frames(
     let end = end.min(data.len());
     // Laced frames may be empty (256 frames from a 7-byte block): the frame cap is checked
     // per block, not only per cluster (one unknown-size cluster can span the file).
-    if out.len() > 2 * MAX_SAMPLES {
+    if out.len() > most_frames(data.len()) {
         return None;
     }
     let (track, tl) = vint(data, b)?;
@@ -639,6 +693,7 @@ fn block_frames(
                 duration: None,
                 key,
                 invisible,
+                around: (0, 0),
             },
         ));
         p += s;
@@ -678,9 +733,10 @@ pub(crate) fn cluster(
     let mut ticks = 0i64;
     let mut p = body;
     while p < to {
-        if out.len() > 2 * MAX_SAMPLES {
+        if out.len() > most_frames(data.len()) {
             return to;
         }
+        let first = out.len();
         let Some(e) = element(data, p) else {
             // Damage: a cluster of unknown size ends where the next one starts.
             return unknown
@@ -698,7 +754,6 @@ pub(crate) fn cluster(
                 let _ = block_frames(data, e.body, e.end, ticks, true, want, out);
             }
             BLOCK_GROUP => {
-                let at = out.len();
                 let (mut duration, mut referenced) = (None, false);
                 for c in children(data, e.body, e.end) {
                     match c.id {
@@ -710,12 +765,18 @@ pub(crate) fn cluster(
                         _ => {}
                     }
                 }
-                for (_, f) in &mut out[at..] {
+                for (_, f) in &mut out[first..] {
                     f.key = Some(!referenced);
                     f.duration = duration;
                 }
             }
             _ => {}
+        }
+        for (_, f) in &mut out[first..] {
+            f.around = (
+                (f.offset - p) as u32,
+                e.end.saturating_sub(f.offset + f.size) as u32,
+            );
         }
         if e.unknown {
             return to;
@@ -787,6 +848,89 @@ fn movie_tags(data: &[u8]) -> Vec<(String, String)> {
                 .take(256),
         )
         .collect()
+}
+
+/// Threads that read clusters, each waiting for the disk most of the time.
+pub(crate) const AT_ONCE: usize = 16;
+
+/// The segment's elements from its start on, as far as every one is of a known kind and size.
+/// The clusters of a long film are thousands, each telling where the next begins: where the
+/// cues point is read at the same time. Empty for a short file.
+pub(crate) fn top_level(data: &[u8], seg: &El) -> Vec<(usize, El)> {
+    let end = seg.end.min(data.len());
+    let walk = |mut p: usize, to: usize| {
+        let mut out = Vec::new();
+        while p < to {
+            let known = |e: &El| TOP_LEVEL.contains(&e.id) || matches!(e.id, CRC_32 | VOID);
+            let Some(e) = element(data, p).filter(|e| known(e) && !e.unknown && e.end > p) else {
+                break;
+            };
+            out.push((p, e));
+            p = e.end;
+        }
+        (out, p)
+    };
+    let mut from = cued_clusters(data, seg, end);
+    if from.len() < 32 {
+        return Vec::new();
+    }
+    from.insert(0, seg.body);
+    let parts = crate::ts::in_order(AT_ONCE, 0..from.len(), |i| {
+        walk(from[i], from.get(i + 1).map_or(end, |n| *n))
+    });
+    let mut all = Vec::new();
+    for (i, (part, p)) in parts {
+        all.extend(part);
+        if from.get(i + 1) != Some(&p) {
+            break;
+        }
+    }
+    all
+}
+
+/// Where the clusters named in the cues start, in order. The cues are found through the
+/// `SeekHead` (or lie before the clusters).
+fn cued_clusters(data: &[u8], seg: &El, end: usize) -> Vec<usize> {
+    let place = |q: u64| {
+        let at = seg.body.checked_add(usize::try_from(q).ok()?)?;
+        (at < end).then_some(at)
+    };
+    let mut out = Vec::new();
+    let mut from = vec![seg.body];
+    let mut looked = 0;
+    while let Some(start) = from.pop() {
+        for e in children(data, start, end).take(32) {
+            looked += 1;
+            if looked > 64 || e.id == CLUSTER {
+                break;
+            }
+            match e.id {
+                SEEK_HEAD => {
+                    for s in children(data, e.body, e.end).filter(|c| c.id == SEEK) {
+                        let of = |id| children(data, s.body, s.end).find(|c| c.id == id);
+                        let id = of(SEEK_ID).and_then(|c| uint(data, &c));
+                        let cues = [SEEK_HEAD, CUES].map(|k| Some(u64::from(k)));
+                        let at = of(SEEK_POSITION).and_then(|c| place(uint(data, &c)?));
+                        from.extend(at.filter(|_| cues.contains(&id)));
+                    }
+                }
+                CUES if out.is_empty() => {
+                    for p in children(data, e.body, e.end).filter(|c| c.id == CUE_POINT) {
+                        let tracks = children(data, p.body, p.end);
+                        for t in tracks.filter(|c| c.id == CUE_TRACK_POSITIONS) {
+                            let at = children(data, t.body, t.end)
+                                .find(|c| c.id == CUE_CLUSTER_POSITION);
+                            out.extend(at.and_then(|c| place(uint(data, &c)?)));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// The tags of the Matroska file `data`: `Info`, `Tags` and `Attachments`, found in order or,
@@ -886,6 +1030,12 @@ pub fn file_tags<'a>(data: &'a [u8]) -> Option<FileTags<'a>> {
     };
     // In order up to the first cluster of unknown size, then what the SeekHead points at.
     let mut p = seg.body;
+    for (at, e) in top_level(data, &seg) {
+        if e.id != CLUSTER {
+            visit(at, &mut out, &mut seeks);
+        }
+        p = e.end;
+    }
     while p < seg_end {
         let Some(e) = visit(p, &mut out, &mut seeks) else {
             break;
@@ -977,9 +1127,11 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     let mut tracks_seen = false;
 
     let mut p = seg.body;
+    let mut ahead = top_level(data, &seg).into_iter();
     while p < seg_end {
         let known = |e: &El| TOP_LEVEL.contains(&e.id) || matches!(e.id, CRC_32 | VOID);
-        let read = element(data, p).filter(|e| {
+        let next = ahead.next().map(|(_, e)| e);
+        let read = next.or_else(|| element(data, p)).filter(|e| {
             // An element not known here is skipped when something known follows it.
             known(e)
                 || !e.unknown
@@ -1180,7 +1332,14 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
                 delay_us: 0,
                 length_us: None,
             },
-            layout: layout(&t.coding),
+            layout: if bundled(&t.codec_id) {
+                Layout::Mkv(MkvLayout {
+                    coding: Arc::new(t.coding.clone()),
+                    blocks: Some(t.number),
+                })
+            } else {
+                layout(&t.coding)
+            },
         }
     });
     // Encrypted or LZO-compressed frames can't be read: said by name.
@@ -1209,12 +1368,30 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
             .flatten()
             .map(|t| t.number)
             .collect();
-        let mut frames: Vec<(u64, Frame)> = Vec::new();
-        for &(_, e) in &cluster_at {
-            cluster(data, e.body, e.end, e.unknown, &want, &mut frames);
-            if frames.len() > 2 * MAX_SAMPLES {
-                return Err(Error::Unsupported(format!("{} frames", frames.len())));
+        let short = at.as_ref().filter(|t| bundled(&t.codec_id));
+        let run = 40_000_000 / scale_ns.min(40_000_000) as i64;
+        let total = AtomicUsize::new(0);
+        let most = most_frames(data.len());
+        // Every block's header is somewhere else in the file: on several threads.
+        let lists = crate::ts::in_order(AT_ONCE, 0..cluster_at.len(), |i| {
+            let mut frames: Vec<(u64, Frame)> = Vec::new();
+            if total.load(Ordering::Relaxed) <= most {
+                let e = &cluster_at[i].1;
+                cluster(data, e.body, e.end, e.unknown, &want, &mut frames);
+                if let Some(t) = short {
+                    bundle(&mut frames, t.number, run);
+                }
+                total.fetch_add(frames.len(), Ordering::Relaxed);
             }
+            frames
+        });
+        let total = total.into_inner();
+        if total > most {
+            return Err(Error::Unsupported(format!("{total} frames")));
+        }
+        let mut frames: Vec<(u64, Frame)> = Vec::with_capacity(total);
+        for (_, l) in lists {
+            frames.extend(l);
         }
         if let (Some(v), Some(t)) = (video.as_mut(), vt.as_ref()) {
             let keys: Vec<u64> = cues
@@ -1453,6 +1630,7 @@ fn audio_samples(
         return Err(Error::Unsupported(format!("{} sound frames", f.len())));
     }
     let opus = matches!(a.codec, AudioCodec::Opus(_));
+    let runs = bundled(&t.codec_id);
     let mut out: Vec<Sample> = Vec::with_capacity(f.len());
     // Laced frames: each after the previous by its own length.
     let mut at_us = 0i64;
@@ -1466,7 +1644,10 @@ fn audio_samples(
         } else {
             None
         }
-        .or(t.default_duration_ns.map(|d| (d / 1000) as i64))
+        .or(t
+            .default_duration_ns
+            .filter(|_| !runs)
+            .map(|d| (d / 1000) as i64))
         .or(fr
             .duration
             .map(|d| us(d.min(i64::MAX as u64) as i64) / i64::from(fr.lace.1.max(1))))
@@ -1475,6 +1656,7 @@ fn audio_samples(
                 .filter(|n| n.lace.0 == 0)
                 .map(|n| (us(n.ticks) - start) / i64::from(fr.lace.1.max(1)))
         })
+        .or_else(|| runs.then(|| out.last().map_or(0, |s| i64::from(s.duration))))
         .unwrap_or(0)
         .max(0);
         at_us = start.saturating_add(dur_us).min(MAX_TIME as i64);
@@ -1624,11 +1806,12 @@ mod tests {
     #[test]
     fn empty_laced_frames_capped() {
         let block = el(SIMPLE_BLOCK, &[0x81, 0, 0, 0x04, 255]);
-        let blocks = 2 * MAX_SAMPLES / 256 + 2048;
+        let most = most_frames(0);
+        let blocks = most / 256 + 2048;
         let body = block.repeat(blocks);
         let mut out = Vec::new();
         cluster(&body, 0, body.len(), true, &[1], &mut out);
-        assert!(out.len() <= 2 * MAX_SAMPLES + 256, "{}", out.len());
+        assert!(out.len() <= most + 256, "{}", out.len());
     }
 
     #[test]
@@ -1666,6 +1849,110 @@ mod tests {
             );
             assert_eq!(m.duration_us(), Some(199_000));
         }
+    }
+
+    /// A file of 100 clusters with a picture and 48 TrueHD units each, and cues at the end
+    /// that name the clusters `cued`.
+    fn long(cued: &[usize], damage: Option<usize>) -> Vec<u8> {
+        let mut v = uel(TRACK_NUMBER, 1);
+        v.extend(uel(TRACK_TYPE, 1));
+        v.extend(el(CODEC_ID, b"V_VP9"));
+        v.extend(el(
+            VIDEO,
+            &[uel(PIXEL_WIDTH, 64), uel(PIXEL_HEIGHT, 48)].concat(),
+        ));
+        let mut a = uel(TRACK_NUMBER, 2);
+        a.extend(uel(TRACK_TYPE, 2));
+        a.extend(uel(DEFAULT_DURATION, 833_333));
+        a.extend(el(CODEC_ID, b"A_TRUEHD"));
+        let tracks = el(TRACKS, &[el(TRACK_ENTRY, &v), el(TRACK_ENTRY, &a)].concat());
+        // The cues' place is known once everything before them is made: made twice.
+        let make = |cues_at: u64| {
+            let seek = [uel(SEEK_ID, u64::from(CUES)), uel(SEEK_POSITION, cues_at)].concat();
+            let mut seg = el(SEEK_HEAD, &el(SEEK, &seek));
+            seg.extend(el(INFO, &uel(TIMESTAMP_SCALE, 1_000_000)));
+            seg.extend(&tracks);
+            let mut starts = Vec::new();
+            for c in 0..100u64 {
+                let mut cl = uel(CLUSTER_TIMESTAMP, c * 80);
+                for unit in 0..96u64 {
+                    // A picture in the middle of the units, one of which has a block group.
+                    if unit % 48 == 24 {
+                        cl.extend(simple_block(1, unit as i16, true, &[c as u8]));
+                    }
+                    let mut b = vec![0x82, 0, (unit * 5 / 6) as u8, 0, c as u8, unit as u8];
+                    if unit == 7 {
+                        let extra = [el(BLOCK, &b), uel(BLOCK_DURATION, 1)].concat();
+                        cl.extend(el(BLOCK_GROUP, &extra));
+                    } else {
+                        b[3] = 0x80;
+                        cl.extend(el(SIMPLE_BLOCK, &b));
+                    }
+                }
+                starts.push(seg.len() as u64);
+                seg.extend(el(CLUSTER, &cl));
+            }
+            let at = seg.len() as u64;
+            let points: Vec<u8> = cued
+                .iter()
+                .flat_map(|&c| {
+                    let place = [uel(CUE_TRACK, 1), uel(CUE_CLUSTER_POSITION, starts[c])];
+                    let place = el(CUE_TRACK_POSITIONS, &place.concat());
+                    el(CUE_POINT, &[uel(CUE_TIME, c as u64 * 80), place].concat())
+                })
+                .collect();
+            seg.extend(el(CUES, &points));
+            if let Some(c) = damage {
+                seg[starts[c] as usize..][..4].fill(0xEE);
+            }
+            (seg, at)
+        };
+        let (_, at) = make(0);
+        [header("matroska"), el(SEGMENT, &make(at).0)].concat()
+    }
+
+    #[test]
+    fn short_units_are_read_in_runs() {
+        let data = long(&[], None);
+        let m = parse(&data, true).unwrap();
+        assert_eq!(m.video.as_ref().unwrap().samples.len(), 200);
+        let a = m.audio.unwrap();
+        // The pictures part each cluster's units into 24, 48 and 24, the 48 of 40 ms.
+        assert_eq!(a.samples.len(), 300);
+        assert_eq!(a.samples[1].dts, 20_000);
+        assert_eq!(a.samples[1].duration, 40_000);
+        assert_eq!(a.samples[3].dts, 80_000);
+        let units: Vec<u8> = a.samples[..3]
+            .iter()
+            .flat_map(|s| a.sample_data(&data, s).unwrap().into_owned())
+            .collect();
+        let want: Vec<u8> = (0..96).flat_map(|u| [0, u]).collect();
+        assert_eq!(units, want);
+    }
+
+    #[test]
+    fn cues_show_the_clusters() {
+        let plain = parse(&long(&[], None), true).unwrap();
+        let all: Vec<usize> = (0..100).collect();
+        let some: Vec<usize> = (0..100).step_by(3).collect();
+        for cued in [&all, &some] {
+            let data = long(cued, None);
+            let header = element(&data, 0).unwrap();
+            let seg = element(&data, header.end).unwrap();
+            let list = top_level(&data, &seg);
+            // Also the SeekHead, the Info, the Tracks and the Cues.
+            assert_eq!(list.len(), 104);
+            assert!(list.windows(2).all(|w| w[0].1.end == w[1].0));
+            let m = parse(&data, true).unwrap();
+            assert_eq!(m.audio.unwrap().samples.len(), 300);
+            assert_eq!(m.video.unwrap().samples.len(), 200);
+        }
+        assert_eq!(plain.duration_us(), Some(8_024_000));
+        // A damaged cluster is passed over as without cues.
+        let hurt = parse(&long(&all, Some(50)), true).unwrap();
+        let same = parse(&long(&[], Some(50)), true).unwrap();
+        assert_eq!(hurt.video.unwrap().samples.len(), 198);
+        assert_eq!(same.video.unwrap().samples.len(), 198);
     }
 
     #[test]

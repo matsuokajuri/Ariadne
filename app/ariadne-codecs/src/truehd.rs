@@ -20,6 +20,8 @@ struct TrueHd {
     /// 上一次的声道名单和它对应的位置。
     labels: Vec<L>,
     places: Vec<Places>,
+    /// 跳到中间要早几个样本开始解。
+    preroll: usize,
 }
 
 /// 蓝光里 TrueHD 和给老设备听的 AC-3 混在同一路，后者跳过。
@@ -68,12 +70,17 @@ pub fn open(t: &AudioTrack, data: &[u8], multi: bool) -> Result<Opened, String> 
         _ => 8,
     };
     let dec = StreamDecoder::for_presentation(presentation).map_err(|e| e.to_string())?;
+    // 同步点最多隔 128 个单元，一个单元 1/1200 秒，一个样本里有好几个单元。
+    let seconds = t.duration as f64 / f64::from(t.timescale.max(1));
+    let units = (seconds * 1200.0 / t.samples.len().max(1) as f64).max(1.0);
+    let preroll = (200.0 / units).ceil().min(136.0) as usize;
     let sound = TrueHd {
         dec,
         presentation,
         channels,
         labels: Vec::new(),
         places: Vec::new(),
+        preroll,
     };
     Ok((Box::new(sound), channels as u16, d.sampling_frequency))
 }
@@ -119,6 +126,7 @@ impl Sounds for TrueHd {
             channels,
             labels,
             places,
+            ..
         } = self;
         let (which, n) = (*presentation, *channels);
         let r = dec.push_bytes_with(data, |frame| {
@@ -158,8 +166,7 @@ impl Sounds for TrueHd {
         self.dec.reset();
     }
 
-    /// 同步点最多隔 128 个单元，跳到中间要从前一个同步点开始解。
     fn preroll(&self) -> usize {
-        136
+        self.preroll
     }
 }

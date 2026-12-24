@@ -147,7 +147,7 @@ pub(crate) fn rescue(source: &Source, m: &mut Movie, track: Option<u64>) {
     let sound = m.audio.as_ref().map_or(quiet, |a| {
         !matches!(&a.codec, AudioCodec::Other(c, _) if encrypted(c))
             && matches!(
-                crate::audio::playable(a),
+                crate::audio::playable_in(a, source.bytes()),
                 Err(crate::audio::Silence::Unsupported(_))
             )
     });

@@ -736,11 +736,17 @@ impl TrackDecoder {
 /// Whether a track's sound can be decoded, or why not (for the info panel, without opening a
 /// device).
 pub fn playable(t: &AudioTrack) -> Result<(), Silence> {
+    playable_in(t, &[])
+}
+
+/// [`playable`] with the movie's bytes at hand: the app's decoders may have to see them.
+pub(crate) fn playable_in(t: &AudioTrack, data: &[u8]) -> Result<(), Silence> {
     if t.sample_rate == 0 || t.samples.is_empty() {
         return Err(Silence::NoTrack);
     }
     match &t.codec {
         AudioCodec::Aac(asc) => crate::aac_sound::check(asc),
+        AudioCodec::Other(..) => decoder_for(t, data, false).map(|_| ()),
         _ => decoder_for(t, &[], false).map(|_| ()),
     }
 }
@@ -1843,6 +1849,8 @@ impl Decoding {
                         self.at = self.at.saturating_sub(1);
                     }
                     if let Some(req) = f.next_req.take() {
+                        // Until it is opened (or turns out not to), it counts as there.
+                        f.has_next = req.is_some();
                         break (f.generation, f.sound.clone(), Some((req, f.next_piece)));
                     }
                     if f.generation != seen {

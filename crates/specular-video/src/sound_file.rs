@@ -88,8 +88,8 @@ impl Kind {
 
 /// PCM frames in one sample of the track.
 pub(crate) const PCM_FRAMES: u64 = 4096;
-/// The most frames a file's track lists (about 13 hours of MP3 at 48 kHz).
-pub(crate) const MAX_SAMPLES: usize = 1 << 20;
+/// The most frames a file's track lists (over two days of MP3 at 48 kHz).
+pub(crate) const MAX_SAMPLES: usize = crate::mp4::MAX_SAMPLES;
 
 fn u16be(d: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes(d.get(at..at + 2)?.try_into().ok()?))

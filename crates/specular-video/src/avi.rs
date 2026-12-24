@@ -195,14 +195,11 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         // Each `ix##` chunk is read once (super-index entries may all name the same one),
         // and the chunk count is capped while reading, not after.
         let mut seen = std::collections::HashSet::new();
-        let mut room = 4 * MAX_SAMPLES;
+        let mut room = MAX_SAMPLES;
         for s in &mut streams {
             for &(off, _) in &s.indx.clone() {
                 if seen.insert(off) && !read_ix(data, off as usize, &mut s.samples, &mut room) {
-                    return Err(Error::Unsupported(format!(
-                        "over {} chunks",
-                        4 * MAX_SAMPLES
-                    )));
+                    return Err(Error::Unsupported(format!("over {} chunks", MAX_SAMPLES)));
                 }
             }
         }
@@ -217,7 +214,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         }
     }
     let total: usize = streams.iter().map(|s| s.samples.len()).sum();
-    if total > 4 * MAX_SAMPLES {
+    if total > MAX_SAMPLES {
         return Err(Error::Unsupported(format!("{total} chunks")));
     }
     let mut movie = Movie {

@@ -287,7 +287,7 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
             }
             s.headers.push(bytes);
         }
-        if total > 4 * MAX_SAMPLES {
+        if total > MAX_SAMPLES {
             return Err(Error::Unsupported(format!("{total} packets")));
         }
     }

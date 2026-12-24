@@ -660,7 +660,7 @@ impl Scan {
         // Some blocks at a time, which bounds what waits to be put in order.
         for group in 0..blocks.div_ceil(GROUP) {
             let range = group * GROUP..((group + 1) * GROUP).min(blocks);
-            let found = in_order(range, |b| {
+            let found = in_order(8, range, |b| {
                 let part = &packets[b * size..((b + 1) * size).min(packets.len())];
                 specular_core::will_need(part);
                 scan.block(part, stride, &slots, clock_pid)
@@ -746,18 +746,20 @@ pub(crate) fn of_samples<T: Send>(count: usize, f: impl Fn(usize) -> T + Sync) -
             .map(&f)
             .collect::<Vec<_>>()
     };
-    let chunks = in_order(0..count.div_ceil(AT_ONCE), chunk);
+    let chunks = in_order(8, 0..count.div_ceil(AT_ONCE), chunk);
     chunks.into_iter().flat_map(|(_, c)| c).collect()
 }
 
-/// `f` of each of `range`, on several threads that take them in order; the results in order.
+/// `f` of each of `range`, on up to `most` threads that take them in order; the results in
+/// order. (Work that waits for the disk more than it computes gains from more of them.)
 pub(crate) fn in_order<T: Send>(
+    most: usize,
     range: std::ops::Range<usize>,
     f: impl Fn(usize) -> T + Sync,
 ) -> Vec<(usize, T)> {
     let threads = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
-        .min(8)
+        .min(most)
         .min(range.len());
     if threads < 2 {
         return range.map(|i| (i, f(i))).collect();
