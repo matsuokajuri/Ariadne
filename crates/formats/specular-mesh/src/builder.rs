@@ -230,6 +230,7 @@ impl Builder {
         let parts = self.group_parts();
         let file_normals = self.any_normal && !self.missing_normal;
         self.fix_normals();
+        self.light_up_missing();
         let bounds = bounds_of(&self.positions, &self.indices);
         Ok(Mesh {
             format: None,
@@ -250,6 +251,20 @@ impl Builder {
             title: self.title,
             generator: self.generator,
         })
+    }
+
+    /// A colour of (nearly) black under a texture that is not there would hide the shape:
+    /// exporters leave it at zero because the texture replaces it.
+    fn light_up_missing(&mut self) {
+        for m in &mut self.materials {
+            let gone = m
+                .texture
+                .and_then(|t| self.images.get(t as usize))
+                .is_some_and(|i| matches!(i, ImageData::Missing { .. }));
+            if gone && m.base_color[..3].iter().all(|c| *c < 0.02) {
+                m.base_color[..3].fill(0.6);
+            }
+        }
     }
 
     /// Drops triangles with an index out of range or a corner that is not finite.

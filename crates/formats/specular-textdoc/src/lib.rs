@@ -51,10 +51,10 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// The bytes to index: the file's own when it is UTF-8 or an ASCII-compatible code page,
-/// else (UTF-16) converted to UTF-8. Returns (bytes, start after the mark, the set to
+/// else (UTF-16, UTF-32) converted to UTF-8. Returns (bytes, start after the mark, the set to
 /// decode them with).
 fn prepare(data: Bytes, d: encoding::Detected) -> Result<(Bytes, usize, Charset), Error> {
-    if !d.charset.is_utf16() {
+    if !d.charset.is_wide() {
         return Ok((data, d.bom, d.charset));
     }
     let raw = (*data).as_ref();

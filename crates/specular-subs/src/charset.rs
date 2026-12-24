@@ -52,12 +52,40 @@ const MULTI: &[&Encoding] = &[
     encoding_rs::EUC_KR,
 ];
 
+/// Whether `bytes` start with UTF-32's byte-order mark; `true` for big-endian. To be asked
+/// before UTF-16, whose little-endian mark is the first half of this one.
+pub fn utf32_mark(bytes: &[u8]) -> Option<bool> {
+    match bytes.get(..4)? {
+        [0, 0, 0xFE, 0xFF] => Some(true),
+        [0xFF, 0xFE, 0, 0] => Some(false),
+        _ => None,
+    }
+}
+
+/// UTF-32 without its mark; what is not a character becomes U+FFFD.
+pub fn utf32(bytes: &[u8], big: bool) -> String {
+    let (all, _) = bytes.as_chunks::<4>();
+    all.iter()
+        .map(|c| {
+            let v = if big {
+                u32::from_be_bytes(*c)
+            } else {
+                u32::from_le_bytes(*c)
+            };
+            char::from_u32(v).unwrap_or('\u{fffd}')
+        })
+        .collect()
+}
+
 /// Decodes `bytes` (a BOM is removed). `force` overrides detection.
 pub fn decode(
     bytes: &[u8],
     force: Option<&'static Encoding>,
     hint: Option<&str>,
 ) -> (String, &'static Encoding) {
+    if let (Some(big), None) = (utf32_mark(bytes), force) {
+        return (utf32(&bytes[4..], big), encoding_rs::UTF_8);
+    }
     if let Some((enc, bom)) = Encoding::for_bom(bytes) {
         let enc = force.unwrap_or(enc);
         let body = if force.is_none() {

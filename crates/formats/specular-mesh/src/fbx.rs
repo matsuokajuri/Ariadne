@@ -731,6 +731,8 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
                                 .map(|(t, _)| *t)
                         });
                         if let Some(t) = tex {
+                            // The connected texture takes the property's place.
+                            mat.base_color[..3].fill(1.0);
                             mat.texture = *images
                                 .entry(t)
                                 .or_insert_with(|| texture(t, &by_id, &children, resolver, &mut b));

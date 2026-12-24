@@ -39,6 +39,7 @@ pub use shape::{Shape, has_notes, notes, raw, shape, table, write_with};
 pub use slices::{Window, members, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
+use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
 
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
@@ -149,6 +150,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             open(plain::Kind::Log, Format::PlainText)
         }
         "dxf" => dwg::open_dxf(source),
+        e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
@@ -210,6 +212,21 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             Format::PlainText,
         ))
     };
+    // 天文数据的说明每 80 个字一行，中间没有换行符。
+    if source.bytes().starts_with(b"SIMPLE  =") {
+        let text = file.head_text(usize::MAX);
+        if text.is_ascii() && !text[..text.len().min(2880)].contains('\n') {
+            let lines: Vec<&str> = text
+                .as_bytes()
+                .chunks(80)
+                .map(|l| str::from_utf8(l).unwrap_or_default().trim_end())
+                .collect();
+            let text = lines.join("\n").into_bytes();
+            if let Ok(f) = plain::text_file(Arc::new(text), false) {
+                return show(f);
+            }
+        }
+    }
     if extension(source.path()) == "json"
         && let Some(s) = code::spread_json(&file.head_text(usize::MAX))
         && let Ok(f) = plain::text_file(Arc::new(s.into_bytes()), false)
@@ -222,24 +239,34 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 /// 图纸查看器说“这种对象没画”时的写法，前面是对象的名字。
 const NOT_DRAWN: &str = " entities are not drawn";
 
+/// 列几个名字，多了就说“等”。
+fn some(v: Vec<&str>) -> Option<String> {
+    let more = if v.len() > 3 { " 等" } else { "" };
+    (!v.is_empty()).then(|| v[..v.len().min(3)].join("、") + more)
+}
+
 /// 打开了，但有些东西没画出来：告诉用户缺了什么。
 pub fn missing(s: &dyn Session) -> Vec<String> {
     if let Some(m) = s.mesh() {
         // 上游的说明是英文的技术细节，只要自己写的。
-        return m
+        let own = m.mesh.notes.iter().filter(|n| !n.is_ascii()).cloned();
+        let mut lost: Vec<&str> = m
             .mesh
-            .notes
+            .images
             .iter()
-            .filter(|n| !n.is_ascii())
-            .cloned()
+            .filter_map(|i| match i {
+                ImageData::Missing { name, .. } => name.rsplit(['/', '\\']).next(),
+                ImageData::Bytes { .. } => None,
+            })
+            .filter(|n| !n.is_empty())
             .collect();
+        lost.sort_unstable();
+        lost.dedup();
+        let lost = some(lost).map(|l| format!("缺贴图：{l}"));
+        return own.chain(lost).collect();
     }
     let Some(d) = s.drawing() else {
         return postscript::note(s).into_iter().collect();
-    };
-    let list = |v: Vec<&str>| {
-        let more = if v.len() > 3 { " 等" } else { "" };
-        (!v.is_empty()).then(|| v[..v.len().min(3)].join("、") + more)
     };
     let mut kinds: Vec<&str> = d
         .prepared
@@ -250,9 +277,9 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
         .map(entity)
         .collect();
     kinds.dedup();
-    let lost = list(kinds);
+    let lost = some(kinds);
     let fonts = d.prepared.missing_fonts.iter().map(|f| f.file.as_str());
-    let fonts = list(
+    let fonts = some(
         fonts
             .filter(|f| f.to_ascii_lowercase().ends_with(".shx"))
             .collect(),
@@ -465,9 +492,56 @@ pub fn reason(what: &str) -> String {
         what.to_owned()
     } else if let Some(name) = what.strip_suffix(" video") {
         format!("放不了：还没有 {name} 这种画面的解码器")
+    } else if let Some(name) = what.strip_suffix(" compression") {
+        format!("暂时不支持 {name} 这种压缩方式")
+    } else if has(&["is missing", " beside "]) {
+        match what.split([' ', '"', '“', '”']).find(|w| is_file_name(w)) {
+            Some(f) => format!("打不开：要和它放在一起的 {f} 不见了"),
+            None => "打不开：要和它放在一起的数据文件不见了".into(),
+        }
+    } else if has(&["without triangles"]) {
+        "打不开：这个模型里没有能画的面，可能只有灯光、骨架，或者只是引用别的文件".into()
+    } else if has(&["headerless volume"]) {
+        "打不开：这是没有说明的原始数据，少了写着尺寸和类型的那个文件".into()
+    } else if has(&["no geometry column"]) {
+        "打不开：里面是一张数据表，没有地图图形".into()
+    } else if has(&["python objects"]) {
+        "打不开：里面存的是 Python 对象，要运行 Python 才读得出来".into()
+    } else if has(&["no published", "no public"]) {
+        "暂时不支持：厂家没有公开这个版本的格式".into()
+    } else if has(&["on its own", "open the document itself"]) {
+        "打不开：这只是整份文件里的一部分，要打开主文件才看得到".into()
+    } else if has(&["correction file"]) {
+        "打不开：这是无损补充文件，要放的是同名的 .wv".into()
+    } else if has(&["on a server", "remote "]) {
+        "打不开：内容在网上，Ariadne 不联网".into()
+    } else if has(&["scanner data", "sinogram"]) {
+        "打不开：这是扫描仪的原始数据，还没有重建成图像".into()
+    } else if low.starts_with("no ")
+        || has(&[
+            "holds no ",
+            "has no ",
+            "without a",
+            "without points",
+            "without frames",
+            "there is no ",
+            "holds binary data",
+        ])
+    {
+        "打不开：里面没有能显示的内容".into()
     } else {
         format!("暂时不支持：{what}")
     }
+}
+
+/// 像 `a.dat` 这样的词。
+fn is_file_name(w: &str) -> bool {
+    w.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty()
+            && (1..=5).contains(&ext.len())
+            && ext.bytes().all(|c| c.is_ascii_alphanumeric())
+            && !ext.bytes().all(|c| c.is_ascii_digit())
+    })
 }
 
 /// 文字内容，自动认编码（国内的老文件多半是 GBK）；不是文字的返回 `None`。
@@ -507,6 +581,52 @@ mod tests {
         assert!(refused("a.eps", b"%!PS-Adobe-3.0 EPSF-3.0\nfoo\n").starts_with("打不开"));
         assert!(explain(&DecodeError::Unsupported("encrypted MXF".into())).contains("版权保护"));
         assert!(!explain(&DecodeError::TooLarge).is_ascii());
+        assert_eq!(
+            reason("DjVu document part \"shared_anno.iff\" is missing"),
+            "打不开：要和它放在一起的 shared_anno.iff 不见了"
+        );
+        assert!(reason("no image dataset in the HDF5 file").contains("没有能显示"));
+        assert!(!reason("PAR/REC version 3: only versions 4 to 4.2 are read").contains("没有能"));
+    }
+
+    /// 老字体外面的包装：解开以后还是同一个字体。
+    #[test]
+    fn wrapped_fonts_open() {
+        let font = specular_font::open(
+            &specular_font::type1_fixture::tiny_font(true),
+            specular_font::Limits::default(),
+        )
+        .unwrap()
+        .faces[0]
+            .sfnt()
+            .to_vec();
+        let mut eot = vec![0u8; 82];
+        eot[..4].copy_from_slice(&(82 + font.len() as u32).to_le_bytes());
+        eot[4..8].copy_from_slice(&(font.len() as u32).to_le_bytes());
+        eot[12..16].copy_from_slice(&0x1000_0000u32.to_le_bytes());
+        eot[34..36].copy_from_slice(b"LP");
+        eot.extend(font.iter().map(|c| c ^ 0x50));
+
+        let long = |v: usize| (v as u32).to_be_bytes();
+        let mut mac = [
+            long(16),
+            long(20 + font.len()),
+            long(4 + font.len()),
+            long(50),
+        ]
+        .concat();
+        mac.extend(long(font.len()));
+        mac.extend(&font);
+        mac.extend([0; 24]);
+        // 类型表紧跟在这两个数后面；只有一种类型、一个资源。
+        mac.extend([0, 28, 0, 50, 0, 0]);
+        mac.extend(b"sfnt\0\0\0\x0A");
+        mac.extend([0, 128, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+        for (name, b) in [("a.eot", eot), ("a.dfont", mac)] {
+            let s = open(Arc::new(Source::from_vec(name, b)));
+            assert_eq!(shape(&*s.unwrap()), Shape::Font, "{name}");
+        }
     }
 
     #[test]

@@ -255,9 +255,10 @@ impl Qp {
 
 /// Reads `n` sets (DC_QP, LP_QP or HP_QP) for `nc` components.
 pub(crate) fn read_qp(b: &mut Bits, nc: usize, n: usize) -> Qp {
-    let mode = if nc != 1 { b.u(2) } else { 0 };
     let mut qp = vec![vec![0u8; n]; nc];
     for j in 0..n {
+        // COMPONENT_MODE precedes every quantiser, not just the first.
+        let mode = if nc != 1 { b.u(2) } else { 0 };
         match mode {
             1 => {
                 let l = b.u(8) as u8;
@@ -437,4 +438,23 @@ pub(crate) fn tile_hp(b: &mut Bits, ph: &PlaneHeader, t: &mut TileQp) {
             }
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tile with several quantisers says anew for each how its components share it.
+    #[test]
+    fn every_quantiser_has_its_component_mode() {
+        // Uniform 5; luma 6 and chroma 7; separate 1, 2, 3.
+        let bits = "00 00000101 01 00000110 00000111 10 00000001 00000010 00000011";
+        let bits: Vec<u8> = bits.bytes().filter(|c| *c != b' ').collect();
+        let bytes: Vec<u8> = bits
+            .chunks(8)
+            .map(|c| (0..8).fold(0, |v, i| v << 1 | u8::from(c.get(i) == Some(&b'1'))))
+            .collect();
+        let q = read_qp(&mut Bits::new(&bytes), 3, 3);
+        assert_eq!(q.qp, [[5, 6, 1], [5, 7, 2], [5, 7, 3]]);
+    }
 }

@@ -526,6 +526,12 @@ pub fn load(header: Header, data: &[u8], path: &Path) -> Result<MedVolume> {
             "PAR header changed since it was read".into(),
         ));
     }
+    if !rec.is_file() {
+        let name = rec.file_name().unwrap_or_default().to_string_lossy();
+        return Err(Error::Unsupported(format!(
+            "the data file {name} is missing"
+        )));
+    }
     let bytes = crate::read_named(&rec)?;
     let [w, h, _] = header.layout.size;
     let buf = planes::gather(

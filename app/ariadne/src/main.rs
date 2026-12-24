@@ -68,6 +68,10 @@ fn other(
 ) -> Option<specular_decode::Result<Arc<dyn specular_decode::Session>>> {
     use ariadne_codecs::any;
     use ariadne_read::Guess;
+    // 天文数据没有画面时，它会给出一张 1×1 的空图。
+    if source.bytes().starts_with(b"SIMPLE  =") {
+        return None;
+    }
     let fits = match how {
         Guess::Sure => any::recognises(source, true),
         Guess::Maybe => any::recognises(source, false),

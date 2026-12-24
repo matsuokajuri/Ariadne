@@ -9,7 +9,7 @@ use parley::FontData;
 use skrifa::raw::types::F2Dot14;
 use specular_core::{CancelToken, Source};
 use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
-use specular_font::{Face, FontFile, OutlineKind};
+use specular_font::{Container, Face, FontFile, Limits, OutlineKind};
 
 use crate::page::{Glyphs, Mark, Pages, Rgba, Sheet, session, shifted};
 use crate::typeset::{Look, setter};
@@ -123,6 +123,77 @@ pub fn open(
         count,
     };
     Some(session(Arc::new(book), source, format))
+}
+
+/// 旧网页和老 Mac 的字体：外面多包了一层，里面是普通的字体。不是的返回 `None`。
+pub fn open_wrapped(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
+    let all = match ext {
+        "eot" => match web_font(source.bytes())? {
+            Ok(f) => vec![f],
+            Err(e) => return Some(Err(e)),
+        },
+        "dfont" | "suit" => suitcase(source.bytes())?,
+        _ => return None,
+    };
+    let faces: Vec<Arc<Face>> = all
+        .iter()
+        .filter_map(|b| specular_font::open(b, Limits::default()).ok())
+        .flat_map(|f| f.faces)
+        .collect();
+    let file = FontFile {
+        container: Container::Collection,
+        faces,
+        woff_metadata: None,
+        woff_private_len: 0,
+    };
+    open(&Arc::new(file), Arc::clone(source), Format::FontCollection)
+}
+
+/// IE 的网页字体（EOT）：一段说明，后面是原来的字体，有时每个字节都异或过。
+fn web_font(b: &[u8]) -> Option<Result<Vec<u8>>> {
+    let word = |i: usize| Some(u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    let (all, size, flags) = (word(0)? as usize, word(4)? as usize, word(12)?);
+    if b.get(34..36)? != b"LP" || all > b.len() || size > all {
+        return None;
+    }
+    if flags & 4 != 0 {
+        let what = "MicroType Express compression";
+        return Some(Err(DecodeError::Unsupported(what.into())));
+    }
+    let mut font = b[all - size..all].to_vec();
+    if flags & 0x1000_0000 != 0 {
+        font.iter_mut().for_each(|c| *c ^= 0x50);
+    }
+    Some(Ok(font))
+}
+
+/// Mac 的字体手提箱（dfont）：资源分支的写法，每个 `sfnt` 资源是一个字体。
+fn suitcase(b: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let long = |i: usize| {
+        let v = b.get(i..i + 4)?.try_into().ok()?;
+        Some(u32::from_be_bytes(v) as usize)
+    };
+    let short = |i: usize| {
+        Some(usize::from(u16::from_be_bytes([
+            *b.get(i)?,
+            *b.get(i + 1)?,
+        ])))
+    };
+    let (data, map) = (long(0)?, long(4)?);
+    let types = map + short(map + 24)?;
+    let mut out = Vec::new();
+    for t in 0..=short(types)?.min(256) {
+        let at = types + 2 + t * 8;
+        if b.get(at..at + 4)? != b"sfnt" {
+            continue;
+        }
+        let list = types + short(at + 6)?;
+        for r in 0..=short(at + 4)?.min(1024) {
+            let at = data + (long(list + r * 12 + 4)? & 0xFF_FFFF);
+            out.push(b.get(at + 4..at + 4 + long(at)?)?.to_vec());
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 impl One {
@@ -382,7 +453,11 @@ impl Book {
         if big.is_empty() {
             big = some(face, one, 4);
         }
-        set.text(&big, 170.0, (MARGIN - 4.0, 278.0), WIDE + 8.0, None);
+        // 数学符号这类字体的字有几倍高，缩到放得下。
+        let (up, down) = reach(face, big.chars().filter_map(|c| face.glyph_index(c)));
+        let size = (196.0 / (up + down).max(0.1)).min(170.0);
+        let base = 278.0f32.max(114.0 + up * size).min(314.0 - down * size);
+        set.text(&big, size, (MARGIN - 4.0, base), WIDE + 8.0, None);
         let mut y = 348.0;
         let rows = [
             "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -398,8 +473,10 @@ impl Book {
         }
         if !any {
             let all: Vec<char> = some(face, one, 90).chars().collect();
+            let (up, down) = reach(face, all.iter().filter_map(|c| face.glyph_index(*c)));
+            let size = (42.0 / (up + down).max(0.1)).min(28.0);
             for r in all.chunks(22) {
-                set.text(&r.iter().collect::<String>(), 28.0, (MARGIN, y), WIDE, None);
+                set.text(&r.iter().collect::<String>(), size, (MARGIN, y), WIDE, None);
                 y += 44.0;
             }
         }
@@ -585,7 +662,16 @@ impl Book {
                     for (i, &(c, g)) in one.cells[range.clone()].iter().enumerate() {
                         let x = MARGIN + CELL.0 * i as f32;
                         let w = f32::from(face.advance(g).unwrap_or(0)) * k;
-                        at.push((u32::from(g), x + (CELL.0 - w) / 2.0, y + 26.0 + mid));
+                        let (up, down) = reach(face, [g]);
+                        let room = (46.0 / (up + down).max(0.1)).min(size * 50.0 / w.max(1.0));
+                        if room < size {
+                            // 特别高、特别宽的缩小，放在格子正中。
+                            let left = x + (CELL.0 - w * room / size) / 2.0;
+                            let base = y + 26.0 + (up - down) / 2.0 * room;
+                            set.glyphs(room, Arc::default(), vec![(u32::from(g), left, base)]);
+                        } else {
+                            at.push((u32::from(g), x + (CELL.0 - w) / 2.0, y + 26.0 + mid));
+                        }
                         let label = c.map_or_else(|| format!("#{g}"), |c| format!("{c:04X}"));
                         let mut kit = setter();
                         let line = kit.plain(&label, &small);
@@ -602,6 +688,21 @@ impl Book {
         sheet.marks.append(&mut set.marks);
         Ok(())
     }
+}
+
+/// 这些字形最高伸到基线上面多少、最低到下面多少，字号的倍数。
+fn reach(face: &Face, glyphs: impl IntoIterator<Item = u16>) -> (f32, f32) {
+    let shape = face.outliner();
+    let em = f32::from(face.metrics.units_per_em.max(1));
+    glyphs
+        .into_iter()
+        .filter_map(|g| shape.outline(g))
+        .fold((0.0, 0.0), |(up, down), o| {
+            (
+                f32::max(up, o.bbox[3] / em),
+                f32::max(down, -o.bbox[1] / em),
+            )
+        })
 }
 
 /// 字体里开头的一些字符，给只有图标的字体当例子。

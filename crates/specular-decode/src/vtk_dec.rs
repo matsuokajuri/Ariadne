@@ -337,7 +337,7 @@ fn open_mesh(source: Arc<Source>, title: Option<String>, m: MeshData) -> Result<
         specular_mesh::Error::Unsupported(s) | specular_mesh::Error::Malformed(s) => {
             DecodeError::Malformed(s)
         }
-        specular_mesh::Error::Empty => DecodeError::Malformed("no triangles".into()),
+        specular_mesh::Error::Empty => DecodeError::Unsupported("a model without triangles".into()),
     })?;
     // ParaView's default view: y up.
     mesh.up = specular_mesh::Up::Y;

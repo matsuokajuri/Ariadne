@@ -98,6 +98,23 @@ fn broken() -> DecodeError {
 
 type Table = HashMap<String, HashMap<String, El>>;
 
+/// 只装着样式的模板没有正文：当成空白的一份。
+fn empty(pkg: &Package) -> Option<String> {
+    pkg.text("styles.xml")?;
+    let kind = pkg.text("mimetype")?;
+    let kind = if kind.contains("spreadsheet") {
+        "spreadsheet"
+    } else if kind.contains("presentation") {
+        "presentation"
+    } else {
+        "text"
+    };
+    Some(format!(
+        "<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\">\
+         <office:body><office:{kind}/></office:body></office:document-content>"
+    ))
+}
+
 #[derive(Default)]
 struct Odf {
     pkg: Option<Package>,
@@ -132,6 +149,7 @@ impl Odf {
         let pkg = Package::open(bytes.to_vec()).ok_or_else(broken)?;
         let root = pkg
             .text("content.xml")
+            .or_else(|| empty(&pkg))
             .and_then(|t| o.tree(t, is_sheet(bytes)))
             .ok_or_else(broken)?;
         if let Some(s) = pkg.xml("styles.xml") {

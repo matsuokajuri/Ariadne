@@ -16,6 +16,8 @@ pub enum Charset {
     Utf8,
     Utf16Le,
     Utf16Be,
+    Utf32Le,
+    Utf32Be,
     /// IBM PC code page 437, with its pictures for control codes (DOS art).
     Cp437,
     /// A legacy code page: Windows-125x, ISO-8859-x, KOI8, Shift_JIS, GBK, Big5, EUC.
@@ -29,13 +31,17 @@ impl Charset {
             Charset::Utf8 => "UTF-8",
             Charset::Utf16Le => "UTF-16 LE",
             Charset::Utf16Be => "UTF-16 BE",
+            Charset::Utf32Le => "UTF-32 LE",
+            Charset::Utf32Be => "UTF-32 BE",
             Charset::Cp437 => "CP437 (DOS)",
             Charset::Legacy(e) => e.name(),
         }
     }
 
-    pub fn is_utf16(self) -> bool {
-        matches!(self, Charset::Utf16Le | Charset::Utf16Be)
+    /// Not ASCII-compatible: line ends cannot be looked for in the bytes.
+    pub fn is_wide(self) -> bool {
+        use Charset::{Utf16Be, Utf16Le, Utf32Be, Utf32Le};
+        matches!(self, Utf16Le | Utf16Be | Utf32Le | Utf32Be)
     }
 
     /// Decodes `b` (no byte-order mark in it); malformed sequences become U+FFFD.
@@ -54,6 +60,8 @@ impl Charset {
                     .0
                     .into_owned(),
             ),
+            Charset::Utf32Le => Cow::Owned(specular_subs::charset::utf32(b, false)),
+            Charset::Utf32Be => Cow::Owned(specular_subs::charset::utf32(b, true)),
             Charset::Cp437 => Cow::Owned(b.iter().map(|&c| cp437(c)).collect()),
             Charset::Legacy(e) => e.decode_without_bom_handling(b).0,
         }
@@ -108,6 +116,15 @@ fn utf8_prefix(b: &[u8]) -> bool {
 /// `dos` for DOS art (`.nfo`, `.diz`), `hint` a language code for the legacy guess. `None`:
 /// the bytes are not text.
 pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> {
+    // Before UTF-16: its little-endian mark starts the UTF-32 one.
+    if let Some(big) = specular_subs::charset::utf32_mark(sample) {
+        let charset = if big {
+            Charset::Utf32Be
+        } else {
+            Charset::Utf32Le
+        };
+        return Some(Detected { charset, bom: 4 });
+    }
     if let Some((enc, bom)) = Encoding::for_bom(sample) {
         let charset = if enc == encoding_rs::UTF_16LE {
             Charset::Utf16Le
@@ -208,6 +225,15 @@ mod tests {
             d("plain ascii\n".as_bytes(), false),
             Some((Charset::Utf8, 0))
         );
+        assert_eq!(
+            d(b"\xFF\xFE\0\0h\0\0\0", false),
+            Some((Charset::Utf32Le, 4))
+        );
+        assert_eq!(
+            d(b"\0\0\xFE\xFF\0\0\0h", false),
+            Some((Charset::Utf32Be, 4))
+        );
+        assert_eq!(Charset::Utf32Be.decode(b"\0\0\x4E\x2D\0\x01\xF6\0"), "中😀");
         // A sample cut inside a character is still UTF-8.
         assert_eq!(d(&"שלום".as_bytes()[..7], false), Some((Charset::Utf8, 0)));
         assert_eq!(d(b"\xC9\xCD\xBB art", true), Some((Charset::Cp437, 0)));

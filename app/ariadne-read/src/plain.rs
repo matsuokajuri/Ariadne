@@ -359,7 +359,7 @@ impl Plain {
 /// 从 `first` 起的 `n` 行，解成文字；多长的行都不截断。
 fn raw_lines(file: &TextFile, first: u64, n: u64, tab: usize) -> Vec<String> {
     // UTF-16 打开时已经转成了 UTF-8。
-    let charset = if file.charset.is_utf16() {
+    let charset = if file.charset.is_wide() {
         Charset::Utf8
     } else {
         file.charset
