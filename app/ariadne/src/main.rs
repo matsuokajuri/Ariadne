@@ -175,6 +175,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Find.on_close, |a| a.close_find());
     on!(Find.on_picked, |a, what| a.page_does(&what));
     on!(Lock.on_go, |a, text| a.unlock(&text));
+    on!(Tune.on_set, |a, what, by| a.tune(&what, by));
+    on!(Tune.on_act, |a, name| a.button(&name));
 
     on!(Cells.on_press, |a, x, y, more| a.press_cell((x, y), more));
     on!(Cells.on_release, |a, x, y| a.release_cell((x, y)));

@@ -260,6 +260,7 @@ export component Stepper inherits Rectangle {
     in property <bool> can-press: true;
     in property <bool> below;
     in property <bool> framed: true;
+    in property <length> least: 48px;
     callback less();
     callback more();
     callback pressed();
@@ -271,7 +272,7 @@ export component Stepper inherits Rectangle {
     row := HorizontalLayout {
         IconButton { side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; below: root.below; clicked => { root.less(); } }
         Rectangle {
-            width: max(48px, t.preferred-width + 12px);
+            width: max(root.least, t.preferred-width + 12px);
             border-radius: 8px;
             background: ta.has-hover ? P.hover : transparent;
             t := Label { text: root.text; font-size: 12px; color: P.ink2; }
@@ -293,6 +294,9 @@ export component Stepper inherits Rectangle {
 // 进度和音量共用的横条
 export component Slider inherits Rectangle {
     in property <float> value;
+    // 画出反复放的一段，占全长的几分之几；没有就是负的
+    in property <float> from: -1;
+    in property <float> to: -1;
     in property <bool> over;
     in property <color> fill: root.over ? P.accent-over : P.accent;
     in property <bool> enabled: true;
@@ -319,6 +323,14 @@ export component Slider inherits Rectangle {
             border-radius: parent.border-radius;
             background: root.fill;
         }
+    }
+    if root.from >= 0: Rectangle {
+        x: root.width * root.from - 1px;
+        width: root.to >= 0 ? root.width * (root.to - root.from) + 2px : 2px;
+        height: 14px;
+        border-radius: 3px;
+        border-width: 2px;
+        border-color: root.over ? #ffffffd0 : P.ink2;
     }
     Rectangle {
         x: root.width * root.shown - self.width / 2;
@@ -538,6 +550,36 @@ export component MenuRow inherits Rectangle {
             if root.note != "": Label { text: root.note; font-size: 12px; color: P.ink3; }
             if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
         }
+    }
+}
+
+// 一步步调的一行：点中间的字还原
+export component MenuStep inherits Rectangle {
+    in property <string> text;
+    in property <string> value;
+    in property <string> tip-less;
+    in property <string> tip-more;
+    in property <string> keys-less;
+    in property <string> keys-more;
+    callback step(int);
+    height: 36px;
+    Label { x: 38px; text: root.text; }
+    Stepper {
+        x: parent.width - self.width - 8px;
+        framed: false;
+        // 字变长变短，两边的按钮不挪
+        least: 76px;
+        text: root.value;
+        icon-less: Icons.minus;
+        icon-more: Icons.plus;
+        tip-less: root.tip-less;
+        tip-more: root.tip-more;
+        keys-less: root.keys-less;
+        keys-more: root.keys-more;
+        tip: "还原";
+        less => { root.step(-1); }
+        more => { root.step(1); }
+        pressed => { root.step(0); }
     }
 }
 

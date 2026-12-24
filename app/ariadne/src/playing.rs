@@ -26,6 +26,12 @@ pub struct Playing {
     opening: Option<mpsc::Receiver<Result<AudioPlayer, Silence>>>,
     lap: u64,
     clock_set: bool,
+    /// 声音比画面晚多少毫秒放出来，负的是早：片子本来没对齐，或者耳机慢半拍。
+    late: i64,
+    /// 反复放的一段；只有头，就是还没定尾。
+    span: Option<(Duration, Option<Duration>)>,
+    /// 上次更新时放到哪儿，看是不是刚好越过那一段的尾。
+    last: Duration,
     /// 为什么没有声音，只说一次。
     silence: Option<Silence>,
     pub dropped: u64,
@@ -69,6 +75,19 @@ fn cache_bytes(s: &dyn Session) -> usize {
     };
     (frame * 24).clamp(48 << 20, 256 << 20)
 }
+
+/// 往后挪 `ms` 毫秒；挪到开头以前就是 `None`。
+fn shift(t: Duration, ms: i64) -> Option<Duration> {
+    let by = Duration::from_millis(ms.unsigned_abs());
+    if ms < 0 {
+        t.checked_sub(by)
+    } else {
+        Some(t + by)
+    }
+}
+
+/// 反复放的一段最短多长。
+const SHORTEST: Duration = Duration::from_millis(300);
 
 impl Playing {
     /// 不会动的内容给 `None`。`track` 是要听的音轨，不指定就用文件默认的。
@@ -120,6 +139,9 @@ impl Playing {
             opening,
             lap: 0,
             clock_set: false,
+            late: 0,
+            span: None,
+            last: Duration::ZERO,
             silence: None,
             dropped: 0,
             #[cfg(feature = "script")]
@@ -151,6 +173,7 @@ impl Playing {
                 r.next_deadline = Some(now + Duration::from_millis(5));
             }
         }
+        self.go_round(now);
         self.follow(now);
         #[cfg(feature = "script")]
         {
@@ -162,6 +185,76 @@ impl Playing {
             }
         }
         r
+    }
+
+    /// 放过了那一段的尾，回到头上。自己跳到别处去的不拉回来。
+    fn go_round(&mut self, now: Instant) {
+        let p = self.player.position();
+        if p.scrubbing || p.pending.is_some() || self.start_at.is_some() {
+            return;
+        }
+        let t = self.time(now);
+        let before = std::mem::replace(&mut self.last, t);
+        if let Some((a, Some(b))) = self.span
+            && p.playing
+            && before < b
+            && (t >= b || p.finished)
+        {
+            self.seek(a);
+            self.player.play(now);
+        }
+    }
+
+    /// 定头、定尾、不再反复，三下一轮。
+    pub fn mark(&mut self, now: Instant) -> Option<(Duration, Option<Duration>)> {
+        let t = self.time(now);
+        self.span = match self.span {
+            None => Some((t, None)),
+            // 尾在头前面，或者太短：当作重新定头。
+            Some((a, None)) if t < a + SHORTEST => Some((t, None)),
+            Some((a, None)) => {
+                self.last = Duration::ZERO;
+                Some((a, Some(t)))
+            }
+            Some(_) => None,
+        };
+        self.span
+    }
+
+    pub fn span(&self) -> Option<(Duration, Option<Duration>)> {
+        self.span
+    }
+
+    /// 停住，往前或往后走一帧。到头了就是 `false`。
+    pub fn step(&mut self, forward: bool, now: Instant) -> bool {
+        self.warming = None;
+        if self.start_at.is_some() {
+            return false;
+        }
+        let p = self.player.position();
+        let at = p.pending.or(p.index).unwrap_or(0);
+        let edge = if forward {
+            p.count.is_some_and(|n| at + 1 >= n)
+        } else {
+            at == 0
+        };
+        if edge {
+            self.player.pause(now);
+            return false;
+        }
+        if forward {
+            self.player.step_forward();
+        } else {
+            self.player.step_back();
+        }
+        self.jumped();
+        true
+    }
+
+    /// 停在第几帧（从 0 数）、一共几帧。
+    pub fn frame(&self) -> (u32, Option<u32>) {
+        let p = self.player.position();
+        (p.pending.or(p.index).unwrap_or(0), p.count)
     }
 
     /// 后面几帧解好了，或者等得够久了。
@@ -218,7 +311,11 @@ impl Playing {
     fn follow(&mut self, now: Instant) {
         let Some(s) = &self.sound else { return };
         if !self.clock_set {
-            self.player.set_clock(Some(s.clock()));
+            let (clock, late) = (s.clock(), self.late);
+            self.player.set_clock(Some(match late {
+                0 => clock,
+                _ => Arc::new(move |now| shift(clock(now)?, late)),
+            }));
             self.clock_set = true;
         }
         let p = self.player.position();
@@ -231,9 +328,24 @@ impl Playing {
         if (!s.is_playing() || p.lap != self.lap)
             && let Some(t) = self.player.time(now)
         {
-            s.play(t);
-            self.lap = p.lap;
+            match shift(t, -self.late) {
+                Some(t) => {
+                    s.play(t);
+                    self.lap = p.lap;
+                }
+                // 画面先走，声音还没到开头。
+                None if s.is_playing() => s.pause(),
+                None => {}
+            }
         }
+    }
+
+    /// 声音晚 `ms` 毫秒放，负的是早。
+    pub fn set_late(&mut self, ms: i64) {
+        self.late = ms;
+        self.clock_set = false;
+        self.player.set_clock(None);
+        self.jumped();
     }
 
     fn jumped(&self) {
@@ -307,6 +419,7 @@ impl Playing {
 
     pub fn seek(&mut self, t: Duration) {
         self.start_at = None;
+        self.last = t;
         let end = self.duration().unwrap_or(t);
         if let Some(i) = self.player.index_at(t.min(end)) {
             self.player.seek(i);

@@ -103,11 +103,14 @@ impl App {
         self.marks.clear();
         self.subs = None;
         self.voices = Voices::default();
+        self.voice_late = 0;
         self.show_voices();
         self.show_cues(Screen::default());
         self.tick_timer.stop();
         self.grab = None;
-        if let Some(p) = self.playing.take() {
+        let old = self.playing.take();
+        self.show_span();
+        if let Some(p) = old {
             p.set_volume(0.0, true);
             // 关声音设备要等一下，别让界面等。
             specular_thread::spawn("ariadne-drop", move || drop(p));
@@ -243,7 +246,12 @@ impl App {
             return;
         }
         self.voices = Voices::new(left.voice);
-        self.subs = Some(Subs::new(&path, left.subtitle));
+        self.voice_late = left.voice_late;
+        if let Some(p) = self.playing.as_mut().filter(|_| left.voice_late != 0) {
+            p.set_late(left.voice_late);
+        }
+        let size = self.memory.subtitle_size();
+        self.subs = Some(Subs::new(&path, left.subtitle, left.subtitle_late, size));
         self.read_sub();
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
@@ -272,6 +280,8 @@ impl App {
                     .then(|| memory::worth(p.time(Instant::now()), d, self.song().is_some()))
                     .flatten(),
                 subtitle: self.subs.as_ref().and_then(Subs::remembered),
+                subtitle_late: self.subs.as_ref().map_or(0, Subs::late),
+                voice_late: self.voice_late,
                 voice: self.voices.remembered(),
                 ..Left::default()
             }
@@ -556,6 +566,111 @@ impl App {
         self.tick();
     }
 
+    /// 停住，走一帧：视频和会动的图都行。
+    pub(super) fn step_frame(&mut self, forward: bool) {
+        if !matches!(self.desk(), Desk::Video | Desk::Picture) {
+            return;
+        }
+        let now = Instant::now();
+        let Some(p) = &mut self.playing else { return };
+        let moved = p.step(forward, now);
+        let (at, count) = p.frame();
+        self.toast(&match (moved, count) {
+            (false, _) if forward => "已经是最后一帧".into(),
+            (false, _) => "已经是第一帧".into(),
+            (true, Some(n)) => format!("第 {} 帧，共 {n} 帧", at + 1),
+            (true, None) => format!("第 {} 帧", at + 1),
+        });
+        self.tick();
+    }
+
+    /// 反复放一段：第一下定头，第二下定尾，第三下取消。
+    pub(super) fn mark_span(&mut self) {
+        let now = Instant::now();
+        let Some(p) = &mut self.playing else { return };
+        let span = p.mark(now);
+        let d = p.duration().unwrap_or_default();
+        self.toast(&match span {
+            Some((a, None)) => format!("从 {} 开始反复，再按 B 定结尾", fine(a, d)),
+            Some((a, Some(b))) => format!("反复放 {} 到 {}", fine(a, d), fine(b, d)),
+            None => "不再反复".into(),
+        });
+        self.show_span();
+        self.tick();
+    }
+
+    pub(super) fn show_span(&self) {
+        let p = self.playing.as_ref();
+        let d = p.and_then(Playing::duration).unwrap_or_default();
+        let part = |t: Duration| (t.as_secs_f64() / d.as_secs_f64().max(1e-3)) as f32;
+        let span = p.and_then(Playing::span);
+        let ui = self.ui();
+        let tune = ui.global::<Tune>();
+        tune.set_from(span.map_or(-1.0, |(a, _)| part(a)));
+        tune.set_to(span.and_then(|(_, b)| b).map_or(-1.0, part));
+    }
+
+    // --- 调整 ---
+
+    /// 菜单里调的：`by` 是往哪边走一步，0 是还原。
+    pub fn tune(&mut self, what: &str, by: i32) {
+        match what {
+            "sub-time" => self.shift_subs(by),
+            "sub-size" => self.size_subs(by),
+            "voice-time" => self.shift_voice(by),
+            _ => {}
+        }
+    }
+
+    pub(super) fn shift_subs(&mut self, by: i32) {
+        let on = self.memory.subtitles();
+        let Some(s) = self.subs.as_mut().filter(|s| on && s.current().is_some()) else {
+            if self.subs.is_some() {
+                self.toast("没有在显示的字幕");
+            }
+            return;
+        };
+        s.set_late(moved(s.late(), by));
+        let text = lateness(s.late());
+        self.toast(&format!("字幕{}", text.replace("准时", "时间还原了")));
+        self.show_tune();
+        self.tick();
+    }
+
+    fn size_subs(&mut self, by: i32) {
+        let old = (self.memory.subtitle_size() * 100.0).round() as i32;
+        let new = match by.signum() {
+            0 => 100,
+            s => (old + s * 10).clamp(50, 250),
+        };
+        self.memory.set_subtitle_size(new as f32 / 100.0);
+        if let Some(s) = &mut self.subs {
+            s.size = self.memory.subtitle_size();
+            s.refresh();
+        }
+        self.show_tune();
+        self.tick();
+    }
+
+    fn shift_voice(&mut self, by: i32) {
+        self.voice_late = moved(self.voice_late, by);
+        if let Some(p) = &mut self.playing {
+            p.set_late(self.voice_late);
+        }
+        self.show_tune();
+        self.tick();
+    }
+
+    pub(super) fn show_tune(&self) {
+        let ui = self.ui();
+        let tune = ui.global::<Tune>();
+        let s = self.subs.as_ref();
+        tune.set_sub_time(lateness(s.map_or(0, Subs::late)).into());
+        tune.set_sub_text(s.is_some_and(Subs::is_text));
+        tune.set_sub_size(format!("{:.0}%", self.memory.subtitle_size() * 100.0).into());
+        tune.set_voice_time(lateness(self.voice_late).into());
+    }
+
     // --- 倍速 ---
 
     pub fn pick_speed(&mut self, i: i32) {
@@ -663,6 +778,8 @@ impl App {
             ..Choice::default()
         })));
         ui.set_subs_on(on && s.current().is_some());
+        self.show_tune();
+        let s = self.subs.as_ref().unwrap();
         if let Some(job) = s.job().filter(|_| on) {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             specular_thread::spawn("ariadne-subs", move || {
@@ -679,7 +796,10 @@ impl App {
             return;
         }
         match r {
-            Ok(t) => s.loaded(key, t),
+            Ok(t) => {
+                s.loaded(key, t);
+                self.show_tune();
+            }
             Err(e) => {
                 s.failed(key);
                 self.toast(&format!("字幕{e}"));
@@ -885,6 +1005,23 @@ impl App {
     }
 }
 
+/// 一步十分之一秒，往哪边走；0 是还原。
+fn moved(ms: i64, by: i32) -> i64 {
+    if by == 0 {
+        return 0;
+    }
+    (ms + i64::from(by.signum()) * 100).clamp(-600_000, 600_000)
+}
+
+fn lateness(ms: i64) -> String {
+    let s = ms.unsigned_abs() as f64 / 1000.0;
+    match ms {
+        0 => "准时".into(),
+        1.. => format!("晚 {s:.1} 秒"),
+        _ => format!("早 {s:.1} 秒"),
+    }
+}
+
 pub(super) fn row(n: &Named) -> Track {
     Track {
         title: n.title.as_str().into(),
@@ -967,6 +1104,11 @@ pub(super) fn clock(t: Duration, total: Duration) -> String {
 }
 
 /// 画面放到一半停下来的原因，给人看的。
+/// 带十分之几秒。
+fn fine(t: Duration, total: Duration) -> String {
+    format!("{}.{}", clock(t, total), t.subsec_millis() / 100)
+}
+
 fn broken(why: &str) -> String {
     if let Some(what) = why.strip_prefix("unsupported: ") {
         ariadne_read::reason(what)
@@ -982,6 +1124,16 @@ fn broken(why: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_is_a_tenth_of_a_second() {
+        assert_eq!(moved(0, 1), 100);
+        assert_eq!(moved(-200, -1), -300);
+        assert_eq!(moved(700, 0), 0);
+        assert_eq!(moved(600_000, 1), 600_000);
+        let said = [0, 100, -1200].map(lateness);
+        assert_eq!(said, ["准时", "晚 0.1 秒", "早 1.2 秒"]);
+    }
 
     #[test]
     fn clock_text() {

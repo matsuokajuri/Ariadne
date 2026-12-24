@@ -1,6 +1,7 @@
 //! 字幕：片子里自带的，和旁边同名的文件。选一条，按时间给出该显示的内容。
 //! 来源的取法参考 Specular 的 `app/specular/src/app/player/subs.rs`（MIT）。
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -223,6 +224,10 @@ pub struct Subs {
     /// 选中的那条的 `key`。
     pub chosen: Option<String>,
     by_hand: bool,
+    /// 每条字幕晚多少毫秒出来，负的是早。
+    late: HashMap<String, i64>,
+    /// 字放大多少。
+    pub size: f32,
     track: Option<(String, Track)>,
     /// 此刻屏幕上的是第几条字幕，没变就不重画。
     shown: Vec<usize>,
@@ -240,7 +245,7 @@ pub struct Screen {
 }
 
 impl Subs {
-    pub fn new(movie: &Path, remembered: Option<String>) -> Subs {
+    pub fn new(movie: &Path, remembered: Option<String>, late: i64, size: f32) -> Subs {
         let mut s = Subs {
             movie: movie.to_path_buf(),
             extras: None,
@@ -248,6 +253,8 @@ impl Subs {
             added: Vec::new(),
             broken: Vec::new(),
             by_hand: remembered.is_some(),
+            late: remembered.iter().map(|k| (k.clone(), late)).collect(),
+            size,
             chosen: remembered,
             track: None,
             shown: Vec::new(),
@@ -334,6 +341,30 @@ impl Subs {
         self.chosen.clone().filter(|_| self.by_hand)
     }
 
+    /// 现在这条晚多少毫秒出来。
+    pub fn late(&self) -> i64 {
+        let k = self.chosen.as_ref();
+        k.and_then(|k| self.late.get(k)).copied().unwrap_or(0)
+    }
+
+    /// 让现在这条晚 `ms` 毫秒出来。调过的就是选定了的，下次还用它。
+    pub fn set_late(&mut self, ms: i64) {
+        if let Some(k) = self.current().map(|s| s.key.clone()) {
+            self.chosen = Some(k.clone());
+            self.late.insert(k, ms);
+            self.by_hand = true;
+            self.refresh();
+        }
+    }
+
+    /// 现在这条是文字，不是一张张图：能放大。
+    pub fn is_text(&self) -> bool {
+        self.track.as_ref().is_none_or(|(_, t)| {
+            let mut c = t.cues.iter();
+            !c.any(|c| matches!(c.body, Body::Bitmap(_)))
+        })
+    }
+
     /// 选中的这条还没读，给出读它的办法（在后台做）。
     pub fn job(&self) -> Option<impl FnOnce() -> (String, Result<Track, String>) + Send + use<>> {
         let s = self.current()?.clone();
@@ -387,7 +418,7 @@ impl Subs {
     /// 播放到 `seconds` 时该显示什么；和上次一样就是 `None`。`aspect` 是画面的宽高比。
     pub fn at(&mut self, seconds: f64, on: bool, aspect: f32) -> Option<Screen> {
         let start = self.extras.as_ref().map_or(0, |x| x.picture_start_us);
-        let t = (seconds * 1e6) as i64 + start;
+        let t = (seconds * 1e6) as i64 + start - self.late() * 1000;
         let cues: &[Cue] = match &self.track {
             Some((k, t)) if on && Some(k) == self.chosen.as_ref() => &t.cues,
             _ => &[],
@@ -397,7 +428,7 @@ impl Subs {
         if now == self.shown {
             return None;
         }
-        let screen = screen(now.iter().map(|&i| &cues[i]), aspect);
+        let screen = screen(now.iter().map(|&i| &cues[i]), aspect, self.size);
         self.shown = now;
         Some(screen)
     }
@@ -425,14 +456,14 @@ fn explain(e: specular_subs::Error) -> String {
     }
 }
 
-fn screen<'a>(cues: impl Iterator<Item = &'a Cue>, aspect: f32) -> Screen {
+fn screen<'a>(cues: impl Iterator<Item = &'a Cue>, aspect: f32, size: f32) -> Screen {
     let mut s = Screen::default();
     for c in cues {
         match &c.body {
             Body::Bitmap(b) => s.pictures.push(picture(b)),
             Body::Text(t) if t.is_empty() => {}
             Body::Text(t) => {
-                let v = caption(t, aspect);
+                let v = caption(t, aspect, size);
                 match (t.pos, t.align) {
                     (Some(_), _) | (None, 4..=6) => s.free.push(v),
                     (None, 7..=9) => s.top.push(v),
@@ -471,7 +502,7 @@ fn color(c: Option<[u8; 4]>, or: Color) -> Color {
     c.map_or(or, |[r, g, b, a]| Color::from_argb_u8(a.max(64), r, g, b))
 }
 
-fn caption(t: &TextCue, aspect: f32) -> Caption {
+fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
     let (white, black) = (
         Color::from_rgb_u8(255, 255, 255),
         Color::from_argb_u8(235, 0, 0, 0),
@@ -486,7 +517,7 @@ fn caption(t: &TextCue, aspect: f32) -> Caption {
     let style = |s: &Span| (s.colour, s.bold, s.italic);
     let mixed = spans().any(|s| Some(style(s)) != first.map(style));
     let scale = spans().map(|s| s.scale).fold(0.0, f32::max);
-    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let scale = if scale > 0.0 { scale } else { 1.0 } * size;
     // 混着几种样式的行不会自动换行，放不下就整段用同一种样式。
     let fits = t.lines.iter().all(|l| {
         let w: f32 = l.iter().flat_map(|s| s.text.chars()).map(em).sum();
@@ -608,14 +639,14 @@ mod tests {
     #[test]
     fn one_style_wraps_and_mixed_styles_keep_colours() {
         let plain = specular_subs::markup::parse("你好\n世界");
-        let c = caption(&plain, 16.0 / 9.0);
+        let c = caption(&plain, 16.0 / 9.0, 1.0);
         assert!(!c.mixed);
         assert_eq!(c.text, "你好\n世界");
         let two = specular_subs::markup::parse("<i>a</i> <font color=\"red\">b</font>");
-        assert!(caption(&two, 16.0 / 9.0).mixed);
+        assert!(caption(&two, 16.0 / 9.0, 1.0).mixed);
         // 太长：放弃逐段上色，好让它换行。
         let long = format!("<i>斜</i>{}", "很长".repeat(30));
-        assert!(!caption(&specular_subs::markup::parse(&long), 16.0 / 9.0).mixed);
+        assert!(!caption(&specular_subs::markup::parse(&long), 16.0 / 9.0, 1.0).mixed);
     }
 
     #[test]
@@ -630,7 +661,7 @@ mod tests {
             }
         };
         let order = |v: &[Cue]| {
-            screen(v.iter(), 1.8)
+            screen(v.iter(), 1.8, 1.0)
                 .bottom
                 .iter()
                 .map(|c| c.text.to_string())
@@ -651,6 +682,33 @@ mod tests {
     }
 
     #[test]
+    fn late_subtitles() {
+        let cue = Cue {
+            start_us: 2_000_000,
+            end_us: 3_000_000,
+            body: Body::Text(specular_subs::markup::parse("字")),
+        };
+        let mut s = Subs::new(Path::new("没有这个.mkv"), None, 0, 1.0);
+        s.sources = vec![file("片.srt")];
+        s.choose(0);
+        let key = s.chosen.clone().unwrap();
+        let track = Track {
+            cues: vec![cue],
+            ..Track::default()
+        };
+        s.loaded(key, track);
+        let seen = |s: &mut Subs, t: f64| {
+            s.refresh();
+            !s.at(t, true, 1.8).unwrap().bottom.is_empty()
+        };
+        assert!(seen(&mut s, 2.1) && !seen(&mut s, 3.1));
+        s.set_late(500);
+        assert!(!seen(&mut s, 2.4) && seen(&mut s, 3.4));
+        s.set_late(-500);
+        assert!(seen(&mut s, 1.6) && !seen(&mut s, 2.6));
+    }
+
+    #[test]
     fn an_unreadable_file_gives_way() {
         let dir = std::env::temp_dir().join(format!("ariadne-subs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -658,7 +716,7 @@ mod tests {
             std::fs::write(dir.join(f), "").unwrap();
         }
         let key = |f: &str| format!("file:{}", dir.join(f).display());
-        let mut s = Subs::new(&dir.join("片.mkv"), None);
+        let mut s = Subs::new(&dir.join("片.mkv"), None, 0, 1.0);
         assert_eq!(s.chosen, Some(key("片.chs.srt")));
         // 自动选的读不了：换下一条合适的，不再列出坏的。
         s.failed(key("片.chs.srt"));

@@ -31,11 +31,20 @@ pub struct Left {
     /// 亲自选过的字幕。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subtitle: Option<String>,
+    /// 字幕、声音调晚了多少毫秒，负的是早。
+    #[serde(skip_serializing_if = "is_zero")]
+    pub subtitle_late: i64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub voice_late: i64,
     /// 亲自选过的音轨。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<u64>,
     /// 上次放是什么时候（1970 年起的秒数），由 [`Memory::put`] 填。
     pub used: u64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 /// 一类文档怎么摆。
@@ -57,6 +66,8 @@ struct Saved {
     volume: f32,
     /// 字幕开着。
     subtitles: bool,
+    /// 字幕的字放大多少。
+    subtitle_size: f32,
     /// 音乐放完一首以后：0 停，1 整张循环，2 单曲循环，3 随便放。
     order: u8,
     /// 左边一栏、胶片条开着没有，按类别的名字。
@@ -70,6 +81,7 @@ impl Default for Saved {
         Saved {
             volume: 0.8,
             subtitles: true,
+            subtitle_size: 1.0,
             order: 0,
             rails: HashMap::new(),
             styles: HashMap::new(),
@@ -126,6 +138,14 @@ impl Memory {
 
     pub fn set_subtitles(&mut self, on: bool) {
         self.saved.subtitles = on;
+    }
+
+    pub fn subtitle_size(&self) -> f32 {
+        self.saved.subtitle_size.clamp(0.5, 3.0)
+    }
+
+    pub fn set_subtitle_size(&mut self, v: f32) {
+        self.saved.subtitle_size = v;
     }
 
     pub fn order(&self) -> u8 {

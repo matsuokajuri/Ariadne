@@ -3,14 +3,14 @@
 // 每一类内容有自己的工具（标题栏右边）和自己的版式；换文件、打开、全屏对谁都一样，位置不变。
 
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock } from "types.slint";
+import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
 import { Reader, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -451,6 +451,8 @@ export component AppWindow inherits Window {
                 label: "进度";
                 enabled: root.can-play;
                 value: root.progress;
+                from: Tune.from;
+                to: Tune.to;
                 hover-text: root.time-hover;
                 hovered(f) => { root.hover-time(f); }
                 dragged(f) => { root.scrub(f); }
@@ -487,7 +489,7 @@ export component AppWindow inherits Window {
                     alignment: center;
                     speed-of := SpeedButton { over: true; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
                 }
-                if root.voices.length > 1: VerticalLayout {
+                if root.voices.length > 0: VerticalLayout {
                     alignment: center;
                     IconButton { over: true; tip: "音轨"; keys: "A"; icon: Icons.voice; on: root.menu == 3; clicked => { root.open-menu(3, self.middle); } }
                 }
@@ -699,6 +701,8 @@ export component AppWindow inherits Window {
             Label { text: root.time-now; font-size: 12px; min-width: 32px; horizontal-alignment: right; }
             Slider {
                 horizontal-stretch: 1;
+                from: Tune.from;
+                to: Tune.to;
                 label: "进度";
                 enabled: root.can-play;
                 value: root.progress;
@@ -926,7 +930,7 @@ export component AppWindow inherits Window {
 
     if root.menu == 1: Menu {
         middle: root.menu-middle;
-        width: 172px;
+        width: 216px;
         height: speed-rows.preferred-height;
         y: root.above(self.height);
         speed-rows := VerticalLayout {
@@ -937,6 +941,15 @@ export component AppWindow inherits Window {
                 keys: s.note;
                 on: s.on;
                 clicked => { root.menu = 0; root.pick-speed(i); }
+            }
+            MenuLine { }
+            if root.desk == Desk.video: MenuRow { text: "上一帧"; keys: ","; clicked => { Tune.act("frame-back"); } }
+            if root.desk == Desk.video: MenuRow { text: "下一帧"; keys: "."; clicked => { Tune.act("frame-next"); } }
+            MenuRow {
+                text: Tune.from < 0 ? "反复放一段：定开头" : Tune.to < 0 ? "反复放一段：定结尾" : "不再反复";
+                keys: "B";
+                on: Tune.from >= 0;
+                clicked => { Tune.act("repeat"); }
             }
         }
     }
@@ -966,6 +979,22 @@ export component AppWindow inherits Window {
                 }
             }
             MenuLine { }
+            if root.subs-on: MenuStep {
+                text: "时间";
+                value: Tune.sub-time;
+                tip-less: "早 0.1 秒";
+                keys-less: "Z";
+                tip-more: "晚 0.1 秒";
+                keys-more: "X";
+                step(by) => { Tune.set("sub-time", by); }
+            }
+            if root.subs-on && Tune.sub-text: MenuStep {
+                text: "大小";
+                value: Tune.sub-size;
+                tip-less: "小一点";
+                tip-more: "大一点";
+                step(by) => { Tune.set("sub-size", by); }
+            }
             MenuRow { text: "选择字幕文件…"; clicked => { root.menu = 0; root.act("sub-file"); } }
         }
     }
@@ -986,6 +1015,14 @@ export component AppWindow inherits Window {
                     on: v.on;
                     clicked => { root.menu = 0; root.pick-voice(i); }
                 }
+            }
+            MenuLine { }
+            MenuStep {
+                text: "时间";
+                value: Tune.voice-time;
+                tip-less: "早 0.1 秒";
+                tip-more: "晚 0.1 秒";
+                step(by) => { Tune.set("voice-time", by); }
             }
         }
     }

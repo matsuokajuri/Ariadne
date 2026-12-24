@@ -28,6 +28,21 @@ export struct Choice {
     swatch: color,
 }
 
+// 播放时能微调的：字幕、声音早晚，字幕大小，反复放的一段
+export global Tune {
+    in property <string> sub-time;
+    in property <string> sub-size;
+    // 现在的字幕是文字，能放大
+    in property <bool> sub-text;
+    in property <string> voice-time;
+    // 占全长的几分之几；没有就是负的
+    in property <float> from: -1;
+    in property <float> to: -1;
+    // 往哪边走一步，0 是还原
+    callback set(string, int);
+    callback act(string);
+}
+
 // 一页（一块）摆在哪儿
 export struct Leaf {
     x: length,

@@ -36,7 +36,13 @@ pub enum Act {
     PlayPause,
     Slower,
     Faster,
+    /// 停住，往后（`true`）或往前走一帧。
+    Frame(bool),
+    /// 定下反复放的一段：头、尾、不再反复，三下一轮。
+    Repeat,
     Subtitles,
+    /// 字幕晚一点（`true`）或早一点出来。
+    SubtitleLate(bool),
     NextVoice,
     VolumeUp,
     VolumeDown,
@@ -116,6 +122,8 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
         '-' => Some(Act::ZoomOut),
         'c' => Some(Act::Rail),
         'l' => Some(Act::Panel),
+        '.' => Some(Act::Frame(true)),
+        ',' => Some(Act::Frame(false)),
         _ => None,
     };
     if same.is_some() {
@@ -212,7 +220,10 @@ fn playing(c: char) -> Option<Act> {
         'm' => Act::Mute,
         '[' => Act::Slower,
         ']' => Act::Faster,
+        'b' => Act::Repeat,
         'v' => Act::Subtitles,
+        'z' => Act::SubtitleLate(false),
+        'x' => Act::SubtitleLate(true),
         'a' => Act::NextVoice,
         _ => return None,
     })
@@ -273,7 +284,7 @@ mod tests {
         let keys = [K::F5, K::F11, K::Escape]
             .map(|k| char::from(k).to_string())
             .into_iter()
-            .chain(["f", "F", "0", "1", "+", "-", "i", "c", "l"].map(String::from));
+            .chain(["f", "F", "0", "1", "+", "-", "i", "c", "l", ",", "."].map(String::from));
         for key in keys {
             let first = super::key(Desk::Picture, false, &key, false, false, false);
             assert!(first.is_some(), "{key:?} 没有绑定");

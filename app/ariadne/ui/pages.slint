@@ -3,7 +3,7 @@
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
 import { SpeedButton, Volume } from "desks.slint";
-import { Lock } from "types.slint";
+import { Lock, Tune } from "types.slint";
 
 export struct Track {
     title: string,
@@ -306,6 +306,8 @@ export component Song inherits Rectangle {
                 width: root.desk-w;
                 Slider {
                     height: 24px;
+                    from: Tune.from;
+                    to: Tune.to;
                     label: "进度";
                     enabled: root.can-play;
                     value: root.progress;

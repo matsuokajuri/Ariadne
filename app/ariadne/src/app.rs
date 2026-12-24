@@ -44,7 +44,7 @@ use crate::subs::{self, Screen, Subs};
 use crate::tracks::{self, Named};
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
-use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lock, Lyric, Side, Track};
+use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lock, Lyric, Side, Track, Tune};
 
 use play::{choices, row};
 
@@ -205,6 +205,8 @@ pub struct App {
     speed: f64,
     subs: Option<Subs>,
     voices: Voices,
+    /// 声音比画面晚多少毫秒放，负的是早。
+    voice_late: i64,
     /// 片子的每一章从第几秒开始。
     marks: Vec<f64>,
     /// 曲目列表的每一行是 `files` 里的第几个。
@@ -304,6 +306,7 @@ impl App {
                 speed: 1.0,
                 subs: None,
                 voices: Voices::default(),
+                voice_late: 0,
                 marks: Vec::new(),
                 tracks: Vec::new(),
                 listed: Vec::new(),
@@ -936,7 +939,10 @@ impl App {
             Act::PlayPause => self.go_on(),
             Act::Slower => self.step_speed(false),
             Act::Faster => self.step_speed(true),
+            Act::Frame(forward) => self.step_frame(forward),
+            Act::Repeat => self.mark_span(),
             Act::Subtitles => self.toggle_subs(),
+            Act::SubtitleLate(late) => self.shift_subs(if late { 1 } else { -1 }),
             Act::NextVoice => self.next_voice(),
             Act::VolumeUp => self.set_volume(self.volume + VOLUME_STEP),
             Act::VolumeDown => self.set_volume(self.volume - VOLUME_STEP),
@@ -1011,6 +1017,9 @@ impl App {
             "strip" => self.act(Act::Rail),
             "ruler" => self.act(Act::Ruler),
             "sub-file" => self.ask_sub(),
+            "frame-back" => self.act(Act::Frame(false)),
+            "frame-next" => self.act(Act::Frame(true)),
+            "repeat" => self.act(Act::Repeat),
             "find" => self.toggle_find(),
             "restart" => self.restart(),
             "minimize" => self.ui().window().set_minimized(true),
