@@ -116,16 +116,21 @@ impl App {
     pub(super) fn take_pages(&mut self) {
         let mut said = None;
         let mut news = crate::words::News::default();
+        let mut cells = None;
+        let ui = self.ui();
         match (&mut self.reader, &mut self.grid) {
             (Some(r), _) => (said, news) = r.take(),
-            (_, Some(g)) => g.take(),
+            (_, Some(g)) => cells = g.take(&ui),
             _ => return,
+        }
+        if let Some(c) = cells {
+            self.put_cells(c);
         }
         if let Some(t) = said {
             self.toast(&t);
         }
         if let Some(text) = news.copied {
-            self.put(text);
+            self.put(text, "");
         }
         self.show_found();
         self.layout();

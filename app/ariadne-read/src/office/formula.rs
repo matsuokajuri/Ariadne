@@ -729,6 +729,33 @@ pub fn cells(text: &str, book: &Book) -> super::draw::Found {
     }
 }
 
+/// 公式里的 `HYPERLINK(…)` 指着哪；`text` 已经挪到了这一格。
+pub fn link(text: &str, book: &Book, tab: &Tab, r: u32, c: u32) -> Option<String> {
+    fn seek(e: &Expr) -> Option<&Expr> {
+        match e {
+            Expr::Call(name, args) if name.eq_ignore_ascii_case("HYPERLINK") => {
+                args.first()?.as_ref()
+            }
+            Expr::Call(_, args) => args.iter().flatten().find_map(seek),
+            Expr::Two(_, a, b) => seek(a).or_else(|| seek(b)),
+            _ => None,
+        }
+    }
+    if !text.to_ascii_uppercase().contains("HYPERLINK") {
+        return None;
+    }
+    let f = Formula {
+        expr: Some(seek(&parse(text)?)?.clone()),
+        text: String::new(),
+        home: (r, c),
+        array: false,
+    };
+    match evaluate(&f, book, tab, r, c)? {
+        Value::Text(t) => Some(t),
+        _ => None,
+    }
+}
+
 /// 条件成立没有。
 pub fn holds(f: &Formula, book: &Book, tab: &Tab, r: u32, c: u32) -> bool {
     match evaluate(f, book, tab, r, c) {

@@ -2,7 +2,6 @@
 //! 前台从正看着的地方往后，停在头一处。
 
 use std::collections::BTreeMap;
-use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 
@@ -160,11 +159,6 @@ impl<H: Hit> Finding<H> {
 
     pub fn on(&self, page: u32) -> &[H] {
         self.hits.get(&page).map_or(&[], Vec::as_slice)
-    }
-
-    #[expect(dead_code, reason = "表格的查找马上用到")]
-    pub fn among(&self, pages: Range<u32>) -> impl Iterator<Item = &H> {
-        self.hits.range(pages).flat_map(|(_, h)| h)
     }
 
     #[cfg(feature = "script")]
@@ -338,7 +332,7 @@ mod tests {
         }
         assert_eq!(f.now, Some((5, 0)));
         assert_eq!(f.said(), "11 / 400");
-        assert_eq!(f.among(3..5).count(), 4);
+        assert_eq!(f.on(3).len(), 2);
         assert!(Finding::<usize>::start("", Spot { page: 0, at: 0 }, 1, &wake, look).is_none());
     }
 }

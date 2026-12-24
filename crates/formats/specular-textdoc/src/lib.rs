@@ -195,6 +195,16 @@ impl TableFile {
             .collect()
     }
 
+    /// Up to `n` rows from `first` as they are written, not split into fields (very long ones
+    /// cut): enough to see quickly whether some text may be in them.
+    pub fn raw_rows(&self, first: u64, n: usize) -> Vec<String> {
+        self.table
+            .raw_rows((*self.data).as_ref(), first, n)
+            .into_iter()
+            .map(|r| self.decode.decode(r).into_owned())
+            .collect()
+    }
+
     /// The delimiter as the info panel shows it: the character, `⇥` for a tab.
     pub fn delimiter_symbol(&self) -> String {
         match self.table.delimiter {

@@ -33,6 +33,7 @@ component Pane inherits Rectangle {
         width: root.cursor.w + 2px;
         height: root.cursor.h + 2px;
         visible: root.cursor.shown;
+        background: Cells.hit ? #ff8a1f60 : transparent;
         border-width: 2px;
         border-color: P.accent;
     }
@@ -112,16 +113,22 @@ export component Table inherits Rectangle {
     if Cells.hold-h > 0px: Rectangle { x: root.left; y: root.body-y - 1px; width: root.width; height: 1px; background: Cells.moved-y ? #00000055 : #0000002e; }
     if Cells.hold-w > 0px: Rectangle { x: root.body-x - 1px; y: root.up; width: 1px; height: root.height; background: Cells.moved-x ? #00000055 : #0000002e; }
 
+    for m in Cells.found: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: #ffc62e70; }
+
     hand := TouchArea {
         x: root.left;
         y: root.up;
         width: parent.width - root.left;
         height: parent.height - root.up;
+        mouse-cursor: Cells.address != "" ? pointer : default;
         pointer-event(e) => {
-            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+            if (e.kind == PointerEventKind.down) {
                 root.touched();
-                Cells.press(self.mouse-x, self.mouse-y, e.modifiers.shift);
+                if (e.button == PointerEventButton.left) { Cells.press(self.mouse-x, self.mouse-y, e.modifiers.shift); }
+                if (e.button == PointerEventButton.right) { Cells.menu(self.mouse-x, self.mouse-y); }
             }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { Cells.release(self.mouse-x, self.mouse-y); }
+            if (e.kind == PointerEventKind.move && !self.pressed) { Cells.hover(self.mouse-x, self.mouse-y); }
         }
         moved => { Cells.stretch(self.mouse-x, self.mouse-y); }
         scroll-event(e) => {
@@ -129,6 +136,22 @@ export component Table inherits Rectangle {
             else { root.wheel(e.delta-x, e.delta-y, e.modifiers.control); }
             accept
         }
+    }
+
+    // 批注：贴在格子右边，放不下就放左边
+    if Cells.note != "": Rectangle {
+        property <length> right: Cells.note-by.x + Cells.note-by.w + 8px;
+        x: self.right + self.width + 16px < root.width ? self.right : max(root.left + 8px, Cells.note-by.x - self.width - 8px);
+        y: max(root.up + 4px, min(Cells.note-by.y, root.height - self.height - 20px));
+        width: min(300px, said.preferred-width + 24px);
+        height: min(root.height - root.up - 24px, said.preferred-height + 16px);
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        clip: true;
+        Rectangle { x: 0; width: 3px; background: #d63031; }
+        said := Text { x: 13px; y: 8px; width: parent.width - 24px; text: Cells.note; wrap: word-wrap; font-size: 12px; color: P.ink; }
     }
 
     Rectangle {

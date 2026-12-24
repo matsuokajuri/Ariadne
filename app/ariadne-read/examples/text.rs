@@ -3,7 +3,48 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use ariadne_read::Table;
 use specular_core::{CancelToken, Source};
+
+/// 表格：每张的内容，能点的格子、有批注的格子。
+fn print_table(path: &str, t: &dyn Table, brief: bool) {
+    let cancel = CancelToken::new();
+    let start = Instant::now();
+    let (mut bytes, mut links, mut notes) = (0, 0, 0);
+    for (i, p) in t.tabs().iter().enumerate() {
+        let (rows, columns) = p.used;
+        if rows == 0 || columns == 0 {
+            continue;
+        }
+        let text = t.text(i, [0, 0, rows - 1, columns - 1], &cancel);
+        let text = text.unwrap_or_else(|| "（太多了）".into());
+        bytes += text.len();
+        if !brief {
+            println!("## {}（{rows} × {columns}）\n{text}", p.name);
+        }
+        for r in 0..rows.min(20_000) {
+            for c in 0..columns.min(200) {
+                if let Some(j) = t.jump(i, (r, c), (-1.0, -1.0)) {
+                    links += 1;
+                    if !brief {
+                        println!("→ {} {j:?}", t.spot(i, r, c).name);
+                    }
+                }
+                if let Some(n) = t.note(i, (r, c)) {
+                    notes += 1;
+                    if !brief {
+                        println!("批注 {}：{n}", t.spot(i, r, c).name);
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "== {path}：{} 张表，{bytes} 字节，{links} 个链接，{notes} 条批注；{} 毫秒",
+        t.tabs().len(),
+        start.elapsed().as_millis()
+    );
+}
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -23,6 +64,10 @@ fn main() {
                 continue;
             }
         };
+        if let Some(t) = ariadne_read::table(&s) {
+            print_table(&path, &*t, brief);
+            continue;
+        }
         let start = Instant::now();
         let (mut chars, mut links, mut none, mut bad) = (0, 0, 0, 0);
         for n in 0..s.page_count() {

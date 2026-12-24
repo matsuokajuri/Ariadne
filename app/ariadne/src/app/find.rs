@@ -1,9 +1,10 @@
 //! 正文里选字、复制、查找、点链接；表格的复制和查找也从这里走。
 
+use ariadne_read::Jump;
 use ariadne_read::words::{LinkTarget, PageLink, safe};
 
 use super::*;
-use crate::{Find, frame};
+use crate::{Cells, Find, frame};
 
 /// 双击以后再点一下是选整段；书上点了字，也等这么久，看是翻页还是要选词。
 const TWICE: Duration = Duration::from_millis(500);
@@ -116,12 +117,16 @@ impl App {
         let Some(l) = self.link_at(at) else {
             return false;
         };
-        // 习惯双击的人，也只算点了一次。
-        let again = self.followed.replace(Instant::now());
-        if again.is_none_or(|t| t.elapsed() > TWICE) {
+        if self.first_click() {
             self.follow(&l.to);
         }
         true
+    }
+
+    /// 习惯双击的人，也只算点了一次链接。
+    fn first_click(&mut self) -> bool {
+        let again = self.followed.replace(Instant::now());
+        again.is_none_or(|t| t.elapsed() > TWICE)
     }
 
     fn follow(&mut self, to: &LinkTarget) {
@@ -137,22 +142,99 @@ impl App {
                 self.toast_with(&format!("第 {} 页", n + 1), "回去");
                 self.offer_back.set(true);
             }
-            LinkTarget::Web(a) => match safe(a) {
-                Some(a) if self.silent => println!("打开网址：{a}"),
-                Some(a) if frame::browse(a) => self.toast("交给浏览器打开了"),
-                Some(_) => self.toast("系统没能打开这个网址"),
-                None => self.toast(&format!("Ariadne 只打开网址和邮箱，不打开：{a}")),
-            },
+            LinkTarget::Web(a) => self.browse(a),
+        }
+    }
+
+    fn browse(&self, to: &str) {
+        match safe(to) {
+            Some(a) if self.silent => println!("打开网址：{a}"),
+            Some(a) if frame::browse(a) => self.toast("交给浏览器打开了"),
+            Some(_) => self.toast("系统没能打开这个网址"),
+            None => self.toast(&format!("Ariadne 只打开网址和邮箱，不打开：{to}")),
         }
     }
 
     pub(super) fn go_back(&mut self) {
+        let ui = self.ui();
+        if let Some(g) = &mut self.grid {
+            if !g.go_back(&ui) {
+                return self.toast("没有要回去的地方");
+            }
+            return g.layout(&ui);
+        }
         let Some(r) = &mut self.reader else { return };
         if r.go_back() {
             self.layout();
         } else {
             self.toast("没有要回去的地方");
         }
+    }
+
+    // --- 表格里的链接 ---
+
+    pub fn press_cell(&mut self, at: (f32, f32), more: bool) {
+        self.pressed = at;
+        self.more = more;
+        self.on_table(|g, ui| g.press(ui, at.0, at.1, more));
+    }
+
+    /// 松开了：没有拖着选，就是点了一下。
+    pub fn release_cell(&mut self, at: (f32, f32)) {
+        let from = self.pressed;
+        if self.more || (from.0 - at.0).hypot(from.1 - at.1) >= CLICK {
+            return;
+        }
+        let ui = self.ui();
+        let to = self.grid.as_ref().and_then(|g| g.jump(&ui, at.0, at.1));
+        let Some(to) = to.filter(|_| self.first_click()) else {
+            return;
+        };
+        match to {
+            Jump::Web(a) => self.browse(&a),
+            Jump::Cells(tab, area) => {
+                self.on_table(|g, ui| g.go(ui, tab, area));
+                let Some(g) = &self.grid else { return };
+                let to = g.called(tab, area);
+                self.toast_with(&format!("跳到 {to}"), "回去");
+                self.offer_back.set(true);
+            }
+        }
+    }
+
+    pub fn hover_cell(&mut self, at: (f32, f32)) {
+        let ui = self.ui();
+        let Some(g) = &mut self.grid else { return };
+        let to = match g.hover(&ui, at.0, at.1) {
+            Some(Jump::Web(a)) => a.to_string(),
+            Some(Jump::Cells(tab, area)) => format!("跳到 {}", g.called(tab, area)),
+            None => String::new(),
+        };
+        let c = ui.global::<Cells>();
+        if c.get_address() != to {
+            c.set_address(to.into());
+        }
+    }
+
+    pub fn cell_menu(&mut self, at: (f32, f32)) {
+        let ui = self.ui();
+        self.on_table(|g, ui| {
+            if !g.holds(ui, at.0, at.1) {
+                g.press(ui, at.0, at.1, false);
+            }
+        });
+        let Some(g) = &self.grid else { return };
+        let web = match g.jump(&ui, at.0, at.1) {
+            Some(Jump::Web(a)) => a.to_string(),
+            Some(Jump::Cells(..)) => String::new(),
+            // 没标成链接的，整格就是一个网址也能打开。
+            None => safe(g.content().trim()).unwrap_or_default().to_owned(),
+        };
+        let c = ui.global::<Cells>();
+        let f = ui.global::<Find>();
+        f.set_menu_link(web.into());
+        f.set_menu_chosen(!c.get_chart());
+        ui.invoke_page_menu(at.0 + c.get_gutter(), at.1 + c.get_strip());
     }
 
     // --- 右键菜单 ---
@@ -176,10 +258,10 @@ impl App {
             "copy" => self.act(Act::Copy),
             "all" => self.act(Act::All),
             "find" => self.act(Act::Find),
-            "link" => self.follow(&LinkTarget::Web(link.as_str().into())),
+            "link" => self.browse(&link),
             "copy-link" => {
                 let a = link.as_str();
-                self.put(a.strip_prefix("mailto:").unwrap_or(a).to_owned());
+                self.put(a.strip_prefix("mailto:").unwrap_or(a).to_owned(), "");
             }
             _ => {}
         }
@@ -188,6 +270,12 @@ impl App {
     // --- 复制 ---
 
     pub(super) fn copy(&mut self) {
+        if let Some(g) = &mut self.grid {
+            if !g.copy() {
+                self.toast("图表里没有格子可以复制");
+            }
+            return;
+        }
         if let Some(r) = &mut self.reader
             && !r.words.copy()
         {
@@ -196,6 +284,11 @@ impl App {
     }
 
     pub(super) fn choose_all(&mut self) {
+        if self.grid.is_some() {
+            return self.on_table(|g, _| {
+                g.choose_all();
+            });
+        }
         if let Some(r) = &mut self.reader {
             let n = r.strip.count();
             r.words.choose_all(n);
@@ -203,20 +296,33 @@ impl App {
         }
     }
 
-    /// 放进剪贴板。
-    pub(super) fn put(&mut self, text: String) {
-        if text.is_empty() {
+    /// 表格里选中的取齐了。
+    pub(super) fn put_cells(&mut self, c: crate::cells::Copied) {
+        match c.text {
+            Some(t) => self.put(t, &c.size),
+            None => self.toast("选中的超过 64 MB，太多了，少选一些再复制"),
+        }
+    }
+
+    /// 放进剪贴板；`size` 是表格的几行几列。
+    pub(super) fn put(&mut self, text: String, size: &str) {
+        if text.trim().is_empty() {
             return self.toast("选中的地方没有字");
         }
         let n = text.chars().filter(|c| !c.is_whitespace()).count();
         // 自动检查时不动用户的剪贴板。
         if self.silent {
-            println!("复制：{text}");
+            let some: String = text.chars().take(300).collect();
+            println!("复制 {} 字节：{some}", text.len());
         } else if let Err(e) = arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
             eprintln!("剪贴板：{e}");
             return self.toast("别的程序正占着剪贴板，再按一次试试");
         }
-        self.toast(&format!("复制了 {n} 个字"));
+        self.toast(&if size.is_empty() {
+            format!("复制了 {n} 个字")
+        } else {
+            format!("复制了 {size}")
+        });
     }
 
     // --- 查找 ---
@@ -234,14 +340,14 @@ impl App {
         if self.show.is_some() {
             return;
         }
-        let Some(r) = self.reader.as_ref().filter(|_| self.desk() != Desk::Font) else {
+        let r = self.reader.as_ref().filter(|_| self.desk() != Desk::Font);
+        if r.is_none() && self.grid.is_none() {
             return self.toast("文档和表格里才能查找");
-        };
+        }
         let f = ui.global::<Find>();
         // 选中了几个字再按查找，就是要找它。
         let picked = r
-            .words
-            .picked()
+            .and_then(|r| r.words.picked())
             .filter(|t| t.chars().count() <= SHORT && !t.contains('\n'));
         if let Some(t) = picked {
             f.set_text(t.into());
@@ -256,6 +362,8 @@ impl App {
         if let Some(r) = &mut self.reader {
             let (page, pages) = (r.page(), r.strip.count());
             r.words.find(text, page, pages);
+        } else if let Some(g) = &mut self.grid {
+            g.find(text);
         }
         self.show_found();
         self.layout();
@@ -265,12 +373,18 @@ impl App {
         if !self.ui().global::<Find>().get_open() {
             return self.open_find();
         }
-        let Some(r) = &mut self.reader else { return };
-        r.stop();
-        let Some((page, area, round)) = r.words.step(forward) else {
-            return;
+        let round = if let Some(r) = &mut self.reader {
+            r.stop();
+            r.words.step(forward).map(|(page, area, round)| {
+                r.strip.reveal(page, area);
+                round
+            })
+        } else {
+            let ui = self.ui();
+            let g = self.grid.as_mut();
+            g.and_then(|g| g.find_step(&ui, forward))
         };
-        r.strip.reveal(page, area);
+        let Some(round) = round else { return };
         self.show_found();
         self.layout();
         if round {
@@ -288,16 +402,21 @@ impl App {
         ui.invoke_back_to_keys();
         if let Some(r) = &mut self.reader {
             r.words.stop_finding();
+        } else if let Some(g) = &mut self.grid {
+            g.stop_finding();
         }
         self.layout();
     }
 
     /// 查找框里的那行小字。
     pub(super) fn show_found(&self) {
-        let Some(r) = &self.reader else { return };
+        let (said, found) = match (&self.reader, &self.grid) {
+            (Some(r), _) => r.words.said(),
+            (_, Some(g)) => g.said(),
+            _ => return,
+        };
         let ui = self.ui();
         let f = ui.global::<Find>();
-        let (said, found) = r.words.said();
         f.set_count(said.into());
         f.set_found(found);
     }

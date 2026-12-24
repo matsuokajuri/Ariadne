@@ -11,9 +11,10 @@ use specular_textdoc::{Bytes, TableFile};
 use super::grid::{
     Across, Book, Cell, Column, Down, Edge, Face, Fill, Grid, Phrase, Row, Style, Tab, Value, cuts,
 };
-use super::table::{Lines, Plan, Spot, Table, Tally, name, paint};
+use super::table::{Hits, Lines, Plan, Rows, Spot, Table, Tally, matches, name, paint, shown};
 use crate::page::{Pages, Sheet, session};
 use crate::pixels::Rgba;
+use crate::words::Needle;
 
 /// 格子不超过这么多的，整个读进来，长文字可以换行；再大的按页读。
 const SMALL: u64 = 300_000;
@@ -421,8 +422,8 @@ impl Table for Long {
         Spot {
             name: name(row, column),
             text: text.cloned().unwrap_or_default(),
-            formula: None,
             area: [row, column, row, column],
+            ..Spot::default()
         }
     }
 
@@ -443,6 +444,67 @@ impl Table for Long {
             at += n;
         }
         out
+    }
+
+    fn text(&self, tab: usize, [r0, c0, r1, c1]: [u64; 4], cancel: &CancelToken) -> Option<String> {
+        const STEP: u64 = 2000;
+        let p = self.plan.get(tab)?;
+        let mut out = Rows::new(r0 != r1 || c0 != c1);
+        let end = (r1 + 1).min(p.used.0.max(r0 + 1));
+        let c1 = c1.min(p.used.1.saturating_sub(1).max(c0));
+        let columns: Vec<usize> = shown(&p.columns, c0, c1).map(|c| c as usize).collect();
+        let mut at = r0;
+        while at < end {
+            if cancel.is_cancelled() || out.full() {
+                return None;
+            }
+            let n = STEP.min(end - at);
+            let mut read = self.file.rows(self.skip + at, n as usize);
+            read.resize_with(n as usize, Vec::new);
+            for r in &read {
+                out.row(columns.iter().map(|c| r.get(*c).map_or("", String::as_str)));
+            }
+            at += n;
+        }
+        out.done()
+    }
+
+    fn find(
+        &self,
+        _: usize,
+        rows: Range<u64>,
+        what: &Needle,
+        cancel: &CancelToken,
+    ) -> Option<Hits> {
+        const STEP: u64 = 500;
+        let (mut hits, mut letters) = (Vec::new(), false);
+        let mut at = rows.start;
+        while at < rows.end {
+            if cancel.is_cancelled() {
+                return None;
+            }
+            let n = STEP.min(rows.end - at);
+            // 整行先看一眼，有可能的才拆成格子。
+            let raw = self.file.raw_rows(self.skip + at, n as usize);
+            letters |= raw.iter().any(|r| !r.trim().is_empty());
+            let maybe = |r: &String| {
+                let r = r.replace("\"\"", "\"");
+                what.within(&r) || what.within(&r.replace(',', ""))
+            };
+            if raw.iter().any(maybe) {
+                for (i, r) in self
+                    .file
+                    .rows(self.skip + at, n as usize)
+                    .iter()
+                    .enumerate()
+                {
+                    let on = r.iter().enumerate().filter(|(_, f)| matches(what, f));
+                    hits.extend(on.map(|(c, _)| (at + i as u64, c as u64)));
+                }
+            }
+            at += n;
+        }
+        Some((hits, letters))
     }
 }
 

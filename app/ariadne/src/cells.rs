@@ -5,13 +5,15 @@ use std::rc::Rc;
 use std::sync::{Arc, mpsc};
 use std::time::Instant;
 
-use ariadne_read::{Lines, Plan, Table, Tally};
+use ariadne_read::words::Needle;
+use ariadne_read::{Jump, Lines, Plan, Table, Tally};
 use slint::{ComponentHandle, Image, ModelRc, SharedPixelBuffer, VecModel};
 use specular_anim::Waker;
 use specular_core::CancelToken;
 
 use crate::glide::Glide;
 use crate::press::Press;
+use crate::seek::{self, Finding, Spot};
 use crate::slots::{Slots, sync};
 use crate::{AppWindow, Cells, Head, Leaf, Side};
 
@@ -20,6 +22,12 @@ const TILE: (u32, u32) = (640, 320);
 const PER_PT: f64 = 96.0 / 72.0;
 pub const LEAST: f32 = 0.25;
 pub const MOST: f32 = 6.0;
+/// 查找时几行算一段。
+const PART: u64 = 4000;
+/// 列号不会比这大；一格排在一张表的第几个，就是行号乘它加列号。
+const WIDE: usize = 1 << 15;
+/// 找到的格子要避开右上角的查找框，它这么大（逻辑像素）。
+const FIND_BAR: (f64, f64) = (400.0, 56.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Tile {
@@ -51,6 +59,35 @@ struct Stand {
     from: (u64, u64),
 }
 
+/// 找到的一格。
+#[derive(Clone, Copy)]
+struct Found {
+    row: u64,
+    column: u64,
+}
+
+impl seek::Hit for Found {
+    fn at(&self) -> usize {
+        order(self.row, self.column)
+    }
+}
+
+fn order(row: u64, column: u64) -> usize {
+    (row as usize).saturating_mul(WIDE) + column as usize
+}
+
+/// 后台取齐了的、要复制的字。
+pub struct Copied {
+    /// 太多了放不下的是 `None`。
+    pub text: Option<String>,
+    /// 几行几列；只有一格的是空的。
+    pub size: String,
+}
+
+/// 露出整张里的哪一段：起点和长度，先横着后竖着。
+type Pane = ((f64, f64), (f64, f64));
+type Panes = [Pane; 4];
+
 pub struct Grid {
     table: Arc<dyn Table>,
     pub tab: usize,
@@ -70,6 +107,17 @@ pub struct Grid {
     cursors: Rc<VecModel<Leaf>>,
     glide: Glide,
     ready: bool,
+    finding: Option<Finding<Found>>,
+    /// 查找分成的段里，每张表从第几段起；末尾是一共几段。
+    starts: Arc<[u32]>,
+    found: Rc<VecModel<Leaf>>,
+    /// 点链接以前在哪张表的哪儿。
+    trail: Vec<(usize, Stand)>,
+    copying: CancelToken,
+    copied: (mpsc::Sender<Copied>, mpsc::Receiver<Copied>),
+    /// 鼠标停在哪格有批注的上面。
+    over: Option<(u64, u64)>,
+    wake: Waker,
 }
 
 /// 此刻各块的大小，物理像素。
@@ -91,14 +139,23 @@ impl Grid {
     pub fn new(ui: &AppWindow, table: Arc<dyn Table>, wake: Waker) -> Grid {
         let (tx, rx) = mpsc::channel();
         let t = Arc::clone(&table);
+        let ring = Arc::clone(&wake);
         let press = Press::new("ariadne-table", 3, move |k, cancel| {
             let got = work(&*t, k, cancel);
             if !cancel.is_cancelled() {
                 let _ = tx.send(got);
-                wake();
+                ring();
             }
         });
         let n = table.tabs().len();
+        let mut parts = 0u32;
+        let starts = std::iter::once(0)
+            .chain(table.tabs().iter().map(|p| {
+                let n = if p.chart.is_some() { 0 } else { p.used.0 };
+                parts = parts.saturating_add(u32::try_from(n.div_ceil(PART)).unwrap_or(u32::MAX));
+                parts
+            }))
+            .collect();
         let g = Grid {
             tab: 0,
             zoom: 1.0,
@@ -116,6 +173,14 @@ impl Grid {
             cursors: Rc::default(),
             glide: Glide::default(),
             ready: false,
+            finding: None,
+            starts,
+            found: Rc::default(),
+            trail: Vec::new(),
+            copying: CancelToken::new(),
+            copied: mpsc::channel(),
+            over: None,
+            wake,
             table,
         };
         let c = ui.global::<Cells>();
@@ -132,6 +197,8 @@ impl Grid {
         c.set_rows(ModelRc::from(Rc::clone(&g.rows)));
         c.set_areas(ModelRc::from(Rc::clone(&g.areas)));
         c.set_cursors(ModelRc::from(Rc::clone(&g.cursors)));
+        c.set_found(ModelRc::from(Rc::clone(&g.found)));
+        c.set_address(slint::SharedString::default());
         c.set_tall(false);
         // 只有一张就不用标签。
         let names = g.table.tabs().iter().map(|p| p.name.as_str().into());
@@ -217,7 +284,11 @@ impl Grid {
         *off = (off.0.clamp(0.0, lim.0), off.1.clamp(0.0, lim.1));
     }
 
-    pub fn take(&mut self) {
+    /// 收下后台交回来的；要复制的字取齐了就给出去。
+    pub fn take(&mut self, ui: &AppWindow) -> Option<Copied> {
+        if self.finding.as_mut().is_some_and(Finding::take) {
+            self.land(ui);
+        }
         while let Ok(g) = self.rx.try_recv() {
             self.version += 1;
             match g {
@@ -228,6 +299,7 @@ impl Grid {
                 Got::Tally(tab, area, t) => self.tally = Some((tab, area, t)),
             }
         }
+        self.copied.1.try_iter().last()
     }
 
     /// 摆好四块，把还缺的交给后台。
@@ -346,7 +418,72 @@ impl Grid {
         [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)]
     }
 
-    fn tell(&self, ui: &AppWindow, r: &Room, panes: [((f64, f64), (f64, f64)); 4]) {
+    /// 这片格子在四块里各露出哪一截，从表格的左上角量（逻辑像素）。
+    fn seen(&self, r: &Room, panes: &Panes, area: [u64; 4]) -> Vec<Leaf> {
+        let p = self.plan();
+        let clip = |lines: &Lines, from: u64, to: u64, (at, long): (f64, f64), start: f64| {
+            let a = ((lines.at(from) * r.k).round() - at).clamp(0.0, long);
+            let b = ((lines.at(to + 1) * r.k).round() - at).clamp(0.0, long);
+            (((start + a) / r.unit) as f32, ((b - a) / r.unit) as f32)
+        };
+        let one = |(i, (x, y)): (usize, &Pane)| {
+            // 头两块在右边，第一、第三块在下边。
+            let left = r.edge.0 + if i < 2 { r.hold.0 } else { 0.0 };
+            let top = r.edge.1 + if i % 2 == 0 { r.hold.1 } else { 0.0 };
+            let (x, w) = clip(&p.columns, area[1], area[3], *x, left);
+            let (y, h) = clip(&p.rows, area[0], area[2], *y, top);
+            (w > 0.0 && h > 0.0).then_some(Leaf {
+                x,
+                y,
+                w,
+                h,
+                shown: true,
+            })
+        };
+        panes.iter().enumerate().filter_map(one).collect()
+    }
+
+    /// 光标正停在找到的那一处。
+    fn on_hit(&self) -> bool {
+        let stop = self.finding.as_ref().and_then(Finding::stop);
+        stop.is_some_and(|(n, c)| {
+            let a = self.table.area(self.tab, c.row, c.column);
+            self.part(self.tab, c.row) == n && self.stands[self.tab].cursor == (a[0], a[1])
+        })
+    }
+
+    /// 露着的几格里，找到的在哪儿；光标停着的那处另画，不算。
+    fn marks(&self, r: &Room, panes: &Panes) -> Vec<Leaf> {
+        let Some(f) = self
+            .finding
+            .as_ref()
+            .filter(|_| self.plan().chart.is_none())
+        else {
+            return Vec::new();
+        };
+        let p = self.plan();
+        let stop = f.stop().filter(|_| self.on_hit());
+        let stop = stop.map(|(n, c)| (n, seek::Hit::at(c)));
+        let mut cells = std::collections::BTreeSet::new();
+        // 冻结的和没冻结的行各看一遍；左右两块一起算。
+        for y in [panes[0].1, panes[1].1] {
+            if y.1 <= 0.0 {
+                continue;
+            }
+            let (a, b) = (p.rows.find(y.0 / r.k), p.rows.find((y.0 + y.1) / r.k));
+            for n in self.part(self.tab, a)..=self.part(self.tab, b) {
+                for c in f.on(n) {
+                    if (a..=b).contains(&c.row) && stop != Some((n, seek::Hit::at(c))) {
+                        cells.insert(self.table.area(self.tab, c.row, c.column));
+                    }
+                }
+            }
+        }
+        let seen = cells.into_iter().flat_map(|a| self.seen(r, panes, a));
+        seen.collect()
+    }
+
+    fn tell(&self, ui: &AppWindow, r: &Room, panes: Panes) {
         let c = ui.global::<Cells>();
         let p = self.plan();
         let px = |v: f64| (v / r.unit) as f32;
@@ -428,6 +565,17 @@ impl Grid {
                 .collect::<Vec<_>>()
         };
         let cells = p.chart.is_none();
+        sync(&self.found, self.marks(r, &panes));
+        c.set_hit(self.on_hit());
+        // 批注：鼠标指着的那格，不然是选中的那格。
+        let noted = self.over.unwrap_or((spot.area[0], spot.area[1]));
+        let note = self.table.note(self.tab, noted).filter(|_| cells);
+        let by = note.and_then(|_| {
+            let area = self.table.area(self.tab, noted.0, noted.1);
+            self.seen(r, &panes, area).into_iter().next()
+        });
+        c.set_note(note.filter(|_| by.is_some()).unwrap_or_default().into());
+        c.set_note_by(by.unwrap_or_default());
         sync(&self.areas, boxes(area, cells && many));
         sync(&self.cursors, boxes(spot.area, cells));
         c.set_spot(
@@ -552,7 +700,7 @@ impl Grid {
 
     fn choose(&mut self, at: (u64, u64), more: bool) {
         // 点在合并的格子里，就是它的左上角。
-        let a = self.table.spot(self.tab, at.0, at.1).area;
+        let a = self.table.area(self.tab, at.0, at.1);
         let s = self.here();
         s.cursor = if more { at } else { (a[0], a[1]) };
         if !more {
@@ -596,7 +744,7 @@ impl Grid {
         let a = if more {
             [s.cursor.0, s.cursor.1, s.cursor.0, s.cursor.1]
         } else {
-            self.table.spot(self.tab, s.cursor.0, s.cursor.1).area
+            self.table.area(self.tab, s.cursor.0, s.cursor.1)
         };
         let p = self.plan();
         let walk = |lines: &Lines, low: u64, high: u64, d: i8| {
@@ -629,7 +777,7 @@ impl Grid {
         self.glide.stop();
         let r = self.room(ui);
         let s = self.stands[self.tab];
-        let a = self.table.spot(self.tab, s.cursor.0, s.cursor.1).area;
+        let a = self.table.area(self.tab, s.cursor.0, s.cursor.1);
         let p = self.plan();
         let side =
             |lines: &Lines, frozen: u64, from: u64, to: u64, off: f64, hold: f64, body: f64| {
@@ -716,29 +864,236 @@ impl Grid {
     pub fn pick_tab(&mut self, ui: &AppWindow, i: usize) {
         if i < self.table.tabs().len() {
             self.tab = i;
+            self.over = None;
             self.glide.stop();
             self.shown = 0;
             ui.global::<Side>().set_tab_at(i as i32);
         }
     }
 
+    // --- 链接 ---
+
+    /// 指着的地方点下去去哪儿。
+    pub fn jump(&self, ui: &AppWindow, x: f32, y: f32) -> Option<Jump> {
+        let r = self.room(ui);
+        let side = |v: f32, hold: f64, off: f64| {
+            let v = f64::from(v) * r.unit;
+            (if v < hold { v } else { v + off }) / r.k
+        };
+        let at = (side(x, r.hold.0, r.off.0), side(y, r.hold.1, r.off.1));
+        let (row, column) = self.under(ui, x, y);
+        let a = self.table.area(self.tab, row, column);
+        self.table.jump(self.tab, (a[0], a[1]), at)
+    }
+
+    /// 跳到自己里面的几格，记着从哪儿来的。
+    pub fn go(&mut self, ui: &AppWindow, tab: usize, area: [u64; 4]) {
+        self.trail.push((self.tab, self.stands[self.tab]));
+        if tab != self.tab {
+            self.pick_tab(ui, tab);
+        }
+        let s = self.here();
+        (s.from, s.cursor) = ((area[2], area[3]), (area[0], area[1]));
+        self.reveal(ui);
+    }
+
+    pub fn go_back(&mut self, ui: &AppWindow) -> bool {
+        let Some((tab, stand)) = self.trail.pop() else {
+            return false;
+        };
+        self.pick_tab(ui, tab);
+        *self.here() = stand;
+        true
+    }
+
+    /// 鼠标停在哪儿：返回点下去去哪儿。
+    pub fn hover(&mut self, ui: &AppWindow, x: f32, y: f32) -> Option<Jump> {
+        let (row, column) = self.under(ui, x, y);
+        let a = self.table.area(self.tab, row, column);
+        let cell = (a[0], a[1]);
+        let over = self.table.note(self.tab, cell).map(|_| cell);
+        if over != self.over {
+            self.over = over;
+            self.layout(ui);
+        }
+        self.jump(ui, x, y)
+    }
+
+    /// 哪张表的哪一格，说给人听。
+    pub fn called(&self, tab: usize, area: [u64; 4]) -> String {
+        let cell = self.table.spot(tab, area[0], area[1]).name;
+        match self.table.tabs() {
+            [_] => cell,
+            tabs => format!("「{}」的 {cell}", tabs.get(tab).map_or("", |p| &p.name)),
+        }
+    }
+
+    /// 指着的格子在不在选中的一片里。
+    pub fn holds(&self, ui: &AppWindow, x: f32, y: f32) -> bool {
+        let (row, column) = self.under(ui, x, y);
+        let a = self.area();
+        (a[0]..=a[2]).contains(&row) && (a[1]..=a[3]).contains(&column)
+    }
+
+    /// 光标那格写着什么。
+    pub fn content(&self) -> String {
+        let s = self.stands[self.tab];
+        self.table.spot(self.tab, s.cursor.0, s.cursor.1).text
+    }
+
+    // --- 复制 ---
+
+    /// 整张表里写了东西的都选上；图表没有格子可选，返回 `false`。
+    pub fn choose_all(&mut self) -> bool {
+        let p = self.plan();
+        if p.chart.is_some() {
+            return false;
+        }
+        let end = (p.used.0.saturating_sub(1), p.used.1.saturating_sub(1));
+        let s = self.here();
+        (s.from, s.cursor) = (end, (0, 0));
+        true
+    }
+
+    /// 选中的格子在后台取成文字；图表没有格子，返回 `false`。
+    pub fn copy(&mut self) -> bool {
+        if self.plan().chart.is_some() {
+            return false;
+        }
+        let (tab, area) = (self.tab, self.area());
+        self.copying.cancel();
+        self.copying = CancelToken::new();
+        let (table, cancel) = (Arc::clone(&self.table), self.copying.clone());
+        let (tx, wake) = (self.copied.0.clone(), Arc::clone(&self.wake));
+        let many = area[0] != area[2] || area[1] != area[3];
+        let size = if many {
+            format!(
+                "{} 行 × {} 列",
+                area[2] - area[0] + 1,
+                area[3] - area[1] + 1
+            )
+        } else {
+            String::new()
+        };
+        specular_thread::spawn("ariadne-copy", move || {
+            let text = table.text(tab, area, &cancel);
+            if !cancel.is_cancelled() {
+                let _ = tx.send(Copied { text, size });
+                wake();
+            }
+        });
+        true
+    }
+
+    // --- 查找 ---
+
+    /// 这一行在查找的第几段。
+    fn part(&self, tab: usize, row: u64) -> u32 {
+        let (a, b) = (self.starts[tab], self.starts[tab + 1]);
+        a + ((row / PART) as u32).min((b - a).saturating_sub(1))
+    }
+
+    /// 换了要找的字：整个文件一起找，从光标那格往后停。
+    pub fn find(&mut self, text: &str) {
+        if self.finding.as_ref().is_some_and(|f| f.text == text) {
+            return;
+        }
+        let (row, column) = self.stands[self.tab].cursor;
+        let from = match self.finding.take() {
+            Some(f) => f.resume(),
+            None => Spot {
+                page: self.part(self.tab, row),
+                at: order(row, column),
+            },
+        };
+        let (table, starts) = (Arc::clone(&self.table), Arc::clone(&self.starts));
+        let seek = move |part: u32, what: &Needle, cancel: &CancelToken| {
+            let tab = starts.partition_point(|s| *s <= part) - 1;
+            let row = u64::from(part - starts[tab]) * PART;
+            let (hits, letters) = table.find(tab, row..row + PART, what, cancel)?;
+            let hits = hits.into_iter();
+            let hits = hits.map(|(row, column)| Found { row, column });
+            Some((hits.collect(), letters))
+        };
+        let parts = self.starts.last().copied().unwrap_or(0);
+        self.finding = Finding::start(text, from, parts, &self.wake, seek);
+    }
+
+    pub fn stop_finding(&mut self) {
+        self.finding = None;
+    }
+
+    /// 去下一处、上一处；返回是不是绕过了头。
+    pub fn find_step(&mut self, ui: &AppWindow, forward: bool) -> Option<bool> {
+        let round = self.finding.as_mut()?.step(forward)?;
+        self.land(ui);
+        Some(round)
+    }
+
+    pub fn said(&self) -> (String, bool) {
+        self.finding
+            .as_ref()
+            .map_or_else(Default::default, |f| (f.said(), f.now().is_some()))
+    }
+
+    /// 光标放到停着的那一处，露出来，不让查找框压着。
+    fn land(&mut self, ui: &AppWindow) {
+        let Some((part, c)) = self.finding.as_ref().and_then(Finding::stop) else {
+            return;
+        };
+        let c = *c;
+        let tab = self.starts.partition_point(|s| *s <= part) - 1;
+        if tab != self.tab {
+            self.pick_tab(ui, tab);
+        }
+        self.choose((c.row, c.column), false);
+        let old = self.here().off.1;
+        self.reveal(ui);
+        let r = self.room(ui);
+        // 要滚过去的，放在中间偏上，前后几行都看得见。
+        if self.here().off.1 != old {
+            let row = self.plan().rows.at(c.row);
+            self.here().off.1 = row - (r.hold.1 + r.body.1 * 0.4) / r.k;
+            self.clamp(ui);
+        }
+        let r = self.room(ui);
+        let p = self.plan();
+        let side = |lines: &Lines, i: u64, off: f64| lines.at(i) * r.k - off;
+        let right = side(&p.columns, c.column + 1, r.off.0) + r.edge.0;
+        let top = side(&p.rows, c.row, r.off.1) + r.edge.1;
+        let over = FIND_BAR.1 * r.unit - top;
+        let width = r.edge.0 + r.hold.0 + r.body.0;
+        if c.row >= p.frozen.0 && over > 0.0 && right > width - FIND_BAR.0 * r.unit {
+            self.here().off.1 -= over / r.k;
+            self.clamp(ui);
+        }
+    }
+
     #[cfg(feature = "script")]
     pub fn settled(&self) -> bool {
-        self.ready && !self.glide.moving()
+        self.ready && !self.glide.moving() && self.finding.as_ref().is_none_or(|f| !f.busy())
     }
 
     #[cfg(feature = "script")]
     pub fn describe(&self) -> String {
         let s = self.stands[self.tab];
         format!(
-            "表 {}/{} 格 {:?} 滚过 {:.0},{:.0} 小块 {}",
+            "表 {}/{} 格 {:?} 滚过 {:.0},{:.0} 小块 {} 找到 {} 块 {}",
             self.tab + 1,
             self.table.tabs().len(),
             s.cursor,
             s.off.0,
             s.off.1,
-            self.tiles.len()
+            self.tiles.len(),
+            slint::Model::row_count(&*self.found),
+            self.said().0,
         )
+    }
+}
+
+impl Drop for Grid {
+    fn drop(&mut self) {
+        self.copying.cancel();
     }
 }
 

@@ -422,6 +422,15 @@ pub enum Drawn {
 pub struct Thing {
     pub at: Rect,
     pub what: Drawn,
+    /// 点它去哪儿。
+    pub link: Option<Arc<str>>,
+}
+
+/// 一格的批注。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub at: (u32, u32),
+    pub text: String,
 }
 
 /// 迷你图。
@@ -466,8 +475,10 @@ pub struct Tab {
     pub rules: Vec<Rule>,
     pub sparks: Vec<Spark>,
     pub things: Vec<Thing>,
-    /// 有批注的格子。
-    pub notes: Vec<(u32, u32)>,
+    /// 批注，按行列排好。
+    pub notes: Vec<Note>,
+    /// 点这几格去哪儿：网址，或者 `#工作表!A1`、`#名字`。
+    pub links: Vec<(Area, Arc<str>)>,
     /// 整页就是一张图表。
     pub chart: bool,
 
@@ -1467,11 +1478,8 @@ impl Pane<'_> {
         self.texts(&looks, &merged, &merges, set);
         self.borders(&hor, &ver, nc);
         self.sparks();
-        for &(r, c) in tab
-            .notes
-            .iter()
-            .filter(|(r, c)| rows.contains(r) && cols.contains(c))
-        {
+        let notes = tab.notes.iter().map(|n| n.at);
+        for (r, c) in notes.filter(|(r, c)| rows.contains(r) && cols.contains(c)) {
             // 有批注的格子，右上角一个小红三角。
             let (x, y) = (self.x(c + 1), self.y(r));
             let mut p = BezPath::new();
@@ -1692,6 +1700,11 @@ impl Pane<'_> {
                 let c = u32::from(cell.col);
                 let area = merged.get(&(r, c)).map(|i| *merges[*i]);
                 if area.is_some_and(|m| (r, c) != (m.r0, m.c0)) {
+                    continue;
+                }
+                // 藏起来的列，里面的字也不伸出来。
+                let edge = |c: u32| tab.xs.get(c as usize);
+                if area.is_none() && edge(c).is_some_and(|a| edge(c + 1).is_some_and(|b| b <= a)) {
                     continue;
                 }
                 let own;

@@ -669,7 +669,7 @@ export component AppWindow inherits Window {
         x: 0;
         y: root.height - self.height;
         width: root.width - root.panel-w;
-        note: root.desk == Desk.table ? Cells.tally : Side.readout;
+        note: root.desk == Desk.table ? (Cells.address != "" ? Cells.address : Cells.tally) : Side.readout;
     }
     if root.foot-h > 0px && root.desk == Desk.slides: Notes { x: root.rail-w; y: root.height - self.height; width: stage.width; }
     if root.foot-h > 0px && root.desk == Desk.picture: Strip { x: 0; y: root.height - self.height; width: stage.width; }
@@ -875,7 +875,7 @@ export component AppWindow inherits Window {
 
                 if root.desk == Desk.midi && root.ways.length > 0 && !root.full: Tool { tip: "声部"; keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
-                if root.reads && root.desk != Desk.font: Tool { tip: "查找"; keys: "Ctrl+F"; icon: Icons.search; lit: Find.open; clicked => { root.act("find"); } }
+                if (root.reads && root.desk != Desk.font) || root.desk == Desk.table: Tool { tip: "查找"; keys: "Ctrl+F"; icon: Icons.search; lit: Find.open; clicked => { root.act("find"); } }
                 if root.reads && root.desk != Desk.text: PageField { left => { keys.focus(); } }
                 if root.desk == Desk.book || root.desk == Desk.text: Tool { tip: root.desk == Desk.book ? "字号、纸色和版式" : "字号和底色"; icon: Icons.letters; on: root.menu == 7; clicked => { root.open-menu(7, self.middle); } }
                 if root.desk == Desk.paper: Tool { tip: "怎么翻、什么纸色"; icon: Doc.flow == 0 ? Icons.pages-flow : Doc.flow == 1 ? Icons.page-one : Icons.page-two; on: root.menu == 6; clicked => { root.open-menu(6, self.middle); } }

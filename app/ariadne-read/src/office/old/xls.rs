@@ -991,7 +991,11 @@ fn sheet(
     );
     let mut frozen = false;
     let mut rules = String::new();
-    let mut notes = String::new();
+    // 批注的字写在它的文字框里，先收齐；批注自己排在最后。
+    let mut said: HashMap<u16, String> = HashMap::new();
+    let mut object = 0;
+    let mut notes: Vec<(u16, u16, String)> = Vec::new();
+    let mut links = String::new();
     let mut deep = 0;
     let mut order = 0;
     let mut i = 0;
@@ -1167,12 +1171,34 @@ fn sheet(
                 }
                 rules.push_str("</conditionalFormatting>");
             }
-            0x1C if g.r.new => {
-                notes.push_str(&format!(
-                    "<comment ref=\"{}{}\"/>",
-                    letters(u16_at(d, 2).unwrap_or(0).into()),
-                    u32::from(u16_at(d, 0).unwrap_or(0)) + 1
-                ));
+            0x5D if g.r.new => object = u16_at(d, 6).unwrap_or(0),
+            0x1B6 if g.r.new => {
+                said.insert(object, said_by(g, all, i - 1).text);
+            }
+            0x1C => {
+                let s = |i: usize| u16_at(d, i).unwrap_or(0);
+                if g.r.new {
+                    let text = said.get(&s(6)).cloned().unwrap_or_default();
+                    notes.push((s(0), s(2), text));
+                } else {
+                    let text =
+                        g.r.code
+                            .decode_without_bom_handling(d.get(6..).unwrap_or(&[]));
+                    match notes.last_mut() {
+                        // 太长的接着写在下一条里。
+                        Some(n) if s(0) == 0xFFFF => n.2.push_str(&text.0),
+                        _ => notes.push((s(0), s(2), text.0.into_owned())),
+                    }
+                }
+            }
+            0x1B8 => {
+                let s = |i: usize| u16_at(d, i).unwrap_or(0);
+                if let Some(to) = d.get(24..).and_then(address) {
+                    links.push_str(&format!(
+                        "<hyperlink ref=\"{}\" {to}/>",
+                        area(s(0), s(2), s(4), s(6))
+                    ));
+                }
             }
             _ => {}
         }
@@ -1196,16 +1222,100 @@ fn sheet(
     let drawing = art.sheet(all, path, index);
     if !notes.is_empty() {
         let p = format!("xl/comments{index}.xml");
+        let list: String = notes
+            .iter()
+            .map(|(r, c, text)| {
+                format!(
+                    "<comment ref=\"{}{}\"><text><t>{}</t></text></comment>",
+                    letters((*c).into()),
+                    u32::from(*r) + 1,
+                    escape(text)
+                )
+            })
+            .collect();
         art.parts.put(
             &p,
-            format!("<comments><commentList>{notes}</commentList></comments>"),
+            format!("<comments><commentList>{list}</commentList></comments>"),
         );
         art.parts.link(path, "comments", &p);
     }
     format!(
         "<worksheet {NS}><sheetViews><sheetView{view}>{pane}</sheetView></sheetViews><sheetFormatPr{format}/><cols>{cols}</cols>\
-         <sheetData>{data}</sheetData><mergeCells>{merges}</mergeCells>{rules}{drawing}</worksheet>"
+         <sheetData>{data}</sheetData><mergeCells>{merges}</mergeCells>{rules}<hyperlinks>{links}</hyperlinks>{drawing}</worksheet>"
     )
+}
+
+/// 超链接指着哪，写成属性。`d` 是标识后面的部分。
+fn address(d: &[u8]) -> Option<String> {
+    const URL: [u8; 16] = [
+        0xE0, 0xC9, 0xEA, 0x79, 0xF9, 0xBA, 0xCE, 0x11, 0x8C, 0x82, 0x00, 0xAA, 0x00, 0x4B, 0xA9,
+        0x0B,
+    ];
+    let clean = |b: &[u8]| wide(b).split('\0').next().unwrap_or("").to_owned();
+    let flags = u32_at(d, 4)?;
+    let mut at = 8;
+    let text = |at: &mut usize| {
+        let n = u32_at(d, *at)? as usize;
+        let b = d.get(*at + 4..(*at + 4).checked_add(n.checked_mul(2)?)?)?;
+        *at += 4 + n * 2;
+        Some(clean(b))
+    };
+    // 显示的字、目标框架。
+    for bit in [0x10, 0x80] {
+        if flags & bit != 0 {
+            text(&mut at)?;
+        }
+    }
+    let mut out = None;
+    if flags & 1 != 0 {
+        if flags & 0x100 != 0 {
+            out = text(&mut at);
+        } else if d.get(at..at + 16)? == URL {
+            let n = u32_at(d, at + 16)? as usize;
+            out = Some(clean(d.get(at + 20..(at + 20).checked_add(n)?)?));
+            at += 20 + n;
+        } else {
+            // 本机的文件，不点开。
+            return None;
+        }
+    }
+    let place = if flags & 8 != 0 { text(&mut at) } else { None };
+    let place = place.map(|p| format!("location=\"{}\"", super::super::link::quote(&p)));
+    match out {
+        Some(o) => Some(format!(
+            "web=\"{}\" {}",
+            super::super::link::quote(&o),
+            place.unwrap_or_default()
+        )),
+        None => place,
+    }
+}
+
+/// 第 `i` 条是文字框里的字，连同后面的续接。
+fn said_by(g: &Globals<'_>, all: &[R<'_>], i: usize) -> Words {
+    let n = usize::from(u16_at(all[i].d, 10).unwrap_or(0));
+    let mut w = Words::default();
+    let mut next = all[i + 1..].iter().take_while(|x| x.id == CONTINUE);
+    let mut left = n;
+    while left > 0 {
+        let Some(x) = next.next() else { break };
+        let flags = u8_at(x.d, 0).unwrap_or(0);
+        let have = x.d.len().saturating_sub(1) / if flags & 1 != 0 { 2 } else { 1 };
+        let take = have.min(left);
+        if take == 0 {
+            break;
+        }
+        w.text.push_str(&g.r.chars(&x.d[1..], take, flags).0);
+        left -= take;
+    }
+    if let Some(x) = next.next().filter(|_| n > 0) {
+        w.runs =
+            x.d.chunks_exact(8)
+                .filter_map(|c| Some((u16_at(c, 0)?, u16_at(c, 2)?)))
+                .filter(|c| usize::from(c.0) < n)
+                .collect();
+    }
+    w
 }
 
 fn area(r0: u16, r1: u16, c0: u16, c1: u16) -> String {
@@ -1392,29 +1502,7 @@ impl Drawings<'_, '_> {
                     });
                 }
                 0x1B6 => {
-                    let n = usize::from(u16_at(r.d, 10).unwrap_or(0));
-                    let mut w = Words::default();
-                    let mut next = all[i + 1..].iter().take_while(|x| x.id == CONTINUE);
-                    let mut left = n;
-                    while left > 0 {
-                        let Some(x) = next.next() else { break };
-                        let flags = u8_at(x.d, 0).unwrap_or(0);
-                        let have = (x.d.len() - 1) / if flags & 1 != 0 { 2 } else { 1 };
-                        let take = have.min(left);
-                        if take == 0 {
-                            break;
-                        }
-                        w.text.push_str(&self.g.r.chars(&x.d[1..], take, flags).0);
-                        left -= take;
-                    }
-                    if let Some(x) = next.next().filter(|_| n > 0) {
-                        w.runs =
-                            x.d.chunks_exact(8)
-                                .filter_map(|c| Some((u16_at(c, 0)?, u16_at(c, 2)?)))
-                                .filter(|c| usize::from(c.0) < n)
-                                .collect();
-                    }
-                    texts.push((u16_at(r.d, 0).unwrap_or(0), w));
+                    texts.push((u16_at(r.d, 0).unwrap_or(0), said_by(self.g, all, i)));
                 }
                 _ => {}
             }
@@ -1738,6 +1826,43 @@ mod tests {
                 .as_deref(),
             Some("ROUND(1,2)")
         );
+    }
+
+    #[test]
+    fn links_point_to_the_web_or_a_place() {
+        let wide = |s: &str| -> Vec<u8> {
+            let s = format!("{s}\0");
+            s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+        };
+        let text = |s: &str| {
+            let b = wide(s);
+            [((b.len() / 2) as u32).to_le_bytes().to_vec(), b].concat()
+        };
+        let head = |flags: u32| [2u32.to_le_bytes(), flags.to_le_bytes()].concat();
+        let url = [
+            0xE0, 0xC9, 0xEA, 0x79, 0xF9, 0xBA, 0xCE, 0x11, 0x8C, 0x82, 0, 0xAA, 0, 0x4B, 0xA9,
+            0x0B,
+        ];
+        let to = wide("https://a.b/?x=1&y=2");
+        let d = [
+            head(0x1F),
+            text("显示的字"),
+            url.to_vec(),
+            (to.len() as u32).to_le_bytes().to_vec(),
+            to,
+            text("节"),
+        ]
+        .concat();
+        assert_eq!(
+            address(&d).as_deref(),
+            Some("web=\"https://a.b/?x=1&amp;y=2\" location=\"节\"")
+        );
+        let d = [head(8), text("'表 1'!A1")].concat();
+        assert_eq!(address(&d).as_deref(), Some("location=\"'表 1'!A1\""));
+        // 本机文件；写了一半的。
+        let d = [head(1), vec![3; 16], vec![0; 30]].concat();
+        assert_eq!(address(&d), None);
+        assert_eq!(address(&head(8)), None);
     }
 
     #[test]

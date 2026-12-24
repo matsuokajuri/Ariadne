@@ -31,7 +31,7 @@ use std::sync::{Arc, LazyLock};
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use names::{Names, Scale};
-pub use office::table::{Lines, Plan, Spot, Table, Tally};
+pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use plain::{Leaf, set_leaf};
 pub use shape::{Shape, has_notes, notes, raw, shape, table, write_with};
 pub use slices::{Window, members, window, windowed};

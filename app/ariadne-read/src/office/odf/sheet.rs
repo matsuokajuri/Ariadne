@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use super::super::format::days;
 use super::super::grid::letters;
+use super::super::link;
 use super::super::old::NS;
 use super::super::xml::{El, Package, escape, number};
 use super::{BODY, Face, MASTER, Maker, Odf, Props, Sink, Walk, border, emu, formula, ink, length};
@@ -41,6 +42,7 @@ struct Tab {
     data: String,
     merges: String,
     notes: String,
+    links: String,
     art: Vec<Anchored>,
     /// 每列默认的格子样式。
     cols: Vec<String>,
@@ -399,8 +401,8 @@ impl Maker<'_> {
         let view = self.view(name);
         format!(
             "<worksheet {NS}><sheetViews>{view}</sheetViews><sheetFormatPr defaultColPoints=\"{standard}\" defaultRowHeight=\"12.8\"/><cols>{cols}</cols>\
-             <sheetData>{}</sheetData><mergeCells>{}</mergeCells>{rules}{drawing}{sparks}</worksheet>",
-            tab.data, tab.merges
+             <sheetData>{}</sheetData><mergeCells>{}</mergeCells>{rules}<hyperlinks>{}</hyperlinks>{drawing}{sparks}</worksheet>",
+            tab.data, tab.merges, tab.links
         )
     }
 
@@ -612,12 +614,43 @@ impl Maker<'_> {
                     from + h
                 );
             }
-            if cell.kid("annotation").is_some() {
+            if let Some(n) = cell.kid("annotation") {
+                let said: Vec<String> = n
+                    .kids
+                    .iter()
+                    .filter(|k| k.is("p") || k.is("list"))
+                    .map(|e| e.words())
+                    .collect();
+                let who = n.kid("creator").map(|e| e.words()).unwrap_or_default();
+                let who = if who.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!("{}：", who.trim())
+                };
                 let _ = write!(
                     tab.notes,
-                    "<comment ref=\"{}{}\"/>",
+                    "<comment ref=\"{}{}\"><text><t>{}</t></text></comment>",
                     letters(c as u32),
-                    from + 1
+                    from + 1,
+                    escape(&format!("{who}{}", said.join("\n")))
+                );
+            }
+            let mut a = Vec::new();
+            for p in cell.all("p") {
+                p.find_all("a", &mut a);
+            }
+            if let Some(to) = a.iter().find_map(|a| link::odf(a.at("href")?)) {
+                let to = match to.strip_prefix('#') {
+                    Some(at) => format!("location=\"{}\"", link::quote(at)),
+                    None => format!("web=\"{}\"", link::quote(&to)),
+                };
+                let _ = write!(
+                    tab.links,
+                    "<hyperlink ref=\"{}{}:{}{}\" {to}/>",
+                    letters(c as u32),
+                    from + 1,
+                    letters((c + n - 1).min(COLS - 1) as u32),
+                    from + times
                 );
             }
             for k in cell

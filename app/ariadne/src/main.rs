@@ -175,8 +175,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Find.on_close, |a| a.close_find());
     on!(Find.on_picked, |a, what| a.page_does(&what));
 
-    on!(Cells.on_press, |a, x, y, more| a
-        .on_table(|g, ui| g.press(ui, x, y, more)));
+    on!(Cells.on_press, |a, x, y, more| a.press_cell((x, y), more));
+    on!(Cells.on_release, |a, x, y| a.release_cell((x, y)));
+    on!(Cells.on_hover, |a, x, y| a.hover_cell((x, y)));
+    on!(Cells.on_menu, |a, x, y| a.cell_menu((x, y)));
     on!(Cells.on_stretch, |a, x, y| a
         .on_table(|g, ui| g.stretch(ui, x, y)));
     on!(Cells.on_scroll_x, |a, f| a

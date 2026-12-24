@@ -1,14 +1,19 @@
 //! 把工作表当一整张看：不分页，要哪一块画哪一块，还能问某一格里写了什么。
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use specular_core::CancelToken;
 use specular_drawpage::kurbo::Rect;
 
 use super::grid::{Area, Cell, Grid, Tab, Value, letters};
-use super::{format, formula};
+use super::{format, formula, link};
 use crate::page::Sheet;
 use crate::pixels::Rgba;
+use crate::words::Needle;
+
+/// 复制最多这么多字节；再多剪贴板和收的一方都吃不消。
+const MOST_TEXT: usize = 64 << 20;
 
 /// 冻结的行列占得比这还多（点），就不冻结了，不然没有地方滚。
 const MOST_FROZEN: f64 = 330.0;
@@ -78,6 +83,17 @@ pub struct Spot {
     pub area: [u64; 4],
 }
 
+/// 点一下去哪儿。
+#[derive(Clone, Debug, PartialEq)]
+pub enum Jump {
+    Web(Arc<str>),
+    /// 第几张工作表的哪几格。
+    Cells(usize, [u64; 4]),
+}
+
+/// 找到的几格，和找过的地方有没有字。
+pub type Hits = (Vec<(u64, u64)>, bool);
+
 /// 选中的一片里有些什么。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tally {
@@ -114,8 +130,86 @@ pub trait Table: Send + Sync {
         cancel: &CancelToken,
     ) -> Option<Rgba>;
     fn spot(&self, tab: usize, row: u64, column: u64) -> Spot;
-    /// 上、左、下、右，都算在内。
+    /// 这一格连着哪些格子（合并过的不止一格）。
+    fn area(&self, _tab: usize, row: u64, column: u64) -> [u64; 4] {
+        [row, column, row, column]
+    }
+    /// 这一格的批注。
+    fn note(&self, _tab: usize, _cell: (u64, u64)) -> Option<&str> {
+        None
+    }
+    /// 上、左、下、右，都算在内；藏起来的行列不算。
     fn tally(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Tally;
+    /// 这一片写成文字：一行一行，格子之间是制表符。太多了放不下的是 `None`。
+    fn text(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Option<String>;
+    /// 在这几行里找。半路取消的是 `None`。
+    fn find(
+        &self,
+        tab: usize,
+        rows: Range<u64>,
+        what: &Needle,
+        cancel: &CancelToken,
+    ) -> Option<Hits>;
+    /// 指着这一格、整张里 `at`（点）的位置，点一下去哪儿。
+    fn jump(&self, _tab: usize, _cell: (u64, u64), _at: (f64, f64)) -> Option<Jump> {
+        None
+    }
+}
+
+/// 一格的字找得到找不到：`1,234.5` 用 `1234.5` 也找得到。
+pub(super) fn matches(what: &Needle, text: &str) -> bool {
+    let digits = |c: char| c.is_ascii_digit() || "+-.,%$¥￥€£ ".contains(c);
+    what.within(text)
+        || text.contains(',') && text.chars().all(digits) && what.within(&text.replace(',', ""))
+}
+
+/// 复制出去的一行行格子。
+#[derive(Default)]
+pub(super) struct Rows {
+    out: String,
+    /// 不止一格的，里面有换行、制表符的要加引号，贴到别的表格里才不散。
+    many: bool,
+}
+
+impl Rows {
+    pub fn new(many: bool) -> Rows {
+        Rows {
+            many,
+            ..Rows::default()
+        }
+    }
+
+    pub fn row<'a>(&mut self, cells: impl Iterator<Item = &'a str>) {
+        for (i, s) in cells.enumerate() {
+            if i > 0 {
+                self.out.push('\t');
+            }
+            if self.many && (s.contains(['\t', '\n', '\r']) || s.starts_with('"')) {
+                self.out.push('"');
+                self.out.push_str(&s.replace('"', "\"\""));
+                self.out.push('"');
+            } else {
+                self.out.push_str(s);
+            }
+        }
+        if self.many {
+            self.out.push('\n');
+        }
+    }
+
+    pub fn full(&self) -> bool {
+        self.out.len() > MOST_TEXT
+    }
+
+    pub fn done(self) -> Option<String> {
+        (!self.full()).then_some(self.out)
+    }
+}
+
+/// 从 `from` 到 `to` 里露着的几条。
+pub(super) fn shown(lines: &Lines, from: u64, to: u64) -> impl Iterator<Item = u64> {
+    let to = to.min(lines.count().saturating_sub(1));
+    (from..=to).filter(|i| lines.at(i + 1) > lines.at(*i))
 }
 
 pub(super) fn paint(sheet: Sheet, k: f64, size: (u32, u32), cancel: &CancelToken) -> Option<Rgba> {
@@ -188,26 +282,37 @@ impl Table for Grid {
     }
 
     fn spot(&self, tab: usize, row: u64, column: u64) -> Spot {
+        let area = self.area(tab, row, column);
         let mut out = Spot {
-            name: name(row, column),
-            area: [row, column, row, column],
+            name: name(area[0], area[1]),
+            area,
             ..Spot::default()
         };
         let Some(t) = self.book.tabs.get(tab) else {
             return out;
         };
-        let (mut r, mut c) = (row as u32, column as u32);
-        if let Some(m) = t.merges.iter().find(|m| m.has(r, c)) {
-            let Area { r0, c0, r1, c1 } = *m;
-            (r, c) = (r0, c0);
-            out.area = [r0, c0, r1, c1].map(u64::from);
-            out.name = name(r0.into(), c0.into());
-        }
+        let (r, c) = (area[0] as u32, area[1] as u32);
         if let Some(cell) = t.cell(r, c) {
             out.text = self.say(t, r, cell).0;
         }
         out.formula = t.formula(r, c);
         out
+    }
+
+    fn area(&self, tab: usize, row: u64, column: u64) -> [u64; 4] {
+        let (r, c) = (row as u32, column as u32);
+        let t = self.book.tabs.get(tab);
+        match t.and_then(|t| t.merges.iter().find(|m| m.has(r, c))) {
+            Some(Area { r0, c0, r1, c1 }) => [*r0, *c0, *r1, *c1].map(u64::from),
+            None => [row, column, row, column],
+        }
+    }
+
+    fn note(&self, tab: usize, (row, column): (u64, u64)) -> Option<&str> {
+        let at = (row as u32, column as u32);
+        let list = &self.book.tabs.get(tab)?.notes;
+        let i = list.binary_search_by_key(&at, |n| n.at).ok()?;
+        Some(list[i].text.as_str()).filter(|t| !t.is_empty())
     }
 
     fn tally(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Tally {
@@ -221,17 +326,180 @@ impl Table for Grid {
             if cancel.is_cancelled() {
                 break;
             }
+            if hidden(&t.ys, row.n) {
+                continue;
+            }
             for cell in &row.cells {
-                if (c0..=c1).contains(&u32::from(cell.col)) && !matches!(cell.value, Value::Blank) {
+                let c = u32::from(cell.col);
+                if (c0..=c1).contains(&c)
+                    && !hidden(&t.xs, c)
+                    && !matches!(cell.value, Value::Blank)
+                {
                     out.add(self.say(t, row.n, cell).1);
                 }
             }
         }
         out
     }
+
+    fn text(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Option<String> {
+        let (t, p) = (self.book.tabs.get(tab)?, self.plans.get(tab)?);
+        let [r0, c0, r1, c1] = area;
+        let mut out = Rows::new(r0 != r1 || c0 != c1);
+        // 整行整列选中的，后面全是空的不要。
+        let (r1, c1) = (
+            r1.min(p.used.0.saturating_sub(1).max(r0)),
+            c1.min(p.used.1.saturating_sub(1).max(c0)),
+        );
+        let columns: Vec<u64> = shown(&p.columns, c0, c1).collect();
+        let mut merges: Vec<&Area> = t.merges.iter().collect();
+        merges.sort_by_key(|m| m.r0);
+        let mut merges = merges.into_iter().peekable();
+        let mut over: Vec<&Area> = Vec::new();
+        for r in shown(&p.rows, r0, r1) {
+            if cancel.is_cancelled() || out.full() {
+                return None;
+            }
+            let n = r as u32;
+            let row = t.row(n);
+            // 盖在合并的格子底下的，看不见，也不复制。
+            over.extend(std::iter::from_fn(|| merges.next_if(|m| m.r0 <= n)));
+            over.retain(|m| m.r1 >= n);
+            let say = |c: &u64| {
+                let c = *c as u32;
+                let cell = row?.cell(c)?;
+                let under = |m: &&Area| m.has(n, c) && (m.r0, m.c0) != (n, c);
+                (!over.iter().any(under)).then(|| self.say(t, n, cell).0)
+            };
+            let cells: Vec<String> = columns.iter().map(|c| say(c).unwrap_or_default()).collect();
+            out.row(cells.iter().map(String::as_str));
+        }
+        out.done()
+    }
+
+    fn find(
+        &self,
+        tab: usize,
+        rows: Range<u64>,
+        what: &Needle,
+        cancel: &CancelToken,
+    ) -> Option<Hits> {
+        let t = self.book.tabs.get(tab)?;
+        let (mut hits, mut letters) = (Vec::new(), false);
+        let within = |r: u32| rows.contains(&u64::from(r));
+        let from = t.rows.partition_point(|r| u64::from(r.n) < rows.start);
+        for row in t.rows[from..].iter().take_while(|r| within(r.n)) {
+            if cancel.is_cancelled() {
+                return None;
+            }
+            if hidden(&t.ys, row.n) {
+                continue;
+            }
+            for cell in &row.cells {
+                let c = u32::from(cell.col);
+                if hidden(&t.xs, c) || matches!(cell.value, Value::Blank) {
+                    continue;
+                }
+                let text = self.say(t, row.n, cell).0;
+                letters |= !text.is_empty();
+                // 盖在合并的格子底下的，看不见，不算。
+                let under = |m: &Area| m.has(row.n, c) && (m.r0, m.c0) != (row.n, c);
+                if matches(what, &text) && !t.merges.iter().any(under) {
+                    hits.push((u64::from(row.n), u64::from(c)));
+                }
+            }
+        }
+        let notes = t.notes.iter().filter(|n| within(n.at.0));
+        let before = hits.len();
+        for n in notes {
+            letters |= !n.text.is_empty();
+            let at = (u64::from(n.at.0), u64::from(n.at.1));
+            if what.within(&n.text) && hits[..before].binary_search(&at).is_err() {
+                hits.push(at);
+            }
+        }
+        hits.sort_unstable();
+        Some((hits, letters))
+    }
+
+    fn jump(&self, tab: usize, cell: (u64, u64), at: (f64, f64)) -> Option<Jump> {
+        let t = self.book.tabs.get(tab)?;
+        let on = |r: &Rect| r.contains(at);
+        // 图形压着格子，后画的在上面。
+        if let Some(thing) = t.things.iter().rev().find(|x| on(&x.at)) {
+            return self.aim(thing.link.as_deref()?, tab);
+        }
+        let (r, c) = (cell.0 as u32, cell.1 as u32);
+        let own = t.links.iter().find(|(a, _)| a.has(r, c));
+        if let Some((_, to)) = own {
+            return self.aim(to, tab);
+        }
+        let text = t.formula(r, c)?;
+        let to = formula::link(&text, &self.book, t, r, c)?;
+        self.aim(&to, tab)
+    }
+}
+
+/// 这一行（列）藏起来了。
+fn hidden(v: &[f64], i: u32) -> bool {
+    let i = i as usize;
+    matches!((v.get(i), v.get(i + 1)), (Some(a), Some(b)) if b <= a)
 }
 
 impl Grid {
+    /// 网址，或者自己里面的一处：`#工作表!A1`、`#工作表.A1`、`#名字`。
+    fn aim(&self, to: &str, tab: usize) -> Option<Jump> {
+        match to.trim().strip_prefix('#') {
+            Some(at) => self.place(at, tab, 0),
+            None => link::web(to).map(|w| Jump::Web(w.into())),
+        }
+    }
+
+    fn place(&self, at: &str, tab: usize, deep: u8) -> Option<Jump> {
+        let at = at.trim().trim_start_matches('=');
+        let named = |n: &str| {
+            let n = n
+                .trim_start_matches('$')
+                .trim_matches('\'')
+                .replace("''", "'");
+            // 有的连文件名也写着：`[甲.xlsx]表一`。
+            let n = link::name(n.rsplit(']').next().unwrap_or(&n));
+            let tabs = &self.book.tabs;
+            tabs.iter().position(|t| link::name(&t.name) == n)
+        };
+        let (own, cells) = match at.rsplit_once('!') {
+            Some((s, c)) => (Some(s), c),
+            None => match at.rsplit_once('.') {
+                Some((s, c)) if Area::parse(c).is_some() && !s.is_empty() => (Some(s), c),
+                _ => (None, at),
+            },
+        };
+        let tab = match own {
+            Some(s) => named(s)?,
+            None => tab,
+        };
+        if let Some(a) = Area::parse(cells) {
+            let p = self.plans.get(tab)?;
+            let most = |v: u32, n: u64| u64::from(v).min(n.saturating_sub(1));
+            let (rows, columns) = (p.rows.count(), p.columns.count());
+            let area = [
+                most(a.r0, rows),
+                most(a.c0, columns),
+                most(a.r1, rows),
+                most(a.c1, columns),
+            ];
+            return Some(Jump::Cells(tab, area));
+        }
+        let names = &self.book.names;
+        let known = names
+            .iter()
+            .find(|(k, _)| link::name(k) == link::name(cells));
+        match known {
+            Some((_, v)) if deep < 4 => self.place(v, tab, deep + 1),
+            _ => named(cells).map(|t| Jump::Cells(t, [0; 4])),
+        }
+    }
+
     /// 这一格显示成什么；是数的话，也给出这个数。
     fn say(&self, tab: &Tab, r: u32, cell: &Cell) -> (String, Option<f64>) {
         let book = &self.book;
@@ -350,6 +618,129 @@ mod tests {
         assert_eq!((v.find(10.0), v.find(99.0)), (2, 2));
         let e = Lines::Even(1000, 15.0);
         assert_eq!((e.find(29.0), e.end()), (1, 15_000.0));
+    }
+
+    /// 三行三列：`甲` 到 `壬`，第二列藏着。
+    fn grid() -> Grid {
+        use super::super::grid::{Book, Column, Note, Phrase, Row};
+        let mut words = "甲乙丙丁戊己庚辛壬".chars();
+        let row = |n: u32| Row {
+            n,
+            cells: (0..3)
+                .map(|col| Cell {
+                    col,
+                    style: 0,
+                    value: Value::Text(Arc::new(Phrase::plain(&words.next().unwrap().to_string()))),
+                })
+                .collect(),
+            ..Row::default()
+        };
+        let mut one = Tab {
+            name: "表 一".into(),
+            rows: (0..3).map(row).collect(),
+            columns: vec![Column {
+                first: 1,
+                last: 1,
+                width: Some(40.0),
+                hidden: true,
+                style: None,
+            }],
+            default_width: 40.0,
+            default_height: 15.0,
+            merges: vec![Area {
+                r0: 1,
+                c0: 0,
+                r1: 2,
+                c1: 0,
+            }],
+            notes: vec![Note {
+                at: (2, 2),
+                text: "壬上有批注".into(),
+            }],
+            links: vec![
+                (Area::one(0, 0), "#'二.表'!B2:C3".into()),
+                (Area::one(0, 2), "#名字".into()),
+                (Area::one(1, 2), "file:///c:/a.exe".into()),
+            ],
+            ..Tab::default()
+        };
+        let mut two = Tab {
+            name: "二.表".into(),
+            default_width: 40.0,
+            default_height: 15.0,
+            ..Tab::default()
+        };
+        one.lay_out(&[Default::default()], (0, 0), &[]);
+        two.lay_out(&[Default::default()], (0, 0), &[]);
+        let mut book = Book::of(vec![one, two]);
+        book.names.insert("名字".into(), "'表 一'!$C$2".into());
+        book.into_pages()
+    }
+
+    #[test]
+    fn copies_what_is_seen() {
+        let g = grid();
+        let c = CancelToken::new();
+        let all = g.text(0, [0, 0, 999, 999], &c);
+        assert_eq!(all.as_deref(), Some("甲\t丙\n丁\t己\n\t壬\n"));
+        assert_eq!(g.text(0, [2, 2, 2, 2], &c).as_deref(), Some("壬"));
+    }
+
+    #[test]
+    fn finds_cells_and_notes_but_not_hidden_ones() {
+        let g = grid();
+        let find = |s: &str| {
+            g.find(0, 0..4000, &Needle::new(s).unwrap(), &CancelToken::new())
+                .unwrap()
+        };
+        assert_eq!(find("己"), (vec![(1, 2)], true));
+        assert_eq!(find("批注"), (vec![(2, 2)], true));
+        assert_eq!(find("壬"), (vec![(2, 2)], true));
+        // 藏起来的列，和压在合并格子底下的。
+        assert_eq!(find("戊").0, vec![]);
+        assert_eq!(find("庚").0, vec![]);
+        let what = Needle::new("甲").unwrap();
+        assert_eq!(
+            g.find(1, 0..4000, &what, &CancelToken::new()),
+            Some((vec![], false))
+        );
+    }
+
+    #[test]
+    fn links_lead_to_cells() {
+        let g = grid();
+        let jump = |r, c| g.jump(0, (r, c), (-1.0, -1.0));
+        assert_eq!(jump(0, 0), Some(Jump::Cells(1, [1, 1, 2, 2])));
+        assert_eq!(jump(0, 2), Some(Jump::Cells(0, [1, 2, 1, 2])));
+        assert_eq!(jump(1, 2), None);
+        let to = |s: &str| g.aim(s, 1);
+        assert_eq!(to("#B3"), Some(Jump::Cells(1, [2, 1, 2, 1])));
+        assert_eq!(to("#二.表.A1"), Some(Jump::Cells(1, [0, 0, 0, 0])));
+        assert_eq!(to("#[书.xlsx]表 一!A1"), Some(Jump::Cells(0, [0; 4])));
+        assert_eq!(to("#表 一"), Some(Jump::Cells(0, [0; 4])));
+        assert_eq!(to("#没有!A1"), None);
+        assert_eq!(to("www.a.b"), Some(Jump::Web("http://www.a.b".into())));
+    }
+
+    #[test]
+    fn rows_paste_back_into_a_table() {
+        let mut r = Rows::new(true);
+        r.row(["一", "二\n三", "\"引\""].into_iter());
+        r.row(["", "x", "a\"b"].into_iter());
+        let want = "一\t\"二\n三\"\t\"\"\"引\"\"\"\n\tx\ta\"b\n";
+        assert_eq!(r.done().as_deref(), Some(want));
+        // 只有一格的，原样。
+        let mut r = Rows::new(false);
+        r.row(["二\n三"].into_iter());
+        assert_eq!(r.done().as_deref(), Some("二\n三"));
+    }
+
+    #[test]
+    fn numbers_are_found_without_their_commas() {
+        let what = Needle::new("1234.5").unwrap();
+        assert!(matches(&what, "¥1,234.50"));
+        assert!(!matches(&what, "1,234 或 1,234.5"));
+        assert!(matches(&Needle::new("1,234").unwrap(), "1,234.50"));
     }
 
     #[test]

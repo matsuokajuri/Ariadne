@@ -162,6 +162,14 @@ export global Cells {
     // 选中的一片、光标那一格在四块里各在哪儿
     in property <[Leaf]> areas;
     in property <[Leaf]> cursors;
+    // 找到的几格，从表格的左上角量；光标正停在一处上
+    in property <[Leaf]> found;
+    in property <bool> hit;
+    // 点下去去哪儿
+    in property <string> address;
+    // 批注，和它那一格
+    in property <string> note;
+    in property <Leaf> note-by;
     // 整张就是一幅图表，没有格子
     in property <bool> chart;
     in property <string> spot;
@@ -177,6 +185,9 @@ export global Cells {
     // 位置；接着原来的选
     callback press(length, length, bool);
     callback stretch(length, length);
+    callback release(length, length);
+    callback hover(length, length);
+    callback menu(length, length);
     callback scroll-x(float);
     callback scroll-y(float);
 }

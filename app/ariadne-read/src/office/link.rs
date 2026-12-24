@@ -98,7 +98,7 @@ pub fn marks(names: &[String]) -> String {
     }
 }
 
-fn quote(s: &str) -> String {
+pub fn quote(s: &str) -> String {
     escape(s).replace('"', "&quot;")
 }
 

@@ -14,8 +14,8 @@ use super::draw::{Color, ColorMap, EMU, Kit, Look, Theme};
 use super::format;
 use super::formula::Formula;
 use super::grid::{
-    Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Phrase,
-    Picture, Row, Spark, Style, Tab, Table, TableLook, Thing, Value, Written,
+    Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Note,
+    Phrase, Picture, Row, Spark, Style, Tab, Table, TableLook, Thing, Value, Written,
 };
 use super::rules::{Mark3, Rule, Test, TextTest, icon_set};
 use super::xml::{El, Package, Rels, number, truth};
@@ -1028,9 +1028,41 @@ struct Desk<'a> {
     sheets: &'a Sheets,
     strings: &'a [Arc<Phrase>],
     digit: f64,
+    /// 写批注的人：编号、名字。
+    people: HashMap<String, String>,
+}
+
+fn comment(c: &El) -> Option<Note> {
+    let at = Area::parse(c.at("ref")?)?;
+    let text = c.kid("text").map(|e| e.words()).unwrap_or_default();
+    let text = text.trim().replace('\r', "");
+    Some(Note {
+        at: (at.r0, at.c0),
+        text,
+    })
 }
 
 impl Desk<'_> {
+    /// 你一句我一句的批注，同一格的接在一起。
+    fn talk(&self, x: &El) -> Vec<Note> {
+        let mut out: Vec<Note> = Vec::new();
+        for c in x.all("threadedComment") {
+            let Some(mut n) = comment(c) else { continue };
+            let who = c.at("personId").and_then(|i| self.people.get(i));
+            if let Some(who) = who.filter(|w| !w.is_empty()) {
+                n.text = format!("{who}：{}", n.text);
+            }
+            match out.iter_mut().find(|o| o.at == n.at) {
+                Some(o) => {
+                    o.text.push('\n');
+                    o.text.push_str(&n.text);
+                }
+                None => out.push(n),
+            }
+        }
+        out
+    }
+
     fn tab(&self, path: &str, name: &str) -> Option<(Tab, Option<String>)> {
         let text = self.pkg.text(path)?;
         // 格子单独流着读，其余的不大，建成树好用。
@@ -1100,23 +1132,37 @@ impl Desk<'_> {
                     .and_then(|p| self.table(p)),
             );
         }
+        let mut talk = Vec::new();
         for (path, kind) in rels.list() {
             match kind {
                 "pivotTable" => t.tables.extend(self.pivot(path)),
                 "comments" => {
                     let c = self.pkg.xml(path);
-                    let refs = c
-                        .iter()
-                        .filter_map(|c| c.kid("commentList"))
-                        .flat_map(|l| l.all("comment"));
-                    t.notes.extend(
-                        refs.filter_map(|c| Area::parse(c.at("ref")?))
-                            .map(|a| (a.r0, a.c0)),
-                    );
+                    let list = c.iter().filter_map(|c| c.kid("commentList"));
+                    t.notes
+                        .extend(list.flat_map(|l| l.all("comment")).filter_map(comment));
                 }
+                "threadedComment" => talk.extend(self.pkg.xml(path).map(|x| self.talk(&x))),
                 _ => {}
             }
         }
+        // 你一句我一句的批注，老的那份里只写着“你的版本太旧”，用新的。
+        for n in talk.into_iter().flatten() {
+            t.notes.retain(|o| o.at != n.at);
+            t.notes.push(n);
+        }
+        t.notes.sort_by_key(|n| n.at);
+        let links = x.all("hyperlinks").flat_map(|h| h.all("hyperlink"));
+        t.links.extend(links.filter_map(|h| {
+            let out = h.at("r:id").and_then(|i| rels.link(i));
+            let out = out.or_else(|| h.at("web").map(str::to_owned));
+            let to = match (out, h.at("location").filter(|l| !l.is_empty())) {
+                (Some(o), Some(l)) if !o.contains('#') => format!("{o}#{l}"),
+                (Some(o), _) => o,
+                (None, l) => format!("#{}", l?),
+            };
+            Some((Area::parse(h.at("ref")?)?, to.into()))
+        }));
         self.rules(&x, &mut t);
         let drawing = x
             .kid("drawing")
@@ -1531,6 +1577,13 @@ pub fn read(pkg: Package) -> Option<Book> {
         sheets: &sheets,
         strings: &strings,
         digit: digit_width(&sheets.normal),
+        people: rels
+            .list()
+            .filter(|(_, kind)| *kind == "person")
+            .filter_map(|(path, _)| pkg.xml(path))
+            .flat_map(|x| x.all("person").cloned().collect::<Vec<_>>())
+            .filter_map(|p| Some((p.at("id")?.to_owned(), p.at("displayName")?.to_owned())))
+            .collect(),
     };
 
     let mut tabs = Vec::new();
@@ -1638,7 +1691,8 @@ pub fn read(pkg: Package) -> Option<Book> {
                 &mut pictures,
                 &mut known,
             ) {
-                v.push(Thing { at, what });
+                let link = super::link::shape(&f.e, rels).map(Into::into);
+                v.push(Thing { at, what, link });
             }
         }
         placed.push(v);
