@@ -1805,7 +1805,10 @@ pub(crate) fn paginate(
                 sole_picture(&doc, body).is_some() && first_image(&doc, dir_of(&m.path)) == cover
             })
     });
-    if !first_is_cover
+    // The first picture of a book that names no cover is just a picture on its page.
+    let named = pkg.cover_image.is_some() || pkg.cover_page.is_some();
+    if named
+        && !first_is_cover
         && let Some(c) = &cover
         && let Some((res, own)) = ctx.image(c)
     {

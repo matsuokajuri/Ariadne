@@ -3,6 +3,7 @@
 //! Specular 的解码器不显示、或者只显示一个开头的文件，在这里排成页面，
 //! 仍然以 [`Session`] 的样子交出去，播放器那边不用区分。
 
+mod chm;
 mod code;
 mod colour;
 mod dwg;
@@ -10,6 +11,7 @@ mod emoji;
 mod facts;
 mod fonts;
 mod keys;
+mod lzx;
 mod metafile;
 mod names;
 pub mod office;
@@ -82,6 +84,11 @@ pub fn tidy() {
 
 /// 打开一个文件：先看这里有没有更好的读法，再交给 Specular，都不认识就看是不是文字。
 pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
+    if !source.is_folder() && source.bytes().is_empty() {
+        return Err(DecodeError::Unsupported(
+            "打不开：文件是空的，里面什么也没有".into(),
+        ));
+    }
     if let Some(r) = own(&source) {
         return r;
     }
@@ -153,6 +160,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
+        _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,

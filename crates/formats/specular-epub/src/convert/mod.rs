@@ -16,7 +16,7 @@ pub(crate) const MAX_BOOK: usize = 512 << 20;
 /// An entry of the table of contents: title, target (a package path with an optional
 /// `#fragment`) and depth from 0.
 #[derive(Clone, Debug)]
-pub(crate) struct Toc {
+pub struct Toc {
     pub title: String,
     pub href: String,
     pub depth: u32,
@@ -24,7 +24,7 @@ pub(crate) struct Toc {
 
 /// What the package says about the book.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Meta {
+pub struct Meta {
     pub title: String,
     pub authors: Vec<String>,
     pub publisher: Option<String>,
@@ -38,7 +38,7 @@ pub(crate) struct Meta {
 
 /// An EPUB 3 package being written: XHTML and CSS in reading order, pictures, the cover.
 #[derive(Default)]
-pub(crate) struct Builder {
+pub struct Builder {
     pub meta: Meta,
     /// (path under `OEBPS/`, media type, bytes, in the spine).
     files: Vec<(String, String, Vec<u8>, bool)>,

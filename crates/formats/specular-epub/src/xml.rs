@@ -277,6 +277,28 @@ fn bounds(open: &str, new: &str) -> bool {
     }
 }
 
+/// Whether the end tag `end` closes the element `open`: any heading's closes a heading.
+fn ends(open: &str, end: &str) -> bool {
+    let heading = |n: &str| matches!(n.as_bytes(), [b'h', b'1'..=b'6']);
+    open == end || heading(open) && heading(end)
+}
+
+/// Whether `open` keeps the end tag `end` from reaching elements outside it: a stray
+/// `</div>` in a table cell does not close the table.
+fn holds(open: &str, end: &str) -> bool {
+    let table = |n: &str| {
+        matches!(
+            n,
+            "table" | "tbody" | "thead" | "tfoot" | "tr" | "td" | "th" | "caption"
+        )
+    };
+    match end {
+        "html" | "body" => false,
+        e if table(e) => open == "table",
+        _ => table(open),
+    }
+}
+
 fn parse_str(s: &str, html: bool) -> Doc {
     let mut nodes = vec![Node {
         kind: Kind::Root,
@@ -335,14 +357,21 @@ fn parse_str(s: &str, html: bool) -> Doc {
             continue;
         }
         if rest.starts_with("<?") {
-            i = rest.find("?>").map_or(b.len(), |e| lt + e + 2);
+            // In HTML `<?xml:namespace … />` ends at the first `>`.
+            i = rest
+                .find(if html { ">" } else { "?>" })
+                .map_or(b.len(), |e| lt + e + if html { 1 } else { 2 });
             continue;
         }
         if let Some(r) = rest.strip_prefix("</") {
             let gt = r.find('>').unwrap_or(r.len());
             let name = r[..gt].trim().to_ascii_lowercase();
             let local = local_of(&name).to_owned();
-            if let Some(pos) = stack.iter().rposition(|(_, n)| *n == local) {
+            if let Some(pos) = stack
+                .iter()
+                .rposition(|(_, n)| ends(n, &local) || html && holds(n, &local))
+                && ends(&stack[pos].1, &local)
+            {
                 stack.truncate(pos);
             }
             i = (lt + 2 + gt + 1).min(b.len());
@@ -704,6 +733,19 @@ mod tests {
         assert!(d.text(ps[1]).starts_with("Next &bogus; A"));
         assert_eq!(d.descendants(body, "li").len(), 2);
         assert_eq!(d.parent_count_ok(), ());
+    }
+
+    /// What old HTML help pages do: headings closed by another level, Office's processing
+    /// instructions, a stray end tag inside a table cell.
+    #[test]
+    fn end_tags_close_what_browsers_close() {
+        let d = Doc::parse(
+            b"<body><?xml:namespace prefix = o /><h3>Title</h2>text<div><table><tr><td>a</div>b</td></tr></table>c</div>",
+        );
+        let h = d.descendants(0, "h3")[0];
+        assert_eq!(d.text(h), "Title");
+        assert_eq!(d.text(d.descendants(0, "td")[0]), "ab");
+        assert!(d.text(d.descendants(0, "div")[0]).ends_with('c'));
     }
 
     impl Doc {

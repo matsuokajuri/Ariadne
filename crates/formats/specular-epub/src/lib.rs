@@ -29,8 +29,10 @@ use specular_archive::{Archive, ByteSource};
 pub use convert::fb2::is_fb2;
 pub use convert::html::{HtmlDoc, HtmlSection, escape as html_escape};
 pub use convert::mobi::{is_kfx, is_mobi};
+pub use convert::{Builder, Toc};
 pub use fonts::{PlatformFonts, use_platform_fonts};
 pub use layout::{LinkTo, Pages, TextLine};
+pub use xml::decode_entities as unescape;
 
 /// Largest XHTML, CSS, NCX or OPF part read.
 const MAX_TEXT_PART: u64 = 64 << 20;

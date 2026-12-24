@@ -42,6 +42,8 @@ const THUMB: (f32, f32) = (156.0, 180.0);
 const CREAM: [u8; 3] = [0xfa, 0xf2, 0xe0];
 const NIGHT: [u8; 3] = [0x1c, 0x1d, 0x20];
 const NIGHT_INK: [u8; 3] = [0xd6, 0xd9, 0xde];
+/// 夜间的彩色字至少这么亮。
+const CLEAR: i32 = 130;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Key {
@@ -292,8 +294,19 @@ fn tint(data: &mut [u8], tone: u8) {
             for p in data.chunks_exact_mut(4) {
                 let (max, min) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
                 let k = 255 - i32::from(max) - i32::from(min);
+                let turn = |c: u8| (k + i32::from(c)).clamp(0, 255);
+                // 纯蓝倒过来还是纯蓝，在深色底上看不清：眼睛觉得暗的，提亮到看得清。
+                let up = if max == min {
+                    0
+                } else {
+                    let light = |[r, g, b]: [i32; 3]| (r * 54 + g * 183 + b * 19) >> 8;
+                    let was = light([p[0], p[1], p[2]].map(i32::from));
+                    let now = light([p[0], p[1], p[2]].map(turn));
+                    (((255 - was).min(CLEAR) - now) * 256 / (256 - now)).max(0)
+                };
                 for (i, c) in p[..3].iter_mut().enumerate() {
-                    let v = (k + i32::from(*c)).clamp(0, 255);
+                    let v = turn(*c);
+                    let v = v + ((255 - v) * up >> 8);
                     let (a, b) = (i32::from(NIGHT[i]), i32::from(NIGHT_INK[i]));
                     *c = (a + v * (b - a) / 255) as u8;
                 }
@@ -944,13 +957,18 @@ mod tests {
         tint(&mut d, 2);
         assert_eq!(d[8..11], NIGHT);
         assert_eq!(d[..3], NIGHT_INK);
-        // 绿和蓝只差夜间底色自己偏的那一点。
-        let lean = NIGHT[2].abs_diff(NIGHT[1]);
+        // 绿和蓝只差夜间的纸和墨自己偏的那一点。
+        let lean = NIGHT_INK[2].abs_diff(NIGHT_INK[1]);
         assert!(
             d[4] > d[5] + 100 && d[5].abs_diff(d[6]) <= lean,
             "红字还是红的：{:?}",
             &d[4..7]
         );
+        // 纯蓝的链接提亮，不然在深色底上看不清。
+        let mut link = [255u8; 4 * 400].to_vec();
+        link[..4].copy_from_slice(&[0, 0, 255, 255]);
+        tint(&mut link, 2);
+        assert!(link[0] > 100 && link[2] > link[0] + 60, "{:?}", &link[..3]);
         // 整页是照片：不动。
         let mut photo: Vec<u8> = (0..400).flat_map(|_| [90, 120, 60, 255]).collect();
         let before = photo.clone();

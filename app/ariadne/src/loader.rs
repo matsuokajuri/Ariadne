@@ -201,7 +201,7 @@ fn note(path: &Path, l: &Loaded) -> String {
 }
 
 fn read(path: &Path, cancel: &CancelToken) -> Opened {
-    let source = Source::open(path).map_err(|e| format!("读不到文件：{e}"))?;
+    let source = Source::open(path).map_err(|e| explain(&e.into()))?;
     let session = ariadne_read::open(Arc::new(source)).map_err(|e| Fail {
         why: explain(&e),
         locked: ariadne_read::is_locked(&e),

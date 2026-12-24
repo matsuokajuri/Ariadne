@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 
 /// 换文件时会停下来的类型。别的类型仍可直接打开，只是翻文件时跳过（比如字幕）。
 const MEDIA: &str = " jpg jpeg jpe jfif png apng gif webp avif jxl jp2 j2k heic heif tif tiff bmp ico tga \
-qoi pnm ppm pgm pbm dds svg svgz exr hdr psd psb xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw \
+qoi pnm ppm pgm pbm pcx dds svg svgz exr hdr psd psb psp pspimage xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw \
+emf wmf emz wmz ani cur jxr wdp hdp \
 mp4 m4v mov mkv webm avi wmv asf flv rm rmvb ts mts m2ts mpg mpeg vob ogv 3gp 3g2 mxf \
 mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff mod s3m xm it \
-mid midi kar rmi pdf epub mobi azw azw3 fb2 djvu xps oxps ps eps ai rtf \
+mid midi kar rmi pdf epub mobi azw azw3 fb2 chm djvu djv xps oxps ps eps ai rtf \
 docx docm dotx doc dot xlsx xlsm xltx xls xlt pptx pptm ppsx potx ppt pps pot \
 odt ott fodt ods ots fods odp otp fodp odg odf \
 stl obj ply gltf glb 3mf off dae fbx step stp iges igs brep las laz pcd xyz e57 pdb cif mol sdf splat spz \
@@ -24,7 +25,8 @@ mod s3m xm it mid midi kar rmi ";
 
 /// 照片和图画：胶片条里列出来，放映时一张张换。
 const PICTURE: &str = " jpg jpeg jpe jfif png apng gif webp avif jxl jp2 j2k heic heif tif tiff bmp ico tga \
-qoi pnm ppm pgm pbm dds svg svgz exr hdr psd psb xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw ";
+qoi pnm ppm pgm pbm pcx dds svg svgz exr hdr psd psb psp pspimage xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw \
+emf wmf emz wmz ani cur jxr wdp hdp ";
 
 fn listed(p: &Path, list: &str) -> bool {
     p.extension()
