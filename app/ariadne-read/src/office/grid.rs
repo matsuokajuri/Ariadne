@@ -15,7 +15,9 @@ use specular_drawpage::{Image, Op, Paint, Stop};
 use super::art::Art;
 use super::format::{self, Shown};
 use super::formula::{self, Formula, Value as Answer};
-use super::rules::{Effect, Rule};
+use super::looks::{self, Pivot, Worn};
+use super::rules::{Bar, Effect, Rule};
+use super::xlsx::mix;
 use crate::page::{Mark, Pages, Rgba, Sheet, WHITE, line, marks_to_ops, shifted};
 use crate::typeset::{Align, Line, Look, Setting, Type, quoted, setter};
 
@@ -188,6 +190,13 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// 写明了没有线：挡住下面样式里的线。
+    pub const NONE: Edge = Edge {
+        width: 0.0,
+        dash: Dash::Solid,
+        color: [0; 4],
+    };
+
     pub fn thin(color: Rgba) -> Edge {
         Edge {
             width: 0.75,
@@ -284,7 +293,9 @@ pub struct Style {
     pub shrink: bool,
     /// 转多少度，逆时针为正；255 是竖着一个字一行。
     pub turn: i16,
+    /// 缩进几级；再加几点（开放文档直接写长度）。
     pub indent: u8,
+    pub pad: f32,
 }
 
 /// 盖在格式上面的改动：条件格式、表格样式的一部分。
@@ -368,18 +379,6 @@ pub struct Column {
     pub style: Option<u32>,
 }
 
-/// 表格样式：每一部分是什么样子。
-#[derive(Clone, Debug, Default)]
-pub struct TableLook {
-    pub whole: Diff,
-    pub header: Diff,
-    pub total: Diff,
-    pub first: Diff,
-    pub last: Diff,
-    pub rows: [Diff; 2],
-    pub cols: [Diff; 2],
-}
-
 #[derive(Clone, Debug)]
 pub struct Table {
     pub area: Area,
@@ -389,7 +388,9 @@ pub struct Table {
     pub last: bool,
     pub row_bands: bool,
     pub col_bands: bool,
-    pub look: Arc<TableLook>,
+    pub look: Arc<looks::Look>,
+    /// 是数据透视表的话，它的结构。
+    pub pivot: Option<Pivot>,
     pub name: String,
     pub columns: Vec<String>,
 }
@@ -462,6 +463,8 @@ pub struct Tab {
     pub columns: Vec<Column>,
     pub default_width: f64,
     pub default_height: f64,
+    /// 缩进一级有多宽。
+    pub indent: f64,
     /// 没写高度的行都藏着。
     pub default_hidden: bool,
     pub merges: Vec<Area>,
@@ -486,6 +489,8 @@ pub struct Tab {
     pub jump: (u32, u64),
     /// 哪格是公式算出来的，按行列排好。
     pub formulas: Vec<Written>,
+    /// 一条公式算出一片的：这一片在哪，和那条公式。
+    pub arrays: Vec<(Area, Arc<str>)>,
 
     /// 每列左边、每行上边的位置；最后多一个。
     pub xs: Vec<f64>,
@@ -530,11 +535,14 @@ impl Tab {
 
     /// 这一格的公式，带等号。
     pub fn formula(&self, r: u32, c: u32) -> Option<String> {
-        let i = self.formulas.binary_search_by_key(&(r, c), |f| f.at).ok()?;
+        let Ok(i) = self.formulas.binary_search_by_key(&(r, c), |f| f.at) else {
+            let one = self.arrays.iter().find(|a| a.0.has(r, c))?;
+            return Some(format!("={}", super::table::plainly(&one.1)));
+        };
         let f = &self.formulas[i];
         let by = |a: u32, b: u32| i64::from(a) - i64::from(b);
         let text = super::table::moved(&f.text, by(r, f.home.0), by(c, f.home.1));
-        Some(format!("={text}"))
+        Some(format!("={}", super::table::plainly(&text)))
     }
 
     /// 后面补上空的行列，窗口再大也是满满的格子。
@@ -622,7 +630,11 @@ impl Tab {
                 }
             }
         }
-        let merged: std::collections::HashSet<u32> = self.merges.iter().map(|m| m.r0).collect();
+        let merged: std::collections::HashSet<u32> = self
+            .merges
+            .iter()
+            .flat_map(|m| m.r0..=m.r1.min(rows))
+            .collect();
         let mut heights: Vec<f64> = vec![
             if self.default_hidden {
                 0.0
@@ -685,18 +697,27 @@ impl Tab {
         self.gutter = f64::from(digits.max(2)) * 5.0 + 9.0;
     }
 
-    /// 没写高度的行，按里面的字算。
+    /// 没写高度的行，按里面的字算：竖着并在一起的格子不算，空格子只要字号大也撑开，和 Excel 一样。
     fn natural(&self, r: &Row, styles: &[Style], widths: &[f64], merged: bool) -> f64 {
         let mut most = 0.0f64;
+        // 默认的行高正好放一行默认的字，别的字号照这个比例。
+        let ratio = styles.first().map_or(1.3, |s| {
+            let k = self.default_height / f64::from(s.face.size);
+            if (1.2..1.8).contains(&k) { k } else { 1.3 }
+        });
         for c in &r.cells {
             let Some(s) = styles.get(c.style as usize) else {
                 continue;
             };
-            let one = f64::from(s.face.size) * 1.3;
+            let area = merged
+                .then(|| self.merges.iter().find(|m| m.has(r.n, u32::from(c.col))))
+                .flatten();
+            if area.is_some_and(|m| m.r1 > m.r0) {
+                continue;
+            }
+            let one = f64::from(s.face.size) * ratio;
             let Value::Text(t) = &c.value else {
-                if !matches!(c.value, Value::Blank) {
-                    most = most.max(one);
-                }
+                most = most.max(one);
                 continue;
             };
             let lines = if s.wrap {
@@ -708,8 +729,7 @@ impl Tab {
                         .sum::<f64>()
                         * f64::from(s.face.size)
                 };
-                let merged = merged && self.merges.iter().any(|m| m.has(r.n, u32::from(c.col)));
-                if merged {
+                if area.is_some() {
                     1.0
                 } else {
                     t.text
@@ -720,7 +740,7 @@ impl Tab {
             } else {
                 1.0
             };
-            most = most.max(one * lines + 1.0);
+            most = most.max(one * lines);
         }
         most.min(409.0)
     }
@@ -1294,8 +1314,12 @@ struct Seen {
     face: Option<Face>,
     fill: Option<Fill>,
     edges: [Option<Edge>; 4],
+    /// 四条边各是谁定的，大的压住小的：表格样式、格子自己的格式、条件格式。
+    ranks: [u8; 4],
+    /// 前面要空出展开按钮的位置。
+    tucked: bool,
     code: Option<Arc<str>>,
-    bar: Option<(f64, f64, f64, Rgba)>,
+    bar: Option<Bar>,
     icon: Option<(u8, u8)>,
     /// 条件格式要求不显示数字，只看图标或数据条。
     bare: bool,
@@ -1341,6 +1365,8 @@ impl Pane<'_> {
             face: None,
             fill: s.fill.clone(),
             edges: s.edges,
+            ranks: s.edges.map(|e| if e.is_some() { looks::OWN } else { 0 }),
+            tucked: false,
             code: None,
             bar: None,
             icon: None,
@@ -1369,14 +1395,8 @@ impl Pane<'_> {
                         done[0] = true;
                     }
                 }
-                Effect::Bar {
-                    from,
-                    to,
-                    axis,
-                    color,
-                    bare,
-                } => {
-                    out.bar = out.bar.or(Some((from, to, axis, color)));
+                Effect::Bar { bar, bare } => {
+                    out.bar = out.bar.or(Some(bar));
                     out.bare |= bare;
                 }
                 Effect::Icon { set, at, bare } => {
@@ -1429,13 +1449,14 @@ impl Pane<'_> {
 
         let (rows, cols) = (self.rows.clone(), self.cols.clone());
         let (nr, nc) = (rows.len(), cols.len());
-        let mut hor: Vec<Option<Edge>> = vec![None; (nr + 1) * nc];
-        let mut ver: Vec<Option<Edge>> = vec![None; nr * (nc + 1)];
-        let heavier = |slot: &mut Option<Edge>, e: Option<Edge>| {
-            if let Some(e) = e
-                && slot.is_none_or(|s| e.weight() > s.weight())
+        let mut hor: Vec<Option<(u8, Edge)>> = vec![None; (nr + 1) * nc];
+        let mut ver: Vec<Option<(u8, Edge)>> = vec![None; nr * (nc + 1)];
+        // 两格合用的一条边：先看谁定的，再看谁粗。
+        let heavier = |slot: &mut Option<(u8, Edge)>, s: &Seen, i: usize| {
+            if let Some(e) = s.edges[i]
+                && slot.is_none_or(|(k, o)| (s.ranks[i], e.weight()) > (k, o.weight()))
             {
-                *slot = Some(e);
+                *slot = Some((s.ranks[i], e));
             }
         };
         let mut looks: HashMap<(u32, u32), Seen> = HashMap::new();
@@ -1451,21 +1472,18 @@ impl Pane<'_> {
                 let inside = |v: i64, n: usize| (0..n as i64).contains(&v);
                 if inside(ci, nc) {
                     if inside(ri, nr + 1) && !(r > 0 && same(r - 1, c)) {
-                        heavier(&mut hor[ri as usize * nc + ci as usize], s.edges[1]);
+                        heavier(&mut hor[ri as usize * nc + ci as usize], &s, 1);
                     }
                     if inside(ri + 1, nr + 1) && !same(r + 1, c) {
-                        heavier(&mut hor[(ri + 1) as usize * nc + ci as usize], s.edges[3]);
+                        heavier(&mut hor[(ri + 1) as usize * nc + ci as usize], &s, 3);
                     }
                 }
                 if inside(ri, nr) {
                     if inside(ci, nc + 1) && !(c > 0 && same(r, c - 1)) {
-                        heavier(&mut ver[ri as usize * (nc + 1) + ci as usize], s.edges[0]);
+                        heavier(&mut ver[ri as usize * (nc + 1) + ci as usize], &s, 0);
                     }
                     if inside(ci + 1, nc + 1) && !same(r, c + 1) {
-                        heavier(
-                            &mut ver[ri as usize * (nc + 1) + (ci + 1) as usize],
-                            s.edges[2],
-                        );
+                        heavier(&mut ver[ri as usize * (nc + 1) + (ci + 1) as usize], &s, 2);
                     }
                 }
                 if inside(ri, nr) && inside(ci, nc) {
@@ -1476,7 +1494,11 @@ impl Pane<'_> {
 
         self.fills(&looks, &merged, &merges);
         self.texts(&looks, &merged, &merges, set);
-        self.borders(&hor, &ver, nc);
+        let drawn = |v: Vec<Option<(u8, Edge)>>| -> Vec<Option<Edge>> {
+            let seen = |e: Option<(u8, Edge)>| e.map(|e| e.1).filter(|e| e.width > 0.0);
+            v.into_iter().map(seen).collect()
+        };
+        self.borders(&drawn(hor), &drawn(ver), nc);
         self.sparks();
         let notes = tab.notes.iter().map(|n| n.at);
         for (r, c) in notes.filter(|(r, c)| rows.contains(r) && cols.contains(c)) {
@@ -1585,18 +1607,39 @@ impl Pane<'_> {
             .filter_map(|(k, s)| Some((*k, s.bar?)))
             .collect();
         bars.sort_by_key(|b| b.0);
-        for ((r, c), (from, to, axis, color)) in bars {
+        for ((r, c), bar) in bars {
             let (x, y) = (self.x(c) + 1.5, self.y(r) + 1.5);
             let (w, h) = (self.x(c + 1) - 1.5 - x, self.y(r + 1) - 1.5 - y);
             if w > 0.0 && h > 0.0 {
-                self.marks
-                    .push(rect(Rect::new(x + w * from, y, x + w * to, y + h), color));
-                if axis > 0.0 {
-                    let a = x + w * axis;
+                let (from, to) = (x + w * bar.from, x + w * bar.to);
+                let b = Rect::new(from.min(to), y, from.max(to), y + h);
+                if b.width() > 0.0 {
+                    self.marks.push(if bar.fade {
+                        let tip = mix(bar.color, [255; 4], 0.17);
+                        let turn = if to < from { 180.0 } else { 0.0 };
+                        gradient(b, Some(turn), &[(0.0, bar.color), (1.0, tip)])
+                    } else {
+                        rect(b, bar.color)
+                    });
+                }
+                if let (Some(color), true) = (bar.edge, b.width() > 0.0) {
+                    let e = Edge {
+                        width: 0.75,
+                        dash: Dash::Solid,
+                        color,
+                    };
+                    let b = b.inset(-0.375);
+                    e.draw((b.x0, b.y0), (b.x1, b.y0), &mut self.marks);
+                    e.draw((b.x0, b.y1), (b.x1, b.y1), &mut self.marks);
+                    e.draw((b.x0, b.y0), (b.x0, b.y1), &mut self.marks);
+                    e.draw((b.x1, b.y0), (b.x1, b.y1), &mut self.marks);
+                }
+                if let Some((at, color)) = bar.axis {
+                    let a = x + w * at;
                     Edge {
-                        width: 0.5,
+                        width: 0.75,
                         dash: Dash::Dashed,
-                        color: [90, 90, 90, 255],
+                        color,
                     }
                     .draw((a, y - 1.5), (a, y + h + 1.5), &mut self.marks);
                 }
@@ -1873,7 +1916,12 @@ impl Pane<'_> {
                 .trim_end()
                 .to_owned();
         }
-        let indent = f64::from(style.indent) * f64::from(face.size) * 0.82;
+        let level = f64::from(style.indent);
+        let mut indent = level * self.tab.indent + f64::from(style.pad);
+        if seen.tucked {
+            // 透视表里能展开收起的标题，前面空出按钮的位置，一级比一级多让一点。
+            indent += self.tab.default_height * (0.71 + 0.25 * level);
+        }
         let (lp, rp) = match across {
             Across::Right => (PAD, PAD + indent),
             Across::Center | Across::Span => (PAD, PAD),
@@ -2213,13 +2261,15 @@ fn shorter(v: f64, n: usize) -> String {
         let digits = n.saturating_sub(6 + usize::from(v < 0.0)).min(9);
         let s = format!("{v:.digits$E}");
         // Rust 写 1E9，Excel 写 1E+09。
-        return match s.split_once('E') {
+        let s = match s.split_once('E') {
             Some((m, e)) => {
                 let (sign, e) = e.strip_prefix('-').map_or(('+', e), |e| ('-', e));
                 format!("{m}E{sign}{e:0>2}")
             }
             None => s,
         };
+        // 写成指数也放不下，就写整数，后面再缩小。
+        return if s.len() <= n { s } else { format!("{v:.0}") };
     }
     let places = n.saturating_sub(whole + 1).min(10);
     let s = format!("{v:.places$}");
@@ -2284,8 +2334,10 @@ fn put_on(d: &Diff, s: &Style, out: &mut Seen, done: &mut [bool; 3]) {
         done[1] = true;
     }
     if !done[2] && d.edges.iter().any(Option::is_some) {
-        for (o, e) in out.edges.iter_mut().zip(d.edges) {
-            *o = e.or(*o);
+        for (i, e) in d.edges.into_iter().enumerate() {
+            if e.is_some() {
+                (out.edges[i], out.ranks[i]) = (e, looks::OWN + 1);
+            }
         }
         done[2] = true;
     }
@@ -2296,46 +2348,21 @@ fn put_on(d: &Diff, s: &Style, out: &mut Seen, done: &mut [bool; 3]) {
 
 /// 表格样式垫在格子自己的格式下面。
 fn dress(t: &Table, r: u32, c: u32, s: &Style, out: &mut Seen) {
-    let a = t.area;
-    let head = t.header && r == a.r0;
-    let foot = t.total && r == a.r1;
-    let top = a.r0 + u32::from(t.header);
-    let bottom = a.r1 - u32::from(t.total && a.r1 > a.r0);
-    let look = &t.look;
+    let mut worn = Vec::new();
+    match &t.pivot {
+        Some(p) => {
+            p.wear(&t.look, t.area, r, c, &mut worn);
+            out.tucked = p.tucked(r - t.area.r0, c - t.area.c0);
+        }
+        None => t.wear(r, c, &mut worn),
+    }
     // 越靠前越优先。
-    let mut parts: Vec<(&Diff, Area)> = Vec::new();
-    if head {
-        parts.push((&look.header, Area { r1: a.r0, ..a }));
-    }
-    if foot {
-        parts.push((&look.total, Area { r0: a.r1, ..a }));
-    }
-    if t.first && c == a.c0 {
-        parts.push((&look.first, Area { c1: a.c0, ..a }));
-    }
-    if t.last && c == a.c1 {
-        parts.push((&look.last, Area { c0: a.c1, ..a }));
-    }
-    if !head && !foot {
-        if t.row_bands {
-            parts.push((
-                &look.rows[((r - top) % 2) as usize],
-                Area { r0: r, r1: r, ..a },
-            ));
-        }
-        if t.col_bands {
-            let body = Area {
-                r0: top,
-                r1: bottom,
-                c0: c,
-                c1: c,
-            };
-            parts.push((&look.cols[((c - a.c0) % 2) as usize], body));
-        }
-    }
-    parts.push((&look.whole, a));
-    let mut face: Option<Face> = None;
-    for (d, area) in &parts {
+    let mut parts: Vec<(u8, &Diff, Area)> = worn
+        .into_iter()
+        .map(|(i, a)| (looks::rank(i, t.pivot.is_some()), &t.look.parts[i], a))
+        .collect();
+    parts.sort_by_key(|p| std::cmp::Reverse(p.0));
+    for (rank, d, area) in &parts {
         if out.fill.is_none() {
             out.fill = d.fill.clone();
         }
@@ -2345,22 +2372,78 @@ fn dress(t: &Table, r: u32, c: u32, s: &Style, out: &mut Seen) {
             if c == area.c1 { d.edges[2] } else { d.inner[1] },
             if r == area.r1 { d.edges[3] } else { d.inner[0] },
         ];
-        for (o, e) in out.edges.iter_mut().zip(sides) {
-            *o = o.or(e);
+        for (i, e) in sides.into_iter().enumerate() {
+            if out.edges[i].is_none() && e.is_some() {
+                (out.edges[i], out.ranks[i]) = (e, *rank);
+            }
         }
     }
-    if let Some(c) = parts
-        .iter()
-        .find_map(|(d, _)| d.color)
-        .filter(|_| s.face.auto)
-    {
-        face.get_or_insert_with(|| (*s.face).clone()).color = c;
+    let first =
+        |get: &dyn Fn(&Diff) -> Option<bool>| parts.iter().find_map(|p| get(p.1)).unwrap_or(false);
+    let mut face = (*s.face).clone();
+    if s.face.auto {
+        face.color = parts.iter().find_map(|p| p.1.color).unwrap_or(face.color);
     }
-    if parts.iter().any(|(d, _)| d.bold == Some(true)) {
-        face.get_or_insert_with(|| (*s.face).clone()).bold = true;
+    face.bold |= first(&|d| d.bold);
+    face.italic |= first(&|d| d.italic);
+    face.strike |= first(&|d| d.strike);
+    face.underline |= first(&|d| d.underline);
+    if face != *s.face {
+        out.face = Some(face);
     }
-    if face.is_some() {
-        out.face = face;
+}
+
+impl Table {
+    /// 这一格套样式的哪几个部位。
+    fn wear(&self, r: u32, c: u32, out: &mut Worn) {
+        let a = self.area;
+        let head = self.header && r == a.r0;
+        let foot = self.total && r == a.r1;
+        let row = Area { r0: r, r1: r, ..a };
+        if head || foot {
+            let (line, corners) = if head {
+                (looks::HEAD, looks::HEAD_CELLS)
+            } else {
+                (looks::TOTAL, looks::TOTAL_CELLS)
+            };
+            if self.last && c == a.c1 {
+                out.push((corners + 1, Area::one(r, c)));
+            }
+            if self.first && c == a.c0 {
+                out.push((corners, Area::one(r, c)));
+            }
+            out.push((line, row));
+        }
+        if self.first && c == a.c0 {
+            out.push((looks::FIRST, Area { c1: c, ..a }));
+        }
+        if self.last && c == a.c1 {
+            out.push((looks::LAST, Area { c0: c, ..a }));
+        }
+        if !head && !foot {
+            let top = a.r0 + u32::from(self.header);
+            let bottom = a.r1 - u32::from(self.total && a.r1 > a.r0);
+            if self.row_bands {
+                let (k, x) = self.look.band(looks::ROWS, r - top, bottom - top);
+                let area = Area {
+                    r0: top + x.start,
+                    r1: top + x.end,
+                    ..a
+                };
+                out.push((k, area));
+            }
+            if self.col_bands {
+                let (k, x) = self.look.band(looks::COLS, c - a.c0, a.c1 - a.c0);
+                let area = Area {
+                    r0: top,
+                    r1: bottom,
+                    c0: a.c0 + x.start,
+                    c1: a.c0 + x.end,
+                };
+                out.push((k, area));
+            }
+        }
+        out.push((looks::WHOLE, a));
     }
 }
 
@@ -2440,5 +2523,6 @@ mod tests {
         assert_eq!(shorter(-0.5, 10), "-0.5");
         assert_eq!(shorter(123_456_789_012.0, 7), "1.2E+11");
         assert_eq!(shorter(1234.0, 4), "1234");
+        assert_eq!(shorter(144.0, 2), "144");
     }
 }

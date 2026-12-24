@@ -2,11 +2,13 @@
 
 use std::collections::HashMap;
 
-use encoding_rs::Encoding;
 use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Shape};
-use super::{NS, Parts, codepage, f64_at, hex, i16_at, u8_at, u16_at, u32_at, wide};
+use super::look::{Rules, Tables, table_styles};
+use super::pivot::Pivots;
+use super::tokens::{Age, Reader, Shelf, fault, rk};
+use super::{NS, Parts, codepage, f64_at, hex, i16_at, literal, u8_at, u16_at, u32_at, wide};
 use crate::office::grid::letters;
 use crate::office::xml::{Package, escape};
 
@@ -50,6 +52,21 @@ fn section<'b, 'a>(all: &'b [R<'a>], i: usize) -> &'b [R<'a>] {
         }
     }
     &all[i..]
+}
+
+/// 新版本补的记录，太长的续在后面，续的每段自己带着头。
+fn whole(all: &[R<'_>], i: usize) -> Vec<u8> {
+    let mut v = all[i].d.to_vec();
+    for r in &all[i + 1..] {
+        let head = match r.id {
+            CONTINUE => 0,
+            0x812 => 4,
+            0x875 | 0x87F => 12,
+            _ => break,
+        };
+        v.extend_from_slice(r.d.get(head..).unwrap_or(&[]));
+    }
+    v
 }
 
 /// 后面跟着的几段续接。
@@ -131,287 +148,6 @@ impl Segments<'_> {
     }
 }
 
-/// 公式里引用别的表要查的：哪本工作簿（自己是 `true`）、从第几张到第几张。
-type Extern = Vec<(bool, i16, i16)>;
-
-struct Reader {
-    new: bool,
-    code: &'static Encoding,
-    sheets: Vec<String>,
-    names: Vec<String>,
-    externs: Extern,
-}
-
-impl Reader {
-    /// 字数在前面的字符串；`wide` 是字数占两个字节。返回文字和一共几个字节。
-    fn string(&self, d: &[u8], two: bool) -> Option<(String, usize)> {
-        let (n, mut at) = if two {
-            (usize::from(u16_at(d, 0)?), 2)
-        } else {
-            (usize::from(u8_at(d, 0)?), 1)
-        };
-        if !self.new {
-            let b = d.get(at..(at + n).min(d.len()))?;
-            return Some((
-                self.code.decode_without_bom_handling(b).0.into_owned(),
-                at + n,
-            ));
-        }
-        let flags = u8_at(d, at)?;
-        at += 1;
-        if flags & 8 != 0 {
-            at += 2;
-        }
-        if flags & 4 != 0 {
-            at += 4;
-        }
-        let (t, len) = self.chars(d.get(at..)?, n, flags);
-        Some((t, at + len))
-    }
-
-    fn chars(&self, d: &[u8], n: usize, flags: u8) -> (String, usize) {
-        if flags & 1 != 0 {
-            let b = &d[..(n * 2).min(d.len())];
-            (wide(b), n * 2)
-        } else {
-            (
-                d[..n.min(d.len())].iter().map(|b| char::from(*b)).collect(),
-                n,
-            )
-        }
-    }
-
-    // ---- 公式 ----
-
-    fn reference(&self, i: u16) -> String {
-        let quote = |a: &str| format!("'{}'", a.replace('\'', "''"));
-        match self.externs.get(usize::from(i)) {
-            Some((true, a, b)) if *a >= 0 => {
-                let name = |i: i16| self.sheets.get(i as usize).cloned().unwrap_or_default();
-                if a == b {
-                    quote(&name(*a))
-                } else {
-                    quote(&format!("{}:{}", name(*a), name(*b)))
-                }
-            }
-            _ => "#REF".into(),
-        }
-    }
-
-    /// 把编译好的公式写回文字；`home` 是它所在的格子。
-    fn formula(&self, d: &[u8], home: (u16, u16)) -> Option<String> {
-        let mut st: Vec<String> = Vec::new();
-        let mut at = 0;
-        let cell = |r: u16, c: u16, near: bool| {
-            let (rr, cr) = (c & 0x8000 != 0, c & 0x4000 != 0);
-            let mut col = c & 0xFF;
-            let mut row = r;
-            if near {
-                if rr {
-                    row = row.wrapping_add(home.0);
-                }
-                if cr {
-                    col = (col + home.1) & 0xFF;
-                }
-            }
-            format!(
-                "{}{}{}{}",
-                if cr { "" } else { "$" },
-                letters(col.into()),
-                if rr { "" } else { "$" },
-                u32::from(row) + 1
-            )
-        };
-        // BIFF5 的行号里带着相对的标记，列只有一个字节。
-        let place = |at: usize| -> Option<(u16, u16, usize)> {
-            if self.new {
-                Some((u16_at(d, at)?, u16_at(d, at + 2)?, 4))
-            } else {
-                let r = u16_at(d, at)?;
-                Some((r & 0x3FFF, u16::from(u8_at(d, at + 2)?) | r & 0xC000, 3))
-            }
-        };
-        let block = |at: usize| -> Option<([(u16, u16); 2], usize)> {
-            if self.new {
-                Some((
-                    [
-                        (u16_at(d, at)?, u16_at(d, at + 4)?),
-                        (u16_at(d, at + 2)?, u16_at(d, at + 6)?),
-                    ],
-                    8,
-                ))
-            } else {
-                let (a, b) = (u16_at(d, at)?, u16_at(d, at + 2)?);
-                let (c, e) = (u16::from(u8_at(d, at + 4)?), u16::from(u8_at(d, at + 5)?));
-                Some((
-                    [(a & 0x3FFF, c | a & 0xC000), (b & 0x3FFF, e | b & 0xC000)],
-                    6,
-                ))
-            }
-        };
-        let pair = |[a, b]: [(u16, u16); 2], near: bool| {
-            format!("{}:{}", cell(a.0, a.1, near), cell(b.0, b.1, near))
-        };
-        while at < d.len() {
-            let t = d[at];
-            at += 1;
-            let base = if t >= 0x20 { t & 0x1F | 0x20 } else { t };
-            match base {
-                0x03..=0x11 => {
-                    let b = st.pop()?;
-                    let a = st.pop()?;
-                    let op = [
-                        "+", "-", "*", "/", "^", "&", "<", "<=", "=", ">=", ">", "<>", " ", ",",
-                        ":",
-                    ][usize::from(base) - 3];
-                    st.push(format!("{a}{op}{b}"));
-                }
-                0x12 | 0x13 => {
-                    let a = st.pop()?;
-                    st.push(format!("{}{a}", if base == 0x12 { "+" } else { "-" }));
-                }
-                0x14 => {
-                    let a = st.pop()?;
-                    st.push(format!("{a}%"));
-                }
-                0x15 => {
-                    let a = st.pop()?;
-                    st.push(format!("({a})"));
-                }
-                0x16 => st.push(String::new()),
-                0x17 => {
-                    let (s, n) = self.string(d.get(at..)?, false)?;
-                    st.push(format!("\"{}\"", s.replace('"', "\"\"")));
-                    at += n;
-                }
-                0x19 => {
-                    let (g, w) = (u8_at(d, at)?, u16_at(d, at + 1)?);
-                    at += 3;
-                    if g & 4 != 0 {
-                        at += (usize::from(w) + 1) * 2;
-                    }
-                    if g & 0x10 != 0 {
-                        let a = st.pop()?;
-                        st.push(format!("SUM({a})"));
-                    }
-                }
-                0x1C => {
-                    st.push(fault(u8_at(d, at)?).into());
-                    at += 1;
-                }
-                0x1D => {
-                    st.push(if u8_at(d, at)? != 0 { "TRUE" } else { "FALSE" }.into());
-                    at += 1;
-                }
-                0x1E => {
-                    st.push(u16_at(d, at)?.to_string());
-                    at += 2;
-                }
-                0x1F => {
-                    st.push(format!("{}", f64_at(d, at)?));
-                    at += 8;
-                }
-                0x21 | 0x22 => {
-                    let (n, id) = if base == 0x21 {
-                        let id = u16_at(d, at)?;
-                        at += 2;
-                        (None, id)
-                    } else {
-                        let n = u8_at(d, at)? & 0x7F;
-                        let id = u16_at(d, at + 1)? & 0x7FFF;
-                        at += 3;
-                        (Some(n), id)
-                    };
-                    let known = FUNCTIONS.iter().find(|f| f.0 == id);
-                    let n = usize::from(match n {
-                        Some(n) => n,
-                        None => known?.2,
-                    });
-                    let mut args = st.split_off(st.len().checked_sub(n)?);
-                    let name = match known {
-                        Some(f) => f.1.to_owned(),
-                        // 255 是外面加进来的函数，名字是第一个参数。
-                        None if id == 255 && !args.is_empty() => args.remove(0),
-                        None => return None,
-                    };
-                    st.push(format!("{name}({})", args.join(",")));
-                }
-                0x23 => {
-                    st.push(
-                        self.names
-                            .get(usize::from(u16_at(d, at)?).checked_sub(1)?)?
-                            .clone(),
-                    );
-                    at += if self.new { 4 } else { 14 };
-                }
-                0x24 | 0x2C => {
-                    let (r, c, n) = place(at)?;
-                    at += n;
-                    st.push(cell(r, c, base == 0x2C));
-                }
-                0x25 | 0x2D => {
-                    let (b, n) = block(at)?;
-                    at += n;
-                    st.push(pair(b, base == 0x2D));
-                }
-                0x26..=0x28 => at += 6,
-                0x29 => at += 2,
-                0x2A => {
-                    at += if self.new { 4 } else { 3 };
-                    st.push("#REF!".into());
-                }
-                0x2B => {
-                    at += if self.new { 8 } else { 6 };
-                    st.push("#REF!".into());
-                }
-                0x3A if self.new => {
-                    let i = u16_at(d, at)?;
-                    let (r, c, n) = place(at + 2)?;
-                    at += 2 + n;
-                    st.push(format!("{}!{}", self.reference(i), cell(r, c, false)));
-                }
-                0x3B if self.new => {
-                    let i = u16_at(d, at)?;
-                    let (b, n) = block(at + 2)?;
-                    at += 2 + n;
-                    st.push(format!("{}!{}", self.reference(i), pair(b, false)));
-                }
-                0x3C if self.new => {
-                    at += 6;
-                    st.push("#REF!".into());
-                }
-                0x3D if self.new => {
-                    at += 10;
-                    st.push("#REF!".into());
-                }
-                _ => return None,
-            }
-        }
-        (st.len() == 1).then(|| st.pop()).flatten()
-    }
-}
-
-fn fault(b: u8) -> &'static str {
-    match b {
-        0x00 => "#NULL!",
-        0x07 => "#DIV/0!",
-        0x0F => "#VALUE!",
-        0x17 => "#REF!",
-        0x1D => "#NAME?",
-        0x24 => "#NUM!",
-        _ => "#N/A",
-    }
-}
-
-fn rk(v: u32) -> f64 {
-    let n = if v & 2 != 0 {
-        f64::from(v as i32 >> 2)
-    } else {
-        f64::from_bits(u64::from(v & 0xFFFF_FFFC) << 32)
-    };
-    if v & 1 != 0 { n / 100.0 } else { n }
-}
-
 struct Font {
     name: String,
     /// `<rPr>`、`<font>` 里的内容。
@@ -456,12 +192,12 @@ impl Globals<'_> {
     fn words(&self, w: &Words) -> String {
         let chars: Vec<u16> = w.text.encode_utf16().collect();
         if w.runs.is_empty() || chars.is_empty() {
-            return format!("<t>{}</t>", escape(&w.text));
+            return format!("<t>{}</t>", literal(&w.text));
         }
         let mut out = String::new();
         let mut cut = |a: usize, b: usize, f: Option<u16>| {
             if b > a {
-                let t = escape(&String::from_utf16_lossy(&chars[a..b.min(chars.len())]));
+                let t = literal(&String::from_utf16_lossy(&chars[a..b.min(chars.len())]));
                 let p = f
                     .and_then(|f| self.font(f))
                     .map(|f| format!("<rPr>{}</rPr>", f.xml.replace("<name ", "<rFont ")))
@@ -483,8 +219,39 @@ impl Globals<'_> {
     }
 }
 
+/// 扩展里写的渐变底色。
+pub(super) fn gradient(d: &[u8]) -> Option<String> {
+    let n = |i: usize| super::f64_at(d, i);
+    let mut out = format!(
+        "<gradientFill type=\"{}\" degree=\"{}\" left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\">",
+        if u32_at(d, 0)? == 0 { "linear" } else { "path" },
+        n(4)?,
+        n(12)?,
+        n(20)?,
+        n(28)?,
+        n(36)?
+    );
+    for s in d.get(48..)?.chunks_exact(22) {
+        let v = u32_at(s, 2)?;
+        let color = match u16_at(s, 0)? {
+            1 => format!("indexed=\"{v}\""),
+            2 => format!(
+                "rgb=\"FF{}\"",
+                hex([v as u8, (v >> 8) as u8, (v >> 16) as u8])
+            ),
+            _ => format!("theme=\"{v}\""),
+        };
+        out.push_str(&format!(
+            "<stop position=\"{}\"><color {color} tint=\"{}\"/></stop>",
+            super::f64_at(s, 6)?,
+            super::f64_at(s, 14)?
+        ));
+    }
+    Some(out + "</gradientFill>")
+}
+
 /// 扩展里写的颜色，比 56 色的准。
-fn full_color(d: &[u8]) -> Option<String> {
+pub(super) fn full_color(d: &[u8]) -> Option<String> {
     let tint = f64::from(i16_at(d, 2)?) / 32767.0;
     let tint = if tint == 0.0 {
         String::new()
@@ -505,7 +272,7 @@ fn full_color(d: &[u8]) -> Option<String> {
     }
 }
 
-const LINES: [&str; 14] = [
+pub(super) const LINES: [&str; 14] = [
     "none",
     "thin",
     "medium",
@@ -521,7 +288,7 @@ const LINES: [&str; 14] = [
     "mediumDashDotDot",
     "slantDashDot",
 ];
-const PATTERNS: [&str; 19] = [
+pub(super) const PATTERNS: [&str; 19] = [
     "none",
     "solid",
     "mediumGray",
@@ -554,12 +321,16 @@ fn styles(g: &Globals<'_>) -> String {
             let (Some(kind), Some(len)) = (u16_at(r.d, at), u16_at(r.d, at + 2)) else {
                 break;
             };
-            if let Some(c) =
-                r.d.get(at + 4..)
-                    .filter(|_| matches!(kind, 4 | 5 | 7..=11 | 13))
-                    .and_then(full_color)
-            {
-                extra.entry(n).or_default().insert(kind, c);
+            let d = r.d.get(at + 4..at + usize::from(len)).unwrap_or(&[]);
+            let v = match kind {
+                4 | 5 | 7..=11 | 13 => full_color(d),
+                6 => gradient(d),
+                // 缩进超过 15 级的。
+                15 => u16_at(d, 0).map(|n| n.to_string()),
+                _ => None,
+            };
+            if let Some(v) = v {
+                extra.entry(n).or_default().insert(kind, v);
             }
             at += usize::from(len.max(4));
         }
@@ -571,7 +342,7 @@ fn styles(g: &Globals<'_>) -> String {
         match r.id {
             0x041E | 0x001E if r.d.len() > 3 => {
                 let id = u16_at(r.d, 0).unwrap_or(0);
-                if let Some((t, _)) = g.r.string(&r.d[2..], g.r.new) {
+                if let Some((t, _)) = g.r.string(&r.d[2..], g.r.age == Age::Eight) {
                     formats.push_str(&format!(
                         "<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>",
                         escape(&t)
@@ -591,7 +362,7 @@ fn styles(g: &Globals<'_>) -> String {
                 let align = s(6);
                 // 左、右、上、下、斜线的样式和颜色；图案和两种颜色。
                 let (sides, slant, pattern, fore, back, turn, indent, shrink);
-                if g.r.new {
+                if g.r.age == Age::Eight {
                     let (a, b, c) = (l(10), l(14), s(18));
                     sides = [
                         (a & 15, a >> 16 & 127, 9),
@@ -618,11 +389,16 @@ fn styles(g: &Globals<'_>) -> String {
                     (indent, shrink) = (0, 0);
                 }
                 let p = PATTERNS.get(pattern as usize).unwrap_or(&"none");
-                fills.push_str(&format!(
-                    "<fill><patternFill patternType=\"{p}\"><fgColor {}/><bgColor {}/></patternFill></fill>",
-                    color(4, fore),
-                    color(5, back)
-                ));
+                fills.push_str(&match own.and_then(|e| e.get(&6)) {
+                    Some(g) => format!("<fill>{g}</fill>"),
+                    None => format!(
+                        "<fill><patternFill patternType=\"{p}\"><fgColor {}/><bgColor {}/></patternFill></fill>",
+                        color(4, fore),
+                        color(5, back)
+                    ),
+                });
+                let deep = own.and_then(|e| e.get(&15)?.parse().ok());
+                let indent = deep.unwrap_or(indent);
                 borders.push_str(&format!(
                     "<border diagonalDown=\"{}\" diagonalUp=\"{}\">",
                     slant.0 & 1,
@@ -687,7 +463,7 @@ fn styles(g: &Globals<'_>) -> String {
         .collect();
     format!(
         "<styleSheet><numFmts>{formats}</numFmts><fonts>{fonts}</fonts><fills>{fills}</fills><borders>{borders}</borders><cellXfs>{xfs}</cellXfs>\
-         <dxfs>DXFS</dxfs><colors><indexedColors>{colors}</indexedColors></colors></styleSheet>"
+         <dxfs>DXFS</dxfs>LOOKS<colors><indexedColors>{colors}</indexedColors></colors></styleSheet>"
     )
 }
 
@@ -715,15 +491,8 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         .find(|r| r.id == 0x42)
         .and_then(|r| u16_at(r.d, 0))
         .unwrap_or(1252);
-    let mut r = Reader {
-        new,
-        code: codepage(code),
-        sheets: Vec::new(),
-        names: Vec::new(),
-        externs: Vec::new(),
-    };
+    let mut r = Reader::new(if new { Age::Eight } else { Age::Five }, codepage(code));
     let mut tabs: Vec<(u32, u8, u8)> = Vec::new();
-    let mut own = Vec::new();
     for x in globals {
         match x.id {
             0x85 if x.d.len() > 6 => {
@@ -731,20 +500,18 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
                 r.sheets
                     .push(r.string(&x.d[6..], false).map(|s| s.0).unwrap_or_default());
             }
-            // 写着 0x0401 的是这本工作簿自己。
-            0x1AE => own.push(u16_at(x.d, 2) == Some(0x0401)),
-            0x17 if new => {
-                for i in 0..usize::from(u16_at(x.d, 0).unwrap_or(0)) {
-                    let at = 2 + i * 6;
-                    let (Some(b), Some(f), Some(l)) =
-                        (u16_at(x.d, at), i16_at(x.d, at + 2), i16_at(x.d, at + 4))
-                    else {
-                        break;
-                    };
-                    r.externs
-                        .push((own.get(usize::from(b)).copied().unwrap_or(true), f, l));
+            0x1AE => {
+                let shelf = shelf(&r, x.d);
+                r.shelves.push(shelf);
+            }
+            // 别处的名字，跟在它那本后面。
+            0x23 if new && x.d.len() > 6 => {
+                let name = r.string(&x.d[6..], false).map(|s| s.0).unwrap_or_default();
+                if let Some(s) = r.shelves.last_mut() {
+                    s.names.push(name);
                 }
             }
+            0x17 if new => r.learn(x.d),
             _ => {}
         }
     }
@@ -761,11 +528,13 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
                 .map(|d| r.chars(d, n, if new { x.d[14] } else { 0 }))
                 .unwrap_or_default();
         r.names.push(name);
+        r.scopes
+            .push(u16_at(x.d, 8).and_then(|s| usize::from(s).checked_sub(1)));
+        let end = (from + used + len).min(x.d.len());
         named.push((
             flags & 0x20 != 0,
-            x.d.get(from + used..(from + used + len).min(x.d.len()))
-                .unwrap_or(&[])
-                .to_vec(),
+            x.d.get(from + used..end).unwrap_or(&[]).to_vec(),
+            x.d[end..].to_vec(),
         ));
     }
 
@@ -882,8 +651,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         blips: HashMap::new(),
         charts: 0,
     };
-    let mut dxfs = String::new();
-    let mut dxf_count = 0;
+    let (mut dxfs, mut dxf_count, looks) = table_styles(globals.iter().map(|r| (r.id, r.d)));
     let mut sheets = String::new();
     for (i, (from, state, kind)) in tabs.iter().enumerate() {
         let Some(at) = starts.get(&(*from as usize)).copied() else {
@@ -918,17 +686,20 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         ));
     }
     let mut parts = art.parts;
-    parts.put("xl/styles.xml", styles(&g).replace("DXFS", &dxfs));
+    parts.put(
+        "xl/styles.xml",
+        styles(&g).replace("DXFS", &dxfs).replace("LOOKS", &looks),
+    );
     parts.link(wb, "styles", "xl/styles.xml");
     let names: String = named
         .iter()
         .zip(&g.r.names)
         .filter(|(n, _)| !n.0 && !n.1.is_empty())
-        .filter_map(|((_, f), name)| {
+        .filter_map(|((_, f, more), name)| {
             Some(format!(
                 "<definedName name=\"{}\">{}</definedName>",
                 escape(name),
-                escape(&g.r.formula(f, (0, 0))?)
+                escape(&g.r.formula(f, more, (0, 0))?)
             ))
         })
         .collect();
@@ -940,6 +711,95 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         format!("<workbook {NS}><workbookPr date1904=\"{}\"/><sheets>{sheets}</sheets><definedNames>{names}</definedNames></workbook>", u8::from(old)),
     );
     Ok(parts.finish())
+}
+
+/// 引用到的一本：自己、别的工作簿、一套外加的函数。
+fn shelf(r: &Reader, d: &[u8]) -> Shelf {
+    let mut out = Shelf::default();
+    match u16_at(d, 2) {
+        Some(0x0401) => out.own = true,
+        Some(0x3A01) | None => {}
+        _ if r.age == Age::Five => {}
+        _ => {
+            let Some((path, mut at)) = r.string(&d[2..], true) else {
+                return out;
+            };
+            at += 2;
+            // 路径里的分隔符写成控制字符，只要最后的文件名。
+            let file = path.rsplit(|c: char| c < ' ' || matches!(c, '\\' | '/'));
+            out.title = format!("[{}]", file.into_iter().next().unwrap_or(""));
+            for _ in 0..u16_at(d, 0).unwrap_or(0) {
+                let Some((s, n)) = d.get(at..).and_then(|d| r.string(d, true)) else {
+                    break;
+                };
+                out.sheets.push(s);
+                at += n;
+            }
+        }
+    }
+    out
+}
+
+/// 每一格的公式，写成 `<f>`。几格共用一条的，每格都算出自己的写法。
+fn written(r: &Reader, all: &[R<'_>]) -> HashMap<(u16, u16), String> {
+    /// 几格共用的：范围、公式、后面跟着的、是不是数组公式。
+    type Group<'a> = ([u16; 4], &'a [u8], &'a [u8], bool);
+    let mut out = HashMap::new();
+    let mut groups: HashMap<(u16, u16), Group<'_>> = HashMap::new();
+    let mut members = Vec::new();
+    let mut last = (0, 0);
+    let mut deep = 0;
+    // 从第几个字节起是长度，再后面是公式。
+    let split = |d: &'_ [u8], at: usize| {
+        let n = usize::from(u16_at(d, at)?);
+        Some((at + 2, at + 2 + n)).filter(|e| e.1 <= d.len() && n > 0)
+    };
+    for R { id, d } in all {
+        match *id {
+            BOF => deep += 1,
+            EOF => deep -= 1,
+            _ if deep != 1 => {}
+            0x06 | 0x206 | 0x406 => {
+                last = (u16_at(d, 0).unwrap_or(0), u16_at(d, 2).unwrap_or(0));
+                let Some((a, b)) = split(d, 20) else { continue };
+                if let (1, Some(row), Some(col)) = (d[a], u16_at(d, a + 1), u16_at(d, a + 3)) {
+                    members.push((last, (row, col)));
+                } else if let Some(t) = r.formula(&d[a..b], &d[b..], (0, 0)) {
+                    out.insert(last, format!("<f>{}</f>", escape(&t)));
+                }
+            }
+            0x4BC | 0xBC | 0x221 if d.len() > 8 => {
+                let array = *id == 0x221;
+                let Some((a, b)) = split(d, if array { 12 } else { 8 }) else {
+                    continue;
+                };
+                let s = |i: usize| u16_at(d, i).unwrap_or(0);
+                let rect = [s(0), s(2), d[4].into(), d[5].into()];
+                let group = (rect, &d[a..b], &d[b..], array);
+                groups.insert((rect[0], rect[2]), group);
+                groups.insert(last, group);
+            }
+            _ => {}
+        }
+    }
+    for (at, home) in members {
+        let Some(([r0, r1, c0, c1], f, more, array)) = groups.get(&home).copied() else {
+            continue;
+        };
+        if array && at != home {
+            continue;
+        }
+        let Some(t) = r.formula(f, more, (at.0.into(), at.1.into())) else {
+            continue;
+        };
+        let kind = if array {
+            format!(" t=\"array\" ref=\"{}\"", area(r0, r1, c0, c1))
+        } else {
+            String::new()
+        };
+        out.insert(at, format!("<f{kind}>{}</f>", escape(&t)));
+    }
+    out
 }
 
 #[derive(Default)]
@@ -958,6 +818,7 @@ fn sheet(
     dxf_count: &mut u32,
 ) -> String {
     let mut rows: std::collections::BTreeMap<u16, RowOut> = std::collections::BTreeMap::new();
+    let written = written(&g.r, all);
     let mut cell = |r: u16, c: u16, xf: u16, kind: &str, value: &str| {
         let t = if kind.is_empty() {
             String::new()
@@ -969,10 +830,11 @@ fn sheet(
         } else {
             format!("<v>{value}</v>")
         };
+        let f = written.get(&(r, c)).map_or("", String::as_str);
         rows.entry(r).or_default().cells.push((
             c,
             format!(
-                "<c r=\"{}{}\" s=\"{xf}\"{t}>{v}</c>",
+                "<c r=\"{}{}\" s=\"{xf}\"{t}>{f}{v}</c>",
                 letters(c.into()),
                 u32::from(r) + 1
             ),
@@ -987,14 +849,15 @@ fn sheet(
         String::new(),
     );
     let mut frozen = false;
-    let mut rules = String::new();
+    let mut rules = Rules::new(&g.r);
+    let mut tables = Tables::default();
+    let mut pivots = Pivots::default();
     // 批注的字写在它的文字框里，先收齐；批注自己排在最后。
     let mut said: HashMap<u16, String> = HashMap::new();
     let mut object = 0;
     let mut notes: Vec<(u16, u16, String)> = Vec::new();
     let mut links = String::new();
     let mut deep = 0;
-    let mut order = 0;
     let mut i = 0;
     while i < all.len() {
         let R { id, d } = all[i];
@@ -1058,7 +921,7 @@ fn sheet(
                         xf,
                         "str",
                         &g.r.string(&d[6..], true)
-                            .map(|s| escape(&s.0))
+                            .map(|s| literal(&s.0))
                             .unwrap_or_default(),
                     ),
                     0x205 if d.get(7) == Some(&0) => {
@@ -1109,7 +972,7 @@ fn sheet(
                             let next = all[i..].iter().take(4).position(|x| x.id == 0x207);
                             let t = next
                                 .and_then(|k| g.r.string(&joined(all, i + k), true))
-                                .map(|s| escape(&s.0));
+                                .map(|s| literal(&s.0));
                             cell(r, c, xf, "str", &t.unwrap_or_default());
                         }
                         1 => cell(r, c, xf, "b", if d[8] != 0 { "1" } else { "0" }),
@@ -1141,40 +1004,22 @@ fn sheet(
                 );
             }
             0x41 => pane = Some((u16_at(d, 0).unwrap_or(0), u16_at(d, 2).unwrap_or(0))),
-            0x1B0 if g.r.new => {
-                let n = usize::from(u16_at(d, 0).unwrap_or(0));
-                let list: Vec<[u16; 4]> = d
-                    .get(14..)
-                    .unwrap_or(&[])
-                    .chunks_exact(8)
-                    .map(|x| [0, 2, 4, 6].map(|i| u16_at(x, i).unwrap_or(0)))
-                    .collect();
-                let home = (
-                    list.iter().map(|a| a[0]).min().unwrap_or(0),
-                    list.iter().map(|a| a[2]).min().unwrap_or(0),
-                );
-                let at: Vec<String> = list.iter().map(|a| area(a[0], a[1], a[2], a[3])).collect();
-                rules.push_str(&format!(
-                    "<conditionalFormatting sqref=\"{}\">",
-                    at.join(" ")
-                ));
-                for x in all[i..].iter().take(n).take_while(|x| x.id == 0x1B1) {
-                    order += 1;
-                    if let Some((rule, dxf)) = condition(g, x.d, home, order, *dxf_count) {
-                        rules.push_str(&rule);
-                        dxfs.push_str(&dxf);
-                        *dxf_count += 1;
-                    }
-                }
-                rules.push_str("</conditionalFormatting>");
+            0x1B0 | 0x1B1 | 0x879 | 0x87A | 0x87B if g.r.age == Age::Eight => {
+                rules.learn(id, &whole(all, i - 1));
             }
-            0x5D if g.r.new => object = u16_at(d, 6).unwrap_or(0),
-            0x1B6 if g.r.new => {
+            0x872 | 0x877 | 0x878 => {
+                tables.learn(&g.r, id, &whole(all, i - 1));
+            }
+            0xB0 | 0xB4 | 0xB5 | 0xB6 | 0xF1 | 0x100 | 0x864 if g.r.age == Age::Eight => {
+                pivots.learn(id, &whole(all, i - 1));
+            }
+            0x5D if g.r.age == Age::Eight => object = u16_at(d, 6).unwrap_or(0),
+            0x1B6 if g.r.age == Age::Eight => {
                 said.insert(object, said_by(g, all, i - 1).text);
             }
             0x1C => {
                 let s = |i: usize| u16_at(d, i).unwrap_or(0);
-                if g.r.new {
+                if g.r.age == Age::Eight {
                     let text = said.get(&s(6)).cloned().unwrap_or_default();
                     notes.push((s(0), s(2), text));
                 } else {
@@ -1217,6 +1062,17 @@ fn sheet(
         None => String::new(),
     };
     let drawing = art.sheet(all, path, index);
+    let rules = rules.finish(dxfs, dxf_count);
+    for (i, t) in tables.found.into_iter().enumerate() {
+        let p = format!("xl/tables/table{index}-{i}.xml");
+        art.parts.put(&p, t);
+        art.parts.link(path, "table", &p);
+    }
+    for (i, t) in pivots.finish().enumerate() {
+        let p = format!("xl/pivotTables/pivotTable{index}-{i}.xml");
+        art.parts.put(&p, t);
+        art.parts.link(path, "pivotTable", &p);
+    }
     if !notes.is_empty() {
         let p = format!("xl/comments{index}.xml");
         let list: String = notes
@@ -1325,132 +1181,6 @@ fn area(r0: u16, r1: u16, c0: u16, c1: u16) -> String {
     )
 }
 
-/// 条件格式的一条：规则和它带来的改动。
-fn condition(
-    g: &Globals<'_>,
-    d: &[u8],
-    home: (u16, u16),
-    order: u32,
-    dxf: u32,
-) -> Option<(String, String)> {
-    let (kind, op) = (*d.first()?, *d.get(1)?);
-    let (n1, n2) = (usize::from(u16_at(d, 2)?), usize::from(u16_at(d, 4)?));
-    let flags = u32_at(d, 6)?;
-    let mut at = 12;
-    let mut out = String::from("<dxf>");
-    if flags >> 25 & 1 != 0 {
-        at += 2;
-    }
-    if flags >> 26 & 1 != 0 {
-        let f = d.get(at..at + 118)?;
-        out.push_str("<font>");
-        let (style, weight, line, color) = (
-            u32_at(f, 68)?,
-            u16_at(f, 72)?,
-            u8_at(f, 76)?,
-            u32_at(f, 80)?,
-        );
-        let same = u32_at(f, 88)?;
-        if same & 2 == 0 {
-            out.push_str(&format!(
-                "<b val=\"{}\"/><i val=\"{}\"/>",
-                u8::from(weight >= 600),
-                style >> 1 & 1
-            ));
-        }
-        if same & 0x80 == 0 {
-            out.push_str(&format!("<strike val=\"{}\"/>", style >> 7 & 1));
-        }
-        if u32_at(f, 96)? == 0 && line != 0 {
-            out.push_str("<u/>");
-        }
-        if color < 64 {
-            out.push_str(&format!("<color indexed=\"{color}\"/>"));
-        }
-        out.push_str("</font>");
-        at += 118;
-    }
-    if flags >> 27 & 1 != 0 {
-        at += 8;
-    }
-    if flags >> 28 & 1 != 0 {
-        let (a, b) = (u32_at(d, at)?, u32_at(d, at + 4)?);
-        out.push_str("<border>");
-        for (name, k, c) in [
-            ("left", a & 15, a >> 16),
-            ("right", a >> 4 & 15, a >> 23),
-            ("top", a >> 8 & 15, b),
-            ("bottom", a >> 12 & 15, b >> 7),
-        ] {
-            if k > 0 {
-                out.push_str(&format!(
-                    "<{name} style=\"{}\"><color indexed=\"{}\"/></{name}>",
-                    LINES.get(k as usize)?,
-                    c & 127
-                ));
-            }
-        }
-        out.push_str("</border>");
-        at += 8;
-    }
-    if flags >> 29 & 1 != 0 {
-        let (p, c) = (u16_at(d, at)? >> 10, u16_at(d, at + 2)?);
-        let has = |bit: u32| flags >> bit & 1 == 0;
-        out.push_str(&format!(
-            "<fill><patternFill{}>",
-            if has(16) && p > 1 {
-                format!(" patternType=\"{}\"", PATTERNS.get(usize::from(p))?)
-            } else {
-                String::new()
-            }
-        ));
-        if has(17) {
-            out.push_str(&format!("<fgColor indexed=\"{}\"/>", c & 127));
-        }
-        if has(18) {
-            out.push_str(&format!("<bgColor indexed=\"{}\"/>", c >> 7 & 127));
-        }
-        out.push_str("</patternFill></fill>");
-        at += 4;
-    }
-    if flags >> 30 & 1 != 0 {
-        at += 2;
-    }
-    out.push_str("</dxf>");
-    let f1 = g.r.formula(d.get(at..at + n1)?, home)?;
-    let f2 = d
-        .get(at + n1..at + n1 + n2)
-        .filter(|f| !f.is_empty())
-        .and_then(|f| g.r.formula(f, home));
-    let f2 = f2
-        .map(|f| format!("<formula>{}</formula>", escape(&f)))
-        .unwrap_or_default();
-    let f1 = format!("<formula>{}</formula>", escape(&f1));
-    let ops = [
-        "",
-        "between",
-        "notBetween",
-        "equal",
-        "notEqual",
-        "greaterThan",
-        "lessThan",
-        "greaterThanOrEqual",
-        "lessThanOrEqual",
-    ];
-    let head = if kind == 1 {
-        format!("type=\"cellIs\" operator=\"{}\"", ops.get(usize::from(op))?)
-    } else {
-        "type=\"expression\"".into()
-    };
-    // 老格式里前面的条件满足了，后面的就不看了。
-    Some((
-        format!(
-            "<cfRule {head} dxfId=\"{dxf}\" priority=\"{order}\" stopIfTrue=\"1\">{f1}{f2}</cfRule>"
-        ),
-        out,
-    ))
-}
-
 // ---- 图形和图表 ----
 
 struct Drawings<'g, 'a> {
@@ -1488,7 +1218,7 @@ impl Drawings<'_, '_> {
                 0xEC => art.extend_from_slice(r.d),
                 // 太长的画会断开，接在文字或对象后面的续接是它的。
                 CONTINUE if i > 1 && continues_art(all, i) => art.extend_from_slice(r.d),
-                0x5D if self.g.r.new => {
+                0x5D if self.g.r.age == Age::Eight => {
                     let chart = all
                         .get(i + 1)
                         .filter(|n| n.id == BOF)
@@ -1591,14 +1321,14 @@ impl super::chart::Book for Palette<'_, '_> {
         self.0.r.string(d, true).map(|s| s.0)
     }
     fn formula(&self, d: &[u8]) -> Option<String> {
-        self.0.r.formula(d, (0, 0))
+        self.0.r.formula(d, &[], (0, 0))
     }
     fn format(&self, id: u16) -> Option<String> {
         self.0
             .all
             .iter()
             .filter(|r| r.id == 0x41E && u16_at(r.d, 0) == Some(id))
-            .find_map(|r| self.0.r.string(&r.d[2..], self.0.r.new))
+            .find_map(|r| self.0.r.string(&r.d[2..], self.0.r.age == Age::Eight))
             .map(|s| s.0)
     }
 }
@@ -1736,94 +1466,9 @@ impl Host for Drawer<'_, '_, '_, '_, '_> {
     }
 }
 
-#[rustfmt::skip]
-/// 内置函数：编号、名字、固定几个参数（不定的写 0）。
-const FUNCTIONS: &[(u16, &str, u8)] = &[
-    (0, "COUNT", 0), (1, "IF", 0), (2, "ISNA", 1), (3, "ISERROR", 1), (4, "SUM", 0), (5, "AVERAGE", 0), (6, "MIN", 0), (7, "MAX", 0),
-    (8, "ROW", 0), (9, "COLUMN", 0), (10, "NA", 0), (11, "NPV", 0), (12, "STDEV", 0), (13, "DOLLAR", 0), (14, "FIXED", 0), (15, "SIN", 1),
-    (16, "COS", 1), (17, "TAN", 1), (18, "ATAN", 1), (19, "PI", 0), (20, "SQRT", 1), (21, "EXP", 1), (22, "LN", 1), (23, "LOG10", 1),
-    (24, "ABS", 1), (25, "INT", 1), (26, "SIGN", 1), (27, "ROUND", 2), (28, "LOOKUP", 0), (29, "INDEX", 0), (30, "REPT", 2), (31, "MID", 3),
-    (32, "LEN", 1), (33, "VALUE", 1), (34, "TRUE", 0), (35, "FALSE", 0), (36, "AND", 0), (37, "OR", 0), (38, "NOT", 1), (39, "MOD", 2),
-    (40, "DCOUNT", 3), (41, "DSUM", 3), (42, "DAVERAGE", 3), (43, "DMIN", 3), (44, "DMAX", 3), (45, "DSTDEV", 3), (46, "VAR", 0),
-    (47, "DVAR", 3), (48, "TEXT", 2), (49, "LINEST", 0), (50, "TREND", 0), (51, "LOGEST", 0), (52, "GROWTH", 0), (56, "PV", 0), (57, "FV", 0),
-    (58, "NPER", 0), (59, "PMT", 0), (60, "RATE", 0), (61, "MIRR", 3), (62, "IRR", 0), (63, "RAND", 0), (64, "MATCH", 0), (65, "DATE", 3),
-    (66, "TIME", 3), (67, "DAY", 1), (68, "MONTH", 1), (69, "YEAR", 1), (70, "WEEKDAY", 0), (71, "HOUR", 1), (72, "MINUTE", 1),
-    (73, "SECOND", 1), (74, "NOW", 0), (75, "AREAS", 1), (76, "ROWS", 1), (77, "COLUMNS", 1), (78, "OFFSET", 0), (82, "SEARCH", 0),
-    (83, "TRANSPOSE", 1), (86, "TYPE", 1), (97, "ATAN2", 2), (98, "ASIN", 1), (99, "ACOS", 1), (100, "CHOOSE", 0), (101, "HLOOKUP", 0),
-    (102, "VLOOKUP", 0), (105, "ISREF", 1), (109, "LOG", 0), (111, "CHAR", 1), (112, "LOWER", 1), (113, "UPPER", 1), (114, "PROPER", 1),
-    (115, "LEFT", 0), (116, "RIGHT", 0), (117, "EXACT", 2), (118, "TRIM", 1), (119, "REPLACE", 4), (120, "SUBSTITUTE", 0), (121, "CODE", 1),
-    (124, "FIND", 0), (125, "CELL", 0), (126, "ISERR", 1), (127, "ISTEXT", 1), (128, "ISNUMBER", 1), (129, "ISBLANK", 1), (130, "T", 1),
-    (131, "N", 1), (140, "DATEVALUE", 1), (141, "TIMEVALUE", 1), (142, "SLN", 3), (143, "SYD", 4), (144, "DDB", 0), (148, "INDIRECT", 0),
-    (162, "CLEAN", 1), (163, "MDETERM", 1), (164, "MINVERSE", 1), (165, "MMULT", 2), (167, "IPMT", 0), (168, "PPMT", 0), (169, "COUNTA", 0),
-    (183, "PRODUCT", 0), (184, "FACT", 1), (189, "DPRODUCT", 3), (190, "ISNONTEXT", 1), (193, "STDEVP", 0), (194, "VARP", 0),
-    (195, "DSTDEVP", 3), (196, "DVARP", 3), (197, "TRUNC", 0), (198, "ISLOGICAL", 1), (199, "DCOUNTA", 3), (204, "USDOLLAR", 0),
-    (205, "FINDB", 0), (206, "SEARCHB", 0), (207, "REPLACEB", 4), (208, "LEFTB", 0), (209, "RIGHTB", 0), (210, "MIDB", 3), (211, "LENB", 1),
-    (212, "ROUNDUP", 2), (213, "ROUNDDOWN", 2), (214, "ASC", 1), (215, "DBCS", 1), (216, "RANK", 0), (219, "ADDRESS", 0), (220, "DAYS360", 0),
-    (221, "TODAY", 0), (222, "VDB", 0), (227, "MEDIAN", 0), (228, "SUMPRODUCT", 0), (229, "SINH", 1), (230, "COSH", 1), (231, "TANH", 1),
-    (232, "ASINH", 1), (233, "ACOSH", 1), (234, "ATANH", 1), (235, "DGET", 3), (244, "INFO", 1), (247, "DB", 0), (252, "FREQUENCY", 2),
-    (261, "ERROR.TYPE", 1), (269, "AVEDEV", 0), (270, "BETADIST", 0), (271, "GAMMALN", 1), (272, "BETAINV", 0), (273, "BINOMDIST", 4),
-    (274, "CHIDIST", 2), (275, "CHIINV", 2), (276, "COMBIN", 2), (277, "CONFIDENCE", 3), (278, "CRITBINOM", 3), (279, "EVEN", 1),
-    (280, "EXPONDIST", 3), (281, "FDIST", 3), (282, "FINV", 3), (283, "FISHER", 1), (284, "FISHERINV", 1), (285, "FLOOR", 2),
-    (286, "GAMMADIST", 4), (287, "GAMMAINV", 3), (288, "CEILING", 2), (289, "HYPGEOMDIST", 4), (290, "LOGNORMDIST", 3), (291, "LOGINV", 3),
-    (292, "NEGBINOMDIST", 3), (293, "NORMDIST", 4), (294, "NORMSDIST", 1), (295, "NORMINV", 3), (296, "NORMSINV", 1), (297, "STANDARDIZE", 3),
-    (298, "ODD", 1), (299, "PERMUT", 2), (300, "POISSON", 3), (301, "TDIST", 3), (302, "WEIBULL", 4), (303, "SUMXMY2", 2), (304, "SUMX2MY2", 2),
-    (305, "SUMX2PY2", 2), (306, "CHITEST", 2), (307, "CORREL", 2), (308, "COVAR", 2), (309, "FORECAST", 3), (310, "FTEST", 2),
-    (311, "INTERCEPT", 2), (312, "PEARSON", 2), (313, "RSQ", 2), (314, "STEYX", 2), (315, "SLOPE", 2), (316, "TTEST", 4), (317, "PROB", 0),
-    (318, "DEVSQ", 0), (319, "GEOMEAN", 0), (320, "HARMEAN", 0), (321, "SUMSQ", 0), (322, "KURT", 0), (323, "SKEW", 0), (324, "ZTEST", 0),
-    (325, "LARGE", 2), (326, "SMALL", 2), (327, "QUARTILE", 2), (328, "PERCENTILE", 2), (329, "PERCENTRANK", 0), (330, "MODE", 0),
-    (331, "TRIMMEAN", 2), (332, "TINV", 2), (336, "CONCATENATE", 0), (337, "POWER", 2), (342, "RADIANS", 1), (343, "DEGREES", 1),
-    (344, "SUBTOTAL", 0), (345, "SUMIF", 0), (346, "COUNTIF", 2), (347, "COUNTBLANK", 1), (350, "ISPMT", 4), (351, "DATEDIF", 3),
-    (352, "DATESTRING", 1), (353, "NUMBERSTRING", 2), (354, "ROMAN", 0), (358, "GETPIVOTDATA", 0), (359, "HYPERLINK", 0), (360, "PHONETIC", 1),
-    (361, "AVERAGEA", 0), (362, "MAXA", 0), (363, "MINA", 0), (364, "STDEVPA", 0), (365, "VARPA", 0), (366, "STDEVA", 0), (367, "VARA", 0),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn reader() -> Reader {
-        Reader {
-            new: true,
-            code: codepage(936),
-            sheets: vec!["表 1".into()],
-            names: vec!["税率".into()],
-            externs: vec![(true, 0, 0)],
-        }
-    }
-
-    #[test]
-    fn formulas_back_to_text() {
-        let r = reader();
-        // A1（相对）+ 5
-        assert_eq!(
-            r.formula(&[0x44, 0, 0, 0, 0xC0, 0x1E, 5, 0, 0x03], (0, 0))
-                .as_deref(),
-            Some("A1+5")
-        );
-        // SUM('表 1'!$B$2:$C$3)*税率
-        let f = [
-            0x3B, 0, 0, 1, 0, 2, 0, 1, 0, 2, 0, 0x19, 0x10, 0, 0, 0x43, 1, 0, 0, 0, 0x05,
-        ];
-        assert_eq!(
-            r.formula(&f, (0, 0)).as_deref(),
-            Some("SUM('表 1'!$B$2:$C$3)*税率")
-        );
-        // 相对的写法：往上一行。
-        assert_eq!(
-            r.formula(&[0x4C, 0xFF, 0xFF, 0, 0xC0], (4, 1)).as_deref(),
-            Some("B4")
-        );
-        assert_eq!(
-            r.formula(&[0x17, 2, 1, 0x2D, 0x4E, 0x87, 0x65], (0, 0))
-                .as_deref(),
-            Some("\"中文\"")
-        );
-        assert_eq!(
-            r.formula(&[0x1E, 1, 0, 0x1E, 2, 0, 0x41, 27, 0], (0, 0))
-                .as_deref(),
-            Some("ROUND(1,2)")
-        );
-    }
 
     #[test]
     fn links_point_to_the_web_or_a_place() {
@@ -1860,13 +1505,6 @@ mod tests {
         let d = [head(1), vec![3; 16], vec![0; 30]].concat();
         assert_eq!(address(&d), None);
         assert_eq!(address(&head(8)), None);
-    }
-
-    #[test]
-    fn small_numbers() {
-        assert_eq!(rk(0x3FF0_0000), 1.0);
-        assert_eq!(rk((123 << 2) | 3), 1.23);
-        assert_eq!(rk(((-5i32) << 2) as u32 | 2), -5.0);
     }
 
     #[test]

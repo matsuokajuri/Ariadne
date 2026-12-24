@@ -48,6 +48,62 @@ impl<'a> Node<'a> {
     fn i(&self, at: usize) -> i16 {
         i16_at(self.d, at).unwrap_or(0)
     }
+
+    /// 2007 起另存的一整段外观，和新格式里写的一样：填充和线（`which` 是这个部位的第几样）、
+    /// 文字。空的一段是说“自动”。
+    fn modern(&self, id: u16, which: u16) -> Option<&'a str> {
+        let at = if id == SHAPE { 20 } else { 16 };
+        let n = self
+            .all(id)
+            .find(|n| id != SHAPE || n.u(12) == which)
+            .map(|n| n.d)?;
+        let len = u32_at(n, at)? as usize;
+        let x = std::str::from_utf8(n.get(at + 4..)?.get(..len)?).ok()?;
+        Some(match x.strip_prefix("<?") {
+            Some(x) => x.split_once("?>")?.1.trim(),
+            None => x.trim(),
+        })
+    }
+
+    /// 填充和线，写成 `<spPr>`；没有新的写法就用老的。
+    fn shape(&self, which: u16, old: impl FnOnce() -> String) -> String {
+        self.modern(SHAPE, which)
+            .map_or_else(|| format!("<spPr>{}</spPr>", old()), str::to_owned)
+    }
+
+    /// 文字的样子，写成 `<txPr>`。
+    fn words(&self, old: impl FnOnce() -> String) -> String {
+        self.modern(WORDS, 0).map_or_else(old, str::to_owned)
+    }
+
+    /// 自己定的位置。
+    fn place(&self) -> String {
+        // 绘图区的多记着老版本里的位置。
+        let (l, at) = match (self.kid(LAYOUT), self.kid(WALL_LAYOUT)) {
+            (Some(l), _) => (l, 18),
+            (_, Some(l)) => (l, 26),
+            _ => return String::new(),
+        };
+        let mut out = String::new();
+        if at > 18 {
+            out.push_str(if l.u(16) & 1 != 0 {
+                "<layoutTarget val=\"inner\"/>"
+            } else {
+                "<layoutTarget val=\"outer\"/>"
+            });
+        }
+        for (i, k) in ["x", "y", "w", "h"].into_iter().enumerate() {
+            let mode = match l.u(at + i * 2) {
+                1 => "factor",
+                2 => "edge",
+                _ if i == 0 => return String::new(),
+                _ => continue,
+            };
+            let v = f64_at(l.d, at + 8 + i * 8).unwrap_or(0.0);
+            out.push_str(&format!("<{k}Mode val=\"{mode}\"/><{k} val=\"{v}\"/>"));
+        }
+        format!("<layout><manualLayout>{out}</manualLayout></layout>")
+    }
 }
 
 const SERIES: u16 = 0x1003;
@@ -62,6 +118,10 @@ const TEXT: u16 = 0x1025;
 const FRAME: u16 = 0x1032;
 const AXIS_PARENT: u16 = 0x1041;
 const LINK: u16 = 0x1051;
+const SHAPE: u16 = 0x8A4;
+const WORDS: u16 = 0x8A5;
+const LAYOUT: u16 = 0x89D;
+const WALL_LAYOUT: u16 = 0x8A7;
 
 fn grow<'a>(it: &mut impl Iterator<Item = (u16, &'a [u8])>, deep: u32) -> Vec<Node<'a>> {
     let mut out: Vec<Node<'a>> = Vec::new();
@@ -226,15 +286,32 @@ fn turned(t: u16) -> Option<i32> {
 }
 
 fn title(t: &Node<'_>, base: Option<u16>, up: bool, book: &dyn Book) -> Option<String> {
+    let back = t
+        .kid(FRAME)
+        .and_then(|f| f.modern(SHAPE, 0))
+        .unwrap_or_default();
+    let place = t.place();
     let s = t
         .kid(SERIES_TEXT)
         .and_then(|s| book.string(s.d.get(2..)?))
-        .filter(|s| !s.trim().is_empty())?;
-    let f = t
+        .filter(|s| !s.trim().is_empty());
+    let Some(s) = s else {
+        // 没写字的是自动的标题：一个系列就写它的名字。
+        let words = t.modern(WORDS, 0)?;
+        return Some(format!(
+            "<title>{place}<overlay val=\"0\"/>{back}{words}</title><autoTitleDeleted val=\"0\"/>"
+        ));
+    };
+    let mut f = t
         .kid(0x1026)
         .map(|f| f.u(0))
         .or(base)
         .and_then(|i| book.font(i));
+    // 颜色不是自动的，以这里写的为准。
+    if let (Some(f), 0) = (&mut f, t.u(24) & 1) {
+        let c = t.d.get(4..7).map(|c| [c[0], c[1], c[2]]);
+        f.color = c.or(f.color);
+    }
     let r = f.as_ref().map(|f| look(f, "rPr")).unwrap_or_default();
     // 坐标轴的标题没说怎么转的，竖着放。
     let turn = if t.d.len() >= 32 {
@@ -251,7 +328,7 @@ fn title(t: &Node<'_>, base: Option<u16>, up: bool, book: &dyn Book) -> Option<S
         .map(|l| format!("<p><pPr/><r>{r}<t>{}</t></r></p>", escape(l)))
         .collect();
     Some(format!(
-        "<title><tx><rich><bodyPr{b}/>{body}</rich></tx><overlay val=\"0\"/></title>"
+        "<title><tx><rich><bodyPr{b}/>{body}</rich></tx>{place}<overlay val=\"0\"/>{back}</title>"
     ))
 }
 
@@ -315,25 +392,27 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
                 .map(|(i, s)| (i, *s))
                 .collect();
             if let Some(l) = g.kid(LEGEND) {
+                // 不靠边的，靠哪边另外写着。
+                let side = match (u8_at(l.d, 16).unwrap_or(3), l.kid(LAYOUT)) {
+                    (7, Some(n)) => (n.u(16) >> 1 & 15) as u8,
+                    (s, _) => s,
+                };
                 let side = ["b", "tr", "t", "r", "l"]
-                    .get(usize::from(u8_at(l.d, 16).unwrap_or(3)))
+                    .get(usize::from(side))
                     .unwrap_or(&"r");
-                let f = l
-                    .kid(TEXT)
-                    .map(|t| type_of(t, base, None, book))
-                    .unwrap_or_default();
+                let f = l.words(|| {
+                    l.kid(TEXT)
+                        .map(|t| type_of(t, base, None, book))
+                        .unwrap_or_default()
+                });
+                let old = |f: &Node<'_>| format!("{}{}", area(f, None, book), line(f, None, book));
                 let b = l
                     .kid(FRAME)
-                    .map(|f| {
-                        format!(
-                            "<spPr>{}{}</spPr>",
-                            area(f, None, book),
-                            line(f, None, book)
-                        )
-                    })
+                    .map(|f| f.shape(0, || old(f)))
                     .unwrap_or_default();
                 legend = format!(
-                    "<legend><legendPos val=\"{side}\"/><overlay val=\"0\"/>{b}{f}</legend>"
+                    "<legend><legendPos val=\"{side}\"/>{}<overlay val=\"0\"/>{b}{f}</legend>",
+                    l.place()
                 );
             }
             if own.is_empty() {
@@ -459,7 +538,15 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
                 u8::from(vary)
             ));
             for (i, s) in own {
-                plot.push_str(&one_series(i, s, &shape, &cache, book));
+                let more = Extra {
+                    labels: labels(chart, i, book),
+                    lines: series
+                        .iter()
+                        .filter(|x| x.kid(0x104A).is_some_and(|p| usize::from(p.u(0)) == i + 1))
+                        .map(|x| helper(x, book))
+                        .collect(),
+                };
+                plot.push_str(&one_series(i, s, &shape, more, &cache, book));
             }
             plot.push_str(tail.as_str());
             if !round {
@@ -477,6 +564,24 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
                     .find(|t| t.kid(0x1027).is_some_and(|l| l.u(0) == kind))
             };
             let second = parent.u(0) == 1;
+            let of = |kind: u16| parent.all(0x101D).find(move |n| n.u(0) == kind);
+            let cats = of(0).and_then(|n| n.kid(0x1020));
+            // 每根轴从另一根的哪儿穿过，记在另一根上。
+            let across = if scatter {
+                [cross(of(1)), cross(of(0))]
+            } else {
+                let at = cats.map_or(1, |c| c.u(0));
+                let max = cats.is_some_and(|c| c.u(6) & 2 != 0);
+                [
+                    cross(of(1)),
+                    match (max, at) {
+                        (true, _) => "<crosses val=\"max\"/>".into(),
+                        (_, 0 | 1) => "<crosses val=\"autoZero\"/>".into(),
+                        _ => format!("<crossesAt val=\"{at}\"/>"),
+                    },
+                ]
+            };
+            let middle = cats.is_some_and(|c| c.u(6) & 1 == 0);
             for n in parent.all(0x101D) {
                 let kind = n.u(0);
                 if kind > 1 {
@@ -493,6 +598,15 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
                     second,
                     ids,
                     &t,
+                    &format!(
+                        "{}{}",
+                        across[usize::from(kind == 1)],
+                        if kind == 1 && middle {
+                            "<crossBetween val=\"midCat\"/>"
+                        } else {
+                            ""
+                        }
+                    ),
                     base,
                     book,
                 ));
@@ -506,22 +620,22 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
     let head = head.unwrap_or_else(|| "<autoTitleDeleted val=\"1\"/>".into());
     let wall = frame
         .map(|f| {
-            format!(
-                "<spPr>{}{}</spPr>",
-                area(f, None, book),
-                line(f, None, book)
-            )
+            f.shape(0, || {
+                format!("{}{}", area(f, None, book), line(f, None, book))
+            })
         })
         .unwrap_or_default();
     // 整张图的底：自动的是白底黑框。
     let paper = chart.kid(FRAME).map_or_else(
         || "<spPr><noFill/><ln><noFill/></ln></spPr>".to_owned(),
         |f| {
-            format!(
-                "<spPr>{}{}</spPr>",
-                area(f, Some([255; 3]), book),
-                line(f, Some([0; 3]), book)
-            )
+            f.shape(0, || {
+                format!(
+                    "{}{}",
+                    area(f, Some([255; 3]), book),
+                    line(f, Some([0; 3]), book)
+                )
+            })
         },
     );
     let gap = match chart.kid(0x1044).map_or(0, |p| p.u(2)) & 0xFF {
@@ -529,18 +643,188 @@ pub fn convert<'a>(records: impl Iterator<Item = (u16, &'a [u8])>, book: &dyn Bo
         2 => "span",
         _ => "gap",
     };
-    let words = base
-        .and_then(|i| book.font(i))
-        .map(|f| {
-            format!(
-                "<txPr><bodyPr/><p><pPr>{}</pPr></p></txPr>",
-                look(&f, "defRPr")
-            )
-        })
+    let words = chart.words(|| {
+        base.and_then(|i| book.font(i))
+            .map(|f| {
+                format!(
+                    "<txPr><bodyPr/><p><pPr>{}</pPr></p></txPr>",
+                    look(&f, "defRPr")
+                )
+            })
+            .unwrap_or_default()
+    });
+    let lang = words
+        .split_once("lang=\"")
+        .and_then(|(_, l)| l.split_once('"'))
+        .map(|(l, _)| format!("<lang val=\"{l}\"/>"))
         .unwrap_or_default();
     format!(
-        "<chartSpace {NS}><chart>{head}<plotArea><layout/>{plot}{axes}{wall}</plotArea>{legend}<plotVisOnly val=\"1\"/><dispBlanksAs val=\"{gap}\"/></chart>{paper}{words}</chartSpace>"
+        "<chartSpace {NS}>{lang}<chart>{head}<plotArea>{}{plot}{axes}{wall}</plotArea>{legend}<plotVisOnly val=\"1\"/><dispBlanksAs val=\"{gap}\"/></chart>{paper}{words}</chartSpace>",
+        chart.place()
     )
+}
+
+/// 系列上另外挂着的：数据标签，趋势线和误差线。
+struct Extra {
+    labels: String,
+    lines: String,
+}
+
+/// 单独说过样子的数据标签。
+fn labels(chart: &Node<'_>, series: usize, book: &dyn Book) -> String {
+    let (mut own, mut whole) = (String::new(), String::new());
+    for t in chart.all(TEXT) {
+        let Some(l) = t
+            .kid(0x1027)
+            .filter(|l| l.u(0) == 4 && usize::from(l.u(2)) == series)
+        else {
+            continue;
+        };
+        let bits = t.u(24);
+        let on = |b: bool| u8::from(b);
+        let mut out = String::new();
+        if bits & 0x40 != 0 {
+            out.push_str("<delete val=\"1\"/>");
+        }
+        let said = t
+            .kid(SERIES_TEXT)
+            .filter(|_| bits & 0x10 == 0)
+            .and_then(|s| book.string(s.d.get(2..)?));
+        if let Some(s) = said.filter(|s| !s.is_empty()) {
+            out.push_str(&format!(
+                "<tx><rich><p><r><t>{}</t></r></p></rich></tx>",
+                escape(&s)
+            ));
+        }
+        if let Some(c) = t.kid(0x104E).and_then(|f| book.format(f.u(0))) {
+            out.push_str(&format!(
+                "<numFmt formatCode=\"{}\" sourceLinked=\"0\"/>",
+                escape(&c)
+            ));
+        }
+        out.push_str(
+            t.kid(FRAME)
+                .and_then(|f| f.modern(SHAPE, 0))
+                .unwrap_or_default(),
+        );
+        out.push_str(&t.words(|| type_of(t, None, None, book)));
+        let side = match t.u(28) & 15 {
+            1 => "outEnd",
+            2 => "inEnd",
+            3 => "ctr",
+            4 => "inBase",
+            5 => "t",
+            6 => "b",
+            7 => "l",
+            8 => "r",
+            9 => "bestFit",
+            _ => "",
+        };
+        if !side.is_empty() {
+            out.push_str(&format!("<dLblPos val=\"{side}\"/>"));
+        }
+        // 2007 起显示哪几样写在补充的记录里。
+        let shown = match t.kid(0x86B) {
+            Some(m) => {
+                let f = m.u(12);
+                [f & 4 != 0, f & 2 != 0, f & 1 != 0, f & 8 != 0, f & 16 != 0]
+            }
+            None => [
+                bits & 4 != 0,
+                bits & 0x4800 != 0,
+                false,
+                bits & 0x1800 != 0,
+                bits & 0x2000 != 0,
+            ],
+        };
+        out.push_str(&format!(
+            "<showLegendKey val=\"{}\"/><showVal val=\"{}\"/><showCatName val=\"{}\"/><showSerName val=\"{}\"/><showPercent val=\"{}\"/><showBubbleSize val=\"{}\"/>",
+            bits >> 1 & 1,
+            on(shown[0]),
+            on(shown[1]),
+            on(shown[2]),
+            on(shown[3]),
+            on(shown[4])
+        ));
+        if l.u(4) == 0xFFFF {
+            whole = out;
+        } else {
+            own.push_str(&format!("<dLbl><idx val=\"{}\"/>{out}</dLbl>", l.u(4)));
+        }
+    }
+    own + &whole
+}
+
+/// 趋势线、误差线在老格式里也算一个系列，指着它跟的那个。
+fn helper(s: &Node<'_>, book: &dyn Book) -> String {
+    let shape = s
+        .all(DATA_FORMAT)
+        .find(|f| f.u(0) == 0xFFFF)
+        .map(|f| f.shape(0, || line(f, Some([0; 3]), book)))
+        .unwrap_or_default();
+    let num = |n: &Node<'_>, at: usize| f64_at(n.d, at).filter(|v| v.is_finite());
+    let mut out = String::new();
+    if let Some(t) = s.kid(0x104B) {
+        let (kind, order) = (u8_at(t.d, 0).unwrap_or(0), u8_at(t.d, 1).unwrap_or(1));
+        let name = s.kid(SERIES_TEXT).and_then(|t| book.string(t.d.get(2..)?));
+        out.push_str("<trendline>");
+        if let Some(n) = name {
+            out.push_str(&format!("<name>{}</name>", escape(&n)));
+        }
+        out.push_str(&shape);
+        let kind = match kind {
+            0 if order <= 1 => "linear",
+            0 => "poly",
+            1 => "exp",
+            2 => "log",
+            3 => "power",
+            _ => "movingAvg",
+        };
+        out.push_str(&format!(
+            "<trendlineType val=\"{kind}\"/><order val=\"{order}\"/><period val=\"{order}\"/>"
+        ));
+        for (k, at) in [("forward", 12), ("backward", 20), ("intercept", 2)] {
+            if let Some(v) = num(t, at).filter(|v| k == "intercept" || *v != 0.0) {
+                out.push_str(&format!("<{k} val=\"{v}\"/>"));
+            }
+        }
+        out.push_str(&format!(
+            "<dispRSqr val=\"{}\"/><dispEq val=\"{}\"/></trendline>",
+            u8_at(t.d, 11).unwrap_or(0) & 1,
+            u8_at(t.d, 10).unwrap_or(0) & 1
+        ));
+    }
+    if let Some(e) = s.kid(0x105B) {
+        let k = u8_at(e.d, 0).unwrap_or(3);
+        let kind = ["cust", "percentage", "fixedVal", "stdDev", "cust", "stdErr"]
+            .get(usize::from(u8_at(e.d, 1).unwrap_or(2)))
+            .unwrap_or(&"fixedVal");
+        out.push_str(&format!(
+            "<errBars><errDir val=\"{}\"/><errBarType val=\"{}\"/><errValType val=\"{kind}\"/><noEndCap val=\"{}\"/><val val=\"{}\"/>{shape}</errBars>",
+            if k <= 2 { "x" } else { "y" },
+            if k % 2 == 1 { "plus" } else { "minus" },
+            u8::from(u8_at(e.d, 2) == Some(0)),
+            num(e, 4).unwrap_or(0.0)
+        ));
+    }
+    out
+}
+
+/// 另一根轴从这根数值轴的哪儿穿过。
+fn cross(n: Option<&Node<'_>>) -> String {
+    let Some(v) = n.and_then(|n| n.kid(0x101F)) else {
+        return "<crosses val=\"autoZero\"/>".into();
+    };
+    let g = v.u(40);
+    if g & 0x80 != 0 {
+        return "<crosses val=\"max\"/>".into();
+    }
+    if g & 0x10 != 0 {
+        return "<crosses val=\"autoZero\"/>".into();
+    }
+    let at = f64_at(v.d, 32).unwrap_or(0.0);
+    let at = if g & 0x20 != 0 { 10f64.powf(at) } else { at };
+    format!("<crossesAt val=\"{at}\"/>")
 }
 
 struct Drawn<'n, 'a> {
@@ -597,6 +881,7 @@ fn one_series(
     i: usize,
     s: &Node<'_>,
     how: &Drawn<'_, '_>,
+    more: Extra,
     cache: &BTreeMap<(u16, u16), BTreeMap<u16, Cell>>,
     book: &dyn Book,
 ) -> String {
@@ -633,14 +918,15 @@ fn one_series(
             w.kid(LINE_FORMAT).is_some() || w.kid(AREA_FORMAT).is_some() || w.kid(0x1066).is_some()
         })
         .or(how.group);
-    out.push_str(&format!(
-        "<spPr>{}</spPr>",
-        paint(style.unwrap_or(&blank), i)
-    ));
+    let style = whole.filter(|w| w.kid(SHAPE).is_some()).or(style);
+    let look = style.unwrap_or(&blank);
+    out.push_str(&look.shape(0, || paint(look, i)));
+    let modern = look.kid(SHAPE).is_some();
     if how.line {
         let m = whole
             .and_then(|w| w.kid(MARKER))
             .or_else(|| how.group.and_then(|g| g.kid(MARKER)));
+        let spot = |old: String| look.modern(SHAPE, 1).map_or(old, str::to_owned);
         out.push_str(&match m {
             Some(m) if m.u(10) & 1 == 0 => {
                 let kinds = ["none", "square", "diamond", "triangle", "x", "star", "dash", "dash", "circle", "plus"];
@@ -649,8 +935,11 @@ fn one_series(
                 let (fore, back) = (book.color(m.u(12)), book.color(m.u(14)));
                 let inside = if m.u(10) & 0x10 != 0 { "<noFill/>".into() } else { solid(back) };
                 let edge = if m.u(10) & 0x20 != 0 { "<ln><noFill/></ln>".into() } else { format!("<ln w=\"9525\">{}</ln>", solid(fore)) };
-                format!("<marker><symbol val=\"{k}\"/><size val=\"{size}\"/><spPr>{inside}{edge}</spPr></marker>")
+                let s = spot(format!("<spPr>{inside}{edge}</spPr>"));
+                format!("<marker><symbol val=\"{k}\"/><size val=\"{size}\"/>{s}</marker>")
             }
+            // 新版本里“自动”的标记，什么都不写。
+            _ if modern => String::new(),
             _ => {
                 let k = ["diamond", "square", "triangle", "x", "star", "circle", "plus", "dash"][i % 8];
                 let c = solid(auto(i, true, book));
@@ -666,11 +955,11 @@ fn one_series(
             .map(|p| format!("<explosion val=\"{}\"/>", p.u(0)))
             .unwrap_or_default();
         out.push_str(&format!(
-            "<dPt><idx val=\"{n}\"/>{burst}<spPr>{}</spPr></dPt>",
-            paint(f, if how.vary || how.pie { n } else { i })
+            "<dPt><idx val=\"{n}\"/>{burst}{}</dPt>",
+            f.shape(0, || paint(f, if how.vary || how.pie { n } else { i }))
         ));
     }
-    if (how.pie || how.vary) && !how.line {
+    if (how.pie || how.vary) && !how.line && !modern {
         // 每个点一种颜色的，用老的配色。
         let done: Vec<u16> = looks.iter().map(|f| f.u(0)).collect();
         for n in
@@ -687,7 +976,9 @@ fn one_series(
         .and_then(|w| w.kid(0x100C))
         .or_else(|| how.group.and_then(|g| g.kid(0x100C)))
         .map_or(0, |l| l.u(0));
-    if label != 0 {
+    if !more.labels.is_empty() {
+        out.push_str(&format!("<dLbls>{}</dLbls>", more.labels));
+    } else if label != 0 {
         let on = |b: bool| u8::from(b);
         out.push_str(&format!(
             "<dLbls><showLegendKey val=\"0\"/><showVal val=\"{}\"/><showCatName val=\"{}\"/><showSerName val=\"0\"/><showPercent val=\"{}\"/><showBubbleSize val=\"0\"/></dLbls>",
@@ -696,13 +987,14 @@ fn one_series(
             on(label & 6 != 0)
         ));
     }
+    out.push_str(&more.lines);
     let code = |id: u8| {
         let f = s
             .all(LINK)
             .find(|l| u8_at(l.d, 0) == Some(id))
             .map_or(0, |l| l.u(4));
         book.format(f)
-            .unwrap_or_else(|| crate::office::format::builtin(f.into()).to_owned())
+            .unwrap_or_else(|| crate::office::format::builtin(f.into()))
     };
     let cats = cache.get(&(2, col)).or_else(|| cache.get(&(2, 0)));
     let (x, y) = if how.scatter {
@@ -741,6 +1033,7 @@ fn axis(
     second: bool,
     ids: (u32, u32),
     title: &str,
+    crosses: &str,
     base: Option<u16>,
     book: &dyn Book,
 ) -> String {
@@ -749,7 +1042,7 @@ fn axis(
     let mut out = format!("<{tag}><axId val=\"{own}\"/><scaling>");
     let mut unit = String::new();
     let mut back = false;
-    let mut crosses = String::new();
+    let mut skip = String::new();
     if let Some(v) = n.kid(0x101F) {
         let g = v.u(40);
         let f = |i: usize| f64_at(v.d, i * 8).unwrap_or(0.0);
@@ -772,9 +1065,10 @@ fn axis(
     if let Some(c) = n.kid(0x1020) {
         let g = c.u(6);
         back = g & 4 != 0;
-        if g & 1 == 0 {
-            crosses.push_str("<crossBetween val=\"midCat\"/>");
+        if n.kid(SHAPE).is_none() || c.u(2) > 1 {
+            skip = format!("<tickLblSkip val=\"{}\"/>", c.u(2).max(1));
         }
+        skip.push_str(&format!("<tickMarkSkip val=\"{}\"/>", c.u(4).max(1)));
     }
     out.push_str(&format!(
         "<orientation val=\"{}\"/></scaling>",
@@ -784,19 +1078,20 @@ fn axis(
     let place = tick.and_then(|t| u8_at(t.d, 2)).unwrap_or(3);
     // 坐标轴的线、网格线跟在各自的编号后面。
     let mut now = 9;
-    let (mut own_line, mut major, mut minor) = (String::new(), None, None);
+    let mut own_line = n.shape(0, String::new);
+    let (mut major, mut minor) = (None, None);
     for k in &n.kids {
         match k.id {
             0x1021 => {
                 now = k.u(0);
                 match now {
-                    1 => major = Some(String::new()),
-                    2 => minor = Some(String::new()),
+                    1 => major = Some(n.shape(1, String::new)),
+                    2 => minor = Some(n.shape(2, String::new)),
                     _ => {}
                 }
             }
             LINE_FORMAT => {
-                let l = edge(k, Some([0; 3]), book);
+                let l = n.shape(now, || edge(k, Some([0; 3]), book));
                 match now {
                     0 => own_line = l,
                     1 => major = Some(l),
@@ -817,21 +1112,17 @@ fn axis(
         }
     ));
     if let Some(l) = major {
-        out.push_str(&format!(
-            "<majorGridlines><spPr>{l}</spPr></majorGridlines>"
-        ));
+        out.push_str(&format!("<majorGridlines>{l}</majorGridlines>"));
     }
     if let Some(l) = minor {
-        out.push_str(&format!(
-            "<minorGridlines><spPr>{l}</spPr></minorGridlines>"
-        ));
+        out.push_str(&format!("<minorGridlines>{l}</minorGridlines>"));
     }
     out.push_str(title);
     if let Some(f) = n.kid(0x104E) {
         let id = f.u(0);
         let c = book
             .format(id)
-            .unwrap_or_else(|| crate::office::format::builtin(id.into()).to_owned());
+            .unwrap_or_else(|| crate::office::format::builtin(id.into()));
         out.push_str(&format!(
             "<numFmt formatCode=\"{}\" sourceLinked=\"0\"/>",
             escape(&c)
@@ -851,14 +1142,13 @@ fn axis(
         "<tickLblPos val=\"{}\"/>",
         ["none", "low", "high", "nextTo"][usize::from(place & 3)]
     ));
-    out.push_str(&format!("<spPr>{own_line}</spPr>"));
+    out.push_str(&own_line);
     let turn = tick
         .filter(|t| t.d.len() >= 30 && t.u(24) & 0x20 == 0)
         .and_then(|t| turned(t.u(28)));
-    out.push_str(&type_of(n, base, turn, book));
+    out.push_str(&n.words(|| type_of(n, base, turn, book)));
     out.push_str(&format!(
-        "<crossAx val=\"{cross}\"/><crosses val=\"{}\"/>{crosses}{unit}</{tag}>",
-        if second { "max" } else { "autoZero" }
+        "<crossAx val=\"{cross}\"/>{crosses}{skip}{unit}</{tag}>"
     ));
     out
 }
@@ -887,6 +1177,68 @@ mod tests {
         fn formula(&self, _: &[u8]) -> Option<String> {
             None
         }
+    }
+
+    /// 2007 起存的外观照用，标题没写字就是自动的。
+    #[test]
+    fn modern_looks() {
+        let text = |id: u16, which: u16, x: &str| {
+            let mut d = vec![0u8; if id == SHAPE { 20 } else { 16 }];
+            d[12..14].copy_from_slice(&which.to_le_bytes());
+            d.extend((x.len() as u32).to_le_bytes());
+            d.extend(x.as_bytes());
+            d
+        };
+        let fill = text(
+            SHAPE,
+            0,
+            "<?xml version=\"1.0\"?>\r\n<a:spPr xmlns:a=\"u\"><a:noFill/></a:spPr>",
+        );
+        let words = text(
+            WORDS,
+            0,
+            "<a:txPr xmlns:a=\"u\"><a:p><a:endParaRPr lang=\"ja-JP\"/></a:p></a:txPr>",
+        );
+        let mut place = vec![0u8; 60];
+        place[16] = 2 << 1;
+        let mut legend = vec![0u8; 20];
+        legend[16] = 7;
+        let r: Vec<(u16, &[u8])> = vec![
+            (0x1002, &[0; 16]),
+            (0x1033, &[]),
+            (AXIS_PARENT, &[0; 18]),
+            (0x1033, &[]),
+            (CHART_FORMAT, &[0; 20]),
+            (0x1033, &[]),
+            (0x1017, &[0, 0, 150, 0, 0, 0]),
+            (0x1015, &legend),
+            (0x1033, &[]),
+            (LAYOUT, &place),
+            (0x1034, &[]),
+            (0x1034, &[]),
+            (0x1034, &[]),
+            (FRAME, &[0; 4]),
+            (0x1033, &[]),
+            (SHAPE, &fill),
+            (0x1034, &[]),
+            (TEXT, &[0; 32]),
+            (0x1033, &[]),
+            (0x1027, &[1, 0, 0, 0, 0, 0]),
+            (WORDS, &words),
+            (0x1034, &[]),
+            (WORDS, &words),
+            (0x1034, &[]),
+        ];
+        let x = convert(r.into_iter(), &Plain);
+        let e = crate::office::xml::parse(&x).expect(&x);
+        assert!(e.down("spPr/noFill").is_some(), "{x}");
+        assert_eq!(e.val("lang"), Some("ja-JP"));
+        let t = e.down("chart/title").expect(&x);
+        assert!(t.kid("tx").is_none() && t.kid("txPr").is_some(), "{x}");
+        assert_eq!(
+            e.down("chart/legend").and_then(|l| l.val("legendPos")),
+            Some("t")
+        );
     }
 
     #[test]

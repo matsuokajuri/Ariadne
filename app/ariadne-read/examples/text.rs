@@ -30,6 +30,10 @@ fn print_table(path: &str, t: &dyn Table, brief: bool) {
                         println!("→ {} {j:?}", t.spot(i, r, c).name);
                     }
                 }
+                let spot = (!brief).then(|| t.spot(i, r, c));
+                if let Some(f) = spot.as_ref().and_then(|s| s.formula.as_ref()) {
+                    println!("{} {f}", spot.as_ref().map_or("", |s| &s.name));
+                }
                 if let Some(n) = t.note(i, (r, c)) {
                     notes += 1;
                     if !brief {

@@ -3,9 +3,13 @@
 mod chart;
 pub mod doc;
 pub mod escher;
+mod look;
+mod pivot;
 mod ppt;
 pub mod rtf;
+pub mod tokens;
 pub mod xls;
+pub mod xlsb;
 
 use std::collections::HashMap;
 
@@ -101,6 +105,24 @@ pub fn codepage(n: u16) -> &'static Encoding {
         65001 => encoding_rs::UTF_8,
         _ => encoding_rs::WINDOWS_1252,
     }
+}
+
+/// 格子里的文字写进 XML。新格式把控制字符写成 `_x000D_`，文字里本来就有这种写法的要多包一层。
+pub fn literal(s: &str) -> String {
+    let s = escape(&s.replace('\r', ""));
+    if !s.contains("_x") {
+        return s;
+    }
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut rest = s.as_str();
+    while let Some(i) = rest.find("_x") {
+        let code = rest.as_bytes().get(i + 2..i + 7);
+        let real = code.is_some_and(|c| c[4] == b'_' && c[..4].iter().all(u8::is_ascii_hexdigit));
+        out.push_str(&rest[..i]);
+        out.push_str(if real { "_x005F_x" } else { "_x" });
+        rest = &rest[i + 2..];
+    }
+    out + rest
 }
 
 /// 攒零件和它们的关系。

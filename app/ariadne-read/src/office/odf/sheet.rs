@@ -192,10 +192,7 @@ impl Maker<'_> {
             _ => "bottom",
         };
         // 一级缩进是 10 点。
-        let indent = p
-            .side("margin", "left")
-            .and_then(length)
-            .map_or(0.0, |v| (v / 10.0).round());
+        let pad = p.side("margin", "left").and_then(length).unwrap_or(0.0);
         let turn = if c.at("direction") == Some("ttb") {
             255.0
         } else {
@@ -208,7 +205,7 @@ impl Maker<'_> {
         };
         let _ = write!(
             st.xfs,
-            "<xf numFmtId=\"{id}\" fontId=\"{i}\" fillId=\"{i}\" borderId=\"{i}\"><alignment horizontal=\"{across}\" vertical=\"{down}\" indent=\"{indent}\" \
+            "<xf numFmtId=\"{id}\" fontId=\"{i}\" fillId=\"{i}\" borderId=\"{i}\"><alignment horizontal=\"{across}\" vertical=\"{down}\" padPoints=\"{pad}\" \
              textRotation=\"{turn}\" wrapText=\"{}\" shrinkToFit=\"{}\"/></xf>",
             u8::from(c.at("wrap-option") == Some("wrap")),
             u8::from(c.at("shrink-to-fit") == Some("true"))

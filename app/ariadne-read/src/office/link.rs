@@ -69,7 +69,7 @@ pub fn action(e: &El) -> Option<String> {
 }
 
 /// 还原 `%E4%BD%A0`；还原不成文字就照旧。
-fn percent(s: &str) -> String {
+pub fn percent(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

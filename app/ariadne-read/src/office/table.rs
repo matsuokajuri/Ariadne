@@ -560,6 +560,38 @@ pub(super) fn moved(text: &str, rows: i64, columns: i64) -> String {
     out
 }
 
+/// 新函数在文件里带着给老版本看的前缀，写给人看的时候去掉。
+pub(super) fn plainly(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("_xl") {
+        return text.into();
+    }
+    let mut out = text.to_owned();
+    // `_xlfn.SINGLE(…)` 就是前面加个 @，`_xlfn.ANCHORARRAY(…)` 是后面加个 #。
+    for (name, before, after) in [("_xlfn.SINGLE(", "@", ""), ("_xlfn.ANCHORARRAY(", "", "#")] {
+        while let Some(at) = out.find(name) {
+            let from = at + name.len();
+            let mut deep = 1;
+            let end = out[from..].bytes().position(|b| {
+                deep += i32::from(b == b'(') - i32::from(b == b')');
+                deep == 0
+            });
+            let Some(end) = end.map(|e| from + e) else {
+                break;
+            };
+            out = format!(
+                "{}{before}{}{after}{}",
+                &out[..at],
+                &out[from..end],
+                &out[end + 1..]
+            );
+        }
+    }
+    for name in ["_xlfn.", "_xlws.", "_xlpm.", "_xludf."] {
+        out = out.replace(name, "");
+    }
+    out.into()
+}
+
 fn wordy(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'$') || b >= 0x80
 }

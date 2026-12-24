@@ -51,6 +51,13 @@ impl Package {
         }
     }
 
+    /// 换掉（或者添上）一个零件。
+    pub fn put(&mut self, path: &str, body: Vec<u8>) {
+        let lower = path.to_lowercase();
+        let name = self.names.entry(lower).or_insert_with(|| path.to_owned());
+        self.parts.insert(name.clone(), body);
+    }
+
     pub fn has(&self, path: &str) -> bool {
         self.names.contains_key(&path.to_lowercase())
     }
@@ -180,6 +187,13 @@ impl Rels {
             .values()
             .filter(|r| !r.external)
             .map(|r| (r.target.as_str(), r.kind.as_str()))
+    }
+
+    /// 引用到的外面的文件，只要文件名。
+    pub fn file(&self) -> Option<String> {
+        let r = self.0.values().find(|r| r.external)?;
+        let name = r.target.rsplit(['/', '\\']).next()?;
+        Some(super::link::percent(name))
     }
 
     /// 第一个这种类型的。

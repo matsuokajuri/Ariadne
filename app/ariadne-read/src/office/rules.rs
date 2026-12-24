@@ -12,17 +12,26 @@ use super::grid::{Area, Book, Tab, Value};
 use crate::page::{Mark, Rgba};
 
 /// 满足以后怎么变。
+/// 一根数据条：根在哪、梢在哪、零在哪（占格子宽的比例）。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bar {
+    pub from: f64,
+    pub to: f64,
+    /// 画竖着的零线：位置和颜色。
+    pub axis: Option<(f64, Rgba)>,
+    pub color: Rgba,
+    pub edge: Option<Rgba>,
+    /// 从根到梢越来越淡。
+    pub fade: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Effect {
     /// 套第几个改动。
     Diff(u32),
     Fill(Rgba),
-    /// 数据条从哪到哪、零在哪（占格子宽的比例）。
     Bar {
-        from: f64,
-        to: f64,
-        axis: f64,
-        color: Rgba,
+        bar: Bar,
         bare: bool,
     },
     Icon {
@@ -34,11 +43,23 @@ pub enum Effect {
     Nothing,
 }
 
+/// 数据条的零线。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    None,
+    /// 有负数才有，按比例定位置。
+    Auto,
+    Middle,
+}
+
 /// 色阶、数据条、图标的一个界限。
 #[derive(Debug)]
 pub enum Mark3 {
     Min,
     Max,
+    /// 最小值，但至少画到零。
+    Low,
+    High,
     Number(f64),
     Percent(f64),
     Percentile(f64),
@@ -72,10 +93,14 @@ pub enum Test {
     Bar {
         low: Mark3,
         high: Mark3,
-        color: Rgba,
-        minus: Rgba,
-        axis: bool,
+        /// 正数、负数的颜色和边。
+        colors: [(Rgba, Option<Rgba>); 2],
+        axis: Axis,
+        ink: Rgba,
         range: (f64, f64),
+        fade: bool,
+        /// 从右往左画。
+        back: bool,
         bare: bool,
     },
     Icons {
@@ -165,6 +190,8 @@ impl Rule {
         Some(match m {
             Mark3::Min => lo,
             Mark3::Max => hi,
+            Mark3::Low => lo.min(0.0),
+            Mark3::High => hi.max(0.0),
             Mark3::Number(v) => *v,
             Mark3::Percent(p) => lo + (hi - lo) * p / 100.0,
             Mark3::Percentile(p) => {
@@ -259,10 +286,12 @@ impl Rule {
             Test::Bar {
                 low,
                 high,
-                color,
-                minus,
+                colors,
                 axis,
+                ink,
                 range,
+                fade,
+                back,
                 bare,
             } => {
                 let Answer::Number(v) = v else { return None };
@@ -270,41 +299,31 @@ impl Rule {
                     self.mark(low, book, tab, r, c)?,
                     self.mark(high, book, tab, r, c)?,
                 );
-                if *axis {
-                    // 新式的数据条从零画起。
-                    if matches!(low, Mark3::Min) {
-                        lo = lo.min(0.0);
-                    }
-                    if matches!(high, Mark3::Max) {
-                        hi = hi.max(0.0);
-                    }
+                if *axis == Axis::Middle {
+                    hi = hi.abs().max(lo.abs());
+                    lo = -hi;
                 }
                 if hi <= lo {
                     return None;
                 }
                 let share = |v: f64| ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
-                if *axis && lo < 0.0 {
+                let (from, to, line) = if *axis != Axis::None && lo < 0.0 {
                     let zero = share(0.0);
-                    let (from, to) = if v < 0.0 {
-                        (share(v), zero)
-                    } else {
-                        (zero, share(v))
-                    };
-                    let color = if v < 0.0 { *minus } else { *color };
-                    return Some(Effect::Bar {
-                        from,
-                        to,
-                        axis: if hi > 0.0 { zero } else { 0.0 },
-                        color,
-                        bare: *bare,
-                    });
-                }
-                let to = range.0 + (range.1 - range.0) * share(v);
+                    (zero, share(v), (hi > 0.0).then_some((zero, *ink)))
+                } else {
+                    (0.0, range.0 + (range.1 - range.0) * share(v), None)
+                };
+                let turn = |x: f64| if *back { 1.0 - x } else { x };
+                let (color, edge) = colors[usize::from(v < 0.0)];
                 return Some(Effect::Bar {
-                    from: 0.0,
-                    to,
-                    axis: 0.0,
-                    color: *color,
+                    bar: Bar {
+                        from: turn(from),
+                        to: turn(to),
+                        axis: line.map(|l| (turn(l.0), l.1)),
+                        color,
+                        edge,
+                        fade: *fade,
+                    },
                     bare: *bare,
                 });
             }

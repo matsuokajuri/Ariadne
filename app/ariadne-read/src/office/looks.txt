@@ -1,0 +1,45 @@
+PivotDark 1 1 0:ik,fw-25,h1w-15 1:B,iw,fk+50,b1w,h1k+50 2:B,iw,fk+50 6:fw-35 8:l1w-15,r1w-15 16:B,ik,b1w-35 23:B,ik,fw-15,t1w-35,b1w-35 24:B,ik 26:B,iw,fk+50,h1k+50 27:iw,fk+50,h1k+50
+PivotDark 2 7 0:ik,fx+60,h1x+80 1:B,iw,fx-50,b1x,h1x-50 2:B,iw,fx-50 6:fx+40 8:l1x+80,r1x+80 16:B,ik,b1x+80 23:B,ik,fx+80,t1x+40,b1x+40 24:B,ik 26:B,iw,fx-50,h1x-50 27:iw,fx-50,h1x-50
+PivotDark 8 8 0:ik,fw-15,l2k+50,r2k+50,t2k+50,b2k+50 1:B,iw,fk+25 2:B,iw,fk+25 6:t1w-25,b1w-25 7:l1w-45,r1w-45 8:l1w-45,r1w-45 16:B,ik,fw-25 21:t2w-25 22:t2w-25 23:B,ik,fw-25,b2w-15 24:B,ik 26:l2k+50,t2k+50,b2k+50 27:r2k+50,t2k+50,b2k+50
+PivotDark 9 14 0:ik,fx+80,l2k+50,r2k+50,t2k+50,b2k+50 1:B,iw,fk+25 2:B,iw,fk+25 6:t1x+60,b1x+60 7:l1x+40,r1x+40 8:l1x+40,r1x+40 16:B,ik,fx+60 21:t2x+80 22:t2x+80 23:B,ik,fx+60,b2x+80 24:B,ik 26:l2k+50,t2k+50,b2k+50 27:r2k+50,t2k+50,b2k+50
+PivotDark 15 15 0:iw-15,fw-45 1:B,iw,fk 2:B,iw,fk 5:t1w-35,b1w-35 7:l1w-25,r1w-25 13:fk+50,l1w-35,r1w-35,t1w-35,b1w-35 16:B,iw 20:b1w-35 23:B,iw,fk+50,b11+80 24:B,iw 26:B,iw
+PivotDark 16 21 0:ix+80,fx 1:B,iw,fk 2:B,iw,fk 5:t1x+40,b1x+40 7:l1x+40,r1x+40 13:fx-25,l1x+40,r1x+40,t1x+40,b1x+40 16:B,iw 20:b1x+40 23:B,iw,fx-25 24:B,iw 26:B,iw
+PivotDark 22 22 0:iw-15,fw-50,v1w 1:fk+50,b2w 2:B,iw,t2w 3:fk+50 6:fw-45 8:fw-45 9:B,iw 16:B,iw-15 17:B,ik 23:B,iw 24:B,iw 26:fk+50
+PivotDark 23 28 0:ix+80,fx,v1w 1:fx-25,b2w 2:B,iw,t2w 3:fx-25 6:fx+40 8:fx+40 9:B,iw 16:ix+80 17:B,iw 23:B,iw 24:B,iw 26:fx-25
+PivotLight 1 1 0:ik,h1w-15 1:B,ik,t1k+50,b1k+50 2:B,ik,fw,t1k+50,b1k+50 5:fw-15,t1w-35,b1w-35 7:fw-15,l1w-35,r1w-35,t1w-35,b1w-35,v1w-35,h1w-35 16:B,ik 17:B,ik+50 23:B,ik 24:B,ik+50 26:t1k+50,b1k+50 27:t1k+50,b1k+50
+PivotLight 2 2 0:ik,h1x+80 1:B,ik,t1x,b1x 2:B,ik,fw,t1x,b1x 5:fx+80,t1x+60,b1x+60 7:fx+80,l1x+60,r1x+60,t1x+60,b1x+60,v1x+60,h1x+60 16:B,ik 17:ix 23:B,ik 24:ix 26:t1x,b1x 27:t1x,b1x
+PivotLight 3 7 0:ik,h1x+80 1:B,ik,t1x,b1x 2:B,ik,fw,t1x,b1x 5:fx+80,t1x+60,b1x+60 7:fx+80,l1x+60,r1x+60,t1x+60,b1x+60,v1x+60,h1x+60 16:B,ik 17:B,ix 23:B,ik 24:B,ix 26:t1x,b1x 27:t1x,b1x
+PivotLight 8 8 0:ik,h1w-15 1:B,ik,l2k+50,r2k+50,t2k+50,b2k+50,h1w 2:B,ik,l2k+50,r2k+50,t2k+50,b2k+50 3:r1k+50 5:l1w-35,r1w-35,t1w-35,b1w-35 7:l1w-45,r1w-45,t1w-45,b1w-45 16:B,ik,fw-15,t1w-35,b1w-35 17:B,ik 21:t1w-35 23:B,ik,fw-15,b1w 24:B,ik
+PivotLight 9 14 0:ix-25,h1x+80 1:B,ik,l2x,r2x,t2x,b2x,h1w 2:B,ik,l2x,r2x,t2x,b2x 3:r1x 5:l1x+60,r1x+60,t1x+60,b1x+60 7:l1x,r1x,t1x,b1x 16:B,ik,fx+80,t1x+60,b1x+60 17:B,ik 21:t1x+80 22:t1x+80 23:B,ik,fx+80,b1w 24:B,ik
+PivotLight 15 15 1:B,ik,fw-15,b1w-35 2:B,ik,fw-15,t1w-35 5:fw-15 7:fw-15,l1w-25,r1w-25 13:fw-15 16:B,ik,t1k+50,b1k+50 17:B,ik 23:B,ik,b1w-35 24:B,ik 26:fw-15,b1w-35 27:fw-15,b1w-35
+PivotLight 16 21 1:B,ik,fx+80,b1x+40 2:B,ik,fx+80,t1x+40 5:fw-15 7:fw-15,l1w-25,r1w-25 13:fw-15 16:B,ik,t1x,b1x 17:B,ik 23:B,ik,b1x+40 24:B,ik 26:fx+80,b1x+40 27:fx+80,b1x+40
+PivotLight 22 22 0:ik,l1k+50,r1k+50,t1k+50,b1k+50,v1k+50 1:B,ik,b1k+50 2:B,ik,t1k+50 3:B,ik 5:fw-15,t1k+50,b1k+50 7:fw-15 13:B,ik,l1w-35,r1w-35 16:B,ik 17:B,ik 26:B,ik
+PivotLight 23 28 0:ix-25,l1x,r1x,t1x,b1x,v1x 1:ix-25,b1x 2:ix-25,t1x 3:ix-25 5:fx+80,t1k+50,b1k+50 7:fx+80 13:ix-25 16:ix-25 17:ix-25 26:ix-25
+PivotMedium 1 1 0:ik,h1w-15 1:iw,fk+50,h1k+50 2:B,ik,t=k+50 5:t1k+50,b1k+50,h1k+50 7:l1k+50,r1k+50 9:B,iw 16:B,iw,fw-35 17:B,ik,fw-15 20:b1w-15 23:iw,fw-35,b1w-15,h1w-15 24:fw-15,b1w-15 26:t1w-15,b1w-15 27:t1w-15,b1w-15
+PivotMedium 2 7 0:ik,h1x+80 1:iw,fx-25,h1x-25 2:B,ik,t=x-25 5:t1x-25,b1x-25,h1x-25 7:l1x-25,r1x-25 9:B,iw 16:B,iw,fx+40 17:B,ik,fw-15 20:b1x+60 23:iw,fx+40,b1x+80,h1x+40 24:fx+80,b1x 26:t1x+80,b1x+80 27:t1x+80,b1x+80
+PivotMedium 8 8 0:ik 1:B,iw,fk+50,t2k+50 2:B,ik,t1k,b2k+50 5:t1w-25,b1w-25,h1w-25 7:l2w-15,r2w-15 13:B,ik,l2w-25,r2w-25,t2w-25,b2w-25 16:B,ik,fw-25 17:B,ik 23:B,ik,fw-15 24:B,ik 26:fw-15 27:fw-15
+PivotMedium 9 14 0:ik 1:B,iw,fx,t2x-25 2:B,ik,t1x-25,b2x-25 5:t1x+40,b1x+40,h1x+40 7:l1x+40,r1x+40 13:B,ik,l2x+60,r2x+60,t2x+60,b2x+60 16:B,ik,fx+60 17:B,ik 23:B,ik,fx+80 24:B,ik 26:fx+80 27:fx+80
+PivotMedium 15 15 0:ik,fw-5,l1w-15,r1w-15,v1w-15 1:iw,fk,l0,r0,v0 2:iw,fk,l0,r0,v0 5:fw-15,t1w-25,b1w-25 7:fw-15,l1w-25,r1w-25 13:ik,fw-25,l1w-35,r1w-35,t1w-35 16:B,ik,b1w-25 17:B,ik+50 23:B,ik 24:B,ik+50 25:B,ik 26:t1k,b1k 27:t1k,b1k
+PivotMedium 16 21 0:ik,fx+80,l1x+60,r1x+60,v1x+60 1:iw,fk,l0,r0,v0 2:iw,fk,l0,r0,v0 5:fx+80,t1x+60,b1x+60 7:fx+80,l1x+60,r1x+60 13:ik,fx+60,l1x+40,r1x+40,t1x+40 16:B,ik,b1x+60 17:B,ik+50 23:B,ik 24:B,ik+50 25:B,ik 26:t1k,b1k 27:t1k,b1k
+PivotMedium 22 22 0:ik+50,fw-15,v1w 1:B,ik+50,b1w 2:B,ik+50 3:B,ik+50,fw-25 6:fw-25 8:fw-25 16:B,ik 17:B,ik 23:B,ik 26:B,ik+50,fw-25
+PivotMedium 23 28 0:ix-25,fx+80,v1w 1:B,ix-25,b1w 2:B,ix-25 3:B,ix-25,fx+60 6:fx+60 8:fx+60 16:B,ik 17:B,ik 23:B,ik 26:B,ix-25,fx+60
+TableDark 1 1 0:iw,fk+45 1:B,iw,fk,b2w 2:B,iw,fk+15,t2w 3:B,iw,fk+25,r2w 4:B,iw,fk+25,l2w 5:fk+25 7:fk+25
+TableDark 2 7 0:iw,fx 1:B,iw,fk,b2w 2:B,iw,fx-50,t2w 3:B,iw,fx-25,r2w 4:B,iw,fx-25,l2w 5:fx-25 7:fx-25
+TableDark 8 8 0:fw-15 1:iw,fk 2:B,ik,t=k 3:B,ik 4:B,ik 5:fw-35 7:fw-35
+TableDark 9 9 0:fx+80 1:iw,f2 2:B,ik,t=k 3:B,ik 4:B,ik 5:fx+60 7:fx+60
+TableDark 10 10 0:f3+80 1:iw,f4 2:B,ik,t=k 3:B,ik 4:B,ik 5:f3+60 7:f3+60
+TableDark 11 11 0:f5+80 1:iw,f6 2:B,ik,t=k 3:B,ik 4:B,ik 5:f5+60 7:f5+60
+TableLight 1 1 0:ik,t1k,b1k 1:B,ik,b1k 2:B,ik,t1k 3:B,ik 4:B,ik 5:fw-15 7:fw-15
+TableLight 2 7 0:ix-25,t1x,b1x 1:B,ix-25,b1x 2:B,ix-25,t1x 3:B,ix-25 4:B,ix-25 5:fx+80 7:fx+80
+TableLight 8 8 0:ik,l1k,r1k,t1k,b1k 1:B,iw,fk 2:B,ik,t=k 3:B,ik 4:B,ik 5:t1k 6:t1k 7:l1k 8:l1k
+TableLight 9 14 0:ik,l1x,r1x,t1x,b1x 1:B,iw,fx 2:B,ik,t=x 3:B,ik 4:B,ik 5:t1x 6:t1x 7:l1x 8:l1x
+TableLight 15 15 0:ik,l1k,r1k,t1k,b1k,v1k,h1k 1:B,ik,b2k 2:B,ik,t=k 3:B,ik 4:B,ik 5:fw-15 7:fw-15
+TableLight 16 21 0:ik,l1x,r1x,t1x,b1x,v1x,h1x 1:B,ik,b2x 2:B,ik,t=x 3:B,ik 4:B,ik 5:fx+80 7:fx+80
+TableMedium 1 1 0:ik,l1k,r1k,t1k,b1k,h1k 1:B,iw,fk 2:B,ik,t=k 3:B,ik 4:B,ik 5:fw-15 7:fw-15
+TableMedium 2 7 0:ik,l1x+40,r1x+40,t1x+40,b1x+40,h1x+40 1:B,iw,fx 2:B,ik,t=x 3:B,ik 4:B,ik 5:fx+80 7:fx+80
+TableMedium 8 8 0:ik,fw-15,v1w,h1w 1:B,iw,fk,b3w 2:B,iw,fk,t3w 3:B,iw,fk 4:B,iw,fk 5:fw-35 7:fw-35
+TableMedium 9 14 0:ik,fx+80,v1w,h1w 1:B,iw,fx,b3w 2:B,iw,fx,t3w 3:B,iw,fx 4:B,iw,fx 5:fx+60 7:fx+60
+TableMedium 15 15 0:ik,l1k,r1k,t2k,b2k,v1k,h1k 1:B,iw,fk,b2k 2:t=k 3:B,iw,fk 4:B,iw,fk 5:fw-15 7:fw-15
+TableMedium 16 21 0:ik,t2k,b2k 1:B,iw,fx,b2k 2:t=k 3:B,iw,fx 4:B,iw,fx 5:fw-15 7:fw-15
+TableMedium 22 22 0:ik,fw-15,l1k,r1k,t1k,b1k,v1k,h1k 1:B,ik 2:B,ik,t2k 3:B,ik 4:B,ik 5:fw-35 7:fw-35
+TableMedium 23 28 0:ik,fx+80,l1x+40,r1x+40,t1x+40,b1x+40,v1x+40,h1x+40 1:B,ik 2:B,ik,t2x 3:B,ik 4:B,ik 5:fx+60 7:fx+60

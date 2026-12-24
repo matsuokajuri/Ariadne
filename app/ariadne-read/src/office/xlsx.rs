@@ -1,5 +1,6 @@
 //! 读 .xlsx 这一类工作簿。格子是流着读的，几十万行也不用先建一棵大树。
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -15,9 +16,10 @@ use super::format;
 use super::formula::Formula;
 use super::grid::{
     Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Note,
-    Phrase, Picture, Row, Spark, Style, Tab, Table, TableLook, Thing, Value, Written,
+    Phrase, Picture, Row, Spark, Style, Tab, Table, Thing, Value, Written,
 };
-use super::rules::{Mark3, Rule, Test, TextTest, icon_set};
+use super::looks::{self, Pivot};
+use super::rules::{Axis, Mark3, Rule, Test, TextTest, icon_set};
 use super::xml::{El, Package, Rels, number, truth};
 use crate::page::Rgba;
 
@@ -48,7 +50,7 @@ pub struct Colors<'a> {
 }
 
 impl Colors<'_> {
-    fn theme(&self, i: usize) -> Color {
+    pub fn theme(&self, i: usize) -> Color {
         THEME
             .get(i)
             .and_then(|n| self.theme.colors.get(*n))
@@ -228,8 +230,7 @@ struct Sheets {
     styles: Vec<Style>,
     diffs: Vec<Diff>,
     normal: Face,
-    looks: HashMap<String, TableLook>,
-    default_table: String,
+    looks: HashMap<String, looks::Look>,
 }
 
 fn styles(root: &El, colors: &Colors<'_>) -> Sheets {
@@ -287,6 +288,10 @@ fn styles(root: &El, colors: &Colors<'_>) -> Sheets {
                     .and_then(number)
                     .unwrap_or(0.0)
                     .clamp(0.0, 200.0) as u8,
+                pad: get("padPoints")
+                    .and_then(number)
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 1000.0) as f32,
             }
         })
         .collect();
@@ -306,37 +311,28 @@ fn styles(root: &El, colors: &Colors<'_>) -> Sheets {
         .iter()
         .flat_map(|t| t.all("tableStyle"))
         .filter_map(|t| {
-            let mut l = TableLook::default();
+            let mut l = looks::Look::default();
             for e in t.all("tableStyleElement") {
                 let Some(d) = e.num("dxfId").and_then(|i| diffs.get(i as usize)).cloned() else {
                     continue;
                 };
-                *match e.at("type")? {
-                    "wholeTable" => &mut l.whole,
-                    "headerRow" => &mut l.header,
-                    "totalRow" => &mut l.total,
-                    "firstColumn" => &mut l.first,
-                    "lastColumn" => &mut l.last,
-                    "firstRowStripe" => &mut l.rows[0],
-                    "secondRowStripe" => &mut l.rows[1],
-                    "firstColumnStripe" => &mut l.cols[0],
-                    "secondColumnStripe" => &mut l.cols[1],
-                    _ => continue,
-                } = d;
+                let kind = e.at("type");
+                let Some(i) = looks::PARTS.iter().position(|p| Some(*p) == kind) else {
+                    continue;
+                };
+                l.parts[i] = d;
+                if let Some(n) = i.checked_sub(looks::ROWS).filter(|n| *n < 4) {
+                    l.size[n] = e.num("size").unwrap_or(1.0) as u32;
+                }
             }
             Some((t.at("name")?.to_owned(), l))
         })
         .collect();
-    let default_table = table
-        .and_then(|t| t.at("defaultTableStyle"))
-        .unwrap_or("TableStyleMedium2")
-        .to_owned();
     Sheets {
         styles: out,
         diffs,
         normal,
         looks,
-        default_table,
     }
 }
 
@@ -371,210 +367,24 @@ fn diff(d: &El, colors: &Colors<'_>, code: &dyn Fn(u32) -> Arc<str>) -> Diff {
     }
     out.fill = d.kid("fill").and_then(|f| fill(f, colors, true));
     if let Some(b) = d.kid("border") {
-        out.edges = edges(b, colors);
-        out.inner = [
-            edge(b.kid("horizontal"), colors),
-            edge(b.kid("vertical"), colors),
+        // 只写了边没写线，是说这里没有线。
+        let get = |a: &str, z: &str| {
+            let e = b.kid(a).or_else(|| b.kid(z))?;
+            edge(Some(e), colors).or(Some(Edge::NONE))
+        };
+        out.edges = [
+            get("left", "start"),
+            get("top", "top"),
+            get("right", "end"),
+            get("bottom", "bottom"),
         ];
+        out.inner = [get("horizontal", "horizontal"), get("vertical", "vertical")];
     }
     out.code = d.kid("numFmt").map(|n| match n.at("formatCode") {
         Some(c) => c.into(),
         None => code(n.num("numFmtId").unwrap_or(0.0) as u32),
     });
     out
-}
-
-/// Excel 自带的表格样式：浅色 1–21、中等 1–28、深色 1–11，各有各的规律。
-pub fn builtin_look(name: &str, colors: &Colors<'_>) -> Option<TableLook> {
-    let name = name
-        .strip_prefix("TableStyle")
-        .or_else(|| name.strip_prefix("PivotStyle"))?;
-    let at = name.find(|c: char| c.is_ascii_digit())?;
-    let (group, n) = (
-        &name[..at],
-        name[at..].parse::<usize>().ok()?.checked_sub(1)?,
-    );
-    let which = n % 7;
-    let tone = |i: usize| {
-        if i == 0 {
-            colors.theme(1)
-        } else {
-            colors.theme(3 + i)
-        }
-    };
-    let main = tone(which);
-    let solid = |c: Color| Some(Fill::Solid(c.to_bytes()));
-    // 黑色系的淡色是浅灰。
-    let light = |k: f64| {
-        if which == 0 {
-            Color::WHITE.tinted(if k > 0.7 { -0.15 } else { -0.35 })
-        } else {
-            main.tinted(k)
-        }
-    };
-    let white = Color::WHITE.to_bytes();
-    let thin = |c: Color| Some(Edge::thin(c.to_bytes()));
-    let bold = Some(true);
-    let mut l = TableLook::default();
-    let ink = colors.theme(1).to_bytes();
-    l.whole.color = Some(ink);
-    l.header.bold = bold;
-    l.total.bold = bold;
-    l.first.bold = bold;
-    l.last.bold = bold;
-    match (group, n / 7) {
-        ("Light", 0) => {
-            l.whole.color = Some(if which == 0 {
-                ink
-            } else {
-                main.tinted(-0.25).to_bytes()
-            });
-            l.whole.edges = [None, thin(main), None, thin(main)];
-            l.header.edges = [None, thin(main), None, thin(main)];
-            l.total.edges = [None, thin(main), None, thin(main)];
-            l.rows[0].fill = solid(light(0.8));
-            l.cols[0].fill = solid(light(0.8));
-        }
-        ("Light", 1) => {
-            l.whole.edges = [thin(main); 4];
-            l.header.fill = solid(main);
-            l.header.color = Some(white);
-            l.rows[0].edges = [None, thin(main), None, thin(main)];
-            l.rows[1].edges = [None, thin(main), None, thin(main)];
-            l.cols[0].edges = [thin(main), None, thin(main), None];
-            l.total.edges = [
-                None,
-                Some(Edge {
-                    dash: Dash::Double,
-                    width: 2.25,
-                    color: main.to_bytes(),
-                }),
-                None,
-                thin(main),
-            ];
-        }
-        ("Light", _) => {
-            l.whole.edges = [thin(main); 4];
-            l.whole.inner = [thin(main); 2];
-            l.header.edges = [
-                thin(main),
-                thin(main),
-                thin(main),
-                Some(Edge::thin(main.to_bytes()).thick(1.5)),
-            ];
-            l.header.inner = [thin(main); 2];
-            l.rows[0].fill = solid(light(0.8));
-            l.cols[0].fill = solid(light(0.8));
-            l.total.edges = [
-                None,
-                Some(Edge {
-                    dash: Dash::Double,
-                    width: 2.25,
-                    color: main.to_bytes(),
-                }),
-                None,
-                thin(main),
-            ];
-        }
-        ("Medium", 0) => {
-            let line = if which == 0 { main } else { main.tinted(0.4) };
-            l.whole.edges = [thin(line); 4];
-            l.whole.inner = [thin(line), None];
-            l.header.fill = solid(main);
-            l.header.color = Some(white);
-            l.header.edges = [thin(main); 4];
-            l.rows[0].fill = solid(light(0.8));
-            l.cols[0].fill = solid(light(0.8));
-            l.total.edges = [
-                None,
-                Some(Edge {
-                    dash: Dash::Double,
-                    width: 2.25,
-                    color: main.to_bytes(),
-                }),
-                None,
-                None,
-            ];
-        }
-        ("Medium", 1) => {
-            let w = Some(Edge::thin(white));
-            l.whole.fill = solid(light(0.8));
-            l.whole.edges = [w; 4];
-            l.whole.inner = [w; 2];
-            for d in [&mut l.header, &mut l.total, &mut l.first, &mut l.last] {
-                d.fill = solid(main);
-                d.color = Some(white);
-            }
-            l.header.edges[3] = Some(Edge::thin(white).thick(2.25));
-            l.total.edges[1] = Some(Edge::thin(white).thick(2.25));
-            l.rows[0].fill = solid(light(0.6));
-            l.cols[0].fill = solid(light(0.6));
-        }
-        ("Medium", 2) => {
-            let black = Edge::thin(ink);
-            l.whole.edges = [None, Some(black.thick(1.5)), None, Some(black.thick(1.5))];
-            for d in [&mut l.header, &mut l.first, &mut l.last] {
-                d.fill = solid(main);
-                d.color = Some(white);
-            }
-            l.header.edges[3] = Some(black.thick(1.5));
-            l.total.edges[1] = Some(Edge {
-                dash: Dash::Double,
-                width: 2.25,
-                color: ink,
-            });
-            l.rows[0].fill = solid(Color::WHITE.tinted(-0.15));
-            l.cols[0].fill = solid(Color::WHITE.tinted(-0.15));
-        }
-        ("Medium", _) => {
-            let line = if which == 0 { main } else { main.tinted(0.4) };
-            l.whole.fill = solid(light(0.8));
-            l.whole.edges = [thin(line); 4];
-            l.whole.inner = [thin(line); 2];
-            l.total.edges[1] = Some(Edge::thin(main.to_bytes()).thick(1.5));
-            l.rows[0].fill = solid(light(0.6));
-            l.cols[0].fill = solid(light(0.6));
-        }
-        ("Dark", 0) => {
-            let base = if which == 0 {
-                Color::BLACK.tinted(0.45)
-            } else {
-                main
-            };
-            l.whole.color = Some(white);
-            l.whole.fill = solid(base);
-            l.header.fill = solid(Color::BLACK);
-            l.header.edges[3] = Some(Edge::thin(white).thick(1.5));
-            l.total.fill = solid(base.tinted(-0.5));
-            l.total.edges[1] = Some(Edge::thin(white).thick(1.5));
-            l.first.fill = solid(base.tinted(-0.25));
-            l.last.fill = solid(base.tinted(-0.25));
-            l.rows[0].fill = solid(base.tinted(-0.25));
-            l.cols[0].fill = solid(base.tinted(-0.25));
-        }
-        ("Dark", _) => {
-            let pair = [(0, 0), (1, 2), (3, 4), (5, 6)][which.min(3)];
-            let tint = |k: f64| {
-                if pair.0 == 0 {
-                    light(k)
-                } else {
-                    tone(pair.0).tinted(k)
-                }
-            };
-            l.whole.fill = solid(tint(0.8));
-            l.header.fill = solid(tone(pair.1));
-            l.header.color = Some(white);
-            l.total.edges[1] = Some(Edge {
-                dash: Dash::Double,
-                width: 2.25,
-                color: ink,
-            });
-            l.rows[0].fill = solid(tint(0.6));
-            l.cols[0].fill = solid(tint(0.6));
-        }
-        _ => return None,
-    }
-    Some(l)
 }
 
 // ---- 流式读 ----
@@ -775,13 +585,17 @@ fn address(s: &[u8]) -> Option<(u32, u32)> {
     (n > 0 && (1..=16384).contains(&c) && (1..=1_048_576).contains(&r)).then(|| (r - 1, c - 1))
 }
 
-fn rows(
-    text: &str,
-    strings: &[Arc<Phrase>],
-    colors: &Colors<'_>,
-    normal: &Face,
-) -> (Vec<Row>, Vec<Written>) {
+/// 一张表里的格子。
+struct Cells {
+    rows: Vec<Row>,
+    formulas: Vec<Written>,
+    arrays: Vec<(Area, Arc<str>)>,
+}
+
+fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face) -> Cells {
     let mut out: Vec<Row> = Vec::new();
+    let mut arrays: Vec<(Area, Arc<str>)> = Vec::new();
+    let mut spread: Option<Area> = None;
     let mut written: Vec<Written> = Vec::new();
     let mut r = Reader::from_str(text);
     let mut g = Gather::new(colors, normal);
@@ -915,8 +729,14 @@ fn rows(
                     b"v" => in_value = !empty,
                     b"f" => {
                         in_formula = !empty;
-                        if attr(s, b"t").as_deref() == Some("shared") {
-                            group = attr(s, b"si").and_then(|v| v.parse().ok());
+                        match attr(s, b"t").as_deref() {
+                            Some("shared") => group = attr(s, b"si").and_then(|v| v.parse().ok()),
+                            Some("array") => {
+                                spread = attr(s, b"ref")
+                                    .and_then(|v| Area::parse(&v))
+                                    .filter(|a| a.r1 > a.r0 || a.c1 > a.c0);
+                            }
+                            _ => {}
                         }
                     }
                     b"is" => inline = !empty,
@@ -942,7 +762,12 @@ fn rows(
                     }
                 }
                 b"v" => in_value = false,
-                b"f" => in_formula = false,
+                b"f" => {
+                    in_formula = false;
+                    if let Some(a) = spread.take() {
+                        arrays.push((a, formula.as_str().into()));
+                    }
+                }
                 b"is" => inline = false,
                 n if inline => g.end(n),
                 _ => {}
@@ -973,7 +798,11 @@ fn rows(
     if !written.is_sorted_by_key(|w| w.at) {
         written.sort_by_key(|w| w.at);
     }
-    (out, written)
+    Cells {
+        rows: out,
+        formulas: written,
+        arrays,
+    }
 }
 
 fn iso_date(s: &str) -> Option<f64> {
@@ -1007,6 +836,18 @@ pub fn digit_width(f: &Face) -> f64 {
     w.clamp(3.0, 80.0)
 }
 
+/// 缩进一级有多宽（点）：默认字体的三个空格。
+pub fn indent_width(f: &Face) -> f64 {
+    let look = crate::typeset::Look {
+        latin: crate::typeset::quoted(&f.name).into(),
+        ..crate::typeset::Look::new(100.0)
+    };
+    let mut set = crate::typeset::setter();
+    // 行尾的空格不算宽度，夹在两个字中间量。
+    let (a, b) = (set.plain("x x", &look).width, set.plain("xx", &look).width);
+    f64::from(a - b).max(10.0) / 100.0 * 3.0 * f64::from(f.size)
+}
+
 /// 列宽（几个字符）换成点。
 pub fn column_width(chars: f64, digit: f64) -> f64 {
     ((256.0 * chars + (128.0 / digit).floor()) / 256.0 * digit).floor() * 0.75
@@ -1028,8 +869,11 @@ struct Desk<'a> {
     sheets: &'a Sheets,
     strings: &'a [Arc<Phrase>],
     digit: f64,
+    indent: f64,
     /// 写批注的人：编号、名字。
     people: HashMap<String, String>,
+    /// 写在规则自己里面的改动，排在样式表里的那些后面。
+    inner: RefCell<Vec<Diff>>,
 }
 
 fn comment(c: &El) -> Option<Note> {
@@ -1074,9 +918,14 @@ impl Desk<'_> {
             name: name.to_owned(),
             lines: true,
             zeros: true,
+            indent: self.indent,
             ..Tab::default()
         };
-        (t.rows, t.formulas) = rows(&text[cut], self.strings, self.colors, &self.sheets.normal);
+        Cells {
+            rows: t.rows,
+            formulas: t.formulas,
+            arrays: t.arrays,
+        } = rows(&text[cut], self.strings, self.colors, &self.sheets.normal);
 
         let f = x.kid("sheetFormatPr");
         let get = |k: &str| f.and_then(|f| f.num(k));
@@ -1125,17 +974,11 @@ impl Desk<'_> {
                     .map_or((0, 0), |a| (a.r0, a.c0));
             }
         }
-        for p in x.all("tableParts").flat_map(|p| p.all("tablePart")) {
-            t.tables.extend(
-                p.at("r:id")
-                    .and_then(|i| rels.target(i))
-                    .and_then(|p| self.table(p)),
-            );
-        }
         let mut talk = Vec::new();
         for (path, kind) in rels.list() {
             match kind {
-                "pivotTable" => t.tables.extend(self.pivot(path)),
+                "table" => t.tables.extend(self.table(path)),
+                "pivotTable" => t.tables.extend(self.pivot(path).into_iter().flatten()),
                 "comments" => {
                     let c = self.pkg.xml(path);
                     let list = c.iter().filter_map(|c| c.kid("commentList"));
@@ -1179,7 +1022,7 @@ impl Desk<'_> {
         let on = |k: &str| info.and_then(|i| i.flag(k)).unwrap_or(false);
         let look = match info.and_then(|i| i.at("name")) {
             Some(n) => self.look(n),
-            None => TableLook::default(),
+            None => looks::Look::default(),
         };
         Some(Table {
             area,
@@ -1190,6 +1033,7 @@ impl Desk<'_> {
             row_bands: on("showRowStripes"),
             col_bands: on("showColumnStripes"),
             look: Arc::new(look),
+            pivot: None,
             name: x
                 .at("displayName")
                 .or_else(|| x.at("name"))
@@ -1204,45 +1048,44 @@ impl Desk<'_> {
         })
     }
 
-    fn look(&self, name: &str) -> TableLook {
+    fn look(&self, name: &str) -> looks::Look {
         let known = self.sheets.looks.get(name).cloned();
         known
-            .or_else(|| builtin_look(name, self.colors))
-            .or_else(|| builtin_look(&self.sheets.default_table, self.colors))
+            .or_else(|| looks::builtin(name, self.colors))
             .unwrap_or_default()
     }
 
-    /// 数据透视表：格子里没有格式，样子全靠它自己的样式。
-    fn pivot(&self, path: &str) -> Option<Table> {
+    /// 数据透视表：格子里没有格式，样子全靠它自己的样式。上面的筛选字段一组算一张小表。
+    fn pivot(&self, path: &str) -> Option<Vec<Table>> {
         let x = self.pkg.xml(path)?;
         let area = Area::parse(x.kid("location")?.at("ref")?)?;
-        let name = x
-            .kid("pivotTableStyleInfo")
-            .and_then(|i| i.at("name"))
-            .unwrap_or("PivotStyleLight16");
-        let mut look = self.sheets.looks.get(name).cloned().unwrap_or_default();
-        if look.header.fill.is_none() {
-            let main = self.colors.theme(4);
-            let line = Some(Edge::thin(main.tinted(0.4).to_bytes()));
-            for d in [&mut look.header, &mut look.total] {
-                d.fill = Some(Fill::Solid(main.tinted(0.8).to_bytes()));
-                d.bold = Some(true);
-            }
-            look.header.edges[3] = line;
-            look.total.edges[1] = line;
-        }
-        Some(Table {
+        let name = x.kid("pivotTableStyleInfo").and_then(|i| i.at("name"));
+        let look = name.map_or_else(looks::Look::default, |n| self.look(n));
+        let pivot = Pivot::new(&x)?;
+        let table = |area: Area, look: looks::Look, pivot: Option<Pivot>| Table {
             area,
-            header: true,
-            total: x.flag("rowGrandTotals").unwrap_or(true) && area.r1 > area.r0 + 1,
-            first: false,
-            last: false,
+            header: false,
+            total: false,
+            first: true,
+            last: true,
             row_bands: false,
             col_bands: false,
             look: Arc::new(look),
+            pivot,
             name: String::new(),
             columns: Vec::new(),
-        })
+        };
+        let count = x
+            .kid("pageFields")
+            .map_or(0, |p| p.all("pageField").count() as u32);
+        let across = x.flag("pageOverThenDown").unwrap_or(false);
+        let mut out: Vec<Table> = pivot
+            .pages(area, count, across)
+            .into_iter()
+            .map(|a| table(a, look.page(), None))
+            .collect();
+        out.push(table(area, look, Some(pivot)));
+        Some(out)
     }
 
     fn rules(&self, x: &El, t: &mut Tab) {
@@ -1341,8 +1184,10 @@ impl Desk<'_> {
                 .unwrap_or_default();
             let n = number(&v);
             match (c.at("type").unwrap_or("num"), n) {
-                ("min" | "autoMin", _) => Mark3::Min,
-                ("max" | "autoMax", _) => Mark3::Max,
+                ("min", _) => Mark3::Min,
+                ("max", _) => Mark3::Max,
+                ("autoMin", _) => Mark3::Low,
+                ("autoMax", _) => Mark3::High,
                 ("percent", Some(n)) => Mark3::Percent(n),
                 ("percentile", Some(n)) => Mark3::Percentile(n),
                 (_, Some(n)) => Mark3::Number(n),
@@ -1399,19 +1244,39 @@ impl Desk<'_> {
                     .and_then(|c| self.colors.of(c))
                     .or_else(|| color("fillColor"))
                     .unwrap_or([99, 142, 198, 255]);
-                let soft = |c: Rgba| mix(c, [255; 4], 0.72);
+                let on = |k: &str, or: bool| new.and_then(|n| n.flag(k)).unwrap_or(or);
+                let minus = if new.is_none() || on("negativeBarColorSameAsPositive", false) {
+                    main
+                } else {
+                    color("negativeFillColor").unwrap_or([255, 0, 0, 255])
+                };
+                let edge = on("border", false).then(|| color("borderColor").unwrap_or(main));
+                let other = if on("negativeBarBorderColorSameAsPositive", true) {
+                    edge
+                } else {
+                    edge.and_then(|e| color("negativeBorderColor").or(Some(e)))
+                };
+                let length = |k: &str, or: f64| {
+                    let v = new.and_then(|n| n.num(k)).or_else(|| old.num(k));
+                    v.map_or(or, |v| v / 100.0)
+                };
                 Test::Bar {
                     low: v.next()?,
                     high: v.next()?,
-                    color: soft(main),
-                    minus: soft(color("negativeFillColor").unwrap_or([255, 0, 0, 255])),
-                    axis: new.is_some_and(|n| n.at("axisPosition") != Some("none")),
-                    range: (
-                        old.num("minLength")
-                            .map_or(if new.is_some() { 0.0 } else { 0.1 }, |v| v / 100.0),
-                        old.num("maxLength")
-                            .map_or(if new.is_some() { 1.0 } else { 0.9 }, |v| v / 100.0),
-                    ),
+                    colors: [(main, edge), (minus, other)],
+                    axis: match new.map(|n| n.at("axisPosition")) {
+                        None | Some(Some("none")) => Axis::None,
+                        Some(Some("middle")) => Axis::Middle,
+                        Some(_) => Axis::Auto,
+                    },
+                    ink: color("axisColor").unwrap_or([0, 0, 0, 255]),
+                    range: if new.is_some() {
+                        (length("minLength", 0.0), length("maxLength", 1.0))
+                    } else {
+                        (length("minLength", 0.1), length("maxLength", 0.9))
+                    },
+                    fade: on("gradient", true),
+                    back: new.and_then(|n| n.at("direction")) == Some("rightToLeft"),
                     bare: old.flag("showValue") == Some(false),
                 }
             }
@@ -1445,7 +1310,12 @@ impl Desk<'_> {
             order: r.num("priority").unwrap_or(1e6) as i32,
             stop: r.flag("stopIfTrue").unwrap_or(false),
             test,
-            diff: r.num("dxfId").map(|d| d as u32),
+            diff: r.num("dxfId").map(|d| d as u32).or_else(|| {
+                let d = diff(r.kid("dxf")?, self.colors, &|i| format::builtin(i).into());
+                let mut inner = self.inner.borrow_mut();
+                inner.push(d);
+                Some((self.sheets.diffs.len() + inner.len() - 1) as u32)
+            }),
             seen: OnceLock::new(),
         })
     }
@@ -1537,6 +1407,43 @@ fn floating(x: &El) -> Vec<Floating> {
     out
 }
 
+/// 公式里引用别的工作簿写的是编号（`[1]Sheet1!A1`），换成文件名。
+fn called(text: &str, others: &[Option<String>]) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find('[') {
+        let end = rest[i..].find(']').map(|e| i + e);
+        let file = end
+            .and_then(|e| rest[i + 1..e].parse::<usize>().ok())
+            .and_then(|n| others.get(n.checked_sub(1)?)?.as_ref());
+        let (Some(end), Some(file)) = (end, file) else {
+            out.push_str(&rest[..=i]);
+            rest = &rest[i + 1..];
+            continue;
+        };
+        out.push_str(&rest[..i]);
+        rest = &rest[end + 1..];
+        // `[1]!名字` 只写文件名；已经在引号里的不用再加。
+        let bare = rest.starts_with('!');
+        let inside = out.matches('\'').count() % 2 == 1;
+        let odd = |c: char| !(c.is_alphanumeric() || matches!(c, '_' | '.'));
+        let quote = !inside && file.contains(odd);
+        let full = if bare {
+            file.clone()
+        } else {
+            format!("[{file}]")
+        };
+        if quote {
+            let n = if bare { 0 } else { rest.find('!').unwrap_or(0) };
+            out.push_str(&format!("'{}{}'", full.replace('\'', "''"), &rest[..n]));
+            rest = &rest[n..];
+        } else {
+            out.push_str(&full);
+        }
+    }
+    (!out.is_empty()).then(|| out + rest)
+}
+
 pub fn read(pkg: Package) -> Option<Book> {
     let main = pkg
         .rels("")
@@ -1577,6 +1484,7 @@ pub fn read(pkg: Package) -> Option<Book> {
         sheets: &sheets,
         strings: &strings,
         digit: digit_width(&sheets.normal),
+        indent: indent_width(&sheets.normal),
         people: rels
             .list()
             .filter(|(_, kind)| *kind == "person")
@@ -1584,8 +1492,15 @@ pub fn read(pkg: Package) -> Option<Book> {
             .flat_map(|x| x.all("person").cloned().collect::<Vec<_>>())
             .filter_map(|p| Some((p.at("id")?.to_owned(), p.at("displayName")?.to_owned())))
             .collect(),
+        inner: RefCell::default(),
     };
 
+    let others: Vec<Option<String>> = book
+        .kid("externalReferences")
+        .iter()
+        .flat_map(|e| e.all("externalReference"))
+        .map(|e| pkg.rels(rels.target(e.at("r:id")?)?).file())
+        .collect();
     let mut tabs = Vec::new();
     let mut hidden = Vec::new();
     for s in book.kid("sheets")?.all("sheet") {
@@ -1610,7 +1525,14 @@ pub fn read(pkg: Package) -> Option<Book> {
         } else {
             desk.tab(path, name)
         };
-        let Some(made) = made else { continue };
+        let Some(mut made) = made else { continue };
+        if !others.is_empty() {
+            for w in &mut made.0.formulas {
+                if let Some(t) = called(&w.text, &others) {
+                    w.text = t.into();
+                }
+            }
+        }
         if s.at("state").is_some_and(|s| s != "visible") {
             hidden.push(made.0)
         } else {
@@ -1644,6 +1566,7 @@ pub fn read(pkg: Package) -> Option<Book> {
         t.lay_out(&sheets.styles, (0, 0), &[]);
     }
 
+    let mut inner = desk.inner.take();
     let names = book
         .kid("definedNames")
         .iter()
@@ -1655,6 +1578,7 @@ pub fn read(pkg: Package) -> Option<Book> {
     out.hidden = hidden;
     out.styles = sheets.styles;
     out.diffs = sheets.diffs;
+    out.diffs.append(&mut inner);
     out.names = names;
     out.old_mac = book
         .kid("workbookPr")
@@ -1804,7 +1728,7 @@ mod tests {
             &colors,
             &Face::default(),
         );
-        rows(s, &strings, &colors, &Face::default()).0
+        rows(s, &strings, &colors, &Face::default()).rows
     }
 
     #[test]

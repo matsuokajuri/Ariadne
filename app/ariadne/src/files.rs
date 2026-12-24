@@ -10,7 +10,7 @@ emf wmf emz wmz ani cur jxr wdp hdp \
 mp4 m4v mov mkv webm avi wmv asf flv rm rmvb ts mts m2ts mpg mpeg vob ogv 3gp 3g2 mxf \
 mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff mod s3m xm it \
 mid midi kar rmi pdf epub mobi azw azw3 fb2 chm djvu djv xps oxps ps eps ai rtf \
-docx docm dotx doc dot xlsx xlsm xltx xls xlt pptx pptm ppsx potx ppt pps pot \
+docx docm dotx doc dot xlsx xlsm xltx xltm xlam xlsb xls xlt pptx pptm ppsx potx ppt pps pot \
 odt ott fodt ods ots fods odp otp fodp odg odf \
 stl obj ply gltf glb 3mf off dae fbx step stp iges igs brep las laz pcd xyz e57 pdb cif mol sdf splat spz \
 dxf dwg gds gbr gerber kicad_pcb kicad_sch drawio excalidraw vsd vsdx geojson topojson kml kmz gpx shp \

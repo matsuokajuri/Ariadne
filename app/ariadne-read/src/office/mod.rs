@@ -15,10 +15,12 @@ mod formula;
 mod geometry;
 pub mod grid;
 mod link;
+mod looks;
 mod math;
 mod numbers;
 mod odf;
 pub mod old;
+mod places;
 mod pptx;
 mod rules;
 mod shapes;
@@ -109,7 +111,12 @@ fn workbook(source: &Source) -> Result<grid::Book> {
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
     } else {
-        package(source)?
+        let mut pkg = package(source)?;
+        let main = pkg.rels("").of("officeDocument").map(str::to_owned);
+        if let Some(main) = main.filter(|m| m.ends_with(".bin")) {
+            old::xlsb::convert(&mut pkg, &main).ok_or_else(broken)?;
+        }
+        pkg
     };
     xlsx::read(pkg).ok_or_else(broken)
 }
@@ -219,6 +226,7 @@ pub fn is_sheet(ext: &str) -> bool {
             | "xltm"
             | "xlam"
             | "xls"
+            | "xlsb"
             | "xlt"
             | "xla"
             | "et"

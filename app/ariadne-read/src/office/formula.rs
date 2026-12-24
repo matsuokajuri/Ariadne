@@ -843,6 +843,12 @@ fn serial(y: i64, m: i64, d: i64) -> f64 {
 
 fn ymd(v: f64) -> (i64, i64, i64) {
     let v = v.floor() as i64;
+    // Excel 有第 0 天，也以为 1900 年是闰年。
+    match v {
+        0 => return (1900, 1, 0),
+        60 => return (1900, 2, 29),
+        _ => {}
+    }
     let (y, m, d) = format::civil(if v < 60 { v + 1 } else { v } - 25569);
     (y, m.into(), d.into())
 }
