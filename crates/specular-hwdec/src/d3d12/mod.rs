@@ -98,6 +98,8 @@ const BITSTREAM_START: u64 = 1 << 20;
 /// ones as supported, but decoding one removes the device, and with it every other D3D12
 /// device of the process on this GPU.
 const MIN_HEVC: u32 = 144;
+/// The same for H.264: 64×48 removes the device, 64×64, 96×64 and 64×256 decode.
+const MIN_H264: u32 = 64;
 /// How long an engine waits for the GPU before releasing its resources, and for a slot to be
 /// reused.
 const RELEASE_WAIT: Duration = Duration::from_secs(2);
@@ -274,6 +276,16 @@ pub(super) fn hevc_size(w: u32, h: u32) -> Result<(), Error> {
     if w.min(h) < MIN_HEVC {
         return Err(Error::Unsupported(format!(
             "{w}×{h} HEVC: too small to decode in hardware"
+        )));
+    }
+    Ok(())
+}
+
+/// Refuses H.264 pictures of a coded size too small for the hardware (see [`MIN_H264`]).
+pub(super) fn h264_size(w: u32, h: u32) -> Result<(), Error> {
+    if w.min(h) < MIN_H264 {
+        return Err(Error::Unsupported(format!(
+            "{w}×{h} H.264: too small to decode in hardware"
         )));
     }
     Ok(())
@@ -1394,6 +1406,13 @@ mod tests {
         assert!(hevc_size(144, 144).is_ok());
         assert!(hevc_size(160, 120).is_err());
         assert!(hevc_size(136, 240).is_err());
+    }
+
+    #[test]
+    fn small_h264_is_refused() {
+        assert!(h264_size(64, 64).is_ok());
+        assert!(h264_size(64, 48).is_err());
+        assert!(h264_size(48, 256).is_err());
     }
 
     #[test]

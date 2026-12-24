@@ -16,8 +16,8 @@ use windows::Win32::Media::MediaFoundation::{
 
 use super::dxva::{self, Blob};
 use super::{
-    ALIGN_H, ALIGN_W, Engine, Mode, Scratch, Textures, copy_out, decode_frame, hevc_size,
-    map_planes, open_adapter, probe_profile, texture_desc,
+    ALIGN_H, ALIGN_W, Engine, Mode, Scratch, Textures, copy_out, decode_frame, h264_size,
+    hevc_size, map_planes, open_adapter, probe_profile, texture_desc,
 };
 use crate::Error;
 use crate::h264::H264Stream;
@@ -100,6 +100,8 @@ impl D3dVideo {
                 )
                 .ok_or_else(|| Error::Unsupported("no H.264 decoder".into()))?;
                 let st = H264Stream::new(config, max_w, max_h).map_err(reject)?;
+                let (w, h) = st.coded;
+                h264_size(w, h)?;
                 if st.interlaced() {
                     return Err(Error::Unsupported(
                         "interlaced H.264: not decoded in hardware".into(),
