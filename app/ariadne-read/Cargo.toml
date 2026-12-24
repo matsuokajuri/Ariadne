@@ -43,6 +43,8 @@ icu_segmenter = "2.3"
 fontique = "0.11"
 skrifa = "0.44"
 harfrust = "0.12"
+# 字幕里从右往左写的文字。
+unicode-bidi = "0.3"
 rayon = "1"
 serde_json = "1"
 # Office 文档：压缩包、XML；文档里浏览器不认的图片转成 PNG 交给它。

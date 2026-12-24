@@ -443,6 +443,10 @@ impl App {
         self.watch_detail();
         self.show_ruler();
         self.show_scale();
+        // 停着的视频，字幕自己跟着画面走；在放的下一帧就跟上了。
+        if self.playing.as_ref().is_some_and(|p| !p.is_playing()) {
+            self.follow_subs(Instant::now(), None);
+        }
         let Some(item) = &self.item else { return };
         // 视频和动图由播放器给画面。
         if item.levels.is_empty() || self.playing.is_some() {

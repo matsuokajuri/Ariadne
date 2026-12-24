@@ -43,13 +43,13 @@ export struct Caption {
     margin: float,
 }
 
-// 图形字幕（蓝光、DVD）
+// 画成图的字幕（蓝光、DVD、带特效的），位置从窗口的左上角量
 export struct Picture {
     image: image,
-    x: float,
-    y: float,
-    w: float,
-    h: float,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
 }
 
 component Outlined inherits Text {
@@ -93,19 +93,9 @@ export component Captions inherits Rectangle {
     in property <[Caption]> bottom;
     in property <[Caption]> top;
     in property <[Caption]> free;
-    in property <[Picture]> pictures;
     // 画面底边往上多少被控件盖住了
     in property <length> covered;
     property <length> line: root.height * 0.048;
-    for p in root.pictures: Image {
-        x: root.width * p.x;
-        y: root.height * p.y;
-        width: root.width * p.w;
-        height: root.height * p.h;
-        source: p.image;
-        image-fit: fill;
-        image-rendering: smooth;
-    }
     if root.bottom.length > 0: VerticalLayout {
         x: root.width * 0.05;
         y: 0;

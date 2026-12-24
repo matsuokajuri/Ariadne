@@ -482,6 +482,7 @@ dependencies = [
  "specular-thread",
  "syntect",
  "two-face",
+ "unicode-bidi",
  "windows",
  "zip",
 ]

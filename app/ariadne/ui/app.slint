@@ -181,6 +181,9 @@ export component AppWindow inherits Window {
     property <bool> stirring: !root.idle || root.menu != 0;
     property <bool> bar-shown: !root.show && (!root.full || root.stirring);
     property <bool> controls-shown: root.stirring || !root.playing;
+    out property <bool> controls-up: root.controls-shown;
+    // 字幕要给控件让地方
+    changed controls-shown => { root.wake(); }
     // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色，8 右键点在内容上
     in-out property <int> menu;
     property <length> menu-middle;
@@ -430,7 +433,17 @@ export component AppWindow inherits Window {
             bottom: root.caps-bottom;
             top: root.caps-top;
             free: root.caps-free;
-            pictures: root.cap-pictures;
+        }
+        if root.desk == Desk.video && root.has-picture: Rectangle {
+            for p in root.cap-pictures: Image {
+                x: p.x;
+                y: p.y;
+                width: p.w;
+                height: p.h;
+                source: p.image;
+                image-fit: fill;
+                image-rendering: smooth;
+            }
         }
 
         // 视频：控件盖在画面底下，看着看着自己就收起来

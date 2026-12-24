@@ -21,7 +21,6 @@ use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel, Weak};
 use specular_anim::{FrameRef, Waker};
 use specular_core::{CancelToken, Orientation};
-use specular_subs::Track as Cues;
 use specular_video::extras::Extras;
 
 use crate::cells::Grid;
@@ -40,8 +39,9 @@ use crate::roll::{self, Look, Quad, Roll};
 use crate::scene::{Paint, Way};
 use crate::sharp::{self, Ask, Got, Part};
 use crate::shine;
+use crate::signs::Sign;
 use crate::strip::{Fit, Flow, Frame};
-use crate::subs::{self, Screen, Subs};
+use crate::subs::{self, Now, Screen, Subs, Words as Cues};
 use crate::tracks::{self, Named};
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
@@ -214,6 +214,8 @@ pub struct App {
     /// 换文件也保持，关掉程序才回到 1。
     speed: f64,
     subs: Option<Subs>,
+    /// 屏幕上画成图的字幕。
+    signs: RefCell<Vec<Sign>>,
     voices: Voices,
     /// 声音比画面晚多少毫秒放，负的是早。
     voice_late: i64,
@@ -321,6 +323,7 @@ impl App {
                 playing: None,
                 speed: 1.0,
                 subs: None,
+                signs: RefCell::default(),
                 voices: Voices::default(),
                 voice_late: 0,
                 marks: Vec::new(),
@@ -1274,6 +1277,8 @@ impl App {
         !self.loading
             && self.asked.is_none()
             && self.playing.as_ref().is_none_or(|p| !p.pending())
+            && (self.playing.as_ref().is_some_and(Playing::is_playing)
+                || self.subs.as_ref().is_none_or(Subs::idle))
             && self.reader.as_ref().is_none_or(Reader::settled)
             && self.grid.as_ref().is_none_or(Grid::settled)
             && self

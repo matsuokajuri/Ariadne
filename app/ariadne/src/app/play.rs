@@ -1,6 +1,10 @@
 //! 音乐、视频、MIDI：播放、倍速、字幕、音轨、歌词、曲目。
 
+use ariadne_read::ass::{self, Film};
+use specular_core::{PixelLayout, YuvMatrix};
+
 use super::*;
+use crate::Picture;
 
 /// 放完一首以后（记在 `Memory` 里的数）：1 整张循环，2 单曲循环，3 随机。
 const LOOP: u8 = 1;
@@ -399,7 +403,7 @@ impl App {
         if let Some(f) = r.show {
             self.show_frame(&f);
         }
-        self.follow_subs(now);
+        self.follow_subs(now, r.next_deadline);
         if self.saved_at.elapsed() > SAVE_EVERY
             && self.playing.as_ref().is_some_and(Playing::is_playing)
         {
@@ -783,7 +787,9 @@ impl App {
         ui.set_subs_on(on && s.current().is_some());
         self.show_tune();
         let s = self.subs.as_ref().unwrap();
-        if let Some(job) = s.job().filter(|_| on) {
+        let movie = self.item.as_ref();
+        let movie = movie.map(|i| Arc::clone(i.session.source()));
+        if let Some(job) = s.job(movie).filter(|_| on) {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             specular_thread::spawn("ariadne-subs", move || {
                 let (key, r) = job();
@@ -794,13 +800,14 @@ impl App {
     }
 
     pub(super) fn sub_ready(&mut self, key: String, r: Result<Cues, String>) {
+        let wake = self.waker();
         let Some(s) = &mut self.subs else { return };
         if s.chosen.as_ref() != Some(&key) {
             return;
         }
         match r {
-            Ok(t) => {
-                s.loaded(key, t);
+            Ok(w) => {
+                s.loaded(key, w, wake);
                 self.show_tune();
             }
             Err(e) => {
@@ -811,16 +818,62 @@ impl App {
         }
     }
 
-    /// 换上此刻该显示的字幕。
-    pub(super) fn follow_subs(&mut self, now: Instant) {
+    /// 换上此刻该显示的字幕；`next` 是下一帧什么时候出来。
+    pub(super) fn follow_subs(&mut self, now: Instant, next: Option<Instant>) {
         let on = self.memory.subtitles();
-        let aspect = self.item.as_ref().map_or(1.0, |i| i.size.0 / i.size.1);
+        let Some(view) = self.subs.as_ref().and_then(|_| self.picture_view()) else {
+            return;
+        };
         let (Some(s), Some(p)) = (&mut self.subs, &self.playing) else {
             return;
         };
-        if let Some(screen) = s.at(p.time(now).as_secs_f64(), on, aspect) {
+        let time = |at| p.time(at).as_secs_f64();
+        let screen = s.at(&Now {
+            seconds: time(now),
+            next: next.filter(|_| p.is_playing()).map(time),
+            on,
+            view,
+        });
+        if let Some(screen) = screen {
             self.show_cues(screen);
         }
+    }
+
+    /// 视频此刻怎么摆在窗口里。
+    fn picture_view(&self) -> Option<ass::View> {
+        let ui = self.ui();
+        let f = &self.frame.as_ref()?.raster;
+        // 横过来放的，宽高也对调。
+        let turned = self.item.as_ref()?.session.info().orientation.swaps_axes();
+        let size = if turned != (self.turns % 2 == 1) {
+            (f.height, f.width)
+        } else {
+            (f.width, f.height)
+        };
+        let hd = matches!(f.layout, PixelLayout::Yuv(e) if e.matrix == YuvMatrix::Bt709);
+        let unit = f64::from(ui.window().scale_factor());
+        let px = |v: f32| f64::from(v) * unit;
+        let (x, y) = (px(ui.get_pic_x()), px(ui.get_pic_y()));
+        let (w, h) = (px(ui.get_pic_w()), px(ui.get_pic_h()));
+        let (win_w, win_h) = (px(ui.get_area_w()), px(ui.get_area_h()));
+        let (left, top) = (x.max(0.0).round(), y.max(0.0).round());
+        let (right, bottom) = ((x + w).min(win_w).round(), (y + h).min(win_h).round());
+        if w < 1.0 || h < 1.0 || right <= left || bottom <= top {
+            return None;
+        }
+        // 控件盖住了窗口底下这么高。
+        let covered = if ui.get_controls_up() {
+            (bottom - (win_h - 96.0 * unit)).max(0.0)
+        } else {
+            0.0
+        };
+        Some(ass::View {
+            film: Film { size, hd },
+            picture: [x, y, w, h],
+            seen: [left, top, right - left, bottom - top].map(|v| v as i32),
+            covered,
+            zoom: 1.0,
+        })
     }
 
     pub(super) fn show_cues(&self, s: Screen) {
@@ -828,7 +881,42 @@ impl App {
         ui.set_caps_bottom(ModelRc::new(VecModel::from(s.bottom)));
         ui.set_caps_top(ModelRc::new(VecModel::from(s.top)));
         ui.set_caps_free(ModelRc::new(VecModel::from(s.free)));
-        ui.set_cap_pictures(ModelRc::new(VecModel::from(s.pictures)));
+        self.show_signs(s.signs);
+    }
+
+    /// 换上画好的字幕。和刚才一样的块不动，不用重传。
+    fn show_signs(&self, new: Vec<Sign>) {
+        let mut old = self.signs.borrow_mut();
+        let ui = self.ui();
+        let unit = ui.window().scale_factor();
+        let model = ui.get_cap_pictures();
+        let Some(m) = model.as_any().downcast_ref::<VecModel<Picture>>() else {
+            // 第一次：换成能一块一块改的。
+            ui.set_cap_pictures(ModelRc::new(VecModel::<Picture>::default()));
+            drop(old);
+            return self.show_signs(new);
+        };
+        for (i, s) in new.iter().enumerate() {
+            if old.get(i).is_some_and(|o| o.same(s)) {
+                continue;
+            }
+            let p = Picture {
+                image: Image::from_rgba8_premultiplied(s.image.clone()),
+                x: s.x as f32 / unit,
+                y: s.y as f32 / unit,
+                w: s.w as f32 / unit,
+                h: s.h as f32 / unit,
+            };
+            if i < m.row_count() {
+                m.set_row_data(i, p);
+            } else {
+                m.push(p);
+            }
+        }
+        while m.row_count() > new.len() {
+            m.remove(m.row_count() - 1);
+        }
+        *old = new;
     }
 
     // --- 音轨 ---

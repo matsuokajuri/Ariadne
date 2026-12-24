@@ -5,11 +5,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use slint::{Color, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use ariadne_read::ass::{Ass, Script, View};
+use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use specular_anim::Waker;
+use specular_core::Source as File;
 use specular_subs::{Bitmap, Body, Cue, FileKind, Span, TextCue, Track};
 use specular_video::extras::{Extras, iso639_2};
 
-use crate::{Caption, Picture, Piece};
+use crate::signs::{self, Painter, Sign};
+use crate::{Caption, Piece};
 
 /// 每行字占画面高度的多少。
 const LINE: f32 = 0.048;
@@ -212,6 +216,22 @@ pub fn is_subtitle(p: &Path) -> bool {
     FileKind::of(p).is_some()
 }
 
+/// 读好的一条字幕。
+pub enum Words {
+    Plain(Track),
+    /// 带特效的，照作者写的样子画。
+    Drawn(Arc<Ass>),
+}
+
+/// 画面此刻的情况。
+pub struct Now {
+    pub seconds: f64,
+    /// 下一帧的时间；停着就没有。
+    pub next: Option<f64>,
+    pub on: bool,
+    pub view: View,
+}
+
 /// 一部片子的字幕。
 pub struct Subs {
     movie: PathBuf,
@@ -228,7 +248,11 @@ pub struct Subs {
     late: HashMap<String, i64>,
     /// 字放大多少。
     pub size: f32,
-    track: Option<(String, Track)>,
+    track: Option<(String, Words)>,
+    /// 画特效字幕的。
+    painter: Option<Painter>,
+    /// 上次是照怎样的画面摆的。
+    view: View,
     /// 此刻屏幕上的是第几条字幕，没变就不重画。
     shown: Vec<usize>,
 }
@@ -241,7 +265,7 @@ pub struct Screen {
     pub top: Vec<Caption>,
     /// 自己指定了位置的。
     pub free: Vec<Caption>,
-    pub pictures: Vec<Picture>,
+    pub signs: Vec<Sign>,
 }
 
 impl Subs {
@@ -257,6 +281,8 @@ impl Subs {
             size,
             chosen: remembered,
             track: None,
+            painter: None,
+            view: View::default(),
             shown: Vec::new(),
         };
         if let Some(f) = s.chosen.as_deref().and_then(|k| k.strip_prefix("file:")) {
@@ -359,32 +385,55 @@ impl Subs {
 
     /// 现在这条是文字，不是一张张图：能放大。
     pub fn is_text(&self) -> bool {
-        self.track.as_ref().is_none_or(|(_, t)| {
-            let mut c = t.cues.iter();
-            !c.any(|c| matches!(c.body, Body::Bitmap(_)))
+        self.track.as_ref().is_none_or(|(_, t)| match t {
+            Words::Plain(t) => !pictured(t),
+            Words::Drawn(_) => true,
         })
     }
 
     /// 选中的这条还没读，给出读它的办法（在后台做）。
-    pub fn job(&self) -> Option<impl FnOnce() -> (String, Result<Track, String>) + Send + use<>> {
+    pub fn job(
+        &self,
+        movie: Option<Arc<File>>,
+    ) -> Option<impl FnOnce() -> (String, Result<Words, String>) + Send + use<>> {
         let s = self.current()?.clone();
         if self.track.as_ref().is_some_and(|(k, _)| *k == s.key) {
             return None;
         }
         let extras = self.extras.clone();
+        let (path, key) = (self.movie.clone(), s.key.clone());
         Some(move || {
+            let draw = |s: Script, beside: &Path| {
+                Arc::new(Ass::new(s, signs::fonts(movie.as_ref(), beside)))
+            };
             let r = match &s.origin {
                 Origin::File(p) => {
                     let hint = s.chinese.map(|c| match c {
                         Chinese::Traditional => "zh-TW",
                         _ => "zh-CN",
                     });
-                    specular_subs::read_file(p, None, hint.or(Some("zh-CN"))).map(|(t, _)| t)
+                    let hint = hint.or(Some("zh-CN"));
+                    if let Some(script) = script(p, hint) {
+                        return (key, Ok(Words::Drawn(draw(script, p))));
+                    }
+                    specular_subs::read_file(p, None, hint).map(|(t, _)| t)
                 }
                 Origin::Inside(i) => {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
-                        return (s.key, Err("找不到这条字幕".into()));
+                        return (key, Err("找不到这条字幕".into()));
                     };
+                    if ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec) {
+                        let lines = s.packets.iter().filter_map(|p| {
+                            let start = p.start_us / 1000;
+                            let end = start + p.dur_us? / 1000;
+                            Some((start, end, String::from_utf8_lossy(&p.data)))
+                        });
+                        let lines: Vec<_> = lines.collect();
+                        let head = String::from_utf8_lossy(&s.private);
+                        let lines = lines.iter().map(|(a, b, t)| (*a, *b, &**t));
+                        let script = Script::packets(&head, lines);
+                        return (key, Ok(Words::Drawn(draw(script, &path))));
+                    }
                     let packets = s
                         .packets
                         .iter()
@@ -392,13 +441,17 @@ impl Subs {
                     specular_subs::decode_stream(&s.info.codec, &s.private, packets)
                 }
             };
-            (s.key, r.map_err(explain))
+            (key, r.map(Words::Plain).map_err(explain))
         })
     }
 
-    pub fn loaded(&mut self, key: String, track: Track) {
-        self.track = Some((key, track));
-        self.shown.clear();
+    pub fn loaded(&mut self, key: String, words: Words, wake: Waker) {
+        self.painter = match &words {
+            Words::Plain(_) => None,
+            Words::Drawn(a) => Some(Painter::new(Arc::clone(a), wake)),
+        };
+        self.track = Some((key, words));
+        self.refresh();
     }
 
     /// 这条读不了：退回原来那条；原来没有就另选一条。
@@ -413,25 +466,81 @@ impl Subs {
     /// 下次一定重画（换了字幕、开关过）。
     pub fn refresh(&mut self) {
         self.shown = vec![usize::MAX];
+        if let Some(p) = &mut self.painter {
+            p.refresh();
+        }
     }
 
-    /// 播放到 `seconds` 时该显示什么；和上次一样就是 `None`。`aspect` 是画面的宽高比。
-    pub fn at(&mut self, seconds: f64, on: bool, aspect: f32) -> Option<Screen> {
+    /// 此刻该显示什么；和上次一样就是 `None`。
+    pub fn at(&mut self, now: &Now) -> Option<Screen> {
         let start = self.extras.as_ref().map_or(0, |x| x.picture_start_us);
-        let t = (seconds * 1e6) as i64 + start - self.late() * 1000;
-        let cues: &[Cue] = match &self.track {
-            Some((k, t)) if on && Some(k) == self.chosen.as_ref() => &t.cues,
-            _ => &[],
+        let shift = start - self.late() * 1000;
+        let us = |s: f64| (s * 1e6) as i64 + shift;
+        let words = match &self.track {
+            Some((k, w)) if now.on && Some(k) == self.chosen.as_ref() => Some(w),
+            _ => None,
         };
+        if let (Some(Words::Drawn(_)), Some(p)) = (words, &mut self.painter) {
+            // 关掉、换成别的时要重新来过。
+            self.shown = vec![usize::MAX];
+            let ms = |s: f64| (us(s) + 500).div_euclid(1000);
+            let view = View {
+                zoom: f64::from(self.size),
+                ..now.view
+            };
+            return p
+                .at(ms(now.seconds), now.next.map(ms), &view)
+                .map(|signs| Screen {
+                    signs,
+                    ..Screen::default()
+                });
+        }
+        let none = Track::default();
+        let track = match words {
+            Some(Words::Plain(t)) => t,
+            _ => &none,
+        };
+        let (t, cues) = (us(now.seconds), &track.cues[..]);
         let end = cues.partition_point(|c| c.start_us <= t);
-        let now: Vec<usize> = (0..end).filter(|&i| cues[i].end_us > t).collect();
-        if now == self.shown {
+        let up: Vec<usize> = (0..end).filter(|&i| cues[i].end_us > t).collect();
+        // 图形字幕跟着画面挪、放大。
+        let moved =
+            self.view != now.view && up.iter().any(|&i| matches!(cues[i].body, Body::Bitmap(_)));
+        if up == self.shown && !moved {
             return None;
         }
-        let screen = screen(now.iter().map(|&i| &cues[i]), aspect, self.size);
-        self.shown = now;
+        self.view = now.view;
+        let screen = screen(up.iter().map(|&i| &cues[i]), &now.view, self.size);
+        self.shown = up;
         Some(screen)
     }
+
+    /// 要画的都画完了。
+    #[cfg(feature = "script")]
+    pub fn idle(&self) -> bool {
+        self.painter.as_ref().is_none_or(Painter::idle)
+    }
+}
+
+/// 一张张图的字幕。
+fn pictured(t: &Track) -> bool {
+    t.cues.iter().any(|c| matches!(c.body, Body::Bitmap(_)))
+}
+
+/// 文件里是不是带特效的字幕（不管扩展名是什么），是就读出来。
+fn script(p: &Path, hint: Option<&str>) -> Option<Script> {
+    let kind = FileKind::of(p)?;
+    if matches!(kind, FileKind::Idx | FileKind::Sup) {
+        return None;
+    }
+    let bytes = std::fs::read(p).ok()?;
+    let (text, _) = specular_subs::charset::decode(&bytes, None, hint);
+    let head: String = text.chars().take(4096).collect::<String>().to_lowercase();
+    if !matches!(kind, FileKind::Ass | FileKind::Ssa) && !head.contains("[script info]") {
+        return None;
+    }
+    let s = Script::read(&text);
+    (!s.events.is_empty()).then_some(s)
 }
 
 /// 自动选哪一条：简体、没写明的中文、繁体，再到旁边的外语文件和片子标为默认的。
@@ -456,11 +565,12 @@ fn explain(e: specular_subs::Error) -> String {
     }
 }
 
-fn screen<'a>(cues: impl Iterator<Item = &'a Cue>, aspect: f32, size: f32) -> Screen {
+fn screen<'a>(cues: impl Iterator<Item = &'a Cue>, view: &View, size: f32) -> Screen {
+    let aspect = (view.picture[2] / view.picture[3].max(1.0)) as f32;
     let mut s = Screen::default();
     for c in cues {
         match &c.body {
-            Body::Bitmap(b) => s.pictures.push(picture(b)),
+            Body::Bitmap(b) => s.signs.extend(sign(b, view)),
             Body::Text(t) if t.is_empty() => {}
             Body::Text(t) => {
                 let v = caption(t, aspect, size);
@@ -479,22 +589,50 @@ fn screen<'a>(cues: impl Iterator<Item = &'a Cue>, aspect: f32, size: f32) -> Sc
     s
 }
 
-fn picture(b: &Bitmap) -> Picture {
-    let (cw, ch) = (b.canvas.0.max(1) as f32, b.canvas.1.max(1) as f32);
-    let image = if b.rgba.len() == b.w as usize * b.h as usize * 4 {
-        Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-            &b.rgba, b.w, b.h,
-        ))
-    } else {
-        Image::default()
-    };
-    Picture {
-        image,
-        x: b.x as f32 / cw,
-        y: b.y as f32 / ch,
-        w: b.w as f32 / cw,
-        h: b.h as f32 / ch,
+/// 图形字幕（蓝光、DVD）放在画面的哪里。
+fn sign(b: &Bitmap, view: &View) -> Option<Sign> {
+    if b.w == 0 || b.h == 0 || b.rgba.len() != b.w as usize * b.h as usize * 4 {
+        return None;
     }
+    let (cw, ch) = (f64::from(b.canvas.0.max(1)), f64::from(b.canvas.1.max(1)));
+    let [x, y, w, h] = view.picture;
+    let near = |a: f64, b: f64| (a / b - 1.0).abs() < 0.02;
+    let film = f64::from(view.film.size.0) / f64::from(view.film.size.1.max(1));
+    let (mut kx, mut ky) = (w / cw, h / ch);
+    // 黑边裁掉了的片子，字幕还是照没裁以前的画面放的：一边对上，另一边居中。
+    if !near(film, cw / ch) && !near(w / h, cw / ch) {
+        let k = if w / h > cw / ch { kx } else { ky };
+        (kx, ky) = (k, k);
+    }
+    let (left, top) = (x + (w - cw * kx) / 2.0, y + (h - ch * ky) / 2.0);
+    let (sw, sh) = (f64::from(b.w) * kx, f64::from(b.h) * ky);
+    // 落在看不见的地方就挪回来。
+    let seen = view.seen.map(f64::from);
+    let into = |v: f64, size: f64, from: f64, room: f64| {
+        if size >= room {
+            v
+        } else {
+            v.clamp(from, from + room - size)
+        }
+    };
+    let mut image = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&b.rgba, b.w, b.h);
+    for p in image.make_mut_slice() {
+        let k = |v: u8| ((u16::from(v) * u16::from(p.a) + 127) / 255) as u8;
+        (p.r, p.g, p.b) = (k(p.r), k(p.g), k(p.b));
+    }
+    Some(Sign {
+        x: into(left + f64::from(b.x) * kx, sw, seen[0], seen[2]).round() as i32,
+        y: into(
+            top + f64::from(b.y) * ky,
+            sh,
+            seen[1],
+            seen[3] - view.covered,
+        )
+        .round() as i32,
+        w: sw.round() as u32,
+        h: sh.round() as u32,
+        image,
+    })
 }
 
 fn color(c: Option<[u8; 4]>, or: Color) -> Color {
@@ -589,6 +727,62 @@ pub const TYPES: &[&str] = &[
 mod tests {
     use super::*;
 
+    fn view() -> View {
+        View {
+            film: ariadne_read::ass::Film {
+                size: (1920, 1080),
+                hd: true,
+            },
+            picture: [0.0, 100.0, 1920.0, 1080.0],
+            seen: [0, 100, 1920, 1080],
+            covered: 0.0,
+            zoom: 1.0,
+        }
+    }
+
+    #[test]
+    fn pictures_on_cropped_films() {
+        let bit = Bitmap {
+            canvas: (1920, 1080),
+            x: 600,
+            y: 900,
+            w: 2,
+            h: 1,
+            rgba: vec![200, 100, 0, 128, 0, 0, 0, 0].into(),
+        };
+        let at = |v: &View| sign(&bit, v).map(|s| (s.x, s.y, s.w, s.h)).unwrap();
+        assert_eq!(at(&view()), (600, 1000, 2, 1));
+        let px = sign(&bit, &view()).unwrap().image.as_slice()[0];
+        assert_eq!(
+            (px.r, px.g, px.b, px.a),
+            (100, 50, 0, 128),
+            "颜色乘过不透明度"
+        );
+        // 上下裁掉黑边的片子，画面只剩 800 行：不压扁，照原来的地方放，太靠下就挪进来。
+        let mut v = view();
+        v.film.size = (1920, 800);
+        v.picture = [0.0, 0.0, 1920.0, 800.0];
+        v.seen = [0, 0, 1920, 800];
+        assert_eq!(at(&v), (600, 760, 2, 1));
+        let low = Bitmap {
+            y: 1000,
+            ..bit.clone()
+        };
+        assert_eq!(sign(&low, &v).unwrap().y, 799);
+        // 像素不方的 DVD：跟着画面一起拉宽。
+        let dvd = Bitmap {
+            canvas: (720, 576),
+            x: 360,
+            y: 288,
+            ..bit.clone()
+        };
+        let mut v = view();
+        v.film.size = (720, 576);
+        v.picture = [0.0, 0.0, 1024.0, 576.0];
+        v.seen = [0, 0, 1024, 576];
+        assert_eq!(sign(&dvd, &v).unwrap().x, 512);
+    }
+
     fn file(name: &str) -> Source {
         Source::file(Path::new("D:/片/电影.mkv"), &Path::new("D:/片").join(name))
     }
@@ -661,7 +855,7 @@ mod tests {
             }
         };
         let order = |v: &[Cue]| {
-            screen(v.iter(), 1.8, 1.0)
+            screen(v.iter(), &view(), 1.0)
                 .bottom
                 .iter()
                 .map(|c| c.text.to_string())
@@ -696,10 +890,16 @@ mod tests {
             cues: vec![cue],
             ..Track::default()
         };
-        s.loaded(key, track);
-        let seen = |s: &mut Subs, t: f64| {
+        s.loaded(key, Words::Plain(track), Arc::new(|| {}));
+        let seen = |s: &mut Subs, seconds: f64| {
             s.refresh();
-            !s.at(t, true, 1.8).unwrap().bottom.is_empty()
+            let now = Now {
+                seconds,
+                next: None,
+                on: true,
+                view: view(),
+            };
+            !s.at(&now).unwrap().bottom.is_empty()
         };
         assert!(seen(&mut s, 2.1) && !seen(&mut s, 3.1));
         s.set_late(500);
@@ -723,7 +923,11 @@ mod tests {
         assert_eq!(s.chosen, Some(key("片.en.srt")));
         assert_eq!(s.sources.len(), 1);
         // 另外加的读不了：退回正在用的那条。
-        s.loaded(key("片.en.srt"), Track::default());
+        s.loaded(
+            key("片.en.srt"),
+            Words::Plain(Track::default()),
+            Arc::new(|| {}),
+        );
         s.add(&dir.join("另外.srt"));
         assert_eq!(s.chosen, Some(key("另外.srt")));
         s.failed(key("另外.srt"));

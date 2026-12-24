@@ -24,6 +24,7 @@ mod script;
 mod seek;
 mod sharp;
 mod shine;
+mod signs;
 mod slots;
 mod sound;
 mod strip;

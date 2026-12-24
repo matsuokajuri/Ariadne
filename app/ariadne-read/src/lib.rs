@@ -3,6 +3,7 @@
 //! Specular 的解码器不显示、或者只显示一个开头的文件，在这里排成页面，
 //! 仍然以 [`Session`] 的样子交出去，播放器那边不用区分。
 
+pub mod ass;
 mod book;
 mod chm;
 mod code;
