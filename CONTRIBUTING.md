@@ -23,12 +23,13 @@
 | `src/roll.rs`、`src/lyrics.rs`、`src/subs.rs` | MIDI 卷帘、歌词、字幕 |
 | `src/scene.rs`、`src/sharp.rs` | 能转着看的三维模型，放大也清楚的图纸 |
 
-另外两个包也是 Ariadne 自己的：
+另外三个包也是 Ariadne 自己的：
 
 | 位置 | 内容 |
 |---|---|
 | `app/ariadne-read` | 读各种文档：文字、代码、网页、办公文档、字体、STEP、IGES、DWG、EPS |
-| `app/ariadne-codecs` | 解码库里没有的声音和视频：WMV、WMA、TrueHD、RealVideo、RealAudio、DNxHD |
+| `app/ariadne-codecs` | 解码库里没有的声音和视频：WMV、WMA、TrueHD、RealVideo、RealAudio、DNxHD，别的不认识的交给 FFmpeg（`any.rs`） |
+| `app/ariadne-ffmpeg` | 把 `third_party/ffmpeg` 编成静态库 |
 
 EPS、PS 和老版本的 AI 要靠 Ghostscript 画，用 `pwsh app/ghostscript.ps1` 编译它；没有它时，测试会跳过这一项。
 

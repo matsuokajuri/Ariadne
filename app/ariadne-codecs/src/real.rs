@@ -974,6 +974,20 @@ fn sound_track(data: &[u8], s: &Stream, origin: u32) -> Option<AudioTrack> {
         );
     }
     t.duration = lengths(&mut list);
+    // 有的程序写出来每一包都是零秒：按每块有多少采样重新算。
+    if t.duration == 0
+        && let Some((block, n)) = h
+            .as_ref()
+            .and_then(|h| Some((h.block, h.length(s.head)? as u64)))
+            .filter(|(block, _)| *block > 0)
+    {
+        let mut blocks = 0;
+        for x in &mut list {
+            x.dts = blocks * n * u64::from(FINE) / u64::from(t.sample_rate.max(1));
+            blocks += u64::from(x.size) / block as u64;
+        }
+        t.duration = lengths(&mut list);
+    }
     t.sample_count = list.len() as u32;
     t.samples = list;
     Some(t)

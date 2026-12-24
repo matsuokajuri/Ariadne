@@ -5,15 +5,17 @@ use std::sync::Arc;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    specular_video::install();
     ariadne_codecs::install();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [file, out] = &args[..] else {
         return Err("av 文件 输出前缀".into());
     };
     let source = Arc::new(specular_core::Source::open(file)?);
-    let m = specular_video::parse_movie(source.bytes(), true)?;
+    let m = specular_video::parse_source(&source, true, None)?;
     if let Some(v) = &m.video {
-        let name = v.codec.map(|c| c.name()).unwrap_or_default();
+        let own = ariadne_codecs::any::name(&v.config);
+        let name = own.unwrap_or_else(|| v.codec.map(|c| c.name()).unwrap_or_default());
         println!(
             "画面 {name} {}x{} {} 帧，附加数据 {} 字节",
             v.width,
@@ -33,6 +35,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for s in &v.samples {
                     let b = v.sample_data(source.bytes(), s).ok_or("没有数据")?;
                     if let Some(p) = d.decode(&b)? {
+                        if n == 0 {
+                            let rgb = p.signal.is_some_and(|s| s.matrix == Some(0));
+                            let (w, h) = (p.width, p.height);
+                            println!("  格式 {:?} {} {rgb} {w}x{h}", p.chroma, p.bit_depth);
+                        }
                         n += 1;
                         wait.insert(s.cts, p.planes);
                     }
@@ -84,7 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(a) = &m.audio {
         println!(
             "声音 {} {} 声道 {} Hz，{} 包",
-            a.codec.name(),
+            ariadne_codecs::any::name(&a.extra.head).unwrap_or_else(|| a.codec.name()),
             a.channels,
             a.sample_rate,
             a.samples.len()

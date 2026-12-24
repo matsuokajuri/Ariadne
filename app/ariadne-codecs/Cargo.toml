@@ -5,13 +5,15 @@ edition.workspace = true
 license = "GPL-3.0-only"
 publish = false
 repository = "https://github.com/matsuokajuri/Ariadne"
-description = "Ariadne 给播放引擎添的解码器：借 Windows 自带的解码器看老视频、听 WMA，自己解 Dolby TrueHD，用 ffmpeg 解 RealMedia 和 DNxHD"
+description = "Ariadne 给播放引擎添的解码器：借 Windows 自带的解码器看老视频、听 WMA，自己解 Dolby TrueHD，别的都放不了的交给 ffmpeg"
 
 [build-dependencies]
-cc = { version = "1", features = ["parallel"] }
+cc = "1"
 
 [dependencies]
+ariadne-ffmpeg = { path = "../ariadne-ffmpeg" }
 encoding_rs = "0.8"
+specular-core = { path = "../../crates/specular-core" }
 specular-decode = { path = "../../crates/specular-decode" }
 specular-hwdec = { path = "../../crates/specular-hwdec" }
 specular-log = { path = "../../crates/specular-log" }
@@ -21,9 +23,6 @@ truehd = "0.9.0"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
-
-[dev-dependencies]
-specular-core = { path = "../../crates/specular-core" }
 
 [lints]
 workspace = true

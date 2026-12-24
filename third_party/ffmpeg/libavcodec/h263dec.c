@@ -454,7 +454,7 @@ int ff_h263_decode_frame(AVCodecContext *avctx, AVFrame *pict,
     /* no supplementary picture */
     if (buf_size == 0) {
         /* special case for last picture */
-        if ((!h->c.low_delay || h->skipped_last_frame) && h->c.next_pic.ptr) {
+        if ((!h->c.low_delay || h->skipped_last_frame) && h->c.next_pic.ptr && !(avctx->flags & AV_CODEC_FLAG_LOW_DELAY)) {
             if ((ret = av_frame_ref(pict, h->c.next_pic.ptr->f)) < 0)
                 return ret;
             if (h->skipped_last_frame) {
@@ -633,7 +633,9 @@ frame_end:
 #endif
 
     av_assert1(h->c.pict_type == h->c.cur_pic.ptr->f->pict_type);
-    if (h->c.pict_type == AV_PICTURE_TYPE_B || h->c.low_delay) {
+    /* Changed for Ariadne, 2026-12-24: with AV_CODEC_FLAG_LOW_DELAY every picture comes out
+     * as soon as it is decoded, in coded order; the player puts them in display order. */
+    if (h->c.pict_type == AV_PICTURE_TYPE_B || h->c.low_delay || (avctx->flags & AV_CODEC_FLAG_LOW_DELAY)) {
         if ((ret = av_frame_ref(pict, h->c.cur_pic.ptr->f)) < 0)
             return ret;
         ff_print_debug_info(s, h->c.cur_pic.ptr, pict);
@@ -645,7 +647,7 @@ frame_end:
         ff_mpv_export_qp_table(s, pict, h->c.last_pic.ptr, FF_MPV_QSCALE_TYPE_MPEG1);
     }
 
-    if (h->c.last_pic.ptr || h->c.low_delay) {
+    if (h->c.last_pic.ptr || h->c.low_delay || (avctx->flags & AV_CODEC_FLAG_LOW_DELAY)) {
         if (   pict->format == AV_PIX_FMT_YUV420P
             && (h->c.codec_tag == AV_RL32("GEOV") || h->c.codec_tag == AV_RL32("GEOX"))) {
             for (int p = 0; p < 3; p++) {

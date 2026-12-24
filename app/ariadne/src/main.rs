@@ -34,6 +34,7 @@ mod voices;
 use ariadne_read::pixels;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{ComponentHandle, GraphicsAPI, RenderingState};
@@ -58,11 +59,31 @@ fn first_file() -> Option<PathBuf> {
     Some(first)
 }
 
+/// 谁都不认识的文件，看 ffmpeg 认不认识。
+fn other(
+    source: &Arc<specular_core::Source>,
+    how: ariadne_read::Guess,
+) -> Option<specular_decode::Result<Arc<dyn specular_decode::Session>>> {
+    use ariadne_codecs::any;
+    use ariadne_read::Guess;
+    let fits = match how {
+        Guess::Sure => any::recognises(source, true),
+        Guess::Maybe => any::recognises(source, false),
+        Guess::Film => any::has_picture(source),
+    };
+    if fits {
+        any::open(source).map(Ok)
+    } else {
+        None
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     skip_second_probe();
     specular_video::install();
     ariadne_read::install();
     ariadne_codecs::install();
+    ariadne_read::also(other);
     // 视频交给显卡的解码器：省 CPU，也省内存。它不认识的编码会自动退回软件解码。
     specular_hwdec::set_enabled(std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none());
     if let Some(p) = first_file() {

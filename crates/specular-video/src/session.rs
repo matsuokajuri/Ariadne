@@ -181,7 +181,7 @@ fn open_movie(source: Arc<Source>, format: Format, movie: Movie) -> Result<Video
 }
 
 /// Why the picture can't play, in words.
-fn unplayable(data: &[u8], v: &mp4::VideoTrack) -> Option<String> {
+pub(crate) fn unplayable(data: &[u8], v: &mp4::VideoTrack) -> Option<String> {
     match v.codec {
         Some(Codec::H264 | Codec::Hevc | Codec::Av1 | Codec::Vp8 | Codec::Mjpeg) => {}
         Some(Codec::Jpeg2000) => {}
@@ -323,7 +323,7 @@ pub(crate) fn facts(
                     .map(|c| usize::from(c.channels))
                     .sum();
                 (
-                    a.codec.name(),
+                    crate::foreign::sound_name(a),
                     usize::from(a.channels) + more,
                     a.sample_rate,
                 )
@@ -365,8 +365,8 @@ pub(crate) fn facts(
         duration_us,
         codec: {
             let c = v
-                .and_then(|v| v.codec)
-                .map_or_else(|| "unknown".into(), Codec::name);
+                .and_then(crate::foreign::video_name)
+                .unwrap_or_else(|| "unknown".into());
             // Raw elementary streams store no timing (see `crate::es`).
             match &m.brand {
                 b"raw " => format!(

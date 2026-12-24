@@ -164,7 +164,13 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
     } else {
         mp4::parse_with(data, samples, audio.and_then(|a| u32::try_from(a).ok()))
     }?;
-    foreign::complete(data, &mut movie);
+    complete(data, &mut movie);
+    Ok(movie)
+}
+
+/// What the container left out of a movie's tracks, read from the streams themselves.
+fn complete(data: &[u8], movie: &mut mp4::Movie) {
+    foreign::complete(data, movie);
     if let Some(v) = movie.video.as_mut()
         && matches!(v.codec, Some(mp4::Codec::Mpeg2 | mp4::Codec::Mpeg1))
     {
@@ -227,7 +233,6 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
     if let Some(a) = movie.audio.as_mut() {
         audio::complete_sound(data, a);
     }
-    Ok(movie)
 }
 
 pub use session::install;
@@ -278,7 +283,20 @@ pub fn parse_source(
                 ..mp4::Movie::default()
             }
         }
-        None => parse_movie_with(data, samples, audio)?,
+        None => {
+            let mut m = match parse_movie_with(data, samples, audio) {
+                Ok(m) => m,
+                Err(e) => {
+                    let mut m = foreign::last(source, samples, e)?;
+                    complete(data, &mut m);
+                    m
+                }
+            };
+            if samples {
+                foreign::rescue(source, &mut m, audio);
+            }
+            m
+        }
     };
     session::sibling_sound(source, &mut movie);
     if let Some(a) = movie.audio.as_mut() {

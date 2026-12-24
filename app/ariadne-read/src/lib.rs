@@ -87,8 +87,39 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
                 .and_then(|f| fonts::open(&f.file, source, s.info().format));
             book.unwrap_or_else(|| Ok(slices::spread(s)))
         }
-        Err(e) => as_text(&source).unwrap_or(Err(e)),
+        Err(e) => other(&source, Guess::Sure)
+            .or_else(|| as_text(&source))
+            .or_else(|| other(&source, Guess::Maybe))
+            .unwrap_or(Err(e)),
     }
+}
+
+/// 问“别的读法”时有多少把握。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guess {
+    /// 内容就像它认识的才打开。
+    Sure,
+    /// 只有扩展名对也试试。
+    Maybe,
+    /// 里面有视频画面才打开（Flash：没有视频的是矢量动画，不归它管）。
+    Film,
+}
+
+/// 谁都不认识时，程序另外接进来的读法（见 [`also`]）。
+pub type Other = fn(&Arc<Source>, Guess) -> Option<Result<Arc<dyn Session>>>;
+
+static OTHER: std::sync::OnceLock<Other> = std::sync::OnceLock::new();
+
+/// 接一个最后才问的读法，程序开头调用一次。
+pub fn also(f: Other) {
+    let _ = OTHER.set(f);
+}
+
+fn other(source: &Arc<Source>, how: Guess) -> Option<Result<Arc<dyn Session>>> {
+    if source.is_folder() || source.bytes().is_empty() {
+        return None;
+    }
+    OTHER.get().and_then(|f| f(source, how))
 }
 
 /// 自己读得更好的；不归这里管的返回 `None`。
@@ -104,6 +135,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if web::is_page(e) => web::open(source),
         e if solid::is_solid(e) => solid_or_other(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
+        "swf" => other(source, Guess::Film),
         e if office::is_office(e) => office_named(source, e),
         // 字幕和歌词单独打开，就是一份文字。
         "srt" | "vtt" | "ass" | "ssa" | "lrc" => as_text(source),
@@ -427,6 +459,8 @@ pub fn reason(what: &str) -> String {
         "放不了：这台电脑的显卡解不了这种视频".into()
     } else if what.starts_with("打不开") {
         what.to_owned()
+    } else if let Some(name) = what.strip_suffix(" video") {
+        format!("放不了：还没有 {name} 这种画面的解码器")
     } else {
         format!("暂时不支持：{what}")
     }

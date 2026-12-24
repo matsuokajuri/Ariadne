@@ -2,8 +2,11 @@
 //!
 //! - 老视频（WMV 7/8、微软 MPEG-4 v1–v3，也就是 DivX 3）和 WMA：用 Windows 自带的解码器；
 //! - Dolby TrueHD 和 MLP：用 `truehd` 库自己解；
-//! - RealVideo、RealAudio 和 DNxHD：用编进来的 ffmpeg 解码器，RealMedia 文件自己拆。
+//! - RealVideo、RealAudio 和 DNxHD：用编进来的 ffmpeg 解码器，RealMedia 文件自己拆；
+//! - 其余谁都放不了的编码、谁都不认识的容器：整个交给 ffmpeg（[`any`]）。
 
+#[cfg(windows)]
+pub mod any;
 #[cfg(windows)]
 mod ffmpeg;
 mod real;
@@ -11,7 +14,8 @@ mod truehd;
 #[cfg(windows)]
 mod wmf;
 
-use specular_video::foreign::{Decoders, Opened, Pictures};
+use ariadne_ffmpeg as _;
+use specular_video::foreign::{Decoders, OWN, Opened, Pictures};
 use specular_video::mp4::{AudioCodec, AudioTrack, Codec, VideoTrack};
 
 /// 装进播放引擎，程序开头调用一次。
@@ -22,12 +26,24 @@ pub fn install() {
         shows,
         pictures,
         sounds,
+        #[cfg(windows)]
+        rescue: any::rescue,
+        #[cfg(windows)]
+        last: any::last,
+        #[cfg(windows)]
+        name: any::name,
+        #[cfg(not(windows))]
+        rescue: |_, _, _| {},
+        #[cfg(not(windows))]
+        last: |_, _| None,
+        #[cfg(not(windows))]
+        name: |_| None,
     });
 }
 
 #[cfg(windows)]
 fn shows(c: [u8; 4]) -> bool {
-    matches!(&c, b"WMV1" | b"WMV2" | b"MP43" | b"MP42" | b"MPG4") || ffmpeg::shows(c)
+    matches!(&c, b"WMV1" | b"WMV2" | b"MP43" | b"MP42" | b"MPG4" | &OWN) || ffmpeg::shows(c)
 }
 
 #[cfg(not(windows))]
@@ -38,8 +54,12 @@ fn shows(_: [u8; 4]) -> bool {
 #[cfg(windows)]
 fn pictures(t: &VideoTrack) -> Result<Box<dyn Pictures>, String> {
     match t.codec {
-        Some(Codec::Other(c)) if ffmpeg::shows(c) => ffmpeg::pictures(t),
-        _ => Ok(Box::new(wmf::Video::new(t)?)),
+        Some(Codec::Other(c)) if c == OWN || ffmpeg::shows(c) => ffmpeg::pictures(t),
+        // 精简过的系统里没有这几个解码器，就用 ffmpeg 的。
+        _ => match wmf::Video::new(t) {
+            Ok(v) => Ok(Box::new(v)),
+            Err(e) => ffmpeg::pictures(t).map_err(|_| e),
+        },
     }
 }
 
@@ -53,6 +73,8 @@ fn sounds(t: &AudioTrack, data: &[u8], multi: bool) -> Option<Result<Opened, Str
         AudioCodec::Other([b'm', b'l', b'p', b'a' | b' '], _) => Some(truehd::open(t, data, multi)),
         #[cfg(windows)]
         AudioCodec::Other([b'W', b'M', b'A', b' ' | b'V'], _) => Some(wmf::sound(t)),
+        #[cfg(windows)]
+        AudioCodec::Other(OWN, _) => any::sounds(t, data),
         #[cfg(windows)]
         AudioCodec::Other(c, _) => ffmpeg::sounds(*c, t),
         _ => None,

@@ -95,8 +95,8 @@
 | | 实测过 | 还没逐个试 |
 |---|---|---|
 | **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS | XCF、KRA、老版本的 AI、相机 RAW |
-| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP | RealVideo 8–10 和 HD（多数 RMVB） |
-| **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、MOD、XM、S3M、IT | RealAudio Lossless |
+| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等六十多种<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF 里的视频 | RealVideo 8–10 和 HD（多数 RMVB） |
+| **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
 | **MIDI** | MID、KAR、RMI | |
 | **播放列表** | M3U、M3U8、PLS、XSPF（只放本机的文件，网络地址会跳过） | |
 | **文档** | PDF、EPUB、MOBI、AZW3、FB2、TXT、Markdown | DjVu、XPS |
@@ -181,14 +181,14 @@ Ariadne 的解码、播放引擎和显卡解码来自 [Specular](https://github.
 
 ## 许可证
 
-Ariadne 自己写的部分（`app/ariadne`、`app/ariadne-read`、`app/ariadne-codecs`）和编译好的程序是 [GPL-3.0](LICENSE)。来自 Specular 的部分仍然是 [MIT](LICENSE-MIT)。
+Ariadne 自己写的部分（`app` 底下的）和编译好的程序是 [GPL-3.0](LICENSE)。来自 Specular 的部分仍然是 [MIT](LICENSE-MIT)。
 
 用到的别人的作品：
 
 | | 用来做什么 | 许可证 |
 |---|---|---|
 | [Slint](https://slint.dev) | 界面 | GPL-3.0 |
-| [FFmpeg](https://ffmpeg.org) 9.1 的几个解码器 | RealVideo、RealAudio、DNxHD | LGPL-2.1 或更新，源码和改动在 [`third_party/ffmpeg`](third_party/ffmpeg) |
+| [FFmpeg](https://ffmpeg.org) 9.1 的解码器和拆包器 | RealVideo、RealAudio、DNxHD，和 Specular 不认识的影音 | LGPL-2.1 或更新，源码和改动在 [`third_party/ffmpeg`](third_party/ffmpeg) |
 | [Ghostscript](https://www.ghostscript.com) 10.08.1 | EPS、PS、老版本的 AI | AGPL-3.0，[官方源码](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/tag/gs10081)，[我们的改动](app/ghostscript.patch) |
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |

@@ -409,7 +409,7 @@ impl App {
             }
         }
         if let Some(e) = error {
-            self.toast(&format!("播放中断：{e}"));
+            self.toast(&broken(&e));
         }
         self.show_transport(now);
         if let Some(at) = r.next_deadline {
@@ -963,6 +963,19 @@ pub(super) fn clock(t: Duration, total: Duration) -> String {
         format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
     } else {
         format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
+/// 画面放到一半停下来的原因，给人看的。
+fn broken(why: &str) -> String {
+    if let Some(what) = why.strip_prefix("unsupported: ") {
+        ariadne_read::reason(what)
+    } else if why.contains("no frames") {
+        "放不了：一帧画面也解不出来，文件可能坏了".into()
+    } else if why.starts_with("i/o") {
+        "播放中断：读文件时出错了".into()
+    } else {
+        "播放中断：后面的画面坏了".into()
     }
 }
 

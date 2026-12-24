@@ -1,0 +1,18 @@
+[package]
+name = "ariadne-ffmpeg"
+version = "0.1.0"
+edition.workspace = true
+license = "LGPL-2.1-or-later"
+publish = false
+repository = "https://github.com/matsuokajuri/Ariadne"
+description = "third_party/ffmpeg 编成一个静态库；怎么用它在 ariadne-codecs 里"
+links = "ariadne_ffmpeg"
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[target.'cfg(windows)'.dependencies]
+libz-sys = { version = "1", default-features = false, features = ["static"] }
+
+[lints]
+workspace = true
