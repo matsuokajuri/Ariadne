@@ -783,7 +783,7 @@ export component AppWindow inherits Window {
             padding: 4px;
             spacing: 2px;
             IconButton { tip: "上一张"; keys: "←"; icon: Icons.left; clicked => { root.act("show-back"); } }
-            Label { text: root.reads ? Doc.page-no + " / " + Doc.pages : root.place; min-width: 56px; horizontal-alignment: center; font-size: 12px; }
+            Label { text: root.reads ? (Doc.page-real == "" ? Doc.page-no : Doc.page-real) + " / " + Doc.pages : root.place; min-width: 56px; horizontal-alignment: center; font-size: 12px; }
             IconButton { tip: "下一张"; keys: "空格"; icon: Icons.right; clicked => { root.act("show-next"); } }
             if !root.reads: IconButton { tip: root.playing ? "停在这张" : "接着换"; icon: root.playing ? Icons.pause : Icons.play; filled: true; clicked => { root.act("show-hold"); } }
             IconButton { tip: "结束放映"; keys: "Esc"; icon: Icons.cross; clicked => { root.act("show"); } }

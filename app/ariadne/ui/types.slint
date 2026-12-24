@@ -94,7 +94,9 @@ export global Doc {
     in property <float> value;
     in property <float> portion: 1;
     in property <string> hint;
+    // 印在纸上的页码；和从头数的不一样时，page-real 是从头数第几页
     in property <string> page-no;
+    in property <string> page-real;
     in property <string> pages;
     // 0 连续，1 单页，2 对开
     in property <int> flow;

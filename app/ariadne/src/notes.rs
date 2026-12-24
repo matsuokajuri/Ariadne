@@ -10,6 +10,7 @@ use slint::{Color, ComponentHandle, ModelRc, VecModel};
 use specular_core::CancelToken;
 use specular_decode::remark::{Mark, Remark, Verdict};
 
+use crate::numbers::Numbers;
 use crate::slots::sync;
 use crate::strip::Placed;
 use crate::words::Texts;
@@ -44,13 +45,20 @@ pub struct Notes {
     at: Option<usize>,
     /// 鼠标停在哪一条上，那时页面是怎么摆的。
     over: Option<(usize, Vec<Placed>)>,
+    numbers: Numbers,
     rows: Rc<VecModel<NoteRow>>,
     spots: Rc<VecModel<NoteSpot>>,
     said: Rc<VecModel<NoteRow>>,
 }
 
 impl Notes {
-    pub fn new(ui: &AppWindow, all: &[Remark], drawn: bool, changes: Option<bool>) -> Notes {
+    pub fn new(
+        ui: &AppWindow,
+        all: &[Remark],
+        numbers: &Numbers,
+        drawn: bool,
+        changes: Option<bool>,
+    ) -> Notes {
         let mut pages: HashMap<u32, Vec<usize>> = HashMap::new();
         for (i, r) in all.iter().enumerate() {
             if let Some(p) = r.page.filter(|_| r.depth == 0 && !r.areas.is_empty()) {
@@ -64,10 +72,12 @@ impl Notes {
             pages,
             at: None,
             over: None,
-            rows: Rc::new(VecModel::from(all.iter().map(row).collect::<Vec<_>>())),
+            rows: Rc::default(),
+            numbers: numbers.clone(),
             spots: Rc::default(),
             said: Rc::default(),
         };
+        n.fill();
         let b = ui.global::<Board>();
         b.set_rows(ModelRc::from(Rc::clone(&n.rows)));
         b.set_spots(ModelRc::from(Rc::clone(&n.spots)));
@@ -102,6 +112,11 @@ impl Notes {
                 r.quote = q;
             }
         }
+        self.fill();
+    }
+
+    fn fill(&self) {
+        let row = |r| row(r, &self.numbers);
         sync(&self.rows, self.all.iter().map(row).collect());
     }
 
@@ -240,7 +255,7 @@ impl Notes {
             said.map(|r| NoteRow {
                 quote: slint::SharedString::default(),
                 page: slint::SharedString::default(),
-                ..row(r)
+                ..row(r, &self.numbers)
             })
             .collect(),
         );
@@ -345,7 +360,7 @@ fn tint(r: &Remark) -> Color {
     }
 }
 
-fn row(r: &Remark) -> NoteRow {
+fn row(r: &Remark, numbers: &Numbers) -> NoteRow {
     NoteRow {
         who: (&*r.author).into(),
         kind: kind(r.mark).into(),
@@ -353,7 +368,7 @@ fn row(r: &Remark) -> NoteRow {
         page: r
             .page
             .filter(|_| r.depth == 0)
-            .map(|p| format!("{}", p + 1).into())
+            .map(|p| numbers.called(p).into())
             .unwrap_or_default(),
         quote: (&*r.quote).into(),
         text: (&*r.text).into(),
@@ -401,6 +416,7 @@ mod tests {
             pages,
             at: None,
             over: None,
+            numbers: Numbers::default(),
             rows: Rc::default(),
             spots: Rc::default(),
             said: Rc::default(),

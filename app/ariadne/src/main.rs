@@ -15,6 +15,7 @@ mod loader;
 mod lyrics;
 mod memory;
 mod notes;
+mod numbers;
 mod playing;
 mod press;
 mod reader;

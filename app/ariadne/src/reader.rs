@@ -19,6 +19,7 @@ use specular_decode::{Rect, Session};
 use crate::glide::Glide;
 use crate::loader;
 use crate::memory::Style;
+use crate::numbers::Numbers;
 use crate::pixels::{self, Rgba};
 use crate::press::Press;
 use crate::slots::Slots;
@@ -331,6 +332,7 @@ struct Thumbs {
     /// 最近露过面的，先画最后要的。
     asked: RefCell<VecDeque<u32>>,
     tone: Cell<u8>,
+    numbers: Numbers,
     notify: ModelNotify,
     wake: Waker,
 }
@@ -359,7 +361,7 @@ impl Model for Thumbs {
         }
         Some(Thumb {
             print: print.map(|(_, i)| i.clone()).unwrap_or_default(),
-            number: format!("{}", row + 1).into(),
+            number: self.numbers.called(n).into(),
             name: slint::SharedString::default(),
             aspect: w / h.max(1.0),
         })
@@ -373,6 +375,7 @@ impl Model for Thumbs {
 pub struct Reader {
     pub strip: Strip,
     pub words: Words,
+    pub numbers: Numbers,
     press: Press<Key>,
     rx: mpsc::Receiver<Got>,
     pages: HashMap<u32, Have>,
@@ -491,17 +494,17 @@ impl Reader {
             }
         });
         let mut strip = Strip::new(sizes.clone(), flow_of(style.flow), fit, frame(desk));
-        if let Some((leftward, sides)) = ariadne_read::spread(&*doc) {
+        if let Some(b) = ariadne_read::spread(&*doc) {
             let half = |s: &Side| match s {
                 Side::Center => Half::Alone,
                 // 从右往左的书，右边那页在前。
-                s if (*s == Side::Right) == leftward => Half::First,
+                s if (*s == Side::Right) == b.leftward => Half::First,
                 _ => Half::Second,
             };
             strip.set_pairs(Pairs {
-                leftward,
-                by_book: !sides.is_empty(),
-                halves: sides.iter().map(|s| s.as_ref().map(half)).collect(),
+                leftward: b.leftward,
+                by_book: b.by_book,
+                halves: b.sides.iter().map(|s| s.as_ref().map(half)).collect(),
             });
         }
         strip.resize((ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)), unit);
@@ -519,11 +522,13 @@ impl Reader {
         d.set_parts(details.leaves());
         d.set_part_prints(details.prints());
         d.set_thumb_aspect(size.1 / size.0.max(1.0));
+        let numbers = Numbers::of(&*doc);
         let thumbs = Rc::new(Thumbs {
             sizes: RefCell::new(sizes),
             have: RefCell::default(),
             asked: RefCell::default(),
             tone: Cell::new(tone),
+            numbers: numbers.clone(),
             notify: ModelNotify::default(),
             wake,
         });
@@ -534,6 +539,7 @@ impl Reader {
         let mut r = Reader {
             strip,
             words,
+            numbers,
             press,
             rx,
             pages: HashMap::new(),
@@ -606,7 +612,8 @@ impl Reader {
                         }
                         Err(why) => {
                             if self.broken.insert(n) {
-                                said = Some(format!("第 {} 页画不出来：{why}", n + 1));
+                                let n = self.numbers.called(n);
+                                said = Some(format!("第 {n} 页画不出来：{why}"));
                             }
                         }
                     }
@@ -835,7 +842,9 @@ impl Reader {
         let fresh = page != self.page;
         self.page = page;
         if fresh {
-            d.set_page_no(format!("{}", page + 1).into());
+            d.set_page_no(self.numbers.called(page).into());
+            let real = self.numbers.printed(page).map(|_| page + 1);
+            d.set_page_real(real.map(|n| n.to_string()).unwrap_or_default().into());
             d.set_thumb_at(page as i32);
             ui.invoke_reveal_page();
         }

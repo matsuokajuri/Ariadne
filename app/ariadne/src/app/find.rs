@@ -103,7 +103,7 @@ impl App {
         let link = r.words.link(&seen, at);
         let text = match link.as_ref().map(|l| &l.to) {
             Some(LinkTarget::Web(a)) => a.to_string(),
-            Some(LinkTarget::Page(n, _)) => format!("第 {} 页", n + 1),
+            Some(LinkTarget::Page(n, _)) => format!("第 {} 页", r.numbers.called(*n)),
             None => String::new(),
         };
         d.set_address(text.into());
@@ -147,8 +147,9 @@ impl App {
                 let n = (*n).min(r.strip.count().saturating_sub(1));
                 r.strip
                     .go_to(n, down.map_or(0.0, |d| f32::from(d) / 1000.0));
+                let called = r.numbers.called(n);
                 self.layout();
-                self.toast_with(&format!("第 {} 页", n + 1), "回去");
+                self.toast_with(&format!("第 {called} 页"), "回去");
                 self.offer_back.set(true);
             }
             LinkTarget::Web(a) => self.browse(a),

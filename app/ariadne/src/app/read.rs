@@ -4,6 +4,7 @@ use ariadne_read::{office, review};
 use specular_decode::ContentsEntry;
 
 use super::*;
+use crate::numbers::Numbers;
 use crate::reader::flow_of;
 
 /// 书页离边多远、两页中间留多少，和 `reader.rs` 里书的边框一致。
@@ -73,7 +74,7 @@ impl App {
         if again.is_none() && r.page() > 0 && place.is_some() {
             let at = match desk {
                 Desk::Book => format!("{:.0}%", r.strip.place_end() * 100.0),
-                _ => format!("第 {} 页", r.page() + 1),
+                _ => format!("第 {} 页", r.numbers.called(r.page())),
             };
             self.toast_with(&format!("接着上次看：{at}"), "回到开头");
         }
@@ -277,6 +278,7 @@ impl App {
             Notes::new(
                 &ui,
                 &l.remarks,
+                &Numbers::of(&*l.session),
                 !office::bare(&*l.session),
                 office::shows_changes(&*l.session),
             )
@@ -341,6 +343,8 @@ impl App {
     // --- 目录和页码 ---
 
     pub(super) fn show_contents(&mut self, c: &[ContentsEntry]) {
+        let numbers = self.item.as_ref().map(|l| Numbers::of(&*l.session));
+        let numbers = numbers.unwrap_or_default();
         // 没有落点的条目（只是分组）去它下面第一条的那页。
         let mut next = 0;
         let mut pages: Vec<u32> = c
@@ -356,7 +360,7 @@ impl App {
         self.ui()
             .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| Choice {
                 text: ("　".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
-                note: format!("{}", p + 1).into(),
+                note: numbers.called(*p).into(),
                 ..Choice::default()
             })));
         self.ui().set_chapter_at(-1);
@@ -380,20 +384,19 @@ impl App {
 
     /// 在页码框里写的。
     pub fn go_typed(&mut self, text: &str) {
-        let n: Option<u32> = text.trim().parse().ok();
         let Some(r) = &self.reader else { return };
-        match n {
-            Some(n) if (1..=r.strip.count()).contains(&n) => {
+        match r.numbers.find(text, r.strip.count()) {
+            Some(n) => {
                 if let Some(r) = &mut self.reader {
                     r.leave_mark();
                 }
-                self.go_page(n - 1);
+                self.go_page(n);
             }
             _ => {
                 let all = r.strip.count();
                 self.toast(&format!("一共 {all} 页"));
                 // 框里写的不算数，换回正看的那页。
-                let now = format!("{}", r.page() + 1);
+                let now = r.numbers.called(r.page());
                 let ui = self.ui();
                 let d = ui.global::<Doc>();
                 d.set_page_no(slint::SharedString::default());

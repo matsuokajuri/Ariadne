@@ -18,6 +18,7 @@
 
 pub mod annotate;
 mod appear;
+mod binding;
 mod cmaps;
 pub mod eps;
 #[doc(hidden)]
@@ -45,6 +46,7 @@ use hayro::kurbo::Affine;
 use hayro::vello_cpu::{self, PixmapMut, RasterizerSettings, RenderContext, TargetInit};
 use hayro::{RenderCache, RenderSettings};
 
+pub use binding::Binding;
 pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
 pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
 pub use links::{Bookmark, Link, Place, Target};
@@ -368,6 +370,12 @@ impl Document {
     /// answers.
     pub fn remarks(&self, cancelled: &dyn Fn() -> bool) -> Result<Vec<Remark>, RenderError> {
         self.apart(cancelled, RENDER_TIMEOUT, |pdf| Ok(remarks::all(pdf)))
+    }
+
+    /// What the pages are numbered and which way the book opens.
+    pub fn binding(&self) -> Binding {
+        self.apart(&|| false, RENDER_TIMEOUT, |pdf| Ok(binding::read(pdf)))
+            .unwrap_or_default()
     }
 
     /// The names of the files the document carries.

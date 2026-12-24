@@ -834,9 +834,10 @@ impl App {
             ui.set_has_picture(false);
         }
         ui.set_desk(desk);
-        self.show_contents(l.contents.as_deref().unwrap_or_default());
+        let contents = l.contents.clone();
         self.plain = l.scene.is_some() || desk::plays(desk);
         self.item = Some(l);
+        self.show_contents(contents.as_deref().unwrap_or_default());
         self.unlight();
         self.show_page();
         self.show_ways();

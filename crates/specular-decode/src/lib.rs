@@ -52,6 +52,7 @@ pub mod office_dec;
 pub mod playlist_dec;
 mod sql_host;
 mod tiles_dec;
+pub use specular_pdf::Binding;
 pub use tiles_dec::{open_tile_file, render_vector_tile, tile_rgba};
 pub mod astro;
 mod fpx_dec;
@@ -2360,6 +2361,11 @@ pub trait Session: Send + Sync {
     /// The font face shown (TTF, OTF, a face of a TTC/OTC, WOFF, WOFF2): the specimen
     /// draws it with the text stack; the session's raster is a small CPU preview.
     fn font(&self) -> Option<&FontModel> {
+        None
+    }
+    /// What the pages of a paper document are numbered and which way it opens; `None` when it
+    /// doesn't say.
+    fn binding(&self) -> Option<Arc<Binding>> {
         None
     }
     /// What a book (EPUB) says about itself, for the info panel.

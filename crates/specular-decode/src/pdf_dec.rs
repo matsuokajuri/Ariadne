@@ -22,7 +22,7 @@ use crate::{
     ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session,
 };
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
-use specular_pdf::{Document, OpenError, RenderError, RenderRequest, Target, eps};
+use specular_pdf::{Binding, Document, OpenError, RenderError, RenderRequest, Target, eps};
 use std::sync::Arc;
 
 /// Long side the full raster reaches at least (small pages render crisp at normal zoom).
@@ -148,6 +148,7 @@ pub(crate) fn open_pdf(source: Arc<Source>, format: Format) -> Result<Arc<dyn Se
         format,
         contents: std::sync::OnceLock::new(),
         remarks: std::sync::OnceLock::new(),
+        binding: std::sync::OnceLock::new(),
     });
     Ok(Arc::new(PdfSession::new(doc, 0)?))
 }
@@ -160,6 +161,7 @@ struct Shared {
     /// The outline, read on first use.
     contents: std::sync::OnceLock<Arc<[ContentsEntry]>>,
     remarks: std::sync::OnceLock<Arc<[Remark]>>,
+    binding: std::sync::OnceLock<Arc<Binding>>,
 }
 
 impl Shared {
@@ -461,6 +463,10 @@ impl Session for PdfSession {
         };
         let all = all.into_iter().map(|r| shared.remark(r)).collect();
         Arc::clone(shared.remarks.get_or_init(|| all))
+    }
+    fn binding(&self) -> Option<Arc<Binding>> {
+        let read = || Arc::new(self.shared.doc.binding());
+        Some(Arc::clone(self.shared.binding.get_or_init(read)))
     }
     fn unshown(&self) -> Vec<Unshown> {
         let doc = &self.shared.doc;

@@ -31,10 +31,11 @@ mod typeset;
 mod web;
 pub mod words;
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
-pub use book::{Side, spread};
+pub use book::{Side, Spread, spread};
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use keys::{forget, is_locked, remember};
@@ -54,6 +55,18 @@ static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 
 pub(crate) fn registry() -> &'static Registry {
     &REGISTRY
+}
+
+/// 解码器认这个扩展名，而且开得了：要另装程序或许可证不允许的不算。
+pub fn knows(path: &Path) -> bool {
+    static ALL: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+        let mut all: HashSet<_> = registry().extension_claims().into_keys().collect();
+        for e in ["czi", "braw", "ecw", "sid", "zarrurl"] {
+            all.remove(e);
+        }
+        all
+    });
+    ALL.contains(extension(path).as_str())
 }
 
 /// 要放在 `main` 的第一句：这一份程序若是被自己叫起来读数据库的，读完就退出，不往下走。

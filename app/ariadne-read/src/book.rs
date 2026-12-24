@@ -700,10 +700,45 @@ impl Session for Sheet {
     }
 }
 
-/// 从右往左翻的书，和每一页在对开时该放哪边。
-pub fn spread(s: &dyn Session) -> Option<(bool, &[Option<Side>])> {
+/// 对开时怎么摆。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spread {
+    /// 从右往左翻。
+    pub leftward: bool,
+    /// 照书说的配对，不是从头两页两页地配。
+    pub by_book: bool,
+    /// 每一页该放哪边；没说的是 `None`。
+    pub sides: Vec<Option<Side>>,
+}
+
+/// 书自己说了怎么翻的才有。
+pub fn spread(s: &dyn Session) -> Option<Spread> {
+    if let Some(b) = s.binding() {
+        let first = if b.right_to_left {
+            Side::Right
+        } else {
+            Side::Left
+        };
+        return (b.right_to_left || b.cover.is_some()).then(|| Spread {
+            leftward: b.right_to_left,
+            by_book: true,
+            sides: match b.cover {
+                Some(false) => vec![Some(first)],
+                _ => Vec::new(),
+            },
+        });
+    }
     let b = s.book()?;
-    Some((b.right_to_left, if b.fixed_layout { &b.sides } else { &[] }))
+    let sides = if b.fixed_layout {
+        b.sides.clone()
+    } else {
+        Vec::new()
+    };
+    Some(Spread {
+        leftward: b.right_to_left,
+        by_book: !sides.is_empty(),
+        sides,
+    })
 }
 
 #[cfg(test)]

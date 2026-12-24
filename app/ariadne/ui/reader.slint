@@ -399,7 +399,7 @@ export component PageField inherits Rectangle {
                 if (self.has-focus) { self.select-all(); } else { self.text = Doc.page-no; }
             }
         }
-        Label { text: "/ " + Doc.pages; font-size: 12px; color: P.ink3; }
+        Label { text: (Doc.page-real == "" ? "/ " : "·  " + Doc.page-real + " / ") + Doc.pages; font-size: 12px; color: P.ink3; }
     }
     ta := TouchArea {
         enabled: !input.has-focus;
