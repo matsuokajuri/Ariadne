@@ -1,8 +1,8 @@
 //! 自动操作：按脚本发按键和鼠标事件、截图、打印状态，用来检查真实窗口里的操作。
 //!
-//! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`shift 名字`、`type 一段字`、
+//! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`shift 名字`、`alt 名字`（名字换成 `x y` 是按着点一下）、`type 一段字`、
 //! `move x y`、`click x y`、`right x y`（右键点）、
-//! `double x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`quit`、
+//! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`quit`、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
 
 use std::cell::RefCell;
@@ -106,19 +106,21 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             ui.invoke_use_light(on);
         }
         "key" => press(key(rest)),
-        "ctrl" => {
-            let ctrl = SharedString::from(char::from(Key::Control));
-            send(E::KeyPressed { text: ctrl.clone() });
-            press(key(rest));
-            send(E::KeyReleased { text: ctrl });
-        }
-        "shift" => {
-            let shift = SharedString::from(char::from(Key::Shift));
-            send(E::KeyPressed {
-                text: shift.clone(),
-            });
-            press(key(rest));
-            send(E::KeyReleased { text: shift });
+        "ctrl" | "shift" | "alt" => {
+            let held = match cmd {
+                "ctrl" => Key::Control,
+                "shift" => Key::Shift,
+                _ => Key::Alt,
+            };
+            let held = SharedString::from(char::from(held));
+            send(E::KeyPressed { text: held.clone() });
+            // 后面写着坐标的，是按着它点一下。
+            if n.len() == 2 {
+                click();
+            } else {
+                press(key(rest));
+            }
+            send(E::KeyReleased { text: held });
         }
         // 在有光标的地方写一段字。
         "type" => rest.chars().for_each(|c| press(c.into())),
@@ -129,6 +131,11 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
         }
         "click" => click(),
         "double" => {
+            click();
+            click();
+        }
+        "triple" => {
+            click();
             click();
             click();
         }
@@ -180,6 +187,7 @@ fn key(name: &str) -> SharedString {
         "home" => Key::Home,
         "end" => Key::End,
         "esc" => Key::Escape,
+        "f3" => Key::F3,
         "f5" => Key::F5,
         "f11" => Key::F11,
         "enter" => Key::Return,

@@ -11,8 +11,9 @@
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
-use specular_epub::{Book, Direction, Layout, PageSetup, Pages};
+use specular_epub::{Book, Direction, Layout, LinkTo, PageSetup, Pages};
 
+use crate::page_text::{LinkTarget, PageLink, PageText};
 use crate::{
     BookModel, ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel,
     Rect, Result, Session,
@@ -503,6 +504,27 @@ impl Session for EpubSession {
     }
     fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
         Ok(Arc::new(EpubSession::new(self.shared.clone(), page)?))
+    }
+    fn page_text(&self, _cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        let (page, (w, h)) = (self.page as usize, self.css);
+        let mut out = PageText::default();
+        for l in self.shared.pages.text(page) {
+            let chars = l.chars.iter().copied();
+            out.push_row(l.rtl, l.wraps, (l.top, l.bottom), chars, self.css);
+        }
+        out.links = self
+            .shared
+            .pages
+            .links(page)
+            .map(|(a, to)| PageLink {
+                areas: vec![[a[0] / w, a[1] / h, a[2] / w, a[3] / h]],
+                to: match to {
+                    LinkTo::Page(p) => LinkTarget::Page(u32::try_from(*p).unwrap_or(0), None),
+                    LinkTo::Address(s) => LinkTarget::Web(s.as_str().into()),
+                },
+            })
+            .collect();
+        Some(Ok(Arc::new(out)))
     }
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
         (!self.shared.contents.is_empty()).then(|| self.shared.contents.clone())

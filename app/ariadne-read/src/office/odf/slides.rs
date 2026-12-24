@@ -157,7 +157,8 @@ impl Maker<'_> {
             ""
         };
         format!(
-            "<sld {NS}{hidden}><cSld><bg><bgPr>{back}</bgPr></bg><spTree>{tree}</spTree></cSld></sld>"
+            "<sld {NS}{hidden} name=\"{}\"><cSld><bg><bgPr>{back}</bgPr></bg><spTree>{tree}</spTree></cSld></sld>",
+            escape(page.at("name").unwrap_or(""))
         )
     }
 
@@ -257,7 +258,7 @@ impl Maker<'_> {
             props: t,
             key,
             blank: true,
-            link: false,
+            link: None,
         };
         let mut runs = Runs {
             m: self,
@@ -764,8 +765,13 @@ struct Runs<'m, 'a> {
 
 impl Sink for Runs<'_, '_> {
     fn text(&mut self, w: &Walk, s: &str) {
-        let (look, f) = self.m.slide_face(w, false, self.size);
-        let (east, g) = self.m.slide_face(w, true, self.size);
+        let (mut look, f) = self.m.slide_face(w, false, self.size);
+        let (mut east, g) = self.m.slide_face(w, true, self.size);
+        if let Some(to) = &w.link {
+            let end = format!("<hlinkClick href=\"{}\"/></rPr>", escape(to));
+            look = look.replace("</rPr>", &end);
+            east = east.replace("</rPr>", &end);
+        }
         if (f.size - g.size).abs() < 0.01 && f.bold == g.bold && f.italic == g.italic {
             let _ = write!(self.out, "<r>{look}<t>{}</t></r>", escape(s));
             return;
@@ -783,6 +789,9 @@ impl Sink for Runs<'_, '_> {
     fn thing(&mut self, w: &Walk, e: &El) {
         let look = self.m.slide_face(w, false, self.size).0;
         let n = &*e.name;
+        if n.starts_with("bookmark") {
+            return;
+        }
         let t = match n {
             "tab" => "\t".into(),
             "line-break" => {

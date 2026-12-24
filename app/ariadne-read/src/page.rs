@@ -8,6 +8,7 @@ use skrifa::instance::{LocationRef, NormalizedCoord, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{GlyphId, MetadataProvider};
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
+use specular_decode::page_text::PageText;
 use specular_decode::{
     Alpha, ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, PageLabel, Rect as Region,
     Result, Session,
@@ -48,6 +49,19 @@ pub enum Mark {
     },
     /// 线条、形状、图片。
     Op(Op),
+    /// 一行字说的是什么、每个字在哪，给选字和查找用；不画出来。
+    Text(Letters),
+}
+
+/// 一行字：每个字和它左右两边的位置，按读的顺序。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Letters {
+    pub chars: Vec<(char, f32, f32)>,
+    pub top: f32,
+    pub bottom: f32,
+    /// 这一段在下一行接着写。
+    pub wraps: bool,
+    pub rtl: bool,
 }
 
 impl Mark {
@@ -68,6 +82,14 @@ impl Mark {
                     std::slice::from_mut(op),
                     (f64::from(dx), f64::from(dy)).into(),
                 );
+            }
+            Mark::Text(t) => {
+                for c in &mut t.chars {
+                    c.1 += dx;
+                    c.2 += dx;
+                }
+                t.top += dy;
+                t.bottom += dy;
             }
         }
     }
@@ -131,6 +153,18 @@ impl Sheet {
         }
     }
 
+    /// 页上写了什么。
+    fn text(&self) -> PageText {
+        let mut out = PageText::default();
+        for m in &self.marks {
+            if let Mark::Text(t) = m {
+                let chars = t.chars.iter().copied();
+                out.push_row(t.rtl, t.wraps, (t.top, t.bottom), chars, self.size);
+            }
+        }
+        out
+    }
+
     /// 变成绘图库的一页；字形在这时才取轮廓。
     pub fn finish(self) -> specular_drawpage::Page {
         let mut page =
@@ -156,6 +190,7 @@ pub fn marks_to_ops(marks: Vec<Mark>) -> Vec<Op> {
                 });
             }
             Mark::Op(op) => ops.push(op),
+            Mark::Text(_) => {}
         }
     }
     ops
@@ -306,6 +341,14 @@ pub trait Pages: Send + Sync {
     fn contents(&self) -> Vec<ContentsEntry> {
         Vec::new()
     }
+    /// 页上有没有能选的字。
+    fn has_text(&self) -> bool {
+        false
+    }
+    /// 页上的原文，不用排版就能给的才给：查找时先筛掉没有的页。
+    fn raw(&self, _: u32) -> Option<String> {
+        None
+    }
     /// 这一页自己的名字，写在页码旁边。
     fn name(&self, _: u32) -> Option<String> {
         None
@@ -341,6 +384,7 @@ pub struct PageSession {
     size: (f32, f32),
     info: ImageInfo,
     drawn: OnceLock<Option<Arc<specular_drawpage::Page>>>,
+    text: OnceLock<Arc<PageText>>,
 }
 
 /// 解出来的画面长边多少像素：全屏看够清楚，再放大就重画。
@@ -390,11 +434,16 @@ impl PageSession {
             size,
             info,
             drawn: OnceLock::new(),
+            text: OnceLock::new(),
         }
     }
 
     pub fn shape(&self) -> Shape {
         self.shared.pages.shape()
+    }
+
+    pub fn raw(&self) -> Option<String> {
+        self.shared.pages.raw(self.n)
     }
 
     pub fn table(&self) -> Option<Arc<dyn Table>> {
@@ -409,7 +458,11 @@ impl PageSession {
         if let Some(p) = self.drawn.get() {
             return p.clone().ok_or(DecodeError::Cancelled);
         }
-        let p = Arc::new(self.shared.pages.draw(self.n, cancel)?.finish());
+        let sheet = self.shared.pages.draw(self.n, cancel)?;
+        if self.shared.pages.has_text() {
+            let _ = self.text.set(Arc::new(sheet.text()));
+        }
+        let p = Arc::new(sheet.finish());
         let _ = self.drawn.set(Some(Arc::clone(&p)));
         Ok(p)
     }
@@ -516,6 +569,16 @@ impl Session for PageSession {
     }
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
         (!self.shared.contents.is_empty()).then(|| Arc::clone(&self.shared.contents))
+    }
+    fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        if !self.shared.pages.has_text() {
+            return None;
+        }
+        if let Some(t) = self.text.get() {
+            return Some(Ok(Arc::clone(t)));
+        }
+        let sheet = self.shared.pages.draw(self.n, cancel);
+        Some(sheet.map(|s| Arc::clone(self.text.get_or_init(|| Arc::new(s.text())))))
     }
     fn page_points(&self) -> Option<(f32, f32)> {
         Some(self.size)

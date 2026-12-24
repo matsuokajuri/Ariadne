@@ -18,6 +18,8 @@ p,.p{margin:0;font-size:0;line-height:0;white-space:pre-wrap;overflow-wrap:break
 .nr{display:inline-block;width:0;direction:rtl;white-space:nowrap;text-indent:0}
 .nr>.t{direction:ltr;unicode-bidi:isolate}
 .nar{display:inline-block;transform-origin:0 0;text-indent:0}
+a{color:inherit;text-decoration:none}
+.ov{position:absolute;left:0;top:0;width:100%;height:100%}
 .over{display:inline-grid;justify-items:center;align-items:baseline;text-indent:0}
 .over>span{grid-area:1/1}
 .mt,.mt .t{line-height:1.15}

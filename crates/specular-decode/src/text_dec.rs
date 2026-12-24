@@ -805,6 +805,9 @@ impl Session for TextSession {
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
         self.inner.contents()
     }
+    fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<crate::page_text::PageText>>> {
+        self.inner.page_text(cancel)
+    }
     fn header(&self) -> Option<&HeaderFacts> {
         Some(&self.facts)
     }

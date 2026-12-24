@@ -359,6 +359,7 @@ dependencies = [
 name = "ariadne"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "ariadne-codecs",
  "ariadne-read",
  "bytemuck",
@@ -425,6 +426,7 @@ dependencies = [
  "flate2",
  "fontique 0.11.1",
  "harfrust",
+ "icu_segmenter",
  "memchr",
  "parley 0.11.1",
  "png",
@@ -3709,6 +3711,7 @@ version = "2.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "82d07aafccd67af15d02512a6adf5896fbc5ed00f2e99b471d2efa14016db3db"
 dependencies = [
+ "core_maths",
  "icu_collections",
  "icu_locale_fallback",
  "icu_provider",

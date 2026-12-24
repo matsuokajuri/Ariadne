@@ -1,0 +1,566 @@
+//! 正文：每一页有什么字，选中了哪一段，要找的在哪几处。
+//!
+//! 字由后台从文档里取，露着的几页先取。位置都按页面的几分之几记，缩放、滚动时不用重算。
+
+use std::collections::HashMap;
+use std::ops::Range;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+
+use ariadne_read::words::{self, Area, Needle, PageLink, PageText};
+use slint::{ComponentHandle, ModelRc, VecModel};
+use specular_anim::Waker;
+use specular_core::CancelToken;
+use specular_decode::Session;
+
+use crate::loader;
+use crate::seek::{self, Finding, Spot};
+use crate::slots::sync;
+use crate::strip::Placed;
+use crate::{AppWindow, Doc, Leaf};
+
+/// 手边最多留着多少个字；一个字连同位置是二十个字节。
+const KEEP: usize = 3_000_000;
+/// 按着动不到这么远，还不算在选（逻辑像素）。
+const START: f32 = 4.0;
+
+/// 选中的一段：按下的地方不动，另一头跟着鼠标走。双击选词时，两头都是整个词。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Chosen {
+    fixed: (Spot, Spot),
+    moving: (Spot, Spot),
+}
+
+impl Chosen {
+    fn span(&self) -> (Spot, Spot) {
+        (
+            self.fixed.0.min(self.moving.0),
+            self.fixed.1.max(self.moving.1),
+        )
+    }
+
+    /// 这一页上选中了哪些字；一直选到页尾的，末尾是 `usize::MAX`。
+    fn on(&self, page: u32) -> Option<Range<usize>> {
+        let (a, b) = self.span();
+        if !(a.page..=b.page).contains(&page) {
+            return None;
+        }
+        let from = if page == a.page { a.at } else { 0 };
+        let to = if page == b.page { b.at } else { usize::MAX };
+        (from < to).then_some(from..to)
+    }
+}
+
+/// 每一页的字，前台后台都从这里取。
+pub struct Texts {
+    doc: Arc<dyn Session>,
+    shelf: Mutex<Shelf>,
+}
+
+#[derive(Default)]
+struct Shelf {
+    pages: HashMap<u32, Arc<PageText>>,
+    chars: usize,
+}
+
+impl Texts {
+    fn new(doc: Arc<dyn Session>) -> Texts {
+        Texts {
+            doc,
+            shelf: Mutex::default(),
+        }
+    }
+
+    fn shelf(&self) -> MutexGuard<'_, Shelf> {
+        self.shelf.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// 手边已经有的。
+    pub fn got(&self, n: u32) -> Option<Arc<PageText>> {
+        self.shelf().pages.get(&n).cloned()
+    }
+
+    /// 第 `n` 页的字；没有字的（扫描件）、取不出来的是空的，半路取消的是 `None`。
+    /// `near`：正看着的，一定留下，放不下就扔离它最远的。
+    pub fn read(&self, n: u32, near: bool, cancel: &CancelToken) -> Option<Arc<PageText>> {
+        if let Some(t) = self.got(n) {
+            return Some(t);
+        }
+        let read = || {
+            let s = loader::leaf(&self.doc, n).ok()?;
+            s.page_text(cancel)?.ok()
+        };
+        let t = catch_unwind(AssertUnwindSafe(read)).ok().flatten();
+        if t.is_none() && cancel.is_cancelled() {
+            return None;
+        }
+        let t = t.unwrap_or_default();
+        let mut s = self.shelf();
+        if near {
+            while s.chars + t.chars.len() > KEEP {
+                let Some(far) = s.pages.keys().copied().max_by_key(|k| k.abs_diff(n)) else {
+                    break;
+                };
+                s.chars -= s.pages.remove(&far).map_or(0, |t| t.chars.len());
+            }
+        } else if s.chars + t.chars.len() > KEEP {
+            return Some(t);
+        }
+        if s.pages.insert(n, Arc::clone(&t)).is_none() {
+            s.chars += t.chars.len();
+        }
+        Some(t)
+    }
+
+    /// 这一页上找到的几处，页上有没有字；半路取消的是 `None`。
+    fn seek(&self, n: u32, what: &Needle, cancel: &CancelToken) -> Option<(Vec<Hit>, bool)> {
+        if self.got(n).is_none() {
+            // 不用排版就有原文的（几千页的日志），先看有没有，没有就不排了。
+            let leaf = || loader::leaf(&self.doc, n).ok();
+            let raw = leaf().and_then(|s| ariadne_read::raw(&*s));
+            if let Some(raw) = raw.filter(|t| !what.within(t)) {
+                return (!cancel.is_cancelled()).then(|| (Vec::new(), !raw.trim().is_empty()));
+            }
+        }
+        let t = self.read(n, false, cancel)?;
+        let hit = |range| Hit {
+            areas: words::areas(&t, &range),
+            range,
+        };
+        let hits = words::find(&t, what).into_iter().map(hit).collect();
+        Some((hits, !t.is_empty()))
+    }
+}
+
+/// 找到的一处。
+struct Hit {
+    range: Range<usize>,
+    areas: Vec<Area>,
+}
+
+impl seek::Hit for Hit {
+    fn at(&self) -> usize {
+        self.range.start
+    }
+}
+
+/// 后台交回来的，要前台接着做的事。
+#[derive(Default)]
+pub struct News {
+    /// 要放进剪贴板的字。
+    pub copied: Option<String>,
+    /// 刚找到该停的那一处，去那儿。
+    pub go: Option<(u32, Area)>,
+}
+
+/// 按着鼠标：从哪儿按下的，此刻在哪儿，是不是已经在选了。
+type Hold = (Spot, (f32, f32), (f32, f32), bool);
+
+pub struct Words {
+    pub texts: Arc<Texts>,
+    chosen: Option<Chosen>,
+    hold: Option<Hold>,
+    finding: Option<Finding<Hit>>,
+    copying: CancelToken,
+    /// 后台取齐了的、要复制的字。
+    copied: (mpsc::Sender<String>, mpsc::Receiver<String>),
+    wake: Waker,
+    marks: Rc<VecModel<Leaf>>,
+    found: Rc<VecModel<Leaf>>,
+    now: Rc<VecModel<Leaf>>,
+}
+
+impl Words {
+    pub fn new(ui: &AppWindow, doc: Arc<dyn Session>, wake: Waker) -> Words {
+        let w = Words {
+            texts: Arc::new(Texts::new(doc)),
+            chosen: None,
+            hold: None,
+            finding: None,
+            copying: CancelToken::new(),
+            copied: mpsc::channel(),
+            wake,
+            marks: Rc::default(),
+            found: Rc::default(),
+            now: Rc::default(),
+        };
+        let d = ui.global::<Doc>();
+        d.set_chosen(ModelRc::from(Rc::clone(&w.marks)));
+        d.set_found(ModelRc::from(Rc::clone(&w.found)));
+        d.set_found_now(ModelRc::from(Rc::clone(&w.now)));
+        w
+    }
+
+    // --- 鼠标在哪儿 ---
+
+    /// 鼠标下面是哪一页、在页的几分之几处；不在页上的算最近的那页。
+    fn under(&self, seen: &[Placed], at: (f32, f32)) -> Option<(Placed, (f32, f32))> {
+        let far = |p: &Placed| {
+            let x = (p.x - at.0).max(at.0 - p.x - p.w).max(0.0);
+            let y = (p.y - at.1).max(at.1 - p.y - p.h).max(0.0);
+            x.hypot(y)
+        };
+        let p = *seen.iter().min_by(|a, b| far(a).total_cmp(&far(b)))?;
+        Some((p, ((at.0 - p.x) / p.w, (at.1 - p.y) / p.h)))
+    }
+
+    fn spot(&self, seen: &[Placed], at: (f32, f32)) -> Option<(Spot, Arc<PageText>, bool)> {
+        let (p, f) = self.under(seen, at)?;
+        let t = self.texts.got(p.page)?;
+        let size = (p.w, p.h);
+        let spot = Spot {
+            page: p.page,
+            at: words::caret(&t, f, size),
+        };
+        let over = words::over(&t, f, size);
+        Some((spot, t, over))
+    }
+
+    /// 鼠标在不在字上。
+    pub fn over(&self, seen: &[Placed], at: (f32, f32)) -> bool {
+        self.under(seen, at).is_some_and(|(p, f)| {
+            let t = self.texts.got(p.page);
+            t.is_some_and(|t| words::over(&t, f, (p.w, p.h)))
+        })
+    }
+
+    pub fn link(&self, seen: &[Placed], at: (f32, f32)) -> Option<PageLink> {
+        let (p, f) = self.under(seen, at)?;
+        words::link(&*self.texts.got(p.page)?, f)
+    }
+
+    // --- 重新排过以后接着看 ---
+
+    /// 窗口里最上面那一行开头的几个字。
+    pub fn first(&self, seen: &[Placed]) -> Option<String> {
+        const ENOUGH: usize = 16;
+        seen.iter().find_map(|p| {
+            let t = self.texts.got(p.page)?;
+            let top = -p.y / p.h;
+            let l = t.lines.iter().find(|l| l.area[1] >= top - 0.002)?;
+            // 一行不够就接着下一行；不出这一段。
+            let mut to = l.chars.start;
+            let end = words::paragraph(&t, to).end;
+            to = (to + ENOUGH).min(end);
+            Some(words::copy(&t, &(l.chars.start..to)))
+        })
+    }
+
+    /// 从第 `near` 页往两边找这几个字，返回在哪一页、多高的地方。
+    pub fn locate(&self, text: &str, near: u32, pages: u32) -> Option<(u32, f32)> {
+        let needle = Needle::new(text)?;
+        let cancel = CancelToken::new();
+        let look = |n: u32| {
+            let (hits, _) = self.texts.seek(n, &needle, &cancel)?;
+            Some((n, hits.first()?.areas.first()?[1]))
+        };
+        look(near).or_else(|| {
+            (1..pages / 10 + 20).find_map(|d| {
+                let after = near.checked_add(d).filter(|n| *n < pages);
+                let before = near.checked_sub(d);
+                [after, before].into_iter().flatten().find_map(look)
+            })
+        })
+    }
+
+    // --- 选字 ---
+
+    /// 按下了。落在字上才是要选字；`more` 是接着原来的选。返回接不接手。
+    pub fn press(&mut self, seen: &[Placed], at: (f32, f32), more: bool) -> bool {
+        self.hold = None;
+        let Some((spot, _, over)) = self.spot(seen, at) else {
+            return false;
+        };
+        if let Some(c) = self.chosen.as_mut().filter(|_| more) {
+            c.moving = (spot, spot);
+            self.hold = Some((c.fixed.0, at, at, true));
+            return true;
+        }
+        if over {
+            self.hold = Some((spot, at, at, false));
+        }
+        over
+    }
+
+    pub fn holding(&self) -> bool {
+        self.hold.is_some()
+    }
+
+    /// 正在选，鼠标出了窗口的上边（负的）或下边多远。
+    pub fn beyond(&self, h: f32) -> f32 {
+        match self.hold {
+            Some((_, _, now, true)) => now.1.min(0.0) + (now.1 - h).max(0.0),
+            _ => 0.0,
+        }
+    }
+
+    /// 鼠标又动了这么多。
+    pub fn drag(&mut self, seen: &[Placed], dx: f32, dy: f32) {
+        if let Some((_, from, now, on)) = &mut self.hold {
+            *now = (now.0 + dx, now.1 + dy);
+            if !*on && (now.0 - from.0).hypot(now.1 - from.1) >= START {
+                *on = true;
+                self.chosen = None;
+            }
+        }
+        self.extend(seen);
+    }
+
+    /// 选到鼠标那儿；纸在底下滚过去时也跟着变。
+    pub fn extend(&mut self, seen: &[Placed]) {
+        let Some((from, _, now, true)) = self.hold else {
+            return;
+        };
+        let Some((to, ..)) = self.spot(seen, now) else {
+            return;
+        };
+        let fixed = match self.chosen {
+            Some(c) if c.fixed.0 == from => c.fixed,
+            _ => (from, from),
+        };
+        self.chosen = Some(Chosen {
+            fixed,
+            moving: (to, to),
+        });
+    }
+
+    pub fn release(&mut self) {
+        self.hold = None;
+    }
+
+    /// 选一个词；`all` 是整段。没点在字上返回 `false`。
+    pub fn pick(&mut self, seen: &[Placed], at: (f32, f32), all: bool) -> bool {
+        let Some((p, f)) = self.under(seen, at) else {
+            return false;
+        };
+        let Some(t) = self.texts.got(p.page) else {
+            return false;
+        };
+        let Some(i) = words::letter(&t, f, (p.w, p.h)) else {
+            return false;
+        };
+        let r = if all {
+            words::paragraph(&t, i)
+        } else {
+            words::word(&t, i)
+        };
+        self.choose(p.page, r);
+        true
+    }
+
+    fn choose(&mut self, page: u32, r: Range<usize>) {
+        let spot = |at| Spot { page, at };
+        let whole = (spot(r.start), spot(r.end));
+        self.chosen = Some(Chosen {
+            fixed: whole,
+            moving: whole,
+        });
+    }
+
+    pub fn choose_all(&mut self, pages: u32) {
+        let spot = |page, at| Spot { page, at };
+        let whole = (spot(0, 0), spot(pages.saturating_sub(1), usize::MAX));
+        self.chosen = Some(Chosen {
+            fixed: whole,
+            moving: whole,
+        });
+    }
+
+    /// 真的选了东西没有。
+    pub fn any(&self) -> bool {
+        self.chosen.is_some_and(|c| c.span().0 < c.span().1)
+    }
+
+    /// 选中的字，只看手边有的几页。
+    pub fn picked(&self) -> Option<String> {
+        let c = self.chosen.filter(|_| self.any())?;
+        let (a, b) = c.span();
+        let one = a.page == b.page;
+        let t = self.texts.got(a.page).filter(|_| one)?;
+        Some(words::copy(&t, &c.on(a.page)?)).filter(|s| !s.trim().is_empty())
+    }
+
+    /// 不选了；返回原来有没有选着。
+    pub fn drop(&mut self) -> bool {
+        let had = self.any();
+        self.chosen = None;
+        had
+    }
+
+    /// 选中的字，或者正停着的那一处找到的字，取齐了交回来。
+    pub fn copy(&mut self) -> bool {
+        let now = self.finding.as_ref().and_then(|f| {
+            let (page, h) = f.stop()?;
+            let r = &h.range;
+            let spot = |at| Spot { page, at };
+            let whole = (spot(r.start), spot(r.end));
+            Some(Chosen {
+                fixed: whole,
+                moving: whole,
+            })
+        });
+        let Some(c) = self.chosen.filter(|_| self.any()).or(now) else {
+            return false;
+        };
+        self.copying.cancel();
+        self.copying = CancelToken::new();
+        let (texts, tx) = (Arc::clone(&self.texts), self.copied.0.clone());
+        let (cancel, wake) = (self.copying.clone(), Arc::clone(&self.wake));
+        specular_thread::spawn("ariadne-copy", move || {
+            let (a, b) = c.span();
+            let mut out = String::new();
+            for page in a.page..=b.page {
+                let Some(t) = texts.read(page, false, &cancel) else {
+                    return;
+                };
+                let Some(r) = c.on(page) else { continue };
+                if !out.is_empty() && !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                out.push_str(&words::copy(&t, &r));
+            }
+            let _ = tx.send(out);
+            wake();
+        });
+        true
+    }
+
+    // --- 查找 ---
+
+    /// 换了要找的字。从停着的那一处（没有就从 `page` 页）往后找，找着找着还停在原处。
+    pub fn find(&mut self, text: &str, page: u32, pages: u32) {
+        if self.finding.as_ref().is_some_and(|f| f.text == text) {
+            return;
+        }
+        let from = match self.finding.take() {
+            Some(f) => f.resume(),
+            None => match self.chosen.filter(|_| self.any()) {
+                Some(c) => c.span().0,
+                None => Spot { page, at: 0 },
+            },
+        };
+        self.chosen = None;
+        let texts = Arc::clone(&self.texts);
+        let seek = move |page, what: &Needle, cancel: &CancelToken| texts.seek(page, what, cancel);
+        self.finding = Finding::start(text, from, pages, &self.wake, seek);
+    }
+
+    /// 不找了；停着的那一处留作选中的。
+    pub fn stop_finding(&mut self) {
+        let Some(f) = self.finding.take() else { return };
+        if let Some((page, h)) = f.stop() {
+            self.choose(page, h.range.clone());
+        }
+    }
+
+    /// 下一处、上一处在哪儿，是不是绕过了头。
+    pub fn step(&mut self, forward: bool) -> Option<(u32, Area, bool)> {
+        let round = self.finding.as_mut()?.step(forward)?;
+        let (page, area) = self.stop()?;
+        Some((page, area, round))
+    }
+
+    /// 停着的那一处。
+    fn stop(&self) -> Option<(u32, Area)> {
+        let f = self.finding.as_ref()?;
+        let (page, h) = f.stop()?;
+        Some((page, *h.areas.first()?))
+    }
+
+    /// 查找框里的那行小字，找着了没有。
+    pub fn said(&self) -> (String, bool) {
+        self.finding
+            .as_ref()
+            .map_or_else(Default::default, |f| (f.said(), f.now().is_some()))
+    }
+
+    /// 收下后台交回来的。
+    pub fn take(&mut self) -> News {
+        let stop = self.finding.as_mut().is_some_and(Finding::take);
+        News {
+            copied: self.copied.1.try_iter().last(),
+            go: self.stop().filter(|_| stop),
+        }
+    }
+
+    // --- 画出来 ---
+
+    /// 选中的和找到的在窗口里是哪几块。
+    pub fn show(&self, seen: &[Placed]) {
+        let place = |p: &Placed, a: &Area| Leaf {
+            x: p.x + a[0] * p.w,
+            y: p.y + a[1] * p.h,
+            w: (a[2] - a[0]) * p.w,
+            h: (a[3] - a[1]) * p.h,
+            shown: true,
+        };
+        let (mut marks, mut found, mut now) = (Vec::new(), Vec::new(), Vec::new());
+        for p in seen {
+            if let Some(r) = self.chosen.and_then(|c| c.on(p.page))
+                && let Some(t) = self.texts.got(p.page)
+            {
+                marks.extend(words::areas(&t, &r).iter().map(|a| place(p, a)));
+            }
+            let Some(f) = &self.finding else { continue };
+            for (i, h) in f.on(p.page).iter().enumerate() {
+                let to = if f.now() == Some((p.page, i)) {
+                    &mut now
+                } else {
+                    &mut found
+                };
+                to.extend(h.areas.iter().map(|a| place(p, a)));
+            }
+        }
+        sync(&self.marks, marks);
+        sync(&self.found, found);
+        sync(&self.now, now);
+    }
+
+    #[cfg(feature = "script")]
+    pub fn busy(&self) -> bool {
+        self.finding.as_ref().is_some_and(Finding::busy)
+    }
+
+    #[cfg(feature = "script")]
+    pub fn describe(&self) -> String {
+        use slint::Model;
+        let (a, b) = self.chosen.map_or((None, None), |c| {
+            let (a, b) = c.span();
+            (Some((a.page, a.at)), Some((b.page, b.at)))
+        });
+        format!(
+            "选 {a:?}–{b:?} {} 块 | 找到 {} 块 停在 {:?} {}",
+            self.marks.row_count(),
+            self.found.row_count(),
+            self.finding.as_ref().and_then(Finding::now),
+            self.said().0,
+        )
+    }
+}
+
+impl Drop for Words {
+    fn drop(&mut self) {
+        self.copying.cancel();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_choice_runs_over_pages_both_ways() {
+        let spot = |page, at| Spot { page, at };
+        let back = Chosen {
+            fixed: (spot(3, 5), spot(3, 9)),
+            moving: (spot(1, 7), spot(1, 7)),
+        };
+        assert_eq!(back.span(), (spot(1, 7), spot(3, 9)));
+        assert_eq!(back.on(0), None);
+        assert_eq!(back.on(1), Some(7..usize::MAX));
+        assert_eq!(back.on(2), Some(0..usize::MAX));
+        assert_eq!(back.on(3), Some(0..9));
+        assert_eq!(back.on(4), None);
+    }
+}

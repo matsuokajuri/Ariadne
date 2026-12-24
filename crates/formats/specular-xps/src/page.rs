@@ -369,6 +369,11 @@ impl<'d> Parser<'d> {
             clip,
             opacity: opacity(n),
             mask,
+            link: n
+                .attribute("FixedPage.NavigateUri")
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(Arc::from),
         }
     }
 
@@ -644,6 +649,7 @@ impl<'d> Parser<'d> {
         let sim = n.attribute("StyleSimulations").unwrap_or("None");
         let bold = sim.contains("Bold");
         let italic = sim.contains("Italic");
+        let mut said = Vec::new();
         let glyphs = layout(
             &font,
             em,
@@ -652,6 +658,7 @@ impl<'d> Parser<'d> {
             n.attribute("Indices").unwrap_or(""),
             rtl,
             sideways,
+            &mut said,
         );
         self.add_text(text, origin.y, em);
         let common = self.common(n, "Glyphs", depth);
@@ -665,6 +672,7 @@ impl<'d> Parser<'d> {
             bold,
             italic,
             sideways,
+            said,
         })
     }
 
@@ -720,6 +728,7 @@ fn entry(s: &str) -> Entry {
 
 /// Lays out a Glyphs element: glyph ids and origins from `Indices`, falling back to the
 /// font's character map and advances for whatever it leaves out.
+#[allow(clippy::too_many_arguments)]
 pub fn layout(
     font: &Font,
     em: f64,
@@ -728,6 +737,7 @@ pub fn layout(
     indices: &str,
     rtl: bool,
     sideways: bool,
+    said: &mut Vec<Said>,
 ) -> Vec<Placed> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let Some(face) = font.face() else {
@@ -754,6 +764,8 @@ pub fn layout(
     };
     let mut out = Vec::new();
     let mut pen = origin.x;
+    // Where the pen was at the start of the cluster.
+    let mut before = pen;
     let mut ci = 0usize;
     // Glyphs left in the current cluster, and the units it covers.
     let mut cluster_left = 0usize;
@@ -810,6 +822,15 @@ pub fn layout(
         }
         cluster_left -= 1;
         if cluster_left == 0 {
+            let end = (ci + cluster_units).min(units.len());
+            if let Some(u) = units.get(ci..end).filter(|u| !u.is_empty()) {
+                said.push(Said {
+                    text: String::from_utf16_lossy(u).into(),
+                    from: Point::new(before, origin.y),
+                    to: Point::new(pen, origin.y),
+                });
+            }
+            before = pen;
             ci += cluster_units;
         }
         if k > entries.len() && ci >= units.len() {
@@ -848,22 +869,23 @@ mod tests {
     fn glyph_layout() {
         let f = Font::new(specular_theme::fonts::INTER.to_vec(), 0).unwrap();
         let o = Point::new(10.0, 20.0);
+        let mut said = Vec::new();
         // Explicit advances, then defaults for the rest of the string.
-        let g = layout(&f, 100.0, o, "AB C", ";,50;", false, false);
+        let g = layout(&f, 100.0, o, "AB C", ";,50;", false, false, &mut said);
         assert_eq!(g.len(), 4);
         assert_eq!(g[0].at, o);
         assert!(g[1].at.x > 10.0);
         assert_eq!(g[2].at.x, g[1].at.x + 50.0);
         assert!(g.iter().all(|p| p.at.y == 20.0));
         // A ligature cluster: two characters, one glyph.
-        let g = layout(&f, 10.0, o, "fi", "(2:1)5", false, false);
+        let g = layout(&f, 10.0, o, "fi", "(2:1)5", false, false, &mut said);
         assert_eq!(g.len(), 1);
         assert_eq!(g[0].gid, 5);
         // Right to left runs leftwards.
-        let g = layout(&f, 10.0, o, "AB", "", true, false);
+        let g = layout(&f, 10.0, o, "AB", "", true, false, &mut said);
         assert!(g[0].at.x < 10.0 && g[1].at.x < g[0].at.x);
         // Indices without text.
-        let g = layout(&f, 10.0, o, "", "3;4;5", false, false);
+        let g = layout(&f, 10.0, o, "", "3;4;5", false, false, &mut said);
         assert_eq!(g.iter().map(|p| p.gid).collect::<Vec<_>>(), vec![3, 4, 5]);
     }
 

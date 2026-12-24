@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use super::Made;
 use super::draw::{self, Color, ColorMap, EMU, Kit, Look, Theme, r2};
 use super::numbers;
 use super::shapes::{self, Host, TextSetup};
 use super::xml::{El, Package, Rels, escape, number, truth};
+use super::{Made, link};
 
 struct Style {
     kind: String,
@@ -66,6 +66,8 @@ struct Flow {
 
 struct Field {
     code: String,
+    /// 点一下去哪。
+    link: Option<String>,
     shown: bool,
     hide: bool,
 }
@@ -89,6 +91,10 @@ struct Word {
     open: bool,
     add_space: bool,
     fields: Vec<Field>,
+    /// 一层层套着的超链接指着哪。
+    links: Vec<Option<String>>,
+    /// 写在段落外面的书签，归下一段。
+    marks: Vec<String>,
     foot: Vec<String>,
     notes: [HashMap<String, El>; 2],
     /// 脚注、尾注各用了哪些，按出现的先后。
@@ -540,9 +546,11 @@ impl Word {
         }
         self.depth += 1;
         let fields = std::mem::take(&mut self.fields);
+        let links = std::mem::take(&mut self.links);
         let mut flow = Flow::default();
         self.blocks(parent, &mut flow, place, look, kit, &mut |_, _, _| {});
         self.fields = fields;
+        self.links = links;
         self.depth -= 1;
         // 单元格里最后一段的段后也占地方。
         if place.in_table && self.cell_gap && flow.after > 0.0 {
@@ -619,6 +627,7 @@ impl Word {
                     place.width.max(60.0),
                     40.0,
                 )),
+                "bookmarkStart" => self.marks.extend(k.at("name").map(link::name)),
                 "sectPr" => {
                     self.lead_out(flow);
                     section(self, flow, k);
@@ -980,6 +989,7 @@ impl Word {
             }
         }
         let mut open = format!(r#"<div class="{class}" data-l="{height}""#);
+        let marks = link::marks(&link::bookmarks(p, &mut self.marks));
         // 制表位，靠前的来源可以取消靠后的。
         let mut stops: Vec<(f64, String, String)> = Vec::new();
         for t in props
@@ -1042,7 +1052,15 @@ impl Word {
             );
         }
         let count = parts.len();
+        // 书签多半在字上：段落被分页符断开的，算最后有字的那一截。
+        let full = |p: &String| !p.rsplit('\u{1}').next().unwrap_or("").is_empty();
+        let main = parts.iter().rposition(full).unwrap_or(0);
         for (i, part) in parts.into_iter().enumerate() {
+            let open = if i == main {
+                format!("{open}{marks}")
+            } else {
+                open.clone()
+            };
             let tail = i + 1 == count;
             let bare = part.len() == if i == 0 { lead } else { 0 };
             // 分页符后面什么都没有，就不在下一页留一个空行。
@@ -1199,6 +1217,12 @@ impl Word {
         (html, plain)
     }
 
+    /// 正在写的字、图指着哪：最里面的一层说了算。
+    fn link(&self) -> Option<&str> {
+        let f = self.fields.iter().rev().find_map(|f| f.link.as_deref());
+        f.or_else(|| self.links.iter().rev().find_map(|l| l.as_deref()))
+    }
+
     fn visible(&self) -> bool {
         self.fields.iter().all(|f| f.shown && !f.hide)
     }
@@ -1216,6 +1240,7 @@ impl Word {
             return;
         };
         let code = f.code.trim().to_owned();
+        f.link = link::field(&code);
         let name = code.split([' ', '\\']).next().unwrap_or("").to_uppercase();
         match name.as_str() {
             "PAGE" | "NUMPAGES" | "SECTIONPAGES" => {
@@ -1277,7 +1302,16 @@ impl Word {
         for k in &parent.kids {
             match &*k.name {
                 "r" => self.one_run(k, base, place, look, kit, parts),
-                "hyperlink" | "ins" | "moveTo" | "smartTag" | "customXml" | "dir" | "bdo" => {
+                "hyperlink" => {
+                    let to = match k.at("r:id").and_then(|id| look.rels.link(id)) {
+                        Some(to) => link::join(&to, k.at("anchor")),
+                        None => link::join(k.at("href").unwrap_or(""), k.at("anchor")),
+                    };
+                    self.links.push(to);
+                    self.runs(k, base, place, look, kit, parts);
+                    self.links.pop();
+                }
+                "ins" | "moveTo" | "smartTag" | "customXml" | "dir" | "bdo" => {
                     self.runs(k, base, place, look, kit, parts)
                 }
                 "sdt" => {
@@ -1289,6 +1323,7 @@ impl Word {
                     let run = self.run(k.find("rPr"), base);
                     self.fields.push(Field {
                         code: k.at("instr").unwrap_or("").to_owned(),
+                        link: None,
                         shown: true,
                         hide: false,
                     });
@@ -1336,6 +1371,7 @@ impl Word {
                     match k.at("fldCharType") {
                         Some("begin") => self.fields.push(Field {
                             code: String::new(),
+                            link: None,
                             shown: false,
                             hide: false,
                         }),
@@ -1471,6 +1507,9 @@ impl Word {
                     1,
                 );
             }
+            if let Some(to) = self.link() {
+                s = link::tie(&s, to);
+            }
             push(parts, &s);
         }
     }
@@ -1513,13 +1552,20 @@ impl Word {
             .kids
             .iter()
             .any(|k| matches!(&*k.name, "chart" | "relIds"));
-        let inner = if own {
+        let to = d
+            .kid("docPr")
+            .and_then(|p| link::click(p.kid("hlinkClick")?, look.rels))
+            .or_else(|| self.link().map(str::to_owned));
+        let mut inner = if own {
             shapes::graphic(data, w, h, look, kit, self)
         } else if let Some(c) = data.kid("wpc") {
             shapes::tree(c, None, look, kit, self)
         } else {
             shapes::tree(data, None, look, kit, self)
         };
+        if let Some(to) = to {
+            inner.push_str(&link::cover(&to));
+        }
         self.size = None;
         let style = format!("width:{}pt;height:{}pt", r2(w), r2(h));
         if d.is("inline") {
@@ -2787,6 +2833,8 @@ pub fn convert(pkg: Package) -> Option<Made> {
             .and_then(|c| c.on("adjustLineHeightInTable"))
             .unwrap_or(false),
         fields: Vec::new(),
+        links: Vec::new(),
+        marks: Vec::new(),
         foot: Vec::new(),
         notes: [
             notes(part("footnotes").as_ref(), "footnote"),

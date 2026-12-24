@@ -1,0 +1,178 @@
+thread 'optimize module bam2czcv1hlxpmrxmcv2usru3' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\bam2czcv1hlxpmrxmcv2usru3.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+
+
+rustc version: 1.98.0-nightly (485ec3fbc 2026-06-10)
+platform: x86_64-pc-windows-msvcthread 'optimize module 3msxqepklp171tpy7j0xcmmrt' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\3msxqepklp171tpy7j0xcmmrt.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+thread 'optimize module 823s1wfx8farha118mlayeeni' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\823s1wfx8farha118mlayeeni.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+thread 'optimize module 0a4rtftevi3zd2dbq2s6ynh1g' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\0a4rtftevi3zd2dbq2s6ynh1g.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+thread 'optimize module 1qxy9bazh8ejtk1d2whsb903x' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\1qxy9bazh8ejtk1d2whsb903x.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+thread 'optimize module 6dqmgtqz31rk4ckxo7bn4uqu2' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:849:21:
+Error writing pre-lto-bitcode file `\\?\C:\Users\Matsu\AppData\Local\Temp\claude\s\837996957169\scratchpad\tt\debug\incremental\specular_decode-0m76whjzlznt3\s-hpdn88bf5r-1a0s1np-working\6dqmgtqz31rk4ckxo7bn4uqu2.pre-lto.bc`: ディスクに十分な空き領域がありません。 (os error 112)
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\mod.rs:66
+   2:     0x7fff209d459e - std::backtrace::Backtrace::create
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:331
+   3:     0x7fff209d44da - std::backtrace::Backtrace::force_capture
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\backtrace.rs:312
+   4:     0x7fff2227f8c5 - core[76bd37b6b20ab70a]::slice::sort::unstable::heapsort::heapsort::<((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize), <((rustc_lint_defs[3b095f54fb07923e]::Level, &str), usize) as core[76bd37b6b20ab70a]::cmp::PartialOrd>::lt>
+   5:     0x7fff209e7f14 - std::panicking::panic_with_hook
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:822
+   6:     0x7fff209cd99e - std::panicking::panic_handler::closure$0
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:687
+   7:     0x7fff209caeef - std::sys::backtrace::__rust_end_short_backtrace<std::panicking::panic_handler::closure_env$0,never$>
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\backtrace.rs:182
+   8:     0x7fff209ce56e - std::panicking::panic_handler
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\panicking.rs:678
+   9:     0x7fff24fa7f1d - core::panicking::panic_fmt
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\core\src\panicking.rs:80
+  10:     0x7fff1dd41c62 - std[6394fe07ccac2846]::sys::backtrace::__rust_begin_short_backtrace::<rustc_codegen_ssa[154bd473e7465fae]::back::write::spawn_work<rustc_codegen_llvm[ae0fbc31a487be85]::LlvmCodegenBackend>::{closure#0}, ()>
+  11:     0x7fff1dd4f559 - RINvNtNtNtNtCsac2Pk9UQ1Ek_4core5slice4sort6stable9quicksort9quicksortTNtNtCsdNu4Tu9qNPx_5alloc6string6StringB16_ENCINvMNtB1a_5sliceSB15_7sort_byNCINvXs1o_NtNtNtB1a_11collections5btree3mapINtB2s_8BTreeMapB16_B16_EINtNtNtNtBa_4iter6traits7collect12FromIterat
+  12:     0x7fff209f1d12 - std::sys::thread::windows::impl$0::new::thread_start
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\sys\thread\windows.rs:58
+  13:     0x7ff8d4efdda7 - BaseThreadInitThunk
+  14:     0x7ff8d58f9c6c - RtlUserThreadStart
+thread 'coordinator' panicked at /rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:1689:29:
+/rustc-dev/485ec3fbcc12fa14ef6596dabb125ad710499c9e/compiler\rustc_codegen_ssa\src\back\write.rs:1689:29: worker thread panicked
+stack backtrace:
+   0:     0x7fff209d459e - std::backtrace_rs::backtrace::win64::trace
+                               at /rustc/485ec3fbcc12fa14ef6596dabb125ad710499c9e/library\std\src\..\..\backtrace\src\backtrace\win64.rs:85
+   1:     0x7fff209d459e - std::backtrace_rs::backtrace::trace_unsynchronized
+                               at thread 'thread 'thread 'thread 'thread '

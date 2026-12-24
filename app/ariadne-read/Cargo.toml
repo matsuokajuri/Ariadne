@@ -34,6 +34,8 @@ specular-cad = { path = "../../crates/formats/specular-cad" }
 specular-drawpage = { path = "../../crates/formats/specular-drawpage" }
 # 和电子书用的是同一套排字库。
 parley = "0.11"
+# 双击选一个词：中文、日文按词典分。排字库已经带着它。
+icu_segmenter = "2.3"
 fontique = "0.11"
 skrifa = "0.44"
 harfrust = "0.12"

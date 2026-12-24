@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 pub use kurbo;
 pub use kurbo::{Affine, BezPath, Cap, Join, Point, Rect, Shape, Stroke};
+pub use specular_vector::Letter;
 pub use text::{HAlign, Paragraph, Run, TextBlock, VAlign, face};
 
 /// The largest side of a single render (vello_cpu's pixmaps are `u16` wide).
@@ -291,6 +292,23 @@ pub fn render(
             RenderError::Failed("out of memory".into())
         }
     })
+}
+
+/// The letters of `page` where they are drawn, in drawing order.
+pub fn letters(page: &Page) -> Vec<Letter> {
+    let mut out = Vec::new();
+    for op in &page.ops {
+        if let Op::Text(t) = op
+            && !t.is_empty()
+        {
+            out.extend(
+                text::layout(t).0.iter().map(|g| {
+                    Letter::new(g.c, t.transform, Point::new(g.x, g.y), g.advance, -g.size)
+                }),
+            );
+        }
+    }
+    out
 }
 
 /// The bounding box of a page's drawn content (fills, strokes widened, images, text boxes),

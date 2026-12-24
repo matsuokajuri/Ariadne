@@ -9,6 +9,7 @@ use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Props, Rec, Shape};
 use super::{NS, Parts, hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
+use crate::office::link;
 use crate::office::xml::{Package, escape};
 
 /// 一个坐标单位（1/576 英寸）是多少 EMU。
@@ -226,14 +227,25 @@ struct Text {
     text: Vec<u16>,
     style: Vec<u8>,
     stars: Vec<(usize, Star)>,
-    links: Vec<(usize, usize)>,
+    /// 从第几个字到第几个字，点一下去哪。
+    links: Vec<(usize, usize, Aim)>,
     ruler: Vec<u8>,
     /// 2000 版加的：自动编号。
     more: Vec<u8>,
 }
 
+/// 点一下去哪：第几号链接，或者往前、往后翻。
+type Aim = (u32, u8);
+
+/// 0x0FF2：点一下（不是指着）做什么。
+fn aim(r: &Rec<'_>) -> Option<Aim> {
+    let a = r.kid(0x0FF3).filter(|_| r.kind == 0x0FF2 && r.inst == 0)?;
+    Some((u32_at(a.data, 4)?, u8_at(a.data, 10)?))
+}
+
 fn texts(list: &[Rec<'_>]) -> Vec<Text> {
     let mut out: Vec<Text> = Vec::new();
+    let mut to = Aim::default();
     for r in list {
         if r.kind == 0x0F9F {
             out.push(Text {
@@ -259,7 +271,11 @@ fn texts(list: &[Rec<'_>]) -> Vec<Text> {
             0x0FF7 | 0x0FF8 | 0x1015 => t.stars.push((at, Star::Date)),
             0x0FF9 => t.stars.push((at, Star::Header)),
             0x0FFA => t.stars.push((at, Star::Footer)),
-            0x0FDF => t.links.push((at, u32_at(r.data, 4).unwrap_or(0) as usize)),
+            0x0FF2 => to = aim(r).unwrap_or_default(),
+            0x0FDF => {
+                let end = u32_at(r.data, 4).unwrap_or(0) as usize;
+                t.links.push((at, end, std::mem::take(&mut to)));
+            }
             _ => {}
         }
     }
@@ -451,6 +467,8 @@ struct Show<'a> {
     masters: HashMap<u32, Master<'a>>,
     /// 正文里的自动编号，按张和文字种类查。
     numbered: HashMap<(u32, u32), &'a [u8]>,
+    /// 每号链接指着哪。
+    urls: HashMap<u32, String>,
     // 下面是正在写的这一张的。
     scheme: Scheme,
     lead: Vec<u32>,
@@ -551,6 +569,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         defaults: Props::default(),
         masters: HashMap::new(),
         numbered: HashMap::new(),
+        urls: HashMap::new(),
         scheme: PLAIN,
         lead: Vec::new(),
         texts: Vec::new(),
@@ -672,6 +691,21 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
     }
     if slides.is_empty() {
         return Err(broken());
+    }
+
+    for x in doc.kid(0x0409).iter().flat_map(|l| l.all(0x0FD7)) {
+        let say = |i: u16| x.all(0x0FBA).find(|r| r.inst == i).map(|r| wide(r.data));
+        let at = say(3).unwrap_or_default();
+        // “编号,第几张,标题”指着自己的一张。
+        let own = at.split(',').next().and_then(|n| n.trim().parse().ok());
+        let page = own.and_then(|n: u32| slides.iter().position(|s| s.id == n));
+        let to = match page {
+            Some(n) => Some(format!("#ppt/slides/slide{}.xml", n + 1)),
+            None => link::join(&say(1).or(say(0)).unwrap_or_default(), Some(&at)),
+        };
+        if let (Some(n), Some(to)) = (x.kid(0x0FD3).and_then(|a| u32_at(a.data, 0)), to) {
+            d.urls.insert(n, to);
+        }
     }
 
     d.parts.link("", "officeDocument", SHOW);
@@ -1254,6 +1288,18 @@ impl<'a> Show<'a> {
     }
 
     /// `rPr` 标签名后面的部分，一直到内容结束。
+    fn click(&self, (id, jump): Aim) -> String {
+        let to = match jump {
+            1 => Some("+1"),
+            2 => Some("-1"),
+            3 => Some("first"),
+            4 => Some("last"),
+            _ => self.urls.get(&id).map(String::as_str),
+        };
+        to.map(|t| format!("<hlinkClick href=\"{}\"/>", escape(t)))
+            .unwrap_or_default()
+    }
+
     fn props(&self, r: &Run, link: bool) -> String {
         let on = |bit: u16| r.flags.0 & bit != 0;
         let mut s = format!(" sz=\"{}\"", u32::from(r.size.unwrap_or(18)) * 100);
@@ -1314,7 +1360,10 @@ impl<'a> Show<'a> {
     }
 
     fn run(&self, t: &Text, from: usize, to: usize, r: &Run, out: &mut String) {
-        let linked = |i: usize| t.links.iter().any(|l| (l.0..l.1).contains(&i));
+        let linked = |i: usize| {
+            let l = t.links.iter().find(|l| (l.0..l.1).contains(&i));
+            l.map(|l| l.2)
+        };
         let star = |i: usize| t.stars.iter().find(|s| s.0 == i).map(|s| s.1);
         let mut at = from;
         while at < to {
@@ -1339,8 +1388,9 @@ impl<'a> Show<'a> {
             words.push_str(&String::from_utf16_lossy(&held));
             if !words.is_empty() {
                 out.push_str(&format!(
-                    "<r><rPr{}</rPr><t>{}</t></r>",
-                    self.props(r, link),
+                    "<r><rPr{}{}</rPr><t>{}</t></r>",
+                    self.props(r, link.is_some()),
+                    link.map(|l| self.click(l)).unwrap_or_default(),
                     escape(&words)
                 ));
             }
@@ -1431,10 +1481,15 @@ impl Host for Show<'_> {
     }
 
     fn mark(&self, s: &Shape<'_>) -> String {
+        let to = escher::records(s.data.unwrap_or(&[]))
+            .iter()
+            .find_map(aim)
+            .map(|a| self.click(a))
+            .unwrap_or_default();
         if matches!(holder(s), 0x0D | 0x0F | 0x11) {
-            "<ph type=\"title\"/>".into()
+            format!("<ph type=\"title\"/>{to}")
         } else {
-            String::new()
+            to
         }
     }
 }

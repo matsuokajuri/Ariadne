@@ -5,12 +5,12 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use fontique::{Collection, CollectionOptions, FallbackKey, GenericFamily, Script};
 use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, IndentOptions,
-    InlineBox, InlineBoxKind, LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem,
-    StyleProperty,
+    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, FontStyle, FontWeight,
+    IndentOptions, InlineBox, InlineBoxKind, LayoutContext, LineHeight, OverflowWrap,
+    PositionedLayoutItem, StyleProperty,
 };
 
-use crate::page::{BLACK, Glyphs, Mark, Rgba};
+use crate::page::{BLACK, Glyphs, Letters, Mark, Rgba};
 
 /// 正文默认的西文、中文和等宽字体，前面的没装就用后面的。
 pub const SANS: &str = "\"Segoe UI\", sans-serif";
@@ -310,6 +310,8 @@ pub struct Setting<'a> {
     pub align: Align,
     /// 旁边有图时，按行的位置（顶边、高度）给宽度。
     pub room: Option<Room<'a>>,
+    /// 留下每行写的是什么、每个字在哪（[`Mark::Text`]）。
+    pub letters: bool,
 }
 
 impl Default for Setting<'_> {
@@ -319,6 +321,7 @@ impl Default for Setting<'_> {
             first: 0.0,
             align: Align::Left,
             room: None,
+            letters: false,
         }
     }
 }
@@ -432,6 +435,9 @@ impl Type {
             .map(|(i, line)| {
                 let dx = offsets.get(i).copied().unwrap_or(0.0);
                 let mut l = take(&line);
+                if set.letters {
+                    l.marks.push(Mark::Text(letters(&line, text)));
+                }
                 if dx != 0.0 {
                     l.marks.iter_mut().for_each(|m| m.shift(dx, 0.0));
                     l.slots.iter_mut().for_each(|s| s.1 += dx);
@@ -460,6 +466,49 @@ impl Type {
                 range: 0..0,
                 east: false,
             })
+    }
+}
+
+/// 一行里每个字在哪，原点和 [`take`] 的一样。
+fn letters(line: &parley::Line<'_, Ink>, text: &str) -> Letters {
+    // 一簇一簇从左到右量，再按文字的顺序排。
+    let mut all = Vec::new();
+    let mut last = None;
+    for item in line.items() {
+        let PositionedLayoutItem::GlyphRun(g) = item else {
+            continue;
+        };
+        // 一段里有几种样子的，会来几次，头一次是最左边的。
+        let run = g.run();
+        if last.replace(run.index()) == Some(run.index()) {
+            continue;
+        }
+        let mut x = g.offset();
+        for c in run.visual_clusters() {
+            let end = x + c.advance();
+            all.push((c.text_range(), x, end, c.is_rtl()));
+            x = end;
+        }
+    }
+    let rtl = all.iter().filter(|c| c.3).count() * 2 > all.len();
+    all.sort_by_key(|c| c.0.start);
+    let m = line.metrics();
+    Letters {
+        chars: all
+            .into_iter()
+            .flat_map(|(r, a, b, _)| {
+                let s = text.get(r).unwrap_or_default();
+                s.chars().map(move |c| (c, a, b))
+            })
+            .filter(|c| !c.0.is_control())
+            .collect(),
+        top: -m.ascent,
+        bottom: m.descent,
+        wraps: matches!(
+            line.break_reason(),
+            BreakReason::Regular | BreakReason::Emergency
+        ),
+        rtl,
     }
 }
 

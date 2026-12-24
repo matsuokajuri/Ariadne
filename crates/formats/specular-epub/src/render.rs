@@ -197,6 +197,7 @@ impl Pages {
                     }
                 }
                 Item::Glyphs(run) => self.draw_run(&mut pm, run, scale, (rx, ry)),
+                Item::Text(_) | Item::Link { .. } => {}
             }
         }
         Ok(Image {

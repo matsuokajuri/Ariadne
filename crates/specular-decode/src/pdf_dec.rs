@@ -15,10 +15,13 @@
 //! preview is decoded here, a Windows Metafile preview goes through the metafile decoder, and
 //! files with none are reported as unsupported.
 
+use crate::page_text::{self, LinkTarget, PageLink, PageText, PlacedGlyph};
 use crate::whole::{self, Levels};
-use crate::{DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session};
+use crate::{
+    ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session,
+};
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
-use specular_pdf::{Document, OpenError, RenderError, RenderRequest, eps};
+use specular_pdf::{Document, OpenError, RenderError, RenderRequest, Target, eps};
 use std::sync::Arc;
 
 /// Long side the full raster reaches at least (small pages render crisp at normal zoom).
@@ -120,6 +123,14 @@ fn open_error(e: OpenError) -> DecodeError {
     }
 }
 
+fn render_error(e: RenderError) -> DecodeError {
+    match e {
+        RenderError::Cancelled => DecodeError::Cancelled,
+        RenderError::TooLarge(..) => DecodeError::TooLarge,
+        e => DecodeError::Malformed(e.to_string()),
+    }
+}
+
 struct SourceBytes(Arc<Source>);
 
 impl AsRef<[u8]> for SourceBytes {
@@ -134,6 +145,7 @@ pub(crate) fn open_pdf(source: Arc<Source>, format: Format) -> Result<Arc<dyn Se
         doc,
         source,
         format,
+        contents: std::sync::OnceLock::new(),
     });
     Ok(Arc::new(PdfSession::new(doc, 0)?))
 }
@@ -143,6 +155,8 @@ struct Shared {
     doc: Document,
     source: Arc<Source>,
     format: Format,
+    /// The outline, read on first use.
+    contents: std::sync::OnceLock<Arc<[ContentsEntry]>>,
 }
 
 struct PdfSession {
@@ -155,6 +169,7 @@ struct PdfSession {
     geo: std::sync::OnceLock<Option<Arc<crate::geo::GeoRef>>>,
     /// The page's drawing scale (viewport measures, paper size), read on first use.
     scale: std::sync::OnceLock<Option<Arc<crate::drawing::DrawingScale>>>,
+    text: std::sync::OnceLock<Arc<PageText>>,
 }
 
 /// The full raster of a `pw`×`ph` pt page: its size and pixels per point.
@@ -206,6 +221,7 @@ impl PdfSession {
             points: (pw, ph),
             geo: std::sync::OnceLock::new(),
             scale: std::sync::OnceLock::new(),
+            text: std::sync::OnceLock::new(),
         })
     }
 }
@@ -237,11 +253,7 @@ impl PdfSession {
             .shared
             .doc
             .render(rr, &|| cancel.is_cancelled())
-            .map_err(|e| match e {
-                RenderError::Cancelled => DecodeError::Cancelled,
-                RenderError::TooLarge(..) => DecodeError::TooLarge,
-                e => DecodeError::Malformed(e.to_string()),
-            })?;
+            .map_err(render_error)?;
         Ok(Raster {
             width: w,
             height: h,
@@ -258,6 +270,47 @@ impl PdfSession {
             }],
             truncated: false,
         })
+    }
+}
+
+impl PdfSession {
+    fn read_text(&self, cancel: &CancelToken) -> Result<PageText> {
+        let (doc, page) = (&self.shared.doc, self.page as usize);
+        let words = doc
+            .words(page, &|| cancel.is_cancelled())
+            .map_err(render_error)?;
+        let glyphs = words.into_iter().map(|w| PlacedGlyph {
+            text: w.text,
+            at: w.at,
+            along: w.along,
+            up: w.up,
+            vertical: w.vertical,
+        });
+        let mut text = page_text::assemble(glyphs, self.points);
+        let (w, h) = self.points;
+        // A page whose links are unreadable still has its text.
+        let links = doc
+            .links(page, &|| cancel.is_cancelled())
+            .unwrap_or_default();
+        text.links = links
+            .into_iter()
+            .map(|l| PageLink {
+                areas: l
+                    .areas
+                    .iter()
+                    .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
+                    .collect(),
+                to: match l.to {
+                    Target::Page { page, top } => LinkTarget::Page(
+                        u32::try_from(page).unwrap_or(u32::MAX),
+                        top.zip(doc.page_size(page))
+                            .map(|(y, (_, h))| (y / h * 1000.0).clamp(0.0, 1000.0) as u16),
+                    ),
+                    Target::Uri(s) => LinkTarget::Web(s.into()),
+                },
+            })
+            .collect();
+        Ok(text)
     }
 }
 
@@ -328,6 +381,29 @@ impl Session for PdfSession {
     }
     fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
         Ok(Arc::new(PdfSession::new(self.shared.clone(), page)?))
+    }
+    fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        let list = self.shared.contents.get_or_init(|| {
+            let entries = self.shared.doc.outline(&|| false).unwrap_or_default();
+            entries
+                .into_iter()
+                .map(|b| ContentsEntry {
+                    title: b.title.into(),
+                    depth: b.depth,
+                    page: b.page.and_then(|p| u32::try_from(p).ok()),
+                })
+                .collect()
+        });
+        (!list.is_empty()).then(|| Arc::clone(list))
+    }
+    fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        if let Some(t) = self.text.get() {
+            return Some(Ok(Arc::clone(t)));
+        }
+        Some(
+            self.read_text(cancel)
+                .map(|t| Arc::clone(self.text.get_or_init(|| Arc::new(t)))),
+        )
     }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         self.shared.doc.xmp()

@@ -61,6 +61,38 @@ fn icon(
     slint::winit_030::winit::window::Icon::from_resource(1, Some((side, side).into())).ok()
 }
 
+/// 交给系统默认的浏览器或邮件程序。`url` 要先经过 [`ariadne_read::words::safe`]：
+/// 系统见了别的东西（程序、脚本）也会照样打开。
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn browse(url: &str) -> bool {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{HSTRING, PCWSTR, w};
+    let url = HSTRING::from(url);
+    // SAFETY: 两个字符串都以零结尾，在调用期间一直活着；别的参数可以为空。
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &url,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // 大于 32 才是成功，这是从 16 位系统留下来的规矩。
+    r.0 as usize > 32
+}
+
+#[cfg(not(windows))]
+pub fn browse(url: &str) -> bool {
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .is_ok()
+}
+
 #[cfg(not(windows))]
 pub fn attributes(a: WindowAttributes, _mica: bool) -> WindowAttributes {
     a

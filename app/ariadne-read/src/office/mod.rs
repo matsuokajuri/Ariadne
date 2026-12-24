@@ -13,6 +13,7 @@ mod format;
 mod formula;
 mod geometry;
 pub mod grid;
+mod link;
 mod math;
 mod numbers;
 mod odf;
@@ -29,6 +30,7 @@ use std::sync::Arc;
 
 use draw::Kit;
 use specular_core::{CancelToken, Raster, Source};
+use specular_decode::page_text::PageText;
 use specular_decode::{
     ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, PageLabel, Rect, Result, Session,
 };
@@ -403,6 +405,9 @@ impl Session for Leaf {
     }
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
         self.book.contents.clone()
+    }
+    fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        self.inner.page_text(cancel)
     }
     fn page_points(&self) -> Option<(f32, f32)> {
         self.inner.page_points()

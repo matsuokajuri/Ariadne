@@ -217,6 +217,16 @@ fn clean(s: &str, tab: usize) -> String {
     out
 }
 
+/// 折出来的一行怎样结尾。
+struct End {
+    /// 是一段的末行。
+    last: bool,
+    /// 一个长词排不下，硬从中间断开，不是断在空格上。
+    cut: bool,
+    /// 段首的行号。
+    number: Option<u64>,
+}
+
 struct Plain {
     file: TextFile,
     shape: Shape,
@@ -296,6 +306,47 @@ impl Plain {
         raw_lines(&self.file, first, n, self.shape.tab)
     }
 
+    /// 第 `n` 页上的每一行（折过的），交给 `f`：第几行、原文、折出来的这一段、是不是开头、是不是末尾。
+    fn walk(
+        &self,
+        n: u32,
+        cancel: &CancelToken,
+        mut f: impl FnMut(u64, &str, Range<usize>, bool, bool),
+    ) -> Result<()> {
+        let rows = self.shape.rows;
+        let first = u64::from(n) * rows;
+        let block = self
+            .starts
+            .partition_point(|&s| s <= first)
+            .saturating_sub(1);
+        let mut row = self.starts.get(block).copied().unwrap_or(0);
+        let mut at = block as u64 * BLOCK;
+        while at < self.file.index.len() {
+            if cancel.is_cancelled() {
+                return Err(DecodeError::Cancelled);
+            }
+            for (i, l) in self.lines(at, BLOCK).iter().enumerate() {
+                let parts = self.wrapped(l);
+                let k = parts.len();
+                if row + k as u64 <= first {
+                    row += k as u64;
+                    continue;
+                }
+                for (j, r) in parts.into_iter().enumerate() {
+                    if row >= first + rows {
+                        return Ok(());
+                    }
+                    if row >= first {
+                        f(at + i as u64, l, r, j == 0, j + 1 == k);
+                    }
+                    row += 1;
+                }
+            }
+            at += BLOCK;
+        }
+        Ok(())
+    }
+
     fn wrapped(&self, s: &str) -> Vec<Range<usize>> {
         if self.shape.wrap {
             wrap(s, &self.meter, self.shape.width())
@@ -368,6 +419,14 @@ fn justify(l: &mut Line, width: f32, em: f32) {
                 i += 1;
             }
         }
+        if let Mark::Text(t) = m {
+            // 几乎总是一个字一个字形；连写的差一点也看不出来。
+            let k = slack / (t.chars.len().max(2) - 1) as f32;
+            for (i, c) in t.chars.iter_mut().enumerate() {
+                c.1 += k * i as f32;
+                c.2 += k * (i + 1) as f32;
+            }
+        }
     }
 }
 
@@ -383,68 +442,49 @@ impl Pages for Plain {
     fn draw(&self, n: u32, cancel: &CancelToken) -> Result<Sheet> {
         let shape = &self.shape;
         let mut sheet = Sheet::new(shape.page);
-        let first = u64::from(n) * shape.rows;
-        let block = self
-            .starts
-            .partition_point(|&s| s <= first)
-            .saturating_sub(1);
-        let mut row = self.starts.get(block).copied().unwrap_or(0);
-        let mut at = block as u64 * BLOCK;
         // 整页一起排：每行一个换行符。
         let mut text = String::new();
         let mut spans: Vec<(Range<usize>, Look)> = Vec::new();
-        // 每行：是不是一段的末行、段首的行号。
-        let mut ends: Vec<(bool, Option<u64>)> = Vec::new();
-        'page: while at < self.file.index.len() {
-            if cancel.is_cancelled() {
-                return Err(DecodeError::Cancelled);
-            }
-            for (i, l) in self.lines(at, BLOCK).iter().enumerate() {
-                let line = at + i as u64;
-                let parts = self.wrapped(l);
-                let k = parts.len();
-                if row + k as u64 <= first {
-                    row += k as u64;
-                    continue;
-                }
-                let colors = self
+        let mut ends: Vec<End> = Vec::new();
+        let mut colors = None;
+        let mut painted = None;
+        self.walk(n, cancel, |line, l, r, first, last| {
+            if painted != Some(line) {
+                painted = Some(line);
+                colors = self
                     .paint
                     .as_ref()
                     .map(|p| p.line(line, |a, n| self.lines(a, n)));
-                for (j, r) in parts.into_iter().enumerate() {
-                    if row >= first + shape.rows {
-                        break 'page;
-                    }
-                    if row >= first {
-                        let start = text.len();
-                        text.push_str(l[r.clone()].trim_end());
-                        let len = text.len() - start;
-                        match &colors {
-                            Some(c) => {
-                                for (s, color, italic, bold) in c {
-                                    let a = s.start.clamp(r.start, r.start + len) - r.start + start;
-                                    let b = s.end.clamp(r.start, r.start + len) - r.start + start;
-                                    if a < b {
-                                        let look = Look {
-                                            color: *color,
-                                            italic: *italic,
-                                            weight: if *bold { 700.0 } else { 400.0 },
-                                            ..shape.look.clone()
-                                        };
-                                        spans.push((a..b, look));
-                                    }
-                                }
-                            }
-                            None => spans.push((start..text.len(), shape.look.clone())),
-                        }
-                        text.push('\n');
-                        ends.push((j + 1 == k, (j == 0).then_some(line + 1)));
-                    }
-                    row += 1;
-                }
             }
-            at += BLOCK;
-        }
+            let start = text.len();
+            let whole = &l[r.clone()];
+            text.push_str(whole.trim_end());
+            let len = text.len() - start;
+            match &colors {
+                Some(c) => {
+                    for (s, color, italic, bold) in c {
+                        let a = s.start.clamp(r.start, r.start + len) - r.start + start;
+                        let b = s.end.clamp(r.start, r.start + len) - r.start + start;
+                        if a < b {
+                            let look = Look {
+                                color: *color,
+                                italic: *italic,
+                                weight: if *bold { 700.0 } else { 400.0 },
+                                ..shape.look.clone()
+                            };
+                            spans.push((a..b, look));
+                        }
+                    }
+                }
+                None => spans.push((start..text.len(), shape.look.clone())),
+            }
+            text.push('\n');
+            ends.push(End {
+                last,
+                cut: !last && len == whole.len(),
+                number: first.then_some(line + 1),
+            });
+        })?;
         text.pop();
         if spans.is_empty() {
             return Ok(sheet);
@@ -452,15 +492,30 @@ impl Pages for Plain {
         let mut set = setter();
         let x = shape.margin + shape.gutter;
         let width = shape.width();
-        let lines = set.lines(&text, &spans, &[], &Setting::default());
-        for (i, (mut l, (last, number))) in lines.into_iter().zip(ends).enumerate() {
+        let how = Setting {
+            letters: true,
+            ..Setting::default()
+        };
+        let lines = set.lines(&text, &spans, &[], &how);
+        for (i, (mut l, end)) in lines.into_iter().zip(ends).enumerate() {
             // 基线放在行高里偏下的地方，每行一样，混排时不会跳动。
             let y = shape.top + i as f32 * shape.step + shape.step * 0.5 + shape.look.size * 0.36;
-            if !last && shape.gutter == 0.0 && shape.wrap {
+            if !end.last && shape.gutter == 0.0 && shape.wrap {
                 justify(&mut l, width, shape.look.size);
             }
+            for m in &mut l.marks {
+                if let Mark::Text(t) = m {
+                    t.wraps = !end.last;
+                    if let Some(&(_, _, x)) = t.chars.last().filter(|_| end.cut) {
+                        t.chars.push((crate::words::CUT, x, x));
+                    }
+                    // 选中的底色一行挨着一行。
+                    (t.top, t.bottom) = (-0.5 * shape.step - 0.36 * shape.look.size, 0.0);
+                    t.bottom = t.top + shape.step;
+                }
+            }
             sheet.marks.extend(crate::page::shifted(l.marks, x, y));
-            if let Some(n) = number.filter(|_| shape.gutter > 0.0) {
+            if let Some(n) = end.number.filter(|_| shape.gutter > 0.0) {
                 let l = set.plain(&n.to_string(), &shape.look.clone().color(NUMBER));
                 let nx = x - self.meter.ascii[usize::from(b'0')] * 2.0 - l.width;
                 sheet.marks.extend(crate::page::shifted(l.marks, nx, y));
@@ -471,6 +526,22 @@ impl Pages for Plain {
 
     fn contents(&self) -> Vec<ContentsEntry> {
         self.contents.clone()
+    }
+
+    fn has_text(&self) -> bool {
+        true
+    }
+
+    fn raw(&self, n: u32) -> Option<String> {
+        let mut text = String::new();
+        self.walk(n, &CancelToken::new(), |_, l, r, _, last| {
+            text.push_str(&l[r]);
+            if last {
+                text.push('\n');
+            }
+        })
+        .ok()?;
+        Some(text)
     }
 
     fn shape(&self) -> crate::Shape {

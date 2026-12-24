@@ -87,6 +87,8 @@ pub struct Style {
     pub height: Len,
     pub border: bool,
     pub small_caps: bool,
+    /// The link it is part of.
+    pub link: Option<u32>,
 }
 
 impl Style {
@@ -118,6 +120,7 @@ impl Style {
             height: Len::Auto,
             border: false,
             small_caps: false,
+            link: None,
         }
     }
 

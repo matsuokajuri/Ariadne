@@ -79,6 +79,11 @@ pub fn notes(s: &dyn Session) -> Option<&str> {
     office::notes(s)
 }
 
+/// 这一页的原文，不用排版就能给的才给。
+pub fn raw(s: &dyn Session) -> Option<String> {
+    own(s)?.raw()
+}
+
 /// 当表格看：不分页，要哪一块画哪一块。
 pub fn table(s: &Arc<dyn Session>) -> Option<Arc<dyn Table>> {
     own(&**s)?.table()

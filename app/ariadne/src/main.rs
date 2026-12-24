@@ -21,6 +21,7 @@ mod roll;
 mod scene;
 #[cfg(feature = "script")]
 mod script;
+mod seek;
 mod sharp;
 mod slots;
 mod sound;
@@ -30,6 +31,7 @@ mod text;
 mod tracks;
 mod view;
 mod voices;
+mod words;
 
 use ariadne_read::pixels;
 use std::path::PathBuf;
@@ -140,10 +142,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (x, y),
         ctrl
     ));
-    on!(on_press, |a, x, y| a.press(x, y));
+    on!(on_press, |a, x, y, right, more| a.press(x, y, right, more));
     on!(on_drag, |a, dx, dy, slide| a.drag(dx, dy, slide));
     on!(on_release, |a| a.release());
-    on!(on_click, |a, x, _y, right| a.click(x, right));
+    on!(on_click, |a, x, y, right| a.click(x, y, right));
     on!(on_double_click, |a| a.double_click());
     on!(on_resized, |a| a.resized());
     on!(on_play_track, |a, row| a.play_track(row));
@@ -167,6 +169,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Doc.on_go_page, |a, n| a.go_thumb(n));
     on!(Doc.on_scroll_to, |a, f| a.scroll_to(f));
     on!(Doc.on_try_out, |a| a.try_out());
+
+    on!(Find.on_typed, |a, text| a.find_typed(&text));
+    on!(Find.on_step, |a, forward| a.find_step(forward));
+    on!(Find.on_close, |a| a.close_find());
+    on!(Find.on_picked, |a, what| a.page_does(&what));
 
     on!(Cells.on_press, |a, x, y, more| a
         .on_table(|g, ui| g.press(ui, x, y, more)));

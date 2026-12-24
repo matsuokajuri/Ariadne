@@ -5,6 +5,8 @@ use crate::Error;
 
 /// Most zones per page.
 const MAX_ZONES: usize = 1 << 20;
+/// Most hyperlink areas per page.
+const MAX_LINKS: usize = 1 << 16;
 /// Deepest zone nesting (page, column, region, paragraph, line, word, character).
 const MAX_DEPTH: usize = 16;
 
@@ -269,8 +271,65 @@ pub struct Annotations {
     pub background: Option<[u8; 3]>,
     /// `(metadata (key "value") …)` pairs, e.g. Title, Author, Producer, CreationDate.
     pub metadata: Vec<(String, String)>,
-    /// Number of hyperlink areas (`maparea`).
-    pub links: usize,
+    /// The hyperlink areas (`maparea`).
+    pub links: Vec<MapArea>,
+}
+
+/// A hyperlink area: its target as written (`#page`, a URL) and the box around it in pixels
+/// of the unturned page (y up from the bottom).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapArea {
+    pub url: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// `(maparea url comment (shape …) …)`; `url` is a string or `(url "…" "target")`.
+fn map_area(items: &[Sx]) -> Option<MapArea> {
+    let url = match items.get(1)? {
+        Sx::Str(s) | Sx::Atom(s) => s.clone(),
+        Sx::List(l) => match l.get(1)? {
+            Sx::Str(s) | Sx::Atom(s) => s.clone(),
+            Sx::List(_) => return None,
+        },
+    };
+    let Sx::List(shape) = items.get(3)? else {
+        return None;
+    };
+    let Some(Sx::Atom(kind)) = shape.first() else {
+        return None;
+    };
+    let n: Vec<i32> = shape[1..]
+        .iter()
+        .filter_map(|v| match v {
+            Sx::Atom(a) => a.parse().ok(),
+            _ => None,
+        })
+        .collect();
+    let (x, y, width, height) = match kind.as_str() {
+        "rect" | "oval" | "text" => (*n.first()?, *n.get(1)?, *n.get(2)?, *n.get(3)?),
+        "poly" => {
+            let xs = || n.iter().step_by(2).copied();
+            let ys = || n.iter().skip(1).step_by(2).copied();
+            let (x, y) = (xs().min()?, ys().min()?);
+            (
+                x,
+                y,
+                xs().max()?.saturating_sub(x),
+                ys().max()?.saturating_sub(y),
+            )
+        }
+        _ => return None,
+    };
+    (!url.is_empty() && width > 0 && height > 0).then_some(MapArea {
+        url,
+        x,
+        y,
+        width,
+        height,
+    })
 }
 
 /// An s-expression of the annotation syntax.
@@ -408,7 +467,9 @@ pub fn decode_annotations(d: &[u8], into: &mut Annotations) {
                     }
                 }
             }
-            "maparea" => into.links += 1,
+            "maparea" if into.links.len() < MAX_LINKS => {
+                into.links.extend(map_area(&items));
+            }
             _ => {}
         }
     }
@@ -428,7 +489,7 @@ mod tests {
         assert_eq!(a.background, Some([255, 128, 0]));
         assert_eq!(a.metadata[0], ("Title".into(), "A \"b\"".into()));
         assert_eq!(a.metadata[1], ("Producer".into(), "xA".into()));
-        assert_eq!(a.links, 1);
+        assert_eq!(a.links.len(), 1);
     }
 
     #[test]

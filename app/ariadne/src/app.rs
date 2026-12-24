@@ -1,14 +1,16 @@
 //! 程序的状态：打开了什么、放到哪儿、怎么显示。所有动作都从 [`App::act`] 进来。
 //!
 //! 每一类内容自己的部分在下面几个模块里：`read` 文档、书、表格、字体，`look` 图片、三维、
-//! 图纸、地图、扫描，`play` 音视频，`browse` 换文件、胶片条、放映、两边的板子。
+//! 图纸、地图、扫描，`play` 音视频，`browse` 换文件、胶片条、放映、两边的板子，
+//! `find` 选字、复制、查找、点链接。
 
 mod browse;
+mod find;
 mod look;
 mod play;
 mod read;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
@@ -171,6 +173,14 @@ pub struct App {
     /// 正拖着量尺：从窗口里哪儿开始，走了多远。
     ruling: Option<((f32, f32), (f32, f32))>,
     pressed: (f32, f32),
+    /// 按下时按着 Shift：接着原来的选。
+    more: bool,
+    /// 刚双击选了一个词：什么时候，在哪儿。
+    doubled: Option<(Instant, (f32, f32))>,
+    /// 刚才点了链接。
+    followed: Option<Instant>,
+    /// 提示里的按钮是“回去”，不是“从头”。
+    offer_back: Cell<bool>,
 
     // --- 文档、书、表格 ---
     reader: Option<Reader>,
@@ -181,6 +191,9 @@ pub struct App {
     leaf: (f32, f32, f32),
     /// 换了窗口大小或字号，重新排的时候从哪儿接着看。
     again: Option<f64>,
+    /// 那儿是第几章、章里的几分之几，和头几个字：页数变了，靠它们找准。
+    chapter: Option<(usize, f32)>,
+    first: Option<String>,
 
     // --- 两边和底下 ---
     films: Option<Films>,
@@ -229,6 +242,8 @@ pub struct App {
     step_timer: Timer,
     /// 重新排书、重画试写。
     reflow_timer: Timer,
+    /// 点了书上的字，等着看是不是双击。
+    turn_timer: Timer,
 }
 
 impl App {
@@ -272,11 +287,17 @@ impl App {
                 ruler: None,
                 ruling: None,
                 pressed: (0.0, 0.0),
+                more: false,
+                doubled: None,
+                followed: None,
+                offer_back: Cell::new(false),
                 reader: None,
                 grid: None,
                 style: reader::style(Desk::Paper, None, false),
                 leaf: (0.0, 0.0, 0.0),
                 again: None,
+                chapter: None,
+                first: None,
                 films: None,
                 show: None,
                 playing: None,
@@ -310,6 +331,7 @@ impl App {
                 sharp_timer: Timer::default(),
                 step_timer: Timer::default(),
                 reflow_timer: Timer::default(),
+                turn_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
@@ -494,6 +516,8 @@ impl App {
         self.want = None;
         self.going = None;
         self.again = None;
+        self.chapter = None;
+        self.first = None;
         self.visit += 1;
         self.visiting.cancel();
         self.visiting = CancelToken::new();
@@ -539,6 +563,7 @@ impl App {
         self.item = None;
         self.reader = None;
         self.grid = None;
+        self.fresh_words(None, false);
         self.drop_detail();
         self.level = None;
         self.chapters.clear();
@@ -655,7 +680,7 @@ impl App {
         ui.set_time_hover(slint::SharedString::default());
         ui.set_progress(0.0);
         ui.set_playing(false);
-        self.reader = None;
+        let (old, same) = (self.reader.take(), again.is_some());
         self.grid = None;
         self.drop_detail();
         self.stop_moving();
@@ -695,6 +720,7 @@ impl App {
         } else {
             self.open_picture();
         }
+        self.fresh_words(old, same);
         self.show_list(matches!(desk, Desk::Music | Desk::Midi));
         self.show_films();
         self.name_parts();
@@ -800,6 +826,7 @@ impl App {
     // --- 动作 ---
 
     pub fn toast(&self, text: &str) {
+        self.offer_back.set(false);
         self.ui().set_toast(text.into());
         self.ui().set_toast_button(slint::SharedString::default());
         self.hide_toast(Duration::from_millis(1100));
@@ -879,7 +906,11 @@ impl App {
             Act::Ruler => self.toggle_ruler(),
             Act::Fullscreen => self.set_full(!self.full),
             Act::Leave => {
-                if self.full {
+                if self.ui().global::<crate::Find>().get_open() {
+                    self.close_find();
+                } else if self.reader.as_mut().is_some_and(|r| r.words.drop()) {
+                    self.layout();
+                } else if self.full {
                     self.set_full(false);
                 } else if self.ui().global::<Side>().get_rail_over() {
                     self.ui().global::<Side>().set_rail_over(false);
@@ -892,6 +923,11 @@ impl App {
             Act::ZoomIn => self.zoom_by(ZOOM_STEP, None),
             Act::ZoomOut => self.zoom_by(1.0 / ZOOM_STEP, None),
             Act::OpenDialog => self.ask_file(),
+            Act::Copy => self.copy(),
+            Act::All => self.choose_all(),
+            Act::Find => self.open_find(),
+            Act::FindNext(forward) => self.find_step(forward),
+            Act::Back => self.go_back(),
         }
     }
 
@@ -929,6 +965,7 @@ impl App {
             "strip" => self.act(Act::Rail),
             "ruler" => self.act(Act::Ruler),
             "sub-file" => self.ask_sub(),
+            "find" => self.toggle_find(),
             "restart" => self.restart(),
             "minimize" => self.ui().window().set_minimized(true),
             "maximize" => crate::frame::maximize(self.ui().window()),
@@ -942,9 +979,12 @@ impl App {
         }
     }
 
-    /// 提示里的“从头放”“回到开头”。
+    /// 提示里的“从头放”“回到开头”“回去”。
     fn restart(&mut self) {
         self.hide_toast(Duration::ZERO);
+        if self.offer_back.get() {
+            return self.go_back();
+        }
         if self.reader.is_some() {
             return self.go_edge(true);
         }
@@ -988,11 +1028,9 @@ impl App {
     }
 
     /// 按下了，还不知道是点是拖。
-    pub fn press(&mut self, x: f32, y: f32) {
+    pub fn press(&mut self, x: f32, y: f32, right: bool, more: bool) {
         self.pressed = (x, y);
-        if let Some(r) = &mut self.reader {
-            r.stop();
-        }
+        self.press_page((x, y), right, more);
     }
 
     /// `slide`：按着右键或 Shift 拖。能转的内容，左键是转，这样是挪。
@@ -1001,13 +1039,19 @@ impl App {
             return self.drag_roll(dx);
         }
         if self.reader.is_some() {
-            return self.push_paper(dx, dy);
+            if !self.drag_words(dx, dy) {
+                self.push_paper(dx, dy);
+            }
+            return;
         }
         self.drag_picture(dx, dy, slide);
     }
 
     pub fn release(&mut self) {
         self.ruling = None;
+        if let Some(r) = &mut self.reader {
+            return r.words.release();
+        }
         if self.scene().is_some() {
             // 转过以后就不是“正面”“侧面”了。
             return self.show_ways();
@@ -1015,20 +1059,24 @@ impl App {
         self.drop_roll();
     }
 
-    /// 单击画面：视频播放或暂停；放映时往前往后；书点两边翻页。
-    pub fn click(&mut self, x: f32, right: bool) {
+    /// 单击画面：视频播放或暂停；放映时往前往后；文档里点链接，书点两边翻页。
+    pub fn click(&mut self, x: f32, y: f32, right: bool) {
         if self.show.is_some() {
-            return self.step_show(!right);
+            if right || !self.follow_at((x, y)) {
+                self.step_show(!right);
+            }
+            return;
         }
-        match self.desk() {
-            Desk::Video | Desk::Midi if !right => self.act(Act::PlayPause),
-            Desk::Book if !right => self.click_book(x),
-            _ => {}
+        if self.reader.is_some() {
+            return self.click_page((x, y), right);
+        }
+        if !right && matches!(self.desk(), Desk::Video | Desk::Midi) {
+            self.act(Act::PlayPause);
         }
     }
 
     pub fn double_click(&mut self) {
-        if self.show.is_none() {
+        if self.show.is_none() && !self.pick_word() {
             self.act(Act::Fullscreen);
         }
     }
@@ -1154,6 +1202,16 @@ impl App {
                 d.get_notes().chars().count(),
                 d.get_letters(),
                 d.get_chapter(),
+            );
+            let f = ui.global::<crate::Find>();
+            s += &format!(
+                " | {} | 查找 {}「{}」{} 光标 {} 去「{}」",
+                r.words.describe(),
+                f.get_open(),
+                f.get_text(),
+                f.get_count(),
+                d.get_pointer(),
+                d.get_address(),
             );
         }
         if let Some(g) = &self.grid {

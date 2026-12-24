@@ -61,6 +61,13 @@ pub enum Act {
     ZoomIn,
     ZoomOut,
     OpenDialog,
+    /// 正文和表格里：复制选中的、全选、查找、下一处（`true`）和上一处。
+    Copy,
+    All,
+    Find,
+    FindNext(bool),
+    /// 点了链接以后回到原来看的地方。
+    Back,
 }
 
 /// 按键对应的动作；`None` 表示不处理。`show` 是正在放映。
@@ -69,14 +76,17 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     let (Some(c), None) = (chars.next(), chars.next()) else {
         return None;
     };
-    if alt {
-        return None;
-    }
     let is = |k: K| c == char::from(k);
+    if alt {
+        return is(K::LeftArrow).then_some(Act::Back);
+    }
     let low = c.to_ascii_lowercase();
     if ctrl {
         return match low {
             'o' => Some(Act::OpenDialog),
+            'c' => Some(Act::Copy),
+            'a' => Some(Act::All),
+            'f' => Some(Act::Find),
             '0' => Some(Act::Fit),
             '+' | '=' => Some(Act::ZoomIn),
             '-' => Some(Act::ZoomOut),
@@ -96,6 +106,7 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     let same = match low {
         _ if is(K::F11) => Some(Act::Fullscreen),
         _ if is(K::F5) => Some(Act::Show),
+        _ if is(K::F3) => Some(Act::FindNext(!shift)),
         _ if is(K::Escape) => Some(Act::Leave),
         'f' => Some(Act::Fullscreen),
         'i' => Some(Act::Info),

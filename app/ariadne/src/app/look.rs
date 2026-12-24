@@ -756,8 +756,11 @@ impl App {
         }
     }
 
-    /// 鼠标停在内容的哪儿：图纸和地图报坐标。
+    /// 鼠标停在内容的哪儿：图纸和地图报坐标，文档看是字还是链接。
     pub fn hovered(&mut self, x: f32, y: f32) {
+        if self.reader.is_some() {
+            return self.hover_page((x, y));
+        }
         let Some(item) = self
             .item
             .as_ref()

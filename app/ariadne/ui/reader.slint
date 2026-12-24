@@ -2,7 +2,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow } from "parts.slint";
-import { Leaf, Thumb, Choice, Doc, Side, Desk } from "types.slint";
+import { Leaf, Thumb, Choice, Doc, Side, Desk, Find } from "types.slint";
 
 component Sheet inherits Rectangle {
     in property <Leaf> at;
@@ -55,6 +55,9 @@ export component Reader inherits Rectangle {
         part-print: Doc.part-prints[i];
         joined: root.joined;
     }
+    for m in Doc.chosen: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: P.accent.with-alpha(32%); }
+    for m in Doc.found: Rectangle { x: m.x - 1px; y: m.y; width: m.w + 2px; height: m.h; border-radius: 2px; background: #ffc62e70; }
+    for m in Doc.found-now: Rectangle { x: m.x - 2px; y: m.y - 1px; width: m.w + 4px; height: m.h + 2px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
     // 摊开的书，中间一道浅浅的缝
     if root.joined && root.spread: Rectangle {
         x: parent.width / 2;
@@ -62,6 +65,57 @@ export component Reader inherits Rectangle {
         width: 1px;
         height: parent.height * 88%;
         background: Doc.paper-ink.with-alpha(10%);
+    }
+}
+
+// 查找框：浮在内容右上角，不挤动内容
+export component FindBar inherits Rectangle {
+    width: 372px;
+    height: 44px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: P.raised;
+    public function take() { input.focus(); input.select-all(); }
+    TouchArea { }
+    Icon { x: 12px; size: 18px; commands: Icons.search; ink: P.ink3; }
+    if input.text == "" && input.preedit-text == "": Label { x: 38px; text: "找什么"; color: P.ink3; }
+    input := TextInput {
+        x: 38px;
+        width: count.x - self.x - 8px;
+        height: parent.height;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: P.ink;
+        single-line: true;
+        selection-background-color: P.accent.with-alpha(40%);
+        text <=> Find.text;
+        accessible-label: "查找";
+        edited => { Find.typed(self.text); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { Find.close(); return accept; }
+            if (e.text == Key.Return) { Find.step(!e.modifiers.shift); return accept; }
+            if (e.text == Key.F3) { Find.step(!e.modifiers.shift); return accept; }
+            if (e.text == Key.DownArrow) { Find.step(true); return accept; }
+            if (e.text == Key.UpArrow) { Find.step(false); return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "F")) { self.select-all(); return accept; }
+            reject
+        }
+    }
+    count := Label {
+        x: buttons.x - self.width - 6px;
+        text: Find.count;
+        font-size: 12px;
+        color: Find.found ? P.ink2 : P.ink3;
+    }
+    buttons := HorizontalLayout {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        width: self.preferred-width;
+        height: 32px;
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "上一处"; keys: "Shift+Enter"; enabled: Find.found; icon: Icons.up; clicked => { Find.step(false); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "下一处"; keys: "Enter"; enabled: Find.found; icon: Icons.down; clicked => { Find.step(true); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "关掉"; keys: "Esc"; icon: Icons.cross; clicked => { Find.close(); } }
     }
 }
 

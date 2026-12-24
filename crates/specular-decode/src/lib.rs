@@ -92,6 +92,7 @@ mod occt_dec;
 mod omero_dec;
 pub mod optional;
 mod ora_dec;
+pub mod page_text;
 mod pcb_dec;
 mod pdf_dec;
 mod pdn_dec;
@@ -2339,6 +2340,10 @@ pub trait Session: Send + Sync {
     }
     /// A document's table of contents (EPUB), shared by all its pages.
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        None
+    }
+    /// The text and links of this page and where they are; `None` for pictures.
+    fn page_text(&self, _cancel: &CancelToken) -> Option<Result<Arc<page_text::PageText>>> {
         None
     }
     /// The font face shown (TTF, OTF, a face of a TTC/OTC, WOFF, WOFF2): the specimen

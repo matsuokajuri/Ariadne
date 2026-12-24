@@ -755,6 +755,7 @@ fn words(tx: &El, style: Option<&El>, w: f64, h: f64, shape: [f64; 4], look: &Lo
             first: if mark.is_none() { hang as f32 } else { 0.0 },
             align: if wraps { align } else { Align::Left },
             room: None,
+            letters: false,
         };
         for (i, l) in set
             .lines(&text, &spans, &[], &setting)

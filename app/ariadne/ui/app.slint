@@ -4,13 +4,13 @@
 
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side } from "types.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome } from "pages.slint";
-import { Reader, Rail, PageField } from "reader.slint";
+import { Reader, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -155,7 +155,8 @@ export component AppWindow inherits Window {
     callback wheel(length, length, length, length, bool) -> bool;
     // 最后一个：按着右键或 Shift
     callback drag(length, length, bool);
-    callback press(length, length);
+    // 右键；接着原来的选
+    callback press(length, length, bool, bool);
     callback release();
     callback play-track(int);
     // 右键点的
@@ -180,9 +181,11 @@ export component AppWindow inherits Window {
     property <bool> stirring: !root.idle || root.menu != 0;
     property <bool> bar-shown: !root.show && (!root.full || root.stirring);
     property <bool> controls-shown: root.stirring || !root.playing;
-    // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色
+    // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色，8 右键点在内容上
     in-out property <int> menu;
     property <length> menu-middle;
+    property <length> menu-x;
+    property <length> menu-y;
     // 从上面标题栏里弹出来的
     property <bool> menu-drops: root.menu >= 6;
     property <color> faint: root.full ? P.ink : P.ink3;
@@ -198,6 +201,13 @@ export component AppWindow inherits Window {
     public function reveal-track() { list.reveal(); }
     public function reveal-page() { rail.reveal(); }
     public function back-to-keys() { keys.focus(); }
+    public function take-find() { find-bar.take(); }
+    // 在内容的这一点弹出右键菜单
+    public function page-menu(x: length, y: length) {
+        root.menu-x = stage.x + x;
+        root.menu-y = stage.y + y;
+        root.menu = 8;
+    }
     function open-menu(which: int, middle: length) {
         root.menu-middle = middle;
         root.menu = root.menu == which ? 0 : which;
@@ -297,7 +307,8 @@ export component AppWindow inherits Window {
             property <bool> held;
             property <bool> slides;
             property <bool> right;
-            mouse-cursor: root.bare && root.idle ? none : root.draws && Side.ruler ? crosshair : default;
+            mouse-cursor: root.bare && root.idle ? none : root.draws && Side.ruler ? crosshair
+                : root.reads && Doc.pointer == 2 ? pointer : root.reads && Doc.pointer == 1 ? text : default;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.move) {
                     Side.hovered(self.mouse-x, self.mouse-y);
@@ -317,7 +328,7 @@ export component AppWindow inherits Window {
                     self.last-x = self.mouse-x;
                     self.last-y = self.mouse-y;
                     self.travelled = 0px;
-                    root.press(self.mouse-x, self.mouse-y);
+                    root.press(self.mouse-x, self.mouse-y, e.button != PointerEventButton.left, e.modifiers.shift);
                 }
                 if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
                     // 拖动图片松手不算点击
@@ -547,6 +558,19 @@ export component AppWindow inherits Window {
             moved-to(f) => { Doc.scroll-to(f); }
         }
 
+        // 鼠标下面的链接去哪儿，点以前先看得见
+        if root.reads && Doc.address != "" && hand.has-hover && !root.idle: Rectangle {
+            x: 8px;
+            y: parent.height - self.height - 8px;
+            width: min(where.preferred-width + 20px, parent.width - 40px);
+            height: 26px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: P.line2;
+            background: P.raised;
+            where := Label { x: 10px; width: parent.width - 20px; text: Doc.address; font-size: 12px; color: P.ink2; overflow: elide; }
+        }
+
         list := TrackList {
             x: root.width - 308px;
             y: 8px;
@@ -631,6 +655,12 @@ export component AppWindow inherits Window {
         Label { x: parent.width - 188px; text: "大小"; font-size: 12px; color: P.ink2; }
         Slider { x: parent.width - 152px; y: 8px; width: 132px; height: 28px; label: "大小"; value: Doc.trial-size; dragged(v) => { Doc.trial-size = v; Doc.try-out(); } }
         Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
+    }
+
+    find-bar := FindBar {
+        x: stage.x + stage.width - self.width - 22px;
+        y: (root.bare ? 48px : stage.y) + 8px;
+        visible: Find.open;
     }
 
     // --- 底下 ---
@@ -845,6 +875,7 @@ export component AppWindow inherits Window {
 
                 if root.desk == Desk.midi && root.ways.length > 0 && !root.full: Tool { tip: "声部"; keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
+                if root.reads && root.desk != Desk.font: Tool { tip: "查找"; keys: "Ctrl+F"; icon: Icons.search; lit: Find.open; clicked => { root.act("find"); } }
                 if root.reads && root.desk != Desk.text: PageField { left => { keys.focus(); } }
                 if root.desk == Desk.book || root.desk == Desk.text: Tool { tip: root.desk == Desk.book ? "字号、纸色和版式" : "字号和底色"; icon: Icons.letters; on: root.menu == 7; clicked => { root.open-menu(7, self.middle); } }
                 if root.desk == Desk.paper: Tool { tip: "怎么翻、什么纸色"; icon: Doc.flow == 0 ? Icons.pages-flow : Doc.flow == 1 ? Icons.page-one : Icons.page-two; on: root.menu == 6; clicked => { root.open-menu(6, self.middle); } }
@@ -955,6 +986,23 @@ export component AppWindow inherits Window {
                     clicked => { root.menu = 0; root.pick-voice(i); }
                 }
             }
+        }
+    }
+    if root.menu == 8: Menu {
+        middle: min(root.menu-x + self.width / 2, root.width - self.width / 2);
+        y: min(root.menu-y, root.height - self.height - 8px);
+        width: 232px;
+        height: page-rows.preferred-height;
+        page-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            if Find.menu-link != "": MenuRow { text: "打开链接"; clicked => { root.menu = 0; Find.picked("link"); } }
+            if Find.menu-link != "": MenuRow { text: "复制链接的地址"; clicked => { root.menu = 0; Find.picked("copy-link"); } }
+            if Find.menu-link != "": MenuLine { }
+            MenuRow { text: "复制"; keys: "Ctrl+C"; dim: !Find.menu-chosen; clicked => { root.menu = 0; Find.picked("copy"); } }
+            MenuRow { text: "全选"; keys: "Ctrl+A"; clicked => { root.menu = 0; Find.picked("all"); } }
+            MenuLine { }
+            MenuRow { text: "查找…"; keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
         }
     }
     // 文档怎么翻

@@ -5,7 +5,8 @@ use std::fmt::Write;
 use specular_drawpage::kurbo::{Affine, BezPath, Ellipse, PathEl, Point, Rect, Shape};
 use specular_odf::geometry::{self, Eval, Part};
 
-use super::super::xml::{El, number};
+use super::super::link;
+use super::super::xml::{El, escape, number};
 use super::{CM, Kind, Maker, Props, emu, ink, length, percent};
 
 pub fn is_shape(n: &str) -> bool {
@@ -319,6 +320,23 @@ impl Maker<'_> {
 
     /// 图形。`from` 是坐标的原点。
     pub fn shape(&mut self, e: &El, from: (f64, f64)) -> Option<Drawn> {
+        // 套着超链接的，或者写明了点一下做什么的。
+        let (mut d, to) = if e.is("a") {
+            let d = e.kids.iter().find_map(|k| self.shape(k, from))?;
+            (d, e.at("href").and_then(link::odf))
+        } else {
+            (self.bare(e, from)?, link::action(e))
+        };
+        if let Some(to) = to
+            && let Some(at) = d.xml.find('>').filter(|_| !d.xml.starts_with("<gr"))
+        {
+            let link = format!("<nvLink><hlinkClick href=\"{}\"/></nvLink>", escape(&to));
+            d.xml.insert_str(at + 1, &link);
+        }
+        Some(d)
+    }
+
+    fn bare(&mut self, e: &El, from: (f64, f64)) -> Option<Drawn> {
         let mut spot = self.spot(e)?;
         let chain = self
             .o

@@ -115,14 +115,19 @@ impl App {
     /// 后台画好了、量好了。
     pub(super) fn take_pages(&mut self) {
         let mut said = None;
+        let mut news = crate::words::News::default();
         match (&mut self.reader, &mut self.grid) {
-            (Some(r), _) => said = r.take(),
+            (Some(r), _) => (said, news) = r.take(),
             (_, Some(g)) => g.take(),
             _ => return,
         }
         if let Some(t) = said {
             self.toast(&t);
         }
+        if let Some(text) = news.copied {
+            self.put(text);
+        }
+        self.show_found();
         self.layout();
     }
 
@@ -224,10 +229,32 @@ impl App {
             return;
         };
         // 上一次还没排完又变了：位置还是原来那个。
-        self.again = Some(self.again.unwrap_or_else(|| r.strip.place()));
+        if self.again.is_none() {
+            self.again = Some(r.strip.place());
+            self.first = r.first_words();
+            let page = r.page();
+            self.chapter = self.chapters.iter().rposition(|&p| p <= page).map(|i| {
+                let (from, to) = self.chapter_span(i, r.strip.count());
+                (i, (page - from) as f32 / (to - from) as f32)
+            });
+        }
         let ui = self.ui();
         self.fit_book(&ui);
         self.start(Job::Open(path));
+    }
+
+    /// 第 `i` 章从哪页到哪页（不含）。
+    fn chapter_span(&self, i: usize, pages: u32) -> (u32, u32) {
+        let from = self.chapters[i];
+        let next = self.chapters[i..].iter().find(|&&p| p > from);
+        (from, next.copied().unwrap_or(pages).max(from + 1))
+    }
+
+    /// 重新排过以后，原来看的地方大概在第几页。
+    pub(super) fn same_chapter(&mut self, pages: u32) -> Option<u32> {
+        let (i, part) = self.chapter.take()?;
+        let (from, to) = (i < self.chapters.len()).then(|| self.chapter_span(i, pages))?;
+        Some(from + ((to - from) as f32 * part).round() as u32)
     }
 
     // --- 目录和页码 ---
@@ -263,6 +290,9 @@ impl App {
             return self.tick();
         }
         if let Some(&n) = self.chapters.get(i) {
+            if let Some(r) = &mut self.reader {
+                r.leave_mark();
+            }
             self.go_page(n);
         }
     }
@@ -272,7 +302,12 @@ impl App {
         let n: Option<u32> = text.trim().parse().ok();
         let Some(r) = &self.reader else { return };
         match n {
-            Some(n) if (1..=r.strip.count()).contains(&n) => self.go_page(n - 1),
+            Some(n) if (1..=r.strip.count()).contains(&n) => {
+                if let Some(r) = &mut self.reader {
+                    r.leave_mark();
+                }
+                self.go_page(n - 1);
+            }
             _ => {
                 let all = r.strip.count();
                 self.toast(&format!("一共 {all} 页"));

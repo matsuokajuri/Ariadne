@@ -86,6 +86,8 @@ pub struct Common {
     pub clip: Option<Arc<Geom>>,
     pub opacity: f32,
     pub mask: Option<Arc<Brush>>,
+    /// Where a click on it leads (`FixedPage.NavigateUri`), as written.
+    pub link: Option<Arc<str>>,
 }
 
 impl Default for Common {
@@ -95,6 +97,7 @@ impl Default for Common {
             clip: None,
             opacity: 1.0,
             mask: None,
+            link: None,
         }
     }
 }
@@ -151,6 +154,16 @@ pub struct GlyphsNode {
     pub bold: bool,
     pub italic: bool,
     pub sideways: bool,
+    /// What it says, cluster by cluster.
+    pub said: Vec<Said>,
+}
+
+/// The characters a cluster of glyphs stands for, and where the pen was before and after it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Said {
+    pub text: Box<str>,
+    pub from: Point,
+    pub to: Point,
 }
 
 #[derive(Clone, Debug)]

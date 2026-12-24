@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 pub use iff::looks_like_djvu;
 pub use iw44::Picture;
-pub use text::{Annotations, Bookmark, TextLayer, Zone, ZoneKind};
+pub use text::{Annotations, Bookmark, MapArea, TextLayer, Zone, ZoneKind};
 
 /// Most components in a multi-page document.
 pub const MAX_COMPONENTS: usize = 1 << 16;

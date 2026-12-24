@@ -3,6 +3,7 @@
 use std::fmt::Write;
 
 use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, r2};
+use super::link;
 use super::numbers::slide_count;
 use super::xml::{El, Rels, escape};
 
@@ -352,6 +353,7 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
         for r in &p.kids {
             match &*r.name {
                 "r" | "fld" => {
+                    let from = html.len();
                     let c = chain(r.kid("rPr"));
                     let c = Chain(c.iter().collect());
                     let link = r
@@ -381,6 +383,14 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                         let css = run_css(&c, east, setup, look, kit, scale, link).0;
                         let class = kit.class(&css);
                         let _ = write!(html, r#"<span class="t {class}">{}</span>"#, tabs(&s));
+                    }
+                    let to = r
+                        .down("rPr/hlinkClick")
+                        .and_then(|h| link::click(h, look.rels));
+                    if let Some(to) = to {
+                        let tied = link::tie(&html[from..], &to);
+                        html.truncate(from);
+                        html.push_str(&tied);
                     }
                 }
                 "br" => {
@@ -760,6 +770,9 @@ pub fn shape(
         } else {
             out.push_str(&text_box(&t, p.w, p.h, o.text, &setup.body, p.flip_v, true));
         }
+    }
+    if let Some(to) = link::shape(e, look.rels) {
+        out.push_str(&link::cover(&to));
     }
     if out.is_empty() {
         return beside;

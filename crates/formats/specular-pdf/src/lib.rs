@@ -23,9 +23,11 @@ pub mod eps;
 pub mod fixture;
 pub mod geo;
 mod guard;
+mod links;
 pub mod measure;
 mod text;
 pub mod textdoc;
+mod words;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
@@ -43,7 +45,9 @@ use hayro::{RenderCache, RenderSettings};
 
 pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
 pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
+pub use links::{Bookmark, Link, Target};
 pub use text::{Info, decode_text_string};
+pub use words::Word;
 
 /// The largest side a single render may have (vello_cpu's pixmaps are `u16` wide).
 pub const MAX_RENDER_SIDE: u32 = u16::MAX as u32;
@@ -128,6 +132,8 @@ pub struct Document {
     bounded: Arc<OnceLock<bool>>,
     /// Whether each page's work fits [`guard::MAX_PAGE_WORK`], found on its first render.
     work: Arc<std::sync::Mutex<HashMap<usize, bool>>>,
+    /// Page and name lookups of links, made on first use.
+    places: Arc<OnceLock<links::Places>>,
 }
 
 impl std::fmt::Debug for Document {
@@ -162,6 +168,7 @@ impl Document {
             pdf: Arc::new(pdf),
             bounded: Arc::default(),
             work: Arc::default(),
+            places: Arc::default(),
         })
     }
 
@@ -249,6 +256,77 @@ impl Document {
         {
             return Err(RenderError::TooLarge(w, h));
         }
+        self.drawing(req.page, cancelled, timeout, move |pdf| {
+            render_page(pdf, req)
+        })
+    }
+
+    /// The text page `index` draws, in drawing order.
+    pub fn words(
+        &self,
+        index: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Vec<Word>, RenderError> {
+        if index >= self.page_count() {
+            return Err(RenderError::NoSuchPage(index));
+        }
+        self.drawing(index, cancelled, RENDER_TIMEOUT, move |pdf| {
+            words::read(pdf, index)
+        })
+    }
+
+    /// The links on page `index`.
+    pub fn links(
+        &self,
+        index: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Vec<Link>, RenderError> {
+        let places = Arc::clone(&self.places);
+        self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
+            let places = places.get_or_init(|| links::Places::new(pdf));
+            links::links(pdf, places, index).ok_or(RenderError::NoSuchPage(index))
+        })
+    }
+
+    /// The document's outline, in order; empty without one.
+    pub fn outline(&self, cancelled: &dyn Fn() -> bool) -> Result<Vec<Bookmark>, RenderError> {
+        let places = Arc::clone(&self.places);
+        self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
+            let places = places.get_or_init(|| links::Places::new(pdf));
+            Ok(links::outline(pdf, places))
+        })
+    }
+
+    /// [`Document::apart`] for a job that runs the content of page `index`, once that is known
+    /// to be bounded.
+    fn drawing<T: Send + 'static>(
+        &self,
+        index: usize,
+        cancelled: &dyn Fn() -> bool,
+        timeout: Duration,
+        job: impl FnOnce(&Pdf) -> Option<T> + Send + 'static,
+    ) -> Result<T, RenderError> {
+        let bounded = Arc::clone(&self.bounded);
+        let work = Arc::clone(&self.work);
+        self.apart(cancelled, timeout, move |pdf| {
+            if !*bounded.get_or_init(|| guard::functions_bounded(pdf)) {
+                Err(RenderError::Failed)
+            } else if !page_fits(pdf, &work, index) {
+                Err(RenderError::TooComplex)
+            } else {
+                job(pdf).ok_or(RenderError::Failed)
+            }
+        })
+    }
+
+    /// Runs `job` on a thread of its own with a deep stack, and leaves it behind when it takes
+    /// longer than `timeout` or is cancelled.
+    fn apart<T: Send + 'static>(
+        &self,
+        cancelled: &dyn Fn() -> bool,
+        timeout: Duration,
+        job: impl FnOnce(&Pdf) -> Result<T, RenderError> + Send + 'static,
+    ) -> Result<T, RenderError> {
         let start = Instant::now();
         // Throttle behind abandoned renders still burning CPU.
         while ABANDONED.load(Ordering::Acquire) >= MAX_ABANDONED {
@@ -262,8 +340,6 @@ impl Document {
         }
 
         let pdf = Arc::clone(&self.pdf);
-        let bounded = Arc::clone(&self.bounded);
-        let work = Arc::clone(&self.work);
         let state = Arc::new(AtomicU8::new(RUNNING));
         let thread_state = Arc::clone(&state);
         let (tx, rx) = mpsc::sync_channel(1);
@@ -271,14 +347,7 @@ impl Document {
             .stack_size(RENDER_STACK)
             .spawn(move || {
                 let _done = DoneGuard(thread_state);
-                let out = if !*bounded.get_or_init(|| guard::functions_bounded(&pdf)) {
-                    Err(RenderError::Failed)
-                } else if !page_fits(&pdf, &work, req.page) {
-                    Err(RenderError::TooComplex)
-                } else {
-                    render_page(&pdf, req).ok_or(RenderError::Failed)
-                };
-                let _ = tx.send(out);
+                let _ = tx.send(job(&pdf));
             });
         if spawned.is_err() {
             return Err(RenderError::Failed);

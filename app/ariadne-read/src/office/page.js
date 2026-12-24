@@ -235,12 +235,59 @@ function fit() {
 
 async function lay() {
     await pictures();
-    if (document.body.classList.contains("flow")) return flow();
-    heights(document);
-    tabs([document]);
-    squeeze(document);
-    fit();
-    return { marks: [] };
+    let seen = { marks: [] };
+    if (document.body.classList.contains("flow")) {
+        seen = await flow();
+    } else {
+        heights(document);
+        tabs([document]);
+        squeeze(document);
+        fit();
+    }
+    links();
+    return seen;
+}
+
+// 超链接最后才套上：前面分页、切段都当它们不存在。
+function links() {
+    const list = all("[data-h]");
+    if (!list.length) return;
+    const spots = new Map(), pages = all(".page");
+    for (const e of all("[data-m]")) for (const n of e.dataset.m.split(" ")) if (!spots.has(n)) spots.set(n, e);
+    const bare = s => s.replace(/^[\d.\s]+/, "").replace(/[\s_]+/g, "").toLowerCase();
+    let titles = null;
+    // LibreOffice 的目录可以直接指着标题的文字。
+    const title = s => {
+        if (!titles) {
+            titles = new Map();
+            for (const e of all("[data-o]")) {
+                const k = bare(JSON.parse(e.dataset.o.slice(e.dataset.o.indexOf(",") + 1)));
+                if (!titles.has(k)) titles.set(k, e);
+            }
+        }
+        return titles.get(bare(s));
+    };
+    let made = 0;
+    for (const e of list) {
+        let to = e.dataset.h;
+        if (!/^\w+:/.test(to)) {
+            const here = pages.indexOf(e.closest(".page"));
+            const at = to == "first" ? pages[0] : to == "last" ? pages[pages.length - 1] : /^[+-]1$/.test(to) ? pages[here + +to]
+                : spots.get(to.slice(1)) || (to.endsWith("|outline") ? title(to.slice(1, -8)) : null);
+            if (!at) continue;
+            at.id ||= "to" + ++made;
+            to = "#" + at.id;
+        }
+        const a = document.createElement("a");
+        a.href = to;
+        if (e.classList.contains("ov")) {
+            a.className = "ov";
+            e.replaceWith(a);
+        } else {
+            e.replaceWith(a);
+            a.append(e);
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 分页

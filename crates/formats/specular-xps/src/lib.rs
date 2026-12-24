@@ -38,7 +38,7 @@ mod tests;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use vello_cpu::kurbo::Affine;
+use vello_cpu::kurbo::{Affine, Point, Rect, Shape, Vec2};
 use vello_cpu::{PixmapMut, RasterizerSettings, RenderContext, Resources, TargetInit};
 
 use crate::font::Font;
@@ -150,6 +150,44 @@ struct PageRef {
     part: String,
     /// The `PageContent` size hint, 1/96 inch.
     hint: Option<(f64, f64)>,
+    /// The names links use for places on it (`LinkTarget`).
+    names: Vec<String>,
+}
+
+/// A piece of text as placed on a page: points, y down.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Word {
+    pub text: Box<str>,
+    /// The start of its cell on the baseline.
+    pub at: [f32; 2],
+    /// From there to the end of its cell on the baseline.
+    pub along: [f32; 2],
+    /// One em up from the baseline.
+    pub up: [f32; 2],
+    /// Set in vertical writing.
+    pub vertical: bool,
+}
+
+/// Where a link leads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Page(usize),
+    Address(String),
+}
+
+/// A link of a page: left, top, right and bottom in points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Link {
+    pub area: [f32; 4],
+    pub to: Target,
+}
+
+/// An entry of the document outline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bookmark {
+    pub title: String,
+    pub depth: u32,
+    pub page: Option<usize>,
 }
 
 /// Fonts by (part, face index); `None` for parts that are not usable fonts.
@@ -159,6 +197,7 @@ type FontCache = HashMap<(String, u32), Option<Arc<Font>>>;
 pub(crate) struct Inner {
     pkg: Package,
     pages: Vec<PageRef>,
+    outline: Vec<Bookmark>,
     sizes: Vec<OnceLock<Option<(f64, f64)>>>,
     decoder: Option<ImageDecoder>,
     facts: Facts,
@@ -267,7 +306,7 @@ impl Document {
         facts.signed = rels
             .iter()
             .any(|r| r.kind.ends_with("digital-signature/origin"));
-        let pages = read_sequence(&pkg, &fixed, &mut facts)?;
+        let (pages, docs) = read_sequence(&pkg, &fixed, &mut facts)?;
         if pages.is_empty() {
             return Err(OpenError::NoPages);
         }
@@ -300,11 +339,13 @@ impl Document {
                 facts.images += 1;
             }
         }
+        let outline = read_outlines(&pkg, &pages, &docs);
         let sizes = (0..pages.len()).map(|_| OnceLock::new()).collect();
         Ok(Document {
             inner: Arc::new(Inner {
                 pkg,
                 pages,
+                outline,
                 sizes,
                 decoder: images,
                 facts,
@@ -347,6 +388,38 @@ impl Document {
             .page(page, &|| false)
             .ok()
             .map(|p| p.text.clone())
+    }
+
+    /// The document outline, in order.
+    pub fn outline(&self) -> &[Bookmark] {
+        &self.inner.outline
+    }
+
+    /// The text of page `page` with its places, in markup order, and its links.
+    pub fn words(
+        &self,
+        page: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(Vec<Word>, Vec<Link>), RenderError> {
+        let p = self.inner.page(page, cancelled)?;
+        let mut found = Found {
+            words: Vec::new(),
+            links: Vec::new(),
+        };
+        // Page units are 1/96 inch.
+        found.nodes(&p.nodes, Affine::scale(0.75), 0);
+        let base = &self.inner.pages[page].part;
+        let links = found
+            .links
+            .into_iter()
+            .filter_map(|(area, uri)| {
+                Some(Link {
+                    area: [area.x0, area.y0, area.x1, area.y1].map(|v| v as f32),
+                    to: target(&self.inner.pages, base, &uri)?,
+                })
+            })
+            .collect();
+        Ok((found.words, links))
     }
 
     /// Renders a region of a page to straight RGBA8 (`width × height × 4` bytes, every pixel
@@ -423,7 +496,11 @@ impl Document {
 }
 
 /// Reads the document sequence and its documents' page lists.
-fn read_sequence(pkg: &Package, part: &str, facts: &mut Facts) -> Result<Vec<PageRef>, OpenError> {
+fn read_sequence(
+    pkg: &Package,
+    part: &str,
+    facts: &mut Facts,
+) -> Result<(Vec<PageRef>, Vec<String>), OpenError> {
     let b = pkg.read(part, MAX_XML).map_err(|_| OpenError::Damaged)?;
     let text = opc::xml_text(&b).ok_or(OpenError::Damaged)?;
     let doc = xml::parse(&text).map_err(|_| OpenError::Damaged)?;
@@ -446,8 +523,8 @@ fn read_sequence(pkg: &Package, part: &str, facts: &mut Facts) -> Result<Vec<Pag
         _ => return Err(OpenError::NotXps),
     };
     let mut pages = Vec::new();
-    for d in docs {
-        let Ok(b) = pkg.read(&d, MAX_XML) else {
+    for d in &docs {
+        let Ok(b) = pkg.read(d, MAX_XML) else {
             continue;
         };
         let Some(text) = opc::xml_text(&b) else {
@@ -459,7 +536,7 @@ fn read_sequence(pkg: &Package, part: &str, facts: &mut Facts) -> Result<Vec<Pag
             if pc.tag_name().name() != "PageContent" || pages.len() >= MAX_PAGES {
                 continue;
             }
-            let Some(src) = pc.attribute("Source").and_then(|s| opc::resolve(&d, s)) else {
+            let Some(src) = pc.attribute("Source").and_then(|s| opc::resolve(d, s)) else {
                 continue;
             };
             if !pkg.has(&src) {
@@ -469,10 +546,167 @@ fn read_sequence(pkg: &Package, part: &str, facts: &mut Facts) -> Result<Vec<Pag
             pages.push(PageRef {
                 part: src,
                 hint: num("Width").zip(num("Height")),
+                names: pc
+                    .descendants()
+                    .filter(|n| n.tag_name().name() == "LinkTarget")
+                    .filter_map(|n| n.attribute("Name").map(str::to_owned))
+                    .take(MAX_NAMES)
+                    .collect(),
             });
         }
     }
-    Ok(pages)
+    Ok((pages, docs))
+}
+
+/// Most link targets of a page, and most entries of the outline.
+const MAX_NAMES: usize = 100_000;
+
+/// The place `uri`, written in `part`, names: `…fdoc#name`, `#name`, a page part, or an
+/// address outside the document.
+fn target(pages: &[PageRef], part: &str, uri: &str) -> Option<Target> {
+    let (path, name) = uri.split_once('#').unwrap_or((uri, ""));
+    if let Some((scheme, _)) = path.split_once(':')
+        && scheme.len() > 1
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+')
+        && !scheme.eq_ignore_ascii_case("pack")
+    {
+        return Some(Target::Address(uri.to_owned()));
+    }
+    if !name.is_empty()
+        && let Some(i) = pages.iter().position(|p| p.names.iter().any(|n| n == name))
+    {
+        return Some(Target::Page(i));
+    }
+    let to = opc::resolve(part, path)?;
+    pages.iter().position(|p| p.part == to).map(Target::Page)
+}
+
+/// The outlines of the fixed documents `docs`, from their document structure parts.
+fn read_outlines(pkg: &Package, pages: &[PageRef], docs: &[String]) -> Vec<Bookmark> {
+    let mut out = Vec::new();
+    for d in docs {
+        let structures = pkg.rels(d);
+        for r in structures
+            .iter()
+            .filter(|r| r.kind.ends_with("/documentstructure"))
+        {
+            let Ok(b) = pkg.read(&r.target, MAX_XML) else {
+                continue;
+            };
+            let Some(text) = opc::xml_text(&b) else {
+                continue;
+            };
+            let Ok(doc) = xml::parse(&text) else { continue };
+            for e in doc
+                .descendants()
+                .filter(|n| n.tag_name().name() == "OutlineEntry")
+            {
+                let title = e.attribute("Description").unwrap_or("").trim();
+                if title.is_empty() || out.len() >= MAX_NAMES {
+                    continue;
+                }
+                let level = e
+                    .attribute("OutlineLevel")
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                    .unwrap_or(1);
+                out.push(Bookmark {
+                    title: title.to_owned(),
+                    depth: level.clamp(1, 32) - 1,
+                    page: e.attribute("OutlineTarget").and_then(|u| {
+                        match target(pages, &r.target, u.trim())? {
+                            Target::Page(p) => Some(p),
+                            Target::Address(_) => None,
+                        }
+                    }),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Collects the words and the links of a page.
+struct Found {
+    words: Vec<Word>,
+    links: Vec<(Rect, Arc<str>)>,
+}
+
+impl Found {
+    /// Goes through `nodes`, returning the box around what they draw.
+    fn nodes(&mut self, nodes: &[model::Node], t: Affine, depth: u32) -> Option<Rect> {
+        let mut all: Option<Rect> = None;
+        for n in nodes {
+            if let Some(b) = self.node(n, t, depth) {
+                all = Some(all.map_or(b, |a| a.union(b)));
+            }
+        }
+        all
+    }
+
+    fn node(&mut self, node: &model::Node, parent: Affine, depth: u32) -> Option<Rect> {
+        let c = node.common();
+        if depth > page::MAX_DEPTH || c.opacity <= 0.0 {
+            return None;
+        }
+        let t = parent * c.transform;
+        if !t.as_coeffs().iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut area = match node {
+            model::Node::Canvas(n) => self.nodes(&n.children, t, depth + 1),
+            model::Node::Path(p) => Some((t * p.data.fill.clone()).bounding_box()),
+            model::Node::Glyphs(g) => self.glyphs(g, t),
+        }?;
+        if let Some(clip) = &c.clip {
+            area = area.intersect((t * clip.fill.clone()).bounding_box());
+        }
+        if let Some(uri) = &c.link
+            && area.width() > 0.0
+            && area.height() > 0.0
+        {
+            self.links.push((area, Arc::clone(uri)));
+        }
+        Some(area)
+    }
+
+    fn glyphs(&mut self, g: &model::GlyphsNode, t: Affine) -> Option<Rect> {
+        let mut area: Option<Rect> = None;
+        let vec = |v: Vec2| {
+            let [a, b, c, d, ..] = t.as_coeffs();
+            [(a * v.x + c * v.y) as f32, (b * v.x + d * v.y) as f32]
+        };
+        for s in &g.said {
+            let (from, to) = if s.from.x <= s.to.x {
+                (s.from, s.to)
+            } else {
+                (s.to, s.from)
+            };
+            // Sideways letters lie on their backs: a turned canvas stands them up again.
+            let (at, along, up) = if g.sideways {
+                (
+                    Point::new(from.x + g.font.ascent() * g.em, from.y + 0.5 * g.em),
+                    Vec2::new(0.0, -g.em),
+                    Vec2::new(-g.em, 0.0),
+                )
+            } else {
+                (from, to - from, Vec2::new(0.0, -g.em))
+            };
+            let cell = Rect::new(from.x, from.y - 0.86 * g.em, to.x, from.y + 0.2 * g.em);
+            let cell = t.transform_rect_bbox(cell);
+            area = Some(area.map_or(cell, |a| a.union(cell)));
+            let p = t * at;
+            self.words.push(Word {
+                text: s.text.clone(),
+                at: [p.x as f32, p.y as f32],
+                along: vec(along),
+                up: vec(up),
+                vertical: g.sideways,
+            });
+        }
+        area
+    }
 }
 
 impl Inner {

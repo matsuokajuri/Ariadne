@@ -181,6 +181,9 @@ pub(crate) struct Placed {
     /// Font units → points.
     pub scale: f64,
     pub color: Rgba,
+    /// How far the pen moves on, and the em size: points.
+    pub advance: f64,
+    pub size: f64,
 }
 
 /// A decoration line (underline, strike-through), box space.
@@ -454,6 +457,8 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
                     y: base,
                     scale: g.scale,
                     color: g.color,
+                    advance: adv,
+                    size: g.size,
                 });
             }
             x += adv;

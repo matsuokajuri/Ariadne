@@ -11,8 +11,10 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use crate::page_text::{self, Area, Flow, LinkTarget, PageLink, PageText, PlacedGlyph};
 use crate::{
-    DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel, Rect, Result, Session,
+    ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel, Rect, Result,
+    Session,
 };
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
 
@@ -236,6 +238,112 @@ impl DjvuSession {
             rotated: p.rotation != specular_djvu::Rotation::None,
         })
     }
+
+    fn read_text(&self) -> Result<PageText> {
+        use specular_djvu::Rotation as R;
+        let doc = &self.shared.doc;
+        let page = self.page as usize;
+        let p = doc.page_info(page).map_err(djvu_error)?;
+        let (w, h) = (p.width as f32, p.height as f32);
+        // From the stored page to the page as it is shown.
+        let turn = |a: Area| match p.rotation {
+            R::None => a,
+            R::Ccw90 => [a[1], w - a[2], a[3], w - a[0]],
+            R::Half => [w - a[2], h - a[3], w - a[0], h - a[1]],
+            R::Cw90 => [h - a[3], a[0], h - a[1], a[2]],
+        };
+        let shown = p.display_size();
+        let size = (shown.0.max(1) as f32, shown.1.max(1) as f32);
+        let layer = doc.page_text(page).map_err(djvu_error)?;
+        let mut text = page_text::paragraphs(layer.iter().flat_map(|l| djvu_lines(l, &turn)), size);
+        // Links that cannot be read are no reason to have no text.
+        let links = doc.annotations(page).map(|a| a.links).unwrap_or_default();
+        for l in links {
+            let to = if l.url.starts_with('#') {
+                let Some(to) = doc.resolve_target(&l.url) else {
+                    continue;
+                };
+                LinkTarget::Page(u32::try_from(to).unwrap_or(u32::MAX), None)
+            } else {
+                LinkTarget::Web(l.url.as_str().into())
+            };
+            let (x, y) = (l.x as f32, h - l.y as f32);
+            let a = turn([x, y - l.height as f32, x + l.width as f32, y]);
+            text.links.push(PageLink {
+                areas: vec![[a[0] / size.0, a[1] / size.1, a[2] / size.0, a[3] / size.1]],
+                to,
+            });
+        }
+        Ok(text)
+    }
+}
+
+/// The lines of a page's hidden text, with every letter's share of its word.
+fn djvu_lines(
+    layer: &specular_djvu::TextLayer,
+    turn: &dyn Fn(Area) -> Area,
+) -> Vec<(Flow, Vec<(char, Area)>)> {
+    use specular_djvu::ZoneKind as K;
+    let area = |z: &specular_djvu::Zone| {
+        let (x, y) = (z.x as f32, z.y as f32);
+        turn([x, y, x + z.width as f32, y + z.height as f32])
+    };
+    let mut lines: Vec<Vec<(&str, Area)>> = vec![Vec::new()];
+    // Zones come parents first: a zone is a leaf if the next one is not deeper.
+    for (i, z) in layer.zones.iter().enumerate() {
+        if !matches!(z.kind, K::Word | K::Character) {
+            lines.push(Vec::new());
+        }
+        let leaf = layer.zones.get(i + 1).is_none_or(|n| n.depth <= z.depth);
+        if leaf
+            && let Some(t) = layer.text.get(z.text.clone())
+            && let Some(l) = lines.last_mut()
+        {
+            // A space between the words, wherever the file keeps them.
+            if z.kind == K::Word || t.starts_with(char::is_whitespace) {
+                l.push((" ", area(z)));
+            }
+            l.push((t.trim(), area(z)));
+            if t.ends_with(char::is_whitespace) {
+                l.push((" ", area(z)));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for l in lines {
+        let words: Vec<_> = l.into_iter().filter(|w| !w.0.is_empty()).collect();
+        // A column of ideographs, or a page scanned on its side.
+        let tall = |a: &Area| a[3] - a[1] > 1.5 * (a[2] - a[0]);
+        let letters = words.iter().filter(|w| w.0.chars().count() > 1);
+        let down = letters.clone().count() > 0 && letters.clone().all(|w| tall(&w.1));
+        let rtl = words.iter().any(|w| w.0.chars().any(page_text::is_rtl));
+        let flow = match (down, rtl) {
+            (true, _) => Flow::Down,
+            (false, true) => Flow::Left,
+            (false, false) => Flow::Right,
+        };
+        let mut chars: Vec<(char, Area)> = Vec::new();
+        for (i, (word, a)) in words.iter().enumerate() {
+            if *word == " " {
+                // One between two words, where they meet.
+                let next = words.get(i + 1).map(|w| w.1);
+                if let (Some(last), Some(b)) = (chars.last().copied(), next)
+                    && last.0 != ' '
+                {
+                    chars.push((' ', page_text::between(&last.1, &b)));
+                }
+                continue;
+            }
+            chars.extend(page_text::spread(word, *a, flow));
+        }
+        while chars.last().is_some_and(|c| c.0 == ' ') {
+            chars.pop();
+        }
+        if !chars.is_empty() {
+            out.push((flow, chars));
+        }
+    }
+    out
 }
 
 impl Session for DjvuSession {
@@ -311,6 +419,32 @@ impl Session for DjvuSession {
     fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
         Ok(Arc::new(DjvuSession::new(self.shared.clone(), page)?))
     }
+    fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        fn add(
+            doc: &specular_djvu::Document,
+            list: &[specular_djvu::Bookmark],
+            depth: u32,
+            out: &mut Vec<ContentsEntry>,
+        ) {
+            for b in list {
+                out.push(ContentsEntry {
+                    title: b.title.trim().into(),
+                    depth,
+                    page: doc
+                        .resolve_target(&b.url)
+                        .and_then(|p| u32::try_from(p).ok()),
+                });
+                add(doc, &b.children, depth + 1, out);
+            }
+        }
+        let doc = &self.shared.doc;
+        let mut out = Vec::new();
+        add(doc, doc.outline(), 0, &mut out);
+        (!out.is_empty()).then(|| out.into())
+    }
+    fn page_text(&self, _cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        Some(self.read_text().map(Arc::new))
+    }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         let f = self.shared.doc.facts();
         let get = |k: &str| {
@@ -361,6 +495,25 @@ trait VectorDoc: Send + Sync {
         None
     }
     fn xmp(&self) -> Option<Vec<u8>>;
+    /// What the page says, and its links in fractions of the page.
+    fn text(
+        &self,
+        page: usize,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<(Vec<PlacedGlyph>, Vec<PageLink>)>;
+    fn contents(&self) -> Vec<ContentsEntry> {
+        Vec::new()
+    }
+}
+
+fn placed(l: specular_drawpage::Letter) -> PlacedGlyph {
+    PlacedGlyph {
+        text: l.c.to_string().into(),
+        at: l.at,
+        along: l.along,
+        up: l.up,
+        vertical: false,
+    }
 }
 
 struct Xps(specular_xps::Document);
@@ -427,6 +580,45 @@ impl VectorDoc for Xps {
             producer: None,
         })
     }
+    fn text(
+        &self,
+        page: usize,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<(Vec<PlacedGlyph>, Vec<PageLink>)> {
+        use specular_xps::{RenderError as E, Target};
+        let (words, links) = self.0.words(page, cancel).map_err(|e| match e {
+            E::Cancelled => DecodeError::Cancelled,
+            e => DecodeError::Malformed(e.to_string()),
+        })?;
+        let (w, h) = self.0.page_size(page).unwrap_or((1.0, 1.0));
+        let (w, h) = (w as f32, h as f32);
+        let glyphs = words.into_iter().map(|w| PlacedGlyph {
+            text: w.text,
+            at: w.at,
+            along: w.along,
+            up: w.up,
+            vertical: w.vertical,
+        });
+        let links = links.into_iter().map(|l| PageLink {
+            areas: vec![[l.area[0] / w, l.area[1] / h, l.area[2] / w, l.area[3] / h]],
+            to: match l.to {
+                Target::Page(p) => LinkTarget::Page(u32::try_from(p).unwrap_or(u32::MAX), None),
+                Target::Address(s) => LinkTarget::Web(s.into()),
+            },
+        });
+        Ok((glyphs.collect(), links.collect()))
+    }
+    fn contents(&self) -> Vec<ContentsEntry> {
+        self.0
+            .outline()
+            .iter()
+            .map(|b| ContentsEntry {
+                title: b.title.as_str().into(),
+                depth: b.depth,
+                page: b.page.and_then(|p| u32::try_from(p).ok()),
+            })
+            .collect()
+    }
 }
 
 struct Cgm(specular_cgm::Document);
@@ -464,6 +656,14 @@ impl VectorDoc for Cgm {
             E::TooLarge(..) => DecodeError::TooLarge,
             e => DecodeError::Malformed(e.to_string()),
         })
+    }
+    fn text(
+        &self,
+        page: usize,
+        _cancel: &dyn Fn() -> bool,
+    ) -> Result<(Vec<PlacedGlyph>, Vec<PageLink>)> {
+        let letters = self.0.letters(page);
+        Ok((letters.into_iter().map(placed).collect(), Vec::new()))
     }
     fn describe(&self, page: usize) -> String {
         let f = self.0.facts();
@@ -543,6 +743,15 @@ impl VectorDoc for DrawDoc {
             E::TooLarge(..) => DecodeError::TooLarge,
             e => DecodeError::Malformed(e.to_string()),
         })
+    }
+    fn text(
+        &self,
+        page: usize,
+        _cancel: &dyn Fn() -> bool,
+    ) -> Result<(Vec<PlacedGlyph>, Vec<PageLink>)> {
+        let letters = self.pages.get(page).map(specular_drawpage::letters);
+        let glyphs = letters.unwrap_or_default().into_iter().map(placed);
+        Ok((glyphs.collect(), Vec::new()))
     }
     fn describe(&self, page: usize) -> String {
         (self.describe)(page)
@@ -781,6 +990,20 @@ impl Session for VectorSession {
     }
     fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
         Ok(Arc::new(VectorSession::new(self.shared.clone(), page)?))
+    }
+    fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        let list = self.shared.doc.contents();
+        (!list.is_empty()).then(|| list.into())
+    }
+    fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        let stop = || cancel.is_cancelled();
+        let found = self.shared.doc.text(self.page as usize, &stop);
+        Some(found.map(|(glyphs, links)| {
+            let size = (self.points.0 as f32, self.points.1 as f32);
+            let mut text = page_text::assemble(glyphs, size);
+            text.links = links;
+            Arc::new(text)
+        }))
     }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         self.shared.doc.xmp()

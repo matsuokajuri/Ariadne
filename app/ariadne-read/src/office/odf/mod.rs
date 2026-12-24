@@ -11,9 +11,11 @@ mod text;
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use specular_decode::DecodeError;
 
+use super::link;
 use super::old::Parts;
 use super::xml::{El, Package, escape, number};
 
@@ -865,7 +867,8 @@ struct Walk {
     key: String,
     /// 前面刚好是空白：再来的空白不要了。
     blank: bool,
-    link: bool,
+    /// 点一下去哪。
+    link: Option<Arc<str>>,
 }
 
 /// 段落里不显示的东西。
@@ -909,7 +912,9 @@ impl Odf {
                     v.append(&mut inner.props.0);
                     inner.props.0 = v;
                     inner.key = format!("{}|{name}", inner.key);
-                    inner.link |= k.is("a");
+                    if k.is("a") {
+                        inner.link = k.at("href").and_then(link::odf).map(Into::into);
+                    }
                     self.inline(scope, k, &mut inner, out);
                     w.blank = inner.blank;
                 }
@@ -919,6 +924,7 @@ impl Odf {
                     w.blank = false;
                 }
                 "hidden-text" | "hidden-paragraph" if k.at("is-hidden") == Some("true") => {}
+                "bookmark" | "bookmark-start" => out.thing(w, k),
                 n if is_mark(n) => {}
                 "tab" | "line-break" | "page-number" | "page-count" | "note" | "frame" | "ruby"
                 | "g" | "control" | "header" | "footer" | "date-time" => {

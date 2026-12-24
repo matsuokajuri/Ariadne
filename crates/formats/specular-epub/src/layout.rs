@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parley::{
-    Alignment, AlignmentOptions, FontFamily, FontStyle, FontWeight, InlineBox, InlineBoxKind,
-    LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
+    Alignment, AlignmentOptions, BreakReason, FontFamily, FontStyle, FontWeight, InlineBox,
+    InlineBoxKind, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
 };
 use skrifa::MetadataProvider;
 use skrifa::instance::{LocationRef, Size};
@@ -43,6 +43,8 @@ const INDENT_BOX: u64 = u64::MAX;
 pub(crate) struct Ink {
     color: [u8; 4],
     shift: f32,
+    /// The link the run is part of.
+    link: Option<u32>,
 }
 
 pub(crate) struct FontEntry {
@@ -80,6 +82,37 @@ pub(crate) enum Item {
         w: f32,
         h: f32,
     },
+    /// What the glyphs of a line say; draws nothing.
+    Text(TextLine),
+    /// The place of link `id`; draws nothing.
+    Link {
+        id: u32,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    },
+}
+
+/// A line of text on a page (CSS px, y down).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TextLine {
+    /// Each character with the left and right end of its cell, in reading order.
+    pub chars: Vec<(char, f32, f32)>,
+    pub top: f32,
+    pub bottom: f32,
+    /// Whether its paragraph goes on in the next line.
+    pub wraps: bool,
+    pub rtl: bool,
+}
+
+/// Where a link of a book leads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkTo {
+    /// A page of the book.
+    Page(usize),
+    /// An address outside the book.
+    Address(String),
 }
 
 impl Item {
@@ -91,9 +124,17 @@ impl Item {
                     p.2 += dy;
                 }
             }
-            Item::Rect { x, y, .. } | Item::Image { x, y, .. } => {
+            Item::Rect { x, y, .. } | Item::Image { x, y, .. } | Item::Link { x, y, .. } => {
                 *x += dx;
                 *y += dy;
+            }
+            Item::Text(t) => {
+                for c in &mut t.chars {
+                    c.1 += dx;
+                    c.2 += dx;
+                }
+                t.top += dy;
+                t.bottom += dy;
             }
         }
     }
@@ -127,6 +168,8 @@ pub struct Pages {
     anchors: HashMap<(usize, String), usize>,
     spine_first: Vec<Option<usize>>,
     toc_pages: Vec<Option<usize>>,
+    /// Where each link leads (`None`: nowhere in the book).
+    links: Vec<Option<LinkTo>>,
     pub(crate) inner: Arc<Inner>,
     pub(crate) decoder: Arc<dyn ImageDecoder>,
     pub(crate) cache: crate::render::Cache,
@@ -176,6 +219,33 @@ impl Pages {
     /// The page the table of contents' entry `toc_index` points to.
     pub fn toc_page(&self, toc_index: usize) -> Option<usize> {
         self.toc_pages.get(toc_index).copied().flatten()
+    }
+
+    /// The lines of text of page `i`, in reading order.
+    pub fn text(&self, i: usize) -> impl Iterator<Item = &TextLine> {
+        self.pages
+            .get(i)
+            .into_iter()
+            .flat_map(|p| &p.items)
+            .filter_map(|it| match it {
+                Item::Text(t) => Some(t),
+                _ => None,
+            })
+    }
+
+    /// The links of page `i`: left, top, right and bottom (CSS px), and where each leads.
+    pub fn links(&self, i: usize) -> impl Iterator<Item = ([f32; 4], &LinkTo)> {
+        self.pages
+            .get(i)
+            .into_iter()
+            .flat_map(|p| &p.items)
+            .filter_map(|it| match it {
+                Item::Link { id, x, y, w, h } => {
+                    let to = self.links.get(*id as usize)?.as_ref()?;
+                    Some(([*x, *y, x + w, y + h], to))
+                }
+                _ => None,
+            })
     }
 
     /// Byte sizes of the font files the pages draw with (tests: a book's own font is used).
@@ -333,6 +403,13 @@ struct Ctx<'a> {
     /// Elements being laid out, outermost first ([`MAX_LAYOUT_DEPTH`]).
     depth: u32,
     paragraphs: u32,
+    links: Vec<Href>,
+}
+
+/// A link as written: out of the book, or to an archive path and a fragment.
+enum Href {
+    Out(String),
+    In(String, Option<String>),
 }
 
 impl Ctx<'_> {
@@ -426,6 +503,8 @@ struct DocCtx<'a> {
     doc: &'a Doc,
     styles: Styles,
     base: String,
+    /// The document's own archive path.
+    path: String,
 }
 
 fn apply_case(t: &str, case: Case, small_caps: bool) -> Cow<'_, str> {
@@ -459,6 +538,7 @@ fn span_style(ctx: &Ctx, s: &Style) -> SpanStyle {
         ink: Ink {
             color: if s.hidden { [0, 0, 0, 0] } else { s.color },
             shift: s.shift,
+            link: s.link,
         },
         underline: s.underline,
         strike: s.strike,
@@ -557,6 +637,49 @@ fn parley_align(a: Align) -> Alignment {
 /// A laid-out line: height, baseline (from its top), items, byte range.
 type ShapedLine = (f32, f32, Vec<Item>, std::ops::Range<usize>);
 
+/// What a laid-out line says and where each letter of it is, from the line's top.
+fn letters(line: &parley::Line<'_, Ink>, text: &str, top: f32) -> TextLine {
+    // Clusters in the order they stand, each with its place in the text.
+    let mut clusters: Vec<(std::ops::Range<usize>, f32, f32, bool)> = Vec::new();
+    let mut last = None;
+    for it in line.items() {
+        let PositionedLayoutItem::GlyphRun(gr) = it else {
+            continue;
+        };
+        // A run comes once for every style in it, the leftmost part first.
+        let run = gr.run();
+        if last.replace(run.index()) == Some(run.index()) {
+            continue;
+        }
+        let mut x = gr.offset();
+        for c in run.visual_clusters() {
+            let end = x + c.advance();
+            clusters.push((c.text_range(), x, end, c.is_rtl()));
+            x = end;
+        }
+    }
+    let rtl = clusters.iter().filter(|c| c.3).count() * 2 > clusters.len();
+    clusters.sort_by_key(|c| c.0.start);
+    let m = line.metrics();
+    TextLine {
+        chars: clusters
+            .into_iter()
+            .flat_map(|(r, a, b, _)| {
+                let s = text.get(r).unwrap_or_default();
+                s.chars().map(move |c| (c, a, b))
+            })
+            .filter(|c| !c.0.is_control() && !matches!(c.0, '\u{200E}' | '\u{200F}'))
+            .collect(),
+        top: m.baseline - m.ascent - top,
+        bottom: m.baseline + m.descent - top,
+        wraps: matches!(
+            line.break_reason(),
+            BreakReason::Regular | BreakReason::Emergency
+        ),
+        rtl,
+    }
+}
+
 /// Lays `text` out in `spans` at `width`: its lines, as boxes (items relative to each
 /// line's top), with the byte range of each.
 fn shape(
@@ -635,7 +758,7 @@ fn shape(
         let m = line.metrics();
         let top = m.block_min_coord;
         let h = (m.block_max_coord - m.block_min_coord).max(0.0);
-        let mut items = Vec::new();
+        let mut items = vec![Item::Text(letters(&line, text, top))];
         for it in line.items() {
             match it {
                 PositionedLayoutItem::GlyphRun(gr) => {
@@ -655,6 +778,15 @@ fn shape(
                     let x0 = gr.offset();
                     let w = gr.advance();
                     let base_y = gr.baseline() + dy;
+                    if let Some(id) = ink.link {
+                        items.push(Item::Link {
+                            id,
+                            x: x0,
+                            y: base_y - rm.ascent,
+                            w,
+                            h: rm.ascent + rm.descent,
+                        });
+                    }
                     if gr.style().underline.is_some() {
                         let t = rm.underline_size.max(0.6);
                         items.push(Item::Rect {
@@ -791,7 +923,16 @@ fn flush(ctx: &mut Ctx, f: &mut Flow) {
                 };
                 for mut it in mitems {
                     it.shift(x, baseline - mb);
-                    items.push(it);
+                    match (it, items.first_mut()) {
+                        // The bullet or number is the start of what the line says.
+                        (Item::Text(mut bullet), Some(Item::Text(line))) => {
+                            let gap = bullet.chars.last().map(|c| (' ', c.2, c.2));
+                            bullet.chars.extend(gap);
+                            bullet.chars.append(&mut line.chars);
+                            line.chars = bullet.chars;
+                        }
+                        (it, _) => items.push(it),
+                    }
                 }
             }
         }
@@ -1010,9 +1151,20 @@ fn walk_children(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, node: NodeId, parent: 
             Kind::Element { attrs, .. } => {
                 let tag = doc.local(c).unwrap_or("").to_owned();
                 let decls = d.styles.matching(doc, c);
-                let s = compute(&tag, attrs, &decls, parent, f.width, ctx.root_size);
+                let mut s = compute(&tag, attrs, &decls, parent, f.width, ctx.root_size);
                 if s.display == Display::None {
                     continue;
+                }
+                if tag == "a"
+                    && let Some(href) = doc.attr(c, "href").map(str::trim)
+                    && !href.is_empty()
+                {
+                    s.link = u32::try_from(ctx.links.len()).ok();
+                    ctx.links.push(match resolve(&d.base, href) {
+                        Some((path, fragment)) if !path.is_empty() => Href::In(path, fragment),
+                        Some((_, fragment)) => Href::In(d.path.clone(), fragment),
+                        None => Href::Out(href.to_owned()),
+                    });
                 }
                 if let Some(id) = doc.attr_exact(c, "id") {
                     f.anchor(id);
@@ -1635,6 +1787,7 @@ pub(crate) fn paginate(
         table_depth: 0,
         depth: 0,
         paragraphs: 0,
+        links: Vec::new(),
     };
     let mut anchors = HashMap::new();
     let mut pages: Vec<PageData> = Vec::new();
@@ -1703,6 +1856,7 @@ pub(crate) fn paginate(
                 doc: &doc,
                 styles,
                 base,
+                path: m.path.clone(),
             };
             if let Some(pic) = sole
                 && (fixed || si == 0 || pkg.cover_page.as_deref() == Some(m.path.as_str()))
@@ -1802,8 +1956,25 @@ pub(crate) fn paginate(
         font_table,
         images,
         fonts,
+        links,
         ..
     } = ctx;
+    let spine_at: HashMap<&str, usize> = (pkg.spine.iter().enumerate().rev())
+        .map(|(i, s)| (pkg.manifest[s.manifest].path.as_str(), i))
+        .collect();
+    let links = links
+        .into_iter()
+        .map(|l| match l {
+            Href::Out(s) => Some(LinkTo::Address(s)),
+            Href::In(path, fragment) => {
+                let sp = *spine_at.get(path.as_str())?;
+                fragment
+                    .and_then(|f| anchors.get(&(sp, f)).copied())
+                    .or(spine_first.get(sp).copied().flatten())
+                    .map(LinkTo::Page)
+            }
+        })
+        .collect();
     Ok(Pages {
         pages,
         fonts: font_table,
@@ -1812,6 +1983,7 @@ pub(crate) fn paginate(
         anchors,
         spine_first,
         toc_pages,
+        links,
         inner: inner.clone(),
         decoder,
         cache: Default::default(),

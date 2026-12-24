@@ -169,6 +169,7 @@ enum End {
     Words,
     Picture,
     Code,
+    Bookmark,
     Field,
     Prop,
     Shape,
@@ -758,6 +759,11 @@ impl Rtf {
                 end = Some(End::Field);
                 self.state().to
             }
+            "bkmkstart" if self.state().to == To::Body => {
+                self.code.clear();
+                end = Some(End::Bookmark);
+                To::Code
+            }
             "fldinst" => {
                 self.code.clear();
                 end = Some(End::Code);
@@ -913,6 +919,10 @@ impl Rtf {
                         escape(&code)
                     ));
                     self.mark("<fldChar fldCharType=\"separate\"/>");
+                }
+                End::Bookmark => {
+                    let name = std::mem::take(&mut self.code);
+                    self.mark(&format!("<bookmarkStart name=\"{}\"/>", escape(&name)));
                 }
                 End::Field => self.mark("<fldChar fldCharType=\"end\"/>"),
                 End::Prop => {

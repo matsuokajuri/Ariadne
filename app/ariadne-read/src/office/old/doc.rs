@@ -102,6 +102,8 @@ struct Doc<'a> {
     in_head: bool,
     /// 脚注、尾注的记号在哪：编号、是不是自己写的记号。
     notes: HashMap<usize, (usize, usize, bool)>,
+    /// 书签：从第几个字起，叫什么。
+    marks: BTreeMap<usize, Vec<String>>,
     sections: Vec<(usize, Vec<Sprm<'a>>)>,
     parts: Parts,
     part: String,
@@ -183,6 +185,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         boxes: Default::default(),
         in_head: false,
         notes: HashMap::new(),
+        marks: BTreeMap::new(),
         sections: Vec::new(),
         parts: Parts::default(),
         part: DOC.into(),
@@ -206,6 +209,10 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         for (n, (cp, k)) in at.iter().zip(kinds).enumerate() {
             d.notes.insert(*cp, (which, n + 1, u16_at(k, 0) == Some(0)));
         }
+    }
+    let (at, _) = plc(block(main, table, 22), 4);
+    for (cp, name) in at.into_iter().zip(names(block(main, table, 21))) {
+        d.marks.entry(cp).or_default().push(name);
     }
     for (which, (n, base)) in [(56, frames), (58, head_frames)].into_iter().enumerate() {
         let (at, _) = plc(block(main, table, n), 22);
@@ -347,6 +354,24 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
 }
 
 const DOC: &str = "word/document.xml";
+
+/// 一串名字（书签的）：每个前面写着几个字。
+fn names(d: &[u8]) -> Vec<String> {
+    let n = usize::from(
+        u16_at(d, 2)
+            .filter(|_| u16_at(d, 0) == Some(0xFFFF))
+            .unwrap_or(0),
+    );
+    let mut at = 6;
+    (0..n)
+        .map_while(|_| {
+            let len = usize::from(u16_at(d, at)?) * 2;
+            let s = d.get(at + 2..at + 2 + len)?;
+            at += 2 + len;
+            Some(wide(s))
+        })
+        .collect()
+}
 
 fn fonts(d: &[u8]) -> Vec<String> {
     let n = usize::from(u16_at(d, 0).unwrap_or(0));
@@ -1228,6 +1253,13 @@ impl<'a> Doc<'a> {
         out.push_str("<p>");
         if !props.is_empty() {
             out.push_str(&format!("<pPr>{props}</pPr>"));
+        }
+        for name in self
+            .marks
+            .range(p.from..=p.to.max(p.from))
+            .flat_map(|m| m.1)
+        {
+            out.push_str(&format!("<bookmarkStart name=\"{}\"/>", escape(name)));
         }
         for (from, to, list) in self.runs_in(p.from, p.to) {
             self.run(from, to, &list, p.style, out);

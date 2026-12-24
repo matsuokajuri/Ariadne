@@ -679,6 +679,7 @@ impl Maker<'_> {
                 "index-body" | "table-of-content" | "illustration-index" | "table-index"
                 | "object-index" | "user-index" | "alphabetical-index" | "bibliography"
                 | "index-title" | "numbered-paragraph" => self.blocks(&k.kids, None, out),
+                "a" => self.blocks(&k.kids, None, out),
                 "frame" | "g" => self.text.flow.pending.push(k.clone()),
                 n if draw::is_shape(n) => self.text.flow.pending.push(k.clone()),
                 _ => {}
@@ -978,7 +979,7 @@ impl Maker<'_> {
             props: text,
             key: format!("{}|{name}", self.text.base.key),
             blank: true,
-            link: false,
+            link: None,
         };
         let pending = std::mem::take(&mut self.text.flow.pending);
         let label = self.text.flow.label.take();
@@ -1883,13 +1884,26 @@ struct Runs<'m, 'a> {
     out: String,
 }
 
+impl Runs<'_, '_> {
+    /// `from` 以后写的都套上超链接。
+    fn tie(&mut self, w: &Walk, from: usize) {
+        if let Some(to) = w.link.as_deref().filter(|_| self.out.len() > from) {
+            self.out
+                .insert_str(from, &format!("<hyperlink href=\"{}\">", escape(to)));
+            self.out.push_str("</hyperlink>");
+        }
+    }
+}
+
 impl Sink for Runs<'_, '_> {
     fn text(&mut self, w: &Walk, s: &str) {
+        let from = self.out.len();
         let (look, f) = self.m.face(w, false);
         let (east, g) = self.m.face(w, true);
         let t = |s: &str| format!("<t xml:space=\"preserve\">{}</t>", escape(s));
         if (f.size - g.size).abs() < 0.01 && f.bold == g.bold && f.italic == g.italic {
             let _ = write!(self.out, "<r>{look}{}</r>", t(s));
+            self.tie(w, from);
             return;
         }
         // 中文和西文的大小、粗细不一样，分开写。
@@ -1901,12 +1915,14 @@ impl Sink for Runs<'_, '_> {
                 t(&s)
             );
         }
+        self.tie(w, from);
     }
 
     fn thing(&mut self, w: &Walk, e: &El) {
         let field = |look: String, code: &str| {
             format!("<fldSimple instr=\" {code} \"><r>{look}<t>1</t></r></fldSimple>")
         };
+        let from = self.out.len();
         match &*e.name {
             "tab" | "line-break" => {
                 let look = self.m.face(w, false).0;
@@ -1970,6 +1986,11 @@ impl Sink for Runs<'_, '_> {
                 );
             }
             "control" => {}
+            "bookmark" | "bookmark-start" => {
+                let name = escape(e.at("name").unwrap_or(""));
+                let _ = write!(self.out, "<bookmarkStart name=\"{name}\"/>");
+                return;
+            }
             // 公式跟着字排，不当图。
             "frame" if e.at("anchor-type") == Some("as-char") && self.math(e) => {}
             "header" | "footer" | "date-time" => self.text(w, &e.words()),
@@ -1978,6 +1999,9 @@ impl Sink for Runs<'_, '_> {
                 self.m.float(e, &mut o);
                 self.out.push_str(&o);
             }
+        }
+        if !matches!(&*e.name, "header" | "footer" | "date-time") {
+            self.tie(w, from);
         }
     }
 }

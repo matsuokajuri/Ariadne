@@ -98,6 +98,13 @@ export global Doc {
     in property <[Thumb]> thumbs;
     in property <int> thumb-at: -1;
     in property <float> thumb-aspect: 0.75;
+    // 选中的字、找到的字、正停着的那一处，在窗口里是哪几块
+    in property <[Leaf]> chosen;
+    in property <[Leaf]> found;
+    in property <[Leaf]> found-now;
+    // 鼠标下面是什么：0 纸，1 字，2 链接；链接去哪儿
+    in property <int> pointer;
+    in property <string> address;
     // 字体试写
     in-out property <string> trial;
     in property <image> trial-print;
@@ -112,6 +119,24 @@ export global Doc {
     callback go-page(int);
     callback scroll-to(float);
     callback try-out();
+}
+
+// 查找框，和文档里的右键菜单
+export global Find {
+    in-out property <bool> open;
+    in-out property <string> text;
+    // “3 / 17”“没有找到”
+    in property <string> count;
+    in property <bool> found;
+    // 右键点在网址上、选着东西
+    in property <string> menu-link;
+    in property <bool> menu-chosen;
+
+    callback typed(string);
+    // 下一处是 true
+    callback step(bool);
+    callback close();
+    callback picked(string);
 }
 
 // 表格

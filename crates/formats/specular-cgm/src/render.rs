@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use kurbo::{Affine, Rect, Shape, Stroke};
+use kurbo::{Affine, Point, Rect, Shape, Stroke};
+use specular_vector::Letter;
 use specular_vector::fonts::{Face, Fonts};
 use specular_vector::scene::FontSpec;
 use vello_cpu::color::{AlphaColor, Srgb};
@@ -217,25 +218,36 @@ fn cap_height(f: &Face) -> f64 {
         .map_or(f64::from(f.cap_height.max(1.0)), |b| b.y1)
 }
 
+/// The letters of a picture where they are drawn, in drawing order.
+pub(crate) fn letters(pic: &Picture, faces: &[Arc<Face>], fonts: &Fonts) -> Vec<Letter> {
+    let mut out = Vec::new();
+    for op in &pic.ops {
+        if let Op::Text(t) = op {
+            let (placed, to_page) = layout(t, faces, fonts);
+            out.extend(placed.iter().map(|p| {
+                let em = f64::from(p.face.units_per_em) * p.sy;
+                Letter::new(p.c, to_page, Point::new(p.x, p.y), p.adv, em)
+            }));
+        }
+    }
+    out
+}
+
 /// One placed glyph: its face, character and position in text units.
-struct Placed<'a> {
-    face: &'a Arc<Face>,
+struct Placed {
+    face: Arc<Face>,
     c: char,
     x: f64,
     y: f64,
+    adv: f64,
     /// Font units → text units, horizontally and vertically.
     sx: f64,
     sy: f64,
     colour: Rgba,
 }
 
-fn draw_text(
-    ctx: &mut RenderContext,
-    base: Affine,
-    t: &TextOp,
-    faces: &[Arc<Face>],
-    fonts: &Fonts,
-) {
+/// Lays a text element out: its glyphs in text units, and from those to the page.
+fn layout(t: &TextOp, faces: &[Arc<Face>], fonts: &Fonts) -> (Vec<Placed>, Affine) {
     let default = fonts.default_face(false);
     let mut fallbacks: Vec<Arc<Face>> = Vec::new();
     // Lay the runs out along the baseline, in text units (one unit = cap height).
@@ -281,7 +293,7 @@ fn draw_text(
         }
     }
     if glyphs.is_empty() {
-        return;
+        return (Vec::new(), t.transform);
     }
     let vertical = t.path >= 2;
     let line = (asc - desc).max(1.0);
@@ -381,19 +393,37 @@ fn draw_text(
             VAlign::Continuous(f) => -f,
         }
     };
-    let text = base * t.transform * Affine::scale_non_uniform(kx, ky) * Affine::translate((dx, dy));
+    let text = t.transform * Affine::scale_non_uniform(kx, ky) * Affine::translate((dx, dy));
+    let placed = placed
+        .into_iter()
+        .map(|(i, x, y)| {
+            let g = &glyphs[i];
+            Placed {
+                face: g.face.clone(),
+                c: g.c,
+                x,
+                y,
+                adv: g.adv,
+                sx: g.sx,
+                sy: g.sy,
+                colour: g.colour,
+            }
+        })
+        .collect();
+    (placed, text)
+}
+
+fn draw_text(
+    ctx: &mut RenderContext,
+    base: Affine,
+    t: &TextOp,
+    faces: &[Arc<Face>],
+    fonts: &Fonts,
+) {
+    let (placed, text) = layout(t, faces, fonts);
+    let text = base * text;
     ctx.set_fill_rule(Fill::NonZero);
-    for &(i, x, y) in &placed {
-        let g = &glyphs[i];
-        let p = Placed {
-            face: &g.face,
-            c: g.c,
-            x,
-            y,
-            sx: g.sx,
-            sy: g.sy,
-            colour: g.colour,
-        };
+    for p in &placed {
         let Some(glyph) = p.face.glyph(p.c) else {
             continue;
         };

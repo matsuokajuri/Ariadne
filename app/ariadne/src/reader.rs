@@ -22,6 +22,7 @@ use crate::pixels::{self, Rgba};
 use crate::press::Press;
 use crate::slots::Slots;
 use crate::strip::{Fit, Flow, Frame, Placed, Strip};
+use crate::words::{News, Texts, Words};
 use crate::{AppWindow, Desk, Doc, Leaf, Thumb};
 
 type Pixels = SharedPixelBuffer<slint::Rgba8Pixel>;
@@ -44,10 +45,27 @@ const NIGHT_INK: [u8; 3] = [0xd6, 0xd9, 0xde];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Key {
-    Page { n: u32, w: u32, tone: u8 },
-    Part { n: u32, part: Part, tone: u8 },
-    Thumb { n: u32, tone: u8 },
-    Sizes { from: u32 },
+    Page {
+        n: u32,
+        w: u32,
+        tone: u8,
+    },
+    Part {
+        n: u32,
+        part: Part,
+        tone: u8,
+    },
+    Thumb {
+        n: u32,
+        tone: u8,
+    },
+    Sizes {
+        from: u32,
+    },
+    /// 这一页的字。
+    Text {
+        n: u32,
+    },
 }
 
 /// 一页放大到 `full` 像素宽时，其中的一块。
@@ -93,6 +111,8 @@ enum Got {
         from: u32,
         sizes: Vec<(f32, f32)>,
     },
+    /// 字已经放在 [`Words`] 那儿了。
+    Text,
 }
 
 struct Print {
@@ -113,6 +133,7 @@ struct Have {
 /// 后台画画的一方：文档和它最近打开的几页。
 struct Studio {
     doc: Arc<dyn Session>,
+    texts: Arc<Texts>,
     open: Mutex<VecDeque<(u32, Arc<dyn Session>)>>,
 }
 
@@ -203,6 +224,10 @@ impl Studio {
                     sizes.push(loader::leaf_size(&*s));
                 }
                 Got::Sizes { from, sizes }
+            }
+            Key::Text { n } => {
+                self.texts.read(n, true, cancel)?;
+                Got::Text
             }
         })
     }
@@ -326,6 +351,7 @@ impl Model for Thumbs {
 
 pub struct Reader {
     pub strip: Strip,
+    pub words: Words,
     press: Press<Key>,
     rx: mpsc::Receiver<Got>,
     pages: HashMap<u32, Have>,
@@ -344,6 +370,12 @@ pub struct Reader {
     glide: Glide,
     /// 露着的都画好了。
     ready: bool,
+    /// 露着的几页，字也都取来了。
+    lettered: bool,
+    /// 选字时拖出了窗口，纸自己往那边走；记着上一步是什么时候。
+    pulled: Option<Instant>,
+    /// 点链接、跳到别处以前看的地方，回去用。
+    trail: Vec<f64>,
     page: u32,
 }
 
@@ -421,8 +453,10 @@ impl Reader {
         };
         let sizes = vec![size; pages as usize];
         let (tx, rx) = mpsc::channel();
+        let words = Words::new(ui, Arc::clone(&doc), Arc::clone(&wake));
         let studio = Studio {
             doc: Arc::clone(&doc),
+            texts: Arc::clone(&words.texts),
             open: Mutex::default(),
         };
         let unit = ui.window().scale_factor().max(0.1);
@@ -464,6 +498,7 @@ impl Reader {
         let same = matches!(desk, Desk::Text | Desk::Book);
         let mut r = Reader {
             strip,
+            words,
             press,
             rx,
             pages: HashMap::new(),
@@ -479,6 +514,9 @@ impl Reader {
             version: 0,
             glide: Glide::default(),
             ready: false,
+            lettered: false,
+            pulled: None,
+            trail: Vec::new(),
             page: u32::MAX,
         };
         r.show_tone(ui);
@@ -506,8 +544,8 @@ impl Reader {
         self.layout(ui);
     }
 
-    /// 收下后台画好的；返回要告诉用户的话。
-    pub fn take(&mut self) -> Option<String> {
+    /// 收下后台画好的；返回要告诉用户的话，和正文那边要接着做的事。
+    pub fn take(&mut self) -> (Option<String>, News) {
         let mut said = None;
         while let Ok(g) = self.rx.try_recv() {
             self.version += 1;
@@ -587,9 +625,14 @@ impl Reader {
                         self.thumbs.notify.row_changed(n);
                     }
                 }
+                Got::Text => {}
             }
         }
-        said
+        let news = self.words.take();
+        if let Some((page, area)) = news.go {
+            self.strip.reveal(page, area);
+        }
+        (said, news)
     }
 
     /// 摆好页面，把还缺的交给后台。
@@ -600,6 +643,7 @@ impl Reader {
         let seen = self.strip.seen();
         self.want(&seen, unit);
         self.show(ui, &seen);
+        self.words.show(&seen);
         self.tell(ui, &seen);
     }
 
@@ -662,6 +706,13 @@ impl Reader {
                         },
                     ));
                 }
+            }
+        }
+        self.lettered = true;
+        for p in seen {
+            if self.words.texts.got(p.page).is_none() {
+                self.lettered = false;
+                list.push((false, Key::Text { n: p.page }));
             }
         }
         // 前后各备两页，翻过去就有。
@@ -798,6 +849,9 @@ impl Reader {
 
     /// 滚轮拨过以后走一小步；还没走完返回 `true`。
     pub fn glide(&mut self, now: Instant) -> bool {
+        if self.pull(now) {
+            return true;
+        }
         if !self.glide.moving() {
             return false;
         }
@@ -813,10 +867,67 @@ impl Reader {
         self.glide.stop();
     }
 
+    /// 选着字拖出了窗口的上边或下边：纸往那边走，离得越远走得越快。
+    fn pull(&mut self, now: Instant) -> bool {
+        let far = self.words.beyond(self.strip.win.1);
+        if far == 0.0 {
+            self.pulled = None;
+            return false;
+        }
+        if let Some(t) = self.pulled.replace(now) {
+            let dt = (now - t).as_secs_f32().min(0.1);
+            let speed = (far * 12.0).clamp(-2400.0, 2400.0);
+            self.strip.scroll(0.0, -speed * dt);
+            self.words.extend(&self.strip.seen());
+        }
+        true
+    }
+
+    /// 要跳到别处了：记下此刻看的地方。
+    pub fn leave_mark(&mut self) {
+        let here = self.strip.place();
+        if self.trail.last() != Some(&here) {
+            self.trail.push(here);
+        }
+    }
+
+    /// 窗口里最上面那一行开头的几个字，重新排过以后靠它找回原处。
+    pub fn first_words(&self) -> Option<String> {
+        self.words.first(&self.strip.seen())
+    }
+
+    /// 同一本书重新排过：停在原来那一行，回去的路也留着。
+    /// `near` 是照章节估的页。
+    pub fn take_over(&mut self, old: Reader, near: Option<u32>, first: Option<&str>) {
+        self.trail = old.trail;
+        let pages = self.strip.count();
+        if let Some(n) = near {
+            self.strip.go(n);
+        }
+        let near = near.unwrap_or_else(|| self.page());
+        let found = first.and_then(|t| self.words.locate(t, near, pages));
+        if let Some((page, down)) = found {
+            match self.strip.flow {
+                Flow::Scroll => self.strip.go_to(page, down),
+                _ => self.strip.go(page),
+            }
+        }
+    }
+
+    /// 回到上一次跳走以前的地方。
+    pub fn go_back(&mut self) -> bool {
+        let Some(place) = self.trail.pop() else {
+            return false;
+        };
+        self.stop();
+        self.strip.set_place(place);
+        true
+    }
+
     /// 露着的都画好了，也不在滚了。
     #[cfg(feature = "script")]
     pub fn settled(&self) -> bool {
-        self.ready && !self.glide.moving()
+        self.ready && self.lettered && !self.glide.moving() && !self.words.busy()
     }
 }
 

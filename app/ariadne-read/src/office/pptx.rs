@@ -6,7 +6,7 @@ use std::fmt::Write;
 use super::draw::{Color, ColorMap, Fill, Kit, Look, Place, Theme, r2};
 use super::shapes::{self, Host, Levels, TextSetup};
 use super::xml::{El, Package, Rels};
-use super::{Made, Page};
+use super::{Made, Page, link};
 
 /// 一张版式或母版。
 struct Sheet {
@@ -339,7 +339,13 @@ pub fn convert(pkg: Package) -> Option<Made> {
         };
         let _ = write!(
             html,
-            r#"<div class="page" style="width:{}pt;height:{}pt">"#,
+            r#"<div class="page"{} style="width:{}pt;height:{}pt">"#,
+            link::marks(
+                &std::iter::once(path.as_str())
+                    .chain(slide.e.at("name"))
+                    .map(link::name)
+                    .collect::<Vec<_>>()
+            ),
             r2(w),
             r2(h)
         );

@@ -63,6 +63,8 @@ pub struct Strip {
 }
 
 pub const LEAST: f32 = 0.1;
+/// 离窗口的边不到这么远，算没露出来。
+const EDGE: f32 = 24.0;
 pub const MOST: f32 = 32.0;
 
 impl Strip {
@@ -455,6 +457,46 @@ impl Strip {
         self.settle();
     }
 
+    /// 去第 `page` 页往下几分之几的地方，那儿停在窗口上边一点。
+    pub fn go_to(&mut self, page: u32, down: f32) {
+        self.go(page);
+        if self.sizes.is_empty() || down <= 0.0 {
+            return;
+        }
+        let page = page.min(self.count() - 1);
+        // `go` 会让上一页露出一点边，这时最上面的是上一页。
+        self.at = self.row(page);
+        self.off = self.inner(page) + down * self.size(page).1 - self.frame.pad.max(16.0);
+        self.settle();
+    }
+
+    /// 让一页里的这一块露出来；本来就看得见的不动。
+    pub fn reveal(&mut self, page: u32, [left, top, right, bottom]: [f32; 4]) {
+        if page >= self.count() {
+            return;
+        }
+        let find = |s: &Strip| s.seen().into_iter().find(|p| p.page == page);
+        let clear = |p: &Placed| p.y + top * p.h >= EDGE && p.y + bottom * p.h <= self.win.1 - EDGE;
+        if !find(self).is_some_and(|p| clear(&p)) {
+            self.at = self.row(page);
+            self.off = self.inner(page) + top * self.size(page).1 - self.win.1 * 0.3;
+            self.settle();
+        }
+        // 放大了看的，左右也挪过去。
+        if let Some(p) = find(self) {
+            let (a, b) = (p.x + left * p.w, p.x + right * p.w);
+            if a < EDGE || b > self.win.0 - EDGE {
+                self.dx += (a + b - self.win.0) / 2.0;
+                self.settle();
+            }
+        }
+    }
+
+    /// 这一页比它那一排的上边低多少：并排的两页高矮不同时，矮的居中。
+    fn inner(&self, page: u32) -> f32 {
+        (self.height(self.row(page)) - self.size(page).1) / 2.0
+    }
+
     /// 翻回来时停在页尾。
     pub fn go_tail(&mut self) {
         if self.flow != Flow::Scroll {
@@ -605,6 +647,36 @@ mod tests {
         let mut s = Strip::new(vec![(600.0, 800.0); n], flow, fit, FRAME);
         s.resize((640.0, 500.0), 1.0);
         s
+    }
+
+    #[test]
+    fn what_was_found_comes_into_view() {
+        let mut s = strip(5, Flow::Scroll, Fit::Width);
+        // 已经看得见的，纸不动。
+        let before = s.seen();
+        s.reveal(0, [0.1, 0.1, 0.2, 0.12]);
+        assert_eq!(s.seen(), before);
+        s.reveal(3, [0.1, 0.5, 0.2, 0.52]);
+        let p = *s.seen().iter().find(|p| p.page == 3).unwrap();
+        let y = p.y + 0.5 * p.h;
+        assert!((y - 150.0).abs() < 2.0, "停在窗口上面三分之一：{y}");
+        // 一次一页、放大了看的，上下左右都挪过去。
+        let mut s = strip(5, Flow::Page, Fit::Free(3.0));
+        s.reveal(2, [0.9, 0.9, 0.95, 0.92]);
+        let p = s.seen()[0];
+        assert_eq!(p.page, 2);
+        let (x, y) = (p.x + 0.9 * p.w, p.y + 0.9 * p.h);
+        assert!((0.0..640.0).contains(&x) && (0.0..500.0).contains(&y));
+    }
+
+    #[test]
+    fn a_link_goes_to_its_place_on_the_page() {
+        let mut s = strip(5, Flow::Scroll, Fit::Width);
+        s.go_to(2, 0.5);
+        let p = *s.seen().iter().find(|p| p.page == 2).unwrap();
+        assert!((p.y + 0.5 * p.h - 20.0).abs() < 2.0, "{p:?}");
+        s.go_to(1, 0.0);
+        assert_eq!(s.page(), 1);
     }
 
     #[test]

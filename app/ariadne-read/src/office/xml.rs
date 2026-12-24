@@ -158,6 +158,16 @@ impl Rels {
             .map(|r| r.target.as_str())
     }
 
+    /// 链接指着哪：外面的地址，或者自己的一个零件（`#` 开头）。
+    pub fn link(&self, id: &str) -> Option<String> {
+        let r = self.0.get(id)?;
+        Some(if r.external {
+            r.target.clone()
+        } else {
+            format!("#{}", r.target)
+        })
+    }
+
     /// 所有的零件：路径和类型。
     pub fn list(&self) -> impl Iterator<Item = (&str, &str)> {
         self.0

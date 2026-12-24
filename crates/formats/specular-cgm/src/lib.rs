@@ -37,6 +37,7 @@ mod render;
 
 use std::sync::{Arc, OnceLock};
 
+use specular_vector::Letter;
 use specular_vector::fonts::{Face, Fonts};
 
 pub use interp::{MAX_CELLS, MAX_OPS, MAX_POINTS};
@@ -294,6 +295,18 @@ impl Document {
     /// Display-list entries of picture `page` (for tests and diagnostics).
     pub fn op_count(&self, page: usize) -> usize {
         self.pictures.get(page).map_or(0, |p| p.ops.len())
+    }
+
+    /// The letters of picture `page` where they are drawn (points, y down).
+    pub fn letters(&self, page: usize) -> Vec<Letter> {
+        let Some(pic) = self.pictures.get(page) else {
+            return Vec::new();
+        };
+        let fonts = Fonts::shared();
+        let faces = self
+            .faces
+            .get_or_init(|| render::resolve_faces(&self.facts.fonts, &fonts));
+        render::letters(pic, faces, &fonts)
     }
 
     /// Renders a region of a picture to straight RGBA8 (`width × height × 4` bytes, every
