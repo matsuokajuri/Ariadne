@@ -1,0 +1,291 @@
+diff --git a/images.rs b/images.rs
+index ad62a38..0076fdf 100644
+--- a/images.rs
++++ b/images.rs
+@@ -197,7 +197,7 @@ impl<R: femtovg::Renderer + TextureImporter> Texture<R> {
+                 let i_slint_core::graphics::WGPUTexture::WGPU30Texture(texture) = &**texture else {
+                     return None;
+                 };
+-                let texture = texture.clone();
++                let texture = crate::last_pass::real(texture.clone());
+                 let size = texture.size();
+ 
+                 canvas
+diff --git a/last_pass.rs b/last_pass.rs
+new file mode 100644
+index 0000000..2e24dee
+--- /dev/null
++++ b/last_pass.rs
+@@ -0,0 +1,88 @@
++// Added by Ariadne (see patches/ariadne-last-pass.patch), under the crate's licence.
++// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
++
++//! A pass between the scene and the window's surface, for an application that manages colour
++//! itself: an HDR surface, or a display with its own profile.
++//!
++//! While there is one, the scene is drawn into half floats, sRGB-encoded and with
++//! premultiplied alpha like it would be on the surface. Images may hold values above 1.
++
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++use wgpu_30 as wgpu;
++
++/// See [`set`].
++pub trait LastPass {
++    /// Asked before each frame of the window: the format and colour space the surface should
++    /// have, or `None` to draw on the surface directly, as if there was no last pass.
++    fn surface(
++        &mut self,
++        surface: &wgpu::Surface<'static>,
++        adapter: &wgpu::Adapter,
++    ) -> Option<(wgpu::TextureFormat, wgpu::SurfaceColorSpace)>;
++
++    /// Draws `scene` onto `surface`, both of the same size.
++    fn run(
++        &mut self,
++        device: &wgpu::Device,
++        queue: &wgpu::Queue,
++        scene: &wgpu::Texture,
++        surface: &wgpu::Texture,
++    );
++}
++
++thread_local! {
++    static PASS: RefCell<Option<Box<dyn LastPass>>> = const { RefCell::new(None) };
++    static REAL: RefCell<HashMap<wgpu::Texture, wgpu::Texture>> = RefCell::new(HashMap::new());
++}
++
++/// Installs the last pass for the windows of this thread.
++pub fn set(pass: Option<Box<dyn LastPass>>) {
++    PASS.with(|p| *p.borrow_mut() = pass);
++}
++
++/// Drops the last pass and the textures of [`stand_in`]. To be called before the thread ends:
++/// wgpu can't free them while thread-locals are being destroyed.
++pub fn clear() {
++    let pass = PASS.with(|p| p.borrow_mut().take());
++    let real = REAL.with(|m| std::mem::take(&mut *m.borrow_mut()));
++    drop((pass, real));
++}
++
++/// An image made from the texture `shown` is drawn with `real` instead, which may have any
++/// filterable format; `None` ends that. Slint itself only takes 8-bit textures.
++pub fn stand_in(shown: &wgpu::Texture, real: Option<wgpu::Texture>) {
++    // An image dropped as the thread ends may come after the map.
++    let _ = REAL.try_with(|m| {
++        let mut m = m.borrow_mut();
++        match real {
++            Some(r) => m.insert(shown.clone(), r),
++            None => m.remove(shown),
++        }
++    });
++}
++
++pub(crate) fn real(shown: wgpu::Texture) -> wgpu::Texture {
++    REAL.with(|m| m.borrow().get(&shown).cloned()).unwrap_or(shown)
++}
++
++pub(crate) fn wanted(
++    surface: &wgpu::Surface<'static>,
++    adapter: &wgpu::Adapter,
++) -> Option<(wgpu::TextureFormat, wgpu::SurfaceColorSpace)> {
++    PASS.with(|p| p.borrow_mut().as_mut()?.surface(surface, adapter))
++}
++
++pub(crate) fn run(
++    device: &wgpu::Device,
++    queue: &wgpu::Queue,
++    scene: &wgpu::Texture,
++    surface: &wgpu::Texture,
++) {
++    PASS.with(|p| {
++        if let Some(p) = p.borrow_mut().as_mut() {
++            p.run(device, queue, scene, surface);
++        }
++    });
++}
+diff --git a/lib.rs b/lib.rs
+index 68229a6..c5af559 100644
+--- a/lib.rs
++++ b/lib.rs
+@@ -39,6 +39,8 @@ mod itemrenderer;
+ #[cfg(feature = "opengl")]
+ pub mod opengl;
+ #[cfg(feature = "wgpu-30")]
++pub mod last_pass;
++#[cfg(feature = "wgpu-30")]
+ pub mod wgpu;
+ #[cfg(feature = "wgpu-30")]
+ pub use wgpu::{FemtoVGWGPURenderer, FemtoVGWGPURendererExt};
+diff --git a/wgpu.rs b/wgpu.rs
+index 22b267d..ed97f7d 100644
+--- a/wgpu.rs
++++ b/wgpu.rs
+@@ -2,7 +2,11 @@
+ // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
+ 
+ // cSpell: ignore readback Texel unpadded
+-use std::{cell::RefCell, pin::Pin, rc::Rc};
++use std::{
++    cell::{Cell, RefCell},
++    pin::Pin,
++    rc::Rc,
++};
+ 
+ use i_slint_core::platform::PlatformError;
+ use i_slint_core::renderer::RendererSealed;
+@@ -30,8 +34,13 @@ fn composite_alpha_mode(
+ 
+ pub struct WGPUBackend {
+     instance: RefCell<Option<wgpu::Instance>>,
++    adapter: RefCell<Option<wgpu::Adapter>>,
+     device: RefCell<Option<wgpu::Device>>,
+     queue: RefCell<Option<wgpu::Queue>>,
++    /// The format and colour space of the surface without a last pass.
++    usual: Cell<Option<(wgpu::TextureFormat, wgpu::SurfaceColorSpace)>>,
++    /// What the scene is drawn into for the last pass.
++    scene: RefCell<Option<wgpu::Texture>>,
+     surface_config: RefCell<Option<wgpu::SurfaceConfiguration>>,
+     surface: RefCell<Option<wgpu::Surface<'static>>>,
+     alpha_modes: RefCell<Vec<wgpu::CompositeAlphaMode>>,
+@@ -41,6 +50,8 @@ pub struct WGPUBackend {
+ 
+ pub enum WGPUWindowSurface {
+     Surface(wgpu::SurfaceTexture),
++    /// The scene, and the surface the last pass draws it onto.
++    Through(wgpu::Texture, wgpu::SurfaceTexture),
+     Snapshot(femtovg::renderer::WGPURenderOutput),
+ }
+ 
+@@ -62,6 +73,7 @@ impl WindowSurface<femtovg::renderer::WGPURenderer> for WGPUWindowSurface {
+     fn render_output(&self) -> impl Into<femtovg::renderer::WGPURenderOutput> {
+         match self {
+             WGPUWindowSurface::Surface(st) => WGPURenderSource::Texture(&st.texture),
++            WGPUWindowSurface::Through(scene, _) => WGPURenderSource::Texture(scene),
+             WGPUWindowSurface::Snapshot(ro) => WGPURenderSource::Output(ro.clone()),
+         }
+     }
+@@ -182,6 +194,53 @@ impl WGPUBackend {
+         let Some(surface) = surface.as_ref() else { return };
+         f(surface, device, surface_config);
+     }
++
++    /// Gives the surface the format the last pass wants. Returns whether there is one.
++    fn follow_last_pass(&self) -> bool {
++        let mut through = false;
++        self.with_surface(|surface, device, config| {
++            let adapter = self.adapter.borrow();
++            let Some(adapter) = adapter.as_ref() else { return };
++            let usual =
++                self.usual.get().unwrap_or_else(|| (config.format, config.color_space));
++            self.usual.set(Some(usual));
++            let wanted = crate::last_pass::wanted(surface, adapter);
++            through = wanted.is_some();
++            let (format, color_space) = wanted.unwrap_or(usual);
++            if config.format != format || config.color_space != color_space {
++                config.format = format;
++                config.color_space = color_space;
++                surface.configure(device, config);
++            }
++        });
++        if !through {
++            self.scene.borrow_mut().take();
++        }
++        through
++    }
++
++    /// The texture the scene is drawn into, of the size of `surface`.
++    fn scene_for(&self, surface: &wgpu::Texture) -> wgpu::Texture {
++        let mut scene = self.scene.borrow_mut();
++        if let Some(scene) = scene.as_ref().filter(|s| s.size() == surface.size()) {
++            return scene.clone();
++        }
++        let device = self.device.borrow();
++        let made = device.as_ref().unwrap().create_texture(&wgpu::TextureDescriptor {
++            label: Some("slint_scene"),
++            size: surface.size(),
++            mip_level_count: 1,
++            sample_count: 1,
++            dimension: wgpu::TextureDimension::D2,
++            format: wgpu::TextureFormat::Rgba16Float,
++            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
++                | wgpu::TextureUsages::TEXTURE_BINDING
++                | wgpu::TextureUsages::COPY_SRC,
++            view_formats: &[],
++        });
++        *scene = Some(made.clone());
++        made
++    }
+ }
+ 
+ impl GraphicsBackend for WGPUBackend {
+@@ -192,8 +251,11 @@ impl GraphicsBackend for WGPUBackend {
+     fn new_suspended() -> Self {
+         Self {
+             instance: Default::default(),
++            adapter: Default::default(),
+             device: Default::default(),
+             queue: Default::default(),
++            usual: Default::default(),
++            scene: Default::default(),
+             surface_config: Default::default(),
+             surface: Default::default(),
+             alpha_modes: Default::default(),
+@@ -204,6 +266,9 @@ impl GraphicsBackend for WGPUBackend {
+ 
+     fn clear_graphics_context(&self) {
+         self.surface_config.borrow_mut().take();
++        self.usual.take();
++        self.scene.borrow_mut().take();
++        self.adapter.borrow_mut().take();
+         self.alpha_modes.borrow_mut().clear();
+         self.surface.borrow_mut().take();
+         self.queue.borrow_mut().take();
+@@ -216,6 +281,8 @@ impl GraphicsBackend for WGPUBackend {
+         if let Some(snapshot_output) = self.snapshot_output.borrow().clone() {
+             return Ok(BeginRendering::Acquired(WGPUWindowSurface::Snapshot(snapshot_output)));
+         }
++        let through = self.surface_config.borrow().as_ref().is_some_and(|c| c.width * c.height > 0)
++            && self.follow_last_pass();
+         let surface = self.surface.borrow();
+         let Some(surface) = surface.as_ref() else {
+             // The surface is set up asynchronously on WASM and may not be ready for the
+@@ -265,6 +332,10 @@ impl GraphicsBackend for WGPUBackend {
+                 }
+             }
+         };
++        if through {
++            let scene = self.scene_for(&frame.texture);
++            return Ok(BeginRendering::Acquired(WGPUWindowSurface::Through(scene, frame)));
++        }
+         Ok(BeginRendering::Acquired(WGPUWindowSurface::Surface(frame)))
+     }
+ 
+@@ -276,7 +347,16 @@ impl GraphicsBackend for WGPUBackend {
+         &self,
+         surface: Self::WindowSurface,
+     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+-        if let WGPUWindowSurface::Surface(st) = surface {
++        if let WGPUWindowSurface::Through(scene, st) = &surface {
++            let (device, queue) = (self.device.borrow(), self.queue.borrow());
++            crate::last_pass::run(
++                device.as_ref().unwrap(),
++                queue.as_ref().unwrap(),
++                scene,
++                &st.texture,
++            );
++        }
++        if let WGPUWindowSurface::Surface(st) | WGPUWindowSurface::Through(_, st) = surface {
+             if let Some(callback) = self.pre_present_callback.borrow().as_ref() {
+                 callback();
+             }
+@@ -458,6 +538,8 @@ impl FemtoVGRenderer<WGPUBackend> {
+         }
+ 
+         *self.graphics_backend.instance.borrow_mut() = Some(instance.clone());
++        *self.graphics_backend.adapter.borrow_mut() = Some(adapter);
++        self.graphics_backend.usual.take();
+         *self.graphics_backend.device.borrow_mut() = Some(device.clone());
+         *self.graphics_backend.queue.borrow_mut() = Some(queue.clone());
+         *self.graphics_backend.surface_config.borrow_mut() = Some(surface_config);

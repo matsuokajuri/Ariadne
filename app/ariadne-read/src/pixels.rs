@@ -79,7 +79,8 @@ pub fn to_rgba(r: Raster, o: Orientation) -> Result<Rgba, String> {
     convert(r, o, None)
 }
 
-fn convert(mut r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, String> {
+/// JPEG、视频的亮度加色度变成 RGB，别的不动。
+fn to_rgb(mut r: Raster) -> Result<Raster, String> {
     if r.layout == PixelLayout::YCbCr {
         // JPEG 的色彩就是全范围 BT.601，借用视频那条路做色度插值。
         r.layout = PixelLayout::Yuv(YuvEncoding {
@@ -97,6 +98,11 @@ fn convert(mut r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, Str
     if matches!(r.layout, PixelLayout::Yuv(_)) {
         r = yuv::to_rgb(&r).ok_or("画面数据不完整")?;
     }
+    Ok(r)
+}
+
+fn convert(r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, String> {
+    let r = to_rgb(r)?;
     let (w, h) = (r.width as usize, r.height as usize);
     let first = r.planes.first().ok_or("没有画面数据")?;
     let bpp = r.layout.pixel_bytes();
@@ -204,13 +210,26 @@ fn convert(mut r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, Str
 }
 
 fn turn(r: Rgba, o: Orientation) -> Rgba {
+    match turned(&r.data, r.w, r.h, o) {
+        (Some(data), w, h) => Rgba { w, h, data },
+        _ => r,
+    }
+}
+
+/// 按文件说的方向转正，四个数一格；`None` 是本来就正。
+fn turned<T: Copy + Default + Send + Sync>(
+    from: &[T],
+    sw: u32,
+    sh: u32,
+    o: Orientation,
+) -> (Option<Vec<T>>, u32, u32) {
     let (q, flip) = o.to_rotation_flip();
     if q == 0 && !flip {
-        return r;
+        return (None, sw, sh);
     }
-    let (sw, sh) = (r.w as usize, r.h as usize);
-    let (w, h) = o.display_size(r.w, r.h);
-    let mut data = vec![0u8; r.data.len()];
+    let (w, h) = o.display_size(sw, sh);
+    let (sw, sh) = (sw as usize, sh as usize);
+    let mut data = vec![T::default(); from.len()];
     data.par_chunks_exact_mut(w as usize * 4)
         .enumerate()
         .for_each(|(y, row)| {
@@ -226,10 +245,204 @@ fn turn(r: Rgba, o: Orientation) -> Rgba {
                     sx = sw - 1 - sx;
                 }
                 let i = (sy * sw + sx) * 4;
-                px.copy_from_slice(&r.data[i..i + 4]);
+                px.copy_from_slice(&from[i..i + 4]);
             }
         });
-    Rgba { w, h, data }
+    (Some(data), w, h)
+}
+
+/// 留着比普通屏幕的白更亮、比 sRGB 更艳的部分的画面，给开着 HDR 的显示器看。
+///
+/// 每个像素四个半精度浮点数，照样是 sRGB 编码，只是可以大于 1 或者小于 0；1 是普通的白。
+#[derive(Clone)]
+pub struct Glow {
+    pub w: u32,
+    pub h: u32,
+    pub data: Vec<u16>,
+    /// 最亮的地方是普通的白的几倍（线性的光）。
+    pub most: f32,
+}
+
+/// `room`：屏幕最亮能到普通的白的几倍，1 是没开 HDR 但颜色比 sRGB 宽的显示器。
+/// `None` 是这幅画面普通屏幕就放得下，用不着。
+pub fn glow(s: &dyn Session, r: &Raster, room: f32) -> Option<Glow> {
+    let info = s.info();
+    let map = s
+        .has_gain_map()
+        .then(|| s.gain_map(&CancelToken::new()))
+        .flatten()
+        .filter(|g| g.map.layout == PixelLayout::Rgba);
+    let icc = info.icc_profile.as_ref().and_then(|p| Ink::profile(p));
+    let bright = match r.layout {
+        PixelLayout::Rgba16(e) | PixelLayout::Yuv(YuvEncoding { colour: e, .. }) => e.is_hdr(),
+        PixelLayout::Rgba16F(_) => hdr::float_exposure(r).1 > 1.0,
+        _ => false,
+    } || map.is_some();
+    let wide = match r.layout {
+        PixelLayout::Rgba16(e) | PixelLayout::Yuv(YuvEncoding { colour: e, .. })
+            if e != HdrEncoding::SRGB =>
+        {
+            true
+        }
+        _ => icc.is_some(),
+    };
+    // 没有更亮的余地时，HDR 的画面还是压好亮度的那张好看。
+    if !(bright && room > 1.0 || wide && !bright) {
+        return None;
+    }
+    let r = to_rgb(r.clone()).ok()?;
+    let first = r.planes.first()?;
+    let (w, h, bpp) = (r.width as usize, r.height as usize, r.layout.pixel_bytes());
+    let whole = |stride: usize, len: usize, w: usize, h: usize, bpp: usize| {
+        w > 0 && h > 0 && stride >= w * bpp && len >= stride * (h - 1) + w * bpp
+    };
+    if !whole(first.stride, first.data.len(), w, h, bpp) {
+        return None;
+    }
+    let srgb = Ink::coded(HdrEncoding::SRGB);
+    let ink = match r.layout {
+        PixelLayout::Rgba16(e) if e != HdrEncoding::SRGB => Ink::coded(e),
+        _ => icc.as_deref().unwrap_or(srgb),
+    };
+    let float = match r.layout {
+        PixelLayout::Rgba16F(p) => {
+            let (exposure, peak) = hdr::float_exposure(&r);
+            Some(Float::new(p, exposure, peak))
+        }
+        PixelLayout::Rgba | PixelLayout::Rgba16(_) => None,
+        PixelLayout::Rgb => {
+            let all = r.planes.get(..3)?;
+            if !all.iter().all(|p| whole(p.stride, p.data.len(), w, h, 1)) {
+                return None;
+            }
+            None
+        }
+        // 灰度没有更艳的颜色。
+        _ => return None,
+    };
+    let map = match &map {
+        Some(g) => {
+            let p = g.map.planes.first()?;
+            let (mw, mh) = (g.map.width as usize, g.map.height as usize);
+            if !whole(p.stride, p.data.len(), mw, mh, 4) {
+                return None;
+            }
+            Some((g.params, p, mw, mh, g.params.weight(room)))
+        }
+        None => None,
+    };
+    let word = |s: &[u8], i: usize| u16::from_ne_bytes([s[2 * i], s[2 * i + 1]]);
+    // 取样时落在哪两格之间。
+    let tap = |i: usize, n: usize, m: usize| {
+        let c = ((i as f32 + 0.5) * m as f32 / n as f32 - 0.5).clamp(0.0, (m - 1) as f32);
+        let a = c as usize;
+        (a, (a + 1).min(m - 1), c - a as f32)
+    };
+    let mut data = vec![0u16; w * h * 4];
+    let (most, over) = data
+        .par_chunks_exact_mut(w * 4)
+        .enumerate()
+        .map(|(y, row)| {
+            let line = &first.data[y * first.stride..];
+            let (mut most, mut over) = (0f32, 0usize);
+            for (x, (px, s)) in row
+                .chunks_exact_mut(4)
+                .zip(line.chunks_exact(bpp))
+                .enumerate()
+            {
+                let (mut v, a) = match (&float, r.layout) {
+                    (Some(f), _) => (
+                        f.light_of([word(s, 0), word(s, 1), word(s, 2)]),
+                        hdr::f16_to_f32(word(s, 3)).clamp(0.0, 1.0),
+                    ),
+                    (_, PixelLayout::Rgb) => (
+                        ink.light_of_bytes([0, 1, 2].map(|c| {
+                            let p = &r.planes[c];
+                            p.data[y * p.stride + x]
+                        })),
+                        1.0,
+                    ),
+                    (_, PixelLayout::Rgba) => (
+                        ink.light_of_bytes([s[0], s[1], s[2]]),
+                        f32::from(s[3]) / 255.0,
+                    ),
+                    _ => (
+                        ink.light_of_words([word(s, 0), word(s, 1), word(s, 2)]),
+                        f32::from(word(s, 3)) / 65535.0,
+                    ),
+                };
+                if let Some((p, m, mw, mh, weight)) = &map {
+                    let ((x0, x1, fx), (y0, y1, fy)) = (tap(x, w, *mw), tap(y, h, *mh));
+                    let at = |x: usize, y: usize, c: usize| {
+                        f32::from(m.data[y * m.stride + x * 4 + c]) / 255.0
+                    };
+                    let g = [0, 1, 2].map(|c| {
+                        let top = at(x0, y0, c) * (1.0 - fx) + at(x1, y0, c) * fx;
+                        let low = at(x0, y1, c) * (1.0 - fx) + at(x1, y1, c) * fx;
+                        top * (1.0 - fy) + low * fy
+                    });
+                    v = p.apply_rgb(v, g, *weight);
+                }
+                let top = v[0].max(v[1]).max(v[2]);
+                most = most.max(top);
+                over += usize::from(top > 1.003 || v.iter().any(|c| *c < -0.003));
+                for (o, c) in px.iter_mut().zip(v) {
+                    *o = hdr::f32_to_f16(hdr::linear_to_srgb(c.abs()).copysign(c));
+                }
+                px[3] = hdr::f32_to_f16(a);
+            }
+            (most, over)
+        })
+        .reduce(|| (0.0, 0), |a, b| (a.0.max(b.0), a.1 + b.1));
+    // 只有零星几个点出去一点点的，看不出来。
+    if over * 10_000 < w * h {
+        return None;
+    }
+    Some(
+        Glow {
+            w: w as u32,
+            h: h as u32,
+            data,
+            most,
+        }
+        .turn(info.orientation),
+    )
+}
+
+impl Glow {
+    fn turn(self, o: Orientation) -> Glow {
+        let (data, w, h) = turned(&self.data, self.w, self.h, o);
+        match data {
+            Some(data) => Glow { w, h, data, ..self },
+            None => self,
+        }
+    }
+
+    /// 缩小一半，每四格取平均。
+    pub fn half(&self) -> Glow {
+        let (sw, sh) = (self.w as usize, self.h as usize);
+        let (w, h) = ((sw / 2).max(1), (sh / 2).max(1));
+        let mut data = vec![0u16; w * h * 4];
+        data.par_chunks_exact_mut(w * 4)
+            .enumerate()
+            .for_each(|(y, row)| {
+                let at = |x: usize, y: usize| (y.min(sh - 1) * sw + x.min(sw - 1)) * 4;
+                for (x, px) in row.chunks_exact_mut(4).enumerate() {
+                    let four =
+                        [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| at(2 * x + dx, 2 * y + dy));
+                    for (c, p) in px.iter_mut().enumerate() {
+                        let sum: f32 = four.iter().map(|i| hdr::f16_to_f32(self.data[i + c])).sum();
+                        *p = hdr::f32_to_f16(sum / 4.0);
+                    }
+                }
+            });
+        Glow {
+            w: w as u32,
+            h: h as u32,
+            data,
+            most: self.most,
+        }
+    }
 }
 
 /// 超过贴图上限的画面按整数倍缩小。

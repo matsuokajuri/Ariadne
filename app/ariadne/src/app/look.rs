@@ -456,7 +456,17 @@ impl App {
             .unwrap_or(0);
         if self.level != Some(level) {
             self.level = Some(level);
-            ui.set_picture(Image::from_rgba8(item.levels[level].clone()));
+            // 开着 HDR 就用留着高光的那张。
+            let glow = item.glow.get(level).filter(|_| shine::wide());
+            self.lit = glow
+                .zip(self.gpu.as_ref())
+                .map(|(g, gpu)| gpu.upload_glow(g));
+            shine::look(glow.filter(|_| self.lit.is_some()).map(|g| g.most));
+            let lit = self.lit.as_ref().map(|l| Image::try_from(l.texture()));
+            ui.set_picture(match lit {
+                Some(Ok(i)) => i,
+                _ => Image::from_rgba8(item.levels[level].clone()),
+            });
             ui.set_has_picture(true);
         }
     }

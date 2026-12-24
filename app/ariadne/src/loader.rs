@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use specular_core::{CancelToken, Source};
+use specular_core::{CancelToken, Raster, Source};
 use specular_decode::{ContentsEntry, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
 
@@ -16,6 +16,7 @@ use crate::pixels;
 use crate::roll::Roll;
 use crate::scene::{self, Scene};
 use crate::sharp::Sheet;
+use crate::shine;
 use crate::tracks::Named;
 use crate::{Desk, desk};
 
@@ -42,6 +43,8 @@ pub struct Loaded {
     pub grow: bool,
     /// 画面；声音文件则是封面，没有封面时为空。
     pub levels: Levels,
+    /// 比普通屏幕更亮、更艳的画面，大小和 `levels` 一级对一级；普通的画面没有。
+    pub glow: Vec<pixels::Glow>,
     /// 只有声音、没有画面的文件。
     pub song: Option<Song>,
     /// 能转着看的内容。
@@ -351,6 +354,7 @@ impl Loaded {
             alpha: false,
             grow: false,
             levels: Vec::new(),
+            glow: Vec::new(),
             song: None,
             scene: None,
             sheet: None,
@@ -402,8 +406,19 @@ impl Loaded {
                 let turned = pixels::shown(&*self.session, r)?;
                 halved(pixels::within_limit(turned))
             }
-            None => still(&*self.session, cancel)?,
+            None => {
+                let (raster, whole) = decoded(&*self.session, cancel)?;
+                if whole && let Some(room) = shine::room() {
+                    self.glow = pixels::glow(&*self.session, &raster, room)
+                        .map(halved_glow)
+                        .unwrap_or_default();
+                }
+                halved(pixels::within_limit(pixels::shown(&*self.session, raster)?))
+            }
         };
+        if self.glow.len() != self.levels.len() {
+            self.glow.clear();
+        }
         Ok(())
     }
 }
@@ -413,6 +428,12 @@ pub fn as_sound(s: &dyn Session) -> Option<&SoundSession> {
 }
 
 pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
+    let (raster, _) = decoded(s, cancel)?;
+    Ok(halved(pixels::within_limit(pixels::shown(s, raster)?)))
+}
+
+/// 解出来的画面，和它是不是原大。
+fn decoded(s: &dyn Session, cancel: &CancelToken) -> Result<(Raster, bool), String> {
     let info = s.info();
     // 特大的画面直接按解码器的缩小倍数解，省内存。
     let side = info.width.max(info.height);
@@ -423,7 +444,7 @@ pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
     let raster = s
         .decode(&DecodeRequest::full(scale), cancel)
         .map_err(|e| explain(&e))?;
-    Ok(halved(pixels::within_limit(pixels::shown(s, raster)?)))
+    Ok((raster, scale == 1))
 }
 
 /// 一张小图：长边不小于 `side` 就行，能用文件里自带的就不解整张。
@@ -447,6 +468,18 @@ pub fn small(s: &dyn Session, side: u32, cancel: &CancelToken) -> Option<pixels:
         })?;
     let k = (r.w.max(r.h) / side.max(1)) as usize;
     Some(if k > 1 { pixels::shrink(&r, k) } else { r })
+}
+
+/// 和 [`halved`] 分一样多级。
+fn halved_glow(g: pixels::Glow) -> Vec<pixels::Glow> {
+    let mut v = vec![g];
+    while let Some(l) = v.last()
+        && l.w.max(l.h) >= 512
+    {
+        let next = l.half();
+        v.push(next);
+    }
+    v
 }
 
 pub fn halved(mut r: pixels::Rgba) -> Levels {

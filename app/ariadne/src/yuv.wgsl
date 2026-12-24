@@ -17,6 +17,8 @@ struct U {
     wide_b: vec4f,
     // 亮度曲线：0 是普通视频，1 线性，2 PQ，3 HLG；4 是颜色不用换。
     curve: u32,
+    // 大于 0：画给开着 HDR 的显示器，比白亮的、比 sRGB 艳的都留着，光乘上这个数。
+    lit: f32,
 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var ty: texture_2d<u32>;
@@ -81,6 +83,10 @@ fn shown(c: vec3f) -> vec3f {
         default: {}
     }
     l = vec3f(dot(u.wide_r.xyz, l), dot(u.wide_g.xyz, l), dot(u.wide_b.xyz, l));
+    if u.lit > 0.0 {
+        l *= u.lit;
+        return sign(l) * to_srgb(abs(l));
+    }
     return to_srgb(clamp(dim(max(l, vec3f(0.0)), u.wide_r.w), vec3f(0.0), vec3f(1.0)));
 }
 

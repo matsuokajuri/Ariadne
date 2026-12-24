@@ -363,8 +363,11 @@ impl App {
         let o: Orientation = item.session.info().orientation;
         // 带色彩配置的动图，显卡那条路不会算。
         let plain = pixels::plain(&*item.session);
+        let lit = shine::video(&f.raster, &mut self.most);
         let gpu = self.gpu.as_mut().filter(|_| plain);
-        let texture = gpu.and_then(|g| g.convert(&f.raster, o));
+        let texture = gpu.and_then(|g| g.convert(&f.raster, o, lit.map(|l| l.0)));
+        shine::look(lit.filter(|_| texture.is_some()).map(|l| l.1));
+        self.frame = Some(f.clone());
         let image = match texture.map(Image::try_from) {
             Some(Ok(i)) => i,
             _ => match pixels::shown(&*item.session, f.raster.clone()) {

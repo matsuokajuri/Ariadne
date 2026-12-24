@@ -378,6 +378,7 @@ dependencies = [
  "cpal",
  "embed-resource",
  "encoding_rs",
+ "i-slint-renderer-femtovg",
  "pollster",
  "rayon",
  "rfd",
@@ -386,6 +387,7 @@ dependencies = [
  "slint",
  "slint-build",
  "specular-anim",
+ "specular-color",
  "specular-core",
  "specular-decode",
  "specular-gfx",
@@ -393,6 +395,7 @@ dependencies = [
  "specular-mesh",
  "specular-mol",
  "specular-neuro",
+ "specular-platform",
  "specular-playlist",
  "specular-render-3d",
  "specular-subs",
@@ -3304,8 +3307,6 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-femtovg"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4efddbd0a02cc8f0ea1b9bb308e3ec7fe2feefdcf1bc43fb17d450e8285573"
 dependencies = [
  "const-field-offset",
  "femtovg",

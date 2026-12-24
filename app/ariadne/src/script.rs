@@ -2,7 +2,7 @@
 //!
 //! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`shift 名字`、`alt 名字`（名字换成 `x y` 是按着点一下）、`type 一段字`、
 //! `move x y`、`click x y`、`right x y`（右键点）、
-//! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`quit`、
+//! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`shine 文件`（HDR 上屏的数值，存成 PFM）、`quit`、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
 
 use std::cell::RefCell;
@@ -169,6 +169,11 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             Ok(b) => save(rest, &b),
             Err(e) => println!("截图失败：{e}"),
         },
+        // 最后一步送给屏幕的数值（线性的光，1 是 80 尼特），存成 PFM。
+        "shine" => {
+            crate::shine::peek::ask(rest);
+            ui.window().request_redraw();
+        }
         "quit" => {
             let _ = slint::quit_event_loop();
         }

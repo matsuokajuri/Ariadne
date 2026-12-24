@@ -9,8 +9,10 @@ use specular_core::{
 };
 
 use ariadne_read::PEAK;
+use ariadne_read::pixels::Glow;
 
 use crate::roll::Quad;
+use crate::shine::Lit;
 
 /// 找显卡、开设备，只做一次。
 ///
@@ -119,11 +121,14 @@ pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipe: wgpu::RenderPipeline,
+    /// 画成浮点的那种，给开着 HDR 的显示器。
+    lit_pipe: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     uniforms: wgpu::Buffer,
     planes: Vec<wgpu::Texture>,
     belt: Option<Belt>,
     out: Outputs,
+    lit: Vec<Lit>,
     quads: Option<Quads>,
 }
 
@@ -148,6 +153,7 @@ struct Outputs {
 
 const OUTPUTS: usize = 3;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+const LIT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Gpu {
@@ -188,27 +194,30 @@ impl Gpu {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("ariadne yuv"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipe = |format: wgpu::TextureFormat| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("ariadne yuv"),
+                layout: Some(&pl),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(format.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let (pipe, lit_pipe) = (pipe(FORMAT), pipe(LIT));
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ariadne yuv"),
             size: size_of::<[u32; UNIFORMS]>() as u64,
@@ -219,11 +228,13 @@ impl Gpu {
             device,
             queue,
             pipe,
+            lit_pipe,
             layout,
             uniforms,
             planes: Vec::new(),
             belt: None,
             out: Outputs::default(),
+            lit: Vec::new(),
             quads: None,
         }
     }
@@ -236,7 +247,14 @@ impl Gpu {
     }
 
     /// 转好的贴图；这种画面不适合走显卡（带透明、少见的色彩矩阵）时为 `None`。
-    pub fn convert(&mut self, r: &Raster, o: Orientation) -> Option<wgpu::Texture> {
+    ///
+    /// `lit`：比白更亮、比 sRGB 更艳的都留着，光乘上这个数（见 `shine.rs`）。
+    pub fn convert(
+        &mut self,
+        r: &Raster,
+        o: Orientation,
+        lit: Option<f32>,
+    ) -> Option<wgpu::Texture> {
         let PixelLayout::Yuv(e) = r.layout else {
             return None;
         };
@@ -274,10 +292,21 @@ impl Gpu {
         self.queue.write_buffer(
             &self.uniforms,
             0,
-            bytemuck::cast_slice(&uniforms(r, e, cb, o)),
+            bytemuck::cast_slice(&uniforms(r, e, cb, o, lit.unwrap_or(0.0))),
         );
         let (w, h) = o.display_size(r.width, r.height);
-        let target = self.out.next(&self.device, w, h);
+        let format = if lit.is_some() { LIT } else { FORMAT };
+        if self.out.fit(&self.device, w, h, format) {
+            // 换了一批贴图。
+            self.lit = self
+                .out
+                .textures
+                .iter()
+                .filter(|_| lit.is_some())
+                .map(|t| Lit::new(&self.device, t.clone()))
+                .collect();
+        }
+        let target = self.out.next();
         let view = |t: &wgpu::Texture| t.create_view(&wgpu::TextureViewDescriptor::default());
         let planes: Vec<_> = self.planes.iter().map(view).collect();
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -317,7 +346,11 @@ impl Gpu {
                 })],
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipe);
+            pass.set_pipeline(if lit.is_some() {
+                &self.lit_pipe
+            } else {
+                &self.pipe
+            });
             pass.set_bind_group(0, &bind, &[]);
             pass.draw(0..3, 0..1);
         }
@@ -326,7 +359,33 @@ impl Gpu {
         if let Some(b) = &mut self.belt {
             b.belt.recall();
         }
-        Some(target)
+        Some(self.lit.get(self.out.next).map_or(target, Lit::texture))
+    }
+
+    /// 比普通屏幕更亮、更艳的一幅静态画面传给显卡。
+    pub fn upload_glow(&self, g: &Glow) -> Lit {
+        use wgpu::util::DeviceExt;
+        let desc = wgpu::TextureDescriptor {
+            label: Some("ariadne glow"),
+            size: wgpu::Extent3d {
+                width: g.w,
+                height: g.h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: LIT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        };
+        let real = self.device.create_texture_with_data(
+            &self.queue,
+            &desc,
+            wgpu::util::TextureDataOrder::LayerMajor,
+            bytemuck::cast_slice(&g.data),
+        );
+        Lit::new(&self.device, real)
     }
 
     fn upload(
@@ -390,12 +449,13 @@ impl Gpu {
 }
 
 impl Outputs {
-    fn next(&mut self, device: &wgpu::Device, w: u32, h: u32) -> wgpu::Texture {
-        if self
+    /// 大小或格式变了就换一批，返回有没有换。
+    fn fit(&mut self, device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat) -> bool {
+        let new = self
             .textures
             .first()
-            .is_none_or(|t| (t.width(), t.height()) != (w, h))
-        {
+            .is_none_or(|t| (t.width(), t.height(), t.format()) != (w, h, format));
+        if new {
             self.textures = (0..OUTPUTS)
                 .map(|_| {
                     device.create_texture(&wgpu::TextureDescriptor {
@@ -408,7 +468,7 @@ impl Outputs {
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
-                        format: FORMAT,
+                        format,
                         usage: wgpu::TextureUsages::TEXTURE_BINDING
                             | wgpu::TextureUsages::RENDER_ATTACHMENT
                             | wgpu::TextureUsages::COPY_SRC,
@@ -417,6 +477,10 @@ impl Outputs {
                 })
                 .collect();
         }
+        new
+    }
+
+    fn next(&mut self) -> wgpu::Texture {
         self.next = (self.next + 1) % OUTPUTS;
         self.textures[self.next].clone()
     }
@@ -511,7 +575,8 @@ impl Quads {
             0,
             bytemuck::cast_slice(&[w as f32, h as f32, 0.0, 0.0]),
         );
-        let target = self.out.next(device, w, h);
+        self.out.fit(device, w, h, FORMAT);
+        let target = self.out.next();
         let view = target.create_view(&wgpu::TextureViewDescriptor::default());
         let [r, g, b] = back.map(f64::from);
         let mut enc = device.create_command_encoder(&Default::default());
@@ -551,7 +616,13 @@ fn boxes(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
 /// `yuv.wgsl` 里的 `U` 有多少个数。
 const UNIFORMS: usize = 36;
 
-fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u32; UNIFORMS] {
+fn uniforms(
+    r: &Raster,
+    e: YuvEncoding,
+    cb: &RasterPlane,
+    o: Orientation,
+    lit: f32,
+) -> [u32; UNIFORMS] {
     let unit = f32::from(1u16 << (e.bits - 8));
     let max = f32::from(u16::MAX >> (16 - e.bits));
     // 亮度和色度各自的零点和跨度。
@@ -600,7 +671,25 @@ fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u3
         Transfer::Pq => 2,
         Transfer::Hlg => 3,
     };
+    u[33] = lit.to_bits();
     u
+}
+
+/// 测试用 Windows 自带的软件显卡，不占用真的那块。
+#[cfg(test)]
+pub fn soft() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::DX12;
+    let instance = wgpu::Instance::new(desc);
+    let ask = instance.request_adapter(&wgpu::RequestAdapterOptions {
+        force_fallback_adapter: true,
+        ..Default::default()
+    });
+    let Ok(adapter) = pollster::block_on(ask) else {
+        eprintln!("没有软件显卡，跳过");
+        return None;
+    };
+    pollster::block_on(adapter.request_device(&Default::default())).ok()
 }
 
 #[cfg(test)]
@@ -666,23 +755,29 @@ mod tests {
             .collect()
     }
 
+    /// 留着高光的那种也一样：线性的光差不到百分之一。
+    fn lit_matches(gpu: &mut Gpu, r: &Raster, rgb: &[u8], c: HdrEncoding) {
+        let shown = gpu.convert(r, Orientation::NORMAL, Some(2.5)).unwrap();
+        assert_eq!(shown.format(), FORMAT, "Slint 只收这种");
+        let got = crate::shine::read(&gpu.device, &gpu.queue, &gpu.out.textures[gpu.out.next]);
+        let ink = ariadne_read::colour::Ink::coded(c);
+        for (p, g) in rgb.chunks_exact(8).zip(got) {
+            let w = [0, 2, 4].map(|i| u16::from_ne_bytes([p[i], p[i + 1]]));
+            let want = ink.light_of_words(w).map(|v| v * 2.5);
+            let most = want.iter().fold(1.0f32, |a, v| a.max(v.abs()));
+            for (g, w) in g.iter().zip(want) {
+                let l = hdr::srgb_to_linear(g.abs()).copysign(*g);
+                assert!((l - w).abs() < 0.012 * most, "{c:?}：{l} 应该是 {w}");
+            }
+        }
+    }
+
     /// 显卡转出来的颜色和 CPU 精确算的一样：普通、广色域、PQ、HLG，8 位和 10 位。
     #[test]
     fn colours_match_the_cpu() {
-        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-        desc.backends = wgpu::Backends::DX12;
-        let instance = wgpu::Instance::new(desc);
-        // Windows 自带的软件显卡，不占用真的那块。
-        let ask = instance.request_adapter(&wgpu::RequestAdapterOptions {
-            force_fallback_adapter: true,
-            ..Default::default()
-        });
-        let Ok(adapter) = pollster::block_on(ask) else {
-            eprintln!("没有软件显卡，跳过");
+        let Some((device, queue)) = soft() else {
             return;
         };
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&Default::default())).unwrap();
         let mut gpu = Gpu::new(device, queue);
         for transfer in [
             Transfer::Srgb,
@@ -720,7 +815,7 @@ mod tests {
                         ],
                         truncated: false,
                     };
-                    let t = gpu.convert(&r, Orientation::NORMAL).unwrap();
+                    let t = gpu.convert(&r, Orientation::NORMAL, None).unwrap();
                     let got = read(&gpu, &t);
                     let rgb = yuv::to_rgb(&r).unwrap();
                     let want: Vec<u8> = if rgb.layout == PixelLayout::Rgba {
@@ -734,6 +829,11 @@ mod tests {
                     };
                     let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max();
                     assert!(worst <= Some(1), "{e:?}: 差 {worst:?}");
+                    if let PixelLayout::Rgba16(c) = rgb.layout
+                        && c != HdrEncoding::SRGB
+                    {
+                        lit_matches(&mut gpu, &r, &rgb.planes[0].data, c);
+                    }
                 }
             }
         }

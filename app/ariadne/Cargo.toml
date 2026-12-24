@@ -18,6 +18,9 @@ specular-thread = { path = "../../crates/specular-thread" }
 specular-synth = { path = "../../crates/formats/specular-synth" }
 specular-subs = { path = "../../crates/specular-subs" }
 specular-hwdec = { path = "../../crates/specular-hwdec" }
+specular-color = { path = "../../crates/specular-color" }
+# 显示器的色彩配置。
+specular-platform = { path = "../../crates/specular-platform" }
 # 三维内容（src/scene.rs）。
 specular-gfx = { path = "../../crates/specular-gfx" }
 specular-render-3d = { path = "../../crates/specular-render-3d" }
@@ -46,6 +49,9 @@ slint = { version = "1.19.1", default-features = false, features = [
     "unstable-wgpu-30",
     "unstable-winit-030",
 ] }
+
+# 界面的渲染器；third_party 里的那份多了上屏前的最后一步（src/shine.rs）。
+i-slint-renderer-femtovg = { version = "=1.19.1", features = ["unstable-wgpu-30"] }
 
 [target.'cfg(windows)'.dependencies]
 # 分屏布局（src/frame.rs）；和 Slint、wgpu 用的是同一个版本。

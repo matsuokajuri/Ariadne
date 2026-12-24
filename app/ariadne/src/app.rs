@@ -39,6 +39,7 @@ use crate::reader::{self, Reader};
 use crate::roll::{self, Look, Quad, Roll};
 use crate::scene::{Paint, Way};
 use crate::sharp::{self, Ask, Got, Part};
+use crate::shine;
 use crate::strip::{Fit, Flow, Frame};
 use crate::subs::{self, Screen, Subs};
 use crate::tracks::{self, Named};
@@ -156,6 +157,15 @@ pub struct App {
     /// 照片这样的画面，放大了也没有更多细节。
     plain: bool,
     level: Option<usize>,
+    /// 留着高光的静态画面，已经传给显卡的那一级。
+    lit: Option<shine::Lit>,
+    /// 正放的 HDR 视频到现在最亮有多亮，尼特。
+    most: f32,
+    /// 正显示着的视频帧，显示器变了好重画。
+    frame: Option<FrameRef>,
+    /// 窗口在哪台显示器上，什么时候看的。
+    monitor: Option<String>,
+    looked: Option<Instant>,
     /// 正在解上一页时又要去的那页，解完就去。
     want: Option<u32>,
     /// 正在去的那一页。
@@ -240,6 +250,7 @@ pub struct App {
     slow_timer: Timer,
     scene_timer: Timer,
     sharp_timer: Timer,
+    lit_timer: Timer,
     /// 放映自动换下一张、一层层放。
     step_timer: Timer,
     /// 重新排书、重画试写。
@@ -280,6 +291,11 @@ impl App {
                 stale: false,
                 plain: false,
                 level: None,
+                lit: None,
+                most: 0.0,
+                frame: None,
+                monitor: None,
+                looked: None,
                 want: None,
                 going: None,
                 steps: 0.0,
@@ -332,6 +348,7 @@ impl App {
                 slow_timer: Timer::default(),
                 scene_timer: Timer::default(),
                 sharp_timer: Timer::default(),
+                lit_timer: Timer::default(),
                 step_timer: Timer::default(),
                 reflow_timer: Timer::default(),
                 turn_timer: Timer::default(),
@@ -565,6 +582,7 @@ impl App {
 
     fn clear_picture(&mut self, message: &str) {
         self.item = None;
+        self.unlight();
         self.reader = None;
         self.grid = None;
         self.fresh_words(None, false);
@@ -591,6 +609,49 @@ impl App {
         // 歌放不了时列表还在，点别的就能离开。
         let song = self.path().is_some_and(|p| files::is_sound(p));
         self.show_list(song);
+    }
+
+    /// 换了内容：先当普通的看，是不是 HDR 等画出来再说。
+    fn unlight(&mut self) {
+        self.most = 0.0;
+        self.frame = None;
+        self.lit = None;
+        shine::look(None);
+    }
+
+    /// 窗口到了别的显示器上，或者那台的 HDR 刚开、刚关。
+    fn follow_screen(&mut self, now: Instant) {
+        if shine::changed() {
+            self.after(&self.lit_timer, Duration::ZERO, App::relight);
+        }
+        if self
+            .looked
+            .is_some_and(|t| now.duration_since(t) < Duration::from_secs(1))
+        {
+            return;
+        }
+        self.looked = Some(now);
+        let name = self.ui.upgrade().and_then(|ui| {
+            ui.window()
+                .with_winit_window(|w| w.current_monitor()?.name())?
+        });
+        if self.monitor != name {
+            self.monitor.clone_from(&name);
+            let weak = self.ui.clone();
+            shine::on_monitor(name, move || {
+                let _ = weak.upgrade_in_event_loop(|ui| ui.window().request_redraw());
+            });
+        }
+    }
+
+    /// 照现在的显示器重新画一遍。
+    fn relight(&mut self) {
+        if let Some(f) = self.frame.clone().filter(|_| self.playing.is_some()) {
+            self.show_frame(&f);
+        } else if self.item.as_ref().is_some_and(|i| !i.glow.is_empty()) {
+            self.level = None;
+            self.layout();
+        }
     }
 
     /// 自己在动的都停下：转台、一层层放、量尺。
@@ -756,6 +817,7 @@ impl App {
         self.show_contents(l.contents.as_deref().unwrap_or_default());
         self.plain = l.scene.is_some() || desk::plays(desk);
         self.item = Some(l);
+        self.unlight();
         self.show_page();
         self.show_ways();
         self.show_rail();
@@ -845,6 +907,7 @@ impl App {
     pub fn paint(&mut self) {
         let now = Instant::now();
         let ui = self.ui.unwrap();
+        self.follow_screen(now);
         let rolled = match (&mut self.reader, &mut self.grid) {
             (Some(r), _) => r.glide(now),
             (_, Some(g)) => g.glide(&ui, now),
@@ -1241,6 +1304,9 @@ impl App {
             ui.get_toast(),
             ui.get_message(),
         );
+        if let Some(m) = shine::state() {
+            s += &format!(" | {m}");
+        }
         let lock = ui.global::<Lock>();
         if lock.get_open() {
             s += &format!(" | 要密码，错了 {} 次", lock.get_tries());

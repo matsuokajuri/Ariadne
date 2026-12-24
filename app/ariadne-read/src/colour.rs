@@ -139,17 +139,35 @@ impl Ink {
         }
     }
 
-    fn light(&self, mut v: [f32; 3]) -> [u8; 3] {
+    /// 同 [`Ink::bytes`]，但停在线性的光，比白亮的、比 sRGB 艳的都留着。
+    pub fn light_of_bytes(&self, v: [u8; 3]) -> [f32; 3] {
+        match &self.read {
+            Read::Curves(_) => self.mixed([0, 1, 2].map(|i| self.bytes[i][usize::from(v[i])])),
+            Read::Cube(c) => inside(c, v.map(|v| f32::from(v) / 255.0)),
+        }
+    }
+
+    pub fn light_of_words(&self, v: [u16; 3]) -> [f32; 3] {
+        let v = v.map(|v| f32::from(v) / 65535.0);
+        match &self.read {
+            Read::Curves(c) => self.mixed([0, 1, 2].map(|i| along(&c[i], v[i]))),
+            Read::Cube(c) => inside(c, v),
+        }
+    }
+
+    fn light(&self, v: [f32; 3]) -> [u8; 3] {
+        encode(dim(self.mixed(v), self.peak))
+    }
+
+    fn mixed(&self, mut v: [f32; 3]) -> [f32; 3] {
         if self.hlg {
             // 整体的亮度还要再过一道曲线，颜色才不会变。
             let y = 0.2627 * v[0] + 0.6780 * v[1] + 0.0593 * v[2];
             let k = PEAK * y.max(0.0).powf(0.2);
             v = v.map(|c| c * k);
         }
-        let v = self
-            .mix
-            .map(|m| m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3]);
-        encode(dim(v, self.peak))
+        self.mix
+            .map(|m| m[0] * v[0] + m[1] * v[1] + m[2] * v[2] + m[3])
     }
 }
 
@@ -170,12 +188,16 @@ impl Float {
     }
 
     pub fn halves(&self, v: [u16; 3]) -> [u8; 3] {
+        encode(dim(self.light_of(v), self.peak))
+    }
+
+    /// 线性的光，比白亮的都留着。
+    pub fn light_of(&self, v: [u16; 3]) -> [f32; 3] {
         let v = v.map(|v| {
             let v = hdr::f16_to_f32(v) * self.exposure;
             if v.is_finite() { v } else { 0.0 }
         });
-        let v = self.mix.map(|m| m[0] * v[0] + m[1] * v[1] + m[2] * v[2]);
-        encode(dim(v, self.peak))
+        self.mix.map(|m| m[0] * v[0] + m[1] * v[1] + m[2] * v[2])
     }
 }
 

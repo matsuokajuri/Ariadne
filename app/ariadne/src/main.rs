@@ -23,6 +23,7 @@ mod scene;
 mod script;
 mod seek;
 mod sharp;
+mod shine;
 mod slots;
 mod sound;
 mod strip;
@@ -119,6 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .require_wgpu_30(config)
         .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass))
         .select()?;
+    shine::install();
     let ui = AppWindow::new()?;
     ariadne_read::sweep();
     ui.global::<P>().set_glass(glass);
@@ -264,7 +266,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(p) = first_file() {
         app.borrow_mut().open(&p);
     }
-    ui.run()?;
+    let done = ui.run();
+    shine::uninstall();
+    done?;
     app.borrow_mut().quit();
     ariadne_read::tidy();
     Ok(())

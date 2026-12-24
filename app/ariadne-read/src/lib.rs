@@ -6,7 +6,7 @@
 mod book;
 mod chm;
 mod code;
-mod colour;
+pub mod colour;
 mod dwg;
 mod emoji;
 mod facts;
