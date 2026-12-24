@@ -12,7 +12,7 @@
 
 [![自动检查](https://img.shields.io/github/actions/workflow/status/matsuokajuri/Ariadne/check.yml?branch=main&label=checks)](https://github.com/matsuokajuri/Ariadne/actions/workflows/check.yml)
 ![支持 Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
-[![MIT 许可证](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+[![GPL-3.0 许可证](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
 [能打开什么](#能打开什么) · [按键](#按键) · [自己编译](#自己编译) · [来自 Specular](#来自-specular)
 
@@ -46,13 +46,14 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="文档页：一份带插图的 PDF"></picture>
 <h3>文档</h3>
-PDF 用左右键翻页，用滚轮往下看。
+PDF、Word、表格、幻灯片和电子书，都是左右键翻页，滚轮往下看。
 </td>
 </tr>
 </table>
 
 ## 用起来
 
+- **只看，不改**：没有编辑、转换和另存为，不会在你的文件夹里留下任何东西。
 - **按键的意思不变**：换文件、全屏、缩放、静音，对所有类型都一样。控件的位置也固定，不会随内容换地方。
 - **字幕**：内嵌的和放在旁边的 SRT、ASS、蓝光图形字幕都能用，会自动辨认文字编码。
 - **音轨和倍速**：有多条声音时可以随时切换，画面不停。0.5 到 3 倍速，声音不变调。
@@ -66,13 +67,28 @@ PDF 用左右键翻页，用滚轮往下看。
 
 | | 实测过 | 还没逐个试 |
 |---|---|---|
-| **图片** | JPEG、PNG、GIF、WebP、AVIF、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG | HEIC、PSD、XCF、KRA、DDS、相机 RAW |
-| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、ProRes、Theora<br>MP4、MKV、WebM、MOV、AVI、TS、M2TS、MPG、FLV、OGV、3GP | MXF、VOB |
-| **音频** | MP3、FLAC、WAV、AAC、ALAC、Vorbis、Opus、WavPack、TTA、AIFF、AC-3、DTS | APE、DSD、AMR、MOD、XM |
-| **MIDI** | MID | KAR、RMI |
-| **文档** | PDF | EPUB、MOBI、AZW3、FB2、DjVu、XPS |
+| **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS | XCF、KRA、老版本的 AI、相机 RAW |
+| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP | RealVideo 8–10 和 HD（多数 RMVB） |
+| **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、MOD、XM、S3M、IT | RealAudio Lossless |
+| **MIDI** | MID、KAR、RMI | |
+| **播放列表** | M3U、M3U8、PLS、XSPF（只放本机的文件，网络地址会跳过） | |
+| **文档** | PDF、EPUB、MOBI、AZW3、FB2、TXT、Markdown | DjVu、XPS |
+| **办公文档** | Word、Excel、PowerPoint（97 到现在的新旧两种格式）、RTF、CSV、ODT、ODS、ODP | WPS 自己的格式 |
+| **网页和代码** | HTML、MHTML、Jupyter、JSON、常见的编程语言 | |
+| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、高斯泼溅 | FBX、DAE |
+| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile | Visio |
+| **字体** | TTF、OTF、TTC、WOFF | WOFF2 |
+| **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
-**现在还不行的**：WMV 7/8、DivX 3 和 RealVideo 放不了；WMA 和 Dolby TrueHD 没有声音；带版权保护（DRM）的文件打不开。
+- Word、PowerPoint、RTF、ODT、ODP 和网页借 Windows 自带的 Edge 在后台排版，全程不联网，网页里的外部图片不会显示。
+- WMV、WMA 用的是 Windows 自带的解码器；Windows N 版要先装微软的“媒体功能包”。
+- 文件里没有带上字体的 PDF、EPS，用电脑上装的代替：先找同名的，再按文字和样子挑相近的，竖排也一样。
+- EPS、PS 和老版本的 AI 由 [Ghostscript](https://www.ghostscript.com) 在后台画，它看不到你的别的文件。它是单独的一个程序，[要另外编译](#自己编译)。
+- DWG 里的三维实体画成线框；Excel 里的公式按文件里存着的结果显示。
+
+RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实影片，只用合成的数据和 FFmpeg 逐帧对过，完全一样。放不了的话，请[告诉我们](https://github.com/matsuokajuri/Ariadne/issues)。
+
+**现在还不行的**：Word 95、PowerPoint 95 和更早的文档，以及带版权保护（DRM）的文件打不开。压缩包不在打算支持的范围里。
 
 ## 按键
 
@@ -80,6 +96,7 @@ PDF 用左右键翻页，用滚轮往下看。
 |---|---|
 | <kbd>空格</kbd> | 播放、暂停 |
 | <kbd>←</kbd> <kbd>→</kbd> | 视频和音乐：退、进 5 秒；文档：翻页；图片：换一张 |
+| <kbd>Home</kbd> <kbd>End</kbd> · <kbd>C</kbd> | 文档：第一页、最后一页 · 目录 |
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | 上一个、下一个文件 |
 | <kbd>↑</kbd> <kbd>↓</kbd> · <kbd>M</kbd> | 音量 · 静音 |
 | <kbd>[</kbd> <kbd>]</kbd> | 慢一档、快一档 |
@@ -88,7 +105,7 @@ PDF 用左右键翻页，用滚轮往下看。
 | <kbd>F</kbd> 或 <kbd>F11</kbd> · <kbd>Esc</kbd> | 全屏 · 退出全屏 |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开文件，也可以直接拖进窗口 |
 
-滚轮在图片上是缩放，在文档上是滚动，在视频和音乐上是调音量；按住 <kbd>Ctrl</kbd> 一律是缩放。
+滚轮在图片和三维模型上是缩放，在文档上是滚动，在视频和音乐上是调音量；按住 <kbd>Ctrl</kbd> 一律是缩放。
 
 ## 自己编译
 
@@ -106,6 +123,12 @@ cargo build -p ariadne
 
 程序在 `target\debug\ariadne.exe`。这个配置已经开了优化，平时用足够；第一次要编译五百多个依赖，得等几分钟。
 
+要看 EPS、PS 和老版本的 AI，再编译一次 Ghostscript，大约三分钟。它会从官网下载源码，编译好放到 `ariadne.exe` 旁边：
+
+```powershell
+pwsh app/ghostscript.ps1
+```
+
 > 如果链接时报 `LNK1104`，多半是文件夹路径太长，换到 `C:\src` 这样短一点的地方就好。
 
 想改代码的话，先看[参与开发](CONTRIBUTING.md)。
@@ -122,6 +145,16 @@ Ariadne 的解码、播放引擎和显卡解码来自 [Specular](https://github.
 
 ## 许可证
 
-[MIT](LICENSE)。界面用 [Slint](https://slint.dev) 做成，依照它的免版税许可使用。
+Ariadne 自己写的部分（`app/ariadne`、`app/ariadne-read`、`app/ariadne-codecs`）和编译好的程序是 [GPL-3.0](LICENSE)。来自 Specular 的部分仍然是 [MIT](LICENSE-MIT)。
+
+用到的别人的作品：
+
+| | 用来做什么 | 许可证 |
+|---|---|---|
+| [Slint](https://slint.dev) | 界面 | GPL-3.0 |
+| [FFmpeg](https://ffmpeg.org) 9.1 的几个解码器 | RealVideo、RealAudio、DNxHD | LGPL-2.1 或更新，源码和改动在 [`third_party/ffmpeg`](third_party/ffmpeg) |
+| [Ghostscript](https://www.ghostscript.com) 10.08.1 | EPS、PS、老版本的 AI | AGPL-3.0，[官方源码](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/tag/gs10081)，[我们的改动](app/ghostscript.patch) |
+| [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
+| [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 
 <a href="https://slint.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="64"></picture></a>

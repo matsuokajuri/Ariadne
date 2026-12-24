@@ -12,7 +12,7 @@ A multimedia player and viewer for Windows, written in Rust. Whatever you open, 
 
 [![Checks](https://img.shields.io/github/actions/workflow/status/matsuokajuri/Ariadne/check.yml?branch=main&label=checks)](https://github.com/matsuokajuri/Ariadne/actions/workflows/check.yml)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
-[![MIT license](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+[![GPL-3.0 license](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
 [Formats](#formats) · [Keys](#keys) · [Build it](#build-it) · [Built on Specular](#built-on-specular)
 
@@ -46,13 +46,14 @@ Zoom with the wheel, drag to move, arrow keys for the next one. SVG stays sharp 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="The document page: a PDF with an illustration"></picture>
 <h3>Documents</h3>
-Turn the pages of a PDF with the arrow keys, or scroll with the wheel.
+PDFs, Word files, workbooks, slides and e-books all turn with the arrow keys and scroll with the wheel.
 </td>
 </tr>
 </table>
 
 ## In use
 
+- **Looks, never touches**: no editing, converting or saving, and nothing is ever left in your folders.
 - **Keys keep their meaning**: next file, full screen, zoom and mute work the same for every kind of file. The controls stay in place too.
 - **Subtitles**: SRT, ASS and Blu-ray picture subtitles, embedded or next to the video, with the text encoding detected.
 - **Audio tracks and speed**: switch tracks without stopping the picture. 0.5× to 3×, with the pitch unchanged.
@@ -66,13 +67,28 @@ Decoding is done by the libraries of [Specular](https://github.com/amazynk/specu
 
 | | Tested | Not tried one by one yet |
 |---|---|---|
-| **Pictures** | JPEG, PNG, GIF, WebP, AVIF, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG | HEIC, PSD, XCF, KRA, DDS, camera RAW |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, ProRes, Theora<br>MP4, MKV, WebM, MOV, AVI, TS, M2TS, MPG, FLV, OGV, 3GP | MXF, VOB |
-| **Audio** | MP3, FLAC, WAV, AAC, ALAC, Vorbis, Opus, WavPack, TTA, AIFF, AC-3, DTS | APE, DSD, AMR, MOD, XM |
-| **MIDI** | MID | KAR, RMI |
-| **Documents** | PDF | EPUB, MOBI, AZW3, FB2, DjVu, XPS |
+| **Pictures** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS | XCF, KRA, old AI files, camera RAW |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 and G2, Theora<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP | RealVideo 8–10 and HD (most RMVB files) |
+| **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, MOD, XM, S3M, IT | RealAudio Lossless |
+| **MIDI** | MID, KAR, RMI | |
+| **Playlists** | M3U, M3U8, PLS, XSPF (local files only; network addresses are skipped) | |
+| **Documents** | PDF, EPUB, MOBI, AZW3, FB2, TXT, Markdown | DjVu, XPS |
+| **Office** | Word, Excel and PowerPoint (both the 97–2003 and the current formats), RTF, CSV, ODT, ODS, ODP | WPS Office's own formats |
+| **Web pages and code** | HTML, MHTML, Jupyter, JSON, common programming languages | |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, Gaussian splats | FBX, DAE |
+| **Drawings and maps** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile | Visio |
+| **Fonts** | TTF, OTF, TTC, WOFF | WOFF2 |
+| **Medical and scientific** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-**Not working yet**: WMV 7/8, DivX 3 and RealVideo don't play; WMA and Dolby TrueHD have no sound; files with copy protection (DRM) don't open.
+- Word, PowerPoint, RTF, ODT, ODP and web pages are laid out in the background by the Edge that comes with Windows. Nothing is loaded from the network, so external pictures on a web page stay empty.
+- WMV and WMA use the decoders that come with Windows; the N editions of Windows need Microsoft's Media Feature Pack first.
+- Fonts that a PDF or EPS doesn't include are replaced by those on your computer: first one of the same name, then a similar one for the same script, also in vertical text.
+- EPS, PS and old AI files are drawn in the background by [Ghostscript](https://www.ghostscript.com), which can't see your other files. It is a program of its own and [is built separately](#build-it).
+- 3D solids in a DWG are drawn as wireframes, and formulas in a workbook show the results saved in the file.
+
+No real films in RealVideo 8–10 or HD, which most RMVB files are, could be found for testing. Made-up data decodes exactly as in FFmpeg, frame by frame. If one doesn't play, please [tell us](https://github.com/matsuokajuri/Ariadne/issues).
+
+**Not working yet**: documents from Word 95, PowerPoint 95 or earlier and files with copy protection (DRM) don't open. Archives are not planned.
 
 ## Keys
 
@@ -80,6 +96,7 @@ Decoding is done by the libraries of [Specular](https://github.com/amazynk/specu
 |---|---|
 | <kbd>Space</kbd> | Play, pause |
 | <kbd>←</kbd> <kbd>→</kbd> | Video and music: 5 seconds back or forward; documents: turn the page; pictures: the next one |
+| <kbd>Home</kbd> <kbd>End</kbd> · <kbd>C</kbd> | Documents: first page, last page · contents |
 | <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Previous, next file |
 | <kbd>↑</kbd> <kbd>↓</kbd> · <kbd>M</kbd> | Volume · mute |
 | <kbd>[</kbd> <kbd>]</kbd> | Slower, faster |
@@ -88,7 +105,7 @@ Decoding is done by the libraries of [Specular](https://github.com/amazynk/specu
 | <kbd>F</kbd> or <kbd>F11</kbd> · <kbd>Esc</kbd> | Full screen · leave it |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a file, or drop one on the window |
 
-The wheel zooms pictures, scrolls documents and changes the volume of video and music. With <kbd>Ctrl</kbd> it always zooms.
+The wheel zooms pictures and 3D models, scrolls documents and changes the volume of video and music. With <kbd>Ctrl</kbd> it always zooms.
 
 ## Build it
 
@@ -106,6 +123,12 @@ cargo build -p ariadne
 
 The program is `target\debug\ariadne.exe`. This profile is already optimised, so it is fine for everyday use. The first build compiles over five hundred dependencies and takes a few minutes.
 
+To see EPS, PS and old AI files, build Ghostscript once as well. This takes about three minutes: the script downloads the official source and puts the program next to `ariadne.exe`.
+
+```powershell
+pwsh app/ghostscript.ps1
+```
+
 > If linking fails with `LNK1104`, the folder's path is probably too long; a short one such as `C:\src` works.
 
 ## Name and icon
@@ -120,6 +143,16 @@ This repository keeps all of Specular's code and history, so that its updates ca
 
 ## License
 
-[MIT](LICENSE). The interface is made with [Slint](https://slint.dev), used under its royalty-free license.
+Ariadne's own code (`app/ariadne`, `app/ariadne-read`, `app/ariadne-codecs`) and the built program are under [GPL-3.0](LICENSE). The parts from Specular stay under [MIT](LICENSE-MIT).
+
+Work by others in it:
+
+| | Used for | License |
+|---|---|---|
+| [Slint](https://slint.dev) | The interface | GPL-3.0 |
+| A few decoders from [FFmpeg](https://ffmpeg.org) 9.1 | RealVideo, RealAudio, DNxHD | LGPL-2.1 or later; source and changes in [`third_party/ffmpeg`](third_party/ffmpeg) |
+| [Ghostscript](https://www.ghostscript.com) 10.08.1 | EPS, PS, old AI files | AGPL-3.0; [official source](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/tag/gs10081), [our changes](app/ghostscript.patch) |
+| [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
+| [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 
 <a href="https://slint.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="64"></picture></a>

@@ -12,7 +12,7 @@
 
 ## 改代码
 
-怎么编译见 [README](README.md#自己编译)。界面和操作都在 `app/ariadne`：
+怎么编译见 [README](README.md#自己编译)。界面和操作在 `app/ariadne`：
 
 | 位置 | 内容 |
 |---|---|
@@ -21,15 +21,27 @@
 | `src/app.rs` | 打开文件、切换页面、连接界面和播放 |
 | `src/playing.rs`、`src/sound.rs` | 播放、暂停、快进和声音 |
 | `src/roll.rs`、`src/lyrics.rs`、`src/subs.rs` | MIDI 卷帘、歌词、字幕 |
+| `src/scene.rs`、`src/sharp.rs` | 能转着看的三维模型，放大也清楚的图纸 |
+
+另外两个包也是 Ariadne 自己的：
+
+| 位置 | 内容 |
+|---|---|
+| `app/ariadne-read` | 读各种文档：文字、代码、网页、办公文档、字体、STEP、IGES、DWG、EPS |
+| `app/ariadne-codecs` | 解码库里没有的声音和视频：WMV、WMA、TrueHD、RealVideo、RealAudio、DNxHD |
+
+EPS、PS 和老版本的 AI 要靠 Ghostscript 画，用 `pwsh app/ghostscript.ps1` 编译它；没有它时，测试会跳过这一项。
+
+Ariadne [只看，不改](AGENTS.md)：不加编辑、转换、导出，也不在用户的文件夹里留东西。
 
 提交之前请跑一遍，自动检查跑的也是这些：
 
 ```powershell
-cargo fmt -p ariadne --check
-cargo clippy -p ariadne --all-targets --all-features -- -D warnings
-cargo test -p ariadne
+cargo fmt -p ariadne -p ariadne-read -p ariadne-codecs --check
+cargo clippy -p ariadne -p ariadne-read -p ariadne-codecs --all-targets --all-features -- -D warnings
+cargo test -p ariadne -p ariadne-read -p ariadne-codecs
 ```
 
 新加的 `unsafe` 要写清楚为什么安全，并登记到 [UNSAFE.md](UNSAFE.md)。`crates/` 里大多是 Specular 的代码，尽量少改，这样以后好合并它的更新。
 
-你的贡献同样按 [MIT 许可证](LICENSE)发布。
+你的贡献和所在的部分用同一个许可证：`app/ariadne`、`app/ariadne-read`、`app/ariadne-codecs` 是 [GPL-3.0](LICENSE)，其余来自 Specular 的是 [MIT](LICENSE-MIT)。
