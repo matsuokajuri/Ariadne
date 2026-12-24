@@ -2,7 +2,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, mpsc};
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Source};
@@ -73,13 +73,50 @@ pub enum Job {
     Page(Arc<dyn Session>, u32, Option<Window>),
 }
 
-/// 做完后调用 `reply`（在后台线程上）。
-pub fn run(
-    job: Job,
+type Opened = Result<Loaded, String>;
+
+/// 启动时就在打开的那个文件。
+struct Ahead {
+    path: PathBuf,
     cancel: CancelToken,
-    reply: impl FnOnce(Result<Loaded, String>) + Send + 'static,
-) {
+    done: mpsc::Receiver<Opened>,
+}
+
+static AHEAD: Mutex<Option<Ahead>> = Mutex::new(None);
+
+/// 双击文件启动时，显卡要两三百毫秒才准备好，窗口才出得来；文件先在后台打开，不用等它。
+pub fn ahead(path: &Path) {
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    if !path.is_file() || specular_playlist::Kind::of_path(&path).is_some() {
+        return;
+    }
+    let (tx, done) = mpsc::channel();
+    let cancel = CancelToken::new();
+    run(Job::Open(path.clone()), cancel.clone(), move |r| {
+        let _ = tx.send(r);
+    });
+    if let Ok(mut a) = AHEAD.lock() {
+        *a = Some(Ahead { path, cancel, done });
+    }
+}
+
+/// 要打开的正是启动时先打开的那个，就等它的结果；换了别的，它就不用做了。
+fn begun(job: &Job) -> Option<mpsc::Receiver<Opened>> {
+    let a = AHEAD.lock().ok()?.take()?;
+    if matches!(job, Job::Open(p) if *p == a.path) {
+        return Some(a.done);
+    }
+    a.cancel.cancel();
+    None
+}
+
+/// 做完后调用 `reply`（在后台线程上）。
+pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 'static) {
+    let begun = begun(&job);
     let r = specular_thread::builder("ariadne-open").spawn(move || {
+        if let Some(r) = begun.and_then(|b| b.recv().ok()) {
+            return reply(r);
+        }
         let r = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open(p) => open(&p, &cancel),
             Job::Page(doc, n, w) => page(doc, n, w, &cancel),

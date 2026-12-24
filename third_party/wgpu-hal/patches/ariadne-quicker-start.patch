@@ -1,0 +1,243 @@
+diff --git a/src/auxil/dxgi/factory.rs b/src/auxil/dxgi/factory.rs
+index ac050bc..af1f440 100644
+--- a/src/auxil/dxgi/factory.rs
++++ b/src/auxil/dxgi/factory.rs
+@@ -80,6 +80,20 @@ impl Deref for DxgiAdapter {
+     }
+ }
+ 
++/// The adapter Windows ranks first for performance.
++pub fn fastest_adapter(factory: &DxgiFactory) -> Option<DxgiAdapter> {
++    let DxgiFactory::Factory6(factory) = factory else {
++        return None;
++    };
++    let first: Dxgi::IDXGIAdapter1 =
++        unsafe { factory.EnumAdapterByGpuPreference(0, Dxgi::DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE) }
++            .ok()?;
++    if !should_keep_adapter(&first) {
++        return None;
++    }
++    first.cast().ok().map(DxgiAdapter::Adapter4)
++}
++
+ pub fn enumerate_adapters(factory: DxgiFactory) -> Vec<DxgiAdapter> {
+     let mut adapters = Vec::with_capacity(8);
+ 
+diff --git a/src/dx12/instance.rs b/src/dx12/instance.rs
+index fdb63bc..aad9adc 100644
+--- a/src/dx12/instance.rs
++++ b/src/dx12/instance.rs
+@@ -167,23 +167,28 @@ impl crate::Instance for super::Instance {
+         &self,
+         _surface_hint: Option<&super::Surface>,
+     ) -> Vec<crate::ExposedAdapter<super::Api>> {
++        let expose = |raw| {
++            super::Adapter::expose(
++                raw,
++                &self.library,
++                &self.device_factory,
++                &self.dcomp_lib,
++                self.flags,
++                self.memory_budget_thresholds,
++                self.compiler_container.clone(),
++                self.options.clone(),
++                self.telemetry,
++            )
++        };
++        if super::TUNING.get().is_some_and(|t| t.one_adapter) {
++            let first = auxil::dxgi::factory::fastest_adapter(&self.factory);
++            if let Some(adapter) = first.and_then(expose) {
++                return Vec::from([adapter]);
++            }
++        }
++
+         let adapters = auxil::dxgi::factory::enumerate_adapters(self.factory.clone());
+ 
+-        adapters
+-            .into_iter()
+-            .filter_map(|raw| {
+-                super::Adapter::expose(
+-                    raw,
+-                    &self.library,
+-                    &self.device_factory,
+-                    &self.dcomp_lib,
+-                    self.flags,
+-                    self.memory_budget_thresholds,
+-                    self.compiler_container.clone(),
+-                    self.options.clone(),
+-                    self.telemetry,
+-                )
+-            })
+-            .collect()
++        adapters.into_iter().filter_map(expose).collect()
+     }
+ }
+diff --git a/src/dx12/mod.rs b/src/dx12/mod.rs
+index 285d635..ecf8313 100644
+--- a/src/dx12/mod.rs
++++ b/src/dx12/mod.rs
+@@ -89,9 +89,12 @@ mod pipeline_desc;
+ mod sampler;
+ mod shader_compilation;
+ mod suballocation;
++mod tuning;
+ mod types;
+ mod view;
+ 
++pub use tuning::{Tuning, TUNING};
++
+ use alloc::{borrow::ToOwned as _, string::String, sync::Arc, vec::Vec};
+ use core::{ffi, fmt, mem, ops::Deref, sync::atomic::AtomicU64};
+ 
+diff --git a/src/dx12/shader_compilation.rs b/src/dx12/shader_compilation.rs
+index ff41e50..2c10992 100644
+--- a/src/dx12/shader_compilation.rs
++++ b/src/dx12/shader_compilation.rs
+@@ -239,6 +239,12 @@ fn compile_fxc(
+         compile_flags |= Fxc::D3DCOMPILE_DEBUG | Fxc::D3DCOMPILE_SKIP_OPTIMIZATION;
+     }
+ 
++    // Everything the output depends on.
++    let key = format!("{full_stage} {raw_ep} {compile_flags:x} {source_name:?}\n{source}");
++    if let Some(code) = super::tuning::cached(key.as_bytes()) {
++        return Ok(super::CompiledShader::Precompiled(code));
++    }
++
+     let mut shader_data = None;
+     let mut error = None;
+     let hr = fxc.compile(
+@@ -254,6 +260,12 @@ fn compile_fxc(
+     match hr {
+         Ok(()) => {
+             let shader_data = shader_data.unwrap();
++            super::tuning::keep(key.as_bytes(), unsafe {
++                core::slice::from_raw_parts(
++                    shader_data.GetBufferPointer().cast(),
++                    shader_data.GetBufferSize(),
++                )
++            });
+             Ok(super::CompiledShader::Fxc(shader_data))
+         }
+         Err(e) => {
+diff --git a/src/dx12/tuning.rs b/src/dx12/tuning.rs
+new file mode 100644
+index 0000000..2c7c071
+--- /dev/null
++++ b/src/dx12/tuning.rs
+@@ -0,0 +1,116 @@
++//! Ariadne's additions, for a window that comes up sooner: see [`Tuning`].
++
++use std::{
++    fs,
++    path::{Path, PathBuf},
++    sync::OnceLock,
++    vec::Vec,
++};
++
++/// Set before the first instance is created; without it nothing changes.
++pub static TUNING: OnceLock<Tuning> = OnceLock::new();
++
++#[derive(Debug, Default)]
++pub struct Tuning {
++    /// Open only the adapter Windows ranks first for performance (the user's choice for the
++    /// application in the system's graphics settings included). Finding out what an adapter can
++    /// do means loading its driver, a tenth of a second or more each. All of them are tried
++    /// if that one doesn't work.
++    pub one_adapter: bool,
++    /// A directory of the application's own, where the output of FXC is kept between runs:
++    /// compiling takes most of the time to the first frame.
++    pub shader_cache: Option<PathBuf>,
++}
++
++const MAGIC: &[u8; 8] = b"ARSHADR1";
++/// More files than an application has shaders: those of older versions are among them.
++const MOST: usize = 200;
++
++/// The compiled shader kept under `key` (everything that goes into the compiler).
++pub(super) fn cached(key: &[u8]) -> Option<Vec<u8>> {
++    load(TUNING.get()?.shader_cache.as_deref()?, key)
++}
++
++/// Keeps a compiled shader. Failing is fine: it will be compiled again.
++pub(super) fn keep(key: &[u8], code: &[u8]) {
++    if let Some(dir) = TUNING.get().and_then(|t| t.shader_cache.as_deref()) {
++        let _ = store(dir, key, code);
++    }
++}
++
++/// FNV-1a.
++fn hash(bytes: &[u8]) -> u64 {
++    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
++        (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)
++    })
++}
++
++fn path(dir: &Path, key: &[u8]) -> PathBuf {
++    dir.join(std::format!("{:016x}.shader", hash(key)))
++}
++
++fn load(dir: &Path, key: &[u8]) -> Option<Vec<u8>> {
++    let file = fs::read(path(dir, key)).ok()?;
++    let rest = file.strip_prefix(MAGIC)?;
++    let (sum, rest) = rest.split_first_chunk::<8>()?;
++    let (len, rest) = rest.split_first_chunk::<4>()?;
++    let (kept, code) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;
++    // The whole key, not just its hash; and a file cut short or damaged is no shader.
++    (kept == key && !code.is_empty() && hash(rest) == u64::from_le_bytes(*sum))
++        .then(|| code.to_vec())
++}
++
++fn store(dir: &Path, key: &[u8], code: &[u8]) -> std::io::Result<()> {
++    fs::create_dir_all(dir)?;
++    let ours = |e: &fs::DirEntry| e.path().extension().is_some_and(|x| x == "shader");
++    let old: Vec<_> = fs::read_dir(dir)?.flatten().filter(ours).collect();
++    if old.len() >= MOST {
++        for e in old {
++            let _ = fs::remove_file(e.path());
++        }
++    }
++    let mut rest = key.to_vec();
++    rest.extend_from_slice(code);
++    let mut file = MAGIC.to_vec();
++    file.extend_from_slice(&hash(&rest).to_le_bytes());
++    file.extend_from_slice(&(key.len() as u32).to_le_bytes());
++    file.extend_from_slice(&rest);
++    // Under its name only when complete: another process may be reading.
++    let to = path(dir, key);
++    let part = to.with_extension(std::format!("{}.part", std::process::id()));
++    fs::write(&part, file)?;
++    fs::rename(&part, &to).inspect_err(|_| {
++        let _ = fs::remove_file(&part);
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn only_whole_files_of_the_same_source_count() {
++        let dir = std::env::temp_dir().join(std::format!("ariadne-shaders-{}", std::process::id()));
++        assert_eq!(load(&dir, b"key"), None);
++        store(&dir, b"key", b"code").unwrap();
++        assert_eq!(load(&dir, b"key").as_deref(), Some(&b"code"[..]));
++        assert_eq!(load(&dir, b"yek"), None);
++        let file = path(&dir, b"key");
++        let whole = fs::read(&file).unwrap();
++        for cut in 0..whole.len() {
++            fs::write(&file, &whole[..cut]).unwrap();
++            assert_eq!(load(&dir, b"key"), None, "cut to {cut}");
++        }
++        for at in 0..whole.len() {
++            let mut bad = whole.clone();
++            bad[at] ^= 0x40;
++            fs::write(&file, bad).unwrap();
++            assert_eq!(load(&dir, b"key"), None, "byte {at}");
++        }
++        // Another source under the same name.
++        fs::write(&file, &whole).unwrap();
++        fs::copy(&file, path(&dir, b"other")).unwrap();
++        assert_eq!(load(&dir, b"other"), None);
++        fs::remove_dir_all(&dir).unwrap();
++    }
++}

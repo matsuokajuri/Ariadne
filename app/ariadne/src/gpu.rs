@@ -25,6 +25,7 @@ pub fn start(glass: bool) -> Result<(WGPUConfiguration, bool), String> {
                 .collect::<Vec<_>>()
         }
     };
+    quicken();
     let mut why = String::from("没有可用的显卡");
     for (i, (backends, glass)) in order.iter().enumerate() {
         let last = i + 1 == order.len();
@@ -34,6 +35,18 @@ pub fn start(glass: bool) -> Result<(WGPUConfiguration, bool), String> {
         }
     }
     Err(why)
+}
+
+/// DX12 上启动最慢的两件事：把用不上的显卡也初始化一遍，还有现编译着色器。只开 Windows 认为性能
+/// 最高的那块（系统的“图形设置”里给这个程序指定过就用指定的），编好的着色器留着下次用。
+fn quicken() {
+    #[cfg(windows)]
+    {
+        let _ = wgpu::hal::dx12::TUNING.set(wgpu::hal::dx12::Tuning {
+            one_adapter: true,
+            shader_cache: crate::memory::Memory::place().map(|p| p.with_file_name("shaders")),
+        });
+    }
 }
 
 async fn open(

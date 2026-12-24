@@ -48,6 +48,16 @@ fn skip_second_probe() {
     unsafe { std::env::set_var("SLINT_WGPU_CPU", "1") };
 }
 
+/// 启动时要打开的文件；自动检查时写在脚本后面。
+fn first_file() -> Option<PathBuf> {
+    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
+    let first = args.next()?;
+    if cfg!(feature = "script") && first.as_os_str() == "--script" {
+        return args.nth(1);
+    }
+    Some(first)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     skip_second_probe();
     specular_video::install();
@@ -55,6 +65,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ariadne_codecs::install();
     // 视频交给显卡的解码器：省 CPU，也省内存。它不认识的编码会自动退回软件解码。
     specular_hwdec::set_enabled(std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none());
+    if let Some(p) = first_file() {
+        loader::ahead(&p);
+    }
     // 找显卡解码器要一百毫秒，趁准备窗口时在后台做，第一个视频就不用等。
     let probe = || {
         specular_thread::spawn("ariadne-hwdec", || {
@@ -203,18 +216,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         EventResult::Propagate
     });
 
-    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
-    let first = args.next();
     #[cfg(feature = "script")]
-    if first.as_deref() == Some("--script".as_ref()) {
-        let file = args.next().ok_or("--script 后面要有脚本文件")?;
+    if std::env::args_os().nth(1).as_deref() == Some("--script".as_ref()) {
+        let file = std::env::args_os().nth(2);
+        let file = file.ok_or("--script 后面要有脚本文件")?;
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
-        ui.run()?;
-        app.borrow_mut().quit();
-        ariadne_read::tidy();
-        return Ok(());
     }
-    if let Some(p) = first {
+    if let Some(p) = first_file() {
         app.borrow_mut().open(&p);
     }
     ui.run()?;

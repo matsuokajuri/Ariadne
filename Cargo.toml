@@ -296,3 +296,6 @@ jpegxl-src = { path = "third_party/jpegxl-src" }
 # the glyphs for vertical writing taken from it.
 hayro-cmap = { path = "third_party/hayro-cmap" }
 hayro-font = { path = "third_party/hayro-font" }
+# wgpu-hal with two switches for a quicker start on DirectX 12 (third_party/wgpu-hal/patches): only
+# the adapter that will be used is opened, and compiled shaders are kept between runs.
+wgpu-hal = { path = "third_party/wgpu-hal" }

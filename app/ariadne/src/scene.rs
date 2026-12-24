@@ -143,7 +143,17 @@ pub struct Scene {
 
 /// 是三维内容就准备好；不是、或者显卡画不了，返回 `None`。
 pub fn of(s: &dyn Session) -> Option<Scene> {
-    let mut stage = STAGE.get()?.lock().ok()?;
+    let solid = s.mesh().is_some_and(|m| m.mesh.triangle_count() > 0)
+        || s.points().is_some()
+        || s.splats().is_some()
+        || s.molecule().is_some()
+        || s.tracts().is_some()
+        || s.tiles3d().is_some();
+    if !solid {
+        return None;
+    }
+    // 启动时文件比显卡先准备好（见 `loader::ahead`），等一下。
+    let mut stage = STAGE.wait().lock().ok()?;
     let what = if let Some(m) = s.mesh().filter(|m| m.mesh.triangle_count() > 0) {
         What::Mesh {
             gpu: upload(&mut stage, m),

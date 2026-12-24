@@ -757,6 +757,15 @@ runtime as Rust (dynamic unless `+crt-static`) instead of always the static one;
 folder left by the other generator is started afresh. The crate only drives the build; the libjxl
 it compiles is unchanged (see libjxl below).
 
+### wgpu-hal
+
+wgpu-hal 30.0.1 (MIT OR Apache-2.0, © 2025 The gfx-rs developers; licence texts in the Rust crates
+section below) is vendored to `third_party/wgpu-hal`, without its examples, and used through
+`[patch.crates-io]`, with one change by Ariadne, recorded in
+`third_party/wgpu-hal/patches/ariadne-quicker-start.patch`: on DirectX 12 an application can ask that
+only the adapter Windows ranks first is opened, and that compiled shaders are kept in a directory of
+its own.
+
 ## Decode host
 
 `specular-decode-host` is the sandboxed helper that ships next to the viewer and runs C/C++ file
