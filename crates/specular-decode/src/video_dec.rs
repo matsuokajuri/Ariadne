@@ -567,6 +567,27 @@ fn transport_stream(head: &[u8]) -> bool {
         .any(|&(s, f)| (0..5).all(|k| head.get(f + k * s) == Some(&0x47)))
 }
 
+/// Whether `data` is a transport stream that starts within a packet (a recording cut out of a
+/// longer one). Only the rhythm tells, so more of it is asked for than of a whole one: up to 24
+/// packets in a row, each without the error flag and with a payload or an adaptation field
+/// (text has 'G's at any distance).
+pub fn cut_transport_stream(data: &[u8]) -> bool {
+    [188usize, 192].iter().any(|&stride| {
+        (1..stride).any(|first| {
+            let mut n = 0;
+            data.get(first..)
+                .unwrap_or_default()
+                .chunks(stride)
+                .take(24)
+                .all(|p| {
+                    n += 1;
+                    p[0] == 0x47 && (p.len() < 4 || p[1] & 0x80 == 0 && p[3] & 0x30 != 0)
+                })
+                && n >= 8
+        })
+    })
+}
+
 /// An MPEG programme stream: a pack header of MPEG-1 (`0010`) or MPEG-2 (`01`) form.
 fn program_stream(head: &[u8]) -> bool {
     head.starts_with(&[0, 0, 1, 0xBA]) && head.get(4).is_some_and(|&b| b >> 4 == 2 || b >> 6 == 1)
@@ -730,6 +751,10 @@ impl Decoder for VideoDecoder {
                 cdg_packets(&data[..data.len().min(24 * 600)]).then_some(Confidence::Likely)
             }
             Format::VideoStream => elementary(data).then_some(Confidence::Likely),
+            // A recording cut out of a longer one starts within a packet.
+            Format::MpegTs if !self.probe_file(data) => {
+                cut_transport_stream(data).then_some(Confidence::Likely)
+            }
             // Movies may start with sound sectors: look past the first.
             Format::PsxStr => {
                 psx_str(&data[..data.len().min(44 + 32 * 2352)]).then_some(Confidence::Certain)

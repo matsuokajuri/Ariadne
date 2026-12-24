@@ -92,6 +92,70 @@ pub(crate) fn new_decoder_layers(
     Ok(Box::new(Rav1d::new(threads, layers)?))
 }
 
+/// A decoder for playback: several frames decode side by side, and each picture comes out some
+/// samples after its own, with its tag.
+pub(crate) struct Player {
+    dec: dav1d::Decoder,
+}
+
+impl Player {
+    /// One frame's threads are its tiles and rows; the frames in flight (the square root of
+    /// the threads, dav1d's own choice) keep the rest busy.
+    pub(crate) fn new(threads: u32) -> Result<Player, Error> {
+        let mut s = dav1d::Settings::new();
+        s.set_n_threads(threads);
+        s.set_max_frame_delay(0);
+        s.set_frame_size_limit(MAX_PIXELS as u32);
+        s.set_all_layers(false);
+        Ok(Player {
+            dec: dav1d::Decoder::with_settings(&s).map_err(dec_err)?,
+        })
+    }
+
+    /// Hands a sample over; the pictures that are ready go to `out` with their tags. A sample
+    /// that fails costs its picture: the error may be that of an earlier one.
+    pub(crate) fn feed(
+        &mut self,
+        data: Vec<u8>,
+        tag: i64,
+        out: &mut dyn FnMut(i64, &dyn Picture),
+    ) -> Result<(), Error> {
+        let mut sent = self.dec.send_data(data, None, Some(tag), None);
+        let mut lost = None;
+        for _ in 0..MAX_ROUNDS {
+            // Once per send: asked twice in a row, the decoder finishes every frame first.
+            match self.dec.get_picture() {
+                Ok(p) => Self::hand_out(p, out),
+                Err(e) if e.is_again() => {}
+                Err(e) => lost = Some(e),
+            }
+            match sent {
+                Ok(()) => return lost.map_or(Ok(()), |e| Err(dec_err(e))),
+                Err(e) if e.is_again() => sent = self.dec.send_pending_data(),
+                Err(e) => return Err(dec_err(e)),
+            }
+        }
+        Err(Error::Decoder("decoder stalled".into()))
+    }
+
+    /// The end of the stream: the pictures still in the decoder.
+    pub(crate) fn finish(&mut self, out: &mut dyn FnMut(i64, &dyn Picture)) {
+        let mut idle = 0;
+        while idle < 2 {
+            match self.dec.get_picture() {
+                Ok(p) => Self::hand_out(p, out),
+                Err(_) => idle += 1,
+            }
+        }
+    }
+
+    fn hand_out(p: dav1d::Picture, out: &mut dyn FnMut(i64, &dyn Picture)) {
+        if let Some(tag) = p.timestamp() {
+            out(tag, &Pic::new(p));
+        }
+    }
+}
+
 struct Rav1d {
     dec: dav1d::Decoder,
     threads: u32,

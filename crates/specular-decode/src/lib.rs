@@ -231,7 +231,7 @@ pub fn decode_rgba8(data: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     svg::decode_rgba(data)
 }
 
-pub use video_dec::{SoundFacts, VideoFacts, VideoOpener, set_video_opener};
+pub use video_dec::{SoundFacts, VideoFacts, VideoOpener, cut_transport_stream, set_video_opener};
 pub use zarr_url_dec::{ZARR_LINK_MAGIC, ZarrLink, ZarrStoreOpener, set_zarr_store_opener};
 
 use specular_core::{CancelToken, Orientation, Raster, Source};

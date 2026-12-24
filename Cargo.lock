@@ -8398,6 +8398,7 @@ dependencies = [
  "specular-jpeg",
  "specular-log",
  "specular-thread",
+ "specular-vp9",
  "sysinfo",
  "windows",
 ]

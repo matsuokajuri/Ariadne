@@ -119,6 +119,12 @@ const SIMPLE_TAG: u32 = 0x67C8;
 const TAG_NAME: u32 = 0x45A3;
 const TAG_STRING: u32 = 0x4487;
 
+/// The latest time kept, in microseconds: damaged files give times whose sums overflow.
+const MAX_TIME: i128 = 1 << 60;
+/// Padding and checksums, allowed in any element.
+const VOID: u32 = 0xEC;
+const CRC_32: u32 = 0xBF;
+
 /// Top-level elements of a Segment: one of these ends a cluster of unknown size.
 const TOP_LEVEL: [u32; 9] = [
     CLUSTER,
@@ -565,7 +571,7 @@ fn block_frames(
     let rel = i16::from_be_bytes(data.get(p..p + 2)?.try_into().ok()?);
     let flags = *data.get(p + 2)?;
     let mut p = p + 3;
-    let ticks = cluster_ticks + i64::from(rel);
+    let ticks = cluster_ticks.saturating_add(i64::from(rel));
     let key = simple.then_some(flags & 0x80 != 0);
     let invisible = flags & 0x08 != 0;
     let lacing = (flags >> 1) & 3;
@@ -640,6 +646,24 @@ fn block_frames(
     Some(())
 }
 
+/// Where the next cluster starts at or after `from`: how reading goes on after damage. The four
+/// bytes of the ID must be followed by a cluster's first children, not turn up in coded data.
+fn next_cluster(data: &[u8], from: usize, to: usize) -> Option<usize> {
+    let id = CLUSTER.to_be_bytes();
+    let mut p = from;
+    loop {
+        p += data
+            .get(p..to.min(data.len()))?
+            .windows(4)
+            .position(|w| w == id)?;
+        let first = element(data, p).and_then(|e| element(data, e.body));
+        if first.is_some_and(|c| matches!(c.id, CLUSTER_TIMESTAMP | CRC_32 | VOID)) {
+            return Some(p);
+        }
+        p += 1;
+    }
+}
+
 /// Reads the blocks of the cluster whose body starts at `body` (ending at `end`, or for an
 /// unknown size at the first top-level element) into `out`; returns where the cluster ends.
 pub(crate) fn cluster(
@@ -658,7 +682,11 @@ pub(crate) fn cluster(
             return to;
         }
         let Some(e) = element(data, p) else {
-            return to;
+            // Damage: a cluster of unknown size ends where the next one starts.
+            return unknown
+                .then(|| next_cluster(data, p + 1, to))
+                .flatten()
+                .unwrap_or(to);
         };
         if unknown && TOP_LEVEL.contains(&e.id) {
             return p;
@@ -950,7 +978,21 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
 
     let mut p = seg.body;
     while p < seg_end {
-        let Some(e) = element(data, p) else { break };
+        let known = |e: &El| TOP_LEVEL.contains(&e.id) || matches!(e.id, CRC_32 | VOID);
+        let read = element(data, p).filter(|e| {
+            // An element not known here is skipped when something known follows it.
+            known(e)
+                || !e.unknown
+                    && (e.end >= seg_end || element(data, e.end).as_ref().is_some_and(known))
+        });
+        let Some(e) = read else {
+            // Damage: go on with the next cluster, as other players do.
+            match next_cluster(data, p + 1, seg_end) {
+                Some(at) => p = at,
+                None => break,
+            }
+            continue;
+        };
         match e.id {
             INFO => {
                 for c in children(data, e.body, e.end) {
@@ -1040,8 +1082,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         })
         .or_else(|| pick(2));
     let us = |ticks: i64| -> i64 {
-        (i128::from(ticks) * i128::from(scale_ns) / 1000).clamp(i64::MIN as i128, i64::MAX as i128)
-            as i64
+        (i128::from(ticks) * i128::from(scale_ns) / 1000).clamp(-MAX_TIME, MAX_TIME) as i64
     };
 
     let mut movie = Movie {
@@ -1058,7 +1099,8 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     let mut video = vt.as_ref().map(|t| {
         let codec = video_codec(&t.codec_id, &t.private);
         let pixel_aspect = t.display.and_then(|(dw, dh)| {
-            let (a, b) = (dw * u64::from(t.height), dh * u64::from(t.width));
+            let a = dw.checked_mul(u64::from(t.height))?;
+            let b = dh.checked_mul(u64::from(t.width))?;
             let g = gcd(a, b).max(1);
             let (a, b) = (a / g, b / g);
             (a != b && a > 0 && b > 0 && a <= u64::from(u32::MAX) && b <= u64::from(u32::MAX))
@@ -1314,12 +1356,12 @@ fn last_cluster_end(data: &[u8], from: usize, to: usize, want: &[u64]) -> Option
         times.dedup();
         let gap = times
             .windows(2)
-            .map(|w| w[1] - w[0])
+            .map(|w| w[1].saturating_sub(w[0]))
             .min()
             .unwrap_or(0)
             .max(0);
         let d = last.duration.map_or(gap, |d| d.min(i64::MAX as u64) as i64);
-        return Some(last.ticks + d);
+        return Some(last.ticks.saturating_add(d));
     }
     None
 }
@@ -1341,7 +1383,8 @@ fn video_samples(
     let mut s: Vec<Sample> = f
         .iter()
         .map(|f| {
-            let ticks = f.ticks + i64::from(f.lace.0) * frame_ticks.unwrap_or(0);
+            let within = i64::from(f.lace.0).saturating_mul(frame_ticks.unwrap_or(0));
+            let ticks = f.ticks.saturating_add(within);
             Sample {
                 offset: f.offset as u64,
                 size: f.size.min(u32::MAX as usize) as u32,
@@ -1434,7 +1477,7 @@ fn audio_samples(
         })
         .unwrap_or(0)
         .max(0);
-        at_us = start + dur_us;
+        at_us = start.saturating_add(dur_us).min(MAX_TIME as i64);
         out.push(Sample {
             offset: fr.offset as u64,
             size: fr.size.min(u32::MAX as usize) as u32,
@@ -1665,6 +1708,31 @@ mod tests {
         }
         let m = parse(&data[..data.len() - 2], true).unwrap();
         assert_eq!(m.video.unwrap().samples.len(), 6);
+    }
+
+    #[test]
+    fn reading_goes_on_after_damage() {
+        for unknown in [false, true] {
+            let mut data = file(unknown);
+            let at: Vec<usize> = data
+                .windows(4)
+                .enumerate()
+                .filter(|(_, w)| *w == CLUSTER.to_be_bytes())
+                .map(|(i, _)| i)
+                .collect();
+            assert_eq!(at.len(), 2);
+            // Zeros where the first cluster starts: the second one plays.
+            data[at[0]..at[0] + 12].fill(0);
+            let v = parse(&data, true).unwrap().video.unwrap();
+            assert_eq!(v.samples.len(), 3, "unknown size: {unknown}");
+            // Never a panic, wherever the damage is.
+            for i in 0..data.len() {
+                let mut hurt = file(unknown);
+                hurt[i] ^= 0xFF;
+                let _ = parse(&hurt, true);
+                let _ = parse(&hurt, false);
+            }
+        }
     }
 
     #[test]

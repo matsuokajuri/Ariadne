@@ -172,7 +172,13 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
                     }
                 }
                 (b"LIST", Some(b"movi")) => movi.push((c.data + 4, c.end)),
-                _ if &c.id == b"idx1" => idx1 = Some((c.data, c.end)),
+                // An index cut short lists only the first pictures: the chunks are read
+                // themselves then.
+                _ if &c.id == b"idx1" => {
+                    let whole =
+                        u32le(data, c.data - 4).is_some_and(|n| c.data + n as usize == c.end);
+                    idx1 = whole.then_some((c.data, c.end));
+                }
                 _ => {}
             }
         }

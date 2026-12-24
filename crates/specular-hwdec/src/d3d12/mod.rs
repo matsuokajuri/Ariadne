@@ -4,7 +4,7 @@
 //! [`crate::h264`]); the driver gets the DXVA parameter structs ([`dxva`]) and the slice bytes,
 //! like VA-API's. Each decoded NV12 / P010 texture is copied into a read-back buffer on the copy
 //! queue and deinterleaved into planes, as the VA-API path reads its surfaces back with
-//! `vaGetImage`. AV1 is probed and reported; JPEG has no D3D12 decoder.
+//! `vaGetImage`. AV1 and VP9 video has a decoder of its own ([`refs`]); JPEG has none.
 //!
 //! **Reference-only allocations.** Some drivers (AMD) decode only into textures flagged
 //! reference-only, which nothing else may read; the picture then reaches an ordinary texture
@@ -20,6 +20,8 @@
 //! for the GPU before its resources go.
 
 mod dxva;
+mod dxva_vpx;
+mod refs;
 pub mod video;
 
 use std::ffi::c_void;
@@ -70,11 +72,11 @@ use windows::Win32::Media::MediaFoundation::{
     D3D12_VIDEO_DECODE_FRAME_ARGUMENT, D3D12_VIDEO_DECODE_INPUT_STREAM_ARGUMENTS,
     D3D12_VIDEO_DECODE_OUTPUT_STREAM_ARGUMENTS, D3D12_VIDEO_DECODE_PROFILE_AV1_PROFILE0,
     D3D12_VIDEO_DECODE_PROFILE_H264, D3D12_VIDEO_DECODE_PROFILE_HEVC_MAIN,
-    D3D12_VIDEO_DECODE_PROFILE_HEVC_MAIN10, D3D12_VIDEO_DECODE_REFERENCE_FRAMES,
-    D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED, D3D12_VIDEO_DECODER_DESC,
-    D3D12_VIDEO_DECODER_HEAP_DESC, D3D12_VIDEO_FORMAT, D3D12_VIDEO_FRAME_CODED_INTERLACE_TYPE_NONE,
-    D3D12_VIDEO_SAMPLE, ID3D12VideoDecodeCommandList, ID3D12VideoDecoder, ID3D12VideoDecoderHeap,
-    ID3D12VideoDevice,
+    D3D12_VIDEO_DECODE_PROFILE_HEVC_MAIN10, D3D12_VIDEO_DECODE_PROFILE_VP9,
+    D3D12_VIDEO_DECODE_REFERENCE_FRAMES, D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED,
+    D3D12_VIDEO_DECODER_DESC, D3D12_VIDEO_DECODER_HEAP_DESC, D3D12_VIDEO_FORMAT,
+    D3D12_VIDEO_FRAME_CODED_INTERLACE_TYPE_NONE, D3D12_VIDEO_SAMPLE, ID3D12VideoDecodeCommandList,
+    ID3D12VideoDecoder, ID3D12VideoDecoderHeap, ID3D12VideoDevice,
 };
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use windows::core::{GUID, Interface};
@@ -213,6 +215,46 @@ fn conversion(
     r.is_ok() && d.SupportFlags.0 & D3D12_VIDEO_DECODE_CONVERSION_SUPPORT_FLAG_SUPPORTED.0 != 0
 }
 
+/// The colour space `profile`'s output conversion is declared in: a label, for a conversion
+/// that converts nothing, but one the driver must accept.
+fn label(
+    video: &ID3D12VideoDevice,
+    profile: GUID,
+    format: DXGI_FORMAT,
+    ten_bit: bool,
+) -> Option<DXGI_COLOR_SPACE_TYPE> {
+    let candidates = if ten_bit {
+        [
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020,
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020,
+        ]
+    } else {
+        [
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601,
+            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020,
+        ]
+    };
+    candidates
+        .into_iter()
+        .find(|&cs| conversion(video, profile, format, cs))
+}
+
+/// `profile` driven with references of their own beside the output, when the driver can: AV1
+/// film grain is in the output only.
+fn converting(
+    video: &ID3D12VideoDevice,
+    profile: GUID,
+    format: DXGI_FORMAT,
+    ten_bit: bool,
+) -> Option<Mode> {
+    Some(Mode {
+        ref_only: true,
+        color_space: label(video, profile, format, ten_bit)?,
+    })
+}
+
 /// How `profile` is driven and the largest width and height it decodes (each probed with the
 /// other at 1080p), when it decodes 1080p at all.
 pub(super) fn probe_profile(
@@ -225,27 +267,10 @@ pub(super) fn probe_profile(
     let ref_only = base.ConfigurationFlags.0
         & D3D12_VIDEO_DECODE_CONFIGURATION_FLAG_REFERENCE_ONLY_ALLOCATIONS_REQUIRED.0
         != 0;
-    // The colour space is a label for a conversion that converts nothing; the driver must
-    // accept one.
-    let candidates: &[DXGI_COLOR_SPACE_TYPE] = if ten_bit {
-        &[
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020,
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020,
-        ]
-    } else {
-        &[
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601,
-            DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020,
-        ]
-    };
     let color_space = if ref_only {
-        *candidates
-            .iter()
-            .find(|&&cs| conversion(video, profile, format, cs))?
+        label(video, profile, format, ten_bit)?
     } else {
-        candidates[0]
+        DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709
     };
     let mut max_w = 1920;
     for w in [4096, 8192, 16384] {
@@ -485,18 +510,18 @@ fn probe(video: &ID3D12VideoDevice, name: String) -> (Capabilities, Option<HevcH
         main10: main10.map(|(m, _, _)| m),
         pool: None,
     });
-    let mut others = Vec::new();
-    // A decoder the hardware has that nothing drives yet (AVIF decodes in software).
-    if support(
+    // For video; AVIF decodes in software.
+    let av1 = probe_profile(
         video,
         D3D12_VIDEO_DECODE_PROFILE_AV1_PROFILE0,
         DXGI_FORMAT_NV12,
-        1920,
-        1088,
-    )
-    .is_some()
-    {
-        others.push("AV1 (not used yet)");
+        false,
+    );
+    let takes = |profile, format| support(video, profile, format, 1920, 1088).is_some();
+    let av1_10 = takes(D3D12_VIDEO_DECODE_PROFILE_AV1_PROFILE0, DXGI_FORMAT_P010);
+    let mut others = Vec::new();
+    if takes(D3D12_VIDEO_DECODE_PROFILE_VP9, DXGI_FORMAT_NV12) {
+        others.push("VP9");
     }
     // The stream formats the decoders here refuse ([`crate::h264`] takes 8-bit 4:2:0
     // frames; [`crate::hevc_video`] 4:2:0 Main and Main 10; interlaced H.264 would need a
@@ -537,7 +562,15 @@ fn probe(video: &ID3D12VideoDevice, name: String) -> (Capabilities, Option<HevcH
                 "4:2:0 8-bit".into()
             },
         }),
-        av1: None,
+        av1: av1.map(|(_, max_width, max_height)| CodecCaps {
+            max_width,
+            max_height,
+            formats: if av1_10 {
+                "4:2:0 8-bit, 10-bit".into()
+            } else {
+                "4:2:0 8-bit".into()
+            },
+        }),
         // The encoder is Media Foundation's, not D3D12's: the GPU driver's MFT.
         h264_encode: crate::mf_enc::caps(),
         others,
@@ -1063,6 +1096,27 @@ impl Engine {
         }
     }
 
+    /// The fence value of the work submitted last.
+    pub fn last(&self) -> u64 {
+        self.next - 1
+    }
+
+    /// Whether the work up to `value` is done.
+    pub fn reached(&self, value: u64) -> bool {
+        #[allow(unsafe_code)]
+        // SAFETY: a plain read of the fence's completed value.
+        let now = unsafe { self.fence.GetCompletedValue() };
+        now >= value
+    }
+
+    /// The next decode starts only once everything submitted before it is done (a picture
+    /// being copied out may be one it refers to).
+    pub fn decode_after_last(&self) -> Result<(), Error> {
+        #[allow(unsafe_code)]
+        // SAFETY: the decode queue waits for a value an earlier submission signals.
+        unsafe { self.decode_queue.Wait(&self.fence, self.last()) }.map_err(win)
+    }
+
     /// Executes `scratch`'s recorded decode list; the fence value its completion signals.
     fn run_decode(&mut self, scratch: &Scratch) -> Result<u64, Error> {
         let value = self.next;
@@ -1126,7 +1180,7 @@ pub(super) fn decode_frame(
     pp: &mut dyn Blob,
     qm: Option<&mut dyn Blob>,
     buf: &[u8],
-    controls: &mut [dxva::SliceShort],
+    controls: &mut dyn Blob,
 ) -> Result<u64, Error> {
     let cur = list
         .get(current)
@@ -1157,7 +1211,7 @@ pub(super) fn decode_frame(
     }
     arg(
         D3D12_VIDEO_DECODE_ARGUMENT_TYPE_SLICE_CONTROL,
-        (controls.as_mut_ptr().cast(), size_of_val(controls) as u32),
+        controls.blob(),
     );
     args.NumFrameArguments = n as u32;
     // The reference list: the decode target of every entry, in order, with the heap.

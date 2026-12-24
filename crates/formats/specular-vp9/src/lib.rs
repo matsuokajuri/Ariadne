@@ -22,6 +22,7 @@ mod bits;
 mod decoder;
 mod frame;
 mod header;
+pub mod hw;
 mod inter;
 mod intra;
 mod itx;

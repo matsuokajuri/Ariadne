@@ -13,6 +13,8 @@ specular-log = { path = "../specular-log" }
 parking_lot = "0.12"
 # HEIC: the HEVC-core boundary (VaapiCore) and the parameter-set / slice-header parsers.
 specular-heic = { path = "../formats/specular-heic" }
+# VP9: its headers (the pixels decode there only without a hardware decoder).
+specular-vp9 = { path = "../formats/specular-vp9" }
 rayon = "1.11"
 
 [target.'cfg(target_os = "linux")'.dependencies]

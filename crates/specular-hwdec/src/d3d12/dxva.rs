@@ -29,6 +29,7 @@ macro_rules! blob {
         }
     };
 }
+pub(super) use blob;
 
 // ------------------------------------------------------------------------------------- HEVC
 
@@ -108,6 +109,12 @@ pub struct SliceShort {
     pub nal_unit_data_location: u32,
     pub slice_bytes_in_buffer: u32,
     pub bad_slice_chopping: u16,
+}
+
+impl Blob for Vec<SliceShort> {
+    fn blob(&mut self) -> (*mut c_void, u32) {
+        (self.as_mut_ptr().cast(), size_of_val(&self[..]) as u32)
+    }
 }
 
 // dxva.h: `#pragma pack(push, BeforeDXVApacking, 1)`.

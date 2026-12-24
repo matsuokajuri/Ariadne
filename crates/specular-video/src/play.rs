@@ -5,8 +5,10 @@
 //! A movie opened on its own ([`Clip::plain_frames`]) is not shaped: its frames keep the
 //! decoder's YCbCr planes ([`PixelLayout::Yuv`]), which the GPU converts at display time
 //! (BT.601 / BT.709 / BT.2020, either range, HLG and PQ through the HDR path), and the
-//! session turns them by the track's rotation like any other image. AV1 tracks decode through
-//! `specular-avif`'s rav1d fork. Every frame's time is known from the sample table, so the
+//! session turns them by the track's rotation like any other image. AV1 and
+//! VP9 tracks that hardware can't decode go through `specular-avif`'s rav1d fork and
+//! `specular-vp9`; when it fails part-way, decoding goes on in software from the nearest
+//! preceding sync sample. Every frame's time is known from the sample table, so the
 //! player gets the whole timeline up front ([`Frames::delays`]) and seeks by decoding from the
 //! nearest preceding sync sample ([`Frames::seek`]).
 //!
@@ -213,11 +215,13 @@ impl Clip {
         &self.track
     }
 
-    /// The codec as the hardware decoder knows it (it takes no AV1).
+    /// The codec as the hardware decoder knows it.
     fn hw_codec(&self) -> Option<VideoCodec> {
         match self.codec {
             Codec::H264 => Some(VideoCodec::H264),
             Codec::Hevc => Some(VideoCodec::Hevc),
+            Codec::Av1 => Some(VideoCodec::Av1),
+            Codec::Vp9 => Some(VideoCodec::Vp9),
             _ => None,
         }
     }
@@ -272,7 +276,7 @@ impl Clip {
                     self.track.slot_timing,
                 )?))
             }
-            Err(_) if self.codec == Codec::Av1 => Backend::Av1(Box::new(new_av1()?)),
+            Err(_) if self.codec == Codec::Av1 => Backend::Av1(Box::new(new_av1()?), false),
             Err(_) if Vpx::handles(self.codec) => {
                 Backend::Vpx(Box::new(Vpx::for_track(&self.track)?))
             }
@@ -290,6 +294,14 @@ impl Clip {
             Err(e) => return Err(e.into()),
         };
         let samples = &self.track.samples;
+        // (The software decoder says it with each picture.)
+        let siting = (matches!(dec, Backend::Hard(_)) && self.codec == Codec::Av1)
+            .then(|| {
+                let first = self.track.sample_data(&self.data, samples.first()?)?;
+                specular_hwdec::video::av1_siting(&first)
+            })
+            .flatten()
+            .unwrap_or_default();
         // A progressive movie of its own has a frame in every sample without reading every
         // slice header; interlaced ones may hold a field per sample.
         let interlaced = self.interlaced();
@@ -391,8 +403,8 @@ impl Clip {
                 k: 0,
                 buffered: Vec::new(),
                 shape,
-                av1_cosited: false,
-                av1_cosited_y: false,
+                av1_cosited: siting.0,
+                av1_cosited_y: siting.1,
                 deinterlace: interlaced && matches!(shape, Shape::Plain),
                 woven: None,
                 alpha: HashMap::new(),
@@ -505,7 +517,7 @@ fn plain_order(track: &VideoTrack, fields: &[SampleFields]) -> Vec<i64> {
 }
 
 fn new_av1() -> Result<Av1Video, PlayError> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) as u32;
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(32)) as u32;
     Av1Video::new(threads).map_err(|e| PlayError::Unsupported(e.to_string()))
 }
 
@@ -788,7 +800,8 @@ enum Backend {
     Hard(Box<VideoDecoder>),
     Soft(Box<Soft>),
     H264(Box<SwH264>),
-    Av1(Box<Av1Video>),
+    /// The decoder, and whether it was asked for its last pictures.
+    Av1(Box<Av1Video>, bool),
     Vpx(Box<Vpx>),
     Mpeg2(Box<Mpeg2Dec>),
     Mpeg4(Box<Mpeg4Dec>),
@@ -1085,6 +1098,24 @@ impl VideoFrames {
                                 s.clear();
                             }
                         }
+                        Err(e) if matches!(self.clip.codec, Codec::Av1 | Codec::Vp9) => {
+                            // The device can't take the stream, or gave up: on from the sync
+                            // sample before, in software.
+                            debug!(target: specular_log::DECODE, "video: hardware decode failed ({e}), switching to software");
+                            self.dec = if self.clip.codec == Codec::Av1 {
+                                new_av1().map(|d| Backend::Av1(Box::new(d), false))
+                            } else {
+                                Vpx::for_track(&self.clip.track).map(|d| Backend::Vpx(Box::new(d)))
+                            }
+                            .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
+                            let samples = &self.clip.track.samples;
+                            self.next_sample = (0..=i)
+                                .rev()
+                                .find(|&j| samples[j].sync && samples[j].cts <= cts)
+                                .unwrap_or(0);
+                            self.last_out = None;
+                            self.buffered.clear();
+                        }
                         Err(e) => return Err(hw_err(e)),
                     }
                 }
@@ -1158,25 +1189,30 @@ impl VideoFrames {
                         self.cache.insert(self.next_sample, State::H264(snap), from);
                     }
                 }
-                Backend::Av1(dec) => {
-                    // One shown picture per temporal unit, in presentation order.
-                    let Some((bytes, at)) = sample else {
-                        break;
-                    };
-                    self.next_sample += 1;
-                    match dec.decode(bytes) {
-                        Ok(Some(p)) => {
-                            self.av1_cosited = p.cosited_x;
-                            self.av1_cosited_y = p.cosited_y;
-                            let from = self.buffered.len();
-                            self.buffered.push((at, av1_frame(p)?));
-                            self.note_out(from);
+                Backend::Av1(dec, flushed) => {
+                    // One shown picture per temporal unit, in presentation order, some
+                    // samples late: several frames decode at once.
+                    let mut out = Vec::new();
+                    match sample {
+                        Some((bytes, at)) => {
+                            self.next_sample += 1;
+                            if let Err(e) = dec.feed(bytes, at, cts, &mut out) {
+                                debug!(target: specular_log::DECODE, "video: AV1 sample lost by {at}: {e}");
+                            }
                         }
-                        Ok(None) => {}
-                        Err(e) => {
-                            debug!(target: specular_log::DECODE, "video: AV1 sample at {at} lost: {e}");
+                        None if *flushed => break,
+                        None => {
+                            *flushed = true;
+                            dec.finish(cts, &mut out);
                         }
                     }
+                    let from = self.buffered.len();
+                    for (at, p) in out {
+                        self.av1_cosited = p.cosited_x;
+                        self.av1_cosited_y = p.cosited_y;
+                        self.buffered.push((at, av1_frame(p)?));
+                    }
+                    self.note_out(from);
                     self.buffered.retain(|b| b.0 >= cts);
                 }
                 Backend::Mpeg2(soft) => {
@@ -1529,7 +1565,8 @@ impl Frames for VideoFrames {
             Backend::H264(s) => s.flushed,
             Backend::Mpeg2(s) => s.flushed,
             Backend::Mpeg4(s) => s.flushed,
-            Backend::Av1(_) | Backend::Vpx(_) => false,
+            Backend::Av1(_, flushed) => *flushed,
+            Backend::Vpx(_) => false,
         };
         let ready = self.buffered.iter().any(|b| b.0 == cts);
         // Going on decoding serves only a target at or after the next frame to hand out: a
@@ -1708,7 +1745,10 @@ impl VideoFrames {
                 **soft = SwH264::with_order(&self.clip.track.config, self.slots.is_some())
                     .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
             }
-            Backend::Av1(dec) => dec.reset(),
+            Backend::Av1(dec, flushed) => {
+                dec.reset();
+                *flushed = false;
+            }
             Backend::Vpx(dec) => dec.reset(),
             Backend::Mpeg2(soft) => {
                 **soft = Mpeg2Dec::new(&self.clip.track.config)

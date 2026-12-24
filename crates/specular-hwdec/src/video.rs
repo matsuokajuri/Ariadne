@@ -14,6 +14,10 @@ use crate::Error;
 pub enum VideoCodec {
     H264,
     Hevc,
+    /// D3D12 only. The configuration record is not needed: the stream says it all.
+    Av1,
+    /// D3D12 only, as [`VideoCodec::Av1`].
+    Vp9,
 }
 
 /// The stream's video signal type (VUI), when it has one.
@@ -77,7 +81,7 @@ pub struct VideoDecoder {
     #[cfg(target_os = "linux")]
     va: crate::vaapi::video::VaVideo,
     #[cfg(windows)]
-    d3d: crate::d3d12::video::D3dVideo,
+    d3d: crate::d3d12::video::Decoder,
 }
 
 impl VideoDecoder {
@@ -97,7 +101,7 @@ impl VideoDecoder {
         #[cfg(windows)]
         {
             Ok(VideoDecoder {
-                d3d: crate::d3d12::video::D3dVideo::open(codec, config)?,
+                d3d: crate::d3d12::video::Decoder::open(codec, config)?,
             })
         }
         #[cfg(not(any(target_os = "linux", windows)))]
@@ -175,6 +179,13 @@ impl VideoDecoder {
     }
 }
 
+/// Where an AV1 stream's chroma samples sit, from the sequence header in `sample` (a temporal
+/// unit): on the even luma columns, and on the even luma rows. `None` without one.
+pub fn av1_siting(sample: &[u8]) -> Option<(bool, bool)> {
+    let s = crate::av1::sequence(sample)?;
+    Some((matches!(s.chroma_position, 1 | 2), s.chroma_position == 2))
+}
+
 /// Whether this machine offers a hardware decoder for `codec` (from the cached probe; opens
 /// the device on first use, so call it off the UI thread).
 pub fn video_supported(codec: VideoCodec) -> bool {
@@ -184,5 +195,7 @@ pub fn video_supported(codec: VideoCodec) -> bool {
     crate::probe().is_some_and(|c| match codec {
         VideoCodec::Hevc => c.hevc.is_some(),
         VideoCodec::H264 => c.h264.is_some() || c.others.contains(&"H.264"),
+        VideoCodec::Av1 => cfg!(windows) && c.av1.is_some(),
+        VideoCodec::Vp9 => cfg!(windows) && c.others.contains(&"VP9"),
     })
 }

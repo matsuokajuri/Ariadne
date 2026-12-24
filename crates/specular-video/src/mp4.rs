@@ -8,8 +8,8 @@
 //! audio, and the sample table `stts`, `ctts`, `stss`, `stsz` / `stz2`, `stsc`, `stco` /
 //! `co64`), and the metadata: QuickTime `meta/keys` + `ilst` (Apple's content identifier,
 //! creation date, make and model), iTunes-style `ilst` and classic `udta` `©day` / `©mak` /
-//! `©mod` items, and XMP (`udta/XMP_` or the XMP `uuid` box). Fragments (`moof`) are not
-//! read: a fragmented file has no samples in its `moov` and is reported so.
+//! `©mod` items, and XMP (`udta/XMP_` or the XMP `uuid` box). The samples of
+//! fragments (`moof`) are added by [`crate::fragments`].
 //!
 //! Every count and offset is checked against the bytes present before it is used, and the
 //! sample table is capped, so a malformed file is an error, never a panic or a huge allocation.
@@ -33,7 +33,7 @@ const XMP_UUID: [u8; 16] = [
 pub enum Error {
     /// Not a movie, or a structure that contradicts itself.
     Malformed(String),
-    /// A valid movie this demuxer does not read (fragmented, no video track).
+    /// A valid movie this demuxer does not read (no video track).
     Unsupported(String),
 }
 
@@ -616,6 +616,9 @@ pub enum Layout {
     /// Each sample is one H.264 / HEVC access unit in Annex B (MXF): start codes become
     /// 4-byte lengths.
     AnnexB,
+    /// Each sample as the inner layout gathers it, in Annex B (H.264 and HEVC in AVI, ASF and
+    /// Matroska's VFW mode; see [`crate::ts::from_annex_b`]).
+    AnnexBIn(Box<Layout>),
     /// Pieces of media objects in ASF packets (see [`crate::asf`]).
     Asf(crate::asf::AsfLayout),
     /// Each sample is a D-10 sound element (MXF), read as 32-bit PCM of this many channels
@@ -644,6 +647,9 @@ impl Layout {
             Layout::AnnexB => {
                 sample_bytes(data, s).map(|b| Cow::Owned(crate::ts::length_prefixed(b)))
             }
+            Layout::AnnexBIn(inner) => inner
+                .read(data, s)
+                .map(|b| Cow::Owned(crate::ts::length_prefixed(&b))),
             Layout::D10Sound(ch) => crate::mxf::d10_sound(data, s, *ch).map(Cow::Owned),
             Layout::Asf(a) => a.read(data, s),
             Layout::Mkv(m) => m.read(sample_bytes(data, s)?),
@@ -847,7 +853,6 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u32>) -> Result<Movi
                 moov = Some(b.body);
                 break;
             }
-            b"moof" => return Err(Error::Unsupported("fragmented movie".into())),
             b"uuid" if m.xmp.is_none() && b.body.get(..16) == Some(&XMP_UUID[..]) => {
                 m.xmp = Some(b.body[16..].to_vec());
             }
@@ -873,6 +878,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u32>) -> Result<Movi
         }
     }
     let mut items = Vec::new();
+    let (mut video_id, mut audio_id) = (None, None);
     for b in boxes(moov) {
         let b = b?;
         match &b.kind {
@@ -889,11 +895,15 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u32>) -> Result<Movi
                     want_audio,
                 )?;
                 match t {
-                    Track::Video(v) => m.video = Some(*v),
+                    Track::Video(v) => {
+                        m.video = Some(*v);
+                        video_id = track_id(b.body);
+                    }
                     Track::Audio(a) => {
                         m.has_audio = true;
                         if want_audio {
                             m.audio = a.map(|a| *a);
+                            audio_id = track_id(b.body);
                         }
                     }
                     Track::Other => {}
@@ -912,6 +922,10 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u32>) -> Result<Movi
                 .map(|(_, v)| v.clone())
         })
     };
+    // A web file still being fetched has its fragments to come: reading on would wait for them.
+    if !specular_core::fill::pending(data) {
+        crate::fragments::append(data, moov, &mut m, video_id, audio_id, samples);
+    }
     if samples && let Some(v) = &mut m.video {
         poc_order(data, v);
     }

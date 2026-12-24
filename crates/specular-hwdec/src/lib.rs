@@ -4,8 +4,8 @@
 //!   time, so there is no build-time C dependency; without it (or without a driver) the probe
 //!   reports nothing and every decode stays in software. JPEG baseline is decoded; HEVC and AV1
 //!   support is probed and reported for the HEIC/AVIF paths.
-//! * **Windows:** D3D12 Video Decode ([`d3d12`]): HEVC (HEIC) and the H.264 / HEVC video of
-//!   motion clips through the API Windows ships; AV1 is probed and reported. The slideshow
+//! * **Windows:** D3D12 Video Decode ([`d3d12`]): HEVC (HEIC) and H.264, HEVC, AV1 and VP9
+//!   video through the API Windows ships. The slideshow
 //!   export's H.264 encoder is the GPU driver's Media Foundation MFT (`mf_enc`). Without a GPU
 //!   decoder the probe reports nothing.
 //! * **macOS:** VideoToolbox / ImageIO: designed and stubbed behind `cfg` (see [`platform`]);
@@ -27,6 +27,9 @@
 //! its sandbox, every frame would cross the process boundary, and it would not hide the GPU
 //! kernel driver, which the viewer's renderer reaches anyway. See UNSAFE.md for the FFI.
 
+// Only D3D12 decodes it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) mod av1;
 #[cfg(windows)]
 mod d3d12;
 pub mod encode;

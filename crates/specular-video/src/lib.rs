@@ -55,6 +55,7 @@ pub mod extras;
 pub mod ffv1;
 pub mod flv;
 pub mod foreign;
+mod fragments;
 mod hevc_fields;
 pub mod ivf;
 pub mod jp2v;
@@ -158,6 +159,8 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
         apv::parse(data, samples)
     } else if es::sniff(data).is_some() {
         es::parse(data, samples)
+    } else if ts::is_stream(data) {
+        ts::parse_with(data, samples, audio)
     } else {
         mp4::parse_with(data, samples, audio.and_then(|a| u32::try_from(a).ok()))
     }?;
@@ -169,6 +172,7 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
     }
     if let Some(v) = movie.video.as_mut() {
         mpeg4::complete_track(data, v);
+        ts::from_annex_b(data, v);
     }
     if let Some(v) = movie.video.as_mut()
         && v.codec == Some(mp4::Codec::ProRes)

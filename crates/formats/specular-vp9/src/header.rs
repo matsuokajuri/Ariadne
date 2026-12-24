@@ -47,7 +47,7 @@ pub(crate) fn split_superframe(data: &[u8]) -> Vec<&[u8]> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ColorConfig {
+pub struct ColorConfig {
     pub bit_depth: u8,
     pub color_space: ColorSpace,
     pub full_range: bool,
@@ -68,7 +68,7 @@ impl Default for ColorConfig {
 }
 
 #[derive(Clone, Copy, Default, Debug)]
-pub(crate) struct Segmentation {
+pub struct Segmentation {
     pub enabled: bool,
     pub update_map: bool,
     pub temporal_update: bool,
@@ -92,10 +92,12 @@ impl Segmentation {
 }
 
 #[derive(Clone, Copy, Default, Debug)]
-pub(crate) struct LoopFilter {
+pub struct LoopFilter {
     pub level: u8,
     pub sharpness: u8,
     pub delta_enabled: bool,
+    /// The frame's header changes the deltas.
+    pub delta_update: bool,
     pub ref_deltas: [i32; 4],
     pub mode_deltas: [i32; 2],
 }
@@ -111,7 +113,7 @@ pub(crate) struct Persist {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct FrameHeader {
+pub struct FrameHeader {
     #[allow(dead_code)]
     // Kept with the header for debugging; the colour config carries its effect.
     pub profile: u8,
@@ -473,7 +475,8 @@ pub(crate) fn parse_uncompressed(
     h.lf.level = r.f(6)? as u8;
     h.lf.sharpness = r.f(3)? as u8;
     h.lf.delta_enabled = r.flag()?;
-    if h.lf.delta_enabled && r.flag()? {
+    h.lf.delta_update = h.lf.delta_enabled && r.flag()?;
+    if h.lf.delta_update {
         for i in 0..4 {
             if r.flag()? {
                 h.lf.ref_deltas[i] = r.s(6)?;

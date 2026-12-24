@@ -3,7 +3,7 @@
 //! which the GPU does at display time).
 
 use crate::Error;
-use crate::backend::{Av1Decoder, Input, new_decoder};
+use crate::backend::{Picture, Planes, Player};
 
 /// One decoded picture, planes copied out tightly (Y, then Cb and Cr; above 8 bits each
 /// sample is a native-endian `u16`).
@@ -31,26 +31,58 @@ pub struct VideoPicture {
     pub full_range: bool,
 }
 
-/// An AV1 decoder for a video track's samples, fed in decode order.
+/// An AV1 decoder for a video track's samples, fed in decode order. Several frames decode at
+/// once: a picture comes out some samples after its own.
 pub struct Av1Video {
-    dec: Box<dyn Av1Decoder>,
+    dec: Player,
+    threads: u32,
 }
 
 impl Av1Video {
     /// `threads`: 0 for automatic.
     pub fn new(threads: u32) -> Result<Av1Video, Error> {
         Ok(Av1Video {
-            dec: new_decoder(threads)?,
+            dec: Player::new(threads)?,
+            threads,
         })
     }
 
-    /// Decodes one sample (a temporal unit). `None` when it yields no picture to show (a
-    /// frame that is not shown, or a stream that has not started).
-    pub fn decode(&mut self, sample: &[u8]) -> Result<Option<VideoPicture>, Error> {
-        let Some(pic) = self.dec.decode(Input::Owned(sample.to_vec()))? else {
-            return Ok(None);
-        };
-        let p = pic.planes();
+    /// Hands over one sample (a temporal unit) with a tag of the caller's choice. Pictures
+    /// that are ready go to `out` with their samples' tags, in decode order; those tagged
+    /// before `from` are dropped without being copied out.
+    pub fn feed(
+        &mut self,
+        sample: &[u8],
+        tag: i64,
+        from: i64,
+        out: &mut Vec<(i64, VideoPicture)>,
+    ) -> Result<(), Error> {
+        self.dec
+            .feed(sample.to_vec(), tag, &mut |t, p| take(t, p, from, out))
+    }
+
+    /// The end of the stream: the pictures not out yet.
+    pub fn finish(&mut self, from: i64, out: &mut Vec<(i64, VideoPicture)>) {
+        self.dec.finish(&mut |t, p| take(t, p, from, out));
+    }
+
+    /// Forgets all state (before decoding from another keyframe).
+    pub fn reset(&mut self) {
+        // Pending input survives a flush: a decoder of its own.
+        if let Ok(d) = Player::new(self.threads) {
+            self.dec = d;
+        }
+    }
+}
+
+fn take(tag: i64, p: &dyn Picture, from: i64, out: &mut Vec<(i64, VideoPicture)>) {
+    if tag >= from {
+        out.push((tag, VideoPicture::of(p.planes())));
+    }
+}
+
+impl VideoPicture {
+    fn of(p: Planes) -> VideoPicture {
         let bps = if p.hbd { 2 } else { 1 };
         let cw = if p.ssx { p.width.div_ceil(2) } else { p.width };
         let ch = if p.ssy {
@@ -83,7 +115,7 @@ impl Av1Video {
             }
             out
         };
-        Ok(Some(VideoPicture {
+        VideoPicture {
             width: p.width,
             height: p.height,
             bits: p.bits,
@@ -97,11 +129,6 @@ impl Av1Video {
             transfer: p.cicp.transfer,
             matrix: p.cicp.matrix,
             full_range: p.cicp.full_range,
-        }))
-    }
-
-    /// Forgets all state (before decoding from another keyframe).
-    pub fn reset(&mut self) {
-        self.dec.reset();
+        }
     }
 }

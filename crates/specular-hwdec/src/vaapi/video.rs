@@ -104,6 +104,9 @@ impl VaVideo {
                 }
             };
             let (cfg, stream) = match codec {
+                VideoCodec::Av1 | VideoCodec::Vp9 => {
+                    return Err(Error::Unsupported("not decoded through VA-API".into()));
+                }
                 VideoCodec::Hevc => {
                     let Some(hw) = HevcHw::open(&dev) else {
                         last = Error::Unsupported("no HEVC Main decoder".into());

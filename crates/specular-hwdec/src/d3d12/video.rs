@@ -15,6 +15,7 @@ use windows::Win32::Media::MediaFoundation::{
 };
 
 use super::dxva::{self, Blob};
+use super::refs::D3dRefs;
 use super::{
     ALIGN_H, ALIGN_W, Engine, Mode, Scratch, Textures, copy_out, decode_frame, h264_size,
     hevc_size, map_planes, open_adapter, probe_profile, texture_desc,
@@ -28,6 +29,47 @@ use crate::params::{
 };
 use crate::video::{Chroma, VideoCodec, VideoFrame};
 use crate::video_stream::{Output, Stream, reject};
+
+/// The decoder of a track: [`D3dVideo`] for H.264 and HEVC, [`D3dRefs`] for AV1 and VP9.
+pub enum Decoder {
+    Video(Box<D3dVideo>),
+    Refs(Box<D3dRefs>),
+}
+
+impl Decoder {
+    pub fn open(codec: VideoCodec, config: &[u8]) -> Result<Decoder, Error> {
+        match codec {
+            VideoCodec::Av1 | VideoCodec::Vp9 => {
+                D3dRefs::open(codec).map(|d| Decoder::Refs(Box::new(d)))
+            }
+            _ => D3dVideo::open(codec, config).map(|d| Decoder::Video(Box::new(d))),
+        }
+    }
+    pub fn decode(&mut self, sample: &[u8], tag: i64, show: bool) -> Result<(), Error> {
+        match self {
+            Decoder::Video(d) => d.decode(sample, tag, show),
+            Decoder::Refs(d) => d.decode(sample, tag, show),
+        }
+    }
+    pub fn next_output(&mut self) -> Option<(i64, VideoFrame)> {
+        match self {
+            Decoder::Video(d) => d.next_output(),
+            Decoder::Refs(d) => d.next_output(),
+        }
+    }
+    pub fn flush(&mut self) {
+        match self {
+            Decoder::Video(d) => d.flush(),
+            Decoder::Refs(d) => d.flush(),
+        }
+    }
+    pub fn reset(&mut self) {
+        match self {
+            Decoder::Video(d) => d.reset(),
+            Decoder::Refs(d) => d.reset(),
+        }
+    }
+}
 
 /// The longest a single picture may take before the device is considered wedged.
 const TIMEOUT: Duration = Duration::from_secs(2);
@@ -113,6 +155,9 @@ impl D3dVideo {
                     DXGI_FORMAT_NV12,
                     mode,
                 )
+            }
+            VideoCodec::Av1 | VideoCodec::Vp9 => {
+                return Err(Error::Unsupported("not a codec of this decoder".into()));
             }
         };
         let (w, h) = stream.coded();

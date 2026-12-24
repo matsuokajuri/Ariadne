@@ -131,6 +131,11 @@ pub fn sniff(head: &[u8]) -> bool {
         .any(|&(s, f)| (0..5).all(|k| head.get(f + k * s) == Some(&SYNC)))
 }
 
+/// Whether `data` is a transport stream, from a whole packet or cut out of a longer one.
+pub(crate) fn is_stream(data: &[u8]) -> bool {
+    sniff(data) || specular_decode::cut_transport_stream(data)
+}
+
 /// A PES packet header: where the payload starts, PTS and DTS (33-bit, raw).
 fn pes_header(b: &[u8]) -> Option<(usize, Option<i64>, Option<i64>)> {
     if b.len() < 9 || b[..3] != [0, 0, 1] {
@@ -474,7 +479,8 @@ fn audio_codec(s: &Stream, bdav: bool) -> Option<AudioCodec> {
         }),
         (0x03 | 0x04, _) => Some(AudioCodec::Mpa(0)),
         (0x0F, _) => Some(AudioCodec::Aac(Vec::new())),
-        (0x11, _) => Some(AudioCodec::Aac(Vec::new())),
+        (0x11, _) | (0x06, Some(b"ADTS" | b"AAC ")) => Some(AudioCodec::Aac(Vec::new())),
+        (0x06, Some(b"MPA ")) => Some(AudioCodec::Mpa(0)),
         (0x81, _) | (0x06, Some(b"AC-3")) => Some(AudioCodec::Ac3),
         // Blu-ray's secondary E-AC-3 (0xA1) and E-AC-3 (0x84 in BDAV, 0x87 in ATSC)
         (0x84 | 0x87 | 0xA1, _) | (0x06, Some(b"EAC3")) => Some(AudioCodec::Eac3),
@@ -611,12 +617,38 @@ fn program(data: &[u8], stride: usize, first: usize) -> Option<Vec<Stream>> {
         if p.pid == 0 && pmt_pid.is_none() {
             pmt_pid = pat(section);
         } else if Some(p.pid) == pmt_pid
-            && let Some(s) = pmt(section)
+            && let Some(mut s) = pmt(section)
         {
+            for s in &mut s {
+                if s.stream_type == 0x06 && s.hint.is_none() {
+                    s.hint = private_sound(data, stride, first, s.pid);
+                }
+            }
             return Some(s);
         }
     }
     None
+}
+
+/// The sound coding of a private stream (type 0x06) whose map says nothing about it, from
+/// the sync word its first packets start with: recorders and remuxers write such streams.
+fn private_sound(data: &[u8], stride: usize, first: usize, pid: u16) -> Option<[u8; 4]> {
+    data.get(first..)?
+        .chunks(stride)
+        .take(100_000)
+        .filter_map(packet)
+        .filter(|p| p.pid == pid && p.start)
+        .take(3)
+        .find_map(|p| {
+            let (at, ..) = pes_header(p.payload)?;
+            match *p.payload.get(at..at + 4)? {
+                [0xFF, b, ..] if b & 0xF6 == 0xF0 => Some(*b"ADTS"),
+                [0xFF, b, ..] if b & 0xE0 == 0xE0 && b & 0x06 != 0 => Some(*b"MPA "),
+                [0x0B, 0x77, ..] => Some(*b"AC-3"),
+                [0x7F, 0xFE, 0x80, 0x01] => Some(*b"DTS1"),
+                _ => None,
+            }
+        })
 }
 
 /// [`parse`] with the sound stream `audio` (a PID, from [`audio_tracks`]) instead of the
@@ -1271,6 +1303,74 @@ pub(crate) fn hevc_kind(es: &[u8], sets: &mut ParamSets) -> bool {
     key
 }
 
+/// Whether `b` starts with an Annex B start code.
+fn starts_annex_b(b: &[u8]) -> bool {
+    b.starts_with(&[0, 0, 1]) || b.starts_with(&[0, 0, 0, 1])
+}
+
+/// Turns an H.264 or HEVC track kept in Annex B into the length-prefixed form the decoders
+/// take. Containers made for older codecs (AVI, ASF) hold the coded pictures as the encoder
+/// wrote them, with start codes; the parameter sets are in the format header, in the
+/// pictures, or in both.
+pub(crate) fn from_annex_b(data: &[u8], v: &mut crate::mp4::VideoTrack) {
+    let hevc = match v.codec {
+        Some(Codec::H264) => false,
+        Some(Codec::Hevc) => true,
+        _ => return,
+    };
+    // A configuration record starts with its version, 1: the samples are length-prefixed.
+    if !v.config.is_empty() && !starts_annex_b(&v.config) {
+        return;
+    }
+    let mut sets = ParamSets::default();
+    let key = |b: &[u8], sets: &mut ParamSets| {
+        if hevc {
+            hevc_kind(b, sets)
+        } else {
+            h264_kind(b, sets, &mut Movie::default())
+        }
+    };
+    key(&v.config, &mut sets);
+    let mut annex_b = None;
+    for s in v.samples.iter().take(300) {
+        let Some(b) = v.sample_data(data, s) else {
+            continue;
+        };
+        if !*annex_b.get_or_insert_with(|| starts_annex_b(&b)) {
+            return;
+        }
+        if !sets.sps.is_empty() && !sets.pps.is_empty() {
+            break;
+        }
+        key(&b, &mut sets);
+    }
+    let config = if hevc { sets.hvcc() } else { sets.avcc() };
+    if config.is_empty() || annex_b.is_none() {
+        return;
+    }
+    // An index without keyframe flags leaves only the first sample marked.
+    if v.samples.iter().filter(|s| s.sync).count() <= 1 {
+        let found: Vec<bool> = v
+            .samples
+            .iter()
+            .map(|s| {
+                v.sample_data(data, s)
+                    .is_some_and(|b| key(&b, &mut ParamSets::default()))
+            })
+            .collect();
+        for (s, k) in v.samples.iter_mut().zip(found) {
+            s.sync |= k;
+        }
+    }
+    v.config = config;
+    v.pixel_aspect = v.pixel_aspect.or(sets.aspect);
+    v.interlaced |= sets.interlaced;
+    if let Some((w, h)) = sets.size.filter(|_| v.width == 0 || v.height == 0) {
+        (v.width, v.height, v.display) = (w, h, (w, h));
+    }
+    v.layout = crate::mp4::Layout::AnnexBIn(Box::new(std::mem::take(&mut v.layout)));
+}
+
 /// The coded size, field coding and sample aspect ratio from an H.264 SPS.
 /// The coded size an H.264 sequence parameter set gives (after cropping).
 pub(crate) fn h264_size(sps: &[u8]) -> Option<(u32, u32)> {
@@ -1752,6 +1852,100 @@ mod tests {
         let q = parse(&bdav, false).unwrap();
         assert!(q.video.as_ref().unwrap().samples.is_empty());
         assert_eq!(q.duration_us, m.duration_us);
+    }
+
+    #[test]
+    fn a_stream_cut_within_a_packet_plays() {
+        let data = stream(12, 1000);
+        for cut in [1, 60, 187, 188 * 3 + 5] {
+            assert!(!sniff(&data[cut..]) && is_stream(&data[cut..]));
+        }
+        // The maps come again in a real stream; here they are at the start only.
+        let cut = [&data[..188 * 2], &data[188 * 5..]].concat();
+        let m = crate::parse_movie(&[&[7u8; 77][..], &cut].concat(), true).unwrap();
+        assert!(m.video.unwrap().samples.len() >= 10);
+        // Text with the letter at every place is not one.
+        assert!(!is_stream(&b"GATTACAGGGTCGG".repeat(4000)));
+        assert!(!specular_decode::cut_transport_stream(&[b'G'; 9000]));
+    }
+
+    #[test]
+    fn an_unnamed_private_stream_is_known_by_its_sync_word() {
+        let mut data = Vec::new();
+        let map = [
+            0xE1, 0x00, 0xF0, 0x00, 0x06, 0xE1, 0x01, 0xF0, 0x00, 0x06, 0xE1, 0x02, 0xF0, 0x00,
+        ];
+        data.extend(ts_packet(
+            0,
+            true,
+            0,
+            &section(0, &[0, 1, 0xE0, 0x20]),
+            None,
+        ));
+        data.extend(ts_packet(0x20, true, 0, &section(2, &map), None));
+        for i in 0..6 {
+            for (pid, sync) in [
+                (0x101, [0x20, 0, 0x0F, 0]),
+                (0x102, [0xFF, 0xF1, 0x4C, 0x40]),
+            ] {
+                let mut pes = vec![0, 0, 1, 0xBD, 0, 0, 0x80, 0x80, 5];
+                pes.extend(pts_bytes(2, i * 1920));
+                pes.extend(sync);
+                pes.resize(90, 0x55);
+                data.extend(ts_packet(pid, true, i as u8, &pes, None));
+            }
+        }
+        let m = parse(&data, true).unwrap();
+        let a = m.audio.unwrap();
+        assert!(matches!(a.codec, AudioCodec::Aac(_)));
+        assert_eq!(a.samples.len(), 6);
+    }
+
+    #[test]
+    fn annex_b_pictures_of_old_containers_are_converted() {
+        let sps = sps_320x240();
+        let head = [
+            &[0, 0, 0, 1][..],
+            &sps,
+            &[0, 0, 0, 1, 0x68, 0xCE, 0x38, 0x80],
+        ]
+        .concat();
+        let (key, plain) = (
+            [&head[..], &[0, 0, 1, 0x65, 0xB8, 7]].concat(),
+            [0, 0, 0, 1, 0x41, 0x98, 9],
+        );
+        let data = [&key[..], &plain].concat();
+        let sample = |offset: usize, size: usize| Sample {
+            offset: offset as u64,
+            size: size as u32,
+            dts: 0,
+            cts: 0,
+            duration: 1,
+            sync: offset == 0,
+        };
+        // With the parameter sets in the header, or only in the pictures.
+        for config in [head.clone(), Vec::new()] {
+            let mut v = VideoTrack {
+                codec: Some(Codec::H264),
+                config,
+                samples: vec![sample(0, key.len()), sample(key.len(), plain.len())],
+                ..Default::default()
+            };
+            from_annex_b(&data, &mut v);
+            assert_eq!(&v.config[..6], &[1, 66, 0xC0, 30, 0xFF, 0xE1]);
+            assert_eq!((v.width, v.height), (320, 240));
+            let b = v.sample_data(&data, &v.samples[1]).unwrap();
+            assert_eq!(b[..], [0, 0, 0, 3, 0x41, 0x98, 9]);
+        }
+        // Length-prefixed pictures with their record stay as they are, whatever they look like.
+        let mut v = VideoTrack {
+            codec: Some(Codec::H264),
+            config: vec![1, 66, 0xC0, 30, 0xFF, 0xE0, 0],
+            samples: vec![sample(0, key.len())],
+            ..Default::default()
+        };
+        from_annex_b(&data, &mut v);
+        assert_eq!(v.layout, Layout::Contiguous);
     }
 
     #[test]

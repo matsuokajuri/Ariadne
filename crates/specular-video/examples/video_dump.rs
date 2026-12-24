@@ -11,6 +11,8 @@ use specular_core::{CancelToken, Source};
 use specular_decode::{Format, Frames, Session};
 
 fn main() {
+    // Software unless asked: the two are compared with each other.
+    specular_hwdec::set_enabled(std::env::var_os("VIDEO_DUMP_HW").is_some());
     let args: Vec<String> = std::env::args().collect();
     let path = std::path::Path::new(&args[1]);
     let ext = path

@@ -5,6 +5,8 @@
 //! Also the planes a decoded picture is read back into, and the copy out of a semi-planar
 //! surface both backends share.
 
+use rayon::prelude::*;
+
 /// A VA-API surface id (`VASurfaceID`); D3D12 numbers pool slots the same way.
 pub type Id = u32;
 pub const INVALID_ID: Id = 0xffff_ffff;
@@ -278,6 +280,23 @@ pub struct HevcPlanes {
     pub planes: [Vec<u8>; 3],
 }
 
+/// Pictures of at least this many samples are unpacked on several threads.
+const PARALLEL_FROM: usize = 1 << 20;
+/// Rows a thread takes at a time.
+const BAND: usize = 64;
+
+/// P010 samples to plain 10-bit ones.
+fn top_ten(row: &[u8], out: &mut [u8]) {
+    for (o, s) in out
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(row.as_chunks::<2>().0)
+    {
+        *o = (u16::from_le_bytes(*s) >> 6).to_le_bytes();
+    }
+}
+
 /// The `w`×`h` region at (`x`, `y`) of a semi-planar 4:2:0 image in `data` (NV12, or P010
 /// with each sample in the top 10 bits of 16) as [`HevcPlanes`]: the luma rows at `y_off`
 /// with a pitch of `y_pitch` bytes, the interleaved Cb/Cr rows at `c_off` with `c_pitch`.
@@ -304,43 +323,74 @@ pub fn planes_from_420(
     {
         return Err(bad("image plane outside the mapped buffer"));
     }
-    let mut luma = Vec::with_capacity(w * h * bps);
-    let (mut cb, mut cr) = (
-        Vec::with_capacity(cw * ch * bps),
-        Vec::with_capacity(cw * ch * bps),
-    );
-    // The mapping is often uncached (write-combined) driver memory, slow to read a sample at
-    // a time: each row is copied out whole first (one memcpy) and split from there.
-    let mut tmp = Vec::with_capacity((w * bps).max(cw * 2 * bps));
-    fn fetch<'a>(tmp: &'a mut Vec<u8>, data: &[u8], at: usize, n: usize) -> &'a [u8] {
-        tmp.clear();
-        tmp.extend_from_slice(&data[at..at + n]);
-        tmp
-    }
-    if ten_bit {
-        let px = |b: &[u8]| (u16::from_le_bytes([b[0], b[1]]) >> 6).to_le_bytes();
-        for r in 0..h {
-            let row = fetch(&mut tmp, data, yo + (y + r) * yp + x * 2, w * 2);
-            luma.extend(row.chunks_exact(2).flat_map(px));
+    let mut luma = vec![0u8; w * h * bps];
+    let (mut cb, mut cr) = (vec![0u8; cw * ch * bps], vec![0u8; cw * ch * bps]);
+    let y_row = |r: usize, out: &mut [u8]| {
+        let row = &data[yo + (y + r) * yp + x * bps..][..w * bps];
+        if ten_bit {
+            top_ten(row, out);
+        } else {
+            out.copy_from_slice(row);
         }
-        for r in 0..ch {
-            let row = fetch(&mut tmp, data, uo + (y / 2 + r) * up + x / 2 * 4, cw * 4);
-            for q in row.chunks_exact(4) {
-                cb.extend(px(&q[..2]));
-                cr.extend(px(&q[2..]));
+    };
+    // The mapping is often uncached (write-combined) driver memory, slow to read a sample at
+    // a time: each chroma row is copied out whole first (one memcpy) and split from there.
+    let c_row = |tmp: &mut Vec<u8>, r: usize, cb: &mut [u8], cr: &mut [u8]| {
+        tmp.clear();
+        tmp.extend_from_slice(&data[uo + (y / 2 + r) * up + x / 2 * 2 * bps..][..cw * 2 * bps]);
+        if ten_bit {
+            let (q, _) = tmp.as_chunks::<4>();
+            let (cb, _) = cb.as_chunks_mut::<2>();
+            let (cr, _) = cr.as_chunks_mut::<2>();
+            for ((b, r), q) in cb.iter_mut().zip(cr).zip(q) {
+                *b = (u16::from_le_bytes([q[0], q[1]]) >> 6).to_le_bytes();
+                *r = (u16::from_le_bytes([q[2], q[3]]) >> 6).to_le_bytes();
             }
+        } else {
+            for ((b, r), q) in cb.iter_mut().zip(cr).zip(tmp.as_chunks::<2>().0) {
+                (*b, *r) = (q[0], q[1]);
+            }
+        }
+    };
+    if w * h < PARALLEL_FROM {
+        for (r, out) in luma.chunks_exact_mut(w * bps).enumerate() {
+            y_row(r, out);
+        }
+        let mut tmp = Vec::new();
+        for (r, (b, c)) in cb
+            .chunks_exact_mut(cw * bps)
+            .zip(cr.chunks_exact_mut(cw * bps))
+            .enumerate()
+        {
+            c_row(&mut tmp, r, b, c);
         }
     } else {
-        for r in 0..h {
-            luma.extend_from_slice(&data[yo + (y + r) * yp + x..][..w]);
-        }
-        for r in 0..ch {
-            let row = fetch(&mut tmp, data, uo + (y / 2 + r) * up + x / 2 * 2, cw * 2);
-            for q in row.chunks_exact(2) {
-                cb.push(q[0]);
-                cr.push(q[1]);
-            }
-        }
+        // A 4K picture takes longer to unpack than to decode: bands of rows, side by side.
+        rayon::join(
+            || {
+                luma.par_chunks_mut(w * bps * BAND)
+                    .enumerate()
+                    .for_each(|(i, band)| {
+                        for (r, out) in band.chunks_exact_mut(w * bps).enumerate() {
+                            y_row(i * BAND + r, out);
+                        }
+                    });
+            },
+            || {
+                cb.par_chunks_mut(cw * bps * BAND)
+                    .zip(cr.par_chunks_mut(cw * bps * BAND))
+                    .enumerate()
+                    .for_each_init(Vec::new, |tmp, (i, (b, c))| {
+                        for (r, (b, c)) in b
+                            .chunks_exact_mut(cw * bps)
+                            .zip(c.chunks_exact_mut(cw * bps))
+                            .enumerate()
+                        {
+                            c_row(tmp, i * BAND + r, b, c);
+                        }
+                    });
+            },
+        );
     }
     Ok(HevcPlanes {
         width: w as u32,
@@ -385,6 +435,38 @@ mod tests {
             planes_from_420(&data, (0, pitch), (c_off, pitch), false, (0, 0, w, h + 2)).is_err(),
             "past the end"
         );
+    }
+
+    /// Large pictures are unpacked in bands: every sample is where a small one's would be.
+    #[test]
+    fn bands_join_without_a_seam() {
+        let (w, h, pitch) = (1282usize, 1026usize, 2688usize);
+        let c_off = pitch * h;
+        let mut data = vec![0u8; pitch * (h + h / 2)];
+        let at = |r: usize, c: usize| ((r * 31 + c * 7) % 1024) as u16;
+        for r in 0..h + h / 2 {
+            for c in 0..w {
+                data[r * pitch + c * 2..][..2].copy_from_slice(&(at(r, c) << 6).to_le_bytes());
+            }
+        }
+        let size = (0, 0, w as u32, h as u32);
+        let p = planes_from_420(&data, (0, pitch), (c_off, pitch), true, size).unwrap();
+        let get = |p: &[u8], w: usize, r: usize, c: usize| {
+            u16::from_le_bytes([p[(r * w + c) * 2], p[(r * w + c) * 2 + 1]])
+        };
+        for r in 0..h {
+            assert!(
+                (0..w).all(|c| get(&p.planes[0], w, r, c) == at(r, c)),
+                "row {r}"
+            );
+        }
+        for r in 0..h / 2 {
+            assert!(
+                (0..w / 2).all(|c| get(&p.planes[1], w / 2, r, c) == at(h + r, 2 * c)
+                    && get(&p.planes[2], w / 2, r, c) == at(h + r, 2 * c + 1)),
+                "chroma row {r}"
+            );
+        }
     }
 
     /// P010 keeps the top 10 bits of each 16.

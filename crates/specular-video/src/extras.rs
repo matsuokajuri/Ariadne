@@ -193,7 +193,7 @@ pub fn read(data: &[u8]) -> Extras {
         (read_mkv(data), None)
     } else if looks_mp4(data) {
         read_mp4(data)
-    } else if crate::ts::sniff(data) {
+    } else if crate::ts::is_stream(data) {
         let x = Extras {
             audio: crate::ts::audio_tracks(data),
             ..Extras::default()
@@ -220,7 +220,7 @@ pub fn read(data: &[u8]) -> Extras {
     let cc = match captions {
         Some(frames) => crate::captions::streams(frames, &[]),
         None => movie.as_ref().map_or_else(Vec::new, |m| {
-            let langs = if crate::ts::sniff(data) {
+            let langs = if crate::ts::is_stream(data) {
                 crate::ts::caption_services(data)
             } else {
                 Vec::new()
