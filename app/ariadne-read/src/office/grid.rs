@@ -152,6 +152,40 @@ impl Default for Face {
 }
 
 impl Face {
+    /// Excel 里这种字体一行占多高，用多行的格子一种种量出来的；没量过的没有。
+    fn pitch(&self) -> Option<f64> {
+        let k = match self.name.to_ascii_lowercase().as_str() {
+            "yu gothic" | "游ゴシック" | "yu gothic medium" | "yu gothic light" => 1.61,
+            "yu mincho" | "游明朝" => 1.6,
+            "meiryo" | "メイリオ" => 1.555,
+            "ms pgothic"
+            | "ms gothic"
+            | "ms ui gothic"
+            | "ms pmincho"
+            | "ms mincho"
+            | "ｍｓ ｐゴシック"
+            | "ｍｓ ゴシック"
+            | "ｍｓ ｐ明朝"
+            | "ｍｓ 明朝" => 1.14,
+            "宋体" | "simsun" | "新宋体" | "nsimsun" | "楷体" | "kaiti" | "黑体" | "simhei"
+            | "仿宋" | "fangsong" => 1.25,
+            "微软雅黑" | "microsoft yahei" | "微软雅黑 light" => 1.35,
+            "等线" | "dengxian" | "等线 light" => 1.235,
+            "malgun gothic" | "맑은 고딕" => 1.415,
+            "microsoft jhenghei" | "微軟正黑體" => 1.265,
+            "meiryo ui" => 1.32,
+            "yu gothic ui" | "segoe ui" => 1.4,
+            "calibri" | "times new roman" | "trebuchet ms" => 1.265,
+            "arial" | "cambria" | "georgia" => 1.22,
+            "tahoma" | "verdana" => 1.2,
+            "consolas" => 1.25,
+            "courier new" => 1.28,
+            "aptos narrow" | "aptos" => 1.305,
+            _ => return None,
+        };
+        Some(f64::from(self.size) * k + 0.5)
+    }
+
     fn look(&self, k: f32) -> Look {
         let name: Arc<str> = quoted(&self.name).into();
         let small = if self.shift == 0 { 1.0 } else { 0.65 };
@@ -757,7 +791,7 @@ impl Tab {
             if area.is_some_and(|m| m.r1 > m.r0) {
                 continue;
             }
-            let one = f64::from(s.face.size) * ratio;
+            let one = (f64::from(s.face.size) * ratio).max(s.face.pitch().unwrap_or(0.0));
             let Value::Text(t) = &c.value else {
                 most = most.max(one);
                 continue;
@@ -2075,8 +2109,11 @@ impl Pane<'_> {
             .iter()
             .map(|l| f64::from(l.ascent + l.descent))
             .fold(0.0, f64::max)
-            + f64::from(base.size) * 0.16;
-        let solid = step - f64::from(base.size) * 0.16;
+            .max(0.0);
+        let solid = step;
+        step = base
+            .pitch()
+            .map_or(solid + f64::from(base.size) * 0.16, |p| p.max(solid));
         let n = lines.len() as f64;
         if n > 1.0 && upright && step * n > at.height() - 1.0 {
             step = ((at.height() - 1.0) / n).max(solid * 0.92);

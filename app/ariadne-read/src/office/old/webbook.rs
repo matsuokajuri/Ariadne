@@ -12,10 +12,13 @@ use super::super::xml::escape;
 /// 一列最宽自动排到这么宽，再长就折行。单位是点。
 const WIDEST: f64 = 320.0;
 
+/// 按名字找引用的文件。
+type Find<'a> = Box<dyn Fn(&str) -> Option<Vec<u8>> + 'a>;
+
 /// 一个文件拆开的样子：网页本身，和它引用的别的文件。
 pub struct Site<'a> {
     pub page: Vec<u8>,
-    pub others: Box<dyn Fn(&str) -> Option<Vec<u8>> + 'a>,
+    pub others: Find<'a>,
 }
 
 /// 网页自己写的编码。
@@ -1193,7 +1196,7 @@ fn append(runs: &mut Vec<(usize, String)>, node: usize, s: &str) {
     }
 }
 
-fn new_line(runs: &mut Vec<(usize, String)>, force: bool) {
+fn new_line(runs: &mut [(usize, String)], force: bool) {
     if let Some((_, t)) = runs.last_mut() {
         if t.ends_with(' ') {
             t.pop();
@@ -1740,7 +1743,7 @@ mod tests {
 
     #[test]
     fn numbers_keep_their_look() {
-        let n = |s| numeric(s).map(|(v, f)| (v, f));
+        let n = numeric;
         assert_eq!(n("1,234.50"), Some((1234.5, "#,##0.00".into())));
         assert_eq!(n("-35"), Some((-35.0, "0".into())));
         assert_eq!(n("12.5%"), Some((0.125, "0.0%".into())));

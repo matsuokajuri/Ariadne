@@ -753,6 +753,7 @@ pub fn read_ipc(data: &[u8], limit: usize) -> Result<Ipc, String> {
                     return Err("nested Arrow dictionaries are not supported".into());
                 }
                 let mut bd = body(rb, bodyb, limit)?;
+                bd.codec = bd.codec.or(early_codec(m));
                 let arr = bd.array(&vf, &dicts, 0)?;
                 limit = bd.limit;
                 if d.bool(2, false) {
@@ -766,6 +767,7 @@ pub fn read_ipc(data: &[u8], limit: usize) -> Result<Ipc, String> {
                     .ok_or("an Arrow batch comes before the schema")?;
                 let rb = m.table(2).ok_or("bad Arrow record batch")?;
                 let mut bd = body(rb, bodyb, limit)?;
+                bd.codec = bd.codec.or(early_codec(m));
                 let mut cols = Vec::with_capacity(s.fields.len());
                 for f in &s.fields {
                     cols.push(bd.array(f, &dicts, 0)?);
@@ -781,6 +783,19 @@ pub fn read_ipc(data: &[u8], limit: usize) -> Result<Ipc, String> {
         schema: schema_.ok_or("no Arrow schema")?,
         batches,
     })
+}
+
+/// Arrow 0.17 (the first Feather V2 files) named the codec in the message's metadata, before
+/// the format had a field for it.
+fn early_codec(m: Table<'_>) -> Option<u8> {
+    let meta = kv(m.vector(4));
+    let (_, name) = meta
+        .iter()
+        .find(|(k, _)| k == "ARROW:experimental_compression")?;
+    match name.to_ascii_lowercase().as_str() {
+        "zstd" => Some(1),
+        _ => Some(0),
+    }
 }
 
 fn has_dict(fields: &[Field]) -> bool {
