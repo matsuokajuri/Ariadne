@@ -835,13 +835,13 @@ fn parse_date(t: &str) -> Option<f64> {
 }
 
 /// 某天的序号：1900 年 1 月 1 日是 1，和 Excel 一样多算一个 1900 年 2 月 29 日。
-fn serial(y: i64, m: i64, d: i64) -> f64 {
+pub fn serial(y: i64, m: i64, d: i64) -> f64 {
     let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
     let days = format::days(y, m as u32, 1) + d - 1 + 25569;
     (if days < 61 { days - 1 } else { days }) as f64
 }
 
-fn ymd(v: f64) -> (i64, i64, i64) {
+pub fn ymd(v: f64) -> (i64, i64, i64) {
     let v = v.floor() as i64;
     // Excel 有第 0 天，也以为 1900 年是闰年。
     match v {

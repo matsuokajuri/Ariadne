@@ -1702,6 +1702,14 @@ impl Pane<'_> {
         let tab = self.tab;
         // 从外面伸进来的长文字，往两边多看几列。
         const REACH: u32 = 24;
+        let around = Area {
+            r0: self.rows.start,
+            c0: self.cols.start.saturating_sub(REACH),
+            r1: self.rows.end.max(1) - 1,
+            c1: self.cols.end + REACH,
+        };
+        // 旁边的合并单元格：里面的字不会伸过来，别的字也伸不进去。
+        let near: Vec<&Area> = tab.merges.iter().filter(|m| m.meets(&around)).collect();
         for m in merges {
             if self.rows.contains(&m.r0) && self.cols.contains(&m.c0) {
                 continue;
@@ -1742,7 +1750,9 @@ impl Pane<'_> {
             for (i, cell) in full.iter().enumerate() {
                 let c = u32::from(cell.col);
                 let area = merged.get(&(r, c)).map(|i| *merges[*i]);
-                if area.is_some_and(|m| (r, c) != (m.r0, m.c0)) {
+                if area.is_some_and(|m| (r, c) != (m.r0, m.c0))
+                    || (area.is_none() && near.iter().any(|m| m.has(r, c)))
+                {
                     continue;
                 }
                 // 藏起来的列，里面的字也不伸出来。
@@ -1766,13 +1776,13 @@ impl Pane<'_> {
                 };
                 let mut right = full.get(i + 1).map_or(hi, |n| u32::from(n.col));
                 for k in (left..c).rev() {
-                    if merged.contains_key(&(r, k)) {
+                    if near.iter().any(|m| m.has(r, k)) {
                         left = k + 1;
                         break;
                     }
                 }
                 for k in c + 1..right {
-                    if merged.contains_key(&(r, k)) {
+                    if near.iter().any(|m| m.has(r, k)) {
                         right = k;
                         break;
                     }
@@ -1955,7 +1965,8 @@ impl Pane<'_> {
         };
         let lay = |set: &mut Type, k: f32, text: &str| -> Vec<Line> {
             let setting = Setting {
-                width: wraps.then_some(room as f32),
+                // 换行的地方要和 Excel 一样：两边一共只留 3.75 磅。
+                width: wraps.then_some((room + 2.0 * PAD - 3.75) as f32),
                 align: if wraps { align } else { Align::Left },
                 ..Setting::default()
             };

@@ -326,9 +326,10 @@ pub fn number(v: &str) -> Option<f64> {
 }
 
 /// 我们看得懂的扩展；`AlternateContent` 要的都在里面才用它的首选内容。
-const KNOWN: [&str; 16] = [
+/// `cx…` 是新种类的图表；`cx4` 是地图，画不出来，用它存着的那张图。
+const KNOWN: [&str; 24] = [
     "wps", "wpg", "wpc", "wp14", "w14", "w15", "w16se", "a14", "p14", "p15", "c14", "x14", "x14ac",
-    "xr", "v", "wne",
+    "xr", "v", "wne", "cx", "cx1", "cx2", "cx3", "cx5", "cx6", "cx7", "cx8",
 ];
 
 pub fn parse(text: &str) -> Option<El> {

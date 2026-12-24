@@ -359,7 +359,11 @@ pub fn down(s: &str) -> Down {
 fn diff(d: &El, colors: &Colors<'_>, code: &dyn Fn(u32) -> Arc<str>) -> Diff {
     let mut out = Diff::default();
     if let Some(f) = d.kid("font") {
-        out.color = f.kid("color").and_then(|c| colors.of(c));
+        out.color = f.kid("color").and_then(|c| {
+            // “自动”是写明了用黑色，和没写不一样。
+            let auto = c.flag("auto") == Some(true);
+            colors.of(c).or(auto.then_some([0, 0, 0, 255]))
+        });
         out.bold = f.on("b");
         out.italic = f.on("i");
         out.strike = f.on("strike");

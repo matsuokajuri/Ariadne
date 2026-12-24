@@ -846,7 +846,8 @@ impl Look<'_> {
 pub fn dashes(name: &str) -> Vec<f64> {
     match name {
         "dash" => vec![4.0, 3.0],
-        "dot" | "sysDot" => vec![1.0, 1.5],
+        "dot" => vec![1.0, 3.0],
+        "sysDot" => vec![1.0, 1.0],
         "sysDash" => vec![3.0, 1.0],
         "lgDash" => vec![8.0, 3.0],
         "dashDot" => vec![4.0, 3.0, 1.0, 3.0],
@@ -939,9 +940,19 @@ impl Line {
             let _ = write!(s, r#" stroke-linecap="{}""#, self.cap);
         }
         if !self.dash.is_empty() {
+            // 圆头、方头的线，两头各多出半个线宽，算在空隙里。
+            let ends = if self.cap == "butt" { 0.0 } else { 1.0 };
             let v: Vec<String> = self
                 .dash
                 .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    if i % 2 == 0 {
+                        (d - ends).max(0.01)
+                    } else {
+                        d + ends
+                    }
+                })
                 .map(|d| r2(d * self.width.max(0.5)).to_string())
                 .collect();
             let _ = write!(s, r#" stroke-dasharray="{}""#, v.join(" "));

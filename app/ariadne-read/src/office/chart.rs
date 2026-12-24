@@ -6,6 +6,10 @@ use super::draw::{self, Color, Fill, Kit, Line, Look, label, r2};
 use super::format;
 use super::xml::{El, number};
 
+mod extra;
+mod fit;
+mod solid;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Area {
     x: f64,
@@ -20,11 +24,28 @@ struct Type {
     size: f64,
     css: String,
     turn: Option<f64>,
+    tag: Option<Box<Tag>>,
+}
+
+/// 数据标签除了字以外的：挪开多少、底色、边框、图例的小方块、引线。
+#[derive(Clone, Debug)]
+struct Tag {
+    by: (f64, f64),
+    /// 绕着饼的圆心转了几度、往外多远。
+    polar: (f64, f64),
+    fill: Fill,
+    edge: Option<Line>,
+    key: Option<Fill>,
+    lead: Option<Line>,
+    /// 引线从哪里引出来；没写就从原来该放标签的地方。
+    root: Option<(f64, f64)>,
 }
 
 #[derive(Clone, Debug, Default)]
 struct Series {
     name: String,
+    /// 名字是文件里写的，不是我们编的“系列 1”。
+    named: bool,
     cats: Vec<String>,
     /// 多级分类外面的几层，由里到外：从第几个点起叫什么。
     outer: Vec<Vec<(usize, String)>>,
@@ -32,6 +53,8 @@ struct Series {
     xs: Vec<Option<f64>>,
     values: Vec<Option<f64>>,
     sizes: Vec<Option<f64>>,
+    /// 悬空的条从哪里起（瀑布图、漏斗图）；空的就是从轴上起。
+    from: Vec<Option<f64>>,
     code: String,
     index: usize,
     e: El,
@@ -39,13 +62,28 @@ struct Series {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
-    Bar { flat: bool },
+    Bar {
+        flat: bool,
+    },
     Line,
     Area,
-    Pie { hole: f64 },
-    Scatter { bubble: bool },
-    Radar { filled: bool },
+    Pie {
+        hole: f64,
+    },
+    Scatter {
+        bubble: bool,
+    },
+    Radar {
+        filled: bool,
+    },
     Stock,
+    Surface,
+    /// 箱形图。
+    Boxes,
+    /// 树状图、旭日图。
+    Tree {
+        sun: bool,
+    },
 }
 
 struct Plot {
@@ -96,7 +134,18 @@ impl Scale {
     }
 
     /// 0..1，从下往上。
+    /// 在轴上的位置，0 到 1；超出去的停在头上。
     fn at(&self, v: f64) -> f64 {
+        self.far(v).clamp(0.0, 1.0)
+    }
+
+    /// 在不在坐标轴的范围里。
+    fn holds(&self, v: f64) -> bool {
+        (-1e-9..=1.0 + 1e-9).contains(&self.far(v))
+    }
+
+    /// 同 `at`，超出去的照样算在外面。
+    fn far(&self, v: f64) -> f64 {
         let k = match self.log {
             Some(_) => {
                 let f = |v: f64| v.max(1e-300).log10();
@@ -104,7 +153,7 @@ impl Scale {
             }
             None => (v - self.lo) / (self.hi - self.lo).max(1e-300),
         };
-        let k = k.clamp(-0.02, 1.02);
+        let k = k.clamp(-500.0, 500.0);
         if self.reversed { 1.0 - k } else { k }
     }
 
@@ -137,6 +186,10 @@ enum Room {
     Along(f64, f64),
     /// 雷达图的半径。
     Ring(f64, f64),
+    /// 立体图里竖着的轴。
+    Solid(f64, f64),
+    /// 转过去看的立体图，刻度稀一些。
+    Turned(f64, f64),
     /// LibreOffice 的算法：长度、一个标签占多少、要不要从零开始。
     Loose(f64, f64, bool),
 }
@@ -146,18 +199,24 @@ impl Room {
     fn fits(self, n: f64) -> bool {
         let line = |size: f64| 1.3 * size - 0.9;
         match self {
-            Self::Up(len, size) => n <= 11.0 && (n + 1.0) * line(size) <= len,
-            Self::Along(len, size) => n <= 11.0 && 3.83 * size * n - 18.0 <= len,
-            Self::Ring(len, size) => n <= 11.0 && (n - 1.0) * line(size) * 1.05 <= len,
+            Self::Up(len, size) | Self::Solid(len, size) => {
+                n <= 10.0 && (n + 1.0) * line(size) <= len
+            }
+            Self::Turned(len, size) => n <= 10.0 && 1.85 * size * n - 6.0 <= len,
+            Self::Along(len, size) => n <= 10.0 && 3.83 * size * n - 18.0 <= len,
+            Self::Ring(len, size) => n <= 10.0 && (n - 1.0) * line(size) * 1.05 <= len,
             Self::Loose(len, one, _) => n <= (len / one).floor().clamp(2.0, 10.0),
         }
     }
 }
 
 /// 好看的刻度：1、2、5 乘十的幂。
+///
+/// `whole`：数个数的，刻度只能是整数。
 fn scale(e: Option<&El>, mut lo: f64, mut hi: f64, room: Room, bars: bool) -> Scale {
     let s = e.and_then(|e| e.kid("scaling"));
     let given = |n: &str| s.and_then(|s| s.val_num(n));
+    let whole = e.is_some_and(|e| e.on("whole") == Some(true));
     let log = s.and_then(|s| s.val_num("logBase"));
     let reversed = s.and_then(|s| s.val("orientation")) == Some("maxMin");
     if !(lo.is_finite() && hi.is_finite()) || lo > hi {
@@ -166,7 +225,8 @@ fn scale(e: Option<&El>, mut lo: f64, mut hi: f64, room: Room, bars: bool) -> Sc
     if let Some(b) = log {
         let f = |v: f64| v.max(1e-12).ln() / b.ln();
         return Scale {
-            lo: given("min").unwrap_or_else(|| b.powf(f(lo).floor())),
+            // 都比 1 大时，Excel 从 1 开始。
+            lo: given("min").unwrap_or_else(|| b.powf(f(lo).floor().min(0.0))),
             hi: given("max").unwrap_or_else(|| b.powf(f(hi).ceil())),
             step: 1.0,
             log,
@@ -174,37 +234,44 @@ fn scale(e: Option<&El>, mut lo: f64, mut hi: f64, room: Room, bars: bool) -> Sc
         };
     }
     let zero = !matches!(room, Room::Loose(.., false));
-    // 数据离零不太远时，从零开始。
-    if zero && lo > 0.0 && (bars || hi - lo > hi / 6.0) {
+    let bars = bars && matches!(room, Room::Loose(..));
+    let wide = (hi - lo).max(0.0);
+    // 数据离零不太远时，从零开始；柱图也一样，Excel 不管它是不是柱。
+    if zero && lo > 0.0 && (bars || wide <= 0.0 || wide > hi / 6.0) {
         lo = 0.0;
     }
-    if zero && hi < 0.0 && (bars || hi - lo > -lo / 6.0) {
+    if zero && hi < 0.0 && (bars || wide <= 0.0 || wide > -lo / 6.0) {
         hi = 0.0;
     }
     if hi - lo < 1e-300 {
         hi = if hi == 0.0 { 1.0 } else { hi + hi.abs() * 0.2 };
     }
     let (top, bottom) = (given("max").unwrap_or(hi), given("min").unwrap_or(lo));
-    // 数据顶到头时多留一点；雷达图不留。
-    let pad = if matches!(room, Room::Ring(..)) {
-        0.0
-    } else {
-        (top - bottom) * 0.05
+    // 数据顶到头时多留一点；雷达图和立体图不留。
+    let pad = match room {
+        Room::Ring(..) | Room::Solid(..) | Room::Turned(..) => 0.0,
+        _ => (top - bottom) * 0.05,
     };
+    // 不从零开始的那一头，多留半个跨度。
+    let exact = matches!(room, Room::Loose(..));
+    let (under, over) = (
+        if lo > 0.0 && !exact { wide / 2.0 } else { pad },
+        if hi < 0.0 && !exact { wide / 2.0 } else { pad },
+    );
     let ends = |step: f64| {
         (
             given("min").unwrap_or_else(|| {
                 if lo == 0.0 {
                     0.0
                 } else {
-                    ((lo - pad) / step + 1e-9).floor() * step
+                    ((lo - under) / step + 1e-9).floor() * step
                 }
             }),
             given("max").unwrap_or_else(|| {
                 if hi == 0.0 {
                     0.0
                 } else {
-                    ((hi + pad) / step - 1e-9).ceil() * step
+                    ((hi + over) / step - 1e-9).ceil() * step
                 }
             }),
         )
@@ -216,6 +283,7 @@ fn scale(e: Option<&El>, mut lo: f64, mut hi: f64, room: Room, bars: bool) -> Sc
             let p = 10f64.powf(((top - bottom) / 40.0).max(1e-300).log10().floor());
             (0..15)
                 .map(|i| [1.0, 2.0, 5.0][i % 3] * 10f64.powi((i / 3) as i32) * p)
+                .filter(|s| !whole || *s >= 1.0)
                 .find(|s| {
                     let (a, b) = ends(*s);
                     let n = ((b - a) / s - 1e-6).ceil();
@@ -337,12 +405,14 @@ fn series(e: &El, i: usize) -> Series {
             .unwrap_or_default()
     });
     Series {
+        named: name.is_some(),
         name: name.unwrap_or_else(|| format!("系列{}", i + 1)),
         cats,
         outer: outer.unwrap_or_default(),
         xs,
         values,
         sizes: numbers(e.kid("bubbleSize")).0,
+        from: numbers(e.kid("from")).0,
         code,
         index: e.val_num("idx").unwrap_or(i as f64) as usize,
         e: e.clone(),
@@ -417,6 +487,37 @@ fn filled(e: &El, cells: &draw::Lookup, many: bool) -> El {
     })
 }
 
+/// 存着的 `m/d/yyyy` 其实是“系统的短日期”：跟着格子里的写法，没有格子就按系统的来。
+fn days(e: &El, cells: Option<&draw::Lookup>) -> El {
+    let coded = |k: &El| k.kid("formatCode").is_some_and(|f| f.text == "m/d/yyyy");
+    if e.is("numRef") && e.kid("numCache").is_some_and(coded) {
+        let live = cells.zip(e.kid("f")).map(|(c, f)| c(&f.words()).code);
+        let code = live
+            .filter(|c| !c.is_empty() && c != "General")
+            .unwrap_or_else(|| format::builtin(14));
+        let swap = |k: &El| {
+            let mut n = (**k).clone();
+            if k.is("formatCode") {
+                n.text.clone_from(&code);
+            }
+            El::new(n)
+        };
+        let mut n = (**e).clone();
+        for k in n.kids.iter_mut().filter(|k| k.is("numCache")) {
+            let mut cache = (**k).clone();
+            cache.kids = k.kids.iter().map(swap).collect();
+            *k = El::new(cache);
+        }
+        return El::new(n);
+    }
+    if e.kids.is_empty() || e.find("formatCode").is_none() {
+        return e.clone();
+    }
+    let mut n = (**e).clone();
+    n.kids = e.kids.iter().map(|k| days(k, cells)).collect();
+    El::new(n)
+}
+
 pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> String {
     let Some((x, rels)) = kit
         .pkg
@@ -433,6 +534,16 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
         .cells
         .as_ref()
         .map_or_else(|| x.clone(), |f| filled(&x, f, false));
+    let x = days(&x, kit.cells.as_ref());
+    // 2016 起的新种类另有一套写法。
+    let x = if x.kid("chartData").is_some() {
+        match extra::classic(&x, kit.cells.as_ref()) {
+            Some(x) => x,
+            None => return super::shapes::note("地图图表要联网的地图数据，画不出来", w, h),
+        }
+    } else {
+        x
+    };
     match draw_chart(&x, w, h, &look, kit) {
         Some(svg) => format!(
             r#"<svg class="g ch" width="{0}pt" height="{1}pt" viewBox="0 0 {0} {1}">{svg}</svg>"#,
@@ -455,8 +566,24 @@ struct Canvas<'a, 'b> {
     total: (usize, usize),
     /// LibreOffice 写的，刻度照它的算法。
     loose: bool,
+    /// 2016 年起的新种类，颜色不够用时另有一套深浅。
+    fresh: bool,
     /// 什么语言的，决定中日文用主题里的哪种字体。
     lang: String,
+    /// 坐标轴用“万”“百万”作单位时，数据标签也跟着除。
+    unit: f64,
+    /// 空着的点怎么办。
+    blank: Blank,
+    /// 整张图多大。
+    size: (f64, f64),
+}
+
+/// 折线上空着的点。
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Blank {
+    Gap,
+    Zero,
+    Span,
 }
 
 impl Canvas<'_, '_> {
@@ -536,6 +663,7 @@ impl Canvas<'_, '_> {
             size,
             css,
             turn: turn.map(|t| t / 60000.0),
+            tag: None,
         }
     }
 
@@ -563,12 +691,20 @@ impl Canvas<'_, '_> {
             .look
             .scheme(&format!("accent{}", i % 6 + 1))
             .unwrap_or(Color::BLACK);
-        match i / 6 {
-            0 => c,
-            1 => c.shade(-0.4),
-            2 => c.shade(0.4),
-            _ => c.shade(-0.2),
+        if self.fresh {
+            return match i / 6 {
+                0 => c,
+                1 => c.shade(-0.4),
+                2 => c.shade(0.4),
+                _ => c.shade(-0.2),
+            };
         }
+        // 六种颜色不够用时，一轮比一轮浅。
+        let rounds = of.max(i + 1).div_ceil(6);
+        if rounds < 2 {
+            return c;
+        }
+        c.graded(-0.7 + 1.4 * (i / 6 + 1) as f64 / (rounds + 1) as f64)
     }
 
     /// 系列（或其中一个点）的填充。
@@ -798,6 +934,24 @@ impl Canvas<'_, '_> {
         if let Some(t) = own.as_ref().and_then(|o| o.down("tx/rich")) {
             parts.push(t.words());
         } else {
+            // “单元格中的值”：标签的字存在系列的扩展里。
+            let picked = own
+                .as_ref()
+                .and_then(|o| o.find("showDataLabelsRange"))
+                .or_else(|| {
+                    all.kid("extLst")
+                        .and_then(|x| x.find("showDataLabelsRange"))
+                })
+                .and_then(|x| x.flag("val"));
+            if picked == Some(true)
+                && let Some(list) =
+                    s.e.kid("extLst")
+                        .and_then(|x| x.find("dlblRangeCache"))
+                        .map(|c| spread(c, 0))
+                && let Some(t) = list.get(i).cloned().flatten()
+            {
+                parts.push(t);
+            }
             if get("showSerName") {
                 parts.push(s.name.clone());
             }
@@ -814,6 +968,11 @@ impl Canvas<'_, '_> {
             if get("showVal")
                 && let Some(v) = s.values.get(i).copied().flatten()
             {
+                parts.push(format::show(v / self.unit, code.unwrap_or(&s.code), false).text);
+            }
+            if get("showBubbleSize")
+                && let Some(v) = s.sizes.get(i).copied().flatten()
+            {
                 parts.push(format::show(v, code.unwrap_or(&s.code), false).text);
             }
             if get("showPercent")
@@ -828,31 +987,178 @@ impl Canvas<'_, '_> {
         }
         let sep = all
             .kid("separator")
-            .map_or_else(|| "; ".to_owned(), |s| s.text.clone());
-        let t = self.font(
-            own.as_ref()
-                .and_then(|o| o.kid("txPr"))
-                .or_else(|| all.kid("txPr")),
-            10.0,
-            false,
-        );
+            .or_else(|| own.as_ref().and_then(|o| o.kid("separator")))
+            .map_or_else(
+                // 没写的话，只有名字和百分比时分两行，别的用逗号。
+                || {
+                    let split = get("showPercent") && !get("showVal") && !get("showSerName");
+                    if split { "\n" } else { ", " }.to_owned()
+                },
+                |s| s.text.clone(),
+            );
+        // 单独改过字的标签只写了改掉的部分，其余的跟着大家。
+        let mine = own
+            .as_ref()
+            .and_then(|o| o.kid("txPr").or_else(|| o.down("tx/rich")));
+        let every = all.kid("txPr").cloned();
+        self.base.splice(0..0, every.clone());
+        let mut t = self.font(mine.or(every.as_ref()), 10.0, false);
+        self.base.drain(0..every.iter().len());
+        let key = get("showLegendKey").then(|| self.fill(s, Some(i), self.vary));
+        self.tag(&mut t, own.as_ref(), Some(&all), key);
         let at = own
             .as_ref()
             .and_then(|o| o.val("dLblPos"))
             .or_else(|| all.val("dLblPos"))
             .unwrap_or("")
             .to_owned();
-        Some((parts.join(&sep), t, at))
+        let mut text = parts.join(&sep);
+        let still = |e: Option<&El>| {
+            e.and_then(|e| e.find("bodyPr"))
+                .is_some_and(|b| b.at("wrap") == Some("none"))
+        };
+        if !self.loose && !still(mine) && !still(every.as_ref()) {
+            // 2013 年起可以自己拉宽标签，写在扩展里。
+            let own = own
+                .as_ref()
+                .and_then(|o| o.kid("extLst")?.find("manualLayout")?.val_num("w"));
+            // 左右边距写着就按写的减。
+            let body = mine.or(every.as_ref()).and_then(|e| e.find("bodyPr"));
+            let side = |n: &str| {
+                body.and_then(|b| b.at(n)?.parse::<f64>().ok())
+                    .map_or(1.0, |v| v / 12700.0)
+            };
+            let room = own.unwrap_or(0.2) * self.size.0 - side("lIns") - side("rIns");
+            text = narrow(&text, room.max(t.size), t.size);
+        }
+        Some((text, t, at))
+    }
+
+    /// 标签拖到了哪里、有没有底色和边框。
+    fn tag(&mut self, t: &mut Type, own: Option<&El>, all: Option<&El>, key: Option<Fill>) {
+        let by = own.and_then(|o| o.down("layout/manualLayout")).map(|m| {
+            let f = |n: &str| m.val_num(n).filter(|v| v.abs() < 1.0).unwrap_or(0.0);
+            (f("x") * self.size.0, f("y") * self.size.1)
+        });
+        let by = by.unwrap_or_default();
+        let polar = own.and_then(|o| o.down("layout/manualLayout")).map(|m| {
+            let f = |n: &str| m.val_num(n).unwrap_or(0.0);
+            (f("turn"), f("out"))
+        });
+        let polar = polar.unwrap_or_default();
+        let moved = by != (0.0, 0.0) || polar != (0.0, 0.0);
+        let look = own
+            .and_then(|o| o.kid("spPr"))
+            .or_else(|| all.and_then(|a| a.kid("spPr")))
+            .cloned();
+        let fill = look
+            .as_ref()
+            .and_then(|e| self.look.fill(e, self.kit))
+            .unwrap_or(Fill::None);
+        let edge = self.stroke(look.as_ref(), None);
+        // 饼图的引线写在正文里，别的图写在 2013 年起的扩展里。
+        let lead = all.filter(|_| moved).and_then(|a| {
+            (a.on("showLeaderLines") == Some(true)
+                || a.kid("extLst")
+                    .and_then(|x| x.find("showLeaderLines"))
+                    .and_then(|x| x.flag("val"))
+                    == Some(true))
+            .then(|| a.find("leaderLines").and_then(|l| l.kid("spPr")).cloned())
+        });
+        let gray = Color::hex("a6a6a6").unwrap_or(Color::BLACK);
+        let lead = lead.and_then(|l| self.stroke(l.as_ref(), Some(Line::plain(gray, 0.75))));
+        let plain = matches!(fill, Fill::None) && edge.is_none() && key.is_none();
+        if moved || !plain {
+            t.tag = Some(Box::new(Tag {
+                by,
+                polar,
+                fill,
+                edge,
+                key,
+                lead,
+                root: None,
+            }));
+        }
     }
 
     /// 可能有好几行的字，竖着居中在 `y`。
     fn lines(&mut self, x: f64, y: f64, anchor: &str, t: &Type, s: &str) {
         let v: Vec<&str> = s.split('\n').collect();
+        let (mut x, mut y) = (x, y);
+        if let Some(g) = &t.tag {
+            let root = g.root.unwrap_or((x, y));
+            x += g.by.0;
+            y += g.by.1;
+            let text = v.iter().map(|l| width(l, t.size)).fold(0.0, f64::max);
+            let key = if g.key.is_some() { t.size * 0.8 } else { 0.0 };
+            let (w, h) = (text + key + 6.0, v.len() as f64 * t.size * 1.2 + 3.0);
+            let left = match anchor {
+                "start" => x - 3.0,
+                "end" => x - w + 3.0,
+                _ => x - w / 2.0,
+            };
+            let b = Area {
+                x: left,
+                y: y - h / 2.0,
+                w,
+                h,
+            };
+            if let Some(l) = &g.lead {
+                // 引到框上离得最近的一边的正中。
+                let (cx, cy) = (b.x + w / 2.0, b.y + h / 2.0);
+                let ends = [(b.x, cy), (b.x + w, cy), (cx, b.y), (cx, b.y + h)];
+                let far = |p: &(f64, f64)| (p.0 - root.0).hypot(p.1 - root.1);
+                let end = ends.into_iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+                if let Some(end) = end.filter(|e| far(e) > t.size) {
+                    self.line(root, end, l);
+                }
+            }
+            self.rect(b, &g.fill, g.edge.as_ref());
+            if let Some(f) = &g.key {
+                let k = t.size * 0.5;
+                let q = Area {
+                    x: left + 3.0,
+                    y: y - k / 2.0,
+                    w: k,
+                    h: k,
+                };
+                self.rect(q, f, None);
+            }
+            // 有小方块时字往右让，不管原来怎么对齐。
+            x = match anchor {
+                "start" => x + key,
+                "end" => x,
+                _ => x + key / 2.0,
+            };
+        }
         for (i, l) in v.iter().enumerate() {
             let dy = (i as f64 - (v.len() as f64 - 1.0) / 2.0) * t.size * 1.2 + t.size * 0.35;
             self.text(x, y + dy, anchor, t, l);
         }
     }
+}
+
+impl Canvas<'_, '_> {
+    /// `from` 以后画的，出了 `a` 的都裁掉。
+    fn cut(&mut self, from: usize, a: Area) {
+        let id = self.kit.id();
+        let body = self.out.split_off(from);
+        let _ = write!(
+            self.out,
+            r##"<clipPath id="cut{id}"><rect x="{}" y="{}" width="{}" height="{}"/></clipPath><g clip-path="url(#cut{id})">{body}</g>"##,
+            r2(a.x),
+            r2(a.y),
+            r2(a.w),
+            r2(a.h)
+        );
+    }
+}
+
+/// 有没有点落在 `a` 外面。
+fn outside(v: &[(f64, f64)], a: Area) -> bool {
+    v.iter().any(|q| {
+        q.0 < a.x - 0.5 || q.0 > a.x + a.w + 0.5 || q.1 < a.y - 0.5 || q.1 > a.y + a.h + 0.5
+    })
 }
 
 fn rich(e: &El) -> String {
@@ -866,13 +1172,60 @@ fn rich(e: &El) -> String {
 fn manual(e: Option<&El>, w: f64, h: f64) -> Option<(Area, bool)> {
     let m = e?.down("layout/manualLayout")?;
     let f = |n: &str| m.val_num(n);
+    // 宽、高可以写成右边、下边在哪里。
+    let size = |n: &str, from: &str| {
+        let v = f(n).unwrap_or(0.0);
+        if m.val(&format!("{n}Mode")) == Some("edge") {
+            (v - f(from).unwrap_or(0.0)).max(0.0)
+        } else {
+            v
+        }
+    };
     let a = Area {
         x: f("x")? * w,
         y: f("y")? * h,
-        w: f("w").unwrap_or(0.0) * w,
-        h: f("h").unwrap_or(0.0) * h,
+        w: size("w", "x") * w,
+        h: size("h", "y") * h,
     };
     Some((a, m.val("layoutTarget") == Some("inner")))
+}
+
+/// 标题拖到了哪里：`Ok` 是左上角，`Err` 是离原来的位置多远。
+fn dragged(e: Option<&El>, w: f64, h: f64) -> Option<Result<(f64, f64), (f64, f64)>> {
+    let edge = e?.down("layout/manualLayout")?.val("xMode") == Some("edge");
+    let a = manual(e, w, h)?.0;
+    Some(if edge {
+        Ok((a.x, a.y))
+    } else {
+        Err((a.x, a.y))
+    })
+}
+
+/// 数据标签的字太宽就折行：连边距不超过图宽的五分之一，一个词都放不下时从中间断开。
+fn narrow(s: &str, room: f64, size: f64) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for l in s.split('\n') {
+        let mut line = String::new();
+        for word in l.split_inclusive(' ') {
+            if !line.is_empty() && width(&line, size) + width(word.trim_end(), size) > room {
+                out.push(std::mem::take(&mut line).trim_end().to_owned());
+            }
+            if width(word.trim_end(), size) <= room {
+                line.push_str(word);
+                continue;
+            }
+            for c in word.chars() {
+                if !line.is_empty()
+                    && width(&line, size) + width(c.encode_utf8(&mut [0; 4]), size) > room
+                {
+                    out.push(std::mem::take(&mut line));
+                }
+                line.push(c);
+            }
+        }
+        out.push(line.trim_end().to_owned());
+    }
+    out.join("\n")
 }
 
 fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<String> {
@@ -896,7 +1249,10 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
                 filled: e.val("radarStyle") == Some("filled"),
             },
             "stockChart" => Kind::Stock,
-            "surfaceChart" | "surface3DChart" => return None,
+            "surfaceChart" | "surface3DChart" => Kind::Surface,
+            "boxChart" => Kind::Boxes,
+            "treeChart" => Kind::Tree { sun: false },
+            "sunChart" => Kind::Tree { sun: true },
             _ => continue,
         };
         plots.push(Plot {
@@ -946,7 +1302,15 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
                 .unwrap_or(1),
         ),
         loose: x.on("loose") == Some(true),
+        fresh: x.on("fresh") == Some(true),
         lang,
+        unit: 1.0,
+        blank: match chart.val("dispBlanksAs") {
+            Some("zero") => Blank::Zero,
+            Some("span") => Blank::Span,
+            _ => Blank::Gap,
+        },
+        size: (w, h),
     };
     // 底。
     let props = x.kid("spPr").cloned();
@@ -992,11 +1356,16 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
     let title = chart
         .kid("title")
         .map(|t| t.kid("tx").map(rich).filter(|t| !t.is_empty()));
+    // 我们自己写的中文，不跟着文件里的字体（日文字体里缺字）。
+    let mut plain = false;
     let title = match title {
         Some(Some(t)) => Some(t),
-        Some(None) if single => Some(plots[0].series[0].name.clone()),
-        Some(None) => Some("图表标题".into()),
-        None if single && !deleted && !plots[0].series[0].name.starts_with("系列") => {
+        Some(None) if single && plots[0].series[0].named => Some(plots[0].series[0].name.clone()),
+        Some(None) => {
+            plain = true;
+            Some("图表标题".into())
+        }
+        None if single && !deleted && plots[0].series[0].named => {
             Some(plots[0].series[0].name.clone())
         }
         None => None,
@@ -1004,29 +1373,65 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
     if let Some(t) = title {
         let e = chart.kid("title");
         let holder = e.and_then(|e| e.down("tx/rich").or(e.kid("txPr"))).cloned();
-        let ty = c.font(
+        let mut ty = c.font(
             holder.as_ref(),
             18.0,
             e.is_none_or(|e| e.find("defRPr").is_none()),
         );
+        if plain {
+            ty.css = ty
+                .css
+                .replacen("font-family=\"", "font-family=\"'Microsoft YaHei UI',", 1);
+        }
         let n = t.split('\n').count() as f64;
         let tall = ty.size * 1.25 * n;
-        let (tx, tyy) = manual(e, w, h).map_or((w / 2.0, room.y + ty.size * 0.28), |(a, _)| {
-            (
-                a.x + t.split('\n').map(|l| width(l, ty.size)).fold(0.0, f64::max) / 2.0,
-                a.y,
-            )
-        });
+        let usual = (w / 2.0, room.y + ty.size * 0.28);
+        let (tx, tyy) = match dragged(e, w, h) {
+            None => usual,
+            Some(Err((x, y))) => (usual.0 + x, usual.1 + y),
+            Some(Ok((x, y))) => {
+                let wide = t.split('\n').map(|l| width(l, ty.size)).fold(0.0, f64::max);
+                (x + wide / 2.0, y)
+            }
+        };
         c.lines(tx, tyy + tall / 2.0, "middle", &ty, &t);
         if e.and_then(|e| e.on("overlay")) != Some(true) {
             room.y += tall + ty.size * 0.93;
             room.h -= tall + ty.size * 0.93;
         }
     }
-    legend(&mut c, chart, &plots, &mut room, w, h);
+    let bands = matches!(plots[0].kind, Kind::Surface)
+        .then(|| solid::bands(&mut c, &plots, area, room.h * 0.42));
+    legend(&mut c, chart, &plots, bands.as_ref(), &mut room, w, h);
     let laid = manual(Some(area), w, h).filter(|(a, _)| a.w > 1.0 && a.h > 1.0);
     let full = c.loose && laid.is_some_and(|l| l.1);
+    let deep = plots[0].e.name.contains("3D") || bands.is_some();
     match plots[0].kind {
+        Kind::Pie { .. } if deep => {
+            solid::pie(&mut c, &plots[0], chart, laid.map_or(room, |l| l.0))
+        }
+        Kind::Pie { .. } if plots[0].e.is("ofPieChart") => {
+            extra::split_pie(&mut c, &plots[0], laid.map_or(room, |l| l.0));
+        }
+        Kind::Tree { sun: false } => extra::tree(&mut c, &plots[0], laid.map_or(room, |l| l.0)),
+        Kind::Tree { sun: true } => extra::sun(&mut c, &plots[0], laid.map_or(room, |l| l.0)),
+        Kind::Radar { .. } | Kind::Pie { .. } => {}
+        _ if deep => {
+            solid::draw(
+                &mut c,
+                &plots,
+                chart,
+                area,
+                laid.map_or(room, |l| l.0),
+                bands.as_ref(),
+            );
+            return Some(c.out);
+        }
+        _ => {}
+    }
+    match plots[0].kind {
+        Kind::Pie { .. } if deep || plots[0].e.is("ofPieChart") => {}
+        Kind::Tree { .. } => {}
         Kind::Pie { .. } => pies(&mut c, &plots[0], laid.map_or(room, |l| l.0), full),
         Kind::Radar { .. } => radar(&mut c, &plots, area, laid.map_or(room, |l| l.0), full),
         _ => axes_and_plots(&mut c, &plots, area, room, laid),
@@ -1034,7 +1439,15 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
     Some(c.out)
 }
 
-fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w: f64, h: f64) {
+fn legend(
+    c: &mut Canvas<'_, '_>,
+    chart: &El,
+    plots: &[Plot],
+    bands: Option<&solid::Bands>,
+    room: &mut Area,
+    w: f64,
+    h: f64,
+) {
     let Some(l) = chart.kid("legend") else { return };
     let ty = c.font(l.kid("txPr"), 10.0, false);
     let gone: Vec<usize> = l
@@ -1044,7 +1457,27 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         .collect();
     // 每一项：样子和名字。
     let mut items: Vec<(Fill, Option<Line>, Kind, String, Series)> = Vec::new();
-    for p in plots {
+    for b in bands.into_iter().flat_map(|b| &b.list) {
+        let fill = b.fill.map_or(Fill::None, Fill::Solid);
+        items.push((
+            fill,
+            b.line.clone(),
+            Kind::Surface,
+            b.name.clone(),
+            Series::default(),
+        ));
+    }
+    for p in plots.iter().filter(|_| bands.is_none()) {
+        // 按涨跌、按最外层分类的，图例自己写着。
+        if let Some(keys) = p.e.kid("keys") {
+            for (i, k) in keys.all("key").enumerate() {
+                let own = k.kid("spPr").and_then(|e| c.look.fill(e, c.kit));
+                let fill = own.unwrap_or_else(|| Fill::Solid(c.tone(i, c.total.1.max(i + 1))));
+                let name = k.at("name").unwrap_or("").to_owned();
+                items.push((fill, None, Kind::Surface, name, Series::default()));
+            }
+            continue;
+        }
         let by_point = matches!(p.kind, Kind::Pie { .. }) || c.vary;
         if by_point {
             let Some(s) = p.series.first() else { continue };
@@ -1061,6 +1494,11 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         } else {
             for s in &p.series {
                 let f = c.fill(s, None, false);
+                // 立体的折线是一条带子，图例里是方块。
+                if p.e.is("line3DChart") {
+                    items.push((f, None, Kind::Surface, s.name.clone(), s.clone()));
+                    continue;
+                }
                 let line = match p.kind {
                     Kind::Line
                     | Kind::Stock
@@ -1073,17 +1511,21 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         }
     }
     // 趋势线排在所有系列后面；LibreOffice 排在自己的系列后面。
-    for s in plots.iter().flat_map(|p| &p.series) {
-        let Some(t) = s.e.kid("trendline") else {
-            continue;
-        };
+    let lines = plots
+        .iter()
+        .flat_map(|p| &p.series)
+        .flat_map(|s| s.e.all("trendline").map(move |t| (s, t)));
+    for (s, t) in lines {
         let kind = match t.val("trendlineType") {
             Some("linear") => "线性",
             Some("exp") => "指数",
             Some("log") => "对数",
             Some("poly") => "多项式",
             Some("power") => "乘幂",
-            _ => "移动平均",
+            _ => {
+                let n = t.val_num("period").unwrap_or(2.0);
+                &format!("{n} 期移动平均")
+            }
         };
         let name = t
             .kid("name")
@@ -1134,20 +1576,20 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         items.reverse();
     }
     let key = ty.size
-        * if items.iter().any(|i| i.1.is_some()) {
+        * if items.iter().any(|i| i.1.is_some() && i.2 != Kind::Surface) {
             2.4
         } else if flat {
             0.5
         } else {
             0.7
         };
-    let row = ty.size * 1.5;
+    let mut row = ty.size * 1.5;
     let (gap, after) = if flat {
         (ty.size * 0.32, ty.size * 0.72)
     } else {
         (4.0, 10.0)
     };
-    let widths: Vec<f64> = items
+    let mut widths: Vec<f64> = items
         .iter()
         .map(|i| key + gap + width(&i.3, ty.size) + after)
         .collect();
@@ -1161,14 +1603,30 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         .as_ref()
         .map(|(a, _)| a.w)
         .filter(|v| *v > 1.0)
-        .unwrap_or(room.w * 0.94);
-    let one_line = flat
-        || laid
-            .as_ref()
-            .is_some_and(|(a, _)| a.h > 0.0 && a.h < row * 1.8 && a.w > total * 0.8);
-    if one_line {
+        .unwrap_or(if c.loose { room.w * 0.94 } else { w * 0.9 });
+    // 自己拉过大小的，宽得下两列就分列，每一项在框里匀开。
+    let broad = widths.iter().copied().fold(1.0, f64::max);
+    let boxed = laid.as_ref().filter(|(a, _)| a.w > 1.0 && a.h > 1.0);
+    let one_line = flat || boxed.is_some_and(|(a, _)| a.w > (broad * 2.0).min(total * 0.74));
+    // 一行放不下时，Excel 按最宽的一项排成整齐的几列；列数在行数不变的前提下取最少的。
+    let mut grid = 0.0;
+    // 框只有一行高的，字算宽了一点也还是一行。
+    let single = boxed.is_some_and(|(a, _)| a.h < row * 1.9 && total < a.w * 1.35);
+    if one_line && !single && !c.loose && total > most + 1.0 && items.len() > 1 {
+        let broad = broad.min(most);
+        let n = items.len();
+        let columns = ((most + 1.0) / broad).floor().max(1.0) as usize;
+        let columns = n.div_ceil(n.div_ceil(columns));
+        grid = broad * columns as f64;
+        widths = vec![broad; n];
+        rows = (0..n)
+            .collect::<Vec<_>>()
+            .chunks(columns)
+            .map(<[usize]>::to_vec)
+            .collect();
+    } else if one_line {
         for (i, v) in widths.iter().enumerate() {
-            if used + v > most + 1.0 && !line.is_empty() {
+            if !single && used + v > most + 1.0 && !line.is_empty() {
                 rows.push(std::mem::take(&mut line));
                 used = 0.0;
             }
@@ -1178,6 +1636,9 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         rows.push(line);
     } else {
         rows = (0..items.len()).map(|i| vec![i]).collect();
+    }
+    if let Some((a, _)) = boxed {
+        row = row.max(a.h / rows.len() as f64);
     }
     let tall = row * rows.len() as f64;
     let (x, y) = match (&laid, pos) {
@@ -1192,11 +1653,18 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
         ),
     };
     for (r, line) in rows.iter().enumerate() {
-        let own: f64 = line.iter().map(|&i| widths[i]).sum();
-        let mut x = if one_line {
-            x + ((laid.as_ref().map_or(room.w, |(a, _)| a.w) - own) / 2.0).max(0.0)
+        let own: f64 = line.iter().map(|&i| widths[i]).sum::<f64>().max(grid);
+        let spare = (laid.as_ref().map_or(room.w, |(a, _)| a.w) - own).max(0.0);
+        // 框比字宽出很多时，空隙匀到每一项之间。
+        let apart = if boxed.is_some() && one_line && grid == 0.0 {
+            spare / (line.len() + 1) as f64
         } else {
-            x
+            0.0
+        };
+        let mut x = match (one_line, apart > 0.0) {
+            (true, true) => x + apart,
+            (true, false) => x + spare / 2.0,
+            _ => x,
         };
         let cy = y + row * (r as f64 + 0.5);
         for &i in line {
@@ -1231,12 +1699,12 @@ fn legend(c: &mut Canvas<'_, '_>, chart: &El, plots: &[Plot], room: &mut Area, w
                             h: k,
                         },
                         &fill,
-                        None,
+                        stroke.as_ref(),
                     );
                 }
             }
             c.text(x + key + gap, cy + ty.size * 0.35, "start", &ty, &name);
-            x += widths[i];
+            x += widths[i] + apart;
         }
     }
     if laid.is_none() && !overlay {
@@ -1407,7 +1875,10 @@ fn pies(c: &mut Canvas<'_, '_>, p: &Plot, a: Area, full: bool) {
                 };
                 c.shape(&d, &f, line.as_ref(), a);
             }
-            if let Some((t, ty, pos)) = c.point_label(&p.e, s, i, Some(share)) {
+            if let Some((t, mut ty, pos)) = c.point_label(&p.e, s, i, Some(share)) {
+                if let Some(g) = &mut ty.tag {
+                    g.root = Some((ox + r1 * mid.cos(), oy + r1 * mid.sin()));
+                }
                 let inside = hole > 0.0
                     || matches!(pos.as_str(), "ctr" | "inEnd")
                     || (pos != "outEnd" && share > 0.08);
@@ -1416,25 +1887,44 @@ fn pies(c: &mut Canvas<'_, '_>, p: &Plot, a: Area, full: bool) {
                     "ctr" => r1 * 0.6,
                     "inEnd" => r1 * 0.8,
                     _ if inside => r1 * 0.72,
-                    _ => r1 + ty.size * 0.8,
+                    _ => r1 + 4.0,
                 };
-                let q = (ox + rr * mid.cos(), oy + rr * mid.sin());
-                let anchor = if inside {
-                    "middle"
-                } else if mid.cos() > 0.2 {
-                    "start"
-                } else if mid.cos() < -0.2 {
-                    "end"
-                } else {
-                    "middle"
-                };
-                c.lines(q.0, q.1, anchor, &ty, &t);
+                let u = (mid.cos(), mid.sin());
+                let mut q = (ox + rr * u.0, oy + rr * u.1);
+                if !inside {
+                    q = beyond(q, u, &t, ty.size);
+                }
+                if let Some(g) = &mut ty.tag {
+                    g.swing((ox, oy), q);
+                }
+                c.lines(q.0, q.1, "middle", &ty, &t);
             }
             if !back {
                 at += sweep;
             }
         }
     }
+}
+
+impl Tag {
+    /// 老格式里饼图的标签绕着圆心记：转几度、往外多远。换成横竖各挪多少。
+    fn swing(&mut self, center: (f64, f64), q: (f64, f64)) {
+        let (dx, dy) = (q.0 - center.0, q.1 - center.1);
+        if self.polar == (0.0, 0.0) {
+            return;
+        }
+        let r = dx.hypot(dy) + self.polar.1;
+        let t = dy.atan2(dx) + self.polar.0.to_radians();
+        self.by = (r * t.cos() - dx, r * t.sin() - dy);
+    }
+}
+
+/// 圆外面的标签：整块字都在 `q` 朝 `u` 那一边，返回正中在哪里。
+fn beyond(q: (f64, f64), u: (f64, f64), t: &str, size: f64) -> (f64, f64) {
+    let wide = t.split('\n').map(|l| width(l, size)).fold(0.0, f64::max);
+    let tall = t.split('\n').count() as f64 * size * 1.2;
+    let k = |v: f64| (v * 2.0).clamp(-1.0, 1.0) / 2.0;
+    (q.0 + wide * k(u.0), q.1 + tall * k(u.1))
 }
 
 fn radar(c: &mut Canvas<'_, '_>, plots: &[Plot], area: &El, a: Area, full: bool) {
@@ -1488,18 +1978,6 @@ fn radar(c: &mut Canvas<'_, '_>, plots: &[Plot], area: &El, a: Area, full: bool)
     for t in s.ticks() {
         if let Some(l) = &grid {
             c.shape(&ring(s.at(t)), &Fill::None, Some(l), a);
-        }
-    }
-    if axis.is_none_or(|x| x.on("delete") != Some(true)) {
-        for t in s.ticks() {
-            let q = at(0, s.at(t));
-            c.text(
-                q.0 - 3.0,
-                q.1 + vt.size * 0.35,
-                "end",
-                &vt,
-                &format::general(t),
-            );
         }
     }
     let cats = p
@@ -1563,6 +2041,160 @@ fn radar(c: &mut Canvas<'_, '_>, plots: &[Plot], area: &El, a: Area, full: bool)
             }
         }
     }
+    // 刻度的字在最上面，不让填满的盖住。
+    if axis.is_none_or(|x| x.on("delete") != Some(true)) {
+        for t in s.ticks() {
+            let q = at(0, s.at(t));
+            c.text(
+                q.0 - 3.0,
+                q.1 + vt.size * 0.35,
+                "end",
+                &vt,
+                &format::general(t),
+            );
+        }
+    }
+}
+
+/// 类别轴上的格子：有几格，每个点在第几格，点在格子中间还是在格线上。
+#[derive(Clone, Debug, Default)]
+struct Slots {
+    n: usize,
+    /// 日期轴上每个点在第几格；空的就是挨着排。
+    at: Vec<f64>,
+    between: bool,
+    backwards: bool,
+}
+
+impl Slots {
+    /// 第几格落在 0..1 的哪里。
+    fn place(&self, slot: f64) -> f64 {
+        let n = self.n as f64;
+        let k = if self.between {
+            (slot + 0.5) / n
+        } else {
+            slot / (n - 1.0).max(1.0)
+        };
+        if self.backwards { 1.0 - k } else { k }
+    }
+
+    fn slot(&self, i: usize) -> f64 {
+        self.at.get(i).copied().unwrap_or(i as f64)
+    }
+
+    fn point(&self, i: usize) -> f64 {
+        self.place(self.slot(i))
+    }
+}
+
+/// 日期轴按日子排：每天（月、年）一格。
+#[derive(Clone, Debug)]
+struct Dates {
+    at: Vec<f64>,
+    n: usize,
+    /// 第一格是哪天；一格是 0 天、1 月、2 年。
+    first: f64,
+    unit: u8,
+}
+
+impl Dates {
+    fn unit(v: Option<&str>) -> Option<u8> {
+        match v? {
+            "days" => Some(0),
+            "months" => Some(1),
+            "years" => Some(2),
+            _ => None,
+        }
+    }
+
+    fn cell(v: f64, unit: u8) -> f64 {
+        let (y, m, _) = super::formula::ymd(v);
+        match unit {
+            0 => v.floor(),
+            1 => (y * 12 + m - 1) as f64,
+            _ => y as f64,
+        }
+    }
+
+    fn new(e: &El, xs: &[Option<f64>]) -> Option<Dates> {
+        let mut v: Vec<f64> = xs.iter().flatten().map(|v| v.floor()).collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup();
+        let (first, last) = (*v.first()?, *v.last()?);
+        if first < 0.0 || last > 2_958_466.0 {
+            return None;
+        }
+        let near = v.windows(2).map(|w| w[1] - w[0]).fold(f64::MAX, f64::min);
+        let unit = Self::unit(e.val("baseTimeUnit")).unwrap_or(match near {
+            n if n < 28.0 => 0,
+            n if n < 365.0 => 1,
+            f64::MAX => 0,
+            _ => 2,
+        });
+        let from = Self::cell(first, unit);
+        Some(Dates {
+            at: xs
+                .iter()
+                .enumerate()
+                .map(|(i, v)| v.map_or(i as f64, |v| Self::cell(v, unit) - from))
+                .collect(),
+            n: (Self::cell(last, unit) - from) as usize + 1,
+            first,
+            unit,
+        })
+    }
+
+    /// 隔多少写一个日子：每个在第几格、是哪天。`need`：一个标签至少占几格。
+    fn ticks(&self, e: &El, need: f64) -> Vec<(f64, f64)> {
+        let given = e.val_num("majorUnit").filter(|u| *u >= 1.0);
+        let (unit, step) = match given {
+            Some(u) => (
+                Self::unit(e.val("majorTimeUnit"))
+                    .unwrap_or(self.unit)
+                    .max(self.unit),
+                u,
+            ),
+            None => {
+                // 天数多了换成月，月多了换成年。
+                let days = [30.4, 30.4, 365.25][self.unit as usize];
+                let long = need
+                    * match self.unit {
+                        0 => 1.0,
+                        _ => days,
+                    };
+                let nice = |v: f64, list: &[f64]| list.iter().copied().find(|s| *s >= v);
+                let whole = [1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0, 14.0, 21.0];
+                let years = [
+                    1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 5000.0,
+                ];
+                match self.unit {
+                    0 if long <= 21.0 => (0, nice(long, &whole).unwrap_or(21.0)),
+                    0 | 1 if long <= 12.0 * 30.4 => (
+                        1,
+                        nice(long / 30.4, &[1.0, 2.0, 3.0, 4.0, 6.0, 12.0]).unwrap_or(12.0),
+                    ),
+                    _ => (2, nice(long / 365.25, &years).unwrap_or(5000.0)),
+                }
+            }
+        };
+        let (y, m, d) = super::formula::ymd(self.first);
+        let from = Self::cell(self.first, self.unit);
+        let mut out = Vec::new();
+        for k in 0..2000 {
+            let k = (f64::from(k) * step) as i64;
+            let v = match unit {
+                0 => self.first + k as f64,
+                1 => super::formula::serial(y, m + k, d.min(28)),
+                _ => super::formula::serial(y + k, m, d.min(28)),
+            };
+            let slot = Self::cell(v, self.unit) - from;
+            if slot >= self.n as f64 {
+                break;
+            }
+            out.push((slot, v));
+        }
+        out
+    }
 }
 
 /// 一根轴：它的元素、刻度、归它管的图。
@@ -1577,6 +2209,157 @@ struct Axis<'a> {
     code: String,
     size: f64,
     outer: Vec<Vec<(usize, String)>>,
+    /// 用什么作单位：除以几、写什么。
+    unit: (f64, String),
+    dates: Option<Dates>,
+    slots: Slots,
+}
+
+impl Axis<'_> {
+    fn show(&self, v: f64) -> String {
+        format::show(v / self.unit.0, &self.code, false).text
+    }
+
+    fn backwards(&self) -> bool {
+        self.e.down("scaling/orientation").and_then(|o| o.at("val")) == Some("maxMin")
+    }
+
+    /// 这根轴落在另一根轴的什么值上。
+    fn crossing(&self, s: &Scale) -> f64 {
+        match (self.e.val("crosses"), self.e.val_num("crossesAt")) {
+            (_, Some(v)) => v.clamp(s.lo, s.hi),
+            (Some("max"), _) => s.hi,
+            (Some("min"), _) => s.lo,
+            _ => 0f64.clamp(s.lo, s.hi),
+        }
+    }
+}
+
+/// 数值轴拿什么作单位。
+fn display_unit(e: &El) -> (f64, String) {
+    let Some(d) = e.kid("dispUnits") else {
+        return (1.0, String::new());
+    };
+    let (k, name) = match d.val("builtInUnit") {
+        Some("hundreds") => (1e2, "百"),
+        Some("thousands") => (1e3, "千"),
+        Some("tenThousands") => (1e4, "万"),
+        Some("hundredThousands") => (1e5, "十万"),
+        Some("millions") => (1e6, "百万"),
+        Some("tenMillions") => (1e7, "千万"),
+        Some("hundredMillions") => (1e8, "亿"),
+        Some("billions") => (1e9, "十亿"),
+        Some("trillions") => (1e12, "万亿"),
+        _ => (d.val_num("custUnit").unwrap_or(1.0), ""),
+    };
+    let name = match d.kid("dispUnitsLbl") {
+        None => String::new(),
+        Some(l) => l
+            .down("tx/rich")
+            .map(rich)
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| {
+                if name.is_empty() && k != 1.0 {
+                    format!("× {}", format::general(k))
+                } else {
+                    name.to_owned()
+                }
+            }),
+    };
+    (if k > 0.0 { k } else { 1.0 }, name)
+}
+
+/// 这些图的数据从多少到多少，要不要从零开始，是不是百分比。
+fn span(mine: &[&Plot], is_x: bool, count: usize, room: Area) -> (f64, f64, bool, bool) {
+    let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+    let (mut bars, mut percent) = (false, false);
+    let mut see = |v: f64| {
+        if v.is_finite() {
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+    };
+    for p in mine {
+        bars |= matches!(p.kind, Kind::Bar { .. } | Kind::Area);
+        percent |= p.stack == 2;
+        if p.stack > 0 && !is_x {
+            for i in 0..count {
+                let (up, down) = sums(p, i);
+                let t = if p.stack == 2 {
+                    (up - down).max(1e-300)
+                } else {
+                    1.0
+                };
+                see(up / t);
+                see(down / t);
+            }
+            continue;
+        }
+        let scatter = matches!(p.kind, Kind::Scatter { .. });
+        for s in &p.series {
+            if is_x && s.xs.is_empty() {
+                see(1.0);
+                see(s.values.len() as f64);
+            }
+            let v = if is_x { &s.xs } else { &s.values };
+            for (i, v) in v.iter().enumerate() {
+                let Some(v) = v else { continue };
+                match s.from.get(i).copied().flatten() {
+                    Some(f) => {
+                        see(f);
+                        see(f + v);
+                    }
+                    None => see(*v),
+                }
+            }
+            fit::reach(s, is_x, v).into_iter().for_each(&mut see);
+            let pts = trend_points(s, scatter, None);
+            for t in s.e.all("trendline") {
+                if is_x {
+                    let (a, b) = fit::stretch(t, &pts);
+                    see(a);
+                    see(b);
+                } else if let Some((c, _)) = fit::fit(t, &pts) {
+                    for q in fit::sample(&c, fit::stretch(t, &pts)) {
+                        see(q.1);
+                    }
+                }
+            }
+        }
+    }
+    // 气泡也不能出界。
+    if mine
+        .iter()
+        .any(|p| p.kind == Kind::Scatter { bubble: true })
+        && hi > lo
+    {
+        let k = mine[0].e.val_num("bubbleScale").unwrap_or(100.0) / 100.0;
+        let r = 0.125 * k * room.w.min(room.h) / if is_x { room.w } else { room.h };
+        let r = r.min(0.3);
+        let zero = lo > 0.0 && hi - lo > hi / 6.0;
+        // 刻度那边还会再留百分之五。
+        let d = (hi - if zero { 0.0 } else { lo }) * (0.01 + 0.8 * r / (1.0 - r));
+        lo = if zero && lo > d { 0.0 } else { lo - d };
+        hi += d;
+    }
+    (lo, hi, bars, percent)
+}
+
+/// 拟合趋势线用的点：散点图是真的横坐标，别的是第几个（日期轴是日子）。
+fn trend_points(s: &Series, scatter: bool, dates: Option<&Dates>) -> Vec<(f64, f64)> {
+    let days = dates.is_some_and(|d| d.unit == 0);
+    s.values
+        .iter()
+        .enumerate()
+        .filter_map(|(i, v)| {
+            let x = if (scatter && !s.xs.is_empty()) || days {
+                s.xs.get(i).copied().flatten()?
+            } else {
+                dates.map_or(i as f64, |d| d.at.get(i).copied().unwrap_or(i as f64)) + 1.0
+            };
+            Some((x, (*v)?))
+        })
+        .collect()
 }
 
 fn axes_and_plots(
@@ -1590,8 +2373,12 @@ fn axes_and_plots(
     let scatter = matches!(plots[0].kind, Kind::Scatter { .. });
     let count = plots
         .iter()
-        .flat_map(|p| &p.series)
-        .map(|s| s.values.len().max(s.cats.len()))
+        .flat_map(|p| p.series.iter().map(move |s| (p.kind, s)))
+        .map(|(k, s)| match k {
+            // 箱形图一类里有好多个值。
+            Kind::Boxes => s.cats.len(),
+            _ => s.values.len().max(s.cats.len()),
+        })
         .max()
         .unwrap_or(0)
         .max(1);
@@ -1608,47 +2395,28 @@ fn axes_and_plots(
         }
         let is_x = scatter && mine[0].axes.first() == Some(&id);
         let value = e.is("valAx");
-        let mut percent = false;
         let span = value.then(|| {
-            let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-            let mut bars = false;
-            for p in &mine {
-                bars |= matches!(p.kind, Kind::Bar { .. } | Kind::Area);
-                percent |= p.stack == 2;
-                let mut see = |v: f64| {
-                    lo = lo.min(v);
-                    hi = hi.max(v);
-                };
-                if p.stack > 0 && !is_x {
-                    for i in 0..count {
-                        let (up, down) = sums(p, i);
-                        if p.stack == 2 {
-                            let t = (up - down).max(1e-300);
-                            see(up / t);
-                            see(down / t);
-                        } else {
-                            see(up);
-                            see(down);
-                        }
-                    }
-                } else {
-                    for s in &p.series {
-                        if is_x && s.xs.is_empty() {
-                            see(1.0);
-                            see(s.values.len() as f64);
-                        }
-                        for v in if is_x { &s.xs } else { &s.values }.iter().flatten() {
-                            see(*v);
-                        }
-                    }
-                }
-            }
+            let (lo, hi, bars, percent) = span(&mine, is_x, count, room);
             (lo, hi, bars, percent, (flat && !scatter) || is_x)
         });
+        let percent = span.is_some_and(|s| s.3);
+        let dates = e.is("dateAx").then(|| {
+            let mut all = mine.iter().flat_map(|p| &p.series);
+            all.find(|s| s.xs.iter().any(Option::is_some))
+                .and_then(|s| Dates::new(e, &s.xs))
+        });
+        let dates = dates.flatten();
         let fmt = e.kid("numFmt");
         let code = match fmt.and_then(|f| f.at("formatCode")) {
             Some(f) if fmt.and_then(|f| f.flag("sourceLinked")) != Some(true) => f.to_owned(),
             _ if percent => "0%".into(),
+            // 日期轴的写法跟着类别，不跟着数值。
+            f if dates.is_some() => mine
+                .iter()
+                .flat_map(|p| &p.series)
+                .find_map(|s| Some(points(s.e.kid("cat")).1).filter(|c| format::is_date(c)))
+                .or(f.map(str::to_owned))
+                .unwrap_or_default(),
             f => mine
                 .iter()
                 .flat_map(|p| &p.series)
@@ -1658,6 +2426,32 @@ fn axes_and_plots(
                 .unwrap_or_default(),
         };
         let font = c.font(e.kid("txPr"), 10.0, false);
+        // 趋势线往后延长时，后面多出几格。
+        let more = if value || scatter {
+            0.0
+        } else {
+            mine.iter()
+                .flat_map(|p| &p.series)
+                .flat_map(|s| s.e.all("trendline"))
+                .filter_map(|t| t.val_num("forward"))
+                .fold(0.0, f64::max)
+        };
+        let has_bars = mine
+            .iter()
+            .any(|p| matches!(p.kind, Kind::Bar { .. } | Kind::Boxes));
+        let across = |v: &El| v.is("valAx") && v.val("crossBetween") == Some("midCat");
+        let between = has_bars
+            || !area
+                .kids
+                .iter()
+                .any(|k| across(k) && k.val("crossAx") == Some(&id));
+        let more = (more - if between { 0.5 } else { 0.0 }).ceil().max(0.0) as usize;
+        let slots = Slots {
+            n: dates.as_ref().map_or(count, |d| d.n) + more.min(1000),
+            at: dates.as_ref().map(|d| d.at.clone()).unwrap_or_default(),
+            between,
+            backwards: e.down("scaling/orientation").and_then(|o| o.at("val")) == Some("maxMin"),
+        };
         axes.push(Axis {
             id,
             e,
@@ -1668,15 +2462,19 @@ fn axes_and_plots(
             code,
             size: 0.0,
             outer: Vec::new(),
+            unit: display_unit(e),
+            dates,
+            slots,
         });
     }
-    let cats: Vec<String> = plots
+    let mut cats: Vec<String> = plots
         .iter()
         .flat_map(|p| &p.series)
         .map(|s| &s.cats)
         .find(|c| c.iter().any(|x| !x.is_empty()))
         .cloned()
         .unwrap_or_else(|| (1..=count).map(|i| i.to_string()).collect());
+    cats.resize(cats.len().max(count), String::new());
     let outer = plots
         .iter()
         .flat_map(|p| &p.series)
@@ -1700,7 +2498,7 @@ fn axes_and_plots(
                     let one = [lo, hi]
                         .into_iter()
                         .filter(|v| v.is_finite())
-                        .map(|v| width(&format::show(v.ceil(), &a.code, false).text, a.font.size))
+                        .map(|v| width(&a.show(v.ceil()), a.font.size))
                         .fold(a.font.size, f64::max);
                     Room::Loose(len, one * 1.1, !scatter)
                 }
@@ -1716,6 +2514,24 @@ fn axes_and_plots(
             a.scale = Some(s);
         }
     };
+    // 数据表：图下面跟着一张表，代替类别的名字。
+    let sheet = area.kid("dTable").filter(|_| !flat && !scatter).map(|e| {
+        let ty = c.font(e.kid("txPr"), 10.0, false);
+        let keys = e.on("showKeys") == Some(true);
+        let widest = plots
+            .iter()
+            .flat_map(|p| &p.series)
+            .map(|s| width(&s.name, ty.size))
+            .fold(0.0, f64::max);
+        let left = widest + 8.0 + if keys { ty.size * 0.5 + 5.0 } else { 0.0 };
+        Sheet {
+            e,
+            row: ty.size * 1.95,
+            ty,
+            keys,
+            left,
+        }
+    });
     let given = laid.filter(|l| l.1).map(|l| l.0);
     let under = axes
         .iter()
@@ -1730,15 +2546,31 @@ fn axes_and_plots(
             room.h - if flat { 5.0 } else { under },
         ),
     }
-    // 位置放在哪边：和它交叉的轴说“放最大值那头”就换边。
-    let crossed: Vec<Option<String>> = axes
+    // 位置放在哪边：和它交叉的轴倒过来了，或者说“放最大值那头”，就换边。
+    let crossed: Vec<(bool, f64)> = axes
         .iter()
         .map(|a| {
-            a.e.val("crossAx")?;
-            a.e.val("crosses").map(str::to_owned)
+            let other =
+                a.e.val("crossAx")
+                    .and_then(|id| axes.iter().find(|x| x.id == id));
+            let back = other.is_some_and(Axis::backwards);
+            let far = match a.e.val("tickLblPos") {
+                Some("high") => !back,
+                Some("low") => back,
+                _ => (a.e.val("crosses") == Some("max")) != back,
+            };
+            // 轴线在图中间时，字也在图里，外面不用留地方。
+            let inside = match other.and_then(|o| o.scale.as_ref()) {
+                Some(s) if !matches!(a.e.val("tickLblPos"), Some("high" | "low")) => {
+                    let k = s.at(a.crossing(s));
+                    if far { 1.0 - k } else { k }
+                }
+                _ => 0.0,
+            };
+            (far, inside.clamp(0.0, 1.0))
         })
         .collect();
-    for (a, cross) in axes.iter_mut().zip(crossed) {
+    for (a, (far, inside)) in axes.iter_mut().zip(crossed) {
         let upright = matches!(a.pos.as_str(), "l" | "r");
         // 横着的条形图，类别轴在左边。
         let upright = if scatter {
@@ -1748,7 +2580,6 @@ fn axes_and_plots(
         } else {
             a.scale.is_some()
         };
-        let far = cross.as_deref() == Some("max");
         a.pos = match (upright, far) {
             (true, false) => "l",
             (true, true) => "r",
@@ -1765,7 +2596,7 @@ fn axes_and_plots(
                     Some(s) => s
                         .ticks()
                         .iter()
-                        .map(|t| width(&format::show(*t, &a.code, false).text, a.font.size))
+                        .map(|t| width(&a.show(*t), a.font.size))
                         .fold(0.0, f64::max),
                     None => cats
                         .iter()
@@ -1774,8 +2605,16 @@ fn axes_and_plots(
                         .min(room.w * 0.35),
                 };
                 widest + 7.0
+            } else if let (Some(d), None) = (&a.dates, &a.scale) {
+                let widest = width(&a.show(d.first), a.font.size);
+                let per = room.w * 0.86 / a.slots.n as f64;
+                if widest + 4.0 > per && a.font.turn.is_none_or(|t| t.abs() > 1.0) {
+                    widest + 10.0
+                } else {
+                    a.font.size * 1.5 + 5.0
+                }
             } else {
-                let per = room.w * 0.86 / cats.len().max(1) as f64;
+                let per = room.w * 0.86 / a.slots.n.max(1) as f64;
                 let widest = cats
                     .iter()
                     .map(|t| width(t, a.font.size))
@@ -1794,12 +2633,34 @@ fn axes_and_plots(
                     a.font.size * 1.5 + 5.0
                 }
             };
+            let len = if upright { room.w } else { room.h };
+            a.size = (a.size - inside * len * 0.85).max(3.0);
+        }
+        if let (Some(t), None, false) = (&sheet, &a.scale, upright) {
+            let rows = plots.iter().map(|p| p.series.len()).sum::<usize>();
+            a.size = t.row * (rows as f64 + 0.95) + 2.0;
+        }
+        if !a.unit.1.is_empty() {
+            a.size += a.font.size * 1.6;
         }
         if a.e.kid("title").is_some() {
-            a.size += c
-                .font(a.e.kid("title").and_then(|t| t.down("tx/rich")), 10.0, true)
-                .size
-                * 1.6;
+            let e = a.e.kid("title");
+            let ty = c.font(
+                e.and_then(|t| t.down("tx/rich").or(t.kid("txPr"))),
+                10.0,
+                true,
+            );
+            let text = e.and_then(|t| t.kid("tx")).map(rich).unwrap_or_default();
+            // 竖着的轴也可以把标题横着写。
+            let level = upright && ty.turn == Some(0.0);
+            a.size += if level {
+                text.split('\n')
+                    .map(|l| width(l, ty.size))
+                    .fold(0.0, f64::max)
+                    + 8.0
+            } else {
+                ty.size * (0.4 + 1.2 * text.split('\n').count() as f64)
+            };
         }
     }
     let side = |p: &str| {
@@ -1812,7 +2673,13 @@ fn axes_and_plots(
         Some((a, true)) => a,
         other => {
             let o = other.map_or(room, |l| l.0);
-            let (l, r, t, b) = (side("l"), side("r").max(6.0), side("t").max(5.0), side("b"));
+            let left = sheet.as_ref().map_or(0.0, |s| s.left);
+            let (l, r, t, b) = (
+                side("l").max(left),
+                side("r").max(6.0),
+                side("t").max(5.0),
+                side("b"),
+            );
             Area {
                 x: o.x + l,
                 y: o.y + t,
@@ -1822,7 +2689,14 @@ fn axes_and_plots(
         }
     };
     // 排好版，轴多长就定了，按真的长度再算一遍刻度。
-    rescale(&mut axes, inner.w, inner.h);
+    // 字竖起来、下面带数据表时，Excel 是按字还横着的高度选的刻度。
+    let more = match laid {
+        Some((_, true)) => 0.0,
+        _ if c.loose || scatter || flat => 0.0,
+        _ if side("b") > under => side("b") - under + 5.0,
+        _ => 0.0,
+    };
+    rescale(&mut axes, inner.w, inner.h + more);
     let props = area.kid("spPr").cloned();
     // 33 号以后的样式，绘图区有一层底色。
     let tint = match (c.style, &props) {
@@ -1860,10 +2734,17 @@ fn axes_and_plots(
                 .map(|t| s.at(*t))
                 .collect(),
             Some(s) => s.ticks().iter().map(|t| s.at(*t)).collect(),
-            None => (0..=cats.len())
-                .map(|i| (i as f64 + if minor { 0.5 } else { 0.0 }) / cats.len().max(1) as f64)
-                .filter(|k| *k <= 1.0)
-                .collect(),
+            None => {
+                let n = a.slots.n.max(1);
+                let step = a.e.val_num("tickMarkSkip").unwrap_or(1.0).max(1.0) as usize;
+                let step = step.max(n / 400);
+                let half = if minor { 0.5 } else { 0.0 };
+                (0..=n)
+                    .step_by(step)
+                    .map(|i| (i as f64 + half) / n as f64)
+                    .filter(|k| *k <= 1.0)
+                    .collect()
+            }
         };
         for k in at {
             if upright {
@@ -1903,45 +2784,179 @@ fn axes_and_plots(
             continue;
         }
         let fallback = scale(None, 0.0, 1.0, Room::Up(inner.h, 10.0), true);
-        let s = of(p, true)
-            .and_then(|a| a.scale.clone())
-            .unwrap_or(fallback);
+        let value = of(p, true);
+        c.unit = value.map_or(1.0, |a| a.unit.0);
+        let s = value.and_then(|a| a.scale.clone()).unwrap_or(fallback);
         let cat = of(p, false);
-        let backwards = cat.is_some_and(|a| {
-            a.e.down("scaling/orientation").and_then(|o| o.at("val")) == Some("maxMin")
-        });
-        let between = of(p, true).and_then(|a| a.e.val("crossBetween")) != Some("midCat")
-            || matches!(p.kind, Kind::Bar { .. });
-        let across = |i: f64| {
-            let n = cats.len().max(count) as f64;
-            let k = if between {
-                (i + 0.5) / n
-            } else {
-                i / (n - 1.0).max(1.0)
-            };
-            if backwards { 1.0 - k } else { k }
+        // 柱子和面积从类别轴的位置长起；LibreOffice 总从零长起。
+        let base = match cat {
+            Some(a) if !c.loose => a.crossing(&s),
+            _ => 0f64.clamp(s.lo, s.hi),
         };
+        let slots = cat.map_or_else(
+            || Slots {
+                n: count,
+                between: true,
+                ..Slots::default()
+            },
+            |a| a.slots.clone(),
+        );
+        let ground = Ground {
+            a: inner,
+            s: &s,
+            slots: &slots,
+            base,
+            dates: cat.and_then(|a| a.dates.as_ref()),
+        };
+        let threads = p.e.kid("hiLowLines").is_some() || p.e.kid("upDownBars").is_some();
         match p.kind {
-            Kind::Bar { flat } => bars(
-                c,
-                p,
-                inner,
-                &s,
-                cats.len().max(count),
-                flat,
-                backwards,
-                &mut labels,
-            ),
-            Kind::Area => areas(c, p, inner, &s, count, &across),
-            Kind::Stock => stock(c, p, inner, &s, count, &across),
-            _ => lines(c, p, inner, &s, count, &across, &mut labels),
+            Kind::Bar { flat } => bars(c, p, &ground, flat, &mut labels),
+            Kind::Area => areas(c, p, &ground),
+            Kind::Stock if !threads => stock(c, p, &ground),
+            Kind::Boxes => extra::boxes(c, p, &ground),
+            _ => lines(c, p, &ground, &mut labels),
+        }
+    }
+    c.unit = 1.0;
+    for a in &axes {
+        let table = sheet
+            .as_ref()
+            .filter(|_| a.scale.is_none() && matches!(a.pos.as_str(), "b" | "t"));
+        draw_axis(c, a, &axes, inner, &cats, &gray, table.is_some());
+        if let Some(t) = table {
+            data_table(c, t, plots, inner, a, &cats);
         }
     }
     for (x, y, anchor, ty, t) in labels {
         c.lines(x, y, anchor, &ty, &t);
     }
-    for a in &axes {
-        draw_axis(c, a, &axes, inner, &cats, &gray);
+}
+
+/// 画一组数据时脚下的地：范围、刻度、格子、从哪里长起。
+struct Ground<'a> {
+    a: Area,
+    s: &'a Scale,
+    slots: &'a Slots,
+    base: f64,
+    dates: Option<&'a Dates>,
+}
+
+impl Ground<'_> {
+    fn x(&self, i: usize) -> f64 {
+        self.a.x + self.a.w * self.slots.point(i)
+    }
+
+    fn y(&self, v: f64) -> f64 {
+        self.a.y + self.a.h * (1.0 - self.s.at(v))
+    }
+
+    /// 同 `y`，出了坐标范围的照样算在外面。
+    fn far(&self, v: f64) -> f64 {
+        self.a.y + self.a.h * (1.0 - self.s.far(v))
+    }
+
+    /// 第 `i` 个点画不画。
+    fn holds(&self, i: usize, v: f64) -> bool {
+        self.s.holds(v) && (-1e-9..=1.0 + 1e-9).contains(&self.slots.point(i))
+    }
+
+    /// 趋势线的横坐标落在哪一格。
+    fn slot(&self, x: f64) -> f64 {
+        match self.dates {
+            Some(d) if d.unit == 0 => x - d.first,
+            _ => x - 1.0,
+        }
+    }
+}
+
+/// 图下面的数据表。
+struct Sheet<'a> {
+    e: &'a El,
+    row: f64,
+    ty: Type,
+    keys: bool,
+    left: f64,
+}
+
+fn data_table(
+    c: &mut Canvas<'_, '_>,
+    t: &Sheet<'_>,
+    plots: &[Plot],
+    inner: Area,
+    a: &Axis<'_>,
+    cats: &[String],
+) {
+    let gray = Line::plain(Color::hex("868686").unwrap_or(Color::BLACK), 0.75);
+    let line = c.stroke(t.e.kid("spPr"), Some(gray));
+    let on = |n: &str| t.e.on(n) == Some(true);
+    let list: Vec<(&Plot, &Series)> = plots
+        .iter()
+        .flat_map(|p| p.series.iter().map(move |s| (p, s)))
+        .collect();
+    let n = a.slots.n.max(1);
+    let (top, head) = (inner.y + inner.h, t.row * 0.95);
+    let y = |i: usize| top + head + t.row * i as f64;
+    let (left, right) = (inner.x - t.left, inner.x + inner.w);
+    let bottom = y(list.len());
+    if let Some(l) = &line {
+        for i in 0..=list.len() {
+            let edge = i == 0 || i == list.len();
+            if (edge && on("showOutline")) || (!edge && on("showHorzBorder")) {
+                c.line((left, y(i)), (right, y(i)), l);
+            }
+        }
+        for i in 0..=n {
+            let edge = i == 0 || i == n;
+            if (edge && on("showOutline")) || (!edge && on("showVertBorder")) {
+                let x = inner.x + inner.w * i as f64 / n as f64;
+                c.line((x, top), (x, bottom), l);
+            }
+        }
+        if on("showOutline") {
+            c.line((left, y(0)), (left, bottom), l);
+        }
+    }
+    let per = inner.w / n as f64;
+    let small = |s: &str, ty: &Type| {
+        let k = ((per - 3.0) / width(s, ty.size).max(1.0)).clamp(0.5, 1.0);
+        Type {
+            size: ty.size * k,
+            ..ty.clone()
+        }
+    };
+    for (i, name) in cats.iter().enumerate() {
+        let x = inner.x + inner.w * a.slots.point(i);
+        let ty = small(name, &t.ty);
+        c.text(x, top + head / 2.0 + ty.size * 0.35, "middle", &ty, name);
+    }
+    for (k, (p, s)) in list.iter().enumerate() {
+        let mid = y(k) + t.row / 2.0;
+        let mut x = left + 4.0;
+        if t.keys {
+            let r = t.ty.size * 0.5;
+            let fill = if matches!(p.kind, Kind::Line | Kind::Stock) {
+                let l = series_line(c, s, p);
+                l.map_or(Fill::None, |l| Fill::Solid(l.color))
+            } else {
+                c.fill(s, None, false)
+            };
+            let key = Area {
+                x,
+                y: mid - r / 2.0,
+                w: r,
+                h: r,
+            };
+            c.rect(key, &fill, None);
+            x += r + 4.0;
+        }
+        c.text(x, mid + t.ty.size * 0.35, "start", &t.ty, &s.name);
+        for (i, v) in s.values.iter().enumerate() {
+            let Some(v) = v else { continue };
+            let text = format::show(*v, &s.code, false).text;
+            let ty = small(&text, &t.ty);
+            let x = inner.x + inner.w * a.slots.point(i);
+            c.text(x, mid + ty.size * 0.35, "middle", &ty, &text);
+        }
     }
 }
 
@@ -1952,6 +2967,7 @@ fn draw_axis(
     inner: Area,
     cats: &[String],
     gray: &Line,
+    table: bool,
 ) {
     if a.e.on("delete") == Some(true) {
         return;
@@ -1962,18 +2978,24 @@ fn draw_axis(
     let other =
         a.e.val("crossAx")
             .and_then(|id| axes.iter().find(|x| x.id == id));
-    let cross = other.and_then(|o| o.scale.as_ref()).map(|s| {
-        match (a.e.val("crosses"), a.e.val_num("crossesAt")) {
-            (_, Some(v)) => s.at(v.clamp(s.lo, s.hi)),
-            (Some("max"), _) => s.at(s.hi),
-            (Some("min"), _) => s.at(s.lo),
-            _ => s.at(0f64.clamp(s.lo, s.hi)),
-        }
-    });
-    let edge = match a.pos.as_str() {
-        "r" | "t" => 1.0,
-        _ => 0.0,
-    };
+    let cross = other
+        .and_then(|o| o.scale.as_ref())
+        .map(|s| s.at(a.crossing(s)))
+        .or_else(|| {
+            // 和类别轴交叉：在头上还是在尾上。
+            let o = other?;
+            let max = a.e.val("crosses") == Some("max");
+            let slot = a.e.val_num("crossesAt").filter(|v| *v > 1.0);
+            Some(match slot {
+                Some(v) => {
+                    let k = ((v - 1.0) / o.slots.n.max(1) as f64).min(1.0);
+                    if o.backwards() { 1.0 - k } else { k }
+                }
+                None => f64::from(u8::from(max != o.backwards())),
+            })
+        });
+    let far = matches!(a.pos.as_str(), "r" | "t");
+    let edge = if far { 1.0 } else { 0.0 };
     let k = cross.unwrap_or(edge);
     let (from, to) = if upright {
         let x = inner.x + inner.w * k;
@@ -1985,57 +3007,56 @@ fn draw_axis(
     if let Some(l) = &line {
         c.line(from, to, l);
     }
+    if table {
+        return;
+    }
     let place = a.e.val("tickLblPos").unwrap_or("nextTo");
     // 字的位置：挨着轴线，或者贴着图的边。
-    let k = match place {
-        "low" => 0.0,
-        "high" => 1.0,
-        _ => k,
-    };
-    let far = if place == "high" {
-        true
-    } else if place == "low" {
-        false
+    let k = if matches!(place, "low" | "high") {
+        edge
     } else {
-        edge > 0.5
+        k
     };
     let ty = &a.font;
-    let ticks: Vec<(f64, String)> = match &a.scale {
-        Some(s) => s
-            .ticks()
-            .iter()
-            .map(|t| (s.at(*t), format::show(*t, &a.code, false).text))
-            .collect(),
-        None => {
-            let n = cats.len().max(1) as f64;
-            let backwards =
-                a.e.down("scaling/orientation").and_then(|o| o.at("val")) == Some("maxMin");
-            let between = axes
-                .iter()
-                .filter(|x| x.scale.is_some())
-                .all(|x| x.e.val("crossBetween") != Some("midCat"));
-            let k = |i: usize| {
-                if between {
-                    (i as f64 + 0.5) / n
-                } else {
-                    i as f64 / (n - 1.0).max(1.0)
-                }
+    let per = inner.w / a.slots.n.max(1) as f64;
+    // 日期太挤就竖过来。
+    let mut upright_text = false;
+    let ticks: Vec<(f64, String)> = match (&a.scale, &a.dates) {
+        (Some(s), _) => s.ticks().iter().map(|t| (s.at(*t), a.show(*t))).collect(),
+        (None, Some(d)) => {
+            let wide = width(&a.show(d.first), ty.size) + 4.0;
+            let need = if upright {
+                ty.size * 1.15 / (inner.h / a.slots.n.max(1) as f64)
+            } else if wide <= per || ty.turn.is_some_and(|t| t.abs() < 1.0) {
+                wide / per
+            } else {
+                upright_text = true;
+                ty.size * 1.15 / per
             };
-            cats.iter()
-                .enumerate()
-                .map(|(i, t)| (if backwards { 1.0 - k(i) } else { k(i) }, t.clone()))
+            d.ticks(a.e, need.max(1.0))
+                .into_iter()
+                .map(|(slot, v)| (a.slots.place(slot), a.show(v)))
                 .collect()
         }
+        _ => cats
+            .iter()
+            .enumerate()
+            .map(|(i, t)| (a.slots.point(i), t.clone()))
+            .collect(),
     };
     let marks = a.e.val("majorTickMark").unwrap_or("cross");
     if let Some(l) = line.as_ref().filter(|_| marks != "none") {
-        let n = cats.len().max(1);
+        let n = a.slots.n.max(1);
         let at: Vec<f64> = if a.scale.is_some() {
             ticks.iter().map(|t| t.0).collect()
-        } else if n <= 60 {
-            (0..=n).map(|i| i as f64 / n as f64).collect()
         } else {
-            Vec::new()
+            let step = a.e.val_num("tickMarkSkip").unwrap_or(1.0).max(1.0) as usize;
+            let ends = (0..=n).step_by(step);
+            if n / step <= 60 {
+                ends.map(|i| i as f64 / n as f64).collect()
+            } else {
+                Vec::new()
+            }
         };
         let small = a.e.val("minorTickMark").unwrap_or("none");
         let fine: Vec<f64> = match &a.scale {
@@ -2065,6 +3086,10 @@ fn draw_axis(
         }
     }
     let mut taken = 0.0;
+    let skip =
+        a.e.val_num("tickLblSkip")
+            .filter(|_| a.scale.is_none() && a.dates.is_none())
+            .map(|s| s.max(1.0) as usize);
     if place != "none" {
         if upright {
             let x = inner.x + inner.w * k + if far { 5.0 } else { -5.0 };
@@ -2072,10 +3097,12 @@ fn draw_axis(
             let every = ((ty.size * 1.1) / (inner.h / ticks.len().max(1) as f64))
                 .ceil()
                 .max(1.0) as usize;
-            for (t, s) in ticks
-                .iter()
-                .step_by(if a.scale.is_some() { 1 } else { every })
-            {
+            let every = if a.scale.is_some() || a.dates.is_some() {
+                1
+            } else {
+                skip.unwrap_or(every)
+            };
+            for (t, s) in ticks.iter().step_by(every) {
                 taken = width(s, ty.size).max(taken);
                 c.text(
                     x,
@@ -2092,45 +3119,50 @@ fn draw_axis(
                 .iter()
                 .map(|t| width(&t.1, ty.size))
                 .fold(0.0, f64::max);
-            let turn = ty.turn.filter(|t| t.abs() > 1.0);
-            let slanted = a.scale.is_none()
-                && ticks.len() > 1
-                && (turn.is_some() || (widest > per * 2.2 && ticks.len() <= 60));
+            let turn = if upright_text {
+                Some(-90.0)
+            } else {
+                ty.turn.filter(|t| t.abs() > 1.0)
+            };
+            let crowded = widest > per * skip.unwrap_or(1) as f64 * 2.2 && ticks.len() <= 60;
+            let slanted = ticks.len() > 1
+                && (turn.is_some() || (crowded && a.dates.is_none() && a.scale.is_none()));
             let y = if far { y - 6.0 } else { y + ty.size + 4.0 };
             if slanted {
                 let deg = turn.unwrap_or(-45.0);
-                for (t, s) in &ticks {
+                let (dx, dy, anchor) = match (far, deg < 0.0) {
+                    (false, true) => (0.0, -ty.size * 0.3, "end"),
+                    (false, false) => (0.0, -ty.size * 0.3, "start"),
+                    (true, true) => (0.0, 0.0, "start"),
+                    (true, false) => (0.0, 0.0, "end"),
+                };
+                for (t, s) in ticks.iter().step_by(skip.unwrap_or(1)) {
                     let x = inner.x + inner.w * t;
                     let _ = write!(
                         c.out,
                         r#"<g transform="translate({} {}) rotate({})">"#,
-                        r2(x),
-                        r2(y - ty.size * 0.3),
+                        r2(x + dx),
+                        r2(y + dy),
                         r2(deg)
                     );
-                    c.text(
-                        0.0,
-                        ty.size * 0.35,
-                        if deg < 0.0 { "end" } else { "start" },
-                        ty,
-                        s,
-                    );
+                    c.text(0.0, ty.size * 0.35, anchor, ty, s);
                     c.out.push_str("</g>");
                 }
-                taken = widest * 0.75;
+                taken = widest * if upright_text { 1.0 } else { 0.75 };
             } else {
                 // 一格写不下就折行，还写不下就隔着写。
-                let every = if widest > per * 2.2 {
+                let every = skip.unwrap_or(if widest > per * 2.2 {
                     ((widest + 4.0) / per).ceil().max(1.0) as usize
                 } else {
                     1
-                };
+                });
                 for (t, s) in ticks.iter().step_by(every) {
                     let v = wrap(s, per * every as f64 - 2.0, ty.size);
+                    let up = if far { v.len() as f64 - 1.0 } else { 0.0 };
                     for (i, l) in v.iter().enumerate() {
                         c.text(
                             inner.x + inner.w * t,
-                            y + i as f64 * ty.size * 1.15,
+                            y + (i as f64 - up) * ty.size * 1.15,
                             "middle",
                             ty,
                             l,
@@ -2163,6 +3195,33 @@ fn draw_axis(
             taken += a.outer.len() as f64 * ty.size * 1.45;
         }
     }
+    // 单位写在轴的顶上，挨着数字。
+    if !a.unit.1.is_empty() {
+        let own = a.e.down("dispUnits/dispUnitsLbl").cloned();
+        let holder = own
+            .as_ref()
+            .and_then(|l| l.kid("txPr").or_else(|| l.down("tx/rich")));
+        let ut = c.font(holder, 10.0, false);
+        let long = width(&a.unit.1, ut.size);
+        if upright {
+            let turned = ut.turn.is_none_or(|t| t.abs() > 45.0);
+            let x = inner.x + inner.w * k + (taken + 6.0 + ut.size) * if far { 1.0 } else { -1.0 };
+            let y = inner.y + long / 2.0 + 2.0;
+            let _ = write!(
+                c.out,
+                r#"<g transform="translate({} {}) rotate({})">"#,
+                r2(x),
+                r2(y),
+                if turned { -90 } else { 0 }
+            );
+            c.text(0.0, ut.size * 0.35, "middle", &ut, &a.unit.1);
+            c.out.push_str("</g>");
+        } else {
+            let y = inner.y + inner.h + taken + ut.size + 5.0;
+            c.text(inner.x + inner.w, y, "end", &ut, &a.unit.1);
+        }
+        taken += ut.size * 1.4;
+    }
     let Some(title) = a.e.kid("title") else {
         return;
     };
@@ -2172,11 +3231,34 @@ fn draw_axis(
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| "坐标轴标题".into());
     let tt = c.font(title.down("tx/rich").or(title.kid("txPr")), 10.0, true);
+    let rows = text.split('\n').count() as f64;
+    let wide = text
+        .split('\n')
+        .map(|l| width(l, tt.size))
+        .fold(0.0, f64::max);
+    // 自己拖过位置的，写的是左上角在哪里。
+    let placed = dragged(Some(title), c.size.0, c.size.1);
     if upright {
-        let x = if far {
-            inner.x + inner.w + taken + 10.0 + tt.size
+        let level = tt.turn == Some(0.0);
+        // 几行字的正中。
+        let half = if level {
+            wide / 2.0
         } else {
-            inner.x - taken - 10.0 - tt.size * 0.4
+            rows * tt.size * 0.6
+        };
+        let x = if far {
+            inner.x + inner.w + taken + 10.0 + half
+        } else {
+            inner.x - taken - 10.0 - half
+        };
+        let y = inner.y + inner.h / 2.0;
+        let (x, y) = match placed {
+            None => (x, y),
+            Some(Err(by)) => (x + by.0, y + by.1),
+            Some(Ok(p)) => {
+                let tall = if level { rows * tt.size * 1.2 } else { wide };
+                (p.0 + half + 2.0, p.1 + tall / 2.0 + 2.0)
+            }
         };
         let stacked = title
             .down("tx/rich/bodyPr")
@@ -2185,29 +3267,35 @@ fn draw_axis(
         if stacked {
             let n = text.chars().count() as f64;
             for (i, ch) in text.chars().enumerate() {
-                let y = inner.y
-                    + inner.h / 2.0
-                    + (i as f64 - (n - 1.0) / 2.0) * tt.size * 1.15
-                    + tt.size * 0.35;
+                let y = y + (i as f64 - (n - 1.0) / 2.0) * tt.size * 1.15 + tt.size * 0.35;
                 c.text(x, y, "middle", &tt, &ch.to_string());
             }
         } else {
+            let turn = tt.turn.unwrap_or(-90.0);
             let _ = write!(
                 c.out,
-                r#"<g transform="translate({} {}) rotate(-90)">"#,
+                r#"<g transform="translate({} {}) rotate({})">"#,
                 r2(x),
-                r2(inner.y + inner.h / 2.0)
+                r2(y),
+                r2(turn)
             );
-            c.text(0.0, 0.0, "middle", &tt, &text);
+            c.lines(0.0, 0.0, "middle", &tt, &text);
             c.out.push_str("</g>");
         }
     } else {
+        let half = rows * tt.size * 0.6;
         let y = if far {
-            inner.y - taken - 8.0
+            inner.y - taken - 8.0 - half
         } else {
-            inner.y + inner.h + taken + tt.size + 9.0
+            inner.y + inner.h + taken + tt.size * 0.05 + 9.0 + half
         };
-        c.text(inner.x + inner.w / 2.0, y, "middle", &tt, &text);
+        let x = inner.x + inner.w / 2.0;
+        let (x, y) = match placed {
+            None => (x, y),
+            Some(Err(by)) => (x + by.0, y + by.1),
+            Some(Ok(p)) => (p.0 + wide / 2.0 + 2.0, p.1 + half + 2.0),
+        };
+        c.lines(x, y, "middle", &tt, &text);
     }
 }
 
@@ -2249,17 +3337,11 @@ fn sums(p: &Plot, i: usize) -> (f64, f64) {
 
 type Labels = Vec<(f64, f64, &'static str, Type, String)>;
 
-#[allow(clippy::too_many_arguments)]
-fn bars(
-    c: &mut Canvas<'_, '_>,
-    p: &Plot,
-    a: Area,
-    s: &Scale,
-    n: usize,
-    flat: bool,
-    backwards: bool,
-    labels: &mut Labels,
-) {
+fn bars(c: &mut Canvas<'_, '_>, p: &Plot, g: &Ground<'_>, flat: bool, labels: &mut Labels) {
+    let (a, s) = (g.a, g.s);
+    let n = g.slots.n.max(1);
+    let backwards = g.slots.backwards;
+    let count = p.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
     let m = p.series.len().max(1) as f64;
     let gap = p.e.val_num("gapWidth").unwrap_or(150.0) / 100.0;
     let overlap =
@@ -2274,8 +3356,28 @@ fn bars(
         m - (m - 1.0) * overlap
     };
     let thick = slot / (units + gap);
-    let zero = s.at(0f64.clamp(s.lo, s.hi));
-    for i in 0..n {
+    let zero = s.at(g.base);
+    // 第几个系列的第几根条，从格子的边上数起多远。
+    let offset = |k: usize, i: usize| {
+        let off = if p.stack > 0 {
+            0.0
+        } else {
+            k as f64 * thick * (1.0 - overlap)
+        };
+        let i = g.slots.slot(i);
+        if backwards {
+            slot - gap * thick / 2.0 - thick - off + (n as f64 - 1.0 - i) * slot
+        } else {
+            gap * thick / 2.0 + off + i * slot
+        }
+    };
+    // 每个系列每根条的外端，误差线和系列线要用。
+    let mut tops = vec![vec![None; count]; p.series.len()];
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "先按类别再按系列，两层都要用到序号"
+    )]
+    for i in 0..count {
         let (up, down) = sums(p, i);
         let total = (up - down).max(1e-300);
         let (mut pos, mut neg) = (0.0, 0.0);
@@ -2288,25 +3390,16 @@ fn bars(
                 let b = if v >= 0.0 { &mut pos } else { &mut neg };
                 let f = *b;
                 *b += v;
-                (s.at(f), s.at(*b))
+                tops[k][i] = Some(*b);
+                (if f == 0.0 { zero } else { s.at(f) }, s.at(*b))
+            } else if let Some(f) = ser.from.get(i).copied().flatten() {
+                tops[k][i] = Some(f + v);
+                (s.at(f), s.at(f + v))
             } else {
+                tops[k][i] = Some(v);
                 (zero, s.at(v))
             };
-            let off = if p.stack > 0 {
-                0.0
-            } else {
-                k as f64 * thick * (1.0 - overlap)
-            };
-            let along = if backwards {
-                (n - 1 - i) as f64
-            } else {
-                i as f64
-            } * slot;
-            let off = if backwards {
-                slot - gap * thick / 2.0 - thick - off
-            } else {
-                gap * thick / 2.0 + off
-            } + along;
+            let off = offset(k, i);
             let r = if flat {
                 let (x0, x1) = (a.x + a.w * from.min(to), a.x + a.w * from.max(to));
                 Area {
@@ -2328,11 +3421,19 @@ fn bars(
                 }
             };
             let mut fill = c.fill(ser, Some(i), c.vary);
+            let mut edge = None;
             if v < 0.0
                 && ser.e.on("invertIfNegative") == Some(true)
                 && matches!(fill, Fill::Solid(_))
             {
-                fill = Fill::Solid(Color::WHITE);
+                // 负的反过来：另写了颜色的用那个，没写的是白底黑边。
+                let own = ser
+                    .e
+                    .kid("extLst")
+                    .and_then(|x| x.find("invertSolidFillFmt")?.kid("spPr"))
+                    .and_then(|p| c.look.fill(p, c.kit));
+                edge = own.is_none().then(|| Line::plain(Color::BLACK, 0.75));
+                fill = own.unwrap_or(Fill::Solid(Color::WHITE));
             }
             let props = ser
                 .e
@@ -2341,8 +3442,13 @@ fn bars(
                 .and_then(|d| d.kid("spPr"))
                 .or_else(|| ser.e.kid("spPr"))
                 .cloned();
-            let line = c.stroke(props.as_ref(), None);
+            let rim = || Some(Line::plain(Color::WHITE, 0.25));
+            let rim = p.e.kid("rim").and_then(|_| rim());
+            let line = c.stroke(props.as_ref(), rim).or(edge);
             c.rect(r, &fill, line.as_ref());
+            if !tops[k][i].is_some_and(|v| s.holds(v)) {
+                continue;
+            }
             if let Some((t, ty, at)) = c.point_label(&p.e, ser, i, None) {
                 let at = if at.is_empty() {
                     if p.stack > 0 { "ctr" } else { "outEnd" }
@@ -2350,33 +3456,23 @@ fn bars(
                     at.as_str()
                 };
                 let up = v >= 0.0;
+                // 字块的一半高，连同离柱子的空。
+                let half = ty.size * (0.2 + 0.6 * t.split('\n').count() as f64);
                 let q: (f64, f64, &'static str) = match (flat, at) {
                     (_, "ctr") => (r.x + r.w / 2.0, r.y + r.h / 2.0, "middle"),
                     (false, "inEnd") => (
                         r.x + r.w / 2.0,
-                        if up {
-                            r.y + ty.size * 0.8
-                        } else {
-                            r.y + r.h - ty.size * 0.8
-                        },
+                        if up { r.y + half } else { r.y + r.h - half },
                         "middle",
                     ),
                     (false, "inBase") => (
                         r.x + r.w / 2.0,
-                        if up {
-                            r.y + r.h - ty.size * 0.8
-                        } else {
-                            r.y + ty.size * 0.8
-                        },
+                        if up { r.y + r.h - half } else { r.y + half },
                         "middle",
                     ),
                     (false, _) => (
                         r.x + r.w / 2.0,
-                        if up {
-                            r.y - ty.size * 0.8
-                        } else {
-                            r.y + r.h + ty.size * 0.8
-                        },
+                        if up { r.y - half } else { r.y + r.h + half },
                         "middle",
                     ),
                     (true, "inEnd") => (
@@ -2397,6 +3493,71 @@ fn bars(
                 };
                 labels.push((q.0, q.1, q.2, ty, t));
             }
+        }
+    }
+    // 从格子的位置和值到图上的点。
+    let spot = |along: f64, v: f64| {
+        if flat {
+            (a.x + a.w * s.at(v), a.y + a.h - along)
+        } else {
+            (a.x + along, g.y(v))
+        }
+    };
+    if p.stack > 0
+        && let Some(e) = p.e.kid("serLines")
+        && let Some(l) = c.stroke(e.kid("spPr"), Some(Line::plain(Color::BLACK, 0.75)))
+    {
+        for (k, tops) in tops.iter().enumerate() {
+            for i in 1..count {
+                if let (Some(a), Some(b)) = (tops[i - 1], tops[i]) {
+                    let (from, to) = (offset(k, i - 1), offset(k, i));
+                    let (from, to) = if from < to {
+                        (from + thick, to)
+                    } else {
+                        (from, to + thick)
+                    };
+                    c.line(spot(from, a), spot(to, b), &l);
+                }
+            }
+        }
+    }
+    // 瀑布图：一根的顶连到下一根的底。
+    if let Some(l) =
+        p.e.kid("connect")
+            .and_then(|e| c.stroke(e.kid("spPr"), None))
+    {
+        for i in 1..count {
+            if let Some(v) = tops.first().and_then(|t| t[i - 1]) {
+                let (from, to) = (offset(0, i - 1) + thick, offset(0, i));
+                c.line(spot(from, v), spot(to, v), &l);
+            }
+        }
+    }
+    for (k, ser) in p.series.iter().enumerate() {
+        fit::bars(c, ser, false, &ser.values, &tops[k], &|i, v| {
+            spot(offset(k, i) + thick / 2.0, v)
+        });
+        if p.stack == 0 {
+            let pts = trend_points(ser, false, g.dates);
+            let middle = offset(k, 0) - if backwards { (n - 1) as f64 } else { 0.0 } * slot;
+            let middle = middle + thick / 2.0;
+            fit::trends(
+                c,
+                ser,
+                &pts,
+                &|x, v| {
+                    let i = g.slot(x);
+                    let i = if backwards { (n - 1) as f64 - i } else { i };
+                    let along = middle + i * slot;
+                    if flat {
+                        (a.x + a.w * s.far(v), a.y + a.h - along)
+                    } else {
+                        (a.x + along, g.far(v))
+                    }
+                },
+                a,
+                labels,
+            );
         }
     }
 }
@@ -2440,15 +3601,8 @@ fn runs(v: impl Iterator<Item = Option<(f64, f64)>>) -> Vec<Vec<(f64, f64)>> {
     out
 }
 
-fn lines(
-    c: &mut Canvas<'_, '_>,
-    p: &Plot,
-    a: Area,
-    s: &Scale,
-    n: usize,
-    across: &dyn Fn(f64) -> f64,
-    labels: &mut Labels,
-) {
+fn lines(c: &mut Canvas<'_, '_>, p: &Plot, g: &Ground<'_>, labels: &mut Labels) {
+    let n = p.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
     let mut base = vec![0.0; n];
     let totals: Vec<f64> = (0..n)
         .map(|i| {
@@ -2457,30 +3611,72 @@ fn lines(
         })
         .collect();
     let marked = p.e.on("marker").unwrap_or(false);
-    for ser in &p.series {
-        let pts: Vec<Option<(f64, f64)>> = (0..n)
-            .map(|i| {
-                let v = ser.values.get(i).copied().flatten()?;
-                let v = match p.stack {
-                    0 => v,
-                    1 => {
-                        base[i] += v;
-                        base[i]
-                    }
-                    _ => {
-                        base[i] += v / totals[i];
-                        base[i]
-                    }
-                };
-                Some((a.x + a.w * across(i as f64), a.y + a.h * (1.0 - s.at(v))))
-            })
+    // 空着的点：断开、当成零、连过去。
+    let blank = c.blank;
+    let tops: Vec<Vec<Option<f64>>> = p
+        .series
+        .iter()
+        .map(|ser| {
+            (0..n)
+                .map(|i| {
+                    let v = ser.values.get(i).copied().flatten();
+                    let v = v.or((blank == Blank::Zero || p.stack > 0).then_some(0.0))?;
+                    Some(match p.stack {
+                        0 => v,
+                        1 => {
+                            base[i] += v;
+                            base[i]
+                        }
+                        _ => {
+                            base[i] += v / totals[i];
+                            base[i]
+                        }
+                    })
+                })
+                .collect()
+        })
+        .collect();
+    let ends = |i: usize| {
+        let v = tops.iter().filter_map(|t| t[i]);
+        v.fold(None, |s: Option<(f64, f64)>, v| {
+            Some(s.map_or((v, v), |(l, h)| (l.min(v), h.max(v))))
+        })
+    };
+    let black = Line::plain(Color::BLACK, 0.75);
+    if let Some(e) = p.e.kid("dropLines")
+        && let Some(l) = c.stroke(e.kid("spPr"), Some(black.clone()))
+    {
+        for i in 0..n {
+            if let Some((_, hi)) = ends(i) {
+                c.line((g.x(i), g.y(hi)), (g.x(i), g.y(g.base)), &l);
+            }
+        }
+    }
+    let mut spots = Vec::new();
+    for (ser, tops) in p.series.iter().zip(&tops) {
+        let pts: Vec<Option<(f64, f64)>> = tops
+            .iter()
+            .enumerate()
+            .map(|(i, v)| Some((g.x(i), g.far((*v)?))))
             .collect();
+        // 日期轴上的点按日子连，不按写的先后。
+        let mut chain = pts.clone();
+        if g.dates.is_some() {
+            chain.sort_by(|a, b| match (a, b) {
+                (Some(a), Some(b)) => a.0.total_cmp(&b.0),
+                _ => std::cmp::Ordering::Equal,
+            });
+        }
         let line = series_line(c, ser, p);
         let color = line
             .as_ref()
             .map_or_else(|| c.accent(ser.index), |l| l.color);
         if let Some(l) = &line {
-            for r in runs(pts.iter().copied()) {
+            let gaps = chain.iter().filter(|p| blank != Blank::Span || p.is_some());
+            let from = c.out.len();
+            let mut over = false;
+            for r in runs(gaps.copied()) {
+                over |= outside(&r, g.a);
                 let _ = write!(
                     c.out,
                     r#"<path d="{}" fill="none"{}/>"#,
@@ -2488,7 +3684,52 @@ fn lines(
                     l.attrs()
                 );
             }
+            if over {
+                c.cut(from, g.a);
+            }
         }
+        let pts: Vec<Option<(f64, f64)>> = pts
+            .into_iter()
+            .enumerate()
+            .map(|(i, q)| q.filter(|_| tops[i].is_some_and(|v| g.holds(i, v))))
+            .collect();
+        spots.push((ser, pts, color));
+    }
+    if let Some(e) = p.e.kid("hiLowLines")
+        && let Some(l) = c.stroke(e.kid("spPr"), Some(black.clone()))
+    {
+        for i in 0..n {
+            if let Some((lo, hi)) = ends(i) {
+                c.line((g.x(i), g.y(lo)), (g.x(i), g.y(hi)), &l);
+            }
+        }
+    }
+    if let (Some(e), [first, .., last]) = (p.e.kid("upDownBars"), &tops[..]) {
+        let gap = e.val_num("gapWidth").unwrap_or(150.0) / 100.0;
+        let wide = g.a.w / g.slots.n.max(1) as f64 / (1.0 + gap);
+        for i in 0..n {
+            let (Some(a), Some(b)) = (first[i], last[i]) else {
+                continue;
+            };
+            let (name, plain) = if b >= a {
+                ("upBars", Color::WHITE)
+            } else {
+                ("downBars", Color::hex("404040").unwrap_or(Color::BLACK))
+            };
+            let props = e.kid(name).and_then(|e| e.kid("spPr")).cloned();
+            let fill = props.as_ref().and_then(|p| c.look.fill(p, c.kit));
+            let line = c.stroke(props.as_ref(), Some(black.clone()));
+            let r = Area {
+                x: g.x(i) - wide / 2.0,
+                y: g.y(a.max(b)),
+                w: wide,
+                h: (g.y(a.min(b)) - g.y(a.max(b))).max(0.5),
+            };
+            c.rect(r, &fill.unwrap_or(Fill::Solid(plain)), line.as_ref());
+        }
+    }
+    for ((ser, pts, color), tops) in spots.into_iter().zip(&tops) {
+        fit::bars(c, ser, false, &ser.values, tops, &|i, v| (g.x(i), g.y(v)));
         for (i, q) in pts.iter().enumerate() {
             let Some(q) = q else { continue };
             c.marker(
@@ -2503,6 +3744,11 @@ fn lines(
                 labels.push(beside(*q, &at, "r", ty, t));
             }
         }
+        if p.stack == 0 {
+            let v = trend_points(ser, false, g.dates);
+            let at = |x, v| (g.a.x + g.a.w * g.slots.place(g.slot(x)), g.far(v));
+            fit::trends(c, ser, &v, &at, g.a, labels);
+        }
     }
 }
 
@@ -2513,23 +3759,19 @@ fn beside(
     ty: Type,
     t: String,
 ) -> (f64, f64, &'static str, Type, String) {
+    let half = ty.size * (0.4 + 0.6 * t.split('\n').count() as f64);
     match if at.is_empty() { default } else { at } {
-        "t" => (q.0, q.1 - ty.size, "middle", ty, t),
-        "b" => (q.0, q.1 + ty.size, "middle", ty, t),
+        "t" => (q.0, q.1 - half, "middle", ty, t),
+        "b" => (q.0, q.1 + half, "middle", ty, t),
         "l" => (q.0 - 6.0, q.1, "end", ty, t),
         "ctr" => (q.0, q.1, "middle", ty, t),
         _ => (q.0 + 6.0, q.1, "start", ty, t),
     }
 }
 
-fn areas(
-    c: &mut Canvas<'_, '_>,
-    p: &Plot,
-    a: Area,
-    s: &Scale,
-    n: usize,
-    across: &dyn Fn(f64) -> f64,
-) {
+fn areas(c: &mut Canvas<'_, '_>, p: &Plot, g: &Ground<'_>) {
+    let (a, s) = (g.a, g.s);
+    let n = p.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
     let mut base = vec![0.0; n];
     let totals: Vec<f64> = (0..n)
         .map(|i| {
@@ -2537,14 +3779,13 @@ fn areas(
             (u - d).max(1e-300)
         })
         .collect();
-    let x = |i: usize| a.x + a.w * across(i as f64);
-    let y = |v: f64| a.y + a.h * (1.0 - s.at(v));
+    let (x, y) = (|i: usize| g.x(i), |v: f64| g.far(v));
     let mut shapes = Vec::new();
     for ser in &p.series {
         let low: Vec<f64> = if p.stack > 0 {
             base.clone()
         } else {
-            vec![0f64.clamp(s.lo, s.hi); n]
+            vec![g.base.clamp(s.lo, s.hi); n]
         };
         let high: Vec<f64> = (0..n)
             .map(|i| {
@@ -2564,12 +3805,13 @@ fn areas(
             .collect();
         let mut pts: Vec<(f64, f64)> = (0..n).map(|i| (x(i), y(high[i]))).collect();
         pts.extend((0..n).rev().map(|i| (x(i), y(low[i]))));
-        shapes.push((path(&pts, false) + "Z", ser));
+        shapes.push((path(&pts, false) + "Z", ser, outside(&pts, a)));
     }
     if c.loose && p.stack == 0 {
         shapes.reverse();
     }
-    for (d, ser) in shapes {
+    for (d, ser, over) in shapes {
+        let from = c.out.len();
         let fill = match c.fill(ser, None, false) {
             Fill::Gradient { stops, .. } => Fill::Solid(stops[0].1),
             f => f,
@@ -2577,6 +3819,23 @@ fn areas(
         let e = ser.e.kid("spPr").cloned();
         let line = c.stroke(e.as_ref(), None);
         c.shape(&d, &fill, line.as_ref(), a);
+        if over {
+            c.cut(from, a);
+        }
+    }
+    let y = |v: f64| g.y(v);
+    if let Some(e) = p.e.kid("dropLines")
+        && let Some(l) = c.stroke(e.kid("spPr"), Some(Line::plain(Color::BLACK, 0.75)))
+    {
+        for i in 0..n {
+            let v = p.series.iter().filter_map(|s| s.values.get(i).copied()?);
+            let top = match p.stack {
+                0 => v.fold(g.base, f64::max),
+                1 => v.sum(),
+                _ => 1.0,
+            };
+            c.line((x(i), y(top)), (x(i), y(g.base)), &l);
+        }
     }
 }
 
@@ -2605,8 +3864,8 @@ fn dots(
                     ser.xs.get(i).copied().flatten()?
                 };
                 Some((
-                    a.x + a.w * sx.at(x),
-                    a.y + a.h * (1.0 - sy.at(ser.values[i]?)),
+                    a.x + a.w * sx.far(x),
+                    a.y + a.h * (1.0 - sy.far(ser.values[i]?)),
                 ))
             })
             .collect();
@@ -2619,7 +3878,10 @@ fn dots(
                 p.e.val("scatterStyle")
                     .is_some_and(|s| s.starts_with("smooth")),
             );
+            let from = c.out.len();
+            let mut over = false;
             for r in runs(pts.iter().copied()) {
+                over |= outside(&r, a);
                 let _ = write!(
                     c.out,
                     r#"<path d="{}" fill="none"{}/>"#,
@@ -2627,9 +3889,14 @@ fn dots(
                     l.attrs()
                 );
             }
+            if over {
+                c.cut(from, a);
+            }
         }
         for (i, q) in pts.iter().enumerate() {
-            let Some(q) = q else { continue };
+            let Some(q) = q.filter(|q| !outside(&[*q], a)) else {
+                continue;
+            };
             if bubble {
                 let size = ser
                     .sizes
@@ -2657,65 +3924,36 @@ fn dots(
                 c.marker(ser, i, q.0, q.1, ser.e.kid("marker").is_none(), color);
             }
             if let Some((t, ty, at)) = c.point_label(&p.e, ser, i, None) {
-                labels.push(beside(*q, &at, "r", ty, t));
+                labels.push(beside(q, &at, "r", ty, t));
             }
         }
-        trend(c, ser, a, sx, sy, color);
-    }
-}
-
-/// 线性趋势线。
-fn trend(c: &mut Canvas<'_, '_>, ser: &Series, a: Area, sx: &Scale, sy: &Scale, color: Color) {
-    let Some(t) = ser
-        .e
-        .kid("trendline")
-        .filter(|t| t.val("trendlineType") == Some("linear"))
-    else {
-        return;
-    };
-    let v: Vec<(f64, f64)> = ser
-        .xs
-        .iter()
-        .zip(&ser.values)
-        .filter_map(|(x, y)| Some(((*x)?, (*y)?)))
-        .collect();
-    let n = v.len() as f64;
-    if n < 2.0 {
-        return;
-    }
-    let (mx, my) = (
-        v.iter().map(|p| p.0).sum::<f64>() / n,
-        v.iter().map(|p| p.1).sum::<f64>() / n,
-    );
-    let k = v.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>()
-        / v.iter()
-            .map(|p| (p.0 - mx).powi(2))
-            .sum::<f64>()
-            .max(1e-300);
-    let (lo, hi) = v
-        .iter()
-        .fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(p.0), h.max(p.0)));
-    let q = |x: f64| {
-        (
-            a.x + a.w * sx.at(x),
-            a.y + a.h * (1.0 - sy.at(my + k * (x - mx))),
-        )
-    };
-    if let Some(l) = c.stroke(t.kid("spPr"), Some(Line::plain(color, 1.5))) {
-        c.line(q(lo), q(hi), &l);
+        if !bubble || ser.e.kid("trendline").is_some() || ser.e.kid("errBars").is_some() {
+            let xs: Vec<Option<f64>> = (0..ser.values.len())
+                .map(|i| {
+                    if ser.xs.is_empty() {
+                        Some(i as f64 + 1.0)
+                    } else {
+                        ser.xs.get(i).copied().flatten()
+                    }
+                })
+                .collect();
+            let to = |x: f64, y: f64| (a.x + a.w * sx.at(x), a.y + a.h * (1.0 - sy.at(y)));
+            let (x, y) = (
+                |i: usize| xs.get(i).copied().flatten().unwrap_or(sx.lo),
+                |i: usize| ser.values.get(i).copied().flatten().unwrap_or(sy.lo),
+            );
+            fit::bars(c, ser, false, &ser.values, &ser.values, &|i, v| to(x(i), v));
+            fit::bars(c, ser, true, &xs, &xs, &|i, v| to(v, y(i)));
+            let to = |x: f64, y: f64| (a.x + a.w * sx.far(x), a.y + a.h * (1.0 - sy.far(y)));
+            fit::trends(c, ser, &trend_points(ser, true, None), &to, a, labels);
+        }
     }
 }
 
 /// 股价图：最高最低连线，开盘收盘方块。
-fn stock(
-    c: &mut Canvas<'_, '_>,
-    p: &Plot,
-    a: Area,
-    s: &Scale,
-    n: usize,
-    across: &dyn Fn(f64) -> f64,
-) {
-    let y = |v: f64| a.y + a.h * (1.0 - s.at(v));
+fn stock(c: &mut Canvas<'_, '_>, p: &Plot, g: &Ground<'_>) {
+    let n = p.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
+    let y = |v: f64| g.y(v);
     let black = Line::plain(Color::BLACK, 0.75);
     let open_close = p.series.len() >= 4;
     for i in 0..n {
@@ -2724,7 +3962,7 @@ fn stock(
             .iter()
             .filter_map(|s| s.values.get(i).copied().flatten())
             .collect();
-        let x = a.x + a.w * across(i as f64);
+        let x = g.x(i);
         let (Some(lo), Some(hi)) = (
             v.iter().copied().reduce(f64::min),
             v.iter().copied().reduce(f64::max),
@@ -2734,7 +3972,7 @@ fn stock(
         c.line((x, y(lo)), (x, y(hi)), &black);
         if open_close && v.len() >= 4 {
             let (o, e) = (v[0], v[3]);
-            let w = (a.w / n as f64 * 0.6).min(14.0);
+            let w = (g.a.w / g.slots.n.max(1) as f64 * 0.6).min(14.0);
             let fill = Fill::Solid(if e >= o {
                 Color::WHITE
             } else {

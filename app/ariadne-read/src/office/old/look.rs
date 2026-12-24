@@ -425,7 +425,11 @@ fn look(d: &[u8], size: Option<usize>) -> Option<(String, usize)> {
         if u32_at(f, 96)? == 0 && line != 0 {
             out.push_str("<u/>");
         }
-        ink = (color < 64).then(|| format!("indexed=\"{color}\""));
+        ink = match color {
+            0..64 => Some(format!("indexed=\"{color}\"")),
+            0x7FFF => Some("auto=\"1\"".to_owned()),
+            _ => None,
+        };
         font = Some(out);
         at += 118;
     }
