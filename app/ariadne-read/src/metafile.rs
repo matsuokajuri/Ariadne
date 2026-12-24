@@ -6,6 +6,7 @@
 use std::io::Read;
 use std::sync::Arc;
 
+use rayon::prelude::*;
 use specular_core::{CancelToken, Source};
 use specular_decode::{Format, Result, Session};
 
@@ -112,39 +113,42 @@ pub fn draw(b: &[u8], side: impl Fn(f64, f64) -> u32, clear: bool) -> Option<((f
     } else {
         None
     };
-    let black = black.as_deref().unwrap_or(&white);
     let mut data = vec![0u8; pw * ph * 4];
     let count = (more * more) as u32;
-    for (y, row) in data.chunks_exact_mut(pw * 4).enumerate() {
-        for (x, px) in row.chunks_exact_mut(4).enumerate() {
-            let (mut on_white, mut on_black) = ([0u32; 3], [0u32; 3]);
-            for j in 0..more {
-                let at = ((y * more + j) * bw + x * more) * 4;
-                for (a, b) in white[at..at + more * 4]
-                    .chunks_exact(4)
-                    .zip(black[at..at + more * 4].chunks_exact(4))
-                {
-                    for c in 0..3 {
-                        on_white[c] += u32::from(a[2 - c]);
-                        on_black[c] += u32::from(b[2 - c]);
-                    }
+    let row = |y: usize, row: &mut [u8]| {
+        let lines = |m: &[u8]| -> Vec<u32> {
+            // 先一行一行加起来，再横着加：一列要加的几个数在内存里挨着。
+            let mut sum = vec![0u32; bw * 4];
+            for line in m[y * more * bw * 4..][..more * bw * 4].chunks_exact(bw * 4) {
+                for (s, v) in sum.iter_mut().zip(line) {
+                    *s += u32::from(*v);
                 }
             }
-            let gap = (0..3)
-                .map(|c| on_white[c].saturating_sub(on_black[c]))
-                .max()
-                .unwrap_or(0)
-                / count;
-            let alpha = 255 - gap.min(255);
+            sum
+        };
+        let on = |s: &[u32]| {
+            s.chunks_exact(4)
+                .fold([0u32; 3], |t, v| [t[0] + v[2], t[1] + v[1], t[2] + v[0]])
+        };
+        let (on_white, on_black) = (lines(&white), black.as_deref().map(lines));
+        for (x, px) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let at = x * more * 4..(x + 1) * more * 4;
+            let w = on(&on_white[at.clone()]);
+            let b = on_black.as_ref().map_or(w, |b| on(&b[at]));
+            let gap = (0..3).map(|c| w[c].saturating_sub(b[c])).max();
+            let alpha = 255 - (gap.unwrap_or(0) / count).min(255);
             for c in 0..3 {
-                px[c] = (on_black[c] / count * 255)
+                px[c] = (b[c] / count * 255)
                     .checked_div(alpha)
                     .unwrap_or(0)
                     .min(255) as u8;
             }
             px[3] = alpha as u8;
         }
-    }
+    };
+    data.par_chunks_exact_mut(pw * 4)
+        .enumerate()
+        .for_each(|(y, r)| row(y, r));
     Some((
         file.size,
         Rgba {

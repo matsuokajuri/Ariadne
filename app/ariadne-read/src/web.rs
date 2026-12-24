@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -33,7 +34,9 @@ const LOOK: &str = r"(() => {
     const end = Math.max(low(r), ...[...b.children].slice(0, 999).map(low));
     const back = [e, b].map(x => getComputedStyle(x)).some(s =>
         s.backgroundImage != 'none' || !/^(rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)|transparent)$/.test(s.backgroundColor));
-    return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end, document.fonts.status == 'loaded' ? 1 : 0];
+    // 没有脚本、字体也装好了，就不会再变。
+    const still = document.fonts.status == 'loaded' && ![...document.scripts].length;
+    return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end, document.fonts.status == 'loaded' ? 1 : 0, still ? 1 : 0];
 })()";
 /// 排版的宽度（CSS 像素）；网页自己更宽时照它的，但有个头。
 const WIDTH: f64 = 1100.0;
@@ -127,7 +130,7 @@ fn failed(what: impl std::fmt::Display) -> DecodeError {
     DecodeError::Unsupported(format!("网页没能排版（{what}）"))
 }
 
-struct Browser {
+pub struct Browser {
     to: PipeWriter,
     from: Receiver<Value>,
     next: u32,
@@ -166,6 +169,8 @@ impl Browser {
                 "--disable-component-update",
                 "--disable-sync",
                 "--disable-extensions",
+                // Edge 自带的扩展（朗读、付款之类）用不上，不装能早好几十毫秒。
+                "--disable-component-extensions-with-background-pages",
                 "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion",
                 "--no-first-run",
                 "--no-default-browser-check",
@@ -239,10 +244,17 @@ impl Browser {
         }
     }
 
-    /// 开一个空白页，后面的命令都对它说。
+    /// 找到启动时开的空白页，后面的命令都对它说。
     fn blank(&mut self) -> Result<()> {
-        let target =
-            self.ask("Target.createTarget", json!({ "url": "about:blank" }))?["targetId"].clone();
+        let all = self.ask("Target.getTargets", json!({}))?;
+        let first = all["targetInfos"]
+            .as_array()
+            .and_then(|v| v.iter().find(|t| t["type"] == json!("page")));
+        let target = match first {
+            Some(t) => t["targetId"].clone(),
+            None => self.ask("Target.createTarget", json!({ "url": "about:blank" }))?["targetId"]
+                .clone(),
+        };
         let session = self.ask(
             "Target.attachToTarget",
             json!({ "targetId": target, "flatten": true }),
@@ -304,14 +316,28 @@ fn listen(from: PipeReader) -> Receiver<Value> {
     rx
 }
 
-/// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
-/// 返回 PDF 和 `lay()` 的结果；没装 Edge 时返回 `None`。
-pub fn typeset(html: &str) -> Option<Result<(Vec<u8>, Value)>> {
-    let browser = find()?;
-    let run = || {
-        let mut b = Browser::start(&browser).map_err(failed)?;
+/// 先启动着的浏览器。启动要三四百毫秒，这期间正好把网页写好。
+pub struct Typesetter(JoinHandle<Result<Browser>>);
+
+/// 没装 Edge 时返回 `None`。
+pub fn typesetter() -> Option<Typesetter> {
+    let exe = find()?;
+    Some(Typesetter(specular_thread::spawn(
+        "ariadne-edge",
+        move || {
+            let mut b = Browser::start(&exe).map_err(failed)?;
+            b.blank()?;
+            Ok(b)
+        },
+    )))
+}
+
+impl Typesetter {
+    /// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
+    /// 返回 PDF 和 `lay()` 的结果。
+    pub fn typeset(self, html: &str) -> Result<(Vec<u8>, Value)> {
+        let mut b = self.0.join().map_err(|_| failed("浏览器没能启动"))??;
         b.until = Instant::now() + PATIENCE * 3;
-        b.blank()?;
         let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
         b.ask(
             "Page.setDocumentContent",
@@ -329,11 +355,12 @@ pub fn typeset(html: &str) -> Option<Result<(Vec<u8>, Value)>> {
             json!({
                 "printBackground": true, "preferCSSPageSize": true,
                 "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
+                // 给读屏软件用的标签，我们不看；几百页的文档里写它要花一半时间。
+                "generateTaggedPDF": false,
             }),
         )?;
         Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
-    };
-    Some(run())
+    }
 }
 
 fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
@@ -362,13 +389,15 @@ fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
     b.event("Page.loadEventFired")?;
     // 单文件网页（MHTML）里脚本一律不跑，也就没有计时器可等，所以在这边等。
     let mut seen = Value::Null;
-    for _ in 0..12 {
-        std::thread::sleep(SETTLE);
+    for i in 0..13 {
+        if i > 0 {
+            std::thread::sleep(SETTLE);
+        }
         seen = b.ask(
             "Runtime.evaluate",
             json!({ "expression": LOOK, "returnByValue": true }),
         )?;
-        if seen["result"]["value"][3] == json!(1) {
+        if seen["result"]["value"][if i == 0 { 4 } else { 3 }] == json!(1) {
             break;
         }
     }

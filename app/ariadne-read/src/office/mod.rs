@@ -292,10 +292,14 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
             format,
         );
     }
+    // 边写网页边启动浏览器。
+    let setter = crate::web::typesetter();
     let made = make(source)?;
-    let (pdf, seen) = crate::web::typeset(&made.document()).ok_or_else(|| {
-        DecodeError::Unsupported("要用 Windows 自带的 Edge 排版，这台电脑上没有找到它".into())
-    })??;
+    let (pdf, seen) = setter
+        .ok_or_else(|| {
+            DecodeError::Unsupported("要用 Windows 自带的 Edge 排版，这台电脑上没有找到它".into())
+        })?
+        .typeset(&made.document())?;
     let name = source.path().with_extension("pdf");
     let inner = crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)?;
     let mut names: Vec<Arc<str>> = Vec::new();
