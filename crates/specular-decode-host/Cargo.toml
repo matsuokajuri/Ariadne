@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[lib]
+name = "specular_decode_host"
+path = "src/lib.rs"
+
 [[bin]]
 name = "specular-decode-host"
 path = "src/main.rs"

@@ -246,7 +246,7 @@ pub fn size(path: &Path, s: &dyn Session) -> String {
 }
 
 /// 三位有效数字。
-fn bytes(n: u64) -> String {
+pub fn bytes(n: u64) -> String {
     let mut v = n as f64;
     let mut unit = "B";
     for u in ["KB", "MB", "GB", "TB"] {

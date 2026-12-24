@@ -94,7 +94,7 @@ pub mod win;
 pub use cad::{CadDatumRef, CadMesh, CadModel, CadNode, CadPmi, CadView, PmiKind};
 pub use cad::{FORM_VARIANCES, GRADES, TOLERANCE_MODIFIERS, TOLERANCE_TYPES};
 pub use client::{
-    ClipSource, Config, CziSource, DecodedImage, Error, HOST_EXE, Host, RarSource, Result,
+    ClipSource, Config, CziSource, DecodedImage, EMBEDDED_ARG, Error, HOST_EXE, Host, RarSource, Result,
     SharedInput, SqlSource, VendorLibs, VolumeProvider, resolve_volume,
 };
 pub use czi::CziInfo;

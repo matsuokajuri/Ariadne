@@ -52,8 +52,20 @@ pub(crate) fn registry() -> &'static Registry {
     &REGISTRY
 }
 
+/// 要放在 `main` 的第一句：这一份程序若是被自己叫起来读数据库的，读完就退出，不往下走。
+pub fn host() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == specular_sandbox::EMBEDDED_ARG)
+    {
+        specular_decode_host::run();
+    }
+    specular_sandbox::client::embed();
+}
+
 /// 程序启动时调用一次：电子书、Markdown 和没嵌字体的 PDF 也用系统里的字体。
 pub fn install() {
+    host();
     specular_pdf::use_platform_fonts(substitute::find);
     specular_pdf::use_passwords(keys::used);
     specular_epub::use_platform_fonts(specular_epub::PlatformFonts {
@@ -101,7 +113,9 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
                 .and_then(|f| fonts::open(&f.file, source, s.info().format));
             book.unwrap_or_else(|| Ok(slices::spread(s)))
         }
-        Err(e) => other(&source, Guess::Sure)
+        // 数据库和数据表：里面是地图的上游已经开了，剩下的当表格看。
+        Err(e) => office::records::open(&source)
+            .or_else(|| other(&source, Guess::Sure))
             .or_else(|| as_text(&source))
             .or_else(|| other(&source, Guess::Maybe))
             .unwrap_or(Err(e)),

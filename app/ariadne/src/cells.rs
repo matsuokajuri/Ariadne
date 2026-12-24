@@ -617,7 +617,7 @@ impl Grid {
             return String::new();
         }
         if !many {
-            return format!("{} 行 × {} 列", p.used.0, p.used.1);
+            return p.extent();
         }
         match &self.tally {
             Some((tab, a, t)) if (*tab, *a) == (self.tab, area) => {

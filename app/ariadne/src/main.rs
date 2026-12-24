@@ -48,7 +48,7 @@ slint::include_modules!();
 /// `gpu::start` 已经查过，用它自己的开关跳过。
 #[allow(unsafe_code)]
 fn skip_second_probe() {
-    // SAFETY: `main` 的第一句就调用，这时没有别的线程，不会有谁同时在读写环境变量。
+    // SAFETY: `main` 一开头就调用，这时没有别的线程，不会有谁同时在读写环境变量。
     unsafe { std::env::set_var("SLINT_WGPU_CPU", "1") };
 }
 
@@ -86,6 +86,7 @@ fn other(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    ariadne_read::host();
     skip_second_probe();
     specular_video::install();
     ariadne_read::install();

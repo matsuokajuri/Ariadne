@@ -70,6 +70,16 @@ pub struct Plan {
     pub chart: Option<(f64, f64)>,
     /// 有内容的有几行几列；再往后是为了好看补上的空格子。
     pub used: (u64, u64),
+    /// 第一行是数据库里的列名，不算数据。
+    pub named: bool,
+}
+
+impl Plan {
+    /// 有多大，给人看的。
+    pub fn extent(&self) -> String {
+        let rows = self.used.0 - u64::from(self.named).min(self.used.0);
+        format!("{rows} 行 × {} 列", self.used.1)
+    }
 }
 
 /// 一格里有什么。
@@ -246,6 +256,7 @@ pub(super) fn plans(tabs: &[Tab], used: &[(u32, u32)]) -> Vec<Plan> {
             };
             Plan {
                 name: t.name.clone(),
+                named: false,
                 columns: Lines::Each(t.xs.as_slice().into()),
                 rows: Lines::Each(t.ys.as_slice().into()),
                 frozen: (

@@ -22,6 +22,7 @@ mod odf;
 pub mod old;
 mod places;
 mod pptx;
+pub mod records;
 mod rules;
 mod shapes;
 mod smart;

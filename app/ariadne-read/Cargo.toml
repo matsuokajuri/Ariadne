@@ -21,6 +21,10 @@ specular-pdf = { path = "../../crates/formats/specular-pdf" }
 specular-font = { path = "../../crates/formats/specular-font" }
 specular-gis = { path = "../../crates/formats/specular-gis" }
 specular-log = { path = "../../crates/specular-log" }
+# 数据库（GeoPackage、MBTiles、SQLite）：读它的是 C 写的库，放在单独的、关起来的进程里跑。
+# 那个进程就是本程序自己，不另带一个文件；不要里面读 RAR 的部分。
+specular-sandbox = { path = "../../crates/specular-sandbox" }
+specular-decode-host = { path = "../../crates/specular-decode-host", default-features = false }
 # 信息面板：照片的拍摄信息、文档的属性，带中文说明。
 specular-metadata = { path = "../../crates/specular-metadata" }
 specular-office = { path = "../../crates/formats/specular-office" }

@@ -169,7 +169,7 @@ fn note(path: &Path, l: &Loaded) -> String {
     } else if let Some(t) = &l.table {
         // 图表工作表没有行列。
         if let Some(p) = t.tabs().first().filter(|p| p.chart.is_none()) {
-            v.push(format!("{} 行 × {} 列", p.used.0, p.used.1));
+            v.push(p.extent());
         }
         if t.tabs().len() > 1 {
             v.push(format!("{} 张表", t.tabs().len()));

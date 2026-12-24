@@ -15,6 +15,21 @@ use std::time::{Duration, Instant};
 /// File name of the host binary (next to the viewer).
 pub const HOST_EXE: &str = "specular-decode-host";
 
+/// First argument of a viewer's own binary started as its decode host.
+pub const EMBEDDED_ARG: &str = "--decode-host";
+
+static EMBEDDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says that this program contains the decode host: hosts are started from its own binary, with
+/// [`EMBEDDED_ARG`] first.
+pub fn embed() {
+    EMBEDDED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn embedded() -> bool {
+    EMBEDDED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Why a host call failed. Every variant is a decode error for the viewer.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
@@ -1221,6 +1236,9 @@ impl Host {
             };
         }
         let me = std::env::current_exe()?;
+        if embedded() {
+            return Ok(me);
+        }
         let dir = me.parent().unwrap_or(Path::new("."));
         // Next to the viewer (installed, `cargo run`), one level up (`cargo test` binaries
         // live in target/<profile>/deps), the macOS bundle's Helpers, a Unix libexec.
@@ -1403,6 +1421,9 @@ fn spawn_trip(cmd: &std::process::Command) {
 #[cfg(any(unix, windows))]
 fn command(cfg: &Config, exe: &Path, vendor: &VendorLibs) -> std::process::Command {
     let mut cmd = std::process::Command::new(exe);
+    if embedded() && std::env::current_exe().is_ok_and(|me| me == exe) {
+        cmd.arg(EMBEDDED_ARG);
+    }
     cmd.arg("--ipc")
         .arg(format!("--memory-limit={}", cfg.memory_limit));
     if cfg.occt {

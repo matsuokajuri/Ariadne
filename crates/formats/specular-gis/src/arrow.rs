@@ -716,6 +716,10 @@ pub fn sniff_stream(head: &[u8]) -> bool {
 /// Reads an Arrow IPC file (`ARROW1` magic) or stream.
 pub fn read_ipc(data: &[u8], limit: usize) -> Result<Ipc, String> {
     let mut at = if sniff_file(data) { 8 } else { 0 };
+    // Writers may pad the magic further (arrow-rs: to 64 bytes).
+    while at > 0 && at < 64 && data.get(at..at + 8) == Some(&[0; 8]) {
+        at += 8;
+    }
     let mut schema_: Option<Schema> = None;
     let mut dicts: std::collections::HashMap<i64, std::sync::Arc<Arr>> = Default::default();
     // Decompressed bytes left for the whole file (each batch spends from it).

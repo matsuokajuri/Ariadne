@@ -14,10 +14,12 @@ docx docm dotx doc dot xlsx xlsm xltx xltm xlam xlsb xls xlt pptx pptm ppsx potx
 odt ott fodt ods ots fods odp otp fodp odg odf \
 stl obj ply gltf glb 3mf off dae fbx step stp iges igs brep las laz pcd xyz e57 pdb cif mol sdf splat spz \
 dxf dwg gds gbr gerber kicad_pcb kicad_sch drawio excalidraw vsd vsdx geojson topojson kml kmz gpx shp \
+gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea \
 ttf otf ttc otc woff woff2 dcm nii nrrd mha mhd mgz fits fit fts mrc lif nd2 czi lsm ";
 
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
-const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yaml yml toml ini html htm xhtml mhtml ipynb tex bib ";
+const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yaml yml toml ini html htm xhtml mhtml ipynb tex bib \
+sqlite sqlite3 db3 dbf parquet feather arrow ";
 
 /// 音乐页的曲目列表里列出的类型。
 const SOUND: &str = " mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff \

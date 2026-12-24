@@ -20,9 +20,9 @@ use crate::words::Needle;
 const SMALL: u64 = 300_000;
 /// 大文件每页几行。
 const PER_PAGE: u64 = 50;
-const HIGH: f64 = 15.0;
+pub(super) const HIGH: f64 = 15.0;
 /// 一列最宽，点。
-const WIDE: f64 = 240.0;
+pub(super) const WIDE: f64 = 240.0;
 
 pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let tab = (format == Format::Tsv).then_some(b'\t');
@@ -172,7 +172,7 @@ fn widths(rows: &[Vec<String>], header: bool, count: usize) -> Vec<f64> {
     out
 }
 
-fn columns(widths: &[f64]) -> Vec<Column> {
+pub(super) fn columns(widths: &[f64]) -> Vec<Column> {
     widths
         .iter()
         .enumerate()
@@ -253,6 +253,7 @@ impl Long {
         let count = file.table.len() - skip;
         let plan = Plan {
             name: name.clone(),
+            named: false,
             columns: Lines::Each(wide.into()),
             rows: Lines::Even(count + SPARE.0, HIGH),
             frozen: (u64::from(header.is_some()), 0),
