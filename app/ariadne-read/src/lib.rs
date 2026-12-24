@@ -11,6 +11,7 @@ pub mod colour;
 mod dwg;
 mod emoji;
 mod facts;
+pub mod fields;
 mod fonts;
 mod keys;
 mod lzx;

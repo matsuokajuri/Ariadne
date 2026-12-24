@@ -76,6 +76,7 @@ two-face = { version = "0.5", default-features = false, features = ["syntect-fan
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemInformation"] }
 
 [dev-dependencies]
+specular-video = { path = "../../crates/specular-video" }
 specular-png = { path = "../../crates/formats/specular-png" }
 
 [lints]

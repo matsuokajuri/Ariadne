@@ -4,10 +4,12 @@
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
+use ariadne_read::fields::Fields;
 use specular_anim::{DelayPolicy, LoopMode, Player, PlayerConfig, StripConfig, TickResult, Waker};
 use specular_core::Source;
-use specular_decode::Session;
+use specular_decode::{AnimationInfo, Frames, Session};
 use specular_video::audio::{AudioPlayer, Silence};
+use specular_video::session::VideoSession;
 
 use crate::loader::as_sound;
 use crate::sound::Speaker;
@@ -76,6 +78,21 @@ fn cache_bytes(s: &dyn Session) -> usize {
     (frame * 24).clamp(48 << 20, 256 << 20)
 }
 
+/// 隔行扫描的录像，每一场出一幅画面，动作和电视上一样顺。别的给 `None`。
+fn fields(s: &dyn Session) -> Option<Fields> {
+    let s: &VideoSession = s.as_any()?.downcast_ref()?;
+    let mut f = s.video_frames().ok()?;
+    let delays = f.delays()?;
+    // 已经够快的不用再加倍。
+    let long = delays.iter().sum::<Duration>() / u32::try_from(delays.len()).ok()?.max(1);
+    if !f.deinterlacing() || long < Duration::from_millis(25) {
+        return None;
+    }
+    f.set_deinterlace(false);
+    let bottom = s.movie().video.as_ref().is_some_and(|v| v.bottom_first);
+    Some(Fields::new(Box::new(f), bottom))
+}
+
 /// 往后挪 `ms` 毫秒；挪到开头以前就是 `None`。
 fn shift(t: Duration, ms: i64) -> Option<Duration> {
     let by = Duration::from_millis(ms.unsigned_abs());
@@ -115,6 +132,18 @@ impl Playing {
                 cfg,
                 Some(Arc::clone(&wake)),
             )),
+            (None, Some(info)) if let Some(f) = movie.then(|| fields(&**session)).flatten() => {
+                let info = AnimationInfo {
+                    frame_count: info.frame_count.map(|n| n * 2),
+                    ..info.clone()
+                };
+                Some(Player::new(
+                    Box::new(f),
+                    &info,
+                    cfg,
+                    Some(Arc::clone(&wake)),
+                ))
+            }
             _ => Player::from_session(&**session, 1, cfg, Some(Arc::clone(&wake)))
                 .map_err(|e| e.to_string())?,
         };
@@ -435,7 +464,11 @@ impl Playing {
                 budget_bytes: 64 << 20,
                 ..StripConfig::default()
             };
-            self.player.start_strip(Box::new(move || s.frames(1)), cfg);
+            let small = move || match fields(&*s) {
+                Some(f) => Ok(Box::new(f.rough()) as Box<dyn Frames>),
+                None => s.frames(1),
+            };
+            self.player.start_strip(Box::new(small), cfg);
         }
     }
 

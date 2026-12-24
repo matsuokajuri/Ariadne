@@ -643,6 +643,9 @@ impl Session for VideoSession {
     fn frames(&self, _scale: u32) -> Result<Box<dyn Frames>> {
         Ok(Box::new(self.video_frames()?))
     }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
     fn video(&self) -> Option<&VideoFacts> {
         Some(&self.facts)
     }

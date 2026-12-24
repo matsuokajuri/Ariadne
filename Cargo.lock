@@ -480,6 +480,7 @@ dependencies = [
  "specular-sandbox",
  "specular-textdoc",
  "specular-thread",
+ "specular-video",
  "syntect",
  "two-face",
  "unicode-bidi",
