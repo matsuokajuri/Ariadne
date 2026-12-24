@@ -351,10 +351,13 @@ impl App {
             return;
         }
         let o: Orientation = item.session.info().orientation;
-        let texture = self.gpu.as_mut().and_then(|g| g.convert(&f.raster, o));
+        // 带色彩配置的动图，显卡那条路不会算。
+        let plain = pixels::plain(&*item.session);
+        let gpu = self.gpu.as_mut().filter(|_| plain);
+        let texture = gpu.and_then(|g| g.convert(&f.raster, o));
         let image = match texture.map(Image::try_from) {
             Some(Ok(i)) => i,
-            _ => match pixels::to_rgba(f.raster.clone(), o) {
+            _ => match pixels::shown(&*item.session, f.raster.clone()) {
                 Ok(r) => {
                     let r = pixels::within_limit(r);
                     Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(

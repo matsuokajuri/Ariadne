@@ -10,6 +10,8 @@ description = "Ariadne 自己读的格式：文本、代码、网页、Office、
 [dependencies]
 specular-core = { path = "../../crates/specular-core" }
 specular-decode = { path = "../../crates/specular-decode" }
+# 照片的色彩配置（ICC）。
+specular-color = { path = "../../crates/specular-color" }
 specular-thread = { path = "../../crates/specular-thread" }
 specular-textdoc = { path = "../../crates/formats/specular-textdoc" }
 specular-epub = { path = "../../crates/formats/specular-epub" }

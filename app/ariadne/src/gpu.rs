@@ -3,7 +3,12 @@
 use std::num::NonZeroU64;
 
 use slint::wgpu_30::{WGPUConfiguration, wgpu};
-use specular_core::{Orientation, PixelLayout, Raster, RasterPlane, YuvEncoding, YuvMatrix};
+use specular_core::{
+    HdrEncoding, Orientation, PixelLayout, Raster, RasterPlane, Transfer, YuvEncoding, YuvMatrix,
+    hdr,
+};
+
+use ariadne_read::PEAK;
 
 use crate::roll::Quad;
 
@@ -206,7 +211,7 @@ impl Gpu {
         });
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ariadne yuv"),
-            size: 80,
+            size: size_of::<[u32; UNIFORMS]>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -230,7 +235,7 @@ impl Gpu {
             .draw(&self.device, &self.queue, quads, size, back)
     }
 
-    /// 转好的贴图；这种画面不适合走显卡（HDR、带透明、少见的色彩矩阵）时为 `None`。
+    /// 转好的贴图；这种画面不适合走显卡（带透明、少见的色彩矩阵）时为 `None`。
     pub fn convert(&mut self, r: &Raster, o: Orientation) -> Option<wgpu::Texture> {
         let PixelLayout::Yuv(e) = r.layout else {
             return None;
@@ -240,7 +245,7 @@ impl Gpu {
         };
         let odd = matches!(e.matrix, YuvMatrix::Identity | YuvMatrix::YCgCo);
         let max = self.device.limits().max_texture_dimension_2d;
-        if e.colour.is_hdr() || e.alpha || odd || r.width.max(r.height) > max {
+        if e.alpha || odd || r.width.max(r.height) > max {
             return None;
         }
         let format = if e.bits > 8 {
@@ -543,8 +548,10 @@ fn boxes(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
     })
 }
 
-/// `yuv.wgsl` 里的 `U`。
-fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u32; 20] {
+/// `yuv.wgsl` 里的 `U` 有多少个数。
+const UNIFORMS: usize = 36;
+
+fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u32; UNIFORMS] {
     let unit = f32::from(1u16 << (e.bits - 8));
     let max = f32::from(u16::MAX >> (16 - e.bits));
     // 亮度和色度各自的零点和跨度。
@@ -553,7 +560,7 @@ fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u3
     } else {
         (16.0 * unit, 219.0 * unit, 128.0 * unit, 224.0 * unit)
     };
-    let mut u = [0u32; 20];
+    let mut u = [0u32; UNIFORMS];
     for (i, m) in e.matrix.to_rgb().into_iter().enumerate() {
         let k = [m[0] / ys, m[1] / cs, m[2] / cs];
         let off = -(k[0] * y0 + (k[1] + k[2]) * c0);
@@ -580,5 +587,155 @@ fn uniforms(r: &Raster, e: YuvEncoding, cb: &RasterPlane, o: Orientation) -> [u3
     u[17] = site(e.cosited_y, e.bottom_y, dy).to_bits();
     u[18] = u32::from(turn);
     u[19] = u32::from(flip);
+    for (i, m) in hdr::to_bt709(e.colour.primaries).into_iter().enumerate() {
+        for (j, v) in m.into_iter().enumerate() {
+            u[20 + i * 4 + j] = v.to_bits();
+        }
+    }
+    u[23] = if e.colour.is_hdr() { PEAK } else { 1.0 }.to_bits();
+    u[32] = match e.colour.transfer {
+        _ if e.colour == HdrEncoding::SRGB => 4,
+        Transfer::Srgb => 0,
+        Transfer::Linear => 1,
+        Transfer::Pq => 2,
+        Transfer::Hlg => 3,
+    };
     u
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use specular_core::{Primaries, yuv};
+
+    fn plane(w: u32, h: u32, div: u8, bits: u8, f: impl Fn(u32, u32) -> u16) -> RasterPlane {
+        let wide = bits > 8;
+        let mut data = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                let v = f(x, y);
+                if wide {
+                    data.extend(v.to_ne_bytes());
+                } else {
+                    data.push(v as u8);
+                }
+            }
+        }
+        RasterPlane {
+            width: w,
+            height: h,
+            stride: w as usize * if wide { 2 } else { 1 },
+            h_div: div,
+            v_div: div,
+            data,
+        }
+    }
+
+    fn read(gpu: &Gpu, t: &wgpu::Texture) -> Vec<u8> {
+        let (w, h) = (t.width(), t.height());
+        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(row * h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            t.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: None,
+                },
+            },
+            t.size(),
+        );
+        gpu.queue.submit([enc.finish()]);
+        buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
+        let all = buffer.slice(..).get_mapped_range().unwrap();
+        all.chunks(row as usize)
+            .flat_map(|l| l[..w as usize * 4].to_vec())
+            .collect()
+    }
+
+    /// 显卡转出来的颜色和 CPU 精确算的一样：普通、广色域、PQ、HLG，8 位和 10 位。
+    #[test]
+    fn colours_match_the_cpu() {
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+        desc.backends = wgpu::Backends::DX12;
+        let instance = wgpu::Instance::new(desc);
+        // Windows 自带的软件显卡，不占用真的那块。
+        let ask = instance.request_adapter(&wgpu::RequestAdapterOptions {
+            force_fallback_adapter: true,
+            ..Default::default()
+        });
+        let Ok(adapter) = pollster::block_on(ask) else {
+            eprintln!("没有软件显卡，跳过");
+            return;
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default())).unwrap();
+        let mut gpu = Gpu::new(device, queue);
+        for transfer in [
+            Transfer::Srgb,
+            Transfer::Linear,
+            Transfer::Pq,
+            Transfer::Hlg,
+        ] {
+            for primaries in [Primaries::Bt709, Primaries::DisplayP3, Primaries::Bt2020] {
+                for bits in [8, 10] {
+                    let e = YuvEncoding {
+                        matrix: YuvMatrix::Bt2020,
+                        full_range: false,
+                        bits,
+                        cosited_x: true,
+                        cosited_y: false,
+                        bottom_y: false,
+                        right_x: false,
+                        alpha: false,
+                        colour: HdrEncoding {
+                            transfer,
+                            primaries,
+                        },
+                    };
+                    let k = 1u16 << (bits - 8);
+                    let r = Raster {
+                        width: 64,
+                        height: 32,
+                        origin: (0, 0),
+                        scale: 1,
+                        layout: PixelLayout::Yuv(e),
+                        planes: vec![
+                            plane(64, 32, 1, bits, |x, y| (16 + (x * 3 + y) as u16) * k),
+                            plane(32, 16, 2, bits, |x, _| (96 + 2 * x as u16) * k),
+                            plane(32, 16, 2, bits, |_, y| (100 + 4 * y as u16) * k),
+                        ],
+                        truncated: false,
+                    };
+                    let t = gpu.convert(&r, Orientation::NORMAL).unwrap();
+                    let got = read(&gpu, &t);
+                    let rgb = yuv::to_rgb(&r).unwrap();
+                    let want: Vec<u8> = if rgb.layout == PixelLayout::Rgba {
+                        rgb.planes[0].data.to_vec()
+                    } else {
+                        rgb.planes[0]
+                            .data
+                            .chunks_exact(8)
+                            .flat_map(|p| hdr::wide_to_srgb8(rgb.layout, p, PEAK))
+                            .collect()
+                    };
+                    let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max();
+                    assert!(worst <= Some(1), "{e:?}: 差 {worst:?}");
+                }
+            }
+        }
+    }
 }

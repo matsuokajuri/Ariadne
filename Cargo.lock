@@ -428,6 +428,7 @@ dependencies = [
  "spade",
  "specular-cad",
  "specular-cfb",
+ "specular-color",
  "specular-core",
  "specular-decode",
  "specular-dicom",

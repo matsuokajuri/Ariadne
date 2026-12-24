@@ -5,13 +5,12 @@ use specular_core::{
     CancelToken, HdrEncoding, Orientation, PixelLayout, Raster, Source, YuvEncoding, YuvMatrix,
     hdr, yuv,
 };
-use specular_decode::DecodeRequest;
+use specular_decode::{DecodeRequest, Session};
+
+use crate::colour::{Float, Ink, PEAK};
 
 /// 显卡贴图的边长上限。
 pub const MAX_SIDE: u32 = 8192;
-
-/// HDR 内容没有标明时按 1000 尼特峰值压到普通屏幕（单位：参考白 203 尼特）。
-const PEAK: f32 = 1000.0 / 203.0;
 
 /// 文档里夹的图片能解多大（像素）。
 const MOST: u64 = 100_000_000;
@@ -44,7 +43,7 @@ pub fn decode_rgba(name: &str, bytes: &[u8]) -> Option<Rgba> {
     let r = s
         .decode(&DecodeRequest::full(1), &CancelToken::new())
         .ok()?;
-    to_rgba(r, i.orientation).ok()
+    shown(&*s, r).ok()
 }
 
 pub struct Rgba {
@@ -53,7 +52,33 @@ pub struct Rgba {
     pub data: Vec<u8>,
 }
 
-pub fn to_rgba(mut r: Raster, o: Orientation) -> Result<Rgba, String> {
+/// 文件里的一幅画面，照文件自己说的方向和颜色显示。
+pub fn shown(s: &dyn Session, r: Raster) -> Result<Rgba, String> {
+    let info = s.info();
+    let r = if s.has_gain_map() && r.layout.is_wide() {
+        // HDR 照片自带一张换算图，说明在普通屏幕上该是什么样，比统一压亮度准。
+        s.gain_map(&CancelToken::new())
+            .and_then(|g| hdr::sdr_rendition(&r, &g, PEAK))
+            .unwrap_or(r)
+    } else {
+        r
+    };
+    let icc = info.icc_profile.as_ref().and_then(|p| Ink::profile(p));
+    convert(r, info.orientation, icc.as_deref())
+}
+
+/// 文件没有要换算的色彩配置。
+pub fn plain(s: &dyn Session) -> bool {
+    let icc = s.info().icc_profile.as_ref();
+    icc.and_then(|p| Ink::profile(p)).is_none()
+}
+
+/// 已经知道是普通颜色的画面，或者颜色写在编码里的视频。
+pub fn to_rgba(r: Raster, o: Orientation) -> Result<Rgba, String> {
+    convert(r, o, None)
+}
+
+fn convert(mut r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, String> {
     if r.layout == PixelLayout::YCbCr {
         // JPEG 的色彩就是全范围 BT.601，借用视频那条路做色度插值。
         r.layout = PixelLayout::Yuv(YuvEncoding {
@@ -82,10 +107,29 @@ pub fn to_rgba(mut r: Raster, o: Orientation) -> Result<Rgba, String> {
     if layout == PixelLayout::Rgb && r.planes.len() < 3 {
         return Err("画面数据不完整".into());
     }
+    // 编码里已经说明了颜色的，不看配置文件。
+    let ink = match layout {
+        PixelLayout::Rgba16(e) if e != HdrEncoding::SRGB => Some(Ink::coded(e)),
+        PixelLayout::Rgba16(_) | PixelLayout::Gray16 | PixelLayout::GrayAlpha16 => {
+            Some(icc.unwrap_or_else(|| Ink::coded(HdrEncoding::SRGB)))
+        }
+        _ => icc,
+    };
+    let float = match layout {
+        PixelLayout::Rgba16F(p) => {
+            let (exposure, peak) = hdr::float_exposure(&r);
+            Some(Float::new(p, exposure, peak))
+        }
+        _ => None,
+    };
+    let word = |s: &[u8], i: usize| u16::from_ne_bytes([s[2 * i], s[2 * i + 1]]);
+    // 65535 ÷ 255 正好是 257。
+    let alpha = |a: u16| ((u32::from(a) + 128) / 257) as u8;
     out.par_chunks_exact_mut(w * 4)
         .enumerate()
         .for_each(|(y, row)| {
             let line = &first.data[y * first.stride..];
+            let wide = || line.chunks_exact(bpp);
             match layout {
                 PixelLayout::Rgba => row.copy_from_slice(&line[..w * 4]),
                 PixelLayout::Gray => {
@@ -101,10 +145,50 @@ pub fn to_rgba(mut r: Raster, o: Orientation) -> Result<Rgba, String> {
                         }
                     }
                 }
-                _ => {
-                    for (px, src) in row.chunks_exact_mut(4).zip(line.chunks_exact(bpp)) {
-                        px.copy_from_slice(&hdr::wide_to_srgb8(layout, src, PEAK));
+                PixelLayout::Rgba16(_) => {
+                    for (px, s) in row.chunks_exact_mut(4).zip(wide()) {
+                        if let Some(i) = ink {
+                            px[..3].copy_from_slice(&i.words([word(s, 0), word(s, 1), word(s, 2)]));
+                        }
+                        px[3] = alpha(word(s, 3));
                     }
+                }
+                PixelLayout::Gray16 | PixelLayout::GrayAlpha16 => {
+                    for (px, s) in row.chunks_exact_mut(4).zip(wide()) {
+                        if let Some(i) = ink {
+                            px[..3].copy_from_slice(&i.words([word(s, 0); 3]));
+                        }
+                        if bpp == 4 {
+                            px[3] = alpha(word(s, 1));
+                        }
+                    }
+                }
+                PixelLayout::Rgba16F(_) => {
+                    for (px, s) in row.chunks_exact_mut(4).zip(wide()) {
+                        if let Some(f) = &float {
+                            px[..3].copy_from_slice(&f.halves([
+                                word(s, 0),
+                                word(s, 1),
+                                word(s, 2),
+                            ]));
+                        }
+                        let a = hdr::f16_to_f32(word(s, 3)).clamp(0.0, 1.0);
+                        px[3] = (a * 255.0 + 0.5) as u8;
+                    }
+                }
+                PixelLayout::YCbCr | PixelLayout::Yuv(_) => {}
+            }
+            if let Some(i) = icc
+                && !layout.is_wide()
+            {
+                let mut last = ([0; 3], i.bytes([0; 3]));
+                for px in row.chunks_exact_mut(4) {
+                    let v = [px[0], px[1], px[2]];
+                    // 一片同样的颜色只算一次。
+                    if v != last.0 {
+                        last = (v, i.bytes(v));
+                    }
+                    px[..3].copy_from_slice(&last.1);
                 }
             }
         });

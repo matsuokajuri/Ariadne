@@ -165,8 +165,7 @@ fn empty(s: &dyn Session) -> bool {
     let Ok(r) = s.decode(&small, &CancelToken::default()) else {
         return false;
     };
-    crate::pixels::to_rgba(r, s.info().orientation)
-        .is_ok_and(|p| p.data.chunks_exact(4).all(|c| *c == p.data[..4]))
+    crate::pixels::shown(s, r).is_ok_and(|p| p.data.chunks_exact(4).all(|c| *c == p.data[..4]))
 }
 
 /// 怎么画：交给 Ghostscript 的程序和页面大小。
@@ -578,7 +577,7 @@ mod tests {
         let r = s
             .decode(&DecodeRequest::full(1), &CancelToken::default())
             .unwrap();
-        let p = crate::pixels::to_rgba(r, s.info().orientation).unwrap();
+        let p = crate::pixels::shown(&*s, r).unwrap();
         let at = (p.h as usize / 2 * p.w as usize + p.w as usize / 2) * 4;
         let size = s.page_points().unwrap();
         (size, p.data[at..][..3].try_into().unwrap(), note(&*s))

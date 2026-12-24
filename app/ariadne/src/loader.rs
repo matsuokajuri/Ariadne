@@ -378,7 +378,7 @@ impl Loaded {
         self.levels = match shaded {
             Some(r) => {
                 let r = r.map_err(|e| explain(&e))?;
-                let turned = pixels::to_rgba(r, self.session.info().orientation)?;
+                let turned = pixels::shown(&*self.session, r)?;
                 halved(pixels::within_limit(turned))
             }
             None => still(&*self.session, cancel)?,
@@ -402,17 +402,13 @@ pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
     let raster = s
         .decode(&DecodeRequest::full(scale), cancel)
         .map_err(|e| explain(&e))?;
-    Ok(halved(pixels::within_limit(pixels::to_rgba(
-        raster,
-        info.orientation,
-    )?)))
+    Ok(halved(pixels::within_limit(pixels::shown(s, raster)?)))
 }
 
 /// 一张小图：长边不小于 `side` 就行，能用文件里自带的就不解整张。
 pub fn small(s: &dyn Session, side: u32, cancel: &CancelToken) -> Option<pixels::Rgba> {
     let info = s.info();
-    let o = info.orientation;
-    let turned = |r| pixels::to_rgba(r, o).ok();
+    let turned = |r| pixels::shown(s, r).ok();
     let own = s
         .decode_preview_for(side)
         .and_then(Result::ok)

@@ -4,6 +4,7 @@
 //! 仍然以 [`Session`] 的样子交出去，播放器那边不用区分。
 
 mod code;
+mod colour;
 mod dwg;
 mod emoji;
 mod facts;
@@ -26,6 +27,7 @@ mod web;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use names::{Names, Scale};
 pub use office::table::{Lines, Plan, Spot, Table, Tally};

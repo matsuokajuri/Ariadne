@@ -323,7 +323,7 @@ mod tests {
         let r = s
             .decode(&DecodeRequest::full(1), &CancelToken::default())
             .unwrap();
-        let p = crate::pixels::to_rgba(r, s.info().orientation).unwrap();
+        let p = crate::pixels::shown(&*s, r).unwrap();
         let dark = p
             .data
             .chunks_exact(4)
