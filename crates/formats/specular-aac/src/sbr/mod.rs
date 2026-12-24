@@ -56,7 +56,7 @@ pub(crate) struct Books {
 /// Leaf values of the trees are signed deltas; the codebook symbol is the delta plus this.
 pub(crate) const TREE_BIAS: i32 = 128;
 
-/// Builds a prefix-code decoder from a PacketVideo-style tree.
+/// Builds a prefix-code decoder from a tree.
 pub(crate) fn tree_vlc(tree: tab::Tree) -> Option<Vlc> {
     let mut codes = Vec::new();
     let mut stack = vec![(0usize, 0u32, 0u8)];
