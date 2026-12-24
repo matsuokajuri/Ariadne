@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use encoding_rs::Encoding;
 use specular_decode::DecodeError;
 
+use super::crypt::Streams;
 use super::xml::{Package, escape};
 
 pub fn u8_at(d: &[u8], at: usize) -> Option<u8> {
@@ -73,8 +74,8 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
         ));
     }
     match kind(&file).ok_or_else(broken)? {
-        Kind::Word => doc::convert(&file),
-        Kind::Excel => xls::convert(&file),
+        Kind::Word => doc::convert(&Streams::new(&file)?),
+        Kind::Excel => xls::convert(&Streams::new(&file)?),
         Kind::Slides => ppt::convert(&file),
     }
 }

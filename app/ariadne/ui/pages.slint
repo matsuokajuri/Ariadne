@@ -3,6 +3,7 @@
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
 import { SpeedButton, Volume } from "desks.slint";
+import { Lock } from "types.slint";
 
 export struct Track {
     title: string,
@@ -456,6 +457,76 @@ component KeyHelp inherits HorizontalLayout {
 }
 
 // 什么都没打开时
+// 加了密码的文件：在这里输
+export component Unlock inherits VerticalLayout {
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: P.line;
+            background: P.surface;
+            Icon { size: 32px; commands: Icons.lock; ink: P.ink2; }
+        }
+    }
+    Rectangle { height: 20px; }
+    Label { text: "这个文件加了密码"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Rectangle { height: 8px; }
+    Label { text: "密码只在 Ariadne 开着时记着，不存到硬盘上"; color: P.ink2; horizontal-alignment: center; }
+    Rectangle { height: 24px; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        Rectangle {
+            width: 260px;
+            height: 36px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: input.has-focus ? P.accent : P.line2;
+            background: P.raised;
+            clip: true;
+            if input.text == "" && input.preedit-text == "": Label { x: 12px; text: "密码"; color: P.ink3; }
+            input := TextInput {
+                property <int> tries: Lock.tries;
+                property <bool> seen;
+                x: 12px;
+                width: parent.width - 48px;
+                height: parent.height;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: P.ink;
+                single-line: true;
+                input-type: self.seen ? InputType.text : InputType.password;
+                selection-background-color: P.accent.with-alpha(40%);
+                text <=> Lock.text;
+                accessible-label: "密码";
+                init => { self.focus(); }
+                changed tries => { self.focus(); self.select-all(); }
+                accepted => { Lock.go(self.text); }
+            }
+            IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? "藏起来" : "看看输了什么"; clicked => { input.seen = !input.seen; input.focus(); } }
+        }
+        Rectangle {
+            width: 72px;
+            height: 36px;
+            border-radius: 8px;
+            opacity: input.text == "" || Lock.busy ? 0.5 : 1;
+            background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
+            animate background { duration: P.quick; easing: ease-out; }
+            accessible-role: button;
+            accessible-label: "打开";
+            accessible-action-default => { Lock.go(input.text); }
+            Label { text: "打开"; color: P.on-accent; font-weight: 600; }
+            ta := TouchArea { clicked => { Lock.go(input.text); } }
+        }
+    }
+    Rectangle { height: 12px; }
+    Label { height: 20px; text: Lock.busy ? "正在打开…" : Lock.tries > 0 ? "密码不对，再试一次" : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
+}
+
 export component Welcome inherits VerticalLayout {
     callback open();
     alignment: center;

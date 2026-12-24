@@ -73,7 +73,24 @@ pub enum Job {
     Page(Arc<dyn Session>, u32, Option<Window>),
 }
 
-type Opened = Result<Loaded, String>;
+/// 为什么没打开。
+#[derive(Debug)]
+pub struct Fail {
+    pub why: String,
+    /// 要输密码。
+    pub locked: bool,
+}
+
+impl<S: Into<String>> From<S> for Fail {
+    fn from(why: S) -> Fail {
+        Fail {
+            why: why.into(),
+            locked: false,
+        }
+    }
+}
+
+type Opened = Result<Loaded, Fail>;
 
 /// 启动时就在打开的那个文件。
 struct Ahead {
@@ -119,7 +136,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
         }
         let r = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open(p) => open(&p, &cancel),
-            Job::Page(doc, n, w) => page(doc, n, w, &cancel),
+            Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
         reply(r.unwrap_or_else(|_| Err("解码时出错，这个文件可能已损坏".into())));
     });
@@ -128,7 +145,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
     }
 }
 
-fn open(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
+fn open(path: &Path, cancel: &CancelToken) -> Opened {
     let mut l = read(path, cancel)?;
     l.note = note(path, &l);
     Ok(l)
@@ -183,9 +200,12 @@ fn note(path: &Path, l: &Loaded) -> String {
     v.join("  ·  ")
 }
 
-fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
+fn read(path: &Path, cancel: &CancelToken) -> Opened {
     let source = Source::open(path).map_err(|e| format!("读不到文件：{e}"))?;
-    let session = ariadne_read::open(Arc::new(source)).map_err(|e| explain(&e))?;
+    let session = ariadne_read::open(Arc::new(source)).map_err(|e| Fail {
+        why: explain(&e),
+        locked: ariadne_read::is_locked(&e),
+    })?;
     let desk = desk::of(&*session);
     let table = (desk == Desk::Table)
         .then(|| ariadne_read::table(&session))
@@ -207,7 +227,8 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
         let shade = (desk == Desk::Scan)
             .then(|| ariadne_read::window(&*session, cancel))
             .flatten();
-        return page(session, n, None, cancel).map(|l| Loaded {
+        let l = page(session, n, None, cancel)?;
+        return Ok(Loaded {
             contents,
             shade,
             ..l

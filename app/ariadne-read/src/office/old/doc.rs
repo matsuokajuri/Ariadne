@@ -142,16 +142,13 @@ fn plc(d: &[u8], size: usize) -> (Vec<usize>, Vec<&[u8]>) {
     )
 }
 
-pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
+pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     let broken = || DecodeError::Malformed("not a Word document".into());
-    let main = file.read("WordDocument").map_err(|_| broken())?;
+    let main = file.read("WordDocument").ok_or_else(broken)?;
     let main: &[u8] = &main;
     let flags = u16_at(main, 0x0A).ok_or_else(broken)?;
     if !matches!(u16_at(main, 0), Some(0xA5EC | 0xA5DC)) {
         return Err(broken());
-    }
-    if flags & 0x100 != 0 {
-        return Err(DecodeError::Unsupported("加了密码的文档".into()));
     }
     if u16_at(main, 2).unwrap_or(0) < 0xC1 {
         return Err(DecodeError::Unsupported("Word 95 或更早的格式".into()));
@@ -162,7 +159,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         } else {
             "0Table"
         })
-        .map_err(|_| broken())?;
+        .ok_or_else(broken)?;
     let table: &[u8] = &table;
     let data = file.read("Data").unwrap_or_default();
     let data: &[u8] = &data;

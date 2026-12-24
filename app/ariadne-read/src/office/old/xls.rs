@@ -691,11 +691,11 @@ fn styles(g: &Globals<'_>) -> String {
     )
 }
 
-pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
+pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     let broken = || DecodeError::Malformed("not an Excel workbook".into());
     let stream = ["Workbook", "Book"]
         .iter()
-        .find_map(|n| file.read(n).ok())
+        .find_map(|n| file.read(n))
         .ok_or_else(broken)?;
     let all = records(&stream, 0);
     if all.first().is_none_or(|r| r.id != BOF) {
@@ -710,9 +710,6 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
     }
     let new = u16_at(all[0].d, 0) == Some(0x600);
     let globals = section(&all, 0);
-    if globals.iter().any(|r| r.id == 0x2F) {
-        return Err(DecodeError::Unsupported("加了密码的文档".into()));
-    }
     let code = globals
         .iter()
         .find(|r| r.id == 0x42)

@@ -54,6 +54,14 @@ specular-odf = { path = "../../crates/formats/specular-odf" }
 encoding_rs = "0.8"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 base64 = "0.23"
+# 加了密码的文档：用户输入的密码在内存里解开。
+aes = "0.9"
+blowfish = "0.10"
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+md-5 = { version = "0.10", default-features = false }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 # 代码高亮；纯 Rust 的正则，语法和配色来自 bat。
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }

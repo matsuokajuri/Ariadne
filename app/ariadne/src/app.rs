@@ -30,7 +30,7 @@ use crate::files;
 use crate::films::Films;
 use crate::gpu::Gpu;
 use crate::input::{self, Act, Wheel};
-use crate::loader::{self, Job, Loaded, Song};
+use crate::loader::{self, Fail, Job, Loaded, Song};
 use crate::lyrics::Words;
 use crate::memory::{self, Left, Memory, Style};
 use crate::pixels;
@@ -44,7 +44,7 @@ use crate::subs::{self, Screen, Subs};
 use crate::tracks::{self, Named};
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
-use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lyric, Side, Track};
+use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lock, Lyric, Side, Track};
 
 use play::{choices, row};
 
@@ -65,7 +65,7 @@ const CLICK: f32 = 5.0;
 
 /// 后台线程交回来的东西，带着编号；编号旧了就扔掉。
 enum Reply {
-    Opened(u64, Result<Box<Loaded>, String>),
+    Opened(u64, Result<Box<Loaded>, Fail>),
     Names(u64, Vec<(usize, Named)>),
     /// 片子里带的字幕、音轨、章节。
     Extras(u64, Box<Extras>),
@@ -525,6 +525,7 @@ impl App {
         self.reflow_timer.stop();
         // 上一个文件的提示不带到这一个。
         self.hide_toast(Duration::ZERO);
+        self.drop_lock();
         let ui = self.ui();
         self.fit_book(&ui);
         self.start(Job::Open(path.clone()));
@@ -618,18 +619,20 @@ impl App {
                     }
                 }
                 // 只是这一页打不开，别的还能看。
-                Reply::Opened(_, Err(why)) if self.going.take().is_some() => {
+                Reply::Opened(_, Err(e)) if self.going.take().is_some() => {
                     self.loading = false;
-                    self.toast(&why);
+                    self.toast(&e.why);
                     if let Some(n) = self.want.take() {
                         self.go_page(n);
                     }
                 }
-                Reply::Opened(_, Err(why)) => {
+                Reply::Opened(_, Err(e)) => {
                     self.loading = false;
                     self.slow_timer.stop();
-                    if !(self.auto && self.next_track(true)) {
-                        self.clear_picture(&why);
+                    if e.locked && !self.auto {
+                        self.ask_password();
+                    } else if !(self.auto && self.next_track(true)) {
+                        self.clear_picture(&e.why);
                         self.keep_showing();
                     }
                 }
@@ -665,9 +668,52 @@ impl App {
         }
     }
 
+    /// 要密码的文件：在画面中间输。
+    fn ask_password(&mut self) {
+        let ui = self.ui();
+        let lock = ui.global::<Lock>();
+        if lock.get_busy() {
+            ariadne_read::forget(&lock.get_text());
+            lock.set_tries(lock.get_tries() + 1);
+        } else {
+            self.clear_picture(" ");
+            lock.set_tries(0);
+            lock.set_text(slint::SharedString::default());
+            lock.set_open(true);
+        }
+        lock.set_busy(false);
+    }
+
+    pub fn unlock(&mut self, password: &str) {
+        let ui = self.ui();
+        let lock = ui.global::<Lock>();
+        let Some(path) = self.path().filter(|_| !lock.get_busy()).cloned() else {
+            return;
+        };
+        if password.is_empty() {
+            return;
+        }
+        ariadne_read::remember(password);
+        lock.set_busy(true);
+        self.start(Job::Open(path));
+    }
+
+    /// 不用再输了：打开了，或者去了别的文件。
+    fn drop_lock(&self) {
+        let ui = self.ui();
+        let lock = ui.global::<Lock>();
+        if lock.get_open() {
+            lock.set_open(false);
+            lock.set_busy(false);
+            lock.set_text(slint::SharedString::default());
+            ui.invoke_back_to_keys();
+        }
+    }
+
     fn opened(&mut self, l: Loaded) {
         self.loading = false;
         self.slow_timer.stop();
+        self.drop_lock();
         if self.same_doc(&l) {
             return self.turned(l);
         }
@@ -1183,6 +1229,10 @@ impl App {
             ui.get_toast(),
             ui.get_message(),
         );
+        let lock = ui.global::<Lock>();
+        if lock.get_open() {
+            s += &format!(" | 要密码，错了 {} 次", lock.get_tries());
+        }
         if let Some(p) = &self.detail {
             s += &format!(" | 细节 {},{} {}x{}", p.x, p.y, p.w, p.h);
         }

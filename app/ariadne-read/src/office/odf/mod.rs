@@ -130,12 +130,6 @@ impl Odf {
             return o.sorted(&root).ok_or_else(broken);
         }
         let pkg = Package::open(bytes.to_vec()).ok_or_else(broken)?;
-        if pkg
-            .xml("META-INF/manifest.xml")
-            .is_some_and(|m| m.find("encryption-data").is_some())
-        {
-            return Err(DecodeError::Unsupported("加了密码的文档".into()));
-        }
         let root = pkg
             .text("content.xml")
             .and_then(|t| o.tree(t, is_sheet(bytes)))

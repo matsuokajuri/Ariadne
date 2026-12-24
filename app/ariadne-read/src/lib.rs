@@ -9,6 +9,7 @@ mod dwg;
 mod emoji;
 mod facts;
 mod fonts;
+mod keys;
 mod metafile;
 mod names;
 pub mod office;
@@ -30,6 +31,7 @@ use std::sync::{Arc, LazyLock};
 
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
+pub use keys::{forget, is_locked, remember};
 pub use names::{Names, Scale};
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use plain::{Leaf, set_leaf};
@@ -48,6 +50,7 @@ pub(crate) fn registry() -> &'static Registry {
 /// 程序启动时调用一次：电子书、Markdown 和没嵌字体的 PDF 也用系统里的字体。
 pub fn install() {
     specular_pdf::use_platform_fonts(substitute::find);
+    specular_pdf::use_passwords(keys::used);
     specular_epub::use_platform_fonts(specular_epub::PlatformFonts {
         serif: &["Georgia", "Times New Roman"],
         sans: &["Segoe UI", "Arial"],

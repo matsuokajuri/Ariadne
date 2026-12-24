@@ -4,13 +4,13 @@
 
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find } from "types.slint";
-import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome } from "pages.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock } from "types.slint";
+import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
 import { Reader, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -583,7 +583,8 @@ export component AppWindow inherits Window {
         }
 
         if root.desk == Desk.empty && root.message == "": Welcome { open => { root.act("open"); } }
-        if root.message != "": VerticalLayout {
+        if Lock.open: Unlock { }
+        if root.message != "" && !Lock.open: VerticalLayout {
             x: 0;
             width: root.page-w;
             alignment: center;

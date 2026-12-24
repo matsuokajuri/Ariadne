@@ -9,8 +9,8 @@ use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Props, Rec, Shape};
 use super::{NS, Parts, hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
-use crate::office::link;
 use crate::office::xml::{Package, escape};
+use crate::office::{crypt, link};
 
 /// 一个坐标单位（1/576 英寸）是多少 EMU。
 const UNIT: f64 = 1587.5;
@@ -489,43 +489,40 @@ const PLAIN: Scheme = [
     [0x99, 0xCC, 0],
 ];
 
-pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
-    let broken = || DecodeError::Malformed("not a PowerPoint document".into());
-    let read = |name: &str| {
-        file.read(&format!("{DUAL}{name}"))
-            .or_else(|_| file.read(name))
-    };
-    let main = read("PowerPoint Document").map_err(|_| broken())?;
-    let main: &[u8] = &main;
-    let user = read("Current User").unwrap_or_default();
-    let locked = || DecodeError::Unsupported("加了密码的文档".into());
-    if u32_at(&user, 12) == Some(0xF3D1_C4DF) {
-        return Err(locked());
-    }
-    let pictures = read("Pictures").unwrap_or_default();
+/// `at` 处的那条记录。
+fn record(main: &[u8], at: usize) -> Option<Rec<'_>> {
+    let len = u32_at(main, at + 4)? as usize;
+    escher::records(main.get(at..(at + 8).saturating_add(len).min(main.len()))?)
+        .into_iter()
+        .next()
+}
 
-    // 目录：编号对应最新的位置。
-    let one = |at: usize| {
-        let len = u32_at(main, at + 4)? as usize;
-        escher::records(main.get(at..(at + 8).saturating_add(len).min(main.len()))?)
-            .into_iter()
-            .next()
-    };
-    let mut places: HashMap<u32, usize> = HashMap::new();
-    let mut root = None;
-    let mut edit = u32_at(&user, 16).unwrap_or(0) as usize;
+/// 目录：编号对应最新的位置。这一部分从不加密。
+#[derive(Default)]
+struct Directory {
+    root: Option<u32>,
+    places: HashMap<u32, usize>,
+    /// 加了密码的，写着加密方式的对象。
+    session: Option<u32>,
+}
+
+fn directory(main: &[u8], start: usize) -> Option<Directory> {
+    let one = |at| record(main, at);
+    let mut d = Directory::default();
+    let mut edit = start;
     if one(edit).is_none_or(|r| r.kind != 0x0FF5) {
-        edit = last_edit(main).ok_or_else(broken)?;
+        edit = last_edit(main)?;
     }
     let mut seen = HashSet::new();
     while seen.insert(edit) {
         let Some(e) = one(edit).filter(|r| r.kind == 0x0FF5) else {
             break;
         };
-        if e.data.len() >= 32 && u32_at(e.data, 28).is_some_and(|v| v != 0) {
-            return Err(locked());
+        if e.data.len() >= 32 {
+            let id = u32_at(e.data, 28).filter(|v| *v != 0);
+            d.session = d.session.or(id);
         }
-        root = root.or_else(|| u32_at(e.data, 16));
+        d.root = d.root.or_else(|| u32_at(e.data, 16));
         if let Some(dir) = u32_at(e.data, 12)
             .and_then(|at| one(at as usize))
             .filter(|r| r.kind == 0x1772)
@@ -537,7 +534,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
                     let Some(to) = u32_at(dir.data, at) else {
                         break;
                     };
-                    places.entry((v & 0xF_FFFF) + i).or_insert(to as usize);
+                    d.places.entry((v & 0xF_FFFF) + i).or_insert(to as usize);
                     at += 4;
                 }
             }
@@ -547,6 +544,29 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
             break;
         }
     }
+    Some(d)
+}
+
+pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
+    let broken = || DecodeError::Malformed("not a PowerPoint document".into());
+    let read = |name: &str| {
+        file.read(&format!("{DUAL}{name}"))
+            .or_else(|_| file.read(name))
+    };
+    let mut main = read("PowerPoint Document").map_err(|_| broken())?;
+    let user = read("Current User").unwrap_or_default();
+    let mut pictures = read("Pictures").unwrap_or_default();
+    let start = u32_at(&user, 16).unwrap_or(0) as usize;
+    let Directory {
+        root,
+        places,
+        session,
+    } = directory(&main, start).ok_or_else(broken)?;
+    if let Some(id) = session {
+        crypt::slides(main.to_mut(), pictures.to_mut(), &places, id)?;
+    }
+    let main: &[u8] = &main;
+    let one = |at| record(main, at);
     let get = |id: u32| places.get(&id).and_then(|at| one(*at));
     let doc = root
         .and_then(get)

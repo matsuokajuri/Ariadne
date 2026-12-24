@@ -139,6 +139,18 @@ export global Find {
     callback picked(string);
 }
 
+// 加了密码的文件
+export global Lock {
+    in property <bool> open;
+    // 试过几次都不对
+    in property <int> tries;
+    // 正在用输入的密码打开
+    in property <bool> busy;
+    in-out property <string> text;
+
+    callback go(string);
+}
+
 // 表格
 export global Cells {
     in property <length> gutter: 40px;

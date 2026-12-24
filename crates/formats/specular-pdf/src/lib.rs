@@ -153,10 +153,21 @@ pub fn looks_like_pdf(head: &[u8]) -> bool {
 
 impl Document {
     /// Parses a document. An empty user password is tried, so files that are only
-    /// owner-protected (printing or copying restrictions) open; anything that needs a password is
-    /// [`OpenError::Protected`].
+    /// owner-protected (printing or copying restrictions) open, then those of [`use_passwords`];
+    /// anything that needs another password is [`OpenError::Protected`].
     pub fn open<T: AsRef<[u8]> + Send + Sync + 'static>(data: Arc<T>) -> Result<Self, OpenError> {
-        let pdf = Pdf::new(data).map_err(|e| match e {
+        let mut pdf = Pdf::new(Arc::clone(&data));
+        if let Err(LoadPdfError::Decryption(DecryptionError::PasswordProtected)) = pdf
+            && let Some(passwords) = PASSWORDS.get()
+        {
+            let mut open = passwords()
+                .into_iter()
+                .filter_map(|p| Pdf::new_with_password(Arc::clone(&data), &p).ok());
+            pdf = open.next().ok_or(LoadPdfError::Decryption(
+                DecryptionError::PasswordProtected,
+            ));
+        }
+        let pdf = pdf.map_err(|e| match e {
             LoadPdfError::Decryption(DecryptionError::PasswordProtected) => OpenError::Protected,
             LoadPdfError::Decryption(_) => OpenError::UnsupportedEncryption,
             LoadPdfError::Invalid => OpenError::Invalid,
@@ -427,6 +438,13 @@ fn page_fits(pdf: &Pdf, known: &std::sync::Mutex<HashMap<usize, bool>>, index: u
 pub type FindFont = fn(&FallbackFontQuery) -> Option<(FontData, u32)>;
 
 static PLATFORM_FONTS: OnceLock<FindFont> = OnceLock::new();
+
+static PASSWORDS: OnceLock<fn() -> Vec<String>> = OnceLock::new();
+
+/// Tries the passwords `list` returns on documents that need one. Takes effect once.
+pub fn use_passwords(list: fn() -> Vec<String>) {
+    let _ = PASSWORDS.set(list);
+}
 
 /// Draws the fonts missing from a document with those `find` returns from now on; without an
 /// answer, with one of the standard 14, which have no ideographs. Takes effect once.

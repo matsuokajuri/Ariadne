@@ -59,6 +59,12 @@ impl Package {
         self.names.keys().map(String::as_str)
     }
 
+    /// 压缩包里的真名，不算文件夹。
+    pub fn files(&self) -> impl Iterator<Item = &str> {
+        let all = self.names.values().map(String::as_str);
+        all.filter(|n| !n.ends_with('/'))
+    }
+
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
         let name = self.names.get(&path.to_lowercase())?;
         if let Some(p) = self.parts.get(name) {

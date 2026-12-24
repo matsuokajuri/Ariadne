@@ -1,4 +1,4 @@
-//! 把每页读出来的文字、链接、目录写到屏幕上：`text 文件…`；`-t` 只报每个文件花的时间。
+//! 把每页读出来的文字、链接、目录写到屏幕上：`text 文件…`；`-t` 只报每个文件花的时间，`-p 密码` 用来开加了密码的。
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -47,10 +47,15 @@ fn print_table(path: &str, t: &dyn Table, brief: bool) {
 }
 
 fn main() {
+    ariadne_read::install();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let brief = args.first().is_some_and(|a| a == "-t");
     if brief {
         args.remove(0);
+    }
+    if args.len() > 1 && args[0] == "-p" {
+        ariadne_read::remember(&args[1]);
+        args.drain(..2);
     }
     for path in args {
         let Ok(source) = Source::open(std::path::Path::new(&path)) else {

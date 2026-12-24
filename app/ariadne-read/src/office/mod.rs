@@ -5,6 +5,7 @@
 
 mod art;
 mod chart;
+mod crypt;
 pub(crate) mod csv;
 mod docx;
 mod draw;
@@ -104,7 +105,6 @@ fn broken() -> DecodeError {
 /// 老格式的工作簿，或者扩展名写错了的。
 fn workbook(source: &Source) -> Result<grid::Book> {
     let pkg = if specular_cfb::sniff(source.bytes()) {
-        locked(source.bytes())?;
         old::convert(source.bytes())?
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
@@ -114,26 +114,12 @@ fn workbook(source: &Source) -> Result<grid::Book> {
     xlsx::read(pkg).ok_or_else(broken)
 }
 
-fn locked(bytes: &[u8]) -> Result<()> {
-    let locked = specular_cfb::Cfb::open(bytes).is_ok_and(|c| c.exists("EncryptedPackage"));
-    if locked {
-        Err(DecodeError::Unsupported("加了密码的文档".into()))
-    } else {
-        Ok(())
-    }
-}
-
 fn package(source: &Source) -> Result<xml::Package> {
-    let bytes = source.bytes().to_vec();
-    if specular_cfb::sniff(&bytes) {
-        locked(&bytes)?;
-    }
-    xml::Package::open(bytes).ok_or_else(broken)
+    xml::Package::open(source.bytes().to_vec()).ok_or_else(broken)
 }
 
 fn make(source: &Source) -> Result<Made> {
     if specular_cfb::sniff(source.bytes()) || old::rtf::sniff(source.bytes()) {
-        locked(source.bytes())?;
         let pkg = old::convert(source.bytes())?;
         return if pkg.has("ppt/presentation.xml") {
             pptx::convert(pkg)
@@ -279,6 +265,9 @@ pub fn html(source: &Source) -> Result<String> {
 }
 
 pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
+    let plain = crypt::unlock(source.bytes())?;
+    let plain = plain.map(|b| Arc::new(Source::from_vec(source.path(), b)));
+    let source = plain.as_ref().unwrap_or(source);
     if holds_sheet(source).unwrap_or(is_sheet(ext)) {
         let b = source.bytes();
         let format = if specular_cfb::sniff(b) {
