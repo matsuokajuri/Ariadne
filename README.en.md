@@ -8,7 +8,7 @@
 
 **Pictures, documents, video and music in one window**
 
-A multimedia player and viewer for Windows, written in Rust. Whatever you open, the keys stay the same.
+A multimedia player and viewer for Windows, written in Rust. Every kind of file gets an interface that suits it.
 
 [![Checks](https://img.shields.io/github/actions/workflow/status/matsuokajuri/Ariadne/check.yml?branch=main&label=checks)](https://github.com/matsuokajuri/Ariadne/actions/workflows/check.yml)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
@@ -16,48 +16,75 @@ A multimedia player and viewer for Windows, written in Rust. Whatever you open, 
 
 [Formats](#formats) · [Keys](#keys) · [Build it](#build-it) · [Built on Specular](#built-on-specular)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="Ariadne playing a video: a lake and mountains at dusk, with a subtitle, the progress bar and the controls below" width="880"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="Ariadne playing a video: a lake and mountains at dusk, with the subtitle, progress bar and controls over the picture" width="880"></picture>
 
 <sub>The pictures, subtitles, tracks and documents in the screenshots were made for the demo. The interface is in Simplified Chinese only for now.</sub>
 
 </div>
 
-## One window
+## An interface for every kind of file
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/music-dark.webp"><img src=".github/assets/ariadne/music-light.webp" alt="The music page: the cover on the left, lyrics in the middle, tracks on the right"></picture>
-<h3>Music</h3>
-Cover, lyrics and the other tracks in the folder, side by side. The lyrics follow the song; click a line to jump to it.
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/slides-dark.webp"><img src=".github/assets/ariadne/slides-light.webp" alt="A slide deck: thumbnails on the left, a lake at sunset in the middle, speaker notes below and a Present button at the top"></picture>
+<h3>Slides</h3>
+Thumbnails on the left, speaker notes below. Press Present and the slides fill the screen; the space bar, arrow keys and clickers all work.
 </td>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/midi-dark.webp"><img src=".github/assets/ariadne/midi-light.webp" alt="The MIDI page: a piano keyboard on the left and notes in three colours"></picture>
-<h3>MIDI</h3>
-Notes on a piano roll, with the keys lighting up as they are played and a colour for each channel.
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="A document: page thumbnails on the left and an illustrated PDF"></picture>
+<h3>PDF and Word</h3>
+Read straight down, with thumbnails and contents on the left. Turn page by page or put two side by side, and pick up where you stopped.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/image-dark.webp"><img src=".github/assets/ariadne/image-light.webp" alt="The picture page: a lake by moonlight"></picture>
-<h3>Pictures</h3>
-Zoom with the wheel, drag to move, arrow keys for the next one. SVG stays sharp at any size, and animations play.
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/book-dark.webp"><img src=".github/assets/ariadne/book-light.webp" alt="An e-book: two pages filling the window"></picture>
+<h3>E-books</h3>
+Set again to fit the window, as two pages when it is wide. Change the text size and paper colour; the chapter and how far you are stay at the bottom.
 </td>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="The document page: a PDF with an illustration"></picture>
-<h3>Documents</h3>
-PDFs, Word files, workbooks, slides and e-books all turn with the arrow keys and scroll with the wheel.
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/table-dark.webp"><img src=".github/assets/ariadne/table-light.webp" alt="A workbook: the cell contents on top, four cells selected, with their average and sum at the bottom right"></picture>
+<h3>Tables</h3>
+Move through cells and sheets as in Excel, with headings and frozen rows always in place. Select a few cells to see their average and sum.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/image-dark.webp"><img src=".github/assets/ariadne/image-light.webp" alt="A picture: a lake at dusk, with the other pictures in the folder below"></picture>
+<h3>Pictures</h3>
+Zoom with the wheel, drag to move, with the rest of the folder in a strip below. Rotate them, or play them as a slide show.
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/drawing-dark.webp"><img src=".github/assets/ariadne/drawing-light.webp" alt="A drawing: the floor plan of a small house, with its layers on the right"></picture>
+<h3>Drawings and maps</h3>
+Switch layers on and off, measure between two points, and read the coordinates under the mouse. Maps have a scale bar, and latitude and longitude.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/music-dark.webp"><img src=".github/assets/ariadne/music-light.webp" alt="The music page: the cover and controls on the left, lyrics in the middle, tracks on the right"></picture>
+<h3>Music</h3>
+Cover, lyrics and the other tracks in the folder, side by side. The lyrics follow the song; click a line to jump to it.
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/midi-dark.webp"><img src=".github/assets/ariadne/midi-light.webp" alt="The MIDI page: a piano keyboard on the left, coloured notes, and the parts on the right"></picture>
+<h3>MIDI</h3>
+Notes on a piano roll, with the keys lighting up as they are played. Each part has its own colour and instrument name, and can be dimmed.
 </td>
 </tr>
 </table>
 
+And more: video controls sit over the picture and hide when the mouse rests, with chapters on the left; 3D models turn by hand or on their own; scans such as CT go slice by slice, with lung and bone windows; and fonts let you type a few words to try them.
+
 ## In use
 
 - **Looks, never touches**: no editing, converting or saving, and nothing is ever left in your folders.
-- **Keys keep their meaning**: next file, full screen, zoom and mute work the same for every kind of file. The controls stay in place too.
+- **Keys keep their meaning**: next file, full screen, zoom and file details work the same for every kind of file. Those buttons stay in place too; only the tools between them change.
+- **Where it came from**: press <kbd>I</kbd> for the details: when, where and with what a photo was taken, who wrote a document, how a video is encoded.
 - **Subtitles**: SRT, ASS and Blu-ray picture subtitles, embedded or next to the video, with the text encoding detected.
 - **Audio tracks and speed**: switch tracks without stopping the picture. 0.5× to 3×, with the pitch unchanged.
-- **Picks up where you left off**: remembers the position in long videos and audiobooks, and the subtitles and audio track you chose.
+- **Picks up where you left off**: remembers the position in long videos, audiobooks, documents and e-books, and the subtitles and audio track you chose.
 - **GPU decoding**: H.264 and HEVC are decoded on the graphics card, or in software when it can't.
 - **At home on Windows 11**: dark and light, Mica, and snap layouts on the maximise button.
 
@@ -92,20 +119,29 @@ No real films in RealVideo 8–10 or HD, which most RMVB files are, could be fou
 
 ## Keys
 
-| Key | What it does |
+| Key | Does |
 |---|---|
-| <kbd>Space</kbd> | Play, pause |
-| <kbd>←</kbd> <kbd>→</kbd> | Video and music: 5 seconds back or forward; documents: turn the page; pictures: the next one |
-| <kbd>Home</kbd> <kbd>End</kbd> · <kbd>C</kbd> | Documents: first page, last page · contents |
-| <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Previous, next file |
-| <kbd>↑</kbd> <kbd>↓</kbd> · <kbd>M</kbd> | Volume · mute |
-| <kbd>[</kbd> <kbd>]</kbd> | Slower, faster |
-| <kbd>V</kbd> · <kbd>A</kbd> | Subtitles on or off · next audio track |
-| <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · fit the window · actual size |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>→</kbd> | Previous, next file; for pictures, video and music also <kbd>PgUp</kbd> <kbd>PgDn</kbd> |
 | <kbd>F</kbd> or <kbd>F11</kbd> · <kbd>Esc</kbd> | Full screen · leave it |
+| <kbd>F5</kbd> | Present slides, documents and pictures |
+| <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · fit the window · actual size |
+| <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Contents and thumbnails on the left (for pictures, the strip below) · layers, parts, viewing angles · file details |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a file, or drop one on the window |
 
-The wheel zooms pictures and 3D models, scrolls documents and changes the volume of video and music. With <kbd>Ctrl</kbd> it always zooms.
+The rest move around inside the file, so what they move depends on the file:
+
+| Key | Video and music | Documents, slides, books | Tables | Pictures |
+|---|---|---|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> | 5 seconds back, forward | Turn the page | One cell left, right | Previous, next |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Volume | Scroll | One cell up, down | Zoom |
+| <kbd>Space</kbd> | Play, pause | One screen down | One screen down | Animations: play, pause |
+| <kbd>PgUp</kbd> <kbd>PgDn</kbd> | Other files | One screen up, down | One screen up, down | Other files |
+| <kbd>Home</kbd> <kbd>End</kbd> | Start over, last file | Beginning, end | Start, end of the row | First, last file |
+| Wheel | Volume | Scroll | Scroll | Zoom |
+
+- Video and music also have <kbd>M</kbd> to mute, <kbd>[</kbd> <kbd>]</kbd> for slower and faster, <kbd>V</kbd> for subtitles and <kbd>A</kbd> for the next audio track.
+- <kbd>R</kbd> turns a picture by 90 degrees; <kbd>M</kbd> measures drawings and maps; <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switches the tabs at the bottom of tables and drawings; hold <kbd>Shift</kbd> to select cells.
+- The wheel zooms 3D models, drawings and maps too, and goes slice by slice through scans, as do the arrow keys. With <kbd>Ctrl</kbd> it always zooms.
 
 ## Build it
 
@@ -154,5 +190,6 @@ Work by others in it:
 | [Ghostscript](https://www.ghostscript.com) 10.08.1 | EPS, PS, old AI files | AGPL-3.0; [official source](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/tag/gs10081), [our changes](app/ghostscript.patch) |
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
+| [GeoNames](https://www.geonames.org) place names | Tells where a photo was taken, offline | CC BY 4.0 |
 
 <a href="https://slint.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="64"></picture></a>

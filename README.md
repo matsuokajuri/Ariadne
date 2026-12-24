@@ -8,7 +8,7 @@
 
 **看图、看文档、放视频、听音乐，都在同一个窗口里**
 
-用 Rust 写的 Windows 多媒体播放器和查看器。不管打开的是什么，都用同一套按键。
+用 Rust 写的 Windows 多媒体播放器和查看器。每种文件都有适合它的界面。
 
 [![自动检查](https://img.shields.io/github/actions/workflow/status/matsuokajuri/Ariadne/check.yml?branch=main&label=checks)](https://github.com/matsuokajuri/Ariadne/actions/workflows/check.yml)
 ![支持 Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
@@ -16,48 +16,75 @@
 
 [能打开什么](#能打开什么) · [按键](#按键) · [自己编译](#自己编译) · [来自 Specular](#来自-specular)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="深浅两色的 Ariadne 窗口在放视频：黄昏的湖和远山，下面是字幕、进度条和控制按钮" width="880"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="Ariadne 在放视频：黄昏的湖和远山，字幕、进度条和按钮都盖在画面上" width="880"></picture>
 
 <sub>截图里的画面、字幕、曲目和文档都是为演示做的。</sub>
 
 </div>
 
-## 一个窗口
+## 每种文件，各有各的界面
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/music-dark.webp"><img src=".github/assets/ariadne/music-light.webp" alt="音乐页：左边是封面，中间是跟着唱的歌词，右边是曲目"></picture>
-<h3>音乐</h3>
-封面、歌词和同一文件夹的曲目排在一起。歌词跟着唱到的地方走，点一句就跳到那一句。
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/slides-dark.webp"><img src=".github/assets/ariadne/slides-light.webp" alt="幻灯片：左边一列缩略图，中间是一张日落的湖，下面是讲者备注，右上角是“放映”按钮"></picture>
+<h3>幻灯片</h3>
+左边一列缩略图，下面是讲者备注。按“放映”就全屏一张张往下放，空格、方向键和翻页笔都能用。
 </td>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/midi-dark.webp"><img src=".github/assets/ariadne/midi-light.webp" alt="MIDI 页：左边是钢琴键盘，右边是三种颜色的音符"></picture>
-<h3>MIDI</h3>
-音符画成卷帘，按下的琴键会亮起来，每个通道一种颜色。
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="文档：左边是每页的缩略图，右边是一份带插图的 PDF"></picture>
+<h3>PDF 和 Word</h3>
+从上往下接着读，左边是缩略图和目录。可以一页一页翻、两页并排，再打开时接着上次的地方。
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/image-dark.webp"><img src=".github/assets/ariadne/image-light.webp" alt="图片页：月夜的湖"></picture>
-<h3>图片</h3>
-滚轮缩放，按住拖动，左右键换下一张。SVG 放多大都清楚，动图会自己动。
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/book-dark.webp"><img src=".github/assets/ariadne/book-light.webp" alt="电子书：左右两页排满窗口"></picture>
+<h3>电子书</h3>
+按窗口大小重新排版，宽了就左右两页。字号和纸的颜色随手调，底下写着读到哪一章、读了多少。
 </td>
 <td width="50%" valign="top">
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="文档页：一份带插图的 PDF"></picture>
-<h3>文档</h3>
-PDF、Word、表格、幻灯片和电子书，都是左右键翻页，滚轮往下看。
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/table-dark.webp"><img src=".github/assets/ariadne/table-light.webp" alt="表格：上面是格子的内容，选中了四个格子，右下角算好了平均和求和"></picture>
+<h3>表格</h3>
+像在 Excel 里一样走格子、换工作表，行号、列标和冻结的行一直都在。选中一片，右下角就有平均和求和。
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/image-dark.webp"><img src=".github/assets/ariadne/image-light.webp" alt="图片：黄昏的湖，下面一条是同一个文件夹里的照片"></picture>
+<h3>图片</h3>
+滚轮缩放，按住拖动，底下一条是同一个文件夹里的图。能转方向，也能像幻灯片那样自动放映。
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/drawing-dark.webp"><img src=".github/assets/ariadne/drawing-light.webp" alt="图纸：一座小屋的平面图，右边是图层"></picture>
+<h3>图纸和地图</h3>
+图层一层层开关，拿尺子量两点有多远，左下角跟着鼠标报坐标。地图有比例尺，坐标是经纬度。
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/music-dark.webp"><img src=".github/assets/ariadne/music-light.webp" alt="音乐页：左边是封面和播放按钮，中间是跟着唱的歌词，右边是曲目"></picture>
+<h3>音乐</h3>
+封面、歌词和同一文件夹的曲目排在一起。歌词跟着唱到的地方走，点一句就跳到那一句。
+</td>
+<td width="50%" valign="top">
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/midi-dark.webp"><img src=".github/assets/ariadne/midi-light.webp" alt="MIDI 页：左边是钢琴键盘，中间是几种颜色的音符，右边是声部"></picture>
+<h3>MIDI</h3>
+音符画成卷帘，按下的琴键会亮起来。每个声部一种颜色，写着是什么乐器，不想看的可以调暗。
 </td>
 </tr>
 </table>
 
+还有别的：视频的按钮盖在画面上，不动鼠标就收起来，有章节的能从左边挑；三维模型能转着看，也能自己慢慢转；CT 这样的扫描一层层翻，能换肺窗、骨窗；字体可以当场写几个字试试。
+
 ## 用起来
 
 - **只看，不改**：没有编辑、转换和另存为，不会在你的文件夹里留下任何东西。
-- **按键的意思不变**：换文件、全屏、缩放、静音，对所有类型都一样。控件的位置也固定，不会随内容换地方。
+- **按键的意思不变**：换文件、全屏、缩放、看信息，对所有类型都一样。这几个按钮的位置也固定，只有中间的工具随文件换。
+- **看得到来历**：按 <kbd>I</kbd> 看这个文件的信息：照片是什么时候、在哪儿、用什么拍的，文档是谁写的，视频用的什么编码。
 - **字幕**：内嵌的和放在旁边的 SRT、ASS、蓝光图形字幕都能用，会自动辨认文字编码。
 - **音轨和倍速**：有多条声音时可以随时切换，画面不停。0.5 到 3 倍速，声音不变调。
-- **接着上次看**：记得长视频和有声书放到哪儿、选了哪条字幕和音轨。
+- **接着上次看**：记得长视频、有声书、文档和电子书看到哪儿，也记得选了哪条字幕和音轨。
 - **显卡解码**：H.264 和 HEVC 交给显卡，显卡做不了就换成软件解码。
 - **跟着系统走**：深色和浅色界面、云母背景，鼠标停在最大化按钮上会弹出 Windows 11 的分屏布局。
 
@@ -94,18 +121,27 @@ RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实
 
 | 按键 | 作用 |
 |---|---|
-| <kbd>空格</kbd> | 播放、暂停 |
-| <kbd>←</kbd> <kbd>→</kbd> | 视频和音乐：退、进 5 秒；文档：翻页；图片：换一张 |
-| <kbd>Home</kbd> <kbd>End</kbd> · <kbd>C</kbd> | 文档：第一页、最后一页 · 目录 |
-| <kbd>PgUp</kbd> <kbd>PgDn</kbd> | 上一个、下一个文件 |
-| <kbd>↑</kbd> <kbd>↓</kbd> · <kbd>M</kbd> | 音量 · 静音 |
-| <kbd>[</kbd> <kbd>]</kbd> | 慢一档、快一档 |
-| <kbd>V</kbd> · <kbd>A</kbd> | 开关字幕 · 换音轨 |
-| <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 缩放 · 适应窗口 · 原始大小 |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>→</kbd> | 上一个、下一个文件；图片、视频和音乐也可以用 <kbd>PgUp</kbd> <kbd>PgDn</kbd> |
 | <kbd>F</kbd> 或 <kbd>F11</kbd> · <kbd>Esc</kbd> | 全屏 · 退出全屏 |
+| <kbd>F5</kbd> | 放映幻灯片、文档和图片 |
+| <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 缩放 · 适应窗口 · 原始大小 |
+| <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 左边的目录和缩略图（图片是底下那一条） · 图层、声部、看的角度 · 文件信息 |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开文件，也可以直接拖进窗口 |
 
-滚轮在图片和三维模型上是缩放，在文档上是滚动，在视频和音乐上是调音量；按住 <kbd>Ctrl</kbd> 一律是缩放。
+剩下的键管“在里面走”，走的是什么随文件变：
+
+| 按键 | 视频和音乐 | 文档、幻灯片和书 | 表格 | 图片 |
+|---|---|---|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> | 退、进 5 秒 | 翻页 | 左右走一格 | 换一张 |
+| <kbd>↑</kbd> <kbd>↓</kbd> | 音量 | 往上、往下滚 | 上下走一格 | 缩放 |
+| <kbd>空格</kbd> | 播放、暂停 | 往下看一屏 | 往下看一屏 | 动图：播放、暂停 |
+| <kbd>PgUp</kbd> <kbd>PgDn</kbd> | 换文件 | 上、下一屏 | 上、下一屏 | 换文件 |
+| <kbd>Home</kbd> <kbd>End</kbd> | 从头放、最后一个文件 | 开头、末尾 | 行首、行尾 | 第一个、最后一个文件 |
+| 滚轮 | 音量 | 滚动 | 滚动 | 缩放 |
+
+- 视频和音乐还有：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 慢一档、快一档，<kbd>V</kbd> 开关字幕，<kbd>A</kbd> 换音轨。
+- 图片按 <kbd>R</kbd> 转 90 度；图纸和地图按 <kbd>M</kbd> 量尺寸；表格和图纸按 <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 换底下的标签，表格里按住 <kbd>Shift</kbd> 走就是连着选。
+- 三维、图纸和地图也是滚轮缩放；CT 这样的扫描，滚轮和方向键都是一层层走。按住 <kbd>Ctrl</kbd> 滚，一律是缩放。
 
 ## 自己编译
 
@@ -156,5 +192,6 @@ Ariadne 自己写的部分（`app/ariadne`、`app/ariadne-read`、`app/ariadne-c
 | [Ghostscript](https://www.ghostscript.com) 10.08.1 | EPS、PS、老版本的 AI | AGPL-3.0，[官方源码](https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/tag/gs10081)，[我们的改动](app/ghostscript.patch) |
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
+| [GeoNames](https://www.geonames.org) 的地名数据 | 从照片的坐标认出是哪儿，全程不联网 | CC BY 4.0 |
 
 <a href="https://slint.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="64"></picture></a>
