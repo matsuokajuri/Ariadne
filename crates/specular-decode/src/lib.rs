@@ -158,7 +158,7 @@ pub use dicom_dec::{
     Calibration, DEFAULT_CINE_FRAME, Graphics, MedicalSummary, ModalityFrame, SpacingKind,
     Uncalibrated, Voi, VoiFunction, VoiSource, open_dicom_frame,
 };
-pub use epub_dec::set_book_page;
+pub use epub_dec::{book_model, chapters, open_book, set_book_page};
 pub use exif::{
     exif_date_taken, exif_facts, exif_orientation, exif_position, jpeg_exif, png_date_taken,
 };
@@ -2194,6 +2194,8 @@ pub struct BookModel {
     pub version: Option<String>,
     pub fixed_layout: bool,
     pub right_to_left: bool,
+    /// Where each page lies in an opened spread, for fixed layouts that tell.
+    pub sides: Vec<Option<specular_epub::Side>>,
     pub contents: usize,
     pub pages: usize,
     pub fonts: usize,

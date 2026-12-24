@@ -28,6 +28,7 @@ mod sound;
 mod strip;
 mod subs;
 mod text;
+mod tone;
 mod tracks;
 mod view;
 mod voices;

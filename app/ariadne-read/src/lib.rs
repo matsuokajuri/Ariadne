@@ -3,6 +3,7 @@
 //! Specular 的解码器不显示、或者只显示一个开头的文件，在这里排成页面，
 //! 仍然以 [`Session`] 的样子交出去，播放器那边不用区分。
 
+mod book;
 mod chm;
 mod code;
 mod colour;
@@ -31,6 +32,7 @@ pub mod words;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+pub use book::{Side, spread};
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use keys::{forget, is_locked, remember};
@@ -161,6 +163,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
+        "epub" | "mobi" | "azw" | "azw3" | "prc" | "fb2" => book::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,

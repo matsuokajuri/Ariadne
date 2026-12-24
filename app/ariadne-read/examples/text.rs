@@ -1,4 +1,4 @@
-//! 把每页读出来的文字、链接、目录写到屏幕上：`text 文件…`；`-t` 只报每个文件花的时间，`-p 密码` 用来开加了密码的。
+//! 把每页读出来的文字、链接、目录写到屏幕上：`text 文件…`；`-t` 只报每个文件花的时间，`-p 密码` 用来开加了密码的，`-z 倍数` 是书的字号。
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -55,6 +55,14 @@ fn main() {
     }
     if args.len() > 1 && args[0] == "-p" {
         ariadne_read::remember(&args[1]);
+        args.drain(..2);
+    }
+    if args.len() > 1 && args[0] == "-z" {
+        ariadne_read::set_leaf(ariadne_read::Leaf {
+            size: (560.0, 794.0),
+            margin: 50.0,
+            letters: args[1].parse().unwrap_or(1.0),
+        });
         args.drain(..2);
     }
     for path in args {

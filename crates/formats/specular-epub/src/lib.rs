@@ -32,7 +32,8 @@ pub use convert::mobi::{is_kfx, is_mobi};
 pub use convert::{Builder, Toc};
 pub use fonts::{PlatformFonts, use_platform_fonts};
 pub use layout::{LinkTo, Pages, TextLine};
-pub use xml::decode_entities as unescape;
+pub use package::resolve;
+pub use xml::{decode_entities as unescape, decode_text};
 
 /// Largest XHTML, CSS, NCX or OPF part read.
 const MAX_TEXT_PART: u64 = 64 << 20;
@@ -124,6 +125,15 @@ pub enum Layout {
     Reflowable,
     /// Fixed layout: every document is one page of its own size.
     PrePaginated,
+}
+
+/// Where a page lies when the book is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+    /// Alone, across the middle.
+    Center,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -402,6 +412,46 @@ impl Book {
             .iter()
             .map(|s| p.manifest[s.manifest].path.as_str())
             .collect()
+    }
+
+    /// Whether the pages have sizes of their own (all of the book's, or this document's).
+    pub fn is_fixed(&self, spine: usize) -> bool {
+        let p = &self.inner.pkg;
+        let own = p.spine.get(spine).map_or("", |s| s.properties.as_str());
+        if p.metadata.layout == Layout::PrePaginated {
+            !own.contains("rendition:layout-reflowable")
+        } else {
+            own.contains("rendition:layout-pre-paginated")
+        }
+    }
+
+    /// Which half of an opened spread this spine document asks for.
+    pub fn side(&self, spine: usize) -> Option<Side> {
+        let own = &self.inner.pkg.spine.get(spine)?.properties;
+        own.split_whitespace()
+            .find_map(|p| match p.strip_prefix("rendition:").unwrap_or(p) {
+                "page-spread-left" => Some(Side::Left),
+                "page-spread-right" => Some(Side::Right),
+                "page-spread-center" => Some(Side::Center),
+                _ => None,
+            })
+    }
+
+    /// The size of fixed-layout pages that do not tell their own.
+    pub fn viewport(&self) -> Option<(f32, f32)> {
+        self.inner.pkg.viewport
+    }
+
+    /// Whether the package names a cover picture or page.
+    pub fn names_cover(&self) -> bool {
+        let p = &self.inner.pkg;
+        p.cover_image.is_some() || p.cover_page.is_some()
+    }
+
+    /// The files the package lists: path and media type.
+    pub fn files(&self) -> impl Iterator<Item = (&str, &str)> {
+        let all = self.inner.pkg.manifest.iter();
+        all.map(|m| (m.path.as_str(), m.media_type.as_str()))
     }
 
     /// The package file's path.

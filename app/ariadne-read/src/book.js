@@ -1,0 +1,68 @@
+// 在一章装好以后跑：垫上我们的底样，量一量这一章该印在多大的纸上。
+(async o => {
+    const d = document, X = 'http://www.w3.org/1999/xhtml', e = d.documentElement;
+    if (!location.href.startsWith(o.host)) return { blank: 1 };
+    if (d.getElementsByTagName('parsererror').length) return { again: 1 };
+    const make = (tag, text) => {
+        const n = d.createElementNS(X, tag);
+        if (text) n.textContent = text;
+        return n;
+    };
+    let head = d.head;
+    if (!head) e.insertBefore(head = make('head'), e.firstChild);
+    const b = d.body;
+    if (!b) return { blank: 1 };
+    if (!e.getAttribute('lang') && !e.getAttribute('xml:lang') && o.lang) e.setAttribute('lang', o.lang);
+    // 书自己没说的才用这些；书说了的听书的。
+    head.insertBefore(make('style', o.base), head.firstChild);
+
+    const see = n => n.namespaceURI == X || n.localName != 'image';
+    const pics = [...b.querySelectorAll('img,svg,object,video')].filter(n => see(n) && !n.parentElement.closest('svg'));
+    const words = b.innerText.trim();
+    if (!words && !pics.length) {
+        const back = getComputedStyle(b).backgroundImage != 'none' || b.querySelector('hr,canvas,table,[style*=background]');
+        if (!back && !o.fixed) return { blank: 1 };
+    }
+
+    // 别的章节、目录要跳到的地方：有人指着它，印出来的 PDF 里才有它的位置。
+    const marks = make('div');
+    marks.style.display = 'none';
+    for (const id of o.marks) marks.append(Object.assign(make('a'), { href: '#' + encodeURIComponent(id) }));
+
+    if (o.fixed) {
+        const m = [...d.querySelectorAll('meta')].find(m => m.name == 'viewport');
+        const num = k => parseFloat((m?.content || '').match(new RegExp('(?:^|[\\s,;])' + k + '\\s*=\\s*([\\d.]+)'))?.[1]);
+        let w = num('width'), h = num('height');
+        if (!(w > 0 && h > 0) && e.localName == 'svg') [w, h] = [e.viewBox.baseVal.width, e.viewBox.baseVal.height];
+        if (!(w > 0 && h > 0)) [w, h] = o.size;
+        head.append(make('style', `@page{margin:0!important}html{width:${w}px;height:${h}px;overflow:hidden}body{margin:0;min-height:100%}`));
+        b.append(marks);
+        await d.fonts.ready;
+        return { size: [w, h] };
+    }
+    // 整章就是一张图（封面、插图页）：占满一页，不留边。
+    const one = pics.length == 1 && !words && pics[0];
+    if (one) {
+        const own = one.localName == 'img' ? [one.naturalWidth, one.naturalHeight] : [one.getBoundingClientRect().width, 9e9];
+        if (Math.min(...own) >= 300) {
+            if (one.localName == 'svg') {
+                if (!one.hasAttribute('viewBox')) {
+                    const r = one.getBoundingClientRect();
+                    one.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
+                }
+                one.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+            }
+            b.replaceChildren(one);
+            for (const n of [e, b]) n.removeAttribute('class'), n.removeAttribute('style');
+            one.removeAttribute('class');
+            one.setAttribute('style', 'position:absolute!important;inset:0!important;margin:0!important;border:0!important;'
+                + 'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important');
+            head.append(make('style', '@page{margin:0!important}html,body{margin:0!important;padding:0!important;writing-mode:horizontal-tb!important}'));
+            return { full: 1 };
+        }
+    }
+    head.append(make('style', o.last));
+    b.append(marks);
+    await d.fonts.ready;
+    return { down: getComputedStyle(b).writingMode.startsWith('vertical') ? 1 : 0 };
+})

@@ -46,6 +46,24 @@ pub struct Frame {
     pub corner: bool,
 }
 
+/// 对开时，这一页是一对里的哪一页。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Half {
+    First,
+    Second,
+    Alone,
+}
+
+/// 对开时怎么配对。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pairs {
+    /// 从右往左翻：先看右边那页。
+    pub leftward: bool,
+    /// 照书说的配，不是从头两页两页地配。没说的：封面和跨两页的大图自己占一屏。
+    pub by_book: bool,
+    pub halves: Vec<Option<Half>>,
+}
+
 pub struct Strip {
     /// 每页在 100% 时多大。
     pub sizes: Vec<(f32, f32)>,
@@ -55,6 +73,9 @@ pub struct Strip {
     pub win: (f32, f32),
     /// 一个逻辑像素有几个物理像素：位置都落在物理像素上，字才不糊。
     pub unit: f32,
+    pairs: Pairs,
+    /// 对开的每一屏从哪页开始；空的就是两页两页地配。
+    starts: Vec<u32>,
     /// 窗口的上边在哪一页（并排时是左边那页）往下多少。
     at: u32,
     off: f32,
@@ -76,6 +97,8 @@ impl Strip {
             frame,
             win: (1.0, 1.0),
             unit: 1.0,
+            pairs: Pairs::default(),
+            starts: Vec::new(),
             at: 0,
             off: f32::MIN,
             // 窗口多大还不知道，先记成最左边。
@@ -87,6 +110,37 @@ impl Strip {
         self.sizes.len() as u32
     }
 
+    pub fn set_pairs(&mut self, pairs: Pairs) {
+        self.pairs = pairs;
+        self.pair();
+    }
+
+    /// 按左右键时，往左是不是往后翻。
+    pub fn leftward(&self) -> bool {
+        self.pairs.leftward && self.flow != Flow::Scroll
+    }
+
+    fn pair(&mut self) {
+        self.starts.clear();
+        if !self.pairs.by_book {
+            return;
+        }
+        let half = |p: usize| {
+            self.pairs.halves.get(p).copied().flatten().or_else(|| {
+                let (w, h) = self.sizes[p];
+                (p == 0 || w > h * 1.1).then_some(Half::Alone)
+            })
+        };
+        let mut p = 0;
+        while p < self.sizes.len() {
+            self.starts.push(p as u32);
+            let single = matches!(half(p), Some(Half::Alone | Half::Second))
+                || p + 1 < self.sizes.len()
+                    && matches!(half(p + 1), Some(Half::Alone | Half::First));
+            p += if single { 1 } else { 2 };
+        }
+    }
+
     fn last_row(&self) -> u32 {
         self.row(self.count().saturating_sub(1))
     }
@@ -94,17 +148,51 @@ impl Strip {
     /// 这一页所在那一排的头一页。
     fn row(&self, page: u32) -> u32 {
         match self.flow {
-            Flow::Spread => page & !1,
+            Flow::Spread if self.starts.is_empty() => page & !1,
+            Flow::Spread => {
+                let k = self.starts.partition_point(|s| *s <= page);
+                self.starts[k.max(1) - 1]
+            }
             _ => page,
         }
     }
 
-    fn step(&self) -> u32 {
-        if self.flow == Flow::Spread { 2 } else { 1 }
+    /// 从 `row` 开始的这一排有几页。
+    fn step(&self, row: u32) -> u32 {
+        match self.flow {
+            Flow::Spread if self.starts.is_empty() => 2,
+            Flow::Spread => {
+                let k = self.starts.partition_point(|s| *s <= row);
+                self.starts.get(k).copied().unwrap_or(self.count()) - row
+            }
+            _ => 1,
+        }
+    }
+
+    /// 第几排，和一共多少排。
+    fn rows(&self) -> (u32, u32) {
+        match self.flow {
+            Flow::Spread if self.starts.is_empty() => (self.at / 2, self.last_row() / 2 + 1),
+            Flow::Spread => {
+                let k = self.starts.partition_point(|s| *s <= self.at);
+                (k.max(1) as u32 - 1, self.starts.len() as u32)
+            }
+            _ => (self.at, self.count()),
+        }
     }
 
     fn pages_of(&self, row: u32) -> std::ops::Range<u32> {
-        row..(row + self.step()).min(self.count())
+        row..(row + self.step(row)).min(self.count())
+    }
+
+    /// 此刻看的这一屏，只有一页放在正中间。
+    pub fn alone(&self) -> bool {
+        self.sizes.is_empty() || self.centred(self.at)
+    }
+
+    /// 自己占一屏，放在正中间的。
+    fn centred(&self, row: u32) -> bool {
+        self.flow != Flow::Spread || !self.starts.is_empty() && self.step(row) == 1
     }
 
     /// 一排在 100% 时多大。
@@ -114,7 +202,7 @@ impl Strip {
         let (mut w, mut h) = first;
         // 落单的那一页也按两页宽算，翻到最后大小不变。
         let other = it.next().unwrap_or(first);
-        if self.flow == Flow::Spread {
+        if !self.centred(row) {
             w += other.0;
             h = h.max(other.1);
         }
@@ -124,10 +212,10 @@ impl Strip {
     /// 这一排此刻放大几倍。
     pub fn zoom_of(&self, row: u32) -> f32 {
         let (w, h) = self.natural(row);
-        let gutter = if self.flow == Flow::Spread {
-            self.frame.gutter
-        } else {
+        let gutter = if self.centred(row) {
             0.0
+        } else {
+            self.frame.gutter
         };
         let kw = (self.win.0 - 2.0 * self.frame.pad - gutter).max(40.0) / w;
         let kh = (self.win.1 - 2.0 * self.frame.pad).max(40.0) / h;
@@ -163,7 +251,7 @@ impl Strip {
 
     fn width(&self, row: u32) -> f32 {
         let one = self.pages_of(row).map(|p| self.size(p).0).sum::<f32>();
-        if self.flow == Flow::Spread {
+        if !self.centred(row) {
             let alone = self.pages_of(row).len() == 1;
             self.frame.gutter + if alone { one * 2.0 } else { one }
         } else {
@@ -192,7 +280,7 @@ impl Strip {
                 };
                 return (0, -spare);
             }
-            row -= self.step();
+            row = self.row(row - 1);
             sum += self.advance(row);
         }
     }
@@ -303,6 +391,11 @@ impl Strip {
                 *have = *s;
             }
         }
+        if self.pairs.by_book {
+            // 知道了哪些是跨页的大图，重新配；正看的那页还在眼前。
+            self.pair();
+            self.at = self.row(self.at);
+        }
         self.back_to(keep);
     }
 
@@ -332,11 +425,13 @@ impl Strip {
         loop {
             let h = self.height(row);
             let mut x = self.left(row);
+            let whole = self.width(row) + 2.0 * x;
+            let mirror = self.pairs.leftward && !self.centred(row);
             for p in self.pages_of(row) {
                 let (w, ph) = self.size(p);
                 v.push(Placed {
                     page: p,
-                    x: self.snap(x),
+                    x: self.snap(if mirror { whole - x - w } else { x }),
                     y: self.snap(y + (h - ph) / 2.0),
                     w,
                     h: ph,
@@ -344,7 +439,7 @@ impl Strip {
                 x += w + self.frame.gutter;
             }
             y += self.advance(row);
-            row += self.step();
+            row += self.step(row);
             if self.flow != Flow::Scroll || y >= self.win.1 || row >= self.count() {
                 return v;
             }
@@ -412,9 +507,9 @@ impl Strip {
             return before != (self.at, self.off);
         }
         let to = if forward {
-            Some(self.at + self.step()).filter(|&r| r <= self.last_row())
+            Some(self.at + self.step(self.at)).filter(|&r| r <= self.last_row())
         } else {
-            self.at.checked_sub(self.step())
+            self.at.checked_sub(1).map(|p| self.row(p))
         };
         let Some(to) = to else { return false };
         self.go(to);
@@ -531,7 +626,7 @@ impl Strip {
         let shown = f64::from(self.win.1 / self.advance(self.at).max(1.0));
         let one = match self.flow {
             Flow::Scroll => shown / f64::from(self.count().max(1)),
-            _ => f64::from(self.step()) / f64::from(self.count().max(1)),
+            _ => f64::from(self.step(self.at)) / f64::from(self.count().max(1)),
         };
         (self.place() + one).min(1.0)
     }
@@ -555,8 +650,8 @@ impl Strip {
             return (0.0, 1.0);
         }
         if self.flow != Flow::Scroll {
-            let rows = self.last_row() / self.step();
-            let at = (self.at / self.step()) as f32;
+            let (at, rows) = self.rows();
+            let (at, rows) = (at as f32, rows - 1);
             let inside = self.off.max(0.0) / self.height(self.at).max(1.0);
             let whole =
                 rows == 0 && self.height(self.at) + 2.0 * self.frame.pad <= self.win.1 + 1.0;
@@ -588,8 +683,12 @@ impl Strip {
         }
         let f = f64::from(f.clamp(0.0, 1.0));
         if self.flow != Flow::Scroll {
-            let rows = self.last_row() / self.step();
-            return self.go((f * f64::from(rows)).round() as u32 * self.step());
+            let k = (f * f64::from(self.rows().1 - 1)).round() as u32;
+            return self.go(match (self.flow, self.starts.get(k as usize)) {
+                (Flow::Spread, Some(p)) => *p,
+                (Flow::Spread, None) => k * 2,
+                _ => k,
+            });
         }
         let (row, off) = self.bottom();
         let end = f64::from(row) + f64::from(off / self.advance(row));
@@ -613,7 +712,7 @@ impl Strip {
         if self.flow == Flow::Scroll {
             while row < self.last_row() && at.1 >= y + self.advance(row) {
                 y += self.advance(row);
-                row += self.step();
+                row += 1;
             }
         }
         let fy = (at.1 - y) / self.height(row).max(1.0);
@@ -797,6 +896,43 @@ mod tests {
         s.go_end();
         let last = s.seen();
         assert_eq!((last.len(), last[0].x), (1, p[0].x), "落单的也在左边");
+    }
+
+    #[test]
+    fn comics_open_from_the_right() {
+        let mut s = strip(8, Flow::Spread, Fit::Page);
+        s.resize((1400.0, 500.0), 1.0);
+        s.set_pairs(Pairs {
+            leftward: true,
+            by_book: true,
+            halves: Vec::new(),
+        });
+        // 封面自己在中间。
+        let p = s.seen();
+        assert_eq!(p.len(), 1);
+        assert!((p[0].x + p[0].w / 2.0 - 700.0).abs() < 1.0);
+        // 往后是右边第 2 页、左边第 3 页，挨在一起。
+        assert!(s.turn(true));
+        let p = s.seen();
+        assert_eq!((p[0].page, p[1].page), (1, 2));
+        assert!((p[1].x + p[1].w - p[0].x).abs() < 1.0 && p[1].x < p[0].x);
+        assert!((p[0].x + p[0].w + p[1].x - 1400.0).abs() < 1.0);
+        // 第 4 页是跨页的大图：自己一屏，后面的重新配。
+        s.measured(3, &[(1200.0, 800.0)]);
+        assert_eq!((s.page(), s.starts.as_slice()), (1, &[0, 1, 3, 4, 6][..]));
+        assert!(s.turn(true));
+        assert_eq!((s.page(), s.seen().len()), (3, 1));
+        assert!(s.turn(false));
+        assert_eq!(s.page(), 1);
+        s.bar_to(1.0);
+        assert_eq!((s.page(), s.at_end()), (6, true));
+        // 书说了哪页在哪边，就照书的。
+        s.set_pairs(Pairs {
+            leftward: true,
+            by_book: true,
+            halves: vec![Some(Half::Second), None, None, Some(Half::First)],
+        });
+        assert_eq!(s.starts, [0, 1, 3, 5, 7]);
     }
 
     #[test]

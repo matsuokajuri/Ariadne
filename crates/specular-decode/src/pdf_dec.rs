@@ -276,10 +276,10 @@ impl PdfSession {
 impl PdfSession {
     fn read_text(&self, cancel: &CancelToken) -> Result<PageText> {
         let (doc, page) = (&self.shared.doc, self.page as usize);
-        let words = doc
-            .words(page, &|| cancel.is_cancelled())
+        let content = doc
+            .content(page, &|| cancel.is_cancelled())
             .map_err(render_error)?;
-        let glyphs = words.into_iter().map(|w| PlacedGlyph {
+        let glyphs = content.words.into_iter().map(|w| PlacedGlyph {
             text: w.text,
             at: w.at,
             along: w.along,
@@ -292,6 +292,10 @@ impl PdfSession {
         let links = doc
             .links(page, &|| cancel.is_cancelled())
             .unwrap_or_default();
+        let boxes = content.pictures.iter();
+        text.pictures = boxes
+            .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
+            .collect();
         text.links = links
             .into_iter()
             .map(|l| PageLink {

@@ -45,9 +45,9 @@ use hayro::{RenderCache, RenderSettings};
 
 pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
 pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
-pub use links::{Bookmark, Link, Target};
+pub use links::{Bookmark, Link, Place, Target};
 pub use text::{Info, decode_text_string};
-pub use words::Word;
+pub use words::{Content, Word};
 
 /// The largest side a single render may have (vello_cpu's pixmaps are `u16` wide).
 pub const MAX_RENDER_SIDE: u32 = u16::MAX as u32;
@@ -163,9 +163,9 @@ impl Document {
             let mut open = passwords()
                 .into_iter()
                 .filter_map(|p| Pdf::new_with_password(Arc::clone(&data), &p).ok());
-            pdf = open.next().ok_or(LoadPdfError::Decryption(
-                DecryptionError::PasswordProtected,
-            ));
+            pdf = open
+                .next()
+                .ok_or(LoadPdfError::Decryption(DecryptionError::PasswordProtected));
         }
         let pdf = pdf.map_err(|e| match e {
             LoadPdfError::Decryption(DecryptionError::PasswordProtected) => OpenError::Protected,
@@ -278,6 +278,15 @@ impl Document {
         index: usize,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Vec<Word>, RenderError> {
+        self.content(index, cancelled).map(|c| c.words)
+    }
+
+    /// The text page `index` draws, in drawing order, and where its pictures are.
+    pub fn content(
+        &self,
+        index: usize,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Content, RenderError> {
         if index >= self.page_count() {
             return Err(RenderError::NoSuchPage(index));
         }
@@ -296,6 +305,18 @@ impl Document {
         self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
             let places = places.get_or_init(|| links::Places::new(pdf));
             links::links(pdf, places, index).ok_or(RenderError::NoSuchPage(index))
+        })
+    }
+
+    /// The document's named places: page and points below its upper edge.
+    pub fn places(
+        &self,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<HashMap<Vec<u8>, Place>, RenderError> {
+        let places = Arc::clone(&self.places);
+        self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
+            let places = places.get_or_init(|| links::Places::new(pdf));
+            Ok(places.named(pdf))
         })
     }
 

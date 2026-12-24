@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Instant;
 
+use ariadne_read::Side;
 use ariadne_read::explain;
 use slint::{ComponentHandle, Image, Model, ModelNotify, ModelRc, ModelTracker, SharedPixelBuffer};
 use specular_anim::Waker;
@@ -21,7 +22,8 @@ use crate::memory::Style;
 use crate::pixels::{self, Rgba};
 use crate::press::Press;
 use crate::slots::Slots;
-use crate::strip::{Fit, Flow, Frame, Placed, Strip};
+use crate::strip::{Fit, Flow, Frame, Half, Pairs, Placed, Strip};
+use crate::tone::{self, Area, Keep, tint};
 use crate::words::{News, Texts, Words};
 use crate::{AppWindow, Desk, Doc, Leaf, Thumb};
 
@@ -38,12 +40,7 @@ const THUMBS: usize = 240;
 /// 缩略图的框（逻辑像素），和 `reader.slint` 里最大的一致。
 const THUMB: (f32, f32) = (156.0, 180.0);
 
-/// 纸的颜色：白、米黄、夜间；夜间时字的颜色。
-const CREAM: [u8; 3] = [0xfa, 0xf2, 0xe0];
-const NIGHT: [u8; 3] = [0x1c, 0x1d, 0x20];
-const NIGHT_INK: [u8; 3] = [0xd6, 0xd9, 0xde];
-/// 夜间的彩色字至少这么亮。
-const CLEAR: i32 = 130;
+const WHOLE: Area = [0.0, 0.0, 1.0, 1.0];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Key {
@@ -137,6 +134,8 @@ struct Studio {
     doc: Arc<dyn Session>,
     texts: Arc<Texts>,
     open: Mutex<VecDeque<(u32, Arc<dyn Session>)>>,
+    /// 每页里夜间也照原样的地方。
+    keeps: Mutex<HashMap<u32, Arc<Keep>>>,
 }
 
 impl Studio {
@@ -154,13 +153,55 @@ impl Studio {
         Ok(s)
     }
 
+    /// 第 `n` 页换纸色时要绕开的照片；`page` 是已经画好的整页。
+    fn keep(
+        &self,
+        n: u32,
+        s: &dyn Session,
+        page: Option<&Rgba>,
+        cancel: &CancelToken,
+    ) -> Arc<Keep> {
+        let lock = || self.keeps.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(k) = lock().get(&n) {
+            return Arc::clone(k);
+        }
+        let text = s.page_text(cancel).and_then(Result::ok);
+        let pictures = text.map_or(Vec::new(), |t| t.pictures.clone());
+        let small = page.is_none().then(|| draw(s, 400, cancel).ok()).flatten();
+        let Some(page) = page.or(small.as_ref().map(|s| &s.0)) else {
+            return Arc::default();
+        };
+        let keep = Arc::new(Keep::of(page, &pictures));
+        if !cancel.is_cancelled() {
+            lock().insert(n, Arc::clone(&keep));
+        }
+        keep
+    }
+
+    fn dye(
+        &self,
+        r: &mut Rgba,
+        tone: u8,
+        n: u32,
+        s: &dyn Session,
+        part: Option<Area>,
+        cancel: &CancelToken,
+    ) {
+        let keep = if tone == 2 {
+            self.keep(n, s, part.is_none().then_some(&*r), cancel)
+        } else {
+            Arc::default()
+        };
+        tint(r, tone, &keep, part.unwrap_or(WHOLE));
+    }
+
     fn work(&self, k: Key, unit: f32, cancel: &CancelToken) -> Option<Got> {
         let hold = |r: Rgba| SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h);
         Some(match k {
             Key::Page { n, w, tone } => {
                 let print = self.leaf(n).map_err(|e| explain(&e)).and_then(|s| {
                     let (mut r, whole) = draw(&*s, w, cancel)?;
-                    tint(&mut r.data, tone);
+                    self.dye(&mut r, tone, n, &*s, None, cancel);
                     Ok(Print {
                         pixels: hold(r),
                         whole,
@@ -195,7 +236,16 @@ impl Studio {
                         .and_then(|r| pixels::to_rgba(r, Orientation::NORMAL).ok())
                         .map(|mut r| {
                             flatten(&mut r.data);
-                            tint(&mut r.data, tone);
+                            let tall = k * f64::from(s.info().height.max(1));
+                            let of = |v: u32, all: f64| (f64::from(v) / all) as f32;
+                            let whole = (f64::from(p.full), tall);
+                            let part = [
+                                of(p.x, whole.0),
+                                of(p.y, whole.1),
+                                of(p.x + p.w, whole.0),
+                                of(p.y + p.h, whole.1),
+                            ];
+                            self.dye(&mut r, tone, n, &*s, Some(part), cancel);
                             hold(r)
                         }),
                 }
@@ -209,7 +259,7 @@ impl Studio {
                     n,
                     tone,
                     pixels: r.map(|(mut r, _)| {
-                        tint(&mut r.data, tone);
+                        self.dye(&mut r, tone, n, &*s, None, cancel);
                         hold(r)
                     }),
                 }
@@ -271,48 +321,6 @@ fn flatten(data: &mut [u8]) {
             }
             p[3] = 255;
         }
-    }
-}
-
-/// 换纸色。夜间把明暗倒过来，颜色还是那个颜色；大半是图的页不倒，不然照片成了底片。
-fn tint(data: &mut [u8], tone: u8) {
-    match tone {
-        1 => {
-            for p in data.chunks_exact_mut(4) {
-                for (c, k) in p.iter_mut().zip(CREAM) {
-                    *c = (u32::from(*c) * u32::from(k) / 255) as u8;
-                }
-            }
-        }
-        2 => {
-            let pale = |p: &[u8]| p[..3].iter().all(|c| *c > 224);
-            let sample = data.chunks_exact(4).step_by(61);
-            let all = sample.len();
-            if sample.filter(|p| pale(p)).count() * 5 < all * 2 {
-                return;
-            }
-            for p in data.chunks_exact_mut(4) {
-                let (max, min) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
-                let k = 255 - i32::from(max) - i32::from(min);
-                let turn = |c: u8| (k + i32::from(c)).clamp(0, 255);
-                // 纯蓝倒过来还是纯蓝，在深色底上看不清：眼睛觉得暗的，提亮到看得清。
-                let up = if max == min {
-                    0
-                } else {
-                    let light = |[r, g, b]: [i32; 3]| (r * 54 + g * 183 + b * 19) >> 8;
-                    let was = light([p[0], p[1], p[2]].map(i32::from));
-                    let now = light([p[0], p[1], p[2]].map(turn));
-                    (((255 - was).min(CLEAR) - now) * 256 / (256 - now)).max(0)
-                };
-                for (i, c) in p[..3].iter_mut().enumerate() {
-                    let v = turn(*c);
-                    let v = v + ((255 - v) * up >> 8);
-                    let (a, b) = (i32::from(NIGHT[i]), i32::from(NIGHT_INK[i]));
-                    *c = (a + v * (b - a) / 255) as u8;
-                }
-            }
-        }
-        _ => {}
     }
 }
 
@@ -471,6 +479,7 @@ impl Reader {
             doc: Arc::clone(&doc),
             texts: Arc::clone(&words.texts),
             open: Mutex::default(),
+            keeps: Mutex::default(),
         };
         let unit = ui.window().scale_factor().max(0.1);
         let ring = Arc::clone(&wake);
@@ -482,6 +491,19 @@ impl Reader {
             }
         });
         let mut strip = Strip::new(sizes.clone(), flow_of(style.flow), fit, frame(desk));
+        if let Some((leftward, sides)) = ariadne_read::spread(&*doc) {
+            let half = |s: &Side| match s {
+                Side::Center => Half::Alone,
+                // 从右往左的书，右边那页在前。
+                s if (*s == Side::Right) == leftward => Half::First,
+                _ => Half::Second,
+            };
+            strip.set_pairs(Pairs {
+                leftward,
+                by_book: !sides.is_empty(),
+                halves: sides.iter().map(|s| s.as_ref().map(half)).collect(),
+            });
+        }
         strip.resize((ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)), unit);
         if desk == Desk::Text {
             let room = strip.win.0 - 2.0 * strip.frame.pad;
@@ -507,8 +529,8 @@ impl Reader {
         });
         d.set_thumbs(ModelRc::from(Rc::clone(&thumbs)));
         d.set_notes(slint::SharedString::default());
-        // 代码、小说、书每页一样大。
-        let same = matches!(desk, Desk::Text | Desk::Book);
+        // 代码、小说每页一样大。
+        let same = desk == Desk::Text;
         let mut r = Reader {
             strip,
             words,
@@ -539,11 +561,7 @@ impl Reader {
     fn show_tone(&mut self, ui: &AppWindow) {
         let c = |[r, g, b]: [u8; 3]| slint::Color::from_rgb_u8(r, g, b);
         let d = ui.global::<Doc>();
-        let (paper, ink) = match self.tone {
-            1 => (CREAM, [0, 0, 0]),
-            2 => (NIGHT, NIGHT_INK),
-            _ => ([255; 3], [0; 3]),
-        };
+        let (paper, ink) = tone::colours(self.tone).unwrap_or(([255; 3], [0; 3]));
         d.set_paper(c(paper));
         d.set_paper_ink(c(ink));
         d.set_tone(self.tone.into());
@@ -832,6 +850,7 @@ impl Reader {
             if row.is_finite() { row } else { 1.0 }
         });
         ui.set_zoom(format!("{:.0}%", zoom * 100.0).into());
+        d.set_paired(!self.strip.alone());
         d.set_flow(match self.strip.flow {
             Flow::Scroll => 0,
             Flow::Page => 1,
@@ -947,34 +966,6 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn night_turns_paper_dark_but_keeps_the_hue() {
-        // 一页白纸，上面有一点黑字和红字。
-        let mut d = [255u8; 4 * 400].to_vec();
-        d[..4].copy_from_slice(&[0, 0, 0, 255]);
-        d[4..8].copy_from_slice(&[200, 0, 0, 255]);
-        tint(&mut d, 2);
-        assert_eq!(d[8..11], NIGHT);
-        assert_eq!(d[..3], NIGHT_INK);
-        // 绿和蓝只差夜间的纸和墨自己偏的那一点。
-        let lean = NIGHT_INK[2].abs_diff(NIGHT_INK[1]);
-        assert!(
-            d[4] > d[5] + 100 && d[5].abs_diff(d[6]) <= lean,
-            "红字还是红的：{:?}",
-            &d[4..7]
-        );
-        // 纯蓝的链接提亮，不然在深色底上看不清。
-        let mut link = [255u8; 4 * 400].to_vec();
-        link[..4].copy_from_slice(&[0, 0, 255, 255]);
-        tint(&mut link, 2);
-        assert!(link[0] > 100 && link[2] > link[0] + 60, "{:?}", &link[..3]);
-        // 整页是照片：不动。
-        let mut photo: Vec<u8> = (0..400).flat_map(|_| [90, 120, 60, 255]).collect();
-        let before = photo.clone();
-        tint(&mut photo, 2);
-        assert_eq!(photo, before);
-    }
 
     #[test]
     fn see_through_pages_lie_on_white() {

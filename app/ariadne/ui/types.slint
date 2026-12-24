@@ -98,6 +98,8 @@ export global Doc {
     in property <string> pages;
     // 0 连续，1 单页，2 对开
     in property <int> flow;
+    // 眼前是两页并排（封面、跨页的大图自己占一屏）
+    in property <bool> paired;
     // 0 适合宽度，1 整页，2 自己定
     in property <int> fit;
     // 0 白，1 米黄，2 夜间

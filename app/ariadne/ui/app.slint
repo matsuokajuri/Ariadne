@@ -277,7 +277,7 @@ export component AppWindow inherits Window {
         if root.reads: Reader {
             joined: root.desk == Desk.text || root.desk == Desk.book;
             bare: root.bare;
-            spread: Doc.flow == 2;
+            spread: Doc.paired;
         }
 
         if root.desk == Desk.midi: Image {

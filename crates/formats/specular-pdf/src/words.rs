@@ -24,12 +24,23 @@ pub struct Word {
     pub vertical: bool,
 }
 
+/// What a page shows: its text, and the boxes of its pictures (left, top, right, bottom in
+/// points from the page's top left corner).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Content {
+    pub words: Vec<Word>,
+    pub pictures: Vec<[f32; 4]>,
+}
+
 /// Glyphs kept of one page; pages with more are maps and plots.
 const MAX_GLYPHS: usize = 1 << 20;
+/// Pictures kept of one page: one cut into more strips than this is not worth telling.
+const MAX_PICTURES: usize = 4096;
 
 #[derive(Default)]
 struct Reader {
     out: Vec<Word>,
+    pictures: Vec<[f32; 4]>,
     clips: Vec<Rect>,
     /// Marked content being read, with the text that replaces it and where in `out` it began.
     marks: Vec<Option<(String, usize)>>,
@@ -98,7 +109,21 @@ impl<'a> Device<'a> for Reader {
             self.glyph(g, props.transform * g.transform(), vertical);
         }
     }
-    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        // A stencil is drawn like text, in one colour.
+        if !matches!(image, Image::Raster(_)) || self.pictures.len() >= MAX_PICTURES {
+            return;
+        }
+        let own = Rect::new(0.0, 0.0, image.width().into(), image.height().into());
+        let mut r = props.transform.transform_rect_bbox(own);
+        if let Some(c) = self.clips.last() {
+            r = r.intersect(*c);
+        }
+        if r.width() > 0.5 && r.height() > 0.5 {
+            self.pictures
+                .push([r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32]);
+        }
+    }
     fn pop_clip(&mut self) {
         self.clips.pop();
     }
@@ -142,7 +167,7 @@ fn replace(out: &mut Vec<Word>, from: usize, text: &str) {
     }
 }
 
-pub(crate) fn read(pdf: &Pdf, index: usize) -> Option<Vec<Word>> {
+pub(crate) fn read(pdf: &Pdf, index: usize) -> Option<Content> {
     let page = pdf.pages().get(index)?;
     let transform = page.initial_transform(true).to_kurbo();
     let (w, h) = page.render_dimensions();
@@ -156,5 +181,8 @@ pub(crate) fn read(pdf: &Pdf, index: usize) -> Option<Vec<Word>> {
     );
     let mut reader = Reader::default();
     interpret_page(page, &mut context, &mut reader);
-    Some(reader.out)
+    Some(Content {
+        words: reader.out,
+        pictures: reader.pictures,
+    })
 }

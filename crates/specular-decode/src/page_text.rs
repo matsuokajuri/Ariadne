@@ -60,6 +60,8 @@ pub struct PageText {
     pub areas: Vec<Area>,
     pub lines: Vec<TextLine>,
     pub links: Vec<PageLink>,
+    /// The boxes of the page's pictures.
+    pub pictures: Vec<Area>,
 }
 
 fn union(a: Area, b: Area) -> Area {
@@ -145,6 +147,11 @@ pub fn is_wide(c: char) -> bool {
         | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
+/// Never set at the start of a line: goes to the next one with the character before it.
+fn clings(c: char) -> bool {
+    "、。，．・：；？！）］｝」』】〕〉》〟’”ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ".contains(c)
+}
+
 /// Letters written from right to left.
 pub fn is_rtl(c: char) -> bool {
     matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFC)
@@ -199,7 +206,9 @@ impl Cell {
             dir = unit(g.along).unwrap_or([-up[1], up[0]]);
             from = dot(g.at, dir);
             to = dot(end, dir);
-            across = -dot(g.at, up);
+            // Lines read downwards follow each other to the left, as in vertical writing.
+            let down = dir[1] > 0.7;
+            across = if down { 1.0 } else { -1.0 } * dot(g.at, up);
         }
         let mut area = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for (p, k) in [(g.at, -BELOW), (g.at, ABOVE), (end, -BELOW), (end, ABOVE)] {
@@ -242,6 +251,153 @@ fn same_line(line: &[Cell], b: &Cell) -> bool {
     ahead > -0.6 * em || b.from >= a.from - 0.05 * em
 }
 
+/// Glyphs that stand upright one below the other, each a line of its own to [`same_line`]:
+/// vertical writing as programs draw it that place every glyph themselves.
+fn stack(lines: Vec<Vec<Cell>>) -> Vec<Vec<Cell>> {
+    fn bounds(line: &[Cell]) -> Area {
+        let all = line.iter().map(|c| c.area).reduce(union);
+        all.unwrap_or_default()
+    }
+    /// One ideograph wide: a character, or two digits side by side.
+    fn stub(line: &[Cell]) -> bool {
+        let (Some(a), Some(b)) = (line.first(), line.last()) else {
+            return false;
+        };
+        a.dir[0] > 0.98 && line.len() <= 4 && b.to - a.from <= 1.35 * a.em
+    }
+    let below = |run: &[Vec<Cell>], b: &[Cell]| {
+        let Some(a) = run.last() else { return false };
+        let (ea, eb) = (a[0].em, b[0].em);
+        let em = ea.max(eb);
+        let (p, q) = (bounds(a), bounds(b));
+        let off = ((p[0] + p[2]) - (q[0] + q[2])).abs() / 2.0;
+        let turned = |l: &[Cell]| l[0].dir[1] > 0.98;
+        if em > 1.34 * ea.min(eb) || off > 0.4 * em {
+            return false;
+        }
+        match (stub(a), stub(b)) {
+            (true, true) => {
+                let step = ((q[1] + q[3]) - (p[1] + p[3])) / 2.0;
+                // A long reading beside it pushes the characters of a word apart.
+                let close = run.len() > 2 && {
+                    let o = bounds(&run[run.len() - 2]);
+                    p[1] - o[1] <= 1.12 * em
+                };
+                let most = if close { 2.1 } else { LOOSE };
+                (0.6 * em..=most * em).contains(&step)
+            }
+            // Letters lying on their side between them.
+            (true, false) if turned(b) => (-0.5 * em..=0.6 * em).contains(&(q[1] - p[3])),
+            (false, true) if turned(a) => (-0.5 * em..=0.6 * em).contains(&(q[1] - p[3])),
+            _ => false,
+        }
+    };
+    // How many lines there are at each height.
+    let mut rows: HashMap<i32, u32> = HashMap::new();
+    for l in lines.iter().filter(|l| l[0].dir[0] > 0.98) {
+        *rows.entry(l[0].across.round() as i32).or_default() += 1;
+    }
+    let level = |rows: &HashMap<i32, u32>, y: f32| -> u32 {
+        let y = y.round() as i32;
+        (y - 1..=y + 1).filter_map(|y| rows.get(&y)).sum()
+    };
+    let mut out: Vec<Vec<Cell>> = Vec::new();
+    let mut finish = |mut run: Vec<Vec<Cell>>, notes: Vec<Vec<Cell>>| {
+        let wide = run
+            .iter()
+            .filter(|l| stub(l) && l.iter().any(|c| c.text.chars().any(is_wide)))
+            .count();
+        // How far apart most of them are.
+        let mut steps: Vec<f32> = run
+            .windows(2)
+            .map(|w| (bounds(&w[1])[1] - bounds(&w[0])[1]) / w[0][0].em)
+            .collect();
+        steps.sort_unstable_by(f32::total_cmp);
+        let column = match steps.get(steps.len() / 2) {
+            Some(s) if *s <= 1.12 => true,
+            // Lines of one character each, unless they are the rows of a table.
+            Some(_) => {
+                run.len() > 3 && {
+                    let beside =
+                        |l: &&Vec<Cell>| l[0].dir[0] > 0.98 && level(&rows, l[0].across) > 1;
+                    run.iter().filter(beside).count() * 2 < run.len()
+                }
+            }
+            None => false,
+        };
+        if wide < 2 || !column {
+            out.append(&mut run);
+            out.extend(notes);
+            return;
+        }
+        let mut one: Vec<Cell> = Vec::new();
+        for l in run {
+            if !stub(&l) {
+                let across = one.last().map_or(l[0].across, |c| c.across);
+                one.extend(l.into_iter().map(|c| Cell { across, ..c }));
+                continue;
+            }
+            let (b, em) = (bounds(&l), l[0].em);
+            let (x, y) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+            one.push(Cell {
+                text: l.iter().map(|c| &*c.text).collect::<String>().into(),
+                from: y - em / 2.0,
+                to: y + em / 2.0,
+                across: x,
+                em,
+                area: [x - em / 2.0, y - em / 2.0, x + em / 2.0, y + em / 2.0],
+                dir: [0.0, 1.0],
+            });
+        }
+        out.push(one);
+        out.extend(if notes.is_empty() {
+            notes
+        } else {
+            stack(notes)
+        });
+    };
+    let mut run: Vec<Vec<Cell>> = Vec::new();
+    // Readings and marks beside the column, told once the column is over.
+    let mut notes: Vec<Vec<Cell>> = Vec::new();
+    for l in lines {
+        if let Some(a) = run.last() {
+            if stub(a) && small(&l, a[0].em) && notes.len() < MAX_NOTES {
+                notes.push(l);
+                continue;
+            }
+            if !below(&run, &l) {
+                finish(std::mem::take(&mut run), std::mem::take(&mut notes));
+            }
+        }
+        run.push(l);
+    }
+    if !run.is_empty() {
+        finish(run, notes);
+    }
+    out
+}
+
+/// The most a column of single characters is spaced, from one to the next, in ems.
+const LOOSE: f32 = 1.7;
+
+/// Most lines of small print a line of text goes on after.
+const MAX_NOTES: usize = 200;
+
+/// Set much smaller than text of `em`: the reading over a word, a mark beside it.
+fn small(line: &[Cell], em: f32) -> bool {
+    line.iter().all(|c| c.em <= 0.62 * em)
+}
+
+/// The line that goes on with `c` after the small print over or beside it.
+fn resumed(lines: &[Vec<Cell>], c: &Cell) -> Option<usize> {
+    let back = lines.iter().rev().take(4);
+    let notes = back.take_while(|l| small(l, c.em)).count();
+    let k = lines.len().checked_sub(notes + 1).filter(|_| notes > 0)?;
+    let a = lines[k].last()?;
+    let ahead = (c.from - a.to) / c.em;
+    (same_line(&lines[k], c) && (-0.3..1.2).contains(&ahead)).then_some(k)
+}
+
 /// The lines of glyphs drawn in this order on a page of `size`.
 pub fn assemble(glyphs: impl IntoIterator<Item = PlacedGlyph>, size: (f32, f32)) -> PageText {
     let page = |a: &Area| {
@@ -267,10 +423,13 @@ pub fn assemble(glyphs: impl IntoIterator<Item = PlacedGlyph>, size: (f32, f32))
         }
         match lines.last_mut() {
             Some(l) if same_line(l, &c) => l.push(c),
-            _ => lines.push(vec![c]),
+            _ => match resumed(&lines, &c) {
+                Some(k) => lines[k].push(c),
+                None => lines.push(vec![c]),
+            },
         }
     }
-    let lines: Vec<Row> = lines.into_iter().filter_map(Row::new).collect();
+    let lines: Vec<Row> = stack(lines).into_iter().filter_map(Row::new).collect();
     let wraps = wrapping(&lines, size.0);
     let mut out = PageText::default();
     for (row, wraps) in lines.iter().zip(wraps) {
@@ -359,7 +518,7 @@ impl Row {
         // Along the line and across it, as [`Cell`] measures them.
         let (dir, from, to, across, em) = match flow {
             Flow::Right | Flow::Left => ([1.0, 0.0], area[0], area[2], area[3], area[3] - area[1]),
-            Flow::Down => ([0.0, 1.0], area[1], area[3], -area[0], area[2] - area[0]),
+            Flow::Down => ([0.0, 1.0], area[1], area[3], area[0], area[2] - area[0]),
             Flow::Up => ([0.0, -1.0], -area[3], -area[1], area[2], area[2] - area[0]),
         };
         let long = |a: Area| {
@@ -372,7 +531,7 @@ impl Row {
         let word = chars
             .iter()
             .enumerate()
-            .take_while(|(i, c)| *i == 0 || !(c.0.is_whitespace() || is_wide(c.0)))
+            .take_while(|(i, c)| *i == 0 || !(c.0.is_whitespace() || is_wide(c.0)) || clings(c.0))
             .map(|(_, c)| long(c.1))
             .sum();
         Some(Row {
@@ -457,7 +616,8 @@ impl Row {
         let mut end = first.first()?;
         for c in &first[1..] {
             let (x, y) = (end.text.chars().next_back()?, c.text.chars().next()?);
-            if y.is_whitespace() || is_wide(x) || is_wide(y) || gap(end, c) > 0.17 * c.em {
+            let apart = (is_wide(x) || is_wide(y)) && !clings(y);
+            if y.is_whitespace() || apart || gap(end, c) > 0.17 * c.em {
                 break;
             }
             end = c;
@@ -749,6 +909,63 @@ mod tests {
             .flat_map(|(i, c)| word(&c.to_string(), 10.0 + i as f32 * 8.0, 20.0, 10.0))
             .collect();
         assert_eq!(text(&assemble(g, (200.0, 100.0))), "CHAPTER\n");
+    }
+
+    #[test]
+    fn upright_glyphs_one_below_the_other() {
+        // Two columns, the right one first, with two digits side by side and letters lying on
+        // their side.
+        let mut g = Vec::new();
+        for (i, s) in ["昭", "和", "12", "年"].iter().enumerate() {
+            g.extend(word(s, 80.0, 20.0 + 10.0 * i as f32, 10.0));
+        }
+        for (i, c) in "ab".chars().enumerate() {
+            g.push(PlacedGlyph {
+                text: c.to_string().into(),
+                at: [82.0, 52.0 + 5.0 * i as f32],
+                along: [0.0, 5.0],
+                up: [10.0, 0.0],
+                vertical: false,
+            });
+        }
+        g.extend(word("春", 80.0, 71.0, 10.0));
+        g.extend(word("夏", 60.0, 20.0, 10.0));
+        g.extend(word("秋", 60.0, 30.0, 10.0));
+        g.extend(word("冬", 60.0, 40.0, 10.0));
+        let t = assemble(g, (100.0, 100.0));
+        assert_eq!(text(&t), "昭和12年ab春\n夏秋冬\n");
+        assert!(t.lines.iter().all(|l| l.flow == Flow::Down));
+        // Spaced like lines; the rows of a table, one character each, stay rows.
+        let mut g = Vec::new();
+        for (i, s) in ["年", "次", "报", "告"].iter().enumerate() {
+            g.extend(word(s, 10.0, 20.0 + 15.0 * i as f32, 10.0));
+        }
+        assert_eq!(text(&assemble(g.clone(), (100.0, 100.0))), "年次报告\n");
+        for i in 0..4 {
+            g.extend(word("12", 60.0, 20.0 + 15.0 * i as f32, 10.0));
+        }
+        assert_eq!(assemble(g, (100.0, 100.0)).lines.len(), 8);
+    }
+
+    #[test]
+    fn readings_do_not_break_the_line() {
+        // Across: the reading above the word, drawn right after it.
+        let mut g = word("漢字", 10.0, 30.0, 10.0);
+        g.extend(word("かんじ", 12.0, 20.0, 5.0));
+        g.extend(word("の本", 30.0, 30.0, 10.0));
+        assert_eq!(text(&assemble(g, (200.0, 100.0))), "漢字の本\nかんじ\n");
+        // Down, each glyph placed by itself.
+        let mut g = Vec::new();
+        for (i, c) in ["漢", "字"].iter().enumerate() {
+            g.extend(word(c, 80.0, 20.0 + 10.0 * i as f32, 10.0));
+        }
+        for (i, c) in ["か", "ん", "じ"].iter().enumerate() {
+            g.extend(word(c, 91.0, 16.0 + 5.0 * i as f32, 5.0));
+        }
+        for (i, c) in ["の", "本"].iter().enumerate() {
+            g.extend(word(c, 80.0, 40.0 + 10.0 * i as f32, 10.0));
+        }
+        assert_eq!(text(&assemble(g, (100.0, 100.0))), "漢字の本\nかんじ\n");
     }
 
     #[test]

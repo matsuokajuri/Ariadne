@@ -42,12 +42,15 @@ const MAX_NAMES: usize = 200_000;
 const MAX_LINKS: usize = 20_000;
 const LONGEST_URI: usize = 8192;
 
+/// A page and how far down it.
+pub type Place = (usize, Option<f32>);
+
 /// What destinations are looked up in.
 #[derive(Default)]
 pub(crate) struct Places {
     pages: HashMap<ObjectIdentifier, usize>,
     /// Named destinations: the page and the height on it (user space).
-    names: HashMap<Vec<u8>, (usize, Option<f32>)>,
+    names: HashMap<Vec<u8>, Place>,
 }
 
 fn catalog(pdf: &Pdf) -> Option<Dict<'_>> {
@@ -111,7 +114,7 @@ impl Places {
     }
 
     /// The page and the height on it that an explicit destination names.
-    fn place(&self, o: &Object<'_>) -> Option<(usize, Option<f32>)> {
+    fn place(&self, o: &Object<'_>) -> Option<Place> {
         let a = match o {
             Object::Array(a) => a.clone(),
             Object::Dict(d) => d.get::<Array<'_>>(b"D")?,
@@ -142,17 +145,19 @@ impl Places {
     }
 
     fn destination(&self, pdf: &Pdf, o: &Object<'_>) -> Option<Target> {
-        let (page, top) = match o {
+        let place = match o {
             Object::String(s) => *self.names.get(s.as_bytes())?,
             Object::Name(n) => *self.names.get(n.as_ref())?,
             o => self.place(o)?,
         };
-        let p = pdf.pages().get(page)?;
-        let top = top.map(|y| {
-            let at = p.initial_transform(true).to_kurbo() * Point::new(0.0, f64::from(y));
-            at.y as f32
-        });
+        let (page, top) = below(pdf, place)?;
         Some(Target::Page { page, top })
+    }
+
+    pub(crate) fn named(&self, pdf: &Pdf) -> HashMap<Vec<u8>, Place> {
+        let all = self.names.iter();
+        all.filter_map(|(n, p)| Some((n.clone(), below(pdf, *p)?)))
+            .collect()
     }
 
     /// Where a link annotation or an outline entry leads.
@@ -174,6 +179,16 @@ impl Places {
             _ => None,
         }
     }
+}
+
+/// A height in user space as points below the page's upper edge.
+fn below(pdf: &Pdf, (page, top): Place) -> Option<Place> {
+    let p = pdf.pages().get(page)?;
+    let top = top.map(|y| {
+        let at = p.initial_transform(true).to_kurbo() * Point::new(0.0, f64::from(y));
+        at.y as f32
+    });
+    Some((page, top))
 }
 
 pub(crate) fn links(pdf: &Pdf, places: &Places, index: usize) -> Option<Vec<Link>> {

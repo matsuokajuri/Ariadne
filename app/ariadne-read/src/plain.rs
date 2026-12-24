@@ -38,6 +38,16 @@ pub fn set_leaf(l: Leaf) {
     *LEAF.lock().unwrap_or_else(PoisonError::into_inner) = Some(l);
 }
 
+/// 现在的开本；还没说过时是一本小开本的书。
+pub(crate) fn leaf() -> Leaf {
+    let set = *LEAF.lock().unwrap_or_else(PoisonError::into_inner);
+    set.unwrap_or(Leaf {
+        size: (560.0, 794.0),
+        margin: 50.0,
+        letters: 1.0,
+    })
+}
+
 /// 版面。
 #[derive(Clone, Debug)]
 struct Shape {

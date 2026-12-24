@@ -46,6 +46,7 @@ pub fn decode_rgba(name: &str, bytes: &[u8]) -> Option<Rgba> {
     shown(&*s, r).ok()
 }
 
+#[derive(Clone)]
 pub struct Rgba {
     pub w: u32,
     pub h: u32,

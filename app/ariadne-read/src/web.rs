@@ -244,6 +244,30 @@ impl Browser {
         }
     }
 
+    /// 再开一页，返回跟它说话用的号码。
+    fn another(&mut self) -> Result<String> {
+        let main = self.page.take();
+        let new = (|| {
+            let t = self.ask("Target.createTarget", json!({ "url": "about:blank" }))?;
+            let ask = json!({ "targetId": t["targetId"], "flatten": true });
+            let s = self.ask("Target.attachToTarget", ask)?;
+            s["sessionId"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| failed("开不了新的一页"))
+        })();
+        self.page = main;
+        new
+    }
+
+    /// 对某一页说，不等回答。
+    fn tell(&mut self, page: &str, method: &str, params: Value) -> Result<u32> {
+        let main = self.page.replace(page.to_owned());
+        let id = self.send(method, params);
+        self.page = main;
+        id
+    }
+
     /// 找到启动时开的空白页，后面的命令都对它说。
     fn blank(&mut self) -> Result<()> {
         let all = self.ask("Target.getTargets", json!({}))?;
@@ -360,6 +384,177 @@ impl Typesetter {
             }),
         )?;
         Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
+    }
+}
+
+/// 一批网页，一份份印：电子书的每一章。
+pub trait Batch {
+    /// 第 `i` 份的网址；`again` 是照严格的写法读不通，换宽松的再来。
+    fn address(&self, i: usize, again: bool) -> String;
+    /// 网址里是什么：内容和类型。
+    fn serve(&self, address: &str) -> Option<(Vec<u8>, String)>;
+    /// 装好以后跑的脚本。
+    fn look(&self, i: usize) -> String;
+    /// 看过脚本的结果，说怎么印。
+    fn paper(&self, i: usize, seen: &Value) -> Paper;
+}
+
+pub enum Paper {
+    /// `Page.printToPDF` 的参数。
+    Print(Value),
+    Blank,
+    Again,
+}
+
+/// 一页正在做的那一份做到哪儿了。
+struct Bench {
+    page: String,
+    doc: usize,
+    again: bool,
+    step: Step,
+    /// 等哪一句的回答。
+    id: u32,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    Load,
+    Look,
+    Print,
+    Done,
+}
+
+/// 最多同时开几页。
+const BENCHES: usize = 6;
+
+impl Typesetter {
+    /// 印一批网页，几份同时印；空白的那份返回 `None`。`n` 不能是 0。
+    /// 网页里的东西全从 `batch` 拿，它没有的就当没有。
+    pub fn print_all(self, n: usize, batch: &dyn Batch) -> Result<Vec<Option<Vec<u8>>>> {
+        let mut b = self.0.join().map_err(|_| failed("浏览器没能启动"))??;
+        b.until = Instant::now() + PATIENCE;
+        let cores = std::thread::available_parallelism().map_or(4, |c| c.get());
+        let many = n.min(BENCHES).min(cores.div_ceil(2));
+        let mut pages: Vec<String> = b.page.clone().into_iter().collect();
+        while pages.len() < many {
+            pages.push(b.another()?);
+        }
+        let mut done: Vec<Option<Vec<u8>>> = vec![None; n];
+        let mut next = 0;
+        let mut benches = Vec::new();
+        for page in pages {
+            b.tell(&page, "Page.enable", json!({}))?;
+            b.tell(
+                &page,
+                "Emulation.setScriptExecutionDisabled",
+                json!({ "value": true }),
+            )?;
+            b.tell(
+                &page,
+                "Emulation.setEmulatedMedia",
+                json!({ "media": "screen" }),
+            )?;
+            let all = json!({ "patterns": [{ "urlPattern": "*" }] });
+            b.tell(&page, "Fetch.enable", all)?;
+            let mut d = Bench {
+                page,
+                doc: next,
+                again: false,
+                step: Step::Load,
+                id: 0,
+            };
+            d.load(&mut b, batch)?;
+            next += 1;
+            benches.push(d);
+        }
+        while benches.iter().any(|d| d.step != Step::Done) {
+            let mut m = b.wait("印好的一章", |m| Some(m.take()))?;
+            let Some(d) = m["sessionId"]
+                .as_str()
+                .and_then(|s| benches.iter_mut().find(|d| d.page == s))
+            else {
+                continue;
+            };
+            match m["method"].as_str() {
+                Some("Fetch.requestPaused") => {
+                    let id = &m["params"]["requestId"];
+                    let what = m["params"]["request"]["url"].as_str().unwrap_or("");
+                    match batch.serve(what) {
+                        Some((body, kind)) => {
+                            let body = base64::engine::general_purpose::STANDARD.encode(body);
+                            let answer = json!({
+                                "requestId": id, "responseCode": 200, "body": body,
+                                "responseHeaders": [
+                                    { "name": "Content-Type", "value": kind },
+                                    { "name": "Cache-Control", "value": "max-age=3600" },
+                                ],
+                            });
+                            b.tell(&d.page, "Fetch.fulfillRequest", answer)?;
+                        }
+                        None => {
+                            let answer = json!({ "requestId": id, "errorReason": "Failed" });
+                            b.tell(&d.page, "Fetch.failRequest", answer)?;
+                        }
+                    }
+                }
+                Some("Page.loadEventFired") if d.step == Step::Load => {
+                    let ask = json!({
+                        "expression": batch.look(d.doc), "awaitPromise": true, "returnByValue": true,
+                    });
+                    d.id = b.tell(&d.page, "Runtime.evaluate", ask)?;
+                    d.step = Step::Look;
+                }
+                Some("Inspector.targetCrashed") => return Err(failed("浏览器出错了")),
+                Some(_) => {}
+                None if m["id"] == json!(d.id) => {
+                    if let Some(e) = m.get("error") {
+                        return Err(failed(&e["message"]));
+                    }
+                    // 有进展就接着等。
+                    b.until = Instant::now() + PATIENCE;
+                    let r = m["result"].take();
+                    if let Some(e) = r.get("exceptionDetails") {
+                        return Err(failed(&e["exception"]["description"]));
+                    }
+                    let paper = match d.step {
+                        Step::Look => batch.paper(d.doc, &r["result"]["value"]),
+                        Step::Print => {
+                            done[d.doc] = Some(bytes_of(&r)?);
+                            Paper::Blank
+                        }
+                        _ => continue,
+                    };
+                    match paper {
+                        Paper::Print(how) => {
+                            d.id = b.tell(&d.page, "Page.printToPDF", how)?;
+                            d.step = Step::Print;
+                        }
+                        Paper::Again if !d.again => {
+                            d.again = true;
+                            d.load(&mut b, batch)?;
+                        }
+                        _ if next < n => {
+                            (d.doc, d.again) = (next, false);
+                            next += 1;
+                            d.load(&mut b, batch)?;
+                        }
+                        _ => d.step = Step::Done,
+                    }
+                }
+                None => {}
+            }
+        }
+        Ok(done)
+    }
+}
+
+impl Bench {
+    fn load(&mut self, b: &mut Browser, batch: &dyn Batch) -> Result<()> {
+        let to = json!({ "url": batch.address(self.doc, self.again) });
+        b.tell(&self.page, "Page.navigate", to)?;
+        self.step = Step::Load;
+        self.id = 0;
+        Ok(())
     }
 }
 

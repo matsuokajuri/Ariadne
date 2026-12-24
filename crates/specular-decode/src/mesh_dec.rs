@@ -126,7 +126,9 @@ impl Decoder for MeshDecoder {
             specular_mesh::Error::TooLarge(_) => DecodeError::TooLarge,
             specular_mesh::Error::Unsupported(m) => DecodeError::Unsupported(m),
             specular_mesh::Error::Malformed(m) => DecodeError::Malformed(m),
-            specular_mesh::Error::Empty => DecodeError::Unsupported("a model without triangles".into()),
+            specular_mesh::Error::Empty => {
+                DecodeError::Unsupported("a model without triangles".into())
+            }
         })?;
         let header = match self.0 {
             MeshFormat::Rhino => Some(crate::HeaderFacts {

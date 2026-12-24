@@ -234,11 +234,8 @@ pub(crate) fn ebook_cover(source: &Arc<Source>) -> Option<Arc<dyn Session>> {
     cover_session(source, &book, format)
 }
 
-pub(crate) fn open_book(
-    book: Book,
-    source: Arc<Source>,
-    format: Format,
-) -> Result<Arc<dyn Session>> {
+/// Lays `book` out and shows it as the content of `source`.
+pub fn open_book(book: Book, source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let mut setup = PageSetup::default();
     if let Some(p) = *PAGE.lock().unwrap_or_else(PoisonError::into_inner) {
         (setup.width, setup.height, setup.margin, setup.font_size) = p;
@@ -261,7 +258,12 @@ pub(crate) fn open_book(
             page: pages.toc_page(i).and_then(|p| u32::try_from(p).ok()),
         })
         .collect();
-    let model = book_model(&book, &pages);
+    let mut model = book_model(&book, pages.len());
+    if model.fixed_layout {
+        model.sides = (0..pages.len())
+            .map(|i| book.side(pages.spine_of(i)?))
+            .collect();
+    }
     let shared = Arc::new(Shared {
         book,
         pages,
@@ -274,7 +276,8 @@ pub(crate) fn open_book(
     Ok(Arc::new(EpubSession::new(shared, 0)?))
 }
 
-fn book_model(book: &Book, pages: &Pages) -> BookModel {
+/// What `book` says about itself.
+pub fn book_model(book: &Book, pages: usize) -> BookModel {
     let m = book.metadata();
     let fonts = book.font_paths().len();
     BookModel {
@@ -294,8 +297,9 @@ fn book_model(book: &Book, pages: &Pages) -> BookModel {
         version: Some(m.version.clone()).filter(|v| !v.is_empty()),
         fixed_layout: m.layout == Layout::PrePaginated,
         right_to_left: m.direction == Direction::Rtl,
+        sides: Vec::new(),
         contents: book.toc().len(),
-        pages: pages.len(),
+        pages,
         fonts,
         obfuscated_fonts: book.obfuscated_fonts().len(),
     }
@@ -315,29 +319,33 @@ struct Shared {
 
 impl Shared {
     fn chapter(&self, page: usize) -> Option<Arc<str>> {
-        let titles = self.chapters.get_or_init(|| {
-            let mut out: Vec<Option<Arc<str>>> = vec![None; self.pages.len()];
-            // Entries in reading order: each one names the pages from its own to the next.
-            let mut starts: Vec<(usize, Arc<str>)> = self
-                .contents
-                .iter()
-                .filter_map(|e| Some((e.page? as usize, e.title.clone())))
-                .filter(|(_, t)| !t.is_empty())
-                .collect();
-            starts.sort_by_key(|s| s.0);
-            for (k, (p, t)) in starts.iter().enumerate() {
-                let end = starts
-                    .get(k + 1)
-                    .map_or(out.len(), |n| n.0.max(*p + 1))
-                    .min(out.len());
-                for slot in out.iter_mut().take(end).skip(*p) {
-                    *slot = Some(t.clone());
-                }
-            }
-            out
-        });
+        let titles = self
+            .chapters
+            .get_or_init(|| chapters(&self.contents, self.pages.len()));
         titles.get(page).cloned().flatten()
     }
+}
+
+/// The chapter each of `pages` pages belongs to, from the contents.
+pub fn chapters(contents: &[ContentsEntry], pages: usize) -> Vec<Option<Arc<str>>> {
+    let mut out: Vec<Option<Arc<str>>> = vec![None; pages];
+    // Entries in reading order: each one names the pages from its own to the next.
+    let mut starts: Vec<(usize, Arc<str>)> = contents
+        .iter()
+        .filter_map(|e| Some((e.page? as usize, e.title.clone())))
+        .filter(|(_, t)| !t.is_empty())
+        .collect();
+    starts.sort_by_key(|s| s.0);
+    for (k, (p, t)) in starts.iter().enumerate() {
+        let end = starts
+            .get(k + 1)
+            .map_or(pages, |n| n.0.max(*p + 1))
+            .min(pages);
+        for slot in out.iter_mut().take(end).skip(*p) {
+            *slot = Some(t.clone());
+        }
+    }
+    out
 }
 
 struct EpubSession {
@@ -523,6 +531,12 @@ impl Session for EpubSession {
                     LinkTo::Address(s) => LinkTarget::Web(s.as_str().into()),
                 },
             })
+            .collect();
+        out.pictures = self
+            .shared
+            .pages
+            .pictures(page)
+            .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
             .collect();
         Some(Ok(Arc::new(out)))
     }

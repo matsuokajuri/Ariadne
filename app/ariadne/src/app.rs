@@ -922,8 +922,11 @@ impl App {
             Act::PrevFile => self.step_file(false),
             Act::FirstFile => self.go_file(0),
             Act::LastFile => self.go_file(self.files.len().saturating_sub(1)),
-            Act::NextPage => self.turn_page(true),
-            Act::PrevPage => self.turn_page(false),
+            Act::NextPage | Act::PrevPage => {
+                // 从右往左翻的书，左边才是下一页。
+                let back = self.reader.as_ref().is_some_and(|r| r.strip.leftward());
+                self.turn_page((a == Act::NextPage) != back);
+            }
             Act::NextTab => self.step_tab(1),
             Act::PrevTab => self.step_tab(-1),
             Act::ScreenDown => self.screen(true),

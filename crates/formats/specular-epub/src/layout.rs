@@ -233,6 +233,18 @@ impl Pages {
             })
     }
 
+    /// The boxes of the pictures of page `i`: left, top, right and bottom (CSS px).
+    pub fn pictures(&self, i: usize) -> impl Iterator<Item = [f32; 4]> {
+        self.pages
+            .get(i)
+            .into_iter()
+            .flat_map(|p| &p.items)
+            .filter_map(|it| match *it {
+                Item::Image { x, y, w, h, .. } => Some([x, y, x + w, y + h]),
+                _ => None,
+            })
+    }
+
     /// The links of page `i`: left, top, right and bottom (CSS px), and where each leads.
     pub fn links(&self, i: usize) -> impl Iterator<Item = ([f32; 4], &LinkTo)> {
         self.pages
