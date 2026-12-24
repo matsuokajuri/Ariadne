@@ -39,12 +39,14 @@ pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use keys::{forget, is_locked, remember};
 pub use names::{Names, Scale};
+pub use office::review;
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use plain::{Leaf, set_leaf};
 pub use shape::{Shape, has_notes, notes, raw, shape, table, write_with};
 pub use slices::{Window, members, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
+use specular_decode::remark::Unshown;
 use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
 
@@ -284,6 +286,20 @@ fn some(v: Vec<&str>) -> Option<String> {
     (!v.is_empty()).then(|| v[..v.len().min(3)].join("、") + more)
 }
 
+/// 文档里有、可是页面上看不到的东西。
+fn unshown(s: &dyn Session) -> Vec<String> {
+    let all = s.unshown();
+    let files = all.iter().filter_map(|u| match u {
+        Unshown::Attachment(name) => Some(&**name),
+        Unshown::LiveForm => None,
+    });
+    let files = some(files.collect()).map(|f| format!("夹带的附件没有打开：{f}"));
+    let form = all.contains(&Unshown::LiveForm).then(|| {
+        "这是动态表单（XFA），要用 Adobe Acrobat 才能看，现在看到的只是它留的占位页".to_owned()
+    });
+    form.into_iter().chain(files).collect()
+}
+
 /// 打开了，但有些东西没画出来：告诉用户缺了什么。
 pub fn missing(s: &dyn Session) -> Vec<String> {
     if let Some(m) = s.mesh() {
@@ -305,7 +321,7 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
         return own.chain(lost).collect();
     }
     let Some(d) = s.drawing() else {
-        return postscript::note(s).into_iter().collect();
+        return postscript::note(s).into_iter().chain(unshown(s)).collect();
     };
     let mut kinds: Vec<&str> = d
         .prepared

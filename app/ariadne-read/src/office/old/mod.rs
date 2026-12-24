@@ -233,3 +233,20 @@ pub const NS: &str =
 pub fn hex(c: [u8; 3]) -> String {
     format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2])
 }
+
+/// 日期压在四个字节里：分、时、日、月、年各占几位。
+pub fn moment(n: i32) -> String {
+    let n = n as u32;
+    let bits = |from: u32, len: u32| n >> from & ((1 << len) - 1);
+    if n == 0 {
+        return String::new();
+    }
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}",
+        1900 + bits(20, 9),
+        bits(16, 4),
+        bits(11, 5),
+        bits(6, 5),
+        bits(0, 6)
+    )
+}

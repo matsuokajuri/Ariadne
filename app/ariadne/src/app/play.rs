@@ -499,7 +499,7 @@ impl App {
                 ..Choice::default()
             }
         })));
-        self.show_rail();
+        self.show_rail(false);
     }
 
     pub(super) fn at_fraction(&self, f: f32) -> Option<Duration> {

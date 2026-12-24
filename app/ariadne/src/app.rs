@@ -32,6 +32,7 @@ use crate::input::{self, Act, Wheel};
 use crate::loader::{self, Fail, Job, Loaded, Song};
 use crate::lyrics::Words;
 use crate::memory::{self, Left, Memory, Style};
+use crate::notes::{self, Notes};
 use crate::pixels;
 use crate::playing::Playing;
 use crate::reader::{self, Reader};
@@ -78,6 +79,8 @@ enum Reply {
     Parts(u64, Vec<(String, String)>),
     /// 信息面板。
     Facts(u64, Vec<Facts>),
+    /// 批注说的是原文里的哪些字。
+    Quotes(u64, notes::Quotes),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -135,6 +138,8 @@ pub struct App {
     item: Option<Loaded>,
     /// 目录每一条在第几页。
     chapters: Vec<u32>,
+    /// 左边那一栏里有哪几页。
+    tabs: Vec<i32>,
     /// 在看的文件，记位置用。
     mark: Option<String>,
     memory: Memory,
@@ -194,6 +199,7 @@ pub struct App {
 
     // --- 文档、书、表格 ---
     reader: Option<Reader>,
+    notes: Option<Notes>,
     grid: Option<Grid>,
     /// 正看的这一类文档怎么摆。
     style: Style,
@@ -203,7 +209,7 @@ pub struct App {
     again: Option<f64>,
     /// 那儿是第几章、章里的几分之几，和头几个字：页数变了，靠它们找准。
     chapter: Option<(usize, f32)>,
-    first: Option<String>,
+    first: Option<(String, f32)>,
 
     // --- 两边和底下 ---
     films: Option<Films>,
@@ -280,6 +286,7 @@ impl App {
                 queue: false,
                 item: None,
                 chapters: Vec::new(),
+                tabs: Vec::new(),
                 mark: None,
                 memory: Memory::load(Memory::place()),
                 saved_at: Instant::now(),
@@ -312,6 +319,7 @@ impl App {
                 followed: None,
                 offer_back: Cell::new(false),
                 reader: None,
+                notes: None,
                 grid: None,
                 style: reader::style(Desk::Paper, None, false),
                 leaf: (0.0, 0.0, 0.0),
@@ -608,7 +616,8 @@ impl App {
         let side = ui.global::<Side>();
         side.set_tabs(ModelRc::default());
         side.set_panel(0);
-        self.show_rail();
+        self.notes = None;
+        self.show_rail(false);
         // 歌放不了时列表还在，点别的就能离开。
         let song = self.path().is_some_and(|p| files::is_sound(p));
         self.show_list(song);
@@ -726,10 +735,18 @@ impl App {
                         }
                     }
                 }
-                Reply::Parts(v, _) | Reply::Facts(v, _) | Reply::Trial(v, _) if v != self.visit => {
-                }
+                Reply::Parts(v, _)
+                | Reply::Facts(v, _)
+                | Reply::Trial(v, _)
+                | Reply::Quotes(v, _)
+                    if v != self.visit => {}
                 Reply::Parts(_, names) => self.parts_named(names),
                 Reply::Facts(_, f) => self.show_facts(&f),
+                Reply::Quotes(_, q) => {
+                    if let Some(n) = &mut self.notes {
+                        n.quoted(q);
+                    }
+                }
                 Reply::Trial(_, p) => self.show_trial(p),
             }
         }
@@ -823,7 +840,8 @@ impl App {
         self.unlight();
         self.show_page();
         self.show_ways();
-        self.show_rail();
+        self.open_notes();
+        self.show_rail(same);
         self.show_panel();
         if desk::reads(desk) {
             self.open_reader(again);
@@ -1349,6 +1367,9 @@ impl App {
         }
         if let Some(g) = &self.grid {
             s += &format!(" | {}", g.describe());
+        }
+        if let Some(n) = &self.notes {
+            s += &format!(" | {}", n.describe());
         }
         if let Some(l) = self.item.as_ref().filter(|l| l.pages > 1) {
             s += &format!(

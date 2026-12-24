@@ -400,12 +400,31 @@ impl Maker {
                 let _ = write!(out, "<bookmarkEnd id=\"{}\"/>", escape(id));
             }
             "Word.Comment" => {
-                let at = self.note(2, content, &by);
-                let _ = write!(out, "<commentReference id=\"{at}\"/>");
+                let id = escape(id);
+                let body = self.aside(content, NOTES[2].2);
+                let _ = write!(self.foot[2], "<comment id=\"{id}\"{by}>{body}</comment>");
+                let _ = write!(out, "<commentReference id=\"{id}\"/>");
             }
-            "Word.Comment.Start" | "Word.Comment.End" => {}
-            // 改格式之前的样子，不用。
-            "Word.Formatting" | "Word.Numbering" => {}
+            "Word.Comment.Start" | "Word.Comment.End" => {
+                let end = if kind.ends_with("End") {
+                    "End"
+                } else {
+                    "Start"
+                };
+                let _ = write!(out, "<commentRange{end} id=\"{}\"/>", escape(id));
+            }
+            // 里面是改格式之前的样子。
+            "Word.Formatting" => {
+                let tag = match n.parent().map(|p| p.tag_name().name()) {
+                    Some("rPr") => "rPrChange",
+                    Some("pPr") => "pPrChange",
+                    _ => return,
+                };
+                let _ = write!(out, "<{tag}{by}>");
+                self.all(content, out);
+                let _ = write!(out, "</{tag}>");
+            }
+            "Word.Numbering" => {}
             _ => self.all(content, out),
         }
     }

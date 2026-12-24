@@ -902,11 +902,49 @@ fn is_mark(n: &str) -> bool {
         || n.starts_with("toc-mark")
 }
 
+/// 一条批注：谁、什么时候、说了什么。
+fn said(e: &El) -> (String, String, String) {
+    fn line(e: &El, out: &mut String) {
+        out.push_str(&e.text);
+        for k in &e.kids {
+            match &*k.name {
+                "s" => out.push(' '),
+                "tab" => out.push('\t'),
+                "line-break" => out.push('\n'),
+                _ => line(k, out),
+            }
+        }
+    }
+    fn lines(e: &El, out: &mut Vec<String>) {
+        for k in &e.kids {
+            match &*k.name {
+                "p" | "h" => {
+                    let mut s = String::new();
+                    line(k, &mut s);
+                    out.push(s);
+                }
+                "creator" | "date" | "creator-initials" | "change-info" => {}
+                _ => lines(k, out),
+            }
+        }
+    }
+    let get = |n: &str| e.find(n).map(|c| c.words().trim().to_owned());
+    let mut v = Vec::new();
+    lines(e, &mut v);
+    (
+        get("creator").unwrap_or_default(),
+        get("date").unwrap_or_default(),
+        v.join("\n"),
+    )
+}
+
 /// 谁来接这段里的东西。
 trait Sink {
     fn text(&mut self, w: &Walk, s: &str);
     /// 其他的东西：换行、制表、域、图、脚注……
     fn thing(&mut self, w: &Walk, e: &El);
+    /// 批注和修订的头尾。
+    fn review(&mut self, _: &Walk, _: &El) {}
 }
 
 impl Odf {
@@ -937,6 +975,9 @@ impl Odf {
                 }
                 "hidden-text" | "hidden-paragraph" if k.at("is-hidden") == Some("true") => {}
                 "bookmark" | "bookmark-start" => out.thing(w, k),
+                "annotation" | "annotation-end" | "change" | "change-start" | "change-end" => {
+                    out.review(w, k);
+                }
                 n if is_mark(n) => {}
                 "tab" | "line-break" | "page-number" | "page-count" | "note" | "frame" | "ruby"
                 | "g" | "control" | "header" | "footer" | "date-time" => {

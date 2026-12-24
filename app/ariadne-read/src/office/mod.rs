@@ -23,6 +23,7 @@ pub mod old;
 mod places;
 mod pptx;
 pub mod records;
+pub mod review;
 mod rules;
 mod shapes;
 mod smart;
@@ -35,6 +36,7 @@ use std::sync::Arc;
 use draw::Kit;
 use specular_core::{CancelToken, Raster, Source};
 use specular_decode::page_text::PageText;
+use specular_decode::remark::Remark;
 use specular_decode::{
     ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, PageLabel, Rect, Result, Session,
 };
@@ -59,6 +61,7 @@ struct Made {
     flow: bool,
     /// 按 LibreOffice 的办法算行距，不按 Word 的。
     open: bool,
+    review: review::Review,
 }
 
 const STYLE: &str = include_str!("page.css");
@@ -376,6 +379,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         notes: made.pages.iter().map(|p| p.notes.clone()).collect(),
         names,
         contents: (contents.len() > 1).then(|| contents.into()),
+        markup: made.review.changed.then_some(made.review.markup),
+        remarks: made.review.done(&seen["remarks"]).into(),
     });
     Ok(Arc::new(Leaf {
         inner,
@@ -389,6 +394,9 @@ struct Book {
     notes: Vec<String>,
     names: Vec<Arc<str>>,
     contents: Option<Arc<[ContentsEntry]>>,
+    /// 有没定下来的改动的，现在是不是标出来了。
+    markup: Option<bool>,
+    remarks: Arc<[Remark]>,
 }
 
 /// 印好的一页，加上原来文档里的目录和页名。
@@ -454,6 +462,9 @@ impl Session for Leaf {
     fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
         self.inner.page_text(cancel)
     }
+    fn remarks(&self, _: &CancelToken) -> Arc<[Remark]> {
+        Arc::clone(&self.book.remarks)
+    }
     fn page_points(&self) -> Option<(f32, f32)> {
         self.inner.page_points()
     }
@@ -469,6 +480,16 @@ fn leaf(s: &dyn Session) -> Option<&Leaf> {
 /// 是演示文稿，不是一般的文档。
 pub fn is_slides(s: &dyn Session) -> bool {
     leaf(s).is_some_and(|l| l.book.slides)
+}
+
+/// 文档里有没定下来的改动时，现在是不是标出来了。
+pub fn shows_changes(s: &dyn Session) -> Option<bool> {
+    leaf(s)?.book.markup
+}
+
+/// 批注、改动只在 [`Session::remarks`] 里说，页面上没有画（PDF 自己画着）。
+pub fn bare(s: &dyn Session) -> bool {
+    leaf(s).is_some()
 }
 
 pub fn has_notes(s: &dyn Session) -> bool {

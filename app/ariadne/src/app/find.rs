@@ -56,6 +56,12 @@ impl App {
         if self.more || self.follow_at(at) {
             return;
         }
+        if let Some(n) = self.notes.as_mut().filter(|_| self.show.is_none())
+            && n.click(&self.ui.unwrap(), &seen, at)
+        {
+            self.ui().invoke_reveal_page();
+            self.layout();
+        }
         let Some(r) = &mut self.reader else { return };
         if r.words.drop() {
             return self.layout();
@@ -101,6 +107,9 @@ impl App {
             None => String::new(),
         };
         d.set_address(text.into());
+        if let Some(n) = &mut self.notes {
+            n.hover(&ui, &seen, self.show.is_none().then_some(at));
+        }
         d.set_pointer(if link.is_some() {
             2
         } else {
@@ -438,7 +447,7 @@ impl App {
         let pages = self.reader.as_ref().map_or(1, |r| r.strip.count());
         let near = self.same_chapter(pages);
         if let (Some(old), Some(r)) = (old, &mut self.reader) {
-            r.take_over(old, near, self.first.take().as_deref());
+            r.take_over(old, near, self.first.take());
         }
         if f.get_open() {
             let text = f.get_text();

@@ -11,6 +11,11 @@ const WAYS: i32 = 2;
 const PARTS: i32 = 3;
 const SHADES: i32 = 4;
 
+/// 左边那一栏的三页。
+const THUMBS: i32 = 0;
+const LIST: i32 = 1;
+const NOTES: i32 = 2;
+
 impl App {
     // --- 胶片条 ---
 
@@ -64,18 +69,48 @@ impl App {
     // --- 左边一栏 ---
 
     /// 缩略图、目录、章节：有就能打开，开没开着按类别记着。
-    pub(super) fn show_rail(&mut self) {
+    /// `same`：还是这个文件，只是重新排过。
+    pub(super) fn show_rail(&mut self, same: bool) {
         let ui = self.ui();
         let side = ui.global::<Side>();
         let desk = self.desk();
         let pages = self.item.as_ref().map_or(0, |i| i.pages);
         let thumbs = matches!(desk, Desk::Slides | Desk::Paper) && pages > 1;
         let listed = ui.get_chapters().row_count() > 0;
+        let noted = self.notes.is_some();
         side.set_has_thumbs(thumbs);
-        side.set_has_rail(thumbs || listed);
-        side.set_rail_over(false);
+        side.set_has_rail(thumbs || listed || noted);
+        let has = [(thumbs, THUMBS), (listed, LIST), (noted, NOTES)];
+        let tabs: Vec<i32> = has.iter().filter(|h| h.0).map(|h| h.1).collect();
+        let names: Vec<&str> = tabs
+            .iter()
+            .map(|t| match *t {
+                THUMBS => "缩略图",
+                LIST => "目录",
+                _ => "批注",
+            })
+            .collect();
+        side.set_rail_tip(names.join("、").into());
+        let names = names.into_iter().map(slint::SharedString::from);
+        side.set_rail_names(ModelRc::new(VecModel::from_iter(names)));
         // 有目录的先看目录；幻灯片认画面比认标题快。
-        side.set_rail_tab(i32::from(listed && (desk != Desk::Slides || !thumbs)));
+        let first = if listed && (desk != Desk::Slides || !thumbs) {
+            LIST
+        } else {
+            tabs.first().copied().unwrap_or(THUMBS)
+        };
+        if !same {
+            side.set_rail_over(false);
+        }
+        let was = side.get_rail_tab();
+        let tab = if same && tabs.contains(&was) {
+            was
+        } else {
+            first
+        };
+        side.set_rail_tab(tab);
+        side.set_rail_at(tabs.iter().position(|t| *t == tab).unwrap_or(0) as i32);
+        self.tabs = tabs;
         let own = matches!(desk, Desk::Slides | Desk::Paper);
         side.set_rail(self.memory.rail(desk::name(desk)).unwrap_or(own));
     }
@@ -101,8 +136,13 @@ impl App {
         self.save_later();
     }
 
-    pub fn pick_rail(&mut self, tab: i32) {
-        self.ui().global::<Side>().set_rail_tab(tab);
+    pub fn pick_rail(&mut self, at: i32) {
+        let tab = usize::try_from(at).ok().and_then(|i| self.tabs.get(i));
+        let Some(&tab) = tab else { return };
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        side.set_rail_at(at);
+        side.set_rail_tab(tab);
         self.ui().invoke_reveal_page();
     }
 

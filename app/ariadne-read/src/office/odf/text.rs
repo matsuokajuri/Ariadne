@@ -1,9 +1,10 @@
 //! 文字文档：换成 Word 的零件。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use super::super::old::NS;
+use super::super::review;
 use super::super::xml::{El, Package, escape, number};
 use super::draw::{self, Drawn, Spot};
 use super::{
@@ -64,6 +65,12 @@ pub struct State {
     faces: HashMap<(usize, String, bool), (String, Face)>,
     room: f64,
     relative_tabs: bool,
+    /// 写着结尾在哪的批注。
+    ends: HashSet<String>,
+    /// 批注，和它在文件里的编号。
+    remarks: Vec<(u64, String)>,
+    /// 改过的地方：谁、什么时候、删掉的是什么。
+    regions: HashMap<String, El>,
 }
 
 /// 在列表里的位置。
@@ -122,6 +129,18 @@ impl Maker<'_> {
         self.text.relative_tabs =
             self.o.setting("TabsRelativeToIndent").as_deref() != Some("false");
         self.text.flow.top = true;
+        let mut ends = Vec::new();
+        self.o.body.find_all("annotation-end", &mut ends);
+        self.text.ends = ends
+            .iter()
+            .filter_map(|e| e.at("name").map(str::to_owned))
+            .collect();
+        let changes = self.o.body.kid("tracked-changes");
+        for r in changes.iter().flat_map(|c| c.all("changed-region")) {
+            if let (Some(id), Some(k)) = (r.at("id"), r.kids.first()) {
+                self.text.regions.insert(id.to_owned(), k.clone());
+            }
+        }
         let paper = self.paper(&first);
         self.text.room = paper.at("page-width").and_then(length).unwrap_or(595.3)
             - margin(&paper, "left")
@@ -151,6 +170,16 @@ impl Maker<'_> {
             let body = std::mem::take(&mut self.text.notes[i]);
             self.parts.put(&path, format!("<{n}s {NS}>{body}</{n}s>"));
             self.parts.link(DOC, &format!("{n}s"), &path);
+        }
+        let mut remarks = std::mem::take(&mut self.text.remarks);
+        if !remarks.is_empty() {
+            // LibreOffice 把回复倒着写在被回的前面，照编号才是先后。
+            remarks.sort_by_key(|r| r.0);
+            let all: String = remarks.into_iter().map(|r| r.1).collect();
+            let path = "word/comments.xml";
+            self.parts
+                .put(path, format!("<comments {NS}>{all}</comments>"));
+            self.parts.link(DOC, "comments", path);
         }
         let ways: String = ["footnote", "endnote"]
             .iter()
@@ -1895,7 +1924,78 @@ impl Runs<'_, '_> {
     }
 }
 
+impl Runs<'_, '_> {
+    /// 批注：内容另放一处，这里只留个记号。
+    fn remark(&mut self, e: &El) {
+        let n = self.m.next();
+        let named = e.at("name").map(str::to_owned);
+        let id = named.clone().unwrap_or_else(|| format!("#{n}"));
+        let (who, when, text) = super::said(e);
+        let mut more = String::new();
+        if e.at("resolved") == Some("true") {
+            more.push_str(" done=\"1\"");
+        }
+        if let Some(p) = e.at("parent-name") {
+            let _ = write!(more, " parent=\"{}\"", escape(p));
+        }
+        // `__Annotation__30_3810900012`：头一个数是编号。
+        let order = named
+            .as_deref()
+            .and_then(|n| n.strip_prefix("__Annotation__"))
+            .and_then(|n| n.split('_').next()?.parse().ok())
+            .unwrap_or(u64::from(n));
+        let xml = review::comment(&id, &who, &when, &more, &text);
+        self.m.text.remarks.push((order, xml));
+        let id = escape(&id);
+        if named.is_some_and(|n| self.m.text.ends.contains(&n)) {
+            let _ = write!(self.out, "<commentRangeStart id=\"{id}\"/>");
+        } else {
+            let _ = write!(self.out, "<r><commentReference id=\"{id}\"/></r>");
+        }
+    }
+
+    fn change(&mut self, w: &Walk, e: &El) {
+        let Some(id) = e.at("change-id") else { return };
+        let Some(r) = self.m.text.regions.get(id).cloned() else {
+            return;
+        };
+        let (who, when, text) = super::said(&r);
+        let by = format!("author=\"{}\" date=\"{}\"", escape(&who), escape(&when));
+        let id = escape(id);
+        if e.is("change-start") {
+            let kind = if r.is("insertion") { "ins" } else { "look" };
+            let _ = write!(self.out, "<changeStart id=\"{id}\" kind=\"{kind}\" {by}/>");
+        } else if r.is("deletion") {
+            let look = self.m.face(w, false).0;
+            let lines: Vec<String> = text
+                .split('\n')
+                .map(|l| format!("<t xml:space=\"preserve\">{}</t>", escape(l)))
+                .collect();
+            let _ = write!(
+                self.out,
+                "<del {by}><r>{look}{}</r></del>",
+                lines.join("<br/>")
+            );
+        }
+    }
+}
+
 impl Sink for Runs<'_, '_> {
+    fn review(&mut self, w: &Walk, e: &El) {
+        match &*e.name {
+            "annotation" => self.remark(e),
+            "annotation-end" => {
+                let id = escape(e.at("name").unwrap_or(""));
+                let _ = write!(self.out, "<commentRangeEnd id=\"{id}\"/>");
+            }
+            "change-end" => {
+                let id = escape(e.at("change-id").unwrap_or(""));
+                let _ = write!(self.out, "<changeEnd id=\"{id}\"/>");
+            }
+            _ => self.change(w, e),
+        }
+    }
+
     fn text(&mut self, w: &Walk, s: &str) {
         let from = self.out.len();
         let (look, f) = self.m.face(w, false);

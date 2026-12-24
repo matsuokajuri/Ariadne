@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Shape};
-use super::{NS, Parts, hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
+use super::{NS, Parts, hex, i16_at, i32_at, moment, u8_at, u16_at, u32_at, wide};
 use crate::office::xml::{Package, escape};
 
 /// 一条属性：编号和参数。
@@ -105,6 +105,10 @@ struct Doc<'a> {
     /// 书签：从第几个字起，叫什么。
     marks: BTreeMap<usize, Vec<String>>,
     sections: Vec<(usize, Vec<Sprm<'a>>)>,
+    /// 批注的头尾和记号，在第几个字前面。
+    remarks: BTreeMap<usize, String>,
+    /// 改过文件的人。
+    people: Vec<String>,
     parts: Parts,
     part: String,
     deep: u32,
@@ -184,6 +188,8 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         notes: HashMap::new(),
         marks: BTreeMap::new(),
         sections: Vec::new(),
+        remarks: BTreeMap::new(),
+        people: names(block(main, table, 51)),
         parts: Parts::default(),
         part: DOC.into(),
         deep: 0,
@@ -197,7 +203,8 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     let body = count(0x4C);
     let foot = body;
     let head = foot + count(0x50);
-    let end = head + count(0x54) + count(0x58) + count(0x5C);
+    let said = head + count(0x54) + count(0x58);
+    let end = said + count(0x5C);
     let frames = end + count(0x60);
     let head_frames = frames + count(0x64);
 
@@ -282,6 +289,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         d.parts.link(DOC, &format!("{name}s"), &path);
     }
 
+    d.comments(said);
     DOC.clone_into(&mut d.part);
     let ends: Vec<(usize, String)> = d
         .sections
@@ -1232,7 +1240,13 @@ impl<'a> Doc<'a> {
     fn paragraph(&mut self, p: &Para<'a>, out: &mut String) {
         let mark = self.runs_in(p.to, p.to + 1).into_iter().next();
         let mark = mark
-            .map(|(_, _, l)| self.run_props(&l, Some(p.style)))
+            .map(|(_, _, l)| {
+                let mut s = self.run_props(&l, Some(p.style));
+                if last(&l, &[0x0800]).is_some_and(|v| b(v) != 0) {
+                    s.push_str(&format!("<del{}/>", self.by(&l, 0x4863, 0x6864)));
+                }
+                s
+            })
             .unwrap_or_default();
         // 浮动的表格里，每段都带着给老版本看的图文框，不能当真。
         let mut props = self.para_props(&p.list, if p.depth > 0 { None } else { Some(p.style) });
@@ -1258,10 +1272,102 @@ impl<'a> Doc<'a> {
         {
             out.push_str(&format!("<bookmarkStart name=\"{}\"/>", escape(name)));
         }
-        for (from, to, list) in self.runs_in(p.from, p.to) {
+        let marks: Vec<(usize, String)> = if self.part == DOC {
+            let some = self.remarks.range(p.from..=p.to.max(p.from));
+            some.map(|(at, s)| (*at, s.clone())).collect()
+        } else {
+            Vec::new()
+        };
+        let mut marks = marks.into_iter().peekable();
+        for (mut from, to, list) in self.runs_in(p.from, p.to) {
+            while let Some((at, s)) = marks.next_if(|m| m.0 < to) {
+                if at > from {
+                    self.run(from, at, &list, p.style, out);
+                    from = at;
+                }
+                out.push_str(&s);
+            }
             self.run(from, to, &list, p.style, out);
         }
+        for (_, s) in marks {
+            out.push_str(&s);
+        }
         out.push_str("</p>");
+    }
+
+    /// 批注：内容另成一篇，正文里留个记号；管哪些字，写在一种书签里。
+    fn comments(&mut self, base: usize) {
+        let (refs, what) = plc(block(self.main, self.table, 4), 30);
+        let (texts, _) = plc(block(self.main, self.table, 5), 0);
+        if what.is_empty() {
+            return;
+        }
+        let mut owners = Vec::new();
+        let mut rest = block(self.main, self.table, 36);
+        while let Some(n) = u16_at(rest, 0).map(usize::from) {
+            let Some(s) = rest.get(2..2 + n * 2) else {
+                break;
+            };
+            owners.push(wide(s));
+            rest = &rest[2 + n * 2..];
+        }
+        // 日期、回的是谁，2002 版起才有。
+        let more = if u16_at(self.main, 0x98).is_some_and(|n| n > 112) {
+            block(self.main, self.table, 112)
+        } else {
+            &[]
+        };
+        let tags = block(self.main, self.table, 37);
+        let (starts, to) = plc(block(self.main, self.table, 42), 4);
+        let (ends, _) = plc(block(self.main, self.table, 43), 0);
+        let path = "word/comments.xml";
+        path.clone_into(&mut self.part);
+        let mut out = String::new();
+        for (n, a) in what.iter().enumerate() {
+            let (Some(from), Some(till)) = (texts.get(n), texts.get(n + 1)) else {
+                break;
+            };
+            let body = self.story(base + from, base + till);
+            let who = u16_at(a, 20).and_then(|i| owners.get(usize::from(i)));
+            let extra = more.get(n * 18..n * 18 + 18).unwrap_or(&[]);
+            let up = i32_at(extra, 10).filter(|v| *v < 0);
+            let up = up.and_then(|v| n.checked_sub(v.unsigned_abs() as usize));
+            let up = up.map(|u| format!(" parent=\"{u}\"")).unwrap_or_default();
+            out.push_str(&format!(
+                "<comment id=\"{n}\" author=\"{}\" date=\"{}\"{up}>{body}</comment>",
+                escape(who.map_or("", String::as_str)),
+                moment(i32_at(extra, 0).unwrap_or(0)),
+            ));
+            let tag = i32_at(a, 26).filter(|t| *t != -1);
+            // 每条记号十二个字节，编号在第四个字节起。
+            let range = tag.and_then(|t| {
+                let at = (0..to.len()).find(|i| i32_at(tags, 6 + i * 12 + 4) == Some(t))?;
+                let last = usize::from(u16_at(to[at], 0)?);
+                Some((*starts.get(at)?, *ends.get(last)?))
+            });
+            if let Some((a, z)) = range.filter(|(a, z)| a <= z) {
+                for (at, k) in [(a, "Start"), (z, "End")] {
+                    let s = self.remarks.entry(at).or_default();
+                    s.push_str(&format!("<commentRange{k} id=\"{n}\"/>"));
+                }
+            }
+            if let Some(at) = refs.get(n) {
+                let s = self.remarks.entry(*at).or_default();
+                s.push_str(&format!("<r><commentReference id=\"{n}\"/></r>"));
+            }
+        }
+        self.parts
+            .put(path, format!("<comments {NS}>{out}</comments>"));
+        self.parts.link(DOC, "comments", path);
+    }
+
+    /// 谁、什么时候改的；属性里一样写编号，一样写日期。
+    fn by(&self, list: &[Sprm<'a>], who: u16, when: u16) -> String {
+        let who = last(list, &[who]).and_then(|v| u16_at(v, 0));
+        let who = who.and_then(|i| self.people.get(usize::from(i)));
+        let who = who.filter(|w| *w != "Unknown").map_or("", String::as_str);
+        let when = last(list, &[when]).and_then(|v| i32_at(v, 0)).unwrap_or(0);
+        format!(" author=\"{}\" date=\"{}\"", escape(who), moment(when))
     }
 
     /// 这几个字分成几段不同的格式。
@@ -1280,12 +1386,18 @@ impl<'a> Doc<'a> {
 
     fn run(&mut self, from: usize, to: usize, list: &[Sprm<'a>], style: u16, out: &mut String) {
         let on = |id: u16| last(list, &[id]).is_some_and(|v| b(v) != 0);
-        // 修订里删掉的字不显示。
-        if on(0x0800) {
-            return;
-        }
         let special = on(0x0855);
-        let props = self.run_props(list, Some(style));
+        let mut props = self.run_props(list, Some(style));
+        // 改过格式：有没有、谁、什么时候。
+        if let Some(v) = last(list, &[0xCA89, 0xCA57]).filter(|v| b(v) != 0) {
+            let who = u16_at(v, 1).and_then(|i| self.people.get(usize::from(i)));
+            props.push_str(&format!(
+                "<rPrChange author=\"{}\" date=\"{}\"/>",
+                escape(who.map_or("", String::as_str)),
+                moment(i32_at(v, 3).unwrap_or(0))
+            ));
+        }
+        let (added, gone) = (on(0x0801), on(0x0800));
         let mut s = String::new();
         let mut text = String::new();
         let mut held: Vec<u16> = Vec::new();
@@ -1401,12 +1513,24 @@ impl<'a> Doc<'a> {
         }
         flush(&mut text, self.fields.last() == Some(&true), &mut s);
         if !s.is_empty() {
+            if added {
+                out.push_str(&format!("<ins{}>", self.by(list, 0x4804, 0x6805)));
+            }
+            if gone {
+                out.push_str(&format!("<del{}>", self.by(list, 0x4863, 0x6864)));
+            }
             out.push_str("<r>");
             if !props.is_empty() {
                 out.push_str(&format!("<rPr>{props}</rPr>"));
             }
             out.push_str(&s);
             out.push_str("</r>");
+            if gone {
+                out.push_str("</del>");
+            }
+            if added {
+                out.push_str("</ins>");
+            }
         }
     }
 

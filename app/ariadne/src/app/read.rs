@@ -1,5 +1,6 @@
 //! 文档、幻灯片、书、代码、字体和表格：翻页、滚动、版式、目录、试写。
 
+use ariadne_read::{office, review};
 use specular_decode::ContentsEntry;
 
 use super::*;
@@ -77,6 +78,7 @@ impl App {
             self.toast_with(&format!("接着上次看：{at}"), "回到开头");
         }
         self.reader = Some(r);
+        self.ask_quotes();
         self.show_letters();
         // 栏杆、脚注这些摆好以后，地方和打开以前估的不一样大。
         self.reflow_if_moved(Duration::ZERO);
@@ -140,6 +142,9 @@ impl App {
         let ui = self.ui();
         let Some(r) = &mut self.reader else { return };
         r.layout(&ui);
+        if let Some(n) = &mut self.notes {
+            n.show(&ui, &r.strip.seen(), self.show.is_some());
+        }
         let page = r.page();
         let d = ui.global::<Doc>();
         // 这一页上有好几节的，算第一节；没有新的一节，就还在前面那一节里。
@@ -260,6 +265,77 @@ impl App {
         let (i, part) = self.chapter.take()?;
         let (from, to) = (i < self.chapters.len()).then(|| self.chapter_span(i, pages))?;
         Some(from + ((to - from) as f32 * part).round() as u32)
+    }
+
+    // --- 批注和修订 ---
+
+    /// 有批注的文档，左边多一页。
+    pub(super) fn open_notes(&mut self) {
+        let ui = self.ui();
+        let l = self.item.as_ref().filter(|l| desk::reads(l.desk));
+        let n = l.map(|l| {
+            Notes::new(
+                &ui,
+                &l.remarks,
+                !office::bare(&*l.session),
+                office::shows_changes(&*l.session),
+            )
+        });
+        self.notes = n.filter(Notes::any);
+        if self.notes.is_none() {
+            ui.global::<crate::Remarks>().set_changes(0);
+        }
+    }
+
+    /// 荧光笔画的是哪些字，在后台慢慢找。
+    fn ask_quotes(&self) {
+        let (Some(n), Some(r)) = (&self.notes, &self.reader) else {
+            return;
+        };
+        let want = n.unquoted();
+        if want.is_empty() {
+            return;
+        }
+        let (texts, cancel) = (Arc::clone(&r.words.texts), self.visiting.clone());
+        let (visit, tx, wake) = (self.visit, self.tx.clone(), self.waker());
+        self.work("ariadne-quotes", move || {
+            notes::quote(&texts, want, &cancel, |q| {
+                let _ = tx.send(Reply::Quotes(visit, q));
+                wake();
+            });
+            None
+        });
+    }
+
+    pub fn pick_note(&mut self, i: i32) {
+        let ui = self.ui();
+        let (Ok(i), Some(n), Some(r)) = (usize::try_from(i), &mut self.notes, &mut self.reader)
+        else {
+            return;
+        };
+        let Some((page, area)) = n.pick(&ui, i) else {
+            return self.toast("这一条没有说是在哪儿");
+        };
+        r.leave_mark();
+        r.stop();
+        match area {
+            Some(a) => r.strip.reveal(page, a),
+            None => r.strip.go(page),
+        }
+        self.layout();
+    }
+
+    pub fn copy_note(&mut self, i: i32) {
+        let n = self.notes.as_ref();
+        if let Some(t) = usize::try_from(i).ok().and_then(|i| n?.copy(i)) {
+            self.put(t, "这一条批注");
+        }
+    }
+
+    /// 看定稿，还是把改动标出来；要重新排一遍。
+    pub fn show_changes(&mut self, on: bool) {
+        review::set_markup(on);
+        self.reflow();
     }
 
     // --- 目录和页码 ---

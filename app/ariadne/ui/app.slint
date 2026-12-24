@@ -4,13 +4,13 @@
 
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune } from "types.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
-import { Reader, Rail, PageField, FindBar } from "reader.slint";
+import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -130,7 +130,7 @@ export component AppWindow inherits Window {
     property <bool> tight: root.width < 940px;
     // 再窄，侧栏就不占地方了，要看的时候盖在内容上
     out property <bool> narrow: root.width < 800px;
-    property <length> rail-room: root.desk == Desk.slides ? 212px : Side.rail-tab == 1 ? 248px : 168px;
+    property <length> rail-room: Side.rail-tab == 2 ? 288px : root.desk == Desk.slides ? 212px : Side.rail-tab == 1 ? 248px : 168px;
     property <length> rail-w: root.bare || root.narrow || !Side.rail || !Side.has-rail ? 0px : root.rail-room;
     property <bool> rail-over: !root.bare && root.narrow && Side.rail-over && Side.has-rail;
     property <length> panel-w: root.bare || Side.panel == 0 ? 0px : 264px;
@@ -586,6 +586,12 @@ export component AppWindow inherits Window {
             where := Label { x: 10px; width: parent.width - 20px; text: Doc.address; font-size: 12px; color: P.ink2; overflow: elide; }
         }
 
+        // 停在一条批注上：说了什么
+        if root.reads && Remarks.said.length > 0 && hand.has-hover && !root.idle: Said {
+            room-w: parent.width;
+            room-h: parent.height;
+        }
+
         list := TrackList {
             x: root.width - 308px;
             y: 8px;
@@ -846,7 +852,7 @@ export component AppWindow inherits Window {
                 VerticalLayout { alignment: center; Tool { tip: "下一个文件"; keys: "Ctrl →"; enabled: root.has-files; icon: Icons.right; clicked => { root.act("next"); } } }
                 if Side.has-rail: VerticalLayout {
                     alignment: center;
-                    Tool { tip: Side.has-thumbs ? "缩略图和目录" : "目录"; keys: "C"; icon: Icons.rail; lit: root.narrow ? Side.rail-over : Side.rail; clicked => { Side.toggle-rail(); } }
+                    Tool { tip: Side.rail-tip; keys: "C"; icon: Icons.rail; lit: root.narrow ? Side.rail-over : Side.rail; clicked => { Side.toggle-rail(); } }
                 }
             }
             if root.name != "": VerticalLayout {

@@ -16,6 +16,7 @@
 //! files with none are reported as unsupported.
 
 use crate::page_text::{self, LinkTarget, PageLink, PageText, PlacedGlyph};
+use crate::remark::{Mark, Remark, Unshown, Verdict};
 use crate::whole::{self, Levels};
 use crate::{
     ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session,
@@ -146,6 +147,7 @@ pub(crate) fn open_pdf(source: Arc<Source>, format: Format) -> Result<Arc<dyn Se
         source,
         format,
         contents: std::sync::OnceLock::new(),
+        remarks: std::sync::OnceLock::new(),
     });
     Ok(Arc::new(PdfSession::new(doc, 0)?))
 }
@@ -157,6 +159,46 @@ struct Shared {
     format: Format,
     /// The outline, read on first use.
     contents: std::sync::OnceLock<Arc<[ContentsEntry]>>,
+    remarks: std::sync::OnceLock<Arc<[Remark]>>,
+}
+
+impl Shared {
+    fn remark(&self, r: specular_pdf::Remark) -> Remark {
+        use specular_pdf::{Mark as M, State};
+        let (w, h) = self.doc.page_size(r.page).unwrap_or((1.0, 1.0));
+        Remark {
+            page: u32::try_from(r.page).ok(),
+            areas: r
+                .areas
+                .iter()
+                .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
+                .collect(),
+            mark: match r.mark {
+                M::Note => Mark::Note,
+                M::Text => Mark::Text,
+                M::Highlight => Mark::Highlight,
+                M::Underline => Mark::Underline,
+                M::StrikeOut => Mark::StrikeOut,
+                M::Insert => Mark::Insert,
+                M::Replace => Mark::Replace,
+                M::Drawing => Mark::Drawing,
+                M::Stamp => Mark::Stamp,
+                M::File => Mark::File,
+            },
+            author: r.author.unwrap_or_default().into(),
+            date: r.date.unwrap_or_default().into(),
+            text: r.text.unwrap_or_default().into(),
+            quote: Arc::default(),
+            color: r.color,
+            verdict: r.state.map(|s| match s {
+                State::Accepted => Verdict::Accepted,
+                State::Rejected => Verdict::Rejected,
+                State::Cancelled => Verdict::Cancelled,
+                State::Completed => Verdict::Completed,
+            }),
+            depth: r.depth,
+        }
+    }
 }
 
 struct PdfSession {
@@ -408,6 +450,25 @@ impl Session for PdfSession {
             self.read_text(cancel)
                 .map(|t| Arc::clone(self.text.get_or_init(|| Arc::new(t)))),
         )
+    }
+    fn remarks(&self, cancel: &CancelToken) -> Arc<[Remark]> {
+        let shared = &self.shared;
+        if let Some(r) = shared.remarks.get() {
+            return Arc::clone(r);
+        }
+        let Ok(all) = shared.doc.remarks(&|| cancel.is_cancelled()) else {
+            return Arc::default();
+        };
+        let all = all.into_iter().map(|r| shared.remark(r)).collect();
+        Arc::clone(shared.remarks.get_or_init(|| all))
+    }
+    fn unshown(&self) -> Vec<Unshown> {
+        let doc = &self.shared.doc;
+        let files = doc.attachments().into_iter();
+        let form = doc.is_live_form().then_some(Unshown::LiveForm);
+        form.into_iter()
+            .chain(files.map(|f| Unshown::Attachment(f.into())))
+            .collect()
     }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         self.shared.doc.xmp()

@@ -459,6 +459,8 @@ pub struct Thing {
     pub what: Drawn,
     /// 点它去哪儿。
     pub link: Option<Arc<str>>,
+    /// 上面写着的字，一行一段。
+    pub text: String,
 }
 
 /// 一格的批注。

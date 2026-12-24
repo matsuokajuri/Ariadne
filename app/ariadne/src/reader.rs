@@ -923,24 +923,30 @@ impl Reader {
         }
     }
 
-    /// 窗口里最上面那一行开头的几个字，重新排过以后靠它找回原处。
-    pub fn first_words(&self) -> Option<String> {
+    /// 窗口里最上面那一行开头的几个字和它的高低，重新排过以后靠它找回原处。
+    pub fn first_words(&self) -> Option<(String, f32)> {
         self.words.first(&self.strip.seen())
     }
 
     /// 同一本书重新排过：停在原来那一行，回去的路也留着。
     /// `near` 是照章节估的页。
-    pub fn take_over(&mut self, old: Reader, near: Option<u32>, first: Option<&str>) {
+    pub fn take_over(&mut self, old: Reader, near: Option<u32>, first: Option<(String, f32)>) {
         self.trail = old.trail;
         let pages = self.strip.count();
         if let Some(n) = near {
             self.strip.go(n);
         }
         let near = near.unwrap_or_else(|| self.page());
-        let found = first.and_then(|t| self.words.locate(t, near, pages));
-        if let Some((page, down)) = found {
+        let found = first.and_then(|(t, y)| Some((self.words.locate(&t, near, pages)?, y)));
+        if let Some(((page, down), y)) = found {
             match self.strip.flow {
-                Flow::Scroll => self.strip.go_to(page, down),
+                Flow::Scroll => {
+                    self.strip.go_to(page, down);
+                    let now = self.strip.seen().into_iter().find(|p| p.page == page);
+                    if let Some(p) = now {
+                        self.strip.scroll(0.0, y - (p.y + down * p.h));
+                    }
+                }
                 _ => self.strip.go(page),
             }
         }

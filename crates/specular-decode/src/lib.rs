@@ -108,6 +108,7 @@ mod radiance_dec;
 mod raw_dec;
 mod raw_tiles;
 mod rawclip_dec;
+pub mod remark;
 mod retro2_dec;
 mod retro_dec;
 mod root_dec;
@@ -2347,6 +2348,14 @@ pub trait Session: Send + Sync {
     /// The text and links of this page and where they are; `None` for pictures.
     fn page_text(&self, _cancel: &CancelToken) -> Option<Result<Arc<page_text::PageText>>> {
         None
+    }
+    /// What readers and reviewers wrote in the document, all pages', in order.
+    fn remarks(&self, _cancel: &CancelToken) -> Arc<[remark::Remark]> {
+        Arc::default()
+    }
+    /// What the document has that its pages don't show.
+    fn unshown(&self) -> Vec<remark::Unshown> {
+        Vec::new()
     }
     /// The font face shown (TTF, OTF, a face of a TTC/OTC, WOFF, WOFF2): the specimen
     /// draws it with the text stack; the session's raster is a small CPU preview.

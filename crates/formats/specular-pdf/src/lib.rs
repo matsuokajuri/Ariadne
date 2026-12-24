@@ -17,6 +17,7 @@
 //! EPS binary header, and the EPSI hex preview in the comments. PostScript itself is never run.
 
 pub mod annotate;
+mod appear;
 mod cmaps;
 pub mod eps;
 #[doc(hidden)]
@@ -25,6 +26,7 @@ pub mod geo;
 mod guard;
 mod links;
 pub mod measure;
+mod remarks;
 mod text;
 pub mod textdoc;
 mod words;
@@ -46,6 +48,7 @@ use hayro::{RenderCache, RenderSettings};
 pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
 pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
 pub use links::{Bookmark, Link, Place, Target};
+pub use remarks::{Mark, Remark, State};
 pub use text::{Info, decode_text_string};
 pub use words::{Content, Word};
 
@@ -134,6 +137,35 @@ pub struct Document {
     work: Arc<std::sync::Mutex<HashMap<usize, bool>>>,
     /// Page and name lookups of links, made on first use.
     places: Arc<OnceLock<links::Places>>,
+    /// What pages' annotations and fields leave to the reader to draw.
+    overlays: Arc<Overlays>,
+}
+
+/// The looks that pages leave out, drawn on first use.
+#[derive(Default)]
+struct Overlays(std::sync::Mutex<HashMap<usize, Option<Arc<Pdf>>>>);
+
+/// Overlays kept.
+const MAX_OVERLAYS: usize = 256;
+
+impl Overlays {
+    fn get(&self, pdf: &Pdf, index: usize) -> Option<Arc<Pdf>> {
+        let lock = || {
+            self.0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        if let Some(o) = lock().get(&index) {
+            return o.clone();
+        }
+        let made = appear::overlay(pdf, index).map(Arc::new);
+        let mut all = lock();
+        if all.len() >= MAX_OVERLAYS {
+            all.clear();
+        }
+        all.insert(index, made.clone());
+        made
+    }
 }
 
 impl std::fmt::Debug for Document {
@@ -180,6 +212,7 @@ impl Document {
             bounded: Arc::default(),
             work: Arc::default(),
             places: Arc::default(),
+            overlays: Arc::default(),
         })
     }
 
@@ -267,8 +300,9 @@ impl Document {
         {
             return Err(RenderError::TooLarge(w, h));
         }
+        let overlays = Arc::clone(&self.overlays);
         self.drawing(req.page, cancelled, timeout, move |pdf| {
-            render_page(pdf, req)
+            render_page(pdf, req, overlays.get(pdf, req.page).as_deref())
         })
     }
 
@@ -290,8 +324,9 @@ impl Document {
         if index >= self.page_count() {
             return Err(RenderError::NoSuchPage(index));
         }
+        let overlays = Arc::clone(&self.overlays);
         self.drawing(index, cancelled, RENDER_TIMEOUT, move |pdf| {
-            words::read(pdf, index)
+            words::read(pdf, index, overlays.get(pdf, index).as_deref())
         })
     }
 
@@ -327,6 +362,27 @@ impl Document {
             let places = places.get_or_init(|| links::Places::new(pdf));
             Ok(links::outline(pdf, places))
         })
+    }
+
+    /// What readers wrote on the pages, page by page and down each, every remark followed by its
+    /// answers.
+    pub fn remarks(&self, cancelled: &dyn Fn() -> bool) -> Result<Vec<Remark>, RenderError> {
+        self.apart(cancelled, RENDER_TIMEOUT, |pdf| Ok(remarks::all(pdf)))
+    }
+
+    /// The names of the files the document carries.
+    pub fn attachments(&self) -> Vec<String> {
+        let read = |pdf: &Pdf| Ok(remarks::attachments(pdf));
+        self.apart(&|| false, RENDER_TIMEOUT, read)
+            .unwrap_or_default()
+    }
+
+    /// Whether the pages only stand in for a form that a program lays out (dynamic XFA), which
+    /// is not shown.
+    pub fn is_live_form(&self) -> bool {
+        let read = |pdf: &Pdf| Ok(remarks::is_live_form(pdf));
+        self.apart(&|| false, RENDER_TIMEOUT, read)
+            .unwrap_or_default()
     }
 
     /// [`Document::apart`] for a job that runs the content of page `index`, once that is known
@@ -486,7 +542,7 @@ fn settings() -> InterpreterSettings {
     settings
 }
 
-fn render_page(pdf: &Pdf, req: RenderRequest) -> Option<Vec<u8>> {
+fn render_page(pdf: &Pdf, req: RenderRequest, overlay: Option<&Pdf>) -> Option<Vec<u8>> {
     let page = pdf.pages().get(req.page)?;
     let (w, h) = (
         u16::try_from(req.width).ok()?,
@@ -512,6 +568,16 @@ fn render_page(pdf: &Pdf, req: RenderRequest) -> Option<Vec<u8>> {
         &mut ctx,
         transform,
     );
+    if let Some(over) = overlay.and_then(|o| o.pages().first()) {
+        hayro::render_into(
+            over,
+            &RenderCache::new(),
+            &settings,
+            &RenderSettings::default(),
+            &mut ctx,
+            transform,
+        );
+    }
     ctx.flush();
     ctx.render_with(
         PixmapMut::new(w, h, &mut buf)?,

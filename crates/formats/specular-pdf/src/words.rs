@@ -167,7 +167,20 @@ fn replace(out: &mut Vec<Word>, from: usize, text: &str) {
     }
 }
 
-pub(crate) fn read(pdf: &Pdf, index: usize) -> Option<Content> {
+/// `overlay`: the page's looks that the document leaves out.
+pub(crate) fn read(pdf: &Pdf, index: usize, overlay: Option<&Pdf>) -> Option<Content> {
+    let mut reader = Reader::default();
+    walk(pdf, index, &mut reader)?;
+    if let Some(over) = overlay {
+        walk(over, 0, &mut reader)?;
+    }
+    Some(Content {
+        words: reader.out,
+        pictures: reader.pictures,
+    })
+}
+
+fn walk(pdf: &Pdf, index: usize, reader: &mut Reader) -> Option<()> {
     let page = pdf.pages().get(index)?;
     let transform = page.initial_transform(true).to_kurbo();
     let (w, h) = page.render_dimensions();
@@ -179,10 +192,6 @@ pub(crate) fn read(pdf: &Pdf, index: usize) -> Option<Content> {
         page.xref(),
         crate::settings(),
     );
-    let mut reader = Reader::default();
-    interpret_page(page, &mut context, &mut reader);
-    Some(Content {
-        words: reader.out,
-        pictures: reader.pictures,
-    })
+    interpret_page(page, &mut context, reader);
+    Some(())
 }

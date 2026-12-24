@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Raster, Source};
+use specular_decode::remark::Remark;
 use specular_decode::{ContentsEntry, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
 
@@ -35,6 +36,8 @@ pub struct Loaded {
     pub label: String,
     /// 刚打开时才有。
     pub contents: Option<Arc<[ContentsEntry]>>,
+    /// 批注和修订。
+    pub remarks: Arc<[Remark]>,
     /// 100% 时占多少物理像素；文档则是逻辑像素（按纸张大小）。
     pub size: (f32, f32),
     pub paper: bool,
@@ -198,6 +201,14 @@ fn note(path: &Path, l: &Loaded) -> String {
     {
         v.push(c.clone());
     }
+    let changes = l.remarks.iter().filter(|r| r.mark.is_change()).count();
+    let notes = l.remarks.iter().filter(|r| r.depth == 0).count() - changes;
+    if notes > 0 {
+        v.push(format!("{notes} 条批注"));
+    }
+    if changes > 0 {
+        v.push(format!("{changes} 处修订"));
+    }
     v.push(ariadne_read::size(path, &*l.session));
     v.extend(ariadne_read::missing(&*l.session));
     v.join("  ·  ")
@@ -218,6 +229,8 @@ fn read(path: &Path, cancel: &CancelToken) -> Opened {
             page: session.page_index(),
             pages: session.page_count().max(1),
             contents: session.contents(),
+            // 两万页的 PDF 也只要四十毫秒。
+            remarks: session.remarks(cancel),
             size: leaf_size(&*session),
             doc: Some(Arc::clone(&session)),
             table,
@@ -349,6 +362,7 @@ impl Loaded {
             pages: 1,
             label: String::new(),
             contents: None,
+            remarks: Arc::default(),
             size: (1.0, 1.0),
             paper: false,
             alpha: false,

@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use super::draw::{self, Color, ColorMap, EMU, Kit, Look, Theme, r2};
 use super::numbers;
+use super::review::{self, Mark, Review};
 use super::shapes::{self, Host, TextSetup};
 use super::xml::{El, Package, Rels, escape, number, truth};
 use super::{Made, link};
@@ -107,6 +108,7 @@ struct Word {
     /// 这一节的纸和边距（宽、高、左、右、上、下），按百分比定大小的图形要用。
     paper: [f64; 6],
     size: Option<(f64, f64)>,
+    review: Review,
 }
 
 /// 开关属性：样式之间每多一层就翻一次。
@@ -607,6 +609,10 @@ impl Word {
         kit: &mut Kit,
         section: &mut dyn FnMut(&mut Word, &mut Flow, &El),
     ) {
+        let whole = (!self.review.markup)
+            .then(|| review::joined(parent))
+            .flatten();
+        let parent = whole.as_ref().unwrap_or(parent);
         let mut i = 0;
         while let Some(k) = parent.kids.get(i) {
             i += 1;
@@ -663,6 +669,8 @@ impl Word {
                     40.0,
                 )),
                 "bookmarkStart" => self.marks.extend(k.at("name").map(link::name)),
+                "commentRangeStart" => self.review.start(k.at("id")),
+                "commentRangeEnd" => self.review.end(k.at("id")),
                 "sectPr" => {
                     self.lead_out(flow);
                     section(self, flow, k);
@@ -1057,7 +1065,11 @@ impl Word {
         let number = list
             .as_ref()
             .map(|(n, l)| self.number(n, *l, &mark, place, look, kit));
-        let words = p.words();
+        let words = review::spoken(p, true);
+        if let Some(c) = direct.and_then(|d| d.kid("pPrChange")) {
+            let what = review::differences(c.kid("pPr"), direct.unwrap_or(c));
+            self.review.reshaped(c, what);
+        }
         if props.on("columnBreakBefore") == Some(true) {
             flow.out
                 .push_str(r#"<div class="brk" data-b="column"></div>"#);
@@ -1071,6 +1083,7 @@ impl Word {
         }
         let mut parts = vec![html];
         self.runs(p, &base, place, look, kit, &mut parts);
+        self.review.settle(&mut parts);
         let outline = props
             .kid("outlineLvl")
             .and_then(|o| o.num("val"))
@@ -1349,9 +1362,29 @@ impl Word {
                     self.runs(k, base, place, look, kit, parts);
                     self.links.pop();
                 }
-                "ins" | "moveTo" | "smartTag" | "customXml" | "dir" | "bdo" => {
+                "smartTag" | "customXml" | "dir" | "bdo" => {
                     self.runs(k, base, place, look, kit, parts)
                 }
+                "ins" | "moveTo" | "del" | "moveFrom" => {
+                    let mark = match &*k.name {
+                        "ins" => Mark::Added,
+                        "moveTo" => Mark::MovedHere,
+                        "del" => Mark::Removed,
+                        _ => Mark::MovedAway,
+                    };
+                    let gone = matches!(mark, Mark::Removed | Mark::MovedAway);
+                    if gone && !self.review.markup {
+                        self.review.gone(mark, k, k);
+                    } else {
+                        self.review.begin(mark, k);
+                        self.runs(k, base, place, look, kit, parts);
+                        self.review.finish();
+                    }
+                }
+                "commentRangeStart" => self.review.start(k.at("id")),
+                "commentRangeEnd" => self.review.end(k.at("id")),
+                "changeStart" => self.review.enter(k),
+                "changeEnd" => self.review.leave(k),
                 "sdt" => {
                     if let Some(c) = k.kid("sdtContent") {
                         self.runs(c, base, place, look, kit, parts);
@@ -1406,6 +1439,14 @@ impl Word {
     ) {
         let run = self.run(r.kid("rPr"), base);
         let hidden = run.on("vanish");
+        let change = r.kid("rPr").and_then(|p| Some((p, p.kid("rPrChange")?)));
+        if let Some((now, c)) = change {
+            let what = match c.kid("rPr") {
+                Some(old) => review::differences(Some(old), now),
+                None => "格式".into(),
+            };
+            self.review.restyle(c, what);
+        }
         for k in &r.kids {
             // 域的开始和结束，藏起来的文字里也要认。
             match &*k.name {
@@ -1434,10 +1475,14 @@ impl Word {
                     push(parts, &s);
                     continue;
                 }
-                "instrText" => {
+                "instrText" | "delInstrText" => {
                     if let Some(f) = self.fields.last_mut().filter(|f| !f.shown) {
                         f.code.push_str(&k.text);
                     }
+                    continue;
+                }
+                "commentReference" => {
+                    self.review.at(k.at("id"));
                     continue;
                 }
                 _ => {}
@@ -1447,7 +1492,7 @@ impl Word {
             }
             let mut s = String::new();
             match &*k.name {
-                "t" => self.put(&k.text, &run, place, look, kit, &mut s),
+                "t" | "delText" => self.put(&k.text, &run, place, look, kit, &mut s),
                 "tab" | "ptab" => self.put("\t", &run, place, look, kit, &mut s),
                 "noBreakHyphen" => self.put("\u{2011}", &run, place, look, kit, &mut s),
                 "softHyphen" => self.put("\u{ad}", &run, place, look, kit, &mut s),
@@ -1562,7 +1607,17 @@ impl Word {
             if let Some(to) = self.link() {
                 s = link::tie(&s, to);
             }
+            match &*k.name {
+                "t" | "delText" => self.review.hear(&k.text),
+                "tab" | "br" | "cr" => self.review.hear(" "),
+                "drawing" | "pict" | "object" if !s.is_empty() => self.review.hear("［图］"),
+                _ => {}
+            }
+            let s = self.review.tie(s);
             push(parts, &s);
+        }
+        if change.is_some() {
+            self.review.finish();
         }
     }
 
@@ -2049,7 +2104,13 @@ impl Word {
         collect(t, &mut trs, "tr");
         for tr in trs {
             let p = tr.kid("trPr");
-            if p.is_some_and(|p| p.on("hidden") == Some(true) || p.kid("del").is_some()) {
+            if p.is_some_and(|p| p.on("hidden") == Some(true)) {
+                continue;
+            }
+            if let Some(d) = p.and_then(|p| p.kid("del"))
+                && !self.review.markup
+            {
+                self.review.gone(Mark::Removed, d, &tr);
                 continue;
             }
             let mut col = p.and_then(|p| p.val_num("gridBefore")).unwrap_or(0.0) as usize;
@@ -2911,6 +2972,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         z: 0,
         paper: [595.3, 841.9, 90.0, 90.0, 72.0, 72.0],
         size: None,
+        review: Review::read(&pkg, &rels),
         styles,
     };
     for (i, n) in ["footnotePr", "endnotePr"].iter().enumerate() {
@@ -3192,5 +3254,6 @@ pub fn convert(pkg: Package) -> Option<Made> {
         pages: Vec::new(),
         flow: true,
         open,
+        review: w.review,
     })
 }

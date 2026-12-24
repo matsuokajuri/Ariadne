@@ -220,6 +220,34 @@ pub fn copy(t: &PageText, r: &Range<usize>) -> String {
     out
 }
 
+/// 这几块底下压着的字，最多 `most` 个。
+pub fn under(t: &PageText, areas: &[Area], most: usize) -> String {
+    let inside = |c: &usize| {
+        let a = t.areas[*c];
+        let (x, y) = ((a[0] + a[2]) / 2.0, (a[1] + a[3]) / 2.0);
+        let holds = |b: &Area| (b[0]..=b[2]).contains(&x) && (b[1]..=b[3]).contains(&y);
+        a[2] > a[0] && areas.iter().any(holds)
+    };
+    let mut picked: Vec<usize> = t.lines.iter().flat_map(|l| l.chars.clone()).collect();
+    picked.retain(inside);
+    picked.sort_unstable();
+    let more = picked.len() > most;
+    picked.truncate(most);
+    // 中间只隔着空格和断行的，还是连着的一段。
+    let blank = |c: &char| c.is_whitespace() || matches!(*c, WRAP | CUT | BREAK);
+    let mut out = String::new();
+    for run in picked.chunk_by(|a, b| t.chars[a + 1..*b].iter().all(blank)) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&copy(t, &(run[0]..run[run.len() - 1] + 1)));
+    }
+    if more {
+        out.push('…');
+    }
+    out
+}
+
 /// 一个字怎么比：不分大小写、全角半角。
 fn fold(c: char) -> impl Iterator<Item = char> {
     let c = match u32::from(c) {
@@ -550,6 +578,19 @@ mod tests {
         assert_eq!(caret(&t, at(11.0, 95.0), SIZE), 5 + 2);
         assert!(over(&t, at(10.0, 5.0), SIZE));
         assert!(!over(&t, at(60.0, 60.0), SIZE));
+    }
+
+    #[test]
+    fn letters_under_a_highlight() {
+        let t = page(&["one two↩", "three.", "four"]);
+        let on = |x: f32, y: f32, to: f32| [x / 100.0, y / 100.0, to / 100.0, (y + 10.0) / 100.0];
+        // 荧光笔画了两行：接起来是一段；少盖了半个字的不算。
+        let two = [on(20.0, 0.0, 35.0), on(0.0, 10.0, 27.0)];
+        assert_eq!(under(&t, &two, 100), "two three");
+        assert_eq!(under(&t, &two, 4), "two t…");
+        let apart = [on(0.0, 0.0, 15.0), on(0.0, 20.0, 20.0)];
+        assert_eq!(under(&t, &apart, 100), "one four");
+        assert_eq!(under(&t, &[on(60.0, 60.0, 90.0)], 100), "");
     }
 
     #[test]

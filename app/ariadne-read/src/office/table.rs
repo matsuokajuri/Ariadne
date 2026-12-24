@@ -6,7 +6,7 @@ use std::sync::Arc;
 use specular_core::CancelToken;
 use specular_drawpage::kurbo::Rect;
 
-use super::grid::{Area, Cell, Grid, Tab, Value, letters};
+use super::grid::{Area, Cell, Grid, Tab, Thing, Value, letters};
 use super::{format, formula, link};
 use crate::page::Sheet;
 use crate::pixels::Rgba;
@@ -148,6 +148,14 @@ pub trait Table: Send + Sync {
     fn note(&self, _tab: usize, _cell: (u64, u64)) -> Option<&str> {
         None
     }
+    /// 整张里 `at`（点）的位置上盖着一个写了字的图形：什么字，占着哪一块。
+    fn label(&self, _tab: usize, _at: (f64, f64)) -> Option<(&str, [f64; 4])> {
+        None
+    }
+    /// 左上角压着这一格、写着要找的字的图形。
+    fn labelled(&self, _tab: usize, _cell: (u64, u64), _what: &Needle) -> Option<(&str, [f64; 4])> {
+        None
+    }
     /// 上、左、下、右，都算在内；藏起来的行列不算。
     fn tally(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Tally;
     /// 这一片写成文字：一行一行，格子之间是制表符。太多了放不下的是 `None`。
@@ -171,6 +179,19 @@ pub(super) fn matches(what: &Needle, text: &str) -> bool {
     let digits = |c: char| c.is_ascii_digit() || "+-.,%$¥￥€£ ".contains(c);
     what.within(text)
         || text.contains(',') && text.chars().all(digits) && what.within(&text.replace(',', ""))
+}
+
+/// 图形的左上角压着哪一格。
+fn corner(t: &Tab, l: &Thing) -> (u64, u64) {
+    let find =
+        |v: &[f64], p: f64| v[..v.len().saturating_sub(1)].partition_point(|x| *x <= p + 0.5);
+    let at = |v: &[f64], p: f64| find(v, p).saturating_sub(1) as u64;
+    (at(&t.ys, l.at.y0), at(&t.xs, l.at.x0))
+}
+
+/// 图形上的字，和它占着的左、上、右、下。
+fn label(l: &Thing) -> (&str, [f64; 4]) {
+    (&l.text, [l.at.x0, l.at.y0, l.at.x1, l.at.y1])
 }
 
 /// 复制出去的一行行格子。
@@ -326,6 +347,18 @@ impl Table for Grid {
         Some(list[i].text.as_str()).filter(|t| !t.is_empty())
     }
 
+    fn label(&self, tab: usize, at: (f64, f64)) -> Option<(&str, [f64; 4])> {
+        let things = &self.book.tabs.get(tab)?.things;
+        let r = things.iter().rev().find(|t| t.at.contains(at))?;
+        (!r.text.is_empty()).then(|| label(r))
+    }
+
+    fn labelled(&self, tab: usize, cell: (u64, u64), what: &Needle) -> Option<(&str, [f64; 4])> {
+        let t = self.book.tabs.get(tab)?;
+        let on = |l: &&Thing| corner(t, l) == cell && what.within(&l.text);
+        t.things.iter().find(on).map(label)
+    }
+
     fn tally(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Tally {
         let mut out = Tally::default();
         let Some(t) = self.book.tabs.get(tab) else {
@@ -429,7 +462,19 @@ impl Table for Grid {
                 hits.push(at);
             }
         }
+        // 文本框里的字，算在它左上角压着的那一格。
+        for l in t.things.iter().filter(|l| !l.text.is_empty()) {
+            let at = corner(t, l);
+            if !rows.contains(&at.0) {
+                continue;
+            }
+            letters = true;
+            if what.within(&l.text) {
+                hits.push(at);
+            }
+        }
         hits.sort_unstable();
+        hits.dedup();
         Some((hits, letters))
     }
 
@@ -727,6 +772,28 @@ mod tests {
         let all = g.text(0, [0, 0, 999, 999], &c);
         assert_eq!(all.as_deref(), Some("甲\t丙\n丁\t己\n\t壬\n"));
         assert_eq!(g.text(0, [2, 2, 2, 2], &c).as_deref(), Some("壬"));
+    }
+
+    #[test]
+    fn words_in_a_text_box_can_be_found_and_read() {
+        use super::super::grid::Drawn;
+        let mut g = grid();
+        g.book.tabs[1].things.push(Thing {
+            at: Rect::new(50.0, 20.0, 110.0, 50.0),
+            what: Drawn::Art(0),
+            link: None,
+            text: "框里的字\n第二段".into(),
+        });
+        let what = Needle::new("第二").unwrap();
+        let hits = |rows| g.find(1, rows, &what, &CancelToken::new()).unwrap();
+        assert_eq!(hits(0..4000), (vec![(1, 1)], true));
+        assert_eq!(hits(2..4000), (vec![], false));
+        let at = [50.0, 20.0, 110.0, 50.0];
+        let label = Some(("框里的字\n第二段", at));
+        assert_eq!(g.labelled(1, (1, 1), &what), label);
+        assert_eq!(g.labelled(1, (1, 0), &what), None);
+        assert_eq!(g.label(1, (60.0, 45.0)), label);
+        assert_eq!(g.label(1, (10.0, 45.0)), None);
     }
 
     #[test]

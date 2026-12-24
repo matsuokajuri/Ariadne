@@ -28,6 +28,11 @@ p,.p{margin:0;font-size:0;line-height:0;white-space:pre-wrap;overflow-wrap:break
 .nr>.t{direction:ltr;unicode-bidi:isolate}
 .nar{display:inline-block;transform-origin:0 0;text-indent:0}
 a{color:inherit;text-decoration:none}
+.ra,.rd{color:var(--r)!important;text-decoration-color:var(--r)!important}
+.ra{text-decoration-line:underline!important}
+.rd{text-decoration-line:line-through!important}
+.rm{text-decoration-style:double!important}
+.r0{--r:#c0392b}.r1{--r:#1f6fb2}.r2{--r:#2e7d32}.r3{--r:#8e44ad}.r4{--r:#b9770e}.r5{--r:#117a65}.r6{--r:#ad1457}.r7{--r:#5d4037}
 .ov{position:absolute;left:0;top:0;width:100%;height:100%}
 .over{display:inline-grid;justify-items:center;align-items:baseline;text-indent:0}
 .over>span{grid-area:1/1}

@@ -10,7 +10,7 @@ use specular_decode::DecodeError;
 
 use super::doc::{anchored, frame_props};
 use super::escher::{self, Host, Props, Shape};
-use super::{NS, Parts, codepage, hex};
+use super::{NS, Parts, codepage, hex, moment};
 use crate::office::xml::{Package, escape};
 
 const DOC: &str = "word/document.xml";
@@ -42,6 +42,9 @@ mod bit {
     pub const EMBOSS: u32 = 512;
     pub const IMPRINT: u32 = 1024;
     pub const DELETED: u32 = 2048;
+    pub const REVISED: u32 = 4096;
+    /// 加的、删的其实是搬动。
+    pub const MOVED: u32 = 8192;
 }
 
 const SWITCHES: [(u32, &str); 11] = [
@@ -85,6 +88,8 @@ struct Chr {
     scale: i32,
     dot: &'static str,
     border: Option<Border>,
+    /// 谁、什么时候加的，删的，改的格式。
+    by: [(i32, i32); 3],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -160,6 +165,8 @@ enum To {
     /// 嵌套表格的行设置。
     RowProps,
     Math,
+    /// 改过文件的人。
+    People,
 }
 
 /// 花括号合上时要做的事。
@@ -175,7 +182,13 @@ enum End {
     Shape,
     Row(Box<Row>),
     Math,
-    Tag { name: String, from: usize },
+    Tag {
+        name: String,
+        from: usize,
+    },
+    Remark(Remark),
+    /// 批注的一样东西：写它的人、编号、日期、回的是谁、管的字从哪到哪。
+    About(&'static str),
 }
 
 #[derive(Clone)]
@@ -271,6 +284,11 @@ struct Rtf {
     count: usize,
     math: String,
     math_words: Vec<String>,
+    people: Vec<String>,
+    person: String,
+    remark: Remark,
+    /// 写完的批注，按先后：编号和内容。
+    remarks: Vec<(String, String)>,
 }
 
 pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
@@ -321,6 +339,10 @@ pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
         count: 0,
         math: String::new(),
         math_words: Vec::new(),
+        people: Vec::new(),
+        person: String::new(),
+        remark: Remark::default(),
+        remarks: Vec::new(),
     };
     d.parts.link("", "officeDocument", DOC);
     d.read(b);
@@ -353,7 +375,18 @@ fn plain(font: i32) -> Chr {
         scale: 100,
         dot: "",
         border: None,
+        by: [(0, 0); 3],
     }
+}
+
+/// 批注：写到一半的，和写完的。
+#[derive(Default)]
+struct Remark {
+    id: String,
+    who: String,
+    when: i32,
+    /// 回的是往前数第几条。
+    back: i32,
 }
 
 /// 字体的字符集对应哪个代码页；2 是符号字体。
@@ -640,9 +673,6 @@ impl Rtf {
             }
             To::Body => {
                 let c = self.state().chr.clone();
-                if c.on & bit::DELETED != 0 {
-                    return;
-                }
                 if self.held.0.as_ref() != Some(&c) {
                     self.flush();
                     self.held.0 = Some(c);
@@ -677,6 +707,15 @@ impl Rtf {
                 self.styles.entry(n).or_default().0.push_str(s);
             }
             To::Code => self.code.push_str(s),
+            To::People => {
+                for c in s.chars() {
+                    if c == ';' {
+                        self.people.push(std::mem::take(&mut self.person));
+                    } else {
+                        self.person.push(c);
+                    }
+                }
+            }
             To::Name => self.name.push_str(s),
             To::Value => self.value.push_str(s),
             To::Math => {
@@ -695,23 +734,52 @@ impl Rtf {
         };
         if !text.is_empty() {
             let p = self.run_props(&c);
-            self.story().runs.push_str(&format!(
-                "<r><rPr>{p}</rPr><t xml:space=\"preserve\">{}</t></r>",
+            let look = if c.by[2].1 != 0 {
+                format!("<rPrChange{}/>", self.by(c.by[2]))
+            } else {
+                String::new()
+            };
+            let run = format!(
+                "<r><rPr>{p}{look}</rPr><t xml:space=\"preserve\">{}</t></r>",
                 escape(&text)
-            ));
+            );
+            let run = self.changed(&c, run);
+            self.story().runs.push_str(&run);
         }
+    }
+
+    fn by(&self, (who, when): (i32, i32)) -> String {
+        let who = usize::try_from(who).ok().and_then(|i| self.people.get(i));
+        // 头一个名字总是 Unknown。
+        let who = who.filter(|w| *w != "Unknown").map_or("", |w| w.trim());
+        format!(" author=\"{}\" date=\"{}\"", escape(who), moment(when))
+    }
+
+    /// 加的、删掉的字，套上是谁改的。
+    fn changed(&self, c: &Chr, run: String) -> String {
+        let moved = c.on & bit::MOVED != 0;
+        let mut run = run;
+        for (b, i, tag) in [
+            (bit::REVISED, 0, if moved { "moveTo" } else { "ins" }),
+            (bit::DELETED, 1, if moved { "moveFrom" } else { "del" }),
+        ] {
+            if c.on & b != 0 {
+                run = format!("<{tag}{}>{run}</{tag}>", self.by(c.by[i]));
+            }
+        }
+        run
     }
 
     /// 放一个不是文字的东西。
     fn mark(&mut self, xml: &str) {
-        if self.state().to != To::Body || self.state().chr.on & bit::DELETED != 0 {
+        if self.state().to != To::Body {
             return;
         }
         self.flush();
-        let p = self.run_props(&self.state().chr);
-        self.story()
-            .runs
-            .push_str(&format!("<r><rPr>{p}</rPr>{xml}</r>"));
+        let c = self.state().chr.clone();
+        let p = self.run_props(&c);
+        let run = self.changed(&c, format!("<r><rPr>{p}</rPr>{xml}</r>"));
+        self.story().runs.push_str(&run);
     }
 
     // ---- 控制字 ----
@@ -759,6 +827,27 @@ impl Rtf {
                 end = Some(End::Field);
                 self.state().to
             }
+            "atnauthor" | "atnref" | "atndate" | "atnparent" | "atrfstart" | "atrfend"
+                if matches!(self.state().to, To::Body | To::Code) =>
+            {
+                self.code.clear();
+                end = Some(End::About(match w {
+                    "atnauthor" => "who",
+                    "atnref" => "id",
+                    "atndate" => "when",
+                    "atnparent" => "back",
+                    "atrfstart" => "Start",
+                    _ => "End",
+                }));
+                To::Code
+            }
+            "annotation" if self.state().to == To::Body => {
+                let r = std::mem::take(&mut self.remark);
+                self.begin("word/comments.xml");
+                end = Some(End::Remark(r));
+                To::Body
+            }
+            "revtbl" if self.state().to == To::Body => To::People,
             "bkmkstart" if self.state().to == To::Body => {
                 self.code.clear();
                 end = Some(End::Bookmark);
@@ -818,7 +907,8 @@ impl Rtf {
             | "ftntext" => self.state().to,
             "nonshppict" | "shprslt" | "info" | "listtable" | "listoverridetable" | "revtbl"
             | "rsidtbl" | "nonesttables" | "do" | "pn" | "bkmkstart" | "bkmkend" | "comment"
-            | "annotation" | "atnid" | "atnauthor" | "atndate" | "atnref" | "themedata"
+            | "annotation" | "atnid" | "atnauthor" | "atndate" | "atnref" | "atnparent"
+            | "atntime" | "atnicn" | "atrfstart" | "atrfend" | "themedata"
             | "colorschememapping" | "latentstyles" | "datastore" | "generator" | "filetbl"
             | "objdata" | "objclass" | "objname" | "picprop" | "ftnsep" | "ftnsepc" | "ftncn"
             | "aftnsep" | "aftnsepc" | "aftncn" | "xe" | "tc" | "mmathPict" | "panose" | "falt"
@@ -878,7 +968,12 @@ impl Rtf {
 
     fn close(&mut self) {
         // 单独的一篇，最后一段的格式还在这层括号里，先收好再出去。
-        let whole = |e: &End| matches!(e, End::Story(..) | End::Note(..) | End::Words);
+        let whole = |e: &End| {
+            matches!(
+                e,
+                End::Story(..) | End::Note(..) | End::Words | End::Remark(..)
+            )
+        };
         let story = if self.stack.last().is_some_and(|s| s.1.iter().any(whole)) {
             self.done()
         } else {
@@ -925,6 +1020,48 @@ impl Rtf {
                     self.mark(&format!("<bookmarkStart name=\"{}\"/>", escape(&name)));
                 }
                 End::Field => self.mark("<fldChar fldCharType=\"end\"/>"),
+                End::About(what) => {
+                    let v = std::mem::take(&mut self.code);
+                    let v = v.trim();
+                    let n = v.parse().unwrap_or(0);
+                    match what {
+                        "who" => v.clone_into(&mut self.remark.who),
+                        "id" => v.clone_into(&mut self.remark.id),
+                        "when" => self.remark.when = n,
+                        "back" => self.remark.back = n,
+                        _ => {
+                            self.flush();
+                            let id = escape(v);
+                            self.story()
+                                .runs
+                                .push_str(&format!("<commentRange{what} id=\"{id}\"/>"));
+                        }
+                    }
+                }
+                // 人名写在前面，编号、日期写在里面。
+                End::Remark(before) => {
+                    let mut r = std::mem::take(&mut self.remark);
+                    if r.who.is_empty() {
+                        r.who = before.who;
+                    }
+                    let n = self.remarks.len();
+                    if r.id.is_empty() {
+                        r.id = format!("#{n}");
+                    }
+                    let up = usize::try_from(-i64::from(r.back)).unwrap_or(0);
+                    let up = n.checked_sub(up).filter(|u| *u < n);
+                    let up = up.map(|u| format!(" parent=\"{}\"", self.remarks[u].0));
+                    let id = escape(&r.id);
+                    let xml = format!(
+                        "<comment id=\"{id}\" author=\"{}\" date=\"{}\"{}>{}</comment>",
+                        escape(&r.who),
+                        moment(r.when),
+                        up.unwrap_or_default(),
+                        story.0
+                    );
+                    self.mark(&format!("<commentReference id=\"{id}\"/>"));
+                    self.remarks.push((id, xml));
+                }
                 End::Prop => {
                     let (n, v) = (
                         std::mem::take(&mut self.name),
@@ -1176,6 +1313,17 @@ impl Rtf {
             "embo" => set(bit::EMBOSS),
             "impr" => set(bit::IMPRINT),
             "deleted" => set(bit::DELETED),
+            "revised" => set(bit::REVISED),
+            "mvf" => set(bit::DELETED | bit::MOVED),
+            "mvt" => set(bit::REVISED | bit::MOVED),
+            "revauth" => c.by[0].0 = v,
+            "revdttm" => c.by[0].1 = v,
+            "revauthdel" => c.by[1].0 = v,
+            "revdttmdel" => c.by[1].1 = v,
+            "mvauth" => (c.by[0].0, c.by[1].0) = (v, v),
+            "mvdate" => (c.by[0].1, c.by[1].1) = (v, v),
+            "crauth" => c.by[2].0 = v,
+            "crdate" => c.by[2].1 = v,
             "plain" => *c = plain(font),
             "f" => {
                 if c.class == Class::East {
@@ -1632,7 +1780,11 @@ impl Rtf {
         let p = self.state().par.clone();
         let level = level.unwrap_or(p.level);
         let props = self.par_props(&p, sect.as_deref());
-        let mark = self.run_props(&self.state().chr);
+        let c = self.state().chr.clone();
+        let mut mark = self.run_props(&c);
+        if c.on & bit::DELETED != 0 {
+            mark.push_str(&format!("<del{}/>", self.by(c.by[1])));
+        }
         self.shut(level);
         let s = self.story();
         let runs = std::mem::take(&mut s.runs);
@@ -2214,6 +2366,13 @@ impl Rtf {
                     .put(&path, format!("<{name}s {NS}>{text}</{name}s>"));
                 self.parts.link(DOC, &format!("{name}s"), &path);
             }
+        }
+        if !self.remarks.is_empty() {
+            let all: String = self.remarks.iter().map(|r| &*r.1).collect();
+            let path = "word/comments.xml";
+            self.parts
+                .put(path, format!("<comments {NS}>{all}</comments>"));
+            self.parts.link(DOC, "comments", path);
         }
         let mut styles = String::new();
         for (n, (name, _)) in &self.styles {

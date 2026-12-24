@@ -117,6 +117,8 @@ pub struct Grid {
     copied: (mpsc::Sender<Copied>, mpsc::Receiver<Copied>),
     /// 鼠标停在哪格有批注的上面。
     over: Option<(u64, u64)>,
+    /// 点着的文本框：里面的字，在整张里占着哪一块（点）。
+    label: Option<(String, [f64; 4])>,
     wake: Waker,
 }
 
@@ -180,6 +182,7 @@ impl Grid {
             copying: CancelToken::new(),
             copied: mpsc::channel(),
             over: None,
+            label: None,
             wake,
             table,
         };
@@ -542,18 +545,18 @@ impl Grid {
         let s = self.stands[self.tab];
         let spot = self.table.spot(self.tab, s.cursor.0, s.cursor.1);
         let many = area[0] != area[2] || area[1] != area[3];
-        let boxes = |a: [u64; 4], shown: bool| {
+        let spread = |[x0, y0, x1, y1]: [f64; 4], shown: bool| {
             panes
                 .iter()
                 .map(|(x, y)| {
-                    let side = |lines: &Lines, from: u64, to: u64, (at, long): (f64, f64)| {
+                    let side = |from: f64, to: f64, (at, long): (f64, f64)| {
                         // 整列选中有几千万像素长，露不出来的就不算了。
-                        let a = ((lines.at(from) * r.k).round() - at).clamp(-20.0, long + 20.0);
-                        let b = ((lines.at(to + 1) * r.k).round() - at).clamp(-20.0, long + 20.0);
+                        let a = ((from * r.k).round() - at).clamp(-20.0, long + 20.0);
+                        let b = ((to * r.k).round() - at).clamp(-20.0, long + 20.0);
                         (px(a), px(b - a))
                     };
-                    let (x, w) = side(&p.columns, a[1], a[3], *x);
-                    let (y, h) = side(&p.rows, a[0], a[2], *y);
+                    let (x, w) = side(x0, x1, *x);
+                    let (y, h) = side(y0, y1, *y);
                     Leaf {
                         x,
                         y,
@@ -563,6 +566,11 @@ impl Grid {
                     }
                 })
                 .collect::<Vec<_>>()
+        };
+        let boxes = |a: [u64; 4], shown: bool| {
+            let (x0, x1) = (p.columns.at(a[1]), p.columns.at(a[3] + 1));
+            let (y0, y1) = (p.rows.at(a[0]), p.rows.at(a[2] + 1));
+            spread([x0, y0, x1, y1], shown)
         };
         let cells = p.chart.is_none();
         sync(&self.found, self.marks(r, &panes));
@@ -577,17 +585,29 @@ impl Grid {
         c.set_note(note.filter(|_| by.is_some()).unwrap_or_default().into());
         c.set_note_by(by.unwrap_or_default());
         sync(&self.areas, boxes(area, cells && many));
-        sync(&self.cursors, boxes(spot.area, cells));
+        let label = self.label.as_ref().filter(|_| cells);
+        let cursor = label.map(|l| spread(l.1, true));
+        sync(
+            &self.cursors,
+            cursor.unwrap_or_else(|| boxes(spot.area, cells)),
+        );
         c.set_spot(
-            if many {
+            if label.is_some() {
+                "文本框".into()
+            } else if many {
                 format!("{} × {}", area[2] - area[0] + 1, area[3] - area[1] + 1)
             } else {
                 spot.name
             }
             .into(),
         );
-        c.set_content(if cells { spot.text } else { p.name.clone() }.into());
-        c.set_formula(spot.formula.unwrap_or_default().into());
+        let text = label.map(|l| l.0.clone());
+        let formula = spot.formula.filter(|_| label.is_none());
+        c.set_content(
+            text.unwrap_or(if cells { spot.text } else { p.name.clone() })
+                .into(),
+        );
+        c.set_formula(formula.unwrap_or_default().into());
         c.set_tally(self.note(area, many).into());
 
         let lim = self.limit(r);
@@ -696,9 +716,14 @@ impl Grid {
         self.glide.stop();
         let at = self.under(ui, x, y);
         self.choose(at, more);
+        // 点在文本框上，要看的是它。
+        let spot = self.point(ui, x, y);
+        let label = self.table.label(self.tab, spot).filter(|_| !more);
+        self.label = label.map(|(text, at)| (text.to_owned(), at));
     }
 
     fn choose(&mut self, at: (u64, u64), more: bool) {
+        self.label = None;
         // 点在合并的格子里，就是它的左上角。
         let a = self.table.area(self.tab, at.0, at.1);
         let s = self.here();
@@ -740,6 +765,7 @@ impl Grid {
 
     /// 方向键：走一格，藏起来的行列跳过。
     pub fn step(&mut self, ui: &AppWindow, dx: i8, dy: i8, more: bool) {
+        self.label = None;
         let s = self.stands[self.tab];
         let a = if more {
             [s.cursor.0, s.cursor.1, s.cursor.0, s.cursor.1]
@@ -865,6 +891,7 @@ impl Grid {
         if i < self.table.tabs().len() {
             self.tab = i;
             self.over = None;
+            self.label = None;
             self.glide.stop();
             self.shown = 0;
             ui.global::<Side>().set_tab_at(i as i32);
@@ -874,13 +901,18 @@ impl Grid {
     // --- 链接 ---
 
     /// 指着的地方点下去去哪儿。
-    pub fn jump(&self, ui: &AppWindow, x: f32, y: f32) -> Option<Jump> {
+    /// 窗口里的这一点，在整张表的哪儿（点）。
+    fn point(&self, ui: &AppWindow, x: f32, y: f32) -> (f64, f64) {
         let r = self.room(ui);
         let side = |v: f32, hold: f64, off: f64| {
             let v = f64::from(v) * r.unit;
             (if v < hold { v } else { v + off }) / r.k
         };
-        let at = (side(x, r.hold.0, r.off.0), side(y, r.hold.1, r.off.1));
+        (side(x, r.hold.0, r.off.0), side(y, r.hold.1, r.off.1))
+    }
+
+    pub fn jump(&self, ui: &AppWindow, x: f32, y: f32) -> Option<Jump> {
+        let at = self.point(ui, x, y);
         let (row, column) = self.under(ui, x, y);
         let a = self.table.area(self.tab, row, column);
         self.table.jump(self.tab, (a[0], a[1]), at)
@@ -892,6 +924,7 @@ impl Grid {
         if tab != self.tab {
             self.pick_tab(ui, tab);
         }
+        self.label = None;
         let s = self.here();
         (s.from, s.cursor) = ((area[2], area[3]), (area[0], area[1]));
         self.reveal(ui);
@@ -937,6 +970,9 @@ impl Grid {
 
     /// 光标那格写着什么。
     pub fn content(&self) -> String {
+        if let Some((text, _)) = &self.label {
+            return text.clone();
+        }
         let s = self.stands[self.tab];
         self.table.spot(self.tab, s.cursor.0, s.cursor.1).text
     }
@@ -950,6 +986,7 @@ impl Grid {
             return false;
         }
         let end = (p.used.0.saturating_sub(1), p.used.1.saturating_sub(1));
+        self.label = None;
         let s = self.here();
         (s.from, s.cursor) = (end, (0, 0));
         true
@@ -959,6 +996,14 @@ impl Grid {
     pub fn copy(&mut self) -> bool {
         if self.plan().chart.is_some() {
             return false;
+        }
+        if let Some((text, _)) = &self.label {
+            let _ = self.copied.0.send(Copied {
+                text: Some(text.clone()),
+                size: String::new(),
+            });
+            (self.wake)();
+            return true;
         }
         let (tab, area) = (self.tab, self.area());
         self.copying.cancel();
@@ -1047,6 +1092,13 @@ impl Grid {
             self.pick_tab(ui, tab);
         }
         self.choose((c.row, c.column), false);
+        // 字在文本框里的，框住整个文本框。
+        let what = self.finding.as_ref().and_then(|f| Needle::new(&f.text));
+        let cell = self.table.spot(tab, c.row, c.column).text;
+        if let Some(what) = what.filter(|w| !w.within(&cell)) {
+            let label = self.table.labelled(tab, (c.row, c.column), &what);
+            self.label = label.map(|(text, at)| (text.to_owned(), at));
+        }
         let old = self.here().off.1;
         self.reveal(ui);
         let r = self.room(ui);

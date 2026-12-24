@@ -2,7 +2,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow } from "parts.slint";
-import { Leaf, Thumb, Choice, Doc, Side, Desk, Find } from "types.slint";
+import { Leaf, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
 
 component Sheet inherits Rectangle {
     in property <Leaf> at;
@@ -42,6 +42,21 @@ component Sheet inherits Rectangle {
     }
 }
 
+component Spot inherits Rectangle {
+    in property <NoteSpot> spot;
+    property <length> out: root.spot.now && !root.spot.pin ? 3px : 0px;
+    x: root.spot.at.x - root.out;
+    y: root.spot.at.y - root.out;
+    width: root.spot.at.w + 2 * root.out;
+    height: root.spot.at.h + 2 * root.out;
+    border-radius: root.spot.pin ? 6px : root.spot.now ? 4px : 0px;
+    border-width: root.spot.now ? 2px : 0px;
+    border-color: root.spot.pin ? white : root.spot.tint;
+    background: root.spot.pin ? root.spot.tint : root.spot.fill ? root.spot.tint.with-alpha(root.spot.now ? 30% : 16%) : transparent;
+    if root.spot.pin: Icon { size: 14px; commands: Icons.speech; ink: white; }
+    if root.spot.fill && !root.spot.pin && !root.spot.now: Rectangle { y: parent.height - self.height; height: 1.5px; background: root.spot.tint.with-alpha(70%); }
+}
+
 export component Reader inherits Rectangle {
     // 页和页接在一起，没有缝
     in property <bool> joined;
@@ -55,6 +70,7 @@ export component Reader inherits Rectangle {
         part-print: Doc.part-prints[i];
         joined: root.joined;
     }
+    for s in Remarks.spots: Spot { spot: s; }
     for m in Doc.chosen: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: P.accent.with-alpha(32%); }
     for m in Doc.found: Rectangle { x: m.x - 1px; y: m.y; width: m.w + 2px; height: m.h; border-radius: 2px; background: #ffc62e70; }
     for m in Doc.found-now: Rectangle { x: m.x - 2px; y: m.y - 1px; width: m.w + 4px; height: m.h + 2px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
@@ -189,18 +205,89 @@ component ContentsRow inherits Rectangle {
     }
 }
 
-// 左边一栏：页的缩略图，或者目录
+// 一条批注：谁，做了什么，说的是哪些字，说了什么
+export component NoteCard inherits Rectangle {
+    in property <NoteRow> note;
+    in property <bool> current;
+    // 停在页面上时出来的，只是给看的
+    in property <bool> still;
+    // 上面的一条和它是一起的
+    property <length> indent: root.note.depth * 14px;
+    callback picked();
+    callback copied();
+    height: lines.preferred-height;
+    accessible-role: list-item;
+    accessible-label: root.note.who + " " + root.note.kind + " " + root.note.text;
+    accessible-action-default => { root.picked(); }
+    Rectangle {
+        x: root.still ? 0px : 6px;
+        width: parent.width - 2 * self.x;
+        border-radius: 8px;
+        background: root.still ? transparent : ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
+        Rectangle { x: 8px + root.indent; y: 9px; width: 3px; height: parent.height - 18px; border-radius: 1.5px; background: root.note.tint; }
+        lines := VerticalLayout {
+            padding-left: 19px + root.indent;
+            padding-right: 10px;
+            padding-top: 7px;
+            padding-bottom: 8px;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 6px;
+                if root.note.who != "" || root.note.kind == "": Label { text: root.note.who == "" ? "批注" : root.note.who; font-size: 12px; font-weight: 600; overflow: elide; }
+                if root.note.kind != "": Label { text: root.note.kind; font-size: 12px; color: P.ink2; }
+                Label { text: root.note.when; font-size: 11px; color: P.ink3; overflow: elide; horizontal-stretch: 1; }
+                Label { text: root.note.page; font-size: 11px; color: P.ink3; }
+            }
+            if root.note.quote != "": Text { text: root.note.quote; font-size: 12px; color: P.ink3; wrap: word-wrap; overflow: elide; max-height: 33px; }
+            if root.note.text != "": Text { text: root.note.text; font-size: 13px; color: P.ink; wrap: word-wrap; }
+            if root.note.verdict != "": HorizontalLayout {
+                alignment: start;
+                spacing: 4px;
+                Icon { size: 14px; commands: Icons.check; ink: P.ink3; }
+                Label { text: root.note.verdict; font-size: 11px; color: P.ink3; }
+            }
+        }
+        ta := TouchArea {
+            enabled: !root.still;
+            clicked => { root.picked(); }
+            pointer-event(e) => { if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.copied(); } }
+        }
+    }
+}
+
+// 鼠标停在记号上时出来的一块：贴在它下面，放不下就放上面
+export component Said inherits Rectangle {
+    in property <length> room-w;
+    in property <length> room-h;
+    property <length> below: Remarks.said-by.y + Remarks.said-by.h + 8px;
+    x: max(8px, min(Remarks.said-by.x, root.room-w - self.width - 20px));
+    y: root.below + self.height + 8px < root.room-h ? root.below : max(8px, Remarks.said-by.y - self.height - 8px);
+    width: min(320px, root.room-w - 32px);
+    height: min(cards.preferred-height + 6px, max(80px, root.room-h * 60%));
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: P.raised;
+    clip: true;
+    cards := VerticalLayout {
+        y: 3px;
+        height: self.preferred-height;
+        for n in Remarks.said: NoteCard { note: n; still: true; }
+    }
+}
+
+// 左边一栏：页的缩略图、目录，或者批注
 export component Rail inherits Rectangle {
     in property <bool> slides;
     in property <[Choice]> chapters;
     in property <int> chapter-at: -1;
     callback pick-chapter(int);
-    property <bool> both: Side.has-thumbs && root.chapters.length > 0;
     // 全屏时侧栏收成 0 宽，缩略图不能跟着变成负的
     property <length> box-w: root.slides ? max(40px, root.width - 56px) : 112px;
     property <length> box-h: min(180px, root.box-w * min(1.5, Doc.thumb-aspect));
     property <length> row-h: root.slides ? root.box-h + 16px : root.box-h + 38px;
-    property <length> top: root.both ? 48px : 4px;
+    property <length> top: Side.rail-names.length > 1 ? 48px : 4px;
+    property <length> notes-top: Remarks.changes > 0 ? root.top + 40px : root.top;
     TouchArea { }
     // 正看的这一页总露在外面
     public function reveal() {
@@ -212,15 +299,16 @@ export component Rail inherits Rectangle {
         triggered => {
             self.running = false;
             if (thumbs.visible && Doc.thumb-at >= 0) { thumbs.ensure-row-visible(Doc.thumb-at, ScrollBehavior.instant); }
+            if (notes.visible && Remarks.at >= 0) { notes.ensure-row-visible(Remarks.at, ScrollBehavior.instant); }
             if (contents.visible && root.chapter-at >= 0) { contents.ensure-row-visible(root.chapter-at, ScrollBehavior.instant); }
         }
     }
-    if root.both: Segments {
+    if Side.rail-names.length > 1: Segments {
         x: 8px;
         y: 8px;
         width: parent.width - 16px;
-        names: ["缩略图", "目录"];
-        at: Side.rail-tab;
+        names: Side.rail-names;
+        at: Side.rail-at;
         picked(i) => { Side.pick-rail(i); }
     }
     thumbs := ListView {
@@ -251,6 +339,28 @@ export component Rail inherits Rectangle {
             entry: c;
             current: i == root.chapter-at;
             picked => { root.pick-chapter(i); }
+        }
+    }
+    if Side.rail-tab == 2 && Remarks.changes > 0: Segments {
+        x: 8px;
+        y: root.top + 4px;
+        width: parent.width - 16px;
+        names: ["定稿", "看修订"];
+        at: Remarks.changes - 1;
+        picked(i) => { Remarks.show-changes(i == 1); }
+    }
+    notes := ListView {
+        x: 0;
+        y: root.notes-top;
+        width: parent.width;
+        height: parent.height - self.y;
+        visible: Side.rail-tab == 2;
+        horizontal-scrollbar-policy: always-off;
+        for n[i] in Remarks.rows: NoteCard {
+            note: n;
+            current: i == Remarks.at;
+            picked => { Remarks.pick(i); }
+            copied => { Remarks.copy(i); }
         }
     }
     Rectangle { x: parent.width - 1px; width: 1px; background: P.line; }

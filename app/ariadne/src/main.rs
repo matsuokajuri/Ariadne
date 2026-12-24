@@ -14,6 +14,7 @@ mod input;
 mod loader;
 mod lyrics;
 mod memory;
+mod notes;
 mod playing;
 mod press;
 mod reader;
@@ -197,6 +198,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .on_table(|g, ui| g.bar(ui, f, false)));
     on!(Cells.on_scroll_y, |a, f| a
         .on_table(|g, ui| g.bar(ui, f, true)));
+
+    on!(Remarks.on_pick, |a, i| a.pick_note(i));
+    on!(Remarks.on_copy, |a, i| a.copy_note(i));
+    on!(Remarks.on_show_changes, |a, on| a.show_changes(on));
 
     on!(Side.on_toggle_rail, |a| a.toggle_rail());
     on!(Side.on_pick_rail, |a, i| a.pick_rail(i));

@@ -406,8 +406,8 @@ fn holder(s: &Shape<'_>) -> u8 {
         .unwrap_or(0)
 }
 
-/// 2000 版起的附加数据，藏在名叫 `___PPT9` 的标签里。
-fn tagged<'a>(list: &[Rec<'a>]) -> Vec<Rec<'a>> {
+/// 2000 版起的附加数据，藏在名叫 `___PPT9`、`___PPT10` 的标签里。
+fn tagged<'a>(name: &str, list: &[Rec<'a>]) -> Vec<Rec<'a>> {
     let mut out = Vec::new();
     for t in list
         .iter()
@@ -415,7 +415,7 @@ fn tagged<'a>(list: &[Rec<'a>]) -> Vec<Rec<'a>> {
         .flat_map(|r| r.all(0x138A))
     {
         if t.kid(0x0FBA)
-            .is_some_and(|n| wide(n.data).starts_with("___PPT9"))
+            .is_some_and(|n| wide(n.data).trim_end_matches('\0') == name)
             && let Some(b) = t.kid(0x138B)
         {
             out.extend(escher::records(b.data));
@@ -633,6 +633,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         }
     }
     let extra = tagged(
+        "___PPT9",
         &doc.all(0x07D0)
             .flat_map(|l| l.kids.iter().cloned())
             .collect::<Vec<_>>(),
@@ -780,6 +781,12 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         let path = format!("ppt/slides/slide{}.xml", n + 1);
         d.part.clone_from(&path);
         d.parts.link(&path, "slideLayout", &layout);
+        let remarks = comments(&s.e);
+        if !remarks.is_empty() {
+            let part = format!("ppt/comments/comment{}.xml", n + 1);
+            d.parts.put(&part, format!("<cmLst>{remarks}</cmLst>"));
+            d.parts.link(&path, "comments", &part);
+        }
         let (mut shapes, back) = drawing(&s.e);
         let own: Vec<u8> = shapes.iter().map(holder).collect();
         let feet = s.e.kid(0x0FD9).or(common);
@@ -847,6 +854,41 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
     }
     d.parts.put(SHOW, format!("<presentation {NS} firstSlideNum=\"{first}\"><sldIdLst>{ids}</sldIdLst><sldSz cx=\"{:.0}\" cy=\"{:.0}\"/></presentation>", size[0], size[1]));
     Ok(d.parts.finish())
+}
+
+/// 这一张上的批注。
+fn comments(slide: &Rec<'_>) -> String {
+    let mut out = String::new();
+    for c in tagged("___PPT10", &slide.kids) {
+        let Some(a) = c.kid(0x2EE1).filter(|_| c.kind == 0x2EE0) else {
+            continue;
+        };
+        let say = |i: u16| {
+            let r = c.all(0x0FBA).find(|r| r.inst == i);
+            escape(
+                &r.map(|r| wide(r.data))
+                    .unwrap_or_default()
+                    .replace('\r', "\n"),
+            )
+        };
+        let t = |i: usize| u16_at(a.data, 4 + i * 2).unwrap_or(0);
+        let at = |i: usize| i32_at(a.data, 20 + i * 4).unwrap_or(0);
+        // 年、月、星期、日、时、分。
+        out.push_str(&format!(
+            "<cm author=\"{}\" idx=\"{}\" dt=\"{:04}-{:02}-{:02}T{:02}:{:02}\"><pos x=\"{}\" y=\"{}\"/><text>{}</text></cm>",
+            say(0),
+            i32_at(a.data, 0).unwrap_or(0),
+            t(0),
+            t(1),
+            t(3),
+            t(4),
+            t(5),
+            at(0),
+            at(1),
+            say(1)
+        ));
+    }
+    out
 }
 
 /// 没有“当前用户”时，从后往前找最后一次保存的记录。
@@ -1119,7 +1161,7 @@ impl<'a> Show<'a> {
 
     fn words(&self, s: &Shape<'_>) -> Option<Text> {
         let list = escher::records(s.words?);
-        let more = tagged(&escher::records(s.data.unwrap_or(&[])));
+        let more = tagged("___PPT9", &escher::records(s.data.unwrap_or(&[])));
         if let Some(r) = list.iter().find(|r| r.kind == 0x0F9E) {
             let mut t = self.texts.get(u32_at(r.data, 0)? as usize)?.clone();
             t.more = self

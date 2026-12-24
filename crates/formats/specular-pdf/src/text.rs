@@ -115,7 +115,26 @@ fn escape(v: &str) -> String {
 /// characters are dropped, whitespace is trimmed and the result is capped; empty strings are
 /// `None`.
 pub fn decode_text_string(b: &[u8]) -> Option<String> {
-    let raw: String = if let Some(rest) = b.strip_prefix(&[0xFE, 0xFF]) {
+    let s: String = characters(b)
+        .chars()
+        // Drop controls (and language escapes' ESC marks) but keep line breaks as spaces.
+        .map(|c| {
+            if c == '\n' || c == '\r' || c == '\t' {
+                ' '
+            } else {
+                c
+            }
+        })
+        .filter(|c| !c.is_control())
+        .take(MAX_CHARS)
+        .collect();
+    let s = s.trim();
+    (!s.is_empty()).then(|| s.to_owned())
+}
+
+/// The characters of a PDF text string, as they are written.
+pub(crate) fn characters(b: &[u8]) -> String {
+    if let Some(rest) = b.strip_prefix(&[0xFE, 0xFF]) {
         char::decode_utf16(
             rest.chunks_exact(2)
                 .map(|c| u16::from_be_bytes([c[0], c[1]])),
@@ -133,22 +152,7 @@ pub fn decode_text_string(b: &[u8]) -> Option<String> {
         String::from_utf8_lossy(rest).into_owned()
     } else {
         b.iter().map(|&c| pdf_doc_char(c)).collect()
-    };
-    let s: String = raw
-        .chars()
-        // Drop controls (and language escapes' ESC marks) but keep line breaks as spaces.
-        .map(|c| {
-            if c == '\n' || c == '\r' || c == '\t' {
-                ' '
-            } else {
-                c
-            }
-        })
-        .filter(|c| !c.is_control())
-        .take(MAX_CHARS)
-        .collect();
-    let s = s.trim();
-    (!s.is_empty()).then(|| s.to_owned())
+    }
 }
 
 /// PDFDocEncoding (ISO 32000 Annex D): Latin-1 except for 0x18–0x1F and 0x7F–0xA0.

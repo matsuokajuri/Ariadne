@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use super::draw::{Color, ColorMap, Fill, Kit, Look, Place, Theme, r2};
+use super::draw::{Color, ColorMap, EMU, Fill, Kit, Look, Place, Theme, r2};
+use super::review::{self, Draft, Mark, Review};
 use super::shapes::{self, Host, Levels, TextSetup};
 use super::xml::{El, Package, Rels};
 use super::{Made, Page, link};
@@ -45,6 +46,117 @@ fn speech(pkg: &Package, slide: &Sheet) -> Option<String> {
         .kid("txBody")?;
     let lines: Vec<String> = body.all("p").map(|p| p.words()).collect();
     Some(lines.join("\n").trim().to_owned())
+}
+
+/// 谁写的批注：编号对名字。新老两种批注各有各的名单。
+fn people(pkg: &Package, rels: &Rels) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for kind in ["commentAuthors", "authors"] {
+        let list = rels.of(kind).and_then(|p| pkg.xml(p));
+        for a in list.iter().flat_map(|l| &l.kids) {
+            if let (Some(id), Some(name)) = (a.at("id"), a.at("name")) {
+                out.insert(id.to_owned(), name.to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// 老的批注直接写着字，新的一段一段。
+fn said(e: &El) -> String {
+    if e.is("text") {
+        e.words()
+    } else {
+        review::words(e)
+    }
+}
+
+/// 这一张上的批注。
+fn remarks(
+    pkg: &Package,
+    slide: &Sheet,
+    who: &HashMap<String, String>,
+    page: u32,
+    (w, h): (f64, f64),
+    host: &Slide<'_>,
+    out: &mut Review,
+) {
+    let person = |c: &El| {
+        let id = c.at("authorId").unwrap_or("");
+        let name = who.get(id).map(String::as_str).or(c.at("author"));
+        name.unwrap_or("").to_owned()
+    };
+    // 说的是哪个形状，就标在那个形状上。
+    let shape = |id: &str| {
+        let has = |k: &El| {
+            let mut all = Vec::new();
+            k.find_all("cNvPr", &mut all);
+            all.iter().any(|c| c.at("id") == Some(id))
+        };
+        let sp = slide.shapes()?.kids.iter().find(|k| has(k))?;
+        let own = sp
+            .down("spPr/xfrm")
+            .or_else(|| sp.down("grpSpPr/xfrm"))
+            .or_else(|| sp.kid("xfrm"));
+        let p = own.and_then(Place::read).or_else(|| host.inherit(sp).0)?;
+        Some([p.x / w, p.y / h, (p.x + p.w) / w, (p.y + p.h) / h].map(|v| v as f32))
+    };
+    let mut parts: Vec<&str> = slide
+        .rels
+        .list()
+        .filter(|r| r.1 == "comments")
+        .map(|r| r.0)
+        .collect();
+    parts.sort_unstable();
+    for part in parts {
+        let Some(list) = pkg.xml(part) else { continue };
+        let mut seen: HashMap<(String, String), usize> = HashMap::new();
+        for c in list.all("cm") {
+            let text = c.kid("txBody").or(c.kid("text"));
+            // 新的批注记的是世界时间。
+            let when = c.at("created").map(review::local);
+            let when = when.or(c.at("dt").map(str::to_owned));
+            let mut d = Draft::new(Mark::Note, &person(c), &when.unwrap_or_default());
+            d.text = text.map(said).unwrap_or_default();
+            d.done = c.at("status") == Some("resolved");
+            d.page = Some(page);
+            let spot = c.kid("pos").and_then(|p| Some((p.num("x")?, p.num("y")?)));
+            // 新的批注记着形状的编号；老的按 1/576 英寸记一个点。
+            let old = c.at("idx").is_some();
+            let target = c.find("spMk").or_else(|| c.find("picMk"));
+            let target = target.or_else(|| c.find("graphicFrameMk"));
+            let around = target.and_then(|t| shape(t.at("id")?));
+            d.areas.extend(around.or_else(|| {
+                let (x, y) = spot?;
+                let k = if old { 8.0 } else { EMU };
+                let (x, y) = ((x / k / w) as f32, (y / k / h) as f32);
+                let (x, y) = (x.clamp(0.0, 0.98), y.clamp(0.0, 0.98));
+                Some([x, y, x, y])
+            }));
+            let key = |c: &El| {
+                Some((
+                    c.at("authorId")?.to_owned(),
+                    c.at("idx").or(c.at("id"))?.to_owned(),
+                ))
+            };
+            let parent = c.find("parentCm").and_then(key);
+            let to = parent.and_then(|k| seen.get(&k).copied());
+            let at = out.push(d, to);
+            if let Some(k) = key(c) {
+                seen.insert(k, at);
+            }
+            for r in c.kid("replyLst").iter().flat_map(|l| l.all("reply")) {
+                let mut d = Draft::new(
+                    Mark::Note,
+                    &person(r),
+                    &review::local(r.at("created").unwrap_or("")),
+                );
+                d.text = r.kid("txBody").map(review::words).unwrap_or_default();
+                d.page = Some(page);
+                out.push(d, Some(at));
+            }
+        }
+    }
 }
 
 /// 在版式、母版里找对应的占位符。
@@ -241,6 +353,8 @@ pub fn convert(pkg: Package) -> Option<Made> {
     kit.open = show.at("open") == Some("1");
     let mut html = String::new();
     let mut pages = Vec::new();
+    let mut review = Review::default();
+    let who = people(&pkg, &rels);
     kit.pkg = Some(pkg);
     for (n, (path, is_layout)) in slides.iter().enumerate() {
         let pkg = kit.pkg.as_ref()?;
@@ -398,6 +512,9 @@ pub fn convert(pkg: Package) -> Option<Made> {
             html.push_str(&shapes::tree(t, None, &here, &mut kit, &mut host));
         }
         html.push_str("</div>\n");
+        if let Some(pkg) = &kit.pkg {
+            remarks(pkg, &slide, &who, n as u32, (w, h), &host, &mut review);
+        }
         let title = slide
             .shapes()
             .and_then(|t| {
@@ -443,5 +560,6 @@ pub fn convert(pkg: Package) -> Option<Made> {
         pages,
         flow: false,
         open: show.at("open") == Some("1"),
+        review,
     })
 }

@@ -151,6 +151,7 @@ impl Maker<'_> {
                 tree.push_str(&d.xml);
             }
         }
+        self.remarks(page);
         let hidden = if own.at("visibility") == Some("hidden") {
             " show=\"0\""
         } else {
@@ -160,6 +161,30 @@ impl Maker<'_> {
             "<sld {NS}{hidden} name=\"{}\"><cSld><bg><bgPr>{back}</bgPr></bg><spTree>{tree}</spTree></cSld></sld>",
             escape(page.at("name").unwrap_or(""))
         )
+    }
+
+    /// 这一页的批注。
+    fn remarks(&mut self, page: &El) {
+        let mut all = String::new();
+        for (i, e) in page.all("annotation").enumerate() {
+            let (who, when, text) = super::said(e);
+            let at = |n: &str| e.at(n).and_then(length).unwrap_or(0.0);
+            // 幻灯片的批注按 1/576 英寸记位置。
+            let _ = write!(
+                all,
+                "<cm author=\"{}\" idx=\"{i}\" dt=\"{}\"><pos x=\"{}\" y=\"{}\"/><text>{}</text></cm>",
+                escape(&who),
+                escape(&when),
+                (at("x") * 8.0).round(),
+                (at("y") * 8.0).round(),
+                escape(&text)
+            );
+        }
+        if !all.is_empty() {
+            let path = format!("ppt/comments/comment{}.xml", self.slides.page);
+            self.parts.put(&path, format!("<cmLst>{all}</cmLst>"));
+            self.parts.link(&self.part, "comments", &path);
+        }
     }
 
     /// 形状里的段落。`e` 是形状，`chain` 是它的样式。

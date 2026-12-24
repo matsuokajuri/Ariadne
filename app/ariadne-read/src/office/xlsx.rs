@@ -1622,7 +1622,14 @@ pub fn read(pkg: Package) -> Option<Book> {
                 &mut known,
             ) {
                 let link = super::link::shape(&f.e, rels).map(Into::into);
-                v.push(Thing { at, what, link });
+                let mut text = String::new();
+                written(&f.e, &mut text);
+                v.push(Thing {
+                    at,
+                    what,
+                    link,
+                    text,
+                });
             }
         }
         placed.push(v);
@@ -1635,6 +1642,23 @@ pub fn read(pkg: Package) -> Option<Book> {
     out.pictures = pictures;
     out.art = Some(art);
     Some(out)
+}
+
+/// 文本框、形状和组合里写着的字。
+fn written(e: &El, out: &mut String) {
+    for k in &e.kids {
+        if k.is("txBody") {
+            let text = super::review::words(k);
+            if !text.trim().is_empty() {
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(text.trim_end());
+            }
+        } else {
+            written(k, out);
+        }
+    }
 }
 
 /// 整页的图表：大小按写的来，没写就给一张横放的纸。

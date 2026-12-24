@@ -232,8 +232,8 @@ impl Words {
 
     // --- 重新排过以后接着看 ---
 
-    /// 窗口里最上面那一行开头的几个字。
-    pub fn first(&self, seen: &[Placed]) -> Option<String> {
+    /// 窗口里最上面那一行开头的几个字，和这一行在窗口里多高的地方。
+    pub fn first(&self, seen: &[Placed]) -> Option<(String, f32)> {
         const ENOUGH: usize = 16;
         seen.iter().find_map(|p| {
             let t = self.texts.got(p.page)?;
@@ -243,7 +243,8 @@ impl Words {
             let mut to = l.chars.start;
             let end = words::paragraph(&t, to).end;
             to = (to + ENOUGH).min(end);
-            Some(words::copy(&t, &(l.chars.start..to)))
+            let words = words::copy(&t, &(l.chars.start..to));
+            Some((words, p.y + l.area[1] * p.h))
         })
     }
 

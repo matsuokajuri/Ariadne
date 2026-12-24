@@ -138,6 +138,49 @@ export global Doc {
     callback try-out();
 }
 
+// 一条批注、一处改动
+export struct NoteRow {
+    who: string,
+    // 做了什么：高亮、删了……；一般的批注是空的
+    kind: string,
+    when: string,
+    page: string,
+    // 说的是原文里的哪些字
+    quote: string,
+    text: string,
+    verdict: string,
+    // 回复缩进几级
+    depth: int,
+    tint: color,
+}
+
+// 页面上的一处记号
+export struct NoteSpot {
+    at: Leaf,
+    tint: color,
+    // 在栏里点着的
+    now: bool,
+    // 没有占着字，放一个小图标
+    pin: bool,
+    // 页面上没有画，得涂上颜色
+    fill: bool,
+}
+
+// 批注和修订
+export global Remarks {
+    in property <[NoteRow]> rows;
+    in property <int> at: -1;
+    in property <[NoteSpot]> spots;
+    // 鼠标停着的那一条和它的回复，在窗口里的哪儿
+    in property <[NoteRow]> said;
+    in property <Leaf> said-by;
+    // 0 没有改动，1 看定稿，2 看修订
+    in property <int> changes;
+    callback pick(int);
+    callback copy(int);
+    callback show-changes(bool);
+}
+
 // 查找框，和文档里的右键菜单
 export global Find {
     in-out property <bool> open;
@@ -227,8 +270,12 @@ export global Side {
     in property <bool> has-rail;
     // 窗口窄的时候，这一栏临时盖在内容上面
     in-out property <bool> rail-over;
-    // 0 缩略图，1 目录
+    // 0 缩略图，1 目录，2 批注
     in property <int> rail-tab;
+    // 有哪几页可看，停在第几个上
+    in property <[string]> rail-names;
+    in property <string> rail-tip;
+    in property <int> rail-at;
     in property <bool> has-thumbs;
     // 0 没有，1 信息，2 图层和看法，3 图里的几个部分，4 明暗窗口
     in property <int> panel;

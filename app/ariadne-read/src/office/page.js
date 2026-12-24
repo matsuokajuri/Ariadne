@@ -554,7 +554,46 @@ async function lay() {
         fit();
     }
     links();
+    seen.remarks = remarks();
     return seen;
+}
+
+// 批注、修订管着的字在哪一页的哪几块：编号、第几页、左上右下（占这一页的几分之几）。
+function remarks() {
+    const out = [];
+    for (const [i, p] of all(".page").entries()) {
+        const list = all("[data-rc],[data-rb],[data-ra]", p);
+        if (!list.length) continue;
+        const b = p.getBoundingClientRect();
+        const last = new Map();
+        const put = (id, l, t, r, m) => {
+            const o = last.get(id);
+            // 一行里挨着的几小段接成一块。
+            if (o && Math.abs(o[3] - t) < 3 && Math.abs(o[5] - m) < 3 && l - o[4] < 3 && l >= o[2] - 1) {
+                o[4] = Math.max(o[4], r);
+                o[3] = Math.min(o[3], t);
+                o[5] = Math.max(o[5], m);
+                return;
+            }
+            const n = [+id, i, l, t, r, m];
+            last.set(id, n);
+            out.push(n);
+        };
+        for (const e of list) {
+            const rects = [...e.getClientRects()].map(r => [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top]);
+            const some = rects.filter(r => r[2] > r[0]);
+            const { rc, rb, ra } = e.dataset;
+            const [a, z] = [some[0] || rects[0], some[some.length - 1] || rects[0]];
+            if (!a) continue;
+            for (const id of rb ? rb.split(" ") : []) put(id, a[0], a[1], a[0], a[3]);
+            for (const id of rc ? rc.split(" ") : []) for (const r of some) put(id, ...r);
+            for (const id of ra ? ra.split(" ") : []) put(id, z[2], z[1], z[2], z[3]);
+        }
+        for (const n of out) if (n[1] == i) {
+            n[2] /= b.width; n[3] /= b.height; n[4] /= b.width; n[5] /= b.height;
+        }
+    }
+    return out;
 }
 
 // 超链接最后才套上：前面分页、切段都当它们不存在。
