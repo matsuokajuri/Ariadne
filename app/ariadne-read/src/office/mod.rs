@@ -124,6 +124,27 @@ fn workbook(source: &Source) -> Result<grid::Book> {
     xlsx::read(pkg).ok_or_else(broken)
 }
 
+/// 叫作 .xls 的网页，或者 Excel 自己存的网页。不适合当表格看的返回 `None`，照网页排。
+pub fn open_web(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    use old::webbook::{Answer, convert, site};
+    let text = match convert(&site(source.bytes(), source.path())) {
+        Answer::Book(t) => t,
+        Answer::Page => return None,
+        Answer::Hollow(name) => {
+            return Some(Err(DecodeError::Unsupported(format!(
+                "这个文件只是个外壳，表格在旁边的 {name} 里，没找到。请把同名的文件夹放回它旁边"
+            ))));
+        }
+    };
+    let book = old::bookxml::convert(&text).and_then(xlsx::read)?;
+    let pages = Arc::new(book.into_pages());
+    Some(crate::page::session(
+        pages,
+        Arc::clone(source),
+        Format::MsOffice,
+    ))
+}
+
 fn package(source: &Source) -> Result<xml::Package> {
     xml::Package::open(source.bytes().to_vec()).ok_or_else(broken)
 }

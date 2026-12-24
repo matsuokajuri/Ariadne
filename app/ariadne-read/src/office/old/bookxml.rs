@@ -676,6 +676,8 @@ fn value(cell: &El, at: (usize, usize), old_mac: bool) -> String {
             None => format!("<f>{text}</f>"),
         }
     });
+    // 网页里的公式已经是 `A1` 的写法。
+    let f = f.or_else(|| Some(format!("<f>{}</f>", escape(cell.at("Plain")?))));
     let f = f.unwrap_or_default();
     let Some(d) = cell.kid("Data") else {
         return if f.is_empty() {

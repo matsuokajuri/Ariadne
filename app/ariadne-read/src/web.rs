@@ -64,7 +64,7 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 }
 
 /// 扩展名是别的、内容其实是网页的文件，该当哪种网页打开。
-fn disguised(b: &[u8]) -> Option<&'static str> {
+pub fn disguised(b: &[u8]) -> Option<&'static str> {
     let head = &b[..b.len().min(2048)];
     let text = if head.starts_with(&[0xFF, 0xFE]) {
         encoding_rs::UTF_16LE.decode(head).0
@@ -93,6 +93,15 @@ fn disguised(b: &[u8]) -> Option<&'static str> {
     (tags.iter().any(|t| text.starts_with(t))
         || text.starts_with("<?xml") && text.contains("<html"))
     .then_some("html")
+}
+
+/// Excel 存成的网页。
+pub fn is_workbook(b: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&b[..b.len().min(4096)]);
+    // 打包成一个文件的，等号写成了 `=3D`。
+    head.contains("content=Excel.Sheet")
+        || head.contains("content=3DExcel.Sheet")
+        || head.contains("content=\"Excel.Sheet\"")
 }
 
 /// 打开叫作 .xls、.doc 之类的网页；内容不是网页、没装 Edge 时返回 `None`。

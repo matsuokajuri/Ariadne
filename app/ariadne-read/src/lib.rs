@@ -160,7 +160,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     match extension(path).as_str() {
         "nfo" | "diz" => open(plain::Kind::Art, Format::Nfo),
         "txt" | "text" => open(plain::Kind::Prose, Format::PlainText),
-        e if web::is_page(e) => web::open(source),
+        // Excel 存成的网页：几张表分在几个文件里，浏览器只看得到第一张。
+        e if web::is_page(e) => web::is_workbook(source.bytes())
+            .then(|| office::open_web(source))
+            .flatten()
+            .or_else(|| web::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
         "swf" => other(source, Guess::Film),
@@ -205,6 +209,12 @@ fn office_named(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Sessio
     }
     if office::is_genuine(source.bytes()) {
         return Some(office::open(source, ext));
+    }
+    if office::is_sheet(ext)
+        && web::disguised(source.bytes()).is_some()
+        && let Some(s) = office::open_web(source)
+    {
+        return Some(s);
     }
     web::open_disguised(source).or_else(|| {
         let text = plain::source_file(source, false).ok()?.head_text(4096);

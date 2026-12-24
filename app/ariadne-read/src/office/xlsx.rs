@@ -526,14 +526,15 @@ impl<'a, 'b> Gather<'a, 'b> {
 /// 文字类的事件往 `out` 里添；不是文字返回 `false`。
 fn put_text(e: &Event<'_>, out: &mut String) -> bool {
     match e {
+        // XML 的规矩：回车加换行只算一个换行。
         Event::Text(t) => {
             if let Ok(t) = t.decode() {
-                out.push_str(&t);
+                out.push_str(&t.replace("\r\n", "\n"));
             }
         }
         Event::CData(t) => {
             if let Ok(t) = t.decode() {
-                out.push_str(&t);
+                out.push_str(&t.replace("\r\n", "\n"));
             }
         }
         Event::GeneralRef(r) => {
