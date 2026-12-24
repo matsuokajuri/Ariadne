@@ -10,10 +10,25 @@ pub fn to_html(e: &El) -> String {
         e.find_all("oMath", &mut all);
     }
     let block = e.is("oMathPara") || e.find("oMathPara").is_some();
-    let mode = if block { r#" display="block""# } else { "" };
+    let cx = Cx {
+        display: block,
+        small: false,
+        deep: false,
+    };
     let whole = |m: &&El| match m.kid("mathml").and_then(|n| n.kids.first()) {
         Some(n) => native(n),
-        None => format!("<math{mode}>{}</math>", row(m)),
+        // 一块一个，行末放不下的时候好断开；单独一行的放得下就不断，由脚本来看。
+        None => {
+            let v = pieces(m, cx);
+            if block {
+                let v = v.join(r#"</mrow><mrow class="bk">"#);
+                format!(r#"<math display="block"><mrow>{v}</mrow></math>"#)
+            } else {
+                v.iter()
+                    .map(|s| format!("<math><mrow>{s}</mrow></math>"))
+                    .collect()
+            }
+        }
     };
     all.iter().map(whole).collect()
 }
@@ -128,143 +143,482 @@ fn native(e: &El) -> String {
 }
 
 /// 一串内容，包成一个整体。
-fn row(e: &El) -> String {
-    format!("<mrow>{}</mrow>", inside(e))
+fn row(e: &El, cx: Cx) -> String {
+    format!("<mrow>{}</mrow>", inside(e, cx))
 }
 
-fn part(e: &El, name: &str) -> String {
-    e.kid(name).map_or_else(|| "<mrow></mrow>".into(), row)
+fn part(e: &El, name: &str, cx: Cx) -> String {
+    e.kid(name)
+        .map_or_else(|| "<mrow></mrow>".into(), |k| row(k, cx))
 }
 
-fn inside(e: &El) -> String {
-    e.kids.iter().map(one).collect()
+fn inside(e: &El, cx: Cx) -> String {
+    spaced(&atoms(e, cx), cx)
+        .into_iter()
+        .map(|(_, s)| s)
+        .collect()
 }
 
-fn op(s: &str) -> String {
-    format!(r#"<mo stretchy="true">{}</mo>"#, escape(s))
+/// 排到哪一层了：单独一行的大公式，还是跟着字走的；是不是在上下标里。
+#[derive(Clone, Copy)]
+struct Cx {
+    display: bool,
+    small: bool,
+    /// 在分数里面。
+    deep: bool,
 }
 
-fn one(e: &El) -> String {
-    let p = |n: &str| part(e, n);
-    let prop = |k: &str| {
-        e.kids
-            .first()
-            .filter(|f| f.name.ends_with("Pr"))
-            .and_then(|f| f.val(k))
-            .map(str::to_owned)
+impl Cx {
+    fn script(self) -> Cx {
+        Cx {
+            display: false,
+            small: true,
+            deep: false,
+        }
+    }
+    fn inline(self) -> Cx {
+        Cx {
+            display: false,
+            ..self
+        }
+    }
+}
+
+/// 一个符号在式子里算什么，前后空多少由它定。
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Kind {
+    Plain,
+    /// 求和号、积分号、函数名。
+    Big,
+    /// 加减乘除。
+    Binary,
+    /// 等号、大于小于、箭头。
+    Relation,
+    Open,
+    Close,
+    Comma,
+    /// 打出来的空格。
+    Blank,
+    /// 多行公式里的对齐记号 `&`。
+    Mark,
+}
+
+struct Atom {
+    kind: Kind,
+    html: String,
+}
+
+fn atom(kind: Kind, html: String) -> Atom {
+    Atom { kind, html }
+}
+
+fn kind(c: char) -> Kind {
+    match c {
+        '(' | '[' | '{' | '⟨' | '⌊' | '⌈' => Kind::Open,
+        ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '!' => Kind::Close,
+        ',' | ';' => Kind::Comma,
+        '+' | '−' | '±' | '∓' | '×' | '÷' | '*' | '∗' | '∘' | '∙' | '·' | '⋅' | '⋆' | '∖' => {
+            Kind::Binary
+        }
+        '\u{2227}'..='\u{222A}' | '\u{228C}'..='\u{228E}' | '\u{2293}'..='\u{22A1}' => Kind::Binary,
+        '=' | '<' | '>' | ':' | '∝' | '∣' | '∤' | '∥' | '∦' => Kind::Relation,
+        '\u{2190}'..='\u{21FF}'
+        | '\u{27F5}'..='\u{27FF}'
+        | '\u{2208}'..='\u{220D}'
+        | '\u{2234}'..='\u{228B}'
+        | '\u{228F}'..='\u{2292}'
+        | '\u{22A2}'..='\u{22AF}'
+        | '\u{22C8}'..='\u{22CD}'
+        | '\u{22D0}'..='\u{22ED}'
+        | '\u{2A7D}'..='\u{2ABF}' => Kind::Relation,
+        _ => Kind::Plain,
+    }
+}
+
+/// 该空的地方空出来。上下标里只有大算符旁边留空。
+fn spaced(list: &[Atom], cx: Cx) -> Vec<(Kind, String)> {
+    let mut kinds: Vec<Kind> = list.iter().map(|a| a.kind).collect();
+    let solid = |k: &Kind| !matches!(k, Kind::Blank | Kind::Mark);
+    // 前面没有东西可加可减的，是正负号，不是加减号。
+    for i in 0..kinds.len() {
+        if kinds[i] == Kind::Binary {
+            let before = kinds[..i].iter().rev().find(|k| solid(k));
+            let after = kinds[i + 1..].iter().find(|k| solid(k));
+            let alone = |k: Option<&Kind>, ends: &[Kind]| k.is_none_or(|k| ends.contains(k));
+            if alone(
+                before,
+                &[
+                    Kind::Big,
+                    Kind::Binary,
+                    Kind::Relation,
+                    Kind::Open,
+                    Kind::Comma,
+                ],
+            ) || alone(after, &[Kind::Relation, Kind::Close, Kind::Comma])
+            {
+                kinds[i] = Kind::Plain;
+            }
+        }
+    }
+    const THIN: f64 = 0.167;
+    let gap = |a: Kind, b: Kind| match (a, b) {
+        (Kind::Big, Kind::Plain | Kind::Big) | (Kind::Plain | Kind::Close, Kind::Big) => THIN,
+        _ if cx.small => 0.0,
+        (Kind::Open, _) | (_, Kind::Close) => 0.0,
+        (Kind::Relation, Kind::Relation) => 0.0,
+        (Kind::Relation, _) if b != Kind::Comma => 0.278,
+        (Kind::Comma, _) => THIN,
+        (_, Kind::Relation) => 0.278,
+        (Kind::Binary, _) if b != Kind::Comma => 0.222,
+        (_, Kind::Binary) => 0.222,
+        _ => 0.0,
     };
-    let on = |k: &str| e.kids.first().and_then(|f| f.on(k)) == Some(true);
+    let mut out = Vec::new();
+    let mut last: Option<Kind> = None;
+    let mut wide = false;
+    for (a, &k) in list.iter().zip(&kinds) {
+        if k == Kind::Blank {
+            // 单独一行的公式里，逗号后面的空格宽得多。
+            let w = if cx.display && (wide || last == Some(Kind::Comma)) {
+                0.92
+            } else {
+                0.28
+            };
+            wide = w > 0.5;
+            out.push((k, format!(r#"<mspace width="{w}em"/>"#)));
+            continue;
+        }
+        wide = false;
+        if k == Kind::Mark {
+            out.push((k, String::new()));
+            continue;
+        }
+        let w = last.map_or(0.0, |l| gap(l, k));
+        let space = if w > 0.0 {
+            format!(r#"<mspace width="{w}em"/>"#)
+        } else {
+            String::new()
+        };
+        out.push((k, format!("{space}{}", a.html)));
+        last = Some(k);
+    }
+    out
+}
+
+/// 括号：跟着里面的东西长高。
+fn op(s: &str) -> String {
+    format!(
+        r#"<mo stretchy="true" lspace="0" rspace="0">{}</mo>"#,
+        escape(s)
+    )
+}
+
+fn sign(c: char) -> String {
+    format!(
+        r#"<mo stretchy="false" lspace="0" rspace="0">{}</mo>"#,
+        escape(&c.to_string())
+    )
+}
+
+/// 一行公式从哪儿可以断开：加减号、等号的前面，不在括号里。
+fn pieces(e: &El, cx: Cx) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut depth = 0;
+    for (k, s) in spaced(&atoms(e, cx), cx) {
+        match k {
+            Kind::Open => depth += 1,
+            Kind::Close => depth -= 1,
+            Kind::Relation | Kind::Binary if depth <= 0 && !out[out.len() - 1].is_empty() => {
+                out.push(String::new());
+            }
+            _ => {}
+        }
+        if let Some(l) = out.last_mut() {
+            l.push_str(&s);
+        }
+    }
+    out
+}
+
+fn atoms(e: &El, cx: Cx) -> Vec<Atom> {
+    let mut out = Vec::new();
+    for k in &e.kids {
+        match &*k.name {
+            "r" => run(k, &mut out),
+            "func" => {
+                out.push(atom(Kind::Big, part(k, "fName", cx)));
+                let first = k.kid("e").and_then(|e| e.kids.first());
+                let tight = first.is_some_and(|f| f.is("d"));
+                let kind = if tight { Kind::Open } else { Kind::Plain };
+                out.push(atom(kind, part(k, "e", cx)));
+                // 参数后面的符号照常留空。
+                if tight {
+                    out.push(atom(Kind::Close, String::new()));
+                }
+            }
+            "nary" => {
+                out.push(atom(Kind::Big, nary(k, cx)));
+                out.push(atom(Kind::Plain, part(k, "e", cx)));
+            }
+            "box" | "e" | "oMath" | "ins" | "sdt" | "sdtContent" | "smartTag" => {
+                out.extend(atoms(k, cx));
+            }
+            _ => {
+                let s = one(k, cx);
+                if !s.is_empty() {
+                    out.push(atom(Kind::Plain, s));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 积分号、求和号，带着上下限。
+fn nary(e: &El, cx: Cx) -> String {
+    let props = e.kid("naryPr");
+    let sign = props.and_then(|f| f.val("chr")).unwrap_or("∫");
+    let on = |k: &str| props.and_then(|f| f.on(k)) == Some(true);
+    let mo = format!(
+        r#"<mo largeop="true" movablelimits="false" lspace="0" rspace="0">{}</mo>"#,
+        escape(sign)
+    );
+    // 跟着字走的都写在右边；单独一行的，没写就是积分号在右边，求和、连乘在上下。
+    let under = cx.display
+        && match props.and_then(|f| f.val("limLoc")) {
+            Some(l) => l == "undOvr",
+            None => !sign.contains(|c| ('∫'..='∳').contains(&c)),
+        };
+    let (lo, hi) = (!on("subHide"), !on("supHide"));
+    let tag = match (lo, hi, under) {
+        (true, true, true) => "munderover",
+        (true, false, true) => "munder",
+        (false, true, true) => "mover",
+        (true, true, false) => "msubsup",
+        (true, false, false) => "msub",
+        (false, true, false) => "msup",
+        _ => "mrow",
+    };
+    let p = |on: bool, n: &str| {
+        let v = if on {
+            part(e, n, cx.script())
+        } else {
+            String::new()
+        };
+        // 单独一行的，上下限离符号远一点点。
+        let room = match (cx.display, n) {
+            (false, _) => return v,
+            (_, "sub") => "padding:.07em 0 .35em",
+            _ => "padding:0 0 .07em",
+        };
+        v.replacen("<mrow", &format!(r#"<mrow style="{room}""#), 1)
+    };
+    format!("<{tag}>{mo}{}{}</{tag}>", p(lo, "sub"), p(hi, "sup"))
+}
+
+fn one(e: &El, cx: Cx) -> String {
+    let small = cx.script();
+    let p = |n: &str| part(e, n, cx);
+    let s = |n: &str| part(e, n, small);
+    let props = e.kids.first().filter(|f| f.name.ends_with("Pr"));
+    let prop = |k: &str| props.and_then(|f| f.val(k)).map(str::to_owned);
+    let on = |k: &str| props.and_then(|f| f.on(k)) == Some(true);
     match &*e.name {
-        "r" => run(e),
-        "f" => match prop("type").as_deref() {
-            Some("lin") => format!("{}<mo>/</mo>{}", p("num"), p("den")),
-            Some("noBar") => format!(
-                r#"<mfrac linethickness="0">{}{}</mfrac>"#,
-                p("num"),
-                p("den")
-            ),
-            _ => format!("<mfrac>{}{}</mfrac>", p("num"), p("den")),
-        },
-        "sSup" => format!("<msup>{}{}</msup>", p("e"), p("sup")),
-        "sSub" => format!("<msub>{}{}</msub>", p("e"), p("sub")),
-        "sSubSup" => format!("<msubsup>{}{}{}</msubsup>", p("e"), p("sub"), p("sup")),
+        "f" => {
+            // 单独一行的，分子分母里再有分数也不缩小。
+            let inner = if cx.display {
+                Cx { deep: true, ..cx }
+            } else {
+                small
+            };
+            let q = |n: &str| {
+                let v = part(e, n, inner);
+                if cx.display {
+                    v.replacen("<mrow", r#"<mrow displaystyle="true" scriptlevel="0""#, 1)
+                } else {
+                    v
+                }
+            };
+            // 里层的分数字不缩小，但是挤得紧一些。
+            let tight = if cx.deep {
+                r#" displaystyle="false""#
+            } else {
+                ""
+            };
+            match prop("type").as_deref() {
+                Some("lin") => format!("<mrow>{}{}{}</mrow>", p("num"), sign('/'), p("den")),
+                Some("skw") => format!(
+                    concat!(
+                        r#"<mrow><mpadded voffset=".3em"><mstyle style="font-size:80%">{}</mstyle></mpadded>{}"#,
+                        r#"<mpadded voffset="-.2em"><mstyle style="font-size:80%">{}</mstyle></mpadded></mrow>"#
+                    ),
+                    s("num"),
+                    sign('∕'),
+                    s("den")
+                ),
+                Some("noBar") => {
+                    format!(
+                        r#"<mfrac{tight} linethickness="0">{}{}</mfrac>"#,
+                        q("num"),
+                        q("den")
+                    )
+                }
+                _ => format!("<mfrac{tight}>{}{}</mfrac>", q("num"), q("den")),
+            }
+        }
+        // 一撇本来就在上面，不用再抬高缩小。
+        "sSup"
+            if e.kid("sup").is_some_and(|s| {
+                let w = s.words();
+                !w.is_empty() && w.chars().all(|c| matches!(c, '\'' | '′'))
+            }) =>
+        {
+            format!("<mrow>{}{}</mrow>", p("e"), p("sup"))
+        }
+        "sSup" => format!("<msup>{}{}</msup>", p("e"), s("sup")),
+        "sSub" => format!("<msub>{}{}</msub>", p("e"), s("sub")),
+        "sSubSup" => format!("<msubsup>{}{}{}</msubsup>", p("e"), s("sub"), s("sup")),
         "sPre" => format!(
             "<mmultiscripts>{}<mprescripts/>{}{}</mmultiscripts>",
             p("e"),
-            p("sub"),
-            p("sup")
+            s("sub"),
+            s("sup")
         ),
         "rad" => {
-            if on("degHide") || e.kid("deg").is_none_or(|d| d.words().is_empty()) {
-                format!("<msqrt>{}</msqrt>", p("e"))
+            // 大公式里的根号，浏览器会留得太高；里面没有高东西的，让根号按小的来。
+            let high = tall(e, cx) || e.kid("e").is_some_and(|k| k.find("rad").is_some());
+            let (plain, inner) = if cx.display && !high {
+                (
+                    r#" displaystyle="false""#,
+                    p("e").replacen("<mrow", r#"<mrow displaystyle="true""#, 1),
+                )
             } else {
-                format!("<mroot>{}{}</mroot>", p("e"), p("deg"))
+                ("", p("e"))
+            };
+            if on("degHide") || e.kid("deg").is_none_or(|d| d.words().is_empty()) {
+                format!("<msqrt{plain}>{inner}</msqrt>")
+            } else {
+                format!("<mroot{plain}>{inner}{}</mroot>", s("deg"))
             }
         }
-        "nary" => {
-            let sign = prop("chr").unwrap_or_else(|| "∫".into());
-            let sign = format!(
-                r#"<mo largeop="true" movablelimits="false">{}</mo>"#,
-                escape(&sign)
-            );
-            // 没写的话，积分号的上下限在右边，求和、连乘的在上下。
-            let under = match prop("limLoc") {
-                Some(l) => l == "undOvr",
-                None => !sign.contains(|c| ('∫'..='∳').contains(&c)),
-            };
-            let (lo, hi) = (!on("subHide"), !on("supHide"));
-            let tag = match (lo, hi, under) {
-                (true, true, true) => "munderover",
-                (true, false, true) => "munder",
-                (false, true, true) => "mover",
-                (true, true, false) => "msubsup",
-                (true, false, false) => "msub",
-                (false, true, false) => "msup",
-                _ => "mrow",
-            };
-            let sub = if lo { p("sub") } else { String::new() };
-            let sup = if hi { p("sup") } else { String::new() };
-            format!("<{tag}>{sign}{sub}{sup}</{tag}>{}", p("e"))
-        }
+        "nary" => format!("<mrow>{}{}</mrow>", nary(e, cx), p("e")),
         "d" => {
             let (a, b) = (
                 prop("begChr").unwrap_or_else(|| "(".into()),
                 prop("endChr").unwrap_or_else(|| ")".into()),
             );
             let sep = prop("sepChr").unwrap_or_else(|| "|".into());
-            let v: Vec<String> = e.all("e").map(row).collect();
-            format!("<mrow>{}{}{}</mrow>", op(&a), v.join(&op(&sep)), op(&b))
+            let v: Vec<String> = e.all("e").map(|k| row(k, cx)).collect();
+            let sep = match sep.chars().next() {
+                Some(c) if kind(c) == Kind::Comma => {
+                    format!(r#"{}<mspace width=".167em"/>"#, sign(c))
+                }
+                Some(c) if !tall(e, cx) => sign(c),
+                _ => op(&sep),
+            };
+            // 里面没有比字高的东西，括号就用平常大小的。
+            let high = tall(e, cx);
+            let side = |c: &str| match c.chars().next() {
+                None => String::new(),
+                Some(c) if !high => sign(c),
+                _ => op(c),
+            };
+            format!("<mrow>{}{}{}</mrow>", side(&a), v.join(&sep), side(&b))
         }
         "m" => {
-            let rows: String = e
+            // 每列怎么对齐。
+            let mut sides = Vec::new();
+            for c in e
+                .kid("mPr")
+                .and_then(|m| m.kid("mcs"))
+                .iter()
+                .flat_map(|m| m.all("mc"))
+            {
+                let c = c.kid("mcPr");
+                let n = c.and_then(|c| c.val_num("count")).unwrap_or(1.0) as usize;
+                let side = c.and_then(|c| c.val("mcJc")).unwrap_or("center");
+                sides.extend(std::iter::repeat_n(side.to_owned(), n.min(64)));
+            }
+            let rows: Vec<Vec<(String, String)>> = e
                 .all("mr")
                 .map(|r| {
-                    format!(
-                        "<mtr>{}</mtr>",
-                        r.all("e")
-                            .map(|c| format!("<mtd>{}</mtd>", inside(c)))
-                            .collect::<String>()
-                    )
+                    r.all("e")
+                        .enumerate()
+                        .map(|(i, c)| {
+                            let side = sides.get(i).map_or("center", |s| s);
+                            (side.to_owned(), inside(c, cx.inline()))
+                        })
+                        .collect()
                 })
                 .collect();
-            format!("<mtable>{rows}</mtable>")
+            table(&rows, 0.5)
         }
         "eqArr" => {
-            let rows: String = e
+            let rows: Vec<Vec<(String, String)>> = e
                 .all("e")
                 .map(|r| {
-                    format!(
-                        r#"<mtr><mtd style="text-align:left">{}</mtd></mtr>"#,
-                        inside(r)
-                    )
+                    let mut cells = vec![String::new()];
+                    for (k, s) in spaced(&atoms(r, cx), cx) {
+                        if k == Kind::Mark {
+                            cells.push(String::new());
+                        } else if let Some(c) = cells.last_mut() {
+                            c.push_str(&s);
+                        }
+                    }
+                    // `&` 前面的靠右，后面的靠左，这样一对一对地来；没有 `&` 的居中。
+                    let alone = cells.len() == 1;
+                    let side = |i: usize| match i % 2 {
+                        _ if alone => "center",
+                        0 => "right",
+                        _ => "left",
+                    };
+                    cells
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, c)| (side(i).to_owned(), c))
+                        .collect()
                 })
                 .collect();
-            format!("<mtable>{rows}</mtable>")
+            table(&rows, 0.0)
         }
-        "func" => format!("{}<mo>&#8289;</mo>{}", p("fName"), p("e")),
+        "func" => format!("<mrow>{}{}</mrow>", p("fName"), p("e")),
         "acc" => {
             let c = prop("chr").unwrap_or_else(|| "\u{302}".into());
+            // 横线画出来的才能跟着下面的字变长。
+            if matches!(c.as_str(), "\u{304}" | "\u{305}" | "¯" | "‾") {
+                return line(&p("e"), true);
+            }
+            let many = e.kid("e").is_some_and(|b| b.words().chars().count() > 1);
             // 组合用的附加符号换成能单独显示的。
             let c = match c.as_str() {
-                "\u{302}" => "^",
-                "\u{303}" => "~",
-                "\u{304}" | "\u{305}" => "¯",
+                "\u{302}" if many => "^",
+                "\u{303}" if many => "~",
+                "\u{302}" => "ˆ",
+                "\u{303}" => "˜",
                 "\u{307}" => "˙",
                 "\u{308}" => "¨",
                 "\u{30C}" => "ˇ",
-                "\u{20D7}" => "→",
-                "\u{20D6}" => "←",
+                "\u{306}" => "˘",
+                "\u{300}" => "`",
+                "\u{301}" => "´",
+                "\u{20DB}" => "⃛",
+                "\u{20D7}" | "\u{20D1}" => "→",
+                "\u{20D6}" | "\u{20D0}" => "←",
+                "\u{20E1}" => "↔",
                 c => c,
             };
-            format!(r#"<mover accent="true">{}{}</mover>"#, p("e"), op(c))
-        }
-        "bar" => {
-            if prop("pos").as_deref() == Some("top") {
-                format!(r#"<mover>{}{}</mover>"#, p("e"), op("¯"))
+            let mark = if many {
+                op(c)
+            } else if matches!(c, "→" | "←" | "↔") {
+                op(c)
+                    .replacen("<mo", r#"<mo style="font-size:75%""#, 1)
+                    .replacen(r#"stretchy="true""#, r#"stretchy="false""#, 1)
             } else {
-                format!(r#"<munder>{}{}</munder>"#, p("e"), op("_"))
-            }
+                op(c).replacen(r#"stretchy="true""#, r#"stretchy="false""#, 1)
+            };
+            format!(r#"<mover accent="true">{}{mark}</mover>"#, p("e"))
         }
+        "bar" => line(&p("e"), prop("pos").as_deref() == Some("top")),
         "groupChr" => {
             let c = prop("chr").unwrap_or_else(|| "⏟".into());
             if prop("pos").as_deref() == Some("top") {
@@ -273,88 +627,300 @@ fn one(e: &El) -> String {
                 format!("<munder>{}{}</munder>", p("e"), op(&c))
             }
         }
-        "limLow" => format!("<munder>{}{}</munder>", p("e"), p("lim")),
-        "limUpp" => format!("<mover>{}{}</mover>", p("e"), p("lim")),
-        "borderBox" => format!(
-            r#"<mrow style="border:.6pt solid;padding:2pt">{}</mrow>"#,
-            p("e")
-        ),
-        "phant" => format!("<mphantom>{}</mphantom>", p("e")),
-        "box" | "e" | "oMath" | "ins" => row(e),
+        "limLow" => format!("<munder>{}{}</munder>", p("e"), s("lim")),
+        "limUpp" => format!("<mover>{}{}</mover>", p("e"), s("lim")),
+        "borderBox" => {
+            let mut css = String::from("padding:2pt 2pt 1.5pt");
+            for (hide, side) in [
+                ("hideTop", "top"),
+                ("hideBot", "bottom"),
+                ("hideLeft", "left"),
+                ("hideRight", "right"),
+            ] {
+                if !on(hide) {
+                    css.push_str(&format!(";border-{side}:.6pt solid"));
+                }
+            }
+            let strike = |a: &str| {
+                format!(
+                    "linear-gradient({a},transparent calc(50% - .4pt),currentcolor calc(50% - .3pt) calc(50% + .3pt),transparent calc(50% + .4pt))"
+                )
+            };
+            let lines: Vec<String> = [
+                ("strikeBLTR", "to bottom right"),
+                ("strikeTLBR", "to top right"),
+                ("strikeH", "to bottom"),
+                ("strikeV", "to right"),
+            ]
+            .iter()
+            .filter(|(k, _)| on(k))
+            .map(|(_, a)| strike(a))
+            .collect();
+            if !lines.is_empty() {
+                css.push_str(&format!(";background:{}", lines.join(",")));
+            }
+            format!(r#"<mrow style="{css}">{}</mrow>"#, p("e"))
+        }
+        // 占位的，写明了不显示才藏起来。
+        "phant" if props.and_then(|f| f.on("show")) == Some(false) => {
+            format!("<mphantom>{}</mphantom>", p("e"))
+        }
+        "phant" => p("e"),
         _ => String::new(),
     }
 }
 
-fn run(e: &El) -> String {
-    let props = e.kid("rPr");
-    let plain = props.is_some_and(|p| p.val("sty") == Some("p") || p.on("nor") == Some(true));
-    let bold = props.is_some_and(|p| matches!(p.val("sty"), Some("b" | "bi")));
-    let text: String = e.all("t").map(|t| t.text.as_str()).collect();
-    let style = if bold {
-        r#" style="font-weight:700""#
-    } else {
-        ""
-    };
-    let mut out = String::new();
-    let mut digits = String::new();
-    let mut words = String::new();
-    let flush = |digits: &mut String, words: &mut String, out: &mut String| {
-        if !digits.is_empty() {
-            out.push_str(&format!("<mn{style}>{digits}</mn>"));
-            digits.clear();
-        }
-        if !words.is_empty() {
-            out.push_str(&format!(
-                r#"<mi mathvariant="normal"{style}>{}</mi>"#,
-                escape(words)
-            ));
-            words.clear();
-        }
-    };
-    if props.is_some_and(|p| p.on("nor") == Some(true)) {
-        return format!("<mtext{style}>{}</mtext>", escape(&text));
-    }
-    for c in text.chars() {
-        if c.is_ascii_digit() || (c == '.' && !digits.is_empty()) {
-            if !words.is_empty() {
-                flush(&mut digits, &mut words, &mut out);
-            }
-            digits.push(c);
-        } else if c.is_alphabetic() || c == '∞' || c == '∂' {
-            if plain {
-                if !digits.is_empty() {
-                    flush(&mut digits, &mut words, &mut out);
-                }
-                words.push(c);
+fn tall(e: &El, cx: Cx) -> bool {
+    e.kids.iter().any(|k| match &*k.name {
+        "f" | "m" | "eqArr" | "limLow" | "limUpp" | "groupChr" | "borderBox" => true,
+        "nary" => cx.display || tall(k, cx),
+        "sup" | "sub" | "sPre" => false,
+        _ => tall(k, cx),
+    })
+}
+
+fn line(inner: &str, top: bool) -> String {
+    let side = if top { "top" } else { "bottom" };
+    format!(r#"<mrow style="border-{side}:.055em solid;padding-{side}:.1em">{inner}</mrow>"#)
+}
+
+fn table(rows: &[Vec<(String, String)>], gap: f64) -> String {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let mut s = String::from("<mtable>");
+    for (y, r) in rows.iter().enumerate() {
+        s.push_str("<mtr>");
+        for (i, (side, c)) in r.iter().enumerate() {
+            let pad = |on: bool, v: f64| if on { v } else { 0.0 };
+            // 一行里只有一格的，横跨所有列。
+            let span = if r.len() == 1 && columns > 1 {
+                format!(r#" columnspan="{columns}""#)
             } else {
-                flush(&mut digits, &mut words, &mut out);
-                out.push_str(&format!("<mi{style}>{}</mi>", escape(&c.to_string())));
-            }
+                String::new()
+            };
+            s.push_str(&format!(
+                r#"<mtd{span} style="text-align:{side};text-align:-webkit-{side};padding:{}em {}em {}em {}em">{c}</mtd>"#,
+                pad(y > 0, 0.16),
+                pad(i + 1 < columns && r.len() > 1, gap),
+                pad(y + 1 < rows.len(), 0.16),
+                pad(i > 0, gap),
+            ));
+        }
+        s.push_str("</mtr>");
+    }
+    s.push_str("</mtable>");
+    s
+}
+
+/// 花体、双线体这些，在统一码里有自己的位置。
+fn styled(c: char, script: &str, bold: bool, italic: bool) -> char {
+    let (upper, lower, digit) = match (script, bold, italic) {
+        ("double-struck", ..) => (0x1D538, 0x1D552, 0x1D7D8),
+        ("script", false, _) => (0x1D49C, 0x1D4B6, 0),
+        ("script", ..) => (0x1D4D0, 0x1D4EA, 0x1D7CE),
+        ("fraktur", false, _) => (0x1D504, 0x1D51E, 0),
+        ("fraktur", ..) => (0x1D56C, 0x1D586, 0x1D7CE),
+        ("sans-serif", false, false) => (0x1D5A0, 0x1D5BA, 0x1D7E2),
+        ("sans-serif", true, false) => (0x1D5D4, 0x1D5EE, 0x1D7EC),
+        ("sans-serif", false, true) => (0x1D608, 0x1D622, 0x1D7E2),
+        ("sans-serif", ..) => (0x1D63C, 0x1D656, 0x1D7EC),
+        ("monospace", ..) => (0x1D670, 0x1D68A, 0x1D7F6),
+        (_, true, false) => (0x1D400, 0x1D41A, 0x1D7CE),
+        (_, true, true) => (0x1D468, 0x1D482, 0x1D7CE),
+        _ => return c,
+    };
+    // 早先就有的那些字，不在成片的位置里。
+    let odd = match (upper, c) {
+        (0x1D538, 'C') => 'ℂ',
+        (0x1D538, 'H') => 'ℍ',
+        (0x1D538, 'N') => 'ℕ',
+        (0x1D538, 'P') => 'ℙ',
+        (0x1D538, 'Q') => 'ℚ',
+        (0x1D538, 'R') => 'ℝ',
+        (0x1D538, 'Z') => 'ℤ',
+        (0x1D49C, 'B') => 'ℬ',
+        (0x1D49C, 'E') => 'ℰ',
+        (0x1D49C, 'F') => 'ℱ',
+        (0x1D49C, 'H') => 'ℋ',
+        (0x1D49C, 'I') => 'ℐ',
+        (0x1D49C, 'L') => 'ℒ',
+        (0x1D49C, 'M') => 'ℳ',
+        (0x1D49C, 'R') => 'ℛ',
+        (0x1D49C, 'e') => 'ℯ',
+        (0x1D49C, 'g') => 'ℊ',
+        (0x1D49C, 'o') => 'ℴ',
+        (0x1D504, 'C') => 'ℭ',
+        (0x1D504, 'H') => 'ℌ',
+        (0x1D504, 'I') => 'ℑ',
+        (0x1D504, 'R') => 'ℜ',
+        (0x1D504, 'Z') => 'ℨ',
+        _ => c,
+    };
+    if odd != c {
+        return odd;
+    }
+    let greek = match (bold, italic) {
+        (true, false) => 0x1D6A8,
+        (true, true) => 0x1D71C,
+        _ => 0,
+    };
+    let n = c as u32;
+    let to = match c {
+        'A'..='Z' => upper + n - 'A' as u32,
+        'a'..='z' => lower + n - 'a' as u32,
+        '0'..='9' if digit > 0 => digit + n - '0' as u32,
+        'Α'..='Ω' if greek > 0 => greek + n - 'Α' as u32,
+        'α'..='ω' if greek > 0 => greek + 26 + n - 'α' as u32,
+        _ => return c,
+    };
+    char::from_u32(to).unwrap_or(c)
+}
+
+fn run(e: &El, out: &mut Vec<Atom>) {
+    let mut props = None;
+    let mut look = None;
+    for p in e.all("rPr") {
+        // 公式自己的属性和文字的属性重名，看里面写了什么。
+        if ["sty", "scr", "nor", "lit", "brk", "aln"]
+            .iter()
+            .any(|k| p.kid(k).is_some())
+        {
+            props = Some(p);
         } else {
-            flush(&mut digits, &mut words, &mut out);
-            if c.is_whitespace() {
-                out.push_str(r#"<mspace width=".28em"/>"#);
-            } else if c != '\u{200b}' {
-                out.push_str(&format!("<mo>{}</mo>", escape(&c.to_string())));
-            }
+            look = Some(p);
         }
     }
-    flush(&mut digits, &mut words, &mut out);
-    out
+    let sty = props.and_then(|p| p.val("sty")).unwrap_or("i");
+    let script = props.and_then(|p| p.val("scr")).unwrap_or("roman");
+    let bold = matches!(sty, "b" | "bi");
+    let italic = matches!(sty, "i" | "bi") && matches!(script, "roman" | "sans-serif");
+    let changed = bold || script != "roman";
+    let mut style = String::new();
+    if let Some(c) = look
+        .and_then(|l| l.val("color"))
+        .filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        style = format!(r##" style="color:#{c}""##);
+    }
+    let text: String = e.all("t").map(|t| t.text.as_str()).collect();
+    if props.is_some_and(|p| p.on("nor") == Some(true)) {
+        // 普通文字的空格，放在公式里会被折掉。
+        let text = escape(&text).replace(' ', "\u{a0}");
+        out.push(atom(Kind::Plain, format!("<mtext{style}>{text}</mtext>")));
+        return;
+    }
+    let colour = |s: String, tag: &str| {
+        if style.is_empty() {
+            s
+        } else {
+            s.replacen(tag, &format!("{tag}{style}"), 1)
+        }
+    };
+    let all: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while let Some(&c) = all.get(i) {
+        let mut end = i + 1;
+        let next = all.get(i + 1).copied();
+        if c.is_ascii_digit() || (c == '.' && next.is_some_and(|n| n.is_ascii_digit())) {
+            // 数字连成一个，1,000 里的逗号也算在内。
+            while all.get(end).is_some_and(|d| {
+                d.is_ascii_digit()
+                    || (matches!(d, '.' | ',')
+                        && all.get(end + 1).is_some_and(char::is_ascii_digit))
+            }) {
+                end += 1;
+            }
+            let s: String = all[i..end]
+                .iter()
+                .map(|c| {
+                    if changed {
+                        styled(*c, script, bold, false)
+                    } else {
+                        *c
+                    }
+                })
+                .collect();
+            out.push(atom(
+                Kind::Plain,
+                colour(format!("<mn>{}</mn>", escape(&s)), "<mn"),
+            ));
+        } else if c.is_alphabetic() || matches!(c, '∞' | '∂' | '∅' | '∇') {
+            let s = if changed {
+                format!(
+                    r#"<mi mathvariant="normal">{}</mi>"#,
+                    escape(&styled(c, script, bold, italic).to_string())
+                )
+            } else if sty == "p" {
+                while all.get(end).is_some_and(|c| c.is_alphabetic()) {
+                    end += 1;
+                }
+                let s: String = all[i..end].iter().collect();
+                format!(r#"<mi mathvariant="normal">{}</mi>"#, escape(&s))
+            } else {
+                format!("<mi>{}</mi>", escape(&c.to_string()))
+            };
+            out.push(atom(Kind::Plain, colour(s, "<mi")));
+        } else if c == '&' {
+            out.push(atom(Kind::Mark, String::new()));
+        } else if c.is_whitespace() {
+            out.push(atom(Kind::Blank, String::new()));
+        } else if c == '\'' || c == '′' {
+            // 一撇：连着的几撇合成一个。
+            while all.get(end).is_some_and(|d| *d == c) {
+                end += 1;
+            }
+            let s = match end - i {
+                1 => "′",
+                2 => "″",
+                _ => "‴",
+            };
+            out.push(atom(Kind::Plain, colour(sign('′').replace('′', s), "<mo")));
+        } else if !matches!(c, '\u{200b}' | '\u{2061}'..='\u{2064}') {
+            let c = if c == '-' { '−' } else { c };
+            out.push(atom(kind(c), colour(sign(c), "<mo")));
+        }
+        i = end;
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    fn html(s: &str) -> String {
+        super::to_html(&super::super::xml::parse(s).unwrap())
+    }
+
     #[test]
     fn fraction_in_a_root() {
-        let x = super::super::xml::parse(
-            "<oMath><rad><radPr><degHide/></radPr><deg/><e><f><num><r><t>x+12</t></r></num><den><r><t>2</t></r></den></f></e></rad></oMath>",
-        )
-        .unwrap();
-        let s = super::to_html(&x);
-        assert!(
-            s.contains("<msqrt>") && s.contains("<mi>x</mi><mo>+</mo><mn>12</mn>"),
-            "{s}"
+        let s = html(
+            "<oMath><rad><radPr><degHide/></radPr><deg/><e><f><num><r><t>x-12</t></r></num><den><r><t>2</t></r></den></f></e></rad></oMath>",
         );
+        assert!(s.contains("<msqrt>") && s.contains("<mfrac>"), "{s}");
+        assert!(s.contains("−") && s.contains("<mn>12</mn>"), "{s}");
+        // 跟着字走的分数是小字，加减号两边不留空。
+        assert!(!s.contains("mspace"), "{s}");
+    }
+
+    #[test]
+    fn signs_and_spaces() {
+        let s = html("<oMathPara><oMath><r><t>y=-x+1</t></r></oMath></oMathPara>");
+        // 负号不留空，加号留。
+        assert_eq!(s.matches("0.278em").count(), 2, "{s}");
+        assert_eq!(s.matches("0.222em").count(), 2, "{s}");
+    }
+
+    #[test]
+    fn aligned_rows() {
+        let s = html(
+            "<oMath><eqArr><e><r><t>x&amp;=1</t></r></e><e><r><t>2y&amp;=3</t></r></e></eqArr></oMath>",
+        );
+        assert_eq!(s.matches("<mtd").count(), 4, "{s}");
+        assert!(!s.contains("&amp;"), "{s}");
+    }
+
+    #[test]
+    fn letters() {
+        assert_eq!(super::styled('R', "double-struck", false, false), 'ℝ');
+        assert_eq!(super::styled('A', "script", false, false), '𝒜');
+        assert_eq!(super::styled('x', "roman", true, true), '𝒙');
+        assert_eq!(super::styled('α', "roman", true, false), '𝛂');
     }
 }

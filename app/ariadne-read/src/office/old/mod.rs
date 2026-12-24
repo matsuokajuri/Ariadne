@@ -1,7 +1,9 @@
 //! 97–2003 的 .xls、.doc、.ppt：把二进制记录翻译成新格式的零件，后面的排版和画图共用一套。
 
+pub mod bookxml;
 mod chart;
 pub mod doc;
+mod docxml;
 pub mod escher;
 mod look;
 mod pivot;
@@ -174,6 +176,53 @@ impl Parts {
         }
         Package::made(self.files)
     }
+}
+
+/// XML 里的文字：按开头的标记或者第一行写明的编码。
+pub fn xml_text(b: &[u8]) -> String {
+    if let Some((e, n)) = Encoding::for_bom(b) {
+        return e.decode_without_bom_handling(&b[n..]).0.into_owned();
+    }
+    let head = String::from_utf8_lossy(&b[..b.len().min(200)]);
+    let named = head
+        .split_once("encoding=")
+        .and_then(|(_, r)| r.get(1..)?.split(['"', '\'']).next())
+        .and_then(|n| Encoding::for_label(n.as_bytes()));
+    let e = named.unwrap_or(encoding_rs::UTF_8);
+    e.decode_without_bom_handling(b).0.into_owned()
+}
+
+/// 整份写在一个 XML 里的：2003 版的两种写法，和把新格式的零件摊平的。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Flat {
+    Book,
+    Doc,
+    Pack,
+}
+
+pub fn flat(b: &[u8]) -> Option<Flat> {
+    if !b.iter().take(64).any(|c| *c == b'<') {
+        return None;
+    }
+    let head = xml_text(&b[..b.len().min(8192)]);
+    if bookxml::sniff(&head) {
+        Some(Flat::Book)
+    } else if docxml::sniff(&head) {
+        Some(Flat::Doc)
+    } else {
+        docxml::sniff_pack(&head).then_some(Flat::Pack)
+    }
+}
+
+pub fn unfold(b: &[u8]) -> Result<Package, DecodeError> {
+    let text = xml_text(b);
+    match flat(b) {
+        Some(Flat::Book) => bookxml::convert(&text),
+        Some(Flat::Doc) => docxml::convert(&text),
+        Some(Flat::Pack) => docxml::unpack(&text),
+        None => None,
+    }
+    .ok_or_else(|| DecodeError::Malformed("not an Office document".into()))
 }
 
 /// 根元素要声明的命名空间：我们自己的解析不看前缀，只有 `r:` 要认。

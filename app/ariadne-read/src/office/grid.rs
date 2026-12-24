@@ -467,6 +467,8 @@ pub struct Tab {
     pub indent: f64,
     /// 没写高度的行都藏着。
     pub default_hidden: bool,
+    /// 没写宽度的列，让里面的数字撑开。
+    pub fit: bool,
     pub merges: Vec<Area>,
     /// 冻结了几行几列。
     pub frozen: (u32, u32),
@@ -630,6 +632,9 @@ impl Tab {
                 }
             }
         }
+        if self.fit {
+            self.fit_numbers(&mut widths, styles);
+        }
         let merged: std::collections::HashSet<u32> = self
             .merges
             .iter()
@@ -695,6 +700,43 @@ impl Tab {
         self.ys = sum(&heights);
         let digits = (self.ys.len().max(10)).ilog10() + 1;
         self.gutter = f64::from(digits.max(2)) * 5.0 + 9.0;
+    }
+
+    /// 没写宽度的列放得下最长的数字和日期；文字不算，长的可以伸到旁边去。
+    fn fit_numbers(&self, widths: &mut [f64], styles: &[Style]) {
+        let mut free = vec![true; widths.len()];
+        for c in self
+            .columns
+            .iter()
+            .filter(|c| c.hidden || c.width.is_some())
+        {
+            for i in c.first..=c.last {
+                match free.get_mut(i as usize) {
+                    Some(f) => *f = false,
+                    None => break,
+                }
+            }
+        }
+        // 各种格式的字体里，数字比估计的宽多少。
+        let mut faces = std::collections::HashMap::new();
+        for r in &self.rows {
+            for c in &r.cells {
+                let i = usize::from(c.col);
+                let (Value::Number(v), Some(true), Some(s)) =
+                    (&c.value, free.get(i), styles.get(c.style as usize))
+                else {
+                    continue;
+                };
+                let shown = format::show(*v, &s.code, false).text;
+                let one = *faces.entry(c.style).or_insert_with(|| {
+                    let bold = if s.face.bold { 1.08 } else { 1.0 };
+                    super::xlsx::digit_width(&s.face) * 0.75 * bold / super::csv::rough('0')
+                });
+                let long = shown.chars().map(super::csv::rough).sum::<f64>();
+                let need = long * one + 2.0 * PAD + 2.0;
+                widths[i] = widths[i].max(need.min(400.0));
+            }
+        }
     }
 
     /// 没写高度的行，按里面的字算：竖着并在一起的格子不算，空格子只要字号大也撑开，和 Excel 一样。

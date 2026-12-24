@@ -514,8 +514,43 @@ impl Word {
     ) {
         let hint = r.at_hint();
         let wide = r.num("w").filter(|w| (*w - 100.0).abs() > 1.0 && *w > 0.0);
-        for (east, s) in draw::split_scripts(s, hint) {
-            let class = kit.class(&self.run_css(r, east, place, look));
+        let small = r.on("smallCaps") && !r.on("caps");
+        let mut parts = Vec::new();
+        for (east, s) in draw::split_word(s, hint) {
+            let mut css = self.run_css(r, east, place, look);
+            if small && !east {
+                // 小型大写：Word 画成八成大小，不用字体自己的，也不用浏览器的七成。
+                css = css.replace("font-variant-caps:small-caps;", "");
+                let less = format!("{css}font-size:{}pt;", r2(r.size() * 0.8));
+                let mut rest = s.as_str();
+                while let Some(c) = rest.chars().next() {
+                    let low = c.is_lowercase();
+                    let end = rest
+                        .find(|c: char| c.is_lowercase() != low)
+                        .unwrap_or(rest.len());
+                    let (a, b) = rest.split_at(end);
+                    rest = b;
+                    let (css, a) = if low {
+                        (&less, a.to_uppercase())
+                    } else {
+                        (&css, a.to_owned())
+                    };
+                    parts.push((east, css.clone(), a));
+                }
+            } else {
+                parts.push((east, css, s));
+            }
+        }
+        for (east, css, s) in parts {
+            let mut class = kit.class(&css);
+            class.push('"');
+            // 有底色的盖满整行高；东亚字体里的引号挨着别的标点要收窄。
+            if css.contains("background:") {
+                class.push_str(" data-h");
+            }
+            if east && s.contains(['“', '”', '‘', '’', '·']) {
+                class.push_str(" data-e");
+            }
             let s = shapes::tabs(&s);
             match wide {
                 // 字符缩放：每个字单独压扁，还能照常换行。
@@ -524,16 +559,16 @@ impl Word {
                     for c in s.chars().filter(|_| !s.contains('&')) {
                         let _ = write!(
                             out,
-                            r#"<span class="t {class}"><span class="nar" data-k="{}">{c}</span></span>"#,
+                            r#"<span class="t {class}><span class="nar" data-k="{}">{c}</span></span>"#,
                             r2(k)
                         );
                     }
                     if s.contains('&') {
-                        let _ = write!(out, r#"<span class="t {class}">{s}</span>"#);
+                        let _ = write!(out, r#"<span class="t {class}>{s}</span>"#);
                     }
                 }
                 _ => {
-                    let _ = write!(out, r#"<span class="t {class}">{s}</span>"#);
+                    let _ = write!(out, r#"<span class="t {class}>{s}</span>"#);
                 }
             }
         }
@@ -983,6 +1018,7 @@ impl Word {
             (props.on("keepNext") == Some(true), " kn"),
             (props.on("keepLines") == Some(true), " kl"),
             (props.on("widowControl") == Some(false), " nw"),
+            (props.on("overflowPunct") == Some(false), " nh"),
         ] {
             if on {
                 class.push_str(name);
@@ -1202,9 +1238,11 @@ impl Word {
                     let _ = write!(html, r#"<span class="t {class}"> </span>"#);
                 }
                 _ => {
+                    // 编号正好顶到悬挂缩进，新版 Word 就接着写，老版要跳到下一个制表位。
+                    let snug = if self.old { "" } else { " in" };
                     let _ = write!(
                         html,
-                        r#"<span class="t {class}"><span class="tab num"></span></span>"#
+                        r#"<span class="t {class}"><span class="tab num{snug}"></span></span>"#
                     );
                 }
             }
@@ -1338,7 +1376,12 @@ impl Word {
                 "oMath" | "oMathPara" => {
                     let run = self.run(k.find("rPr").filter(|r| r.kid("rFonts").is_some()), base);
                     let class = kit.class(&self.run_css(&run, false, place, look));
-                    let block = if k.is("oMathPara") { " mp" } else { "" };
+                    let block = match k.down("oMathParaPr/jc").and_then(|j| j.at("val")) {
+                        _ if !k.is("oMathPara") => "",
+                        Some("left") => " mp ml",
+                        Some("right") => " mp mr",
+                        _ => " mp",
+                    };
                     push(
                         parts,
                         &format!(
@@ -1486,7 +1529,16 @@ impl Word {
                         v.concat()
                     };
                     let (b, t) = (words(self, "rubyBase", kit), words(self, "rt", kit));
-                    let _ = write!(s, "<ruby>{b}<rt>{t}</rt></ruby>");
+                    let align = match k.down("rubyPr/rubyAlign").and_then(|a| a.at("val")) {
+                        Some("left") => "start",
+                        Some("distributeLetter") => "space-between",
+                        Some("distributeSpace") => "space-around",
+                        _ => "center",
+                    };
+                    let _ = write!(
+                        s,
+                        r#"<ruby style="ruby-align:{align}">{b}<rt>{t}</rt></ruby>"#
+                    );
                 }
                 "drawing" => {
                     for d in &k.kids {
@@ -2097,9 +2149,9 @@ impl Word {
         let all = get("tblCellMar");
         let pad = [
             margin(all.as_ref(), "top", "top").unwrap_or(0.0),
-            margin(all.as_ref(), "right", "end").unwrap_or(5.4),
+            margin(all.as_ref(), "right", "end").unwrap_or(0.0),
             margin(all.as_ref(), "bottom", "bottom").unwrap_or(0.0),
-            margin(all.as_ref(), "left", "start").unwrap_or(5.4),
+            margin(all.as_ref(), "left", "start").unwrap_or(0.0),
         ];
         let tables: Vec<El> = props.kid("tblBorders").cloned().into_iter().collect();
         let base: Vec<El> = styles
@@ -2288,6 +2340,7 @@ impl Word {
                     edge(b.as_ref(), look, false)
                 };
                 let mut css = String::new();
+                let mut thin: f64 = 0.0;
                 for (n, alt, outer, inside) in [
                     ("top", "top", top, "insideH"),
                     ("right", "end", right, "insideV"),
@@ -2296,6 +2349,11 @@ impl Word {
                 ] {
                     if let Some(b) = side(n, alt, outer, inside).filter(|b| !b.is_empty()) {
                         let _ = write!(css, "border-{n}:{b};");
+                        // 浏览器的线宽只有整像素，多占少占的从里面补回来，不然每行都差一点。
+                        let w = b.split("pt").next().and_then(|w| w.parse::<f64>().ok());
+                        if let Some(w) = w.filter(|_| n == "top") {
+                            thin = (w / 0.75).floor().max(1.0) * 0.75 - w;
+                        }
                     }
                 }
                 let mar = own.and_then(|o| o.kid("tcMar"));
@@ -2376,8 +2434,14 @@ impl Word {
                         r2(h.unwrap_or(200.0).max(40.0))
                     );
                 }
+                let fine = if thin.abs() > 0.02 {
+                    let _ = write!(css, "--b:{}pt;", r2(-thin));
+                    " fine"
+                } else {
+                    ""
+                };
                 let class = kit.class(&css);
-                let _ = write!(html, r#"<td class="{class}" data-c="{}""#, c.col);
+                let _ = write!(html, r#"<td class="{class}{fine}" data-c="{}""#, c.col);
                 if c.span > 1 {
                     let _ = write!(html, r#" colspan="{}""#, c.span);
                 }
@@ -2943,6 +3007,20 @@ pub fn convert(pkg: Package) -> Option<Made> {
         set_grid(&mut w, s);
     }
     let mut html = String::new();
+    if !w.open {
+        // 标点怎么收窄、行末怎么挤，由脚本按这几样来办。
+        let squeeze = settings
+            .val("characterSpacingControl")
+            .is_some_and(|v| v.to_lowercase().starts_with("compress"));
+        let _ = write!(
+            html,
+            r#"<i id="set" hidden data-kern="{}" data-squeeze="{}" data-lean="{}" data-ja="{}"></i>"#,
+            u8::from(settings.on("noPunctuationKerning") != Some(true)),
+            u8::from(squeeze),
+            u8::from(!w.old),
+            u8::from(w.lang.starts_with("ja")),
+        );
+    }
     for (e, r) in &read {
         let p = Place {
             width: list.first().map_or(400.0, room),

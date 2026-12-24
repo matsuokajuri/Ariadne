@@ -3,7 +3,16 @@ html,body{margin:0;padding:0;background:#fff;print-color-adjust:exact;-webkit-pr
 p,.p{margin:0;font-size:0;line-height:0;white-space:pre-wrap;overflow-wrap:break-word}
 .t{line-height:0}
 [style*="--wa"] .t{letter-spacing:.75em}
+.hw{letter-spacing:-.5em}
+.loose{text-align:start!important}
 .t.mp{display:block;text-align:center}
+.t.ml{text-align:left}
+.t.mr{text-align:right}
+.ml math{text-align:left;text-align:-webkit-left}
+.mr math{text-align:right;text-align:-webkit-right}
+.mw{display:block;text-align:left;padding-left:2em;text-indent:-2em;white-space:normal}
+.nb{white-space:nowrap}
+.su{display:inline-block;width:0;height:0}
 .page{position:relative;overflow:hidden;contain:size;break-after:page;break-inside:avoid}
 .page:last-of-type{break-after:auto}
 .s,.g{position:absolute}
@@ -28,6 +37,7 @@ a{color:inherit;text-decoration:none}
 .ar{display:inline-grid;column-gap:.4em;align-items:baseline;vertical-align:middle;text-indent:0}
 table{border-collapse:collapse;table-layout:fixed;border-spacing:0}
 td{padding:0;vertical-align:top;overflow-wrap:break-word}
+.fine::before{content:"";display:block;margin-top:var(--b)}
 img{display:inline-block}
 .miss{display:flex;align-items:center;justify-content:center;border:.75pt dashed #999;color:#666;font:10pt/1.4 'Microsoft YaHei',sans-serif;text-align:center;padding:6pt}
 .stage{position:absolute;left:0;top:0;visibility:hidden}

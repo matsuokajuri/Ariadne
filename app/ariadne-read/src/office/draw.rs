@@ -1960,6 +1960,25 @@ pub fn split_scripts(text: &str, hint: bool) -> Vec<(bool, String)> {
     out
 }
 
+/// Word 的切法不看旁边是什么：两边都用得着的，标了 `hint` 才归东亚；空格永远是西文的。
+pub fn split_word(text: &str, hint: bool) -> Vec<(bool, String)> {
+    let shared = |c: char| {
+        matches!(c as u32,
+            0xA1 | 0xA4 | 0xA7..=0xA8 | 0xAA | 0xAD | 0xAF | 0xB0..=0xB4 | 0xB6..=0xBA
+            | 0xBC..=0xBF | 0xD7 | 0xF7 | 0x2C7 | 0x2C9..=0x2CB | 0x2D9 | 0x370..=0x4FF
+            | 0x2010..=0x2BFF | 0xE000..=0xF8FF)
+    };
+    let mut out: Vec<(bool, String)> = Vec::new();
+    for c in text.chars() {
+        let e = eastern(c) == Some(true) || (hint && shared(c));
+        match out.last_mut() {
+            Some((k, s)) if *k == e => s.push(c),
+            _ => out.push((e, c.to_string())),
+        }
+    }
+    out
+}
+
 /// SVG 里的一行字。
 pub fn label(x: f64, y: f64, size: f64, anchor: &str, extra: &str, text: &str) -> String {
     format!(
@@ -2002,5 +2021,13 @@ mod tests {
             ]
         );
         assert_eq!(split_scripts("“OK” now", false).len(), 1);
+        let v = split_word("说“好 1”", false);
+        let v: Vec<_> = v.iter().map(|(e, s)| (*e, s.as_str())).collect();
+        assert_eq!(
+            v,
+            [(true, "说"), (false, "“"), (true, "好"), (false, " 1”")]
+        );
+        let v = split_word("说“好”α", true);
+        assert_eq!(v.len(), 1);
     }
 }

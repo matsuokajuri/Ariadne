@@ -391,7 +391,8 @@ fn grow(n: roxmltree::Node<'_, '_>, out: &mut Vec<El>, depth: usize) {
     let prose = tag
         .namespace()
         .is_some_and(|x| x.ends_with(":xmlns:text:1.0"))
-        && matches!(tag.name(), "p" | "h" | "span" | "a");
+        && matches!(tag.name(), "p" | "h" | "span" | "a")
+        || tag.namespace() == Some("http://www.w3.org/TR/REC-html40");
     for k in n.children() {
         if k.is_text() {
             let t = k.text().unwrap_or("");

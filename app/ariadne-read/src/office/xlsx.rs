@@ -940,6 +940,7 @@ impl Desk<'_> {
             None => default_width(get("baseColWidth").unwrap_or(8.0), self.digit),
         };
         t.default_height = get("defaultRowHeight").unwrap_or(15.0).clamp(1.0, 409.0);
+        t.fit = f.and_then(|f| f.flag("fit")).unwrap_or(false);
         t.default_hidden = f.and_then(|f| f.flag("zeroHeight")).unwrap_or(false);
         for c in x.all("cols").flat_map(|c| c.all("col")) {
             let (Some(a), Some(b)) = (c.num("min"), c.num("max")) else {

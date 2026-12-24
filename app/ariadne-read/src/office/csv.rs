@@ -144,7 +144,7 @@ fn row(n: u32, fields: &[String], header: bool) -> Row {
 }
 
 /// 一个字大概多宽，按字号算。
-fn rough(c: char) -> f64 {
+pub fn rough(c: char) -> f64 {
     match c {
         'A'..='Z' | '@' | '%' | '&' | 'm' | 'w' => 0.68,
         '0'..='9' => 0.55,

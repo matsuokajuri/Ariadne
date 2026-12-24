@@ -108,6 +108,8 @@ fn broken() -> DecodeError {
 fn workbook(source: &Source) -> Result<grid::Book> {
     let pkg = if specular_cfb::sniff(source.bytes()) {
         old::convert(source.bytes())?
+    } else if old::flat(source.bytes()).is_some() {
+        old::unfold(source.bytes())?
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
     } else {
@@ -137,6 +139,8 @@ fn make(source: &Source) -> Result<Made> {
     }
     let pkg = if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
+    } else if is_flat(source.bytes()) {
+        old::unfold(source.bytes())?
     } else {
         package(source)?
     };
@@ -155,6 +159,13 @@ fn holds_sheet(source: &Source) -> Option<bool> {
         let file = specular_cfb::Cfb::open(b).ok()?;
         return old::kind(&file).map(|k| k == old::Kind::Excel);
     }
+    if let Some(k) = old::flat(b) {
+        return Some(match k {
+            old::Flat::Book => true,
+            old::Flat::Doc => false,
+            old::Flat::Pack => old::unfold(b).ok()?.names().any(|n| n.starts_with("xl/")),
+        });
+    }
     if odf::sniff(b) {
         return Some(odf::is_sheet(b));
     }
@@ -172,7 +183,16 @@ fn holds_sheet(source: &Source) -> Option<bool> {
 
 /// 是不是 Office 自己的格式；有些软件把网页、文本也叫作 .xls、.doc。
 pub fn is_genuine(b: &[u8]) -> bool {
-    specular_cfb::sniff(b) || b.starts_with(b"PK") || old::rtf::sniff(b) || odf::sniff(b)
+    specular_cfb::sniff(b)
+        || b.starts_with(b"PK")
+        || old::rtf::sniff(b)
+        || odf::sniff(b)
+        || is_flat(b)
+}
+
+/// 整份写在一个 XML 里的 Office 文档。
+pub fn is_flat(b: &[u8]) -> bool {
+    old::flat(b).is_some()
 }
 
 /// 开放文档（LibreOffice 的格式）。
@@ -261,6 +281,8 @@ pub(super) fn local_now() -> f64 {
 pub fn parts(source: &Source) -> Result<Vec<(String, Vec<u8>)>> {
     let p = if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
+    } else if old::flat(source.bytes()).is_some() {
+        old::unfold(source.bytes())?
     } else {
         old::convert(source.bytes())?
     };
@@ -284,6 +306,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
             Format::MsOffice
         } else if odf::sniff(b) {
             Format::OpenDocument
+        } else if is_flat(b) {
+            Format::MsOffice
         } else {
             Format::Ooxml
         };

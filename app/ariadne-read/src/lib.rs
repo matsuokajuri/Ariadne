@@ -159,6 +159,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             open(plain::Kind::Log, Format::PlainText)
         }
         "dxf" => dwg::open_dxf(source),
+        // 写坏了的，就照样显示成代码。
+        "xml" if office::is_flat(source.bytes()) => office::open(source, "").ok().map(Ok),
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),

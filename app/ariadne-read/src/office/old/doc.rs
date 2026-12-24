@@ -621,7 +621,7 @@ const COUNTS: [&str; 58] = [
     "numberInDash",
 ];
 
-fn count_name(n: u8) -> &'static str {
+pub fn count_name(n: u8) -> &'static str {
     COUNTS.get(usize::from(n)).copied().unwrap_or("none")
 }
 
