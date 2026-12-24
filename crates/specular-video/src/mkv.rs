@@ -443,8 +443,14 @@ fn video_codec(id: &str, private: &[u8]) -> Codec {
             c.map_or(Codec::Other(*b"VFW "), crate::avi::fourcc_codec)
         }
         "V_MPEG4/ISO/SP" | "V_MPEG4/ISO/ASP" | "V_MPEG4/ISO/AP" => Codec::Mpeg4,
+        "V_MPEG4/MS/V3" => Codec::Other(*b"MP43"),
+        "V_MPEG4/MS/V2" => Codec::Other(*b"MP42"),
+        "V_MPEG4/MS/V1" => Codec::Other(*b"MPG4"),
         s if s.starts_with("V_MPEG4/ISO/") => Codec::Other(*b"mp4v"),
-        s if s.starts_with("V_REAL/") => Codec::Other(*b"RV40"),
+        s if s.starts_with("V_REAL/") => {
+            let c = s.as_bytes()[7..].try_into();
+            Codec::Other(c.unwrap_or(*b"RV40"))
+        }
         _ => Codec::Other(*b"????"),
     }
 }
@@ -483,6 +489,12 @@ fn audio_codec(t: &Entry) -> AudioCodec {
         } else {
             t.private.clone()
         }),
+        // The codes RealMedia files use.
+        "A_REAL/14_4" => AudioCodec::Other(*b"lpcJ", 0),
+        "A_REAL/28_8" => AudioCodec::Other(*b"28_8", 0),
+        "A_REAL/SIPR" => AudioCodec::Other(*b"sipr", 0),
+        "A_REAL/ATRC" => AudioCodec::Other(*b"atrc", 0),
+        "A_REAL/RALF" => AudioCodec::Other(*b"LSD:", 0),
         s if s.starts_with("A_REAL/") => AudioCodec::Other(*b"cook", 0),
         _ => AudioCodec::Other(*b"????", 0),
     }
@@ -1113,6 +1125,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
             t.codec_delay_ns / 1000
         };
         AudioTrack {
+            extra: crate::avi::wave_extra(&codec, &t.private),
             codec,
             channels: t.channels,
             sample_rate: if opus { 48_000 } else { t.rate.round() as u32 },
@@ -1126,7 +1139,6 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
                 length_us: None,
             },
             layout: layout(&t.coding),
-            extra: Default::default(),
         }
     });
     // Encrypted or LZO-compressed frames can't be read: said by name.

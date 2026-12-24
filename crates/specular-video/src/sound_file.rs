@@ -46,6 +46,8 @@ pub enum Kind {
     Qoa,
     /// HTK speech files (`.htk`).
     Htk,
+    /// Dolby TrueHD and MLP (`.thd`, `.mlp`).
+    Mlp,
     /// MIDI songs (`.mid`, `.rmi`), played by `specular-synth`.
     Midi,
     /// SoundFont 2, DLS and XI instruments: their samples played.
@@ -77,6 +79,7 @@ impl Kind {
             Kind::Qcp => *b"QLCM",
             Kind::Qoa => *b"qoaf",
             Kind::Htk => *b"HTK ",
+            Kind::Mlp => *b"mlpa",
             Kind::Midi => *b"MThd",
             Kind::Bank => *b"bank",
         }
@@ -241,6 +244,9 @@ pub fn sniff(d: &[u8]) -> Option<Kind> {
     if s.len() >= 6 && (s.starts_with(b"MAC ") || s.starts_with(b"MACF")) {
         return Some(Kind::Ape);
     }
+    if crate::mlp_file::sniff(d) {
+        return Some(Kind::Mlp);
+    }
     if dts_sync(s) && specular_dts::probe(&s[..s.len().min(64)]).is_some() {
         return Some(Kind::Dts);
     }
@@ -287,6 +293,7 @@ pub fn parse(d: &[u8], samples: bool) -> Result<Movie> {
         Kind::Qcp => crate::speech_files::qcp(d)?,
         Kind::Qoa => crate::qoa_sound::qoa(d)?,
         Kind::Htk => crate::speech_files::htk(d)?,
+        Kind::Mlp => crate::mlp_file::track(d)?,
         Kind::Midi => crate::synth_sound::midi_track(d)?,
         Kind::Bank => crate::synth_sound::bank_track(d)?,
     };

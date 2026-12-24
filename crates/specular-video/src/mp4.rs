@@ -205,6 +205,8 @@ impl Codec {
                 b"mp4v" | b"xvid" | b"XVID" | b"DIVX" | b"divx" | b"FMP4" => "MPEG-4 Part 2".into(),
                 b"s263" | b"h263" | b"H263" => "H.263".into(),
                 b"MP43" => "Microsoft MPEG-4 (DivX 3)".into(),
+                b"MP42" => "Microsoft MPEG-4 v2".into(),
+                b"MPG4" => "Microsoft MPEG-4 v1".into(),
                 b"dvc " => "DV".into(),
                 b"vp08" => "VP8".into(),
                 b"vp09" => "VP9".into(),
@@ -213,9 +215,14 @@ impl Codec {
                 b"mp2v" | b"xdvc" | b"xd5c" => "MPEG-2".into(),
                 b"mp1v" => "MPEG-1".into(),
                 b"theo" => "Theora".into(),
-                b"RV40" => "RealVideo".into(),
+                b"RV10" | b"RV13" => "RealVideo 1".into(),
+                b"RV20" | b"RVTR" => "RealVideo G2".into(),
+                b"RV30" => "RealVideo 8".into(),
+                b"RV40" => "RealVideo 9/10".into(),
+                b"RV60" => "RealVideo HD".into(),
                 b"VP6F" | b"VP6A" | b"VP60" | b"VP61" | b"VP62" => "VP6".into(),
-                b"WMV2" => "Windows Media Video 7/8".into(),
+                b"WMV1" => "Windows Media Video 7".into(),
+                b"WMV2" => "Windows Media Video 8".into(),
                 b"raw " => "uncompressed".into(),
                 b"encr" => "encrypted".into(),
                 b"cmpr" => "compressed Matroska".into(),
@@ -409,7 +416,12 @@ impl AudioCodec {
                 (b"mlp ", _) => "MLP".into(),
                 (b".mp2", _) => "MP2".into(),
                 (b"DVDL", b) => format!("{b}-bit DVD LPCM"),
-                (b"cook", _) => "RealAudio".into(),
+                (b"cook", _) => "RealAudio G2 (Cook)".into(),
+                (b"lpcJ", _) => "RealAudio 14.4".into(),
+                (b"28_8", _) => "RealAudio 28.8".into(),
+                (b"sipr", _) => "RealAudio Voice (Sipro)".into(),
+                (b"atrc", _) => "RealAudio 8 (ATRAC3)".into(),
+                (b"LSD:", _) => "RealAudio Lossless".into(),
                 (b"encr", _) => "encrypted".into(),
                 (b"cmpr", _) => "compressed Matroska".into(),
                 (b"cLZO", _) => "LZO-compressed Matroska".into(),
@@ -616,6 +628,8 @@ pub enum Layout {
     Wtv(crate::wtv::WtvLayout),
     /// A PlayStation movie frame over its CD-ROM sectors (see [`crate::psxstr`]).
     Str(crate::psxstr::StrLayout),
+    /// As the app's own container reader says (see [`crate::foreign::Gather`]).
+    Foreign(crate::foreign::Gathered),
 }
 
 impl Layout {
@@ -635,6 +649,7 @@ impl Layout {
             Layout::Mkv(m) => m.read(sample_bytes(data, s)?),
             Layout::Wtv(w) => w.read(data, s),
             Layout::Str(l) => l.read(data, s).map(Cow::Owned),
+            Layout::Foreign(g) => g.0.read(data, s),
         }
     }
 }
@@ -1235,6 +1250,7 @@ fn sample_entry(stsd: &[u8], v: &mut VideoTrack) -> Result<()> {
         .body
         .get(78 + crate::rawvid::qt_inline_table_len(entry.body)..)
         .unwrap_or_default();
+    let mut avid_full = false;
     for b in boxes(children) {
         let Ok(b) = b else { break };
         if &b.kind == cfg && v.config.is_empty() {
@@ -1260,7 +1276,20 @@ fn sample_entry(stsd: &[u8], v: &mut VideoTrack) -> Result<()> {
             v.interlaced = b.body[0] == 2;
             // Detail 6 and 14: the bottom field first (separated or interleaved).
             v.bottom_first = v.interlaced && matches!(b.body.get(1), Some(6 | 14));
+        } else if &b.kind == b"ACLR" && b.body.get(8..12) == Some(&[0, 0, 0, 2]) {
+            // Avid's colour range: 2 is the full one (kept apart from `colr`).
+            avid_full = true;
         }
+    }
+    if avid_full {
+        // 2: unspecified.
+        let c = v.colour.get_or_insert(Colour {
+            primaries: 2,
+            transfer: 2,
+            matrix: 2,
+            full_range: true,
+        });
+        c.full_range = true;
     }
     if codec == Codec::H264 && v.config.is_empty() && entry.kind.starts_with(b"ai") {
         v.codec = Some(Codec::Other(*b"AVCI"));
@@ -1328,6 +1357,13 @@ pub(crate) fn audio_entry(stsd: &[u8]) -> Result<Option<AudioTrack>> {
     let mut channels = r.u16(16)?;
     let mut bits = r.u16(18)?;
     let mut rate = r.u32(24)? >> 16;
+    if &entry.kind == b"mlpa" {
+        // Dolby's entry has the whole 32 bits as the rate.
+        let whole = r.u32(24)?;
+        if (1000..=768_000).contains(&whole) {
+            rate = whole;
+        }
+    }
     // Version 2's LPCM format flags (Core Audio): bit 0 float, bit 1 big-endian.
     let mut lpcm_flags = None;
     let children_at = match version {

@@ -11,7 +11,9 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session};
+use crate::{
+    DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel, Rect, Result, Session,
+};
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
 
 /// Largest file of an indirect DjVu document read beside the index.
@@ -354,6 +356,10 @@ trait VectorDoc: Send + Sync {
         0
     }
     fn describe(&self, page: usize) -> String;
+    /// The page's own name.
+    fn name(&self, _page: usize) -> Option<String> {
+        None
+    }
     fn xmp(&self) -> Option<Vec<u8>>;
 }
 
@@ -541,6 +547,9 @@ impl VectorDoc for DrawDoc {
     fn describe(&self, page: usize) -> String {
         (self.describe)(page)
     }
+    fn name(&self, page: usize) -> Option<String> {
+        self.pages.get(page).map(|p| p.name.clone())
+    }
     fn xmp(&self) -> Option<Vec<u8>> {
         self.xmp.clone()
     }
@@ -725,6 +734,31 @@ impl Session for VectorSession {
             &|| cancel.is_cancelled(),
         )?;
         Ok(rgba_raster(data, x, y, w, h, scale))
+    }
+    fn decode_zoomed(
+        &self,
+        zoom: f64,
+        region: Rect,
+        cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        let Rect { x, y, w, h } = region;
+        let (pw, ph) = self.points;
+        let sx = f64::from(self.info.width) * zoom / pw;
+        let sy = f64::from(self.info.height) * zoom / ph;
+        let page = self.page as usize;
+        let stop = || cancel.is_cancelled();
+        let data = self.shared.doc.draw(page, sx, sy, x, y, w, h, &stop);
+        Some(data.map(|d| rgba_raster(d, x, y, w, h, 1)))
+    }
+    fn page_points(&self) -> Option<(f32, f32)> {
+        Some((self.points.0 as f32, self.points.1 as f32))
+    }
+    fn page_label(&self) -> Option<PageLabel> {
+        let name = self.shared.doc.name(self.page as usize)?;
+        (!name.trim().is_empty()).then(|| PageLabel::Sheet {
+            name: name.as_str().into(),
+            model: false,
+        })
     }
     fn decode_memory(&self, req: &DecodeRequest) -> u64 {
         // The output plus the rasteriser's strips, layers and decoded images.

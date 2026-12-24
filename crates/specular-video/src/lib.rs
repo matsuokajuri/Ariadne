@@ -54,6 +54,7 @@ pub mod es;
 pub mod extras;
 pub mod ffv1;
 pub mod flv;
+pub mod foreign;
 mod hevc_fields;
 pub mod ivf;
 pub mod jp2v;
@@ -64,6 +65,7 @@ pub mod loudness;
 pub mod lyrics;
 pub mod mjpeg;
 pub mod mkv;
+mod mlp_file;
 pub mod motion;
 pub mod mp4;
 pub mod mp4write;
@@ -120,7 +122,9 @@ pub fn parse_movie(data: &[u8], samples: bool) -> mp4::Result<mp4::Movie> {
 /// [`parse_movie`] taking the sound track `audio` (an id from [`extras::read`]) of a movie
 /// with several, where the container allows the choice (Matroska, MP4/MOV).
 pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::Result<mp4::Movie> {
-    let mut movie = if mkv::sniff(data) {
+    let mut movie = if let Some(m) = foreign::movie(data, samples) {
+        m
+    } else if mkv::sniff(data) {
         mkv::parse_with(data, samples, audio)
     } else if ts::sniff(data) {
         ts::parse_with(data, samples, audio)
@@ -157,6 +161,7 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
     } else {
         mp4::parse_with(data, samples, audio.and_then(|a| u32::try_from(a).ok()))
     }?;
+    foreign::complete(data, &mut movie);
     if let Some(v) = movie.video.as_mut()
         && matches!(v.codec, Some(mp4::Codec::Mpeg2 | mp4::Codec::Mpeg1))
     {

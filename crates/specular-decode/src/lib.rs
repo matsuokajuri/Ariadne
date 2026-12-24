@@ -171,6 +171,27 @@ pub use icns_dec::{icns_page_labels, open_icns_page};
 pub use landxml_dec::{MODEL_PAGE as LANDXML_MODEL_PAGE, station_label};
 pub use medvol_dec::{VolumeFacts, is_research_volume_name, medvol, research_frame};
 pub use mesh_dec::format_of as mesh_format;
+
+/// A session showing a mesh read elsewhere (an app's own CAD reader).
+pub fn mesh_session(
+    source: Arc<Source>,
+    format: Format,
+    mesh: specular_mesh::Mesh,
+    header: Option<HeaderFacts>,
+) -> Arc<dyn Session> {
+    mesh_dec::session_with_header(source, format, mesh, header)
+}
+
+/// A session showing a drawing read elsewhere (an app's own DWG reader).
+/// `parse_ms` is how long that took, for the facts panel.
+pub fn drawing_session(
+    source: Arc<Source>,
+    scene: specular_vector::VectorScene,
+    format: Format,
+    parse_ms: f64,
+) -> Result<Arc<dyn Session>> {
+    dxf_dec::session(source, scene, format, parse_ms)
+}
 pub use meta_locate::{Embedded, embedded_metadata};
 pub use occt_dec::{OcctConfig, occt_bridge, set_occt};
 pub use omero_dec::{OMERO_MAGIC, OmeroChannel, OmeroFacts, OmeroOpener, set_omero_opener};
@@ -1006,6 +1027,10 @@ pub enum Format {
     Ircam,
     /// TTA, True Audio (`.tta`).
     Tta,
+    /// Dolby TrueHD and MLP (`.thd`, `.mlp`).
+    TrueHd,
+    /// RealMedia (`.rm`, `.rmvb`, `.ra`), read by the app's own container reader.
+    RealMedia,
     /// Shorten (`.shn`).
     Shorten,
     /// DSD: Sony DSF (`.dsf`).
@@ -1689,6 +1714,8 @@ impl Format {
             Format::Sphere => "NIST SPHERE",
             Format::Ircam => "IRCAM",
             Format::Tta => "TTA",
+            Format::TrueHd => "Dolby TrueHD",
+            Format::RealMedia => "RealMedia",
             Format::Shorten => "Shorten",
             Format::Dsf => "DSF",
             Format::Dff => "DSDIFF",
@@ -2203,6 +2230,17 @@ pub trait Session: Send + Sync {
     }
     /// Decode a scale and optional region.
     fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster>;
+    /// The part `region` of a vector page drawn at `zoom` times its stored size (`region` in
+    /// pixels at that zoom), for a view closer than the stored pixels go; `None` for pictures
+    /// that only have their pixels.
+    fn decode_zoomed(
+        &self,
+        _zoom: f64,
+        _region: Rect,
+        _cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        None
+    }
     /// Prepare fast region decoding (JPEG: build the row index). Idempotent.
     fn prepare_regions(&self, _cancel: &CancelToken) -> Result<()> {
         Ok(())
@@ -3066,6 +3104,7 @@ impl Default for Registry {
                 Box::new(video_dec::VideoDecoder(Format::Asf)),
                 // WTV: the file system's GUID at 0.
                 Box::new(video_dec::VideoDecoder(Format::Wtv)),
+                Box::new(video_dec::VideoDecoder(Format::RealMedia)),
                 Box::new(video_dec::VideoDecoder(Format::Dv)),
                 // YUV4MPEG2 by its "YUV4MPEG2 " line; CD+G by its packets.
                 Box::new(video_dec::VideoDecoder(Format::Y4m)),
@@ -3107,6 +3146,7 @@ impl Default for Registry {
                 Box::new(video_dec::SoundFileDecoder(Format::Sphere)),
                 Box::new(video_dec::SoundFileDecoder(Format::Ircam)),
                 Box::new(video_dec::SoundFileDecoder(Format::Tta)),
+                Box::new(video_dec::SoundFileDecoder(Format::TrueHd)),
                 Box::new(video_dec::SoundFileDecoder(Format::Shorten)),
                 Box::new(video_dec::SoundFileDecoder(Format::Dsf)),
                 Box::new(video_dec::SoundFileDecoder(Format::Dff)),

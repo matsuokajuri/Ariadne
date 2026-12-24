@@ -178,6 +178,10 @@ fn apply_para(a: &mut ParaStyle, p: &Props) {
     }
 }
 
+/// LibreOffice repeats a path here when it needs a command ODF lacks (`G`); the standard
+/// attribute then holds only the corners.
+const LIBREOFFICE_DRAW: &str = "http://openoffice.org/2010/draw";
+
 fn attr<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
     specular_drawpage::xml::attr(n, name)
 }
@@ -655,7 +659,10 @@ impl<'a> Ctx<'a> {
             };
         }
         to_box = mirror * to_box;
-        let parts: Vec<(BezPath, bool, bool)> = match attr(geo, "enhanced-path") {
+        let parts: Vec<(BezPath, bool, bool)> = match geo
+            .attribute((LIBREOFFICE_DRAW, "enhanced-path"))
+            .or_else(|| attr(geo, "enhanced-path"))
+        {
             Some(ep) => geometry::build(ep, &mut ev, to_box)
                 .into_iter()
                 .map(|part| (part.path, part.fill, part.stroke))

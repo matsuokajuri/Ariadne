@@ -18,7 +18,7 @@ pub struct Info {
 
 impl Info {
     pub(crate) fn from_metadata(m: &Metadata) -> Self {
-        let get = |v: &Option<Vec<u8>>| v.as_deref().and_then(decode_text_string);
+        let get = |v: &Option<Box<[u8]>>| v.as_deref().and_then(decode_text_string);
         Self {
             title: get(&m.title),
             author: get(&m.author),

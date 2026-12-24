@@ -22,9 +22,11 @@ use crate::memory::{self, Left, Memory};
 use crate::pixels;
 use crate::playing::Playing;
 use crate::roll::{self, Look, Quad, Roll};
+use crate::scene::{Paint, Way};
+use crate::sharp::{self, Ask, Got, Part};
 use crate::subs::{self, Screen, Subs};
 use crate::tracks::{self, Named};
-use crate::view::{Space, View};
+use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
 use crate::{AppWindow, Choice, KeyName, Lyric, Track};
 
@@ -51,6 +53,16 @@ enum Reply {
     Extras(u64, Box<Extras>),
     /// 选中的字幕读好了。
     Cues(u64, String, Result<Cues, String>),
+    /// 放大后重画好了。
+    Sharp(u64, Got),
+}
+
+/// “看法”菜单里能选的。
+#[derive(Clone, Copy)]
+enum Pick {
+    Way(Way),
+    Layer(usize),
+    AllLayers,
 }
 
 /// 正按着卷帘拖。
@@ -73,6 +85,26 @@ pub struct App {
     files: Vec<PathBuf>,
     at: usize,
     item: Option<Loaded>,
+    /// “看法”菜单的每一行，分隔线是 `None`。
+    ways: Vec<Option<Pick>>,
+    /// 画面上叠着的清楚的那一块。
+    detail: Option<Part>,
+    /// 正在画哪一块，编号和取消。
+    asked: Option<Part>,
+    sharp_seq: u64,
+    sharp_cancel: CancelToken,
+    /// 开关过图层，整张图还没重画。
+    stale: bool,
+    /// 照片这样的画面，放大了也没有更多细节。
+    plain: bool,
+    /// 目录每一条在第几页。
+    chapters: Vec<u32>,
+    /// 正在解上一页时又要去的那页，解完就去。
+    /// `files` 是播放列表里的，不是文件夹里的；全部接着放。
+    queue: bool,
+    want: Option<u32>,
+    /// 正在去的那一页。
+    going: Option<u32>,
     /// 翻回上一页时停在页尾。
     land_at_end: bool,
     level: Option<usize>,
@@ -113,6 +145,8 @@ pub struct App {
     toast_timer: Timer,
     idle_timer: Timer,
     slow_timer: Timer,
+    scene_timer: Timer,
+    sharp_timer: Timer,
 }
 
 impl App {
@@ -130,6 +164,17 @@ impl App {
                 files: Vec::new(),
                 at: 0,
                 item: None,
+                ways: Vec::new(),
+                detail: None,
+                asked: None,
+                sharp_seq: 0,
+                sharp_cancel: CancelToken::new(),
+                stale: false,
+                plain: false,
+                chapters: Vec::new(),
+                queue: false,
+                want: None,
+                going: None,
                 land_at_end: false,
                 level: None,
                 playing: None,
@@ -162,6 +207,8 @@ impl App {
                 toast_timer: Timer::default(),
                 idle_timer: Timer::default(),
                 slow_timer: Timer::default(),
+                scene_timer: Timer::default(),
+                sharp_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
@@ -225,16 +272,80 @@ impl App {
             }
             return;
         }
+        if specular_playlist::Kind::of_path(&path).is_some() {
+            return self.open_list(&path);
+        }
         let (v, at) = files::siblings(&path);
+        self.queue = false;
         self.files = v;
         self.tracks.clear();
         self.at = at;
         self.load(false);
     }
 
+    /// 播放列表：里面的文件按它的顺序放。不联网，所以网络地址跳过。
+    fn open_list(&mut self, path: &Path) {
+        let refuse = |a: &mut App, why: &str| {
+            a.stop_playing();
+            a.files = vec![path.to_path_buf()];
+            a.at = 0;
+            a.ui().set_name(files::name(path).into());
+            a.ui().set_place("1 / 1".into());
+            a.ui().set_has_files(false);
+            a.clear_picture(why);
+        };
+        let read = || {
+            let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
+            let kind = specular_playlist::Kind::of_path(path)?;
+            specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()
+        };
+        let Some(list) = read() else {
+            return refuse(self, "这个播放列表读不出来");
+        };
+        let all = list.entries.len();
+        let known: Vec<PathBuf> = list
+            .entries
+            .iter()
+            .filter_map(|e| e.location.path().map(Path::to_path_buf))
+            .collect();
+        let online = all - known.len();
+        let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
+        let lost = known.len() - found.len();
+        if found.is_empty() {
+            return refuse(
+                self,
+                match (all, online) {
+                    (0, _) => "这个播放列表是空的",
+                    (_, 0) => "列表里的文件都不在原来的位置了",
+                    _ => "列表里是网络地址，Ariadne 只放本地文件",
+                },
+            );
+        }
+        self.queue = true;
+        self.files = found;
+        self.tracks.clear();
+        self.at = 0;
+        self.load(false);
+        let mut skipped = Vec::new();
+        if lost > 0 {
+            skipped.push(format!("{lost} 个找不到的文件"));
+        }
+        if online > 0 {
+            skipped.push(format!("{online} 个网络地址"));
+        }
+        if !skipped.is_empty() {
+            self.toast(&format!("跳过了 {}", skipped.join("、")));
+            self.hide_toast(Duration::from_secs(4));
+        }
+    }
+
     fn step_file(&mut self, forward: bool) {
         if self.files.len() < 2 {
-            return self.toast("这个文件夹里没有别的文件了");
+            return self.toast(if self.queue {
+                "播放列表里只有这一个文件"
+            } else {
+                "这个文件夹里没有别的文件了"
+            });
         }
         let last = self.files.len() - 1;
         self.at = match (forward, self.at) {
@@ -259,7 +370,11 @@ impl App {
 
     /// 接着放列表里的下一首；已经是最后一首就停在这里。
     fn next_track(&mut self) -> bool {
-        let next = self.tracks.iter().copied().find(|&i| i > self.at);
+        let next = if self.queue {
+            Some(self.at + 1).filter(|&i| i < self.files.len())
+        } else {
+            self.tracks.iter().copied().find(|&i| i > self.at)
+        };
         if let Some(at) = next {
             self.at = at;
             self.load(true);
@@ -274,6 +389,8 @@ impl App {
             return;
         };
         self.stop_playing();
+        self.want = None;
+        self.going = None;
         // 上一个文件的提示不带到这一个。
         self.hide_toast(Duration::ZERO);
         self.start(Job::Open(path.clone()));
@@ -306,6 +423,7 @@ impl App {
 
     fn clear_picture(&mut self, message: &str) {
         self.item = None;
+        self.drop_detail();
         self.level = None;
         let ui = self.ui();
         ui.set_has_picture(false);
@@ -316,6 +434,8 @@ impl App {
         ui.set_note(slint::SharedString::default());
         ui.set_can_play(false);
         ui.set_playing(false);
+        ui.set_long_doc(false);
+        ui.set_ways(ModelRc::default());
         // 歌放不了时列表还在，点别的就能离开。
         let song = self.files.get(self.at).is_some_and(|p| files::is_sound(p));
         self.show_list(song);
@@ -342,7 +462,13 @@ impl App {
         while let Ok(r) = self.rx.try_recv() {
             match r {
                 Reply::Opened(seq, _) if seq != self.seq => {}
-                Reply::Opened(_, Ok(l)) => self.opened(*l),
+                Reply::Opened(_, Ok(l)) => {
+                    self.opened(*l);
+                    self.going = None;
+                    if let Some(n) = self.want.take() {
+                        self.go_page(n);
+                    }
+                }
                 Reply::Opened(_, Err(why)) => {
                     self.loading = false;
                     if !(self.auto && self.next_track()) {
@@ -361,6 +487,8 @@ impl App {
                     }
                 }
                 Reply::Cues(_, key, r) => self.sub_ready(key, r),
+                Reply::Sharp(seq, _) if seq != self.sharp_seq => {}
+                Reply::Sharp(_, got) => self.sharpened(got),
                 Reply::Names(seq, _) if seq != self.list_seq => {}
                 Reply::Names(_, names) => {
                     for (i, n) in names {
@@ -373,11 +501,11 @@ impl App {
         }
     }
 
-    fn opened(&mut self, l: Loaded) {
+    fn opened(&mut self, mut l: Loaded) {
         self.loading = false;
-        let turned = l.kind == Kind::Pages && l.page > 0
-            || self.land_at_end
-            || self.kind() == Kind::Pages && l.doc.is_some() && self.same_doc(&l);
+        self.slow_timer.stop();
+        self.join_series(&l);
+        let turned = self.land_at_end || self.same_doc(&l);
         let movie = l.kind == Kind::Timeline;
         let page = match &l.song {
             None => 0,
@@ -396,11 +524,11 @@ impl App {
             Kind::Image => 1,
             Kind::Pages => 2,
             Kind::Timeline => 3,
+            Kind::Solid => 4,
         });
         if !l.note.is_empty() {
             ui.set_note(l.note.as_str().into());
         }
-        ui.set_pages(format!("{} / {}", l.page + 1, l.pages).into());
         ui.set_can_play(animated);
         ui.set_playing(false);
         ui.set_progress(0.0);
@@ -417,7 +545,34 @@ impl App {
             ui.set_cover(Image::default());
             ui.set_haze(s.haze.clone().map(Image::from_rgba8).unwrap_or_default());
         }
+        if turned
+            && let (Some(new), Some(old)) = (
+                &mut l.scene,
+                self.item.as_ref().and_then(|i| i.scene.as_ref()),
+            )
+        {
+            new.like(old);
+        }
+        if !turned || l.doc.is_none() {
+            self.show_contents(l.contents.as_deref().unwrap_or_default());
+        }
+        if turned
+            && let (Some(new), Some(old)) = (
+                &mut l.sheet,
+                self.item.as_ref().and_then(|i| i.sheet.as_ref()),
+            )
+        {
+            new.like(old);
+            self.stale = true;
+        } else {
+            self.stale = false;
+        }
+        ui.set_flat(l.sheet.is_some());
+        self.drop_detail();
+        self.plain = movie;
         self.item = Some(l);
+        self.show_page();
+        self.show_ways();
         self.show_lyrics();
         self.show_list(page > 0);
         if turned {
@@ -438,7 +593,7 @@ impl App {
             };
             match Playing::new(&session, movie, left.voice, self.waker()) {
                 Ok(p) => self.playing = p,
-                Err(e) => self.toast(&format!("放不了：{e}")),
+                Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
             }
             if movie {
                 self.resume(video, left);
@@ -451,6 +606,155 @@ impl App {
         }
         self.layout();
         self.tick();
+    }
+
+    /// 一层一个文件的扫描已经合成一套，换文件时就不再一层层停。
+    fn join_series(&mut self, l: &Loaded) {
+        let Some(own) = self.files.get(self.at).cloned() else {
+            return;
+        };
+        let members: std::collections::HashSet<_> =
+            ariadne_read::members(&*l.session).into_iter().collect();
+        if !members.contains(&own) || self.files.len() < 2 {
+            return;
+        }
+        self.files.retain(|p| *p == own || !members.contains(p));
+        self.at = self.files.iter().position(|p| *p == own).unwrap_or(0);
+        let ui = self.ui();
+        ui.set_place(format!("{} / {}", self.at + 1, self.files.len()).into());
+        ui.set_has_files(self.files.len() > 1);
+    }
+
+    fn show_contents(&mut self, c: &[specular_decode::ContentsEntry]) {
+        // 没有落点的条目（只是分组）去它下面第一条的那页。
+        let mut next = 0;
+        let mut pages: Vec<u32> = c
+            .iter()
+            .rev()
+            .map(|e| {
+                next = e.page.unwrap_or(next);
+                next
+            })
+            .collect();
+        pages.reverse();
+        self.chapters = pages;
+        self.ui()
+            .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| Choice {
+                text: ("　".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
+                note: format!("{}", p + 1).into(),
+                on: false,
+                ..Choice::default()
+            })));
+    }
+
+    /// 页码、页名、目录里正看的那一条、进度。
+    fn show_page(&self) {
+        let Some(l) = &self.item else { return };
+        let ui = self.ui();
+        let paged = matches!(l.kind, Kind::Pages | Kind::Solid);
+        ui.set_pages(format!("{} / {}", l.page + 1, l.pages).into());
+        // 三四页的用不着进度条。
+        ui.set_many(l.pages > 1);
+        ui.set_long_doc(paged && l.pages > 4);
+        let at = self.chapters.iter().rposition(|&p| p <= l.page);
+        let chapter = at.and_then(|i| ui.get_chapters().row_data(i));
+        ui.set_page_name(match chapter.filter(|_| l.label.is_empty()) {
+            Some(c) => c.text.trim().into(),
+            None => l.label.as_str().into(),
+        });
+        if paged {
+            ui.set_chapter_at(at.map_or(-1, |i| i as i32));
+            ui.set_progress(l.page as f32 / (l.pages.max(2) - 1) as f32);
+        }
+    }
+
+    fn show_ways(&mut self) {
+        let line = || (None, Choice::default());
+        let mut rows: Vec<(Option<Pick>, Choice)> = Vec::new();
+        if let Some(s) = self.item.as_ref().and_then(|i| i.scene.as_ref()) {
+            rows.extend(s.ways().into_iter().map(|w| match w {
+                Some((way, name, on)) => (
+                    Some(Pick::Way(way)),
+                    Choice {
+                        text: name.into(),
+                        on,
+                        ..Choice::default()
+                    },
+                ),
+                None => line(),
+            }));
+        } else if let Some(s) = self.item.as_ref().and_then(|i| i.sheet.as_ref()) {
+            let layers = s.layers();
+            // 只有一层就没什么可选的。
+            if layers.len() > 1 {
+                rows.push((
+                    Some(Pick::AllLayers),
+                    Choice {
+                        text: "全部图层".into(),
+                        on: layers.iter().all(|l| l.shown),
+                        ..Choice::default()
+                    },
+                ));
+                rows.push(line());
+                rows.extend(layers.into_iter().map(|l| {
+                    let [r, g, b] = l.color;
+                    (
+                        Some(Pick::Layer(l.index)),
+                        Choice {
+                            text: l.name.into(),
+                            on: l.shown,
+                            swatch: slint::Color::from_rgb_u8(r, g, b),
+                            ..Choice::default()
+                        },
+                    )
+                }));
+            }
+        }
+        let (ways, rows): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+        let ui = self.ui();
+        ui.set_way_lines(ways.iter().filter(|w| w.is_none()).count() as i32);
+        // 原地改勾选，长列表滚到哪儿就停在哪儿。
+        let old = ui.get_ways();
+        if old.row_count() == rows.len() && !rows.is_empty() {
+            for (i, r) in rows.into_iter().enumerate() {
+                if old.row_data(i).as_ref() != Some(&r) {
+                    old.set_row_data(i, r);
+                }
+            }
+        } else {
+            ui.set_ways(choices(rows.into_iter()));
+        }
+        self.ways = ways;
+    }
+
+    pub fn pick_way(&mut self, row: i32) {
+        let way = usize::try_from(row)
+            .ok()
+            .and_then(|i| self.ways.get(i).copied().flatten());
+        let (Some(way), Some(item)) = (way, &mut self.item) else {
+            return;
+        };
+        match (way, &mut item.scene, &mut item.sheet) {
+            (Pick::Way(w), Some(s), _) => s.pick(w),
+            (Pick::Layer(i), _, Some(s)) => s.toggle(i),
+            (Pick::AllLayers, _, Some(s)) => s.toggle_all(),
+            _ => return,
+        }
+        if item.sheet.is_some() {
+            self.stale = true;
+            self.sharpen();
+        }
+        self.show_ways();
+        self.layout();
+    }
+
+    pub fn pick_chapter(&mut self, row: i32) {
+        let page = usize::try_from(row)
+            .ok()
+            .and_then(|i| self.chapters.get(i).copied());
+        if let Some(n) = page {
+            self.go_page(n);
+        }
     }
 
     /// 正要放的文件上次的情况。
@@ -528,6 +832,10 @@ impl App {
     pub fn quit(&mut self) {
         self.remember();
         self.memory.save();
+        // 接下来可能还要等一会儿临时文件，窗口都关了，声音不能还响着。
+        if let Some(p) = &self.playing {
+            p.set_volume(0.0, true);
+        }
     }
 
     fn same_doc(&self, l: &Loaded) -> bool {
@@ -544,7 +852,7 @@ impl App {
             return;
         }
         self.tracks = (0..self.files.len())
-            .filter(|&i| i == self.at || files::is_sound(&self.files[i]))
+            .filter(|&i| self.queue || i == self.at || files::is_sound(&self.files[i]))
             .collect();
         let at = self.tracks.iter().position(|&i| i == self.at).unwrap_or(0);
         let listed: Vec<_> = self.tracks.iter().map(|&i| self.files[i].clone()).collect();
@@ -593,17 +901,31 @@ impl App {
             let k = if i.paper { 1.0 } else { 1.0 / sf };
             ((i.size.0 * k, i.size.1 * k), i.grow)
         });
+        let deep = self.item.as_ref().is_some_and(|i| i.sheet.is_some());
         Space {
             content: size,
             win: (ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)),
             grow,
+            max: if deep { MAX_DEEP } else { MAX_ZOOM },
         }
     }
 
     /// 按当前缩放摆好画面，并换上清晰度合适的一级。
     pub fn layout(&mut self) {
-        let Some(item) = &self.item else { return };
         let ui = self.ui();
+        let (w, h) = self.space().win;
+        if let Some(scene) = self.scene() {
+            // 三维画面铺满整个区域，由 `paint` 按镜头画。
+            scene.refit((w, h));
+            ui.set_pic_x(0.0);
+            ui.set_pic_y(0.0);
+            ui.set_pic_w(w);
+            ui.set_pic_h(h);
+            ui.set_zoom(format!("{:.0}%", scene.zoom() * 100.0).into());
+            ui.window().request_redraw();
+            return;
+        }
+        let Some(item) = &self.item else { return };
         if let Some(song) = &item.song {
             if let Some(roll) = &song.roll {
                 let names = roll.names(look(&ui, self.roll_zoom));
@@ -636,7 +958,9 @@ impl App {
         ui.set_pic_y(r.y);
         ui.set_pic_w(r.w);
         ui.set_pic_h(r.h);
-        ui.set_zoom(format!("{:.0}%", self.view.zoom(s) * 100.0).into());
+        ui.set_zoom(format!("{:.0}%", self.percent(s)).into());
+        self.watch_detail();
+        let Some(item) = &self.item else { return };
         // 动图由播放器给画面。
         if item.levels.is_empty() || item.kind != Kind::Timeline && self.playing.is_some() {
             return;
@@ -652,6 +976,118 @@ impl App {
             ui.set_picture(Image::from_rgba8(item.levels[level].clone()));
             ui.set_has_picture(true);
         }
+    }
+
+    /// 界面换了深浅，图纸的底色也换。
+    pub fn themed(&mut self) {
+        sharp::set_dark(self.ui().get_dark_ui());
+        if self.item.as_ref().is_some_and(|i| i.sheet.is_some()) {
+            self.stale = true;
+            self.show_ways();
+            self.sharpen();
+        }
+    }
+
+    /// 此刻放大到百分之几。
+    fn percent(&self, s: Space) -> f32 {
+        let free = self.item.as_ref().is_some_and(|i| i.free);
+        self.view.zoom(s) / if free { s.fit() } else { 1.0 } * 100.0
+    }
+
+    /// 画面在窗口里的大小和位置，物理像素。
+    fn place(&self, spare: f64) -> Option<Part> {
+        let s = self.space();
+        let r = self.view.rect(s);
+        let unit = f64::from(self.ui().window().scale_factor().max(0.1));
+        let px = |v: f32| f64::from(v) * unit;
+        // 一张贴图放得下多少就多画多少。
+        let room = f64::from(pixels::MAX_SIDE) / px(s.win.0.max(s.win.1));
+        Part::seen(
+            (px(r.w), px(r.h)),
+            (px(r.x), px(r.y)),
+            (px(s.win.0), px(s.win.1)),
+            spare.min((room - 1.0) / 2.0).max(0.0),
+        )
+    }
+
+    /// 叠着的那一块跟着画面走；现有的像素不够清楚就去重画。
+    fn watch_detail(&mut self) {
+        let ui = self.ui();
+        let r = self.view.rect(self.space());
+        if let Some(p) = &self.detail {
+            let (kx, ky) = (f64::from(r.w) / p.full.0, f64::from(r.h) / p.full.1);
+            ui.set_detail_x(r.x + (f64::from(p.x) * kx) as f32);
+            ui.set_detail_y(r.y + (f64::from(p.y) * ky) as f32);
+            ui.set_detail_w((f64::from(p.w) * kx) as f32);
+            ui.set_detail_h((f64::from(p.h) * ky) as f32);
+        }
+        let Some(item) = &self.item else { return };
+        let Some(have) = item.levels.first().filter(|_| !self.plain) else {
+            return;
+        };
+        let need = f64::from(r.w * ui.window().scale_factor());
+        if item.sheet.is_none() && need <= f64::from(have.width()) * 1.05 {
+            return self.drop_detail();
+        }
+        let Some(seen) = self.place(0.0) else { return };
+        let done = |p: &Option<Part>| p.is_some_and(|p| p.covers(&seen));
+        if done(&self.detail) || done(&self.asked) {
+            return;
+        }
+        self.after(&self.sharp_timer, Duration::from_millis(40), App::sharpen);
+    }
+
+    fn drop_detail(&mut self) {
+        self.sharp_seq += 1;
+        self.sharp_cancel.cancel();
+        self.sharp_timer.stop();
+        self.asked = None;
+        if self.detail.take().is_some() {
+            let ui = self.ui();
+            ui.set_has_detail(false);
+            ui.set_detail(Image::default());
+        }
+    }
+
+    fn sharpen(&mut self) {
+        let part = self.place(0.25);
+        let Some(item) = &self.item else { return };
+        let ask = Ask {
+            session: Arc::clone(&item.session),
+            sheet: item.sheet.clone(),
+            part,
+            unit: f64::from(self.ui().window().scale_factor()),
+            whole: self.stale,
+        };
+        self.asked = part;
+        self.sharp_seq += 1;
+        self.sharp_cancel.cancel();
+        self.sharp_cancel = CancelToken::new();
+        let (tx, seq, wake) = (self.tx.clone(), self.sharp_seq, self.waker());
+        sharp::run(ask, self.sharp_cancel.clone(), move |got| {
+            let _ = tx.send(Reply::Sharp(seq, got));
+            wake();
+        });
+    }
+
+    fn sharpened(&mut self, got: Got) {
+        self.asked = None;
+        let Some(item) = &mut self.item else { return };
+        if let Some(w) = got.whole {
+            item.levels = w;
+            self.level = None;
+            self.stale = false;
+        }
+        match got.detail {
+            Some((part, pixels)) => {
+                let ui = self.ui();
+                ui.set_detail(Image::from_rgba8(pixels));
+                ui.set_has_detail(true);
+                self.detail = Some(part);
+            }
+            None => self.plain = item.sheet.is_none(),
+        }
+        self.layout();
     }
 
     fn show_frame(&mut self, f: &FrameRef) {
@@ -678,11 +1114,44 @@ impl App {
         ui.set_has_picture(true);
     }
 
+    /// 三维画面按镜头重画；还在读的边读边画。
+    fn paint_scene(&mut self) {
+        let ui = self.ui();
+        let unit = ui.window().scale_factor().max(0.1);
+        let side = |v: f32| (v * unit).round().clamp(1.0, pixels::MAX_SIDE as f32) as u32;
+        let size = (side(ui.get_area_w()), side(ui.get_area_h()));
+        let Some(scene) = self.item.as_mut().and_then(|i| i.scene.as_mut()) else {
+            return;
+        };
+        let more = match scene.paint(size, unit) {
+            Paint::Same => false,
+            Paint::Later => true,
+            Paint::New(t, more) => {
+                match Image::try_from(t) {
+                    Ok(i) => {
+                        ui.set_picture(i);
+                        ui.set_has_picture(true);
+                    }
+                    Err(e) => eprintln!("三维画面画不出来：{e}"),
+                }
+                more
+            }
+        };
+        if more {
+            self.after(&self.scene_timer, Duration::from_millis(15), |a| {
+                a.ui().window().request_redraw();
+            });
+        }
+    }
+
     /// 窗口就要刷新了：把卷帘画到此刻。在放的时候接着要下一次刷新，跟着屏幕的节奏滚。
     pub fn paint(&mut self) {
         // 正换文件时留着旧画面。
         if self.loading {
             return;
+        }
+        if self.item.as_ref().is_some_and(|i| i.scene.is_some()) {
+            return self.paint_scene();
         }
         let Some(roll) = self
             .item
@@ -797,7 +1266,25 @@ impl App {
         Some(d.mul_f64(f64::from(f).clamp(0.0, 1.0)))
     }
 
+    /// 进度条上的位置是第几页。
+    fn page_at(&self, f: f32) -> Option<u32> {
+        let l = self
+            .item
+            .as_ref()
+            .filter(|l| matches!(l.kind, Kind::Pages | Kind::Solid))?;
+        Some((f.clamp(0.0, 1.0) * (l.pages - 1) as f32).round() as u32)
+    }
+
     pub fn hover_time(&mut self, f: f32) {
+        if let Some(n) = self.page_at(f) {
+            let i = self.chapters.iter().rposition(|&p| p <= n);
+            let name = i.and_then(|i| self.ui().get_chapters().row_data(i));
+            let text = match name {
+                Some(c) => format!("{} · {}", n + 1, c.text.trim()),
+                None => format!("{}", n + 1),
+            };
+            return self.ui().set_time_hover(text.into());
+        }
         if let Some(p) = &mut self.playing {
             p.prepare_scrub();
         }
@@ -813,6 +1300,9 @@ impl App {
 
     pub fn scrub(&mut self, f: f32) {
         self.hover_time(f);
+        if let Some(n) = self.page_at(f) {
+            return self.go_page(n);
+        }
         if let (Some(t), Some(p)) = (self.at_fraction(f), &mut self.playing) {
             p.scrub(t);
             self.tick();
@@ -820,6 +1310,9 @@ impl App {
     }
 
     pub fn seek(&mut self, f: f32) {
+        if let Some(n) = self.page_at(f) {
+            return self.go_page(n);
+        }
         if let (Some(t), Some(p)) = (self.at_fraction(f), &mut self.playing) {
             p.seek(t);
             self.tick();
@@ -892,6 +1385,7 @@ impl App {
                 }
                 .into(),
                 on: *v == self.speed,
+                ..Choice::default()
             }
         })));
     }
@@ -951,6 +1445,7 @@ impl App {
             text: c.label.as_str().into(),
             note: c.note.as_str().into(),
             on: Some(&c.key) == s.chosen.as_ref(),
+            ..Choice::default()
         })));
         ui.set_subs_on(on && s.current().is_some());
         if let Some(job) = s.job().filter(|_| on) {
@@ -1054,6 +1549,7 @@ impl App {
                     text: v.label.as_str().into(),
                     note: v.note.as_str().into(),
                     on: Some(i) == at,
+                    ..Choice::default()
                 },
             )));
     }
@@ -1145,11 +1641,16 @@ impl App {
     }
 
     fn turn_page(&mut self, forward: bool) {
-        let Some((doc, page, pages)) = self
+        let Some((page, pages)) = self
             .item
             .as_ref()
-            .and_then(|i| Some((i.doc.clone()?, i.page, i.pages)))
+            .filter(|i| i.doc.is_some())
+            .map(|i| (self.going.unwrap_or(i.page), i.pages))
         else {
+            // 一个模型和一张图片一样没有“里面”，一步就是一个文件。
+            if self.kind() == Kind::Solid {
+                self.step_file(forward);
+            }
             return;
         };
         let next = match (forward, page) {
@@ -1158,10 +1659,33 @@ impl App {
             (true, p) => p + 1,
             (false, p) => p - 1,
         };
-        if self.loading {
+        self.go_page(next);
+    }
+
+    /// 拖进度时一路上要去很多页：解完一页再去最新要的那页，画面跟着手走。
+    fn go_page(&mut self, n: u32) {
+        let Some((doc, page)) = self
+            .item
+            .as_ref()
+            .and_then(|i| Some((i.doc.clone()?, i.page)))
+        else {
             return;
+        };
+        if self.loading {
+            self.want = Some(n);
+            self.going = Some(n);
+        } else if n != page {
+            self.start(Job::Page(doc, n));
+            self.going = Some(n);
         }
-        self.start(Job::Page(doc, next));
+    }
+
+    fn toggle_contents(&self) {
+        if self.chapters.is_empty() {
+            return self.toast("这个文件没有目录");
+        }
+        let ui = self.ui();
+        ui.set_menu(if ui.get_menu() == 4 { 0 } else { 4 });
     }
 
     fn set_full(&mut self, on: bool) {
@@ -1190,8 +1714,12 @@ impl App {
             return self.zoom_roll(self.roll_zoom * factor);
         }
         let s = self.space();
-        self.view
-            .zoom_by(factor, at.unwrap_or((s.win.0 / 2.0, s.win.1 / 2.0)), s);
+        let at = at.unwrap_or((s.win.0 / 2.0, s.win.1 / 2.0));
+        if let Some(scene) = self.scene() {
+            scene.zoom_by(factor, at, s.win);
+            return self.zoomed(s);
+        }
+        self.view.zoom_by(factor, at, s);
         self.zoomed(s);
     }
 
@@ -1207,11 +1735,17 @@ impl App {
 
     fn zoomed(&mut self, s: Space) {
         self.layout();
-        self.toast(&if self.view.is_fit() {
+        let fit = (self.view.is_fit(), self.percent(s));
+        let (fit, zoom) = self.scene().map_or(fit, |c| (c.is_fit(), c.zoom() * 100.0));
+        self.toast(&if fit {
             "适应窗口".to_owned()
         } else {
-            format!("{:.0}%", self.view.zoom(s) * 100.0)
+            format!("{zoom:.0}%")
         });
+    }
+
+    fn scene(&mut self) -> Option<&mut crate::scene::Scene> {
+        self.item.as_mut()?.scene.as_mut()
     }
 
     fn fit(&mut self, fit: bool) {
@@ -1222,7 +1756,18 @@ impl App {
             return self.zoom_roll(1.0);
         }
         let s = self.space();
-        if fit {
+        if let Some(scene) = self.scene() {
+            // 模型没有“原始大小”，1 就是回到刚打开的角度。
+            if fit {
+                scene.fit();
+            } else {
+                scene.reset();
+            }
+            self.zoomed(s);
+            return self.show_ways();
+        }
+        // 地图和芯片也没有原始大小。
+        if fit || self.item.as_ref().is_some_and(|i| i.free) {
             self.view.set_fit();
         } else {
             self.view.zoom_to(1.0, (s.win.0 / 2.0, s.win.1 / 2.0), s);
@@ -1236,6 +1781,11 @@ impl App {
             Act::PrevFile => self.step_file(false),
             Act::NextPage => self.turn_page(true),
             Act::PrevPage => self.turn_page(false),
+            Act::FirstPage => self.go_page(0),
+            Act::LastPage => {
+                let last = self.item.as_ref().map_or(0, |i| i.pages.saturating_sub(1));
+                self.go_page(last);
+            }
             Act::SeekForward => self.seek_by(true),
             Act::SeekBack => self.seek_by(false),
             Act::PlayPause => {
@@ -1248,6 +1798,7 @@ impl App {
             Act::Faster => self.step_speed(true),
             Act::Subtitles => self.toggle_subs(),
             Act::NextVoice => self.next_voice(),
+            Act::Contents => self.toggle_contents(),
             Act::VolumeUp => self.set_volume(self.volume + VOLUME_STEP),
             Act::VolumeDown => self.set_volume(self.volume - VOLUME_STEP),
             Act::Mute => {
@@ -1294,6 +1845,7 @@ impl App {
             }
             "zoom-in" => self.act(Act::ZoomIn),
             "zoom-out" => self.act(Act::ZoomOut),
+            "fit-toggle" if self.scene().is_some() => self.act(Act::ActualSize),
             "fit-toggle" => self.act(if self.view.is_fit() {
                 Act::ActualSize
             } else {
@@ -1332,11 +1884,20 @@ impl App {
         true
     }
 
-    pub fn drag(&mut self, dx: f32, dy: f32) {
+    /// `slide`：按着右键或 Shift 拖。能转的内容，左键是转，这样是挪。
+    pub fn drag(&mut self, dx: f32, dy: f32, slide: bool) {
         if self.song().is_some() {
             return self.drag_roll(dx);
         }
         let s = self.space();
+        if let Some(scene) = self.scene() {
+            if slide {
+                scene.slide(dx, dy, s.win);
+            } else {
+                scene.turn(dx, dy);
+            }
+            return self.layout();
+        }
         if self.item.is_some() && self.view.pan(dx, dy, s) {
             self.layout();
         }
@@ -1364,6 +1925,10 @@ impl App {
     }
 
     pub fn release(&mut self) {
+        if self.scene().is_some() {
+            // 转过以后就不是“正面”“侧面”了。
+            return self.show_ways();
+        }
         let Some(g) = self.grab.take().filter(|g| g.moved) else {
             return;
         };
@@ -1412,7 +1977,14 @@ impl App {
     /// 打开和跳转都完成了，画面已经是要的那一张。
     #[cfg(feature = "script")]
     pub fn settled(&self) -> bool {
-        !self.loading && self.playing.as_ref().is_none_or(|p| !p.pending())
+        !self.loading
+            && self.asked.is_none()
+            && self.playing.as_ref().is_none_or(|p| !p.pending())
+            && self
+                .item
+                .as_ref()
+                .and_then(|i| i.scene.as_ref())
+                .is_none_or(|s| !s.busy())
     }
 
     /// 给自动检查看的一行状态。
@@ -1436,8 +2008,21 @@ impl App {
             ui.get_toast(),
             ui.get_message(),
         );
-        if self.kind() == Kind::Pages {
-            s += &format!(" | 页 {}", ui.get_pages());
+        if let Some(p) = &self.detail {
+            s += &format!(" | 细节 {},{} {}x{}", p.x, p.y, p.w, p.h);
+        }
+        if !self.ways.is_empty() {
+            let on = ui.get_ways().iter().filter(|w| w.on).count();
+            s += &format!(" | 看法 {on}/{}", self.ways.len());
+        }
+        if matches!(self.kind(), Kind::Pages | Kind::Solid) {
+            s += &format!(
+                " | 页 {}「{}」目录 {}/{}",
+                ui.get_pages(),
+                ui.get_page_name(),
+                ui.get_chapter_at() + 1,
+                self.chapters.len()
+            );
         }
         if self.song().is_some() {
             s += &format!(

@@ -284,6 +284,7 @@ fn unplayable(data: &[u8], v: &mp4::VideoTrack) -> Option<String> {
                 "AVC-Intra without its parameter sets (their defaults are not public)".into(),
             );
         }
+        Some(Codec::Other(c)) if crate::foreign::shows(c) => {}
         Some(c) => return Some(format!("{} video", c.name())),
         None => return Some("video without a coding description".into()),
     }

@@ -229,6 +229,8 @@ pub fn read(d: &[u8]) -> Tags {
         mp4(s, &mut t);
     } else if crate::mkv::sniff(s) {
         matroska(s, &mut t);
+    } else if crate::asf::sniff(s) {
+        asf(s, &mut t);
     }
     if s.starts_with(b"MThd")
         || (s.len() >= 12 && &s[..4] == b"RIFF" && matches!(&s[8..12], b"RMID" | b"sfbk" | b"DLS "))
@@ -263,6 +265,60 @@ pub fn read(d: &[u8]) -> Tags {
         module(d, &mut t);
     }
     t
+}
+
+/// Windows Media's attributes (`.wma`, `.wmv`).
+fn asf(d: &[u8], t: &mut Tags) {
+    use crate::asf::Value;
+    let all = crate::asf::attributes(d);
+    if all.is_empty() {
+        return;
+    }
+    t.kind("ASF attributes");
+    for (name, value) in all {
+        let text = match value {
+            Value::Text(s) => s,
+            Value::Number(n) => n.to_string(),
+            Value::Bytes(b) => {
+                // The picture's type, its size, MIME type and description (UTF-16, each
+                // ending in a NUL), then the picture.
+                if name == "WM/Picture"
+                    && let Some((&kind, rest)) = b.split_first()
+                {
+                    let ends: Vec<usize> = (4..rest.len().saturating_sub(1))
+                        .step_by(2)
+                        .filter(|&i| rest[i] == 0 && rest[i + 1] == 0)
+                        .take(2)
+                        .collect();
+                    if let [_, to] = ends[..] {
+                        t.picture("", &rest[to + 2..], kind == 3);
+                    }
+                }
+                continue;
+            }
+        };
+        t.gain_field(&name, &text);
+        let key = match &*name {
+            "Title" => "title",
+            "Author" => "artist",
+            "WM/AlbumTitle" => "album",
+            "WM/AlbumArtist" => "album-artist",
+            "WM/Composer" => "composer",
+            "WM/Genre" => "genre",
+            "WM/Year" | "WM/OriginalReleaseYear" => "date",
+            "WM/TrackNumber" => "track",
+            "WM/PartOfSet" => "disc",
+            "Description" => "comment",
+            "Copyright" => "copyright",
+            "WM/EncodedBy" | "WM/ToolName" | "WM/EncodingSettings" => "encoder",
+            "WM/Lyrics" => {
+                t.set_lyrics(&text);
+                continue;
+            }
+            _ => continue,
+        };
+        t.set(key, &text);
+    }
 }
 
 /// A tracker module's title, and its kind as the encoder.
@@ -1381,6 +1437,93 @@ mod tests {
         let t = read(&d);
         assert_eq!(t.get("title"), Some("Tone"));
         assert_eq!(t.get("artist"), Some("Specular"));
+    }
+
+    /// ASF's named attributes: a text, a number, and a cover in the Metadata Library.
+    #[test]
+    fn asf_attributes() {
+        fn guid(b: [u8; 16], body: &[u8]) -> Vec<u8> {
+            let mut o = b.to_vec();
+            o.extend((body.len() as u64 + 24).to_le_bytes());
+            o.extend(body);
+            o
+        }
+        let w = |s: &str| -> Vec<u8> {
+            s.encode_utf16()
+                .chain([0])
+                .flat_map(u16::to_le_bytes)
+                .collect()
+        };
+        let mut ext = 2u16.to_le_bytes().to_vec();
+        for (name, kind, v) in [
+            ("WM/AlbumTitle", 0u16, w("Tram")),
+            ("WM/TrackNumber", 3, 7u32.to_le_bytes().to_vec()),
+        ] {
+            ext.extend((w(name).len() as u16).to_le_bytes());
+            ext.extend(w(name));
+            ext.extend(kind.to_le_bytes());
+            ext.extend((v.len() as u16).to_le_bytes());
+            ext.extend(v);
+        }
+        let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+        let mut pic = vec![3];
+        pic.extend((jpeg.len() as u32).to_le_bytes());
+        pic.extend(w("image/jpeg"));
+        pic.extend(w("front"));
+        pic.extend(jpeg);
+        let name = w("WM/Picture");
+        let mut lib = 1u16.to_le_bytes().to_vec();
+        lib.extend([0; 4]);
+        lib.extend((name.len() as u16).to_le_bytes());
+        lib.extend(1u16.to_le_bytes());
+        lib.extend((pic.len() as u32).to_le_bytes());
+        lib.extend(name);
+        lib.extend(pic);
+        let lib = guid(
+            [
+                0x94, 0x1C, 0x23, 0x44, 0x98, 0x94, 0xD1, 0x49, 0xA1, 0x41, 0x1D, 0x13, 0x4E, 0x45,
+                0x70, 0x54,
+            ],
+            &lib,
+        );
+        let mut inner = vec![0; 18];
+        inner.extend((lib.len() as u32).to_le_bytes());
+        inner.extend(lib);
+        let objects = [
+            guid(
+                [
+                    0x40, 0xA4, 0xD0, 0xD2, 0x07, 0xE3, 0xD2, 0x11, 0x97, 0xF0, 0x00, 0xA0, 0xC9,
+                    0x5E, 0xA8, 0x50,
+                ],
+                &ext,
+            ),
+            guid(
+                [
+                    0xB5, 0x03, 0xBF, 0x5F, 0x2E, 0xA9, 0xCF, 0x11, 0x8E, 0xE3, 0x00, 0xC0, 0x0C,
+                    0x20, 0x53, 0x65,
+                ],
+                &inner,
+            ),
+        ]
+        .concat();
+        let mut head = 2u32.to_le_bytes().to_vec();
+        head.extend([1, 2]);
+        head.extend(objects);
+        let d = guid(
+            [
+                0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62,
+                0xCE, 0x6C,
+            ],
+            &head,
+        );
+        let t = read(&d);
+        assert_eq!(t.get("album"), Some("Tram"));
+        assert_eq!(t.get("track"), Some("7"));
+        let c = t.cover.expect("cover");
+        assert_eq!((&*c.mime, &c.data[..]), ("image/jpeg", &jpeg[..]));
+        for n in 0..d.len() {
+            let _ = read(&d[..n]);
+        }
     }
 
     /// An AVI's INFO list, as ffmpeg writes it. exiftool on the same layout (ffmpeg

@@ -1617,7 +1617,10 @@ pub(crate) fn paginate(
     let margin = setup.margin.clamp(0.0, page.0.min(page.1) / 4.0);
     let mut ctx = Ctx {
         inner: &inner,
-        fonts: BookFonts::new(setup.system_fonts),
+        fonts: BookFonts::new(
+            setup.system_fonts,
+            pkg.metadata.languages.first().map(String::as_str),
+        ),
         lcx: LayoutContext::new(),
         font_table: Vec::new(),
         font_ids: HashMap::new(),

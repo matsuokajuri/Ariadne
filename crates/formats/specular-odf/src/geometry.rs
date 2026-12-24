@@ -462,7 +462,7 @@ pub fn build(path: &str, ev: &mut Eval, to_box: Affine) -> Vec<Part> {
         let need = match cmd {
             'M' | 'L' | 'X' | 'Y' => 2,
             'C' => 6,
-            'Q' => 4,
+            'Q' | 'G' => 4,
             'T' | 'U' => 6,
             'A' | 'B' | 'W' | 'V' => 8,
             _ => {
@@ -512,6 +512,19 @@ pub fn build(path: &str, ev: &mut Eval, to_box: Affine) -> Vec<Part> {
                 }
                 p.quad_to(pt(0), pt(2));
                 last = pt(2);
+            }
+            // LibreOffice's own (`drawooo:enhanced-path`): an arc from where the pen is, radii,
+            // start angle and sweep in degrees, clockwise on screen.
+            'G' => {
+                if p.elements().is_empty() {
+                    p.move_to(last);
+                    start = last;
+                }
+                let r = Vec2::new(v[0], v[1]);
+                let (a0, sweep) = (-v[2].to_radians(), -v[3].to_radians());
+                let c = last - (on_ellipse(Point::ORIGIN, r, a0) - Point::ORIGIN);
+                arc(p, c, r, a0, sweep, false);
+                last = on_ellipse(c, r, a0 + sweep);
             }
             'T' | 'U' => {
                 let c = pt(0);

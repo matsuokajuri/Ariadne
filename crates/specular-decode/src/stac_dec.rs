@@ -190,7 +190,11 @@ impl Decoder for StacDecoder {
             return Err(DecodeError::TooLarge);
         }
         let doc = stac::parse(source.bytes()).map_err(DecodeError::Malformed)?;
-        let base = source.path().to_string_lossy().into_owned();
+        let mut base = source.path().to_string_lossy().into_owned();
+        if cfg!(windows) {
+            // Links are joined like URLs, and Windows takes both separators.
+            base = base.replace('\\', "/");
+        }
         let items = items_of(doc, &base)?;
         let pages = item_pages(&items);
         if pages.is_empty() {

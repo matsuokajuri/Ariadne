@@ -50,9 +50,11 @@ pub fn fourcc_codec(c: [u8; 4]) -> Codec {
         b"VP90" => Codec::Vp9,
         b"AV01" => Codec::Av1,
         // Microsoft's MPEG-4 variants (and DivX 3) are not MPEG-4 Part 2 bitstreams.
-        b"MP42" | b"MP43" | b"DIV3" | b"DIV4" | b"MPG4" | b"AP41" | b"COL1" => {
+        b"MP43" | b"DIV3" | b"DIV4" | b"DIV5" | b"DIV6" | b"AP41" | b"COL0" | b"COL1" => {
             Codec::Other(*b"MP43")
         }
+        b"MP42" | b"DIV2" => Codec::Other(*b"MP42"),
+        b"MP41" | b"MPG4" => Codec::Other(*b"MPG4"),
         b"MJPG" | b"AVRN" | b"AVDJ" | b"JPEG" | b"DMB1" | b"IJPG" | b"LJPG" | b"JPGL" => {
             Codec::Mjpeg
         }
@@ -60,7 +62,7 @@ pub fn fourcc_codec(c: [u8; 4]) -> Codec {
         b"DVSD" | b"DV25" | b"DV50" | b"DVHD" | b"CDVC" | b"CDVH" | b"DVCS" | b"DVC " | b"DVSL"
         | b"DVH1" | b"DVIS" | b"PDVC" | b"SL25" | b"SLDV" | b"AVD1" => Codec::Dv,
         b"WMV3" | b"WVC1" | b"WMVA" => Codec::Vc1,
-        b"WMV1" | b"WMV2" => Codec::Other(*b"WMV2"),
+        b"WMV1" | b"WMV2" => Codec::Other(up),
         b"VP30" | b"VP31" | b"VP32" => Codec::Vp3,
         b"FLV1" => Codec::Flv1,
         _ => Codec::Other(c),
@@ -467,6 +469,7 @@ fn video_track(data: &[u8], s: &Stream, micro_per_frame: u32, samples: bool) -> 
 /// The sound coding, channels and rate of a WAVEFORMATEX (AVI `strf`, ASF, Matroska
 /// `A_MS/ACM`).
 pub(crate) fn wave_codec(f: &[u8]) -> Option<(AudioCodec, u16, u32)> {
+    let f = &*plain_wave(f);
     let tag = u16le(f, 0)?;
     let channels = u16le(f, 2).unwrap_or(2).max(1);
     let rate = u32le(f, 4).unwrap_or(48_000).max(1);
@@ -507,6 +510,39 @@ pub(crate) fn wave_codec(f: &[u8]) -> Option<(AudioCodec, u16, u32)> {
         _ => AudioCodec::Other(*b"????", 0),
     };
     Some((codec, channels, rate))
+}
+
+/// A WAVEFORMATEXTENSIBLE as the WAVEFORMATEX it stands for: the sub-format's tag, the valid
+/// bits, and the codec's own bytes right after the header.
+fn plain_wave(f: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    let Some(sub) = (u16le(f, 0) == Some(0xFFFE))
+        .then(|| u16le(f, 24))
+        .flatten()
+    else {
+        return f.into();
+    };
+    let own = f.get(40..).unwrap_or_default();
+    let mut v = f[..18].to_vec();
+    v[..2].copy_from_slice(&sub.to_le_bytes());
+    v[16..18].copy_from_slice(&(own.len() as u16).to_le_bytes());
+    v.extend_from_slice(own);
+    v.into()
+}
+
+/// What a track keeps besides its samples: Windows Media Audio's whole WAVEFORMATEX and the
+/// headers of Matroska's RealAudio, which their decoders need.
+pub(crate) fn wave_extra(codec: &AudioCodec, format: &[u8]) -> crate::mp4::SoundExtra {
+    let wma = matches!(codec, AudioCodec::Other(t, _) if t == b"WMA " || t == b"WMAV");
+    crate::mp4::SoundExtra {
+        head: if wma {
+            plain_wave(format).into_owned()
+        } else if format.starts_with(b".ra\xFD") || format.starts_with(b"LSD:") {
+            format.to_vec()
+        } else {
+            Vec::new()
+        },
+        ..Default::default()
+    }
 }
 
 /// Microsoft ADPCM's coefficient pairs after the WAVEFORMATEX (samples per block, their
@@ -598,6 +634,7 @@ fn audio_track(s: &Stream, samples: bool) -> Option<AudioTrack> {
         list[l + 1].duration = d;
     }
     Some(AudioTrack {
+        extra: wave_extra(&codec, f),
         codec,
         channels,
         sample_rate: rate,
@@ -607,7 +644,6 @@ fn audio_track(s: &Stream, samples: bool) -> Option<AudioTrack> {
         samples: if samples { list } else { Vec::new() },
         edit: Edit::default(),
         layout: Layout::Contiguous,
-        extra: Default::default(),
     })
 }
 

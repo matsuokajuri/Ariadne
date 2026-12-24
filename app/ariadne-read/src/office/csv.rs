@@ -1,0 +1,334 @@
+//! CSV 和 TSV：和电子表格画成一个样子。内容照文件里写的显示，不把 `007` 变成 `7`。
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use specular_core::{CancelToken, Source};
+use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
+use specular_textdoc::{Bytes, TableFile};
+
+use super::grid::{
+    Across, Book, Cell, Column, Down, Edge, Face, Fill, Grid, Phrase, Row, Style, Tab, Value, cuts,
+};
+use crate::page::{Pages, Sheet, session};
+
+/// 格子不超过这么多的，整个读进来，长文字可以换行；再大的按页读。
+const SMALL: u64 = 300_000;
+/// 大文件每页几行。
+const PER_PAGE: u64 = 50;
+const HIGH: f64 = 15.0;
+/// 一列最宽，点。
+const WIDE: f64 = 240.0;
+
+pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
+    let tab = (format == Format::Tsv).then_some(b'\t');
+    let read = |b: Bytes, d| {
+        TableFile::open(b, d, &|| false).map_err(|e| match e {
+            specular_textdoc::Error::Binary => {
+                DecodeError::Unsupported("the file holds binary data, not text".into())
+            }
+            e => DecodeError::Unsupported(e.to_string()),
+        })
+    };
+    let mut file = read(crate::plain::bytes(&source), tab)?;
+    if crate::plain::chinese_first(file.charset, source.bytes()) {
+        let text = encoding_rs::GBK
+            .decode_without_bom_handling(source.bytes())
+            .0
+            .into_owned();
+        file = read(Arc::new(text), tab)?;
+    }
+    // Excel 认的第一行：`sep=;`，写明用什么分隔。
+    let first = file.rows(0, 1).pop().unwrap_or_default();
+    let sep = first
+        .first()
+        .and_then(|f| f.strip_prefix("sep="))
+        .and_then(|r| {
+            r.bytes()
+                .next()
+                .or_else(|| (first.len() > 1).then_some(file.table.delimiter))
+        });
+    let mut skip = 0;
+    if let Some(d) = sep.filter(|_| first.len() <= 2) {
+        file = read(crate::plain::bytes(&source), Some(d))?;
+        skip = 1;
+    }
+    if file.table.is_empty() {
+        return Err(DecodeError::Unsupported("这个表格是空的".into()));
+    }
+    let name = source
+        .path()
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let what = format!(
+        "{}，{} 行 × {} 列，分隔符 {}",
+        file.charset.name(),
+        file.table.len() - skip,
+        file.table.columns,
+        file.delimiter_symbol()
+    );
+    let small = file
+        .table
+        .len()
+        .saturating_mul(file.table.columns.max(1) as u64)
+        <= SMALL;
+    let pages: Box<dyn Pages> = if small {
+        Box::new(whole(&file, skip, name, what))
+    } else {
+        Box::new(Long::new(file, skip, name, what))
+    };
+    session(pages, source, format)
+}
+
+fn styles() -> Vec<Style> {
+    let base = Style {
+        wrap: true,
+        down: Down::Middle,
+        ..Style::default()
+    };
+    let mut head = base.clone();
+    head.face = Arc::new(Face {
+        bold: true,
+        ..Face::default()
+    });
+    head.fill = Some(Fill::Solid([234, 238, 245, 255]));
+    head.edges = [None, None, None, Some(Edge::thin([170, 178, 190, 255]))];
+    vec![
+        base.clone(),
+        Style {
+            across: Across::Right,
+            ..base
+        },
+        head,
+    ]
+}
+
+fn numeric(s: &str) -> bool {
+    let t = s
+        .trim()
+        .trim_start_matches(['+', '-', '$', '¥', '￥', '€', '£'])
+        .trim_end_matches('%');
+    t.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+        && t.replace(',', "").parse::<f64>().is_ok()
+}
+
+fn row(n: u32, fields: &[String], header: bool) -> Row {
+    let cells = fields
+        .iter()
+        .enumerate()
+        .take(16384)
+        .map(|(c, f)| {
+            let f = f.trim_end_matches(['\r', '\n']);
+            let value = if f.is_empty() {
+                Value::Blank
+            } else {
+                Value::Text(Arc::new(Phrase::plain(f)))
+            };
+            Cell {
+                col: c as u16,
+                style: if header { 2 } else { u32::from(numeric(f)) },
+                value,
+            }
+        })
+        .collect();
+    Row {
+        n,
+        cells,
+        ..Row::default()
+    }
+}
+
+/// 一个字大概多宽，按字号算。
+fn rough(c: char) -> f64 {
+    match c {
+        'A'..='Z' | '@' | '%' | '&' | 'm' | 'w' => 0.68,
+        '0'..='9' => 0.55,
+        ' ' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' | 'i' | 'j' | 'l' | 'f' | 't' | 'r'
+        | '(' | ')' | '-' => 0.36,
+        c if c.is_ascii() => 0.54,
+        _ => 1.0,
+    }
+}
+
+/// 每列多宽，按抽出来的行估计。
+fn widths(rows: &[Vec<String>], header: bool, count: usize) -> Vec<f64> {
+    let mut out = vec![36.0f64; count.min(16384)];
+    let size = f64::from(Style::default().face.size);
+    for (i, r) in rows.iter().enumerate() {
+        let k = if header && i == 0 { 1.08 } else { 1.0 };
+        for (w, f) in out.iter_mut().zip(r) {
+            let long = f
+                .lines()
+                .map(|l| l.chars().take(300).map(rough).sum::<f64>())
+                .fold(0.0, f64::max);
+            *w = w.max((long * size * k + 9.0).min(WIDE));
+        }
+    }
+    out
+}
+
+fn columns(widths: &[f64]) -> Vec<Column> {
+    widths
+        .iter()
+        .enumerate()
+        .map(|(i, w)| Column {
+            first: i as u32,
+            last: i as u32,
+            width: Some(*w),
+            hidden: false,
+            style: None,
+        })
+        .collect()
+}
+
+fn whole(file: &TableFile, skip: u64, name: String, what: String) -> Grid {
+    let rows = file.rows(skip, file.table.len() as usize);
+    let header = file.table.header || skip > 0;
+    let widths = widths(&rows[..rows.len().min(5000)], header, file.table.columns);
+    let mut tab = Tab {
+        name,
+        rows: rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| row(i as u32, r, header && i == 0))
+            .collect(),
+        columns: columns(&widths),
+        default_width: 54.0,
+        default_height: HIGH,
+        frozen: (u32::from(header), 0),
+        lines: true,
+        zeros: true,
+        ..Tab::default()
+    };
+    let styles = styles();
+    tab.lay_out(&styles, (0, 0), &[]);
+    let mut book = Book::of(vec![tab]);
+    book.styles = styles;
+    book.about = what;
+    book.into_pages()
+}
+
+/// 很大的表格：翻到哪页读哪页。
+struct Long {
+    file: TableFile,
+    header: Option<Row>,
+    /// 数据从第几行起。
+    from: u64,
+    skip: u64,
+    widths: Vec<f64>,
+    cols: Vec<Range<u32>>,
+    size: (f32, f32),
+    name: String,
+    what: String,
+}
+
+impl Long {
+    fn new(file: TableFile, skip: u64, name: String, what: String) -> Long {
+        let header = file.table.header || skip > 0;
+        let mut sample = file.rows(skip, 1000);
+        // 前面的行未必有代表性，后面也抽几段看看。
+        for i in 1..8 {
+            sample.extend(file.rows(file.table.len() / 8 * i, 100));
+        }
+        let widths = widths(&sample, header, file.table.columns);
+        let mut at = 0.0;
+        let xs: Vec<f64> = std::iter::once(0.0)
+            .chain(widths.iter().map(|w| {
+                at += w;
+                at
+            }))
+            .collect();
+        let cols = cuts(&xs, super::grid::WIDEST, 0.0, Vec::new());
+        let header = header.then(|| row(0, &sample[0], true));
+        let mut l = Long {
+            from: skip + u64::from(header.is_some()),
+            skip,
+            file,
+            header,
+            widths,
+            cols,
+            size: (1.0, 1.0),
+            name,
+            what,
+        };
+        let mut size = (0.0f32, 0.0f32);
+        for i in 0..l.cols.len() as u32 {
+            let s = l.leaf(i).size(0);
+            size = (size.0.max(s.0), size.1.max(s.1));
+        }
+        l.size = size;
+        l
+    }
+
+    fn leaf(&self, n: u32) -> Grid {
+        let wide = self.cols.len() as u32;
+        let first = self.from + u64::from(n / wide) * PER_PAGE;
+        let rows = self.file.rows(first, PER_PAGE as usize);
+        let head = u32::from(self.header.is_some());
+        let mut tab = Tab {
+            name: self.name.clone(),
+            rows: self
+                .header
+                .iter()
+                .cloned()
+                .chain(
+                    rows.iter()
+                        .enumerate()
+                        .map(|(i, r)| row(i as u32 + head, r, false)),
+                )
+                .collect(),
+            columns: columns(&self.widths),
+            default_width: 54.0,
+            default_height: HIGH,
+            frozen: (head, 0),
+            lines: true,
+            zeros: true,
+            jump: (head, first - self.skip - u64::from(head)),
+            ..Tab::default()
+        };
+        for r in &mut tab.rows {
+            r.height = Some(HIGH as f32);
+        }
+        let styles: Vec<Style> = styles()
+            .into_iter()
+            .map(|s| Style { wrap: false, ..s })
+            .collect();
+        tab.lay_out(&styles, (PER_PAGE as u32 + head, 0), &[]);
+        // 行号的位置按最大的留，每页一样宽。
+        tab.gutter = f64::from(self.file.table.len().max(10).ilog10() + 1) * 5.0 + 9.0;
+        let mut book = Book::of(vec![tab]);
+        book.styles = styles;
+        book.into_one(
+            0..PER_PAGE as u32 + head,
+            self.cols[(n % wide) as usize].clone(),
+        )
+    }
+}
+
+impl Pages for Long {
+    fn count(&self) -> u32 {
+        let rows = (self.file.table.len() - self.from)
+            .div_ceil(PER_PAGE)
+            .max(1);
+        u32::try_from(rows.saturating_mul(self.cols.len() as u64)).unwrap_or(u32::MAX)
+    }
+
+    fn size(&self, _: u32) -> (f32, f32) {
+        self.size
+    }
+
+    fn draw(&self, n: u32, cancel: &CancelToken) -> Result<Sheet> {
+        let mut s = self.leaf(n).draw(0, cancel)?;
+        s.size = self.size;
+        Ok(s)
+    }
+
+    fn contents(&self) -> Vec<ContentsEntry> {
+        Vec::new()
+    }
+
+    fn describe(&self) -> String {
+        self.what.clone()
+    }
+}

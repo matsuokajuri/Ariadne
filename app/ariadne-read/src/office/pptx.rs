@@ -1,0 +1,418 @@
+//! 幻灯片：每张一页，形状照着位置摆。
+
+use std::collections::HashMap;
+use std::fmt::Write;
+
+use super::draw::{Color, ColorMap, Fill, Kit, Look, Place, Theme, r2};
+use super::shapes::{self, Host, Levels, TextSetup};
+use super::xml::{El, Package, Rels};
+use super::{Made, Page};
+
+/// 一张版式或母版。
+struct Sheet {
+    e: El,
+    rels: Rels,
+}
+
+impl Sheet {
+    fn read(pkg: &Package, path: &str) -> Option<Sheet> {
+        Some(Sheet {
+            e: pkg.xml(path)?,
+            rels: pkg.rels(path),
+        })
+    }
+
+    fn shapes(&self) -> Option<&El> {
+        self.e.down("cSld/spTree")
+    }
+}
+
+/// 占位符的种类和编号。
+fn holder(sp: &El) -> Option<(&str, &str)> {
+    let nv = sp.kids.iter().find(|k| k.name.starts_with("nv"))?;
+    let ph = nv.down("nvPr/ph")?;
+    Some((ph.at("type").unwrap_or("body"), ph.at("idx").unwrap_or("0")))
+}
+
+/// 在版式、母版里找对应的占位符。
+fn matching<'a>(tree: &'a El, kind: &str, idx: &str, by_index: bool) -> Option<&'a El> {
+    let same = |a: &str, b: &str| {
+        let title = |k: &str| matches!(k, "title" | "ctrTitle");
+        let body = |k: &str| {
+            matches!(
+                k,
+                "body" | "obj" | "subTitle" | "chart" | "tbl" | "dgm" | "media" | "clipArt" | "pic"
+            )
+        };
+        a == b || (title(a) && title(b)) || (body(a) && body(b))
+    };
+    let all = || tree.kids.iter().filter_map(|k| Some((k, holder(k)?)));
+    if by_index
+        && let Some((k, _)) = all().find(|(_, (k, i))| *i == idx && (same(k, kind) || idx != "0"))
+    {
+        return Some(k);
+    }
+    all()
+        .find(|(_, (k, _))| *k == kind)
+        .or_else(|| all().find(|(_, (k, _))| same(k, kind)))
+        .map(|(k, _)| k)
+}
+
+struct Slide<'a> {
+    layout: Option<&'a Sheet>,
+    master: Option<&'a Sheet>,
+    defaults: Option<&'a El>,
+    page: u32,
+    /// 正在画的是母版或版式上的装饰，占位符不画。
+    backdrop: bool,
+}
+
+impl Host for Slide<'_> {
+    fn skip(&self, sp: &El) -> bool {
+        self.backdrop && holder(sp).is_some()
+    }
+
+    fn inherit(&self, sp: &El) -> (Option<Place>, Vec<El>, TextSetup) {
+        let mut setup = TextSetup {
+            page: Some(self.page),
+            ..TextSetup::default()
+        };
+        let mut props = Vec::new();
+        let mut place = None;
+        let styles = self.master.and_then(|m| m.e.kid("txStyles"));
+        let mut kind = "";
+        if let Some((k, idx)) = holder(sp) {
+            kind = k;
+            let layout = self
+                .layout
+                .and_then(Sheet::shapes)
+                .and_then(|t| matching(t, k, idx, true));
+            // 版式里写的种类比幻灯片自己的可靠。
+            let real = layout.and_then(holder).map_or(k, |h| h.0);
+            let master = self
+                .master
+                .and_then(Sheet::shapes)
+                .and_then(|t| matching(t, real, idx, false));
+            for s in [layout, master].into_iter().flatten() {
+                place = place.or_else(|| s.down("spPr/xfrm").and_then(Place::read));
+                props.extend(s.kid("spPr").cloned());
+                setup.levels.0.extend(s.down("txBody/lstStyle").cloned());
+                setup.body.extend(s.down("txBody/bodyPr").cloned());
+                if setup.color.is_none() && s.down("style/fontRef").is_some() {
+                    setup.major =
+                        s.down("style/fontRef").and_then(|f| f.at("idx")) == Some("major");
+                }
+            }
+        }
+        let list = match kind {
+            "title" | "ctrTitle" => "titleStyle",
+            "body" | "subTitle" | "obj" | "chart" | "tbl" | "dgm" | "media" | "clipArt" | "pic" => {
+                "bodyStyle"
+            }
+            _ => "otherStyle",
+        };
+        // 普通的文本框和形状听演示文稿的，不听母版的“其他”样式；那个是给表格的。
+        if list == "otherStyle" {
+            setup.levels.0.extend(self.defaults.cloned());
+        }
+        setup
+            .levels
+            .0
+            .extend(styles.and_then(|s| s.kid(list)).cloned());
+        setup.levels.0.extend(self.defaults.cloned());
+        (place, props, setup)
+    }
+
+    fn cells(&self) -> Levels {
+        let mut l = Levels::default();
+        if let Some(o) = self.master.and_then(|m| m.e.down("txStyles/otherStyle")) {
+            // 只要字号，颜色归表格样式管。
+            let mut x = String::from("<x>");
+            for k in &o.kids {
+                if let Some(n) = k.kid("defRPr").and_then(|d| d.num("sz")) {
+                    let _ = write!(x, "<{0}><defRPr sz=\"{n}\"/></{0}>", k.name);
+                }
+            }
+            x.push_str("</x>");
+            l.0.extend(super::xml::parse(&x));
+        }
+        l.0.extend(shapes::default_levels().0);
+        l
+    }
+
+    fn text(
+        &mut self,
+        sp: &El,
+        setup: &TextSetup,
+        look: &Look<'_>,
+        kit: &mut Kit,
+    ) -> Option<String> {
+        // 页脚、日期、页码：母版上有不等于这一页有，只看幻灯片自己的。
+        let tx = sp.kid("txBody")?;
+        let filled =
+            !tx.words().trim().is_empty() || tx.find("oMath").is_some() || tx.find("fld").is_some();
+        filled.then(|| shapes::paragraphs(tx, setup, look, kit))
+    }
+}
+
+fn color_map(e: Option<&El>) -> ColorMap {
+    e.iter()
+        .flat_map(|m| m.attrs.iter())
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+/// 里面的字用什么语言；英语到处都标，不算数。
+fn spoken(e: &El) -> Option<&str> {
+    e.at("lang")
+        .filter(|l| !l.starts_with("en"))
+        .or_else(|| e.kids.iter().find_map(spoken))
+}
+
+fn background(e: &El, look: &Look<'_>, kit: &mut Kit) -> Option<Fill> {
+    let bg = e.down("cSld/bg")?;
+    if let Some(p) = bg.kid("bgPr") {
+        return look.fill(p, kit);
+    }
+    look.style_fill(bg.kid("bgRef")?, kit)
+}
+
+/// 主题跟着母版走，几张母版各有各的。
+struct Master {
+    sheet: Sheet,
+    theme: Theme,
+    map: ColorMap,
+}
+
+pub fn convert(pkg: Package) -> Option<Made> {
+    let main = pkg
+        .rels("")
+        .of("officeDocument")
+        .unwrap_or("ppt/presentation.xml")
+        .to_owned();
+    let show = pkg.xml(&main)?;
+    let rels = pkg.rels(&main);
+    let size = show.kid("sldSz");
+    let get = |n: &str, d: f64| size.and_then(|s| s.num(n)).unwrap_or(d) / super::draw::EMU;
+    let (w, h) = (get("cx", 9_144_000.0), get("cy", 6_858_000.0));
+    let mut masters: HashMap<String, Master> = HashMap::new();
+    let mut layouts: HashMap<String, Sheet> = HashMap::new();
+    let defaults = show.kid("defaultTextStyle").cloned();
+    let mut slides: Vec<(String, bool)> = show
+        .kid("sldIdLst")
+        .iter()
+        .flat_map(|l| l.all("sldId"))
+        .filter_map(|s| Some((rels.target(s.at("r:id")?)?.to_owned(), false)))
+        .collect();
+    // 模板里可能一张幻灯片也没有，那就看它的版式。
+    if slides.is_empty() {
+        for m in show
+            .kid("sldMasterIdLst")
+            .iter()
+            .flat_map(|l| l.all("sldMasterId"))
+        {
+            let Some(m) = m.at("r:id").and_then(|id| rels.target(id)) else {
+                continue;
+            };
+            let (x, r) = (pkg.xml(m)?, pkg.rels(m));
+            let of = x
+                .kid("sldLayoutIdLst")
+                .iter()
+                .flat_map(|l| l.all("sldLayoutId"))
+                .filter_map(|l| r.target(l.at("r:id")?).map(|t| (t.to_owned(), true)))
+                .collect::<Vec<_>>();
+            slides.extend(of);
+        }
+    }
+    let mut kit = Kit::new(None);
+    kit.open = show.at("open") == Some("1");
+    let mut html = String::new();
+    let mut pages = Vec::new();
+    kit.pkg = Some(pkg);
+    for (n, (path, is_layout)) in slides.iter().enumerate() {
+        let pkg = kit.pkg.as_ref()?;
+        let Some(slide) = Sheet::read(pkg, path) else {
+            pages.push(Page {
+                name: format!("第 {} 张读不出来", n + 1),
+                level: 0,
+            });
+            let _ = write!(
+                html,
+                r#"<div class="page" style="width:{0}pt;height:{1}pt">{2}</div>"#,
+                r2(w),
+                r2(h),
+                shapes::note("这一张读不出来", w, h)
+            );
+            continue;
+        };
+        let layout_path = if *is_layout {
+            Some(path.clone())
+        } else {
+            slide.rels.of("slideLayout").map(str::to_owned)
+        };
+        if let Some(l) = &layout_path
+            && !layouts.contains_key(l)
+            && let Some(s) = Sheet::read(pkg, l)
+        {
+            layouts.insert(l.clone(), s);
+        }
+        let layout = layout_path.as_ref().and_then(|l| layouts.get(l));
+        let master_path = layout
+            .and_then(|l| l.rels.of("slideMaster"))
+            .map(str::to_owned);
+        if let Some(m) = &master_path
+            && !masters.contains_key(m)
+            && let Some(sheet) = Sheet::read(pkg, m)
+        {
+            let theme = sheet.rels.of("theme").and_then(|t| pkg.xml(t));
+            let map = color_map(sheet.e.kid("clrMap"));
+            masters.insert(
+                m.clone(),
+                Master {
+                    theme: Theme::new(theme.as_ref()),
+                    map,
+                    sheet,
+                },
+            );
+        }
+        let empty = Master {
+            sheet: Sheet {
+                e: El::default(),
+                rels: Rels::default(),
+            },
+            theme: Theme::new(None),
+            map: ColorMap::new(),
+        };
+        let master = master_path
+            .as_ref()
+            .and_then(|m| masters.get(m))
+            .unwrap_or(&empty);
+        // 这一页可以另用一套颜色对应。
+        let own = |s: &Sheet| {
+            s.e.down("clrMapOvr/overrideClrMapping")
+                .map(|m| color_map(Some(m)))
+        };
+        let layout_map = layout.and_then(own);
+        let slide_map = own(&slide).or_else(|| layout_map.clone());
+        let map = slide_map.as_ref().unwrap_or(&master.map);
+        let look = |rels, map| Look {
+            theme: &master.theme,
+            map,
+            rels,
+            ph: None,
+            group: None,
+        };
+        let here = look(&slide.rels, map);
+
+        kit.lang = spoken(&slide.e)
+            .or(defaults.as_ref().and_then(spoken))
+            .unwrap_or("")
+            .to_owned();
+        let mut back = background(&slide.e, &here, &mut kit);
+        if back.is_none()
+            && let Some(l) = layout
+        {
+            back = background(&l.e, &look(&l.rels, map), &mut kit);
+        }
+        let back =
+            back.or_else(|| background(&master.sheet.e, &look(&master.sheet.rels, map), &mut kit));
+        let mut host = Slide {
+            layout,
+            master: Some(&master.sheet),
+            defaults: defaults.as_ref(),
+            page: n as u32 + show.num("firstSlideNum").unwrap_or(1.0) as u32,
+            backdrop: true,
+        };
+        let _ = write!(
+            html,
+            r#"<div class="page" style="width:{}pt;height:{}pt">"#,
+            r2(w),
+            r2(h)
+        );
+        let whole = Place {
+            w,
+            h,
+            ..Place::default()
+        };
+        let frame = super::geometry::preset("rect", w, h, &super::geometry::Adjust::new());
+        let paper = back.unwrap_or(Fill::Solid(here.scheme("bg1").unwrap_or(Color::WHITE)));
+        html.push_str(&super::draw::paint(
+            &frame, &whole, &paper, None, None, &mut kit,
+        ));
+        let shows = |s: &Sheet| s.e.flag("showMasterSp") != Some(false);
+        if !is_layout && shows(&slide) {
+            if let Some(t) = master.sheet.shapes().filter(|_| layout.is_none_or(shows)) {
+                html.push_str(&shapes::tree(
+                    t,
+                    None,
+                    &look(&master.sheet.rels, map),
+                    &mut kit,
+                    &mut host,
+                ));
+            }
+            if let Some(l) = layout
+                && let Some(t) = l.shapes()
+            {
+                html.push_str(&shapes::tree(
+                    t,
+                    None,
+                    &look(&l.rels, map),
+                    &mut kit,
+                    &mut host,
+                ));
+            }
+        } else if *is_layout
+            && shows(&slide)
+            && let Some(t) = master.sheet.shapes()
+        {
+            html.push_str(&shapes::tree(
+                t,
+                None,
+                &look(&master.sheet.rels, map),
+                &mut kit,
+                &mut host,
+            ));
+        }
+        host.backdrop = false;
+        if let Some(t) = slide.shapes() {
+            html.push_str(&shapes::tree(t, None, &here, &mut kit, &mut host));
+        }
+        html.push_str("</div>\n");
+        let title = slide
+            .shapes()
+            .and_then(|t| {
+                t.kids
+                    .iter()
+                    .find(|k| holder(k).is_some_and(|h| matches!(h.0, "title" | "ctrTitle")))
+            })
+            .and_then(|t| t.kid("txBody"))
+            .map(|t| t.all("p").map(|p| p.words()).collect::<Vec<_>>().join(" "));
+        let title = if *is_layout {
+            slide
+                .e
+                .kid("cSld")
+                .and_then(|c| c.at("name"))
+                .map(str::to_owned)
+        } else {
+            title
+        };
+        let mut name = title
+            .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        if slide.e.flag("show") == Some(false) {
+            name = format!("（隐藏）{name}");
+        }
+        pages.push(Page { name, level: 0 });
+    }
+    if pages.is_empty() {
+        return None;
+    }
+    Some(Made {
+        html,
+        kit,
+        size: (w, h),
+        pages,
+        flow: false,
+        open: show.at("open") == Some("1"),
+    })
+}

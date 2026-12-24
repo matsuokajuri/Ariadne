@@ -17,6 +17,7 @@ export struct Choice {
     text: string,
     note: string,
     on: bool,
+    swatch: color,
 }
 
 export component AppWindow inherits Window {
@@ -43,11 +44,18 @@ export component AppWindow inherits Window {
     in property <length> pic-y;
     in property <length> pic-w;
     in property <length> pic-h;
+    // 放大以后，看得见的那一块另画一张清楚的叠在上面
+    in property <image> detail;
+    in property <bool> has-detail;
+    in property <length> detail-x;
+    in property <length> detail-y;
+    in property <length> detail-w;
+    in property <length> detail-h;
     in property <string> message;
     in property <string> toast;
     // 提示后面跟着的按钮，按下就是 act("restart")
     in property <string> toast-button;
-    // 0 空，1 图片，2 文档，3 音视频
+    // 0 空，1 图片，2 文档，3 音视频，4 能推近看的：三维内容、图纸、地图
     in property <int> kind;
     in property <bool> can-play;
     in property <bool> playing;
@@ -57,6 +65,18 @@ export component AppWindow inherits Window {
     in property <string> time-total;
     in property <string> time-hover;
     in property <string> pages;
+    // 这一页的名字：章节、切片位置、工作表
+    in property <string> page-name;
+    in property <bool> many;
+    // 页数多，下面有一条能拖的进度
+    in property <bool> long-doc;
+    in property <[Choice]> chapters;
+    in property <int> chapter-at: -1;
+    // 换个样子看：角度、线框……没有字的一行是分隔线
+    in property <[Choice]> ways;
+    in property <int> way-lines;
+    // 是图纸，上面那些是图层
+    in property <bool> flat;
     in property <string> zoom;
     in property <float> volume;
     in property <bool> muted;
@@ -105,7 +125,8 @@ export component AppWindow inherits Window {
     callback act(string);
     callback key(string, bool, bool) -> bool;
     callback wheel(length, length, length, length, bool) -> bool;
-    callback drag(length, length);
+    // 最后一个：按着右键或 Shift
+    callback drag(length, length, bool);
     callback release();
     callback play-track(int);
     callback click();
@@ -120,17 +141,23 @@ export component AppWindow inherits Window {
     callback pick-sub(int);
     callback pick-voice(int);
     callback pick-lyric(int);
+    callback pick-chapter(int);
+    callback pick-way(int);
     callback wake();
 
     // 全屏时鼠标不停的话控件留着；菜单开着也留着
     property <bool> bar-shown: !root.full || !root.idle || root.menu != 0;
-    // 0 没有菜单，1 倍速，2 字幕，3 音轨
+    // 0 没有菜单，1 倍速，2 字幕，3 音轨，4 目录，5 看法
     in-out property <int> menu;
     property <length> menu-middle;
     // 不重要的小字；盖在画面上时要亮一些才看得清
     property <color> faint: root.full ? P.ink : P.ink3;
     // 视频在放：后面一律是黑的
     property <bool> movie: root.kind == 3 && root.page == 0;
+
+    out property <bool> dark-ui: Palette.color-scheme != ColorScheme.light;
+    callback theme-changed();
+    changed dark-ui => { root.theme-changed(); }
 
     public function use-light(on: bool) {
         Palette.color-scheme = on ? ColorScheme.light : ColorScheme.dark;
@@ -181,6 +208,16 @@ export component AppWindow inherits Window {
             image-rendering: smooth;
         }
 
+        if root.has-picture && root.has-detail: Image {
+            x: root.detail-x;
+            y: root.detail-y;
+            width: root.detail-w;
+            height: root.detail-h;
+            source: root.detail;
+            image-fit: fill;
+            image-rendering: smooth;
+        }
+
         if root.page == 2: Image {
             x: 0;
             y: 0;
@@ -205,20 +242,28 @@ export component AppWindow inherits Window {
             property <length> last-x;
             property <length> last-y;
             property <length> travelled;
+            property <bool> held;
+            property <bool> slides;
             mouse-cursor: root.full && !root.bar-shown ? none : default;
-            moved => {
-                self.travelled += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
-                root.drag(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
-                self.last-x = self.mouse-x;
-                self.last-y = self.mouse-y;
-            }
             pointer-event(e) => {
+                // 不用 moved：它只管左键
+                if (e.kind == PointerEventKind.move && self.held && (self.mouse-x != self.last-x || self.mouse-y != self.last-y)) {
+                    self.travelled += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                    root.drag(self.mouse-x - self.last-x, self.mouse-y - self.last-y, self.slides || e.modifiers.shift);
+                    self.last-x = self.mouse-x;
+                    self.last-y = self.mouse-y;
+                }
                 if (e.kind == PointerEventKind.down) {
+                    self.held = true;
+                    self.slides = e.button != PointerEventButton.left;
                     self.last-x = self.mouse-x;
                     self.last-y = self.mouse-y;
                     self.travelled = 0px;
                 }
-                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.release(); }
+                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                    self.held = false;
+                    root.release();
+                }
             }
             // 拖动图片松手不算点击
             clicked => { if (self.travelled < 5px) { root.click(); } }
@@ -355,7 +400,7 @@ export component AppWindow inherits Window {
                     alignment: center;
                     Icon {
                         ink: P.ink2;
-                        commands: root.kind == 1 ? Icons.picture : root.kind == 2 ? Icons.document
+                        commands: root.kind == 1 ? Icons.picture : root.kind == 2 ? Icons.document : root.kind == 4 ? (root.flat ? Icons.layers : Icons.cube)
                             : root.page == 1 ? Icons.note : root.page == 2 ? Icons.keys : Icons.movie;
                     }
                 }
@@ -399,7 +444,7 @@ export component AppWindow inherits Window {
         y: root.height - self.height;
         width: root.width;
         // 有时间轴的多一排进度；按钮贴着底边，位置不变
-        height: root.kind == 3 ? 88px : 56px;
+        height: root.kind == 3 || root.long-doc ? 88px : 56px;
         visible: root.bar-shown;
         // 挡住点击，别穿到画面上
         TouchArea { }
@@ -427,6 +472,19 @@ export component AppWindow inherits Window {
             Label { text: root.time-total; font-size: 12px; min-width: 30px; horizontal-alignment: right; color: root.faint; }
         }
 
+        if root.long-doc: Slider {
+            x: 16px;
+            y: 10px;
+            width: parent.width - 32px;
+            height: 28px;
+            label: "页";
+            value: root.progress;
+            hover-text: root.time-hover;
+            hovered(f) => { root.hover-time(f); }
+            dragged(f) => { root.scrub(f); }
+            released(f) => { root.seek(f); }
+        }
+
         // 左：在哪儿
         HorizontalLayout {
             x: 16px;
@@ -435,7 +493,7 @@ export component AppWindow inherits Window {
             spacing: 14px;
             alignment: start;
             if root.kind != 0 || root.message != "": Label { text: root.place; font-size: 12px; color: root.faint; }
-            if root.kind == 2: VerticalLayout {
+            if root.kind == 2 || (root.kind == 4 && root.many): VerticalLayout {
                 alignment: center;
                 Stepper {
                     text: root.pages;
@@ -450,10 +508,42 @@ export component AppWindow inherits Window {
                     more => { root.act("page-next"); }
                 }
             }
+            if (root.kind == 2 || root.kind == 4) && (root.page-name != "" || root.chapters.length > 0): VerticalLayout {
+                alignment: center;
+                chapter := Rectangle {
+                    property <bool> can: root.chapters.length > 0;
+                    // 不碰到中间的按钮
+                    width: min(chapter-row.preferred-width, max(36px, min(320px, middle-buttons.x - 290px)));
+                    height: 36px;
+                    border-radius: 8px;
+                    clip: true;
+                    background: !self.can ? transparent : chapter-ta.pressed ? P.press : chapter-ta.has-hover || root.menu == 4 ? P.hover : transparent;
+                    animate background { duration: P.quick; easing: ease-out; }
+                    accessible-role: button;
+                    accessible-label: self.can ? "目录 " + root.page-name : root.page-name;
+                    accessible-action-default => { chapter-ta.clicked(); }
+                    chapter-row := HorizontalLayout {
+                        x: 0;
+                        width: parent.width;
+                        padding-left: 9px;
+                        padding-right: 9px;
+                        spacing: 8px;
+                        if chapter.can: VerticalLayout {
+                            alignment: center;
+                            Icon { commands: Icons.list; ink: P.ink2; }
+                        }
+                        if root.page-name != "": Label { text: root.page-name; font-size: 12px; color: chapter.can ? P.ink2 : root.faint; overflow: elide; }
+                    }
+                    chapter-ta := TouchArea {
+                        enabled: chapter.can;
+                        clicked => { root.menu = root.menu == 4 ? 0 : 4; }
+                    }
+                }
+            }
         }
 
         // 中：换文件和播放。窗口窄时往左让，不和右边的叠在一起
-        HorizontalLayout {
+        middle-buttons := HorizontalLayout {
             x: min((parent.width - self.width) / 2, tools.x - self.width - 12px);
             y: parent.buttons-y;
             width: 132px;
@@ -498,7 +588,19 @@ export component AppWindow inherits Window {
             width: self.preferred-width;
             height: 40px;
             spacing: 4px;
-            if root.kind == 1 || root.kind == 2 || root.page == 2: VerticalLayout {
+            if root.ways.length > 0: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    tip: root.flat ? "图层" : "换个样子看";
+                    icon: root.flat ? Icons.layers : Icons.cube;
+                    on: root.menu == 5;
+                    clicked => {
+                        root.menu-middle = self.middle;
+                        root.menu = root.menu == 5 ? 0 : 5;
+                    }
+                }
+            }
+            if root.kind == 1 || root.kind == 2 || root.kind == 4 || root.page == 2: VerticalLayout {
                 alignment: center;
                 padding-right: 4px;
                 Stepper {
@@ -645,6 +747,47 @@ export component AppWindow inherits Window {
             }
             MenuLine { }
             MenuRow { text: "选择字幕文件…"; clicked => { root.menu = 0; root.act("sub-file"); } }
+        }
+    }
+    if root.menu == 4: Menu {
+        middle: 192px;
+        width: 360px;
+        height: chapter-list.height + 8px;
+        y: bar.y + bar.buttons-y - self.height - 4px;
+        chapter-list := ListView {
+            y: 4px;
+            height: min(root.chapters.length * 32px, max(96px, root.height - 200px));
+            horizontal-scrollbar-policy: always-off;
+            // 正看的这一章露在中间
+            init => { self.content-y = -max(0px, min(root.chapters.length * 32px - self.height, root.chapter-at * 32px - self.height / 2 + 16px)); }
+            for c[i] in root.chapters: MenuRow {
+                text: c.text;
+                note: c.note;
+                on: i == root.chapter-at;
+                clicked => { root.menu = 0; root.pick-chapter(i); }
+            }
+        }
+    }
+    if root.menu == 5: Menu {
+        middle: root.menu-middle;
+        width: root.flat ? 280px : 200px;
+        height: way-list.height + 8px;
+        y: bar.y + bar.buttons-y - self.height - 4px;
+        way-list := ListView {
+            y: 4px;
+            height: min(root.ways.length * 32px - root.way-lines * 23px, max(96px, root.height - 200px));
+            horizontal-scrollbar-policy: always-off;
+            for w[i] in root.ways: Rectangle {
+                height: w.text == "" ? 9px : 32px;
+                if w.text == "": MenuLine { }
+                if w.text != "": MenuRow {
+                    text: w.text;
+                    note: w.note;
+                    on: w.on;
+                    swatch: w.swatch;
+                    clicked => { root.pick-way(i); }
+                }
+            }
         }
     }
     if root.menu == 3: Menu {

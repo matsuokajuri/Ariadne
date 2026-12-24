@@ -1,0 +1,61 @@
+[package]
+name = "ariadne-read"
+version = "0.1.0"
+edition.workspace = true
+license = "GPL-3.0-only"
+publish = false
+repository = "https://github.com/matsuokajuri/Ariadne"
+description = "Ariadne 自己读的格式：文本、代码、网页、Office、字体样张、断层切片，排成页面交给播放器"
+
+[dependencies]
+specular-core = { path = "../../crates/specular-core" }
+specular-decode = { path = "../../crates/specular-decode" }
+specular-thread = { path = "../../crates/specular-thread" }
+specular-textdoc = { path = "../../crates/formats/specular-textdoc" }
+specular-epub = { path = "../../crates/formats/specular-epub" }
+# 页面的绘制（路径、图片、渐变），放多大都清楚。
+specular-dicom = { path = "../../crates/formats/specular-dicom" }
+specular-pdf = { path = "../../crates/formats/specular-pdf" }
+specular-font = { path = "../../crates/formats/specular-font" }
+specular-gis = { path = "../../crates/formats/specular-gis" }
+specular-log = { path = "../../crates/specular-log" }
+# STEP、IGES 的零件：三角形交给和别的模型一样的查看器。
+specular-mesh = { path = "../../crates/formats/specular-mesh" }
+spade = "2.15"
+# DWG 图纸：读进来换成 DXF，再交给已有的图纸查看器。
+acadrust = { version = "0.6.9", default-features = false }
+memchr = "2"
+specular-cad = { path = "../../crates/formats/specular-cad" }
+specular-drawpage = { path = "../../crates/formats/specular-drawpage" }
+# 和电子书用的是同一套排字库。
+parley = "0.11"
+fontique = "0.11"
+skrifa = "0.44"
+harfrust = "0.12"
+rayon = "1"
+serde_json = "1"
+# Office 文档：压缩包、XML；文档里浏览器不认的图片转成 PNG 交给它。
+zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+roxmltree = "0.21"
+quick-xml = "0.41"
+# 表格里的图表和形状：SVG 变成矢量的绘图指令。
+resvg = { version = "0.48", default-features = false }
+png = "0.18"
+specular-cfb = { path = "../../crates/formats/specular-cfb" }
+# 开放文档：自己排版，形状的公式用它算；没有 Edge 时整个交给它。
+specular-odf = { path = "../../crates/formats/specular-odf" }
+encoding_rs = "0.8"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+base64 = "0.23"
+# 代码高亮；纯 Rust 的正则，语法和配色来自 bat。
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+specular-png = { path = "../../crates/formats/specular-png" }
+
+[lints]
+workspace = true

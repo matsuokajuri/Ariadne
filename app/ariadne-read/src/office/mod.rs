@@ -1,0 +1,399 @@
+//! Word、Excel、PowerPoint 文档。
+//!
+//! Word 和 PowerPoint 换成网页，请 Edge 排版（见 [`crate::web`]）；
+//! 表格的格子位置是定死的，自己画，多少行都能马上翻到。
+
+mod art;
+mod chart;
+pub(crate) mod csv;
+mod docx;
+mod draw;
+mod field;
+mod format;
+mod formula;
+mod geometry;
+pub mod grid;
+mod math;
+mod numbers;
+mod odf;
+pub mod old;
+mod pptx;
+mod rules;
+mod shapes;
+mod smart;
+mod xlsx;
+mod xml;
+
+use std::sync::Arc;
+
+use draw::Kit;
+use specular_core::{CancelToken, Raster, Source};
+use specular_decode::{
+    ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, PageLabel, Rect, Result, Session,
+};
+
+/// 目录里的一条，或者一页的名字。
+#[derive(Clone, Debug)]
+struct Page {
+    name: String,
+    level: u8,
+}
+
+/// 换好的网页。
+struct Made {
+    html: String,
+    kit: Kit,
+    size: (f64, f64),
+    /// 每页一个名字（幻灯片）；文字文档分页以后才知道。
+    pages: Vec<Page>,
+    /// 要由脚本分页的。
+    flow: bool,
+    /// 按 LibreOffice 的办法算行距，不按 Word 的。
+    open: bool,
+}
+
+const STYLE: &str = include_str!("page.css");
+const SCRIPT: &str = include_str!("page.js");
+
+impl Made {
+    fn document(&self) -> String {
+        let mut s = String::with_capacity(self.html.len() + (1 << 16));
+        s.push_str("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>");
+        s.push_str(STYLE);
+        s.push_str(&format!(
+            "@page{{margin:0;size:{}pt {}pt}}\n",
+            draw::r2(self.size.0),
+            draw::r2(self.size.1)
+        ));
+        s.push_str(self.kit.css());
+        s.push_str("</style></head><body class=\"");
+        s.push_str(match (self.flow, self.open) {
+            (true, true) => "flow open",
+            (true, false) => "flow",
+            (false, true) => "slides open",
+            _ => "slides",
+        });
+        s.push_str("\">");
+        s.push_str(&self.html);
+        s.push_str("<script>const P=[");
+        for (data, _) in &self.kit.pics.list {
+            s.push('"');
+            s.push_str(data);
+            s.push_str("\",");
+        }
+        s.push_str("],H={");
+        for (i, k) in self.kit.tall.iter().filter(|_| !self.open) {
+            s.push_str(&format!("y{i}:{k:.3},"));
+        }
+        s.push_str("};\n");
+        s.push_str(SCRIPT);
+        s.push_str("</script></body></html>");
+        s
+    }
+}
+
+fn broken() -> DecodeError {
+    DecodeError::Malformed("not an Office document".into())
+}
+
+/// 老格式的工作簿，或者扩展名写错了的。
+fn workbook(source: &Source) -> Result<grid::Book> {
+    let pkg = if specular_cfb::sniff(source.bytes()) {
+        locked(source.bytes())?;
+        old::convert(source.bytes())?
+    } else if odf::sniff(source.bytes()) {
+        odf::convert(source.bytes())?
+    } else {
+        package(source)?
+    };
+    xlsx::read(pkg).ok_or_else(broken)
+}
+
+fn locked(bytes: &[u8]) -> Result<()> {
+    let locked = specular_cfb::Cfb::open(bytes).is_ok_and(|c| c.exists("EncryptedPackage"));
+    if locked {
+        Err(DecodeError::Unsupported("加了密码的文档".into()))
+    } else {
+        Ok(())
+    }
+}
+
+fn package(source: &Source) -> Result<xml::Package> {
+    let bytes = source.bytes().to_vec();
+    if specular_cfb::sniff(&bytes) {
+        locked(&bytes)?;
+    }
+    xml::Package::open(bytes).ok_or_else(broken)
+}
+
+fn make(source: &Source) -> Result<Made> {
+    if specular_cfb::sniff(source.bytes()) || old::rtf::sniff(source.bytes()) {
+        locked(source.bytes())?;
+        let pkg = old::convert(source.bytes())?;
+        return if pkg.has("ppt/presentation.xml") {
+            pptx::convert(pkg)
+        } else {
+            docx::convert(pkg)
+        }
+        .ok_or_else(broken);
+    }
+    let pkg = if odf::sniff(source.bytes()) {
+        odf::convert(source.bytes())?
+    } else {
+        package(source)?
+    };
+    if pkg.names().any(|n| n.starts_with("ppt/")) {
+        pptx::convert(pkg)
+    } else {
+        docx::convert(pkg)
+    }
+    .ok_or_else(broken)
+}
+
+/// 里面是电子表格还是别的，看内容，不信扩展名；看不出来的返回 `None`。
+fn holds_sheet(source: &Source) -> Option<bool> {
+    let b = source.bytes();
+    if specular_cfb::sniff(b) {
+        let file = specular_cfb::Cfb::open(b).ok()?;
+        return old::kind(&file).map(|k| k == old::Kind::Excel);
+    }
+    if odf::sniff(b) {
+        return Some(odf::is_sheet(b));
+    }
+    if !b.starts_with(b"PK") {
+        return None;
+    }
+    let pkg = xml::Package::open(b.to_vec())?;
+    let has = |dir: &str| pkg.names().any(|n| n.starts_with(dir));
+    if has("xl/") {
+        Some(true)
+    } else {
+        (has("word/") || has("ppt/")).then_some(false)
+    }
+}
+
+/// 是不是 Office 自己的格式；有些软件把网页、文本也叫作 .xls、.doc。
+pub fn is_genuine(b: &[u8]) -> bool {
+    specular_cfb::sniff(b) || b.starts_with(b"PK") || old::rtf::sniff(b) || odf::sniff(b)
+}
+
+/// 开放文档（LibreOffice 的格式）。
+pub fn is_open(b: &[u8]) -> bool {
+    odf::sniff(b)
+}
+
+pub fn is_office(ext: &str) -> bool {
+    is_sheet(ext)
+        || matches!(
+            ext,
+            "pptx"
+                | "pptm"
+                | "potx"
+                | "potm"
+                | "ppsx"
+                | "ppsm"
+                | "docx"
+                | "docm"
+                | "dotx"
+                | "dotm"
+                | "doc"
+                | "dot"
+                | "wps"
+                | "wpt"
+                | "ppt"
+                | "pot"
+                | "pps"
+                | "dps"
+                | "dpt"
+                | "rtf"
+                | "odt"
+                | "ott"
+                | "fodt"
+                | "odm"
+                | "odp"
+                | "otp"
+                | "fodp"
+                | "odf"
+        )
+}
+
+/// 电子表格，自己画。
+pub fn is_sheet(ext: &str) -> bool {
+    matches!(
+        ext,
+        "xlsx"
+            | "xlsm"
+            | "xltx"
+            | "xltm"
+            | "xls"
+            | "xlt"
+            | "xla"
+            | "et"
+            | "ett"
+            | "ods"
+            | "ots"
+            | "fods"
+    )
+}
+
+/// 现在是第几天零几点，按 Excel 的数法，本地时间。
+pub(super) fn local_now() -> f64 {
+    #[cfg(windows)]
+    {
+        // SAFETY: 没有参数，只返回一个结构，任何时候都能调用。
+        #[allow(unsafe_code)]
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        let day = format::days(t.wYear.into(), t.wMonth.into(), t.wDay.into()) + 25569;
+        let s = f64::from(t.wHour) * 3600.0 + f64::from(t.wMinute) * 60.0 + f64::from(t.wSecond);
+        day as f64 + s / 86400.0
+    }
+    #[cfg(not(windows))]
+    {
+        let s = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
+        s / 86400.0 + 25569.0
+    }
+}
+
+/// 老格式换成的零件，调试时看。
+pub fn parts(source: &Source) -> Result<Vec<(String, Vec<u8>)>> {
+    let p = if odf::sniff(source.bytes()) {
+        odf::convert(source.bytes())?
+    } else {
+        old::convert(source.bytes())?
+    };
+    Ok(p.names()
+        .filter_map(|n| Some((n.to_owned(), p.read(n)?)))
+        .collect())
+}
+
+/// 换成的网页，调试时看。
+pub fn html(source: &Source) -> Result<String> {
+    make(source).map(|m| m.document())
+}
+
+pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
+    if holds_sheet(source).unwrap_or(is_sheet(ext)) {
+        let b = source.bytes();
+        let format = if specular_cfb::sniff(b) {
+            Format::MsOffice
+        } else if odf::sniff(b) {
+            Format::OpenDocument
+        } else {
+            Format::Ooxml
+        };
+        return crate::page::session(
+            Box::new(workbook(source)?.into_pages()),
+            Arc::clone(source),
+            format,
+        );
+    }
+    let made = make(source)?;
+    let (pdf, seen) = crate::web::typeset(&made.document()).ok_or_else(|| {
+        DecodeError::Unsupported("要用 Windows 自带的 Edge 排版，这台电脑上没有找到它".into())
+    })??;
+    let name = source.path().with_extension("pdf");
+    let inner = crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)?;
+    let mut names: Vec<Arc<str>> = Vec::new();
+    let mut contents = Vec::new();
+    if made.flow {
+        for m in seen["marks"].as_array().into_iter().flatten() {
+            contents.push(ContentsEntry {
+                title: m[0].as_str().unwrap_or("").into(),
+                depth: m[1].as_u64().unwrap_or(0) as _,
+                page: m[2].as_u64().map(|p| p as u32),
+            });
+        }
+    } else {
+        for (i, p) in made.pages.iter().enumerate() {
+            names.push(p.name.as_str().into());
+            if !p.name.is_empty() {
+                contents.push(ContentsEntry {
+                    title: p.name.as_str().into(),
+                    depth: p.level.into(),
+                    page: Some(i as u32),
+                });
+            }
+        }
+    }
+    let book = Arc::new(Book {
+        names,
+        contents: (contents.len() > 1).then(|| contents.into()),
+    });
+    Ok(Arc::new(Leaf {
+        inner,
+        source: Arc::clone(source),
+        book,
+    }))
+}
+
+struct Book {
+    names: Vec<Arc<str>>,
+    contents: Option<Arc<[ContentsEntry]>>,
+}
+
+/// 印好的一页，加上原来文档里的目录和页名。
+struct Leaf {
+    inner: Arc<dyn Session>,
+    source: Arc<Source>,
+    book: Arc<Book>,
+}
+
+impl Session for Leaf {
+    fn info(&self) -> &ImageInfo {
+        self.inner.info()
+    }
+    fn source(&self) -> &Arc<Source> {
+        &self.source
+    }
+    fn decode_preview(&self) -> Option<Result<Raster>> {
+        self.inner.decode_preview()
+    }
+    fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster> {
+        self.inner.decode(req, cancel)
+    }
+    fn decode_zoomed(
+        &self,
+        zoom: f64,
+        region: Rect,
+        cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        self.inner.decode_zoomed(zoom, region, cancel)
+    }
+    fn decode_memory(&self, req: &DecodeRequest) -> u64 {
+        self.inner.decode_memory(req)
+    }
+    fn memory_bytes(&self) -> usize {
+        self.inner.memory_bytes()
+    }
+    fn scaled_decode_cheap(&self) -> bool {
+        self.inner.scaled_decode_cheap()
+    }
+    fn page_count(&self) -> u32 {
+        self.inner.page_count()
+    }
+    fn page_index(&self) -> u32 {
+        self.inner.page_index()
+    }
+    fn page_label(&self) -> Option<PageLabel> {
+        let name = self.book.names.get(self.inner.page_index() as usize)?;
+        (!name.is_empty()).then(|| PageLabel::Sheet {
+            name: Arc::clone(name),
+            model: false,
+        })
+    }
+    fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
+        Ok(Arc::new(Leaf {
+            inner: self.inner.open_page(page)?,
+            source: Arc::clone(&self.source),
+            book: Arc::clone(&self.book),
+        }))
+    }
+    fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        self.book.contents.clone()
+    }
+    fn page_points(&self) -> Option<(f32, f32)> {
+        self.inner.page_points()
+    }
+}

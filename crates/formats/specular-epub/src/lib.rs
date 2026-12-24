@@ -29,6 +29,7 @@ use specular_archive::{Archive, ByteSource};
 pub use convert::fb2::is_fb2;
 pub use convert::html::{HtmlDoc, HtmlSection, escape as html_escape};
 pub use convert::mobi::{is_kfx, is_mobi};
+pub use fonts::{PlatformFonts, use_platform_fonts};
 pub use layout::Pages;
 
 /// Largest XHTML, CSS, NCX or OPF part read.

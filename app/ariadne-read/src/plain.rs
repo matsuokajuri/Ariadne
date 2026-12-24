@@ -1,0 +1,662 @@
+//! 纯文本、日志、代码：先量出每行折成几行、一共多少页，翻到哪页才排哪页。
+
+use std::collections::HashMap;
+use std::ops::Range;
+use std::sync::{Arc, Mutex};
+
+use rayon::prelude::*;
+use specular_core::{CancelToken, Source};
+use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
+use specular_textdoc::{Charset, TextFile};
+
+use crate::code::Paint;
+use crate::page::{Mark, Pages, Rgba, Sheet, session};
+use crate::typeset::{Line, Look, Setting, is_east, setter, shared};
+
+/// 每多少行记一次位置。
+const BLOCK: u64 = 256;
+/// 高亮要从头分析，太大的文件只显示文字。
+const MAX_HIGHLIGHT: usize = 4 << 20;
+
+const NUMBER: Rgba = [150, 154, 162, 255];
+
+/// 版面。
+#[derive(Clone, Debug)]
+struct Shape {
+    page: (f32, f32),
+    margin: f32,
+    look: Look,
+    /// 行高（点）。
+    step: f32,
+    rows: u64,
+    /// 正文前留给行号的宽度。
+    gutter: f32,
+    tab: usize,
+    /// 折行；字符画不折。
+    wrap: bool,
+}
+
+impl Shape {
+    /// 小说、说明文字：小开本，行距宽。
+    fn prose() -> Shape {
+        Shape::new((420.0, 595.0), 38.0, Look::new(11.5), 19.5, 8)
+    }
+
+    /// 代码和日志：等宽字体。
+    fn code() -> Shape {
+        Shape::new((640.0, 760.0), 24.0, Look::mono(9.5), 14.0, 4)
+    }
+
+    fn new(page: (f32, f32), margin: f32, look: Look, step: f32, tab: usize) -> Shape {
+        let rows = ((page.1 - 2.0 * margin) / step) as u64;
+        Shape {
+            page,
+            margin,
+            look,
+            step,
+            rows,
+            gutter: 0.0,
+            tab,
+            wrap: true,
+        }
+    }
+
+    fn width(&self) -> f32 {
+        self.page.0 - 2.0 * self.margin - self.gutter
+    }
+}
+
+/// 每个字多宽。汉字都一样宽，别的量一次就记住。
+struct Meter {
+    look: Look,
+    ascii: [f32; 128],
+    /// 中西文共用的标点夹在汉字里时更宽，分开记。
+    others: Mutex<HashMap<(char, bool), f32>>,
+}
+
+impl Meter {
+    fn new(look: &Look) -> Meter {
+        let mut ascii = [0.0; 128];
+        let mut set = setter();
+        for (i, w) in ascii.iter_mut().enumerate().skip(0x21) {
+            *w = set
+                .plain(char::from(i as u8).encode_utf8(&mut [0; 4]), look)
+                .width;
+        }
+        // 单独一个空格会被当成行尾的空白。
+        ascii[0x20] = set.plain("a a", look).width - 2.0 * ascii[0x61];
+        Meter {
+            look: look.clone(),
+            ascii,
+            others: Mutex::default(),
+        }
+    }
+
+    /// `near`：旁边是汉字。
+    fn width(&self, c: char, near: bool) -> f32 {
+        match u32::from(c) {
+            n @ 0..=127 => self.ascii[n as usize],
+            0x3000..=0x3002 | 0x4E00..=0x9FFF | 0xFF01..=0xFF60 => self.look.size,
+            _ => {
+                let key = (c, near && shared(c));
+                if let Some(w) = self.others.lock().ok().and_then(|m| m.get(&key).copied()) {
+                    return w;
+                }
+                let w = if key.1 {
+                    setter().plain(&format!("中{c}中"), &self.look).width - 2.0 * self.look.size
+                } else {
+                    setter().plain(c.encode_utf8(&mut [0; 4]), &self.look).width
+                };
+                if let Ok(mut m) = self.others.lock() {
+                    m.insert(key, w);
+                }
+                w
+            }
+        }
+    }
+}
+
+/// 不能放在行首的标点。
+fn no_start(c: char) -> bool {
+    "，。、；：？！）》」』】〉〕”’…—·‰℃,.;:?!)]}>%".contains(c)
+}
+
+/// 不能放在行尾的标点。
+fn no_end(c: char) -> bool {
+    "（《「『【〈〔“‘([{<".contains(c)
+}
+
+/// `s` 在 `width` 宽里折行，返回每行的范围；至少一行。
+fn wrap(s: &str, meter: &Meter, width: f32) -> Vec<Range<usize>> {
+    let mut out = Vec::new();
+    let (mut start, mut w) = (0, 0.0);
+    // 最近一处可以断开的地方，和断开后剩下的宽度从哪算起。
+    let mut chance: Option<(usize, f32)> = None;
+    let mut prev = ' ';
+    let mut it = s.char_indices().peekable();
+    while let Some((i, c)) = it.next() {
+        let near = is_east(prev) || it.peek().is_some_and(|n| is_east(n.1));
+        let cw = meter.width(c, near);
+        let open = prev == ' ' || prev == '-' || is_east(c) || is_east(prev);
+        if i > start && open && c != ' ' && !no_start(c) && !no_end(prev) {
+            chance = Some((i, w));
+        }
+        if w + cw > width && c != ' ' && i > start {
+            let (at, before) = chance.take().unwrap_or((i, w));
+            out.push(start..at);
+            start = at;
+            w -= before;
+        }
+        w += cw;
+        prev = c;
+    }
+    out.push(start..s.len());
+    out
+}
+
+/// 展开制表符，去掉终端颜色和别的控制符。
+fn clean(s: &str, tab: usize) -> String {
+    if !s.chars().any(char::is_control) {
+        return s.to_owned();
+    }
+    let mut out = String::with_capacity(s.len() + 16);
+    let mut col = 0;
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '\t' => {
+                let n = tab - col % tab;
+                out.extend(std::iter::repeat_n(' ', n));
+                col += n;
+            }
+            '\u{1b}' if it.next_if_eq(&'[').is_some() => {
+                // 颜色之类的指令，到一个字母为止。
+                while it.next().is_some_and(|c| !c.is_ascii_alphabetic()) {}
+            }
+            c if c.is_control() => {}
+            c => {
+                out.push(c);
+                col += if is_east(c) { 2 } else { 1 };
+            }
+        }
+    }
+    out
+}
+
+struct Plain {
+    file: TextFile,
+    shape: Shape,
+    meter: Meter,
+    /// 每 `BLOCK` 行开头是第几行（折行后）。
+    starts: Vec<u64>,
+    total: u64,
+    paint: Option<Paint>,
+    contents: Vec<ContentsEntry>,
+}
+
+impl Plain {
+    fn new(
+        file: TextFile,
+        mut shape: Shape,
+        paint: Option<Paint>,
+        numbers: bool,
+        chapters: bool,
+    ) -> Plain {
+        let meter = Meter::new(&shape.look);
+        let count = file.index.len();
+        if numbers {
+            let digits = count.max(1).ilog10() + 1;
+            shape.gutter = (digits.max(3) as f32 + 2.0) * meter.ascii[usize::from(b'0')];
+        }
+        if !shape.wrap {
+            shape.page.0 = Plain::widest(&file, &meter, &shape) + 2.0 * shape.margin;
+        }
+        let mut p = Plain {
+            file,
+            shape,
+            meter,
+            starts: Vec::new(),
+            total: 0,
+            paint,
+            contents: Vec::new(),
+        };
+        let blocks: Vec<(u64, Vec<(u64, String)>)> = (0..count.div_ceil(BLOCK))
+            .into_par_iter()
+            .map(|b| {
+                let mut rows = 0;
+                let mut titles = Vec::new();
+                for l in p.lines(b * BLOCK, BLOCK) {
+                    if chapters && is_chapter(&l) {
+                        titles.push((rows, l.trim().to_owned()));
+                    }
+                    rows += p.wrapped(&l).len() as u64;
+                }
+                (rows, titles)
+            })
+            .collect();
+        for (rows, titles) in blocks {
+            for (at, title) in titles {
+                p.contents.push(ContentsEntry {
+                    title: title.into(),
+                    depth: 0,
+                    page: u32::try_from((p.total + at) / p.shape.rows).ok(),
+                });
+            }
+            p.starts.push(p.total);
+            p.total += rows;
+        }
+        p
+    }
+
+    fn widest(file: &TextFile, meter: &Meter, shape: &Shape) -> f32 {
+        raw_lines(file, 0, 5000, shape.tab)
+            .iter()
+            .map(|l| l.chars().map(|c| meter.width(c, false)).sum::<f32>())
+            .fold(80.0 * meter.ascii[usize::from(b'0')], f32::max)
+            .min(4000.0)
+    }
+
+    fn lines(&self, first: u64, n: u64) -> Vec<String> {
+        raw_lines(&self.file, first, n, self.shape.tab)
+    }
+
+    fn wrapped(&self, s: &str) -> Vec<Range<usize>> {
+        if self.shape.wrap {
+            wrap(s, &self.meter, self.shape.width())
+        } else {
+            std::iter::once(0..s.len()).collect()
+        }
+    }
+}
+
+/// 从 `first` 起的 `n` 行，解成文字；多长的行都不截断。
+fn raw_lines(file: &TextFile, first: u64, n: u64, tab: usize) -> Vec<String> {
+    // UTF-16 打开时已经转成了 UTF-8。
+    let charset = if file.charset.is_utf16() {
+        Charset::Utf8
+    } else {
+        file.charset
+    };
+    file.index
+        .lines(file.bytes(), first, n as usize)
+        .into_iter()
+        .map(|b| clean(&charset.decode(b), tab))
+        .collect()
+}
+
+/// 小说的章节标题：“第十二章 风雪”“Chapter 3”。
+fn is_chapter(s: &str) -> bool {
+    let s = s.trim();
+    if s.chars().count() > 40 {
+        return false;
+    }
+    if let Some(rest) = s.strip_prefix('第') {
+        let rest = rest.trim_start_matches(|c: char| {
+            c.is_ascii_digit() || "〇零一二三四五六七八九十百千两 ".contains(c)
+        });
+        return rest.len() + 3 < s.len()
+            && rest.starts_with(['章', '节', '回', '卷', '集', '部', '篇']);
+    }
+    s.strip_prefix("Chapter ")
+        .or_else(|| s.strip_prefix("CHAPTER "))
+        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit() || "IVXLC".contains(c)))
+        || matches!(
+            s,
+            "楔子" | "序章" | "序言" | "引子" | "尾声" | "后记" | "番外"
+        )
+}
+
+/// 有汉字的行两端对齐：差的一点空白摊到字与字之间。
+fn justify(l: &mut Line, width: f32, em: f32) {
+    let slack = width - l.width;
+    if !l.east || slack <= 0.0 || slack > 2.5 * em {
+        return;
+    }
+    let count: usize = l
+        .marks
+        .iter()
+        .map(|m| {
+            if let Mark::Glyphs(g) = m {
+                g.at.len()
+            } else {
+                0
+            }
+        })
+        .sum();
+    let each = slack / (count.max(2) - 1) as f32;
+    let mut i = 0;
+    for m in &mut l.marks {
+        if let Mark::Glyphs(g) = m {
+            for p in &mut g.at {
+                p.1 += each * i as f32;
+                i += 1;
+            }
+        }
+    }
+}
+
+impl Pages for Plain {
+    fn count(&self) -> u32 {
+        u32::try_from(self.total.max(1).div_ceil(self.shape.rows)).unwrap_or(u32::MAX)
+    }
+
+    fn size(&self, _: u32) -> (f32, f32) {
+        self.shape.page
+    }
+
+    fn draw(&self, n: u32, cancel: &CancelToken) -> Result<Sheet> {
+        let shape = &self.shape;
+        let mut sheet = Sheet::new(shape.page);
+        let first = u64::from(n) * shape.rows;
+        let block = self
+            .starts
+            .partition_point(|&s| s <= first)
+            .saturating_sub(1);
+        let mut row = self.starts.get(block).copied().unwrap_or(0);
+        let mut at = block as u64 * BLOCK;
+        // 整页一起排：每行一个换行符。
+        let mut text = String::new();
+        let mut spans: Vec<(Range<usize>, Look)> = Vec::new();
+        // 每行：是不是一段的末行、段首的行号。
+        let mut ends: Vec<(bool, Option<u64>)> = Vec::new();
+        'page: while at < self.file.index.len() {
+            if cancel.is_cancelled() {
+                return Err(DecodeError::Cancelled);
+            }
+            for (i, l) in self.lines(at, BLOCK).iter().enumerate() {
+                let line = at + i as u64;
+                let parts = self.wrapped(l);
+                let k = parts.len();
+                if row + k as u64 <= first {
+                    row += k as u64;
+                    continue;
+                }
+                let colors = self
+                    .paint
+                    .as_ref()
+                    .map(|p| p.line(line, |a, n| self.lines(a, n)));
+                for (j, r) in parts.into_iter().enumerate() {
+                    if row >= first + shape.rows {
+                        break 'page;
+                    }
+                    if row >= first {
+                        let start = text.len();
+                        text.push_str(l[r.clone()].trim_end());
+                        let len = text.len() - start;
+                        match &colors {
+                            Some(c) => {
+                                for (s, color, italic, bold) in c {
+                                    let a = s.start.clamp(r.start, r.start + len) - r.start + start;
+                                    let b = s.end.clamp(r.start, r.start + len) - r.start + start;
+                                    if a < b {
+                                        let look = Look {
+                                            color: *color,
+                                            italic: *italic,
+                                            weight: if *bold { 700.0 } else { 400.0 },
+                                            ..shape.look.clone()
+                                        };
+                                        spans.push((a..b, look));
+                                    }
+                                }
+                            }
+                            None => spans.push((start..text.len(), shape.look.clone())),
+                        }
+                        text.push('\n');
+                        ends.push((j + 1 == k, (j == 0).then_some(line + 1)));
+                    }
+                    row += 1;
+                }
+            }
+            at += BLOCK;
+        }
+        text.pop();
+        if spans.is_empty() {
+            return Ok(sheet);
+        }
+        let mut set = setter();
+        let x = shape.margin + shape.gutter;
+        let width = shape.width();
+        let lines = set.lines(&text, &spans, &[], &Setting::default());
+        for (i, (mut l, (last, number))) in lines.into_iter().zip(ends).enumerate() {
+            // 基线放在行高里偏下的地方，每行一样，混排时不会跳动。
+            let y =
+                shape.margin + i as f32 * shape.step + shape.step * 0.5 + shape.look.size * 0.36;
+            if !last && shape.gutter == 0.0 && shape.wrap {
+                justify(&mut l, width, shape.look.size);
+            }
+            sheet.marks.extend(crate::page::shifted(l.marks, x, y));
+            if let Some(n) = number.filter(|_| shape.gutter > 0.0) {
+                let l = set.plain(&n.to_string(), &shape.look.clone().color(NUMBER));
+                let nx = x - self.meter.ascii[usize::from(b'0')] * 2.0 - l.width;
+                sheet.marks.extend(crate::page::shifted(l.marks, nx, y));
+            }
+        }
+        Ok(sheet)
+    }
+
+    fn contents(&self) -> Vec<ContentsEntry> {
+        self.contents.clone()
+    }
+
+    fn describe(&self) -> String {
+        format!(
+            "{} text, {} lines",
+            self.file.charset.name(),
+            self.file.index.len()
+        )
+    }
+}
+
+/// 源文件的字节，不复制。
+struct Bytes(Arc<Source>);
+
+impl AsRef<[u8]> for Bytes {
+    fn as_ref(&self) -> &[u8] {
+        self.0.bytes()
+    }
+}
+
+/// 文本怎样显示。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// 小说、说明。
+    Prose,
+    /// 日志：等宽，不高亮，带行号。
+    Log,
+    /// 代码：按扩展名高亮，带行号。
+    Code,
+    /// 字符画（.nfo）。
+    Art,
+}
+
+pub fn bytes(source: &Arc<Source>) -> specular_textdoc::Bytes {
+    Arc::new(Bytes(Arc::clone(source)))
+}
+
+pub fn text_file(bytes: specular_textdoc::Bytes, dos: bool) -> Result<TextFile> {
+    let open = |b| {
+        TextFile::open(b, dos, &|| false).map_err(|e| match e {
+            specular_textdoc::Error::Binary => {
+                DecodeError::Unsupported("the file holds binary data, not text".into())
+            }
+            e => DecodeError::Unsupported(e.to_string()),
+        })
+    };
+    let file = open(bytes)?;
+    if chinese_first(file.charset, file.body()) {
+        let text = encoding_rs::GBK
+            .decode_without_bom_handling(file.body())
+            .0
+            .into_owned();
+        return open(Arc::new(text));
+    }
+    Ok(file)
+}
+
+/// 很短的国标文件会被猜成繁体、日文、韩文。绝大多数是常用汉字的，其实是国标。
+pub fn chinese_first(guess: Charset, body: &[u8]) -> bool {
+    let Charset::Legacy(e) = guess else {
+        return false;
+    };
+    if e == encoding_rs::GBK || e == encoding_rs::GB18030 {
+        return false;
+    }
+    let (mut common, mut all) = (0u32, 0u32);
+    let mut b = body[..body.len().min(1 << 16)].iter().copied();
+    while let Some(lead) = b.next() {
+        if lead < 0x81 {
+            continue;
+        }
+        let trail = b.next().unwrap_or(0);
+        // 全角标点不算，哪一国的都有。
+        if (0xA1..=0xA3).contains(&lead) && trail >= 0xA1 {
+            continue;
+        }
+        all += 1;
+        common += u32::from((0xB0..=0xD7).contains(&lead) && trail >= 0xA1);
+    }
+    // 韩文也落在这一段，字数够多时猜得准，听它的。
+    let korean = e == encoding_rs::EUC_KR && all >= 60;
+    common >= 2 && common * 100 >= all * 85 && !korean
+}
+
+pub fn source_file(source: &Arc<Source>, dos: bool) -> Result<TextFile> {
+    text_file(bytes(source), dos)
+}
+
+pub fn open(source: Arc<Source>, kind: Kind, format: Format) -> Result<Arc<dyn Session>> {
+    let file = source_file(&source, kind == Kind::Art)?;
+    let name = source
+        .path()
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    show(file, &name, kind, source, format)
+}
+
+/// 显示 `file` 里的文字；`name` 用来认语言。
+pub fn show(
+    file: TextFile,
+    name: &str,
+    kind: Kind,
+    source: Arc<Source>,
+    format: Format,
+) -> Result<Arc<dyn Session>> {
+    let mut shape = match kind {
+        Kind::Prose => Shape::prose(),
+        Kind::Log | Kind::Code => Shape::code(),
+        Kind::Art => {
+            // 行距等于字高，上下的方块才接得起来。
+            let look = Look::mono(9.0);
+            let l = setter().plain("█", &look);
+            Shape {
+                wrap: false,
+                ..Shape::new((0.0, 760.0), 24.0, look, l.ascent + l.descent, 8)
+            }
+        }
+    };
+    let numbers = matches!(kind, Kind::Log | Kind::Code);
+    let paint = (kind == Kind::Code && file.bytes().len() <= MAX_HIGHLIGHT)
+        .then(|| Paint::of(name, &file))
+        .flatten();
+    // 全是空行也要有一页。
+    shape.rows = shape.rows.max(1);
+    let pages = Plain::new(file, shape, paint, numbers, kind == Kind::Prose);
+    session(Box::new(pages), source, format)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_chinese_files() {
+        let read = |b: &[u8]| {
+            text_file(Arc::new(b.to_vec()), false)
+                .unwrap()
+                .head_text(99)
+        };
+        let gbk = |s: &str| encoding_rs::GBK.encode(s).0.into_owned();
+        for s in ["第三首\n歌\\3.wav\n", "你好\n", "价格：九块九\n"] {
+            assert_eq!(read(&gbk(s)), s);
+        }
+        let big5 = encoding_rs::BIG5
+            .encode("歡迎光臨，這裡是臺北車站")
+            .0
+            .into_owned();
+        assert_eq!(read(&big5), "歡迎光臨，這裡是臺北車站");
+        let latin = encoding_rs::WINDOWS_1252
+            .encode("café crème brûlée")
+            .0
+            .into_owned();
+        assert_eq!(read(&latin), "café crème brûlée");
+    }
+
+    fn plain(text: &str, shape: Shape) -> Plain {
+        let file = text_file(Arc::new(text.as_bytes().to_vec()), false).unwrap();
+        Plain::new(file, shape, None, false, true)
+    }
+
+    #[test]
+    fn wraps_like_a_book() {
+        let look = Look::new(10.0);
+        let m = Meter::new(&look);
+        let cut = |s: &str, w: f32| -> Vec<String> {
+            wrap(s, &m, w)
+                .into_iter()
+                .map(|r| s[r].to_owned())
+                .collect()
+        };
+        assert_eq!(cut("一二三四五六七", 30.0), ["一二三", "四五六", "七"]);
+        // 句号不放行首，左括号不放行尾。
+        assert_eq!(cut("一二三。四", 30.0), ["一二", "三。四"]);
+        assert_eq!(cut("一二（三四", 30.0), ["一二", "（三四"]);
+        assert_eq!(cut("", 30.0), [""]);
+        let words = cut("hello brave new world", 60.0);
+        assert!(words.iter().all(|w| !w.starts_with(' ')), "{words:?}");
+        assert_eq!(words.concat(), "hello brave new world");
+        // 没有空格的长串也要折。
+        assert!(cut(&"x".repeat(100), 60.0).len() > 5);
+    }
+
+    #[test]
+    fn every_line_is_on_some_page() {
+        let text: String = (0..3000)
+            .map(|i| format!("第{i}行，{}\n", "字".repeat(i % 90)))
+            .collect();
+        let p = plain(&text, Shape::prose());
+        let rows: u64 = p
+            .lines(0, 5000)
+            .iter()
+            .map(|l| p.wrapped(l).len() as u64)
+            .sum();
+        assert_eq!(p.total, rows);
+        assert_eq!(u64::from(p.count()), rows.div_ceil(p.shape.rows));
+        let last = p.draw(p.count() - 1, &CancelToken::new()).unwrap();
+        assert!(!last.marks.is_empty());
+        let mid = p.draw(p.count() / 2, &CancelToken::new()).unwrap();
+        let glyphs = |s: &Sheet| {
+            s.marks
+                .iter()
+                .filter(|m| matches!(m, Mark::Glyphs(_)))
+                .count()
+        };
+        assert!(glyphs(&mid) >= p.shape.rows as usize);
+    }
+
+    #[test]
+    fn chapters() {
+        for s in ["第十二章 风雪", "第3回", "  第 100 章", "Chapter 7", "楔子"] {
+            assert!(is_chapter(s), "{s}");
+        }
+        for s in ["第二天，他走了", "第章", "Chapter and verse", "正文"] {
+            assert!(!is_chapter(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn cleans_controls() {
+        assert_eq!(clean("a\tb\u{1b}[31mred\u{1b}[0m", 4), "a   bred");
+        assert_eq!(clean("汉\tx", 4), "汉  x");
+    }
+}

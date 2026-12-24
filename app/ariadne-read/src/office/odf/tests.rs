@@ -1,0 +1,249 @@
+use super::super::xml::Package;
+use super::*;
+
+const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="s" xmlns:text="t" xmlns:table="b" xmlns:draw="d" xmlns:fo="f" xmlns:svg="v" xmlns:number="n" xmlns:calcext="c" xmlns:loext="l" xmlns:presentation="p" xmlns:chart="h" xmlns:xlink="x""#;
+
+/// 拼一份不打包的文档，换成 Office 的部件。
+fn made(kind: &str, styles: &str, body: &str) -> Package {
+    let x = format!(
+        r#"<?xml version="1.0"?><office:document {NS} office:mimetype="application/vnd.oasis.opendocument.{kind}">{styles}<office:body><office:{kind}>{body}</office:{kind}></office:body></office:document>"#
+    );
+    assert!(sniff(x.as_bytes()));
+    assert_eq!(is_sheet(x.as_bytes()), kind == "spreadsheet");
+    convert(x.as_bytes()).unwrap()
+}
+
+fn sheet(p: &Package) -> String {
+    let name = p
+        .names()
+        .find(|n| n.starts_with("xl/") && n.contains("sheet") && !n.contains("rels"))
+        .unwrap()
+        .to_owned();
+    p.text(&name).unwrap()
+}
+
+#[test]
+fn formulas_become_excel() {
+    let f = formula::convert;
+    assert_eq!(f("of:=SUM([.A1:.B3];2)"), "SUM(A1:B3,2)");
+    assert_eq!(f("of:=[$表1.$A$1]*2"), "表1!$A$1*2");
+    assert_eq!(f("of:=['a.b c'.C3]"), "'a.b c'!C3");
+    assert_eq!(f(r#"of:=IF([.A1]="x;y";1;0)"#), r#"IF(A1="x;y",1,0)"#);
+    assert_eq!(f("of:=SUM({1;2|3;4})"), "SUM({1,2;3,4})");
+    assert_eq!(f("of:=$$总数+1"), "总数+1");
+    assert_eq!(f("of:=COM.MICROSOFT.CONCAT([.A1])"), "CONCAT(A1)");
+}
+
+#[test]
+fn a_row_may_hold_a_chart_with_its_own_rows() {
+    let row = "<table:table-row><table:table-cell><table:table><table:table-row table:x=\"1\"><a/></table:table-row><table:table-row/><table:table-rows/></table:table></table:table-cell></table:table-row>";
+    let text = format!("{row}<b/>");
+    assert_eq!(row_end(&text, "<table:table-row>".len()), Some(row.len()));
+    assert_eq!(row_end("<table:table-row>", 17), None);
+}
+
+#[test]
+fn cells_keep_values_and_formats() {
+    let p = made(
+        "spreadsheet",
+        r##"<office:automatic-styles>
+        <number:date-style style:name="N1"><number:year number:style="long"/><number:text>年</number:text><number:month/><number:text>-</number:text><number:day number:style="long"/></number:date-style>
+        <number:number-style style:name="N3P0"><number:number number:decimal-places="2" number:min-integer-digits="1" number:grouping="true"/></number:number-style>
+        <number:number-style style:name="N3"><style:text-properties fo:color="#ff0000"/><number:text>-</number:text><number:number number:decimal-places="2" number:min-integer-digits="1"/><style:map style:condition="value()&gt;=0" style:apply-style-name="N3P0"/></number:number-style>
+        <number:time-style style:name="N4" number:truncate-on-overflow="false"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/></number:time-style>
+        <style:style style:name="c1" style:family="table-cell" style:data-style-name="N1"/>
+        <style:style style:name="c3" style:family="table-cell" style:data-style-name="N3"/>
+        <style:style style:name="c4" style:family="table-cell" style:data-style-name="N4"/></office:automatic-styles>"##,
+        r#"<table:table table:name="甲"><table:table-row>
+        <table:table-cell table:style-name="c1" office:value-type="date" office:date-value="2024-02-29T18:00:00"/>
+        <table:table-cell table:style-name="c3" office:value-type="float" office:value="-1.5"/>
+        <table:table-cell table:style-name="c4" office:value-type="time" office:time-value="PT36H30M00S"/>
+        <table:table-cell office:value-type="string"><text:p>一</text:p><text:p>二</text:p></table:table-cell>
+        <table:table-cell table:formula="of:=[.B1]*2" office:value-type="float" office:value="-3"/>
+        <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
+        </table:table-row></table:table>"#,
+    );
+    let (s, styles) = (sheet(&p), p.text("xl/styles.xml").unwrap());
+    for want in [
+        "<v>45351.75</v>",
+        "<v>-1.5</v>",
+        "<v>1.52083",
+        "<v>-3</v>",
+        "一\n二",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    for want in ["yyyy&quot;年&quot;m-dd", "#,##0.00;[Red]-0.00", "[h]:mm"] {
+        assert!(styles.contains(want), "{want}\n{styles}");
+    }
+}
+
+#[test]
+fn merged_cells_share_their_frame() {
+    let p = made(
+        "spreadsheet",
+        r##"<office:automatic-styles><style:style style:name="c1" style:family="table-cell"><style:table-cell-properties fo:border="1pt solid #000000"/></style:style></office:automatic-styles>"##,
+        r#"<table:table table:name="甲"><table:table-row><table:table-cell table:style-name="c1" table:number-columns-spanned="2" table:number-rows-spanned="1" office:value-type="string"><text:p>宽</text:p></table:table-cell><table:covered-table-cell/></table:table-row></table:table>"#,
+    );
+    let s = sheet(&p);
+    assert!(s.contains(r#"<mergeCell ref="A1:B1"/>"#), "{s}");
+    let style = |cell: &str| {
+        s.split(&format!("r=\"{cell}\""))
+            .nth(1)
+            .and_then(|t| t.split("s=\"").nth(1)?.split('"').next().map(str::to_owned))
+    };
+    assert_eq!(style("A1"), style("B1"));
+}
+
+#[test]
+fn conditions_and_sparklines() {
+    let p = made(
+        "spreadsheet",
+        r##"<office:styles><style:style style:name="Bad" style:display-name="坏" style:family="table-cell"><style:text-properties fo:color="#cc0000"/></style:style></office:styles>"##,
+        r##"<table:table table:name="甲"><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row>
+        <calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="甲.A1:甲.A9">
+        <calcext:condition calcext:apply-style-name="坏" calcext:value="between(1,MAX(2,3))" calcext:base-cell-address="甲.A1"/>
+        <calcext:condition calcext:apply-style-name="坏" calcext:value="formula-is([.$A1]&gt;3)" calcext:base-cell-address="甲.A1"/>
+        </calcext:conditional-format></calcext:conditional-formats>
+        <calcext:sparkline-groups><calcext:sparkline-group calcext:type="column" calcext:color-series="#112233"><calcext:sparklines><calcext:sparkline calcext:cell-address="甲.C1" calcext:data-range="甲.A1:甲.A9"/></calcext:sparklines></calcext:sparkline-group></calcext:sparkline-groups>
+        </table:table>"##,
+    );
+    let s = sheet(&p);
+    for want in [
+        r#"operator="between""#,
+        "<formula>1</formula><formula>MAX(2,3)</formula>",
+        r#"type="expression""#,
+        r#"home="A1""#,
+        "$A1&gt;3",
+        r#"type="column""#,
+        "C1</",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    assert!(p.text("xl/styles.xml").unwrap().contains("CC0000"));
+}
+
+fn document(p: &Package) -> String {
+    p.text("word/document.xml").unwrap()
+}
+
+#[test]
+fn text_keeps_lists_sections_and_breaks() {
+    let p = made(
+        "text",
+        r##"<office:automatic-styles>
+        <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:break-before="page" fo:text-align="center" fo:margin-left="1cm"/></style:style>
+        <style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold" fo:color="#ff0000" fo:font-size="14pt"/></style:style>
+        <text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" fo:text-indent="-0.6cm" fo:margin-left="1.2cm"/></style:list-level-properties></text:list-level-style-number></text:list-style>
+        <style:style style:name="S1" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="1cm"/></style:section-properties></style:style>
+        </office:automatic-styles>"##,
+        r#"<text:p>头<text:s text:c="3"/>尾<text:tab/><text:line-break/></text:p>
+        <text:p text:style-name="P1">中<text:span text:style-name="T1">红</text:span></text:p>
+        <text:list text:style-name="L1"><text:list-item><text:p>甲</text:p></text:list-item><text:list-item><text:p>乙</text:p></text:list-item></text:list>
+        <text:section text:style-name="S1"><text:p>两栏</text:p></text:section>"#,
+    );
+    let d = document(&p);
+    for want in [
+        "<t xml:space=\"preserve\">   </t>",
+        "<tab/>",
+        "<cols num=\"2\"",
+        "left=\"680\" right=\"0\" hanging=\"340\"",
+        "<br/>",
+        "FF0000",
+        "甲",
+        "乙",
+    ] {
+        assert!(d.contains(want), "{want}\n{d}");
+    }
+    assert_eq!(d.matches("<pageBreakBefore/>").count(), 1);
+    let numbers = p.text("word/numbering.xml").unwrap();
+    assert!(
+        numbers.contains("decimal") && numbers.contains("%1."),
+        "{numbers}"
+    );
+}
+
+#[test]
+fn tables_span_rows_and_columns() {
+    let p = made(
+        "text",
+        "",
+        r#"<table:table><table:table-column table:number-columns-repeated="3"/>
+        <table:table-row><table:table-cell table:number-rows-spanned="2"><text:p>高</text:p></table:table-cell><table:table-cell table:number-columns-spanned="2"><text:p>宽</text:p></table:table-cell><table:covered-table-cell/></table:table-row>
+        <table:table-row><table:covered-table-cell/><table:table-cell><text:p>一</text:p></table:table-cell><table:table-cell><text:p>二</text:p></table:table-cell></table:table-row></table:table>"#,
+    );
+    let d = document(&p);
+    assert!(
+        d.contains("gridSpan") && d.matches("vMerge").count() == 2,
+        "{d}"
+    );
+    let at = |s: &str| d.find(s).unwrap_or_else(|| panic!("{s}\n{d}"));
+    assert!(at("高") < at("宽") && at("宽") < at("一") && at("一") < at("二"));
+}
+
+#[test]
+fn slides_place_their_shapes() {
+    let p = made(
+        "presentation",
+        r##"<office:automatic-styles>
+        <style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="19.05cm"/></style:page-layout>
+        <style:style style:name="g1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#00aa00" draw:stroke="none"/></style:style>
+        </office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles>"##,
+        r#"<draw:page draw:name="第一页" draw:master-page-name="M"><draw:custom-shape draw:style-name="g1" svg:x="2.54cm" svg:y="1in" svg:width="5.08cm" svg:height="72pt"><text:p>你好</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape></draw:page>
+        <draw:page draw:master-page-name="M"/>"#,
+    );
+    let show = p.text("ppt/presentation.xml").unwrap();
+    assert!(
+        show.contains("9144000") && show.contains("6858000"),
+        "{show}"
+    );
+    assert_eq!(
+        p.names()
+            .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
+            .count(),
+        2
+    );
+    let s = p.text("ppt/slides/slide1.xml").unwrap();
+    for want in [
+        r#"<off x="914400" y="914400"/>"#,
+        r#"<ext cx="1828800" cy="914400"/>"#,
+        "00AA00",
+        "你好",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+}
+
+#[test]
+fn a_bare_equation_is_a_document() {
+    let x = r#"<?xml version="1.0"?><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mfrac><mi>a</mi><mn>2</mn></mfrac></semantics></math>"#;
+    let mut o = Odf::default();
+    let root = o.tree(x.into(), false).unwrap();
+    let o = o.sorted(&root).unwrap();
+    let p = Maker::new(&o, o.kind).document().unwrap();
+    let d = document(&p);
+    assert!(d.contains("mfrac") || d.contains("<f>"), "{d}");
+}
+
+#[test]
+fn lengths_and_colours() {
+    assert_eq!(length("2.54cm").map(f64::round), Some(72.0));
+    assert_eq!(length("1in"), Some(72.0));
+    assert_eq!(length("12pt"), Some(12.0));
+    assert_eq!(length("auto"), None);
+    assert_eq!(percent("150%"), Some(1.5));
+    assert_eq!(ink("#a1b2c3").as_deref(), Some("A1B2C3"));
+    assert_eq!(ink("transparent"), None);
+}
+
+#[test]
+fn rubbish_is_refused() {
+    for x in [
+        "",
+        "PK\u{3}\u{4}",
+        "<office:document",
+        "<?xml version=\"1.0\"?><office:document></office:document>",
+    ] {
+        assert!(convert(x.as_bytes()).is_err());
+    }
+}

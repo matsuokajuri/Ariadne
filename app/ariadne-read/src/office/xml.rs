@@ -1,0 +1,438 @@
+//! Office 文档的零件：压缩包里的文件、它们之间的关系，和一棵好用的 XML 树。
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
+use std::ops::Deref;
+use std::rc::Rc;
+
+/// 一个零件最大解压到多少，防着故意做坏的压缩包。
+const MOST: u64 = 512 << 20;
+/// 嵌套太深的不要，正常文档到不了。
+const DEEPEST: usize = 220;
+
+pub struct Package {
+    zip: Option<RefCell<zip::ZipArchive<Cursor<Vec<u8>>>>>,
+    /// 旧格式换过来的零件，直接放在内存里。
+    parts: HashMap<String, Vec<u8>>,
+    /// 小写的路径 → 压缩包里的真名。有些软件写出来的大小写对不上。
+    names: HashMap<String, String>,
+}
+
+impl Package {
+    pub fn open(bytes: Vec<u8>) -> Option<Package> {
+        let zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
+        let names = zip
+            .file_names()
+            .filter_map(|n| Some(n.ok()?.into_owned()))
+            .map(|n| {
+                (
+                    n.replace('\\', "/").trim_start_matches('/').to_lowercase(),
+                    n.clone(),
+                )
+            })
+            .collect();
+        Some(Package {
+            zip: Some(RefCell::new(zip)),
+            names,
+            parts: HashMap::new(),
+        })
+    }
+
+    pub fn made(parts: HashMap<String, Vec<u8>>) -> Package {
+        let names = parts
+            .keys()
+            .map(|n| (n.to_lowercase(), n.clone()))
+            .collect();
+        Package {
+            zip: None,
+            names,
+            parts,
+        }
+    }
+
+    pub fn has(&self, path: &str) -> bool {
+        self.names.contains_key(&path.to_lowercase())
+    }
+
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.names.keys().map(String::as_str)
+    }
+
+    pub fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let name = self.names.get(&path.to_lowercase())?;
+        if let Some(p) = self.parts.get(name) {
+            return Some(p.clone());
+        }
+        let mut zip = self.zip.as_ref()?.borrow_mut();
+        let f = zip.by_name(name).ok()?;
+        let mut v = Vec::with_capacity(f.size().min(16 << 20) as usize);
+        f.take(MOST).read_to_end(&mut v).ok()?;
+        Some(v)
+    }
+
+    pub fn text(&self, path: &str) -> Option<String> {
+        let b = self.read(path)?;
+        let (enc, bom) = encoding_rs::Encoding::for_bom(&b).unwrap_or((encoding_rs::UTF_8, 0));
+        Some(enc.decode_without_bom_handling(&b[bom..]).0.into_owned())
+    }
+
+    pub fn xml(&self, path: &str) -> Option<El> {
+        parse(&self.text(path)?)
+    }
+
+    /// 零件 `part` 引用了哪些别的零件。
+    pub fn rels(&self, part: &str) -> Rels {
+        let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
+        let path = if dir.is_empty() {
+            format!("_rels/{name}.rels")
+        } else {
+            format!("{dir}/_rels/{name}.rels")
+        };
+        let mut out = Rels::default();
+        for r in self.xml(&path).iter().flat_map(|x| x.all("Relationship")) {
+            let (Some(id), Some(target)) = (r.at("Id"), r.at("Target")) else {
+                continue;
+            };
+            let kind = r
+                .at("Type")
+                .unwrap_or("")
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+                .to_owned();
+            let external = r.at("TargetMode") == Some("External");
+            let target = if external {
+                target.to_owned()
+            } else {
+                join(dir, target)
+            };
+            out.0.insert(
+                id.to_owned(),
+                Rel {
+                    kind,
+                    target,
+                    external,
+                },
+            );
+        }
+        out
+    }
+}
+
+/// `dir` 里的相对路径 `to`。
+fn join(dir: &str, to: &str) -> String {
+    let mut parts: Vec<&str> = if to.starts_with('/') {
+        Vec::new()
+    } else {
+        dir.split('/').collect()
+    };
+    for p in to.split(['/', '\\']) {
+        match p {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            p => parts.push(p),
+        }
+    }
+    parts.retain(|p| !p.is_empty());
+    parts.join("/")
+}
+
+#[derive(Clone, Debug)]
+pub struct Rel {
+    pub kind: String,
+    pub target: String,
+    pub external: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Rels(HashMap<String, Rel>);
+
+impl Rels {
+    pub fn target(&self, id: &str) -> Option<&str> {
+        self.0
+            .get(id)
+            .filter(|r| !r.external)
+            .map(|r| r.target.as_str())
+    }
+
+    /// 所有的零件：路径和类型。
+    pub fn list(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .values()
+            .filter(|r| !r.external)
+            .map(|r| (r.target.as_str(), r.kind.as_str()))
+    }
+
+    /// 第一个这种类型的。
+    pub fn of(&self, kind: &str) -> Option<&str> {
+        let mut v: Vec<_> = self
+            .0
+            .values()
+            .filter(|r| r.kind == kind && !r.external)
+            .collect();
+        v.sort_by(|a, b| a.target.cmp(&b.target));
+        v.first().map(|r| r.target.as_str())
+    }
+}
+
+/// 一个元素。名字不带前缀，只有会和别的重名的才带（`w14:`、`r:`）。
+#[derive(Clone, Debug, Default)]
+pub struct Node {
+    pub name: Box<str>,
+    pub attrs: Vec<(Box<str>, Box<str>)>,
+    pub kids: Vec<El>,
+    /// 紧跟在开头的文字；混排文字在 `kids` 里是没有名字的元素。
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct El(Rc<Node>);
+
+impl El {
+    pub fn new(n: Node) -> El {
+        El(Rc::new(n))
+    }
+}
+
+impl From<Node> for El {
+    fn from(n: Node) -> El {
+        El::new(n)
+    }
+}
+
+impl Deref for El {
+    type Target = Node;
+    fn deref(&self) -> &Node {
+        &self.0
+    }
+}
+
+impl Node {
+    pub fn is(&self, name: &str) -> bool {
+        &*self.name == name
+    }
+
+    pub fn at(&self, name: &str) -> Option<&str> {
+        self.attrs.iter().find(|a| &*a.0 == name).map(|a| &*a.1)
+    }
+
+    pub fn num(&self, name: &str) -> Option<f64> {
+        number(self.at(name)?)
+    }
+
+    /// 开关属性。
+    pub fn flag(&self, name: &str) -> Option<bool> {
+        self.at(name).map(truth)
+    }
+
+    pub fn kid(&self, name: &str) -> Option<&El> {
+        self.kids.iter().find(|k| k.is(name))
+    }
+
+    /// 一路往下找，`/` 分隔。
+    pub fn down(&self, path: &str) -> Option<&El> {
+        let (first, rest) = path.split_once('/').unwrap_or((path, ""));
+        let k = self.kid(first)?;
+        if rest.is_empty() {
+            Some(k)
+        } else {
+            k.down(rest)
+        }
+    }
+
+    pub fn all<'a>(&'a self, name: &'a str) -> impl DoubleEndedIterator<Item = &'a El> + 'a {
+        self.kids.iter().filter(move |k| k.is(name))
+    }
+
+    /// 子元素 `name` 的 `val`。
+    pub fn val(&self, name: &str) -> Option<&str> {
+        self.kid(name)?.at("val")
+    }
+
+    pub fn val_num(&self, name: &str) -> Option<f64> {
+        number(self.val(name)?)
+    }
+
+    /// 开关元素：在就是开，除非写明了关。
+    pub fn on(&self, name: &str) -> Option<bool> {
+        self.kid(name).map(|k| k.at("val").is_none_or(truth))
+    }
+
+    /// 不管多深，第一个叫这个名字的。
+    pub fn find(&self, name: &str) -> Option<&El> {
+        self.kids
+            .iter()
+            .find_map(|k| if k.is(name) { Some(k) } else { k.find(name) })
+    }
+
+    pub fn find_all<'a>(&'a self, name: &str, out: &mut Vec<&'a El>) {
+        for k in &self.kids {
+            if k.is(name) {
+                out.push(k);
+            }
+            k.find_all(name, out);
+        }
+    }
+
+    /// 里面所有的文字。
+    pub fn words(&self) -> String {
+        let mut s = self.text.clone();
+        for k in &self.kids {
+            s.push_str(&k.words());
+        }
+        s
+    }
+}
+
+pub fn truth(v: &str) -> bool {
+    !matches!(v, "0" | "false" | "off" | "none" | "f" | "no")
+}
+
+pub fn number(v: &str) -> Option<f64> {
+    v.trim().parse::<f64>().ok().filter(|n| n.is_finite())
+}
+
+/// 我们看得懂的扩展；`AlternateContent` 要的都在里面才用它的首选内容。
+const KNOWN: [&str; 16] = [
+    "wps", "wpg", "wpc", "wp14", "w14", "w15", "w16se", "a14", "p14", "p15", "c14", "x14", "x14ac",
+    "xr", "v", "wne",
+];
+
+pub fn parse(text: &str) -> Option<El> {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    let doc = roxmltree::Document::parse_with_options(text, options).ok()?;
+    let mut v = Vec::new();
+    grow(doc.root_element(), &mut v, 0);
+    v.pop()
+}
+
+fn local(ns: Option<&str>, name: &str) -> Box<str> {
+    match ns {
+        Some(n) if n.ends_with("/relationships") => format!("r:{name}").into(),
+        Some(n) if n.contains("/word/201") && n.ends_with("wordml") => format!("w14:{name}").into(),
+        Some("http://openoffice.org/2010/draw") => format!("ooo:{name}").into(),
+        _ => name.into(),
+    }
+}
+
+fn grow(n: roxmltree::Node<'_, '_>, out: &mut Vec<El>, depth: usize) {
+    if n.is_text() {
+        out.push(El(Rc::new(Node {
+            text: n.text().unwrap_or("").to_owned(),
+            ..Node::default()
+        })));
+        return;
+    }
+    if !n.is_element() || depth > DEEPEST {
+        return;
+    }
+    let tag = n.tag_name();
+    if tag.name() == "AlternateContent" {
+        let able = |c: &roxmltree::Node<'_, '_>| {
+            c.tag_name().name() == "Choice"
+                && c.attribute("Requires")
+                    .is_some_and(|r| r.split_whitespace().all(|p| KNOWN.contains(&p)))
+        };
+        let pick = n
+            .children()
+            .find(able)
+            .or_else(|| n.children().find(|c| c.tag_name().name() == "Fallback"));
+        for k in pick
+            .iter()
+            .flat_map(|p| p.children())
+            .filter(roxmltree::Node::is_element)
+        {
+            grow(k, out, depth + 1);
+        }
+        return;
+    }
+    let mut kids = Vec::new();
+    let mut text = String::new();
+    // 元素之间的空白不要，`<t> </t>` 这样只有空白的要。
+    let mixed = n.children().any(|c| c.is_element());
+    // 开放文档的段落里，两截字中间的空格是真的空格。
+    let prose = tag
+        .namespace()
+        .is_some_and(|x| x.ends_with(":xmlns:text:1.0"))
+        && matches!(tag.name(), "p" | "h" | "span" | "a");
+    for k in n.children() {
+        if k.is_text() {
+            let t = k.text().unwrap_or("");
+            if !mixed {
+                text.push_str(t);
+            } else if prose || !t.trim().is_empty() {
+                grow(k, &mut kids, depth + 1);
+            }
+        } else {
+            grow(k, &mut kids, depth + 1);
+        }
+    }
+    out.push(El(Rc::new(Node {
+        name: if tag
+            .namespace()
+            .is_some_and(|x| x.ends_with("/relationships"))
+        {
+            tag.name().into()
+        } else {
+            local(tag.namespace(), tag.name())
+        },
+        attrs: n
+            .attributes()
+            .map(|a| (local(a.namespace(), a.name()), a.value().into()))
+            .collect(),
+        kids,
+        text,
+    })));
+}
+
+/// 网页里的文字。
+pub fn escape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 8);
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' => o.push_str("&quot;"),
+            '\0'..='\x08' | '\x0B' | '\x0C' | '\x0E'..='\x1F' => {}
+            c => o.push(c),
+        }
+    }
+    o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_what_it_understands() {
+        let x = r#"<r xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+            <mc:AlternateContent><mc:Choice Requires="wps"><a r:id="1" id="2"/></mc:Choice><mc:Fallback><b/></mc:Fallback></mc:AlternateContent>
+            <mc:AlternateContent><mc:Choice Requires="cx9"><c/></mc:Choice><mc:Fallback><d><e val="0"/></d></mc:Fallback></mc:AlternateContent>
+            <t> </t></r>"#;
+        let e = parse(x).unwrap();
+        assert_eq!(
+            e.kids.iter().map(|k| &*k.name).collect::<Vec<_>>(),
+            ["a", "d", "t"]
+        );
+        assert_eq!(
+            (e.kids[0].at("r:id"), e.kids[0].at("id")),
+            (Some("1"), Some("2"))
+        );
+        assert_eq!(e.kids[1].on("e"), Some(false));
+        assert_eq!(e.words(), " ");
+    }
+
+    #[test]
+    fn paths_between_parts() {
+        assert_eq!(join("ppt/slides", "../media/a.png"), "ppt/media/a.png");
+        assert_eq!(join("word", "/customXml/item1.xml"), "customXml/item1.xml");
+    }
+}

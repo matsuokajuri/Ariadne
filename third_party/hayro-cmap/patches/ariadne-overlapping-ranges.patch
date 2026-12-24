@@ -1,0 +1,304 @@
+diff --git a/src/bcmap/mod.rs b/src/bcmap/mod.rs
+--- a/src/bcmap/mod.rs
++++ b/src/bcmap/mod.rs
+@@ -12,7 +12,7 @@ pub use embedded::load_embedded;
+ use crate::bcmap::embedded::BUNDLE;
+ use crate::{
+     BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange, Metadata,
+-    PartitionedRanges, Range, WritingMode, parse,
++    PartitionedRanges, Range, WritingMode, parse, settle,
+ };
+ use huffman::HuffmanTable;
+ use reader::Reader;
+@@ -175,9 +175,9 @@ pub(crate) fn parse<'a>(
+         }
+     }
+ 
+-    cid_ranges.sort();
+-    notdef_ranges.sort();
+-    bf_entries.sort_by_key(|a| a.range.start);
++    cid_ranges.settle();
++    notdef_ranges.settle();
++    settle(&mut bf_entries);
+ 
+     Some(CMap {
+         metadata: Metadata {
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -29,8 +29,10 @@ pub fn load_embedded(_name: CMapName<'_>) -> Option<&'static [u8]> {
+ }
+ 
+ use alloc::boxed::Box;
++use alloc::collections::BinaryHeap;
+ use alloc::string::String;
+ use alloc::vec::Vec;
++use core::cmp::Reverse;
+ 
+ /// A CID (Character Identifier).
+ pub type Cid = u32;
+@@ -454,6 +456,31 @@ impl CMap {
+         None
+     }
+ 
++    /// Return how many bytes the code at the start of `bytes` takes according to the codespace
++    /// ranges, for codes that no CID is assigned to. A code outside all of them takes as many as
++    /// the ranges it begins like, or else as many as the shortest range.
++    pub fn code_len(&self, bytes: &[u8]) -> Option<u8> {
++        let ranges = || self.chain().flat_map(|cmap| &cmap.codespace_ranges);
++        // How many bytes of the code agree with the range.
++        let agree = |r: &CodespaceRange| {
++            let len = usize::from(r.number_bytes);
++            let (low, high) = (r.low.to_be_bytes(), r.high.to_be_bytes());
++            let bounds = low.iter().zip(&high).skip(4_usize.saturating_sub(len));
++            bounds
++                .zip(bytes)
++                .take_while(|((low, high), b)| (*low..=*high).contains(b))
++                .count()
++        };
++
++        ranges()
++            .max_by_key(|r| {
++                let n = agree(r);
++                let whole = n == usize::from(r.number_bytes);
++                (whole, if whole { 0 } else { n }, Reverse(r.number_bytes))
++            })
++            .map(|r| r.number_bytes)
++    }
++
+     /// Look up the bf string of a character code.
+     pub fn lookup_bf_string(&self, code: u32) -> Option<BfString> {
+         self.lookup_bf_string_inner(code, true)
+@@ -496,8 +523,11 @@ impl CMap {
+     }
+ }
+ 
+-trait HasRange {
++pub(crate) trait HasRange: Sized {
+     fn range(&self) -> &Range;
++    fn range_mut(&mut self) -> &mut Range;
++    /// The part of this entry from `start` to `end`, which lie within its range.
++    fn cut(&self, start: u32, end: u32) -> Option<Self>;
+ }
+ 
+ fn find_in_ranges<T: HasRange>(entries: &[T], code: u32) -> Option<&T> {
+@@ -551,6 +581,17 @@ impl HasRange for CidRange {
+     fn range(&self) -> &Range {
+         &self.range
+     }
++
++    fn range_mut(&mut self) -> &mut Range {
++        &mut self.range
++    }
++
++    fn cut(&self, start: u32, end: u32) -> Option<Self> {
++        Some(Self {
++            range: Range { start, end },
++            cid_start: self.cid_start.checked_add(start - self.range.start)?,
++        })
++    }
+ }
+ 
+ #[derive(Debug, Clone)]
+@@ -579,10 +620,82 @@ impl PartitionedRanges {
+         self.buckets.get(idx).map(|v| v.as_slice())
+     }
+ 
+-    pub(crate) fn sort(&mut self) {
++    /// Sort the ranges and resolve overlaps, so that they can be searched.
++    pub(crate) fn settle(&mut self) {
+         for bucket in &mut self.buckets {
+-            bucket.sort_by_key(|a| a.range.start);
++            settle(bucket);
++        }
++    }
++}
++
++/// Sort `entries`, which come in the order of their definition, by code. Where they overlap, the
++/// later definition wins: vertical cmaps map a whole row of characters first and then replace a
++/// few codes in the middle of it.
++pub(crate) fn settle<T: HasRange + Clone>(entries: &mut Vec<T>) {
++    let mut sorted: Vec<(usize, T)> = core::mem::take(entries).into_iter().enumerate().collect();
++    sorted.sort_by_key(|(_, e)| e.range().start);
++
++    if sorted
++        .windows(2)
++        .all(|w| w[0].1.range().end < w[1].1.range().start)
++    {
++        entries.extend(sorted.into_iter().map(|(_, e)| e));
++        return;
++    }
++
++    // The ranges covering `at`, the latest definition on top.
++    let mut active: BinaryHeap<(usize, usize)> = BinaryHeap::new();
++    // The entry the last piece was cut from.
++    let mut last = None;
++    let mut next = 0;
++    let mut at = 0_u64;
++
++    loop {
++        while let Some((_, i)) = active.peek()
++            && u64::from(sorted[*i].1.range().end) < at
++        {
++            active.pop();
++        }
++
++        if active.is_empty() {
++            let Some((_, e)) = sorted.get(next) else {
++                return;
++            };
++            at = at.max(u64::from(e.range().start));
++        }
++
++        while let Some((order, e)) = sorted.get(next)
++            && u64::from(e.range().start) <= at
++        {
++            if u64::from(e.range().end) >= at {
++                active.push((*order, next));
++            }
++            next += 1;
++        }
++
++        let Some((_, i)) = active.peek().copied() else {
++            continue;
++        };
++
++        // Up to the end of this range, or to where another one starts.
++        let from = &sorted[i].1;
++        let mut end = from.range().end;
++        if let Some((_, e)) = sorted.get(next) {
++            end = end.min(e.range().start - 1);
++        }
++
++        if last == Some(i)
++            && let Some(piece) = entries.last_mut()
++        {
++            piece.range_mut().end = end;
++        } else if let Some(piece) = from.cut(at as u32, end) {
++            entries.push(piece);
++            last = Some(i);
++        } else {
++            last = None;
+         }
++
++        at = u64::from(end) + 1;
+     }
+ }
+ 
+@@ -596,6 +709,24 @@ impl HasRange for BfRange {
+     fn range(&self) -> &Range {
+         &self.range
+     }
++
++    fn range_mut(&mut self) -> &mut Range {
++        &mut self.range
++    }
++
++    fn cut(&self, start: u32, end: u32) -> Option<Self> {
++        let offset = u16::try_from(start - self.range.start).ok()?;
++        let mut dst_base = self.dst_base.clone();
++
++        if let Some(unit) = dst_base.last_mut() {
++            *unit = unit.checked_add(offset)?;
++        }
++
++        Some(Self {
++            range: Range { start, end },
++            dst_base,
++        })
++    }
+ }
+ 
+ /// A codespace range defining valid character code byte sequences.
+@@ -754,6 +885,66 @@ endcodespacerange
+         CMap::parse(&data, |_| None).unwrap()
+     }
+ 
++    #[test]
++    fn later_ranges_win() {
++        let cmap = parse_with_preamble(
++            br#"
++3 begincidrange
++<20> <7e> 231
++<829f> <82f1> 842
++<8340> <837e> 925
++endcidrange
++4 begincidrange
++<829f> <829f> 7918
++<82a7> <82a7> 7922
++<82f0> <82f8> 100
++<00> <ff> 1
++endcidrange
++2 beginbfrange
++<0010> <0020> <0041>
++<0012> <0013> <D83DDE00>
++endbfrange"#,
++        );
++        let cid = |code| cmap.lookup_cid_code(code, 2);
++        assert_eq!(cid(0x829f), Some(7918));
++        assert_eq!(cid(0x82a0), Some(843));
++        assert_eq!(cid(0x82a7), Some(7922));
++        assert_eq!(cid(0x82ab), Some(854));
++        assert_eq!(cid(0x82ef), Some(922));
++        assert_eq!(cid(0x82f1), Some(101));
++        assert_eq!(cid(0x82f8), Some(108));
++        assert_eq!(cid(0x82f9), None);
++        assert_eq!(cid(0x8341), Some(926));
++        assert_eq!(cmap.lookup_cid_code(0x21, 1), Some(0x22));
++        // Six pieces of two rows, not one per code.
++        assert_eq!(cmap.cid_ranges(2).len(), 6);
++
++        let bf = |code| cmap.lookup_bf_string(code);
++        assert_eq!(bf(0x10), Some(BfString::Char('A')));
++        assert_eq!(bf(0x13), Some(BfString::Char('\u{1F601}')));
++        assert_eq!(bf(0x14), Some(BfString::Char('E')));
++    }
++
++    #[test]
++    fn length_of_unmapped_codes() {
++        let parse = |ranges: &str| {
++            let data = alloc::format!("4 begincodespacerange {ranges} endcodespacerange");
++            CMap::parse(data.as_bytes(), |_| None).unwrap()
++        };
++        let sjis = parse("<00> <80> <8140> <9ffc> <a0> <df> <e040> <fcfc>");
++        assert_eq!(sjis.code_len(b"\x41\x82"), Some(1));
++        assert_eq!(sjis.code_len(b"\x82\xab"), Some(2));
++        assert_eq!(sjis.code_len(b"\xb1\x82"), Some(1));
++        assert_eq!(sjis.code_len(b"\x82\x20"), Some(2));
++        assert_eq!(sjis.code_len(b"\xff\xff"), Some(1));
++
++        let utf16 = parse("<0000> <d7ff> <d800dc00> <dbffdfff> <e000> <ffff>");
++        assert_eq!(utf16.code_len(b"\x4e\x2d\x65\x87"), Some(2));
++        assert_eq!(utf16.code_len(b"\xd8\x3d\xde\x00"), Some(4));
++        assert_eq!(utf16.code_len(b"\xd8"), Some(4));
++        assert_eq!(parse("").code_len(b"a"), None);
++    }
++
+     #[test]
+     fn metadata_parsing() {
+         let data = br#"
+diff --git a/src/parse.rs b/src/parse.rs
+--- a/src/parse.rs
++++ b/src/parse.rs
+@@ -7,7 +7,7 @@ use hayro_postscript::{Number, Scanner, Token};
+ use crate::bcmap;
+ use crate::{
+     BfRange, CMap, CMapName, CharacterCollection, CidFamily, CidRange, CodespaceRange,
+-    MAX_NESTING_DEPTH, Metadata, PartitionedRanges, Range, WritingMode,
++    MAX_NESTING_DEPTH, Metadata, PartitionedRanges, Range, WritingMode, settle,
+ };
+ 
+ struct Context<F> {
+@@ -126,9 +126,9 @@ pub(crate) fn parse_text(
+         }
+     }
+ 
+-    ranges.sort();
+-    notdef_ranges.sort();
+-    bf_entries.sort_by_key(|a| a.range.start);
++    ranges.settle();
++    notdef_ranges.settle();
++    settle(&mut bf_entries);
+ 
+     // PDFJS-3323 has an invalid CIDSystemInfo, which is ignored.
+     let character_collection = if let (Some(registry), Some(ordering), Some(supplement)) =

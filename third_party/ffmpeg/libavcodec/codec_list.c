@@ -1,0 +1,15 @@
+static const FFCodec * const codec_list[] = {
+    &ff_dnxhd_decoder,
+    &ff_h263_decoder,
+    &ff_rv10_decoder,
+    &ff_rv20_decoder,
+    &ff_rv30_decoder,
+    &ff_rv40_decoder,
+    &ff_rv60_decoder,
+    &ff_atrac3_decoder,
+    &ff_cook_decoder,
+    &ff_ra_144_decoder,
+    &ff_ra_288_decoder,
+    &ff_ralf_decoder,
+    &ff_sipr_decoder,
+    NULL };

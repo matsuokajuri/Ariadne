@@ -353,6 +353,12 @@ const FALLBACK_FAMILIES: &[&str] = &[
     "Noto Sans CJK SC",
     "Noto Sans CJK JP",
     "Noto Sans CJK KR",
+    // Windows.
+    "Microsoft YaHei",
+    "Yu Gothic",
+    "Malgun Gothic",
+    "Segoe UI",
+    "Segoe UI Symbol",
     "Noto Sans Symbols",
     "Noto Sans Symbols2",
 ];

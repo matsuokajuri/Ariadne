@@ -45,6 +45,8 @@ pub enum Vpx {
     Hap(Box<crate::newvid::HapDec>),
     /// VC-2 / Dirac: the sequence header in force carries over.
     Vc2(Box<crate::newvid::Vc2Dec>),
+    /// A decoder the app brought ([`crate::foreign`]).
+    Foreign(Box<dyn crate::foreign::Pictures>),
 }
 
 fn threads() -> usize {
@@ -100,12 +102,19 @@ impl Vpx {
             Codec::Apv => Ok(Vpx::Apv(Box::default())),
             Codec::Hap(_) => Ok(Vpx::Hap(Box::new(crate::newvid::HapDec::new(track)))),
             Codec::Vc2 => Ok(Vpx::Vc2(Box::new(crate::newvid::Vc2Dec::new(track)?))),
+            Codec::Other(f) if crate::foreign::shows(f) => crate::foreign::get()
+                .map_or_else(|| Err(codec.name()), |d| (d.pictures)(track))
+                .map(Vpx::Foreign)
+                .map_err(PlayError::Unsupported),
             c => Vpx::new(c, &track.config),
         }
     }
 
     /// The codecs this backend decodes.
     pub fn handles(codec: Codec) -> bool {
+        if let Codec::Other(c) = codec {
+            return crate::foreign::shows(c);
+        }
         matches!(
             codec,
             Codec::Vp8
@@ -173,6 +182,7 @@ impl Vpx {
             Vpx::Apv(d) => d.decode(data),
             Vpx::Hap(d) => d.decode(data),
             Vpx::Vc2(d) => d.decode(data),
+            Vpx::Foreign(d) => d.decode(data),
             Vpx::JpegXs(seq) => match seq.decode(data) {
                 Ok(s) => jpegxs_frame(data, s).map(Some),
                 Err(specular_jpegxs::Error::Unsupported(m)) => Err(DecodeError::Unsupported(m)),
@@ -202,6 +212,7 @@ impl Vpx {
             Vpx::Apv(d) => **d = Default::default(),
             Vpx::Hap(_) => {}
             Vpx::Vc2(d) => d.reset(),
+            Vpx::Foreign(d) => d.reset(),
         }
     }
 

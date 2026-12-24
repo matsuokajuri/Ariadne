@@ -16,7 +16,7 @@
 //! files with none are reported as unsupported.
 
 use crate::whole::{self, Levels};
-use crate::{DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Result, Session};
+use crate::{DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Result, Session};
 use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, Source};
 use specular_pdf::{Document, OpenError, RenderError, RenderRequest, eps};
 use std::sync::Arc;
@@ -210,6 +210,57 @@ impl PdfSession {
     }
 }
 
+impl PdfSession {
+    /// The part `region` of the page drawn `full` pixels large.
+    fn render(
+        &self,
+        full: (f64, f64),
+        region: Rect,
+        scale: u32,
+        cancel: &CancelToken,
+    ) -> Result<Raster> {
+        let Rect { x, y, w, h } = region;
+        if w == 0 || h == 0 {
+            return Err(DecodeError::Unsupported("empty region".into()));
+        }
+        let (pw, ph) = self.points;
+        let rr = RenderRequest {
+            page: self.page as usize,
+            scale_x: full.0 / f64::from(pw),
+            scale_y: full.1 / f64::from(ph),
+            x,
+            y,
+            width: w,
+            height: h,
+        };
+        let data = self
+            .shared
+            .doc
+            .render(rr, &|| cancel.is_cancelled())
+            .map_err(|e| match e {
+                RenderError::Cancelled => DecodeError::Cancelled,
+                RenderError::TooLarge(..) => DecodeError::TooLarge,
+                e => DecodeError::Malformed(e.to_string()),
+            })?;
+        Ok(Raster {
+            width: w,
+            height: h,
+            origin: (x, y),
+            scale,
+            layout: PixelLayout::Rgba,
+            planes: vec![RasterPlane {
+                width: w,
+                height: h,
+                stride: w as usize * 4,
+                data,
+                h_div: 1,
+                v_div: 1,
+            }],
+            truncated: false,
+        })
+    }
+}
+
 impl Session for PdfSession {
     fn info(&self) -> &ImageInfo {
         &self.info
@@ -241,44 +292,21 @@ impl Session for PdfSession {
             }
             None => (0, 0, sw, sh),
         };
-        if w == 0 || h == 0 {
-            return Err(DecodeError::Unsupported("empty region".into()));
-        }
-        let (pw, ph) = self.points;
-        let rr = RenderRequest {
-            page: self.page as usize,
-            scale_x: f64::from(sw) / f64::from(pw),
-            scale_y: f64::from(sh) / f64::from(ph),
-            x,
-            y,
-            width: w,
-            height: h,
-        };
-        let data = self
-            .shared
-            .doc
-            .render(rr, &|| cancel.is_cancelled())
-            .map_err(|e| match e {
-                RenderError::Cancelled => DecodeError::Cancelled,
-                RenderError::TooLarge(..) => DecodeError::TooLarge,
-                e => DecodeError::Malformed(e.to_string()),
-            })?;
-        Ok(Raster {
-            width: w,
-            height: h,
-            origin: (x, y),
+        self.render(
+            (f64::from(sw), f64::from(sh)),
+            Rect { x, y, w, h },
             scale,
-            layout: PixelLayout::Rgba,
-            planes: vec![RasterPlane {
-                width: w,
-                height: h,
-                stride: w as usize * 4,
-                data,
-                h_div: 1,
-                v_div: 1,
-            }],
-            truncated: false,
-        })
+            cancel,
+        )
+    }
+    fn decode_zoomed(
+        &self,
+        zoom: f64,
+        region: Rect,
+        cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        let (w, h) = (f64::from(self.info.width), f64::from(self.info.height));
+        Some(self.render((w * zoom, h * zoom), region, 1, cancel))
     }
     fn decode_memory(&self, req: &DecodeRequest) -> u64 {
         let s = req.scale.clamp(1, 8);

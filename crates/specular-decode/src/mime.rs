@@ -1107,6 +1107,14 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("dts", Some("audio/vnd.dts")),
     ("ac3", Some("audio/ac3")),
     ("eac3", Some("audio/eac3")),
+    // Dolby TrueHD, only with the app's own decoder: not registered.
+    ("thd", None),
+    ("mlp", None),
+    ("truehd", None),
+    // RealMedia: likewise.
+    ("rm", None),
+    ("rmvb", None),
+    ("ra", None),
     ("amr", Some("audio/AMR")),
     ("awb", Some("audio/AMR-WB")),
     ("wv", Some("audio/x-wavpack")),

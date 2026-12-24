@@ -20,7 +20,8 @@
 //! (`var(--x)`) and Tailwind's `fill-current` / `stroke-current`.
 
 use crate::{
-    DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Registry, Result, Session, svg_css,
+    DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Registry, Result, Session,
+    svg_css,
 };
 use parking_lot::Mutex;
 use resvg::usvg::fontdb;
@@ -102,11 +103,65 @@ fn fonts(set: FontSet) -> &'static Fonts {
     cell.get_or_init(|| load_fonts(set))
 }
 
+/// The system's fonts, in the order `fontdb` finds them itself.
+#[cfg(not(windows))]
+fn load_system_fonts(db: &mut fontdb::Database) {
+    db.load_system_fonts();
+}
+
+/// The system's fonts, in the order `fontdb` finds them itself, but read on several threads:
+/// designers' computers have thousands, and one after the other they take seconds. Threads
+/// of its own, not rayon's: a worker waiting here could pick up another drawing and wait for
+/// itself.
+#[cfg(windows)]
+fn load_system_fonts(db: &mut fontdb::Database) {
+    use std::path::PathBuf;
+    let root = std::env::var_os("SYSTEMROOT").map_or_else(|| "C:\\Windows".into(), PathBuf::from);
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let own = ["Local", "Roaming"].iter().filter_map(|d| {
+        let home = home.as_ref()?;
+        Some(
+            home.join("AppData")
+                .join(d)
+                .join("Microsoft\\Windows\\Fonts"),
+        )
+    });
+    let files: Vec<PathBuf> = std::iter::once(root.join("Fonts"))
+        .chain(own)
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|d| d.flatten().map(|e| e.path()))
+        .filter(|p| {
+            p.extension().is_some_and(|e| {
+                ["ttf", "ttc", "otf", "otc"]
+                    .iter()
+                    .any(|k| e.eq_ignore_ascii_case(k))
+            })
+        })
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let jobs: Vec<_> = files
+        .chunks(files.len().div_ceil(threads).max(1))
+        .map(|part| {
+            let part = part.to_vec();
+            specular_thread::spawn("system-fonts", move || {
+                let mut db = fontdb::Database::new();
+                for f in part {
+                    let _ = db.load_font_file(f);
+                }
+                db.faces().cloned().collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    for face in jobs.into_iter().filter_map(|j| j.join().ok()).flatten() {
+        db.push_face_info(face);
+    }
+}
+
 fn load_fonts(set: FontSet) -> Fonts {
     let t0 = std::time::Instant::now();
     let mut db = fontdb::Database::new();
     if set == FontSet::System {
-        db.load_system_fonts();
+        load_system_fonts(&mut db);
     }
     let system_faces = db.len();
     let mut bundled = None;
@@ -608,43 +663,22 @@ struct SvgSession {
     rasters: Arc<RasterCache>,
 }
 
-impl Session for SvgSession {
-    fn info(&self) -> &ImageInfo {
-        &self.info
-    }
-    /// Vector art stores no samples: transparency is not a property of the encoding.
-    fn alpha(&self) -> Option<crate::Alpha> {
-        None
-    }
-    fn source(&self) -> &Arc<Source> {
-        &self.source
-    }
-    fn decode_preview(&self) -> Option<Result<Raster>> {
-        None
-    }
-    fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster> {
-        if cancel.is_cancelled() {
-            return Err(DecodeError::Cancelled);
-        }
-        let scale = req.scale.clamp(1, 8);
-        let (sw, sh) = (
-            self.info.width.div_ceil(scale),
-            self.info.height.div_ceil(scale),
-        );
-        let (x, y, w, h) = match req.region {
-            Some(r) => {
-                let x = r.x.min(sw);
-                let y = r.y.min(sh);
-                (x, y, r.w.min(sw - x), r.h.min(sh - y))
-            }
-            None => (0, 0, sw, sh),
-        };
+impl SvgSession {
+    /// The part `region` of the drawing drawn `full` pixels large.
+    fn render(
+        &self,
+        full: (f32, f32),
+        region: Rect,
+        scale: u32,
+        cancel: &CancelToken,
+    ) -> Result<Raster> {
+        let Rect { x, y, w, h } = region;
         if w == 0 || h == 0 {
             return Err(DecodeError::Unsupported("empty region".into()));
         }
         let mut pm = tiny_skia::Pixmap::new(w, h).ok_or(DecodeError::TooLarge)?;
         let size = self.tree.size();
-        let (fx, fy) = (sw as f32 / size.width(), sh as f32 / size.height());
+        let (fx, fy) = (full.0 / size.width(), full.1 / size.height());
         let t = tiny_skia::Transform::from_row(fx, 0.0, 0.0, fy, -(x as f32), -(y as f32));
         {
             let _rendering = Rendering::enter(&self.rasters);
@@ -679,6 +713,51 @@ impl Session for SvgSession {
             }],
             truncated: false,
         })
+    }
+}
+
+impl Session for SvgSession {
+    fn info(&self) -> &ImageInfo {
+        &self.info
+    }
+    /// Vector art stores no samples: transparency is not a property of the encoding.
+    fn alpha(&self) -> Option<crate::Alpha> {
+        None
+    }
+    fn source(&self) -> &Arc<Source> {
+        &self.source
+    }
+    fn decode_preview(&self) -> Option<Result<Raster>> {
+        None
+    }
+    fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster> {
+        if cancel.is_cancelled() {
+            return Err(DecodeError::Cancelled);
+        }
+        let scale = req.scale.clamp(1, 8);
+        let (sw, sh) = (
+            self.info.width.div_ceil(scale),
+            self.info.height.div_ceil(scale),
+        );
+        let (x, y, w, h) = match req.region {
+            Some(r) => {
+                let x = r.x.min(sw);
+                let y = r.y.min(sh);
+                (x, y, r.w.min(sw - x), r.h.min(sh - y))
+            }
+            None => (0, 0, sw, sh),
+        };
+        self.render((sw as f32, sh as f32), Rect { x, y, w, h }, scale, cancel)
+    }
+    fn decode_zoomed(
+        &self,
+        zoom: f64,
+        region: Rect,
+        cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        let k = zoom as f32;
+        let full = (self.info.width as f32 * k, self.info.height as f32 * k);
+        Some(self.render(full, region, 1, cancel))
     }
     fn decode_memory(&self, req: &DecodeRequest) -> u64 {
         let s = req.scale.clamp(1, 8);

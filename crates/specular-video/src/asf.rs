@@ -50,6 +50,8 @@ const STREAM_PROPERTIES: [u8; 16] = guid(b"B7DC0791-A9B7-11CF-8EE6-00C00C205365"
 const HEADER_EXTENSION: [u8; 16] = guid(b"5FBF03B5-A92E-11CF-8EE3-00C00C205365");
 const EXT_STREAM_PROPERTIES: [u8; 16] = guid(b"14E6A5CB-C672-4332-8399-A96952065B5A");
 const CONTENT_DESCRIPTION: [u8; 16] = guid(b"75B22633-668E-11CF-A6D9-00AA0062CE6C");
+const EXT_CONTENT_DESCRIPTION: [u8; 16] = guid(b"D2D0A440-E307-11D2-97F0-00A0C95EA850");
+const METADATA_LIBRARY: [u8; 16] = guid(b"44231C94-9498-49D1-A141-1D134E457054");
 const CONTENT_ENCRYPTION: [u8; 16] = guid(b"2211B3FB-BD23-11D2-B4B7-00A0C955FC6E");
 const EXT_CONTENT_ENCRYPTION: [u8; 16] = guid(b"298AE614-2622-4C17-B935-DAE07EE9289C");
 const VIDEO_MEDIA: [u8; 16] = guid(b"BC19EFC0-5B4D-11CF-A8FD-00805F5C442B");
@@ -98,6 +100,96 @@ fn content_description(b: &[u8]) -> Vec<(String, String)> {
             .to_owned();
         if !s.is_empty() {
             out.push(((*name).to_owned(), s));
+        }
+    }
+    out
+}
+
+/// A value of the header's named attributes.
+pub(crate) enum Value<'a> {
+    Text(String),
+    Number(u64),
+    Bytes(&'a [u8]),
+}
+
+fn utf16(b: &[u8]) -> String {
+    let units: Vec<u16> = b
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    String::from_utf16_lossy(&units)
+        .trim_end_matches(char::from(0))
+        .to_owned()
+}
+
+/// The file's tags: the Content Description's lines under `Title`, `Author`, `Copyright`
+/// and `Description`, then the named attributes (`WM/AlbumTitle`...) of the Extended
+/// Content Description and the Metadata Library (where large pictures are).
+pub(crate) fn attributes(d: &[u8]) -> Vec<(String, Value<'_>)> {
+    let mut out = Vec::new();
+    let end = u64le(d, 16).unwrap_or(0) as usize;
+    let mut all = objects(d, 30, end);
+    for (id, from, to) in all.clone() {
+        if id == HEADER_EXTENSION {
+            all.extend(objects(d, from + 22, to));
+        }
+    }
+    for (id, from, to) in all {
+        let b = &d[from..to];
+        if id == CONTENT_DESCRIPTION {
+            out.extend(
+                content_description(b)
+                    .into_iter()
+                    .map(|(k, v)| (k, Value::Text(v))),
+            );
+            continue;
+        }
+        let library = id == METADATA_LIBRARY;
+        if !library && id != EXT_CONTENT_DESCRIPTION {
+            continue;
+        }
+        let word = |at: usize| {
+            Some(usize::from(u16::from_le_bytes([
+                *b.get(at)?,
+                *b.get(at + 1)?,
+            ])))
+        };
+        let mut at = 2;
+        for _ in 0..word(0).unwrap_or(0) {
+            let one = if library {
+                // Language, stream, name length, type, data length; the name, the data.
+                word(at + 4)
+                    .zip(word(at + 6))
+                    .zip(u32le(b, at + 8))
+                    .map(|((name, kind), len)| (at + 12, name, kind, at + 12 + name, len as usize))
+            } else {
+                // Name length, the name, type, data length, the data.
+                word(at).and_then(|name| {
+                    let k = at + 2 + name;
+                    Some((at + 2, name, word(k)?, k + 4, word(k + 2)?))
+                })
+            };
+            let Some((name_at, name, kind, data_at, len)) = one else {
+                break;
+            };
+            let (Some(name), Some(data)) = (
+                b.get(name_at..name_at + name),
+                b.get(data_at..data_at.saturating_add(len)),
+            ) else {
+                break;
+            };
+            at = data_at + len;
+            let value = match kind {
+                0 => Value::Text(utf16(data)),
+                1 => Value::Bytes(data),
+                _ => Value::Number(
+                    data.iter()
+                        .take(8)
+                        .rev()
+                        .fold(0, |n, &x| n << 8 | u64::from(x)),
+                ),
+            };
+            out.push((utf16(name), value));
         }
     }
     out
@@ -864,7 +956,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
             .max()
             .unwrap_or(0);
         movie.audio = Some(AudioTrack {
-            codec,
+            codec: codec.clone(),
             channels,
             sample_rate: rate,
             timescale: 1000,
@@ -873,7 +965,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
             samples: if samples { list } else { Vec::new() },
             edit: Edit::default(),
             layout: Layout::Asf(layout(s.number)),
-            extra: Default::default(),
+            extra: crate::avi::wave_extra(&codec, &s.format),
         });
         movie.has_audio = true;
     }

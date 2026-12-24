@@ -237,7 +237,7 @@ fn unplayable_movies_say_why() {
     s.decode(&DecodeRequest::full(1), &CancelToken::new())
         .unwrap();
     // MPEG-4 Part 2 plays (tests/mpeg4.rs compares it with ffmpeg); a codec without a
-    // decoder says its name.
+    // decoder says its name. This one plays once the app has installed a decoder for it.
     let s = open("mpeg4.mp4", Format::Mp4);
     assert_eq!(s.video().unwrap().unplayable, None);
     s.decode(&DecodeRequest::full(1), &CancelToken::new())

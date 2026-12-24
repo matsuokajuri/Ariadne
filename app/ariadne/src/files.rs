@@ -3,15 +3,23 @@
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
-/// 换文件时会停下来的类型。别的类型仍可直接打开，只是翻文件时跳过（比如字幕、文本）。
+/// 换文件时会停下来的类型。别的类型仍可直接打开，只是翻文件时跳过（比如字幕）。
 const MEDIA: &str = " jpg jpeg jpe jfif png apng gif webp avif jxl jp2 j2k heic heif tif tiff bmp ico tga \
 qoi pnm ppm pgm pbm dds svg svgz exr hdr psd psb xcf kra ora dng cr2 cr3 nef nrw arw raf orf rw2 pef srw \
-mp4 m4v mov mkv webm avi wmv asf flv ts mts m2ts mpg mpeg vob ogv 3gp 3g2 mxf rm rmvb \
-mp3 flac wav m4a aac ogg oga opus wma ape wv tta aif aiff amr ac3 dts mka dsf dff mod s3m xm it \
-mid midi kar rmi pdf epub mobi azw3 fb2 djvu xps oxps ";
+mp4 m4v mov mkv webm avi wmv asf flv rm rmvb ts mts m2ts mpg mpeg vob ogv 3gp 3g2 mxf \
+mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff mod s3m xm it \
+mid midi kar rmi pdf epub mobi azw azw3 fb2 djvu xps oxps ps eps ai rtf \
+docx docm dotx doc dot xlsx xlsm xltx xls xlt pptx pptm ppsx potx ppt pps pot \
+odt ott fodt ods ots fods odp otp fodp odg odf \
+stl obj ply gltf glb 3mf off dae fbx step stp iges igs brep las laz pcd xyz e57 pdb cif mol sdf splat spz \
+dxf dwg gds gbr gerber kicad_pcb kicad_sch drawio excalidraw vsd vsdx geojson topojson kml kmz gpx shp \
+ttf otf ttc otc woff woff2 dcm nii nrrd mha mhd mgz fits fit fts mrc lif nd2 czi lsm ";
+
+/// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
+const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yaml yml toml ini html htm xhtml mhtml ipynb tex bib ";
 
 /// 音乐页的曲目列表里列出的类型。
-const SOUND: &str = " mp3 flac wav m4a aac ogg oga opus wma ape wv tta aif aiff amr ac3 dts mka dsf dff \
+const SOUND: &str = " mp3 flac wav m4a aac ogg oga opus wma ra ape wv tta aif aiff amr ac3 dts mka thd mlp dsf dff \
 mod s3m xm it mid midi kar rmi ";
 
 fn listed(p: &Path, list: &str) -> bool {
@@ -22,6 +30,10 @@ fn listed(p: &Path, list: &str) -> bool {
 
 pub fn is_media(p: &Path) -> bool {
     listed(p, MEDIA)
+}
+
+fn is_text(p: &Path) -> bool {
+    listed(p, TEXT) || !is_media(p) && ariadne_read::is_code(p)
 }
 
 pub fn is_sound(p: &Path) -> bool {
@@ -38,6 +50,7 @@ pub fn is_lyrics(p: &Path) -> bool {
 
 /// `path` 所在文件夹的文件和它自己的位置；`path` 自己总在里面。
 pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
+    let same = if is_text(path) { is_text } else { is_media };
     let mut v: Vec<PathBuf> = path
         .parent()
         .and_then(|d| std::fs::read_dir(d).ok())
@@ -45,7 +58,7 @@ pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p == path || is_media(p) && p.is_file())
+        .filter(|p| p == path || same(p) && p.is_file())
         .collect();
     if !v.iter().any(|p| p == path) {
         v.push(path.to_path_buf());
@@ -121,5 +134,12 @@ mod tests {
                 .all(|e| MEDIA.contains(&format!(" {e} ")))
         );
         assert!(!is_sound(Path::new("x/cover.jpg")));
+        // 每种类型只属于一组，.ts 是视频不是代码。
+        assert!(
+            TEXT.split_whitespace()
+                .all(|e| !MEDIA.contains(&format!(" {e} ")))
+        );
+        assert!(is_text(Path::new("x/main.rs")) && is_text(Path::new("x/a.TXT")));
+        assert!(!is_text(Path::new("x/a.ts")) && !is_text(Path::new("x/a.srt")));
     }
 }

@@ -235,6 +235,22 @@ opt-level = 3
 [profile.dev.package.specular-blend]
 opt-level = 3
 
+# 调试版每排一段中文就往命令行打印十几行“没有分词词典”，一本书能打印几十万行。
+[profile.dev.package.icu_provider]
+debug-assertions = false
+
+# Ariadne：整本书、整份文档在打开时排版。
+[profile.dev.package.specular-epub]
+opt-level = 3
+
+[profile.dev.package.specular-drawpage]
+opt-level = 3
+
+[profile.dev.package.ariadne-read]
+opt-level = 3
+[profile.dev.package.ariadne-codecs]
+opt-level = 3
+
 [profile.release]
 # Fat LTO: a whole-program build; `release_profile_keeps_lto` (specular-help) guards it.
 lto = "fat"
@@ -274,3 +290,9 @@ resvg = { path = "third_party/resvg" }
 # CMAKE_GENERATOR=Ninja, libjxl builds with clang-cl directly on Windows instead of needing
 # Visual Studio's optional ClangCL MSBuild toolset.
 jpegxl-src = { path = "third_party/jpegxl-src" }
+# hayro's cmaps and fonts with fixes for PDFs, mostly for CJK text (third_party/hayro-cmap/patches,
+# third_party/hayro-font/patches): overlapping ranges, as every vertical cmap has them, the length
+# of codes without a CID, and the application is asked for each font that isn't embedded, with
+# the glyphs for vertical writing taken from it.
+hayro-cmap = { path = "third_party/hayro-cmap" }
+hayro-font = { path = "third_party/hayro-font" }

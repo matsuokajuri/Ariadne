@@ -16,6 +16,8 @@ pub enum Kind {
     Pages,
     /// 有时间轴：视频、音频、MIDI。
     Timeline,
+    /// 能推近看：三维模型、点云、分子、图纸、地图。
+    Solid,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +26,8 @@ pub enum Act {
     PrevFile,
     NextPage,
     PrevPage,
+    FirstPage,
+    LastPage,
     SeekForward,
     SeekBack,
     PlayPause,
@@ -31,6 +35,7 @@ pub enum Act {
     Faster,
     Subtitles,
     NextVoice,
+    Contents,
     VolumeUp,
     VolumeDown,
     Mute,
@@ -78,12 +83,21 @@ pub fn key(kind: Kind, text: &str, ctrl: bool, alt: bool) -> Option<Act> {
         ']' => Some(Act::Faster),
         'v' => Some(Act::Subtitles),
         'a' => Some(Act::NextVoice),
+        'c' => Some(Act::Contents),
         _ if is(K::UpArrow) => Some(Act::VolumeUp),
         _ if is(K::DownArrow) => Some(Act::VolumeDown),
         _ => None,
     };
     if same.is_some() {
         return same;
+    }
+    if matches!(kind, Kind::Pages | Kind::Solid) {
+        if is(K::Home) {
+            return Some(Act::FirstPage);
+        }
+        if is(K::End) {
+            return Some(Act::LastPage);
+        }
     }
     // 左右键：在内容里前后走一步；一张图片没有“里面”，一步就是一个文件。
     let forward = if is(K::RightArrow) {
@@ -96,8 +110,9 @@ pub fn key(kind: Kind, text: &str, ctrl: bool, alt: bool) -> Option<Act> {
     Some(match (kind, forward) {
         (Kind::Timeline, true) => Act::SeekForward,
         (Kind::Timeline, false) => Act::SeekBack,
-        (Kind::Pages, true) => Act::NextPage,
-        (Kind::Pages, false) => Act::PrevPage,
+        // 模型也可能有几组数据，一组算一页；只有一页时就是换文件（见 `App::turn_page`）。
+        (Kind::Pages | Kind::Solid, true) => Act::NextPage,
+        (Kind::Pages | Kind::Solid, false) => Act::PrevPage,
         (_, true) => Act::NextFile,
         (_, false) => Act::PrevFile,
     })
@@ -110,13 +125,13 @@ pub enum Wheel {
     Volume,
 }
 
-/// 滚轮：图片缩放，文档滚动，音视频调音量；按住 Ctrl 一律缩放。
+/// 滚轮：图片和模型缩放，文档滚动，音视频调音量；按住 Ctrl 一律缩放。
 pub fn wheel(kind: Kind, ctrl: bool) -> Wheel {
     match kind {
         _ if ctrl => Wheel::Zoom,
         Kind::Pages => Wheel::Scroll,
         Kind::Timeline => Wheel::Volume,
-        Kind::Image | Kind::Empty => Wheel::Zoom,
+        Kind::Image | Kind::Solid | Kind::Empty => Wheel::Zoom,
     }
 }
 
@@ -124,7 +139,13 @@ pub fn wheel(kind: Kind, ctrl: bool) -> Wheel {
 mod tests {
     use super::*;
 
-    const KINDS: [Kind; 4] = [Kind::Empty, Kind::Image, Kind::Pages, Kind::Timeline];
+    const KINDS: [Kind; 5] = [
+        Kind::Empty,
+        Kind::Image,
+        Kind::Pages,
+        Kind::Timeline,
+        Kind::Solid,
+    ];
 
     fn k(kind: Kind, key: K) -> Option<Act> {
         self::key(kind, &char::from(key).to_string(), false, false)
@@ -143,7 +164,12 @@ mod tests {
         ]
         .map(|k| char::from(k).to_string())
         .into_iter()
-        .chain(["f", "F", "0", "1", "+", "-", " ", "m", "[", "]", "v", "a"].map(String::from));
+        .chain(
+            [
+                "f", "F", "0", "1", "+", "-", " ", "m", "[", "]", "v", "a", "c",
+            ]
+            .map(String::from),
+        );
         for key in keys {
             let first = super::key(Kind::Image, &key, false, false);
             assert!(first.is_some(), "{key:?} 没有绑定");

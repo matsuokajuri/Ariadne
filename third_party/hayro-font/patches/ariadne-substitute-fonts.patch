@@ -1,0 +1,475 @@
+diff --git a/src/cid.rs b/src/cid.rs
+--- a/src/cid.rs
++++ b/src/cid.rs
+@@ -4,7 +4,7 @@ use crate::FontLoader;
+ use crate::GlyphId;
+ use crate::generated::glyph_names;
+ use crate::program::{FontProgram, ProgramKind};
+-use crate::standard_font::{StandardMatch, select_standard_font};
++use crate::standard_font::{StandardMatch, is_standard_name, select_standard_font};
+ use crate::{
+     FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_factor, strip_subset_prefix,
+ };
+@@ -60,8 +60,15 @@ impl Type0Font {
+             .or_else(|| read_cid_system_info(&descendant_font));
+ 
+         let (program, fallback, _is_standard_fallback) =
+-            match load_program(&font_descriptor, loader) {
+-                Some(program) => (program, false, false),
++            match load_program(&font_descriptor, loader)
++                .map(|program| (program, false, false))
++                .or_else(|| {
++                    // A font of the same name or script beats the 14 standard ones.
++                    let collection = character_collection.as_ref();
++                    resolve_substitute(dict, &font_descriptor, collection, loader)
++                        .map(|program| (program, true, false))
++                }) {
++                Some(found) => found,
+                 None => {
+                     let is_cjk = character_collection.as_ref().is_some_and(|cc| {
+                         matches!(
+@@ -85,7 +92,15 @@ impl Type0Font {
+                         (FontQuery::Fallback(query), false)
+                     };
+ 
+-                    (loader.programs.resolve(&query)?, true, is_standard)
++                    let program = loader.programs.resolve(&query).or_else(|| match &query {
++                        FontQuery::Fallback(query) => {
++                            let standard = FontQuery::Standard(query.pick_standard_font());
++                            loader.programs.resolve(&standard)
++                        }
++                        FontQuery::Standard(_) => None,
++                    })?;
++
++                    (program, true, is_standard)
+                 }
+             };
+ 
+@@ -150,16 +165,15 @@ impl Type0Font {
+             return GlyphId::NOTDEF;
+         };
+ 
+-        let to_unicode_key = if self.to_unicode_is_cid_indexed {
+-            cid
+-        } else {
+-            code.value
+-        };
++        if self.fallback {
++            if let Some(glyph) = self.map_substitute(cid, code) {
++                return glyph;
++            }
+ 
+-        if self.fallback
+-            && let Some(glyph) = self.map_via_unicode(to_unicode_key)
+-        {
+-            return glyph;
++            // The CIDs of the Adobe collections mean nothing to a font that isn't made for them.
++            if self.to_unicode_is_cid_indexed && !self.program.is_cid_keyed() {
++                return GlyphId::NOTDEF;
++            }
+         }
+ 
+         match self.program.kind() {
+@@ -180,6 +194,38 @@ impl Type0Font {
+         }
+     }
+ 
++    /// The glyph of a font that stands in for the missing one.
++    fn map_substitute(&self, cid: u32, code: CharCode) -> Option<GlyphId> {
++        let key = |cid| match self.to_unicode_is_cid_indexed {
++            true => cid,
++            false => code.value,
++        };
++        let glyph = self.map_via_unicode(key(cid));
++
++        // Vertical cmaps give characters like brackets a CID of their own, but Unicode doesn't
++        // tell the two forms apart.
++        let Some(flat) = (!self.horizontal)
++            .then(|| self.encoding.base()?.lookup_cid_code(code.value, code.len))
++            .flatten()
++            .filter(|flat| *flat != cid)
++        else {
++            return glyph;
++        };
++
++        // Arrows and box drawings are replaced by other characters, which are turned already.
++        let is_same = !self.to_unicode_is_cid_indexed
++            || self
++                .to_unicode
++                .as_ref()
++                .is_some_and(|map| map.lookup_bf_string(cid) == map.lookup_bf_string(flat));
++        if !is_same && glyph.is_some() {
++            return glyph;
++        }
++
++        let flat = self.map_via_unicode(key(flat))?;
++        Some(self.program.vertical_glyph(flat).unwrap_or(flat))
++    }
++
+     fn map_via_unicode(&self, key: u32) -> Option<GlyphId> {
+         let to_unicode = self.to_unicode.as_ref()?;
+ 
+@@ -315,7 +361,14 @@ impl Type0Font {
+             }
+         }
+ 
+-        CharCode::single_byte(bytes[offset])
++        // Skipping a single byte of a longer code would garble all the text after it.
++        let len = self.encoding.code_len(&bytes[offset..]).unwrap_or(1);
++        let code = &bytes[offset..bytes.len().min(offset + usize::from(len.max(1)))];
++
++        CharCode {
++            value: code.iter().fold(0, |v, b| (v << 8) | u32::from(*b)),
++            len: code.len() as u8,
++        }
+     }
+ 
+     pub(crate) fn origin_displacement(&self, code: CharCode) -> Vec2 {
+@@ -551,6 +604,22 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn, depth: u32
+     }
+ }
+ 
++/// Ask for a font like the one that isn't embedded.
++fn resolve_substitute(
++    dict: &Dict<'_>,
++    descriptor: &Dict<'_>,
++    character_collection: Option<&CharacterCollection>,
++    loader: &FontLoader<'_>,
++) -> Option<FontProgram> {
++    if is_standard_name(dict) {
++        return None;
++    }
++
++    let mut query = FallbackFontQuery::new(dict, descriptor);
++    query.character_collection = character_collection.cloned();
++    loader.programs.resolve(&FontQuery::Fallback(query))
++}
++
+ fn is_variation_selector(c: char) -> bool {
+     matches!(u32::from(c), 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+ }
+@@ -559,6 +628,7 @@ fn is_variation_selector(c: char) -> bool {
+ mod tests {
+     use crate::standard_font::StandardFont;
+     use crate::{CMapResolverFn, FontCache, FontQuery, FontResolverFn};
++    use hayro_cmap::CidFamily;
+     use hayro_syntax::object::{Dict, FromBytes};
+     use std::sync::{Arc, Mutex};
+ 
+@@ -574,7 +644,10 @@ mod tests {
+         let font_resolver: FontResolverFn = Arc::new(move |query| {
+             recorded.lock().unwrap().push(match query {
+                 FontQuery::Standard(s) => format!("{s:?}"),
+-                FontQuery::Fallback(f) => format!("{:?}", f.character_collection.as_ref()?.family),
++                FontQuery::Fallback(f) => match &f.character_collection.as_ref()?.family {
++                    CidFamily::AdobeIdentity => return None,
++                    family => format!("{family:?}"),
++                },
+             });
+             Some(StandardFont::Helvetica.get_font_data())
+         });
+@@ -588,8 +661,10 @@ mod tests {
+     fn non_embedded_cjk_fonts() {
+         assert_eq!(query_for("NotoSansKR-Regular", "Korea1"), "AdobeKorea1");
+         assert_eq!(query_for("SourceHanSerifSC", "GB1"), "AdobeGB1");
+-        assert_eq!(query_for("TimesNewRomanPSMT", "GB1"), "TimesRoman");
+-        assert_eq!(query_for("ArialMT", "Japan1"), "Helvetica");
++        assert_eq!(query_for("ArialUnicodeMS", "GB1"), "AdobeGB1");
++        assert_eq!(query_for("Helvetica", "Japan1"), "Helvetica");
++        // Without a font for the collection, the name decides.
++        assert_eq!(query_for("TimesNewRomanPSMT", "Identity"), "TimesRoman");
+         assert_eq!(query_for("NotoSans-Regular", "Identity"), "Helvetica");
+     }
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -405,14 +405,16 @@ impl GlyphIdentifier {
+ pub enum FontQuery {
+     /// A query for one of the 14 PDF standard fonts.
+     Standard(StandardFont),
+-    /// A query for a font that is not embedded in the PDF file.
++    /// A query for a font that is not embedded in the PDF file. Without an answer, one of the
++    /// standard fonts is used.
+     Fallback(FallbackFontQuery),
+ }
+ 
+ /// A query for a font with specific properties.
+ #[derive(Debug, Clone, Hash)]
+ pub struct FallbackFontQuery {
+-    /// The postscript name of the font.
++    /// The postscript name of the font. Bytes that aren't UTF-8 are given as the characters
++    /// U+0000 to U+00FF, also in the other names.
+     pub post_script_name: Option<String>,
+     /// The name of the font.
+     pub font_name: Option<String>,
+@@ -438,9 +440,16 @@ pub struct FallbackFontQuery {
+ 
+ impl FallbackFontQuery {
+     pub(crate) fn new(dict: &Dict<'_>, descriptor: &Dict<'_>) -> Self {
+-        let post_script_name = dict
+-            .get::<Name<'_>>(BASE_FONT)
+-            .map(|n| strip_subset_prefix(n.as_str()).to_string());
++        // Names are often in a legacy encoding like GBK, whose bytes become U+0080 to U+00FF.
++        let text = |n: Name<'_>| {
++            let bytes: &[u8] = n.as_ref();
++            let name = match std::str::from_utf8(bytes) {
++                Ok(name) => name.to_string(),
++                Err(_) => bytes.iter().map(|b| char::from(*b)).collect(),
++            };
++            strip_subset_prefix(&name).to_string()
++        };
++        let post_script_name = dict.get::<Name<'_>>(BASE_FONT).map(text);
+         let flags = descriptor
+             .get::<u32>(FLAGS)
+             .map(FontFlags::from_bits_truncate)
+@@ -449,12 +458,8 @@ impl FallbackFontQuery {
+             style_from_name_and_descriptor(post_script_name.as_deref().unwrap_or(""), descriptor);
+ 
+         Self {
+-            font_name: descriptor
+-                .get::<Name<'_>>(FONT_NAME)
+-                .map(|n| strip_subset_prefix(n.as_str()).to_string()),
+-            font_family: descriptor
+-                .get::<Name<'_>>(FONT_FAMILY)
+-                .map(|n| n.as_str().to_string()),
++            font_name: descriptor.get::<Name<'_>>(FONT_NAME).map(text),
++            font_family: descriptor.get::<Name<'_>>(FONT_FAMILY).map(text),
+             font_stretch: descriptor
+                 .get::<Name<'_>>(FONT_STRETCH)
+                 .map(|n| FontStretch::from_string(n.as_str()))
+@@ -464,6 +469,7 @@ impl FallbackFontQuery {
+             is_italic: is_italic || flags.contains(FontFlags::ITALIC),
+             is_bold,
+             is_small_cap: flags.contains(FontFlags::SMALL_CAP),
++            is_fixed_pitch: flags.contains(FontFlags::FIXED_PITCH),
+             post_script_name,
+             ..Default::default()
+         }
+@@ -586,7 +592,7 @@ impl ProgramLoader<'_> {
+ 
+         self.get_or_insert_with(key, || {
+             let (data, index) = (self.font_resolver)(query)?;
+-            FontProgram::new(data, index)
++            FontProgram::provided(data, index)
+         })
+     }
+ 
+diff --git a/src/program/mod.rs b/src/program/mod.rs
+--- a/src/program/mod.rs
++++ b/src/program/mod.rs
+@@ -1,12 +1,13 @@
+ use crate::FontData;
+ use crate::GlyphId;
+-use crate::{HintingCache, UNITS_PER_EM};
++use crate::{HintingCache, UNITS_PER_EM, hash128};
+ use kurbo::{Affine, BezPath};
+ use siphasher::sip128::{Hasher128, SipHasher13};
+ use skrifa::font::Kind;
+ use skrifa::raw::model::attribute::Style;
+ use skrifa::raw::model::charmap::Encoding;
+ use skrifa::raw::ps::cff::CffFontRef;
++use skrifa::raw::tables::gsub::{SingleSubst, SubstitutionSubtables};
+ use skrifa::raw::{FontRef, TableProvider};
+ use skrifa::{
+     DrawMemory, Font, GlyphSource, GlyphSourceOrder, HintOptions, OutlineSource, RasterTarget,
+@@ -26,6 +27,26 @@ pub(crate) struct FontProgram(Arc<Inner>);
+ 
+ impl FontProgram {
+     pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {
++        let hash = content_hash(data.as_ref().as_ref(), index);
++        Self::with_hash(data, index, hash)
++    }
++
++    /// Like [`Self::new`] for a font that the application provides. Those have many megabytes,
++    /// so only both ends of the file are hashed; the table directory there has checksums.
++    pub(crate) fn provided(data: FontData, index: u32) -> Option<Self> {
++        const END: usize = 1 << 16;
++        let bytes = data.as_ref().as_ref();
++        let ends = (
++            bytes.len(),
++            &bytes[..bytes.len().min(END)],
++            &bytes[bytes.len().saturating_sub(END)..],
++            index,
++        );
++        let hash = hash128(&ends);
++        Self::with_hash(data, index, hash)
++    }
++
++    fn with_hash(data: FontData, index: u32, hash: u128) -> Option<Self> {
+         let mut font = Font::new(data.clone(), index)?;
+ 
+         // Some embedded OpenType fonts lack `maxp`, so skrifa finds no glyphs.
+@@ -51,7 +72,7 @@ impl FontProgram {
+         let scaler = ScalerFont::unhinted(font.clone(), Some(UNITS_PER_EM));
+ 
+         Some(Self(Arc::new(Inner {
+-            hash: content_hash(data.as_ref().as_ref(), index),
++            hash,
+             data,
+             font,
+             scaler,
+@@ -136,6 +157,51 @@ impl FontProgram {
+             .map(GlyphId::from_skrifa)
+     }
+ 
++    /// The form of a glyph for vertical writing, if the font has one.
++    pub(crate) fn vertical_glyph(&self, glyph: GlyphId) -> Option<GlyphId> {
++        let glyph = glyph.to_skrifa();
++        let gsub = self.sfnt()?.tables().gsub().ok()?;
++        let (features, lookups) = (gsub.feature_list().ok()?, gsub.lookup_list().ok()?);
++
++        // `vrt2` also turns Latin letters, which are upright in the PDF.
++        for record in features.feature_records() {
++            if record.feature_tag() != Tag::new(b"vert") {
++                continue;
++            }
++            let Ok(feature) = record.feature(features.offset_data()) else {
++                continue;
++            };
++            for index in feature.lookup_list_indices() {
++                let Ok(Ok(SubstitutionSubtables::Single(tables))) = lookups
++                    .lookups()
++                    .get(usize::from(index.get()))
++                    .map(|l| l.subtables())
++                else {
++                    continue;
++                };
++                let substitute = tables.iter().flatten().find_map(|table| match table {
++                    SingleSubst::Format1(t) => {
++                        t.coverage().ok()?.get(glyph)?;
++                        let id = i64::from(glyph.to_u32()) + i64::from(t.delta_glyph_id());
++                        Some(id.rem_euclid(1 << 16) as u32)
++                    }
++                    SingleSubst::Format2(t) => {
++                        let at = t.coverage().ok()?.get(glyph)?;
++                        let id = t.substitute_glyph_ids().get(at as usize)?;
++                        Some(u32::from(id.get().to_u16()))
++                    }
++                    _ => None,
++                });
++
++                if let Some(id) = substitute {
++                    return Some(GlyphId::new(id));
++                }
++            }
++        }
++
++        None
++    }
++
+     pub(crate) fn cmap_subtables(&self) -> Vec<CmapSubtable<'_>> {
+         let charmap = self.font().charmap();
+         charmap
+diff --git a/src/standard_font.rs b/src/standard_font.rs
+--- a/src/standard_font.rs
++++ b/src/standard_font.rs
+@@ -1,11 +1,11 @@
+ use crate::GlyphId;
+ use crate::ProgramLoader;
+ use crate::generated::{glyph_names, metrics, standard, symbol, zapf_dings};
+-use crate::program::FontProgram;
++use crate::program::{CmapPlatform, FontProgram};
+ use crate::true_type::{Width, read_encoding, read_widths};
+ use crate::{
+-    Encoding, FontQuery, glyph_name_to_unicode, normalized_glyph_name, stretch_factor,
+-    strip_subset_prefix,
++    Encoding, FallbackFontQuery, FontQuery, glyph_name_to_unicode, normalized_glyph_name,
++    stretch_factor, strip_subset_prefix,
+ };
+ use hayro_cmap::BfString;
+ use hayro_syntax::object::Dict;
+@@ -175,6 +175,8 @@ pub(crate) struct StandardKind {
+     widths: Vec<Width>,
+     missing_width: f32,
+     fallback: bool,
++    /// Whether the program is a font of the same name, not one of the standard fonts.
++    substitute: bool,
+     code_to_glyph: Box<[GlyphId; 256]>,
+     encodings: FxHashMap<u8, String>,
+ }
+@@ -202,7 +204,24 @@ impl StandardKind {
+             encoding = Encoding::BuiltIn;
+         }
+ 
+-        let program = loader.resolve(&FontQuery::Standard(base_font))?;
++        // A font of the same name beats the standard ones.
++        let substitute = (dict.contains_key(BASE_FONT) && !is_standard_name(dict))
++            .then(|| {
++                let query = FallbackFontQuery::new(dict, &descriptor);
++                loader.resolve(&FontQuery::Fallback(query))
++            })
++            .flatten();
++        let is_substitute = substitute.is_some();
++        let is_symbolic = substitute.as_ref().is_some_and(|program| {
++            program
++                .cmap_subtables()
++                .iter()
++                .any(|t| t.platform() == CmapPlatform::Windows && t.encoding_id() == 0)
++        });
++        let program = match substitute {
++            Some(program) => program,
++            None => loader.resolve(&FontQuery::Standard(base_font))?,
++        };
+ 
+         let mut kind = Self {
+             base_font,
+@@ -211,10 +230,18 @@ impl StandardKind {
+             missing_width,
+             encodings: encoding_map,
+             code_to_glyph: Box::new([GlyphId::NOTDEF; 256]),
+-            fallback,
++            fallback: fallback || is_substitute,
++            substitute: is_substitute,
+             encoding,
+         };
+-        kind.code_to_glyph = Box::new(std::array::from_fn(|code| kind.lookup_glyph(code as u8)));
++        kind.code_to_glyph = Box::new(std::array::from_fn(|code| {
++            // Fonts like Wingdings map their codes directly.
++            is_symbolic
++                .then(|| char::from_u32(0xF000 + code as u32))
++                .flatten()
++                .and_then(|c| kind.program.cmap_glyph(c))
++                .unwrap_or_else(|| kind.lookup_glyph(code as u8))
++        }));
+ 
+         Some(kind)
+     }
+@@ -280,6 +307,7 @@ impl StandardKind {
+         match self.widths.get(code as usize).copied() {
+             Some(Width::Value(w)) => Some(w),
+             Some(Width::Missing) => Some(self.missing_width),
++            None if self.substitute => self.program.advance_width(self.map_code(code)),
+             None => self
+                 .code_to_ps_name(code)
+                 .and_then(|c| self.base_font.get_width(c)),
+@@ -316,6 +344,29 @@ pub(crate) enum StandardMatch {
+     Generic,
+ }
+ 
++/// Whether the font is one of the 14 standard ones by its name.
++pub(crate) fn is_standard_name(dict: &Dict<'_>) -> bool {
++    const NAMES: [&str; 14] = [
++        "Helvetica",
++        "Helvetica-Bold",
++        "Helvetica-Oblique",
++        "Helvetica-BoldOblique",
++        "Courier",
++        "Courier-Bold",
++        "Courier-Oblique",
++        "Courier-BoldOblique",
++        "Times-Roman",
++        "Times-Bold",
++        "Times-Italic",
++        "Times-BoldItalic",
++        "Symbol",
++        "ZapfDingbats",
++    ];
++
++    dict.get::<Name<'_>>(BASE_FONT)
++        .is_some_and(|n| NAMES.contains(&strip_subset_prefix(n.as_str())))
++}
++
+ pub(crate) fn select_standard_font(
+     dict: &Dict<'_>,
+     descriptor: &Dict<'_>,

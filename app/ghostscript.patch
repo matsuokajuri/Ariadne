@@ -1,0 +1,79 @@
+Vertical writing with a TrueType font standing in for a CJK font that a PostScript file doesn't
+embed. Changes by the Ariadne project to Ghostscript 10.08.1, under Ghostscript's own licence
+(AGPL-3.0), 2026-12-24:
+
+- zfcid1.c: the binary search for the characters that have a vertical form gave up as soon as it
+  went to the first half of the table.
+- zfcid1.c: every font took the table of the first one, also in another script: bytes_compare
+  returns 0 for equal.
+- gstype42.c: only the lookups of the features for vertical writing are used, not the first that
+  has the glyph.
+
+diff --git a/base/gstype42.c b/base/gstype42.c
+--- a/base/gstype42.c
++++ b/base/gstype42.c
+@@ -1063,6 +1063,34 @@ gs_type42_get_outline_from_TT_file(gs_font_type42 * pfont, stream *s, uint glyph
+     return 0;
+ }
+ 
++/* Whether one of the features for vertical writing uses a lookup. */
++static bool
++is_vertical_lookup(const byte *feature_list, const byte *gsub_lim, uint lookup)
++{
++    uint i, j, count, lookups;
++
++    if (feature_list + 2 >= gsub_lim)
++        return false;
++    count = U16(feature_list);
++    for (i = 0; i < count; i++) {
++        const byte *record = feature_list + 2 + i * 6;
++        const byte *feature;
++
++        if (record + 6 >= gsub_lim)
++            return false;
++        if (memcmp(record, "vert", 4) != 0 && memcmp(record, "vrt2", 4) != 0)
++            continue;
++        feature = feature_list + U16(record + 4);
++        if (feature + 4 >= gsub_lim)
++            continue;
++        lookups = U16(feature + 2);
++        for (j = 0; j < lookups && feature + 6 + j * 2 < gsub_lim; j++)
++            if (U16(feature + 4 + j * 2) == lookup)
++                return true;
++    }
++    return false;
++}
++
+ uint
+ gs_type42_substitute_glyph_index_vertical(gs_font_type42 *pfont, uint glyph_index,
+                                           int WMode, gs_glyph cid)
+@@ -1173,6 +1201,8 @@ gs_type42_substitute_glyph_index_vertical(gs_font_type42 *pfont, uint glyph_inde
+         byte *lookup_table_ptr;
+         LookupTable lookup_table;
+ 
++        if (!is_vertical_lookup(gsub_ptr + gsub.FeatureList, gsub_lim, i))
++            continue;
+         if (lookup_table_offset_ptr + 2 >= gsub_lim)
+             return glyph_index; /* Not a valid table */
+         lookup_table_ptr = lookup_list_ptr + U16(lookup_table_offset_ptr);
+diff --git a/psi/zfcid1.c b/psi/zfcid1.c
+--- a/psi/zfcid1.c
++++ b/psi/zfcid1.c
+@@ -349,8 +349,6 @@ font11_substitute_glyph_index_vertical(gs_font_type42 *pfont, uint glyph_index,
+                     ei = i;
+                 else
+                     bi = i;
+-                if (bi <= 0) /* Broken data */
+-                    break;
+             }
+         }
+     }
+@@ -474,7 +472,7 @@ zbuildfont11(i_ctx_t *i_ctx_p)
+                     pfcid1->memory == pfcid->memory &&
+                     bytes_compare(o->value.const_bytes, r_size(o),
+                             pfcid1->cidata.common.CIDSystemInfo.Ordering.data,
+-                            pfcid1->cidata.common.CIDSystemInfo.Ordering.size)) {
++                            pfcid1->cidata.common.CIDSystemInfo.Ordering.size) == 0) {
+                     subst = pfcid1->subst_CID_on_WMode;
+                     break;
+                 }

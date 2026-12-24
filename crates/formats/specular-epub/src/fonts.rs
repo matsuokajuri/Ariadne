@@ -3,10 +3,11 @@
 //! "Garamond" never mixes with an installed one.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use fontique::{
-    Blob, Collection, CollectionOptions, FontInfoOverride, FontStyle, FontWeight, SourceCache,
+    Blob, Collection, CollectionOptions, FontInfoOverride, FontStyle, FontWeight, GenericFamily,
+    SourceCache,
 };
 use parley::FontContext;
 
@@ -23,6 +24,62 @@ pub const BUNDLED: [&str; 3] = [
 /// Most font files a book may register.
 const MAX_BOOK_FONTS: usize = 64;
 
+/// Platform fonts an application lays every book out with ([`use_platform_fonts`]).
+#[derive(Clone, Copy, Debug)]
+pub struct PlatformFonts {
+    /// What the generic families stand for, best first (names not installed are skipped).
+    pub serif: &'static [&'static str],
+    pub sans: &'static [&'static str],
+    pub mono: &'static [&'static str],
+    /// The families of a Chinese, Japanese or Korean book by its language's first letters
+    /// ("zh"), tried ahead of the generic ones so the Latin letters match the ideographs.
+    pub by_language: &'static [(&'static str, &'static [&'static str])],
+    /// Tried after a book's own families, ahead of the bundled fonts.
+    pub fallback: &'static [&'static str],
+}
+
+static PLATFORM: OnceLock<PlatformFonts> = OnceLock::new();
+
+/// Reads the platform's fonts for every book from now on, whatever its
+/// [`crate::PageSetup::system_fonts`] says: the bundled fonts have no ideographs. Takes
+/// effect once, before the first book.
+pub fn use_platform_fonts(fonts: PlatformFonts) {
+    let _ = PLATFORM.set(fonts);
+}
+
+/// The platform's fonts with the bundled ones, found once and copied for every book.
+fn platform_collection(p: &PlatformFonts) -> Collection {
+    static BASE: Mutex<Option<Collection>> = Mutex::new(None);
+    let mut base = BASE.lock().unwrap_or_else(|e| e.into_inner());
+    base.get_or_insert_with(|| {
+        let mut c = bundled_collection(true);
+        for (generic, names) in [
+            (GenericFamily::Serif, p.serif),
+            (GenericFamily::SansSerif, p.sans),
+            (GenericFamily::SystemUi, p.sans),
+            (GenericFamily::Monospace, p.mono),
+        ] {
+            let ids: Vec<_> = names.iter().filter_map(|n| c.family_id(n)).collect();
+            if !ids.is_empty() {
+                c.set_generic_families(generic, ids.into_iter());
+            }
+        }
+        c
+    })
+    .clone()
+}
+
+fn bundled_collection(system: bool) -> Collection {
+    let mut collection = Collection::new(CollectionOptions {
+        shared: false,
+        system_fonts: system,
+    });
+    for data in specular_theme::fonts::all() {
+        collection.register_fonts(Blob::new(Arc::new(data)), None);
+    }
+    collection
+}
+
 pub struct BookFonts {
     pub fcx: FontContext,
     /// CSS family (lower case) to the family it was registered as.
@@ -31,18 +88,23 @@ pub struct BookFonts {
     loaded: HashMap<(String, u32, bool), ()>,
     /// The memory budget's share of the registered files (the collection keeps them).
     held: Vec<specular_core::Reservation>,
+    /// The families of the book's language ([`PlatformFonts::by_language`]).
+    native: &'static [&'static str],
 }
 
 impl BookFonts {
-    pub fn new(system: bool) -> BookFonts {
-        let mut collection = Collection::new(CollectionOptions {
-            shared: false,
-            system_fonts: system,
-        });
-        for data in specular_theme::fonts::all() {
-            collection.register_fonts(Blob::new(Arc::new(data)), None);
-        }
+    pub fn new(system: bool, language: Option<&str>) -> BookFonts {
+        let platform = PLATFORM.get();
+        let collection = platform.map_or_else(|| bundled_collection(system), platform_collection);
+        let native = platform
+            .zip(language)
+            .and_then(|(p, l)| {
+                let l = l.trim().to_ascii_lowercase();
+                p.by_language.iter().find(|(k, _)| l.starts_with(k))
+            })
+            .map_or(&[][..], |(_, f)| f);
         BookFonts {
+            native,
             fcx: FontContext {
                 collection,
                 source_cache: SourceCache::default(),
@@ -124,30 +186,38 @@ impl BookFonts {
                 Some(n) => n.clone(),
                 None => f.clone(),
             };
-            if !out.is_empty() {
-                out.push_str(", ");
-            }
             if matches!(
                 name.as_str(),
                 "serif" | "sans-serif" | "monospace" | "cursive" | "fantasy" | "system-ui"
             ) {
+                if name != "monospace" {
+                    self.native.iter().for_each(|n| quoted(&mut out, n));
+                }
+                separate(&mut out);
                 out.push_str(&name);
             } else {
-                out.push('"');
-                out.push_str(&name.replace('"', ""));
-                out.push('"');
+                quoted(&mut out, &name.replace('"', ""));
             }
         }
-        for b in BUNDLED {
-            if !out.is_empty() {
-                out.push_str(", ");
-            }
-            out.push('"');
-            out.push_str(b);
-            out.push('"');
+        let fallback = PLATFORM.get().map_or(&[][..], |p| p.fallback);
+        for b in self.native.iter().chain(fallback).chain(&BUNDLED) {
+            quoted(&mut out, b);
         }
         out
     }
+}
+
+fn separate(list: &mut String) {
+    if !list.is_empty() {
+        list.push_str(", ");
+    }
+}
+
+fn quoted(list: &mut String, family: &str) {
+    separate(list);
+    list.push('"');
+    list.push_str(family);
+    list.push('"');
 }
 
 fn is_sfnt(d: &[u8]) -> bool {

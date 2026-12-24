@@ -2,14 +2,50 @@
 
 use rayon::prelude::*;
 use specular_core::{
-    HdrEncoding, Orientation, PixelLayout, Raster, YuvEncoding, YuvMatrix, hdr, yuv,
+    CancelToken, HdrEncoding, Orientation, PixelLayout, Raster, Source, YuvEncoding, YuvMatrix,
+    hdr, yuv,
 };
+use specular_decode::DecodeRequest;
 
 /// 显卡贴图的边长上限。
 pub const MAX_SIDE: u32 = 8192;
 
 /// HDR 内容没有标明时按 1000 尼特峰值压到普通屏幕（单位：参考白 203 尼特）。
 const PEAK: f32 = 1000.0 / 203.0;
+
+/// 文档里夹的图片能解多大（像素）。
+const MOST: u64 = 100_000_000;
+
+/// 解出文档里夹着的一张图，什么格式都行；`None` 是认不出或太大。
+pub fn decode(bytes: &[u8]) -> Option<specular_drawpage::Image> {
+    decode_named("picture", bytes)
+}
+
+pub fn decode_named(name: &str, bytes: &[u8]) -> Option<specular_drawpage::Image> {
+    let p = decode_rgba(name, bytes)?;
+    specular_drawpage::Image::from_rgba(p.w, p.h, p.data)
+}
+
+pub fn decode_rgba(name: &str, bytes: &[u8]) -> Option<Rgba> {
+    if let Some(m) = crate::metafile::unpack(bytes) {
+        // 文档里的图按 288 dpi 画，和页面一样细。
+        if let Some((_, p)) =
+            crate::metafile::draw(&m, |w, h| (w.max(h) * 4.0).clamp(64.0, 4096.0) as u32, true)
+        {
+            return Some(p);
+        }
+    }
+    let source = std::sync::Arc::new(Source::from_vec(name, bytes.to_vec()));
+    let s = crate::registry().open(source).ok()?;
+    let i = s.info();
+    if u64::from(i.width) * u64::from(i.height) > MOST {
+        return None;
+    }
+    let r = s
+        .decode(&DecodeRequest::full(1), &CancelToken::new())
+        .ok()?;
+    to_rgba(r, i.orientation).ok()
+}
 
 pub struct Rgba {
     pub w: u32,

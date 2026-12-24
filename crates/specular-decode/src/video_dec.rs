@@ -138,6 +138,10 @@ fn sound_format(head: &[u8]) -> Option<Format> {
     if s.starts_with(b"TTA1") {
         return Some(Format::Tta);
     }
+    // A major sync after the first access unit's length and timing.
+    if matches!(s.get(4..8), Some([0xF8, 0x72, 0x6F, 0xBA | 0xBB])) {
+        return Some(Format::TrueHd);
+    }
     if s.starts_with(b"fLaC") {
         return Some(Format::Flac);
     }
@@ -415,6 +419,7 @@ impl Decoder for SoundFileDecoder {
             Format::Sphere => &["sph", "nist"],
             Format::Ircam => &["sf", "ircam"],
             Format::Tta => &["tta"],
+            Format::TrueHd => &["thd", "mlp", "truehd"],
             Format::Shorten => &["shn"],
             Format::Dsf => &["dsf"],
             Format::Dff => &["dff"],
@@ -702,6 +707,7 @@ impl Decoder for VideoDecoder {
             Format::Flv => head.len() >= 9 && &head[..3] == b"FLV" && head[3] == 1,
             Format::Asf => head.starts_with(&ASF_HEADER),
             Format::Wtv => crate::sound_ident::is_wtv(head),
+            Format::RealMedia => head.starts_with(b".RMF") || head.starts_with(b".ra\xFD"),
             Format::Dv => raw_dv(head),
             Format::Y4m => head.starts_with(b"YUV4MPEG2 "),
             Format::Cdg => cdg_packets(head),
@@ -757,6 +763,7 @@ impl Decoder for VideoDecoder {
             Format::Asf => &["wmv", "asf", "dvr-ms"],
             // Windows Vista (TV Pack) to 8.1 Media Center recordings.
             Format::Wtv => &["wtv"],
+            Format::RealMedia => &["rm", "rmvb", "ra"],
             Format::Dv => &["dv", "dif"],
             Format::Y4m => &["y4m"],
             Format::Cdg => &["cdg"],

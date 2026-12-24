@@ -10,11 +10,12 @@ mod input;
 mod loader;
 mod lyrics;
 mod memory;
-mod pixels;
 mod playing;
 mod roll;
+mod scene;
 #[cfg(feature = "script")]
 mod script;
+mod sharp;
 mod sound;
 mod subs;
 mod text;
@@ -22,6 +23,7 @@ mod tracks;
 mod view;
 mod voices;
 
+use ariadne_read::pixels;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -41,6 +43,8 @@ fn skip_second_probe() {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     skip_second_probe();
     specular_video::install();
+    ariadne_read::install();
+    ariadne_codecs::install();
     // 视频交给显卡的解码器：省 CPU，也省内存。它不认识的编码会自动退回软件解码。
     specular_hwdec::set_enabled(std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none());
     // 找显卡解码器要一百毫秒，趁准备窗口时在后台做，第一个视频就不用等。
@@ -66,6 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass))
         .select()?;
     let ui = AppWindow::new()?;
+    ariadne_read::sweep();
     ui.global::<P>().set_glass(glass);
     let app = app::App::new(&ui);
 
@@ -86,7 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (x, y),
         ctrl
     ));
-    on!(on_drag, |a, dx, dy| a.drag(dx, dy));
+    on!(on_drag, |a, dx, dy, slide| a.drag(dx, dy, slide));
     on!(on_release, |a| a.release());
     on!(on_play_track, |a, row| a.play_track(row));
     on!(on_click, |a| a.click());
@@ -100,9 +105,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_pick_sub, |a, i| a.pick_sub(i));
     on!(on_pick_voice, |a, i| a.pick_voice(i));
     on!(on_pick_lyric, |a, i| a.pick_lyric(i));
+    on!(on_pick_chapter, |a, i| a.pick_chapter(i));
+    on!(on_pick_way, |a, i| a.pick_way(i));
+    sharp::set_dark(ui.get_dark_ui());
+    on!(on_theme_changed, |a| a.themed());
     on!(on_wake, |a| a.tick());
 
-    // 显卡设备在第一次绘制前才有；之后每次绘制前更新卷帘。
+    // 显卡设备在第一次绘制前才有；之后每次绘制前更新卷帘和三维画面。
     let hook = Rc::clone(&app);
     let weak = ui.as_weak();
     ui.window().set_rendering_notifier(move |state, api| {
@@ -156,6 +165,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
         ui.run()?;
         app.borrow_mut().quit();
+        ariadne_read::tidy();
         return Ok(());
     }
     if let Some(p) = first {
@@ -163,5 +173,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ui.run()?;
     app.borrow_mut().quit();
+    ariadne_read::tidy();
     Ok(())
 }

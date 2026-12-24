@@ -174,6 +174,11 @@ pub(crate) trait SoundDecoder: Send {
     fn preroll(&self) -> usize {
         0
     }
+    /// Frames the decoder's output lags behind the samples it is given (it holds back the
+    /// last transform): skipped after a seek.
+    fn lag(&self) -> u64 {
+        0
+    }
 }
 
 /// DV sound: the PCM in a DV frame's audio blocks, at the track's channel count (a frame
@@ -294,6 +299,9 @@ pub fn complete_sound(data: &[u8], t: &mut AudioTrack) {
     match &t.codec {
         AudioCodec::Ac3 | AudioCodec::Eac3 => crate::ac3_sound::complete(data, t),
         c if crate::dts_sound::is_dts(c) => crate::dts_sound::complete(data, t),
+        AudioCodec::Other(c, _) if c == b"mlpa" || c == b"mlp " => {
+            crate::mlp_file::complete(data, t);
+        }
         c if crate::amr_sound::is_amr(c) => crate::amr_sound::complete(data, t),
         AudioCodec::Pcm { bits: 16, .. } => crate::dts_sound::complete(data, t),
         AudioCodec::Flac(c) => {
@@ -449,6 +457,9 @@ impl SoundDecoder for Merged {
     fn preroll(&self) -> usize {
         self.main.preroll()
     }
+    fn lag(&self) -> u64 {
+        self.main.lag()
+    }
 }
 
 /// The track with its companions given the files their samples are in (the movie's
@@ -570,7 +581,11 @@ fn any_decoder_for(
             t.channels.clamp(1, 2),
             rate,
         )),
-        other => Err(Silence::Unsupported(other.name())),
+        other => match crate::foreign::get().and_then(|d| (d.sounds)(t, data, multi)) {
+            Some(Ok((d, ch, rate))) => Ok((Box::new(crate::foreign::Foreign(d)), ch, rate)),
+            Some(Err(why)) => Err(Silence::Unsupported(format!("{} ({why})", other.name()))),
+            None => Err(Silence::Unsupported(other.name())),
+        },
     }
 }
 
@@ -1156,7 +1171,7 @@ impl Segment {
         let into = (ticks - t.samples.get(k).map_or(0, |s| s.dts as i128)).max(0);
         Cursor {
             sample: from,
-            skip: (into * rate / ts) as u64,
+            skip: (into * rate / ts) as u64 + if k > from { self.dec.lag() } else { 0 },
             drop: k - from,
             lead: 0,
         }

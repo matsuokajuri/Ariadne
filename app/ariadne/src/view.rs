@@ -14,9 +14,13 @@ pub struct Space {
     pub content: (f32, f32),
     pub win: (f32, f32),
     pub grow: bool,
+    /// 最多放大到几倍。
+    pub max: f32,
 }
 
 pub const MAX_ZOOM: f32 = 32.0;
+/// 图纸和地图：看得清最细的走线和街道。
+pub const MAX_DEEP: f32 = 400.0;
 
 /// `zoom` 为 `None` 时随窗口适应；`off` 是画面中心离窗口中心的距离。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -78,7 +82,7 @@ impl View {
 
     pub fn zoom_to(&mut self, zoom: f32, at: (f32, f32), s: Space) {
         let old = self.zoom(s);
-        let new = zoom.clamp(s.fit().min(0.1), MAX_ZOOM);
+        let new = zoom.clamp(s.fit().min(0.1), s.max);
         let off = self.clamped(s);
         let k = new / old;
         let p = (at.0 - s.win.0 / 2.0, at.1 - s.win.1 / 2.0);
@@ -110,6 +114,7 @@ mod tests {
         content: (4000.0, 3000.0),
         win: (1000.0, 600.0),
         grow: false,
+        max: MAX_ZOOM,
     };
 
     #[test]

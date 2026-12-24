@@ -2,20 +2,22 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Source};
-use specular_decode::{DecodeError, DecodeRequest, Format, Registry, Session};
+use specular_decode::{ContentsEntry, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
+
+use ariadne_read::explain;
 
 use crate::input::Kind;
 use crate::lyrics::Words;
 use crate::pixels;
 use crate::roll::Roll;
+use crate::scene::{self, Scene};
+use crate::sharp::Sheet;
 use crate::tracks::Named;
-
-static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 
 /// 从大到小、每级减半的画面，按当前缩放挑一级显示，缩小时才不会出现锯齿。
 pub type Levels = Vec<SharedPixelBuffer<Rgba8Pixel>>;
@@ -28,6 +30,10 @@ pub struct Loaded {
     pub doc: Option<Arc<dyn Session>>,
     pub page: u32,
     pub pages: u32,
+    /// 这一页的名字（章节、切片位置、工作表），没有就是空的。
+    pub label: String,
+    /// 刚打开时才有。
+    pub contents: Option<Arc<[ContentsEntry]>>,
     /// 100% 时占多少物理像素；文档则是逻辑像素（按纸张大小）。
     pub size: (f32, f32),
     pub paper: bool,
@@ -38,6 +44,12 @@ pub struct Loaded {
     pub levels: Levels,
     /// 只有声音、没有画面的文件。
     pub song: Option<Song>,
+    /// 能转着看的内容。
+    pub scene: Option<Scene>,
+    /// 图纸和地图：放大时重画，图层能开关。
+    pub sheet: Option<Sheet>,
+    /// 没有“原始大小”，百分比按刚好装满窗口算。
+    pub free: bool,
     /// 标题旁的一行小字：类型、尺寸、大小。翻页时为空。
     pub note: String,
 }
@@ -82,14 +94,27 @@ fn open(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
 
 fn note(path: &Path, l: &Loaded) -> String {
     let mut v = Vec::new();
-    if let Some(e) = path.extension() {
+    let packed = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gz"));
+    let inner = path.file_stem().map(Path::new).filter(|_| packed);
+    if let Some(e) = inner.and_then(|p| p.extension()).or(path.extension()) {
         v.push(e.to_string_lossy().to_uppercase());
     }
-    if l.kind == Kind::Pages {
+    if l.scene.is_some() {
+        v.extend(scene::note(&*l.session));
+    } else if l.sheet.is_some() {
+        if l.pages > 1 {
+            v.push(format!("{} 张图", l.pages));
+        }
+    } else if l.kind == Kind::Pages && l.paper {
         v.push(format!("{} 页", l.pages));
     } else if l.song.is_none() {
         let (w, h) = l.session.info().display_size();
         v.push(format!("{w} × {h}"));
+        if l.pages > 1 {
+            v.push(format!("{} 幅", l.pages));
+        }
     }
     if let Some(c) = l
         .session
@@ -99,7 +124,13 @@ fn note(path: &Path, l: &Loaded) -> String {
     {
         v.push(c.clone());
     }
-    v.push(bytes(l.session.source().bytes().len()));
+    // 网页这样先换个样子再显示的，看的也是原来的文件。
+    let on_disk = std::fs::metadata(path).ok().filter(|m| m.is_file());
+    v.push(bytes(on_disk.map_or_else(
+        || l.session.source().bytes().len(),
+        |m| m.len() as usize,
+    )));
+    v.extend(ariadne_read::missing(&*l.session));
     v.join("  ·  ")
 }
 
@@ -125,10 +156,11 @@ fn bytes(n: usize) -> String {
 
 fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
     let source = Source::open(path).map_err(|e| format!("读不到文件：{e}"))?;
-    let session = REGISTRY.open(Arc::new(source)).map_err(|e| explain(&e))?;
-    let pages = session.page_count();
-    if pages > 1 && is_document(session.info().format) || session.info().format == Format::Pdf {
-        return page(session, 0, cancel);
+    let session = ariadne_read::open(Arc::new(source)).map_err(|e| explain(&e))?;
+    if ariadne_read::paper(&*session).is_some() || ariadne_read::is_paged(&*session) {
+        let n = session.page_index();
+        let contents = session.contents();
+        return page(session, n, cancel).map(|l| Loaded { contents, ..l });
     }
     let (w, h) = session.info().display_size();
     if let Some(s) = as_sound(&*session) {
@@ -154,6 +186,8 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
             doc: None,
             page: 0,
             pages: 1,
+            label: String::new(),
+            contents: None,
             size: levels
                 .first()
                 .map_or((1.0, 1.0), |l| (l.width() as f32, l.height() as f32)),
@@ -162,6 +196,9 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
             grow: true,
             levels,
             song: Some(song),
+            scene: None,
+            sheet: None,
+            free: false,
             note: String::new(),
             session,
         });
@@ -176,12 +213,17 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
         doc: None,
         page: 0,
         pages: 1,
-        size: (w as f32, h as f32),
+        label: String::new(),
+        contents: None,
+        size: (w as f32, h as f32 * ariadne_read::stretch(&*session)),
         paper: false,
         alpha: session.info().has_alpha,
         grow: timeline || session.info().format == Format::Svg,
         levels: Vec::new(),
         song: None,
+        scene: None,
+        sheet: None,
+        free: false,
         note: String::new(),
         session,
     };
@@ -195,7 +237,7 @@ fn read(path: &Path, cancel: &CancelToken) -> Result<Loaded, String> {
         }
         l.alpha = false;
     } else {
-        l.levels = still(&*l.session, cancel)?;
+        l.show(cancel)?;
     }
     Ok(l)
 }
@@ -209,39 +251,60 @@ fn page(doc: Arc<dyn Session>, n: u32, cancel: &CancelToken) -> Result<Loaded, S
     };
     let (w, h) = session.info().display_size();
     // 纸张大小：1 点 = 1/72 英寸，屏幕按 96 dpi。
-    let paper = session
-        .page_points()
-        .map(|(w, h)| (w * 96.0 / 72.0, h * 96.0 / 72.0));
-    Ok(Loaded {
+    let paper = ariadne_read::paper(&*session).map(|(w, h)| (w * 96.0 / 72.0, h * 96.0 / 72.0));
+    let mut l = Loaded {
         kind: Kind::Pages,
         page: n,
         pages,
-        size: paper.unwrap_or((w as f32, h as f32)),
+        label: session
+            .page_label()
+            .and_then(|l| ariadne_read::page_name(&l))
+            .unwrap_or_default(),
+        contents: None,
+        size: paper.unwrap_or((w as f32, h as f32 * ariadne_read::stretch(&*session))),
         paper: paper.is_some(),
         alpha: session.info().has_alpha,
         grow: true,
-        levels: still(&*session, cancel)?,
+        levels: Vec::new(),
         song: None,
+        scene: None,
+        sheet: None,
+        free: false,
         note: String::new(),
         doc: Some(doc),
         session,
-    })
+    };
+    l.show(cancel)?;
+    Ok(l)
 }
 
-/// 一格一格翻的才算文档；图标、贴图里的多个尺寸不算。
-fn is_document(f: Format) -> bool {
-    matches!(
-        f,
-        Format::Pdf
-            | Format::Illustrator
-            | Format::Eps
-            | Format::Djvu
-            | Format::Xps
-            | Format::Epub
-            | Format::Dvi
-            | Format::Tiff
-            | Format::Notebook
-    )
+impl Loaded {
+    /// 准备画面：能转的内容传给显卡，其余解成图片。
+    fn show(&mut self, cancel: &CancelToken) -> Result<(), String> {
+        self.scene = scene::of(&*self.session);
+        if self.scene.is_some() {
+            self.kind = Kind::Solid;
+            self.alpha = false;
+            return Ok(());
+        }
+        if let Some(sheet) = Sheet::of(&self.session)
+            && let Some(levels) = sheet.whole()
+        {
+            self.kind = Kind::Solid;
+            self.grow = true;
+            let paper = sheet.paper();
+            self.paper = paper.is_some();
+            self.free = paper.is_none();
+            if let Some(p) = paper {
+                self.size = p;
+            }
+            self.levels = levels;
+            self.sheet = Some(sheet);
+            return Ok(());
+        }
+        self.levels = still(&*self.session, cancel)?;
+        Ok(())
+    }
 }
 
 pub fn as_sound(s: &dyn Session) -> Option<&SoundSession> {
@@ -265,7 +328,7 @@ fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
     )?)))
 }
 
-fn halved(mut r: pixels::Rgba) -> Levels {
+pub fn halved(mut r: pixels::Rgba) -> Levels {
     let mut v = Vec::new();
     loop {
         v.push(SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h));
@@ -273,16 +336,6 @@ fn halved(mut r: pixels::Rgba) -> Levels {
             return v;
         }
         r = pixels::shrink(&r, 2);
-    }
-}
-
-fn explain(e: &DecodeError) -> String {
-    match e {
-        DecodeError::UnsupportedFormat => "暂时不认识这种文件".into(),
-        DecodeError::Unsupported(what) => format!("暂时不支持：{what}"),
-        DecodeError::Truncated(_) => "文件不完整".into(),
-        DecodeError::Malformed(_) => "打不开：文件已损坏，或者内容和扩展名对不上".into(),
-        e => format!("打不开：{e}"),
     }
 }
 

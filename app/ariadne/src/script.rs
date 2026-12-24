@@ -151,6 +151,8 @@ fn key(name: &str) -> SharedString {
         "down" => Key::DownArrow,
         "pagedown" => Key::PageDown,
         "pageup" => Key::PageUp,
+        "home" => Key::Home,
+        "end" => Key::End,
         "esc" => Key::Escape,
         "f11" => Key::F11,
         "space" => return " ".into(),

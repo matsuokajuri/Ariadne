@@ -1,0 +1,581 @@
+//! 排字：选字体、断行、把一行字变成页面上的字形。
+
+use std::borrow::Cow;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+
+use fontique::{Collection, CollectionOptions, FallbackKey, GenericFamily, Script};
+use parley::{
+    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, IndentOptions,
+    InlineBox, InlineBoxKind, LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem,
+    StyleProperty,
+};
+
+use crate::page::{BLACK, Glyphs, Mark, Rgba};
+
+/// 正文默认的西文、中文和等宽字体，前面的没装就用后面的。
+pub const SANS: &str = "\"Segoe UI\", sans-serif";
+pub const HAN: &str = "\"Microsoft YaHei\", \"DengXian\", \"SimSun\"";
+pub const MONO: &str = "\"Cascadia Mono\", Consolas, monospace";
+
+/// 一段字的样子。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    /// 西文字体，CSS 写法的列表。
+    pub latin: Arc<str>,
+    /// 中日韩文字的字体。
+    pub east: Arc<str>,
+    pub size: f32,
+    pub weight: f32,
+    pub italic: bool,
+    pub color: Rgba,
+    pub back: Option<Rgba>,
+    pub underline: bool,
+    pub strike: bool,
+    /// 上下标：基线移动多少，向下为正。
+    pub shift: f32,
+    pub spacing: f32,
+}
+
+impl Look {
+    pub fn new(size: f32) -> Look {
+        static DEFAULT: LazyLock<(Arc<str>, Arc<str>)> =
+            LazyLock::new(|| (SANS.into(), HAN.into()));
+        Look {
+            latin: Arc::clone(&DEFAULT.0),
+            east: Arc::clone(&DEFAULT.1),
+            size,
+            weight: 400.0,
+            italic: false,
+            color: BLACK,
+            back: None,
+            underline: false,
+            strike: false,
+            shift: 0.0,
+            spacing: 0.0,
+        }
+    }
+
+    pub fn mono(size: f32) -> Look {
+        static MONO_FAMILY: LazyLock<Arc<str>> = LazyLock::new(|| MONO.into());
+        Look {
+            latin: Arc::clone(&MONO_FAMILY),
+            ..Look::new(size)
+        }
+    }
+
+    pub fn bold(self) -> Look {
+        Look {
+            weight: 700.0,
+            ..self
+        }
+    }
+
+    pub fn color(self, color: Rgba) -> Look {
+        Look { color, ..self }
+    }
+}
+
+/// 一个字体名变成列表里的一项。
+pub fn quoted(family: &str) -> String {
+    format!("\"{}\"", family.replace(['"', '\\'], "").trim())
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
+struct Ink {
+    color: Rgba,
+    back: Option<Rgba>,
+    shift: f32,
+}
+
+/// 行里夹着的东西：图片、制表位、脚注号。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slot {
+    /// 在文字的第几个字节前。
+    pub at: usize,
+    pub w: f32,
+    /// 高出基线多少。
+    pub h: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Align {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+/// 排好的一行，原点在行首的基线上。
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub ascent: f32,
+    pub descent: f32,
+    /// 字体自带的行间空白。
+    pub leading: f32,
+    pub width: f32,
+    pub marks: Vec<Mark>,
+    /// 夹着的东西落在哪：序号和左边的位置。
+    pub slots: Vec<(usize, f32)>,
+    /// 这一行是文字的哪一段。
+    pub range: std::ops::Range<usize>,
+    /// 行里有中日韩文字。
+    pub east: bool,
+}
+
+pub struct Type {
+    fonts: FontContext,
+    layout: LayoutContext<Ink>,
+}
+
+impl Type {
+    /// 这个字体有没有粗体；没装这个字体返回 `None`。
+    pub fn has_bold(&mut self, family: &str) -> Option<bool> {
+        let f = self.fonts.collection.family_by_name(family)?;
+        Some(
+            f.fonts()
+                .iter()
+                .any(|f| f.weight().value() >= 600.0 || f.has_weight_axis()),
+        )
+    }
+
+    pub fn has_italic(&mut self, family: &str) -> Option<bool> {
+        let f = self.fonts.collection.family_by_name(family)?;
+        Some(
+            f.fonts().iter().any(|f| {
+                f.style() != FontStyle::Normal || f.has_italic_axis() || f.has_slant_axis()
+            }),
+        )
+    }
+
+    /// 基线以上占整个字高的多少（按 Windows 的字体尺寸）。
+    pub fn rise(&mut self, family: &str) -> Option<f32> {
+        use skrifa::raw::TableProvider;
+        let f = self.fonts.collection.family_by_name(family)?;
+        let one = f.fonts().first()?;
+        let data = one.load(Some(&mut self.fonts.source_cache))?;
+        let os2 = skrifa::FontRef::from_index(data.data(), one.index())
+            .ok()?
+            .os2()
+            .ok()?;
+        let (up, down) = (
+            f32::from(os2.us_win_ascent()),
+            f32::from(os2.us_win_descent()),
+        );
+        (up > 0.0).then(|| up / (up + down))
+    }
+
+    /// LibreOffice 眼里这个字体的上沿和下沿（字号的几倍），不含另外的行距。
+    pub fn span(&mut self, family: &str) -> Option<(f32, f32)> {
+        use skrifa::raw::TableProvider;
+        let f = self.fonts.collection.family_by_name(family)?;
+        let one = f.fonts().first()?;
+        let data = one.load(Some(&mut self.fonts.source_cache))?;
+        let font = skrifa::FontRef::from_index(data.data(), one.index()).ok()?;
+        let em = f32::from(font.head().ok()?.units_per_em());
+        let (hhea, os2) = (font.hhea().ok()?, font.os2().ok());
+        let (mut up, mut down) = (
+            f32::from(hhea.ascender().to_i16()),
+            -f32::from(hhea.descender().to_i16()),
+        );
+        if let Some(o) = os2 {
+            if up <= 0.0 && down <= 0.0 {
+                (up, down) = (f32::from(o.us_win_ascent()), f32::from(o.us_win_descent()));
+            }
+            let (a, d) = (
+                f32::from(o.s_typo_ascender()),
+                -f32::from(o.s_typo_descender()),
+            );
+            if o.fs_selection().bits() >> 7 & 1 == 1 && a >= 0.0 && d >= 0.0 && a + d > 0.0 {
+                (up, down) = (a, d);
+            }
+        }
+        (up + down > 0.0).then_some((up / em, down / em))
+    }
+
+    /// 中日韩字体在 Word 里一行有多高（字号的几倍）。西文字体、没装的字体返回 `None`。
+    pub fn word_line(&mut self, family: &str) -> Option<f32> {
+        use skrifa::raw::TableProvider;
+        let f = self.fonts.collection.family_by_name(family)?;
+        let one = f.fonts().first()?;
+        let data = one.load(Some(&mut self.fonts.source_cache))?;
+        let font = skrifa::FontRef::from_index(data.data(), one.index()).ok()?;
+        let os2 = font.os2().ok()?;
+        // 支持的代码页：日文、简体、韩文、繁体、朝鲜文组合式。
+        if os2.ul_code_page_range_1()? >> 17 & 0b1_1111 == 0 {
+            return None;
+        }
+        let em = f32::from(font.head().ok()?.units_per_em());
+        Some(1.3 * (f32::from(os2.us_win_ascent()) + f32::from(os2.us_win_descent())) / em)
+    }
+}
+
+/// 排字机，全程序一台。
+pub fn setter() -> MutexGuard<'static, Type> {
+    static TYPE: LazyLock<Mutex<Type>> = LazyLock::new(|| {
+        Mutex::new(Type {
+            fonts: context(),
+            layout: LayoutContext::new(),
+        })
+    });
+    // 排坏了一份文档不影响下一份：字体表没有写坏的可能。
+    TYPE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn context() -> FontContext {
+    let mut c = Collection::new(CollectionOptions {
+        shared: false,
+        system_fonts: true,
+    });
+    let ids = |c: &mut Collection, names: &[&str]| -> Vec<_> {
+        names.iter().filter_map(|n| c.family_id(n)).collect()
+    };
+    // 系统按界面语言挑汉字字体，会挑成日文的字形。
+    for (script, names) in [
+        (
+            "Hani",
+            &["Microsoft YaHei", "SimSun", "Microsoft JhengHei"][..],
+        ),
+        ("Hira", &["Yu Gothic", "Meiryo", "MS Gothic"]),
+        ("Kana", &["Yu Gothic", "Meiryo", "MS Gothic"]),
+        ("Hang", &["Malgun Gothic"]),
+    ] {
+        let v = ids(&mut c, names);
+        if let Ok(s) = script.parse::<Script>()
+            && !v.is_empty()
+        {
+            c.set_fallbacks(FallbackKey::new(s, None), v.into_iter());
+        }
+    }
+    let sans = ids(&mut c, &["Segoe UI", "Arial"]);
+    c.set_generic_families(GenericFamily::SansSerif, sans.into_iter());
+    FontContext {
+        collection: c,
+        source_cache: fontique::SourceCache::default(),
+    }
+}
+
+/// 中日韩文字和它们的标点。
+pub fn is_east(c: char) -> bool {
+    matches!(u32::from(c),
+        0x1100..=0x11FF | 0x2E80..=0x2FFF | 0x3000..=0x9FFF | 0xA960..=0xA97F | 0xAC00..=0xD7FF
+        | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFFEF | 0x1F200..=0x1F2FF | 0x20000..=0x3FFFF)
+}
+
+/// 中西文共用的标点，跟着旁边的字走。
+pub fn shared(c: char) -> bool {
+    matches!(c, '“' | '”' | '‘' | '’' | '…' | '—' | '·' | '‖' | '※' | '①'..='⓿' | '■'..='◿' | '★' | '☆' | '→' | '←' | '↑' | '↓' | '×' | '÷' | '°' | '±' | '§')
+}
+
+/// 把 `range` 按中西文切开，每段说明是不是中日韩文字。
+fn scripts(text: &str, range: std::ops::Range<usize>) -> Vec<(std::ops::Range<usize>, bool)> {
+    let mut out: Vec<(std::ops::Range<usize>, bool)> = Vec::new();
+    let s = &text[range.clone()];
+    if s.is_ascii() {
+        return vec![(range, false)];
+    }
+    let mut last = text[..range.start].chars().next_back().is_some_and(is_east);
+    for (i, c) in s.char_indices() {
+        let at = range.start + i;
+        let east = if is_east(c) {
+            true
+        } else if shared(c) {
+            last || text[at + c.len_utf8()..]
+                .chars()
+                .find(|c| !shared(*c))
+                .is_some_and(is_east)
+        } else if c == ' ' {
+            last
+        } else {
+            false
+        };
+        last = east;
+        match out.last_mut() {
+            Some((r, e)) if *e == east => r.end = at + c.len_utf8(),
+            _ => out.push((at..at + c.len_utf8(), east)),
+        }
+    }
+    out
+}
+
+/// 一行能用的位置：左边让开多少、有多宽。
+pub type Room<'a> = &'a dyn Fn(f32, f32) -> (f32, f32);
+
+pub struct Setting<'a> {
+    /// 宽度；没有就不换行。
+    pub width: Option<f32>,
+    /// 第一行缩进，负数是悬挂。
+    pub first: f32,
+    pub align: Align,
+    /// 旁边有图时，按行的位置（顶边、高度）给宽度。
+    pub room: Option<Room<'a>>,
+}
+
+impl Default for Setting<'_> {
+    fn default() -> Self {
+        Setting {
+            width: None,
+            first: 0.0,
+            align: Align::Left,
+            room: None,
+        }
+    }
+}
+
+impl Type {
+    /// 把 `text` 排成若干行。`spans` 依次盖住全文，空段落由调用者处理。
+    pub fn lines(
+        &mut self,
+        text: &str,
+        spans: &[(std::ops::Range<usize>, Look)],
+        slots: &[Slot],
+        set: &Setting,
+    ) -> Vec<Line> {
+        let base = spans
+            .first()
+            .map_or_else(|| Look::new(10.0), |s| s.1.clone());
+        let mut b = self
+            .layout
+            .ranged_builder(&mut self.fonts, text, 1.0, false);
+        let families = |l: &Look, east: bool| {
+            let list = if east {
+                format!("{}, {}, {HAN}", l.east, l.latin)
+            } else {
+                format!("{}, {}, {HAN}", l.latin, l.east)
+            };
+            StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(list)))
+        };
+        b.push_default(families(&base, false));
+        b.push_default(StyleProperty::FontSize(base.size));
+        b.push_default(StyleProperty::LineHeight(LineHeight::MetricsRelative(1.0)));
+        b.push_default(StyleProperty::OverflowWrap(OverflowWrap::Anywhere));
+        for (r, l) in spans {
+            if r.is_empty() {
+                continue;
+            }
+            for (part, east) in scripts(text, r.clone()) {
+                b.push(families(l, east), part);
+            }
+            b.push(
+                StyleProperty::FontSize(l.size.clamp(0.5, 2000.0)),
+                r.clone(),
+            );
+            b.push(
+                StyleProperty::FontWeight(FontWeight::new(l.weight)),
+                r.clone(),
+            );
+            if l.italic {
+                b.push(StyleProperty::FontStyle(FontStyle::Italic), r.clone());
+            }
+            if l.spacing != 0.0 {
+                b.push(StyleProperty::LetterSpacing(l.spacing), r.clone());
+            }
+            b.push(StyleProperty::Underline(l.underline), r.clone());
+            b.push(StyleProperty::Strikethrough(l.strike), r.clone());
+            let ink = Ink {
+                color: l.color,
+                back: l.back,
+                shift: l.shift,
+            };
+            b.push(StyleProperty::Brush(ink), r.clone());
+        }
+        for (i, s) in slots.iter().enumerate() {
+            b.push_inline_box(InlineBox {
+                id: i as u64,
+                kind: InlineBoxKind::InFlow,
+                index: s.at.min(text.len()),
+                width: s.w,
+                height: s.h.max(0.0),
+            });
+        }
+        let mut layout = b.build(text);
+        if set.first != 0.0 {
+            layout.set_text_indent(set.first, IndentOptions::default());
+        }
+        let mut offsets = Vec::new();
+        match (set.room, set.width) {
+            (Some(room), Some(width)) => {
+                let mut lines = layout.break_lines();
+                lines.state_mut().set_layout_max_advance(width);
+                let guess = base.size * 1.4;
+                loop {
+                    let y = lines.committed_y() as f32;
+                    let (x, w) = room(y, guess);
+                    let s = lines.state_mut();
+                    s.set_line_max_advance(w.max(1.0));
+                    offsets.push(x);
+                    if lines.break_next().is_none() {
+                        break;
+                    }
+                }
+                lines.finish();
+            }
+            (_, width) => layout.break_all_lines(width),
+        }
+        let align = match set.align {
+            Align::Left => Alignment::Left,
+            Align::Center => Alignment::Center,
+            Align::Right => Alignment::Right,
+            Align::Justify => Alignment::Justify,
+        };
+        // 从右往左的段落，“左对齐”指从右边开始。
+        let align = if layout.is_rtl() && set.align == Align::Left {
+            Alignment::Start
+        } else {
+            align
+        };
+        layout.align(align, AlignmentOptions::default());
+        layout
+            .lines()
+            .enumerate()
+            .map(|(i, line)| {
+                let dx = offsets.get(i).copied().unwrap_or(0.0);
+                let mut l = take(&line);
+                if dx != 0.0 {
+                    l.marks.iter_mut().for_each(|m| m.shift(dx, 0.0));
+                    l.slots.iter_mut().for_each(|s| s.1 += dx);
+                }
+                l.east = text
+                    .get(l.range.clone())
+                    .is_some_and(|t| t.chars().any(is_east));
+                l
+            })
+            .collect()
+    }
+
+    /// 一行不换行的字，和它的宽度。
+    pub fn plain(&mut self, text: &str, look: &Look) -> Line {
+        let spans = [(0..text.len(), look.clone())];
+        self.lines(text, &spans, &[], &Setting::default())
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| Line {
+                ascent: look.size,
+                descent: look.size * 0.25,
+                leading: 0.0,
+                width: 0.0,
+                marks: Vec::new(),
+                slots: Vec::new(),
+                range: 0..0,
+                east: false,
+            })
+    }
+}
+
+fn take(line: &parley::Line<'_, Ink>) -> Line {
+    let m = line.metrics();
+    let mut marks = Vec::new();
+    let mut backs = Vec::new();
+    let mut slots = Vec::new();
+    for item in line.items() {
+        match item {
+            PositionedLayoutItem::GlyphRun(g) => {
+                let run = g.run();
+                let ink = &g.style().brush;
+                let rm = run.metrics();
+                let dy = ink.shift - m.baseline;
+                let base = g.baseline() + dy;
+                let bar = |offset: f32, thick: f32| Mark::Rect {
+                    x: g.offset(),
+                    y: base - offset - thick / 2.0,
+                    w: g.advance(),
+                    h: thick,
+                    color: ink.color,
+                };
+                if let Some(back) = ink.back {
+                    backs.push(Mark::Rect {
+                        x: g.offset(),
+                        y: base - rm.ascent,
+                        w: g.advance(),
+                        h: rm.ascent + rm.descent,
+                        color: back,
+                    });
+                }
+                if g.style().underline.is_some() {
+                    marks.push(bar(rm.underline_offset, rm.underline_size.max(0.5)));
+                }
+                if g.style().strikethrough.is_some() {
+                    marks.push(bar(rm.strikethrough_offset, rm.strikethrough_size.max(0.5)));
+                }
+                let at: Vec<_> = g
+                    .positioned_glyphs()
+                    .map(|p| (p.id, p.x, p.y + dy))
+                    .collect();
+                if !at.is_empty() && ink.color[3] > 0 {
+                    let syn = run.synthesis();
+                    marks.push(Mark::Glyphs(Glyphs {
+                        font: run.font().clone(),
+                        size: run.font_size(),
+                        coords: run.normalized_coords().into(),
+                        color: ink.color,
+                        skew: syn.skew().unwrap_or(0.0),
+                        bold: syn.embolden(),
+                        at,
+                    }));
+                }
+            }
+            PositionedLayoutItem::InlineBox(b) => slots.push((b.id as usize, b.x)),
+        }
+    }
+    backs.append(&mut marks);
+    Line {
+        ascent: m.ascent,
+        descent: m.descent,
+        leading: m.leading.max(0.0),
+        width: m.advance - m.trailing_whitespace,
+        marks: backs,
+        slots,
+        range: line.text_range(),
+        east: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_scripts() {
+        let s = "他说“Hello”，再见—";
+        let parts: Vec<_> = scripts(s, 0..s.len())
+            .into_iter()
+            .map(|(r, e)| (&s[r], e))
+            .collect();
+        assert_eq!(
+            parts,
+            [("他说“", true), ("Hello", false), ("”，再见—", true)]
+        );
+        assert_eq!(scripts("abc", 0..3), [(0..3, false)]);
+    }
+
+    /// 汉字要由有这个字的字体来画，不能是方块（字形 0）。
+    #[test]
+    fn han_has_glyphs() {
+        let l = setter().plain("汉字 abc かな 한국어", &Look::new(12.0));
+        let mut n = 0;
+        for m in &l.marks {
+            if let Mark::Glyphs(g) = m {
+                assert!(g.at.iter().all(|p| p.0 != 0), "{g:?}");
+                n += g.at.len();
+            }
+        }
+        assert_eq!(n, "汉字 abc かな 한국어".chars().count());
+        assert!(l.width > 60.0);
+    }
+
+    #[test]
+    fn wraps_and_indents() {
+        let text = "一二三四五六七八九十".repeat(4);
+        let look = Look::new(10.0);
+        let set = Setting {
+            width: Some(100.0),
+            first: 20.0,
+            ..Setting::default()
+        };
+        let lines = setter().lines(&text, &[(0..text.len(), look)], &[], &set);
+        assert_eq!(lines.len(), 5);
+        assert_eq!(lines[0].range.len(), 8 * 3);
+        assert_eq!(lines[1].range.len(), 10 * 3);
+    }
+}

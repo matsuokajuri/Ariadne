@@ -1,0 +1,653 @@
+//! 一层一层的扫描和多维数据：每一层、每个时刻、每个通道摊成一页。
+//!
+//! 解码器各有各的取法：医学体数据按帧取，科学数据按坐标轴取，有的文件里还有好几份数据。
+//! 这里统一成“第几页”，播放器那边和翻 PDF 没有区别。
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use rayon::prelude::*;
+use specular_core::nd::{Limits, Stretch};
+use specular_core::{CancelToken, PixelLayout, Raster, Source};
+use specular_decode::science::{NdPlane, ScienceSummary, seismic_lut};
+use specular_decode::{
+    ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, MedicalSummary, ModalityFrame,
+    PageLabel, Result, Session,
+};
+use specular_dicom::{Rendered, Voi, VoiSource, series};
+
+use crate::page::raster;
+
+/// 文件里分开的数据超过这么多份时，只翻数据本身，不再展开每份里的层。
+const OUTER: u32 = 256;
+
+/// 能一层层看的就摊开，否则原样返回。
+pub fn spread(s: Arc<dyn Session>) -> Arc<dyn Session> {
+    let deck = match frames(&s).or_else(|| grid(&s)) {
+        Some(d) => Arc::new(d),
+        None => return s,
+    };
+    let at = deck.start;
+    Deck::page(&deck, at).unwrap_or(s)
+}
+
+/// 和它合成一套的文件（同一次扫描的各层），包括它自己。
+pub fn members(s: &dyn Session) -> Vec<PathBuf> {
+    match s
+        .as_any()
+        .and_then(|a| a.downcast_ref::<Slide>())
+        .map(|s| &s.deck.what)
+    {
+        Some(What::Files(v)) => v.iter().map(|f| f.0.clone()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+struct Deck {
+    base: Arc<dyn Session>,
+    what: What,
+    count: u32,
+    /// 一打开停在哪页。
+    start: u32,
+    contents: Arc<[ContentsEntry]>,
+}
+
+/// 哪一份数据、停在哪几层，最小和最大的值是多少。
+type Known = HashMap<(usize, Vec<u32>), Option<(f32, f32)>>;
+
+enum What {
+    /// 一帧帧的：每卷多少层，一共几卷。
+    Frames {
+        layers: u32,
+        volumes: u32,
+        voi: OnceLock<Option<Voi>>,
+    },
+    /// 同一次检查的许多文件：文件和其中第几帧。
+    Files(Vec<(PathBuf, u32)>),
+    Grid {
+        parts: Vec<Part>,
+        limits: Mutex<Known>,
+    },
+}
+
+/// 文件里的一份数据。
+struct Part {
+    /// 它是解码器的第几页。
+    page: u32,
+    /// 从第几页开始、一共几页。
+    first: u32,
+    count: u32,
+    /// 有多个维度时，要翻的那些轴（在摘要里的序号），最后一个翻得最快。
+    axes: Vec<usize>,
+    /// 当颜色合在一起看的轴。
+    colors: Option<usize>,
+    session: Option<Arc<dyn Session>>,
+}
+
+fn frames(s: &Arc<dyn Session>) -> Option<Deck> {
+    s.medical()?;
+    let count = s.page_count();
+    if count > 1 {
+        let volumes = s.research_volume().map_or(1, |v| v.volumes.max(1) as u32);
+        return Some(Deck {
+            base: Arc::clone(s),
+            what: What::Frames {
+                layers: (count / volumes).max(1),
+                volumes,
+                voi: OnceLock::new(),
+            },
+            count,
+            start: s.page_index(),
+            contents: Arc::new([]),
+        });
+    }
+    let files = same_series(s)?;
+    let own = s.source().path();
+    let start = files.iter().position(|f| f.0 == own)?;
+    Some(Deck {
+        base: Arc::clone(s),
+        count: files.len() as u32,
+        start: start as u32,
+        what: What::Files(files),
+        contents: Arc::new([]),
+    })
+}
+
+/// CT、核磁共振常常一层一个文件：同一个文件夹里属于同一次扫描的排成一套。
+fn same_series(s: &Arc<dyn Session>) -> Option<Vec<(PathBuf, u32)>> {
+    if s.info().format != Format::Dicom {
+        return None;
+    }
+    let path = s.source().path();
+    let limits = series::ScanLimits {
+        files: 5000,
+        dicomdir_levels: 0,
+    };
+    let scan = series::scan(path, limits, &AtomicBool::new(false)).ok()?;
+    let files: Vec<(PathBuf, u32)> = scan
+        .series
+        .into_iter()
+        .find(|s| s.items.iter().any(|i| i.key == path))?
+        .items
+        .into_iter()
+        .filter(|i| i.instance.has_image())
+        .flat_map(|i| (0..i.instance.frames).map(move |k| (i.key.clone(), k)))
+        .collect();
+    (files.len() > 1).then_some(files)
+}
+
+fn grid(s: &Arc<dyn Session>) -> Option<Deck> {
+    let pages = s.page_count();
+    if pages > 1 && !crate::is_paged(&**s) || pages > OUTER {
+        return None;
+    }
+    let sessions: Vec<Option<Arc<dyn Session>>> = (0..pages.max(1))
+        .into_par_iter()
+        .map(|p| {
+            if p == s.page_index() || pages <= 1 {
+                Some(Arc::clone(s))
+            } else {
+                s.open_page(p).ok()
+            }
+        })
+        .collect();
+    let mut parts = Vec::new();
+    let mut first = 0;
+    for (page, session) in sessions.into_iter().enumerate() {
+        // 打不开的那一份跳过，别让整个文件都看不了。
+        let Some(session) = session else {
+            continue;
+        };
+        let science = session
+            .science()
+            .filter(|c| !c.raster_only && s.info().format != Format::Grib || pages <= 1);
+        let colors = science
+            .and_then(|c| c.channel_axis)
+            .filter(|&a| science.is_some_and(|c| c.axes[a].len > 1));
+        let axes: Vec<usize> = science
+            .filter(|c| !c.raster_only)
+            .into_iter()
+            .flat_map(|c| c.axes.iter().enumerate())
+            .filter(|(i, a)| a.len > 1 && Some(*i) != colors)
+            .map(|(i, _)| i)
+            .collect();
+        let mut count = science
+            .map_or(1, |c| axes.iter().map(|&a| c.axes[a].len).product::<u32>())
+            .max(1);
+        // 荧光图的几个通道：先看合在一起的，再逐个看。
+        if let (Some(a), Some(c)) = (colors, science)
+            && apart(c, a)
+        {
+            count *= 1 + c.axes[a].len;
+        }
+        parts.push(Part {
+            page: page as u32,
+            first,
+            count,
+            axes,
+            colors,
+            session: Some(session),
+        });
+        first += count;
+    }
+    let special = s
+        .science()
+        .is_some_and(|c| !c.raster_only && (c.seismic.is_some() || !c.luts.is_empty()));
+    if parts.iter().all(|p| p.count == 1) && !special {
+        return None;
+    }
+    let start = parts
+        .iter()
+        .find(|p| p.page == s.page_index())
+        .map_or(0, |p| {
+            let start = s.science().map(|c| c.start.clone()).unwrap_or_default();
+            let c = s.science();
+            p.first
+                + p.axes.iter().fold(0, |n, &a| {
+                    n * c.map_or(1, |c| c.axes[a].len) + start.get(a).copied().unwrap_or(0)
+                })
+        });
+    let contents = if parts.len() > 1 {
+        parts
+            .iter()
+            .map(|p| ContentsEntry {
+                title: p
+                    .session
+                    .as_ref()
+                    .and_then(title)
+                    .unwrap_or_else(|| (p.page + 1).to_string())
+                    .into(),
+                depth: 0,
+                page: Some(p.first),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Some(Deck {
+        base: Arc::clone(s),
+        count: first,
+        start,
+        what: What::Grid {
+            parts,
+            limits: Mutex::default(),
+        },
+        contents: contents.into(),
+    })
+}
+
+/// 一份数据的名字。
+fn title(s: &Arc<dyn Session>) -> Option<String> {
+    let c = s.science();
+    s.page_label()
+        .and_then(|l| crate::page_name(&l))
+        .or_else(|| c.and_then(|c| c.title.clone().or_else(|| c.dataset.clone())))
+        .filter(|t| !t.trim().is_empty())
+}
+
+/// 通道是各拍各的（荧光），不是一张彩色照片的红绿蓝。
+fn apart(c: &ScienceSummary, axis: usize) -> bool {
+    !c.channel_colours.is_empty()
+        || c.axes[axis].labels.iter().any(|l| {
+            !matches!(
+                l.to_ascii_uppercase().as_str(),
+                "R" | "G" | "B" | "RED" | "GREEN" | "BLUE" | ""
+            )
+        })
+}
+
+/// 摊开后的一页。
+struct Slide {
+    deck: Arc<Deck>,
+    at: u32,
+    info: ImageInfo,
+    label: Option<PageLabel>,
+    /// 这一页就是别的会话的画面（单独一个文件，或者文件里的一份平面数据）。
+    whole: Option<Arc<dyn Session>>,
+    /// 平面数据：哪一份、各轴的位置、单看哪个通道。
+    plane: Option<(usize, Vec<u32>, Option<u32>)>,
+}
+
+impl Deck {
+    fn page(deck: &Arc<Deck>, at: u32) -> Result<Arc<dyn Session>> {
+        let missing = || DecodeError::Unsupported(format!("no page {at}"));
+        if at >= deck.count {
+            return Err(missing());
+        }
+        let mut slide = Slide {
+            deck: Arc::clone(deck),
+            at,
+            info: deck.base.info().clone(),
+            label: None,
+            whole: None,
+            plane: None,
+        };
+        let name = match &deck.what {
+            What::Frames {
+                layers, volumes, ..
+            } => (*volumes > 1)
+                .then(|| format!("第 {} 卷，第 {} 层", at / layers + 1, at % layers + 1)),
+            What::Files(files) => {
+                let (path, frame) = files.get(at as usize).ok_or_else(missing)?;
+                let s = if path == deck.base.source().path() {
+                    Arc::clone(&deck.base)
+                } else {
+                    crate::registry().open(Arc::new(Source::open(path)?))?
+                };
+                slide.info = s.info().clone();
+                slide.whole = Some(match frame {
+                    0 => s,
+                    k => frames(&s)
+                        .map(Arc::new)
+                        .ok_or_else(missing)
+                        .and_then(|d| Deck::page(&d, *k))?,
+                });
+                None
+            }
+            What::Grid { parts, .. } => {
+                let i = parts.partition_point(|p| p.first <= at) - 1;
+                let p = &parts[i];
+                let s = p.session.clone().ok_or_else(missing)?;
+                slide.info = s.info().clone();
+                let mut name: Vec<String> =
+                    title(&s).into_iter().filter(|_| parts.len() > 1).collect();
+                if let Some(c) = s
+                    .science()
+                    .filter(|c| p.count > 1 || c.seismic.is_some() || !c.luts.is_empty())
+                {
+                    let mut rest = at - p.first;
+                    let mut index = vec![0; c.axes.len()];
+                    let mut one = None;
+                    if let Some(a) = p.colors.filter(|&a| apart(c, a)) {
+                        let n = p.count / (1 + c.axes[a].len);
+                        one = (rest / n).checked_sub(1);
+                        rest %= n;
+                    }
+                    for &a in p.axes.iter().rev() {
+                        index[a] = rest % c.axes[a].len;
+                        rest /= c.axes[a].len;
+                    }
+                    if let (Some(a), Some(k)) = (p.colors, one) {
+                        name.push(position(c, a, k));
+                    }
+                    // 只有一个没名字的维度时，页码已经说清楚了。
+                    let bare =
+                        |a: &usize| c.axes[*a].name.is_empty() && c.axes[*a].labels.is_empty();
+                    if !(name.is_empty() && p.axes.len() == 1 && p.axes.iter().all(bare)) {
+                        name.extend(p.axes.iter().map(|&a| position(c, a, index[a])));
+                    }
+                    slide.info.icc_profile = None;
+                    slide.info.has_alpha = false;
+                    slide.plane = Some((i, index, one));
+                } else {
+                    slide.whole = Some(s);
+                }
+                (!name.is_empty()).then(|| name.join(" · "))
+            }
+        };
+        slide.label = name.map(|n| PageLabel::Map { name: n.into() });
+        Ok(Arc::new(slide))
+    }
+}
+
+/// “时间 3 / 12”这样的一小段；文件里有名字的用名字。
+fn position(c: &ScienceSummary, axis: usize, at: u32) -> String {
+    let a = &c.axes[axis];
+    if let Some(l) = a.labels.get(at as usize).filter(|l| !l.trim().is_empty()) {
+        return l.clone();
+    }
+    let name = match a.name.to_ascii_lowercase().as_str() {
+        "" => "第",
+        "time" | "t" => "时刻",
+        "channel" => "通道",
+        "level" => "层",
+        "parameter" => "量",
+        "member" => "成员",
+        "frame" => "帧",
+        _ => a.name.as_str(),
+    };
+    format!("{name} {}/{}", at + 1, a.len)
+}
+
+impl Slide {
+    fn frame(
+        &self,
+        layers: u32,
+        voi: &OnceLock<Option<Voi>>,
+        cancel: &CancelToken,
+    ) -> Result<Raster> {
+        let base = &self.deck.base;
+        let get = |k| {
+            base.modality_frame_at(k, cancel)
+                .unwrap_or_else(|| Err(DecodeError::Unsupported("frame".into())))
+        };
+        let frame = get(self.at)?;
+        // 文件没写窗宽窗位时按数值范围定。每层各定各的会一页亮一页暗，统一用中间那层的。
+        let fixed = voi.get_or_init(|| {
+            let middle = get(layers / 2).ok()?;
+            let (v, from) = middle.default_voi();
+            (from == VoiSource::MinMax && middle.is_grey()).then_some(v)
+        });
+        let img = match fixed {
+            Some(v) => frame.render(v),
+            None => frame.render_default(),
+        }
+        .map_err(|e| DecodeError::Malformed(e.to_string()))?;
+        Ok(picture(img))
+    }
+
+    fn plane(
+        &self,
+        part: usize,
+        index: &[u32],
+        one: Option<u32>,
+        cancel: &CancelToken,
+    ) -> Result<Raster> {
+        let What::Grid { parts, limits } = &self.deck.what else {
+            return Err(DecodeError::UnsupportedFormat);
+        };
+        let p = &parts[part];
+        let none = || DecodeError::Unsupported("no such plane".into());
+        let s = p.session.as_ref().ok_or_else(none)?;
+        let c = s.science().ok_or_else(none)?;
+        let read = |index: &[u32]| s.nd_plane(index, cancel).unwrap_or_else(|| Err(none()));
+        // 一组（同一通道、同一时刻……）共用一套明暗，翻层时才不会忽明忽暗。
+        let range = |index: &[u32], plane: &NdPlane| -> Option<(f32, f32)> {
+            let channel = c.channel_axis.map_or(0, |a| index[a] as usize);
+            if let Some(&(lo, hi)) = c.display_ranges.get(channel).or(c.display_ranges.first()) {
+                return Some((lo as f32, hi as f32));
+            }
+            let mut key = index.to_vec();
+            let fastest = p.axes.last().copied();
+            if let Some(a) = fastest {
+                key[a] = u32::MAX;
+            }
+            let key = (part, key);
+            if let Some(r) = limits.lock().ok().and_then(|m| m.get(&key).copied()) {
+                return r;
+            }
+            let how = if c.seismic.is_some() {
+                Limits::SEISMIC
+            } else {
+                Limits::ZScale
+            };
+            let mut sample = plane.values.clone();
+            if let Some(a) = fastest {
+                let n = c.axes[a].len;
+                for k in [0, n / 2, n - 1] {
+                    let mut i = index.to_vec();
+                    i[a] = k;
+                    if k != index[a]
+                        && let Ok(q) = read(&i)
+                        && q.width == plane.width
+                    {
+                        sample.extend_from_slice(&q.values);
+                    }
+                }
+            }
+            let r = how.compute(&sample, plane.width as usize);
+            if let Ok(mut m) = limits.lock() {
+                m.insert(key, r);
+            }
+            r
+        };
+        let shades = |index: &[u32]| -> Result<(u32, u32, Vec<u8>)> {
+            let plane = read(index)?;
+            let r = range(index, &plane);
+            Ok((plane.width, plane.height, grey(&plane.values, r)))
+        };
+        let mut out: Vec<[f32; 3]> = Vec::new();
+        let (mut w, mut h) = (0, 0);
+        match p.colors.filter(|_| one.is_none()) {
+            Some(a) => {
+                for k in 0..c.axes[a].len.min(8) {
+                    let mut i = index.to_vec();
+                    i[a] = k;
+                    let (pw, ph, g) = shades(&i)?;
+                    if out.is_empty() {
+                        (w, h) = (pw, ph);
+                        out = vec![[0.0; 3]; g.len()];
+                    }
+                    let tint = tint(c, a, k);
+                    out.par_iter_mut().zip(&g).for_each(|(o, &g)| {
+                        for (o, t) in o.iter_mut().zip(tint) {
+                            *o += f32::from(g) * t;
+                        }
+                    });
+                }
+            }
+            None => {
+                let mut i = index.to_vec();
+                if let (Some(a), Some(k)) = (p.colors, one) {
+                    i[a] = k;
+                }
+                let channel = c.channel_axis.map_or(0, |a| i[a] as usize);
+                let (pw, ph, g) = shades(&i)?;
+                (w, h) = (pw, ph);
+                let lut = c
+                    .luts
+                    .get(channel)
+                    .or(c.luts.first())
+                    .cloned()
+                    .or_else(|| c.seismic.is_some().then(seismic_lut));
+                out = g
+                    .par_iter()
+                    .map(|&g| {
+                        lut.as_ref()
+                            .map_or([f32::from(g); 3], |l| l[usize::from(g)].map(f32::from))
+                    })
+                    .collect();
+            }
+        }
+        let data = out
+            .par_iter()
+            .flat_map_iter(|p| {
+                [
+                    p[0].min(255.0) as u8,
+                    p[1].min(255.0) as u8,
+                    p[2].min(255.0) as u8,
+                    255,
+                ]
+            })
+            .collect();
+        Ok(raster(data, (0, 0), (w, h), 1))
+    }
+}
+
+/// 数值变成明暗；没有数值的地方是黑的。
+fn grey(values: &[f32], range: Option<(f32, f32)>) -> Vec<u8> {
+    let Some((lo, hi)) = range else {
+        return vec![0; values.len()];
+    };
+    let k = if hi > lo { 1.0 / (hi - lo) } else { 0.0 };
+    values
+        .par_iter()
+        .map(|&v| {
+            let x = if v.is_finite() {
+                ((v - lo) * k).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (specular_core::nd::apply(Stretch::Linear, x, &[]) * 255.0 + 0.5) as u8
+        })
+        .collect()
+}
+
+/// 第 `k` 个通道的颜色。
+fn tint(c: &ScienceSummary, axis: usize, k: u32) -> [f32; 3] {
+    if let Some(&t) = c.channel_colours.get(k as usize) {
+        return t;
+    }
+    let n = c.axes[axis].len;
+    if n <= 3 {
+        return std::array::from_fn(|i| if i as u32 == k { 1.0 } else { 0.0 });
+    }
+    // 荧光图习惯的次序：蓝绿红，再是紫红、青、黄、白。
+    const MORE: [[f32; 3]; 8] = [
+        [0.1, 0.35, 1.0],
+        [0.0, 1.0, 0.2],
+        [1.0, 0.1, 0.1],
+        [1.0, 0.0, 1.0],
+        [0.0, 1.0, 1.0],
+        [1.0, 1.0, 0.0],
+        [0.6, 0.6, 0.6],
+        [1.0, 0.5, 0.0],
+    ];
+    MORE[k as usize % MORE.len()]
+}
+
+fn picture(img: specular_dicom::Image) -> Raster {
+    let wide = |v: Vec<u16>| {
+        v.into_iter()
+            .flat_map(|x| x.to_ne_bytes())
+            .collect::<Vec<u8>>()
+    };
+    let (layout, data) = match img.pixels {
+        Rendered::Gray16(v) => (PixelLayout::Gray16, wide(v)),
+        Rendered::Rgba8(v) => (PixelLayout::Rgba, v),
+        Rendered::Rgba16(v) => (
+            PixelLayout::Rgba16(specular_core::HdrEncoding::SRGB),
+            wide(v),
+        ),
+    };
+    let mut r = raster(data, (0, 0), (img.width, img.height), 1);
+    r.planes[0].stride = img.width as usize * layout.pixel_bytes();
+    r.layout = layout;
+    r.truncated = img.truncated;
+    r
+}
+
+impl Session for Slide {
+    fn info(&self) -> &ImageInfo {
+        &self.info
+    }
+    fn source(&self) -> &Arc<Source> {
+        self.whole.as_ref().unwrap_or(&self.deck.base).source()
+    }
+    fn decode_preview(&self) -> Option<Result<Raster>> {
+        None
+    }
+    /// 切片没有缩小的版本，总是给原大的；界面自己会缩。
+    fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster> {
+        if let Some(s) = &self.whole {
+            return s.decode(req, cancel);
+        }
+        let full = match (&self.deck.what, &self.plane) {
+            (What::Frames { layers, voi, .. }, _) => self.frame(*layers, voi, cancel)?,
+            (_, Some((part, index, one))) => self.plane(*part, index, *one, cancel)?,
+            _ => return Err(DecodeError::UnsupportedFormat),
+        };
+        if cancel.is_cancelled() {
+            return Err(DecodeError::Cancelled);
+        }
+        Ok(full)
+    }
+    fn page_count(&self) -> u32 {
+        self.deck.count
+    }
+    fn page_index(&self) -> u32 {
+        self.at
+    }
+    fn page_label(&self) -> Option<PageLabel> {
+        self.label.clone()
+    }
+    fn open_page(&self, page: u32) -> Result<Arc<dyn Session>> {
+        Deck::page(&self.deck, page)
+    }
+    fn contents(&self) -> Option<Arc<[ContentsEntry]>> {
+        (!self.deck.contents.is_empty()).then(|| Arc::clone(&self.deck.contents))
+    }
+    fn page_points(&self) -> Option<(f32, f32)> {
+        self.whole.as_ref().and_then(|s| s.page_points())
+    }
+    fn medical(&self) -> Option<&MedicalSummary> {
+        self.whole.as_ref().unwrap_or(&self.deck.base).medical()
+    }
+    fn science(&self) -> Option<&ScienceSummary> {
+        match (&self.whole, &self.plane, &self.deck.what) {
+            (Some(s), ..) => s.science(),
+            (_, Some((i, ..)), What::Grid { parts, .. }) => parts[*i].session.as_ref()?.science(),
+            _ => None,
+        }
+    }
+    fn modality_frame(&self, cancel: &CancelToken) -> Option<Result<Arc<ModalityFrame>>> {
+        match &self.whole {
+            Some(s) => s.modality_frame(cancel),
+            None => self.deck.base.modality_frame_at(self.at, cancel),
+        }
+    }
+    fn mesh(&self) -> Option<&specular_decode::MeshModel> {
+        self.whole.as_ref()?.mesh()
+    }
+    fn drawing(&self) -> Option<&specular_decode::drawing::DrawingPage> {
+        self.whole.as_ref()?.drawing()
+    }
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        if matches!(self.deck.what, What::Files(_)) {
+            return Some(self);
+        }
+        self.whole.as_ref()?.as_any()
+    }
+}

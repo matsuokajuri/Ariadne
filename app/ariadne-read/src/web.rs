@@ -1,0 +1,431 @@
+//! 网页：让 Windows 自带的 Edge 在后台排好版，印成 PDF 再显示。
+//!
+//! 没有窗口、断网、资料夹在临时目录里用完就删，不碰用户自己的 Edge。
+//! 网页里引用的联网图片因此不会加载，但也不会有人知道文件被打开过。
+
+use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Write, pipe};
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
+
+use base64::Engine;
+use serde_json::{Value, json};
+use specular_core::Source;
+use specular_decode::{DecodeError, Format, Result, Session};
+use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
+
+use crate::scratch::{NO_WINDOW, Scratch, closing};
+
+/// 整个过程最多等多久。
+const PATIENCE: Duration = Duration::from_secs(20);
+/// 网页装完以后，再给脚本一点时间把图表画出来。
+const SETTLE: Duration = Duration::from_millis(250);
+/// 量一量网页：宽、是不是有底色、内容到哪儿为止、字体是否都装好了。
+const LOOK: &str = r"(() => {
+    const e = document.documentElement, b = document.body || e;
+    const r = document.createRange();
+    r.selectNodeContents(b);
+    const low = x => x.getBoundingClientRect().bottom;
+    const end = Math.max(low(r), ...[...b.children].slice(0, 999).map(low));
+    const back = [e, b].map(x => getComputedStyle(x)).some(s =>
+        s.backgroundImage != 'none' || !/^(rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)|transparent)$/.test(s.backgroundColor));
+    return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end, document.fonts.status == 'loaded' ? 1 : 0];
+})()";
+/// 排版的宽度（CSS 像素）；网页自己更宽时照它的，但有个头。
+const WIDTH: f64 = 1100.0;
+const WIDEST: f64 = 2600.0;
+/// 一页的高是宽的多少倍。
+const TALL: f64 = 1.36;
+
+pub fn is_page(ext: &str) -> bool {
+    matches!(
+        ext,
+        "html" | "htm" | "xhtml" | "xht" | "mhtml" | "mht" | "shtml"
+    )
+}
+
+/// 没装 Edge 时返回 `None`，调用者退回去显示源代码。
+pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let browser = find()?;
+    let path = std::path::absolute(source.path())
+        .ok()
+        .filter(|p| p.is_file())?;
+    Some(print(&browser, &path).and_then(|pdf| {
+        let name = source.path().with_extension("pdf");
+        crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
+    }))
+}
+
+/// 扩展名是别的、内容其实是网页的文件，该当哪种网页打开。
+fn disguised(b: &[u8]) -> Option<&'static str> {
+    let head = &b[..b.len().min(2048)];
+    let text = if head.starts_with(&[0xFF, 0xFE]) {
+        encoding_rs::UTF_16LE.decode(head).0
+    } else {
+        String::from_utf8_lossy(head)
+    };
+    let text = text
+        .trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+        .to_ascii_lowercase();
+    if text.starts_with("mime-version:") || text.contains("content-type: multipart/related") {
+        return Some("mht");
+    }
+    let tags = [
+        "<!doctype html",
+        "<html",
+        "<head",
+        "<body",
+        "<table",
+        "<meta",
+        "<style",
+        "<div",
+        "<center",
+        "<font",
+        "<p>",
+    ];
+    (tags.iter().any(|t| text.starts_with(t))
+        || text.starts_with("<?xml") && text.contains("<html"))
+    .then_some("html")
+}
+
+/// 打开叫作 .xls、.doc 之类的网页；内容不是网页、没装 Edge 时返回 `None`。
+pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let kind = disguised(source.bytes())?;
+    let browser = find()?;
+    let run = || {
+        // 浏览器按扩展名决定怎么打开，所以在临时目录里另起一个名字。
+        let dir = Scratch::new().map_err(failed)?;
+        let page = dir.dir.join(format!("page.{kind}"));
+        std::fs::write(&page, source.bytes()).map_err(failed)?;
+        let pdf = print(&browser, &page)?;
+        crate::registry().open_as(
+            Arc::new(Source::from_vec(source.path().with_extension("pdf"), pdf)),
+            Format::Pdf,
+        )
+    };
+    Some(run())
+}
+
+/// 这台电脑能不能排版网页。
+pub fn ready() -> bool {
+    find().is_some()
+}
+
+fn find() -> Option<PathBuf> {
+    ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(|d| Path::new(&d).join(r"Microsoft\Edge\Application\msedge.exe"))
+        .find(|p| p.is_file())
+}
+
+fn failed(what: impl std::fmt::Display) -> DecodeError {
+    DecodeError::Unsupported(format!("网页没能排版（{what}）"))
+}
+
+struct Browser {
+    to: PipeWriter,
+    from: Receiver<Value>,
+    next: u32,
+    page: Option<String>,
+    until: Instant,
+    past: Vec<String>,
+    _dir: Scratch,
+}
+
+impl Browser {
+    fn start(exe: &Path) -> std::io::Result<Browser> {
+        if closing() {
+            return Err(std::io::Error::other("正在退出"));
+        }
+        let mut dir = Scratch::new()?;
+        let (theirs_in, to) = pipe()?;
+        let (from, theirs_out) = pipe()?;
+        hand_down(&theirs_in)?;
+        hand_down(&theirs_out)?;
+        let mut data = std::ffi::OsString::from("--user-data-dir=");
+        data.push(&dir.dir);
+        let child = Command::new(exe)
+            .args([
+                "--headless=new",
+                "--remote-debugging-pipe",
+                &format!(
+                    "--remote-debugging-io-pipes={},{}",
+                    theirs_in.as_raw_handle() as usize,
+                    theirs_out.as_raw_handle() as usize
+                ),
+                // 断网：所有名字都查不到，直接写地址的也走一个不存在的代理。
+                "--host-resolver-rules=MAP * ~NOTFOUND",
+                "--proxy-server=127.0.0.1:9",
+                "--proxy-bypass-list=<-loopback>",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-sync",
+                "--disable-extensions",
+                "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--no-pings",
+                "--mute-audio",
+                "--hide-scrollbars",
+                "--lang=zh-CN",
+                "--allow-file-access-from-files=false",
+            ])
+            .arg(data)
+            .arg("about:blank")
+            // 它自己的临时文件也放进来，一起删。
+            .env("TEMP", dir.dir.join("temp"))
+            .env("TMP", dir.dir.join("temp"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(NO_WINDOW)
+            .spawn()?;
+        drop((theirs_in, theirs_out));
+        dir.lodge(child, None);
+        Ok(Browser {
+            to,
+            from: listen(from),
+            next: 0,
+            page: None,
+            until: Instant::now() + PATIENCE,
+            past: Vec::new(),
+            _dir: dir,
+        })
+    }
+
+    fn wait(&mut self, what: &str, take: impl Fn(&mut Value) -> Option<Value>) -> Result<Value> {
+        loop {
+            let left = self.until.saturating_duration_since(Instant::now());
+            let mut m = match self.from.recv_timeout(left.min(Duration::from_millis(100))) {
+                Ok(m) => m,
+                Err(RecvTimeoutError::Timeout) if !left.is_zero() && !closing() => {
+                    continue;
+                }
+                Err(_) => return Err(failed(format!("等不到 {what}"))),
+            };
+            if let Some(v) = take(&mut m) {
+                return Ok(v);
+            }
+            // 等别的消息时先到的事件，记下来。
+            if let Some(e) = m["method"].as_str() {
+                self.past.push(e.to_owned());
+            }
+        }
+    }
+
+    fn send(&mut self, method: &str, params: Value) -> Result<u32> {
+        self.next += 1;
+        let mut m = json!({ "id": self.next, "method": method, "params": params });
+        if let Some(p) = &self.page {
+            m["sessionId"] = json!(p);
+        }
+        let mut line = m.to_string().into_bytes();
+        line.push(0);
+        self.to.write_all(&line).map_err(failed)?;
+        Ok(self.next)
+    }
+
+    fn ask(&mut self, method: &str, params: Value) -> Result<Value> {
+        let id = self.send(method, params)?;
+        let r = self.wait(method, |m| (m["id"] == json!(id)).then(|| m.take()))?;
+        match r.get("error") {
+            Some(e) => Err(failed(format!("{method}：{}", e["message"]))),
+            None => Ok(r["result"].clone()),
+        }
+    }
+
+    /// 开一个空白页，后面的命令都对它说。
+    fn blank(&mut self) -> Result<()> {
+        let target =
+            self.ask("Target.createTarget", json!({ "url": "about:blank" }))?["targetId"].clone();
+        let session = self.ask(
+            "Target.attachToTarget",
+            json!({ "targetId": target, "flatten": true }),
+        )?;
+        self.page = session["sessionId"].as_str().map(str::to_owned);
+        self.ask("Page.enable", json!({})).map(drop)
+    }
+
+    fn event(&mut self, name: &str) -> Result<()> {
+        if self.past.iter().any(|e| e == name) {
+            return Ok(());
+        }
+        self.wait(name, |m| {
+            (m["method"] == json!(name)).then_some(Value::Null)
+        })
+        .map(drop)
+    }
+}
+
+impl Drop for Browser {
+    fn drop(&mut self) {
+        self.page = None;
+        let _ = self.send("Browser.close", json!({}));
+    }
+}
+
+/// 让这个管道传给接下来启动的浏览器。
+#[allow(unsafe_code)]
+fn hand_down(pipe: &impl AsRawHandle) -> std::io::Result<()> {
+    // SAFETY: 句柄来自活着的 `pipe`，只改它“能否继承”的标志。
+    unsafe {
+        SetHandleInformation(
+            HANDLE(pipe.as_raw_handle()),
+            HANDLE_FLAG_INHERIT.0,
+            HANDLE_FLAG_INHERIT,
+        )
+    }
+    .map_err(std::io::Error::other)
+}
+
+fn listen(from: PipeReader) -> Receiver<Value> {
+    let (tx, rx) = channel();
+    specular_thread::spawn("ariadne-web", move || {
+        let mut from = BufReader::with_capacity(1 << 16, from);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            if !matches!(from.read_until(0, &mut buf), Ok(n) if n > 0) {
+                return;
+            }
+            buf.pop();
+            if let Ok(v) = serde_json::from_slice(&buf)
+                && tx.send(v).is_err()
+            {
+                return;
+            }
+        }
+    });
+    rx
+}
+
+/// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
+/// 返回 PDF 和 `lay()` 的结果；没装 Edge 时返回 `None`。
+pub fn typeset(html: &str) -> Option<Result<(Vec<u8>, Value)>> {
+    let browser = find()?;
+    let run = || {
+        let mut b = Browser::start(&browser).map_err(failed)?;
+        b.until = Instant::now() + PATIENCE * 3;
+        b.blank()?;
+        let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
+        b.ask(
+            "Page.setDocumentContent",
+            json!({ "frameId": frame, "html": html }),
+        )?;
+        let ask = json!({ "expression": "lay()", "awaitPromise": true, "returnByValue": true });
+        let seen = b.ask("Runtime.evaluate", ask)?;
+        if let Some(e) = seen.get("exceptionDetails") {
+            return Err(failed(
+                e["exception"]["description"].as_str().unwrap_or("脚本出错"),
+            ));
+        }
+        let pdf = b.ask(
+            "Page.printToPDF",
+            json!({
+                "printBackground": true, "preferCSSPageSize": true,
+                "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
+            }),
+        )?;
+        Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
+    };
+    Some(run())
+}
+
+fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
+    let data = pdf["data"].as_str().ok_or_else(|| failed("没有内容"))?;
+    base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(failed)
+}
+
+fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
+    let mut b = Browser::start(exe).map_err(failed)?;
+    b.blank()?;
+    // 照屏幕上的样子，不用网页给打印机准备的那一套。
+    b.ask("Emulation.setEmulatedMedia", json!({ "media": "screen" }))?;
+    let size = json!({
+        "width": WIDTH as u32, "height": (WIDTH * TALL) as u32, "deviceScaleFactor": 1, "mobile": false,
+    });
+    b.ask("Emulation.setDeviceMetricsOverride", size)?;
+    b.ask("Browser.setDownloadBehavior", json!({ "behavior": "deny" }))
+        .ok();
+    b.past.clear();
+    let went = b.ask("Page.navigate", json!({ "url": url(page) }))?;
+    if let Some(e) = went["errorText"].as_str() {
+        return Err(failed(e));
+    }
+    b.event("Page.loadEventFired")?;
+    // 单文件网页（MHTML）里脚本一律不跑，也就没有计时器可等，所以在这边等。
+    let mut seen = Value::Null;
+    for _ in 0..12 {
+        std::thread::sleep(SETTLE);
+        seen = b.ask(
+            "Runtime.evaluate",
+            json!({ "expression": LOOK, "returnByValue": true }),
+        )?;
+        if seen["result"]["value"][3] == json!(1) {
+            break;
+        }
+    }
+    let seen = &seen["result"]["value"];
+    let wide = seen[0].as_f64().unwrap_or(WIDTH).clamp(WIDTH, WIDEST);
+    // 白底的网页上下留一点边；有底色的铺满，免得露出白条。
+    let edge = if seen[1] == json!(1) { 0.0 } else { 0.35 };
+    // 只有一小段的网页，纸也短一些。
+    let long = seen[2].as_f64().unwrap_or(f64::MAX) + edge * 2.0 * 96.0 + 24.0;
+    let tall = if wide > WIDTH {
+        wide * TALL
+    } else {
+        long.clamp(WIDTH * 0.62, WIDTH * TALL)
+    };
+    let pdf = b.ask(
+        "Page.printToPDF",
+        json!({
+            "printBackground": true,
+            "paperWidth": wide / 96.0,
+            "paperHeight": tall / 96.0,
+            "marginTop": edge, "marginBottom": edge, "marginLeft": 0, "marginRight": 0,
+            "generateDocumentOutline": true,
+            "generateTaggedPDF": true,
+        }),
+    )?;
+    bytes_of(&pdf)
+}
+
+/// 本地文件的网址。
+fn url(path: &Path) -> String {
+    let p = path.to_string_lossy().replace('\\', "/");
+    let mut s = String::from(if p.starts_with("//") {
+        "file:"
+    } else {
+        "file:///"
+    });
+    for b in p.bytes() {
+        match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => {
+                s.push(char::from(b));
+            }
+            _ => s.push_str(&format!("%{b:02X}")),
+        }
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_of_files() {
+        assert_eq!(
+            url(Path::new(r"C:\a b\中.html")),
+            "file:///C:/a%20b/%E4%B8%AD.html"
+        );
+        assert_eq!(url(Path::new(r"\\nas\x\1#2.htm")), "file://nas/x/1%232.htm");
+    }
+}

@@ -199,6 +199,7 @@ impl Clip {
                 | Codec::Vc2
                 | Codec::Apv),
             ) => c,
+            Some(c) if Vpx::handles(c) => c,
             Some(c) => return Err(PlayError::Unsupported(c.name())),
             None => return Err(PlayError::Malformed("no sample entry".into())),
         };

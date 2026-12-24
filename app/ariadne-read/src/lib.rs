@@ -1,0 +1,474 @@
+//! Ariadne 自己读的格式。
+//!
+//! Specular 的解码器不显示、或者只显示一个开头的文件，在这里排成页面，
+//! 仍然以 [`Session`] 的样子交出去，播放器那边不用区分。
+
+mod code;
+mod dwg;
+mod emoji;
+mod fonts;
+mod metafile;
+mod names;
+pub mod office;
+mod page;
+pub mod pixels;
+mod plain;
+mod postscript;
+mod scratch;
+mod slices;
+pub mod solid;
+mod substitute;
+mod typeset;
+mod web;
+
+use std::path::Path;
+use std::sync::{Arc, LazyLock};
+
+pub use names::{Names, Scale};
+pub use slices::members;
+use specular_core::Source;
+use specular_decode::drawing::specular_vector::Generated;
+use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
+
+static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
+
+pub(crate) fn registry() -> &'static Registry {
+    &REGISTRY
+}
+
+/// 程序启动时调用一次：电子书、Markdown 和没嵌字体的 PDF 也用系统里的字体。
+pub fn install() {
+    specular_pdf::use_platform_fonts(substitute::find);
+    specular_epub::use_platform_fonts(specular_epub::PlatformFonts {
+        serif: &["Georgia", "Times New Roman"],
+        sans: &["Segoe UI", "Arial"],
+        mono: &["Cascadia Mono", "Consolas"],
+        by_language: &[
+            ("zh", &["Microsoft YaHei"]),
+            ("ja", &["Yu Gothic", "Meiryo"]),
+            ("ko", &["Malgun Gothic"]),
+        ],
+        fallback: &[
+            "Microsoft YaHei",
+            "Malgun Gothic",
+            "Segoe UI Symbol",
+            "Segoe UI Emoji",
+        ],
+    });
+}
+
+/// 程序启动后调用一次：上次没来得及删的临时文件，这次删掉。
+pub fn sweep() {
+    specular_thread::spawn("ariadne-sweep", scratch::sweep);
+}
+
+/// 程序退出前调用：等临时文件删干净。
+pub fn tidy() {
+    scratch::tidy();
+}
+
+/// 打开一个文件：先看这里有没有更好的读法，再交给 Specular，都不认识就看是不是文字。
+pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
+    if let Some(r) = own(&source) {
+        return r;
+    }
+    match registry().open(Arc::clone(&source)) {
+        Ok(s) => {
+            let book = s
+                .font()
+                .and_then(|f| fonts::open(&f.file, source, s.info().format));
+            book.unwrap_or_else(|| Ok(slices::spread(s)))
+        }
+        Err(e) => as_text(&source).unwrap_or(Err(e)),
+    }
+}
+
+/// 自己读得更好的；不归这里管的返回 `None`。
+fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    if source.is_folder() {
+        return None;
+    }
+    let path = source.path();
+    let open = |kind, format| Some(plain::open(Arc::clone(source), kind, format));
+    match extension(path).as_str() {
+        "nfo" | "diz" => open(plain::Kind::Art, Format::Nfo),
+        "txt" | "text" => open(plain::Kind::Prose, Format::PlainText),
+        e if web::is_page(e) => web::open(source),
+        e if solid::is_solid(e) => solid_or_other(source),
+        "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
+        e if office::is_office(e) => office_named(source, e),
+        "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
+        "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
+        "log" if !specular_decode::sniff::is_skyscan_log(path) => {
+            open(plain::Kind::Log, Format::PlainText)
+        }
+        "dxf" => dwg::open_dxf(source),
+        // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
+        _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
+        // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
+        _ if postscript::is_postscript(source) => postscript::open(source),
+        _ => None,
+    }
+}
+
+/// STEP、IGES 零件自己读；同样写法的建筑模型（IFC）交给上游。
+fn solid_or_other(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let head = &source.bytes()[..source.bytes().len().min(8192)];
+    let building = head.windows(4).any(|w| w.eq_ignore_ascii_case(b"'IFC"));
+    (!building).then(|| solid::open(source))
+}
+
+/// 扩展名是 Office 的。很多网站和软件导出的 .xls、.doc 其实是网页或者文本。
+fn office_named(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
+    if office::old::rtf::sniff(source.bytes()) && !web::ready() {
+        // 没有 Edge：上游的解码器只认文字，也比打不开强。
+        return Some(registry().open_as(Arc::clone(source), Format::Rtf));
+    }
+    if office::is_open(source.bytes()) && !office::is_sheet(ext) && !web::ready() {
+        // 同上：排得粗一点，但看得到。
+        return Some(registry().open_as(Arc::clone(source), Format::OpenDocument));
+    }
+    if office::is_genuine(source.bytes()) {
+        return Some(office::open(source, ext));
+    }
+    web::open_disguised(source).or_else(|| {
+        let text = plain::source_file(source, false).ok()?.head_text(4096);
+        Some(if office::is_sheet(ext) {
+            office::csv::open(
+                Arc::clone(source),
+                if text.contains('\t') {
+                    Format::Tsv
+                } else {
+                    Format::Csv
+                },
+            )
+        } else {
+            plain::open(Arc::clone(source), plain::Kind::Prose, Format::PlainText)
+        })
+    })
+}
+
+/// 内容是文字的，当代码或文本显示。
+fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    if source.is_folder() || source.bytes().is_empty() {
+        return None;
+    }
+    let file = plain::source_file(source, false).ok()?;
+    let name = source.path().file_name()?.to_string_lossy().into_owned();
+    let show = |f| {
+        Some(plain::show(
+            f,
+            &name,
+            plain::Kind::Code,
+            Arc::clone(source),
+            Format::PlainText,
+        ))
+    };
+    if extension(source.path()) == "json"
+        && let Some(s) = code::spread_json(&file.head_text(usize::MAX))
+        && let Ok(f) = plain::text_file(Arc::new(s.into_bytes()), false)
+    {
+        return show(f);
+    }
+    show(file)
+}
+
+/// 图纸查看器说“这种对象没画”时的写法，前面是对象的名字。
+const NOT_DRAWN: &str = " entities are not drawn";
+
+/// 打开了，但有些东西没画出来：告诉用户缺了什么。
+pub fn missing(s: &dyn Session) -> Vec<String> {
+    if let Some(m) = s.mesh() {
+        // 上游的说明是英文的技术细节，只要自己写的。
+        return m
+            .mesh
+            .notes
+            .iter()
+            .filter(|n| !n.is_ascii())
+            .cloned()
+            .collect();
+    }
+    let Some(d) = s.drawing() else {
+        return postscript::note(s).into_iter().collect();
+    };
+    let list = |v: Vec<&str>| {
+        let more = if v.len() > 3 { " 等" } else { "" };
+        (!v.is_empty()).then(|| v[..v.len().min(3)].join("、") + more)
+    };
+    let mut kinds: Vec<&str> = d
+        .prepared
+        .scene
+        .warnings
+        .iter()
+        .filter_map(|w| w.strip_suffix(NOT_DRAWN))
+        .map(entity)
+        .collect();
+    kinds.dedup();
+    let lost = list(kinds);
+    let fonts = d.prepared.missing_fonts.iter().map(|f| f.file.as_str());
+    let fonts = list(
+        fonts
+            .filter(|f| f.to_ascii_lowercase().ends_with(".shx"))
+            .collect(),
+    );
+    lost.map(|l| format!("没画出来：{l}"))
+        .into_iter()
+        .chain(fonts.map(|f| format!("缺字体 {f}")))
+        .collect()
+}
+
+/// 图纸里的对象叫什么；太少见的照原名。
+fn entity(name: &str) -> &str {
+    match name {
+        "3DSOLID" | "BODY" => "三维实体",
+        "REGION" => "面域",
+        n if n.ends_with("SURFACE") => "曲面",
+        "MESH" => "网格",
+        "OLE2FRAME" | "OLEFRAME" => "嵌入的对象",
+        "ACAD_PROXY_ENTITY" => "插件的对象",
+        "IMAGE" => "外部图片",
+        "WIPEOUT" => "遮罩",
+        "PDFUNDERLAY" | "DWFUNDERLAY" | "DGNUNDERLAY" => "参考底图",
+        "ACAD_TABLE" => "表格",
+        "RTEXT" | "ARCALIGNEDTEXT" => "特殊文字",
+        "POINTCLOUD" | "POINTCLOUDEX" => "点云",
+        n => n,
+    }
+}
+
+/// 一页一页翻的。图标的几个尺寸、照片的图层、贴图的各级不算，它们是同一幅画。
+pub fn is_paged(s: &dyn Session) -> bool {
+    s.page_count() > 1
+        && !matches!(
+            s.info().format,
+            Format::Ico
+                | Format::Icns
+                | Format::Psd
+                | Format::Psp
+                | Format::Xcf
+                | Format::Ora
+                | Format::Kra
+                | Format::Avif
+                | Format::Heic
+                | Format::Jpeg
+                | Format::Exr
+                | Format::Dds
+                | Format::Ktx
+                | Format::Ktx2
+                | Format::Pvr
+                | Format::Vtf
+                | Format::Blp
+                | Format::Astc
+                | Format::Basis
+        )
+}
+
+/// 纸有多大，点；不是纸的返回 `None`。
+pub fn paper(s: &dyn Session) -> Option<(f32, f32)> {
+    // 电子书这类按 288 dpi 画。
+    const DPI: f32 = 288.0;
+    s.page_points().or_else(|| {
+        let i = s.info();
+        matches!(
+            i.format,
+            Format::Epub
+                | Format::Mobi
+                | Format::Fb2
+                | Format::Markdown
+                | Format::Rtf
+                | Format::Notebook
+        )
+        .then(|| (i.width as f32 * 72.0 / DPI, i.height as f32 * 72.0 / DPI))
+    })
+}
+
+/// 像素不是方的时，高度要乘多少。
+pub fn stretch(s: &dyn Session) -> f32 {
+    let k = s
+        .medical()
+        .and_then(|m| m.pixel_spacing)
+        .map_or(1.0, |(row, column)| row / column);
+    if k.is_finite() && k > 0.05 && k < 20.0 {
+        k as f32
+    } else {
+        1.0
+    }
+}
+
+/// 页的名字，写在页码旁边；没有名字、只有页码的返回 `None`。
+pub fn page_name(l: &PageLabel) -> Option<String> {
+    let named = |s: &Arc<str>| Some(s.trim().to_owned()).filter(|s| !s.is_empty());
+    match l {
+        PageLabel::Sheet { name, model } => {
+            named(name).map(|n| match n.as_str() {
+                "Model" | "model" if *model => "模型空间".into(),
+                // KiCad 的顶层原理图没有名字。
+                "/" => "主图".into(),
+                _ => n,
+            })
+        }
+        PageLabel::Generated(g) => Some(made(g)),
+        PageLabel::BoardStep { step, view } => Some(format!("{step} · {}", made(view))),
+        PageLabel::Slide(s) => Some(match s {
+            SlideImage::Main => "切片".into(),
+            SlideImage::Label => "标签".into(),
+            SlideImage::Macro => "整片玻片".into(),
+            SlideImage::Thumbnail => "缩略图".into(),
+            SlideImage::Other(n) => n.to_string(),
+        }),
+        PageLabel::Thermal { visible } => Some(
+            if *visible {
+                "可见光照片"
+            } else {
+                "热像"
+            }
+            .into(),
+        ),
+        PageLabel::Stereo { right } => Some(if *right { "右眼" } else { "左眼" }.into()),
+        PageLabel::Object { name, .. } | PageLabel::Map { name } | PageLabel::Face { name } => {
+            named(name)
+        }
+        PageLabel::Chapter { title } => named(title),
+        _ => None,
+    }
+}
+
+/// 文件里没有名字、Specular 自己起的名字。
+pub fn made(g: &Generated) -> String {
+    match *g {
+        Generated::Pen(n) => format!("笔 {n}"),
+        Generated::Page(n) => format!("第 {n} 页"),
+        Generated::Layer(n) => format!("图层 {n}"),
+        Generated::Map => "地图".into(),
+        Generated::BoardLayers => "各层叠放".into(),
+        Generated::BoardTop => "正面".into(),
+        Generated::BoardBottom => "背面".into(),
+        Generated::ChartFrame => "边框".into(),
+        Generated::Trace(n) => format!("曲线 {n}"),
+        Generated::Contours { negative } => if negative {
+            "负等高线"
+        } else {
+            "正等高线"
+        }
+        .into(),
+        Generated::Model3d => "三维模型".into(),
+    }
+}
+
+/// 给用户看的失败原因。
+pub fn explain(e: &DecodeError) -> String {
+    match e {
+        DecodeError::UnsupportedFormat => "暂时不认识这种文件".into(),
+        DecodeError::Unsupported(what) => reason(what),
+        DecodeError::Truncated(_) => "文件不完整".into(),
+        DecodeError::Malformed(_) => "打不开：文件已损坏，或者内容和扩展名对不上".into(),
+        DecodeError::NotOneOf { ext, formats } => {
+            format!(
+                "打不开：扩展名是 .{ext}，但里面不是认得的那几种（{}）",
+                formats.join("、")
+            )
+        }
+        DecodeError::Ambiguous(a) => {
+            let list: Vec<&str> = a.candidates.iter().map(|c| c.format.name()).collect();
+            format!(
+                "说不准这个 .{} 是哪种文件，可能是：{}",
+                a.ext,
+                list.join("、")
+            )
+        }
+        DecodeError::TooLarge => "打不开：图太大了".into(),
+        DecodeError::NeedsMemory(m) => {
+            let gb = |n: u64| n as f64 / f64::from(1 << 30);
+            format!(
+                "打不开：要 {:.1} GB 空闲内存，现在只剩 {:.1} GB",
+                gb(m.needed),
+                gb(m.free)
+            )
+        }
+        DecodeError::NeedsDecoder(id) => {
+            format!(
+                "打不开：要先装 {} 的免费解码器 {}",
+                id.vendor(),
+                id.decoder_name()
+            )
+        }
+        DecodeError::Cancelled => "已取消".into(),
+        DecodeError::Io(e) => match e.kind() {
+            std::io::ErrorKind::NotFound => "找不到这个文件".into(),
+            std::io::ErrorKind::PermissionDenied => {
+                "没有权限读这个文件，或者它正被别的程序占用".into()
+            }
+            _ => "读不了这个文件：磁盘或网络出错".into(),
+        },
+        DecodeError::Internal(_) => "打不开：读到一半程序出错了，这是 Ariadne 的问题".into(),
+    }
+}
+
+/// 解码器说的“不支持什么”换成中文；太专门的说法照原样。
+pub fn reason(what: &str) -> String {
+    let what = what.strip_prefix("unsupported: ").unwrap_or(what);
+    let low = what.to_ascii_lowercase();
+    let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
+    if has(&["encrypted", "copy-protected", "drm"]) {
+        "打不开：文件加了版权保护".into()
+    } else if has(&["no video or sound"]) {
+        "放不了：里面没有画面，也没有声音".into()
+    } else if has(&["no hardware video decoder"]) {
+        "放不了：这台电脑的显卡解不了这种视频".into()
+    } else if what.starts_with("打不开") {
+        what.to_owned()
+    } else {
+        format!("暂时不支持：{what}")
+    }
+}
+
+/// 文字内容，自动认编码（国内的老文件多半是 GBK）；不是文字的返回 `None`。
+pub fn text_of(bytes: Vec<u8>) -> Option<String> {
+    Some(
+        plain::text_file(Arc::new(bytes), false)
+            .ok()?
+            .head_text(usize::MAX),
+    )
+}
+
+/// 是不是认识的代码文件（换文件时要不要停下来）。
+pub fn is_code(path: &Path) -> bool {
+    code::known(path)
+}
+
+pub(crate) fn extension(path: &Path) -> String {
+    path.extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused(name: &str, b: &[u8]) -> String {
+        match open(Arc::new(Source::from_vec(name, b.to_vec()))) {
+            Ok(_) => panic!("{name} 不该打开"),
+            Err(e) => explain(&e),
+        }
+    }
+
+    /// 做不到的要说清楚缺什么，不能拿别的东西顶替。
+    #[test]
+    fn refusals_name_what_is_missing() {
+        assert!(refused("a.eps", b"%!PS-Adobe-3.0 EPSF-3.0\nfoo\n").starts_with("打不开"));
+        assert!(explain(&DecodeError::Unsupported("encrypted MXF".into())).contains("版权保护"));
+        assert!(!explain(&DecodeError::TooLarge).is_ascii());
+    }
+
+    #[test]
+    fn odd_text_still_opens() {
+        assert!(
+            open(Arc::new(Source::from_vec(
+                "a.unknown",
+                b"hello\nworld\n".to_vec()
+            )))
+            .is_ok()
+        );
+    }
+}

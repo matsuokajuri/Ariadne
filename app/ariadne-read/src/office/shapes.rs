@@ -1,0 +1,1208 @@
+//! 图形、文本框、图片、组合、表格：幻灯片、Word 里的图形和 SmartArt 用的是同一套。
+
+use std::fmt::Write;
+
+use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, r2};
+use super::numbers::slide_count;
+use super::xml::{El, Rels, escape};
+
+/// 文字的样式来源，越靠前越优先；每个都是装着 `lvl1pPr`… 的元素。
+#[derive(Clone, Default)]
+pub struct Levels(pub Vec<El>);
+
+/// 形状里的文字从哪儿来、怎么写。
+#[derive(Clone, Default)]
+pub struct TextSetup {
+    pub levels: Levels,
+    /// 文本框属性，越靠前越优先。
+    pub body: Vec<El>,
+    /// 样式里给文字定的颜色和字体。
+    pub color: Option<Color>,
+    pub major: bool,
+    pub bold: bool,
+    pub page: Option<u32>,
+}
+
+/// 一层层找属性。
+struct Chain<'a>(Vec<&'a El>);
+
+impl<'a> Chain<'a> {
+    fn at(&self, n: &str) -> Option<&'a str> {
+        self.0.iter().find_map(|e| e.at(n))
+    }
+    fn num(&self, n: &str) -> Option<f64> {
+        super::xml::number(self.at(n)?)
+    }
+    fn on(&self, n: &str) -> bool {
+        self.at(n).is_some_and(super::xml::truth)
+    }
+    fn kid(&self, n: &str) -> Option<&'a El> {
+        self.0.iter().find_map(|e| e.kid(n))
+    }
+}
+
+/// 找字体：`+mj-lt` 这类是主题里的。
+fn face<'a>(name: &'a str, look: &'a Look<'_>, lang: &str, east: bool) -> &'a str {
+    let theme = match name.get(..3) {
+        Some("+mj") => &look.theme.major,
+        Some("+mn") => &look.theme.minor,
+        _ => return name,
+    };
+    if east {
+        theme.eastern(lang)
+    } else {
+        &theme.latin
+    }
+}
+
+/// 一段连续文字的样式（不含大小写和颜色的来源说明）。
+fn run_css(
+    c: &Chain<'_>,
+    east: bool,
+    setup: &TextSetup,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    scale: f64,
+    link: bool,
+) -> (String, f64) {
+    let lang = c.at("lang").unwrap_or("");
+    let lang = if lang.starts_with("en") {
+        c.at("altLang").unwrap_or(lang)
+    } else {
+        lang
+    };
+    let theme = if setup.major {
+        ("+mj-lt", "+mj-ea")
+    } else {
+        ("+mn-lt", "+mn-ea")
+    };
+    let name = |k: &str, d| {
+        c.kid(k)
+            .and_then(|f| f.at("typeface"))
+            .filter(|f| !f.is_empty())
+            .unwrap_or(d)
+    };
+    let latin = face(name("latin", theme.0), look, lang, false);
+    let ea = face(name("ea", theme.1), look, lang, true);
+    let family = if east {
+        draw::family(&[ea, latin])
+    } else {
+        draw::family(&[latin, ea])
+    };
+    let vars = kit.line_vars(latin, ea, east);
+    let mut size = c.num("sz").unwrap_or(1800.0) / 100.0 * scale;
+    let full = size;
+    let mut css = String::new();
+    let up = c.num("baseline").unwrap_or(0.0) / 100_000.0;
+    if up != 0.0 {
+        size *= 0.66;
+        let _ = write!(css, "vertical-align:{}pt;", r2(full * up));
+    }
+    let _ = write!(css, "font-family:{family};font-size:{}pt;{vars}", r2(size));
+    if c.at("b").map_or(setup.bold, super::xml::truth) {
+        css.push_str("font-weight:700;");
+    }
+    if c.on("i") {
+        css.push_str("font-style:italic;");
+    }
+    let fill = c.0.iter().find_map(|e| look.fill(e, kit));
+    let color = match &fill {
+        Some(Fill::Solid(c)) => Some(*c),
+        Some(Fill::Gradient { stops, .. }) => Some(stops[stops.len() / 2].1),
+        Some(Fill::Pattern { fore, .. }) => Some(*fore),
+        Some(Fill::None) => Some(Color {
+            a: 0.0,
+            ..Color::BLACK
+        }),
+        _ => setup.color,
+    };
+    let color = if link {
+        look.scheme("hlink").or(color)
+    } else {
+        color
+    };
+    let color = color.or_else(|| look.scheme("tx1")).unwrap_or(Color::BLACK);
+    let _ = write!(css, "color:{};", color.css());
+    let mut deco = Vec::new();
+    let u = c.at("u").unwrap_or(if link { "sng" } else { "none" });
+    if u != "none" {
+        deco.push("underline");
+        let style = match u {
+            "dbl" => "double",
+            _ if u.starts_with("wavy") => "wavy",
+            _ if u.starts_with("dotted") => "dotted",
+            _ if u.contains("ash") || u.starts_with("dot") => "dashed",
+            _ => "",
+        };
+        if !style.is_empty() {
+            let _ = write!(css, "text-decoration-style:{style};");
+        }
+    }
+    if c.at("strike").is_some_and(|s| s != "noStrike") {
+        deco.push("line-through");
+    }
+    if !deco.is_empty() {
+        let _ = write!(css, "text-decoration-line:{};", deco.join(" "));
+    }
+    if let Some(s) = c.num("spc").filter(|s| *s != 0.0) {
+        let _ = write!(css, "letter-spacing:{}pt;", r2(s / 100.0 * scale));
+    }
+    match c.at("cap") {
+        Some("all") => css.push_str("text-transform:uppercase;"),
+        Some("small") => css.push_str("font-variant-caps:small-caps;"),
+        _ => {}
+    }
+    if let Some(h) = c.kid("highlight").and_then(|h| look.color_in(h)) {
+        let _ = write!(css, "background:{};", h.css());
+    }
+    let ln = c
+        .kid("ln")
+        .and_then(|l| look.line(Some((l, look)), None, kit));
+    if let Some(l) = ln {
+        let _ = write!(
+            css,
+            "-webkit-text-stroke:{}pt {};",
+            r2(l.width),
+            l.color.css()
+        );
+    }
+    (css, full)
+}
+
+/// 文本框里的段落。
+pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) -> String {
+    let fit = setup.body.iter().find_map(|b| {
+        b.kid("normAutofit")
+            .or(b.kid("noAutofit"))
+            .or(b.kid("spAutoFit"))
+    });
+    let pick = |n: &str| fit.and_then(|f| f.num(n)).map(|v| v / 100_000.0);
+    let (scale, tighter) = (
+        pick("fontScale").unwrap_or(1.0),
+        pick("lnSpcReduction").unwrap_or(0.0),
+    );
+    let own = tx.kid("lstStyle").cloned();
+    let sources: Vec<&El> = own.iter().chain(&setup.levels.0).collect();
+    let mut out = String::new();
+    let mut counts = [0i64; 9];
+    let mut kinds: [String; 9] = Default::default();
+    let mut gap = 0.0;
+    for (i, p) in tx.all("p").enumerate() {
+        let direct = p.kid("pPr");
+        let level = direct
+            .and_then(|d| d.num("lvl"))
+            .unwrap_or(0.0)
+            .clamp(0.0, 8.0) as usize;
+        let key = format!("lvl{}pPr", level + 1);
+        let props = Chain(
+            direct
+                .into_iter()
+                .chain(sources.iter().filter_map(|s| s.kid(&key)))
+                .chain(sources.iter().filter_map(|s| s.kid("defPPr")))
+                .collect(),
+        );
+        let base: Vec<&El> = props.0.iter().filter_map(|e| e.kid("defRPr")).collect();
+        let chain = |r: Option<&'_ El>| -> Vec<El> {
+            r.into_iter().chain(base.iter().copied()).cloned().collect()
+        };
+        let first = p
+            .kids
+            .iter()
+            .find(|k| k.is("r") || k.is("fld"))
+            .and_then(|r| r.kid("rPr"))
+            .or(p.kid("endParaRPr"));
+        let lead = chain(first);
+        let lead = Chain(lead.iter().collect());
+        let size = lead.num("sz").unwrap_or(1800.0) / 100.0 * scale;
+        let empty = !p
+            .kids
+            .iter()
+            .any(|k| k.is("r") || k.is("fld") || k.is("br") || k.is("m") || k.is("oMath"));
+
+        let mut css = String::new();
+        let space = |n: &str| {
+            let e = props.kid(n);
+            e.and_then(|s| s.kid("spcPts")?.num("val"))
+                .map(|v| v / 100.0 * scale)
+                .unwrap_or_else(|| {
+                    let pct = e
+                        .and_then(|s| s.kid("spcPct"))
+                        .and_then(|s| percent(s.at("val")?))
+                        .unwrap_or(0.0);
+                    size * 1.2 * pct
+                })
+        };
+        // 文本框里第一段的段前距不算。
+        let before = if i == 0 { 0.0 } else { space("spcBef") + gap };
+        gap = space("spcAft");
+        if before > 0.0 {
+            let _ = write!(css, "margin-top:{}pt;", r2(before));
+        }
+        let line = match props.kid("lnSpc") {
+            Some(l) if l.kid("spcPts").is_some() => {
+                format!(
+                    "x{}",
+                    r2(l.kid("spcPts").and_then(|s| s.num("val")).unwrap_or(1200.0) / 100.0)
+                )
+            }
+            l => {
+                let pct = l
+                    .and_then(|l| percent(l.kid("spcPct")?.at("val")?))
+                    .unwrap_or(1.0);
+                format!("m{}", r2((pct - tighter).max(0.5)))
+            }
+        };
+        let (left, indent) = (
+            props.num("marL").unwrap_or(0.0) / EMU,
+            props.num("indent").unwrap_or(0.0) / EMU,
+        );
+        if left != 0.0 {
+            let _ = write!(css, "padding-left:{}pt;", r2(left));
+        }
+        if let Some(r) = props.num("marR").filter(|r| *r != 0.0) {
+            let _ = write!(css, "padding-right:{}pt;", r2(r / EMU));
+        }
+        if indent != 0.0 {
+            let _ = write!(css, "text-indent:{}pt;", r2(indent));
+        }
+        let align = props.at("algn").unwrap_or("l");
+        css.push_str(match align {
+            "ctr" => "text-align:center;",
+            "r" => "text-align:right;",
+            "just" | "justLow" | "thaiDist" => "text-align:justify;",
+            "dist" => "text-align:justify;text-align-last:justify;",
+            _ => "",
+        });
+        if props.on("rtl") {
+            css.push_str("direction:rtl;");
+        }
+        let mut html = String::new();
+        // 项目符号。
+        let bullet = props.0.iter().find_map(|e| {
+            e.kids
+                .iter()
+                .find(|k| matches!(&*k.name, "buNone" | "buChar" | "buAutoNum" | "buBlip"))
+        });
+        for c in &mut counts[level + 1..] {
+            *c = 0;
+        }
+        if let Some(b) = bullet.filter(|b| !b.is("buNone") && !empty) {
+            let k = props
+                .kid("buSzPct")
+                .and_then(|s| percent(s.at("val")?))
+                .unwrap_or(1.0);
+            let bsize = props
+                .kid("buSzPts")
+                .and_then(|s| s.num("val"))
+                .map_or(size * k, |v| v / 100.0 * scale);
+            let color = props.kid("buClr").and_then(|c| look.color_in(c));
+            let mut bcss = run_css(&lead, false, setup, look, kit, scale, false).0;
+            let _ = write!(bcss, "font-size:{}pt;text-decoration:none;", r2(bsize));
+            if let Some(c) = color {
+                let _ = write!(bcss, "color:{};", c.css());
+            }
+            let mark = match &*b.name {
+                "buAutoNum" => {
+                    let kind = b.at("type").unwrap_or("arabicPeriod");
+                    let start = b.num("startAt").unwrap_or(1.0) as i64;
+                    if counts[level] == 0 || kinds[level] != kind {
+                        counts[level] = start - 1;
+                        kind.clone_into(&mut kinds[level]);
+                    }
+                    counts[level] += 1;
+                    escape(&slide_count(counts[level], kind))
+                }
+                "buBlip" => b
+                    .kid("blip")
+                    .and_then(|x| kit.blip(x, look))
+                    .map_or_else(String::new, |i| {
+                        format!(r#"<img data-p="{i}" style="height:{}pt">"#, r2(bsize * 0.8))
+                    }),
+                _ => {
+                    if let Some(f) = props.kid("buFont").and_then(|f| f.at("typeface")) {
+                        let _ = write!(
+                            bcss,
+                            "font-family:{};",
+                            draw::family(&[face(f, look, "", false)])
+                        );
+                    }
+                    // 写了好几个字的，PowerPoint 只认第一个。
+                    symbol(
+                        &b.at("char")
+                            .and_then(|c| c.chars().next())
+                            .unwrap_or('•')
+                            .to_string(),
+                    )
+                }
+            };
+            if !b.is("buAutoNum") {
+                counts[level] = 0;
+            }
+            let class = kit.class(&bcss);
+            // 悬挂缩进的宽度留给符号，写不下就往后顶。
+            let room = if indent < 0.0 { -indent } else { bsize * 0.9 };
+            let _ = write!(
+                html,
+                r#"<span class="mk" style="min-width:{}pt"><span class="t {class}">{mark}</span></span>"#,
+                r2(room)
+            );
+        } else if !empty {
+            counts[level] = 0;
+        }
+        for r in &p.kids {
+            match &*r.name {
+                "r" | "fld" => {
+                    let c = chain(r.kid("rPr"));
+                    let c = Chain(c.iter().collect());
+                    let link = r
+                        .down("rPr/hlinkClick")
+                        .is_some_and(|h| h.at("r:id").is_some_and(|i| !i.is_empty()));
+                    let mut text = r.kid("t").map(|t| t.text.clone()).unwrap_or_default();
+                    if r.at("type") == Some("slidenum")
+                        && let Some(n) = setup.page
+                    {
+                        text = n.to_string();
+                    }
+                    let hint = c
+                        .at("lang")
+                        .is_some_and(|l| l.starts_with("zh") || l.starts_with("ja"));
+                    // 日文字体里反斜杠的位置画的是“¥”，钱数都这么写。
+                    let yen =
+                        c.at("lang").is_some_and(|l| l.starts_with("ja")) && text.contains('\\');
+                    let text = if yen {
+                        text.replace('\\', "\u{a5}")
+                    } else {
+                        text
+                    };
+                    for (east, s) in draw::split_scripts(
+                        &text,
+                        hint && text.chars().any(|c| draw::eastern(c) == Some(true)),
+                    ) {
+                        let css = run_css(&c, east, setup, look, kit, scale, link).0;
+                        let class = kit.class(&css);
+                        let _ = write!(html, r#"<span class="t {class}">{}</span>"#, tabs(&s));
+                    }
+                }
+                "br" => {
+                    let c = chain(r.kid("rPr"));
+                    let css = run_css(
+                        &Chain(c.iter().collect()),
+                        false,
+                        setup,
+                        look,
+                        kit,
+                        scale,
+                        false,
+                    )
+                    .0;
+                    let class = kit.class(&css);
+                    let _ = write!(html, r#"<span class="t {class}">&#8203;<br></span>"#);
+                }
+                "m" | "oMathPara" | "oMath" => {
+                    let css = run_css(&lead, false, setup, look, kit, scale, false).0;
+                    let class = kit.class(&css);
+                    let _ = write!(
+                        html,
+                        r#"<span class="t {class}">{}</span>"#,
+                        super::math::to_html(r)
+                    );
+                }
+                _ => {}
+            }
+        }
+        if empty
+            || p.kids
+                .iter()
+                .rfind(|k| !k.is("endParaRPr"))
+                .is_some_and(|k| k.is("br"))
+        {
+            let c = chain(p.kid("endParaRPr"));
+            let css = run_css(
+                &Chain(c.iter().collect()),
+                false,
+                setup,
+                look,
+                kit,
+                scale,
+                false,
+            )
+            .0;
+            let class = kit.class(&css);
+            let _ = write!(html, r#"<span class="t {class}">&#8203;</span>"#);
+        }
+        let stops: Vec<String> = props
+            .kid("tabLst")
+            .iter()
+            .flat_map(|t| t.all("tab"))
+            .map(|t| {
+                format!(
+                    "[{},\"{}\",\"\"]",
+                    r2(t.num("pos").unwrap_or(0.0) / EMU),
+                    t.at("algn").unwrap_or("l")
+                )
+            })
+            .collect();
+        let default = props.num("defTabSz").unwrap_or(914_400.0) / EMU;
+        let class = kit.class(&css);
+        let _ = write!(out, r#"<p class="{class}" data-l="{line}""#);
+        if html.contains("class=\"tab\"") {
+            let _ = write!(
+                out,
+                r#" data-t='[{}]' data-d="{}""#,
+                stops.join(","),
+                r2(default)
+            );
+        }
+        let _ = write!(out, ">{html}</p>");
+    }
+    out
+}
+
+/// 百分数有两种写法：`90000` 和 `90%`。
+fn percent(v: &str) -> Option<f64> {
+    match v.strip_suffix('%') {
+        Some(p) => super::xml::number(p).map(|p| p / 100.0),
+        None => super::xml::number(v).map(|v| v / 100_000.0),
+    }
+}
+
+/// 制表符换成标签，由网页里的脚本算宽度。
+pub fn tabs(s: &str) -> String {
+    escape(s)
+        .replace('\t', r#"<span class="tab"></span>"#)
+        .replace(['\u{b}', '\n'], "<br>")
+}
+
+/// 符号字体的私用区字符：Wingdings 这些字体按原样就能找到字。
+fn symbol(s: &str) -> String {
+    escape(s)
+}
+
+/// 文本框：放在 `w` × `h` 的形状里，四边再让出 `room`。
+pub fn text_box(
+    inner: &str,
+    w: f64,
+    h: f64,
+    room: [f64; 4],
+    body: &[El],
+    flipped: bool,
+    columns: bool,
+) -> String {
+    let c = Chain(body.iter().collect());
+    let inset = |n: &str, d: f64| c.num(n).map_or(d, |v| v / EMU);
+    let (l, t) = (room[0] + inset("lIns", 7.2), room[1] + inset("tIns", 3.6));
+    let (r, b) = (room[2] + inset("rIns", 7.2), room[3] + inset("bIns", 3.6));
+    let mut css = format!(
+        "left:{}pt;top:{}pt;width:{}pt;height:{}pt;",
+        r2(l),
+        r2(t),
+        r2((w - l - r).max(1.0)),
+        r2((h - t - b).max(1.0))
+    );
+    css.push_str(match c.at("anchor").unwrap_or("t") {
+        "ctr" => "justify-content:center;",
+        "b" => "justify-content:flex-end;",
+        _ => "",
+    });
+    match c.at("vert").unwrap_or("horz") {
+        "vert" => css.push_str("writing-mode:vertical-rl;text-orientation:sideways;"),
+        "eaVert" | "mongolianVert" => css.push_str("writing-mode:vertical-rl;"),
+        "vert270" => css.push_str("writing-mode:sideways-lr;"),
+        "wordArtVert" | "wordArtVertRtl" => {
+            css.push_str("writing-mode:vertical-rl;text-orientation:upright;--wa:.75em;")
+        }
+        _ => {}
+    }
+    let turn = c.num("rot").unwrap_or(0.0) / 60000.0 + if flipped { 180.0 } else { 0.0 };
+    if turn != 0.0 {
+        let _ = write!(css, "transform:rotate({}deg);", r2(turn));
+    }
+    let mut own = String::new();
+    if c.at("wrap") == Some("none") {
+        // 不换行的框，文字按对齐方式往外长。
+        css.push_str("align-items:");
+        css.push_str(if inner.contains("text-align:center") {
+            "center;"
+        } else {
+            "safe center;"
+        });
+        own.push_str("white-space:pre;width:max-content;flex:none;");
+    }
+    if c.on("anchorCtr") {
+        css.push_str("align-items:center;");
+        own.push_str("width:max-content;max-width:100%;");
+    }
+    let n = c.num("numCol").unwrap_or(1.0);
+    if columns && n > 1.0 {
+        let _ = write!(
+            own,
+            "columns:{n};column-gap:{}pt;column-fill:auto;height:100%;",
+            r2(c.num("spcCol").unwrap_or(0.0) / EMU)
+        );
+    }
+    let fit = body.iter().find_map(|b| {
+        b.kids
+            .iter()
+            .find(|k| k.name.ends_with("utofit") || k.is("spAutoFit"))
+    });
+    let fit = fit.is_some_and(|f| f.is("normAutofit") && f.at("fontScale").is_none());
+    let fit = if fit { " fit" } else { "" };
+    format!(
+        r#"<div class="tx{fit}" style="{css}"><div class="in" style="{own}">{inner}</div></div>"#
+    )
+}
+
+/// 不同文件里不一样的部分。
+pub trait Host {
+    /// 占位符从版式里继承的东西：位置、形状属性、文字设置。
+    fn inherit(&self, _sp: &El) -> (Option<Place>, Vec<El>, TextSetup) {
+        (None, Vec::new(), TextSetup::default())
+    }
+    /// 形状里的文字；`None` 是没有。
+    fn text(
+        &mut self,
+        sp: &El,
+        setup: &TextSetup,
+        look: &Look<'_>,
+        kit: &mut Kit,
+    ) -> Option<String> {
+        let tx = sp.kid("txBody")?;
+        (!tx.words().is_empty() || tx.find("br").is_some())
+            .then(|| paragraphs(tx, setup, look, kit))
+    }
+    fn skip(&self, _sp: &El) -> bool {
+        false
+    }
+    /// 表格里的字默认什么样。
+    fn cells(&self) -> Levels {
+        default_levels()
+    }
+    /// 最外面的形状不照存下来的大小画，按页面的百分比另算。
+    fn size(&mut self) -> Option<(f64, f64)> {
+        None
+    }
+}
+
+/// 一棵形状树；`within` 是外面的组合（外框、里面的坐标系）。
+pub fn tree(
+    parent: &El,
+    within: Option<(&Place, &Place)>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    host: &mut dyn Host,
+) -> String {
+    let mut out = String::new();
+    for e in &parent.kids {
+        if hidden(e) || host.skip(e) {
+            continue;
+        }
+        match &*e.name {
+            "sp" | "wsp" | "cxnSp" | "pic" => out.push_str(&shape(e, within, look, kit, host)),
+            "grpSp" | "wgp" | "lockedCanvas" => out.push_str(&group(e, within, look, kit, host)),
+            "graphicFrame" => out.push_str(&frame(e, within, look, kit, host)),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn hidden(e: &El) -> bool {
+    e.kids
+        .iter()
+        .filter(|k| k.name.starts_with("nv") || k.is("cNvPr"))
+        .any(|n| {
+            n.flag("hidden") == Some(true)
+                || n.kid("cNvPr").and_then(|c| c.flag("hidden")) == Some(true)
+        })
+}
+
+fn placed(p: Place, within: Option<(&Place, &Place)>) -> Place {
+    within.map_or(p, |(group, inner)| p.within(group, inner))
+}
+
+pub fn group(
+    e: &El,
+    within: Option<(&Place, &Place)>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    host: &mut dyn Host,
+) -> String {
+    let props = e.kid("grpSpPr");
+    let x = props.and_then(|p| p.kid("xfrm"));
+    let mut whole = x.and_then(Place::read);
+    if let (None, Some(p), Some((w, h))) = (within, &mut whole, host.size()) {
+        (p.w, p.h) = (w, h);
+    }
+    let inner = x.and_then(|x| {
+        let (o, s) = (x.kid("chOff")?, x.kid("chExt")?);
+        Some(Place {
+            x: o.num("x")? / EMU,
+            y: o.num("y")? / EMU,
+            w: s.num("cx")? / EMU,
+            h: s.num("cy")? / EMU,
+            ..Place::default()
+        })
+    });
+    let mut look = look.clone();
+    if let Some(f) = props.and_then(|p| look.fill(p, kit)) {
+        look.group = Some(f);
+    }
+    let Some(whole) = whole.filter(|w| w.w > 0.0 || w.h > 0.0) else {
+        return tree(e, within, &look, kit, host);
+    };
+    let inner = inner
+        .filter(|i| i.w > 0.0 || i.h > 0.0)
+        .unwrap_or(Place { turn: 0.0, ..whole });
+    let p = placed(whole, within);
+    format!(
+        r#"<div class="s" style="{}">{}</div>"#,
+        p.css(),
+        tree(e, Some((&p, &inner)), &look, kit, host)
+    )
+}
+
+/// 图片、形状、连接线。
+pub fn shape(
+    e: &El,
+    within: Option<(&Place, &Place)>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    host: &mut dyn Host,
+) -> String {
+    let empty = El::default();
+    let own = e.kid("spPr").unwrap_or(&empty);
+    let (inherited, props, mut setup) = host.inherit(e);
+    let Some(place) = own.kid("xfrm").and_then(Place::read).or(inherited) else {
+        return String::new();
+    };
+    let place = match host.size() {
+        Some((w, h)) if within.is_none() => Place { w, h, ..place },
+        _ => place,
+    };
+    let p = placed(place, within);
+    let style = e.kid("style");
+    let from = |has: &dyn Fn(&El) -> bool| {
+        std::iter::once(own)
+            .chain(&props)
+            .find(|x| has(x))
+            .unwrap_or(own)
+    };
+    let shaped = from(&|x| x.kid("prstGeom").is_some() || x.kid("custGeom").is_some());
+    let filled = from(&|x| x.kids.iter().any(|k| k.name.ends_with("Fill")));
+    let lined = from(&|x| x.kid("ln").is_some());
+    let shadowed = from(&|x| x.kid("effectLst").is_some());
+    let mut o = draw::outline(shaped, p.w, p.h);
+    let fill = if e.is("pic") {
+        e.kid("blipFill")
+            .and_then(|b| {
+                let mut b = (**b).clone();
+                b.name = "blipFill".into();
+                look.fill(&wrap(b), kit)
+            })
+            .unwrap_or(Fill::None)
+    } else {
+        look.shape_fill(filled, style, kit)
+    };
+    let line = look.shape_line(lined, style, kit);
+    let shadow = look.shadow(shadowed, style);
+    let mut out = match &line {
+        // 图片的边框画在图片外面，不压住图片。
+        Some(l) if e.is("pic") => {
+            let q = Place {
+                w: p.w + l.width,
+                h: p.h + l.width,
+                ..p
+            };
+            let frame = draw::outline(shaped, q.w, q.h);
+            let at = -draw::r2(l.width / 2.0);
+            format!(
+                r#"<div class="s" style="left:{at}pt;top:{at}pt">{}</div>{}"#,
+                // 有影子的，边框里先垫一张，影子才是实心的。
+                draw::paint(
+                    &frame,
+                    &q,
+                    if shadow.is_some() { &fill } else { &Fill::None },
+                    Some(l),
+                    shadow.as_ref(),
+                    kit
+                ),
+                draw::paint(&o, &p, &fill, None, None, kit)
+            )
+        }
+        _ => draw::paint(&o, &p, &fill, line.as_ref(), shadow.as_ref(), kit),
+    };
+    out = look.finish(out, &o, &p, shadowed, style, kit);
+    if let Some(f) = style.and_then(|s| s.kid("fontRef")) {
+        setup.color = look.color_in(f).or(setup.color);
+        setup.major = f.at("idx") == Some("major");
+    }
+    if let Some(b) = e
+        .kid("txBody")
+        .and_then(|t| t.kid("bodyPr"))
+        .or_else(|| e.kid("bodyPr"))
+    {
+        setup.body.insert(0, b.clone());
+    }
+    let mut beside = String::new();
+    if let Some(t) = host.text(e, &setup, look, kit) {
+        if p.flip_h {
+            o.text.swap(0, 2);
+        }
+        if let Some(at) = e.kid("txXfrm").and_then(Place::read) {
+            // SmartArt 的文字框另有位置，自己转多少是在形状转过之后再加的。
+            let mut q = placed(at, within);
+            q.turn += p.turn;
+            beside = format!(
+                r#"<div class="s" style="{}">{}</div>"#,
+                q.css(),
+                text_box(&t, q.w, q.h, [0.0; 4], &setup.body, false, true)
+            );
+        } else {
+            out.push_str(&text_box(&t, p.w, p.h, o.text, &setup.body, p.flip_v, true));
+        }
+    }
+    if out.is_empty() {
+        return beside;
+    }
+    format!(r#"<div class="s" style="{}">{out}</div>{beside}"#, p.css())
+}
+
+fn wrap(n: super::xml::Node) -> El {
+    super::xml::Node {
+        kids: vec![El::new(n)],
+        ..Default::default()
+    }
+    .into()
+}
+
+/// 表格、图表、SmartArt、嵌入的对象。
+fn frame(
+    e: &El,
+    within: Option<(&Place, &Place)>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    host: &mut dyn Host,
+) -> String {
+    let Some(p) = e
+        .kid("xfrm")
+        .and_then(Place::read)
+        .or_else(|| host.inherit(e).0)
+    else {
+        return String::new();
+    };
+    let p = placed(p, within);
+    let Some(data) = e.down("graphic/graphicData") else {
+        return String::new();
+    };
+    let inner = if let Some(t) = data.kid("tbl") {
+        table(t, look, kit, host)
+    } else {
+        graphic(data, p.w, p.h, look, kit, host)
+    };
+    format!(r#"<div class="s" style="{}">{inner}</div>"#, p.css())
+}
+
+/// 图表、SmartArt、对象的预览图；坐标从 (0, 0) 起，占 `w` × `h`。
+pub fn graphic(
+    data: &El,
+    w: f64,
+    h: f64,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    host: &mut dyn Host,
+) -> String {
+    if let Some(c) = data
+        .kid("chart")
+        .and_then(|c| c.at("r:id"))
+        .and_then(|id| look.rels.target(id))
+    {
+        return super::chart::from_part(c, w, h, look, kit);
+    }
+    if let Some(r) = data.kid("relIds") {
+        return smart_art(r, w, h, look, kit);
+    }
+    // 对象（公式、Excel 表……）带着一张最后看到的样子。
+    if let Some(pic) = data.find("pic") {
+        return shape(pic, None, look, kit, host).replacen(
+            &place_of(pic),
+            &Place {
+                w,
+                h,
+                ..Place::default()
+            }
+            .css(),
+            1,
+        );
+    }
+    String::new()
+}
+
+fn place_of(pic: &El) -> String {
+    pic.down("spPr/xfrm")
+        .and_then(Place::read)
+        .map(|p| p.css())
+        .unwrap_or_default()
+}
+
+struct Plain;
+impl Host for Plain {}
+
+/// SmartArt：Office 存盘时会把画好的样子另存一份，用那一份。
+fn smart_art(ids: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> String {
+    let drawing = ids
+        .at("r:dm")
+        .and_then(|id| look.rels.target(id))
+        .and_then(|data| {
+            let pkg = kit.pkg.as_ref()?;
+            let x = pkg.xml(data)?;
+            let id = x.find("dataModelExt")?.at("relId")?.to_owned();
+            look.rels.target(&id).map(str::to_owned)
+        });
+    let fallback = || -> Option<String> {
+        // 老文件不写关系号，按名字对。
+        let data = look.rels.target(ids.at("r:dm")?)?;
+        let p = data.replace("/data", "/drawing");
+        kit.pkg.as_ref()?.has(&p).then_some(p)
+    };
+    let Some(path) = drawing.or_else(fallback) else {
+        return super::smart::draw(ids, w, h, look, kit);
+    };
+    let Some(x) = kit.pkg.as_ref().and_then(|p| p.xml(&path)) else {
+        return String::new();
+    };
+    let rels: Rels = kit.pkg.as_ref().map(|p| p.rels(&path)).unwrap_or_default();
+    let look = Look {
+        rels: &rels,
+        ..look.clone()
+    };
+    x.kid("spTree")
+        .map(|t| tree(t, None, &look, kit, &mut Plain))
+        .unwrap_or_default()
+}
+
+/// 画不出来的地方，明说缺了什么。
+pub fn note(text: &str, w: f64, h: f64) -> String {
+    format!(
+        r#"<div class="miss" style="width:{}pt;height:{}pt">{}</div>"#,
+        r2(w),
+        r2(h),
+        escape(text)
+    )
+}
+
+/// 表格样式里适用于某一格的几块，越靠后越优先。
+struct TableStyle<'a> {
+    style: Option<&'a El>,
+    flags: [bool; 6],
+    rows: usize,
+    columns: usize,
+}
+
+impl<'a> TableStyle<'a> {
+    fn parts(&self, r: usize, c: usize) -> Vec<&'a El> {
+        let Some(s) = self.style else {
+            return Vec::new();
+        };
+        let [first_row, last_row, first_col, last_col, band_row, band_col] = self.flags;
+        let mut v = vec!["wholeTbl"];
+        let body_row = r - usize::from(first_row).min(r);
+        let body_col = c - usize::from(first_col).min(c);
+        if band_row && !(first_row && r == 0) && !(last_row && r + 1 == self.rows) {
+            v.push(if body_row.is_multiple_of(2) {
+                "band1H"
+            } else {
+                "band2H"
+            });
+        }
+        if band_col && !(first_col && c == 0) && !(last_col && c + 1 == self.columns) {
+            v.push(if body_col.is_multiple_of(2) {
+                "band1V"
+            } else {
+                "band2V"
+            });
+        }
+        if last_col && c + 1 == self.columns {
+            v.push("lastCol");
+        }
+        if first_col && c == 0 {
+            v.push("firstCol");
+        }
+        if last_row && r + 1 == self.rows {
+            v.push("lastRow");
+        }
+        if first_row && r == 0 {
+            v.push("firstRow");
+        }
+        v.into_iter().filter_map(|n| s.kid(n)).collect()
+    }
+}
+
+fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
+    let props = t.kid("tblPr");
+    let flag = |n: &str| props.and_then(|p| p.flag(n)).unwrap_or(false);
+    let style = props
+        .and_then(|p| p.kid("tableStyleId"))
+        .map(|i| i.words())
+        .and_then(|id| table_style(&id, kit));
+    let widths: Vec<f64> = t
+        .kid("tblGrid")
+        .iter()
+        .flat_map(|g| g.all("gridCol"))
+        .map(|c| c.num("w").unwrap_or(0.0) / EMU)
+        .collect();
+    let rows: Vec<&El> = t.all("tr").collect();
+    let ts = TableStyle {
+        style: style.as_ref(),
+        flags: [
+            flag("firstRow"),
+            flag("lastRow"),
+            flag("firstCol"),
+            flag("lastCol"),
+            flag("bandRow"),
+            flag("bandCol"),
+        ],
+        rows: rows.len(),
+        columns: widths.len(),
+    };
+    let mut out = format!(
+        r#"<table style="width:{}pt"><colgroup>"#,
+        r2(widths.iter().sum())
+    );
+    for w in &widths {
+        let _ = write!(out, r#"<col style="width:{}pt">"#, r2(*w));
+    }
+    out.push_str("</colgroup>");
+    for (r, row) in rows.iter().enumerate() {
+        let _ = write!(
+            out,
+            r#"<tr style="height:{}pt">"#,
+            r2(row.num("h").unwrap_or(0.0) / EMU)
+        );
+        for (c, cell) in row.all("tc").enumerate() {
+            if cell.flag("hMerge") == Some(true) || cell.flag("vMerge") == Some(true) {
+                continue;
+            }
+            let (cs, rs) = (
+                cell.num("gridSpan").unwrap_or(1.0) as usize,
+                cell.num("rowSpan").unwrap_or(1.0) as usize,
+            );
+            let parts = ts.parts(r, c);
+            let own = cell.kid("tcPr");
+            let mut css = String::new();
+            let fill = own.and_then(|p| look.fill(p, kit)).or_else(|| {
+                parts.iter().rev().find_map(|p| {
+                    let s = p.kid("tcStyle")?;
+                    s.kid("fill")
+                        .and_then(|f| look.fill(f, kit))
+                        .or_else(|| look.style_fill(s.kid("fillRef")?, kit))
+                })
+            });
+            match fill {
+                Some(Fill::Solid(c)) => {
+                    let _ = write!(css, "background:{};", c.css());
+                }
+                Some(Fill::Gradient { stops, .. }) => {
+                    let _ = write!(css, "background:{};", stops[stops.len() / 2].1.css());
+                }
+                _ => {}
+            }
+            let edges = [
+                ("left", "lnL", if c == 0 { "left" } else { "insideV" }),
+                (
+                    "right",
+                    "lnR",
+                    if c + cs >= widths.len() {
+                        "right"
+                    } else {
+                        "insideV"
+                    },
+                ),
+                ("top", "lnT", if r == 0 { "top" } else { "insideH" }),
+                (
+                    "bottom",
+                    "lnB",
+                    if r + rs >= rows.len() {
+                        "bottom"
+                    } else {
+                        "insideH"
+                    },
+                ),
+            ];
+            for (side, own_name, style_name) in edges {
+                let line = match own.and_then(|p| p.kid(own_name)) {
+                    Some(l) if l.kids.iter().any(|k| k.name.ends_with("Fill")) => {
+                        look.line(Some((l, look)), None, kit)
+                    }
+                    _ => parts
+                        .iter()
+                        .rev()
+                        .find_map(|p| {
+                            // 分区自己的上下边也可能写在 top、bottom 里。
+                            let b = p.down("tcStyle/tcBdr")?;
+                            let e = b
+                                .kid(if p.is("wholeTbl") { style_name } else { side })
+                                .or_else(|| b.kid(style_name))?;
+                            match (e.kid("ln"), e.kid("lnRef")) {
+                                (Some(l), _) => Some(look.line(Some((l, look)), None, kit)),
+                                (_, Some(r)) => {
+                                    let holder: El = super::xml::Node {
+                                        kids: vec![r.clone()],
+                                        ..Default::default()
+                                    }
+                                    .into();
+                                    Some(look.shape_line(&El::default(), Some(&holder), kit))
+                                }
+                                _ => None,
+                            }
+                        })
+                        .flatten(),
+                };
+                if let Some(l) = line {
+                    let _ = write!(css, "border-{side}:{};", border(&l));
+                }
+            }
+            let m = |n: &str, d: f64| own.and_then(|p| p.num(n)).map_or(d, |v| v / EMU);
+            let _ = write!(
+                css,
+                "padding:{}pt {}pt {}pt {}pt;",
+                r2(m("marT", 3.6)),
+                r2(m("marR", 7.2)),
+                r2(m("marB", 3.6)),
+                r2(m("marL", 7.2))
+            );
+            css.push_str(match own.and_then(|p| p.at("anchor")) {
+                Some("ctr") => "vertical-align:middle;",
+                Some("b") => "vertical-align:bottom;",
+                _ => "",
+            });
+            css.push_str(match own.and_then(|p| p.at("vert")) {
+                Some("vert") => "writing-mode:vertical-rl;text-orientation:sideways;",
+                Some("eaVert") => "writing-mode:vertical-rl;",
+                Some("vert270") => "writing-mode:sideways-lr;",
+                _ => "",
+            });
+            let mut setup = TextSetup {
+                levels: host.cells(),
+                ..TextSetup::default()
+            };
+            for p in parts.iter().rev() {
+                if let Some(s) = p.kid("tcTxStyle") {
+                    setup.bold |= s.at("b") == Some("on");
+                    setup.color = setup
+                        .color
+                        .or_else(|| look.color_in(s))
+                        .or_else(|| look.color_in(s.kid("fontRef")?));
+                }
+            }
+            let text = cell
+                .kid("txBody")
+                .map(|b| paragraphs(b, &setup, look, kit))
+                .unwrap_or_default();
+            let class = kit.class(&css);
+            let span = |n: &str, v: usize| {
+                if v > 1 {
+                    format!(r#" {n}="{v}""#)
+                } else {
+                    String::new()
+                }
+            };
+            let _ = write!(
+                out,
+                r#"<td class="{class}"{}{}>{text}</td>"#,
+                span("colspan", cs),
+                span("rowspan", rs)
+            );
+        }
+        out.push_str("</tr>");
+    }
+    out.push_str("</table>");
+    out
+}
+
+pub fn border(l: &Line) -> String {
+    let style = if l.dash.is_empty() {
+        "solid"
+    } else if l.dash[0] <= 1.0 {
+        "dotted"
+    } else {
+        "dashed"
+    };
+    format!("{}pt {style} {}", r2(l.width), l.color.css())
+}
+
+pub fn default_levels() -> Levels {
+    Levels(
+        super::xml::parse(r#"<x><defPPr><defRPr sz="1800"/></defPPr></x>"#)
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// 表格样式：文件里有就用文件里的，没有的认几种内置的。
+fn table_style(id: &str, kit: &Kit) -> Option<El> {
+    if let Some(s) = kit
+        .pkg
+        .as_ref()
+        .and_then(|p| p.xml("ppt/tableStyles.xml"))
+        .and_then(|x| {
+            x.all("tblStyle")
+                .find(|s| s.at("styleId") == Some(id))
+                .cloned()
+        })
+    {
+        return Some(s);
+    }
+    let accent = match id {
+        "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}" => "accent1",
+        "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}" => "accent2",
+        "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}" => "accent3",
+        "{00A15C55-8517-42AA-B614-E9B94910E393}" => "accent4",
+        "{7DF18680-E054-41AD-8BC1-D1AEF772440D}" => "accent5",
+        "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}" => "accent6",
+        "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}" => "dk1",
+        "{5940675A-B579-460E-94D1-54222C63F5DA}" => "",
+        _ => return None,
+    };
+    let edge = |n: &str, w: u32, c: &str| {
+        format!(r#"<{n}><ln w="{w}"><solidFill><schemeClr val="{c}"/></solidFill></ln></{n}>"#)
+    };
+    let all = |c: &str| {
+        ["left", "right", "top", "bottom", "insideH", "insideV"]
+            .map(|n| edge(n, 12700, c))
+            .concat()
+    };
+    let text = if accent.is_empty() {
+        format!(
+            "<s><wholeTbl><tcStyle><tcBdr>{}</tcBdr></tcStyle></wholeTbl></s>",
+            all("tx1")
+        )
+    } else {
+        let tint = |n: u32| {
+            format!(
+                r#"<fill><solidFill><schemeClr val="{accent}"><tint val="{n}"/></schemeClr></solidFill></fill>"#
+            )
+        };
+        let strong = |name: &str, side: &str| {
+            let line = if side.is_empty() {
+                String::new()
+            } else {
+                edge(side, 38100, "lt1")
+            };
+            format!(
+                r#"<{name}><tcTxStyle b="on"><schemeClr val="lt1"/></tcTxStyle><tcStyle><tcBdr>{line}</tcBdr><fill><solidFill><schemeClr val="{accent}"/></solidFill></fill></tcStyle></{name}>"#
+            )
+        };
+        format!(
+            r#"<s><wholeTbl><tcTxStyle><schemeClr val="dk1"/></tcTxStyle><tcStyle><tcBdr>{}</tcBdr>{}</tcStyle></wholeTbl><band1H><tcStyle>{}</tcStyle></band1H><band1V><tcStyle>{}</tcStyle></band1V>{}{}{}{}</s>"#,
+            all("lt1"),
+            tint(20000),
+            tint(40000),
+            tint(40000),
+            strong("lastCol", ""),
+            strong("firstCol", ""),
+            strong("lastRow", "top"),
+            strong("firstRow", "bottom"),
+        )
+    };
+    super::xml::parse(&text)
+}

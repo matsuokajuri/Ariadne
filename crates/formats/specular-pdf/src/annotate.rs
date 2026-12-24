@@ -56,10 +56,9 @@ pub fn add_annotations(
     let dict = pg.raw();
     let id = dict.obj_id().ok_or(AnnotateError::Damaged)?;
     let (page_num, page_gen) = (id.obj_number, id.gen_number);
-    if page_num <= 0 || page_gen < 0 {
+    if page_num == 0 {
         return Err(AnnotateError::Damaged);
     }
-    let page_num = page_num as u32;
     let entries = dict_entries(dict.data()).ok_or(AnnotateError::Damaged)?;
     // The annotations already there: a direct array's items, or the array a reference
     // points to.

@@ -62,6 +62,8 @@ async fn open(
     if !software_ok && adapter.get_info().device_type == wgpu::DeviceType::Cpu {
         return Err("只有软件模拟的显卡".into());
     }
+    // 三维模型要一次读好几块大数据，显卡给多少就要多少。
+    let most = adapter.limits();
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("ariadne"),
@@ -70,12 +72,23 @@ async fn open(
             // 默认上限的贴图边长不够放照片。
             required_limits: wgpu::Limits {
                 max_texture_dimension_2d: crate::pixels::MAX_SIDE,
+                max_storage_buffers_per_shader_stage: most
+                    .max_storage_buffers_per_shader_stage
+                    .min(8),
+                max_storage_buffer_binding_size: most.max_storage_buffer_binding_size,
+                max_buffer_size: most.max_buffer_size,
                 ..wgpu::Limits::downlevel_defaults()
             },
             ..Default::default()
         })
         .await
         .map_err(|e| format!("显卡打不开：{e}"))?;
+    crate::scene::install(
+        instance.clone(),
+        adapter.clone(),
+        device.clone(),
+        queue.clone(),
+    );
     Ok(WGPUConfiguration::Manual {
         instance,
         adapter,

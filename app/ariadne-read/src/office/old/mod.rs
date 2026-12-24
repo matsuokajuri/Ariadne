@@ -1,0 +1,162 @@
+//! 97–2003 的 .xls、.doc、.ppt：把二进制记录翻译成新格式的零件，后面的排版和画图共用一套。
+
+mod chart;
+pub mod doc;
+pub mod escher;
+mod ppt;
+pub mod rtf;
+pub mod xls;
+
+use std::collections::HashMap;
+
+use encoding_rs::Encoding;
+use specular_decode::DecodeError;
+
+use super::xml::{Package, escape};
+
+pub fn u8_at(d: &[u8], at: usize) -> Option<u8> {
+    d.get(at).copied()
+}
+pub fn u16_at(d: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(d.get(at..at + 2)?.try_into().ok()?))
+}
+pub fn i16_at(d: &[u8], at: usize) -> Option<i16> {
+    u16_at(d, at).map(|v| v as i16)
+}
+pub fn u32_at(d: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
+}
+pub fn i32_at(d: &[u8], at: usize) -> Option<i32> {
+    u32_at(d, at).map(|v| v as i32)
+}
+pub fn f64_at(d: &[u8], at: usize) -> Option<f64> {
+    Some(f64::from_le_bytes(d.get(at..at + 8)?.try_into().ok()?))
+}
+
+pub fn wide(b: &[u8]) -> String {
+    let v: Vec<u16> = b
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    String::from_utf16_lossy(&v)
+}
+
+/// 看里面有哪一种文档的数据。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    Word,
+    Excel,
+    Slides,
+}
+
+pub fn kind(file: &specular_cfb::Cfb<'_>) -> Option<Kind> {
+    [
+        ("WordDocument", Kind::Word),
+        ("Workbook", Kind::Excel),
+        ("Book", Kind::Excel),
+        ("PowerPoint Document", Kind::Slides),
+    ]
+    .into_iter()
+    .find(|k| file.exists(k.0))
+    .map(|k| k.1)
+}
+
+pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
+    if rtf::sniff(bytes) {
+        return rtf::convert(bytes);
+    }
+    let broken = || DecodeError::Malformed("not an Office document".into());
+    let file = specular_cfb::Cfb::open(bytes).map_err(|_| broken())?;
+    if file.exists("PP40") && !file.exists(&format!("{}PowerPoint Document", ppt::DUAL)) {
+        return Err(DecodeError::Unsupported(
+            "PowerPoint 95 或更早的格式".into(),
+        ));
+    }
+    match kind(&file).ok_or_else(broken)? {
+        Kind::Word => doc::convert(&file),
+        Kind::Excel => xls::convert(&file),
+        Kind::Slides => ppt::convert(&file),
+    }
+}
+
+/// Windows 代码页的编号。
+pub fn codepage(n: u16) -> &'static Encoding {
+    match n {
+        874 => encoding_rs::WINDOWS_874,
+        932 => encoding_rs::SHIFT_JIS,
+        936 => encoding_rs::GBK,
+        949 => encoding_rs::EUC_KR,
+        950 => encoding_rs::BIG5,
+        1200 => encoding_rs::UTF_16LE,
+        1250 => encoding_rs::WINDOWS_1250,
+        1251 => encoding_rs::WINDOWS_1251,
+        1253 => encoding_rs::WINDOWS_1253,
+        1254 => encoding_rs::WINDOWS_1254,
+        1255 => encoding_rs::WINDOWS_1255,
+        1256 => encoding_rs::WINDOWS_1256,
+        1257 => encoding_rs::WINDOWS_1257,
+        1258 => encoding_rs::WINDOWS_1258,
+        10000 | 32768 => encoding_rs::MACINTOSH,
+        65001 => encoding_rs::UTF_8,
+        _ => encoding_rs::WINDOWS_1252,
+    }
+}
+
+/// 攒零件和它们的关系。
+#[derive(Default)]
+pub struct Parts {
+    files: HashMap<String, Vec<u8>>,
+    links: HashMap<String, String>,
+    counts: HashMap<String, u32>,
+}
+
+impl Parts {
+    pub fn put(&mut self, path: &str, body: impl Into<Vec<u8>>) {
+        self.files.insert(path.to_owned(), body.into());
+    }
+
+    fn relate(&mut self, part: &str, kind: &str, target: &str, extra: &str) -> String {
+        let n = self.counts.entry(part.to_owned()).or_default();
+        *n += 1;
+        let id = format!("rId{n}");
+        self.links.entry(part.to_owned()).or_default().push_str(&format!(
+            "<Relationship Id=\"{id}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}\" Target=\"{}\"{extra}/>",
+            escape(target)
+        ));
+        id
+    }
+
+    /// `part` 引用 `to`，返回编号。
+    pub fn link(&mut self, part: &str, kind: &str, to: &str) -> String {
+        self.relate(part, kind, &format!("/{to}"), "")
+    }
+
+    pub fn external(&mut self, part: &str, kind: &str, to: &str) -> String {
+        self.relate(part, kind, to, " TargetMode=\"External\"")
+    }
+
+    pub fn finish(mut self) -> Package {
+        for (part, links) in self.links {
+            let (dir, name) = part.rsplit_once('/').unwrap_or(("", &part));
+            let path = if dir.is_empty() {
+                format!("_rels/{name}.rels")
+            } else {
+                format!("{dir}/_rels/{name}.rels")
+            };
+            let ns = "http://schemas.openxmlformats.org/package/2006/relationships";
+            self.files.insert(
+                path,
+                format!("<Relationships xmlns=\"{ns}\">{links}</Relationships>").into_bytes(),
+            );
+        }
+        Package::made(self.files)
+    }
+}
+
+/// 根元素要声明的命名空间：我们自己的解析不看前缀，只有 `r:` 要认。
+pub const NS: &str =
+    "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+
+pub fn hex(c: [u8; 3]) -> String {
+    format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2])
+}

@@ -376,6 +376,43 @@ impl EpubSession {
     }
 }
 
+impl EpubSession {
+    /// The part `region` of the page at `k` device px per CSS px.
+    fn render(&self, k: f32, region: Rect, scale: u32) -> Result<Raster> {
+        let Rect { x, y, w, h } = region;
+        let img = self
+            .shared
+            .pages
+            .render(self.page as usize, k, Some((x, y, w, h)))
+            .map_err(|e| match e {
+                specular_epub::Error::Cancelled => DecodeError::Cancelled,
+                specular_epub::Error::TooLarge(_) => DecodeError::TooLarge,
+                e => DecodeError::Malformed(e.to_string()),
+            })?;
+        if img.width != w || img.height != h || img.rgba.len() != w as usize * h as usize * 4 {
+            return Err(DecodeError::Malformed(
+                "page rendered at the wrong size".into(),
+            ));
+        }
+        Ok(Raster {
+            width: w,
+            height: h,
+            origin: (x, y),
+            scale,
+            layout: PixelLayout::Rgba,
+            planes: vec![RasterPlane {
+                width: w,
+                height: h,
+                stride: w as usize * 4,
+                data: img.rgba,
+                h_div: 1,
+                v_div: 1,
+            }],
+            truncated: false,
+        })
+    }
+}
+
 impl Session for EpubSession {
     fn info(&self) -> &ImageInfo {
         &self.info
@@ -410,37 +447,16 @@ impl Session for EpubSession {
             return Err(DecodeError::Unsupported("empty region".into()));
         }
         // Device px per CSS px at this scale.
-        let k = sw as f32 / self.css.0;
-        let img = self
-            .shared
-            .pages
-            .render(self.page as usize, k, Some((x, y, w, h)))
-            .map_err(|e| match e {
-                specular_epub::Error::Cancelled => DecodeError::Cancelled,
-                specular_epub::Error::TooLarge(_) => DecodeError::TooLarge,
-                e => DecodeError::Malformed(e.to_string()),
-            })?;
-        if img.width != w || img.height != h || img.rgba.len() != w as usize * h as usize * 4 {
-            return Err(DecodeError::Malformed(
-                "page rendered at the wrong size".into(),
-            ));
-        }
-        Ok(Raster {
-            width: w,
-            height: h,
-            origin: (x, y),
-            scale,
-            layout: PixelLayout::Rgba,
-            planes: vec![RasterPlane {
-                width: w,
-                height: h,
-                stride: w as usize * 4,
-                data: img.rgba,
-                h_div: 1,
-                v_div: 1,
-            }],
-            truncated: false,
-        })
+        self.render(sw as f32 / self.css.0, Rect { x, y, w, h }, scale)
+    }
+    fn decode_zoomed(
+        &self,
+        zoom: f64,
+        region: Rect,
+        _cancel: &CancelToken,
+    ) -> Option<Result<Raster>> {
+        let k = (f64::from(self.info.width) * zoom / f64::from(self.css.0)) as f32;
+        Some(self.render(k, region, 1))
     }
     fn decode_memory(&self, req: &DecodeRequest) -> u64 {
         let s = req.scale.clamp(1, 8);

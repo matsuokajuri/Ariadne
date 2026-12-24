@@ -6,8 +6,9 @@
 //! tiles cost only the pixels asked for.
 //!
 //! Bounds: hayro reads only the bytes it is given. It has no JavaScript, no network and no
-//! external-file access, and with the default settings it never looks up a system font (the
-//! standard 14 fonts and the predefined CMaps are compiled in). Renders run on their own thread
+//! external-file access, and it never looks up a system font (the standard 14 fonts and the
+//! predefined CMaps are compiled in) unless the application passes [`use_platform_fonts`] a way
+//! to. Renders run on their own thread
 //! so a pathological page can be timed out or cancelled. hayro cannot be interrupted, so a
 //! timed-out render is abandoned: it finishes in the background and is counted, and while
 //! [`MAX_ABANDONED`] such renders are still running new ones wait, then fail.
@@ -16,6 +17,7 @@
 //! EPS binary header, and the EPSI hex preview in the comments. PostScript itself is never run.
 
 pub mod annotate;
+mod cmaps;
 pub mod eps;
 #[doc(hidden)]
 pub mod fixture;
@@ -31,6 +33,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+use hayro::hayro_interpret::font::FontQuery;
 use hayro::hayro_interpret::{InterpreterSettings, TransformExt};
 use hayro::hayro_syntax::object::{Dict, Stream};
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf, PdfVersion};
@@ -38,6 +41,8 @@ use hayro::kurbo::Affine;
 use hayro::vello_cpu::{self, PixmapMut, RasterizerSettings, RenderContext, TargetInit};
 use hayro::{RenderCache, RenderSettings};
 
+pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
+pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
 pub use text::{Info, decode_text_string};
 
 /// The largest side a single render may have (vello_cpu's pixmaps are `u16` wide).
@@ -349,6 +354,30 @@ fn page_fits(pdf: &Pdf, known: &std::sync::Mutex<HashMap<usize, bool>>, index: u
     fits
 }
 
+/// Finds a font that a document names but doesn't carry: the font file and the index in it.
+pub type FindFont = fn(&FallbackFontQuery) -> Option<(FontData, u32)>;
+
+static PLATFORM_FONTS: OnceLock<FindFont> = OnceLock::new();
+
+/// Draws the fonts missing from a document with those `find` returns from now on; without an
+/// answer, with one of the standard 14, which have no ideographs. Takes effect once.
+pub fn use_platform_fonts(find: FindFont) {
+    let _ = PLATFORM_FONTS.set(find);
+}
+
+fn settings() -> InterpreterSettings {
+    let mut settings = InterpreterSettings::default();
+    let embedded = Arc::clone(&settings.cmap_resolver);
+    settings.cmap_resolver =
+        Arc::new(move |name| embedded(name).or_else(|| cmaps::find(name.to_bytes())));
+    let standard = Arc::clone(&settings.font_resolver);
+    settings.font_resolver = Arc::new(move |query| match query {
+        FontQuery::Fallback(font) => PLATFORM_FONTS.get()?(font),
+        FontQuery::Standard(_) => standard(query),
+    });
+    settings
+}
+
 fn render_page(pdf: &Pdf, req: RenderRequest) -> Option<Vec<u8>> {
     let page = pdf.pages().get(req.page)?;
     let (w, h) = (
@@ -365,7 +394,7 @@ fn render_page(pdf: &Pdf, req: RenderRequest) -> Option<Vec<u8>> {
     buf.resize(len, 0);
 
     let cache = RenderCache::new();
-    let settings = InterpreterSettings::default();
+    let settings = settings();
     let mut ctx = RenderContext::new(w, h);
     hayro::render_into(
         page,

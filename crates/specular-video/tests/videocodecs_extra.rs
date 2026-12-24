@@ -205,7 +205,7 @@ fn refusals_say_why() {
     let s = open("msmpeg4.wmv", Format::Asf);
     assert_eq!(
         s.video().unwrap().unplayable.as_deref(),
-        Some("Windows Media Video 7/8 video")
+        Some("Windows Media Video 8 video")
     );
 }
 

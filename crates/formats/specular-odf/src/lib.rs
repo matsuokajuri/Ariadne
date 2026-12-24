@@ -30,7 +30,7 @@
 //! [`MAX_PART`] bytes; XML nesting and node counts bounded by `specular_drawpage::xml`.
 
 mod draw;
-mod geometry;
+pub mod geometry;
 mod measure;
 mod style;
 mod units;

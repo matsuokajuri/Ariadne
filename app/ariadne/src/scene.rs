@@ -1,0 +1,820 @@
+//! 三维内容：模型、点云、分子、纤维束。能转、能推近，直接画在界面用的那块显卡上。
+//!
+//! 着色器和模型在后台线程准备，界面线程只按镜头重画。
+
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
+
+use slint::wgpu_30::wgpu;
+use specular_core::CancelToken;
+use specular_decode::{MeshModel, PointsModel, Session, Tiles3dModel, Tiles3dView};
+use specular_gfx::Gpu;
+use specular_mesh::Bounds;
+use specular_mol::scene::{Stick, build, default_colouring};
+use specular_mol::{Molecule, Style};
+use specular_render_3d::{
+    Camera, MeshGpu, MeshRenderer, MoleculeGpu, PointColour, PointRenderer, PointView, PointsGpu,
+    Projection, Shading, SplatRenderer, SplatView, SplatsGpu, StandardView, View,
+};
+
+/// 拖一个逻辑像素转多少弧度。
+const TURN: f64 = 0.008;
+/// 一次最多画多少个点。
+const POINTS: u64 = 20_000_000;
+
+static STAGE: OnceLock<Mutex<Stage>> = OnceLock::new();
+
+/// 画三维用的管线，第一次用到才编译；所有文件共用。
+struct Stage {
+    gpu: Gpu,
+    mesh: Option<MeshRenderer>,
+    points: Option<PointRenderer>,
+    splats: Option<SplatRenderer>,
+    show: Option<Show>,
+}
+
+impl Stage {
+    fn mesh(&mut self) -> (&Gpu, &mut MeshRenderer) {
+        let r = self
+            .mesh
+            .get_or_insert_with(|| MeshRenderer::new(&self.gpu));
+        (&self.gpu, r)
+    }
+}
+
+/// 开好显卡之后调用一次。
+pub fn install(
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+) {
+    let gpu = Gpu {
+        info: adapter.get_info(),
+        limits: device.limits(),
+        instance,
+        adapter,
+        device,
+        queue,
+        init_ms: 0.0,
+        stages: Vec::new(),
+        lost: Arc::new(AtomicBool::new(false)),
+    };
+    let _ = STAGE.set(Mutex::new(Stage {
+        gpu,
+        mesh: None,
+        points: None,
+        splats: None,
+        show: None,
+    }));
+}
+
+/// 从哪边看，按菜单里的顺序。
+const ANGLES: [(StandardView, &str); 4] = [
+    (StandardView::Iso, "斜着看"),
+    (StandardView::Front, "正面"),
+    (StandardView::Side, "侧面"),
+    (StandardView::Top, "顶面"),
+];
+
+/// 菜单里的一行。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Way {
+    Angle(StandardView),
+    Shading(Shading),
+    Colour(PointColour),
+    Style(Style),
+    Grid,
+}
+
+enum What {
+    Mesh {
+        gpu: MeshGpu,
+        shading: Shading,
+    },
+    Cloud {
+        model: PointsModel,
+        gpu: PointsGpu,
+        colour: PointColour,
+    },
+    Splats(Box<SplatsGpu>),
+    Molecule {
+        molecule: Arc<Molecule>,
+        gpu: MoleculeGpu,
+        cartoon: Option<MeshGpu>,
+        style: Style,
+    },
+    Tracts(MoleculeGpu),
+    Tiles(Box<Tiles>),
+}
+
+/// 一片片拼成的大场景：看哪儿就读哪儿的细节。
+struct Tiles {
+    model: Tiles3dModel,
+    shown: Vec<u32>,
+    mesh: Option<MeshGpu>,
+    points: Option<(PointsModel, PointsGpu)>,
+    reading: Option<mpsc::Receiver<Option<Read>>>,
+    /// 上一次按哪个镜头读的。
+    asked: Option<(Camera, (u32, u32))>,
+}
+
+type Read = (Vec<u32>, Option<MeshGpu>, Option<(PointsModel, PointsGpu)>);
+
+#[derive(Clone, Copy, PartialEq)]
+struct Drawn {
+    cam: Camera,
+    size: (u32, u32),
+    unit: f32,
+}
+
+pub struct Scene {
+    what: What,
+    bounds: Bounds,
+    cam: Camera,
+    /// 正好装满窗口时的倍数，算百分比用。
+    base: f64,
+    /// 没推近也没挪过：窗口变了要重新装满。
+    fitted: bool,
+    grid: bool,
+    /// 上一次画的是什么；`None` 是要重画。
+    drawn: Option<Drawn>,
+}
+
+/// 是三维内容就准备好；不是、或者显卡画不了，返回 `None`。
+pub fn of(s: &dyn Session) -> Option<Scene> {
+    let mut stage = STAGE.get()?.lock().ok()?;
+    let what = if let Some(m) = s.mesh().filter(|m| m.mesh.triangle_count() > 0) {
+        What::Mesh {
+            gpu: upload(&mut stage, m),
+            shading: Shading::Shaded,
+        }
+    } else if let Some(m) = s.points() {
+        What::Cloud {
+            gpu: PointsGpu::new(&m.loading),
+            colour: PointColour::default_for(&m.loading.info.channels),
+            model: m.clone(),
+        }
+    } else if let Some(m) = s.splats() {
+        What::Splats(Box::new(SplatsGpu::new(&stage.gpu, Arc::clone(&m.splats))))
+    } else if let Some(m) = s.molecule() {
+        molecule(&mut stage, &m.molecule, m.molecule.default_style())
+    } else if let Some(m) = s.tracts() {
+        What::Tracts(tracts(&mut stage, &m.tracts)?)
+    } else {
+        let m = s.tiles3d()?;
+        What::Tiles(Box::new(Tiles {
+            model: m.clone(),
+            shown: Vec::new(),
+            mesh: None,
+            points: None,
+            reading: None,
+            asked: None,
+        }))
+    };
+    Some(Scene {
+        bounds: what.bounds(),
+        what,
+        cam: Camera::default(),
+        base: 1.0,
+        fitted: true,
+        grid: false,
+        drawn: None,
+    })
+}
+
+/// 标题旁的一句：有多少个面、点、原子。
+pub fn note(s: &dyn Session) -> Option<String> {
+    if let Some(m) = s.mesh() {
+        Some(format!("{} 个面", grouped(m.mesh.triangle_count() as u64)))
+    } else if let Some(m) = s.points() {
+        Some(format!("{} 个点", grouped(m.loading.info.total)))
+    } else if let Some(m) = s.splats() {
+        Some(format!("{} 个点", grouped(m.splats.positions.len() as u64)))
+    } else if let Some(m) = s.molecule() {
+        Some(format!("{} 个原子", grouped(m.molecule.atoms.len() as u64)))
+    } else {
+        s.tracts()
+            .map(|m| format!("{} 条纤维", grouped(m.tracts.streamlines() as u64)))
+    }
+}
+
+fn grouped(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn upload(stage: &mut Stage, m: &MeshModel) -> MeshGpu {
+    let (gpu, r) = stage.mesh();
+    r.upload(gpu, &m.mesh, &m.textures)
+}
+
+fn molecule(stage: &mut Stage, m: &Arc<Molecule>, style: Style) -> What {
+    let s = build(m, style, default_colouring(m, style));
+    let (gpu, r) = stage.mesh();
+    What::Molecule {
+        cartoon: s.cartoon.as_ref().map(|c| r.upload(gpu, c, &[])),
+        gpu: r.upload_molecule(gpu, &s.balls, &s.sticks, s.bounds),
+        molecule: Arc::clone(m),
+        style,
+    }
+}
+
+/// 纤维按走向上色：左右红、前后绿、上下蓝，看这类图的人都认这套颜色。
+fn tracts(stage: &mut Stage, t: &specular_neuro::Tractogram) -> Option<MoleculeGpu> {
+    let (min, max) = t.bounds()?;
+    let bounds = Bounds { min, max };
+    let radius = bounds.radius() * 0.003;
+    let mut sticks = Vec::with_capacity(t.points.len());
+    for s in 0..t.streamlines() {
+        for w in t.streamline(s).windows(2) {
+            let d: [f32; 3] = std::array::from_fn(|k| w[1][k] - w[0][k]);
+            let l = d.iter().map(|v| v * v).sum::<f32>().sqrt();
+            if !l.is_finite() || l <= 0.0 {
+                continue;
+            }
+            let c = d.map(|v| (v.abs() / l * 255.0) as u8);
+            sticks.push(Stick {
+                a: w[0],
+                b: w[1],
+                radius,
+                colours: [[c[0], c[1], c[2], 255]; 2],
+            });
+        }
+    }
+    let (gpu, r) = stage.mesh();
+    Some(r.upload_molecule(gpu, &[], &sticks, bounds))
+}
+
+impl What {
+    fn bounds(&self) -> Bounds {
+        match self {
+            What::Mesh { gpu, .. } => gpu.bounds,
+            What::Cloud { gpu, .. } => gpu.bounds,
+            What::Splats(g) => Bounds {
+                min: g.bounds.min,
+                max: g.bounds.max,
+            },
+            What::Molecule { gpu, .. } | What::Tracts(gpu) => gpu.bounds,
+            What::Tiles(t) => t.model.bounds(),
+        }
+    }
+}
+
+impl Scene {
+    /// 翻到下一页（同一个物体的另一组数据）时，镜头和看法不变。
+    pub fn like(&mut self, old: &Scene) {
+        self.cam = old.cam;
+        self.base = old.base;
+        self.fitted = old.fitted;
+        self.grid = old.grid;
+        if let (What::Mesh { shading: a, .. }, What::Mesh { shading: b, .. }) =
+            (&mut self.what, &old.what)
+        {
+            *a = *b;
+        }
+    }
+
+    pub fn turn(&mut self, dx: f32, dy: f32) {
+        self.cam.orbit(f64::from(dx) * TURN, f64::from(dy) * TURN);
+    }
+
+    /// 平移，`win` 是窗口大小，都是逻辑像素。
+    pub fn slide(&mut self, dx: f32, dy: f32, win: (f32, f32)) {
+        self.fitted = false;
+        let k = self
+            .cam
+            .units_per_px(&self.bounds, win.0.into(), win.1.into());
+        self.cam.pan_px(dx.into(), dy.into(), k);
+    }
+
+    /// 推近，指针下面的那一点不动。
+    pub fn zoom_by(&mut self, k: f32, at: (f32, f32), win: (f32, f32)) {
+        self.fitted = false;
+        let (w, h) = (f64::from(win.0), f64::from(win.1));
+        let unit = |c: &Camera| c.units_per_px(&self.bounds, w, h);
+        let before = unit(&self.cam);
+        self.cam.zoom_by(k.into());
+        // 别推到什么都看不见，也别缩成一个点。
+        self.cam.zoom = self.cam.zoom.clamp(self.base * 0.1, self.base * 400.0);
+        let d = unit(&self.cam) - before;
+        self.cam.pan[0] += (f64::from(at.0) - w / 2.0) * d;
+        self.cam.pan[1] += (f64::from(at.1) - h / 2.0) * d;
+    }
+
+    pub fn zoom(&self) -> f32 {
+        (self.cam.zoom / self.base) as f32
+    }
+
+    pub fn is_fit(&self) -> bool {
+        self.fitted
+    }
+
+    pub fn fit(&mut self) {
+        self.fitted = true;
+        self.drawn = None;
+    }
+
+    /// 没推近过就按窗口大小重新装满。
+    pub fn refit(&mut self, win: (f32, f32)) {
+        if self.fitted {
+            self.cam.fit(&self.bounds, win.0.into(), win.1.into());
+            self.base = self.cam.zoom;
+        }
+    }
+
+    /// 回到最初的样子：角度也回去。
+    pub fn reset(&mut self) {
+        let k = self.cam.projection;
+        self.cam = Camera {
+            projection: k,
+            ..Camera::default()
+        };
+        self.fit();
+    }
+
+    /// 菜单里的每一行；`None` 是分隔线。
+    pub fn ways(&self) -> Vec<Option<(Way, &'static str, bool)>> {
+        let mut v: Vec<_> = ANGLES
+            .iter()
+            .map(|&(a, name)| {
+                let (r, d) = a.basis();
+                let near = |x: [f64; 3], y: [f64; 3]| (0..3).all(|k| (x[k] - y[k]).abs() < 1e-3);
+                let on = near(r, self.cam.right) && near(d, self.cam.down);
+                Some((Way::Angle(a), name, on))
+            })
+            .collect();
+        let more: Vec<_> = match &self.what {
+            What::Mesh { shading, .. } => [
+                (Shading::Shaded, "实体"),
+                (Shading::Edges, "实体加边线"),
+                (Shading::Wireframe, "线框"),
+                (Shading::XRay, "半透明"),
+            ]
+            .iter()
+            .map(|&(k, name)| Some((Way::Shading(k), name, k == *shading)))
+            .collect(),
+            What::Cloud { model, colour, .. } => [
+                (PointColour::Rgb, "原来的颜色"),
+                (PointColour::Elevation, "按高度上色"),
+                (PointColour::Intensity, "按反射强度上色"),
+                (PointColour::Classification, "按类别上色"),
+            ]
+            .iter()
+            .filter(|(k, _)| k.available(&model.loading.info.channels))
+            .map(|&(k, name)| Some((Way::Colour(k), name, k == *colour)))
+            .collect(),
+            What::Molecule {
+                molecule, style, ..
+            } => [
+                (Style::Cartoon, "飘带"),
+                (Style::BallStick, "球棍"),
+                (Style::Spacefill, "堆积"),
+            ]
+            .iter()
+            .filter(|(k, _)| *k != Style::Cartoon || molecule.has_cartoon())
+            .map(|&(k, name)| Some((Way::Style(k), name, k == *style)))
+            .collect(),
+            _ => Vec::new(),
+        };
+        if more.len() > 1 {
+            v.push(None);
+            v.extend(more);
+        }
+        v.push(None);
+        v.push(Some((Way::Grid, "地面网格", self.grid)));
+        v
+    }
+
+    pub fn pick(&mut self, w: Way) {
+        match w {
+            Way::Angle(a) => {
+                (self.cam.right, self.cam.down) = a.basis();
+                self.fitted = true;
+            }
+            Way::Grid => self.grid = !self.grid,
+            Way::Shading(k) => {
+                if let What::Mesh { shading, .. } = &mut self.what {
+                    *shading = k;
+                }
+            }
+            Way::Colour(k) => {
+                if let What::Cloud { colour, .. } = &mut self.what {
+                    *colour = k;
+                }
+            }
+            Way::Style(k) => {
+                let next = match &self.what {
+                    What::Molecule { molecule: m, .. } => STAGE
+                        .get()
+                        .and_then(|s| s.lock().ok())
+                        .map(|mut s| molecule(&mut s, m, k)),
+                    _ => None,
+                };
+                if let Some(n) = next {
+                    // 镜头对着同一个盒子，换样子时画面不跳。
+                    self.what = n;
+                }
+            }
+        }
+        self.drawn = None;
+    }
+
+    /// 还有数据没传完。
+    pub fn busy(&self) -> bool {
+        match &self.what {
+            What::Cloud { gpu, .. } => !gpu.complete(),
+            What::Splats(g) => !g.complete() || g.sorting(),
+            What::Tiles(t) => {
+                t.reading.is_some() || t.points.as_ref().is_some_and(|(_, g)| !g.complete())
+            }
+            _ => false,
+        }
+    }
+
+    /// 画到 `size` 物理像素的贴图上；和上次一样就返回 `None`。
+    /// `unit` 是一个逻辑像素有几个物理像素。
+    pub fn paint(&mut self, size: (u32, u32), unit: f32) -> Paint {
+        // 后台正在传别的模型，等下一次。
+        let Some(mut stage) = STAGE.get().and_then(|s| s.try_lock().ok()) else {
+            return Paint::Later;
+        };
+        let stage = &mut *stage;
+        let mut fresh = self.feed(stage);
+        self.refit((size.0 as f32, size.1 as f32));
+        if let What::Tiles(t) = &mut self.what {
+            fresh |= t.follow(&self.cam, &self.bounds, size);
+        }
+        let now = Drawn {
+            cam: self.cam,
+            size,
+            unit,
+        };
+        if !fresh && self.drawn == Some(now) {
+            return if self.busy() {
+                Paint::Later
+            } else {
+                Paint::Same
+            };
+        }
+        self.drawn = Some(now);
+        let texture = self.draw(stage, size, unit);
+        Paint::New(texture, self.busy())
+    }
+
+    /// 把读好的数据分批传上去；画面因此变了就返回真。
+    fn feed(&mut self, stage: &mut Stage) -> bool {
+        let gpu = &stage.gpu;
+        match &mut self.what {
+            What::Cloud { model, gpu: g, .. } => {
+                let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
+                let changed = g.feed(r, gpu, &model.loading);
+                if changed {
+                    self.bounds = g.bounds;
+                }
+                changed
+            }
+            What::Splats(g) => {
+                let landed = g.sorting();
+                g.feed(gpu) | landed
+            }
+            What::Tiles(t) => {
+                let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
+                t.points
+                    .as_mut()
+                    .is_some_and(|(m, g)| g.feed(r, gpu, &m.loading))
+            }
+            _ => false,
+        }
+    }
+
+    fn draw(&mut self, stage: &mut Stage, size: (u32, u32), unit: f32) -> wgpu::Texture {
+        let rect = [0, 0, size.0, size.1];
+        let view = |shading| View {
+            rect,
+            camera: self.cam,
+            shading,
+            grid: self.grid,
+            scale: unit,
+        };
+        let gpu = &stage.gpu;
+        let show = stage.show.get_or_insert_with(|| Show::new(&gpu.device));
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        let target = show.begin(&gpu.device, &mut enc, size);
+        let points = |n: usize, colour| PointView {
+            rect,
+            camera: self.cam,
+            grid: self.grid,
+            scale: unit,
+            colour,
+            size: dot(size, unit, n),
+            world: false,
+            edl: true,
+            budget: POINTS,
+        };
+        match &mut self.what {
+            What::Mesh { gpu: g, shading } => {
+                let r = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
+                r.set_frame(None);
+                r.draw(gpu, &mut enc, &target, size, g, &view(*shading));
+            }
+            What::Molecule {
+                gpu: g, cartoon, ..
+            } => {
+                let r = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
+                r.draw_scene(
+                    gpu,
+                    &mut enc,
+                    &target,
+                    size,
+                    cartoon.as_ref(),
+                    Some(g),
+                    &view(Shading::Shaded),
+                );
+            }
+            What::Tracts(g) => {
+                let r = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
+                r.draw_scene(
+                    gpu,
+                    &mut enc,
+                    &target,
+                    size,
+                    None,
+                    Some(g),
+                    &view(Shading::Shaded),
+                );
+            }
+            What::Cloud { gpu: g, colour, .. } => {
+                let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
+                r.set_frame(None);
+                let v = points(g.len(), *colour);
+                r.draw(gpu, &mut enc, &target, size, g, &v);
+            }
+            What::Splats(g) => {
+                let r = stage.splats.get_or_insert_with(|| SplatRenderer::new(gpu));
+                let v = SplatView {
+                    rect,
+                    camera: self.cam,
+                    grid: self.grid,
+                };
+                r.draw(gpu, &mut enc, &target, size, g, &v);
+            }
+            What::Tiles(t) => {
+                let m = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
+                let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
+                m.set_frame(Some(self.bounds));
+                r.set_frame(Some(self.bounds));
+                if let Some(g) = &t.mesh {
+                    m.draw(gpu, &mut enc, &target, size, g, &view(Shading::Shaded));
+                }
+                if let Some((_, g)) = &mut t.points {
+                    let v = points(g.len(), PointColour::Rgb);
+                    let under = t.mesh.is_some().then(|| m.depth()).flatten();
+                    r.draw_over(gpu, &mut enc, &target, size, g, &v, under);
+                }
+                m.set_frame(None);
+                r.set_frame(None);
+            }
+        }
+        let out = show.finish(&gpu.device, &mut enc);
+        gpu.queue.submit([enc.finish()]);
+        out
+    }
+}
+
+/// 点画多大：点少就大一些，铺得开。
+fn dot((w, h): (u32, u32), unit: f32, n: usize) -> f32 {
+    let room = f64::from(w) * f64::from(h) / f64::from(unit * unit) / n.max(1) as f64;
+    (room.sqrt() * 0.45).clamp(1.5, 7.0) as f32
+}
+
+pub enum Paint {
+    /// 和上次一样。
+    Same,
+    /// 现在画不了，或者还在等数据，下一次刷新再来。
+    Later,
+    /// 新画面，和还要不要接着刷新。
+    New(wgpu::Texture, bool),
+}
+
+impl Tiles {
+    /// 镜头变了就在后台读该读的那些片，读好换上。
+    fn follow(&mut self, cam: &Camera, b: &Bounds, size: (u32, u32)) -> bool {
+        let mut fresh = false;
+        if let Some(rx) = &self.reading {
+            match rx.try_recv() {
+                Ok(Some((shown, mesh, points))) => {
+                    self.shown = shown;
+                    self.mesh = mesh;
+                    self.points = points;
+                    self.reading = None;
+                    fresh = true;
+                }
+                Err(mpsc::TryRecvError::Empty) => return false,
+                Ok(None) | Err(mpsc::TryRecvError::Disconnected) => self.reading = None,
+            }
+        }
+        if self.asked == Some((*cam, size)) {
+            return fresh;
+        }
+        self.asked = Some((*cam, size));
+        let p = cam.pose(b, size.0.into(), size.1.into());
+        let view = Tiles3dView {
+            eye: p.eye,
+            dir: p.direction,
+            up: p.up,
+            fov_y: p.fov,
+            ortho_height: (p.projection == Projection::Orthographic).then_some(p.height),
+            width_px: size.0.into(),
+            height_px: size.1.into(),
+        };
+        let (tx, rx) = mpsc::channel();
+        let (model, shown) = (self.model.clone(), self.shown.clone());
+        self.reading = Some(rx);
+        specular_thread::spawn("ariadne-tiles", move || {
+            let _ = tx.send(read_tiles(&model, &view, &shown));
+        });
+        fresh
+    }
+}
+
+/// 该显示的和已经显示的一样就返回 `None`。
+fn read_tiles(model: &Tiles3dModel, view: &Tiles3dView, shown: &[u32]) -> Option<Read> {
+    let want = model.select(view);
+    if want.is_empty() || want == shown {
+        return None;
+    }
+    let s = model.scene(&want, &CancelToken::new()).ok()?;
+    let mesh = match &s.mesh {
+        Some(m) => Some(upload(&mut *STAGE.get()?.lock().ok()?, m)),
+        None => None,
+    };
+    let points = s.points.map(|m| {
+        let g = PointsGpu::new(&m.loading);
+        (m, g)
+    });
+    Some((want, mesh, points))
+}
+
+/// 渲染器画的是线性光、范围更大的颜色；这里转成屏幕上的颜色，底子留透明。
+struct Show {
+    pipe: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    scene: Option<wgpu::Texture>,
+    out: Vec<wgpu::Texture>,
+    next: usize,
+}
+
+const OUTPUTS: usize = 3;
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+impl Show {
+    fn new(device: &wgpu::Device) -> Show {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ariadne scene"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("scene.wgsl").into()),
+        });
+        let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ariadne scene"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        Show {
+            layout: pipe.get_bind_group_layout(0),
+            pipe,
+            scene: None,
+            out: Vec::new(),
+            next: 0,
+        }
+    }
+
+    /// 清空的画布。
+    fn begin(
+        &mut self,
+        device: &wgpu::Device,
+        enc: &mut wgpu::CommandEncoder,
+        size: (u32, u32),
+    ) -> wgpu::TextureView {
+        let fits = |t: &wgpu::Texture| (t.width(), t.height()) == size;
+        if !self.scene.as_ref().is_some_and(fits) {
+            let make = |format, usage| {
+                device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("ariadne scene"),
+                    size: wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: usage
+                        | wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
+            };
+            self.scene = Some(make(
+                specular_gfx::compose::HDR,
+                wgpu::TextureUsages::empty(),
+            ));
+            // 界面可能还在用上一张，几张轮流写。
+            self.out = (0..OUTPUTS)
+                .map(|_| make(FORMAT, wgpu::TextureUsages::COPY_SRC))
+                .collect();
+        }
+        let view = self
+            .scene
+            .as_ref()
+            .expect("上面刚建好")
+            .create_view(&Default::default());
+        pass(enc, &view);
+        view
+    }
+
+    fn finish(&mut self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder) -> wgpu::Texture {
+        self.next = (self.next + 1) % OUTPUTS;
+        let out = self.out[self.next].clone();
+        let from = self
+            .scene
+            .as_ref()
+            .expect("begin 建的")
+            .create_view(&Default::default());
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ariadne scene"),
+            layout: &self.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&from),
+            }],
+        });
+        let to = out.create_view(&Default::default());
+        let mut p = pass(enc, &to);
+        p.set_pipeline(&self.pipe);
+        p.set_bind_group(0, &bind, &[]);
+        p.draw(0..3, 0..1);
+        drop(p);
+        out
+    }
+}
+
+fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, to: &wgpu::TextureView) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("ariadne scene"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: to,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_people_read() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(999), "999");
+        assert_eq!(grouped(1_234_567), "1,234,567");
+    }
+
+    /// 点越多画得越小，但总看得见。
+    #[test]
+    fn few_points_are_drawn_larger() {
+        let at = |n| dot((1600, 1000), 1.0, n);
+        assert_eq!(at(10), 7.0);
+        assert!(at(20_000) > at(200_000));
+        assert_eq!(at(50_000_000), 1.5);
+    }
+}
