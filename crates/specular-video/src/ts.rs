@@ -15,9 +15,17 @@
 //! - Keyframes: the random access indicator, an IDR picture, a recovery point SEI or an
 //!   intra-only first slice. The recording date and camera make of AVCHD camcorders come from
 //!   the `MDPM` user data in the first picture's SEI.
+//! - Subtitles: Blu-ray pictures (PGS), DVB pictures, teletext pages and Japan's captions
+//!   (ARIB), as [`subtitles`] lists them.
 //!
 //! Times are in 90 kHz ticks from the first picture or sound (whichever is earlier).
 
+use std::collections::BTreeSet;
+use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+use crate::extras::{Packet, SubStream, TrackInfo};
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
     VideoTrack,
@@ -58,7 +66,7 @@ pub struct TsLayout {
 }
 
 /// A transport packet's payload (`None` when it has none or is not the PID's).
-struct Packet<'a> {
+struct TsPacket<'a> {
     pid: u16,
     start: bool,
     payload: &'a [u8],
@@ -68,7 +76,7 @@ struct Packet<'a> {
     pcr: Option<i64>,
 }
 
-fn packet(p: &[u8]) -> Option<Packet<'_>> {
+fn packet(p: &[u8]) -> Option<TsPacket<'_>> {
     if p.len() < 188 || p[0] != SYNC {
         return None;
     }
@@ -100,7 +108,7 @@ fn packet(p: &[u8]) -> Option<Packet<'_>> {
     } else {
         &[][..]
     };
-    Some(Packet {
+    Some(TsPacket {
         pid,
         start,
         payload,
@@ -533,6 +541,14 @@ impl Clock {
     }
 }
 
+impl Clock {
+    /// The running time of a 33-bit time stamp read now.
+    fn at(&self, raw: i64) -> i64 {
+        let near = self.last_pcr.unwrap_or(raw);
+        unwrap(raw, near - self.shift) + self.shift
+    }
+}
+
 /// The 33-bit `raw` time nearest to `near` (unwrapped).
 fn unwrap(raw: i64, near: i64) -> i64 {
     let mut d = (raw - near).rem_euclid(WRAP);
@@ -540,6 +556,236 @@ fn unwrap(raw: i64, near: i64) -> i64 {
         d -= WRAP;
     }
     near + d
+}
+
+/// Packets a scanning thread takes at a time (4 MB), in file order, so that a slow disk still
+/// reads forward.
+const BLOCK: usize = (4 << 20) / 188;
+
+/// What one pass over a stream finds: the PES packets of every stream its map lists. There is
+/// no index in a transport stream, so opening one reads all of it; the picture, the sound and
+/// the subtitles share this pass.
+struct Scan {
+    streams: Vec<Stream>,
+    /// The program's map, for what [`Stream`] leaves out.
+    map: Vec<u8>,
+    /// By stream, in the map's order.
+    pes: Vec<Vec<Pes>>,
+}
+
+/// Something the clock or a stream's list has to know about, in file order.
+enum Event {
+    Pcr(i64, bool),
+    /// A PES packet starts in stream `slot`; without a readable header (`None`) its bytes are
+    /// left out.
+    Start(u8, Option<Pes>),
+}
+
+/// The events of a run of packets.
+#[derive(Default)]
+struct Found {
+    events: Vec<Event>,
+    /// By stream: the bytes before the run's first start, which go to the packet before it.
+    lead: Vec<usize>,
+}
+
+impl Scan {
+    fn block(&self, data: &[u8], stride: usize, slots: &[u8], clock: Option<u16>) -> Found {
+        let mut found = Found {
+            events: Vec::new(),
+            lead: vec![0; self.streams.len()],
+        };
+        // By stream: where its open packet is in `events`, once one started here.
+        let mut open: Vec<Option<Option<usize>>> = vec![None; self.streams.len()];
+        for (k, p) in data.chunks(stride).enumerate() {
+            let Some(p) = packet(p) else {
+                continue;
+            };
+            if let Some(pcr) = p.pcr
+                && clock.is_none_or(|c| c == p.pid)
+            {
+                found.events.push(Event::Pcr(pcr, p.discontinuity));
+            }
+            let slot = slots[usize::from(p.pid)];
+            if slot == NO_SLOT {
+                continue;
+            }
+            let i = usize::from(slot);
+            if p.start {
+                let pes = pes_header(p.payload).map(|(h, pts, dts)| Pes {
+                    offset: k * stride,
+                    size: p.payload.len().saturating_sub(h),
+                    pts,
+                    dts,
+                    random_access: p.random_access,
+                });
+                open[i] = Some(pes.is_some().then_some(found.events.len()));
+                found.events.push(Event::Start(slot, pes));
+            } else {
+                match open[i] {
+                    None => found.lead[i] += p.payload.len(),
+                    Some(Some(at)) => {
+                        if let Event::Start(_, Some(o)) = &mut found.events[at] {
+                            o.size += p.payload.len();
+                        }
+                    }
+                    Some(None) => {}
+                }
+            }
+        }
+        found
+    }
+
+    fn new(data: &[u8], stride: usize, first: usize) -> Option<Scan> {
+        let Program {
+            streams,
+            clock: clock_pid,
+            map,
+        } = program(data, stride, first)?;
+        let mut slots = vec![NO_SLOT; 1 << 13];
+        for (i, s) in streams.iter().enumerate().take(usize::from(NO_SLOT)) {
+            slots[usize::from(s.pid)] = i as u8;
+        }
+        let mut scan = Scan {
+            pes: vec![Vec::new(); streams.len()],
+            streams,
+            map,
+        };
+        let packets = data.get(first..)?;
+        let size = BLOCK * stride;
+        let blocks = packets.len().div_ceil(size);
+        // By stream: whether its last packet still takes bytes.
+        let mut open = vec![false; scan.streams.len()];
+        let mut clock = Clock::default();
+        // Some blocks at a time, which bounds what waits to be put in order.
+        for group in 0..blocks.div_ceil(GROUP) {
+            let range = group * GROUP..((group + 1) * GROUP).min(blocks);
+            let found = in_order(range, |b| {
+                let part = &packets[b * size..((b + 1) * size).min(packets.len())];
+                specular_core::will_need(part);
+                scan.block(part, stride, &slots, clock_pid)
+            });
+            for (b, f) in found {
+                for (i, n) in f.lead.iter().enumerate() {
+                    if open[i]
+                        && let Some(o) = scan.pes[i].last_mut()
+                    {
+                        o.size += n;
+                    }
+                }
+                for e in f.events {
+                    match e {
+                        Event::Pcr(pcr, jump) => clock.pcr(pcr, jump),
+                        Event::Start(slot, pes) => {
+                            let i = usize::from(slot);
+                            open[i] = pes.is_some() && scan.pes[i].len() <= 2 * MAX_SAMPLES;
+                            if let Some(mut p) = pes.filter(|_| open[i]) {
+                                p.offset += first + b * size;
+                                p.pts = p.pts.map(|t| clock.at(t));
+                                p.dts = p.dts.map(|t| clock.at(t));
+                                scan.pes[i].push(p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Without a PCR the times were unwrapped against themselves: make them run on.
+        for list in &mut scan.pes {
+            unwrap_list(list);
+        }
+        Some(scan)
+    }
+
+    /// The pass over `data`, or the last one when it was over the same bytes: the picture,
+    /// the sound and the subtitles are opened one after another, on different threads.
+    fn of(data: &[u8], stride: usize, first: usize) -> Option<Arc<Scan>> {
+        type Cell = Arc<OnceLock<Option<Arc<Scan>>>>;
+        static LAST: Mutex<Option<(u64, Cell)>> = Mutex::new(None);
+        // Where the bytes are, and some of them: another file may be mapped to the same
+        // place later.
+        let mut h = std::hash::DefaultHasher::new();
+        (data.as_ptr() as usize, data.len()).hash(&mut h);
+        for k in 0..=16 {
+            let at = data.len().saturating_sub(4096) / 16 * k;
+            data[at..(at + 4096).min(data.len())].hash(&mut h);
+        }
+        let key = h.finish();
+        let cell = {
+            let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+            match &*last {
+                Some((k, c)) if *k == key => Arc::clone(c),
+                _ => {
+                    let c = Cell::default();
+                    *last = Some((key, Arc::clone(&c)));
+                    c
+                }
+            }
+        };
+        cell.get_or_init(|| Scan::new(data, stride, first).map(Arc::new))
+            .clone()
+    }
+
+    fn list(&self, pid: u16) -> &[Pes] {
+        let i = self.streams.iter().position(|s| s.pid == pid);
+        i.map_or(&[], |i| &self.pes[i])
+    }
+}
+
+/// [`Scan`]: the PID is none of the program's.
+const NO_SLOT: u8 = 0xFF;
+/// [`Scan`]: blocks looked at before their finds are put in order (1 GB).
+const GROUP: usize = 256;
+
+/// `f` of each of a track's `count` samples, on several threads; the results in order.
+pub(crate) fn of_samples<T: Send>(count: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    const AT_ONCE: usize = 64;
+    let chunk = |k: usize| {
+        let from = k * AT_ONCE;
+        (from..(from + AT_ONCE).min(count))
+            .map(&f)
+            .collect::<Vec<_>>()
+    };
+    let chunks = in_order(0..count.div_ceil(AT_ONCE), chunk);
+    chunks.into_iter().flat_map(|(_, c)| c).collect()
+}
+
+/// `f` of each of `range`, on several threads that take them in order; the results in order.
+pub(crate) fn in_order<T: Send>(
+    range: std::ops::Range<usize>,
+    f: impl Fn(usize) -> T + Sync,
+) -> Vec<(usize, T)> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(8)
+        .min(range.len());
+    if threads < 2 {
+        return range.map(|i| (i, f(i))).collect();
+    }
+    let next = AtomicUsize::new(range.start);
+    let mut all: Vec<(usize, T)> = std::thread::scope(|s| {
+        // Not rayon's pool: a caller in it waiting for this pass would hold it up.
+        let workers: Vec<_> = (0..threads)
+            .map(|t| {
+                specular_thread::spawn_scoped(s, format!("dec-ts-{t}"), || {
+                    let mut out = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= range.end {
+                            return out;
+                        }
+                        out.push((i, f(i)));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap_or_default())
+            .collect()
+    });
+    all.sort_by_key(|(i, _)| *i);
+    all
 }
 
 /// Parses a transport stream. With `samples`, every PES packet of the chosen video and audio
@@ -557,7 +803,7 @@ pub fn audio_tracks(data: &[u8]) -> Vec<crate::extras::TrackInfo> {
         return Vec::new();
     };
     let bdav = stride == 192;
-    let Some(streams) = program(data, stride, first) else {
+    let Some(Program { streams, .. }) = program(data, stride, first) else {
         return Vec::new();
     };
     let sound: Vec<&Stream> = streams
@@ -598,9 +844,18 @@ fn default_sound<'a>(sound: &[&'a Stream]) -> Option<&'a Stream> {
         .copied()
 }
 
-/// The first program's streams: the PAT, then the PMT (sections in one packet, as almost
-/// every muxer writes).
-fn program(data: &[u8], stride: usize, first: usize) -> Option<Vec<Stream>> {
+/// What a program's map says.
+struct Program {
+    streams: Vec<Stream>,
+    /// The PID that carries its clock.
+    clock: Option<u16>,
+    /// The section itself.
+    map: Vec<u8>,
+}
+
+/// The first program: the PAT, then the PMT (sections in one packet, as almost every muxer
+/// writes; a longer one's streams up to the packet's end).
+fn program(data: &[u8], stride: usize, first: usize) -> Option<Program> {
     let n_packets = (data.len() - first + stride - 188) / stride;
     let mut pmt_pid = None;
     for k in 0..n_packets.min(200_000) {
@@ -624,10 +879,27 @@ fn program(data: &[u8], stride: usize, first: usize) -> Option<Vec<Stream>> {
                     s.hint = private_sound(data, stride, first, s.pid);
                 }
             }
-            return Some(s);
+            let clock = u16::from(section[8] & 0x1F) << 8 | u16::from(section[9]);
+            // The clock's PID must be there: some maps name one that is not.
+            let clock = (clock != 0x1FFF && has_clock(data, stride, first, clock)).then_some(clock);
+            return Some(Program {
+                streams: s,
+                clock,
+                map: section.to_vec(),
+            });
         }
     }
     None
+}
+
+/// Whether the packets of `pid` near the start carry a program clock.
+fn has_clock(data: &[u8], stride: usize, first: usize, pid: u16) -> bool {
+    data.get(first..)
+        .unwrap_or_default()
+        .chunks(stride)
+        .take(20_000)
+        .filter_map(packet)
+        .any(|p| p.pid == pid && p.pcr.is_some())
 }
 
 /// The sound coding of a private stream (type 0x06) whose map says nothing about it, from
@@ -661,7 +933,19 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     let n_packets = (data.len() - first + stride - 188) / stride;
     let at = |k: usize| first + k * stride;
 
-    let streams = program(data, stride, first).ok_or_else(|| bad("no program map"))?;
+    // All of it, or both ends.
+    let scan = if samples {
+        Scan::of(data, stride, first)
+    } else {
+        None
+    };
+    let (streams, clock_pid) = match &scan {
+        Some(s) => (s.streams.clone(), None),
+        None => {
+            let p = program(data, stride, first).ok_or_else(|| bad("no program map"))?;
+            (p.streams, p.clock)
+        }
+    };
     let vs = streams
         .iter()
         .filter(|s| video_codec(s).is_some())
@@ -725,8 +1009,8 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     // The PES packets of the two streams (all of them, or those at both ends of the file).
     let vpid = vs.map(|s| s.pid);
     let apid = au.map(|s| s.pid);
-    let ranges: Vec<std::ops::Range<usize>> = if samples {
-        std::iter::once(0..n_packets).collect()
+    let ranges: Vec<std::ops::Range<usize>> = if scan.is_some() {
+        Vec::new()
     } else {
         let edge = (4usize << 20) / stride;
         if n_packets <= 2 * edge {
@@ -746,7 +1030,9 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
             let Some(p) = packet(&data[at(k)..]) else {
                 continue;
             };
-            if let Some(pcr) = p.pcr {
+            if let Some(pcr) = p.pcr
+                && clock_pid.is_none_or(|c| c == p.pid)
+            {
                 clock.pcr(pcr, p.discontinuity);
             }
             let which = if Some(p.pid) == vpid {
@@ -764,22 +1050,15 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
                 let Some((h, pts, dts)) = pes_header(p.payload) else {
                     continue;
                 };
-                let shift = |t: i64| {
-                    let near = clock.last_pcr.unwrap_or(t);
-                    unwrap(t, near - clock.shift) + clock.shift
-                };
                 *open = Some(Pes {
                     offset: at(k),
                     size: p.payload.len().saturating_sub(h),
-                    pts: pts.map(shift),
-                    dts: dts.map(shift),
+                    pts: pts.map(|t| clock.at(t)),
+                    dts: dts.map(|t| clock.at(t)),
                     random_access: p.random_access,
                 });
             } else if let Some(o) = open.as_mut() {
                 o.size += p.payload.len();
-            }
-            if vpes.len() + apes.len() > 2 * MAX_SAMPLES {
-                return Err(Error::Unsupported("too many pictures".into()));
             }
         }
         // A PES packet cut by the end of a range: the last one is kept only at the end of the
@@ -787,9 +1066,20 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         vpes.extend(open_v);
         apes.extend(open_a);
     }
-    // Without a PCR the times were unwrapped against themselves: make them run on.
-    unwrap_list(&mut vpes);
-    unwrap_list(&mut apes);
+    match &scan {
+        Some(s) => {
+            vpes = vpid.map_or_else(Vec::new, |p| s.list(p).to_vec());
+            apes = apid.map_or_else(Vec::new, |p| s.list(p).to_vec());
+        }
+        None => {
+            // Without a PCR the times were unwrapped against themselves: make them run on.
+            unwrap_list(&mut vpes);
+            unwrap_list(&mut apes);
+        }
+    }
+    if vpes.len() + apes.len() > 2 * MAX_SAMPLES {
+        return Err(Error::Unsupported("too many pictures".into()));
+    }
 
     // The origin: the earliest presentation of a picture or a sound.
     let origin = vpes
@@ -825,6 +1115,294 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     movie.video = video;
     movie.audio = audio;
     Ok(movie)
+}
+
+/// The first program's subtitles: Blu-ray PGS, DVB pictures, teletext pages and Japanese
+/// captions, their packets
+/// timed like the pictures ([`parse_with`]'s clock starts at the first picture or sound).
+pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    let Some((stride, first)) = framing(data) else {
+        return Vec::new();
+    };
+    let Some(scan) = Scan::of(data, stride, first) else {
+        return Vec::new();
+    };
+    let bdav = stride == 192;
+    let sound: Vec<&Stream> = scan
+        .streams
+        .iter()
+        .filter(|s| audio_codec(s, bdav).is_some())
+        .collect();
+    let video = scan
+        .streams
+        .iter()
+        .filter(|s| video_codec(s).is_some())
+        .min_by_key(|s| !matches!(video_codec(s), Some(Codec::H264 | Codec::Hevc)));
+    let origin = [video, default_sound(&sound)]
+        .into_iter()
+        .flatten()
+        .flat_map(|s| scan.list(s.pid))
+        .filter_map(|p| p.pts)
+        .min()
+        .unwrap_or(0);
+    let mut out = Vec::new();
+    for (pid, kind, d) in entries(&scan.map).unwrap_or_default() {
+        let list = scan.list(pid);
+        let mut kinds = texts(kind, d);
+        let teletext = kind == 0x06 && descriptors(d).any(|(t, _)| matches!(t, 0x56 | 0x46));
+        if kinds.is_empty() && !teletext || list.is_empty() {
+            continue;
+        }
+        let layout = TsLayout {
+            stride: stride as u16,
+            pid,
+            kind: EsKind::Raw,
+        };
+        let mut packets = Vec::with_capacity(list.len());
+        let mut last = 0;
+        for p in list {
+            let Some(bytes) = layout.gather(data, p.offset, p.size) else {
+                continue;
+            };
+            // A packet without a time belongs to the one before.
+            last = p.pts.unwrap_or(last);
+            packets.push(Packet {
+                start_us: (last - origin) * 100 / 9,
+                dur_us: None,
+                data: bytes,
+            });
+        }
+        // Japanese captions say in the stream which languages they come in.
+        if let [t] = &kinds[..]
+            && t.codec == "S_ARIBSUB"
+        {
+            let said = packets.iter().find_map(|p| arib_languages(&p.data));
+            let (codec, private) = (t.codec, t.private.clone());
+            let each = said.unwrap_or_else(|| vec!["jpn".into()]);
+            kinds = (0..)
+                .zip(each)
+                .map(|(i, lang)| Text {
+                    codec,
+                    lang: Some(lang),
+                    hearing_impaired: false,
+                    private: [&private[..], &[i]].concat(),
+                })
+                .collect();
+        }
+        // Teletext whose map does not say which pages are subtitles: those that say so.
+        if kinds.is_empty() {
+            let lang = descriptors(d)
+                .find(|(t, _)| matches!(t, 0x56 | 0x46))
+                .and_then(|(_, b)| language(b));
+            let pages = teletext_pages(packets.iter().map(|p| &*p.data));
+            kinds.extend(pages.into_iter().map(|p| {
+                let mut private = p.to_vec();
+                private.extend(lang.iter().flat_map(|l| l.bytes()));
+                Text {
+                    codec: "TELETEXT",
+                    lang: lang.clone(),
+                    hearing_impaired: false,
+                    private,
+                }
+            }));
+        }
+        // Several languages or pages in one stream: a number after the PID tells them apart.
+        let mut add = |t: Text| {
+            let nth = out
+                .iter()
+                .filter(|s: &&SubStream| s.info.id & 0x1FFF == u64::from(pid));
+            let id = u64::from(pid) | (nth.count() as u64) << 13;
+            out.push(SubStream {
+                info: TrackInfo {
+                    id,
+                    codec: t.codec.into(),
+                    lang: t.lang.filter(|c| c != "und"),
+                    hearing_impaired: t.hearing_impaired,
+                    ..TrackInfo::default()
+                },
+                private: t.private,
+                packets: packets.clone(),
+            });
+        };
+        kinds.into_iter().for_each(&mut add);
+    }
+    out
+}
+
+/// One choice of subtitles in a stream.
+struct Text {
+    codec: &'static str,
+    lang: Option<String>,
+    hearing_impaired: bool,
+    private: Vec<u8>,
+}
+
+/// The teletext pages (magazine and page) sent as subtitles: control bit C6 in their headers.
+fn teletext_pages<'a>(packets: impl Iterator<Item = &'a [u8]>) -> BTreeSet<[u8; 2]> {
+    // Hamming 8/4, its bits in the order they are stored: one wrong bit is put right.
+    const CODES: [u8; 16] = [
+        0xA8, 0x40, 0x92, 0x7A, 0x26, 0xCE, 0x1C, 0xF4, 0x0B, 0xE3, 0x31, 0xD9, 0x85, 0x6D, 0xBF,
+        0x57,
+    ];
+    let nibble = |b: u8| {
+        let near = |c: &u8| (c ^ b).count_ones() <= 1;
+        CODES.iter().position(near).map(|v| v as u8)
+    };
+    let mut found = BTreeSet::new();
+    for data in packets {
+        let mut d = match data {
+            [0x10..=0x1F, rest @ ..] => rest,
+            d => d,
+        };
+        while let [id, len, rest @ ..] = d {
+            let unit = &rest[..usize::from(*len).min(rest.len())];
+            d = &rest[unit.len()..];
+            if !matches!(id, 0x02 | 0x03) || unit.len() < 44 {
+                continue;
+            }
+            let n: [Option<u8>; 8] = std::array::from_fn(|i| nibble(unit[2 + i]));
+            if let [
+                Some(a),
+                Some(0),
+                Some(units @ 0..=9),
+                Some(tens @ 0..=9),
+                _,
+                _,
+                _,
+                Some(c),
+            ] = n
+                && a & 8 == 0
+                && c & 8 != 0
+            {
+                found.insert([if a == 0 { 8 } else { a }, tens << 4 | units]);
+            }
+        }
+    }
+    found
+}
+
+/// The languages a management group of Japanese captions lists (ARIB STD-B24).
+fn arib_languages(d: &[u8]) -> Option<Vec<String>> {
+    let [0x80 | 0x81, 0xFF, n, ..] = d else {
+        return None;
+    };
+    let g = d.get(3 + usize::from(n & 0x0F)..)?;
+    if g.first()? >> 2 & 0x1F != 0 {
+        return None;
+    }
+    let mut p = 6 + if g.get(5)? >> 6 == 2 { 5 } else { 0 };
+    let n = *g.get(p)?;
+    p += 1;
+    let mut out = Vec::new();
+    for _ in 0..n.min(8) {
+        let mode = g.get(p)? & 0x0F;
+        p += if matches!(mode, 0x0C..=0x0E) { 2 } else { 1 };
+        out.push(String::from_utf8_lossy(&g.get(p..p + 3)?.to_ascii_lowercase()).into_owned());
+        p += 4;
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The program map's streams: PID, stream type, descriptors.
+fn entries(section: &[u8]) -> Option<Vec<(u16, u8, &[u8])>> {
+    let len = (usize::from(section.get(1)? & 0x0F) << 8 | usize::from(*section.get(2)?)) + 3;
+    let end = len.min(section.len()).checked_sub(4)?;
+    let mut p = 12 + (usize::from(section.get(10)? & 0x0F) << 8 | usize::from(*section.get(11)?));
+    let mut out = Vec::new();
+    while p + 5 <= end {
+        let pid = u16::from(section[p + 1] & 0x1F) << 8 | u16::from(section[p + 2]);
+        let n = usize::from(section[p + 3] & 0x0F) << 8 | usize::from(section[p + 4]);
+        let d = section.get(p + 5..(p + 5 + n).min(end)).unwrap_or_default();
+        out.push((pid, section[p], d));
+        p += 5 + n;
+    }
+    Some(out)
+}
+
+/// The descriptors in a loop: tag and body.
+fn descriptors(mut d: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
+    std::iter::from_fn(move || {
+        let [tag, len, rest @ ..] = d else {
+            return None;
+        };
+        let body = &rest[..usize::from(*len).min(rest.len())];
+        d = &rest[body.len()..];
+        Some((*tag, body))
+    })
+}
+
+/// The three letters of a language at the start of a descriptor's entry.
+fn language(b: &[u8]) -> Option<String> {
+    let c = b.get(..3)?.to_ascii_lowercase();
+    let word = c.iter().all(u8::is_ascii_alphabetic);
+    word.then(|| String::from_utf8_lossy(&c).into_owned())
+}
+
+/// The subtitles a stream of type `kind` with descriptors `d` carries.
+fn texts(kind: u8, d: &[u8]) -> Vec<Text> {
+    let own = descriptors(d)
+        .find(|(t, _)| *t == 0x0A)
+        .and_then(|(_, b)| language(b));
+    let mut out = Vec::new();
+    // Blu-ray presentation graphics.
+    if kind == 0x90 {
+        out.push(Text {
+            codec: "S_HDMV/PGS",
+            lang: own,
+            hearing_impaired: false,
+            private: Vec::new(),
+        });
+        return out;
+    }
+    if kind != 0x06 {
+        return out;
+    }
+    // Japanese captions (and superimposed notices), by component tag and data component.
+    let part = descriptors(d).find(|(t, b)| *t == 0x52 && !b.is_empty());
+    let data = descriptors(d).find(|(t, b)| *t == 0xFD && b.len() >= 2);
+    if let Some((_, b)) = data
+        && matches!(b[..2], [0x00, 0x08 | 0x12])
+    {
+        out.push(Text {
+            codec: "S_ARIBSUB",
+            lang: None,
+            hearing_impaired: false,
+            private: vec![part.map_or(0x30, |(_, b)| b[0]), b[0], b[1]],
+        });
+        return out;
+    }
+    for (tag, b) in descriptors(d) {
+        match tag {
+            // Subtitling: language, kind, composition and ancillary page.
+            0x59 => out.extend(b.chunks_exact(8).map(|e| Text {
+                codec: "S_DVBSUB",
+                lang: language(e),
+                hearing_impaired: (0x20..=0x25).contains(&e[3]),
+                private: e[4..8].to_vec(),
+            })),
+            // Teletext, and teletext in the blanking lines: language, kind and magazine, page.
+            0x56 | 0x46 => out.extend(
+                b.chunks_exact(5)
+                    .filter(|e| matches!(e[3] >> 3, 2 | 5))
+                    .map(|e| {
+                        let magazine = match e[3] & 7 {
+                            0 => 8,
+                            m => m,
+                        };
+                        let mut private = vec![magazine, e[4]];
+                        private.extend(e[..3].to_ascii_lowercase());
+                        Text {
+                            codec: "TELETEXT",
+                            lang: language(e),
+                            hearing_impaired: e[3] >> 3 == 5,
+                            private,
+                        }
+                    }),
+            ),
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Times of PES packets without a PCR to unwrap them against: each against the one before.
@@ -1836,6 +2414,77 @@ mod tests {
         // Stream type 3 says MPEG audio; the layer comes from frames (these hold none).
         assert_eq!(a.codec.name(), "MPEG audio");
         assert_eq!(m.duration_us, Some(10 * 3003 * 1_000_000 / 90_000));
+    }
+
+    #[test]
+    fn subtitles_of_broadcasts() {
+        // Two DVB languages in one stream; teletext whose map names one page, and whose map
+        // names none; Japanese captions in two languages; and Blu-ray pictures.
+        let mut map = vec![0xE1, 0x00, 0xF0, 0x00, 0x1B, 0xE1, 0x00, 0xF0, 0x00];
+        let mut add = |kind: u8, pid: u8, d: &[u8]| {
+            map.extend([kind, 0xE1, pid, 0xF0, d.len() as u8]);
+            map.extend(d);
+        };
+        add(
+            0x06,
+            0x10,
+            b"\x59\x10ger\x10\0\x01\0\x02GER\x20\0\x03\0\x02",
+        );
+        add(0x06, 0x11, b"\x56\x0Afra\x09\x00fra\x10\x88");
+        add(0x06, 0x12, b"\x56\x05swe\x09\x00");
+        add(0x06, 0x13, b"\x52\x01\x30\xFD\x03\x00\x08\x3D");
+        add(0x90, 0x14, b"\x0A\x04eng\0");
+        let mut data = ts_packet(0, true, 0, &section(0, &[0, 1, 0xE0, 0x20]), None);
+        data.extend(ts_packet(0x20, true, 0, &section(2, &map), None));
+        data.extend(&stream(4, 9000)[188 * 2..]);
+        // A header of page 199, a subtitle; and of 100, which is not.
+        let mut lines = vec![0x10];
+        for (page, c6) in [([0xE3, 0xE3], 0x0B), ([0xA8, 0xA8], 0xA8)] {
+            lines.extend([0x03, 44, 0xE7, 0xE4, 0x40, 0xA8]);
+            lines.extend(page);
+            lines.extend([0xA8, 0xA8, 0xA8, c6]);
+            lines.resize(lines.len() + 34, 0x04);
+        }
+        let said = b"\x80\xFF\xF0\0\0\0\0\x12\x3F\x02\x1Ajpn\x80\x3Aeng\x80\0\0\0\0\0";
+        let sent: [(u16, &[u8]); 5] = [
+            (0x110, b"\x20\0\x0F"),
+            (0x111, b"\x10"),
+            (0x112, &lines),
+            (0x113, said),
+            (0x114, b"\x80\0\0"),
+        ];
+        for (pid, body) in sent {
+            let mut pes = vec![0, 0, 1, 0xBD, 0, 0, 0x80, 0x80, 5];
+            pes.extend(pts_bytes(2, 9000 + 90_000));
+            pes.extend(body);
+            data.extend(ts_packet(pid, true, 0, &pes, None));
+        }
+        let found = subtitles(&data);
+        let list: Vec<_> = found
+            .iter()
+            .map(|s| {
+                let i = &s.info;
+                let lang = i.lang.as_deref().unwrap_or_default();
+                (i.id, &*i.codec, lang, i.hearing_impaired, &s.private[..])
+            })
+            .collect();
+        assert_eq!(
+            list,
+            [
+                (0x110, "S_DVBSUB", "ger", false, &[0, 1, 0, 2][..]),
+                (0x2110, "S_DVBSUB", "ger", true, &[0, 3, 0, 2]),
+                (0x111, "TELETEXT", "fra", false, b"\x08\x88fra"),
+                (0x112, "TELETEXT", "swe", false, b"\x01\x99swe"),
+                (0x113, "S_ARIBSUB", "jpn", false, &[0x30, 0, 8, 0]),
+                (0x2113, "S_ARIBSUB", "eng", false, &[0x30, 0, 8, 1]),
+                (0x114, "S_HDMV/PGS", "eng", false, &[]),
+            ]
+        );
+        for (s, body) in [(0, 0), (2, 1), (3, 2), (4, 3), (6, 4)] {
+            let p = &found[s].packets;
+            assert_eq!((p.len(), p[0].start_us), (1, 1_000_000));
+            assert_eq!(p[0].data, sent[body].1);
+        }
     }
 
     #[test]

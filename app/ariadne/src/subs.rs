@@ -434,6 +434,15 @@ impl Subs {
                         let script = Script::packets(&head, lines);
                         return (key, Ok(Words::Drawn(draw(script, &path))));
                     }
+                    // 日本电视的字幕：每个字都有自己的位置，照着画。
+                    if s.info.codec == specular_subs::ARIB {
+                        let packets = s.packets.iter().map(|p| (p.start_us, p.data.as_slice()));
+                        let a = specular_subs::arib::script(&s.private, packets, "BIZ UDGothic");
+                        let lines = a.events.iter();
+                        let lines = lines.map(|(a, b, t)| (a / 1000, b / 1000, &**t));
+                        let script = Script::packets(&a.header, lines);
+                        return (key, Ok(Words::Drawn(draw(script, &path))));
+                    }
                     let packets = s
                         .packets
                         .iter()

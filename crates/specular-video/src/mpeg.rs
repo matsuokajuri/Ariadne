@@ -145,11 +145,13 @@ pub fn field_scan(data: &[u8], track: &VideoTrack) -> Vec<SampleFields> {
     let mut open: Option<m2::Structure> = None;
     let mut out = Vec::with_capacity(track.samples.len());
     let mut any_split = false;
-    for s in &track.samples {
-        let head = track
-            .sample_data(data, s)
+    let heads = crate::ts::of_samples(track.samples.len(), |i| {
+        track
+            .sample_data(data, &track.samples[i])
             .map(|b| m2::scan(&b[..b.len().min(1 << 16)]).pictures)
-            .unwrap_or_default();
+            .unwrap_or_default()
+    });
+    for head in heads {
         let mut f = SampleFields {
             starts_frame: false,
             completes_open: false,

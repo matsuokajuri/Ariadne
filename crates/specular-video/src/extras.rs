@@ -196,6 +196,7 @@ pub fn read(data: &[u8]) -> Extras {
     } else if crate::ts::is_stream(data) {
         let x = Extras {
             audio: crate::ts::audio_tracks(data),
+            subtitles: crate::ts::subtitles(data),
             ..Extras::default()
         };
         (x, None)

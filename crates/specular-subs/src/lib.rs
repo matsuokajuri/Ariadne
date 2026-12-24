@@ -7,6 +7,8 @@
 //!   WebVTT (`wvtt`).
 //! - Pictures: Blu-ray PGS (`.sup`, `S_HDMV/PGS`) and DVD VobSub (`.idx` + `.sub`,
 //!   `S_VOBSUB`).
+//! - Broadcasts: DVB picture subtitles ([`dvb`]), teletext pages ([`teletext`]) and
+//!   Japan's captions ([`arib`]).
 //! - Closed captions carried in the video: CEA-608 ([`cea608`]) and CEA-708 ([`cea708`]).
 //!
 //! Every decoder turns its input into [`Cue`]s on one timeline (microseconds from the movie's
@@ -21,10 +23,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod arib;
 pub mod ass;
 pub mod cea608;
 pub mod cea708;
 pub mod charset;
+pub mod dvb;
 pub mod lrc;
 pub mod markup;
 pub mod microdvd;
@@ -32,6 +36,7 @@ pub mod mp4text;
 pub mod pgs;
 pub mod scc;
 pub mod srt;
+pub mod teletext;
 pub mod ttml;
 pub mod vobsub;
 pub mod vtt;
@@ -431,6 +436,24 @@ pub fn decode_stream<'a>(
             }
             Ok(Track::new(cues))
         }
+        "S_DVBSUB" => {
+            let mut dec = dvb::Decoder::new(private);
+            for &(start, dur, data) in &packets {
+                dec.packet(data, start, dur);
+            }
+            Ok(dec.finish(None))
+        }
+        ARIB => Ok(arib::track(
+            private,
+            packets.iter().map(|&(start, _, data)| (start, data)),
+        )),
+        TELETEXT => {
+            let mut dec = teletext::Decoder::new(private);
+            for &(start, _, data) in &packets {
+                dec.packet(data, start);
+            }
+            dec.finish(None)
+        }
         // Closed captions: `cc_data` triplets a frame; the codec data names the channel
         // (1..=4 CC1..CC4, 5..=8 T1..T4) or the service.
         CEA_608 => Ok(cea608::decode(
@@ -445,6 +468,10 @@ pub fn decode_stream<'a>(
     }
 }
 
+/// The codec name of Japanese broadcast captions (Matroska's; see [`arib::script`]).
+pub const ARIB: &str = "S_ARIBSUB";
+/// The codec name of a teletext subtitle page (see [`teletext::Decoder::new`] for its data).
+pub const TELETEXT: &str = "TELETEXT";
 /// The codec name of a CEA-608 caption stream (see [`decode_stream`]).
 pub const CEA_608: &str = "CEA-608";
 /// The codec name of a CEA-708 caption stream.
@@ -639,7 +666,7 @@ mod tests {
         };
         assert_eq!(&b.rgba[..4], &[255, 0, 0, 255]);
         assert!(matches!(
-            decode_stream("S_DVBSUB", &[], []),
+            decode_stream("S_HDMV/TEXTST", &[], []),
             Err(Error::Unsupported(_))
         ));
     }

@@ -557,19 +557,50 @@ const ALL_FRAMES: SampleFields = SampleFields {
 /// How an H.264 track's samples make up frames (empty when the headers can't be read: then
 /// every sample is taken for a frame).
 fn field_scan(data: &[u8], track: &VideoTrack) -> Vec<SampleFields> {
-    let Ok(mut scan) = FieldScan::with_avcc(&track.config) else {
+    let (Ok(mut scan), Ok((ls, _))) = (
+        FieldScan::with_avcc(&track.config),
+        specular_h264::parse_avcc(&track.config),
+    ) else {
         return Vec::new();
     };
-    track
-        .samples
-        .iter()
-        .map(|s| {
-            track
-                .sample_data(data, s)
-                .and_then(|b| scan.sample(&b).ok())
-                .unwrap_or(ALL_FRAMES)
-        })
+    // Finding the slices means reading the whole movie: on several threads.
+    let heads = crate::ts::of_samples(track.samples.len(), |i| {
+        let sample = track.sample_data(data, &track.samples[i])?;
+        Some(slice_heads(&sample, ls))
+    });
+    let mut fields = |head: Vec<u8>| scan.sample(&head).ok();
+    heads
+        .into_iter()
+        .map(|h| h.and_then(&mut fields).unwrap_or(ALL_FRAMES))
         .collect()
+}
+
+/// An H.264 sample (length-prefixed NAL units) cut down to what [`FieldScan::sample`] looks
+/// at: the parameter sets, and the start of each slice.
+fn slice_heads(sample: &[u8], ls: usize) -> Vec<u8> {
+    const HEAD: usize = 255;
+    let mut out = Vec::new();
+    let mut p = 0;
+    while p + ls <= sample.len() {
+        let n = sample[p..p + ls]
+            .iter()
+            .fold(0usize, |a, &b| a << 8 | b as usize);
+        p += ls;
+        let Some(nal) = sample.get(p..p + n) else {
+            // Past the end: the scan is to see that too.
+            out.extend_from_slice(&sample[p - ls..p]);
+            break;
+        };
+        p += n;
+        let keep = match nal.first().map(|h| h & 31) {
+            Some(7 | 8) => n,
+            Some(1 | 2 | 5) => n.min(HEAD),
+            _ => continue,
+        };
+        out.extend_from_slice(&(keep as u64).to_be_bytes()[8 - ls..]);
+        out.extend_from_slice(&nal[..keep]);
+    }
+    out
 }
 
 /// The software HEVC decoder and what it needs to hand pictures back with their times.

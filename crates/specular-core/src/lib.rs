@@ -42,6 +42,8 @@ pub use source::{
     is_odb_folder, is_relight_folder, is_relight_head, is_sentinel2_folder, is_tiles3d_folder,
     is_zarr_folder, open_regular,
 };
+/// Asks for part of a mapped file ahead of reading it.
+pub use specular_platform::will_need;
 pub use yuv::{YuvEncoding, YuvMatrix};
 
 use std::time::Instant;

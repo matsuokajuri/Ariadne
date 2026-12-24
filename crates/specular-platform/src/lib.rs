@@ -259,6 +259,31 @@ pub fn advise_will_read(file: &File, offset: u64, len: u64) {
     let _ = (file, offset, len);
 }
 
+/// Asks the OS to bring `bytes` (part of a mapped file) into memory with large reads now, before
+/// they are read one page fault at a time (Windows `PrefetchVirtualMemory`; nothing elsewhere).
+pub fn will_need(bytes: &[u8]) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Memory::{PrefetchVirtualMemory, WIN32_MEMORY_RANGE_ENTRY};
+        use windows::Win32::System::Threading::GetCurrentProcess;
+        let range = WIN32_MEMORY_RANGE_ENTRY {
+            VirtualAddress: bytes.as_ptr().cast_mut().cast(),
+            NumberOfBytes: bytes.len(),
+        };
+        // SAFETY: returns the process's pseudo-handle, which needs no closing.
+        #[allow(unsafe_code)]
+        let process = unsafe { GetCurrentProcess() };
+        // SAFETY: the range is that of a live slice; the call only reads it into memory and
+        // leaves its contents alone.
+        #[allow(unsafe_code)]
+        let r = unsafe { PrefetchVirtualMemory(process, &[range], 0) };
+        // Only advice: page faults read what it did not.
+        let _ = r;
+    }
+    #[cfg(not(windows))]
+    let _ = bytes;
+}
+
 /// Bypasses the page cache for reads through this descriptor (macOS `F_NOCACHE`). For one-shot
 /// streaming reads of huge files (thumbnailing a folder of 200 MB RAWs) that would otherwise
 /// evict everything useful. Does not affect memory maps. Returns whether it took effect.
