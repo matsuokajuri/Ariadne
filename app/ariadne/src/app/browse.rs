@@ -223,6 +223,16 @@ impl App {
             label: t.into(),
             value: slint::SharedString::default(),
         };
+        // 没读全的地方说在最前面。
+        let lacks = self.item.as_ref().map(|l| l.lacks.as_slice());
+        let lacks = lacks.unwrap_or_default().iter().map(|t| {
+            let (label, value) = t.split_once('：').unwrap_or(("注意", t));
+            Fact {
+                label: label.into(),
+                value: value.into(),
+            }
+        });
+        let first = lacks.len() > 0;
         let rows = all.iter().flat_map(|f| {
             std::iter::once(title(&f.title)).chain(f.rows.iter().map(|(k, v)| Fact {
                 label: k.as_str().into(),
@@ -231,7 +241,13 @@ impl App {
         });
         self.ui()
             .global::<Side>()
-            .set_facts(ModelRc::new(VecModel::from_iter(rows)));
+            .set_facts(ModelRc::new(VecModel::from_iter(
+                first
+                    .then(|| title("没读全"))
+                    .into_iter()
+                    .chain(lacks)
+                    .chain(rows),
+            )));
     }
 
     // --- 放映 ---

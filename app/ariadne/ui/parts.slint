@@ -177,7 +177,8 @@ export component Hint inherits Rectangle {
     x: max(8px - root.anchor-x, min(P.window-width - root.anchor-x - self.width - 8px, root.want));
     y: root.below ? root.anchor-h + 8px : -self.height - 8px;
     width: row.preferred-width;
-    height: 32px;
+    // 一句话一行
+    height: max(32px, words.preferred-height + 14px);
     border-radius: 8px;
     border-width: 1px;
     border-color: P.line2;
@@ -195,8 +196,34 @@ export component Hint inherits Rectangle {
         padding-left: 10px;
         padding-right: root.keys == "" ? 10px : 6px;
         spacing: 8px;
-        Label { text: root.text; font-size: 12px; }
+        words := Label { text: root.text; font-size: 12px; }
         if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
+    }
+}
+
+// 文件名旁边的小牌子：这个文件没有读全。停上去说缺了什么，点一下打开信息。
+export component Lacks inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked();
+    property <color> ink: P.dark ? #f0b65a : #8a5200;
+    width: sign.preferred-width + 16px;
+    height: 22px;
+    border-radius: 11px;
+    background: root.ink.with-alpha(ta.pressed ? 28% : ta.has-hover || root.on ? 20% : 12%);
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: "没读全：" + root.text;
+    accessible-action-default => { root.clicked(); }
+    sign := Label { text: "没读全"; font-size: 12px; color: root.ink; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Hint {
+        text: root.text;
+        below: true;
+        hover: ta.has-hover && !root.on;
+        anchor-x: root.absolute-position.x;
+        anchor-w: root.width;
+        anchor-h: root.height;
     }
 }
 

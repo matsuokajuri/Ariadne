@@ -608,6 +608,7 @@ impl App {
         ui.set_message(message.into());
         ui.set_desk(Desk::Empty);
         ui.set_note(slint::SharedString::default());
+        ui.set_lacks(slint::SharedString::default());
         ui.set_can_play(false);
         ui.set_playing(false);
         ui.set_ways(ModelRc::default());
@@ -807,6 +808,7 @@ impl App {
         let ui = self.ui();
         ui.set_message(slint::SharedString::default());
         ui.set_note(l.note.as_str().into());
+        ui.set_lacks(l.lacks.join("\n").into());
         ui.set_time_hover(slint::SharedString::default());
         ui.set_progress(0.0);
         ui.set_playing(false);
@@ -1454,6 +1456,10 @@ impl App {
             );
         }
         s += &format!(" | {} | {}", ui.get_speed(), ui.get_note());
+        let lacks = ui.get_lacks();
+        if !lacks.is_empty() {
+            s += &format!(" | 没读全「{}」", lacks.replace('\n', "；"));
+        }
         if let Some(p) = &self.playing {
             let (t, heard) = (p.time(now), p.heard(now));
             s += &format!(

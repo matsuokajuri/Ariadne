@@ -19,6 +19,7 @@ mod metafile;
 mod names;
 pub mod office;
 mod page;
+mod partial;
 pub mod pixels;
 mod plain;
 mod postscript;
@@ -316,8 +317,7 @@ fn unshown(s: &dyn Session) -> Vec<String> {
 /// 打开了，但有些东西没画出来：告诉用户缺了什么。
 pub fn missing(s: &dyn Session) -> Vec<String> {
     if let Some(m) = s.mesh() {
-        // 上游的说明是英文的技术细节，只要自己写的。
-        let own = m.mesh.notes.iter().filter(|n| !n.is_ascii()).cloned();
+        let told = partial::of_notes(&m.mesh.notes);
         let mut lost: Vec<&str> = m
             .mesh
             .images
@@ -331,10 +331,16 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
         lost.sort_unstable();
         lost.dedup();
         let lost = some(lost).map(|l| format!("缺贴图：{l}"));
-        return own.chain(lost).collect();
+        return told.into_iter().chain(lost).collect();
     }
     let Some(d) = s.drawing() else {
-        return postscript::note(s).into_iter().chain(unshown(s)).collect();
+        let own = postscript::note(s);
+        let told = if own.is_some() {
+            Vec::new()
+        } else {
+            partial::of_coding(s)
+        };
+        return own.into_iter().chain(told).chain(unshown(s)).collect();
     };
     let mut kinds: Vec<&str> = d
         .prepared

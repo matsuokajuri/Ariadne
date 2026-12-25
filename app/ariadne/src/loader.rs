@@ -62,6 +62,8 @@ pub struct Loaded {
     pub free: bool,
     /// 标题旁的一行小字：类型、尺寸、大小。翻页时为空。
     pub note: String,
+    /// 没读全的地方：缺字体、只有预览图之类。
+    pub lacks: Vec<String>,
 }
 
 pub struct Song {
@@ -154,6 +156,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
 fn open(path: &Path, cancel: &CancelToken) -> Opened {
     let mut l = read(path, cancel)?;
     l.note = note(path, &l);
+    l.lacks = ariadne_read::missing(&*l.session);
     Ok(l)
 }
 
@@ -210,7 +213,6 @@ fn note(path: &Path, l: &Loaded) -> String {
         v.push(format!("{changes} 处修订"));
     }
     v.push(ariadne_read::size(path, &*l.session));
-    v.extend(ariadne_read::missing(&*l.session));
     v.join("  ·  ")
 }
 
@@ -376,6 +378,7 @@ impl Loaded {
             shade: None,
             free: false,
             note: String::new(),
+            lacks: Vec::new(),
         }
     }
 

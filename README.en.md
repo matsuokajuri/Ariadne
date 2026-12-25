@@ -128,7 +128,7 @@ No real films in RealVideo 8–10 or HD, which most RMVB files are, could be fou
 - Zeiss CZI, Blackmagic BRAW, RED R3D, and ECW and MrSID maps: there are no samples to test with, or the license doesn't allow it.
 - Video in EVC, AVS2 or AVS3.
 
-Ariadne says what is missing instead of passing off a partial result as the whole. Archives are not planned.
+When a file opens but not all of it could be read (only a preview, missing fonts, shapes that are not drawn), a mark next to the file name says so, and hovering over it tells what is missing. Archives are not planned.
 
 ## Keys
 

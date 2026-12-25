@@ -3,7 +3,7 @@
 // 每一类内容有自己的工具（标题栏右边）和自己的版式；换文件、打开、全屏对谁都一样，位置不变。
 
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Icons, Icon, Mark, Label, IconButton, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
+import { P, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
 import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
@@ -43,6 +43,8 @@ export component AppWindow inherits Window {
     in property <string> name;
     // 类型、尺寸、大小
     in property <string> note;
+    // 没读全的地方，一行一句
+    in property <string> lacks;
     in property <string> place;
     in property <image> picture;
     in property <bool> has-picture;
@@ -869,6 +871,7 @@ export component AppWindow inherits Window {
                 }
             }
             Label { text: root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
+            if root.lacks != "": VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
             if root.name != "" && !root.tight: Label { text: (root.has-files ? root.place + "　" : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
             Rectangle { horizontal-stretch: root.tight ? 1 : 0; }
         }
