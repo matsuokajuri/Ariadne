@@ -56,13 +56,8 @@ impl App {
     /// 同一份里换了一页（一层、一张图纸、图标的另一个尺寸）：视角、缩放、图层都留着。
     pub(super) fn turned(&mut self, mut l: Loaded) {
         if let Some(old) = self.item.take() {
-            if let (Some(new), Some(old)) = (&mut l.scene, &old.scene) {
-                new.like(old);
-            }
-            if let (Some(new), Some(old)) = (&mut l.sheet, &old.sheet) {
-                new.like(old);
-                self.stale = true;
-            }
+            self.stale |= l.sheet.is_some();
+            l.like(&old);
             l.shade = old.shade;
             l.note = old.note;
         }
@@ -148,7 +143,7 @@ impl App {
         self.fetch(n, false);
     }
 
-    fn fetch(&mut self, n: u32, again: bool) {
+    pub(super) fn fetch(&mut self, n: u32, again: bool) {
         let Some((doc, page)) = self
             .item
             .as_ref()

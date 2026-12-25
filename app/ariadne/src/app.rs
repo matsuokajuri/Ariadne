@@ -2,9 +2,10 @@
 //!
 //! 每一类内容自己的部分在下面几个模块里：`read` 文档、书、表格、字体，`look` 图片、三维、
 //! 图纸、地图、扫描，`play` 音视频，`browse` 换文件、胶片条、放映、两边的板子，
-//! `find` 选字、复制、查找、点链接。
+//! `find` 选字、复制、查找、点链接，`edit` 把文件交给编辑软件。
 
 mod browse;
+mod edit;
 mod find;
 mod look;
 mod options;
@@ -50,7 +51,7 @@ use crate::subs::{self, Now, Screen, Subs, Words as Cues};
 use crate::tracks::{self, Named};
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
-use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lock, Lyric, Side, Track, Tune};
+use crate::{AppWindow, Choice, Desk, Doc, Edit, Fact, KeyName, Lock, Lyric, Side, Track, Tune};
 
 use play::{choices, row};
 
@@ -86,6 +87,12 @@ enum Reply {
     Fonts(Vec<(String, bool)>),
     /// “打开方式”重新登记过了；没做成就是为什么。
     Enrolled(Option<String>),
+    /// 每种格式能用哪些程序编辑。
+    Editors(Vec<(String, crate::editors::Found)>),
+    /// 交给编辑软件了：叫什么，文件是不是太大，成没成。
+    Handed(String, bool, Result<(), String>),
+    /// 正看的文件，别的软件存了新的内容。
+    Changed(u64),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -264,6 +271,9 @@ pub struct App {
     /// 因为最小化才停住的，回来接着放。
     paused_away: bool,
     options: options::Options,
+    editing: edit::Editing,
+    /// 正重新读同一个文件：原来看到哪儿。
+    staying: Option<edit::Stay>,
     pub gpu: Option<Gpu>,
     tick_timer: Timer,
     toast_timer: Timer,
@@ -282,6 +292,10 @@ pub struct App {
     keep_timer: Timer,
     /// 挑的格式改了，停手以后重新登记。
     enrol_timer: Timer,
+    /// 画面出来以后，再问能用什么编辑。
+    editor_timer: Timer,
+    /// 文件改过了，等一下重新读。
+    reload_timer: Timer,
 }
 
 impl App {
@@ -373,6 +387,8 @@ impl App {
                 minimized: false,
                 paused_away: false,
                 options: options::Options::default(),
+                editing: edit::Editing::default(),
+                staying: None,
                 gpu: None,
                 tick_timer: Timer::default(),
                 toast_timer: Timer::default(),
@@ -386,6 +402,8 @@ impl App {
                 turn_timer: Timer::default(),
                 keep_timer: Timer::default(),
                 enrol_timer: Timer::default(),
+                editor_timer: Timer::default(),
+                reload_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
@@ -583,6 +601,8 @@ impl App {
         self.again = None;
         self.chapter = None;
         self.first = None;
+        self.staying = None;
+        self.reload_timer.stop();
         self.visit += 1;
         self.visiting.cancel();
         self.visiting = CancelToken::new();
@@ -593,7 +613,9 @@ impl App {
         self.drop_lock();
         let ui = self.ui();
         self.fit_book(&ui);
-        self.start(Job::Open(path.clone()));
+        self.watch_file();
+        self.start(self.job(path.clone()));
+        self.seek_editors();
         ui.set_name(files::name(&path).into());
         if !ui.get_message().is_empty() {
             // 上一个没打开的原因不留给这一个；全空的话会闪一下欢迎页。
@@ -740,6 +762,11 @@ impl App {
                 Reply::Opened(_, Err(e)) => {
                     self.loading = false;
                     self.slow_timer.stop();
+                    if let Some(s) = self.staying.take()
+                        && self.reload_failed(s, &e.why)
+                    {
+                        continue;
+                    }
                     if e.locked && !self.auto {
                         self.ask_password();
                     } else if !(self.auto && self.next_track(true)) {
@@ -773,6 +800,10 @@ impl App {
                 Reply::Devices(v) => self.options.heard(v),
                 Reply::Fonts(v) => self.options.lettered(v),
                 Reply::Enrolled(bad) => self.enrolled(bad),
+                Reply::Editors(v) => self.editors_found(v),
+                Reply::Handed(name, big, r) => self.handed(&name, big, r),
+                Reply::Changed(v) if v != self.visit => {}
+                Reply::Changed(_) => self.file_changed(),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
                 | Reply::Trial(v, _)
@@ -817,7 +848,7 @@ impl App {
         }
         ariadne_read::remember(password);
         lock.set_busy(true);
-        self.start(Job::Open(path));
+        self.start(self.job(path));
     }
 
     /// 不用再输了：打开了，或者去了别的文件。
@@ -832,7 +863,7 @@ impl App {
         }
     }
 
-    fn opened(&mut self, l: Loaded) {
+    fn opened(&mut self, mut l: Loaded) {
         self.loading = false;
         self.slow_timer.stop();
         self.drop_lock();
@@ -841,6 +872,7 @@ impl App {
         }
         self.join_series(&l);
         let again = self.again.take();
+        let stay = self.staying.take();
         let desk = l.desk;
         let ui = self.ui();
         ui.set_message(slint::SharedString::default());
@@ -850,14 +882,18 @@ impl App {
         ui.set_progress(0.0);
         ui.set_playing(false);
         let (old, same) = (self.reader.take(), again.is_some());
-        self.grid = None;
+        let table = self.grid.take();
         self.drop_detail();
         self.stop_moving();
         self.shade = None;
         self.stale = false;
         self.turns = 0;
-        let was = self.item.as_ref().filter(|i| i.desk == Desk::Picture);
+        let was = self.item.as_ref().filter(|i| i.desk == desk);
+        if let Some(old) = was.filter(|_| stay.is_some()) {
+            l.like(old);
+        }
         self.view = match was {
+            Some(old) if stay.is_some() => self.view.carried(old.size, l.size),
             Some(old) if desk == Desk::Picture && settings::now().photo_keep => {
                 self.view.carried(old.size, l.size)
             }
@@ -874,6 +910,7 @@ impl App {
         ui.set_parts(ModelRc::default());
         ui.set_backdrop(l.alpha);
         ui.set_can_play(false);
+        self.stale = stay.is_some() && l.sheet.is_some();
         // 照片、模型的旧画面留到新的画出来；别的类别有自己的地方。
         if desk != Desk::Picture {
             ui.set_has_picture(false);
@@ -894,9 +931,12 @@ impl App {
         } else if desk == Desk::Table {
             self.open_table();
         } else if desk::plays(desk) {
-            self.open_player();
+            self.open_player(stay.as_ref());
         } else {
             self.open_picture();
+        }
+        if let Some(s) = &stay {
+            self.settle_in(s, table);
         }
         self.fresh_words(old, same);
         self.show_list(matches!(desk, Desk::Music | Desk::Midi));
@@ -1112,6 +1152,7 @@ impl App {
             Act::ZoomIn => self.zoom_by(settings::now().zoom(), None),
             Act::ZoomOut => self.zoom_by(1.0 / settings::now().zoom(), None),
             Act::OpenDialog => self.ask_file(),
+            Act::Edit => self.edit(),
             Act::Settings => self.toggle_options(),
             Act::Copy => self.copy(),
             Act::All => self.choose_all(),
@@ -1147,6 +1188,7 @@ impl App {
             "mute" => self.act(Act::Mute),
             "full" => self.act(Act::Fullscreen),
             "open" => self.act(Act::OpenDialog),
+            "edit" => self.act(Act::Edit),
             "show" => self.toggle_show(),
             "show-back" => self.step_show(false),
             "show-next" => self.step_show(true),
@@ -1375,7 +1417,7 @@ impl App {
         self.ask(d, App::add_sub);
     }
 
-    fn ask(&self, mut dialog: rfd::AsyncFileDialog, then: fn(&mut App, &Path)) {
+    fn ask(&self, mut dialog: rfd::AsyncFileDialog, then: impl Fn(&mut App, &Path) + 'static) {
         let me = self.me.clone();
         self.ui().window().with_winit_window(|w| {
             dialog = std::mem::take(&mut dialog).set_parent(w);
@@ -1428,6 +1470,11 @@ impl App {
         );
         if let Some(m) = shine::state() {
             s += &format!(" | {m}");
+        }
+        let e = ui.global::<Edit>();
+        if self.path().is_some() {
+            let (name, n, own) = (e.get_name(), e.get_names().row_count(), e.get_own());
+            s += &format!(" | 编辑「{name}」 {}/{n} 指定 {own}", e.get_sure());
         }
         let lock = ui.global::<Lock>();
         if lock.get_open() {

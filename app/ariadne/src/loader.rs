@@ -66,6 +66,18 @@ pub struct Loaded {
     pub lacks: Vec<String>,
 }
 
+impl Loaded {
+    /// 同一份里的另一页，或者同一个文件改过以后重新读的：视角、图层照原来的。
+    pub fn like(&mut self, old: &Loaded) {
+        if let (Some(new), Some(old)) = (&mut self.scene, &old.scene) {
+            new.like(old);
+        }
+        if let (Some(new), Some(old)) = (&mut self.sheet, &old.sheet) {
+            new.like(old);
+        }
+    }
+}
+
 pub struct Song {
     pub named: Named,
     /// 封面化开后的背景。
@@ -77,6 +89,8 @@ pub struct Song {
 
 pub enum Job {
     Open(PathBuf),
+    /// 打开正交给别的软件编辑的文件：整个读进内存，不占着它，人家才存得了。
+    Loose(PathBuf),
     /// 哪一页；扫描还可以换个明暗窗口。
     Page(Arc<dyn Session>, u32, Option<Window>),
 }
@@ -143,7 +157,8 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
             return reply(r);
         }
         let r = catch_unwind(AssertUnwindSafe(|| match job {
-            Job::Open(p) => open(&p, &cancel),
+            Job::Open(p) => open(&p, |p| Source::open(p), &cancel),
+            Job::Loose(p) => open(&p, loose, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
         reply(r.unwrap_or_else(|_| Err("解码时出错，文件可能已损坏".into())));
@@ -153,8 +168,21 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
     }
 }
 
-fn open(path: &Path, cancel: &CancelToken) -> Opened {
-    let mut l = read(path, cancel)?;
+/// 比这还大的不往内存里读，仍然占着；多半是录像，编辑软件也不会写回原来的文件。
+pub const LOOSE: u64 = 512 << 20;
+
+fn loose(path: &Path) -> std::io::Result<Source> {
+    if std::fs::metadata(path)?.len() > LOOSE {
+        Source::open(path)
+    } else {
+        Source::read(path)
+    }
+}
+
+type Way = fn(&Path) -> std::io::Result<Source>;
+
+fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
+    let mut l = read(path, way, cancel)?;
     l.note = note(path, &l);
     l.lacks = ariadne_read::missing(&*l.session);
     Ok(l)
@@ -216,8 +244,8 @@ fn note(path: &Path, l: &Loaded) -> String {
     v.join("  ·  ")
 }
 
-fn read(path: &Path, cancel: &CancelToken) -> Opened {
-    let source = Source::open(path).map_err(|e| explain(&e.into()))?;
+fn read(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
+    let source = way(path).map_err(|e| explain(&e.into()))?;
     let session = ariadne_read::open(Arc::new(source)).map_err(|e| Fail {
         why: explain(&e),
         locked: ariadne_read::is_locked(&e),
@@ -507,5 +535,58 @@ pub fn halved(mut r: pixels::Rgba) -> Levels {
             return v;
         }
         r = pixels::shrink(&r, 2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 交给编辑软件的文件，这边还开着也要能照常存：截短了重写、改名、换成新的。
+    #[test]
+    fn a_loose_file_can_be_saved_over() {
+        let dir = std::env::temp_dir().join(format!("ariadne-loose-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // 小文件本来就整个读进内存，要大一些的才说明问题。
+        let bmp = {
+            let (w, h) = (300u32, 300u32);
+            let mut b = b"BM".to_vec();
+            b.extend((54 + w * h * 3).to_le_bytes());
+            b.extend([0; 4]);
+            for v in [54, 40, w, h] {
+                b.extend(v.to_le_bytes());
+            }
+            b.extend([1, 0, 24, 0]);
+            b.extend([0; 24]);
+            b.resize((54 + w * h * 3) as usize, 90);
+            b
+        };
+        let text = "湖边的一天，风很轻。\n".repeat(20_000).into_bytes();
+        let table = "日期,水位,气温\n1,2.5,18\n".repeat(20_000).into_bytes();
+        let mut svg =
+            br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">"#.to_vec();
+        for i in 0..3000 {
+            svg.extend(format!(r#"<rect x="{}" y="3" width="2" height="2"/>"#, i % 40).bytes());
+        }
+        svg.extend(b"</svg>");
+        for (name, bytes) in [
+            ("a.bmp", bmp),
+            ("a.txt", text),
+            ("a.csv", table),
+            ("a.svg", svg),
+        ] {
+            assert!(bytes.len() > 64 << 10, "{name}");
+            let (file, other) = (dir.join(name), dir.join(format!("new-{name}")));
+            std::fs::write(&file, &bytes).unwrap();
+            let kept = open(&file, loose, &CancelToken::new());
+            let kept = kept.map_err(|e| e.why).unwrap();
+            std::fs::write(&file, &bytes[..100]).unwrap();
+            std::fs::write(&other, &bytes).unwrap();
+            std::fs::rename(&other, &file).unwrap();
+            std::fs::remove_file(&file).unwrap();
+            // 手里的这一份还是原来的样子。
+            assert_eq!(kept.session.source().bytes(), bytes, "{name}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

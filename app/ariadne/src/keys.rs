@@ -195,6 +195,7 @@ pub const GROUPS: &[(&str, &[Command])] = &[
             command("k_next", "下一个文件", Act::NextFile, all, &["Ctrl+→"]),
             command("k_prev", "上一个文件", Act::PrevFile, all, &["Ctrl+←"]),
             command("k_open", "打开文件", Act::OpenDialog, all, &["Ctrl+O"]),
+            command("k_edit", "使用编辑软件打开", Act::Edit, all, &["Ctrl+E"]),
             command("k_full", "全屏", Act::Fullscreen, all, &["F", "F11"]),
             command("k_show", "放映", Act::Show, all, &["F5"]),
             command("k_in", "放大", Act::ZoomIn, all, &["+", "="]),

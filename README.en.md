@@ -80,6 +80,7 @@ And more: video controls sit over the picture and hide when the mouse rests, wit
 ## In use
 
 - **Looks, never touches**: no editing, converting or saving, and nothing is ever left in your folders.
+- **Hands over to your editor**: <kbd>Ctrl</kbd>+<kbd>E</kbd> or the pencil in the title bar opens the current file in an editor you have installed. Save there, and Ariadne shows the new version without losing your place. Choose the editor for each kind of file in the settings.
 - **Keys keep their meaning**: next file, full screen, zoom and file details work the same for every kind of file. Those buttons stay in place too; only the tools between them change.
 - **Where it came from**: press <kbd>I</kbd> for the details: when, where and with what a photo was taken, who wrote a document, how a video is encoded.
 - **Find and copy**: search, select and copy text in documents, books and tables. Links work, and one key takes you back to where you were.
@@ -142,6 +143,7 @@ When a file opens but not all of it could be read (only a preview, missing fonts
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Find · next match, or with <kbd>Shift</kbd> the previous one |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells · select all |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | After following a link, back to where you were |
+| <kbd>Ctrl</kbd>+<kbd>E</kbd> | Open the current file in your editor |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a file, or drop one on the window |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
 
@@ -168,7 +170,7 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 
 | Tab | Some of what it changes |
 |---|---|
-| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were, opening files by double click |
+| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were, opening files by double click, the editor for each kind of file |
 | Playback | What happens at the end of a video, how far the arrow keys jump, the wheel for volume or position, what a click and a double click do, brightness and contrast, deinterlacing |
 | Sound | Output device, ten-band equaliser, balance, clearer speech, volume up to 200%, the SoundFont for MIDI |
 | Subtitles | Preferred language; font, size, colour, outline and background; inside the picture or on the black bar |

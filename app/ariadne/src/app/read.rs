@@ -251,7 +251,7 @@ impl App {
         }
         let ui = self.ui();
         self.fit_book(&ui);
-        self.start(Job::Open(path));
+        self.start(self.job(path));
     }
 
     /// 第 `i` 章从哪页到哪页（不含）。

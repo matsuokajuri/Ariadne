@@ -362,6 +362,21 @@ impl Source {
         })
     }
 
+    /// Reads a file whole instead of mapping it. Windows refuses to truncate, rename, replace or
+    /// delete a file while any of it is mapped, so holding a mapped source keeps every other
+    /// program from saving over the file; a source read this way lets go of it at once.
+    pub fn read(path: impl AsRef<Path>) -> io::Result<Source> {
+        let path = path.as_ref();
+        let mut file = open_regular(path)?;
+        let meta = file.metadata()?;
+        let mut data = Vec::with_capacity(meta.len() as usize);
+        io::Read::read_to_end(&mut file, &mut data)?;
+        Ok(Source {
+            modified: meta.modified().ok(),
+            ..Source::from_vec(path, data)
+        })
+    }
+
     /// Wrap bytes that are already in memory (tests, clipboard).
     pub fn from_vec(path: impl Into<PathBuf>, data: Vec<u8>) -> Source {
         Source {

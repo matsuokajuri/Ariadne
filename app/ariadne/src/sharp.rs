@@ -108,7 +108,12 @@ impl Sheet {
 
     /// 同一份图纸的另一张：图层的开关跟过来。
     pub fn like(&mut self, old: &Sheet) {
-        if Arc::ptr_eq(&self.page.prepared, &old.page.prepared) {
+        let names = |s: &Sheet| -> Vec<String> {
+            let all = &s.page.prepared.scene.layers;
+            all.iter().map(|l| l.name.clone()).collect()
+        };
+        // 文件改过以后重新读的，图层还是那几个，也跟过来。
+        if Arc::ptr_eq(&self.page.prepared, &old.page.prepared) || names(self) == names(old) {
             self.shown.clone_from(&old.shown);
         }
     }

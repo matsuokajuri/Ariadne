@@ -188,7 +188,7 @@ pub fn is_media(p: &Path) -> bool {
     is_listed(p) || !is_text(p) && !is_companion(p) && ariadne_read::knows(p)
 }
 
-fn is_text(p: &Path) -> bool {
+pub fn is_text(p: &Path) -> bool {
     among(p, TEXT) || !is_listed(p) && ariadne_read::is_code(p)
 }
 

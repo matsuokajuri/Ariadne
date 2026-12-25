@@ -887,6 +887,22 @@ impl Grid {
         self.clamp(ui);
     }
 
+    /// 同一个文件改过以后重新读的：名字一样的表，还停在原来的地方。
+    pub fn take_over(&mut self, ui: &AppWindow, old: &Grid) {
+        self.zoom = old.zoom;
+        let was = old.table.tabs();
+        for (i, t) in self.table.tabs().iter().enumerate() {
+            if let Some(n) = was.iter().position(|o| o.name == t.name) {
+                self.stands[i] = old.stands[n];
+                if n == old.tab {
+                    self.tab = i;
+                }
+            }
+        }
+        ui.global::<Side>().set_tab_at(self.tab as i32);
+        self.clamp(ui);
+    }
+
     pub fn pick_tab(&mut self, ui: &AppWindow, i: usize) {
         if i < self.table.tabs().len() {
             self.tab = i;

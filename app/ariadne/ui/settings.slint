@@ -44,8 +44,9 @@ export global Options {
     in property <int> tab;
     in property <[OptGroup]> groups;
     in property <[Band]> bands;
-    // 点进了哪一类；空的是没点进去
+    // 点进了哪一页，它在哪一组里；空的是没点进去
     in property <string> inside;
+    in property <string> inside-of;
     in-out property <string> query;
     // 正等着按新键的那一项
     in property <string> waiting;
@@ -541,7 +542,7 @@ export component SettingsPage inherits Rectangle {
             if Options.inside != "": HorizontalLayout {
                 spacing: 4px;
                 IconButton { side: 32px; icon-size: 16px; icon: Icons.left; tip: "返回"; keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } }
-                Label { text: "文件关联"; color: P.ink2; }
+                Label { text: Options.inside-of; color: P.ink2; }
                 VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }
                 Label { text: Options.inside; font-weight: 600; horizontal-stretch: 1; }
             }

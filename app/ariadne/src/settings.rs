@@ -49,6 +49,8 @@ pub struct Settings {
     /// 登记“打开方式”时每一类要哪些格式；没动过的类不在里面（见 `opens.rs`）。登记了
     /// 没有不记在这里，看注册表。
     pub opens: BTreeMap<String, Choice>,
+    /// 给哪种格式指定了哪个编辑软件；没指定的不在里面（见 `editors.rs`）。
+    pub editors: BTreeMap<String, crate::editors::Program>,
     pub remember: bool,
 
     // --- 播放 ---
@@ -170,6 +172,7 @@ impl Default for Settings {
             around: 0,
             wrap: false,
             opens: BTreeMap::new(),
+            editors: BTreeMap::new(),
             remember: true,
 
             autoplay: true,
@@ -412,6 +415,7 @@ impl Settings {
                 _ => {}
             }
         }
+        self.editors.retain(|_, p| !p.path.is_empty());
         for c in self.opens.values_mut() {
             c.how = c.how.min(crate::opens::SOME);
         }
@@ -734,6 +738,15 @@ pub const TABS: &[Tab] = &[
                         Button("打开 Windows 设置…"),
                     ),
                 ],
+            },
+            Group {
+                name: "编辑",
+                rows: &[row(
+                    "editors",
+                    "编辑软件",
+                    "Ariadne 不修改文件。单击“编辑”按钮时，将使用此处指定的软件打开当前文件",
+                    Enter,
+                )],
             },
             Group {
                 name: "历史记录",

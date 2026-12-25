@@ -92,6 +92,13 @@ impl Films {
         self.files.len()
     }
 
+    /// 这一张的内容变了，小图重新读。
+    pub fn stale(&mut self, own: &Path) {
+        if let Some(i) = self.files.iter().position(|p| p == own) {
+            self.have.remove(&i);
+        }
+    }
+
     /// 正看的换了一张：把它挪到中间。
     pub fn show(&mut self, ui: &AppWindow, own: &Path) {
         self.at = self.files.iter().position(|p| p == own).unwrap_or(0);

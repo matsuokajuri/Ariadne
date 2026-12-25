@@ -126,7 +126,8 @@ impl App {
     }
 
     /// 刚打开的音视频：换上歌名、封面、歌词，接着上次的地方放。
-    pub(super) fn open_player(&mut self) {
+    /// `stay`：同一个文件改过以后重新读的。
+    pub(super) fn open_player(&mut self, stay: Option<&edit::Stay>) {
         let Some(item) = &self.item else { return };
         let ui = self.ui();
         let session = Arc::clone(&item.session);
@@ -149,13 +150,19 @@ impl App {
             }
             return;
         }
-        let left = self.recall();
+        let mut left = self.recall();
+        if stay.is_some() {
+            left.position = None;
+        }
         match Playing::new(&session, true, left.voice, self.waker()) {
             Ok(p) => self.playing = p,
             Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
         }
         ui.set_can_play(self.playing.is_some());
         self.resume(video, left);
+        if let Some(s) = stay {
+            self.settle_time(s);
+        }
     }
 
     /// 音乐页的封面、卷帘的音名。

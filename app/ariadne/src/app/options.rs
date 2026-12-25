@@ -7,6 +7,7 @@ use slint::platform::Key as K;
 use specular_video::eq;
 
 use super::*;
+use crate::editors::{self, Now as Set, Program, SORTS};
 use crate::settings::{At, Kind, Row, Settings, TABS};
 use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame, opens};
 
@@ -52,6 +53,25 @@ enum Sure {
 
 type Rows = Rc<VecModel<Opt>>;
 
+/// 点进去的那一页。
+#[derive(Clone, Copy)]
+enum Inside {
+    /// 一类文件要登记哪些格式。
+    Formats(&'static opens::Group),
+    /// 每一类用什么软件编辑。
+    Editors,
+}
+
+fn inside(id: &str) -> Option<Inside> {
+    match id {
+        "editors" => Some(Inside::Editors),
+        _ => opens::find(id).map(Inside::Formats),
+    }
+}
+
+/// 编辑软件那一页，一行最后的“选择其他程序…”。
+const OTHER: &str = "选择其他程序…";
+
 /// 设置页开着时要记的。
 #[derive(Default)]
 pub struct Options {
@@ -66,8 +86,9 @@ pub struct Options {
     asked: bool,
     /// 在 Windows 里登记了没有。
     known: Option<opens::Known>,
-    /// 点进了“默认打开方式”的哪一类。
-    inside: Option<&'static opens::Group>,
+    inside: Option<Inside>,
+    /// 编辑软件那一页，每一行的单子里是哪些程序。
+    programs: HashMap<usize, Vec<Program>>,
     /// 界面上现在摆着的。
     shown: Vec<(String, Rows)>,
     /// 单子没变就不换新的，拉开着的不会跳。
@@ -366,8 +387,10 @@ impl App {
         let query = page.get_query().trim().to_lowercase();
         let mut s = Settings::clone(&settings::now());
         let mut want: Vec<(String, Vec<Opt>)> = Vec::new();
-        if let Some(g) = self.options.inside {
-            want = self.formats(g, &s);
+        match self.options.inside {
+            Some(Inside::Formats(g)) => want = self.formats(g, &s),
+            Some(Inside::Editors) => want = self.editors_page(&s),
+            None => {}
         }
         let outside = want.is_empty();
         for (i, t) in TABS.iter().enumerate().filter(|_| outside) {
@@ -531,6 +554,112 @@ impl App {
         want
     }
 
+    // --- 编辑软件 ---
+
+    /// 每一类用什么软件编辑。
+    fn editors_page(&mut self, s: &Settings) -> Vec<(String, Vec<Opt>)> {
+        let mut want: Vec<(String, Vec<Opt>)> = Vec::new();
+        for (i, t) in SORTS.iter().enumerate() {
+            let found = |e| self.editing.found.get(e);
+            let best = t.exts().next().and_then(found).and_then(|f| f.best());
+            let auto = match best {
+                Some(p) => format!("自动选择（{}）", p.name),
+                None => "编辑时询问".to_owned(),
+            };
+            // 能编辑的都在前，别的在后。
+            let all = || t.asks().filter_map(found);
+            let sure = all().flat_map(|f| &f.all[..f.sure]);
+            let mut list: Vec<Program> = Vec::new();
+            for p in sure.chain(all().flat_map(|f| &f.all[f.sure..])) {
+                if !list.iter().any(|o| editors::same(o, p)) {
+                    list.push(p.clone());
+                }
+            }
+            let now = t.now(s);
+            let at = match now {
+                Set::Auto => Some(0),
+                Set::Mixed => None,
+                Set::One(p) => Some(
+                    1 + list
+                        .iter()
+                        .position(|o| editors::same(o, p))
+                        .unwrap_or_else(|| {
+                            list.push(p.clone());
+                            list.len() - 1
+                        }),
+                ),
+            };
+            let mut names = vec![auto];
+            names.extend(list.iter().map(|p| p.name.clone()));
+            names.push(OTHER.to_owned());
+            let id = format!("edit:{i}");
+            let some: Vec<&str> = t.exts().take(6).collect();
+            let more = if t.exts().nth(6).is_some() {
+                " 等"
+            } else {
+                ""
+            };
+            let row = Opt {
+                name: t.name.into(),
+                note: format!("{}{more}", some.join("、")).into(),
+                kind: OptKind::List,
+                can: true,
+                at: at.map_or(-1, |i| i as i32),
+                text: at.map_or("按格式分别指定", |i| &names[i]).into(),
+                names: self.options.list(&id, names),
+                id: id.into(),
+                ..Opt::default()
+            };
+            self.options.programs.insert(i, list);
+            match want.last_mut() {
+                Some((g, rows)) if g == t.group => rows.push(row),
+                _ => want.push((t.group.to_owned(), vec![row])),
+            }
+        }
+        want
+    }
+
+    /// 那一页要列的程序，在后台一行一行地问，问到一行就摆一行。
+    fn ask_programs(&self) {
+        let known = |e: &&str| self.editing.found.contains_key(*e);
+        let want: Vec<Vec<&str>> = SORTS
+            .iter()
+            .map(|t| t.asks().filter(|e| !known(e)).collect())
+            .filter(|v: &Vec<_>| !v.is_empty())
+            .collect();
+        let (tx, wake) = (self.tx.clone(), self.waker());
+        specular_thread::spawn("ariadne-editors", move || {
+            for row in want {
+                let v = row.into_iter().map(|e| (e.to_owned(), editors::find(e)));
+                if tx.send(Reply::Editors(v.collect())).is_err() {
+                    return;
+                }
+                wake();
+            }
+        });
+    }
+
+    /// 给第 `i` 行挑了单子里的第 `n` 个。
+    fn pick_program(&mut self, i: usize, n: usize) {
+        let list = self.options.programs.get(&i);
+        let p = match n.checked_sub(1) {
+            None => None,
+            Some(n) => match list.and_then(|l| l.get(n)) {
+                Some(p) => Some(p.clone()),
+                None => return self.ask_program(move |a, p| a.assign(i, Some(&p))),
+            },
+        };
+        self.assign(i, p.as_ref());
+    }
+
+    fn assign(&mut self, i: usize, p: Option<&Program>) {
+        if let Some(t) = SORTS.get(i) {
+            settings::change(|s| t.set(s, p));
+        }
+        self.show_editor();
+        self.options_changed();
+    }
+
     /// 点了哪一片里的第几种；`None` 是整片一起开、一起关。
     fn flip_format(&mut self, id: &str, i: Option<usize>) -> bool {
         let Some((g, n)) = id.split_once('#') else {
@@ -668,7 +797,12 @@ impl App {
             }
             Kind::Enter => {
                 o.kind = OptKind::Enter;
-                if let Some(g) = opens::find(r.id) {
+                if r.id == "editors" {
+                    o.text = match s.editors.len() {
+                        0 => "自动选择".into(),
+                        n => format!("已指定 {n} 种格式").into(),
+                    };
+                } else if let Some(g) = opens::find(r.id) {
                     o.text = match g.count(s) {
                         (0, _) => "未启用".into(),
                         (on, all) if on == all => format!("全部 {all} 种").into(),
@@ -720,6 +854,9 @@ impl App {
     pub fn set_option(&mut self, id: &str, v: i32) {
         if self.flip_format(id, Some(v.max(0) as usize)) {
             return;
+        }
+        if let Some(i) = id.strip_prefix("edit:").and_then(|i| i.parse().ok()) {
+            return self.pick_program(i, v.max(0) as usize);
         }
         if let Some(g) = opens::find(id) {
             let how = u8::try_from(v).map_or(opens::ALL, |v| v.min(opens::SOME));
@@ -851,8 +988,11 @@ impl App {
                     a.options_changed();
                 });
             }
-            _ if opens::find(id).is_some() => {
-                self.options.inside = opens::find(id);
+            _ if inside(id).is_some() => {
+                self.options.inside = inside(id);
+                if id == "editors" {
+                    self.ask_programs();
+                }
                 let name = settings::find(id).map(|r| r.name).unwrap_or_default();
                 let ui = self.ui();
                 let page = ui.global::<Page>();
@@ -863,6 +1003,14 @@ impl App {
                     page.set_tab(0);
                 }
                 page.set_inside(name.into());
+                page.set_inside_of(
+                    if id == "editors" {
+                        "编辑"
+                    } else {
+                        "文件关联"
+                    }
+                    .into(),
+                );
                 ui.invoke_enter_options(true);
             }
             _ if keys::find(id).is_some() => {
@@ -912,6 +1060,7 @@ impl App {
             self.apply_option(t);
         }
         self.restyle_all();
+        self.show_editor();
         self.rekey();
         self.dress();
         self.layout();

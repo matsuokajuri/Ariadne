@@ -4,7 +4,7 @@
 
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
@@ -12,7 +12,7 @@ import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "set
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
 export { Options, Opt, OptGroup, OptKind, Band, Look, Keys }
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -226,6 +226,9 @@ export component AppWindow inherits Window {
         root.menu-y = stage.y + y;
         root.menu = 8;
     }
+    // 编辑菜单对着标题栏里的按钮弹出
+    property <length> edit-middle;
+    public function edit-menu() { root.open-menu(9, root.edit-middle); }
     function open-menu(which: int, middle: length) {
         root.menu-middle = middle;
         root.menu = root.menu == which ? 0 : which;
@@ -973,6 +976,21 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.slides || (root.desk == Desk.paper && Doc.wide-pages): Rectangle { width: 6px; }
 
                 if root.name != "": Gap { }
+                if root.name != "": HorizontalLayout {
+                    Tool { tip: Edit.name != "" ? "使用“" + Edit.name + "”编辑" : "使用编辑软件打开"; keys: "Ctrl+E"; icon: Icons.pencil; clicked => { root.menu = 0; root.act("edit"); } }
+                    IconButton {
+                        width: 16px;
+                        height: 32px;
+                        icon-size: 12px;
+                        below: true;
+                        tip: "选择编辑软件";
+                        icon: Icons.down;
+                        on: root.menu == 9;
+                        clicked => { root.edit-menu(); }
+                        init => { root.edit-middle = self.middle; }
+                        changed middle => { root.edit-middle = self.middle; }
+                    }
+                }
                 if root.desk != Desk.empty && !root.full: Tool { tip: "信息"; keys: "I"; icon: Icons.info; lit: Side.panel == 1; clicked => { Side.toggle-panel(1); } }
                 if root.desk != Desk.empty && root.desk != Desk.video: Tool { tip: root.full ? "退出全屏" : "全屏"; keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
                 Tool { tip: "打开文件"; keys: "Ctrl+O"; icon: Icons.folder; clicked => { root.act("open"); } }
@@ -1114,6 +1132,44 @@ export component AppWindow inherits Window {
             MenuRow { text: "全选"; keys: "Ctrl+A"; clicked => { root.menu = 0; Find.picked("all"); } }
             MenuLine { }
             MenuRow { text: "查找…"; keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
+            MenuLine { }
+            MenuRow { text: Edit.name != "" ? "使用“" + Edit.name + "”编辑" : "使用编辑软件打开…"; keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+        }
+    }
+    // 用什么编辑
+    if root.menu == 9: Menu {
+        middle: root.menu-middle;
+        y: title-bar.height + 4px;
+        width: 300px;
+        height: editor-rows.preferred-height;
+        editor-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            HorizontalLayout {
+                padding-left: 13px;
+                padding-right: 13px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                Label {
+                    text: Edit.name != "" || Edit.sure > 0 ? "编辑" + Edit.kind + "时使用" : "未找到适用于" + Edit.kind + "的编辑软件，请选择程序。所选程序将用于以后编辑此类文件";
+                    font-size: 12px;
+                    color: P.ink3;
+                    wrap: word-wrap;
+                }
+            }
+            if Edit.names.length > 0: ListView {
+                height: min(Edit.names.length * 32px, max(96px, root.height - 260px));
+                horizontal-scrollbar-policy: always-off;
+                for s[i] in Edit.names: MenuRow {
+                    text: s;
+                    note: i >= Edit.sure && Edit.sure > 0 && i != Edit.at ? "可打开" : "";
+                    on: i == Edit.at;
+                    clicked => { root.menu = 0; Edit.pick(i); }
+                }
+            }
+            MenuLine { }
+            MenuRow { text: "选择其他程序…"; clicked => { root.menu = 0; Edit.other(); } }
+            if Edit.own: MenuRow { text: "恢复自动选择"; clicked => { root.menu = 0; Edit.usual(); } }
         }
     }
     // 文档怎么翻
