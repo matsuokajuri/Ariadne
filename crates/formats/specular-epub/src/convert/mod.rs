@@ -65,6 +65,16 @@ pub(crate) fn esc(s: &str) -> String {
     o
 }
 
+/// Whether `d` starts like an SVG drawing: the element itself, or an XML declaration,
+/// comments or a DOCTYPE before it.
+fn is_svg(d: &[u8]) -> bool {
+    let d = d.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(d);
+    let d = d.trim_ascii_start();
+    d.starts_with(b"<svg")
+        || d.starts_with(b"<?xml")
+        || d.starts_with(b"<!") && d[..d.len().min(8 << 10)].windows(4).any(|w| w == b"<svg")
+}
+
 /// The media type of a picture by its signature.
 pub(crate) fn image_type(d: &[u8]) -> Option<(&'static str, &'static str)> {
     if d.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -77,7 +87,7 @@ pub(crate) fn image_type(d: &[u8]) -> Option<(&'static str, &'static str)> {
         Some(("image/bmp", "bmp"))
     } else if d.len() > 12 && &d[..4] == b"RIFF" && &d[8..12] == b"WEBP" {
         Some(("image/webp", "webp"))
-    } else if d.starts_with(b"<svg") || d.starts_with(b"<?xml") {
+    } else if is_svg(d) {
         Some(("image/svg+xml", "svg"))
     } else {
         None

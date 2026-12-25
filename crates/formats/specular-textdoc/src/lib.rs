@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 pub mod encoding;
+mod html;
 pub mod lines;
 pub mod markdown;
 pub mod preview;

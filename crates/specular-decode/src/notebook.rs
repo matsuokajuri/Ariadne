@@ -13,6 +13,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use specular_core::Source;
 use specular_epub::{HtmlDoc, HtmlSection, html_escape as esc};
+use specular_textdoc::markdown::base64;
 
 use crate::{DecodeError, Decoder, Format, HeaderFacts, Result, Session};
 
@@ -279,31 +280,6 @@ pub fn read(d: &[u8]) -> std::result::Result<Notebook, String> {
         });
     }
     Ok(nb)
-}
-
-/// Standard base64 (whitespace skipped); `None` on a bad character.
-fn base64(s: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0);
-    for c in s.bytes() {
-        let v = match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' => break,
-            c if c.is_ascii_whitespace() => continue,
-            _ => return None,
-        };
-        acc = acc << 6 | u32::from(v);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-        }
-    }
-    Some(out)
 }
 
 /// HTML reduced to its text: tags dropped, the common entities read, blocks on lines.
@@ -638,6 +614,26 @@ mod tests {
         assert_eq!(r.pictures, 1);
         assert_eq!(&r.doc.pictures[0].1[..4], b"\x89PNG");
         assert!(!sniff(b"{\"a\": 1}"));
+    }
+
+    #[test]
+    fn markdown_cells_show_attachments_and_html() {
+        let nb = read(
+            br###"{"cells":[{"cell_type":"markdown","metadata":{},
+              "source":"![a](attachment:a.png)\n\n<div align=\"center\"><img src=\"attachment:a.png\" width=40></div>",
+              "attachments":{"a.png":{"image/png":"iVBORw0KGgo="}}},
+             {"cell_type":"markdown","metadata":{},"source":"## B"}],
+             "metadata":{},"nbformat":4,"nbformat_minor":5}"###,
+        )
+        .unwrap();
+        let r = render(&nb, "t");
+        assert_eq!((r.pictures, r.missing), (1, 0));
+        let body = &r.doc.sections[0].body;
+        assert!(
+            body.contains("<img src=\"images/m0_0\" alt=\"\" width=\"40\"/>"),
+            "{body}"
+        );
+        assert!(body.contains("<h2 id=\"c1-h0\">B</h2>"), "{body}");
     }
 
     #[test]

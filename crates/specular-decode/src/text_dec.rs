@@ -410,6 +410,12 @@ fn picture_for_book(bytes: Vec<u8>, path: &std::path::Path, within: &Source) -> 
     let s = crate::svg::registry()
         .open(Arc::new(Source::from_vec(name, bytes).within(within)))
         .ok()?;
+    // Drawings stay drawings, so they are sharp at any size (compressed ones and those in
+    // UTF-16 are not known to the renderer).
+    let b = s.source().bytes();
+    if s.info().format == Format::Svg && !matches!(b.first(), Some(0x1F | 0xFE | 0xFF)) {
+        return Some(b.to_vec());
+    }
     let (w, h) = s.info().display_size();
     if u64::from(w) * u64::from(h) > 64 << 20 {
         return None;
@@ -870,6 +876,51 @@ mod tests {
             .err()
             .unwrap();
         assert!(e.to_string().contains("binary"), "{e}");
+    }
+
+    #[test]
+    fn markdown_shows_html_with_its_pictures() {
+        let dir = std::env::temp_dir().join(format!("specular-md-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("art")).unwrap();
+        std::fs::write(
+            dir.join("art/red.svg"),
+            "\u{feff}<!-- drawn by hand -->\n<svg xmlns='http://www.w3.org/2000/svg' width='10' \
+             height='5'><rect width='10' height='5' fill='#f00'/></svg>",
+        )
+        .unwrap();
+        let file = dir.join("README.md");
+        std::fs::write(
+            &file,
+            "<p align=\"center\">\n  <img src=\"art/red.svg\" width=\"200\">\n</p>\n\n\
+             <img src=\"https://e.org/x.png\" alt=\"x\">\n",
+        )
+        .unwrap();
+        let s = Registry::default()
+            .open(Arc::new(Source::open(&file).unwrap()))
+            .unwrap();
+        assert_eq!(fact(s.as_ref(), "pictures"), Some("1"));
+        assert_eq!(fact(s.as_ref(), "pictures-not-shown"), Some("1"));
+        let r = s
+            .decode(&DecodeRequest::full(1), &CancelToken::new())
+            .unwrap();
+        let (w, h, rgba) = crate::svg::to_rgba8(r).unwrap();
+        let red = |p: &[u8]| p[0] > 250 && p[1] < 5 && p[2] < 5;
+        let at: Vec<usize> = (0..(w * h) as usize)
+            .filter(|i| red(&rgba[i * 4..i * 4 + 4]))
+            .collect();
+        let (left, right) = (
+            at.iter().map(|i| i % w as usize).min().unwrap(),
+            at.iter().map(|i| i % w as usize).max().unwrap(),
+        );
+        // In the middle, and as sharp enlarged as it would be small: a full rectangle.
+        assert!(
+            (left + right).abs_diff(w as usize) <= 3,
+            "{left}–{right} of {w}"
+        );
+        let wide = right - left + 1;
+        assert!(at.len() * 100 >= wide * (wide / 2) * 97, "{} red", at.len());
+        drop(s);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -117,6 +117,24 @@ impl specular_epub::ImageDecoder for Pictures {
             specular_log::debug!(target: specular_log::DECODE, "EPUB picture of {w}×{h} px not loaded: too large");
             return None;
         }
+        // A drawing is drawn as large as it is shown, not enlarged from its own size.
+        let zoom =
+            (f64::from(max_w) / f64::from(w.max(1))).min(f64::from(max_h) / f64::from(h.max(1)));
+        if zoom > 1.0 {
+            let of = |v: u32| (f64::from(v) * zoom).round() as u32;
+            let (x, y, w, h) = (0, 0, of(w), of(h));
+            if u64::from(w) * u64::from(h) <= MAX_PICTURE_PIXELS
+                && let Some(Ok(r)) =
+                    session.decode_zoomed(zoom, Rect { x, y, w, h }, &CancelToken::new())
+            {
+                let (width, height, rgba) = crate::svg::to_rgba8(r)?;
+                return Some(specular_epub::Image {
+                    width,
+                    height,
+                    rgba,
+                });
+            }
+        }
         // The coarsest native scale that still covers the box asked for.
         let scale = info
             .scales

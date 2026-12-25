@@ -1418,6 +1418,58 @@ fn cell_flow(
     f
 }
 
+/// A table cell where it stands in its row.
+struct Cell {
+    /// `None` where a cell from a row above reaches down (`rowspan`).
+    node: Option<NodeId>,
+    style: Style,
+    col: usize,
+    span: usize,
+}
+
+/// The cells of a row, from its own (cell, style, colspan, rowspan) and those still open
+/// from the rows above, each with the rows it has left.
+fn place_cells(
+    own: Vec<(NodeId, Style, usize, usize)>,
+    open: &mut Vec<(Cell, usize)>,
+) -> Vec<Cell> {
+    let mut row = Vec::new();
+    let mut col = 0;
+    let mut above = std::mem::take(open).into_iter().peekable();
+    let mut below = Vec::new();
+    let mut own = own.into_iter().peekable();
+    let copy = |c: &Cell| Cell {
+        node: None,
+        style: c.style.clone(),
+        ..*c
+    };
+    while above.peek().is_some() || own.peek().is_some() {
+        if let Some((c, left)) = above.next_if(|(c, _)| c.col <= col || own.peek().is_none()) {
+            col = c.col + c.span;
+            row.push(copy(&c));
+            if left > 1 {
+                below.push((c, left - 1));
+            }
+        } else if let Some((node, style, span, rows)) = own.next() {
+            // Not into a cell from above.
+            let room = above.peek().map_or(usize::MAX, |(c, _)| c.col - col);
+            let cell = Cell {
+                node: Some(node),
+                style,
+                col,
+                span: span.min(room),
+            };
+            col += cell.span;
+            if rows > 1 {
+                below.push((copy(&cell), rows - 1));
+            }
+            row.push(cell);
+        }
+    }
+    *open = below;
+    row
+}
+
 fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     flush(ctx, f);
     f.space(s.margin[0]);
@@ -1428,43 +1480,48 @@ fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
         let decls = d.styles.matching(doc, c);
         compute(tag, doc.attrs(c), &decls, parent, cw, ctx.root_size)
     };
-    // Rows of (cell, style, colspan).
-    let mut rows: Vec<Vec<(NodeId, Style, usize)>> = Vec::new();
-    let add_row =
-        |ctx: &Ctx, tr: NodeId, rs: &Style, rows: &mut Vec<Vec<(NodeId, Style, usize)>>| {
-            let mut row = Vec::new();
-            for &c in doc.children(tr) {
-                if doc.is(c, "td") || doc.is(c, "th") {
-                    let cs = style_of(ctx, c, rs);
-                    if cs.display == Display::None {
-                        continue;
-                    }
-                    let span = doc
-                        .attr(c, "colspan")
-                        .and_then(|v| v.trim().parse::<usize>().ok())
-                        .unwrap_or(1)
-                        .clamp(1, MAX_COLUMNS);
-                    row.push((c, cs, span));
+    let mut rows: Vec<Vec<Cell>> = Vec::new();
+    // Cells of the rows so far that reach further down, though not out of their group.
+    let mut open: Vec<(Cell, usize)> = Vec::new();
+    let mut add_row = |ctx: &Ctx, tr: NodeId, rs: &Style, open: &mut Vec<(Cell, usize)>| {
+        let mut row = Vec::new();
+        for &c in doc.children(tr) {
+            if doc.is(c, "td") || doc.is(c, "th") {
+                let cs = style_of(ctx, c, rs);
+                if cs.display == Display::None {
+                    continue;
                 }
+                let number = |k: &str| doc.attr(c, k)?.trim().parse::<usize>().ok();
+                let span = number("colspan").unwrap_or(1).clamp(1, MAX_COLUMNS);
+                // 0: to the end of the group.
+                let down = match number("rowspan") {
+                    Some(0) => usize::MAX,
+                    n => n.unwrap_or(1),
+                };
+                row.push((c, cs, span, down));
             }
-            if !row.is_empty() && rows.len() < 10_000 {
-                rows.push(row);
-            }
-        };
+        }
+        let row = place_cells(row, open);
+        if !row.is_empty() && rows.len() < 10_000 {
+            rows.push(row);
+        }
+    };
     for &c in doc.children(n) {
         match doc.local(c) {
             Some("tr") => {
                 let rs = style_of(ctx, c, s);
-                add_row(ctx, c, &rs, &mut rows);
+                add_row(ctx, c, &rs, &mut open);
             }
             Some("thead" | "tbody" | "tfoot") => {
+                open.clear();
                 let gs = style_of(ctx, c, s);
                 for &r in doc.children(c) {
                     if doc.is(r, "tr") {
                         let rs = style_of(ctx, r, &gs);
-                        add_row(ctx, r, &rs, &mut rows);
+                        add_row(ctx, r, &rs, &mut open);
                     }
                 }
+                open.clear();
             }
             Some("caption") => {
                 let cs = style_of(ctx, c, s);
@@ -1479,7 +1536,7 @@ fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     }
     let ncols = rows
         .iter()
-        .map(|r| r.iter().map(|c| c.2).sum::<usize>())
+        .filter_map(|r| r.last().map(|c| c.col + c.span))
         .max()
         .unwrap_or(0)
         .min(MAX_COLUMNS);
@@ -1492,19 +1549,23 @@ fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     let mut min = vec![0.0f32; ncols];
     let mut max = vec![0.0f32; ncols];
     for row in &rows {
-        let mut col = 0;
-        for (c, cs, span) in row {
-            if col >= ncols {
-                break;
-            }
-            let lo = cell_flow(ctx, d, *c, cs, 0.0, 1.0, cw).max_w + 2.0 * pad;
-            let hi = cell_flow(ctx, d, *c, cs, 0.0, 1e6, cw).max_w + 2.0 * pad;
+        for Cell {
+            node,
+            style: cs,
+            col,
+            span,
+        } in row
+        {
+            let (Some(c), true) = (*node, *col < ncols) else {
+                continue;
+            };
+            let lo = cell_flow(ctx, d, c, cs, 0.0, 1.0, cw).max_w + 2.0 * pad;
+            let hi = cell_flow(ctx, d, c, cs, 0.0, 1e6, cw).max_w + 2.0 * pad;
             let span = (*span).min(ncols - col);
-            for k in col..col + span {
+            for k in *col..col + span {
                 min[k] = min[k].max(lo / span as f32);
                 max[k] = max[k].max(hi / span as f32);
             }
-            col += span;
         }
     }
     let smin: f32 = min.iter().sum();
@@ -1522,22 +1583,37 @@ fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
             .collect()
     };
     let grey = [140, 140, 140, 255];
-    for row in &rows {
-        let mut col = 0;
+    for (i, row) in rows.iter().enumerate() {
         let mut x = 0.0;
         let mut cells = Vec::new();
         let mut row_h = 0.0f32;
         let mut anchors = Vec::new();
-        for (c, cs, span) in row {
-            if col >= ncols {
+        for Cell {
+            node,
+            style: cs,
+            col,
+            span,
+        } in row
+        {
+            if *col >= ncols {
                 break;
             }
             let span = (*span).min(ncols - col);
-            let w: f32 = widths[col..col + span].iter().sum();
+            x = widths[..*col].iter().sum();
+            let w: f32 = widths[*col..col + span].iter().sum();
+            // The cell goes on in the next row: no line between.
+            let goes_on = rows
+                .get(i + 1)
+                .is_some_and(|r| r.iter().any(|c| c.node.is_none() && c.col == *col));
+            let Some(c) = *node else {
+                cells.push((x, w, Vec::new(), cs.border, (false, !goes_on)));
+                x += w;
+                continue;
+            };
             let cf = cell_flow(
                 ctx,
                 d,
-                *c,
+                c,
                 cs,
                 f.left + x + pad,
                 (w - 2.0 * pad).max(1.0),
@@ -1548,32 +1624,30 @@ fn table(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
             anchors.append(&mut an);
             anchors.append(&mut pending);
             row_h = row_h.max(h + 2.0 * pad);
-            cells.push((x, w, items, cs.border));
+            cells.push((x, w, items, cs.border, (true, !goes_on)));
             x += w;
-            col += span;
         }
         let mut items = Vec::new();
-        for (x, w, its, cb) in cells {
+        // A row of nothing but cells from above still has a height.
+        row_h = row_h.max(2.0 * pad);
+        for (x, w, its, cb, (above, below)) in cells {
             for mut it in its {
                 it.shift(0.0, pad);
                 items.push(it);
             }
             if border || cb {
                 let (l, t) = (f.left + x, 0.0);
-                items.push(Item::Rect {
-                    x: l,
-                    y: t,
-                    w,
-                    h: 0.75,
-                    color: grey,
-                });
-                items.push(Item::Rect {
-                    x: l,
-                    y: t + row_h - 0.75,
-                    w,
-                    h: 0.75,
-                    color: grey,
-                });
+                for (drawn, y) in [(above, t), (below, t + row_h - 0.75)] {
+                    if drawn {
+                        items.push(Item::Rect {
+                            x: l,
+                            y,
+                            w,
+                            h: 0.75,
+                            color: grey,
+                        });
+                    }
+                }
                 items.push(Item::Rect {
                     x: l,
                     y: t,
@@ -2028,5 +2102,51 @@ mod tests {
         assert_eq!(roman(1994, false), "mcmxciv");
         assert_eq!(alpha(28, true), "AB");
         assert_eq!(alpha(1, false), "a");
+    }
+
+    #[test]
+    fn cells_reach_over_rows() {
+        // (node, column, span) of each row of cells given as (node, colspan, rowspan).
+        let rows =
+            |table: &[&[(NodeId, usize, usize)]]| -> Vec<Vec<(Option<NodeId>, usize, usize)>> {
+                let mut open = Vec::new();
+                table
+                    .iter()
+                    .map(|r| {
+                        let own = r.iter().map(|&(n, c, d)| (n, Style::root(16.0), c, d));
+                        place_cells(own.collect(), &mut open)
+                            .iter()
+                            .map(|c| (c.node, c.col, c.span))
+                            .collect()
+                    })
+                    .collect()
+            };
+        assert_eq!(
+            rows(&[
+                &[(1, 1, 2), (2, 2, 1)],
+                &[(3, 1, 1), (4, 1, 3)],
+                &[(5, 2, 1)],
+                &[]
+            ]),
+            [
+                vec![(Some(1), 0, 1), (Some(2), 1, 2)],
+                vec![(None, 0, 1), (Some(3), 1, 1), (Some(4), 2, 1)],
+                vec![(Some(5), 0, 2), (None, 2, 1)],
+                vec![(None, 2, 1)],
+            ]
+        );
+        // Down to the end, and a cell above in the way of a wide one.
+        assert_eq!(
+            rows(&[
+                &[(1, 1, 1), (2, 1, usize::MAX)],
+                &[(3, 3, 1)],
+                &[(4, 1, 1), (5, 1, 1)]
+            ]),
+            [
+                vec![(Some(1), 0, 1), (Some(2), 1, 1)],
+                vec![(Some(3), 0, 1), (None, 1, 1)],
+                vec![(Some(4), 0, 1), (None, 1, 1), (Some(5), 2, 1)],
+            ]
+        );
     }
 }
