@@ -95,7 +95,7 @@ export component FindBar inherits Rectangle {
     public function take() { input.focus(); input.select-all(); }
     TouchArea { }
     Icon { x: 12px; size: 18px; commands: Icons.search; ink: P.ink3; }
-    if input.text == "" && input.preedit-text == "": Label { x: 38px; text: "找什么"; color: P.ink3; }
+    if input.text == "" && input.preedit-text == "": Label { x: 38px; text: "查找内容"; color: P.ink3; }
     input := TextInput {
         x: 38px;
         width: count.x - self.x - 8px;
@@ -129,9 +129,9 @@ export component FindBar inherits Rectangle {
         y: 6px;
         width: self.preferred-width;
         height: 32px;
-        IconButton { side: 32px; icon-size: 18px; below: true; tip: "上一处"; keys: "Shift+Enter"; enabled: Find.found; icon: Icons.up; clicked => { Find.step(false); } }
-        IconButton { side: 32px; icon-size: 18px; below: true; tip: "下一处"; keys: "Enter"; enabled: Find.found; icon: Icons.down; clicked => { Find.step(true); } }
-        IconButton { side: 32px; icon-size: 18px; below: true; tip: "关掉"; keys: "Esc"; icon: Icons.cross; clicked => { Find.close(); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "上一个匹配项"; keys: "Shift+Enter"; enabled: Find.found; icon: Icons.up; clicked => { Find.step(false); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "下一个匹配项"; keys: "Enter"; enabled: Find.found; icon: Icons.down; clicked => { Find.step(true); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: "关闭"; keys: "Esc"; icon: Icons.cross; clicked => { Find.close(); } }
     }
 }
 
@@ -345,7 +345,7 @@ export component Rail inherits Rectangle {
         x: 8px;
         y: root.top + 4px;
         width: parent.width - 16px;
-        names: ["定稿", "看修订"];
+        names: ["最终版本", "显示修订"];
         at: Remarks.changes - 1;
         picked(i) => { Remarks.show-changes(i == 1); }
     }

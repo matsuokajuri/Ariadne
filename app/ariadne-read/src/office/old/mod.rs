@@ -77,7 +77,7 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
     let file = specular_cfb::Cfb::open(bytes).map_err(|_| broken())?;
     if file.exists("PP40") && !file.exists(&format!("{}PowerPoint Document", ppt::DUAL)) {
         return Err(DecodeError::Unsupported(
-            "PowerPoint 95 或更早的格式".into(),
+            "暂不支持 PowerPoint 95 及更早版本的格式".into(),
         ));
     }
     match kind(&file).ok_or_else(broken)? {

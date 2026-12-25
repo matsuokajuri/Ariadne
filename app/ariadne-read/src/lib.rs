@@ -120,9 +120,7 @@ pub fn tidy() {
 /// 打开一个文件：先看这里有没有更好的读法，再交给 Specular，都不认识就看是不是文字。
 pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
     if !source.is_folder() && source.bytes().is_empty() {
-        return Err(DecodeError::Unsupported(
-            "打不开：文件是空的，里面什么也没有".into(),
-        ));
+        return Err(DecodeError::Unsupported("无法打开：文件为空".into()));
     }
     if let Some(r) = own(&source) {
         return r;
@@ -310,10 +308,10 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         Unshown::Attachment(name) => Some(&**name),
         Unshown::LiveForm => None,
     });
-    let files = some(files.collect()).map(|f| format!("夹带的附件没有打开：{f}"));
-    let form = all.contains(&Unshown::LiveForm).then(|| {
-        "这是动态表单（XFA），要用 Adobe Acrobat 才能看，现在看到的只是它留的占位页".to_owned()
-    });
+    let files = some(files.collect()).map(|f| format!("包含未显示的附件：{f}"));
+    let form = all
+        .contains(&Unshown::LiveForm)
+        .then(|| "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占位页".to_owned());
     form.into_iter().chain(files).collect()
 }
 
@@ -333,7 +331,7 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
             .collect();
         lost.sort_unstable();
         lost.dedup();
-        let lost = some(lost).map(|l| format!("缺贴图：{l}"));
+        let lost = some(lost).map(|l| format!("缺少贴图：{l}"));
         return told.into_iter().chain(lost).collect();
     }
     let Some(d) = s.drawing() else {
@@ -361,9 +359,9 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
             .filter(|f| f.to_ascii_lowercase().ends_with(".shx"))
             .collect(),
     );
-    lost.map(|l| format!("没画出来：{l}"))
+    lost.map(|l| format!("未显示：{l}"))
         .into_iter()
-        .chain(fonts.map(|f| format!("缺字体 {f}")))
+        .chain(fonts.map(|f| format!("缺少字体 {f}")))
         .collect()
 }
 
@@ -374,8 +372,8 @@ fn entity(name: &str) -> &str {
         "REGION" => "面域",
         n if n.ends_with("SURFACE") => "曲面",
         "MESH" => "网格",
-        "OLE2FRAME" | "OLEFRAME" => "嵌入的对象",
-        "ACAD_PROXY_ENTITY" => "插件的对象",
+        "OLE2FRAME" | "OLEFRAME" => "嵌入对象",
+        "ACAD_PROXY_ENTITY" => "第三方对象",
         "IMAGE" => "外部图片",
         "WIPEOUT" => "遮罩",
         "PDFUNDERLAY" | "DWFUNDERLAY" | "DGNUNDERLAY" => "参考底图",
@@ -462,7 +460,7 @@ pub fn page_name(l: &PageLabel) -> Option<String> {
         PageLabel::Slide(s) => Some(match s {
             SlideImage::Main => "切片".into(),
             SlideImage::Label => "标签".into(),
-            SlideImage::Macro => "整片玻片".into(),
+            SlideImage::Macro => "全玻片图像".into(),
             SlideImage::Thumbnail => "缩略图".into(),
             SlideImage::Other(n) => n.to_string(),
         }),
@@ -490,7 +488,7 @@ pub fn made(g: &Generated) -> String {
         Generated::Page(n) => format!("第 {n} 页"),
         Generated::Layer(n) => format!("图层 {n}"),
         Generated::Map => "地图".into(),
-        Generated::BoardLayers => "各层叠放".into(),
+        Generated::BoardLayers => "图层叠加".into(),
         Generated::BoardTop => "正面".into(),
         Generated::BoardBottom => "背面".into(),
         Generated::ChartFrame => "边框".into(),
@@ -508,49 +506,49 @@ pub fn made(g: &Generated) -> String {
 /// 给用户看的失败原因。
 pub fn explain(e: &DecodeError) -> String {
     match e {
-        DecodeError::UnsupportedFormat => "暂时不认识这种文件".into(),
+        DecodeError::UnsupportedFormat => "不支持此文件格式".into(),
         DecodeError::Unsupported(what) => reason(what),
         DecodeError::Truncated(_) => "文件不完整".into(),
-        DecodeError::Malformed(_) => "打不开：文件已损坏，或者内容和扩展名对不上".into(),
+        DecodeError::Malformed(_) => "无法打开：文件已损坏，或内容与扩展名不符".into(),
         DecodeError::NotOneOf { ext, formats } => {
             format!(
-                "打不开：扩展名是 .{ext}，但里面不是认得的那几种（{}）",
+                "无法打开：扩展名为 .{ext}，但内容不属于已知格式（{}）",
                 formats.join("、")
             )
         }
         DecodeError::Ambiguous(a) => {
             let list: Vec<&str> = a.candidates.iter().map(|c| c.format.name()).collect();
             format!(
-                "说不准这个 .{} 是哪种文件，可能是：{}",
+                "无法确定此 .{} 文件的格式，可能是：{}",
                 a.ext,
                 list.join("、")
             )
         }
-        DecodeError::TooLarge => "打不开：图太大了".into(),
+        DecodeError::TooLarge => "无法打开：图像尺寸过大".into(),
         DecodeError::NeedsMemory(m) => {
             let gb = |n: u64| n as f64 / f64::from(1 << 30);
             format!(
-                "打不开：要 {:.1} GB 空闲内存，现在只剩 {:.1} GB",
+                "无法打开：内存不足，需要 {:.1} GB，当前可用 {:.1} GB",
                 gb(m.needed),
                 gb(m.free)
             )
         }
         DecodeError::NeedsDecoder(id) => {
             format!(
-                "打不开：要先装 {} 的免费解码器 {}",
+                "无法打开：需要安装 {} 的免费解码器 {}",
                 id.vendor(),
                 id.decoder_name()
             )
         }
         DecodeError::Cancelled => "已取消".into(),
         DecodeError::Io(e) => match e.kind() {
-            std::io::ErrorKind::NotFound => "找不到这个文件".into(),
+            std::io::ErrorKind::NotFound => "找不到此文件".into(),
             std::io::ErrorKind::PermissionDenied => {
-                "没有权限读这个文件，或者它正被别的程序占用".into()
+                "无法读取文件：没有访问权限，或文件正被其他程序占用".into()
             }
-            _ => "读不了这个文件：磁盘或网络出错".into(),
+            _ => "无法读取文件：磁盘或网络错误".into(),
         },
-        DecodeError::Internal(_) => "打不开：读到一半程序出错了，这是 Ariadne 的问题".into(),
+        DecodeError::Internal(_) => "无法打开：Ariadne 内部错误".into(),
     }
 }
 
@@ -560,40 +558,48 @@ pub fn reason(what: &str) -> String {
     let low = what.to_ascii_lowercase();
     let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
     if has(&["encrypted", "copy-protected", "drm"]) {
-        "打不开：文件加了版权保护".into()
+        "无法打开：文件受版权保护".into()
     } else if has(&["no video or sound"]) {
-        "放不了：里面没有画面，也没有声音".into()
+        "无法播放：文件不包含视频或音频".into()
     } else if has(&["no hardware video decoder"]) {
-        "放不了：这台电脑的显卡解不了这种视频".into()
-    } else if what.starts_with("打不开") {
-        what.to_owned()
+        "无法播放：当前显卡不支持解码此视频".into()
     } else if let Some(name) = what.strip_suffix(" video") {
-        format!("放不了：还没有 {name} 这种画面的解码器")
+        format!("无法播放：暂不支持 {name} 视频编码")
     } else if let Some(name) = what.strip_suffix(" compression") {
-        format!("暂时不支持 {name} 这种压缩方式")
+        format!("暂不支持 {name} 压缩方式")
     } else if has(&["is missing", " beside "]) {
         match what.split([' ', '"', '“', '”']).find(|w| is_file_name(w)) {
-            Some(f) => format!("打不开：要和它放在一起的 {f} 不见了"),
-            None => "打不开：要和它放在一起的数据文件不见了".into(),
+            Some(f) => format!("无法打开：缺少配套文件 {f}"),
+            None => "无法打开：缺少配套的数据文件".into(),
+        }
+    } else if what.starts_with(|c| c > '\u{2e7f}') {
+        // 自己写的，已经是整句。
+        if ["无法", "不支持", "暂不支持"]
+            .iter()
+            .any(|w| what.starts_with(w))
+        {
+            what.to_owned()
+        } else {
+            format!("无法打开：{what}")
         }
     } else if has(&["without triangles"]) {
-        "打不开：这个模型里没有能画的面，可能只有灯光、骨架，或者只是引用别的文件".into()
+        "无法打开：模型不包含可显示的面，可能仅有灯光、骨架或外部引用".into()
     } else if has(&["headerless volume"]) {
-        "打不开：这是没有说明的原始数据，少了写着尺寸和类型的那个文件".into()
+        "无法打开：原始数据缺少描述尺寸和类型的头文件".into()
     } else if has(&["no geometry column"]) {
-        "打不开：里面是一张数据表，没有地图图形".into()
+        "无法打开：数据表不包含地图图形".into()
     } else if has(&["python objects"]) {
-        "打不开：里面存的是 Python 对象，要运行 Python 才读得出来".into()
+        "无法打开：文件存储的是 Python 对象，需要 Python 环境才能读取".into()
     } else if has(&["no published", "no public"]) {
-        "暂时不支持：厂家没有公开这个版本的格式".into()
+        "暂不支持：厂商未公开此版本的格式".into()
     } else if has(&["on its own", "open the document itself"]) {
-        "打不开：这只是整份文件里的一部分，要打开主文件才看得到".into()
+        "无法打开：此文件仅为文档的一部分，请打开主文件".into()
     } else if has(&["correction file"]) {
-        "打不开：这是无损补充文件，要放的是同名的 .wv".into()
+        "无法打开：此文件为无损补充数据，请打开同名的 .wv 文件".into()
     } else if has(&["on a server", "remote "]) {
-        "打不开：内容在网上，Ariadne 不联网".into()
+        "无法打开：内容位于网络，Ariadne 不访问网络".into()
     } else if has(&["scanner data", "sinogram"]) {
-        "打不开：这是扫描仪的原始数据，还没有重建成图像".into()
+        "无法打开：扫描仪原始数据尚未重建为图像".into()
     } else if low.starts_with("no ")
         || has(&[
             "holds no ",
@@ -605,9 +611,9 @@ pub fn reason(what: &str) -> String {
             "holds binary data",
         ])
     {
-        "打不开：里面没有能显示的内容".into()
+        "无法打开：文件不包含可显示的内容".into()
     } else {
-        format!("暂时不支持：{what}")
+        format!("暂不支持：{what}")
     }
 }
 
@@ -655,15 +661,18 @@ mod tests {
     /// 做不到的要说清楚缺什么，不能拿别的东西顶替。
     #[test]
     fn refusals_name_what_is_missing() {
-        assert!(refused("a.eps", b"%!PS-Adobe-3.0 EPSF-3.0\nfoo\n").starts_with("打不开"));
+        assert!(refused("a.eps", b"%!PS-Adobe-3.0 EPSF-3.0\nfoo\n").starts_with("无法打开"));
         assert!(explain(&DecodeError::Unsupported("encrypted MXF".into())).contains("版权保护"));
         assert!(!explain(&DecodeError::TooLarge).is_ascii());
         assert_eq!(
             reason("DjVu document part \"shared_anno.iff\" is missing"),
-            "打不开：要和它放在一起的 shared_anno.iff 不见了"
+            "无法打开：缺少配套文件 shared_anno.iff"
         );
-        assert!(reason("no image dataset in the HDF5 file").contains("没有能显示"));
-        assert!(!reason("PAR/REC version 3: only versions 4 to 4.2 are read").contains("没有能"));
+        assert!(reason("no image dataset in the HDF5 file").contains("不包含可显示"));
+        assert!(!reason("PAR/REC version 3: only versions 4 to 4.2 are read").contains("不包含"));
+        // 自己写的整句不再套一层。
+        assert_eq!(reason("不支持此版本的 DWG"), "不支持此版本的 DWG");
+        assert_eq!(reason("表格为空"), "无法打开：表格为空");
     }
 
     /// 老字体外面的包装：解开以后还是同一个字体。

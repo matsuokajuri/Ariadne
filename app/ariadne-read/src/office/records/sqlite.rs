@@ -74,7 +74,7 @@ fn wrong(e: &specular_sandbox::Error) -> DecodeError {
             message,
         } => DecodeError::Malformed(message.clone()),
         Error::Remote { message, .. } => DecodeError::Unsupported(message.clone()),
-        e => DecodeError::Unsupported(format!("读数据库的进程没能启动：{e}")),
+        e => DecodeError::Unsupported(format!("无法启动数据库读取进程：{e}")),
     }
 }
 
@@ -121,9 +121,9 @@ pub fn open(source: &Arc<Source>) -> Made {
     }
     if out.is_empty() {
         return Err(DecodeError::Unsupported(if lost > 0 {
-            "数据库里只有读不了的表（全文索引之类的虚拟表）".into()
+            "数据库仅包含无法读取的虚拟表（如全文索引）".into()
         } else {
-            "数据库是空的，里面一张表也没有".into()
+            "数据库为空，不包含任何表".into()
         }));
     }
     let mut what = format!("SQLite 数据库，{tables} 张表");
@@ -131,10 +131,10 @@ pub fn open(source: &Arc<Source>) -> Made {
         what += &format!("，{views} 个视图");
     }
     if lost > 0 {
-        what += &format!("；另有 {lost} 个虚拟表读不了");
+        what += &format!("；另有 {lost} 个虚拟表无法读取");
     }
     if rough {
-        what += "；表很大，行数是估计的";
+        what += "；行数为估计值";
     }
     Ok((what, out))
 }
@@ -288,7 +288,7 @@ impl Records for Shelf {
                 out.extend(self.read(from + half as u64, n - half, cols, brief));
                 return out;
             }
-            Err(e) => return vec![vec![Datum::faint(format!("读不出来：{e}"))]],
+            Err(e) => return vec![vec![Datum::faint(format!("无法读取：{e}"))]],
         };
         if let (Order::Sparse { seen, .. }, Some(SqlValue::Int(id))) =
             (&self.order, rows.first().and_then(|r| r.last()))

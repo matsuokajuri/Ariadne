@@ -81,7 +81,7 @@ impl App {
     pub(super) fn step_order(&mut self) {
         let next = (self.memory.order() + 1) % 4;
         self.set_order(next);
-        self.toast(["放完这一张就停", "整张循环", "单曲循环", "随机播放"][usize::from(next)]);
+        self.toast(["顺序播放", "列表循环", "单曲循环", "随机播放"][usize::from(next)]);
         self.save_later();
     }
 
@@ -143,7 +143,7 @@ impl App {
         self.show_lyrics();
         self.show_ways();
         if session.animation().is_none() {
-            self.toast("这个文件的声音暂时放不了");
+            self.toast("暂不支持此文件的音频");
             if self.auto {
                 self.next_track(true);
             }
@@ -211,7 +211,7 @@ impl App {
             let texture = gpu.draw(&self.quads, (look.w as u32, look.h as u32), roll::BACK);
             match Image::try_from(texture) {
                 Ok(i) => ui.set_roll(i),
-                Err(e) => eprintln!("卷帘画不出来：{e}"),
+                Err(e) => eprintln!("无法渲染钢琴卷帘：{e}"),
             }
             #[cfg(feature = "script")]
             self.smooth.get_mut().paint(now, t);
@@ -248,8 +248,8 @@ impl App {
                     p.duration().unwrap_or_default(),
                 );
                 p.start_from(at);
-                self.toast(&format!("从 {} 接着放", clock(at, d)));
-                self.ui().set_toast_button("从头放".into());
+                self.toast(&format!("从 {} 继续播放", clock(at, d)));
+                self.ui().set_toast_button("从头播放".into());
                 self.hide_toast(Duration::from_secs(5));
             }
         }
@@ -316,7 +316,7 @@ impl App {
             self.memory.set_window(w);
         }
         self.memory.save();
-        self.save_options();
+        self.settle_options();
         // 接下来可能还要等一会儿临时文件，窗口都关了，声音不能还响着。
         if let Some(p) = &self.playing {
             p.set_volume(0.0, true);
@@ -433,14 +433,14 @@ impl App {
             match why {
                 S::NoTrack => {}
                 S::Unsupported(c) if song => {
-                    self.toast(&format!("放不了：{c} 声音暂时不支持"));
+                    self.toast(&format!("无法播放：暂不支持 {c} 音频"));
                     if self.auto && self.next_track(true) {
                         return;
                     }
                 }
                 S::Unsupported(c) => self.voice_failed(&c),
-                S::NoDevice(_) => self.toast("没有可用的声音设备"),
-                S::Failed(_) => self.toast("声音解码中断了"),
+                S::NoDevice(_) => self.toast("没有可用的音频输出设备"),
+                S::Failed(_) => self.toast("音频解码中断"),
             }
         }
         if let Some(e) = error {
@@ -608,7 +608,7 @@ impl App {
         p.seek(t);
         self.toast(&format!(
             "{} {} 秒  {}",
-            if forward { "前进" } else { "后退" },
+            if forward { "快进" } else { "快退" },
             step.as_secs(),
             clock(t, d)
         ));
@@ -640,9 +640,9 @@ impl App {
         let span = p.mark(now);
         let d = p.duration().unwrap_or_default();
         self.toast(&match span {
-            Some((a, None)) => format!("从 {} 开始反复，再按 B 定结尾", fine(a, d)),
-            Some((a, Some(b))) => format!("反复放 {} 到 {}", fine(a, d), fine(b, d)),
-            None => "不再反复".into(),
+            Some((a, None)) => format!("A-B 循环：起点 {}，再按 B 设置终点", fine(a, d)),
+            Some((a, Some(b))) => format!("A-B 循环：{} 至 {}", fine(a, d), fine(b, d)),
+            None => "已取消 A-B 循环".into(),
         });
         self.show_span();
         self.tick();
@@ -675,13 +675,13 @@ impl App {
         let on = self.memory.subtitles();
         let Some(s) = self.subs.as_mut().filter(|s| on && s.current().is_some()) else {
             if self.subs.is_some() {
-                self.toast("没有在显示的字幕");
+                self.toast("当前没有显示字幕");
             }
             return;
         };
         s.set_late(moved(s.late(), by));
         let text = lateness(s.late());
-        self.toast(&format!("字幕{}", text.replace("准时", "时间还原了")));
+        self.toast(&format!("字幕{}", text.replace("未调整", "时间已还原")));
         self.show_tune();
         self.tick();
     }
@@ -799,7 +799,7 @@ impl App {
     pub(super) fn toggle_subs(&mut self) {
         let Some(s) = &mut self.subs else { return };
         if s.sources.is_empty() {
-            return self.toast("这个视频没有字幕");
+            return self.toast("此视频没有字幕");
         }
         let on = !(self.memory.subtitles() && s.current().is_some());
         if on && s.current().is_none() {
@@ -863,7 +863,7 @@ impl App {
             }
             Err(e) => {
                 s.failed(key);
-                self.toast(&format!("字幕{e}"));
+                self.toast(&e);
                 self.read_sub();
             }
         }
@@ -993,7 +993,7 @@ impl App {
         }
         match self.voices.next() {
             Some(i) => self.pick_voice(i as i32),
-            None => self.toast("没有别的音轨"),
+            None => self.toast("没有其他音轨"),
         }
     }
 
@@ -1009,8 +1009,8 @@ impl App {
         let next = self.voices.failed();
         let name = self.voices.current().map(|v| v.label.clone());
         self.toast(&match (next, name) {
-            (Some(_), Some(n)) => format!("{codec} 声音暂时不支持，换成：{n}"),
-            _ => format!("只有画面：{codec} 声音暂时不支持"),
+            (Some(_), Some(n)) => format!("暂不支持 {codec} 音频，已切换到：{n}"),
+            _ => format!("仅播放画面：暂不支持 {codec} 音频"),
         });
         if let Some(id) = next {
             self.listen(id);
@@ -1035,7 +1035,7 @@ impl App {
 
     pub(super) fn add_lyrics(&mut self, file: &Path) {
         let Some(words) = Words::read(file) else {
-            return self.toast("这个歌词文件读不了");
+            return self.toast("无法读取此歌词文件");
         };
         if let Some(s) = self.item.as_mut().and_then(|i| i.song.as_mut()) {
             s.words = Some(words);
@@ -1043,7 +1043,7 @@ impl App {
         self.show_lyrics();
         self.layout();
         self.show_transport(Instant::now());
-        self.toast("已换上这份歌词");
+        self.toast("已载入歌词");
     }
 
     pub(super) fn show_lyrics(&self) {
@@ -1160,9 +1160,9 @@ fn moved(ms: i64, by: i32) -> i64 {
 fn lateness(ms: i64) -> String {
     let s = ms.unsigned_abs() as f64 / 1000.0;
     match ms {
-        0 => "准时".into(),
-        1.. => format!("晚 {s:.1} 秒"),
-        _ => format!("早 {s:.1} 秒"),
+        0 => "未调整".into(),
+        1.. => format!("延后 {s:.1} 秒"),
+        _ => format!("提前 {s:.1} 秒"),
     }
 }
 
@@ -1247,21 +1247,21 @@ pub(super) fn clock(t: Duration, total: Duration) -> String {
     }
 }
 
-/// 画面放到一半停下来的原因，给人看的。
 /// 带十分之几秒。
 fn fine(t: Duration, total: Duration) -> String {
     format!("{}.{}", clock(t, total), t.subsec_millis() / 100)
 }
 
+/// 画面放到一半停下来的原因，给人看的。
 fn broken(why: &str) -> String {
     if let Some(what) = why.strip_prefix("unsupported: ") {
         ariadne_read::reason(what)
     } else if why.contains("no frames") {
-        "放不了：一帧画面也解不出来，文件可能坏了".into()
+        "无法播放：未能解码任何画面，文件可能已损坏".into()
     } else if why.starts_with("i/o") {
-        "播放中断：读文件时出错了".into()
+        "播放中断：读取文件时出错".into()
     } else {
-        "播放中断：后面的画面坏了".into()
+        "播放中断：后续画面已损坏".into()
     }
 }
 
@@ -1276,7 +1276,7 @@ mod tests {
         assert_eq!(moved(700, 0), 0);
         assert_eq!(moved(600_000, 1), 600_000);
         let said = [0, 100, -1200].map(lateness);
-        assert_eq!(said, ["准时", "晚 0.1 秒", "早 1.2 秒"]);
+        assert_eq!(said, ["未调整", "延后 0.1 秒", "提前 1.2 秒"]);
     }
 
     #[test]

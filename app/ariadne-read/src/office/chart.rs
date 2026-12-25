@@ -524,7 +524,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
         .as_ref()
         .and_then(|p| Some((p.xml(path)?, p.rels(path))))
     else {
-        return super::shapes::note("图表（文件里缺了它的数据）", w, h);
+        return super::shapes::note("图表（缺少数据）", w, h);
     };
     let look = Look {
         rels: &rels,
@@ -539,7 +539,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
     let x = if x.kid("chartData").is_some() {
         match extra::classic(&x, kit.cells.as_ref()) {
             Some(x) => x,
-            None => return super::shapes::note("地图图表要联网的地图数据，画不出来", w, h),
+            None => return super::shapes::note("地图图表需要联网数据，无法显示", w, h),
         }
     } else {
         x
@@ -550,7 +550,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
             r2(w),
             r2(h)
         ),
-        None => super::shapes::note("这种图表暂时画不出来", w, h),
+        None => super::shapes::note("暂不支持此类图表", w, h),
     }
 }
 

@@ -4,7 +4,7 @@
 //! 有几项（字幕开关、怎么翻页……）在用的时候也能随手改，它们和文件记录一起存在 `memory.rs`，
 //! 表里写成 [`At::App`]，由 `app/options.rs` 去读写，不另存一份。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::time::Duration;
@@ -15,6 +15,16 @@ use specular_video::dialogue;
 use specular_video::dsp::SoundSettings;
 use specular_video::eq::{self, EqSettings};
 use specular_video::levelling::{Levelling, Mode};
+
+/// 登记“打开方式”时，一类文件里要哪些格式。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choice {
+    /// 0 全开，1 全关，2 自己选。
+    pub how: u8,
+    /// 自己选的有哪些；没选过是空的。
+    pub own: Option<BTreeSet<String>>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -36,13 +46,9 @@ pub struct Settings {
     /// 0 能看能放的都算，1 只走同一类。
     pub around: u8,
     pub wrap: bool,
-    /// 登记“打开方式”时要哪几类。登记了没有不记在这里，看注册表（见 `opens.rs`）。
-    pub opens_video: bool,
-    pub opens_sound: bool,
-    pub opens_picture: bool,
-    pub opens_paper: bool,
-    pub opens_text: bool,
-    pub opens_special: bool,
+    /// 登记“打开方式”时每一类要哪些格式；没动过的类不在里面（见 `opens.rs`）。登记了
+    /// 没有不记在这里，看注册表。
+    pub opens: BTreeMap<String, Choice>,
     pub remember: bool,
 
     // --- 播放 ---
@@ -163,12 +169,7 @@ impl Default for Settings {
             sort: 0,
             around: 0,
             wrap: false,
-            opens_video: true,
-            opens_sound: true,
-            opens_picture: true,
-            opens_paper: true,
-            opens_text: false,
-            opens_special: true,
+            opens: BTreeMap::new(),
             remember: true,
 
             autoplay: true,
@@ -411,6 +412,9 @@ impl Settings {
                 _ => {}
             }
         }
+        for c in self.opens.values_mut() {
+            c.how = c.how.min(crate::opens::SOME);
+        }
         for b in &mut self.bands {
             *b = if b.is_finite() { *b } else { 0.0 }.clamp(-eq::MAX_DB, eq::MAX_DB);
         }
@@ -471,7 +475,7 @@ pub fn save() {
     let all = merged(there.unwrap_or_default(), kept.as_ref(), &mine);
     match crate::memory::write(&file, &all) {
         Ok(()) => *kept = Some(mine),
-        Err(e) => eprintln!("设置没能存下来：{e}"),
+        Err(e) => eprintln!("无法保存设置：{e}"),
     }
 }
 
@@ -530,6 +534,8 @@ pub enum Kind {
     File,
     Bands,
     Button(&'static str),
+    /// 点进去另有一页。
+    Enter,
     /// 一句话，不能改。
     Said,
     /// 照现在的样子画给人看。
@@ -568,7 +574,7 @@ fn percent(v: i32) -> String {
 
 fn signed(v: i32) -> String {
     match v {
-        0 => "原样".into(),
+        0 => "默认".into(),
         1.. => format!("+{v}"),
         _ => format!("−{}", -v),
     }
@@ -577,16 +583,16 @@ fn signed(v: i32) -> String {
 fn sides(v: i32) -> String {
     match v {
         0 => "居中".into(),
-        1.. => format!("偏右 {v}%"),
-        _ => format!("偏左 {}%", -v),
+        1.. => format!("右 {v}%"),
+        _ => format!("左 {}%", -v),
     }
 }
 
-const TONES: &[&str] = &["跟着界面", "白纸", "米黄", "夜间"];
-const FLOWS: &[&str] = &["往下滚", "一次一页", "两页并排"];
+const TONES: &[&str] = &["跟随主题", "白色", "米黄", "夜间"];
+const FLOWS: &[&str] = &["连续滚动", "单页", "双页"];
 
 use At::{App, Own};
-use Kind::{Bands, Button, File, Ink, List, Pick, Said, Sample, Step, Switch};
+use Kind::{Bands, Button, Enter, File, Ink, List, Pick, Said, Sample, Step, Switch};
 
 /// 快捷键那一页的内容由 `keys.rs` 给。
 pub const KEYS: usize = 6;
@@ -600,20 +606,20 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "theme",
-                        "深浅色",
+                        "主题",
                         "",
                         Pick(&["跟随系统", "浅色", "深色"], Own(|s| &mut s.theme)),
                     ),
                     row(
                         "mica",
-                        "透出桌面的颜色",
-                        "窗口的底色带一点桌面背景。重新打开 Ariadne 以后生效",
+                        "窗口透明效果",
+                        "窗口背景透出桌面颜色。重新启动 Ariadne 后生效",
                         Switch(Own(|s| &mut s.mica)),
                     ),
                     row(
                         "hints",
-                        "按钮的说明",
-                        "鼠标停在按钮上，说它做什么、按哪个键",
+                        "显示按钮提示",
+                        "鼠标悬停时显示按钮的功能和快捷键",
                         Switch(Own(|s| &mut s.hints)),
                     ),
                 ],
@@ -623,26 +629,26 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "window",
-                        "打开时的大小",
+                        "启动时的窗口大小",
                         "",
-                        Pick(&["和上次一样", "平常的大小"], Own(|s| &mut s.window)),
+                        Pick(&["上次的大小", "默认大小"], Own(|s| &mut s.window)),
                     ),
                     row(
                         "top",
-                        "总在最前面",
-                        "别的窗口盖不住它",
-                        Pick(&["不用", "放视频时", "一直"], Own(|s| &mut s.top)),
+                        "窗口置顶",
+                        "使窗口始终位于其他窗口之前",
+                        Pick(&["关闭", "播放视频时", "始终"], Own(|s| &mut s.top)),
                     ),
                     row(
                         "single",
-                        "再打开一个文件时",
-                        "从资源管理器里双击文件的时候",
-                        Pick(&["另开一个窗口", "用已经开着的"], Own(|s| &mut s.single)),
+                        "打开新文件时",
+                        "从资源管理器打开文件时的行为",
+                        Pick(&["新建窗口", "使用现有窗口"], Own(|s| &mut s.single)),
                     ),
                     row(
                         "hide",
-                        "控件多久收起来",
-                        "全屏、放映和放视频时，鼠标停下以后",
+                        "自动隐藏控件",
+                        "全屏、放映和播放视频时，鼠标静止后的等待时间",
                         Pick(
                             &["1 秒", "2 秒", "3 秒", "5 秒", "10 秒"],
                             Own(|s| &mut s.hide),
@@ -651,91 +657,91 @@ pub const TABS: &[Tab] = &[
                 ],
             },
             Group {
-                name: "上一个、下一个文件",
+                name: "文件切换",
                 rows: &[
                     row(
                         "sort",
-                        "文件夹里按什么排",
+                        "排序方式",
                         "",
                         Pick(
-                            &["名字", "时间，新的在前", "大小，大的在前", "类型"],
+                            &["名称", "修改时间（从新到旧）", "大小（从大到小）", "类型"],
                             Own(|s| &mut s.sort),
                         ),
                     ),
                     row(
                         "around",
-                        "走哪些文件",
-                        "同一类是说看图时只换图，看视频时只换视频",
-                        Pick(&["能打开的都算", "只走同一类"], Own(|s| &mut s.around)),
+                        "切换范围",
+                        "仅同类文件：浏览图片时只切换图片，播放视频时只切换视频",
+                        Pick(&["所有支持的文件", "仅同类文件"], Own(|s| &mut s.around)),
                     ),
                     row(
                         "wrap",
-                        "走到头就绕回去",
-                        "最后一个的下一个是第一个",
+                        "循环切换",
+                        "在最后一个文件之后返回第一个文件",
                         Switch(Own(|s| &mut s.wrap)),
                     ),
                 ],
             },
             Group {
-                name: "默认打开方式",
+                name: "文件关联",
                 rows: &[
                     row(
                         "opens",
-                        "让 Windows 认识 Ariadne",
-                        "在 Windows 的注册表里登记，右键的“打开方式”里就有它。关掉就都清掉",
+                        "注册文件关联",
+                        "在 Windows 注册表中注册，将 Ariadne 添加到“打开方式”菜单。关闭后移除所有注册信息",
                         Switch(App),
                     ),
                     row(
                         "opens_video",
                         "视频",
-                        "mp4、mkv、mov、avi、ts、rmvb……",
-                        Switch(Own(|s| &mut s.opens_video)),
+                        "mp4、mkv、mov、avi、ts、rmvb 等",
+                        Enter,
                     ),
                     row(
                         "opens_sound",
                         "音乐和 MIDI",
-                        "mp3、flac、m4a、wav、ape、mid……，还有播放列表",
-                        Switch(Own(|s| &mut s.opens_sound)),
+                        "mp3、flac、m4a、wav、ape、mid 等，包括播放列表",
+                        Enter,
                     ),
                     row(
                         "opens_picture",
                         "图片",
-                        "jpg、png、webp、heic、gif、svg、psd、相机原片……",
-                        Switch(Own(|s| &mut s.opens_picture)),
+                        "jpg、png、webp、heic、gif、svg、psd、相机 RAW 等",
+                        Enter,
                     ),
                     row(
                         "opens_paper",
-                        "文档和书",
-                        "PDF、Word、Excel、PowerPoint、epub、mobi、djvu……",
-                        Switch(Own(|s| &mut s.opens_paper)),
+                        "文档和电子书",
+                        "PDF、Word、Excel、PowerPoint、epub、mobi、djvu 等",
+                        Enter,
                     ),
                     row(
                         "opens_text",
-                        "文字和数据",
-                        "txt、md、csv、json、html、sqlite……",
-                        Switch(Own(|s| &mut s.opens_text)),
+                        "文本和数据",
+                        "txt、md、csv、json、html、sqlite 等",
+                        Enter,
                     ),
                     row(
                         "opens_special",
-                        "三维、图纸、地图和专业数据",
-                        "stl、step、dwg、字体、shp、gpx、dcm、fits……",
-                        Switch(Own(|s| &mut s.opens_special)),
+                        "三维模型、图纸、地图和专业数据",
+                        "stl、step、dwg、ttf、shp、gpx、dcm、fits 等",
+                        Enter,
                     ),
                     row(
                         "opens_pick",
-                        "双击就用 Ariadne 打开",
-                        "最后这一步只能由你在 Windows 里选：在打开的那一页，给想要的类型各选一次",
-                        Button("去 Windows 里选…"),
+                        "设为默认应用",
+                        "默认应用须由用户在 Windows 设置中指定。请在打开的页面中为所需格式选择 Ariadne",
+                        Button("打开 Windows 设置…"),
                     ),
                 ],
             },
             Group {
-                name: "记录",
+                name: "历史记录",
                 rows: &[
                     row(
                         "remember",
-                        "记住看到哪里",
-                        "还有选过的字幕和音轨。只记在这台电脑上，不存文件名，也不动文件",
+                        "记住浏览和播放位置",
+                        "同时保存所选的字幕和音轨。记录仅保存在本机，不包含文件名",
                         Switch(Own(|s| &mut s.remember)),
                     ),
                     row("forget", "清除记录", "", Button("清除")),
@@ -747,30 +753,33 @@ pub const TABS: &[Tab] = &[
         name: "播放",
         groups: &[
             Group {
-                name: "开始和放完",
+                name: "播放行为",
                 rows: &[
                     row(
                         "autoplay",
-                        "打开视频就开始放",
+                        "打开视频后自动播放",
                         "",
                         Switch(Own(|s| &mut s.autoplay)),
                     ),
                     row(
                         "resume",
-                        "上次没放完的",
+                        "未播放完的文件",
                         "",
-                        Pick(&["接着上次的地方", "从头放"], Own(|s| &mut s.resume)),
+                        Pick(&["从上次位置继续", "从头播放"], Own(|s| &mut s.resume)),
                     ),
                     row(
                         "after",
-                        "视频放完以后",
-                        "播放列表总是接着放下一个",
-                        Pick(&["停在最后", "放下一个", "从头再放"], Own(|s| &mut s.after)),
+                        "视频播放结束后",
+                        "播放列表始终自动播放下一个文件",
+                        Pick(
+                            &["停止", "播放下一个文件", "重复播放"],
+                            Own(|s| &mut s.after),
+                        ),
                     ),
                     row(
                         "keep_speed",
-                        "记住倍速",
-                        "下次打开 Ariadne 还用这次的倍速",
+                        "记住播放速度",
+                        "下次启动时沿用当前的播放速度",
                         Switch(Own(|s| &mut s.keep_speed)),
                     ),
                     row(
@@ -781,8 +790,8 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "awake",
-                        "放着的时候不熄屏",
-                        "放视频和放映时屏幕不熄，放音乐时电脑不睡",
+                        "播放时保持唤醒",
+                        "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠",
                         Switch(Own(|s| &mut s.awake)),
                     ),
                 ],
@@ -792,7 +801,7 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "step",
-                        "左右键一次走多少",
+                        "快进和快退的步长",
                         "",
                         Pick(
                             &["3 秒", "5 秒", "10 秒", "15 秒", "30 秒", "1 分钟"],
@@ -801,24 +810,21 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "video_wheel",
-                        "在画面上滚滚轮",
+                        "在画面上滚动滚轮",
                         "",
-                        Pick(&["调音量", "前进后退"], Own(|s| &mut s.video_wheel)),
+                        Pick(&["调节音量", "快进和快退"], Own(|s| &mut s.video_wheel)),
                     ),
                     row(
                         "click",
                         "单击画面",
                         "",
-                        Pick(&["播放、暂停", "什么也不做"], Own(|s| &mut s.click)),
+                        Pick(&["播放/暂停", "无操作"], Own(|s| &mut s.click)),
                     ),
                     row(
                         "double",
                         "双击画面",
                         "",
-                        Pick(
-                            &["全屏", "播放、暂停", "什么也不做"],
-                            Own(|s| &mut s.double),
-                        ),
+                        Pick(&["全屏", "播放/暂停", "无操作"], Own(|s| &mut s.double)),
                     ),
                 ],
             },
@@ -828,9 +834,9 @@ pub const TABS: &[Tab] = &[
                     row("look_sample", "", "", Sample),
                     row(
                         "fill",
-                        "和窗口比例不一样时",
+                        "画面与窗口比例不同时",
                         "",
-                        Pick(&["留黑边", "裁掉边，填满"], Own(|s| &mut s.fill)),
+                        Pick(&["保留黑边", "裁剪以填满窗口"], Own(|s| &mut s.fill)),
                     ),
                     row("bright", "亮度", "", Step(LOOKS, Own(|s| &mut s.bright))),
                     row(
@@ -839,23 +845,23 @@ pub const TABS: &[Tab] = &[
                         "",
                         Step(LOOKS, Own(|s| &mut s.contrast)),
                     ),
-                    row("vivid", "鲜艳程度", "", Step(LOOKS, Own(|s| &mut s.vivid))),
+                    row("vivid", "饱和度", "", Step(LOOKS, Own(|s| &mut s.vivid))),
                     row(
                         "hdr",
-                        "在 HDR 显示器上放出高光",
-                        "关掉就当普通画面显示，照片也一样",
+                        "HDR 输出",
+                        "在 HDR 显示器上呈现完整的亮度范围，同时适用于照片。关闭后按标准动态范围显示",
                         Switch(Own(|s| &mut s.hdr)),
                     ),
                     row(
                         "deinterlace",
-                        "去掉隔行的横纹",
-                        "老录像和电视节目一动就有的梳子一样的条纹。下次打开视频时生效",
+                        "反交错",
+                        "消除隔行扫描视频在运动时出现的横纹。下次打开视频时生效",
                         Switch(Own(|s| &mut s.deinterlace)),
                     ),
                     row(
                         "gpu",
-                        "用显卡解码",
-                        "省电，也更流畅；画面不对劲时可以关掉试试。下次打开视频时生效",
+                        "硬件解码",
+                        "使用显卡解码以降低功耗、提高流畅度。画面异常时可尝试关闭。下次打开视频时生效",
                         Switch(Own(|s| &mut s.gpu)),
                     ),
                 ],
@@ -868,10 +874,10 @@ pub const TABS: &[Tab] = &[
             Group {
                 name: "输出",
                 rows: &[
-                    row("device", "从哪儿出声", "", List),
+                    row("device", "输出设备", "", List),
                     row(
                         "balance",
-                        "左右平衡",
+                        "声道平衡",
                         "",
                         Step(
                             Span {
@@ -886,8 +892,8 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "mono",
-                        "左右声道合在一起",
-                        "只戴一边耳机时，两边的声音都听得到",
+                        "合并为单声道",
+                        "将左右声道混合输出，适合使用单侧耳机时",
                         Switch(Own(|s| &mut s.mono)),
                     ),
                 ],
@@ -897,43 +903,40 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "volume_step",
-                        "每次调多少",
-                        "上下键和滚轮的一格",
+                        "音量调节步长",
+                        "方向键和滚轮每次调节的幅度",
                         Pick(&["1%", "2%", "5%", "10%"], Own(|s| &mut s.volume_step)),
                     ),
                     row(
                         "volume_most",
-                        "最大能调到",
-                        "超过 100% 是放大，给声音太小的片子用；太响的地方会自动压住，不会爆音",
+                        "最大音量",
+                        "超过 100% 时放大音量，适合音量过小的文件。峰值会自动限制，避免失真",
                         Pick(&["100%", "150%", "200%"], Own(|s| &mut s.volume_most)),
                     ),
                     row(
                         "level",
-                        "不同文件音量不一",
-                        "拉到差不多响，换文件时不用再调音量",
-                        Pick(
-                            &["不管", "每个文件一样响", "整张专辑一起调"],
-                            Own(|s| &mut s.level),
-                        ),
+                        "音量均衡",
+                        "统一不同文件的响度",
+                        Pick(&["关闭", "按文件", "按专辑"], Own(|s| &mut s.level)),
                     ),
                     row(
                         "measure",
-                        "没写响度的，边放边量",
-                        "多数歌和几乎所有视频都没写",
+                        "实时测量响度",
+                        "用于未包含响度信息的文件",
                         Switch(Own(|s| &mut s.measure)),
                     ),
                     row(
                         "speech",
-                        "让人声更清楚",
-                        "说话声提起来，爆炸声压下去，晚上看片不吵人",
-                        Pick(&["不用", "轻", "中", "强"], Own(|s| &mut s.speech)),
+                        "人声增强",
+                        "提高对白音量，抑制突发的响声",
+                        Pick(&["关闭", "弱", "中", "强"], Own(|s| &mut s.speech)),
                     ),
                 ],
             },
             Group {
                 name: "均衡器",
                 rows: &[
-                    row("eq", "打开均衡器", "", Switch(Own(|s| &mut s.eq))),
+                    row("eq", "启用均衡器", "", Switch(Own(|s| &mut s.eq))),
                     row("preset", "预设", "", List),
                     row("bands", "", "", Bands),
                 ],
@@ -942,11 +945,11 @@ pub const TABS: &[Tab] = &[
                 name: "音轨",
                 rows: &[row(
                     "voice",
-                    "有几条音轨时先听",
-                    "没有这种话就听片子自己默认的；看的时候换过的，那部片子就听换过的",
+                    "首选音轨语言",
+                    "没有匹配的语言时使用文件的默认音轨。对单个文件手动选择的音轨优先",
                     Pick(
                         &[
-                            "片子默认的",
+                            "文件默认",
                             "普通话",
                             "粤语",
                             "英语",
@@ -967,26 +970,26 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "order",
-                        "一首放完以后",
+                        "播放顺序",
                         "",
-                        Pick(&["顺着放", "整张循环", "单曲循环", "随机"], App),
+                        Pick(&["顺序播放", "列表循环", "单曲循环", "随机"], App),
                     ),
                     row(
                         "lyric_size",
-                        "歌词的大小",
+                        "歌词字号",
                         "",
                         Pick(&["小", "中", "大", "特大"], Own(|s| &mut s.lyric_size)),
                     ),
                     row(
                         "lyric_more",
-                        "显示歌词的翻译",
+                        "显示歌词翻译",
                         "",
                         Switch(Own(|s| &mut s.lyric_more)),
                     ),
                     row(
                         "soundfont",
-                        "MIDI 的音色",
-                        "自己有好的音色库（.sf2）可以在这里选。下次打开 MIDI 时生效",
+                        "MIDI 音色库",
+                        "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效",
                         File,
                     ),
                 ],
@@ -1002,8 +1005,8 @@ pub const TABS: &[Tab] = &[
                     row("subs", "显示字幕", "", Switch(App)),
                     row(
                         "sub_lang",
-                        "有几条字幕时先看",
-                        "没有这种语言就按中文、片子默认的顺序找",
+                        "首选字幕语言",
+                        "没有匹配的语言时，依次使用中文字幕和文件的默认字幕",
                         Pick(
                             &[
                                 "简体中文",
@@ -1015,21 +1018,21 @@ pub const TABS: &[Tab] = &[
                                 "德语",
                                 "西班牙语",
                                 "俄语",
-                                "片子默认的",
+                                "文件默认",
                             ],
                             Own(|s| &mut s.sub_lang),
                         ),
                     ),
                     row(
                         "sub_ass",
-                        "带特效的字幕",
-                        "字幕组做的，自己带着字体、颜色和动作",
-                        Pick(&["照作者画的样子", "用下面的样子"], Own(|s| &mut s.sub_ass)),
+                        "ASS 特效字幕",
+                        "包含字体、颜色和动画的字幕",
+                        Pick(&["使用原有样式", "使用以下样式"], Own(|s| &mut s.sub_ass)),
                     ),
                 ],
             },
             Group {
-                name: "样子",
+                name: "样式",
                 rows: &[
                     row("sub_sample", "", "", Sample),
                     row("sub_font", "字体", "", List),
@@ -1057,20 +1060,20 @@ pub const TABS: &[Tab] = &[
                     row(
                         "sub_color",
                         "颜色",
-                        "字幕自己带了颜色的，还是它自己的",
+                        "字幕自带的颜色优先",
                         Ink(&INKS, Own(|s| &mut s.sub_color)),
                     ),
                     row(
                         "sub_edge",
                         "描边",
                         "",
-                        Pick(&["没有", "细", "中", "粗"], Own(|s| &mut s.sub_edge)),
+                        Pick(&["无", "细", "中", "粗"], Own(|s| &mut s.sub_edge)),
                     ),
                     row(
                         "sub_back",
-                        "垫一块底色",
+                        "背景",
                         "",
-                        Pick(&["不垫", "半透明", "黑色"], Own(|s| &mut s.sub_back)),
+                        Pick(&["无", "半透明", "黑色"], Own(|s| &mut s.sub_back)),
                     ),
                 ],
             },
@@ -1079,8 +1082,8 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "sub_margin",
-                        "离底边多远",
-                        "占画面高度的多少",
+                        "与底边的距离",
+                        "占画面高度的百分比",
                         Step(
                             Span {
                                 from: 0,
@@ -1094,9 +1097,9 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "sub_place",
-                        "画面下面有黑边时",
-                        "蓝光那样画成图的、照作者画的，还在原来的地方",
-                        Pick(&["留在画面里", "放到黑边上"], Own(|s| &mut s.sub_place)),
+                        "画面下方有黑边时",
+                        "不影响图形字幕（如蓝光字幕）和使用原有样式的 ASS 字幕",
+                        Pick(&["显示在画面内", "显示在黑边上"], Own(|s| &mut s.sub_place)),
                     ),
                 ],
             },
@@ -1106,36 +1109,36 @@ pub const TABS: &[Tab] = &[
         name: "图片",
         groups: &[
             Group {
-                name: "打开时",
+                name: "初始大小",
                 rows: &[
                     row(
                         "photo_fit",
-                        "图片比窗口大",
+                        "图片大于窗口时",
                         "",
-                        Pick(&["看到全部", "原始大小"], Own(|s| &mut s.photo_fit)),
+                        Pick(&["适应窗口", "原始大小"], Own(|s| &mut s.photo_fit)),
                     ),
                     row(
                         "photo_grow",
-                        "图片比窗口小",
+                        "图片小于窗口时",
                         "",
-                        Pick(&["原始大小", "放大到窗口"], Own(|s| &mut s.photo_grow)),
+                        Pick(&["原始大小", "放大至窗口"], Own(|s| &mut s.photo_grow)),
                     ),
                     row(
                         "photo_keep",
-                        "换图时保持放大的地方",
-                        "几张差不多的照片，对着同一处比",
+                        "切换图片时保持缩放位置",
+                        "便于对比多张相似照片的同一区域",
                         Switch(Own(|s| &mut s.photo_keep)),
                     ),
                     row(
                         "gif",
-                        "会动的图",
+                        "动态图片",
                         "",
                         Pick(
-                            &["放文件写的次数", "一直重复", "先停着"],
+                            &["按文件设定的次数", "始终循环", "不自动播放"],
                             Own(|s| &mut s.gif),
                         ),
                     ),
-                    row("strip", "底下显示胶片条", "", Switch(App)),
+                    row("strip", "显示胶片条", "", Switch(App)),
                 ],
             },
             Group {
@@ -1143,15 +1146,15 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "photo_wheel",
-                        "滚轮和上下键",
-                        "按住 Ctrl 滚总是放大缩小",
-                        Pick(&["放大缩小", "上一张下一张"], Own(|s| &mut s.photo_wheel)),
+                        "滚轮和上下方向键",
+                        "按住 Ctrl 滚动始终为缩放",
+                        Pick(&["缩放", "切换图片"], Own(|s| &mut s.photo_wheel)),
                     ),
                     row(
                         "zoom",
-                        "每次放大多少",
+                        "缩放步长",
                         "",
-                        Pick(&["10%", "25%", "50%", "一倍"], Own(|s| &mut s.zoom)),
+                        Pick(&["10%", "25%", "50%", "100%"], Own(|s| &mut s.zoom)),
                     ),
                 ],
             },
@@ -1160,17 +1163,17 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "backdrop",
-                        "透明的地方",
+                        "透明区域的背景",
                         "",
                         Pick(
-                            &["浅灰", "白", "深灰", "黑", "棋盘格", "什么也不垫"],
+                            &["浅灰", "白色", "深灰", "黑色", "棋盘格", "无"],
                             Own(|s| &mut s.backdrop),
                         ),
                     ),
                     row(
                         "pixels",
-                        "放得很大时看清每个像素",
-                        "关掉就是平滑过渡",
+                        "放大时保留像素边缘",
+                        "关闭后使用平滑插值",
                         Switch(Own(|s| &mut s.pixels)),
                     ),
                 ],
@@ -1180,7 +1183,7 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "hold",
-                        "一张停多久",
+                        "每张停留时间",
                         "",
                         Pick(
                             &[
@@ -1191,15 +1194,15 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "shuffle",
-                        "顺序",
+                        "放映顺序",
                         "",
-                        Pick(&["顺着放", "随机"], Own(|s| &mut s.shuffle)),
+                        Pick(&["顺序播放", "随机"], Own(|s| &mut s.shuffle)),
                     ),
                     row(
                         "show_end",
-                        "放到最后一张以后",
+                        "放映到最后一张后",
                         "",
-                        Pick(&["从头再来", "结束放映"], Own(|s| &mut s.show_end)),
+                        Pick(&["重新开始", "结束放映"], Own(|s| &mut s.show_end)),
                     ),
                 ],
             },
@@ -1207,7 +1210,7 @@ pub const TABS: &[Tab] = &[
                 name: "三维模型",
                 rows: &[row(
                     "spin",
-                    "打开就慢慢转",
+                    "打开后自动旋转",
                     "",
                     Switch(Own(|s| &mut s.spin)),
                 )],
@@ -1215,29 +1218,29 @@ pub const TABS: &[Tab] = &[
         ],
     },
     Tab {
-        name: "文档和书",
+        name: "文档和电子书",
         groups: &[
             Group {
                 name: "文档",
                 rows: &[
-                    row("paper_flow", "怎么翻", "", Pick(FLOWS, App)),
+                    row("paper_flow", "翻页方式", "", Pick(FLOWS, App)),
                     row(
                         "paper_fit",
-                        "一页放多大",
+                        "页面缩放",
                         "",
-                        Pick(&["适合宽度", "看到整页"], App),
+                        Pick(&["适合宽度", "适合整页"], App),
                     ),
-                    row("paper_tone", "纸的颜色", "", Pick(&TONES_PAPER, App)),
+                    row("paper_tone", "页面颜色", "", Pick(&TONES_PAPER, App)),
                     row(
                         "changes",
-                        "有修订的文档",
+                        "修订",
                         "",
-                        Pick(&["看改好的样子", "标出改了什么"], Own(|s| &mut s.changes)),
+                        Pick(&["显示最终版本", "显示修订标记"], Own(|s| &mut s.changes)),
                     ),
                     row(
                         "obey_pdf",
-                        "听从 PDF 的“禁止复制”",
-                        "有些 PDF 的作者写了不让复制文字。关着就照样能选、能复制",
+                        "遵守 PDF 的复制限制",
+                        "启用后，无法从禁止复制的 PDF 中复制文字",
                         Switch(Own(|s| &mut s.obey_pdf)),
                     ),
                 ],
@@ -1245,7 +1248,7 @@ pub const TABS: &[Tab] = &[
             Group {
                 name: "电子书和小说",
                 rows: &[
-                    row("book_flow", "怎么翻", "", Pick(FLOWS, App)),
+                    row("book_flow", "翻页方式", "", Pick(FLOWS, App)),
                     row(
                         "book_letters",
                         "字号",
@@ -1264,22 +1267,22 @@ pub const TABS: &[Tab] = &[
                     row(
                         "book_font",
                         "字体",
-                        "选了就都用它，不管书里写的是什么",
+                        "选择其他字体后，将应用于所有书籍",
                         List,
                     ),
                     row(
                         "book_line",
                         "行距",
                         "",
-                        Pick(&["紧", "平常", "宽", "很宽"], Own(|s| &mut s.book_line)),
+                        Pick(&["紧凑", "标准", "宽", "特宽"], Own(|s| &mut s.book_line)),
                     ),
                     row(
                         "book_margin",
-                        "页边",
+                        "页边距",
                         "",
-                        Pick(&["窄", "平常", "宽"], Own(|s| &mut s.book_margin)),
+                        Pick(&["窄", "标准", "宽"], Own(|s| &mut s.book_margin)),
                     ),
-                    row("book_tone", "纸的颜色", "", Pick(TONES, App)),
+                    row("book_tone", "页面颜色", "", Pick(TONES, App)),
                 ],
             },
             Group {
@@ -1287,7 +1290,7 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "code_color",
-                        "给代码上色",
+                        "语法高亮",
                         "",
                         Switch(Own(|s| &mut s.code_color)),
                     ),
@@ -1299,33 +1302,33 @@ pub const TABS: &[Tab] = &[
                     ),
                     row(
                         "code_wrap",
-                        "太长的行折下来",
-                        "关掉就往右拖着看",
+                        "自动换行",
+                        "关闭后可横向滚动查看",
                         Switch(Own(|s| &mut s.code_wrap)),
                     ),
                     row(
                         "code_tab",
-                        "制表符占几格",
+                        "制表符宽度",
                         "",
                         Pick(&["2", "4", "8"], Own(|s| &mut s.code_tab)),
                     ),
-                    row("text_tone", "底色", "", Pick(TONES, App)),
+                    row("text_tone", "背景颜色", "", Pick(TONES, App)),
                 ],
             },
             Group {
-                name: "都一样的",
+                name: "所有文档",
                 rows: &[
                     row(
                         "smooth",
-                        "平顺地滚动",
-                        "关掉就是一格一格地跳",
+                        "平滑滚动",
+                        "关闭后按固定步长滚动",
                         Switch(Own(|s| &mut s.smooth)),
                     ),
                     row(
                         "links",
-                        "打开文档里的网址",
-                        "只有 Ctrl 加点击才打开，可以免得误点",
-                        Pick(&["点一下", "按住 Ctrl 点"], Own(|s| &mut s.links)),
+                        "打开网址链接",
+                        "选择“按住 Ctrl 单击”可避免误操作",
+                        Pick(&["单击", "按住 Ctrl 单击"], Own(|s| &mut s.links)),
                     ),
                 ],
             },
@@ -1345,7 +1348,7 @@ pub const TABS: &[Tab] = &[
                     row(
                         "home",
                         "项目主页",
-                        "源代码、说明和问题反馈。按 GPL-3.0 许可证公开",
+                        "源代码、文档和问题反馈。以 GPL-3.0 许可证发布",
                         Button("打开"),
                     ),
                 ],
@@ -1355,14 +1358,14 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row(
                         "folder",
-                        "设置和记录存在哪里",
-                        "Ariadne 自己的东西都在这里，从不改动你的文件",
+                        "数据文件夹",
+                        "用于保存设置和历史记录。Ariadne 不会修改所打开的文件",
                         Button("打开文件夹"),
                     ),
                     row(
                         "reset",
                         "恢复默认设置",
-                        "把这几页都改回原来的样子，登记过的“打开方式”也清掉。看到哪里的记录还留着",
+                        "重置所有设置并移除文件关联。历史记录不受影响",
                         Button("恢复"),
                     ),
                 ],
@@ -1372,7 +1375,7 @@ pub const TABS: &[Tab] = &[
 ];
 
 /// 文档平常就是白纸，不跟着界面变。
-const TONES_PAPER: [&str; 3] = ["白纸", "米黄", "夜间"];
+const TONES_PAPER: [&str; 3] = ["白色", "米黄", "夜间"];
 
 const LOOKS: Span = Span {
     from: -50,

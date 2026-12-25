@@ -136,7 +136,7 @@ fn find() -> Option<PathBuf> {
 }
 
 fn failed(what: impl std::fmt::Display) -> DecodeError {
-    DecodeError::Unsupported(format!("网页没能排版（{what}）"))
+    DecodeError::Unsupported(format!("网页排版失败（{what}）"))
 }
 
 pub struct Browser {
@@ -220,7 +220,7 @@ impl Browser {
                 Err(RecvTimeoutError::Timeout) if !left.is_zero() && !closing() => {
                     continue;
                 }
-                Err(_) => return Err(failed(format!("等不到 {what}"))),
+                Err(_) => return Err(failed(format!("等待 {what} 超时"))),
             };
             if let Some(v) = take(&mut m) {
                 return Ok(v);
@@ -263,7 +263,7 @@ impl Browser {
             s["sessionId"]
                 .as_str()
                 .map(str::to_owned)
-                .ok_or_else(|| failed("开不了新的一页"))
+                .ok_or_else(|| failed("无法新建页面"))
         })();
         self.page = main;
         new
@@ -369,7 +369,7 @@ impl Typesetter {
     /// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
     /// 返回 PDF 和 `lay()` 的结果。
     pub fn typeset(self, html: &str) -> Result<(Vec<u8>, Value)> {
-        let mut b = self.0.join().map_err(|_| failed("浏览器没能启动"))??;
+        let mut b = self.0.join().map_err(|_| failed("无法启动浏览器"))??;
         b.until = Instant::now() + PATIENCE * 3;
         let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
         b.ask(
@@ -440,7 +440,7 @@ impl Typesetter {
     /// 印一批网页，几份同时印；空白的那份返回 `None`。`n` 不能是 0。
     /// 网页里的东西全从 `batch` 拿，它没有的就当没有。
     pub fn print_all(self, n: usize, batch: &dyn Batch) -> Result<Vec<Option<Vec<u8>>>> {
-        let mut b = self.0.join().map_err(|_| failed("浏览器没能启动"))??;
+        let mut b = self.0.join().map_err(|_| failed("无法启动浏览器"))??;
         b.until = Instant::now() + PATIENCE;
         let cores = std::thread::available_parallelism().map_or(4, |c| c.get());
         let many = n.min(BENCHES).min(cores.div_ceil(2));
@@ -513,7 +513,7 @@ impl Typesetter {
                     d.id = b.tell(&d.page, "Runtime.evaluate", ask)?;
                     d.step = Step::Look;
                 }
-                Some("Inspector.targetCrashed") => return Err(failed("浏览器出错了")),
+                Some("Inspector.targetCrashed") => return Err(failed("浏览器出错")),
                 Some(_) => {}
                 None if m["id"] == json!(d.id) => {
                     if let Some(e) = m.get("error") {

@@ -71,7 +71,7 @@ pub fn install(
 
 /// 从哪边看，按菜单里的顺序。
 const ANGLES: [(StandardView, &str); 4] = [
-    (StandardView::Iso, "斜着看"),
+    (StandardView::Iso, "等轴测"),
     (StandardView::Front, "正面"),
     (StandardView::Side, "侧面"),
     (StandardView::Top, "顶面"),
@@ -369,7 +369,7 @@ impl Scene {
         let more: Vec<_> = match &self.what {
             What::Mesh { shading, .. } => [
                 (Shading::Shaded, "实体"),
-                (Shading::Edges, "实体加边线"),
+                (Shading::Edges, "实体和边线"),
                 (Shading::Wireframe, "线框"),
                 (Shading::XRay, "半透明"),
             ]
@@ -377,10 +377,10 @@ impl Scene {
             .map(|&(k, name)| Some((Way::Shading(k), name, k == *shading)))
             .collect(),
             What::Cloud { model, colour, .. } => [
-                (PointColour::Rgb, "原来的颜色"),
-                (PointColour::Elevation, "按高度上色"),
-                (PointColour::Intensity, "按反射强度上色"),
-                (PointColour::Classification, "按类别上色"),
+                (PointColour::Rgb, "原始颜色"),
+                (PointColour::Elevation, "按高度着色"),
+                (PointColour::Intensity, "按反射强度着色"),
+                (PointColour::Classification, "按类别着色"),
             ]
             .iter()
             .filter(|(k, _)| k.available(&model.loading.info.channels))
@@ -391,7 +391,7 @@ impl Scene {
             } => [
                 (Style::Cartoon, "飘带"),
                 (Style::BallStick, "球棍"),
-                (Style::Spacefill, "堆积"),
+                (Style::Spacefill, "空间填充"),
             ]
             .iter()
             .filter(|(k, _)| *k != Style::Cartoon || molecule.has_cartoon())

@@ -664,7 +664,7 @@ impl Word {
                     self.blocks(k, flow, place, look, kit, section)
                 }
                 "altChunk" => flow.out.push_str(&shapes::note(
-                    "这里嵌着另一份文档，暂时显示不了",
+                    "嵌入文档，暂不支持显示",
                     place.width.max(60.0),
                     40.0,
                 )),

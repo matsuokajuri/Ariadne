@@ -1,8 +1,8 @@
 # 安全问题 / Security
 
-Ariadne 会打开来路不明的文件，所以解析文件时的漏洞很重要。发现了请不要公开提 issue，用 [GitHub 的私密报告](https://github.com/matsuokajuri/Ariadne/security/advisories/new)告诉我。
+Ariadne 可能打开来源不明的文件，因此文件解析中的漏洞十分重要。发现漏洞时请勿公开提交 issue，请通过 [GitHub 私密报告](https://github.com/matsuokajuri/Ariadne/security/advisories/new)提交。
 
-解码库来自 [Specular](https://github.com/amazynk/specular)。如果同一个文件在 Specular 里也会出事，请同时按[它的说明](https://github.com/amazynk/specular/security/policy)报告给他们。
+解码库来自 [Specular](https://github.com/amazynk/specular)。如果同一文件在 Specular 中也会触发问题，请同时按照[其安全策略](https://github.com/amazynk/specular/security/policy)向 Specular 报告。
 
 ---
 

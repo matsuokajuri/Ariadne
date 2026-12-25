@@ -5,44 +5,168 @@ use std::path::{Path, PathBuf};
 
 use crate::settings;
 
-// 换文件时会停下来的类型：下面几组，和解码器自己认的。别的类型仍可直接打开，只是翻文件时跳过
-// （比如字幕）。登记“打开方式”时也照这几组（`opens.rs`）。
+/// 一小组扩展名：在设置里叫什么，资源管理器的“类型”里叫什么（“MP4 视频”），有哪些。
+pub struct Part {
+    pub name: &'static str,
+    pub kind: &'static str,
+    /// 两头和中间都有空格，常见的在前。
+    pub list: &'static str,
+}
 
-/// 文档和书。
-pub const PAPER: &str = " \
-pdf epub mobi azw azw3 fb2 chm djvu djv xps oxps ps eps ai rtf \
-docx docm dotx doc dot xlsx xlsm xltx xltm xlam xlsb xls xlt pptx pptm ppsx thmx potx ppt pps pot \
-odt ott oth fodt ods ots fods odp otp fodp odg otg fodg odf ";
+const fn part(name: &'static str, kind: &'static str, list: &'static str) -> Part {
+    Part { name, kind, list }
+}
 
-/// 三维、图纸、地图、字体，和医学、天文、显微镜的数据。
-pub const SPECIAL: &str = " \
-stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep las laz pcd xyz e57 pdb cif mol sdf splat spz \
-dxf dwg gds gbr gerber kicad_pcb kicad_sch drawio excalidraw vsd vsdx geojson topojson kml kmz gpx shp \
-gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea \
-ttf otf ttc otc woff woff2 eot dfont pfb pfa dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm ";
+// 换文件时会停下来的类型：下面几类，和解码器自己认的。别的类型仍可直接打开，只是翻文件时跳过
+// （比如字幕）。登记“打开方式”时也照这几类（`opens.rs`）。
 
 /// 视频。
-pub const VIDEO: &str = " mp4 m4v f4v mov mkv mk3d webm avi divx wmv asf flv rm rmvb ts mts m2ts m2t trp tp \
-mpg mpeg mpe m1v m2v vob ogv ogm 3gp 3g2 mxf dv wtv nut y4m ivf amv h264 264 h265 hevc 265 ";
-
-/// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
-pub const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yaml yml toml ini html htm xhtml mhtml ipynb tex bib \
-sqlite sqlite3 db3 dbf parquet feather arrow ";
+pub const VIDEO: &[Part] = &[
+    part(
+        "常用格式",
+        "视频",
+        " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp ",
+    ),
+    part(
+        "其他格式",
+        "视频",
+        " f4v mk3d divx asf trp tp m2t mpe m1v m2v ogv ogm 3g2 mxf dv wtv nut y4m ivf amv \
+h264 264 h265 hevc 265 ",
+    ),
+];
 
 /// 音乐页的曲目列表里列出的类型。
-pub const SOUND: &str = " mp3 flac wav m4a m4b m4r aac ogg oga opus spx wma ra ape wv tta tak mpc shn caf \
-aif aiff aifc au snd voc w64 rf64 amr awb ac3 eac3 ec3 dts dtshd mka mp2 thd mlp dsf dff \
-mod s3m xm it 669 far med mtm okt stm ult mid midi kar rmi ";
+pub const SOUND: &[Part] = &[
+    part(
+        "常用格式",
+        "音频",
+        " mp3 flac m4a wav aac ogg opus wma ape m4b aif aiff ",
+    ),
+    part("MIDI", "MIDI 音乐", " mid midi kar rmi "),
+    part(
+        "其他无损和录音格式",
+        "音频",
+        " wv tta tak mpc dsf dff shn caf w64 rf64 aifc au snd voc oga spx ra m4r amr awb ",
+    ),
+    part(
+        "影碟格式",
+        "音频",
+        " ac3 eac3 ec3 dts dtshd mka mp2 thd mlp ",
+    ),
+    part(
+        "模块音乐",
+        "模块音乐",
+        " mod s3m xm it 669 far med mtm okt stm ult ",
+    ),
+];
 
 /// 照片和图画：胶片条里列出来，放映时一张张换。
-pub const PICTURE: &str = " jpg jpeg jpe jfif png apng jng mng gif webp avif jxl jp2 j2k jpx jph jls heic heif \
-hif tif tiff bmp ico icns tga qoi pnm ppm pgm pbm pam pfm pcx dcx dds ktx ktx2 svg svgz exr hdr psd psb psp pspimage \
-xcf kra ora pdn procreate ase aseprite afphoto afdesign x3f dng cr2 cr3 crw nef nrw arw sr2 srf raf orf rw2 pef srw \
-3fr fff iiq dcr kdc mef mos mrw erf rwl emf wmf emz wmz cdr cgm wpg ani cur jxr wdp hdp sgi rgb ras sun xbm xpm xwd \
-pct pict pic dpx cin mpo flif bpg wbmp iff lbm ";
+pub const PICTURE: &[Part] = &[
+    part(
+        "常用格式",
+        "图片",
+        " jpg jpeg png webp heic heif avif gif bmp tif tiff svg ico jxl ",
+    ),
+    part(
+        "相机 RAW",
+        "相机 RAW",
+        " dng cr2 cr3 crw nef nrw arw sr2 srf raf orf rw2 pef srw 3fr fff iiq dcr kdc mef mos mrw \
+erf rwl x3f ",
+    ),
+    part(
+        "绘图和设计软件",
+        "设计文件",
+        " psd psb psp pspimage xcf kra ora pdn procreate ase aseprite afphoto afdesign ",
+    ),
+    part(
+        "矢量图",
+        "矢量图",
+        " svgz emf wmf emz wmz cdr cgm wpg pct pict pic ",
+    ),
+    part(
+        "其他格式",
+        "图片",
+        " jpe jfif apng jng mng jp2 j2k jpx jph jls hif icns tga qoi pnm ppm pgm pbm pam pfm pcx dcx \
+dds ktx ktx2 exr hdr ani cur jxr wdp hdp sgi rgb ras sun xbm xpm xwd dpx cin mpo flif bpg wbmp \
+iff lbm ",
+    ),
+];
+
+/// 文档和书。
+pub const PAPER: &[Part] = &[
+    part("固定版式文档", "文档", " pdf xps oxps djvu djv ps eps ai "),
+    part("电子书", "电子书", " epub mobi azw azw3 fb2 chm "),
+    part(
+        "文字文档",
+        "文档",
+        " docx doc docm dotx dot rtf odt ott oth fodt ",
+    ),
+    part(
+        "表格",
+        "表格",
+        " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods ",
+    ),
+    part(
+        "幻灯片",
+        "幻灯片",
+        " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
+    ),
+    part("绘图和公式", "文档", " odg otg fodg odf "),
+];
+
+/// 三维、图纸、地图、字体，和医学、天文、显微镜的数据。
+pub const SPECIAL: &[Part] = &[
+    part(
+        "三维模型",
+        "三维模型",
+        " stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep splat spz ",
+    ),
+    part("点云", "点云", " las laz pcd xyz e57 "),
+    part("分子和晶体", "分子结构", " pdb cif mol sdf "),
+    part(
+        "图纸和图表",
+        "图纸",
+        " dwg dxf gds gbr gerber kicad_pcb kicad_sch vsd vsdx drawio excalidraw ",
+    ),
+    part(
+        "地图和轨迹",
+        "地图",
+        " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea ",
+    ),
+    part(
+        "字体",
+        "字体",
+        " ttf otf ttc otc woff woff2 eot dfont pfb pfa ",
+    ),
+    part(
+        "医学、天文和显微镜",
+        "科学数据",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm ",
+    ),
+];
+
+/// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
+pub const TEXT: &[Part] = &[
+    part(
+        "文本",
+        "文本",
+        " txt text md markdown log nfo diz tex bib ini ",
+    ),
+    part(
+        "数据",
+        "数据",
+        " csv tsv json jsonl xml yaml yml toml ipynb ",
+    ),
+    part("网页", "网页", " html htm xhtml mhtml "),
+    part(
+        "数据库和数据表",
+        "数据",
+        " sqlite sqlite3 db3 dbf parquet feather arrow ",
+    ),
+];
 
 /// 播放列表。
-pub const LISTS: &str = " m3u m3u8 pls xspf ";
+pub const LISTS: &[Part] = &[part("播放列表", "播放列表", " m3u m3u8 pls xspf ")];
 
 fn listed(p: &Path, list: &str) -> bool {
     p.extension()
@@ -50,10 +174,14 @@ fn listed(p: &Path, list: &str) -> bool {
         .is_some_and(|e| list.contains(&format!(" {} ", e.to_ascii_lowercase())))
 }
 
+fn among(p: &Path, parts: &[Part]) -> bool {
+    parts.iter().any(|g| listed(p, g.list))
+}
+
 fn is_listed(p: &Path) -> bool {
     [PAPER, SPECIAL, VIDEO, SOUND, PICTURE]
         .iter()
-        .any(|l| listed(p, l))
+        .any(|l| among(p, l))
 }
 
 pub fn is_media(p: &Path) -> bool {
@@ -61,7 +189,7 @@ pub fn is_media(p: &Path) -> bool {
 }
 
 fn is_text(p: &Path) -> bool {
-    listed(p, TEXT) || !is_listed(p) && ariadne_read::is_code(p)
+    among(p, TEXT) || !is_listed(p) && ariadne_read::is_code(p)
 }
 
 /// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
@@ -69,18 +197,18 @@ fn is_companion(p: &Path) -> bool {
     let with = " webvtt scc sts srv smi \
 shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr ";
     listed(p, with)
-        || listed(p, LISTS)
+        || among(p, LISTS)
         || p.extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| crate::subs::TYPES.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 pub fn is_picture(p: &Path) -> bool {
-    listed(p, PICTURE)
+    among(p, PICTURE)
 }
 
 pub fn is_sound(p: &Path) -> bool {
-    listed(p, SOUND)
+    among(p, SOUND)
 }
 
 pub fn is_midi(p: &Path) -> bool {
@@ -93,7 +221,7 @@ pub fn is_lyrics(p: &Path) -> bool {
 
 /// 要不要当视频接着放：不是图，不是歌，也不是文档。
 pub fn is_video(p: &Path) -> bool {
-    listed(p, VIDEO)
+    among(p, VIDEO)
 }
 
 /// 设置里说只走同一类时，哪些算一类。
@@ -246,7 +374,8 @@ mod tests {
         assert!(!is_sound(Path::new("x/cover.jpg")));
         // 每种类型只属于一组，.ts 是视频不是代码。
         assert!(
-            TEXT.split_whitespace()
+            TEXT.iter()
+                .flat_map(|g| g.list.split_whitespace())
                 .all(|e| !is_listed(&Path::new("x").with_extension(e)))
         );
         assert!(is_text(Path::new("x/main.rs")) && is_text(Path::new("x/a.TXT")));

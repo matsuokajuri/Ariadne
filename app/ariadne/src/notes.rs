@@ -332,20 +332,20 @@ pub fn quote(
 fn kind(m: Mark) -> &'static str {
     match m {
         Mark::Note => "",
-        Mark::Text => "写了字",
+        Mark::Text => "文本框",
         Mark::Highlight => "高亮",
-        Mark::Underline => "画了线",
-        Mark::StrikeOut => "划掉了",
-        Mark::Insert => "要加上",
-        Mark::Replace => "要换成",
-        Mark::Drawing => "画了图",
-        Mark::Stamp => "盖了章",
-        Mark::File => "附了文件",
-        Mark::Added => "加了",
-        Mark::Removed => "删了",
-        Mark::MovedHere => "搬来了",
-        Mark::MovedAway => "搬走了",
-        Mark::Restyled => "改了格式",
+        Mark::Underline => "下划线",
+        Mark::StrikeOut => "删除线",
+        Mark::Insert => "建议插入",
+        Mark::Replace => "建议替换",
+        Mark::Drawing => "绘图",
+        Mark::Stamp => "图章",
+        Mark::File => "附件",
+        Mark::Added => "插入",
+        Mark::Removed => "删除",
+        Mark::MovedHere => "移入",
+        Mark::MovedAway => "移出",
+        Mark::Restyled => "格式更改",
     }
 }
 
@@ -450,7 +450,7 @@ mod tests {
             n.copy(1).unwrap(),
             "甲 2024-05-01「字」：话\n\t甲 2024-05-01「字」：话\n\t\t甲 2024-05-01「字」：话"
         );
-        assert_eq!(n.copy(3).unwrap(), "甲 加了 2024-05-01「字」：话");
+        assert_eq!(n.copy(3).unwrap(), "甲 插入 2024-05-01「字」：话");
     }
 
     #[test]

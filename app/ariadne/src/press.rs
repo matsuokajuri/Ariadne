@@ -47,7 +47,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Press<K> {
             specular_thread::spawn(name, move || {
                 while let Some((k, cancel)) = shared.take(urgent) {
                     if catch_unwind(AssertUnwindSafe(|| work(k, &cancel))).is_err() {
-                        eprintln!("{name}：有一块画的时候出错了");
+                        eprintln!("{name}：部分区域绘制出错");
                     }
                     shared.lock().doing.retain(|(d, _)| *d != k);
                 }

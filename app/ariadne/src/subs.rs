@@ -449,7 +449,7 @@ impl Subs {
                 }
                 Origin::Inside(i) => {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
-                        return (key, Err("找不到这条字幕".into()));
+                        return (key, Err("未找到此字幕".into()));
                     };
                     let styled =
                         ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
@@ -612,9 +612,9 @@ fn pick(sources: &[Source], want: &str) -> Option<usize> {
 fn explain(e: specular_subs::Error) -> String {
     use specular_subs::Error::{Io, Malformed, Unsupported};
     match e {
-        Unsupported(what) => format!("暂时不支持：{what}"),
-        Malformed(_) => "读不了：文件已损坏，或者内容和扩展名对不上".into(),
-        Io(why) => format!("读不了：{why}"),
+        Unsupported(what) => format!("暂不支持此字幕格式：{what}"),
+        Malformed(_) => "无法读取字幕：文件已损坏，或内容与扩展名不符".into(),
+        Io(why) => format!("无法读取字幕：{why}"),
     }
 }
 
@@ -776,7 +776,7 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
 /// 设置页里给人看的一句。
 pub fn sample(size: f32) -> Caption {
     let t = TextCue {
-        lines: ["字幕就是这个样子", "This is how subtitles look"]
+        lines: ["字幕预览示例", "This is how subtitles look"]
             .map(|l| vec![Span::plain(l)])
             .into(),
         align: 2,

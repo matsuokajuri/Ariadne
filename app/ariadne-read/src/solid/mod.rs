@@ -182,7 +182,7 @@ fn build(mut m: Model) -> Result<Mesh> {
         }
     }
     if lost > 0 {
-        m.notes.push(format!("{lost} 个面的边界理不顺，没有画"));
+        m.notes.push(format!("{lost} 个面的边界无效，未显示"));
     }
     let count: usize = m
         .uses
@@ -192,7 +192,7 @@ fn build(mut m: Model) -> Result<Mesh> {
         .sum();
     if count == 0 {
         return Err(DecodeError::Unsupported(
-            "里面没有能显示的面，只有线、点或者说明文字".into(),
+            "文件不包含可显示的面，仅有线、点或说明文字".into(),
         ));
     }
     if count > MOST_TRIANGLES {

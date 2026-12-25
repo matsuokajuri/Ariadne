@@ -157,7 +157,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     shine::install();
     let ui = AppWindow::new()?;
     ariadne_read::sweep();
-    specular_thread::spawn("ariadne-opens", opens::follow);
+    specular_thread::spawn("ariadne-opens", || {
+        if let Err(e) = opens::follow() {
+            eprintln!("无法更新文件关联：{e}");
+        }
+    });
     ui.global::<P>().set_glass(glass);
     if let Some((w, h, _)) = kept {
         ui.window().set_size(slint::LogicalSize::new(w, h));
@@ -265,7 +269,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Options.on_press, |a, id| a.press_option(&id));
     on!(Options.on_restore, |a, id| a.restore_option(&id));
     on!(Options.on_tune, |a, i, v| a.tune_band(i, v));
-    on!(Options.on_close, |a| a.close_options());
+    on!(Options.on_close, |a| a.back_options());
 
     let weak = ui.as_weak();
     frame::when_handed(move || {

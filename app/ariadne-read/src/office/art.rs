@@ -552,7 +552,7 @@ impl Studio<'_, '_> {
         })();
         let Some((x, rels)) = found else {
             out.extend(
-                missing("SmartArt（文件里没存它的样子）", p.w, p.h)
+                missing("SmartArt（文件不含预览图形）", p.w, p.h)
                     .into_iter()
                     .map(|o| moved(o, spin)),
             );

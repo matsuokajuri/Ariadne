@@ -101,7 +101,7 @@ pub fn open(source: &Arc<Source>) -> Option<specular_decode::Result<Arc<dyn Sess
     let done = match find() {
         Some(exe) => run(&exe, source, ps),
         None => Err(format!(
-            "这是 PostScript 文件，要靠 Ghostscript 来画，可是 Ariadne 旁边没有 {EXE}，电脑上也没装"
+            "显示 PostScript 文件需要 Ghostscript，但未在程序文件夹或系统中找到 {EXE}"
         )),
     };
     Some(done.or_else(|why| {
@@ -109,10 +109,10 @@ pub fn open(source: &Arc<Source>) -> Option<specular_decode::Result<Arc<dyn Sess
         let preview = crate::registry().open_as(Arc::clone(source), Format::Eps);
         match preview {
             Ok(s) => {
-                remember(s.source(), format!("只是文件自带的预览图（{why}）"));
+                remember(s.source(), format!("仅显示文件内嵌的预览图（{why}）"));
                 Ok(s)
             }
-            Err(_) => Err(DecodeError::Unsupported(format!("打不开：{why}"))),
+            Err(_) => Err(DecodeError::Unsupported(format!("无法打开：{why}"))),
         }
     }))
 }
@@ -134,19 +134,19 @@ fn run(exe: &Path, source: &Arc<Source>, ps: &[u8]) -> Result<Arc<dyn Session>, 
     ));
     let s = crate::registry()
         .open_as(Arc::clone(&pdf), Format::Pdf)
-        .map_err(|e| format!("画出来的结果读不了：{e}"))?;
+        .map_err(|e| format!("无法读取渲染结果：{e}"))?;
     // 有的文件画完不说“出这一页”，画的东西照样在；可是也可能真的什么都没画。
     if done.pages == Some(0) && empty(&*s) {
-        return Err("里面什么也没画".into());
+        return Err("文件不包含任何图形".into());
     }
     let mut say = Vec::new();
     if let Some(w) = done.wrong {
-        say.push(format!("后面的没画出来：{w}"));
+        say.push(format!("后续内容未显示：{w}"));
     }
     if !done.fonts.is_empty() {
         let more = if done.fonts.len() > 3 { " 等" } else { "" };
         let some = done.fonts[..done.fonts.len().min(3)].join("、");
-        say.push(format!("缺字体 {some}{more}，用相近的代替"));
+        say.push(format!("缺少字体 {some}{more}，已使用相近字体替代"));
     }
     if !say.is_empty() {
         remember(&pdf, say.join("；"));
@@ -290,7 +290,7 @@ const DRIVER: &str = "{ (in.ps) run } stopped
 ";
 
 fn draw(exe: &Path, plan: &Plan) -> Result<Drawn, String> {
-    let fail = |e: std::io::Error| format!("Ghostscript 没能运行：{e}");
+    let fail = |e: std::io::Error| format!("无法运行 Ghostscript：{e}");
     let mut work = Scratch::new().map_err(fail)?;
     let at = |name: &str| work.dir.join(name);
     let (output, said) = (at("out.pdf"), at("said.txt"));
@@ -366,7 +366,7 @@ fn draw(exe: &Path, plan: &Plan) -> Result<Drawn, String> {
             Some(Ok(Some(s))) => break s.success(),
             _ => {
                 work.evict();
-                return Err(format!("画了 {} 秒还没画完", PATIENCE.as_secs()));
+                return Err(format!("渲染超过 {} 秒仍未完成", PATIENCE.as_secs()));
             }
         }
     };
@@ -378,7 +378,7 @@ fn draw(exe: &Path, plan: &Plan) -> Result<Drawn, String> {
     });
     Ok(Drawn {
         pages: told("ariadne-pages ").and_then(|n| n.trim().parse().ok()),
-        wrong: wrong.or_else(|| (!ended).then(|| "Ghostscript 中途停了，可能是内存不够".into())),
+        wrong: wrong.or_else(|| (!ended).then(|| "Ghostscript 意外终止，可能是内存不足".into())),
         fonts: replaced(&said),
         pdf: std::fs::read(&output).map_err(fail)?,
     })
@@ -387,12 +387,12 @@ fn draw(exe: &Path, plan: &Plan) -> Result<Drawn, String> {
 /// 出了什么错。
 fn wrong(kind: &str, at: &str) -> String {
     match kind {
-        "undefined" => format!("文件里用了没有定义的命令 {at}"),
-        "invalidfileaccess" => "文件里的程序想读写别的文件，没有准许".into(),
-        "VMerror" => "内存不够".into(),
-        "syntaxerror" | "ioerror" => "文件不完整，或者已损坏".into(),
-        k if at.is_empty() => format!("文件里的程序出错：{k}"),
-        k => format!("文件里的程序出错：{k}，在 {at}"),
+        "undefined" => format!("文件使用了未定义的命令 {at}"),
+        "invalidfileaccess" => "文件中的程序试图访问其他文件，已被阻止".into(),
+        "VMerror" => "内存不足".into(),
+        "syntaxerror" | "ioerror" => "文件不完整或已损坏".into(),
+        k if at.is_empty() => format!("文件中的程序出错：{k}"),
+        k => format!("文件中的程序出错：{k}，位置：{at}"),
     }
 }
 
@@ -636,19 +636,19 @@ mod tests {
         // 一页都没画完的不算打开了。
         for (ps, why) in [
             (format!("{EPS} 10 10 180 80 rectfill wat showpage"), "wat"),
-            ("%!PS\n% 空的".into(), "什么也没画"),
+            ("%!PS\n% 空的".into(), "不包含任何图形"),
             (
                 "%!PS\n(C:/Windows/win.ini) (r) file showpage".into(),
-                "没有准许",
+                "已被阻止",
             ),
             (
                 "%!PS\n(ariadne-should-not-exist) (w) file showpage".into(),
-                "没有准许",
+                "已被阻止",
             ),
-            ("%!PS\n(%pipe%whoami) (r) file showpage".into(), "没有准许"),
+            ("%!PS\n(%pipe%whoami) (r) file showpage".into(), "已被阻止"),
         ] {
             let e = show("f.ps", &ps).err().unwrap();
-            assert!(e.starts_with("打不开") && e.contains(why), "{e}");
+            assert!(e.starts_with("无法打开") && e.contains(why), "{e}");
         }
     }
 }

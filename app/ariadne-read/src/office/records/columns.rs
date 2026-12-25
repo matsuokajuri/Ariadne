@@ -373,7 +373,7 @@ impl Records for Parquet {
                 for (i, row) in part.iter_mut().enumerate() {
                     row.push(match block {
                         Ok(b) => self.cell(b, c, (at - self.groups[g]) as usize + i),
-                        Err(e) => Datum::faint(format!("读不出来：{e}")),
+                        Err(e) => Datum::faint(format!("无法读取：{e}")),
                     });
                 }
             }
@@ -467,13 +467,13 @@ fn item(a: &Arr, f: &Field, i: usize) -> Datum {
         } => a.uint(i).map_or_else(Datum::null, Datum::int),
         Type::Decimal { scale, .. } => a.bytes(i).map_or_else(Datum::null, |b| {
             let back: Vec<u8> = b.iter().rev().copied().collect();
-            big(&back).map_or_else(|| Datum::faint("[数太大]"), |n| decimal(n, *scale))
+            big(&back).map_or_else(|| Datum::faint("[数值过大]"), |n| decimal(n, *scale))
         }),
         Type::Float(32) => a.f64(i).map_or_else(Datum::null, |v| Datum {
             text: format!("{:?}", v as f32),
             kind: super::Kind::Number(v),
         }),
-        Type::Other(what) => Datum::faint(format!("[{what}，读不了]")),
+        Type::Other(what) => Datum::faint(format!("[{what}，无法读取]")),
         ty => match arrow::value(a, ty, i) {
             Value::Null => Datum::null(),
             Value::Bool(b) => Datum::yes(b),

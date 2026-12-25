@@ -769,7 +769,7 @@ impl Maker<'_> {
             spot,
             xml: format!(
                 "<sp><spPr>{}<prstGeom prst=\"rect\"/><noFill/><ln w=\"9525\"><solidFill><srgbClr val=\"999999\"/></solidFill><prstDash val=\"dash\"/></ln></spPr>\
-                 <txBody><bodyPr anchor=\"ctr\"/><p><pPr algn=\"ctr\"/><r><rPr sz=\"1000\"/><t>嵌入的对象，暂时显示不了</t></r></p></txBody></sp>",
+                 <txBody><bodyPr anchor=\"ctr\"/><p><pPr algn=\"ctr\"/><r><rPr sz=\"1000\"/><t>嵌入对象，暂不支持显示</t></r></p></txBody></sp>",
                 spot.xml(from)
             ),
         })

@@ -221,8 +221,8 @@ fn report(path: &Path, s: &dyn Session) -> MetadataReport {
 fn file(path: &Path, r: &MetadataReport, size: &str, out: &mut Vec<Facts>) {
     let mut g = Group::new("文件");
     let name = |p: Option<&std::ffi::OsStr>| p.map(|n| n.to_string_lossy().into_owned());
-    g.maybe("名字", name(path.file_name()));
-    g.maybe("在哪儿", name(path.parent().map(|p| p.as_os_str())));
+    g.maybe("名称", name(path.file_name()));
+    g.maybe("文件夹", name(path.parent().map(|p| p.as_os_str())));
     for i in r.summary.iter().filter(|g| g.key == "file") {
         for i in &i.items {
             // 名字和文件夹上面已经写了。
@@ -293,11 +293,11 @@ fn office(path: &Path, s: &dyn Session, out: &mut Vec<Facts>) {
     g.maybe("关键词", p.keywords);
     g.maybe("类别", p.category);
     g.maybe("说明", p.description);
-    g.maybe("建立", p.created.map(moment));
-    g.maybe("最后保存", p.modified.map(moment));
-    g.maybe("最后保存的人", p.last_modified_by);
-    g.maybe("改过几次", p.revision);
-    g.maybe("编辑了多久", p.edit_minutes.filter(|m| *m > 0).map(minutes));
+    g.maybe("创建时间", p.created.map(moment));
+    g.maybe("最后保存时间", p.modified.map(moment));
+    g.maybe("最后保存者", p.last_modified_by);
+    g.maybe("修订次数", p.revision);
+    g.maybe("编辑时长", p.edit_minutes.filter(|m| *m > 0).map(minutes));
     let mut count = |label, n: Option<u64>| {
         g.maybe(label, n.filter(|n| *n > 0).map(grouped));
     };
@@ -307,7 +307,7 @@ fn office(path: &Path, s: &dyn Session, out: &mut Vec<Facts>) {
     count("段落", p.paragraphs);
     count("幻灯片", p.slides);
     count("隐藏的幻灯片", p.hidden_slides);
-    g.maybe("用什么做的", p.application);
+    g.maybe("创建工具", p.application);
     g.maybe("模板", p.template);
     g.done(out);
 }
@@ -358,7 +358,7 @@ fn font(s: &dyn Session, out: &mut Vec<Facts>) {
             .join("、"),
     );
     if m.file.faces.len() > 1 {
-        g.add("文件里共有", format!("{} 个字体", m.file.faces.len()));
+        g.add("文件包含", format!("{} 个字体", m.file.faces.len()));
     }
     g.add("设计", n.designer.as_str());
     g.add("厂商", n.manufacturer.as_str());
@@ -373,7 +373,7 @@ fn font(s: &dyn Session, out: &mut Vec<Facts>) {
 fn video(s: &dyn Session, out: &mut Vec<Facts>) {
     let Some(v) = s.video() else { return };
     let mut g = Group::new(if v.sound.is_some() {
-        "声音"
+        "音频"
     } else {
         "视频"
     });
@@ -385,7 +385,7 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
             "画面",
             match deep {
                 Some((a, b)) => format!(
-                    "{w} × {h}，显示成 {} × {h}",
+                    "{w} × {h}，显示为 {} × {h}",
                     (f64::from(w) * f64::from(a) / f64::from(b)).round()
                 ),
                 None => format!("{w} × {h}"),
@@ -399,7 +399,7 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
         );
         g.maybe("HDR", v.hdr);
         if v.interlaced {
-            g.add("扫描方式", "隔行（放的时候已合成整帧）");
+            g.add("扫描方式", "隔行（播放时已反交错）");
         }
     }
     let long = v.duration_us.map(|d| (d as f64 / 1e6).round() as u64);
@@ -418,7 +418,13 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
         let k = s.source().len() as f64 * 8.0 / (us as f64 / 1e6) / 1e6;
         g.add("平均码率", format!("{} Mbps", trim(k, 1)));
     }
-    g.maybe("声音", v.audio.clone());
+    // 纯音频的这一组已经叫“音频”了。
+    let name = if v.sound.is_some() {
+        "编码"
+    } else {
+        "音频"
+    };
+    g.maybe(name, v.audio.as_deref().map(channels));
     if let Some(a) = &v.sound {
         g.maybe("码率", a.kbps.map(|k| format!("{k} kbps")));
         g.maybe("位深", a.bits.map(|b| format!("{b} 位")));
@@ -449,8 +455,8 @@ fn tag_name(k: &str) -> &str {
         "composer" => "作曲",
         "genre" => "风格",
         "date" => "日期",
-        "track" => "第几首",
-        "disc" => "第几张",
+        "track" => "曲目编号",
+        "disc" => "光盘编号",
         "comment" => "备注",
         "copyright" => "版权",
         "encoder" => "编码器",
@@ -475,7 +481,7 @@ fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
             let unit = m.unit.symbol().unwrap_or_default();
             g.add("大小", format!("{} {unit}", d.join(" × ")));
         }
-        g.maybe("用什么做的", m.generator.clone());
+        g.maybe("创建工具", m.generator.clone());
     }
     if let Some(p) = s.points() {
         let result = p.loading.result().and_then(Result::ok);
@@ -501,7 +507,7 @@ fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
     if let Some(m) = s.molecule() {
         let m = &m.molecule;
         g.maybe("编号", m.info.id.clone());
-        g.maybe("名字", m.info.title.clone());
+        g.maybe("名称", m.info.title.clone());
         g.maybe("分类", m.info.classification.clone());
         g.maybe("化学式", m.info.formula.clone());
         g.maybe("实验方法", m.info.method.clone());
@@ -588,7 +594,7 @@ fn map(s: &dyn Session, out: &mut Vec<Facts>) {
             g.add("右上角", lonlat(b));
         }
     } else {
-        g.add("坐标系", "文件里没说");
+        g.add("坐标系", "未注明");
     }
     match &m.facts {
         GeoFacts::Vector(v) => {
@@ -606,7 +612,7 @@ fn map(s: &dyn Session, out: &mut Vec<Facts>) {
         GeoFacts::Raster(r) => {
             let i = s.info();
             let across = m.metres_per_pixel(f64::from(i.width) / 2.0, f64::from(i.height) / 2.0);
-            g.maybe("一格有多大", across.map(|a| format!("{} 米", trim(a, 3))));
+            g.maybe("单元大小", across.map(|a| format!("{} 米", trim(a, 3))));
             g.maybe("高程基准", r.vertical.clone());
             for (k, v) in &r.keys {
                 g.add(k, v.as_str());
@@ -621,7 +627,7 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
         let mut g = Group::new("体数据");
         g.add("格式", v.format);
         g.add(
-            "格数",
+            "网格尺寸",
             v.dims
                 .iter()
                 .map(ToString::to_string)
@@ -629,7 +635,7 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
                 .join(" × "),
         );
         let mm = v.spacing.map(|d| trim(d, 3)).join(" × ");
-        g.add("一格有多大", format!("{mm} mm"));
+        g.add("单元大小", format!("{mm} mm"));
         g.add("数据类型", v.data_type);
         g.add("方向", v.orientation);
         g.maybe("说明", v.description.clone());
@@ -641,7 +647,7 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
     };
     let mut g = Group::new("数据");
     g.maybe("标题", c.title.clone());
-    g.add("格数", format!("{} × {}", c.width, c.height));
+    g.add("网格尺寸", format!("{} × {}", c.width, c.height));
     g.add("数据类型", c.sample.as_str());
     g.maybe("数据集", c.dataset.clone());
     g.maybe("单位", c.unit.clone());
@@ -723,6 +729,14 @@ pub fn trim(v: f64, digits: usize) -> String {
     }
 }
 
+/// 解码库写的“AAC stereo 48 kHz”，声道换成中文。
+fn channels(sound: &str) -> String {
+    sound
+        .replace(" mono ", " 单声道 ")
+        .replace(" stereo ", " 立体声 ")
+        .replace(" ch ", " 声道 ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -742,6 +756,8 @@ mod tests {
         assert_eq!(trim(100.0, 0), "100");
         assert_eq!(moment("2024-05-01T08:30:00Z".into()), "2024-05-01 08:30:00");
         assert_eq!(moment("去年".into()), "去年");
+        assert_eq!(channels("FLAC stereo 44.1 kHz"), "FLAC 立体声 44.1 kHz");
+        assert_eq!(channels("DTS 7 ch 48 kHz"), "DTS 7 声道 48 kHz");
         assert_eq!(lonlat((-0.1278, 51.5074)), "北纬 51.50740°　西经 0.12780°");
     }
 
@@ -762,7 +778,7 @@ mod tests {
         let v = facts(&p, &*s);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(v[0].title, "文件");
-        assert_eq!(v[0].rows[0], ("名字".into(), "点.bmp".into()));
+        assert_eq!(v[0].rows[0], ("名称".into(), "点.bmp".into()));
         assert!(v.iter().any(|g| g.title == "图像"), "{v:?}");
     }
 }

@@ -5,24 +5,27 @@ use specular_decode::{Format, Session};
 
 /// 编码说明里的一句，和中文怎么说。`{}` 是它前面的数。
 const IN_CODING: &[(&str, &str)] = &[
-    (" elements not drawn", "有 {} 个图形没画出来"),
-    (" pictures not shown", "有 {} 张图片没显示"),
-    (" bitmaps not shown", "有 {} 张图片没显示"),
-    (" bitmaps skipped", "有 {} 张图片没显示"),
-    (" shapes drawn as boxes", "有 {} 个图形只画成方框"),
-    (" layer(s) not decodable", "有 {} 个图层解不出来"),
-    (" adjustment layer not drawn", "有 {} 个调整图层没生效"),
-    (" adjustment layers not drawn", "有 {} 个调整图层没生效"),
-    ("layer effects not drawn", "图层效果没画出来"),
-    (" drawn as Normal)", "有的图层混合方式不认识，按普通的画"),
-    ("layer data missing", "有的图层缺数据"),
-    ("text not shown", "文字没画出来"),
-    ("clipping ignored", "裁剪没生效，可能多画了一些"),
-    ("delta images not shown", "有几帧没显示"),
-    ("first frame of an animation", "会动的图，只显示第一帧"),
-    (", first frame (", "只显示第一帧"),
-    ("file ends early", "文件不完整，后面缺了一截"),
-    (", truncated", "文件不完整，后面缺了一截"),
+    (" elements not drawn", "{} 个图形未显示"),
+    (" pictures not shown", "{} 张图片未显示"),
+    (" bitmaps not shown", "{} 张图片未显示"),
+    (" bitmaps skipped", "{} 张图片未显示"),
+    (" shapes drawn as boxes", "{} 个图形仅显示为方框"),
+    (" layer(s) not decodable", "{} 个图层无法解码"),
+    (" adjustment layer not drawn", "{} 个调整图层未生效"),
+    (" adjustment layers not drawn", "{} 个调整图层未生效"),
+    ("layer effects not drawn", "图层效果未显示"),
+    (
+        " drawn as Normal)",
+        "部分图层的混合模式不受支持，已按正常模式显示",
+    ),
+    ("layer data missing", "部分图层缺少数据"),
+    ("text not shown", "文字未显示"),
+    ("clipping ignored", "剪裁未生效，可能显示多余内容"),
+    ("delta images not shown", "部分帧未显示"),
+    ("first frame of an animation", "动态图像，仅显示第一帧"),
+    (", first frame (", "仅显示第一帧"),
+    ("file ends early", "文件不完整，末尾数据缺失"),
+    (", truncated", "文件不完整，末尾数据缺失"),
 ];
 
 /// 模型备注里的一句，和中文怎么说；空的是无关紧要、不用说的。
@@ -30,50 +33,44 @@ const IN_NOTES: &[(&str, &str)] = &[
     ("unit: ", ""),
     ("coordinates shifted", ""),
     ("after the last triangle ignored", ""),
-    ("PCX pictures beside the model", "贴图没有读"),
-    ("textures are not loaded", "贴图没有读"),
-    ("animation frames", "会动的模型，只显示第一帧"),
-    ("frames of motion not played", "动作不会放，只显示骨架"),
-    ("motion capture skeleton", "只有动作数据，显示的是骨架"),
-    ("bind pose", "会动的模型，显示的是没动时的样子"),
-    ("cut short", "文件不完整，后面缺了一截"),
-    ("points and lines", "点和线没画出来"),
-    ("points, lines and curves", "点和线没画出来"),
-    ("line cells not drawn", "点和线没画出来"),
-    ("COLLADA lines", "点和线没画出来"),
-    ("splines and convex meshes", "曲线没画出来"),
-    (
-        "no saved render mesh",
-        "有 {} 个曲面没存显示用的网格，画不出来",
-    ),
+    ("PCX pictures beside the model", "未加载贴图"),
+    ("textures are not loaded", "未加载贴图"),
+    ("animation frames", "动态模型，仅显示第一帧"),
+    ("frames of motion not played", "不支持播放动作，仅显示骨架"),
+    ("motion capture skeleton", "仅含动作数据，显示为骨架"),
+    ("bind pose", "动态模型，显示为初始姿态"),
+    ("cut short", "文件不完整，末尾数据缺失"),
+    ("points and lines", "点和线未显示"),
+    ("points, lines and curves", "点和线未显示"),
+    ("line cells not drawn", "点和线未显示"),
+    ("COLLADA lines", "点和线未显示"),
+    ("splines and convex meshes", "曲线未显示"),
+    ("no saved render mesh", "{} 个曲面缺少显示网格，未显示"),
     (
         "curves, points, annotations or lights",
-        "有 {} 个曲线、点或标注没画出来",
+        "{} 个曲线、点或标注未显示",
     ),
-    ("SubD objects", "有 {} 个细分曲面没画出来"),
-    ("control cage", "细分曲面没有磨圆，显示的是控制网格"),
-    ("curved triangle edges", "弯的边按直的画"),
-    ("hidden objects", "有 {} 个隐藏的对象没显示"),
-    ("damaged records", "有 {} 处坏了，跳过去了"),
-    (
-        "the package holds several",
-        "里面有好几个模型，只显示第一个",
-    ),
-    ("material library", "缺材质文件"),
-    ("layers not found or unreadable", "缺 {} 个引用的文件"),
-    ("model part that is missing", "引用的零件不在文件里"),
-    ("does not exist", "引用的零件不在文件里"),
-    ("definition the file lacks", "引用的零件不在文件里"),
-    ("operands not subtracted", "有的开洞没有挖掉"),
-    ("B-rep", "有的曲面没画出来"),
-    ("required extension", "用到了还不支持的扩展，样子可能不对"),
-    ("not applied", "有的变形没有照做"),
-    ("(the cap)", "重复的零件太多，只画了一部分"),
-    ("used too many times", "重复的零件太多，只画了一部分"),
-    ("referenced too many times", "重复的零件太多，只画了一部分"),
-    ("instanced too many times", "重复的零件太多，只画了一部分"),
-    ("too many prims", "零件太多，只画了一部分"),
-    ("too large", "零件太多，只画了一部分"),
+    ("SubD objects", "{} 个细分曲面未显示"),
+    ("control cage", "细分曲面未平滑，显示为控制网格"),
+    ("curved triangle edges", "曲边显示为直线"),
+    ("hidden objects", "{} 个隐藏对象未显示"),
+    ("damaged records", "已跳过 {} 处损坏的数据"),
+    ("the package holds several", "包含多个模型，仅显示第一个"),
+    ("material library", "缺少材质文件"),
+    ("layers not found or unreadable", "缺少 {} 个引用文件"),
+    ("model part that is missing", "引用的零件不在文件中"),
+    ("does not exist", "引用的零件不在文件中"),
+    ("definition the file lacks", "引用的零件不在文件中"),
+    ("operands not subtracted", "部分开洞未扣除"),
+    ("B-rep", "部分曲面未显示"),
+    ("required extension", "使用了不支持的扩展，显示效果可能有误"),
+    ("not applied", "部分变形未生效"),
+    ("(the cap)", "重复零件过多，仅显示一部分"),
+    ("used too many times", "重复零件过多，仅显示一部分"),
+    ("referenced too many times", "重复零件过多，仅显示一部分"),
+    ("instanced too many times", "重复零件过多，仅显示一部分"),
+    ("too many prims", "零件过多，仅显示一部分"),
+    ("too large", "零件过多，仅显示一部分"),
 ];
 
 /// 没列在上面、但看得出是缺了东西的说法。
@@ -103,9 +100,10 @@ fn number(text: &str, at: usize) -> &str {
 fn say(chinese: &str, n: &str) -> String {
     if n.is_empty() {
         chinese
-            .replace("有 {} 个", "有的")
-            .replace("有 {} 张", "有的")
-            .replace(" {} 个", "")
+            .replace("缺少 {} 个", "缺少")
+            .replace("跳过 {} 处", "跳过")
+            .replace("{} 个", "部分")
+            .replace("{} 张", "部分")
     } else {
         chinese.replace("{}", n)
     }
@@ -121,9 +119,9 @@ fn coding(format: Format, text: &str) -> Vec<String> {
     let mut out = Vec::new();
     if text.contains("embedded preview only") {
         let what = if format == Format::Raw {
-            "只是相机存的预览图，这种原始数据还解不了"
+            "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
         } else {
-            "只是文件自带的预览图，里面的内容还读不了"
+            "仅显示文件内嵌的预览图，暂不支持读取其内容"
         };
         out.push(what.to_owned());
     }
@@ -131,7 +129,7 @@ fn coding(format: Format, text: &str) -> Vec<String> {
         // “3 frames at 12 fps”：不止一帧的本来会动。
         let frames = text.find(" frames").map(|p| number(text, p));
         if frames.is_some_and(|n| n != "1" && !n.is_empty()) || text.contains("ActionScript") {
-            out.push("Flash 动画不会动，只显示第一帧".into());
+            out.push("不支持播放 Flash 动画，仅显示第一帧".into());
         }
     }
     for (english, chinese) in IN_CODING {
@@ -156,7 +154,7 @@ pub(crate) fn of_notes(notes: &[String]) -> Vec<String> {
             let lead = first.bytes().all(|c| c.is_ascii_digit());
             say(chinese, if near.is_empty() && lead { first } else { near })
         } else if LACKS.iter().any(|l| n.contains(l)) {
-            "有一部分没画出来".to_owned()
+            "部分内容未显示".to_owned()
         } else {
             continue;
         };
@@ -188,11 +186,11 @@ mod tests {
                 Format::Cgm,
                 "CGM (binary), 12 elements not drawn, file ends early"
             ),
-            "有 12 个图形没画出来；文件不完整，后面缺了一截"
+            "12 个图形未显示；文件不完整，末尾数据缺失"
         );
         assert_eq!(
             of(Format::Psd, "8-bit (1 adjustment layer not drawn)"),
-            "有 1 个调整图层没生效"
+            "1 个调整图层未生效"
         );
     }
 
@@ -216,16 +214,20 @@ mod tests {
                 "三维实体画成了线框",
             ]),
             [
-                "有 7 个曲面没存显示用的网格，画不出来",
-                "有 3 个细分曲面没画出来",
-                "点和线没画出来",
-                "有一部分没画出来",
+                "7 个曲面缺少显示网格，未显示",
+                "3 个细分曲面未显示",
+                "点和线未显示",
+                "部分内容未显示",
                 "三维实体画成了线框",
             ]
         );
         assert_eq!(
             of(&["2 layers not found or unreadable: a, b"]),
-            ["缺 2 个引用的文件"]
+            ["缺少 2 个引用文件"]
         );
+        // 没写是几个的，不留空格和占位。
+        assert_eq!(say("{} 个图形未显示", ""), "部分图形未显示");
+        assert_eq!(say("缺少 {} 个引用文件", ""), "缺少引用文件");
+        assert_eq!(say("已跳过 {} 处损坏的数据", ""), "已跳过损坏的数据");
     }
 }

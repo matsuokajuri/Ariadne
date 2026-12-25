@@ -24,24 +24,24 @@ if (-not $Archive) {
     $Archive = "$Work\ghostscript-$version.tar.xz"
     if (-not (Test-Path $Archive)) { Invoke-WebRequest $url -OutFile $Archive }
 }
-if ((Get-FileHash $Archive -Algorithm SHA256).Hash -ne $sha256) { throw "$Archive 和官方的不一样，不用它" }
+if ((Get-FileHash $Archive -Algorithm SHA256).Hash -ne $sha256) { throw "$Archive 与官方文件的校验值不一致，已停止" }
 $source = "$Work\ghostscript-$version"
 if (-not (Test-Path "$source\psi\msvc.mak")) {
     & "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Work
-    if ($LASTEXITCODE) { throw '解不开源码包' }
+    if ($LASTEXITCODE) { throw '无法解压源代码包' }
     # 源码可能就在 Ariadne 的仓库里面；不让 git 往上找，否则它会当成别的仓库的文件跳过去。
     $env:GIT_CEILING_DIRECTORIES = $Work
     git -C $source -c core.autocrlf=false apply --verbose "$PSScriptRoot\ghostscript.patch"
     if ($LASTEXITCODE) {
         Remove-Item "$source\psi\msvc.mak"
-        throw '补丁打不上'
+        throw '无法应用补丁'
     }
 }
 
 if (-not (Get-Command nmake -ErrorAction Ignore)) {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vs) { throw '没有找到 Visual Studio 的 C++ 编译工具' }
+    if (-not $vs) { throw '未找到 Visual Studio 的 C++ 编译工具' }
     & "$env:SystemRoot\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>nul && set" |
         ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
 }
@@ -53,17 +53,17 @@ $options += 2..21 | Where-Object { $_ -ne 15 } | ForEach-Object { "DEVICE_DEVS$_
 Push-Location $source
 try {
     nmake /nologo /f psi\msvc.mak @options '.\bin\gswin64c.exe' > "$Work\build.log" 2>&1
-    if ($LASTEXITCODE) { throw "没有编译成功，看 $Work\build.log" }
+    if ($LASTEXITCODE) { throw "编译失败，详见 $Work\build.log" }
 } finally { Pop-Location }
 
 Copy-Item "$source\bin\gswin64c.exe" $To
 @"
 gswin64c.exe 是 GPL Ghostscript $version（Copyright (C) Artifex Software, Inc.），
-为 Ariadne 改过几处。官方源码在：
+针对 Ariadne 有少量修改。官方源代码：
 $url
-改动附在最后，也在 Ariadne 的源码里：
+修改内容附于文末，也包含在 Ariadne 的源代码中：
 https://github.com/matsuokajuri/Ariadne/blob/main/app/ghostscript.patch
 
 "@, (Get-Content "$source\LICENSE" -Raw), (Get-Content "$source\doc\COPYING" -Raw),
     (Get-Content "$PSScriptRoot\ghostscript.patch" -Raw) | Set-Content "$To\gswin64c-LICENSE.txt" -Encoding utf8
-"放好了：$To\gswin64c.exe"
+"已完成：$To\gswin64c.exe"

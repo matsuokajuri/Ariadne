@@ -190,7 +190,7 @@ fn sheets(d: Desk) -> bool {
 /// 分成几组，顺序就是设置页里的顺序。
 pub const GROUPS: &[(&str, &[Command])] = &[
     (
-        "看什么都一样",
+        "通用",
         &[
             command("k_next", "下一个文件", Act::NextFile, all, &["Ctrl+→"]),
             command("k_prev", "上一个文件", Act::PrevFile, all, &["Ctrl+←"]),
@@ -199,7 +199,7 @@ pub const GROUPS: &[(&str, &[Command])] = &[
             command("k_show", "放映", Act::Show, all, &["F5"]),
             command("k_in", "放大", Act::ZoomIn, all, &["+", "="]),
             command("k_out", "缩小", Act::ZoomOut, all, &["-"]),
-            command("k_fit", "适应窗口、看到整页", Act::Fit, all, &["0"]),
+            command("k_fit", "适应窗口、适合整页", Act::Fit, all, &["0"]),
             command(
                 "k_actual",
                 "原始大小、适合宽度",
@@ -218,44 +218,32 @@ pub const GROUPS: &[(&str, &[Command])] = &[
         &[
             command(
                 "k_play",
-                "播放、暂停",
+                "播放/暂停",
                 Act::PlayPause,
                 desk::plays,
                 &["空格"],
             ),
-            command("k_seek", "前进", Act::SeekForward, desk::plays, &["→"]),
-            command("k_back", "后退", Act::SeekBack, desk::plays, &["←"]),
-            command("k_head", "从头放", Act::Start, desk::plays, &["Home"]),
-            command("k_louder", "音量大一点", Act::VolumeUp, desk::plays, &["↑"]),
-            command(
-                "k_softer",
-                "音量小一点",
-                Act::VolumeDown,
-                desk::plays,
-                &["↓"],
-            ),
+            command("k_seek", "快进", Act::SeekForward, desk::plays, &["→"]),
+            command("k_back", "快退", Act::SeekBack, desk::plays, &["←"]),
+            command("k_head", "从头播放", Act::Start, desk::plays, &["Home"]),
+            command("k_louder", "增大音量", Act::VolumeUp, desk::plays, &["↑"]),
+            command("k_softer", "减小音量", Act::VolumeDown, desk::plays, &["↓"]),
             command("k_mute", "静音", Act::Mute, desk::plays, &["M"]),
-            command("k_faster", "放快一点", Act::Faster, desk::plays, &["]"]),
-            command("k_slower", "放慢一点", Act::Slower, desk::plays, &["["]),
-            command("k_repeat", "反复放一段", Act::Repeat, desk::plays, &["B"]),
+            command("k_faster", "加快播放", Act::Faster, desk::plays, &["]"]),
+            command("k_slower", "减慢播放", Act::Slower, desk::plays, &["["]),
+            command("k_repeat", "A-B 循环", Act::Repeat, desk::plays, &["B"]),
             command("k_frame", "下一帧", Act::Frame(true), film, &["."]),
             command("k_unframe", "上一帧", Act::Frame(false), film, &[","]),
             command("k_subs", "字幕", Act::Subtitles, film, &["V"]),
-            command(
-                "k_late",
-                "字幕晚一点出来",
-                Act::SubtitleLate(true),
-                film,
-                &["X"],
-            ),
+            command("k_late", "字幕延后", Act::SubtitleLate(true), film, &["X"]),
             command(
                 "k_early",
-                "字幕早一点出来",
+                "字幕提前",
                 Act::SubtitleLate(false),
                 film,
                 &["Z"],
             ),
-            command("k_voice", "换一条音轨", Act::NextVoice, film, &["A"]),
+            command("k_voice", "切换音轨", Act::NextVoice, film, &["A"]),
         ],
     ),
     (
@@ -263,42 +251,48 @@ pub const GROUPS: &[(&str, &[Command])] = &[
         &[
             command("k_picture", "下一张、下一层", Act::NextPage, sees, &["→"]),
             command("k_unpicture", "上一张、上一层", Act::PrevPage, sees, &["←"]),
-            command("k_go", "动起来、停住", Act::PlayPause, sees, &["空格"]),
-            command("k_rotate", "转过来看", Act::Rotate, photo, &["R"]),
-            command("k_ruler", "量一量", Act::Ruler, draws, &["M"]),
+            command("k_go", "播放/暂停动画", Act::PlayPause, sees, &["空格"]),
+            command("k_rotate", "旋转 90 度", Act::Rotate, photo, &["R"]),
+            command("k_ruler", "测量", Act::Ruler, draws, &["M"]),
         ],
     ),
     (
-        "文档、书和表格",
+        "文档、电子书和表格",
         &[
             command("k_page", "下一页", Act::NextPage, desk::reads, &["→"]),
             command("k_unpage", "上一页", Act::PrevPage, desk::reads, &["←"]),
             command(
                 "k_screen",
-                "往下一屏",
+                "向下滚动一屏",
                 Act::ScreenDown,
                 sheets,
                 &["空格", "PageDown"],
             ),
             command(
                 "k_unscreen",
-                "往上一屏",
+                "向上滚动一屏",
                 Act::ScreenUp,
                 sheets,
                 &["Shift+空格", "PageUp"],
             ),
             command("k_find", "查找", Act::Find, sheets, &["Ctrl+F"]),
-            command("k_match", "下一处", Act::FindNext(true), sheets, &["F3"]),
+            command(
+                "k_match",
+                "下一个匹配项",
+                Act::FindNext(true),
+                sheets,
+                &["F3"],
+            ),
             command(
                 "k_unmatch",
-                "上一处",
+                "上一个匹配项",
                 Act::FindNext(false),
                 sheets,
                 &["Shift+F3"],
             ),
             command(
                 "k_return",
-                "点了链接以后回到原处",
+                "返回跳转前的位置",
                 Act::Back,
                 sheets,
                 &["Alt+←"],
@@ -428,7 +422,7 @@ pub fn restore(id: &str) -> Result<(), String> {
 /// `c` 想用的键在它有用的地方是不是已经有别的用处。
 fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
     if [K::Escape].iter().any(|k| char::from(*k) == p.key) {
-        return Some("离开".into());
+        return Some("退出".into());
     }
     DESKS.iter().filter(|d| (c.on)(**d)).find_map(|&d| {
         let act = match said(own, d, p) {
@@ -438,7 +432,7 @@ fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
         };
         let act = act.filter(|a| *a != c.act)?;
         let who = commands().find(|o| o.act == act && (o.on)(d));
-        Some(who.map_or("别的操作", |o| o.name).to_owned())
+        Some(who.map_or("其他操作", |o| o.name).to_owned())
     })
 }
 
@@ -530,7 +524,7 @@ mod tests {
         assert_eq!(want(&none, "k_mute", "F"), Some("全屏".into()));
         assert_eq!(want(&none, "k_full", "V"), Some("字幕".into()));
         // 没写进表里的也不能抢。
-        assert_eq!(want(&none, "k_page", "↓"), Some("别的操作".into()));
+        assert_eq!(want(&none, "k_page", "↓"), Some("其他操作".into()));
         // 不会同时用到的可以一样。
         assert_eq!(want(&none, "k_ruler", "V"), None);
         assert_eq!(want(&none, "k_mute", "K"), None);

@@ -80,7 +80,7 @@ async fn open(
         .await
         .map_err(|e| format!("没有可用的显卡：{e}"))?;
     if !software_ok && adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-        return Err("只有软件模拟的显卡".into());
+        return Err("仅有软件模拟的显卡".into());
     }
     // 三维模型要一次读好几块大数据，显卡给多少就要多少。
     let most = adapter.limits();
@@ -102,7 +102,7 @@ async fn open(
             ..Default::default()
         })
         .await
-        .map_err(|e| format!("显卡打不开：{e}"))?;
+        .map_err(|e| format!("无法初始化显卡：{e}"))?;
     crate::scene::install(
         instance.clone(),
         adapter.clone(),

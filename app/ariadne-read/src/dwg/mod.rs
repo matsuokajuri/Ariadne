@@ -87,10 +87,8 @@ pub fn open_dxf(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 }
 
 fn read(b: &[u8]) -> Result<VectorScene> {
-    let name = version(b)
-        .ok_or_else(|| DecodeError::Unsupported("这个版本的 DWG 太新或太旧，不认识".into()))?;
-    let bad =
-        |e: String| DecodeError::Malformed(format!("AutoCAD {name} 的 DWG，读到一半出错：{e}"));
+    let name = version(b).ok_or_else(|| DecodeError::Unsupported("不支持此版本的 DWG".into()))?;
+    let bad = |e: String| DecodeError::Malformed(format!("读取 AutoCAD {name} DWG 时出错：{e}"));
     let options = DwgReadOptions::failsafe().without_roundtrip_data();
     let doc = DwgReader::from_stream_with_options(Cursor::new(b), options)
         .read()

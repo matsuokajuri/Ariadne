@@ -346,7 +346,7 @@ export component Song inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         IconButton {
-                            tip: root.order == 0 ? "放完就停" : root.order == 1 ? "整张循环" : root.order == 2 ? "单曲循环" : "随机播放";
+                            tip: root.order == 0 ? "顺序播放" : root.order == 1 ? "列表循环" : root.order == 2 ? "单曲循环" : "随机播放";
                             icon: root.order == 2 ? Icons.repeat-one : root.order == 3 ? Icons.shuffle : Icons.repeat;
                             lit: root.order != 0;
                             clicked => { root.act("order"); }
@@ -492,9 +492,9 @@ export component Unlock inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: "这个文件加了密码"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { text: "此文件受密码保护"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
-    Label { text: "密码只在 Ariadne 开着时记着，不存到硬盘上"; color: P.ink2; horizontal-alignment: center; }
+    Label { text: "密码仅在本次运行期间保留，不会写入磁盘"; color: P.ink2; horizontal-alignment: center; }
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
@@ -526,7 +526,7 @@ export component Unlock inherits VerticalLayout {
                 changed tries => { self.focus(); self.select-all(); }
                 accepted => { Lock.go(self.text); }
             }
-            IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? "藏起来" : "看看输了什么"; clicked => { input.seen = !input.seen; input.focus(); } }
+            IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? "隐藏密码" : "显示密码"; clicked => { input.seen = !input.seen; input.focus(); } }
         }
         Rectangle {
             width: 72px;
@@ -543,7 +543,7 @@ export component Unlock inherits VerticalLayout {
         }
     }
     Rectangle { height: 12px; }
-    Label { height: 20px; text: Lock.busy ? "正在打开…" : Lock.tries > 0 ? "密码不对，再试一次" : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
+    Label { height: 20px; text: Lock.busy ? "正在打开…" : Lock.tries > 0 ? "密码错误，请重试" : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
 }
 
 export component Welcome inherits VerticalLayout {
@@ -562,9 +562,9 @@ export component Welcome inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: "把文件拖进来"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { text: "将文件拖放到此处"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
-    Label { text: "看图、看片、听歌，也看文档、表格、幻灯片、电子书、三维模型和图纸"; color: P.ink2; horizontal-alignment: center; }
+    Label { text: "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"; color: P.ink2; horizontal-alignment: center; }
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
@@ -585,9 +585,9 @@ export component Welcome inherits VerticalLayout {
     HorizontalLayout {
         alignment: center;
         spacing: 24px;
-        KeyHelp { keys: ["空格"]; text: "继续往下"; }
-        KeyHelp { keys: ["←", "→"]; text: "前后走"; }
-        KeyHelp { keys: ["Ctrl", "←", "→"]; text: "换文件"; }
+        KeyHelp { keys: ["空格"]; text: "继续"; }
+        KeyHelp { keys: ["←", "→"]; text: "前进和后退"; }
+        KeyHelp { keys: ["Ctrl", "←", "→"]; text: "切换文件"; }
         KeyHelp { keys: ["F"]; text: "全屏"; }
     }
 }

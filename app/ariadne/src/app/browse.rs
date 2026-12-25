@@ -129,7 +129,7 @@ impl App {
             side.set_rail(on);
             self.memory.set_rail(desk::name(desk), on);
         } else {
-            return self.toast("这个文件没有目录");
+            return self.toast("此文件没有目录");
         }
         self.save_later();
     }
@@ -186,7 +186,7 @@ impl App {
         let side = ui.global::<Side>();
         if p == 0 || !self.has_panel(p) {
             if self.item.is_some() {
-                self.toast("这个文件没有可选的");
+                self.toast("此文件没有可用的选项");
             }
             return;
         }
@@ -241,7 +241,7 @@ impl App {
             .global::<Side>()
             .set_facts(ModelRc::new(VecModel::from_iter(
                 first
-                    .then(|| title("没读全"))
+                    .then(|| title("内容不完整"))
                     .into_iter()
                     .chain(lacks)
                     .chain(rows),

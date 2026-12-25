@@ -65,7 +65,7 @@ fn beside(source: &Source, ext: &str) -> Option<PathBuf> {
 }
 
 pub fn open(source: &Arc<Source>, name: String) -> Made {
-    let bad = || DecodeError::Malformed("DBF 文件头不对".into());
+    let bad = || DecodeError::Malformed("DBF 文件头无效".into());
     let b = source.bytes();
     let (start, wide) = (le16(b, 8), le16(b, 10));
     if b.len() < 32 || start < 32 || wide == 0 {
@@ -370,7 +370,7 @@ impl Dbf {
                     return Datum::text("");
                 }
                 match self.memo.as_ref().map(|m| m.get(at)) {
-                    None => Datum::faint("[备注在另一个文件里，没找到]"),
+                    None => Datum::faint("[未找到备注文件]"),
                     Some(None) => Datum::faint("[备注损坏]"),
                     Some(Some((t, true))) if f.kind == b'M' => {
                         let s = self.decode(t).replace("\u{8d}\n", "").replace("\r\n", "\n");

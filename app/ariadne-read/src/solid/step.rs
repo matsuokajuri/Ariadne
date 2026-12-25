@@ -40,7 +40,7 @@ pub fn read(b: &[u8]) -> Option<Model> {
     let mut m = r.m;
     if r.missed > 0 {
         m.notes
-            .push(format!("{} 个面的写法不认识，没有画", r.missed));
+            .push(format!("{} 个面的类型不受支持，未显示", r.missed));
     }
     for h in &f.header {
         if h.name == "FILE_NAME" {

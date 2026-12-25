@@ -76,7 +76,7 @@ impl App {
                 Desk::Book => format!("{:.0}%", r.strip.place_end() * 100.0),
                 _ => format!("第 {} 页", r.numbers.called(r.page())),
             };
-            self.toast_with(&format!("接着上次看：{at}"), "回到开头");
+            self.toast_with(&format!("从上次位置继续：{at}"), "返回开头");
         }
         self.reader = Some(r);
         self.ask_quotes();
@@ -316,7 +316,7 @@ impl App {
             return;
         };
         let Some((page, area)) = n.pick(&ui, i) else {
-            return self.toast("这一条没有说是在哪儿");
+            return self.toast("此批注没有位置信息");
         };
         r.leave_mark();
         r.stop();
@@ -330,7 +330,7 @@ impl App {
     pub fn copy_note(&mut self, i: i32) {
         let n = self.notes.as_ref();
         if let Some(t) = usize::try_from(i).ok().and_then(|i| n?.copy(i)) {
-            self.put(t, "这一条批注");
+            self.put(t, "批注");
         }
     }
 
@@ -394,7 +394,7 @@ impl App {
             }
             _ => {
                 let all = r.strip.count();
-                self.toast(&format!("一共 {all} 页"));
+                self.toast(&format!("共 {all} 页"));
                 // 框里写的不算数，换回正看的那页。
                 let now = r.numbers.called(r.page());
                 let ui = self.ui();
@@ -455,9 +455,9 @@ impl App {
             r.stop();
             if !r.strip.screen(down) {
                 self.toast(if down {
-                    "已经到底了"
+                    "已到达末尾"
                 } else {
-                    "已经在开头"
+                    "已到达开头"
                 });
             }
         } else if let Some(g) = &mut self.grid {
@@ -561,7 +561,7 @@ impl App {
             flow_of(self.style.flow)
         };
         if self.desk() == Desk::Book && flow != flow_of(self.style.flow) {
-            self.toast("窗口再宽一点才放得下两页");
+            self.toast("窗口宽度不足，无法显示双页");
         }
         if let Some(r) = &mut self.reader {
             r.stop();
@@ -722,7 +722,7 @@ impl App {
         }
         if self.show.is_none() {
             self.set_fit(i32::from(all));
-            self.toast(if all { "看到整页" } else { "适合宽度" });
+            self.toast(if all { "适合整页" } else { "适合宽度" });
         }
     }
 

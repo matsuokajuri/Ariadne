@@ -14,16 +14,16 @@ const HOME: &str = "https://github.com/matsuokajuri/Ariadne";
 
 /// 均衡器预设的名字，和 [`eq::PRESETS`] 一一对应。
 const PRESETS: [(&str, &str); 10] = [
-    ("flat", "平的"),
-    ("bass-boost", "低音重一点"),
-    ("treble-boost", "高音亮一点"),
-    ("vocal", "突出人声"),
+    ("flat", "平直"),
+    ("bass-boost", "低音增强"),
+    ("treble-boost", "高音增强"),
+    ("vocal", "人声"),
     ("classical", "古典"),
     ("rock", "摇滚"),
     ("pop", "流行"),
     ("jazz", "爵士"),
-    ("loudness", "小音量时"),
-    ("spoken-word", "听书、听课"),
+    ("loudness", "响度补偿"),
+    ("spoken-word", "语音"),
 ];
 
 /// 几段频率的名字，和 [`eq::BANDS`] 一一对应。
@@ -66,10 +66,14 @@ pub struct Options {
     asked: bool,
     /// 在 Windows 里登记了没有。
     known: Option<opens::Known>,
+    /// 点进了“默认打开方式”的哪一类。
+    inside: Option<&'static opens::Group>,
     /// 界面上现在摆着的。
     shown: Vec<(String, Rows)>,
     /// 单子没变就不换新的，拉开着的不会跳。
     lists: HashMap<String, (Vec<String>, ModelRc<slint::SharedString>)>,
+    /// 一片格式各开着没有；只改变了的，正点着的不会闪。
+    flags: HashMap<String, Rc<VecModel<bool>>>,
 }
 
 impl Options {
@@ -92,11 +96,30 @@ impl Options {
         }
     }
 
+    fn flags(&mut self, id: &str, on: Vec<bool>) -> ModelRc<bool> {
+        let m = match self.flags.get(id) {
+            Some(m) if m.row_count() == on.len() => {
+                for (i, v) in on.into_iter().enumerate() {
+                    if m.row_data(i) != Some(v) {
+                        m.set_row_data(i, v);
+                    }
+                }
+                m
+            }
+            _ => self
+                .flags
+                .entry(id.to_owned())
+                .insert_entry(Rc::new(VecModel::from(on)))
+                .into_mut(),
+        };
+        ModelRc::from(Rc::clone(m))
+    }
+
     /// 字体的单子，第一个是“不选”。
     fn fonts(&self, usual: &str, own: &str) -> (Vec<String>, usize) {
         let mut names = vec![usual.to_owned()];
         names.extend(self.fonts.iter().flatten().cloned());
-        let at = pick(&mut names, own, || format!("{own}（没有装）"));
+        let at = pick(&mut names, own, || format!("{own}（未安装）"));
         (names, at)
     }
 
@@ -111,7 +134,7 @@ impl Options {
         let at = all.iter().position(|(id, _)| *id == s.device);
         let at = at.map(|i| i + 1).unwrap_or_else(|| {
             names.push(if self.devices.is_some() {
-                format!("{}（没有连接）", s.device_name)
+                format!("{}（未连接）", s.device_name)
             } else {
                 s.device_name.clone()
             });
@@ -198,12 +221,33 @@ impl App {
         }
         self.options.waiting = None;
         self.options.sure = None;
+        self.step_out();
         // 声卡随时会插拔，下次打开再问。
         self.options.asked = false;
         let ui = self.ui();
         ui.global::<Page>().set_open(false);
         ui.invoke_back_to_keys();
         self.layout();
+    }
+
+    /// 往回走一步：点进去的那一页先出来，再是关上设置。
+    pub fn back_options(&mut self) {
+        if self.step_out() {
+            self.show_options();
+        } else {
+            self.close_options();
+        }
+    }
+
+    /// 从点进去的那一页出来，还停在原来的地方。
+    fn step_out(&mut self) -> bool {
+        let was = self.options.inside.take().is_some();
+        if was {
+            let ui = self.ui();
+            ui.global::<Page>().set_inside(Default::default());
+            ui.invoke_enter_options(false);
+        }
+        was
     }
 
     /// 声卡和字体要问系统，慢，在后台问。
@@ -223,6 +267,7 @@ impl App {
 
     pub fn pick_options(&mut self, tab: i32) {
         self.options.tab = usize::try_from(tab).unwrap_or(0).min(TABS.len() - 1);
+        self.step_out();
         self.options.waiting = None;
         self.options.sure = None;
         let ui = self.ui();
@@ -234,6 +279,7 @@ impl App {
     }
 
     pub fn search_options(&mut self) {
+        self.step_out();
         self.options.waiting = None;
         self.options.sure = None;
         let ui = self.ui();
@@ -252,7 +298,7 @@ impl App {
             } else if let Some(p) = press {
                 self.options.waiting = None;
                 if let Err(who) = keys::set(&id, p) {
-                    self.toast(&format!("{p} 已经用来“{who}”了"));
+                    self.toast(&format!("{p} 已分配给“{who}”"));
                 }
                 self.rekey();
             }
@@ -261,7 +307,7 @@ impl App {
         }
         if is(K::Escape) {
             if !ui.invoke_fold_options() {
-                self.close_options();
+                self.back_options();
             }
             return true;
         }
@@ -297,6 +343,7 @@ impl App {
         };
         match act {
             Some(Act::Settings) => self.close_options(),
+            Some(Act::Back) if self.options.inside.is_some() => self.back_options(),
             Some(Act::Find) => ui.invoke_search_options(),
             Some(a @ (Act::OpenDialog | Act::Mute)) => self.act(a),
             Some(a @ Act::PlayPause) if desk::plays(self.desk()) => self.act(a),
@@ -319,7 +366,11 @@ impl App {
         let query = page.get_query().trim().to_lowercase();
         let mut s = Settings::clone(&settings::now());
         let mut want: Vec<(String, Vec<Opt>)> = Vec::new();
-        for (i, t) in TABS.iter().enumerate() {
+        if let Some(g) = self.options.inside {
+            want = self.formats(g, &s);
+        }
+        let outside = want.is_empty();
+        for (i, t) in TABS.iter().enumerate().filter(|_| outside) {
             if query.is_empty() && i != self.options.tab {
                 continue;
             }
@@ -336,6 +387,10 @@ impl App {
                 for r in g.rows {
                     let names = match &r.kind {
                         Kind::Pick(n, _) => n.join(" "),
+                        // 搜一种格式，就找到它在哪一类。
+                        Kind::Enter => opens::find(r.id)
+                            .map(|g| g.all().collect::<Vec<_>>().join(" "))
+                            .unwrap_or_default(),
                         _ => String::new(),
                     };
                     let found = all || says(&[r.name, r.note, &names]);
@@ -436,12 +491,93 @@ impl App {
         }
     }
 
+    /// 点进一类以后：全开、全关还是自己选，下面一片片列着每种格式。
+    fn formats(&mut self, g: &'static opens::Group, s: &Settings) -> Vec<(String, Vec<Opt>)> {
+        let (on, all) = g.count(s);
+        let how = Opt {
+            id: g.id.into(),
+            name: "关联的格式".into(),
+            note: if self.options.known.is_some() {
+                format!("已启用 {on} 种，共 {all} 种")
+            } else {
+                format!("已启用 {on} 种，共 {all} 种。启用“注册文件关联”后生效")
+            }
+            .into(),
+            kind: OptKind::Pick,
+            can: true,
+            at: g.how(s).into(),
+            names: self.options.list(
+                "opens_how",
+                ["全部启用", "全部停用", "自定义"].map(String::from).into(),
+            ),
+            ..Opt::default()
+        };
+        let mut want = vec![(String::new(), vec![how])];
+        for (i, p) in g.parts().enumerate() {
+            let id = format!("{}#{i}", g.id);
+            let names: Vec<String> = p.list.split_whitespace().map(String::from).collect();
+            let ons: Vec<bool> = names.iter().map(|e| g.on(s, e)).collect();
+            let chips = Opt {
+                kind: OptKind::Chips,
+                can: true,
+                on: ons.iter().all(|v| *v),
+                names: self.options.list(&id, names),
+                ons: self.options.flags(&id, ons),
+                id: id.into(),
+                ..Opt::default()
+            };
+            want.push((p.name.to_owned(), vec![chips]));
+        }
+        want
+    }
+
+    /// 点了哪一片里的第几种；`None` 是整片一起开、一起关。
+    fn flip_format(&mut self, id: &str, i: Option<usize>) -> bool {
+        let Some((g, n)) = id.split_once('#') else {
+            return false;
+        };
+        let part = n.parse().ok().and_then(|n| opens::find(g)?.parts().nth(n));
+        let (Some(g), Some(part)) = (opens::find(g), part) else {
+            return false;
+        };
+        let s = settings::now();
+        let all: Vec<&str> = part.list.split_whitespace().collect();
+        let some = match i {
+            Some(i) => all.get(i..=i).unwrap_or_default(),
+            None => &all,
+        };
+        let on = !some.iter().all(|e| g.on(&s, e));
+        settings::change(|s| g.set(s, some, on));
+        self.chosen_formats();
+        true
+    }
+
+    /// 挑的格式变了：停手以后一起登记，不用点一下写一遍。
+    fn chosen_formats(&mut self) {
+        self.options_changed();
+        self.after(&self.enrol_timer, Duration::from_millis(700), |a| {
+            a.work("ariadne-opens", || {
+                Some(Reply::Enrolled(
+                    opens::follow().err().map(|e| e.to_string()),
+                ))
+            });
+        });
+    }
+
+    pub(super) fn enrolled(&mut self, bad: Option<String>) {
+        self.options.known = opens::known();
+        if let Some(e) = bad {
+            self.toast(&format!("无法更新文件关联：{e}"));
+        }
+        self.show_options();
+    }
+
     fn option(&mut self, r: &'static Row, s: &mut Settings) -> Opt {
         let mut o = Opt {
             id: r.id.into(),
             name: r.name.into(),
             note: self.note(r).into(),
-            can: usable(r.id, s) && (!r.id.starts_with("opens_") || self.options.known.is_some()),
+            can: usable(r.id, s) && (r.id != "opens_pick" || self.options.known.is_some()),
             ..Opt::default()
         };
         let own = |a: &App| a.app_value(r.id);
@@ -492,11 +628,11 @@ impl App {
                             .iter()
                             .map(|(id, _)| preset_name(id).to_owned())
                             .collect();
-                        names.push("自己调的".into());
+                        names.push("自定义".into());
                         (names, s.preset())
                     }
-                    "sub_font" => self.options.fonts("平常的字体", &s.sub_font),
-                    _ => self.options.fonts("书里写的字体", &s.book_font),
+                    "sub_font" => self.options.fonts("默认字体", &s.sub_font),
+                    _ => self.options.fonts("书中指定的字体", &s.book_font),
                 };
                 o.kind = OptKind::List;
                 o.at = at as i32;
@@ -509,7 +645,7 @@ impl App {
                 o.text = if o.moved {
                     file_name(&s.soundfont).into()
                 } else {
-                    "选一个文件…".into()
+                    "选择文件…".into()
                 };
             }
             Kind::Bands => o.kind = OptKind::Bands,
@@ -524,11 +660,21 @@ impl App {
                     Some(Sure::Reset) => r.id == "reset",
                     None => false,
                 };
-                o.text = if sure { "再按一下就清掉" } else { text }.into();
+                o.text = if sure { "再次单击以清除" } else { text }.into();
                 if sure && r.id == "reset" {
-                    o.text = "再按一下就恢复".into();
+                    o.text = "再次单击以恢复".into();
                 }
                 o.can &= r.id != "forget" || self.memory.count() > 0;
+            }
+            Kind::Enter => {
+                o.kind = OptKind::Enter;
+                if let Some(g) = opens::find(r.id) {
+                    o.text = match g.count(s) {
+                        (0, _) => "未启用".into(),
+                        (on, all) if on == all => format!("全部 {all} 种").into(),
+                        (on, all) => format!("{on} / {all} 种").into(),
+                    };
+                }
             }
             Kind::Said => {
                 o.kind = OptKind::Said;
@@ -541,20 +687,20 @@ impl App {
     fn note(&self, r: &Row) -> String {
         match r.id {
             "forget" => match self.memory.count() {
-                0 => "还没有记下什么".into(),
-                n => format!("记着 {n} 个文件"),
+                0 => "暂无记录".into(),
+                n => format!("已保存 {n} 个文件的记录"),
             },
             "folder" => {
                 let at = settings::folder().map(|p| p.display().to_string());
                 let more = match self.options.known {
-                    Some(_) => "。“打开方式”的登记在 Windows 的注册表里",
+                    Some(_) => "。文件关联保存在 Windows 注册表中",
                     None => "",
                 };
                 format!("{}。{}{more}", at.unwrap_or_default(), r.note)
             }
             "opens" => match &self.options.known {
                 Some(k) if k.elsewhere() => format!(
-                    "登记的是另一处的 Ariadne：{}。关掉再打开，就换成现在这一份",
+                    "当前注册的是其他位置的 Ariadne：{}。关闭后重新启用，即可改为当前程序",
                     k.exe.display()
                 ),
                 _ => r.note.into(),
@@ -563,7 +709,7 @@ impl App {
                 if !settings::now().soundfont.is_empty()
                     && !Path::new(&settings::now().soundfont).is_file() =>
             {
-                "选过的文件不见了，现在用的是自己找的".into()
+                "所选文件不存在，已改用自动选择的音色库".into()
             }
             _ => r.note.into(),
         }
@@ -572,6 +718,14 @@ impl App {
     // --- 改 ---
 
     pub fn set_option(&mut self, id: &str, v: i32) {
+        if self.flip_format(id, Some(v.max(0) as usize)) {
+            return;
+        }
+        if let Some(g) = opens::find(id) {
+            let how = u8::try_from(v).map_or(opens::ALL, |v| v.min(opens::SOME));
+            settings::change(|s| g.set_how(s, how));
+            return self.chosen_formats();
+        }
         let Some(r) = settings::find(id) else { return };
         let small = u8::try_from(v.clamp(0, 255)).unwrap_or(0);
         match &r.kind {
@@ -657,12 +811,15 @@ impl App {
     }
 
     pub fn press_option(&mut self, id: &str) {
+        if self.flip_format(id, None) {
+            return;
+        }
         let was = self.options.sure.take();
         match id {
             "forget" if was == Some(Sure::Forget) => {
                 self.memory.forget();
                 self.mark = None;
-                self.toast("记录都清掉了");
+                self.toast("已清除记录");
             }
             "forget" => self.options.sure = Some(Sure::Forget),
             "reset" if was == Some(Sure::Reset) => self.reset_options(),
@@ -670,29 +827,43 @@ impl App {
             "home" => self.browse(HOME),
             "opens_pick" => {
                 if self.options.known.is_none() {
-                    self.toast("先打开“让 Windows 认识 Ariadne”");
+                    self.toast("请先启用“注册文件关联”");
                 } else if !opens::choose() {
-                    self.toast("打不开 Windows 的设置，自己去“默认应用”里找 Ariadne");
+                    self.toast("无法打开 Windows 设置，请在“默认应用”中查找 Ariadne");
                 }
             }
             "folder" => {
                 settings::save();
                 if !settings::folder().is_some_and(|p| frame::browse(&p.to_string_lossy())) {
-                    self.toast("打不开这个文件夹");
+                    self.toast("无法打开此文件夹");
                 }
             }
             "soundfont" => {
                 let d = rfd::AsyncFileDialog::new()
-                    .set_title("选一个音色库")
+                    .set_title("选择音色库")
                     .add_filter("音色库", &["sf2"]);
                 self.ask(d, |a, p| {
                     if !specular_video::synth_sound::is_soundfont(p) {
-                        return a.toast("这个音色库读不了，还用原来的");
+                        return a.toast("无法读取此音色库，将继续使用原有音色库");
                     }
                     settings::change(|s| s.soundfont = p.to_string_lossy().into_owned());
                     a.apply_option("soundfont");
                     a.options_changed();
                 });
+            }
+            _ if opens::find(id).is_some() => {
+                self.options.inside = opens::find(id);
+                let name = settings::find(id).map(|r| r.name).unwrap_or_default();
+                let ui = self.ui();
+                let page = ui.global::<Page>();
+                // 从搜到的里面点进去的，出来就回到那一类设置。
+                if !page.get_query().is_empty() {
+                    page.set_query(Default::default());
+                    self.options.tab = 0;
+                    page.set_tab(0);
+                }
+                page.set_inside(name.into());
+                ui.invoke_enter_options(true);
             }
             _ if keys::find(id).is_some() => {
                 let again = self.options.waiting.as_deref() == Some(id);
@@ -710,7 +881,7 @@ impl App {
             settings::change(|s| s.soundfont.clear());
             self.apply_option(id);
         } else if let Err(who) = keys::restore(id) {
-            self.toast(&format!("原来的键现在用来“{who}”，先给它换一个"));
+            self.toast(&format!("默认快捷键已分配给“{who}”，请先更改该项"));
         }
         self.rekey();
         self.options_changed();
@@ -745,7 +916,7 @@ impl App {
         self.dress();
         self.layout();
         if clean {
-            self.toast("都恢复成原来的样子了");
+            self.toast("已恢复默认设置");
         }
         self.options_changed();
     }
@@ -761,6 +932,16 @@ impl App {
     pub(super) fn save_options(&mut self) {
         self.keep_timer.stop();
         settings::save();
+    }
+
+    /// 要退出了：还没存的、还没登记的，现在做完。
+    pub(super) fn settle_options(&mut self) {
+        self.save_options();
+        if self.enrol_timer.running() {
+            self.enrol_timer.stop();
+            // 没做成也没有地方说了；下次启动还会核对一次。
+            let _ = opens::follow();
+        }
     }
 
     /// 界面里写着的按键跟着换。
@@ -802,9 +983,9 @@ impl App {
             "opens" => {
                 if self.enrol(v != 0) {
                     self.toast(if v != 0 {
-                        "登记好了。要双击就用它打开，再去 Windows 里选一次"
+                        "已注册。请在 Windows 设置中将 Ariadne 设为默认应用"
                     } else {
-                        "登记过的都清掉了"
+                        "已移除文件关联"
                     });
                 }
             }
@@ -842,6 +1023,7 @@ impl App {
 
     /// 在 Windows 里登记，或者清掉。没做成就说为什么。
     fn enrol(&mut self, on: bool) -> bool {
+        self.enrol_timer.stop();
         let done = if on {
             opens::register(&settings::now())
         } else {
@@ -850,9 +1032,9 @@ impl App {
         self.options.known = opens::known();
         if let Err(e) = &done {
             let what = if on {
-                "没能登记"
+                "无法注册文件关联"
             } else {
-                "没能都清掉"
+                "未能完全移除文件关联"
             };
             self.toast(&format!("{what}：{e}"));
         }
@@ -882,12 +1064,6 @@ impl App {
         match id {
             "theme" => self.wear_theme(),
             "sort" | "around" => self.relist(),
-            "opens_video" | "opens_sound" | "opens_picture" | "opens_paper" | "opens_text"
-            | "opens_special" => {
-                if self.options.known.is_some() {
-                    self.enrol(true);
-                }
-            }
             "remember" if !set.remember => self.mark = None,
             "keep_speed" => settings::change(|s| s.speed = self.speed),
             "hide" => self.stirred(),
@@ -1097,7 +1273,7 @@ mod tests {
         assert_eq!(o.fonts("平常", "").1, 0);
         assert_eq!(o.fonts("平常", "Arial").1, 2);
         let (names, at) = o.fonts("平常", "楷体");
-        assert_eq!(names[at], "楷体（没有装）");
+        assert_eq!(names[at], "楷体（未安装）");
         let s = Settings {
             device: "id".into(),
             device_name: "耳机".into(),
@@ -1109,7 +1285,7 @@ mod tests {
         assert_eq!(
             o.devices(&s),
             (
-                vec!["跟随系统".into(), "音箱".into(), "耳机（没有连接）".into()],
+                vec!["跟随系统".into(), "音箱".into(), "耳机（未连接）".into()],
                 2
             )
         );

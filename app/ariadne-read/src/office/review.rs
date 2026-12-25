@@ -591,7 +591,7 @@ pub fn differences(old: Option<&El>, new: &El) -> String {
         ("dstrike", "双删除线"),
         ("color", "颜色"),
         ("highlight", "突出显示"),
-        ("shd", "底色"),
+        ("shd", "底纹"),
         ("vertAlign", "上下标"),
         ("caps", "大写"),
         ("smallCaps", "小型大写"),

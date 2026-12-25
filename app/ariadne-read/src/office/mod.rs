@@ -135,7 +135,7 @@ pub fn open_web(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         Answer::Page => return None,
         Answer::Hollow(name) => {
             return Some(Err(DecodeError::Unsupported(format!(
-                "这个文件只是个外壳，表格在旁边的 {name} 里，没找到。请把同名的文件夹放回它旁边"
+                "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
             ))));
         }
     };
@@ -347,7 +347,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let made = make(source)?;
     let (pdf, seen) = setter
         .ok_or_else(|| {
-            DecodeError::Unsupported("要用 Windows 自带的 Edge 排版，这台电脑上没有找到它".into())
+            DecodeError::Unsupported("排版需要 Microsoft Edge，但未在此计算机上找到".into())
         })?
         .typeset(&made.document())?;
     let name = source.path().with_extension("pdf");

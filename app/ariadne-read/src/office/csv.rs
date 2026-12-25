@@ -58,7 +58,7 @@ pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
         skip = 1;
     }
     if file.table.is_empty() {
-        return Err(DecodeError::Unsupported("这个表格是空的".into()));
+        return Err(DecodeError::Unsupported("表格为空".into()));
     }
     let name = source
         .path()

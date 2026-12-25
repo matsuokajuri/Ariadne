@@ -73,7 +73,7 @@ fn open(render: Render, lost: Arc<AtomicBool>) -> Result<(cpal::Stream, DeviceFo
     let host = cpal::default_host();
     let device = chosen(&host)
         .or_else(|| host.default_output_device())
-        .ok_or("没有找到声音设备")?;
+        .ok_or("未找到音频输出设备")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let c = supported.config();
     let stream = match supported.sample_format() {
@@ -81,7 +81,7 @@ fn open(render: Render, lost: Arc<AtomicBool>) -> Result<(cpal::Stream, DeviceFo
         SampleFormat::I16 => build::<i16>(&device, &c, render, lost)?,
         SampleFormat::U16 => build::<u16>(&device, &c, render, lost)?,
         SampleFormat::I32 => build::<i32>(&device, &c, render, lost)?,
-        f => return Err(format!("声音设备的格式 {f} 不支持")),
+        f => return Err(format!("不支持音频设备的格式 {f}")),
     };
     stream.play().map_err(|e| e.to_string())?;
     let format = DeviceFormat {
@@ -115,7 +115,7 @@ impl AudioOutput for Speaker {
                 r
             }
             // 设备卡住：不等它，线程自己会结束。
-            Err(_) => Err("声音设备没有响应".into()),
+            Err(_) => Err("音频设备没有响应".into()),
         }
     }
 

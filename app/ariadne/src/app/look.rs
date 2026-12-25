@@ -227,7 +227,7 @@ impl App {
         let medical = self.item.as_ref().and_then(|i| i.session.medical());
         let named = medical.is_some_and(|m| m.modality.is_some());
         let mut v = vec![
-            (if named { "片子自己的" } else { "自动" }, None),
+            (if named { "文件默认" } else { "自动" }, None),
             (
                 "全部范围",
                 Some(Window {
@@ -622,7 +622,7 @@ impl App {
                         ui.set_picture(i);
                         ui.set_has_picture(true);
                     }
-                    Err(e) => eprintln!("三维画面画不出来：{e}"),
+                    Err(e) => eprintln!("无法渲染三维画面：{e}"),
                 }
                 more
             }
@@ -729,9 +729,9 @@ impl App {
         self.ruler = None;
         self.show_ruler();
         self.toast(if on {
-            "从一头拖到另一头"
+            "拖动以测量距离"
         } else {
-            "量完了"
+            "已退出测量"
         });
     }
 

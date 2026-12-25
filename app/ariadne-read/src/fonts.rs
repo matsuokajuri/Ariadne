@@ -227,7 +227,7 @@ impl One {
                 .map(|g| (None, g)),
         );
         if cells.len() > first {
-            rows.push(Row::Head("没有编码的字形".into()));
+            rows.push(Row::Head("未编码的字形".into()));
             rows.extend(chunks(first..cells.len()));
         }
         let scripts: Vec<usize> = (0..SAMPLES.len())
@@ -484,7 +484,7 @@ impl Book {
         let n = &face.names;
         let by = [
             ("设计", &n.designer),
-            ("出品", &n.manufacturer),
+            ("厂商", &n.manufacturer),
             ("版权", &n.copyright),
             ("许可", &n.licence),
         ];
@@ -725,7 +725,7 @@ fn title(face: &Face) -> String {
     let name = [&n.full_name, &n.family, &n.postscript]
         .into_iter()
         .find(|s| !s.trim().is_empty());
-    name.map_or_else(|| "没有名字的字体".into(), |s| s.trim().to_owned())
+    name.map_or_else(|| "未命名字体".into(), |s| s.trim().to_owned())
 }
 
 fn facts(face: &Face) -> String {
@@ -848,9 +848,9 @@ impl Pages for Book {
             for (i, l) in one.leaves.iter().enumerate() {
                 match l {
                     Leaf::Whole => add("样张", depth, start + i),
-                    Leaf::Sizes => add("各种大小", depth, start + i),
+                    Leaf::Sizes => add("字号示例", depth, start + i),
                     Leaf::Scripts => add("支持的文字", depth, start + i),
-                    Leaf::Styles => add("各种样式", depth, start + i),
+                    Leaf::Styles => add("样式示例", depth, start + i),
                     Leaf::Chart(r) => {
                         for row in &one.rows[r.clone()] {
                             if let Row::Head(name) = row {

@@ -22,7 +22,7 @@ component FactRow inherits Rectangle {
             read-only: true;
             single-line: false;
             // 路径按词换行会从盘符后面断开
-            wrap: root.fact.label == "在哪儿" ? char-wrap : word-wrap;
+            wrap: root.fact.label == "位置" ? char-wrap : word-wrap;
             text: root.fact.value;
             font-size: 13px;
             color: P.ink;
@@ -63,7 +63,7 @@ export component Panel inherits Rectangle {
         y: 0;
         height: 44px;
         font-weight: 600;
-        text: Side.panel == 1 ? "信息" : Side.panel == 3 ? "图层和尺寸" : Side.panel == 4 ? "明暗窗口" : root.desk == Desk.model ? "怎么看" : root.desk == Desk.midi ? "声部" : "图层";
+        text: Side.panel == 1 ? "信息" : Side.panel == 3 ? "图层和尺寸" : Side.panel == 4 ? "窗宽和窗位" : root.desk == Desk.model ? "显示方式" : root.desk == Desk.midi ? "声部" : "图层";
     }
     IconButton {
         x: parent.width - self.width - 8px;
@@ -71,7 +71,7 @@ export component Panel inherits Rectangle {
         side: 28px;
         icon-size: 16px;
         icon: Icons.cross;
-        tip: "关上";
+        tip: "关闭";
         below: true;
         clicked => { Side.toggle-panel(Side.panel); }
     }
@@ -102,9 +102,9 @@ export component Panel inherits Rectangle {
         MenuLine { }
         Rectangle {
             height: 104px;
-            Label { x: 16px; y: 8px; text: "窗位（多亮算中间）"; font-size: 12px; color: P.ink2; }
+            Label { x: 16px; y: 8px; text: "窗位（亮度中心）"; font-size: 12px; color: P.ink2; }
             Slider { x: 16px; y: 26px; width: parent.width - 32px; height: 24px; label: "窗位"; value: Side.window-center; dragged(v) => { Side.set-window(v, Side.window-width); } }
-            Label { x: 16px; y: 56px; text: "窗宽（越窄反差越大）"; font-size: 12px; color: P.ink2; }
+            Label { x: 16px; y: 56px; text: "窗宽（亮度范围）"; font-size: 12px; color: P.ink2; }
             Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: "窗宽"; value: Side.window-width; dragged(v) => { Side.set-window(Side.window-center, v); } }
         }
     }
@@ -240,7 +240,7 @@ export component Notes inherits Rectangle {
             selection-background-color: P.accent.with-alpha(40%);
         }
     }
-    if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: "这一张没有备注"; color: P.ink3; }
+    if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: "此幻灯片没有备注"; color: P.ink3; }
     Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
@@ -272,7 +272,7 @@ export component SliceBar inherits Rectangle {
     property <float> value: root.count > 1 ? root.at / (root.count - 1) : 0;
     width: 40px;
     accessible-role: slider;
-    accessible-label: "第几层";
+    accessible-label: "当前层";
     accessible-value: root.at + 1;
     Rectangle { x: (parent.width - self.width) / 2; y: 24px; width: 3px; height: root.room; border-radius: 1.5px; background: #ffffff30; }
     Rectangle {

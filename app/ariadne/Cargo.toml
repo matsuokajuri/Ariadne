@@ -5,7 +5,7 @@ edition.workspace = true
 license = "GPL-3.0-only"
 publish = false
 repository = "https://github.com/matsuokajuri/Ariadne"
-description = "聚合播放器：一套操作看图、看文档、放视频和音乐"
+description = "多媒体播放器和查看器，支持图片、文档、视频和音乐"
 
 [dependencies]
 ariadne-read = { path = "../ariadne-read" }

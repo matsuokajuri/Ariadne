@@ -1,14 +1,14 @@
-# Ariadne 用到的第三方代码
+# Ariadne 使用的第三方代码
 
-<!-- 由 app/third-party.py 生成，不要手改。 -->
+<!-- 由 app/third-party.py 生成，请勿手动修改。 -->
 
-这些库编进了 `ariadne.exe`，各按各的许可证使用。来自 Specular 的部分（MIT）和它带的数据、字体见
+以下库已编入 `ariadne.exe`，分别适用各自的许可证。来自 Specular 的部分（MIT）及其附带的数据和字体见
 [`packaging/THIRD-PARTY.md`](../packaging/THIRD-PARTY.md)；FFmpeg 见
-[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 是单独的程序，见[主页](../README.md#许可证)。
+[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
 
-## 一共 408 个
+## 共 408 个
 
-| 名字 | 版本 | 许可证 |
+| 名称 | 版本 | 许可证 |
 |---|---|---|
 | [ab_glyph_rasterizer](https://github.com/alexheretic/ab-glyph) | 0.1.10 | Apache-2.0 |
 | [acadrust](https://github.com/hakanaktt/acadrust) | 0.6.9 | MPL-2.0 |
@@ -16,7 +16,7 @@
 | [aes](https://github.com/RustCrypto/block-ciphers) | 0.9.3 | MIT OR Apache-2.0 |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | 1.1.5 | Unlicense OR MIT |
 | [alloc-no-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib) | 2.0.4 | BSD-3-Clause |
-| [alloc-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib) | 0.2.4 | BSD-3-Clause（包里没有附许可证全文） |
+| [alloc-stdlib](https://github.com/dropbox/rust-alloc-no-stdlib) | 0.2.4 | BSD-3-Clause（未附许可证全文） |
 | [allocator-api2](https://github.com/zakarumych/allocator-api2) | 0.2.21 | MIT OR Apache-2.0 |
 | [anyhow](https://github.com/dtolnay/anyhow) | 1.0.104 | MIT OR Apache-2.0 |
 | [arboard](https://github.com/1Password/arboard) | 3.7.0 | MIT OR Apache-2.0 |
@@ -55,7 +55,7 @@
 | [cfg-if](https://github.com/rust-lang/cfg-if) | 1.0.5 | MIT OR Apache-2.0 |
 | [chrono](https://github.com/chronotope/chrono) | 0.4.45 | MIT OR Apache-2.0 |
 | [cipher](https://github.com/RustCrypto/traits) | 0.5.2 | MIT OR Apache-2.0 |
-| [clipboard-win](https://github.com/DoumanAsh/clipboard-win) | 5.4.3 | BSL-1.0（包里没有附许可证全文） |
+| [clipboard-win](https://github.com/DoumanAsh/clipboard-win) | 5.4.3 | BSL-1.0（未附许可证全文） |
 | [clru](https://github.com/marmeladema/clru-rs) | 0.6.3 | MIT |
 | [cmov](https://github.com/RustCrypto/utils) | 0.5.4 | Apache-2.0 OR MIT |
 | [codespan-reporting](https://github.com/brendanzab/codespan) | 0.13.1 | Apache-2.0 |
@@ -83,7 +83,7 @@
 | [ctr](https://github.com/RustCrypto/block-modes) | 0.10.1 | MIT OR Apache-2.0 |
 | [ctutils](https://github.com/RustCrypto/utils) | 0.4.7 | Apache-2.0 OR MIT |
 | [cursor-icon](https://github.com/rust-windowing/cursor-icon) | 1.2.0 | MIT OR Apache-2.0 OR Zlib |
-| [dasp_sample](https://github.com/rustaudio/sample.git) | 0.11.0 | MIT OR Apache-2.0（包里没有附许可证全文） |
+| [dasp_sample](https://github.com/rustaudio/sample.git) | 0.11.0 | MIT OR Apache-2.0（未附许可证全文） |
 | [data-url](https://github.com/servo/rust-url) | 0.3.2 | MIT OR Apache-2.0 |
 | [derive_more](https://github.com/JelteF/derive_more) | 2.1.1 | MIT |
 | [digest](https://github.com/RustCrypto/traits) | 0.10.7 | MIT OR Apache-2.0 |
@@ -94,7 +94,7 @@
 | [doc-comment](https://github.com/GuillaumeGomez/doc-comment) | 0.3.4 | MIT |
 | [dpi](https://github.com/rust-windowing/winit) | 0.1.2 | Apache-2.0 AND MIT |
 | [either](https://github.com/rayon-rs/either) | 1.19.0 | MIT OR Apache-2.0 |
-| [elapsed](https://github.com/matklad/elapsed.git) | 0.1.2 | MIT（包里没有附许可证全文） |
+| [elapsed](https://github.com/matklad/elapsed.git) | 0.1.2 | MIT（未附许可证全文） |
 | [encoding_rs](https://github.com/hsivonen/encoding_rs) | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | [equivalent](https://github.com/indexmap-rs/equivalent) | 1.0.3 | Apache-2.0 OR MIT |
 | [error-code](https://github.com/DoumanAsh/error-code) | 3.4.0 | BSL-1.0 |
@@ -112,7 +112,7 @@
 | [flate2](https://github.com/rust-lang/flate2-rs) | 1.1.10 | MIT OR Apache-2.0 |
 | [float-cmp](https://github.com/mikedilger/float-cmp) | 0.9.0 | MIT |
 | [fluent-bundle](https://github.com/projectfluent/fluent-rs) | 0.16.0 | Apache-2.0 OR MIT |
-| [fluent-langneg](https://github.com/projectfluent/fluent-langneg-rs) | 0.13.1 | Apache-2.0 OR MIT（包里没有附许可证全文） |
+| [fluent-langneg](https://github.com/projectfluent/fluent-langneg-rs) | 0.13.1 | Apache-2.0 OR MIT（未附许可证全文） |
 | [fluent-syntax](https://github.com/projectfluent/fluent-rs) | 0.12.0 | Apache-2.0 OR MIT |
 | [fnv](https://github.com/servo/rust-fnv) | 1.0.7 | Apache-2.0 / MIT |
 | [foldhash](https://github.com/orlp/foldhash) | 0.2.0 | Zlib |
@@ -195,7 +195,7 @@
 | [init_with](https://github.com/QuietMisdreavus/init-with-rs) | 1.1.0 | Unlicense |
 | [inout](https://github.com/RustCrypto/utils) | 0.2.5 | MIT OR Apache-2.0 |
 | [intl-memoizer](https://github.com/projectfluent/fluent-rs) | 0.5.3 | Apache-2.0 OR MIT |
-| [intl_pluralrules](https://github.com/zbraniecki/pluralrules) | 7.0.2 | Apache-2.0/MIT（包里没有附许可证全文） |
+| [intl_pluralrules](https://github.com/zbraniecki/pluralrules) | 7.0.2 | Apache-2.0/MIT（未附许可证全文） |
 | [itertools](https://github.com/rust-itertools/itertools) | 0.13.0 | MIT OR Apache-2.0 |
 | [itertools](https://github.com/rust-itertools/itertools) | 0.15.0 | MIT OR Apache-2.0 |
 | [itoa](https://github.com/dtolnay/itoa) | 1.0.18 | MIT OR Apache-2.0 |
@@ -215,10 +215,10 @@
 | [litemap](https://github.com/unicode-org/icu4x) | 0.8.3 | Unicode-3.0 |
 | [lock_api](https://github.com/Amanieu/parking_lot) | 0.4.14 | MIT OR Apache-2.0 |
 | [log](https://github.com/rust-lang/log) | 0.4.35 | MIT OR Apache-2.0 |
-| [lyon_algorithms](https://github.com/nical/lyon) | 1.0.22 | MIT OR Apache-2.0（包里没有附许可证全文） |
-| [lyon_extra](https://github.com/nical/lyon) | 1.1.0 | MIT OR Apache-2.0（包里没有附许可证全文） |
-| [lyon_geom](https://github.com/nical/lyon) | 1.0.20 | MIT OR Apache-2.0（包里没有附许可证全文） |
-| [lyon_path](https://github.com/nical/lyon) | 1.0.19 | MIT OR Apache-2.0（包里没有附许可证全文） |
+| [lyon_algorithms](https://github.com/nical/lyon) | 1.0.22 | MIT OR Apache-2.0（未附许可证全文） |
+| [lyon_extra](https://github.com/nical/lyon) | 1.1.0 | MIT OR Apache-2.0（未附许可证全文） |
+| [lyon_geom](https://github.com/nical/lyon) | 1.0.20 | MIT OR Apache-2.0（未附许可证全文） |
+| [lyon_path](https://github.com/nical/lyon) | 1.0.19 | MIT OR Apache-2.0（未附许可证全文） |
 | [lzma-rust2](https://github.com/hasenbanck/lzma-rust2/) | 0.21.0 | Apache-2.0 |
 | [md-5](https://github.com/RustCrypto/hashes) | 0.10.6 | MIT OR Apache-2.0 |
 | [memchr](https://github.com/BurntSushi/memchr) | 2.8.3 | Unlicense OR MIT |
@@ -273,7 +273,7 @@
 | [potential_utf](https://github.com/unicode-org/icu4x) | 0.1.6 | Unicode-3.0 |
 | [ppmd-rust](https://github.com/hasenbanck/ppmd-rust) | 1.5.2 | CC0-1.0 OR MIT-0 |
 | [presser](https://github.com/EmbarkStudios/presser) | 0.3.1 | MIT OR Apache-2.0 |
-| [profiling](https://github.com/aclysma/profiling) | 1.0.18 | MIT OR Apache-2.0（包里没有附许可证全文） |
+| [profiling](https://github.com/aclysma/profiling) | 1.0.18 | MIT OR Apache-2.0（未附许可证全文） |
 | [pulldown-cmark](https://github.com/raphlinus/pulldown-cmark) | 0.13.6 | MIT |
 | [pxfm](https://github.com/awxkee/pxfm) | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
 | [quick-error](http://github.com/tailhook/quick-error) | 2.0.1 | MIT/Apache-2.0 |
@@ -290,7 +290,7 @@
 | [renderdoc-sys](https://github.com/ebkalderon/renderdoc-rs) | 1.1.0 | MIT OR Apache-2.0 |
 | [resvg](https://github.com/linebender/resvg) | 0.48.1 | Apache-2.0 OR MIT |
 | [resvg](https://github.com/linebender/resvg) | 0.49.0 | Apache-2.0 OR MIT |
-| [reverse_geocoder](https://github.com/gx0r/rrgeo) | 4.1.1 | MIT OR Apache-2.0（包里没有附许可证全文） |
+| [reverse_geocoder](https://github.com/gx0r/rrgeo) | 4.1.1 | MIT OR Apache-2.0（未附许可证全文） |
 | [rfd](https://github.com/PolyMeilex/rfd) | 0.17.2 | MIT |
 | [rgb](https://github.com/kornelski/rust-rgb) | 0.8.53 | MIT |
 | [robust](https://github.com/georust/robust) | 1.2.0 | MIT OR Apache-2.0 |
@@ -324,7 +324,7 @@
 | [smol_str](https://github.com/rust-analyzer/smol_str) | 0.2.2 | MIT OR Apache-2.0 |
 | [sorted-vec](https://gitlab.com/spearman/sorted-vec) | 0.8.11 | Apache-2.0 |
 | [spade](https://github.com/Stoeoef/spade) | 2.15.1 | MIT OR Apache-2.0 |
-| [spirv](https://github.com/gfx-rs/rspirv) | 0.4.0+sdk-1.4.341.0 | Apache-2.0（包里没有附许可证全文） |
+| [spirv](https://github.com/gfx-rs/rspirv) | 0.4.0+sdk-1.4.341.0 | Apache-2.0（未附许可证全文） |
 | [stable_deref_trait](https://github.com/storyyeller/stable_deref_trait) | 1.2.1 | MIT OR Apache-2.0 |
 | [static_assertions](https://github.com/nvzqz/static-assertions-rs) | 1.1.0 | MIT OR Apache-2.0 |
 | [strict-num](https://github.com/RazrFalcon/strict-num) | 0.1.1 | MIT |
@@ -335,7 +335,7 @@
 | [syntect](https://github.com/trishume/syntect) | 5.3.0 | MIT |
 | [sys-locale](https://github.com/1Password/sys-locale) | 0.3.2 | MIT OR Apache-2.0 |
 | [sysinfo](https://github.com/GuillaumeGomez/sysinfo) | 0.39.6 | MIT |
-| [taffy](https://github.com/DioxusLabs/taffy) | 0.15.1 | MIT（包里没有附许可证全文） |
+| [taffy](https://github.com/DioxusLabs/taffy) | 0.15.1 | MIT（未附许可证全文） |
 | [thiserror](https://github.com/dtolnay/thiserror) | 2.0.21 | MIT OR Apache-2.0 |
 | [thread_local](https://github.com/Amanieu/thread_local-rs) | 1.1.10 | MIT OR Apache-2.0 |
 | [tiny-skia](https://github.com/linebender/tiny-skia) | 0.12.0 | BSD-3-Clause |

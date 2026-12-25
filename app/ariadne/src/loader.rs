@@ -146,7 +146,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
             Job::Open(p) => open(&p, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
-        reply(r.unwrap_or_else(|_| Err("解码时出错，这个文件可能已损坏".into())));
+        reply(r.unwrap_or_else(|_| Err("解码时出错，文件可能已损坏".into())));
     });
     if let Err(e) = r {
         eprintln!("无法启动后台线程：{e}");

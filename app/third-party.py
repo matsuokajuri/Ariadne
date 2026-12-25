@@ -14,13 +14,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAMES = re.compile(r"^(licen[cs]e|copying|copyright|notice|unlicense|ofl)", re.I)
 
-HEAD = """# Ariadne 用到的第三方代码
+HEAD = """# Ariadne 使用的第三方代码
 
-<!-- 由 app/third-party.py 生成，不要手改。 -->
+<!-- 由 app/third-party.py 生成，请勿手动修改。 -->
 
-这些库编进了 `ariadne.exe`，各按各的许可证使用。来自 Specular 的部分（MIT）和它带的数据、字体见
+以下库已编入 `ariadne.exe`，分别适用各自的许可证。来自 Specular 的部分（MIT）及其附带的数据和字体见
 [`packaging/THIRD-PARTY.md`](../packaging/THIRD-PARTY.md)；FFmpeg 见
-[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 是单独的程序，见[主页](../README.md#许可证)。
+[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
 
 """
 
@@ -70,9 +70,9 @@ def main():
             whole.setdefault(key, text)
             same[key].append(name)
         link = p.get("repository") or f"https://crates.io/crates/{p['name']}"
-        note = "" if found else "（包里没有附许可证全文）"
+        note = "" if found else "（未附许可证全文）"
         rows.append(f"| [{p['name']}]({link}) | {p['version']} | {p.get('license') or '见全文'}{note} |")
-    parts = [HEAD, f"## 一共 {len(every)} 个\n\n| 名字 | 版本 | 许可证 |\n|---|---|---|\n",
+    parts = [HEAD, f"## 共 {len(every)} 个\n\n| 名称 | 版本 | 许可证 |\n|---|---|---|\n",
              "\n".join(rows), "\n\n## 许可证全文\n"]
     for key in sorted(same, key=lambda k: (-len(same[k]), same[k])):
         fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`+", whole[key])), default=0))

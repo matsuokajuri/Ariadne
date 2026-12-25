@@ -58,7 +58,7 @@ pub fn draw(ids: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> String 
             .and_then(|p| kit.pkg.as_ref()?.xml(p))
     };
     let Some(data) = part("r:dm") else {
-        return note("SmartArt 图形（文件里缺了它的数据）", w, h);
+        return note("SmartArt 图形（缺少数据）", w, h);
     };
     let colors = part("r:cs").unwrap_or_default();
     let items = read(&data);

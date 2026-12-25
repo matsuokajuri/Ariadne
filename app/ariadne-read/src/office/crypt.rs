@@ -24,7 +24,7 @@ const MOST_SPINS: u32 = 10_000_000;
 type Result<T> = std::result::Result<T, DecodeError>;
 
 fn unknown() -> DecodeError {
-    DecodeError::Unsupported("这种加密方式".into())
+    DecodeError::Unsupported("不支持此文件的加密方式".into())
 }
 
 /// 挨个试手头的密码。
@@ -161,7 +161,7 @@ fn modern(f: &Cfb<'_>) -> Result<Vec<u8>> {
     let Ok(info) = f.read("EncryptionInfo") else {
         // 公司的权限管理：钥匙在服务器上。
         return Err(DecodeError::Unsupported(
-            "打不开：这个文件用了微软的权限管理，要登录发文件的公司的账号才能看".into(),
+            "无法打开：此文件受 Microsoft 权限管理保护，需使用发布方的组织账户查看".into(),
         ));
     };
     let broken = || DecodeError::Malformed("damaged encryption".into());

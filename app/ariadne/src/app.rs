@@ -84,6 +84,8 @@ enum Reply {
     /// 设置页要列的：声卡、字体。
     Devices(Vec<(String, String)>),
     Fonts(Vec<(String, bool)>),
+    /// “打开方式”重新登记过了；没做成就是为什么。
+    Enrolled(Option<String>),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -278,6 +280,8 @@ pub struct App {
     turn_timer: Timer,
     /// 设置改了，停手以后写到硬盘。
     keep_timer: Timer,
+    /// 挑的格式改了，停手以后重新登记。
+    enrol_timer: Timer,
 }
 
 impl App {
@@ -381,6 +385,7 @@ impl App {
                 reflow_timer: Timer::default(),
                 turn_timer: Timer::default(),
                 keep_timer: Timer::default(),
+                enrol_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
@@ -452,7 +457,7 @@ impl App {
         } else if self.subs.is_some() {
             self.add_sub(path);
         } else {
-            self.toast("先打开视频，再把字幕拖进来");
+            self.toast("请先打开视频，再拖入字幕文件");
         }
     }
 
@@ -465,7 +470,7 @@ impl App {
             v.retain(|p| p.is_file());
             match v.first().cloned() {
                 Some(first) => self.open(&first),
-                None => self.toast("这个文件夹里没有能打开的文件"),
+                None => self.toast("此文件夹中没有支持的文件"),
             }
             return;
         }
@@ -497,7 +502,7 @@ impl App {
             specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()
         };
         let Some(list) = read() else {
-            return refuse(self, "这个播放列表读不出来");
+            return refuse(self, "无法读取此播放列表");
         };
         let all = list.entries.len();
         let known: Vec<PathBuf> = list
@@ -512,9 +517,9 @@ impl App {
             return refuse(
                 self,
                 match (all, online) {
-                    (0, _) => "这个播放列表是空的",
-                    (_, 0) => "列表里的文件都不在原来的位置了",
-                    _ => "列表里是网络地址，Ariadne 只放本地文件",
+                    (0, _) => "播放列表为空",
+                    (_, 0) => "播放列表中的文件均不存在",
+                    _ => "播放列表仅包含网络地址，Ariadne 只支持本地文件",
                 },
             );
         }
@@ -525,13 +530,13 @@ impl App {
         self.load(false);
         let mut skipped = Vec::new();
         if lost > 0 {
-            skipped.push(format!("{lost} 个找不到的文件"));
+            skipped.push(format!("{lost} 个不存在的文件"));
         }
         if online > 0 {
             skipped.push(format!("{online} 个网络地址"));
         }
         if !skipped.is_empty() {
-            self.toast(&format!("跳过了 {}", skipped.join("、")));
+            self.toast(&format!("已跳过 {}", skipped.join("、")));
             self.hide_toast(Duration::from_secs(4));
         }
     }
@@ -546,11 +551,11 @@ impl App {
     fn step_file(&mut self, forward: bool) {
         if self.files.len() < 2 {
             return self.toast(if self.queue {
-                "播放列表里只有这一个文件"
+                "播放列表中只有一个文件"
             } else if settings::now().around == 1 {
-                "这个文件夹里没有别的同类文件了"
+                "此文件夹中没有其他同类文件"
             } else {
-                "这个文件夹里没有别的文件了"
+                "此文件夹中没有其他文件"
             });
         }
         let last = self.files.len() - 1;
@@ -767,6 +772,7 @@ impl App {
                 }
                 Reply::Devices(v) => self.options.heard(v),
                 Reply::Fonts(v) => self.options.lettered(v),
+                Reply::Enrolled(bad) => self.enrolled(bad),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
                 | Reply::Trial(v, _)
@@ -1179,7 +1185,7 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.seek(Duration::ZERO);
         }
-        self.toast("从头开始放");
+        self.toast("从头播放");
         self.tick();
     }
 

@@ -17,21 +17,101 @@
 use std::io;
 use std::path::PathBuf;
 
-use crate::files;
-use crate::settings::Settings;
+use crate::files::{self, Part};
+use crate::settings::{Choice, Settings};
 
-/// 一类文件：有哪些类型，在资源管理器的“类型”里叫什么，设置里要不要。
-type Kind = (&'static str, &'static str, fn(&Settings) -> bool);
+/// 设置里分开挑的一类文件；编号就是设置里那一行的。
+pub struct Group {
+    pub id: &'static str,
+    parts: &'static [&'static [Part]],
+    /// 没动过的时候怎么选，见 [`Choice::how`]。
+    usual: u8,
+}
 
-const KINDS: [Kind; 7] = [
-    (files::VIDEO, "视频", |s| s.opens_video),
-    (files::SOUND, "音频", |s| s.opens_sound),
-    (files::LISTS, "播放列表", |s| s.opens_sound),
-    (files::PICTURE, "图片", |s| s.opens_picture),
-    (files::PAPER, "文档", |s| s.opens_paper),
-    (files::TEXT, "文件", |s| s.opens_text),
-    (files::SPECIAL, "文件", |s| s.opens_special),
+const fn group(id: &'static str, parts: &'static [&'static [Part]], usual: u8) -> Group {
+    Group { id, parts, usual }
+}
+
+pub const ALL: u8 = 0;
+pub const NONE: u8 = 1;
+pub const SOME: u8 = 2;
+
+pub const GROUPS: [Group; 6] = [
+    group("opens_video", &[files::VIDEO], ALL),
+    group("opens_sound", &[files::SOUND, files::LISTS], ALL),
+    group("opens_picture", &[files::PICTURE], ALL),
+    group("opens_paper", &[files::PAPER], ALL),
+    group("opens_text", &[files::TEXT], NONE),
+    group("opens_special", &[files::SPECIAL], ALL),
 ];
+
+pub fn find(id: &str) -> Option<&'static Group> {
+    GROUPS.iter().find(|g| g.id == id)
+}
+
+impl Group {
+    /// 分成的小组。
+    pub fn parts(&self) -> impl Iterator<Item = &'static Part> {
+        self.parts.iter().flat_map(|p| p.iter())
+    }
+
+    /// 所有的格式，不带点。
+    pub fn all(&self) -> impl Iterator<Item = &'static str> {
+        self.parts().flat_map(|p| p.list.split_whitespace())
+    }
+
+    pub fn how(&self, s: &Settings) -> u8 {
+        s.opens.get(self.id).map_or(self.usual, |c| c.how)
+    }
+
+    /// 这种格式要不要。
+    pub fn on(&self, s: &Settings, ext: &str) -> bool {
+        match self.how(s) {
+            ALL => true,
+            NONE => false,
+            _ => s.opens[self.id]
+                .own
+                .as_ref()
+                .is_some_and(|o| o.contains(ext)),
+        }
+    }
+
+    /// 要的有几种，一共几种。
+    pub fn count(&self, s: &Settings) -> (usize, usize) {
+        let on = self.all().filter(|e| self.on(s, e)).count();
+        (on, self.all().count())
+    }
+
+    /// 全开、全关，还是自己选。换来换去，自己选过的还记着；头一次从现在的样子改起。
+    pub fn set_how(&self, s: &mut Settings, how: u8) {
+        let now = self.chosen(s);
+        let c = s.opens.entry(self.id.to_owned()).or_default();
+        if how == SOME && c.own.is_none() {
+            c.own = Some(now);
+        }
+        c.how = how;
+    }
+
+    /// 改几种格式，从现在的样子改起。
+    pub fn set(&self, s: &mut Settings, some: &[&str], on: bool) {
+        let mut own = self.chosen(s);
+        for e in some {
+            if on {
+                own.insert((*e).to_owned());
+            } else {
+                own.remove(*e);
+            }
+        }
+        let own = Some(own);
+        s.opens
+            .insert(self.id.to_owned(), Choice { how: SOME, own });
+    }
+
+    fn chosen(&self, s: &Settings) -> std::collections::BTreeSet<String> {
+        let on = self.all().filter(|e| self.on(s, e));
+        on.map(str::to_owned).collect()
+    }
+}
 
 /// 要登记的一种类型。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,14 +126,16 @@ struct Type {
 
 fn wanted(s: &Settings) -> Vec<Type> {
     let mut all: Vec<Type> = Vec::new();
-    for (list, kind, on) in KINDS {
-        for e in list.split_whitespace().filter(|_| on(s)) {
-            all.push(Type {
-                ext: format!(".{e}"),
-                // 这种名字里只许有字母、数字和点。
-                id: format!("{NAME}.{}", e.replace('_', "")),
-                name: format!("{} {kind}", e.to_ascii_uppercase()),
-            });
+    for g in &GROUPS {
+        for p in g.parts() {
+            for e in p.list.split_whitespace().filter(|e| g.on(s, e)) {
+                all.push(Type {
+                    ext: format!(".{e}"),
+                    // 这种名字里只许有字母、数字和点。
+                    id: format!("{NAME}.{}", e.replace('_', "")),
+                    name: format!("{} {}", e.to_ascii_uppercase(), p.kind),
+                });
+            }
         }
     }
     all
@@ -90,7 +172,9 @@ mod system {
         Ok(())
     }
 
-    pub fn follow() {}
+    pub fn follow() -> io::Result<()> {
+        Ok(())
+    }
 
     pub fn choose() -> bool {
         false
@@ -148,20 +232,19 @@ mod system {
         done
     }
 
-    /// 启动以后核对一次：程序挪了地方，或者新版本能打开的类型多了，登记的跟着改。
+    /// 核对一次：设置里挑的变了，程序挪了地方，或者新版本能打开的类型多了，登记的跟着改。
     ///
     /// 没登记过就什么也不做。登记的那一份还在别处好好的，也不去抢。
-    pub fn follow() {
+    pub fn follow() -> io::Result<()> {
         let _one = BUSY.lock().unwrap_or_else(PoisonError::into_inner);
-        let (Ok(root), Ok(own)) = (root(), std::env::current_exe()) else {
-            return;
-        };
-        if behind(&root, &own, &wanted(&crate::settings::now())) {
-            if let Err(e) = write(&root, &own, &wanted(&crate::settings::now())) {
-                eprintln!("“打开方式”没能更新：{e}");
-            }
-            tell();
+        let (root, own) = (root()?, std::env::current_exe()?);
+        let want = wanted(&crate::settings::now());
+        if !behind(&root, &own, &want) {
+            return Ok(());
         }
+        let done = write(&root, &own, &want);
+        tell();
+        done
     }
 
     pub(super) fn behind(root: &Key, own: &Path, want: &[Type]) -> bool {
@@ -208,10 +291,7 @@ mod system {
         own.set("Exe", &exe)?;
         let able = root.make(ABLE)?;
         able.set("ApplicationName", NAME)?;
-        able.set(
-            "ApplicationDescription",
-            "看图、看文档、放视频和音乐，只读不写",
-        )?;
+        able.set("ApplicationDescription", "多媒体播放器和查看器")?;
         able.set("ApplicationIcon", &format!("{exe},0"))?;
         let list = root.make(TYPES)?;
         for t in types {
@@ -602,10 +682,7 @@ mod tests {
             root.make(r"Software\Classes\.png").unwrap();
             let before = picture(root);
 
-            let all = wanted(&Settings {
-                opens_text: true,
-                ..Settings::default()
-            });
+            let all = wanted(&every());
             let from = std::time::Instant::now();
             write(root, Path::new(EXE), &all).unwrap();
             let took = from.elapsed();
@@ -733,13 +810,16 @@ mod tests {
         });
     }
 
+    /// 每一类都全开。
+    fn every() -> Settings {
+        let mut s = Settings::default();
+        GROUPS.iter().for_each(|g| g.set_how(&mut s, ALL));
+        s
+    }
+
     #[test]
     fn types_are_sound() {
-        let every = Settings {
-            opens_text: true,
-            ..Settings::default()
-        };
-        let all = wanted(&every);
+        let all = wanted(&every());
         let mut seen = std::collections::HashSet::new();
         for t in &all {
             assert!(seen.insert(t.ext.clone()), "{} 重复了", t.ext);
@@ -757,34 +837,44 @@ mod tests {
                 assert_ne!(t.ext, format!(".{bad}"));
             }
         }
-        // 每个开关都管着几种。
-        for off in [
-            Settings {
-                opens_video: false,
-                ..every.clone()
-            },
-            Settings {
-                opens_sound: false,
-                ..every.clone()
-            },
-            Settings {
-                opens_picture: false,
-                ..every.clone()
-            },
-            Settings {
-                opens_paper: false,
-                ..every.clone()
-            },
-            Settings {
-                opens_text: false,
-                ..every.clone()
-            },
-            Settings {
-                opens_special: false,
-                ..every.clone()
-            },
-        ] {
-            assert!(wanted(&off).len() + 10 < all.len());
-        }
+        assert_eq!(
+            all.iter().find(|t| t.ext == ".mp4").unwrap().name,
+            "MP4 视频"
+        );
+        assert_eq!(
+            all.iter().find(|t| t.ext == ".mid").unwrap().name,
+            "MID MIDI 音乐"
+        );
+    }
+
+    #[test]
+    fn each_kind_is_all_none_or_some() {
+        let has = |s: &Settings, e: &str| wanted(s).iter().any(|t| t.ext == format!(".{e}"));
+        let mut s = Settings::default();
+        let (video, text) = (find("opens_video").unwrap(), find("opens_text").unwrap());
+        let whole = video.all().count();
+        assert_eq!(video.count(&s), (whole, whole));
+        assert_eq!(text.count(&s).0, 0);
+
+        // 全开着的时候关一种，就是自己选了，别的还开着。
+        video.set(&mut s, &["mkv"], false);
+        assert_eq!((video.how(&s), video.count(&s).0), (SOME, whole - 1));
+        assert!(has(&s, "mp4") && !has(&s, "mkv") && has(&s, "mp3"));
+        // 全关再回到自己选，选过的还在。
+        video.set_how(&mut s, NONE);
+        assert!(!has(&s, "mp4"));
+        video.set_how(&mut s, SOME);
+        assert!(has(&s, "mp4") && !has(&s, "mkv"));
+        // 全关着的时候开一种，就只有这一种。
+        video.set_how(&mut s, NONE);
+        video.set(&mut s, &["avi"], true);
+        assert_eq!(video.count(&s).0, 1);
+        // 头一次改成自己选，还是原来的样子。
+        text.set_how(&mut s, SOME);
+        assert_eq!((text.how(&s), text.count(&s).0), (SOME, 0));
+
+        // 存进去再读出来一样。
+        let kept = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&kept).unwrap(), s);
     }
 }

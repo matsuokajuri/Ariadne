@@ -178,7 +178,7 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 
 Settings and reading positions are kept in `%LOCALAPPDATA%\Ariadne`, and one button puts everything back as it was.
 
-To open files in Ariadne with a double click, turn on 「让 Windows 认识 Ariadne」 (let Windows know Ariadne) under General, tick the kinds you want, then press 「去 Windows 里选…」 (choose in Windows) and pick it for each file type; Windows leaves that last step to you alone. This is off unless you turn it on. It adds entries to your own part of the registry, leaves those of other programs untouched, and removes everything when you turn it off. If you move `ariadne.exe`, start it once and the entries follow; before deleting the program, turn this off.
+To open files in Ariadne with a double click, turn on 「注册文件关联」 (register file associations) under General. Each kind (video, music, pictures and so on) opens a page of its own where you turn all of its formats on or off, or pick them one by one. Then press 「打开 Windows 设置…」 (open Windows Settings) and pick it for each file type; Windows leaves that last step to you alone. This is off unless you turn it on. It adds entries to your own part of the registry, leaves those of other programs untouched, and removes everything when you turn it off. If you move `ariadne.exe`, start it once and the entries follow; before deleting the program, turn this off.
 
 ## Build it
 

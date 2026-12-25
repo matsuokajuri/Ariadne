@@ -212,7 +212,7 @@ impl Memory {
         let Some(file) = &self.file else { return };
         let _one = WRITING.lock();
         if let Err(e) = write(file, &self.saved) {
-            eprintln!("没能清除记录：{e}");
+            eprintln!("无法清除记录：{e}");
         }
     }
 
@@ -256,7 +256,7 @@ impl Memory {
             all.files.retain(|_, l| l.used >= oldest);
         }
         if let Err(e) = write(file, &all) {
-            eprintln!("没能记住播放位置：{e}");
+            eprintln!("无法保存播放位置：{e}");
         }
     }
 }

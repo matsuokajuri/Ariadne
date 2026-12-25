@@ -243,9 +243,9 @@ impl<H: Hit> Finding<H> {
                 let plus = if self.count >= MOST { "+" } else { "" };
                 format!("{} / {}{plus}{more}", before + i + 1, self.count.min(MOST))
             }
-            None if self.left > 0 => "正在找…".into(),
-            None if self.letters => "没有找到".into(),
-            None => "里面没有文字".into(),
+            None if self.left > 0 => "正在查找…".into(),
+            None if self.letters => "未找到".into(),
+            None => "没有可查找的文字".into(),
         }
     }
 }
@@ -275,7 +275,7 @@ mod tests {
         let mut f = finding(4, 1, 10);
         // 后面的页先找完，也不急着跳过去。
         assert!(!f.page_done(3, vec![1], true));
-        assert_eq!(f.said(), "正在找…");
+        assert_eq!(f.said(), "正在查找…");
         // 正看的这页上，前面的那一处不算。
         assert!(!f.page_done(1, vec![2], true));
         assert!(f.page_done(2, vec![], true));
@@ -315,10 +315,10 @@ mod tests {
     fn says_why_nothing_was_found() {
         let mut f = finding(1, 0, 0);
         f.page_done(0, vec![], true);
-        assert_eq!(f.said(), "没有找到");
+        assert_eq!(f.said(), "未找到");
         let mut f = finding(1, 0, 0);
         f.page_done(0, vec![], false);
-        assert_eq!(f.said(), "里面没有文字");
+        assert_eq!(f.said(), "没有可查找的文字");
     }
 
     #[test]
