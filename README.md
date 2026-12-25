@@ -34,7 +34,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/pdf-dark.webp"><img src=".github/assets/ariadne/pdf-light.webp" alt="文档：左边是每页的缩略图，右边是一份带插图的 PDF"></picture>
 <h3>PDF 和 Word</h3>
-从上往下接着读，左边是缩略图和目录。可以一页一页翻、两页并排，再打开时接着上次的地方。
+从上往下接着读，左边是缩略图、目录和批注。可以一页一页翻、两页并排，再打开时接着上次的地方。
 </td>
 </tr>
 <tr>
@@ -82,10 +82,14 @@
 - **只看，不改**：没有编辑、转换和另存为，不会在你的文件夹里留下任何东西。
 - **按键的意思不变**：换文件、全屏、缩放、看信息，对所有类型都一样。这几个按钮的位置也固定，只有中间的工具随文件换。
 - **看得到来历**：按 <kbd>I</kbd> 看这个文件的信息：照片是什么时候、在哪儿、用什么拍的，文档是谁写的，视频用的什么编码。
-- **字幕**：内嵌的和放在旁边的 SRT、ASS、蓝光图形字幕都能用，会自动辨认文字编码。
+- **找字和复制**：文档、书和表格里能查找、选字、复制，链接能点，点错了能回到原处。
+- **批注和修订**：PDF、Word、PowerPoint 里别人写的批注排在左边，点一条就到那儿。有修订的文档，“定稿”和“看修订”随时换着看。
+- **带密码的文档**：PDF 和 Office 文档填对密码就能看，密码不会存下来。
+- **字幕**：内嵌的和放在旁边的 SRT、ASS、蓝光图形字幕都能用，会自动辨认文字编码。ASS 照作者写的位置、颜色和动画画。
 - **音轨和倍速**：有多条声音时可以随时切换，画面不停。0.5 到 3 倍速，声音不变调。
 - **接着上次看**：记得长视频、有声书、文档和电子书看到哪儿，也记得选了哪条字幕和音轨。
 - **显卡解码**：H.264、HEVC、AV1 和 VP9 交给显卡，显卡做不了就换成软件解码。
+- **HDR**：显示器开着 HDR 时，HDR 的照片和视频按真正的亮度放；没开的，照显示器的色彩配置换算。
 - **跟着系统走**：深色和浅色界面、云母背景，鼠标停在最大化按钮上会弹出 Windows 11 的分屏布局。
 
 ## 能打开什么
@@ -94,17 +98,18 @@
 
 | | 实测过 | 还没逐个试 |
 |---|---|---|
-| **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS | XCF、KRA、老版本的 AI、相机 RAW |
-| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等六十多种<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF 里的视频 | RealVideo 8–10 和 HD（多数 RMVB） |
+| **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、老版本的 AI、相机 RAW |
+| **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等六十多种<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF 里的视频 | RealVideo 8–10 和 HD（多数 RMVB）、电视录像里的字幕 |
 | **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
 | **MIDI** | MID、KAR、RMI | |
 | **播放列表** | M3U、M3U8、PLS、XSPF（只放本机的文件，网络地址会跳过） | |
-| **文档** | PDF、EPUB、MOBI、AZW3、FB2、TXT、Markdown | DjVu、XPS |
-| **办公文档** | Word、Excel、PowerPoint（97 到现在的新旧两种格式）、RTF、CSV、ODT、ODS、ODP | WPS 自己的格式 |
+| **文档** | PDF、EPUB、MOBI、AZW3、FB2、CHM、DjVu、XPS、TXT、Markdown | |
+| **办公文档** | Word、Excel、PowerPoint（97 到现在的新旧两种格式，还有 XLSB 和 2003 的 XML）、RTF、CSV、ODT、ODS、ODP | WPS 自己的格式 |
+| **数据表** | SQLite、DBF、Parquet、Arrow | |
 | **网页和代码** | HTML、MHTML、Jupyter、JSON、常见的编程语言 | |
-| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、高斯泼溅 | FBX、DAE |
-| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile | Visio |
-| **字体** | TTF、OTF、TTC、WOFF | WOFF2 |
+| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯泼溅 | DAE |
+| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles | Visio |
+| **字体** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
 | **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
 - Word、PowerPoint、RTF、ODT、ODP 和网页借 Windows 自带的 Edge 在后台排版，全程不联网，网页里的外部图片不会显示。
@@ -115,7 +120,15 @@
 
 RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实影片，只用合成的数据和 FFmpeg 逐帧对过，完全一样。放不了的话，请[告诉我们](https://github.com/matsuokajuri/Ariadne/issues)。
 
-**现在还不行的**：Word 95、PowerPoint 95 和更早的文档，以及带版权保护（DRM）的文件打不开。压缩包不在打算支持的范围里。
+**现在还不行的**：
+
+- Word 95、PowerPoint 95 和更早的文档，OneNote、Publisher、Project 和 Access 文件。
+- 带版权保护（DRM）的文件，公司用权限管理锁住的 Office 文档，用证书加密的 PDF。
+- Flash 动画只看得到第一帧（SWF 里的视频能放）；PDF 里的动态表单（XFA）只会告诉你有，看不到内容。
+- 蔡司的 CZI、Blackmagic 的 BRAW、RED 的 R3D，以及 ECW、MrSID 地图：要么没有样本，要么许可证不允许。
+- 编码是 EVC、AVS2、AVS3 的视频。
+
+缺了什么会在界面上直接说，不会拿残缺的画面当成打开了。压缩包不在打算支持的范围里。
 
 ## 按键
 
@@ -126,6 +139,9 @@ RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实
 | <kbd>F5</kbd> | 放映幻灯片、文档和图片 |
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 缩放 · 适应窗口 · 原始大小 |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 左边的目录和缩略图（图片是底下那一条） · 图层、声部、看的角度 · 文件信息 |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 查找 · 下一处，按住 <kbd>Shift</kbd> 是上一处 |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 复制选中的字和格子 · 全选 |
+| <kbd>Alt</kbd>+<kbd>←</kbd> | 点了链接以后，回到原来看的地方 |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开文件，也可以直接拖进窗口 |
 
 剩下的键管“在里面走”，走的是什么随文件变：
@@ -139,7 +155,7 @@ RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实
 | <kbd>Home</kbd> <kbd>End</kbd> | 从头放、最后一个文件 | 开头、末尾 | 行首、行尾 | 第一个、最后一个文件 |
 | 滚轮 | 音量 | 滚动 | 滚动 | 缩放 |
 
-- 视频和音乐还有：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 慢一档、快一档，<kbd>V</kbd> 开关字幕，<kbd>A</kbd> 换音轨。
+- 视频和音乐还有：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 慢一档、快一档，<kbd>V</kbd> 开关字幕，<kbd>Z</kbd> <kbd>X</kbd> 让字幕早一点、晚一点，<kbd>A</kbd> 换音轨，<kbd>B</kbd> 按两下定好头尾，反复放这一段，再按一下取消，<kbd>,</kbd> <kbd>.</kbd> 退一帧、进一帧。
 - 图片按 <kbd>R</kbd> 转 90 度；图纸和地图按 <kbd>M</kbd> 量尺寸；表格和图纸按 <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 换底下的标签，表格里按住 <kbd>Shift</kbd> 走就是连着选。
 - 三维、图纸和地图也是滚轮缩放；CT 这样的扫描，滚轮和方向键都是一层层走。按住 <kbd>Ctrl</kbd> 滚，一律是缩放。
 
@@ -193,5 +209,7 @@ Ariadne 自己写的部分（`app` 底下的）和编译好的程序是 [GPL-3.0
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) 的地名数据 | 从照片的坐标认出是哪儿，全程不联网 | CC BY 4.0 |
+
+编进程序里的四百多个库和它们的许可证全文在 [`app/THIRD-PARTY.md`](app/THIRD-PARTY.md)。
 
 <a href="https://slint.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="64"></picture></a>

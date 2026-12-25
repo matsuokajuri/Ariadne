@@ -1,0 +1,86 @@
+"""列出编进 ariadne.exe 的全部第三方代码和它们的许可证，写到 app/THIRD-PARTY.md。
+
+用法（在仓库根目录）：python app/third-party.py
+依赖有增减时重新生成。只读 cargo 已经下载好的源码，不联网。
+"""
+
+import json
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NAMES = re.compile(r"^(licen[cs]e|copying|copyright|notice|unlicense|ofl)", re.I)
+
+HEAD = """# Ariadne 用到的第三方代码
+
+<!-- 由 app/third-party.py 生成，不要手改。 -->
+
+这些库编进了 `ariadne.exe`，各按各的许可证使用。来自 Specular 的部分（MIT）和它带的数据、字体见
+[`packaging/THIRD-PARTY.md`](../packaging/THIRD-PARTY.md)；FFmpeg 见
+[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 是单独的程序，见[主页](../README.md#许可证)。
+
+"""
+
+
+def cargo(*args):
+    r = subprocess.run(["cargo", *args, "--offline"], cwd=ROOT, check=True, capture_output=True)
+    return r.stdout.decode("utf-8")
+
+
+def crates():
+    # 只在编译时用的（过程宏、构建脚本）不会进到程序里。
+    tree = cargo("tree", "-p", "ariadne", "-e", "normal,no-proc-macro", "--prefix", "none",
+                 "--target", "x86_64-pc-windows-msvc", "-f", "{p}")
+    used = set(re.findall(r"^(\S+) v(\S+)", tree, re.M))
+    meta = json.loads(cargo("metadata", "--format-version", "1"))
+    own = set(meta["workspace_members"])
+    found = [p for p in meta["packages"] if p["id"] not in own and (p["name"], p["version"]) in used]
+    return sorted(found, key=lambda p: (p["name"], p["version"]))
+
+
+def texts(package):
+    folder = Path(package["manifest_path"]).parent
+    files = [f for f in folder.iterdir() if f.is_file() and NAMES.match(f.name)]
+    for sub in ("LICENSES", "licenses", "license"):
+        if (folder / sub).is_dir():
+            files += [f for f in (folder / sub).iterdir() if f.is_file()]
+    if package.get("license_file"):
+        files.append(folder / package["license_file"])
+    found = {}
+    for f in sorted(set(files)):
+        t = f.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+        t = "\n".join(l.rstrip() for l in t.split("\n")).strip("\n")
+        if t and len(t) < 200_000:
+            found[" ".join(t.split())] = t
+    return found
+
+
+def main():
+    every = crates()
+    same = defaultdict(list)
+    whole = {}
+    rows = []
+    for p in every:
+        name = f"{p['name']} {p['version']}"
+        found = texts(p)
+        for key, text in found.items():
+            whole.setdefault(key, text)
+            same[key].append(name)
+        link = p.get("repository") or f"https://crates.io/crates/{p['name']}"
+        note = "" if found else "（包里没有附许可证全文）"
+        rows.append(f"| [{p['name']}]({link}) | {p['version']} | {p.get('license') or '见全文'}{note} |")
+    parts = [HEAD, f"## 一共 {len(every)} 个\n\n| 名字 | 版本 | 许可证 |\n|---|---|---|\n",
+             "\n".join(rows), "\n\n## 许可证全文\n"]
+    for key in sorted(same, key=lambda k: (-len(same[k]), same[k])):
+        fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`+", whole[key])), default=0))
+        parts.append(f"\n### {'、'.join(same[key])}\n\n{fence}text\n{whole[key]}\n{fence}\n")
+    path = ROOT / "app" / "THIRD-PARTY.md"
+    path.write_text("".join(parts), encoding="utf-8", newline="\n")
+    print(f"{len(every)} 个库，{len(whole)} 份许可证，写到 {path.relative_to(ROOT)}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
