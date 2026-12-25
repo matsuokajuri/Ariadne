@@ -30,6 +30,6 @@ jobs:
       # 版本和组件写在 rust-toolchain.toml 里。
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt -p ariadne -p ariadne-read -p ariadne-codecs --check
-      - run: cargo clippy -p ariadne -p ariadne-read -p ariadne-codecs --all-targets --all-features --locked -- -D warnings
-      - run: cargo test -p ariadne -p ariadne-read -p ariadne-codecs --locked
+      - run: cargo fmt -p ariadne -p ariadne-read -p ariadne-codecs -p ariadne-lang --check
+      - run: cargo clippy -p ariadne -p ariadne-read -p ariadne-codecs -p ariadne-lang --all-targets --all-features --locked -- -D warnings
+      - run: cargo test -p ariadne -p ariadne-read -p ariadne-codecs -p ariadne-lang --locked

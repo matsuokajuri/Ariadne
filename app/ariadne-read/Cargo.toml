@@ -8,6 +8,7 @@ repository = "https://github.com/matsuokajuri/Ariadne"
 description = "Ariadne 自己读的格式：文本、代码、网页、Office、字体样张、断层切片，排成页面交给播放器"
 
 [dependencies]
+ariadne-lang = { path = "../ariadne-lang" }
 specular-core = { path = "../../crates/specular-core" }
 specular-decode = { path = "../../crates/specular-decode" }
 # 照片的色彩配置（ICC）。

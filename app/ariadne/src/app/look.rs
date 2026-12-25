@@ -16,12 +16,12 @@ const LAYER: Duration = Duration::from_millis(80);
 const NAMES: u32 = 400;
 
 /// CT 片常看的几种窗口：窗位、窗宽。
-const CT: [(&str, f64, f64); 5] = [
-    ("肺窗", -600.0, 1500.0),
-    ("纵隔窗", 40.0, 350.0),
-    ("腹部窗", 40.0, 400.0),
-    ("骨窗", 300.0, 1500.0),
-    ("脑窗", 40.0, 80.0),
+const CT: [(ariadne_lang::Key, f64, f64); 5] = [
+    (key!("肺窗"), -600.0, 1500.0),
+    (key!("纵隔窗"), 40.0, 350.0),
+    (key!("腹部窗"), 40.0, 400.0),
+    (key!("骨窗"), 300.0, 1500.0),
+    (key!("脑窗"), 40.0, 80.0),
 ];
 
 impl App {
@@ -172,9 +172,9 @@ impl App {
         let to = (at + d).clamp(0, i64::from(i.pages) - 1);
         if to == at {
             return self.toast(if d > 0 {
-                "已经是最后一层"
+                t!("已经是最后一层")
             } else {
-                "已经是第一层"
+                t!("已经是第一层")
             });
         }
         self.go_page(to as u32);
@@ -222,9 +222,16 @@ impl App {
         let medical = self.item.as_ref().and_then(|i| i.session.medical());
         let named = medical.is_some_and(|m| m.modality.is_some());
         let mut v = vec![
-            (if named { "文件默认" } else { "自动" }, None),
             (
-                "全部范围",
+                if named {
+                    t!("文件默认")
+                } else {
+                    t!("自动")
+                },
+                None,
+            ),
+            (
+                t!("全部范围"),
                 Some(Window {
                     center: (low + high) / 2.0,
                     width: (high - low).max(1.0),
@@ -237,7 +244,9 @@ impl App {
             None => low <= -900.0 && high >= 600.0,
         };
         if ct {
-            let ct = |(name, center, width)| (name, Some(Window { center, width }));
+            let ct = |(name, center, width): (ariadne_lang::Key, _, _)| {
+                (name.text(), Some(Window { center, width }))
+            };
             v.extend(CT.map(ct));
         }
         v
@@ -256,7 +265,12 @@ impl App {
         side.set_window_center(((w.center - low) / long) as f32);
         side.set_window_width((w.width / long) as f32);
         side.set_window_text(
-            format!("窗位 {}　窗宽 {}", trim(w.center, 0), trim(w.width, 0)).into(),
+            format!(
+                "{}  {}",
+                tf!("窗位 {value}", value = trim(w.center, 0)),
+                tf!("窗宽 {value}", value = trim(w.width, 0))
+            )
+            .into(),
         );
         side.set_windows(choices(self.windows().into_iter().map(|(name, to)| {
             Choice {
@@ -316,7 +330,7 @@ impl App {
             // 只有一层就没什么可选的。
             if layers.len() > 1 {
                 let all = layers.iter().all(|l| l.shown);
-                rows.push((Some(Pick::AllLayers), choice("全部图层", all, None)));
+                rows.push((Some(Pick::AllLayers), choice(t!("全部图层"), all, None)));
                 rows.push(line());
                 rows.extend(layers.iter().map(|l| {
                     (
@@ -328,11 +342,11 @@ impl App {
         } else if let Some(r) = self.roll().filter(|r| r.voices.len() > 1) {
             let on = |channel: u8| self.faded >> channel & 1 == 0;
             let all = r.voices.iter().all(|v| on(v.channel));
-            rows.push((Some(Pick::AllLayers), choice("全部声部", all, None)));
+            rows.push((Some(Pick::AllLayers), choice(t!("全部声部"), all, None)));
             rows.push(line());
             rows.extend(r.voices.iter().map(|v| {
                 let mut c = choice(v.name, on(v.channel), Some(v.color));
-                c.note = format!("{} 个音", v.notes).into();
+                c.note = tf!("{n} 个音", n = v.notes).into();
                 (Some(Pick::Channel(v.channel)), c)
             }));
         }
@@ -678,7 +692,7 @@ impl App {
         let fit = (self.view.is_fit(), self.percent(s));
         let (fit, zoom) = self.scene().map_or(fit, |c| (c.is_fit(), c.zoom() * 100.0));
         self.toast(&if fit {
-            "适应窗口".to_owned()
+            t!("适应窗口").to_owned()
         } else {
             format!("{zoom:.0}%")
         });
@@ -724,9 +738,9 @@ impl App {
         self.ruler = None;
         self.show_ruler();
         self.toast(if on {
-            "拖动以测量距离"
+            t!("拖动以测量距离")
         } else {
-            "已退出测量"
+            t!("已退出测量")
         });
     }
 
@@ -774,7 +788,7 @@ impl App {
         let (dx, dy) = (a.0 - b.0, a.1 - b.1);
         match scale.and_then(|d| d.paper_mm_per_px) {
             Some(mm) => format!("{} mm", neat(dx.hypot(dy) * mm)),
-            None => format!("{} 像素", trim(dx.hypot(dy), 0)),
+            None => tf!("{n} 像素", n = trim(dx.hypot(dy), 0)),
         }
     }
 
@@ -829,7 +843,7 @@ impl App {
 }
 
 fn numbered(n: u32) -> String {
-    format!("第 {} 幅", n + 1)
+    tf!("第 {n} 幅", n = n + 1)
 }
 
 fn named(s: &dyn Session, n: u32) -> (String, String) {
@@ -872,7 +886,8 @@ fn spot(s: &dyn Session, at: (f64, f64)) -> Option<String> {
         let world = g.crs.as_ref().and_then(|c| c.to_wgs84(mx, my));
         return Some(match world {
             Some(p) => lonlat(p),
-            None => format!("{}，{}", trim(mx, 3), trim(my, 3)),
+            // 有的语言小数点写成逗号，两个数之间用空格隔开。
+            None => format!("{}  {}", trim(mx, 3), trim(my, 3)),
         });
     }
     let scale = s.drawing_scale()?;
@@ -884,9 +899,10 @@ fn spot(s: &dyn Session, at: (f64, f64)) -> Option<String> {
     let side = |a: P, b: P| r.cal.distance(a, b);
     let across = side(P::new(x0, y), P::new(x, y));
     let up = side(P::new(x, y1), P::new(x, y));
-    let mut t = format!("{}，{} {}", neat(across), neat(up), r.cal.unit.symbol());
+    let mut t = format!("{} × {} {}", neat(across), neat(up), r.cal.unit.symbol());
     if let Some(ratio) = &r.ratio {
-        t += &format!("　比例 {ratio}");
+        t += "  ";
+        t += &tf!("比例 {ratio}", ratio);
     }
     Some(t)
 }
@@ -912,9 +928,9 @@ fn sphere(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 fn metric(m: f64) -> String {
     if m >= 1000.0 {
-        format!("{} 公里", neat(m / 1000.0))
+        tf!("{n} 公里", n = neat(m / 1000.0))
     } else {
-        format!("{} 米", neat(m))
+        tf!("{n} 米", n = neat(m))
     }
 }
 

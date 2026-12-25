@@ -1,0 +1,5688 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Ariadne\n"
+"Language: vi\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "列举"
+msgid "、"
+msgstr ", "
+
+#: ariadne-lang/src/lib.rs
+msgid "{list} 等"
+msgstr "{list}, v.v."
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "，"
+msgstr ", "
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "；"
+msgstr ". "
+
+#: ariadne-lang/src/lib.rs
+msgid "{label}：{value}"
+msgstr "{label}: {value}"
+
+#: ariadne-lang/src/lib.rs
+msgid "{name}（{note}）"
+msgstr "{name} ({note})"
+
+#: ariadne-read/src/dwg/mod.rs
+msgid "不支持此版本的 DWG"
+msgstr "Không hỗ trợ phiên bản DWG này"
+
+#: ariadne-read/src/facts.rs
+msgid "地名来自"
+msgstr "Địa danh từ"
+
+#: ariadne-read/src/facts.rs
+msgid "文件"
+msgstr "Tệp"
+
+#: ariadne-read/src/facts.rs
+msgid "名称"
+msgstr "Tên"
+
+#: ariadne-read/src/facts.rs
+msgid "文件夹"
+msgstr "Thư mục"
+
+#: ariadne-read/src/facts.rs
+msgid "文档"
+msgstr "Tài liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "标题"
+msgstr "Tiêu đề"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "主题"
+msgstr "Chủ đề"
+
+#: ariadne-read/src/facts.rs
+msgid "作者"
+msgstr "Tác giả"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "单位"
+msgstr "Công ty"
+
+#: ariadne-read/src/facts.rs
+msgid "关键词"
+msgstr "Từ khóa"
+
+#: ariadne-read/src/facts.rs
+msgid "类别"
+msgstr "Danh mục"
+
+#: ariadne-read/src/facts.rs
+msgid "说明"
+msgstr "Mô tả"
+
+#: ariadne-read/src/facts.rs
+msgid "创建时间"
+msgstr "Ngày tạo"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存时间"
+msgstr "Lưu lần cuối"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存者"
+msgstr "Người lưu cuối cùng"
+
+#: ariadne-read/src/facts.rs
+msgid "修订次数"
+msgstr "Số lần sửa đổi"
+
+#: ariadne-read/src/facts.rs
+msgid "编辑时长"
+msgstr "Tổng thời gian chỉnh sửa"
+
+#: ariadne-read/src/facts.rs
+msgid "页数"
+msgstr "Số trang"
+
+#: ariadne-read/src/facts.rs
+msgid "字数"
+msgstr "Số từ"
+
+#: ariadne-read/src/facts.rs
+msgid "字符数"
+msgstr "Số ký tự"
+
+#: ariadne-read/src/facts.rs
+msgid "段落"
+msgstr "Số đoạn văn"
+
+#: ariadne-read/src/facts.rs
+msgid "幻灯片"
+msgstr "Số trang chiếu"
+
+#: ariadne-read/src/facts.rs
+msgid "隐藏的幻灯片"
+msgstr "Trang chiếu ẩn"
+
+#: ariadne-read/src/facts.rs
+msgid "创建工具"
+msgstr "Tạo bằng"
+
+#: ariadne-read/src/facts.rs
+msgid "模板"
+msgstr "Mẫu"
+
+#: ariadne-read/src/facts.rs
+msgid "书"
+msgstr "Sách"
+
+#: ariadne-read/src/facts.rs
+msgid "书名"
+msgstr "Tên sách"
+
+#: ariadne-read/src/facts.rs
+msgid "出版社"
+msgstr "Nhà xuất bản"
+
+#: ariadne-read/src/facts.rs
+msgid "日期"
+msgstr "Ngày"
+
+#: ariadne-read/src/facts.rs
+msgid "语言"
+msgstr "Ngôn ngữ"
+
+#: ariadne-read/src/facts.rs
+msgid "编号"
+msgstr "Mã định danh"
+
+#: ariadne-read/src/facts.rs
+msgid "版权"
+msgstr "Bản quyền"
+
+#: ariadne-read/src/facts.rs
+msgid "EPUB 版本"
+msgstr "Phiên bản EPUB"
+
+#: ariadne-read/src/facts.rs
+msgid "目录"
+msgstr "Mục lục"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 条"
+msgstr "{n} mục"
+
+#: ariadne-read/src/facts.rs
+msgid "翻页方向"
+msgstr "Hướng lật trang"
+
+#: ariadne-read/src/facts.rs
+msgid "从右往左"
+msgstr "Phải sang trái"
+
+#: ariadne-read/src/facts.rs
+msgid "字体"
+msgstr "Phông chữ"
+
+#: ariadne-read/src/facts.rs
+msgid "字族"
+msgstr "Họ phông chữ"
+
+#: ariadne-read/src/facts.rs
+msgid "样式"
+msgstr "Kiểu"
+
+#: ariadne-read/src/facts.rs
+msgid "全名"
+msgstr "Tên đầy đủ"
+
+#: ariadne-read/src/facts.rs
+msgid "PostScript 名"
+msgstr "Tên PostScript"
+
+#: ariadne-read/src/facts.rs
+msgid "版本"
+msgstr "Phiên bản"
+
+#: ariadne-read/src/facts.rs
+msgid "字形"
+msgstr "Glyph"
+
+#: ariadne-read/src/facts.rs
+msgid "粗细"
+msgstr "Độ đậm"
+
+#: ariadne-read/src/facts.rs
+msgid "等宽"
+msgstr "Đơn cách"
+
+#: ariadne-read/src/facts.rs
+msgid "是"
+msgstr "Có"
+
+#: ariadne-read/src/facts.rs
+msgid "可变"
+msgstr "Biến đổi"
+
+#: ariadne-read/src/facts.rs
+msgid "文件包含"
+msgstr "Tệp chứa"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个字体"
+msgstr "{n} phông chữ"
+
+#: ariadne-read/src/facts.rs
+msgid "设计"
+msgstr "Nhà thiết kế"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商"
+msgstr "Nhà sản xuất"
+
+#: ariadne-read/src/facts.rs
+msgid "许可"
+msgstr "Giấy phép"
+
+#: ariadne-read/src/facts.rs
+msgid "许可网址"
+msgstr "URL giấy phép"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商网址"
+msgstr "URL nhà sản xuất"
+
+#: ariadne-read/src/facts.rs
+msgid "音频"
+msgstr "Âm thanh"
+
+#: ariadne-read/src/facts.rs
+msgid "视频"
+msgstr "Video"
+
+#: ariadne-read/src/facts.rs
+msgid "画面"
+msgstr "Khung hình"
+
+#: ariadne-read/src/facts.rs
+msgid "{size}，显示为 {shown}"
+msgstr "{size}, hiển thị thành {shown}"
+
+#: ariadne-read/src/facts.rs
+msgid "编码"
+msgstr "Codec"
+
+#: ariadne-read/src/facts.rs
+msgid "规格"
+msgstr "Cấu hình"
+
+#: ariadne-read/src/facts.rs
+msgid "帧率"
+msgstr "Tốc độ khung hình"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 帧/秒"
+msgstr "{n} fps"
+
+#: ariadne-read/src/facts.rs
+msgid "扫描方式"
+msgstr "Kiểu quét"
+
+#: ariadne-read/src/facts.rs
+msgid "隔行（播放时已反交错）"
+msgstr "Xen kẽ (đã khử xen kẽ khi phát)"
+
+#: ariadne-read/src/facts.rs
+msgid "时长"
+msgstr "Thời lượng"
+
+#: ariadne-read/src/facts.rs
+msgid "平均码率"
+msgstr "Tốc độ bit trung bình"
+
+#: ariadne-read/src/facts.rs
+msgid "码率"
+msgstr "Tốc độ bit"
+
+#: ariadne-read/src/facts.rs
+msgid "位深"
+msgstr "Độ sâu bit"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 位"
+msgstr "{n} bit"
+
+#: ariadne-read/src/facts.rs
+msgid "封面"
+msgstr "Ảnh bìa"
+
+#: ariadne-read/src/facts.rs
+msgid "拍摄时间"
+msgstr "Ngày chụp"
+
+#: ariadne-read/src/facts.rs
+msgid "设备"
+msgstr "Thiết bị"
+
+#: ariadne-read/src/facts.rs
+msgid "标签"
+msgstr "Thẻ"
+
+#: ariadne-read/src/facts.rs
+msgid "歌名"
+msgstr "Tiêu đề"
+
+#: ariadne-read/src/facts.rs
+msgid "歌手"
+msgstr "Nghệ sĩ"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑"
+msgstr "Album"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑歌手"
+msgstr "Nghệ sĩ album"
+
+#: ariadne-read/src/facts.rs
+msgid "作曲"
+msgstr "Nhà soạn nhạc"
+
+#: ariadne-read/src/facts.rs
+msgid "风格"
+msgstr "Thể loại"
+
+#: ariadne-read/src/facts.rs
+msgid "曲目编号"
+msgstr "Số thứ tự bản nhạc"
+
+#: ariadne-read/src/facts.rs
+msgid "光盘编号"
+msgstr "Số thứ tự đĩa"
+
+#: ariadne-read/src/facts.rs
+msgid "备注"
+msgstr "Ghi chú"
+
+#: ariadne-read/src/facts.rs
+msgid "编码器"
+msgstr "Bộ mã hóa"
+
+#: ariadne-read/src/facts.rs
+msgid "模型"
+msgstr "Mô hình"
+
+#: ariadne-read/src/facts.rs
+msgid "三角形"
+msgstr "Tam giác"
+
+#: ariadne-read/src/facts.rs
+msgid "顶点"
+msgstr "Đỉnh"
+
+#: ariadne-read/src/facts.rs
+msgid "零件"
+msgstr "Bộ phận"
+
+#: ariadne-read/src/facts.rs
+msgid "材质"
+msgstr "Vật liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "贴图"
+msgstr "Kết cấu"
+
+#: ariadne-read/src/facts.rs
+msgid "大小"
+msgstr "Kích thước"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Điểm"
+
+#: ariadne-read/src/facts.rs
+msgid "压缩"
+msgstr "Nén"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标系"
+msgstr "Hệ tọa độ"
+
+#: ariadne-read/src/facts.rs
+msgid "范围"
+msgstr "Phạm vi"
+
+#: ariadne-read/src/facts.rs
+msgid "高斯点"
+msgstr "Điểm Gauss"
+
+#: ariadne-read/src/facts.rs
+msgid "球谐阶数"
+msgstr "Bậc hàm điều hòa cầu"
+
+#: ariadne-read/src/facts.rs
+msgid "分类"
+msgstr "Phân loại"
+
+#: ariadne-read/src/facts.rs
+msgid "化学式"
+msgstr "Công thức hóa học"
+
+#: ariadne-read/src/facts.rs
+msgid "实验方法"
+msgstr "Phương pháp thực nghiệm"
+
+#: ariadne-read/src/facts.rs
+msgid "分辨率"
+msgstr "Độ phân giải"
+
+#: ariadne-read/src/facts.rs
+msgid "空间群"
+msgstr "Nhóm không gian"
+
+#: ariadne-read/src/facts.rs
+msgid "原子"
+msgstr "Nguyên tử"
+
+#: ariadne-read/src/facts.rs
+msgid "残基"
+msgstr "Gốc (residue)"
+
+#: ariadne-read/src/facts.rs
+msgid "链"
+msgstr "Chuỗi"
+
+#: ariadne-read/src/facts.rs
+msgid "组成"
+msgstr "Thành phần"
+
+#: ariadne-read/src/facts.rs
+msgid "文献"
+msgstr "Trích dẫn"
+
+#: ariadne-read/src/facts.rs
+msgid "纤维"
+msgstr "Sợi thần kinh"
+
+#: ariadne-read/src/facts.rs
+msgid "图纸"
+msgstr "Bản vẽ"
+
+#: ariadne-read/src/facts.rs
+msgid "张数"
+msgstr "Số tờ"
+
+#: ariadne-read/src/facts.rs
+msgid "图层"
+msgstr "Lớp"
+
+#: ariadne-read/src/facts.rs
+msgid "单位"
+msgstr "Đơn vị"
+
+#: ariadne-read/src/facts.rs
+msgid "比例"
+msgstr "Tỷ lệ"
+
+#: ariadne-read/src/facts.rs
+msgid "图面"
+msgstr "Khổ bản vẽ"
+
+#: ariadne-read/src/facts.rs
+msgid "谱图"
+msgstr "Phổ"
+
+#: ariadne-read/src/facts.rs
+msgid "方法"
+msgstr "Phương pháp"
+
+#: ariadne-read/src/facts.rs
+msgid "仪器"
+msgstr "Thiết bị đo"
+
+#: ariadne-read/src/facts.rs
+msgid "来源"
+msgstr "Nguồn"
+
+#: ariadne-read/src/facts.rs
+msgid "核"
+msgstr "Hạt nhân"
+
+#: ariadne-read/src/facts.rs
+msgid "频率"
+msgstr "Tần số"
+
+#: ariadne-read/src/facts.rs
+msgid "溶剂"
+msgstr "Dung môi"
+
+#: ariadne-read/src/facts.rs
+msgid "地图"
+msgstr "Bản đồ"
+
+#: ariadne-read/src/facts.rs
+msgid "左下角"
+msgstr "Góc dưới bên trái"
+
+#: ariadne-read/src/facts.rs
+msgid "右上角"
+msgstr "Góc trên bên phải"
+
+#: ariadne-read/src/facts.rs
+msgid "未注明"
+msgstr "Không ghi rõ"
+
+#: ariadne-read/src/facts.rs
+msgid "要素"
+msgstr "Đối tượng địa lý"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Mã hóa văn bản"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个"
+msgstr "{n}"
+
+#: ariadne-read/src/facts.rs
+msgid "图块"
+msgstr "Ô bản đồ"
+
+#: ariadne-read/src/facts.rs
+msgid "级别"
+msgstr "Mức thu phóng"
+
+#: ariadne-read/src/facts.rs
+msgid "单元大小"
+msgstr "Kích thước ô"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 米"
+msgstr "{n} m"
+
+#: ariadne-read/src/facts.rs
+msgid "高程基准"
+msgstr "Hệ độ cao"
+
+#: ariadne-read/src/facts.rs
+msgid "体数据"
+msgstr "Dữ liệu thể tích"
+
+#: ariadne-read/src/facts.rs
+msgid "格式"
+msgstr "Định dạng"
+
+#: ariadne-read/src/facts.rs
+msgid "网格尺寸"
+msgstr "Kích thước lưới"
+
+#: ariadne-read/src/facts.rs
+msgid "数据类型"
+msgstr "Kiểu dữ liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "方向"
+msgstr "Hướng"
+
+#: ariadne-read/src/facts.rs
+msgid "数据"
+msgstr "Dữ liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "数据集"
+msgstr "Tập dữ liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "天体"
+msgstr "Thiên thể"
+
+#: ariadne-read/src/facts.rs
+msgid "望远镜"
+msgstr "Kính thiên văn"
+
+#: ariadne-read/src/facts.rs
+msgid "滤镜"
+msgstr "Kính lọc"
+
+#: ariadne-read/src/facts.rs
+msgid "观测日期"
+msgstr "Ngày quan sát"
+
+#: ariadne-read/src/facts.rs
+msgid "曝光"
+msgstr "Phơi sáng"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 秒"
+msgstr "{n} giây"
+
+#: ariadne-read/src/facts.rs
+msgid "放大倍数"
+msgstr "Độ phóng đại"
+
+#: ariadne-read/src/facts.rs
+msgid "文件头"
+msgstr "Phần đầu tệp"
+
+#: ariadne-read/src/facts.rs
+msgid "{hours} 小时 {minutes} 分"
+msgstr "{hours} giờ {minutes} phút"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 分钟"
+msgstr "{n} phút"
+
+#: ariadne-read/src/facts.rs
+msgid "南纬 {degrees}"
+msgstr "{degrees} Nam"
+
+#: ariadne-read/src/facts.rs
+msgid "北纬 {degrees}"
+msgstr "{degrees} Bắc"
+
+#: ariadne-read/src/facts.rs
+msgid "西经 {degrees}"
+msgstr "{degrees} Tây"
+
+#: ariadne-read/src/facts.rs
+msgid "东经 {degrees}"
+msgstr "{degrees} Đông"
+
+#: ariadne-read/src/facts.rs
+msgid "单声道"
+msgstr "Mono"
+
+#: ariadne-read/src/facts.rs
+msgid "立体声"
+msgstr "Stereo"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 声道"
+msgstr "{n} kênh"
+
+#: ariadne-read/src/fonts.rs
+msgid "中文"
+msgstr "Tiếng Trung"
+
+#: ariadne-read/src/fonts.rs
+msgid "繁体中文"
+msgstr "Tiếng Trung phồn thể"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文"
+msgstr "Chữ Latinh"
+
+#: ariadne-read/src/fonts.rs
+msgid "西欧"
+msgstr "Tây Âu"
+
+#: ariadne-read/src/fonts.rs
+msgid "中欧"
+msgstr "Trung Âu"
+
+#: ariadne-read/src/fonts.rs
+msgid "越南文"
+msgstr "Tiếng Việt"
+
+#: ariadne-read/src/fonts.rs
+msgid "日文"
+msgstr "Tiếng Nhật"
+
+#: ariadne-read/src/fonts.rs
+msgid "韩文"
+msgstr "Tiếng Hàn"
+
+#: ariadne-read/src/fonts.rs
+msgid "俄文"
+msgstr "Tiếng Nga"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文"
+msgstr "Tiếng Hy Lạp"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文"
+msgstr "Tiếng Ả Rập"
+
+#: ariadne-read/src/fonts.rs
+msgid "希伯来文"
+msgstr "Tiếng Do Thái"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰文"
+msgstr "Tiếng Thái"
+
+#: ariadne-read/src/fonts.rs
+msgid "天城文"
+msgstr "Chữ Devanagari"
+
+#: ariadne-read/src/fonts.rs
+msgid "格鲁吉亚文"
+msgstr "Chữ Gruzia"
+
+#: ariadne-read/src/fonts.rs
+msgid "亚美尼亚文"
+msgstr "Chữ Armenia"
+
+#: ariadne-read/src/fonts.rs
+msgid "藏文"
+msgstr "Chữ Tạng"
+
+#: ariadne-read/src/fonts.rs
+msgid "蒙古文"
+msgstr "Chữ Mông Cổ"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号"
+msgstr "Ký hiệu toán học"
+
+#: ariadne-read/src/fonts.rs
+msgid "未编码的字形"
+msgstr "Glyph chưa được mã hóa"
+
+#: ariadne-read/src/fonts.rs
+msgid "可变字体"
+msgstr "Phông chữ biến đổi"
+
+#: ariadne-read/src/fonts.rs
+msgid "未命名字体"
+msgstr "Phông chữ không tên"
+
+#: ariadne-read/src/fonts.rs
+msgid "字重 {n}"
+msgstr "Độ đậm {n}"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字符"
+msgstr "{n} ký tự"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字形"
+msgstr "{n} glyph"
+
+#: ariadne-read/src/fonts.rs
+msgid "彩色"
+msgstr "Màu"
+
+#: ariadne-read/src/fonts.rs
+msgid "版本 {number}"
+msgstr "Phiên bản {number}"
+
+#: ariadne-read/src/fonts.rs
+msgid "样张"
+msgstr "Mẫu chữ"
+
+#: ariadne-read/src/fonts.rs
+msgid "字号示例"
+msgstr "Ví dụ về cỡ chữ"
+
+#: ariadne-read/src/fonts.rs
+msgid "支持的文字"
+msgstr "Hệ chữ được hỗ trợ"
+
+#: ariadne-read/src/fonts.rs
+msgid "样式示例"
+msgstr "Ví dụ về kiểu chữ"
+
+#: ariadne-read/src/fonts.rs
+msgid "{code} 起"
+msgstr "Từ {code}"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本拉丁文"
+msgstr "Latinh cơ bản"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文补充"
+msgstr "Latinh bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展"
+msgstr "Latinh mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "国际音标"
+msgstr "Bảng phiên âm quốc tế"
+
+#: ariadne-read/src/fonts.rs
+msgid "修饰符号和附加符号"
+msgstr "Chữ bổ nghĩa và dấu kết hợp"
+
+#: ariadne-read/src/fonts.rs
+msgid "西里尔文"
+msgstr "Kirin"
+
+#: ariadne-read/src/fonts.rs
+msgid "叙利亚文"
+msgstr "Syriac"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文补充"
+msgstr "Ả Rập bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "它拿文"
+msgstr "Thaana"
+
+#: ariadne-read/src/fonts.rs
+msgid "孟加拉文"
+msgstr "Bengal"
+
+#: ariadne-read/src/fonts.rs
+msgid "果鲁穆奇文"
+msgstr "Gurmukhi"
+
+#: ariadne-read/src/fonts.rs
+msgid "古吉拉特文"
+msgstr "Gujarat"
+
+#: ariadne-read/src/fonts.rs
+msgid "奥里亚文"
+msgstr "Oriya"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰米尔文"
+msgstr "Tamil"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰卢固文"
+msgstr "Telugu"
+
+#: ariadne-read/src/fonts.rs
+msgid "卡纳达文"
+msgstr "Kannada"
+
+#: ariadne-read/src/fonts.rs
+msgid "马拉雅拉姆文"
+msgstr "Malayalam"
+
+#: ariadne-read/src/fonts.rs
+msgid "僧伽罗文"
+msgstr "Sinhala"
+
+#: ariadne-read/src/fonts.rs
+msgid "老挝文"
+msgstr "Lào"
+
+#: ariadne-read/src/fonts.rs
+msgid "缅甸文"
+msgstr "Myanmar"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母"
+msgstr "Jamo Hangul"
+
+#: ariadne-read/src/fonts.rs
+msgid "埃塞俄比亚文"
+msgstr "Ethiopia"
+
+#: ariadne-read/src/fonts.rs
+msgid "切罗基文"
+msgstr "Cherokee"
+
+#: ariadne-read/src/fonts.rs
+msgid "加拿大原住民音节文字"
+msgstr "Âm tiết thổ dân Canada"
+
+#: ariadne-read/src/fonts.rs
+msgid "欧甘文"
+msgstr "Ogham"
+
+#: ariadne-read/src/fonts.rs
+msgid "卢恩文"
+msgstr "Rune"
+
+#: ariadne-read/src/fonts.rs
+msgid "高棉文"
+msgstr "Khmer"
+
+#: ariadne-read/src/fonts.rs
+msgid "德宏傣文"
+msgstr "Tai Le"
+
+#: ariadne-read/src/fonts.rs
+msgid "新傣仂文"
+msgstr "Tai Lue mới"
+
+#: ariadne-read/src/fonts.rs
+msgid "老傣文"
+msgstr "Tai Tham"
+
+#: ariadne-read/src/fonts.rs
+msgid "音标扩展"
+msgstr "Phiên âm mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "附加符号补充"
+msgstr "Dấu kết hợp bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展附加"
+msgstr "Latinh mở rộng bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文扩展"
+msgstr "Hy Lạp mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "常用标点"
+msgstr "Dấu câu thông dụng"
+
+#: ariadne-read/src/fonts.rs
+msgid "上标和下标"
+msgstr "Chỉ số trên và chỉ số dưới"
+
+#: ariadne-read/src/fonts.rs
+msgid "货币符号"
+msgstr "Ký hiệu tiền tệ"
+
+#: ariadne-read/src/fonts.rs
+msgid "符号用附加符号"
+msgstr "Dấu kết hợp cho ký hiệu"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母式符号"
+msgstr "Ký hiệu dạng chữ cái"
+
+#: ariadne-read/src/fonts.rs
+msgid "数字形式"
+msgstr "Dạng số"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头"
+msgstr "Mũi tên"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符"
+msgstr "Toán tử toán học"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项技术符号"
+msgstr "Ký hiệu kỹ thuật khác"
+
+#: ariadne-read/src/fonts.rs
+msgid "控制图片"
+msgstr "Hình ký tự điều khiển"
+
+#: ariadne-read/src/fonts.rs
+msgid "光学识别"
+msgstr "Nhận dạng ký tự quang học"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈字母数字"
+msgstr "Chữ và số có khung bao"
+
+#: ariadne-read/src/fonts.rs
+msgid "制表符"
+msgstr "Ký tự vẽ khung"
+
+#: ariadne-read/src/fonts.rs
+msgid "方块元素"
+msgstr "Phần tử khối"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形"
+msgstr "Hình hình học"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号"
+msgstr "Ký hiệu khác"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰符号"
+msgstr "Dingbat"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号甲"
+msgstr "Ký hiệu toán học khác A"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充甲"
+msgstr "Mũi tên bổ sung A"
+
+#: ariadne-read/src/fonts.rs
+msgid "盲文图案"
+msgstr "Mẫu chữ nổi Braille"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充乙"
+msgstr "Mũi tên bổ sung B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号乙"
+msgstr "Ký hiệu toán học khác B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符补充"
+msgstr "Toán tử toán học bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号和箭头"
+msgstr "Ký hiệu và mũi tên khác"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丙"
+msgstr "Latinh mở rộng C"
+
+#: ariadne-read/src/fonts.rs
+msgid "提非纳文"
+msgstr "Tifinagh"
+
+#: ariadne-read/src/fonts.rs
+msgid "标点补充"
+msgstr "Dấu câu bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字部首补充"
+msgstr "Bộ thủ CJK bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "康熙部首"
+msgstr "Bộ thủ Khang Hy"
+
+#: ariadne-read/src/fonts.rs
+msgid "表意文字描述字符"
+msgstr "Ký tự mô tả chữ biểu ý"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩符号和标点"
+msgstr "Ký hiệu và dấu câu CJK"
+
+#: ariadne-read/src/fonts.rs
+msgid "平假名"
+msgstr "Hiragana"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名"
+msgstr "Katakana"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号"
+msgstr "Chú âm (Bopomofo)"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文兼容字母"
+msgstr "Jamo Hangul tương thích"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉文训读符号"
+msgstr "Kanbun"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号扩展"
+msgstr "Chú âm (Bopomofo) mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字笔画"
+msgstr "Nét chữ Hán"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名音标扩展"
+msgstr "Katakana phiên âm mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈中日韩文字"
+msgstr "Chữ CJK có khung bao"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容字符"
+msgstr "Ký tự CJK tương thích"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 A"
+msgstr "Chữ Hán CJK mở rộng A"
+
+#: ariadne-read/src/fonts.rs
+msgid "易经六十四卦"
+msgstr "Ký hiệu 64 quẻ Kinh Dịch"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本汉字"
+msgstr "Chữ Hán CJK thống nhất"
+
+#: ariadne-read/src/fonts.rs
+msgid "彝文"
+msgstr "Chữ Di"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丁"
+msgstr "Latinh mở rộng D"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母扩展"
+msgstr "Jamo Hangul mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文音节"
+msgstr "Âm tiết Hangul"
+
+#: ariadne-read/src/fonts.rs
+msgid "专用区"
+msgstr "Vùng dùng riêng"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字"
+msgstr "Chữ Hán CJK tương thích"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母连写形式"
+msgstr "Dạng trình bày chữ cái"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式"
+msgstr "Dạng trình bày Ả Rập A"
+
+#: ariadne-read/src/fonts.rs
+msgid "异体选择符"
+msgstr "Bộ chọn biến thể"
+
+#: ariadne-read/src/fonts.rs
+msgid "竖排标点"
+msgstr "Dấu câu dạng dọc"
+
+#: ariadne-read/src/fonts.rs
+msgid "半附加符号"
+msgstr "Nửa dấu kết hợp"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容标点"
+msgstr "Dạng CJK tương thích"
+
+#: ariadne-read/src/fonts.rs
+msgid "小型变体"
+msgstr "Biến thể dạng nhỏ"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式乙"
+msgstr "Dạng trình bày Ả Rập B"
+
+#: ariadne-read/src/fonts.rs
+msgid "半角和全角字符"
+msgstr "Ký tự nửa và toàn chiều rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "特殊字符"
+msgstr "Ký tự đặc biệt"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学字母"
+msgstr "Chữ và số toán học"
+
+#: ariadne-read/src/fonts.rs
+msgid "麻将牌"
+msgstr "Quân mạt chược"
+
+#: ariadne-read/src/fonts.rs
+msgid "多米诺骨牌"
+msgstr "Quân domino"
+
+#: ariadne-read/src/fonts.rs
+msgid "扑克牌"
+msgstr "Lá bài"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框字母"
+msgstr "Chữ và số có khung bao bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框汉字"
+msgstr "Chữ Hán có khung bao bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号"
+msgstr "Ký hiệu hình vẽ"
+
+#: ariadne-read/src/fonts.rs
+msgid "表情"
+msgstr "Biểu tượng cảm xúc"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰花纹"
+msgstr "Dingbat trang trí"
+
+#: ariadne-read/src/fonts.rs
+msgid "交通和地图符号"
+msgstr "Ký hiệu giao thông và bản đồ"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形扩展"
+msgstr "Hình hình học mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充丙"
+msgstr "Mũi tên bổ sung C"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号补充"
+msgstr "Ký hiệu hình vẽ bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号扩展"
+msgstr "Ký hiệu hình vẽ mở rộng"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 B"
+msgstr "Chữ Hán CJK mở rộng B"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 C"
+msgstr "Chữ Hán CJK mở rộng C"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 D"
+msgstr "Chữ Hán CJK mở rộng D"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 E"
+msgstr "Chữ Hán CJK mở rộng E"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 F"
+msgstr "Chữ Hán CJK mở rộng F"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 I"
+msgstr "Chữ Hán CJK mở rộng I"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字补充"
+msgstr "Chữ Hán CJK tương thích bổ sung"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 G"
+msgstr "Chữ Hán CJK mở rộng G"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 H"
+msgstr "Chữ Hán CJK mở rộng H"
+
+#: ariadne-read/src/lib.rs
+msgid "文件为空"
+msgstr "Tệp trống"
+
+#: ariadne-read/src/lib.rs
+msgid "包含未显示的附件：{files}"
+msgstr "Có tệp đính kèm không được hiển thị: {files}"
+
+#: ariadne-read/src/lib.rs
+msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占位页"
+msgstr "Chỉ có thể xem biểu mẫu động (XFA) bằng Adobe Acrobat. Hiện chỉ hiển thị trang giữ chỗ"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少贴图：{files}"
+msgstr "Thiếu kết cấu: {files}"
+
+#: ariadne-read/src/lib.rs
+msgid "未显示：{kinds}"
+msgstr "Không hiển thị: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少字体：{fonts}"
+msgstr "Thiếu phông chữ: {fonts}"
+
+#: ariadne-read/src/lib.rs
+msgid "三维实体"
+msgstr "khối đặc 3D"
+
+#: ariadne-read/src/lib.rs
+msgid "面域"
+msgstr "miền"
+
+#: ariadne-read/src/lib.rs
+msgid "曲面"
+msgstr "bề mặt"
+
+#: ariadne-read/src/lib.rs
+msgid "网格"
+msgstr "lưới"
+
+#: ariadne-read/src/lib.rs
+msgid "嵌入对象"
+msgstr "đối tượng nhúng"
+
+#: ariadne-read/src/lib.rs
+msgid "第三方对象"
+msgstr "đối tượng của bên thứ ba"
+
+#: ariadne-read/src/lib.rs
+msgid "外部图片"
+msgstr "ảnh ngoài"
+
+#: ariadne-read/src/lib.rs
+msgid "遮罩"
+msgstr "vùng che"
+
+#: ariadne-read/src/lib.rs
+msgid "参考底图"
+msgstr "bản nền tham chiếu"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "表格"
+msgstr "bảng"
+
+#: ariadne-read/src/lib.rs
+msgid "特殊文字"
+msgstr "văn bản đặc biệt"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "点云"
+msgstr "đám mây điểm"
+
+#: ariadne-read/src/lib.rs
+msgid "模型空间"
+msgstr "Không gian mô hình"
+
+#: ariadne-read/src/lib.rs
+msgctxt "图纸"
+msgid "主图"
+msgstr "Bản vẽ chính"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "切片"
+msgstr "Tiêu bản"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "标签"
+msgstr "Nhãn"
+
+#: ariadne-read/src/lib.rs
+msgid "全玻片图像"
+msgstr "Ảnh toàn bộ lam kính"
+
+#: ariadne-read/src/lib.rs
+msgid "缩略图"
+msgstr "Hình thu nhỏ"
+
+#: ariadne-read/src/lib.rs
+msgid "可见光照片"
+msgstr "Ảnh ánh sáng khả kiến"
+
+#: ariadne-read/src/lib.rs
+msgid "热像"
+msgstr "Ảnh nhiệt"
+
+#: ariadne-read/src/lib.rs
+msgid "右眼"
+msgstr "Mắt phải"
+
+#: ariadne-read/src/lib.rs
+msgid "左眼"
+msgstr "Mắt trái"
+
+#: ariadne-read/src/lib.rs
+msgid "笔 {n}"
+msgstr "Bút {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "第 {n} 页"
+msgstr "Trang {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层 {n}"
+msgstr "Lớp {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层叠加"
+msgstr "Chồng các lớp"
+
+#: ariadne-read/src/lib.rs
+msgid "正面"
+msgstr "Mặt trước"
+
+#: ariadne-read/src/lib.rs
+msgid "背面"
+msgstr "Mặt sau"
+
+#: ariadne-read/src/lib.rs
+msgid "边框"
+msgstr "Đường viền"
+
+#: ariadne-read/src/lib.rs
+msgid "曲线 {n}"
+msgstr "Đường cong {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "负等高线"
+msgstr "Đường đồng mức âm"
+
+#: ariadne-read/src/lib.rs
+msgid "正等高线"
+msgstr "Đường đồng mức dương"
+
+#: ariadne-read/src/lib.rs
+msgid "三维模型"
+msgstr "Mô hình 3D"
+
+#: ariadne-read/src/lib.rs
+msgid "无法打开：{why}"
+msgstr "Không thể mở: {why}"
+
+#: ariadne-read/src/lib.rs
+msgid "无法播放：{why}"
+msgstr "Không thể phát: {why}"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受密码保护"
+msgstr "Tệp được bảo vệ bằng mật khẩu"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件格式"
+msgstr "Không hỗ trợ định dạng tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整"
+msgstr "Tệp không đầy đủ"
+
+#: ariadne-read/src/lib.rs
+msgid "文件已损坏，或内容与扩展名不符"
+msgstr "Tệp bị hỏng hoặc nội dung không khớp với phần mở rộng"
+
+#: ariadne-read/src/lib.rs
+msgid "扩展名为 .{ext}，但内容不属于已知格式（{formats}）"
+msgstr "Phần mở rộng là .{ext}, nhưng nội dung không thuộc định dạng đã biết nào ({formats})"
+
+#: ariadne-read/src/lib.rs
+msgid "无法确定此 .{ext} 文件的格式，可能是：{formats}"
+msgstr "Không thể xác định định dạng của tệp .{ext} này. Các định dạng có thể: {formats}"
+
+#: ariadne-read/src/lib.rs
+msgid "图像尺寸过大"
+msgstr "Kích thước ảnh quá lớn"
+
+#: ariadne-read/src/lib.rs
+msgid "内存不足，需要 {needed}，当前可用 {free}"
+msgstr "Không đủ bộ nhớ: cần {needed}, hiện còn trống {free}"
+
+#: ariadne-read/src/lib.rs
+msgid "需要安装 {company} 的免费解码器 {decoder}"
+msgstr "Cần cài đặt bộ giải mã miễn phí {decoder} của {company}"
+
+#: ariadne-read/src/lib.rs
+msgid "已取消"
+msgstr "Đã hủy"
+
+#: ariadne-read/src/lib.rs
+msgid "找不到此文件"
+msgstr "Không tìm thấy tệp"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：没有访问权限，或文件正被其他程序占用"
+msgstr "Không thể đọc tệp: không có quyền truy nhập hoặc tệp đang được chương trình khác sử dụng"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：磁盘或网络错误"
+msgstr "Không thể đọc tệp: lỗi ổ đĩa hoặc lỗi mạng"
+
+#: ariadne-read/src/lib.rs
+msgid "Ariadne 内部错误"
+msgstr "Lỗi nội bộ của Ariadne"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受版权保护"
+msgstr "Tệp được bảo vệ chống sao chép"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含视频或音频"
+msgstr "Tệp không chứa video hoặc âm thanh"
+
+#: ariadne-read/src/lib.rs
+msgid "当前显卡不支持解码此视频"
+msgstr "Card đồ họa hiện tại không hỗ trợ giải mã video này"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {codec} 视频编码"
+msgstr "Không hỗ trợ codec video {codec}"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {name} 压缩方式"
+msgstr "Không hỗ trợ phương thức nén {name}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套文件 {file}"
+msgstr "Thiếu tệp đi kèm {file}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套的数据文件"
+msgstr "Thiếu tệp dữ liệu đi kèm"
+
+#: ariadne-read/src/lib.rs
+msgid "模型不包含可显示的面，可能仅有灯光、骨架或外部引用"
+msgstr "Mô hình không chứa mặt nào có thể hiển thị. Có thể chỉ có nguồn sáng, bộ xương hoặc tham chiếu ngoài"
+
+#: ariadne-read/src/lib.rs
+msgid "原始数据缺少描述尺寸和类型的头文件"
+msgstr "Thiếu tệp tiêu đề mô tả kích thước và kiểu của dữ liệu thô"
+
+#: ariadne-read/src/lib.rs
+msgid "数据表不包含地图图形"
+msgstr "Bảng dữ liệu không chứa hình bản đồ"
+
+#: ariadne-read/src/lib.rs
+msgid "文件存储的是 Python 对象，需要 Python 环境才能读取"
+msgstr "Tệp lưu trữ đối tượng Python và chỉ có thể đọc trong môi trường Python"
+
+#: ariadne-read/src/lib.rs
+msgid "厂商未公开此版本的格式"
+msgstr "Nhà sản xuất chưa công bố định dạng của phiên bản này"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件仅为文档的一部分，请打开主文件"
+msgstr "Tệp này chỉ là một phần của tài liệu. Hãy mở tệp chính"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件为无损补充数据，请打开同名的 .wv 文件"
+msgstr "Tệp này chỉ chứa dữ liệu bổ sung để khôi phục chất lượng gốc. Hãy mở tệp .wv cùng tên"
+
+#: ariadne-read/src/lib.rs
+msgid "内容位于网络，Ariadne 不访问网络"
+msgstr "Nội dung nằm trên mạng và Ariadne không truy nhập mạng"
+
+#: ariadne-read/src/lib.rs
+msgid "扫描仪原始数据尚未重建为图像"
+msgstr "Dữ liệu thô của máy quét chưa được tái tạo thành ảnh"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含可显示的内容"
+msgstr "Tệp không chứa nội dung nào có thể hiển thị"
+
+#: ariadne-read/src/lib.rs
+msgid "暂不支持：{what}"
+msgstr "Chưa hỗ trợ: {what}"
+
+#: ariadne-read/src/office/art.rs
+msgid "SmartArt（文件不含预览图形）"
+msgstr "SmartArt (tệp không có hình xem trước)"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "系列{n}"
+msgstr "Chuỗi{n}"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "增加"
+msgstr "Tăng"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "减少"
+msgstr "Giảm"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "汇总"
+msgstr "Tổng"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "坐标轴标题"
+msgstr "Tiêu đề Trục"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "图表标题"
+msgstr "Tiêu đề Biểu đồ"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "其他"
+msgstr "Khác"
+
+#: ariadne-read/src/office/chart.rs
+msgid "图表（缺少数据）"
+msgstr "Biểu đồ (thiếu dữ liệu)"
+
+#: ariadne-read/src/office/chart.rs
+msgid "地图图表需要联网数据，无法显示"
+msgstr "Biểu đồ bản đồ cần dữ liệu trực tuyến nên không thể hiển thị"
+
+#: ariadne-read/src/office/chart.rs
+msgid "暂不支持此类图表"
+msgstr "Chưa hỗ trợ loại biểu đồ này"
+
+#: ariadne-read/src/office/chart.rs
+msgid "线性"
+msgstr "Tuyến tính"
+
+#: ariadne-read/src/office/chart.rs
+msgid "指数"
+msgstr "Hàm mũ"
+
+#: ariadne-read/src/office/chart.rs
+msgid "对数"
+msgstr "Lôgarit"
+
+#: ariadne-read/src/office/chart.rs
+msgid "多项式"
+msgstr "Đa thức"
+
+#: ariadne-read/src/office/chart.rs
+msgid "乘幂"
+msgstr "Lũy thừa"
+
+#: ariadne-read/src/office/chart.rs
+msgid "{n} 期移动平均"
+msgstr "Trung bình động {n} kỳ"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百"
+msgstr "Trăm"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千"
+msgstr "Nghìn"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万"
+msgstr "Chục nghìn"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十万"
+msgstr "Trăm nghìn"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百万"
+msgstr "Triệu"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千万"
+msgstr "Chục triệu"
+
+#: ariadne-read/src/office/chart.rs
+msgid "亿"
+msgstr "Trăm triệu"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十亿"
+msgstr "Tỷ"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万亿"
+msgstr "Nghìn tỷ"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "不支持此文件的加密方式"
+msgstr "Không hỗ trợ phương thức mã hóa của tệp này"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "此文件受 Microsoft 权限管理保护，需使用发布方的组织账户查看"
+msgstr "Tệp này được bảo vệ bằng tính năng quản lý quyền của Microsoft và chỉ có thể xem bằng tài khoản của tổ chức phát hành"
+
+#: ariadne-read/src/office/csv.rs
+msgid "表格为空"
+msgstr "Bảng trống"
+
+#: ariadne-read/src/office/csv.rs
+msgid "{encoding}，{rows} 行 × {columns} 列，分隔符 {mark}"
+msgstr "{encoding}, {rows} hàng × {columns} cột, dấu tách {mark}"
+
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入文档，暂不支持显示"
+msgstr "Tài liệu nhúng, chưa được hỗ trợ"
+
+#: ariadne-read/src/office/docx.rs
+msgid "格式更改"
+msgstr "Thay đổi định dạng"
+
+#: ariadne-read/src/office/docx.rs
+msgid "［图］"
+msgstr "[Hình ảnh]"
+
+#: ariadne-read/src/office/mod.rs
+msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
+msgstr "Thiếu {name}, nơi lưu nội dung trang tính. Hãy đặt thư mục cùng tên vào cùng vị trí với tệp này"
+
+#: ariadne-read/src/office/mod.rs
+msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
+msgstr "Cần có Microsoft Edge để dàn trang, nhưng không tìm thấy trên máy tính này"
+
+#: ariadne-read/src/office/odf/draw.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Đối tượng nhúng, không được hỗ trợ"
+
+#: ariadne-read/src/office/old/doc.rs
+msgid "不支持 Word 95 及更早版本的格式"
+msgstr "Không hỗ trợ định dạng của Word 95 trở về trước"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 95 及更早版本的格式"
+msgstr "Không hỗ trợ định dạng của PowerPoint 95 trở về trước"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取第 {n} 张幻灯片"
+msgstr "Không thể đọc trang chiếu {n}"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取此幻灯片"
+msgstr "Không thể đọc trang chiếu này"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "（隐藏）{name}"
+msgstr "(Ẩn) {name}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "由 {app} 写出"
+msgstr "ghi bằng {app}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "无法读取：{why}"
+msgstr "Không thể đọc: {why}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[数值过大]"
+msgstr "[Giá trị quá lớn]"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[{what}，无法读取]"
+msgstr "[{what}, không thể đọc]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "另有 {n} 行已标为删除"
+msgstr "Còn {n} hàng được đánh dấu là đã xóa"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[未找到备注文件]"
+msgstr "[Không tìm thấy tệp memo]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[备注损坏]"
+msgstr "[Memo bị hỏng]"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "{kind} 数据表，{rows} 行 × {columns} 列"
+msgstr "Bảng dữ liệu {kind}, {rows} hàng × {columns} cột"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "PNG 图片"
+msgstr "Ảnh PNG"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "JPEG 图片"
+msgstr "Ảnh JPEG"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "GIF 图片"
+msgstr "Ảnh GIF"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "二进制数据"
+msgstr "Dữ liệu nhị phân"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法启动数据库读取进程（{why}）"
+msgstr "Không thể khởi động tiến trình đọc cơ sở dữ liệu ({why})"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
+msgstr "Cơ sở dữ liệu chỉ chứa các bảng ảo không thể đọc (chẳng hạn như chỉ mục toàn văn)"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库不包含任何表"
+msgstr "Cơ sở dữ liệu không chứa bảng nào"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "SQLite 数据库"
+msgstr "Cơ sở dữ liệu SQLite"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 张表"
+msgstr "{n} bảng"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个视图"
+msgstr "{n} dạng xem"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个虚拟表无法读取"
+msgstr "{n} bảng ảo không thể đọc"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "行数为估计值"
+msgstr "số hàng là giá trị ước tính"
+
+#: ariadne-read/src/office/review.rs
+msgid "字号"
+msgstr "Cỡ chữ"
+
+#: ariadne-read/src/office/review.rs
+msgid "粗体"
+msgstr "Đậm"
+
+#: ariadne-read/src/office/review.rs
+msgid "斜体"
+msgstr "Nghiêng"
+
+#: ariadne-read/src/office/review.rs
+msgid "下划线"
+msgstr "Gạch dưới"
+
+#: ariadne-read/src/office/review.rs
+msgid "删除线"
+msgstr "Gạch ngang chữ"
+
+#: ariadne-read/src/office/review.rs
+msgid "双删除线"
+msgstr "Gạch ngang kép"
+
+#: ariadne-read/src/office/review.rs
+msgid "颜色"
+msgstr "Màu"
+
+#: ariadne-read/src/office/review.rs
+msgid "突出显示"
+msgstr "Tô sáng"
+
+#: ariadne-read/src/office/review.rs
+msgid "底纹"
+msgstr "Tô bóng"
+
+#: ariadne-read/src/office/review.rs
+msgid "上下标"
+msgstr "Chỉ số trên/chỉ số dưới"
+
+#: ariadne-read/src/office/review.rs
+msgid "大写"
+msgstr "Chữ hoa toàn bộ"
+
+#: ariadne-read/src/office/review.rs
+msgid "小型大写"
+msgstr "Chữ hoa nhỏ"
+
+#: ariadne-read/src/office/review.rs
+msgid "隐藏"
+msgstr "Ẩn"
+
+#: ariadne-read/src/office/review.rs
+msgid "间距"
+msgstr "Giãn cách"
+
+#: ariadne-read/src/office/review.rs
+msgid "字宽"
+msgstr "Độ rộng ký tự"
+
+#: ariadne-read/src/office/review.rs
+msgid "字符样式"
+msgstr "Kiểu ký tự"
+
+#: ariadne-read/src/office/review.rs
+msgid "段落样式"
+msgstr "Kiểu đoạn văn"
+
+#: ariadne-read/src/office/review.rs
+msgid "对齐"
+msgstr "Căn chỉnh"
+
+#: ariadne-read/src/office/review.rs
+msgid "缩进"
+msgstr "Thụt lề"
+
+#: ariadne-read/src/office/review.rs
+msgctxt "格式"
+msgid "编号"
+msgstr "Đánh số"
+
+#: ariadne-read/src/office/review.rs
+msgid "制表位"
+msgstr "Điểm dừng tab"
+
+#: ariadne-read/src/office/review.rs
+msgid "与下段同页"
+msgstr "Giữ cùng trang với đoạn sau"
+
+#: ariadne-read/src/office/review.rs
+msgid "段前分页"
+msgstr "Ngắt trang trước đoạn"
+
+#: ariadne-read/src/office/review.rs
+msgid "取消{name}"
+msgstr "Bỏ {name}"
+
+#: ariadne-read/src/office/smart.rs
+msgid "SmartArt 图形（缺少数据）"
+msgstr "Đồ họa SmartArt (thiếu dữ liệu)"
+
+#: ariadne-read/src/office/table.rs
+msgid "{rows} 行 × {columns} 列"
+msgstr "{rows} hàng × {columns} cột"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形未显示"
+msgstr "Một số đồ họa không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形未显示"
+msgstr "{n} đồ họa không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图片未显示"
+msgstr "Một số ảnh không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} ảnh không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形仅显示为方框"
+msgstr "Một số đồ họa chỉ được hiển thị dưới dạng khung"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形仅显示为方框"
+msgstr "{n} đồ họa chỉ được hiển thị dưới dạng khung"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法解码"
+msgstr "Không thể giải mã một số lớp"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图层无法解码"
+msgstr "Không thể giải mã {n} lớp"
+
+#: ariadne-read/src/partial.rs
+msgid "部分调整图层未生效"
+msgstr "Một số lớp điều chỉnh không có hiệu lực"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个调整图层未生效"
+msgstr "{n} lớp điều chỉnh không có hiệu lực"
+
+#: ariadne-read/src/partial.rs
+msgid "图层效果未显示"
+msgstr "Hiệu ứng lớp không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层的混合模式不受支持，已按正常模式显示"
+msgstr "Chế độ hòa trộn của một số lớp không được hỗ trợ. Các lớp đó được hiển thị ở chế độ bình thường"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层缺少数据"
+msgstr "Một số lớp bị thiếu dữ liệu"
+
+#: ariadne-read/src/partial.rs
+msgid "文字未显示"
+msgstr "Văn bản không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "剪裁未生效，可能显示多余内容"
+msgstr "Phần cắt xén không có hiệu lực, có thể hiển thị nội dung thừa"
+
+#: ariadne-read/src/partial.rs
+msgid "部分帧未显示"
+msgstr "Một số khung hình không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "动态图像，仅显示第一帧"
+msgstr "Ảnh động, chỉ hiển thị khung hình đầu tiên"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示第一帧"
+msgstr "Chỉ hiển thị khung hình đầu tiên"
+
+#: ariadne-read/src/partial.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Tệp không đầy đủ, thiếu dữ liệu ở phần cuối"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载贴图"
+msgstr "Kết cấu không được tải"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，仅显示第一帧"
+msgstr "Mô hình động, chỉ hiển thị khung hình đầu tiên"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放动作，仅显示骨架"
+msgstr "Không hỗ trợ phát chuyển động, chỉ hiển thị bộ xương"
+
+#: ariadne-read/src/partial.rs
+msgid "仅含动作数据，显示为骨架"
+msgstr "Chỉ chứa dữ liệu chuyển động, hiển thị dưới dạng bộ xương"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，显示为初始姿态"
+msgstr "Mô hình động, hiển thị ở tư thế ban đầu"
+
+#: ariadne-read/src/partial.rs
+msgid "点和线未显示"
+msgstr "Điểm và đường không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "曲线未显示"
+msgstr "Đường cong không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面缺少显示网格，未显示"
+msgstr "Một số bề mặt không có lưới hiển thị nên không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲面缺少显示网格，未显示"
+msgstr "{n} bề mặt không có lưới hiển thị nên không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲线、点或标注未显示"
+msgstr "Một số đường cong, điểm hoặc chú dẫn không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲线、点或标注未显示"
+msgstr "{n} đường cong, điểm hoặc chú dẫn không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分细分曲面未显示"
+msgstr "Một số bề mặt chia nhỏ không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个细分曲面未显示"
+msgstr "{n} bề mặt chia nhỏ không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "细分曲面未平滑，显示为控制网格"
+msgstr "Bề mặt chia nhỏ chưa được làm mịn, hiển thị dưới dạng lưới điều khiển"
+
+#: ariadne-read/src/partial.rs
+msgid "曲边显示为直线"
+msgstr "Cạnh cong được hiển thị dưới dạng đường thẳng"
+
+#: ariadne-read/src/partial.rs
+msgid "部分隐藏对象未显示"
+msgstr "Một số đối tượng ẩn không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个隐藏对象未显示"
+msgstr "{n} đối tượng ẩn không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过损坏的数据"
+msgstr "Đã bỏ qua dữ liệu bị hỏng"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "Đã bỏ qua {n} phần dữ liệu bị hỏng"
+
+#: ariadne-read/src/partial.rs
+msgid "包含多个模型，仅显示第一个"
+msgstr "Chứa nhiều mô hình, chỉ hiển thị mô hình đầu tiên"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少材质文件"
+msgstr "Thiếu tệp vật liệu"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少引用文件"
+msgstr "Thiếu tệp được tham chiếu"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少 {n} 个引用文件"
+msgstr "Thiếu {n} tệp được tham chiếu"
+
+#: ariadne-read/src/partial.rs
+msgid "引用的零件不在文件中"
+msgstr "Bộ phận được tham chiếu không có trong tệp"
+
+#: ariadne-read/src/partial.rs
+msgid "部分开洞未扣除"
+msgstr "Một số lỗ mở chưa được khoét"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面未显示"
+msgstr "Một số bề mặt không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "使用了不支持的扩展，显示效果可能有误"
+msgstr "Tệp sử dụng phần mở rộng không được hỗ trợ nên có thể hiển thị không chính xác"
+
+#: ariadne-read/src/partial.rs
+msgid "部分变形未生效"
+msgstr "Một số biến dạng không có hiệu lực"
+
+#: ariadne-read/src/partial.rs
+msgid "重复零件过多，仅显示一部分"
+msgstr "Quá nhiều bộ phận lặp lại, chỉ hiển thị một phần"
+
+#: ariadne-read/src/partial.rs
+msgid "零件过多，仅显示一部分"
+msgstr "Quá nhiều bộ phận, chỉ hiển thị một phần"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
+msgstr "Chỉ hiển thị ảnh xem trước do máy ảnh nhúng vào. Chưa hỗ trợ định dạng RAW này"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
+msgstr "Chỉ hiển thị ảnh xem trước được nhúng trong tệp. Chưa hỗ trợ đọc nội dung tệp"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放 Flash 动画，仅显示第一帧"
+msgstr "Không hỗ trợ phát hoạt hình Flash, chỉ hiển thị khung hình đầu tiên"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内容未显示"
+msgstr "Một số nội dung không được hiển thị"
+
+#: ariadne-read/src/pixels.rs
+msgid "画面数据不完整"
+msgstr "Dữ liệu hình ảnh không đầy đủ"
+
+#: ariadne-read/src/pixels.rs
+msgid "没有画面数据"
+msgstr "Không có dữ liệu hình ảnh"
+
+#: ariadne-read/src/postscript.rs
+msgid "显示 PostScript 文件需要 Ghostscript，但未在程序文件夹或系统中找到 {file}"
+msgstr "Cần có Ghostscript để hiển thị tệp PostScript, nhưng không tìm thấy {file} trong thư mục chương trình hoặc trên hệ thống"
+
+#: ariadne-read/src/postscript.rs
+msgid "仅显示文件内嵌的预览图（{why}）"
+msgstr "Chỉ hiển thị ảnh xem trước được nhúng trong tệp ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法读取渲染结果（{why}）"
+msgstr "Không thể đọc kết quả kết xuất ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不包含任何图形"
+msgstr "Tệp không chứa đồ họa nào"
+
+#: ariadne-read/src/postscript.rs
+msgid "后续内容未显示：{why}"
+msgstr "Phần nội dung còn lại không được hiển thị: {why}"
+
+#: ariadne-read/src/postscript.rs
+msgid "缺少字体 {fonts}，已使用相近字体替代"
+msgstr "Thiếu phông chữ {fonts}, đã thay bằng phông chữ tương tự"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法运行 Ghostscript（{why}）"
+msgstr "Không thể chạy Ghostscript ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "渲染超过 {n} 秒仍未完成"
+msgstr "Quá trình kết xuất chưa hoàn tất sau {n} giây"
+
+#: ariadne-read/src/postscript.rs
+msgid "Ghostscript 意外终止，可能是内存不足"
+msgstr "Ghostscript dừng đột ngột, có thể do không đủ bộ nhớ"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件使用了未定义的命令 {name}"
+msgstr "Tệp sử dụng lệnh chưa được định nghĩa {name}"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序试图访问其他文件，已被阻止"
+msgstr "Chương trình trong tệp đã cố truy nhập tệp khác và bị chặn"
+
+#: ariadne-read/src/postscript.rs
+msgid "内存不足"
+msgstr "Không đủ bộ nhớ"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不完整或已损坏"
+msgstr "Tệp không đầy đủ hoặc bị hỏng"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}）"
+msgstr "Chương trình trong tệp gặp lỗi ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}，位置：{at}）"
+msgstr "Chương trình trong tệp gặp lỗi ({why}, vị trí: {at})"
+
+#: ariadne-read/src/slices.rs
+msgid "第 {volume} 卷，第 {layer} 层"
+msgstr "Khối {volume}, lát cắt {layer}"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "时刻"
+msgstr "Thời gian"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "通道"
+msgstr "Kênh"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "层"
+msgstr "Tầng"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "量"
+msgstr "Tham số"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "成员"
+msgstr "Thành viên"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "帧"
+msgstr "Khung hình"
+
+#: ariadne-read/src/solid/iges.rs
+msgid "{n} 个面的类型不受支持，未显示"
+msgstr "{n} mặt thuộc loại không được hỗ trợ nên không được hiển thị"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "{n} 个面的边界无效，未显示"
+msgstr "{n} mặt có đường biên không hợp lệ nên không được hiển thị"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "文件不包含可显示的面，仅有线、点或说明文字"
+msgstr "Tệp không chứa mặt nào có thể hiển thị, chỉ có đường, điểm hoặc văn bản"
+
+#: ariadne-read/src/web.rs
+msgid "网页排版失败（{why}）"
+msgstr "Không thể dàn trang web ({why})"
+
+#: ariadne-read/src/web.rs
+msgid "等待浏览器响应超时（{what}）"
+msgstr "Trình duyệt không phản hồi kịp thời ({what})"
+
+#: ariadne-read/src/web.rs
+msgid "无法新建页面"
+msgstr "Không thể tạo trang mới"
+
+#: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "Không thể khởi động trình duyệt"
+
+#: ariadne-read/src/web.rs
+msgid "脚本出错"
+msgstr "Lỗi tập lệnh"
+
+#: ariadne-read/src/web.rs
+msgid "页面输出"
+msgstr "kết xuất trang"
+
+#: ariadne-read/src/web.rs
+msgid "浏览器出错"
+msgstr "Lỗi trình duyệt"
+
+#: ariadne-read/src/web.rs
+msgid "没有内容"
+msgstr "Không có nội dung"
+
+#: ariadne/src/app/browse.rs
+msgid "批注"
+msgstr "Chú thích"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有目录"
+msgstr "Tệp này không có mục lục"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有可用的选项"
+msgstr "Tệp này không có tùy chọn nào"
+
+#: ariadne/src/app/browse.rs
+msgid "注意"
+msgstr "Lưu ý"
+
+#: ariadne/src/app/browse.rs
+msgid "内容不完整"
+msgstr "Nội dung không đầy đủ"
+
+#: ariadne/src/app/edit.rs
+msgid "请先打开文件"
+msgstr "Hãy mở tệp trước"
+
+#: ariadne/src/app/edit.rs
+msgid "文件不存在或已被移动"
+msgstr "Tệp không tồn tại hoặc đã bị di chuyển"
+
+#: ariadne/src/app/edit.rs
+msgid "选择编辑软件"
+msgstr "Chọn phần mềm chỉnh sửa"
+
+#: ariadne/src/app/edit.rs
+msgid "程序"
+msgstr "Chương trình"
+
+#: ariadne/src/app/edit.rs
+msgid "Ariadne 不提供编辑功能，请选择其他程序"
+msgstr "Ariadne không có chức năng chỉnh sửa. Hãy chọn chương trình khác"
+
+#: ariadne/src/app/edit.rs
+msgid "正在使用“{name}”打开…"
+msgstr "Đang mở bằng “{name}”…"
+
+#: ariadne/src/app/edit.rs
+msgid "文件较大，Ariadne 仍在读取。若需覆盖保存，请先在此处切换到其他文件"
+msgstr "Tệp có kích thước lớn và Ariadne vẫn đang đọc. Để lưu đè lên tệp, trước tiên hãy chuyển sang tệp khác tại đây"
+
+#: ariadne/src/app/edit.rs
+msgid "无法启动“{name}”：{why}"
+msgstr "Không thể khởi động “{name}”: {why}"
+
+#: ariadne/src/app/edit.rs
+msgid "文件已更改。{why}"
+msgstr "Tệp đã thay đổi. {why}"
+
+#: ariadne/src/app/edit.rs
+msgid "已显示更改后的内容"
+msgstr "Đã hiển thị nội dung mới"
+
+#: ariadne/src/app/find.rs
+msgid "第 {page} 页"
+msgstr "Trang {page}"
+
+#: ariadne/src/app/find.rs
+msgid "返回"
+msgstr "Quay lại"
+
+#: ariadne/src/app/find.rs
+msgid "按住 Ctrl 并单击以打开链接"
+msgstr "Giữ Ctrl và bấm để mở liên kết"
+
+#: ariadne/src/app/find.rs
+msgid "已在浏览器中打开"
+msgstr "Đã mở trong trình duyệt"
+
+#: ariadne/src/app/find.rs
+msgid "无法打开此链接"
+msgstr "Không thể mở liên kết này"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持打开网址和邮件地址：{to}"
+msgstr "Chỉ có thể mở địa chỉ web và địa chỉ email: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "没有可返回的位置"
+msgstr "Không có vị trí nào để quay lại"
+
+#: ariadne/src/app/find.rs
+msgid "已跳转到 {to}"
+msgstr "Đã chuyển đến {to}"
+
+#: ariadne/src/app/find.rs
+msgid "跳转到 {to}"
+msgstr "Đi đến {to}"
+
+#: ariadne/src/app/find.rs
+msgid "图表中没有可复制的单元格"
+msgstr "Biểu đồ không có ô nào để sao chép"
+
+#: ariadne/src/app/find.rs
+msgid "此 PDF 禁止复制文字"
+msgstr "PDF này không cho phép sao chép văn bản"
+
+#: ariadne/src/app/find.rs
+msgid "请先选择要复制的文字"
+msgstr "Hãy chọn văn bản cần sao chép trước"
+
+#: ariadne/src/app/find.rs
+msgid "所选内容超过 64 MB，请缩小选择范围"
+msgstr "Phần được chọn vượt quá 64 MB. Hãy chọn vùng nhỏ hơn"
+
+#: ariadne/src/app/find.rs
+msgid "所选区域没有文字"
+msgstr "Vùng được chọn không có văn bản"
+
+#: ariadne/src/app/find.rs
+msgid "剪贴板正被其他程序占用，请重试"
+msgstr "Chương trình khác đang sử dụng bảng tạm. Hãy thử lại"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {n} 个字"
+msgstr "Đã sao chép {n} ký tự"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {size}"
+msgstr "Đã sao chép {size}"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档和表格中查找"
+msgstr "Chỉ có thể tìm trong tài liệu và bảng tính"
+
+#: ariadne/src/app/find.rs
+msgid "已到达末尾，从开头继续查找"
+msgstr "Đã đến cuối, tiếp tục tìm từ đầu"
+
+#: ariadne/src/app/find.rs
+msgid "已到达开头，从末尾继续查找"
+msgstr "Đã đến đầu, tiếp tục tìm từ cuối"
+
+#: ariadne/src/app/look.rs
+msgid "肺窗"
+msgstr "Phổi"
+
+#: ariadne/src/app/look.rs
+msgid "纵隔窗"
+msgstr "Trung thất"
+
+#: ariadne/src/app/look.rs
+msgid "腹部窗"
+msgstr "Bụng"
+
+#: ariadne/src/app/look.rs
+msgid "骨窗"
+msgstr "Xương"
+
+#: ariadne/src/app/look.rs
+msgid "脑窗"
+msgstr "Não"
+
+#: ariadne/src/app/look.rs
+msgid "已经是最后一层"
+msgstr "Đây là lát cắt cuối cùng"
+
+#: ariadne/src/app/look.rs
+msgid "已经是第一层"
+msgstr "Đây là lát cắt đầu tiên"
+
+#: ariadne/src/app/look.rs
+msgid "文件默认"
+msgstr "Mặc định của tệp"
+
+#: ariadne/src/app/look.rs
+msgid "自动"
+msgstr "Tự động"
+
+#: ariadne/src/app/look.rs
+msgid "全部范围"
+msgstr "Toàn dải"
+
+#: ariadne/src/app/look.rs
+msgid "窗位 {value}"
+msgstr "Mức {value}"
+
+#: ariadne/src/app/look.rs
+msgid "窗宽 {value}"
+msgstr "Độ rộng {value}"
+
+#: ariadne/src/app/look.rs
+msgid "全部图层"
+msgstr "Tất cả các lớp"
+
+#: ariadne/src/app/look.rs
+msgid "全部声部"
+msgstr "Tất cả các bè"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 个音"
+msgstr "{n} nốt"
+
+#: ariadne/src/app/look.rs
+msgid "适应窗口"
+msgstr "Vừa với cửa sổ"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离"
+msgstr "Kéo để đo khoảng cách"
+
+#: ariadne/src/app/look.rs
+msgid "已退出测量"
+msgstr "Đã thoát chế độ đo"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 像素"
+msgstr "{n} px"
+
+#: ariadne/src/app/look.rs
+msgid "第 {n} 幅"
+msgstr "Ảnh {n}"
+
+#: ariadne/src/app/look.rs
+msgid "比例 {ratio}"
+msgstr "Tỷ lệ {ratio}"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 公里"
+msgstr "{n} km"
+
+#: ariadne/src/app/options.rs
+msgid "平直"
+msgstr "Phẳng"
+
+#: ariadne/src/app/options.rs
+msgid "低音增强"
+msgstr "Tăng âm trầm"
+
+#: ariadne/src/app/options.rs
+msgid "高音增强"
+msgstr "Tăng âm bổng"
+
+#: ariadne/src/app/options.rs
+msgid "人声"
+msgstr "Giọng hát"
+
+#: ariadne/src/app/options.rs
+msgid "古典"
+msgstr "Cổ điển"
+
+#: ariadne/src/app/options.rs
+msgid "摇滚"
+msgstr "Rock"
+
+#: ariadne/src/app/options.rs
+msgid "流行"
+msgstr "Pop"
+
+#: ariadne/src/app/options.rs
+msgid "爵士"
+msgstr "Jazz"
+
+#: ariadne/src/app/options.rs
+msgid "响度补偿"
+msgstr "Bù độ to"
+
+#: ariadne/src/app/options.rs
+msgid "语音"
+msgstr "Lời nói"
+
+#: ariadne/src/app/options.rs
+msgid "选择其他程序…"
+msgstr "Chọn chương trình khác…"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未安装）"
+msgstr "{name} (chưa cài đặt)"
+
+#: ariadne/src/app/options.rs
+msgid "跟随系统"
+msgstr "Theo hệ thống"
+
+#: ariadne/src/app/options.rs
+msgid "跟随界面语言"
+msgstr "Theo ngôn ngữ giao diện"
+
+#: ariadne/src/app/options.rs
+msgid "简体中文"
+msgstr "Tiếng Trung giản thể"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未连接）"
+msgstr "{name} (chưa kết nối)"
+
+#: ariadne/src/app/options.rs
+msgid "{keys} 已分配给“{action}”"
+msgstr "{keys} đã được gán cho “{action}”"
+
+#: ariadne/src/app/options.rs
+msgid "关联的格式"
+msgstr "Định dạng được liên kết"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种"
+msgstr "Đã bật {on}/{all} định dạng"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种。启用“注册文件关联”后生效"
+msgstr "Đã bật {on}/{all} định dạng. Có hiệu lực sau khi bật “Đăng ký liên kết tệp”"
+
+#: ariadne/src/app/options.rs
+msgid "全部启用"
+msgstr "Bật tất cả"
+
+#: ariadne/src/app/options.rs
+msgid "全部停用"
+msgstr "Tắt tất cả"
+
+#: ariadne/src/app/options.rs
+msgid "自定义"
+msgstr "Tùy chỉnh"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择（{name}）"
+msgstr "Tự động chọn ({name})"
+
+#: ariadne/src/app/options.rs
+msgid "编辑时询问"
+msgstr "Hỏi khi chỉnh sửa"
+
+#: ariadne/src/app/options.rs
+msgid "按格式分别指定"
+msgstr "Đặt riêng cho từng định dạng"
+
+#: ariadne/src/app/options.rs
+msgid "无法更新文件关联：{why}"
+msgstr "Không thể cập nhật liên kết tệp: {why}"
+
+#: ariadne/src/app/options.rs
+msgid "默认字体"
+msgstr "Phông chữ mặc định"
+
+#: ariadne/src/app/options.rs
+msgid "书中指定的字体"
+msgstr "Phông chữ do sách chỉ định"
+
+#: ariadne/src/app/options.rs
+msgid "选择文件…"
+msgstr "Chọn tệp…"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以清除"
+msgstr "Bấm lần nữa để xóa"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以恢复"
+msgstr "Bấm lần nữa để khôi phục"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择"
+msgstr "Tự động chọn"
+
+#: ariadne/src/app/options.rs
+msgid "已指定 {n} 种格式"
+msgstr "Đã chỉ định {n} định dạng"
+
+#: ariadne/src/app/options.rs
+msgid "未启用"
+msgstr "Chưa bật"
+
+#: ariadne/src/app/options.rs
+msgid "全部 {n} 种"
+msgstr "Tất cả {n}"
+
+#: ariadne/src/app/options.rs
+msgid "{on} / {all} 种"
+msgstr "{on}/{all}"
+
+#: ariadne/src/app/options.rs
+msgid "暂无记录"
+msgstr "Chưa có lịch sử"
+
+#: ariadne/src/app/options.rs
+msgid "已保存 {n} 个文件的记录"
+msgstr "Đã lưu lịch sử của {n} tệp"
+
+#: ariadne/src/app/options.rs
+msgid "设置和记录保存在此文件夹中，不包含其他数据。文件关联保存在 Windows 注册表中"
+msgstr "Cài đặt và lịch sử được lưu trong thư mục này, không có dữ liệu nào khác. Liên kết tệp được lưu trong sổ đăng ký Windows"
+
+#: ariadne/src/app/options.rs
+msgid "当前注册的是其他位置的 Ariadne：{exe}。关闭后重新启用，即可改为当前程序"
+msgstr "Hiện đang đăng ký bản Ariadne ở vị trí khác: {exe}. Hãy tắt rồi bật lại để chuyển sang chương trình này"
+
+#: ariadne/src/app/options.rs
+msgid "所选文件不存在，已改用自动选择的音色库"
+msgstr "Tệp đã chọn không tồn tại, đã chuyển sang ngân hàng âm thanh được chọn tự động"
+
+#: ariadne/src/app/options.rs
+msgid "已清除记录"
+msgstr "Đã xóa lịch sử"
+
+#: ariadne/src/app/options.rs
+msgid "请先启用“注册文件关联”"
+msgstr "Hãy bật “Đăng ký liên kết tệp” trước"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开 Windows 设置，请在“默认应用”中查找 Ariadne"
+msgstr "Không thể mở Cài đặt Windows. Hãy tìm Ariadne trong “Ứng dụng mặc định”"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开此文件夹"
+msgstr "Không thể mở thư mục này"
+
+#: ariadne/src/app/options.rs
+msgid "选择音色库"
+msgstr "Chọn ngân hàng âm thanh"
+
+#: ariadne/src/app/options.rs
+msgid "音色库"
+msgstr "Ngân hàng âm thanh"
+
+#: ariadne/src/app/options.rs
+msgid "无法读取此音色库，将继续使用原有音色库"
+msgstr "Không thể đọc ngân hàng âm thanh này. Ngân hàng âm thanh trước đó vẫn được sử dụng"
+
+#: ariadne/src/app/options.rs
+msgctxt "设置"
+msgid "编辑"
+msgstr "Chỉnh sửa"
+
+#: ariadne/src/app/options.rs
+msgid "文件关联"
+msgstr "Liên kết tệp"
+
+#: ariadne/src/app/options.rs
+msgid "默认快捷键已分配给“{action}”，请先更改该项"
+msgstr "Phím tắt mặc định đã được gán cho “{action}”. Hãy thay đổi mục đó trước"
+
+#: ariadne/src/app/options.rs
+msgid "已恢复默认设置"
+msgstr "Đã khôi phục cài đặt mặc định"
+
+#: ariadne/src/app/options.rs
+msgid "已注册。请在 Windows 设置中将 Ariadne 设为默认应用"
+msgstr "Đã đăng ký. Hãy đặt Ariadne làm ứng dụng mặc định trong Cài đặt Windows"
+
+#: ariadne/src/app/options.rs
+msgid "已移除文件关联"
+msgstr "Đã gỡ bỏ liên kết tệp"
+
+#: ariadne/src/app/options.rs
+msgid "无法注册文件关联"
+msgstr "Không thể đăng ký liên kết tệp"
+
+#: ariadne/src/app/options.rs
+msgid "未能完全移除文件关联"
+msgstr "Không thể gỡ bỏ hoàn toàn liên kết tệp"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一首"
+msgstr "Đây là bản nhạc cuối cùng"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一首"
+msgstr "Đây là bản nhạc đầu tiên"
+
+#: ariadne/src/app/play.rs
+msgid "顺序播放"
+msgstr "Phát theo thứ tự"
+
+#: ariadne/src/app/play.rs
+msgid "列表循环"
+msgstr "Lặp lại tất cả"
+
+#: ariadne/src/app/play.rs
+msgid "单曲循环"
+msgstr "Lặp lại một bài"
+
+#: ariadne/src/app/play.rs
+msgid "随机播放"
+msgstr "Phát ngẫu nhiên"
+
+#: ariadne/src/app/play.rs
+msgid "不支持此文件的音频"
+msgstr "Không hỗ trợ âm thanh của tệp này"
+
+#: ariadne/src/app/play.rs
+msgid "从 {time} 继续播放"
+msgstr "Tiếp tục phát từ {time}"
+
+#: ariadne/src/app/play.rs
+msgid "从头播放"
+msgstr "Phát từ đầu"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：不支持 {codec} 音频"
+msgstr "Không thể phát: không hỗ trợ âm thanh {codec}"
+
+#: ariadne/src/app/play.rs
+msgid "没有可用的音频输出设备"
+msgstr "Không có thiết bị đầu ra âm thanh nào"
+
+#: ariadne/src/app/play.rs
+msgid "音频解码中断"
+msgstr "Quá trình giải mã âm thanh bị gián đoạn"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 章"
+msgstr "Chương {n}"
+
+#: ariadne/src/app/play.rs
+msgid "快进 {n} 秒"
+msgstr "Tua tới {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "快退 {n} 秒"
+msgstr "Tua lùi {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一帧"
+msgstr "Đây là khung hình cuối cùng"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一帧"
+msgstr "Đây là khung hình đầu tiên"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧，共 {all} 帧"
+msgstr "Khung hình {n}/{all}"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧"
+msgstr "Khung hình {n}"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：起点 {from}，再按 B 设置终点"
+msgstr "Lặp A-B: bắt đầu tại {from}. Nhấn B lần nữa để đặt điểm kết thúc"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：{from} 至 {to}"
+msgstr "Lặp A-B: {from} đến {to}"
+
+#: ariadne/src/app/play.rs
+msgid "已取消 A-B 循环"
+msgstr "Đã tắt lặp A-B"
+
+#: ariadne/src/app/play.rs
+msgid "当前没有显示字幕"
+msgstr "Hiện không có phụ đề nào được hiển thị"
+
+#: ariadne/src/app/play.rs
+msgid "字幕时间已还原"
+msgstr "Đã đặt lại thời gian phụ đề"
+
+#: ariadne/src/app/play.rs
+msgid "字幕延后 {n} 秒"
+msgstr "Phụ đề muộn hơn {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "字幕提前 {n} 秒"
+msgstr "Phụ đề sớm hơn {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "播放速度：{speed}×"
+msgstr "Tốc độ phát: {speed}×"
+
+#: ariadne/src/app/play.rs
+msgid "正常"
+msgstr "Bình thường"
+
+#: ariadne/src/app/play.rs
+msgid "此视频没有字幕"
+msgstr "Video này không có phụ đề"
+
+#: ariadne/src/app/play.rs
+msgid "字幕：{name}"
+msgstr "Phụ đề: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "字幕已关闭"
+msgstr "Đã tắt phụ đề"
+
+#: ariadne/src/app/play.rs
+msgid "音轨：{name}"
+msgstr "Rãnh âm thanh: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "没有其他音轨"
+msgstr "Không có rãnh âm thanh nào khác"
+
+#: ariadne/src/app/play.rs
+msgid "不支持 {codec} 音频，已切换到：{name}"
+msgstr "Không hỗ trợ âm thanh {codec}, đã chuyển sang: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "仅播放画面：不支持 {codec} 音频"
+msgstr "Chỉ phát hình ảnh: không hỗ trợ âm thanh {codec}"
+
+#: ariadne/src/app/play.rs
+msgid "无法读取此歌词文件"
+msgstr "Không thể đọc tệp lời bài hát này"
+
+#: ariadne/src/app/play.rs
+msgid "已载入歌词"
+msgstr "Đã tải lời bài hát"
+
+#: ariadne/src/app/play.rs
+msgid "静音"
+msgstr "Tắt tiếng"
+
+#: ariadne/src/app/play.rs
+msgid "音量 {n}%"
+msgstr "Âm lượng {n}%"
+
+#: ariadne/src/app/play.rs
+msgid "未调整"
+msgstr "Chưa điều chỉnh"
+
+#: ariadne/src/app/play.rs
+msgid "延后 {n} 秒"
+msgstr "Muộn hơn {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "提前 {n} 秒"
+msgstr "Sớm hơn {n} giây"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：未能解码任何画面，文件可能已损坏"
+msgstr "Không thể phát: không giải mã được hình ảnh nào. Tệp có thể bị hỏng"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：读取文件时出错"
+msgstr "Đã dừng phát: xảy ra lỗi khi đọc tệp"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：后续画面已损坏"
+msgstr "Đã dừng phát: phần video còn lại bị hỏng"
+
+#: ariadne/src/app/read.rs
+msgid "从上次位置继续：{at}"
+msgstr "Tiếp tục từ vị trí trước: {at}"
+
+#: ariadne/src/app/read.rs
+msgid "返回开头"
+msgstr "Quay về đầu"
+
+#: ariadne/src/app/read.rs
+msgid "此批注没有位置信息"
+msgstr "Chú thích này không có thông tin vị trí"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 页"
+msgstr "Tổng cộng {n} trang"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一页"
+msgstr "Đây là trang cuối cùng"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一页"
+msgstr "Đây là trang đầu tiên"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一张"
+msgstr "Đây là mục cuối cùng"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一张"
+msgstr "Đây là mục đầu tiên"
+
+#: ariadne/src/app/read.rs
+msgid "已到达末尾"
+msgstr "Đã đến cuối"
+
+#: ariadne/src/app/read.rs
+msgid "已到达开头"
+msgstr "Đã đến đầu"
+
+#: ariadne/src/app/read.rs
+msgid "窗口宽度不足，无法显示双页"
+msgstr "Cửa sổ quá hẹp để hiển thị hai trang"
+
+#: ariadne/src/app/read.rs
+msgid "字号 {n}%"
+msgstr "Cỡ chữ {n}%"
+
+#: ariadne/src/app/read.rs
+msgid "字号 100%"
+msgstr "Cỡ chữ 100%"
+
+#: ariadne/src/app/read.rs
+msgid "适合整页"
+msgstr "Vừa cả trang"
+
+#: ariadne/src/app/read.rs
+msgid "适合宽度"
+msgstr "Vừa chiều rộng"
+
+#: ariadne/src/app.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "Hãy mở video trước, sau đó kéo tệp phụ đề vào"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "Thư mục này không có tệp nào được hỗ trợ"
+
+#: ariadne/src/app.rs
+msgid "无法读取此播放列表"
+msgstr "Không thể đọc danh sách phát này"
+
+#: ariadne/src/app.rs
+msgid "播放列表为空"
+msgstr "Danh sách phát trống"
+
+#: ariadne/src/app.rs
+msgid "播放列表中的文件均不存在"
+msgstr "Tất cả các tệp trong danh sách phát đều không tồn tại"
+
+#: ariadne/src/app.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "Danh sách phát chỉ chứa địa chỉ mạng. Ariadne chỉ hỗ trợ tệp cục bộ"
+
+#: ariadne/src/app.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n} tệp không tồn tại"
+
+#: ariadne/src/app.rs
+msgid "{n} 个网络地址"
+msgstr "{n} địa chỉ mạng"
+
+#: ariadne/src/app.rs
+msgid "已跳过 {what}"
+msgstr "Đã bỏ qua {what}"
+
+#: ariadne/src/app.rs
+msgid "播放列表中只有一个文件"
+msgstr "Danh sách phát chỉ có một tệp"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他同类文件"
+msgstr "Thư mục này không có tệp nào khác cùng loại"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他文件"
+msgstr "Thư mục này không có tệp nào khác"
+
+#: ariadne/src/app.rs
+msgid "已经是最后一个文件"
+msgstr "Đây là tệp cuối cùng"
+
+#: ariadne/src/app.rs
+msgid "已经是第一个文件"
+msgstr "Đây là tệp đầu tiên"
+
+#: ariadne/src/app.rs
+msgid "正在打开…"
+msgstr "Đang mở…"
+
+#: ariadne/src/app.rs
+msgid "打开文件"
+msgstr "Mở tệp"
+
+#: ariadne/src/app.rs
+msgid "选择字幕文件"
+msgstr "Chọn tệp phụ đề"
+
+#: ariadne/src/app.rs
+msgid "字幕"
+msgstr "Phụ đề"
+
+#: ariadne/src/cells.rs
+msgid "文本框"
+msgstr "Hộp văn bản"
+
+#: ariadne/src/cells.rs
+msgid "第 {row} 行"
+msgstr "Hàng {row}"
+
+#: ariadne/src/cells.rs
+msgid "计数 {value}"
+msgstr "Đếm: {value}"
+
+#: ariadne/src/cells.rs
+msgid "平均 {value}"
+msgstr "Trung bình: {value}"
+
+#: ariadne/src/cells.rs
+msgid "最小 {value}"
+msgstr "Tối thiểu: {value}"
+
+#: ariadne/src/cells.rs
+msgid "最大 {value}"
+msgstr "Tối đa: {value}"
+
+#: ariadne/src/cells.rs
+msgid "求和 {value}"
+msgstr "Tổng: {value}"
+
+#: ariadne/src/cells.rs
+msgid "正在计算…"
+msgstr "Đang tính…"
+
+#: ariadne/src/cells.rs
+msgid "“{sheet}”的 {cell}"
+msgstr "{cell} trong “{sheet}”"
+
+#: ariadne/src/editors.rs
+msgid "视频和音频"
+msgstr "Video và âm thanh"
+
+#: ariadne/src/editors.rs
+msgid "模块音乐"
+msgstr "Nhạc tracker"
+
+#: ariadne/src/editors.rs
+msgid "图片"
+msgstr "Ảnh"
+
+#: ariadne/src/editors.rs
+msgid "相机 RAW"
+msgstr "Ảnh RAW"
+
+#: ariadne/src/editors.rs
+msgid "设计文件"
+msgstr "Tệp thiết kế"
+
+#: ariadne/src/editors.rs
+msgid "矢量图"
+msgstr "Đồ họa vectơ"
+
+#: ariadne/src/editors.rs
+msgid "文档和电子书"
+msgstr "Tài liệu và sách điện tử"
+
+#: ariadne/src/editors.rs
+msgid "文字文档"
+msgstr "Tài liệu văn bản"
+
+#: ariadne/src/editors.rs
+msgid "表格"
+msgstr "Bảng"
+
+#: ariadne/src/editors.rs
+msgid "电子书"
+msgstr "Sách điện tử"
+
+#: ariadne/src/editors.rs
+msgid "其他文档"
+msgstr "Tài liệu khác"
+
+#: ariadne/src/editors.rs
+msgid "文本和数据"
+msgstr "Văn bản và dữ liệu"
+
+#: ariadne/src/editors.rs
+msgid "文本和代码"
+msgstr "Văn bản và mã"
+
+#: ariadne/src/editors.rs
+msgid "CSV 数据"
+msgstr "Dữ liệu CSV"
+
+#: ariadne/src/editors.rs
+msgid "网页"
+msgstr "Trang web"
+
+#: ariadne/src/editors.rs
+msgid "数据库和数据表"
+msgstr "Cơ sở dữ liệu và bảng dữ liệu"
+
+#: ariadne/src/editors.rs
+msgid "专业文件"
+msgstr "Tệp chuyên ngành"
+
+#: ariadne/src/editors.rs
+msgid "点云"
+msgstr "Đám mây điểm"
+
+#: ariadne/src/editors.rs
+msgid "分子和晶体"
+msgstr "Phân tử và tinh thể"
+
+#: ariadne/src/editors.rs
+msgid "图纸和图表"
+msgstr "Bản vẽ và sơ đồ"
+
+#: ariadne/src/editors.rs
+msgid "地图和轨迹"
+msgstr "Bản đồ và lộ trình"
+
+#: ariadne/src/editors.rs
+msgctxt "文件类型"
+msgid "字体"
+msgstr "Phông chữ"
+
+#: ariadne/src/editors.rs
+msgid "医学、天文和显微镜数据"
+msgstr "Dữ liệu y tế, thiên văn và hiển vi"
+
+#: ariadne/src/editors.rs
+msgid "程序已不存在"
+msgstr "Chương trình không còn tồn tại"
+
+#: ariadne/src/files.rs
+msgid "常用格式"
+msgstr "Định dạng thông dụng"
+
+#: ariadne/src/files.rs
+msgid "其他格式"
+msgstr "Định dạng khác"
+
+#: ariadne/src/files.rs
+msgid "MIDI 音乐"
+msgstr "Nhạc MIDI"
+
+#: ariadne/src/files.rs
+msgid "其他无损和录音格式"
+msgstr "Định dạng không mất dữ liệu và ghi âm khác"
+
+#: ariadne/src/files.rs
+msgid "影碟格式"
+msgstr "Định dạng đĩa phim"
+
+#: ariadne/src/files.rs
+msgid "绘图和设计软件"
+msgstr "Phần mềm vẽ và thiết kế"
+
+#: ariadne/src/files.rs
+msgid "固定版式文档"
+msgstr "Tài liệu bố cục cố định"
+
+#: ariadne/src/files.rs
+msgid "绘图和公式"
+msgstr "Sơ đồ và công thức"
+
+#: ariadne/src/files.rs
+msgid "分子结构"
+msgstr "Cấu trúc phân tử"
+
+#: ariadne/src/files.rs
+msgid "医学、天文和显微镜"
+msgstr "Y tế, thiên văn và hiển vi"
+
+#: ariadne/src/files.rs
+msgid "科学数据"
+msgstr "Dữ liệu khoa học"
+
+#: ariadne/src/files.rs
+msgid "文本"
+msgstr "Văn bản"
+
+#: ariadne/src/files.rs
+msgid "播放列表"
+msgstr "Danh sách phát"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡"
+msgstr "Không có card đồ họa nào khả dụng"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡：{why}"
+msgstr "Không có card đồ họa nào khả dụng: {why}"
+
+#: ariadne/src/gpu.rs
+msgid "仅有软件模拟的显卡"
+msgstr "Chỉ có card đồ họa mô phỏng bằng phần mềm"
+
+#: ariadne/src/gpu.rs
+msgid "无法初始化显卡：{why}"
+msgstr "Không thể khởi tạo card đồ họa: {why}"
+
+#: ariadne/src/keys.rs
+msgid "通用"
+msgstr "Chung"
+
+#: ariadne/src/keys.rs
+msgid "下一个文件"
+msgstr "Tệp tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一个文件"
+msgstr "Tệp trước"
+
+#: ariadne/src/keys.rs
+msgid "使用编辑软件打开"
+msgstr "Mở bằng phần mềm chỉnh sửa"
+
+#: ariadne/src/keys.rs
+msgid "全屏"
+msgstr "Toàn màn hình"
+
+#: ariadne/src/keys.rs
+msgid "放映"
+msgstr "Trình chiếu"
+
+#: ariadne/src/keys.rs
+msgid "放大"
+msgstr "Phóng to"
+
+#: ariadne/src/keys.rs
+msgid "缩小"
+msgstr "Thu nhỏ"
+
+#: ariadne/src/keys.rs
+msgid "适应窗口、适合整页"
+msgstr "Vừa với cửa sổ, vừa cả trang"
+
+#: ariadne/src/keys.rs
+msgid "原始大小、适合宽度"
+msgstr "Kích thước thực, vừa chiều rộng"
+
+#: ariadne/src/keys.rs
+msgid "信息"
+msgstr "Thông tin"
+
+#: ariadne/src/keys.rs
+msgid "缩略图、目录、胶片条"
+msgstr "Hình thu nhỏ, mục lục, dải phim"
+
+#: ariadne/src/keys.rs
+msgid "图层、声部等面板"
+msgstr "Bảng lớp, bè và các mục khác"
+
+#: ariadne/src/keys.rs
+msgid "设置"
+msgstr "Cài đặt"
+
+#: ariadne/src/keys.rs
+msgid "视频和音乐"
+msgstr "Video và nhạc"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停"
+msgstr "Phát/tạm dừng"
+
+#: ariadne/src/keys.rs
+msgid "快进"
+msgstr "Tua tới"
+
+#: ariadne/src/keys.rs
+msgid "快退"
+msgstr "Tua lùi"
+
+#: ariadne/src/keys.rs
+msgid "增大音量"
+msgstr "Tăng âm lượng"
+
+#: ariadne/src/keys.rs
+msgid "减小音量"
+msgstr "Giảm âm lượng"
+
+#: ariadne/src/keys.rs
+msgid "加快播放"
+msgstr "Phát nhanh hơn"
+
+#: ariadne/src/keys.rs
+msgid "减慢播放"
+msgstr "Phát chậm hơn"
+
+#: ariadne/src/keys.rs
+msgid "A-B 循环"
+msgstr "Lặp A-B"
+
+#: ariadne/src/keys.rs
+msgid "下一帧"
+msgstr "Khung hình tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一帧"
+msgstr "Khung hình trước"
+
+#: ariadne/src/keys.rs
+msgid "字幕延后"
+msgstr "Hiện phụ đề muộn hơn"
+
+#: ariadne/src/keys.rs
+msgid "字幕提前"
+msgstr "Hiện phụ đề sớm hơn"
+
+#: ariadne/src/keys.rs
+msgid "切换音轨"
+msgstr "Chuyển rãnh âm thanh"
+
+#: ariadne/src/keys.rs
+msgid "图片、图纸和模型"
+msgstr "Ảnh, bản vẽ và mô hình"
+
+#: ariadne/src/keys.rs
+msgid "下一张、下一层"
+msgstr "Ảnh hoặc lát cắt tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一张、上一层"
+msgstr "Ảnh hoặc lát cắt trước"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停动画"
+msgstr "Phát/tạm dừng ảnh động"
+
+#: ariadne/src/keys.rs
+msgid "旋转 90 度"
+msgstr "Xoay 90 độ"
+
+#: ariadne/src/keys.rs
+msgid "测量"
+msgstr "Đo"
+
+#: ariadne/src/keys.rs
+msgid "文档、电子书和表格"
+msgstr "Tài liệu, sách điện tử và bảng tính"
+
+#: ariadne/src/keys.rs
+msgid "下一页"
+msgstr "Trang tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一页"
+msgstr "Trang trước"
+
+#: ariadne/src/keys.rs
+msgid "向下滚动一屏"
+msgstr "Cuộn xuống một màn hình"
+
+#: ariadne/src/keys.rs
+msgid "向上滚动一屏"
+msgstr "Cuộn lên một màn hình"
+
+#: ariadne/src/keys.rs
+msgid "查找"
+msgstr "Tìm"
+
+#: ariadne/src/keys.rs
+msgid "下一个匹配项"
+msgstr "Kết quả khớp tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一个匹配项"
+msgstr "Kết quả khớp trước"
+
+#: ariadne/src/keys.rs
+msgid "返回跳转前的位置"
+msgstr "Quay lại vị trí trước đó"
+
+#: ariadne/src/keys.rs
+msgid "下一张工作表"
+msgstr "Trang tính tiếp theo"
+
+#: ariadne/src/keys.rs
+msgid "上一张工作表"
+msgstr "Trang tính trước"
+
+#: ariadne/src/keys.rs
+msgid "退出"
+msgstr "Thoát"
+
+#: ariadne/src/keys.rs
+msgid "其他操作"
+msgstr "thao tác khác"
+
+#: ariadne/src/keys.rs
+msgctxt "按键"
+msgid "空格"
+msgstr "Dấu cách"
+
+#: ariadne/src/loader.rs
+msgid "解码时出错，文件可能已损坏"
+msgstr "Xảy ra lỗi khi giải mã. Tệp có thể bị hỏng"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张图"
+msgstr "{n} tờ"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张幻灯片"
+msgstr "{n} trang chiếu"
+
+#: ariadne/src/loader.rs
+msgid "{n} 层"
+msgstr "{n} lát cắt"
+
+#: ariadne/src/loader.rs
+msgid "{n} 页"
+msgstr "{n} trang"
+
+#: ariadne/src/loader.rs
+msgid "{n} 幅"
+msgstr "{n} ảnh"
+
+#: ariadne/src/loader.rs
+msgid "{n} 条批注"
+msgstr "{n} chú thích"
+
+#: ariadne/src/loader.rs
+msgid "{n} 处修订"
+msgstr "{n} thay đổi"
+
+#: ariadne/src/notes.rs
+msgid "“{quote}”"
+msgstr "“{quote}”"
+
+#: ariadne/src/notes.rs
+msgid "高亮"
+msgstr "Tô sáng"
+
+#: ariadne/src/notes.rs
+msgid "建议插入"
+msgstr "Đề xuất chèn"
+
+#: ariadne/src/notes.rs
+msgid "建议替换"
+msgstr "Đề xuất thay thế"
+
+#: ariadne/src/notes.rs
+msgid "绘图"
+msgstr "Hình vẽ"
+
+#: ariadne/src/notes.rs
+msgid "图章"
+msgstr "Con dấu"
+
+#: ariadne/src/notes.rs
+msgid "附件"
+msgstr "Tệp đính kèm"
+
+#: ariadne/src/notes.rs
+msgid "插入"
+msgstr "Chèn"
+
+#: ariadne/src/notes.rs
+msgid "删除"
+msgstr "Xóa"
+
+#: ariadne/src/notes.rs
+msgid "移入"
+msgstr "Đã chuyển đến đây"
+
+#: ariadne/src/notes.rs
+msgid "移出"
+msgstr "Đã chuyển đi"
+
+#: ariadne/src/notes.rs
+msgid "已接受"
+msgstr "Đã chấp nhận"
+
+#: ariadne/src/notes.rs
+msgid "已拒绝"
+msgstr "Đã từ chối"
+
+#: ariadne/src/notes.rs
+msgid "已完成"
+msgstr "Đã giải quyết"
+
+#: ariadne/src/opens.rs
+msgid "{ext} {kind}"
+msgstr "{kind} {ext}"
+
+#: ariadne/src/opens.rs
+msgid "多媒体播放器和查看器"
+msgstr "Trình phát và xem đa phương tiện"
+
+#: ariadne/src/reader.rs
+msgid "无法显示第 {page} 页：{why}"
+msgstr "Không thể hiển thị trang {page}: {why}"
+
+#: ariadne/src/roll.rs
+msgid "大钢琴"
+msgstr "Đại dương cầm"
+
+#: ariadne/src/roll.rs
+msgid "亮音钢琴"
+msgstr "Piano cơ âm sáng"
+
+#: ariadne/src/roll.rs
+msgid "电子大钢琴"
+msgstr "Đại dương cầm điện"
+
+#: ariadne/src/roll.rs
+msgid "酒吧钢琴"
+msgstr "Piano honky-tonk"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 1"
+msgstr "Piano điện 1"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 2"
+msgstr "Piano điện 2"
+
+#: ariadne/src/roll.rs
+msgid "羽管键琴"
+msgstr "Harpsichord"
+
+#: ariadne/src/roll.rs
+msgid "击弦古钢琴"
+msgstr "Clavinet"
+
+#: ariadne/src/roll.rs
+msgid "钢片琴"
+msgstr "Celesta"
+
+#: ariadne/src/roll.rs
+msgid "钟琴"
+msgstr "Glockenspiel"
+
+#: ariadne/src/roll.rs
+msgid "八音盒"
+msgstr "Hộp nhạc"
+
+#: ariadne/src/roll.rs
+msgid "颤音琴"
+msgstr "Vibraphone"
+
+#: ariadne/src/roll.rs
+msgid "马林巴"
+msgstr "Marimba"
+
+#: ariadne/src/roll.rs
+msgid "木琴"
+msgstr "Xylophone"
+
+#: ariadne/src/roll.rs
+msgid "管钟"
+msgstr "Chuông ống"
+
+#: ariadne/src/roll.rs
+msgid "扬琴"
+msgstr "Dulcimer"
+
+#: ariadne/src/roll.rs
+msgid "拉杆风琴"
+msgstr "Organ drawbar"
+
+#: ariadne/src/roll.rs
+msgid "打击风琴"
+msgstr "Organ gõ"
+
+#: ariadne/src/roll.rs
+msgid "摇滚风琴"
+msgstr "Organ rock"
+
+#: ariadne/src/roll.rs
+msgid "管风琴"
+msgstr "Organ nhà thờ"
+
+#: ariadne/src/roll.rs
+msgid "簧风琴"
+msgstr "Organ lưỡi gà"
+
+#: ariadne/src/roll.rs
+msgid "手风琴"
+msgstr "Accordion"
+
+#: ariadne/src/roll.rs
+msgid "口琴"
+msgstr "Harmonica"
+
+#: ariadne/src/roll.rs
+msgid "探戈手风琴"
+msgstr "Accordion tango"
+
+#: ariadne/src/roll.rs
+msgid "尼龙弦吉他"
+msgstr "Guitar thùng (dây nylon)"
+
+#: ariadne/src/roll.rs
+msgid "钢弦吉他"
+msgstr "Guitar thùng (dây thép)"
+
+#: ariadne/src/roll.rs
+msgid "爵士电吉他"
+msgstr "Guitar điện (jazz)"
+
+#: ariadne/src/roll.rs
+msgid "清音电吉他"
+msgstr "Guitar điện (tiếng sạch)"
+
+#: ariadne/src/roll.rs
+msgid "闷音电吉他"
+msgstr "Guitar điện (chặn dây)"
+
+#: ariadne/src/roll.rs
+msgid "过载吉他"
+msgstr "Guitar overdrive"
+
+#: ariadne/src/roll.rs
+msgid "失真吉他"
+msgstr "Guitar distortion"
+
+#: ariadne/src/roll.rs
+msgid "吉他泛音"
+msgstr "Bồi âm guitar"
+
+#: ariadne/src/roll.rs
+msgid "原声贝斯"
+msgstr "Bass thùng"
+
+#: ariadne/src/roll.rs
+msgid "指弹电贝斯"
+msgstr "Bass điện (gảy ngón)"
+
+#: ariadne/src/roll.rs
+msgid "拨片电贝斯"
+msgstr "Bass điện (gảy phím)"
+
+#: ariadne/src/roll.rs
+msgid "无品贝斯"
+msgstr "Bass không phím"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 1"
+msgstr "Bass slap 1"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 2"
+msgstr "Bass slap 2"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 1"
+msgstr "Bass tổng hợp 1"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 2"
+msgstr "Bass tổng hợp 2"
+
+#: ariadne/src/roll.rs
+msgid "小提琴"
+msgstr "Violin"
+
+#: ariadne/src/roll.rs
+msgid "中提琴"
+msgstr "Viola"
+
+#: ariadne/src/roll.rs
+msgid "大提琴"
+msgstr "Cello"
+
+#: ariadne/src/roll.rs
+msgid "低音提琴"
+msgstr "Contrabass"
+
+#: ariadne/src/roll.rs
+msgid "弦乐震音"
+msgstr "Đàn dây tremolo"
+
+#: ariadne/src/roll.rs
+msgid "弦乐拨奏"
+msgstr "Đàn dây pizzicato"
+
+#: ariadne/src/roll.rs
+msgid "竖琴"
+msgstr "Đàn hạc"
+
+#: ariadne/src/roll.rs
+msgid "定音鼓"
+msgstr "Timpani"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 1"
+msgstr "Dàn dây 1"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 2"
+msgstr "Dàn dây 2"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 1"
+msgstr "Dàn dây tổng hợp 1"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 2"
+msgstr "Dàn dây tổng hợp 2"
+
+#: ariadne/src/roll.rs
+msgid "人声“啊”"
+msgstr "Hợp xướng “a”"
+
+#: ariadne/src/roll.rs
+msgid "人声“嘟”"
+msgstr "Giọng “u”"
+
+#: ariadne/src/roll.rs
+msgid "合成人声"
+msgstr "Giọng tổng hợp"
+
+#: ariadne/src/roll.rs
+msgid "乐队齐奏"
+msgstr "Dàn nhạc đồng tấu"
+
+#: ariadne/src/roll.rs
+msgid "小号"
+msgstr "Trumpet"
+
+#: ariadne/src/roll.rs
+msgid "长号"
+msgstr "Trombone"
+
+#: ariadne/src/roll.rs
+msgid "大号"
+msgstr "Tuba"
+
+#: ariadne/src/roll.rs
+msgid "弱音小号"
+msgstr "Trumpet hãm tiếng"
+
+#: ariadne/src/roll.rs
+msgid "圆号"
+msgstr "Kèn cor"
+
+#: ariadne/src/roll.rs
+msgid "铜管组"
+msgstr "Bộ kèn đồng"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 1"
+msgstr "Kèn đồng tổng hợp 1"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 2"
+msgstr "Kèn đồng tổng hợp 2"
+
+#: ariadne/src/roll.rs
+msgid "高音萨克斯"
+msgstr "Saxophone soprano"
+
+#: ariadne/src/roll.rs
+msgid "中音萨克斯"
+msgstr "Saxophone alto"
+
+#: ariadne/src/roll.rs
+msgid "次中音萨克斯"
+msgstr "Saxophone tenor"
+
+#: ariadne/src/roll.rs
+msgid "上低音萨克斯"
+msgstr "Saxophone baritone"
+
+#: ariadne/src/roll.rs
+msgid "双簧管"
+msgstr "Oboe"
+
+#: ariadne/src/roll.rs
+msgid "英国管"
+msgstr "Kèn cor Anh"
+
+#: ariadne/src/roll.rs
+msgid "大管"
+msgstr "Bassoon"
+
+#: ariadne/src/roll.rs
+msgid "单簧管"
+msgstr "Clarinet"
+
+#: ariadne/src/roll.rs
+msgid "短笛"
+msgstr "Piccolo"
+
+#: ariadne/src/roll.rs
+msgid "长笛"
+msgstr "Flute"
+
+#: ariadne/src/roll.rs
+msgid "竖笛"
+msgstr "Sáo recorder"
+
+#: ariadne/src/roll.rs
+msgid "排箫"
+msgstr "Sáo pan"
+
+#: ariadne/src/roll.rs
+msgid "吹瓶"
+msgstr "Thổi chai"
+
+#: ariadne/src/roll.rs
+msgid "尺八"
+msgstr "Shakuhachi"
+
+#: ariadne/src/roll.rs
+msgid "口哨"
+msgstr "Huýt sáo"
+
+#: ariadne/src/roll.rs
+msgid "陶笛"
+msgstr "Ocarina"
+
+#: ariadne/src/roll.rs
+msgid "方波主音"
+msgstr "Lead sóng vuông"
+
+#: ariadne/src/roll.rs
+msgid "锯齿波主音"
+msgstr "Lead sóng răng cưa"
+
+#: ariadne/src/roll.rs
+msgid "汽笛主音"
+msgstr "Lead calliope"
+
+#: ariadne/src/roll.rs
+msgid "吹管主音"
+msgstr "Lead chiff"
+
+#: ariadne/src/roll.rs
+msgid "电吉他主音"
+msgstr "Lead charang"
+
+#: ariadne/src/roll.rs
+msgid "人声主音"
+msgstr "Lead giọng người"
+
+#: ariadne/src/roll.rs
+msgid "五度主音"
+msgstr "Lead quãng năm"
+
+#: ariadne/src/roll.rs
+msgid "贝斯加主音"
+msgstr "Bass và lead"
+
+#: ariadne/src/roll.rs
+msgid "新世纪铺底"
+msgstr "Pad new age"
+
+#: ariadne/src/roll.rs
+msgid "温暖铺底"
+msgstr "Pad ấm"
+
+#: ariadne/src/roll.rs
+msgid "复音铺底"
+msgstr "Pad polysynth"
+
+#: ariadne/src/roll.rs
+msgid "合唱铺底"
+msgstr "Pad hợp xướng"
+
+#: ariadne/src/roll.rs
+msgid "弓弦铺底"
+msgstr "Pad kéo vĩ"
+
+#: ariadne/src/roll.rs
+msgid "金属铺底"
+msgstr "Pad kim loại"
+
+#: ariadne/src/roll.rs
+msgid "光环铺底"
+msgstr "Pad hào quang"
+
+#: ariadne/src/roll.rs
+msgid "扫频铺底"
+msgstr "Pad quét"
+
+#: ariadne/src/roll.rs
+msgid "雨滴"
+msgstr "Mưa"
+
+#: ariadne/src/roll.rs
+msgid "电影声轨"
+msgstr "Nhạc phim"
+
+#: ariadne/src/roll.rs
+msgid "水晶"
+msgstr "Pha lê"
+
+#: ariadne/src/roll.rs
+msgid "大气"
+msgstr "Khí quyển"
+
+#: ariadne/src/roll.rs
+msgid "明亮"
+msgstr "Tươi sáng"
+
+#: ariadne/src/roll.rs
+msgid "精灵"
+msgstr "Yêu tinh"
+
+#: ariadne/src/roll.rs
+msgid "回声"
+msgstr "Tiếng vọng"
+
+#: ariadne/src/roll.rs
+msgid "科幻"
+msgstr "Khoa học viễn tưởng"
+
+#: ariadne/src/roll.rs
+msgid "西塔琴"
+msgstr "Sitar"
+
+#: ariadne/src/roll.rs
+msgid "班卓琴"
+msgstr "Banjo"
+
+#: ariadne/src/roll.rs
+msgid "三味线"
+msgstr "Shamisen"
+
+#: ariadne/src/roll.rs
+msgid "日本筝"
+msgstr "Koto"
+
+#: ariadne/src/roll.rs
+msgid "卡林巴"
+msgstr "Kalimba"
+
+#: ariadne/src/roll.rs
+msgid "风笛"
+msgstr "Kèn túi"
+
+#: ariadne/src/roll.rs
+msgid "民间提琴"
+msgstr "Fiddle"
+
+#: ariadne/src/roll.rs
+msgid "唢呐"
+msgstr "Shehnai"
+
+#: ariadne/src/roll.rs
+msgid "碎铃"
+msgstr "Chuông leng keng"
+
+#: ariadne/src/roll.rs
+msgid "阿哥哥铃"
+msgstr "Agogo"
+
+#: ariadne/src/roll.rs
+msgid "钢鼓"
+msgstr "Trống thép"
+
+#: ariadne/src/roll.rs
+msgid "木鱼"
+msgstr "Mõ gỗ"
+
+#: ariadne/src/roll.rs
+msgid "太鼓"
+msgstr "Trống taiko"
+
+#: ariadne/src/roll.rs
+msgid "旋律筒鼓"
+msgstr "Trống tom giai điệu"
+
+#: ariadne/src/roll.rs
+msgid "合成鼓"
+msgstr "Trống tổng hợp"
+
+#: ariadne/src/roll.rs
+msgid "反镲"
+msgstr "Cymbal đảo ngược"
+
+#: ariadne/src/roll.rs
+msgid "吉他换把声"
+msgstr "Tiếng miết phím guitar"
+
+#: ariadne/src/roll.rs
+msgid "呼吸声"
+msgstr "Tiếng thở"
+
+#: ariadne/src/roll.rs
+msgid "海浪"
+msgstr "Sóng biển"
+
+#: ariadne/src/roll.rs
+msgid "鸟鸣"
+msgstr "Chim hót"
+
+#: ariadne/src/roll.rs
+msgid "电话铃"
+msgstr "Chuông điện thoại"
+
+#: ariadne/src/roll.rs
+msgid "直升机"
+msgstr "Trực thăng"
+
+#: ariadne/src/roll.rs
+msgid "掌声"
+msgstr "Vỗ tay"
+
+#: ariadne/src/roll.rs
+msgid "枪声"
+msgstr "Tiếng súng"
+
+#: ariadne/src/roll.rs
+msgid "鼓"
+msgstr "Trống"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "等轴测"
+msgstr "Trục đo đều"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "正面"
+msgstr "Mặt trước"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "侧面"
+msgstr "Mặt bên"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "顶面"
+msgstr "Mặt trên"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个面"
+msgstr "{n} mặt"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个点"
+msgstr "{n} điểm"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个原子"
+msgstr "{n} nguyên tử"
+
+#: ariadne/src/scene.rs
+msgid "{n} 条纤维"
+msgstr "{n} sợi thần kinh"
+
+#: ariadne/src/scene.rs
+msgid "实体"
+msgstr "Tô bóng"
+
+#: ariadne/src/scene.rs
+msgid "实体和边线"
+msgstr "Tô bóng kèm cạnh"
+
+#: ariadne/src/scene.rs
+msgid "线框"
+msgstr "Khung dây"
+
+#: ariadne/src/scene.rs
+msgid "半透明"
+msgstr "Trong mờ"
+
+#: ariadne/src/scene.rs
+msgid "原始颜色"
+msgstr "Màu gốc"
+
+#: ariadne/src/scene.rs
+msgid "按高度着色"
+msgstr "Tô màu theo độ cao"
+
+#: ariadne/src/scene.rs
+msgid "按反射强度着色"
+msgstr "Tô màu theo cường độ"
+
+#: ariadne/src/scene.rs
+msgid "按类别着色"
+msgstr "Tô màu theo phân loại"
+
+#: ariadne/src/scene.rs
+msgid "飘带"
+msgstr "Ruy băng"
+
+#: ariadne/src/scene.rs
+msgid "球棍"
+msgstr "Cầu và que"
+
+#: ariadne/src/scene.rs
+msgid "空间填充"
+msgstr "Lấp đầy không gian"
+
+#: ariadne/src/scene.rs
+msgid "地面网格"
+msgstr "Lưới mặt đất"
+
+#: ariadne/src/seek.rs
+msgid "正在查找…"
+msgstr "Đang tìm…"
+
+#: ariadne/src/seek.rs
+msgid "未找到"
+msgstr "Không tìm thấy"
+
+#: ariadne/src/seek.rs
+msgid "没有可查找的文字"
+msgstr "Không có văn bản để tìm"
+
+#: ariadne/src/settings.rs
+msgid "默认"
+msgstr "Mặc định"
+
+#: ariadne/src/settings.rs
+msgid "居中"
+msgstr "Chính giữa"
+
+#: ariadne/src/settings.rs
+msgid "右 {n}%"
+msgstr "Phải {n}%"
+
+#: ariadne/src/settings.rs
+msgid "左 {n}%"
+msgstr "Trái {n}%"
+
+#: ariadne/src/settings.rs
+msgid "跟随主题"
+msgstr "Theo chủ đề"
+
+#: ariadne/src/settings.rs
+msgid "白色"
+msgstr "Trắng"
+
+#: ariadne/src/settings.rs
+msgid "米黄"
+msgstr "Vàng kem"
+
+#: ariadne/src/settings.rs
+msgid "夜间"
+msgstr "Ban đêm"
+
+#: ariadne/src/settings.rs
+msgid "连续滚动"
+msgstr "Cuộn liên tục"
+
+#: ariadne/src/settings.rs
+msgid "单页"
+msgstr "Một trang"
+
+#: ariadne/src/settings.rs
+msgid "双页"
+msgstr "Hai trang"
+
+#: ariadne/src/settings.rs
+msgid "外观"
+msgstr "Giao diện"
+
+#: ariadne/src/settings.rs
+msgid "主题"
+msgstr "Chủ đề"
+
+#: ariadne/src/settings.rs
+msgid "浅色"
+msgstr "Sáng"
+
+#: ariadne/src/settings.rs
+msgid "深色"
+msgstr "Tối"
+
+#: ariadne/src/settings.rs
+msgid "窗口透明效果"
+msgstr "Hiệu ứng trong suốt của cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
+msgstr "Màu của màn hình nền hiện qua nền cửa sổ. Có hiệu lực sau khi khởi động lại Ariadne"
+
+#: ariadne/src/settings.rs
+msgid "显示按钮提示"
+msgstr "Hiện chú giải nút"
+
+#: ariadne/src/settings.rs
+msgid "鼠标悬停时显示按钮的功能和快捷键"
+msgstr "Hiện chức năng và phím tắt của nút khi di con trỏ lên nút"
+
+#: ariadne/src/settings.rs
+msgid "窗口"
+msgstr "Cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "启动时的窗口大小"
+msgstr "Kích thước cửa sổ khi khởi động"
+
+#: ariadne/src/settings.rs
+msgid "上次的大小"
+msgstr "Kích thước lần trước"
+
+#: ariadne/src/settings.rs
+msgid "默认大小"
+msgstr "Kích thước mặc định"
+
+#: ariadne/src/settings.rs
+msgid "窗口置顶"
+msgstr "Luôn ở trên cùng"
+
+#: ariadne/src/settings.rs
+msgid "使窗口始终位于其他窗口之前"
+msgstr "Giữ cửa sổ luôn ở phía trước các cửa sổ khác"
+
+#: ariadne/src/settings.rs
+msgctxt "选项"
+msgid "关闭"
+msgstr "Tắt"
+
+#: ariadne/src/settings.rs
+msgid "播放视频时"
+msgstr "Khi đang phát video"
+
+#: ariadne/src/settings.rs
+msgid "始终"
+msgstr "Luôn luôn"
+
+#: ariadne/src/settings.rs
+msgid "打开新文件时"
+msgstr "Khi mở tệp khác"
+
+#: ariadne/src/settings.rs
+msgid "从资源管理器打开文件时的行为"
+msgstr "Cách xử lý khi mở tệp từ File Explorer"
+
+#: ariadne/src/settings.rs
+msgid "新建窗口"
+msgstr "Mở cửa sổ mới"
+
+#: ariadne/src/settings.rs
+msgid "使用现有窗口"
+msgstr "Dùng cửa sổ hiện có"
+
+#: ariadne/src/settings.rs
+msgid "自动隐藏控件"
+msgstr "Tự động ẩn các nút điều khiển"
+
+#: ariadne/src/settings.rs
+msgid "全屏、放映和播放视频时，鼠标静止后的等待时间"
+msgstr "Thời gian chờ sau khi chuột ngừng di chuyển ở chế độ toàn màn hình, trình chiếu và khi phát video"
+
+#: ariadne/src/settings.rs
+msgid "1 秒"
+msgstr "1 giây"
+
+#: ariadne/src/settings.rs
+msgid "2 秒"
+msgstr "2 giây"
+
+#: ariadne/src/settings.rs
+msgid "3 秒"
+msgstr "3 giây"
+
+#: ariadne/src/settings.rs
+msgid "5 秒"
+msgstr "5 giây"
+
+#: ariadne/src/settings.rs
+msgid "10 秒"
+msgstr "10 giây"
+
+#: ariadne/src/settings.rs
+msgid "文件切换"
+msgstr "Chuyển tệp"
+
+#: ariadne/src/settings.rs
+msgid "排序方式"
+msgstr "Sắp xếp theo"
+
+#: ariadne/src/settings.rs
+msgid "修改时间（从新到旧）"
+msgstr "Ngày sửa đổi (mới nhất trước)"
+
+#: ariadne/src/settings.rs
+msgid "大小（从大到小）"
+msgstr "Kích thước (lớn nhất trước)"
+
+#: ariadne/src/settings.rs
+msgid "类型"
+msgstr "Loại"
+
+#: ariadne/src/settings.rs
+msgid "切换范围"
+msgstr "Phạm vi chuyển tệp"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件：浏览图片时只切换图片，播放视频时只切换视频"
+msgstr "Chỉ tệp cùng loại: khi xem ảnh thì chỉ chuyển giữa các ảnh, khi phát video thì chỉ chuyển giữa các video"
+
+#: ariadne/src/settings.rs
+msgid "所有支持的文件"
+msgstr "Tất cả tệp được hỗ trợ"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件"
+msgstr "Chỉ tệp cùng loại"
+
+#: ariadne/src/settings.rs
+msgid "循环切换"
+msgstr "Chuyển tuần hoàn"
+
+#: ariadne/src/settings.rs
+msgid "在最后一个文件之后返回第一个文件"
+msgstr "Quay lại tệp đầu tiên sau tệp cuối cùng"
+
+#: ariadne/src/settings.rs
+msgid "注册文件关联"
+msgstr "Đăng ký liên kết tệp"
+
+#: ariadne/src/settings.rs
+msgid "在 Windows 注册表中注册，将 Ariadne 添加到“打开方式”菜单。关闭后移除所有注册信息"
+msgstr "Đăng ký Ariadne trong sổ đăng ký Windows và thêm vào menu “Mở bằng”. Khi tắt, mọi thông tin đăng ký sẽ bị gỡ bỏ"
+
+#: ariadne/src/settings.rs
+msgid "mp4、mkv、mov、avi、ts、rmvb 等"
+msgstr "mp4, mkv, mov, avi, ts, rmvb, v.v."
+
+#: ariadne/src/settings.rs
+msgid "音乐和 MIDI"
+msgstr "Nhạc và MIDI"
+
+#: ariadne/src/settings.rs
+msgid "mp3、flac、m4a、wav、ape、mid 等，包括播放列表"
+msgstr "mp3, flac, m4a, wav, ape, mid, v.v., bao gồm danh sách phát"
+
+#: ariadne/src/settings.rs
+msgid "jpg、png、webp、heic、gif、svg、psd、相机 RAW 等"
+msgstr "jpg, png, webp, heic, gif, svg, psd, ảnh RAW, v.v."
+
+#: ariadne/src/settings.rs
+msgid "PDF、Word、Excel、PowerPoint、epub、mobi、djvu 等"
+msgstr "PDF, Word, Excel, PowerPoint, epub, mobi, djvu, v.v."
+
+#: ariadne/src/settings.rs
+msgid "txt、md、csv、json、html、sqlite 等"
+msgstr "txt, md, csv, json, html, sqlite, v.v."
+
+#: ariadne/src/settings.rs
+msgid "三维模型、图纸、地图和专业数据"
+msgstr "Mô hình 3D, bản vẽ, bản đồ và dữ liệu chuyên ngành"
+
+#: ariadne/src/settings.rs
+msgid "stl、step、dwg、ttf、shp、gpx、dcm、fits 等"
+msgstr "stl, step, dwg, ttf, shp, gpx, dcm, fits, v.v."
+
+#: ariadne/src/settings.rs
+msgid "设为默认应用"
+msgstr "Đặt làm ứng dụng mặc định"
+
+#: ariadne/src/settings.rs
+msgid "默认应用须由用户在 Windows 设置中指定。请在打开的页面中为所需格式选择 Ariadne"
+msgstr "Windows yêu cầu người dùng chọn ứng dụng mặc định trong Cài đặt Windows. Trên trang được mở ra, hãy chọn Ariadne cho các định dạng cần dùng"
+
+#: ariadne/src/settings.rs
+msgid "打开 Windows 设置…"
+msgstr "Mở Cài đặt Windows…"
+
+#: ariadne/src/settings.rs
+msgid "编辑软件"
+msgstr "Phần mềm chỉnh sửa"
+
+#: ariadne/src/settings.rs
+msgid "Ariadne 不修改文件。单击“编辑”按钮时，将使用此处指定的软件打开当前文件"
+msgstr "Ariadne không sửa đổi tệp. Khi bấm nút “Chỉnh sửa”, tệp hiện tại sẽ được mở bằng phần mềm chỉ định tại đây"
+
+#: ariadne/src/settings.rs
+msgid "历史记录"
+msgstr "Lịch sử"
+
+#: ariadne/src/settings.rs
+msgid "记住浏览和播放位置"
+msgstr "Ghi nhớ vị trí xem và phát"
+
+#: ariadne/src/settings.rs
+msgid "同时保存所选的字幕和音轨。记录仅保存在本机，不包含文件名"
+msgstr "Đồng thời lưu phụ đề và rãnh âm thanh đã chọn. Lịch sử chỉ được lưu trên máy tính này và không chứa tên tệp"
+
+#: ariadne/src/settings.rs
+msgid "清除记录"
+msgstr "Xóa lịch sử"
+
+#: ariadne/src/settings.rs
+msgid "清除"
+msgstr "Xóa"
+
+#: ariadne/src/settings.rs
+msgctxt "设置"
+msgid "播放"
+msgstr "Phát"
+
+#: ariadne/src/settings.rs
+msgid "播放行为"
+msgstr "Cách phát"
+
+#: ariadne/src/settings.rs
+msgid "打开视频后自动播放"
+msgstr "Tự động phát video khi mở"
+
+#: ariadne/src/settings.rs
+msgid "未播放完的文件"
+msgstr "Tệp chưa phát hết"
+
+#: ariadne/src/settings.rs
+msgid "从上次位置继续"
+msgstr "Tiếp tục từ vị trí trước"
+
+#: ariadne/src/settings.rs
+msgid "视频播放结束后"
+msgstr "Khi video kết thúc"
+
+#: ariadne/src/settings.rs
+msgid "播放列表始终自动播放下一个文件"
+msgstr "Danh sách phát luôn tự động phát tệp tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "停止"
+msgstr "Dừng"
+
+#: ariadne/src/settings.rs
+msgid "播放下一个文件"
+msgstr "Phát tệp tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "重复播放"
+msgstr "Phát lặp lại"
+
+#: ariadne/src/settings.rs
+msgid "记住播放速度"
+msgstr "Ghi nhớ tốc độ phát"
+
+#: ariadne/src/settings.rs
+msgid "下次启动时沿用当前的播放速度"
+msgstr "Dùng tốc độ phát hiện tại cho lần khởi động tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "最小化时暂停视频"
+msgstr "Tạm dừng video khi thu nhỏ cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "播放时保持唤醒"
+msgstr "Giữ máy tính hoạt động khi phát"
+
+#: ariadne/src/settings.rs
+msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
+msgstr "Màn hình không tắt khi phát video và trình chiếu. Máy tính không chuyển sang chế độ ngủ khi phát nhạc"
+
+#: ariadne/src/settings.rs
+msgid "操作"
+msgstr "Thao tác"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退的步长"
+msgstr "Khoảng tua tới và tua lùi"
+
+#: ariadne/src/settings.rs
+msgid "15 秒"
+msgstr "15 giây"
+
+#: ariadne/src/settings.rs
+msgid "30 秒"
+msgstr "30 giây"
+
+#: ariadne/src/settings.rs
+msgid "1 分钟"
+msgstr "1 phút"
+
+#: ariadne/src/settings.rs
+msgid "在画面上滚动滚轮"
+msgstr "Cuộn con lăn chuột trên hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "调节音量"
+msgstr "Điều chỉnh âm lượng"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退"
+msgstr "Tua tới và tua lùi"
+
+#: ariadne/src/settings.rs
+msgid "单击画面"
+msgstr "Bấm vào hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "无操作"
+msgstr "Không làm gì"
+
+#: ariadne/src/settings.rs
+msgid "双击画面"
+msgstr "Bấm đúp vào hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "画面与窗口比例不同时"
+msgstr "Khi tỷ lệ hình ảnh và cửa sổ khác nhau"
+
+#: ariadne/src/settings.rs
+msgid "保留黑边"
+msgstr "Giữ dải đen"
+
+#: ariadne/src/settings.rs
+msgid "裁剪以填满窗口"
+msgstr "Cắt để lấp đầy cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "亮度"
+msgstr "Độ sáng"
+
+#: ariadne/src/settings.rs
+msgid "对比度"
+msgstr "Độ tương phản"
+
+#: ariadne/src/settings.rs
+msgid "饱和度"
+msgstr "Độ bão hòa"
+
+#: ariadne/src/settings.rs
+msgid "HDR 输出"
+msgstr "Đầu ra HDR"
+
+#: ariadne/src/settings.rs
+msgid "在 HDR 显示器上呈现完整的亮度范围，同时适用于照片。关闭后按标准动态范围显示"
+msgstr "Hiển thị toàn bộ dải độ sáng trên màn hình HDR, áp dụng cho cả ảnh. Khi tắt, nội dung được hiển thị ở dải động tiêu chuẩn"
+
+#: ariadne/src/settings.rs
+msgid "反交错"
+msgstr "Khử xen kẽ"
+
+#: ariadne/src/settings.rs
+msgid "消除隔行扫描视频在运动时出现的横纹。下次打开视频时生效"
+msgstr "Loại bỏ các vệt ngang xuất hiện ở phần chuyển động của video xen kẽ. Có hiệu lực từ lần mở video tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "硬件解码"
+msgstr "Giải mã bằng phần cứng"
+
+#: ariadne/src/settings.rs
+msgid "使用显卡解码以降低功耗、提高流畅度。画面异常时可尝试关闭。下次打开视频时生效"
+msgstr "Dùng card đồ họa để giải mã nhằm giảm điện năng tiêu thụ và phát mượt hơn. Hãy tắt nếu hình ảnh hiển thị bất thường. Có hiệu lực từ lần mở video tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "声音"
+msgstr "Âm thanh"
+
+#: ariadne/src/settings.rs
+msgid "输出"
+msgstr "Đầu ra"
+
+#: ariadne/src/settings.rs
+msgid "输出设备"
+msgstr "Thiết bị đầu ra"
+
+#: ariadne/src/settings.rs
+msgid "声道平衡"
+msgstr "Cân bằng trái/phải"
+
+#: ariadne/src/settings.rs
+msgid "合并为单声道"
+msgstr "Trộn thành mono"
+
+#: ariadne/src/settings.rs
+msgid "将左右声道混合输出，适合使用单侧耳机时"
+msgstr "Trộn kênh trái và kênh phải khi phát, phù hợp khi chỉ dùng một bên tai nghe"
+
+#: ariadne/src/settings.rs
+msgid "音量"
+msgstr "Âm lượng"
+
+#: ariadne/src/settings.rs
+msgid "音量调节步长"
+msgstr "Mức thay đổi âm lượng"
+
+#: ariadne/src/settings.rs
+msgid "方向键和滚轮每次调节的幅度"
+msgstr "Mức thay đổi mỗi lần nhấn phím mũi tên hoặc cuộn con lăn chuột"
+
+#: ariadne/src/settings.rs
+msgid "最大音量"
+msgstr "Âm lượng tối đa"
+
+#: ariadne/src/settings.rs
+msgid "超过 100% 时放大音量，适合音量过小的文件。峰值会自动限制，避免失真"
+msgstr "Trên 100%, âm thanh được khuếch đại, phù hợp với các tệp có âm lượng quá nhỏ. Các đỉnh âm được tự động giới hạn để tránh méo tiếng"
+
+#: ariadne/src/settings.rs
+msgid "音量均衡"
+msgstr "Cân bằng âm lượng"
+
+#: ariadne/src/settings.rs
+msgid "统一不同文件的响度"
+msgstr "Làm đồng đều độ to giữa các tệp"
+
+#: ariadne/src/settings.rs
+msgid "按文件"
+msgstr "Theo tệp"
+
+#: ariadne/src/settings.rs
+msgid "按专辑"
+msgstr "Theo album"
+
+#: ariadne/src/settings.rs
+msgid "实时测量响度"
+msgstr "Đo độ to trong khi phát"
+
+#: ariadne/src/settings.rs
+msgid "用于未包含响度信息的文件"
+msgstr "Dùng cho các tệp không có thông tin về độ to"
+
+#: ariadne/src/settings.rs
+msgid "人声增强"
+msgstr "Tăng cường giọng nói"
+
+#: ariadne/src/settings.rs
+msgid "提高对白音量，抑制突发的响声"
+msgstr "Tăng âm lượng lời thoại và giảm các âm thanh lớn đột ngột"
+
+#: ariadne/src/settings.rs
+msgid "弱"
+msgstr "Yếu"
+
+#: ariadne/src/settings.rs
+msgctxt "强弱"
+msgid "中"
+msgstr "Vừa"
+
+#: ariadne/src/settings.rs
+msgid "强"
+msgstr "Mạnh"
+
+#: ariadne/src/settings.rs
+msgid "均衡器"
+msgstr "Bộ cân bằng âm"
+
+#: ariadne/src/settings.rs
+msgid "启用均衡器"
+msgstr "Bật bộ cân bằng âm"
+
+#: ariadne/src/settings.rs
+msgid "预设"
+msgstr "Thiết lập sẵn"
+
+#: ariadne/src/settings.rs
+msgid "音轨"
+msgstr "Rãnh âm thanh"
+
+#: ariadne/src/settings.rs
+msgid "首选音轨语言"
+msgstr "Ngôn ngữ âm thanh ưu tiên"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时使用文件的默认音轨。对单个文件手动选择的音轨优先"
+msgstr "Nếu không có ngôn ngữ phù hợp, rãnh âm thanh mặc định của tệp sẽ được dùng. Rãnh âm thanh được chọn thủ công cho từng tệp sẽ được ưu tiên"
+
+#: ariadne/src/settings.rs
+msgid "音乐"
+msgstr "Nhạc"
+
+#: ariadne/src/settings.rs
+msgid "播放顺序"
+msgstr "Thứ tự phát"
+
+#: ariadne/src/settings.rs
+msgid "随机"
+msgstr "Ngẫu nhiên"
+
+#: ariadne/src/settings.rs
+msgid "歌词字号"
+msgstr "Cỡ chữ lời bài hát"
+
+#: ariadne/src/settings.rs
+msgid "小"
+msgstr "Nhỏ"
+
+#: ariadne/src/settings.rs
+msgctxt "大小"
+msgid "中"
+msgstr "Vừa"
+
+#: ariadne/src/settings.rs
+msgid "大"
+msgstr "Lớn"
+
+#: ariadne/src/settings.rs
+msgid "特大"
+msgstr "Rất lớn"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词翻译"
+msgstr "Hiện bản dịch lời bài hát"
+
+#: ariadne/src/settings.rs
+msgid "MIDI 音色库"
+msgstr "Ngân hàng âm thanh MIDI"
+
+#: ariadne/src/settings.rs
+msgid "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"
+msgstr "Hỗ trợ tệp SoundFont (.sf2). Có hiệu lực từ lần mở tệp MIDI tiếp theo"
+
+#: ariadne/src/settings.rs
+msgid "显示"
+msgstr "Hiển thị"
+
+#: ariadne/src/settings.rs
+msgid "显示字幕"
+msgstr "Hiện phụ đề"
+
+#: ariadne/src/settings.rs
+msgid "首选字幕语言"
+msgstr "Ngôn ngữ phụ đề ưu tiên"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时，依次使用界面语言的字幕和文件的默认字幕"
+msgstr "Nếu không có ngôn ngữ phù hợp, phụ đề theo ngôn ngữ giao diện sẽ được dùng, sau đó là phụ đề mặc định của tệp"
+
+#: ariadne/src/settings.rs
+msgid "ASS 特效字幕"
+msgstr "Phụ đề ASS có kiểu dáng"
+
+#: ariadne/src/settings.rs
+msgid "包含字体、颜色和动画的字幕"
+msgstr "Phụ đề có phông chữ, màu sắc và hiệu ứng động"
+
+#: ariadne/src/settings.rs
+msgid "使用原有样式"
+msgstr "Dùng kiểu gốc"
+
+#: ariadne/src/settings.rs
+msgid "使用以下样式"
+msgstr "Dùng kiểu bên dưới"
+
+#: ariadne/src/settings.rs
+msgid "细"
+msgstr "Mảnh"
+
+#: ariadne/src/settings.rs
+msgctxt "粗细"
+msgid "中"
+msgstr "Vừa"
+
+#: ariadne/src/settings.rs
+msgid "粗"
+msgstr "Dày"
+
+#: ariadne/src/settings.rs
+msgid "字幕自带的颜色优先"
+msgstr "Ưu tiên màu do phụ đề chỉ định"
+
+#: ariadne/src/settings.rs
+msgid "描边"
+msgstr "Viền chữ"
+
+#: ariadne/src/settings.rs
+msgid "无"
+msgstr "Không có"
+
+#: ariadne/src/settings.rs
+msgid "背景"
+msgstr "Nền"
+
+#: ariadne/src/settings.rs
+msgid "黑色"
+msgstr "Đen"
+
+#: ariadne/src/settings.rs
+msgid "位置"
+msgstr "Vị trí"
+
+#: ariadne/src/settings.rs
+msgid "与底边的距离"
+msgstr "Khoảng cách đến cạnh dưới"
+
+#: ariadne/src/settings.rs
+msgid "占画面高度的百分比"
+msgstr "Phần trăm chiều cao hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "画面下方有黑边时"
+msgstr "Khi có dải đen bên dưới hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "不影响图形字幕（如蓝光字幕）和使用原有样式的 ASS 字幕"
+msgstr "Không ảnh hưởng đến phụ đề dạng hình ảnh (chẳng hạn như phụ đề Blu-ray) và phụ đề ASS dùng kiểu gốc"
+
+#: ariadne/src/settings.rs
+msgid "显示在画面内"
+msgstr "Hiển thị bên trong hình ảnh"
+
+#: ariadne/src/settings.rs
+msgid "显示在黑边上"
+msgstr "Hiển thị trên dải đen"
+
+#: ariadne/src/settings.rs
+msgid "初始大小"
+msgstr "Kích thước ban đầu"
+
+#: ariadne/src/settings.rs
+msgid "图片大于窗口时"
+msgstr "Khi ảnh lớn hơn cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "原始大小"
+msgstr "Kích thước thực"
+
+#: ariadne/src/settings.rs
+msgid "图片小于窗口时"
+msgstr "Khi ảnh nhỏ hơn cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "放大至窗口"
+msgstr "Phóng to vừa cửa sổ"
+
+#: ariadne/src/settings.rs
+msgid "切换图片时保持缩放位置"
+msgstr "Giữ mức thu phóng và vị trí khi chuyển ảnh"
+
+#: ariadne/src/settings.rs
+msgid "便于对比多张相似照片的同一区域"
+msgstr "Giúp so sánh cùng một vùng trong các ảnh tương tự"
+
+#: ariadne/src/settings.rs
+msgid "动态图片"
+msgstr "Ảnh động"
+
+#: ariadne/src/settings.rs
+msgid "按文件设定的次数"
+msgstr "Theo số lần do tệp quy định"
+
+#: ariadne/src/settings.rs
+msgid "始终循环"
+msgstr "Luôn lặp lại"
+
+#: ariadne/src/settings.rs
+msgid "不自动播放"
+msgstr "Không tự động phát"
+
+#: ariadne/src/settings.rs
+msgid "显示胶片条"
+msgstr "Hiện dải phim"
+
+#: ariadne/src/settings.rs
+msgid "滚轮和上下方向键"
+msgstr "Con lăn chuột và phím mũi tên lên/xuống"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 滚动始终为缩放"
+msgstr "Giữ Ctrl khi cuộn sẽ luôn thu phóng"
+
+#: ariadne/src/settings.rs
+msgid "缩放"
+msgstr "Thu phóng"
+
+#: ariadne/src/settings.rs
+msgid "切换图片"
+msgstr "Chuyển ảnh"
+
+#: ariadne/src/settings.rs
+msgid "缩放步长"
+msgstr "Mức thay đổi thu phóng"
+
+#: ariadne/src/settings.rs
+msgid "透明区域的背景"
+msgstr "Nền của vùng trong suốt"
+
+#: ariadne/src/settings.rs
+msgid "浅灰"
+msgstr "Xám nhạt"
+
+#: ariadne/src/settings.rs
+msgid "深灰"
+msgstr "Xám đậm"
+
+#: ariadne/src/settings.rs
+msgid "棋盘格"
+msgstr "Bàn cờ"
+
+#: ariadne/src/settings.rs
+msgid "放大时保留像素边缘"
+msgstr "Giữ cạnh điểm ảnh khi phóng to"
+
+#: ariadne/src/settings.rs
+msgid "关闭后使用平滑插值"
+msgstr "Khi tắt, ảnh được nội suy mịn"
+
+#: ariadne/src/settings.rs
+msgid "每张停留时间"
+msgstr "Thời gian hiển thị mỗi ảnh"
+
+#: ariadne/src/settings.rs
+msgid "8 秒"
+msgstr "8 giây"
+
+#: ariadne/src/settings.rs
+msgid "放映顺序"
+msgstr "Thứ tự trình chiếu"
+
+#: ariadne/src/settings.rs
+msgid "放映到最后一张后"
+msgstr "Sau ảnh cuối cùng"
+
+#: ariadne/src/settings.rs
+msgid "重新开始"
+msgstr "Bắt đầu lại"
+
+#: ariadne/src/settings.rs
+msgid "结束放映"
+msgstr "Kết thúc trình chiếu"
+
+#: ariadne/src/settings.rs
+msgid "打开后自动旋转"
+msgstr "Tự động xoay khi mở"
+
+#: ariadne/src/settings.rs
+msgid "翻页方式"
+msgstr "Cách lật trang"
+
+#: ariadne/src/settings.rs
+msgid "页面缩放"
+msgstr "Thu phóng trang"
+
+#: ariadne/src/settings.rs
+msgid "页面颜色"
+msgstr "Màu trang"
+
+#: ariadne/src/settings.rs
+msgid "修订"
+msgstr "Thay đổi được theo dõi"
+
+#: ariadne/src/settings.rs
+msgid "显示最终版本"
+msgstr "Hiện bản cuối cùng"
+
+#: ariadne/src/settings.rs
+msgid "显示修订标记"
+msgstr "Hiện đánh dấu thay đổi"
+
+#: ariadne/src/settings.rs
+msgid "遵守 PDF 的复制限制"
+msgstr "Tuân thủ giới hạn sao chép của PDF"
+
+#: ariadne/src/settings.rs
+msgid "启用后，无法从禁止复制的 PDF 中复制文字"
+msgstr "Khi bật, không thể sao chép văn bản từ các tệp PDF cấm sao chép"
+
+#: ariadne/src/settings.rs
+msgid "电子书和小说"
+msgstr "Sách điện tử và tiểu thuyết"
+
+#: ariadne/src/settings.rs
+msgid "选择其他字体后，将应用于所有书籍"
+msgstr "Khi chọn phông chữ khác, phông chữ đó sẽ áp dụng cho mọi cuốn sách"
+
+#: ariadne/src/settings.rs
+msgid "行距"
+msgstr "Giãn cách dòng"
+
+#: ariadne/src/settings.rs
+msgid "紧凑"
+msgstr "Khít"
+
+#: ariadne/src/settings.rs
+msgid "标准"
+msgstr "Chuẩn"
+
+#: ariadne/src/settings.rs
+msgid "宽"
+msgstr "Rộng"
+
+#: ariadne/src/settings.rs
+msgid "特宽"
+msgstr "Rất rộng"
+
+#: ariadne/src/settings.rs
+msgid "页边距"
+msgstr "Lề"
+
+#: ariadne/src/settings.rs
+msgid "窄"
+msgstr "Hẹp"
+
+#: ariadne/src/settings.rs
+msgid "代码和日志"
+msgstr "Mã và nhật ký"
+
+#: ariadne/src/settings.rs
+msgid "语法高亮"
+msgstr "Tô sáng cú pháp"
+
+#: ariadne/src/settings.rs
+msgid "显示行号"
+msgstr "Hiện số dòng"
+
+#: ariadne/src/settings.rs
+msgid "自动换行"
+msgstr "Tự động ngắt dòng"
+
+#: ariadne/src/settings.rs
+msgid "关闭后可横向滚动查看"
+msgstr "Khi tắt, cuộn ngang để xem các dòng dài"
+
+#: ariadne/src/settings.rs
+msgid "制表符宽度"
+msgstr "Độ rộng tab"
+
+#: ariadne/src/settings.rs
+msgid "背景颜色"
+msgstr "Màu nền"
+
+#: ariadne/src/settings.rs
+msgid "所有文档"
+msgstr "Tất cả tài liệu"
+
+#: ariadne/src/settings.rs
+msgid "平滑滚动"
+msgstr "Cuộn mượt"
+
+#: ariadne/src/settings.rs
+msgid "关闭后按固定步长滚动"
+msgstr "Khi tắt, trang được cuộn theo từng bước cố định"
+
+#: ariadne/src/settings.rs
+msgid "打开网址链接"
+msgstr "Mở liên kết web"
+
+#: ariadne/src/settings.rs
+msgid "选择“按住 Ctrl 单击”可避免误操作"
+msgstr "Chọn “Ctrl+bấm” giúp tránh mở nhầm liên kết"
+
+#: ariadne/src/settings.rs
+msgid "单击"
+msgstr "Bấm"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 单击"
+msgstr "Ctrl+bấm"
+
+#: ariadne/src/settings.rs
+msgid "快捷键"
+msgstr "Phím tắt"
+
+#: ariadne/src/settings.rs
+msgid "关于"
+msgstr "Giới thiệu"
+
+#: ariadne/src/settings.rs
+msgid "项目主页"
+msgstr "Trang dự án"
+
+#: ariadne/src/settings.rs
+msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
+msgstr "Mã nguồn, tài liệu và báo cáo sự cố. Phát hành theo giấy phép GPL-3.0"
+
+#: ariadne/src/settings.rs
+msgid "打开"
+msgstr "Mở"
+
+#: ariadne/src/settings.rs
+msgid "数据文件夹"
+msgstr "Thư mục dữ liệu"
+
+#: ariadne/src/settings.rs
+msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
+msgstr "Dùng để lưu cài đặt và lịch sử. Ariadne không sửa đổi các tệp được mở"
+
+#: ariadne/src/settings.rs
+msgid "打开文件夹"
+msgstr "Mở thư mục"
+
+#: ariadne/src/settings.rs
+msgid "恢复默认设置"
+msgstr "Khôi phục cài đặt mặc định"
+
+#: ariadne/src/settings.rs
+msgid "重置所有设置并移除文件关联。历史记录不受影响"
+msgstr "Đặt lại mọi cài đặt và gỡ bỏ liên kết tệp. Lịch sử không bị ảnh hưởng"
+
+#: ariadne/src/settings.rs
+msgid "恢复"
+msgstr "Khôi phục"
+
+#: ariadne/src/sound.rs
+msgid "未找到音频输出设备"
+msgstr "Không tìm thấy thiết bị đầu ra âm thanh"
+
+#: ariadne/src/sound.rs
+msgid "不支持音频设备的格式 {format}"
+msgstr "Không hỗ trợ định dạng {format} của thiết bị âm thanh"
+
+#: ariadne/src/sound.rs
+msgid "音频设备没有响应"
+msgstr "Thiết bị âm thanh không phản hồi"
+
+#: ariadne/src/subs.rs
+msgid "同名字幕文件"
+msgstr "Tệp phụ đề cùng tên"
+
+#: ariadne/src/subs.rs
+msgid "{kind} 文件"
+msgstr "Tệp {kind}"
+
+#: ariadne/src/subs.rs
+msgid "英语"
+msgstr "Tiếng Anh"
+
+#: ariadne/src/subs.rs
+msgid "日语"
+msgstr "Tiếng Nhật"
+
+#: ariadne/src/subs.rs
+msgid "韩语"
+msgstr "Tiếng Hàn"
+
+#: ariadne/src/subs.rs
+msgid "法语"
+msgstr "Tiếng Pháp"
+
+#: ariadne/src/subs.rs
+msgid "德语"
+msgstr "Tiếng Đức"
+
+#: ariadne/src/subs.rs
+msgid "西班牙语"
+msgstr "Tiếng Tây Ban Nha"
+
+#: ariadne/src/subs.rs
+msgid "葡萄牙语"
+msgstr "Tiếng Bồ Đào Nha"
+
+#: ariadne/src/subs.rs
+msgid "意大利语"
+msgstr "Tiếng Ý"
+
+#: ariadne/src/subs.rs
+msgid "俄语"
+msgstr "Tiếng Nga"
+
+#: ariadne/src/subs.rs
+msgid "泰语"
+msgstr "Tiếng Thái"
+
+#: ariadne/src/subs.rs
+msgid "越南语"
+msgstr "Tiếng Việt"
+
+#: ariadne/src/subs.rs
+msgid "印尼语"
+msgstr "Tiếng Indonesia"
+
+#: ariadne/src/subs.rs
+msgid "马来语"
+msgstr "Tiếng Mã Lai"
+
+#: ariadne/src/subs.rs
+msgid "阿拉伯语"
+msgstr "Tiếng Ả Rập"
+
+#: ariadne/src/subs.rs
+msgid "土耳其语"
+msgstr "Tiếng Thổ Nhĩ Kỳ"
+
+#: ariadne/src/subs.rs
+msgid "荷兰语"
+msgstr "Tiếng Hà Lan"
+
+#: ariadne/src/subs.rs
+msgid "波兰语"
+msgstr "Tiếng Ba Lan"
+
+#: ariadne/src/subs.rs
+msgid "瑞典语"
+msgstr "Tiếng Thụy Điển"
+
+#: ariadne/src/subs.rs
+msgid "丹麦语"
+msgstr "Tiếng Đan Mạch"
+
+#: ariadne/src/subs.rs
+msgid "挪威语"
+msgstr "Tiếng Na Uy"
+
+#: ariadne/src/subs.rs
+msgid "芬兰语"
+msgstr "Tiếng Phần Lan"
+
+#: ariadne/src/subs.rs
+msgid "捷克语"
+msgstr "Tiếng Séc"
+
+#: ariadne/src/subs.rs
+msgid "希腊语"
+msgstr "Tiếng Hy Lạp"
+
+#: ariadne/src/subs.rs
+msgid "希伯来语"
+msgstr "Tiếng Do Thái"
+
+#: ariadne/src/subs.rs
+msgid "印地语"
+msgstr "Tiếng Hindi"
+
+#: ariadne/src/subs.rs
+msgid "匈牙利语"
+msgstr "Tiếng Hungary"
+
+#: ariadne/src/subs.rs
+msgid "罗马尼亚语"
+msgstr "Tiếng Romania"
+
+#: ariadne/src/subs.rs
+msgid "乌克兰语"
+msgstr "Tiếng Ukraina"
+
+#: ariadne/src/subs.rs
+msgid "孟加拉语"
+msgstr "Tiếng Bengal"
+
+#: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "Phụ đề {n}"
+
+#: ariadne/src/subs.rs
+msgid "仅外语部分"
+msgstr "chỉ lời thoại tiếng nước ngoài"
+
+#: ariadne/src/subs.rs
+msgid "内嵌"
+msgstr "Nhúng"
+
+#: ariadne/src/subs.rs
+msgid "未找到此字幕"
+msgstr "Không tìm thấy phụ đề này"
+
+#: ariadne/src/subs.rs
+msgid "不支持此字幕格式：{what}"
+msgstr "Không hỗ trợ định dạng phụ đề này: {what}"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
+msgstr "Không thể đọc phụ đề: tệp bị hỏng hoặc nội dung không khớp với phần mở rộng"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：{why}"
+msgstr "Không thể đọc phụ đề: {why}"
+
+#: ariadne/src/subs.rs
+msgid "字幕预览示例"
+msgstr "Phụ đề mẫu để xem trước"
+
+#: ariadne/src/voices.rs
+msgid "音轨 {n}"
+msgstr "Rãnh âm thanh {n}"
+
+#: ariadne/src/voices.rs
+msgid "口述影像"
+msgstr "mô tả bằng âm thanh"
+
+#: ariadne/src/voices.rs
+msgid "粤语"
+msgstr "Tiếng Quảng Đông"
+
+#: ariadne/src/voices.rs
+msgid "普通话"
+msgstr "Tiếng Phổ thông"
+
+#: ariadne/ui/app.slint
+msgid "进度"
+msgstr "Vị trí phát"
+
+#: ariadne/ui/app.slint
+msgid "暂停"
+msgstr "Tạm dừng"
+
+#: ariadne/ui/app.slint
+msgid "播放"
+msgstr "Phát"
+
+#: ariadne/ui/app.slint
+msgid "退出全屏"
+msgstr "Thoát toàn màn hình"
+
+#: ariadne/ui/app.slint
+msgid "上一张"
+msgstr "Trước"
+
+#: ariadne/ui/app.slint
+msgid "下一张"
+msgstr "Tiếp theo"
+
+#: ariadne/ui/app.slint
+msgid "放映结束，单击鼠标退出"
+msgstr "Đã hết phần trình chiếu. Bấm để thoát"
+
+#: ariadne/ui/app.slint
+msgid "示例文本"
+msgstr "Văn bản mẫu"
+
+#: ariadne/ui/app.slint
+msgid "输入文字以预览此字体"
+msgstr "Nhập văn bản để xem trước phông chữ này"
+
+#: ariadne/ui/app.slint
+msgid "暂停自动放映"
+msgstr "Tạm dừng trình chiếu"
+
+#: ariadne/ui/app.slint
+msgid "继续自动放映"
+msgstr "Tiếp tục trình chiếu"
+
+#: ariadne/ui/app.slint
+msgid "逐层播放"
+msgstr "Phát lần lượt từng lát cắt"
+
+#: ariadne/ui/app.slint
+msgid "继续播放"
+msgstr "Tiếp tục phát"
+
+#: ariadne/ui/app.slint
+msgid "放映此文件夹中的图片"
+msgstr "Trình chiếu ảnh trong thư mục này"
+
+#: ariadne/ui/app.slint
+msgid "胶片条"
+msgstr "Dải phim"
+
+#: ariadne/ui/app.slint
+msgid "图层和尺寸"
+msgstr "Lớp và kích thước"
+
+#: ariadne/ui/app.slint
+msgid "窗宽和窗位"
+msgstr "Độ rộng và mức cửa sổ"
+
+#: ariadne/ui/app.slint
+msgid "自动旋转"
+msgstr "Tự động xoay"
+
+#: ariadne/ui/app.slint
+msgid "视角和显示方式"
+msgstr "Góc nhìn và kiểu hiển thị"
+
+#: ariadne/ui/app.slint
+msgid "声部"
+msgstr "Bè"
+
+#: ariadne/ui/app.slint
+msgid "字号、页面颜色和版式"
+msgstr "Cỡ chữ, màu trang và bố cục"
+
+#: ariadne/ui/app.slint
+msgid "字号和背景颜色"
+msgstr "Cỡ chữ và màu nền"
+
+#: ariadne/ui/app.slint
+msgid "翻页方式和页面颜色"
+msgstr "Cách lật trang và màu trang"
+
+#: ariadne/ui/app.slint
+msgid "适合宽度 / 适合整页"
+msgstr "Vừa chiều rộng / vừa cả trang"
+
+#: ariadne/ui/app.slint
+msgid "恢复默认大小"
+msgstr "Khôi phục kích thước mặc định"
+
+#: ariadne/ui/app.slint
+msgid "适应窗口 / 原始大小"
+msgstr "Vừa với cửa sổ / kích thước thực"
+
+#: ariadne/ui/app.slint
+msgid "从当前页开始放映"
+msgstr "Trình chiếu từ trang hiện tại"
+
+#: ariadne/ui/app.slint
+msgid "使用“{name}”编辑"
+msgstr "Chỉnh sửa bằng “{name}”"
+
+#: ariadne/ui/app.slint
+msgid "关闭设置"
+msgstr "Đóng cài đặt"
+
+#: ariadne/ui/app.slint
+msgid "最小化"
+msgstr "Thu nhỏ"
+
+#: ariadne/ui/app.slint
+msgctxt "窗口"
+msgid "还原"
+msgstr "Khôi phục xuống"
+
+#: ariadne/ui/app.slint
+msgid "最大化"
+msgstr "Phóng to"
+
+#: ariadne/ui/app.slint
+msgid "关闭"
+msgstr "Đóng"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置起点"
+msgstr "Lặp A-B: đặt điểm bắt đầu"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置终点"
+msgstr "Lặp A-B: đặt điểm kết thúc"
+
+#: ariadne/ui/app.slint
+msgid "取消 A-B 循环"
+msgstr "Tắt lặp A-B"
+
+#: ariadne/ui/app.slint
+msgid "关闭字幕"
+msgstr "Tắt phụ đề"
+
+#: ariadne/ui/app.slint
+msgid "同步"
+msgstr "Đồng bộ thời gian"
+
+#: ariadne/ui/app.slint
+msgid "提前 0.1 秒"
+msgstr "Sớm hơn 0,1 giây"
+
+#: ariadne/ui/app.slint
+msgid "延后 0.1 秒"
+msgstr "Muộn hơn 0,1 giây"
+
+#: ariadne/ui/app.slint
+msgid "减小"
+msgstr "Giảm"
+
+#: ariadne/ui/app.slint
+msgid "增大"
+msgstr "Tăng"
+
+#: ariadne/ui/app.slint
+msgid "选择字幕文件…"
+msgstr "Chọn tệp phụ đề…"
+
+#: ariadne/ui/app.slint
+msgid "打开链接"
+msgstr "Mở liên kết"
+
+#: ariadne/ui/app.slint
+msgid "复制链接地址"
+msgstr "Sao chép địa chỉ liên kết"
+
+#: ariadne/ui/app.slint
+msgid "复制"
+msgstr "Sao chép"
+
+#: ariadne/ui/app.slint
+msgid "全选"
+msgstr "Chọn tất cả"
+
+#: ariadne/ui/app.slint
+msgid "查找…"
+msgstr "Tìm…"
+
+#: ariadne/ui/app.slint
+msgid "使用编辑软件打开…"
+msgstr "Mở bằng phần mềm chỉnh sửa…"
+
+#: ariadne/ui/app.slint
+msgid "编辑此文件时使用"
+msgstr "Chỉnh sửa tệp này bằng"
+
+#: ariadne/ui/app.slint
+msgid "编辑 {kind} 文件时使用"
+msgstr "Chỉnh sửa tệp {kind} bằng"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于此文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "Không tìm thấy phần mềm chỉnh sửa phù hợp với tệp này. Hãy chọn một chương trình. Chương trình được chọn sẽ được dùng để chỉnh sửa loại tệp này từ nay về sau"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于 {kind} 文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "Không tìm thấy phần mềm chỉnh sửa phù hợp với tệp {kind}. Hãy chọn một chương trình. Chương trình được chọn sẽ được dùng để chỉnh sửa loại tệp này từ nay về sau"
+
+#: ariadne/ui/app.slint
+msgid "可打开"
+msgstr "Có thể mở"
+
+#: ariadne/ui/app.slint
+msgid "恢复自动选择"
+msgstr "Trở lại chế độ tự động chọn"
+
+#: ariadne/ui/app.slint
+msgid "减小字号"
+msgstr "Giảm cỡ chữ"
+
+#: ariadne/ui/app.slint
+msgid "字号 {n}"
+msgstr "Cỡ chữ {n}"
+
+#: ariadne/ui/app.slint
+msgid "增大字号"
+msgstr "Tăng cỡ chữ"
+
+#: ariadne/ui/app.slint
+msgid "连续"
+msgstr "Liên tục"
+
+#: ariadne/ui/desks.slint
+msgid "显示方式"
+msgstr "Kiểu hiển thị"
+
+#: ariadne/ui/desks.slint
+msgid "窗位（亮度中心）"
+msgstr "Mức cửa sổ (tâm độ sáng)"
+
+#: ariadne/ui/desks.slint
+msgid "窗位"
+msgstr "Mức cửa sổ"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽（亮度范围）"
+msgstr "Độ rộng cửa sổ (dải độ sáng)"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽"
+msgstr "Độ rộng cửa sổ"
+
+#: ariadne/ui/desks.slint
+msgid "此幻灯片没有备注"
+msgstr "Trang chiếu này không có ghi chú"
+
+#: ariadne/ui/desks.slint
+msgid "当前层"
+msgstr "Lát cắt hiện tại"
+
+#: ariadne/ui/desks.slint
+msgid "倍速"
+msgstr "Tốc độ phát"
+
+#: ariadne/ui/desks.slint
+msgid "取消静音"
+msgstr "Bật tiếng"
+
+#: ariadne/ui/pages.slint
+msgid "上一首"
+msgstr "Bản nhạc trước"
+
+#: ariadne/ui/pages.slint
+msgid "下一首"
+msgstr "Bản nhạc tiếp theo"
+
+#: ariadne/ui/pages.slint
+msgid "曲目"
+msgstr "Bản nhạc"
+
+#: ariadne/ui/pages.slint
+msgid "此文件受密码保护"
+msgstr "Tệp này được bảo vệ bằng mật khẩu"
+
+#: ariadne/ui/pages.slint
+msgid "密码仅在本次运行期间保留，不会写入磁盘"
+msgstr "Mật khẩu chỉ được giữ trong khi Ariadne đang chạy và không được ghi vào ổ đĩa"
+
+#: ariadne/ui/pages.slint
+msgid "密码"
+msgstr "Mật khẩu"
+
+#: ariadne/ui/pages.slint
+msgid "隐藏密码"
+msgstr "Ẩn mật khẩu"
+
+#: ariadne/ui/pages.slint
+msgid "显示密码"
+msgstr "Hiện mật khẩu"
+
+#: ariadne/ui/pages.slint
+msgid "密码错误，请重试"
+msgstr "Mật khẩu không đúng. Hãy thử lại"
+
+#: ariadne/ui/pages.slint
+msgid "将文件拖放到此处"
+msgstr "Kéo tệp vào đây"
+
+#: ariadne/ui/pages.slint
+msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
+msgstr "Hỗ trợ ảnh, video, nhạc, tài liệu, bảng tính, trang chiếu, sách điện tử, mô hình 3D và bản vẽ"
+
+#: ariadne/ui/pages.slint
+msgid "打开文件…"
+msgstr "Mở tệp…"
+
+#: ariadne/ui/pages.slint
+msgid "继续"
+msgstr "Tiếp tục"
+
+#: ariadne/ui/pages.slint
+msgid "前进和后退"
+msgstr "Tới và lùi"
+
+#: ariadne/ui/pages.slint
+msgid "切换文件"
+msgstr "Chuyển tệp"
+
+#: ariadne/ui/parts.slint
+msgid "内容不完整：{why}"
+msgstr "Nội dung không đầy đủ: {why}"
+
+#: ariadne/ui/parts.slint
+msgid "滚动"
+msgstr "Cuộn"
+
+#: ariadne/ui/parts.slint
+msgid "还原"
+msgstr "Đặt lại"
+
+#: ariadne/ui/reader.slint
+msgid "查找内容"
+msgstr "Nội dung cần tìm"
+
+#: ariadne/ui/reader.slint
+msgid "最终版本"
+msgstr "Bản cuối cùng"
+
+#: ariadne/ui/reader.slint
+msgid "显示修订"
+msgstr "Hiện thay đổi"
+
+#: ariadne/ui/reader.slint
+msgid "页码"
+msgstr "Số trang"
+
+#: ariadne/ui/settings.slint
+msgid "颜色 {n}"
+msgstr "Màu {n}"
+
+#: ariadne/ui/settings.slint
+msgid "恢复默认快捷键"
+msgstr "Khôi phục phím tắt mặc định"
+
+#: ariadne/ui/settings.slint
+msgid "“{name}”的快捷键"
+msgstr "Phím tắt cho “{name}”"
+
+#: ariadne/ui/settings.slint
+msgid "请按下新的快捷键，Esc 取消"
+msgstr "Nhấn phím tắt mới hoặc nhấn Esc để hủy"
+
+#: ariadne/ui/settings.slint
+msgid "搜索设置"
+msgstr "Tìm trong cài đặt"
+
+#: ariadne/ui/settings.slint
+msgid "未找到匹配的设置"
+msgstr "Không tìm thấy cài đặt phù hợp"
+
+#: ariadne/ui/table.slint
+msgid "单元格内容"
+msgstr "Nội dung ô"

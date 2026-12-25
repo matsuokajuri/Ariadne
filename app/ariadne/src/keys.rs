@@ -3,6 +3,7 @@
 //! 平时哪个键做什么全由 `input.rs` 说了算；这里只管“换过的”：换了键的动作，原来的键就不再管用，
 //! 让给别的动作去用。换过的键和别的设置存在一起。
 
+use ariadne_lang::Key;
 use slint::platform::Key as K;
 
 use crate::Desk;
@@ -136,7 +137,7 @@ impl std::fmt::Display for Press {
 /// 一个能换键的动作。
 pub struct Command {
     pub id: &'static str,
-    pub name: &'static str,
+    pub name: Key,
     act: Act,
     /// 在哪些内容里有用。
     on: fn(Desk) -> bool,
@@ -146,7 +147,7 @@ pub struct Command {
 
 const fn command(
     id: &'static str,
-    name: &'static str,
+    name: Key,
     act: Act,
     on: fn(Desk) -> bool,
     keys: &'static [&'static str],
@@ -188,126 +189,228 @@ fn sheets(d: Desk) -> bool {
 }
 
 /// 分成几组，顺序就是设置页里的顺序。
-pub const GROUPS: &[(&str, &[Command])] = &[
+pub const GROUPS: &[(Key, &[Command])] = &[
     (
-        "通用",
+        key!("通用"),
         &[
-            command("k_next", "下一个文件", Act::NextFile, all, &["Ctrl+→"]),
-            command("k_prev", "上一个文件", Act::PrevFile, all, &["Ctrl+←"]),
-            command("k_open", "打开文件", Act::OpenDialog, all, &["Ctrl+O"]),
-            command("k_edit", "使用编辑软件打开", Act::Edit, all, &["Ctrl+E"]),
-            command("k_full", "全屏", Act::Fullscreen, all, &["F", "F11"]),
-            command("k_show", "放映", Act::Show, all, &["F5"]),
-            command("k_in", "放大", Act::ZoomIn, all, &["+", "="]),
-            command("k_out", "缩小", Act::ZoomOut, all, &["-"]),
-            command("k_fit", "适应窗口、适合整页", Act::Fit, all, &["0"]),
+            command(
+                "k_next",
+                key!("下一个文件"),
+                Act::NextFile,
+                all,
+                &["Ctrl+→"],
+            ),
+            command(
+                "k_prev",
+                key!("上一个文件"),
+                Act::PrevFile,
+                all,
+                &["Ctrl+←"],
+            ),
+            command(
+                "k_open",
+                key!("打开文件"),
+                Act::OpenDialog,
+                all,
+                &["Ctrl+O"],
+            ),
+            command(
+                "k_edit",
+                key!("使用编辑软件打开"),
+                Act::Edit,
+                all,
+                &["Ctrl+E"],
+            ),
+            command("k_full", key!("全屏"), Act::Fullscreen, all, &["F", "F11"]),
+            command("k_show", key!("放映"), Act::Show, all, &["F5"]),
+            command("k_in", key!("放大"), Act::ZoomIn, all, &["+", "="]),
+            command("k_out", key!("缩小"), Act::ZoomOut, all, &["-"]),
+            command("k_fit", key!("适应窗口、适合整页"), Act::Fit, all, &["0"]),
             command(
                 "k_actual",
-                "原始大小、适合宽度",
+                key!("原始大小、适合宽度"),
                 Act::ActualSize,
                 all,
                 &["1"],
             ),
-            command("k_info", "信息", Act::Info, all, &["I"]),
-            command("k_rail", "缩略图、目录、胶片条", Act::Rail, all, &["C"]),
-            command("k_panel", "图层、声部等面板", Act::Panel, all, &["L"]),
-            command("k_settings", "设置", Act::Settings, all, &["Ctrl+,"]),
+            command("k_info", key!("信息"), Act::Info, all, &["I"]),
+            command(
+                "k_rail",
+                key!("缩略图、目录、胶片条"),
+                Act::Rail,
+                all,
+                &["C"],
+            ),
+            command("k_panel", key!("图层、声部等面板"), Act::Panel, all, &["L"]),
+            command("k_settings", key!("设置"), Act::Settings, all, &["Ctrl+,"]),
         ],
     ),
     (
-        "视频和音乐",
+        key!("视频和音乐"),
         &[
             command(
                 "k_play",
-                "播放/暂停",
+                key!("播放/暂停"),
                 Act::PlayPause,
                 desk::plays,
                 &["空格"],
             ),
-            command("k_seek", "快进", Act::SeekForward, desk::plays, &["→"]),
-            command("k_back", "快退", Act::SeekBack, desk::plays, &["←"]),
-            command("k_head", "从头播放", Act::Start, desk::plays, &["Home"]),
-            command("k_louder", "增大音量", Act::VolumeUp, desk::plays, &["↑"]),
-            command("k_softer", "减小音量", Act::VolumeDown, desk::plays, &["↓"]),
-            command("k_mute", "静音", Act::Mute, desk::plays, &["M"]),
-            command("k_faster", "加快播放", Act::Faster, desk::plays, &["]"]),
-            command("k_slower", "减慢播放", Act::Slower, desk::plays, &["["]),
-            command("k_repeat", "A-B 循环", Act::Repeat, desk::plays, &["B"]),
-            command("k_frame", "下一帧", Act::Frame(true), film, &["."]),
-            command("k_unframe", "上一帧", Act::Frame(false), film, &[","]),
-            command("k_subs", "字幕", Act::Subtitles, film, &["V"]),
-            command("k_late", "字幕延后", Act::SubtitleLate(true), film, &["X"]),
+            command(
+                "k_seek",
+                key!("快进"),
+                Act::SeekForward,
+                desk::plays,
+                &["→"],
+            ),
+            command("k_back", key!("快退"), Act::SeekBack, desk::plays, &["←"]),
+            command(
+                "k_head",
+                key!("从头播放"),
+                Act::Start,
+                desk::plays,
+                &["Home"],
+            ),
+            command(
+                "k_louder",
+                key!("增大音量"),
+                Act::VolumeUp,
+                desk::plays,
+                &["↑"],
+            ),
+            command(
+                "k_softer",
+                key!("减小音量"),
+                Act::VolumeDown,
+                desk::plays,
+                &["↓"],
+            ),
+            command("k_mute", key!("静音"), Act::Mute, desk::plays, &["M"]),
+            command(
+                "k_faster",
+                key!("加快播放"),
+                Act::Faster,
+                desk::plays,
+                &["]"],
+            ),
+            command(
+                "k_slower",
+                key!("减慢播放"),
+                Act::Slower,
+                desk::plays,
+                &["["],
+            ),
+            command(
+                "k_repeat",
+                key!("A-B 循环"),
+                Act::Repeat,
+                desk::plays,
+                &["B"],
+            ),
+            command("k_frame", key!("下一帧"), Act::Frame(true), film, &["."]),
+            command("k_unframe", key!("上一帧"), Act::Frame(false), film, &[","]),
+            command("k_subs", key!("字幕"), Act::Subtitles, film, &["V"]),
+            command(
+                "k_late",
+                key!("字幕延后"),
+                Act::SubtitleLate(true),
+                film,
+                &["X"],
+            ),
             command(
                 "k_early",
-                "字幕提前",
+                key!("字幕提前"),
                 Act::SubtitleLate(false),
                 film,
                 &["Z"],
             ),
-            command("k_voice", "切换音轨", Act::NextVoice, film, &["A"]),
+            command("k_voice", key!("切换音轨"), Act::NextVoice, film, &["A"]),
         ],
     ),
     (
-        "图片、图纸和模型",
+        key!("图片、图纸和模型"),
         &[
-            command("k_picture", "下一张、下一层", Act::NextPage, sees, &["→"]),
-            command("k_unpicture", "上一张、上一层", Act::PrevPage, sees, &["←"]),
-            command("k_go", "播放/暂停动画", Act::PlayPause, sees, &["空格"]),
-            command("k_rotate", "旋转 90 度", Act::Rotate, photo, &["R"]),
-            command("k_ruler", "测量", Act::Ruler, draws, &["M"]),
+            command(
+                "k_picture",
+                key!("下一张、下一层"),
+                Act::NextPage,
+                sees,
+                &["→"],
+            ),
+            command(
+                "k_unpicture",
+                key!("上一张、上一层"),
+                Act::PrevPage,
+                sees,
+                &["←"],
+            ),
+            command(
+                "k_go",
+                key!("播放/暂停动画"),
+                Act::PlayPause,
+                sees,
+                &["空格"],
+            ),
+            command("k_rotate", key!("旋转 90 度"), Act::Rotate, photo, &["R"]),
+            command("k_ruler", key!("测量"), Act::Ruler, draws, &["M"]),
         ],
     ),
     (
-        "文档、电子书和表格",
+        key!("文档、电子书和表格"),
         &[
-            command("k_page", "下一页", Act::NextPage, desk::reads, &["→"]),
-            command("k_unpage", "上一页", Act::PrevPage, desk::reads, &["←"]),
+            command("k_page", key!("下一页"), Act::NextPage, desk::reads, &["→"]),
+            command(
+                "k_unpage",
+                key!("上一页"),
+                Act::PrevPage,
+                desk::reads,
+                &["←"],
+            ),
             command(
                 "k_screen",
-                "向下滚动一屏",
+                key!("向下滚动一屏"),
                 Act::ScreenDown,
                 sheets,
                 &["空格", "PageDown"],
             ),
             command(
                 "k_unscreen",
-                "向上滚动一屏",
+                key!("向上滚动一屏"),
                 Act::ScreenUp,
                 sheets,
                 &["Shift+空格", "PageUp"],
             ),
-            command("k_find", "查找", Act::Find, sheets, &["Ctrl+F"]),
+            command("k_find", key!("查找"), Act::Find, sheets, &["Ctrl+F"]),
             command(
                 "k_match",
-                "下一个匹配项",
+                key!("下一个匹配项"),
                 Act::FindNext(true),
                 sheets,
                 &["F3"],
             ),
             command(
                 "k_unmatch",
-                "上一个匹配项",
+                key!("上一个匹配项"),
                 Act::FindNext(false),
                 sheets,
                 &["Shift+F3"],
             ),
             command(
                 "k_return",
-                "返回跳转前的位置",
+                key!("返回跳转前的位置"),
                 Act::Back,
                 sheets,
                 &["Alt+←"],
             ),
             command(
                 "k_tab",
-                "下一张工作表",
+                key!("下一张工作表"),
                 Act::NextTab,
                 sheets,
                 &["Ctrl+PageDown"],
             ),
             command(
                 "k_untab",
-                "上一张工作表",
+                key!("上一张工作表"),
                 Act::PrevTab,
                 sheets,
                 &["Ctrl+PageUp"],
@@ -357,8 +460,8 @@ impl Command {
     /// 现在的键，给人看的。
     pub fn shown(&self) -> Vec<String> {
         match self.own(&settings::now().keys) {
-            Some(p) => vec![p.to_string()],
-            None => self.keys.iter().map(|k| (*k).to_owned()).collect(),
+            Some(p) => vec![told(&p.to_string())],
+            None => self.keys.iter().map(|k| told(k)).collect(),
         }
     }
 }
@@ -423,7 +526,7 @@ pub fn restore(id: &str) -> Result<(), String> {
 /// `c` 想用的键在它有用的地方是不是已经有别的用处。
 fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
     if [K::Escape].iter().any(|k| char::from(*k) == p.key) {
-        return Some("退出".into());
+        return Some(t!("退出").into());
     }
     DESKS.iter().filter(|d| (c.on)(**d)).find_map(|&d| {
         let act = match said(own, d, p) {
@@ -433,7 +536,7 @@ fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
         };
         let act = act.filter(|a| *a != c.act)?;
         let who = commands().find(|o| o.act == act && (o.on)(d));
-        Some(who.map_or("其他操作", |o| o.name).to_owned())
+        Some(who.map_or(t!("其他操作"), |o| o.name.text()).to_owned())
     })
 }
 
@@ -441,7 +544,7 @@ fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
 pub fn now(d: Desk, text: &str) -> String {
     let own = &settings::now().keys;
     if own.is_empty() {
-        return text.to_owned();
+        return told(text);
     }
     let one = |t: &str| {
         let p = Press::read(t)?;
@@ -449,10 +552,16 @@ pub fn now(d: Desk, text: &str) -> String {
         let c = commands().find(|c| c.act == a && (c.on)(d))?;
         Some(c.own(own)?.to_string())
     };
-    text.split("  ")
+    let all = text.split("  ");
+    let all: Vec<_> = all
         .map(|t| one(t).unwrap_or_else(|| t.to_owned()))
-        .collect::<Vec<_>>()
-        .join("  ")
+        .collect();
+    told(&all.join("  "))
+}
+
+/// 存着的键名换成给人看的：只有空格键的名字要翻译。
+fn told(keys: &str) -> String {
+    keys.replace("空格", t!("按键", "空格"))
 }
 
 #[cfg(test)]
@@ -472,7 +581,7 @@ mod tests {
             assert!(seen.insert(c.id), "{} 重复了", c.id);
             for k in c.keys {
                 for d in DESKS.into_iter().filter(|d| (c.on)(*d)) {
-                    assert_eq!(press(k).does(d), Some(c.act), "{} {k} {d:?}", c.name);
+                    assert_eq!(press(k).does(d), Some(c.act), "{} {k} {d:?}", c.name.0);
                 }
             }
         }

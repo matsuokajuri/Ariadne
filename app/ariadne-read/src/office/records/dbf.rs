@@ -65,7 +65,7 @@ fn beside(source: &Source, ext: &str) -> Option<PathBuf> {
 }
 
 pub fn open(source: &Arc<Source>, name: String) -> Made {
-    let bad = || DecodeError::Malformed("DBF 文件头无效".into());
+    let bad = || DecodeError::Malformed("DBF header".into());
     let b = source.bytes();
     let (start, wide) = (le16(b, 8), le16(b, 10));
     if b.len() < 32 || start < 32 || wide == 0 {
@@ -123,16 +123,11 @@ pub fn open(source: &Arc<Source>, name: String) -> Made {
         .any(|f| matches!(f.kind, b'M' | b'G' | b'B' | b'P' | b'W'))
         .then(|| memo(source))
         .flatten();
-    let what = format!(
-        "DBF 数据表，{} 行 × {} 列{}",
-        live.len(),
-        fields.len(),
-        if gone > 0 {
-            format!("（另有 {gone} 行已标为删除）")
-        } else {
-            String::new()
-        }
-    );
+    let mut what = vec![super::extent("DBF", live.len(), fields.len())];
+    if gone > 0 {
+        what.push(tf!("另有 {n} 行已标为删除", n = gone));
+    }
+    let what = ariadne_lang::clauses(&what);
     let mut dbf = Dbf {
         source: Arc::clone(source),
         heads: Vec::new(),
@@ -370,8 +365,8 @@ impl Dbf {
                     return Datum::text("");
                 }
                 match self.memo.as_ref().map(|m| m.get(at)) {
-                    None => Datum::faint("[未找到备注文件]"),
-                    Some(None) => Datum::faint("[备注损坏]"),
+                    None => Datum::faint(t!("[未找到备注文件]")),
+                    Some(None) => Datum::faint(t!("[备注损坏]")),
                     Some(Some((t, true))) if f.kind == b'M' => {
                         let s = self.decode(t).replace("\u{8d}\n", "").replace("\r\n", "\n");
                         Datum::text(s.trim_end_matches(['\0', '\n', ' ']))

@@ -44,6 +44,16 @@ pub enum Kind {
     Faint,
 }
 
+/// 数据表有多大，给人看的。
+fn extent(kind: &str, rows: impl std::fmt::Display, columns: usize) -> String {
+    tf!(
+        "{kind} 数据表，{rows} 行 × {columns} 列",
+        kind,
+        rows,
+        columns
+    )
+}
+
 impl Datum {
     pub fn text(s: impl Into<String>) -> Datum {
         Datum {
@@ -79,15 +89,16 @@ impl Datum {
     /// 二进制数据：认得出是什么的写明。
     pub fn bytes(head: &[u8], len: u64) -> Datum {
         let what = match head {
-            [0x89, b'P', b'N', b'G', ..] => "PNG 图片",
-            [0xFF, 0xD8, 0xFF, ..] => "JPEG 图片",
-            [b'G', b'I', b'F', b'8', ..] => "GIF 图片",
+            [0x89, b'P', b'N', b'G', ..] => t!("PNG 图片"),
+            [0xFF, 0xD8, 0xFF, ..] => t!("JPEG 图片"),
+            [b'G', b'I', b'F', b'8', ..] => t!("GIF 图片"),
             [b'%', b'P', b'D', b'F', ..] => "PDF",
             [b'P', b'K', 3, 4, ..] => "ZIP",
             [0x1F, 0x8B, ..] => "GZIP",
-            _ => "二进制",
+            _ => t!("二进制数据"),
         };
-        Datum::faint(format!("[{what}，{}]", crate::facts::bytes(len)))
+        let size = crate::facts::bytes(len);
+        Datum::faint(format!("[{}]", ariadne_lang::clauses(&[what, &size])))
     }
 
     /// 复制、点开时给的字：空值什么也没有。
@@ -576,6 +587,6 @@ mod tests {
             Datum::bytes(b"\x89PNG\r\n", 12_345).text,
             "[PNG 图片，12.1 KB]"
         );
-        assert_eq!(Datum::bytes(&[0, 1], 2).text, "[二进制，2 B]");
+        assert_eq!(Datum::bytes(&[0, 1], 2).text, "[二进制数据，2 B]");
     }
 }

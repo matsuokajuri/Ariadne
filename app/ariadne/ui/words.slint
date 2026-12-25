@@ -1,0 +1,18 @@
+// 界面里的文字。都写中文原文，显示时换成现在语言的译文；译文在 `ariadne-lang` 里。
+
+export global T {
+    // 现在是第几种语言；换语言时它一变，写着的跟着变
+    in property <int> lang;
+    in property <string> font: "Microsoft YaHei UI";
+    pure callback look(int, string) -> string;
+    pure callback fill(string, string) -> string;
+    look(lang, text) => { text }
+    fill(text, value) => { text }
+
+    // T.t("打开文件")
+    public pure function t(text: string) -> string { return root.look(root.lang, text); }
+    // 同一句原文在这个场合要另外翻译：T.c("窗口", "还原")
+    public pure function c(place: string, text: string) -> string { return root.look(root.lang, place + "\u{4}" + text); }
+    // 句子里填一个值：T.f("字号 {n}", size)
+    public pure function f(text: string, value: string) -> string { return root.fill(root.look(root.lang, text), value); }
+}

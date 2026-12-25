@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ariadne_read::ass::{Ass, Script, View};
-use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use specular_anim::Waker;
 use specular_core::Source as File;
 use specular_subs::{Bitmap, Body, Cue, FileKind, Span, TextCue, Track};
 use specular_video::extras::{Extras, iso639_2, lang_matches};
 
+use crate::faces::Faces;
 use crate::settings;
 use crate::signs::{self, Painter, Sign};
 use crate::{Caption, Piece};
@@ -76,8 +77,8 @@ impl Source {
         Source {
             key: format!("file:{}", path.display()),
             label: label(code.as_deref(), chinese, named.as_deref())
-                .unwrap_or_else(|| "同名字幕文件".into()),
-            note: format!("{ext} 文件"),
+                .unwrap_or_else(|| t!("同名字幕文件").into()),
+            note: tf!("{kind} 文件", kind = ext),
             chinese,
             code,
             foreign,
@@ -90,29 +91,40 @@ impl Source {
     }
 
     /// 自动选字幕时的先后，越小越先；`None` 不自动选。`want` 是设置里说先看哪种
-    /// （`settings::SUBTITLES`），平时是简体。
-    fn rank(&self, want: &str) -> Option<u8> {
-        let usual = self.usual_rank();
+    /// （`settings::SUBTITLES`），`own` 是界面用的那种。
+    fn rank(&self, want: &str, own: &str) -> Option<u8> {
+        if self.forced || self.caption {
+            return None;
+        }
         match want {
-            "hans" => usual,
-            "hant" => usual.map(|r| match r {
+            "hans" => self.chinese_rank(),
+            "hant" => self.chinese_rank().map(|r| match r {
                 0 => 2,
                 2 => 0,
                 r => r,
             }),
-            _ if self.forced || self.caption => None,
             "" if self.default => Some(0),
-            w if !w.is_empty() && self.code.as_deref().is_some_and(|c| lang_matches(c, w)) => {
-                Some(0)
-            }
-            _ => usual.map(|r| r + 1),
+            w if !w.is_empty() && self.speaks(w) => Some(0),
+            _ if want == own => self.other_rank(),
+            _ => self.rank(own, own).map(|r| r + 1),
         }
     }
 
-    fn usual_rank(&self) -> Option<u8> {
-        if self.forced || self.caption {
-            return None;
+    fn speaks(&self, lang: &str) -> bool {
+        self.code.as_deref().is_some_and(|c| lang_matches(c, lang))
+    }
+
+    /// 不是要找的语言时。
+    fn other_rank(&self) -> Option<u8> {
+        match self.origin {
+            // 专门放在片子旁边、又没写语言的，多半就是想看的。
+            Origin::File(_) if !self.foreign && self.chinese.is_none() => Some(1),
+            Origin::File(_) => Some(3),
+            _ => self.default.then_some(2),
         }
+    }
+
+    fn chinese_rank(&self) -> Option<u8> {
         let file = matches!(self.origin, Origin::File(_));
         match self.chinese {
             Some(Chinese::Simplified) => Some(0),
@@ -175,16 +187,16 @@ fn language(code: Option<&str>, name: Option<&str>) -> (Option<Chinese>, bool) {
 
 fn label(code: Option<&str>, chinese: Option<Chinese>, name: Option<&str>) -> Option<String> {
     let lang = match (chinese, code) {
-        (Some(Chinese::Simplified), _) => Some("简体中文".to_owned()),
-        (Some(Chinese::Traditional), _) => Some("繁体中文".to_owned()),
-        (Some(Chinese::Unknown), _) => Some("中文".to_owned()),
+        (Some(Chinese::Simplified), _) => Some(t!("简体中文").to_owned()),
+        (Some(Chinese::Traditional), _) => Some(t!("繁体中文").to_owned()),
+        (Some(Chinese::Unknown), _) => Some(t!("中文").to_owned()),
         (None, Some(c)) if c != "und" => Some(language_name(c)),
         _ => None,
     };
     match (lang, name) {
         // 名字只是把语言又说了一遍就不重复。
         (Some(l), Some(n)) if !l.contains(n) && n.chars().count() > 1 => {
-            Some(format!("{l}（{n}）"))
+            Some(ariadne_lang::aside(l, n))
         }
         (Some(l), _) => Some(l),
         (None, n) => n.map(str::to_owned),
@@ -199,34 +211,35 @@ pub fn language_name(code: &str) -> String {
         .to_ascii_lowercase();
     let two = iso639_2(&base).unwrap_or(&base);
     match two {
-        "en" => "英语",
-        "ja" => "日语",
-        "ko" => "韩语",
-        "fr" => "法语",
-        "de" => "德语",
-        "es" => "西班牙语",
-        "pt" => "葡萄牙语",
-        "it" => "意大利语",
-        "ru" => "俄语",
-        "th" => "泰语",
-        "vi" => "越南语",
-        "id" => "印尼语",
-        "ms" => "马来语",
-        "ar" => "阿拉伯语",
-        "tr" => "土耳其语",
-        "nl" => "荷兰语",
-        "pl" => "波兰语",
-        "sv" => "瑞典语",
-        "da" => "丹麦语",
-        "no" | "nb" => "挪威语",
-        "fi" => "芬兰语",
-        "cs" => "捷克语",
-        "el" => "希腊语",
-        "he" => "希伯来语",
-        "hi" => "印地语",
-        "hu" => "匈牙利语",
-        "ro" => "罗马尼亚语",
-        "uk" => "乌克兰语",
+        "en" => t!("英语"),
+        "ja" => t!("日语"),
+        "ko" => t!("韩语"),
+        "fr" => t!("法语"),
+        "de" => t!("德语"),
+        "es" => t!("西班牙语"),
+        "pt" => t!("葡萄牙语"),
+        "it" => t!("意大利语"),
+        "ru" => t!("俄语"),
+        "th" => t!("泰语"),
+        "vi" => t!("越南语"),
+        "id" => t!("印尼语"),
+        "ms" => t!("马来语"),
+        "ar" => t!("阿拉伯语"),
+        "tr" => t!("土耳其语"),
+        "nl" => t!("荷兰语"),
+        "pl" => t!("波兰语"),
+        "sv" => t!("瑞典语"),
+        "da" => t!("丹麦语"),
+        "no" | "nb" => t!("挪威语"),
+        "fi" => t!("芬兰语"),
+        "cs" => t!("捷克语"),
+        "el" => t!("希腊语"),
+        "he" => t!("希伯来语"),
+        "hi" => t!("印地语"),
+        "hu" => t!("匈牙利语"),
+        "ro" => t!("罗马尼亚语"),
+        "uk" => t!("乌克兰语"),
+        "bn" => t!("孟加拉语"),
         _ => code,
     }
     .to_owned()
@@ -270,6 +283,7 @@ pub struct Subs {
     /// 字放大多少。
     pub size: f32,
     track: Option<(String, Words)>,
+    faces: Faces,
     /// 画特效字幕的。
     painter: Option<Painter>,
     /// 上次是照怎样的画面摆的。
@@ -297,6 +311,7 @@ impl Subs {
             sources: Vec::new(),
             added: Vec::new(),
             broken: Vec::new(),
+            faces: Faces::default(),
             by_hand: remembered.is_some(),
             late: remembered.iter().map(|k| (k.clone(), late)).collect(),
             size,
@@ -324,16 +339,17 @@ impl Subs {
                     .contains(&s.info.codec.as_str());
                 let (code, name) = (s.info.lang.as_deref(), s.info.name.as_deref());
                 let (chinese, foreign) = language(code, name);
-                let mut l = label(code, chinese, name).unwrap_or_else(|| format!("字幕 {}", i + 1));
+                let mut l =
+                    label(code, chinese, name).unwrap_or_else(|| tf!("字幕 {n}", n = i + 1));
                 if s.info.forced {
-                    l += "（仅外语部分）";
+                    l = ariadne_lang::aside(l, t!("仅外语部分"));
                 }
                 self.sources.push(Source {
                     code: code.map(str::to_owned),
                     origin: Origin::Inside(i),
                     key: format!("track:{}", s.info.id),
                     label: l,
-                    note: if caption { "CC" } else { "内嵌" }.into(),
+                    note: if caption { "CC" } else { t!("内嵌") }.into(),
                     chinese,
                     foreign,
                     default: s.info.default,
@@ -350,8 +366,12 @@ impl Subs {
         }
         self.sources.retain(|s| !self.broken.contains(&s.key));
         if !self.by_hand || self.current().is_none() && self.extras.is_some() {
-            self.chosen = pick(&self.sources, settings::now().sub_lang())
-                .map(|i| self.sources[i].key.clone());
+            self.chosen = pick(
+                &self.sources,
+                settings::now().sub_lang(),
+                settings::own_words(),
+            )
+            .map(|i| self.sources[i].key.clone());
         }
     }
 
@@ -438,7 +458,10 @@ impl Subs {
                         Chinese::Traditional => "zh-TW",
                         _ => "zh-CN",
                     });
-                    let hint = hint.or(Some("zh-CN"));
+                    // 没写语言的，多半是界面那种语言。
+                    let hint = hint
+                        .or(s.code.as_deref())
+                        .or(Some(ariadne_lang::current().tag));
                     let script = script(p, hint);
                     let styled = script.is_some();
                     if let Some(script) = script.filter(|_| !simple) {
@@ -449,7 +472,7 @@ impl Subs {
                 }
                 Origin::Inside(i) => {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
-                        return (key, Err("未找到此字幕".into()));
+                        return (key, Err(t!("未找到此字幕").into()));
                     };
                     let styled =
                         ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
@@ -491,6 +514,14 @@ impl Subs {
             Words::Plain(_) => None,
             Words::Drawn(a) => Some(Painter::new(Arc::clone(a), wake)),
         };
+        if let Words::Plain(t) = &words {
+            let texts = t.cues.iter().filter_map(|c| match &c.body {
+                Body::Text(t) => Some(t.plain_text()),
+                Body::Bitmap(_) => None,
+            });
+            let texts: Vec<String> = texts.collect();
+            self.faces = Faces::of(texts.iter().flat_map(|t| t.lines()));
+        }
         self.track = Some((key, words));
         self.refresh();
     }
@@ -563,7 +594,13 @@ impl Subs {
             return None;
         }
         self.view = now.view;
-        let screen = screen(up.iter().map(|&i| &cues[i]), &now.view, self.size);
+        let mut screen = screen(up.iter().map(|&i| &cues[i]), &now.view, self.size);
+        for c in [&mut screen.bottom, &mut screen.top, &mut screen.free]
+            .into_iter()
+            .flatten()
+        {
+            c.font = self.faces.line(&c.text).into();
+        }
         self.shown = up;
         Some(screen)
     }
@@ -596,14 +633,14 @@ fn script(p: &Path, hint: Option<&str>) -> Option<Script> {
     (!s.events.is_empty()).then_some(s)
 }
 
-/// 自动选哪一条：设置里说的那种，平时是简体、没写明的中文、繁体，再到旁边的外语文件和片子标为默认的。
-fn pick(sources: &[Source], want: &str) -> Option<usize> {
+/// 自动选哪一条：设置里说的那种；中文是简体、没写明的中文、繁体，再到旁边的外语文件和片子标为默认的。
+fn pick(sources: &[Source], want: &str, own: &str) -> Option<usize> {
     sources
         .iter()
         .enumerate()
         .filter_map(|(i, s)| {
             let file = matches!(s.origin, Origin::File(_));
-            Some(((s.rank(want)?, s.sdh, !file, i), i))
+            Some(((s.rank(want, own)?, s.sdh, !file, i), i))
         })
         .min()
         .map(|(_, i)| i)
@@ -612,9 +649,9 @@ fn pick(sources: &[Source], want: &str) -> Option<usize> {
 fn explain(e: specular_subs::Error) -> String {
     use specular_subs::Error::{Io, Malformed, Unsupported};
     match e {
-        Unsupported(what) => format!("暂不支持此字幕格式：{what}"),
-        Malformed(_) => "无法读取字幕：文件已损坏，或内容与扩展名不符".into(),
-        Io(why) => format!("无法读取字幕：{why}"),
+        Unsupported(what) => tf!("不支持此字幕格式：{what}", what),
+        Malformed(_) => t!("无法读取字幕：文件已损坏，或内容与扩展名不符").into(),
+        Io(why) => tf!("无法读取字幕：{why}", why),
     }
 }
 
@@ -755,6 +792,7 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
     ));
     Caption {
         text: t.plain_text().into(),
+        font: SharedString::default(),
         mixed,
         lines: ModelRc::new(VecModel::from_iter(pieces)),
         color: color(first.and_then(|s| s.colour), white),
@@ -776,7 +814,7 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
 /// 设置页里给人看的一句。
 pub fn sample(size: f32) -> Caption {
     let t = TextCue {
-        lines: ["字幕预览示例", "This is how subtitles look"]
+        lines: [t!("字幕预览示例"), "This is how subtitles look"]
             .map(|l| vec![Span::plain(l)])
             .into(),
         align: 2,
@@ -899,7 +937,7 @@ mod tests {
     fn picks_what_you_would() {
         let picked = |names: &[&str]| {
             let v: Vec<_> = names.iter().map(|n| file(n)).collect();
-            pick(&v, "hans").map(|i| names[i].to_owned())
+            pick(&v, "hans", "hans").map(|i| names[i].to_owned())
         };
         assert_eq!(
             picked(&["电影.en.srt", "电影.cht.srt", "电影.chs.srt"]),
@@ -916,7 +954,7 @@ mod tests {
             .iter()
             .map(|n| file(n))
             .collect();
-        let want = |w| pick(&v, w);
+        let want = |w| pick(&v, w, "hans");
         assert_eq!(
             [want("hant"), want("en"), want("ja"), want("")],
             [Some(1), Some(2), Some(0), Some(0)]

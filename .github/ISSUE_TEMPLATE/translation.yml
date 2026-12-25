@@ -1,0 +1,30 @@
+name: 译文问题 · Translation
+description: 界面中的译文有误或不通顺 · Something in the interface is mistranslated or reads badly
+body:
+  - type: markdown
+    attributes:
+      value: |
+        简体中文以外的语言均由 AI 翻译，尚未经过母语者校对。也可以[直接修改译文](https://github.com/matsuokajuri/Ariadne/blob/main/CONTRIBUTING.md#翻译)。
+
+        Everything except Simplified Chinese was translated by AI and has not been checked by native speakers, so your help is welcome. You can also [edit the translations directly](https://github.com/matsuokajuri/Ariadne/tree/main/app/ariadne-lang/locales).
+  - type: input
+    id: language
+    attributes:
+      label: 语言 · Language
+      placeholder: Deutsch
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: 当前文字 · Current text
+      description: 请注明出现的位置 · Please also say where you saw it
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: 建议的译文 · Better text
+      description: 如不确定，请说明问题所在 · If you are not sure, just say what is wrong with it
+    validations:
+      required: true

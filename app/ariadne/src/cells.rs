@@ -593,7 +593,7 @@ impl Grid {
         );
         c.set_spot(
             if label.is_some() {
-                "文本框".into()
+                t!("文本框").into()
             } else if many {
                 format!("{} × {}", area[2] - area[0] + 1, area[3] - area[1] + 1)
             } else {
@@ -626,7 +626,7 @@ impl Grid {
         c.set_value_y(v);
         c.set_portion_y(q);
         let first = p.rows.find((r.hold.1 + r.off.1) / r.k + 1e-6) + 1;
-        c.set_hint(format!("第 {first} 行").into());
+        c.set_hint(tf!("第 {row} 行", row = first).into());
         ui.set_zoom(format!("{:.0}%", self.zoom * 100.0).into());
     }
 
@@ -641,20 +641,21 @@ impl Grid {
         }
         match &self.tally {
             Some((tab, a, t)) if (*tab, *a) == (self.tab, area) => {
-                let mut s = format!("计数 {}", t.filled);
-                if t.numbers > 0 {
-                    let mean = t.sum / t.numbers as f64;
-                    s = format!(
-                        "平均 {}　　{s}　　最小 {}　　最大 {}　　求和 {}",
-                        number(mean),
-                        number(t.least),
-                        number(t.most),
-                        number(t.sum)
-                    );
+                let count = tf!("计数 {value}", value = t.filled);
+                if t.numbers == 0 {
+                    return count;
                 }
-                s
+                let mean = t.sum / t.numbers as f64;
+                [
+                    tf!("平均 {value}", value = number(mean)),
+                    count,
+                    tf!("最小 {value}", value = number(t.least)),
+                    tf!("最大 {value}", value = number(t.most)),
+                    tf!("求和 {value}", value = number(t.sum)),
+                ]
+                .join("    ")
             }
-            _ => "正在计算…".into(),
+            _ => t!("正在计算…").into(),
         }
     }
 
@@ -973,7 +974,11 @@ impl Grid {
         let cell = self.table.spot(tab, area[0], area[1]).name;
         match self.table.tabs() {
             [_] => cell,
-            tabs => format!("「{}」的 {cell}", tabs.get(tab).map_or("", |p| &p.name)),
+            tabs => tf!(
+                "“{sheet}”的 {cell}",
+                sheet = tabs.get(tab).map_or("", |p| &p.name),
+                cell
+            ),
         }
     }
 
@@ -1028,10 +1033,10 @@ impl Grid {
         let (tx, wake) = (self.copied.0.clone(), Arc::clone(&self.wake));
         let many = area[0] != area[2] || area[1] != area[3];
         let size = if many {
-            format!(
-                "{} 行 × {} 列",
-                area[2] - area[0] + 1,
-                area[3] - area[1] + 1
+            tf!(
+                "{rows} 行 × {columns} 列",
+                rows = area[2] - area[0] + 1,
+                columns = area[3] - area[1] + 1
             )
         } else {
             String::new()

@@ -30,35 +30,44 @@ const TOP: f32 = 40.0;
 const BOTTOM: f32 = SIZE.1 - 30.0;
 
 /// 各种文字的例句，都是常用的全字母句或古文。
-const SAMPLES: &[(&str, &str)] = &[
-    ("中文", "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭"),
+const SAMPLES: &[(ariadne_lang::Key, &str)] = &[
     (
-        "繁体中文",
+        key!("中文"),
+        "永和九年，岁在癸丑，暮春之初，会于会稽山阴之兰亭",
+    ),
+    (
+        key!("繁体中文"),
         "永和九年，歲在癸丑，暮春之初，會於會稽山陰之蘭亭",
     ),
-    ("拉丁文", "The quick brown fox jumps over the lazy dog"),
     (
-        "西欧",
+        key!("拉丁文"),
+        "The quick brown fox jumps over the lazy dog",
+    ),
+    (
+        key!("西欧"),
         "Voix ambiguë d’un cœur qui préfère les jattes de kiwis",
     ),
-    ("中欧", "Příliš žluťoučký kůň úpěl ďábelské ódy"),
+    (key!("中欧"), "Příliš žluťoučký kůň úpěl ďábelské ódy"),
     (
-        "越南文",
+        key!("越南文"),
         "Trăm năm trong cõi người ta, chữ tài chữ mệnh khéo là ghét nhau",
     ),
-    ("日文", "いろはにほへと ちりぬるを わかよたれそ ツネナラム"),
-    ("韩文", "다람쥐 헌 쳇바퀴에 타고파"),
-    ("俄文", "Съешь же ещё этих мягких французских булок"),
-    ("希腊文", "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία"),
-    ("阿拉伯文", "نص حكيم له سر قاطع وذو شأن عظيم"),
-    ("希伯来文", "דג סקרן שט בים מאוכזב ולפתע מצא חברה"),
-    ("泰文", "เป็นมนุษย์สุดประเสริฐเลิศคุณค่า"),
-    ("天城文", "ऋषियों को सताने वाले दुष्ट राक्षसों के राजा रावण"),
-    ("格鲁吉亚文", "აღმართ-აღმართ მივდიოდი"),
-    ("亚美尼亚文", "Բել դղյակի ձախ ժամն օֆ ազգությանը"),
-    ("藏文", "བོད་ཡིག་གི་དཔེ་ཚིག"),
-    ("蒙古文", "ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ"),
-    ("数学符号", "∀x∈ℝ: ⌈x⌉ = −⌊−x⌋, α ∧ ¬β ≡ ∑∫√∞ ≤ ≥ ≠ ±"),
+    (
+        key!("日文"),
+        "いろはにほへと ちりぬるを わかよたれそ ツネナラム",
+    ),
+    (key!("韩文"), "다람쥐 헌 쳇바퀴에 타고파"),
+    (key!("俄文"), "Съешь же ещё этих мягких французских булок"),
+    (key!("希腊文"), "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία"),
+    (key!("阿拉伯文"), "نص حكيم له سر قاطع وذو شأن عظيم"),
+    (key!("希伯来文"), "דג סקרן שט בים מאוכזב ולפתע מצא חברה"),
+    (key!("泰文"), "เป็นมนุษย์สุดประเสริฐเลิศคุณค่า"),
+    (key!("天城文"), "ऋषियों को सताने वाले दुष्ट राक्षसों के राजा रावण"),
+    (key!("格鲁吉亚文"), "აღმართ-აღმართ მივდიოდი"),
+    (key!("亚美尼亚文"), "Բել դղյակի ձախ ժամն օֆ ազգությանը"),
+    (key!("藏文"), "བོད་ཡིག་གི་དཔེ་ཚིག"),
+    (key!("蒙古文"), "ᠮᠣᠩᠭᠣᠯ ᠪᠢᠴᠢᠭ"),
+    (key!("数学符号"), "∀x∈ℝ: ⌈x⌉ = −⌊−x⌋, α ∧ ¬β ≡ ∑∫√∞ ≤ ≥ ≠ ±"),
 ];
 
 enum Leaf {
@@ -227,7 +236,7 @@ impl One {
                 .map(|g| (None, g)),
         );
         if cells.len() > first {
-            rows.push(Row::Head("未编码的字形".into()));
+            rows.push(Row::Head(t!("未编码的字形").into()));
             rows.extend(chunks(first..cells.len()));
         }
         let scripts: Vec<usize> = (0..SAMPLES.len())
@@ -483,20 +492,15 @@ impl Book {
         sheet.marks.append(&mut set.marks);
         let n = &face.names;
         let by = [
-            ("设计", &n.designer),
-            ("厂商", &n.manufacturer),
-            ("版权", &n.copyright),
-            ("许可", &n.licence),
+            (t!("设计"), &n.designer),
+            (t!("厂商"), &n.manufacturer),
+            (t!("版权"), &n.copyright),
+            (t!("许可"), &n.licence),
         ];
         let lines: Vec<String> = by
             .iter()
             .filter(|(_, v)| !v.trim().is_empty())
-            .map(|(k, v)| {
-                format!(
-                    "{k}：{}",
-                    v.split_whitespace().collect::<Vec<_>>().join(" ")
-                )
-            })
+            .map(|(k, v)| ariadne_lang::pair(k, v.split_whitespace().collect::<Vec<_>>().join(" ")))
             .collect();
         let mut y = SIZE.1 - 36.0 - 16.0 * lines.len().saturating_sub(1) as f32;
         for l in lines {
@@ -562,13 +566,13 @@ impl Book {
             y += step;
             note(
                 &mut sheet.marks,
-                name,
+                name.text(),
                 &grey(11.0),
                 (MARGIN, y),
-                80.0,
+                118.0,
                 false,
             );
-            set.text(text, size, (MARGIN + 92.0, y), WIDE - 92.0 + MARGIN, None);
+            set.text(text, size, (MARGIN + 130.0, y), WIDE - 130.0 + MARGIN, None);
         }
         sheet.marks.append(&mut set.marks);
         Ok(())
@@ -585,7 +589,7 @@ impl Book {
             .collect();
         note(
             &mut sheet.marks,
-            &format!("可变字体：{}", axes.join("，")),
+            &ariadne_lang::pair(t!("可变字体"), ariadne_lang::list(&axes)),
             &grey(12.5),
             (MARGIN, 52.0),
             WIDE,
@@ -725,7 +729,7 @@ fn title(face: &Face) -> String {
     let name = [&n.full_name, &n.family, &n.postscript]
         .into_iter()
         .find(|s| !s.trim().is_empty());
-    name.map_or_else(|| "未命名字体".into(), |s| s.trim().to_owned())
+    name.map_or_else(|| t!("未命名字体").into(), |s| s.trim().to_owned())
 }
 
 fn facts(face: &Face) -> String {
@@ -734,30 +738,30 @@ fn facts(face: &Face) -> String {
     if !sub.is_empty() {
         v.push(sub.to_owned());
     }
-    v.push(format!("字重 {}", face.weight));
+    v.push(tf!("字重 {n}", n = face.weight));
     if face.monospaced {
-        v.push("等宽".into());
+        v.push(t!("等宽").into());
     }
-    v.push(format!("{} 个字符", thousands(face.chars().len())));
-    v.push(format!(
-        "{} 个字形",
-        thousands(usize::from(face.glyph_count))
+    v.push(tf!("{n} 个字符", n = thousands(face.chars().len())));
+    v.push(tf!(
+        "{n} 个字形",
+        n = thousands(usize::from(face.glyph_count))
     ));
     if face.colour.any() {
-        v.push("彩色".into());
+        v.push(t!("彩色").into());
     }
     if !face.axes.is_empty() {
-        v.push("可变字体".into());
+        v.push(t!("可变字体").into());
     }
     let version = face.names.version.trim();
     if !version.is_empty() {
         let short = version.trim_start_matches("Version").trim();
-        v.push(format!(
-            "版本 {}",
-            short.split(';').next().unwrap_or(short).trim()
+        v.push(tf!(
+            "版本 {number}",
+            number = short.split(';').next().unwrap_or(short).trim()
         ));
     }
-    v.join("  ·  ")
+    ariadne_lang::row(&v, "  ·  ")
 }
 
 fn thousands(n: usize) -> String {
@@ -847,10 +851,10 @@ impl Pages for Book {
             let depth = u32::from(many);
             for (i, l) in one.leaves.iter().enumerate() {
                 match l {
-                    Leaf::Whole => add("样张", depth, start + i),
-                    Leaf::Sizes => add("字号示例", depth, start + i),
-                    Leaf::Scripts => add("支持的文字", depth, start + i),
-                    Leaf::Styles => add("样式示例", depth, start + i),
+                    Leaf::Whole => add(t!("样张"), depth, start + i),
+                    Leaf::Sizes => add(t!("字号示例"), depth, start + i),
+                    Leaf::Scripts => add(t!("支持的文字"), depth, start + i),
+                    Leaf::Styles => add(t!("样式示例"), depth, start + i),
                     Leaf::Chart(r) => {
                         for row in &one.rows[r.clone()] {
                             if let Row::Head(name) = row {
@@ -870,142 +874,145 @@ fn block(c: u32) -> (String, u32) {
     let i = BLOCKS.partition_point(|b| b.0 <= c);
     let known = i.checked_sub(1).map(|i| BLOCKS[i]).filter(|b| c <= b.1);
     match known {
-        Some((_, end, name)) => (name.into(), end),
+        Some((_, end, name)) => (name.text().into(), end),
         None => {
             let next = BLOCKS.get(i).map_or(u32::MAX, |b| b.0 - 1);
-            (format!("U+{:04X} 起", c & !0xFF), (c | 0xFF).min(next))
+            (
+                tf!("{code} 起", code = format!("U+{:04X}", c & !0xFF)),
+                (c | 0xFF).min(next),
+            )
         }
     }
 }
 
-const BLOCKS: &[(u32, u32, &str)] = &[
-    (0x0000, 0x007F, "基本拉丁文"),
-    (0x0080, 0x00FF, "拉丁文补充"),
-    (0x0100, 0x024F, "拉丁文扩展"),
-    (0x0250, 0x02AF, "国际音标"),
-    (0x02B0, 0x036F, "修饰符号和附加符号"),
-    (0x0370, 0x03FF, "希腊文"),
-    (0x0400, 0x052F, "西里尔文"),
-    (0x0530, 0x058F, "亚美尼亚文"),
-    (0x0590, 0x05FF, "希伯来文"),
-    (0x0600, 0x06FF, "阿拉伯文"),
-    (0x0700, 0x074F, "叙利亚文"),
-    (0x0750, 0x077F, "阿拉伯文补充"),
-    (0x0780, 0x07BF, "它拿文"),
-    (0x0900, 0x097F, "天城文"),
-    (0x0980, 0x09FF, "孟加拉文"),
-    (0x0A00, 0x0A7F, "果鲁穆奇文"),
-    (0x0A80, 0x0AFF, "古吉拉特文"),
-    (0x0B00, 0x0B7F, "奥里亚文"),
-    (0x0B80, 0x0BFF, "泰米尔文"),
-    (0x0C00, 0x0C7F, "泰卢固文"),
-    (0x0C80, 0x0CFF, "卡纳达文"),
-    (0x0D00, 0x0D7F, "马拉雅拉姆文"),
-    (0x0D80, 0x0DFF, "僧伽罗文"),
-    (0x0E00, 0x0E7F, "泰文"),
-    (0x0E80, 0x0EFF, "老挝文"),
-    (0x0F00, 0x0FFF, "藏文"),
-    (0x1000, 0x109F, "缅甸文"),
-    (0x10A0, 0x10FF, "格鲁吉亚文"),
-    (0x1100, 0x11FF, "谚文字母"),
-    (0x1200, 0x139F, "埃塞俄比亚文"),
-    (0x13A0, 0x13FF, "切罗基文"),
-    (0x1400, 0x167F, "加拿大原住民音节文字"),
-    (0x1680, 0x169F, "欧甘文"),
-    (0x16A0, 0x16FF, "卢恩文"),
-    (0x1780, 0x17FF, "高棉文"),
-    (0x1800, 0x18AF, "蒙古文"),
-    (0x1950, 0x197F, "德宏傣文"),
-    (0x1980, 0x19DF, "新傣仂文"),
-    (0x1A20, 0x1AAF, "老傣文"),
-    (0x1D00, 0x1DBF, "音标扩展"),
-    (0x1DC0, 0x1DFF, "附加符号补充"),
-    (0x1E00, 0x1EFF, "拉丁文扩展附加"),
-    (0x1F00, 0x1FFF, "希腊文扩展"),
-    (0x2000, 0x206F, "常用标点"),
-    (0x2070, 0x209F, "上标和下标"),
-    (0x20A0, 0x20CF, "货币符号"),
-    (0x20D0, 0x20FF, "符号用附加符号"),
-    (0x2100, 0x214F, "字母式符号"),
-    (0x2150, 0x218F, "数字形式"),
-    (0x2190, 0x21FF, "箭头"),
-    (0x2200, 0x22FF, "数学运算符"),
-    (0x2300, 0x23FF, "杂项技术符号"),
-    (0x2400, 0x243F, "控制图片"),
-    (0x2440, 0x245F, "光学识别"),
-    (0x2460, 0x24FF, "带圈字母数字"),
-    (0x2500, 0x257F, "制表符"),
-    (0x2580, 0x259F, "方块元素"),
-    (0x25A0, 0x25FF, "几何图形"),
-    (0x2600, 0x26FF, "杂项符号"),
-    (0x2700, 0x27BF, "装饰符号"),
-    (0x27C0, 0x27EF, "数学符号甲"),
-    (0x27F0, 0x27FF, "箭头补充甲"),
-    (0x2800, 0x28FF, "盲文图案"),
-    (0x2900, 0x297F, "箭头补充乙"),
-    (0x2980, 0x29FF, "数学符号乙"),
-    (0x2A00, 0x2AFF, "数学运算符补充"),
-    (0x2B00, 0x2BFF, "杂项符号和箭头"),
-    (0x2C60, 0x2C7F, "拉丁文扩展丙"),
-    (0x2D30, 0x2D7F, "提非纳文"),
-    (0x2E00, 0x2E7F, "标点补充"),
-    (0x2E80, 0x2EFF, "汉字部首补充"),
-    (0x2F00, 0x2FDF, "康熙部首"),
-    (0x2FF0, 0x2FFF, "表意文字描述字符"),
-    (0x3000, 0x303F, "中日韩符号和标点"),
-    (0x3040, 0x309F, "平假名"),
-    (0x30A0, 0x30FF, "片假名"),
-    (0x3100, 0x312F, "注音符号"),
-    (0x3130, 0x318F, "谚文兼容字母"),
-    (0x3190, 0x319F, "汉文训读符号"),
-    (0x31A0, 0x31BF, "注音符号扩展"),
-    (0x31C0, 0x31EF, "汉字笔画"),
-    (0x31F0, 0x31FF, "片假名音标扩展"),
-    (0x3200, 0x32FF, "带圈中日韩文字"),
-    (0x3300, 0x33FF, "中日韩兼容字符"),
-    (0x3400, 0x4DBF, "汉字扩展 A"),
-    (0x4DC0, 0x4DFF, "易经六十四卦"),
-    (0x4E00, 0x9FFF, "基本汉字"),
-    (0xA000, 0xA4CF, "彝文"),
-    (0xA720, 0xA7FF, "拉丁文扩展丁"),
-    (0xA960, 0xA97F, "谚文字母扩展"),
-    (0xAC00, 0xD7AF, "谚文音节"),
-    (0xD7B0, 0xD7FF, "谚文字母扩展"),
-    (0xE000, 0xF8FF, "专用区"),
-    (0xF900, 0xFAFF, "兼容汉字"),
-    (0xFB00, 0xFB4F, "字母连写形式"),
-    (0xFB50, 0xFDFF, "阿拉伯文连写形式"),
-    (0xFE00, 0xFE0F, "异体选择符"),
-    (0xFE10, 0xFE1F, "竖排标点"),
-    (0xFE20, 0xFE2F, "半附加符号"),
-    (0xFE30, 0xFE4F, "中日韩兼容标点"),
-    (0xFE50, 0xFE6F, "小写变体"),
-    (0xFE70, 0xFEFF, "阿拉伯文连写形式乙"),
-    (0xFF00, 0xFFEF, "半角和全角字符"),
-    (0xFFF0, 0xFFFF, "特殊字符"),
-    (0x1D400, 0x1D7FF, "数学字母"),
-    (0x1F000, 0x1F02F, "麻将牌"),
-    (0x1F030, 0x1F09F, "多米诺骨牌"),
-    (0x1F0A0, 0x1F0FF, "扑克牌"),
-    (0x1F100, 0x1F1FF, "带框字母"),
-    (0x1F200, 0x1F2FF, "带框汉字"),
-    (0x1F300, 0x1F5FF, "图画符号"),
-    (0x1F600, 0x1F64F, "表情"),
-    (0x1F650, 0x1F67F, "装饰花纹"),
-    (0x1F680, 0x1F6FF, "交通和地图符号"),
-    (0x1F780, 0x1F7FF, "几何图形扩展"),
-    (0x1F800, 0x1F8FF, "箭头补充丙"),
-    (0x1F900, 0x1F9FF, "图画符号补充"),
-    (0x1FA70, 0x1FAFF, "图画符号扩展"),
-    (0x20000, 0x2A6DF, "汉字扩展 B"),
-    (0x2A700, 0x2B73F, "汉字扩展 C"),
-    (0x2B740, 0x2B81F, "汉字扩展 D"),
-    (0x2B820, 0x2CEAF, "汉字扩展 E"),
-    (0x2CEB0, 0x2EBEF, "汉字扩展 F"),
-    (0x2EBF0, 0x2EE5F, "汉字扩展 I"),
-    (0x2F800, 0x2FA1F, "兼容汉字补充"),
-    (0x30000, 0x3134F, "汉字扩展 G"),
-    (0x31350, 0x323AF, "汉字扩展 H"),
+const BLOCKS: &[(u32, u32, ariadne_lang::Key)] = &[
+    (0x0000, 0x007F, key!("基本拉丁文")),
+    (0x0080, 0x00FF, key!("拉丁文补充")),
+    (0x0100, 0x024F, key!("拉丁文扩展")),
+    (0x0250, 0x02AF, key!("国际音标")),
+    (0x02B0, 0x036F, key!("修饰符号和附加符号")),
+    (0x0370, 0x03FF, key!("希腊文")),
+    (0x0400, 0x052F, key!("西里尔文")),
+    (0x0530, 0x058F, key!("亚美尼亚文")),
+    (0x0590, 0x05FF, key!("希伯来文")),
+    (0x0600, 0x06FF, key!("阿拉伯文")),
+    (0x0700, 0x074F, key!("叙利亚文")),
+    (0x0750, 0x077F, key!("阿拉伯文补充")),
+    (0x0780, 0x07BF, key!("它拿文")),
+    (0x0900, 0x097F, key!("天城文")),
+    (0x0980, 0x09FF, key!("孟加拉文")),
+    (0x0A00, 0x0A7F, key!("果鲁穆奇文")),
+    (0x0A80, 0x0AFF, key!("古吉拉特文")),
+    (0x0B00, 0x0B7F, key!("奥里亚文")),
+    (0x0B80, 0x0BFF, key!("泰米尔文")),
+    (0x0C00, 0x0C7F, key!("泰卢固文")),
+    (0x0C80, 0x0CFF, key!("卡纳达文")),
+    (0x0D00, 0x0D7F, key!("马拉雅拉姆文")),
+    (0x0D80, 0x0DFF, key!("僧伽罗文")),
+    (0x0E00, 0x0E7F, key!("泰文")),
+    (0x0E80, 0x0EFF, key!("老挝文")),
+    (0x0F00, 0x0FFF, key!("藏文")),
+    (0x1000, 0x109F, key!("缅甸文")),
+    (0x10A0, 0x10FF, key!("格鲁吉亚文")),
+    (0x1100, 0x11FF, key!("谚文字母")),
+    (0x1200, 0x139F, key!("埃塞俄比亚文")),
+    (0x13A0, 0x13FF, key!("切罗基文")),
+    (0x1400, 0x167F, key!("加拿大原住民音节文字")),
+    (0x1680, 0x169F, key!("欧甘文")),
+    (0x16A0, 0x16FF, key!("卢恩文")),
+    (0x1780, 0x17FF, key!("高棉文")),
+    (0x1800, 0x18AF, key!("蒙古文")),
+    (0x1950, 0x197F, key!("德宏傣文")),
+    (0x1980, 0x19DF, key!("新傣仂文")),
+    (0x1A20, 0x1AAF, key!("老傣文")),
+    (0x1D00, 0x1DBF, key!("音标扩展")),
+    (0x1DC0, 0x1DFF, key!("附加符号补充")),
+    (0x1E00, 0x1EFF, key!("拉丁文扩展附加")),
+    (0x1F00, 0x1FFF, key!("希腊文扩展")),
+    (0x2000, 0x206F, key!("常用标点")),
+    (0x2070, 0x209F, key!("上标和下标")),
+    (0x20A0, 0x20CF, key!("货币符号")),
+    (0x20D0, 0x20FF, key!("符号用附加符号")),
+    (0x2100, 0x214F, key!("字母式符号")),
+    (0x2150, 0x218F, key!("数字形式")),
+    (0x2190, 0x21FF, key!("箭头")),
+    (0x2200, 0x22FF, key!("数学运算符")),
+    (0x2300, 0x23FF, key!("杂项技术符号")),
+    (0x2400, 0x243F, key!("控制图片")),
+    (0x2440, 0x245F, key!("光学识别")),
+    (0x2460, 0x24FF, key!("带圈字母数字")),
+    (0x2500, 0x257F, key!("制表符")),
+    (0x2580, 0x259F, key!("方块元素")),
+    (0x25A0, 0x25FF, key!("几何图形")),
+    (0x2600, 0x26FF, key!("杂项符号")),
+    (0x2700, 0x27BF, key!("装饰符号")),
+    (0x27C0, 0x27EF, key!("数学符号甲")),
+    (0x27F0, 0x27FF, key!("箭头补充甲")),
+    (0x2800, 0x28FF, key!("盲文图案")),
+    (0x2900, 0x297F, key!("箭头补充乙")),
+    (0x2980, 0x29FF, key!("数学符号乙")),
+    (0x2A00, 0x2AFF, key!("数学运算符补充")),
+    (0x2B00, 0x2BFF, key!("杂项符号和箭头")),
+    (0x2C60, 0x2C7F, key!("拉丁文扩展丙")),
+    (0x2D30, 0x2D7F, key!("提非纳文")),
+    (0x2E00, 0x2E7F, key!("标点补充")),
+    (0x2E80, 0x2EFF, key!("汉字部首补充")),
+    (0x2F00, 0x2FDF, key!("康熙部首")),
+    (0x2FF0, 0x2FFF, key!("表意文字描述字符")),
+    (0x3000, 0x303F, key!("中日韩符号和标点")),
+    (0x3040, 0x309F, key!("平假名")),
+    (0x30A0, 0x30FF, key!("片假名")),
+    (0x3100, 0x312F, key!("注音符号")),
+    (0x3130, 0x318F, key!("谚文兼容字母")),
+    (0x3190, 0x319F, key!("汉文训读符号")),
+    (0x31A0, 0x31BF, key!("注音符号扩展")),
+    (0x31C0, 0x31EF, key!("汉字笔画")),
+    (0x31F0, 0x31FF, key!("片假名音标扩展")),
+    (0x3200, 0x32FF, key!("带圈中日韩文字")),
+    (0x3300, 0x33FF, key!("中日韩兼容字符")),
+    (0x3400, 0x4DBF, key!("汉字扩展 A")),
+    (0x4DC0, 0x4DFF, key!("易经六十四卦")),
+    (0x4E00, 0x9FFF, key!("基本汉字")),
+    (0xA000, 0xA4CF, key!("彝文")),
+    (0xA720, 0xA7FF, key!("拉丁文扩展丁")),
+    (0xA960, 0xA97F, key!("谚文字母扩展")),
+    (0xAC00, 0xD7AF, key!("谚文音节")),
+    (0xD7B0, 0xD7FF, key!("谚文字母扩展")),
+    (0xE000, 0xF8FF, key!("专用区")),
+    (0xF900, 0xFAFF, key!("兼容汉字")),
+    (0xFB00, 0xFB4F, key!("字母连写形式")),
+    (0xFB50, 0xFDFF, key!("阿拉伯文连写形式")),
+    (0xFE00, 0xFE0F, key!("异体选择符")),
+    (0xFE10, 0xFE1F, key!("竖排标点")),
+    (0xFE20, 0xFE2F, key!("半附加符号")),
+    (0xFE30, 0xFE4F, key!("中日韩兼容标点")),
+    (0xFE50, 0xFE6F, key!("小型变体")),
+    (0xFE70, 0xFEFF, key!("阿拉伯文连写形式乙")),
+    (0xFF00, 0xFFEF, key!("半角和全角字符")),
+    (0xFFF0, 0xFFFF, key!("特殊字符")),
+    (0x1D400, 0x1D7FF, key!("数学字母")),
+    (0x1F000, 0x1F02F, key!("麻将牌")),
+    (0x1F030, 0x1F09F, key!("多米诺骨牌")),
+    (0x1F0A0, 0x1F0FF, key!("扑克牌")),
+    (0x1F100, 0x1F1FF, key!("带框字母")),
+    (0x1F200, 0x1F2FF, key!("带框汉字")),
+    (0x1F300, 0x1F5FF, key!("图画符号")),
+    (0x1F600, 0x1F64F, key!("表情")),
+    (0x1F650, 0x1F67F, key!("装饰花纹")),
+    (0x1F680, 0x1F6FF, key!("交通和地图符号")),
+    (0x1F780, 0x1F7FF, key!("几何图形扩展")),
+    (0x1F800, 0x1F8FF, key!("箭头补充丙")),
+    (0x1F900, 0x1F9FF, key!("图画符号补充")),
+    (0x1FA70, 0x1FAFF, key!("图画符号扩展")),
+    (0x20000, 0x2A6DF, key!("汉字扩展 B")),
+    (0x2A700, 0x2B73F, key!("汉字扩展 C")),
+    (0x2B740, 0x2B81F, key!("汉字扩展 D")),
+    (0x2B820, 0x2CEAF, key!("汉字扩展 E")),
+    (0x2CEB0, 0x2EBEF, key!("汉字扩展 F")),
+    (0x2EBF0, 0x2EE5F, key!("汉字扩展 I")),
+    (0x2F800, 0x2FA1F, key!("兼容汉字补充")),
+    (0x30000, 0x3134F, key!("汉字扩展 G")),
+    (0x31350, 0x323AF, key!("汉字扩展 H")),
 ];
 
 #[cfg(test)]

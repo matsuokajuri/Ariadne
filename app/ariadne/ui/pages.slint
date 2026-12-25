@@ -1,5 +1,6 @@
 // 画面区域里的内容：开始页、音乐页、曲目列表、字幕。
 
+import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
 import { SpeedButton, Volume } from "desks.slint";
@@ -13,7 +14,10 @@ export struct Track {
 // 一句歌词，和它的翻译
 export struct Lyric {
     text: string,
+    // 空的就用界面的字体
+    font: string,
     more: string,
+    more-font: string,
 }
 
 // 字幕里样式相同的一小段
@@ -26,6 +30,8 @@ export struct Piece {
 
 export struct Caption {
     text: string,
+    // 设置里没有指定字体时用的；空的就用界面的字体
+    font: string,
     // 混着几种样式：逐行逐段画；否则整段一起排，能自动换行
     mixed: bool,
     lines: [[Piece]],
@@ -53,12 +59,13 @@ export struct Picture {
 }
 
 component Outlined inherits Text {
+    in property <string> own;
     in property <color> outline;
     // 宽度是 0 也会画一条细线，不要描边时连颜色也去掉
     stroke: Look.sub-edge == 0 ? transparent : root.outline;
     stroke-width: Look.sub-edge == 0 ? 0px : max(1px, min(7px, self.font-size * Look.sub-edge));
     stroke-style: outside;
-    font-family: Look.sub-font;
+    font-family: Look.sub-font != "" ? Look.sub-font : root.own;
 }
 
 // 垫在字后面的底色，刚好和字一样宽
@@ -83,6 +90,7 @@ component CaptionText inherits VerticalLayout {
             size: root.size;
             Outlined {
                 text: root.c.text;
+                own: root.c.font;
                 font-size: root.size;
                 font-weight: root.c.bold ? 700 : Look.sub-weight;
                 font-italic: root.c.italic;
@@ -100,6 +108,7 @@ component CaptionText inherits VerticalLayout {
                 size: root.size;
                 for p in pieces: Outlined {
                     text: p.text;
+                    own: root.c.font;
                     font-size: root.size;
                     font-weight: p.bold ? 700 : Look.sub-weight;
                     font-italic: p.italic;
@@ -169,6 +178,7 @@ component LyricLine inherits Rectangle {
         spacing: 4px;
         Label {
             text: root.line.text;
+            font-family: root.line.font;
             font-size: 18px * Look.lyrics;
             font-weight: 600;
             wrap: word-wrap;
@@ -177,6 +187,7 @@ component LyricLine inherits Rectangle {
         }
         if root.line.more != "" && Look.translate: Label {
             text: root.line.more;
+            font-family: root.line.more-font;
             font-size: 14px * Look.lyrics;
             wrap: word-wrap;
             color: root.current || !root.timed ? P.ink2 : P.ink2.with-alpha(50%);
@@ -325,7 +336,7 @@ export component Song inherits Rectangle {
                     height: 24px;
                     from: Tune.from;
                     to: Tune.to;
-                    label: "进度";
+                    label: T.t("进度");
                     enabled: root.can-play;
                     value: root.progress;
                     hover-text: root.time-hover;
@@ -346,7 +357,7 @@ export component Song inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         IconButton {
-                            tip: root.order == 0 ? "顺序播放" : root.order == 1 ? "列表循环" : root.order == 2 ? "单曲循环" : "随机播放";
+                            tip: root.order == 0 ? T.t("顺序播放") : root.order == 1 ? T.t("列表循环") : root.order == 2 ? T.t("单曲循环") : T.t("随机播放");
                             icon: root.order == 2 ? Icons.repeat-one : root.order == 3 ? Icons.shuffle : Icons.repeat;
                             lit: root.order != 0;
                             clicked => { root.act("order"); }
@@ -354,7 +365,7 @@ export component Song inherits Rectangle {
                     }
                     VerticalLayout {
                         alignment: center;
-                        IconButton { side: 44px; icon-size: 24px; tip: "上一首"; keys: ""; enabled: root.many; icon: Icons.prev; clicked => { root.act("song-prev"); } }
+                        IconButton { side: 44px; icon-size: 24px; tip: T.t("上一首"); keys: ""; enabled: root.many; icon: Icons.prev; clicked => { root.act("song-prev"); } }
                     }
                     Rectangle {
                         width: 52px;
@@ -363,14 +374,14 @@ export component Song inherits Rectangle {
                         background: big.pressed ? P.accent.darker(12%) : big.has-hover ? P.accent.brighter(8%) : P.accent;
                         animate background { duration: P.quick; easing: ease-out; }
                         accessible-role: button;
-                        accessible-label: root.playing ? "暂停" : "播放";
+                        accessible-label: root.playing ? T.t("暂停") : T.t("播放");
                         accessible-action-default => { root.act("play"); }
                         Icon { size: 28px; filled: true; commands: root.playing ? Icons.pause : Icons.play; ink: P.on-accent; }
                         big := TouchArea { enabled: root.can-play; clicked => { root.act("play"); } }
                     }
                     VerticalLayout {
                         alignment: center;
-                        IconButton { side: 44px; icon-size: 24px; tip: "下一首"; keys: ""; enabled: root.many; icon: Icons.next; clicked => { root.act("song-next"); } }
+                        IconButton { side: 44px; icon-size: 24px; tip: T.t("下一首"); keys: ""; enabled: root.many; icon: Icons.next; clicked => { root.act("song-next"); } }
                     }
                     VerticalLayout {
                         alignment: center;
@@ -450,7 +461,7 @@ export component TrackList inherits Rectangle {
         height: 44px;
         padding-left: 20px;
         padding-right: 20px;
-        Label { text: "曲目"; font-weight: 600; horizontal-stretch: 1; }
+        Label { text: T.t("曲目"); font-weight: 600; horizontal-stretch: 1; }
         Label { text: (root.at + 1) + " / " + root.tracks.length; font-size: 12px; color: P.ink3; }
     }
     list := ListView {
@@ -492,9 +503,9 @@ export component Unlock inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: "此文件受密码保护"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { text: T.t("此文件受密码保护"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
-    Label { text: "密码仅在本次运行期间保留，不会写入磁盘"; color: P.ink2; horizontal-alignment: center; }
+    Label { text: T.t("密码仅在本次运行期间保留，不会写入磁盘"); color: P.ink2; horizontal-alignment: center; }
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
@@ -507,7 +518,7 @@ export component Unlock inherits VerticalLayout {
             border-color: input.has-focus ? P.accent : P.line2;
             background: P.raised;
             clip: true;
-            if input.text == "" && input.preedit-text == "": Label { x: 12px; text: "密码"; color: P.ink3; }
+            if input.text == "" && input.preedit-text == "": Label { x: 12px; text: T.t("密码"); color: P.ink3; }
             input := TextInput {
                 property <int> tries: Lock.tries;
                 property <bool> seen;
@@ -521,29 +532,29 @@ export component Unlock inherits VerticalLayout {
                 input-type: self.seen ? InputType.text : InputType.password;
                 selection-background-color: P.accent.with-alpha(40%);
                 text <=> Lock.text;
-                accessible-label: "密码";
+                accessible-label: T.t("密码");
                 init => { self.focus(); }
                 changed tries => { self.focus(); self.select-all(); }
                 accepted => { Lock.go(self.text); }
             }
-            IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? "隐藏密码" : "显示密码"; clicked => { input.seen = !input.seen; input.focus(); } }
+            IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? T.t("隐藏密码") : T.t("显示密码"); clicked => { input.seen = !input.seen; input.focus(); } }
         }
         Rectangle {
-            width: 72px;
+            width: max(72px, go-text.preferred-width + 28px);
             height: 36px;
             border-radius: 8px;
             opacity: input.text == "" || Lock.busy ? 0.5 : 1;
             background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: button;
-            accessible-label: "打开";
+            accessible-label: T.t("打开");
             accessible-action-default => { Lock.go(input.text); }
-            Label { text: "打开"; color: P.on-accent; font-weight: 600; }
+            go-text := Label { text: T.t("打开"); color: P.on-accent; font-weight: 600; }
             ta := TouchArea { clicked => { Lock.go(input.text); } }
         }
     }
     Rectangle { height: 12px; }
-    Label { height: 20px; text: Lock.busy ? "正在打开…" : Lock.tries > 0 ? "密码错误，请重试" : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
+    Label { height: 20px; text: Lock.busy ? T.t("正在打开…") : Lock.tries > 0 ? T.t("密码错误，请重试") : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
 }
 
 export component Welcome inherits VerticalLayout {
@@ -562,32 +573,36 @@ export component Welcome inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: "将文件拖放到此处"; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { text: T.t("将文件拖放到此处"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
-    Label { text: "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"; color: P.ink2; horizontal-alignment: center; }
+    HorizontalLayout {
+        padding-left: 40px;
+        padding-right: 40px;
+        Label { text: T.t("支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"); color: P.ink2; horizontal-alignment: center; wrap: word-wrap; }
+    }
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
         Rectangle {
-            width: 128px;
+            width: max(128px, open-text.preferred-width + 36px);
             height: 36px;
             border-radius: 8px;
             background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: button;
-            accessible-label: "打开文件";
+            accessible-label: T.t("打开文件");
             accessible-action-default => { root.open(); }
-            Label { text: "打开文件…"; color: P.on-accent; font-weight: 600; }
+            open-text := Label { text: T.t("打开文件…"); color: P.on-accent; font-weight: 600; }
             ta := TouchArea { clicked => { root.open(); } }
         }
     }
     Rectangle { height: 40px; }
     HorizontalLayout {
         alignment: center;
-        spacing: 24px;
-        KeyHelp { keys: ["空格"]; text: "继续"; }
-        KeyHelp { keys: ["←", "→"]; text: "前进和后退"; }
-        KeyHelp { keys: ["Ctrl", "←", "→"]; text: "切换文件"; }
-        KeyHelp { keys: ["F"]; text: "全屏"; }
+        spacing: P.window-width < 820px ? 14px : 24px;
+        KeyHelp { keys: ["空格"]; text: T.t("继续"); }
+        KeyHelp { keys: ["←", "→"]; text: T.t("前进和后退"); }
+        KeyHelp { keys: ["Ctrl", "←", "→"]; text: T.t("切换文件"); }
+        KeyHelp { keys: ["F"]; text: T.t("全屏"); }
     }
 }

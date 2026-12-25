@@ -899,7 +899,7 @@ impl Desk<'_> {
             let Some(mut n) = comment(c) else { continue };
             let who = c.at("personId").and_then(|i| self.people.get(i));
             if let Some(who) = who.filter(|w| !w.is_empty()) {
-                n.text = format!("{who}：{}", n.text);
+                n.text = ariadne_lang::pair(who, &n.text);
             }
             match out.iter_mut().find(|o| o.at == n.at) {
                 Some(o) => {

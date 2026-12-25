@@ -136,7 +136,7 @@ fn find() -> Option<PathBuf> {
 }
 
 fn failed(what: impl std::fmt::Display) -> DecodeError {
-    DecodeError::Unsupported(format!("网页排版失败（{what}）"))
+    crate::told(tf!("网页排版失败（{why}）", why = what))
 }
 
 pub struct Browser {
@@ -152,7 +152,7 @@ pub struct Browser {
 impl Browser {
     fn start(exe: &Path) -> std::io::Result<Browser> {
         if closing() {
-            return Err(std::io::Error::other("正在退出"));
+            return Err(std::io::Error::other("closing"));
         }
         let mut dir = Scratch::new()?;
         let (theirs_in, to) = pipe()?;
@@ -186,9 +186,10 @@ impl Browser {
                 "--no-pings",
                 "--mute-audio",
                 "--hide-scrollbars",
-                "--lang=zh-CN",
                 "--allow-file-access-from-files=false",
             ])
+            // 网页没写语言时用哪国的字形。
+            .arg(format!("--lang={}", crate::home::home().tag))
             .arg(data)
             .arg("about:blank")
             // 它自己的临时文件也放进来，一起删。
@@ -220,7 +221,7 @@ impl Browser {
                 Err(RecvTimeoutError::Timeout) if !left.is_zero() && !closing() => {
                     continue;
                 }
-                Err(_) => return Err(failed(format!("等待 {what} 超时"))),
+                Err(_) => return Err(failed(tf!("等待浏览器响应超时（{what}）", what))),
             };
             if let Some(v) = take(&mut m) {
                 return Ok(v);
@@ -248,7 +249,7 @@ impl Browser {
         let id = self.send(method, params)?;
         let r = self.wait(method, |m| (m["id"] == json!(id)).then(|| m.take()))?;
         match r.get("error") {
-            Some(e) => Err(failed(format!("{method}：{}", e["message"]))),
+            Some(e) => Err(failed(format!("{method}: {}", e["message"]))),
             None => Ok(r["result"].clone()),
         }
     }
@@ -263,7 +264,7 @@ impl Browser {
             s["sessionId"]
                 .as_str()
                 .map(str::to_owned)
-                .ok_or_else(|| failed("无法新建页面"))
+                .ok_or_else(|| failed(t!("无法新建页面")))
         })();
         self.page = main;
         new
@@ -369,7 +370,7 @@ impl Typesetter {
     /// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
     /// 返回 PDF 和 `lay()` 的结果。
     pub fn typeset(self, html: &str) -> Result<(Vec<u8>, Value)> {
-        let mut b = self.0.join().map_err(|_| failed("无法启动浏览器"))??;
+        let mut b = self.0.join().map_err(|_| failed(t!("无法启动浏览器")))??;
         b.until = Instant::now() + PATIENCE * 3;
         let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
         b.ask(
@@ -380,7 +381,9 @@ impl Typesetter {
         let seen = b.ask("Runtime.evaluate", ask)?;
         if let Some(e) = seen.get("exceptionDetails") {
             return Err(failed(
-                e["exception"]["description"].as_str().unwrap_or("脚本出错"),
+                e["exception"]["description"]
+                    .as_str()
+                    .unwrap_or(t!("脚本出错")),
             ));
         }
         let pdf = b.ask(
@@ -440,7 +443,7 @@ impl Typesetter {
     /// 印一批网页，几份同时印；空白的那份返回 `None`。`n` 不能是 0。
     /// 网页里的东西全从 `batch` 拿，它没有的就当没有。
     pub fn print_all(self, n: usize, batch: &dyn Batch) -> Result<Vec<Option<Vec<u8>>>> {
-        let mut b = self.0.join().map_err(|_| failed("无法启动浏览器"))??;
+        let mut b = self.0.join().map_err(|_| failed(t!("无法启动浏览器")))??;
         b.until = Instant::now() + PATIENCE;
         let cores = std::thread::available_parallelism().map_or(4, |c| c.get());
         let many = n.min(BENCHES).min(cores.div_ceil(2));
@@ -477,7 +480,7 @@ impl Typesetter {
             benches.push(d);
         }
         while benches.iter().any(|d| d.step != Step::Done) {
-            let mut m = b.wait("印好的一章", |m| Some(m.take()))?;
+            let mut m = b.wait(t!("页面输出"), |m| Some(m.take()))?;
             let Some(d) = m["sessionId"]
                 .as_str()
                 .and_then(|s| benches.iter_mut().find(|d| d.page == s))
@@ -513,7 +516,7 @@ impl Typesetter {
                     d.id = b.tell(&d.page, "Runtime.evaluate", ask)?;
                     d.step = Step::Look;
                 }
-                Some("Inspector.targetCrashed") => return Err(failed("浏览器出错")),
+                Some("Inspector.targetCrashed") => return Err(failed(t!("浏览器出错"))),
                 Some(_) => {}
                 None if m["id"] == json!(d.id) => {
                     if let Some(e) = m.get("error") {
@@ -568,7 +571,7 @@ impl Bench {
 }
 
 fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
-    let data = pdf["data"].as_str().ok_or_else(|| failed("没有内容"))?;
+    let data = pdf["data"].as_str().ok_or_else(|| failed(t!("没有内容")))?;
     base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(failed)

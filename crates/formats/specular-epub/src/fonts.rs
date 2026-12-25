@@ -3,7 +3,7 @@
 //! "Garamond" never mixes with an installed one.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use fontique::{
     Blob, Collection, CollectionOptions, FontInfoOverride, FontStyle, FontWeight, GenericFamily,
@@ -38,13 +38,18 @@ pub struct PlatformFonts {
     pub fallback: &'static [&'static str],
 }
 
-static PLATFORM: OnceLock<PlatformFonts> = OnceLock::new();
+static PLATFORM: RwLock<Option<PlatformFonts>> = RwLock::new(None);
+
+fn platform() -> Option<PlatformFonts> {
+    *PLATFORM.read().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Reads the platform's fonts for every book from now on, whatever its
-/// [`crate::PageSetup::system_fonts`] says: the bundled fonts have no ideographs. Takes
-/// effect once, before the first book.
+/// [`crate::PageSetup::system_fonts`] says: the bundled fonts have no ideographs. A
+/// later call changes the languages' families and the fallback for the books opened after
+/// it; what the generic families stand for is settled by the first book.
 pub fn use_platform_fonts(fonts: PlatformFonts) {
-    let _ = PLATFORM.set(fonts);
+    *PLATFORM.write().unwrap_or_else(|e| e.into_inner()) = Some(fonts);
 }
 
 /// The platform's fonts with the bundled ones, found once and copied for every book.
@@ -96,8 +101,10 @@ pub struct BookFonts {
 
 impl BookFonts {
     pub fn new(system: bool, language: Option<&str>) -> BookFonts {
-        let platform = PLATFORM.get();
-        let collection = platform.map_or_else(|| bundled_collection(system), platform_collection);
+        let platform = platform();
+        let collection = platform
+            .as_ref()
+            .map_or_else(|| bundled_collection(system), platform_collection);
         let native = platform
             .zip(language)
             .and_then(|(p, l)| {
@@ -207,7 +214,7 @@ impl BookFonts {
                 quoted(&mut out, &name.replace('"', ""));
             }
         }
-        let fallback = PLATFORM.get().map_or(&[][..], |p| p.fallback);
+        let fallback = platform().map_or(&[][..], |p| p.fallback);
         for b in self.native.iter().chain(fallback).chain(&BUNDLED) {
             quoted(&mut out, b);
         }

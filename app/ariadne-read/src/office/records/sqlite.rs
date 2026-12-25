@@ -74,7 +74,7 @@ fn wrong(e: &specular_sandbox::Error) -> DecodeError {
             message,
         } => DecodeError::Malformed(message.clone()),
         Error::Remote { message, .. } => DecodeError::Unsupported(message.clone()),
-        e => DecodeError::Unsupported(format!("无法启动数据库读取进程：{e}")),
+        e => crate::told(tf!("无法启动数据库读取进程（{why}）", why = e)),
     }
 }
 
@@ -120,23 +120,23 @@ pub fn open(source: &Arc<Source>) -> Made {
         }
     }
     if out.is_empty() {
-        return Err(DecodeError::Unsupported(if lost > 0 {
-            "数据库仅包含无法读取的虚拟表（如全文索引）".into()
+        return Err(crate::told(if lost > 0 {
+            t!("数据库仅包含无法读取的虚拟表（如全文索引）")
         } else {
-            "数据库为空，不包含任何表".into()
+            t!("数据库不包含任何表")
         }));
     }
-    let mut what = format!("SQLite 数据库，{tables} 张表");
+    let mut what = vec![t!("SQLite 数据库").to_owned(), tf!("{n} 张表", n = tables)];
     if views > 0 {
-        what += &format!("，{views} 个视图");
+        what.push(tf!("{n} 个视图", n = views));
     }
     if lost > 0 {
-        what += &format!("；另有 {lost} 个虚拟表无法读取");
+        what.push(tf!("{n} 个虚拟表无法读取", n = lost));
     }
     if rough {
-        what += "；行数为估计值";
+        what.push(t!("行数为估计值").into());
     }
-    Ok((what, out))
+    Ok((ariadne_lang::clauses(&what), out))
 }
 
 impl Shelf {
@@ -288,7 +288,7 @@ impl Records for Shelf {
                 out.extend(self.read(from + half as u64, n - half, cols, brief));
                 return out;
             }
-            Err(e) => return vec![vec![Datum::faint(format!("无法读取：{e}"))]],
+            Err(e) => return vec![vec![Datum::faint(tf!("无法读取：{why}", why = e))]],
         };
         if let (Order::Sparse { seen, .. }, Some(SqlValue::Int(id))) =
             (&self.order, rows.first().and_then(|r| r.last()))

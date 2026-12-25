@@ -1,76 +1,177 @@
-//! 没读全的地方。上游读得不全时，在编码说明和模型的备注里用英文记了一句；这里翻成中文，
+//! 没读全的地方。上游读得不全时，在编码说明和模型的备注里用英文记了一句；这里换成给用户看的话，
 //! 写在文件名旁边，不让人把残缺的画面当成完整的。
 
+use ariadne_lang::{Key, fill};
 use specular_decode::{Format, Session};
 
-/// 编码说明里的一句，和中文怎么说。`{}` 是它前面的数。
-const IN_CODING: &[(&str, &str)] = &[
-    (" elements not drawn", "{} 个图形未显示"),
-    (" pictures not shown", "{} 张图片未显示"),
-    (" bitmaps not shown", "{} 张图片未显示"),
-    (" bitmaps skipped", "{} 张图片未显示"),
-    (" shapes drawn as boxes", "{} 个图形仅显示为方框"),
-    (" layer(s) not decodable", "{} 个图层无法解码"),
-    (" adjustment layer not drawn", "{} 个调整图层未生效"),
-    (" adjustment layers not drawn", "{} 个调整图层未生效"),
-    ("layer effects not drawn", "图层效果未显示"),
+const NONE: Key = Key("");
+
+/// 编码说明里的一句，和给用户看的话：不知道有几个时怎么说，知道时怎么说。
+const IN_CODING: &[(&str, Key, Key)] = &[
+    (
+        " elements not drawn",
+        key!("部分图形未显示"),
+        key!("{n} 个图形未显示"),
+    ),
+    (
+        " pictures not shown",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " bitmaps not shown",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " bitmaps skipped",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " shapes drawn as boxes",
+        key!("部分图形仅显示为方框"),
+        key!("{n} 个图形仅显示为方框"),
+    ),
+    (
+        " layer(s) not decodable",
+        key!("部分图层无法解码"),
+        key!("{n} 个图层无法解码"),
+    ),
+    (
+        " adjustment layer not drawn",
+        key!("部分调整图层未生效"),
+        key!("{n} 个调整图层未生效"),
+    ),
+    (
+        " adjustment layers not drawn",
+        key!("部分调整图层未生效"),
+        key!("{n} 个调整图层未生效"),
+    ),
+    ("layer effects not drawn", key!("图层效果未显示"), NONE),
     (
         " drawn as Normal)",
-        "部分图层的混合模式不受支持，已按正常模式显示",
+        key!("部分图层的混合模式不受支持，已按正常模式显示"),
+        NONE,
     ),
-    ("layer data missing", "部分图层缺少数据"),
-    ("text not shown", "文字未显示"),
-    ("clipping ignored", "剪裁未生效，可能显示多余内容"),
-    ("delta images not shown", "部分帧未显示"),
-    ("first frame of an animation", "动态图像，仅显示第一帧"),
-    (", first frame (", "仅显示第一帧"),
-    ("file ends early", "文件不完整，末尾数据缺失"),
-    (", truncated", "文件不完整，末尾数据缺失"),
+    ("layer data missing", key!("部分图层缺少数据"), NONE),
+    ("text not shown", key!("文字未显示"), NONE),
+    (
+        "clipping ignored",
+        key!("剪裁未生效，可能显示多余内容"),
+        NONE,
+    ),
+    ("delta images not shown", key!("部分帧未显示"), NONE),
+    (
+        "first frame of an animation",
+        key!("动态图像，仅显示第一帧"),
+        NONE,
+    ),
+    (", first frame (", key!("仅显示第一帧"), NONE),
+    ("file ends early", key!("文件不完整，末尾数据缺失"), NONE),
+    (", truncated", key!("文件不完整，末尾数据缺失"), NONE),
 ];
 
-/// 模型备注里的一句，和中文怎么说；空的是无关紧要、不用说的。
-const IN_NOTES: &[(&str, &str)] = &[
-    ("unit: ", ""),
-    ("coordinates shifted", ""),
-    ("after the last triangle ignored", ""),
-    ("PCX pictures beside the model", "未加载贴图"),
-    ("textures are not loaded", "未加载贴图"),
-    ("animation frames", "动态模型，仅显示第一帧"),
-    ("frames of motion not played", "不支持播放动作，仅显示骨架"),
-    ("motion capture skeleton", "仅含动作数据，显示为骨架"),
-    ("bind pose", "动态模型，显示为初始姿态"),
-    ("cut short", "文件不完整，末尾数据缺失"),
-    ("points and lines", "点和线未显示"),
-    ("points, lines and curves", "点和线未显示"),
-    ("line cells not drawn", "点和线未显示"),
-    ("COLLADA lines", "点和线未显示"),
-    ("splines and convex meshes", "曲线未显示"),
-    ("no saved render mesh", "{} 个曲面缺少显示网格，未显示"),
+/// 模型备注里的一句，写法同上；空的是无关紧要、不用说的。
+const IN_NOTES: &[(&str, Key, Key)] = &[
+    ("unit: ", NONE, NONE),
+    ("coordinates shifted", NONE, NONE),
+    ("after the last triangle ignored", NONE, NONE),
+    ("PCX pictures beside the model", key!("未加载贴图"), NONE),
+    ("textures are not loaded", key!("未加载贴图"), NONE),
+    ("animation frames", key!("动态模型，仅显示第一帧"), NONE),
+    (
+        "frames of motion not played",
+        key!("不支持播放动作，仅显示骨架"),
+        NONE,
+    ),
+    (
+        "motion capture skeleton",
+        key!("仅含动作数据，显示为骨架"),
+        NONE,
+    ),
+    ("bind pose", key!("动态模型，显示为初始姿态"), NONE),
+    ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
+    ("points and lines", key!("点和线未显示"), NONE),
+    ("points, lines and curves", key!("点和线未显示"), NONE),
+    ("line cells not drawn", key!("点和线未显示"), NONE),
+    ("COLLADA lines", key!("点和线未显示"), NONE),
+    ("splines and convex meshes", key!("曲线未显示"), NONE),
+    (
+        "no saved render mesh",
+        key!("部分曲面缺少显示网格，未显示"),
+        key!("{n} 个曲面缺少显示网格，未显示"),
+    ),
     (
         "curves, points, annotations or lights",
-        "{} 个曲线、点或标注未显示",
+        key!("部分曲线、点或标注未显示"),
+        key!("{n} 个曲线、点或标注未显示"),
     ),
-    ("SubD objects", "{} 个细分曲面未显示"),
-    ("control cage", "细分曲面未平滑，显示为控制网格"),
-    ("curved triangle edges", "曲边显示为直线"),
-    ("hidden objects", "{} 个隐藏对象未显示"),
-    ("damaged records", "已跳过 {} 处损坏的数据"),
-    ("the package holds several", "包含多个模型，仅显示第一个"),
-    ("material library", "缺少材质文件"),
-    ("layers not found or unreadable", "缺少 {} 个引用文件"),
-    ("model part that is missing", "引用的零件不在文件中"),
-    ("does not exist", "引用的零件不在文件中"),
-    ("definition the file lacks", "引用的零件不在文件中"),
-    ("operands not subtracted", "部分开洞未扣除"),
-    ("B-rep", "部分曲面未显示"),
-    ("required extension", "使用了不支持的扩展，显示效果可能有误"),
-    ("not applied", "部分变形未生效"),
-    ("(the cap)", "重复零件过多，仅显示一部分"),
-    ("used too many times", "重复零件过多，仅显示一部分"),
-    ("referenced too many times", "重复零件过多，仅显示一部分"),
-    ("instanced too many times", "重复零件过多，仅显示一部分"),
-    ("too many prims", "零件过多，仅显示一部分"),
-    ("too large", "零件过多，仅显示一部分"),
+    (
+        "SubD objects",
+        key!("部分细分曲面未显示"),
+        key!("{n} 个细分曲面未显示"),
+    ),
+    ("control cage", key!("细分曲面未平滑，显示为控制网格"), NONE),
+    ("curved triangle edges", key!("曲边显示为直线"), NONE),
+    (
+        "hidden objects",
+        key!("部分隐藏对象未显示"),
+        key!("{n} 个隐藏对象未显示"),
+    ),
+    (
+        "damaged records",
+        key!("已跳过损坏的数据"),
+        key!("已跳过 {n} 处损坏的数据"),
+    ),
+    (
+        "the package holds several",
+        key!("包含多个模型，仅显示第一个"),
+        NONE,
+    ),
+    ("material library", key!("缺少材质文件"), NONE),
+    (
+        "layers not found or unreadable",
+        key!("缺少引用文件"),
+        key!("缺少 {n} 个引用文件"),
+    ),
+    (
+        "model part that is missing",
+        key!("引用的零件不在文件中"),
+        NONE,
+    ),
+    ("does not exist", key!("引用的零件不在文件中"), NONE),
+    (
+        "definition the file lacks",
+        key!("引用的零件不在文件中"),
+        NONE,
+    ),
+    ("operands not subtracted", key!("部分开洞未扣除"), NONE),
+    ("B-rep", key!("部分曲面未显示"), NONE),
+    (
+        "required extension",
+        key!("使用了不支持的扩展，显示效果可能有误"),
+        NONE,
+    ),
+    ("not applied", key!("部分变形未生效"), NONE),
+    ("(the cap)", key!("重复零件过多，仅显示一部分"), NONE),
+    (
+        "used too many times",
+        key!("重复零件过多，仅显示一部分"),
+        NONE,
+    ),
+    (
+        "referenced too many times",
+        key!("重复零件过多，仅显示一部分"),
+        NONE,
+    ),
+    (
+        "instanced too many times",
+        key!("重复零件过多，仅显示一部分"),
+        NONE,
+    ),
+    ("too many prims", key!("零件过多，仅显示一部分"), NONE),
+    ("too large", key!("零件过多，仅显示一部分"), NONE),
 ];
 
 /// 没列在上面、但看得出是缺了东西的说法。
@@ -96,17 +197,21 @@ fn number(text: &str, at: usize) -> &str {
     &head[from..]
 }
 
-/// 中文的一句，填上数；原文没写是几个的就不说。
-fn say(chinese: &str, n: &str) -> String {
-    if n.is_empty() {
-        chinese
-            .replace("缺少 {} 个", "缺少")
-            .replace("跳过 {} 处", "跳过")
-            .replace("{} 个", "部分")
-            .replace("{} 张", "部分")
+/// 给用户看的一句，填上数；原文没写是几个的就不说。
+fn say(bare: Key, counted: Key, n: &str) -> String {
+    if n.is_empty() || counted.is_empty() {
+        bare.text().to_owned()
     } else {
-        chinese.replace("{}", n)
+        fill(counted.text(), &[("n", &n)])
     }
+}
+
+/// 自己写的备注前面的记号，[`of_notes`] 照原样给用户看。
+const OWN: char = '\u{1}';
+
+/// 自己写进模型备注里的话。
+pub(crate) fn own(note: impl std::fmt::Display) -> String {
+    format!("{OWN}{note}")
 }
 
 /// 编码说明里说没读全的地方。
@@ -119,9 +224,9 @@ fn coding(format: Format, text: &str) -> Vec<String> {
     let mut out = Vec::new();
     if text.contains("embedded preview only") {
         let what = if format == Format::Raw {
-            "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
+            t!("仅显示相机内嵌的预览图，暂不支持此 RAW 格式")
         } else {
-            "仅显示文件内嵌的预览图，暂不支持读取其内容"
+            t!("仅显示文件内嵌的预览图，暂不支持读取其内容")
         };
         out.push(what.to_owned());
     }
@@ -129,32 +234,37 @@ fn coding(format: Format, text: &str) -> Vec<String> {
         // “3 frames at 12 fps”：不止一帧的本来会动。
         let frames = text.find(" frames").map(|p| number(text, p));
         if frames.is_some_and(|n| n != "1" && !n.is_empty()) || text.contains("ActionScript") {
-            out.push("不支持播放 Flash 动画，仅显示第一帧".into());
+            out.push(t!("不支持播放 Flash 动画，仅显示第一帧").into());
         }
     }
-    for (english, chinese) in IN_CODING {
+    for (english, bare, counted) in IN_CODING {
         if let Some(p) = text.find(english) {
-            out.push(say(chinese, number(text, p)));
+            out.push(say(*bare, *counted, number(text, p)));
         }
     }
     out.dedup();
     out
 }
 
-/// 模型的备注里说没读全的地方。已经是中文的是自己写的，照原样。
+/// 模型的备注里说没读全的地方。
 pub(crate) fn of_notes(notes: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for n in notes {
-        let t = if !n.is_ascii() && n.chars().any(|c| c > '\u{2e7f}') {
-            n.clone()
-        } else if let Some((english, chinese)) = IN_NOTES.iter().find(|(e, _)| n.contains(e)) {
+        let t = if let Some(own) = n.strip_prefix(OWN) {
+            own.to_owned()
+        } else if let Some((english, bare, counted)) = IN_NOTES.iter().find(|(e, ..)| n.contains(e))
+        {
             // 数写在句子最前面，或者紧挨着这个词。
             let near = number(n, n.find(english).map_or(0, |p| n[..p].trim_end().len()));
             let first = n.split(' ').next().unwrap_or_default();
             let lead = first.bytes().all(|c| c.is_ascii_digit());
-            say(chinese, if near.is_empty() && lead { first } else { near })
+            say(
+                *bare,
+                *counted,
+                if near.is_empty() && lead { first } else { near },
+            )
         } else if LACKS.iter().any(|l| n.contains(l)) {
-            "部分内容未显示".to_owned()
+            t!("部分内容未显示").to_owned()
         } else {
             continue;
         };
@@ -211,7 +321,7 @@ mod tests {
                 "points and lines are not shown",
                 "2 vertex and 5 line cells not drawn",
                 "something strange was skipped",
-                "三维实体画成了线框",
+                &own("三维实体画成了线框"),
             ]),
             [
                 "7 个曲面缺少显示网格，未显示",
@@ -225,9 +335,10 @@ mod tests {
             of(&["2 layers not found or unreadable: a, b"]),
             ["缺少 2 个引用文件"]
         );
-        // 没写是几个的，不留空格和占位。
-        assert_eq!(say("{} 个图形未显示", ""), "部分图形未显示");
-        assert_eq!(say("缺少 {} 个引用文件", ""), "缺少引用文件");
-        assert_eq!(say("已跳过 {} 处损坏的数据", ""), "已跳过损坏的数据");
+        // 没写是几个的就不说。
+        assert_eq!(
+            say(Key("部分图形未显示"), Key("{n} 个图形未显示"), ""),
+            "部分图形未显示"
+        );
     }
 }

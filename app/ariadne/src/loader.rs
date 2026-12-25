@@ -161,7 +161,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
             Job::Loose(p) => open(&p, loose, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
-        reply(r.unwrap_or_else(|_| Err("解码时出错，文件可能已损坏".into())));
+        reply(r.unwrap_or_else(|_| Err(t!("解码时出错，文件可能已损坏").into())));
     });
     if let Err(e) = r {
         eprintln!("无法启动后台线程：{e}");
@@ -201,7 +201,7 @@ fn note(path: &Path, l: &Loaded) -> String {
         v.extend(scene::note(&*l.session));
     } else if l.sheet.is_some() {
         if l.pages > 1 {
-            v.push(format!("{} 张图", l.pages));
+            v.push(tf!("{n} 张图", n = l.pages));
         }
     } else if let Some(t) = &l.table {
         // 图表工作表没有行列。
@@ -209,19 +209,19 @@ fn note(path: &Path, l: &Loaded) -> String {
             v.push(p.extent());
         }
         if t.tabs().len() > 1 {
-            v.push(format!("{} 张表", t.tabs().len()));
+            v.push(tf!("{n} 张表", n = t.tabs().len()));
         }
     } else if l.desk == Desk::Slides {
-        v.push(format!("{} 张", l.pages));
+        v.push(tf!("{n} 张幻灯片", n = l.pages));
     } else if l.desk == Desk::Scan && l.pages > 1 {
-        v.push(format!("{} 层", l.pages));
+        v.push(tf!("{n} 层", n = l.pages));
     } else if desk::reads(l.desk) {
-        v.push(format!("{} 页", l.pages));
+        v.push(tf!("{n} 页", n = l.pages));
     } else if l.song.is_none() {
         let (w, h) = l.session.info().display_size();
         v.push(format!("{w} × {h}"));
         if l.pages > 1 {
-            v.push(format!("{} 幅", l.pages));
+            v.push(tf!("{n} 幅", n = l.pages));
         }
     }
     if let Some(c) = l
@@ -235,13 +235,13 @@ fn note(path: &Path, l: &Loaded) -> String {
     let changes = l.remarks.iter().filter(|r| r.mark.is_change()).count();
     let notes = l.remarks.iter().filter(|r| r.depth == 0).count() - changes;
     if notes > 0 {
-        v.push(format!("{notes} 条批注"));
+        v.push(tf!("{n} 条批注", n = notes));
     }
     if changes > 0 {
-        v.push(format!("{changes} 处修订"));
+        v.push(tf!("{n} 处修订", n = changes));
     }
     v.push(ariadne_read::size(path, &*l.session));
-    v.join("  ·  ")
+    ariadne_lang::row(&v, "  ·  ")
 }
 
 fn read(path: &Path, way: Way, cancel: &CancelToken) -> Opened {

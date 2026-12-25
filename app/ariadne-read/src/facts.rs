@@ -1,10 +1,11 @@
 //! 信息面板里的字：文件本身、里面写着的作者和日期、这一类内容特有的数。
 //!
-//! 照片的拍摄信息和说明文字用 Specular 现成的报告（它有中文），别的格式直接从会话里取。
+//! 照片的拍摄信息和说明文字用 Specular 现成的报告，别的格式直接从会话里取。
 
 use std::path::Path;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
+use ariadne_lang::grouped;
 use specular_decode::{DocumentProperties, Session};
 use specular_metadata::{
     FileFacts, HeaderFacts, Localizer, MedicalFacts, MetadataInput, MetadataReport, TagFacts,
@@ -21,9 +22,24 @@ pub struct Facts {
 /// 再长的一条也只显示这么多字。
 const LONG: usize = 600;
 
-/// 建一次要读整本词典，只建一次；它不能同时在几个线程里用。
-static WORDS: LazyLock<Mutex<Localizer>> =
-    LazyLock::new(|| Mutex::new(Localizer::new(langid!("zh-Hans"))));
+/// 建一次要读整本词典，换了语言才重建；它不能同时在几个线程里用。
+static WORDS: Mutex<Option<(&str, Localizer)>> = Mutex::new(None);
+
+/// 界面语言的词典。
+fn with_words<T>(f: impl FnOnce(&Localizer) -> T) -> T {
+    let tag = ariadne_lang::current().tag;
+    let mut kept = WORDS.lock().unwrap_or_else(PoisonError::into_inner);
+    if kept.as_ref().is_none_or(|(t, _)| *t != tag) {
+        *kept = None;
+    }
+    let (_, words) = kept.get_or_insert_with(|| {
+        (
+            tag,
+            Localizer::with_ascii_digits(tag.parse().unwrap_or(langid!("en"))),
+        )
+    });
+    f(words)
+}
 
 /// 一组还没写完的。空的那几条不写。
 struct Group(Facts);
@@ -111,11 +127,12 @@ pub fn facts(path: &Path, s: &dyn Session) -> Vec<Facts> {
         }
     }
     if r.gps.as_ref().is_some_and(|g| g.place.is_some())
-        && let Some(g) = out.iter_mut().find(|g| g.title == "位置")
+        && let place = with_words(|w| strip_isolates(&w.text("group-location")))
+        && let Some(g) = out.iter_mut().find(|g| g.title == place)
     {
         // 地名库要求注明出处。
         g.rows
-            .push(("地名来自".into(), "GeoNames（CC BY 4.0）".into()));
+            .push((t!("地名来自").into(), "GeoNames（CC BY 4.0）".into()));
     }
     out.retain(|g| !g.rows.is_empty());
     out
@@ -158,11 +175,12 @@ fn report(path: &Path, s: &dyn Session) -> MetadataReport {
         lossy: m.lossy,
         ..MedicalFacts::default()
     });
-    let words = WORDS.lock().unwrap_or_else(PoisonError::into_inner);
     let read = |input: &MetadataInput| {
-        let mut r = specular_metadata::read(input, &words);
-        specular_metadata::attach_place(&mut r, &words);
-        r
+        with_words(|words| {
+            let mut r = specular_metadata::read(input, words);
+            specular_metadata::attach_place(&mut r, words);
+            r
+        })
     };
     let bytes = source.bytes();
     // DICOM 的开头随便写什么都行，不当照片认。
@@ -219,10 +237,10 @@ fn report(path: &Path, s: &dyn Session) -> MetadataReport {
 }
 
 fn file(path: &Path, r: &MetadataReport, size: &str, out: &mut Vec<Facts>) {
-    let mut g = Group::new("文件");
+    let mut g = Group::new(t!("文件"));
     let name = |p: Option<&std::ffi::OsStr>| p.map(|n| n.to_string_lossy().into_owned());
-    g.maybe("名称", name(path.file_name()));
-    g.maybe("文件夹", name(path.parent().map(|p| p.as_os_str())));
+    g.maybe(t!("名称"), name(path.file_name()));
+    g.maybe(t!("文件夹"), name(path.parent().map(|p| p.as_os_str())));
     for i in r.summary.iter().filter(|g| g.key == "file") {
         for i in &i.items {
             // 名字和文件夹上面已经写了。
@@ -262,7 +280,8 @@ pub fn bytes(n: u64) -> String {
         v if v < 99.95 => 1,
         _ => 0,
     };
-    format!("{v:.digits$} {unit}")
+    let unit = ariadne_lang::unit(unit);
+    ariadne_lang::decimal(format!("{v:.digits$} {unit}"))
 }
 
 /// 文档的属性。排过版的会话里没有，回到文件里读。
@@ -285,50 +304,53 @@ fn office(path: &Path, s: &dyn Session, out: &mut Vec<Facts>) {
             }
         }
     };
-    let mut g = Group::new("文档");
-    g.maybe("标题", p.title);
-    g.maybe("主题", p.subject);
-    g.maybe("作者", p.author);
-    g.maybe("单位", p.company);
-    g.maybe("关键词", p.keywords);
-    g.maybe("类别", p.category);
-    g.maybe("说明", p.description);
-    g.maybe("创建时间", p.created.map(moment));
-    g.maybe("最后保存时间", p.modified.map(moment));
-    g.maybe("最后保存者", p.last_modified_by);
-    g.maybe("修订次数", p.revision);
-    g.maybe("编辑时长", p.edit_minutes.filter(|m| *m > 0).map(minutes));
+    let mut g = Group::new(t!("文档"));
+    g.maybe(t!("标题"), p.title);
+    g.maybe(t!("文档", "主题"), p.subject);
+    g.maybe(t!("作者"), p.author);
+    g.maybe(t!("文档", "单位"), p.company);
+    g.maybe(t!("关键词"), p.keywords);
+    g.maybe(t!("类别"), p.category);
+    g.maybe(t!("说明"), p.description);
+    g.maybe(t!("创建时间"), p.created.map(moment));
+    g.maybe(t!("最后保存时间"), p.modified.map(moment));
+    g.maybe(t!("最后保存者"), p.last_modified_by);
+    g.maybe(t!("修订次数"), p.revision);
+    g.maybe(
+        t!("编辑时长"),
+        p.edit_minutes.filter(|m| *m > 0).map(minutes),
+    );
     let mut count = |label, n: Option<u64>| {
         g.maybe(label, n.filter(|n| *n > 0).map(grouped));
     };
-    count("页数", p.pages);
-    count("字数", p.words);
-    count("字符数", p.characters);
-    count("段落", p.paragraphs);
-    count("幻灯片", p.slides);
-    count("隐藏的幻灯片", p.hidden_slides);
-    g.maybe("创建工具", p.application);
-    g.maybe("模板", p.template);
+    count(t!("页数"), p.pages);
+    count(t!("字数"), p.words);
+    count(t!("字符数"), p.characters);
+    count(t!("段落"), p.paragraphs);
+    count(t!("幻灯片"), p.slides);
+    count(t!("隐藏的幻灯片"), p.hidden_slides);
+    g.maybe(t!("创建工具"), p.application);
+    g.maybe(t!("模板"), p.template);
     g.done(out);
 }
 
 fn book(s: &dyn Session, out: &mut Vec<Facts>) {
     let Some(b) = s.book() else { return };
-    let mut g = Group::new("书");
-    g.maybe("书名", b.title.clone());
-    g.add("作者", b.authors.join("、"));
-    g.maybe("出版社", b.publisher.clone());
-    g.maybe("日期", b.date.clone().map(moment));
-    g.maybe("语言", b.language.clone());
-    g.add("主题", b.subjects.join("、"));
-    g.maybe("编号", b.identifier.clone());
-    g.maybe("版权", b.rights.clone());
-    g.maybe("EPUB 版本", b.version.clone());
+    let mut g = Group::new(t!("书"));
+    g.maybe(t!("书名"), b.title.clone());
+    g.add(t!("作者"), ariadne_lang::list(&b.authors));
+    g.maybe(t!("出版社"), b.publisher.clone());
+    g.maybe(t!("日期"), b.date.clone().map(moment));
+    g.maybe(t!("语言"), b.language.clone());
+    g.add(t!("文档", "主题"), ariadne_lang::list(&b.subjects));
+    g.maybe(t!("编号"), b.identifier.clone());
+    g.maybe(t!("版权"), b.rights.clone());
+    g.maybe(t!("EPUB 版本"), b.version.clone());
     if b.contents > 0 {
-        g.add("目录", format!("{} 条", b.contents));
+        g.add(t!("目录"), tf!("{n} 条", n = b.contents));
     }
     if b.right_to_left {
-        g.add("翻页方向", "从右往左");
+        g.add(t!("翻页方向"), t!("从右往左"));
     }
     g.done(out);
 }
@@ -337,74 +359,78 @@ fn font(s: &dyn Session, out: &mut Vec<Facts>) {
     let Some(m) = s.font() else { return };
     let f = m.face();
     let n = &f.names;
-    let mut g = Group::new("字体");
+    let mut g = Group::new(t!("字体"));
     let pick = |a: &str, b: &str| if a.is_empty() { b } else { a }.to_owned();
-    g.add("字族", pick(&n.typographic_family, &n.family));
-    g.add("样式", pick(&n.typographic_subfamily, &n.subfamily));
-    g.add("全名", n.full_name.as_str());
-    g.add("PostScript 名", n.postscript.as_str());
-    g.add("版本", n.version.as_str());
-    g.add("字形", grouped(f.glyph_count.into()));
-    g.add("粗细", f.weight.to_string());
+    g.add(t!("字族"), pick(&n.typographic_family, &n.family));
+    g.add(t!("样式"), pick(&n.typographic_subfamily, &n.subfamily));
+    g.add(t!("全名"), n.full_name.as_str());
+    g.add(t!("PostScript 名"), n.postscript.as_str());
+    g.add(t!("版本"), n.version.as_str());
+    g.add(t!("字形"), grouped(f.glyph_count.into()));
+    g.add(t!("粗细"), f.weight.to_string());
     if f.monospaced {
-        g.add("等宽", "是");
+        g.add(t!("等宽"), t!("是"));
     }
     g.add(
-        "可变",
+        t!("可变"),
         f.axes
             .iter()
             .map(|a| format!("{} {}–{}", String::from_utf8_lossy(&a.tag), a.min, a.max))
             .collect::<Vec<_>>()
-            .join("、"),
+            .join(t!("列举", "、")),
     );
     if m.file.faces.len() > 1 {
-        g.add("文件包含", format!("{} 个字体", m.file.faces.len()));
+        g.add(t!("文件包含"), tf!("{n} 个字体", n = m.file.faces.len()));
     }
-    g.add("设计", n.designer.as_str());
-    g.add("厂商", n.manufacturer.as_str());
-    g.add("说明", n.description.as_str());
-    g.add("版权", n.copyright.as_str());
-    g.add("许可", n.licence.as_str());
-    g.add("许可网址", n.licence_url.as_str());
-    g.add("厂商网址", n.vendor_url.as_str());
+    g.add(t!("设计"), n.designer.as_str());
+    g.add(t!("厂商"), n.manufacturer.as_str());
+    g.add(t!("说明"), n.description.as_str());
+    g.add(t!("版权"), n.copyright.as_str());
+    g.add(t!("许可"), n.licence.as_str());
+    g.add(t!("许可网址"), n.licence_url.as_str());
+    g.add(t!("厂商网址"), n.vendor_url.as_str());
     g.done(out);
 }
 
 fn video(s: &dyn Session, out: &mut Vec<Facts>) {
     let Some(v) = s.video() else { return };
     let mut g = Group::new(if v.sound.is_some() {
-        "音频"
+        t!("音频")
     } else {
-        "视频"
+        t!("视频")
     });
     if v.sound.is_none() {
         let i = s.info();
         let (w, h) = i.display_size();
         let deep = v.pixel_aspect.filter(|(a, b)| a != b && *b > 0);
         g.add(
-            "画面",
+            t!("画面"),
             match deep {
-                Some((a, b)) => format!(
-                    "{w} × {h}，显示为 {} × {h}",
-                    (f64::from(w) * f64::from(a) / f64::from(b)).round()
+                Some((a, b)) => tf!(
+                    "{size}，显示为 {shown}",
+                    size = format!("{w} × {h}"),
+                    shown = format!(
+                        "{} × {h}",
+                        (f64::from(w) * f64::from(a) / f64::from(b)).round()
+                    ),
                 ),
                 None => format!("{w} × {h}"),
             },
         );
-        g.add("编码", v.codec.as_str());
-        g.maybe("规格", v.profile.clone());
+        g.add(t!("编码"), v.codec.as_str());
+        g.maybe(t!("规格"), v.profile.clone());
         g.maybe(
-            "帧率",
-            v.frame_rate.map(|r| format!("{} 帧/秒", trim(r, 3))),
+            t!("帧率"),
+            v.frame_rate.map(|r| tf!("{n} 帧/秒", n = trim(r, 3))),
         );
         g.maybe("HDR", v.hdr);
         if v.interlaced {
-            g.add("扫描方式", "隔行（播放时已反交错）");
+            g.add(t!("扫描方式"), t!("隔行（播放时已反交错）"));
         }
     }
     let long = v.duration_us.map(|d| (d as f64 / 1e6).round() as u64);
     g.maybe(
-        "时长",
+        t!("时长"),
         long.filter(|d| *d > 0).map(|d| {
             let (h, m, s) = (d / 3600, d / 60 % 60, d % 60);
             if h > 0 {
@@ -416,30 +442,30 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
     );
     if let Some(us) = v.duration_us.filter(|d| *d > 0 && v.sound.is_none()) {
         let k = s.source().len() as f64 * 8.0 / (us as f64 / 1e6) / 1e6;
-        g.add("平均码率", format!("{} Mbps", trim(k, 1)));
+        g.add(t!("平均码率"), format!("{} Mbps", trim(k, 1)));
     }
     // 纯音频的这一组已经叫“音频”了。
     let name = if v.sound.is_some() {
-        "编码"
+        t!("编码")
     } else {
-        "音频"
+        t!("音频")
     };
     g.maybe(name, v.audio.as_deref().map(channels));
     if let Some(a) = &v.sound {
-        g.maybe("码率", a.kbps.map(|k| format!("{k} kbps")));
-        g.maybe("位深", a.bits.map(|b| format!("{b} 位")));
-        g.maybe("封面", a.cover.clone());
+        g.maybe(t!("码率"), a.kbps.map(|k| format!("{k} kbps")));
+        g.maybe(t!("位深"), a.bits.map(|b| tf!("{n} 位", n = b)));
+        g.maybe(t!("封面"), a.cover.clone());
     }
-    g.maybe("拍摄时间", v.date.clone().map(moment));
+    g.maybe(t!("拍摄时间"), v.date.clone().map(moment));
     let made = [v.make.as_deref(), v.model.as_deref()];
     g.add(
-        "设备",
+        t!("设备"),
         made.into_iter().flatten().collect::<Vec<_>>().join(" "),
     );
     g.done(out);
 
     let Some(a) = &v.sound else { return };
-    let mut g = Group::new("标签");
+    let mut g = Group::new(t!("标签"));
     for (k, t) in &a.fields {
         g.add(tag_name(k), t.as_str());
     }
@@ -448,51 +474,51 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
 
 fn tag_name(k: &str) -> &str {
     match k {
-        "title" => "歌名",
-        "artist" => "歌手",
-        "album" => "专辑",
-        "album-artist" => "专辑歌手",
-        "composer" => "作曲",
-        "genre" => "风格",
-        "date" => "日期",
-        "track" => "曲目编号",
-        "disc" => "光盘编号",
-        "comment" => "备注",
-        "copyright" => "版权",
-        "encoder" => "编码器",
+        "title" => t!("歌名"),
+        "artist" => t!("歌手"),
+        "album" => t!("专辑"),
+        "album-artist" => t!("专辑歌手"),
+        "composer" => t!("作曲"),
+        "genre" => t!("风格"),
+        "date" => t!("日期"),
+        "track" => t!("曲目编号"),
+        "disc" => t!("光盘编号"),
+        "comment" => t!("备注"),
+        "copyright" => t!("版权"),
+        "encoder" => t!("编码器"),
         k => k,
     }
 }
 
 fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
-    let mut g = Group::new("模型");
+    let mut g = Group::new(t!("模型"));
     if let Some(m) = s.mesh() {
         let m = &m.mesh;
-        g.maybe("标题", m.title.clone());
-        g.add("三角形", grouped(m.indices.len() as u64 / 3));
-        g.add("顶点", grouped(m.positions.len() as u64));
-        g.add("零件", grouped(m.parts.len() as u64));
-        g.add("材质", grouped(m.materials.len() as u64));
-        g.add("贴图", grouped(m.images.len() as u64));
+        g.maybe(t!("标题"), m.title.clone());
+        g.add(t!("三角形"), grouped(m.indices.len() as u64 / 3));
+        g.add(t!("顶点"), grouped(m.positions.len() as u64));
+        g.add(t!("零件"), grouped(m.parts.len() as u64));
+        g.add(t!("材质"), grouped(m.materials.len() as u64));
+        g.add(t!("贴图"), grouped(m.images.len() as u64));
         if !m.bounds.is_empty() {
             let d: Vec<_> = (0..3)
                 .map(|i| trim(f64::from(m.bounds.max[i] - m.bounds.min[i]), 3))
                 .collect();
             let unit = m.unit.symbol().unwrap_or_default();
-            g.add("大小", format!("{} {unit}", d.join(" × ")));
+            g.add(t!("大小"), format!("{} {unit}", d.join(" × ")));
         }
-        g.maybe("创建工具", m.generator.clone());
+        g.maybe(t!("创建工具"), m.generator.clone());
     }
     if let Some(p) = s.points() {
         let result = p.loading.result().and_then(Result::ok);
         if let Some(c) = &result {
             let i = &c.info;
-            g.add("点", grouped(i.total));
-            g.maybe("版本", i.version.clone());
-            g.maybe("压缩", i.coding.clone());
-            g.maybe("坐标系", i.crs.clone());
+            g.add(t!("点"), grouped(i.total));
+            g.maybe(t!("版本"), i.version.clone());
+            g.maybe(t!("压缩"), i.coding.clone());
+            g.maybe(t!("坐标系"), i.crs.clone());
             g.maybe(
-                "范围",
+                t!("范围"),
                 i.extent.map(|e| {
                     let d: Vec<_> = (0..3).map(|k| trim(e[k + 3] - e[k], 2)).collect();
                     d.join(" × ")
@@ -501,31 +527,31 @@ fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
         }
     }
     if let Some(p) = s.splats() {
-        g.add("高斯点", grouped(p.splats.in_file));
-        g.add("球谐阶数", p.splats.sh_degree.to_string());
+        g.add(t!("高斯点"), grouped(p.splats.in_file));
+        g.add(t!("球谐阶数"), p.splats.sh_degree.to_string());
     }
     if let Some(m) = s.molecule() {
         let m = &m.molecule;
-        g.maybe("编号", m.info.id.clone());
-        g.maybe("名称", m.info.title.clone());
-        g.maybe("分类", m.info.classification.clone());
-        g.maybe("化学式", m.info.formula.clone());
-        g.maybe("实验方法", m.info.method.clone());
+        g.maybe(t!("编号"), m.info.id.clone());
+        g.maybe(t!("名称"), m.info.title.clone());
+        g.maybe(t!("分类"), m.info.classification.clone());
+        g.maybe(t!("化学式"), m.info.formula.clone());
+        g.maybe(t!("实验方法"), m.info.method.clone());
         g.maybe(
-            "分辨率",
+            t!("分辨率"),
             m.info.resolution.map(|r| format!("{} Å", trim(r, 2))),
         );
-        g.maybe("空间群", m.info.space_group.clone());
-        g.add("原子", grouped(m.atoms.len() as u64));
-        g.add("残基", grouped(m.residues.len() as u64));
-        g.add("链", grouped(m.chains.len() as u64));
-        g.maybe("日期", m.info.date.clone());
-        g.add("组成", m.info.entities.join("、"));
-        g.maybe("文献", m.info.citation.clone());
+        g.maybe(t!("空间群"), m.info.space_group.clone());
+        g.add(t!("原子"), grouped(m.atoms.len() as u64));
+        g.add(t!("残基"), grouped(m.residues.len() as u64));
+        g.add(t!("链"), grouped(m.chains.len() as u64));
+        g.maybe(t!("日期"), m.info.date.clone());
+        g.add(t!("组成"), ariadne_lang::list(&m.info.entities));
+        g.maybe(t!("文献"), m.info.citation.clone());
     }
     if let Some(t) = s.tracts() {
-        g.add("纤维", grouped(t.tracts.streamlines() as u64));
-        g.add("点", grouped(t.tracts.points.len() as u64));
+        g.add(t!("纤维"), grouped(t.tracts.streamlines() as u64));
+        g.add(t!("点"), grouped(t.tracts.points.len() as u64));
     }
     g.0.rows.retain(|(_, v)| v != "0");
     g.done(out);
@@ -536,19 +562,19 @@ fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
         return;
     };
     let scene = &d.prepared.scene;
-    let mut g = Group::new("图纸");
+    let mut g = Group::new(t!("图纸"));
     if scene.sheets.len() > 1 {
-        g.add("张数", scene.sheets.len().to_string());
+        g.add(t!("张数"), scene.sheets.len().to_string());
     }
     if scene.layers.len() > 1 {
-        g.add("图层", scene.layers.len().to_string());
+        g.add(t!("图层"), scene.layers.len().to_string());
     }
     if let Some(k) = s.drawing_scale() {
         let [a, b] = [k.ratio, k.paper_mm_per_px.unwrap_or(0.0)];
-        g.add("单位", k.unit.symbol());
+        g.add(t!("单位"), k.unit.symbol());
         if a > 0.0 && (a - 1.0).abs() > 1e-6 {
             g.add(
-                "比例",
+                t!("比例"),
                 if a > 1.0 {
                     format!("1 : {}", trim(a, 2))
                 } else {
@@ -559,24 +585,27 @@ fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
         if b > 0.0 {
             let i = s.info();
             let side = |n: u32| trim(f64::from(n) * b, 0);
-            g.add("图面", format!("{} × {} mm", side(i.width), side(i.height)));
+            g.add(
+                t!("图面"),
+                format!("{} × {} mm", side(i.width), side(i.height)),
+            );
         }
     }
     g.done(out);
     if let Some(p) = s.spectrum() {
-        let mut g = Group::new("谱图");
-        g.maybe("标题", p.title.clone());
-        g.add("方法", p.technique.as_str());
-        g.maybe("仪器", p.instrument.clone());
-        g.maybe("来源", p.origin.clone());
-        g.maybe("日期", p.date.clone());
-        g.maybe("核", p.nucleus.clone());
+        let mut g = Group::new(t!("谱图"));
+        g.maybe(t!("标题"), p.title.clone());
+        g.add(t!("方法"), p.technique.as_str());
+        g.maybe(t!("仪器"), p.instrument.clone());
+        g.maybe(t!("来源"), p.origin.clone());
+        g.maybe(t!("日期"), p.date.clone());
+        g.maybe(t!("核"), p.nucleus.clone());
         g.maybe(
-            "频率",
+            t!("频率"),
             p.frequency_mhz.map(|f| format!("{} MHz", trim(f, 3))),
         );
-        g.maybe("溶剂", p.solvent.clone());
-        g.add("点", grouped(p.points));
+        g.maybe(t!("溶剂"), p.solvent.clone());
+        g.add(t!("点"), grouped(p.points));
         g.done(out);
     }
 }
@@ -584,36 +613,39 @@ fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
 fn map(s: &dyn Session, out: &mut Vec<Facts>) {
     use specular_decode::geo::GeoFacts;
     let Some(m) = s.geo() else { return };
-    let mut g = Group::new("地图");
+    let mut g = Group::new(t!("地图"));
     if let Some(c) = &m.crs {
-        g.add("坐标系", c.name.as_str());
-        g.maybe("编号", c.epsg_label());
+        g.add(t!("坐标系"), c.name.as_str());
+        g.maybe(t!("编号"), c.epsg_label());
         let [x0, y0, x1, y1] = m.bounds;
         if let (Some(a), Some(b)) = (c.to_wgs84(x0, y0), c.to_wgs84(x1, y1)) {
-            g.add("左下角", lonlat(a));
-            g.add("右上角", lonlat(b));
+            g.add(t!("左下角"), lonlat(a));
+            g.add(t!("右上角"), lonlat(b));
         }
     } else {
-        g.add("坐标系", "未注明");
+        g.add(t!("坐标系"), t!("未注明"));
     }
     match &m.facts {
         GeoFacts::Vector(v) => {
-            g.add("要素", grouped(v.features as u64));
-            g.add("顶点", grouped(v.vertices as u64));
-            g.maybe("文字编码", v.encoding.clone());
+            g.add(t!("要素"), grouped(v.features as u64));
+            g.add(t!("顶点"), grouped(v.vertices as u64));
+            g.maybe(t!("文字编码"), v.encoding.clone());
             for l in &v.layers {
-                g.add(&l.name, format!("{} 个", grouped(l.features as u64)));
+                g.add(&l.name, tf!("{n} 个", n = grouped(l.features as u64)));
             }
         }
         GeoFacts::Tiles(t) => {
-            g.add("图块", grouped(t.tiles as u64));
-            g.add("级别", t.zoom.to_string());
+            g.add(t!("图块"), grouped(t.tiles as u64));
+            g.add(t!("级别"), t.zoom.to_string());
         }
         GeoFacts::Raster(r) => {
             let i = s.info();
             let across = m.metres_per_pixel(f64::from(i.width) / 2.0, f64::from(i.height) / 2.0);
-            g.maybe("单元大小", across.map(|a| format!("{} 米", trim(a, 3))));
-            g.maybe("高程基准", r.vertical.clone());
+            g.maybe(
+                t!("单元大小"),
+                across.map(|a| tf!("{n} 米", n = trim(a, 3))),
+            );
+            g.maybe(t!("高程基准"), r.vertical.clone());
             for (k, v) in &r.keys {
                 g.add(k, v.as_str());
             }
@@ -624,10 +656,10 @@ fn map(s: &dyn Session, out: &mut Vec<Facts>) {
 
 fn science(s: &dyn Session, out: &mut Vec<Facts>) {
     if let Some(v) = s.research_volume() {
-        let mut g = Group::new("体数据");
-        g.add("格式", v.format);
+        let mut g = Group::new(t!("体数据"));
+        g.add(t!("格式"), v.format);
         g.add(
-            "网格尺寸",
+            t!("网格尺寸"),
             v.dims
                 .iter()
                 .map(ToString::to_string)
@@ -635,35 +667,38 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
                 .join(" × "),
         );
         let mm = v.spacing.map(|d| trim(d, 3)).join(" × ");
-        g.add("单元大小", format!("{mm} mm"));
-        g.add("数据类型", v.data_type);
-        g.add("方向", v.orientation);
-        g.maybe("说明", v.description.clone());
+        g.add(t!("单元大小"), format!("{mm} mm"));
+        g.add(t!("数据类型"), v.data_type);
+        g.add(t!("方向"), v.orientation);
+        g.maybe(t!("说明"), v.description.clone());
         g.done(out);
     }
     // 地图的数值层已经在“地图”里写过。
     let Some(c) = s.science().filter(|_| s.geo().is_none()) else {
         return;
     };
-    let mut g = Group::new("数据");
-    g.maybe("标题", c.title.clone());
-    g.add("网格尺寸", format!("{} × {}", c.width, c.height));
-    g.add("数据类型", c.sample.as_str());
-    g.maybe("数据集", c.dataset.clone());
-    g.maybe("单位", c.unit.clone());
-    g.maybe("天体", c.object.clone());
-    g.maybe("望远镜", c.telescope.clone());
-    g.maybe("仪器", c.instrument.clone());
-    g.maybe("滤镜", c.filter.clone());
-    g.maybe("观测日期", c.date_obs.clone());
-    g.maybe("曝光", c.exposure.map(|e| format!("{} 秒", trim(e, 3))));
+    let mut g = Group::new(t!("数据"));
+    g.maybe(t!("标题"), c.title.clone());
+    g.add(t!("网格尺寸"), format!("{} × {}", c.width, c.height));
+    g.add(t!("数据类型"), c.sample.as_str());
+    g.maybe(t!("数据集"), c.dataset.clone());
+    g.maybe(t!("单位"), c.unit.clone());
+    g.maybe(t!("天体"), c.object.clone());
+    g.maybe(t!("望远镜"), c.telescope.clone());
+    g.maybe(t!("仪器"), c.instrument.clone());
+    g.maybe(t!("滤镜"), c.filter.clone());
+    g.maybe(t!("观测日期"), c.date_obs.clone());
     g.maybe(
-        "放大倍数",
+        t!("曝光"),
+        c.exposure.map(|e| tf!("{n} 秒", n = trim(e, 3))),
+    );
+    g.maybe(
+        t!("放大倍数"),
         c.magnification.map(|m| format!("{}×", trim(m, 0))),
     );
-    g.maybe("厂商", c.vendor.clone());
+    g.maybe(t!("厂商"), c.vendor.clone());
     g.done(out);
-    let mut g = Group::new("文件头");
+    let mut g = Group::new(t!("文件头"));
     for (k, v, note) in c.keywords.iter() {
         let note = note.trim();
         g.add(
@@ -671,7 +706,7 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
             if note.is_empty() {
                 v.clone()
             } else {
-                format!("{v}　（{note}）")
+                ariadne_lang::aside(v, note)
             },
         );
     }
@@ -690,51 +725,60 @@ fn moment(s: String) -> String {
 
 fn minutes(n: u64) -> String {
     if n >= 60 {
-        format!("{} 小时 {} 分", n / 60, n % 60)
+        tf!(
+            "{hours} 小时 {minutes} 分",
+            hours = n / 60,
+            minutes = n % 60
+        )
     } else {
-        format!("{n} 分钟")
+        tf!("{n} 分钟", n)
     }
 }
 
 /// 东经北纬，五位小数大约是一米。
 pub fn lonlat((lon, lat): (f64, f64)) -> String {
-    format!(
-        "{} {:.5}°　{} {:.5}°",
-        if lat < 0.0 { "南纬" } else { "北纬" },
-        lat.abs(),
-        if lon < 0.0 { "西经" } else { "东经" },
-        lon.abs()
-    )
-}
-
-fn grouped(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    let (y, x) = (format!("{:.5}°", lat.abs()), format!("{:.5}°", lon.abs()));
+    let lat = match lat < 0.0 {
+        true => tf!("南纬 {degrees}", degrees = y),
+        false => tf!("北纬 {degrees}", degrees = y),
+    };
+    let lon = match lon < 0.0 {
+        true => tf!("西经 {degrees}", degrees = x),
+        false => tf!("东经 {degrees}", degrees = x),
+    };
+    format!("{lat}  {lon}")
 }
 
 /// 最多几位小数，末尾的零不写。
 pub fn trim(v: f64, digits: usize) -> String {
     let s = format!("{v:.digits$}");
     if s.contains('.') {
-        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+        ariadne_lang::decimal(s.trim_end_matches('0').trim_end_matches('.'))
     } else {
         s
     }
 }
 
-/// 解码库写的“AAC stereo 48 kHz”，声道换成中文。
+/// 解码库写的“AAC stereo 48 kHz”，声道换成界面的语言。
 fn channels(sound: &str) -> String {
-    sound
-        .replace(" mono ", " 单声道 ")
-        .replace(" stereo ", " 立体声 ")
-        .replace(" ch ", " 声道 ")
+    // 44.1 这样的小数也要换小数点；编码的名字里没有小数。
+    let number = |w: &str| match w.parse::<f64>() {
+        Ok(_) => ariadne_lang::decimal(w),
+        Err(_) => w.to_owned(),
+    };
+    let words: Vec<String> = sound.split(' ').map(number).collect();
+    let at = |w: &str| words.iter().position(|x| *x == w).filter(|i| *i > 0);
+    let (from, to, said) = if let Some(i) = at("mono") {
+        (i, i + 1, t!("单声道").to_owned())
+    } else if let Some(i) = at("stereo") {
+        (i, i + 1, t!("立体声").to_owned())
+    } else if let Some(i) = at("ch") {
+        (i - 1, i + 1, tf!("{n} 声道", n = words[i - 1]))
+    } else {
+        return words.join(" ");
+    };
+    let all = [&words[..from], &[ariadne_lang::apart(said)], &words[to..]];
+    all.concat().join(" ")
 }
 
 #[cfg(test)]
@@ -758,7 +802,7 @@ mod tests {
         assert_eq!(moment("去年".into()), "去年");
         assert_eq!(channels("FLAC stereo 44.1 kHz"), "FLAC 立体声 44.1 kHz");
         assert_eq!(channels("DTS 7 ch 48 kHz"), "DTS 7 声道 48 kHz");
-        assert_eq!(lonlat((-0.1278, 51.5074)), "北纬 51.50740°　西经 0.12780°");
+        assert_eq!(lonlat((-0.1278, 51.5074)), "北纬 51.50740°  西经 0.12780°");
     }
 
     #[test]

@@ -83,12 +83,12 @@ impl App {
         let names: Vec<&str> = tabs
             .iter()
             .map(|t| match *t {
-                THUMBS => "缩略图",
-                LIST => "目录",
-                _ => "批注",
+                THUMBS => t!("缩略图"),
+                LIST => t!("目录"),
+                _ => t!("批注"),
             })
             .collect();
-        side.set_rail_tip(names.join("、").into());
+        side.set_rail_tip(ariadne_lang::list(&names).into());
         let names = names.into_iter().map(slint::SharedString::from);
         side.set_rail_names(ModelRc::new(VecModel::from_iter(names)));
         // 有目录的先看目录；幻灯片认画面比认标题快。
@@ -129,7 +129,7 @@ impl App {
             side.set_rail(on);
             self.memory.set_rail(desk::name(desk), on);
         } else {
-            return self.toast("此文件没有目录");
+            return self.toast(t!("此文件没有目录"));
         }
         self.save_later();
     }
@@ -186,7 +186,7 @@ impl App {
         let side = ui.global::<Side>();
         if p == 0 || !self.has_panel(p) {
             if self.item.is_some() {
-                self.toast("此文件没有可用的选项");
+                self.toast(t!("此文件没有可用的选项"));
             }
             return;
         }
@@ -224,7 +224,9 @@ impl App {
         // 没读全的地方说在最前面。
         let lacks = self.item.as_ref().map(|l| l.lacks.as_slice());
         let lacks = lacks.unwrap_or_default().iter().map(|t| {
-            let (label, value) = t.split_once('：').unwrap_or(("注意", t));
+            // 有的写成“名称：内容”，冒号每种语言不一样。
+            let colon = ariadne_lang::pair("", "");
+            let (label, value) = t.split_once(&colon).unwrap_or((t!("注意"), t));
             Fact {
                 label: label.into(),
                 value: value.into(),
@@ -241,7 +243,7 @@ impl App {
             .global::<Side>()
             .set_facts(ModelRc::new(VecModel::from_iter(
                 first
-                    .then(|| title("内容不完整"))
+                    .then(|| title(t!("内容不完整")))
                     .into_iter()
                     .chain(lacks)
                     .chain(rows),

@@ -1,5 +1,6 @@
 // 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
 
+import { T } from "words.slint";
 import { P, Icons, Icon, Label, Scroller } from "parts.slint";
 import { Leaf, Head, Cells, Side, Find } from "types.slint";
 
@@ -239,7 +240,7 @@ export component SpotBar inherits Rectangle {
             color: P.ink;
             selection-background-color: P.accent.with-alpha(40%);
             vertical-alignment: Cells.tall ? top : center;
-            accessible-label: "单元格内容";
+            accessible-label: T.t("单元格内容");
         }
     }
     Rectangle {

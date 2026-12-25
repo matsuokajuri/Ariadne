@@ -35,7 +35,8 @@ use unic_langid::LanguageIdentifier;
 pub use unic_langid::langid;
 
 /// Catalogues compiled into the binary: (folder name / BCP 47 tag, FTL source). English
-/// first. The same locales as specular-i18n, so the panel follows the UI language.
+/// first. The locales of specular-i18n, so the panel follows the UI language, and the rest of
+/// Ariadne's.
 const CATALOGUES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en/metadata.ftl")),
     ("de", include_str!("../i18n/de/metadata.ftl")),
@@ -56,6 +57,14 @@ const CATALOGUES: &[(&str, &str)] = &[
     ("cs", include_str!("../i18n/cs/metadata.ftl")),
     ("uk", include_str!("../i18n/uk/metadata.ftl")),
     ("tr", include_str!("../i18n/tr/metadata.ftl")),
+    ("zh-Hant", include_str!("../i18n/zh-Hant/metadata.ftl")),
+    ("ko", include_str!("../i18n/ko/metadata.ftl")),
+    ("ru", include_str!("../i18n/ru/metadata.ftl")),
+    ("vi", include_str!("../i18n/vi/metadata.ftl")),
+    ("id", include_str!("../i18n/id/metadata.ftl")),
+    ("th", include_str!("../i18n/th/metadata.ftl")),
+    ("hi", include_str!("../i18n/hi/metadata.ftl")),
+    ("bn", include_str!("../i18n/bn/metadata.ftl")),
 ];
 
 /// Index of the catalogue for `langid`: same language, and for Chinese the same script
@@ -188,14 +197,14 @@ fn number_formatter<M>(value: &FluentValue<'_>, _: &M) -> Option<String> {
 
 /// The text before and after the number in `langid`'s percentages: ("", "%") in English,
 /// ("", " %") in German, ("%", "") in Turkish.
-fn percent_affixes(langid: &LanguageIdentifier) -> (String, String) {
+fn percent_affixes(langid: &LanguageIdentifier, extension: &str) -> (String, String) {
     let fallback = (String::new(), "%".to_owned());
     let tag = if langid.language.as_str() == "en" && langid.region.is_none() {
         "en-GB".to_owned()
     } else {
         langid.to_string()
     };
-    let Ok(locale) = Locale::try_from_str(&tag) else {
+    let Ok(locale) = Locale::try_from_str(&(tag + extension)) else {
         return fallback;
     };
     let (Ok(percent), Ok(decimal)) = (
@@ -215,8 +224,8 @@ fn percent_affixes(langid: &LanguageIdentifier) -> (String, String) {
     }
 }
 
-fn bundle(index: usize, langid: LanguageIdentifier) -> Bundle {
-    let (before, after) = percent_affixes(&langid);
+fn bundle(index: usize, langid: LanguageIdentifier, extension: &str) -> Bundle {
+    let (before, after) = percent_affixes(&langid, extension);
     let mut b = FluentBundle::new_concurrent(vec![langid]);
     // Isolation stays on (the default); set explicitly so it is not lost by accident.
     b.set_use_isolating(true);
@@ -293,8 +302,19 @@ impl Localizer {
         })
     }
 
+    /// Like [`Localizer::new`], but always with the digits 0 to 9, for a user interface that
+    /// writes its own numbers that way in every language (Arabic and Bangla have others).
+    pub fn with_ascii_digits(langid: LanguageIdentifier) -> Self {
+        Self::build(langid.clone(), "-u-nu-latn").unwrap_or_else(|_| Self::new(langid))
+    }
+
     /// Like [`Localizer::new`], but reports missing ICU data instead of falling back to English.
     pub fn try_new(langid: LanguageIdentifier) -> Result<Self, LocaleError> {
+        Self::build(langid, "")
+    }
+
+    /// `extension` is added to the tag ICU formats dates and numbers for.
+    fn build(langid: LanguageIdentifier, extension: &str) -> Result<Self, LocaleError> {
         let err = |_| LocaleError(langid.to_string());
         // Bare "en" formats like en-GB: the English catalogue is British, and the
         // design specifies "Tuesday 14 May 2024, 18:32". "en-US" etc. stay as asked.
@@ -306,17 +326,18 @@ impl Localizer {
         } else {
             langid.to_string()
         };
-        let locale = Locale::try_from_str(&icu_tag).map_err(|_| LocaleError(langid.to_string()))?;
+        let locale = Locale::try_from_str(&(icu_tag + extension))
+            .map_err(|_| LocaleError(langid.to_string()))?;
         let lang = langid.language.as_str();
         let primary = catalogue_index(&langid)
             .filter(|&i| CATALOGUES[i].0 != "en")
-            .map(|i| bundle(i, langid.clone()));
+            .map(|i| bundle(i, langid.clone(), extension));
         let english_tag = if lang == "en" {
             langid.clone()
         } else {
             unic_langid::langid!("en")
         };
-        let english = bundle(0, english_tag);
+        let english = bundle(0, english_tag, extension);
 
         let prefs = (&locale).into();
         let weekday = FixedCalendarDateTimeFormatter::try_new(prefs, E::long()).map_err(err)?;
@@ -677,8 +698,8 @@ mod tests {
         assert_eq!(tag(langid!("zh")), Some("zh-Hans"));
         assert_eq!(tag(langid!("zh-CN")), Some("zh-Hans"));
         assert_eq!(tag(langid!("zh-Hans-SG")), Some("zh-Hans"));
-        assert_eq!(tag(langid!("zh-TW")), None);
-        assert_eq!(tag(langid!("zh-Hant")), None);
+        assert_eq!(tag(langid!("zh-TW")), Some("zh-Hant"));
+        assert_eq!(tag(langid!("zh-Hant")), Some("zh-Hant"));
         assert_eq!(tag(langid!("ar-EG")), Some("ar"));
         assert_eq!(tag(langid!("sw")), None);
         assert_eq!(tag(langid!("pt")), Some("pt-BR"));
@@ -796,5 +817,26 @@ mod tests {
         assert_eq!(de.date(2024, 5, 14).unwrap(), "14. Mai 2024");
         assert_eq!(en.time_hm(18, 32).unwrap(), "18:32");
         assert_eq!(de.time_hm(18, 32).unwrap(), "18:32");
+    }
+
+    #[test]
+    fn ascii_digits() {
+        for (tag, _) in CATALOGUES {
+            let l = Localizer::with_ascii_digits(tag.parse().unwrap());
+            for s in [
+                l.date_with_weekday(2024, 5, 14).unwrap(),
+                l.time_hm(18, 32).unwrap(),
+                l.int(2_456_789),
+                l.fixed(38.723, 1),
+            ] {
+                assert!(
+                    s.chars().all(|c| c.is_ascii_digit() || !c.is_numeric()),
+                    "{tag}: {s}"
+                );
+            }
+        }
+        let ar = Localizer::with_ascii_digits(langid!("ar"));
+        assert_eq!(ar.fixed(38.7, 1), "38.7");
+        assert_eq!(ar.time_hms(18, 32, 5).map(|t| t.contains("32")), Some(true));
     }
 }

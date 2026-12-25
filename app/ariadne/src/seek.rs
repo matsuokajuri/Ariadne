@@ -243,9 +243,9 @@ impl<H: Hit> Finding<H> {
                 let plus = if self.count >= MOST { "+" } else { "" };
                 format!("{} / {}{plus}{more}", before + i + 1, self.count.min(MOST))
             }
-            None if self.left > 0 => "正在查找…".into(),
-            None if self.letters => "未找到".into(),
-            None => "没有可查找的文字".into(),
+            None if self.left > 0 => t!("正在查找…").into(),
+            None if self.letters => t!("未找到").into(),
+            None => t!("没有可查找的文字").into(),
         }
     }
 }

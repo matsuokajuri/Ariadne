@@ -12,6 +12,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use ariadne_lang::Key;
 use serde::{Deserialize, Serialize};
 
 use crate::files;
@@ -430,14 +431,14 @@ pub fn chosen<'a>(s: &'a Settings, ext: &str) -> Option<&'a Program> {
 
 /// 设置里的一行：一起指定编辑软件的几种格式。
 pub struct Sort {
-    pub group: &'static str,
-    pub name: &'static str,
+    pub group: Key,
+    pub name: Key,
     lists: [&'static str; 3],
     /// 归别的行管的。
     but: &'static str,
 }
 
-const fn sort(group: &'static str, name: &'static str, lists: [&'static str; 3]) -> Sort {
+const fn sort(group: Key, name: Key, lists: [&'static str; 3]) -> Sort {
     Sort {
         group,
         name,
@@ -451,47 +452,103 @@ const fn sort(group: &'static str, name: &'static str, lists: [&'static str; 3])
 pub const SORTS: &[Sort] = {
     use files::{PAPER, PICTURE, SOUND, SPECIAL, TEXT, VIDEO};
     &[
-        sort("视频和音频", "视频", [VIDEO[0].list, VIDEO[1].list, ""]),
         sort(
-            "视频和音频",
-            "音频",
+            key!("视频和音频"),
+            key!("视频"),
+            [VIDEO[0].list, VIDEO[1].list, ""],
+        ),
+        sort(
+            key!("视频和音频"),
+            key!("音频"),
             [SOUND[0].list, SOUND[2].list, SOUND[3].list],
         ),
-        sort("视频和音频", "MIDI", [SOUND[1].list, "", ""]),
-        sort("视频和音频", "模块音乐", [SOUND[4].list, "", ""]),
+        sort(key!("视频和音频"), Key("MIDI"), [SOUND[1].list, "", ""]),
+        sort(
+            key!("视频和音频"),
+            key!("模块音乐"),
+            [SOUND[4].list, "", ""],
+        ),
         Sort {
             but: " svg ",
-            ..sort("图片", "图片", [PICTURE[0].list, PICTURE[4].list, ""])
+            ..sort(
+                key!("图片"),
+                key!("图片"),
+                [PICTURE[0].list, PICTURE[4].list, ""],
+            )
         },
-        sort("图片", "相机 RAW", [PICTURE[1].list, "", ""]),
-        sort("图片", "设计文件", [PICTURE[2].list, "", ""]),
-        sort("图片", "矢量图", [" svg ", " ai eps ps ", PICTURE[3].list]),
-        sort("文档和电子书", "PDF", [" pdf ", "", ""]),
-        sort("文档和电子书", "文字文档", [PAPER[2].list, "", ""]),
-        sort("文档和电子书", "表格", [PAPER[3].list, "", ""]),
-        sort("文档和电子书", "幻灯片", [PAPER[4].list, "", ""]),
-        sort("文档和电子书", "电子书", [PAPER[1].list, "", ""]),
+        sort(key!("图片"), key!("相机 RAW"), [PICTURE[1].list, "", ""]),
+        sort(key!("图片"), key!("设计文件"), [PICTURE[2].list, "", ""]),
         sort(
-            "文档和电子书",
-            "其他文档",
+            key!("图片"),
+            key!("矢量图"),
+            [" svg ", " ai eps ps ", PICTURE[3].list],
+        ),
+        sort(key!("文档和电子书"), Key("PDF"), [" pdf ", "", ""]),
+        sort(
+            key!("文档和电子书"),
+            key!("文字文档"),
+            [PAPER[2].list, "", ""],
+        ),
+        sort(key!("文档和电子书"), key!("表格"), [PAPER[3].list, "", ""]),
+        sort(
+            key!("文档和电子书"),
+            key!("幻灯片"),
+            [PAPER[4].list, "", ""],
+        ),
+        sort(
+            key!("文档和电子书"),
+            key!("电子书"),
+            [PAPER[1].list, "", ""],
+        ),
+        sort(
+            key!("文档和电子书"),
+            key!("其他文档"),
             [PAPER[5].list, " xps oxps djvu djv ", ""],
         ),
         Sort {
             but: " csv tsv ",
-            ..sort("文本和数据", "文本和代码", [TEXT[0].list, TEXT[1].list, ""])
+            ..sort(
+                key!("文本和数据"),
+                key!("文本和代码"),
+                [TEXT[0].list, TEXT[1].list, ""],
+            )
         },
-        sort("文本和数据", "CSV 数据", [" csv tsv ", "", ""]),
-        sort("文本和数据", "网页", [TEXT[2].list, "", ""]),
-        sort("文本和数据", "数据库和数据表", [TEXT[3].list, "", ""]),
-        sort("专业文件", "三维模型", [SPECIAL[0].list, "", ""]),
-        sort("专业文件", "点云", [SPECIAL[1].list, "", ""]),
-        sort("专业文件", "分子和晶体", [SPECIAL[2].list, "", ""]),
-        sort("专业文件", "图纸和图表", [SPECIAL[3].list, "", ""]),
-        sort("专业文件", "地图和轨迹", [SPECIAL[4].list, "", ""]),
-        sort("专业文件", "字体", [SPECIAL[5].list, "", ""]),
+        sort(key!("文本和数据"), key!("CSV 数据"), [" csv tsv ", "", ""]),
+        sort(key!("文本和数据"), key!("网页"), [TEXT[2].list, "", ""]),
         sort(
-            "专业文件",
-            "医学、天文和显微镜数据",
+            key!("文本和数据"),
+            key!("数据库和数据表"),
+            [TEXT[3].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("三维模型"),
+            [SPECIAL[0].list, "", ""],
+        ),
+        sort(key!("专业文件"), key!("点云"), [SPECIAL[1].list, "", ""]),
+        sort(
+            key!("专业文件"),
+            key!("分子和晶体"),
+            [SPECIAL[2].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("图纸和图表"),
+            [SPECIAL[3].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("地图和轨迹"),
+            [SPECIAL[4].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("文件类型", "字体"),
+            [SPECIAL[5].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("医学、天文和显微镜数据"),
             [SPECIAL[6].list, "", ""],
         ),
     ]
@@ -723,7 +780,7 @@ mod system {
             return invoke(&h, file).map_err(|e| e.message());
         }
         if !Path::new(&p.path).is_file() {
-            return Err("程序已不存在".into());
+            return Err(t!("程序已不存在").into());
         }
         let (exe, file) = (HSTRING::from(&p.path), quoted(file));
         // SAFETY: 字符串都以零结尾，在调用期间一直活着；别的参数可以为空。

@@ -613,8 +613,7 @@ impl Reader {
                         Err(why) => {
                             if self.broken.insert(n) {
                                 let n = self.numbers.called(n);
-                                let why = why.trim_start_matches("无法打开：");
-                                said = Some(format!("无法显示第 {n} 页：{why}"));
+                                said = Some(tf!("无法显示第 {page} 页：{why}", page = n, why));
                             }
                         }
                     }

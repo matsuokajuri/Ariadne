@@ -58,19 +58,19 @@ pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
         skip = 1;
     }
     if file.table.is_empty() {
-        return Err(DecodeError::Unsupported("表格为空".into()));
+        return Err(crate::told(t!("表格为空")));
     }
     let name = source
         .path()
         .file_stem()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let what = format!(
-        "{}，{} 行 × {} 列，分隔符 {}",
-        file.charset.name(),
-        file.table.len() - skip,
-        file.table.columns,
-        file.delimiter_symbol()
+    let what = tf!(
+        "{encoding}，{rows} 行 × {columns} 列，分隔符 {mark}",
+        encoding = file.charset.name(),
+        rows = file.table.len() - skip,
+        columns = file.table.columns,
+        mark = file.delimiter_symbol()
     );
     let small = file
         .table

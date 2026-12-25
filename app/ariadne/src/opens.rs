@@ -133,7 +133,11 @@ fn wanted(s: &Settings) -> Vec<Type> {
                     ext: format!(".{e}"),
                     // 这种名字里只许有字母、数字和点。
                     id: format!("{NAME}.{}", e.replace('_', "")),
-                    name: format!("{} {}", e.to_ascii_uppercase(), p.kind),
+                    name: tf!(
+                        "{ext} {kind}",
+                        ext = e.to_ascii_uppercase(),
+                        kind = p.kind.text()
+                    ),
                 });
             }
         }
@@ -232,7 +236,8 @@ mod system {
         done
     }
 
-    /// 核对一次：设置里挑的变了，程序挪了地方，或者新版本能打开的类型多了，登记的跟着改。
+    /// 核对一次：设置里挑的变了，换了界面语言，程序挪了地方，或者新版本能打开的类型多了，登记的
+    /// 跟着改。
     ///
     /// 没登记过就什么也不做。登记的那一份还在别处好好的，也不去抢。
     pub fn follow() -> io::Result<()> {
@@ -251,6 +256,12 @@ mod system {
         let Some(k) = look(root) else { return false };
         if k.exe != own {
             return !k.exe.exists();
+        }
+        // 换了界面语言，资源管理器里看到的名字也跟着换。
+        let told = root.open(ABLE).ok().flatten();
+        let told = told.and_then(|k| k.text("ApplicationDescription"));
+        if told.as_deref() != Some(t!("多媒体播放器和查看器")) {
+            return true;
         }
         let have = root.open(TYPES).ok().flatten();
         let mut have = have.and_then(|k| k.names().ok()).unwrap_or_default();
@@ -291,7 +302,7 @@ mod system {
         own.set("Exe", &exe)?;
         let able = root.make(ABLE)?;
         able.set("ApplicationName", NAME)?;
-        able.set("ApplicationDescription", "多媒体播放器和查看器")?;
+        able.set("ApplicationDescription", t!("多媒体播放器和查看器"))?;
         able.set("ApplicationIcon", &format!("{exe},0"))?;
         let list = root.make(TYPES)?;
         for t in types {
@@ -766,7 +777,7 @@ mod tests {
             root.make(r"Software\Other\Empty").unwrap();
             root.make(r"Software\Classes\Other.mp4")
                 .unwrap()
-                .set("", "别人的")
+                .set("", t!("别人的"))
                 .unwrap();
             root.make(r"Software\Classes\.zzz").unwrap();
             let before = picture(root);

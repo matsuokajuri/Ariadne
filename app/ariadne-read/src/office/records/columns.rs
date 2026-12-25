@@ -145,13 +145,9 @@ pub fn parquet(source: &Arc<Source>, name: String) -> Made {
         .as_deref()
         .and_then(|s| s.split([' ', '/']).next())
         .filter(|s| !s.is_empty())
-        .map(|s| format!("，由 {s} 写出"))
-        .unwrap_or_default();
-    let what = format!(
-        "Parquet 数据表，{} 行 × {} 列{by}",
-        groups[groups.len() - 1],
-        heads.len()
-    );
+        .map(|app| tf!("由 {app} 写出", app));
+    let size = super::extent("Parquet", groups[groups.len() - 1], heads.len());
+    let what = ariadne_lang::clauses(&[size].into_iter().chain(by).collect::<Vec<_>>());
     let table = Parquet {
         source: Arc::clone(source),
         leaves: f.leaves.clone(),
@@ -373,7 +369,7 @@ impl Records for Parquet {
                 for (i, row) in part.iter_mut().enumerate() {
                     row.push(match block {
                         Ok(b) => self.cell(b, c, (at - self.groups[g]) as usize + i),
-                        Err(e) => Datum::faint(format!("无法读取：{e}")),
+                        Err(e) => Datum::faint(tf!("无法读取：{why}", why = e)),
                     });
                 }
             }
@@ -400,11 +396,7 @@ pub fn arrow(source: &Arc<Source>, name: String) -> Made {
         let n = b.first().map_or(0, Arr::len) as u64;
         starts.push(starts[starts.len() - 1] + n);
     }
-    let what = format!(
-        "Arrow 数据表，{} 行 × {} 列",
-        starts[starts.len() - 1],
-        ipc.schema.fields.len()
-    );
+    let what = super::extent("Arrow", starts[starts.len() - 1], ipc.schema.fields.len());
     let table = Arrow {
         heads: ipc.schema.fields.iter().map(|f| f.name.clone()).collect(),
         fields: ipc.schema.fields,
@@ -467,13 +459,13 @@ fn item(a: &Arr, f: &Field, i: usize) -> Datum {
         } => a.uint(i).map_or_else(Datum::null, Datum::int),
         Type::Decimal { scale, .. } => a.bytes(i).map_or_else(Datum::null, |b| {
             let back: Vec<u8> = b.iter().rev().copied().collect();
-            big(&back).map_or_else(|| Datum::faint("[数值过大]"), |n| decimal(n, *scale))
+            big(&back).map_or_else(|| Datum::faint(t!("[数值过大]")), |n| decimal(n, *scale))
         }),
         Type::Float(32) => a.f64(i).map_or_else(Datum::null, |v| Datum {
             text: format!("{:?}", v as f32),
             kind: super::Kind::Number(v),
         }),
-        Type::Other(what) => Datum::faint(format!("[{what}，无法读取]")),
+        Type::Other(what) => Datum::faint(tf!("[{what}，无法读取]", what)),
         ty => match arrow::value(a, ty, i) {
             Value::Null => Datum::null(),
             Value::Bool(b) => Datum::yes(b),

@@ -320,7 +320,7 @@ pub fn classic(x: &El, cells: Option<&Lookup>) -> Option<El> {
         let f = t.and_then(|t| t.kid("f")).zip(cells);
         v.filter(|v| !v.is_empty())
             .or_else(|| f.and_then(|(f, c)| c(&f.words()).list.into_iter().flatten().next()))
-            .unwrap_or_else(|| format!("系列{}", i + 1))
+            .unwrap_or_else(|| tf!("系列{n}", n = i + 1))
     };
     let axes: Vec<&El> = area.all("axis").collect();
     let gap = axes
@@ -387,7 +387,7 @@ pub fn classic(x: &El, cells: Option<&Lookup>) -> Option<El> {
                 figures("from", &from, ""),
             ]);
             let key = |n: &str, i: usize| node("key", &[("name", n)], vec![paint(i)]);
-            let keys = vec![key("增加", 0), key("减少", 1), key("汇总", 2)];
+            let keys = vec![key(t!("增加"), 0), key(t!("减少"), 1), key(t!("汇总"), 2)];
             let mut kids = vec![node("ser", &[], ser), gap, node("keys", &[], keys)];
             let joined = layout.and_then(|l| l.kid("visibility"));
             if joined.and_then(|v| v.flag("connectorLines")) != Some(false) {
@@ -612,7 +612,7 @@ pub fn classic(x: &El, cells: Option<&Lookup>) -> Option<El> {
                 kids.push(e.kid("txPr").cloned().unwrap_or_else(|| type_of(900, GRAY)));
                 kids.push(e.kid("spPr").cloned().unwrap_or_else(|| hair("", !value)));
                 if let Some(t) = e.kid("title") {
-                    kids.push(title(t, 900, "坐标轴标题"));
+                    kids.push(title(t, 900, t!("坐标轴标题")));
                 }
                 let marks = e.kid("majorTickMarks").and_then(|m| m.at("type"));
                 kids.push(val("majorTickMark", marks.unwrap_or("none")));
@@ -643,7 +643,7 @@ pub fn classic(x: &El, cells: Option<&Lookup>) -> Option<El> {
     );
     let mut top = vec![node("plotArea", &[], parts), val("autoTitleDeleted", "1")];
     if let Some(t) = chart.kid("title") {
-        top.push(title(t, 1400, "图表标题"));
+        top.push(title(t, 1400, t!("图表标题")));
     }
     if let Some(l) = chart.kid("legend") {
         let overlay = l.at("overlay").unwrap_or("0");
@@ -1260,7 +1260,7 @@ pub fn split_pie(c: &mut Canvas<'_, '_>, p: &Plot, a: Area) {
         // “其他”这一块的名字和份额。
         let mut other = s.clone();
         other.cats.resize(n, String::new());
-        other.cats.push("其他".into());
+        other.cats.push(t!("其他").into());
         other.values.push(Some(rest));
         if let Some((t, ty, _)) = c.point_label(&p.e, &other, n, Some(rest / total)) {
             labels.push((one.0 + r * 0.6, one.1, ty, t));

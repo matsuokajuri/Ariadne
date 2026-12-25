@@ -664,12 +664,19 @@ pub fn text_file(bytes: specular_textdoc::Bytes, dos: bool) -> Result<TextFile> 
     Ok(file)
 }
 
-/// 很短的国标文件会被猜成繁体、日文、韩文。绝大多数是常用汉字的，其实是国标。
+/// 很短的国标文件会被猜成繁体、日文、韩文。绝大多数是常用汉字的，其实是国标；
+/// 猜的正是界面那种语言的编码时，听它的。
 pub fn chinese_first(guess: Charset, body: &[u8]) -> bool {
     let Charset::Legacy(e) = guess else {
         return false;
     };
-    if e == encoding_rs::GBK || e == encoding_rs::GB18030 {
+    if [
+        encoding_rs::GBK,
+        encoding_rs::GB18030,
+        crate::home::home().charset,
+    ]
+    .contains(&e)
+    {
         return false;
     }
     let (mut common, mut all) = (0u32, 0u32);

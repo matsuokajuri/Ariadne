@@ -298,6 +298,8 @@ impl<'a> Print<'a> {
     /// 书没说用什么字体、多大行距时的样子。
     fn base(&self) -> String {
         let east = match self.lang.get(..2) {
+            // 没写语言的，按界面的语言。
+            None => crate::home::home().book,
             Some("ja") => "'Yu Mincho','Noto Serif JP','Yu Gothic'",
             Some("ko") => "'Malgun Gothic'",
             _ if self.lang.contains("Hant") || self.lang.contains("TW") => "'Microsoft JhengHei'",
@@ -318,7 +320,8 @@ impl<'a> Print<'a> {
         if !t.font.is_empty() {
             let font = t.font.replace(['\'', '\\', '<'], "");
             own += &format!(
-                ":not(pre,code,kbd,samp,tt,pre *,code *){{font-family:'{font}',Georgia,'Microsoft YaHei',serif!important}}"
+                ":not(pre,code,kbd,samp,tt,pre *,code *){{font-family:'{font}',Georgia,{},serif!important}}",
+                crate::home::home().book
             );
         }
         format!(

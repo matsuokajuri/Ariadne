@@ -475,7 +475,7 @@ impl App {
         } else if self.subs.is_some() {
             self.add_sub(path);
         } else {
-            self.toast("请先打开视频，再拖入字幕文件");
+            self.toast(t!("请先打开视频，再拖入字幕文件"));
         }
     }
 
@@ -488,7 +488,7 @@ impl App {
             v.retain(|p| p.is_file());
             match v.first().cloned() {
                 Some(first) => self.open(&first),
-                None => self.toast("此文件夹中没有支持的文件"),
+                None => self.toast(t!("此文件夹中没有支持的文件")),
             }
             return;
         }
@@ -520,7 +520,7 @@ impl App {
             specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()
         };
         let Some(list) = read() else {
-            return refuse(self, "无法读取此播放列表");
+            return refuse(self, t!("无法读取此播放列表"));
         };
         let all = list.entries.len();
         let known: Vec<PathBuf> = list
@@ -535,9 +535,9 @@ impl App {
             return refuse(
                 self,
                 match (all, online) {
-                    (0, _) => "播放列表为空",
-                    (_, 0) => "播放列表中的文件均不存在",
-                    _ => "播放列表仅包含网络地址，Ariadne 只支持本地文件",
+                    (0, _) => t!("播放列表为空"),
+                    (_, 0) => t!("播放列表中的文件均不存在"),
+                    _ => t!("播放列表仅包含网络地址，Ariadne 只支持本地文件"),
                 },
             );
         }
@@ -548,13 +548,13 @@ impl App {
         self.load(false);
         let mut skipped = Vec::new();
         if lost > 0 {
-            skipped.push(format!("{lost} 个不存在的文件"));
+            skipped.push(tf!("{n} 个不存在的文件", n = lost));
         }
         if online > 0 {
-            skipped.push(format!("{online} 个网络地址"));
+            skipped.push(tf!("{n} 个网络地址", n = online));
         }
         if !skipped.is_empty() {
-            self.toast(&format!("已跳过 {}", skipped.join("、")));
+            self.toast(&tf!("已跳过 {what}", what = ariadne_lang::list(&skipped)));
             self.hide_toast(Duration::from_secs(4));
         }
     }
@@ -569,11 +569,11 @@ impl App {
     fn step_file(&mut self, forward: bool) {
         if self.files.len() < 2 {
             return self.toast(if self.queue {
-                "播放列表中只有一个文件"
+                t!("播放列表中只有一个文件")
             } else if settings::now().around == 1 {
-                "此文件夹中没有其他同类文件"
+                t!("此文件夹中没有其他同类文件")
             } else {
-                "此文件夹中没有其他文件"
+                t!("此文件夹中没有其他文件")
             });
         }
         let last = self.files.len() - 1;
@@ -581,8 +581,8 @@ impl App {
         self.at = match (forward, self.at) {
             (true, at) if at == last && wrap => 0,
             (false, 0) if wrap => last,
-            (true, at) if at == last => return self.toast("已经是最后一个文件"),
-            (false, 0) => return self.toast("已经是第一个文件"),
+            (true, at) if at == last => return self.toast(t!("已经是最后一个文件")),
+            (false, 0) => return self.toast(t!("已经是第一个文件")),
             (true, at) => at + 1,
             (false, at) => at - 1,
         };
@@ -624,7 +624,7 @@ impl App {
         self.show_place();
         self.after(&self.slow_timer, Duration::from_millis(400), |a| {
             if a.loading && a.show.is_none() {
-                a.clear_picture("正在打开…");
+                a.clear_picture(t!("正在打开…"));
             }
         });
     }
@@ -1227,7 +1227,7 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.seek(Duration::ZERO);
         }
-        self.toast("从头播放");
+        self.toast(t!("从头播放"));
         self.tick();
     }
 
@@ -1404,13 +1404,16 @@ impl App {
     }
 
     fn ask_file(&self) {
-        self.ask(rfd::AsyncFileDialog::new().set_title("打开文件"), App::open);
+        self.ask(
+            rfd::AsyncFileDialog::new().set_title(t!("打开文件")),
+            App::open,
+        );
     }
 
     fn ask_sub(&self) {
         let mut d = rfd::AsyncFileDialog::new()
-            .set_title("选择字幕文件")
-            .add_filter("字幕", subs::TYPES);
+            .set_title(t!("选择字幕文件"))
+            .add_filter(t!("字幕"), subs::TYPES);
         if let Some(dir) = self.path().and_then(|p| p.parent()) {
             d = d.set_directory(dir);
         }

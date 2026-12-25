@@ -335,8 +335,13 @@ impl Deck {
         let name = match &deck.what {
             What::Frames {
                 layers, volumes, ..
-            } => (*volumes > 1)
-                .then(|| format!("第 {} 卷，第 {} 层", at / layers + 1, at % layers + 1)),
+            } => (*volumes > 1).then(|| {
+                tf!(
+                    "第 {volume} 卷，第 {layer} 层",
+                    volume = at / layers + 1,
+                    layer = at % layers + 1
+                )
+            }),
             What::Files(files) => {
                 let (path, frame) = files.get(at as usize).ok_or_else(missing)?;
                 let s = if path == deck.base.source().path() {
@@ -392,7 +397,7 @@ impl Deck {
                 } else {
                     slide.whole = Some(s);
                 }
-                (!name.is_empty()).then(|| name.join(" · "))
+                (!name.is_empty()).then(|| ariadne_lang::row(&name, " · "))
             }
         };
         slide.label = name.map(|n| PageLabel::Map { name: n.into() });
@@ -407,13 +412,13 @@ fn position(c: &ScienceSummary, axis: usize, at: u32) -> String {
         return l.clone();
     }
     let name = match a.name.to_ascii_lowercase().as_str() {
-        "" => "第",
-        "time" | "t" => "时刻",
-        "channel" => "通道",
-        "level" => "层",
-        "parameter" => "量",
-        "member" => "成员",
-        "frame" => "帧",
+        "" => return format!("{}/{}", at + 1, a.len),
+        "time" | "t" => t!("切面", "时刻"),
+        "channel" => t!("切面", "通道"),
+        "level" => t!("切面", "层"),
+        "parameter" => t!("切面", "量"),
+        "member" => t!("切面", "成员"),
+        "frame" => t!("切面", "帧"),
         _ => a.name.as_str(),
     };
     format!("{name} {}/{}", at + 1, a.len)

@@ -366,7 +366,7 @@ impl Word {
                 }
             }
             if east {
-                "SimSun".to_owned()
+                crate::home::home().serif.to_owned()
             } else {
                 "Times New Roman".to_owned()
             }
@@ -664,7 +664,7 @@ impl Word {
                     self.blocks(k, flow, place, look, kit, section)
                 }
                 "altChunk" => flow.out.push_str(&shapes::note(
-                    "嵌入文档，暂不支持显示",
+                    t!("嵌入文档，暂不支持显示"),
                     place.width.max(60.0),
                     40.0,
                 )),
@@ -1443,7 +1443,7 @@ impl Word {
         if let Some((now, c)) = change {
             let what = match c.kid("rPr") {
                 Some(old) => review::differences(Some(old), now),
-                None => "格式".into(),
+                None => t!("格式更改").into(),
             };
             self.review.restyle(c, what);
         }
@@ -1610,7 +1610,7 @@ impl Word {
             match &*k.name {
                 "t" | "delText" => self.review.hear(&k.text),
                 "tab" | "br" | "cr" => self.review.hear(" "),
-                "drawing" | "pict" | "object" if !s.is_empty() => self.review.hear("［图］"),
+                "drawing" | "pict" | "object" if !s.is_empty() => self.review.hear(t!("［图］")),
                 _ => {}
             }
             let s = self.review.tie(s);
@@ -1905,7 +1905,7 @@ impl Word {
                     r2(w),
                     r2(h),
                     c.css(),
-                    draw::family(&[&family, "SimSun"]),
+                    draw::family(&[&family, crate::home::home().serif]),
                     escape(t)
                 );
             } else {
@@ -2936,7 +2936,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
                 .at("eastAsia")
                 .map(str::to_owned)
         })
-        .unwrap_or_else(|| "zh-CN".into());
+        .unwrap_or_else(|| crate::home::home().tag.into());
     let mut w = Word {
         default_p,
         default_t,

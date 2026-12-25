@@ -103,7 +103,7 @@ impl App {
         let link = r.words.link(&seen, at);
         let text = match link.as_ref().map(|l| &l.to) {
             Some(LinkTarget::Web(a)) => a.to_string(),
-            Some(LinkTarget::Page(n, _)) => format!("第 {} 页", r.numbers.called(*n)),
+            Some(LinkTarget::Page(n, _)) => tf!("第 {page} 页", page = r.numbers.called(*n)),
             None => String::new(),
         };
         d.set_address(text.into());
@@ -149,7 +149,7 @@ impl App {
                     .go_to(n, down.map_or(0.0, |d| f32::from(d) / 1000.0));
                 let called = r.numbers.called(n);
                 self.layout();
-                self.toast_with(&format!("第 {called} 页"), "返回");
+                self.toast_with(&tf!("第 {page} 页", page = called), t!("返回"));
                 self.offer_back.set(true);
             }
             LinkTarget::Web(a) => self.visit_web(a),
@@ -159,7 +159,7 @@ impl App {
     /// 点了一个网址；设置里可以说要按着 Ctrl 点才算。
     fn visit_web(&self, to: &str) {
         if settings::now().links == 1 && !self.ui().global::<Find>().get_ctrl_held() {
-            return self.toast("按住 Ctrl 并单击以打开链接");
+            return self.toast(t!("按住 Ctrl 并单击以打开链接"));
         }
         self.browse(to);
     }
@@ -167,9 +167,9 @@ impl App {
     pub(super) fn browse(&self, to: &str) {
         match safe(to) {
             Some(a) if self.silent => println!("打开网址：{a}"),
-            Some(a) if frame::browse(a) => self.toast("已在浏览器中打开"),
-            Some(_) => self.toast("无法打开此链接"),
-            None => self.toast(&format!("仅支持打开网址和邮件地址：{to}")),
+            Some(a) if frame::browse(a) => self.toast(t!("已在浏览器中打开")),
+            Some(_) => self.toast(t!("无法打开此链接")),
+            None => self.toast(&tf!("仅支持打开网址和邮件地址：{to}", to)),
         }
     }
 
@@ -177,7 +177,7 @@ impl App {
         let ui = self.ui();
         if let Some(g) = &mut self.grid {
             if !g.go_back(&ui) {
-                return self.toast("没有可返回的位置");
+                return self.toast(t!("没有可返回的位置"));
             }
             return g.layout(&ui);
         }
@@ -185,7 +185,7 @@ impl App {
         if r.go_back() {
             self.layout();
         } else {
-            self.toast("没有可返回的位置");
+            self.toast(t!("没有可返回的位置"));
         }
     }
 
@@ -214,7 +214,7 @@ impl App {
                 self.on_table(|g, ui| g.go(ui, tab, area));
                 let Some(g) = &self.grid else { return };
                 let to = g.called(tab, area);
-                self.toast_with(&format!("已跳转到 {to}"), "返回");
+                self.toast_with(&tf!("已跳转到 {to}", to), t!("返回"));
                 self.offer_back.set(true);
             }
         }
@@ -225,7 +225,7 @@ impl App {
         let Some(g) = &mut self.grid else { return };
         let to = match g.hover(&ui, at.0, at.1) {
             Some(Jump::Web(a)) => a.to_string(),
-            Some(Jump::Cells(tab, area)) => format!("跳转到 {}", g.called(tab, area)),
+            Some(Jump::Cells(tab, area)) => tf!("跳转到 {to}", to = g.called(tab, area)),
             None => String::new(),
         };
         let c = ui.global::<Cells>();
@@ -290,17 +290,17 @@ impl App {
     pub(super) fn copy(&mut self) {
         if let Some(g) = &mut self.grid {
             if !g.copy() {
-                self.toast("图表中没有可复制的单元格");
+                self.toast(t!("图表中没有可复制的单元格"));
             }
             return;
         }
         if self.reader.is_some() && self.forbidden() {
-            return self.toast("此 PDF 禁止复制文字");
+            return self.toast(t!("此 PDF 禁止复制文字"));
         }
         if let Some(r) = &mut self.reader
             && !r.words.copy()
         {
-            self.toast("请先选择要复制的文字");
+            self.toast(t!("请先选择要复制的文字"));
         }
     }
 
@@ -330,14 +330,14 @@ impl App {
     pub(super) fn put_cells(&mut self, c: crate::cells::Copied) {
         match c.text {
             Some(t) => self.put(t, &c.size),
-            None => self.toast("所选内容超过 64 MB，请缩小选择范围"),
+            None => self.toast(t!("所选内容超过 64 MB，请缩小选择范围")),
         }
     }
 
     /// 放进剪贴板；`size` 是表格的几行几列。
     pub(super) fn put(&mut self, text: String, size: &str) {
         if text.trim().is_empty() {
-            return self.toast("所选区域没有文字");
+            return self.toast(t!("所选区域没有文字"));
         }
         let n = text.chars().filter(|c| !c.is_whitespace()).count();
         // 自动检查时不动用户的剪贴板。
@@ -346,12 +346,12 @@ impl App {
             println!("复制 {} 字节：{some}", text.len());
         } else if let Err(e) = arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
             eprintln!("剪贴板：{e}");
-            return self.toast("剪贴板正被其他程序占用，请重试");
+            return self.toast(t!("剪贴板正被其他程序占用，请重试"));
         }
         self.toast(&if size.is_empty() {
-            format!("已复制 {n} 个字")
+            tf!("已复制 {n} 个字", n)
         } else {
-            format!("已复制 {size}")
+            tf!("已复制 {size}", size)
         });
     }
 
@@ -372,7 +372,7 @@ impl App {
         }
         let r = self.reader.as_ref().filter(|_| self.desk() != Desk::Font);
         if r.is_none() && self.grid.is_none() {
-            return self.toast("仅支持在文档和表格中查找");
+            return self.toast(t!("仅支持在文档和表格中查找"));
         }
         let f = ui.global::<Find>();
         // 选中了几个字再按查找，就是要找它。
@@ -420,9 +420,9 @@ impl App {
         self.layout();
         if round {
             self.toast(if forward {
-                "已到达末尾，从开头继续查找"
+                t!("已到达末尾，从开头继续查找")
             } else {
-                "已到达开头，从末尾继续查找"
+                t!("已到达开头，从末尾继续查找")
             });
         }
     }

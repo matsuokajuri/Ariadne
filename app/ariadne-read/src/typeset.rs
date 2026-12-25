@@ -10,11 +10,11 @@ use parley::{
     PositionedLayoutItem, StyleProperty,
 };
 
+use crate::home::home;
 use crate::page::{BLACK, Glyphs, Letters, Mark, Rgba};
 
-/// 正文默认的西文、中文和等宽字体，前面的没装就用后面的。
+/// 正文默认的西文和等宽字体，前面的没装就用后面的；汉字的见 [`home`]。
 pub const SANS: &str = "\"Segoe UI\", sans-serif";
-pub const HAN: &str = "\"Microsoft YaHei\", \"DengXian\", \"SimSun\"";
 pub const MONO: &str = "\"Cascadia Mono\", Consolas, monospace";
 
 /// 一段字的样子。
@@ -38,11 +38,10 @@ pub struct Look {
 
 impl Look {
     pub fn new(size: f32) -> Look {
-        static DEFAULT: LazyLock<(Arc<str>, Arc<str>)> =
-            LazyLock::new(|| (SANS.into(), HAN.into()));
+        static LATIN: LazyLock<Arc<str>> = LazyLock::new(|| SANS.into());
         Look {
-            latin: Arc::clone(&DEFAULT.0),
-            east: Arc::clone(&DEFAULT.1),
+            latin: Arc::clone(&LATIN),
+            east: home().css.into(),
             size,
             weight: 400.0,
             italic: false,
@@ -141,6 +140,8 @@ pub struct Line {
 pub struct Type {
     fonts: FontContext,
     layout: LayoutContext<Ink>,
+    /// 汉字现在按哪里的字形（[`home`]）。
+    han: &'static str,
 }
 
 impl Type {
@@ -231,11 +232,29 @@ pub fn setter() -> MutexGuard<'static, Type> {
         Mutex::new(Type {
             fonts: context(),
             layout: LayoutContext::new(),
+            han: home().tag,
         })
     });
     // 排坏了一份文档不影响下一份：字体表没有写坏的可能。
-    TYPE.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    let mut t = TYPE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let home = home();
+    if t.han != home.tag {
+        t.han = home.tag;
+        prefer(&mut t.fonts.collection, "Hani", home.sans);
+    }
+    t
+}
+
+/// 一种文字没有指定的字体时用哪些。
+fn prefer(c: &mut Collection, script: &str, names: &[&str]) {
+    let v: Vec<_> = names.iter().filter_map(|n| c.family_id(n)).collect();
+    if let Ok(s) = script.parse::<Script>()
+        && !v.is_empty()
+    {
+        c.set_fallbacks(FallbackKey::new(s, None), v.into_iter());
+    }
 }
 
 fn context() -> FontContext {
@@ -243,27 +262,19 @@ fn context() -> FontContext {
         shared: false,
         system_fonts: true,
     });
-    let ids = |c: &mut Collection, names: &[&str]| -> Vec<_> {
-        names.iter().filter_map(|n| c.family_id(n)).collect()
-    };
-    // 系统按界面语言挑汉字字体，会挑成日文的字形。
+    // 不指定的话，系统按 Windows 的语言挑汉字字体，不管界面和文档。
     for (script, names) in [
-        (
-            "Hani",
-            &["Microsoft YaHei", "SimSun", "Microsoft JhengHei"][..],
-        ),
-        ("Hira", &["Yu Gothic", "Meiryo", "MS Gothic"]),
+        ("Hani", home().sans),
+        ("Hira", &["Yu Gothic", "Meiryo", "MS Gothic"][..]),
         ("Kana", &["Yu Gothic", "Meiryo", "MS Gothic"]),
         ("Hang", &["Malgun Gothic"]),
     ] {
-        let v = ids(&mut c, names);
-        if let Ok(s) = script.parse::<Script>()
-            && !v.is_empty()
-        {
-            c.set_fallbacks(FallbackKey::new(s, None), v.into_iter());
-        }
+        prefer(&mut c, script, names);
     }
-    let sans = ids(&mut c, &["Segoe UI", "Arial"]);
+    let sans: Vec<_> = ["Segoe UI", "Arial"]
+        .iter()
+        .filter_map(|n| c.family_id(n))
+        .collect();
     c.set_generic_families(GenericFamily::SansSerif, sans.into_iter());
     FontContext {
         collection: c,
@@ -376,11 +387,12 @@ impl Type {
         let mut b = self
             .layout
             .ranged_builder(&mut self.fonts, text, 1.0, false);
+        let han = home().css;
         let families = |l: &Look, east: bool| {
             let list = if east {
-                format!("{}, {}, {HAN}", l.east, l.latin)
+                format!("{}, {}, {han}", l.east, l.latin)
             } else {
-                format!("{}, {}, {HAN}", l.latin, l.east)
+                format!("{}, {}, {han}", l.latin, l.east)
             };
             StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(list)))
         };

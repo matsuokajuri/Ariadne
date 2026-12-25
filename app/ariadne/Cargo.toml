@@ -8,6 +8,7 @@ repository = "https://github.com/matsuokajuri/Ariadne"
 description = "多媒体播放器和查看器，支持图片、文档、视频和音乐"
 
 [dependencies]
+ariadne-lang = { path = "../ariadne-lang" }
 ariadne-read = { path = "../ariadne-read" }
 ariadne-codecs = { path = "../ariadne-codecs" }
 specular-core = { path = "../../crates/specular-core" }
@@ -48,6 +49,8 @@ slint = { version = "1.19.1", default-features = false, features = [
     "renderer-femtovg-wgpu",
     "unstable-wgpu-30",
     "unstable-winit-030",
+    # 界面字体里没有的字用什么字体（src/main.rs）。
+    "unstable-fontique-012",
 ] }
 
 # 界面的渲染器；third_party 里的那份多了上屏前的最后一步（src/shine.rs）。

@@ -33,7 +33,7 @@ pub fn start(glass: bool) -> Result<(WGPUConfiguration, bool), String> {
         }
     };
     quicken();
-    let mut why = String::from("没有可用的显卡");
+    let mut why = String::from(t!("没有可用的显卡"));
     for (i, (backends, glass)) in order.iter().enumerate() {
         let last = i + 1 == order.len();
         match pollster::block_on(open(*backends, *glass, last)) {
@@ -78,9 +78,9 @@ async fn open(
             ..Default::default()
         })
         .await
-        .map_err(|e| format!("没有可用的显卡：{e}"))?;
+        .map_err(|e| tf!("没有可用的显卡：{why}", why = e))?;
     if !software_ok && adapter.get_info().device_type == wgpu::DeviceType::Cpu {
-        return Err("仅有软件模拟的显卡".into());
+        return Err(t!("仅有软件模拟的显卡").into());
     }
     // 三维模型要一次读好几块大数据，显卡给多少就要多少。
     let most = adapter.limits();
@@ -102,7 +102,7 @@ async fn open(
             ..Default::default()
         })
         .await
-        .map_err(|e| format!("无法初始化显卡：{e}"))?;
+        .map_err(|e| tf!("无法初始化显卡：{why}", why = e))?;
     crate::scene::install(
         instance.clone(),
         adapter.clone(),

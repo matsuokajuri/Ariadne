@@ -134,8 +134,9 @@ pub fn open_web(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         Answer::Book(t) => t,
         Answer::Page => return None,
         Answer::Hollow(name) => {
-            return Some(Err(DecodeError::Unsupported(format!(
-                "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
+            return Some(Err(crate::told(tf!(
+                "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置",
+                name
             ))));
         }
     };
@@ -346,9 +347,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let setter = crate::web::typesetter();
     let made = make(source)?;
     let (pdf, seen) = setter
-        .ok_or_else(|| {
-            DecodeError::Unsupported("排版需要 Microsoft Edge，但未在此计算机上找到".into())
-        })?
+        .ok_or_else(|| crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到")))?
         .typeset(&made.document())?;
     let name = source.path().with_extension("pdf");
     let inner = crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)?;

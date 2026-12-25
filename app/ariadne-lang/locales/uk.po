@@ -1,0 +1,5688 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Ariadne\n"
+"Language: uk\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "列举"
+msgid "、"
+msgstr ", "
+
+#: ariadne-lang/src/lib.rs
+msgid "{list} 等"
+msgstr "{list} тощо"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "，"
+msgstr ", "
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "；"
+msgstr ". "
+
+#: ariadne-lang/src/lib.rs
+msgid "{label}：{value}"
+msgstr "{label}: {value}"
+
+#: ariadne-lang/src/lib.rs
+msgid "{name}（{note}）"
+msgstr "{name} ({note})"
+
+#: ariadne-read/src/dwg/mod.rs
+msgid "不支持此版本的 DWG"
+msgstr "Ця версія DWG не підтримується"
+
+#: ariadne-read/src/facts.rs
+msgid "地名来自"
+msgstr "Джерело назв місць"
+
+#: ariadne-read/src/facts.rs
+msgid "文件"
+msgstr "Файл"
+
+#: ariadne-read/src/facts.rs
+msgid "名称"
+msgstr "Ім'я"
+
+#: ariadne-read/src/facts.rs
+msgid "文件夹"
+msgstr "Папка"
+
+#: ariadne-read/src/facts.rs
+msgid "文档"
+msgstr "Документ"
+
+#: ariadne-read/src/facts.rs
+msgid "标题"
+msgstr "Назва"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "主题"
+msgstr "Тема"
+
+#: ariadne-read/src/facts.rs
+msgid "作者"
+msgstr "Автор"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "单位"
+msgstr "Організація"
+
+#: ariadne-read/src/facts.rs
+msgid "关键词"
+msgstr "Ключові слова"
+
+#: ariadne-read/src/facts.rs
+msgid "类别"
+msgstr "Категорія"
+
+#: ariadne-read/src/facts.rs
+msgid "说明"
+msgstr "Опис"
+
+#: ariadne-read/src/facts.rs
+msgid "创建时间"
+msgstr "Дата створення"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存时间"
+msgstr "Дата останнього збереження"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存者"
+msgstr "Ким збережено"
+
+#: ariadne-read/src/facts.rs
+msgid "修订次数"
+msgstr "Номер редакції"
+
+#: ariadne-read/src/facts.rs
+msgid "编辑时长"
+msgstr "Загальний час редагування"
+
+#: ariadne-read/src/facts.rs
+msgid "页数"
+msgstr "Кількість сторінок"
+
+#: ariadne-read/src/facts.rs
+msgid "字数"
+msgstr "Кількість слів"
+
+#: ariadne-read/src/facts.rs
+msgid "字符数"
+msgstr "Кількість символів"
+
+#: ariadne-read/src/facts.rs
+msgid "段落"
+msgstr "Кількість абзаців"
+
+#: ariadne-read/src/facts.rs
+msgid "幻灯片"
+msgstr "Слайди"
+
+#: ariadne-read/src/facts.rs
+msgid "隐藏的幻灯片"
+msgstr "Приховані слайди"
+
+#: ariadne-read/src/facts.rs
+msgid "创建工具"
+msgstr "Створено в програмі"
+
+#: ariadne-read/src/facts.rs
+msgid "模板"
+msgstr "Шаблон"
+
+#: ariadne-read/src/facts.rs
+msgid "书"
+msgstr "Книга"
+
+#: ariadne-read/src/facts.rs
+msgid "书名"
+msgstr "Назва книги"
+
+#: ariadne-read/src/facts.rs
+msgid "出版社"
+msgstr "Видавництво"
+
+#: ariadne-read/src/facts.rs
+msgid "日期"
+msgstr "Дата"
+
+#: ariadne-read/src/facts.rs
+msgid "语言"
+msgstr "Мова"
+
+#: ariadne-read/src/facts.rs
+msgid "编号"
+msgstr "Ідентифікатор"
+
+#: ariadne-read/src/facts.rs
+msgid "版权"
+msgstr "Авторські права"
+
+#: ariadne-read/src/facts.rs
+msgid "EPUB 版本"
+msgstr "Версія EPUB"
+
+#: ariadne-read/src/facts.rs
+msgid "目录"
+msgstr "Зміст"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 条"
+msgstr "{n|# пункт|# пункти|# пунктів}"
+
+#: ariadne-read/src/facts.rs
+msgid "翻页方向"
+msgstr "Напрямок читання"
+
+#: ariadne-read/src/facts.rs
+msgid "从右往左"
+msgstr "Справа наліво"
+
+#: ariadne-read/src/facts.rs
+msgid "字体"
+msgstr "Шрифт"
+
+#: ariadne-read/src/facts.rs
+msgid "字族"
+msgstr "Сімейство"
+
+#: ariadne-read/src/facts.rs
+msgid "样式"
+msgstr "Стиль"
+
+#: ariadne-read/src/facts.rs
+msgid "全名"
+msgstr "Повне ім'я"
+
+#: ariadne-read/src/facts.rs
+msgid "PostScript 名"
+msgstr "Ім'я PostScript"
+
+#: ariadne-read/src/facts.rs
+msgid "版本"
+msgstr "Версія"
+
+#: ariadne-read/src/facts.rs
+msgid "字形"
+msgstr "Гліфи"
+
+#: ariadne-read/src/facts.rs
+msgid "粗细"
+msgstr "Товщина"
+
+#: ariadne-read/src/facts.rs
+msgid "等宽"
+msgstr "Моноширинний"
+
+#: ariadne-read/src/facts.rs
+msgid "是"
+msgstr "Так"
+
+#: ariadne-read/src/facts.rs
+msgid "可变"
+msgstr "Варіативний"
+
+#: ariadne-read/src/facts.rs
+msgid "文件包含"
+msgstr "Вміст файлу"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个字体"
+msgstr "{n|# шрифт|# шрифти|# шрифтів}"
+
+#: ariadne-read/src/facts.rs
+msgid "设计"
+msgstr "Дизайнер"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商"
+msgstr "Виробник"
+
+#: ariadne-read/src/facts.rs
+msgid "许可"
+msgstr "Ліцензія"
+
+#: ariadne-read/src/facts.rs
+msgid "许可网址"
+msgstr "URL-адреса ліцензії"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商网址"
+msgstr "URL-адреса виробника"
+
+#: ariadne-read/src/facts.rs
+msgid "音频"
+msgstr "Аудіо"
+
+#: ariadne-read/src/facts.rs
+msgid "视频"
+msgstr "Відео"
+
+#: ariadne-read/src/facts.rs
+msgid "画面"
+msgstr "Зображення"
+
+#: ariadne-read/src/facts.rs
+msgid "{size}，显示为 {shown}"
+msgstr "{size}, відображається як {shown}"
+
+#: ariadne-read/src/facts.rs
+msgid "编码"
+msgstr "Кодек"
+
+#: ariadne-read/src/facts.rs
+msgid "规格"
+msgstr "Профіль"
+
+#: ariadne-read/src/facts.rs
+msgid "帧率"
+msgstr "Частота кадрів"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 帧/秒"
+msgstr "{n} кадр/с"
+
+#: ariadne-read/src/facts.rs
+msgid "扫描方式"
+msgstr "Тип розгортки"
+
+#: ariadne-read/src/facts.rs
+msgid "隔行（播放时已反交错）"
+msgstr "Черезрядкова (усувається під час відтворення)"
+
+#: ariadne-read/src/facts.rs
+msgid "时长"
+msgstr "Тривалість"
+
+#: ariadne-read/src/facts.rs
+msgid "平均码率"
+msgstr "Середній бітрейт"
+
+#: ariadne-read/src/facts.rs
+msgid "码率"
+msgstr "Бітрейт"
+
+#: ariadne-read/src/facts.rs
+msgid "位深"
+msgstr "Розрядність"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 位"
+msgstr "{n|# біт|# біти|# бітів}"
+
+#: ariadne-read/src/facts.rs
+msgid "封面"
+msgstr "Обкладинка"
+
+#: ariadne-read/src/facts.rs
+msgid "拍摄时间"
+msgstr "Дата зйомки"
+
+#: ariadne-read/src/facts.rs
+msgid "设备"
+msgstr "Пристрій"
+
+#: ariadne-read/src/facts.rs
+msgid "标签"
+msgstr "Теги"
+
+#: ariadne-read/src/facts.rs
+msgid "歌名"
+msgstr "Назва"
+
+#: ariadne-read/src/facts.rs
+msgid "歌手"
+msgstr "Виконавець"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑"
+msgstr "Альбом"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑歌手"
+msgstr "Виконавець альбому"
+
+#: ariadne-read/src/facts.rs
+msgid "作曲"
+msgstr "Композитор"
+
+#: ariadne-read/src/facts.rs
+msgid "风格"
+msgstr "Жанр"
+
+#: ariadne-read/src/facts.rs
+msgid "曲目编号"
+msgstr "Номер доріжки"
+
+#: ariadne-read/src/facts.rs
+msgid "光盘编号"
+msgstr "Номер диска"
+
+#: ariadne-read/src/facts.rs
+msgid "备注"
+msgstr "Коментар"
+
+#: ariadne-read/src/facts.rs
+msgid "编码器"
+msgstr "Кодувальник"
+
+#: ariadne-read/src/facts.rs
+msgid "模型"
+msgstr "Модель"
+
+#: ariadne-read/src/facts.rs
+msgid "三角形"
+msgstr "Трикутники"
+
+#: ariadne-read/src/facts.rs
+msgid "顶点"
+msgstr "Вершини"
+
+#: ariadne-read/src/facts.rs
+msgid "零件"
+msgstr "Деталі"
+
+#: ariadne-read/src/facts.rs
+msgid "材质"
+msgstr "Матеріали"
+
+#: ariadne-read/src/facts.rs
+msgid "贴图"
+msgstr "Текстури"
+
+#: ariadne-read/src/facts.rs
+msgid "大小"
+msgstr "Розмір"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Точки"
+
+#: ariadne-read/src/facts.rs
+msgid "压缩"
+msgstr "Стиснення"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标系"
+msgstr "Система координат"
+
+#: ariadne-read/src/facts.rs
+msgid "范围"
+msgstr "Межі"
+
+#: ariadne-read/src/facts.rs
+msgid "高斯点"
+msgstr "Гаусіани"
+
+#: ariadne-read/src/facts.rs
+msgid "球谐阶数"
+msgstr "Ступінь сферичних гармонік"
+
+#: ariadne-read/src/facts.rs
+msgid "分类"
+msgstr "Класифікація"
+
+#: ariadne-read/src/facts.rs
+msgid "化学式"
+msgstr "Хімічна формула"
+
+#: ariadne-read/src/facts.rs
+msgid "实验方法"
+msgstr "Експериментальний метод"
+
+#: ariadne-read/src/facts.rs
+msgid "分辨率"
+msgstr "Роздільна здатність"
+
+#: ariadne-read/src/facts.rs
+msgid "空间群"
+msgstr "Просторова група"
+
+#: ariadne-read/src/facts.rs
+msgid "原子"
+msgstr "Атоми"
+
+#: ariadne-read/src/facts.rs
+msgid "残基"
+msgstr "Залишки"
+
+#: ariadne-read/src/facts.rs
+msgid "链"
+msgstr "Ланцюги"
+
+#: ariadne-read/src/facts.rs
+msgid "组成"
+msgstr "Склад"
+
+#: ariadne-read/src/facts.rs
+msgid "文献"
+msgstr "Публікація"
+
+#: ariadne-read/src/facts.rs
+msgid "纤维"
+msgstr "Волокна"
+
+#: ariadne-read/src/facts.rs
+msgid "图纸"
+msgstr "Креслення"
+
+#: ariadne-read/src/facts.rs
+msgid "张数"
+msgstr "Аркуші"
+
+#: ariadne-read/src/facts.rs
+msgid "图层"
+msgstr "Шари"
+
+#: ariadne-read/src/facts.rs
+msgid "单位"
+msgstr "Одиниці"
+
+#: ariadne-read/src/facts.rs
+msgid "比例"
+msgstr "Масштаб"
+
+#: ariadne-read/src/facts.rs
+msgid "图面"
+msgstr "Розмір креслення"
+
+#: ariadne-read/src/facts.rs
+msgid "谱图"
+msgstr "Спектр"
+
+#: ariadne-read/src/facts.rs
+msgid "方法"
+msgstr "Метод"
+
+#: ariadne-read/src/facts.rs
+msgid "仪器"
+msgstr "Прилад"
+
+#: ariadne-read/src/facts.rs
+msgid "来源"
+msgstr "Джерело"
+
+#: ariadne-read/src/facts.rs
+msgid "核"
+msgstr "Ядро"
+
+#: ariadne-read/src/facts.rs
+msgid "频率"
+msgstr "Частота"
+
+#: ariadne-read/src/facts.rs
+msgid "溶剂"
+msgstr "Розчинник"
+
+#: ariadne-read/src/facts.rs
+msgid "地图"
+msgstr "Карта"
+
+#: ariadne-read/src/facts.rs
+msgid "左下角"
+msgstr "Лівий нижній кут"
+
+#: ariadne-read/src/facts.rs
+msgid "右上角"
+msgstr "Правий верхній кут"
+
+#: ariadne-read/src/facts.rs
+msgid "未注明"
+msgstr "Не вказано"
+
+#: ariadne-read/src/facts.rs
+msgid "要素"
+msgstr "Об'єкти"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Кодування тексту"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个"
+msgstr "{n}"
+
+#: ariadne-read/src/facts.rs
+msgid "图块"
+msgstr "Тайли"
+
+#: ariadne-read/src/facts.rs
+msgid "级别"
+msgstr "Рівні масштабу"
+
+#: ariadne-read/src/facts.rs
+msgid "单元大小"
+msgstr "Розмір комірки"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 米"
+msgstr "{n} м"
+
+#: ariadne-read/src/facts.rs
+msgid "高程基准"
+msgstr "Система висот"
+
+#: ariadne-read/src/facts.rs
+msgid "体数据"
+msgstr "Об'ємні дані"
+
+#: ariadne-read/src/facts.rs
+msgid "格式"
+msgstr "Формат"
+
+#: ariadne-read/src/facts.rs
+msgid "网格尺寸"
+msgstr "Розміри сітки"
+
+#: ariadne-read/src/facts.rs
+msgid "数据类型"
+msgstr "Тип даних"
+
+#: ariadne-read/src/facts.rs
+msgid "方向"
+msgstr "Орієнтація"
+
+#: ariadne-read/src/facts.rs
+msgid "数据"
+msgstr "Дані"
+
+#: ariadne-read/src/facts.rs
+msgid "数据集"
+msgstr "Набір даних"
+
+#: ariadne-read/src/facts.rs
+msgid "天体"
+msgstr "Небесний об'єкт"
+
+#: ariadne-read/src/facts.rs
+msgid "望远镜"
+msgstr "Телескоп"
+
+#: ariadne-read/src/facts.rs
+msgid "滤镜"
+msgstr "Фільтр"
+
+#: ariadne-read/src/facts.rs
+msgid "观测日期"
+msgstr "Дата спостереження"
+
+#: ariadne-read/src/facts.rs
+msgid "曝光"
+msgstr "Експозиція"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 秒"
+msgstr "{n} с"
+
+#: ariadne-read/src/facts.rs
+msgid "放大倍数"
+msgstr "Збільшення"
+
+#: ariadne-read/src/facts.rs
+msgid "文件头"
+msgstr "Заголовок файлу"
+
+#: ariadne-read/src/facts.rs
+msgid "{hours} 小时 {minutes} 分"
+msgstr "{hours} год {minutes} хв"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 分钟"
+msgstr "{n} хв"
+
+#: ariadne-read/src/facts.rs
+msgid "南纬 {degrees}"
+msgstr "{degrees} пд. ш."
+
+#: ariadne-read/src/facts.rs
+msgid "北纬 {degrees}"
+msgstr "{degrees} пн. ш."
+
+#: ariadne-read/src/facts.rs
+msgid "西经 {degrees}"
+msgstr "{degrees} зх. д."
+
+#: ariadne-read/src/facts.rs
+msgid "东经 {degrees}"
+msgstr "{degrees} сх. д."
+
+#: ariadne-read/src/facts.rs
+msgid "单声道"
+msgstr "Моно"
+
+#: ariadne-read/src/facts.rs
+msgid "立体声"
+msgstr "Стерео"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 声道"
+msgstr "{n|# канал|# канали|# каналів}"
+
+#: ariadne-read/src/fonts.rs
+msgid "中文"
+msgstr "Китайська"
+
+#: ariadne-read/src/fonts.rs
+msgid "繁体中文"
+msgstr "Китайська (традиційна)"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文"
+msgstr "Латиниця"
+
+#: ariadne-read/src/fonts.rs
+msgid "西欧"
+msgstr "Західноєвропейська"
+
+#: ariadne-read/src/fonts.rs
+msgid "中欧"
+msgstr "Центральноєвропейська"
+
+#: ariadne-read/src/fonts.rs
+msgid "越南文"
+msgstr "В'єтнамська"
+
+#: ariadne-read/src/fonts.rs
+msgid "日文"
+msgstr "Японська"
+
+#: ariadne-read/src/fonts.rs
+msgid "韩文"
+msgstr "Корейська"
+
+#: ariadne-read/src/fonts.rs
+msgid "俄文"
+msgstr "Російська"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文"
+msgstr "Грецька"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文"
+msgstr "Арабська"
+
+#: ariadne-read/src/fonts.rs
+msgid "希伯来文"
+msgstr "Іврит"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰文"
+msgstr "Тайська"
+
+#: ariadne-read/src/fonts.rs
+msgid "天城文"
+msgstr "Деванагарі"
+
+#: ariadne-read/src/fonts.rs
+msgid "格鲁吉亚文"
+msgstr "Грузинська"
+
+#: ariadne-read/src/fonts.rs
+msgid "亚美尼亚文"
+msgstr "Вірменська"
+
+#: ariadne-read/src/fonts.rs
+msgid "藏文"
+msgstr "Тибетська"
+
+#: ariadne-read/src/fonts.rs
+msgid "蒙古文"
+msgstr "Монгольська"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号"
+msgstr "Математичні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "未编码的字形"
+msgstr "Гліфи без коду"
+
+#: ariadne-read/src/fonts.rs
+msgid "可变字体"
+msgstr "Варіативний шрифт"
+
+#: ariadne-read/src/fonts.rs
+msgid "未命名字体"
+msgstr "Шрифт без назви"
+
+#: ariadne-read/src/fonts.rs
+msgid "字重 {n}"
+msgstr "Товщина {n}"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字符"
+msgstr "{n|# символ|# символи|# символів}"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字形"
+msgstr "{n|# гліф|# гліфи|# гліфів}"
+
+#: ariadne-read/src/fonts.rs
+msgid "彩色"
+msgstr "Кольоровий"
+
+#: ariadne-read/src/fonts.rs
+msgid "版本 {number}"
+msgstr "Версія {number}"
+
+#: ariadne-read/src/fonts.rs
+msgid "样张"
+msgstr "Зразок шрифту"
+
+#: ariadne-read/src/fonts.rs
+msgid "字号示例"
+msgstr "Приклади розмірів"
+
+#: ariadne-read/src/fonts.rs
+msgid "支持的文字"
+msgstr "Підтримувані писемності"
+
+#: ariadne-read/src/fonts.rs
+msgid "样式示例"
+msgstr "Приклади стилів"
+
+#: ariadne-read/src/fonts.rs
+msgid "{code} 起"
+msgstr "Починаючи з {code}"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本拉丁文"
+msgstr "Основна латиниця"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文补充"
+msgstr "Доповнення до латиниці"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展"
+msgstr "Розширена латиниця"
+
+#: ariadne-read/src/fonts.rs
+msgid "国际音标"
+msgstr "Міжнародний фонетичний алфавіт"
+
+#: ariadne-read/src/fonts.rs
+msgid "修饰符号和附加符号"
+msgstr "Модифікатори та комбіновані знаки"
+
+#: ariadne-read/src/fonts.rs
+msgid "西里尔文"
+msgstr "Кирилиця"
+
+#: ariadne-read/src/fonts.rs
+msgid "叙利亚文"
+msgstr "Сирійське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文补充"
+msgstr "Доповнення до арабського письма"
+
+#: ariadne-read/src/fonts.rs
+msgid "它拿文"
+msgstr "Тана"
+
+#: ariadne-read/src/fonts.rs
+msgid "孟加拉文"
+msgstr "Бенгальське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "果鲁穆奇文"
+msgstr "Гурмукхі"
+
+#: ariadne-read/src/fonts.rs
+msgid "古吉拉特文"
+msgstr "Гуджараті"
+
+#: ariadne-read/src/fonts.rs
+msgid "奥里亚文"
+msgstr "Орія"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰米尔文"
+msgstr "Тамільське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰卢固文"
+msgstr "Телугу"
+
+#: ariadne-read/src/fonts.rs
+msgid "卡纳达文"
+msgstr "Каннада"
+
+#: ariadne-read/src/fonts.rs
+msgid "马拉雅拉姆文"
+msgstr "Малаялам"
+
+#: ariadne-read/src/fonts.rs
+msgid "僧伽罗文"
+msgstr "Сингальське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "老挝文"
+msgstr "Лаоське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "缅甸文"
+msgstr "Бірманське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母"
+msgstr "Чамо хангилю"
+
+#: ariadne-read/src/fonts.rs
+msgid "埃塞俄比亚文"
+msgstr "Ефіопське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "切罗基文"
+msgstr "Черокі"
+
+#: ariadne-read/src/fonts.rs
+msgid "加拿大原住民音节文字"
+msgstr "Канадське складове письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "欧甘文"
+msgstr "Огам"
+
+#: ariadne-read/src/fonts.rs
+msgid "卢恩文"
+msgstr "Руни"
+
+#: ariadne-read/src/fonts.rs
+msgid "高棉文"
+msgstr "Кхмерське письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "德宏傣文"
+msgstr "Тай-ле"
+
+#: ariadne-read/src/fonts.rs
+msgid "新傣仂文"
+msgstr "Нове письмо тай-лу"
+
+#: ariadne-read/src/fonts.rs
+msgid "老傣文"
+msgstr "Тай-тхам"
+
+#: ariadne-read/src/fonts.rs
+msgid "音标扩展"
+msgstr "Фонетичні розширення"
+
+#: ariadne-read/src/fonts.rs
+msgid "附加符号补充"
+msgstr "Доповнення до комбінованих знаків"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展附加"
+msgstr "Додаткова розширена латиниця"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文扩展"
+msgstr "Розширене грецьке письмо"
+
+#: ariadne-read/src/fonts.rs
+msgid "常用标点"
+msgstr "Загальна пунктуація"
+
+#: ariadne-read/src/fonts.rs
+msgid "上标和下标"
+msgstr "Верхні та нижні індекси"
+
+#: ariadne-read/src/fonts.rs
+msgid "货币符号"
+msgstr "Символи валют"
+
+#: ariadne-read/src/fonts.rs
+msgid "符号用附加符号"
+msgstr "Комбіновані знаки для символів"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母式符号"
+msgstr "Літероподібні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "数字形式"
+msgstr "Числові форми"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头"
+msgstr "Стрілки"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符"
+msgstr "Математичні оператори"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项技术符号"
+msgstr "Різні технічні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "控制图片"
+msgstr "Позначення символів керування"
+
+#: ariadne-read/src/fonts.rs
+msgid "光学识别"
+msgstr "Оптичне розпізнавання символів"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈字母数字"
+msgstr "Обрамлені літери та цифри"
+
+#: ariadne-read/src/fonts.rs
+msgid "制表符"
+msgstr "Псевдографіка"
+
+#: ariadne-read/src/fonts.rs
+msgid "方块元素"
+msgstr "Блокові елементи"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形"
+msgstr "Геометричні фігури"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号"
+msgstr "Різні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰符号"
+msgstr "Дингбати"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号甲"
+msgstr "Різні математичні символи — A"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充甲"
+msgstr "Додаткові стрілки — A"
+
+#: ariadne-read/src/fonts.rs
+msgid "盲文图案"
+msgstr "Шрифт Брайля"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充乙"
+msgstr "Додаткові стрілки — B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号乙"
+msgstr "Різні математичні символи — B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符补充"
+msgstr "Додаткові математичні оператори"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号和箭头"
+msgstr "Різні символи та стрілки"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丙"
+msgstr "Розширена латиниця — C"
+
+#: ariadne-read/src/fonts.rs
+msgid "提非纳文"
+msgstr "Тифінаг"
+
+#: ariadne-read/src/fonts.rs
+msgid "标点补充"
+msgstr "Додаткова пунктуація"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字部首补充"
+msgstr "Доповнення до ключів ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "康熙部首"
+msgstr "Ключі Кансі"
+
+#: ariadne-read/src/fonts.rs
+msgid "表意文字描述字符"
+msgstr "Символи опису ієрогліфів"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩符号和标点"
+msgstr "Символи та пунктуація ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "平假名"
+msgstr "Хірагана"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名"
+msgstr "Катакана"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号"
+msgstr "Чжуїнь"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文兼容字母"
+msgstr "Сумісні чамо хангилю"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉文训读符号"
+msgstr "Камбун"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号扩展"
+msgstr "Розширений чжуїнь"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字笔画"
+msgstr "Риски ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名音标扩展"
+msgstr "Фонетичні розширення катакани"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈中日韩文字"
+msgstr "Обрамлені знаки ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容字符"
+msgstr "Знаки сумісності ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 A"
+msgstr "Ієрогліфи ККЯ, розширення A"
+
+#: ariadne-read/src/fonts.rs
+msgid "易经六十四卦"
+msgstr "Гексаграми «Їцзін»"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本汉字"
+msgstr "Уніфіковані ієрогліфи ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "彝文"
+msgstr "Письмо носу"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丁"
+msgstr "Розширена латиниця — D"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母扩展"
+msgstr "Розширені чамо хангилю"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文音节"
+msgstr "Склади хангилю"
+
+#: ariadne-read/src/fonts.rs
+msgid "专用区"
+msgstr "Область для приватного використання"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字"
+msgstr "Сумісні ієрогліфи ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母连写形式"
+msgstr "Алфавітні форми подання"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式"
+msgstr "Арабські форми подання — A"
+
+#: ariadne-read/src/fonts.rs
+msgid "异体选择符"
+msgstr "Селектори варіантів накреслення"
+
+#: ariadne-read/src/fonts.rs
+msgid "竖排标点"
+msgstr "Вертикальні форми"
+
+#: ariadne-read/src/fonts.rs
+msgid "半附加符号"
+msgstr "Комбіновані половинні знаки"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容标点"
+msgstr "Форми сумісності ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "小型变体"
+msgstr "Варіанти малого розміру"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式乙"
+msgstr "Арабські форми подання — B"
+
+#: ariadne-read/src/fonts.rs
+msgid "半角和全角字符"
+msgstr "Напівширинні та повноширинні форми"
+
+#: ariadne-read/src/fonts.rs
+msgid "特殊字符"
+msgstr "Спеціальні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学字母"
+msgstr "Математичні літери та цифри"
+
+#: ariadne-read/src/fonts.rs
+msgid "麻将牌"
+msgstr "Кості маджонгу"
+
+#: ariadne-read/src/fonts.rs
+msgid "多米诺骨牌"
+msgstr "Кості доміно"
+
+#: ariadne-read/src/fonts.rs
+msgid "扑克牌"
+msgstr "Гральні карти"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框字母"
+msgstr "Доповнення до обрамлених літер і цифр"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框汉字"
+msgstr "Доповнення до обрамлених ієрогліфів"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号"
+msgstr "Піктограми"
+
+#: ariadne-read/src/fonts.rs
+msgid "表情"
+msgstr "Емотикони"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰花纹"
+msgstr "Орнаментальні дингбати"
+
+#: ariadne-read/src/fonts.rs
+msgid "交通和地图符号"
+msgstr "Транспортні та картографічні символи"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形扩展"
+msgstr "Розширені геометричні фігури"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充丙"
+msgstr "Додаткові стрілки — C"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号补充"
+msgstr "Додаткові символи та піктограми"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号扩展"
+msgstr "Розширені символи та піктограми"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 B"
+msgstr "Ієрогліфи ККЯ, розширення B"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 C"
+msgstr "Ієрогліфи ККЯ, розширення C"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 D"
+msgstr "Ієрогліфи ККЯ, розширення D"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 E"
+msgstr "Ієрогліфи ККЯ, розширення E"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 F"
+msgstr "Ієрогліфи ККЯ, розширення F"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 I"
+msgstr "Ієрогліфи ККЯ, розширення I"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字补充"
+msgstr "Доповнення до сумісних ієрогліфів ККЯ"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 G"
+msgstr "Ієрогліфи ККЯ, розширення G"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 H"
+msgstr "Ієрогліфи ККЯ, розширення H"
+
+#: ariadne-read/src/lib.rs
+msgid "文件为空"
+msgstr "Файл порожній"
+
+#: ariadne-read/src/lib.rs
+msgid "包含未显示的附件：{files}"
+msgstr "Містить вкладення, які не відображаються: {files}"
+
+#: ariadne-read/src/lib.rs
+msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占位页"
+msgstr "Динамічні форми (XFA) можна переглядати лише в Adobe Acrobat. Показано лише сторінку-заповнювач"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少贴图：{files}"
+msgstr "Відсутні текстури: {files}"
+
+#: ariadne-read/src/lib.rs
+msgid "未显示：{kinds}"
+msgstr "Не показано: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少字体：{fonts}"
+msgstr "Відсутні шрифти: {fonts}"
+
+#: ariadne-read/src/lib.rs
+msgid "三维实体"
+msgstr "тривимірні тіла"
+
+#: ariadne-read/src/lib.rs
+msgid "面域"
+msgstr "області"
+
+#: ariadne-read/src/lib.rs
+msgid "曲面"
+msgstr "поверхні"
+
+#: ariadne-read/src/lib.rs
+msgid "网格"
+msgstr "сітки"
+
+#: ariadne-read/src/lib.rs
+msgid "嵌入对象"
+msgstr "вбудовані об'єкти"
+
+#: ariadne-read/src/lib.rs
+msgid "第三方对象"
+msgstr "сторонні об'єкти"
+
+#: ariadne-read/src/lib.rs
+msgid "外部图片"
+msgstr "зовнішні зображення"
+
+#: ariadne-read/src/lib.rs
+msgid "遮罩"
+msgstr "маскування"
+
+#: ariadne-read/src/lib.rs
+msgid "参考底图"
+msgstr "підкладки"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "表格"
+msgstr "таблиці"
+
+#: ariadne-read/src/lib.rs
+msgid "特殊文字"
+msgstr "спеціальний текст"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "点云"
+msgstr "хмари точок"
+
+#: ariadne-read/src/lib.rs
+msgid "模型空间"
+msgstr "Простір моделі"
+
+#: ariadne-read/src/lib.rs
+msgctxt "图纸"
+msgid "主图"
+msgstr "Головний аркуш"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "切片"
+msgstr "Препарат"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "标签"
+msgstr "Етикетка"
+
+#: ariadne-read/src/lib.rs
+msgid "全玻片图像"
+msgstr "Повнослайдове зображення"
+
+#: ariadne-read/src/lib.rs
+msgid "缩略图"
+msgstr "Ескіз"
+
+#: ariadne-read/src/lib.rs
+msgid "可见光照片"
+msgstr "Знімок у видимому світлі"
+
+#: ariadne-read/src/lib.rs
+msgid "热像"
+msgstr "Термограма"
+
+#: ariadne-read/src/lib.rs
+msgid "右眼"
+msgstr "Праве око"
+
+#: ariadne-read/src/lib.rs
+msgid "左眼"
+msgstr "Ліве око"
+
+#: ariadne-read/src/lib.rs
+msgid "笔 {n}"
+msgstr "Перо {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "第 {n} 页"
+msgstr "Сторінка {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层 {n}"
+msgstr "Шар {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层叠加"
+msgstr "Накладання шарів"
+
+#: ariadne-read/src/lib.rs
+msgid "正面"
+msgstr "Лицьовий бік"
+
+#: ariadne-read/src/lib.rs
+msgid "背面"
+msgstr "Зворотний бік"
+
+#: ariadne-read/src/lib.rs
+msgid "边框"
+msgstr "Межа"
+
+#: ariadne-read/src/lib.rs
+msgid "曲线 {n}"
+msgstr "Крива {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "负等高线"
+msgstr "Від'ємні контури"
+
+#: ariadne-read/src/lib.rs
+msgid "正等高线"
+msgstr "Додатні контури"
+
+#: ariadne-read/src/lib.rs
+msgid "三维模型"
+msgstr "Тривимірна модель"
+
+#: ariadne-read/src/lib.rs
+msgid "无法打开：{why}"
+msgstr "Не вдається відкрити: {why}"
+
+#: ariadne-read/src/lib.rs
+msgid "无法播放：{why}"
+msgstr "Не вдається відтворити: {why}"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受密码保护"
+msgstr "Файл захищено паролем"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件格式"
+msgstr "Цей формат файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整"
+msgstr "Файл неповний"
+
+#: ariadne-read/src/lib.rs
+msgid "文件已损坏，或内容与扩展名不符"
+msgstr "Файл пошкоджено, або його вміст не відповідає розширенню"
+
+#: ariadne-read/src/lib.rs
+msgid "扩展名为 .{ext}，但内容不属于已知格式（{formats}）"
+msgstr "Файл має розширення .{ext}, але його вміст не відповідає жодному відомому формату ({formats})"
+
+#: ariadne-read/src/lib.rs
+msgid "无法确定此 .{ext} 文件的格式，可能是：{formats}"
+msgstr "Не вдалося визначити формат цього файлу .{ext}. Можливі формати: {formats}"
+
+#: ariadne-read/src/lib.rs
+msgid "图像尺寸过大"
+msgstr "Завеликі розміри зображення"
+
+#: ariadne-read/src/lib.rs
+msgid "内存不足，需要 {needed}，当前可用 {free}"
+msgstr "Недостатньо пам'яті: потрібно {needed}, доступно {free}"
+
+#: ariadne-read/src/lib.rs
+msgid "需要安装 {company} 的免费解码器 {decoder}"
+msgstr "Необхідно інсталювати безкоштовний декодер {decoder} компанії {company}"
+
+#: ariadne-read/src/lib.rs
+msgid "已取消"
+msgstr "Скасовано"
+
+#: ariadne-read/src/lib.rs
+msgid "找不到此文件"
+msgstr "Не вдається знайти файл"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：没有访问权限，或文件正被其他程序占用"
+msgstr "Не вдається прочитати файл: немає доступу, або файл використовує інша програма"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：磁盘或网络错误"
+msgstr "Не вдається прочитати файл: помилка диска або мережі"
+
+#: ariadne-read/src/lib.rs
+msgid "Ariadne 内部错误"
+msgstr "Внутрішня помилка Ariadne"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受版权保护"
+msgstr "Файл захищено від копіювання"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含视频或音频"
+msgstr "Файл не містить відео або аудіо"
+
+#: ariadne-read/src/lib.rs
+msgid "当前显卡不支持解码此视频"
+msgstr "Відеокарта не підтримує декодування цього відео"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {codec} 视频编码"
+msgstr "Відеокодек {codec} не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {name} 压缩方式"
+msgstr "Метод стиснення {name} не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套文件 {file}"
+msgstr "Відсутній супутній файл {file}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套的数据文件"
+msgstr "Відсутній супутній файл даних"
+
+#: ariadne-read/src/lib.rs
+msgid "模型不包含可显示的面，可能仅有灯光、骨架或外部引用"
+msgstr "Модель не містить граней для відображення. Можливо, у ній є лише джерела світла, скелет або зовнішні посилання"
+
+#: ariadne-read/src/lib.rs
+msgid "原始数据缺少描述尺寸和类型的头文件"
+msgstr "Відсутній файл заголовка з описом розмірів і типу необроблених даних"
+
+#: ariadne-read/src/lib.rs
+msgid "数据表不包含地图图形"
+msgstr "Таблиця даних не містить картографічної геометрії"
+
+#: ariadne-read/src/lib.rs
+msgid "文件存储的是 Python 对象，需要 Python 环境才能读取"
+msgstr "У файлі зберігаються об'єкти Python, прочитати їх можна лише в середовищі Python"
+
+#: ariadne-read/src/lib.rs
+msgid "厂商未公开此版本的格式"
+msgstr "Виробник не оприлюднив опис формату цієї версії"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件仅为文档的一部分，请打开主文件"
+msgstr "Цей файл є лише частиною документа. Відкрийте основний файл"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件为无损补充数据，请打开同名的 .wv 文件"
+msgstr "Цей файл містить лише додаткові дані для стиснення без втрат. Відкрийте файл .wv з тим самим іменем"
+
+#: ariadne-read/src/lib.rs
+msgid "内容位于网络，Ariadne 不访问网络"
+msgstr "Вміст розташовано в мережі, а Ariadne не звертається до мережі"
+
+#: ariadne-read/src/lib.rs
+msgid "扫描仪原始数据尚未重建为图像"
+msgstr "Необроблені дані сканера не реконструйовано в зображення"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含可显示的内容"
+msgstr "Файл не містить даних для відображення"
+
+#: ariadne-read/src/lib.rs
+msgid "暂不支持：{what}"
+msgstr "Поки що не підтримується: {what}"
+
+#: ariadne-read/src/office/art.rs
+msgid "SmartArt（文件不含预览图形）"
+msgstr "SmartArt (у файлі немає рисунка для попереднього перегляду)"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "系列{n}"
+msgstr "Ряд{n}"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "增加"
+msgstr "Збільшення"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "减少"
+msgstr "Зменшення"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "汇总"
+msgstr "Підсумок"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "坐标轴标题"
+msgstr "Назва осі"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "图表标题"
+msgstr "Назва діаграми"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "其他"
+msgstr "Інше"
+
+#: ariadne-read/src/office/chart.rs
+msgid "图表（缺少数据）"
+msgstr "Діаграма (немає даних)"
+
+#: ariadne-read/src/office/chart.rs
+msgid "地图图表需要联网数据，无法显示"
+msgstr "Для картограм потрібні дані з Інтернету, показати їх неможливо"
+
+#: ariadne-read/src/office/chart.rs
+msgid "暂不支持此类图表"
+msgstr "Цей тип діаграми поки що не підтримується"
+
+#: ariadne-read/src/office/chart.rs
+msgid "线性"
+msgstr "Лінійна"
+
+#: ariadne-read/src/office/chart.rs
+msgid "指数"
+msgstr "Експоненційна"
+
+#: ariadne-read/src/office/chart.rs
+msgid "对数"
+msgstr "Логарифмічна"
+
+#: ariadne-read/src/office/chart.rs
+msgid "多项式"
+msgstr "Поліноміальна"
+
+#: ariadne-read/src/office/chart.rs
+msgid "乘幂"
+msgstr "Степенева"
+
+#: ariadne-read/src/office/chart.rs
+msgid "{n} 期移动平均"
+msgstr "Ковзне середнє ({n})"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百"
+msgstr "Сотні"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千"
+msgstr "Тисячі"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万"
+msgstr "Десятки тисяч"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十万"
+msgstr "Сотні тисяч"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百万"
+msgstr "Мільйони"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千万"
+msgstr "Десятки мільйонів"
+
+#: ariadne-read/src/office/chart.rs
+msgid "亿"
+msgstr "Сотні мільйонів"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十亿"
+msgstr "Мільярди"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万亿"
+msgstr "Трильйони"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "不支持此文件的加密方式"
+msgstr "Метод шифрування цього файлу не підтримується"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "此文件受 Microsoft 权限管理保护，需使用发布方的组织账户查看"
+msgstr "Файл захищено службою керування правами Microsoft. Для перегляду потрібен обліковий запис організації, яка опублікувала файл"
+
+#: ariadne-read/src/office/csv.rs
+msgid "表格为空"
+msgstr "Таблиця порожня"
+
+#: ariadne-read/src/office/csv.rs
+msgid "{encoding}，{rows} 行 × {columns} 列，分隔符 {mark}"
+msgstr "{encoding}, {rows|# рядок|# рядки|# рядків} × {columns|# стовпець|# стовпці|# стовпців}, роздільник: {mark}"
+
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入文档，暂不支持显示"
+msgstr "Вбудований документ, відображення поки що не підтримується"
+
+#: ariadne-read/src/office/docx.rs
+msgid "格式更改"
+msgstr "Змінення формату"
+
+#: ariadne-read/src/office/docx.rs
+msgid "［图］"
+msgstr "[Зображення]"
+
+#: ariadne-read/src/office/mod.rs
+msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
+msgstr "Відсутній елемент {name} із вмістом аркушів. Розташуйте папку з тим самим іменем поруч із цим файлом"
+
+#: ariadne-read/src/office/mod.rs
+msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
+msgstr "Для верстки потрібен браузер Microsoft Edge, але його не знайдено на цьому комп'ютері"
+
+#: ariadne-read/src/office/odf/draw.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Вбудований об'єкт, відображення не підтримується"
+
+#: ariadne-read/src/office/old/doc.rs
+msgid "不支持 Word 95 及更早版本的格式"
+msgstr "Формат Word 95 і попередніх версій не підтримується"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 95 及更早版本的格式"
+msgstr "Формат PowerPoint 95 і попередніх версій не підтримується"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取第 {n} 张幻灯片"
+msgstr "Не вдалося прочитати слайд {n}"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取此幻灯片"
+msgstr "Не вдалося прочитати цей слайд"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "（隐藏）{name}"
+msgstr "(Приховано) {name}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "由 {app} 写出"
+msgstr "записано програмою {app}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "无法读取：{why}"
+msgstr "Не вдається прочитати: {why}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[数值过大]"
+msgstr "[Завелике значення]"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[{what}，无法读取]"
+msgstr "[{what}, не вдається прочитати]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "另有 {n} 行已标为删除"
+msgstr "{n|ще # рядок позначено як видалений|ще # рядки позначено як видалені|ще # рядків позначено як видалені}"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[未找到备注文件]"
+msgstr "[Файл полів Memo не знайдено]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[备注损坏]"
+msgstr "[Поле Memo пошкоджено]"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "{kind} 数据表，{rows} 行 × {columns} 列"
+msgstr "Таблиця даних {kind}, {rows|# рядок|# рядки|# рядків} × {columns|# стовпець|# стовпці|# стовпців}"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "PNG 图片"
+msgstr "Зображення PNG"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "JPEG 图片"
+msgstr "Зображення JPEG"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "GIF 图片"
+msgstr "Зображення GIF"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "二进制数据"
+msgstr "Двійкові дані"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法启动数据库读取进程（{why}）"
+msgstr "Не вдалося запустити процес читання баз даних ({why})"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
+msgstr "База даних містить лише віртуальні таблиці, які неможливо прочитати (наприклад, повнотекстові індекси)"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库不包含任何表"
+msgstr "База даних не містить таблиць"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "SQLite 数据库"
+msgstr "База даних SQLite"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 张表"
+msgstr "{n|# таблиця|# таблиці|# таблиць}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个视图"
+msgstr "{n|# подання|# подання|# подань}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个虚拟表无法读取"
+msgstr "{n|не вдається прочитати # віртуальну таблицю|не вдається прочитати # віртуальні таблиці|не вдається прочитати # віртуальних таблиць}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "行数为估计值"
+msgstr "кількість рядків приблизна"
+
+#: ariadne-read/src/office/review.rs
+msgid "字号"
+msgstr "Розмір шрифту"
+
+#: ariadne-read/src/office/review.rs
+msgid "粗体"
+msgstr "Жирний"
+
+#: ariadne-read/src/office/review.rs
+msgid "斜体"
+msgstr "Курсив"
+
+#: ariadne-read/src/office/review.rs
+msgid "下划线"
+msgstr "Підкреслення"
+
+#: ariadne-read/src/office/review.rs
+msgid "删除线"
+msgstr "Закреслення"
+
+#: ariadne-read/src/office/review.rs
+msgid "双删除线"
+msgstr "Подвійне закреслення"
+
+#: ariadne-read/src/office/review.rs
+msgid "颜色"
+msgstr "Колір"
+
+#: ariadne-read/src/office/review.rs
+msgid "突出显示"
+msgstr "Виділення кольором"
+
+#: ariadne-read/src/office/review.rs
+msgid "底纹"
+msgstr "Заливка"
+
+#: ariadne-read/src/office/review.rs
+msgid "上下标"
+msgstr "Верхній/нижній індекс"
+
+#: ariadne-read/src/office/review.rs
+msgid "大写"
+msgstr "Усі великі"
+
+#: ariadne-read/src/office/review.rs
+msgid "小型大写"
+msgstr "Капітель"
+
+#: ariadne-read/src/office/review.rs
+msgid "隐藏"
+msgstr "Прихований"
+
+#: ariadne-read/src/office/review.rs
+msgid "间距"
+msgstr "Інтервал"
+
+#: ariadne-read/src/office/review.rs
+msgid "字宽"
+msgstr "Ширина символів"
+
+#: ariadne-read/src/office/review.rs
+msgid "字符样式"
+msgstr "Стиль символів"
+
+#: ariadne-read/src/office/review.rs
+msgid "段落样式"
+msgstr "Стиль абзацу"
+
+#: ariadne-read/src/office/review.rs
+msgid "对齐"
+msgstr "Вирівнювання"
+
+#: ariadne-read/src/office/review.rs
+msgid "缩进"
+msgstr "Відступ"
+
+#: ariadne-read/src/office/review.rs
+msgctxt "格式"
+msgid "编号"
+msgstr "Нумерація"
+
+#: ariadne-read/src/office/review.rs
+msgid "制表位"
+msgstr "Позиції табуляції"
+
+#: ariadne-read/src/office/review.rs
+msgid "与下段同页"
+msgstr "Не відривати від наступного"
+
+#: ariadne-read/src/office/review.rs
+msgid "段前分页"
+msgstr "З нової сторінки"
+
+#: ariadne-read/src/office/review.rs
+msgid "取消{name}"
+msgstr "{name}: скасовано"
+
+#: ariadne-read/src/office/smart.rs
+msgid "SmartArt 图形（缺少数据）"
+msgstr "Рисунок SmartArt (немає даних)"
+
+#: ariadne-read/src/office/table.rs
+msgid "{rows} 行 × {columns} 列"
+msgstr "{rows|# рядок|# рядки|# рядків} × {columns|# стовпець|# стовпці|# стовпців}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形未显示"
+msgstr "Деякі графічні об'єкти не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形未显示"
+msgstr "{n|Не відображається # графічний об'єкт|Не відображаються # графічні об'єкти|Не відображається # графічних об'єктів}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图片未显示"
+msgstr "Деякі зображення не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|Не відображається # зображення|Не відображаються # зображення|Не відображається # зображень}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形仅显示为方框"
+msgstr "Деякі графічні об'єкти показано лише у вигляді рамок"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形仅显示为方框"
+msgstr "{n|# графічний об'єкт показано лише у вигляді рамки|# графічні об'єкти показано лише у вигляді рамок|# графічних об'єктів показано лише у вигляді рамок}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法解码"
+msgstr "Не вдалося декодувати деякі шари"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图层无法解码"
+msgstr "{n|Не вдалося декодувати # шар|Не вдалося декодувати # шари|Не вдалося декодувати # шарів}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分调整图层未生效"
+msgstr "Деякі коригувальні шари не застосовано"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个调整图层未生效"
+msgstr "{n|Не застосовано # коригувальний шар|Не застосовано # коригувальні шари|Не застосовано # коригувальних шарів}"
+
+#: ariadne-read/src/partial.rs
+msgid "图层效果未显示"
+msgstr "Ефекти шарів не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层的混合模式不受支持，已按正常模式显示"
+msgstr "Режим змішування деяких шарів не підтримується, їх показано у звичайному режимі"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层缺少数据"
+msgstr "Відсутні дані деяких шарів"
+
+#: ariadne-read/src/partial.rs
+msgid "文字未显示"
+msgstr "Текст не відображається"
+
+#: ariadne-read/src/partial.rs
+msgid "剪裁未生效，可能显示多余内容"
+msgstr "Обрізання не застосовано, може відображатися зайвий вміст"
+
+#: ariadne-read/src/partial.rs
+msgid "部分帧未显示"
+msgstr "Деякі кадри не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "动态图像，仅显示第一帧"
+msgstr "Анімоване зображення, показано лише перший кадр"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示第一帧"
+msgstr "Показано лише перший кадр"
+
+#: ariadne-read/src/partial.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Файл неповний, відсутні дані в кінці"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载贴图"
+msgstr "Текстури не завантажено"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，仅显示第一帧"
+msgstr "Анімована модель, показано лише перший кадр"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放动作，仅显示骨架"
+msgstr "Відтворення рухів не підтримується, показано лише скелет"
+
+#: ariadne-read/src/partial.rs
+msgid "仅含动作数据，显示为骨架"
+msgstr "Містить лише дані руху, показано скелет"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，显示为初始姿态"
+msgstr "Анімована модель, показано в початковій позі"
+
+#: ariadne-read/src/partial.rs
+msgid "点和线未显示"
+msgstr "Точки та лінії не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "曲线未显示"
+msgstr "Криві не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面缺少显示网格，未显示"
+msgstr "Деякі поверхні не відображаються через відсутність сітки"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲面缺少显示网格，未显示"
+msgstr "{n|Не відображається # поверхня через відсутність сітки|Не відображаються # поверхні через відсутність сітки|Не відображається # поверхонь через відсутність сітки}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲线、点或标注未显示"
+msgstr "Деякі криві, точки або анотації не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲线、点或标注未显示"
+msgstr "Не відображаються криві, точки або анотації: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分细分曲面未显示"
+msgstr "Деякі поверхні підподілу не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个细分曲面未显示"
+msgstr "{n|Не відображається # поверхня підподілу|Не відображаються # поверхні підподілу|Не відображається # поверхонь підподілу}"
+
+#: ariadne-read/src/partial.rs
+msgid "细分曲面未平滑，显示为控制网格"
+msgstr "Поверхні підподілу не згладжено, показано контрольну сітку"
+
+#: ariadne-read/src/partial.rs
+msgid "曲边显示为直线"
+msgstr "Криволінійні ребра показано прямими лініями"
+
+#: ariadne-read/src/partial.rs
+msgid "部分隐藏对象未显示"
+msgstr "Деякі приховані об'єкти не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个隐藏对象未显示"
+msgstr "{n|Не відображається # прихований об'єкт|Не відображаються # приховані об'єкти|Не відображається # прихованих об'єктів}"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过损坏的数据"
+msgstr "Пошкоджені дані пропущено"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "{n|Пропущено # пошкоджений фрагмент даних|Пропущено # пошкоджені фрагменти даних|Пропущено # пошкоджених фрагментів даних}"
+
+#: ariadne-read/src/partial.rs
+msgid "包含多个模型，仅显示第一个"
+msgstr "Містить кілька моделей, показано лише першу"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少材质文件"
+msgstr "Відсутні файли матеріалів"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少引用文件"
+msgstr "Відсутні пов'язані файли"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少 {n} 个引用文件"
+msgstr "{n|Відсутній # пов'язаний файл|Відсутні # пов'язані файли|Відсутні # пов'язаних файлів}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用的零件不在文件中"
+msgstr "Пов'язаних деталей немає у файлі"
+
+#: ariadne-read/src/partial.rs
+msgid "部分开洞未扣除"
+msgstr "Деякі отвори не вирізано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面未显示"
+msgstr "Деякі поверхні не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "使用了不支持的扩展，显示效果可能有误"
+msgstr "Файл використовує непідтримувані розширення й може відображатися неправильно"
+
+#: ariadne-read/src/partial.rs
+msgid "部分变形未生效"
+msgstr "Деякі деформації не застосовано"
+
+#: ariadne-read/src/partial.rs
+msgid "重复零件过多，仅显示一部分"
+msgstr "Забагато повторюваних деталей, показано лише частину"
+
+#: ariadne-read/src/partial.rs
+msgid "零件过多，仅显示一部分"
+msgstr "Забагато деталей, показано лише частину"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
+msgstr "Показано лише зображення для попереднього перегляду, вбудоване камерою. Цей формат RAW поки що не підтримується"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
+msgstr "Показано лише вбудоване у файл зображення для попереднього перегляду. Читання вмісту поки що не підтримується"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放 Flash 动画，仅显示第一帧"
+msgstr "Відтворення анімації Flash не підтримується, показано лише перший кадр"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内容未显示"
+msgstr "Частина вмісту не відображається"
+
+#: ariadne-read/src/pixels.rs
+msgid "画面数据不完整"
+msgstr "Дані зображення неповні"
+
+#: ariadne-read/src/pixels.rs
+msgid "没有画面数据"
+msgstr "Дані зображення відсутні"
+
+#: ariadne-read/src/postscript.rs
+msgid "显示 PostScript 文件需要 Ghostscript，但未在程序文件夹或系统中找到 {file}"
+msgstr "Для відображення файлів PostScript потрібна програма Ghostscript, але файл {file} не знайдено ні в папці програми, ні в системі"
+
+#: ariadne-read/src/postscript.rs
+msgid "仅显示文件内嵌的预览图（{why}）"
+msgstr "Показано лише вбудоване у файл зображення для попереднього перегляду ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法读取渲染结果（{why}）"
+msgstr "Не вдалося прочитати результат візуалізації ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不包含任何图形"
+msgstr "Файл не містить графіки"
+
+#: ariadne-read/src/postscript.rs
+msgid "后续内容未显示：{why}"
+msgstr "Решта вмісту не відображається: {why}"
+
+#: ariadne-read/src/postscript.rs
+msgid "缺少字体 {fonts}，已使用相近字体替代"
+msgstr "Відсутні шрифти: {fonts}. Замість них використовуються схожі"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法运行 Ghostscript（{why}）"
+msgstr "Не вдалося запустити Ghostscript ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "渲染超过 {n} 秒仍未完成"
+msgstr "Візуалізацію не завершено за {n|# секунду|# секунди|# секунд}"
+
+#: ariadne-read/src/postscript.rs
+msgid "Ghostscript 意外终止，可能是内存不足"
+msgstr "Роботу Ghostscript несподівано завершено, можливо, через нестачу пам'яті"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件使用了未定义的命令 {name}"
+msgstr "У файлі використовується невизначена команда {name}"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序试图访问其他文件，已被阻止"
+msgstr "Програма у файлі намагалася звернутися до інших файлів, і її було заблоковано"
+
+#: ariadne-read/src/postscript.rs
+msgid "内存不足"
+msgstr "Недостатньо пам'яті"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不完整或已损坏"
+msgstr "Файл неповний або пошкоджений"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}）"
+msgstr "Помилка програми у файлі ({why})"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}，位置：{at}）"
+msgstr "Помилка програми у файлі ({why}, місце: {at})"
+
+#: ariadne-read/src/slices.rs
+msgid "第 {volume} 卷，第 {layer} 层"
+msgstr "Об'єм {volume}, зріз {layer}"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "时刻"
+msgstr "Час"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "通道"
+msgstr "Канал"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "层"
+msgstr "Рівень"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "量"
+msgstr "Параметр"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "成员"
+msgstr "Член ансамблю"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "帧"
+msgstr "Кадр"
+
+#: ariadne-read/src/solid/iges.rs
+msgid "{n} 个面的类型不受支持，未显示"
+msgstr "{n|Не відображається # грань непідтримуваного типу|Не відображаються # грані непідтримуваного типу|Не відображається # граней непідтримуваного типу}"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "{n} 个面的边界无效，未显示"
+msgstr "{n|Не відображається # грань із неприпустимою межею|Не відображаються # грані з неприпустимою межею|Не відображається # граней із неприпустимою межею}"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "文件不包含可显示的面，仅有线、点或说明文字"
+msgstr "Файл не містить граней для відображення, лише лінії, точки або текст"
+
+#: ariadne-read/src/web.rs
+msgid "网页排版失败（{why}）"
+msgstr "Не вдалося виконати верстку веб-сторінки ({why})"
+
+#: ariadne-read/src/web.rs
+msgid "等待浏览器响应超时（{what}）"
+msgstr "Браузер не відповів вчасно ({what})"
+
+#: ariadne-read/src/web.rs
+msgid "无法新建页面"
+msgstr "Не вдалося створити сторінку"
+
+#: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "Не вдалося запустити браузер"
+
+#: ariadne-read/src/web.rs
+msgid "脚本出错"
+msgstr "Помилка сценарію"
+
+#: ariadne-read/src/web.rs
+msgid "页面输出"
+msgstr "виведення сторінки"
+
+#: ariadne-read/src/web.rs
+msgid "浏览器出错"
+msgstr "Помилка браузера"
+
+#: ariadne-read/src/web.rs
+msgid "没有内容"
+msgstr "Немає вмісту"
+
+#: ariadne/src/app/browse.rs
+msgid "批注"
+msgstr "Примітки"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有目录"
+msgstr "У цьому файлі немає змісту"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有可用的选项"
+msgstr "Для цього файлу немає доступних параметрів"
+
+#: ariadne/src/app/browse.rs
+msgid "注意"
+msgstr "Увага"
+
+#: ariadne/src/app/browse.rs
+msgid "内容不完整"
+msgstr "Неповний вміст"
+
+#: ariadne/src/app/edit.rs
+msgid "请先打开文件"
+msgstr "Спочатку відкрийте файл"
+
+#: ariadne/src/app/edit.rs
+msgid "文件不存在或已被移动"
+msgstr "Файл не існує або його переміщено"
+
+#: ariadne/src/app/edit.rs
+msgid "选择编辑软件"
+msgstr "Вибір редактора"
+
+#: ariadne/src/app/edit.rs
+msgid "程序"
+msgstr "Програми"
+
+#: ariadne/src/app/edit.rs
+msgid "Ariadne 不提供编辑功能，请选择其他程序"
+msgstr "Ariadne не редагує файли. Виберіть іншу програму"
+
+#: ariadne/src/app/edit.rs
+msgid "正在使用“{name}”打开…"
+msgstr "Відкриття в програмі «{name}»…"
+
+#: ariadne/src/app/edit.rs
+msgid "文件较大，Ariadne 仍在读取。若需覆盖保存，请先在此处切换到其他文件"
+msgstr "Файл великий, і Ariadne ще читає його. Щоб зберегти файл із заміною, спочатку перейдіть тут до іншого файлу"
+
+#: ariadne/src/app/edit.rs
+msgid "无法启动“{name}”：{why}"
+msgstr "Не вдалося запустити «{name}»: {why}"
+
+#: ariadne/src/app/edit.rs
+msgid "文件已更改。{why}"
+msgstr "Файл змінено. {why}"
+
+#: ariadne/src/app/edit.rs
+msgid "已显示更改后的内容"
+msgstr "Показано оновлений вміст"
+
+#: ariadne/src/app/find.rs
+msgid "第 {page} 页"
+msgstr "Сторінка {page}"
+
+#: ariadne/src/app/find.rs
+msgid "返回"
+msgstr "Назад"
+
+#: ariadne/src/app/find.rs
+msgid "按住 Ctrl 并单击以打开链接"
+msgstr "Щоб відкрити посилання, клацніть його, утримуючи клавішу Ctrl"
+
+#: ariadne/src/app/find.rs
+msgid "已在浏览器中打开"
+msgstr "Відкрито в браузері"
+
+#: ariadne/src/app/find.rs
+msgid "无法打开此链接"
+msgstr "Не вдалося відкрити посилання"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持打开网址和邮件地址：{to}"
+msgstr "Можна відкривати лише веб-адреси та адреси електронної пошти: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "没有可返回的位置"
+msgstr "Немає позиції для повернення"
+
+#: ariadne/src/app/find.rs
+msgid "已跳转到 {to}"
+msgstr "Виконано перехід: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "跳转到 {to}"
+msgstr "Перейти: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "图表中没有可复制的单元格"
+msgstr "У діаграмі немає клітинок для копіювання"
+
+#: ariadne/src/app/find.rs
+msgid "此 PDF 禁止复制文字"
+msgstr "Копіювання тексту із цього PDF заборонено"
+
+#: ariadne/src/app/find.rs
+msgid "请先选择要复制的文字"
+msgstr "Спочатку виділіть текст для копіювання"
+
+#: ariadne/src/app/find.rs
+msgid "所选内容超过 64 MB，请缩小选择范围"
+msgstr "Виділено понад 64 МБ. Виділіть меншу область"
+
+#: ariadne/src/app/find.rs
+msgid "所选区域没有文字"
+msgstr "У виділеній області немає тексту"
+
+#: ariadne/src/app/find.rs
+msgid "剪贴板正被其他程序占用，请重试"
+msgstr "Буфер обміну використовує інша програма. Повторіть спробу"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {n} 个字"
+msgstr "{n|Скопійовано # символ|Скопійовано # символи|Скопійовано # символів}"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {size}"
+msgstr "Скопійовано: {size}"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档和表格中查找"
+msgstr "Пошук доступний лише в документах і таблицях"
+
+#: ariadne/src/app/find.rs
+msgid "已到达末尾，从开头继续查找"
+msgstr "Досягнуто кінця. Пошук продовжено з початку"
+
+#: ariadne/src/app/find.rs
+msgid "已到达开头，从末尾继续查找"
+msgstr "Досягнуто початку. Пошук продовжено з кінця"
+
+#: ariadne/src/app/look.rs
+msgid "肺窗"
+msgstr "Легені"
+
+#: ariadne/src/app/look.rs
+msgid "纵隔窗"
+msgstr "Середостіння"
+
+#: ariadne/src/app/look.rs
+msgid "腹部窗"
+msgstr "Черевна порожнина"
+
+#: ariadne/src/app/look.rs
+msgid "骨窗"
+msgstr "Кістки"
+
+#: ariadne/src/app/look.rs
+msgid "脑窗"
+msgstr "Головний мозок"
+
+#: ariadne/src/app/look.rs
+msgid "已经是最后一层"
+msgstr "Це останній зріз"
+
+#: ariadne/src/app/look.rs
+msgid "已经是第一层"
+msgstr "Це перший зріз"
+
+#: ariadne/src/app/look.rs
+msgid "文件默认"
+msgstr "Як у файлі"
+
+#: ariadne/src/app/look.rs
+msgid "自动"
+msgstr "Автоматично"
+
+#: ariadne/src/app/look.rs
+msgid "全部范围"
+msgstr "Увесь діапазон"
+
+#: ariadne/src/app/look.rs
+msgid "窗位 {value}"
+msgstr "Рівень {value}"
+
+#: ariadne/src/app/look.rs
+msgid "窗宽 {value}"
+msgstr "Ширина {value}"
+
+#: ariadne/src/app/look.rs
+msgid "全部图层"
+msgstr "Усі шари"
+
+#: ariadne/src/app/look.rs
+msgid "全部声部"
+msgstr "Усі партії"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 个音"
+msgstr "{n|# нота|# ноти|# нот}"
+
+#: ariadne/src/app/look.rs
+msgid "适应窗口"
+msgstr "За розміром вікна"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离"
+msgstr "Перетягніть вказівник, щоб виміряти відстань"
+
+#: ariadne/src/app/look.rs
+msgid "已退出测量"
+msgstr "Вимірювання вимкнено"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 像素"
+msgstr "{n} пікс."
+
+#: ariadne/src/app/look.rs
+msgid "第 {n} 幅"
+msgstr "Зображення {n}"
+
+#: ariadne/src/app/look.rs
+msgid "比例 {ratio}"
+msgstr "Масштаб {ratio}"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 公里"
+msgstr "{n} км"
+
+#: ariadne/src/app/options.rs
+msgid "平直"
+msgstr "Без корекції"
+
+#: ariadne/src/app/options.rs
+msgid "低音增强"
+msgstr "Підсилення басів"
+
+#: ariadne/src/app/options.rs
+msgid "高音增强"
+msgstr "Підсилення високих частот"
+
+#: ariadne/src/app/options.rs
+msgid "人声"
+msgstr "Вокал"
+
+#: ariadne/src/app/options.rs
+msgid "古典"
+msgstr "Класика"
+
+#: ariadne/src/app/options.rs
+msgid "摇滚"
+msgstr "Рок"
+
+#: ariadne/src/app/options.rs
+msgid "流行"
+msgstr "Поп"
+
+#: ariadne/src/app/options.rs
+msgid "爵士"
+msgstr "Джаз"
+
+#: ariadne/src/app/options.rs
+msgid "响度补偿"
+msgstr "Тонкомпенсація"
+
+#: ariadne/src/app/options.rs
+msgid "语音"
+msgstr "Мовлення"
+
+#: ariadne/src/app/options.rs
+msgid "选择其他程序…"
+msgstr "Вибрати іншу програму…"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未安装）"
+msgstr "{name} (не інстальовано)"
+
+#: ariadne/src/app/options.rs
+msgid "跟随系统"
+msgstr "Як у системі"
+
+#: ariadne/src/app/options.rs
+msgid "跟随界面语言"
+msgstr "Як мова інтерфейсу"
+
+#: ariadne/src/app/options.rs
+msgid "简体中文"
+msgstr "Китайська (спрощена)"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未连接）"
+msgstr "{name} (не підключено)"
+
+#: ariadne/src/app/options.rs
+msgid "{keys} 已分配给“{action}”"
+msgstr "Сполучення {keys} уже призначено дії «{action}»"
+
+#: ariadne/src/app/options.rs
+msgid "关联的格式"
+msgstr "Зіставлені формати"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种"
+msgstr "Увімкнено форматів: {on} з {all}"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种。启用“注册文件关联”后生效"
+msgstr "Увімкнено форматів: {on} з {all}. Зміни набудуть чинності після ввімкнення параметра «Реєстрація зіставлень файлів»"
+
+#: ariadne/src/app/options.rs
+msgid "全部启用"
+msgstr "Увімкнути всі"
+
+#: ariadne/src/app/options.rs
+msgid "全部停用"
+msgstr "Вимкнути всі"
+
+#: ariadne/src/app/options.rs
+msgid "自定义"
+msgstr "Власний набір"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择（{name}）"
+msgstr "Автоматично ({name})"
+
+#: ariadne/src/app/options.rs
+msgid "编辑时询问"
+msgstr "Запитувати під час редагування"
+
+#: ariadne/src/app/options.rs
+msgid "按格式分别指定"
+msgstr "Окремо для кожного формату"
+
+#: ariadne/src/app/options.rs
+msgid "无法更新文件关联：{why}"
+msgstr "Не вдалося оновити зіставлення файлів: {why}"
+
+#: ariadne/src/app/options.rs
+msgid "默认字体"
+msgstr "Шрифт за замовчуванням"
+
+#: ariadne/src/app/options.rs
+msgid "书中指定的字体"
+msgstr "Шрифт, заданий у книзі"
+
+#: ariadne/src/app/options.rs
+msgid "选择文件…"
+msgstr "Вибрати файл…"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以清除"
+msgstr "Натисніть ще раз, щоб очистити"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以恢复"
+msgstr "Натисніть ще раз, щоб відновити"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择"
+msgstr "Автоматично"
+
+#: ariadne/src/app/options.rs
+msgid "已指定 {n} 种格式"
+msgstr "{n|Призначено # формат|Призначено # формати|Призначено # форматів}"
+
+#: ariadne/src/app/options.rs
+msgid "未启用"
+msgstr "Не ввімкнено"
+
+#: ariadne/src/app/options.rs
+msgid "全部 {n} 种"
+msgstr "Усі ({n})"
+
+#: ariadne/src/app/options.rs
+msgid "{on} / {all} 种"
+msgstr "{on} з {all}"
+
+#: ariadne/src/app/options.rs
+msgid "暂无记录"
+msgstr "Історія порожня"
+
+#: ariadne/src/app/options.rs
+msgid "已保存 {n} 个文件的记录"
+msgstr "{n|Збережено історію # файлу|Збережено історію # файлів|Збережено історію # файлів}"
+
+#: ariadne/src/app/options.rs
+msgid "设置和记录保存在此文件夹中，不包含其他数据。文件关联保存在 Windows 注册表中"
+msgstr "Налаштування та історія зберігаються в цій папці, інших даних у ній немає. Зіставлення файлів зберігаються в реєстрі Windows"
+
+#: ariadne/src/app/options.rs
+msgid "当前注册的是其他位置的 Ariadne：{exe}。关闭后重新启用，即可改为当前程序"
+msgstr "Зараз зареєстровано копію Ariadne з іншого розташування: {exe}. Щоб використовувати поточну програму, вимкніть цей параметр і ввімкніть його знову"
+
+#: ariadne/src/app/options.rs
+msgid "所选文件不存在，已改用自动选择的音色库"
+msgstr "Вибраний файл не існує. Використовується банк звуків, вибраний автоматично"
+
+#: ariadne/src/app/options.rs
+msgid "已清除记录"
+msgstr "Історію очищено"
+
+#: ariadne/src/app/options.rs
+msgid "请先启用“注册文件关联”"
+msgstr "Спочатку ввімкніть параметр «Реєстрація зіставлень файлів»"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开 Windows 设置，请在“默认应用”中查找 Ariadne"
+msgstr "Не вдалося відкрити параметри Windows. Знайдіть Ariadne в розділі «Програми за замовчуванням»"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开此文件夹"
+msgstr "Не вдалося відкрити цю папку"
+
+#: ariadne/src/app/options.rs
+msgid "选择音色库"
+msgstr "Вибір банку звуків"
+
+#: ariadne/src/app/options.rs
+msgid "音色库"
+msgstr "Банки звуків"
+
+#: ariadne/src/app/options.rs
+msgid "无法读取此音色库，将继续使用原有音色库"
+msgstr "Не вдалося прочитати цей банк звуків. І надалі використовується попередній"
+
+#: ariadne/src/app/options.rs
+msgctxt "设置"
+msgid "编辑"
+msgstr "Редагування"
+
+#: ariadne/src/app/options.rs
+msgid "文件关联"
+msgstr "Зіставлення файлів"
+
+#: ariadne/src/app/options.rs
+msgid "默认快捷键已分配给“{action}”，请先更改该项"
+msgstr "Сполучення клавіш за замовчуванням уже призначено дії «{action}». Спочатку змініть сполучення для цієї дії"
+
+#: ariadne/src/app/options.rs
+msgid "已恢复默认设置"
+msgstr "Налаштування за замовчуванням відновлено"
+
+#: ariadne/src/app/options.rs
+msgid "已注册。请在 Windows 设置中将 Ariadne 设为默认应用"
+msgstr "Реєстрацію виконано. Призначте Ariadne програмою за замовчуванням у параметрах Windows"
+
+#: ariadne/src/app/options.rs
+msgid "已移除文件关联"
+msgstr "Зіставлення файлів видалено"
+
+#: ariadne/src/app/options.rs
+msgid "无法注册文件关联"
+msgstr "Не вдалося зареєструвати зіставлення файлів"
+
+#: ariadne/src/app/options.rs
+msgid "未能完全移除文件关联"
+msgstr "Не вдалося повністю видалити зіставлення файлів"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一首"
+msgstr "Це остання композиція"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一首"
+msgstr "Це перша композиція"
+
+#: ariadne/src/app/play.rs
+msgid "顺序播放"
+msgstr "За порядком"
+
+#: ariadne/src/app/play.rs
+msgid "列表循环"
+msgstr "Повтор списку"
+
+#: ariadne/src/app/play.rs
+msgid "单曲循环"
+msgstr "Повтор композиції"
+
+#: ariadne/src/app/play.rs
+msgid "随机播放"
+msgstr "Випадковий порядок"
+
+#: ariadne/src/app/play.rs
+msgid "不支持此文件的音频"
+msgstr "Звук цього файлу не підтримується"
+
+#: ariadne/src/app/play.rs
+msgid "从 {time} 继续播放"
+msgstr "Відтворення продовжено з {time}"
+
+#: ariadne/src/app/play.rs
+msgid "从头播放"
+msgstr "Відтворити з початку"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：不支持 {codec} 音频"
+msgstr "Не вдається відтворити: аудіо {codec} не підтримується"
+
+#: ariadne/src/app/play.rs
+msgid "没有可用的音频输出设备"
+msgstr "Немає доступних пристроїв виведення звуку"
+
+#: ariadne/src/app/play.rs
+msgid "音频解码中断"
+msgstr "Декодування звуку перервано"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 章"
+msgstr "Розділ {n}"
+
+#: ariadne/src/app/play.rs
+msgid "快进 {n} 秒"
+msgstr "Вперед на {n|# секунду|# секунди|# секунд}"
+
+#: ariadne/src/app/play.rs
+msgid "快退 {n} 秒"
+msgstr "Назад на {n|# секунду|# секунди|# секунд}"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一帧"
+msgstr "Це останній кадр"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一帧"
+msgstr "Це перший кадр"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧，共 {all} 帧"
+msgstr "Кадр {n} з {all}"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧"
+msgstr "Кадр {n}"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：起点 {from}，再按 B 设置终点"
+msgstr "Повтор A-B: початок — {from}. Натисніть B ще раз, щоб задати кінець"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：{from} 至 {to}"
+msgstr "Повтор A-B: {from} — {to}"
+
+#: ariadne/src/app/play.rs
+msgid "已取消 A-B 循环"
+msgstr "Повтор A-B вимкнено"
+
+#: ariadne/src/app/play.rs
+msgid "当前没有显示字幕"
+msgstr "Зараз субтитри не відображаються"
+
+#: ariadne/src/app/play.rs
+msgid "字幕时间已还原"
+msgstr "Синхронізацію субтитрів скинуто"
+
+#: ariadne/src/app/play.rs
+msgid "字幕延后 {n} 秒"
+msgstr "Субтитри відображаються пізніше на {n} с"
+
+#: ariadne/src/app/play.rs
+msgid "字幕提前 {n} 秒"
+msgstr "Субтитри відображаються раніше на {n} с"
+
+#: ariadne/src/app/play.rs
+msgid "播放速度：{speed}×"
+msgstr "Швидкість відтворення: {speed}×"
+
+#: ariadne/src/app/play.rs
+msgid "正常"
+msgstr "Звичайна"
+
+#: ariadne/src/app/play.rs
+msgid "此视频没有字幕"
+msgstr "У цьому відео немає субтитрів"
+
+#: ariadne/src/app/play.rs
+msgid "字幕：{name}"
+msgstr "Субтитри: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "字幕已关闭"
+msgstr "Субтитри вимкнено"
+
+#: ariadne/src/app/play.rs
+msgid "音轨：{name}"
+msgstr "Звукова доріжка: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "没有其他音轨"
+msgstr "Інших звукових доріжок немає"
+
+#: ariadne/src/app/play.rs
+msgid "不支持 {codec} 音频，已切换到：{name}"
+msgstr "Аудіо {codec} не підтримується. Вибрано доріжку: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "仅播放画面：不支持 {codec} 音频"
+msgstr "Відтворюється лише відео: аудіо {codec} не підтримується"
+
+#: ariadne/src/app/play.rs
+msgid "无法读取此歌词文件"
+msgstr "Не вдалося прочитати цей файл тексту пісні"
+
+#: ariadne/src/app/play.rs
+msgid "已载入歌词"
+msgstr "Текст пісні завантажено"
+
+#: ariadne/src/app/play.rs
+msgid "静音"
+msgstr "Вимкнути звук"
+
+#: ariadne/src/app/play.rs
+msgid "音量 {n}%"
+msgstr "Гучність {n}%"
+
+#: ariadne/src/app/play.rs
+msgid "未调整"
+msgstr "Без зсуву"
+
+#: ariadne/src/app/play.rs
+msgid "延后 {n} 秒"
+msgstr "Пізніше на {n} с"
+
+#: ariadne/src/app/play.rs
+msgid "提前 {n} 秒"
+msgstr "Раніше на {n} с"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：未能解码任何画面，文件可能已损坏"
+msgstr "Не вдається відтворити: не вдалося декодувати жодного кадру. Можливо, файл пошкоджено"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：读取文件时出错"
+msgstr "Відтворення перервано: помилка під час читання файлу"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：后续画面已损坏"
+msgstr "Відтворення перервано: решту відео пошкоджено"
+
+#: ariadne/src/app/read.rs
+msgid "从上次位置继续：{at}"
+msgstr "Продовжено з останньої позиції: {at}"
+
+#: ariadne/src/app/read.rs
+msgid "返回开头"
+msgstr "На початок"
+
+#: ariadne/src/app/read.rs
+msgid "此批注没有位置信息"
+msgstr "Для цієї примітки не вказано місце в документі"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 页"
+msgstr "Усього {n|# сторінка|# сторінки|# сторінок}"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一页"
+msgstr "Це остання сторінка"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一页"
+msgstr "Це перша сторінка"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一张"
+msgstr "Це останній елемент"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一张"
+msgstr "Це перший елемент"
+
+#: ariadne/src/app/read.rs
+msgid "已到达末尾"
+msgstr "Досягнуто кінця"
+
+#: ariadne/src/app/read.rs
+msgid "已到达开头"
+msgstr "Досягнуто початку"
+
+#: ariadne/src/app/read.rs
+msgid "窗口宽度不足，无法显示双页"
+msgstr "Ширини вікна недостатньо для відображення двох сторінок"
+
+#: ariadne/src/app/read.rs
+msgid "字号 {n}%"
+msgstr "Розмір шрифту {n}%"
+
+#: ariadne/src/app/read.rs
+msgid "字号 100%"
+msgstr "Розмір шрифту 100%"
+
+#: ariadne/src/app/read.rs
+msgid "适合整页"
+msgstr "Уся сторінка"
+
+#: ariadne/src/app/read.rs
+msgid "适合宽度"
+msgstr "За шириною"
+
+#: ariadne/src/app.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "Спочатку відкрийте відео, а потім перетягніть файл субтитрів"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "У цій папці немає підтримуваних файлів"
+
+#: ariadne/src/app.rs
+msgid "无法读取此播放列表"
+msgstr "Не вдалося прочитати цей список відтворення"
+
+#: ariadne/src/app.rs
+msgid "播放列表为空"
+msgstr "Список відтворення порожній"
+
+#: ariadne/src/app.rs
+msgid "播放列表中的文件均不存在"
+msgstr "Жоден із файлів списку відтворення не існує"
+
+#: ariadne/src/app.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "Список відтворення містить лише мережеві адреси. Ariadne підтримує лише локальні файли"
+
+#: ariadne/src/app.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n|# відсутній файл|# відсутні файли|# відсутніх файлів}"
+
+#: ariadne/src/app.rs
+msgid "{n} 个网络地址"
+msgstr "{n|# мережева адреса|# мережеві адреси|# мережевих адрес}"
+
+#: ariadne/src/app.rs
+msgid "已跳过 {what}"
+msgstr "Пропущено: {what}"
+
+#: ariadne/src/app.rs
+msgid "播放列表中只有一个文件"
+msgstr "У списку відтворення лише один файл"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他同类文件"
+msgstr "У цій папці немає інших файлів того самого типу"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他文件"
+msgstr "У цій папці немає інших файлів"
+
+#: ariadne/src/app.rs
+msgid "已经是最后一个文件"
+msgstr "Це останній файл"
+
+#: ariadne/src/app.rs
+msgid "已经是第一个文件"
+msgstr "Це перший файл"
+
+#: ariadne/src/app.rs
+msgid "正在打开…"
+msgstr "Відкриття…"
+
+#: ariadne/src/app.rs
+msgid "打开文件"
+msgstr "Відкрити файл"
+
+#: ariadne/src/app.rs
+msgid "选择字幕文件"
+msgstr "Вибір файлу субтитрів"
+
+#: ariadne/src/app.rs
+msgid "字幕"
+msgstr "Субтитри"
+
+#: ariadne/src/cells.rs
+msgid "文本框"
+msgstr "Текстове поле"
+
+#: ariadne/src/cells.rs
+msgid "第 {row} 行"
+msgstr "Рядок {row}"
+
+#: ariadne/src/cells.rs
+msgid "计数 {value}"
+msgstr "Кількість: {value}"
+
+#: ariadne/src/cells.rs
+msgid "平均 {value}"
+msgstr "Середнє: {value}"
+
+#: ariadne/src/cells.rs
+msgid "最小 {value}"
+msgstr "Мінімум: {value}"
+
+#: ariadne/src/cells.rs
+msgid "最大 {value}"
+msgstr "Максимум: {value}"
+
+#: ariadne/src/cells.rs
+msgid "求和 {value}"
+msgstr "Сума: {value}"
+
+#: ariadne/src/cells.rs
+msgid "正在计算…"
+msgstr "Обчислення…"
+
+#: ariadne/src/cells.rs
+msgid "“{sheet}”的 {cell}"
+msgstr "{cell} на аркуші «{sheet}»"
+
+#: ariadne/src/editors.rs
+msgid "视频和音频"
+msgstr "Відео та аудіо"
+
+#: ariadne/src/editors.rs
+msgid "模块音乐"
+msgstr "Трекерна музика"
+
+#: ariadne/src/editors.rs
+msgid "图片"
+msgstr "Зображення"
+
+#: ariadne/src/editors.rs
+msgid "相机 RAW"
+msgstr "Знімки RAW"
+
+#: ariadne/src/editors.rs
+msgid "设计文件"
+msgstr "Файли дизайну"
+
+#: ariadne/src/editors.rs
+msgid "矢量图"
+msgstr "Векторна графіка"
+
+#: ariadne/src/editors.rs
+msgid "文档和电子书"
+msgstr "Документи та електронні книги"
+
+#: ariadne/src/editors.rs
+msgid "文字文档"
+msgstr "Текстові документи"
+
+#: ariadne/src/editors.rs
+msgid "表格"
+msgstr "Таблиці"
+
+#: ariadne/src/editors.rs
+msgid "电子书"
+msgstr "Електронні книги"
+
+#: ariadne/src/editors.rs
+msgid "其他文档"
+msgstr "Інші документи"
+
+#: ariadne/src/editors.rs
+msgid "文本和数据"
+msgstr "Текст і дані"
+
+#: ariadne/src/editors.rs
+msgid "文本和代码"
+msgstr "Текст і код"
+
+#: ariadne/src/editors.rs
+msgid "CSV 数据"
+msgstr "Дані CSV"
+
+#: ariadne/src/editors.rs
+msgid "网页"
+msgstr "Веб-сторінки"
+
+#: ariadne/src/editors.rs
+msgid "数据库和数据表"
+msgstr "Бази й таблиці даних"
+
+#: ariadne/src/editors.rs
+msgid "专业文件"
+msgstr "Спеціалізовані файли"
+
+#: ariadne/src/editors.rs
+msgid "点云"
+msgstr "Хмари точок"
+
+#: ariadne/src/editors.rs
+msgid "分子和晶体"
+msgstr "Молекули та кристали"
+
+#: ariadne/src/editors.rs
+msgid "图纸和图表"
+msgstr "Креслення та схеми"
+
+#: ariadne/src/editors.rs
+msgid "地图和轨迹"
+msgstr "Карти й треки"
+
+#: ariadne/src/editors.rs
+msgctxt "文件类型"
+msgid "字体"
+msgstr "Шрифти"
+
+#: ariadne/src/editors.rs
+msgid "医学、天文和显微镜数据"
+msgstr "Медичні, астрономічні та мікроскопічні дані"
+
+#: ariadne/src/editors.rs
+msgid "程序已不存在"
+msgstr "Програма більше не існує"
+
+#: ariadne/src/files.rs
+msgid "常用格式"
+msgstr "Поширені формати"
+
+#: ariadne/src/files.rs
+msgid "其他格式"
+msgstr "Інші формати"
+
+#: ariadne/src/files.rs
+msgid "MIDI 音乐"
+msgstr "Музика MIDI"
+
+#: ariadne/src/files.rs
+msgid "其他无损和录音格式"
+msgstr "Інші формати без втрат і формати запису"
+
+#: ariadne/src/files.rs
+msgid "影碟格式"
+msgstr "Формати дисків"
+
+#: ariadne/src/files.rs
+msgid "绘图和设计软件"
+msgstr "Програми для малювання та дизайну"
+
+#: ariadne/src/files.rs
+msgid "固定版式文档"
+msgstr "Документи з фіксованим макетом"
+
+#: ariadne/src/files.rs
+msgid "绘图和公式"
+msgstr "Схеми та формули"
+
+#: ariadne/src/files.rs
+msgid "分子结构"
+msgstr "Молекулярні структури"
+
+#: ariadne/src/files.rs
+msgid "医学、天文和显微镜"
+msgstr "Медицина, астрономія та мікроскопія"
+
+#: ariadne/src/files.rs
+msgid "科学数据"
+msgstr "Наукові дані"
+
+#: ariadne/src/files.rs
+msgid "文本"
+msgstr "Текст"
+
+#: ariadne/src/files.rs
+msgid "播放列表"
+msgstr "Списки відтворення"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡"
+msgstr "Немає доступної відеокарти"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡：{why}"
+msgstr "Немає доступної відеокарти: {why}"
+
+#: ariadne/src/gpu.rs
+msgid "仅有软件模拟的显卡"
+msgstr "Доступна лише програмно емульована відеокарта"
+
+#: ariadne/src/gpu.rs
+msgid "无法初始化显卡：{why}"
+msgstr "Не вдалося ініціалізувати відеокарту: {why}"
+
+#: ariadne/src/keys.rs
+msgid "通用"
+msgstr "Загальні"
+
+#: ariadne/src/keys.rs
+msgid "下一个文件"
+msgstr "Наступний файл"
+
+#: ariadne/src/keys.rs
+msgid "上一个文件"
+msgstr "Попередній файл"
+
+#: ariadne/src/keys.rs
+msgid "使用编辑软件打开"
+msgstr "Відкрити в редакторі"
+
+#: ariadne/src/keys.rs
+msgid "全屏"
+msgstr "Повноекранний режим"
+
+#: ariadne/src/keys.rs
+msgid "放映"
+msgstr "Показ слайдів"
+
+#: ariadne/src/keys.rs
+msgid "放大"
+msgstr "Збільшити масштаб"
+
+#: ariadne/src/keys.rs
+msgid "缩小"
+msgstr "Зменшити масштаб"
+
+#: ariadne/src/keys.rs
+msgid "适应窗口、适合整页"
+msgstr "За розміром вікна, уся сторінка"
+
+#: ariadne/src/keys.rs
+msgid "原始大小、适合宽度"
+msgstr "Фактичний розмір, за шириною"
+
+#: ariadne/src/keys.rs
+msgid "信息"
+msgstr "Відомості"
+
+#: ariadne/src/keys.rs
+msgid "缩略图、目录、胶片条"
+msgstr "Ескізи, зміст, стрічка ескізів"
+
+#: ariadne/src/keys.rs
+msgid "图层、声部等面板"
+msgstr "Панелі шарів, партій та інші"
+
+#: ariadne/src/keys.rs
+msgid "设置"
+msgstr "Налаштування"
+
+#: ariadne/src/keys.rs
+msgid "视频和音乐"
+msgstr "Відео та музика"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停"
+msgstr "Відтворення/пауза"
+
+#: ariadne/src/keys.rs
+msgid "快进"
+msgstr "Перемотати вперед"
+
+#: ariadne/src/keys.rs
+msgid "快退"
+msgstr "Перемотати назад"
+
+#: ariadne/src/keys.rs
+msgid "增大音量"
+msgstr "Збільшити гучність"
+
+#: ariadne/src/keys.rs
+msgid "减小音量"
+msgstr "Зменшити гучність"
+
+#: ariadne/src/keys.rs
+msgid "加快播放"
+msgstr "Прискорити відтворення"
+
+#: ariadne/src/keys.rs
+msgid "减慢播放"
+msgstr "Сповільнити відтворення"
+
+#: ariadne/src/keys.rs
+msgid "A-B 循环"
+msgstr "Повтор A-B"
+
+#: ariadne/src/keys.rs
+msgid "下一帧"
+msgstr "Наступний кадр"
+
+#: ariadne/src/keys.rs
+msgid "上一帧"
+msgstr "Попередній кадр"
+
+#: ariadne/src/keys.rs
+msgid "字幕延后"
+msgstr "Показувати субтитри пізніше"
+
+#: ariadne/src/keys.rs
+msgid "字幕提前"
+msgstr "Показувати субтитри раніше"
+
+#: ariadne/src/keys.rs
+msgid "切换音轨"
+msgstr "Змінити звукову доріжку"
+
+#: ariadne/src/keys.rs
+msgid "图片、图纸和模型"
+msgstr "Зображення, креслення та моделі"
+
+#: ariadne/src/keys.rs
+msgid "下一张、下一层"
+msgstr "Наступне зображення або зріз"
+
+#: ariadne/src/keys.rs
+msgid "上一张、上一层"
+msgstr "Попереднє зображення або зріз"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停动画"
+msgstr "Відтворення/пауза анімації"
+
+#: ariadne/src/keys.rs
+msgid "旋转 90 度"
+msgstr "Повернути на 90°"
+
+#: ariadne/src/keys.rs
+msgid "测量"
+msgstr "Виміряти"
+
+#: ariadne/src/keys.rs
+msgid "文档、电子书和表格"
+msgstr "Документи, електронні книги й таблиці"
+
+#: ariadne/src/keys.rs
+msgid "下一页"
+msgstr "Наступна сторінка"
+
+#: ariadne/src/keys.rs
+msgid "上一页"
+msgstr "Попередня сторінка"
+
+#: ariadne/src/keys.rs
+msgid "向下滚动一屏"
+msgstr "Прокрутити на екран униз"
+
+#: ariadne/src/keys.rs
+msgid "向上滚动一屏"
+msgstr "Прокрутити на екран угору"
+
+#: ariadne/src/keys.rs
+msgid "查找"
+msgstr "Знайти"
+
+#: ariadne/src/keys.rs
+msgid "下一个匹配项"
+msgstr "Наступний збіг"
+
+#: ariadne/src/keys.rs
+msgid "上一个匹配项"
+msgstr "Попередній збіг"
+
+#: ariadne/src/keys.rs
+msgid "返回跳转前的位置"
+msgstr "Повернутися до позиції перед переходом"
+
+#: ariadne/src/keys.rs
+msgid "下一张工作表"
+msgstr "Наступний аркуш"
+
+#: ariadne/src/keys.rs
+msgid "上一张工作表"
+msgstr "Попередній аркуш"
+
+#: ariadne/src/keys.rs
+msgid "退出"
+msgstr "Вихід"
+
+#: ariadne/src/keys.rs
+msgid "其他操作"
+msgstr "інша дія"
+
+#: ariadne/src/keys.rs
+msgctxt "按键"
+msgid "空格"
+msgstr "Пробіл"
+
+#: ariadne/src/loader.rs
+msgid "解码时出错，文件可能已损坏"
+msgstr "Помилка під час декодування. Можливо, файл пошкоджено"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张图"
+msgstr "{n|# аркуш|# аркуші|# аркушів}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张幻灯片"
+msgstr "{n|# слайд|# слайди|# слайдів}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 层"
+msgstr "{n|# зріз|# зрізи|# зрізів}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 页"
+msgstr "{n|# сторінка|# сторінки|# сторінок}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 幅"
+msgstr "{n|# зображення|# зображення|# зображень}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 条批注"
+msgstr "{n|# примітка|# примітки|# приміток}"
+
+#: ariadne/src/loader.rs
+msgid "{n} 处修订"
+msgstr "{n|# виправлення|# виправлення|# виправлень}"
+
+#: ariadne/src/notes.rs
+msgid "“{quote}”"
+msgstr "«{quote}»"
+
+#: ariadne/src/notes.rs
+msgid "高亮"
+msgstr "Виділення"
+
+#: ariadne/src/notes.rs
+msgid "建议插入"
+msgstr "Запропоноване вставлення"
+
+#: ariadne/src/notes.rs
+msgid "建议替换"
+msgstr "Запропонована заміна"
+
+#: ariadne/src/notes.rs
+msgid "绘图"
+msgstr "Рисунок"
+
+#: ariadne/src/notes.rs
+msgid "图章"
+msgstr "Штамп"
+
+#: ariadne/src/notes.rs
+msgid "附件"
+msgstr "Вкладення"
+
+#: ariadne/src/notes.rs
+msgid "插入"
+msgstr "Вставлення"
+
+#: ariadne/src/notes.rs
+msgid "删除"
+msgstr "Видалення"
+
+#: ariadne/src/notes.rs
+msgid "移入"
+msgstr "Переміщено сюди"
+
+#: ariadne/src/notes.rs
+msgid "移出"
+msgstr "Переміщено звідси"
+
+#: ariadne/src/notes.rs
+msgid "已接受"
+msgstr "Прийнято"
+
+#: ariadne/src/notes.rs
+msgid "已拒绝"
+msgstr "Відхилено"
+
+#: ariadne/src/notes.rs
+msgid "已完成"
+msgstr "Завершено"
+
+#: ariadne/src/opens.rs
+msgid "{ext} {kind}"
+msgstr "Файл {ext} ({kind})"
+
+#: ariadne/src/opens.rs
+msgid "多媒体播放器和查看器"
+msgstr "Мультимедійний програвач і засіб перегляду"
+
+#: ariadne/src/reader.rs
+msgid "无法显示第 {page} 页：{why}"
+msgstr "Не вдається відобразити сторінку {page}: {why}"
+
+#: ariadne/src/roll.rs
+msgid "大钢琴"
+msgstr "Акустичний рояль"
+
+#: ariadne/src/roll.rs
+msgid "亮音钢琴"
+msgstr "Яскравий акустичний рояль"
+
+#: ariadne/src/roll.rs
+msgid "电子大钢琴"
+msgstr "Електричний рояль"
+
+#: ariadne/src/roll.rs
+msgid "酒吧钢琴"
+msgstr "Піаніно хонкі-тонк"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 1"
+msgstr "Електропіаніно 1"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 2"
+msgstr "Електропіаніно 2"
+
+#: ariadne/src/roll.rs
+msgid "羽管键琴"
+msgstr "Клавесин"
+
+#: ariadne/src/roll.rs
+msgid "击弦古钢琴"
+msgstr "Клавінет"
+
+#: ariadne/src/roll.rs
+msgid "钢片琴"
+msgstr "Челеста"
+
+#: ariadne/src/roll.rs
+msgid "钟琴"
+msgstr "Дзвіночки"
+
+#: ariadne/src/roll.rs
+msgid "八音盒"
+msgstr "Музична скринька"
+
+#: ariadne/src/roll.rs
+msgid "颤音琴"
+msgstr "Вібрафон"
+
+#: ariadne/src/roll.rs
+msgid "马林巴"
+msgstr "Маримба"
+
+#: ariadne/src/roll.rs
+msgid "木琴"
+msgstr "Ксилофон"
+
+#: ariadne/src/roll.rs
+msgid "管钟"
+msgstr "Трубчасті дзвони"
+
+#: ariadne/src/roll.rs
+msgid "扬琴"
+msgstr "Цимбали"
+
+#: ariadne/src/roll.rs
+msgid "拉杆风琴"
+msgstr "Електроорган"
+
+#: ariadne/src/roll.rs
+msgid "打击风琴"
+msgstr "Перкусійний орган"
+
+#: ariadne/src/roll.rs
+msgid "摇滚风琴"
+msgstr "Рок-орган"
+
+#: ariadne/src/roll.rs
+msgid "管风琴"
+msgstr "Церковний орган"
+
+#: ariadne/src/roll.rs
+msgid "簧风琴"
+msgstr "Фісгармонія"
+
+#: ariadne/src/roll.rs
+msgid "手风琴"
+msgstr "Акордеон"
+
+#: ariadne/src/roll.rs
+msgid "口琴"
+msgstr "Губна гармоніка"
+
+#: ariadne/src/roll.rs
+msgid "探戈手风琴"
+msgstr "Танго-акордеон"
+
+#: ariadne/src/roll.rs
+msgid "尼龙弦吉他"
+msgstr "Акустична гітара (нейлон)"
+
+#: ariadne/src/roll.rs
+msgid "钢弦吉他"
+msgstr "Акустична гітара (сталь)"
+
+#: ariadne/src/roll.rs
+msgid "爵士电吉他"
+msgstr "Електрогітара (джаз)"
+
+#: ariadne/src/roll.rs
+msgid "清音电吉他"
+msgstr "Електрогітара (чистий звук)"
+
+#: ariadne/src/roll.rs
+msgid "闷音电吉他"
+msgstr "Електрогітара (приглушена)"
+
+#: ariadne/src/roll.rs
+msgid "过载吉他"
+msgstr "Гітара з овердрайвом"
+
+#: ariadne/src/roll.rs
+msgid "失真吉他"
+msgstr "Гітара з дисторшном"
+
+#: ariadne/src/roll.rs
+msgid "吉他泛音"
+msgstr "Гітарні флажолети"
+
+#: ariadne/src/roll.rs
+msgid "原声贝斯"
+msgstr "Акустичний бас"
+
+#: ariadne/src/roll.rs
+msgid "指弹电贝斯"
+msgstr "Електробас (пальцями)"
+
+#: ariadne/src/roll.rs
+msgid "拨片电贝斯"
+msgstr "Електробас (медіатором)"
+
+#: ariadne/src/roll.rs
+msgid "无品贝斯"
+msgstr "Безладовий бас"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 1"
+msgstr "Слеп-бас 1"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 2"
+msgstr "Слеп-бас 2"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 1"
+msgstr "Синтезаторний бас 1"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 2"
+msgstr "Синтезаторний бас 2"
+
+#: ariadne/src/roll.rs
+msgid "小提琴"
+msgstr "Скрипка"
+
+#: ariadne/src/roll.rs
+msgid "中提琴"
+msgstr "Альт"
+
+#: ariadne/src/roll.rs
+msgid "大提琴"
+msgstr "Віолончель"
+
+#: ariadne/src/roll.rs
+msgid "低音提琴"
+msgstr "Контрабас"
+
+#: ariadne/src/roll.rs
+msgid "弦乐震音"
+msgstr "Струнні (тремоло)"
+
+#: ariadne/src/roll.rs
+msgid "弦乐拨奏"
+msgstr "Струнні (піцикато)"
+
+#: ariadne/src/roll.rs
+msgid "竖琴"
+msgstr "Арфа"
+
+#: ariadne/src/roll.rs
+msgid "定音鼓"
+msgstr "Литаври"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 1"
+msgstr "Струнний ансамбль 1"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 2"
+msgstr "Струнний ансамбль 2"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 1"
+msgstr "Синтезаторні струнні 1"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 2"
+msgstr "Синтезаторні струнні 2"
+
+#: ariadne/src/roll.rs
+msgid "人声“啊”"
+msgstr "Хор «А»"
+
+#: ariadne/src/roll.rs
+msgid "人声“嘟”"
+msgstr "Голос «У»"
+
+#: ariadne/src/roll.rs
+msgid "合成人声"
+msgstr "Синтезаторний голос"
+
+#: ariadne/src/roll.rs
+msgid "乐队齐奏"
+msgstr "Оркестровий удар"
+
+#: ariadne/src/roll.rs
+msgid "小号"
+msgstr "Труба"
+
+#: ariadne/src/roll.rs
+msgid "长号"
+msgstr "Тромбон"
+
+#: ariadne/src/roll.rs
+msgid "大号"
+msgstr "Туба"
+
+#: ariadne/src/roll.rs
+msgid "弱音小号"
+msgstr "Труба із сурдиною"
+
+#: ariadne/src/roll.rs
+msgid "圆号"
+msgstr "Валторна"
+
+#: ariadne/src/roll.rs
+msgid "铜管组"
+msgstr "Мідні духові"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 1"
+msgstr "Синтезаторні мідні 1"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 2"
+msgstr "Синтезаторні мідні 2"
+
+#: ariadne/src/roll.rs
+msgid "高音萨克斯"
+msgstr "Сопрано-саксофон"
+
+#: ariadne/src/roll.rs
+msgid "中音萨克斯"
+msgstr "Альт-саксофон"
+
+#: ariadne/src/roll.rs
+msgid "次中音萨克斯"
+msgstr "Тенор-саксофон"
+
+#: ariadne/src/roll.rs
+msgid "上低音萨克斯"
+msgstr "Баритон-саксофон"
+
+#: ariadne/src/roll.rs
+msgid "双簧管"
+msgstr "Гобой"
+
+#: ariadne/src/roll.rs
+msgid "英国管"
+msgstr "Англійський ріжок"
+
+#: ariadne/src/roll.rs
+msgid "大管"
+msgstr "Фагот"
+
+#: ariadne/src/roll.rs
+msgid "单簧管"
+msgstr "Кларнет"
+
+#: ariadne/src/roll.rs
+msgid "短笛"
+msgstr "Флейта-піколо"
+
+#: ariadne/src/roll.rs
+msgid "长笛"
+msgstr "Флейта"
+
+#: ariadne/src/roll.rs
+msgid "竖笛"
+msgstr "Блокфлейта"
+
+#: ariadne/src/roll.rs
+msgid "排箫"
+msgstr "Флейта Пана"
+
+#: ariadne/src/roll.rs
+msgid "吹瓶"
+msgstr "Видування в пляшку"
+
+#: ariadne/src/roll.rs
+msgid "尺八"
+msgstr "Сякухаті"
+
+#: ariadne/src/roll.rs
+msgid "口哨"
+msgstr "Свист"
+
+#: ariadne/src/roll.rs
+msgid "陶笛"
+msgstr "Окарина"
+
+#: ariadne/src/roll.rs
+msgid "方波主音"
+msgstr "Соло (прямокутна хвиля)"
+
+#: ariadne/src/roll.rs
+msgid "锯齿波主音"
+msgstr "Соло (пилкоподібна хвиля)"
+
+#: ariadne/src/roll.rs
+msgid "汽笛主音"
+msgstr "Соло (каліопа)"
+
+#: ariadne/src/roll.rs
+msgid "吹管主音"
+msgstr "Соло (придих)"
+
+#: ariadne/src/roll.rs
+msgid "电吉他主音"
+msgstr "Соло (електрогітара)"
+
+#: ariadne/src/roll.rs
+msgid "人声主音"
+msgstr "Соло (голос)"
+
+#: ariadne/src/roll.rs
+msgid "五度主音"
+msgstr "Соло (квінти)"
+
+#: ariadne/src/roll.rs
+msgid "贝斯加主音"
+msgstr "Соло (бас і мелодія)"
+
+#: ariadne/src/roll.rs
+msgid "新世纪铺底"
+msgstr "Пед (нью-ейдж)"
+
+#: ariadne/src/roll.rs
+msgid "温暖铺底"
+msgstr "Пед (теплий)"
+
+#: ariadne/src/roll.rs
+msgid "复音铺底"
+msgstr "Пед (полісинтезатор)"
+
+#: ariadne/src/roll.rs
+msgid "合唱铺底"
+msgstr "Пед (хор)"
+
+#: ariadne/src/roll.rs
+msgid "弓弦铺底"
+msgstr "Пед (смичковий)"
+
+#: ariadne/src/roll.rs
+msgid "金属铺底"
+msgstr "Пед (металевий)"
+
+#: ariadne/src/roll.rs
+msgid "光环铺底"
+msgstr "Пед (ореол)"
+
+#: ariadne/src/roll.rs
+msgid "扫频铺底"
+msgstr "Пед (свіп)"
+
+#: ariadne/src/roll.rs
+msgid "雨滴"
+msgstr "Дощ"
+
+#: ariadne/src/roll.rs
+msgid "电影声轨"
+msgstr "Саундтрек"
+
+#: ariadne/src/roll.rs
+msgid "水晶"
+msgstr "Кристал"
+
+#: ariadne/src/roll.rs
+msgid "大气"
+msgstr "Атмосфера"
+
+#: ariadne/src/roll.rs
+msgid "明亮"
+msgstr "Яскравість"
+
+#: ariadne/src/roll.rs
+msgid "精灵"
+msgstr "Гобліни"
+
+#: ariadne/src/roll.rs
+msgid "回声"
+msgstr "Відлуння"
+
+#: ariadne/src/roll.rs
+msgid "科幻"
+msgstr "Наукова фантастика"
+
+#: ariadne/src/roll.rs
+msgid "西塔琴"
+msgstr "Ситар"
+
+#: ariadne/src/roll.rs
+msgid "班卓琴"
+msgstr "Банджо"
+
+#: ariadne/src/roll.rs
+msgid "三味线"
+msgstr "Сямісен"
+
+#: ariadne/src/roll.rs
+msgid "日本筝"
+msgstr "Кото"
+
+#: ariadne/src/roll.rs
+msgid "卡林巴"
+msgstr "Калімба"
+
+#: ariadne/src/roll.rs
+msgid "风笛"
+msgstr "Волинка"
+
+#: ariadne/src/roll.rs
+msgid "民间提琴"
+msgstr "Народна скрипка"
+
+#: ariadne/src/roll.rs
+msgid "唢呐"
+msgstr "Шехнай"
+
+#: ariadne/src/roll.rs
+msgid "碎铃"
+msgstr "Бубонець"
+
+#: ariadne/src/roll.rs
+msgid "阿哥哥铃"
+msgstr "Агого"
+
+#: ariadne/src/roll.rs
+msgid "钢鼓"
+msgstr "Сталеві барабани"
+
+#: ariadne/src/roll.rs
+msgid "木鱼"
+msgstr "Дерев'яна коробочка"
+
+#: ariadne/src/roll.rs
+msgid "太鼓"
+msgstr "Барабан тайко"
+
+#: ariadne/src/roll.rs
+msgid "旋律筒鼓"
+msgstr "Мелодичний том-том"
+
+#: ariadne/src/roll.rs
+msgid "合成鼓"
+msgstr "Синтезаторний барабан"
+
+#: ariadne/src/roll.rs
+msgid "反镲"
+msgstr "Зворотна тарілка"
+
+#: ariadne/src/roll.rs
+msgid "吉他换把声"
+msgstr "Скрип гітарних ладів"
+
+#: ariadne/src/roll.rs
+msgid "呼吸声"
+msgstr "Шум дихання"
+
+#: ariadne/src/roll.rs
+msgid "海浪"
+msgstr "Морський прибій"
+
+#: ariadne/src/roll.rs
+msgid "鸟鸣"
+msgstr "Пташиний щебет"
+
+#: ariadne/src/roll.rs
+msgid "电话铃"
+msgstr "Телефонний дзвінок"
+
+#: ariadne/src/roll.rs
+msgid "直升机"
+msgstr "Гелікоптер"
+
+#: ariadne/src/roll.rs
+msgid "掌声"
+msgstr "Оплески"
+
+#: ariadne/src/roll.rs
+msgid "枪声"
+msgstr "Постріл"
+
+#: ariadne/src/roll.rs
+msgid "鼓"
+msgstr "Ударні"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "等轴测"
+msgstr "Ізометрія"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "正面"
+msgstr "Спереду"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "侧面"
+msgstr "Збоку"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "顶面"
+msgstr "Зверху"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个面"
+msgstr "{n|# грань|# грані|# граней}"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个点"
+msgstr "{n|# точка|# точки|# точок}"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个原子"
+msgstr "{n|# атом|# атоми|# атомів}"
+
+#: ariadne/src/scene.rs
+msgid "{n} 条纤维"
+msgstr "{n|# волокно|# волокна|# волокон}"
+
+#: ariadne/src/scene.rs
+msgid "实体"
+msgstr "Затінений"
+
+#: ariadne/src/scene.rs
+msgid "实体和边线"
+msgstr "Затінений із ребрами"
+
+#: ariadne/src/scene.rs
+msgid "线框"
+msgstr "Каркас"
+
+#: ariadne/src/scene.rs
+msgid "半透明"
+msgstr "Напівпрозорий"
+
+#: ariadne/src/scene.rs
+msgid "原始颜色"
+msgstr "Оригінальні кольори"
+
+#: ariadne/src/scene.rs
+msgid "按高度着色"
+msgstr "Колір за висотою"
+
+#: ariadne/src/scene.rs
+msgid "按反射强度着色"
+msgstr "Колір за інтенсивністю"
+
+#: ariadne/src/scene.rs
+msgid "按类别着色"
+msgstr "Колір за класом"
+
+#: ariadne/src/scene.rs
+msgid "飘带"
+msgstr "Стрічки"
+
+#: ariadne/src/scene.rs
+msgid "球棍"
+msgstr "Кулі та стрижні"
+
+#: ariadne/src/scene.rs
+msgid "空间填充"
+msgstr "Об'ємна модель"
+
+#: ariadne/src/scene.rs
+msgid "地面网格"
+msgstr "Опорна сітка"
+
+#: ariadne/src/seek.rs
+msgid "正在查找…"
+msgstr "Пошук…"
+
+#: ariadne/src/seek.rs
+msgid "未找到"
+msgstr "Не знайдено"
+
+#: ariadne/src/seek.rs
+msgid "没有可查找的文字"
+msgstr "Немає тексту для пошуку"
+
+#: ariadne/src/settings.rs
+msgid "默认"
+msgstr "За замовчуванням"
+
+#: ariadne/src/settings.rs
+msgid "居中"
+msgstr "По центру"
+
+#: ariadne/src/settings.rs
+msgid "右 {n}%"
+msgstr "Праворуч {n}%"
+
+#: ariadne/src/settings.rs
+msgid "左 {n}%"
+msgstr "Ліворуч {n}%"
+
+#: ariadne/src/settings.rs
+msgid "跟随主题"
+msgstr "Як у темі"
+
+#: ariadne/src/settings.rs
+msgid "白色"
+msgstr "Білий"
+
+#: ariadne/src/settings.rs
+msgid "米黄"
+msgstr "Сепія"
+
+#: ariadne/src/settings.rs
+msgid "夜间"
+msgstr "Нічний"
+
+#: ariadne/src/settings.rs
+msgid "连续滚动"
+msgstr "Безперервне прокручування"
+
+#: ariadne/src/settings.rs
+msgid "单页"
+msgstr "Одна сторінка"
+
+#: ariadne/src/settings.rs
+msgid "双页"
+msgstr "Дві сторінки"
+
+#: ariadne/src/settings.rs
+msgid "外观"
+msgstr "Оформлення"
+
+#: ariadne/src/settings.rs
+msgid "主题"
+msgstr "Тема"
+
+#: ariadne/src/settings.rs
+msgid "浅色"
+msgstr "Світла"
+
+#: ariadne/src/settings.rs
+msgid "深色"
+msgstr "Темна"
+
+#: ariadne/src/settings.rs
+msgid "窗口透明效果"
+msgstr "Прозорість вікна"
+
+#: ariadne/src/settings.rs
+msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
+msgstr "Кольори робочого стола просвічують крізь фон вікна. Зміни набудуть чинності після перезапуску Ariadne"
+
+#: ariadne/src/settings.rs
+msgid "显示按钮提示"
+msgstr "Показувати підказки для кнопок"
+
+#: ariadne/src/settings.rs
+msgid "鼠标悬停时显示按钮的功能和快捷键"
+msgstr "Коли вказівник наведено на кнопку, показувати її призначення та сполучення клавіш"
+
+#: ariadne/src/settings.rs
+msgid "窗口"
+msgstr "Вікно"
+
+#: ariadne/src/settings.rs
+msgid "启动时的窗口大小"
+msgstr "Розмір вікна під час запуску"
+
+#: ariadne/src/settings.rs
+msgid "上次的大小"
+msgstr "Останній використаний розмір"
+
+#: ariadne/src/settings.rs
+msgid "默认大小"
+msgstr "Розмір за замовчуванням"
+
+#: ariadne/src/settings.rs
+msgid "窗口置顶"
+msgstr "Поверх інших вікон"
+
+#: ariadne/src/settings.rs
+msgid "使窗口始终位于其他窗口之前"
+msgstr "Вікно завжди залишається перед іншими вікнами"
+
+#: ariadne/src/settings.rs
+msgctxt "选项"
+msgid "关闭"
+msgstr "Вимкнено"
+
+#: ariadne/src/settings.rs
+msgid "播放视频时"
+msgstr "Під час відтворення відео"
+
+#: ariadne/src/settings.rs
+msgid "始终"
+msgstr "Завжди"
+
+#: ariadne/src/settings.rs
+msgid "打开新文件时"
+msgstr "Під час відкриття нового файлу"
+
+#: ariadne/src/settings.rs
+msgid "从资源管理器打开文件时的行为"
+msgstr "Дія, коли файл відкривається з Файлового провідника"
+
+#: ariadne/src/settings.rs
+msgid "新建窗口"
+msgstr "Відкривати нове вікно"
+
+#: ariadne/src/settings.rs
+msgid "使用现有窗口"
+msgstr "Використовувати вже відкрите вікно"
+
+#: ariadne/src/settings.rs
+msgid "自动隐藏控件"
+msgstr "Автоматично приховувати елементи керування"
+
+#: ariadne/src/settings.rs
+msgid "全屏、放映和播放视频时，鼠标静止后的等待时间"
+msgstr "Час нерухомості вказівника в повноекранному режимі, під час показу слайдів і відтворення відео"
+
+#: ariadne/src/settings.rs
+msgid "1 秒"
+msgstr "1 секунда"
+
+#: ariadne/src/settings.rs
+msgid "2 秒"
+msgstr "2 секунди"
+
+#: ariadne/src/settings.rs
+msgid "3 秒"
+msgstr "3 секунди"
+
+#: ariadne/src/settings.rs
+msgid "5 秒"
+msgstr "5 секунд"
+
+#: ariadne/src/settings.rs
+msgid "10 秒"
+msgstr "10 секунд"
+
+#: ariadne/src/settings.rs
+msgid "文件切换"
+msgstr "Перемикання файлів"
+
+#: ariadne/src/settings.rs
+msgid "排序方式"
+msgstr "Сортування"
+
+#: ariadne/src/settings.rs
+msgid "修改时间（从新到旧）"
+msgstr "Дата змінення (спочатку новіші)"
+
+#: ariadne/src/settings.rs
+msgid "大小（从大到小）"
+msgstr "Розмір (спочатку більші)"
+
+#: ariadne/src/settings.rs
+msgid "类型"
+msgstr "Тип"
+
+#: ariadne/src/settings.rs
+msgid "切换范围"
+msgstr "Перемикатися на"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件：浏览图片时只切换图片，播放视频时只切换视频"
+msgstr "Лише файли того самого типу: під час перегляду зображень — лише зображення, під час відтворення відео — лише відео"
+
+#: ariadne/src/settings.rs
+msgid "所有支持的文件"
+msgstr "Усі підтримувані файли"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件"
+msgstr "Лише файли того самого типу"
+
+#: ariadne/src/settings.rs
+msgid "循环切换"
+msgstr "Циклічне перемикання"
+
+#: ariadne/src/settings.rs
+msgid "在最后一个文件之后返回第一个文件"
+msgstr "Після останнього файлу повертатися до першого"
+
+#: ariadne/src/settings.rs
+msgid "注册文件关联"
+msgstr "Реєстрація зіставлень файлів"
+
+#: ariadne/src/settings.rs
+msgid "在 Windows 注册表中注册，将 Ariadne 添加到“打开方式”菜单。关闭后移除所有注册信息"
+msgstr "Реєструє Ariadne в реєстрі Windows і додає до меню «Відкрити за допомогою». Після вимкнення всі реєстраційні записи видаляються"
+
+#: ariadne/src/settings.rs
+msgid "mp4、mkv、mov、avi、ts、rmvb 等"
+msgstr "mp4, mkv, mov, avi, ts, rmvb тощо"
+
+#: ariadne/src/settings.rs
+msgid "音乐和 MIDI"
+msgstr "Музика та MIDI"
+
+#: ariadne/src/settings.rs
+msgid "mp3、flac、m4a、wav、ape、mid 等，包括播放列表"
+msgstr "mp3, flac, m4a, wav, ape, mid тощо, зокрема списки відтворення"
+
+#: ariadne/src/settings.rs
+msgid "jpg、png、webp、heic、gif、svg、psd、相机 RAW 等"
+msgstr "jpg, png, webp, heic, gif, svg, psd, знімки RAW тощо"
+
+#: ariadne/src/settings.rs
+msgid "PDF、Word、Excel、PowerPoint、epub、mobi、djvu 等"
+msgstr "PDF, Word, Excel, PowerPoint, epub, mobi, djvu тощо"
+
+#: ariadne/src/settings.rs
+msgid "txt、md、csv、json、html、sqlite 等"
+msgstr "txt, md, csv, json, html, sqlite тощо"
+
+#: ariadne/src/settings.rs
+msgid "三维模型、图纸、地图和专业数据"
+msgstr "Тривимірні моделі, креслення, карти та спеціальні дані"
+
+#: ariadne/src/settings.rs
+msgid "stl、step、dwg、ttf、shp、gpx、dcm、fits 等"
+msgstr "stl, step, dwg, ttf, shp, gpx, dcm, fits тощо"
+
+#: ariadne/src/settings.rs
+msgid "设为默认应用"
+msgstr "Призначити програмою за замовчуванням"
+
+#: ariadne/src/settings.rs
+msgid "默认应用须由用户在 Windows 设置中指定。请在打开的页面中为所需格式选择 Ariadne"
+msgstr "Програми за замовчуванням призначає користувач у параметрах Windows. На сторінці, що відкриється, виберіть Ariadne для потрібних форматів"
+
+#: ariadne/src/settings.rs
+msgid "打开 Windows 设置…"
+msgstr "Відкрити параметри Windows…"
+
+#: ariadne/src/settings.rs
+msgid "编辑软件"
+msgstr "Програми для редагування"
+
+#: ariadne/src/settings.rs
+msgid "Ariadne 不修改文件。单击“编辑”按钮时，将使用此处指定的软件打开当前文件"
+msgstr "Ariadne не змінює файли. Кнопка «Редагувати» відкриває поточний файл у вибраній тут програмі"
+
+#: ariadne/src/settings.rs
+msgid "历史记录"
+msgstr "Історія"
+
+#: ariadne/src/settings.rs
+msgid "记住浏览和播放位置"
+msgstr "Запам'ятовувати позицію перегляду та відтворення"
+
+#: ariadne/src/settings.rs
+msgid "同时保存所选的字幕和音轨。记录仅保存在本机，不包含文件名"
+msgstr "Також зберігаються вибрані субтитри та звукова доріжка. Історія зберігається лише на цьому комп'ютері й не містить імен файлів"
+
+#: ariadne/src/settings.rs
+msgid "清除记录"
+msgstr "Очистити історію"
+
+#: ariadne/src/settings.rs
+msgid "清除"
+msgstr "Очистити"
+
+#: ariadne/src/settings.rs
+msgctxt "设置"
+msgid "播放"
+msgstr "Відтворення"
+
+#: ariadne/src/settings.rs
+msgid "播放行为"
+msgstr "Параметри відтворення"
+
+#: ariadne/src/settings.rs
+msgid "打开视频后自动播放"
+msgstr "Автоматично відтворювати відео після відкриття"
+
+#: ariadne/src/settings.rs
+msgid "未播放完的文件"
+msgstr "Файли, відтворені не до кінця"
+
+#: ariadne/src/settings.rs
+msgid "从上次位置继续"
+msgstr "Продовжити з останньої позиції"
+
+#: ariadne/src/settings.rs
+msgid "视频播放结束后"
+msgstr "Після завершення відео"
+
+#: ariadne/src/settings.rs
+msgid "播放列表始终自动播放下一个文件"
+msgstr "У списках відтворення наступний файл завжди запускається автоматично"
+
+#: ariadne/src/settings.rs
+msgid "停止"
+msgstr "Зупинити"
+
+#: ariadne/src/settings.rs
+msgid "播放下一个文件"
+msgstr "Відтворити наступний файл"
+
+#: ariadne/src/settings.rs
+msgid "重复播放"
+msgstr "Повторити"
+
+#: ariadne/src/settings.rs
+msgid "记住播放速度"
+msgstr "Запам'ятовувати швидкість відтворення"
+
+#: ariadne/src/settings.rs
+msgid "下次启动时沿用当前的播放速度"
+msgstr "Використовувати поточну швидкість відтворення під час наступного запуску"
+
+#: ariadne/src/settings.rs
+msgid "最小化时暂停视频"
+msgstr "Призупиняти відео, коли вікно згорнуто"
+
+#: ariadne/src/settings.rs
+msgid "播放时保持唤醒"
+msgstr "Запобігати переходу в режим сну під час відтворення"
+
+#: ariadne/src/settings.rs
+msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
+msgstr "Під час відтворення відео та показу слайдів екран не вимикається, під час відтворення музики комп'ютер не переходить у режим сну"
+
+#: ariadne/src/settings.rs
+msgid "操作"
+msgstr "Керування"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退的步长"
+msgstr "Крок перемотування"
+
+#: ariadne/src/settings.rs
+msgid "15 秒"
+msgstr "15 секунд"
+
+#: ariadne/src/settings.rs
+msgid "30 秒"
+msgstr "30 секунд"
+
+#: ariadne/src/settings.rs
+msgid "1 分钟"
+msgstr "1 хвилина"
+
+#: ariadne/src/settings.rs
+msgid "在画面上滚动滚轮"
+msgstr "Коліщатко миші над зображенням"
+
+#: ariadne/src/settings.rs
+msgid "调节音量"
+msgstr "Регулювання гучності"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退"
+msgstr "Перемотування"
+
+#: ariadne/src/settings.rs
+msgid "单击画面"
+msgstr "Клацання зображення"
+
+#: ariadne/src/settings.rs
+msgid "无操作"
+msgstr "Без дії"
+
+#: ariadne/src/settings.rs
+msgid "双击画面"
+msgstr "Подвійне клацання зображення"
+
+#: ariadne/src/settings.rs
+msgid "画面与窗口比例不同时"
+msgstr "Якщо пропорції зображення та вікна різні"
+
+#: ariadne/src/settings.rs
+msgid "保留黑边"
+msgstr "Зберігати чорні смуги"
+
+#: ariadne/src/settings.rs
+msgid "裁剪以填满窗口"
+msgstr "Обрізати за розміром вікна"
+
+#: ariadne/src/settings.rs
+msgid "亮度"
+msgstr "Яскравість"
+
+#: ariadne/src/settings.rs
+msgid "对比度"
+msgstr "Контрастність"
+
+#: ariadne/src/settings.rs
+msgid "饱和度"
+msgstr "Насиченість"
+
+#: ariadne/src/settings.rs
+msgid "HDR 输出"
+msgstr "Виведення HDR"
+
+#: ariadne/src/settings.rs
+msgid "在 HDR 显示器上呈现完整的亮度范围，同时适用于照片。关闭后按标准动态范围显示"
+msgstr "Показує повний діапазон яскравості на дисплеях HDR, зокрема для фотографій. Якщо вимкнено, використовується стандартний динамічний діапазон"
+
+#: ariadne/src/settings.rs
+msgid "反交错"
+msgstr "Усунення черезрядковості"
+
+#: ariadne/src/settings.rs
+msgid "消除隔行扫描视频在运动时出现的横纹。下次打开视频时生效"
+msgstr "Прибирає горизонтальні смуги, що виникають під час руху в черезрядковому відео. Зміни набудуть чинності під час наступного відкриття відео"
+
+#: ariadne/src/settings.rs
+msgid "硬件解码"
+msgstr "Апаратне декодування"
+
+#: ariadne/src/settings.rs
+msgid "使用显卡解码以降低功耗、提高流畅度。画面异常时可尝试关闭。下次打开视频时生效"
+msgstr "Використовує відеокарту, щоб зменшити енергоспоживання та підвищити плавність. Якщо зображення спотворюється, вимкніть цей параметр. Зміни набудуть чинності під час наступного відкриття відео"
+
+#: ariadne/src/settings.rs
+msgid "声音"
+msgstr "Звук"
+
+#: ariadne/src/settings.rs
+msgid "输出"
+msgstr "Виведення"
+
+#: ariadne/src/settings.rs
+msgid "输出设备"
+msgstr "Пристрій виведення"
+
+#: ariadne/src/settings.rs
+msgid "声道平衡"
+msgstr "Баланс каналів"
+
+#: ariadne/src/settings.rs
+msgid "合并为单声道"
+msgstr "Об'єднати в моно"
+
+#: ariadne/src/settings.rs
+msgid "将左右声道混合输出，适合使用单侧耳机时"
+msgstr "Лівий і правий канали відтворюються разом. Підходить для прослуховування через один навушник"
+
+#: ariadne/src/settings.rs
+msgid "音量"
+msgstr "Гучність"
+
+#: ariadne/src/settings.rs
+msgid "音量调节步长"
+msgstr "Крок змінення гучності"
+
+#: ariadne/src/settings.rs
+msgid "方向键和滚轮每次调节的幅度"
+msgstr "Величина кожної зміни під час використання клавіш зі стрілками або коліщатка миші"
+
+#: ariadne/src/settings.rs
+msgid "最大音量"
+msgstr "Максимальна гучність"
+
+#: ariadne/src/settings.rs
+msgid "超过 100% 时放大音量，适合音量过小的文件。峰值会自动限制，避免失真"
+msgstr "Якщо значення перевищує 100%, звук підсилюється, що корисно для тихих файлів. Піки автоматично обмежуються, щоб уникнути спотворень"
+
+#: ariadne/src/settings.rs
+msgid "音量均衡"
+msgstr "Вирівнювання гучності"
+
+#: ariadne/src/settings.rs
+msgid "统一不同文件的响度"
+msgstr "Вирівнює гучність різних файлів"
+
+#: ariadne/src/settings.rs
+msgid "按文件"
+msgstr "За файлами"
+
+#: ariadne/src/settings.rs
+msgid "按专辑"
+msgstr "За альбомами"
+
+#: ariadne/src/settings.rs
+msgid "实时测量响度"
+msgstr "Вимірювати гучність під час відтворення"
+
+#: ariadne/src/settings.rs
+msgid "用于未包含响度信息的文件"
+msgstr "Для файлів без відомостей про гучність"
+
+#: ariadne/src/settings.rs
+msgid "人声增强"
+msgstr "Підсилення голосу"
+
+#: ariadne/src/settings.rs
+msgid "提高对白音量，抑制突发的响声"
+msgstr "Підвищує гучність діалогів і приглушує раптові гучні звуки"
+
+#: ariadne/src/settings.rs
+msgid "弱"
+msgstr "Слабке"
+
+#: ariadne/src/settings.rs
+msgctxt "强弱"
+msgid "中"
+msgstr "Середнє"
+
+#: ariadne/src/settings.rs
+msgid "强"
+msgstr "Сильне"
+
+#: ariadne/src/settings.rs
+msgid "均衡器"
+msgstr "Еквалайзер"
+
+#: ariadne/src/settings.rs
+msgid "启用均衡器"
+msgstr "Увімкнути еквалайзер"
+
+#: ariadne/src/settings.rs
+msgid "预设"
+msgstr "Набір налаштувань"
+
+#: ariadne/src/settings.rs
+msgid "音轨"
+msgstr "Звукова доріжка"
+
+#: ariadne/src/settings.rs
+msgid "首选音轨语言"
+msgstr "Бажана мова звукової доріжки"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时使用文件的默认音轨。对单个文件手动选择的音轨优先"
+msgstr "Якщо відповідної мови немає, використовується доріжка файлу за замовчуванням. Доріжка, вибрана для файлу вручну, має пріоритет"
+
+#: ariadne/src/settings.rs
+msgid "音乐"
+msgstr "Музика"
+
+#: ariadne/src/settings.rs
+msgid "播放顺序"
+msgstr "Порядок відтворення"
+
+#: ariadne/src/settings.rs
+msgid "随机"
+msgstr "Випадковий порядок"
+
+#: ariadne/src/settings.rs
+msgid "歌词字号"
+msgstr "Розмір шрифту тексту пісні"
+
+#: ariadne/src/settings.rs
+msgid "小"
+msgstr "Малий"
+
+#: ariadne/src/settings.rs
+msgctxt "大小"
+msgid "中"
+msgstr "Середній"
+
+#: ariadne/src/settings.rs
+msgid "大"
+msgstr "Великий"
+
+#: ariadne/src/settings.rs
+msgid "特大"
+msgstr "Дуже великий"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词翻译"
+msgstr "Показувати переклад тексту пісні"
+
+#: ariadne/src/settings.rs
+msgid "MIDI 音色库"
+msgstr "Банк звуків MIDI"
+
+#: ariadne/src/settings.rs
+msgid "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"
+msgstr "Підтримуються файли SoundFont (.sf2). Зміни набудуть чинності під час наступного відкриття файлу MIDI"
+
+#: ariadne/src/settings.rs
+msgid "显示"
+msgstr "Відображення"
+
+#: ariadne/src/settings.rs
+msgid "显示字幕"
+msgstr "Показувати субтитри"
+
+#: ariadne/src/settings.rs
+msgid "首选字幕语言"
+msgstr "Бажана мова субтитрів"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时，依次使用界面语言的字幕和文件的默认字幕"
+msgstr "Якщо відповідної мови немає, використовуються субтитри мовою інтерфейсу, а потім субтитри файлу за замовчуванням"
+
+#: ariadne/src/settings.rs
+msgid "ASS 特效字幕"
+msgstr "Субтитри ASS з ефектами"
+
+#: ariadne/src/settings.rs
+msgid "包含字体、颜色和动画的字幕"
+msgstr "Субтитри зі шрифтами, кольорами та анімацією"
+
+#: ariadne/src/settings.rs
+msgid "使用原有样式"
+msgstr "Використовувати оригінальний стиль"
+
+#: ariadne/src/settings.rs
+msgid "使用以下样式"
+msgstr "Використовувати стиль нижче"
+
+#: ariadne/src/settings.rs
+msgid "细"
+msgstr "Тонка"
+
+#: ariadne/src/settings.rs
+msgctxt "粗细"
+msgid "中"
+msgstr "Середня"
+
+#: ariadne/src/settings.rs
+msgid "粗"
+msgstr "Товста"
+
+#: ariadne/src/settings.rs
+msgid "字幕自带的颜色优先"
+msgstr "Кольори, задані в субтитрах, мають пріоритет"
+
+#: ariadne/src/settings.rs
+msgid "描边"
+msgstr "Лінія контуру"
+
+#: ariadne/src/settings.rs
+msgid "无"
+msgstr "Немає"
+
+#: ariadne/src/settings.rs
+msgid "背景"
+msgstr "Фон"
+
+#: ariadne/src/settings.rs
+msgid "黑色"
+msgstr "Чорний"
+
+#: ariadne/src/settings.rs
+msgid "位置"
+msgstr "Розташування"
+
+#: ariadne/src/settings.rs
+msgid "与底边的距离"
+msgstr "Відстань від нижнього краю"
+
+#: ariadne/src/settings.rs
+msgid "占画面高度的百分比"
+msgstr "У відсотках від висоти зображення"
+
+#: ariadne/src/settings.rs
+msgid "画面下方有黑边时"
+msgstr "Якщо під зображенням є чорна смуга"
+
+#: ariadne/src/settings.rs
+msgid "不影响图形字幕（如蓝光字幕）和使用原有样式的 ASS 字幕"
+msgstr "Не впливає на графічні субтитри (наприклад, Blu-ray) і субтитри ASS з оригінальним стилем"
+
+#: ariadne/src/settings.rs
+msgid "显示在画面内"
+msgstr "Показувати на зображенні"
+
+#: ariadne/src/settings.rs
+msgid "显示在黑边上"
+msgstr "Показувати на чорній смузі"
+
+#: ariadne/src/settings.rs
+msgid "初始大小"
+msgstr "Початковий розмір"
+
+#: ariadne/src/settings.rs
+msgid "图片大于窗口时"
+msgstr "Зображення, більші за вікно"
+
+#: ariadne/src/settings.rs
+msgid "原始大小"
+msgstr "Фактичний розмір"
+
+#: ariadne/src/settings.rs
+msgid "图片小于窗口时"
+msgstr "Зображення, менші за вікно"
+
+#: ariadne/src/settings.rs
+msgid "放大至窗口"
+msgstr "Збільшити до розміру вікна"
+
+#: ariadne/src/settings.rs
+msgid "切换图片时保持缩放位置"
+msgstr "Зберігати масштаб і положення під час перемикання зображень"
+
+#: ariadne/src/settings.rs
+msgid "便于对比多张相似照片的同一区域"
+msgstr "Полегшує порівняння тієї самої області на схожих фотографіях"
+
+#: ariadne/src/settings.rs
+msgid "动态图片"
+msgstr "Анімовані зображення"
+
+#: ariadne/src/settings.rs
+msgid "按文件设定的次数"
+msgstr "Стільки разів, скільки вказано у файлі"
+
+#: ariadne/src/settings.rs
+msgid "始终循环"
+msgstr "Повторювати безперервно"
+
+#: ariadne/src/settings.rs
+msgid "不自动播放"
+msgstr "Не відтворювати автоматично"
+
+#: ariadne/src/settings.rs
+msgid "显示胶片条"
+msgstr "Показувати стрічку ескізів"
+
+#: ariadne/src/settings.rs
+msgid "滚轮和上下方向键"
+msgstr "Коліщатко миші та клавіші зі стрілками вгору та вниз"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 滚动始终为缩放"
+msgstr "Прокручування з натиснутою клавішею Ctrl завжди змінює масштаб"
+
+#: ariadne/src/settings.rs
+msgid "缩放"
+msgstr "Змінення масштабу"
+
+#: ariadne/src/settings.rs
+msgid "切换图片"
+msgstr "Перемикання зображень"
+
+#: ariadne/src/settings.rs
+msgid "缩放步长"
+msgstr "Крок змінення масштабу"
+
+#: ariadne/src/settings.rs
+msgid "透明区域的背景"
+msgstr "Фон прозорих областей"
+
+#: ariadne/src/settings.rs
+msgid "浅灰"
+msgstr "Світло-сірий"
+
+#: ariadne/src/settings.rs
+msgid "深灰"
+msgstr "Темно-сірий"
+
+#: ariadne/src/settings.rs
+msgid "棋盘格"
+msgstr "Шаховий візерунок"
+
+#: ariadne/src/settings.rs
+msgid "放大时保留像素边缘"
+msgstr "Зберігати чіткі краї пікселів під час збільшення"
+
+#: ariadne/src/settings.rs
+msgid "关闭后使用平滑插值"
+msgstr "Якщо вимкнено, застосовується згладжування"
+
+#: ariadne/src/settings.rs
+msgid "每张停留时间"
+msgstr "Час показу кожного зображення"
+
+#: ariadne/src/settings.rs
+msgid "8 秒"
+msgstr "8 секунд"
+
+#: ariadne/src/settings.rs
+msgid "放映顺序"
+msgstr "Порядок показу слайдів"
+
+#: ariadne/src/settings.rs
+msgid "放映到最后一张后"
+msgstr "Після останнього зображення"
+
+#: ariadne/src/settings.rs
+msgid "重新开始"
+msgstr "Почати спочатку"
+
+#: ariadne/src/settings.rs
+msgid "结束放映"
+msgstr "Завершити показ слайдів"
+
+#: ariadne/src/settings.rs
+msgid "打开后自动旋转"
+msgstr "Автоматично обертати після відкриття"
+
+#: ariadne/src/settings.rs
+msgid "翻页方式"
+msgstr "Відображення сторінок"
+
+#: ariadne/src/settings.rs
+msgid "页面缩放"
+msgstr "Масштаб сторінки"
+
+#: ariadne/src/settings.rs
+msgid "页面颜色"
+msgstr "Колір сторінки"
+
+#: ariadne/src/settings.rs
+msgid "修订"
+msgstr "Виправлення"
+
+#: ariadne/src/settings.rs
+msgid "显示最终版本"
+msgstr "Показувати остаточну версію"
+
+#: ariadne/src/settings.rs
+msgid "显示修订标记"
+msgstr "Показувати виправлення"
+
+#: ariadne/src/settings.rs
+msgid "遵守 PDF 的复制限制"
+msgstr "Дотримуватися обмежень на копіювання з PDF"
+
+#: ariadne/src/settings.rs
+msgid "启用后，无法从禁止复制的 PDF 中复制文字"
+msgstr "Якщо ввімкнено, текст із PDF, які забороняють копіювання, не копіюється"
+
+#: ariadne/src/settings.rs
+msgid "电子书和小说"
+msgstr "Електронні книги та романи"
+
+#: ariadne/src/settings.rs
+msgid "选择其他字体后，将应用于所有书籍"
+msgstr "Інший вибраний шрифт застосовується до всіх книг"
+
+#: ariadne/src/settings.rs
+msgid "行距"
+msgstr "Міжрядкові інтервали"
+
+#: ariadne/src/settings.rs
+msgid "紧凑"
+msgstr "Компактні"
+
+#: ariadne/src/settings.rs
+msgid "标准"
+msgstr "Стандартні"
+
+#: ariadne/src/settings.rs
+msgid "宽"
+msgstr "Широкі"
+
+#: ariadne/src/settings.rs
+msgid "特宽"
+msgstr "Дуже широкі"
+
+#: ariadne/src/settings.rs
+msgid "页边距"
+msgstr "Поля"
+
+#: ariadne/src/settings.rs
+msgid "窄"
+msgstr "Вузькі"
+
+#: ariadne/src/settings.rs
+msgid "代码和日志"
+msgstr "Код і журнали"
+
+#: ariadne/src/settings.rs
+msgid "语法高亮"
+msgstr "Підсвічування синтаксису"
+
+#: ariadne/src/settings.rs
+msgid "显示行号"
+msgstr "Показувати номери рядків"
+
+#: ariadne/src/settings.rs
+msgid "自动换行"
+msgstr "Переносити рядки"
+
+#: ariadne/src/settings.rs
+msgid "关闭后可横向滚动查看"
+msgstr "Якщо вимкнено, довгі рядки прокручуються горизонтально"
+
+#: ariadne/src/settings.rs
+msgid "制表符宽度"
+msgstr "Ширина табуляції"
+
+#: ariadne/src/settings.rs
+msgid "背景颜色"
+msgstr "Колір фону"
+
+#: ariadne/src/settings.rs
+msgid "所有文档"
+msgstr "Усі документи"
+
+#: ariadne/src/settings.rs
+msgid "平滑滚动"
+msgstr "Плавне прокручування"
+
+#: ariadne/src/settings.rs
+msgid "关闭后按固定步长滚动"
+msgstr "Якщо вимкнено, прокручування виконується з фіксованим кроком"
+
+#: ariadne/src/settings.rs
+msgid "打开网址链接"
+msgstr "Відкриття веб-посилань"
+
+#: ariadne/src/settings.rs
+msgid "选择“按住 Ctrl 单击”可避免误操作"
+msgstr "Варіант «Клацання з натиснутою клавішею Ctrl» допомагає уникнути випадкових натискань"
+
+#: ariadne/src/settings.rs
+msgid "单击"
+msgstr "Клацання"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 单击"
+msgstr "Клацання з натиснутою клавішею Ctrl"
+
+#: ariadne/src/settings.rs
+msgid "快捷键"
+msgstr "Сполучення клавіш"
+
+#: ariadne/src/settings.rs
+msgid "关于"
+msgstr "Про програму"
+
+#: ariadne/src/settings.rs
+msgid "项目主页"
+msgstr "Сторінка проєкту"
+
+#: ariadne/src/settings.rs
+msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
+msgstr "Вихідний код, документація та повідомлення про проблеми. Розповсюджується на умовах ліцензії GPL-3.0"
+
+#: ariadne/src/settings.rs
+msgid "打开"
+msgstr "Відкрити"
+
+#: ariadne/src/settings.rs
+msgid "数据文件夹"
+msgstr "Папка даних"
+
+#: ariadne/src/settings.rs
+msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
+msgstr "У ній зберігаються налаштування та історія. Ariadne не змінює файли, які відкриває"
+
+#: ariadne/src/settings.rs
+msgid "打开文件夹"
+msgstr "Відкрити папку"
+
+#: ariadne/src/settings.rs
+msgid "恢复默认设置"
+msgstr "Відновити налаштування за замовчуванням"
+
+#: ariadne/src/settings.rs
+msgid "重置所有设置并移除文件关联。历史记录不受影响"
+msgstr "Скидає всі налаштування та видаляє зіставлення файлів. Не впливає на історію"
+
+#: ariadne/src/settings.rs
+msgid "恢复"
+msgstr "Відновити"
+
+#: ariadne/src/sound.rs
+msgid "未找到音频输出设备"
+msgstr "Пристрій виведення звуку не знайдено"
+
+#: ariadne/src/sound.rs
+msgid "不支持音频设备的格式 {format}"
+msgstr "Формат звукового пристрою {format} не підтримується"
+
+#: ariadne/src/sound.rs
+msgid "音频设备没有响应"
+msgstr "Звуковий пристрій не відповідає"
+
+#: ariadne/src/subs.rs
+msgid "同名字幕文件"
+msgstr "Зовнішній файл субтитрів"
+
+#: ariadne/src/subs.rs
+msgid "{kind} 文件"
+msgstr "Файл {kind}"
+
+#: ariadne/src/subs.rs
+msgid "英语"
+msgstr "Англійська"
+
+#: ariadne/src/subs.rs
+msgid "日语"
+msgstr "Японська"
+
+#: ariadne/src/subs.rs
+msgid "韩语"
+msgstr "Корейська"
+
+#: ariadne/src/subs.rs
+msgid "法语"
+msgstr "Французька"
+
+#: ariadne/src/subs.rs
+msgid "德语"
+msgstr "Німецька"
+
+#: ariadne/src/subs.rs
+msgid "西班牙语"
+msgstr "Іспанська"
+
+#: ariadne/src/subs.rs
+msgid "葡萄牙语"
+msgstr "Португальська"
+
+#: ariadne/src/subs.rs
+msgid "意大利语"
+msgstr "Італійська"
+
+#: ariadne/src/subs.rs
+msgid "俄语"
+msgstr "Російська"
+
+#: ariadne/src/subs.rs
+msgid "泰语"
+msgstr "Тайська"
+
+#: ariadne/src/subs.rs
+msgid "越南语"
+msgstr "В'єтнамська"
+
+#: ariadne/src/subs.rs
+msgid "印尼语"
+msgstr "Індонезійська"
+
+#: ariadne/src/subs.rs
+msgid "马来语"
+msgstr "Малайська"
+
+#: ariadne/src/subs.rs
+msgid "阿拉伯语"
+msgstr "Арабська"
+
+#: ariadne/src/subs.rs
+msgid "土耳其语"
+msgstr "Турецька"
+
+#: ariadne/src/subs.rs
+msgid "荷兰语"
+msgstr "Нідерландська"
+
+#: ariadne/src/subs.rs
+msgid "波兰语"
+msgstr "Польська"
+
+#: ariadne/src/subs.rs
+msgid "瑞典语"
+msgstr "Шведська"
+
+#: ariadne/src/subs.rs
+msgid "丹麦语"
+msgstr "Данська"
+
+#: ariadne/src/subs.rs
+msgid "挪威语"
+msgstr "Норвезька"
+
+#: ariadne/src/subs.rs
+msgid "芬兰语"
+msgstr "Фінська"
+
+#: ariadne/src/subs.rs
+msgid "捷克语"
+msgstr "Чеська"
+
+#: ariadne/src/subs.rs
+msgid "希腊语"
+msgstr "Грецька"
+
+#: ariadne/src/subs.rs
+msgid "希伯来语"
+msgstr "Іврит"
+
+#: ariadne/src/subs.rs
+msgid "印地语"
+msgstr "Гінді"
+
+#: ariadne/src/subs.rs
+msgid "匈牙利语"
+msgstr "Угорська"
+
+#: ariadne/src/subs.rs
+msgid "罗马尼亚语"
+msgstr "Румунська"
+
+#: ariadne/src/subs.rs
+msgid "乌克兰语"
+msgstr "Українська"
+
+#: ariadne/src/subs.rs
+msgid "孟加拉语"
+msgstr "Бенгальська"
+
+#: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "Субтитри {n}"
+
+#: ariadne/src/subs.rs
+msgid "仅外语部分"
+msgstr "лише іншомовні репліки"
+
+#: ariadne/src/subs.rs
+msgid "内嵌"
+msgstr "Вбудовані"
+
+#: ariadne/src/subs.rs
+msgid "未找到此字幕"
+msgstr "Ці субтитри не знайдено"
+
+#: ariadne/src/subs.rs
+msgid "不支持此字幕格式：{what}"
+msgstr "Цей формат субтитрів не підтримується: {what}"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
+msgstr "Не вдається прочитати субтитри: файл пошкоджено, або його вміст не відповідає розширенню"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：{why}"
+msgstr "Не вдається прочитати субтитри: {why}"
+
+#: ariadne/src/subs.rs
+msgid "字幕预览示例"
+msgstr "Приклад тексту субтитрів"
+
+#: ariadne/src/voices.rs
+msgid "音轨 {n}"
+msgstr "Звукова доріжка {n}"
+
+#: ariadne/src/voices.rs
+msgid "口述影像"
+msgstr "аудіодискрипція"
+
+#: ariadne/src/voices.rs
+msgid "粤语"
+msgstr "Кантонська"
+
+#: ariadne/src/voices.rs
+msgid "普通话"
+msgstr "Путунхуа"
+
+#: ariadne/ui/app.slint
+msgid "进度"
+msgstr "Позиція відтворення"
+
+#: ariadne/ui/app.slint
+msgid "暂停"
+msgstr "Призупинити"
+
+#: ariadne/ui/app.slint
+msgid "播放"
+msgstr "Відтворити"
+
+#: ariadne/ui/app.slint
+msgid "退出全屏"
+msgstr "Вийти з повноекранного режиму"
+
+#: ariadne/ui/app.slint
+msgid "上一张"
+msgstr "Назад"
+
+#: ariadne/ui/app.slint
+msgid "下一张"
+msgstr "Вперед"
+
+#: ariadne/ui/app.slint
+msgid "放映结束，单击鼠标退出"
+msgstr "Показ слайдів завершено. Клацніть, щоб вийти"
+
+#: ariadne/ui/app.slint
+msgid "示例文本"
+msgstr "Приклад тексту"
+
+#: ariadne/ui/app.slint
+msgid "输入文字以预览此字体"
+msgstr "Введіть текст для попереднього перегляду шрифту"
+
+#: ariadne/ui/app.slint
+msgid "暂停自动放映"
+msgstr "Призупинити показ слайдів"
+
+#: ariadne/ui/app.slint
+msgid "继续自动放映"
+msgstr "Продовжити показ слайдів"
+
+#: ariadne/ui/app.slint
+msgid "逐层播放"
+msgstr "Відтворити за зрізами"
+
+#: ariadne/ui/app.slint
+msgid "继续播放"
+msgstr "Продовжити відтворення"
+
+#: ariadne/ui/app.slint
+msgid "放映此文件夹中的图片"
+msgstr "Показ слайдів із зображень у цій папці"
+
+#: ariadne/ui/app.slint
+msgid "胶片条"
+msgstr "Стрічка ескізів"
+
+#: ariadne/ui/app.slint
+msgid "图层和尺寸"
+msgstr "Шари та розміри"
+
+#: ariadne/ui/app.slint
+msgid "窗宽和窗位"
+msgstr "Ширина та рівень вікна"
+
+#: ariadne/ui/app.slint
+msgid "自动旋转"
+msgstr "Автоматичне обертання"
+
+#: ariadne/ui/app.slint
+msgid "视角和显示方式"
+msgstr "Ракурс і стиль відображення"
+
+#: ariadne/ui/app.slint
+msgid "声部"
+msgstr "Партії"
+
+#: ariadne/ui/app.slint
+msgid "字号、页面颜色和版式"
+msgstr "Розмір шрифту, колір і макет сторінки"
+
+#: ariadne/ui/app.slint
+msgid "字号和背景颜色"
+msgstr "Розмір шрифту та колір фону"
+
+#: ariadne/ui/app.slint
+msgid "翻页方式和页面颜色"
+msgstr "Відображення та колір сторінок"
+
+#: ariadne/ui/app.slint
+msgid "适合宽度 / 适合整页"
+msgstr "За шириною / уся сторінка"
+
+#: ariadne/ui/app.slint
+msgid "恢复默认大小"
+msgstr "Відновити розмір за замовчуванням"
+
+#: ariadne/ui/app.slint
+msgid "适应窗口 / 原始大小"
+msgstr "За розміром вікна / фактичний розмір"
+
+#: ariadne/ui/app.slint
+msgid "从当前页开始放映"
+msgstr "Почати показ слайдів із поточної сторінки"
+
+#: ariadne/ui/app.slint
+msgid "使用“{name}”编辑"
+msgstr "Редагувати в програмі «{name}»"
+
+#: ariadne/ui/app.slint
+msgid "关闭设置"
+msgstr "Закрити налаштування"
+
+#: ariadne/ui/app.slint
+msgid "最小化"
+msgstr "Згорнути"
+
+#: ariadne/ui/app.slint
+msgctxt "窗口"
+msgid "还原"
+msgstr "Відновити"
+
+#: ariadne/ui/app.slint
+msgid "最大化"
+msgstr "Розгорнути"
+
+#: ariadne/ui/app.slint
+msgid "关闭"
+msgstr "Закрити"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置起点"
+msgstr "Повтор A-B: задати початок"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置终点"
+msgstr "Повтор A-B: задати кінець"
+
+#: ariadne/ui/app.slint
+msgid "取消 A-B 循环"
+msgstr "Вимкнути повтор A-B"
+
+#: ariadne/ui/app.slint
+msgid "关闭字幕"
+msgstr "Вимкнути субтитри"
+
+#: ariadne/ui/app.slint
+msgid "同步"
+msgstr "Синхронізація"
+
+#: ariadne/ui/app.slint
+msgid "提前 0.1 秒"
+msgstr "Раніше на 0,1 с"
+
+#: ariadne/ui/app.slint
+msgid "延后 0.1 秒"
+msgstr "Пізніше на 0,1 с"
+
+#: ariadne/ui/app.slint
+msgid "减小"
+msgstr "Зменшити"
+
+#: ariadne/ui/app.slint
+msgid "增大"
+msgstr "Збільшити"
+
+#: ariadne/ui/app.slint
+msgid "选择字幕文件…"
+msgstr "Вибрати файл субтитрів…"
+
+#: ariadne/ui/app.slint
+msgid "打开链接"
+msgstr "Відкрити посилання"
+
+#: ariadne/ui/app.slint
+msgid "复制链接地址"
+msgstr "Копіювати адресу посилання"
+
+#: ariadne/ui/app.slint
+msgid "复制"
+msgstr "Копіювати"
+
+#: ariadne/ui/app.slint
+msgid "全选"
+msgstr "Виділити все"
+
+#: ariadne/ui/app.slint
+msgid "查找…"
+msgstr "Знайти…"
+
+#: ariadne/ui/app.slint
+msgid "使用编辑软件打开…"
+msgstr "Відкрити в редакторі…"
+
+#: ariadne/ui/app.slint
+msgid "编辑此文件时使用"
+msgstr "Програма для редагування цього файлу"
+
+#: ariadne/ui/app.slint
+msgid "编辑 {kind} 文件时使用"
+msgstr "Програма для редагування файлів {kind}"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于此文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "Не знайдено програму для редагування цього файлу. Виберіть програму. Надалі вона використовуватиметься для файлів цього типу"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于 {kind} 文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "Не знайдено програму для редагування файлів {kind}. Виберіть програму. Надалі вона використовуватиметься для файлів цього типу"
+
+#: ariadne/ui/app.slint
+msgid "可打开"
+msgstr "Може відкрити"
+
+#: ariadne/ui/app.slint
+msgid "恢复自动选择"
+msgstr "Повернутися до автоматичного вибору"
+
+#: ariadne/ui/app.slint
+msgid "减小字号"
+msgstr "Зменшити розмір шрифту"
+
+#: ariadne/ui/app.slint
+msgid "字号 {n}"
+msgstr "Розмір шрифту {n}"
+
+#: ariadne/ui/app.slint
+msgid "增大字号"
+msgstr "Збільшити розмір шрифту"
+
+#: ariadne/ui/app.slint
+msgid "连续"
+msgstr "Безперервно"
+
+#: ariadne/ui/desks.slint
+msgid "显示方式"
+msgstr "Стиль відображення"
+
+#: ariadne/ui/desks.slint
+msgid "窗位（亮度中心）"
+msgstr "Рівень вікна (яскравість)"
+
+#: ariadne/ui/desks.slint
+msgid "窗位"
+msgstr "Рівень вікна"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽（亮度范围）"
+msgstr "Ширина вікна (діапазон яскравості)"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽"
+msgstr "Ширина вікна"
+
+#: ariadne/ui/desks.slint
+msgid "此幻灯片没有备注"
+msgstr "Цей слайд не має нотаток"
+
+#: ariadne/ui/desks.slint
+msgid "当前层"
+msgstr "Поточний зріз"
+
+#: ariadne/ui/desks.slint
+msgid "倍速"
+msgstr "Швидкість відтворення"
+
+#: ariadne/ui/desks.slint
+msgid "取消静音"
+msgstr "Увімкнути звук"
+
+#: ariadne/ui/pages.slint
+msgid "上一首"
+msgstr "Попередня композиція"
+
+#: ariadne/ui/pages.slint
+msgid "下一首"
+msgstr "Наступна композиція"
+
+#: ariadne/ui/pages.slint
+msgid "曲目"
+msgstr "Композиції"
+
+#: ariadne/ui/pages.slint
+msgid "此文件受密码保护"
+msgstr "Цей файл захищено паролем"
+
+#: ariadne/ui/pages.slint
+msgid "密码仅在本次运行期间保留，不会写入磁盘"
+msgstr "Пароль зберігається лише під час роботи Ariadne й не записується на диск"
+
+#: ariadne/ui/pages.slint
+msgid "密码"
+msgstr "Пароль"
+
+#: ariadne/ui/pages.slint
+msgid "隐藏密码"
+msgstr "Приховати пароль"
+
+#: ariadne/ui/pages.slint
+msgid "显示密码"
+msgstr "Показати пароль"
+
+#: ariadne/ui/pages.slint
+msgid "密码错误，请重试"
+msgstr "Неправильний пароль. Повторіть спробу"
+
+#: ariadne/ui/pages.slint
+msgid "将文件拖放到此处"
+msgstr "Перетягніть файли сюди"
+
+#: ariadne/ui/pages.slint
+msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
+msgstr "Підтримуються зображення, відео, музика, документи, таблиці, слайди, електронні книги, тривимірні моделі та креслення"
+
+#: ariadne/ui/pages.slint
+msgid "打开文件…"
+msgstr "Відкрити файл…"
+
+#: ariadne/ui/pages.slint
+msgid "继续"
+msgstr "Продовжити"
+
+#: ariadne/ui/pages.slint
+msgid "前进和后退"
+msgstr "Вперед і назад"
+
+#: ariadne/ui/pages.slint
+msgid "切换文件"
+msgstr "Перемикання файлів"
+
+#: ariadne/ui/parts.slint
+msgid "内容不完整：{why}"
+msgstr "Неповний вміст: {why}"
+
+#: ariadne/ui/parts.slint
+msgid "滚动"
+msgstr "Прокручування"
+
+#: ariadne/ui/parts.slint
+msgid "还原"
+msgstr "Скинути"
+
+#: ariadne/ui/reader.slint
+msgid "查找内容"
+msgstr "Знайти текст"
+
+#: ariadne/ui/reader.slint
+msgid "最终版本"
+msgstr "Остаточна версія"
+
+#: ariadne/ui/reader.slint
+msgid "显示修订"
+msgstr "Показати виправлення"
+
+#: ariadne/ui/reader.slint
+msgid "页码"
+msgstr "Номер сторінки"
+
+#: ariadne/ui/settings.slint
+msgid "颜色 {n}"
+msgstr "Колір {n}"
+
+#: ariadne/ui/settings.slint
+msgid "恢复默认快捷键"
+msgstr "Відновити сполучення клавіш за замовчуванням"
+
+#: ariadne/ui/settings.slint
+msgid "“{name}”的快捷键"
+msgstr "Сполучення клавіш для дії «{name}»"
+
+#: ariadne/ui/settings.slint
+msgid "请按下新的快捷键，Esc 取消"
+msgstr "Натисніть нове сполучення клавіш або Esc, щоб скасувати"
+
+#: ariadne/ui/settings.slint
+msgid "搜索设置"
+msgstr "Пошук налаштувань"
+
+#: ariadne/ui/settings.slint
+msgid "未找到匹配的设置"
+msgstr "Відповідних налаштувань не знайдено"
+
+#: ariadne/ui/table.slint
+msgid "单元格内容"
+msgstr "Вміст клітинки"

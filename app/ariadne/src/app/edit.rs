@@ -128,11 +128,7 @@ impl App {
         }
         let at = now.as_ref().and_then(|p| all.iter().position(|o| o == p));
         e.set_name(now.map(|p| p.name).unwrap_or_default().into());
-        e.set_kind(match ext.as_str() {
-            "" => "此文件".into(),
-            // 前后都接着汉字，隔开一格。
-            x => format!(" {} 文件", x.to_uppercase()).into(),
-        });
+        e.set_kind(ext.to_uppercase().into());
         if self.editing.listed != all {
             let names = all.iter().map(|p| p.name.as_str().into());
             e.set_names(ModelRc::new(VecModel::from_iter(names)));
@@ -149,10 +145,10 @@ impl App {
     /// 按了“编辑”：知道用什么就直接打开，不知道就让用户挑。
     pub(super) fn edit(&mut self) {
         let Some(path) = self.path().cloned() else {
-            return self.toast("请先打开文件");
+            return self.toast(t!("请先打开文件"));
         };
         if !path.is_file() {
-            return self.toast("文件不存在或已被移动");
+            return self.toast(t!("文件不存在或已被移动"));
         }
         match self.editor() {
             Some(p) => self.hand_over(p),
@@ -208,13 +204,13 @@ impl App {
 
     pub(super) fn ask_program(&self, then: impl Fn(&mut App, Program) + 'static) {
         let d = rfd::AsyncFileDialog::new()
-            .set_title("选择编辑软件")
-            .add_filter("程序", &["exe"]);
+            .set_title(t!("选择编辑软件"))
+            .add_filter(t!("程序"), &["exe"]);
         self.ask(d, move |a, p| {
             let path = p.to_string_lossy().into_owned();
             let name = editors::called(&path);
             if name.eq_ignore_ascii_case("ariadne") {
-                return a.toast("Ariadne 不提供编辑功能，请选择其他程序");
+                return a.toast(t!("Ariadne 不提供编辑功能，请选择其他程序"));
             }
             then(a, Program { name, path });
         });
@@ -249,7 +245,7 @@ impl App {
             }
         }
         let name = p.name.clone();
-        self.toast(&format!("正在使用“{name}”打开…"));
+        self.toast(&tf!("正在使用“{name}”打开…", name));
         self.hide_toast(Duration::from_secs(2));
         if self.silent {
             println!("编辑：{} ← {}", p.path, path.display());
@@ -263,10 +259,12 @@ impl App {
     pub(super) fn handed(&mut self, name: &str, big: bool, r: Result<(), String>) {
         match r {
             Ok(()) if big => {
-                self.toast("文件较大，Ariadne 仍在读取。若需覆盖保存，请先在此处切换到其他文件");
+                self.toast(t!(
+                    "文件较大，Ariadne 仍在读取。若需覆盖保存，请先在此处切换到其他文件"
+                ));
             }
             Ok(()) => return,
-            Err(why) => self.toast(&format!("无法启动“{name}”：{why}")),
+            Err(why) => self.toast(&tf!("无法启动“{name}”：{why}", name, why)),
         }
         self.hide_toast(Duration::from_secs(6));
     }
@@ -317,7 +315,7 @@ impl App {
     }
 
     /// 同一个文件重新读一遍，还停在原来看的地方。
-    fn reload(&mut self, news: bool) {
+    pub(super) fn reload(&mut self, news: bool) {
         let visit = self.visit;
         if self.loading {
             // 正在打开、正在翻页，等它完了再说。
@@ -360,7 +358,7 @@ impl App {
         self.editing.failed += 1;
         let n = self.editing.failed;
         if n == PATIENT {
-            self.toast(&format!("文件已更改，但{why}"));
+            self.toast(&tf!("文件已更改。{why}", why));
             self.hide_toast(Duration::from_secs(5));
         }
         let visit = self.visit;
@@ -395,7 +393,7 @@ impl App {
                 f.stale(own);
                 f.layout(&ui);
             }
-            self.toast("已显示更改后的内容");
+            self.toast(t!("已显示更改后的内容"));
         }
     }
 

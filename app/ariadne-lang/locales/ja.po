@@ -1,0 +1,5688 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Ariadne\n"
+"Language: ja\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "列举"
+msgid "、"
+msgstr "、"
+
+#: ariadne-lang/src/lib.rs
+msgid "{list} 等"
+msgstr "{list}など"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "，"
+msgstr "、"
+
+#: ariadne-lang/src/lib.rs
+msgctxt "分句"
+msgid "；"
+msgstr "。"
+
+#: ariadne-lang/src/lib.rs
+msgid "{label}：{value}"
+msgstr "{label}：{value}"
+
+#: ariadne-lang/src/lib.rs
+msgid "{name}（{note}）"
+msgstr "{name}（{note}）"
+
+#: ariadne-read/src/dwg/mod.rs
+msgid "不支持此版本的 DWG"
+msgstr "このバージョンの DWG には対応していません"
+
+#: ariadne-read/src/facts.rs
+msgid "地名来自"
+msgstr "地名の出典"
+
+#: ariadne-read/src/facts.rs
+msgid "文件"
+msgstr "ファイル"
+
+#: ariadne-read/src/facts.rs
+msgid "名称"
+msgstr "名前"
+
+#: ariadne-read/src/facts.rs
+msgid "文件夹"
+msgstr "フォルダー"
+
+#: ariadne-read/src/facts.rs
+msgid "文档"
+msgstr "ドキュメント"
+
+#: ariadne-read/src/facts.rs
+msgid "标题"
+msgstr "タイトル"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "主题"
+msgstr "件名"
+
+#: ariadne-read/src/facts.rs
+msgid "作者"
+msgstr "作成者"
+
+#: ariadne-read/src/facts.rs
+msgctxt "文档"
+msgid "单位"
+msgstr "会社"
+
+#: ariadne-read/src/facts.rs
+msgid "关键词"
+msgstr "キーワード"
+
+#: ariadne-read/src/facts.rs
+msgid "类别"
+msgstr "分類"
+
+#: ariadne-read/src/facts.rs
+msgid "说明"
+msgstr "説明"
+
+#: ariadne-read/src/facts.rs
+msgid "创建时间"
+msgstr "作成日時"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存时间"
+msgstr "前回保存日時"
+
+#: ariadne-read/src/facts.rs
+msgid "最后保存者"
+msgstr "前回保存者"
+
+#: ariadne-read/src/facts.rs
+msgid "修订次数"
+msgstr "改訂回数"
+
+#: ariadne-read/src/facts.rs
+msgid "编辑时长"
+msgstr "編集時間"
+
+#: ariadne-read/src/facts.rs
+msgid "页数"
+msgstr "ページ数"
+
+#: ariadne-read/src/facts.rs
+msgid "字数"
+msgstr "単語数"
+
+#: ariadne-read/src/facts.rs
+msgid "字符数"
+msgstr "文字数"
+
+#: ariadne-read/src/facts.rs
+msgid "段落"
+msgstr "段落数"
+
+#: ariadne-read/src/facts.rs
+msgid "幻灯片"
+msgstr "スライド数"
+
+#: ariadne-read/src/facts.rs
+msgid "隐藏的幻灯片"
+msgstr "非表示のスライド"
+
+#: ariadne-read/src/facts.rs
+msgid "创建工具"
+msgstr "作成ツール"
+
+#: ariadne-read/src/facts.rs
+msgid "模板"
+msgstr "テンプレート"
+
+#: ariadne-read/src/facts.rs
+msgid "书"
+msgstr "書籍"
+
+#: ariadne-read/src/facts.rs
+msgid "书名"
+msgstr "書名"
+
+#: ariadne-read/src/facts.rs
+msgid "出版社"
+msgstr "出版社"
+
+#: ariadne-read/src/facts.rs
+msgid "日期"
+msgstr "日付"
+
+#: ariadne-read/src/facts.rs
+msgid "语言"
+msgstr "言語"
+
+#: ariadne-read/src/facts.rs
+msgid "编号"
+msgstr "識別子"
+
+#: ariadne-read/src/facts.rs
+msgid "版权"
+msgstr "著作権"
+
+#: ariadne-read/src/facts.rs
+msgid "EPUB 版本"
+msgstr "EPUB バージョン"
+
+#: ariadne-read/src/facts.rs
+msgid "目录"
+msgstr "目次"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 条"
+msgstr "{n} 項目"
+
+#: ariadne-read/src/facts.rs
+msgid "翻页方向"
+msgstr "ページ送りの方向"
+
+#: ariadne-read/src/facts.rs
+msgid "从右往左"
+msgstr "右から左"
+
+#: ariadne-read/src/facts.rs
+msgid "字体"
+msgstr "フォント"
+
+#: ariadne-read/src/facts.rs
+msgid "字族"
+msgstr "ファミリ"
+
+#: ariadne-read/src/facts.rs
+msgid "样式"
+msgstr "スタイル"
+
+#: ariadne-read/src/facts.rs
+msgid "全名"
+msgstr "フル ネーム"
+
+#: ariadne-read/src/facts.rs
+msgid "PostScript 名"
+msgstr "PostScript 名"
+
+#: ariadne-read/src/facts.rs
+msgid "版本"
+msgstr "バージョン"
+
+#: ariadne-read/src/facts.rs
+msgid "字形"
+msgstr "グリフ"
+
+#: ariadne-read/src/facts.rs
+msgid "粗细"
+msgstr "太さ"
+
+#: ariadne-read/src/facts.rs
+msgid "等宽"
+msgstr "等幅"
+
+#: ariadne-read/src/facts.rs
+msgid "是"
+msgstr "はい"
+
+#: ariadne-read/src/facts.rs
+msgid "可变"
+msgstr "バリアブル"
+
+#: ariadne-read/src/facts.rs
+msgid "文件包含"
+msgstr "ファイルの内容"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个字体"
+msgstr "{n} 個のフォント"
+
+#: ariadne-read/src/facts.rs
+msgid "设计"
+msgstr "デザイナー"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商"
+msgstr "製造元"
+
+#: ariadne-read/src/facts.rs
+msgid "许可"
+msgstr "ライセンス"
+
+#: ariadne-read/src/facts.rs
+msgid "许可网址"
+msgstr "ライセンスの URL"
+
+#: ariadne-read/src/facts.rs
+msgid "厂商网址"
+msgstr "製造元の URL"
+
+#: ariadne-read/src/facts.rs
+msgid "音频"
+msgstr "オーディオ"
+
+#: ariadne-read/src/facts.rs
+msgid "视频"
+msgstr "動画"
+
+#: ariadne-read/src/facts.rs
+msgid "画面"
+msgstr "映像"
+
+#: ariadne-read/src/facts.rs
+msgid "{size}，显示为 {shown}"
+msgstr "{size}（{shown} で表示）"
+
+#: ariadne-read/src/facts.rs
+msgid "编码"
+msgstr "コーデック"
+
+#: ariadne-read/src/facts.rs
+msgid "规格"
+msgstr "プロファイル"
+
+#: ariadne-read/src/facts.rs
+msgid "帧率"
+msgstr "フレーム レート"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 帧/秒"
+msgstr "{n} fps"
+
+#: ariadne-read/src/facts.rs
+msgid "扫描方式"
+msgstr "走査方式"
+
+#: ariadne-read/src/facts.rs
+msgid "隔行（播放时已反交错）"
+msgstr "インターレース（再生時に解除）"
+
+#: ariadne-read/src/facts.rs
+msgid "时长"
+msgstr "再生時間"
+
+#: ariadne-read/src/facts.rs
+msgid "平均码率"
+msgstr "平均ビットレート"
+
+#: ariadne-read/src/facts.rs
+msgid "码率"
+msgstr "ビットレート"
+
+#: ariadne-read/src/facts.rs
+msgid "位深"
+msgstr "ビット深度"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 位"
+msgstr "{n} ビット"
+
+#: ariadne-read/src/facts.rs
+msgid "封面"
+msgstr "カバー"
+
+#: ariadne-read/src/facts.rs
+msgid "拍摄时间"
+msgstr "撮影日時"
+
+#: ariadne-read/src/facts.rs
+msgid "设备"
+msgstr "撮影機器"
+
+#: ariadne-read/src/facts.rs
+msgid "标签"
+msgstr "タグ"
+
+#: ariadne-read/src/facts.rs
+msgid "歌名"
+msgstr "曲名"
+
+#: ariadne-read/src/facts.rs
+msgid "歌手"
+msgstr "アーティスト"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑"
+msgstr "アルバム"
+
+#: ariadne-read/src/facts.rs
+msgid "专辑歌手"
+msgstr "アルバム アーティスト"
+
+#: ariadne-read/src/facts.rs
+msgid "作曲"
+msgstr "作曲者"
+
+#: ariadne-read/src/facts.rs
+msgid "风格"
+msgstr "ジャンル"
+
+#: ariadne-read/src/facts.rs
+msgid "曲目编号"
+msgstr "トラック番号"
+
+#: ariadne-read/src/facts.rs
+msgid "光盘编号"
+msgstr "ディスク番号"
+
+#: ariadne-read/src/facts.rs
+msgid "备注"
+msgstr "コメント"
+
+#: ariadne-read/src/facts.rs
+msgid "编码器"
+msgstr "エンコーダー"
+
+#: ariadne-read/src/facts.rs
+msgid "模型"
+msgstr "モデル"
+
+#: ariadne-read/src/facts.rs
+msgid "三角形"
+msgstr "三角形"
+
+#: ariadne-read/src/facts.rs
+msgid "顶点"
+msgstr "頂点"
+
+#: ariadne-read/src/facts.rs
+msgid "零件"
+msgstr "部品"
+
+#: ariadne-read/src/facts.rs
+msgid "材质"
+msgstr "マテリアル"
+
+#: ariadne-read/src/facts.rs
+msgid "贴图"
+msgstr "テクスチャ"
+
+#: ariadne-read/src/facts.rs
+msgid "大小"
+msgstr "サイズ"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "点"
+
+#: ariadne-read/src/facts.rs
+msgid "压缩"
+msgstr "圧縮"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标系"
+msgstr "座標系"
+
+#: ariadne-read/src/facts.rs
+msgid "范围"
+msgstr "範囲"
+
+#: ariadne-read/src/facts.rs
+msgid "高斯点"
+msgstr "ガウシアン"
+
+#: ariadne-read/src/facts.rs
+msgid "球谐阶数"
+msgstr "球面調和関数の次数"
+
+#: ariadne-read/src/facts.rs
+msgid "分类"
+msgstr "分類"
+
+#: ariadne-read/src/facts.rs
+msgid "化学式"
+msgstr "化学式"
+
+#: ariadne-read/src/facts.rs
+msgid "实验方法"
+msgstr "実験手法"
+
+#: ariadne-read/src/facts.rs
+msgid "分辨率"
+msgstr "分解能"
+
+#: ariadne-read/src/facts.rs
+msgid "空间群"
+msgstr "空間群"
+
+#: ariadne-read/src/facts.rs
+msgid "原子"
+msgstr "原子"
+
+#: ariadne-read/src/facts.rs
+msgid "残基"
+msgstr "残基"
+
+#: ariadne-read/src/facts.rs
+msgid "链"
+msgstr "鎖"
+
+#: ariadne-read/src/facts.rs
+msgid "组成"
+msgstr "組成"
+
+#: ariadne-read/src/facts.rs
+msgid "文献"
+msgstr "文献"
+
+#: ariadne-read/src/facts.rs
+msgid "纤维"
+msgstr "ストリームライン"
+
+#: ariadne-read/src/facts.rs
+msgid "图纸"
+msgstr "図面"
+
+#: ariadne-read/src/facts.rs
+msgid "张数"
+msgstr "シート数"
+
+#: ariadne-read/src/facts.rs
+msgid "图层"
+msgstr "レイヤー"
+
+#: ariadne-read/src/facts.rs
+msgid "单位"
+msgstr "単位"
+
+#: ariadne-read/src/facts.rs
+msgid "比例"
+msgstr "尺度"
+
+#: ariadne-read/src/facts.rs
+msgid "图面"
+msgstr "図面サイズ"
+
+#: ariadne-read/src/facts.rs
+msgid "谱图"
+msgstr "スペクトル"
+
+#: ariadne-read/src/facts.rs
+msgid "方法"
+msgstr "測定法"
+
+#: ariadne-read/src/facts.rs
+msgid "仪器"
+msgstr "装置"
+
+#: ariadne-read/src/facts.rs
+msgid "来源"
+msgstr "提供元"
+
+#: ariadne-read/src/facts.rs
+msgid "核"
+msgstr "核種"
+
+#: ariadne-read/src/facts.rs
+msgid "频率"
+msgstr "周波数"
+
+#: ariadne-read/src/facts.rs
+msgid "溶剂"
+msgstr "溶媒"
+
+#: ariadne-read/src/facts.rs
+msgid "地图"
+msgstr "地図"
+
+#: ariadne-read/src/facts.rs
+msgid "左下角"
+msgstr "左下隅"
+
+#: ariadne-read/src/facts.rs
+msgid "右上角"
+msgstr "右上隅"
+
+#: ariadne-read/src/facts.rs
+msgid "未注明"
+msgstr "指定なし"
+
+#: ariadne-read/src/facts.rs
+msgid "要素"
+msgstr "地物"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "文字コード"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 个"
+msgstr "{n} 個"
+
+#: ariadne-read/src/facts.rs
+msgid "图块"
+msgstr "タイル"
+
+#: ariadne-read/src/facts.rs
+msgid "级别"
+msgstr "ズーム レベル"
+
+#: ariadne-read/src/facts.rs
+msgid "单元大小"
+msgstr "セル サイズ"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 米"
+msgstr "{n} m"
+
+#: ariadne-read/src/facts.rs
+msgid "高程基准"
+msgstr "標高の基準"
+
+#: ariadne-read/src/facts.rs
+msgid "体数据"
+msgstr "ボリューム データ"
+
+#: ariadne-read/src/facts.rs
+msgid "格式"
+msgstr "形式"
+
+#: ariadne-read/src/facts.rs
+msgid "网格尺寸"
+msgstr "グリッド サイズ"
+
+#: ariadne-read/src/facts.rs
+msgid "数据类型"
+msgstr "データ型"
+
+#: ariadne-read/src/facts.rs
+msgid "方向"
+msgstr "方向"
+
+#: ariadne-read/src/facts.rs
+msgid "数据"
+msgstr "データ"
+
+#: ariadne-read/src/facts.rs
+msgid "数据集"
+msgstr "データセット"
+
+#: ariadne-read/src/facts.rs
+msgid "天体"
+msgstr "天体"
+
+#: ariadne-read/src/facts.rs
+msgid "望远镜"
+msgstr "望遠鏡"
+
+#: ariadne-read/src/facts.rs
+msgid "滤镜"
+msgstr "フィルター"
+
+#: ariadne-read/src/facts.rs
+msgid "观测日期"
+msgstr "観測日"
+
+#: ariadne-read/src/facts.rs
+msgid "曝光"
+msgstr "露出時間"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 秒"
+msgstr "{n} 秒"
+
+#: ariadne-read/src/facts.rs
+msgid "放大倍数"
+msgstr "倍率"
+
+#: ariadne-read/src/facts.rs
+msgid "文件头"
+msgstr "ファイル ヘッダー"
+
+#: ariadne-read/src/facts.rs
+msgid "{hours} 小时 {minutes} 分"
+msgstr "{hours} 時間 {minutes} 分"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 分钟"
+msgstr "{n} 分"
+
+#: ariadne-read/src/facts.rs
+msgid "南纬 {degrees}"
+msgstr "南緯 {degrees}"
+
+#: ariadne-read/src/facts.rs
+msgid "北纬 {degrees}"
+msgstr "北緯 {degrees}"
+
+#: ariadne-read/src/facts.rs
+msgid "西经 {degrees}"
+msgstr "西経 {degrees}"
+
+#: ariadne-read/src/facts.rs
+msgid "东经 {degrees}"
+msgstr "東経 {degrees}"
+
+#: ariadne-read/src/facts.rs
+msgid "单声道"
+msgstr "モノラル"
+
+#: ariadne-read/src/facts.rs
+msgid "立体声"
+msgstr "ステレオ"
+
+#: ariadne-read/src/facts.rs
+msgid "{n} 声道"
+msgstr "{n} チャンネル"
+
+#: ariadne-read/src/fonts.rs
+msgid "中文"
+msgstr "中国語"
+
+#: ariadne-read/src/fonts.rs
+msgid "繁体中文"
+msgstr "中国語（繁体字）"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文"
+msgstr "ラテン文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "西欧"
+msgstr "西ヨーロッパ言語"
+
+#: ariadne-read/src/fonts.rs
+msgid "中欧"
+msgstr "中央ヨーロッパ言語"
+
+#: ariadne-read/src/fonts.rs
+msgid "越南文"
+msgstr "ベトナム語"
+
+#: ariadne-read/src/fonts.rs
+msgid "日文"
+msgstr "日本語"
+
+#: ariadne-read/src/fonts.rs
+msgid "韩文"
+msgstr "韓国語"
+
+#: ariadne-read/src/fonts.rs
+msgid "俄文"
+msgstr "ロシア語"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文"
+msgstr "ギリシャ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文"
+msgstr "アラビア文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "希伯来文"
+msgstr "ヘブライ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰文"
+msgstr "タイ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "天城文"
+msgstr "デーバナーガリー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "格鲁吉亚文"
+msgstr "ジョージア文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "亚美尼亚文"
+msgstr "アルメニア文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "藏文"
+msgstr "チベット文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "蒙古文"
+msgstr "モンゴル文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号"
+msgstr "数学記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "未编码的字形"
+msgstr "エンコードされていないグリフ"
+
+#: ariadne-read/src/fonts.rs
+msgid "可变字体"
+msgstr "バリアブル フォント"
+
+#: ariadne-read/src/fonts.rs
+msgid "未命名字体"
+msgstr "名前のないフォント"
+
+#: ariadne-read/src/fonts.rs
+msgid "字重 {n}"
+msgstr "太さ {n}"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字符"
+msgstr "{n} 文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "{n} 个字形"
+msgstr "{n} 個のグリフ"
+
+#: ariadne-read/src/fonts.rs
+msgid "彩色"
+msgstr "カラー"
+
+#: ariadne-read/src/fonts.rs
+msgid "版本 {number}"
+msgstr "バージョン {number}"
+
+#: ariadne-read/src/fonts.rs
+msgid "样张"
+msgstr "書体見本"
+
+#: ariadne-read/src/fonts.rs
+msgid "字号示例"
+msgstr "サイズ見本"
+
+#: ariadne-read/src/fonts.rs
+msgid "支持的文字"
+msgstr "対応する文字体系"
+
+#: ariadne-read/src/fonts.rs
+msgid "样式示例"
+msgstr "スタイル見本"
+
+#: ariadne-read/src/fonts.rs
+msgid "{code} 起"
+msgstr "{code} から"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本拉丁文"
+msgstr "基本ラテン文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文补充"
+msgstr "ラテン文字補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展"
+msgstr "ラテン文字拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "国际音标"
+msgstr "国際音声記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "修饰符号和附加符号"
+msgstr "修飾文字と結合記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "西里尔文"
+msgstr "キリル文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "叙利亚文"
+msgstr "シリア文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文补充"
+msgstr "アラビア文字補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "它拿文"
+msgstr "ターナ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "孟加拉文"
+msgstr "ベンガル文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "果鲁穆奇文"
+msgstr "グルムキー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "古吉拉特文"
+msgstr "グジャラート文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "奥里亚文"
+msgstr "オリヤー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰米尔文"
+msgstr "タミル文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "泰卢固文"
+msgstr "テルグ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "卡纳达文"
+msgstr "カンナダ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "马拉雅拉姆文"
+msgstr "マラヤーラム文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "僧伽罗文"
+msgstr "シンハラ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "老挝文"
+msgstr "ラオス文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "缅甸文"
+msgstr "ミャンマー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母"
+msgstr "ハングル字母"
+
+#: ariadne-read/src/fonts.rs
+msgid "埃塞俄比亚文"
+msgstr "エチオピア文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "切罗基文"
+msgstr "チェロキー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "加拿大原住民音节文字"
+msgstr "カナダ先住民音節文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "欧甘文"
+msgstr "オガム文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "卢恩文"
+msgstr "ルーン文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "高棉文"
+msgstr "クメール文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "德宏傣文"
+msgstr "徳宏タイ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "新傣仂文"
+msgstr "新タイ・ルー文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "老傣文"
+msgstr "タイ・タム文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "音标扩展"
+msgstr "音声記号拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "附加符号补充"
+msgstr "結合記号補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展附加"
+msgstr "ラテン文字拡張追加"
+
+#: ariadne-read/src/fonts.rs
+msgid "希腊文扩展"
+msgstr "ギリシャ文字拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "常用标点"
+msgstr "一般句読点"
+
+#: ariadne-read/src/fonts.rs
+msgid "上标和下标"
+msgstr "上付き文字と下付き文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "货币符号"
+msgstr "通貨記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "符号用附加符号"
+msgstr "記号用結合記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母式符号"
+msgstr "文字様記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "数字形式"
+msgstr "数字の形"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头"
+msgstr "矢印"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符"
+msgstr "数学演算子"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项技术符号"
+msgstr "その他の技術用記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "控制图片"
+msgstr "制御文字用図形"
+
+#: ariadne-read/src/fonts.rs
+msgid "光学识别"
+msgstr "光学式文字認識"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈字母数字"
+msgstr "囲み英数字"
+
+#: ariadne-read/src/fonts.rs
+msgid "制表符"
+msgstr "罫線素片"
+
+#: ariadne-read/src/fonts.rs
+msgid "方块元素"
+msgstr "ブロック要素"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形"
+msgstr "幾何学図形"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号"
+msgstr "その他の記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰符号"
+msgstr "装飾記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号甲"
+msgstr "その他の数学記号 A"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充甲"
+msgstr "補助矢印 A"
+
+#: ariadne-read/src/fonts.rs
+msgid "盲文图案"
+msgstr "点字図形"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充乙"
+msgstr "補助矢印 B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学符号乙"
+msgstr "その他の数学記号 B"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学运算符补充"
+msgstr "補助数学演算子"
+
+#: ariadne-read/src/fonts.rs
+msgid "杂项符号和箭头"
+msgstr "その他の記号と矢印"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丙"
+msgstr "ラテン文字拡張 C"
+
+#: ariadne-read/src/fonts.rs
+msgid "提非纳文"
+msgstr "ティフナグ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "标点补充"
+msgstr "補助句読点"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字部首补充"
+msgstr "CJK 部首補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "康熙部首"
+msgstr "康熙部首"
+
+#: ariadne-read/src/fonts.rs
+msgid "表意文字描述字符"
+msgstr "漢字構成記述文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩符号和标点"
+msgstr "CJK の記号と句読点"
+
+#: ariadne-read/src/fonts.rs
+msgid "平假名"
+msgstr "ひらがな"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名"
+msgstr "カタカナ"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号"
+msgstr "注音字母"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文兼容字母"
+msgstr "ハングル互換字母"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉文训读符号"
+msgstr "漢文用記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "注音符号扩展"
+msgstr "注音字母拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字笔画"
+msgstr "CJK の筆画"
+
+#: ariadne-read/src/fonts.rs
+msgid "片假名音标扩展"
+msgstr "カタカナ音声拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "带圈中日韩文字"
+msgstr "囲み CJK 文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容字符"
+msgstr "CJK 互換用文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 A"
+msgstr "CJK 統合漢字拡張 A"
+
+#: ariadne-read/src/fonts.rs
+msgid "易经六十四卦"
+msgstr "易経記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "基本汉字"
+msgstr "CJK 統合漢字"
+
+#: ariadne-read/src/fonts.rs
+msgid "彝文"
+msgstr "イ文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "拉丁文扩展丁"
+msgstr "ラテン文字拡張 D"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文字母扩展"
+msgstr "ハングル字母拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "谚文音节"
+msgstr "ハングル音節文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "专用区"
+msgstr "私用領域"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字"
+msgstr "CJK 互換漢字"
+
+#: ariadne-read/src/fonts.rs
+msgid "字母连写形式"
+msgstr "アルファベット表示形"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式"
+msgstr "アラビア文字表示形 A"
+
+#: ariadne-read/src/fonts.rs
+msgid "异体选择符"
+msgstr "異体字セレクター"
+
+#: ariadne-read/src/fonts.rs
+msgid "竖排标点"
+msgstr "縦書き形"
+
+#: ariadne-read/src/fonts.rs
+msgid "半附加符号"
+msgstr "半結合記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "中日韩兼容标点"
+msgstr "CJK 互換形"
+
+#: ariadne-read/src/fonts.rs
+msgid "小型变体"
+msgstr "小字形"
+
+#: ariadne-read/src/fonts.rs
+msgid "阿拉伯文连写形式乙"
+msgstr "アラビア文字表示形 B"
+
+#: ariadne-read/src/fonts.rs
+msgid "半角和全角字符"
+msgstr "半角形と全角形"
+
+#: ariadne-read/src/fonts.rs
+msgid "特殊字符"
+msgstr "特殊用途文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "数学字母"
+msgstr "数学用英数字記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "麻将牌"
+msgstr "麻雀牌"
+
+#: ariadne-read/src/fonts.rs
+msgid "多米诺骨牌"
+msgstr "ドミノ牌"
+
+#: ariadne-read/src/fonts.rs
+msgid "扑克牌"
+msgstr "トランプ"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框字母"
+msgstr "囲み英数字補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "带框汉字"
+msgstr "囲み漢字補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号"
+msgstr "絵記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "表情"
+msgstr "顔文字"
+
+#: ariadne-read/src/fonts.rs
+msgid "装饰花纹"
+msgstr "装飾用絵記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "交通和地图符号"
+msgstr "交通と地図の記号"
+
+#: ariadne-read/src/fonts.rs
+msgid "几何图形扩展"
+msgstr "幾何学図形拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "箭头补充丙"
+msgstr "補助矢印 C"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号补充"
+msgstr "絵記号補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "图画符号扩展"
+msgstr "絵記号拡張"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 B"
+msgstr "CJK 統合漢字拡張 B"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 C"
+msgstr "CJK 統合漢字拡張 C"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 D"
+msgstr "CJK 統合漢字拡張 D"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 E"
+msgstr "CJK 統合漢字拡張 E"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 F"
+msgstr "CJK 統合漢字拡張 F"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 I"
+msgstr "CJK 統合漢字拡張 I"
+
+#: ariadne-read/src/fonts.rs
+msgid "兼容汉字补充"
+msgstr "CJK 互換漢字補助"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 G"
+msgstr "CJK 統合漢字拡張 G"
+
+#: ariadne-read/src/fonts.rs
+msgid "汉字扩展 H"
+msgstr "CJK 統合漢字拡張 H"
+
+#: ariadne-read/src/lib.rs
+msgid "文件为空"
+msgstr "ファイルが空です"
+
+#: ariadne-read/src/lib.rs
+msgid "包含未显示的附件：{files}"
+msgstr "表示されていない添付ファイルがあります：{files}"
+
+#: ariadne-read/src/lib.rs
+msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占位页"
+msgstr "動的フォーム（XFA）は Adobe Acrobat でのみ表示できます。現在は代替ページのみを表示しています"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少贴图：{files}"
+msgstr "見つからないテクスチャ：{files}"
+
+#: ariadne-read/src/lib.rs
+msgid "未显示：{kinds}"
+msgstr "表示されていない項目：{kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少字体：{fonts}"
+msgstr "見つからないフォント：{fonts}"
+
+#: ariadne-read/src/lib.rs
+msgid "三维实体"
+msgstr "3D ソリッド"
+
+#: ariadne-read/src/lib.rs
+msgid "面域"
+msgstr "リージョン"
+
+#: ariadne-read/src/lib.rs
+msgid "曲面"
+msgstr "サーフェス"
+
+#: ariadne-read/src/lib.rs
+msgid "网格"
+msgstr "メッシュ"
+
+#: ariadne-read/src/lib.rs
+msgid "嵌入对象"
+msgstr "埋め込みオブジェクト"
+
+#: ariadne-read/src/lib.rs
+msgid "第三方对象"
+msgstr "サードパーティ製オブジェクト"
+
+#: ariadne-read/src/lib.rs
+msgid "外部图片"
+msgstr "外部画像"
+
+#: ariadne-read/src/lib.rs
+msgid "遮罩"
+msgstr "ワイプアウト"
+
+#: ariadne-read/src/lib.rs
+msgid "参考底图"
+msgstr "アンダーレイ"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "表格"
+msgstr "表"
+
+#: ariadne-read/src/lib.rs
+msgid "特殊文字"
+msgstr "特殊なテキスト"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "点云"
+msgstr "点群"
+
+#: ariadne-read/src/lib.rs
+msgid "模型空间"
+msgstr "モデル空間"
+
+#: ariadne-read/src/lib.rs
+msgctxt "图纸"
+msgid "主图"
+msgstr "ルートシート"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "切片"
+msgstr "標本"
+
+#: ariadne-read/src/lib.rs
+msgctxt "玻片"
+msgid "标签"
+msgstr "ラベル"
+
+#: ariadne-read/src/lib.rs
+msgid "全玻片图像"
+msgstr "ホール スライド画像"
+
+#: ariadne-read/src/lib.rs
+msgid "缩略图"
+msgstr "サムネイル"
+
+#: ariadne-read/src/lib.rs
+msgid "可见光照片"
+msgstr "可視光写真"
+
+#: ariadne-read/src/lib.rs
+msgid "热像"
+msgstr "熱画像"
+
+#: ariadne-read/src/lib.rs
+msgid "右眼"
+msgstr "右目"
+
+#: ariadne-read/src/lib.rs
+msgid "左眼"
+msgstr "左目"
+
+#: ariadne-read/src/lib.rs
+msgid "笔 {n}"
+msgstr "ペン {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "第 {n} 页"
+msgstr "ページ {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层 {n}"
+msgstr "レイヤー {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "图层叠加"
+msgstr "レイヤーの重ね合わせ"
+
+#: ariadne-read/src/lib.rs
+msgid "正面"
+msgstr "表面"
+
+#: ariadne-read/src/lib.rs
+msgid "背面"
+msgstr "裏面"
+
+#: ariadne-read/src/lib.rs
+msgid "边框"
+msgstr "枠線"
+
+#: ariadne-read/src/lib.rs
+msgid "曲线 {n}"
+msgstr "曲線 {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "负等高线"
+msgstr "負の等高線"
+
+#: ariadne-read/src/lib.rs
+msgid "正等高线"
+msgstr "正の等高線"
+
+#: ariadne-read/src/lib.rs
+msgid "三维模型"
+msgstr "3D モデル"
+
+#: ariadne-read/src/lib.rs
+msgid "无法打开：{why}"
+msgstr "開けません：{why}"
+
+#: ariadne-read/src/lib.rs
+msgid "无法播放：{why}"
+msgstr "再生できません：{why}"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受密码保护"
+msgstr "ファイルはパスワードで保護されています"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件格式"
+msgstr "このファイル形式には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整"
+msgstr "ファイルが不完全です"
+
+#: ariadne-read/src/lib.rs
+msgid "文件已损坏，或内容与扩展名不符"
+msgstr "ファイルが破損しているか、内容が拡張子と一致しません"
+
+#: ariadne-read/src/lib.rs
+msgid "扩展名为 .{ext}，但内容不属于已知格式（{formats}）"
+msgstr "拡張子は .{ext} ですが、内容は既知の形式（{formats}）ではありません"
+
+#: ariadne-read/src/lib.rs
+msgid "无法确定此 .{ext} 文件的格式，可能是：{formats}"
+msgstr "この .{ext} ファイルの形式を特定できません。考えられる形式：{formats}"
+
+#: ariadne-read/src/lib.rs
+msgid "图像尺寸过大"
+msgstr "画像の寸法が大きすぎます"
+
+#: ariadne-read/src/lib.rs
+msgid "内存不足，需要 {needed}，当前可用 {free}"
+msgstr "メモリが不足しています。必要：{needed}、使用可能：{free}"
+
+#: ariadne-read/src/lib.rs
+msgid "需要安装 {company} 的免费解码器 {decoder}"
+msgstr "{company} の無料デコーダー {decoder} をインストールする必要があります"
+
+#: ariadne-read/src/lib.rs
+msgid "已取消"
+msgstr "キャンセルされました"
+
+#: ariadne-read/src/lib.rs
+msgid "找不到此文件"
+msgstr "ファイルが見つかりません"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：没有访问权限，或文件正被其他程序占用"
+msgstr "ファイルを読み取れません：アクセスが許可されていないか、ほかのプログラムが使用中です"
+
+#: ariadne-read/src/lib.rs
+msgid "无法读取文件：磁盘或网络错误"
+msgstr "ファイルを読み取れません：ディスクまたはネットワークのエラーです"
+
+#: ariadne-read/src/lib.rs
+msgid "Ariadne 内部错误"
+msgstr "Ariadne の内部エラーです"
+
+#: ariadne-read/src/lib.rs
+msgid "文件受版权保护"
+msgstr "ファイルは著作権保護されています"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含视频或音频"
+msgstr "ファイルに映像も音声も含まれていません"
+
+#: ariadne-read/src/lib.rs
+msgid "当前显卡不支持解码此视频"
+msgstr "このグラフィックス カードは、この動画のデコードに対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {codec} 视频编码"
+msgstr "動画コーデック {codec} には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持 {name} 压缩方式"
+msgstr "圧縮方式 {name} には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套文件 {file}"
+msgstr "付随するファイル {file} が見つかりません"
+
+#: ariadne-read/src/lib.rs
+msgid "缺少配套的数据文件"
+msgstr "付随するデータ ファイルが見つかりません"
+
+#: ariadne-read/src/lib.rs
+msgid "模型不包含可显示的面，可能仅有灯光、骨架或外部引用"
+msgstr "モデルに表示できる面がありません。ライト、スケルトン、外部参照のみが含まれている可能性があります"
+
+#: ariadne-read/src/lib.rs
+msgid "原始数据缺少描述尺寸和类型的头文件"
+msgstr "生データの寸法と型を記述したヘッダー ファイルが見つかりません"
+
+#: ariadne-read/src/lib.rs
+msgid "数据表不包含地图图形"
+msgstr "データ テーブルに地図の図形が含まれていません"
+
+#: ariadne-read/src/lib.rs
+msgid "文件存储的是 Python 对象，需要 Python 环境才能读取"
+msgstr "ファイルに保存されているのは Python オブジェクトです。読み取りには Python 環境が必要です"
+
+#: ariadne-read/src/lib.rs
+msgid "厂商未公开此版本的格式"
+msgstr "製造元はこのバージョンの形式を公開していません"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件仅为文档的一部分，请打开主文件"
+msgstr "このファイルはドキュメントの一部です。メイン ファイルを開いてください"
+
+#: ariadne-read/src/lib.rs
+msgid "此文件为无损补充数据，请打开同名的 .wv 文件"
+msgstr "このファイルは可逆圧縮用の補正データです。同じ名前の .wv ファイルを開いてください"
+
+#: ariadne-read/src/lib.rs
+msgid "内容位于网络，Ariadne 不访问网络"
+msgstr "内容はネットワーク上にあります。Ariadne はネットワークにアクセスしません"
+
+#: ariadne-read/src/lib.rs
+msgid "扫描仪原始数据尚未重建为图像"
+msgstr "スキャナーの生データはまだ画像に再構成されていません"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不包含可显示的内容"
+msgstr "ファイルに表示できる内容がありません"
+
+#: ariadne-read/src/lib.rs
+msgid "暂不支持：{what}"
+msgstr "未対応：{what}"
+
+#: ariadne-read/src/office/art.rs
+msgid "SmartArt（文件不含预览图形）"
+msgstr "SmartArt（ファイルにプレビュー図形がありません）"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "系列{n}"
+msgstr "系列{n}"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "增加"
+msgstr "増加"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "减少"
+msgstr "減少"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "汇总"
+msgstr "合計"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "坐标轴标题"
+msgstr "軸ラベル"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "图表标题"
+msgstr "グラフ タイトル"
+
+#: ariadne-read/src/office/chart/extra.rs
+msgid "其他"
+msgstr "その他"
+
+#: ariadne-read/src/office/chart.rs
+msgid "图表（缺少数据）"
+msgstr "グラフ（データがありません）"
+
+#: ariadne-read/src/office/chart.rs
+msgid "地图图表需要联网数据，无法显示"
+msgstr "マップ グラフにはオンライン データが必要なため、表示できません"
+
+#: ariadne-read/src/office/chart.rs
+msgid "暂不支持此类图表"
+msgstr "この種類のグラフにはまだ対応していません"
+
+#: ariadne-read/src/office/chart.rs
+msgid "线性"
+msgstr "線形"
+
+#: ariadne-read/src/office/chart.rs
+msgid "指数"
+msgstr "指数"
+
+#: ariadne-read/src/office/chart.rs
+msgid "对数"
+msgstr "対数"
+
+#: ariadne-read/src/office/chart.rs
+msgid "多项式"
+msgstr "多項式"
+
+#: ariadne-read/src/office/chart.rs
+msgid "乘幂"
+msgstr "累乗"
+
+#: ariadne-read/src/office/chart.rs
+msgid "{n} 期移动平均"
+msgstr "{n} 区間移動平均"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百"
+msgstr "百"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千"
+msgstr "千"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万"
+msgstr "万"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十万"
+msgstr "十万"
+
+#: ariadne-read/src/office/chart.rs
+msgid "百万"
+msgstr "百万"
+
+#: ariadne-read/src/office/chart.rs
+msgid "千万"
+msgstr "千万"
+
+#: ariadne-read/src/office/chart.rs
+msgid "亿"
+msgstr "億"
+
+#: ariadne-read/src/office/chart.rs
+msgid "十亿"
+msgstr "十億"
+
+#: ariadne-read/src/office/chart.rs
+msgid "万亿"
+msgstr "兆"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "不支持此文件的加密方式"
+msgstr "このファイルの暗号化方式には対応していません"
+
+#: ariadne-read/src/office/crypt.rs
+msgid "此文件受 Microsoft 权限管理保护，需使用发布方的组织账户查看"
+msgstr "このファイルは Microsoft の権限管理で保護されています。表示するには発行元の組織のアカウントが必要です"
+
+#: ariadne-read/src/office/csv.rs
+msgid "表格为空"
+msgstr "表が空です"
+
+#: ariadne-read/src/office/csv.rs
+msgid "{encoding}，{rows} 行 × {columns} 列，分隔符 {mark}"
+msgstr "{encoding}、{rows} 行 × {columns} 列、区切り文字 {mark}"
+
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入文档，暂不支持显示"
+msgstr "埋め込みドキュメント（表示には未対応）"
+
+#: ariadne-read/src/office/docx.rs
+msgid "格式更改"
+msgstr "書式の変更"
+
+#: ariadne-read/src/office/docx.rs
+msgid "［图］"
+msgstr "［画像］"
+
+#: ariadne-read/src/office/mod.rs
+msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
+msgstr "表の内容を格納した {name} が見つかりません。同じ名前のフォルダーをこのファイルと同じ場所に置いてください"
+
+#: ariadne-read/src/office/mod.rs
+msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
+msgstr "レイアウトには Microsoft Edge が必要ですが、このコンピューターで見つかりませんでした"
+
+#: ariadne-read/src/office/odf/draw.rs
+msgid "嵌入对象，不支持显示"
+msgstr "埋め込みオブジェクト（表示には未対応）"
+
+#: ariadne-read/src/office/old/doc.rs
+msgid "不支持 Word 95 及更早版本的格式"
+msgstr "Word 95 以前の形式には対応していません"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 95 及更早版本的格式"
+msgstr "PowerPoint 95 以前の形式には対応していません"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取第 {n} 张幻灯片"
+msgstr "スライド {n} を読み取れません"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "无法读取此幻灯片"
+msgstr "このスライドを読み取れません"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "（隐藏）{name}"
+msgstr "（非表示）{name}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "由 {app} 写出"
+msgstr "{app} で作成"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "无法读取：{why}"
+msgstr "読み取れません：{why}"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[数值过大]"
+msgstr "[値が大きすぎます]"
+
+#: ariadne-read/src/office/records/columns.rs
+msgid "[{what}，无法读取]"
+msgstr "[{what}：読み取れません]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "另有 {n} 行已标为删除"
+msgstr "ほかに {n} 行が削除済みとしてマークされています"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[未找到备注文件]"
+msgstr "[メモ ファイルが見つかりません]"
+
+#: ariadne-read/src/office/records/dbf.rs
+msgid "[备注损坏]"
+msgstr "[メモが破損しています]"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "{kind} 数据表，{rows} 行 × {columns} 列"
+msgstr "{kind} データ テーブル、{rows} 行 × {columns} 列"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "PNG 图片"
+msgstr "PNG 画像"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "JPEG 图片"
+msgstr "JPEG 画像"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "GIF 图片"
+msgstr "GIF 画像"
+
+#: ariadne-read/src/office/records/mod.rs
+msgid "二进制数据"
+msgstr "バイナリ データ"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法启动数据库读取进程（{why}）"
+msgstr "データベースを読み取るプロセスを開始できませんでした（{why}）"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
+msgstr "データベースに含まれているのは、読み取れない仮想テーブル（フルテキスト インデックスなど）のみです"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "数据库不包含任何表"
+msgstr "データベースにテーブルがありません"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "SQLite 数据库"
+msgstr "SQLite データベース"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 张表"
+msgstr "{n} 個の表"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个视图"
+msgstr "{n} 個のビュー"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "{n} 个虚拟表无法读取"
+msgstr "{n} 個の仮想テーブルは読み取り不可"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "行数为估计值"
+msgstr "行数は推定値"
+
+#: ariadne-read/src/office/review.rs
+msgid "字号"
+msgstr "フォント サイズ"
+
+#: ariadne-read/src/office/review.rs
+msgid "粗体"
+msgstr "太字"
+
+#: ariadne-read/src/office/review.rs
+msgid "斜体"
+msgstr "斜体"
+
+#: ariadne-read/src/office/review.rs
+msgid "下划线"
+msgstr "下線"
+
+#: ariadne-read/src/office/review.rs
+msgid "删除线"
+msgstr "取り消し線"
+
+#: ariadne-read/src/office/review.rs
+msgid "双删除线"
+msgstr "二重取り消し線"
+
+#: ariadne-read/src/office/review.rs
+msgid "颜色"
+msgstr "色"
+
+#: ariadne-read/src/office/review.rs
+msgid "突出显示"
+msgstr "蛍光ペン"
+
+#: ariadne-read/src/office/review.rs
+msgid "底纹"
+msgstr "網かけ"
+
+#: ariadne-read/src/office/review.rs
+msgid "上下标"
+msgstr "上付き/下付き"
+
+#: ariadne-read/src/office/review.rs
+msgid "大写"
+msgstr "すべて大文字"
+
+#: ariadne-read/src/office/review.rs
+msgid "小型大写"
+msgstr "小型英大文字"
+
+#: ariadne-read/src/office/review.rs
+msgid "隐藏"
+msgstr "隠し文字"
+
+#: ariadne-read/src/office/review.rs
+msgid "间距"
+msgstr "文字間隔"
+
+#: ariadne-read/src/office/review.rs
+msgid "字宽"
+msgstr "文字幅"
+
+#: ariadne-read/src/office/review.rs
+msgid "字符样式"
+msgstr "文字スタイル"
+
+#: ariadne-read/src/office/review.rs
+msgid "段落样式"
+msgstr "段落スタイル"
+
+#: ariadne-read/src/office/review.rs
+msgid "对齐"
+msgstr "配置"
+
+#: ariadne-read/src/office/review.rs
+msgid "缩进"
+msgstr "インデント"
+
+#: ariadne-read/src/office/review.rs
+msgctxt "格式"
+msgid "编号"
+msgstr "段落番号"
+
+#: ariadne-read/src/office/review.rs
+msgid "制表位"
+msgstr "タブ位置"
+
+#: ariadne-read/src/office/review.rs
+msgid "与下段同页"
+msgstr "次の段落と分離しない"
+
+#: ariadne-read/src/office/review.rs
+msgid "段前分页"
+msgstr "段落前で改ページ"
+
+#: ariadne-read/src/office/review.rs
+msgid "取消{name}"
+msgstr "{name}：解除"
+
+#: ariadne-read/src/office/smart.rs
+msgid "SmartArt 图形（缺少数据）"
+msgstr "SmartArt グラフィック（データがありません）"
+
+#: ariadne-read/src/office/table.rs
+msgid "{rows} 行 × {columns} 列"
+msgstr "{rows} 行 × {columns} 列"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形未显示"
+msgstr "一部の図形は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形未显示"
+msgstr "{n} 個の図形は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图片未显示"
+msgstr "一部の画像は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} 個の画像は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形仅显示为方框"
+msgstr "一部の図形は枠のみで表示されています"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图形仅显示为方框"
+msgstr "{n} 個の図形は枠のみで表示されています"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法解码"
+msgstr "一部のレイヤーをデコードできませんでした"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个图层无法解码"
+msgstr "{n} 個のレイヤーをデコードできませんでした"
+
+#: ariadne-read/src/partial.rs
+msgid "部分调整图层未生效"
+msgstr "一部の調整レイヤーは反映されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个调整图层未生效"
+msgstr "{n} 個の調整レイヤーは反映されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "图层效果未显示"
+msgstr "レイヤー効果は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层的混合模式不受支持，已按正常模式显示"
+msgstr "一部のレイヤーの描画モードには対応していないため、通常モードで表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层缺少数据"
+msgstr "一部のレイヤーのデータがありません"
+
+#: ariadne-read/src/partial.rs
+msgid "文字未显示"
+msgstr "テキストは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "剪裁未生效，可能显示多余内容"
+msgstr "クリッピングが反映されていないため、余分な内容が表示されることがあります"
+
+#: ariadne-read/src/partial.rs
+msgid "部分帧未显示"
+msgstr "一部のフレームは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "动态图像，仅显示第一帧"
+msgstr "アニメーション画像です。最初のフレームのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示第一帧"
+msgstr "最初のフレームのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "ファイルが不完全です。末尾のデータがありません"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载贴图"
+msgstr "テクスチャは読み込まれていません"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，仅显示第一帧"
+msgstr "アニメーション モデルです。最初のフレームのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放动作，仅显示骨架"
+msgstr "モーションの再生には対応していません。スケルトンのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "仅含动作数据，显示为骨架"
+msgstr "モーション データのみが含まれているため、スケルトンとして表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "动态模型，显示为初始姿态"
+msgstr "アニメーション モデルです。初期姿勢で表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "点和线未显示"
+msgstr "点と線は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "曲线未显示"
+msgstr "曲線は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面缺少显示网格，未显示"
+msgstr "一部のサーフェスは表示用メッシュがないため、表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲面缺少显示网格，未显示"
+msgstr "{n} 個のサーフェスは表示用メッシュがないため、表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲线、点或标注未显示"
+msgstr "一部の曲線、点、注釈は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个曲线、点或标注未显示"
+msgstr "{n} 個の曲線、点、注釈は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分细分曲面未显示"
+msgstr "一部のサブディビジョン サーフェスは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个细分曲面未显示"
+msgstr "{n} 個のサブディビジョン サーフェスは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "细分曲面未平滑，显示为控制网格"
+msgstr "サブディビジョン サーフェスは平滑化されていません。制御メッシュを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "曲边显示为直线"
+msgstr "曲線のエッジは直線で表示されています"
+
+#: ariadne-read/src/partial.rs
+msgid "部分隐藏对象未显示"
+msgstr "一部の非表示オブジェクトは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个隐藏对象未显示"
+msgstr "{n} 個の非表示オブジェクトは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过损坏的数据"
+msgstr "破損したデータをスキップしました"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "破損したデータを {n} か所スキップしました"
+
+#: ariadne-read/src/partial.rs
+msgid "包含多个模型，仅显示第一个"
+msgstr "複数のモデルが含まれています。最初のモデルのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少材质文件"
+msgstr "マテリアル ファイルが見つかりません"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少引用文件"
+msgstr "参照先のファイルが見つかりません"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少 {n} 个引用文件"
+msgstr "参照先のファイルが {n} 個見つかりません"
+
+#: ariadne-read/src/partial.rs
+msgid "引用的零件不在文件中"
+msgstr "参照先の部品がファイルに含まれていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分开洞未扣除"
+msgstr "一部の開口部は切り抜かれていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分曲面未显示"
+msgstr "一部のサーフェスは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "使用了不支持的扩展，显示效果可能有误"
+msgstr "未対応の拡張機能が使用されているため、正しく表示されない可能性があります"
+
+#: ariadne-read/src/partial.rs
+msgid "部分变形未生效"
+msgstr "一部の変形は反映されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "重复零件过多，仅显示一部分"
+msgstr "繰り返しの部品が多すぎるため、一部のみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "零件过多，仅显示一部分"
+msgstr "部品が多すぎるため、一部のみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
+msgstr "カメラが埋め込んだプレビューのみを表示しています。この RAW 形式にはまだ対応していません"
+
+#: ariadne-read/src/partial.rs
+msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
+msgstr "ファイルに埋め込まれたプレビューのみを表示しています。内容の読み取りにはまだ対応していません"
+
+#: ariadne-read/src/partial.rs
+msgid "不支持播放 Flash 动画，仅显示第一帧"
+msgstr "Flash アニメーションの再生には対応していません。最初のフレームのみを表示しています"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内容未显示"
+msgstr "一部の内容は表示されていません"
+
+#: ariadne-read/src/pixels.rs
+msgid "画面数据不完整"
+msgstr "画像データが不完全です"
+
+#: ariadne-read/src/pixels.rs
+msgid "没有画面数据"
+msgstr "画像データがありません"
+
+#: ariadne-read/src/postscript.rs
+msgid "显示 PostScript 文件需要 Ghostscript，但未在程序文件夹或系统中找到 {file}"
+msgstr "PostScript ファイルの表示には Ghostscript が必要ですが、{file} がプログラムのフォルダーにもシステムにも見つかりませんでした"
+
+#: ariadne-read/src/postscript.rs
+msgid "仅显示文件内嵌的预览图（{why}）"
+msgstr "ファイルに埋め込まれたプレビューのみを表示しています（{why}）"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法读取渲染结果（{why}）"
+msgstr "レンダリング結果を読み取れませんでした（{why}）"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不包含任何图形"
+msgstr "ファイルに図形が含まれていません"
+
+#: ariadne-read/src/postscript.rs
+msgid "后续内容未显示：{why}"
+msgstr "以降の内容は表示されていません：{why}"
+
+#: ariadne-read/src/postscript.rs
+msgid "缺少字体 {fonts}，已使用相近字体替代"
+msgstr "フォント {fonts} が見つからないため、類似のフォントで代用しています"
+
+#: ariadne-read/src/postscript.rs
+msgid "无法运行 Ghostscript（{why}）"
+msgstr "Ghostscript を実行できませんでした（{why}）"
+
+#: ariadne-read/src/postscript.rs
+msgid "渲染超过 {n} 秒仍未完成"
+msgstr "レンダリングが {n} 秒以内に完了しませんでした"
+
+#: ariadne-read/src/postscript.rs
+msgid "Ghostscript 意外终止，可能是内存不足"
+msgstr "Ghostscript が予期せず終了しました。メモリが不足している可能性があります"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件使用了未定义的命令 {name}"
+msgstr "ファイルで未定義のコマンド {name} が使用されています"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序试图访问其他文件，已被阻止"
+msgstr "ファイル内のプログラムがほかのファイルにアクセスしようとしたため、ブロックしました"
+
+#: ariadne-read/src/postscript.rs
+msgid "内存不足"
+msgstr "メモリが不足しています"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件不完整或已损坏"
+msgstr "ファイルが不完全か、破損しています"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}）"
+msgstr "ファイル内のプログラムでエラーが発生しました（{why}）"
+
+#: ariadne-read/src/postscript.rs
+msgid "文件中的程序出错（{why}，位置：{at}）"
+msgstr "ファイル内のプログラムでエラーが発生しました（{why}、位置：{at}）"
+
+#: ariadne-read/src/slices.rs
+msgid "第 {volume} 卷，第 {layer} 层"
+msgstr "ボリューム {volume}、スライス {layer}"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "时刻"
+msgstr "時間"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "通道"
+msgstr "チャンネル"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "层"
+msgstr "レベル"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "量"
+msgstr "パラメーター"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "成员"
+msgstr "メンバー"
+
+#: ariadne-read/src/slices.rs
+msgctxt "切面"
+msgid "帧"
+msgstr "フレーム"
+
+#: ariadne-read/src/solid/iges.rs
+msgid "{n} 个面的类型不受支持，未显示"
+msgstr "{n} 個の面は未対応の種類のため、表示されていません"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "{n} 个面的边界无效，未显示"
+msgstr "{n} 個の面は境界が無効なため、表示されていません"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "文件不包含可显示的面，仅有线、点或说明文字"
+msgstr "ファイルに表示できる面がありません。線、点、テキストのみが含まれています"
+
+#: ariadne-read/src/web.rs
+msgid "网页排版失败（{why}）"
+msgstr "Web ページのレイアウトに失敗しました（{why}）"
+
+#: ariadne-read/src/web.rs
+msgid "等待浏览器响应超时（{what}）"
+msgstr "ブラウザーの応答がタイムアウトしました（{what}）"
+
+#: ariadne-read/src/web.rs
+msgid "无法新建页面"
+msgstr "新しいページを作成できませんでした"
+
+#: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "ブラウザーを起動できませんでした"
+
+#: ariadne-read/src/web.rs
+msgid "脚本出错"
+msgstr "スクリプト エラー"
+
+#: ariadne-read/src/web.rs
+msgid "页面输出"
+msgstr "ページの出力"
+
+#: ariadne-read/src/web.rs
+msgid "浏览器出错"
+msgstr "ブラウザー エラー"
+
+#: ariadne-read/src/web.rs
+msgid "没有内容"
+msgstr "内容がありません"
+
+#: ariadne/src/app/browse.rs
+msgid "批注"
+msgstr "コメント"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有目录"
+msgstr "このファイルに目次はありません"
+
+#: ariadne/src/app/browse.rs
+msgid "此文件没有可用的选项"
+msgstr "このファイルに使用できるオプションはありません"
+
+#: ariadne/src/app/browse.rs
+msgid "注意"
+msgstr "注意"
+
+#: ariadne/src/app/browse.rs
+msgid "内容不完整"
+msgstr "内容が不完全です"
+
+#: ariadne/src/app/edit.rs
+msgid "请先打开文件"
+msgstr "先にファイルを開いてください"
+
+#: ariadne/src/app/edit.rs
+msgid "文件不存在或已被移动"
+msgstr "ファイルが存在しないか、移動されています"
+
+#: ariadne/src/app/edit.rs
+msgid "选择编辑软件"
+msgstr "編集ソフトウェアの選択"
+
+#: ariadne/src/app/edit.rs
+msgid "程序"
+msgstr "プログラム"
+
+#: ariadne/src/app/edit.rs
+msgid "Ariadne 不提供编辑功能，请选择其他程序"
+msgstr "Ariadne に編集機能はありません。ほかのプログラムを選択してください"
+
+#: ariadne/src/app/edit.rs
+msgid "正在使用“{name}”打开…"
+msgstr "「{name}」で開いています…"
+
+#: ariadne/src/app/edit.rs
+msgid "文件较大，Ariadne 仍在读取。若需覆盖保存，请先在此处切换到其他文件"
+msgstr "ファイルが大きいため、Ariadne はまだ読み取り中です。上書き保存する場合は、先にここで別のファイルに切り替えてください"
+
+#: ariadne/src/app/edit.rs
+msgid "无法启动“{name}”：{why}"
+msgstr "「{name}」を起動できませんでした：{why}"
+
+#: ariadne/src/app/edit.rs
+msgid "文件已更改。{why}"
+msgstr "ファイルが変更されました。{why}"
+
+#: ariadne/src/app/edit.rs
+msgid "已显示更改后的内容"
+msgstr "変更後の内容を表示しています"
+
+#: ariadne/src/app/find.rs
+msgid "第 {page} 页"
+msgstr "ページ {page}"
+
+#: ariadne/src/app/find.rs
+msgid "返回"
+msgstr "戻る"
+
+#: ariadne/src/app/find.rs
+msgid "按住 Ctrl 并单击以打开链接"
+msgstr "Ctrl キーを押しながらクリックするとリンクが開きます"
+
+#: ariadne/src/app/find.rs
+msgid "已在浏览器中打开"
+msgstr "ブラウザーで開きました"
+
+#: ariadne/src/app/find.rs
+msgid "无法打开此链接"
+msgstr "このリンクを開けませんでした"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持打开网址和邮件地址：{to}"
+msgstr "開くことができるのは Web アドレスとメール アドレスのみです：{to}"
+
+#: ariadne/src/app/find.rs
+msgid "没有可返回的位置"
+msgstr "戻る位置がありません"
+
+#: ariadne/src/app/find.rs
+msgid "已跳转到 {to}"
+msgstr "{to} に移動しました"
+
+#: ariadne/src/app/find.rs
+msgid "跳转到 {to}"
+msgstr "{to} に移動"
+
+#: ariadne/src/app/find.rs
+msgid "图表中没有可复制的单元格"
+msgstr "グラフにコピーできるセルがありません"
+
+#: ariadne/src/app/find.rs
+msgid "此 PDF 禁止复制文字"
+msgstr "この PDF ではテキストのコピーが許可されていません"
+
+#: ariadne/src/app/find.rs
+msgid "请先选择要复制的文字"
+msgstr "先にコピーするテキストを選択してください"
+
+#: ariadne/src/app/find.rs
+msgid "所选内容超过 64 MB，请缩小选择范围"
+msgstr "選択範囲が 64 MB を超えています。範囲を狭めてください"
+
+#: ariadne/src/app/find.rs
+msgid "所选区域没有文字"
+msgstr "選択した領域にテキストがありません"
+
+#: ariadne/src/app/find.rs
+msgid "剪贴板正被其他程序占用，请重试"
+msgstr "ほかのプログラムがクリップボードを使用しています。もう一度お試しください"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {n} 个字"
+msgstr "{n} 文字をコピーしました"
+
+#: ariadne/src/app/find.rs
+msgid "已复制 {size}"
+msgstr "{size} をコピーしました"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档和表格中查找"
+msgstr "検索できるのはドキュメントと表のみです"
+
+#: ariadne/src/app/find.rs
+msgid "已到达末尾，从开头继续查找"
+msgstr "末尾に達しました。先頭から検索を続けます"
+
+#: ariadne/src/app/find.rs
+msgid "已到达开头，从末尾继续查找"
+msgstr "先頭に達しました。末尾から検索を続けます"
+
+#: ariadne/src/app/look.rs
+msgid "肺窗"
+msgstr "肺野条件"
+
+#: ariadne/src/app/look.rs
+msgid "纵隔窗"
+msgstr "縦隔条件"
+
+#: ariadne/src/app/look.rs
+msgid "腹部窗"
+msgstr "腹部条件"
+
+#: ariadne/src/app/look.rs
+msgid "骨窗"
+msgstr "骨条件"
+
+#: ariadne/src/app/look.rs
+msgid "脑窗"
+msgstr "脳条件"
+
+#: ariadne/src/app/look.rs
+msgid "已经是最后一层"
+msgstr "最後のスライスです"
+
+#: ariadne/src/app/look.rs
+msgid "已经是第一层"
+msgstr "最初のスライスです"
+
+#: ariadne/src/app/look.rs
+msgid "文件默认"
+msgstr "ファイルの既定値"
+
+#: ariadne/src/app/look.rs
+msgid "自动"
+msgstr "自動"
+
+#: ariadne/src/app/look.rs
+msgid "全部范围"
+msgstr "全範囲"
+
+#: ariadne/src/app/look.rs
+msgid "窗位 {value}"
+msgstr "レベル {value}"
+
+#: ariadne/src/app/look.rs
+msgid "窗宽 {value}"
+msgstr "幅 {value}"
+
+#: ariadne/src/app/look.rs
+msgid "全部图层"
+msgstr "すべてのレイヤー"
+
+#: ariadne/src/app/look.rs
+msgid "全部声部"
+msgstr "すべてのパート"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 个音"
+msgstr "{n} 個の音符"
+
+#: ariadne/src/app/look.rs
+msgid "适应窗口"
+msgstr "ウィンドウに合わせる"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离"
+msgstr "ドラッグすると距離を測定できます"
+
+#: ariadne/src/app/look.rs
+msgid "已退出测量"
+msgstr "測定を終了しました"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 像素"
+msgstr "{n} ピクセル"
+
+#: ariadne/src/app/look.rs
+msgid "第 {n} 幅"
+msgstr "画像 {n}"
+
+#: ariadne/src/app/look.rs
+msgid "比例 {ratio}"
+msgstr "尺度 {ratio}"
+
+#: ariadne/src/app/look.rs
+msgid "{n} 公里"
+msgstr "{n} km"
+
+#: ariadne/src/app/options.rs
+msgid "平直"
+msgstr "フラット"
+
+#: ariadne/src/app/options.rs
+msgid "低音增强"
+msgstr "低音強調"
+
+#: ariadne/src/app/options.rs
+msgid "高音增强"
+msgstr "高音強調"
+
+#: ariadne/src/app/options.rs
+msgid "人声"
+msgstr "ボーカル"
+
+#: ariadne/src/app/options.rs
+msgid "古典"
+msgstr "クラシック"
+
+#: ariadne/src/app/options.rs
+msgid "摇滚"
+msgstr "ロック"
+
+#: ariadne/src/app/options.rs
+msgid "流行"
+msgstr "ポップ"
+
+#: ariadne/src/app/options.rs
+msgid "爵士"
+msgstr "ジャズ"
+
+#: ariadne/src/app/options.rs
+msgid "响度补偿"
+msgstr "ラウドネス"
+
+#: ariadne/src/app/options.rs
+msgid "语音"
+msgstr "スピーチ"
+
+#: ariadne/src/app/options.rs
+msgid "选择其他程序…"
+msgstr "ほかのプログラムを選択…"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未安装）"
+msgstr "{name}（未インストール）"
+
+#: ariadne/src/app/options.rs
+msgid "跟随系统"
+msgstr "システムの設定に従う"
+
+#: ariadne/src/app/options.rs
+msgid "跟随界面语言"
+msgstr "表示言語と同じ"
+
+#: ariadne/src/app/options.rs
+msgid "简体中文"
+msgstr "中国語（簡体字）"
+
+#: ariadne/src/app/options.rs
+msgid "{name}（未连接）"
+msgstr "{name}（未接続）"
+
+#: ariadne/src/app/options.rs
+msgid "{keys} 已分配给“{action}”"
+msgstr "{keys} はすでに「{action}」に割り当てられています"
+
+#: ariadne/src/app/options.rs
+msgid "关联的格式"
+msgstr "関連付ける形式"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种"
+msgstr "{all} 種類のうち {on} 種類が有効です"
+
+#: ariadne/src/app/options.rs
+msgid "已启用 {on} 种，共 {all} 种。启用“注册文件关联”后生效"
+msgstr "{all} 種類のうち {on} 種類が有効です。「ファイルの関連付けを登録」をオンにすると適用されます"
+
+#: ariadne/src/app/options.rs
+msgid "全部启用"
+msgstr "すべて有効にする"
+
+#: ariadne/src/app/options.rs
+msgid "全部停用"
+msgstr "すべて無効にする"
+
+#: ariadne/src/app/options.rs
+msgid "自定义"
+msgstr "カスタム"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择（{name}）"
+msgstr "自動選択（{name}）"
+
+#: ariadne/src/app/options.rs
+msgid "编辑时询问"
+msgstr "編集時に確認"
+
+#: ariadne/src/app/options.rs
+msgid "按格式分别指定"
+msgstr "形式ごとに指定"
+
+#: ariadne/src/app/options.rs
+msgid "无法更新文件关联：{why}"
+msgstr "ファイルの関連付けを更新できませんでした：{why}"
+
+#: ariadne/src/app/options.rs
+msgid "默认字体"
+msgstr "既定のフォント"
+
+#: ariadne/src/app/options.rs
+msgid "书中指定的字体"
+msgstr "書籍で指定されたフォント"
+
+#: ariadne/src/app/options.rs
+msgid "选择文件…"
+msgstr "ファイルを選択…"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以清除"
+msgstr "もう一度クリックすると消去します"
+
+#: ariadne/src/app/options.rs
+msgid "再次单击以恢复"
+msgstr "もう一度クリックすると元に戻します"
+
+#: ariadne/src/app/options.rs
+msgid "自动选择"
+msgstr "自動選択"
+
+#: ariadne/src/app/options.rs
+msgid "已指定 {n} 种格式"
+msgstr "{n} 種類の形式を指定済み"
+
+#: ariadne/src/app/options.rs
+msgid "未启用"
+msgstr "有効な形式なし"
+
+#: ariadne/src/app/options.rs
+msgid "全部 {n} 种"
+msgstr "全 {n} 種類"
+
+#: ariadne/src/app/options.rs
+msgid "{on} / {all} 种"
+msgstr "{on} / {all} 種類"
+
+#: ariadne/src/app/options.rs
+msgid "暂无记录"
+msgstr "履歴はありません"
+
+#: ariadne/src/app/options.rs
+msgid "已保存 {n} 个文件的记录"
+msgstr "{n} 個のファイルの履歴を保存しています"
+
+#: ariadne/src/app/options.rs
+msgid "设置和记录保存在此文件夹中，不包含其他数据。文件关联保存在 Windows 注册表中"
+msgstr "設定と履歴はこのフォルダーに保存されます。ほかのデータは含まれません。ファイルの関連付けは Windows のレジストリに保存されます"
+
+#: ariadne/src/app/options.rs
+msgid "当前注册的是其他位置的 Ariadne：{exe}。关闭后重新启用，即可改为当前程序"
+msgstr "現在登録されているのは、別の場所にある Ariadne です：{exe}。いったんオフにしてから再度オンにすると、このプログラムに切り替わります"
+
+#: ariadne/src/app/options.rs
+msgid "所选文件不存在，已改用自动选择的音色库"
+msgstr "選択したファイルが存在しないため、自動選択されたサウンド バンクを使用しています"
+
+#: ariadne/src/app/options.rs
+msgid "已清除记录"
+msgstr "履歴を消去しました"
+
+#: ariadne/src/app/options.rs
+msgid "请先启用“注册文件关联”"
+msgstr "先に「ファイルの関連付けを登録」をオンにしてください"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开 Windows 设置，请在“默认应用”中查找 Ariadne"
+msgstr "Windows の設定を開けませんでした。「既定のアプリ」で Ariadne を探してください"
+
+#: ariadne/src/app/options.rs
+msgid "无法打开此文件夹"
+msgstr "このフォルダーを開けませんでした"
+
+#: ariadne/src/app/options.rs
+msgid "选择音色库"
+msgstr "サウンド バンクの選択"
+
+#: ariadne/src/app/options.rs
+msgid "音色库"
+msgstr "サウンド バンク"
+
+#: ariadne/src/app/options.rs
+msgid "无法读取此音色库，将继续使用原有音色库"
+msgstr "このサウンド バンクを読み取れませんでした。これまでのサウンド バンクを引き続き使用します"
+
+#: ariadne/src/app/options.rs
+msgctxt "设置"
+msgid "编辑"
+msgstr "編集"
+
+#: ariadne/src/app/options.rs
+msgid "文件关联"
+msgstr "ファイルの関連付け"
+
+#: ariadne/src/app/options.rs
+msgid "默认快捷键已分配给“{action}”，请先更改该项"
+msgstr "既定のショートカット キーはすでに「{action}」に割り当てられています。先にその割り当てを変更してください"
+
+#: ariadne/src/app/options.rs
+msgid "已恢复默认设置"
+msgstr "既定の設定に戻しました"
+
+#: ariadne/src/app/options.rs
+msgid "已注册。请在 Windows 设置中将 Ariadne 设为默认应用"
+msgstr "登録しました。Windows の設定で Ariadne を既定のアプリに設定してください"
+
+#: ariadne/src/app/options.rs
+msgid "已移除文件关联"
+msgstr "ファイルの関連付けを削除しました"
+
+#: ariadne/src/app/options.rs
+msgid "无法注册文件关联"
+msgstr "ファイルの関連付けを登録できませんでした"
+
+#: ariadne/src/app/options.rs
+msgid "未能完全移除文件关联"
+msgstr "ファイルの関連付けを完全には削除できませんでした"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一首"
+msgstr "最後の曲です"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一首"
+msgstr "最初の曲です"
+
+#: ariadne/src/app/play.rs
+msgid "顺序播放"
+msgstr "順番に再生"
+
+#: ariadne/src/app/play.rs
+msgid "列表循环"
+msgstr "全曲リピート"
+
+#: ariadne/src/app/play.rs
+msgid "单曲循环"
+msgstr "1 曲リピート"
+
+#: ariadne/src/app/play.rs
+msgid "随机播放"
+msgstr "シャッフル"
+
+#: ariadne/src/app/play.rs
+msgid "不支持此文件的音频"
+msgstr "このファイルの音声には対応していません"
+
+#: ariadne/src/app/play.rs
+msgid "从 {time} 继续播放"
+msgstr "{time} から再生を再開しました"
+
+#: ariadne/src/app/play.rs
+msgid "从头播放"
+msgstr "最初から再生"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：不支持 {codec} 音频"
+msgstr "再生できません：{codec} 音声には対応していません"
+
+#: ariadne/src/app/play.rs
+msgid "没有可用的音频输出设备"
+msgstr "使用できるオーディオ出力デバイスがありません"
+
+#: ariadne/src/app/play.rs
+msgid "音频解码中断"
+msgstr "音声のデコードが中断されました"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 章"
+msgstr "チャプター {n}"
+
+#: ariadne/src/app/play.rs
+msgid "快进 {n} 秒"
+msgstr "{n} 秒進む"
+
+#: ariadne/src/app/play.rs
+msgid "快退 {n} 秒"
+msgstr "{n} 秒戻る"
+
+#: ariadne/src/app/play.rs
+msgid "已经是最后一帧"
+msgstr "最後のフレームです"
+
+#: ariadne/src/app/play.rs
+msgid "已经是第一帧"
+msgstr "最初のフレームです"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧，共 {all} 帧"
+msgstr "フレーム {n} / {all}"
+
+#: ariadne/src/app/play.rs
+msgid "第 {n} 帧"
+msgstr "フレーム {n}"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：起点 {from}，再按 B 设置终点"
+msgstr "A-B リピート：始点 {from}。もう一度 B キーを押すと終点を設定します"
+
+#: ariadne/src/app/play.rs
+msgid "A-B 循环：{from} 至 {to}"
+msgstr "A-B リピート：{from} ～ {to}"
+
+#: ariadne/src/app/play.rs
+msgid "已取消 A-B 循环"
+msgstr "A-B リピートを解除しました"
+
+#: ariadne/src/app/play.rs
+msgid "当前没有显示字幕"
+msgstr "表示中の字幕はありません"
+
+#: ariadne/src/app/play.rs
+msgid "字幕时间已还原"
+msgstr "字幕のタイミングを元に戻しました"
+
+#: ariadne/src/app/play.rs
+msgid "字幕延后 {n} 秒"
+msgstr "字幕を {n} 秒遅らせました"
+
+#: ariadne/src/app/play.rs
+msgid "字幕提前 {n} 秒"
+msgstr "字幕を {n} 秒早めました"
+
+#: ariadne/src/app/play.rs
+msgid "播放速度：{speed}×"
+msgstr "再生速度：{speed}×"
+
+#: ariadne/src/app/play.rs
+msgid "正常"
+msgstr "標準"
+
+#: ariadne/src/app/play.rs
+msgid "此视频没有字幕"
+msgstr "この動画に字幕はありません"
+
+#: ariadne/src/app/play.rs
+msgid "字幕：{name}"
+msgstr "字幕：{name}"
+
+#: ariadne/src/app/play.rs
+msgid "字幕已关闭"
+msgstr "字幕をオフにしました"
+
+#: ariadne/src/app/play.rs
+msgid "音轨：{name}"
+msgstr "音声トラック：{name}"
+
+#: ariadne/src/app/play.rs
+msgid "没有其他音轨"
+msgstr "ほかの音声トラックはありません"
+
+#: ariadne/src/app/play.rs
+msgid "不支持 {codec} 音频，已切换到：{name}"
+msgstr "{codec} 音声には対応していないため、切り替えました：{name}"
+
+#: ariadne/src/app/play.rs
+msgid "仅播放画面：不支持 {codec} 音频"
+msgstr "映像のみを再生しています：{codec} 音声には対応していません"
+
+#: ariadne/src/app/play.rs
+msgid "无法读取此歌词文件"
+msgstr "この歌詞ファイルを読み取れませんでした"
+
+#: ariadne/src/app/play.rs
+msgid "已载入歌词"
+msgstr "歌詞を読み込みました"
+
+#: ariadne/src/app/play.rs
+msgid "静音"
+msgstr "ミュート"
+
+#: ariadne/src/app/play.rs
+msgid "音量 {n}%"
+msgstr "音量 {n}%"
+
+#: ariadne/src/app/play.rs
+msgid "未调整"
+msgstr "調整なし"
+
+#: ariadne/src/app/play.rs
+msgid "延后 {n} 秒"
+msgstr "{n} 秒遅延"
+
+#: ariadne/src/app/play.rs
+msgid "提前 {n} 秒"
+msgstr "{n} 秒先行"
+
+#: ariadne/src/app/play.rs
+msgid "无法播放：未能解码任何画面，文件可能已损坏"
+msgstr "再生できません：映像をまったくデコードできませんでした。ファイルが破損している可能性があります"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：读取文件时出错"
+msgstr "再生が中断されました：ファイルの読み取り中にエラーが発生しました"
+
+#: ariadne/src/app/play.rs
+msgid "播放中断：后续画面已损坏"
+msgstr "再生が中断されました：以降の映像が破損しています"
+
+#: ariadne/src/app/read.rs
+msgid "从上次位置继续：{at}"
+msgstr "前回の位置から再開しました：{at}"
+
+#: ariadne/src/app/read.rs
+msgid "返回开头"
+msgstr "先頭に戻る"
+
+#: ariadne/src/app/read.rs
+msgid "此批注没有位置信息"
+msgstr "このコメントには位置情報がありません"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 页"
+msgstr "全 {n} ページ"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一页"
+msgstr "最後のページです"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一页"
+msgstr "最初のページです"
+
+#: ariadne/src/app/read.rs
+msgid "已经是最后一张"
+msgstr "最後の項目です"
+
+#: ariadne/src/app/read.rs
+msgid "已经是第一张"
+msgstr "最初の項目です"
+
+#: ariadne/src/app/read.rs
+msgid "已到达末尾"
+msgstr "末尾に達しました"
+
+#: ariadne/src/app/read.rs
+msgid "已到达开头"
+msgstr "先頭に達しました"
+
+#: ariadne/src/app/read.rs
+msgid "窗口宽度不足，无法显示双页"
+msgstr "ウィンドウの幅が足りないため、見開きで表示できません"
+
+#: ariadne/src/app/read.rs
+msgid "字号 {n}%"
+msgstr "フォント サイズ {n}%"
+
+#: ariadne/src/app/read.rs
+msgid "字号 100%"
+msgstr "フォント サイズ 100%"
+
+#: ariadne/src/app/read.rs
+msgid "适合整页"
+msgstr "ページ全体を表示"
+
+#: ariadne/src/app/read.rs
+msgid "适合宽度"
+msgstr "幅に合わせる"
+
+#: ariadne/src/app.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "先に動画を開いてから、字幕ファイルをドロップしてください"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "このフォルダーに対応しているファイルはありません"
+
+#: ariadne/src/app.rs
+msgid "无法读取此播放列表"
+msgstr "このプレイリストを読み取れませんでした"
+
+#: ariadne/src/app.rs
+msgid "播放列表为空"
+msgstr "プレイリストが空です"
+
+#: ariadne/src/app.rs
+msgid "播放列表中的文件均不存在"
+msgstr "プレイリストのファイルはいずれも存在しません"
+
+#: ariadne/src/app.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "プレイリストに含まれているのはネットワーク アドレスのみです。Ariadne が対応しているのはローカル ファイルのみです"
+
+#: ariadne/src/app.rs
+msgid "{n} 个不存在的文件"
+msgstr "存在しないファイル {n} 個"
+
+#: ariadne/src/app.rs
+msgid "{n} 个网络地址"
+msgstr "ネットワーク アドレス {n} 個"
+
+#: ariadne/src/app.rs
+msgid "已跳过 {what}"
+msgstr "{what} をスキップしました"
+
+#: ariadne/src/app.rs
+msgid "播放列表中只有一个文件"
+msgstr "プレイリストにはファイルが 1 つしかありません"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他同类文件"
+msgstr "このフォルダーに同じ種類のファイルはほかにありません"
+
+#: ariadne/src/app.rs
+msgid "此文件夹中没有其他文件"
+msgstr "このフォルダーにほかのファイルはありません"
+
+#: ariadne/src/app.rs
+msgid "已经是最后一个文件"
+msgstr "最後のファイルです"
+
+#: ariadne/src/app.rs
+msgid "已经是第一个文件"
+msgstr "最初のファイルです"
+
+#: ariadne/src/app.rs
+msgid "正在打开…"
+msgstr "開いています…"
+
+#: ariadne/src/app.rs
+msgid "打开文件"
+msgstr "ファイルを開く"
+
+#: ariadne/src/app.rs
+msgid "选择字幕文件"
+msgstr "字幕ファイルの選択"
+
+#: ariadne/src/app.rs
+msgid "字幕"
+msgstr "字幕"
+
+#: ariadne/src/cells.rs
+msgid "文本框"
+msgstr "テキスト ボックス"
+
+#: ariadne/src/cells.rs
+msgid "第 {row} 行"
+msgstr "{row} 行目"
+
+#: ariadne/src/cells.rs
+msgid "计数 {value}"
+msgstr "データの個数：{value}"
+
+#: ariadne/src/cells.rs
+msgid "平均 {value}"
+msgstr "平均：{value}"
+
+#: ariadne/src/cells.rs
+msgid "最小 {value}"
+msgstr "最小値：{value}"
+
+#: ariadne/src/cells.rs
+msgid "最大 {value}"
+msgstr "最大値：{value}"
+
+#: ariadne/src/cells.rs
+msgid "求和 {value}"
+msgstr "合計：{value}"
+
+#: ariadne/src/cells.rs
+msgid "正在计算…"
+msgstr "計算しています…"
+
+#: ariadne/src/cells.rs
+msgid "“{sheet}”的 {cell}"
+msgstr "「{sheet}」の {cell}"
+
+#: ariadne/src/editors.rs
+msgid "视频和音频"
+msgstr "動画とオーディオ"
+
+#: ariadne/src/editors.rs
+msgid "模块音乐"
+msgstr "モジュール音楽"
+
+#: ariadne/src/editors.rs
+msgid "图片"
+msgstr "画像"
+
+#: ariadne/src/editors.rs
+msgid "相机 RAW"
+msgstr "カメラ RAW"
+
+#: ariadne/src/editors.rs
+msgid "设计文件"
+msgstr "デザイン ファイル"
+
+#: ariadne/src/editors.rs
+msgid "矢量图"
+msgstr "ベクター画像"
+
+#: ariadne/src/editors.rs
+msgid "文档和电子书"
+msgstr "ドキュメントと電子書籍"
+
+#: ariadne/src/editors.rs
+msgid "文字文档"
+msgstr "ワープロ文書"
+
+#: ariadne/src/editors.rs
+msgid "表格"
+msgstr "表"
+
+#: ariadne/src/editors.rs
+msgid "电子书"
+msgstr "電子書籍"
+
+#: ariadne/src/editors.rs
+msgid "其他文档"
+msgstr "その他のドキュメント"
+
+#: ariadne/src/editors.rs
+msgid "文本和数据"
+msgstr "テキストとデータ"
+
+#: ariadne/src/editors.rs
+msgid "文本和代码"
+msgstr "テキストとコード"
+
+#: ariadne/src/editors.rs
+msgid "CSV 数据"
+msgstr "CSV データ"
+
+#: ariadne/src/editors.rs
+msgid "网页"
+msgstr "Web ページ"
+
+#: ariadne/src/editors.rs
+msgid "数据库和数据表"
+msgstr "データベースとデータ テーブル"
+
+#: ariadne/src/editors.rs
+msgid "专业文件"
+msgstr "専門分野のファイル"
+
+#: ariadne/src/editors.rs
+msgid "点云"
+msgstr "点群"
+
+#: ariadne/src/editors.rs
+msgid "分子和晶体"
+msgstr "分子と結晶"
+
+#: ariadne/src/editors.rs
+msgid "图纸和图表"
+msgstr "図面と図表"
+
+#: ariadne/src/editors.rs
+msgid "地图和轨迹"
+msgstr "地図と軌跡"
+
+#: ariadne/src/editors.rs
+msgctxt "文件类型"
+msgid "字体"
+msgstr "フォント"
+
+#: ariadne/src/editors.rs
+msgid "医学、天文和显微镜数据"
+msgstr "医療、天文、顕微鏡のデータ"
+
+#: ariadne/src/editors.rs
+msgid "程序已不存在"
+msgstr "プログラムが存在しません"
+
+#: ariadne/src/files.rs
+msgid "常用格式"
+msgstr "一般的な形式"
+
+#: ariadne/src/files.rs
+msgid "其他格式"
+msgstr "その他の形式"
+
+#: ariadne/src/files.rs
+msgid "MIDI 音乐"
+msgstr "MIDI 音楽"
+
+#: ariadne/src/files.rs
+msgid "其他无损和录音格式"
+msgstr "その他のロスレス形式と録音形式"
+
+#: ariadne/src/files.rs
+msgid "影碟格式"
+msgstr "ディスク形式"
+
+#: ariadne/src/files.rs
+msgid "绘图和设计软件"
+msgstr "ペイントとデザインのソフトウェア"
+
+#: ariadne/src/files.rs
+msgid "固定版式文档"
+msgstr "固定レイアウトのドキュメント"
+
+#: ariadne/src/files.rs
+msgid "绘图和公式"
+msgstr "作図と数式"
+
+#: ariadne/src/files.rs
+msgid "分子结构"
+msgstr "分子構造"
+
+#: ariadne/src/files.rs
+msgid "医学、天文和显微镜"
+msgstr "医療、天文、顕微鏡"
+
+#: ariadne/src/files.rs
+msgid "科学数据"
+msgstr "科学データ"
+
+#: ariadne/src/files.rs
+msgid "文本"
+msgstr "テキスト"
+
+#: ariadne/src/files.rs
+msgid "播放列表"
+msgstr "プレイリスト"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡"
+msgstr "使用できるグラフィックス カードがありません"
+
+#: ariadne/src/gpu.rs
+msgid "没有可用的显卡：{why}"
+msgstr "使用できるグラフィックス カードがありません：{why}"
+
+#: ariadne/src/gpu.rs
+msgid "仅有软件模拟的显卡"
+msgstr "ソフトウェアでエミュレートされたグラフィックス カードしかありません"
+
+#: ariadne/src/gpu.rs
+msgid "无法初始化显卡：{why}"
+msgstr "グラフィックス カードを初期化できませんでした：{why}"
+
+#: ariadne/src/keys.rs
+msgid "通用"
+msgstr "全般"
+
+#: ariadne/src/keys.rs
+msgid "下一个文件"
+msgstr "次のファイル"
+
+#: ariadne/src/keys.rs
+msgid "上一个文件"
+msgstr "前のファイル"
+
+#: ariadne/src/keys.rs
+msgid "使用编辑软件打开"
+msgstr "編集ソフトウェアで開く"
+
+#: ariadne/src/keys.rs
+msgid "全屏"
+msgstr "全画面表示"
+
+#: ariadne/src/keys.rs
+msgid "放映"
+msgstr "スライドショー"
+
+#: ariadne/src/keys.rs
+msgid "放大"
+msgstr "拡大"
+
+#: ariadne/src/keys.rs
+msgid "缩小"
+msgstr "縮小"
+
+#: ariadne/src/keys.rs
+msgid "适应窗口、适合整页"
+msgstr "ウィンドウに合わせる、ページ全体を表示"
+
+#: ariadne/src/keys.rs
+msgid "原始大小、适合宽度"
+msgstr "実際のサイズ、幅に合わせる"
+
+#: ariadne/src/keys.rs
+msgid "信息"
+msgstr "情報"
+
+#: ariadne/src/keys.rs
+msgid "缩略图、目录、胶片条"
+msgstr "サムネイル、目次、フィルムストリップ"
+
+#: ariadne/src/keys.rs
+msgid "图层、声部等面板"
+msgstr "レイヤーやパートなどのパネル"
+
+#: ariadne/src/keys.rs
+msgid "设置"
+msgstr "設定"
+
+#: ariadne/src/keys.rs
+msgid "视频和音乐"
+msgstr "動画と音楽"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停"
+msgstr "再生/一時停止"
+
+#: ariadne/src/keys.rs
+msgid "快进"
+msgstr "早送り"
+
+#: ariadne/src/keys.rs
+msgid "快退"
+msgstr "早戻し"
+
+#: ariadne/src/keys.rs
+msgid "增大音量"
+msgstr "音量を上げる"
+
+#: ariadne/src/keys.rs
+msgid "减小音量"
+msgstr "音量を下げる"
+
+#: ariadne/src/keys.rs
+msgid "加快播放"
+msgstr "再生速度を上げる"
+
+#: ariadne/src/keys.rs
+msgid "减慢播放"
+msgstr "再生速度を下げる"
+
+#: ariadne/src/keys.rs
+msgid "A-B 循环"
+msgstr "A-B リピート"
+
+#: ariadne/src/keys.rs
+msgid "下一帧"
+msgstr "次のフレーム"
+
+#: ariadne/src/keys.rs
+msgid "上一帧"
+msgstr "前のフレーム"
+
+#: ariadne/src/keys.rs
+msgid "字幕延后"
+msgstr "字幕を遅らせる"
+
+#: ariadne/src/keys.rs
+msgid "字幕提前"
+msgstr "字幕を早める"
+
+#: ariadne/src/keys.rs
+msgid "切换音轨"
+msgstr "音声トラックの切り替え"
+
+#: ariadne/src/keys.rs
+msgid "图片、图纸和模型"
+msgstr "画像、図面、モデル"
+
+#: ariadne/src/keys.rs
+msgid "下一张、下一层"
+msgstr "次の画像、次のスライス"
+
+#: ariadne/src/keys.rs
+msgid "上一张、上一层"
+msgstr "前の画像、前のスライス"
+
+#: ariadne/src/keys.rs
+msgid "播放/暂停动画"
+msgstr "アニメーションの再生/一時停止"
+
+#: ariadne/src/keys.rs
+msgid "旋转 90 度"
+msgstr "90 度回転"
+
+#: ariadne/src/keys.rs
+msgid "测量"
+msgstr "測定"
+
+#: ariadne/src/keys.rs
+msgid "文档、电子书和表格"
+msgstr "ドキュメント、電子書籍、表"
+
+#: ariadne/src/keys.rs
+msgid "下一页"
+msgstr "次のページ"
+
+#: ariadne/src/keys.rs
+msgid "上一页"
+msgstr "前のページ"
+
+#: ariadne/src/keys.rs
+msgid "向下滚动一屏"
+msgstr "1 画面下にスクロール"
+
+#: ariadne/src/keys.rs
+msgid "向上滚动一屏"
+msgstr "1 画面上にスクロール"
+
+#: ariadne/src/keys.rs
+msgid "查找"
+msgstr "検索"
+
+#: ariadne/src/keys.rs
+msgid "下一个匹配项"
+msgstr "次の一致項目"
+
+#: ariadne/src/keys.rs
+msgid "上一个匹配项"
+msgstr "前の一致項目"
+
+#: ariadne/src/keys.rs
+msgid "返回跳转前的位置"
+msgstr "移動前の位置に戻る"
+
+#: ariadne/src/keys.rs
+msgid "下一张工作表"
+msgstr "次のシート"
+
+#: ariadne/src/keys.rs
+msgid "上一张工作表"
+msgstr "前のシート"
+
+#: ariadne/src/keys.rs
+msgid "退出"
+msgstr "終了"
+
+#: ariadne/src/keys.rs
+msgid "其他操作"
+msgstr "ほかの操作"
+
+#: ariadne/src/keys.rs
+msgctxt "按键"
+msgid "空格"
+msgstr "スペース"
+
+#: ariadne/src/loader.rs
+msgid "解码时出错，文件可能已损坏"
+msgstr "デコード中にエラーが発生しました。ファイルが破損している可能性があります"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张图"
+msgstr "{n} 枚の図面"
+
+#: ariadne/src/loader.rs
+msgid "{n} 张幻灯片"
+msgstr "{n} 枚のスライド"
+
+#: ariadne/src/loader.rs
+msgid "{n} 层"
+msgstr "{n} スライス"
+
+#: ariadne/src/loader.rs
+msgid "{n} 页"
+msgstr "{n} ページ"
+
+#: ariadne/src/loader.rs
+msgid "{n} 幅"
+msgstr "{n} 枚の画像"
+
+#: ariadne/src/loader.rs
+msgid "{n} 条批注"
+msgstr "{n} 件のコメント"
+
+#: ariadne/src/loader.rs
+msgid "{n} 处修订"
+msgstr "{n} 件の変更"
+
+#: ariadne/src/notes.rs
+msgid "“{quote}”"
+msgstr "「{quote}」"
+
+#: ariadne/src/notes.rs
+msgid "高亮"
+msgstr "ハイライト"
+
+#: ariadne/src/notes.rs
+msgid "建议插入"
+msgstr "挿入の提案"
+
+#: ariadne/src/notes.rs
+msgid "建议替换"
+msgstr "置換の提案"
+
+#: ariadne/src/notes.rs
+msgid "绘图"
+msgstr "描画"
+
+#: ariadne/src/notes.rs
+msgid "图章"
+msgstr "スタンプ"
+
+#: ariadne/src/notes.rs
+msgid "附件"
+msgstr "添付ファイル"
+
+#: ariadne/src/notes.rs
+msgid "插入"
+msgstr "挿入"
+
+#: ariadne/src/notes.rs
+msgid "删除"
+msgstr "削除"
+
+#: ariadne/src/notes.rs
+msgid "移入"
+msgstr "移動先"
+
+#: ariadne/src/notes.rs
+msgid "移出"
+msgstr "移動元"
+
+#: ariadne/src/notes.rs
+msgid "已接受"
+msgstr "承諾済み"
+
+#: ariadne/src/notes.rs
+msgid "已拒绝"
+msgstr "却下済み"
+
+#: ariadne/src/notes.rs
+msgid "已完成"
+msgstr "解決済み"
+
+#: ariadne/src/opens.rs
+msgid "{ext} {kind}"
+msgstr "{ext} {kind}"
+
+#: ariadne/src/opens.rs
+msgid "多媒体播放器和查看器"
+msgstr "マルチメディア プレーヤー/ビューアー"
+
+#: ariadne/src/reader.rs
+msgid "无法显示第 {page} 页：{why}"
+msgstr "ページ {page} を表示できません：{why}"
+
+#: ariadne/src/roll.rs
+msgid "大钢琴"
+msgstr "アコースティック グランド ピアノ"
+
+#: ariadne/src/roll.rs
+msgid "亮音钢琴"
+msgstr "ブライト アコースティック ピアノ"
+
+#: ariadne/src/roll.rs
+msgid "电子大钢琴"
+msgstr "エレクトリック グランド ピアノ"
+
+#: ariadne/src/roll.rs
+msgid "酒吧钢琴"
+msgstr "ホンキートンク ピアノ"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 1"
+msgstr "エレクトリック ピアノ 1"
+
+#: ariadne/src/roll.rs
+msgid "电钢琴 2"
+msgstr "エレクトリック ピアノ 2"
+
+#: ariadne/src/roll.rs
+msgid "羽管键琴"
+msgstr "ハープシコード"
+
+#: ariadne/src/roll.rs
+msgid "击弦古钢琴"
+msgstr "クラビネット"
+
+#: ariadne/src/roll.rs
+msgid "钢片琴"
+msgstr "チェレスタ"
+
+#: ariadne/src/roll.rs
+msgid "钟琴"
+msgstr "グロッケンシュピール"
+
+#: ariadne/src/roll.rs
+msgid "八音盒"
+msgstr "オルゴール"
+
+#: ariadne/src/roll.rs
+msgid "颤音琴"
+msgstr "ビブラフォン"
+
+#: ariadne/src/roll.rs
+msgid "马林巴"
+msgstr "マリンバ"
+
+#: ariadne/src/roll.rs
+msgid "木琴"
+msgstr "シロフォン"
+
+#: ariadne/src/roll.rs
+msgid "管钟"
+msgstr "チューブラー ベル"
+
+#: ariadne/src/roll.rs
+msgid "扬琴"
+msgstr "ダルシマー"
+
+#: ariadne/src/roll.rs
+msgid "拉杆风琴"
+msgstr "ドローバー オルガン"
+
+#: ariadne/src/roll.rs
+msgid "打击风琴"
+msgstr "パーカッシブ オルガン"
+
+#: ariadne/src/roll.rs
+msgid "摇滚风琴"
+msgstr "ロック オルガン"
+
+#: ariadne/src/roll.rs
+msgid "管风琴"
+msgstr "チャーチ オルガン"
+
+#: ariadne/src/roll.rs
+msgid "簧风琴"
+msgstr "リード オルガン"
+
+#: ariadne/src/roll.rs
+msgid "手风琴"
+msgstr "アコーディオン"
+
+#: ariadne/src/roll.rs
+msgid "口琴"
+msgstr "ハーモニカ"
+
+#: ariadne/src/roll.rs
+msgid "探戈手风琴"
+msgstr "タンゴ アコーディオン"
+
+#: ariadne/src/roll.rs
+msgid "尼龙弦吉他"
+msgstr "アコースティック ギター（ナイロン弦）"
+
+#: ariadne/src/roll.rs
+msgid "钢弦吉他"
+msgstr "アコースティック ギター（スチール弦）"
+
+#: ariadne/src/roll.rs
+msgid "爵士电吉他"
+msgstr "エレキ ギター（ジャズ）"
+
+#: ariadne/src/roll.rs
+msgid "清音电吉他"
+msgstr "エレキ ギター（クリーン）"
+
+#: ariadne/src/roll.rs
+msgid "闷音电吉他"
+msgstr "エレキ ギター（ミュート）"
+
+#: ariadne/src/roll.rs
+msgid "过载吉他"
+msgstr "オーバードライブ ギター"
+
+#: ariadne/src/roll.rs
+msgid "失真吉他"
+msgstr "ディストーション ギター"
+
+#: ariadne/src/roll.rs
+msgid "吉他泛音"
+msgstr "ギター ハーモニクス"
+
+#: ariadne/src/roll.rs
+msgid "原声贝斯"
+msgstr "アコースティック ベース"
+
+#: ariadne/src/roll.rs
+msgid "指弹电贝斯"
+msgstr "エレキ ベース（指弾き）"
+
+#: ariadne/src/roll.rs
+msgid "拨片电贝斯"
+msgstr "エレキ ベース（ピック弾き）"
+
+#: ariadne/src/roll.rs
+msgid "无品贝斯"
+msgstr "フレットレス ベース"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 1"
+msgstr "スラップ ベース 1"
+
+#: ariadne/src/roll.rs
+msgid "击弦贝斯 2"
+msgstr "スラップ ベース 2"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 1"
+msgstr "シンセ ベース 1"
+
+#: ariadne/src/roll.rs
+msgid "合成贝斯 2"
+msgstr "シンセ ベース 2"
+
+#: ariadne/src/roll.rs
+msgid "小提琴"
+msgstr "バイオリン"
+
+#: ariadne/src/roll.rs
+msgid "中提琴"
+msgstr "ビオラ"
+
+#: ariadne/src/roll.rs
+msgid "大提琴"
+msgstr "チェロ"
+
+#: ariadne/src/roll.rs
+msgid "低音提琴"
+msgstr "コントラバス"
+
+#: ariadne/src/roll.rs
+msgid "弦乐震音"
+msgstr "トレモロ ストリングス"
+
+#: ariadne/src/roll.rs
+msgid "弦乐拨奏"
+msgstr "ピチカート ストリングス"
+
+#: ariadne/src/roll.rs
+msgid "竖琴"
+msgstr "ハープ"
+
+#: ariadne/src/roll.rs
+msgid "定音鼓"
+msgstr "ティンパニ"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 1"
+msgstr "ストリングス アンサンブル 1"
+
+#: ariadne/src/roll.rs
+msgid "弦乐合奏 2"
+msgstr "ストリングス アンサンブル 2"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 1"
+msgstr "シンセ ストリングス 1"
+
+#: ariadne/src/roll.rs
+msgid "合成弦乐 2"
+msgstr "シンセ ストリングス 2"
+
+#: ariadne/src/roll.rs
+msgid "人声“啊”"
+msgstr "コーラス「アー」"
+
+#: ariadne/src/roll.rs
+msgid "人声“嘟”"
+msgstr "ボイス「ウー」"
+
+#: ariadne/src/roll.rs
+msgid "合成人声"
+msgstr "シンセ ボイス"
+
+#: ariadne/src/roll.rs
+msgid "乐队齐奏"
+msgstr "オーケストラ ヒット"
+
+#: ariadne/src/roll.rs
+msgid "小号"
+msgstr "トランペット"
+
+#: ariadne/src/roll.rs
+msgid "长号"
+msgstr "トロンボーン"
+
+#: ariadne/src/roll.rs
+msgid "大号"
+msgstr "チューバ"
+
+#: ariadne/src/roll.rs
+msgid "弱音小号"
+msgstr "ミュート トランペット"
+
+#: ariadne/src/roll.rs
+msgid "圆号"
+msgstr "フレンチ ホルン"
+
+#: ariadne/src/roll.rs
+msgid "铜管组"
+msgstr "ブラス セクション"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 1"
+msgstr "シンセ ブラス 1"
+
+#: ariadne/src/roll.rs
+msgid "合成铜管 2"
+msgstr "シンセ ブラス 2"
+
+#: ariadne/src/roll.rs
+msgid "高音萨克斯"
+msgstr "ソプラノ サックス"
+
+#: ariadne/src/roll.rs
+msgid "中音萨克斯"
+msgstr "アルト サックス"
+
+#: ariadne/src/roll.rs
+msgid "次中音萨克斯"
+msgstr "テナー サックス"
+
+#: ariadne/src/roll.rs
+msgid "上低音萨克斯"
+msgstr "バリトン サックス"
+
+#: ariadne/src/roll.rs
+msgid "双簧管"
+msgstr "オーボエ"
+
+#: ariadne/src/roll.rs
+msgid "英国管"
+msgstr "イングリッシュ ホルン"
+
+#: ariadne/src/roll.rs
+msgid "大管"
+msgstr "ファゴット"
+
+#: ariadne/src/roll.rs
+msgid "单簧管"
+msgstr "クラリネット"
+
+#: ariadne/src/roll.rs
+msgid "短笛"
+msgstr "ピッコロ"
+
+#: ariadne/src/roll.rs
+msgid "长笛"
+msgstr "フルート"
+
+#: ariadne/src/roll.rs
+msgid "竖笛"
+msgstr "リコーダー"
+
+#: ariadne/src/roll.rs
+msgid "排箫"
+msgstr "パン フルート"
+
+#: ariadne/src/roll.rs
+msgid "吹瓶"
+msgstr "ボトル ブロー"
+
+#: ariadne/src/roll.rs
+msgid "尺八"
+msgstr "尺八"
+
+#: ariadne/src/roll.rs
+msgid "口哨"
+msgstr "口笛"
+
+#: ariadne/src/roll.rs
+msgid "陶笛"
+msgstr "オカリナ"
+
+#: ariadne/src/roll.rs
+msgid "方波主音"
+msgstr "矩形波リード"
+
+#: ariadne/src/roll.rs
+msgid "锯齿波主音"
+msgstr "ノコギリ波リード"
+
+#: ariadne/src/roll.rs
+msgid "汽笛主音"
+msgstr "カリオペ リード"
+
+#: ariadne/src/roll.rs
+msgid "吹管主音"
+msgstr "チフ リード"
+
+#: ariadne/src/roll.rs
+msgid "电吉他主音"
+msgstr "チャラン リード"
+
+#: ariadne/src/roll.rs
+msgid "人声主音"
+msgstr "ボイス リード"
+
+#: ariadne/src/roll.rs
+msgid "五度主音"
+msgstr "5 度リード"
+
+#: ariadne/src/roll.rs
+msgid "贝斯加主音"
+msgstr "ベース & リード"
+
+#: ariadne/src/roll.rs
+msgid "新世纪铺底"
+msgstr "ニューエイジ パッド"
+
+#: ariadne/src/roll.rs
+msgid "温暖铺底"
+msgstr "ウォーム パッド"
+
+#: ariadne/src/roll.rs
+msgid "复音铺底"
+msgstr "ポリシンセ パッド"
+
+#: ariadne/src/roll.rs
+msgid "合唱铺底"
+msgstr "クワイア パッド"
+
+#: ariadne/src/roll.rs
+msgid "弓弦铺底"
+msgstr "ボウ パッド"
+
+#: ariadne/src/roll.rs
+msgid "金属铺底"
+msgstr "メタリック パッド"
+
+#: ariadne/src/roll.rs
+msgid "光环铺底"
+msgstr "ハロー パッド"
+
+#: ariadne/src/roll.rs
+msgid "扫频铺底"
+msgstr "スイープ パッド"
+
+#: ariadne/src/roll.rs
+msgid "雨滴"
+msgstr "雨"
+
+#: ariadne/src/roll.rs
+msgid "电影声轨"
+msgstr "サウンドトラック"
+
+#: ariadne/src/roll.rs
+msgid "水晶"
+msgstr "クリスタル"
+
+#: ariadne/src/roll.rs
+msgid "大气"
+msgstr "アトモスフィア"
+
+#: ariadne/src/roll.rs
+msgid "明亮"
+msgstr "ブライトネス"
+
+#: ariadne/src/roll.rs
+msgid "精灵"
+msgstr "ゴブリン"
+
+#: ariadne/src/roll.rs
+msgid "回声"
+msgstr "エコー"
+
+#: ariadne/src/roll.rs
+msgid "科幻"
+msgstr "SF"
+
+#: ariadne/src/roll.rs
+msgid "西塔琴"
+msgstr "シタール"
+
+#: ariadne/src/roll.rs
+msgid "班卓琴"
+msgstr "バンジョー"
+
+#: ariadne/src/roll.rs
+msgid "三味线"
+msgstr "三味線"
+
+#: ariadne/src/roll.rs
+msgid "日本筝"
+msgstr "琴"
+
+#: ariadne/src/roll.rs
+msgid "卡林巴"
+msgstr "カリンバ"
+
+#: ariadne/src/roll.rs
+msgid "风笛"
+msgstr "バグパイプ"
+
+#: ariadne/src/roll.rs
+msgid "民间提琴"
+msgstr "フィドル"
+
+#: ariadne/src/roll.rs
+msgid "唢呐"
+msgstr "シャーナイ"
+
+#: ariadne/src/roll.rs
+msgid "碎铃"
+msgstr "ティンクル ベル"
+
+#: ariadne/src/roll.rs
+msgid "阿哥哥铃"
+msgstr "アゴゴ"
+
+#: ariadne/src/roll.rs
+msgid "钢鼓"
+msgstr "スチール ドラム"
+
+#: ariadne/src/roll.rs
+msgid "木鱼"
+msgstr "ウッドブロック"
+
+#: ariadne/src/roll.rs
+msgid "太鼓"
+msgstr "太鼓"
+
+#: ariadne/src/roll.rs
+msgid "旋律筒鼓"
+msgstr "メロディック タム"
+
+#: ariadne/src/roll.rs
+msgid "合成鼓"
+msgstr "シンセ ドラム"
+
+#: ariadne/src/roll.rs
+msgid "反镲"
+msgstr "リバース シンバル"
+
+#: ariadne/src/roll.rs
+msgid "吉他换把声"
+msgstr "ギター フレット ノイズ"
+
+#: ariadne/src/roll.rs
+msgid "呼吸声"
+msgstr "ブレス ノイズ"
+
+#: ariadne/src/roll.rs
+msgid "海浪"
+msgstr "海岸"
+
+#: ariadne/src/roll.rs
+msgid "鸟鸣"
+msgstr "鳥のさえずり"
+
+#: ariadne/src/roll.rs
+msgid "电话铃"
+msgstr "電話のベル"
+
+#: ariadne/src/roll.rs
+msgid "直升机"
+msgstr "ヘリコプター"
+
+#: ariadne/src/roll.rs
+msgid "掌声"
+msgstr "拍手"
+
+#: ariadne/src/roll.rs
+msgid "枪声"
+msgstr "銃声"
+
+#: ariadne/src/roll.rs
+msgid "鼓"
+msgstr "ドラム"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "等轴测"
+msgstr "等角投影"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "正面"
+msgstr "正面"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "侧面"
+msgstr "側面"
+
+#: ariadne/src/scene.rs
+msgctxt "视角"
+msgid "顶面"
+msgstr "上面"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个面"
+msgstr "{n} 個の面"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个点"
+msgstr "{n} 個の点"
+
+#: ariadne/src/scene.rs
+msgid "{n} 个原子"
+msgstr "{n} 個の原子"
+
+#: ariadne/src/scene.rs
+msgid "{n} 条纤维"
+msgstr "{n} 本のストリームライン"
+
+#: ariadne/src/scene.rs
+msgid "实体"
+msgstr "シェーディング"
+
+#: ariadne/src/scene.rs
+msgid "实体和边线"
+msgstr "シェーディングとエッジ"
+
+#: ariadne/src/scene.rs
+msgid "线框"
+msgstr "ワイヤーフレーム"
+
+#: ariadne/src/scene.rs
+msgid "半透明"
+msgstr "半透明"
+
+#: ariadne/src/scene.rs
+msgid "原始颜色"
+msgstr "元の色"
+
+#: ariadne/src/scene.rs
+msgid "按高度着色"
+msgstr "高さで色分け"
+
+#: ariadne/src/scene.rs
+msgid "按反射强度着色"
+msgstr "反射強度で色分け"
+
+#: ariadne/src/scene.rs
+msgid "按类别着色"
+msgstr "分類で色分け"
+
+#: ariadne/src/scene.rs
+msgid "飘带"
+msgstr "リボン"
+
+#: ariadne/src/scene.rs
+msgid "球棍"
+msgstr "球棒モデル"
+
+#: ariadne/src/scene.rs
+msgid "空间填充"
+msgstr "空間充填モデル"
+
+#: ariadne/src/scene.rs
+msgid "地面网格"
+msgstr "地面のグリッド"
+
+#: ariadne/src/seek.rs
+msgid "正在查找…"
+msgstr "検索しています…"
+
+#: ariadne/src/seek.rs
+msgid "未找到"
+msgstr "見つかりませんでした"
+
+#: ariadne/src/seek.rs
+msgid "没有可查找的文字"
+msgstr "検索できるテキストがありません"
+
+#: ariadne/src/settings.rs
+msgid "默认"
+msgstr "既定"
+
+#: ariadne/src/settings.rs
+msgid "居中"
+msgstr "中央"
+
+#: ariadne/src/settings.rs
+msgid "右 {n}%"
+msgstr "右 {n}%"
+
+#: ariadne/src/settings.rs
+msgid "左 {n}%"
+msgstr "左 {n}%"
+
+#: ariadne/src/settings.rs
+msgid "跟随主题"
+msgstr "テーマに合わせる"
+
+#: ariadne/src/settings.rs
+msgid "白色"
+msgstr "白"
+
+#: ariadne/src/settings.rs
+msgid "米黄"
+msgstr "セピア"
+
+#: ariadne/src/settings.rs
+msgid "夜间"
+msgstr "夜間"
+
+#: ariadne/src/settings.rs
+msgid "连续滚动"
+msgstr "連続スクロール"
+
+#: ariadne/src/settings.rs
+msgid "单页"
+msgstr "単一ページ"
+
+#: ariadne/src/settings.rs
+msgid "双页"
+msgstr "見開き"
+
+#: ariadne/src/settings.rs
+msgid "外观"
+msgstr "外観"
+
+#: ariadne/src/settings.rs
+msgid "主题"
+msgstr "テーマ"
+
+#: ariadne/src/settings.rs
+msgid "浅色"
+msgstr "ライト"
+
+#: ariadne/src/settings.rs
+msgid "深色"
+msgstr "ダーク"
+
+#: ariadne/src/settings.rs
+msgid "窗口透明效果"
+msgstr "ウィンドウの透明効果"
+
+#: ariadne/src/settings.rs
+msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
+msgstr "ウィンドウの背景にデスクトップの色が透けて見えます。Ariadne を再起動すると適用されます"
+
+#: ariadne/src/settings.rs
+msgid "显示按钮提示"
+msgstr "ボタンのヒントを表示"
+
+#: ariadne/src/settings.rs
+msgid "鼠标悬停时显示按钮的功能和快捷键"
+msgstr "ポインターを合わせたときに、ボタンの機能とショートカット キーを表示します"
+
+#: ariadne/src/settings.rs
+msgid "窗口"
+msgstr "ウィンドウ"
+
+#: ariadne/src/settings.rs
+msgid "启动时的窗口大小"
+msgstr "起動時のウィンドウ サイズ"
+
+#: ariadne/src/settings.rs
+msgid "上次的大小"
+msgstr "前回のサイズ"
+
+#: ariadne/src/settings.rs
+msgid "默认大小"
+msgstr "既定のサイズ"
+
+#: ariadne/src/settings.rs
+msgid "窗口置顶"
+msgstr "常に手前に表示"
+
+#: ariadne/src/settings.rs
+msgid "使窗口始终位于其他窗口之前"
+msgstr "ウィンドウを常にほかのウィンドウの手前に表示します"
+
+#: ariadne/src/settings.rs
+msgctxt "选项"
+msgid "关闭"
+msgstr "オフ"
+
+#: ariadne/src/settings.rs
+msgid "播放视频时"
+msgstr "動画の再生中"
+
+#: ariadne/src/settings.rs
+msgid "始终"
+msgstr "常に"
+
+#: ariadne/src/settings.rs
+msgid "打开新文件时"
+msgstr "新しいファイルを開くとき"
+
+#: ariadne/src/settings.rs
+msgid "从资源管理器打开文件时的行为"
+msgstr "エクスプローラーからファイルを開いたときの動作です"
+
+#: ariadne/src/settings.rs
+msgid "新建窗口"
+msgstr "新しいウィンドウで開く"
+
+#: ariadne/src/settings.rs
+msgid "使用现有窗口"
+msgstr "既存のウィンドウを使用"
+
+#: ariadne/src/settings.rs
+msgid "自动隐藏控件"
+msgstr "コントロールを自動的に隠す"
+
+#: ariadne/src/settings.rs
+msgid "全屏、放映和播放视频时，鼠标静止后的等待时间"
+msgstr "全画面表示、スライドショー、動画の再生中に、マウスが静止してから隠すまでの時間です"
+
+#: ariadne/src/settings.rs
+msgid "1 秒"
+msgstr "1 秒"
+
+#: ariadne/src/settings.rs
+msgid "2 秒"
+msgstr "2 秒"
+
+#: ariadne/src/settings.rs
+msgid "3 秒"
+msgstr "3 秒"
+
+#: ariadne/src/settings.rs
+msgid "5 秒"
+msgstr "5 秒"
+
+#: ariadne/src/settings.rs
+msgid "10 秒"
+msgstr "10 秒"
+
+#: ariadne/src/settings.rs
+msgid "文件切换"
+msgstr "ファイルの切り替え"
+
+#: ariadne/src/settings.rs
+msgid "排序方式"
+msgstr "並べ替え"
+
+#: ariadne/src/settings.rs
+msgid "修改时间（从新到旧）"
+msgstr "更新日時（新しい順）"
+
+#: ariadne/src/settings.rs
+msgid "大小（从大到小）"
+msgstr "サイズ（大きい順）"
+
+#: ariadne/src/settings.rs
+msgid "类型"
+msgstr "種類"
+
+#: ariadne/src/settings.rs
+msgid "切换范围"
+msgstr "切り替えの対象"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件：浏览图片时只切换图片，播放视频时只切换视频"
+msgstr "同じ種類のファイルのみ：画像の表示中は画像のみ、動画の再生中は動画のみに切り替えます"
+
+#: ariadne/src/settings.rs
+msgid "所有支持的文件"
+msgstr "対応するすべてのファイル"
+
+#: ariadne/src/settings.rs
+msgid "仅同类文件"
+msgstr "同じ種類のファイルのみ"
+
+#: ariadne/src/settings.rs
+msgid "循环切换"
+msgstr "循環して切り替え"
+
+#: ariadne/src/settings.rs
+msgid "在最后一个文件之后返回第一个文件"
+msgstr "最後のファイルの次は最初のファイルに戻ります"
+
+#: ariadne/src/settings.rs
+msgid "注册文件关联"
+msgstr "ファイルの関連付けを登録"
+
+#: ariadne/src/settings.rs
+msgid "在 Windows 注册表中注册，将 Ariadne 添加到“打开方式”菜单。关闭后移除所有注册信息"
+msgstr "Windows のレジストリに登録し、Ariadne を「プログラムから開く」メニューに追加します。オフにすると、登録情報をすべて削除します"
+
+#: ariadne/src/settings.rs
+msgid "mp4、mkv、mov、avi、ts、rmvb 等"
+msgstr "mp4、mkv、mov、avi、ts、rmvb など"
+
+#: ariadne/src/settings.rs
+msgid "音乐和 MIDI"
+msgstr "音楽と MIDI"
+
+#: ariadne/src/settings.rs
+msgid "mp3、flac、m4a、wav、ape、mid 等，包括播放列表"
+msgstr "mp3、flac、m4a、wav、ape、mid など（プレイリストを含む）"
+
+#: ariadne/src/settings.rs
+msgid "jpg、png、webp、heic、gif、svg、psd、相机 RAW 等"
+msgstr "jpg、png、webp、heic、gif、svg、psd、カメラ RAW など"
+
+#: ariadne/src/settings.rs
+msgid "PDF、Word、Excel、PowerPoint、epub、mobi、djvu 等"
+msgstr "PDF、Word、Excel、PowerPoint、epub、mobi、djvu など"
+
+#: ariadne/src/settings.rs
+msgid "txt、md、csv、json、html、sqlite 等"
+msgstr "txt、md、csv、json、html、sqlite など"
+
+#: ariadne/src/settings.rs
+msgid "三维模型、图纸、地图和专业数据"
+msgstr "3D モデル、図面、地図、専門データ"
+
+#: ariadne/src/settings.rs
+msgid "stl、step、dwg、ttf、shp、gpx、dcm、fits 等"
+msgstr "stl、step、dwg、ttf、shp、gpx、dcm、fits など"
+
+#: ariadne/src/settings.rs
+msgid "设为默认应用"
+msgstr "既定のアプリに設定"
+
+#: ariadne/src/settings.rs
+msgid "默认应用须由用户在 Windows 设置中指定。请在打开的页面中为所需格式选择 Ariadne"
+msgstr "既定のアプリは、ユーザーが Windows の設定で指定する必要があります。開いたページで、目的の形式に Ariadne を選択してください"
+
+#: ariadne/src/settings.rs
+msgid "打开 Windows 设置…"
+msgstr "Windows の設定を開く…"
+
+#: ariadne/src/settings.rs
+msgid "编辑软件"
+msgstr "編集ソフトウェア"
+
+#: ariadne/src/settings.rs
+msgid "Ariadne 不修改文件。单击“编辑”按钮时，将使用此处指定的软件打开当前文件"
+msgstr "Ariadne はファイルを変更しません。「編集」ボタンをクリックすると、ここで指定したソフトウェアで現在のファイルを開きます"
+
+#: ariadne/src/settings.rs
+msgid "历史记录"
+msgstr "履歴"
+
+#: ariadne/src/settings.rs
+msgid "记住浏览和播放位置"
+msgstr "表示位置と再生位置を記憶"
+
+#: ariadne/src/settings.rs
+msgid "同时保存所选的字幕和音轨。记录仅保存在本机，不包含文件名"
+msgstr "選択した字幕と音声トラックも保存します。履歴はこのコンピューターにのみ保存され、ファイル名は含まれません"
+
+#: ariadne/src/settings.rs
+msgid "清除记录"
+msgstr "履歴の消去"
+
+#: ariadne/src/settings.rs
+msgid "清除"
+msgstr "消去"
+
+#: ariadne/src/settings.rs
+msgctxt "设置"
+msgid "播放"
+msgstr "再生"
+
+#: ariadne/src/settings.rs
+msgid "播放行为"
+msgstr "再生時の動作"
+
+#: ariadne/src/settings.rs
+msgid "打开视频后自动播放"
+msgstr "動画を開いたら自動的に再生"
+
+#: ariadne/src/settings.rs
+msgid "未播放完的文件"
+msgstr "最後まで再生していないファイル"
+
+#: ariadne/src/settings.rs
+msgid "从上次位置继续"
+msgstr "前回の位置から再開"
+
+#: ariadne/src/settings.rs
+msgid "视频播放结束后"
+msgstr "動画の再生が終わったとき"
+
+#: ariadne/src/settings.rs
+msgid "播放列表始终自动播放下一个文件"
+msgstr "プレイリストでは、常に次のファイルを自動的に再生します"
+
+#: ariadne/src/settings.rs
+msgid "停止"
+msgstr "停止"
+
+#: ariadne/src/settings.rs
+msgid "播放下一个文件"
+msgstr "次のファイルを再生"
+
+#: ariadne/src/settings.rs
+msgid "重复播放"
+msgstr "繰り返し再生"
+
+#: ariadne/src/settings.rs
+msgid "记住播放速度"
+msgstr "再生速度を記憶"
+
+#: ariadne/src/settings.rs
+msgid "下次启动时沿用当前的播放速度"
+msgstr "次回の起動時も現在の再生速度を使用します"
+
+#: ariadne/src/settings.rs
+msgid "最小化时暂停视频"
+msgstr "最小化したときに動画を一時停止"
+
+#: ariadne/src/settings.rs
+msgid "播放时保持唤醒"
+msgstr "再生中はスリープを防止"
+
+#: ariadne/src/settings.rs
+msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
+msgstr "動画の再生中とスライドショーの実行中は画面をオフにしません。音楽の再生中はスリープ状態にしません"
+
+#: ariadne/src/settings.rs
+msgid "操作"
+msgstr "操作"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退的步长"
+msgstr "早送りと早戻しの間隔"
+
+#: ariadne/src/settings.rs
+msgid "15 秒"
+msgstr "15 秒"
+
+#: ariadne/src/settings.rs
+msgid "30 秒"
+msgstr "30 秒"
+
+#: ariadne/src/settings.rs
+msgid "1 分钟"
+msgstr "1 分"
+
+#: ariadne/src/settings.rs
+msgid "在画面上滚动滚轮"
+msgstr "映像上でのホイール操作"
+
+#: ariadne/src/settings.rs
+msgid "调节音量"
+msgstr "音量を調整"
+
+#: ariadne/src/settings.rs
+msgid "快进和快退"
+msgstr "早送りと早戻し"
+
+#: ariadne/src/settings.rs
+msgid "单击画面"
+msgstr "映像のクリック"
+
+#: ariadne/src/settings.rs
+msgid "无操作"
+msgstr "何もしない"
+
+#: ariadne/src/settings.rs
+msgid "双击画面"
+msgstr "映像のダブルクリック"
+
+#: ariadne/src/settings.rs
+msgid "画面与窗口比例不同时"
+msgstr "映像とウィンドウの縦横比が異なるとき"
+
+#: ariadne/src/settings.rs
+msgid "保留黑边"
+msgstr "黒帯を残す"
+
+#: ariadne/src/settings.rs
+msgid "裁剪以填满窗口"
+msgstr "ウィンドウに合わせてトリミング"
+
+#: ariadne/src/settings.rs
+msgid "亮度"
+msgstr "明るさ"
+
+#: ariadne/src/settings.rs
+msgid "对比度"
+msgstr "コントラスト"
+
+#: ariadne/src/settings.rs
+msgid "饱和度"
+msgstr "彩度"
+
+#: ariadne/src/settings.rs
+msgid "HDR 输出"
+msgstr "HDR 出力"
+
+#: ariadne/src/settings.rs
+msgid "在 HDR 显示器上呈现完整的亮度范围，同时适用于照片。关闭后按标准动态范围显示"
+msgstr "HDR ディスプレイで輝度の全範囲を表示します。写真にも適用されます。オフのときは標準ダイナミック レンジで表示します"
+
+#: ariadne/src/settings.rs
+msgid "反交错"
+msgstr "インターレース解除"
+
+#: ariadne/src/settings.rs
+msgid "消除隔行扫描视频在运动时出现的横纹。下次打开视频时生效"
+msgstr "インターレース動画の動きのある部分に現れる横縞を除去します。次に動画を開いたときに適用されます"
+
+#: ariadne/src/settings.rs
+msgid "硬件解码"
+msgstr "ハードウェア デコード"
+
+#: ariadne/src/settings.rs
+msgid "使用显卡解码以降低功耗、提高流畅度。画面异常时可尝试关闭。下次打开视频时生效"
+msgstr "グラフィックス カードでデコードし、消費電力を抑えて再生を滑らかにします。映像に異常がある場合はオフにしてください。次に動画を開いたときに適用されます"
+
+#: ariadne/src/settings.rs
+msgid "声音"
+msgstr "サウンド"
+
+#: ariadne/src/settings.rs
+msgid "输出"
+msgstr "出力"
+
+#: ariadne/src/settings.rs
+msgid "输出设备"
+msgstr "出力デバイス"
+
+#: ariadne/src/settings.rs
+msgid "声道平衡"
+msgstr "左右のバランス"
+
+#: ariadne/src/settings.rs
+msgid "合并为单声道"
+msgstr "モノラルにミックス"
+
+#: ariadne/src/settings.rs
+msgid "将左右声道混合输出，适合使用单侧耳机时"
+msgstr "左右のチャンネルをまとめて出力します。片耳のイヤホンを使用する場合に適しています"
+
+#: ariadne/src/settings.rs
+msgid "音量"
+msgstr "音量"
+
+#: ariadne/src/settings.rs
+msgid "音量调节步长"
+msgstr "音量の調整幅"
+
+#: ariadne/src/settings.rs
+msgid "方向键和滚轮每次调节的幅度"
+msgstr "方向キーとホイールによる 1 回あたりの調整量です"
+
+#: ariadne/src/settings.rs
+msgid "最大音量"
+msgstr "最大音量"
+
+#: ariadne/src/settings.rs
+msgid "超过 100% 时放大音量，适合音量过小的文件。峰值会自动限制，避免失真"
+msgstr "100% を超えると音を増幅します。音量が小さいファイルに適しています。ピークは自動的に制限され、音割れを防ぎます"
+
+#: ariadne/src/settings.rs
+msgid "音量均衡"
+msgstr "音量の均一化"
+
+#: ariadne/src/settings.rs
+msgid "统一不同文件的响度"
+msgstr "ファイル間のラウドネスの差をそろえます"
+
+#: ariadne/src/settings.rs
+msgid "按文件"
+msgstr "ファイル単位"
+
+#: ariadne/src/settings.rs
+msgid "按专辑"
+msgstr "アルバム単位"
+
+#: ariadne/src/settings.rs
+msgid "实时测量响度"
+msgstr "ラウドネスをリアルタイムで測定"
+
+#: ariadne/src/settings.rs
+msgid "用于未包含响度信息的文件"
+msgstr "ラウドネス情報が含まれていないファイルに使用します"
+
+#: ariadne/src/settings.rs
+msgid "人声增强"
+msgstr "会話の強調"
+
+#: ariadne/src/settings.rs
+msgid "提高对白音量，抑制突发的响声"
+msgstr "会話の音量を上げ、突然の大きな音を抑えます"
+
+#: ariadne/src/settings.rs
+msgid "弱"
+msgstr "弱"
+
+#: ariadne/src/settings.rs
+msgctxt "强弱"
+msgid "中"
+msgstr "中"
+
+#: ariadne/src/settings.rs
+msgid "强"
+msgstr "強"
+
+#: ariadne/src/settings.rs
+msgid "均衡器"
+msgstr "イコライザー"
+
+#: ariadne/src/settings.rs
+msgid "启用均衡器"
+msgstr "イコライザーを有効にする"
+
+#: ariadne/src/settings.rs
+msgid "预设"
+msgstr "プリセット"
+
+#: ariadne/src/settings.rs
+msgid "音轨"
+msgstr "音声トラック"
+
+#: ariadne/src/settings.rs
+msgid "首选音轨语言"
+msgstr "優先する音声言語"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时使用文件的默认音轨。对单个文件手动选择的音轨优先"
+msgstr "一致する言語がない場合は、ファイルの既定の音声トラックを使用します。ファイルごとに手動で選択したトラックが優先されます"
+
+#: ariadne/src/settings.rs
+msgid "音乐"
+msgstr "音楽"
+
+#: ariadne/src/settings.rs
+msgid "播放顺序"
+msgstr "再生順序"
+
+#: ariadne/src/settings.rs
+msgid "随机"
+msgstr "シャッフル"
+
+#: ariadne/src/settings.rs
+msgid "歌词字号"
+msgstr "歌詞のサイズ"
+
+#: ariadne/src/settings.rs
+msgid "小"
+msgstr "小"
+
+#: ariadne/src/settings.rs
+msgctxt "大小"
+msgid "中"
+msgstr "中"
+
+#: ariadne/src/settings.rs
+msgid "大"
+msgstr "大"
+
+#: ariadne/src/settings.rs
+msgid "特大"
+msgstr "特大"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词翻译"
+msgstr "歌詞の翻訳を表示"
+
+#: ariadne/src/settings.rs
+msgid "MIDI 音色库"
+msgstr "MIDI サウンド バンク"
+
+#: ariadne/src/settings.rs
+msgid "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"
+msgstr "SoundFont（.sf2）ファイルに対応しています。次に MIDI ファイルを開いたときに適用されます"
+
+#: ariadne/src/settings.rs
+msgid "显示"
+msgstr "表示"
+
+#: ariadne/src/settings.rs
+msgid "显示字幕"
+msgstr "字幕を表示"
+
+#: ariadne/src/settings.rs
+msgid "首选字幕语言"
+msgstr "優先する字幕言語"
+
+#: ariadne/src/settings.rs
+msgid "没有匹配的语言时，依次使用界面语言的字幕和文件的默认字幕"
+msgstr "一致する言語がない場合は、表示言語の字幕、ファイルの既定の字幕の順に使用します"
+
+#: ariadne/src/settings.rs
+msgid "ASS 特效字幕"
+msgstr "ASS 装飾字幕"
+
+#: ariadne/src/settings.rs
+msgid "包含字体、颜色和动画的字幕"
+msgstr "フォント、色、アニメーションが指定された字幕です"
+
+#: ariadne/src/settings.rs
+msgid "使用原有样式"
+msgstr "元のスタイルを使用"
+
+#: ariadne/src/settings.rs
+msgid "使用以下样式"
+msgstr "以下のスタイルを使用"
+
+#: ariadne/src/settings.rs
+msgid "细"
+msgstr "細"
+
+#: ariadne/src/settings.rs
+msgctxt "粗细"
+msgid "中"
+msgstr "中"
+
+#: ariadne/src/settings.rs
+msgid "粗"
+msgstr "太"
+
+#: ariadne/src/settings.rs
+msgid "字幕自带的颜色优先"
+msgstr "字幕で指定された色が優先されます"
+
+#: ariadne/src/settings.rs
+msgid "描边"
+msgstr "縁取り"
+
+#: ariadne/src/settings.rs
+msgid "无"
+msgstr "なし"
+
+#: ariadne/src/settings.rs
+msgid "背景"
+msgstr "背景"
+
+#: ariadne/src/settings.rs
+msgid "黑色"
+msgstr "黒"
+
+#: ariadne/src/settings.rs
+msgid "位置"
+msgstr "位置"
+
+#: ariadne/src/settings.rs
+msgid "与底边的距离"
+msgstr "下端からの距離"
+
+#: ariadne/src/settings.rs
+msgid "占画面高度的百分比"
+msgstr "映像の高さに対する割合です"
+
+#: ariadne/src/settings.rs
+msgid "画面下方有黑边时"
+msgstr "映像の下に黒帯があるとき"
+
+#: ariadne/src/settings.rs
+msgid "不影响图形字幕（如蓝光字幕）和使用原有样式的 ASS 字幕"
+msgstr "画像字幕（Blu-ray の字幕など）と、元のスタイルを使用する ASS 字幕には影響しません"
+
+#: ariadne/src/settings.rs
+msgid "显示在画面内"
+msgstr "映像内に表示"
+
+#: ariadne/src/settings.rs
+msgid "显示在黑边上"
+msgstr "黒帯に表示"
+
+#: ariadne/src/settings.rs
+msgid "初始大小"
+msgstr "初期サイズ"
+
+#: ariadne/src/settings.rs
+msgid "图片大于窗口时"
+msgstr "ウィンドウより大きい画像"
+
+#: ariadne/src/settings.rs
+msgid "原始大小"
+msgstr "実際のサイズ"
+
+#: ariadne/src/settings.rs
+msgid "图片小于窗口时"
+msgstr "ウィンドウより小さい画像"
+
+#: ariadne/src/settings.rs
+msgid "放大至窗口"
+msgstr "ウィンドウまで拡大"
+
+#: ariadne/src/settings.rs
+msgid "切换图片时保持缩放位置"
+msgstr "画像の切り替え時に拡大率と位置を維持"
+
+#: ariadne/src/settings.rs
+msgid "便于对比多张相似照片的同一区域"
+msgstr "似た写真の同じ部分を比較しやすくなります"
+
+#: ariadne/src/settings.rs
+msgid "动态图片"
+msgstr "アニメーション画像"
+
+#: ariadne/src/settings.rs
+msgid "按文件设定的次数"
+msgstr "ファイルで指定された回数"
+
+#: ariadne/src/settings.rs
+msgid "始终循环"
+msgstr "常に繰り返す"
+
+#: ariadne/src/settings.rs
+msgid "不自动播放"
+msgstr "自動再生しない"
+
+#: ariadne/src/settings.rs
+msgid "显示胶片条"
+msgstr "フィルムストリップを表示"
+
+#: ariadne/src/settings.rs
+msgid "滚轮和上下方向键"
+msgstr "ホイールと上下の方向キー"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 滚动始终为缩放"
+msgstr "Ctrl キーを押しながらスクロールすると、常に拡大/縮小します"
+
+#: ariadne/src/settings.rs
+msgid "缩放"
+msgstr "拡大/縮小"
+
+#: ariadne/src/settings.rs
+msgid "切换图片"
+msgstr "画像の切り替え"
+
+#: ariadne/src/settings.rs
+msgid "缩放步长"
+msgstr "拡大/縮小の幅"
+
+#: ariadne/src/settings.rs
+msgid "透明区域的背景"
+msgstr "透明部分の背景"
+
+#: ariadne/src/settings.rs
+msgid "浅灰"
+msgstr "薄い灰色"
+
+#: ariadne/src/settings.rs
+msgid "深灰"
+msgstr "濃い灰色"
+
+#: ariadne/src/settings.rs
+msgid "棋盘格"
+msgstr "市松模様"
+
+#: ariadne/src/settings.rs
+msgid "放大时保留像素边缘"
+msgstr "拡大時にピクセルの輪郭を保持"
+
+#: ariadne/src/settings.rs
+msgid "关闭后使用平滑插值"
+msgstr "オフのときは滑らかに補間します"
+
+#: ariadne/src/settings.rs
+msgid "每张停留时间"
+msgstr "1 枚あたりの表示時間"
+
+#: ariadne/src/settings.rs
+msgid "8 秒"
+msgstr "8 秒"
+
+#: ariadne/src/settings.rs
+msgid "放映顺序"
+msgstr "スライドショーの順序"
+
+#: ariadne/src/settings.rs
+msgid "放映到最后一张后"
+msgstr "最後の画像の後"
+
+#: ariadne/src/settings.rs
+msgid "重新开始"
+msgstr "最初から繰り返す"
+
+#: ariadne/src/settings.rs
+msgid "结束放映"
+msgstr "スライドショーを終了"
+
+#: ariadne/src/settings.rs
+msgid "打开后自动旋转"
+msgstr "開いたときに自動回転"
+
+#: ariadne/src/settings.rs
+msgid "翻页方式"
+msgstr "ページの表示方法"
+
+#: ariadne/src/settings.rs
+msgid "页面缩放"
+msgstr "ページの拡大率"
+
+#: ariadne/src/settings.rs
+msgid "页面颜色"
+msgstr "ページの色"
+
+#: ariadne/src/settings.rs
+msgid "修订"
+msgstr "変更履歴"
+
+#: ariadne/src/settings.rs
+msgid "显示最终版本"
+msgstr "最終版を表示"
+
+#: ariadne/src/settings.rs
+msgid "显示修订标记"
+msgstr "変更箇所を表示"
+
+#: ariadne/src/settings.rs
+msgid "遵守 PDF 的复制限制"
+msgstr "PDF のコピー制限に従う"
+
+#: ariadne/src/settings.rs
+msgid "启用后，无法从禁止复制的 PDF 中复制文字"
+msgstr "オンにすると、コピーが許可されていない PDF からテキストをコピーできなくなります"
+
+#: ariadne/src/settings.rs
+msgid "电子书和小说"
+msgstr "電子書籍と小説"
+
+#: ariadne/src/settings.rs
+msgid "选择其他字体后，将应用于所有书籍"
+msgstr "ほかのフォントを選択すると、すべての書籍に適用されます"
+
+#: ariadne/src/settings.rs
+msgid "行距"
+msgstr "行間"
+
+#: ariadne/src/settings.rs
+msgid "紧凑"
+msgstr "狭い"
+
+#: ariadne/src/settings.rs
+msgid "标准"
+msgstr "標準"
+
+#: ariadne/src/settings.rs
+msgid "宽"
+msgstr "広い"
+
+#: ariadne/src/settings.rs
+msgid "特宽"
+msgstr "特に広い"
+
+#: ariadne/src/settings.rs
+msgid "页边距"
+msgstr "余白"
+
+#: ariadne/src/settings.rs
+msgid "窄"
+msgstr "狭い"
+
+#: ariadne/src/settings.rs
+msgid "代码和日志"
+msgstr "コードとログ"
+
+#: ariadne/src/settings.rs
+msgid "语法高亮"
+msgstr "構文の強調表示"
+
+#: ariadne/src/settings.rs
+msgid "显示行号"
+msgstr "行番号を表示"
+
+#: ariadne/src/settings.rs
+msgid "自动换行"
+msgstr "右端で折り返す"
+
+#: ariadne/src/settings.rs
+msgid "关闭后可横向滚动查看"
+msgstr "オフのときは横方向にスクロールして表示します"
+
+#: ariadne/src/settings.rs
+msgid "制表符宽度"
+msgstr "タブの幅"
+
+#: ariadne/src/settings.rs
+msgid "背景颜色"
+msgstr "背景色"
+
+#: ariadne/src/settings.rs
+msgid "所有文档"
+msgstr "すべてのドキュメント"
+
+#: ariadne/src/settings.rs
+msgid "平滑滚动"
+msgstr "スムーズ スクロール"
+
+#: ariadne/src/settings.rs
+msgid "关闭后按固定步长滚动"
+msgstr "オフのときは一定の幅ずつスクロールします"
+
+#: ariadne/src/settings.rs
+msgid "打开网址链接"
+msgstr "Web リンクを開く方法"
+
+#: ariadne/src/settings.rs
+msgid "选择“按住 Ctrl 单击”可避免误操作"
+msgstr "「Ctrl+クリック」を選択すると、誤操作を防げます"
+
+#: ariadne/src/settings.rs
+msgid "单击"
+msgstr "クリック"
+
+#: ariadne/src/settings.rs
+msgid "按住 Ctrl 单击"
+msgstr "Ctrl+クリック"
+
+#: ariadne/src/settings.rs
+msgid "快捷键"
+msgstr "ショートカット キー"
+
+#: ariadne/src/settings.rs
+msgid "关于"
+msgstr "バージョン情報"
+
+#: ariadne/src/settings.rs
+msgid "项目主页"
+msgstr "プロジェクト ページ"
+
+#: ariadne/src/settings.rs
+msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
+msgstr "ソース コード、ドキュメント、問題の報告。GPL-3.0 ライセンスで公開されています"
+
+#: ariadne/src/settings.rs
+msgid "打开"
+msgstr "開く"
+
+#: ariadne/src/settings.rs
+msgid "数据文件夹"
+msgstr "データ フォルダー"
+
+#: ariadne/src/settings.rs
+msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
+msgstr "設定と履歴の保存先です。Ariadne は開いたファイルを変更しません"
+
+#: ariadne/src/settings.rs
+msgid "打开文件夹"
+msgstr "フォルダーを開く"
+
+#: ariadne/src/settings.rs
+msgid "恢复默认设置"
+msgstr "既定の設定に戻す"
+
+#: ariadne/src/settings.rs
+msgid "重置所有设置并移除文件关联。历史记录不受影响"
+msgstr "すべての設定をリセットし、ファイルの関連付けを削除します。履歴には影響しません"
+
+#: ariadne/src/settings.rs
+msgid "恢复"
+msgstr "リセット"
+
+#: ariadne/src/sound.rs
+msgid "未找到音频输出设备"
+msgstr "オーディオ出力デバイスが見つかりません"
+
+#: ariadne/src/sound.rs
+msgid "不支持音频设备的格式 {format}"
+msgstr "オーディオ デバイスの形式 {format} には対応していません"
+
+#: ariadne/src/sound.rs
+msgid "音频设备没有响应"
+msgstr "オーディオ デバイスが応答していません"
+
+#: ariadne/src/subs.rs
+msgid "同名字幕文件"
+msgstr "同名の字幕ファイル"
+
+#: ariadne/src/subs.rs
+msgid "{kind} 文件"
+msgstr "{kind} ファイル"
+
+#: ariadne/src/subs.rs
+msgid "英语"
+msgstr "英語"
+
+#: ariadne/src/subs.rs
+msgid "日语"
+msgstr "日本語"
+
+#: ariadne/src/subs.rs
+msgid "韩语"
+msgstr "韓国語"
+
+#: ariadne/src/subs.rs
+msgid "法语"
+msgstr "フランス語"
+
+#: ariadne/src/subs.rs
+msgid "德语"
+msgstr "ドイツ語"
+
+#: ariadne/src/subs.rs
+msgid "西班牙语"
+msgstr "スペイン語"
+
+#: ariadne/src/subs.rs
+msgid "葡萄牙语"
+msgstr "ポルトガル語"
+
+#: ariadne/src/subs.rs
+msgid "意大利语"
+msgstr "イタリア語"
+
+#: ariadne/src/subs.rs
+msgid "俄语"
+msgstr "ロシア語"
+
+#: ariadne/src/subs.rs
+msgid "泰语"
+msgstr "タイ語"
+
+#: ariadne/src/subs.rs
+msgid "越南语"
+msgstr "ベトナム語"
+
+#: ariadne/src/subs.rs
+msgid "印尼语"
+msgstr "インドネシア語"
+
+#: ariadne/src/subs.rs
+msgid "马来语"
+msgstr "マレー語"
+
+#: ariadne/src/subs.rs
+msgid "阿拉伯语"
+msgstr "アラビア語"
+
+#: ariadne/src/subs.rs
+msgid "土耳其语"
+msgstr "トルコ語"
+
+#: ariadne/src/subs.rs
+msgid "荷兰语"
+msgstr "オランダ語"
+
+#: ariadne/src/subs.rs
+msgid "波兰语"
+msgstr "ポーランド語"
+
+#: ariadne/src/subs.rs
+msgid "瑞典语"
+msgstr "スウェーデン語"
+
+#: ariadne/src/subs.rs
+msgid "丹麦语"
+msgstr "デンマーク語"
+
+#: ariadne/src/subs.rs
+msgid "挪威语"
+msgstr "ノルウェー語"
+
+#: ariadne/src/subs.rs
+msgid "芬兰语"
+msgstr "フィンランド語"
+
+#: ariadne/src/subs.rs
+msgid "捷克语"
+msgstr "チェコ語"
+
+#: ariadne/src/subs.rs
+msgid "希腊语"
+msgstr "ギリシャ語"
+
+#: ariadne/src/subs.rs
+msgid "希伯来语"
+msgstr "ヘブライ語"
+
+#: ariadne/src/subs.rs
+msgid "印地语"
+msgstr "ヒンディー語"
+
+#: ariadne/src/subs.rs
+msgid "匈牙利语"
+msgstr "ハンガリー語"
+
+#: ariadne/src/subs.rs
+msgid "罗马尼亚语"
+msgstr "ルーマニア語"
+
+#: ariadne/src/subs.rs
+msgid "乌克兰语"
+msgstr "ウクライナ語"
+
+#: ariadne/src/subs.rs
+msgid "孟加拉语"
+msgstr "ベンガル語"
+
+#: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "字幕 {n}"
+
+#: ariadne/src/subs.rs
+msgid "仅外语部分"
+msgstr "外国語部分のみ"
+
+#: ariadne/src/subs.rs
+msgid "内嵌"
+msgstr "埋め込み"
+
+#: ariadne/src/subs.rs
+msgid "未找到此字幕"
+msgstr "この字幕が見つかりません"
+
+#: ariadne/src/subs.rs
+msgid "不支持此字幕格式：{what}"
+msgstr "この字幕形式には対応していません：{what}"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
+msgstr "字幕を読み取れません：ファイルが破損しているか、内容が拡張子と一致しません"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：{why}"
+msgstr "字幕を読み取れません：{why}"
+
+#: ariadne/src/subs.rs
+msgid "字幕预览示例"
+msgstr "字幕のプレビュー サンプル"
+
+#: ariadne/src/voices.rs
+msgid "音轨 {n}"
+msgstr "音声トラック {n}"
+
+#: ariadne/src/voices.rs
+msgid "口述影像"
+msgstr "音声解説"
+
+#: ariadne/src/voices.rs
+msgid "粤语"
+msgstr "広東語"
+
+#: ariadne/src/voices.rs
+msgid "普通话"
+msgstr "標準中国語"
+
+#: ariadne/ui/app.slint
+msgid "进度"
+msgstr "再生位置"
+
+#: ariadne/ui/app.slint
+msgid "暂停"
+msgstr "一時停止"
+
+#: ariadne/ui/app.slint
+msgid "播放"
+msgstr "再生"
+
+#: ariadne/ui/app.slint
+msgid "退出全屏"
+msgstr "全画面表示を終了"
+
+#: ariadne/ui/app.slint
+msgid "上一张"
+msgstr "前へ"
+
+#: ariadne/ui/app.slint
+msgid "下一张"
+msgstr "次へ"
+
+#: ariadne/ui/app.slint
+msgid "放映结束，单击鼠标退出"
+msgstr "スライドショーが終わりました。クリックすると終了します"
+
+#: ariadne/ui/app.slint
+msgid "示例文本"
+msgstr "サンプル テキスト"
+
+#: ariadne/ui/app.slint
+msgid "输入文字以预览此字体"
+msgstr "文字を入力すると、このフォントをプレビューできます"
+
+#: ariadne/ui/app.slint
+msgid "暂停自动放映"
+msgstr "スライドショーを一時停止"
+
+#: ariadne/ui/app.slint
+msgid "继续自动放映"
+msgstr "スライドショーを再開"
+
+#: ariadne/ui/app.slint
+msgid "逐层播放"
+msgstr "スライスを順に再生"
+
+#: ariadne/ui/app.slint
+msgid "继续播放"
+msgstr "再生を再開"
+
+#: ariadne/ui/app.slint
+msgid "放映此文件夹中的图片"
+msgstr "このフォルダーの画像でスライドショーを開始"
+
+#: ariadne/ui/app.slint
+msgid "胶片条"
+msgstr "フィルムストリップ"
+
+#: ariadne/ui/app.slint
+msgid "图层和尺寸"
+msgstr "レイヤーとサイズ"
+
+#: ariadne/ui/app.slint
+msgid "窗宽和窗位"
+msgstr "ウィンドウ幅とウィンドウ レベル"
+
+#: ariadne/ui/app.slint
+msgid "自动旋转"
+msgstr "自動回転"
+
+#: ariadne/ui/app.slint
+msgid "视角和显示方式"
+msgstr "視点と表示スタイル"
+
+#: ariadne/ui/app.slint
+msgid "声部"
+msgstr "パート"
+
+#: ariadne/ui/app.slint
+msgid "字号、页面颜色和版式"
+msgstr "フォント サイズ、ページの色、レイアウト"
+
+#: ariadne/ui/app.slint
+msgid "字号和背景颜色"
+msgstr "フォント サイズと背景色"
+
+#: ariadne/ui/app.slint
+msgid "翻页方式和页面颜色"
+msgstr "ページの表示方法と色"
+
+#: ariadne/ui/app.slint
+msgid "适合宽度 / 适合整页"
+msgstr "幅に合わせる / ページ全体を表示"
+
+#: ariadne/ui/app.slint
+msgid "恢复默认大小"
+msgstr "既定のサイズに戻す"
+
+#: ariadne/ui/app.slint
+msgid "适应窗口 / 原始大小"
+msgstr "ウィンドウに合わせる / 実際のサイズ"
+
+#: ariadne/ui/app.slint
+msgid "从当前页开始放映"
+msgstr "現在のページからスライドショーを開始"
+
+#: ariadne/ui/app.slint
+msgid "使用“{name}”编辑"
+msgstr "「{name}」で編集"
+
+#: ariadne/ui/app.slint
+msgid "关闭设置"
+msgstr "設定を閉じる"
+
+#: ariadne/ui/app.slint
+msgid "最小化"
+msgstr "最小化"
+
+#: ariadne/ui/app.slint
+msgctxt "窗口"
+msgid "还原"
+msgstr "元のサイズに戻す"
+
+#: ariadne/ui/app.slint
+msgid "最大化"
+msgstr "最大化"
+
+#: ariadne/ui/app.slint
+msgid "关闭"
+msgstr "閉じる"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置起点"
+msgstr "A-B リピート：始点を設定"
+
+#: ariadne/ui/app.slint
+msgid "A-B 循环：设置终点"
+msgstr "A-B リピート：終点を設定"
+
+#: ariadne/ui/app.slint
+msgid "取消 A-B 循环"
+msgstr "A-B リピートを解除"
+
+#: ariadne/ui/app.slint
+msgid "关闭字幕"
+msgstr "字幕をオフにする"
+
+#: ariadne/ui/app.slint
+msgid "同步"
+msgstr "タイミング"
+
+#: ariadne/ui/app.slint
+msgid "提前 0.1 秒"
+msgstr "0.1 秒早める"
+
+#: ariadne/ui/app.slint
+msgid "延后 0.1 秒"
+msgstr "0.1 秒遅らせる"
+
+#: ariadne/ui/app.slint
+msgid "减小"
+msgstr "減らす"
+
+#: ariadne/ui/app.slint
+msgid "增大"
+msgstr "増やす"
+
+#: ariadne/ui/app.slint
+msgid "选择字幕文件…"
+msgstr "字幕ファイルを選択…"
+
+#: ariadne/ui/app.slint
+msgid "打开链接"
+msgstr "リンクを開く"
+
+#: ariadne/ui/app.slint
+msgid "复制链接地址"
+msgstr "リンクのアドレスをコピー"
+
+#: ariadne/ui/app.slint
+msgid "复制"
+msgstr "コピー"
+
+#: ariadne/ui/app.slint
+msgid "全选"
+msgstr "すべて選択"
+
+#: ariadne/ui/app.slint
+msgid "查找…"
+msgstr "検索…"
+
+#: ariadne/ui/app.slint
+msgid "使用编辑软件打开…"
+msgstr "編集ソフトウェアで開く…"
+
+#: ariadne/ui/app.slint
+msgid "编辑此文件时使用"
+msgstr "このファイルの編集に使用するプログラム"
+
+#: ariadne/ui/app.slint
+msgid "编辑 {kind} 文件时使用"
+msgstr "{kind} ファイルの編集に使用するプログラム"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于此文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "このファイルに適した編集ソフトウェアが見つかりません。プログラムを選択してください。選択したプログラムは、今後この種類のファイルの編集に使用されます"
+
+#: ariadne/ui/app.slint
+msgid "未找到适用于 {kind} 文件的编辑软件，请选择程序。所选程序将用于以后编辑此类文件"
+msgstr "{kind} ファイルに適した編集ソフトウェアが見つかりません。プログラムを選択してください。選択したプログラムは、今後この種類のファイルの編集に使用されます"
+
+#: ariadne/ui/app.slint
+msgid "可打开"
+msgstr "開くことが可能"
+
+#: ariadne/ui/app.slint
+msgid "恢复自动选择"
+msgstr "自動選択に戻す"
+
+#: ariadne/ui/app.slint
+msgid "减小字号"
+msgstr "フォント サイズを小さくする"
+
+#: ariadne/ui/app.slint
+msgid "字号 {n}"
+msgstr "フォント サイズ {n}"
+
+#: ariadne/ui/app.slint
+msgid "增大字号"
+msgstr "フォント サイズを大きくする"
+
+#: ariadne/ui/app.slint
+msgid "连续"
+msgstr "連続"
+
+#: ariadne/ui/desks.slint
+msgid "显示方式"
+msgstr "表示スタイル"
+
+#: ariadne/ui/desks.slint
+msgid "窗位（亮度中心）"
+msgstr "ウィンドウ レベル（明るさの中心）"
+
+#: ariadne/ui/desks.slint
+msgid "窗位"
+msgstr "ウィンドウ レベル"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽（亮度范围）"
+msgstr "ウィンドウ幅（明るさの範囲）"
+
+#: ariadne/ui/desks.slint
+msgid "窗宽"
+msgstr "ウィンドウ幅"
+
+#: ariadne/ui/desks.slint
+msgid "此幻灯片没有备注"
+msgstr "このスライドにノートはありません"
+
+#: ariadne/ui/desks.slint
+msgid "当前层"
+msgstr "現在のスライス"
+
+#: ariadne/ui/desks.slint
+msgid "倍速"
+msgstr "再生速度"
+
+#: ariadne/ui/desks.slint
+msgid "取消静音"
+msgstr "ミュートを解除"
+
+#: ariadne/ui/pages.slint
+msgid "上一首"
+msgstr "前の曲"
+
+#: ariadne/ui/pages.slint
+msgid "下一首"
+msgstr "次の曲"
+
+#: ariadne/ui/pages.slint
+msgid "曲目"
+msgstr "曲目"
+
+#: ariadne/ui/pages.slint
+msgid "此文件受密码保护"
+msgstr "このファイルはパスワードで保護されています"
+
+#: ariadne/ui/pages.slint
+msgid "密码仅在本次运行期间保留，不会写入磁盘"
+msgstr "パスワードは Ariadne の実行中にのみ保持され、ディスクには書き込まれません"
+
+#: ariadne/ui/pages.slint
+msgid "密码"
+msgstr "パスワード"
+
+#: ariadne/ui/pages.slint
+msgid "隐藏密码"
+msgstr "パスワードを隠す"
+
+#: ariadne/ui/pages.slint
+msgid "显示密码"
+msgstr "パスワードを表示"
+
+#: ariadne/ui/pages.slint
+msgid "密码错误，请重试"
+msgstr "パスワードが正しくありません。もう一度入力してください"
+
+#: ariadne/ui/pages.slint
+msgid "将文件拖放到此处"
+msgstr "ここにファイルをドロップしてください"
+
+#: ariadne/ui/pages.slint
+msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
+msgstr "画像、動画、音楽、ドキュメント、表、スライド、電子書籍、3D モデル、図面に対応しています"
+
+#: ariadne/ui/pages.slint
+msgid "打开文件…"
+msgstr "ファイルを開く…"
+
+#: ariadne/ui/pages.slint
+msgid "继续"
+msgstr "続行"
+
+#: ariadne/ui/pages.slint
+msgid "前进和后退"
+msgstr "進む/戻る"
+
+#: ariadne/ui/pages.slint
+msgid "切换文件"
+msgstr "ファイルの切り替え"
+
+#: ariadne/ui/parts.slint
+msgid "内容不完整：{why}"
+msgstr "内容が不完全です：{why}"
+
+#: ariadne/ui/parts.slint
+msgid "滚动"
+msgstr "スクロール"
+
+#: ariadne/ui/parts.slint
+msgid "还原"
+msgstr "元に戻す"
+
+#: ariadne/ui/reader.slint
+msgid "查找内容"
+msgstr "検索する文字列"
+
+#: ariadne/ui/reader.slint
+msgid "最终版本"
+msgstr "最終版"
+
+#: ariadne/ui/reader.slint
+msgid "显示修订"
+msgstr "変更箇所を表示"
+
+#: ariadne/ui/reader.slint
+msgid "页码"
+msgstr "ページ番号"
+
+#: ariadne/ui/settings.slint
+msgid "颜色 {n}"
+msgstr "色 {n}"
+
+#: ariadne/ui/settings.slint
+msgid "恢复默认快捷键"
+msgstr "既定のショートカット キーに戻す"
+
+#: ariadne/ui/settings.slint
+msgid "“{name}”的快捷键"
+msgstr "「{name}」のショートカット キー"
+
+#: ariadne/ui/settings.slint
+msgid "请按下新的快捷键，Esc 取消"
+msgstr "新しいショートカット キーを押してください。Esc キーを押すとキャンセルします"
+
+#: ariadne/ui/settings.slint
+msgid "搜索设置"
+msgstr "設定の検索"
+
+#: ariadne/ui/settings.slint
+msgid "未找到匹配的设置"
+msgstr "一致する設定が見つかりません"
+
+#: ariadne/ui/table.slint
+msgid "单元格内容"
+msgstr "セルの内容"

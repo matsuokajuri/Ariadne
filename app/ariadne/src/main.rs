@@ -2,10 +2,14 @@
 // 自动检查要在命令行里打印结果，平时不带黑窗口。
 #![cfg_attr(not(feature = "script"), windows_subsystem = "windows")]
 
+#[macro_use]
+extern crate ariadne_lang;
+
 mod app;
 mod cells;
 mod desk;
 mod editors;
+mod faces;
 mod files;
 mod films;
 mod frame;
@@ -108,9 +112,46 @@ fn use_soundfont() {
     specular_video::synth_sound::set_soundfont(Some(own).filter(|p| p.is_file()));
 }
 
+/// 界面里写着的文字换成现在的语言，连同字体。
+fn wear_words(ui: &AppWindow) {
+    let words = ui.global::<T>();
+    words.set_font(ariadne_lang::current().font.into());
+    words.set_lang(ariadne_lang::index() as i32);
+    use_fallbacks();
+}
+
+/// 界面字体里没有的汉字、假名和谚文用哪些字体，前面的优先。
+///
+/// 不指定的话，系统只给一个字体，而且按 Windows 的语言给：日文字体里没有的简体字会显示成方框。
+fn use_fallbacks() {
+    use slint::fontique_012::{fontique, shared_collection};
+    // 雅黑里简体、繁体和日文汉字都有，一行字不会一半一个样子。
+    let han = [
+        "Microsoft YaHei UI",
+        "Microsoft JhengHei UI",
+        "Yu Gothic UI",
+        "Malgun Gothic",
+        "SimSun-ExtB",
+        "MingLiU-ExtB",
+    ];
+    let kana = ["Yu Gothic UI", "Microsoft YaHei UI"];
+    let mut fonts = shared_collection();
+    for (script, names) in [
+        (b"Hani", &han[..]),
+        (b"Hira", &kana),
+        (b"Kana", &kana),
+        (b"Hang", &["Malgun Gothic"]),
+    ] {
+        let ids: Vec<_> = names.iter().filter_map(|n| fonts.family_id(n)).collect();
+        let script = fontique::Script::from_bytes(*script);
+        fonts.set_fallbacks(fontique::FallbackKey::new(script, None), ids.into_iter());
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     settings::load();
     let set = settings::now();
+    ariadne_lang::set(set.language());
     if set.single == 1 && first_file().is_some_and(|p| frame::hand_over(&p)) {
         return Ok(());
     }
@@ -176,6 +217,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(ui) => keys::now(ui.get_desk(), &text).into(),
             None => text,
         });
+    let words = ui.global::<T>();
+    words.on_look(|_, text| ariadne_lang::look(&text).into());
+    words.on_fill(|text, value| ariadne_lang::fill_one(&text, &value).into());
+    wear_words(&ui);
     let app = app::App::new(&ui);
 
     macro_rules! on {
@@ -348,7 +393,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "script")]
     if std::env::args_os().nth(1).as_deref() == Some("--script".as_ref()) {
         let file = std::env::args_os().nth(2);
-        let file = file.ok_or("--script 后面要有脚本文件")?;
+        let file = file.ok_or(t!("--script 后面要有脚本文件"))?;
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
     }
     if let Some(p) = first_file() {

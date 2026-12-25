@@ -3,17 +3,19 @@
 use std::cmp::{Ordering, Reverse};
 use std::path::{Path, PathBuf};
 
+use ariadne_lang::Key;
+
 use crate::settings;
 
 /// 一小组扩展名：在设置里叫什么，资源管理器的“类型”里叫什么（“MP4 视频”），有哪些。
 pub struct Part {
-    pub name: &'static str,
-    pub kind: &'static str,
+    pub name: Key,
+    pub kind: Key,
     /// 两头和中间都有空格，常见的在前。
     pub list: &'static str,
 }
 
-const fn part(name: &'static str, kind: &'static str, list: &'static str) -> Part {
+const fn part(name: Key, kind: Key, list: &'static str) -> Part {
     Part { name, kind, list }
 }
 
@@ -23,13 +25,13 @@ const fn part(name: &'static str, kind: &'static str, list: &'static str) -> Par
 /// 视频。
 pub const VIDEO: &[Part] = &[
     part(
-        "常用格式",
-        "视频",
+        key!("常用格式"),
+        key!("视频"),
         " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp ",
     ),
     part(
-        "其他格式",
-        "视频",
+        key!("其他格式"),
+        key!("视频"),
         " f4v mk3d divx asf trp tp m2t mpe m1v m2v ogv ogm 3g2 mxf dv wtv nut y4m ivf amv \
 h264 264 h265 hevc 265 ",
     ),
@@ -38,24 +40,24 @@ h264 264 h265 hevc 265 ",
 /// 音乐页的曲目列表里列出的类型。
 pub const SOUND: &[Part] = &[
     part(
-        "常用格式",
-        "音频",
+        key!("常用格式"),
+        key!("音频"),
         " mp3 flac m4a wav aac ogg opus wma ape m4b aif aiff ",
     ),
-    part("MIDI", "MIDI 音乐", " mid midi kar rmi "),
+    part(Key("MIDI"), key!("MIDI 音乐"), " mid midi kar rmi "),
     part(
-        "其他无损和录音格式",
-        "音频",
+        key!("其他无损和录音格式"),
+        key!("音频"),
         " wv tta tak mpc dsf dff shn caf w64 rf64 aifc au snd voc oga spx ra m4r amr awb ",
     ),
     part(
-        "影碟格式",
-        "音频",
+        key!("影碟格式"),
+        key!("音频"),
         " ac3 eac3 ec3 dts dtshd mka mp2 thd mlp ",
     ),
     part(
-        "模块音乐",
-        "模块音乐",
+        key!("模块音乐"),
+        key!("模块音乐"),
         " mod s3m xm it 669 far med mtm okt stm ult ",
     ),
 ];
@@ -63,29 +65,29 @@ pub const SOUND: &[Part] = &[
 /// 照片和图画：胶片条里列出来，放映时一张张换。
 pub const PICTURE: &[Part] = &[
     part(
-        "常用格式",
-        "图片",
+        key!("常用格式"),
+        key!("图片"),
         " jpg jpeg png webp heic heif avif gif bmp tif tiff svg ico jxl ",
     ),
     part(
-        "相机 RAW",
-        "相机 RAW",
+        key!("相机 RAW"),
+        key!("相机 RAW"),
         " dng cr2 cr3 crw nef nrw arw sr2 srf raf orf rw2 pef srw 3fr fff iiq dcr kdc mef mos mrw \
 erf rwl x3f ",
     ),
     part(
-        "绘图和设计软件",
-        "设计文件",
+        key!("绘图和设计软件"),
+        key!("设计文件"),
         " psd psb psp pspimage xcf kra ora pdn procreate ase aseprite afphoto afdesign ",
     ),
     part(
-        "矢量图",
-        "矢量图",
+        key!("矢量图"),
+        key!("矢量图"),
         " svgz emf wmf emz wmz cdr cgm wpg pct pict pic ",
     ),
     part(
-        "其他格式",
-        "图片",
+        key!("其他格式"),
+        key!("图片"),
         " jpe jfif apng jng mng jp2 j2k jpx jph jls hif icns tga qoi pnm ppm pgm pbm pam pfm pcx dcx \
 dds ktx ktx2 exr hdr ani cur jxr wdp hdp sgi rgb ras sun xbm xpm xwd dpx cin mpo flif bpg wbmp \
 iff lbm ",
@@ -94,53 +96,61 @@ iff lbm ",
 
 /// 文档和书。
 pub const PAPER: &[Part] = &[
-    part("固定版式文档", "文档", " pdf xps oxps djvu djv ps eps ai "),
-    part("电子书", "电子书", " epub mobi azw azw3 fb2 chm "),
     part(
-        "文字文档",
-        "文档",
+        key!("固定版式文档"),
+        key!("文档"),
+        " pdf xps oxps djvu djv ps eps ai ",
+    ),
+    part(
+        key!("电子书"),
+        key!("电子书"),
+        " epub mobi azw azw3 fb2 chm ",
+    ),
+    part(
+        key!("文字文档"),
+        key!("文档"),
         " docx doc docm dotx dot rtf odt ott oth fodt ",
     ),
     part(
-        "表格",
-        "表格",
+        key!("表格"),
+        key!("表格"),
         " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods ",
     ),
     part(
-        "幻灯片",
-        "幻灯片",
+        key!("幻灯片"),
+        key!("幻灯片"),
         " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
     ),
-    part("绘图和公式", "文档", " odg otg fodg odf "),
+    part(key!("绘图和公式"), key!("文档"), " odg otg fodg odf "),
 ];
 
 /// 三维、图纸、地图、字体，和医学、天文、显微镜的数据。
 pub const SPECIAL: &[Part] = &[
     part(
-        "三维模型",
-        "三维模型",
+        key!("三维模型"),
+        key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep splat spz ",
     ),
-    part("点云", "点云", " las laz pcd xyz e57 "),
-    part("分子和晶体", "分子结构", " pdb cif mol sdf "),
+    part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
+    part(key!("分子和晶体"), key!("分子结构"), " pdb cif mol sdf "),
     part(
-        "图纸和图表",
-        "图纸",
+        key!("图纸和图表"),
+        key!("图纸"),
         " dwg dxf gds gbr gerber kicad_pcb kicad_sch vsd vsdx drawio excalidraw ",
     ),
     part(
-        "地图和轨迹",
-        "地图",
+        key!("地图和轨迹"),
+        key!("地图"),
         " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea ",
     ),
     part(
-        "字体",
-        "字体",
+        key!("文件类型", "字体"),
+        key!("文件类型", "字体"),
         " ttf otf ttc otc woff woff2 eot dfont pfb pfa ",
     ),
     part(
-        "医学、天文和显微镜",
-        "科学数据",
+        key!("医学、天文和显微镜"),
+        key!("科学数据"),
         " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm ",
     ),
 ];
@@ -148,25 +158,29 @@ pub const SPECIAL: &[Part] = &[
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
 pub const TEXT: &[Part] = &[
     part(
-        "文本",
-        "文本",
+        key!("文本"),
+        key!("文本"),
         " txt text md markdown log nfo diz tex bib ini ",
     ),
     part(
-        "数据",
-        "数据",
+        key!("数据"),
+        key!("数据"),
         " csv tsv json jsonl xml yaml yml toml ipynb ",
     ),
-    part("网页", "网页", " html htm xhtml mhtml "),
+    part(key!("网页"), key!("网页"), " html htm xhtml mhtml "),
     part(
-        "数据库和数据表",
-        "数据",
+        key!("数据库和数据表"),
+        key!("数据"),
         " sqlite sqlite3 db3 dbf parquet feather arrow ",
     ),
 ];
 
 /// 播放列表。
-pub const LISTS: &[Part] = &[part("播放列表", "播放列表", " m3u m3u8 pls xspf ")];
+pub const LISTS: &[Part] = &[part(
+    key!("播放列表"),
+    key!("播放列表"),
+    " m3u m3u8 pls xspf ",
+)];
 
 fn listed(p: &Path, list: &str) -> bool {
     p.extension()

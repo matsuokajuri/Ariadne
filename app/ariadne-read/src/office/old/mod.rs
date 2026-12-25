@@ -76,9 +76,7 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
     let broken = || DecodeError::Malformed("not an Office document".into());
     let file = specular_cfb::Cfb::open(bytes).map_err(|_| broken())?;
     if file.exists("PP40") && !file.exists(&format!("{}PowerPoint Document", ppt::DUAL)) {
-        return Err(DecodeError::Unsupported(
-            "暂不支持 PowerPoint 95 及更早版本的格式".into(),
-        ));
+        return Err(crate::told(t!("不支持 PowerPoint 95 及更早版本的格式")));
     }
     match kind(&file).ok_or_else(broken)? {
         Kind::Word => doc::convert(&Streams::new(&file)?),

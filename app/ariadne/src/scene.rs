@@ -5,6 +5,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
+use ariadne_lang::grouped;
 use slint::wgpu_30::wgpu;
 use specular_core::CancelToken;
 use specular_decode::{MeshModel, PointsModel, Session, Tiles3dModel, Tiles3dView};
@@ -70,11 +71,11 @@ pub fn install(
 }
 
 /// 从哪边看，按菜单里的顺序。
-const ANGLES: [(StandardView, &str); 4] = [
-    (StandardView::Iso, "等轴测"),
-    (StandardView::Front, "正面"),
-    (StandardView::Side, "侧面"),
-    (StandardView::Top, "顶面"),
+const ANGLES: [(StandardView, ariadne_lang::Key); 4] = [
+    (StandardView::Iso, key!("视角", "等轴测")),
+    (StandardView::Front, key!("视角", "正面")),
+    (StandardView::Side, key!("视角", "侧面")),
+    (StandardView::Top, key!("视角", "顶面")),
 ];
 
 /// 菜单里的一行。
@@ -196,29 +197,23 @@ pub fn of(s: &dyn Session) -> Option<Scene> {
 /// 标题旁的一句：有多少个面、点、原子。
 pub fn note(s: &dyn Session) -> Option<String> {
     if let Some(m) = s.mesh() {
-        Some(format!("{} 个面", grouped(m.mesh.triangle_count() as u64)))
+        Some(tf!("{n} 个面", n = grouped(m.mesh.triangle_count() as u64)))
     } else if let Some(m) = s.points() {
-        Some(format!("{} 个点", grouped(m.loading.info.total)))
+        Some(tf!("{n} 个点", n = grouped(m.loading.info.total)))
     } else if let Some(m) = s.splats() {
-        Some(format!("{} 个点", grouped(m.splats.positions.len() as u64)))
+        Some(tf!(
+            "{n} 个点",
+            n = grouped(m.splats.positions.len() as u64)
+        ))
     } else if let Some(m) = s.molecule() {
-        Some(format!("{} 个原子", grouped(m.molecule.atoms.len() as u64)))
+        Some(tf!(
+            "{n} 个原子",
+            n = grouped(m.molecule.atoms.len() as u64)
+        ))
     } else {
         s.tracts()
-            .map(|m| format!("{} 条纤维", grouped(m.tracts.streamlines() as u64)))
+            .map(|m| tf!("{n} 条纤维", n = grouped(m.tracts.streamlines() as u64)))
     }
-}
-
-fn grouped(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 fn upload(stage: &mut Stage, m: &MeshModel) -> MeshGpu {
@@ -363,24 +358,24 @@ impl Scene {
                 let (r, d) = a.basis();
                 let near = |x: [f64; 3], y: [f64; 3]| (0..3).all(|k| (x[k] - y[k]).abs() < 1e-3);
                 let on = near(r, self.cam.right) && near(d, self.cam.down);
-                Some((Way::Angle(a), name, on))
+                Some((Way::Angle(a), name.text(), on))
             })
             .collect();
         let more: Vec<_> = match &self.what {
             What::Mesh { shading, .. } => [
-                (Shading::Shaded, "实体"),
-                (Shading::Edges, "实体和边线"),
-                (Shading::Wireframe, "线框"),
-                (Shading::XRay, "半透明"),
+                (Shading::Shaded, t!("实体")),
+                (Shading::Edges, t!("实体和边线")),
+                (Shading::Wireframe, t!("线框")),
+                (Shading::XRay, t!("半透明")),
             ]
             .iter()
             .map(|&(k, name)| Some((Way::Shading(k), name, k == *shading)))
             .collect(),
             What::Cloud { model, colour, .. } => [
-                (PointColour::Rgb, "原始颜色"),
-                (PointColour::Elevation, "按高度着色"),
-                (PointColour::Intensity, "按反射强度着色"),
-                (PointColour::Classification, "按类别着色"),
+                (PointColour::Rgb, t!("原始颜色")),
+                (PointColour::Elevation, t!("按高度着色")),
+                (PointColour::Intensity, t!("按反射强度着色")),
+                (PointColour::Classification, t!("按类别着色")),
             ]
             .iter()
             .filter(|(k, _)| k.available(&model.loading.info.channels))
@@ -389,9 +384,9 @@ impl Scene {
             What::Molecule {
                 molecule, style, ..
             } => [
-                (Style::Cartoon, "飘带"),
-                (Style::BallStick, "球棍"),
-                (Style::Spacefill, "空间填充"),
+                (Style::Cartoon, t!("飘带")),
+                (Style::BallStick, t!("球棍")),
+                (Style::Spacefill, t!("空间填充")),
             ]
             .iter()
             .filter(|(k, _)| *k != Style::Cartoon || molecule.has_cartoon())
@@ -404,7 +399,7 @@ impl Scene {
             v.extend(more);
         }
         v.push(None);
-        v.push(Some((Way::Grid, "地面网格", self.grid)));
+        v.push(Some((Way::Grid, t!("地面网格"), self.grid)));
         v
     }
 
@@ -816,13 +811,6 @@ fn pass<'a>(enc: &'a mut wgpu::CommandEncoder, to: &wgpu::TextureView) -> wgpu::
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn numbers_people_read() {
-        assert_eq!(grouped(0), "0");
-        assert_eq!(grouped(999), "999");
-        assert_eq!(grouped(1_234_567), "1,234,567");
-    }
 
     /// 点越多画得越小，但总看得见。
     #[test]

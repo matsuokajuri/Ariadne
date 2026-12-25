@@ -170,7 +170,7 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 
 | Tab | Some of what it changes |
 |---|---|
-| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were, opening files by double click, the editor for each kind of file |
+| General | The language of the interface, light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were, opening files by double click, the editor for each kind of file |
 | Playback | What happens at the end of a video, how far the arrow keys jump, the wheel for volume or position, what a click and a double click do, brightness and contrast, deinterlacing |
 | Sound | Output device, ten-band equaliser, balance, clearer speech, volume up to 200%, the SoundFont for MIDI |
 | Subtitles | Preferred language; font, size, colour, outline and background; inside the picture or on the black bar |
@@ -178,9 +178,11 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 | Documents and books | Scrolling, page by page or two pages side by side; paper colour; font, spacing and margins for books; colours and line numbers for code |
 | Keys | Most of the keys above can be changed; if one is taken, it says by what |
 
+The interface speaks 20 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা and العربية. It follows the display language of Windows, or uses English if Windows is set to another one; to choose yourself, go to Language under General. Subtitles are picked in the same language unless you set another. Every language except Simplified Chinese was translated by AI and has not been checked by native speakers, so please [report mistakes](https://github.com/matsuokajuri/Ariadne/issues/new?template=translation.yml) or [correct them](app/ariadne-lang/locales).
+
 Settings and reading positions are kept in `%LOCALAPPDATA%\Ariadne`, and one button puts everything back as it was.
 
-To open files in Ariadne with a double click, turn on 「注册文件关联」 (register file associations) under General. Each kind (video, music, pictures and so on) opens a page of its own where you turn all of its formats on or off, or pick them one by one. Then press 「打开 Windows 设置…」 (open Windows Settings) and pick it for each file type; Windows leaves that last step to you alone. This is off unless you turn it on. It adds entries to your own part of the registry, leaves those of other programs untouched, and removes everything when you turn it off. If you move `ariadne.exe`, start it once and the entries follow; before deleting the program, turn this off.
+To open files in Ariadne with a double click, turn on “Register file associations” under General. Each kind (video, music, pictures and so on) opens a page of its own where you turn all of its formats on or off, or pick them one by one. Then press “Open Windows Settings…” and pick it for each file type; Windows leaves that last step to you alone. This is off unless you turn it on. It adds entries to your own part of the registry, leaves those of other programs untouched, and removes everything when you turn it off. If you move `ariadne.exe`, start it once and the entries follow; before deleting the program, turn this off.
 
 ## Build it
 

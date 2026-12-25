@@ -96,7 +96,7 @@ fn to_rgb(mut r: Raster) -> Result<Raster, String> {
         });
     }
     if matches!(r.layout, PixelLayout::Yuv(_)) {
-        r = yuv::to_rgb(&r).ok_or("画面数据不完整")?;
+        r = yuv::to_rgb(&r).ok_or(t!("画面数据不完整"))?;
     }
     Ok(r)
 }
@@ -104,15 +104,15 @@ fn to_rgb(mut r: Raster) -> Result<Raster, String> {
 fn convert(r: Raster, o: Orientation, icc: Option<&Ink>) -> Result<Rgba, String> {
     let r = to_rgb(r)?;
     let (w, h) = (r.width as usize, r.height as usize);
-    let first = r.planes.first().ok_or("没有画面数据")?;
+    let first = r.planes.first().ok_or(t!("没有画面数据"))?;
     let bpp = r.layout.pixel_bytes();
     if w == 0 || h == 0 || first.data.len() < first.stride * (h - 1) + w * bpp {
-        return Err("画面数据不完整".into());
+        return Err(t!("画面数据不完整").into());
     }
     let mut out = vec![255u8; w * h * 4];
     let layout = r.layout;
     if layout == PixelLayout::Rgb && r.planes.len() < 3 {
-        return Err("画面数据不完整".into());
+        return Err(t!("画面数据不完整").into());
     }
     // 编码里已经说明了颜色的，不看配置文件。
     let ink = match layout {

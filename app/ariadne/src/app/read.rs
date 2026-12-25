@@ -74,9 +74,9 @@ impl App {
         if again.is_none() && r.page() > 0 && place.is_some() {
             let at = match desk {
                 Desk::Book => format!("{:.0}%", r.strip.place_end() * 100.0),
-                _ => format!("第 {} 页", r.numbers.called(r.page())),
+                _ => tf!("第 {page} 页", page = r.numbers.called(r.page())),
             };
-            self.toast_with(&format!("从上次位置继续：{at}"), "返回开头");
+            self.toast_with(&tf!("从上次位置继续：{at}", at), t!("返回开头"));
         }
         self.reader = Some(r);
         self.ask_quotes();
@@ -168,7 +168,7 @@ impl App {
         d.set_hint(if chapter.is_empty() {
             d.get_page_no()
         } else {
-            format!("{}　{chapter}", d.get_page_no()).into()
+            format!("{}    {chapter}", d.get_page_no()).into()
         });
         if self.desk() == Desk::Text {
             d.set_letters(ui.get_zoom());
@@ -316,7 +316,7 @@ impl App {
             return;
         };
         let Some((page, area)) = n.pick(&ui, i) else {
-            return self.toast("此批注没有位置信息");
+            return self.toast(t!("此批注没有位置信息"));
         };
         r.leave_mark();
         r.stop();
@@ -330,7 +330,7 @@ impl App {
     pub fn copy_note(&mut self, i: i32) {
         let n = self.notes.as_ref();
         if let Some(t) = usize::try_from(i).ok().and_then(|i| n?.copy(i)) {
-            self.put(t, "批注");
+            self.put(t, t!("批注"));
         }
     }
 
@@ -359,7 +359,7 @@ impl App {
         self.chapters = pages;
         self.ui()
             .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| Choice {
-                text: ("　".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
+                text: ("    ".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
                 note: numbers.called(*p).into(),
                 ..Choice::default()
             })));
@@ -394,7 +394,7 @@ impl App {
             }
             _ => {
                 let all = r.strip.count();
-                self.toast(&format!("共 {all} 页"));
+                self.toast(&tf!("共 {n} 页", n = all));
                 // 框里写的不算数，换回正看的那页。
                 let now = r.numbers.called(r.page());
                 let ui = self.ui();
@@ -429,9 +429,9 @@ impl App {
                 return self.layout();
             }
             return self.toast(if forward {
-                "已经是最后一页"
+                t!("已经是最后一页")
             } else {
-                "已经是第一页"
+                t!("已经是第一页")
             });
         }
         let inside = self
@@ -443,8 +443,8 @@ impl App {
             None if self.desk() == Desk::Scan => {}
             None => self.step_file(forward),
             Some((Desk::Scan, ..)) => self.step_slices(if forward { 1 } else { -1 }),
-            Some((_, p, all)) if forward && p + 1 >= all => self.toast("已经是最后一张"),
-            Some((_, 0, _)) if !forward => self.toast("已经是第一张"),
+            Some((_, p, all)) if forward && p + 1 >= all => self.toast(t!("已经是最后一张")),
+            Some((_, 0, _)) if !forward => self.toast(t!("已经是第一张")),
             Some((_, p, _)) => self.go_page(if forward { p + 1 } else { p - 1 }),
         }
     }
@@ -455,9 +455,9 @@ impl App {
             r.stop();
             if !r.strip.screen(down) {
                 self.toast(if down {
-                    "已到达末尾"
+                    t!("已到达末尾")
                 } else {
-                    "已到达开头"
+                    t!("已到达开头")
                 });
             }
         } else if let Some(g) = &mut self.grid {
@@ -561,7 +561,7 @@ impl App {
             flow_of(self.style.flow)
         };
         if self.desk() == Desk::Book && flow != flow_of(self.style.flow) {
-            self.toast("窗口宽度不足，无法显示双页");
+            self.toast(t!("窗口宽度不足，无法显示双页"));
         }
         if let Some(r) = &mut self.reader {
             r.stop();
@@ -680,7 +680,10 @@ impl App {
                 let d = self.steps.signum() as i32;
                 self.steps = 0.0;
                 self.set_letters(d);
-                self.toast(&format!("字号 {:.0}%", self.style.letters * 100.0));
+                self.toast(&tf!(
+                    "字号 {n}%",
+                    n = format!("{:.0}", self.style.letters * 100.0)
+                ));
             }
             return;
         }
@@ -707,7 +710,7 @@ impl App {
         match self.desk() {
             Desk::Book => {
                 self.set_letters(0);
-                return self.toast("字号 100%");
+                return self.toast(t!("字号 100%"));
             }
             Desk::Text => {
                 let Some(r) = &mut self.reader else { return };
@@ -722,7 +725,11 @@ impl App {
         }
         if self.show.is_none() {
             self.set_fit(i32::from(all));
-            self.toast(if all { "适合整页" } else { "适合宽度" });
+            self.toast(if all {
+                t!("适合整页")
+            } else {
+                t!("适合宽度")
+            });
         }
     }
 

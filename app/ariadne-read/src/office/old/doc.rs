@@ -155,9 +155,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         return Err(broken());
     }
     if u16_at(main, 2).unwrap_or(0) < 0xC1 {
-        return Err(DecodeError::Unsupported(
-            "暂不支持 Word 95 及更早版本的格式".into(),
-        ));
+        return Err(crate::told(t!("不支持 Word 95 及更早版本的格式")));
     }
     let table = file
         .read(if flags & 0x200 != 0 {

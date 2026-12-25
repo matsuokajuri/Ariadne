@@ -211,7 +211,7 @@ impl Maker<'_> {
             12.0,
         );
         let lang = if face.lang.is_empty() {
-            "zh-CN"
+            crate::home::home().tag
         } else {
             &face.lang
         };

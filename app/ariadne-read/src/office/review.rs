@@ -285,7 +285,7 @@ impl Review {
             _ => Mark::Restyled,
         };
         let at = if mark == Mark::Restyled {
-            self.restyle(e, "格式".into());
+            self.restyle(e, t!("格式更改").into());
             self.changes.last().copied()
         } else {
             Some(self.begin(mark, e))
@@ -572,7 +572,7 @@ pub fn spoken(e: &El, live: bool) -> String {
             "noBreakHyphen" => s.push('-'),
             "del" | "moveFrom" if live => {}
             "pPr" | "rPr" | "instrText" | "delInstrText" | "Fallback" => {}
-            "drawing" | "pict" | "object" => s.push_str(if live { "" } else { "［图］" }),
+            "drawing" | "pict" | "object" => s.push_str(if live { "" } else { t!("［图］") }),
             _ => s.push_str(&spoken(k, live)),
         }
     }
@@ -581,37 +581,38 @@ pub fn spoken(e: &El, live: bool) -> String {
 
 /// 改之前是 `old`，现在是 `new`：改了哪些样子。
 pub fn differences(old: Option<&El>, new: &El) -> String {
-    const NAMES: [(&str, &str); 25] = [
-        ("rFonts", "字体"),
-        ("sz", "字号"),
-        ("b", "粗体"),
-        ("i", "斜体"),
-        ("u", "下划线"),
-        ("strike", "删除线"),
-        ("dstrike", "双删除线"),
-        ("color", "颜色"),
-        ("highlight", "突出显示"),
-        ("shd", "底纹"),
-        ("vertAlign", "上下标"),
-        ("caps", "大写"),
-        ("smallCaps", "小型大写"),
-        ("vanish", "隐藏"),
-        ("spacing", "间距"),
-        ("w", "字宽"),
-        ("rStyle", "字符样式"),
-        ("pStyle", "段落样式"),
-        ("jc", "对齐"),
-        ("ind", "缩进"),
-        ("numPr", "编号"),
-        ("tabs", "制表位"),
-        ("pBdr", "边框"),
-        ("keepNext", "与下段同页"),
-        ("pageBreakBefore", "段前分页"),
+    const NAMES: [(&str, ariadne_lang::Key); 25] = [
+        ("rFonts", key!("字体")),
+        ("sz", key!("字号")),
+        ("b", key!("粗体")),
+        ("i", key!("斜体")),
+        ("u", key!("下划线")),
+        ("strike", key!("删除线")),
+        ("dstrike", key!("双删除线")),
+        ("color", key!("颜色")),
+        ("highlight", key!("突出显示")),
+        ("shd", key!("底纹")),
+        ("vertAlign", key!("上下标")),
+        ("caps", key!("大写")),
+        ("smallCaps", key!("小型大写")),
+        ("vanish", key!("隐藏")),
+        ("spacing", key!("间距")),
+        ("w", key!("字宽")),
+        ("rStyle", key!("字符样式")),
+        ("pStyle", key!("段落样式")),
+        ("jc", key!("对齐")),
+        ("ind", key!("缩进")),
+        ("numPr", key!("格式", "编号")),
+        ("tabs", key!("制表位")),
+        ("pBdr", key!("边框")),
+        ("keepNext", key!("与下段同页")),
+        ("pageBreakBefore", key!("段前分页")),
     ];
     let blank = El::new(Node::default());
     let old = old.unwrap_or(&blank);
     let mut out: Vec<String> = Vec::new();
     for (tag, name) in NAMES {
+        let name = name.text();
         let (a, b) = (old.kid(tag), new.kid(tag));
         let same = match (a, b) {
             (None, None) => true,
@@ -632,13 +633,13 @@ pub fn differences(old: Option<&El>, new: &El) -> String {
         out.push(match (b, value) {
             (Some(_), Some(v)) => format!("{name}{v}"),
             (Some(b), _) if new.on(tag) == Some(false) && b.at("val").is_some() => {
-                format!("取消{name}")
+                tf!("取消{name}", name)
             }
             (Some(_), _) => name.to_owned(),
-            (None, _) => format!("取消{name}"),
+            (None, _) => tf!("取消{name}", name),
         });
     }
-    out.join("、")
+    ariadne_lang::list(&out)
 }
 
 /// 照改好的样子排：段落标记删掉了的，和后面一段接成一段，样子听后面那段的。

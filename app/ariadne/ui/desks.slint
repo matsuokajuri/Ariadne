@@ -1,5 +1,6 @@
 // 各类内容自己的那些东西：右边的面板、底下的标签和胶片条、播放用的控件、盖在画面上的读数。
 
+import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, IconButton, Segments, Slider, MenuRow, MenuLine, Hint } from "parts.slint";
 import { Choice, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
@@ -22,7 +23,7 @@ component FactRow inherits Rectangle {
             read-only: true;
             single-line: false;
             // 路径按词换行会从盘符后面断开
-            wrap: root.fact.label == "位置" ? char-wrap : word-wrap;
+            wrap: root.fact.label == T.t("文件夹") ? char-wrap : word-wrap;
             text: root.fact.value;
             font-size: 13px;
             color: P.ink;
@@ -37,15 +38,18 @@ component WayRow inherits Rectangle {
     // 图层：左边是开关；别的是几选一
     in property <bool> layers;
     callback picked();
-    height: root.way.text == "" ? 9px : 32px;
-    if root.way.text == "": MenuLine { }
-    if root.way.text != "": MenuRow {
-        text: root.way.text;
-        note: root.way.note;
-        on: root.way.on;
-        swatch: root.way.swatch;
-        dim: root.layers && !root.way.on;
-        clicked => { root.picked(); }
+    height: body.preferred-height;
+    body := VerticalLayout {
+        if root.way.text == "": MenuLine { }
+        if root.way.text != "": MenuRow {
+            text: root.way.text;
+            note: root.way.note;
+            wraps: true;
+            on: root.way.on;
+            swatch: root.way.swatch;
+            dim: root.layers && !root.way.on;
+            clicked => { root.picked(); }
+        }
     }
 }
 
@@ -63,7 +67,7 @@ export component Panel inherits Rectangle {
         y: 0;
         height: 44px;
         font-weight: 600;
-        text: Side.panel == 1 ? "信息" : Side.panel == 3 ? "图层和尺寸" : Side.panel == 4 ? "窗宽和窗位" : root.desk == Desk.model ? "显示方式" : root.desk == Desk.midi ? "声部" : "图层";
+        text: Side.panel == 1 ? T.t("信息") : Side.panel == 3 ? T.t("图层和尺寸") : Side.panel == 4 ? T.t("窗宽和窗位") : root.desk == Desk.model ? T.t("显示方式") : root.desk == Desk.midi ? T.t("声部") : T.t("图层");
     }
     IconButton {
         x: parent.width - self.width - 8px;
@@ -71,7 +75,7 @@ export component Panel inherits Rectangle {
         side: 28px;
         icon-size: 16px;
         icon: Icons.cross;
-        tip: "关闭";
+        tip: T.t("关闭");
         below: true;
         clicked => { Side.toggle-panel(Side.panel); }
     }
@@ -102,10 +106,10 @@ export component Panel inherits Rectangle {
         MenuLine { }
         Rectangle {
             height: 104px;
-            Label { x: 16px; y: 8px; text: "窗位（亮度中心）"; font-size: 12px; color: P.ink2; }
-            Slider { x: 16px; y: 26px; width: parent.width - 32px; height: 24px; label: "窗位"; value: Side.window-center; dragged(v) => { Side.set-window(v, Side.window-width); } }
-            Label { x: 16px; y: 56px; text: "窗宽（亮度范围）"; font-size: 12px; color: P.ink2; }
-            Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: "窗宽"; value: Side.window-width; dragged(v) => { Side.set-window(Side.window-center, v); } }
+            Label { x: 16px; y: 8px; text: T.t("窗位（亮度中心）"); font-size: 12px; color: P.ink2; }
+            Slider { x: 16px; y: 26px; width: parent.width - 32px; height: 24px; label: T.t("窗位"); value: Side.window-center; dragged(v) => { Side.set-window(v, Side.window-width); } }
+            Label { x: 16px; y: 56px; text: T.t("窗宽（亮度范围）"); font-size: 12px; color: P.ink2; }
+            Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: T.t("窗宽"); value: Side.window-width; dragged(v) => { Side.set-window(Side.window-center, v); } }
         }
     }
     Rectangle { x: 0; width: 1px; background: P.line; }
@@ -240,7 +244,7 @@ export component Notes inherits Rectangle {
             selection-background-color: P.accent.with-alpha(40%);
         }
     }
-    if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: "此幻灯片没有备注"; color: P.ink3; }
+    if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: T.t("此幻灯片没有备注"); color: P.ink3; }
     Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
@@ -272,7 +276,7 @@ export component SliceBar inherits Rectangle {
     property <float> value: root.count > 1 ? root.at / (root.count - 1) : 0;
     width: 40px;
     accessible-role: slider;
-    accessible-label: "当前层";
+    accessible-label: T.t("当前层");
     accessible-value: root.at + 1;
     Rectangle { x: (parent.width - self.width) / 2; y: 24px; width: 3px; height: root.room; border-radius: 1.5px; background: #ffffff30; }
     Rectangle {
@@ -342,13 +346,13 @@ export component SpeedButton inherits Rectangle {
     background: ta.pressed ? (root.over ? #ffffff30 : P.press) : ta.has-hover || root.on ? (root.over ? #ffffff20 : P.hover) : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
-    accessible-label: "倍速";
+    accessible-label: T.t("倍速");
     accessible-action-default => { root.clicked(); }
     // 不是正常速度时亮起来，免得忘了
     Label { text: root.speed; font-weight: 600; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink; }
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     Hint {
-        text: "倍速";
+        text: T.t("倍速");
         keys: "[  ]";
         hover: ta.has-hover && !root.on;
         anchor-x: root.absolute-position.x;
@@ -367,7 +371,7 @@ export component Volume inherits HorizontalLayout {
         alignment: center;
         IconButton {
             over: root.over;
-            tip: root.muted ? "取消静音" : "静音";
+            tip: root.muted ? T.t("取消静音") : T.t("静音");
             keys: "M";
             icon: root.muted || root.value == 0 ? Icons.muted : Icons.sound;
             clicked => { root.mute(); }
@@ -375,7 +379,7 @@ export component Volume inherits HorizontalLayout {
     }
     Slider {
         width: 72px;
-        label: "音量";
+        label: T.t("音量");
         value: root.value / Tune.most;
         // 100% 的地方做个记号
         from: Tune.most > 1 ? 1 / Tune.most : -1;

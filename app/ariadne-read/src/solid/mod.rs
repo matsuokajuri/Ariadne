@@ -82,7 +82,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
         (Format::Iges, iges::read(b))
     };
     let model =
-        model.ok_or_else(|| DecodeError::Malformed("不是完整的 STEP 或 IGES 文件".into()))?;
+        model.ok_or_else(|| DecodeError::Malformed("not a whole STEP or IGES file".into()))?;
     let facts = facts(&model);
     let mesh = build(model)?;
     specular_log::debug!(target: specular_log::DECODE, "{} triangles in {} ms", mesh.triangle_count(), t.elapsed().as_millis());
@@ -95,7 +95,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
 }
 
 fn facts(m: &Model) -> HeaderFacts {
-    let mut fields = vec![("零件".to_owned(), m.uses.len().to_string())];
+    let mut fields = vec![(t!("零件").to_owned(), m.uses.len().to_string())];
     let mut names: Vec<&String> = m.uses.iter().filter_map(|u| u.name.as_ref()).collect();
     names.sort();
     names.dedup();
@@ -103,7 +103,7 @@ fn facts(m: &Model) -> HeaderFacts {
         names
             .into_iter()
             .take(200)
-            .map(|n| ("名称".to_owned(), n.clone())),
+            .map(|n| (t!("名称").to_owned(), n.clone())),
     );
     HeaderFacts {
         fields,
@@ -182,7 +182,8 @@ fn build(mut m: Model) -> Result<Mesh> {
         }
     }
     if lost > 0 {
-        m.notes.push(format!("{lost} 个面的边界无效，未显示"));
+        let told = tf!("{n} 个面的边界无效，未显示", n = lost);
+        m.notes.push(crate::partial::own(told));
     }
     let count: usize = m
         .uses
@@ -191,9 +192,9 @@ fn build(mut m: Model) -> Result<Mesh> {
         .map(|p| p.0.tri.len())
         .sum();
     if count == 0 {
-        return Err(DecodeError::Unsupported(
-            "文件不包含可显示的面，仅有线、点或说明文字".into(),
-        ));
+        return Err(crate::told(t!(
+            "文件不包含可显示的面，仅有线、点或说明文字"
+        )));
     }
     if count > MOST_TRIANGLES {
         return Err(DecodeError::TooLarge);

@@ -78,7 +78,7 @@ impl Plan {
     /// 有多大，给人看的。
     pub fn extent(&self) -> String {
         let rows = self.used.0 - u64::from(self.named).min(self.used.0);
-        format!("{rows} 行 × {} 列", self.used.1)
+        tf!("{rows} 行 × {columns} 列", rows, columns = self.used.1)
     }
 }
 

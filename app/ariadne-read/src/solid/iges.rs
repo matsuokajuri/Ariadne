@@ -209,8 +209,10 @@ pub fn read(b: &[u8]) -> Option<Model> {
         m = r.draw(true);
     }
     if r.missed.get() > 0 {
-        m.notes
-            .push(format!("{} 个面的类型不受支持，未显示", r.missed.get()));
+        m.notes.push(crate::partial::own(tf!(
+            "{n} 个面的类型不受支持，未显示",
+            n = r.missed.get()
+        )));
     }
     m.title = f.title.clone();
     m.system = f.system.clone();

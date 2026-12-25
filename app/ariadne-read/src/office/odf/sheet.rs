@@ -622,7 +622,7 @@ impl Maker<'_> {
                 let who = if who.trim().is_empty() {
                     String::new()
                 } else {
-                    format!("{}：", who.trim())
+                    ariadne_lang::pair(who.trim(), "")
                 };
                 let _ = write!(
                     tab.notes,

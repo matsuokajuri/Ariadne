@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use specular_decode::DecodeError;
 
 /// 没有对得上的密码时，错误里就写这一句。
-const LOCKED: &str = "受密码保护的文档";
+const LOCKED: &str = "password-protected";
 /// 记几个就够了，多了每个文件都要挨个试一遍。
 const MOST: usize = 8;
 

@@ -1,5 +1,6 @@
 // 设置页：左边分类，右边一组组的选项。有哪些项由 `src/settings.rs` 里的表定，这里只管每种长什么样。
 
+import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Stepper } from "parts.slint";
 import { Look } from "types.slint";
@@ -128,7 +129,8 @@ component Push inherits Rectangle {
     in property <string> text;
     in property <bool> arrow;
     in property <bool> on;
-    in property <length> most: 260px;
+    // 窗口窄的时候给左边的名字留出地方
+    in property <length> most: max(200px, min(330px, P.window-width - 500px));
     callback clicked();
     height: 32px;
     width: min(root.most, row.preferred-width);
@@ -193,7 +195,7 @@ component Inks inherits HorizontalLayout {
         border-width: i == root.at ? 2px : 0px;
         border-color: P.accent;
         accessible-role: button;
-        accessible-label: "颜色 " + (i + 1);
+        accessible-label: T.f("颜色 {n}", i + 1);
         accessible-action-default => { root.picked(i); }
         Rectangle {
             width: 20px;
@@ -289,7 +291,7 @@ component OptRow inherits VerticalLayout {
             background: into.pressed ? P.press : into.has-hover ? P.hover : transparent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: button;
-            accessible-label: root.item.name + "，" + root.item.text;
+            accessible-label: root.item.name + ": " + root.item.text;
             accessible-action-default => { Options.press(root.item.id); }
             into := TouchArea { clicked => { Options.press(root.item.id); } }
         }
@@ -323,9 +325,9 @@ component OptRow inherits VerticalLayout {
                     least: 84px;
                     icon-less: Icons.minus;
                     icon-more: Icons.plus;
-                    tip-less: "减小";
-                    tip-more: "增大";
-                    tip: "还原";
+                    tip-less: T.t("减小");
+                    tip-more: T.t("增大");
+                    tip: T.t("还原");
                     less => { Options.step(root.item.id, -1); }
                     more => { Options.step(root.item.id, 1); }
                     pressed => { Options.step(root.item.id, 0); }
@@ -340,12 +342,12 @@ component OptRow inherits VerticalLayout {
                 if root.item.kind == OptKind.said: Label { text: root.item.text; color: P.ink2; }
                 if root.item.kind == OptKind.file: HorizontalLayout {
                     spacing: 4px;
-                    if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; tip: "恢复自动选择"; clicked => { Options.restore(root.item.id); } }
+                    if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; tip: T.t("恢复自动选择"); clicked => { Options.restore(root.item.id); } }
                     Push { text: root.item.text; clicked => { Options.press(root.item.id); } }
                 }
                 if root.item.kind == OptKind.key: HorizontalLayout {
                     spacing: 4px;
-                    if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; tip: "恢复默认快捷键"; clicked => { Options.restore(root.item.id); } }
+                    if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; tip: T.t("恢复默认快捷键"); clicked => { Options.restore(root.item.id); } }
                     Rectangle {
                         height: 28px;
                         border-radius: 8px;
@@ -353,13 +355,13 @@ component OptRow inherits VerticalLayout {
                         border-color: P.accent;
                         background: key-ta.pressed ? P.press : key-ta.has-hover ? P.hover : transparent;
                         accessible-role: button;
-                        accessible-label: root.item.name + "的快捷键";
+                        accessible-label: T.f("“{name}”的快捷键", root.item.name);
                         accessible-action-default => { Options.press(root.item.id); }
                         HorizontalLayout {
                             padding-left: 6px;
                             padding-right: 6px;
                             spacing: 6px;
-                            if Options.waiting == root.item.id: Label { text: "请按下新的快捷键，Esc 取消"; font-size: 12px; color: P.accent; }
+                            if Options.waiting == root.item.id: Label { text: T.t("请按下新的快捷键，Esc 取消"); font-size: 12px; color: P.accent; }
                             if Options.waiting != root.item.id: HorizontalLayout {
                                 spacing: 6px;
                                 for k in root.item.names: VerticalLayout { alignment: center; Keycap { exact: true; text: k; } }
@@ -437,6 +439,8 @@ export component SettingsPage inherits Rectangle {
     property <length> drop-top;
     property <length> drop-h;
     property <bool> tight: root.width < 860px;
+    // 侧栏按最长的一项定宽，各语言长短不一
+    property <length> side: max(root.tight ? 176px : 220px, min(root.tight ? 256px : 280px, sorts.preferred-width));
     // 点进去以前看到哪里
     property <length> kept-y;
     background: P.ground;
@@ -472,9 +476,9 @@ export component SettingsPage inherits Rectangle {
 
     TouchArea { clicked => { root.leave-text(); } }
 
-    VerticalLayout {
+    sorts := VerticalLayout {
         x: 0;
-        width: root.tight ? 176px : 220px;
+        width: root.side;
         padding: 16px;
         padding-right: 8px;
         spacing: 2px;
@@ -496,7 +500,7 @@ export component SettingsPage inherits Rectangle {
                 single-line: true;
                 selection-background-color: P.accent.with-alpha(40%);
                 text <=> Options.query;
-                accessible-label: "搜索设置";
+                accessible-label: T.t("搜索设置");
                 edited => { root.dropped = ""; Options.typed(); }
                 key-pressed(e) => {
                     if (e.text == Key.Escape) {
@@ -508,8 +512,8 @@ export component SettingsPage inherits Rectangle {
                     reject
                 }
             }
-            if box.text == "": Label { x: 30px; text: "搜索设置"; color: P.ink3; }
-            if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: "清除"; below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
+            if box.text == "": Label { x: 30px; text: T.t("搜索设置"); color: P.ink3; }
+            if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
         }
         Rectangle { height: 10px; }
         for t[i] in Options.tabs: TabRow {
@@ -521,7 +525,7 @@ export component SettingsPage inherits Rectangle {
     }
 
     page := Flickable {
-        x: root.tight ? 176px : 220px;
+        x: root.side;
         width: root.width - self.x;
         height: root.height;
         interactive: false;
@@ -541,7 +545,7 @@ export component SettingsPage inherits Rectangle {
             alignment: start;
             if Options.inside != "": HorizontalLayout {
                 spacing: 4px;
-                IconButton { side: 32px; icon-size: 16px; icon: Icons.left; tip: "返回"; keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } }
+                IconButton { side: 32px; icon-size: 16px; icon: Icons.left; tip: T.t("返回"); keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } }
                 Label { text: Options.inside-of; color: P.ink2; }
                 VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }
                 Label { text: Options.inside; font-weight: 600; horizontal-stretch: 1; }
@@ -558,7 +562,7 @@ export component SettingsPage inherits Rectangle {
                         accessible-role: button;
                         accessible-label: g.name + whole-text.text;
                         accessible-action-default => { Options.press(g.rows[0].id); }
-                        whole-text := Label { text: g.rows[0].on ? "全部停用" : "全部启用"; font-size: 12px; color: P.accent; }
+                        whole-text := Label { text: g.rows[0].on ? T.t("全部停用") : T.t("全部启用"); font-size: 12px; color: P.accent; }
                         whole := TouchArea { clicked => { Options.press(g.rows[0].id); } }
                     }
                 }
@@ -590,7 +594,7 @@ export component SettingsPage inherits Rectangle {
                     }
                 }
             }
-            if Options.groups.length == 0: Label { text: "未找到匹配的设置"; color: P.ink2; }
+            if Options.groups.length == 0: Label { text: T.t("未找到匹配的设置"); color: P.ink2; }
         }
     }
     // 滚动条
@@ -627,7 +631,7 @@ export component SettingsPage inherits Rectangle {
         x: max(8px, root.drop-right - self.width);
         // 下面放不下就往上开
         y: max(8px, min(root.height - self.height - 8px, root.drop-top + root.drop-h + 4px));
-        width: 260px;
+        width: max(260px, min(360px, gauge.preferred-width + 52px));
         height: root.drop-tall;
         border-radius: 12px;
         border-width: 1px;
@@ -637,6 +641,11 @@ export component SettingsPage inherits Rectangle {
         drop-shadow-offset-y: 4px;
         drop-shadow-color: #00000038;
         TouchArea { }
+        // 量一量最长的一项；字体这样的长单子不必量
+        gauge := VerticalLayout {
+            visible: false;
+            for n in root.drop-names.length > 24 ? [] : root.drop-names: Label { text: n; }
+        }
         names := ListView {
             x: 4px;
             y: 4px;

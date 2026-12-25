@@ -360,7 +360,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         let pkg = kit.pkg.as_ref()?;
         let Some(slide) = Sheet::read(pkg, path) else {
             pages.push(Page {
-                name: format!("无法读取第 {} 张幻灯片", n + 1),
+                name: tf!("无法读取第 {n} 张幻灯片", n = n + 1),
                 level: 0,
                 notes: String::new(),
             });
@@ -369,7 +369,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
                 r#"<div class="page" style="width:{0}pt;height:{1}pt">{2}</div>"#,
                 r2(w),
                 r2(h),
-                shapes::note("无法读取此幻灯片", w, h)
+                shapes::note(t!("无法读取此幻灯片"), w, h)
             );
             continue;
         };
@@ -542,7 +542,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
             .and_then(|pkg| speech(pkg, &slide))
             .unwrap_or_default();
         if slide.e.flag("show") == Some(false) {
-            name = format!("（隐藏）{name}");
+            name = tf!("（隐藏）{name}", name);
         }
         pages.push(Page {
             name,

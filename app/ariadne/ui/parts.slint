@@ -3,6 +3,7 @@
 // 规矩：间距是 4 的倍数；圆角 4（小标签）、8（按钮、列表行）、12（面板、菜单）；
 // 文字分三级深浅；强调色只给进度、选中和唯一的主按钮，用系统设置里的那个颜色。
 
+import { T } from "words.slint";
 import { Palette } from "std-widgets.slint";
 
 export global P {
@@ -232,9 +233,9 @@ export component Lacks inherits Rectangle {
     background: root.ink.with-alpha(ta.pressed ? 28% : ta.has-hover || root.on ? 20% : 12%);
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
-    accessible-label: "内容不完整：" + root.text;
+    accessible-label: T.f("内容不完整：{why}", root.text);
     accessible-action-default => { root.clicked(); }
-    sign := Label { text: "内容不完整"; font-size: 12px; color: root.ink; }
+    sign := Label { text: T.t("内容不完整"); font-size: 12px; color: root.ink; }
     ta := TouchArea { clicked => { root.clicked(); } }
     Hint {
         text: root.text;
@@ -488,7 +489,11 @@ export component Segments inherits Rectangle {
             accessible-role: button;
             accessible-label: n;
             accessible-action-default => { root.picked(i); }
-            Label { text: n; font-size: 12px; color: i == root.at ? P.ink : P.ink2; }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Label { text: n; font-size: 12px; horizontal-alignment: center; overflow: elide; color: i == root.at ? P.ink : P.ink2; }
+            }
             seg-ta := TouchArea { clicked => { root.picked(i); } }
         }
     }
@@ -512,7 +517,7 @@ export component Scroller inherits Rectangle {
     property <bool> busy: ta.has-hover || ta.pressed;
     visible: root.portion < 0.999;
     accessible-role: slider;
-    accessible-label: "滚动";
+    accessible-label: T.t("滚动");
     accessible-value: round(root.value * 100);
     bar := Rectangle {
         x: root.flat ? root.start : root.width - self.width - 3px;
@@ -573,8 +578,11 @@ export component MenuRow inherits Rectangle {
     in property <color> swatch;
     // 关掉的图层，字淡一些
     in property <bool> dim;
+    // 名字太长时折成几行，不截断
+    in property <bool> wraps;
     callback clicked();
-    height: 32px;
+    height: root.wraps ? max(32px, inside.preferred-height) : 32px;
+    preferred-width: inside.preferred-width + 8px;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
@@ -585,15 +593,17 @@ export component MenuRow inherits Rectangle {
         background: ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
         ta := TouchArea { clicked => { root.clicked(); } }
         if root.on: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
-        HorizontalLayout {
+        inside := HorizontalLayout {
             padding-left: 34px;
             padding-right: root.keys == "" ? 12px : 7px;
+            padding-top: root.wraps ? 6px : 0px;
+            padding-bottom: self.padding-top;
             spacing: 12px;
             if root.swatch.alpha > 0: VerticalLayout {
                 alignment: center;
                 Rectangle { width: 12px; height: 12px; border-radius: 3px; border-width: 1px; border-color: P.line2; background: root.swatch; }
             }
-            Label { text: root.text; overflow: elide; horizontal-stretch: 1; color: root.dim ? P.ink3 : P.ink; }
+            Label { text: root.text; overflow: root.wraps ? clip : elide; wrap: root.wraps ? word-wrap : no-wrap; horizontal-stretch: 1; color: root.dim ? P.ink3 : P.ink; }
             if root.note != "": Label { text: root.note; font-size: 12px; color: P.ink3; }
             if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
         }
@@ -610,8 +620,9 @@ export component MenuStep inherits Rectangle {
     in property <string> keys-more;
     callback step(int);
     height: 36px;
-    Label { x: 38px; text: root.text; }
-    Stepper {
+    preferred-width: name.preferred-width + steps.width + 58px;
+    name := Label { x: 38px; text: root.text; }
+    steps := Stepper {
         x: parent.width - self.width - 8px;
         framed: false;
         // 字变长变短，两边的按钮不挪
@@ -623,7 +634,7 @@ export component MenuStep inherits Rectangle {
         tip-more: root.tip-more;
         keys-less: root.keys-less;
         keys-more: root.keys-more;
-        tip: "还原";
+        tip: T.t("还原");
         less => { root.step(-1); }
         more => { root.step(1); }
         pressed => { root.step(0); }

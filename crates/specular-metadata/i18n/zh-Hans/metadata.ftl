@@ -18,7 +18,7 @@ drone-attitude = 偏航 { $yaw }，俯仰 { $pitch }，横滚 { $roll }
 # A DJI thermal camera's radiometric JPEG: its photo opens, its temperatures can't.
 label-thermal-data = 温度
 drone-thermal-refused = 不显示：DJI 的 SDK 许可不允许
-drone-thermal-refused-detail = 读取 DJI 温度需要 DJI Thermal SDK，而其许可只允许随附该 SDK 的程序使用它。已显示图像及其元数据。
+drone-thermal-refused-detail = 读取 DJI 温度需要 DJI Thermal SDK，而其许可仅涵盖自行构建的程序。已显示图像及其元数据。
 group-image = 图像
 group-file = 文件
 group-rights = 版权与描述
@@ -720,7 +720,7 @@ label-instrument = 仪器
 label-filter = 滤光片
 label-observed = 观测时间
 label-exposure-time = 曝光时间
-label-sample = 采样
+label-sample = 样本格式
 label-unit = 单位
 label-hdu = 扩展
 label-centre = 中心
@@ -1156,7 +1156,7 @@ label-structure-method = 方法
 # The crystallographic or cryo-EM resolution, in ångströms.
 label-structure-resolution = 分辨率
 structure-resolution = { $value } Å
-label-structure-deposited = 沉积
+label-structure-deposited = 提交日期
 label-structure-formula = 化学式
 label-structure-chains = 链
 # Residues (amino acids, nucleotides) in the polymer chains.
@@ -1264,7 +1264,7 @@ omero-image = { $name }（ID { $id }）
 # The project and dataset the image is in, as "Project › Dataset".
 label-omero-project = 项目
 # The screen, plate and well, as "Screen › Plate › B4".
-label-omero-screen = 筛选
+label-omero-screen = 筛选实验
 label-omero-owner = 所有者
 # $owner the image's owner; $group the OMERO group it belongs to.
 omero-owner-group = { $owner }（{ $group }）
@@ -1509,13 +1509,13 @@ gifti-transform-applied = { $from } → { $to }（已应用）
 label-gifti-surface = 显示于
 # The data array shown: its name, NIfTI intent (e.g. "NIFTI_INTENT_SHAPE") and data type.
 label-gifti-array = 数组
-label-gifti-intent = Intent
+label-gifti-intent = 数值含义
 label-gifti-data-type = 数据类型
 # Entries of the label table (names and colours of regions).
 label-gifti-labels = 标签表
 # CIFTI-2 files: the version, NIfTI intent (e.g. "ConnDenseScalar") and matrix size.
 label-cifti-version = CIFTI 版本
-label-cifti-intent = Intent
+label-cifti-intent = 数值含义
 label-cifti-matrix = 矩阵
 cifti-matrix = { $rows } × { $columns }
 # The maps (pages) of the file and what they are.
@@ -1545,7 +1545,7 @@ cifti-surface-missing = { $structure }：需要含 { $vertices } 个顶点的表
 # How the file is shown: on the surfaces found beside it, or as its subcortical voxels.
 label-cifti-shown = 显示为
 cifti-shown-surfaces = 着色表面
-cifti-shown-voxels = 皮层下体素的体积
+cifti-shown-voxels = 皮层下体素的体数据
 # machine-drafted, needs native review
 # Shown with a picked seed's row: click a surface vertex, or move the crosshair in MPR.
 cifti-shown-connectivity = 所选种子点的连接

@@ -134,8 +134,8 @@ pub fn prefer(tracks: &[TrackInfo], lang: &str) -> Option<u64> {
         };
         match lang {
             // 只写了中文、没说是哪种的，当普通话。
-            "cmn" => ["普通话", "中文"].contains(&&*language(code)),
-            "yue" => language(code) == "粤语",
+            "cmn" => matches!(spoken(code), Some("cmn" | "zh")),
+            "yue" => spoken(code) == Some("yue"),
             _ => lang_matches(code, lang),
         }
     };
@@ -150,30 +150,38 @@ fn label(t: &TrackInfo, i: usize) -> String {
     let name = t.name.as_deref().map(str::trim).filter(|n| !n.is_empty());
     let mut l = match (lang, name) {
         (Some(l), Some(n)) if n.contains(&l) => n.to_owned(),
-        (Some(l), Some(n)) => format!("{l}（{n}）"),
+        (Some(l), Some(n)) => ariadne_lang::aside(l, n),
         (Some(l), None) => l,
         (None, Some(n)) => n.to_owned(),
-        (None, None) => format!("音轨 {}", i + 1),
+        (None, None) => tf!("音轨 {n}", n = i + 1),
     };
     if t.visual_impaired {
-        l += "，口述影像";
+        l = ariadne_lang::clauses(&[l.as_str(), t!("口述影像")]);
     }
     l
 }
 
-/// 说的是哪种话。字幕分简繁，声音分普通话和粤语。
-fn language(code: &str) -> String {
+/// 中文里的哪一种：普通话、粤语，或者只写了中文；别的语言返回 `None`。
+fn spoken(code: &str) -> Option<&'static str> {
     let c = code.to_ascii_lowercase();
     let mut parts = c.split(['-', '_']);
     let base = parts.next().unwrap_or_default();
     let cantonese = parts.any(|p| matches!(p, "hk" | "mo" | "yue"));
     match base {
-        "yue" => "粤语".into(),
-        "cmn" => "普通话".into(),
-        b if b == "zh" || iso639_2(b) == Some("zh") => {
-            if cantonese { "粤语" } else { "中文" }.into()
-        }
-        _ => language_name(code),
+        "yue" => Some("yue"),
+        "cmn" => Some("cmn"),
+        b if b == "zh" || iso639_2(b) == Some("zh") => Some(if cantonese { "yue" } else { "zh" }),
+        _ => None,
+    }
+}
+
+/// 说的是哪种话。字幕分简繁，声音分普通话和粤语。
+pub fn language(code: &str) -> String {
+    match spoken(code) {
+        Some("yue") => t!("粤语").into(),
+        Some("cmn") => t!("普通话").into(),
+        Some(_) => t!("中文").into(),
+        None => language_name(code),
     }
 }
 
@@ -211,12 +219,12 @@ fn note(t: &TrackInfo) -> String {
         .map_or_else(|| c.to_uppercase(), |(_, n)| (*n).to_owned());
     let channels = match t.channels {
         0 => String::new(),
-        1 => "单声道".into(),
-        2 => "立体声".into(),
+        1 => t!("单声道").into(),
+        2 => t!("立体声").into(),
         6 => "5.1".into(),
         7 => "6.1".into(),
         8 => "7.1".into(),
-        n => format!("{n} 声道"),
+        n => tf!("{n} 声道", n),
     };
     [codec, channels]
         .into_iter()

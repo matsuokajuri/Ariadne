@@ -406,7 +406,7 @@ fn series(e: &El, i: usize) -> Series {
     });
     Series {
         named: name.is_some(),
-        name: name.unwrap_or_else(|| format!("系列{}", i + 1)),
+        name: name.unwrap_or_else(|| tf!("系列{n}", n = i + 1)),
         cats,
         outer: outer.unwrap_or_default(),
         xs,
@@ -524,7 +524,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
         .as_ref()
         .and_then(|p| Some((p.xml(path)?, p.rels(path))))
     else {
-        return super::shapes::note("图表（缺少数据）", w, h);
+        return super::shapes::note(t!("图表（缺少数据）"), w, h);
     };
     let look = Look {
         rels: &rels,
@@ -539,7 +539,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
     let x = if x.kid("chartData").is_some() {
         match extra::classic(&x, kit.cells.as_ref()) {
             Some(x) => x,
-            None => return super::shapes::note("地图图表需要联网数据，无法显示", w, h),
+            None => return super::shapes::note(t!("地图图表需要联网数据，无法显示"), w, h),
         }
     } else {
         x
@@ -550,7 +550,7 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
             r2(w),
             r2(h)
         ),
-        None => super::shapes::note("暂不支持此类图表", w, h),
+        None => super::shapes::note(t!("暂不支持此类图表"), w, h),
     }
 }
 
@@ -1356,14 +1356,14 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
     let title = chart
         .kid("title")
         .map(|t| t.kid("tx").map(rich).filter(|t| !t.is_empty()));
-    // 我们自己写的中文，不跟着文件里的字体（日文字体里缺字）。
+    // 我们自己写的，用界面的字体：文件里的字体可能缺字。
     let mut plain = false;
     let title = match title {
         Some(Some(t)) => Some(t),
         Some(None) if single && plots[0].series[0].named => Some(plots[0].series[0].name.clone()),
         Some(None) => {
             plain = true;
-            Some("图表标题".into())
+            Some(t!("图表标题").into())
         }
         None if single && !deleted && plots[0].series[0].named => {
             Some(plots[0].series[0].name.clone())
@@ -1379,9 +1379,11 @@ fn draw_chart(x: &El, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> Option<
             e.is_none_or(|e| e.find("defRPr").is_none()),
         );
         if plain {
-            ty.css = ty
-                .css
-                .replacen("font-family=\"", "font-family=\"'Microsoft YaHei UI',", 1);
+            ty.css = ty.css.replacen(
+                "font-family=\"",
+                &format!("font-family=\"'{}',", ariadne_lang::current().font),
+                1,
+            );
         }
         let n = t.split('\n').count() as f64;
         let tall = ty.size * 1.25 * n;
@@ -1517,14 +1519,14 @@ fn legend(
         .flat_map(|s| s.e.all("trendline").map(move |t| (s, t)));
     for (s, t) in lines {
         let kind = match t.val("trendlineType") {
-            Some("linear") => "线性",
-            Some("exp") => "指数",
-            Some("log") => "对数",
-            Some("poly") => "多项式",
-            Some("power") => "乘幂",
+            Some("linear") => t!("线性"),
+            Some("exp") => t!("指数"),
+            Some("log") => t!("对数"),
+            Some("poly") => t!("多项式"),
+            Some("power") => t!("乘幂"),
             _ => {
                 let n = t.val_num("period").unwrap_or(2.0);
-                &format!("{n} 期移动平均")
+                &tf!("{n} 期移动平均", n)
             }
         };
         let name = t
@@ -2241,15 +2243,15 @@ fn display_unit(e: &El) -> (f64, String) {
         return (1.0, String::new());
     };
     let (k, name) = match d.val("builtInUnit") {
-        Some("hundreds") => (1e2, "百"),
-        Some("thousands") => (1e3, "千"),
-        Some("tenThousands") => (1e4, "万"),
-        Some("hundredThousands") => (1e5, "十万"),
-        Some("millions") => (1e6, "百万"),
-        Some("tenMillions") => (1e7, "千万"),
-        Some("hundredMillions") => (1e8, "亿"),
-        Some("billions") => (1e9, "十亿"),
-        Some("trillions") => (1e12, "万亿"),
+        Some("hundreds") => (1e2, t!("百")),
+        Some("thousands") => (1e3, t!("千")),
+        Some("tenThousands") => (1e4, t!("万")),
+        Some("hundredThousands") => (1e5, t!("十万")),
+        Some("millions") => (1e6, t!("百万")),
+        Some("tenMillions") => (1e7, t!("千万")),
+        Some("hundredMillions") => (1e8, t!("亿")),
+        Some("billions") => (1e9, t!("十亿")),
+        Some("trillions") => (1e12, t!("万亿")),
         _ => (d.val_num("custUnit").unwrap_or(1.0), ""),
     };
     let name = match d.kid("dispUnitsLbl") {
@@ -3229,7 +3231,7 @@ fn draw_axis(
         .kid("tx")
         .map(rich)
         .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| "坐标轴标题".into());
+        .unwrap_or_else(|| t!("坐标轴标题").into());
     let tt = c.font(title.down("tx/rich").or(title.kid("txPr")), 10.0, true);
     let rows = text.split('\n').count() as f64;
     let wide = text

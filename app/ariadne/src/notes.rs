@@ -155,13 +155,14 @@ impl Notes {
             let who = [&*r.author, kind(r.mark), &*r.date];
             let head: Vec<_> = who.into_iter().filter(|w| !w.is_empty()).collect();
             s += &"\t".repeat(r.depth as usize);
-            s += &head.join(" ");
+            let mut line = head.join(" ");
             if !r.quote.is_empty() {
-                s += &format!("「{}」", r.quote);
+                line += &tf!("“{quote}”", quote = r.quote);
             }
             if !r.text.is_empty() {
-                s += &format!("：{}", r.text);
+                line = ariadne_lang::pair(&line, &r.text);
             }
+            s += &line;
             s.push('\n');
         }
         s.pop();
@@ -332,20 +333,20 @@ pub fn quote(
 fn kind(m: Mark) -> &'static str {
     match m {
         Mark::Note => "",
-        Mark::Text => "文本框",
-        Mark::Highlight => "高亮",
-        Mark::Underline => "下划线",
-        Mark::StrikeOut => "删除线",
-        Mark::Insert => "建议插入",
-        Mark::Replace => "建议替换",
-        Mark::Drawing => "绘图",
-        Mark::Stamp => "图章",
-        Mark::File => "附件",
-        Mark::Added => "插入",
-        Mark::Removed => "删除",
-        Mark::MovedHere => "移入",
-        Mark::MovedAway => "移出",
-        Mark::Restyled => "格式更改",
+        Mark::Text => t!("文本框"),
+        Mark::Highlight => t!("高亮"),
+        Mark::Underline => t!("下划线"),
+        Mark::StrikeOut => t!("删除线"),
+        Mark::Insert => t!("建议插入"),
+        Mark::Replace => t!("建议替换"),
+        Mark::Drawing => t!("绘图"),
+        Mark::Stamp => t!("图章"),
+        Mark::File => t!("附件"),
+        Mark::Added => t!("插入"),
+        Mark::Removed => t!("删除"),
+        Mark::MovedHere => t!("移入"),
+        Mark::MovedAway => t!("移出"),
+        Mark::Restyled => t!("格式更改"),
     }
 }
 
@@ -374,10 +375,10 @@ fn row(r: &Remark, numbers: &Numbers) -> NoteRow {
         text: (&*r.text).into(),
         verdict: match r.verdict {
             None => "",
-            Some(Verdict::Accepted) => "已接受",
-            Some(Verdict::Rejected) => "已拒绝",
-            Some(Verdict::Cancelled) => "已取消",
-            Some(Verdict::Completed) => "已完成",
+            Some(Verdict::Accepted) => t!("已接受"),
+            Some(Verdict::Rejected) => t!("已拒绝"),
+            Some(Verdict::Cancelled) => t!("已取消"),
+            Some(Verdict::Completed) => t!("已完成"),
         }
         .into(),
         depth: r.depth.min(4) as i32,
@@ -448,9 +449,9 @@ mod tests {
         assert_eq!(n.thread(3), 3..4);
         assert_eq!(
             n.copy(1).unwrap(),
-            "甲 2024-05-01「字」：话\n\t甲 2024-05-01「字」：话\n\t\t甲 2024-05-01「字」：话"
+            "甲 2024-05-01“字”：话\n\t甲 2024-05-01“字”：话\n\t\t甲 2024-05-01“字”：话"
         );
-        assert_eq!(n.copy(3).unwrap(), "甲 插入 2024-05-01「字」：话");
+        assert_eq!(n.copy(3).unwrap(), "甲 插入 2024-05-01“字”：话");
     }
 
     #[test]
