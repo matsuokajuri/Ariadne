@@ -79,6 +79,9 @@ impl Taste {
 static TASTE: Mutex<Taste> = Mutex::new(Taste::USUAL);
 
 pub fn set_taste(t: Taste) {
+    // 样式简单的电子书由内置引擎排。
+    let font = Some(t.font.clone()).filter(|f| !f.is_empty());
+    specular_decode::set_book_text(font, t.line);
     *TASTE.lock().unwrap_or_else(PoisonError::into_inner) = t;
 }
 

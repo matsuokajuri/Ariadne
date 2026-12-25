@@ -217,6 +217,12 @@ pub struct PageSetup {
     /// Look in the platform's fonts (else the bundled fonts and the book's only: the same
     /// pages everywhere).
     pub system_fonts: bool,
+    /// The reader's own font: this family for every text of reflowable pages but monospaced
+    /// ones, ahead of what the book names.
+    pub font: Option<String>,
+    /// The line heights of reflowable text times this (1 is the book's own); headings and
+    /// preformatted text keep theirs.
+    pub line_scale: f32,
 }
 
 impl Default for PageSetup {
@@ -227,6 +233,8 @@ impl Default for PageSetup {
             margin: 40.0,
             font_size: 16.0,
             system_fonts: false,
+            font: None,
+            line_scale: 1.0,
         }
     }
 }

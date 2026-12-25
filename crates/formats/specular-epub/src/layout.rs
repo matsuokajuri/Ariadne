@@ -710,7 +710,7 @@ fn shape(
     ))));
     b.push_default(StyleProperty::FontSize(base.size));
     b.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(
-        block.line_height,
+        block.line_height * block.line_scale,
     )));
     b.push_default(StyleProperty::Brush(base.ink.clone()));
     for (s, e, st) in spans {
@@ -1887,6 +1887,10 @@ pub(crate) fn paginate(
                 let mg = if fixed { 0.0 } else { margin };
                 ctx.page_h = size.1 - 2.0 * mg;
                 let mut style = Style::root(ctx.root_size);
+                ctx.fonts.own = setup.font.clone().filter(|_| !fixed);
+                if !fixed {
+                    style.line_scale = setup.line_scale.clamp(0.5, 3.0);
+                }
                 // html and body styles.
                 for el in [doc.find(0, "html"), doc.find(0, "body")]
                     .into_iter()

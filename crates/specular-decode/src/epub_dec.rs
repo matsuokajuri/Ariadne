@@ -37,6 +37,15 @@ pub fn set_book_page(width: f32, height: f32, margin: f32, font_size: f32) {
     *PAGE.lock().unwrap_or_else(PoisonError::into_inner) = Some(page);
 }
 
+/// The reader's own font and line spacing for the reflowable books opened from now on.
+static TEXT: Mutex<(Option<String>, f32)> = Mutex::new((None, 1.0));
+
+/// Sets the reflowable books opened from now on in `font` (`None` leaves it to the book), with
+/// line heights `line_scale` times the book's.
+pub fn set_book_text(font: Option<String>, line_scale: f32) {
+    *TEXT.lock().unwrap_or_else(PoisonError::into_inner) = (font, line_scale);
+}
+
 /// The largest picture decoded for a page (pixels).
 const MAX_PICTURE_PIXELS: u64 = 64_000_000;
 
@@ -240,6 +249,7 @@ pub fn open_book(book: Book, source: Arc<Source>, format: Format) -> Result<Arc<
     if let Some(p) = *PAGE.lock().unwrap_or_else(PoisonError::into_inner) {
         (setup.width, setup.height, setup.margin, setup.font_size) = p;
     }
+    (setup.font, setup.line_scale) = TEXT.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let pages = book
         .paginate(&setup, Arc::new(Pictures(source.clone())), &|| false)
         .map_err(map_err)?;

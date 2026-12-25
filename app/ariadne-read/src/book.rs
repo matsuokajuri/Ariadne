@@ -311,7 +311,7 @@ impl<'a> Print<'a> {
         )
     }
 
-    /// 压过书的：书里写给别的阅读器的页边不算，图不能比纸大；自己挑了字体、行距的听自己的。
+    /// 压过书的：书里写给别的阅读器的页边不算，图不能比纸大；自己挑了字体的听自己的。
     fn last(&self) -> String {
         let mut own = String::new();
         let t = &self.taste;
@@ -319,12 +319,6 @@ impl<'a> Print<'a> {
             let font = t.font.replace(['\'', '\\', '<'], "");
             own += &format!(
                 ":not(pre,code,kbd,samp,tt,pre *,code *){{font-family:'{font}',Georgia,'Microsoft YaHei',serif!important}}"
-            );
-        }
-        if t.line != 1.0 {
-            own += &format!(
-                "html,body,div,section,p,li,dd,blockquote{{line-height:{}!important}}",
-                1.6 * t.line
             );
         }
         format!(
@@ -539,6 +533,7 @@ impl Batch for Print<'_> {
         let (w, h) = self.book.viewport().unwrap_or(l.size);
         let o = json!({
             "host": HOST, "lang": self.lang, "base": self.base(), "last": self.last(),
+            "line": self.taste.line,
             "marks": self.marks[i], "size": [w, h],
             "fixed": self.spine_of(i).is_some_and(|s| self.book.is_fixed(s)),
         });

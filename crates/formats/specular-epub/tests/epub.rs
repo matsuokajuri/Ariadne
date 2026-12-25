@@ -50,6 +50,31 @@ fn parts_keep_their_reservation() {
     });
 }
 
+/// The reader's own font and line spacing change the book's; fixed pages keep theirs.
+#[test]
+fn the_readers_own_font_and_line_spacing() {
+    let set = |b: &Book, font: Option<&str>, line_scale| {
+        let setup = PageSetup {
+            font: font.map(Into::into),
+            line_scale,
+            ..PageSetup::default()
+        };
+        b.paginate(&setup, Arc::new(Stub), &|| false).unwrap()
+    };
+    let font_len = read_fixture("sample.ttf").len();
+    let b = open("fonts-idpf.epub");
+    let own = specular_theme::fonts::UI_FAMILY;
+    assert!(set(&b, None, 1.0).font_data_lens().contains(&font_len));
+    assert!(!set(&b, Some(own), 1.0).font_data_lens().contains(&font_len));
+    let b = open("reflow3.epub");
+    let usual = set(&b, None, 1.0).len();
+    assert!(set(&b, None, 3.0).len() > usual);
+    let b = open("fixed.epub");
+    let (usual, wide) = (set(&b, None, 1.0), set(&b, Some(own), 3.0));
+    assert_eq!(usual.font_data_lens(), wide.font_data_lens());
+    assert_eq!(usual.len(), wide.len());
+}
+
 fn ink(img: &specular_epub::Image) -> usize {
     img.rgba
         .chunks_exact(4)

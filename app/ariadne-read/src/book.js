@@ -61,6 +61,15 @@
             return { full: 1 };
         }
     }
+    // 行距在书自己的上面放宽、收紧，标题和代码不动。先量完再改，不然会一层层乘下去。
+    if (o.line != 1) {
+        const all = [e, b, ...b.querySelectorAll('*')].filter(n => n.namespaceURI == X && !n.closest('h1,h2,h3,h4,h5,h6,pre'));
+        const tall = all.map(n => {
+            const s = getComputedStyle(n);
+            return parseFloat(s.lineHeight) / parseFloat(s.fontSize) || 1.35;
+        });
+        all.forEach((n, i) => n.style.setProperty('line-height', tall[i] * o.line, 'important'));
+    }
     head.append(make('style', o.last));
     b.append(marks);
     await d.fonts.ready;

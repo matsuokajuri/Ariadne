@@ -221,6 +221,8 @@ component Lyrics inherits Rectangle {
         x: 0;
         y: root.free ? max(root.lowest, min(root.highest, root.browsed)) : root.center - root.middle;
         width: root.width;
+        // 只有几句时也不摊开，原文和翻译挨着
+        height: self.preferred-height;
         animate y { duration: root.free ? 100ms : 420ms; easing: ease-out; }
         for l[i] in root.lines: line := LyricLine {
             property <length> mid: self.y + self.height / 2;

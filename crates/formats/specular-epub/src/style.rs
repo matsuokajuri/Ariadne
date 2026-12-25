@@ -68,6 +68,8 @@ pub struct Style {
     pub align: Align,
     pub indent: f32,
     pub line_height: f32,
+    /// The reader's looser or tighter lines ([`crate::PageSetup::line_scale`]).
+    pub line_scale: f32,
     /// top, right, bottom, left (px).
     pub margin: [f32; 4],
     pub padding: [f32; 4],
@@ -103,6 +105,7 @@ impl Style {
             align: Align::Start,
             indent: 0.0,
             line_height: 1.4,
+            line_scale: 1.0,
             margin: [0.0; 4],
             padding: [0.0; 4],
             break_before: false,
@@ -500,6 +503,9 @@ pub fn compute(
     }
     for d in decls {
         apply(&mut s, d, parent, cw, root);
+    }
+    if s.pre || matches!(tag, "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
+        s.line_scale = 1.0;
     }
     s
 }

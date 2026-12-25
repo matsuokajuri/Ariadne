@@ -90,6 +90,8 @@ pub struct BookFonts {
     held: Vec<specular_core::Reservation>,
     /// The families of the book's language ([`PlatformFonts::by_language`]).
     native: &'static [&'static str],
+    /// The reader's own family ([`crate::PageSetup::font`]).
+    pub own: Option<String>,
 }
 
 impl BookFonts {
@@ -105,6 +107,7 @@ impl BookFonts {
             .map_or(&[][..], |(_, f)| f);
         BookFonts {
             native,
+            own: None,
             fcx: FontContext {
                 collection,
                 source_cache: SourceCache::default(),
@@ -181,6 +184,11 @@ impl BookFonts {
     /// names, generic families kept, the bundled families last.
     pub fn stack(&self, families: &[String]) -> String {
         let mut out = String::new();
+        if let Some(f) = &self.own
+            && !families.iter().any(|f| f == "monospace")
+        {
+            quoted(&mut out, &f.replace('"', ""));
+        }
         for f in families {
             let name = match self.families.get(f) {
                 Some(n) => n.clone(),
