@@ -348,7 +348,7 @@ impl Host {
 type Volumes = crate::rar::Volumes;
 
 #[cfg(not(feature = "rar"))]
-#[allow(dead_code, reason = "only UnRAR reads them")]
+#[allow(dead_code, clippy::type_complexity, reason = "only UnRAR reads them")]
 pub struct Volumes {
     pub first: (String, File),
     pub ask: Box<dyn FnMut(&str) -> Option<File> + Send>,
