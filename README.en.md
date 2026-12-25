@@ -168,7 +168,7 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 
 | Tab | Some of what it changes |
 |---|---|
-| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were |
+| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were, opening files by double click |
 | Playback | What happens at the end of a video, how far the arrow keys jump, the wheel for volume or position, what a click and a double click do, brightness and contrast, deinterlacing |
 | Sound | Output device, ten-band equaliser, balance, clearer speech, volume up to 200%, the SoundFont for MIDI |
 | Subtitles | Preferred language; font, size, colour, outline and background; inside the picture or on the black bar |
@@ -177,6 +177,8 @@ The gear at the top right opens them. Most changes show at once, with no OK butt
 | Keys | Most of the keys above can be changed; if one is taken, it says by what |
 
 Settings and reading positions are kept in `%LOCALAPPDATA%\Ariadne`, and one button puts everything back as it was.
+
+To open files in Ariadne with a double click, turn on 「让 Windows 认识 Ariadne」 (let Windows know Ariadne) under General, tick the kinds you want, then press 「去 Windows 里选…」 (choose in Windows) and pick it for each file type; Windows leaves that last step to you alone. This is off unless you turn it on. It adds entries to your own part of the registry, leaves those of other programs untouched, and removes everything when you turn it off. If you move `ariadne.exe`, start it once and the entries follow; before deleting the program, turn this off.
 
 ## Build it
 

@@ -8,7 +8,7 @@ use specular_video::eq;
 
 use super::*;
 use crate::settings::{At, Kind, Row, Settings, TABS};
-use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame};
+use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame, opens};
 
 const HOME: &str = "https://github.com/matsuokajuri/Ariadne";
 
@@ -64,6 +64,8 @@ pub struct Options {
     devices: Option<Vec<(String, String)>>,
     fonts: Option<Vec<String>>,
     asked: bool,
+    /// 在 Windows 里登记了没有。
+    known: Option<opens::Known>,
     /// 界面上现在摆着的。
     shown: Vec<(String, Rows)>,
     /// 单子没变就不换新的，拉开着的不会跳。
@@ -176,6 +178,8 @@ impl App {
             self.set_full(false);
         }
         self.options.open = true;
+        // 别的窗口可能刚改过。
+        self.options.known = opens::known();
         let ui = self.ui();
         ui.set_menu(0);
         let page = ui.global::<Page>();
@@ -338,6 +342,7 @@ impl App {
                     // 预览只在自己那一页里；画面的预览要有画面。
                     let fits = !matches!(r.kind, Kind::Sample)
                         || query.is_empty() && (r.id == "sub_sample" || self.films());
+                    let fits = fits && (cfg!(windows) || !r.id.starts_with("opens"));
                     if found && fits {
                         rows.push(self.option(r, &mut s));
                     }
@@ -436,7 +441,7 @@ impl App {
             id: r.id.into(),
             name: r.name.into(),
             note: self.note(r).into(),
-            can: usable(r.id, s),
+            can: usable(r.id, s) && (!r.id.starts_with("opens_") || self.options.known.is_some()),
             ..Opt::default()
         };
         let own = |a: &App| a.app_value(r.id);
@@ -523,7 +528,7 @@ impl App {
                 if sure && r.id == "reset" {
                     o.text = "再按一下就恢复".into();
                 }
-                o.can = r.id != "forget" || self.memory.count() > 0;
+                o.can &= r.id != "forget" || self.memory.count() > 0;
             }
             Kind::Said => {
                 o.kind = OptKind::Said;
@@ -541,8 +546,19 @@ impl App {
             },
             "folder" => {
                 let at = settings::folder().map(|p| p.display().to_string());
-                format!("{}。{}", at.unwrap_or_default(), r.note)
+                let more = match self.options.known {
+                    Some(_) => "。“打开方式”的登记在 Windows 的注册表里",
+                    None => "",
+                };
+                format!("{}。{}{more}", at.unwrap_or_default(), r.note)
             }
+            "opens" => match &self.options.known {
+                Some(k) if k.elsewhere() => format!(
+                    "登记的是另一处的 Ariadne：{}。关掉再打开，就换成现在这一份",
+                    k.exe.display()
+                ),
+                _ => r.note.into(),
+            },
             "soundfont"
                 if !settings::now().soundfont.is_empty()
                     && !Path::new(&settings::now().soundfont).is_file() =>
@@ -652,6 +668,13 @@ impl App {
             "reset" if was == Some(Sure::Reset) => self.reset_options(),
             "reset" => self.options.sure = Some(Sure::Reset),
             "home" => self.browse(HOME),
+            "opens_pick" => {
+                if self.options.known.is_none() {
+                    self.toast("先打开“让 Windows 认识 Ariadne”");
+                } else if !opens::choose() {
+                    self.toast("打不开 Windows 的设置，自己去“默认应用”里找 Ariadne");
+                }
+            }
             "folder" => {
                 settings::save();
                 if !settings::folder().is_some_and(|p| frame::browse(&p.to_string_lossy())) {
@@ -694,6 +717,8 @@ impl App {
     }
 
     fn reset_options(&mut self) {
+        // 没能清掉就留在那儿，开关还是开着的，说一声。
+        let clean = self.options.known.is_none() || self.enrol(false);
         settings::change(|s| *s = Settings::default());
         for (id, v) in [("order", 0), ("subs", 1), ("sub_size", 100), ("strip", 1)] {
             self.set_app_value(id, v);
@@ -719,7 +744,9 @@ impl App {
         self.rekey();
         self.dress();
         self.layout();
-        self.toast("都恢复成原来的样子了");
+        if clean {
+            self.toast("都恢复成原来的样子了");
+        }
         self.options_changed();
     }
 
@@ -753,6 +780,7 @@ impl App {
             own.map_or(0, |t| i32::from(t) + 1)
         };
         match id {
+            "opens" => self.options.known.is_some().into(),
             "order" => self.memory.order().into(),
             "subs" => self.memory.subtitles().into(),
             "sub_size" => (self.memory.subtitle_size() * 100.0).round() as i32,
@@ -771,6 +799,15 @@ impl App {
     fn set_app_value(&mut self, id: &str, v: i32) {
         let small = v.clamp(0, 255) as u8;
         match id {
+            "opens" => {
+                if self.enrol(v != 0) {
+                    self.toast(if v != 0 {
+                        "登记好了。要双击就用它打开，再去 Windows 里选一次"
+                    } else {
+                        "登记过的都清掉了"
+                    });
+                }
+            }
             "order" => self.set_order(small),
             "subs" => {
                 self.memory.set_subtitles(v != 0);
@@ -803,6 +840,25 @@ impl App {
         self.options_changed();
     }
 
+    /// 在 Windows 里登记，或者清掉。没做成就说为什么。
+    fn enrol(&mut self, on: bool) -> bool {
+        let done = if on {
+            opens::register(&settings::now())
+        } else {
+            opens::forget()
+        };
+        self.options.known = opens::known();
+        if let Err(e) = &done {
+            let what = if on {
+                "没能登记"
+            } else {
+                "没能都清掉"
+            };
+            self.toast(&format!("{what}：{e}"));
+        }
+        done.is_ok()
+    }
+
     /// 改一类文档的摆法；正开着这一类就马上照新的摆。
     fn restyle(&mut self, d: Desk, f: impl FnOnce(&mut memory::Style)) {
         let name = desk::name(d);
@@ -826,6 +882,12 @@ impl App {
         match id {
             "theme" => self.wear_theme(),
             "sort" | "around" => self.relist(),
+            "opens_video" | "opens_sound" | "opens_picture" | "opens_paper" | "opens_text"
+            | "opens_special" => {
+                if self.options.known.is_some() {
+                    self.enrol(true);
+                }
+            }
             "remember" if !set.remember => self.mark = None,
             "keep_speed" => settings::change(|s| s.speed = self.speed),
             "hide" => self.stirred(),

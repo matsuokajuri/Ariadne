@@ -17,6 +17,7 @@ mod lyrics;
 mod memory;
 mod notes;
 mod numbers;
+mod opens;
 mod playing;
 mod press;
 mod reader;
@@ -156,6 +157,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     shine::install();
     let ui = AppWindow::new()?;
     ariadne_read::sweep();
+    specular_thread::spawn("ariadne-opens", opens::follow);
     ui.global::<P>().set_glass(glass);
     if let Some((w, h, _)) = kept {
         ui.window().set_size(slint::LogicalSize::new(w, h));

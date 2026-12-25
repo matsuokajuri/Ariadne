@@ -36,6 +36,13 @@ pub struct Settings {
     /// 0 能看能放的都算，1 只走同一类。
     pub around: u8,
     pub wrap: bool,
+    /// 登记“打开方式”时要哪几类。登记了没有不记在这里，看注册表（见 `opens.rs`）。
+    pub opens_video: bool,
+    pub opens_sound: bool,
+    pub opens_picture: bool,
+    pub opens_paper: bool,
+    pub opens_text: bool,
+    pub opens_special: bool,
     pub remember: bool,
 
     // --- 播放 ---
@@ -156,6 +163,12 @@ impl Default for Settings {
             sort: 0,
             around: 0,
             wrap: false,
+            opens_video: true,
+            opens_sound: true,
+            opens_picture: true,
+            opens_paper: true,
+            opens_text: false,
+            opens_special: true,
             remember: true,
 
             autoplay: true,
@@ -660,6 +673,59 @@ pub const TABS: &[Tab] = &[
                         "走到头就绕回去",
                         "最后一个的下一个是第一个",
                         Switch(Own(|s| &mut s.wrap)),
+                    ),
+                ],
+            },
+            Group {
+                name: "默认打开方式",
+                rows: &[
+                    row(
+                        "opens",
+                        "让 Windows 认识 Ariadne",
+                        "在 Windows 的注册表里登记，右键的“打开方式”里就有它。关掉就都清掉",
+                        Switch(App),
+                    ),
+                    row(
+                        "opens_video",
+                        "视频",
+                        "mp4、mkv、mov、avi、ts、rmvb……",
+                        Switch(Own(|s| &mut s.opens_video)),
+                    ),
+                    row(
+                        "opens_sound",
+                        "音乐和 MIDI",
+                        "mp3、flac、m4a、wav、ape、mid……，还有播放列表",
+                        Switch(Own(|s| &mut s.opens_sound)),
+                    ),
+                    row(
+                        "opens_picture",
+                        "图片",
+                        "jpg、png、webp、heic、gif、svg、psd、相机原片……",
+                        Switch(Own(|s| &mut s.opens_picture)),
+                    ),
+                    row(
+                        "opens_paper",
+                        "文档和书",
+                        "PDF、Word、Excel、PowerPoint、epub、mobi、djvu……",
+                        Switch(Own(|s| &mut s.opens_paper)),
+                    ),
+                    row(
+                        "opens_text",
+                        "文字和数据",
+                        "txt、md、csv、json、html、sqlite……",
+                        Switch(Own(|s| &mut s.opens_text)),
+                    ),
+                    row(
+                        "opens_special",
+                        "三维、图纸、地图和专业数据",
+                        "stl、step、dwg、字体、shp、gpx、dcm、fits……",
+                        Switch(Own(|s| &mut s.opens_special)),
+                    ),
+                    row(
+                        "opens_pick",
+                        "双击就用 Ariadne 打开",
+                        "最后这一步只能由你在 Windows 里选：在打开的那一页，给想要的类型各选一次",
+                        Button("去 Windows 里选…"),
                     ),
                 ],
             },
@@ -1290,13 +1356,13 @@ pub const TABS: &[Tab] = &[
                     row(
                         "folder",
                         "设置和记录存在哪里",
-                        "Ariadne 只往这里写东西，从不改动你的文件",
+                        "Ariadne 自己的东西都在这里，从不改动你的文件",
                         Button("打开文件夹"),
                     ),
                     row(
                         "reset",
                         "恢复默认设置",
-                        "把这几页都改回原来的样子，看到哪里的记录还留着",
+                        "把这几页都改回原来的样子，登记过的“打开方式”也清掉。看到哪里的记录还留着",
                         Button("恢复"),
                     ),
                 ],
