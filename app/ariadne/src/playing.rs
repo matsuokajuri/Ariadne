@@ -9,6 +9,7 @@ use specular_anim::{DelayPolicy, LoopMode, Player, PlayerConfig, StripConfig, Ti
 use specular_core::Source;
 use specular_decode::{AnimationInfo, Frames, Session};
 use specular_video::audio::{AudioPlayer, Silence};
+use specular_video::play::track_interlaced;
 use specular_video::session::VideoSession;
 
 use crate::loader::as_sound;
@@ -81,6 +82,10 @@ fn cache_bytes(s: &dyn Session) -> usize {
 /// 隔行扫描的录像，每一场出一幅画面，动作和电视上一样顺。别的给 `None`。
 fn fields(s: &dyn Session) -> Option<Fields> {
     let s: &VideoSession = s.as_any()?.downcast_ref()?;
+    // 先看文件里怎么说：建一个硬件解码器要几十毫秒，逐行的不白建。
+    if !s.movie().video.as_ref().is_some_and(track_interlaced) {
+        return None;
+    }
     let mut f = s.video_frames().ok()?;
     let delays = f.delays()?;
     // 已经够快的不用再加倍。
