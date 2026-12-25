@@ -19,6 +19,8 @@ use specular_core::hdr::{self, HdrEncoding, Transfer};
 use specular_core::{PixelLayout, Raster};
 use specular_platform::display_profile::{DisplayProfile, DisplayQuery, display_profile};
 
+use crate::settings;
+
 /// HDR 内容里“白”是多少尼特；PQ 的视频照这个绝对亮度放。
 const WHITE: f32 = hdr::REFERENCE_WHITE_NITS;
 /// 多久问一次显示器：用户随时会开关 HDR、调亮度、把窗口拖到另一台上。
@@ -55,6 +57,7 @@ impl Screen {
 thread_local! {
     static SCREEN: Cell<Option<Screen>> = const { Cell::new(None) };
     static CHANGED: Cell<bool> = const { Cell::new(false) };
+    static AGAIN: Cell<bool> = const { Cell::new(false) };
     /// 正在看的内容最亮是界面的白的几倍；`None` 是普通内容。
     static BRIGHT: Cell<Option<f32>> = const { Cell::new(None) };
 }
@@ -143,6 +146,11 @@ pub fn state() -> Option<String> {
     wide().then(|| "照显示器的配置".into())
 }
 
+/// 设置里开关了 HDR：下一次刷新就重新看，不等。
+pub fn again() {
+    AGAIN.set(true);
+}
+
 /// 显示器的 HDR 刚开、刚关，或者亮度变了。
 pub fn changed() -> bool {
     CHANGED.take() | OWN_NEW.swap(false, Ordering::Relaxed)
@@ -220,7 +228,7 @@ impl LastPass for Last {
         adapter: &wgpu::Adapter,
     ) -> Option<(wgpu::TextureFormat, wgpu::SurfaceColorSpace)> {
         let format = wgpu::TextureFormat::Rgba16Float;
-        if self.asked.is_none_or(|t| t.elapsed() > ASK) {
+        if AGAIN.take() || self.asked.is_none_or(|t| t.elapsed() > ASK) {
             if self.asked.is_none() {
                 let caps = surface.get_capabilities(adapter);
                 self.offers = caps
@@ -232,8 +240,7 @@ impl LastPass for Last {
                 });
             }
             self.asked = Some(Instant::now());
-            let now = self
-                .offers
+            let now = (self.offers && settings::now().hdr)
                 .then(|| Screen::of(&surface.display_hdr_info(adapter)))
                 .flatten();
             if SCREEN.replace(now) != now {

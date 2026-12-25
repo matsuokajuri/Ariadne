@@ -1,9 +1,7 @@
 //! 换文件、胶片条、放映，左边一栏和右边的面板。
 
+use super::play::dice;
 use super::*;
-
-/// 放映照片时一张停多久。
-const HOLD: Duration = Duration::from_secs(5);
 
 /// 右边面板的几种，和 `types.slint` 里的 `Side.panel` 一致。
 const INFO: i32 = 1;
@@ -270,6 +268,7 @@ impl App {
             run: true,
             over: false,
             full: self.full,
+            deck: self.deck(),
         });
         self.ui().set_show(true);
         self.view.set_fit();
@@ -279,6 +278,27 @@ impl App {
         self.keep_showing();
         self.stirred();
         self.layout();
+    }
+
+    /// 放照片的顺序，从正看着的这张起；只在图里走。
+    fn deck(&self) -> Vec<PathBuf> {
+        if self.desk() != Desk::Picture {
+            return Vec::new();
+        }
+        let mut list: Vec<usize> = (0..self.files.len())
+            .filter(|&i| i == self.at || files::is_picture(&self.files[i]))
+            .collect();
+        if settings::now().shuffle == 1 {
+            // 洗牌：从后往前，每张和前面随便一张换。
+            for i in (1..list.len()).rev() {
+                list.swap(i, dice(i as u64 + 1) as usize);
+            }
+        }
+        let here = list.iter().position(|&i| i == self.at).unwrap_or(0);
+        if settings::now().shuffle == 1 {
+            list.swap(0, here);
+        }
+        list.into_iter().map(|i| self.files[i].clone()).collect()
     }
 
     /// 放映时打开了一个文件：接着放。
@@ -306,7 +326,8 @@ impl App {
         }
         ui.set_playing(show.run);
         if show.run {
-            self.after(&self.step_timer, HOLD, |a| a.step_show(true));
+            let hold = settings::now().hold();
+            self.after(&self.step_timer, hold, |a| a.step_show(true));
         } else {
             self.step_timer.stop();
         }
@@ -352,18 +373,31 @@ impl App {
         self.layout();
     }
 
-    /// 放照片：只在图里走，放完了从头再来。
+    /// 放照片：只在图里走，放完了从头再来；设置里说了放完就结束的，黑屏，再按一下回去。
     fn step_photo(&mut self, forward: bool) {
-        let list: Vec<usize> = (0..self.files.len())
-            .filter(|&i| i == self.at || files::is_picture(&self.files[i]))
-            .collect();
-        let n = list.len();
-        let here = list.iter().position(|&i| i == self.at).unwrap_or(0);
-        let to = list[if forward { here + 1 } else { here + n - 1 } % n];
-        if to == self.at {
+        let own = self.path().cloned();
+        let Some(show) = &mut self.show else { return };
+        if show.over {
+            if forward {
+                return self.leave_show();
+            }
             return self.keep_showing();
         }
-        self.go_file(to);
+        let n = show.deck.len();
+        let here = show.deck.iter().position(|p| Some(p) == own.as_ref());
+        let Some(here) = here.filter(|_| n > 1) else {
+            return self.keep_showing();
+        };
+        if forward && here + 1 == n && settings::now().show_end == 1 {
+            show.over = true;
+            self.step_timer.stop();
+            return self.ui().set_show_over(true);
+        }
+        let to = &show.deck[if forward { here + 1 } else { here + n - 1 } % n];
+        match self.files.iter().position(|p| p == to) {
+            Some(at) if at != self.at => self.go_file(at),
+            _ => self.keep_showing(),
+        }
     }
 
     /// 停在这张，或者接着换。

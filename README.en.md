@@ -14,7 +14,7 @@ A multimedia player and viewer for Windows, written in Rust. Every kind of file 
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 [![GPL-3.0 license](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
-[Formats](#formats) · [Keys](#keys) · [Build it](#build-it) · [Built on Specular](#built-on-specular)
+[Formats](#formats) · [Keys](#keys) · [Settings](#settings) · [Build it](#build-it) · [Built on Specular](#built-on-specular)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="Ariadne playing a video: a lake and mountains at dusk, with the subtitle, progress bar and controls over the picture" width="880"></picture>
 
@@ -143,6 +143,7 @@ When a file opens but not all of it could be read (only a preview, missing fonts
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells · select all |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | After following a link, back to where you were |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a file, or drop one on the window |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
 
 The rest move around inside the file, so what they move depends on the file:
 
@@ -158,6 +159,24 @@ The rest move around inside the file, so what they move depends on the file:
 - Video and music also have <kbd>M</kbd> to mute, <kbd>[</kbd> <kbd>]</kbd> for slower and faster, <kbd>V</kbd> for subtitles, <kbd>Z</kbd> <kbd>X</kbd> to show them earlier or later, <kbd>A</kbd> for the next audio track, <kbd>B</kbd> to mark the start and then the end of a part to repeat (a third press cancels it), and <kbd>,</kbd> <kbd>.</kbd> to step one frame back or forward.
 - <kbd>R</kbd> turns a picture by 90 degrees; <kbd>M</kbd> measures drawings and maps; <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switches the tabs at the bottom of tables and drawings; hold <kbd>Shift</kbd> to select cells.
 - The wheel zooms 3D models, drawings and maps too, and goes slice by slice through scans, as do the arrow keys. With <kbd>Ctrl</kbd> it always zooms.
+
+## Settings
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/settings-dark.webp"><img src=".github/assets/ariadne/settings-light.webp" alt="The settings page: tabs such as General, Playback, Sound and Subtitles on the left; on the right the look of subtitles is being adjusted over the picture that is playing" width="880"></picture>
+
+The gear at the top right opens them. Most changes show at once, with no OK button to press, and the box at the top left searches all tabs.
+
+| Tab | Some of what it changes |
+|---|---|
+| General | Light or dark, keeping the window on top, one window for every file or several, the order of files in a folder, remembering where you were |
+| Playback | What happens at the end of a video, how far the arrow keys jump, the wheel for volume or position, what a click and a double click do, brightness and contrast, deinterlacing |
+| Sound | Output device, ten-band equaliser, balance, clearer speech, volume up to 200%, the SoundFont for MIDI |
+| Subtitles | Preferred language; font, size, colour, outline and background; inside the picture or on the black bar |
+| Pictures | Size when opened, the wheel for zoom or for the next picture, what lies behind transparent parts, crisp pixels when enlarged, seconds per slide |
+| Documents and books | Scrolling, page by page or two pages side by side; paper colour; font, spacing and margins for books; colours and line numbers for code |
+| Keys | Most of the keys above can be changed; if one is taken, it says by what |
+
+Settings and reading positions are kept in `%LOCALAPPDATA%\Ariadne`, and one button puts everything back as it was.
 
 ## Build it
 

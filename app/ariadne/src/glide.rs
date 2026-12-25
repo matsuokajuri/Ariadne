@@ -2,6 +2,8 @@
 
 use std::time::Instant;
 
+use crate::settings;
+
 pub struct Glide {
     left: f32,
     at: Instant,
@@ -19,7 +21,7 @@ impl Default for Glide {
 impl Glide {
     /// `d` 是整格的就收下，之后由 [`Glide::step`] 慢慢走完；不是整格的返回 `false`，直接走。
     pub fn push(&mut self, d: f32, notch: f32) -> bool {
-        if d == 0.0 || (d / notch).fract().abs() > 1e-3 {
+        if d == 0.0 || (d / notch).fract().abs() > 1e-3 || !settings::now().smooth {
             return false;
         }
         if self.left == 0.0 {

@@ -10,15 +10,14 @@ use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use specular_anim::Waker;
 use specular_core::Source as File;
 use specular_subs::{Bitmap, Body, Cue, FileKind, Span, TextCue, Track};
-use specular_video::extras::{Extras, iso639_2};
+use specular_video::extras::{Extras, iso639_2, lang_matches};
 
+use crate::settings;
 use crate::signs::{self, Painter, Sign};
 use crate::{Caption, Piece};
 
 /// 每行字占画面高度的多少。
 const LINE: f32 = 0.048;
-/// 没有另外指定时，底部字幕离画面底边多远（占画面高度）。
-const MARGIN: f32 = 0.05;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Origin {
@@ -44,6 +43,8 @@ pub struct Source {
     /// 从哪儿来：“内嵌”“SRT 文件”。
     pub note: String,
     chinese: Option<Chinese>,
+    /// 文件里写的语言代码。
+    code: Option<String>,
     /// 知道是中文以外的语言。
     foreign: bool,
     default: bool,
@@ -78,6 +79,7 @@ impl Source {
                 .unwrap_or_else(|| "同名字幕文件".into()),
             note: format!("{ext} 文件"),
             chinese,
+            code,
             foreign,
             default: false,
             forced: flags.forced,
@@ -87,8 +89,27 @@ impl Source {
         }
     }
 
-    /// 自动选字幕时的先后，越小越先；`None` 不自动选。
-    fn rank(&self) -> Option<u8> {
+    /// 自动选字幕时的先后，越小越先；`None` 不自动选。`want` 是设置里说先看哪种
+    /// （`settings::SUBTITLES`），平时是简体。
+    fn rank(&self, want: &str) -> Option<u8> {
+        let usual = self.usual_rank();
+        match want {
+            "hans" => usual,
+            "hant" => usual.map(|r| match r {
+                0 => 2,
+                2 => 0,
+                r => r,
+            }),
+            _ if self.forced || self.caption => None,
+            "" if self.default => Some(0),
+            w if !w.is_empty() && self.code.as_deref().is_some_and(|c| lang_matches(c, w)) => {
+                Some(0)
+            }
+            _ => usual.map(|r| r + 1),
+        }
+    }
+
+    fn usual_rank(&self) -> Option<u8> {
         if self.forced || self.caption {
             return None;
         }
@@ -308,6 +329,7 @@ impl Subs {
                     l += "（仅外语部分）";
                 }
                 self.sources.push(Source {
+                    code: code.map(str::to_owned),
                     origin: Origin::Inside(i),
                     key: format!("track:{}", s.info.id),
                     label: l,
@@ -328,7 +350,8 @@ impl Subs {
         }
         self.sources.retain(|s| !self.broken.contains(&s.key));
         if !self.by_hand || self.current().is_none() && self.extras.is_some() {
-            self.chosen = pick(&self.sources).map(|i| self.sources[i].key.clone());
+            self.chosen = pick(&self.sources, settings::now().sub_lang())
+                .map(|i| self.sources[i].key.clone());
         }
     }
 
@@ -392,6 +415,8 @@ impl Subs {
     }
 
     /// 选中的这条还没读，给出读它的办法（在后台做）。
+    ///
+    /// 带特效的，设置里可以说不照作者画，当普通的字幕看。
     pub fn job(
         &self,
         movie: Option<Arc<File>>,
@@ -400,6 +425,7 @@ impl Subs {
         if self.track.as_ref().is_some_and(|(k, _)| *k == s.key) {
             return None;
         }
+        let simple = settings::now().sub_ass == 1;
         let extras = self.extras.clone();
         let (path, key) = (self.movie.clone(), s.key.clone());
         Some(move || {
@@ -413,16 +439,21 @@ impl Subs {
                         _ => "zh-CN",
                     });
                     let hint = hint.or(Some("zh-CN"));
-                    if let Some(script) = script(p, hint) {
+                    let script = script(p, hint);
+                    let styled = script.is_some();
+                    if let Some(script) = script.filter(|_| !simple) {
                         return (key, Ok(Words::Drawn(draw(script, p))));
                     }
-                    specular_subs::read_file(p, None, hint).map(|(t, _)| t)
+                    let t = specular_subs::read_file(p, None, hint).map(|(t, _)| t);
+                    t.map(|t| if styled { bare(t) } else { t })
                 }
                 Origin::Inside(i) => {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
                         return (key, Err("找不到这条字幕".into()));
                     };
-                    if ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec) {
+                    let styled =
+                        ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
+                    if styled && !simple {
                         let lines = s.packets.iter().filter_map(|p| {
                             let start = p.start_us / 1000;
                             let end = start + p.dur_us? / 1000;
@@ -447,7 +478,8 @@ impl Subs {
                         .packets
                         .iter()
                         .map(|p| (p.start_us, p.dur_us, p.data.as_slice()));
-                    specular_subs::decode_stream(&s.info.codec, &s.private, packets)
+                    let t = specular_subs::decode_stream(&s.info.codec, &s.private, packets);
+                    t.map(|t| if styled { bare(t) } else { t })
                 }
             };
             (key, r.map(Words::Plain).map_err(explain))
@@ -461,6 +493,18 @@ impl Subs {
         };
         self.track = Some((key, words));
         self.refresh();
+    }
+
+    /// 设置里改了怎么看，照新的重新读。
+    pub fn again(&mut self) {
+        self.track = None;
+        self.painter = None;
+        self.refresh();
+    }
+
+    /// 设置里改了先看哪种语言；亲自选过的不动。
+    pub fn repick(&mut self) {
+        self.list();
     }
 
     /// 这条读不了：退回原来那条；原来没有就另选一条。
@@ -552,14 +596,14 @@ fn script(p: &Path, hint: Option<&str>) -> Option<Script> {
     (!s.events.is_empty()).then_some(s)
 }
 
-/// 自动选哪一条：简体、没写明的中文、繁体，再到旁边的外语文件和片子标为默认的。
-fn pick(sources: &[Source]) -> Option<usize> {
+/// 自动选哪一条：设置里说的那种，平时是简体、没写明的中文、繁体，再到旁边的外语文件和片子标为默认的。
+fn pick(sources: &[Source], want: &str) -> Option<usize> {
     sources
         .iter()
         .enumerate()
         .filter_map(|(i, s)| {
             let file = matches!(s.origin, Origin::File(_));
-            Some(((s.rank()?, s.sdh, !file, i), i))
+            Some(((s.rank(want)?, s.sdh, !file, i), i))
         })
         .min()
         .map(|(_, i)| i)
@@ -644,14 +688,29 @@ fn sign(b: &Bitmap, view: &View) -> Option<Sign> {
     })
 }
 
+/// 只留下话和它在哪儿，作者挑的颜色、大小、边距都不要。
+fn bare(mut t: Track) -> Track {
+    for c in &mut t.cues {
+        if let Body::Text(t) = &mut c.body {
+            t.margin_v = None;
+            for s in t.lines.iter_mut().flatten() {
+                (s.colour, s.outline, s.scale) = (None, None, 1.0);
+            }
+        }
+    }
+    t
+}
+
 fn color(c: Option<[u8; 4]>, or: Color) -> Color {
     // 带样式的文件把“默认颜色”写成白色。
-    c.map_or(or, |[r, g, b, a]| Color::from_argb_u8(a.max(64), r, g, b))
+    c.filter(|c| *c != [255; 4])
+        .map_or(or, |[r, g, b, a]| Color::from_argb_u8(a.max(64), r, g, b))
 }
 
 fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
+    let set = settings::now();
     let (white, black) = (
-        Color::from_rgb_u8(255, 255, 255),
+        Color::from_argb_encoded(0xff00_0000 | set.sub_ink()),
         Color::from_argb_u8(235, 0, 0, 0),
     );
     let spans = || {
@@ -707,8 +766,24 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
         row: i32::from(row),
         x,
         y,
-        margin: t.margin_v.unwrap_or(MARGIN).clamp(0.0, 0.9),
+        margin: t
+            .margin_v
+            .unwrap_or(set.sub_margin as f32 / 100.0)
+            .clamp(0.0, 0.9),
     }
+}
+
+/// 设置页里给人看的一句。
+pub fn sample(size: f32) -> Caption {
+    let t = TextCue {
+        lines: ["字幕就是这个样子", "This is how subtitles look"]
+            .map(|l| vec![Span::plain(l)])
+            .into(),
+        align: 2,
+        pos: None,
+        margin_v: None,
+    };
+    caption(&t, 16.0 / 9.0, size)
 }
 
 /// 一个字大约多宽（以字号为单位）。
@@ -824,7 +899,7 @@ mod tests {
     fn picks_what_you_would() {
         let picked = |names: &[&str]| {
             let v: Vec<_> = names.iter().map(|n| file(n)).collect();
-            pick(&v).map(|i| names[i].to_owned())
+            pick(&v, "hans").map(|i| names[i].to_owned())
         };
         assert_eq!(
             picked(&["电影.en.srt", "电影.cht.srt", "电影.chs.srt"]),
@@ -836,6 +911,16 @@ mod tests {
         );
         assert_eq!(picked(&["电影.en.srt"]), Some("电影.en.srt".into()));
         assert_eq!(picked(&["电影.zh.forced.srt"]), None);
+        // 设置里说先看别的。
+        let v: Vec<_> = ["电影.chs.srt", "电影.cht.srt", "电影.eng.srt"]
+            .iter()
+            .map(|n| file(n))
+            .collect();
+        let want = |w| pick(&v, w);
+        assert_eq!(
+            [want("hant"), want("en"), want("ja"), want("")],
+            [Some(1), Some(2), Some(0), Some(0)]
+        );
         assert_eq!(picked(&[]), None);
     }
 

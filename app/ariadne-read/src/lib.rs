@@ -20,6 +20,7 @@ mod names;
 pub mod office;
 mod page;
 mod partial;
+mod permit;
 pub mod pixels;
 mod plain;
 mod postscript;
@@ -43,7 +44,8 @@ pub use keys::{forget, is_locked, remember};
 pub use names::{Names, Scale};
 pub use office::review;
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
-pub use plain::{Leaf, set_leaf};
+pub use permit::forbids_copying;
+pub use plain::{Leaf, Taste, set_leaf, set_taste};
 pub use shape::{Shape, has_notes, notes, raw, shape, table, write_with};
 pub use slices::{Window, members, window, windowed};
 use specular_core::Source;
@@ -51,6 +53,7 @@ use specular_decode::drawing::specular_vector::Generated;
 use specular_decode::remark::Unshown;
 use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
+pub use typeset::families;
 
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 

@@ -1,0 +1,1056 @@
+//! 设置页：把 `settings.rs` 里的表变成界面，把改的每一项用到正看着的东西上。
+
+use std::collections::HashMap;
+
+use ariadne_read::review;
+use slint::platform::Key as K;
+use specular_video::eq;
+
+use super::*;
+use crate::settings::{At, Kind, Row, Settings, TABS};
+use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame};
+
+const HOME: &str = "https://github.com/matsuokajuri/Ariadne";
+
+/// 均衡器预设的名字，和 [`eq::PRESETS`] 一一对应。
+const PRESETS: [(&str, &str); 10] = [
+    ("flat", "平的"),
+    ("bass-boost", "低音重一点"),
+    ("treble-boost", "高音亮一点"),
+    ("vocal", "突出人声"),
+    ("classical", "古典"),
+    ("rock", "摇滚"),
+    ("pop", "流行"),
+    ("jazz", "爵士"),
+    ("loudness", "小音量时"),
+    ("spoken-word", "听书、听课"),
+];
+
+/// 几段频率的名字，和 [`eq::BANDS`] 一一对应。
+const BANDS: [&str; 10] = [
+    "31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k",
+];
+
+/// 棋盘格的一小块，铺满就是透明的地方。
+fn checks() -> slint::Image {
+    const HALF: u32 = 12;
+    let mut tile = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(HALF * 2, HALF * 2);
+    for (i, p) in tile.make_mut_slice().iter_mut().enumerate() {
+        let i = i as u32;
+        let dark = (i % (HALF * 2) / HALF + i / (HALF * 2) / HALF) % 2 == 1;
+        *p = [if dark { 0xcc } else { 0xff }; 3].into();
+    }
+    slint::Image::from_rgb8(tile)
+}
+
+/// 按一下还要再按一下才算的。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sure {
+    Forget,
+    Reset,
+}
+
+type Rows = Rc<VecModel<Opt>>;
+
+/// 设置页开着时要记的。
+#[derive(Default)]
+pub struct Options {
+    pub open: bool,
+    tab: usize,
+    /// 正等着给它按一个新键。
+    waiting: Option<String>,
+    sure: Option<Sure>,
+    /// 声卡（编号、名字）和字体；没问到以前是空的。
+    devices: Option<Vec<(String, String)>>,
+    fonts: Option<Vec<String>>,
+    asked: bool,
+    /// 界面上现在摆着的。
+    shown: Vec<(String, Rows)>,
+    /// 单子没变就不换新的，拉开着的不会跳。
+    lists: HashMap<String, (Vec<String>, ModelRc<slint::SharedString>)>,
+}
+
+impl Options {
+    pub fn heard(&mut self, v: Vec<(String, String)>) {
+        self.devices = Some(v);
+    }
+
+    pub fn lettered(&mut self, v: Vec<(String, bool)>) {
+        self.fonts = Some(v.into_iter().map(|(n, _)| n).collect());
+    }
+
+    fn list(&mut self, id: &str, names: Vec<String>) -> ModelRc<slint::SharedString> {
+        match self.lists.get(id) {
+            Some((old, m)) if *old == names => m.clone(),
+            _ => {
+                let m = ModelRc::new(VecModel::from_iter(names.iter().map(Into::into)));
+                self.lists.insert(id.to_owned(), (names, m.clone()));
+                m
+            }
+        }
+    }
+
+    /// 字体的单子，第一个是“不选”。
+    fn fonts(&self, usual: &str, own: &str) -> (Vec<String>, usize) {
+        let mut names = vec![usual.to_owned()];
+        names.extend(self.fonts.iter().flatten().cloned());
+        let at = pick(&mut names, own, || format!("{own}（没有装）"));
+        (names, at)
+    }
+
+    /// 声卡的单子，第一个是系统默认的。
+    fn devices(&self, s: &Settings) -> (Vec<String>, usize) {
+        let all = self.devices.as_deref().unwrap_or_default();
+        let mut names = vec!["跟随系统".to_owned()];
+        names.extend(all.iter().map(|(_, n)| n.clone()));
+        if s.device.is_empty() {
+            return (names, 0);
+        }
+        let at = all.iter().position(|(id, _)| *id == s.device);
+        let at = at.map(|i| i + 1).unwrap_or_else(|| {
+            names.push(if self.devices.is_some() {
+                format!("{}（没有连接）", s.device_name)
+            } else {
+                s.device_name.clone()
+            });
+            names.len() - 1
+        });
+        (names, at)
+    }
+}
+
+/// `own` 是第几个；单子里没有就补在最后。空的是第一个。
+fn pick(names: &mut Vec<String>, own: &str, missing: impl Fn() -> String) -> usize {
+    if own.is_empty() {
+        return 0;
+    }
+    let at = names.iter().skip(1).position(|n| n == own);
+    at.map(|i| i + 1).unwrap_or_else(|| {
+        names.push(missing());
+        names.len() - 1
+    })
+}
+
+fn preset_name(id: &str) -> &str {
+    PRESETS.iter().find(|p| p.0 == id).map_or(id, |p| p.1)
+}
+
+/// 并排放得下的才并排，不然拉开一个单子。
+fn side_by_side(names: &[String]) -> bool {
+    let wide = |c: char| if c.is_ascii() { 1 } else { 2 };
+    names.len() <= 4
+        && names
+            .iter()
+            .flat_map(|n| n.chars())
+            .map(wide)
+            .sum::<usize>()
+            <= 34
+}
+
+/// 别的项关着时用不上的。
+fn usable(id: &str, s: &Settings) -> bool {
+    match id {
+        "preset" | "bands" => s.eq,
+        "measure" => s.level > 0,
+        "resume" => s.remember,
+        _ => true,
+    }
+}
+
+fn file_name(p: &str) -> String {
+    let name = Path::new(p).file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
+impl App {
+    // --- 打开和关上 ---
+
+    pub(super) fn toggle_options(&mut self) {
+        if self.options.open {
+            return self.close_options();
+        }
+        if self.show.is_some() {
+            self.leave_show();
+        }
+        if self.full {
+            self.set_full(false);
+        }
+        self.options.open = true;
+        let ui = self.ui();
+        ui.set_menu(0);
+        let page = ui.global::<Page>();
+        page.set_tabs(ModelRc::new(VecModel::from_iter(
+            TABS.iter().map(|t| t.name.into()),
+        )));
+        page.set_open(true);
+        page.set_query(Default::default());
+        self.ask_lists();
+        self.pick_options(self.options.tab as i32);
+    }
+
+    pub fn close_options(&mut self) {
+        if !std::mem::take(&mut self.options.open) {
+            return;
+        }
+        self.options.waiting = None;
+        self.options.sure = None;
+        // 声卡随时会插拔，下次打开再问。
+        self.options.asked = false;
+        let ui = self.ui();
+        ui.global::<Page>().set_open(false);
+        ui.invoke_back_to_keys();
+        self.layout();
+    }
+
+    /// 声卡和字体要问系统，慢，在后台问。
+    fn ask_lists(&mut self) {
+        if std::mem::replace(&mut self.options.asked, true) {
+            return;
+        }
+        self.work("ariadne-devices", || {
+            Some(Reply::Devices(crate::sound::devices()))
+        });
+        if self.options.fonts.is_none() {
+            self.work("ariadne-fonts", || {
+                Some(Reply::Fonts(ariadne_read::families()))
+            });
+        }
+    }
+
+    pub fn pick_options(&mut self, tab: i32) {
+        self.options.tab = usize::try_from(tab).unwrap_or(0).min(TABS.len() - 1);
+        self.options.waiting = None;
+        self.options.sure = None;
+        let ui = self.ui();
+        let page = ui.global::<Page>();
+        page.set_tab(self.options.tab as i32);
+        page.set_query(Default::default());
+        page.set_turn(page.get_turn() + 1);
+        self.show_options();
+    }
+
+    pub fn search_options(&mut self) {
+        self.options.waiting = None;
+        self.options.sure = None;
+        let ui = self.ui();
+        let page = ui.global::<Page>();
+        page.set_turn(page.get_turn() + 1);
+        self.show_options();
+    }
+
+    /// 设置页开着时的按键：只管关上、翻动和播放，别的不动后面的内容。
+    pub(super) fn option_key(&mut self, press: Option<&keys::Press>, text: &str) -> bool {
+        let ui = self.ui();
+        let is = |k: K| text == char::from(k).to_string();
+        if let Some(id) = self.options.waiting.clone() {
+            if is(K::Escape) {
+                self.options.waiting = None;
+            } else if let Some(p) = press {
+                self.options.waiting = None;
+                if let Err(who) = keys::set(&id, p) {
+                    self.toast(&format!("{p} 已经用来“{who}”了"));
+                }
+                self.rekey();
+            }
+            self.show_options();
+            return true;
+        }
+        if is(K::Escape) {
+            if !ui.invoke_fold_options() {
+                self.close_options();
+            }
+            return true;
+        }
+        let page = ui.get_area_h() * 0.85;
+        // 拉开着单子就在单子里走，不然是滚页面。
+        for (k, by, rows) in [
+            (K::DownArrow, 64.0, 1),
+            (K::UpArrow, -64.0, -1),
+            (K::PageDown, page, 10),
+            (K::PageUp, -page, -10),
+            (K::Home, -1e6, -100_000),
+            (K::End, 1e6, 100_000),
+        ] {
+            if is(k) {
+                if !ui.invoke_walk_options(rows) {
+                    ui.invoke_scroll_options(by);
+                }
+                return true;
+            }
+        }
+        if is(K::Return) || is(K::Space) {
+            let p = ui.invoke_choose_option();
+            if !p.id.is_empty() {
+                self.set_option(&p.id, p.at);
+                return true;
+            }
+        }
+        let Some(p) = press else { return false };
+        let act = match keys::act(self.desk(), p) {
+            keys::Said::Does(a) => Some(a),
+            keys::Said::Gone => None,
+            keys::Said::Usual => input::key(self.desk(), false, &p.text(), p.ctrl, p.alt, p.shift),
+        };
+        match act {
+            Some(Act::Settings) => self.close_options(),
+            Some(Act::Find) => ui.invoke_search_options(),
+            Some(a @ (Act::OpenDialog | Act::Mute)) => self.act(a),
+            Some(a @ Act::PlayPause) if desk::plays(self.desk()) => self.act(a),
+            // 表格和空窗口里没有 Ctrl+F，这里也要能找。
+            _ if p.to_string() == "Ctrl+F" => ui.invoke_search_options(),
+            _ => return false,
+        }
+        true
+    }
+
+    // --- 摆出来 ---
+
+    /// 照现在的设置重新摆；只动变了的几行。
+    pub(super) fn show_options(&mut self) {
+        if !self.options.open {
+            return;
+        }
+        let ui = self.ui();
+        let page = ui.global::<Page>();
+        let query = page.get_query().trim().to_lowercase();
+        let mut s = Settings::clone(&settings::now());
+        let mut want: Vec<(String, Vec<Opt>)> = Vec::new();
+        for (i, t) in TABS.iter().enumerate() {
+            if query.is_empty() && i != self.options.tab {
+                continue;
+            }
+            let says = |parts: &[&str]| {
+                query.is_empty() || parts.iter().any(|p| p.to_lowercase().contains(&query))
+            };
+            let title = |g: &str| match query.is_empty() {
+                true => g.to_owned(),
+                false => format!("{} · {g}", t.name),
+            };
+            for g in t.groups {
+                let all = says(&[t.name, g.name]);
+                let mut rows = Vec::new();
+                for r in g.rows {
+                    let names = match &r.kind {
+                        Kind::Pick(n, _) => n.join(" "),
+                        _ => String::new(),
+                    };
+                    let found = all || says(&[r.name, r.note, &names]);
+                    // 预览只在自己那一页里；画面的预览要有画面。
+                    let fits = !matches!(r.kind, Kind::Sample)
+                        || query.is_empty() && (r.id == "sub_sample" || self.films());
+                    if found && fits {
+                        rows.push(self.option(r, &mut s));
+                    }
+                }
+                want.push((title(g.name), rows));
+            }
+            if i == settings::KEYS {
+                for (g, commands) in keys::GROUPS {
+                    let all = says(&[t.name, g]);
+                    let list = commands
+                        .iter()
+                        .filter(|c| all || says(&[c.name]) || c.shown().iter().any(|k| says(&[k])));
+                    let rows = list.map(|c| self.key_option(c)).collect();
+                    want.push((title(g), rows));
+                }
+            }
+        }
+        want.retain(|(_, r)| !r.is_empty());
+        let same = want.len() == self.options.shown.len()
+            && want
+                .iter()
+                .zip(&self.options.shown)
+                .all(|((n, a), (m, b))| {
+                    n == m
+                        && a.len() == b.row_count()
+                        && a.iter().zip(b.iter()).all(|(a, b)| a.id == b.id)
+                });
+        if same {
+            for ((_, new), (_, old)) in want.into_iter().zip(&self.options.shown) {
+                for (i, o) in new.into_iter().enumerate() {
+                    if old.row_data(i).as_ref() != Some(&o) {
+                        old.set_row_data(i, o);
+                    }
+                }
+            }
+        } else {
+            self.options.shown = want
+                .into_iter()
+                .map(|(n, r)| (n, Rc::new(VecModel::from(r))))
+                .collect();
+            let groups = self.options.shown.iter().map(|(n, r)| OptGroup {
+                name: n.into(),
+                rows: ModelRc::from(Rc::clone(r)),
+            });
+            page.set_groups(ModelRc::new(VecModel::from_iter(groups)));
+        }
+        let waiting = self.options.waiting.as_deref().unwrap_or_default();
+        page.set_waiting(waiting.into());
+        page.set_sample(ModelRc::new(VecModel::from(vec![subs::sample(
+            self.memory.subtitle_size(),
+        )])));
+        self.show_bands(&page, &s);
+    }
+
+    fn show_bands(&self, page: &Page, s: &Settings) {
+        let band = |(name, db): (&str, f32)| Band {
+            name: name.into(),
+            at: db / eq::MAX_DB,
+            text: match (db * 10.0).round() / 10.0 {
+                0.0 => "0".into(),
+                v if v > 0.0 => format!("+{v}").into(),
+                v => format!("−{}", -v).into(),
+            },
+        };
+        let new = BANDS.into_iter().zip(s.bands).map(band);
+        let old = page.get_bands();
+        if old.row_count() != BANDS.len() {
+            return page.set_bands(ModelRc::new(VecModel::from_iter(new)));
+        }
+        for (i, b) in new.enumerate() {
+            if old.row_data(i).as_ref() != Some(&b) {
+                old.set_row_data(i, b);
+            }
+        }
+    }
+
+    /// 正看着视频，有画面可以当预览。
+    fn films(&self) -> bool {
+        self.desk() == Desk::Video && self.ui().get_has_picture()
+    }
+
+    fn key_option(&mut self, c: &'static keys::Command) -> Opt {
+        Opt {
+            id: c.id.into(),
+            name: c.name.into(),
+            kind: OptKind::Key,
+            can: true,
+            moved: c.moved(),
+            names: self.options.list(c.id, c.shown()),
+            ..Opt::default()
+        }
+    }
+
+    fn option(&mut self, r: &'static Row, s: &mut Settings) -> Opt {
+        let mut o = Opt {
+            id: r.id.into(),
+            name: r.name.into(),
+            note: self.note(r).into(),
+            can: usable(r.id, s),
+            ..Opt::default()
+        };
+        let own = |a: &App| a.app_value(r.id);
+        match &r.kind {
+            Kind::Switch(at) => {
+                o.kind = OptKind::Toggle;
+                o.on = match at {
+                    At::Own(f) => *f(s),
+                    At::App => own(self) != 0,
+                };
+            }
+            Kind::Pick(names, at) => {
+                let names: Vec<String> = names.iter().map(|n| (*n).to_owned()).collect();
+                let i = match at {
+                    At::Own(f) => i32::from(*f(s)),
+                    At::App => own(self),
+                };
+                o.kind = if side_by_side(&names) {
+                    OptKind::Pick
+                } else {
+                    OptKind::List
+                };
+                o.at = i;
+                o.text = names.get(i as usize).map(Into::into).unwrap_or_default();
+                o.names = self.options.list(r.id, names);
+            }
+            Kind::Step(span, at) => {
+                o.kind = OptKind::Step;
+                o.at = match at {
+                    At::Own(f) => *f(s),
+                    At::App => own(self),
+                };
+                o.text = (span.say)(o.at).into();
+            }
+            Kind::Ink(list, at) => {
+                o.kind = OptKind::Ink;
+                o.at = match at {
+                    At::Own(f) => i32::from(*f(s)),
+                    At::App => own(self),
+                };
+                o.inks = inks(list);
+            }
+            Kind::List => {
+                let (names, at) = match r.id {
+                    "device" => self.options.devices(s),
+                    "preset" => {
+                        let mut names: Vec<String> = eq::PRESETS
+                            .iter()
+                            .map(|(id, _)| preset_name(id).to_owned())
+                            .collect();
+                        names.push("自己调的".into());
+                        (names, s.preset())
+                    }
+                    "sub_font" => self.options.fonts("平常的字体", &s.sub_font),
+                    _ => self.options.fonts("书里写的字体", &s.book_font),
+                };
+                o.kind = OptKind::List;
+                o.at = at as i32;
+                o.text = names[at].as_str().into();
+                o.names = self.options.list(r.id, names);
+            }
+            Kind::File => {
+                o.kind = OptKind::File;
+                o.moved = !s.soundfont.is_empty();
+                o.text = if o.moved {
+                    file_name(&s.soundfont).into()
+                } else {
+                    "选一个文件…".into()
+                };
+            }
+            Kind::Bands => o.kind = OptKind::Bands,
+            Kind::Sample => {
+                o.kind = OptKind::Sample;
+                o.on = r.id == "sub_sample";
+            }
+            Kind::Button(text) => {
+                o.kind = OptKind::Button;
+                let sure = match self.options.sure {
+                    Some(Sure::Forget) => r.id == "forget",
+                    Some(Sure::Reset) => r.id == "reset",
+                    None => false,
+                };
+                o.text = if sure { "再按一下就清掉" } else { text }.into();
+                if sure && r.id == "reset" {
+                    o.text = "再按一下就恢复".into();
+                }
+                o.can = r.id != "forget" || self.memory.count() > 0;
+            }
+            Kind::Said => {
+                o.kind = OptKind::Said;
+                o.text = env!("CARGO_PKG_VERSION").into();
+            }
+        }
+        o
+    }
+
+    fn note(&self, r: &Row) -> String {
+        match r.id {
+            "forget" => match self.memory.count() {
+                0 => "还没有记下什么".into(),
+                n => format!("记着 {n} 个文件"),
+            },
+            "folder" => {
+                let at = settings::folder().map(|p| p.display().to_string());
+                format!("{}。{}", at.unwrap_or_default(), r.note)
+            }
+            "soundfont"
+                if !settings::now().soundfont.is_empty()
+                    && !Path::new(&settings::now().soundfont).is_file() =>
+            {
+                "选过的文件不见了，现在用的是自己找的".into()
+            }
+            _ => r.note.into(),
+        }
+    }
+
+    // --- 改 ---
+
+    pub fn set_option(&mut self, id: &str, v: i32) {
+        let Some(r) = settings::find(id) else { return };
+        let small = u8::try_from(v.clamp(0, 255)).unwrap_or(0);
+        match &r.kind {
+            Kind::Switch(At::Own(f)) => settings::change(|s| *f(s) = v != 0),
+            Kind::Pick(_, At::Own(f)) | Kind::Ink(_, At::Own(f)) => {
+                settings::change(|s| *f(s) = small);
+            }
+            Kind::Step(_, At::Own(f)) => settings::change(|s| *f(s) = v),
+            Kind::List => self.pick_listed(id, v.max(0) as usize),
+            _ => return self.set_app_value(id, v),
+        }
+        self.apply_option(id);
+        self.options_changed();
+    }
+
+    /// 往哪边走一步；0 是还原。
+    pub fn step_option(&mut self, id: &str, by: i32) {
+        let Some(Row {
+            kind: Kind::Step(span, at),
+            ..
+        }) = settings::find(id)
+        else {
+            return;
+        };
+        let now = match at {
+            At::Own(f) => *f(&mut Settings::clone(&settings::now())),
+            At::App => self.app_value(id),
+        };
+        let to = match by.signum() {
+            0 => span.usual,
+            s => (now + s * span.by).clamp(span.from, span.to),
+        };
+        self.set_option(id, to);
+    }
+
+    fn pick_listed(&mut self, id: &str, i: usize) {
+        match id {
+            "device" => {
+                let all = self.options.devices.as_deref().unwrap_or_default();
+                let chosen = i.checked_sub(1).map(|i| all.get(i).cloned());
+                // 单子最后那个“没有连接”的就是现在这个，不用动。
+                let to = match chosen {
+                    None => Default::default(),
+                    Some(Some(d)) => d,
+                    Some(None) => return,
+                };
+                settings::change(|s| (s.device, s.device_name) = to);
+            }
+            "preset" => {
+                if let Some((_, b)) = eq::PRESETS.get(i) {
+                    settings::change(|s| s.bands = *b);
+                }
+            }
+            _ => {
+                let fonts = self.options.fonts.as_deref().unwrap_or_default();
+                let name = match i.checked_sub(1).map(|i| fonts.get(i)) {
+                    None => String::new(),
+                    Some(Some(n)) => n.clone(),
+                    Some(None) => return,
+                };
+                settings::change(|s| {
+                    if id == "sub_font" {
+                        s.sub_font = name;
+                    } else {
+                        s.book_font = name;
+                    }
+                });
+            }
+        }
+    }
+
+    pub fn tune_band(&mut self, i: i32, at: f32) {
+        // 半分贝一格，零附近吸住。
+        let db = (at.clamp(-1.0, 1.0) * eq::MAX_DB * 2.0).round() / 2.0;
+        let i = usize::try_from(i).unwrap_or(usize::MAX);
+        settings::change(|s| {
+            if let Some(b) = s.bands.get_mut(i) {
+                *b = db;
+            }
+        });
+        self.apply_option("bands");
+        self.options_changed();
+    }
+
+    pub fn press_option(&mut self, id: &str) {
+        let was = self.options.sure.take();
+        match id {
+            "forget" if was == Some(Sure::Forget) => {
+                self.memory.forget();
+                self.mark = None;
+                self.toast("记录都清掉了");
+            }
+            "forget" => self.options.sure = Some(Sure::Forget),
+            "reset" if was == Some(Sure::Reset) => self.reset_options(),
+            "reset" => self.options.sure = Some(Sure::Reset),
+            "home" => self.browse(HOME),
+            "folder" => {
+                settings::save();
+                if !settings::folder().is_some_and(|p| frame::browse(&p.to_string_lossy())) {
+                    self.toast("打不开这个文件夹");
+                }
+            }
+            "soundfont" => {
+                let d = rfd::AsyncFileDialog::new()
+                    .set_title("选一个音色库")
+                    .add_filter("音色库", &["sf2"]);
+                self.ask(d, |a, p| {
+                    if !specular_video::synth_sound::is_soundfont(p) {
+                        return a.toast("这个音色库读不了，还用原来的");
+                    }
+                    settings::change(|s| s.soundfont = p.to_string_lossy().into_owned());
+                    a.apply_option("soundfont");
+                    a.options_changed();
+                });
+            }
+            _ if keys::find(id).is_some() => {
+                let again = self.options.waiting.as_deref() == Some(id);
+                self.options.waiting = (!again).then(|| id.to_owned());
+                self.ui().invoke_back_to_keys();
+            }
+            _ => {}
+        }
+        self.show_options();
+    }
+
+    /// 用回原来的：一个键、自己选的音色库。
+    pub fn restore_option(&mut self, id: &str) {
+        if id == "soundfont" {
+            settings::change(|s| s.soundfont.clear());
+            self.apply_option(id);
+        } else if let Err(who) = keys::restore(id) {
+            self.toast(&format!("原来的键现在用来“{who}”，先给它换一个"));
+        }
+        self.rekey();
+        self.options_changed();
+    }
+
+    fn reset_options(&mut self) {
+        settings::change(|s| *s = Settings::default());
+        for (id, v) in [("order", 0), ("subs", 1), ("sub_size", 100), ("strip", 1)] {
+            self.set_app_value(id, v);
+        }
+        for d in [Desk::Paper, Desk::Book, Desk::Text] {
+            self.memory.forget_style(desk::name(d));
+        }
+        for t in [
+            "theme",
+            "sort",
+            "device",
+            "sub_lang",
+            "sub_ass",
+            "volume_most",
+            "changes",
+            "hdr",
+            "gpu",
+            "soundfont",
+        ] {
+            self.apply_option(t);
+        }
+        self.restyle_all();
+        self.rekey();
+        self.dress();
+        self.layout();
+        self.toast("都恢复成原来的样子了");
+        self.options_changed();
+    }
+
+    /// 改过以后：界面跟上，停手一会儿写到硬盘。
+    pub(super) fn options_changed(&mut self) {
+        self.show_options();
+        self.after(&self.keep_timer, Duration::from_millis(600), |a| {
+            a.save_options();
+        });
+    }
+
+    pub(super) fn save_options(&mut self) {
+        self.keep_timer.stop();
+        settings::save();
+    }
+
+    /// 界面里写着的按键跟着换。
+    pub(super) fn rekey(&self) {
+        let ui = self.ui();
+        let k = ui.global::<Keys>();
+        k.set_turn(k.get_turn() + 1);
+    }
+
+    // --- 存在 `memory.rs` 里的那几项 ---
+
+    fn app_value(&self, id: &str) -> i32 {
+        let style = |d: Desk| self.style_of(d);
+        // 没亲自选过纸色的是“跟着界面”。
+        let tone = |d: Desk| {
+            let own = self.memory.style(desk::name(d)).and_then(|s| s.tone);
+            own.map_or(0, |t| i32::from(t) + 1)
+        };
+        match id {
+            "order" => self.memory.order().into(),
+            "subs" => self.memory.subtitles().into(),
+            "sub_size" => (self.memory.subtitle_size() * 100.0).round() as i32,
+            "strip" => self.memory.rail("picture").unwrap_or(true).into(),
+            "paper_flow" => style(Desk::Paper).flow.into(),
+            "paper_fit" => style(Desk::Paper).fit.into(),
+            "paper_tone" => style(Desk::Paper).tone.unwrap_or(0).into(),
+            "book_flow" => style(Desk::Book).flow.into(),
+            "book_letters" => (style(Desk::Book).letters * 100.0).round() as i32,
+            "book_tone" => tone(Desk::Book),
+            "text_tone" => tone(Desk::Text),
+            _ => 0,
+        }
+    }
+
+    fn set_app_value(&mut self, id: &str, v: i32) {
+        let small = v.clamp(0, 255) as u8;
+        match id {
+            "order" => self.set_order(small),
+            "subs" => {
+                self.memory.set_subtitles(v != 0);
+                if v != 0 && self.subs.as_ref().is_some_and(|s| s.current().is_none()) {
+                    self.toggle_subs();
+                }
+                self.read_sub();
+                self.tick();
+            }
+            "sub_size" => self.subs_to(v),
+            "strip" => {
+                self.memory.set_rail("picture", v != 0);
+                self.ui().global::<Side>().set_strip(v != 0);
+                self.layout();
+            }
+            "paper_flow" => self.restyle(Desk::Paper, |s| {
+                (s.flow, s.fit) = (small, u8::from(small != 0));
+            }),
+            "paper_fit" => self.restyle(Desk::Paper, |s| s.fit = small),
+            "paper_tone" => self.restyle(Desk::Paper, |s| s.tone = Some(small)),
+            "book_flow" => self.restyle(Desk::Book, |s| {
+                (s.flow, s.fit) = (small, u8::from(small != 0));
+            }),
+            "book_letters" => self.restyle(Desk::Book, |s| s.letters = v as f32 / 100.0),
+            "book_tone" => self.restyle(Desk::Book, |s| s.tone = small.checked_sub(1)),
+            "text_tone" => self.restyle(Desk::Text, |s| s.tone = small.checked_sub(1)),
+            _ => {}
+        }
+        self.save_later();
+        self.options_changed();
+    }
+
+    /// 改一类文档的摆法；正开着这一类就马上照新的摆。
+    fn restyle(&mut self, d: Desk, f: impl FnOnce(&mut memory::Style)) {
+        let name = desk::name(d);
+        let mut s = self.style_of(d);
+        s.tone = self.memory.style(name).and_then(|o| o.tone);
+        f(&mut s);
+        self.memory.set_style(name, s);
+        self.wear_style(d);
+    }
+
+    fn restyle_all(&mut self) {
+        for d in [Desk::Paper, Desk::Book, Desk::Text] {
+            self.wear_style(d);
+        }
+    }
+
+    // --- 用起来 ---
+
+    fn apply_option(&mut self, id: &str) {
+        let set = settings::now();
+        match id {
+            "theme" => self.wear_theme(),
+            "sort" | "around" => self.relist(),
+            "remember" if !set.remember => self.mark = None,
+            "keep_speed" => settings::change(|s| s.speed = self.speed),
+            "hide" => self.stirred(),
+            "fill" | "photo_grow" | "photo_fit" => self.layout(),
+            "bright" | "contrast" | "vivid" => self.relight(),
+            "hdr" => {
+                crate::shine::again();
+                self.ui().window().request_redraw();
+            }
+            "gpu" => specular_hwdec::set_enabled(crate::hardware()),
+            "device" => {
+                let track = self.voices.chosen_id();
+                if let Some(p) = &mut self.playing {
+                    p.reopen(track);
+                }
+            }
+            "volume_most" => {
+                self.volume = self.volume.min(set.volume_most());
+                self.memory.set_volume(self.volume);
+                if let Some(p) = &self.playing {
+                    p.set_volume(self.volume, self.muted || self.silent);
+                }
+                self.show_volume();
+            }
+            "balance" | "mono" | "level" | "measure" | "speech" | "eq" | "preset" | "bands" => {
+                if let Some(p) = &self.playing {
+                    p.set_sound();
+                }
+            }
+            "soundfont" => crate::use_soundfont(),
+            "sub_lang" => {
+                if let Some(s) = &mut self.subs {
+                    s.repick();
+                }
+                self.read_sub();
+                self.tick();
+            }
+            "sub_ass" => {
+                if let Some(s) = &mut self.subs {
+                    s.again();
+                }
+                self.read_sub();
+                self.tick();
+            }
+            "sub_color" | "sub_margin" => {
+                if let Some(s) = &mut self.subs {
+                    s.refresh();
+                }
+                self.tick();
+            }
+            "changes" => {
+                review::set_markup(set.changes == 1);
+                if self.desk() == Desk::Paper && self.notes.is_some() {
+                    self.show_changes(set.changes == 1);
+                }
+            }
+            "book_font" | "book_line" | "book_margin" | "code_color" | "code_numbers"
+            | "code_wrap" | "code_tab" => {
+                ariadne_read::set_taste(set.setting());
+                if matches!(self.desk(), Desk::Book | Desk::Text) {
+                    let wait = Duration::from_millis(150);
+                    self.after(&self.reflow_timer, wait, App::reflow);
+                }
+            }
+            _ => {}
+        }
+        self.dress();
+        self.watch();
+    }
+
+    /// 界面照设置打扮：提示、字幕和歌词的样子、图片底下垫的。
+    pub(super) fn dress(&self) {
+        let set = settings::now();
+        let ui = self.ui();
+        ui.global::<P>().set_hints(set.hints);
+        let look = ui.global::<Look>();
+        look.set_sub_font(set.sub_font.as_str().into());
+        look.set_sub_weight(set.sub_weight());
+        look.set_sub_edge(set.sub_edge());
+        look.set_sub_back(slint::Color::from_argb_u8(
+            [0, 140, 255][usize::from(set.sub_back.min(2))],
+            0,
+            0,
+            0,
+        ));
+        look.set_sub_below(set.sub_place == 1);
+        look.set_lyrics(set.lyric_scale());
+        look.set_translate(set.lyric_more);
+        look.set_pixels(set.pixels);
+        look.set_checker(set.backdrop == settings::CHECKER);
+        if look.get_checks().size().width == 0 {
+            look.set_checks(checks());
+        }
+        look.set_backdrop(match set.backdrop {
+            settings::CHECKER | settings::NOTHING => slint::Color::default(),
+            i => slint::Color::from_argb_encoded(
+                0xff00_0000 | settings::BACKDROPS[usize::from(i).min(3)],
+            ),
+        });
+    }
+
+    /// 深浅色：跟着系统，或者固定一种。
+    pub fn wear_theme(&mut self) {
+        let light = settings::now().light();
+        let ui = self.ui();
+        let light = frame::wear(ui.window(), light);
+        ui.invoke_use_light(light);
+    }
+
+    /// 文件夹里的顺序改了，正看着的还是这个。
+    fn relist(&mut self) {
+        let Some(own) = self.path().cloned().filter(|_| !self.queue) else {
+            return;
+        };
+        (self.files, self.at) = files::siblings(&own);
+        self.show_place();
+    }
+
+    // --- 窗口和系统 ---
+
+    /// 窗口变了大小。
+    pub fn window_sized(&mut self, w: f32, h: f32, maximized: bool, minimized: bool) {
+        if minimized != self.minimized {
+            self.minimized = minimized;
+            self.hidden(minimized);
+        }
+        if minimized || self.full || self.show.is_some() {
+            return;
+        }
+        let old = self.sized.map(|(w, h, _)| (w, h));
+        // 铺满屏幕时记的还是平时的大小。
+        let (w, h) = if maximized {
+            old.unwrap_or(crate::USUAL)
+        } else {
+            (w, h)
+        };
+        self.sized = Some((w, h, maximized));
+    }
+
+    /// 最小化时停住视频，回来接着放。
+    fn hidden(&mut self, away: bool) {
+        let on = settings::now().pause_hidden && self.desk() == Desk::Video;
+        let Some(p) = &mut self.playing else { return };
+        if away && on && p.is_playing() {
+            p.toggle(Instant::now());
+            self.paused_away = true;
+        } else if !away && std::mem::take(&mut self.paused_away) && !p.is_playing() {
+            p.toggle(Instant::now());
+        } else {
+            return;
+        }
+        self.tick();
+    }
+
+    /// 总在最前面、不熄屏：随着是不是在放变。
+    pub(super) fn watch(&mut self) {
+        let set = settings::now();
+        let playing = self.playing.as_ref().is_some_and(Playing::is_playing);
+        let film = self.desk() == Desk::Video;
+        let top = set.top == 2 || set.top == 1 && film && playing;
+        let ui = self.ui();
+        if ui.get_top() != top {
+            ui.set_top(top);
+        }
+        let showing = self.show.as_ref().is_some_and(|s| s.run && !s.over);
+        let need = match () {
+            () if !set.awake => frame::Need::Nothing,
+            () if film && playing || showing => frame::Need::Screen,
+            () if playing && desk::plays(self.desk()) => frame::Need::Running,
+            () => frame::Need::Nothing,
+        };
+        frame::keep_awake(need);
+    }
+}
+
+fn inks(list: &'static [u32]) -> ModelRc<slint::Color> {
+    thread_local! {
+        static MADE: std::cell::OnceCell<ModelRc<slint::Color>> = const { std::cell::OnceCell::new() };
+    }
+    // 只有字幕颜色这一排，做一次就够。
+    MADE.with(|m| {
+        m.get_or_init(|| {
+            let color = |c: &u32| slint::Color::from_argb_encoded(0xff00_0000 | c);
+            ModelRc::new(VecModel::from_iter(list.iter().map(color)))
+        })
+        .clone()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_preset_and_band_has_a_name() {
+        let ids: Vec<&str> = eq::PRESETS.iter().map(|p| p.0).collect();
+        assert_eq!(ids, PRESETS.map(|p| p.0));
+        assert_eq!(BANDS.len(), eq::BANDS.len());
+    }
+
+    #[test]
+    fn a_lost_choice_is_still_shown() {
+        let mut o = Options {
+            fonts: Some(vec!["宋体".into(), "Arial".into()]),
+            ..Options::default()
+        };
+        assert_eq!(o.fonts("平常", "").1, 0);
+        assert_eq!(o.fonts("平常", "Arial").1, 2);
+        let (names, at) = o.fonts("平常", "楷体");
+        assert_eq!(names[at], "楷体（没有装）");
+        let s = Settings {
+            device: "id".into(),
+            device_name: "耳机".into(),
+            ..Settings::default()
+        };
+        // 还没问到有哪些，先不说它不在。
+        assert_eq!(o.devices(&s).0, ["跟随系统", "耳机"]);
+        o.devices = Some(vec![("别的".into(), "音箱".into())]);
+        assert_eq!(
+            o.devices(&s),
+            (
+                vec!["跟随系统".into(), "音箱".into(), "耳机（没有连接）".into()],
+                2
+            )
+        );
+        assert_eq!(o.devices(&Settings::default()).1, 0);
+    }
+}

@@ -67,6 +67,8 @@ pub enum Act {
     ZoomIn,
     ZoomOut,
     OpenDialog,
+    /// 设置页：打开、关上。
+    Settings,
     /// 正文和表格里：复制选中的、全选、查找、下一处（`true`）和上一处。
     Copy,
     All,
@@ -90,6 +92,7 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     if ctrl {
         return match low {
             'o' => Some(Act::OpenDialog),
+            ',' => Some(Act::Settings),
             'c' => Some(Act::Copy),
             'a' => Some(Act::All),
             'f' => Some(Act::Find),

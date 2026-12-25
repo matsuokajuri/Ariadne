@@ -11,6 +11,7 @@ mod frame;
 mod glide;
 mod gpu;
 mod input;
+mod keys;
 mod loader;
 mod lyrics;
 mod memory;
@@ -24,6 +25,7 @@ mod scene;
 #[cfg(feature = "script")]
 mod script;
 mod seek;
+mod settings;
 mod sharp;
 mod shine;
 mod signs;
@@ -43,7 +45,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+use slint::winit_030::winit::{event::WindowEvent, window::Theme};
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, GraphicsAPI, RenderingState};
 
 slint::include_modules!();
@@ -89,7 +92,26 @@ fn other(
     }
 }
 
+/// 没改过的窗口多大，和 `app.slint` 里的一致。
+const USUAL: (f32, f32) = (1180.0, 780.0);
+
+/// 视频能不能交给显卡解码：环境变量说了不行就不行，再看设置。
+fn hardware() -> bool {
+    std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none() && settings::now().gpu
+}
+
+/// MIDI 用设置里选的音色库；那个文件不见了就还是自己找。
+fn use_soundfont() {
+    let own = PathBuf::from(&settings::now().soundfont);
+    specular_video::synth_sound::set_soundfont(Some(own).filter(|p| p.is_file()));
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    settings::load();
+    let set = settings::now();
+    if set.single == 1 && first_file().is_some_and(|p| frame::hand_over(&p)) {
+        return Ok(());
+    }
     ariadne_read::host();
     skip_second_probe();
     specular_video::install();
@@ -97,7 +119,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ariadne_codecs::install();
     ariadne_read::also(other);
     // 视频交给显卡的解码器：省 CPU，也省内存。它不认识的编码会自动退回软件解码。
-    specular_hwdec::set_enabled(std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none());
+    specular_hwdec::set_enabled(hardware());
+    ariadne_read::set_taste(set.setting());
+    use_soundfont();
+    ariadne_read::review::set_markup(set.changes == 1);
     if let Some(p) = first_file() {
         loader::ahead(&p);
     }
@@ -116,17 +141,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if mica {
         probe();
     }
+    // 设置里关掉云母，只是窗口不透；显卡还走同一条路，换成 Vulkan 就问不到显示器的 HDR 了。
+    let glass = glass && set.mica;
+    let kept = memory::Memory::load(memory::Memory::place()).window();
+    let kept = kept.filter(|_| set.window == 0);
+    let big = kept.is_some_and(|k| k.2);
     // Slint 把设备存在线程局部变量里，退出时才释放，而 wgpu 那时已不能工作，会崩溃。
     // 多留一份引用，设备就不会在那时释放，随进程一起由系统回收。
     std::mem::forget(config.clone());
     slint::BackendSelector::new()
         .require_wgpu_30(config)
-        .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass))
+        .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass, big))
         .select()?;
     shine::install();
     let ui = AppWindow::new()?;
     ariadne_read::sweep();
     ui.global::<P>().set_glass(glass);
+    if let Some((w, h, _)) = kept {
+        ui.window().set_size(slint::LogicalSize::new(w, h));
+    }
+    if let Some(on) = set.light() {
+        ui.invoke_use_light(on);
+    }
+    let weak = ui.as_weak();
+    ui.global::<Keys>()
+        .on_now(move |text, _| match weak.upgrade() {
+            Some(ui) => keys::now(ui.get_desk(), &text).into(),
+            None => text,
+        });
     let app = app::App::new(&ui);
 
     macro_rules! on {
@@ -214,6 +256,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Side.on_pick_window, |a, i| a.pick_window(i));
     on!(Side.on_hovered, |a, x, y| a.hovered(x, y));
 
+    on!(Options.on_pick_tab, |a, i| a.pick_options(i));
+    on!(Options.on_typed, |a| a.search_options());
+    on!(Options.on_set, |a, id, v| a.set_option(&id, v));
+    on!(Options.on_step, |a, id, by| a.step_option(&id, by));
+    on!(Options.on_press, |a, id| a.press_option(&id));
+    on!(Options.on_restore, |a, id| a.restore_option(&id));
+    on!(Options.on_tune, |a, i, v| a.tune_band(i, v));
+    on!(Options.on_close, |a| a.close_options());
+
+    let weak = ui.as_weak();
+    frame::when_handed(move || {
+        let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_wake());
+    });
+
     sharp::set_dark(ui.get_dark_ui());
     on!(on_theme_changed, |a| a.themed());
     on!(on_wake, |a| a.tick());
@@ -245,13 +301,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut fresh = true;
     ui.window().on_winit_window_event(move |w, e| {
         if std::mem::take(&mut fresh) {
-            w.with_winit_window(frame::snap_layouts);
+            w.with_winit_window(|w| {
+                frame::snap_layouts(w);
+                frame::fit_screen(w);
+            });
         }
         match e {
             WindowEvent::DroppedFile(p) => hook.borrow_mut().dropped(p),
-            WindowEvent::Resized(_) => {
+            WindowEvent::Resized(s) => {
+                let (big, away) = (w.is_maximized(), w.is_minimized());
+                if let Some(ui) = weak.upgrade().filter(|_| !away) {
+                    ui.set_fills_screen(big);
+                }
+                if let Ok(mut a) = hook.try_borrow_mut() {
+                    let unit = w.scale_factor().max(0.1);
+                    let size = (s.width as f32 / unit, s.height as f32 / unit);
+                    a.window_sized(size.0, size.1, big, away || s.width == 0);
+                }
+            }
+            // 系统换了深浅，界面说了跟着它才跟着。
+            WindowEvent::ThemeChanged(t) if settings::now().theme == 0 => {
                 if let Some(ui) = weak.upgrade() {
-                    ui.set_fills_screen(w.is_maximized());
+                    ui.invoke_use_light(*t == Theme::Light);
                 }
             }
             // Windows 会在鼠标没动时也报告位置。

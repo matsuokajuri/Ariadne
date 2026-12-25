@@ -48,6 +48,44 @@ pub(crate) fn leaf() -> Leaf {
     })
 }
 
+/// 书、小说、代码照自己的口味排；下一次打开时生效。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Taste {
+    /// 书的字体；空的就听书的。
+    pub font: String,
+    /// 行距是平常的几倍。
+    pub line: f32,
+    /// 代码里一个制表符占几格。
+    pub tab: usize,
+    /// 行号。
+    pub numbers: bool,
+    /// 太长的行折下来。
+    pub wrap: bool,
+    /// 高亮。
+    pub color: bool,
+}
+
+impl Taste {
+    pub const USUAL: Taste = Taste {
+        font: String::new(),
+        line: 1.0,
+        tab: 4,
+        numbers: true,
+        wrap: true,
+        color: true,
+    };
+}
+
+static TASTE: Mutex<Taste> = Mutex::new(Taste::USUAL);
+
+pub fn set_taste(t: Taste) {
+    *TASTE.lock().unwrap_or_else(PoisonError::into_inner) = t;
+}
+
+pub(crate) fn taste() -> Taste {
+    TASTE.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
 /// 版面。
 #[derive(Clone, Debug)]
 struct Shape {
@@ -68,19 +106,24 @@ struct Shape {
 
 impl Shape {
     /// 小说、说明文字：小开本，行距宽。
-    fn prose() -> Shape {
+    fn prose(taste: &Taste) -> Shape {
         let leaf = *LEAF.lock().unwrap_or_else(PoisonError::into_inner);
         let (page, margin, k) = leaf.map_or(((420.0, 595.0), 38.0, 1.0), |l| {
             let pt = |px: f32| px * 72.0 / 96.0;
             ((pt(l.size.0), pt(l.size.1)), pt(l.margin), l.letters)
         });
-        Shape::new(page, (margin, margin), Look::new(12.0 * k), 20.5 * k, 8)
+        let look = Look::new(12.0 * k).family(&taste.font);
+        Shape::new(page, (margin, margin), look, 20.5 * k * taste.line, 8)
     }
 
     /// 代码和日志：等宽字体。上下不留边，一页页接起来就是一整篇。
-    fn code() -> Shape {
+    fn code(taste: &Taste) -> Shape {
         const STEP: f32 = 14.0;
-        Shape::new((0.0, STEP * 56.0), (24.0, 0.0), Look::mono(9.5), STEP, 4)
+        let page = (0.0, STEP * 56.0);
+        Shape {
+            wrap: taste.wrap,
+            ..Shape::new(page, (24.0, 0.0), Look::mono(9.5), STEP, taste.tab)
+        }
     }
 
     fn new(
@@ -261,11 +304,15 @@ impl Plain {
         if numbers {
             let digits = count.max(1).ilog10() + 1;
             shape.gutter = (digits.max(3) as f32 + 2.0) * meter.ascii[usize::from(b'0')];
-            shape.page.0 =
-                2.0 * shape.margin + shape.gutter + CODE_COLUMNS * meter.ascii[usize::from(b'0')];
         }
-        if !shape.wrap {
-            shape.page.0 = Plain::widest(&file, &meter, &shape) + 2.0 * shape.margin;
+        if shape.page.0 == 0.0 {
+            let width = if shape.wrap {
+                CODE_COLUMNS * meter.ascii[usize::from(b'0')]
+            } else {
+                // 多一点点，免得正好那么宽的一行因为除不尽折了。
+                Plain::widest(&file, &meter, &shape) + 1.0
+            };
+            shape.page.0 = 2.0 * shape.margin + shape.gutter + width;
         }
         let mut p = Plain {
             file,
@@ -357,12 +404,9 @@ impl Plain {
         Ok(())
     }
 
+    /// 不折行的，长过了整张纸也还是要折，不然看不到后面。
     fn wrapped(&self, s: &str) -> Vec<Range<usize>> {
-        if self.shape.wrap {
-            wrap(s, &self.meter, self.shape.width())
-        } else {
-            std::iter::once(0..s.len()).collect()
-        }
+        wrap(s, &self.meter, self.shape.width())
     }
 }
 
@@ -510,7 +554,7 @@ impl Pages for Plain {
         for (i, (mut l, end)) in lines.into_iter().zip(ends).enumerate() {
             // 基线放在行高里偏下的地方，每行一样，混排时不会跳动。
             let y = shape.top + i as f32 * shape.step + shape.step * 0.5 + shape.look.size * 0.36;
-            if !end.last && shape.gutter == 0.0 && shape.wrap {
+            if !end.last && shape.top > 0.0 {
                 justify(&mut l, width, shape.look.size);
             }
             for m in &mut l.marks {
@@ -666,9 +710,10 @@ pub fn show(
     source: Arc<Source>,
     format: Format,
 ) -> Result<Arc<dyn Session>> {
+    let taste = taste();
     let mut shape = match kind {
-        Kind::Prose => Shape::prose(),
-        Kind::Log | Kind::Code => Shape::code(),
+        Kind::Prose => Shape::prose(&taste),
+        Kind::Log | Kind::Code => Shape::code(&taste),
         Kind::Art => {
             // 行距等于字高，上下的方块才接得起来。
             let look = Look::mono(9.0);
@@ -680,8 +725,8 @@ pub fn show(
             }
         }
     };
-    let numbers = matches!(kind, Kind::Log | Kind::Code);
-    let paint = (kind == Kind::Code && file.bytes().len() <= MAX_HIGHLIGHT)
+    let numbers = taste.numbers && matches!(kind, Kind::Log | Kind::Code);
+    let paint = (taste.color && kind == Kind::Code && file.bytes().len() <= MAX_HIGHLIGHT)
         .then(|| Paint::of(name, &file))
         .flatten();
     // 全是空行也要有一页。
@@ -745,11 +790,35 @@ mod tests {
     }
 
     #[test]
+    fn code_to_taste() {
+        let text = format!("a\tb\n{}\n", "x".repeat(400));
+        let page = |t: &Taste| plain(&text, Shape::code(t));
+        let p = page(&Taste::USUAL);
+        assert_eq!((p.lines(0, 1)[0].as_str(), p.total > 2), ("a   b", true));
+        let p = page(&Taste {
+            wrap: false,
+            tab: 2,
+            ..Taste::USUAL
+        });
+        assert_eq!((p.lines(0, 1)[0].as_str(), p.total), ("a b", 2));
+        // 再长也有个头，过了头的还是看得到。
+        let long = "x".repeat(20_000);
+        let p = plain(
+            &long,
+            Shape::code(&Taste {
+                wrap: false,
+                ..Taste::USUAL
+            }),
+        );
+        assert!(p.total > 1);
+    }
+
+    #[test]
     fn every_line_is_on_some_page() {
         let text: String = (0..3000)
             .map(|i| format!("第{i}行，{}\n", "字".repeat(i % 90)))
             .collect();
-        let p = plain(&text, Shape::prose());
+        let p = plain(&text, Shape::prose(&Taste::USUAL));
         let rows: u64 = p
             .lines(0, 5000)
             .iter()

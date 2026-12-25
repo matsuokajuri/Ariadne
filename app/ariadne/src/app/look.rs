@@ -41,6 +41,16 @@ impl App {
             ui.set_can_play(item.pages > 1);
         }
         self.show_windows();
+        let set = settings::now();
+        if self.desk() == Desk::Picture && set.photo_fit == 1 && self.show.is_none() {
+            let s = self.space();
+            if self.view.is_fit() && s.fit() < 1.0 {
+                self.view.zoom_to(1.0, (s.win.0 / 2.0, s.win.1 / 2.0), s);
+            }
+        }
+        if self.desk() == Desk::Model && set.spin && self.spinning.is_none() {
+            self.toggle_spin();
+        }
     }
 
     /// 同一份里换了一页（一层、一张图纸、图标的另一个尺寸）：视角、缩放、图层都留着。
@@ -396,12 +406,14 @@ impl App {
 
     pub(super) fn space(&self) -> Space {
         let ui = self.ui();
+        let set = settings::now();
         let sf = ui.window().scale_factor().max(0.1);
         let (size, grow) = self.item.as_ref().map_or(((1.0, 1.0), false), |i| {
             let k = if i.paper { 1.0 } else { 1.0 / sf };
             // 放映时小图也放大一些，但不放到糊。
             let show = self.show.is_some() && i.size.0 * 3.0 >= ui.get_area_w() * sf;
-            ((i.size.0 * k, i.size.1 * k), i.grow || show)
+            let own = i.desk == Desk::Picture && set.photo_grow == 1;
+            ((i.size.0 * k, i.size.1 * k), i.grow || show || own)
         });
         let deep = self.item.as_ref().is_some_and(|i| i.sheet.is_some());
         Space {
@@ -412,6 +424,7 @@ impl App {
             },
             win: (ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)),
             grow,
+            over: self.desk() == Desk::Video && set.fill == 1,
             max: if deep { MAX_DEEP } else { MAX_ZOOM },
         }
     }

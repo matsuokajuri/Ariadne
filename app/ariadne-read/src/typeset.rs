@@ -63,6 +63,21 @@ impl Look {
         }
     }
 
+    /// 先用 `name` 这个字体，里面没有的字再用原来的；空的就是不换。
+    pub fn family(self, name: &str) -> Look {
+        if name.is_empty() {
+            return self;
+        }
+        let first = |rest: &str| -> Arc<str> {
+            format!("\"{}\", {rest}", name.replace(['"', '\\'], "")).into()
+        };
+        Look {
+            latin: first(&self.latin),
+            east: first(&self.east),
+            ..self
+        }
+    }
+
     pub fn bold(self) -> Look {
         Look {
             weight: 700.0,
@@ -254,6 +269,26 @@ fn context() -> FontContext {
         collection: c,
         source_cache: fontique::SourceCache::default(),
     }
+}
+
+/// 电脑上装了的字体，给人挑的：认得出汉字的在前，各自按名字排。
+pub fn families() -> Vec<(String, bool)> {
+    let mut set = setter();
+    let names: Vec<String> = set
+        .fonts
+        .collection
+        .family_names()
+        .filter(|n| !n.starts_with(['@', '.']))
+        .map(str::to_owned)
+        .collect();
+    let mut all: Vec<(String, bool)> = Vec::new();
+    for n in names {
+        let east = set.word_line(&n).is_some();
+        all.push((n, east));
+    }
+    all.sort_by_key(|(n, east)| (!east, n.to_lowercase()));
+    all.dedup_by(|a, b| a.0 == b.0);
+    all
 }
 
 /// 中日韩文字和它们的标点。

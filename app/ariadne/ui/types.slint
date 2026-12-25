@@ -35,12 +35,32 @@ export global Tune {
     // 现在的字幕是文字，能放大
     in property <bool> sub-text;
     in property <string> voice-time;
+    // 音量最大能到几倍
+    in property <float> most: 1;
     // 占全长的几分之几；没有就是负的
     in property <float> from: -1;
     in property <float> to: -1;
     // 往哪边走一步，0 是还原
     callback set(string, int);
     callback act(string);
+}
+
+// 设置里挑的样子：字幕、歌词、图片底下垫什么
+export global Look {
+    in property <string> sub-font;
+    in property <int> sub-weight: 600;
+    // 描边是字的几分之几
+    in property <float> sub-edge: 0.07;
+    in property <color> sub-back;
+    // 画面下面有黑边时放到黑边上
+    in property <bool> sub-below;
+    in property <float> lyrics: 1;
+    in property <bool> translate: true;
+    in property <color> backdrop: #f2f2f2;
+    in property <bool> checker;
+    in property <image> checks;
+    // 放得很大时一个像素就是一个方块
+    in property <bool> pixels;
 }
 
 // 一页（一块）摆在哪儿
@@ -185,6 +205,8 @@ export global Remarks {
 
 // 查找框，和文档里的右键菜单
 export global Find {
+    // 点下去的时候按着 Ctrl
+    in-out property <bool> ctrl-held;
     in-out property <bool> open;
     in-out property <string> text;
     // “3 / 17”“没有找到”

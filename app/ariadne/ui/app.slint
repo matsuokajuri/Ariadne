@@ -3,13 +3,15 @@
 // 每一类内容有自己的工具（标题栏右边）和自己的版式；换文件、打开、全屏对谁都一样，位置不变。
 
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks } from "types.slint";
+import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
+import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
+import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
 import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
+export { Options, Opt, OptGroup, OptKind, Band, Look, Keys }
 export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
@@ -35,6 +37,7 @@ export component AppWindow inherits Window {
     no-frame: true;
     resize-border-width: root.bare || root.fills-screen ? 0px : 5px;
     background: root.bare ? black : P.base;
+    always-on-top: root.top;
     // 不指定的话，系统会给日文字体，“图”“频”“进”等简体字显示成方框。
     default-font-family: "Microsoft YaHei UI";
 
@@ -91,6 +94,8 @@ export component AppWindow inherits Window {
     in property <bool> show;
     in property <bool> show-over;
     in property <bool> fills-screen;
+    // 别的窗口盖不住
+    in property <bool> top;
     // 鼠标停了一会儿：盖在画面上的控件收起来
     in property <bool> idle;
 
@@ -147,7 +152,7 @@ export component AppWindow inherits Window {
     out property <length> area-w: stage.width;
     out property <length> area-h: stage.height;
     // 曲目列表在右边；窗口太窄或者全屏时收起，把地方让给内容
-    property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width >= 900px;
+    property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width - root.panel-w >= 900px;
     out property <length> page-w: stage.width - (root.list-shown ? 316px : 0px);
     // 有歌词时封面让出一半地方；下面还要放歌名和播放的按钮
     out property <length> cover-side: max(88px, min(380px, min(root.lyrics.length > 0 ? root.page-w * 0.44 - 48px : root.page-w - 96px, stage.height - 330px)));
@@ -207,6 +212,12 @@ export component AppWindow inherits Window {
     public function reveal-page() { rail.reveal(); }
     public function back-to-keys() { keys.focus(); }
     public function take-find() { find-bar.take(); }
+    public function scroll-options(by: length) { settings.scroll(by); }
+    public function search-options() { settings.take(); }
+    // 收起设置页里拉开的单子；没有拉开的就返回 false
+    public function fold-options() -> bool { settings.fold() }
+    public function walk-options(by: int) -> bool { settings.walk(by) }
+    public function choose-option() -> Picked { settings.choose() }
     // 在内容的这一点弹出右键菜单
     public function page-menu(x: length, y: length) {
         root.menu-x = stage.x + x;
@@ -235,6 +246,10 @@ export component AppWindow inherits Window {
     changed desk => { root.menu = 0; Side.rail-over = false; keys.focus(); }
     changed narrow => { Side.rail-over = false; }
 
+    // 设置页开着时，正看着的先收在后面，不停
+    Rectangle {
+    visible: !Options.open;
+
     stage := Rectangle {
         x: root.rail-w;
         y: root.bare ? 0px : title-bar.height + root.head-h;
@@ -250,7 +265,19 @@ export component AppWindow inherits Window {
             y: root.pic-y;
             width: root.pic-w;
             height: root.pic-h;
-            background: #f2f2f2;
+            background: Look.backdrop;
+            clip: Look.checker;
+            // 只铺看得见的一块；放得再大，格子也是这么大
+            if Look.checker: Image {
+                x: max(0px, -root.pic-x);
+                y: max(0px, -root.pic-y);
+                width: min(stage.width, root.pic-x + root.pic-w) - max(0px, root.pic-x);
+                height: min(stage.height, root.pic-y + root.pic-h) - max(0px, root.pic-y);
+                source: Look.checks;
+                horizontal-tiling: repeat;
+                vertical-tiling: repeat;
+                image-rendering: pixelated;
+            }
         }
         if root.has-picture && !root.reads: Rectangle {
             x: root.pic-x;
@@ -266,7 +293,8 @@ export component AppWindow inherits Window {
                 y: (parent.height - self.height) / 2;
                 source: root.picture;
                 image-fit: fill;
-                image-rendering: smooth;
+                // 放到两倍以上才分得出一个个像素
+                image-rendering: Look.pixels && root.desk == Desk.picture && self.width / 1phx >= 2 * self.source.width ? pixelated : smooth;
                 transform-rotation: root.turns * 90deg;
             }
         }
@@ -277,7 +305,7 @@ export component AppWindow inherits Window {
             height: root.detail-h;
             source: root.detail;
             image-fit: fill;
-            image-rendering: smooth;
+            image-rendering: Look.pixels && root.desk == Desk.picture && self.width / 1phx >= 2 * self.source.width ? pixelated : smooth;
         }
         if root.reads: Reader {
             joined: root.desk == Desk.text || root.desk == Desk.book;
@@ -333,6 +361,7 @@ export component AppWindow inherits Window {
                     self.last-x = self.mouse-x;
                     self.last-y = self.mouse-y;
                     self.travelled = 0px;
+                    Find.ctrl-held = e.modifiers.control;
                     root.press(self.mouse-x, self.mouse-y, e.button != PointerEventButton.left, e.modifiers.shift);
                 }
                 if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
@@ -431,7 +460,8 @@ export component AppWindow inherits Window {
             y: max(0px, root.pic-y);
             width: min(stage.width, root.pic-x + root.pic-w) - self.x;
             height: min(stage.height, root.pic-y + root.pic-h) - self.y;
-            covered: root.controls-shown ? max(0px, self.y + self.height - (stage.height - 96px)) : 0px;
+            below: Look.sub-below ? max(0px, stage.height - self.y - self.height) : 0px;
+            covered: root.controls-shown ? max(0px, self.y + self.height + self.below - (stage.height - 96px)) : 0px;
             bottom: root.caps-bottom;
             top: root.caps-top;
             free: root.caps-free;
@@ -595,7 +625,7 @@ export component AppWindow inherits Window {
         }
 
         list := TrackList {
-            x: root.width - 308px;
+            x: parent.width - 308px;
             y: 8px;
             width: 300px;
             height: stage.height - 16px;
@@ -792,6 +822,18 @@ export component AppWindow inherits Window {
         }
     }
 
+    }
+
+    settings := SettingsPage {
+        y: title-bar.height;
+        width: root.width;
+        height: root.height - title-bar.height;
+        visible: Options.open;
+        picture: root.picture;
+        has-picture: root.has-picture && root.desk == Desk.video;
+        leave-text => { keys.focus(); }
+    }
+
     // 刚做了什么：音量、跳转、缩放
     pill := Rectangle {
         property <string> last;
@@ -845,10 +887,11 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             x: 0;
             width: max(0px, tools.x - 8px);
-            padding-left: root.desk == Desk.empty && root.name == "" ? 14px : 6px;
+            padding-left: root.desk == Desk.empty && root.name == "" && !Options.open ? 14px : 6px;
             spacing: 8px;
-            if root.name == "": VerticalLayout { alignment: center; Mark { } }
-            if root.name != "": HorizontalLayout {
+            if Options.open: VerticalLayout { alignment: center; Tool { tip: "回去"; keys: "Esc"; icon: Icons.left; clicked => { Options.close(); } } }
+            if root.name == "" && !Options.open: VerticalLayout { alignment: center; Mark { } }
+            if root.name != "" && !Options.open: HorizontalLayout {
                 spacing: 0px;
                 VerticalLayout { alignment: center; Tool { tip: "上一个文件"; keys: "Ctrl ←"; enabled: root.has-files; icon: Icons.left; clicked => { root.act("prev"); } } }
                 VerticalLayout { alignment: center; Tool { tip: "下一个文件"; keys: "Ctrl →"; enabled: root.has-files; icon: Icons.right; clicked => { root.act("next"); } } }
@@ -857,7 +900,7 @@ export component AppWindow inherits Window {
                     Tool { tip: Side.rail-tip; keys: "C"; icon: Icons.rail; lit: root.narrow ? Side.rail-over : Side.rail; clicked => { Side.toggle-rail(); } }
                 }
             }
-            if root.name != "": VerticalLayout {
+            if root.name != "" && !Options.open: VerticalLayout {
                 alignment: center;
                 Icon {
                     ink: P.ink2;
@@ -870,20 +913,20 @@ export component AppWindow inherits Window {
                         : root.desk == Desk.midi ? Icons.keys : root.desk == Desk.video ? Icons.movie : Icons.document;
                 }
             }
-            Label { text: root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
-            if root.lacks != "": VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
-            if root.name != "" && !root.tight: Label { text: (root.has-files ? root.place + "　" : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
-            Rectangle { horizontal-stretch: root.tight ? 1 : 0; }
+            Label { text: Options.open ? "设置" : root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
+            if root.lacks != "" && !Options.open: VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
+            if root.name != "" && !root.tight && !Options.open: Label { text: (root.has-files ? root.place + "　" : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
+            Rectangle { horizontal-stretch: root.tight || Options.open ? 1 : 0; }
         }
 
         // 右边：这一类内容自己的工具，然后是对谁都一样的几个
         tools := HorizontalLayout {
             x: parent.width - self.width;
             width: self.preferred-width;
-            HorizontalLayout {
+            if !Options.open: HorizontalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
-                padding-right: root.full ? 10px : 6px;
+                padding-right: 2px;
                 spacing: 2px;
 
                 if (root.desk == Desk.picture || root.desk == Desk.scan) && root.can-play: Tool { tip: root.playing ? "停住" : root.desk == Desk.scan ? "一层层放" : "接着动"; keys: "空格"; filled: true; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
@@ -931,6 +974,12 @@ export component AppWindow inherits Window {
                 if root.desk != Desk.empty && !root.full: Tool { tip: "信息"; keys: "I"; icon: Icons.info; lit: Side.panel == 1; clicked => { Side.toggle-panel(1); } }
                 if root.desk != Desk.empty && root.desk != Desk.video: Tool { tip: root.full ? "退出全屏" : "全屏"; keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
                 Tool { tip: "打开文件"; keys: "Ctrl+O"; icon: Icons.folder; clicked => { root.act("open"); } }
+            }
+            HorizontalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                padding-right: root.full ? 10px : 6px;
+                Tool { tip: Options.open ? "关上设置" : "设置"; keys: "Ctrl+,"; icon: Icons.gear; lit: Options.open; clicked => { root.act("settings"); } }
             }
             if !root.full: CaptionButton { label: "最小化"; icon: "M0 5h10"; clicked => { root.act("minimize"); } }
             if !root.full: CaptionButton {

@@ -16,7 +16,7 @@ use specular_decode::{
 pub use specular_epub::Side;
 use specular_epub::{Book, Direction, decode_text, resolve};
 
-use crate::plain::{Leaf, leaf};
+use crate::plain::{Leaf, Taste, leaf, taste};
 use crate::web::{Batch, Paper, typesetter};
 
 const HOST: &str = "http://book.invalid/";
@@ -238,6 +238,7 @@ struct Print<'a> {
     marks: Vec<BTreeSet<String>>,
     at: HashMap<String, usize>,
     leaf: Leaf,
+    taste: Taste,
     lang: String,
 }
 
@@ -290,6 +291,7 @@ impl<'a> Print<'a> {
             marks,
             at,
             leaf: leaf(),
+            taste: taste(),
         }
     }
 
@@ -309,10 +311,24 @@ impl<'a> Print<'a> {
         )
     }
 
-    /// 压过书的：书里写给别的阅读器的页边不算，图不能比纸大。
+    /// 压过书的：书里写给别的阅读器的页边不算，图不能比纸大；自己挑了字体、行距的听自己的。
     fn last(&self) -> String {
+        let mut own = String::new();
+        let t = &self.taste;
+        if !t.font.is_empty() {
+            let font = t.font.replace(['\'', '\\', '<'], "");
+            own += &format!(
+                ":not(pre,code,kbd,samp,tt,pre *,code *){{font-family:'{font}',Georgia,'Microsoft YaHei',serif!important}}"
+            );
+        }
+        if t.line != 1.0 {
+            own += &format!(
+                "html,body,div,section,p,li,dd,blockquote{{line-height:{}!important}}",
+                1.6 * t.line
+            );
+        }
         format!(
-            "@page{{margin:{}px!important}}html,body{{max-width:none!important}}\
+            "{own}@page{{margin:{}px!important}}html,body{{max-width:none!important}}\
              img,svg{{max-width:100%!important;max-height:98vh!important}}",
             self.shrunk().margin
         )

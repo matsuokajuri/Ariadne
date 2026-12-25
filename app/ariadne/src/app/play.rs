@@ -12,7 +12,7 @@ const ONE: u8 = 2;
 const SHUFFLE: u8 = 3;
 
 /// 0 到 `n - 1` 里随便一个，挑歌用。
-fn dice(n: u64) -> u64 {
+pub(super) fn dice(n: u64) -> u64 {
     use std::hash::{BuildHasher, RandomState};
     RandomState::new().hash_one(Instant::now()) % n.max(1)
 }
@@ -80,10 +80,14 @@ impl App {
 
     pub(super) fn step_order(&mut self) {
         let next = (self.memory.order() + 1) % 4;
-        self.memory.set_order(next);
-        self.ui().set_order(next.into());
+        self.set_order(next);
         self.toast(["放完这一张就停", "整张循环", "单曲循环", "随机播放"][usize::from(next)]);
         self.save_later();
+    }
+
+    pub(super) fn set_order(&mut self, o: u8) {
+        self.memory.set_order(o);
+        self.ui().set_order(o.into());
     }
 
     /// 放完了。
@@ -219,7 +223,9 @@ impl App {
 
     /// 正要放的文件上次的情况。
     pub(super) fn recall(&mut self) -> Left {
-        self.mark = self.files.get(self.at).and_then(|p| memory::key(p));
+        let remember = settings::now().remember;
+        let path = self.files.get(self.at).filter(|_| remember);
+        self.mark = path.and_then(|p| memory::key(p));
         self.mark
             .as_deref()
             .map(|k| self.memory.get(k))
@@ -235,7 +241,8 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.set_speed(self.speed, now);
             // 自动接着放下一首时从头开始。
-            if let Some(at) = left.position.filter(|_| !self.auto) {
+            let go_on = !self.auto && settings::now().resume == 0;
+            if let Some(at) = left.position.filter(|_| go_on) {
                 let (at, d) = (
                     Duration::from_secs_f64(at),
                     p.duration().unwrap_or_default(),
@@ -305,7 +312,11 @@ impl App {
     /// 窗口关了：记住放到哪儿再退出。
     pub fn quit(&mut self) {
         self.remember();
+        if let Some(w) = self.sized {
+            self.memory.set_window(w);
+        }
         self.memory.save();
+        self.save_options();
         // 接下来可能还要等一会儿临时文件，窗口都关了，声音不能还响着。
         if let Some(p) = &self.playing {
             p.set_volume(0.0, true);
@@ -369,14 +380,21 @@ impl App {
         let plain = pixels::plain(&*item.session);
         let lit = shine::video(&f.raster, &mut self.most);
         let gpu = self.gpu.as_mut().filter(|_| plain);
-        let texture = gpu.and_then(|g| g.convert(&f.raster, o, lit.map(|l| l.0)));
+        // 会动的图不是片子，颜色不调。
+        let grade = if item.desk == Desk::Video {
+            settings::now().grade()
+        } else {
+            gpu::SAME
+        };
+        let texture = gpu.and_then(|g| g.convert(&f.raster, o, lit.map(|l| l.0), grade));
         shine::look(lit.filter(|_| texture.is_some()).map(|l| l.1));
         self.frame = Some(f.clone());
         let image = match texture.map(Image::try_from) {
             Some(Ok(i)) => i,
             _ => match pixels::shown(&*item.session, f.raster.clone()) {
                 Ok(r) => {
-                    let r = pixels::within_limit(r);
+                    let mut r = pixels::within_limit(r);
+                    gpu::regrade(&mut r.data, grade);
                     Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
                         &r.data, r.w, r.h,
                     ))
@@ -439,8 +457,34 @@ impl App {
         if self.roll().is_some() {
             self.ui().window().request_redraw();
         }
-        if song && ended {
-            self.ended();
+        if ended {
+            if song {
+                self.ended();
+            } else if self.desk() == Desk::Video {
+                self.film_ended();
+            }
+        }
+    }
+
+    /// 片子放完了：播放列表里的接着放下一个，别的看设置。
+    fn film_ended(&mut self) {
+        let after = settings::now().after;
+        if self.queue {
+            let _ = self.next_track(true);
+        } else if after == 1 {
+            let next = (self.at + 1..self.files.len()).find(|&i| files::is_video(&self.files[i]));
+            if let Some(at) = next {
+                self.at = at;
+                self.load(true);
+            }
+        } else if after == 2
+            && let Some(p) = &mut self.playing
+        {
+            p.seek(Duration::ZERO);
+            if !p.is_playing() {
+                p.toggle(Instant::now());
+            }
+            self.tick();
         }
     }
 
@@ -554,20 +598,18 @@ impl App {
     pub(super) fn seek_by(&mut self, forward: bool) {
         let now = Instant::now();
         let Some(p) = &mut self.playing else { return };
+        let step = settings::now().step();
         let (at, d) = (p.time(now), p.duration().unwrap_or_default());
         let t = if forward {
-            (at + STEP).min(d)
+            (at + step).min(d)
         } else {
-            at.saturating_sub(STEP)
+            at.saturating_sub(step)
         };
         p.seek(t);
         self.toast(&format!(
-            "{}  {}",
-            if forward {
-                "前进 5 秒"
-            } else {
-                "后退 5 秒"
-            },
+            "{} {} 秒  {}",
+            if forward { "前进" } else { "后退" },
+            step.as_secs(),
             clock(t, d)
         ));
         self.tick();
@@ -646,11 +688,16 @@ impl App {
 
     fn size_subs(&mut self, by: i32) {
         let old = (self.memory.subtitle_size() * 100.0).round() as i32;
-        let new = match by.signum() {
+        self.subs_to(match by.signum() {
             0 => 100,
-            s => (old + s * 10).clamp(50, 250),
-        };
-        self.memory.set_subtitle_size(new as f32 / 100.0);
+            s => old + s * 10,
+        });
+    }
+
+    /// 字幕的字放大到百分之几。
+    pub(super) fn subs_to(&mut self, percent: i32) {
+        let new = percent.clamp(50, 250) as f32 / 100.0;
+        self.memory.set_subtitle_size(new);
         if let Some(s) = &mut self.subs {
             s.size = self.memory.subtitle_size();
             s.refresh();
@@ -697,6 +744,10 @@ impl App {
 
     pub(super) fn set_speed(&mut self, v: f64) {
         self.speed = v;
+        if settings::now().keep_speed {
+            settings::change(|s| s.speed = v);
+            self.options_changed();
+        }
         if let Some(p) = &mut self.playing {
             p.set_speed(v, Instant::now());
         }
@@ -1024,7 +1075,8 @@ impl App {
     pub fn set_volume(&mut self, v: f32) {
         // 静音时调音量就是想听到声音。
         self.muted = false;
-        self.volume = (v.clamp(0.0, 1.0) * 100.0).round() / 100.0;
+        let most = settings::now().volume_most();
+        self.volume = (v.clamp(0.0, most) * 100.0).round() / 100.0;
         self.memory.set_volume(self.volume);
         self.apply_volume();
     }
@@ -1048,6 +1100,7 @@ impl App {
 
     pub(super) fn show_volume(&self) {
         let ui = self.ui();
+        ui.global::<Tune>().set_most(settings::now().volume_most());
         ui.set_volume(self.volume);
         ui.set_muted(self.muted);
     }

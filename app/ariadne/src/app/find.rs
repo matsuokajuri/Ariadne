@@ -152,11 +152,19 @@ impl App {
                 self.toast_with(&format!("第 {called} 页"), "回去");
                 self.offer_back.set(true);
             }
-            LinkTarget::Web(a) => self.browse(a),
+            LinkTarget::Web(a) => self.visit_web(a),
         }
     }
 
-    fn browse(&self, to: &str) {
+    /// 点了一个网址；设置里可以说要按着 Ctrl 点才算。
+    fn visit_web(&self, to: &str) {
+        if settings::now().links == 1 && !self.ui().global::<Find>().get_ctrl_held() {
+            return self.toast("按住 Ctrl 再点，就打开这个网址");
+        }
+        self.browse(to);
+    }
+
+    pub(super) fn browse(&self, to: &str) {
         match safe(to) {
             Some(a) if self.silent => println!("打开网址：{a}"),
             Some(a) if frame::browse(a) => self.toast("交给浏览器打开了"),
@@ -201,7 +209,7 @@ impl App {
             return;
         };
         match to {
-            Jump::Web(a) => self.browse(&a),
+            Jump::Web(a) => self.visit_web(&a),
             Jump::Cells(tab, area) => {
                 self.on_table(|g, ui| g.go(ui, tab, area));
                 let Some(g) = &self.grid else { return };
@@ -286,11 +294,23 @@ impl App {
             }
             return;
         }
+        if self.reader.is_some() && self.forbidden() {
+            return self.toast("这份 PDF 的作者不让复制里面的字");
+        }
         if let Some(r) = &mut self.reader
             && !r.words.copy()
         {
             self.toast("先选中要复制的字");
         }
+    }
+
+    /// 设置里说了听从 PDF 的“禁止复制”，而这份正好写了。
+    fn forbidden(&self) -> bool {
+        settings::now().obey_pdf
+            && self.item.as_ref().is_some_and(|i| {
+                i.session.info().format == specular_decode::Format::Pdf
+                    && ariadne_read::forbids_copying(i.session.source().bytes())
+            })
     }
 
     pub(super) fn choose_all(&mut self) {

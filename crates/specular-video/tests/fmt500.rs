@@ -281,6 +281,10 @@ fn midi_plays_with_built_in_sounds_and_a_soundfont() {
         sf2::build("Font", &[("Sine", 0, 0)], &[("sine", 44_100, 69, &cyc)]),
     )
     .unwrap();
+    // The settings page asks this before it takes a file.
+    let usable = specular_video::synth_sound::is_soundfont;
+    assert!(usable(&dir.join("song.sf2")));
+    assert!(!usable(&p) && !usable(&dir.join("none.sf2")));
     let s = open(&p);
     assert_eq!(s.info().format, Format::Midi);
     let movie = specular_video::parse_source(&src, true, None).unwrap();

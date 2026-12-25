@@ -93,7 +93,7 @@ impl App {
         self.grid = Some(Grid::new(&ui, table, self.waker()));
     }
 
-    fn style_of(&self, desk: Desk) -> Style {
+    pub(super) fn style_of(&self, desk: Desk) -> Style {
         let saved = self.memory.style(desk::name(desk));
         reader::style(desk, saved, self.ui().get_dark_ui())
     }
@@ -178,7 +178,7 @@ impl App {
     // --- 书 ---
 
     /// 放得下才摊开两页。
-    fn book_flow(&self, ui: &AppWindow) -> Flow {
+    pub(super) fn book_flow(&self, ui: &AppWindow) -> Flow {
         match flow_of(self.style.flow) {
             Flow::Spread if ui.get_area_w() < WIDE => Flow::Page,
             f => f,
@@ -206,12 +206,12 @@ impl App {
         self.leaf = (size.0, size.1, self.style.letters);
         ariadne_read::set_leaf(ariadne_read::Leaf {
             size,
-            margin: (size.0 * 0.09).clamp(24.0, 60.0),
+            margin: (size.0 * 0.09).clamp(24.0, 60.0) * settings::now().book_margin(),
             letters: self.style.letters,
         });
     }
 
-    fn reflow_if_moved(&mut self, wait: Duration) {
+    pub(super) fn reflow_if_moved(&mut self, wait: Duration) {
         if self.desk() != Desk::Book || self.reader.is_none() {
             return;
         }
@@ -235,7 +235,7 @@ impl App {
     }
 
     /// 重新排一遍，还停在原来那儿。
-    fn reflow(&mut self) {
+    pub(super) fn reflow(&mut self) {
         let (Some(r), Some(path)) = (&self.reader, self.path().cloned()) else {
             return;
         };
@@ -599,6 +599,37 @@ impl App {
         }
     }
 
+    /// 设置页里改了这一类怎么摆：正开着的就照新的摆。
+    pub(super) fn wear_style(&mut self, d: Desk) {
+        let new = self.style_of(d);
+        let old = std::mem::replace(&mut self.style, new);
+        if self.desk() != d {
+            self.style = old;
+            return;
+        }
+        let ui = self.ui();
+        let flow = if d == Desk::Book {
+            self.book_flow(&ui)
+        } else {
+            flow_of(new.flow)
+        };
+        let moved = (old.flow, old.fit) != (new.flow, new.fit);
+        if let Some(r) = &mut self.reader {
+            if moved && d != Desk::Text {
+                r.stop();
+                r.strip.set_flow(flow);
+                r.strip
+                    .set_fit(if new.fit == 1 { Fit::Page } else { Fit::Width });
+            }
+            if old.tone != new.tone {
+                r.set_tone(&ui, new.tone.unwrap_or(0));
+            }
+        }
+        self.show_letters();
+        self.layout();
+        self.reflow_if_moved(Duration::from_millis(150));
+    }
+
     /// 界面换了深浅：没选过纸色的跟着换。
     pub(super) fn retone(&mut self) {
         let ui = self.ui();
@@ -633,7 +664,7 @@ impl App {
         self.reflow_if_moved(Duration::from_millis(150));
     }
 
-    fn show_letters(&self) {
+    pub(super) fn show_letters(&self) {
         if self.desk() != Desk::Text {
             self.ui()
                 .global::<Doc>()
@@ -644,7 +675,7 @@ impl App {
     pub(super) fn zoom_reader(&mut self, factor: f32, at: Option<(f32, f32)>) {
         // 书没有“放大一页”，只有字的大小。
         if self.desk() == Desk::Book {
-            self.steps += factor.ln() / ZOOM_STEP.ln();
+            self.steps += factor.ln() / settings::now().zoom().ln();
             if self.steps.abs() >= 0.99 {
                 let d = self.steps.signum() as i32;
                 self.steps = 0.0;

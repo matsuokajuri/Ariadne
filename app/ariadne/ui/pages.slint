@@ -3,7 +3,7 @@
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
 import { SpeedButton, Volume } from "desks.slint";
-import { Lock, Tune } from "types.slint";
+import { Lock, Tune, Look } from "types.slint";
 
 export struct Track {
     title: string,
@@ -54,35 +54,58 @@ export struct Picture {
 
 component Outlined inherits Text {
     in property <color> outline;
-    stroke: root.outline;
-    stroke-width: max(1px, min(4px, self.font-size * 0.07));
+    // 宽度是 0 也会画一条细线，不要描边时连颜色也去掉
+    stroke: Look.sub-edge == 0 ? transparent : root.outline;
+    stroke-width: Look.sub-edge == 0 ? 0px : max(1px, min(7px, self.font-size * Look.sub-edge));
     stroke-style: outside;
+    font-family: Look.sub-font;
+}
+
+// 垫在字后面的底色，刚好和字一样宽
+component Backed inherits Rectangle {
+    in property <length> size;
+    background: Look.sub-back;
+    border-radius: root.size * 0.18;
+    HorizontalLayout {
+        padding-left: Look.sub-back.alpha > 0 ? root.size * 0.35 : 0px;
+        padding-right: self.padding-left;
+        @children
+    }
 }
 
 component CaptionText inherits VerticalLayout {
     in property <Caption> c;
     in property <length> line;
     property <length> size: max(11px, min(120px, root.line * root.c.scale));
-    if !root.c.mixed: Outlined {
-        text: root.c.text;
-        font-size: root.size;
-        font-weight: root.c.bold ? 700 : 600;
-        font-italic: root.c.italic;
-        color: root.c.color;
-        outline: root.c.outline;
-        wrap: word-wrap;
-        horizontal-alignment: root.c.col == 0 ? left : root.c.col == 2 ? right : center;
+    if !root.c.mixed: HorizontalLayout {
+        alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
+        Backed {
+            size: root.size;
+            Outlined {
+                text: root.c.text;
+                font-size: root.size;
+                font-weight: root.c.bold ? 700 : Look.sub-weight;
+                font-italic: root.c.italic;
+                color: root.c.color;
+                outline: root.c.outline;
+                wrap: word-wrap;
+                horizontal-alignment: root.c.col == 0 ? left : root.c.col == 2 ? right : center;
+            }
+        }
     }
     if root.c.mixed: VerticalLayout {
         for pieces in root.c.lines: HorizontalLayout {
             alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
-            for p in pieces: Outlined {
-                text: p.text;
-                font-size: root.size;
-                font-weight: p.bold ? 700 : 600;
-                font-italic: p.italic;
-                color: p.color;
-                outline: root.c.outline;
+            Backed {
+                size: root.size;
+                for p in pieces: Outlined {
+                    text: p.text;
+                    font-size: root.size;
+                    font-weight: p.bold ? 700 : Look.sub-weight;
+                    font-italic: p.italic;
+                    color: p.color;
+                    outline: root.c.outline;
+                }
             }
         }
     }
@@ -95,12 +118,14 @@ export component Captions inherits Rectangle {
     in property <[Caption]> free;
     // 画面底边往上多少被控件盖住了
     in property <length> covered;
+    // 底下的字幕可以放到画面下面多远
+    in property <length> below;
     property <length> line: root.height * 0.048;
     if root.bottom.length > 0: VerticalLayout {
         x: root.width * 0.05;
         y: 0;
         width: root.width * 0.9;
-        height: root.height - max(root.covered, root.height * root.bottom[root.bottom.length - 1].margin);
+        height: root.height + root.below - max(root.covered, root.height * root.bottom[root.bottom.length - 1].margin);
         alignment: end;
         spacing: root.line * 0.2;
         for c in root.bottom: CaptionText { c: c; line: root.line; }
@@ -144,15 +169,15 @@ component LyricLine inherits Rectangle {
         spacing: 4px;
         Label {
             text: root.line.text;
-            font-size: 18px;
+            font-size: 18px * Look.lyrics;
             font-weight: 600;
             wrap: word-wrap;
             color: root.current || !root.timed ? P.ink : P.ink.with-alpha(42%);
             animate color { duration: 250ms; easing: ease-out; }
         }
-        if root.line.more != "": Label {
+        if root.line.more != "" && Look.translate: Label {
             text: root.line.more;
-            font-size: 14px;
+            font-size: 14px * Look.lyrics;
             wrap: word-wrap;
             color: root.current || !root.timed ? P.ink2 : P.ink2.with-alpha(50%);
         }

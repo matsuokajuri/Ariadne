@@ -1,12 +1,13 @@
 //! 同一文件夹里能看能放的文件，按资源管理器那样的自然顺序排。
 
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::path::{Path, PathBuf};
 
-/// 换文件时会停下来的类型，连同 [`SOUND`]、[`PICTURE`] 和解码器自己认的。别的类型仍可直接
+use crate::settings;
+
+/// 换文件时会停下来的类型，连同 [`VIDEO`]、[`SOUND`]、[`PICTURE`] 和解码器自己认的。别的类型仍可直接
 /// 打开，只是翻文件时跳过（比如字幕）。
-const MEDIA: &str = " mp4 m4v f4v mov mkv mk3d webm avi divx wmv asf flv rm rmvb ts mts m2ts m2t trp tp \
-mpg mpeg mpe m1v m2v vob ogv ogm 3gp 3g2 mxf dv wtv nut y4m ivf amv h264 264 h265 hevc 265 \
+const MEDIA: &str = " \
 pdf epub mobi azw azw3 fb2 chm djvu djv xps oxps ps eps ai rtf \
 docx docm dotx doc dot xlsx xlsm xltx xltm xlam xlsb xls xlt pptx pptm ppsx thmx potx ppt pps pot \
 odt ott oth fodt ods ots fods odp otp fodp odg otg fodg odf \
@@ -14,6 +15,10 @@ stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep las laz pcd xyz
 dxf dwg gds gbr gerber kicad_pcb kicad_sch drawio excalidraw vsd vsdx geojson topojson kml kmz gpx shp \
 gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea \
 ttf otf ttc otc woff woff2 eot dfont pfb pfa dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm ";
+
+/// 视频。
+const VIDEO: &str = " mp4 m4v f4v mov mkv mk3d webm avi divx wmv asf flv rm rmvb ts mts m2ts m2t trp tp \
+mpg mpeg mpe m1v m2v vob ogv ogm 3gp 3g2 mxf dv wtv nut y4m ivf amv h264 264 h265 hevc 265 ";
 
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
 const TEXT: &str = " txt text md markdown log nfo diz csv tsv json jsonl xml yaml yml toml ini html htm xhtml mhtml ipynb tex bib \
@@ -38,7 +43,7 @@ fn listed(p: &Path, list: &str) -> bool {
 }
 
 fn is_listed(p: &Path) -> bool {
-    listed(p, MEDIA) || listed(p, SOUND) || listed(p, PICTURE)
+    [MEDIA, VIDEO, SOUND, PICTURE].iter().any(|l| listed(p, l))
 }
 
 pub fn is_media(p: &Path) -> bool {
@@ -75,9 +80,35 @@ pub fn is_lyrics(p: &Path) -> bool {
     listed(p, " lrc ")
 }
 
-/// `path` 所在文件夹的文件和它自己的位置；`path` 自己总在里面。
+/// 要不要当视频接着放：不是图，不是歌，也不是文档。
+pub fn is_video(p: &Path) -> bool {
+    listed(p, VIDEO)
+}
+
+/// 设置里说只走同一类时，哪些算一类。
+fn kind(p: &Path) -> u8 {
+    match p {
+        p if is_text(p) => 0,
+        p if is_picture(p) => 1,
+        p if is_sound(p) => 2,
+        p if is_video(p) => 3,
+        _ => 4,
+    }
+}
+
+/// `path` 所在文件夹的文件和它自己的位置；`path` 自己总在里面。怎么排、走哪些听设置的。
 pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
-    let same = if is_text(path) { is_text } else { is_media };
+    let set = settings::now();
+    // 打开的是文件夹时，`path` 是编出来的，没有哪一类。
+    let near = set.around == 1 && path.is_file();
+    let own = kind(path);
+    let same = |p: &Path| {
+        if own == 0 {
+            is_text(p)
+        } else {
+            is_media(p) && (!near || kind(p) == own)
+        }
+    };
     let mut v: Vec<PathBuf> = path
         .parent()
         .and_then(|d| std::fs::read_dir(d).ok())
@@ -90,9 +121,26 @@ pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
     if !v.iter().any(|p| p == path) {
         v.push(path.to_path_buf());
     }
-    v.sort_by(|a, b| natural(&name(a), &name(b)));
+    sort(&mut v, set.sort);
     let at = v.iter().position(|p| p == path).unwrap_or(0);
     (v, at)
+}
+
+/// 0 名字，1 新的在前，2 大的在前，3 类型；一样的再按名字。
+fn sort(v: &mut [PathBuf], by: u8) {
+    let named = |a: &PathBuf, b: &PathBuf| natural(&name(a), &name(b));
+    v.sort_by(named);
+    let about = |p: &PathBuf| std::fs::metadata(p).ok();
+    match by {
+        1 => v.sort_by_cached_key(|p| Reverse(about(p).and_then(|m| m.modified().ok()))),
+        2 => v.sort_by_cached_key(|p| Reverse(about(p).map(|m| m.len()))),
+        3 => v.sort_by_cached_key(|p| {
+            p.extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default()
+        }),
+        _ => {}
+    }
 }
 
 pub fn name(p: &Path) -> String {
@@ -147,6 +195,32 @@ mod tests {
             v,
             ["a01.png", "A1b.png", "第1集.mkv", "第2集.mkv", "第10集.mkv"]
         );
+    }
+
+    #[test]
+    fn other_orders() {
+        let dir = std::env::temp_dir().join(format!("ariadne-files-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (n, size, age) in [("b.png", 3, 30), ("a.txt", 1, 10), ("c.jpg", 2, 20)] {
+            let f = std::fs::File::create(dir.join(n)).unwrap();
+            f.set_len(size).unwrap();
+            let now = std::time::SystemTime::now();
+            f.set_modified(now - std::time::Duration::from_secs(age))
+                .unwrap();
+        }
+        let by = |how| {
+            let mut v: Vec<PathBuf> = ["a.txt", "b.png", "c.jpg"]
+                .iter()
+                .map(|n| dir.join(n))
+                .collect();
+            sort(&mut v, how);
+            v.iter().map(|p| name(p)).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(by(0), "a.txt b.png c.jpg");
+        assert_eq!(by(1), "a.txt c.jpg b.png");
+        assert_eq!(by(2), "b.png c.jpg a.txt");
+        assert_eq!(by(3), "c.jpg b.png a.txt");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

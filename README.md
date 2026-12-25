@@ -14,7 +14,7 @@
 ![支持 Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 [![GPL-3.0 许可证](https://img.shields.io/badge/license-GPL--3.0-3DA639)](LICENSE)
 
-[能打开什么](#能打开什么) · [按键](#按键) · [自己编译](#自己编译) · [来自 Specular](#来自-specular)
+[能打开什么](#能打开什么) · [按键](#按键) · [设置](#设置) · [自己编译](#自己编译) · [来自 Specular](#来自-specular)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/video-dark.webp"><img src=".github/assets/ariadne/video-light.webp" alt="Ariadne 在放视频：黄昏的湖和远山，字幕、进度条和按钮都盖在画面上" width="880"></picture>
 
@@ -143,6 +143,7 @@ RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 复制选中的字和格子 · 全选 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | 点了链接以后，回到原来看的地方 |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开文件，也可以直接拖进窗口 |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | 设置 |
 
 剩下的键管“在里面走”，走的是什么随文件变：
 
@@ -158,6 +159,24 @@ RealVideo 8–10 和 HD（多数 RMVB 都是）没有找到能公开用的真实
 - 视频和音乐还有：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 慢一档、快一档，<kbd>V</kbd> 开关字幕，<kbd>Z</kbd> <kbd>X</kbd> 让字幕早一点、晚一点，<kbd>A</kbd> 换音轨，<kbd>B</kbd> 按两下定好头尾，反复放这一段，再按一下取消，<kbd>,</kbd> <kbd>.</kbd> 退一帧、进一帧。
 - 图片按 <kbd>R</kbd> 转 90 度；图纸和地图按 <kbd>M</kbd> 量尺寸；表格和图纸按 <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 换底下的标签，表格里按住 <kbd>Shift</kbd> 走就是连着选。
 - 三维、图纸和地图也是滚轮缩放；CT 这样的扫描，滚轮和方向键都是一层层走。按住 <kbd>Ctrl</kbd> 滚，一律是缩放。
+
+## 设置
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/settings-dark.webp"><img src=".github/assets/ariadne/settings-light.webp" alt="设置页：左边是通用、播放、声音、字幕等几页，右边正在调字幕的样子，上面拿正在放的画面当样板" width="880"></picture>
+
+点右上角的齿轮打开。大多改了马上看得到，不用按“确定”；不知道在哪一页，左上角可以直接搜。
+
+| 哪一页 | 能改什么，举几个例子 |
+|---|---|
+| 通用 | 深浅色、窗口总在最前、再打开一个文件时用不用同一个窗口、文件夹里按什么排、记不记住看到哪里 |
+| 播放 | 放完以后停下还是放下一个、左右键一次走多少、滚轮管音量还是进度、单击和双击做什么、亮度和对比度、去掉隔行的横纹 |
+| 声音 | 从哪儿出声、十段均衡器、左右平衡、让人声更清楚、音量最大到 200%、MIDI 用的音色库 |
+| 字幕 | 先看哪种语言，字体、大小、颜色、描边和底色，放在画面里还是黑边上 |
+| 图片 | 打开时放多大、滚轮缩放还是换图、透明的地方垫什么、放大时看清每个像素、自动放映一张停多久 |
+| 文档和书 | 连着滚、一页页翻还是两页并排，纸的颜色，书的字体、行距和页边，代码的颜色和行号 |
+| 快捷键 | 上面这些键大多能换；和别的撞上了，会告诉你被谁占着 |
+
+设置和看到哪里的记录都放在 `%LOCALAPPDATA%\Ariadne`，可以一键恢复成原来的样子。
 
 ## 自己编译
 

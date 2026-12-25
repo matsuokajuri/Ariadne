@@ -1,7 +1,8 @@
 //! 片子里的几条声音（原声、配音、解说）：列出来，选一条；放不了的换别的。
 
-use specular_video::extras::{TrackInfo, iso639_2};
+use specular_video::extras::{TrackInfo, iso639_2, lang_matches};
 
+use crate::settings;
 use crate::subs::language_name;
 
 /// 一条可选的声音。
@@ -48,6 +49,12 @@ impl Voices {
                 default: t.default,
             })
             .collect();
+        // 声音那边（`playing.rs`）照同样的办法挑，已经在放它了。
+        if !self.by_hand
+            && let Some(id) = prefer(tracks, settings::now().voice())
+        {
+            self.chosen = Some(id);
+        }
         std::mem::take(&mut self.owed)
             .then(|| self.failed())
             .flatten()
@@ -59,6 +66,11 @@ impl Voices {
             .and_then(|id| self.list.iter().position(|v| v.id == id))
             .or_else(|| self.list.iter().position(|v| v.default))
             .or((!self.list.is_empty()).then_some(0))
+    }
+
+    /// 正听着的是哪一条，按片子里的编号。
+    pub fn chosen_id(&self) -> Option<u64> {
+        self.current().map(|v| v.id)
     }
 
     pub fn current(&self) -> Option<&Voice> {
@@ -109,6 +121,28 @@ impl Voices {
     pub fn remembered(&self) -> Option<u64> {
         self.chosen.filter(|_| self.by_hand)
     }
+}
+
+/// 说 `lang` 这种话的第一条，不算给看不见画面的人听的；没有、没指定就是 `None`。
+pub fn prefer(tracks: &[TrackInfo], lang: &str) -> Option<u64> {
+    if lang.is_empty() {
+        return None;
+    }
+    let speaks = |t: &&TrackInfo| {
+        let Some(code) = t.lang.as_deref() else {
+            return false;
+        };
+        match lang {
+            // 只写了中文、没说是哪种的，当普通话。
+            "cmn" => ["普通话", "中文"].contains(&&*language(code)),
+            "yue" => language(code) == "粤语",
+            _ => lang_matches(code, lang),
+        }
+    };
+    let good = tracks.iter().filter(|t| !t.visual_impaired);
+    let mut good = good.filter(speaks).peekable();
+    let first = good.peek().map(|t| t.id);
+    good.find(|t| t.default).map(|t| t.id).or(first)
 }
 
 fn label(t: &TrackInfo, i: usize) -> String {
@@ -255,5 +289,31 @@ mod tests {
         assert_eq!(v.remembered(), None);
         assert_eq!(v.next(), None);
         assert_eq!(v.failed(), None);
+    }
+
+    #[test]
+    fn the_language_asked_for_comes_first() {
+        let t = [
+            track(1, "eng", "", true),
+            track(2, "zh-HK", "", false),
+            track(3, "chi", "", false),
+            track(4, "jpn", "", false),
+        ];
+        let pick = |l| prefer(&t, l);
+        assert_eq!(
+            [
+                pick("cmn"),
+                pick("yue"),
+                pick("en"),
+                pick("ja"),
+                pick("fr"),
+                pick("")
+            ],
+            [Some(3), Some(2), Some(1), Some(4), None, None]
+        );
+        // 给看不见画面的人听的不算。
+        let mut d = track(1, "eng", "", true);
+        d.visual_impaired = true;
+        assert_eq!(prefer(&[d, track(2, "en-US", "", false)], "en"), Some(2));
     }
 }

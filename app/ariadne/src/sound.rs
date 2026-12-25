@@ -1,4 +1,4 @@
-//! 声卡输出，用系统默认设备。做法取自 Specular 的 `app/specular/src/sound.rs`（MIT）。
+//! 声卡输出，用设置里选的设备，没选、没接上就用系统默认的。做法取自 Specular 的 `app/specular/src/sound.rs`（MIT）。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use specular_video::audio::{AudioOutput, DeviceFormat, Render};
+
+use crate::settings;
 
 /// 声音流不能跨线程，所以单独占一个线程，直到播放器放手。
 #[derive(Default)]
@@ -50,9 +52,27 @@ fn build<T: SizedSample + FromSample<f32>>(
         .map_err(|e| e.to_string())
 }
 
+/// 能出声的设备：编号和名字。要问一圈驱动，在后台叫。
+pub fn devices() -> Vec<(String, String)> {
+    let Ok(all) = cpal::default_host().output_devices() else {
+        return Vec::new();
+    };
+    all.filter_map(|d| {
+        let name = d.description().ok()?.name().to_owned();
+        Some((d.id().ok()?.to_string(), name))
+    })
+    .collect()
+}
+
+fn chosen(host: &cpal::Host) -> Option<cpal::Device> {
+    let id = settings::now().device.parse().ok()?;
+    host.device_by_id(&id)
+}
+
 fn open(render: Render, lost: Arc<AtomicBool>) -> Result<(cpal::Stream, DeviceFormat), String> {
-    let device = cpal::default_host()
-        .default_output_device()
+    let host = cpal::default_host();
+    let device = chosen(&host)
+        .or_else(|| host.default_output_device())
         .ok_or("没有找到声音设备")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let c = supported.config();

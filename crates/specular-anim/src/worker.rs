@@ -157,6 +157,22 @@ impl State {
         at <= target && self.key_seq(target).is_none_or(|k| k <= at)
     }
 
+    /// Where a decoder at `cursor` has to go on for the player at `pos`: `pos` itself, unless
+    /// that frame is in the ring but the frames from there on do not reach up to `cursor`.
+    /// Then it is the first one missing. (Not while scrubbing, which only wants `pos`.)
+    fn gap(&self, pos: u64, cursor: u64) -> u64 {
+        if self.scrub {
+            return pos;
+        }
+        let missing = (pos..)
+            .take(self.ring.frames.len() + 1)
+            .find(|&s| !self.ring.frames.contains_key(&index_of(s, self.count)));
+        match missing {
+            Some(s) if s < cursor || cursor < pos => s,
+            _ => pos,
+        }
+    }
+
     /// Whether frame `i` is shown at some sequence number in `pos..cursor`.
     fn in_window(&self, i: u32, cursor: u64) -> bool {
         if cursor <= self.pos {
@@ -416,7 +432,9 @@ impl Worker {
             }
             // Reposition for a seek: the wanted frame is missing and the decoder is past it,
             // or rewinding reaches it sooner than decoding on.
-            let target = st.pos;
+            // After a jump to a frame still in the ring, the frame wanted is the first one
+            // missing after it: the decoder is elsewhere, past that gap or far before it.
+            let target = st.gap(st.pos, self.cursor);
             let tidx = index_of(target, st.count);
             if !st.ring.frames.contains_key(&tidx) {
                 let forward = target.saturating_sub(self.cursor);
@@ -452,6 +470,7 @@ impl Worker {
                 self.need_rewind = true;
                 self.need_seek = None;
             }
+            let target = st.pos;
             let mut wait = st.limit.is_some_and(|l| self.cursor >= l);
             if !wait && self.cursor >= target {
                 let fb = st.frame_bytes;

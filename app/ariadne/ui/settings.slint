@@ -1,0 +1,580 @@
+// 设置页：左边分类，右边一组组的选项。有哪些项由 `src/settings.rs` 里的表定，这里只管每种长什么样。
+
+import { ListView } from "std-widgets.slint";
+import { P, Icons, Icon, Label, Keycap, IconButton, Stepper } from "parts.slint";
+import { Look } from "types.slint";
+import { Caption, Captions } from "pages.slint";
+
+export enum OptKind { toggle, pick, list, step, ink, file, bands, button, said, key, sample }
+
+export struct Opt {
+    id: string,
+    name: string,
+    note: string,
+    kind: OptKind,
+    // 现在用得上；用不上的淡掉
+    can: bool,
+    on: bool,
+    at: int,
+    // 步进的数、选中的名字、按钮上的字
+    text: string,
+    names: [string],
+    inks: [color],
+    // 换过，能还原
+    moved: bool,
+}
+
+export struct OptGroup {
+    name: string,
+    rows: [Opt],
+}
+
+export struct Band {
+    name: string,
+    // −1 到 1
+    at: float,
+    text: string,
+}
+
+export global Options {
+    in property <bool> open;
+    in property <[string]> tabs;
+    in property <int> tab;
+    in property <[OptGroup]> groups;
+    in property <[Band]> bands;
+    in-out property <string> query;
+    // 正等着按新键的那一项
+    in property <string> waiting;
+    in property <[Caption]> sample;
+    // 换了分类或者搜了别的，从头看起
+    in property <int> turn;
+    callback pick-tab(int);
+    callback typed();
+    callback set(string, int);
+    callback step(string, int);
+    callback press(string);
+    callback restore(string);
+    callback tune(int, float);
+    callback close();
+}
+
+// --- 几种控件 ---
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> can: true;
+    in property <string> label;
+    callback flip();
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: root.on ? 0px : 1px;
+    border-color: P.ink3;
+    background: root.on ? (ta.has-hover ? P.accent.brighter(8%) : P.accent) : ta.has-hover ? P.hover : transparent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-label: root.label;
+    accessible-action-default => { root.flip(); }
+    Rectangle {
+        property <length> side: ta.has-hover ? 14px : 12px;
+        x: root.on ? root.width - 10px - self.side / 2 : 10px - self.side / 2;
+        width: self.side;
+        height: self.side;
+        border-radius: self.side / 2;
+        background: root.on ? P.on-accent : P.ink2;
+        animate x, side { duration: P.quick; easing: ease-out; }
+    }
+    ta := TouchArea { enabled: root.can; clicked => { root.flip(); } }
+}
+
+// 几选一，宽度跟着字走
+component Picks inherits Rectangle {
+    in property <[string]> names;
+    in property <int> at;
+    callback picked(int);
+    height: 32px;
+    border-radius: 8px;
+    background: P.hover;
+    HorizontalLayout {
+        padding: 2px;
+        for n[i] in root.names: Rectangle {
+            border-radius: 6px;
+            background: i == root.at ? P.raised : one.has-hover ? P.hover : transparent;
+            border-width: i == root.at ? 1px : 0px;
+            border-color: P.line;
+            accessible-role: radio-button;
+            accessible-label: n;
+            accessible-checkable: true;
+            accessible-checked: i == root.at;
+            accessible-action-default => { root.picked(i); }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                Label { text: n; font-size: 12px; color: i == root.at ? P.ink : P.ink2; }
+            }
+            one := TouchArea { clicked => { root.picked(i); } }
+        }
+    }
+}
+
+component Push inherits Rectangle {
+    in property <string> text;
+    in property <bool> arrow;
+    in property <bool> on;
+    in property <length> most: 260px;
+    callback clicked();
+    height: 32px;
+    width: min(root.most, row.preferred-width);
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: P.line2;
+    background: ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    row := HorizontalLayout {
+        width: parent.width;
+        padding-left: 12px;
+        padding-right: root.arrow ? 8px : 12px;
+        spacing: 6px;
+        Label { text: root.text; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
+        if root.arrow: VerticalLayout { alignment: center; Icon { size: 14px; commands: Icons.down; ink: P.ink3; } }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Inks inherits HorizontalLayout {
+    in property <[color]> list;
+    in property <int> at;
+    callback picked(int);
+    spacing: 4px;
+    for c[i] in root.list: Rectangle {
+        width: 28px;
+        height: 28px;
+        border-radius: 14px;
+        border-width: i == root.at ? 2px : 0px;
+        border-color: P.accent;
+        accessible-role: button;
+        accessible-label: "颜色 " + (i + 1);
+        accessible-action-default => { root.picked(i); }
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: ta.has-hover ? P.ink2 : P.line2;
+            background: c;
+        }
+        ta := TouchArea { clicked => { root.picked(i); } }
+    }
+}
+
+// 均衡器的一条：上下拖，双击回到零
+component BandSlider inherits Rectangle {
+    in property <Band> band;
+    in property <bool> can;
+    callback moved(float);
+    property <length> room: root.height - 48px;
+    property <length> middle: 22px + root.room / 2;
+    property <length> knob: root.middle - root.band.at * root.room / 2;
+    horizontal-stretch: 1;
+    min-width: 36px;
+    accessible-role: slider;
+    accessible-label: root.band.name;
+    accessible-value: root.band.text;
+    Label { y: 0; height: 16px; width: 100%; text: root.band.text; font-size: 11px; color: root.band.at == 0 ? P.ink3 : P.ink; horizontal-alignment: center; }
+    Label { y: parent.height - 16px; height: 16px; width: 100%; text: root.band.name; font-size: 11px; color: P.ink3; horizontal-alignment: center; }
+    Rectangle { y: 22px; width: 4px; height: root.room; border-radius: 2px; background: P.track; }
+    Rectangle { y: min(root.middle, root.knob); width: 4px; height: abs(root.knob - root.middle); background: root.can ? P.accent : P.ink3; }
+    Rectangle {
+        y: root.knob - self.height / 2;
+        width: ta.has-hover || ta.pressed ? 16px : 14px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: P.dark ? #ffffff : root.can ? P.accent : P.ink3;
+        animate width { duration: P.quick; easing: ease-out; }
+    }
+    ta := TouchArea {
+        function go() { root.moved(max(-1, min(1, (root.middle - self.mouse-y) / (root.room / 2)))); }
+        enabled: root.can;
+        moved => { self.go(); }
+        pointer-event(e) => { if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { self.go(); } }
+        double-clicked => { root.moved(0); }
+    }
+}
+
+// 字幕和画面调成什么样，马上在这里看到：正看着视频的话，用的就是它的画面
+component Sample inherits Rectangle {
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <bool> words;
+    height: 200px;
+    border-radius: 8px;
+    clip: true;
+    background: @linear-gradient(200deg, #5f7f95 0%, #2e4152 45%, #1b2229 100%);
+    if !root.has-picture: Rectangle {
+        // 山和水，够看清描边和底色
+        Path { width: 112%; height: 100%; viewbox-width: 720; viewbox-height: 200; fill: #ffffff14; commands: "M0 150L120 90L210 128L330 60L470 132L560 96L720 146V200H0z"; }
+        Path { width: 112%; height: 100%; viewbox-width: 720; viewbox-height: 200; fill: #00000040; commands: "M0 172L160 140L300 168L450 138L620 170L720 152V200H0z"; }
+    }
+    if root.has-picture: Image {
+        width: max(root.width, root.height * self.source.width / max(1, self.source.height));
+        height: self.width * self.source.height / max(1, self.source.width);
+        y: (root.height - self.height) * 0.4;
+        source: root.picture;
+        image-fit: fill;
+    }
+    if root.words: Captions {
+        // 按整幅画面的比例画字，露出来的是最下面一截
+        y: root.height - self.height;
+        height: root.width * 9 / 16;
+        width: root.width;
+        bottom: Options.sample;
+    }
+}
+
+component OptRow inherits VerticalLayout {
+    in property <Opt> item;
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <string> dropped;
+    callback drop(length, length, length);
+    property <bool> wide: root.item.kind == OptKind.bands || root.item.kind == OptKind.sample;
+    opacity: root.item.can ? 1 : 0.45;
+    if !root.wide: HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 120px;
+            alignment: center;
+            spacing: 3px;
+            Label { text: root.item.name; wrap: word-wrap; }
+            if root.item.note != "": Label { text: root.item.note; font-size: 12px; color: P.ink3; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            if root.item.kind == OptKind.toggle: Switch { on: root.item.on; can: root.item.can; label: root.item.name; flip => { Options.set(root.item.id, root.item.on ? 0 : 1); } }
+            if root.item.kind == OptKind.pick: Picks { names: root.item.names; at: root.item.at; picked(i) => { Options.set(root.item.id, i); } }
+            if root.item.kind == OptKind.list: open := Push {
+                text: root.item.text;
+                arrow: true;
+                on: root.dropped == root.item.id;
+                clicked => { root.drop(self.absolute-position.x + self.width, self.absolute-position.y, self.height); }
+            }
+            if root.item.kind == OptKind.step: Stepper {
+                text: root.item.text;
+                least: 84px;
+                icon-less: Icons.minus;
+                icon-more: Icons.plus;
+                tip-less: "少一点";
+                tip-more: "多一点";
+                tip: "还原";
+                less => { Options.step(root.item.id, -1); }
+                more => { Options.step(root.item.id, 1); }
+                pressed => { Options.step(root.item.id, 0); }
+            }
+            if root.item.kind == OptKind.ink: Inks { list: root.item.inks; at: root.item.at; picked(i) => { Options.set(root.item.id, i); } }
+            if root.item.kind == OptKind.button: Push { text: root.item.text; clicked => { Options.press(root.item.id); } }
+            if root.item.kind == OptKind.said: Label { text: root.item.text; color: P.ink2; }
+            if root.item.kind == OptKind.file: HorizontalLayout {
+                spacing: 4px;
+                if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; tip: "用回自己找的"; clicked => { Options.restore(root.item.id); } }
+                Push { text: root.item.text; clicked => { Options.press(root.item.id); } }
+            }
+            if root.item.kind == OptKind.key: HorizontalLayout {
+                spacing: 4px;
+                if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; tip: "用回原来的键"; clicked => { Options.restore(root.item.id); } }
+                Rectangle {
+                    height: 28px;
+                    border-radius: 8px;
+                    border-width: Options.waiting == root.item.id ? 1px : 0px;
+                    border-color: P.accent;
+                    background: key-ta.pressed ? P.press : key-ta.has-hover ? P.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: root.item.name + "的键";
+                    accessible-action-default => { Options.press(root.item.id); }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        spacing: 6px;
+                        if Options.waiting == root.item.id: Label { text: "按下想用的键，Esc 算了"; font-size: 12px; color: P.accent; }
+                        if Options.waiting != root.item.id: HorizontalLayout {
+                            spacing: 6px;
+                            for k in root.item.names: VerticalLayout { alignment: center; Keycap { exact: true; text: k; } }
+                        }
+                    }
+                    key-ta := TouchArea { clicked => { Options.press(root.item.id); } }
+                }
+            }
+        }
+    }
+    if root.item.kind == OptKind.bands: HorizontalLayout {
+        padding: 16px;
+        padding-top: 12px;
+        height: 208px;
+        for b[i] in Options.bands: BandSlider { band: b; can: root.item.can; moved(v) => { Options.tune(i, v); } }
+    }
+    if root.item.kind == OptKind.sample: VerticalLayout {
+        padding: 12px;
+        Sample { picture: root.picture; has-picture: root.has-picture; words: root.item.on; }
+    }
+}
+
+component TabRow inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> on;
+    callback clicked();
+    height: 36px;
+    border-radius: 8px;
+    background: ta.pressed ? P.press : root.on || ta.has-hover ? P.hover : transparent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.on;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.on ? 16px : 0px;
+        border-radius: 1.5px;
+        background: P.accent;
+        animate height { duration: P.quick; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { commands: root.icon; ink: root.on ? P.ink : P.ink2; } }
+        Label { text: root.text; horizontal-stretch: 1; overflow: elide; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export struct Picked { id: string, at: int }
+
+export component SettingsPage inherits Rectangle {
+    in property <image> picture;
+    in property <bool> has-picture;
+    callback leave-text();
+    // 正拉开的那个单子
+    property <string> dropped;
+    property <[string]> drop-names;
+    property <int> drop-at;
+    // 单子里正指着的那个：鼠标经过、上下键都动它
+    property <int> drop-on;
+    property <Picked> taken;
+    property <length> drop-y;
+    property <length> drop-tall: min(max(120px, root.height - 32px), min(360px, root.drop-names.length * 32px + 8px));
+    property <length> drop-right;
+    property <length> drop-top;
+    property <length> drop-h;
+    property <bool> tight: root.width < 860px;
+    background: P.ground;
+
+    public function take() { box.focus(); }
+    public function scroll(by: length) {
+        page.content-y = max(min(0px, page.height - page.content-height), min(0px, page.content-y - by));
+    }
+    // 单子拉开着就先收起它
+    public function fold() -> bool {
+        if (root.dropped != "") { root.dropped = ""; return true; }
+        false
+    }
+
+    // 单子拉开着：上下键在里面走，回车就选它
+    public function walk(by: int) -> bool {
+        if (root.dropped == "") { return false; }
+        root.drop-on = max(0, min(root.drop-names.length - 1, root.drop-on + by));
+        root.drop-y = min(-(root.drop-on * 32px - (root.drop-tall - 8px) + 32px), max(-(root.drop-on * 32px), root.drop-y));
+        root.drop-y = min(0px, max(root.drop-tall - 8px - root.drop-names.length * 32px, root.drop-y));
+        true
+    }
+    // 收起单子，说出选的是哪项的第几个；没拉开就是空的。由 app 去改，这里不能回头叫它
+    public function choose() -> Picked {
+        root.taken = { id: root.dropped, at: root.drop-on };
+        root.dropped = "";
+        root.taken
+    }
+
+    TouchArea { clicked => { root.leave-text(); } }
+
+    VerticalLayout {
+        x: 0;
+        width: root.tight ? 176px : 220px;
+        padding: 16px;
+        padding-right: 8px;
+        spacing: 2px;
+        alignment: start;
+        Rectangle {
+            height: 32px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: box.has-focus ? P.accent : P.line2;
+            background: P.surface;
+            Icon { x: 9px; size: 14px; commands: Icons.search; ink: P.ink3; }
+            box := TextInput {
+                x: 30px;
+                width: parent.width - 58px;
+                height: parent.height;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: P.ink;
+                single-line: true;
+                selection-background-color: P.accent.with-alpha(40%);
+                text <=> Options.query;
+                accessible-label: "找一项设置";
+                edited => { root.dropped = ""; Options.typed(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) {
+                        if (Options.query != "") { Options.query = ""; Options.typed(); }
+                        root.leave-text();
+                        return accept;
+                    }
+                    if (e.text == Key.Return) { root.leave-text(); return accept; }
+                    reject
+                }
+            }
+            if box.text == "": Label { x: 30px; text: "找一项设置"; color: P.ink3; }
+            if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: "清掉"; below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
+        }
+        Rectangle { height: 10px; }
+        for t[i] in Options.tabs: TabRow {
+            text: t;
+            icon: i == 0 ? Icons.sliders : i == 1 ? Icons.movie : i == 2 ? Icons.sound : i == 3 ? Icons.subtitle : i == 4 ? Icons.picture : i == 5 ? Icons.document : i == 6 ? Icons.keyboard : Icons.info;
+            on: Options.query == "" && i == Options.tab;
+            clicked => { root.dropped = ""; root.leave-text(); Options.pick-tab(i); }
+        }
+    }
+
+    page := Flickable {
+        x: root.tight ? 176px : 220px;
+        width: root.width - self.x;
+        height: root.height;
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, all.preferred-height);
+        property <int> turn: Options.turn;
+        changed turn => { self.content-y = 0px; root.dropped = ""; }
+        flicked => { root.dropped = ""; }
+        all := VerticalLayout {
+            x: 0;
+            width: min(page.width, 808px);
+            padding-left: 16px;
+            padding-right: 32px;
+            padding-top: 16px;
+            padding-bottom: 32px;
+            spacing: 24px;
+            alignment: start;
+            for g in Options.groups: VerticalLayout {
+                spacing: 8px;
+                if g.name != "": Label { text: g.name; font-weight: 600; }
+                Rectangle {
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: P.line;
+                    background: P.surface;
+                    VerticalLayout {
+                        for r[i] in g.rows: VerticalLayout {
+                            if i > 0 && r.kind != OptKind.bands: Rectangle { height: 1px; background: P.line; }
+                            OptRow {
+                                item: r;
+                                picture: root.picture;
+                                has-picture: root.has-picture;
+                                dropped: root.dropped;
+                                drop(right, top, h) => {
+                                    root.leave-text();
+                                    root.drop-names = r.names;
+                                    root.drop-at = r.at;
+                                    root.drop-on = r.at;
+                                    root.drop-right = right - root.absolute-position.x;
+                                    root.drop-top = top - root.absolute-position.y;
+                                    root.drop-h = h;
+                                    root.dropped = r.id;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if Options.groups.length == 0: Label { text: "没有这样的设置"; color: P.ink2; }
+        }
+    }
+    // 滚动条
+    if page.content-height > page.height: Rectangle {
+        property <length> knob: max(36px, page.height * page.height / page.content-height);
+        property <length> room: max(1px, page.height - self.knob - 8px);
+        property <length> grip;
+        x: root.width - 14px;
+        width: 14px;
+        Rectangle {
+            x: parent.width - self.width - 3px;
+            y: 4px + parent.room * (-page.content-y / max(1px, page.content-height - page.height));
+            width: bar.has-hover || bar.pressed ? 8px : 4px;
+            height: parent.knob;
+            border-radius: 4px;
+            background: bar.has-hover || bar.pressed ? P.ink3 : P.track;
+            animate width, background { duration: P.quick; easing: ease-out; }
+        }
+        bar := TouchArea {
+            function go() {
+                page.content-y = -max(0, min(1, (self.mouse-y - 4px - parent.knob / 2) / parent.room)) * (page.content-height - page.height);
+            }
+            pointer-event(e) => { if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.dropped = ""; self.go(); } }
+            moved => { self.go(); }
+        }
+    }
+
+    // 拉开的单子：点别处就收起
+    if root.dropped != "": TouchArea {
+        clicked => { root.dropped = ""; }
+        scroll-event(e) => { accept }
+    }
+    if root.dropped != "": Rectangle {
+        x: max(8px, root.drop-right - self.width);
+        // 下面放不下就往上开
+        y: max(8px, min(root.height - self.height - 8px, root.drop-top + root.drop-h + 4px));
+        width: 260px;
+        height: root.drop-tall;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000038;
+        TouchArea { }
+        names := ListView {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            content-y <=> root.drop-y;
+            // 选中的那个露在中间
+            init => {
+                self.content-y = -max(0px, min(root.drop-names.length * 32px - self.height, root.drop-at * 32px - self.height / 2 + 16px));
+            }
+            for n[i] in root.drop-names: Rectangle {
+                height: 32px;
+                accessible-role: list-item;
+                accessible-label: n;
+                accessible-action-default => { Options.set(root.dropped, i); root.dropped = ""; }
+                Rectangle { border-radius: 8px; background: one.pressed ? P.press : i == root.drop-on ? P.hover : transparent; }
+                if i == root.drop-at: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
+                Label { x: 34px; width: parent.width - 44px; text: n; overflow: elide; }
+                one := TouchArea {
+                    changed has-hover => { if (self.has-hover) { root.drop-on = i; } }
+                    clicked => { Options.set(root.dropped, i); root.dropped = ""; }
+                }
+            }
+        }
+    }
+}

@@ -263,12 +263,37 @@ fn soundfont_dirs() -> Vec<std::path::PathBuf> {
     v
 }
 
-/// The SoundFont a MIDI file plays through: `SPECULAR_SOUNDFONT` when set, else one named
+/// The SoundFont the user picked, before any [`find_soundfont`] would find.
+static PICKED: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Plays MIDI files opened from now on through `font`; `None` goes back to finding one.
+pub fn set_soundfont(font: Option<std::path::PathBuf>) {
+    *PICKED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = font;
+}
+
+/// Whether `file` is a SoundFont a MIDI file can play through (its tables are read; samples
+/// packed as Ogg Vorbis, SF3, are not supported).
+pub fn is_soundfont(file: &Path) -> bool {
+    Source::open(file)
+        .is_ok_and(|s| specular_synth::sf2::is_sf2(s.bytes()) && Bank::parse(s.bytes()).is_ok())
+}
+
+/// The SoundFont a MIDI file plays through: the one picked with [`set_soundfont`] while it
+/// exists, else `SPECULAR_SOUNDFONT` when set, else one named
 /// like the song beside it, else the first `.sf2` beside it, else the system's General MIDI
 /// font (`default-GM.sf2`, `FluidR3_GM.sf2`…), else the first one installed.
 pub fn find_soundfont(song: &Path) -> Option<std::path::PathBuf> {
     let is_sf2 =
         |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("sf2")) && p.is_file();
+    let picked = PICKED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    if let Some(p) = picked.filter(|p| is_sf2(p)) {
+        return Some(p);
+    }
     if let Some(p) = std::env::var_os("SPECULAR_SOUNDFONT") {
         let p = std::path::PathBuf::from(p);
         return is_sf2(&p).then_some(p);

@@ -1,7 +1,7 @@
 // 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
 
 import { P, Icons, Icon, Label, Scroller } from "parts.slint";
-import { Leaf, Head, Cells, Side } from "types.slint";
+import { Leaf, Head, Cells, Side, Find } from "types.slint";
 
 component Pane inherits Rectangle {
     in property <[Leaf]> tiles;
@@ -124,6 +124,7 @@ export component Table inherits Rectangle {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down) {
                 root.touched();
+                Find.ctrl-held = e.modifiers.control;
                 if (e.button == PointerEventButton.left) { Cells.press(self.mouse-x, self.mouse-y, e.modifiers.shift); }
                 if (e.button == PointerEventButton.right) { Cells.menu(self.mouse-x, self.mouse-y); }
             }

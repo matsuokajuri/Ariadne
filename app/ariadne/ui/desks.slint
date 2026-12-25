@@ -2,7 +2,7 @@
 
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, IconButton, Segments, Slider, MenuRow, MenuLine, Hint } from "parts.slint";
-import { Choice, Leaf, Film, Fact, Desk, Side, Doc } from "types.slint";
+import { Choice, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
     in property <Fact> fact;
@@ -376,9 +376,11 @@ export component Volume inherits HorizontalLayout {
     Slider {
         width: 72px;
         label: "音量";
-        value: root.value;
+        value: root.value / Tune.most;
+        // 100% 的地方做个记号
+        from: Tune.most > 1 ? 1 / Tune.most : -1;
         over: root.over;
         fill: root.muted ? P.ink3 : root.over ? P.ink-over : P.ink;
-        dragged(v) => { root.set(v); }
+        dragged(v) => { root.set(v * Tune.most); }
     }
 }

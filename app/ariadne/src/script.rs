@@ -3,6 +3,7 @@
 //! 每行一条：`open 路径`、`drop 路径`（拖进来）、`light on|off`（浅色界面）、`wait 毫秒`、`key 名字`、`ctrl 名字`、`shift 名字`、`alt 名字`（名字换成 `x y` 是按着点一下）、`type 一段字`、
 //! `move x y`、`click x y`、`right x y`（右键点）、
 //! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`shine 文件`（HDR 上屏的数值，存成 PFM）、`quit`、
+//! `set 编号 数`、`press 编号`、`restore 编号`（改一项设置，编号见 `settings.rs` 的表）、`away on|off`（当作最小化了）、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
 
 use std::cell::RefCell;
@@ -163,6 +164,16 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             delta_x: 0.0,
             delta_y: n[2],
         }),
+        "set" => {
+            let (id, v) = rest.split_once(' ').unwrap_or((rest, "0"));
+            if crate::settings::find(id).is_none() {
+                println!("!! 没有这项设置：{id}");
+            }
+            app.borrow_mut().set_option(id, v.parse().unwrap_or(0));
+        }
+        "press" => app.borrow_mut().press_option(rest),
+        "restore" => app.borrow_mut().restore_option(rest),
+        "away" => app.borrow_mut().window_sized(0.0, 0.0, false, rest == "on"),
         "size" => ui.window().set_size(LogicalSize::new(n[0], n[1])),
         "state" => println!("{rest:<14} {}", app.borrow().describe()),
         "snap" => match ui.window().take_snapshot() {

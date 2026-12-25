@@ -7,6 +7,7 @@
 mod browse;
 mod find;
 mod look;
+mod options;
 mod play;
 mod read;
 
@@ -17,6 +18,7 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use ariadne_read::{Facts, Window};
+use slint::platform::Key;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel, Weak};
 use specular_anim::{FrameRef, Waker};
@@ -27,8 +29,9 @@ use crate::cells::Grid;
 use crate::desk;
 use crate::files;
 use crate::films::Films;
-use crate::gpu::Gpu;
+use crate::gpu::{self, Gpu};
 use crate::input::{self, Act, Wheel};
+use crate::keys;
 use crate::loader::{self, Fail, Job, Loaded, Song};
 use crate::lyrics::Words;
 use crate::memory::{self, Left, Memory, Style};
@@ -38,6 +41,7 @@ use crate::playing::Playing;
 use crate::reader::{self, Reader};
 use crate::roll::{self, Look, Quad, Roll};
 use crate::scene::{Paint, Way};
+use crate::settings;
 use crate::sharp::{self, Ask, Got, Part};
 use crate::shine;
 use crate::signs::Sign;
@@ -50,10 +54,6 @@ use crate::{AppWindow, Choice, Desk, Doc, Fact, KeyName, Lock, Lyric, Side, Trac
 
 use play::{choices, row};
 
-/// 左右键在视频里一次走多少。
-const STEP: Duration = Duration::from_secs(5);
-const VOLUME_STEP: f32 = 0.05;
-const ZOOM_STEP: f32 = 1.25;
 /// 一格滚轮的距离（逻辑像素）。
 const NOTCH: f32 = 60.0;
 
@@ -81,6 +81,9 @@ enum Reply {
     Facts(u64, Vec<Facts>),
     /// 批注说的是原文里的哪些字。
     Quotes(u64, notes::Quotes),
+    /// 设置页要列的：声卡、字体。
+    Devices(Vec<(String, String)>),
+    Fonts(Vec<(String, bool)>),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -115,6 +118,8 @@ struct Show {
     over: bool,
     /// 放映以前就是全屏。
     full: bool,
+    /// 放照片的顺序。
+    deck: Vec<PathBuf>,
 }
 
 pub struct App {
@@ -217,7 +222,7 @@ pub struct App {
 
     // --- 播放 ---
     playing: Option<Playing>,
-    /// 换文件也保持，关掉程序才回到 1。
+    /// 换文件也保持；关掉程序就回到 1，除非设置里说了记住。
     speed: f64,
     subs: Option<Subs>,
     /// 屏幕上画成图的字幕。
@@ -251,6 +256,12 @@ pub struct App {
     silent: bool,
 
     full: bool,
+    /// 窗口没铺满时多大（逻辑像素），和现在铺满没有；下次打开还这么大。
+    sized: Option<(f32, f32, bool)>,
+    minimized: bool,
+    /// 因为最小化才停住的，回来接着放。
+    paused_away: bool,
+    options: options::Options,
     pub gpu: Option<Gpu>,
     tick_timer: Timer,
     toast_timer: Timer,
@@ -265,6 +276,8 @@ pub struct App {
     reflow_timer: Timer,
     /// 点了书上的字，等着看是不是双击。
     turn_timer: Timer,
+    /// 设置改了，停手以后写到硬盘。
+    keep_timer: Timer,
 }
 
 impl App {
@@ -352,6 +365,10 @@ impl App {
                 muted: false,
                 silent: false,
                 full: false,
+                sized: None,
+                minimized: false,
+                paused_away: false,
+                options: options::Options::default(),
                 gpu: None,
                 tick_timer: Timer::default(),
                 toast_timer: Timer::default(),
@@ -363,16 +380,22 @@ impl App {
                 step_timer: Timer::default(),
                 reflow_timer: Timer::default(),
                 turn_timer: Timer::default(),
+                keep_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
-        a.volume = a.memory.volume();
+        a.volume = a.memory.volume().min(settings::now().volume_most());
+        if settings::now().keep_speed {
+            a.speed = settings::now().speed;
+        }
+        a.sized = a.memory.window();
         a.show_volume();
         a.show_speed();
         ui.set_order(a.memory.order().into());
         ui.set_tracks(ModelRc::from(Rc::clone(&a.rows)));
         ui.global::<Side>()
             .set_strip(a.memory.rail("picture").unwrap_or(true));
+        a.dress();
         drop(a);
         app
     }
@@ -434,6 +457,7 @@ impl App {
     }
 
     pub fn open(&mut self, path: &Path) {
+        self.close_options();
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         if path.is_dir() {
             // 打开文件夹：从第一个文件开始。
@@ -523,12 +547,17 @@ impl App {
         if self.files.len() < 2 {
             return self.toast(if self.queue {
                 "播放列表里只有这一个文件"
+            } else if settings::now().around == 1 {
+                "这个文件夹里没有别的同类文件了"
             } else {
                 "这个文件夹里没有别的文件了"
             });
         }
         let last = self.files.len() - 1;
+        let wrap = settings::now().wrap;
         self.at = match (forward, self.at) {
+            (true, at) if at == last && wrap => 0,
+            (false, 0) if wrap => last,
             (true, at) if at == last => return self.toast("已经是最后一个文件"),
             (false, 0) => return self.toast("已经是第一个文件"),
             (true, at) => at + 1,
@@ -736,6 +765,8 @@ impl App {
                         }
                     }
                 }
+                Reply::Devices(v) => self.options.heard(v),
+                Reply::Fonts(v) => self.options.lettered(v),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
                 | Reply::Trial(v, _)
@@ -819,7 +850,13 @@ impl App {
         self.shade = None;
         self.stale = false;
         self.turns = 0;
-        self.view = View::default();
+        let was = self.item.as_ref().filter(|i| i.desk == Desk::Picture);
+        self.view = match was {
+            Some(old) if desk == Desk::Picture && settings::now().photo_keep => {
+                self.view.carried(old.size, l.size)
+            }
+            _ => View::default(),
+        };
         self.level = None;
         ui.set_turns(0);
         if self.show.is_some() && desk != Desk::Picture && !desk::reads(desk) {
@@ -957,6 +994,10 @@ impl App {
         self.take_pages();
         self.take_films();
         self.tick_playing();
+        self.watch();
+        for p in crate::frame::handed() {
+            self.open(&p);
+        }
     }
 
     // --- 动作 ---
@@ -989,12 +1030,12 @@ impl App {
         self.stirred();
     }
 
-    /// 鼠标动了：盖在画面上的控件都出来，停两秒再收起。
+    /// 鼠标动了：盖在画面上的控件都出来，停一会儿再收起。
     pub fn stirred(&self) {
         self.ui().set_idle(false);
         let hides = |a: &App| a.full || a.show.is_some() || a.desk() == Desk::Video;
         if hides(self) {
-            self.after(&self.idle_timer, Duration::from_secs(2), move |a| {
+            self.after(&self.idle_timer, settings::now().hide(), move |a| {
                 a.ui().set_idle(hides(a));
             });
         }
@@ -1034,8 +1075,8 @@ impl App {
             Act::Subtitles => self.toggle_subs(),
             Act::SubtitleLate(late) => self.shift_subs(if late { 1 } else { -1 }),
             Act::NextVoice => self.next_voice(),
-            Act::VolumeUp => self.set_volume(self.volume + VOLUME_STEP),
-            Act::VolumeDown => self.set_volume(self.volume - VOLUME_STEP),
+            Act::VolumeUp => self.set_volume(self.volume + settings::now().volume_step()),
+            Act::VolumeDown => self.set_volume(self.volume - settings::now().volume_step()),
             Act::Mute => {
                 self.muted = !self.muted;
                 self.apply_volume();
@@ -1062,9 +1103,10 @@ impl App {
             }
             Act::Fit => self.fit(true),
             Act::ActualSize => self.fit(false),
-            Act::ZoomIn => self.zoom_by(ZOOM_STEP, None),
-            Act::ZoomOut => self.zoom_by(1.0 / ZOOM_STEP, None),
+            Act::ZoomIn => self.zoom_by(settings::now().zoom(), None),
+            Act::ZoomOut => self.zoom_by(1.0 / settings::now().zoom(), None),
             Act::OpenDialog => self.ask_file(),
+            Act::Settings => self.toggle_options(),
             Act::Copy => self.copy(),
             Act::All => self.choose_all(),
             Act::Find => self.open_find(),
@@ -1111,6 +1153,7 @@ impl App {
             "frame-next" => self.act(Act::Frame(true)),
             "repeat" => self.act(Act::Repeat),
             "find" => self.toggle_find(),
+            "settings" => self.act(Act::Settings),
             "restart" => self.restart(),
             "minimize" => self.ui().window().set_minimized(true),
             "maximize" => crate::frame::maximize(self.ui().window()),
@@ -1142,30 +1185,66 @@ impl App {
 
     pub fn key(&mut self, text: &str, ctrl: bool, alt: bool, shift: bool) -> bool {
         let show = self.show.is_some();
-        match input::key(self.desk(), show, text, ctrl, alt, shift) {
-            Some(a) => {
-                self.act(a);
-                true
-            }
-            None => false,
+        let press = keys::Press::new(text, ctrl, alt, shift);
+        if self.options.open {
+            return self.option_key(press.as_ref(), text);
         }
+        let act = match press.map(|p| keys::act(self.desk(), &p)) {
+            Some(keys::Said::Does(a)) => Some(a),
+            Some(keys::Said::Gone) => None,
+            _ => input::key(self.desk(), show, text, ctrl, alt, shift),
+        };
+        // 设置里说了上下键和滚轮换图。
+        let up_down = [Key::UpArrow, Key::DownArrow].map(slint::SharedString::from);
+        let act = match act {
+            Some(a @ (Act::ZoomIn | Act::ZoomOut))
+                if self.desk() == Desk::Picture
+                    && settings::now().photo_wheel == 1
+                    && up_down.iter().any(|k| k == text) =>
+            {
+                Some(if a == Act::ZoomIn {
+                    Act::PrevPage
+                } else {
+                    Act::NextPage
+                })
+            }
+            a => a,
+        };
+        if let Some(a) = act {
+            self.act(a);
+        }
+        act.is_some()
     }
 
     pub fn wheel(&mut self, dx: f32, dy: f32, at: (f32, f32), ctrl: bool) -> bool {
-        match input::wheel(self.desk(), self.show.is_some(), ctrl) {
-            Wheel::Zoom => self.zoom_by(ZOOM_STEP.powf(dy / NOTCH), Some(at)),
-            Wheel::Volume => self.set_volume(self.volume + VOLUME_STEP * dy / NOTCH),
+        let set = settings::now();
+        let w = match input::wheel(self.desk(), self.show.is_some(), ctrl) {
+            Wheel::Zoom if !ctrl && self.desk() == Desk::Picture && set.photo_wheel == 1 => {
+                Wheel::Step
+            }
+            Wheel::Volume if self.desk() == Desk::Video && set.video_wheel == 1 => Wheel::Step,
+            w => w,
+        };
+        match w {
+            Wheel::Zoom => self.zoom_by(set.zoom().powf(dy / NOTCH), Some(at)),
+            Wheel::Volume => self.set_volume(self.volume + set.volume_step() * dy / NOTCH),
             Wheel::Scroll => self.roll_by(dx, dy),
             Wheel::Step => {
                 self.steps -= dy / NOTCH;
                 let n = self.steps.trunc();
                 self.steps -= n;
-                if n != 0.0 {
-                    if self.show.is_some() {
-                        self.step_show(n > 0.0);
-                    } else {
-                        self.step_slices(n as i64);
-                    }
+                if n == 0.0 {
+                    return true;
+                }
+                if self.show.is_some() {
+                    self.step_show(n > 0.0);
+                } else if self.desk() == Desk::Video {
+                    // 往上滚是往前走，和进度条上往右一样。
+                    self.seek_by(n < 0.0);
+                } else if self.desk() == Desk::Picture {
+                    self.turn_page(n > 0.0);
+                } else {
+                    self.step_slices(n as i64);
                 }
             }
         }
@@ -1215,14 +1294,25 @@ impl App {
         if self.reader.is_some() {
             return self.click_page((x, y), right);
         }
-        if !right && matches!(self.desk(), Desk::Video | Desk::Midi) {
+        let video = self.desk() == Desk::Video && settings::now().click == 0;
+        if !right && (video || self.desk() == Desk::Midi) {
             self.act(Act::PlayPause);
         }
     }
 
     pub fn double_click(&mut self) {
-        if self.show.is_none() && !self.pick_word() {
-            self.act(Act::Fullscreen);
+        if self.show.is_some() || self.pick_word() {
+            return;
+        }
+        match settings::now().double {
+            1 if self.desk() == Desk::Video => {
+                // 单击那一下已经停住或接着放了；单击不管用的，这一下才算。
+                if settings::now().click != 0 {
+                    self.act(Act::PlayPause);
+                }
+            }
+            2 if self.desk() == Desk::Video => {}
+            _ => self.act(Act::Fullscreen),
         }
     }
 
@@ -1456,6 +1546,15 @@ impl App {
             );
         }
         s += &format!(" | {} | {}", ui.get_speed(), ui.get_note());
+        s += &format!(
+            " | 设置 {} 在最前 {} 收起 {} 深色 {} 窗口 {:.0}x{:.0}",
+            self.options.open,
+            ui.get_top(),
+            ui.get_idle(),
+            ui.get_dark_ui(),
+            ui.window().size().width as f32 / ui.window().scale_factor(),
+            ui.window().size().height as f32 / ui.window().scale_factor(),
+        );
         let lacks = ui.get_lacks();
         if !lacks.is_empty() {
             s += &format!(" | 没读全「{}」", lacks.replace('\n', "；"));

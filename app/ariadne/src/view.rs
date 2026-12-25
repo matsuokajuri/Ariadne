@@ -14,6 +14,8 @@ pub struct Space {
     pub content: (f32, f32),
     pub win: (f32, f32),
     pub grow: bool,
+    /// 适应窗口时填满它，多出来的裁掉。
+    pub over: bool,
     /// 最多放大到几倍。
     pub max: f32,
 }
@@ -32,7 +34,8 @@ pub struct View {
 impl Space {
     pub fn fit(&self) -> f32 {
         let (cw, ch) = (self.content.0.max(1.0), self.content.1.max(1.0));
-        let s = (self.win.0 / cw).min(self.win.1 / ch).max(0.001);
+        let (kw, kh) = (self.win.0 / cw, self.win.1 / ch);
+        let s = if self.over { kw.max(kh) } else { kw.min(kh) }.max(0.001);
         if self.grow { s } else { s.min(1.0) }
     }
 }
@@ -75,6 +78,18 @@ impl View {
         *self = View::default();
     }
 
+    /// 换了一张差不多的图，还看着同一处：`old` 和 `new` 是两张图各自的大小。
+    pub fn carried(self, old: (f32, f32), new: (f32, f32)) -> View {
+        let k = old.0 / new.0.max(1.0);
+        if self.is_fit() || (old.1 / new.1.max(1.0) / k - 1.0).abs() > 0.02 {
+            return View::default();
+        }
+        View {
+            zoom: self.zoom.map(|z| z * k),
+            ..self
+        }
+    }
+
     /// 以窗口里的点 `at` 为中心缩放：那一点下面的内容不动。
     pub fn zoom_by(&mut self, factor: f32, at: (f32, f32), s: Space) {
         self.zoom_to(self.zoom(s) * factor, at, s);
@@ -108,8 +123,35 @@ mod tests {
         content: (4000.0, 3000.0),
         win: (1000.0, 600.0),
         grow: false,
+        over: false,
         max: MAX_ZOOM,
     };
+
+    #[test]
+    fn filling_the_window_cuts_the_sides() {
+        let s = Space {
+            over: true,
+            grow: true,
+            ..S
+        };
+        let r = View::default().rect(s);
+        assert_eq!((r.x, r.y, r.w, r.h), (0.0, -75.0, 1000.0, 750.0));
+    }
+
+    #[test]
+    fn the_next_photo_shows_the_same_spot() {
+        let mut v = View::default();
+        assert!(v.carried((40.0, 30.0), (40.0, 30.0)).is_fit());
+        v.zoom_to(1.0, (900.0, 100.0), S);
+        let half = Space {
+            content: (2000.0, 1500.0),
+            ..S
+        };
+        let (a, b) = (v.rect(S), v.carried(S.content, half.content).rect(half));
+        assert!((a.x - b.x).abs() < 0.1 && (a.w - b.w).abs() < 0.1);
+        // 竖的换成横的，没有同一处可说。
+        assert!(v.carried((4000.0, 3000.0), (3000.0, 4000.0)).is_fit());
+    }
 
     #[test]
     fn fits_and_centres() {

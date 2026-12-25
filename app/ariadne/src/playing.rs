@@ -14,6 +14,7 @@ use specular_video::session::VideoSession;
 
 use crate::loader::as_sound;
 use crate::sound::Speaker;
+use crate::{settings, voices};
 
 pub struct Playing {
     player: Player,
@@ -45,7 +46,7 @@ pub struct Playing {
     ticked: Instant,
 }
 
-/// 在后台打开声音：第 `track` 条，或者文件默认的。
+/// 在后台打开声音：第 `track` 条；没有指定的，先找设置里想听的那种话，再是文件默认的。
 fn open_sound(
     source: Arc<Source>,
     track: Option<u64>,
@@ -53,9 +54,18 @@ fn open_sound(
 ) -> mpsc::Receiver<Result<AudioPlayer, Silence>> {
     let (tx, rx) = mpsc::channel();
     specular_thread::spawn("ariadne-sound", move || {
+        let set = settings::now();
+        let track = track.or_else(|| {
+            let want = Some(set.voice()).filter(|v| !v.is_empty())?;
+            let x = specular_video::extras::read(source.bytes());
+            voices::prefer(&x.audio, want)
+        });
         let out = Box::new(Speaker::default());
-        let _ = tx.send(specular_video::session::open_sound_track(
-            source, out, track,
+        let _ = tx.send(specular_video::session::open_sound_track_with(
+            source,
+            out,
+            track,
+            &set.sound(),
         ));
         wake();
     });
@@ -83,7 +93,7 @@ fn cache_bytes(s: &dyn Session) -> usize {
 fn fields(s: &dyn Session) -> Option<Fields> {
     let s: &VideoSession = s.as_any()?.downcast_ref()?;
     // 先看文件里怎么说：建一个硬件解码器要几十毫秒，逐行的不白建。
-    if !s.movie().video.as_ref().is_some_and(track_interlaced) {
+    if !settings::now().deinterlace || !s.movie().video.as_ref().is_some_and(track_interlaced) {
         return None;
     }
     let mut f = s.video_frames().ok()?;
@@ -96,6 +106,17 @@ fn fields(s: &dyn Session) -> Option<Fields> {
     f.set_deinterlace(false);
     let bottom = s.movie().video.as_ref().is_some_and(|v| v.bottom_first);
     Some(Fields::new(Box::new(f), bottom))
+}
+
+/// 设置里说了别去隔行的，两场照原样叠在一起。
+fn woven(s: &dyn Session) -> Option<Box<dyn Frames>> {
+    let s: &VideoSession = s.as_any()?.downcast_ref()?;
+    if settings::now().deinterlace || !s.movie().video.as_ref().is_some_and(track_interlaced) {
+        return None;
+    }
+    let mut f = s.video_frames().ok()?;
+    f.set_deinterlace(false);
+    Some(Box::new(f))
 }
 
 /// 往后挪 `ms` 毫秒；挪到开头以前就是 `None`。
@@ -127,7 +148,13 @@ impl Playing {
                 ..PlayerConfig::default()
             }
         } else {
-            PlayerConfig::default()
+            PlayerConfig {
+                loop_mode: match settings::now().gif {
+                    1 => LoopMode::Forever,
+                    _ => LoopMode::File,
+                },
+                ..PlayerConfig::default()
+            }
         };
         let sound_file = as_sound(&**session);
         let player = match (sound_file, session.animation()) {
@@ -149,6 +176,9 @@ impl Playing {
                     Some(Arc::clone(&wake)),
                 ))
             }
+            (None, Some(info)) if let Some(f) = movie.then(|| woven(&**session)).flatten() => {
+                Some(Player::new(f, info, cfg, Some(Arc::clone(&wake))))
+            }
             _ => Player::from_session(&**session, 1, cfg, Some(Arc::clone(&wake)))
                 .map_err(|e| e.to_string())?,
         };
@@ -157,7 +187,14 @@ impl Playing {
         };
         let now = Instant::now();
         let video = movie && sound_file.is_none();
-        if video {
+        let set = settings::now();
+        // 先停着的，等人按播放。
+        let wait = if movie {
+            video && !set.autoplay
+        } else {
+            set.gif == 2
+        };
+        if video || wait {
             player.pause(now);
         }
         let source = Arc::clone(session.source());
@@ -166,7 +203,7 @@ impl Playing {
             player,
             strip: video.then(|| Arc::clone(session)),
             start_at: None,
-            warming: video.then_some(now),
+            warming: (video && !wait).then_some(now),
             source,
             wake,
             sound: None,
@@ -309,6 +346,10 @@ impl Playing {
 
     /// 换一条音轨：画面照常走，新的声音准备好了从那时的位置接上。
     pub fn listen(&mut self, track: u64) {
+        self.change_sound(Some(track));
+    }
+
+    fn change_sound(&mut self, track: Option<u64>) {
         if let Some(old) = self.sound.take() {
             old.pause();
             self.player.set_clock(None);
@@ -319,7 +360,7 @@ impl Playing {
         self.silence = None;
         self.opening = Some(open_sound(
             Arc::clone(&self.source),
-            Some(track),
+            track,
             Arc::clone(&self.wake),
         ));
     }
@@ -330,6 +371,8 @@ impl Playing {
             Ok(Ok(s)) => {
                 s.set_volume(volume);
                 s.set_muted(muted);
+                // 打开的时候设置可能又变了。
+                s.set_sound(&settings::now().sound());
                 // 倍速时音调不变，它的时钟也按倍速走。
                 s.set_speed(self.player.speed());
                 self.sound = Some(s);
@@ -398,6 +441,21 @@ impl Playing {
             self.player.play(now);
         } else {
             self.player.toggle(now);
+        }
+    }
+
+    /// 换了声卡：在新的上面接着放，还是第 `track` 条。
+    pub fn reopen(&mut self, track: Option<u64>) {
+        if self.sound.is_none() && self.opening.is_none() {
+            return;
+        }
+        self.change_sound(track);
+    }
+
+    /// 均衡器、响度这些改了，正放着的马上变。
+    pub fn set_sound(&self) {
+        if let Some(s) = &self.sound {
+            s.set_sound(&settings::now().sound());
         }
     }
 

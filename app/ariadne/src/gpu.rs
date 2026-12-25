@@ -254,6 +254,7 @@ impl Gpu {
         r: &Raster,
         o: Orientation,
         lit: Option<f32>,
+        grade: [f32; 3],
     ) -> Option<wgpu::Texture> {
         let PixelLayout::Yuv(e) = r.layout else {
             return None;
@@ -292,7 +293,7 @@ impl Gpu {
         self.queue.write_buffer(
             &self.uniforms,
             0,
-            bytemuck::cast_slice(&uniforms(r, e, cb, o, lit.unwrap_or(0.0))),
+            bytemuck::cast_slice(&uniforms(r, e, cb, o, lit.unwrap_or(0.0), grade)),
         );
         let (w, h) = o.display_size(r.width, r.height);
         let format = if lit.is_some() { LIT } else { FORMAT };
@@ -604,6 +605,24 @@ impl Quads {
     }
 }
 
+/// 亮度、对比度、鲜艳程度都不动。
+pub const SAME: [f32; 3] = [0.0, 1.0, 1.0];
+
+/// 显卡那条路不认的画面，照同样的算法调颜色。
+pub fn regrade(rgba: &mut [u8], [bright, contrast, vivid]: [f32; 3]) {
+    if [bright, contrast, vivid] == SAME {
+        return;
+    }
+    for p in rgba.chunks_exact_mut(4) {
+        let c = [p[0], p[1], p[2]].map(f32::from);
+        let grey = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        for (o, c) in p.iter_mut().zip(c) {
+            let v = (grey + (c - grey) * vivid - 127.5) * contrast + 127.5;
+            *o = (v + bright * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+}
+
 fn boxes(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("ariadne quads"),
@@ -622,6 +641,7 @@ fn uniforms(
     cb: &RasterPlane,
     o: Orientation,
     lit: f32,
+    [bright, contrast, vivid]: [f32; 3],
 ) -> [u32; UNIFORMS] {
     let unit = f32::from(1u16 << (e.bits - 8));
     let max = f32::from(u16::MAX >> (16 - e.bits));
@@ -633,8 +653,10 @@ fn uniforms(
     };
     let mut u = [0u32; UNIFORMS];
     for (i, m) in e.matrix.to_rgb().into_iter().enumerate() {
-        let k = [m[0] / ys, m[1] / cs, m[2] / cs];
-        let off = -(k[0] * y0 + (k[1] + k[2]) * c0);
+        // 调亮度、对比度、鲜艳程度也是一次线性的换算，并在一起算。
+        let c = contrast * vivid;
+        let k = [m[0] / ys * contrast, m[1] / cs * c, m[2] / cs * c];
+        let off = -(k[0] * y0 + (k[1] + k[2]) * c0) + 0.5 * (1.0 - contrast) + bright;
         for (j, v) in [k[0], k[1], k[2], off].into_iter().enumerate() {
             u[i * 4 + j] = v.to_bits();
         }
@@ -757,7 +779,9 @@ mod tests {
 
     /// 留着高光的那种也一样：线性的光差不到百分之一。
     fn lit_matches(gpu: &mut Gpu, r: &Raster, rgb: &[u8], c: HdrEncoding) {
-        let shown = gpu.convert(r, Orientation::NORMAL, Some(2.5)).unwrap();
+        let shown = gpu
+            .convert(r, Orientation::NORMAL, Some(2.5), SAME)
+            .unwrap();
         assert_eq!(shown.format(), FORMAT, "Slint 只收这种");
         let got = crate::shine::read(&gpu.device, &gpu.queue, &gpu.out.textures[gpu.out.next]);
         let ink = ariadne_read::colour::Ink::coded(c);
@@ -815,7 +839,7 @@ mod tests {
                         ],
                         truncated: false,
                     };
-                    let t = gpu.convert(&r, Orientation::NORMAL, None).unwrap();
+                    let t = gpu.convert(&r, Orientation::NORMAL, None, SAME).unwrap();
                     let got = read(&gpu, &t);
                     let rgb = yuv::to_rgb(&r).unwrap();
                     let want: Vec<u8> = if rgb.layout == PixelLayout::Rgba {

@@ -677,3 +677,60 @@ fn a_jump_ahead_decodes_on_when_the_decoder_cannot_seek() {
     assert_eq!(probe.rewinds.load(Ordering::SeqCst), rewinds);
     assert_eq!(probe.seeks.load(Ordering::SeqCst), 0);
 }
+
+/// Plays from frame `from` (just sought) for `n` frames, checking that every one shows.
+fn plays_on(p: &mut Player, from: u32, n: u32, t: Instant) {
+    p.seek(from);
+    assert_eq!(p.tick(t).show.map(|f| f.index), Some(from), "in the ring");
+    for k in 1..=n {
+        let r = tick(p, t + ms(40) * k);
+        assert_eq!(shown(&r), Some(from + k), "after the jump to {from}");
+    }
+}
+
+/// A jump to a frame still in the ring: the frames after it were decoded before the last
+/// jump, so there is a gap between them and the decoder. Playback goes on over it.
+#[test]
+fn a_jump_to_a_cached_frame_plays_on_past_the_cached_run() {
+    let (mut p, probe) = movie(3000, ms(40), 60);
+    let mut t = Instant::now();
+    tick(&mut p, t);
+    for k in 1..=20 {
+        tick(&mut p, t + ms(40) * k);
+    }
+    t += ms(1000);
+    p.seek(2000);
+    assert_eq!(shown(&tick(&mut p, t)), Some(2000));
+    // Back into the first run, on through its end.
+    plays_on(&mut p, 15, 15, t + ms(1));
+    // Ahead again, to a frame kept from the second run: not by decoding all between.
+    plays_on(&mut p, 2002, 15, t + ms(2000));
+    assert!(probe.decoded.load(Ordering::SeqCst) < 100, "{probe:?}");
+}
+
+/// The same for an animation, whose decoder starts over instead of seeking.
+#[test]
+fn a_jump_to_a_cached_frame_starts_over_for_the_gap_when_the_decoder_cannot_seek() {
+    let spec = FakeSpec::new(100, ms(40), 8, 8);
+    let fb = spec.frame_bytes();
+    let (mut p, _) = player(
+        spec,
+        true,
+        0,
+        PlayerConfig {
+            budget_bytes: 40 * fb,
+            max_ahead: 2,
+            ..cfg()
+        },
+    );
+    // Two loops, so every frame's time is known.
+    let t = Instant::now();
+    tick(&mut p, t);
+    for k in 1..=110 {
+        tick(&mut p, t + ms(40) * k);
+    }
+    let t = t + ms(4500);
+    p.seek(60);
+    assert_eq!(shown(&tick(&mut p, t)), Some(60));
+    plays_on(&mut p, 5, 25, t + ms(1));
+}

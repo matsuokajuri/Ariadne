@@ -73,6 +73,9 @@ struct Saved {
     /// 左边一栏、胶片条开着没有，按类别的名字。
     rails: HashMap<String, bool>,
     styles: HashMap<String, Style>,
+    /// 窗口关掉时多大（逻辑像素），是不是铺满了屏幕。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<(f32, f32, bool)>,
     files: HashMap<String, Left>,
 }
 
@@ -85,6 +88,7 @@ impl Default for Saved {
             order: 0,
             rails: HashMap::new(),
             styles: HashMap::new(),
+            window: None,
             files: HashMap::new(),
         }
     }
@@ -125,7 +129,7 @@ impl Memory {
     }
 
     pub fn volume(&self) -> f32 {
-        self.saved.volume.clamp(0.0, 1.0)
+        self.saved.volume.clamp(0.0, 2.0)
     }
 
     pub fn set_volume(&mut self, v: f32) {
@@ -170,6 +174,46 @@ impl Memory {
 
     pub fn set_style(&mut self, desk: &str, s: Style) {
         self.saved.styles.insert(desk.to_owned(), s);
+    }
+
+    /// 这一类怎么摆，回到没改过的样子。
+    pub fn forget_style(&mut self, desk: &str) {
+        self.saved.styles.remove(desk);
+    }
+
+    pub fn window(&self) -> Option<(f32, f32, bool)> {
+        self.saved
+            .window
+            .filter(|(w, h, _)| w.is_finite() && h.is_finite())
+    }
+
+    pub fn set_window(&mut self, w: (f32, f32, bool)) {
+        self.saved.window = Some(w);
+    }
+
+    /// 记着多少个文件。
+    pub fn count(&self) -> usize {
+        let new = |k: &&String| !self.saved.files.contains_key(*k);
+        let gone = |k: &&String| self.saved.files.contains_key(*k);
+        let of = |some: bool| {
+            let v = self
+                .changed
+                .iter()
+                .filter(move |(_, v)| v.is_some() == some);
+            v.map(|(k, _)| k)
+        };
+        self.saved.files.len() + of(true).filter(new).count() - of(false).filter(gone).count()
+    }
+
+    /// 忘掉所有文件的情况，马上写到磁盘。
+    pub fn forget(&mut self) {
+        self.saved.files.clear();
+        self.changed.clear();
+        let Some(file) = &self.file else { return };
+        let _one = WRITING.lock();
+        if let Err(e) = write(file, &self.saved) {
+            eprintln!("没能清除记录：{e}");
+        }
     }
 
     pub fn get(&self, key: &str) -> Left {
@@ -241,7 +285,7 @@ fn read(file: &Path) -> Saved {
 }
 
 /// 先写到旁边再换名，中途断电也不会留下半个文件。
-fn write(file: &Path, all: &Saved) -> std::io::Result<()> {
+pub fn write(file: &Path, all: &impl Serialize) -> std::io::Result<()> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -322,6 +366,17 @@ mod tests {
         assert_eq!(c.get("b").subtitle.as_deref(), Some("track:3"));
         assert_eq!(c.get("b").voice, Some(2));
         assert_eq!(c.get("done").position, None);
+        let mut c = c;
+        assert_eq!(c.count(), 2);
+        c.put("c", at(70.0));
+        c.put("a", Left::default());
+        assert_eq!(c.count(), 2);
+        // 只忘掉看到哪里，音量还在。
+        c.set_volume(0.3);
+        c.forget();
+        assert_eq!((c.count(), c.get("b").voice), (0, None));
+        let d = Memory::load(Some(dir.join("state.json")));
+        assert_eq!((d.count(), d.volume()), (0, 0.3));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
