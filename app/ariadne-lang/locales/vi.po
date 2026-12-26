@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "Số đoạn văn"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "Số trang chiếu"
 
@@ -3106,6 +3107,10 @@ msgstr "Tài liệu văn bản"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "Bảng"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "Trang chiếu"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

@@ -327,7 +327,7 @@ fn office(path: &Path, s: &dyn Session, out: &mut Vec<Facts>) {
     count(t!("字数"), p.words);
     count(t!("字符数"), p.characters);
     count(t!("段落"), p.paragraphs);
-    count(t!("幻灯片"), p.slides);
+    count(t!("数量", "幻灯片"), p.slides);
     count(t!("隐藏的幻灯片"), p.hidden_slides);
     g.maybe(t!("创建工具"), p.application);
     g.maybe(t!("模板"), p.template);

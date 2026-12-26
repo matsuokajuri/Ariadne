@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "عدد الفقرات"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "عدد الشرائح"
 
@@ -3106,6 +3107,10 @@ msgstr "المستندات النصية"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "الجداول"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "الشرائح"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

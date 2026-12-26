@@ -1,12 +1,12 @@
 name: 译文问题 · Translation
-description: 界面中的译文有误或不通顺 · Something in the interface is mistranslated or reads badly
+description: 界面或 README 中的译文有误或不通顺 · Something in the interface or a README is mistranslated or reads badly
 body:
   - type: markdown
     attributes:
       value: |
         简体中文以外的语言均由 AI 翻译，尚未经过母语者校对。也可以[直接修改译文](https://github.com/matsuokajuri/Ariadne/blob/main/CONTRIBUTING.md#翻译)。
 
-        Everything except Simplified Chinese was translated by AI and has not been checked by native speakers, so your help is welcome. You can also [edit the translations directly](https://github.com/matsuokajuri/Ariadne/tree/main/app/ariadne-lang/locales).
+        Everything except Simplified Chinese was translated by AI and has not been checked by native speakers, so your help is welcome. You can also [edit the translations directly](https://github.com/matsuokajuri/Ariadne/tree/main/app/ariadne-lang/locales) or the [READMEs](https://github.com/matsuokajuri/Ariadne/tree/main/translations).
   - type: input
     id: language
     attributes:

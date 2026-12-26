@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "ย่อหน้า"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "สไลด์"
 
@@ -3106,6 +3107,10 @@ msgstr "เอกสารข้อความ"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "ตาราง"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "สไลด์"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

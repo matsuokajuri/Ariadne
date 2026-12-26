@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "段落数"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "スライド数"
 
@@ -3106,6 +3107,10 @@ msgstr "ワープロ文書"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "表"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "スライド"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

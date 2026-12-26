@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "Párrafos"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "Diapositivas"
 
@@ -3106,6 +3107,10 @@ msgstr "Documentos de texto"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "Tablas"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "Diapositivas"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

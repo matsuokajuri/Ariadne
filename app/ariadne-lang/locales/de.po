@@ -123,6 +123,7 @@ msgid "段落"
 msgstr "Absätze"
 
 #: ariadne-read/src/facts.rs
+msgctxt "数量"
 msgid "幻灯片"
 msgstr "Folien"
 
@@ -3106,6 +3107,10 @@ msgstr "Textdokumente"
 #: ariadne/src/editors.rs
 msgid "表格"
 msgstr "Tabellen"
+
+#: ariadne/src/editors.rs
+msgid "幻灯片"
+msgstr "Folien"
 
 #: ariadne/src/editors.rs
 msgid "电子书"

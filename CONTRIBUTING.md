@@ -64,6 +64,8 @@ Ariadne 是[只读的查看器](AGENTS.md)：不接受编辑、转换和导出�
 $env:ARIADNE_UPDATE_LOCALES = 1; cargo test -p ariadne-lang --test locales; $env:ARIADNE_UPDATE_LOCALES = $null
 ```
 
+README 同样有 20 种语言：中文为 `README.md`，英文为 `README.en.md`，其余位于 [`translations`](translations)。修改 `README.md` 后，请同步修改其他语言的版本；结构、按键、命令或链接不一致时，测试将给出提示。截图位于 `.github/assets/ariadne`，中文以外的版本使用其中的 `en` 文件夹，设置界面的截图则每种语言各有一份。
+
 ## 提交前的检查
 
 提交前请运行以下命令，自动检查的内容与此相同：

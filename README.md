@@ -1,6 +1,6 @@
 <div align="center">
 
-**简体中文** · [English](README.en.md)
+**简体中文** · [繁體中文](translations/README.zh-TW.md) · [English](README.en.md) · [日本語](translations/README.ja.md) · [한국어](translations/README.ko.md) · [Deutsch](translations/README.de.md) · [Español](translations/README.es.md) · [Français](translations/README.fr.md) · [Italiano](translations/README.it.md) · [Português (Brasil)](translations/README.pt-BR.md) · [Polski](translations/README.pl.md) · [Русский](translations/README.ru.md) · [Українська](translations/README.uk.md) · [Türkçe](translations/README.tr.md) · [Tiếng Việt](translations/README.vi.md) · [Bahasa Indonesia](translations/README.id.md) · [ไทย](translations/README.th.md) · [हिन्दी](translations/README.hi.md) · [বাংলা](translations/README.bn.md) · [العربية](translations/README.ar.md)
 
 <img src="app/ariadne/icon/ariadne.svg" width="120" alt="">
 
@@ -186,7 +186,7 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 
 默认使用 Windows 的显示语言，不支持该语言时显示英语。如需更改，请在“通用”选项卡中选择“语言”，更改后立即生效。首选字幕语言默认与界面语言一致，也可单独设置。
 
-简体中文以外的译文由 AI 翻译，尚未经过母语者校对。如发现错误，请[反馈](https://github.com/matsuokajuri/Ariadne/issues/new?template=translation.yml)，或[直接修改译文](CONTRIBUTING.md#翻译)。
+简体中文以外的界面文字和说明文档由 AI 翻译，尚未经过母语者校对。如发现错误，请[反馈](https://github.com/matsuokajuri/Ariadne/issues/new?template=translation.yml)，或[直接修改译文](CONTRIBUTING.md#翻译)。
 
 ### 文件关联
 
