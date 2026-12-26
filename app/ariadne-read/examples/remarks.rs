@@ -19,6 +19,7 @@ fn main() {
                 continue;
             }
         };
+        let short = ariadne_read::cut_short(source.bytes());
         let s = match ariadne_read::open(source) {
             Ok(s) => s,
             Err(e) => {
@@ -29,7 +30,7 @@ fn main() {
         let t = Instant::now();
         let all = s.remarks(&CancelToken::new());
         println!("== {f}：{} 条，{:.1?}", all.len(), t.elapsed());
-        for m in ariadne_read::missing(&*s) {
+        for m in ariadne_read::missing(&*s, short) {
             println!("  {m}");
         }
         for r in &*all {

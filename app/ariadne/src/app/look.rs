@@ -60,6 +60,11 @@ impl App {
             l.like(&old);
             l.shade = old.shade;
             l.note = old.note;
+            l.lacks = old.lacks;
+        }
+        if l.torn && l.lacks.is_empty() {
+            l.lacks.push(ariadne_read::torn().to_owned());
+            self.ui().set_lacks(l.lacks.join("\n").into());
         }
         self.drop_detail();
         self.level = None;

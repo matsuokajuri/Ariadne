@@ -95,6 +95,8 @@ enum Got {
         tone: u8,
         print: Result<Print, String>,
         notes: String,
+        /// 文档里有图片解不开。
+        lost: bool,
     },
     Part {
         n: u32,
@@ -214,6 +216,9 @@ impl Studio {
                     w,
                     tone,
                     print,
+                    lost: leaf
+                        .as_ref()
+                        .is_some_and(|s| ariadne_read::lost_pictures(&**s)),
                     notes: leaf
                         .and_then(|s| ariadne_read::notes(&*s).map(str::to_owned))
                         .unwrap_or_default(),
@@ -383,6 +388,8 @@ pub struct Reader {
     /// 没有更细的可画。
     plain: HashSet<u32>,
     broken: HashSet<u32>,
+    /// 画过的页上有图片解不开。
+    pub lost: bool,
     notes: HashMap<u32, String>,
     /// 还没量过大小的从哪一页起；`None` 是都量过了。
     unmeasured: Option<u32>,
@@ -546,6 +553,7 @@ impl Reader {
             parts: HashMap::new(),
             plain: HashSet::new(),
             broken: HashSet::new(),
+            lost: false,
             notes: HashMap::new(),
             unmeasured: (!same && pages > 1).then_some(0),
             slots,
@@ -594,7 +602,9 @@ impl Reader {
                     tone,
                     print,
                     notes,
+                    lost,
                 } => {
+                    self.lost |= lost;
                     self.notes.insert(n, notes);
                     match print {
                         Ok(p) => {

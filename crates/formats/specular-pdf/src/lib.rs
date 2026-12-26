@@ -33,13 +33,13 @@ pub mod textdoc;
 mod words;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use hayro::hayro_interpret::font::FontQuery;
-use hayro::hayro_interpret::{InterpreterSettings, TransformExt};
+use hayro::hayro_interpret::{InterpreterSettings, InterpreterWarning, TransformExt};
 use hayro::hayro_syntax::object::{Dict, Stream};
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf, PdfVersion};
 use hayro::kurbo::Affine;
@@ -141,6 +141,8 @@ pub struct Document {
     places: Arc<OnceLock<links::Places>>,
     /// What pages' annotations and fields leave to the reader to draw.
     overlays: Arc<Overlays>,
+    /// A picture on a page rendered so far couldn't be decoded.
+    lost_pictures: Arc<AtomicBool>,
 }
 
 /// The looks that pages leave out, drawn on first use.
@@ -215,6 +217,7 @@ impl Document {
             work: Arc::default(),
             places: Arc::default(),
             overlays: Arc::default(),
+            lost_pictures: Arc::default(),
         })
     }
 
@@ -303,9 +306,16 @@ impl Document {
             return Err(RenderError::TooLarge(w, h));
         }
         let overlays = Arc::clone(&self.overlays);
+        let lost = Arc::clone(&self.lost_pictures);
         self.drawing(req.page, cancelled, timeout, move |pdf| {
-            render_page(pdf, req, overlays.get(pdf, req.page).as_deref())
+            render_page(pdf, req, overlays.get(pdf, req.page).as_deref(), &lost)
         })
+    }
+
+    /// Whether a picture on one of the pages rendered so far couldn't be decoded, and was left
+    /// out.
+    pub fn lost_pictures(&self) -> bool {
+        self.lost_pictures.load(Ordering::Relaxed)
     }
 
     /// The text page `index` draws, in drawing order.
@@ -550,7 +560,12 @@ fn settings() -> InterpreterSettings {
     settings
 }
 
-fn render_page(pdf: &Pdf, req: RenderRequest, overlay: Option<&Pdf>) -> Option<Vec<u8>> {
+fn render_page(
+    pdf: &Pdf,
+    req: RenderRequest,
+    overlay: Option<&Pdf>,
+    lost: &Arc<AtomicBool>,
+) -> Option<Vec<u8>> {
     let page = pdf.pages().get(req.page)?;
     let (w, h) = (
         u16::try_from(req.width).ok()?,
@@ -566,7 +581,13 @@ fn render_page(pdf: &Pdf, req: RenderRequest, overlay: Option<&Pdf>) -> Option<V
     buf.resize(len, 0);
 
     let cache = RenderCache::new();
-    let settings = settings();
+    let mut settings = settings();
+    let lost = Arc::clone(lost);
+    settings.warning_sink = Arc::new(move |w| {
+        if matches!(w, InterpreterWarning::ImageDecodeFailure) {
+            lost.store(true, Ordering::Relaxed);
+        }
+    });
     let mut ctx = RenderContext::new(w, h);
     hayro::render_into(
         page,

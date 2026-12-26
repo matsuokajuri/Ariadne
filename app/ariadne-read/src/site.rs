@@ -1,0 +1,469 @@
+//! 喂给后台浏览器的网页：网页本身和它旁边的图片、样式都由这边递过去，浏览器不直接读文件。
+//!
+//! 网页的网址是编出来的 https 地址，不是 `file:`，浏览器自己就不许它去碰本机文件和网络共享
+//! （`file://主机/…`、`\\主机\…`）；它要的每一样东西都要先问过这里，这里只给显示用得着的几类，
+//! 脚本想读的数据一概不给。
+
+use std::path::{Component, Path, PathBuf, Prefix};
+use std::sync::Arc;
+
+use base64::Engine;
+use serde_json::{Value, json};
+use specular_core::Source;
+
+/// `.invalid` 是保留的，任何网络上都不会有这个名字。
+const HOME: &str = "https://page.invalid/";
+/// 网页旁边的东西，太大的不要（录像之类，印出来也看不到）。
+const BIG: u64 = 64 << 20;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Html,
+    Xhtml,
+    /// 单文件网页：浏览器只肯从文件里开，图片都在文件里面。
+    Packed,
+}
+
+impl Kind {
+    pub fn of(ext: &str) -> Kind {
+        match ext {
+            "mhtml" | "mht" => Kind::Packed,
+            "xhtml" | "xht" => Kind::Xhtml,
+            _ => Kind::Html,
+        }
+    }
+}
+
+type Headers = Vec<(&'static str, String)>;
+
+pub struct Site {
+    page: Arc<Source>,
+    kind: Kind,
+    /// 网页自己的路径，照网址的写法：`C:/a/b.html`、`/主机/共享/b.html`。
+    own: String,
+}
+
+impl Site {
+    pub fn new(page: &Arc<Source>, kind: Kind) -> Site {
+        let path = page.path();
+        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        Site {
+            page: Arc::clone(page),
+            kind,
+            own: slashed(&path),
+        }
+    }
+
+    pub fn address(&self) -> String {
+        if self.kind == Kind::Packed {
+            return file_address(self.page.path());
+        }
+        format!("{HOME}{}", escaped(&self.own))
+    }
+
+    /// 浏览器要一样东西（`Fetch.requestPaused`），该对它说什么。
+    pub fn answer(&self, asked: &Value) -> (&'static str, Value) {
+        let id = &asked["requestId"];
+        let what = asked["resourceType"].as_str().unwrap_or("");
+        let url = asked["request"]["url"].as_str().unwrap_or("");
+        // 写在网页里面的、网页自己做出来的，没有去读什么。
+        let inside = url.starts_with("data:") || url.starts_with("blob:");
+        let itself = self.kind == Kind::Packed && plain(url) == plain(&self.address());
+        if inside || itself {
+            return ("Fetch.continueRequest", json!({ "requestId": id }));
+        }
+        match self.serve(what, url) {
+            Some((body, headers)) => {
+                let headers: Vec<Value> = headers
+                    .iter()
+                    .map(|(name, value)| json!({ "name": name, "value": value }))
+                    .collect();
+                (
+                    "Fetch.fulfillRequest",
+                    json!({
+                        "requestId": id, "responseCode": 200, "responseHeaders": headers,
+                        "body": base64::engine::general_purpose::STANDARD.encode(body),
+                    }),
+                )
+            }
+            // 要去别处的网页说“取消了”，浏览器就留在原来那一页，不换成出错的页面。
+            None if what == "Document" => (
+                "Fetch.failRequest",
+                json!({ "requestId": id, "errorReason": "Aborted" }),
+            ),
+            None => (
+                "Fetch.failRequest",
+                json!({ "requestId": id, "errorReason": "Failed" }),
+            ),
+        }
+    }
+
+    fn serve(&self, what: &str, url: &str) -> Option<(Vec<u8>, Headers)> {
+        let shown = matches!(
+            what,
+            "Document" | "Stylesheet" | "Image" | "Font" | "Script" | "Media" | "TextTrack"
+        );
+        let asked = url.strip_prefix(HOME).filter(|_| shown)?;
+        let asked = asked.split(['?', '#']).next().unwrap_or("");
+        let asked = plain(asked)?;
+        let mut headers = vec![("X-Content-Type-Options", "nosniff".to_owned())];
+        let (body, kind) = if asked == self.own {
+            let body = self.page.bytes().to_vec();
+            let kind = match self.kind {
+                Kind::Xhtml => "application/xhtml+xml",
+                _ => "text/html",
+            };
+            (body, kind)
+        } else {
+            let path = self.beside(&asked)?;
+            let kind = media(&path);
+            if what == "Document" {
+                // 分框里的网页各算各的，别的网页里的脚本看不到它的内容。
+                if !matches!(kind, "text/html" | "application/xhtml+xml") {
+                    return None;
+                }
+                headers.push(("Content-Security-Policy", "sandbox allow-scripts".into()));
+            }
+            // 分框里的网页也要能用旁边的字体。
+            if what == "Font" {
+                headers.push(("Access-Control-Allow-Origin", "*".into()));
+            }
+            let size = std::fs::metadata(&path).ok().filter(|m| m.is_file())?.len();
+            let body = (size <= BIG).then(|| std::fs::read(&path).ok()).flatten()?;
+            (body, kind)
+        };
+        let kind = match kind {
+            "text/html" | "application/xhtml+xml" => {
+                let body = local(&body);
+                let kind = if unnamed_utf8(&body) {
+                    format!("{kind}; charset=utf-8")
+                } else {
+                    kind.to_owned()
+                };
+                headers.push(("Content-Type", kind));
+                return Some((body, headers));
+            }
+            "text/css" => {
+                headers.push(("Content-Type", kind.to_owned()));
+                return Some((local(&body), headers));
+            }
+            _ => kind,
+        };
+        headers.push(("Content-Type", kind.to_owned()));
+        Some((body, headers))
+    }
+
+    /// 网页里写的路径指的是哪个文件：只认和网页同一个盘、同一个共享文件夹里的。
+    fn beside(&self, asked: &str) -> Option<PathBuf> {
+        let root = root(&self.own)?;
+        let mut rest = match asked.get(..root.len()) {
+            Some(r) if r.eq_ignore_ascii_case(root) => &asked[root.len()..],
+            // 从 `/` 写起的，算从盘的根目录数起。
+            _ if !asked.contains(':') && !root.starts_with('/') => asked,
+            _ => return None,
+        };
+        rest = rest.trim_start_matches('/');
+        let fine = |part: &str| {
+            !matches!(part, "" | "." | "..")
+                && !part.contains(['\\', ':', '\0', '*', '?', '"', '<', '>', '|'])
+                && !device(part)
+        };
+        if !rest.split('/').all(fine) {
+            return None;
+        }
+        let root = if root.starts_with('/') {
+            format!("/{root}")
+        } else {
+            root.to_owned()
+        };
+        Some(PathBuf::from(
+            format!("{root}{rest}").replace('/', std::path::MAIN_SEPARATOR_STR),
+        ))
+    }
+}
+
+/// 盘或者共享文件夹那一截：`C:/`、`/主机/共享/`。
+fn root(own: &str) -> Option<&str> {
+    let end = match own.strip_prefix('/') {
+        Some(rest) => {
+            let host = rest.find('/')?;
+            1 + host + 1 + rest[host + 1..].find('/')?
+        }
+        None => own.find('/').filter(|&i| own[..i].ends_with(':'))?,
+    };
+    Some(&own[..=end])
+}
+
+/// `CON`、`NUL`、`COM1` 这些名字不是文件，是设备。
+fn device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end();
+    let stem = stem.to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|n| n.chars().count() == 1)
+}
+
+/// 路径照网址的写法：`C:/a/b.html`、`/主机/共享/b.html`。
+fn slashed(path: &Path) -> String {
+    let Some(Component::Prefix(p)) = path.components().next() else {
+        return path.to_string_lossy().replace('\\', "/");
+    };
+    let head = match p.kind() {
+        Prefix::Disk(d) | Prefix::VerbatimDisk(d) => format!("{}:", char::from(d)),
+        Prefix::UNC(host, share) | Prefix::VerbatimUNC(host, share) => {
+            format!("/{}/{}", host.to_string_lossy(), share.to_string_lossy())
+        }
+        _ => p.as_os_str().to_string_lossy().into_owned(),
+    };
+    let rest: PathBuf = path.components().skip(1).collect();
+    let rest = rest.to_string_lossy().replace('\\', "/");
+    format!("{head}/{}", rest.trim_start_matches('/'))
+}
+
+/// 单文件网页要从文件里开，这是它的网址。
+fn file_address(path: &Path) -> String {
+    let p = slashed(path);
+    // 网络共享里的是 `file://主机/共享/…`。
+    let head = if p.starts_with('/') {
+        "file:/"
+    } else {
+        "file:///"
+    };
+    format!("{head}{}", escaped(&p))
+}
+
+fn escaped(path: &str) -> String {
+    let mut s = String::with_capacity(path.len() * 2);
+    for b in path.bytes() {
+        match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => {
+                s.push(char::from(b));
+            }
+            _ => s.push_str(&format!("%{b:02X}")),
+        }
+    }
+    s
+}
+
+/// `%20` 这样的换回原来的字；换出来不是文字的返回 `None`。
+fn plain(url: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(url.len());
+    let digit = |b: Option<&u8>| char::from(*b?).to_digit(16);
+    let mut b = url.as_bytes();
+    while let Some((&c, rest)) = b.split_first() {
+        b = rest;
+        match (c, digit(rest.first()), digit(rest.get(1))) {
+            (b'%', Some(h), Some(l)) => {
+                out.push((h * 16 + l) as u8);
+                b = &rest[2..];
+            }
+            _ => out.push(c),
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn media(path: &Path) -> &'static str {
+    let ext = path.extension().unwrap_or_default().to_string_lossy();
+    match ext.to_ascii_lowercase().as_str() {
+        "html" | "htm" | "shtml" => "text/html",
+        "xhtml" | "xht" => "application/xhtml+xml",
+        "css" => "text/css",
+        "js" | "mjs" => "text/javascript",
+        "vtt" => "text/vtt",
+        "svg" => "image/svg+xml",
+        "png" | "apng" => "image/png",
+        "jpg" | "jpeg" | "jpe" | "jfif" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" => "video/ogg",
+        // 图片认内容不认名字，这样写也看得到；样式和脚本不行，免得别的文件被当成它们来读。
+        _ => "application/octet-stream",
+    }
+}
+
+/// 内容是 UTF-8、自己却没说是什么编码的网页。浏览器只替本机文件猜 UTF-8，这里要替它说。
+fn unnamed_utf8(body: &[u8]) -> bool {
+    let head = body[..body.len().min(4096)].to_ascii_lowercase();
+    let says = |w: &[u8]| head.windows(w.len()).any(|h| h == w);
+    let marked = body.starts_with(&[0xEF, 0xBB, 0xBF])
+        || body.starts_with(&[0xFF, 0xFE])
+        || body.starts_with(&[0xFE, 0xFF]);
+    !marked
+        && !says(b"charset")
+        && !says(b"encoding=")
+        && !body.is_ascii()
+        && std::str::from_utf8(body).is_ok()
+}
+
+/// 有的程序把图片和样式的地址写成 `file:///C:/…`，换成从根目录写起的，还找得到。
+/// 正文里的、点了才去的链接都不动。
+fn local(body: &[u8]) -> Vec<u8> {
+    const FILE: &[u8] = b"file:///";
+    let mut out = Vec::with_capacity(body.len());
+    let mut from = 0;
+    let mut at = 0;
+    while let Some(i) = memchr::memchr2(b'f', b'F', &body[at..]).map(|i| at + i) {
+        at = i + 1;
+        let found = body
+            .get(i..i + FILE.len() + 2)
+            .is_some_and(|w| w[..FILE.len()].eq_ignore_ascii_case(FILE) && w[9] == b':');
+        if found && loads(&body[i.saturating_sub(512)..i]) {
+            out.extend_from_slice(&body[from..i]);
+            out.push(b'/');
+            from = i + FILE.len();
+            at = from;
+        }
+    }
+    out.extend_from_slice(&body[from..]);
+    out
+}
+
+/// `before` 后面接着的地址是要装进来的，不是给人点的。
+fn loads(before: &[u8]) -> bool {
+    let trim = |b: &[u8]| b.trim_ascii_end().len();
+    let mut b = &before[..trim(before)];
+    b = b.strip_suffix(b"\"").or(b.strip_suffix(b"'")).unwrap_or(b);
+    b = &b[..trim(b)];
+    let ends = |b: &[u8], w: &str| {
+        b.len() >= w.len() && b[b.len() - w.len()..].eq_ignore_ascii_case(w.as_bytes())
+    };
+    if ends(b, "url(") || ends(b, "@import") {
+        return true;
+    }
+    let Some(b) = b.strip_suffix(b"=") else {
+        return false;
+    };
+    let b = &b[..trim(b)];
+    if ["src", "background", "poster"].iter().any(|w| ends(b, w)) {
+        return true;
+    }
+    let tag = b.iter().rposition(|&c| c == b'<').map(|i| &b[i..]);
+    ends(b, "href") && tag.is_some_and(|t| t.len() > 5 && t[..5].eq_ignore_ascii_case(b"<link"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn site(path: &str) -> Site {
+        let page = Source::from_vec(PathBuf::from(path), b"<p>x</p>".to_vec());
+        Site::new(&Arc::new(page), Kind::Html)
+    }
+
+    #[test]
+    fn addresses_of_files() {
+        let at = |p: &str| file_address(Path::new(p));
+        assert_eq!(at(r"C:\a b\中.html"), "file:///C:/a%20b/%E4%B8%AD.html");
+        assert_eq!(at(r"\\nas\x\1#2.htm"), "file://nas/x/1%232.htm");
+        assert_eq!(at(r"\\?\C:\a\1.htm"), "file:///C:/a/1.htm");
+        assert_eq!(
+            site(r"C:\a b\中.html").address(),
+            "https://page.invalid/C:/a%20b/%E4%B8%AD.html"
+        );
+        assert_eq!(
+            site(r"\\nas\x\1.htm").address(),
+            "https://page.invalid//nas/x/1.htm"
+        );
+    }
+
+    #[test]
+    fn only_files_beside_the_page() {
+        let s = site(r"C:\a\b.html");
+        let path = |p: &str| s.beside(p).map(|p| p.to_string_lossy().into_owned());
+        assert_eq!(path("C:/a/x.png").as_deref(), Some(r"C:\a\x.png"));
+        assert_eq!(path("c:/x/y.css").as_deref(), Some(r"C:\x\y.css"));
+        assert_eq!(path("img/x.png").as_deref(), Some(r"C:\img\x.png"));
+        assert_eq!(path("/nas/x/1.png").as_deref(), Some(r"C:\nas\x\1.png"));
+        for bad in [
+            "D:/x.png",
+            "C:/a/../../x.png",
+            r"C:/a/..\x.png",
+            "C:/a/x.png:other",
+            "C:/a/CON",
+            "C:/a/com1.png",
+            "",
+        ] {
+            assert_eq!(path(bad), None, "{bad}");
+        }
+        let s = site(r"\\nas\share\a\b.html");
+        let path = |p: &str| s.beside(p).map(|p| p.to_string_lossy().into_owned());
+        let own = path("/nas/share/a/x.png");
+        assert_eq!(own.as_deref(), Some(r"\\nas\share\a\x.png"));
+        for bad in ["/evil/share/x.png", "/nas/pipe/x", "x.png", "C:/x.png"] {
+            assert_eq!(path(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn scripts_get_no_data() {
+        let dir = std::env::temp_dir().join(format!("ariadne-site-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.css"), "p{}").unwrap();
+        std::fs::write(dir.join("a.txt"), "secret").unwrap();
+        std::fs::write(dir.join("f.html"), "<p>f").unwrap();
+        let s = site(&dir.join("b.html").to_string_lossy());
+        let url = |n: &str| s.address().replace("b.html", n);
+        let kind = |what: &str, n: &str| {
+            s.serve(what, &url(n)).map(|(_, h)| {
+                h.iter()
+                    .map(|(k, v)| format!("{k}: {v}"))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+        };
+        assert!(kind("Stylesheet", "a.css").unwrap().contains("text/css"));
+        assert!(kind("Document", "f.html").unwrap().contains("sandbox"));
+        assert!(!kind("Document", "b.html").unwrap().contains("sandbox"));
+        // 当成样式、脚本来要，得到的类型浏览器也不认。
+        assert!(kind("Script", "a.txt").unwrap().contains("octet-stream"));
+        for what in ["XHR", "Fetch", "Other", "EventSource", "Ping", "Manifest"] {
+            assert_eq!(kind(what, "a.css"), None, "{what}");
+        }
+        assert_eq!(kind("Document", "a.txt"), None);
+        assert_eq!(s.serve("Image", "https://example.com/a.png"), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn pages_that_do_not_say_their_encoding() {
+        assert!(unnamed_utf8("<p>中文</p>".as_bytes()));
+        assert!(!unnamed_utf8(b"<p>abc</p>"));
+        assert!(!unnamed_utf8("<meta charset=utf-8><p>中文".as_bytes()));
+        assert!(!unnamed_utf8(&[b'<', b'p', b'>', 0xD6, 0xD0, 0xCE, 0xC4]));
+    }
+
+    #[test]
+    fn full_paths_of_pictures() {
+        let to = |s: &str| String::from_utf8(local(s.as_bytes())).unwrap();
+        assert_eq!(
+            to("<img src=\"file:///C:/a.png\">"),
+            "<img src=\"/C:/a.png\">"
+        );
+        assert_eq!(to("a{b:url(FILE:///D:/a.png)}"), "a{b:url(/D:/a.png)}");
+        assert_eq!(
+            to("<link rel=x href='file:///C:/a.css'>"),
+            "<link rel=x href='/C:/a.css'>"
+        );
+        for same in [
+            "<a href=\"file:///C:/a.html\">file:///C:/a.html</a>",
+            "<img src=\"file://nas/a.png\">",
+            "fi",
+        ] {
+            assert_eq!(to(same), same);
+        }
+    }
+}

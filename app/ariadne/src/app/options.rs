@@ -1441,6 +1441,11 @@ impl App {
         if minimized != self.minimized {
             self.minimized = minimized;
             self.hidden(minimized);
+        // 曲目和胶片条记的是第几个，得跟着换。
+        if self.ui().get_song_list() {
+            self.show_list(true);
+        }
+        self.show_films();
         }
         if minimized || self.full || self.show.is_some() {
             return;

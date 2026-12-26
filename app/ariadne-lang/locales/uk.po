@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "Дані цієї сторінки пошкоджено, частина вмісту відсутня"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Ця версія DWG не підтримується"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "Динамічні форми (XFA) можна переглядати лише в Adobe Acrobat. Показано лише сторінку-заповнювач"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "{n|Пропущено # пошкоджений фрагмент даних|Пропущено # пошкоджені фрагменти даних|Пропущено # пошкоджених фрагментів даних}"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Файл неповний, відсутні дані в кінці"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "Деякі зображення не відображаються"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "Дані зображення пошкоджені або неповні, частина зображення відсутня"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "Відсутні текстури: {files}"
 
@@ -1692,6 +1712,10 @@ msgstr "Змінення формату"
 msgid "［图］"
 msgstr "[Зображення]"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|Не відображається # зображення|Не відображаються # зображення|Не відображається # зображень}"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "Відсутній елемент {name} із вмістом аркушів. Розташуйте папку з тим самим іменем поруч із цим файлом"
@@ -1909,6 +1933,18 @@ msgstr "Рисунок SmartArt (немає даних)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|# рядок|# рядки|# рядків} × {columns|# стовпець|# стовпці|# стовпців}"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "Аркуш «{name}» пошкоджено, його вміст може бути неповним або неправильним"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "Не вдалося прочитати цей аркуш"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "Текстові дані пошкоджено, деякі клітинки неможливо відобразити"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "Деякі графічні об'єкти не відображаються"
@@ -1916,14 +1952,6 @@ msgstr "Деякі графічні об'єкти не відображають�
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n|Не відображається # графічний об'єкт|Не відображаються # графічні об'єкти|Не відображається # графічних об'єктів}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "Деякі зображення не відображаються"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n|Не відображається # зображення|Не відображаються # зображення|Не відображається # зображень}"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "Анімоване зображення, показано лише пе�
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "Показано лише перший кадр"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "Файл неповний, відсутні дані в кінці"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n|Не відображається # прихований об'єкт|
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "Пошкоджені дані пропущено"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "{n|Пропущено # пошкоджений фрагмент даних|Пропущено # пошкоджені фрагменти даних|Пропущено # пошкоджених фрагментів даних}"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

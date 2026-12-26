@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "এই পৃষ্ঠার ডেটা ক্ষতিগ্রস্ত। কিছু বিষয়বস্তু অনুপস্থিত"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "DWG-এর এই সংস্করণ সমর্থিত নয়"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "ডায়নামিক ফর্ম (XFA) শুধু Adobe Acrobat-এ দেখা যায়। এখানে শুধু প্লেসহোল্ডার পৃষ্ঠাটি দেখানো হয়েছে"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "ক্ষতিগ্রস্ত ডেটার {n}টি অংশ এড়িয়ে যাওয়া হয়েছে"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "ফাইলটি অসম্পূর্ণ। শেষের ডেটা অনুপস্থিত"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "কিছু ছবি দেখানো হয়নি"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "ছবির ডেটা ক্ষতিগ্রস্ত বা অসম্পূর্ণ। ছবির কিছু অংশ অনুপস্থিত"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "অনুপস্থিত টেক্সচার: {files}"
 
@@ -1692,6 +1712,10 @@ msgstr "ফরম্যাটিং পরিবর্তিত"
 msgid "［图］"
 msgstr "[ছবি]"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n}টি ছবি দেখানো হয়নি"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "সারণির বিষয়বস্তু ধারণকারী {name} অনুপস্থিত। একই নামের ফোল্ডারটি এই ফাইলের সঙ্গে একই স্থানে রাখুন"
@@ -1909,6 +1933,18 @@ msgstr "SmartArt গ্রাফিক (ডেটা অনুপস্থিত
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows}টি সারি × {columns}টি কলাম"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "“{name}” শিটটি ক্ষতিগ্রস্ত। এর বিষয়বস্তু অনুপস্থিত বা ভুল হতে পারে"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "এই শিটটি পড়া যায়নি"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "লেখার ডেটা ক্ষতিগ্রস্ত। কিছু সেল দেখানো যাচ্ছে না"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "কিছু গ্রাফিক দেখানো হয়নি"
@@ -1916,14 +1952,6 @@ msgstr "কিছু গ্রাফিক দেখানো হয়নি"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n}টি গ্রাফিক দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "কিছু ছবি দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n}টি ছবি দেখানো হয়নি"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "অ্যানিমেটেড ছবি, শুধু প্রথ�
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "শুধু প্রথম ফ্রেম দেখানো হয়েছে"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "ফাইলটি অসম্পূর্ণ। শেষের ডেটা অনুপস্থিত"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n}টি লুকানো অবজেক্ট দেখানো �
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "ক্ষতিগ্রস্ত ডেটা এড়িয়ে যাওয়া হয়েছে"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "ক্ষতিগ্রস্ত ডেটার {n}টি অংশ এড়িয়ে যাওয়া হয়েছে"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

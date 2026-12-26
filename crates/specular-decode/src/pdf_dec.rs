@@ -149,6 +149,7 @@ pub(crate) fn open_pdf(source: Arc<Source>, format: Format) -> Result<Arc<dyn Se
         contents: std::sync::OnceLock::new(),
         remarks: std::sync::OnceLock::new(),
         binding: std::sync::OnceLock::new(),
+        unshown: std::sync::OnceLock::new(),
     });
     Ok(Arc::new(PdfSession::new(doc, 0)?))
 }
@@ -162,6 +163,8 @@ struct Shared {
     contents: std::sync::OnceLock<Arc<[ContentsEntry]>>,
     remarks: std::sync::OnceLock<Arc<[Remark]>>,
     binding: std::sync::OnceLock<Arc<Binding>>,
+    /// Attachments and forms, looked for once.
+    unshown: std::sync::OnceLock<Vec<Unshown>>,
 }
 
 impl Shared {
@@ -470,11 +473,15 @@ impl Session for PdfSession {
     }
     fn unshown(&self) -> Vec<Unshown> {
         let doc = &self.shared.doc;
-        let files = doc.attachments().into_iter();
-        let form = doc.is_live_form().then_some(Unshown::LiveForm);
-        form.into_iter()
-            .chain(files.map(|f| Unshown::Attachment(f.into())))
-            .collect()
+        let told = self.shared.unshown.get_or_init(|| {
+            let files = doc.attachments().into_iter();
+            let form = doc.is_live_form().then_some(Unshown::LiveForm);
+            form.into_iter()
+                .chain(files.map(|f| Unshown::Attachment(f.into())))
+                .collect()
+        });
+        let pictures = doc.lost_pictures().then_some(Unshown::Pictures);
+        told.iter().cloned().chain(pictures).collect()
     }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         self.shared.doc.xmp()

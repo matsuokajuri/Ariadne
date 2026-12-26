@@ -912,17 +912,25 @@ impl Desk<'_> {
         out
     }
 
-    fn tab(&self, path: &str, name: &str) -> Option<(Tab, Option<String>)> {
-        let text = self.pkg.text(path)?;
+    /// 坏了的表也留着，能读出几行就给几行。
+    fn tab(&self, path: &str, name: &str) -> (Tab, Option<String>) {
+        let (text, mut torn) = match self.pkg.text(path) {
+            Some(t) => (t, false),
+            None => (self.pkg.scraps(path).unwrap_or_default(), true),
+        };
         // 格子单独流着读，其余的不大，建成树好用。
         let cut = cells_of(&text);
         let shell = format!("{}{}", &text[..cut.start], &text[cut.end..]);
-        let x = super::xml::parse(&shell)?;
+        let x = super::xml::parse(&shell).unwrap_or_else(|| {
+            torn = true;
+            closed(&text[..cut.start]).unwrap_or_default()
+        });
         let rels = self.pkg.rels(path);
         let mut t = Tab {
             name: name.to_owned(),
             lines: true,
             zeros: true,
+            torn,
             indent: self.indent,
             ..Tab::default()
         };
@@ -1018,7 +1026,7 @@ impl Desk<'_> {
             .and_then(|d| d.at("r:id"))
             .and_then(|i| rels.target(i))
             .map(str::to_owned);
-        Some((t, drawing))
+        (t, drawing)
     }
 
     fn table(&self, path: &str) -> Option<Table> {
@@ -1342,7 +1350,19 @@ fn cells_of(text: &str) -> Range<usize> {
         .rfind("sheetData>")
         .filter(|e| *e > open)
         .and_then(|e| text[..e].rfind("</"));
-    open + 1..end.unwrap_or(open + 1)
+    // 没有结尾的是坏了的，后面都是格子。
+    open + 1..end.unwrap_or(text.len())
+}
+
+/// 断在格子前面的那一截，把没关的标签关上。
+fn closed(head: &str) -> Option<El> {
+    let from = head.rfind('<')?;
+    let root = head
+        .split('<')
+        .skip(1)
+        .find(|t| !t.starts_with(['?', '!']))?;
+    let end = root.find(|c: char| c.is_whitespace() || c == '>')?;
+    super::xml::parse(&format!("{}</{}>", &head[..from], &root[..end]))
 }
 
 /// 浮在格子上的东西：在哪、是什么。
@@ -1478,10 +1498,11 @@ pub fn read(pkg: Package) -> Option<Book> {
         palette,
     };
     let sheets = styles(&root, &colors);
-    let text = rels
-        .of("sharedStrings")
-        .and_then(|p| pkg.text(p))
-        .unwrap_or_default();
+    let shared = rels.of("sharedStrings");
+    let text = shared.and_then(|p| pkg.text(p));
+    // 坏了的不凑合着用：文字是按次序认的，错一个后面的全错。
+    let no_words = text.is_none() && shared.is_some_and(|p| pkg.scraps(p).is_some());
+    let text = text.unwrap_or_default();
     let strings = shared_strings(&text, &colors, &sheets.normal);
     drop(text);
     let desk = Desk {
@@ -1509,6 +1530,7 @@ pub fn read(pkg: Package) -> Option<Book> {
         .collect();
     let mut tabs = Vec::new();
     let mut hidden = Vec::new();
+    let mut torn = Vec::new();
     for s in book.kid("sheets")?.all("sheet") {
         let Some(path) = s.at("r:id").and_then(|i| rels.target(i)) else {
             continue;
@@ -1529,9 +1551,23 @@ pub fn read(pkg: Package) -> Option<Book> {
                 drawing,
             ))
         } else {
-            desk.tab(path, name)
+            Some(desk.tab(path, name))
         };
         let Some(mut made) = made else { continue };
+        if made.0.torn {
+            torn.push(tf!("工作表“{name}”已损坏，内容可能缺失或有误", name));
+            if made.0.rows.is_empty() {
+                let text = Phrase::plain(t!("无法读取此工作表"));
+                made.0.rows.push(Row {
+                    cells: vec![Cell {
+                        col: 0,
+                        style: 0,
+                        value: Value::Text(Arc::new(text)),
+                    }],
+                    ..Row::default()
+                });
+            }
+        }
         if !others.is_empty() {
             for w in &mut made.0.formulas {
                 if let Some(t) = called(&w.text, &others) {
@@ -1634,8 +1670,16 @@ pub fn read(pkg: Package) -> Option<Book> {
         }
         placed.push(v);
     }
+    if no_words {
+        torn.push(t!("文字内容已损坏，部分单元格无法显示").to_owned());
+    }
+    let bad = kit.pkg.as_ref().map_or(0, Package::damaged);
+    if bad > 0 {
+        torn.push(tf!("已跳过 {n} 处损坏的数据", n = bad));
+    }
     drop(kit);
     let mut out = Rc::into_inner(out)?;
+    out.torn = torn;
     for (t, v) in out.tabs.iter_mut().zip(placed) {
         t.things = v;
     }
@@ -1759,6 +1803,78 @@ mod tests {
             &Face::default(),
         );
         rows(s, &strings, &colors, &Face::default()).rows
+    }
+
+    /// 两张表的簿子，都不压缩；`harm` 把写好的文件弄坏。
+    fn book(harm: impl Fn(&mut Vec<u8>)) -> Book {
+        use std::io::{Cursor, Write};
+        let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        let to = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let rels = "http://schemas.openxmlformats.org/package/2006/relationships";
+        let sheet = |word: &str| {
+            let rows: String = (1..=9)
+                .map(|n| format!(r#"<row r="{n}"><c r="A{n}" t="inlineStr"><is><t>{word}{n}</t></is></c><c r="B{n}" t="s"><v>0</v></c></row>"#))
+                .collect();
+            format!(r#"<worksheet xmlns="{main}"><sheetData>{rows}</sheetData></worksheet>"#)
+        };
+        let files = [
+            (
+                "_rels/.rels",
+                format!(
+                    r#"<Relationships xmlns="{rels}"><Relationship Id="r1" Type="{to}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
+                ),
+            ),
+            (
+                "xl/workbook.xml",
+                format!(
+                    r#"<workbook xmlns="{main}" xmlns:r="{to}"><sheets><sheet name="甲" sheetId="1" r:id="r1"/><sheet name="乙" sheetId="2" r:id="r2"/></sheets></workbook>"#
+                ),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                format!(
+                    r#"<Relationships xmlns="{rels}"><Relationship Id="r1" Type="{to}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="{to}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="r3" Type="{to}/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#
+                ),
+            ),
+            ("xl/worksheets/sheet1.xml", sheet("one")),
+            ("xl/worksheets/sheet2.xml", sheet("two")),
+            (
+                "xl/sharedStrings.xml",
+                format!(r#"<sst xmlns="{main}"><si><t>shared words</t></si></sst>"#),
+            ),
+        ];
+        let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let plain = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (name, text) in files {
+            out.start_file(name, plain).unwrap();
+            out.write_all(text.as_bytes()).unwrap();
+        }
+        let mut file = out.finish().unwrap().into_inner();
+        harm(&mut file);
+        read(Package::open(file).unwrap()).unwrap()
+    }
+
+    fn spoil(file: &mut [u8], word: &str) {
+        let at = file.windows(word.len()).position(|w| w == word.as_bytes());
+        file[at.unwrap()] ^= 1;
+    }
+
+    #[test]
+    fn damaged_parts_are_told_and_the_rest_kept() {
+        let whole = book(|_| ());
+        assert_eq!(whole.tabs.len(), 2);
+        assert!(whole.torn.is_empty(), "{:?}", whole.torn);
+        // 第二张表里坏了一处：两张都在，说明是哪一张。
+        let one = book(|f| spoil(f, "two5"));
+        assert_eq!(one.tabs.len(), 2);
+        assert!(one.torn[0].contains("乙"), "{:?}", one.torn);
+        assert!(!one.torn[0].contains("甲"));
+        assert!(!one.tabs[1].rows.is_empty());
+        // 共用的文字坏了：表都在，也说明。
+        let words = book(|f| spoil(f, "shared words"));
+        assert_eq!(words.tabs.len(), 2);
+        assert!(!words.torn.is_empty());
     }
 
     #[test]

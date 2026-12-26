@@ -81,7 +81,14 @@ struct Reader<'a> {
     text: &'a str,
     i: usize,
     deep: u32,
+    /// 一长串加减乘除接了多少个。
+    links: u32,
 }
+
+/// 括号最多套几层；Excel 自己的上限是 64。
+const DEEPEST: u32 = 80;
+/// 一条公式里最多接多少个运算符。Excel 的公式最长 8192 个字，接不到这么多。
+const LONGEST: u32 = 4096;
 
 fn parse(text: &str) -> Option<Expr> {
     let text = text.trim().trim_start_matches('=');
@@ -90,6 +97,7 @@ fn parse(text: &str) -> Option<Expr> {
         text,
         i: 0,
         deep: 0,
+        links: 0,
     };
     let e = r.compare()?;
     r.gap();
@@ -124,17 +132,26 @@ impl Reader<'_> {
         hit
     }
 
-    fn compare(&mut self) -> Option<Expr> {
+    /// 又深了一层。栈就那么大，套得太深的不算。
+    fn enter(&mut self) -> Option<()> {
         self.deep += 1;
-        if self.deep > 80 {
-            return None;
-        }
+        (self.deep <= DEEPEST).then_some(())
+    }
+
+    fn two(&mut self, op: &'static str, a: Expr, b: Expr) -> Option<Expr> {
+        self.links += 1;
+        (self.links <= LONGEST).then(|| Expr::Two(op, Box::new(a), Box::new(b)))
+    }
+
+    fn compare(&mut self) -> Option<Expr> {
+        self.enter()?;
         let mut a = self.join()?;
         while let Some(op) = ["<=", ">=", "<>", "=", "<", ">"]
             .into_iter()
             .find(|o| self.eat(o))
         {
-            a = Expr::Two(op, Box::new(a), Box::new(self.join()?));
+            let b = self.join()?;
+            a = self.two(op, a, b)?;
         }
         self.deep -= 1;
         Some(a)
@@ -143,7 +160,8 @@ impl Reader<'_> {
     fn join(&mut self) -> Option<Expr> {
         let mut a = self.sum()?;
         while self.eat("&") {
-            a = Expr::Two("&", Box::new(a), Box::new(self.sum()?));
+            let b = self.sum()?;
+            a = self.two("&", a, b)?;
         }
         Some(a)
     }
@@ -151,7 +169,8 @@ impl Reader<'_> {
     fn sum(&mut self) -> Option<Expr> {
         let mut a = self.product()?;
         while let Some(op) = ["+", "-"].into_iter().find(|o| self.eat(o)) {
-            a = Expr::Two(op, Box::new(a), Box::new(self.product()?));
+            let b = self.product()?;
+            a = self.two(op, a, b)?;
         }
         Some(a)
     }
@@ -159,7 +178,8 @@ impl Reader<'_> {
     fn product(&mut self) -> Option<Expr> {
         let mut a = self.power()?;
         while let Some(op) = ["*", "/"].into_iter().find(|o| self.eat(o)) {
-            a = Expr::Two(op, Box::new(a), Box::new(self.power()?));
+            let b = self.power()?;
+            a = self.two(op, a, b)?;
         }
         Some(a)
     }
@@ -167,7 +187,8 @@ impl Reader<'_> {
     fn power(&mut self) -> Option<Expr> {
         let mut a = self.sign()?;
         while self.eat("^") {
-            a = Expr::Two("^", Box::new(a), Box::new(self.sign()?));
+            let b = self.sign()?;
+            a = self.two("^", a, b)?;
         }
         Some(a)
     }
@@ -182,7 +203,12 @@ impl Reader<'_> {
             }
         }
         let mut a = self.atom()?;
+        let mut signs = 0;
         while self.eat("%") {
+            signs += 1;
+            if signs > DEEPEST {
+                return None;
+            }
             a = Expr::Percent(Box::new(a));
         }
         Some(if minus { Expr::Minus(Box::new(a)) } else { a })
@@ -211,6 +237,7 @@ impl Reader<'_> {
             }
             b'{' => {
                 self.i += 1;
+                self.enter()?;
                 let mut rows = vec![Vec::new()];
                 loop {
                     let e = self.sign()?;
@@ -218,6 +245,7 @@ impl Reader<'_> {
                     if self.eat(";") {
                         rows.push(Vec::new());
                     } else if self.eat("}") {
+                        self.deep -= 1;
                         return Some(Expr::List(rows));
                     } else if !self.eat(",") {
                         return None;
@@ -527,6 +555,8 @@ struct Scene<'a> {
     left: &'a Counter<u32>,
     /// 引用得太深，要先单独算出来的那一格。
     first: &'a Counter<Option<Place>>,
+    /// 正算到第几层：函数套函数、名称套名称、格子引用格子，都算在一起。
+    nest: &'a Counter<u32>,
     /// 这里要整块格子参加运算；平常只取同一行（列）的那一格。
     array: bool,
 }
@@ -552,14 +582,18 @@ fn place(tab: &Tab, r: u32, c: u32) -> Place {
     (std::ptr::from_ref(tab).addr(), r, c)
 }
 
+/// 算的时候最多套多少层。
+const NEST: u32 = 200;
+
 /// 在 `tab` 的 `(r, c)` 格算这条公式。
 pub fn evaluate(f: &Formula, book: &Book, tab: &Tab, r: u32, c: u32) -> Answer {
     // 格子引用格子，一环扣一环可能有几千环；太深的先单独算好记下来，再回头算这一格。
     let mut waiting: Vec<Place> = Vec::new();
     let left = Counter::new(400_000);
+    let nest = Counter::new(0);
     loop {
         let first = Counter::new(None);
-        let v = evaluate_within(f, book, tab, (r, c), 0, &left, &first);
+        let v = evaluate_within(f, book, tab, (r, c), 0, &left, &first, &nest);
         let Some(p) = first.take() else { return v };
         waiting.push(p);
         while let Some(&p) = waiting.last() {
@@ -570,7 +604,9 @@ pub fn evaluate(f: &Formula, book: &Book, tab: &Tab, r: u32, c: u32) -> Answer {
                 .and_then(|t| Some((t, t.cell(p.1, p.2)?)));
             let v = match found {
                 Some((t, cell)) => match &cell.value {
-                    Stored::Formula(f) => evaluate_within(f, book, t, (p.1, p.2), 0, &left, &first),
+                    Stored::Formula(f) => {
+                        evaluate_within(f, book, t, (p.1, p.2), 0, &left, &first, &nest)
+                    }
                     v => stored(v),
                 },
                 None => Some(Value::Blank),
@@ -585,6 +621,7 @@ pub fn evaluate(f: &Formula, book: &Book, tab: &Tab, r: u32, c: u32) -> Answer {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn evaluate_within(
     f: &Formula,
     book: &Book,
@@ -593,6 +630,7 @@ fn evaluate_within(
     deep: u32,
     left: &Counter<u32>,
     first: &Counter<Option<Place>>,
+    nest: &Counter<u32>,
 ) -> Answer {
     let shift = (
         i64::from(at.0) - i64::from(f.home.0),
@@ -606,6 +644,7 @@ fn evaluate_within(
         deep,
         left,
         first,
+        nest,
         array: f.array,
     };
     let v = s.eval(f.expr.as_ref()?)?;
@@ -614,6 +653,7 @@ fn evaluate_within(
 
 /// 迷你图的数据：一行或一列格子里的数。
 pub fn series(text: &str, book: &Book, tab: &Tab) -> Vec<Option<f64>> {
+    let nest = Counter::new(0);
     let left = Counter::new(200_000);
     let first = Counter::new(None);
     let s = Scene {
@@ -624,6 +664,7 @@ pub fn series(text: &str, book: &Book, tab: &Tab) -> Vec<Option<f64>> {
         deep: 0,
         left: &left,
         first: &first,
+        nest: &nest,
         array: true,
     };
     let mut out = Vec::new();
@@ -643,6 +684,7 @@ pub fn series(text: &str, book: &Book, tab: &Tab) -> Vec<Option<f64>> {
 
 /// 图表引用的一块格子，见 [`super::draw::Lookup`]。
 pub fn cells(text: &str, book: &Book) -> super::draw::Found {
+    let nest = Counter::new(0);
     let left = Counter::new(200_000);
     let first = Counter::new(None);
     let Some(tab) = book.tabs.first() else {
@@ -656,6 +698,7 @@ pub fn cells(text: &str, book: &Book) -> super::draw::Found {
         deep: 0,
         left: &left,
         first: &first,
+        nest: &nest,
         array: true,
     };
     let mut out = Vec::new();
@@ -997,7 +1040,7 @@ impl Scene<'_> {
             if let Some(v) = recall(self.book, p) {
                 return v;
             }
-            if self.deep > 16 {
+            if self.deep > 16 || self.nest.get() > NEST / 2 {
                 self.first.set(Some(p));
                 return None;
             }
@@ -1009,6 +1052,7 @@ impl Scene<'_> {
                 self.deep + 1,
                 self.left,
                 self.first,
+                self.nest,
             );
             let waits = self.first.take();
             if waits.is_none() && self.left.get() > 0 {
@@ -1110,6 +1154,17 @@ impl Scene<'_> {
 
     fn eval(&self, e: &Expr) -> Answer {
         self.step(1)?;
+        let nest = self.nest.get();
+        if nest > NEST {
+            return None;
+        }
+        self.nest.set(nest + 1);
+        let v = self.eval_one(e);
+        self.nest.set(nest);
+        v
+    }
+
+    fn eval_one(&self, e: &Expr) -> Answer {
         Some(match e {
             Expr::Value(v) => v.clone(),
             Expr::Ref(sheet, a, b) => {
@@ -1172,9 +1227,20 @@ impl Scene<'_> {
                     .map(|r| r.iter().map(|e| self.eval(e)).collect::<Option<_>>())
                     .collect::<Option<_>>()?,
             ),
-            Expr::Two(op, a, b) => {
-                let (a, b) = (self.eval(a)?, self.eval(b)?);
-                self.zip(op, &a, &b)?
+            Expr::Two(..) => {
+                // `1+2+3+…` 是一层套一层的，摊平了从头算，再长也不会把栈用光。
+                let mut chain = Vec::new();
+                let mut e = e;
+                while let Expr::Two(op, a, b) = e {
+                    chain.push((op, b));
+                    e = a;
+                }
+                let mut v = self.eval(e)?;
+                while let Some((op, b)) = chain.pop() {
+                    self.step(1)?;
+                    v = self.zip(op, &v, &self.eval(b)?)?;
+                }
+                v
             }
             Expr::Call(name, args) => return self.call(name, args),
         })
@@ -2416,6 +2482,60 @@ mod tests {
     fn run(f: &str) -> Answer {
         let b = book();
         evaluate(&Formula::new(f, (0, 0)), &b, &b.tabs[0], 0, 0)
+    }
+
+    /// 特意写得很深很长的公式，算不了就算不了，不能把程序弄没。
+    #[test]
+    fn deep_and_long_formulas() {
+        for c in ["{", "(", "-(", "SUM(", "1%", "1+(", "IF({"] {
+            assert_eq!(run(&c.repeat(200_000)), None, "{c}");
+        }
+        for c in ["1+", "1&", "2^", "1=", "1%*"] {
+            assert_eq!(run(&format!("{}1", c.repeat(200_000))), None, "{c}");
+        }
+        assert_eq!(run(&format!("1{}", "%".repeat(200_000))), None);
+        // 真有人这样写的，照样算得出。
+        let long = format!("{}1", "1+".repeat(3000));
+        assert_eq!(run(&long), Some(Value::Number(3001.0)));
+        let deep = format!("{}1{}", "SUM(".repeat(60), ")".repeat(60));
+        assert_eq!(run(&deep), Some(Value::Number(1.0)));
+        assert_eq!(run("SUM({1,2;3,4})"), Some(Value::Number(10.0)));
+    }
+
+    /// 一格引用一格，每一格自己又套了很多层。
+    #[test]
+    fn deep_formulas_that_lead_to_each_other() {
+        let rows = (0..2000u32)
+            .map(|r| {
+                let next = if r == 1999 {
+                    "1".to_owned()
+                } else {
+                    format!("A{}+1", r + 2)
+                };
+                let text = format!("{}{next}{}", "SUM(".repeat(60), ")".repeat(60));
+                let value = Stored::Formula(Arc::new(Formula::new(&text, (r, 0))));
+                let cells = vec![Cell {
+                    col: 0,
+                    style: 0,
+                    value,
+                }];
+                Row {
+                    n: r,
+                    cells,
+                    ..Row::default()
+                }
+            })
+            .collect();
+        let tab = Tab {
+            name: "表".into(),
+            rows,
+            xs: vec![0.0; 4],
+            ys: vec![0.0; 2002],
+            ..Tab::default()
+        };
+        let b = Book::of(vec![tab]);
+        let v = evaluate(&Formula::new("A1", (0, 3)), &b, &b.tabs[0], 0, 3);
+        assert_eq!(v, Some(Value::Number(2000.0)));
     }
 
     #[test]

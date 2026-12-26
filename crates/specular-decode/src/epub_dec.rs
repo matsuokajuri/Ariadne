@@ -14,6 +14,7 @@ use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, 
 use specular_epub::{Book, Direction, Layout, LinkTo, PageSetup, Pages};
 
 use crate::page_text::{LinkTarget, PageLink, PageText};
+use crate::remark::Unshown;
 use crate::{
     BookModel, ContentsEntry, DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel,
     Rect, Result, Session,
@@ -469,6 +470,17 @@ impl EpubSession {
 }
 
 impl Session for EpubSession {
+    fn unshown(&self) -> Vec<Unshown> {
+        let book = &self.shared.book;
+        let lost = |p: &&str| {
+            let kind = book.media_type_of(p);
+            let picture = kind.starts_with("image/") && kind != "image/svg+xml";
+            !picture && book.read(p).is_none()
+        };
+        vec![Unshown::Damaged(
+            book.spine().iter().filter(|p| lost(p)).count(),
+        )]
+    }
     fn info(&self) -> &ImageInfo {
         &self.info
     }

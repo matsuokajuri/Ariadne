@@ -18,6 +18,8 @@ use crate::{settings, voices};
 
 pub struct Playing {
     player: Player,
+    /// 视频或者声音，不是动图。
+    movie: bool,
     /// 还没开始做拖动预览的小图。
     strip: Option<Arc<dyn Session>>,
     /// 从这里开始放：时间轴要等第一批画面解出来才有，有了才能跳过去。
@@ -201,6 +203,7 @@ impl Playing {
         let opening = movie.then(|| open_sound(Arc::clone(&source), track, Arc::clone(&wake)));
         Ok(Some(Playing {
             player,
+            movie,
             strip: video.then(|| Arc::clone(session)),
             start_at: None,
             warming: (video && !wait).then_some(now),
@@ -246,6 +249,11 @@ impl Playing {
         }
         self.go_round(now);
         self.follow(now);
+        // 一幅画面可能停很久，进度条和字幕照样往前走。
+        if self.movie && self.is_playing() {
+            let soon = now + Duration::from_millis(100);
+            r.next_deadline = Some(r.next_deadline.map_or(soon, |t| t.min(soon)));
+        }
         #[cfg(feature = "script")]
         {
             let gap = now.saturating_duration_since(self.ticked).as_secs_f32() * 1e3;
@@ -513,8 +521,7 @@ impl Playing {
         self.start_at = None;
         self.last = t;
         let end = self.duration().unwrap_or(t);
-        if let Some(i) = self.player.index_at(t.min(end)) {
-            self.player.seek(i);
+        if self.player.seek_time(t.min(end)) {
             self.jumped();
         }
     }
@@ -538,8 +545,7 @@ impl Playing {
     pub fn scrub(&mut self, t: Duration) {
         self.prepare_scrub();
         self.start_at = None;
-        if let Some(i) = self.player.index_at(t) {
-            self.player.scrub(i);
+        if self.player.scrub_time(t) {
             self.jumped();
         }
     }

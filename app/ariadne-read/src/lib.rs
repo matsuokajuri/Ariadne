@@ -12,6 +12,7 @@ mod book;
 mod chm;
 mod code;
 pub mod colour;
+mod cut;
 mod dwg;
 mod emoji;
 mod facts;
@@ -31,6 +32,7 @@ mod plain;
 mod postscript;
 mod scratch;
 mod shape;
+mod site;
 mod slices;
 pub mod solid;
 mod substitute;
@@ -310,17 +312,58 @@ fn unshown(s: &dyn Session) -> Vec<String> {
     let all = s.unshown();
     let files = all.iter().filter_map(|u| match u {
         Unshown::Attachment(name) => Some(&**name),
-        Unshown::LiveForm => None,
+        _ => None,
     });
     let files = some(files.collect()).map(|f| tf!("包含未显示的附件：{files}", files = f));
     let form = all
         .contains(&Unshown::LiveForm)
         .then(|| t!("动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占位页").to_owned());
-    form.into_iter().chain(files).collect()
+    let lost = all.iter().find_map(|u| match u {
+        Unshown::Damaged(n) if *n > 0 => Some(tf!("已跳过 {n} 处损坏的数据", n)),
+        _ => None,
+    });
+    let pictures = all
+        .contains(&Unshown::Pictures)
+        .then(|| no_pictures().to_owned());
+    form.into_iter()
+        .chain(files)
+        .chain(lost)
+        .chain(pictures)
+        .collect()
 }
 
-/// 打开了，但有些东西没画出来：告诉用户缺了什么。
-pub fn missing(s: &dyn Session) -> Vec<String> {
+/// 文件断在半路，没下载完或者没拷完。
+pub fn cut_short(b: &[u8]) -> bool {
+    cut::short(b)
+}
+
+/// 打开了，但有些东西没画出来：告诉用户缺了什么。`short`：文件后面缺了一截。
+pub fn missing(s: &dyn Session, short: bool) -> Vec<String> {
+    let mut all = undrawn(s);
+    let end = t!("文件不完整，末尾数据缺失");
+    if short {
+        // 断了的文件，别的话多半是它引起的，先说它。
+        all.retain(|l| l != end);
+        all.insert(0, end.to_owned());
+    }
+    all
+}
+
+/// 到现在为止画过的页上，有没有图片解不开。
+pub fn lost_pictures(s: &dyn Session) -> bool {
+    s.unshown().contains(&Unshown::Pictures)
+}
+
+pub fn no_pictures() -> &'static str {
+    t!("部分图片未显示")
+}
+
+/// 画面解出来了，但是有一截是空的。
+pub fn torn() -> &'static str {
+    t!("图像数据已损坏或不完整，部分画面缺失")
+}
+
+fn undrawn(s: &dyn Session) -> Vec<String> {
     if let Some(m) = s.mesh() {
         let told = partial::of_notes(&m.mesh.notes);
         let mut lost: Vec<&str> = m
@@ -339,6 +382,11 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
         return told.into_iter().chain(lost).collect();
     }
     let Some(d) = s.drawing() else {
+        let page = s.as_any().and_then(|a| a.downcast_ref());
+        let torn = page.map_or_else(|| office::torn(s), page::PageSession::torn);
+        if !torn.is_empty() {
+            return torn;
+        }
         let own = postscript::note(s);
         let told = if own.is_some() {
             Vec::new()

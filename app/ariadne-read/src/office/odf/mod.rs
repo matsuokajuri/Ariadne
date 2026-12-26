@@ -84,12 +84,16 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
     let o = Odf::open(bytes)?;
     let kind = o.kind;
     let m = Maker::new(&o, kind);
-    match kind {
+    let made = match kind {
         Kind::Text | Kind::Formula => m.document(),
         Kind::Sheet => m.workbook(),
         Kind::Slides => m.show(),
     }
-    .ok_or_else(broken)
+    .ok_or_else(broken)?;
+    Ok(match &o.pkg {
+        Some(old) => made.after(old),
+        None => made,
+    })
 }
 
 fn broken() -> DecodeError {

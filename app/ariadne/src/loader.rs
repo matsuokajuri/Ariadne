@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Raster, Source};
 use specular_decode::remark::Remark;
-use specular_decode::{ContentsEntry, DecodeRequest, Format, Session};
+use specular_decode::{ContentsEntry, DecodeError, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
 
 use ariadne_read::{Window, explain};
@@ -64,6 +64,8 @@ pub struct Loaded {
     pub note: String,
     /// 没读全的地方：缺字体、只有预览图之类。
     pub lacks: Vec<String>,
+    /// 这一页的画面有一截是空的。
+    pub torn: bool,
 }
 
 impl Loaded {
@@ -182,9 +184,16 @@ fn loose(path: &Path) -> std::io::Result<Source> {
 type Way = fn(&Path) -> std::io::Result<Source>;
 
 fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
-    let mut l = read(path, way, cancel)?;
+    let source = Arc::new(way(path).map_err(|e| explain(&e.into()))?);
+    let mut l = read(path, &source, cancel)?;
     l.note = note(path, &l);
-    l.lacks = ariadne_read::missing(&*l.session);
+    // 有的格式是换成别的再打开的，所以看原来的文件。
+    let short = ariadne_read::cut_short(source.bytes()) || as_sound(&*l.session).is_some_and(short);
+    l.lacks = ariadne_read::missing(&*l.session, short);
+    // 没下载完的已经说过了。
+    if l.torn && l.lacks.is_empty() {
+        l.lacks.push(ariadne_read::torn().to_owned());
+    }
     Ok(l)
 }
 
@@ -244,11 +253,15 @@ fn note(path: &Path, l: &Loaded) -> String {
     ariadne_lang::row(&v, "  ·  ")
 }
 
-fn read(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
-    let source = way(path).map_err(|e| explain(&e.into()))?;
-    let session = ariadne_read::open(Arc::new(source)).map_err(|e| Fail {
-        why: explain(&e),
-        locked: ariadne_read::is_locked(&e),
+fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
+    let session = ariadne_read::open(Arc::clone(source)).map_err(|e| {
+        let locked = ariadne_read::is_locked(&e);
+        let why = if !locked && ariadne_read::cut_short(source.bytes()) {
+            explain(&DecodeError::Truncated(String::new()))
+        } else {
+            explain(&e)
+        };
+        Fail { why, locked }
     })?;
     let desk = desk::of(&*session);
     let table = (desk == Desk::Table)
@@ -407,6 +420,7 @@ impl Loaded {
             free: false,
             note: String::new(),
             lacks: Vec::new(),
+            torn: false,
         }
     }
 
@@ -448,11 +462,13 @@ impl Loaded {
         self.levels = match shaded {
             Some(r) => {
                 let r = r.map_err(|e| explain(&e))?;
+                self.torn = r.truncated;
                 let turned = pixels::shown(&*self.session, r)?;
                 halved(pixels::within_limit(turned))
             }
             None => {
                 let (raster, whole) = decoded(&*self.session, cancel)?;
+                self.torn = raster.truncated;
                 if whole && let Some(room) = shine::room() {
                     self.glow = pixels::glow(&*self.session, &raster, room)
                         .map(halved_glow)
@@ -470,6 +486,24 @@ impl Loaded {
 
 pub fn as_sound(s: &dyn Session) -> Option<&SoundSession> {
     s.as_any().and_then(|a| a.downcast_ref())
+}
+
+/// 无损的声音在开头写着总共多长；找到的声音不够这么长，后面就是没有了。
+fn short(s: &SoundSession) -> bool {
+    use specular_video::mp4::AudioCodec;
+    s.movie().audio.as_ref().is_some_and(|t| {
+        let whole = matches!(
+            t.codec,
+            AudioCodec::Flac(_) | AudioCodec::WavPack { .. } | AudioCodec::Ape { .. }
+        );
+        let end = t.samples.last();
+        let end = end.map_or(0, |s| s.dts + u64::from(s.duration));
+        // Musepack 的长度写在另一处。
+        let mpc = matches!(t.codec, AudioCodec::Other([b'M', b'P', b'C', _], _));
+        let told = t.edit.length_us.filter(|_| mpc).unwrap_or(0);
+        whole && t.duration > end + u64::from(t.timescale / 10)
+            || told > t.us(end as i64).max(0) as u64 + 100_000
+    })
 }
 
 pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {

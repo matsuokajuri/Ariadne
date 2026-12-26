@@ -293,6 +293,6 @@ mod tests {
             scene.counts,
             scene.warnings
         );
-        assert!(crate::missing(&*s).is_empty());
+        assert!(crate::missing(&*s, false).is_empty());
     }
 }

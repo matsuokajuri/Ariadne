@@ -248,6 +248,7 @@ impl App {
                     .chain(lacks)
                     .chain(rows),
             )));
+        self.ui().invoke_take_keys();
     }
 
     // --- 放映 ---

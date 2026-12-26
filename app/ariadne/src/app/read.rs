@@ -129,6 +129,14 @@ impl App {
         if let Some(c) = cells {
             self.put_cells(c);
         }
+        let lost = self.reader.as_ref().is_some_and(|r| r.lost);
+        if let Some(l) = self.item.as_mut().filter(|_| lost) {
+            let told = ariadne_read::no_pictures();
+            if !l.lacks.iter().any(|t| t == told) {
+                l.lacks.push(told.to_owned());
+                ui.set_lacks(l.lacks.join("\n").into());
+            }
+        }
         if let Some(t) = said {
             self.toast(&t);
         }

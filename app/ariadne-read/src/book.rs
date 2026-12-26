@@ -9,6 +9,7 @@ use std::sync::{Arc, OnceLock};
 use serde_json::{Value, json};
 use specular_core::{CancelToken, Raster, Source};
 use specular_decode::page_text::{LinkTarget, PageText};
+use specular_decode::remark::Unshown;
 use specular_decode::{
     BookModel, ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, PageLabel, Rect,
     Result, Session,
@@ -70,12 +71,15 @@ fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Sess
 struct Texts {
     docs: Vec<(String, String)>,
     styles: String,
+    /// 有几章读不出来。
+    torn: usize,
 }
 
 impl Texts {
     fn read(book: &Book) -> Texts {
         let get = |p: &str| Some(decode_text(&book.read(p)?));
         let docs = book.spine();
+        let mut torn = 0;
         let docs = docs
             .into_iter()
             .map(|p| {
@@ -83,7 +87,9 @@ impl Texts {
                 let text = if kind.starts_with("image/") && kind != "image/svg+xml" {
                     None
                 } else {
-                    get(p)
+                    let text = get(p);
+                    torn += usize::from(text.is_none());
+                    text
                 };
                 (p.to_owned(), text.unwrap_or_default())
             })
@@ -95,7 +101,7 @@ impl Texts {
             .collect::<Vec<_>>()
             .join("\n")
             .to_ascii_lowercase();
-        Texts { docs, styles }
+        Texts { docs, styles, torn }
     }
 
     fn need_browser(&self, book: &Book) -> bool {
@@ -240,10 +246,12 @@ struct Print<'a> {
     leaf: Leaf,
     taste: Taste,
     lang: String,
+    torn: usize,
 }
 
 impl<'a> Print<'a> {
     fn new(book: &'a Book, texts: Texts) -> Print<'a> {
+        let torn = texts.torn;
         let mut docs = texts.docs;
         // 封面单独给的，放在最前面。
         let cover = book.names_cover().then(|| book.cover_path()).flatten();
@@ -292,6 +300,7 @@ impl<'a> Print<'a> {
             at,
             leaf: leaf(),
             taste: taste(),
+            torn,
         }
     }
 
@@ -426,6 +435,7 @@ impl<'a> Print<'a> {
             model,
             source: Arc::clone(source),
             format,
+            torn: self.torn,
         });
         Bound::page(&bound, 0)
     }
@@ -592,6 +602,7 @@ struct Bound {
     source: Arc<Source>,
     format: Format,
     chapters: OnceLock<Vec<Option<Arc<str>>>>,
+    torn: usize,
 }
 
 impl Bound {
@@ -627,6 +638,9 @@ struct Sheet {
 }
 
 impl Session for Sheet {
+    fn unshown(&self) -> Vec<Unshown> {
+        vec![Unshown::Damaged(self.book.torn)]
+    }
     fn info(&self) -> &ImageInfo {
         &self.info
     }

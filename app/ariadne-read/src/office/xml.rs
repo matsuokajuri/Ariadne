@@ -1,7 +1,7 @@
 //! Office 文档的零件：压缩包里的文件、它们之间的关系，和一棵好用的 XML 树。
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::ops::Deref;
 use std::rc::Rc;
@@ -17,6 +17,8 @@ pub struct Package {
     parts: HashMap<String, Vec<u8>>,
     /// 小写的路径 → 压缩包里的真名。有些软件写出来的大小写对不上。
     names: HashMap<String, String>,
+    /// 有，但是坏了、读不出来的零件。
+    bad: RefCell<HashSet<String>>,
 }
 
 impl Package {
@@ -36,6 +38,7 @@ impl Package {
             zip: Some(RefCell::new(zip)),
             names,
             parts: HashMap::new(),
+            bad: RefCell::default(),
         })
     }
 
@@ -48,7 +51,31 @@ impl Package {
             zip: None,
             names,
             parts,
+            bad: RefCell::default(),
         }
+    }
+
+    /// 坏了的零件，坏的地方以前还能读出来的一截。
+    pub fn scraps(&self, path: &str) -> Option<String> {
+        let name = self.names.get(&path.to_lowercase())?;
+        let mut zip = self.zip.as_ref()?.borrow_mut();
+        let mut v = Vec::new();
+        // 出错以前读到的都在 `v` 里。
+        let _ = zip.by_name(name).ok()?.take(MOST).read_to_end(&mut v);
+        // 由要它的人说明，不再算一遍。
+        self.bad.borrow_mut().remove(name);
+        Some(String::from_utf8_lossy(&v).into_owned())
+    }
+
+    /// 有多少零件坏了、没读出来。
+    pub fn damaged(&self) -> usize {
+        self.bad.borrow().len()
+    }
+
+    /// 从 `old` 换过来的，坏了的也接着算。
+    pub fn after(self, old: &Package) -> Package {
+        self.bad.borrow_mut().extend(old.bad.borrow_mut().drain());
+        self
     }
 
     /// 换掉（或者添上）一个零件。
@@ -78,10 +105,17 @@ impl Package {
             return Some(p.clone());
         }
         let mut zip = self.zip.as_ref()?.borrow_mut();
-        let f = zip.by_name(name).ok()?;
-        let mut v = Vec::with_capacity(f.size().min(16 << 20) as usize);
-        f.take(MOST).read_to_end(&mut v).ok()?;
-        Some(v)
+        let mut read = || {
+            let f = zip.by_name(name).ok()?;
+            let mut v = Vec::with_capacity(f.size().min(16 << 20) as usize);
+            f.take(MOST).read_to_end(&mut v).ok()?;
+            Some(v)
+        };
+        let v = read();
+        if v.is_none() {
+            self.bad.borrow_mut().insert(name.clone());
+        }
+        v
     }
 
     pub fn text(&self, path: &str) -> Option<String> {
@@ -333,8 +367,10 @@ const KNOWN: [&str; 24] = [
 ];
 
 pub fn parse(text: &str) -> Option<El> {
+    // 老格式开头写着是哪种文档（`<!DOCTYPE …>`），要认；自己定义的“实体”没有哪种文档用，
+    // 却能让几百字节展开成几个 GB，不认。
     let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
+        allow_dtd: memchr::memmem::find(text.as_bytes(), b"<!ENTITY").is_none(),
         ..Default::default()
     };
     let doc = roxmltree::Document::parse_with_options(text, options).ok()?;

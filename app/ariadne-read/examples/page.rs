@@ -35,7 +35,7 @@ fn main() {
         session.info().coding,
         session.contents().map_or(0, |c| c.len()),
     );
-    for m in ariadne_read::missing(&*session) {
+    for m in ariadne_read::missing(&*session, false) {
         println!("  {m}");
     }
     for n in pages {

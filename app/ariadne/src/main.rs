@@ -244,6 +244,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
         dx,
         dy,
+    on!(Keys.on_pressed, |a, text, ctrl, alt, shift| a
+        .key(&text, ctrl, alt, shift));
+    let weak = ui.as_weak();
+    ui.global::<Keys>().on_back(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.invoke_back_to_keys();
+        }
+    });
         (x, y),
         ctrl
     ));

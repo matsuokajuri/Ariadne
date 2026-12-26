@@ -360,6 +360,10 @@ pub trait Pages: Send + Sync {
     fn shape(&self) -> Shape {
         Shape::Paper
     }
+    /// 坏了、没读全的地方，给用户看的话。
+    fn torn(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// 当一整张表格看。
     fn table(self: Arc<Self>) -> Option<Arc<dyn Table>> {
         None
@@ -436,6 +440,10 @@ impl PageSession {
             drawn: OnceLock::new(),
             text: OnceLock::new(),
         }
+    }
+
+    pub fn torn(&self) -> Vec<String> {
+        self.shared.pages.torn()
     }
 
     pub fn shape(&self) -> Shape {

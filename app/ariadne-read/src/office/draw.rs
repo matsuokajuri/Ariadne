@@ -1169,6 +1169,17 @@ impl Kit {
         &self.sheet
     }
 
+    /// 坏了、没显示出来的，给用户看的话。
+    pub fn torn(&self) -> Vec<String> {
+        let bad = self.pkg.as_ref().map_or(0, Package::damaged);
+        let lost = self.pics.known.values().filter(|i| i.is_none()).count();
+        let pictures = tf!("{n} 张图片未显示", n = lost);
+        let others = bad.saturating_sub(lost);
+        let others = (others > 0).then(|| tf!("已跳过 {n} 处损坏的数据", n = others));
+        let pictures = (lost > 0).then_some(pictures);
+        pictures.into_iter().chain(others).collect()
+    }
+
     pub fn picture(&mut self, path: &str) -> Option<usize> {
         if let Some(&i) = self.pics.known.get(path) {
             return i;

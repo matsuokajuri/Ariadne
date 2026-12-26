@@ -1,7 +1,7 @@
 // 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
 
 import { T } from "words.slint";
-import { P, Icons, Icon, Label, Scroller } from "parts.slint";
+import { P, Icons, Icon, Label, Words, Scroller } from "parts.slint";
 import { Leaf, Head, Cells, Side, Find } from "types.slint";
 
 component Pane inherits Rectangle {
@@ -229,16 +229,12 @@ export component SpotBar inherits Rectangle {
         width: root.width - self.x - 44px;
         height: root.height - 8px;
         clip: true;
-        TextInput {
+        Words {
             width: 100%;
             height: 100%;
-            read-only: true;
             single-line: !Cells.tall;
             wrap: Cells.tall ? word-wrap : no-wrap;
             text: Cells.formula != "" ? Cells.formula + (Cells.content != "" ? "    →  " + Cells.content : "") : Cells.content;
-            font-size: 13px;
-            color: P.ink;
-            selection-background-color: P.accent.with-alpha(40%);
             vertical-alignment: Cells.tall ? top : center;
             accessible-label: T.t("单元格内容");
         }

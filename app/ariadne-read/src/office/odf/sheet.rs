@@ -14,6 +14,9 @@ const BOOK: &str = "xl/workbook.xml";
 /// 最多到第几列、第几行。
 const COLS: usize = 16384;
 const ROWS: usize = 1_048_576;
+/// 重复出来的格子，一张表最多写出多少字节。几十个字节就能写出“这一格重复一万遍、
+/// 这一行重复一百万遍”。
+const MOST: usize = 160 << 20;
 
 /// 攒着的格式：每种格子样式一份字体、填充、边框。
 #[derive(Default)]
@@ -50,6 +53,8 @@ struct Tab {
     mapped: HashMap<String, Vec<String>>,
     /// 合并单元格盖住的格子，样子跟着左上角那格。
     over: HashMap<(usize, usize), String>,
+    /// 重复出来的格子写了多少字节。
+    copied: usize,
 }
 
 impl Maker<'_> {
@@ -509,7 +514,7 @@ impl Maker<'_> {
     fn row_out(&mut self, row: &El, hidden: bool, at: &mut usize, tab: &mut Tab, st: &mut Styles) {
         let from = *at;
         let times = row.num("number-rows-repeated").unwrap_or(1.0).max(1.0) as usize;
-        *at = from.saturating_add(times);
+        *at = from.saturating_add(times).min(ROWS);
         if from >= ROWS {
             return;
         }
@@ -522,7 +527,7 @@ impl Maker<'_> {
         let default = row.at("default-cell-style-name");
         // 内容写成两截：行号不同，别的都一样，重复的行照抄。
         let mut cells: Vec<(usize, String)> = Vec::new();
-        let mut c = 0;
+        let mut c: usize = 0;
         let mut any = false;
         for cell in row
             .kids
@@ -549,8 +554,14 @@ impl Maker<'_> {
             } else {
                 (String::new(), "")
             };
+            if c >= COLS {
+                break;
+            }
             for i in 0..shown {
-                if c + i >= COLS {
+                if i > 0 {
+                    tab.copied += v.len() + 32;
+                }
+                if c + i >= COLS || tab.copied > MOST {
                     break;
                 }
                 let over = if covered {
@@ -587,11 +598,15 @@ impl Maker<'_> {
                     let list = tab.mapped.entry(style).or_default();
                     if list.len() < 20_000 {
                         let l = letters((c + i) as u32);
-                        list.push(format!("{l}{}:{l}{}", from + 1, (from + times).min(ROWS)));
+                        list.push(format!(
+                            "{l}{}:{l}{}",
+                            from + 1,
+                            from.saturating_add(times).min(ROWS)
+                        ));
                     }
                 }
             }
-            let span = |n: &str| cell.num(n).unwrap_or(1.0).max(1.0) as usize;
+            let span = |n: &str| cell.num(n).unwrap_or(1.0).clamp(1.0, ROWS as f64) as usize;
             let (w, h) = (span("number-columns-spanned"), span("number-rows-spanned"));
             if w > 1 || h > 1 {
                 if let Some(own) = own.filter(|_| w * h <= 4096) {
@@ -647,7 +662,7 @@ impl Maker<'_> {
                     letters(c as u32),
                     from + 1,
                     letters((c + n - 1).min(COLS - 1) as u32),
-                    from + times
+                    from.saturating_add(times)
                 );
             }
             for k in cell
@@ -660,7 +675,7 @@ impl Maker<'_> {
                     at: Some((from, c)),
                 });
             }
-            c = c.saturating_add(n);
+            c = c.saturating_add(n).min(COLS);
         }
         let hidden = hidden || row.at("visibility").is_some_and(|v| v != "visible");
         let mut attrs = String::new();
@@ -678,7 +693,14 @@ impl Maker<'_> {
         } else {
             times.min(200)
         };
-        for r in from..(from + most).min(ROWS) {
+        let size: usize = cells.iter().map(|c| c.1.len() + 16).sum();
+        for r in from..from.saturating_add(most).min(ROWS) {
+            if r > from {
+                tab.copied += size;
+            }
+            if tab.copied > MOST {
+                break;
+            }
             let _ = write!(tab.data, "<row r=\"{}\"{attrs}>", r + 1);
             for (c, x) in &cells {
                 let _ = write!(tab.data, "<c r=\"{}{}\"{x}", letters(*c as u32), r + 1);

@@ -2,6 +2,7 @@
 //!
 //! 没有窗口、断网、资料夹在临时目录里用完就删，不碰用户自己的 Edge。
 //! 网页里引用的联网图片因此不会加载，但也不会有人知道文件被打开过。
+//! 网页旁边的图片和样式由 [`site`](crate::site) 递过去，网页读不到这台电脑上别的文件。
 
 use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Write, pipe};
 use std::os::windows::io::AsRawHandle;
@@ -21,6 +22,7 @@ use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformati
 
 use crate::accents;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
+use crate::site::{Kind, Site};
 
 /// 整个过程最多等多久。
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -55,13 +57,17 @@ pub fn is_page(ext: &str) -> bool {
 /// 没装 Edge 时返回 `None`，调用者退回去显示源代码。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let browser = find()?;
-    let path = std::path::absolute(source.path())
-        .ok()
-        .filter(|p| p.is_file())?;
-    Some(print(&browser, &path).and_then(|pdf| {
-        let name = source.path().with_extension("pdf");
-        crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
-    }))
+    let kind = Kind::of(&crate::extension(source.path()));
+    if kind == Kind::Packed && !source.path().is_file() {
+        return None;
+    }
+    let site = Site::new(source, kind);
+    Some(print(&browser, site, true).and_then(|pdf| printed(source, pdf)))
+}
+
+fn printed(source: &Source, pdf: Vec<u8>) -> Result<Arc<dyn Session>> {
+    let name = source.path().with_extension("pdf");
+    crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
 }
 
 /// 扩展名是别的、内容其实是网页的文件，该当哪种网页打开。
@@ -110,15 +116,18 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
     let kind = disguised(source.bytes())?;
     let browser = find()?;
     let run = || {
-        // 浏览器按扩展名决定怎么打开，所以在临时目录里另起一个名字。
-        let dir = Scratch::new().map_err(failed)?;
-        let page = dir.dir.join(format!("page.{kind}"));
-        std::fs::write(&page, source.bytes()).map_err(failed)?;
-        let pdf = print(&browser, &page)?;
-        crate::registry().open_as(
-            Arc::new(Source::from_vec(source.path().with_extension("pdf"), pdf)),
-            Format::Pdf,
-        )
+        let pdf = if kind == "mht" {
+            // 单文件网页只能从文件里开，还得叫这个扩展名，所以在临时目录里放一份。
+            let dir = Scratch::new().map_err(failed)?;
+            let page = dir.dir.join("page.mht");
+            std::fs::write(&page, source.bytes()).map_err(failed)?;
+            let page = Arc::new(Source::open(&page).map_err(failed)?);
+            print(&browser, Site::new(&page, Kind::Packed), false)?
+        } else {
+            // Word、Excel 的文件里用不着脚本。
+            print(&browser, Site::new(source, Kind::Html), false)?
+        };
+        printed(source, pdf)
     };
     Some(run())
 }
@@ -147,6 +156,8 @@ pub struct Browser {
     page: Option<String>,
     until: Instant,
     past: Vec<String>,
+    /// 正在开的网页要的东西找它拿。
+    site: Option<Site>,
     _dir: Scratch,
 }
 
@@ -181,13 +192,15 @@ impl Browser {
                 "--disable-extensions",
                 // Edge 自带的扩展（朗读、付款之类）用不上，不装能早好几十毫秒。
                 "--disable-component-extensions-with-background-pages",
-                "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion",
+                // 分框里的网页留在同一个进程里，它要的东西才问得到这边来。
+                "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion,IsolateSandboxedIframes",
+                // 视频通话那一套直接发数据包，不经过上面的代理。
+                "--webrtc-ip-handling-policy=disable_non_proxied_udp",
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--no-pings",
                 "--mute-audio",
                 "--hide-scrollbars",
-                "--allow-file-access-from-files=false",
             ])
             // 网页没写语言时用哪国的字形。
             .arg(format!("--lang={}", crate::home::home().tag))
@@ -210,6 +223,7 @@ impl Browser {
             page: None,
             until: Instant::now() + PATIENCE,
             past: Vec::new(),
+            site: None,
             _dir: dir,
         })
     }
@@ -224,6 +238,13 @@ impl Browser {
                 }
                 Err(_) => return Err(failed(tf!("等待浏览器响应超时（{what}）", what))),
             };
+            if let Some(site) = &self.site
+                && m["method"] == json!("Fetch.requestPaused")
+            {
+                let (how, answer) = site.answer(&m["params"]);
+                self.send(how, answer)?;
+                continue;
+            }
             if let Some(v) = take(&mut m) {
                 return Ok(v);
             }
@@ -613,9 +634,20 @@ fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
         .map_err(failed)
 }
 
-fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
+/// `scripts`：网页里的脚本跑不跑。
+fn print(exe: &Path, site: Site, scripts: bool) -> Result<Vec<u8>> {
     let mut b = Browser::start(exe).map_err(failed)?;
     b.blank()?;
+    if !scripts {
+        let off = json!({ "value": true });
+        b.ask("Emulation.setScriptExecutionDisabled", off)?;
+    }
+    let page = site.address();
+    b.site = Some(site);
+    b.ask(
+        "Fetch.enable",
+        json!({ "patterns": [{ "urlPattern": "*" }] }),
+    )?;
     // 照屏幕上的样子，不用网页给打印机准备的那一套。
     b.ask("Emulation.setEmulatedMedia", json!({ "media": "screen" }))?;
     let size = json!({
@@ -625,7 +657,7 @@ fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
     b.ask("Browser.setDownloadBehavior", json!({ "behavior": "deny" }))
         .ok();
     b.past.clear();
-    let went = b.ask("Page.navigate", json!({ "url": url(page) }))?;
+    let went = b.ask("Page.navigate", json!({ "url": page }))?;
     if let Some(e) = went["errorText"].as_str() {
         return Err(failed(e));
     }
@@ -670,35 +702,74 @@ fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
     bytes_of(&pdf)
 }
 
-/// 本地文件的网址。
-fn url(path: &Path) -> String {
-    let p = path.to_string_lossy().replace('\\', "/");
-    let mut s = String::from(if p.starts_with("//") {
-        "file:"
-    } else {
-        "file:///"
-    });
-    for b in p.bytes() {
-        match b {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => {
-                s.push(char::from(b));
-            }
-            _ => s.push_str(&format!("%{b:02X}")),
-        }
-    }
-    s
-}
-
 #[cfg(test)]
 mod tests {
+    use specular_core::CancelToken;
+
     use super::*;
 
+    type Open = fn(&Arc<Source>) -> Option<Result<Arc<dyn Session>>>;
+
+    fn read(path: &Path, open: Open) -> String {
+        let source = Arc::new(Source::open(path).unwrap());
+        let page = open(&source).unwrap().unwrap();
+        let text = page.page_text(&CancelToken::new()).unwrap().unwrap();
+        text.chars.iter().collect()
+    }
+
     #[test]
-    fn addresses_of_files() {
-        assert_eq!(
-            url(Path::new(r"C:\a b\中.html")),
-            "file:///C:/a%20b/%E4%B8%AD.html"
+    fn pages_read_nothing_else_on_this_computer() {
+        if find().is_none() {
+            return;
+        }
+        let dir = Scratch::new().unwrap();
+        let at = |n: &str| dir.dir.join(n);
+        for d in ["page", "other"] {
+            std::fs::create_dir(at(d)).unwrap();
+        }
+        std::fs::write(at("other/secret.txt"), "SECRET").unwrap();
+        std::fs::write(at("page/a.css"), "#css::after { content: 'STYLED' }").unwrap();
+        std::fs::write(at("page/f.html"), "<p>FRAMED").unwrap();
+        std::fs::write(
+            at("page/a.svg"),
+            "<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7'/>",
+        )
+        .unwrap();
+        let full = file_url(&at("other/secret.txt"));
+        let html = format!(
+            r#"<!doctype html><link rel=stylesheet href=a.css>
+<p id=css></p><p id=picture></p><p id=a></p><p id=b></p><iframe src=f.html></iframe>
+<img src=a.svg onload="picture.textContent = 'WIDE' + this.naturalWidth">
+<script>
+for (const [id, url] of [["a", "{full}"], ["b", "../other/secret.txt"]]) {{
+    let s;
+    try {{
+        const x = new XMLHttpRequest();
+        x.open("GET", url, false);
+        x.send();
+        s = "GOT " + x.responseText;
+    }} catch (e) {{ s = "REFUSED"; }}
+    document.getElementById(id).textContent = s;
+}}
+</script>"#
         );
-        assert_eq!(url(Path::new(r"\\nas\x\1#2.htm")), "file://nas/x/1%232.htm");
+        std::fs::write(at("page/1.html"), &html).unwrap();
+        let seen = read(&at("page/1.html"), open);
+        assert!(!seen.contains("SECRET"), "{seen}");
+        assert_eq!(seen.matches("REFUSED").count(), 2, "{seen}");
+        for there in ["STYLED", "WIDE7", "FRAMED"] {
+            assert!(seen.contains(there), "没有 {there}：{seen}");
+        }
+        // 其实是网页的 .doc：样子照旧，脚本不跑。
+        std::fs::write(at("page/2.doc"), &html).unwrap();
+        let seen = read(&at("page/2.doc"), open_disguised);
+        assert!(seen.contains("STYLED"), "{seen}");
+        for gone in ["SECRET", "REFUSED", "GOT"] {
+            assert!(!seen.contains(gone), "{seen}");
+        }
+    }
+
+    fn file_url(path: &Path) -> String {
+        format!("file:///{}", path.to_string_lossy().replace('\\', "/"))
     }
 }

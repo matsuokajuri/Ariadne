@@ -591,7 +591,12 @@ impl VideoSession {
         }
         let clip =
             Clip::from_source(Arc::clone(&self.source), self.movie.clone()).map_err(play_err)?;
-        clip.plain_frames().map(|(f, _)| f).map_err(play_err)
+        let (mut f, _) = clip.plain_frames().map_err(play_err)?;
+        let shown: Duration = f.frame_delays().iter().sum();
+        let heard = self.movie.audio.as_ref().map_or(0, sound_end_us) - f.first_frame_us();
+        let heard = Duration::from_micros(u64::try_from(heard).unwrap_or(0));
+        f.hold_last(heard.saturating_sub(shown));
+        Ok(f)
     }
 
     /// Frame `index` converted to RGB on the CPU.
@@ -609,6 +614,16 @@ impl VideoSession {
         }
         yuv::to_rgb(&f.raster).ok_or_else(|| DecodeError::Malformed("frame layout".into()))
     }
+}
+
+/// When a movie's sound ends on the movie's timeline, in microseconds.
+fn sound_end_us(a: &mp4::AudioTrack) -> i64 {
+    let end = a.samples.last();
+    let end = end.map_or(0, |s| s.dts.saturating_add(u64::from(s.duration)));
+    let end = a.us(i64::try_from(end).unwrap_or(i64::MAX)) - a.us(a.edit.start);
+    let cut = a.edit.length_us.and_then(|l| i64::try_from(l).ok());
+    let lead = i64::try_from(a.edit.delay_us).unwrap_or(0);
+    end.min(cut.unwrap_or(i64::MAX)).max(0).saturating_add(lead)
 }
 
 impl Session for VideoSession {

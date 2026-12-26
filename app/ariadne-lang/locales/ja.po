@@ -32,6 +32,10 @@ msgstr "{label}：{value}"
 msgid "{name}（{note}）"
 msgstr "{name}（{note}）"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "このページのデータは破損しています。一部の内容がありません"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "このバージョンの DWG には対応していません"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "動的フォーム（XFA）は Adobe Acrobat でのみ表示できます。現在は代替ページのみを表示しています"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "破損したデータを {n} か所スキップしました"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "ファイルが不完全です。末尾のデータがありません"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "一部の画像は表示されていません"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "画像データが破損しているか不完全です。画像の一部がありません"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "見つからないテクスチャ：{files}"
 
@@ -1692,6 +1712,10 @@ msgstr "書式の変更"
 msgid "［图］"
 msgstr "［画像］"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} 個の画像は表示されていません"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "表の内容を格納した {name} が見つかりません。同じ名前のフォルダーをこのファイルと同じ場所に置いてください"
@@ -1909,6 +1933,18 @@ msgstr "SmartArt グラフィック（データがありません）"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} 行 × {columns} 列"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "シート「{name}」は破損しています。内容が欠落しているか、正しくない可能性があります"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "このシートを読み取れませんでした"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "文字データが破損しています。一部のセルは表示できません"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "一部の図形は表示されていません"
@@ -1916,14 +1952,6 @@ msgstr "一部の図形は表示されていません"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n} 個の図形は表示されていません"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "一部の画像は表示されていません"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n} 個の画像は表示されていません"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "アニメーション画像です。最初のフレームのみを表示
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "最初のフレームのみを表示しています"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "ファイルが不完全です。末尾のデータがありません"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n} 個の非表示オブジェクトは表示されていません"
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "破損したデータをスキップしました"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "破損したデータを {n} か所スキップしました"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

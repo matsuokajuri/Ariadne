@@ -212,6 +212,8 @@ export component AppWindow inherits Window {
     public function reveal-track() { list.reveal(); }
     public function reveal-page() { rail.reveal(); }
     public function back-to-keys() { keys.focus(); }
+    // 借走按键的那段文字不在了，或者换了
+    public function take-keys() { if (Keys.lent) { Keys.lent = false; keys.focus(); } }
     public function take-find() { find-bar.take(); }
     public function scroll-options(by: length) { settings.scroll(by); }
     public function search-options() { settings.take(); }
@@ -249,6 +251,8 @@ export component AppWindow inherits Window {
     changed page-w => { root.resized(); }
     changed width => { P.window-width = root.width; root.menu = 0; }
     changed bare => { P.over-picture = root.bare; root.menu = 0; }
+    changed panel-w => { root.take-keys(); }
+    changed foot-h => { root.take-keys(); }
     changed desk => { root.menu = 0; Side.rail-over = false; keys.focus(); }
     changed narrow => { Side.rail-over = false; }
 

@@ -10,7 +10,12 @@ use super::{BODY, Kind, MASTER, Maker, Odf, Props, draw, formula, length, sheet}
 #[derive(Default)]
 struct Local {
     rows: Vec<Vec<(Option<f64>, String)>>,
+    /// 一共占了多少内存。
+    size: usize,
 }
+
+/// 图表的数据表最多占多少内存；几十字节就能写出“重复几千遍的几千遍”。
+const MOST: usize = 64 << 20;
 
 impl Local {
     fn read(t: Option<&El>) -> Local {
@@ -26,6 +31,7 @@ impl Local {
             match &*k.name {
                 "table-row" => {
                     let mut row = Vec::new();
+                    let mut size = 0;
                     for c in k.kids.iter().filter(|c| c.name.ends_with("table-cell")) {
                         let v = c
                             .num("value")
@@ -34,18 +40,20 @@ impl Local {
                             .num("number-columns-repeated")
                             .unwrap_or(1.0)
                             .clamp(1.0, 4096.0) as usize;
-                        row.extend(std::iter::repeat_n(
-                            (
-                                v.filter(|v| v.is_finite()),
-                                c.kid("p").map(|p| p.words()).unwrap_or_default(),
-                            ),
-                            n,
-                        ));
+                        let words = c.kid("p").map(|p| p.words()).unwrap_or_default();
+                        let one = 48 + words.len();
+                        let n = n.min((MOST - size) / one);
+                        size += one * n;
+                        let one = (v.filter(|v| v.is_finite()), words);
+                        row.extend(std::iter::repeat_n(one, n));
                     }
+                    let size = size + 48;
                     let n = k
                         .num("number-rows-repeated")
                         .unwrap_or(1.0)
                         .clamp(1.0, 4096.0) as usize;
+                    let n = n.min((MOST - self.size) / size);
+                    self.size += size * n;
                     self.rows.extend(std::iter::repeat_n(row, n));
                 }
                 "table-rows" | "table-header-rows" | "table-row-group" => self.take(k),

@@ -36,6 +36,8 @@ pub const WIDEST: f64 = 1400.0;
 const LEAST: (f64, f64) = (640.0, 420.0);
 /// 格子里的字离边线多远。
 const PAD: f64 = 2.2;
+/// 一格最多排多少字节的文字；Excel 的一格最多三万多字。
+const LONGEST: usize = 100_000;
 
 /// 一块格子，两头都算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -505,6 +507,8 @@ pub struct Tab {
     pub default_hidden: bool,
     /// 没写宽度的列，让里面的数字撑开。
     pub fit: bool,
+    /// 这张表坏了，没读全。
+    pub torn: bool,
     pub merges: Vec<Area>,
     /// 冻结了几行几列。
     pub frozen: (u32, u32),
@@ -648,12 +652,13 @@ impl Tab {
         }
         let mut rows = rows.max(dressed_rows.min(rows + 60));
         let mut cols = cols.max(dressed_cols.min(cols + 12));
+        let most = (rows + 200, cols + 30);
         for m in &self.merges {
             if m.r0 >= rows || m.c0 >= cols {
                 continue;
             }
-            rows = rows.max((m.r1 + 1).min(rows + 200));
-            cols = cols.max((m.c1 + 1).min(cols + 30));
+            rows = rows.max((m.r1 + 1).min(most.0));
+            cols = cols.max((m.c1 + 1).min(most.1));
         }
 
         let mut widths: Vec<f64> = vec![self.default_width; cols as usize];
@@ -671,11 +676,17 @@ impl Tab {
         if self.fit {
             self.fit_numbers(&mut widths, styles);
         }
-        let merged: std::collections::HashSet<u32> = self
-            .merges
-            .iter()
-            .flat_map(|m| m.r0..=m.r1.min(rows))
-            .collect();
+        // 哪些行有合并的格子：先记每一处从哪一行起、到哪一行止，再从头数一遍。
+        let mut merged = vec![0i32; rows as usize + 1];
+        for m in self.merges.iter().filter(|m| m.r0 < rows) {
+            merged[m.r0 as usize] += 1;
+            merged[(m.r1.min(rows - 1) + 1) as usize] -= 1;
+        }
+        let mut open = 0;
+        for n in &mut merged {
+            open += *n;
+            *n = open;
+        }
         let mut heights: Vec<f64> = vec![
             if self.default_hidden {
                 0.0
@@ -689,7 +700,7 @@ impl Tab {
                 (true, _) => 0.0,
                 (_, Some(h)) => f64::from(h),
                 _ => self
-                    .natural(r, styles, &widths, merged.contains(&r.n))
+                    .natural(r, styles, &widths, merged[r.n as usize] > 0)
                     .max(self.default_height),
             };
         }
@@ -966,6 +977,8 @@ pub struct Book {
     pub memo: formula::Memo,
     /// 信息里的一句话。
     pub about: String,
+    /// 坏了、没读全的地方，给用户看的话。
+    pub torn: Vec<String>,
 }
 
 /// 图片，用到时才解开。
@@ -1003,6 +1016,7 @@ impl Book {
             art: None,
             memo: formula::Memo::default(),
             about: String::new(),
+            torn: Vec::new(),
         }
     }
 
@@ -1162,6 +1176,10 @@ impl Pages for Grid {
 
     fn describe(&self) -> String {
         self.book.about.clone()
+    }
+
+    fn torn(&self) -> Vec<String> {
+        self.book.torn.clone()
     }
 
     fn shape(&self) -> crate::Shape {
@@ -1983,6 +2001,10 @@ impl Pane<'_> {
         }
         let gap = shown.gap;
         let mut text = shown.text;
+        // 再长的话，后面的反正画到格子外面去了，排它却要几个 GB 的内存。
+        if text.len() > LONGEST {
+            text.truncate(text.floor_char_boundary(LONGEST));
+        }
         // 不换行的格子里，文字中间的换行不起作用。
         if !style.wrap
             && style.turn != 255
@@ -2026,10 +2048,10 @@ impl Pane<'_> {
                 return vec![(0..text.len(), whole)];
             }
             runs.iter()
-                .filter(|(r, _)| r.end <= text.len())
+                .filter(|(r, _)| r.start < text.len())
                 .map(|(r, f)| {
                     (
-                        r.clone(),
+                        r.start..r.end.min(text.len()),
                         f.as_ref().map_or_else(|| whole.clone(), |f| f.look(k)),
                     )
                 })

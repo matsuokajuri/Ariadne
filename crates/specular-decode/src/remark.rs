@@ -78,4 +78,8 @@ pub enum Unshown {
     Attachment(Arc<str>),
     /// The pages only stand in for a form that a program lays out (dynamic XFA).
     LiveForm,
+    /// This many parts of the file are damaged and left out.
+    Damaged(usize),
+    /// Some of the pictures on the pages drawn so far couldn't be decoded.
+    Pictures,
 }

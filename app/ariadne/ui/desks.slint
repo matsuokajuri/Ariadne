@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, IconButton, Segments, Slider, MenuRow, MenuLine, Hint } from "parts.slint";
+import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint } from "parts.slint";
 import { Choice, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
@@ -19,15 +19,11 @@ component FactRow inherits Rectangle {
         visible: root.fact.value != "";
         Label { text: root.fact.label; font-size: 11px; color: P.ink3; }
         // 能选中、能复制
-        TextInput {
-            read-only: true;
+        Words {
             single-line: false;
             // 路径按词换行会从盘符后面断开
             wrap: root.fact.label == T.t("文件夹") ? char-wrap : word-wrap;
             text: root.fact.value;
-            font-size: 13px;
-            color: P.ink;
-            selection-background-color: P.accent.with-alpha(40%);
             accessible-label: root.fact.label;
         }
     }
@@ -233,15 +229,12 @@ export component Notes inherits Rectangle {
         height: parent.height - 14px;
         content-width: self.width;
         content-height: max(self.height, words.preferred-height);
-        words := TextInput {
+        words := Words {
             width: parent.width;
-            read-only: true;
             single-line: false;
             wrap: word-wrap;
             text: Doc.notes;
-            font-size: 13px;
             color: P.ink2;
-            selection-background-color: P.accent.with-alpha(40%);
         }
     }
     if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: T.t("此幻灯片没有备注"); color: P.ink3; }

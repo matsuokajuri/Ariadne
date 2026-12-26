@@ -43,6 +43,11 @@ export global Keys {
     now(text, turn) => { text }
     // 换了键、换了一类内容就加一，写着的跟着变
     in property <int> turn;
+    // 点进能选中的文字以后，按键照样交给整个窗口
+    callback pressed(string, bool, bool, bool) -> bool;
+    callback back();
+    // 按键正借给一段文字；文字没了要收回来
+    in-out property <bool> lent;
 }
 
 // 线条图标，24×24 的格子，线宽统一。
@@ -114,6 +119,26 @@ export component Label inherits Text {
     color: P.ink;
     font-size: 13px;
     vertical-alignment: center;
+}
+
+// 能选中、能复制的文字。选字用的几个键归它自己，别的键照样管用
+export component Words inherits TextInput {
+    read-only: true;
+    color: P.ink;
+    font-size: 13px;
+    selection-background-color: P.accent.with-alpha(40%);
+    property <bool> picked: self.cursor-position-byte-offset != self.anchor-position-byte-offset;
+    changed has-focus => { Keys.lent = self.has-focus; }
+    key-pressed(e) => {
+        if (e.modifiers.control && (e.text == "a" || e.text == "A")) { return reject; }
+        if (root.picked && e.modifiers.control && (e.text == "c" || e.text == "C" || e.text == Key.Insert)) { return reject; }
+        if (root.picked && e.modifiers.shift && (e.text == Key.LeftArrow || e.text == Key.RightArrow || e.text == Key.UpArrow || e.text == Key.DownArrow || e.text == Key.Home || e.text == Key.End)) { return reject; }
+        if (e.text == Key.Escape) {
+            Keys.back();
+            if (root.picked) { self.clear-selection(); return accept; }
+        }
+        Keys.pressed(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift) ? accept : reject
+    }
 }
 
 export component Icon inherits Path {

@@ -356,22 +356,14 @@ impl Clip {
         if matches!(shape, Shape::Plain) {
             (order, end) = trim_to_edit(order, end, &self.track);
         }
-        let ts = self.track.timescale.max(1) as u64;
-        let delays = order
-            .iter()
-            .enumerate()
-            .map(|(k, &cts)| {
-                let ticks = order
-                    .get(k + 1)
-                    .map_or(end.saturating_sub(cts).max(0) as u64, |n| n.abs_diff(cts))
-                    .min(ts * 10);
-                let d = Duration::from_micros(ticks * 1_000_000 / ts);
-                if d.is_zero() {
-                    Duration::from_millis(33)
-                } else {
-                    d
-                }
-            })
+        // A movie keeps its times: a picture may stand for minutes, and the sound goes on.
+        let longest = match shape {
+            Shape::Plain => Duration::MAX,
+            _ => Duration::from_secs(10),
+        };
+        let delays = frame_times(&order, end, self.track.timescale)
+            .into_iter()
+            .map(|d| d.min(longest))
             .collect();
         let info = AnimationInfo {
             frame_count: Some(order.len() as u32),
@@ -420,6 +412,29 @@ impl Clip {
             info,
         ))
     }
+}
+
+/// How long each frame shown at the ascending times `order` lasts, the last one until `end`.
+///
+/// Taken from the frames' rounded times, not rounded one by one: a 60 fps movie would lose
+/// 0.67 µs a frame, 0.14 s an hour.
+fn frame_times(order: &[i64], end: i64, timescale: u32) -> Vec<Duration> {
+    let first = order.first().copied().unwrap_or(0);
+    let at = |t: i64| {
+        let ticks = u128::from(t.saturating_sub(first).max(0).unsigned_abs());
+        let ns = ticks * 1_000_000_000 / u128::from(timescale.max(1));
+        Duration::from_nanos(u64::try_from(ns).unwrap_or(u64::MAX))
+    };
+    let next = order.iter().skip(1).copied().chain([end]);
+    order
+        .iter()
+        .zip(next)
+        .map(|(&t, next)| at(next).saturating_sub(at(t)))
+        .map(|d| match d.is_zero() {
+            true => Duration::from_millis(33),
+            false => d,
+        })
+        .collect()
 }
 
 /// Whether an H.264 sample (an `avcC` track's) holds an IDR picture.
@@ -1104,30 +1119,25 @@ impl VideoFrames {
                     match r {
                         Ok(()) => self.take_hard(),
                         Err(e) if self.clip.codec == Codec::Hevc => {
-                            // The hardware gave up: start over in software. Pictures before
-                            // `cts` were shown already and are dropped as they come.
+                            // The hardware gave up: on in software from the sync sample
+                            // before (from the start would stall a long movie for minutes).
+                            // Pictures before `cts` were shown already and are dropped as
+                            // they come.
                             debug!(target: specular_log::DECODE, "motion clip: hardware decode failed ({e}), switching to software");
                             let soft = Soft::new(&self.clip.track)
                                 .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
                             self.dec = Backend::Soft(Box::new(soft));
-                            self.next_sample = 0;
-                            self.last_out = None;
-                            self.buffered.clear();
+                            let (from, _) = self.start_for(cts);
+                            self.restart(from)?;
                         }
                         Err(e) if self.clip.codec == Codec::H264 => {
-                            // The hardware gave up: start over in software. Pictures before
-                            // `cts` were shown already and are dropped as they come.
                             debug!(target: specular_log::DECODE, "motion clip: hardware decode failed ({e}), switching to software H.264");
                             let soft =
                                 SwH264::with_order(&self.clip.track.config, self.slots.is_some())
                                     .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
                             self.dec = Backend::H264(Box::new(soft));
-                            self.next_sample = 0;
-                            self.last_out = None;
-                            self.buffered.clear();
-                            if let Some(s) = self.slots.as_mut() {
-                                s.clear();
-                            }
+                            let (from, _) = self.start_for(cts);
+                            self.restart(from)?;
                         }
                         Err(e) if matches!(self.clip.codec, Codec::Av1 | Codec::Vp9) => {
                             // The device can't take the stream, or gave up: on from the sync
@@ -1139,13 +1149,8 @@ impl VideoFrames {
                                 Vpx::for_track(&self.clip.track).map(|d| Backend::Vpx(Box::new(d)))
                             }
                             .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
-                            let samples = &self.clip.track.samples;
-                            self.next_sample = (0..=i)
-                                .rev()
-                                .find(|&j| samples[j].sync && samples[j].cts <= cts)
-                                .unwrap_or(0);
-                            self.last_out = None;
-                            self.buffered.clear();
+                            let (from, _) = self.start_for(cts);
+                            self.restart(from)?;
                         }
                         Err(e) => return Err(hw_err(e)),
                     }
@@ -1578,18 +1583,7 @@ impl Frames for VideoFrames {
             self.k = self.order.len();
             return Ok(true);
         };
-        let samples = &self.clip.track.samples;
-        let i = self
-            .pos
-            .get(&cts)
-            .copied()
-            .unwrap_or(0)
-            .min(samples.len() - 1);
-        let key = (0..=i)
-            .rev()
-            .find(|&j| samples[j].sync && samples[j].cts <= cts)
-            .unwrap_or(0);
-        let key = self.recovery_key(key, i, cts);
+        let (key, i) = self.start_for(cts);
         let flushed = match &self.dec {
             Backend::Hard(_) => self.hard_flushed,
             Backend::Soft(s) => s.flushed,
@@ -1725,6 +1719,26 @@ impl VideoFrames {
     /// serves no target before the latest of them (software HEVC).
     fn discard_before(&mut self, cts: i64) {
         discard_before(&mut self.buffered, &mut self.run_from, cts);
+    }
+
+    /// The sample to start decoding at for the picture presented at `cts`, and that
+    /// picture's own.
+    fn start_for(&mut self, cts: i64) -> (usize, usize) {
+        let samples = &self.clip.track.samples;
+        let i = self.pos.get(&cts).copied().unwrap_or(0);
+        let i = i.min(samples.len().saturating_sub(1));
+        let key = (0..=i)
+            .rev()
+            .find(|&j| samples[j].sync && samples[j].cts <= cts)
+            .unwrap_or(0);
+        (self.recovery_key(key, i, cts), i)
+    }
+
+    /// The last frame stays for `more` longer (the sound goes on after it).
+    pub fn hold_last(&mut self, more: Duration) {
+        if let Some(d) = self.delays.last_mut() {
+            *d = d.saturating_add(more);
+        }
     }
 
     /// The state that goes with a decoder about to decode sample `from`.
@@ -2142,5 +2156,28 @@ mod tests {
             n += 1;
         }
         assert!(n > 0, "no clips with .yuv references");
+    }
+}
+
+#[cfg(test)]
+mod time_tests {
+    use super::*;
+
+    #[test]
+    fn frame_times_do_not_drift() {
+        // An hour at 60 fps in 1/90000 s, and at 59.94 fps in 1/60000 s.
+        for (step, scale) in [(1500, 90_000), (1001, 60_000), (1, 60)] {
+            let n = 216_000;
+            let order: Vec<i64> = (0..n).map(|k| 700 + k * step).collect();
+            let times = frame_times(&order, 700 + n * step, scale);
+            let sum: Duration = times.iter().sum();
+            let whole = n as f64 * step as f64 / f64::from(scale);
+            assert!((sum.as_secs_f64() - whole).abs() < 1e-6, "{step}/{scale}");
+        }
+        // A picture that stands for a minute keeps it; one without a length gets a frame's.
+        let t = frame_times(&[0, 1000, 61_000], 61_000, 1000);
+        let ms = Duration::from_millis;
+        assert_eq!(t, [ms(1000), ms(60_000), ms(33)]);
+        assert!(frame_times(&[], 0, 0).is_empty());
     }
 }

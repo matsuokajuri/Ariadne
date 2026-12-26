@@ -380,6 +380,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         contents: (contents.len() > 1).then(|| contents.into()),
         markup: made.review.changed.then_some(made.review.markup),
         remarks: made.review.done(&seen["remarks"]).into(),
+        torn: made.kit.torn(),
     });
     Ok(Arc::new(Leaf {
         inner,
@@ -396,6 +397,7 @@ struct Book {
     /// 有没定下来的改动的，现在是不是标出来了。
     markup: Option<bool>,
     remarks: Arc<[Remark]>,
+    torn: Vec<String>,
 }
 
 /// 印好的一页，加上原来文档里的目录和页名。
@@ -474,6 +476,11 @@ impl Session for Leaf {
 
 fn leaf(s: &dyn Session) -> Option<&Leaf> {
     s.as_any()?.downcast_ref()
+}
+
+/// 坏了、没读全的地方。
+pub fn torn(s: &dyn Session) -> Vec<String> {
+    leaf(s).map_or_else(Vec::new, |l| l.book.torn.clone())
 }
 
 /// 是演示文稿，不是一般的文档。

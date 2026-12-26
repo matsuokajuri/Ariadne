@@ -118,7 +118,9 @@ pub(crate) fn load(d: &[u8]) -> Result<Module, Error> {
         let ls = usize::from(be16(h, 26)) * 2;
         let ll = usize::from(be16(h, 28)) * 2;
         let avail = d.len().saturating_sub(at).min(length).min(MAX_SAMPLE);
-        let data: Vec<f32> = d[at..at + avail]
+        let data: Vec<f32> = d
+            .get(at..at + avail)
+            .unwrap_or_default()
             .iter()
             .map(|&b| f32::from(b as i8) / 128.0)
             .collect();

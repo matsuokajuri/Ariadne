@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "Bu sayfanın verileri bozuk. İçeriğin bir kısmı eksik"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Bu DWG sürümü desteklenmiyor"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "Dinamik formlar (XFA) yalnızca Adobe Acrobat'ta görüntülenebilir. Şu anda yalnızca yer tutucu sayfa gösteriliyor"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "{n} bozuk bölüm atlandı"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Dosya tam değil. Sondaki veriler eksik"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "Bazı resimler gösterilmiyor"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "Resim verileri bozuk veya eksik. Resmin bazı bölümleri yok"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "Eksik dokular: {files}"
 
@@ -1692,6 +1712,10 @@ msgstr "Biçimlendirme değiştirildi"
 msgid "［图］"
 msgstr "[Resim]"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} resim gösterilmiyor"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "Sayfa içeriklerini barındıran {name} dosyası eksik. Bu dosyayla aynı adlı klasörü dosyanın yanına yerleştirin"
@@ -1909,6 +1933,18 @@ msgstr "SmartArt grafiği (veriler eksik)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} satır × {columns} sütun"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "“{name}” çalışma sayfası bozuk. İçeriği eksik veya hatalı olabilir"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "Bu çalışma sayfası okunamadı"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "Metin verileri bozuk. Bazı hücreler gösterilemiyor"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "Bazı grafikler gösterilmiyor"
@@ -1916,14 +1952,6 @@ msgstr "Bazı grafikler gösterilmiyor"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n} grafik gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "Bazı resimler gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n} resim gösterilmiyor"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "Hareketli görüntü, yalnızca ilk kare gösteriliyor"
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "Yalnızca ilk kare gösteriliyor"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "Dosya tam değil. Sondaki veriler eksik"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n} gizli nesne gösterilmiyor"
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "Bozuk veriler atlandı"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "{n} bozuk bölüm atlandı"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

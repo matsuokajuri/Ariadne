@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "ข้อมูลของหน้านี้เสียหาย เนื้อหาบางส่วนขาดหาย"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "ไม่รองรับ DWG เวอร์ชันนี้"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "ฟอร์มแบบไดนามิก (XFA) ดูได้ด้วย Adobe Acrobat เท่านั้น ขณะนี้แสดงเฉพาะหน้าตัวแทน"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "ข้ามข้อมูลที่เสียหาย {n} ส่วนแล้ว"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "ไฟล์ไม่สมบูรณ์ ข้อมูลส่วนท้ายขาดหาย"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "รูปภาพบางส่วนไม่ได้แสดง"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "ข้อมูลรูปภาพเสียหายหรือไม่สมบูรณ์ ภาพบางส่วนขาดหาย"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "ไม่พบเท็กซ์เจอร์: {files}"
 
@@ -1692,6 +1712,10 @@ msgstr "เปลี่ยนการจัดรูปแบบ"
 msgid "［图］"
 msgstr "[รูปภาพ]"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "รูปภาพ {n} รูปไม่ได้แสดง"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "ไม่พบ {name} ซึ่งเก็บเนื้อหาของแผ่นงาน โปรดวางโฟลเดอร์ที่มีชื่อเดียวกันไว้ที่เดียวกับไฟล์นี้"
@@ -1909,6 +1933,18 @@ msgstr "กราฟิก SmartArt (ไม่มีข้อมูล)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} แถว × {columns} คอลัมน์"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "แผ่นงาน “{name}” เสียหาย เนื้อหาอาจขาดหายหรือไม่ถูกต้อง"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "ไม่สามารถอ่านแผ่นงานนี้ได้"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "ข้อมูลข้อความเสียหาย ไม่สามารถแสดงบางเซลล์ได้"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "กราฟิกบางส่วนไม่ได้แสดง"
@@ -1916,14 +1952,6 @@ msgstr "กราฟิกบางส่วนไม่ได้แสดง"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "กราฟิก {n} รายการไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "รูปภาพบางส่วนไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "รูปภาพ {n} รูปไม่ได้แสดง"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "ภาพเคลื่อนไหว แสดงเฉพาะเ�
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "แสดงเฉพาะเฟรมแรก"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "ไฟล์ไม่สมบูรณ์ ข้อมูลส่วนท้ายขาดหาย"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "วัตถุที่ซ่อน {n} รายการไม่ไ�
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "ข้ามข้อมูลที่เสียหายแล้ว"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "ข้ามข้อมูลที่เสียหาย {n} ส่วนแล้ว"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

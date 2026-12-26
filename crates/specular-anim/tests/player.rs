@@ -116,8 +116,12 @@ fn finite_loops_stop_on_last_frame() {
     let (mut p, _) = player(FakeSpec::new(3, ms(10), 8, 8), true, 2, cfg());
     let t0 = Instant::now();
     tick(&mut p, t0);
-    let r = tick(&mut p, t0 + ms(1000));
+    // The last frame of the last loop has its time too.
+    let r = tick(&mut p, t0 + ms(50));
     assert_eq!(shown(&r), Some(2));
+    assert_eq!(r.next_deadline, Some(t0 + ms(60)));
+    assert!(p.is_playing());
+    let r = tick(&mut p, t0 + ms(1000));
     assert!(r.next_deadline.is_none());
     assert!(p.position().finished);
     assert!(!p.is_playing());
@@ -733,4 +737,31 @@ fn a_jump_to_a_cached_frame_starts_over_for_the_gap_when_the_decoder_cannot_seek
     p.seek(60);
     assert_eq!(shown(&tick(&mut p, t)), Some(60));
     plays_on(&mut p, 5, 25, t + ms(1));
+}
+
+/// A movie of one long picture: it is shown for its whole time, and seeking goes into it.
+#[test]
+fn one_long_frame_plays_and_seeks() {
+    let (mut p, _) = player(FakeSpec::new(1, ms(1000), 8, 8), true, 1, cfg());
+    let t0 = Instant::now();
+    let r = tick(&mut p, t0);
+    assert_eq!(shown(&r), Some(0));
+    assert_eq!(r.next_deadline, Some(t0 + ms(1000)));
+    assert_eq!(p.time(t0 + ms(400)), Some(ms(400)));
+    assert!(p.seek_time(ms(700)));
+    assert_eq!(p.time(t0 + ms(400)), Some(ms(700)));
+    let r = tick(&mut p, t0 + ms(400));
+    assert_eq!(r.next_deadline, Some(t0 + ms(700)));
+    assert!(p.is_playing());
+    // Paused, a seek stays where it went.
+    p.pause(t0 + ms(500));
+    assert!(p.seek_time(ms(250)));
+    tick(&mut p, t0 + ms(600));
+    assert_eq!(p.time(t0 + ms(900)), Some(ms(250)));
+    p.play(t0 + ms(900));
+    assert_eq!(p.time(t0 + ms(1000)), Some(ms(350)));
+    tick(&mut p, t0 + ms(1649));
+    assert!(!p.position().finished);
+    tick(&mut p, t0 + ms(1650));
+    assert!(p.position().finished);
 }

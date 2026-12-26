@@ -32,6 +32,10 @@ msgstr "{label}：{value}"
 msgid "{name}（{note}）"
 msgstr "{name}（{note}）"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "此頁資料已損毀，缺少部分內容"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "不支援此版本的 DWG"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "動態表單（XFA）須使用 Adobe Acrobat 檢視，目前僅顯示預留位置頁面"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "已略過 {n} 處損毀的資料"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "檔案不完整，缺少結尾資料"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "部分圖片未顯示"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "影像資料已損毀或不完整，缺少部分畫面"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "缺少貼圖：{files}"
 
@@ -1692,6 +1712,10 @@ msgstr "格式變更"
 msgid "［图］"
 msgstr "［圖片］"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} 張圖片未顯示"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "缺少存放表格內容的 {name}，請將同名資料夾與此檔案放在同一位置"
@@ -1909,6 +1933,18 @@ msgstr "SmartArt 圖形（缺少資料）"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} 列 × {columns} 欄"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "工作表「{name}」已損毀，內容可能缺漏或有誤"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "無法讀取此工作表"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "文字內容已損毀，部分儲存格無法顯示"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "部分圖形未顯示"
@@ -1916,14 +1952,6 @@ msgstr "部分圖形未顯示"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n} 個圖形未顯示"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "部分圖片未顯示"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n} 張圖片未顯示"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "動態影像，僅顯示第一個影格"
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "僅顯示第一個影格"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "檔案不完整，缺少結尾資料"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n} 個隱藏物件未顯示"
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "已略過損毀的資料"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "已略過 {n} 處損毀的資料"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

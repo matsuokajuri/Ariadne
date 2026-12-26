@@ -143,6 +143,8 @@ pub struct Player {
     /// The pending frame is a seek's (or the drag let go): a strip frame near it shows
     /// meanwhile.
     landing: bool,
+    /// How far into the pending frame playback goes on (ns): a frame may stand for minutes.
+    aim: u64,
     strip: Option<Strip>,
 }
 
@@ -200,6 +202,7 @@ impl Player {
             resume: false,
             back: false,
             landing: false,
+            aim: 0,
             strip: None,
         }
     }
@@ -262,7 +265,7 @@ impl Player {
     /// being fetched for a seek, else the play clock while playing, else the frame on screen.
     pub fn time(&self, now: Instant) -> Option<Duration> {
         let t = if let Some(p) = self.pending {
-            self.tl.start_of(p)?
+            self.tl.start_of(p)?.saturating_add(self.aim)
         } else if self.playing && self.base_at.is_some() {
             self.play_t(now)
         } else if let Some(t) = self.paused_t {
@@ -318,9 +321,13 @@ impl Player {
                 self.landing = false;
                 self.stalled = false;
                 self.show(p, f, &mut res);
+                let aim = std::mem::take(&mut self.aim);
                 if self.playing {
                     self.anchor(p, now);
+                    self.base_t += aim;
                     res.due = Some(now);
+                } else if aim > 0 {
+                    self.paused_t = self.tl.start_of(p).map(|t| t + aim);
                 }
             } else {
                 if (self.scrubbing || self.landing)
@@ -355,7 +362,7 @@ impl Player {
                         res.due = Some(self.instant_of(due));
                         self.stalled = false;
                         self.show(b, f, &mut res);
-                        if last && b == target {
+                        if last && b == target && self.over(t) {
                             self.finish();
                         }
                     }
@@ -367,7 +374,7 @@ impl Player {
                         }
                     }
                 }
-            } else if last {
+            } else if last && self.over(t) {
                 self.finish();
             }
         }
@@ -391,7 +398,7 @@ impl Player {
             }
         } else if self.playing
             && self.pending.is_none()
-            && !(self.complete && self.tl.count() == Some(1))
+            && !(self.complete && self.tl.count() == Some(1) && self.end_seq().is_none())
             && let Some(s) = self.shown_seq()
             && let Some(t) = self.tl.start_of(s + 1)
         {
@@ -504,6 +511,7 @@ impl Player {
             self.stalled = false;
         }
         self.landing = false;
+        self.aim = 0;
         let at = self.pending.or(self.shown_seq()).map(|s| self.tl.idx(s));
         if let Some(at) = at.filter(|&a| a != index) {
             self.back = index < at;
@@ -524,7 +532,37 @@ impl Player {
             self.playing = std::mem::take(&mut self.resume);
         }
         self.landing = true;
+        self.aim = 0;
         self.place(index);
+    }
+
+    /// [`Player::seek`] to the time `t` into the loop, not only to the frame shown then.
+    /// False while the frames' times are not known.
+    pub fn seek_time(&mut self, t: Duration) -> bool {
+        let Some(i) = self.index_at(t) else {
+            return false;
+        };
+        self.seek(i);
+        self.aim = self.within(i, t);
+        true
+    }
+
+    /// [`Player::scrub`] to the time `t` into the loop.
+    pub fn scrub_time(&mut self, t: Duration) -> bool {
+        let Some(i) = self.index_at(t) else {
+            return false;
+        };
+        self.scrub(i);
+        self.aim = self.within(i, t);
+        true
+    }
+
+    /// How far (ns) `t` is into frame `i`, short of its end.
+    fn within(&self, i: u32, t: Duration) -> u64 {
+        let s = self.tl.pos_of(i);
+        let start = self.tl.start_of(s).unwrap_or(0);
+        let long = self.tl.start_of(s + 1).unwrap_or(start) - start;
+        dur_ns(t).saturating_sub(start).min(long.saturating_sub(1))
     }
 
     /// The frame to show next is `index`.
@@ -688,6 +726,12 @@ impl Player {
         self.shown = Some((s, f));
     }
 
+    /// Whether the last frame has had its time at play time `t`.
+    fn over(&self, t: u64) -> bool {
+        let end = self.end_seq().and_then(|e| self.tl.start_of(e));
+        end.is_none_or(|e| t >= e)
+    }
+
     fn finish(&mut self) {
         self.finished = true;
         self.playing = false;
@@ -696,6 +740,7 @@ impl Player {
 
     fn stop_for_step(&mut self) {
         self.scrubbing = false;
+        self.aim = 0;
         self.landing = false;
         self.resume = false;
         self.playing = false;

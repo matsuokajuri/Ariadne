@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/chm.rs
+msgid "此页数据已损坏，部分内容缺失"
+msgstr "Dane tej strony są uszkodzone. Brakuje części zawartości"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Ta wersja formatu DWG nie jest obsługiwana"
@@ -1276,6 +1280,22 @@ msgid "动态表单（XFA）需使用 Adobe Acrobat 查看，当前仅显示占�
 msgstr "Formularze dynamiczne (XFA) można wyświetlić tylko w programie Adobe Acrobat. Wyświetlana jest tylko strona zastępcza"
 
 #: ariadne-read/src/lib.rs
+msgid "已跳过 {n} 处损坏的数据"
+msgstr "Pominięto {n|1 uszkodzony fragment danych|# uszkodzone fragmenty danych|# uszkodzonych fragmentów danych}"
+
+#: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Plik jest niekompletny. Brakuje danych na końcu"
+
+#: ariadne-read/src/lib.rs
+msgid "部分图片未显示"
+msgstr "Niektóre obrazy nie są wyświetlane"
+
+#: ariadne-read/src/lib.rs
+msgid "图像数据已损坏或不完整，部分画面缺失"
+msgstr "Dane obrazu są uszkodzone lub niekompletne. Brakuje fragmentów obrazu"
+
+#: ariadne-read/src/lib.rs
 msgid "缺少贴图：{files}"
 msgstr "Brakujące tekstury: {files}"
 
@@ -1692,6 +1712,10 @@ msgstr "Zmieniono formatowanie"
 msgid "［图］"
 msgstr "[Obraz]"
 
+#: ariadne-read/src/office/draw.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|1 obraz nie jest wyświetlany|# obrazy nie są wyświetlane|# obrazów nie jest wyświetlanych}"
+
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
 msgstr "Brak elementu {name}, który zawiera treść arkuszy. Umieść folder o tej samej nazwie obok tego pliku"
@@ -1909,6 +1933,18 @@ msgstr "Grafika SmartArt (brak danych)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|1 wiersz|# wiersze|# wierszy} × {columns|1 kolumna|# kolumny|# kolumn}"
 
+#: ariadne-read/src/office/xlsx.rs
+msgid "工作表“{name}”已损坏，内容可能缺失或有误"
+msgstr "Arkusz „{name}” jest uszkodzony. Jego zawartość może być niepełna lub nieprawidłowa"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "无法读取此工作表"
+msgstr "Nie można odczytać tego arkusza"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "文字内容已损坏，部分单元格无法显示"
+msgstr "Dane tekstowe są uszkodzone. Niektórych komórek nie można wyświetlić"
+
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
 msgstr "Niektóre elementy graficzne nie są wyświetlane"
@@ -1916,14 +1952,6 @@ msgstr "Niektóre elementy graficzne nie są wyświetlane"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个图形未显示"
 msgstr "{n|1 element graficzny nie jest wyświetlany|# elementy graficzne nie są wyświetlane|# elementów graficznych nie jest wyświetlanych}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分图片未显示"
-msgstr "Niektóre obrazy nie są wyświetlane"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 张图片未显示"
-msgstr "{n|1 obraz nie jest wyświetlany|# obrazy nie są wyświetlane|# obrazów nie jest wyświetlanych}"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形仅显示为方框"
@@ -1980,10 +2008,6 @@ msgstr "Obraz animowany, wyświetlana jest tylko pierwsza klatka"
 #: ariadne-read/src/partial.rs
 msgid "仅显示第一帧"
 msgstr "Wyświetlana jest tylko pierwsza klatka"
-
-#: ariadne-read/src/partial.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "Plik jest niekompletny. Brakuje danych na końcu"
 
 #: ariadne-read/src/partial.rs
 msgid "未加载贴图"
@@ -2056,10 +2080,6 @@ msgstr "{n|1 ukryty obiekt nie jest wyświetlany|# ukryte obiekty nie są wyświ
 #: ariadne-read/src/partial.rs
 msgid "已跳过损坏的数据"
 msgstr "Pominięto uszkodzone dane"
-
-#: ariadne-read/src/partial.rs
-msgid "已跳过 {n} 处损坏的数据"
-msgstr "Pominięto {n|1 uszkodzony fragment danych|# uszkodzone fragmenty danych|# uszkodzonych fragmentów danych}"
 
 #: ariadne-read/src/partial.rs
 msgid "包含多个模型，仅显示第一个"

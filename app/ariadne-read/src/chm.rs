@@ -4,6 +4,8 @@
 //! 目录里没有、只有链接点得到的网页排在最后。
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
+use std::ops::Range;
 use std::sync::Arc;
 
 use encoding_rs::Encoding;
@@ -49,6 +51,9 @@ struct Entry {
     len: u64,
 }
 
+/// 解开的内容，和里面解不开、空着的几段。
+type Unpacked = (Vec<u8>, Vec<Range<u64>>);
+
 struct Chm<'a> {
     raw: &'a [u8],
     /// 不压缩的内容从文件的哪里开始。
@@ -60,12 +65,14 @@ struct Chm<'a> {
     lang: u32,
     /// 压缩的内容，全部解开。
     body: Vec<u8>,
+    /// `body` 里解不开、空着的几段。
+    torn: Vec<Range<u64>>,
 }
 
 impl<'a> Chm<'a> {
     fn open(raw: &'a [u8]) -> Result<Chm<'a>> {
         let mut c = Self::index(raw).ok_or_else(|| broken("directory"))?;
-        c.body = c.unpack().ok_or_else(|| broken("compressed data"))??;
+        (c.body, c.torn) = c.unpack().ok_or_else(|| broken("compressed data"))??;
         Ok(c)
     }
 
@@ -84,6 +91,7 @@ impl<'a> Chm<'a> {
             order: Vec::new(),
             lang: long(raw, 0x14)?,
             body: Vec::new(),
+            torn: Vec::new(),
         };
         let head = raw.get(dir..)?;
         if !head.starts_with(b"ITSP") {
@@ -155,12 +163,24 @@ impl<'a> Chm<'a> {
         all.get(from..to.min(all.len()))
     }
 
-    /// 解开压缩的那一段。外层 `None` 是文件坏了。
-    fn unpack(&self) -> Option<Result<Vec<u8>>> {
+    /// 这个文件里有没有解不开、缺了的地方。
+    fn hurt(&self, name: &str) -> bool {
+        let Some(e) = self.files.get(name) else {
+            return false;
+        };
+        let to = e.at.saturating_add(e.len);
+        if e.packed {
+            return self.torn.iter().any(|t| t.start < to && e.at < t.end);
+        }
+        to.saturating_add(self.base as u64) > self.raw.len() as u64
+    }
+
+    /// 解开压缩的那一段，和里面解不开的几段。外层 `None` 是文件坏了。
+    fn unpack(&self) -> Option<Result<Unpacked>> {
         const AT: &str = "::dataspace/storage/mscompressed/";
         let Some(data) = self.read(&format!("{AT}content")) else {
             // 有些只有几个网页，没有压缩。
-            return Some(Ok(Vec::new()));
+            return Some(Ok(Default::default()));
         };
         let control = self.read(&format!("{AT}controldata"))?;
         if control.get(4..8)? != b"LZXC" {
@@ -191,7 +211,7 @@ impl<'a> Chm<'a> {
         at.push((packed as usize).min(data.len()));
         let frames: Vec<usize> = (0..at.len() - 1).collect();
         // 每个重来点互不相干，一起解。坏了的一段空着，不连累别的。
-        let parts: Vec<Vec<u8>> = frames
+        let parts: Vec<(Vec<u8>, Option<Range<u64>>)> = frames
             .par_chunks(reset)
             .map(|part| {
                 let want = |f: usize| size.saturating_sub(f * FRAME).min(FRAME);
@@ -205,11 +225,19 @@ impl<'a> Chm<'a> {
                         }
                     }
                 }
+                let from = (part[0] * FRAME) as u64;
+                let lost = from + out.len() as u64..from + whole as u64;
                 out.resize(whole, 0);
-                out
+                (out, (!lost.is_empty()).then_some(lost))
             })
             .collect();
-        Some(Ok(parts.concat()))
+        let mut body = Vec::with_capacity(size);
+        let mut torn = Vec::new();
+        for (part, lost) in parts {
+            body.extend(part);
+            torn.extend(lost);
+        }
+        Some(Ok((body, torn)))
     }
 }
 
@@ -544,9 +572,23 @@ fn bind(raw: &[u8]) -> Result<Vec<u8>> {
         ));
     }
 
+    // 一小段内容可以被很多个名字指着，解出来以前先算算总共有多少。
+    let whole: usize = kept.iter().filter_map(|n| c.read(n)).map(<[u8]>::len).sum();
+    if whole as u64 > MOST {
+        return Err(DecodeError::TooLarge);
+    }
+
     let pages: Vec<String> = spine
         .par_iter()
-        .map(|n| relink(&decode(c.read(n).unwrap_or_default(), usual), n, &ids))
+        .map(|n| {
+            let mut page = relink(&decode(c.read(n).unwrap_or_default(), usual), n, &ids);
+            if c.hurt(n) {
+                page = page.replace('\0', "");
+                let told = t!("此页数据已损坏，部分内容缺失");
+                let _ = write!(page, "<p><b>{}</b></p>", specular_epub::html_escape(told));
+            }
+            page
+        })
         .collect();
     let mut book = Builder::default();
     book.meta.title = usual.decode_without_bom_handling(&a.title).0.into_owned();
