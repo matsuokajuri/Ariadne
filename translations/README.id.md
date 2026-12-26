@@ -159,6 +159,7 @@ Tombol lainnya digunakan untuk navigasi di dalam file, dan fungsinya bergantung 
 | Roda mouse | Volume | Gulir | Gulir | Zoom |
 
 - Video dan musik: <kbd>M</kbd> membisukan suara; <kbd>[</kbd> <kbd>]</kbd> memperlambat, mempercepat pemutaran; <kbd>V</kbd> menampilkan atau menyembunyikan subtitel; <kbd>Z</kbd> <kbd>X</kbd> menampilkan subtitel lebih awal, lebih lambat; <kbd>A</kbd> mengganti trek audio; <kbd>B</kbd> menetapkan titik awal, lalu titik akhir pengulangan A-B, dan membatalkannya pada penekanan ketiga; <kbd>,</kbd> <kbd>.</kbd> berpindah ke bingkai sebelumnya, berikutnya.
+- Tombol media: selama musik atau video dibuka, tombol media putar/jeda, sebelumnya, dan berikutnya pada keyboard tetap berfungsi meskipun Ariadne berjalan di latar belakang. Panel media sistem dan layar kunci menampilkan konten yang sedang diputar. Fitur ini dapat dinonaktifkan di pengaturan.
 - Gambar: <kbd>R</kbd> merotasi 90 derajat. Gambar teknik dan peta: <kbd>M</kbd> mengukur jarak. Tabel dan gambar teknik: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> berpindah antartab di bagian bawah. Tabel: tahan <kbd>Shift</kbd> saat berpindah untuk memperluas pilihan.
 - Roda mouse berfungsi sebagai zoom pada model 3D, gambar teknik, dan peta; pada CT dan pemindaian tomografi lainnya, roda mouse dan tombol panah digunakan untuk berpindah irisan demi irisan. Menggulir sambil menahan <kbd>Ctrl</kbd> selalu berfungsi sebagai zoom.
 

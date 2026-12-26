@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "पहले कोई वीडियो खोलें, फिर सबटाइटल फ़ाइल खींचकर छोड़ें"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n|# फ़ाइल खोली गई|# फ़ाइलें खोली गईं}"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n|# असमर्थित फ़ाइल|# असमर्थित फ़ाइलें}"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "छोड़ दिया गया: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}” से मेल खाने वाला कोई वीडियो या संगीत नहीं मिला"
 
@@ -2446,6 +2434,50 @@ msgstr "अंत तक पहुँच गए। खोज प्रारं�
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "प्रारंभ तक पहुँच गए। खोज अंत से जारी है"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "खोला जा रहा है…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "इस फ़ोल्डर में कोई समर्थित फ़ाइल नहीं है"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "यह प्लेलिस्ट पढ़ी नहीं जा सकी"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "प्लेलिस्ट खाली है"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "प्लेलिस्ट की कोई भी फ़ाइल मौजूद नहीं है"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "प्लेलिस्ट में केवल नेटवर्क पते हैं। Ariadne केवल स्थानीय फ़ाइलों का समर्थन करता है"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n|# अनुपलब्ध फ़ाइल|# अनुपलब्ध फ़ाइलें}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n|# नेटवर्क पता|# नेटवर्क पते}"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "छोड़ दिया गया: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|# फ़ाइल खोली गई|# फ़ाइलें खोली गईं}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|# असमर्थित फ़ाइल|# असमर्थित फ़ाइलें}"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "चौड़ाई फ़िट करें"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "इस फ़ोल्डर में कोई समर्थित फ़ाइल नहीं है"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "यह प्लेलिस्ट पढ़ी नहीं जा सकी"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "प्लेलिस्ट खाली है"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "प्लेलिस्ट की कोई भी फ़ाइल मौजूद नहीं है"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "प्लेलिस्ट में केवल नेटवर्क पते हैं। Ariadne केवल स्थानीय फ़ाइलों का समर्थन करता है"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n|# अनुपलब्ध फ़ाइल|# अनुपलब्ध फ़ाइलें}"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n|# नेटवर्क पता|# नेटवर्क पते}"
+msgid "正在读取文件夹…"
+msgstr "फ़ोल्डर पढ़ा जा रहा है…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "यह अंतिम फ़ाइल है"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "यह पहली फ़ाइल है"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "खोला जा रहा है…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "प्लेबैक के दौरान कंप्यूटर �
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "वीडियो और स्लाइड शो के दौरान स्क्रीन चालू रहती है। संगीत चलने के दौरान कंप्यूटर स्लीप मोड में नहीं जाता"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "सिस्टम मीडिया नियंत्रण"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "कीबोर्ड की मीडिया कुंजियों पर प्रतिक्रिया करता है और चल रही सामग्री को सिस्टम के मीडिया पैनल तथा लॉक स्क्रीन पर दिखाता है"
 
 #: ariadne/src/settings.rs
 msgid "操作"

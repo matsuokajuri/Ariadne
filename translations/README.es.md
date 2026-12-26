@@ -159,6 +159,7 @@ Las demás teclas sirven para desplazarse dentro de un archivo; su función depe
 | Rueda del mouse | Volumen | Desplazarse | Desplazarse | Zoom |
 
 - Video y música: <kbd>M</kbd> silencia el sonido, <kbd>[</kbd> <kbd>]</kbd> reducen y aumentan la velocidad de reproducción, <kbd>V</kbd> muestra u oculta los subtítulos, <kbd>Z</kbd> <kbd>X</kbd> adelantan y retrasan los subtítulos, <kbd>A</kbd> cambia la pista de audio, <kbd>B</kbd> establece primero el inicio y después el final de una repetición A-B y la cancela al presionarla por tercera vez, <kbd>,</kbd> <kbd>.</kbd> pasan al fotograma anterior y al siguiente.
+- Teclas multimedia: mientras haya música o un vídeo abierto, las teclas multimedia de reproducir/pausar, anterior y siguiente del teclado funcionan incluso con Ariadne en segundo plano. El panel multimedia del sistema y la pantalla de bloqueo muestran el contenido en reproducción. Esta función se puede desactivar en la configuración.
 - Imágenes: <kbd>R</kbd> gira 90 grados. Planos y mapas: <kbd>M</kbd> sirve para medir. Tablas y planos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> cambian entre las pestañas de la parte inferior. Tablas: mantenga presionada la tecla <kbd>Shift</kbd> mientras se desplaza para ampliar la selección.
 - En los modelos 3D, los planos y los mapas, la rueda del mouse aplica zoom; en las TC y otros estudios por cortes, la rueda y las teclas de dirección pasan de un corte a otro. Con la tecla <kbd>Ctrl</kbd> presionada, la rueda siempre aplica zoom.
 

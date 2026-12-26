@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "Apri prima un video, poi trascina il file di sottotitoli"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n|Aperto 1 file|Aperti # file}"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n|1 file non supportato|# file non supportati}"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "Elementi ignorati: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "Nessun video o brano musicale corrispondente a “{name}”"
 
@@ -2446,6 +2434,50 @@ msgstr "Fine raggiunta. La ricerca riprende dall’inizio"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Inizio raggiunto. La ricerca riprende dalla fine"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "Apertura in corso…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "Questa cartella non contiene file supportati"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "Impossibile leggere questa playlist"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "La playlist è vuota"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "Nessuno dei file della playlist esiste"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "La playlist contiene solo indirizzi di rete. Ariadne supporta solo file locali"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n|1 file mancante|# file mancanti}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n|1 indirizzo di rete|# indirizzi di rete}"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "Elementi ignorati: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|Aperto 1 file|Aperti # file}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|1 file non supportato|# file non supportati}"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "Adatta larghezza"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "Questa cartella non contiene file supportati"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "Impossibile leggere questa playlist"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "La playlist è vuota"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "Nessuno dei file della playlist esiste"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "La playlist contiene solo indirizzi di rete. Ariadne supporta solo file locali"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n|1 file mancante|# file mancanti}"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n|1 indirizzo di rete|# indirizzi di rete}"
+msgid "正在读取文件夹…"
+msgstr "Lettura della cartella…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "Questo è l’ultimo file"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "Questo è il primo file"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "Apertura in corso…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "Mantieni attivo il computer durante la riproduzione"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "Lo schermo resta acceso durante i video e le presentazioni. Il computer non passa alla sospensione durante la riproduzione di musica"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "Controlli multimediali del sistema"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "Risponde ai tasti multimediali della tastiera e mostra il contenuto in riproduzione nel pannello multimediale del sistema e nella schermata di blocco"
 
 #: ariadne/src/settings.rs
 msgid "操作"

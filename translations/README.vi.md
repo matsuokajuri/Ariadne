@@ -159,6 +159,7 @@ Các phím còn lại dùng để di chuyển trong tệp và có chức năng k
 | Con lăn chuột | Âm lượng | Cuộn | Cuộn | Thu phóng |
 
 - Video và nhạc: <kbd>M</kbd> tắt tiếng; <kbd>[</kbd> <kbd>]</kbd> giảm, tăng tốc độ phát; <kbd>V</kbd> hiện hoặc ẩn phụ đề; <kbd>Z</kbd> <kbd>X</kbd> hiển thị phụ đề sớm hơn, muộn hơn; <kbd>A</kbd> chuyển rãnh âm thanh; <kbd>B</kbd> lần lượt đặt điểm đầu và điểm cuối của vòng lặp A-B, nhấn lần thứ ba để hủy; <kbd>,</kbd> <kbd>.</kbd> chuyển đến khung hình trước, khung hình tiếp theo.
+- Phím phương tiện: khi đang mở nhạc hoặc video, các phím phát/tạm dừng, trước và tiếp theo trên bàn phím vẫn hoạt động ngay cả khi Ariadne chạy trong nền. Bảng phương tiện của hệ thống và màn hình khóa hiển thị nội dung đang phát. Có thể tắt tính năng này trong phần cài đặt.
 - Ảnh: <kbd>R</kbd> xoay 90 độ. Bản vẽ và bản đồ: <kbd>M</kbd> đo khoảng cách. Bảng và bản vẽ: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> chuyển giữa các tab ở phía dưới. Bảng: giữ <kbd>Shift</kbd> trong khi di chuyển để mở rộng vùng chọn.
 - Con lăn chuột dùng để thu phóng mô hình 3D, bản vẽ và bản đồ; đối với ảnh chụp CT và các loại ảnh chụp cắt lớp khác, con lăn chuột và các phím mũi tên dùng để chuyển qua từng lát cắt. Thao tác lăn chuột trong khi giữ <kbd>Ctrl</kbd> luôn là thu phóng.
 

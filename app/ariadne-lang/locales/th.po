@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "โปรดเปิดวิดีโอก่อน แล้วลากไฟล์คำบรรยายมาวาง"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "เปิดแล้ว {n} ไฟล์"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "ไฟล์ที่ไม่รองรับ {n} ไฟล์"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "ข้ามแล้ว: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "ไม่พบวิดีโอหรือเพลงที่ตรงกับ “{name}”"
 
@@ -2446,6 +2434,50 @@ msgstr "ถึงจุดสิ้นสุดแล้ว ค้นหาต�
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "ถึงจุดเริ่มต้นแล้ว ค้นหาต่อจากจุดสิ้นสุด"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "กำลังเปิด…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "โฟลเดอร์นี้ไม่มีไฟล์ที่รองรับ"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "ไม่สามารถอ่านเพลย์ลิสต์นี้ได้"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "เพลย์ลิสต์ว่างเปล่า"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "ไฟล์ทั้งหมดในเพลย์ลิสต์ไม่มีอยู่"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "เพลย์ลิสต์มีเฉพาะที่อยู่เครือข่าย ขณะที่ Ariadne รองรับเฉพาะไฟล์ในเครื่อง"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "ไฟล์ที่ไม่มีอยู่ {n} ไฟล์"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "ที่อยู่เครือข่าย {n} รายการ"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "ข้ามแล้ว: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "เปิดแล้ว {n} ไฟล์"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "ไฟล์ที่ไม่รองรับ {n} ไฟล์"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "พอดีกับความกว้าง"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "โฟลเดอร์นี้ไม่มีไฟล์ที่รองรับ"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "ไม่สามารถอ่านเพลย์ลิสต์นี้ได้"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "เพลย์ลิสต์ว่างเปล่า"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "ไฟล์ทั้งหมดในเพลย์ลิสต์ไม่มีอยู่"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "เพลย์ลิสต์มีเฉพาะที่อยู่เครือข่าย ขณะที่ Ariadne รองรับเฉพาะไฟล์ในเครื่อง"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "ไฟล์ที่ไม่มีอยู่ {n} ไฟล์"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "ที่อยู่เครือข่าย {n} รายการ"
+msgid "正在读取文件夹…"
+msgstr "กำลังอ่านโฟลเดอร์…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "นี่เป็นไฟล์สุดท้าย"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "นี่เป็นไฟล์แรก"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "กำลังเปิด…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "ป้องกันโหมดสลีปขณะเล่น"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "หน้าจอจะไม่ปิดขณะเล่นวิดีโอและสไลด์โชว์ และคอมพิวเตอร์จะไม่เข้าสู่โหมดสลีปขณะเล่นเพลง"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "ตัวควบคุมสื่อของระบบ"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "ตอบสนองต่อปุ่มสื่อบนแป้นพิมพ์ และแสดงเนื้อหาที่กำลังเล่นในแผงสื่อของระบบและบนหน้าจอล็อก"
 
 #: ariadne/src/settings.rs
 msgid "操作"

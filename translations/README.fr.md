@@ -159,6 +159,7 @@ Les autres touches servent à naviguer dans un fichier ; leur fonction dépend 
 | Molette de la souris | Volume | Défiler | Défiler | Zoom |
 
 - Vidéo et musique : <kbd>M</kbd> coupe le son, <kbd>[</kbd> <kbd>]</kbd> ralentissent et accélèrent la lecture, <kbd>V</kbd> affiche ou masque les sous-titres, <kbd>Z</kbd> <kbd>X</kbd> avancent et retardent les sous-titres, <kbd>A</kbd> change de piste audio, <kbd>B</kbd> définit le début puis la fin d’une boucle A-B et l’annule au troisième appui, <kbd>,</kbd> <kbd>.</kbd> passent à l’image précédente et à l’image suivante.
+- Touches multimédias : lorsqu’une musique ou une vidéo est ouverte, les touches multimédias lecture/pause, précédent et suivant du clavier fonctionnent même si Ariadne est en arrière-plan. Le panneau multimédia du système et l’écran de verrouillage affichent le contenu en cours de lecture. Cette fonction peut être désactivée dans les paramètres.
 - Images : <kbd>R</kbd> fait pivoter de 90 degrés. Plans et cartes : <kbd>M</kbd> permet de mesurer. Tableaux et plans : <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passent d’un onglet à l’autre en bas. Tableaux : maintenez <kbd>Shift</kbd> enfoncée pendant le déplacement pour étendre la sélection.
 - La molette de la souris permet de zoomer dans les modèles 3D, les plans et les cartes ; pour les scanners (CT) et autres images en coupes, la molette et les touches de direction font passer d’une coupe à l’autre. Avec <kbd>Ctrl</kbd> enfoncée, la molette effectue toujours un zoom.
 

@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "Abra um vídeo primeiro e depois solte o arquivo de legenda"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n|# arquivo aberto|# arquivos abertos}"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n|# arquivo não compatível|# arquivos não compatíveis}"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "Itens ignorados: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "Nenhum vídeo ou música correspondente a “{name}” foi encontrado"
 
@@ -2446,6 +2434,50 @@ msgstr "Fim do conteúdo. A pesquisa continua do início"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Início do conteúdo. A pesquisa continua do fim"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "Abrindo…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "Esta pasta não contém arquivos compatíveis"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "Não foi possível ler esta lista de reprodução"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "A lista de reprodução está vazia"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "Nenhum dos arquivos da lista de reprodução existe"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "A lista de reprodução contém apenas endereços de rede. O Ariadne só oferece suporte a arquivos locais"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n|# arquivo ausente|# arquivos ausentes}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n|# endereço de rede|# endereços de rede}"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "Itens ignorados: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|# arquivo aberto|# arquivos abertos}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|# arquivo não compatível|# arquivos não compatíveis}"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "Ajustar à largura"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "Esta pasta não contém arquivos compatíveis"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "Não foi possível ler esta lista de reprodução"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "A lista de reprodução está vazia"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "Nenhum dos arquivos da lista de reprodução existe"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "A lista de reprodução contém apenas endereços de rede. O Ariadne só oferece suporte a arquivos locais"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n|# arquivo ausente|# arquivos ausentes}"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n|# endereço de rede|# endereços de rede}"
+msgid "正在读取文件夹…"
+msgstr "Lendo a pasta…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "Este é o último arquivo"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "Este é o primeiro arquivo"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "Abrindo…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "Manter o computador ativo durante a reprodução"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "A tela permanece ligada durante vídeos e apresentações de slides. O computador não entra em suspensão durante a reprodução de música"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "Controles de mídia do sistema"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "Responde às teclas de mídia do teclado e mostra o conteúdo em reprodução no painel de mídia do sistema e na tela de bloqueio"
 
 #: ariadne/src/settings.rs
 msgid "操作"

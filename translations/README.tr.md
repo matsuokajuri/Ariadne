@@ -159,6 +159,7 @@ Diğer tuşlar dosya içinde gezinmek için kullanılır ve işlevleri dosya tü
 | Fare tekerleği | Ses düzeyi | Kaydırma | Kaydırma | Yakınlaştırma |
 
 - Video ve müzik: <kbd>M</kbd> sesi kapatır, <kbd>[</kbd> <kbd>]</kbd> oynatmayı yavaşlatır ve hızlandırır, <kbd>V</kbd> altyazıyı gösterir veya gizler, <kbd>Z</kbd> <kbd>X</kbd> altyazıyı öne alır veya geciktirir, <kbd>A</kbd> ses parçasını değiştirir, <kbd>B</kbd> sırayla A-B döngüsünün başlangıcını ve sonunu belirler, üçüncü basışta döngüyü iptal eder, <kbd>,</kbd> <kbd>.</kbd> önceki veya sonraki kareye geçer.
+- Medya tuşları: Bir müzik veya video açıkken klavyedeki oynat/duraklat, önceki ve sonraki medya tuşları, Ariadne arka plandayken bile çalışır. Sistem medya paneli ve kilit ekranı oynatılan içeriği gösterir. Bu özellik ayarlardan kapatılabilir.
 - Resimler: <kbd>R</kbd> 90 derece döndürür. Çizimler ve haritalar: <kbd>M</kbd> ölçüm yapar. Tablolar ve çizimler: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alttaki sekmeler arasında geçiş yapar. Tablolar: <kbd>Shift</kbd> basılıyken hareket etmek seçimi genişletir.
 - Fare tekerleği 3B modellerde, çizimlerde ve haritalarda yakınlaştırma yapar. BT ve diğer kesitsel taramalarda kesitler arasında fare tekerleği ve ok tuşlarıyla geçiş yapılır. <kbd>Ctrl</kbd> basılıyken kaydırma her zaman yakınlaştırma yapar.
 

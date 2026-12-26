@@ -1,7 +1,11 @@
 //! 同一文件夹里能看能放的文件，按资源管理器那样的自然顺序排。
 
 use std::cmp::{Ordering, Reverse};
+use std::collections::HashMap;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+use std::time::SystemTime;
 
 use ariadne_lang::Key;
 
@@ -11,7 +15,7 @@ use crate::settings;
 pub struct Part {
     pub name: Key,
     pub kind: Key,
-    /// 两头和中间都有空格，常见的在前。
+    /// 用空格隔开，常见的在前。
     pub list: &'static str,
 }
 
@@ -182,60 +186,84 @@ pub const LISTS: &[Part] = &[part(
     " m3u m3u8 pls xspf ",
 )];
 
-fn listed(p: &Path, list: &str) -> bool {
-    p.extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| list.contains(&format!(" {} ", e.to_ascii_lowercase())))
+/// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
+const WITH: &str = "webvtt scc sts srv smi \
+shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr";
+
+/// 一个扩展名在上面哪几类里，一类一位。
+const FILM: u8 = 1;
+const TUNE: u8 = 2;
+const PHOTO: u8 = 4;
+const OTHER: u8 = 8;
+const WRITING: u8 = 16;
+const COMPANION: u8 = 32;
+/// 能看能放的；文字另算。
+const LISTED: u8 = FILM | TUNE | PHOTO | OTHER;
+
+/// 文件夹里可能有几万个文件，每个都要问，所以先把表排好。
+static CLASSES: LazyLock<HashMap<&str, u8>> = LazyLock::new(|| {
+    let mut all = HashMap::new();
+    let mut put = |e, bit: u8| *all.entry(e).or_default() |= bit;
+    for (bit, parts) in [
+        (FILM, VIDEO),
+        (TUNE, SOUND),
+        (PHOTO, PICTURE),
+        (OTHER, PAPER),
+        (OTHER, SPECIAL),
+        (WRITING, TEXT),
+        (COMPANION, LISTS),
+    ] {
+        for e in parts.iter().flat_map(|g| g.list.split_whitespace()) {
+            put(e, bit);
+        }
+    }
+    for e in WITH
+        .split_whitespace()
+        .chain(crate::subs::TYPES.iter().copied())
+    {
+        put(e, COMPANION);
+    }
+    all
+});
+
+fn extension(p: &Path) -> Option<String> {
+    Some(p.extension()?.to_str()?.to_ascii_lowercase())
 }
 
-fn among(p: &Path, parts: &[Part]) -> bool {
-    parts.iter().any(|g| listed(p, g.list))
-}
-
-fn is_listed(p: &Path) -> bool {
-    [PAPER, SPECIAL, VIDEO, SOUND, PICTURE]
-        .iter()
-        .any(|l| among(p, l))
+fn classes(p: &Path) -> u8 {
+    let known = extension(p).and_then(|e| CLASSES.get(&*e).copied());
+    known.unwrap_or(0)
 }
 
 pub fn is_media(p: &Path) -> bool {
-    is_listed(p) || !is_text(p) && !is_companion(p) && ariadne_read::knows(p)
+    let c = classes(p);
+    c & LISTED != 0 || c & (WRITING | COMPANION) == 0 && !is_text(p) && ariadne_read::knows(p)
 }
 
 pub fn is_text(p: &Path) -> bool {
-    among(p, TEXT) || !is_listed(p) && ariadne_read::is_code(p)
-}
-
-/// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
-fn is_companion(p: &Path) -> bool {
-    let with = " webvtt scc sts srv smi \
-shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr ";
-    listed(p, with)
-        || among(p, LISTS)
-        || p.extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| crate::subs::TYPES.contains(&e.to_ascii_lowercase().as_str()))
+    let c = classes(p);
+    c & WRITING != 0 || c & LISTED == 0 && ariadne_read::is_code(p)
 }
 
 pub fn is_picture(p: &Path) -> bool {
-    among(p, PICTURE)
+    classes(p) & PHOTO != 0
 }
 
 pub fn is_sound(p: &Path) -> bool {
-    among(p, SOUND)
+    classes(p) & TUNE != 0
 }
 
 pub fn is_midi(p: &Path) -> bool {
-    listed(p, " mid midi kar rmi ")
+    extension(p).is_some_and(|e| matches!(&*e, "mid" | "midi" | "kar" | "rmi"))
 }
 
 pub fn is_lyrics(p: &Path) -> bool {
-    listed(p, " lrc ")
+    extension(p).is_some_and(|e| e == "lrc")
 }
 
 /// 要不要当视频接着放：不是图，不是歌，也不是文档。
 pub fn is_video(p: &Path) -> bool {
-    among(p, VIDEO)
+    classes(p) & FILM != 0
 }
 
 /// 设置里说只走同一类时，哪些算一类。
@@ -249,63 +277,134 @@ fn kind(p: &Path) -> u8 {
     }
 }
 
-/// `path` 所在文件夹的文件和它自己的位置；`path` 自己总在里面。怎么排、走哪些听设置的。
-pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
-    let set = settings::now();
-    // 打开的是文件夹时，`path` 是编出来的，没有哪一类。
-    let near = set.around == 1 && path.is_file();
-    let own = kind(path);
-    let same = |p: &Path| {
-        if own == 0 {
-            is_text(p)
-        } else {
-            is_media(p) && (!near || kind(p) == own)
-        }
-    };
-    let mut v: Vec<PathBuf> = path
-        .parent()
-        .and_then(|d| std::fs::read_dir(d).ok())
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p == path || same(p) && p.is_file())
-        .collect();
-    if !v.iter().any(|p| p == path) {
-        v.push(path.to_path_buf());
-    }
-    sort(&mut v, set.sort);
-    let at = v.iter().position(|p| p == path).unwrap_or(0);
-    (v, at)
-}
+/// 一个文件夹里能打开的文件，照设置里说的排好了。列一次就够：换着看里面的哪一个，都从这里取。
+pub struct Folder(Vec<PathBuf>);
 
-/// 文件夹里能打开的文件，照设置里说的排。
-pub fn inside(dir: &Path) -> Vec<PathBuf> {
-    // 编一个里面的路径，列出来再去掉它。
-    let (mut v, _) = siblings(&dir.join("\u{0}"));
-    v.retain(|p| p.is_file());
-    v
+impl Folder {
+    /// 列出 `dir`；`own` 是正要看的那个，什么类型都算。会很慢（网络盘、几万个文件），
+    /// 不要在界面的线程上做。
+    pub fn read(dir: &Path, own: Option<&Path>) -> Folder {
+        let by = settings::now().sort;
+        let list = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        let mut v: Vec<Entry> = list
+            .filter_map(|e| {
+                let path = e.path();
+                let wanted = Some(&*path) == own;
+                if !wanted && !is_media(&path) && !is_text(&path) {
+                    return None;
+                }
+                // 列的时候已经知道是不是文件、多大、什么时候改的，只有链接要再问一次。
+                let kind = e.file_type().ok()?;
+                let about = if kind.is_symlink() {
+                    std::fs::metadata(&path).ok()
+                } else if Entry::asks(by) {
+                    e.metadata().ok()
+                } else {
+                    None
+                };
+                let file = match &about {
+                    Some(m) => m.is_file(),
+                    None => kind.is_file(),
+                };
+                (wanted || file).then(|| Entry::new(path, about.as_ref()))
+            })
+            .collect();
+        if let Some(own) = own.filter(|own| !v.iter().any(|e| e.path == *own)) {
+            v.push(Entry::read(own.to_path_buf(), by));
+        }
+        sort(&mut v, by);
+        Folder(v.into_iter().map(|e| e.path).collect())
+    }
+
+    /// `path` 旁边的文件和它自己的位置；`path` 自己总在里面。走哪些听设置的。
+    pub fn beside(&self, path: &Path) -> (Vec<PathBuf>, usize) {
+        let near = settings::now().around == 1;
+        let own = kind(path);
+        let same = |p: &Path| {
+            if own == 0 {
+                is_text(p)
+            } else {
+                is_media(p) && (!near || kind(p) == own)
+            }
+        };
+        let list = self.0.iter().filter(|p| *p == path || same(p));
+        let v: Vec<PathBuf> = list.cloned().collect();
+        let at = v.iter().position(|p| p == path).unwrap_or(0);
+        (v, at)
+    }
+
+    pub fn has(&self, path: &Path) -> bool {
+        self.0.iter().any(|p| p == path)
+    }
+
+    /// 能看能放的，文字不算。
+    pub fn media(&self) -> impl Iterator<Item = &PathBuf> {
+        self.0.iter().filter(|p| is_media(p))
+    }
 }
 
 /// 照设置里说的排。
-pub fn arrange(v: &mut [PathBuf]) {
-    sort(v, settings::now().sort);
+pub fn arrange(v: Vec<PathBuf>) -> Vec<PathBuf> {
+    arranged(v, settings::now().sort)
+}
+
+fn arranged(v: Vec<PathBuf>, by: u8) -> Vec<PathBuf> {
+    let mut v: Vec<Entry> = v.into_iter().map(|p| Entry::read(p, by)).collect();
+    sort(&mut v, by);
+    v.into_iter().map(|e| e.path).collect()
+}
+
+/// 排的时候要看的。
+struct Entry {
+    path: PathBuf,
+    time: Option<SystemTime>,
+    size: u64,
+}
+
+impl Entry {
+    /// 照这个排，要不要知道时间和大小。
+    fn asks(by: u8) -> bool {
+        matches!(by, 1 | 2)
+    }
+
+    fn new(path: PathBuf, about: Option<&Metadata>) -> Entry {
+        Entry {
+            time: about.and_then(|m| m.modified().ok()),
+            size: about.map_or(0, Metadata::len),
+            path,
+        }
+    }
+
+    fn read(path: PathBuf, by: u8) -> Entry {
+        let about = Entry::asks(by).then(|| std::fs::metadata(&path).ok());
+        Entry::new(path, about.flatten().as_ref())
+    }
 }
 
 /// 0 名字，1 新的在前，2 大的在前，3 类型；一样的再按名字。
-fn sort(v: &mut [PathBuf], by: u8) {
-    let named = |a: &PathBuf, b: &PathBuf| natural(&name(a), &name(b));
-    v.sort_by(named);
-    let about = |p: &PathBuf| std::fs::metadata(p).ok();
+fn sort(v: &mut [Entry], by: u8) {
+    v.sort_by_cached_key(|e| Natural(name(&e.path)));
     match by {
-        1 => v.sort_by_cached_key(|p| Reverse(about(p).and_then(|m| m.modified().ok()))),
-        2 => v.sort_by_cached_key(|p| Reverse(about(p).map(|m| m.len()))),
-        3 => v.sort_by_cached_key(|p| {
-            p.extension()
-                .map(|e| e.to_string_lossy().to_lowercase())
-                .unwrap_or_default()
-        }),
+        1 => v.sort_by_key(|e| Reverse(e.time)),
+        2 => v.sort_by_key(|e| Reverse(e.size)),
+        3 => v.sort_by_cached_key(|e| extension(&e.path).unwrap_or_default()),
         _ => {}
+    }
+}
+
+/// 照 [`natural`] 比的名字。
+#[derive(PartialEq, Eq)]
+struct Natural(String);
+
+impl Ord for Natural {
+    fn cmp(&self, other: &Self) -> Ordering {
+        natural(&self.0, &other.0)
+    }
+}
+
+impl PartialOrd for Natural {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -317,33 +416,31 @@ pub fn name(p: &Path) -> String {
 
 /// 数字按大小比：第 2 集排在第 10 集前面。
 pub fn natural(a: &str, b: &str) -> Ordering {
-    let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
+    // 开头那一串数字（前面的零不算），和剩下的。
+    fn number(s: &str) -> (&str, &str) {
+        let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+        (s[..end].trim_start_matches('0'), &s[end..])
+    }
+    let (mut x, mut y) = (a, b);
     loop {
-        match (x.peek().copied(), y.peek().copied()) {
+        match (x.chars().next(), y.chars().next()) {
             (None, None) => return a.cmp(b),
             (None, _) => return Ordering::Less,
             (_, None) => return Ordering::Greater,
             (Some(c), Some(d)) if c.is_ascii_digit() && d.is_ascii_digit() => {
-                let take = |it: &mut std::iter::Peekable<std::str::Chars>| {
-                    let mut s = String::new();
-                    while let Some(c) = it.next_if(char::is_ascii_digit) {
-                        s.push(c);
-                    }
-                    s.trim_start_matches('0').to_owned()
-                };
-                let (m, n) = (take(&mut x), take(&mut y));
-                let o = m.len().cmp(&n.len()).then_with(|| m.cmp(&n));
+                let ((m, p), (n, q)) = (number(x), number(y));
+                let o = m.len().cmp(&n.len()).then_with(|| m.cmp(n));
                 if o != Ordering::Equal {
                     return o;
                 }
+                (x, y) = (p, q);
             }
             (Some(c), Some(d)) => {
                 let o = c.to_lowercase().cmp(d.to_lowercase());
                 if o != Ordering::Equal {
                     return o;
                 }
-                x.next();
-                y.next();
+                (x, y) = (&x[c.len_utf8()..], &y[d.len_utf8()..]);
             }
         }
     }
@@ -361,6 +458,16 @@ mod tests {
             v,
             ["a01.png", "A1b.png", "第1集.mkv", "第2集.mkv", "第10集.mkv"]
         );
+        let less = |a, b| {
+            assert_eq!(natural(a, b), Ordering::Less, "{a} {b}");
+            assert_eq!(natural(b, a), Ordering::Greater, "{b} {a}");
+        };
+        less("7", "007a");
+        less("a2", "a010");
+        less("x01", "x1");
+        less("a", "a0");
+        less("E1 b", "E01 c");
+        less("9", "123456789012345678901234567890");
     }
 
     #[test]
@@ -375,17 +482,46 @@ mod tests {
                 .unwrap();
         }
         let by = |how| {
-            let mut v: Vec<PathBuf> = ["a.txt", "b.png", "c.jpg"]
-                .iter()
-                .map(|n| dir.join(n))
-                .collect();
-            sort(&mut v, how);
+            let v = ["a.txt", "b.png", "c.jpg"].map(|n| dir.join(n));
+            let v = arranged(v.into(), how);
             v.iter().map(|p| name(p)).collect::<Vec<_>>().join(" ")
         };
         assert_eq!(by(0), "a.txt b.png c.jpg");
         assert_eq!(by(1), "a.txt c.jpg b.png");
         assert_eq!(by(2), "b.png c.jpg a.txt");
         assert_eq!(by(3), "c.jpg b.png a.txt");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn folders_are_listed_once() {
+        let dir = std::env::temp_dir().join(format!("ariadne-folder-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("里面.png")).unwrap();
+        for n in [
+            "b10.png",
+            "b9.png",
+            "说明.txt",
+            "片.mkv",
+            "片.srt",
+            "怪.zzz",
+        ] {
+            std::fs::write(dir.join(n), n).unwrap();
+        }
+        let names = |v: &[PathBuf]| v.iter().map(|p| name(p)).collect::<Vec<_>>().join(" ");
+        let all = Folder::read(&dir, None);
+        let media: Vec<PathBuf> = all.media().cloned().collect();
+        assert_eq!(names(&media), "b9.png b10.png 片.mkv");
+        let (v, at) = all.beside(&dir.join("b10.png"));
+        assert_eq!((&*names(&v), at), ("b9.png b10.png 片.mkv", 1));
+        assert_eq!(names(&all.beside(&dir.join("说明.txt")).0), "说明.txt");
+        // 正看着的那个，不认识的类型、已经不在了的都算。
+        for n in ["怪.zzz", "没有.png"] {
+            let own = dir.join(n);
+            let all = Folder::read(&dir, Some(&own));
+            assert!(all.has(&own));
+            let (v, at) = all.beside(&own);
+            assert_eq!((v.len(), &v[at]), (4, &own));
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -403,7 +539,7 @@ mod tests {
         assert!(
             TEXT.iter()
                 .flat_map(|g| g.list.split_whitespace())
-                .all(|e| !is_listed(&Path::new("x").with_extension(e)))
+                .all(|e| classes(&Path::new("x").with_extension(e)) & LISTED == 0)
         );
         assert!(is_text(Path::new("x/main.rs")) && is_text(Path::new("x/a.TXT")));
         assert!(!is_text(Path::new("x/a.ts")) && !is_text(Path::new("x/a.srt")));

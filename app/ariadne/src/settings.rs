@@ -67,6 +67,8 @@ pub struct Settings {
     pub speed: f64,
     pub pause_hidden: bool,
     pub awake: bool,
+    /// 响应媒体键，在系统的媒体面板上显示。
+    pub panel: bool,
     pub step: u8,
     /// 0 播放、暂停，1 什么也不做。
     pub click: u8,
@@ -186,6 +188,7 @@ impl Default for Settings {
             speed: 1.0,
             pause_hidden: false,
             awake: true,
+            panel: true,
             step: 1,
             click: 0,
             double: 0,
@@ -869,6 +872,12 @@ pub const TABS: &[Tab] = &[
                         key!("播放时保持唤醒"),
                         key!("播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"),
                         Switch(Own(|s| &mut s.awake)),
+                    ),
+                    row(
+                        "panel",
+                        key!("系统媒体控件"),
+                        key!("响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"),
+                        Switch(Own(|s| &mut s.panel)),
                     ),
                 ],
             },

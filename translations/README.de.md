@@ -159,6 +159,7 @@ Die übrigen Tasten dienen der Navigation innerhalb einer Datei; ihre Funktion r
 | Mausrad | Lautstärke | Scrollen | Scrollen | Zoom |
 
 - Video und Musik: <kbd>M</kbd> schaltet den Ton stumm, <kbd>[</kbd> <kbd>]</kbd> verlangsamen und beschleunigen die Wiedergabe, <kbd>V</kbd> blendet Untertitel ein oder aus, <kbd>Z</kbd> <kbd>X</kbd> zeigen Untertitel früher oder später an, <kbd>A</kbd> wechselt die Audiospur, <kbd>B</kbd> legt nacheinander Anfang und Ende einer Wiederholung A-B fest und hebt sie beim dritten Drücken auf, <kbd>,</kbd> <kbd>.</kbd> wechseln zum vorherigen oder nächsten Einzelbild.
+- Medientasten: Solange Musik oder ein Video geöffnet ist, funktionieren die Medientasten der Tastatur für Wiedergabe/Pause, vorherigen und nächsten Titel auch dann, wenn Ariadne im Hintergrund läuft. Der Medienbereich des Systems und der Sperrbildschirm zeigen die aktuelle Wiedergabe an. Dies lässt sich in den Einstellungen deaktivieren.
 - Bilder: <kbd>R</kbd> dreht um 90 Grad. Zeichnungen und Karten: <kbd>M</kbd> dient zum Messen. Tabellen und Zeichnungen: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> wechseln zwischen den Registerkarten am unteren Rand. Tabellen: Halten Sie beim Navigieren <kbd>Shift</kbd> gedrückt, um die Markierung zu erweitern.
 - Bei 3D-Modellen, Zeichnungen und Karten dient das Mausrad zum Zoomen; bei CT- und anderen Schichtaufnahmen wechseln Mausrad und Pfeiltasten von Schicht zu Schicht. Mit gedrückter <kbd>Ctrl</kbd>-Taste wird mit dem Mausrad immer gezoomt.
 

@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "افتح فيديو أولًا، ثم أفلت ملف الترجمة"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n|تم فتح ملف واحد|تم فتح ملفين|تم فتح # ملفات|تم فتح # ملفًا|تم فتح # ملف}"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n|ملف واحد غير مدعوم|ملفان غير مدعومين|# ملفات غير مدعومة|# ملفًا غير مدعوم|# ملف غير مدعوم}"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "تم التخطي: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "لم يُعثر على فيديو أو موسيقى مطابقة لـ «{name}»"
 
@@ -2446,6 +2434,50 @@ msgstr "تم الوصول إلى النهاية. يستمر البحث من ال
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "تم الوصول إلى البداية. يستمر البحث من النهاية"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "جارٍ الفتح…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "لا يحتوي هذا المجلد على ملفات مدعومة"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "تعذّرت قراءة قائمة التشغيل هذه"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "قائمة التشغيل فارغة"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "جميع الملفات في قائمة التشغيل غير موجودة"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "لا تحتوي قائمة التشغيل إلا على عناوين شبكة. يدعم Ariadne الملفات المحلية فقط"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n|ملف واحد غير موجود|ملفان غير موجودين|# ملفات غير موجودة|# ملفًا غير موجود|# ملف غير موجود}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n|عنوان شبكة واحد|عنوانا شبكة|# عناوين شبكة|# عنوان شبكة|# عنوان شبكة}"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "تم التخطي: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|تم فتح ملف واحد|تم فتح ملفين|تم فتح # ملفات|تم فتح # ملفًا|تم فتح # ملف}"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|ملف واحد غير مدعوم|ملفان غير مدعومين|# ملفات غير مدعومة|# ملفًا غير مدعوم|# ملف غير مدعوم}"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "ملاءمة العرض"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "لا يحتوي هذا المجلد على ملفات مدعومة"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "تعذّرت قراءة قائمة التشغيل هذه"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "قائمة التشغيل فارغة"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "جميع الملفات في قائمة التشغيل غير موجودة"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "لا تحتوي قائمة التشغيل إلا على عناوين شبكة. يدعم Ariadne الملفات المحلية فقط"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n|ملف واحد غير موجود|ملفان غير موجودين|# ملفات غير موجودة|# ملفًا غير موجود|# ملف غير موجود}"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n|عنوان شبكة واحد|عنوانا شبكة|# عناوين شبكة|# عنوان شبكة|# عنوان شبكة}"
+msgid "正在读取文件夹…"
+msgstr "جارٍ قراءة المجلد…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "هذا هو الملف الأخير"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "هذا هو الملف الأول"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "جارٍ الفتح…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "إبقاء الكمبيوتر نشطًا أثناء التشغيل"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "لا تنطفئ الشاشة أثناء تشغيل الفيديو وعرض الشرائح. لا يدخل الكمبيوتر في وضع السكون أثناء تشغيل الموسيقى"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "عناصر تحكم الوسائط في النظام"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "يستجيب لمفاتيح الوسائط في لوحة المفاتيح، ويعرض المحتوى قيد التشغيل في لوحة وسائط النظام وعلى شاشة القفل"
 
 #: ariadne/src/settings.rs
 msgid "操作"

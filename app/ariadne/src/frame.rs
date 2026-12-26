@@ -306,6 +306,17 @@ fn take_over(
 #[cfg(not(windows))]
 pub fn snap_layouts(_window: &Window) {}
 
+/// 主窗口在系统里的句柄。
+#[cfg(windows)]
+pub fn handle(w: &slint::Window) -> Option<isize> {
+    w.with_winit_window(snap::handle).flatten()
+}
+
+#[cfg(not(windows))]
+pub fn handle(_w: &slint::Window) -> Option<isize> {
+    None
+}
+
 #[cfg(windows)]
 pub use snap::install as snap_layouts;
 
@@ -351,17 +362,19 @@ mod snap {
         (l..r).contains(&x) && (t..b).contains(&y)
     }
 
+    pub fn handle(window: &Window) -> Option<isize> {
+        match window.window_handle().ok()?.as_raw() {
+            RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+            _ => None,
+        }
+    }
+
     #[allow(unsafe_code)]
     pub fn install(window: &Window) {
-        let Ok(handle) = window.window_handle() else {
-            return;
-        };
-        let RawWindowHandle::Win32(h) = handle.as_raw() else {
-            return;
-        };
+        let Some(h) = handle(window) else { return };
         // SAFETY: winit 只在创建窗口的线程上给出句柄，窗口此刻还在；`watch` 不用附带的数据，
         // 并在窗口的最后一条消息时把自己摘下来。
-        let _ = unsafe { SetWindowSubclass(HWND(h.hwnd.get() as *mut _), Some(watch), ID, 0) };
+        let _ = unsafe { SetWindowSubclass(HWND(h as *mut _), Some(watch), ID, 0) };
     }
 
     fn point(l: LPARAM) -> POINT {

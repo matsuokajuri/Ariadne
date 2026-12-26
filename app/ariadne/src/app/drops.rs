@@ -65,11 +65,10 @@ impl App {
         all.dedup();
         let (extras, mains): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| is_extra(p));
         match &mains[..] {
-            [] => return extras.iter().for_each(|p| self.add_extra(p)),
-            [one] => self.open(one),
-            _ => self.open_many(&mains),
+            [] => extras.iter().for_each(|p| self.add_extra(p)),
+            [one] => self.open_with(one, extras),
+            _ => self.open_many(mains, extras),
         }
-        self.bring(extras, mains.len() > 1);
     }
 
     /// 只拖了字幕或歌词：加给正在放的。
@@ -85,53 +84,8 @@ impl App {
         }
     }
 
-    /// 一次打开好几个：像播放列表那样只在它们中间换。文件夹和播放列表换成里面的文件。
-    fn open_many(&mut self, mains: &[PathBuf]) {
-        let mut list = Vec::new();
-        let mut skipped = 0;
-        let (loose, groups): (Vec<PathBuf>, Vec<PathBuf>) = mains
-            .iter()
-            .cloned()
-            .partition(|p| !p.is_dir() && specular_playlist::Kind::of_path(p).is_none());
-        for p in loose {
-            if files::is_media(&p) || files::is_text(&p) {
-                list.push(p);
-            } else {
-                skipped += 1;
-            }
-        }
-        files::arrange(&mut list);
-        for p in groups {
-            let inside = match p.is_dir() {
-                true => files::inside(&p),
-                false => playlist(&p).map_or_else(Vec::new, |l| l.found),
-            };
-            skipped += usize::from(inside.is_empty());
-            list.extend(inside);
-        }
-        let mut seen = std::collections::HashSet::new();
-        list.retain(|p| seen.insert(p.clone()));
-        if list.is_empty() {
-            // 没有一个能打开的，说出第一个为什么不行。
-            return self.open(&mains[0]);
-        }
-        self.close_options();
-        let n = list.len();
-        self.open_queue(list);
-        let opened = tf!("已打开 {n} 个文件", n);
-        self.toast(&match skipped {
-            0 => opened,
-            _ => {
-                let skipped = tf!("{n} 个不支持的文件", n = skipped);
-                let skipped = tf!("已跳过 {what}", what = skipped);
-                ariadne_lang::row(&[&opened, &skipped], " · ")
-            }
-        });
-        self.hide_toast(Duration::from_secs(4));
-    }
-
     /// 给一起拖进来的字幕和歌词找到各自的文件；没找到的说一声。
-    fn bring(&mut self, extras: Vec<PathBuf>, many: bool) {
+    pub(super) fn bring(&mut self, extras: Vec<PathBuf>, many: bool) {
         let here = self.path().cloned();
         let mains = if many {
             self.files.clone()

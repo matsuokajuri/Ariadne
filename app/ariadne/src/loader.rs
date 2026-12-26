@@ -14,6 +14,7 @@ use ariadne_read::{Window, explain};
 
 use crate::lyrics::Words;
 use crate::pixels;
+use crate::playing::Reel;
 use crate::roll::Roll;
 use crate::scene::{self, Scene};
 use crate::sharp::Sheet;
@@ -50,6 +51,8 @@ pub struct Loaded {
     pub glow: Vec<pixels::Glow>,
     /// 只有声音、没有画面的文件。
     pub song: Option<Song>,
+    /// 视频的解码器，准备好了就能放；建不出来就是为什么。
+    pub reel: Option<Result<Reel, String>>,
     /// 能转着看的内容。
     pub scene: Option<Scene>,
     /// 图纸和地图：放大时重画，图层能开关。
@@ -128,7 +131,8 @@ static AHEAD: Mutex<Option<Ahead>> = Mutex::new(None);
 /// 双击文件启动时，显卡要两三百毫秒才准备好，窗口才出得来；文件先在后台打开，不用等它。
 pub fn ahead(path: &Path) {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    if !path.is_file() || specular_playlist::Kind::of_path(&path).is_some() {
+    // 是文件夹也没关系，读不出来而已；先问一声的话，网络盘上又得等。
+    if specular_playlist::Kind::of_path(&path).is_some() {
         return;
     }
     let (tx, done) = mpsc::channel();
@@ -355,6 +359,11 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
             l.size.0 *= a as f32 / b as f32;
         }
         l.alpha = false;
+        // 建解码器要几十毫秒；隔行的还要把整个文件翻一遍，看每一场在哪儿。
+        if !cancel.is_cancelled() {
+            let info = l.session.animation();
+            l.reel = info.map(|i| Reel::of(&*l.session, i, true));
+        }
     } else {
         l.show(None, cancel)?;
     }
@@ -422,6 +431,7 @@ impl Loaded {
             levels: Vec::new(),
             glow: Vec::new(),
             song: None,
+            reel: None,
             scene: None,
             sheet: None,
             table: None,

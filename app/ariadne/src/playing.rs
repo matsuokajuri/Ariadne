@@ -139,6 +139,35 @@ fn woven(s: &dyn Session) -> Option<Box<dyn Frames>> {
     Some(Box::new(f))
 }
 
+/// 视频的解码器和时间表。大文件要准备一阵子，在后台做好了再交给界面。
+pub struct Reel {
+    frames: Box<dyn Frames>,
+    info: AnimationInfo,
+}
+
+impl Reel {
+    /// `movie` 是视频，不是动图：隔行的要另外处理。
+    pub fn of(s: &dyn Session, info: &AnimationInfo, movie: bool) -> Result<Reel, String> {
+        if let Some(f) = movie.then(|| fields(s)).flatten() {
+            return Ok(Reel {
+                frames: Box::new(f),
+                info: AnimationInfo {
+                    frame_count: info.frame_count.map(|n| n * 2),
+                    ..info.clone()
+                },
+            });
+        }
+        let frames = match movie.then(|| woven(s)).flatten() {
+            Some(f) => f,
+            None => s.frames(1).map_err(|e| e.to_string())?,
+        };
+        Ok(Reel {
+            frames,
+            info: info.clone(),
+        })
+    }
+}
+
 /// 往后挪 `ms` 毫秒；挪到开头以前就是 `None`。
 fn shift(t: Duration, ms: i64) -> Option<Duration> {
     let by = Duration::from_millis(ms.unsigned_abs());
@@ -152,11 +181,33 @@ fn shift(t: Duration, ms: i64) -> Option<Duration> {
 /// 反复放的一段最短多长。
 const SHORTEST: Duration = Duration::from_millis(300);
 
+/// 该不该从 B 回到 A：上次更新放到 `before`，这次到 `t`，尾是 `b`。
+///
+/// 照常放着，刚越过 B 才回去；自己跳到 B 后面的不拉回来。B 就是片尾（`tail`）时，
+/// 时间走不过去，放完就是到了，不管是怎么走到那儿的。
+fn turns_back(before: Duration, t: Duration, b: Duration, tail: bool, now: Going) -> bool {
+    match now {
+        Going::On => before < b && t >= b,
+        Going::Over => before < b || tail,
+        Going::Held => false,
+    }
+}
+
+/// 在放、放完了，还是停着。
+#[derive(Clone, Copy)]
+enum Going {
+    On,
+    Over,
+    Held,
+}
+
 impl Playing {
-    /// 不会动的内容给 `None`。`track` 是要听的音轨，不指定就用文件默认的。
+    /// 不会动的内容给 `None`。`reel` 是准备好的视频，没有就现在准备。
+    /// `track` 是要听的音轨，不指定就用文件默认的。
     pub fn new(
         session: &Arc<dyn Session>,
         movie: bool,
+        reel: Option<Result<Reel, String>>,
         track: Option<u64>,
         wake: Waker,
     ) -> Result<Option<Playing>, String> {
@@ -184,23 +235,11 @@ impl Playing {
                 cfg,
                 Some(Arc::clone(&wake)),
             )),
-            (None, Some(info)) if let Some(f) = movie.then(|| fields(&**session)).flatten() => {
-                let info = AnimationInfo {
-                    frame_count: info.frame_count.map(|n| n * 2),
-                    ..info.clone()
-                };
-                Some(Player::new(
-                    Box::new(f),
-                    &info,
-                    cfg,
-                    Some(Arc::clone(&wake)),
-                ))
+            (None, Some(info)) => {
+                let r = reel.unwrap_or_else(|| Reel::of(&**session, info, movie))?;
+                Some(Player::new(r.frames, &r.info, cfg, Some(Arc::clone(&wake))))
             }
-            (None, Some(info)) if let Some(f) = movie.then(|| woven(&**session)).flatten() => {
-                Some(Player::new(f, info, cfg, Some(Arc::clone(&wake))))
-            }
-            _ => Player::from_session(&**session, 1, cfg, Some(Arc::clone(&wake)))
-                .map_err(|e| e.to_string())?,
+            (_, None) => None,
         };
         let Some(mut player) = player else {
             return Ok(None);
@@ -308,19 +347,32 @@ impl Playing {
         }
         let t = self.time(now);
         let before = std::mem::replace(&mut self.last, t);
+        let going = match (p.finished, p.playing) {
+            (true, _) => Going::Over,
+            (_, true) => Going::On,
+            _ => Going::Held,
+        };
         if let Some((a, Some(b))) = self.span
-            && p.playing
-            && before < b
-            && (t >= b || p.finished)
+            && turns_back(before, t, b, self.is_tail(b), going)
         {
             self.seek(a);
             self.player.play(now);
         }
     }
 
+    /// `t` 落在最后一帧上，后面没有了。
+    fn is_tail(&self, t: Duration) -> bool {
+        let count = self.player.position().count;
+        let at = self.player.index_at(t);
+        self.duration().is_some_and(|d| t >= d) || at.zip(count).is_some_and(|(i, n)| i + 1 >= n)
+    }
+
     /// 定头、定尾、不再反复，三下一轮。
     pub fn mark(&mut self, now: Instant) -> Option<(Duration, Option<Duration>)> {
         let t = self.time(now);
+        // 停在最后一帧上，就是要到片尾为止。
+        let end = self.duration().filter(|_| self.is_tail(t));
+        let t = end.unwrap_or(t);
         self.span = match self.span {
             None => Some((t, None)),
             // 尾在头前面，或者太短：当作重新定头。
@@ -622,5 +674,26 @@ impl Playing {
 
     pub fn error(&self) -> Option<String> {
         self.player.error()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_span_goes_round() {
+        let s = Duration::from_secs_f64;
+        use Going::{Held, On, Over};
+        // 中间的一段：越过 B 就回去，跳到后面的、停着的不管。
+        assert!(turns_back(s(4.9), s(5.0), s(5.0), false, On));
+        assert!(!turns_back(s(4.0), s(4.1), s(5.0), false, On));
+        assert!(!turns_back(s(7.0), s(7.1), s(5.0), false, On));
+        assert!(!turns_back(s(7.0), s(9.0), s(5.0), false, Over));
+        assert!(!turns_back(s(4.9), s(5.0), s(5.0), false, Held));
+        // B 在片尾：放完就回去，跳到片尾再放完的也是；停着的不动。
+        assert!(turns_back(s(8.9), s(9.0), s(9.0), true, Over));
+        assert!(turns_back(s(9.0), s(9.0), s(9.0), true, Over));
+        assert!(!turns_back(s(9.0), s(9.0), s(9.0), true, Held));
     }
 }

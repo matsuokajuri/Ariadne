@@ -6,9 +6,11 @@
 
 mod aim;
 mod browse;
+mod controls;
 mod drops;
 mod edit;
 mod find;
+mod listing;
 mod look;
 mod options;
 mod outlet;
@@ -75,6 +77,8 @@ enum Reply {
     Names(u64, Vec<(usize, Named)>),
     /// 片子里带的字幕、音轨、章节。
     Extras(u64, Box<Extras>),
+    /// 片子旁边的字幕文件，和上次选的那个（还在的话）。
+    Near(u64, Vec<PathBuf>, Option<PathBuf>),
     /// 选中的字幕读好了。
     Cues(u64, String, Result<Cues, String>),
     /// 放大后重画好了。
@@ -152,6 +156,8 @@ pub struct App {
     at: usize,
     /// `files` 是播放列表里的，不是文件夹里的；全部接着放。
     queue: bool,
+    /// 正在后台列文件夹。
+    listing: Option<listing::Listing>,
     /// 拖进来的，和一起拖进来的字幕、歌词。
     drops: drops::Drops,
     item: Option<Loaded>,
@@ -270,6 +276,7 @@ pub struct App {
     /// 自动检查时真的不出声，不管界面上的音量。
     silent: bool,
     outlets: outlet::Outlets,
+    controls: controls::Controls,
 
     full: bool,
     /// 窗口没铺满时多大（逻辑像素），和现在铺满没有；下次打开还这么大。
@@ -322,6 +329,7 @@ impl App {
                 files: Vec::new(),
                 at: 0,
                 queue: false,
+                listing: None,
                 drops: drops::Drops::default(),
                 item: None,
                 chapters: Vec::new(),
@@ -392,6 +400,7 @@ impl App {
                 muted: false,
                 silent: false,
                 outlets: outlet::Outlets::default(),
+                controls: controls::Controls::default(),
                 full: false,
                 sized: None,
                 minimized: false,
@@ -476,82 +485,6 @@ impl App {
 
     // --- 打开 ---
 
-    pub fn open(&mut self, path: &Path) {
-        self.close_options();
-        self.drop_extras();
-        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        if path.is_dir() {
-            // 打开文件夹：从第一个文件开始。
-            match files::inside(&path).first() {
-                Some(first) => self.open(first),
-                None => self.toast(t!("此文件夹中没有支持的文件")),
-            }
-            return;
-        }
-        if specular_playlist::Kind::of_path(&path).is_some() {
-            return self.open_list(&path);
-        }
-        let (v, at) = files::siblings(&path);
-        self.queue = false;
-        self.files = v;
-        self.tracks.clear();
-        self.at = at;
-        self.load(false);
-    }
-
-    /// 播放列表：里面的文件按它的顺序放。不联网，所以网络地址跳过。
-    fn open_list(&mut self, path: &Path) {
-        let refuse = |a: &mut App, why: &str| {
-            a.stop_playing();
-            a.files = vec![path.to_path_buf()];
-            a.at = 0;
-            a.ui().set_name(files::name(path).into());
-            a.ui().set_place("1 / 1".into());
-            a.ui().set_has_files(false);
-            a.fail(why);
-        };
-        let Some(Playlist {
-            all,
-            online,
-            lost,
-            found,
-        }) = playlist(path)
-        else {
-            return refuse(self, t!("无法读取此播放列表"));
-        };
-        if found.is_empty() {
-            return refuse(
-                self,
-                match (all, online) {
-                    (0, _) => t!("播放列表为空"),
-                    (_, 0) => t!("播放列表中的文件均不存在"),
-                    _ => t!("播放列表仅包含网络地址，Ariadne 只支持本地文件"),
-                },
-            );
-        }
-        self.open_queue(found);
-        let mut skipped = Vec::new();
-        if lost > 0 {
-            skipped.push(tf!("{n} 个不存在的文件", n = lost));
-        }
-        if online > 0 {
-            skipped.push(tf!("{n} 个网络地址", n = online));
-        }
-        if !skipped.is_empty() {
-            self.toast(&tf!("已跳过 {what}", what = ariadne_lang::list(&skipped)));
-            self.hide_toast(Duration::from_secs(4));
-        }
-    }
-
-    /// 只在这几个文件里换，从第一个开始。
-    fn open_queue(&mut self, list: Vec<PathBuf>) {
-        self.queue = true;
-        self.files = list;
-        self.tracks.clear();
-        self.at = 0;
-        self.load(false);
-    }
-
     fn go_file(&mut self, at: usize) {
         if at != self.at && at < self.files.len() {
             self.at = at;
@@ -561,7 +494,9 @@ impl App {
 
     fn step_file(&mut self, forward: bool) {
         if self.files.len() < 2 {
-            return self.toast(if self.queue {
+            return self.toast(if self.listing.is_some() {
+                t!("正在读取文件夹…")
+            } else if self.queue {
                 t!("播放列表中只有一个文件")
             } else if settings::now().around == 1 {
                 t!("此文件夹中没有其他同类文件")
@@ -588,6 +523,10 @@ impl App {
         let Some(path) = self.path().cloned() else {
             return;
         };
+        // 自己接着放的下一首，不耽误正要打开的。
+        if !auto {
+            self.stop_looking();
+        }
         self.stop_playing();
         crate::crash::viewing(&path);
         self.want = None;
@@ -627,7 +566,13 @@ impl App {
 
     fn show_place(&self) {
         let ui = self.ui();
-        ui.set_place(format!("{} / {}", self.at + 1, self.files.len()).into());
+        // 旁边有几个还不知道。
+        let waiting = self.listing.is_some() && self.files.len() < 2;
+        ui.set_place(if waiting {
+            slint::SharedString::default()
+        } else {
+            format!("{} / {}", self.at + 1, self.files.len()).into()
+        });
         ui.set_has_files(self.files.len() > 1);
     }
 
@@ -686,6 +631,7 @@ impl App {
         // 歌放不了时列表还在，点别的就能离开。
         let song = self.path().is_some_and(|p| files::is_sound(p));
         self.show_list(song);
+        self.hush_controls();
     }
 
     /// 换了内容：先当普通的看，是不是 HDR 等画出来再说。
@@ -782,7 +728,14 @@ impl App {
                         self.keep_showing();
                     }
                 }
-                Reply::Extras(seq, _) | Reply::Cues(seq, ..) if seq != self.seq => {}
+                Reply::Extras(seq, _) | Reply::Cues(seq, ..) | Reply::Near(seq, ..)
+                    if seq != self.seq => {}
+                Reply::Near(_, files, chosen) => {
+                    if let Some(s) = &mut self.subs {
+                        s.near(files, chosen);
+                        self.read_sub();
+                    }
+                }
                 Reply::Extras(_, x) => {
                     if let Some(id) = self.voices.found(&x.audio) {
                         self.listen(id);
@@ -881,7 +834,7 @@ impl App {
         if self.same_doc(&l) {
             return self.turned(l);
         }
-        self.join_series(&l);
+        self.join_series(&*l.session);
         let again = self.again.take();
         let stay = self.staying.take();
         let desk = l.desk;
@@ -957,16 +910,16 @@ impl App {
         self.keep_showing();
         self.stirred();
         self.layout();
+        self.tell_controls();
         self.tick();
     }
 
     /// 一层一个文件的扫描已经合成一套，换文件时就不再一层层停。
-    fn join_series(&mut self, l: &Loaded) {
+    fn join_series(&mut self, s: &dyn specular_decode::Session) {
         let Some(own) = self.path().cloned() else {
             return;
         };
-        let members: std::collections::HashSet<_> =
-            ariadne_read::members(&*l.session).into_iter().collect();
+        let members: std::collections::HashSet<_> = ariadne_read::members(s).into_iter().collect();
         if !members.contains(&own) || self.files.len() < 2 {
             return;
         }
@@ -1049,6 +1002,8 @@ impl App {
     /// 后台有结果，或者到了该换画面的时候。
     pub fn tick(&mut self) {
         self.finish_jobs();
+        self.take_listing();
+        self.take_presses();
         self.check_storage();
         self.take_pages();
         self.take_films();
@@ -1478,6 +1433,7 @@ impl App {
     #[cfg(feature = "script")]
     pub fn settled(&self) -> bool {
         !self.loading
+            && !self.looking()
             && self.drops_done()
             && self.asked.is_none()
             && self.playing.as_ref().is_none_or(|p| !p.pending())
@@ -1685,28 +1641,4 @@ impl App {
         }
         s
     }
-}
-
-/// 播放列表里的文件；`all` 条里有 `online` 条是网络地址，`lost` 个文件已经不在了。
-struct Playlist {
-    all: usize,
-    online: usize,
-    lost: usize,
-    found: Vec<PathBuf>,
-}
-
-fn playlist(path: &Path) -> Option<Playlist> {
-    let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
-    let kind = specular_playlist::Kind::of_path(path)?;
-    let list = specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()?;
-    let all = list.entries.len();
-    let known = list.entries.iter().filter_map(|e| e.location.path());
-    let known: Vec<PathBuf> = known.map(Path::to_path_buf).collect();
-    let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
-    Some(Playlist {
-        all,
-        online: all - known.len(),
-        lost: known.len() - found.len(),
-        found,
-    })
 }

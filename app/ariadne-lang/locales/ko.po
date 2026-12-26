@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "먼저 비디오를 연 다음 자막 파일을 끌어다 놓으세요"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "파일 {n}개를 열었습니다"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "지원되지 않는 파일 {n}개"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "건너뜀: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}”에 해당하는 동영상이나 음악을 찾을 수 없습니다"
 
@@ -2446,6 +2434,50 @@ msgstr "끝에 도달하여 처음부터 계속 찾습니다"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "처음에 도달하여 끝에서부터 계속 찾습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "여는 중…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "이 폴더에 지원되는 파일이 없습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "이 재생 목록을 읽을 수 없습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "재생 목록이 비어 있습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "재생 목록에 있는 파일이 모두 존재하지 않습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "재생 목록에 네트워크 주소만 있습니다. Ariadne는 로컬 파일만 지원합니다"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "존재하지 않는 파일 {n}개"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "네트워크 주소 {n}개"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "건너뜀: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "파일 {n}개를 열었습니다"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "지원되지 않는 파일 {n}개"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "너비에 맞춤"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "이 폴더에 지원되는 파일이 없습니다"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "이 재생 목록을 읽을 수 없습니다"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "재생 목록이 비어 있습니다"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "재생 목록에 있는 파일이 모두 존재하지 않습니다"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "재생 목록에 네트워크 주소만 있습니다. Ariadne는 로컬 파일만 지원합니다"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "존재하지 않는 파일 {n}개"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "네트워크 주소 {n}개"
+msgid "正在读取文件夹…"
+msgstr "폴더를 읽는 중…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "마지막 파일입니다"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "첫 번째 파일입니다"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "여는 중…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "재생 중 절전 모드 방지"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "비디오 재생 및 슬라이드 쇼 중에는 화면이 꺼지지 않으며, 음악 재생 중에는 절전 모드로 전환되지 않습니다"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "시스템 미디어 컨트롤"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "키보드의 미디어 키에 응답하고, 재생 중인 콘텐츠를 시스템 미디어 패널과 잠금 화면에 표시합니다"
 
 #: ariadne/src/settings.rs
 msgid "操作"

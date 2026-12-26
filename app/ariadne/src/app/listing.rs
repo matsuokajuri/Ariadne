@@ -1,0 +1,377 @@
+//! 在后台列文件夹、读播放列表。网络盘、刚醒过来的硬盘、几万个文件的文件夹都要等一阵子，
+//! 不能让界面跟着等：先把要看的那个文件打开，它旁边有哪些，列完了再补上。
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use super::*;
+use crate::files::Folder;
+
+/// 界面最多等这么久。平常的文件夹早就列完了，一打开就知道有几个文件，不会先空着再补。
+const WAIT: Duration = Duration::from_millis(40);
+
+/// 后台说的。
+enum Step {
+    /// 要打开的就是一个文件；它旁边还有哪些，接着说。
+    File,
+    Beside(Folder),
+    /// 要打开的是文件夹。
+    Dir(Folder),
+    /// 要打开的是播放列表；读不出来就是 `None`。
+    List(Option<Playlist>),
+    /// 拖进来好几个：能打开的，和跳过了几个。
+    Many(Vec<PathBuf>, usize),
+}
+
+/// 正在列的这一次。打开了别的就换掉，旧的结果没有人再收。
+pub(super) struct Listing {
+    rx: mpsc::Receiver<Step>,
+    /// 要打开的。
+    path: PathBuf,
+    /// 已经在看了，等的只是它旁边的文件。
+    seen: bool,
+    /// 一起拖进来的字幕和歌词，还没有找到各自的文件。
+    extras: Vec<PathBuf>,
+}
+
+/// 检查用：装作列得很慢，毫秒。
+#[cfg(feature = "script")]
+fn drag(name: &str) {
+    let ms = std::env::var(name).ok().and_then(|v| v.parse().ok());
+    std::thread::sleep(Duration::from_millis(ms.unwrap_or(0)));
+}
+
+fn list(path: &Path, own: Option<&Path>) -> Folder {
+    #[cfg(feature = "script")]
+    drag("ARIADNE_SLOW_FOLDER");
+    Folder::read(path, own)
+}
+
+fn around(path: &Path) -> Folder {
+    list(path.parent().unwrap_or(path), Some(path))
+}
+
+/// 一起拖进来的好几个：文件夹和播放列表换成里面的文件，排在单个的后面。
+fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
+    let mut skipped = 0;
+    let (groups, loose): (Vec<PathBuf>, Vec<PathBuf>) = mains
+        .into_iter()
+        .partition(|p| p.is_dir() || specular_playlist::Kind::of_path(p).is_some());
+    let (fit, unfit): (Vec<_>, Vec<_>) = loose
+        .into_iter()
+        .partition(|p| files::is_media(p) || files::is_text(p));
+    skipped += unfit.len();
+    let mut all = files::arrange(fit);
+    for p in groups {
+        let inside = match p.is_dir() {
+            true => list(&p, None).media().cloned().collect(),
+            false => playlist(&p).map_or_else(Vec::new, |l| l.found),
+        };
+        skipped += usize::from(inside.is_empty());
+        all.extend(inside);
+    }
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|p| seen.insert(p.clone()));
+    (all, skipped)
+}
+
+impl App {
+    /// 打开一个文件、文件夹或者播放列表。
+    pub fn open(&mut self, path: &Path) {
+        self.open_with(path, Vec::new());
+    }
+
+    /// `extras`：一起拖进来的字幕和歌词。
+    pub(super) fn open_with(&mut self, path: &Path, extras: Vec<PathBuf>) {
+        self.close_options();
+        self.drop_extras();
+        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        let own = path.clone();
+        self.look(path, false, extras, move |say| {
+            if own.is_dir() {
+                say(Step::Dir(list(&own, None)));
+            } else if specular_playlist::Kind::of_path(&own).is_some() {
+                say(Step::List(playlist(&own)));
+            } else {
+                say(Step::File);
+                say(Step::Beside(around(&own)));
+            }
+        });
+    }
+
+    /// 一次打开好几个：像播放列表那样只在它们中间换。
+    pub(super) fn open_many(&mut self, mains: Vec<PathBuf>, extras: Vec<PathBuf>) {
+        self.close_options();
+        self.drop_extras();
+        // 没有一个能打开的，说出第一个为什么不行。
+        let first = mains[0].clone();
+        self.look(first, false, extras, move |say| {
+            let (all, skipped) = gather(mains);
+            say(Step::Many(all, skipped));
+        });
+    }
+
+    /// 文件夹里的顺序改了，正看着的还是这个。
+    pub(super) fn relist(&mut self) {
+        let Some(own) = self.path().cloned().filter(|_| !self.queue) else {
+            return;
+        };
+        self.look(own.clone(), true, Vec::new(), move |say| {
+            say(Step::Beside(around(&own)));
+        });
+    }
+
+    /// 在后台做 `f`，做得快就等它，慢就先不等。
+    fn look(
+        &mut self,
+        path: PathBuf,
+        seen: bool,
+        extras: Vec<PathBuf>,
+        f: impl FnOnce(&dyn Fn(Step)) + Send + 'static,
+    ) {
+        let (tx, rx) = mpsc::channel();
+        let wake = self.waker();
+        specular_thread::spawn("ariadne-list", move || {
+            #[cfg(feature = "script")]
+            drag("ARIADNE_SLOW_DRIVE");
+            let say = |s| {
+                let _ = tx.send(s);
+                wake();
+            };
+            // 中途出错也要叫一声，不然界面一直等着。
+            let _ = catch_unwind(AssertUnwindSafe(|| f(&say)));
+            drop(tx);
+            wake();
+        });
+        self.listing = Some(Listing {
+            rx,
+            path,
+            seen,
+            extras,
+        });
+        let end = Instant::now() + WAIT;
+        let mut file = false;
+        while let Some(l) = &self.listing {
+            match l
+                .rx
+                .recv_timeout(end.saturating_duration_since(Instant::now()))
+            {
+                Ok(Step::File) => file = true,
+                Ok(s) => return self.looked(s),
+                Err(_) => break,
+            }
+        }
+        if file {
+            self.looked(Step::File);
+        } else if !seen {
+            // 还不知道是什么。原来看着的先留着，也许这个打不开。
+            self.toast(t!("正在打开…"));
+            self.hide_toast(Duration::from_secs(600));
+        }
+    }
+
+    /// 后台又说了什么。
+    pub(super) fn take_listing(&mut self) {
+        while let Some(l) = &self.listing {
+            match l.rx.try_recv() {
+                Ok(s) => self.looked(s),
+                Err(mpsc::TryRecvError::Empty) => return,
+                // 列的时候出错了，至少把文件本身打开。
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.looked(Step::File);
+                    self.listing = None;
+                    self.show_place();
+                }
+            }
+        }
+    }
+
+    fn looked(&mut self, s: Step) {
+        // 一个文件：不等旁边的，先打开它。
+        if matches!(s, Step::File) {
+            let Some(l) = self.listing.as_mut().filter(|l| !l.seen) else {
+                return;
+            };
+            l.seen = true;
+            let (path, extras) = (l.path.clone(), std::mem::take(&mut l.extras));
+            self.open_among(vec![path], 0);
+            return self.bring(extras, false);
+        }
+        let Some(l) = self.listing.take() else { return };
+        if !l.seen {
+            self.hide_toast(Duration::ZERO);
+        }
+        let mut many = false;
+        match s {
+            Step::File => {}
+            Step::Beside(all) if l.seen => self.placed(&all),
+            Step::Beside(all) => {
+                let (v, at) = all.beside(&l.path);
+                self.open_among(v, at);
+            }
+            // 打开文件夹：从第一个文件开始。
+            Step::Dir(all) => match all.media().next() {
+                Some(first) => {
+                    let (v, at) = all.beside(first);
+                    self.open_among(v, at);
+                }
+                None => self.toast(t!("此文件夹中没有支持的文件")),
+            },
+            Step::List(list) => self.open_list(&l.path, list),
+            Step::Many(all, _) if all.is_empty() => {
+                return self.open_with(&l.path, l.extras);
+            }
+            Step::Many(all, skipped) => {
+                self.open_all(all, skipped);
+                many = true;
+            }
+        }
+        self.bring(l.extras, many);
+    }
+
+    /// 打开文件夹里的一个；`v` 是能换着看的。
+    fn open_among(&mut self, v: Vec<PathBuf>, at: usize) {
+        self.queue = false;
+        self.files = v;
+        self.tracks.clear();
+        self.at = at;
+        self.load(false);
+    }
+
+    /// 文件已经在看了，它旁边有哪些才列完，或者重新排过。
+    fn placed(&mut self, all: &Folder) {
+        let Some(own) = self.path().cloned().filter(|_| !self.queue) else {
+            return;
+        };
+        if !all.has(&own) {
+            // 列着的时候又换了一个。
+            return self.relist();
+        }
+        (self.files, self.at) = all.beside(&own);
+        let session = self.item.as_ref().map(|i| Arc::clone(&i.session));
+        if let Some(s) = session {
+            self.join_series(&*s);
+        }
+        self.show_place();
+        // 曲目和胶片条记的是第几个，得跟着换。
+        if self.ui().get_song_list() {
+            self.show_list(true);
+        }
+        if !self.loading {
+            self.show_films();
+        }
+        if self.desk() == Desk::Picture && self.show.is_some() {
+            let deck = self.deck();
+            if let Some(s) = &mut self.show {
+                s.deck = deck;
+            }
+        }
+        self.recount_controls();
+    }
+
+    /// 换了文件：原来要打开的不等了。只是在列旁边的文件，就接着列。
+    pub(super) fn stop_looking(&mut self) {
+        if self.listing.as_ref().is_some_and(|l| !l.seen) {
+            self.listing = None;
+        }
+    }
+
+    /// 还没打开，不知道是什么。
+    #[cfg(feature = "script")]
+    pub(super) fn looking(&self) -> bool {
+        self.listing.as_ref().is_some_and(|l| !l.seen)
+    }
+
+    /// 播放列表：里面的文件按它的顺序放。不联网，所以网络地址跳过。
+    fn open_list(&mut self, path: &Path, list: Option<Playlist>) {
+        let refuse = |a: &mut App, why: &str| {
+            a.stop_playing();
+            a.files = vec![path.to_path_buf()];
+            a.at = 0;
+            a.ui().set_name(files::name(path).into());
+            a.show_place();
+            a.fail(why);
+        };
+        let Some(Playlist {
+            all,
+            online,
+            lost,
+            found,
+        }) = list
+        else {
+            return refuse(self, t!("无法读取此播放列表"));
+        };
+        if found.is_empty() {
+            return refuse(
+                self,
+                match (all, online) {
+                    (0, _) => t!("播放列表为空"),
+                    (_, 0) => t!("播放列表中的文件均不存在"),
+                    _ => t!("播放列表仅包含网络地址，Ariadne 只支持本地文件"),
+                },
+            );
+        }
+        self.open_queue(found);
+        let mut skipped = Vec::new();
+        if lost > 0 {
+            skipped.push(tf!("{n} 个不存在的文件", n = lost));
+        }
+        if online > 0 {
+            skipped.push(tf!("{n} 个网络地址", n = online));
+        }
+        if !skipped.is_empty() {
+            self.toast(&tf!("已跳过 {what}", what = ariadne_lang::list(&skipped)));
+            self.hide_toast(Duration::from_secs(4));
+        }
+    }
+
+    /// 一起拖进来的好几个，跳过了 `skipped` 个打不开的。
+    fn open_all(&mut self, all: Vec<PathBuf>, skipped: usize) {
+        let n = all.len();
+        self.open_queue(all);
+        let opened = tf!("已打开 {n} 个文件", n);
+        self.toast(&match skipped {
+            0 => opened,
+            _ => {
+                let skipped = tf!("{n} 个不支持的文件", n = skipped);
+                let skipped = tf!("已跳过 {what}", what = skipped);
+                ariadne_lang::row(&[&opened, &skipped], " · ")
+            }
+        });
+        self.hide_toast(Duration::from_secs(4));
+    }
+
+    /// 只在这几个文件里换，从第一个开始。
+    fn open_queue(&mut self, list: Vec<PathBuf>) {
+        self.queue = true;
+        self.files = list;
+        self.tracks.clear();
+        self.at = 0;
+        self.load(false);
+    }
+}
+
+/// 播放列表里的文件；`all` 条里有 `online` 条是网络地址，`lost` 个文件已经不在了。
+struct Playlist {
+    all: usize,
+    online: usize,
+    lost: usize,
+    found: Vec<PathBuf>,
+}
+
+fn playlist(path: &Path) -> Option<Playlist> {
+    #[cfg(feature = "script")]
+    drag("ARIADNE_SLOW_FOLDER");
+    let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
+    let kind = specular_playlist::Kind::of_path(path)?;
+    let list = specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()?;
+    let all = list.entries.len();
+    let known = list.entries.iter().filter_map(|e| e.location.path());
+    let known: Vec<PathBuf> = known.map(Path::to_path_buf).collect();
+    let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
+    Some(Playlist {
+        all,
+        online: all - known.len(),
+        lost: known.len() - found.len(),
+        found,
+    })
+}

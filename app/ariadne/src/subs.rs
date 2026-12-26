@@ -271,6 +271,8 @@ pub struct Subs {
     movie: PathBuf,
     extras: Option<Arc<Extras>>,
     pub sources: Vec<Source>,
+    /// 片子旁边同名的文件。
+    beside: Vec<PathBuf>,
     /// 用户另外指定的文件。
     added: Vec<PathBuf>,
     /// 读不了的，不再列出来。
@@ -309,6 +311,7 @@ impl Subs {
             movie: movie.to_path_buf(),
             extras: None,
             sources: Vec::new(),
+            beside: Vec::new(),
             added: Vec::new(),
             broken: Vec::new(),
             faces: Faces::default(),
@@ -321,14 +324,29 @@ impl Subs {
             view: View::default(),
             shown: Vec::new(),
         };
-        if let Some(f) = s.chosen.as_deref().and_then(|k| k.strip_prefix("file:")) {
-            let f = PathBuf::from(f);
-            if f.is_file() {
-                s.added.push(f);
-            }
-        }
         s.list();
         s
+    }
+
+    /// 找片子旁边的字幕文件，和上次选的那个；网络盘上要等一阵子，在后台做。
+    pub fn search(&self) -> impl FnOnce() -> (Vec<PathBuf>, Option<PathBuf>) + Send + use<> {
+        let movie = self.movie.clone();
+        let chosen = self.chosen.as_deref();
+        let chosen = chosen.and_then(|k| k.strip_prefix("file:"));
+        let chosen = chosen.map(PathBuf::from);
+        move || {
+            let near = specular_subs::beside(&movie);
+            (near, chosen.filter(|f| f.is_file()))
+        }
+    }
+
+    /// 找到了。
+    pub fn near(&mut self, files: Vec<PathBuf>, chosen: Option<PathBuf>) {
+        self.beside = files;
+        // 一起拖进来的可能就是它。
+        let new = chosen.filter(|f| !self.added.contains(f));
+        self.added.extend(new);
+        self.list();
     }
 
     fn list(&mut self) {
@@ -359,9 +377,8 @@ impl Subs {
                 });
             }
         }
-        let mut found = specular_subs::beside(&self.movie);
-        found.retain(|f| !self.added.contains(f));
-        for f in found.iter().chain(&self.added) {
+        let found = self.beside.iter().filter(|f| !self.added.contains(f));
+        for f in found.chain(&self.added) {
             self.sources.push(Source::file(&self.movie, f));
         }
         self.sources.retain(|s| !self.broken.contains(&s.key));
@@ -1048,7 +1065,16 @@ mod tests {
             std::fs::write(dir.join(f), "").unwrap();
         }
         let key = |f: &str| format!("file:{}", dir.join(f).display());
+        // 旁边的文件在后台找到了才列出来；上次选的那个已经不在了，不算数。
+        let gone = Some(key("没有这个.srt"));
+        let mut s = Subs::new(&dir.join("片.mkv"), gone, 0, 1.0);
+        let (files, chosen) = s.search()();
+        assert_eq!((files.len(), &chosen), (2, &None));
+        s.near(files, chosen);
         let mut s = Subs::new(&dir.join("片.mkv"), None, 0, 1.0);
+        assert!(s.sources.is_empty());
+        let (files, chosen) = s.search()();
+        s.near(files, chosen);
         assert_eq!(s.chosen, Some(key("片.chs.srt")));
         // 自动选的读不了：换下一条合适的，不再列出坏的。
         s.failed(key("片.chs.srt"));

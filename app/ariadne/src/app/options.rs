@@ -1353,6 +1353,7 @@ impl App {
             "remember" if !set.remember => self.mark = None,
             "keep_speed" => settings::change(|s| s.speed = self.speed),
             "hide" => self.stirred(),
+            "panel" => self.tell_controls(),
             "fill" | "photo_grow" | "photo_fit" => self.layout(),
             "bright" | "contrast" | "vivid" => self.relight(),
             "hdr" => {
@@ -1471,20 +1472,6 @@ impl App {
         let ui = self.ui();
         let light = frame::wear(ui.window(), light);
         ui.invoke_use_light(light);
-    }
-
-    /// 文件夹里的顺序改了，正看着的还是这个。
-    fn relist(&mut self) {
-        let Some(own) = self.path().cloned().filter(|_| !self.queue) else {
-            return;
-        };
-        (self.files, self.at) = files::siblings(&own);
-        self.show_place();
-        // 曲目和胶片条记的是第几个，得跟着换。
-        if self.ui().get_song_list() {
-            self.show_list(true);
-        }
-        self.show_films();
     }
 
     // --- 窗口和系统 ---

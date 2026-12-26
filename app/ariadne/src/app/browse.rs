@@ -284,7 +284,7 @@ impl App {
     }
 
     /// 放照片的顺序，从正看着的这张起；只在图里走。
-    fn deck(&self) -> Vec<PathBuf> {
+    pub(super) fn deck(&self) -> Vec<PathBuf> {
         if self.desk() != Desk::Picture {
             return Vec::new();
         }

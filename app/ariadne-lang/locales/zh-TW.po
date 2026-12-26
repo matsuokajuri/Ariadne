@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "請先開啟影片，再拖入字幕檔"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "已開啟 {n} 個檔案"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n} 個不支援的檔案"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "已略過 {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "找不到與「{name}」對應的影片或音樂"
 
@@ -2446,6 +2434,50 @@ msgstr "已到達結尾，從開頭繼續尋找"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "已到達開頭，從結尾繼續尋找"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "正在開啟…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "此資料夾中沒有支援的檔案"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "無法讀取此播放清單"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "播放清單是空的"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "播放清單中的檔案均不存在"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "播放清單僅包含網路位址，Ariadne 只支援本機檔案"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n} 個不存在的檔案"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n} 個網路位址"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "已略過 {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "已開啟 {n} 個檔案"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n} 個不支援的檔案"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "符合頁寬"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "此資料夾中沒有支援的檔案"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "無法讀取此播放清單"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "播放清單是空的"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "播放清單中的檔案均不存在"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "播放清單僅包含網路位址，Ariadne 只支援本機檔案"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n} 個不存在的檔案"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n} 個網路位址"
+msgid "正在读取文件夹…"
+msgstr "正在讀取資料夾…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "已是最後一個檔案"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "已是第一個檔案"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "正在開啟…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "播放時保持喚醒"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "播放影片和投影片放映時不關閉螢幕，播放音樂時不進入睡眠"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "系統媒體控制項"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "回應鍵盤上的媒體鍵，並在系統媒體面板和鎖定畫面上顯示正在播放的內容"
 
 #: ariadne/src/settings.rs
 msgid "操作"

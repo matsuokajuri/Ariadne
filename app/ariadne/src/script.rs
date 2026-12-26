@@ -4,19 +4,41 @@
 //! `move x y`、`click x y`、`right x y`（右键点）、
 //! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`shine 文件`（HDR 上屏的数值，存成 PFM）、`quit`、
 //! `set 编号 数`、`press 编号`、`restore 编号`（改一项设置，编号见 `settings.rs` 的表）、`away on|off`（当作最小化了）、
-//! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）。
+//! `panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
+//! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）。
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use slint::platform::{Key, PointerEventButton as Button, WindowEvent as E};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString, Timer};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString, Timer, TimerMode};
 
 use crate::AppWindow;
 use crate::app::App;
 
+thread_local! {
+    /// 界面的线程上一次有空是什么时候，两次之间最长隔了多久。
+    static IDLE: Cell<(Option<Instant>, Duration)> = const { Cell::new((None, Duration::ZERO)) };
+    static PULSE: Timer = Timer::default();
+}
+
+/// 一直数着，好知道界面停过没有。
+fn count_stalls() {
+    PULSE.with(|t| {
+        t.start(TimerMode::Repeated, Duration::from_millis(3), || {
+            let now = Instant::now();
+            IDLE.with(|i| {
+                let (last, most) = i.get();
+                let gap = last.map_or(Duration::ZERO, |l| now - l);
+                i.set((Some(now), most.max(gap)));
+            });
+        });
+    });
+}
+
 pub fn start(ui: &AppWindow, app: &Rc<RefCell<App>>, text: &str) {
+    count_stalls();
     app.borrow_mut().be_silent();
     let lines: Vec<String> = text
         .lines()
@@ -194,8 +216,14 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
         }
         "press" => app.borrow_mut().press_option(rest),
         "restore" => app.borrow_mut().restore_option(rest),
+        "panel" => app.borrow_mut().bar_controls(rest != "on"),
         "away" => app.borrow_mut().window_sized(0.0, 0.0, false, rest == "on"),
         "size" => ui.window().set_size(LogicalSize::new(n[0], n[1])),
+        "stall" => {
+            let (last, most) = IDLE.with(|i| i.replace((Some(Instant::now()), Duration::ZERO)));
+            let most = most.max(last.map_or(Duration::ZERO, |l| l.elapsed()));
+            println!("{rest:<14} 界面最长停了 {:.0} ms", most.as_secs_f64() * 1e3);
+        }
         "state" => println!("{rest:<14} {}", app.borrow().describe()),
         "snap" => match ui.window().take_snapshot() {
             Ok(b) => save(rest, &b),

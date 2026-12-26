@@ -159,6 +159,7 @@ The remaining keys are used to navigate within a file, and their function depend
 | Mouse wheel | Volume | Scroll | Scroll | Zoom |
 
 - Video and music: <kbd>M</kbd> mutes, <kbd>[</kbd> <kbd>]</kbd> slow down and speed up playback, <kbd>V</kbd> shows or hides subtitles, <kbd>Z</kbd> <kbd>X</kbd> show subtitles earlier or later, <kbd>A</kbd> switches the audio track, <kbd>B</kbd> sets the start and then the end of an A-B loop and cancels it on the third press, <kbd>,</kbd> <kbd>.</kbd> go to the previous or next frame.
+- Media keys: while music or a video is open, the play/pause, previous and next media keys on the keyboard work even when Ariadne is in the background. The system media panel and the lock screen show what is playing. This can be turned off in the settings.
 - Pictures: <kbd>R</kbd> rotates by 90 degrees. Drawings and maps: <kbd>M</kbd> measures. Tables and drawings: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switch between the tabs at the bottom. Tables: hold <kbd>Shift</kbd> while moving to extend the selection.
 - The mouse wheel zooms 3D models, drawings and maps, and moves through CT and other tomographic scans slice by slice, as do the arrow keys. Scrolling with <kbd>Ctrl</kbd> held always zooms.
 

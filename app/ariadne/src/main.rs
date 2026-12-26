@@ -20,6 +20,7 @@ mod input;
 mod keys;
 mod loader;
 mod lyrics;
+mod media;
 mod memory;
 mod notes;
 mod numbers;

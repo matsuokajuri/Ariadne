@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "Önce bir video açın, ardından altyazı dosyasını sürükleyip bırakın"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n} dosya açıldı"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n} desteklenmeyen dosya"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "Atlananlar: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}” ile eşleşen bir video veya müzik bulunamadı"
 
@@ -2446,6 +2434,50 @@ msgstr "Sona ulaşıldı. Arama baştan devam ediyor"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Başa ulaşıldı. Arama sondan devam ediyor"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "Açılıyor…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "Bu klasörde desteklenen dosya yok"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "Bu çalma listesi okunamadı"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "Çalma listesi boş"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "Çalma listesindeki dosyaların hiçbiri bulunamadı"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "Çalma listesi yalnızca ağ adresleri içeriyor. Ariadne yalnızca yerel dosyaları destekler"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n} eksik dosya"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n} ağ adresi"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "Atlananlar: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n} dosya açıldı"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n} desteklenmeyen dosya"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "Genişliğe sığdır"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "Bu klasörde desteklenen dosya yok"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "Bu çalma listesi okunamadı"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "Çalma listesi boş"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "Çalma listesindeki dosyaların hiçbiri bulunamadı"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "Çalma listesi yalnızca ağ adresleri içeriyor. Ariadne yalnızca yerel dosyaları destekler"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n} eksik dosya"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n} ağ adresi"
+msgid "正在读取文件夹…"
+msgstr "Klasör okunuyor…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "Bu, son dosya"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "Bu, ilk dosya"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "Açılıyor…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "Oynatma sırasında bilgisayarı uyanık tut"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "Video ve slayt gösterisi sırasında ekran açık kalır. Müzik çalarken bilgisayar uyku moduna geçmez"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "Sistem medya denetimleri"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "Klavyedeki medya tuşlarına yanıt verir ve oynatılan içeriği sistem medya panelinde ve kilit ekranında gösterir"
 
 #: ariadne/src/settings.rs
 msgid "操作"

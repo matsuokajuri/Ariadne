@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "先に動画を開いてから、字幕ファイルをドロップしてください"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n} 個のファイルを開きました"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "対応していないファイル {n} 個"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "{what} をスキップしました"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "「{name}」に対応する動画または音楽が見つかりません"
 
@@ -2446,6 +2434,50 @@ msgstr "末尾に達しました。先頭から検索を続けます"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "先頭に達しました。末尾から検索を続けます"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "開いています…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "このフォルダーに対応しているファイルはありません"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "このプレイリストを読み取れませんでした"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "プレイリストが空です"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "プレイリストのファイルはいずれも存在しません"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "プレイリストに含まれているのはネットワーク アドレスのみです。Ariadne が対応しているのはローカル ファイルのみです"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "存在しないファイル {n} 個"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "ネットワーク アドレス {n} 個"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "{what} をスキップしました"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n} 個のファイルを開きました"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "対応していないファイル {n} 個"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "幅に合わせる"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "このフォルダーに対応しているファイルはありません"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "このプレイリストを読み取れませんでした"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "プレイリストが空です"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "プレイリストのファイルはいずれも存在しません"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "プレイリストに含まれているのはネットワーク アドレスのみです。Ariadne が対応しているのはローカル ファイルのみです"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "存在しないファイル {n} 個"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "ネットワーク アドレス {n} 個"
+msgid "正在读取文件夹…"
+msgstr "フォルダーを読み取っています…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "最後のファイルです"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "最初のファイルです"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "開いています…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "再生中はスリープを防止"
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "動画の再生中とスライドショーの実行中は画面をオフにしません。音楽の再生中はスリープ状態にしません"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "システムのメディア コントロール"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "キーボードのメディア キーに対応し、再生中のコンテンツをシステムのメディア パネルとロック画面に表示します"
 
 #: ariadne/src/settings.rs
 msgid "操作"

@@ -2312,18 +2312,6 @@ msgid "请先打开视频，再拖入字幕文件"
 msgstr "প্রথমে একটি ভিডিও খুলুন, তারপর সাবটাইটেল ফাইলটি টেনে এনে ছাড়ুন"
 
 #: ariadne/src/app/drops.rs
-msgid "已打开 {n} 个文件"
-msgstr "{n}টি ফাইল খোলা হয়েছে"
-
-#: ariadne/src/app/drops.rs
-msgid "{n} 个不支持的文件"
-msgstr "{n}টি অসমর্থিত ফাইল"
-
-#: ariadne/src/app/drops.rs
-msgid "已跳过 {what}"
-msgstr "এড়িয়ে যাওয়া হয়েছে: {what}"
-
-#: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}”-এর সঙ্গে মেলে এমন কোনো ভিডিও বা সংগীত পাওয়া যায়নি"
 
@@ -2446,6 +2434,50 @@ msgstr "শেষে পৌঁছেছে। শুরু থেকে অন�
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "শুরুতে পৌঁছেছে। শেষ থেকে অনুসন্ধান চলছে"
+
+#: ariadne/src/app/listing.rs
+msgid "正在打开…"
+msgstr "খোলা হচ্ছে…"
+
+#: ariadne/src/app/listing.rs
+msgid "此文件夹中没有支持的文件"
+msgstr "এই ফোল্ডারে কোনো সমর্থিত ফাইল নেই"
+
+#: ariadne/src/app/listing.rs
+msgid "无法读取此播放列表"
+msgstr "এই প্লেলিস্টটি পড়া যায়নি"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表为空"
+msgstr "প্লেলিস্টটি খালি"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表中的文件均不存在"
+msgstr "প্লেলিস্টের কোনো ফাইলই নেই"
+
+#: ariadne/src/app/listing.rs
+msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
+msgstr "প্লেলিস্টে শুধু নেটওয়ার্ক ঠিকানা আছে। Ariadne শুধু স্থানীয় ফাইল সমর্থন করে"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不存在的文件"
+msgstr "{n}টি অনুপস্থিত ফাইল"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个网络地址"
+msgstr "{n}টি নেটওয়ার্ক ঠিকানা"
+
+#: ariadne/src/app/listing.rs
+msgid "已跳过 {what}"
+msgstr "এড়িয়ে যাওয়া হয়েছে: {what}"
+
+#: ariadne/src/app/listing.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n}টি ফাইল খোলা হয়েছে"
+
+#: ariadne/src/app/listing.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n}টি অসমর্থিত ফাইল"
 
 #: ariadne/src/app/look.rs
 msgid "肺窗"
@@ -3017,32 +3049,8 @@ msgid "适合宽度"
 msgstr "প্রস্থে ফিট করুন"
 
 #: ariadne/src/app.rs
-msgid "此文件夹中没有支持的文件"
-msgstr "এই ফোল্ডারে কোনো সমর্থিত ফাইল নেই"
-
-#: ariadne/src/app.rs
-msgid "无法读取此播放列表"
-msgstr "এই প্লেলিস্টটি পড়া যায়নি"
-
-#: ariadne/src/app.rs
-msgid "播放列表为空"
-msgstr "প্লেলিস্টটি খালি"
-
-#: ariadne/src/app.rs
-msgid "播放列表中的文件均不存在"
-msgstr "প্লেলিস্টের কোনো ফাইলই নেই"
-
-#: ariadne/src/app.rs
-msgid "播放列表仅包含网络地址，Ariadne 只支持本地文件"
-msgstr "প্লেলিস্টে শুধু নেটওয়ার্ক ঠিকানা আছে। Ariadne শুধু স্থানীয় ফাইল সমর্থন করে"
-
-#: ariadne/src/app.rs
-msgid "{n} 个不存在的文件"
-msgstr "{n}টি অনুপস্থিত ফাইল"
-
-#: ariadne/src/app.rs
-msgid "{n} 个网络地址"
-msgstr "{n}টি নেটওয়ার্ক ঠিকানা"
+msgid "正在读取文件夹…"
+msgstr "ফোল্ডার পড়া হচ্ছে…"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3063,10 +3071,6 @@ msgstr "এটি শেষ ফাইল"
 #: ariadne/src/app.rs
 msgid "已经是第一个文件"
 msgstr "এটি প্রথম ফাইল"
-
-#: ariadne/src/app.rs
-msgid "正在打开…"
-msgstr "খোলা হচ্ছে…"
 
 #: ariadne/src/app.rs
 msgid "打开文件"
@@ -4551,6 +4555,14 @@ msgstr "প্লেব্যাকের সময় কম্পিউটা�
 #: ariadne/src/settings.rs
 msgid "播放视频和放映时不关闭屏幕，播放音乐时不进入睡眠"
 msgstr "ভিডিও ও স্লাইড শো চলাকালে স্ক্রিন চালু থাকে। সংগীত চলাকালে কম্পিউটার স্লিপ মোডে যায় না"
+
+#: ariadne/src/settings.rs
+msgid "系统媒体控件"
+msgstr "সিস্টেমের মিডিয়া নিয়ন্ত্রণ"
+
+#: ariadne/src/settings.rs
+msgid "响应键盘上的媒体键，并在系统媒体面板和锁定屏幕上显示正在播放的内容"
+msgstr "কিবোর্ডের মিডিয়া কীতে সাড়া দেয় এবং যা চলছে তা সিস্টেমের মিডিয়া প্যানেলে ও লক স্ক্রিনে দেখায়"
 
 #: ariadne/src/settings.rs
 msgid "操作"

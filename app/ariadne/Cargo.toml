@@ -59,6 +59,11 @@ i-slint-renderer-femtovg = { version = "=1.19.1", features = ["unstable-wgpu-30"
 [target.'cfg(windows)'.dependencies]
 # 分屏布局、不熄屏、把文件交给已经开着的窗口（src/frame.rs）；和 Slint、wgpu 用的是同一个版本。
 windows = { version = "0.62", features = [
+    # 系统的媒体控件（src/media.rs）。
+    "Foundation",
+    "Media",
+    "Storage_Streams",
+    "Win32_System_WinRT",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",

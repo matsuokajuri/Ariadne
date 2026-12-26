@@ -159,6 +159,7 @@ Gli altri tasti servono per spostarsi all’interno di un file e la loro funzion
 | Rotellina del mouse | Volume | Scorrimento | Scorrimento | Zoom |
 
 - Video e musica: <kbd>M</kbd> disattiva l’audio; <kbd>[</kbd> <kbd>]</kbd> rallentano e accelerano la riproduzione; <kbd>V</kbd> mostra o nasconde i sottotitoli; <kbd>Z</kbd> <kbd>X</kbd> anticipano e ritardano i sottotitoli; <kbd>A</kbd> cambia la traccia audio; <kbd>B</kbd> imposta prima l’inizio e poi la fine della ripetizione A-B e la disattiva alla terza pressione; <kbd>,</kbd> <kbd>.</kbd> passano al fotogramma precedente e successivo.
+- Tasti multimediali: quando è aperto un brano o un video, i tasti multimediali riproduci/pausa, precedente e successivo della tastiera funzionano anche con Ariadne in background. Il pannello multimediale del sistema e la schermata di blocco mostrano il contenuto in riproduzione. La funzione può essere disattivata nelle impostazioni.
 - Immagini: <kbd>R</kbd> ruota di 90 gradi. Disegni e mappe: <kbd>M</kbd> misura le distanze. Tabelle e disegni: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passano da una scheda all’altra tra quelle in basso. Tabelle: spostandosi con <kbd>Shift</kbd> premuto si estende la selezione.
 - Nei modelli 3D, nei disegni e nelle mappe la rotellina del mouse regola lo zoom; nelle scansioni TC e nelle altre tomografie la rotellina e i tasti di direzione passano da uno strato all’altro. Lo scorrimento con <kbd>Ctrl</kbd> premuto regola sempre lo zoom.
 

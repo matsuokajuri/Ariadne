@@ -159,6 +159,7 @@ Pozostałe klawisze służą do nawigacji w obrębie pliku, a ich działanie zal
 | Kółko myszy | Głośność | Przewijanie | Przewijanie | Powiększenie |
 
 - Wideo i muzyka: <kbd>M</kbd> wycisza dźwięk; <kbd>[</kbd> <kbd>]</kbd> zmniejszają i zwiększają szybkość odtwarzania; <kbd>V</kbd> pokazuje lub ukrywa napisy; <kbd>Z</kbd> <kbd>X</kbd> przyspieszają i opóźniają napisy; <kbd>A</kbd> przełącza ścieżkę dźwiękową; <kbd>B</kbd> ustawia kolejno początek i koniec powtarzania A-B, a trzecie naciśnięcie je wyłącza; <kbd>,</kbd> <kbd>.</kbd> powodują przejście do poprzedniej i następnej klatki.
+- Klawisze multimedialne: gdy otwarta jest muzyka lub film, klawisze odtwarzania/pauzy oraz poprzedniego i następnego utworu na klawiaturze działają nawet wtedy, gdy program Ariadne pracuje w tle. Systemowy panel multimediów i ekran blokady pokazują odtwarzaną zawartość. Funkcję można wyłączyć w ustawieniach.
 - Obrazy: <kbd>R</kbd> obraca o 90 stopni. Rysunki i mapy: <kbd>M</kbd> służy do pomiaru odległości. Tabele i rysunki: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> przełączają karty na dole. Tabele: poruszanie się z naciśniętym klawiszem <kbd>Shift</kbd> rozszerza zaznaczenie.
 - Kółko myszy zmienia powiększenie modeli 3D, rysunków i map. W badaniach TK i innych skanach tomograficznych kółko myszy i klawisze strzałek przełączają kolejne przekroje. Przewijanie z naciśniętym klawiszem <kbd>Ctrl</kbd> zawsze zmienia powiększenie.
 

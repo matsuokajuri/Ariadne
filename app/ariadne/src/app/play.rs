@@ -162,7 +162,8 @@ impl App {
         if stay.is_some() {
             left.position = None;
         }
-        match Playing::new(&session, true, left.voice, self.waker()) {
+        let reel = self.item.as_mut().and_then(|i| i.reel.take());
+        match Playing::new(&session, true, reel, left.voice, self.waker()) {
             Ok(p) => self.playing = p,
             Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
         }
@@ -277,13 +278,19 @@ impl App {
             p.set_late(left.voice_late);
         }
         let size = self.memory.subtitle_size();
-        self.subs = Some(Subs::new(&path, left.subtitle, left.subtitle_late, size));
+        let subs = Subs::new(&path, left.subtitle, left.subtitle_late, size);
+        let search = subs.search();
+        self.subs = Some(subs);
         self.add_brought();
         self.read_sub();
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             specular_thread::spawn("ariadne-extras", move || {
+                // 旁边的字幕文件很快就能找到，先说。
+                let (near, chosen) = search();
+                let _ = tx.send(Reply::Near(seq, near, chosen));
+                wake();
                 let x = specular_video::extras::read(source.bytes());
                 let _ = tx.send(Reply::Extras(seq, Box::new(x)));
                 wake();
@@ -333,6 +340,7 @@ impl App {
         }
         self.memory.save();
         self.settle_options();
+        self.hush_controls();
         // 接下来可能还要等一会儿临时文件，窗口都关了，声音不能还响着。
         if let Some(p) = &self.playing {
             p.set_volume(0.0, true);
@@ -464,6 +472,7 @@ impl App {
             self.toast(&broken(&e));
         }
         self.show_transport(now);
+        self.tell_controls();
         if let Some(at) = r.next_deadline {
             self.after(
                 &self.tick_timer,
@@ -1114,6 +1123,7 @@ impl App {
     #[cfg(feature = "script")]
     pub fn be_silent(&mut self) {
         self.silent = true;
+        self.bar_controls(true);
     }
 
     pub(super) fn apply_volume(&mut self) {
