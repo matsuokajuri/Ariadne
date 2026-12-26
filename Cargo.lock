@@ -480,6 +480,7 @@ dependencies = [
  "specular-font",
  "specular-gis",
  "specular-log",
+ "specular-marks",
  "specular-mesh",
  "specular-metadata",
  "specular-odf",
@@ -5656,8 +5657,6 @@ dependencies = [
 [[package]]
 name = "parley"
 version = "0.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22d2ff88bd3f7d68d1d9b09c7e6209f9a8e8c05088295140a2bcf2e9b17038c5"
 dependencies = [
  "fontique 0.11.1",
  "harfrust",
@@ -5669,13 +5668,12 @@ dependencies = [
  "parlance",
  "parley_data 0.11.1",
  "skrifa 0.44.0",
+ "specular-marks",
 ]
 
 [[package]]
 name = "parley"
 version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61bd0c0c1737f0b3d3726dc06b225083af213b61913e4fbae1670613a106c6ce"
 dependencies = [
  "fontique 0.12.0",
  "hashbrown 0.17.1",
@@ -5683,6 +5681,7 @@ dependencies = [
  "parlance",
  "parley_engine",
  "smallvec",
+ "specular-marks",
 ]
 
 [[package]]
@@ -7865,6 +7864,7 @@ dependencies = [
  "ruzstd",
  "serde_json",
  "sha2 0.10.9",
+ "skrifa 0.44.0",
  "specular-arrays",
  "specular-asdf",
  "specular-astro",
@@ -8785,6 +8785,14 @@ dependencies = [
  "specular-gfx",
  "specular-limits",
  "specular-thread",
+]
+
+[[package]]
+name = "specular-marks"
+version = "0.1.7"
+dependencies = [
+ "harfrust",
+ "icu_normalizer",
 ]
 
 [[package]]
@@ -10768,8 +10776,6 @@ checksum = "daf8dba3b7eb870caf1ddeed7bc9d2a049f3cfdfae7cb521b087cc33ae4c49da"
 [[package]]
 name = "usvg"
 version = "0.48.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "977d0a4abdef933f424a99fe09f95576e089b90aebc6f016a3bc813762493e91"
 dependencies = [
  "base64",
  "data-url",
@@ -10779,11 +10785,11 @@ dependencies = [
  "imagesize",
  "kurbo",
  "log",
- "pico-args",
  "roxmltree 0.21.2",
  "simplecss",
  "siphasher",
  "skrifa 0.44.0",
+ "specular-marks",
  "strict-num",
  "svgtypes",
  "tiny-skia-path 0.12.0",

@@ -5,10 +5,11 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use resvg::usvg;
 use resvg::usvg::fontdb;
+use skrifa::raw::TableProvider;
 
 /// At most this many faces, and this many bytes of font data, per document.
 const MAX_FACES: usize = 32;
@@ -188,6 +189,100 @@ pub(crate) fn selector(names: HashMap<String, fontdb::ID>) -> usvg::FontSelectio
         }
         default(font, db)
     })
+}
+
+/// usvg's choice of a font for a character the text's own font lacks: the ones an application
+/// lays its books out with first ([`specular_epub::use_platform_fonts`]), of the same kind as
+/// the text's font, then whichever is closest in slant and weight. usvg's own choice is the
+/// first font with the character, bold or not.
+pub(crate) fn fallback() -> usvg::FallbackSelectionFn<'static> {
+    // Asking every font takes a while, and the next line of text asks the same.
+    type Known = HashMap<(Vec<fontdb::ID>, char), Option<fontdb::ID>>;
+    let known: Mutex<Known> = Mutex::default();
+    Box::new(move |c, used, db| {
+        let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+        *known
+            .entry((used.to_vec(), c))
+            .or_insert_with(|| nearest(c, used, db))
+    })
+}
+
+fn nearest(c: char, used: &[fontdb::ID], db: &fontdb::Database) -> Option<fontdb::ID> {
+    let base = db.face(*used.first()?)?;
+    // A variable font is listed with its lightest weight, whatever it is used at.
+    let weight = match base.weight.0 {
+        0..400 if varies(db, base) => 400,
+        w => w,
+    };
+    let far = |f: &fontdb::FaceInfo| {
+        let slant = (f.style == fontdb::Style::Normal) != (base.style == fontdb::Style::Normal);
+        let width = f.stretch.to_number().abs_diff(base.stretch.to_number());
+        (slant, width, f.weight.0.abs_diff(weight))
+    };
+    let fits = |f: &&fontdb::FaceInfo| !used.contains(&f.id) && has(db, f.id, c);
+    let platform = specular_epub::platform_fonts();
+    let first = platform.iter().flat_map(|p| {
+        let kin = match kind(db, base) {
+            Kind::Serif => p.serif,
+            Kind::Sans => p.sans,
+            Kind::Mono => p.mono,
+        };
+        kin.iter().chain(p.fallback)
+    });
+    for name in first {
+        let family = db.faces().filter(|f| {
+            let mut names = f.families.iter();
+            names.any(|(n, _)| n.eq_ignore_ascii_case(name))
+        });
+        if let Some(f) = family.min_by_key(|f| far(f)).filter(fits) {
+            return Some(f.id);
+        }
+    }
+    let mut rest: Vec<_> = db.faces().collect();
+    rest.sort_by_key(|f| far(f));
+    rest.into_iter().find(fits).map(|f| f.id)
+}
+
+/// Whether a face has a glyph for `c`.
+fn has(db: &fontdb::Database, id: fontdb::ID, c: char) -> bool {
+    db.with_face_data(id, |data, index| {
+        let font = skrifa::FontRef::from_index(data, index).ok()?;
+        skrifa::charmap::Charmap::new(&font).map(c)
+    })
+    .flatten()
+    .is_some_and(|g| g.to_u32() != 0)
+}
+
+/// Whether a face comes in any weight.
+fn varies(db: &fontdb::Database, face: &fontdb::FaceInfo) -> bool {
+    let axes = db.with_face_data(face.id, |data, index| {
+        let font = skrifa::FontRef::from_index(data, index).ok()?;
+        Some(font.fvar().ok()?.axis_count() > 0)
+    });
+    axes.flatten().unwrap_or(false)
+}
+
+enum Kind {
+    Serif,
+    Sans,
+    Mono,
+}
+
+/// What a face looks like, by the classification in its OS/2 table.
+fn kind(db: &fontdb::Database, face: &fontdb::FaceInfo) -> Kind {
+    if face.monospaced {
+        return Kind::Mono;
+    }
+    let panose = db.with_face_data(face.id, |data, index| {
+        let font = skrifa::FontRef::from_index(data, index).ok()?;
+        let panose = font.os2().ok()?.panose_10();
+        Some((*panose.first()?, *panose.get(1)?))
+    });
+    match panose.flatten() {
+        // Latin text with serifs: cove to triangle, before the sans ones.
+        Some((2, 2..=10)) => Kind::Serif,
+        _ => Kind::Sans,
+    }
 }
 
 #[cfg(test)]

@@ -346,3 +346,40 @@ fn font_face_data_url() {
     assert_eq!(with_rule, by_name, "the @font-face face is the font's own");
     assert_ne!(with_rule, fallback, "without the rule another face draws");
 }
+
+/// Another font takes over only the letters the text's own can't show, and an accent written
+/// after its letter makes one glyph with it. Georgia has "ê" and "´" but no "ế".
+#[cfg(windows)]
+#[test]
+fn borrows_single_letters() {
+    let f = fonts(FontSet::System);
+    let mut opt = usvg::Options {
+        fontdb: f.db.clone(),
+        ..Default::default()
+    };
+    opt.font_resolver.select_fallback = crate::svg_fonts::fallback();
+    let draw = |text: &str| -> Vec<(String, String)> {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text y="30" font-family="Georgia">{text}</text></svg>"#
+        );
+        let tree = usvg::Tree::from_data(svg.as_bytes(), &opt).unwrap();
+        let mut out = Vec::new();
+        for node in tree.root().children() {
+            let usvg::Node::Text(t) = node else { continue };
+            for g in t.layouted().iter().flat_map(|s| &s.positioned_glyphs) {
+                let face = tree.fontdb().face(g.font).unwrap();
+                out.push((g.text.clone(), face.families[0].0.clone()));
+            }
+        }
+        out
+    };
+    let whole = draw("Tiếng");
+    if whole[0].1 != "Georgia" {
+        return; // not installed here
+    }
+    let mine: Vec<bool> = whole.iter().map(|g| g.1 == "Georgia").collect();
+    assert_eq!(mine, [true, true, false, true, true], "{whole:?}");
+    let apart = draw("Tie\u{302}\u{301}ng");
+    assert_eq!(apart.len(), 5, "{apart:?}");
+    assert_eq!(apart[2].1, whole[2].1);
+}

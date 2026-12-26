@@ -1,0 +1,54 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -91,6 +91,9 @@
+ version = "0.1.1"
+ default-features = false
+ 
++[dependencies.specular-marks]
++path = "../../crates/specular-marks"
++
+ [dependencies.parley_engine]
+ version = "0.12.0"
+ default-features = false
+diff --git a/src/shape/mod.rs b/src/shape/mod.rs
+--- a/src/shape/mod.rs
++++ b/src/shape/mod.rs
+@@ -399,12 +399,28 @@
+ 
+         let mut selected_font = None;
+         let mut best_coverage = Coverage::NONE;
++        let letter = specular_marks::whole(cluster.chars().iter().map(|c| c.ch));
+ 
+         self.query.matches_with(|font| {
+             let Some(charmap) = font.charmap() else {
+                 return fontique::QueryStatus::Continue;
+             };
+ 
++            // A letter with accents takes a font that has it, or that puts its parts where
++            // they belong. One that merely has the parts is kept for when there is no other.
++            if letter.is_some_and(|letter| {
++                charmap.map(letter).is_some_and(|g| g != 0)
++                    || specular_marks::placed_by(
++                        font.blob.id(),
++                        font.blob.as_ref(),
++                        font.index,
++                        letter,
++                    )
++            }) {
++                selected_font = Some(font);
++                return fontique::QueryStatus::Stop;
++            }
++
+             let coverage = cluster.calculate_coverage(
+                 |ch| {
+                     charmap
+@@ -421,7 +437,7 @@
+                 selected_font = Some(font);
+                 best_coverage = coverage;
+ 
+-                if coverage.is_complete() {
++                if coverage.is_complete() && letter.is_none() {
+                     fontique::QueryStatus::Stop
+                 } else {
+                     fontique::QueryStatus::Continue

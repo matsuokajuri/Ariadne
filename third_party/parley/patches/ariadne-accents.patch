@@ -1,0 +1,76 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -64,6 +64,9 @@
+ name = "parley"
+ path = "src/lib.rs"
+ 
++[dependencies.specular-marks]
++path = "../../crates/specular-marks"
++
+ [dependencies.accesskit]
+ version = "0.24.0"
+ optional = true
+diff --git a/src/bidi.rs b/src/bidi.rs
+--- a/src/bidi.rs
++++ b/src/bidi.rs
+@@ -890,5 +890,7 @@
+ }
+ 
+ const fn mask(t: BidiClass) -> u32 {
+-    1 << (t.to_icu4c_value() as u32)
++    #[allow(deprecated, reason = "the replacement is not released yet")]
++    let value = t.to_icu4c_value();
++    1 << (value as u32)
+ }
+diff --git a/src/shape/mod.rs b/src/shape/mod.rs
+--- a/src/shape/mod.rs
++++ b/src/shape/mod.rs
+@@ -608,11 +608,30 @@
+             self.features = self.rcx.features(style.font_features).unwrap_or(&[]);
+         }
+         let mut selected_font = None;
++        let letter = specular_marks::whole(cluster.chars.iter().map(|c| c.ch));
+         self.query.matches_with(|font| {
+             let Some(charmap) = font.charmap() else {
+                 return fontique::QueryStatus::Continue;
+             };
+ 
++            // A letter with accents takes a font that has it, or that puts its parts where
++            // they belong. One that merely has the parts is kept for when there is no other.
++            if letter.is_some_and(|letter| {
++                charmap.map(letter).is_some_and(|g| g != 0)
++                    || specular_marks::placed_by(
++                        font.blob.id(),
++                        font.blob.as_ref(),
++                        font.index,
++                        letter,
++                    )
++            }) {
++                selected_font = Some(SelectedFont {
++                    font: font.clone(),
++                    attrs: self.attrs,
++                });
++                return fontique::QueryStatus::Stop;
++            }
++
+             let map_status = cluster.map(
+                 |ch| {
+                     charmap
+@@ -631,14 +650,14 @@
+             );
+ 
+             match map_status {
+-                Status::Complete => {
++                Status::Complete if letter.is_none() => {
+                     selected_font = Some(SelectedFont {
+                         font: font.clone(),
+                         attrs: self.attrs,
+                     });
+                     fontique::QueryStatus::Stop
+                 }
+-                Status::Keep => {
++                Status::Complete | Status::Keep => {
+                     selected_font = Some(SelectedFont {
+                         font: font.clone(),
+                         attrs: self.attrs,

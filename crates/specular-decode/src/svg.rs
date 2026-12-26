@@ -271,6 +271,7 @@ pub(crate) fn render_canvas(svg: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
         let f = fonts(FontSet::System);
         opt.fontdb = f.db.clone();
         opt.font_family = f.serif.clone();
+        opt.font_resolver.select_fallback = crate::svg_fonts::fallback();
     }
     opt.image_href_resolver = usvg::ImageHrefResolver {
         resolve_data: Box::new(resolve_data),
@@ -315,6 +316,7 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
         let f = fonts(font_set);
         opt.fontdb = f.db.clone();
         opt.font_family = f.serif.clone();
+        opt.font_resolver.select_fallback = crate::svg_fonts::fallback();
         notes.push("text");
     }
     if svg_css::uses_utilities(&xml) {

@@ -1,6 +1,7 @@
 //! 排字：选字体、断行、把一行字变成页面上的字形。
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 
 use fontique::{Collection, CollectionOptions, FallbackKey, GenericFamily, Script};
@@ -10,6 +11,9 @@ use parley::{
     PositionedLayoutItem, StyleProperty,
 };
 
+use skrifa::MetadataProvider;
+
+use crate::accents::Known;
 use crate::home::home;
 use crate::page::{BLACK, Glyphs, Letters, Mark, Rgba};
 
@@ -142,9 +146,46 @@ pub struct Type {
     layout: LayoutContext<Ink>,
     /// 汉字现在按哪里的字形（[`home`]）。
     han: &'static str,
+    /// 按名字查过的字体，和写不好的字母换成什么写（[`crate::accents`]）。
+    pub(crate) known: HashMap<String, Option<Arc<Known>>>,
+    pub(crate) accented: HashMap<(Arc<str>, char), &'static [&'static str]>,
 }
 
 impl Type {
+    /// 这一家里最平常的那个：字体文件和它是文件里的第几个。
+    pub(crate) fn plain_face(&mut self, family: &str) -> Option<(fontique::Blob<u8>, u32)> {
+        let f = self.fonts.collection.family_by_name(family)?;
+        let one = f.match_font(
+            fontique::FontWidth::NORMAL,
+            FontStyle::Normal,
+            FontWeight::NORMAL,
+            false,
+        )?;
+        Some((one.load(Some(&mut self.fonts.source_cache))?, one.index()))
+    }
+
+    /// 这一家的每一个：全名、粗细、直的还是斜的。CSS 里用 `local()` 引用。
+    pub(crate) fn faces(&mut self, family: &str) -> Vec<(String, u32, &'static str)> {
+        use skrifa::string::StringId;
+        let Some(f) = self.fonts.collection.family_by_name(family) else {
+            return Vec::new();
+        };
+        let all = f.fonts().iter();
+        all.filter(|f| f.width() == fontique::FontWidth::NORMAL)
+            .filter_map(|one| {
+                let data = one.load(Some(&mut self.fonts.source_cache))?;
+                let font = skrifa::FontRef::from_index(data.data(), one.index()).ok()?;
+                let names = font.localized_strings(StringId::FULL_NAME);
+                let style = match one.style() {
+                    FontStyle::Normal => "normal",
+                    _ => "italic",
+                };
+                let name = names.english_or_first()?.to_string();
+                Some((name, one.weight().value().round() as u32, style))
+            })
+            .collect()
+    }
+
     /// 这个字体有没有粗体；没装这个字体返回 `None`。
     pub fn has_bold(&mut self, family: &str) -> Option<bool> {
         let f = self.fonts.collection.family_by_name(family)?;
@@ -233,6 +274,8 @@ pub fn setter() -> MutexGuard<'static, Type> {
             fonts: context(),
             layout: LayoutContext::new(),
             han: home().tag,
+            known: HashMap::new(),
+            accented: HashMap::new(),
         })
     });
     // 排坏了一份文档不影响下一份：字体表没有写坏的可能。
@@ -384,6 +427,13 @@ impl Type {
         let base = spans
             .first()
             .map_or_else(|| Look::new(10.0), |s| s.1.clone());
+        let weak: Vec<_> = spans
+            .iter()
+            .flat_map(|(r, l)| {
+                let found = self.weak(text, r.clone(), &l.latin);
+                found.into_iter().map(move |(r, kin)| (r, kin, l))
+            })
+            .collect();
         let mut b = self
             .layout
             .ranged_builder(&mut self.fonts, text, 1.0, false);
@@ -429,6 +479,15 @@ impl Type {
                 shift: l.shift,
             };
             b.push(StyleProperty::Brush(ink), r.clone());
+        }
+        // 写不好的字母先试样子相近的字体，不要直接跳到汉字的字体去。
+        for (r, kin, l) in weak {
+            let kin = kin.join("\", \"");
+            let list = format!("{}, \"{kin}\", {}, {han}", l.latin, l.east);
+            b.push(
+                StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(list))),
+                r,
+            );
         }
         for (i, s) in slots.iter().enumerate() {
             b.push_inline_box(InlineBox {
@@ -643,6 +702,39 @@ mod tests {
             [("他说“", true), ("Hello", false), ("”，再见—", true)]
         );
         assert_eq!(scripts("abc", 0..3), [(0..3, false)]);
+    }
+
+    /// Georgia 没有“ế”“ǎ”，只有零件：要换字体写整个的，不能拼成“ê´”。
+    #[test]
+    fn accents_stay_on_their_letters() {
+        let look = Look {
+            latin: "Georgia".into(),
+            ..Look::new(12.0)
+        };
+        let mut set = setter();
+        let mut draw = |s: &str| -> Vec<(u64, u32, i32)> {
+            let l = set.plain(s, &look);
+            let glyphs = l.marks.iter().filter_map(|m| match m {
+                Mark::Glyphs(g) => Some(g),
+                _ => None,
+            });
+            glyphs
+                .flat_map(|g| {
+                    let font = g.font.data.id();
+                    g.at.iter()
+                        .map(move |a| (font, a.0, (a.1 * 100.0).round() as i32))
+                })
+                .collect()
+        };
+        for (whole, apart) in [
+            ("Tiếng Việt", "Tie\u{302}\u{301}ng Vie\u{323}\u{302}t"),
+            ("Nǐ hǎo", "Ni\u{30c} ha\u{30c}o"),
+        ] {
+            let g = draw(whole);
+            assert_eq!(g.len(), whole.chars().count(), "{g:?}");
+            assert!(g.iter().any(|a| a.0 != g[0].0), "换了字体");
+            assert_eq!(draw(apart), g);
+        }
     }
 
     /// 汉字要由有这个字的字体来画，不能是方块（字形 0）。

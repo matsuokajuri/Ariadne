@@ -40,7 +40,8 @@ pub struct PlatformFonts {
 
 static PLATFORM: RwLock<Option<PlatformFonts>> = RwLock::new(None);
 
-fn platform() -> Option<PlatformFonts> {
+/// What [`use_platform_fonts`] was last given.
+pub fn platform_fonts() -> Option<PlatformFonts> {
     *PLATFORM.read().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -101,7 +102,7 @@ pub struct BookFonts {
 
 impl BookFonts {
     pub fn new(system: bool, language: Option<&str>) -> BookFonts {
-        let platform = platform();
+        let platform = platform_fonts();
         let collection = platform
             .as_ref()
             .map_or_else(|| bundled_collection(system), platform_collection);
@@ -214,7 +215,7 @@ impl BookFonts {
                 quoted(&mut out, &name.replace('"', ""));
             }
         }
-        let fallback = platform().map_or(&[][..], |p| p.fallback);
+        let fallback = platform_fonts().map_or(&[][..], |p| p.fallback);
         for b in self.native.iter().chain(fallback).chain(&BUNDLED) {
             quoted(&mut out, b);
         }

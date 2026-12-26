@@ -8,6 +8,7 @@ use unicode_bidi::{BidiInfo, Level};
 use super::faces::{Face, Faces, Han};
 use super::script::{Event, Script};
 use super::tags::{Line, Look, Scroll, Song, What};
+use crate::accents::is_mark;
 
 /// 脚本里的长度在画面上是多少像素。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,8 +144,9 @@ const KANA: std::ops::RangeInclusive<char> = '\u{3041}'..='\u{30ff}';
 
 /// 跟着前一个字走的：组合符号、变体选择符、连字符。
 fn follows(c: char) -> bool {
-    matches!(c, '\u{200c}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}' | '\u{300}'..='\u{36f}'
-        | '\u{20d0}'..='\u{20ff}' | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0100}'..='\u{e01ef}')
+    is_mark(c)
+        || matches!(c, '\u{200c}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}'
+            | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0100}'..='\u{e01ef}')
 }
 
 pub fn lay(script: &Script, e: &Event, line: &Line, faces: &Faces, st: &Stage) -> Option<Laid> {
@@ -309,7 +311,16 @@ fn glyphs(script: &Script, line: &Line, faces: &Faces, st: &Stage) -> Vec<Glyph>
                 .or_else(|| faces.named("Arial", l.bold, l.italic));
             let face = match &before {
                 Some((n, f)) if follows(signs[i]) && *n == b.look => Some(Arc::clone(f)),
-                _ => faces.for_char(named.as_ref(), signs[i], l.bold, l.italic, han(l)),
+                _ => {
+                    // 音调跟在字母后面单独写的，照合起来的那个字母挑字体。
+                    let next = line.bits[i + 1..].iter().zip(&signs[i + 1..]);
+                    let marks = next
+                        .take_while(|(n, c)| n.look == b.look && is_mark(**c))
+                        .map(|(_, c)| *c);
+                    let one = specular_marks::whole([signs[i]].into_iter().chain(marks));
+                    let find = |c| faces.for_char(named.as_ref(), c, l.bold, l.italic, han(l));
+                    one.and_then(find).or_else(|| find(signs[i]))
+                }
             };
             if let Some(f) = face.or(named) {
                 let k = l.size * st.text / (f.up + f.down);

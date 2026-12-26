@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use harfrust::{Direction, Feature, ShapeOptions, ShaperData, ShaperInstance, UnicodeBuffer};
@@ -37,6 +38,8 @@ struct Entry {
 
 /// 打开了的字体。长度都以字号为单位。
 pub struct Face {
+    /// 每个打开的字体自己的号码。
+    id: u64,
     data: Bytes,
     index: u32,
     pub em: f64,
@@ -222,7 +225,7 @@ impl Faces {
         italic: bool,
         han: Han,
     ) -> Option<Arc<Face>> {
-        if let Some(f) = first.filter(|f| f.has(c)) {
+        if let Some(f) = first.filter(|f| f.has(c) || f.places(c)) {
             return Some(Arc::clone(f));
         }
         let han = match han {
@@ -312,7 +315,10 @@ impl Face {
                 f64::from(p.underline_thickness().to_i16()),
             )
         });
+        // 排字库给字体编的号从 1 往上数，这边从另一头数，不会重。
+        static NEXT: AtomicU64 = AtomicU64::new(u64::MAX);
         Some(Face {
+            id: NEXT.fetch_sub(1, Ordering::Relaxed),
             index: e.index,
             em,
             up,
@@ -335,6 +341,12 @@ impl Face {
 
     pub fn has(&self, c: char) -> bool {
         self.font().is_some_and(|f| f.charmap().map(c).is_some())
+    }
+
+    /// 没有 `c` 这个带音调的字母，但拼得出来，音调也在该在的地方。
+    fn places(&self, c: char) -> bool {
+        specular_marks::whole([c]).is_some()
+            && specular_marks::placed_by(self.id, (*self.data).as_ref(), self.index, c)
     }
 
     /// 要粗体而字体本身不粗，要斜体而字体本身不斜：自己加粗、弄斜。

@@ -121,6 +121,7 @@ specular-xps = { path = "../formats/specular-xps" }  # XPS / OpenXPS (vello_cpu)
 specular-cgm = { path = "../formats/specular-cgm" }  # CGM (vello_cpu)
 specular-font = { path = "../formats/specular-font" }  # TTF/OTF/TTC/WOFF/WOFF2 (own parsing)
 specular-epub = { path = "../formats/specular-epub" }  # EPUB 2/3 (own layout)
+skrifa = "0.44"  # which characters a font has, for text in SVGs
 specular-subs = { path = "../specular-subs" }  # standalone subtitle files
 specular-textdoc = { path = "../formats/specular-textdoc" }  # text, Markdown, CSV, RTF
 #  # PDF / Illustrator through hayro; EPS previews

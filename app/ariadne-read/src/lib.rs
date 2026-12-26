@@ -6,6 +6,7 @@
 #[macro_use]
 extern crate ariadne_lang;
 
+mod accents;
 pub mod ass;
 mod book;
 mod chm;

@@ -30,7 +30,7 @@ pub use convert::fb2::is_fb2;
 pub use convert::html::{HtmlDoc, HtmlSection, escape as html_escape};
 pub use convert::mobi::{is_kfx, is_mobi};
 pub use convert::{Builder, Toc};
-pub use fonts::{PlatformFonts, use_platform_fonts};
+pub use fonts::{PlatformFonts, platform_fonts, use_platform_fonts};
 pub use layout::{LinkTo, Pages, TextLine};
 pub use package::resolve;
 pub use xml::{decode_entities as unescape, decode_text};

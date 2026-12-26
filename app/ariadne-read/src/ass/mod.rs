@@ -736,6 +736,21 @@ mod tests {
         })
     }
 
+    /// 音调单独写在字母后面的（老越南文字幕、苹果电脑存的），画出来和整个写的一样。
+    #[test]
+    fn accents_written_apart_look_the_same() {
+        let v = view(1280, 720);
+        let draw = |s: &str| {
+            let p = ass(&[&format!(r"{{\fnGeorgia}}{s}")])
+                .draw(1000, &v)
+                .unwrap();
+            (frame(&p), p.into_iter().map(|p| p.rgba.to_vec()).collect())
+        };
+        let whole: ([i32; 4], Vec<Vec<u8>>) = draw("Tiếng Việt が");
+        assert!(whole == draw("Tie\u{302}\u{301}ng Vie\u{323}\u{302}t か\u{3099}"));
+        assert!(whole == draw("Ti\u{ea}\u{301}ng Vi\u{ea}\u{323}t が"));
+    }
+
     #[test]
     fn stands_where_told() {
         let v = view(1280, 720);

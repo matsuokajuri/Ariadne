@@ -1,0 +1,265 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -51,6 +51,7 @@
+     "unicode-bidi",
+     "unicode-script",
+     "unicode-vo",
++    "specular-marks",
+     "writer",
+ ]
+ writer = [
+@@ -62,17 +63,6 @@
+ name = "usvg"
+ path = "src/lib.rs"
+ 
+-[[bin]]
+-name = "usvg"
+-path = "src/main.rs"
+-required-features = [
+-    "svgz",
+-    "text",
+-    "system-fonts",
+-    "memmap-fonts",
+-    "writer",
+-]
+-
+ [dependencies.base64]
+ version = "0.23"
+ optional = true
+@@ -104,10 +94,6 @@
+ [dependencies.log]
+ version = "0.4"
+ 
+-[dependencies.pico-args]
+-version = "0.5"
+-features = ["eq-separator"]
+-
+ [dependencies.roxmltree]
+ version = "0.21.1"
+ 
+@@ -123,6 +109,10 @@
+ optional = true
+ default-features = false
+ 
++[dependencies.specular-marks]
++path = "../../crates/specular-marks"
++optional = true
++
+ [dependencies.strict-num]
+ version = "0.1.1"
+ 
+diff --git a/src/text/layout.rs b/src/text/layout.rs
+--- a/src/text/layout.rs
++++ b/src/text/layout.rs
+@@ -1330,81 +1330,62 @@
+     resolver: &FontResolver,
+     fontdb: &mut Arc<fontdb::Database>,
+ ) -> Vec<Glyph> {
+-    let mut glyphs = shape_text_with_font(
+-        text,
+-        font.clone(),
+-        small_caps,
+-        apply_kerning,
+-        variations,
+-        font_size,
+-        font_optical_sizing,
+-        fontdb,
+-    )
+-    .unwrap_or_default();
++    let shape = |font: Arc<ResolvedFont>, fontdb: &Arc<fontdb::Database>| {
++        shape_text_with_font(
++            text,
++            font,
++            small_caps,
++            apply_kerning,
++            variations,
++            font_size,
++            font_optical_sizing,
++            fontdb,
++        )
++        .unwrap_or_default()
++    };
++    let mut clusters = split_clusters(shape(font.clone(), fontdb));
+ 
+     // Remember all fonts used for shaping.
+     let mut used_fonts = vec![font.id];
+ 
+-    // Loop until all glyphs become resolved or until no more fonts are left.
+-    'outer: loop {
+-        let mut missing = None;
+-        for glyph in &glyphs {
+-            if glyph.is_missing() {
+-                missing = Some(glyph.byte_idx.char_from(text));
+-                break;
+-            }
+-        }
+-
+-        if let Some(c) = missing {
+-            let fallback_font = match (resolver.select_fallback)(c, &used_fonts, fontdb)
+-                .and_then(|id| fontdb.load_font(id, variations))
+-            {
+-                Some(v) => Arc::new(v),
+-                None => break 'outer,
++    // Loop until all clusters are shown or until no more fonts are left. Each cluster takes the
++    // first font that shows it, like in browsers; the others stay in the font they have.
++    while let Some(first) = clusters.iter().position(|c| c.wanted.is_some()) {
++        let Some(fallback_font) = clusters[first]
++            .wanted
++            .and_then(|c| (resolver.select_fallback)(c, &used_fonts, fontdb))
++            .and_then(|id| fontdb.load_font(id, variations))
++            .map(Arc::new)
++        else {
++            // No font has it. Other characters may still be found.
++            clusters[first].wanted = None;
++            continue;
++        };
++
++        // Shape again, using a new font, so that the glyphs fit their surroundings.
++        let shaped = split_clusters(shape(fallback_font.clone(), fontdb));
++        for cluster in clusters.iter_mut().filter(|c| c.wanted.is_some()) {
++            let same = |c: &&Cluster| {
++                c.wanted.is_none() && cluster.start <= c.start && c.end <= cluster.end
+             };
+-
+-            // Shape again, using a new font.
+-            let fallback_glyphs = shape_text_with_font(
+-                text,
+-                fallback_font.clone(),
+-                small_caps,
+-                apply_kerning,
+-                variations,
+-                font_size,
+-                font_optical_sizing,
+-                fontdb,
+-            )
+-            .unwrap_or_default();
+-
+-            let all_matched = fallback_glyphs.iter().all(|g| !g.is_missing());
+-            if all_matched {
+-                // Replace all glyphs when all of them were matched.
+-                glyphs = fallback_glyphs;
+-                break 'outer;
+-            }
+-
+-            // We assume, that shaping with an any font will produce the same amount of glyphs.
+-            // This is incorrect, but good enough for now.
+-            if glyphs.len() != fallback_glyphs.len() {
+-                break 'outer;
++            // One cluster can be several in another font, when that one has no ligature.
++            let covered: usize = shaped.iter().filter(same).map(|c| c.end - c.start).sum();
++            if covered == cluster.end - cluster.start {
++                cluster.glyphs = shaped
++                    .iter()
++                    .filter(same)
++                    .flat_map(|c| c.glyphs.iter().cloned())
++                    .collect();
++                cluster.wanted = None;
+             }
+-
+-            // TODO: Replace clusters and not glyphs. This should be more accurate.
+-
+-            // Copy new glyphs.
+-            for i in 0..glyphs.len() {
+-                if glyphs[i].is_missing() && !fallback_glyphs[i].is_missing() {
+-                    glyphs[i] = fallback_glyphs[i].clone();
+-                }
+-            }
+-
+-            // Remember this font.
+-            used_fonts.push(fallback_font.id);
+-        } else {
+-            break 'outer;
+         }
++
++        // Remember this font.
++        used_fonts.push(fallback_font.id);
+     }
+ 
++    let glyphs: Vec<Glyph> = clusters.into_iter().flat_map(|c| c.glyphs).collect();
++
+     // Warn about missing glyphs.
+     for glyph in &glyphs {
+         if glyph.is_missing() {
+@@ -1421,6 +1402,57 @@
+     glyphs
+ }
+ 
++/// The glyphs of one grapheme cluster.
++struct Cluster {
++    /// Where the cluster is in the text, in bytes.
++    start: usize,
++    end: usize,
++    glyphs: Vec<Glyph>,
++    /// The character to find another font for, when the glyphs don't show the cluster.
++    wanted: Option<char>,
++}
++
++/// Splits glyphs by cluster, in the order they are drawn, and tells which ones their font
++/// doesn't show.
++fn split_clusters(glyphs: Vec<Glyph>) -> Vec<Cluster> {
++    GlyphClusters::new(&glyphs)
++        .map(|(range, start)| {
++            let glyphs = glyphs[range].to_vec();
++            // One glyph of a cluster has its text.
++            let len: usize = glyphs.iter().map(|g| g.text.len()).sum();
++            Cluster {
++                start: start.value(),
++                end: start.value() + len,
++                wanted: glyphs.first().and_then(|g| g.wanted),
++                glyphs,
++            }
++        })
++        .collect()
++}
++
++/// Tells the glyphs of clusters that the font doesn't show which character another font has to
++/// have: one without a glyph, or a letter with accents that the font puts together with the
++/// accents out of place.
++fn find_wanted(glyphs: &mut [Glyph], font: &harfrust::FontRef<'_>) {
++    let char_map = skrifa::charmap::Charmap::new(font);
++    let clusters: Vec<_> = GlyphClusters::new(glyphs).map(|(range, _)| range).collect();
++    for range in clusters {
++        let glyphs = &mut glyphs[range];
++        let text: String = glyphs.iter().map(|g| g.text.as_str()).collect();
++        let letter = specular_marks::whole(text.chars());
++        let wanted = if glyphs.iter().any(|g| g.is_missing()) {
++            letter
++                .or_else(|| text.chars().find(|&c| char_map.map(c).is_none()))
++                .or_else(|| text.chars().next())
++        } else {
++            letter.filter(|&c| char_map.map(c).is_none() && !specular_marks::placed(font, c))
++        };
++        for glyph in glyphs {
++            glyph.wanted = wanted;
++        }
++    }
++}
++
+ /// Converts a text into a list of glyph IDs.
+ ///
+ /// This function will do the BIDI reordering and text shaping.
+@@ -1536,10 +1568,12 @@
+                     dy: pos.y_offset,
+                     width: pos.x_advance,
+                     font: font.clone(),
++                    wanted: None,
+                 });
+             }
+         }
+ 
++        find_wanted(&mut glyphs, &hr_font);
+         Some(glyphs)
+     })?
+ }
+@@ -1642,6 +1676,10 @@
+     ///
+     /// Each glyph can have it's own source font.
+     pub(crate) font: Arc<ResolvedFont>,
++
++    /// The character another font has to have to show this glyph's cluster, which its own
++    /// doesn't.
++    wanted: Option<char>,
+ }
+ 
+ impl Glyph {

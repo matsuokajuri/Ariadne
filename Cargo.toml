@@ -294,6 +294,9 @@ unrar_sys = { path = "third_party/unrar_sys" }
 # resvg with Specular's raster-image hook (third_party/resvg/patches): `<image>` rasters in SVGs
 # are decoded by Specular's own decoders, not by the third-party ones resvg would link.
 resvg = { path = "third_party/resvg" }
+# usvg that takes another font for just the characters a font can't show, letters with accents
+# it can't put together included (third_party/usvg/patches), instead of for the whole text.
+usvg = { path = "third_party/usvg" }
 # jpegxl-src with Specular's Ninja patch (third_party/jpegxl-src/patches): with
 # CMAKE_GENERATOR=Ninja, libjxl builds with clang-cl directly on Windows instead of needing
 # Visual Studio's optional ClangCL MSBuild toolset.
@@ -310,3 +313,8 @@ wgpu-hal = { path = "third_party/wgpu-hal" }
 # Slint's femtovg renderer with a pass between the scene and the window's surface
 # (third_party/i-slint-renderer-femtovg/patches), for HDR output and display profiles.
 i-slint-renderer-femtovg = { path = "third_party/i-slint-renderer-femtovg" }
+# parley with a stricter choice of fonts (third_party/parley/patches, and third_party/parley-ui/patches
+# for the version Slint uses): a font without "ế" that has "ê" and "´" but doesn't say where the
+# accent goes no longer counts as having the letter.
+parley = { path = "third_party/parley" }
+parley-ui = { package = "parley", path = "third_party/parley-ui" }

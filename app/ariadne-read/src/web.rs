@@ -19,6 +19,7 @@ use specular_core::Source;
 use specular_decode::{DecodeError, Format, Result, Session};
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
+use crate::accents;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
 
 /// 整个过程最多等多久。
@@ -297,6 +298,17 @@ impl Browser {
         self.ask("Page.enable", json!({})).map(drop)
     }
 
+    /// 换掉网页里字体写不好的带音调的字母。脚本出错就算了，不耽误看别的。
+    fn mend(&mut self) -> Result<()> {
+        let run =
+            |js: String| json!({ "expression": js, "awaitPromise": true, "returnByValue": true });
+        let seen = self.ask("Runtime.evaluate", run(accents::ask()))?;
+        if let Some(js) = accents::answer(&seen["result"]["value"]) {
+            self.ask("Runtime.evaluate", run(js))?;
+        }
+        Ok(())
+    }
+
     fn event(&mut self, name: &str) -> Result<()> {
         if self.past.iter().any(|e| e == name) {
             return Ok(());
@@ -377,6 +389,8 @@ impl Typesetter {
             "Page.setDocumentContent",
             json!({ "frameId": frame, "html": html }),
         )?;
+        // 换了字体的字母宽窄不同，要在排版以前换。
+        b.mend()?;
         let ask = json!({ "expression": "lay()", "awaitPromise": true, "returnByValue": true });
         let seen = b.ask("Runtime.evaluate", ask)?;
         if let Some(e) = seen.get("exceptionDetails") {
@@ -426,12 +440,18 @@ struct Bench {
     step: Step,
     /// 等哪一句的回答。
     id: u32,
+    /// 看过以后定下的印法。
+    how: Value,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
     Load,
     Look,
+    /// 问用了哪些带音调的字母。
+    Ask,
+    /// 给写不好的换字体。
+    Mend,
     Print,
     Done,
 }
@@ -474,6 +494,7 @@ impl Typesetter {
                 again: false,
                 step: Step::Load,
                 id: 0,
+                how: Value::Null,
             };
             d.load(&mut b, batch)?;
             next += 1;
@@ -510,11 +531,7 @@ impl Typesetter {
                     }
                 }
                 Some("Page.loadEventFired") if d.step == Step::Load => {
-                    let ask = json!({
-                        "expression": batch.look(d.doc), "awaitPromise": true, "returnByValue": true,
-                    });
-                    d.id = b.tell(&d.page, "Runtime.evaluate", ask)?;
-                    d.step = Step::Look;
+                    d.run(&mut b, batch.look(d.doc), Step::Look)?;
                 }
                 Some("Inspector.targetCrashed") => return Err(failed(t!("浏览器出错"))),
                 Some(_) => {}
@@ -525,6 +542,17 @@ impl Typesetter {
                     // 有进展就接着等。
                     b.until = Instant::now() + PATIENCE;
                     let r = m["result"].take();
+                    // 字母换不成，照原来的印。
+                    if matches!(d.step, Step::Ask | Step::Mend) {
+                        let js = accents::answer(&r["result"]["value"]);
+                        if let (Step::Ask, Some(js)) = (d.step, js) {
+                            d.run(&mut b, js, Step::Mend)?;
+                        } else {
+                            d.id = b.tell(&d.page, "Page.printToPDF", d.how.take())?;
+                            d.step = Step::Print;
+                        }
+                        continue;
+                    }
                     if let Some(e) = r.get("exceptionDetails") {
                         return Err(failed(&e["exception"]["description"]));
                     }
@@ -538,8 +566,8 @@ impl Typesetter {
                     };
                     match paper {
                         Paper::Print(how) => {
-                            d.id = b.tell(&d.page, "Page.printToPDF", how)?;
-                            d.step = Step::Print;
+                            d.how = how;
+                            d.run(&mut b, accents::ask(), Step::Ask)?;
                         }
                         Paper::Again if !d.again => {
                             d.again = true;
@@ -566,6 +594,14 @@ impl Bench {
         b.tell(&self.page, "Page.navigate", to)?;
         self.step = Step::Load;
         self.id = 0;
+        Ok(())
+    }
+
+    /// 在这一页里跑脚本，等它的回答时算做到了 `step`。
+    fn run(&mut self, b: &mut Browser, js: String, step: Step) -> Result<()> {
+        let ask = json!({ "expression": js, "awaitPromise": true, "returnByValue": true });
+        self.id = b.tell(&self.page, "Runtime.evaluate", ask)?;
+        self.step = step;
         Ok(())
     }
 }
@@ -608,6 +644,7 @@ fn print(exe: &Path, page: &Path) -> Result<Vec<u8>> {
             break;
         }
     }
+    b.mend()?;
     let seen = &seen["result"]["value"];
     let wide = seen[0].as_f64().unwrap_or(WIDTH).clamp(WIDTH, WIDEST);
     // 白底的网页上下留一点边；有底色的铺满，免得露出白条。
