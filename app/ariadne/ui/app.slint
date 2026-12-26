@@ -6,7 +6,7 @@ import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
 import { Desk, Choice, Leaf, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
-import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Unlock } from "pages.slint";
+import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
@@ -67,6 +67,8 @@ export component AppWindow inherits Window {
     in property <length> detail-w;
     in property <length> detail-h;
     in property <string> message;
+    // 上面那句是没能打开的原因，不是“正在打开…”
+    in property <bool> failed;
     in property <string> toast;
     // 提示后面跟着的按钮，按下就是 act("restart")
     in property <string> toast-button;
@@ -136,6 +138,8 @@ export component AppWindow inherits Window {
     property <bool> plays: root.desk == Desk.video || root.desk == Desk.music || root.desk == Desk.midi;
     // 窗口窄的时候，标题栏里少放几个
     property <bool> tight: root.width < 940px;
+    // 更窄时，和内容无关的几个收进“更多”里，把地方让给文件名
+    property <bool> cramped: root.width < 880px && !root.full;
     // 再窄，侧栏就不占地方了，要看的时候盖在内容上
     out property <bool> narrow: root.width < 800px;
     property <length> rail-room: Side.rail-tab == 2 ? 288px : root.desk == Desk.slides ? 212px : Side.rail-tab == 1 ? 248px : 168px;
@@ -155,8 +159,11 @@ export component AppWindow inherits Window {
     // 曲目列表在右边；窗口太窄或者全屏时收起，把地方让给内容
     property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width - root.panel-w >= 900px;
     out property <length> page-w: stage.width - (root.list-shown ? 316px : 0px);
+    // 音乐页：窗口大，封面和字也大；屏幕太宽的时候不摊开，摆在中间
+    property <float> song-scale: max(1, min(1.7, min(root.page-w / 1180px, stage.height / 700px)));
+    property <length> song-span: min(root.page-w, max(1180px, stage.height * 1.7));
     // 有歌词时封面让出一半地方；下面还要放歌名和播放的按钮
-    out property <length> cover-side: max(88px, min(380px, min(root.lyrics.length > 0 ? root.page-w * 0.44 - 48px : root.page-w - 96px, stage.height - 330px)));
+    out property <length> cover-side: max(88px, min(380px * root.song-scale, min(root.lyrics.length > 0 ? root.song-span * 0.44 - 48px : root.page-w - 96px, stage.height - 270px - 60px * root.song-scale)));
 
     callback act(string);
     callback key(string, bool, bool, bool) -> bool;
@@ -229,11 +236,22 @@ export component AppWindow inherits Window {
         root.menu-y = stage.y + y;
         root.menu = 8;
     }
+    // 图片、视频、音乐这些的右键菜单；速度、字幕、音轨从它里面点进去，还开在这里
+    property <bool> at-point;
+    public function media-menu(x: length, y: length) {
+        root.menu-x = stage.x + x;
+        root.menu-y = stage.y + y;
+        root.menu = 11;
+    }
+    function deeper(which: int) { root.at-point = true; root.menu = which; }
+    function menu-left(wide: length) -> length { root.at-point ? min(root.menu-x + wide / 2, root.width - wide / 2) : root.menu-middle }
+    function menu-top(high: length) -> length { root.at-point ? max(8px, min(root.menu-y, root.height - high - 8px)) : root.above(high) }
     // 编辑菜单对着标题栏里的按钮弹出
     property <length> edit-middle;
     public function edit-menu() { root.open-menu(9, root.edit-middle); }
     function open-menu(which: int, middle: length) {
         root.menu-middle = middle;
+        root.at-point = false;
         root.menu = root.menu == which ? 0 : which;
     }
 
@@ -250,6 +268,7 @@ export component AppWindow inherits Window {
     init => { P.window-width = root.width; }
     changed page-w => { root.resized(); }
     changed width => { P.window-width = root.width; root.menu = 0; }
+    changed cramped => { root.menu = 0; }
     changed bare => { P.over-picture = root.bare; root.menu = 0; }
     changed panel-w => { root.take-keys(); }
     changed foot-h => { root.take-keys(); }
@@ -403,10 +422,13 @@ export component AppWindow inherits Window {
             artist: root.song-artist;
             album: root.song-album;
             room: root.page-w;
+            span: root.song-span;
+            scale: root.song-scale;
             lyrics: root.lyrics;
             lyric-at: root.lyric-at;
             lyrics-timed: root.lyrics-timed;
             pick-lyric(i) => { root.pick-lyric(i); }
+            menu(x, y) => { root.media-menu(x - stage.absolute-position.x, y - stage.absolute-position.y); }
             playing: root.playing;
             can-play: root.can-play;
             many: root.tracks.length > 1;
@@ -647,7 +669,16 @@ export component AppWindow inherits Window {
 
         if root.desk == Desk.empty && root.message == "": Welcome { open => { root.act("open"); } }
         if Lock.open: Unlock { }
-        if root.message != "" && !Lock.open: VerticalLayout {
+        if root.failed && root.message != "" && !Lock.open: Trouble {
+            x: 0;
+            width: root.page-w;
+            height: parent.height;
+            why: root.message;
+            more: root.has-files;
+            open => { root.act("open"); }
+            next => { root.act("next"); }
+        }
+        if !root.failed && root.message != "" && !Lock.open: VerticalLayout {
             x: 0;
             width: root.page-w;
             alignment: center;
@@ -824,11 +855,11 @@ export component AppWindow inherits Window {
         show-row := HorizontalLayout {
             padding: 4px;
             spacing: 2px;
-            IconButton { tip: T.t("上一张"); keys: "←"; icon: Icons.left; clicked => { root.act("show-back"); } }
+            IconButton { tip: T.t("上一张"); keys: "←"; exact: true; icon: Icons.left; clicked => { root.act("show-back"); } }
             Label { text: root.reads ? (Doc.page-real == "" ? Doc.page-no : Doc.page-real) + " / " + Doc.pages : root.place; min-width: 56px; horizontal-alignment: center; font-size: 12px; }
-            IconButton { tip: T.t("下一张"); keys: "空格"; icon: Icons.right; clicked => { root.act("show-next"); } }
+            IconButton { tip: T.t("下一张"); keys: "空格"; exact: true; icon: Icons.right; clicked => { root.act("show-next"); } }
             if !root.reads: IconButton { tip: root.playing ? T.t("暂停自动放映") : T.t("继续自动放映"); icon: root.playing ? Icons.pause : Icons.play; filled: true; clicked => { root.act("show-hold"); } }
-            IconButton { tip: T.t("结束放映"); keys: "Esc"; icon: Icons.cross; clicked => { root.act("show"); } }
+            IconButton { tip: T.t("结束放映"); keys: "Esc"; exact: true; icon: Icons.cross; clicked => { root.act("show"); } }
         }
     }
 
@@ -880,7 +911,19 @@ export component AppWindow inherits Window {
     }
 
     // 菜单开着时，点别处就是关掉它，不会点到画面
-    if root.menu != 0: TouchArea { clicked => { root.menu = 0; } }
+    if root.menu != 0: TouchArea {
+        clicked => { root.menu = 0; }
+        // 右键点在内容的别处：菜单换到那里
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                let again = root.menu == 11 || (root.menu == 8 && root.reads);
+                let x = self.mouse-x - stage.x;
+                let y = self.mouse-y - stage.y;
+                root.menu = 0;
+                if (again && x >= 0px && x < root.page-w && y >= 0px && y < stage.height) { root.click(x, y, true); }
+            }
+        }
+    }
 
     title-bar := Rectangle {
         x: 0;
@@ -971,17 +1014,17 @@ export component AppWindow inherits Window {
                     tip-more: T.t("放大");
                     keys-more: "+";
                     tip: root.desk == Desk.paper || root.desk == Desk.slides || root.desk == Desk.font ? T.t("适合宽度 / 适合整页") : root.desk == Desk.table || root.desk == Desk.text || root.desk == Desk.midi ? T.t("恢复默认大小") : T.t("适应窗口 / 原始大小");
-                    keys: "0  1";
+                    keys: root.desk == Desk.paper || root.desk == Desk.slides || root.desk == Desk.font ? "1  0" : root.desk == Desk.table || root.desk == Desk.text || root.desk == Desk.midi ? "0" : "0  1";
                     less => { root.act("zoom-out"); }
                     more => { root.act("zoom-in"); }
                     pressed => { root.act("fit-toggle"); }
                 }
                 if root.desk == Desk.slides || (root.desk == Desk.paper && Doc.wide-pages): Rectangle { width: 6px; }
-                if root.desk == Desk.slides || (root.desk == Desk.paper && Doc.wide-pages): MainButton { icon: Icons.present; text: T.t("放映"); tip: T.t("从当前页开始放映"); keys: "F5"; clicked => { root.act("show"); } }
+                if root.desk == Desk.slides || (root.desk == Desk.paper && Doc.wide-pages): MainButton { icon: Icons.present; text: T.t("放映"); slim: root.cramped; tip: T.t("从当前页开始放映"); keys: "F5"; clicked => { root.act("show"); } }
                 if root.desk == Desk.slides || (root.desk == Desk.paper && Doc.wide-pages): Rectangle { width: 6px; }
 
                 if root.name != "": Gap { }
-                if root.name != "": HorizontalLayout {
+                if root.name != "" && !root.cramped: HorizontalLayout {
                     Tool { tip: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开"); keys: "Ctrl+E"; icon: Icons.pencil; clicked => { root.menu = 0; root.act("edit"); } }
                     IconButton {
                         width: 16px;
@@ -996,9 +1039,18 @@ export component AppWindow inherits Window {
                         changed middle => { root.edit-middle = self.middle; }
                     }
                 }
-                if root.desk != Desk.empty && !root.full: Tool { tip: T.t("信息"); keys: "I"; icon: Icons.info; lit: Side.panel == 1; clicked => { Side.toggle-panel(1); } }
-                if root.desk != Desk.empty && root.desk != Desk.video: Tool { tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
-                Tool { tip: T.t("打开文件"); keys: "Ctrl+O"; icon: Icons.folder; clicked => { root.act("open"); } }
+                if root.desk != Desk.empty && !root.full && !root.cramped: Tool { tip: T.t("信息"); keys: "I"; icon: Icons.info; lit: Side.panel == 1; clicked => { Side.toggle-panel(1); } }
+                if root.desk != Desk.empty && root.desk != Desk.video && !root.cramped: Tool { tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
+                if !root.cramped || root.name == "": Tool { tip: T.t("打开文件"); keys: "Ctrl+O"; icon: Icons.folder; clicked => { root.act("open"); } }
+                if root.cramped && root.name != "": Tool {
+                    tip: T.t("更多");
+                    icon: Icons.more;
+                    on: root.menu == 10;
+                    lit: Side.panel == 1;
+                    clicked => { root.open-menu(10, self.middle); }
+                    init => { root.edit-middle = self.middle; }
+                    changed middle => { root.edit-middle = self.middle; }
+                }
             }
             HorizontalLayout {
                 padding-top: 6px;
@@ -1025,10 +1077,10 @@ export component AppWindow inherits Window {
     }
 
     if root.menu == 1: Menu {
-        middle: root.menu-middle;
+        middle: root.menu-left(self.width);
         width: max(216px, speed-rows.preferred-width);
         height: speed-rows.preferred-height;
-        y: root.above(self.height);
+        y: root.menu-top(self.height);
         speed-rows := VerticalLayout {
             padding-top: 4px;
             padding-bottom: 4px;
@@ -1050,10 +1102,10 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 2: Menu {
-        middle: root.menu-middle;
+        middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(sub-rows.preferred-width, sub-names.preferred-width))));
         height: sub-rows.preferred-height;
-        y: root.above(self.height);
+        y: root.menu-top(self.height);
         // 单子里的名字不算进菜单的宽度，另外量
         sub-names := VerticalLayout {
             visible: false;
@@ -1100,10 +1152,10 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 3: Menu {
-        middle: root.menu-middle;
+        middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(voice-rows.preferred-width, voice-names.preferred-width))));
         height: voice-rows.preferred-height;
-        y: root.above(self.height);
+        y: root.menu-top(self.height);
         voice-names := VerticalLayout {
             visible: false;
             for v in root.voices: MenuRow { text: v.text; note: v.note; }
@@ -1148,6 +1200,57 @@ export component AppWindow inherits Window {
             MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
             MenuLine { }
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+        }
+    }
+    if root.menu == 11: Menu {
+        middle: min(root.menu-x + self.width / 2, root.width - self.width / 2);
+        y: max(8px, min(root.menu-y, root.height - self.height - 8px));
+        width: max(232px, min(420px, media-rows.preferred-width));
+        height: media-rows.preferred-height;
+        property <bool> tuned: root.desk == Desk.video || root.desk == Desk.music || root.desk == Desk.midi;
+        media-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            if root.can-play || root.desk == Desk.model: MenuRow {
+                text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned ? T.t("播放") : T.t("继续播放");
+                keys: "空格";
+                on: root.desk == Desk.model && Side.spinning;
+                clicked => { root.menu = 0; root.act("play"); }
+            }
+            if root.desk == Desk.music && root.tracks.length > 1: MenuRow { text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
+            if root.desk == Desk.music && root.tracks.length > 1: MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
+            if tuned && root.can-play: MenuLine { }
+            if tuned && root.can-play: MenuRow { text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
+            if root.desk == Desk.video && root.voices.length > 0: MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
+            if root.desk == Desk.video: MenuRow { text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
+            if tuned: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
+            if root.desk == Desk.picture: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
+            if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
+            if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
+            if root.desk == Desk.picture && Side.has-strip: MenuRow { text: T.t("放映此文件夹中的图片"); keys: "F5"; clicked => { root.menu = 0; root.act("show"); } }
+            if root.draws: MenuRow { text: T.t("测量"); keys: "M"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
+            MenuLine { }
+            if !root.full: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
+            MenuRow { text: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
+            MenuLine { }
+            MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+        }
+    }
+    // 窗口窄的时候，标题栏里放不下的
+    if root.menu == 10: Menu {
+        middle: root.menu-middle;
+        y: title-bar.height + 4px;
+        width: max(232px, min(420px, more-rows.preferred-width));
+        height: more-rows.preferred-height;
+        more-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { text: T.t("选择编辑软件…"); clicked => { root.menu = 9; } }
+            MenuLine { }
+            if root.desk != Desk.empty: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
+            if root.desk != Desk.empty: MenuRow { text: T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
+            MenuRow { text: T.t("打开文件…"); keys: "Ctrl+O"; clicked => { root.menu = 0; root.act("open"); } }
         }
     }
     // 用什么编辑

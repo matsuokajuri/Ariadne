@@ -4,11 +4,14 @@
 //! 图纸、地图、扫描，`play` 音视频，`browse` 换文件、胶片条、放映、两边的板子，
 //! `find` 选字、复制、查找、点链接，`edit` 把文件交给编辑软件。
 
+mod aim;
 mod browse;
+mod drops;
 mod edit;
 mod find;
 mod look;
 mod options;
+mod outlet;
 mod play;
 mod read;
 
@@ -83,7 +86,7 @@ enum Reply {
     /// 批注说的是原文里的哪些字。
     Quotes(u64, notes::Quotes),
     /// 设置页要列的：声卡、字体。
-    Devices(Vec<(String, String)>),
+    Devices(crate::sound::Devices),
     Fonts(Vec<(String, bool)>),
     /// “打开方式”重新登记过了；没做成就是为什么。
     Enrolled(Option<String>),
@@ -149,6 +152,8 @@ pub struct App {
     at: usize,
     /// `files` 是播放列表里的，不是文件夹里的；全部接着放。
     queue: bool,
+    /// 拖进来的，和一起拖进来的字幕、歌词。
+    drops: drops::Drops,
     item: Option<Loaded>,
     /// 目录每一条在第几页。
     chapters: Vec<u32>,
@@ -193,8 +198,9 @@ pub struct App {
     steps: f32,
     /// 自己一层层往下放。
     cine: bool,
-    /// 换过的明暗窗口。
+    /// 换过的明暗窗口；画面上的是照哪个画的。
     shade: Option<Window>,
+    drawn: Option<Window>,
     /// 转台上一次转是什么时候。
     spinning: Option<Instant>,
     /// 量尺的两头，按画面的几分之几记。
@@ -263,6 +269,7 @@ pub struct App {
     muted: bool,
     /// 自动检查时真的不出声，不管界面上的音量。
     silent: bool,
+    outlets: outlet::Outlets,
 
     full: bool,
     /// 窗口没铺满时多大（逻辑像素），和现在铺满没有；下次打开还这么大。
@@ -315,6 +322,7 @@ impl App {
                 files: Vec::new(),
                 at: 0,
                 queue: false,
+                drops: drops::Drops::default(),
                 item: None,
                 chapters: Vec::new(),
                 tabs: Vec::new(),
@@ -341,6 +349,7 @@ impl App {
                 steps: 0.0,
                 cine: false,
                 shade: None,
+                drawn: None,
                 spinning: None,
                 ruler: None,
                 ruling: None,
@@ -382,6 +391,7 @@ impl App {
                 volume: 0.0,
                 muted: false,
                 silent: false,
+                outlets: outlet::Outlets::default(),
                 full: false,
                 sized: None,
                 minimized: false,
@@ -466,28 +476,14 @@ impl App {
 
     // --- 打开 ---
 
-    /// 拖进来的：字幕加给正在放的片子，歌词给正在放的歌，别的直接打开。
-    pub fn dropped(&mut self, path: &Path) {
-        if self.song().is_some_and(|s| s.roll.is_none()) && files::is_lyrics(path) {
-            self.add_lyrics(path);
-        } else if !subs::is_subtitle(path) {
-            self.open(path);
-        } else if self.subs.is_some() {
-            self.add_sub(path);
-        } else {
-            self.toast(t!("请先打开视频，再拖入字幕文件"));
-        }
-    }
-
     pub fn open(&mut self, path: &Path) {
         self.close_options();
+        self.drop_extras();
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         if path.is_dir() {
             // 打开文件夹：从第一个文件开始。
-            let (mut v, _) = files::siblings(&path.join("\u{0}"));
-            v.retain(|p| p.is_file());
-            match v.first().cloned() {
-                Some(first) => self.open(&first),
+            match files::inside(&path).first() {
+                Some(first) => self.open(first),
                 None => self.toast(t!("此文件夹中没有支持的文件")),
             }
             return;
@@ -512,25 +508,17 @@ impl App {
             a.ui().set_name(files::name(path).into());
             a.ui().set_place("1 / 1".into());
             a.ui().set_has_files(false);
-            a.clear_picture(why);
+            a.fail(why);
         };
-        let read = || {
-            let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
-            let kind = specular_playlist::Kind::of_path(path)?;
-            specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()
-        };
-        let Some(list) = read() else {
+        let Some(Playlist {
+            all,
+            online,
+            lost,
+            found,
+        }) = playlist(path)
+        else {
             return refuse(self, t!("无法读取此播放列表"));
         };
-        let all = list.entries.len();
-        let known: Vec<PathBuf> = list
-            .entries
-            .iter()
-            .filter_map(|e| e.location.path().map(Path::to_path_buf))
-            .collect();
-        let online = all - known.len();
-        let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
-        let lost = known.len() - found.len();
         if found.is_empty() {
             return refuse(
                 self,
@@ -541,11 +529,7 @@ impl App {
                 },
             );
         }
-        self.queue = true;
-        self.files = found;
-        self.tracks.clear();
-        self.at = 0;
-        self.load(false);
+        self.open_queue(found);
         let mut skipped = Vec::new();
         if lost > 0 {
             skipped.push(tf!("{n} 个不存在的文件", n = lost));
@@ -557,6 +541,15 @@ impl App {
             self.toast(&tf!("已跳过 {what}", what = ariadne_lang::list(&skipped)));
             self.hide_toast(Duration::from_secs(4));
         }
+    }
+
+    /// 只在这几个文件里换，从第一个开始。
+    fn open_queue(&mut self, list: Vec<PathBuf>) {
+        self.queue = true;
+        self.files = list;
+        self.tracks.clear();
+        self.at = 0;
+        self.load(false);
     }
 
     fn go_file(&mut self, at: usize) {
@@ -596,6 +589,7 @@ impl App {
             return;
         };
         self.stop_playing();
+        crate::crash::viewing(&path);
         self.want = None;
         self.going = None;
         self.again = None;
@@ -608,7 +602,8 @@ impl App {
         self.visiting = CancelToken::new();
         self.step_timer.stop();
         self.reflow_timer.stop();
-        // 上一个文件的提示不带到这一个。
+        // 上一个文件的菜单和提示不带到这一个。
+        self.ui().set_menu(0);
         self.hide_toast(Duration::ZERO);
         self.drop_lock();
         let ui = self.ui();
@@ -620,6 +615,7 @@ impl App {
         if !ui.get_message().is_empty() {
             // 上一个没打开的原因不留给这一个；全空的话会闪一下欢迎页。
             ui.set_message(" ".into());
+            ui.set_failed(false);
         }
         self.show_place();
         self.after(&self.slow_timer, Duration::from_millis(400), |a| {
@@ -647,6 +643,17 @@ impl App {
         });
     }
 
+    /// 没能打开，说出为什么。
+    fn fail(&mut self, why: &str) {
+        // 上面已经写着“无法打开此文件”，这里只说原因。
+        let whole = tf!("无法打开：{why}", why = "\u{1}");
+        let (before, after) = whole.split_once('\u{1}').unwrap_or_default();
+        let bare = why.strip_prefix(before);
+        let bare = bare.and_then(|w| w.strip_suffix(after)).unwrap_or(why);
+        self.clear_picture(bare);
+        self.ui().set_failed(true);
+    }
+
     fn clear_picture(&mut self, message: &str) {
         self.item = None;
         self.unlight();
@@ -662,6 +669,7 @@ impl App {
         ui.set_has_picture(false);
         ui.set_picture(Image::default());
         ui.set_message(message.into());
+        ui.set_failed(false);
         ui.set_desk(Desk::Empty);
         ui.set_note(slint::SharedString::default());
         ui.set_lacks(slint::SharedString::default());
@@ -770,7 +778,7 @@ impl App {
                     if e.locked && !self.auto {
                         self.ask_password();
                     } else if !(self.auto && self.next_track(true)) {
-                        self.clear_picture(&e.why);
+                        self.fail(&e.why);
                         self.keep_showing();
                     }
                 }
@@ -797,8 +805,11 @@ impl App {
                         }
                     }
                 }
-                Reply::Devices(v) => self.options.heard(v),
-                Reply::Fonts(v) => self.options.lettered(v),
+                Reply::Devices(v) => self.devices_changed(v),
+                Reply::Fonts(v) => {
+                    self.options.lettered(v);
+                    self.show_options();
+                }
                 Reply::Enrolled(bad) => self.enrolled(bad),
                 Reply::Editors(v) => self.editors_found(v),
                 Reply::Handed(name, big, r) => self.handed(&name, big, r),
@@ -886,6 +897,7 @@ impl App {
         self.drop_detail();
         self.stop_moving();
         self.shade = None;
+        self.drawn = None;
         self.stale = false;
         self.turns = 0;
         let was = self.item.as_ref().filter(|i| i.desk == desk);
@@ -1037,12 +1049,26 @@ impl App {
     /// 后台有结果，或者到了该换画面的时候。
     pub fn tick(&mut self) {
         self.finish_jobs();
+        self.check_storage();
         self.take_pages();
         self.take_films();
         self.tick_playing();
         self.watch();
         for p in crate::frame::handed() {
             self.open(&p);
+        }
+    }
+
+    /// 文件所在的 U 盘拔了、网络断了：读出来的已经不是它的内容，不能接着当真的给人看。
+    fn check_storage(&mut self) {
+        if self
+            .item
+            .as_ref()
+            .is_some_and(|i| i.session.source().lost())
+        {
+            self.stop_playing();
+            self.leave_show();
+            self.fail(loader::gone());
         }
     }
 
@@ -1211,6 +1237,8 @@ impl App {
             "zoom-in" => self.act(Act::ZoomIn),
             "zoom-out" => self.act(Act::ZoomOut),
             "fit-toggle" => self.fit(!self.fits()),
+            "fit" => self.act(Act::Fit),
+            "actual" => self.act(Act::ActualSize),
             _ => {}
         }
     }
@@ -1235,9 +1263,12 @@ impl App {
         let show = self.show.is_some();
         let press = keys::Press::new(text, ctrl, alt, shift);
         if self.options.open {
-            return self.option_key(press.as_ref(), text);
+            return self.option_key(press.as_ref(), text, shift);
         }
+        // 放映时翻页的键是固定的，换过别的键也照样管用。
+        let fixed = show.then(|| input::in_show(text, ctrl, alt)).flatten();
         let act = match press.map(|p| keys::act(self.desk(), &p)) {
+            _ if fixed.is_some() => fixed,
             Some(keys::Said::Does(a)) => Some(a),
             Some(keys::Said::Gone) => None,
             _ => input::key(self.desk(), show, text, ctrl, alt, shift),
@@ -1260,6 +1291,10 @@ impl App {
         };
         if let Some(a) = act {
             self.act(a);
+            // 用键盘打开的设置，就接着用键盘走。
+            if a == Act::Settings && self.options.open {
+                self.aim(Some(aim::Aim::Tabs));
+            }
         }
         act.is_some()
     }
@@ -1342,8 +1377,14 @@ impl App {
         if self.reader.is_some() {
             return self.click_page((x, y), right);
         }
+        if right {
+            if self.desk() != Desk::Empty {
+                self.ui().invoke_media_menu(x, y);
+            }
+            return;
+        }
         let video = self.desk() == Desk::Video && settings::now().click == 0;
-        if !right && (video || self.desk() == Desk::Midi) {
+        if video || self.desk() == Desk::Midi {
             self.act(Act::PlayPause);
         }
     }
@@ -1437,6 +1478,7 @@ impl App {
     #[cfg(feature = "script")]
     pub fn settled(&self) -> bool {
         !self.loading
+            && self.drops_done()
             && self.asked.is_none()
             && self.playing.as_ref().is_none_or(|p| !p.pending())
             && (self.playing.as_ref().is_some_and(Playing::is_playing)
@@ -1485,6 +1527,13 @@ impl App {
         }
         if let Some(p) = &self.detail {
             s += &format!(" | 细节 {},{} {}x{}", p.x, p.y, p.w, p.h);
+        }
+        #[cfg(feature = "script")]
+        if self.playing.is_some() {
+            s += &format!(" | {}", self.describe_outlet());
+        }
+        if self.shade != self.drawn {
+            s += " | 明暗还没画上";
         }
         if !self.ways.is_empty() {
             let on = ui.get_ways().iter().filter(|w| w.on).count();
@@ -1636,4 +1685,28 @@ impl App {
         }
         s
     }
+}
+
+/// 播放列表里的文件；`all` 条里有 `online` 条是网络地址，`lost` 个文件已经不在了。
+struct Playlist {
+    all: usize,
+    online: usize,
+    lost: usize,
+    found: Vec<PathBuf>,
+}
+
+fn playlist(path: &Path) -> Option<Playlist> {
+    let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
+    let kind = specular_playlist::Kind::of_path(path)?;
+    let list = specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()?;
+    let all = list.entries.len();
+    let known = list.entries.iter().filter_map(|e| e.location.path());
+    let known: Vec<PathBuf> = known.map(Path::to_path_buf).collect();
+    let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
+    Some(Playlist {
+        all,
+        online: all - known.len(),
+        lost: known.len() - found.len(),
+        found,
+    })
 }

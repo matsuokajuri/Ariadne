@@ -10,6 +10,7 @@ use specular_video::eq;
 use super::*;
 use crate::editors::{self, Now as Set, Program, SORTS};
 use crate::settings::{At, Kind, Row, Settings, TABS};
+use crate::sound::Devices;
 use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame, opens};
 
 const HOME: &str = "https://github.com/matsuokajuri/Ariadne";
@@ -81,17 +82,19 @@ pub struct Options {
     /// 正等着给它按一个新键。
     waiting: Option<String>,
     sure: Option<Sure>,
-    /// 声卡（编号、名字）和字体；没问到以前是空的。
-    devices: Option<Vec<(String, String)>>,
+    /// 声卡和字体；没问到以前是空的。
+    devices: Option<Devices>,
     fonts: Option<Vec<String>>,
     asked: bool,
     /// 在 Windows 里登记了没有。
     known: Option<opens::Known>,
     inside: Option<Inside>,
+    /// 键盘停在哪里；用鼠标的时候是空的。
+    pub(super) aim: Option<super::aim::Aim>,
     /// 编辑软件那一页，每一行的单子里是哪些程序。
     programs: HashMap<usize, Vec<Program>>,
     /// 界面上现在摆着的。
-    shown: Vec<(String, Rows)>,
+    pub(super) shown: Vec<(String, Rows)>,
     /// 单子没变就不换新的，拉开着的不会跳。
     lists: HashMap<String, (Vec<String>, ModelRc<slint::SharedString>)>,
     /// 一片格式各开着没有；只改变了的，正点着的不会闪。
@@ -99,8 +102,27 @@ pub struct Options {
 }
 
 impl Options {
-    pub fn heard(&mut self, v: Vec<(String, String)>) {
+    /// 看着第几个分类。
+    pub(super) fn tab(&self) -> usize {
+        self.tab
+    }
+
+    /// 点进了哪一页。
+    pub(super) fn within(&self) -> bool {
+        self.inside.is_some()
+    }
+
+    pub fn heard(&mut self, v: Devices) {
         self.devices = Some(v);
+    }
+
+    /// 现在有哪些声卡；还没问到就是空的。
+    pub fn outlets(&self) -> Option<&Devices> {
+        self.devices.as_ref()
+    }
+
+    fn cards(&self) -> &[(String, String)] {
+        self.devices.as_ref().map_or(&[], |d| &d.list)
     }
 
     pub fn lettered(&mut self, v: Vec<(String, bool)>) {
@@ -179,7 +201,7 @@ impl Options {
 
     /// 声卡的单子，第一个是系统默认的。
     fn devices(&self, s: &Settings) -> (Vec<String>, usize) {
-        let all = self.devices.as_deref().unwrap_or_default();
+        let all = self.cards();
         let mut names = vec![t!("跟随系统").to_owned()];
         names.extend(all.iter().map(|(_, n)| n.clone()));
         if s.device.is_empty() {
@@ -287,8 +309,8 @@ impl App {
         self.options.waiting = None;
         self.options.sure = None;
         self.step_out();
-        // 声卡随时会插拔，下次打开再问。
-        self.options.asked = false;
+        self.options.aim = None;
+        self.watch_devices();
         let ui = self.ui();
         ui.global::<Page>().set_open(false);
         ui.invoke_back_to_keys();
@@ -306,7 +328,16 @@ impl App {
 
     /// 从点进去的那一页出来，还停在原来的地方。
     fn step_out(&mut self) -> bool {
-        let was = self.options.inside.take().is_some();
+        let was = self.options.inside.take();
+        // 键盘停回进去的那一项上。
+        if let (Some(p), Some(aim)) = (was, &mut self.options.aim) {
+            let from = match p {
+                Inside::Formats(g) => g.id,
+                Inside::Editors => "editors",
+            };
+            *aim = super::aim::Aim::Row(from.to_owned(), 0);
+        }
+        let was = was.is_some();
         if was {
             let ui = self.ui();
             ui.global::<Page>().set_inside(Default::default());
@@ -315,15 +346,10 @@ impl App {
         was
     }
 
-    /// 声卡和字体要问系统，慢，在后台问。
+    /// 声卡和字体要问系统，慢，在后台问。声卡随时会插拔，开着设置页就一直看着。
     fn ask_lists(&mut self) {
-        if std::mem::replace(&mut self.options.asked, true) {
-            return;
-        }
-        self.work("ariadne-devices", || {
-            Some(Reply::Devices(crate::sound::devices()))
-        });
-        if self.options.fonts.is_none() {
+        self.watch_devices();
+        if !std::mem::replace(&mut self.options.asked, true) {
             self.work("ariadne-fonts", || {
                 Some(Reply::Fonts(ariadne_read::families()))
             });
@@ -345,6 +371,7 @@ impl App {
 
     pub fn search_options(&mut self) {
         self.step_out();
+        self.options.aim = None;
         self.options.waiting = None;
         self.options.sure = None;
         let ui = self.ui();
@@ -354,7 +381,12 @@ impl App {
     }
 
     /// 设置页开着时的按键：只管关上、翻动和播放，别的不动后面的内容。
-    pub(super) fn option_key(&mut self, press: Option<&keys::Press>, text: &str) -> bool {
+    pub(super) fn option_key(
+        &mut self,
+        press: Option<&keys::Press>,
+        text: &str,
+        shift: bool,
+    ) -> bool {
         let ui = self.ui();
         let is = |k: K| text == char::from(k).to_string();
         if let Some(id) = self.options.waiting.clone() {
@@ -376,8 +408,12 @@ impl App {
             }
             return true;
         }
+        if (is(K::Return) || is(K::Space)) && self.choose_listed() {
+            return true;
+        }
         let page = ui.get_area_h() * 0.85;
-        // 拉开着单子就在单子里走，不然是滚页面。
+        let plain = press.is_none_or(|p| !p.ctrl && !p.alt);
+        // 拉开着单子就在单子里走；键盘停在哪一项上就从那一项走；都不是，滚页面。
         for (k, by, rows) in [
             (K::DownArrow, 64.0, 1),
             (K::UpArrow, -64.0, -1),
@@ -387,18 +423,15 @@ impl App {
             (K::End, 1e6, 100_000),
         ] {
             if is(k) {
-                if !ui.invoke_walk_options(rows) {
+                if !ui.invoke_walk_options(rows) && !(plain && self.aim_key(text, shift)) {
                     ui.invoke_scroll_options(by);
                 }
                 return true;
             }
         }
-        if is(K::Return) || is(K::Space) {
-            let p = ui.invoke_choose_option();
-            if !p.id.is_empty() {
-                self.set_option(&p.id, p.at);
-                return true;
-            }
+        if plain && self.aim_key(text, shift) {
+            ui.invoke_fold_options();
+            return true;
         }
         let Some(p) = press else { return false };
         let act = match keys::act(self.desk(), p) {
@@ -416,6 +449,16 @@ impl App {
             _ if p.to_string() == "Ctrl+F" => ui.invoke_search_options(),
             _ => return false,
         }
+        true
+    }
+
+    /// 拉开着单子，选定指着的那一个。
+    fn choose_listed(&mut self) -> bool {
+        let p = self.ui().invoke_choose_option();
+        if p.id.is_empty() {
+            return false;
+        }
+        self.set_option(&p.id, p.at);
         true
     }
 
@@ -520,6 +563,7 @@ impl App {
             self.memory.subtitle_size(),
         )])));
         self.show_bands(&page, &s);
+        self.show_aim();
     }
 
     fn show_bands(&self, page: &Page, s: &Settings) {
@@ -970,7 +1014,7 @@ impl App {
     fn pick_listed(&mut self, id: &str, i: usize) {
         match id {
             "device" => {
-                let all = self.options.devices.as_deref().unwrap_or_default();
+                let all = self.options.cards();
                 let chosen = i.checked_sub(1).map(|i| all.get(i).cloned());
                 // 单子最后那个“没有连接”的就是现在这个，不用动。
                 let to = match chosen {
@@ -1316,12 +1360,7 @@ impl App {
                 self.ui().window().request_redraw();
             }
             "gpu" => specular_hwdec::set_enabled(crate::hardware()),
-            "device" => {
-                let track = self.voices.chosen_id();
-                if let Some(p) = &mut self.playing {
-                    p.reopen(track);
-                }
-            }
+            "device" => self.reopen_sound(),
             "volume_most" => {
                 self.volume = self.volume.min(set.volume_most());
                 self.memory.set_volume(self.volume);
@@ -1547,7 +1586,10 @@ mod tests {
         };
         // 还没问到有哪些，先不说它不在。
         assert_eq!(o.devices(&s).0, ["跟随系统", "耳机"]);
-        o.devices = Some(vec![("别的".into(), "音箱".into())]);
+        o.devices = Some(Devices {
+            list: vec![("别的".into(), "音箱".into())],
+            usual: None,
+        });
         assert_eq!(
             o.devices(&s),
             (

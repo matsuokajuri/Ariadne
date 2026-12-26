@@ -7,6 +7,7 @@ extern crate ariadne_lang;
 
 mod app;
 mod cells;
+mod crash;
 mod desk;
 mod editors;
 mod faces;
@@ -151,15 +152,21 @@ fn use_fallbacks() {
     }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> std::process::ExitCode {
     settings::load();
+    ariadne_lang::set(settings::now().language());
+    crash::guarded(run)
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     let set = settings::now();
-    ariadne_lang::set(set.language());
     if set.single == 1 && first_file().is_some_and(|p| frame::hand_over(&p)) {
         return Ok(());
     }
+    // 解码的子进程到这里就不再往下走；它出错由这边善后，不算程序出错。
     ariadne_read::host();
     skip_second_probe();
+    crash::watch();
     specular_video::install();
     ariadne_read::install();
     ariadne_codecs::install();
@@ -183,7 +190,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !mica {
         probe();
     }
-    let (config, glass) = gpu::start(mica)?;
+    let (config, glass) = gpu::start(mica).map_err(crash::no_screen)?;
     if mica {
         probe();
     }
@@ -198,9 +205,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::BackendSelector::new()
         .require_wgpu_30(config)
         .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass, big))
-        .select()?;
+        .select()
+        .map_err(crash::no_screen)?;
     shine::install();
-    let ui = AppWindow::new()?;
+    let ui = AppWindow::new().map_err(crash::no_screen)?;
     ariadne_read::sweep();
     specular_thread::spawn("ariadne-opens", || {
         if let Err(e) = opens::follow() {
@@ -220,6 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(ui) => keys::now(ui.get_desk(), &text).into(),
             None => text,
         });
+    ui.global::<Keys>().on_told(|text| keys::told(&text).into());
     let words = ui.global::<T>();
     words.on_look(|_, text| ariadne_lang::look(&text).into());
     words.on_fill(|text, value| ariadne_lang::fill_one(&text, &value).into());
@@ -322,13 +331,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(Side.on_pick_window, |a, i| a.pick_window(i));
     on!(Side.on_hovered, |a, x, y| a.hovered(x, y));
 
-    on!(Options.on_pick_tab, |a, i| a.pick_options(i));
+    // 用鼠标改的，键盘停着的框就收起来。
+    macro_rules! by_hand {
+        ($on:ident, |$a:ident $(, $x:ident)*| $e:expr) => {
+            on!(Options.$on, |$a $(, $x)*| {
+                $a.let_go();
+                $e
+            });
+        };
+    }
+    by_hand!(on_pick_tab, |a, i| a.pick_options(i));
+    on!(Options.on_dive, |a| a.aim_first());
     on!(Options.on_typed, |a| a.search_options());
-    on!(Options.on_set, |a, id, v| a.set_option(&id, v));
-    on!(Options.on_step, |a, id, by| a.step_option(&id, by));
-    on!(Options.on_press, |a, id| a.press_option(&id));
-    on!(Options.on_restore, |a, id| a.restore_option(&id));
-    on!(Options.on_tune, |a, i, v| a.tune_band(i, v));
+    by_hand!(on_set, |a, id, v| a.set_option(&id, v));
+    by_hand!(on_step, |a, id, by| a.step_option(&id, by));
+    by_hand!(on_press, |a, id| a.press_option(&id));
+    by_hand!(on_restore, |a, id| a.restore_option(&id));
+    by_hand!(on_tune, |a, i, v| a.tune_band(i, v));
     on!(Options.on_close, |a| a.back_options());
 
     let weak = ui.as_weak();

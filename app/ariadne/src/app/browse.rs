@@ -306,6 +306,15 @@ impl App {
 
     /// 放映时打开了一个文件：接着放。
     pub(super) fn keep_showing(&mut self) {
+        // 放映时打开了别处的图片：顺序照新的文件夹重新排。
+        let own = self.path();
+        let strange = |s: &Show| !own.is_some_and(|p| s.deck.contains(p));
+        if self.desk() == Desk::Picture && self.show.as_ref().is_some_and(strange) {
+            let deck = self.deck();
+            if let Some(s) = &mut self.show {
+                s.deck = deck;
+            }
+        }
         let ui = self.ui();
         let Some(show) = &mut self.show else { return };
         show.over = false;

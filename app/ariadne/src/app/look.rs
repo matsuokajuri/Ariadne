@@ -162,8 +162,10 @@ impl App {
                 self.want = Some(n);
                 self.going = Some(n);
             }
-        } else if n != page || again {
+        // 解上一次的时候，明暗又调过的，也要重来。
+        } else if n != page || again || self.shade != self.drawn {
             self.going = Some(n);
+            self.drawn = self.shade;
             self.start(Job::Page(doc, n, self.shade));
         }
     }

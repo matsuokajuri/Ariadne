@@ -2307,6 +2307,26 @@ msgstr "注意"
 msgid "内容不完整"
 msgstr "内容が不完全です"
 
+#: ariadne/src/app/drops.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "先に動画を開いてから、字幕ファイルをドロップしてください"
+
+#: ariadne/src/app/drops.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n} 個のファイルを開きました"
+
+#: ariadne/src/app/drops.rs
+msgid "{n} 个不支持的文件"
+msgstr "対応していないファイル {n} 個"
+
+#: ariadne/src/app/drops.rs
+msgid "已跳过 {what}"
+msgstr "{what} をスキップしました"
+
+#: ariadne/src/app/drops.rs
+msgid "未找到与“{name}”对应的视频或音乐"
+msgstr "「{name}」に対応する動画または音楽が見つかりません"
+
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
 msgstr "先にファイルを開いてください"
@@ -2748,6 +2768,18 @@ msgstr "ファイルの関連付けを登録できませんでした"
 msgid "未能完全移除文件关联"
 msgstr "ファイルの関連付けを完全には削除できませんでした"
 
+#: ariadne/src/app/outlet.rs
+msgid "“{old}”已断开，音频输出已切换到“{new}”"
+msgstr "「{old}」が切断されたため、オーディオ出力を「{new}」に切り替えました"
+
+#: ariadne/src/app/outlet.rs
+msgid "音频输出已切换到“{name}”"
+msgstr "オーディオ出力を「{name}」に切り替えました"
+
+#: ariadne/src/app/outlet.rs
+msgid "没有可用的音频输出设备"
+msgstr "使用できるオーディオ出力デバイスがありません"
+
 #: ariadne/src/app/play.rs
 msgid "已经是最后一首"
 msgstr "最後の曲です"
@@ -2787,10 +2819,6 @@ msgstr "最初から再生"
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "再生できません：{codec} 音声には対応していません"
-
-#: ariadne/src/app/play.rs
-msgid "没有可用的音频输出设备"
-msgstr "使用できるオーディオ出力デバイスがありません"
 
 #: ariadne/src/app/play.rs
 msgid "音频解码中断"
@@ -2989,10 +3017,6 @@ msgid "适合宽度"
 msgstr "幅に合わせる"
 
 #: ariadne/src/app.rs
-msgid "请先打开视频，再拖入字幕文件"
-msgstr "先に動画を開いてから、字幕ファイルをドロップしてください"
-
-#: ariadne/src/app.rs
 msgid "此文件夹中没有支持的文件"
 msgstr "このフォルダーに対応しているファイルはありません"
 
@@ -3019,10 +3043,6 @@ msgstr "存在しないファイル {n} 個"
 #: ariadne/src/app.rs
 msgid "{n} 个网络地址"
 msgstr "ネットワーク アドレス {n} 個"
-
-#: ariadne/src/app.rs
-msgid "已跳过 {what}"
-msgstr "{what} をスキップしました"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3095,6 +3115,22 @@ msgstr "計算しています…"
 #: ariadne/src/cells.rs
 msgid "“{sheet}”的 {cell}"
 msgstr "「{sheet}」の {cell}"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 无法启动。\n\n{why}"
+msgstr "Ariadne を起動できません。\n\n{why}"
+
+#: ariadne/src/crash.rs
+msgid "请更新显卡驱动程序后重试。"
+msgstr "グラフィックス ドライバーを更新してから、もう一度お試しください。"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 遇到问题，已停止运行。"
+msgstr "Ariadne で問題が発生したため、動作を停止しました。"
+
+#: ariadne/src/crash.rs
+msgid "崩溃记录已保存在本机：\n{place}"
+msgstr "クラッシュ記録をこのコンピューターに保存しました：\n{place}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -3461,6 +3497,10 @@ msgstr "スペース"
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
 msgstr "デコード中にエラーが発生しました。ファイルが破損している可能性があります"
+
+#: ariadne/src/loader.rs
+msgid "无法继续读取此文件，它所在的存储设备可能已断开连接"
+msgstr "このファイルの読み取りを続行できません。保存先のデバイスが切断された可能性があります"
 
 #: ariadne/src/loader.rs
 msgid "{n} 张图"
@@ -5136,8 +5176,8 @@ msgid "数据文件夹"
 msgstr "データ フォルダー"
 
 #: ariadne/src/settings.rs
-msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
-msgstr "設定と履歴の保存先です。Ariadne は開いたファイルを変更しません"
+msgid "用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"
+msgstr "設定、履歴、クラッシュ記録の保存先です。Ariadne は開いたファイルを変更しません"
 
 #: ariadne/src/settings.rs
 msgid "打开文件夹"
@@ -5452,6 +5492,10 @@ msgid "使用“{name}”编辑"
 msgstr "「{name}」で編集"
 
 #: ariadne/ui/app.slint
+msgid "更多"
+msgstr "その他"
+
+#: ariadne/ui/app.slint
 msgid "关闭设置"
 msgstr "設定を閉じる"
 
@@ -5537,6 +5581,26 @@ msgid "使用编辑软件打开…"
 msgstr "編集ソフトウェアで開く…"
 
 #: ariadne/ui/app.slint
+msgid "上一首"
+msgstr "前の曲"
+
+#: ariadne/ui/app.slint
+msgid "下一首"
+msgstr "次の曲"
+
+#: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "再生速度"
+
+#: ariadne/ui/app.slint
+msgid "选择编辑软件…"
+msgstr "編集ソフトウェアの選択…"
+
+#: ariadne/ui/app.slint
+msgid "打开文件…"
+msgstr "ファイルを開く…"
+
+#: ariadne/ui/app.slint
 msgid "编辑此文件时使用"
 msgstr "このファイルの編集に使用するプログラム"
 
@@ -5613,14 +5677,6 @@ msgid "取消静音"
 msgstr "ミュートを解除"
 
 #: ariadne/ui/pages.slint
-msgid "上一首"
-msgstr "前の曲"
-
-#: ariadne/ui/pages.slint
-msgid "下一首"
-msgstr "次の曲"
-
-#: ariadne/ui/pages.slint
 msgid "曲目"
 msgstr "曲目"
 
@@ -5649,28 +5705,16 @@ msgid "密码错误，请重试"
 msgstr "パスワードが正しくありません。もう一度入力してください"
 
 #: ariadne/ui/pages.slint
+msgid "无法打开此文件"
+msgstr "このファイルを開けません"
+
+#: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"
 msgstr "ここにファイルをドロップしてください"
 
 #: ariadne/ui/pages.slint
 msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
 msgstr "画像、動画、音楽、ドキュメント、表、スライド、電子書籍、3D モデル、図面に対応しています"
-
-#: ariadne/ui/pages.slint
-msgid "打开文件…"
-msgstr "ファイルを開く…"
-
-#: ariadne/ui/pages.slint
-msgid "继续"
-msgstr "続行"
-
-#: ariadne/ui/pages.slint
-msgid "前进和后退"
-msgstr "進む/戻る"
-
-#: ariadne/ui/pages.slint
-msgid "切换文件"
-msgstr "ファイルの切り替え"
 
 #: ariadne/ui/parts.slint
 msgid "内容不完整：{why}"

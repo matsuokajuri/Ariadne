@@ -111,7 +111,7 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
             _ => None,
         };
     }
-    if show && let Some(a) = showing(c) {
+    if show && let Some(a) = in_show(text, ctrl, alt) {
         return Some(a);
     }
     // 对所有内容都一样的。
@@ -195,8 +195,12 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     }
 }
 
-/// 放映时，往前往后的键怎么按都行，翻页笔也是这几个。
-fn showing(c: char) -> Option<Act> {
+/// 放映时固定不变的键：往前往后怎么按都行，翻页笔也是这几个。
+pub fn in_show(text: &str, ctrl: bool, alt: bool) -> Option<Act> {
+    let mut chars = text.chars();
+    let (Some(c), None, false) = (chars.next(), chars.next(), ctrl || alt) else {
+        return None;
+    };
     let any = |keys: &[K]| keys.iter().any(|k| char::from(*k) == c);
     if any(&[K::RightArrow, K::DownArrow, K::PageDown, K::Return]) || c == ' ' {
         Some(Act::NextPage)
@@ -351,6 +355,18 @@ mod tests {
                 assert_eq!(a, Some(Act::Leave));
             }
         }
+    }
+
+    #[test]
+    fn a_show_turns_with_fixed_keys() {
+        let on = |k: K| in_show(&char::from(k).to_string(), false, false);
+        assert_eq!(in_show(" ", false, false), Some(Act::NextPage));
+        assert_eq!(on(K::PageDown), Some(Act::NextPage));
+        assert_eq!(on(K::PageUp), Some(Act::PrevPage));
+        assert_eq!(on(K::Escape), None);
+        let right = char::from(K::RightArrow).to_string();
+        assert_eq!(in_show(&right, true, false), None);
+        assert_eq!(in_show("g", false, false), None);
     }
 
     #[test]

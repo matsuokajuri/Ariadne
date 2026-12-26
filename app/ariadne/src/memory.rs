@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -94,12 +94,74 @@ impl Default for Saved {
     }
 }
 
-#[derive(Clone)]
+/// 改过、还没写到磁盘的。写的时候只动这些：别的窗口可能刚改了别的。
+#[derive(Default)]
+struct Fresh {
+    volume: Option<f32>,
+    subtitles: Option<bool>,
+    subtitle_size: Option<f32>,
+    order: Option<u8>,
+    window: Option<(f32, f32, bool)>,
+    rails: HashMap<String, bool>,
+    /// `None` 是回到没改过的样子。
+    styles: HashMap<String, Option<Style>>,
+    /// `None` 是不用再记它。
+    files: HashMap<String, Option<Left>>,
+}
+
+impl Fresh {
+    fn apply(&self, all: &mut Saved) {
+        fn put<T: Copy>(to: &mut T, new: Option<T>) {
+            if let Some(v) = new {
+                *to = v;
+            }
+        }
+        fn each<T: Clone>(to: &mut HashMap<String, T>, new: &HashMap<String, Option<T>>) {
+            for (k, v) in new {
+                match v {
+                    Some(v) => to.insert(k.clone(), v.clone()),
+                    None => to.remove(k),
+                };
+            }
+        }
+        put(&mut all.volume, self.volume);
+        put(&mut all.subtitles, self.subtitles);
+        put(&mut all.subtitle_size, self.subtitle_size);
+        put(&mut all.order, self.order);
+        all.window = self.window.or(all.window);
+        all.rails.extend(self.rails.clone());
+        each(&mut all.styles, &self.styles);
+        each(&mut all.files, &self.files);
+    }
+
+    /// 没写成的放回来；这期间又改了的，听新的。
+    fn put_back(&mut self, old: Fresh) {
+        fn under<T>(new: &mut HashMap<String, T>, old: HashMap<String, T>) {
+            for (k, v) in old {
+                new.entry(k).or_insert(v);
+            }
+        }
+        self.volume = self.volume.or(old.volume);
+        self.subtitles = self.subtitles.or(old.subtitles);
+        self.subtitle_size = self.subtitle_size.or(old.subtitle_size);
+        self.order = self.order.or(old.order);
+        self.window = self.window.or(old.window);
+        under(&mut self.rails, old.rails);
+        under(&mut self.styles, old.styles);
+        under(&mut self.files, old.files);
+    }
+}
+
 pub struct Memory {
-    file: Option<PathBuf>,
     saved: Saved,
-    /// 这次运行里改过的文件；`None` 表示不用再记它。
-    changed: HashMap<String, Option<Left>>,
+    book: Book,
+}
+
+/// 往磁盘上写的，能交给别的线程。
+#[derive(Clone)]
+pub struct Book {
+    file: Option<PathBuf>,
+    fresh: Arc<Mutex<Fresh>>,
 }
 
 /// 同时只有一个线程在写。
@@ -107,12 +169,26 @@ static WRITING: Mutex<()> = Mutex::new(());
 
 impl Memory {
     pub fn load(file: Option<PathBuf>) -> Memory {
-        let saved = file.as_deref().map(read).unwrap_or_default();
+        let saved = file.as_deref().and_then(|f| read(f).ok());
         Memory {
-            file,
-            saved,
-            changed: HashMap::new(),
+            saved: saved.unwrap_or_default(),
+            book: Book {
+                file,
+                fresh: Arc::default(),
+            },
         }
+    }
+
+    /// 交给后台去写。
+    pub fn book(&self) -> Book {
+        self.book.clone()
+    }
+
+    fn fresh(&self) -> std::sync::MutexGuard<'_, Fresh> {
+        self.book
+            .fresh
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// 存在本机的应用数据文件夹里；自动检查时存在当前文件夹，不碰用户的。
@@ -133,7 +209,10 @@ impl Memory {
     }
 
     pub fn set_volume(&mut self, v: f32) {
-        self.saved.volume = v;
+        if self.saved.volume != v {
+            self.saved.volume = v;
+            self.fresh().volume = Some(v);
+        }
     }
 
     pub fn subtitles(&self) -> bool {
@@ -141,7 +220,10 @@ impl Memory {
     }
 
     pub fn set_subtitles(&mut self, on: bool) {
-        self.saved.subtitles = on;
+        if self.saved.subtitles != on {
+            self.saved.subtitles = on;
+            self.fresh().subtitles = Some(on);
+        }
     }
 
     pub fn subtitle_size(&self) -> f32 {
@@ -149,7 +231,10 @@ impl Memory {
     }
 
     pub fn set_subtitle_size(&mut self, v: f32) {
-        self.saved.subtitle_size = v;
+        if self.saved.subtitle_size != v {
+            self.saved.subtitle_size = v;
+            self.fresh().subtitle_size = Some(v);
+        }
     }
 
     pub fn order(&self) -> u8 {
@@ -157,7 +242,10 @@ impl Memory {
     }
 
     pub fn set_order(&mut self, o: u8) {
-        self.saved.order = o;
+        if self.saved.order != o {
+            self.saved.order = o;
+            self.fresh().order = Some(o);
+        }
     }
 
     pub fn rail(&self, desk: &str) -> Option<bool> {
@@ -165,7 +253,9 @@ impl Memory {
     }
 
     pub fn set_rail(&mut self, desk: &str, on: bool) {
-        self.saved.rails.insert(desk.to_owned(), on);
+        if self.saved.rails.insert(desk.to_owned(), on) != Some(on) {
+            self.fresh().rails.insert(desk.to_owned(), on);
+        }
     }
 
     pub fn style(&self, desk: &str) -> Option<Style> {
@@ -173,12 +263,15 @@ impl Memory {
     }
 
     pub fn set_style(&mut self, desk: &str, s: Style) {
-        self.saved.styles.insert(desk.to_owned(), s);
+        if self.saved.styles.insert(desk.to_owned(), s) != Some(s) {
+            self.fresh().styles.insert(desk.to_owned(), Some(s));
+        }
     }
 
     /// 这一类怎么摆，回到没改过的样子。
     pub fn forget_style(&mut self, desk: &str) {
         self.saved.styles.remove(desk);
+        self.fresh().styles.insert(desk.to_owned(), None);
     }
 
     pub fn window(&self) -> Option<(f32, f32, bool)> {
@@ -189,38 +282,23 @@ impl Memory {
 
     pub fn set_window(&mut self, w: (f32, f32, bool)) {
         self.saved.window = Some(w);
+        self.fresh().window = Some(w);
     }
 
     /// 记着多少个文件。
     pub fn count(&self) -> usize {
-        let new = |k: &&String| !self.saved.files.contains_key(*k);
-        let gone = |k: &&String| self.saved.files.contains_key(*k);
-        let of = |some: bool| {
-            let v = self
-                .changed
-                .iter()
-                .filter(move |(_, v)| v.is_some() == some);
-            v.map(|(k, _)| k)
-        };
-        self.saved.files.len() + of(true).filter(new).count() - of(false).filter(gone).count()
+        self.saved.files.len()
     }
 
     /// 忘掉所有文件的情况，马上写到磁盘。
     pub fn forget(&mut self) {
         self.saved.files.clear();
-        self.changed.clear();
-        let Some(file) = &self.file else { return };
-        let _one = WRITING.lock();
-        if let Err(e) = write(file, &self.saved) {
-            eprintln!("无法清除记录：{e}");
-        }
+        self.fresh().files.clear();
+        self.book.write_all(true);
     }
 
     pub fn get(&self, key: &str) -> Left {
-        match self.changed.get(key) {
-            Some(c) => c.clone().unwrap_or_default(),
-            None => self.saved.files.get(key).cloned().unwrap_or_default(),
-        }
+        self.saved.files.get(key).cloned().unwrap_or_default()
     }
 
     /// 什么都没有的就是不用再记它。
@@ -232,32 +310,57 @@ impl Memory {
                 .map_or(0, |d| d.as_secs()),
             ..left
         });
-        self.changed.insert(key.to_owned(), left);
+        match &left {
+            Some(l) => self.saved.files.insert(key.to_owned(), l.clone()),
+            None => self.saved.files.remove(key),
+        };
+        self.fresh().files.insert(key.to_owned(), left);
     }
 
+    /// 马上写到磁盘。
+    pub fn save(&self) {
+        self.book.save();
+    }
+}
+
+impl Book {
     /// 写到磁盘。可能同时开着几个窗口，所以先读回来，只改自己动过的。
     pub fn save(&self) {
+        self.write_all(false);
+    }
+
+    fn write_all(&self, forget: bool) {
         let Some(file) = &self.file else { return };
         let _one = WRITING.lock();
-        let mut all = Saved {
-            files: read(file).files,
-            ..self.saved.clone()
-        };
-        for (k, v) in &self.changed {
-            match v {
-                Some(l) => all.files.insert(k.clone(), l.clone()),
-                None => all.files.remove(k),
-            };
+        let fresh = || self.fresh.lock().unwrap_or_else(PoisonError::into_inner);
+        let mine = std::mem::take(&mut *fresh());
+        // 别的窗口正好也在写的时候，系统会拒绝，过一会儿再来。
+        let mut done = Ok(());
+        for again in 0..5 {
+            if again > 0 {
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            done = read(file).and_then(|mut all| {
+                if forget {
+                    all.files.clear();
+                }
+                mine.apply(&mut all);
+                if all.files.len() > MOST {
+                    let mut ages: Vec<u64> = all.files.values().map(|l| l.used).collect();
+                    ages.sort_unstable();
+                    let oldest = ages[ages.len() - MOST];
+                    all.files.retain(|_, l| l.used >= oldest);
+                }
+                write(file, &all)
+            });
+            if done.is_ok() {
+                return;
+            }
         }
-        if all.files.len() > MOST {
-            let mut ages: Vec<u64> = all.files.values().map(|l| l.used).collect();
-            ages.sort_unstable();
-            let oldest = ages[ages.len() - MOST];
-            all.files.retain(|_, l| l.used >= oldest);
-        }
-        if let Err(e) = write(file, &all) {
+        if let Err(e) = done {
             eprintln!("无法保存播放位置：{e}");
         }
+        fresh().put_back(mine);
     }
 }
 
@@ -277,11 +380,13 @@ fn settle(base: &Path) -> PathBuf {
     file
 }
 
-fn read(file: &Path) -> Saved {
-    std::fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+/// 没有这个文件、内容坏了，都当作头一次用；别的读不出来的情况是暂时的，不能拿空的去盖它。
+fn read(file: &Path) -> std::io::Result<Saved> {
+    match std::fs::read(file) {
+        Ok(b) => Ok(serde_json::from_slice(&b).unwrap_or_default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Saved::default()),
+        Err(e) => Err(e),
+    }
 }
 
 /// 先写到旁边再换名，中途断电也不会留下半个文件。
@@ -377,6 +482,51 @@ mod tests {
         assert_eq!((c.count(), c.get("b").voice), (0, None));
         let d = Memory::load(Some(dir.join("state.json")));
         assert_eq!((d.count(), d.volume()), (0, 0.3));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_window_only_writes_what_it_changed() {
+        let dir = std::env::temp_dir().join(format!("ariadne-windows-{}", std::process::id()));
+        let file = dir.join("state.json");
+        let paper = |tone| Style {
+            flow: 0,
+            fit: 0,
+            tone: Some(tone),
+            letters: 1.0,
+        };
+        let mut a = Memory::load(Some(file.clone()));
+        let mut b = Memory::load(Some(file.clone()));
+        a.set_volume(0.4);
+        a.set_style("book", paper(1));
+        a.save();
+        b.set_subtitles(false);
+        b.set_rail("paper", true);
+        b.set_style("text", paper(2));
+        b.save();
+        // 甲早就写过音量了，乙后来改的，甲再存别的时不能改回去。
+        b.set_volume(0.9);
+        b.save();
+        a.set_order(2);
+        a.save();
+        let c = Memory::load(Some(file.clone()));
+        assert_eq!((c.volume(), c.subtitles(), c.order()), (0.9, false, 2));
+        assert_eq!(c.style("book"), Some(paper(1)));
+        assert_eq!(c.style("text"), Some(paper(2)));
+        assert_eq!(c.rail("paper"), Some(true));
+        // 清除记录时，别的窗口改的也还在。
+        a.forget_style("book");
+        a.forget();
+        let c = Memory::load(Some(file.clone()));
+        assert_eq!((c.volume(), c.style("book")), (0.9, None));
+        // 写不了的先留着，能写了再写上。
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        b.set_volume(0.2);
+        b.save();
+        std::fs::remove_dir(&file).unwrap();
+        b.save();
+        assert_eq!(Memory::load(Some(file)).volume(), 0.2);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

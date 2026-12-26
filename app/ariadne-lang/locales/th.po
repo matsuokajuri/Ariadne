@@ -2307,6 +2307,26 @@ msgstr "โปรดทราบ"
 msgid "内容不完整"
 msgstr "เนื้อหาไม่สมบูรณ์"
 
+#: ariadne/src/app/drops.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "โปรดเปิดวิดีโอก่อน แล้วลากไฟล์คำบรรยายมาวาง"
+
+#: ariadne/src/app/drops.rs
+msgid "已打开 {n} 个文件"
+msgstr "เปิดแล้ว {n} ไฟล์"
+
+#: ariadne/src/app/drops.rs
+msgid "{n} 个不支持的文件"
+msgstr "ไฟล์ที่ไม่รองรับ {n} ไฟล์"
+
+#: ariadne/src/app/drops.rs
+msgid "已跳过 {what}"
+msgstr "ข้ามแล้ว: {what}"
+
+#: ariadne/src/app/drops.rs
+msgid "未找到与“{name}”对应的视频或音乐"
+msgstr "ไม่พบวิดีโอหรือเพลงที่ตรงกับ “{name}”"
+
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
 msgstr "โปรดเปิดไฟล์ก่อน"
@@ -2748,6 +2768,18 @@ msgstr "ไม่สามารถลงทะเบียนการเชื
 msgid "未能完全移除文件关联"
 msgstr "ไม่สามารถเอาการเชื่อมโยงไฟล์ออกได้ทั้งหมด"
 
+#: ariadne/src/app/outlet.rs
+msgid "“{old}”已断开，音频输出已切换到“{new}”"
+msgstr "“{old}” ถูกตัดการเชื่อมต่อ เปลี่ยนเอาต์พุตเสียงเป็น “{new}” แล้ว"
+
+#: ariadne/src/app/outlet.rs
+msgid "音频输出已切换到“{name}”"
+msgstr "เปลี่ยนเอาต์พุตเสียงเป็น “{name}” แล้ว"
+
+#: ariadne/src/app/outlet.rs
+msgid "没有可用的音频输出设备"
+msgstr "ไม่มีอุปกรณ์เอาต์พุตเสียงที่ใช้ได้"
+
 #: ariadne/src/app/play.rs
 msgid "已经是最后一首"
 msgstr "นี่เป็นแทร็กสุดท้าย"
@@ -2787,10 +2819,6 @@ msgstr "เล่นตั้งแต่ต้น"
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "ไม่สามารถเล่นได้: ไม่รองรับเสียง {codec}"
-
-#: ariadne/src/app/play.rs
-msgid "没有可用的音频输出设备"
-msgstr "ไม่มีอุปกรณ์เอาต์พุตเสียงที่ใช้ได้"
 
 #: ariadne/src/app/play.rs
 msgid "音频解码中断"
@@ -2989,10 +3017,6 @@ msgid "适合宽度"
 msgstr "พอดีกับความกว้าง"
 
 #: ariadne/src/app.rs
-msgid "请先打开视频，再拖入字幕文件"
-msgstr "โปรดเปิดวิดีโอก่อน แล้วลากไฟล์คำบรรยายมาวาง"
-
-#: ariadne/src/app.rs
 msgid "此文件夹中没有支持的文件"
 msgstr "โฟลเดอร์นี้ไม่มีไฟล์ที่รองรับ"
 
@@ -3019,10 +3043,6 @@ msgstr "ไฟล์ที่ไม่มีอยู่ {n} ไฟล์"
 #: ariadne/src/app.rs
 msgid "{n} 个网络地址"
 msgstr "ที่อยู่เครือข่าย {n} รายการ"
-
-#: ariadne/src/app.rs
-msgid "已跳过 {what}"
-msgstr "ข้ามแล้ว: {what}"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3095,6 +3115,22 @@ msgstr "กำลังคำนวณ…"
 #: ariadne/src/cells.rs
 msgid "“{sheet}”的 {cell}"
 msgstr "{cell} ใน “{sheet}”"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 无法启动。\n\n{why}"
+msgstr "ไม่สามารถเริ่ม Ariadne ได้\n\n{why}"
+
+#: ariadne/src/crash.rs
+msgid "请更新显卡驱动程序后重试。"
+msgstr "โปรดอัปเดตไดรเวอร์การ์ดจอแล้วลองอีกครั้ง"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 遇到问题，已停止运行。"
+msgstr "Ariadne พบปัญหาและหยุดทำงานแล้ว"
+
+#: ariadne/src/crash.rs
+msgid "崩溃记录已保存在本机：\n{place}"
+msgstr "บันทึกข้อขัดข้องถูกจัดเก็บไว้ในคอมพิวเตอร์เครื่องนี้:\n{place}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -3461,6 +3497,10 @@ msgstr "Space"
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
 msgstr "เกิดข้อผิดพลาดระหว่างการถอดรหัส ไฟล์อาจเสียหาย"
+
+#: ariadne/src/loader.rs
+msgid "无法继续读取此文件，它所在的存储设备可能已断开连接"
+msgstr "ไม่สามารถอ่านไฟล์นี้ต่อได้ อุปกรณ์จัดเก็บอาจถูกตัดการเชื่อมต่อ"
 
 #: ariadne/src/loader.rs
 msgid "{n} 张图"
@@ -5136,8 +5176,8 @@ msgid "数据文件夹"
 msgstr "โฟลเดอร์ข้อมูล"
 
 #: ariadne/src/settings.rs
-msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
-msgstr "ใช้จัดเก็บการตั้งค่าและประวัติ ทั้งนี้ Ariadne ไม่ปรับเปลี่ยนไฟล์ที่เปิด"
+msgid "用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"
+msgstr "ใช้จัดเก็บการตั้งค่า ประวัติ และบันทึกข้อขัดข้อง ทั้งนี้ Ariadne ไม่ปรับเปลี่ยนไฟล์ที่เปิด"
 
 #: ariadne/src/settings.rs
 msgid "打开文件夹"
@@ -5452,6 +5492,10 @@ msgid "使用“{name}”编辑"
 msgstr "แก้ไขใน “{name}”"
 
 #: ariadne/ui/app.slint
+msgid "更多"
+msgstr "เพิ่มเติม"
+
+#: ariadne/ui/app.slint
 msgid "关闭设置"
 msgstr "ปิดการตั้งค่า"
 
@@ -5537,6 +5581,26 @@ msgid "使用编辑软件打开…"
 msgstr "เปิดในโปรแกรมแก้ไข…"
 
 #: ariadne/ui/app.slint
+msgid "上一首"
+msgstr "แทร็กก่อนหน้า"
+
+#: ariadne/ui/app.slint
+msgid "下一首"
+msgstr "แทร็กถัดไป"
+
+#: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "ความเร็วในการเล่น"
+
+#: ariadne/ui/app.slint
+msgid "选择编辑软件…"
+msgstr "เลือกโปรแกรมแก้ไข…"
+
+#: ariadne/ui/app.slint
+msgid "打开文件…"
+msgstr "เปิดไฟล์…"
+
+#: ariadne/ui/app.slint
 msgid "编辑此文件时使用"
 msgstr "แก้ไขไฟล์นี้ด้วย"
 
@@ -5613,14 +5677,6 @@ msgid "取消静音"
 msgstr "เปิดเสียง"
 
 #: ariadne/ui/pages.slint
-msgid "上一首"
-msgstr "แทร็กก่อนหน้า"
-
-#: ariadne/ui/pages.slint
-msgid "下一首"
-msgstr "แทร็กถัดไป"
-
-#: ariadne/ui/pages.slint
 msgid "曲目"
 msgstr "แทร็ก"
 
@@ -5649,28 +5705,16 @@ msgid "密码错误，请重试"
 msgstr "รหัสผ่านไม่ถูกต้อง โปรดลองอีกครั้ง"
 
 #: ariadne/ui/pages.slint
+msgid "无法打开此文件"
+msgstr "ไม่สามารถเปิดไฟล์นี้ได้"
+
+#: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"
 msgstr "ลากไฟล์มาวางที่นี่"
 
 #: ariadne/ui/pages.slint
 msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
 msgstr "รองรับรูปภาพ วิดีโอ เพลง เอกสาร ตาราง สไลด์ อีบุ๊ก โมเดล 3 มิติ และแบบแปลน"
-
-#: ariadne/ui/pages.slint
-msgid "打开文件…"
-msgstr "เปิดไฟล์…"
-
-#: ariadne/ui/pages.slint
-msgid "继续"
-msgstr "ดำเนินการต่อ"
-
-#: ariadne/ui/pages.slint
-msgid "前进和后退"
-msgstr "ไปข้างหน้าและย้อนกลับ"
-
-#: ariadne/ui/pages.slint
-msgid "切换文件"
-msgstr "สลับไฟล์"
 
 #: ariadne/ui/parts.slint
 msgid "内容不完整：{why}"

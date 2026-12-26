@@ -159,15 +159,17 @@ export component Captions inherits Rectangle {
 
 component LyricLine inherits Rectangle {
     in property <Lyric> line;
+    in property <float> scale: 1;
     in property <bool> current;
     in property <bool> timed;
     callback picked();
+    callback menu(length, length);
     accessible-role: button;
     accessible-label: root.line.text;
     accessible-action-default => { root.picked(); }
     Rectangle {
         border-radius: 8px;
-        background: ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+        background: !root.timed ? transparent : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
     }
     VerticalLayout {
@@ -179,7 +181,7 @@ component LyricLine inherits Rectangle {
         Label {
             text: root.line.text;
             font-family: root.line.font;
-            font-size: 18px * Look.lyrics;
+            font-size: 18px * Look.lyrics * root.scale;
             font-weight: 600;
             wrap: word-wrap;
             color: root.current || !root.timed ? P.ink : P.ink.with-alpha(42%);
@@ -188,20 +190,29 @@ component LyricLine inherits Rectangle {
         if root.line.more != "" && Look.translate: Label {
             text: root.line.more;
             font-family: root.line.more-font;
-            font-size: 14px * Look.lyrics;
+            font-size: 14px * Look.lyrics * root.scale;
             wrap: word-wrap;
             color: root.current || !root.timed ? P.ink2 : P.ink2.with-alpha(50%);
         }
     }
-    ta := TouchArea { enabled: root.timed; clicked => { root.picked(); } }
+    ta := TouchArea {
+        clicked => { if (root.timed) { root.picked(); } }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+        }
+    }
 }
 
 // 歌词：正唱的那句停在中间偏上，滚轮能翻看，三秒不动又跟上
 component Lyrics inherits Rectangle {
     in property <[Lyric]> lines;
+    in property <float> scale: 1;
     in property <int> at;
     in property <bool> timed;
+    // 不折行时最长的一句有多宽
+    out property <length> natural: column.preferred-width;
     callback pick(int);
+    callback menu(length, length);
     clip: true;
     property <length> center: root.height * 0.42;
     // 正唱的那句的中线，从第一句的上边算起
@@ -227,6 +238,9 @@ component Lyrics inherits Rectangle {
             root.browsing = root.timed;
             accept
         }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+        }
     }
     column := VerticalLayout {
         x: 0;
@@ -239,6 +253,7 @@ component Lyrics inherits Rectangle {
             property <length> mid: self.y + self.height / 2;
             property <length> off: abs(self.mid + column.y - root.height / 2);
             line: l;
+            scale: root.scale;
             timed: root.timed;
             current: root.timed && i == root.at;
             // 上下两头渐渐隐去
@@ -246,6 +261,7 @@ component Lyrics inherits Rectangle {
             changed current => { if (self.current) { root.middle = self.mid; } }
             changed mid => { if (self.current) { root.middle = self.mid; } }
             picked => { root.browsing = false; root.pick(i); }
+            menu(x, y) => { root.menu(x, y); }
         }
     }
 }
@@ -256,8 +272,15 @@ export component Song inherits Rectangle {
     in property <image> haze;
     // 左边留给封面和歌名的宽度，右边是曲目列表
     in property <length> room;
+    // 封面和歌词一共占多宽，摆在中间
+    in property <length> span: root.room;
+    in property <float> scale: 1;
     in property <length> side;
     in property <float> aspect: 1;
+    // 歌词占多宽：句子短就窄一些，两栏合起来摆在中间
+    property <length> natural;
+    property <length> sing: max(root.span * 0.3, min(root.span * 0.56 - 24px, root.natural));
+    property <length> left: (root.room - root.span * 0.44 - root.sing - 24px) / 2;
     in property <string> name;
     in property <string> artist;
     in property <string> album;
@@ -265,6 +288,7 @@ export component Song inherits Rectangle {
     in property <int> lyric-at;
     in property <bool> lyrics-timed;
     callback pick-lyric(int);
+    callback menu(length, length);
     in property <bool> playing;
     in property <bool> can-play;
     in property <bool> many;
@@ -284,7 +308,7 @@ export component Song inherits Rectangle {
     callback seek(float);
     callback set-volume(float);
     callback open-speed(length);
-    property <length> desk-w: min(420px, (root.sung ? root.room * 0.44 - 48px : root.room - 64px));
+    property <length> desk-w: min(420px * root.scale, (root.sung ? root.span * 0.44 - 48px : root.room - 64px));
     property <bool> sung: root.lyrics.length > 0;
     if root.haze.width > 0: Image {
         width: 100%;
@@ -295,8 +319,8 @@ export component Song inherits Rectangle {
         opacity: P.dark ? 0.26 : 0.24;
     }
     VerticalLayout {
-        x: 0;
-        width: root.sung ? root.room * 0.44 : root.room;
+        x: root.sung ? root.left : 0px;
+        width: root.sung ? root.span * 0.44 : root.room;
         alignment: center;
         padding-left: 32px;
         padding-right: root.sung ? 16px : 32px;
@@ -322,11 +346,11 @@ export component Song inherits Rectangle {
             }
         }
         Rectangle { height: 24px; }
-        Label { text: root.name; font-size: 24px; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        Label { text: root.name; font-size: 24px * root.scale; font-weight: 600; horizontal-alignment: center; overflow: elide; }
         if root.artist != "": Rectangle { height: 8px; }
-        if root.artist != "": Label { text: root.artist; font-size: 15px; color: P.ink2; horizontal-alignment: center; overflow: elide; }
+        if root.artist != "": Label { text: root.artist; font-size: 15px * root.scale; color: P.ink2; horizontal-alignment: center; overflow: elide; }
         if root.album != "": Rectangle { height: 4px; }
-        if root.album != "": Label { text: root.album; color: P.ink3; horizontal-alignment: center; overflow: elide; }
+        if root.album != "": Label { text: root.album; font-size: 13px * root.scale; color: P.ink3; horizontal-alignment: center; overflow: elide; }
         Rectangle { height: 16px; }
         HorizontalLayout {
             alignment: center;
@@ -398,14 +422,18 @@ export component Song inherits Rectangle {
         }
     }
     if root.sung: Lyrics {
-        x: root.room * 0.44 + 8px;
+        x: root.left + root.span * 0.44 + 8px;
         y: 8px;
-        width: root.room * 0.56 - 24px;
+        width: root.sing;
+        init => { root.natural = self.natural; }
+        changed natural => { root.natural = self.natural; }
+        scale: root.scale;
         height: root.height - 16px;
         lines: root.lyrics;
         at: root.lyric-at;
         timed: root.lyrics-timed;
         pick(i) => { root.pick-lyric(i); }
+        menu(x, y) => { root.menu(x, y); }
     }
 }
 
@@ -480,9 +508,9 @@ export component TrackList inherits Rectangle {
 
 component KeyHelp inherits HorizontalLayout {
     in property <string> text;
-    in property <[string]> keys;
+    in property <string> keys;
     spacing: 6px;
-    for k in root.keys: Keycap { text: k; }
+    Keycap { text: root.keys; }
     Label { text: root.text; font-size: 12px; color: P.ink3; }
 }
 
@@ -557,6 +585,67 @@ export component Unlock inherits VerticalLayout {
     Label { height: 20px; text: Lock.busy ? T.t("正在打开…") : Lock.tries > 0 ? T.t("密码错误，请重试") : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
 }
 
+// 居中的大按钮
+component Wide inherits Rectangle {
+    in property <string> text;
+    in property <bool> main;
+    callback clicked();
+    width: max(128px, words.preferred-width + 36px);
+    height: 36px;
+    border-radius: 8px;
+    border-width: root.main ? 0px : 1px;
+    border-color: P.line2;
+    background: root.main ? (ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent)
+        : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+    animate background { duration: P.quick; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    words := Label { text: root.text; color: root.main ? P.on-accent : P.ink; font-weight: root.main ? 600 : 400; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// 没能打开：为什么，接下来能做什么
+export component Trouble inherits VerticalLayout {
+    in property <string> why;
+    in property <bool> more;
+    callback open();
+    callback next();
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 72px;
+            height: 72px;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: P.line;
+            background: P.surface;
+            Icon { size: 32px; commands: Icons.broken; ink: P.ink2; }
+        }
+    }
+    Rectangle { height: 20px; }
+    Label { text: T.t("无法打开此文件"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Rectangle { height: 8px; }
+    HorizontalLayout {
+        alignment: center;
+        reason := Label {
+            width: min(560px, root.width - 80px);
+            text: root.why;
+            wrap: word-wrap;
+            color: P.ink2;
+            horizontal-alignment: center;
+        }
+    }
+    Rectangle { height: 24px; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        Wide { main: true; text: T.t("打开文件…"); clicked => { root.open(); } }
+        if root.more: Wide { text: T.t("下一个文件"); clicked => { root.next(); } }
+    }
+}
+
 export component Welcome inherits VerticalLayout {
     callback open();
     alignment: center;
@@ -583,26 +672,15 @@ export component Welcome inherits VerticalLayout {
     Rectangle { height: 24px; }
     HorizontalLayout {
         alignment: center;
-        Rectangle {
-            width: max(128px, open-text.preferred-width + 36px);
-            height: 36px;
-            border-radius: 8px;
-            background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
-            animate background { duration: P.quick; easing: ease-out; }
-            accessible-role: button;
-            accessible-label: T.t("打开文件");
-            accessible-action-default => { root.open(); }
-            open-text := Label { text: T.t("打开文件…"); color: P.on-accent; font-weight: 600; }
-            ta := TouchArea { clicked => { root.open(); } }
-        }
+        Wide { main: true; text: T.t("打开文件…"); clicked => { root.open(); } }
     }
     Rectangle { height: 40px; }
     HorizontalLayout {
         alignment: center;
         spacing: P.window-width < 820px ? 14px : 24px;
-        KeyHelp { keys: ["空格"]; text: T.t("继续"); }
-        KeyHelp { keys: ["←", "→"]; text: T.t("前进和后退"); }
-        KeyHelp { keys: ["Ctrl", "←", "→"]; text: T.t("切换文件"); }
-        KeyHelp { keys: ["F"]; text: T.t("全屏"); }
+        KeyHelp { keys: "空格"; text: T.t("播放/暂停"); }
+        KeyHelp { keys: "Ctrl+→"; text: T.t("下一个文件"); }
+        KeyHelp { keys: "F"; text: T.t("全屏"); }
+        KeyHelp { keys: "Ctrl+,"; text: T.t("设置"); }
     }
 }

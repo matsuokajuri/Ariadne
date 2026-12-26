@@ -542,6 +542,8 @@ fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
 
 /// 界面里写着的平时的键，换成现在的。认不出来的原样留着。
 pub fn now(d: Desk, text: &str) -> String {
+    // 欢迎页上写的播放、切换这些键，照视频的说。
+    let d = if d == Desk::Empty { Desk::Video } else { d };
     let own = &settings::now().keys;
     if own.is_empty() {
         return told(text);
@@ -560,7 +562,7 @@ pub fn now(d: Desk, text: &str) -> String {
 }
 
 /// 存着的键名换成给人看的：只有空格键的名字要翻译。
-fn told(keys: &str) -> String {
+pub fn told(keys: &str) -> String {
     keys.replace("空格", t!("按键", "空格"))
 }
 

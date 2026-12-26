@@ -97,7 +97,12 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
     };
     match cmd {
         "open" => app.borrow_mut().open(rest.as_ref()),
-        "drop" => app.borrow_mut().dropped(rest.as_ref()),
+        // 一起拖进来的几个，用竖线隔开。
+        "drop" => {
+            for p in rest.split('|') {
+                app.borrow_mut().dropped(p.as_ref());
+            }
+        }
         "light" => {
             use slint::winit_030::{WinitWindowAccessor, winit::window::Theme};
             let on = rest == "on";
@@ -171,6 +176,22 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             }
             app.borrow_mut().set_option(id, v.parse().unwrap_or(0));
         }
+        // 拔掉选定的声音设备，再插回来。
+        "unplug" | "plug" => {
+            use crate::sound::{MISSING, UNPLUGGED};
+            let out = cmd == "unplug";
+            MISSING.store(out, std::sync::atomic::Ordering::Relaxed);
+            UNPLUGGED.store(out, std::sync::atomic::Ordering::Relaxed);
+        }
+        // 界面的线程上出错，和不是 Rust 的地方出错。
+        "panic" => panic!("检查用的出错"),
+        "fault" => {
+            #[allow(unsafe_code)]
+            // SAFETY: 就是要它出错，好看看有没有留下记录。
+            unsafe {
+                std::ptr::null_mut::<u8>().write_volatile(1);
+            }
+        }
         "press" => app.borrow_mut().press_option(rest),
         "restore" => app.borrow_mut().restore_option(rest),
         "away" => app.borrow_mut().window_sized(0.0, 0.0, false, rest == "on"),
@@ -203,6 +224,9 @@ fn key(name: &str) -> SharedString {
         "home" => Key::Home,
         "end" => Key::End,
         "esc" => Key::Escape,
+        "tab" => Key::Tab,
+        "backtab" => Key::Backtab,
+        "delete" => Key::Delete,
         "f3" => Key::F3,
         "f5" => Key::F5,
         "f11" => Key::F11,

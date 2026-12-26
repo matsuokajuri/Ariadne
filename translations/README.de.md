@@ -178,7 +178,7 @@ Klicken Sie rechts oben auf die Schaltfläche mit dem Zahnrad, um die Einstellun
 | Dokumente und E-Books | Seitenansicht und Seitenfarbe; Schriftart, Zeilenabstand und Seitenränder von E-Books; Syntaxhervorhebung und Zeilennummern bei Code |
 | Tastenkombinationen | Die meisten Tastenkombinationen sind anpassbar; bei einem Konflikt wird die Funktion angezeigt, der die Tastenkombination bereits zugewiesen ist |
 
-Einstellungen und Verlauf werden in `%LOCALAPPDATA%\Ariadne` gespeichert. Die Standardeinstellungen lassen sich mit einem Klick wiederherstellen.
+Einstellungen, Verlauf und Absturzberichte werden in `%LOCALAPPDATA%\Ariadne` gespeichert. Die Standardeinstellungen lassen sich mit einem Klick wiederherstellen.
 
 ### Sprache
 

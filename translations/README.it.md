@@ -178,7 +178,7 @@ Per aprire le impostazioni, fare clic sul pulsante a forma di ingranaggio in alt
 | Documenti ed e-book | Disposizione delle pagine e colore della pagina; tipo di carattere, interlinea e margini degli e-book; evidenziazione della sintassi e numeri di riga del codice |
 | Scelte rapide | La maggior parte delle scelte rapide è personalizzabile; in caso di conflitto viene indicata la funzione a cui la combinazione è già assegnata |
 
-Le impostazioni e la cronologia sono salvate in `%LOCALAPPDATA%\Ariadne`. Le impostazioni predefinite possono essere ripristinate con un clic.
+Le impostazioni, la cronologia e i rapporti di arresto anomalo sono salvati in `%LOCALAPPDATA%\Ariadne`. Le impostazioni predefinite possono essere ripristinate con un clic.
 
 ### Lingua
 

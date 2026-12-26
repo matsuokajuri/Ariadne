@@ -178,7 +178,7 @@ Kliknij przycisk koła zębatego w prawym górnym rogu, aby otworzyć ustawienia
 | Dokumenty i książki elektroniczne | Układ stron i kolor strony; czcionka, odstępy między wierszami i marginesy książek elektronicznych; kolorowanie składni i numery wierszy kodu |
 | Skróty klawiaturowe | Większość skrótów klawiaturowych można dostosować; w razie konfliktu wyświetlana jest funkcja, do której skrót jest już przypisany |
 
-Ustawienia i historia są przechowywane w folderze `%LOCALAPPDATA%\Ariadne`. Ustawienia domyślne można przywrócić jednym kliknięciem.
+Ustawienia, historia i raporty o awariach są przechowywane w folderze `%LOCALAPPDATA%\Ariadne`. Ustawienia domyślne można przywrócić jednym kliknięciem.
 
 ### Język
 

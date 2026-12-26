@@ -1544,7 +1544,7 @@ pub const TABS: &[Tab] = &[
                     row(
                         "folder",
                         key!("数据文件夹"),
-                        key!("用于保存设置和历史记录。Ariadne 不会修改所打开的文件"),
+                        key!("用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"),
                         Button(key!("打开文件夹")),
                     ),
                     row(

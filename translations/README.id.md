@@ -178,7 +178,7 @@ Klik tombol roda gigi di kanan atas untuk membuka pengaturan. Sebagian besar per
 | Dokumen dan buku elektronik | Tampilan dan warna halaman; font, spasi baris, dan margin buku elektronik; penyorotan sintaksis dan nomor baris kode |
 | Pintasan | Sebagian besar pintasan dapat disesuaikan; jika terjadi konflik, fungsi yang sudah menggunakan tombol tersebut akan ditampilkan |
 
-Pengaturan dan riwayat disimpan di `%LOCALAPPDATA%\Ariadne`. Pengaturan default dapat dipulihkan dengan satu klik.
+Pengaturan, riwayat, dan catatan kerusakan disimpan di `%LOCALAPPDATA%\Ariadne`. Pengaturan default dapat dipulihkan dengan satu klik.
 
 ### Bahasa
 

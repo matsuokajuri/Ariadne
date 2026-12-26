@@ -2307,6 +2307,26 @@ msgstr "注意"
 msgid "内容不完整"
 msgstr "內容不完整"
 
+#: ariadne/src/app/drops.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "請先開啟影片，再拖入字幕檔"
+
+#: ariadne/src/app/drops.rs
+msgid "已打开 {n} 个文件"
+msgstr "已開啟 {n} 個檔案"
+
+#: ariadne/src/app/drops.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n} 個不支援的檔案"
+
+#: ariadne/src/app/drops.rs
+msgid "已跳过 {what}"
+msgstr "已略過 {what}"
+
+#: ariadne/src/app/drops.rs
+msgid "未找到与“{name}”对应的视频或音乐"
+msgstr "找不到與「{name}」對應的影片或音樂"
+
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
 msgstr "請先開啟檔案"
@@ -2748,6 +2768,18 @@ msgstr "無法註冊檔案關聯"
 msgid "未能完全移除文件关联"
 msgstr "無法完全移除檔案關聯"
 
+#: ariadne/src/app/outlet.rs
+msgid "“{old}”已断开，音频输出已切换到“{new}”"
+msgstr "「{old}」已中斷連線，音訊輸出已切換到「{new}」"
+
+#: ariadne/src/app/outlet.rs
+msgid "音频输出已切换到“{name}”"
+msgstr "音訊輸出已切換到「{name}」"
+
+#: ariadne/src/app/outlet.rs
+msgid "没有可用的音频输出设备"
+msgstr "沒有可用的音訊輸出裝置"
+
 #: ariadne/src/app/play.rs
 msgid "已经是最后一首"
 msgstr "已是最後一首"
@@ -2787,10 +2819,6 @@ msgstr "從頭播放"
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "無法播放：不支援 {codec} 音訊"
-
-#: ariadne/src/app/play.rs
-msgid "没有可用的音频输出设备"
-msgstr "沒有可用的音訊輸出裝置"
 
 #: ariadne/src/app/play.rs
 msgid "音频解码中断"
@@ -2989,10 +3017,6 @@ msgid "适合宽度"
 msgstr "符合頁寬"
 
 #: ariadne/src/app.rs
-msgid "请先打开视频，再拖入字幕文件"
-msgstr "請先開啟影片，再拖入字幕檔"
-
-#: ariadne/src/app.rs
 msgid "此文件夹中没有支持的文件"
 msgstr "此資料夾中沒有支援的檔案"
 
@@ -3019,10 +3043,6 @@ msgstr "{n} 個不存在的檔案"
 #: ariadne/src/app.rs
 msgid "{n} 个网络地址"
 msgstr "{n} 個網路位址"
-
-#: ariadne/src/app.rs
-msgid "已跳过 {what}"
-msgstr "已略過 {what}"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3095,6 +3115,22 @@ msgstr "正在計算…"
 #: ariadne/src/cells.rs
 msgid "“{sheet}”的 {cell}"
 msgstr "「{sheet}」的 {cell}"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 无法启动。\n\n{why}"
+msgstr "Ariadne 無法啟動。\n\n{why}"
+
+#: ariadne/src/crash.rs
+msgid "请更新显卡驱动程序后重试。"
+msgstr "請更新顯示卡驅動程式後再試一次。"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 遇到问题，已停止运行。"
+msgstr "Ariadne 發生問題，已停止執行。"
+
+#: ariadne/src/crash.rs
+msgid "崩溃记录已保存在本机：\n{place}"
+msgstr "當機記錄已儲存在本機：\n{place}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -3461,6 +3497,10 @@ msgstr "空白鍵"
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
 msgstr "解碼時發生錯誤，檔案可能已損毀"
+
+#: ariadne/src/loader.rs
+msgid "无法继续读取此文件，它所在的存储设备可能已断开连接"
+msgstr "無法繼續讀取此檔案，其所在的儲存裝置可能已中斷連線"
 
 #: ariadne/src/loader.rs
 msgid "{n} 张图"
@@ -5136,8 +5176,8 @@ msgid "数据文件夹"
 msgstr "資料存放位置"
 
 #: ariadne/src/settings.rs
-msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
-msgstr "用於儲存設定和歷程記錄。Ariadne 不會修改所開啟的檔案"
+msgid "用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"
+msgstr "用於儲存設定、歷程記錄和當機記錄。Ariadne 不會修改所開啟的檔案"
 
 #: ariadne/src/settings.rs
 msgid "打开文件夹"
@@ -5452,6 +5492,10 @@ msgid "使用“{name}”编辑"
 msgstr "使用「{name}」編輯"
 
 #: ariadne/ui/app.slint
+msgid "更多"
+msgstr "更多"
+
+#: ariadne/ui/app.slint
 msgid "关闭设置"
 msgstr "關閉設定"
 
@@ -5537,6 +5581,26 @@ msgid "使用编辑软件打开…"
 msgstr "使用編輯軟體開啟…"
 
 #: ariadne/ui/app.slint
+msgid "上一首"
+msgstr "上一首"
+
+#: ariadne/ui/app.slint
+msgid "下一首"
+msgstr "下一首"
+
+#: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "播放速度"
+
+#: ariadne/ui/app.slint
+msgid "选择编辑软件…"
+msgstr "選擇編輯軟體…"
+
+#: ariadne/ui/app.slint
+msgid "打开文件…"
+msgstr "開啟檔案…"
+
+#: ariadne/ui/app.slint
 msgid "编辑此文件时使用"
 msgstr "編輯此檔案時使用"
 
@@ -5613,14 +5677,6 @@ msgid "取消静音"
 msgstr "取消靜音"
 
 #: ariadne/ui/pages.slint
-msgid "上一首"
-msgstr "上一首"
-
-#: ariadne/ui/pages.slint
-msgid "下一首"
-msgstr "下一首"
-
-#: ariadne/ui/pages.slint
 msgid "曲目"
 msgstr "曲目"
 
@@ -5649,28 +5705,16 @@ msgid "密码错误，请重试"
 msgstr "密碼錯誤，請重試"
 
 #: ariadne/ui/pages.slint
+msgid "无法打开此文件"
+msgstr "無法開啟此檔案"
+
+#: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"
 msgstr "將檔案拖放到此處"
 
 #: ariadne/ui/pages.slint
 msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
 msgstr "支援圖片、影片、音樂、文件、表格、投影片、電子書、3D 模型和圖面"
-
-#: ariadne/ui/pages.slint
-msgid "打开文件…"
-msgstr "開啟檔案…"
-
-#: ariadne/ui/pages.slint
-msgid "继续"
-msgstr "繼續"
-
-#: ariadne/ui/pages.slint
-msgid "前进和后退"
-msgstr "前進和後退"
-
-#: ariadne/ui/pages.slint
-msgid "切换文件"
-msgstr "切換檔案"
 
 #: ariadne/ui/parts.slint
 msgid "内容不完整：{why}"

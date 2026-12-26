@@ -178,7 +178,7 @@ Click the gear button at the top right to open the settings. Most changes take e
 | Documents and e-books | Page view and page color; font, line spacing and margins of e-books; syntax highlighting and line numbers of code |
 | Shortcuts | Most shortcuts can be customized; in case of a conflict, the function already using the key is shown |
 
-Settings and history are stored in `%LOCALAPPDATA%\Ariadne`. The default settings can be restored with one click.
+Settings, history and crash records are stored in `%LOCALAPPDATA%\Ariadne`. The default settings can be restored with one click.
 
 ### Language
 

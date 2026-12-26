@@ -224,6 +224,8 @@ fn map_file(file: &File) -> io::Result<memmap2::Mmap> {
 /// and the page cache is shared with the OS. Tiny or special files are read into memory.
 pub struct Source {
     path: PathBuf,
+    /// Before `bytes`: the guard goes first.
+    guard: Option<specular_platform::lost_pages::Guard>,
     bytes: Bytes,
     modified: Option<std::time::SystemTime>,
     /// How many files this one is inside (0: a file the user opened); see [`MAX_NESTING`].
@@ -285,6 +287,7 @@ impl Source {
                 bytes: Bytes::Folder,
                 modified: kind.modified().ok(),
                 nesting: ambient_nesting(),
+                guard: None,
                 _reserved: None,
                 _filling: None,
             });
@@ -313,6 +316,7 @@ impl Source {
                 bytes: Bytes::Mapped(m),
                 modified,
                 nesting: ambient_nesting(),
+                guard: None,
                 _reserved: None,
                 _filling: Some(mapped),
             });
@@ -352,11 +356,16 @@ impl Source {
             if matches!(bytes, Bytes::Mapped(_)) { "mapped" } else { "read" },
             t0.elapsed().as_secs_f64() * 1e3
         );
+        let guard = match &bytes {
+            Bytes::Mapped(m) => specular_platform::lost_pages::guard(m),
+            _ => None,
+        };
         Ok(Source {
             path,
             bytes,
             modified,
             nesting: ambient_nesting(),
+            guard,
             _reserved: None,
             _filling: None,
         })
@@ -384,6 +393,7 @@ impl Source {
             bytes: Bytes::Owned(data),
             modified: None,
             nesting: ambient_nesting(),
+            guard: None,
             _reserved: None,
             _filling: None,
         }
@@ -412,6 +422,7 @@ impl Source {
             },
             modified,
             nesting,
+            guard: None,
             _reserved: None,
             _filling: None,
         })
@@ -425,6 +436,7 @@ impl Source {
             bytes: Bytes::Owned(data),
             modified: parent.modified,
             nesting: ambient_nesting().max(parent.nesting.saturating_add(1)),
+            guard: None,
             _reserved: None,
             _filling: None,
         }
@@ -466,6 +478,16 @@ impl Source {
             Bytes::Owned(v) => v,
             Bytes::Slice { parent, range } => &parent.bytes()[range.clone()],
             Bytes::Folder => &[],
+        }
+    }
+
+    /// The file's storage went away while it was mapped (a USB stick pulled out): what
+    /// [`Source::bytes`] gives since then is zeros, not the file (Windows; see
+    /// [`specular_platform::lost_pages`]).
+    pub fn lost(&self) -> bool {
+        match &self.bytes {
+            Bytes::Slice { parent, .. } => parent.lost(),
+            _ => self.guard.as_ref().is_some_and(|g| g.lost()),
         }
     }
 

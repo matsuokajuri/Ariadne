@@ -41,6 +41,7 @@ pub mod instance;
 pub mod integration;
 pub mod ipc;
 pub mod launch;
+pub mod lost_pages;
 #[cfg(target_os = "macos")]
 mod macos;
 pub mod media;

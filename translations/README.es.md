@@ -178,7 +178,7 @@ Haga clic en el botón de engranaje de la esquina superior derecha para abrir la
 | Documentos y libros electrónicos | Vista y color de página; fuente, interlineado y márgenes de los libros electrónicos; resaltado de sintaxis y números de línea del código |
 | Métodos abreviados | La mayoría de los métodos abreviados se pueden personalizar; en caso de conflicto, se indica la función que ya utiliza la combinación de teclas |
 
-La configuración y el historial se guardan en `%LOCALAPPDATA%\Ariadne`. La configuración predeterminada se puede restaurar con un solo clic.
+La configuración, el historial y los registros de errores se guardan en `%LOCALAPPDATA%\Ariadne`. La configuración predeterminada se puede restaurar con un solo clic.
 
 ### Idioma
 

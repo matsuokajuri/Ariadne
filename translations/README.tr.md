@@ -178,7 +178,7 @@ Ayarları açmak için sağ üstteki dişli düğmesine tıklayın. Değişiklik
 | Belgeler ve e-kitaplar | Sayfa görünümü ve sayfa rengi; e-kitaplarda yazı tipi, satır aralığı ve kenar boşlukları; kodda söz dizimi vurgulama ve satır numaraları |
 | Kısayollar | Çoğu kısayol özelleştirilebilir; çakışma olursa kısayolu kullanan işlev gösterilir |
 
-Ayarlar ve geçmiş `%LOCALAPPDATA%\Ariadne` klasöründe saklanır. Varsayılan ayarlar tek tıklamayla geri yüklenebilir.
+Ayarlar, geçmiş ve kilitlenme kayıtları `%LOCALAPPDATA%\Ariadne` klasöründe saklanır. Varsayılan ayarlar tek tıklamayla geri yüklenebilir.
 
 ### Dil
 

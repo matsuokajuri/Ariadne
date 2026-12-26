@@ -279,6 +279,19 @@ pub fn siblings(path: &Path) -> (Vec<PathBuf>, usize) {
     (v, at)
 }
 
+/// 文件夹里能打开的文件，照设置里说的排。
+pub fn inside(dir: &Path) -> Vec<PathBuf> {
+    // 编一个里面的路径，列出来再去掉它。
+    let (mut v, _) = siblings(&dir.join("\u{0}"));
+    v.retain(|p| p.is_file());
+    v
+}
+
+/// 照设置里说的排。
+pub fn arrange(v: &mut [PathBuf]) {
+    sort(v, settings::now().sort);
+}
+
 /// 0 名字，1 新的在前，2 大的在前，3 类型；一样的再按名字。
 fn sort(v: &mut [PathBuf], by: u8) {
     let named = |a: &PathBuf, b: &PathBuf| natural(&name(a), &name(b));

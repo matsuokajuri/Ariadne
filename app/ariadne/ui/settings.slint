@@ -54,8 +54,17 @@ export global Options {
     in property <[Caption]> sample;
     // 换了分类或者搜了别的，从头看起
     in property <int> turn;
+    // 键盘停在哪一项上，和它里面的第几个；空的是没有用键盘
+    in property <string> aim;
+    in property <int> part;
+    // 加一，就把停着的那一项的单子拉开
+    in-out property <int> pull;
+    // 一片格式一行排几个
+    in-out property <int> across: 1;
     callback pick-tab(int);
     callback typed();
+    // 从搜索框下到第一项
+    callback dive();
     callback set(string, int);
     callback step(string, int);
     callback press(string);
@@ -65,6 +74,13 @@ export global Options {
 }
 
 // --- 几种控件 ---
+
+// 键盘停在这里
+component Ring inherits Rectangle {
+    border-width: 2px;
+    border-color: P.accent;
+    border-radius: 10px;
+}
 
 component Switch inherits Rectangle {
     in property <bool> on;
@@ -79,6 +95,7 @@ component Switch inherits Rectangle {
     background: root.on ? (ta.has-hover ? P.accent.brighter(8%) : P.accent) : ta.has-hover ? P.hover : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: switch;
+    accessible-enabled: root.can;
     accessible-checkable: true;
     accessible-checked: root.on;
     accessible-label: root.label;
@@ -157,8 +174,12 @@ component Push inherits Rectangle {
 component Chips inherits Rectangle {
     in property <[string]> names;
     in property <[bool]> ons;
+    // 键盘停在第几个，从 1 数起
+    in property <int> aim: -1;
     callback flipped(int);
     property <int> across: max(1, floor((root.width + 8px) / 120px));
+    init => { Options.across = root.across; }
+    changed across => { Options.across = root.across; }
     property <length> one: (root.width + 8px) / root.across;
     height: ceil(root.names.length / root.across) * 40px - 8px;
     for n[i] in root.names: chip := Rectangle {
@@ -179,6 +200,7 @@ component Chips inherits Rectangle {
         accessible-action-default => { root.flipped(i); }
         if chip.on: Icon { x: 9px; size: 14px; commands: Icons.check; ink: P.accent; }
         Label { x: 29px; width: parent.width - 35px; text: n; font-size: 12px; color: chip.on ? P.ink : P.ink2; overflow: elide; }
+        if i + 1 == root.aim: Ring { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; }
         ta := TouchArea { clicked => { root.flipped(i); } }
     }
 }
@@ -213,6 +235,7 @@ component Inks inherits HorizontalLayout {
 component BandSlider inherits Rectangle {
     in property <Band> band;
     in property <bool> can;
+    in property <bool> aimed;
     callback moved(float);
     property <length> room: root.height - 48px;
     property <length> middle: 22px + root.room / 2;
@@ -222,6 +245,10 @@ component BandSlider inherits Rectangle {
     accessible-role: slider;
     accessible-label: root.band.name;
     accessible-value: root.band.text;
+    accessible-enabled: root.can;
+    accessible-action-increment => { root.moved(min(1, root.band.at + 1 / 24)); }
+    accessible-action-decrement => { root.moved(max(-1, root.band.at - 1 / 24)); }
+    if root.aimed: Ring { x: 0; y: -6px; width: parent.width; height: parent.height + 12px; }
     Label { y: 0; height: 16px; width: 100%; text: root.band.text; font-size: 11px; color: root.band.at == 0 ? P.ink3 : P.ink; horizontal-alignment: center; }
     Label { y: parent.height - 16px; height: 16px; width: 100%; text: root.band.name; font-size: 11px; color: P.ink3; horizontal-alignment: center; }
     Rectangle { y: 22px; width: 4px; height: root.room; border-radius: 2px; background: P.track; }
@@ -279,6 +306,16 @@ component OptRow inherits VerticalLayout {
     in property <bool> has-picture;
     in property <string> dropped;
     callback drop(length, length, length);
+    // 键盘停到这里来了：露出从哪里起、多高的一截
+    callback aimed-at(length, length);
+    property <int> part: Options.aim == root.item.id ? Options.part : -1;
+    changed part => {
+        if (self.part > 0 && root.item.kind == OptKind.chips) {
+            root.aimed-at(self.absolute-position.y + 12px + floor((self.part - 1) / Options.across) * 40px, 32px);
+        } else if (self.part >= 0) {
+            root.aimed-at(self.absolute-position.y, root.item.kind == OptKind.chips ? 44px : self.height);
+        }
+    }
     property <bool> wide: root.item.kind == OptKind.bands || root.item.kind == OptKind.sample || root.item.kind == OptKind.chips;
     opacity: root.item.can ? 1 : 0.45;
     if !root.wide: Rectangle {
@@ -295,6 +332,7 @@ component OptRow inherits VerticalLayout {
             accessible-action-default => { Options.press(root.item.id); }
             into := TouchArea { clicked => { Options.press(root.item.id); } }
         }
+        if root.part >= 0: Ring { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; }
         HorizontalLayout {
             padding-left: 16px;
             padding-right: 16px;
@@ -318,6 +356,8 @@ component OptRow inherits VerticalLayout {
                     text: root.item.text;
                     arrow: true;
                     on: root.dropped == root.item.id;
+                    property <int> pull: Options.pull;
+                    changed pull => { if (root.part >= 0) { self.clicked(); } }
                     clicked => { root.drop(self.absolute-position.x + self.width, self.absolute-position.y, self.height); }
                 }
                 if root.item.kind == OptKind.step: Stepper {
@@ -375,13 +415,13 @@ component OptRow inherits VerticalLayout {
     }
     if root.item.kind == OptKind.chips: VerticalLayout {
         padding: 12px;
-        Chips { names: root.item.names; ons: root.item.ons; flipped(i) => { Options.set(root.item.id, i); } }
+        Chips { names: root.item.names; ons: root.item.ons; aim: root.part; flipped(i) => { Options.set(root.item.id, i); } }
     }
     if root.item.kind == OptKind.bands: HorizontalLayout {
         padding: 16px;
         padding-top: 12px;
         height: 208px;
-        for b[i] in Options.bands: BandSlider { band: b; can: root.item.can; moved(v) => { Options.tune(i, v); } }
+        for b[i] in Options.bands: BandSlider { band: b; can: root.item.can; aimed: root.part == i; moved(v) => { Options.tune(i, v); } }
     }
     if root.item.kind == OptKind.sample: VerticalLayout {
         padding: 12px;
@@ -418,6 +458,7 @@ component TabRow inherits Rectangle {
         Label { text: root.text; horizontal-stretch: 1; overflow: elide; }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
+    if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: 8px; }
 }
 
 export struct Picked { id: string, at: int }
@@ -448,6 +489,11 @@ export component SettingsPage inherits Rectangle {
     public function take() { box.focus(); }
     public function scroll(by: length) {
         page.content-y = max(min(0px, page.height - page.content-height), min(0px, page.content-y - by));
+    }
+    // 键盘停着的一截要看得见，上面多露一点，看得到是哪一组
+    function reveal(top: length, tall: length) {
+        if (top - page.absolute-position.y < 52px) { root.scroll(top - page.absolute-position.y - 52px); }
+        else if (top + tall - page.absolute-position.y > page.height - 24px) { root.scroll(top + tall - page.absolute-position.y - page.height + 24px); }
     }
     public function enter(in: bool) {
         root.dropped = "";
@@ -508,7 +554,11 @@ export component SettingsPage inherits Rectangle {
                         root.leave-text();
                         return accept;
                     }
-                    if (e.text == Key.Return) { root.leave-text(); return accept; }
+                    if (e.text == Key.Return || e.text == Key.DownArrow || (e.text == Key.Tab && !e.modifiers.shift)) {
+                        root.leave-text();
+                        Options.dive();
+                        return accept;
+                    }
                     reject
                 }
             }
@@ -564,6 +614,7 @@ export component SettingsPage inherits Rectangle {
                         accessible-action-default => { Options.press(g.rows[0].id); }
                         whole-text := Label { text: g.rows[0].on ? T.t("全部停用") : T.t("全部启用"); font-size: 12px; color: P.accent; }
                         whole := TouchArea { clicked => { Options.press(g.rows[0].id); } }
+                        if Options.aim == g.rows[0].id && Options.part == 0: Ring { x: -2px; y: -4px; width: parent.width + 4px; height: parent.height + 8px; border-radius: 8px; }
                     }
                 }
                 Rectangle {
@@ -579,6 +630,7 @@ export component SettingsPage inherits Rectangle {
                                 picture: root.picture;
                                 has-picture: root.has-picture;
                                 dropped: root.dropped;
+                                aimed-at(top, tall) => { root.reveal(top, tall); }
                                 drop(right, top, h) => {
                                     root.leave-text();
                                     root.drop-names = r.names;

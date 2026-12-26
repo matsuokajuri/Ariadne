@@ -65,6 +65,10 @@ windows = { version = "0.62", features = [
     # 找编辑软件、把文件交给它（src/editors.rs）。
     "Win32_System_Com",
     "Win32_System_DataExchange",
+    # 出错时留个记录（src/crash.rs）。
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
     "Win32_System_Power",
     # 登记“打开方式”（src/opens.rs）。
     "Win32_System_Registry",

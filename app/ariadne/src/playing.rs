@@ -8,12 +8,12 @@ use ariadne_read::fields::Fields;
 use specular_anim::{DelayPolicy, LoopMode, Player, PlayerConfig, StripConfig, TickResult, Waker};
 use specular_core::Source;
 use specular_decode::{AnimationInfo, Frames, Session};
-use specular_video::audio::{AudioPlayer, Silence};
+use specular_video::audio::{AudioPlayer, OutputDevice, Silence};
 use specular_video::play::track_interlaced;
 use specular_video::session::VideoSession;
 
 use crate::loader::as_sound;
-use crate::sound::Speaker;
+use crate::sound::{Pulse, Speaker};
 use crate::{settings, voices};
 
 pub struct Playing {
@@ -29,7 +29,13 @@ pub struct Playing {
     source: Arc<Source>,
     wake: Waker,
     sound: Option<AudioPlayer>,
-    opening: Option<mpsc::Receiver<Result<AudioPlayer, Silence>>>,
+    opening: Option<mpsc::Receiver<Heard>>,
+    /// 正放着的设备有没有在来要声音。
+    pulse: Option<Arc<Pulse>>,
+    /// 本来有声音，只是没有设备可放。
+    homeless: bool,
+    /// 刚在哪个设备上开始放。
+    settled: Option<OutputDevice>,
     lap: u64,
     clock_set: bool,
     /// 声音比画面晚多少毫秒放出来，负的是早：片子本来没对齐，或者耳机慢半拍。
@@ -44,16 +50,28 @@ pub struct Playing {
     /// 每次丢帧：片子放到第几秒、丢了几帧、离上次更新隔了多少毫秒（检查用）。
     #[cfg(feature = "script")]
     pub losses: Vec<(f32, u64, f32)>,
-    #[cfg(feature = "script")]
+    /// 上次更新是什么时候。
     ticked: Instant,
 }
 
+/// 声音在后台打开以后交回来的。
+type Heard = Result<(AudioPlayer, Arc<Pulse>), Silence>;
+
+/// 声音此刻在哪儿放。
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outlet {
+    /// 没有声音，或者还在打开。
+    None,
+    /// 没有设备可放。
+    Homeless,
+    On {
+        device: OutputDevice,
+        lost: bool,
+    },
+}
+
 /// 在后台打开声音：第 `track` 条；没有指定的，先找设置里想听的那种话，再是文件默认的。
-fn open_sound(
-    source: Arc<Source>,
-    track: Option<u64>,
-    wake: Waker,
-) -> mpsc::Receiver<Result<AudioPlayer, Silence>> {
+fn open_sound(source: Arc<Source>, track: Option<u64>, wake: Waker) -> mpsc::Receiver<Heard> {
     let (tx, rx) = mpsc::channel();
     specular_thread::spawn("ariadne-sound", move || {
         let set = settings::now();
@@ -63,16 +81,16 @@ fn open_sound(
             voices::prefer(&x.audio, want)
         });
         let out = Box::new(Speaker::default());
-        let _ = tx.send(specular_video::session::open_sound_track_with(
-            source,
-            out,
-            track,
-            &set.sound(),
-        ));
+        let pulse = out.pulse();
+        let got = specular_video::session::open_sound_track_with(source, out, track, &set.sound());
+        let _ = tx.send(got.map(|s| (s, pulse)));
         wake();
     });
     rx
 }
+
+/// 放着的时候每秒更新十次以上；隔了这么久，不是界面卡住了，就是电脑睡着了。
+const GAP: Duration = Duration::from_secs(2);
 
 /// 解码太慢时最多等这么久就起步。
 const WARM_LIMIT: Duration = Duration::from_millis(500);
@@ -211,6 +229,9 @@ impl Playing {
             wake,
             sound: None,
             opening,
+            pulse: None,
+            homeless: false,
+            settled: None,
             lap: 0,
             clock_set: false,
             late: 0,
@@ -220,13 +241,13 @@ impl Playing {
             dropped: 0,
             #[cfg(feature = "script")]
             losses: Vec::new(),
-            #[cfg(feature = "script")]
-            ticked: Instant::now(),
+            ticked: now,
         }))
     }
 
     pub fn tick(&mut self, now: Instant, volume: f32, muted: bool) -> TickResult {
         self.take_sound(volume, muted);
+        self.wake_up(now);
         let mut r = self.player.tick(now);
         if let Some(t) = self.start_at {
             // 还没跳过去：开头的画面和声音都不放出来。
@@ -255,15 +276,28 @@ impl Playing {
             r.next_deadline = Some(r.next_deadline.map_or(soon, |t| t.min(soon)));
         }
         #[cfg(feature = "script")]
-        {
+        if r.dropped > 0 {
             let gap = now.saturating_duration_since(self.ticked).as_secs_f32() * 1e3;
-            self.ticked = now;
-            if r.dropped > 0 {
-                let t = self.time(now).as_secs_f32();
-                self.losses.push((t, r.dropped, gap));
-            }
+            let t = self.time(now).as_secs_f32();
+            self.losses.push((t, r.dropped, gap));
         }
+        self.ticked = now;
         r
+    }
+
+    /// 电脑睡着的那段时间不算放过：醒来从睡着的地方接着放。
+    /// 只是界面卡住的话，声音一直在放，不往回跳。
+    fn wake_up(&mut self, now: Instant) {
+        let broke = self.pulse.as_ref().is_none_or(|p| p.broke(now));
+        if broke
+            && self.movie
+            && self.is_playing()
+            && self.start_at.is_none()
+            && self.warming.is_none()
+            && now.saturating_duration_since(self.ticked) > GAP
+        {
+            self.seek(self.last);
+        }
     }
 
     /// 放过了那一段的尾，回到头上。自己跳到别处去的不拉回来。
@@ -366,6 +400,8 @@ impl Playing {
             specular_thread::spawn("ariadne-drop", move || drop(old));
         }
         self.silence = None;
+        self.pulse = None;
+        self.homeless = false;
         self.opening = Some(open_sound(
             Arc::clone(&self.source),
             track,
@@ -376,16 +412,21 @@ impl Playing {
     fn take_sound(&mut self, volume: f32, muted: bool) {
         let Some(rx) = &self.opening else { return };
         match rx.try_recv() {
-            Ok(Ok(s)) => {
+            Ok(Ok((s, pulse))) => {
                 s.set_volume(volume);
                 s.set_muted(muted);
                 // 打开的时候设置可能又变了。
                 s.set_sound(&settings::now().sound());
                 // 倍速时音调不变，它的时钟也按倍速走。
                 s.set_speed(self.player.speed());
+                self.settled = Some(s.output().device);
+                self.pulse = Some(pulse);
                 self.sound = Some(s);
             }
-            Ok(Err(why)) => self.silence = Some(why),
+            Ok(Err(why)) => {
+                self.homeless = matches!(why, Silence::NoDevice(_));
+                self.silence = Some(why);
+            }
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => {}
         }
@@ -444,6 +485,8 @@ impl Playing {
         if self.warming.take().is_some() {
             return;
         }
+        // 停着的时候不更新，不能算睡着了。
+        self.ticked = now;
         if self.finished() {
             self.jumped();
             self.player.play(now);
@@ -452,12 +495,27 @@ impl Playing {
         }
     }
 
-    /// 换了声卡：在新的上面接着放，还是第 `track` 条。
+    /// 换了声卡：在新的上面接着放，还是第 `track` 条。本来就没有声音的不用管。
     pub fn reopen(&mut self, track: Option<u64>) {
-        if self.sound.is_none() && self.opening.is_none() {
-            return;
+        if self.sound.is_some() || self.opening.is_some() || self.homeless {
+            self.change_sound(track);
         }
-        self.change_sound(track);
+    }
+
+    pub fn outlet(&self) -> Outlet {
+        match &self.sound {
+            Some(s) => Outlet::On {
+                device: s.output().device,
+                lost: s.lost(),
+            },
+            None if self.homeless => Outlet::Homeless,
+            None => Outlet::None,
+        }
+    }
+
+    /// 刚换到哪个设备上放，只说一次。
+    pub fn take_settled(&mut self) -> Option<OutputDevice> {
+        self.settled.take()
     }
 
     /// 均衡器、响度这些改了，正放着的马上变。
@@ -558,12 +616,8 @@ impl Playing {
     }
 
     pub fn take_silence(&mut self) -> Option<Silence> {
-        if let Some(s) = &self.sound
-            && s.take_lost()
-        {
-            return Some(Silence::NoDevice("lost".into()));
-        }
-        self.silence.take()
+        let failed = self.sound.as_ref().and_then(AudioPlayer::take_failed);
+        failed.map(Silence::Failed).or_else(|| self.silence.take())
     }
 
     pub fn error(&self) -> Option<String> {

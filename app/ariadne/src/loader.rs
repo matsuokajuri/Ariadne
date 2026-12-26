@@ -185,7 +185,11 @@ type Way = fn(&Path) -> std::io::Result<Source>;
 
 fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
     let source = Arc::new(way(path).map_err(|e| explain(&e.into()))?);
-    let mut l = read(path, &source, cancel)?;
+    let l = read(path, &source, cancel);
+    if source.lost() {
+        return Err(gone().into());
+    }
+    let mut l = l?;
     l.note = note(path, &l);
     // 有的格式是换成别的再打开的，所以看原来的文件。
     let short = ariadne_read::cut_short(source.bytes()) || as_sound(&*l.session).is_some_and(short);
@@ -195,6 +199,11 @@ fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
         l.lacks.push(ariadne_read::torn().to_owned());
     }
     Ok(l)
+}
+
+/// 文件所在的设备读到一半断开了。
+pub fn gone() -> &'static str {
+    t!("无法继续读取此文件，它所在的存储设备可能已断开连接")
 }
 
 fn note(path: &Path, l: &Loaded) -> String {

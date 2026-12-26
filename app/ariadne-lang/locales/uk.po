@@ -2307,6 +2307,26 @@ msgstr "Увага"
 msgid "内容不完整"
 msgstr "Неповний вміст"
 
+#: ariadne/src/app/drops.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "Спочатку відкрийте відео, а потім перетягніть файл субтитрів"
+
+#: ariadne/src/app/drops.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|Відкрито # файл|Відкрито # файли|Відкрито # файлів}"
+
+#: ariadne/src/app/drops.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|# непідтримуваний файл|# непідтримувані файли|# непідтримуваних файлів}"
+
+#: ariadne/src/app/drops.rs
+msgid "已跳过 {what}"
+msgstr "Пропущено: {what}"
+
+#: ariadne/src/app/drops.rs
+msgid "未找到与“{name}”对应的视频或音乐"
+msgstr "Не знайдено відео або музики, що відповідають «{name}»"
+
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
 msgstr "Спочатку відкрийте файл"
@@ -2748,6 +2768,18 @@ msgstr "Не вдалося зареєструвати зіставлення ф
 msgid "未能完全移除文件关联"
 msgstr "Не вдалося повністю видалити зіставлення файлів"
 
+#: ariadne/src/app/outlet.rs
+msgid "“{old}”已断开，音频输出已切换到“{new}”"
+msgstr "Пристрій «{old}» від’єднано. Звук тепер виводиться на «{new}»"
+
+#: ariadne/src/app/outlet.rs
+msgid "音频输出已切换到“{name}”"
+msgstr "Звук тепер виводиться на «{name}»"
+
+#: ariadne/src/app/outlet.rs
+msgid "没有可用的音频输出设备"
+msgstr "Немає доступних пристроїв виведення звуку"
+
 #: ariadne/src/app/play.rs
 msgid "已经是最后一首"
 msgstr "Це остання композиція"
@@ -2787,10 +2819,6 @@ msgstr "Відтворити з початку"
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "Не вдається відтворити: аудіо {codec} не підтримується"
-
-#: ariadne/src/app/play.rs
-msgid "没有可用的音频输出设备"
-msgstr "Немає доступних пристроїв виведення звуку"
 
 #: ariadne/src/app/play.rs
 msgid "音频解码中断"
@@ -2989,10 +3017,6 @@ msgid "适合宽度"
 msgstr "За шириною"
 
 #: ariadne/src/app.rs
-msgid "请先打开视频，再拖入字幕文件"
-msgstr "Спочатку відкрийте відео, а потім перетягніть файл субтитрів"
-
-#: ariadne/src/app.rs
 msgid "此文件夹中没有支持的文件"
 msgstr "У цій папці немає підтримуваних файлів"
 
@@ -3019,10 +3043,6 @@ msgstr "{n|# відсутній файл|# відсутні файли|# від�
 #: ariadne/src/app.rs
 msgid "{n} 个网络地址"
 msgstr "{n|# мережева адреса|# мережеві адреси|# мережевих адрес}"
-
-#: ariadne/src/app.rs
-msgid "已跳过 {what}"
-msgstr "Пропущено: {what}"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3095,6 +3115,22 @@ msgstr "Обчислення…"
 #: ariadne/src/cells.rs
 msgid "“{sheet}”的 {cell}"
 msgstr "{cell} на аркуші «{sheet}»"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 无法启动。\n\n{why}"
+msgstr "Не вдалося запустити Ariadne.\n\n{why}"
+
+#: ariadne/src/crash.rs
+msgid "请更新显卡驱动程序后重试。"
+msgstr "Оновіть драйвер відеокарти й повторіть спробу."
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 遇到问题，已停止运行。"
+msgstr "В Ariadne виникла проблема, роботу програми припинено."
+
+#: ariadne/src/crash.rs
+msgid "崩溃记录已保存在本机：\n{place}"
+msgstr "Звіт про збій збережено на цьому комп’ютері:\n{place}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -3461,6 +3497,10 @@ msgstr "Пробіл"
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
 msgstr "Помилка під час декодування. Можливо, файл пошкоджено"
+
+#: ariadne/src/loader.rs
+msgid "无法继续读取此文件，它所在的存储设备可能已断开连接"
+msgstr "Не вдається продовжити читання цього файлу. Можливо, пристрій зберігання було від’єднано"
 
 #: ariadne/src/loader.rs
 msgid "{n} 张图"
@@ -5136,8 +5176,8 @@ msgid "数据文件夹"
 msgstr "Папка даних"
 
 #: ariadne/src/settings.rs
-msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
-msgstr "У ній зберігаються налаштування та історія. Ariadne не змінює файли, які відкриває"
+msgid "用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"
+msgstr "У ній зберігаються налаштування, історія та звіти про збої. Ariadne не змінює файли, які відкриває"
 
 #: ariadne/src/settings.rs
 msgid "打开文件夹"
@@ -5452,6 +5492,10 @@ msgid "使用“{name}”编辑"
 msgstr "Редагувати в програмі «{name}»"
 
 #: ariadne/ui/app.slint
+msgid "更多"
+msgstr "Більше"
+
+#: ariadne/ui/app.slint
 msgid "关闭设置"
 msgstr "Закрити налаштування"
 
@@ -5537,6 +5581,26 @@ msgid "使用编辑软件打开…"
 msgstr "Відкрити в редакторі…"
 
 #: ariadne/ui/app.slint
+msgid "上一首"
+msgstr "Попередня композиція"
+
+#: ariadne/ui/app.slint
+msgid "下一首"
+msgstr "Наступна композиція"
+
+#: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Швидкість відтворення"
+
+#: ariadne/ui/app.slint
+msgid "选择编辑软件…"
+msgstr "Вибір редактора…"
+
+#: ariadne/ui/app.slint
+msgid "打开文件…"
+msgstr "Відкрити файл…"
+
+#: ariadne/ui/app.slint
 msgid "编辑此文件时使用"
 msgstr "Програма для редагування цього файлу"
 
@@ -5613,14 +5677,6 @@ msgid "取消静音"
 msgstr "Увімкнути звук"
 
 #: ariadne/ui/pages.slint
-msgid "上一首"
-msgstr "Попередня композиція"
-
-#: ariadne/ui/pages.slint
-msgid "下一首"
-msgstr "Наступна композиція"
-
-#: ariadne/ui/pages.slint
 msgid "曲目"
 msgstr "Композиції"
 
@@ -5649,28 +5705,16 @@ msgid "密码错误，请重试"
 msgstr "Неправильний пароль. Повторіть спробу"
 
 #: ariadne/ui/pages.slint
+msgid "无法打开此文件"
+msgstr "Не вдається відкрити цей файл"
+
+#: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"
 msgstr "Перетягніть файли сюди"
 
 #: ariadne/ui/pages.slint
 msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
 msgstr "Підтримуються зображення, відео, музика, документи, таблиці, слайди, електронні книги, тривимірні моделі та креслення"
-
-#: ariadne/ui/pages.slint
-msgid "打开文件…"
-msgstr "Відкрити файл…"
-
-#: ariadne/ui/pages.slint
-msgid "继续"
-msgstr "Продовжити"
-
-#: ariadne/ui/pages.slint
-msgid "前进和后退"
-msgstr "Вперед і назад"
-
-#: ariadne/ui/pages.slint
-msgid "切换文件"
-msgstr "Перемикання файлів"
 
 #: ariadne/ui/parts.slint
 msgid "内容不完整：{why}"

@@ -178,7 +178,7 @@ Bấm vào nút hình bánh răng ở góc trên bên phải để mở phần c
 | Tài liệu và sách điện tử | Chế độ xem trang và màu trang; phông chữ, giãn cách dòng và lề của sách điện tử; tô sáng cú pháp và số dòng của mã nguồn |
 | Phím tắt | Có thể tùy chỉnh hầu hết các phím tắt; khi xảy ra xung đột, chức năng đang dùng phím đó được hiển thị |
 
-Cài đặt và lịch sử được lưu trong `%LOCALAPPDATA%\Ariadne`. Có thể khôi phục cài đặt mặc định bằng một lần bấm.
+Cài đặt, lịch sử và bản ghi sự cố được lưu trong `%LOCALAPPDATA%\Ariadne`. Có thể khôi phục cài đặt mặc định bằng một lần bấm.
 
 ### Ngôn ngữ
 

@@ -178,7 +178,7 @@ Cliquez sur le bouton en forme d’engrenage en haut à droite pour ouvrir les p
 | Documents et livres numériques | Affichage et couleur des pages ; police, interligne et marges des livres numériques ; coloration syntaxique et numéros de ligne du code |
 | Raccourcis | La plupart des raccourcis sont personnalisables ; en cas de conflit, la fonction qui utilise déjà le raccourci est indiquée |
 
-Les paramètres et l’historique sont stockés dans `%LOCALAPPDATA%\Ariadne`. Les paramètres par défaut peuvent être rétablis en un clic.
+Les paramètres, l’historique et les rapports d’incident sont stockés dans `%LOCALAPPDATA%\Ariadne`. Les paramètres par défaut peuvent être rétablis en un clic.
 
 ### Langue
 

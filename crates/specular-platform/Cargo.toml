@@ -65,7 +65,7 @@ dispatch2 = { version = "0.3", default-features = false, features = ["std", "obj
 # Share and wallpaper (share/windows.rs): the Share flyout's WinRT types and
 # IDataTransferManagerInterop, IDesktopWallpaper and SystemParametersInfoW. The terminal's
 # console for the command-line modes of the GUI-subsystem viewer (console.rs).
-windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_UI_ColorSystem", "Win32_System_Threading", "Win32_System_Power", "Win32_System_Memory", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Console", "ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "System_Display", "Media", "Media_Playback"] }
+windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_UI_ColorSystem", "Win32_System_Threading", "Win32_System_Power", "Win32_System_Memory", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "System_Display", "Media", "Media_Playback"] }
 # The Share flyout's list of files (IIterable from a Vec); the version windows 0.62 uses.
 windows-collections = "0.3"
 # Free space before an import (volumes/), and the CPU's brand and physical cores for the
@@ -75,6 +75,10 @@ sysinfo = { version = "0.39", default-features = false, features = ["disk", "sys
 # The Pictures known folder (user_pictures_dir), without new unsafe: the directories
 # specular-settings uses.
 directories = "6"
+
+[target.'cfg(windows)'.dev-dependencies]
+# A real mapping to lose (lost_pages.rs); the version specular-core maps files with.
+memmap2 = "0.9"
 
 [lints]
 workspace = true

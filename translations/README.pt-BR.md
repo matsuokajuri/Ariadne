@@ -178,7 +178,7 @@ Clique no botão de engrenagem no canto superior direito para abrir as configura
 | Documentos e e-books | Modo de paginação e cor da página; fonte, espaçamento entre linhas e margens de e-books; realce de sintaxe e números de linha em códigos |
 | Atalhos | A maioria dos atalhos pode ser personalizada; em caso de conflito, é indicada a função que já usa o atalho |
 
-As configurações e o histórico são armazenados em `%LOCALAPPDATA%\Ariadne`. As configurações padrão podem ser restauradas com um clique.
+As configurações, o histórico e os registros de falhas são armazenados em `%LOCALAPPDATA%\Ariadne`. As configurações padrão podem ser restauradas com um clique.
 
 ### Idioma
 

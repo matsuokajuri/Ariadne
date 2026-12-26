@@ -269,7 +269,7 @@ impl App {
             }
         }
         if !video {
-            return;
+            return self.add_brought();
         }
         self.voices = Voices::new(left.voice);
         self.voice_late = left.voice_late;
@@ -278,6 +278,7 @@ impl App {
         }
         let size = self.memory.subtitle_size();
         self.subs = Some(Subs::new(&path, left.subtitle, left.subtitle_late, size));
+        self.add_brought();
         self.read_sub();
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
@@ -320,8 +321,8 @@ impl App {
     /// 在后台写到磁盘，不耽误画面。
     pub(super) fn save_later(&mut self) {
         self.saved_at = Instant::now();
-        let m = self.memory.clone();
-        specular_thread::spawn("ariadne-save", move || m.save());
+        let book = self.memory.book();
+        specular_thread::spawn("ariadne-save", move || book.save());
     }
 
     /// 窗口关了：记住放到哪儿再退出。
@@ -437,6 +438,7 @@ impl App {
             self.show_frame(&f);
         }
         self.follow_subs(now, r.next_deadline);
+        self.follow_device(now);
         if self.saved_at.elapsed() > SAVE_EVERY
             && self.playing.as_ref().is_some_and(Playing::is_playing)
         {
@@ -454,7 +456,7 @@ impl App {
                     }
                 }
                 S::Unsupported(c) => self.voice_failed(&c),
-                S::NoDevice(_) => self.toast(t!("没有可用的音频输出设备")),
+                S::NoDevice(_) => self.no_device(),
                 S::Failed(_) => self.toast(t!("音频解码中断")),
             }
         }

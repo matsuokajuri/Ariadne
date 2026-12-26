@@ -2307,6 +2307,26 @@ msgstr "Observação"
 msgid "内容不完整"
 msgstr "Conteúdo incompleto"
 
+#: ariadne/src/app/drops.rs
+msgid "请先打开视频，再拖入字幕文件"
+msgstr "Abra um vídeo primeiro e depois solte o arquivo de legenda"
+
+#: ariadne/src/app/drops.rs
+msgid "已打开 {n} 个文件"
+msgstr "{n|# arquivo aberto|# arquivos abertos}"
+
+#: ariadne/src/app/drops.rs
+msgid "{n} 个不支持的文件"
+msgstr "{n|# arquivo não compatível|# arquivos não compatíveis}"
+
+#: ariadne/src/app/drops.rs
+msgid "已跳过 {what}"
+msgstr "Itens ignorados: {what}"
+
+#: ariadne/src/app/drops.rs
+msgid "未找到与“{name}”对应的视频或音乐"
+msgstr "Nenhum vídeo ou música correspondente a “{name}” foi encontrado"
+
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
 msgstr "Abra um arquivo primeiro"
@@ -2748,6 +2768,18 @@ msgstr "Não foi possível registrar as associações de arquivo"
 msgid "未能完全移除文件关联"
 msgstr "Não foi possível remover completamente as associações de arquivo"
 
+#: ariadne/src/app/outlet.rs
+msgid "“{old}”已断开，音频输出已切换到“{new}”"
+msgstr "“{old}” foi desconectado. A saída de áudio mudou para “{new}”"
+
+#: ariadne/src/app/outlet.rs
+msgid "音频输出已切换到“{name}”"
+msgstr "A saída de áudio mudou para “{name}”"
+
+#: ariadne/src/app/outlet.rs
+msgid "没有可用的音频输出设备"
+msgstr "Nenhum dispositivo de saída de áudio está disponível"
+
 #: ariadne/src/app/play.rs
 msgid "已经是最后一首"
 msgstr "Esta é a última faixa"
@@ -2787,10 +2819,6 @@ msgstr "Reproduzir do início"
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "Não é possível reproduzir: não há suporte para áudio {codec}"
-
-#: ariadne/src/app/play.rs
-msgid "没有可用的音频输出设备"
-msgstr "Nenhum dispositivo de saída de áudio está disponível"
 
 #: ariadne/src/app/play.rs
 msgid "音频解码中断"
@@ -2989,10 +3017,6 @@ msgid "适合宽度"
 msgstr "Ajustar à largura"
 
 #: ariadne/src/app.rs
-msgid "请先打开视频，再拖入字幕文件"
-msgstr "Abra um vídeo primeiro e depois solte o arquivo de legenda"
-
-#: ariadne/src/app.rs
 msgid "此文件夹中没有支持的文件"
 msgstr "Esta pasta não contém arquivos compatíveis"
 
@@ -3019,10 +3043,6 @@ msgstr "{n|# arquivo ausente|# arquivos ausentes}"
 #: ariadne/src/app.rs
 msgid "{n} 个网络地址"
 msgstr "{n|# endereço de rede|# endereços de rede}"
-
-#: ariadne/src/app.rs
-msgid "已跳过 {what}"
-msgstr "Itens ignorados: {what}"
 
 #: ariadne/src/app.rs
 msgid "播放列表中只有一个文件"
@@ -3095,6 +3115,22 @@ msgstr "Calculando…"
 #: ariadne/src/cells.rs
 msgid "“{sheet}”的 {cell}"
 msgstr "{cell} em “{sheet}”"
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 无法启动。\n\n{why}"
+msgstr "Não foi possível iniciar o Ariadne.\n\n{why}"
+
+#: ariadne/src/crash.rs
+msgid "请更新显卡驱动程序后重试。"
+msgstr "Atualize o driver da placa de vídeo e tente novamente."
+
+#: ariadne/src/crash.rs
+msgid "Ariadne 遇到问题，已停止运行。"
+msgstr "O Ariadne encontrou um problema e foi encerrado."
+
+#: ariadne/src/crash.rs
+msgid "崩溃记录已保存在本机：\n{place}"
+msgstr "Um registro da falha foi salvo neste computador:\n{place}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -3461,6 +3497,10 @@ msgstr "Espaço"
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
 msgstr "Ocorreu um erro durante a decodificação. O arquivo pode estar danificado"
+
+#: ariadne/src/loader.rs
+msgid "无法继续读取此文件，它所在的存储设备可能已断开连接"
+msgstr "Não é mais possível ler este arquivo. O dispositivo de armazenamento pode ter sido desconectado"
 
 #: ariadne/src/loader.rs
 msgid "{n} 张图"
@@ -5136,8 +5176,8 @@ msgid "数据文件夹"
 msgstr "Pasta de dados"
 
 #: ariadne/src/settings.rs
-msgid "用于保存设置和历史记录。Ariadne 不会修改所打开的文件"
-msgstr "Armazena as configurações e o histórico. O Ariadne não modifica os arquivos abertos"
+msgid "用于保存设置、历史记录和崩溃记录。Ariadne 不会修改所打开的文件"
+msgstr "Armazena as configurações, o histórico e os registros de falhas. O Ariadne não modifica os arquivos abertos"
 
 #: ariadne/src/settings.rs
 msgid "打开文件夹"
@@ -5452,6 +5492,10 @@ msgid "使用“{name}”编辑"
 msgstr "Editar em “{name}”"
 
 #: ariadne/ui/app.slint
+msgid "更多"
+msgstr "Mais"
+
+#: ariadne/ui/app.slint
 msgid "关闭设置"
 msgstr "Fechar configurações"
 
@@ -5537,6 +5581,26 @@ msgid "使用编辑软件打开…"
 msgstr "Abrir no editor…"
 
 #: ariadne/ui/app.slint
+msgid "上一首"
+msgstr "Faixa anterior"
+
+#: ariadne/ui/app.slint
+msgid "下一首"
+msgstr "Próxima faixa"
+
+#: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Velocidade de reprodução"
+
+#: ariadne/ui/app.slint
+msgid "选择编辑软件…"
+msgstr "Escolher um editor…"
+
+#: ariadne/ui/app.slint
+msgid "打开文件…"
+msgstr "Abrir arquivo…"
+
+#: ariadne/ui/app.slint
 msgid "编辑此文件时使用"
 msgstr "Editar este arquivo com"
 
@@ -5613,14 +5677,6 @@ msgid "取消静音"
 msgstr "Ativar som"
 
 #: ariadne/ui/pages.slint
-msgid "上一首"
-msgstr "Faixa anterior"
-
-#: ariadne/ui/pages.slint
-msgid "下一首"
-msgstr "Próxima faixa"
-
-#: ariadne/ui/pages.slint
 msgid "曲目"
 msgstr "Faixas"
 
@@ -5649,28 +5705,16 @@ msgid "密码错误，请重试"
 msgstr "Senha incorreta. Tente novamente"
 
 #: ariadne/ui/pages.slint
+msgid "无法打开此文件"
+msgstr "Não é possível abrir este arquivo"
+
+#: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"
 msgstr "Solte os arquivos aqui"
 
 #: ariadne/ui/pages.slint
 msgid "支持图片、视频、音乐、文档、表格、幻灯片、电子书、三维模型和图纸"
 msgstr "Há suporte para imagens, vídeos, músicas, documentos, tabelas, slides, e-books, modelos 3D e desenhos"
-
-#: ariadne/ui/pages.slint
-msgid "打开文件…"
-msgstr "Abrir arquivo…"
-
-#: ariadne/ui/pages.slint
-msgid "继续"
-msgstr "Continuar"
-
-#: ariadne/ui/pages.slint
-msgid "前进和后退"
-msgstr "Avançar e voltar"
-
-#: ariadne/ui/pages.slint
-msgid "切换文件"
-msgstr "Alternar arquivos"
 
 #: ariadne/ui/parts.slint
 msgid "内容不完整：{why}"
