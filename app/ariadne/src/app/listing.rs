@@ -63,7 +63,7 @@ fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     let mut all = files::arrange(fit);
     for p in groups {
         let inside = match p.is_dir() {
-            true => list(&p, None).media().cloned().collect(),
+            true => list(&p, None).shown().cloned().collect(),
             false => playlist(&p).map_or_else(Vec::new, |l| l.found),
         };
         skipped += usize::from(inside.is_empty());
@@ -209,7 +209,7 @@ impl App {
                 self.open_among(v, at);
             }
             // 打开文件夹：从第一个文件开始。
-            Step::Dir(all) => match all.media().next() {
+            Step::Dir(all) => match all.shown().next() {
                 Some(first) => {
                     let (v, at) = all.beside(first);
                     self.open_among(v, at);

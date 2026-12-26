@@ -277,6 +277,23 @@ fn kind(p: &Path) -> u8 {
     }
 }
 
+/// Windows 自己放在文件夹里、资源管理器也不显示的，比如 `desktop.ini`。
+#[cfg(windows)]
+fn is_private(e: &std::fs::DirEntry) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    e.metadata()
+        .is_ok_and(|m| m.file_attributes() & PRIVATE == PRIVATE)
+}
+
+/// 既隐藏，又属于系统。
+#[cfg(windows)]
+const PRIVATE: u32 = 0x2 | 0x4;
+
+#[cfg(not(windows))]
+fn is_private(_: &std::fs::DirEntry) -> bool {
+    false
+}
+
 /// 一个文件夹里能打开的文件，照设置里说的排好了。列一次就够：换着看里面的哪一个，都从这里取。
 pub struct Folder(Vec<PathBuf>);
 
@@ -290,7 +307,7 @@ impl Folder {
             .filter_map(|e| {
                 let path = e.path();
                 let wanted = Some(&*path) == own;
-                if !wanted && !is_media(&path) && !is_text(&path) {
+                if !wanted && !is_media(&path) && (!is_text(&path) || is_private(&e)) {
                     return None;
                 }
                 // 列的时候已经知道是不是文件、多大、什么时候改的，只有链接要再问一次。
@@ -337,9 +354,10 @@ impl Folder {
         self.0.iter().any(|p| p == path)
     }
 
-    /// 能看能放的，文字不算。
-    pub fn media(&self) -> impl Iterator<Item = &PathBuf> {
-        self.0.iter().filter(|p| is_media(p))
+    /// 打开这个文件夹时看哪些：能看能放的，文字不算；一个也没有，才看文字。
+    pub fn shown(&self) -> impl Iterator<Item = &PathBuf> {
+        let media = self.0.iter().any(|p| is_media(p));
+        self.0.iter().filter(move |p| is_media(p) == media)
     }
 }
 
@@ -509,8 +527,8 @@ mod tests {
         }
         let names = |v: &[PathBuf]| v.iter().map(|p| name(p)).collect::<Vec<_>>().join(" ");
         let all = Folder::read(&dir, None);
-        let media: Vec<PathBuf> = all.media().cloned().collect();
-        assert_eq!(names(&media), "b9.png b10.png 片.mkv");
+        let shown: Vec<PathBuf> = all.shown().cloned().collect();
+        assert_eq!(names(&shown), "b9.png b10.png 片.mkv");
         let (v, at) = all.beside(&dir.join("b10.png"));
         assert_eq!((&*names(&v), at), ("b9.png b10.png 片.mkv", 1));
         assert_eq!(names(&all.beside(&dir.join("说明.txt")).0), "说明.txt");
@@ -522,6 +540,34 @@ mod tests {
             let (v, at) = all.beside(&own);
             assert_eq!((v.len(), &v[at]), (4, &own));
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn folders_of_text_open_too() {
+        let dir = std::env::temp_dir().join(format!("ariadne-texts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shown = || {
+            let all = Folder::read(&dir, None);
+            all.shown().map(|p| name(p)).collect::<Vec<_>>().join(" ")
+        };
+        std::fs::write(dir.join("怪.zzz"), "").unwrap();
+        // Windows 自己放的不算：里面没有能打开的，就照实说没有。
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create(true).attributes(PRIVATE);
+            o.open(dir.join("desktop.ini")).unwrap();
+        }
+        assert_eq!(shown(), "");
+        for n in ["第10章.txt", "第2章.txt", "main.rs"] {
+            std::fs::write(dir.join(n), "").unwrap();
+        }
+        assert_eq!(shown(), "main.rs 第2章.txt 第10章.txt");
+        // 有能看能放的，还是看它们。
+        std::fs::write(dir.join("图.png"), "").unwrap();
+        assert_eq!(shown(), "图.png");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
