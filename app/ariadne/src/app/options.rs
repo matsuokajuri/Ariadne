@@ -1041,6 +1041,15 @@ impl App {
             "reset" if was == Some(Sure::Reset) => self.reset_options(),
             "reset" => self.options.sure = Some(Sure::Reset),
             "home" => self.browse(HOME),
+            // 许可证要跟着程序走，不联网也看得到：放进自己的数据文件夹，用自己打开。
+            "sounds" => {
+                let text = include_bytes!("../../sounds/MuseScore_General_License.md");
+                let to = settings::folder().map(|d| d.join("MuseScore_General_License.md"));
+                match to.filter(|p| std::fs::write(p, text).is_ok()) {
+                    Some(p) => return self.open(&p),
+                    None => self.toast(t!("无法写入数据文件夹")),
+                }
+            }
             "opens_pick" => {
                 if self.options.known.is_none() {
                     self.toast(t!("请先启用“注册文件关联”"));
@@ -1057,7 +1066,7 @@ impl App {
             "soundfont" => {
                 let d = rfd::AsyncFileDialog::new()
                     .set_title(t!("选择音色库"))
-                    .add_filter(t!("音色库"), &["sf2"]);
+                    .add_filter(t!("音色库"), &["sf2", "sf3"]);
                 self.ask(d, |a, p| {
                     if !specular_video::synth_sound::is_soundfont(p) {
                         return a.toast(t!("无法读取此音色库，将继续使用原有音色库"));
@@ -1432,6 +1441,11 @@ impl App {
         };
         (self.files, self.at) = files::siblings(&own);
         self.show_place();
+        // 曲目和胶片条记的是第几个，得跟着换。
+        if self.ui().get_song_list() {
+            self.show_list(true);
+        }
+        self.show_films();
     }
 
     // --- 窗口和系统 ---
@@ -1441,11 +1455,6 @@ impl App {
         if minimized != self.minimized {
             self.minimized = minimized;
             self.hidden(minimized);
-        // 曲目和胶片条记的是第几个，得跟着换。
-        if self.ui().get_song_list() {
-            self.show_list(true);
-        }
-        self.show_films();
         }
         if minimized || self.full || self.show.is_some() {
             return;

@@ -1,25 +1,32 @@
 //! The synthesiser: a song's events played through a [`Bank`] (sampled voices with the
-//! zones' envelopes, filters, loops and pans), or through a built-in General MIDI
+//! zones' envelopes, filters, loops and pans; a SoundFont's with its modulators, both
+//! envelopes, both LFOs, reverberation and chorus), or through a built-in General MIDI
 //! approximation when there is no bank: oscillators by instrument family, plucked strings
 //! (Karplus–Strong) and noise-and-sweep drums. Stereo out at any rate.
 //!
 //! Channel controls followed: program and bank select, volume (7), pan (10), expression
 //! (11), sustain pedal (64), all sound / notes off, reset all controllers, pitch bend with
-//! its range (RPN 0), and GM / GS / XG resets. Channel 10 plays drums (bank 128).
+//! its range (RPN 0), and GM / GS / XG resets; a SoundFont's modulators also hear the
+//! modulation wheel (1), the sends (91, 93), channel pressure and whatever else they name.
+//! Channel 10 plays drums (bank 128), as do the banks General MIDI 2 and XG keep for them.
 
 use std::sync::Arc;
 
+use crate::room::Room;
+use crate::rules::{Controls, Ramp, Rules, Values, g, hertz, seconds, triangle};
 use crate::smf::{Event, Kind, Song};
 use crate::{Bank, LoopMode, Sample, Zone};
 
 /// Voices sounding at once (the quietest released one is stolen beyond).
-const POLYPHONY: usize = 96;
+const POLYPHONY: usize = 160;
+/// Frames mixed at a time: envelopes and filters of a SoundFont's voices move in these steps.
+const BLOCK: usize = 64;
 /// Overall gain, leaving headroom for chords.
 const MASTER: f32 = 0.35;
 /// Seconds of sound after the last event (releases ring out).
 pub const TAIL_SECONDS: f64 = 2.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Channel {
     program: u8,
     bank_msb: u8,
@@ -31,6 +38,8 @@ struct Channel {
     bend: f32,
     bend_range: f32,
     rpn: (u8, u8),
+    /// The same and all the others, as a SoundFont's modulators read them.
+    controls: Controls,
 }
 
 impl Channel {
@@ -45,6 +54,7 @@ impl Channel {
             bend: 0.0,
             bend_range: 2.0,
             rpn: (127, 127),
+            controls: Controls::new(),
         }
     }
 }
@@ -147,6 +157,72 @@ impl Env {
         }
     }
 
+    /// Goes `secs` on at once: where stepping there would end up.
+    fn advance(&mut self, mut secs: f32) {
+        loop {
+            let (long, next) = match self.stage {
+                Stage::Delay => (self.e.delay, Stage::Attack),
+                Stage::Attack => (self.e.attack, Stage::Hold),
+                Stage::Hold => (self.e.hold, Stage::Decay),
+                Stage::Decay => {
+                    self.db += secs * 100.0 / self.e.decay.max(0.001);
+                    if self.db >= self.e.sustain_db {
+                        self.db = self.e.sustain_db;
+                        self.stage = Stage::Sustain;
+                    }
+                    break;
+                }
+                Stage::Release => {
+                    self.db += secs * 100.0 / self.e.release.max(0.001);
+                    break;
+                }
+                Stage::Sustain | Stage::Done => break,
+            };
+            if self.t + secs < long {
+                self.t += secs;
+                if self.stage == Stage::Attack {
+                    self.gain = self.t / long;
+                }
+                return;
+            }
+            secs -= (long - self.t).max(0.0);
+            if self.stage == Stage::Attack {
+                self.gain = 1.0;
+            }
+            self.stage = next;
+            self.t = 0.0;
+        }
+        if self.db > 100.0 {
+            self.stage = Stage::Done;
+        }
+    }
+
+    /// The gain where the envelope stands.
+    fn level(&self) -> f32 {
+        match self.stage {
+            Stage::Delay | Stage::Done => 0.0,
+            Stage::Attack => self.gain,
+            Stage::Hold => 1.0,
+            Stage::Decay | Stage::Sustain => db_gain(self.db),
+            Stage::Release => db_gain(self.db) * self.gain,
+        }
+    }
+
+    /// The gains of the next `n` frames, `dt` seconds each: every one of an attack, a
+    /// straight line for the rest.
+    fn fill(&mut self, n: usize, dt: f32, out: &mut [f32; BLOCK]) {
+        if matches!(self.stage, Stage::Delay | Stage::Attack) {
+            out[..n].fill_with(|| self.step(dt));
+            return;
+        }
+        let from = self.level();
+        self.advance(n as f32 * dt);
+        let by = (self.level() - from) / n as f32;
+        for (i, o) in out[..n].iter_mut().enumerate() {
+            *o = from + by * i as f32;
+        }
+    }
+
     fn release(&mut self) {
         if matches!(self.stage, Stage::Release | Stage::Done) {
             return;
@@ -168,7 +244,7 @@ fn db_gain(db: f32) -> f32 {
     10f32.powf(-db / 20.0)
 }
 
-/// A two-pole low-pass filter (the RBJ cookbook's), fixed for the note.
+/// A two-pole low-pass filter (the RBJ cookbook's).
 #[derive(Clone, Copy, Debug, Default)]
 struct Lowpass {
     b0: f32,
@@ -202,6 +278,17 @@ impl Lowpass {
             a2: (1.0 - alpha) / a0,
             ..Lowpass::default()
         })
+    }
+
+    /// Moves the filter to another cut-off, going on from what it holds. A resonant one is
+    /// turned down a little, as the SoundFont specification asks.
+    fn tune(&mut self, fc: f32, q_db: f32, rate: f32) {
+        let Some(new) = Lowpass::new(fc, q_db - 3.01, rate) else {
+            return;
+        };
+        let down = 10f32.powf(-q_db / 40.0);
+        (self.a1, self.a2) = (new.a1, new.a2);
+        (self.b0, self.b1, self.b2) = (new.b0 * down, new.b1 * down, new.b2 * down);
     }
 
     #[inline]
@@ -273,6 +360,44 @@ enum Source {
     },
 }
 
+/// How a SoundFont's voice moves while it sounds.
+#[derive(Clone, Debug)]
+struct Live {
+    rules: Arc<Rules>,
+    vel: u8,
+    now: Values,
+    env: Ramp,
+    /// Seconds since the key went down.
+    t: f32,
+    /// The left and right levels the last block ended at.
+    level: Option<[f32; 2]>,
+}
+
+impl Live {
+    /// The two LFOs where they stand.
+    fn swings(&self) -> (f32, f32) {
+        let now = &self.now;
+        let swing = |delay, freq| triangle(self.t, seconds(now.get(delay)), hertz(now.get(freq)));
+        (
+            swing(g::LFO_DELAY, g::LFO_FREQ),
+            swing(g::VIB_DELAY, g::VIB_FREQ),
+        )
+    }
+
+    /// How much faster the sample goes now, under a bend of so many semitones; then `secs` on.
+    fn pitch(&mut self, bend: f32, secs: f32) -> f64 {
+        let (lfo, vib) = self.swings();
+        self.t += secs;
+        let env = self.env.step(secs);
+        let now = &self.now;
+        let cents = bend * 100.0
+            + env * now.get(g::ENV_TO_PITCH)
+            + lfo * now.get(g::LFO_TO_PITCH)
+            + vib * now.get(g::VIB_TO_PITCH);
+        2f64.powf(f64::from(cents) / 1200.0)
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Voice {
     channel: u8,
@@ -287,6 +412,7 @@ struct Voice {
     released: bool,
     exclusive: u16,
     born: u64,
+    live: Option<Live>,
 }
 
 fn noise(state: &mut u32) -> f32 {
@@ -347,6 +473,8 @@ pub struct Synth {
     /// Frames rendered.
     frame: u64,
     seed: u32,
+    /// What a SoundFont's voices send there comes back from here; made when first needed.
+    room: Option<Box<Room>>,
 }
 
 impl Synth {
@@ -355,11 +483,40 @@ impl Synth {
             song,
             bank,
             rate: rate.max(8000),
-            channels: [Channel::new(); 16],
+            channels: std::array::from_fn(|_| Channel::new()),
             voices: Vec::with_capacity(POLYPHONY),
             next: 0,
             frame: 0,
             seed: 0x1234_5678,
+            room: None,
+        }
+    }
+
+    /// Which of `bank`'s samples `song` plays.
+    pub fn samples_used(song: &Arc<Song>, bank: &Arc<Bank>) -> Vec<bool> {
+        let mut s = Synth::new(Arc::clone(song), Some(Arc::clone(bank)), 44_100);
+        let mut used = vec![false; bank.samples.len()];
+        for e in &song.events {
+            s.event(e);
+            for v in s.voices.drain(..) {
+                if let Source::Sampled { sample, .. } = v.src {
+                    used[sample] = true;
+                }
+            }
+        }
+        used
+    }
+
+    /// The player as it stands, to go back to later. Leaves out the room's echo, which is
+    /// large and soon gone.
+    pub fn mark(&self) -> Synth {
+        Synth {
+            song: Arc::clone(&self.song),
+            bank: self.bank.clone(),
+            channels: self.channels.clone(),
+            voices: self.voices.clone(),
+            room: None,
+            ..*self
         }
     }
 
@@ -387,7 +544,8 @@ impl Synth {
                 self.event(&e);
                 continue;
             }
-            let run = ((next_frame - self.frame).min((n - done) as u64) as usize).min(64);
+            let run = ((next_frame - self.frame).min((n - done) as u64) as usize)
+                .min(BLOCK - self.frame as usize % BLOCK);
             let o = &mut out[start + 2 * done..start + 2 * (done + run)];
             self.mix(o);
             self.frame += run as u64;
@@ -395,31 +553,78 @@ impl Synth {
         }
     }
 
-    /// Plays `n` frames without keeping them (a seek).
+    /// Goes `n` frames on without keeping their sound (a seek): only the last ones are
+    /// mixed, for the filters and the room to fill.
     pub fn skip(&mut self, n: u64) {
+        let to = self.frame + n;
+        let mixed = u64::from(self.rate);
         let mut scratch = Vec::with_capacity(8192);
-        let mut left = n;
-        while left > 0 {
-            let k = left.min(4096) as usize;
-            scratch.clear();
+        while self.frame < to {
+            let next = self.song.events.get(self.next);
+            let next = next.map_or(u64::MAX, |e| self.frame_of(e));
+            if next <= self.frame {
+                let e = self.song.events[self.next];
+                self.next += 1;
+                self.event(&e);
+                continue;
+            }
+            let left = to - self.frame;
             if self.voices.is_empty() {
                 // Nothing sounds: jump to the next event.
-                let next = self
-                    .song
-                    .events
-                    .get(self.next)
-                    .map(|e| self.frame_of(e))
-                    .unwrap_or(u64::MAX);
-                let jump = next.saturating_sub(self.frame).min(left);
-                if jump > 0 {
-                    self.frame += jump;
-                    left -= jump;
-                    continue;
+                self.frame += (next - self.frame).min(left);
+                self.room = None;
+            } else if left > mixed {
+                let far = (left - mixed).min(next - self.frame).min(1024);
+                self.coast(far as usize);
+                self.frame += far;
+            } else {
+                scratch.clear();
+                self.render(left.min(4096) as usize, &mut scratch);
+            }
+        }
+    }
+
+    /// Moves every voice `n` frames on, unheard.
+    fn coast(&mut self, n: usize) {
+        self.room = None;
+        let (secs, bank) = (n as f32 / self.rate as f32, self.bank.clone());
+        for v in self.voices.iter_mut() {
+            let ch = &self.channels[usize::from(v.channel & 15)];
+            let bend = match &mut v.live {
+                Some(l) => {
+                    let bend = l.pitch(ch.bend, secs);
+                    l.level = None;
+                    bend
+                }
+                None => 2f64.powf(f64::from(ch.bend) / 12.0),
+            };
+            v.env.advance(secs);
+            if let Source::Sampled {
+                pos,
+                step,
+                end,
+                mode,
+                ..
+            } = &mut v.src
+            {
+                *pos += *step * bend * n as f64;
+                let looping = match mode {
+                    LoopMode::Continuous => true,
+                    LoopMode::UntilRelease => !v.released,
+                    LoopMode::None => false,
+                };
+                if !looping && *pos >= *end - 1.0 {
+                    v.env.stage = Stage::Done;
+                }
+            } else {
+                let mut some = [0.0; BLOCK];
+                for k in (0..n).step_by(BLOCK) {
+                    let some = &mut some[..BLOCK.min(n - k)];
+                    fill(&mut v.src, bank.as_deref(), bend, v.released, some);
                 }
             }
-            self.render(k, &mut scratch);
-            left -= k as u64;
         }
+        self.voices.retain(|v| v.env.stage != Stage::Done);
     }
 
     fn frame_of(&self, e: &Event) -> u64 {
@@ -447,9 +652,16 @@ impl Synth {
             Kind::Bend(b) => {
                 let ch = &mut self.channels[c];
                 ch.bend = f32::from(b) / 8192.0 * ch.bend_range;
+                ch.controls.bend = f32::from(b) / 8192.0;
+                ch.controls.bend_range = ch.bend_range;
+                self.refresh(c);
+            }
+            Kind::Pressure(p) => {
+                self.channels[c].controls.pressure = p;
+                self.refresh(c);
             }
             Kind::Reset => {
-                self.channels = [Channel::new(); 16];
+                self.channels = std::array::from_fn(|_| Channel::new());
                 self.voices.clear();
             }
         }
@@ -458,6 +670,7 @@ impl Synth {
     fn control(&mut self, c: usize, cc: u8, value: u8) {
         let v = f32::from(value) / 127.0;
         let ch = &mut self.channels[c];
+        ch.controls.cc[usize::from(cc & 127)] = value;
         match cc {
             0 => ch.bank_msb = value,
             6 if ch.rpn == (0, 0) => ch.bend_range = f32::from(value),
@@ -479,11 +692,18 @@ impl Synth {
             101 => ch.rpn.0 = value,
             120 => self.voices.retain(|v| usize::from(v.channel) != c),
             121 => {
-                let program = ch.program;
-                let bank = ch.bank_msb;
-                *ch = Channel::new();
-                ch.program = program;
-                ch.bank_msb = bank;
+                // Program, bank, volume, pan and the sends stay (the MIDI Association's
+                // RP-015).
+                ch.expression = 1.0;
+                ch.bend = 0.0;
+                ch.rpn = (127, 127);
+                let new = Controls::new();
+                for k in [1, 2, 11, 64, 65, 66, 67] {
+                    ch.controls.cc[k] = new.cc[k];
+                }
+                ch.controls.pressure = 0;
+                ch.controls.bend = 0.0;
+                self.control(c, 64, 0);
             }
             123 => {
                 for vo in self.voices.iter_mut() {
@@ -494,11 +714,29 @@ impl Synth {
             }
             _ => {}
         }
+        // Bank and parameter numbers move nothing that sounds.
+        if !matches!(cc, 0 | 6 | 32 | 38 | 98..=101 | 120..) || cc == 121 {
+            self.refresh(c);
+        }
+    }
+
+    /// A controller moved: the channel's voices follow.
+    fn refresh(&mut self, c: usize) {
+        let controls = &self.channels[c].controls;
+        for v in self
+            .voices
+            .iter_mut()
+            .filter(|v| usize::from(v.channel) == c)
+        {
+            if let Some(l) = &mut v.live {
+                l.now = l.rules.at(v.key, l.vel, controls);
+            }
+        }
     }
 
     fn note_on(&mut self, c: usize, key: u8, vel: u8) {
-        let ch = self.channels[c];
-        let drum = c == 9;
+        let ch = &self.channels[c];
+        let drum = c == 9 || matches!(ch.bank_msb, 120 | 126 | 127);
         let rate = self.rate as f32;
         // Velocity: a square law, as the default modulator's concave curve roughly is.
         let velg = (f32::from(vel) / 127.0).powi(2);
@@ -514,7 +752,7 @@ impl Synth {
                 let Some(s) = bank.samples.get(z.sample) else {
                     continue;
                 };
-                if let Some(v) = self.sampled(c, key, velg, z, s) {
+                if let Some(v) = self.sampled(c, (key, vel), velg, z, s) {
                     new.push(v);
                 }
             }
@@ -524,8 +762,12 @@ impl Synth {
         for v in new {
             if v.exclusive != 0 {
                 for o in self.voices.iter_mut() {
-                    if o.channel == v.channel && o.exclusive == v.exclusive {
-                        o.env.stage = Stage::Done;
+                    // The left half of a note does not cut its right half.
+                    let own = o.born == v.born && o.key == v.key;
+                    if o.channel == v.channel && o.exclusive == v.exclusive && !own {
+                        // Cut, but not with a click.
+                        o.env.e.release = 0.01;
+                        o.env.release();
                     }
                 }
             }
@@ -563,7 +805,14 @@ impl Synth {
         }
     }
 
-    fn sampled(&self, c: usize, key: u8, velg: f32, z: &Zone, s: &Sample) -> Option<Voice> {
+    fn sampled(
+        &self,
+        c: usize,
+        (key, vel): (u8, u8),
+        velg: f32,
+        z: &Zone,
+        s: &Sample,
+    ) -> Option<Voice> {
         let rate = self.rate as f64;
         let k = f32::from(z.fixed_key.unwrap_or(key));
         let cents = (k - f32::from(z.root)) * z.scale + z.tune;
@@ -581,6 +830,18 @@ impl Synth {
         } else {
             z.loop_mode
         };
+        let live = z.rules.as_ref().map(|r| {
+            let now = r.at(key, vel, &self.channels[c].controls);
+            Live {
+                rules: Arc::clone(r),
+                vel,
+                env: now.modulation(key),
+                now,
+                t: 0.0,
+                level: None,
+            }
+        });
+        let env = live.as_ref().map_or(z.env, |l| l.now.volume(key));
         Some(Voice {
             channel: c as u8,
             key,
@@ -593,22 +854,26 @@ impl Synth {
                 loop_end: le as f64,
                 mode,
             },
-            env: Env::new(z.env),
+            env: Env::new(env),
             gain: db_gain(z.atten_db) * velg,
             pan: z.pan,
-            filter: z
-                .cutoff
-                .and_then(|fc| Lowpass::new(fc, z.q_db, self.rate as f32)),
+            filter: match live {
+                Some(_) => None,
+                None => z
+                    .cutoff
+                    .and_then(|fc| Lowpass::new(fc, z.q_db, self.rate as f32)),
+            },
             held: false,
             released: false,
             exclusive: z.exclusive,
             born: self.frame,
+            live,
         })
     }
 
     /// A voice of the built-in General MIDI approximation.
     fn builtin(&mut self, c: usize, key: u8, velg: f32, drum: bool, rate: f32) -> Voice {
-        let ch = self.channels[c];
+        let program = self.channels[c].program;
         let env = |attack: f32, decay: f32, sustain_db: f32, release: f32| crate::Envelope {
             delay: 0.0,
             attack,
@@ -636,7 +901,7 @@ impl Synth {
             let (src, e, gain, excl) = drum_voice(key, rate, seed);
             (src, e, gain, excl)
         } else {
-            let family = ch.program / 8;
+            let family = program / 8;
             match family {
                 // Pianos: harmonics fading out.
                 0 => (
@@ -743,39 +1008,98 @@ impl Synth {
             released: false,
             exclusive,
             born: self.frame,
+            live: None,
         }
     }
 
-    /// Mixes every voice into `out` (stereo, interleaved) and drops the finished ones.
+    /// Mixes every voice into `out` (stereo, interleaved, at most [`BLOCK`] frames) and drops
+    /// the finished ones.
     fn mix(&mut self, out: &mut [f32]) {
         let n = out.len() / 2;
         let dt = 1.0 / self.rate as f32;
         let bank = self.bank.clone();
+        let font = bank
+            .as_ref()
+            .is_some_and(|b| b.kind == crate::BankKind::SoundFont);
+        let (mut reverb, mut chorus) = ([0.0; BLOCK], [0.0; BLOCK]);
         for v in self.voices.iter_mut() {
-            let ch = self.channels[usize::from(v.channel & 15)];
+            let ch = &self.channels[usize::from(v.channel & 15)];
+            if let Some(l) = v.live.as_mut() {
+                let ((lfo, _), env) = (l.swings(), l.env.level());
+                let bend = l.pitch(ch.bend, n as f32 * dt);
+                let now = &l.now;
+                let (mut x, mut e) = ([0.0; BLOCK], [0.0; BLOCK]);
+                let made = fill(&mut v.src, bank.as_deref(), bend, v.released, &mut x[..n]);
+                let fc = now.get(g::FILTER_FC)
+                    + env * now.get(g::ENV_TO_FC)
+                    + lfo * now.get(g::LFO_TO_FC);
+                let q = (now.get(g::FILTER_Q) / 10.0).clamp(0.0, 96.0);
+                // Wide open it lets everything through.
+                if fc < 13_500.0 || q > 0.0 || v.filter.is_some() {
+                    let f = v.filter.get_or_insert_with(Lowpass::default);
+                    f.tune(hertz(fc.clamp(1500.0, 13_500.0)), q, self.rate as f32);
+                    x[..n].iter_mut().for_each(|x| *x = f.run(*x));
+                }
+                v.env.fill(n, dt, &mut e);
+                x.iter_mut().zip(&e).for_each(|(x, e)| *x *= e);
+                let level = now.gain() * 10f32.powf(lfo * now.get(g::LFO_TO_VOLUME) / 200.0);
+                let angle = (now.pan() + 1.0) * std::f32::consts::FRAC_PI_4;
+                let to = [angle.cos() * level * MASTER, angle.sin() * level * MASTER];
+                let from = l.level.replace(to).unwrap_or(to);
+                let by = [0, 1].map(|k| (to[k] - from[k]) / n as f32);
+                for (i, (o, x)) in out.chunks_exact_mut(2).zip(&x).enumerate() {
+                    o[0] += x * (from[0] + by[0] * i as f32);
+                    o[1] += x * (from[1] + by[1] * i as f32);
+                }
+                let send = |g| (now.get(g) / 1000.0).clamp(0.0, 1.0) * level * MASTER;
+                for (to, much) in [
+                    (&mut reverb, send(g::REVERB)),
+                    (&mut chorus, send(g::CHORUS)),
+                ] {
+                    if much > 0.0 {
+                        to.iter_mut().zip(&x).for_each(|(o, x)| *o += x * much);
+                    }
+                }
+                if made < n {
+                    v.env.stage = Stage::Done;
+                }
+                continue;
+            }
             let level = v.gain * ch.volume * ch.volume * ch.expression * ch.expression * MASTER;
             let pan = (v.pan + ch.pan).clamp(-1.0, 1.0);
             let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
             let (gl, gr) = (angle.cos() * level, angle.sin() * level);
             let bend = 2f64.powf(f64::from(ch.bend) / 12.0);
-            for i in 0..n {
+            let mut some = [0.0; BLOCK];
+            let made = fill(
+                &mut v.src,
+                bank.as_deref(),
+                bend,
+                v.released,
+                &mut some[..n],
+            );
+            for i in 0..made {
                 let g = v.env.step(dt);
                 if v.env.stage == Stage::Done {
                     break;
                 }
-                let Some(x) = next_value(&mut v.src, bank.as_deref(), bend, v.released) else {
-                    v.env.stage = Stage::Done;
-                    break;
-                };
                 let x = match v.filter.as_mut() {
-                    Some(f) => f.run(x),
-                    None => x,
+                    Some(f) => f.run(some[i]),
+                    None => some[i],
                 } * g;
                 out[2 * i] += x * gl;
                 out[2 * i + 1] += x * gr;
             }
+            if made < n {
+                v.env.stage = Stage::Done;
+            }
         }
         self.voices.retain(|v| v.env.stage != Stage::Done);
+        if font {
+            let rate = self.rate;
+            let room = self.room.get_or_insert_with(|| Box::new(Room::new(rate)));
+            room.mix(&reverb[..n], &chorus[..n], out);
+        }
     }
 }
 
@@ -783,6 +1107,9 @@ fn release(v: &mut Voice) {
     v.released = true;
     v.held = false;
     v.env.release();
+    if let Some(l) = &mut v.live {
+        l.env.release();
+    }
 }
 
 /// A drum of the General MIDI kit by key: source, envelope, gain, exclusive class.
@@ -835,44 +1162,85 @@ fn drum_voice(key: u8, rate: f32, seed: u32) -> (Source, crate::Envelope, f32, u
     }
 }
 
-/// The next value of a voice's source (`None`: it has ended).
-#[inline]
-fn next_value(src: &mut Source, bank: Option<&Bank>, bend: f64, released: bool) -> Option<f32> {
-    match src {
-        Source::Sampled {
-            sample,
-            pos,
-            step,
-            end,
-            loop_start,
-            loop_end,
-            mode,
-        } => {
-            let bank = bank?;
-            let s = bank.samples.get(*sample)?;
-            let looping = match mode {
-                LoopMode::Continuous => true,
-                LoopMode::UntilRelease => !released,
-                LoopMode::None => false,
-            };
-            if looping && *pos >= *loop_end {
-                *pos = *loop_start + (*pos - *loop_end) % (*loop_end - *loop_start);
-            }
-            if *pos >= *end - 1.0 {
-                return None;
-            }
-            let i = *pos as usize;
-            let f = (*pos - i as f64) as f32;
-            let a = bank.frame(s, i);
-            let next = if looping && (i + 1) as f64 >= *loop_end {
-                *loop_start as usize
-            } else {
-                i + 1
-            };
-            let b = bank.frame(s, next);
-            *pos += *step * bend;
-            Some(a + (b - a) * f)
+/// The source's next values, as many as fit in `out`; fewer (the number says how many, the
+/// rest are 0) when it ends.
+fn fill(
+    src: &mut Source,
+    bank: Option<&Bank>,
+    bend: f64,
+    released: bool,
+    out: &mut [f32],
+) -> usize {
+    let long = out.len();
+    let Source::Sampled {
+        sample,
+        pos,
+        step,
+        end,
+        loop_start,
+        loop_end,
+        mode,
+    } = src
+    else {
+        for o in out {
+            *o = next_value(src, bend);
         }
+        return long;
+    };
+    let some = bank.and_then(|b| Some((b, b.samples.get(*sample)?)));
+    let Some((bank, s)) = some else {
+        return 0;
+    };
+    let looping = match mode {
+        LoopMode::Continuous => true,
+        LoopMode::UntilRelease => !released,
+        LoopMode::None => false,
+    };
+    // Straight from the bytes where all four frames lie before the seam or the end.
+    let data: &[u8] = (*bank.data).as_ref();
+    let pcm = match s.format {
+        crate::SampleFormat::I16 => data.get(s.offset..s.offset + 2 * s.len),
+        _ => None,
+    }
+    .unwrap_or_default();
+    let (from, to) = (*loop_start as usize, *loop_end as usize);
+    let seam = if looping { to.min(s.len) } else { s.len };
+    let at = |k: usize| match looping && k >= to {
+        true => bank.frame(s, from + (k - to) % (to - from).max(1)),
+        false => bank.frame(s, k),
+    };
+    let step = *step * bend;
+    for (n, o) in out.iter_mut().enumerate() {
+        if looping && *pos >= *loop_end {
+            *pos = *loop_start + (*pos - *loop_end) % (*loop_end - *loop_start);
+        }
+        if *pos >= *end - 1.0 {
+            return n;
+        }
+        let i = *pos as usize;
+        let f = (*pos - i as f64) as f32;
+        let near = match i >= 1 && i + 2 < seam {
+            true => pcm.get(2 * i - 2..2 * i + 6),
+            false => None,
+        };
+        let [a, b, c, d] = match near {
+            Some(p) => std::array::from_fn(|k| {
+                f32::from(i16::from_le_bytes([p[2 * k], p[2 * k + 1]])) / 32768.0
+            }),
+            None => [at(i.saturating_sub(1)), at(i), at(i + 1), at(i + 2)],
+        };
+        *pos += step;
+        // A cubic through the four (Catmull-Rom).
+        let bow = 2.0 * a - 5.0 * b + 4.0 * c - d;
+        *o = b + 0.5 * f * (c - a + f * (bow + f * (3.0 * (b - c) + d - a)));
+    }
+    long
+}
+
+/// The next value of a source that is no sample.
+fn next_value(src: &mut Source, bend: f64) -> f32 {
+    match src {
+        Source::Sampled { .. } => 0.0,
         Source::Osc {
             wave,
             phase,
@@ -888,7 +1256,7 @@ fn next_value(src: &mut Source, bank: Option<&Bank>, bend: f64, released: bool) 
                 x = 0.5 * (x + osc(*wave, *p2, dt2, n));
                 *p2 = (*p2 + dt2) % 1.0;
             }
-            Some(x)
+            x
         }
         Source::Pluck { buf, at, damping } => {
             let n = buf.len();
@@ -896,7 +1264,7 @@ fn next_value(src: &mut Source, bank: Option<&Bank>, bend: f64, released: bool) 
             let next = buf[(*at + 1) % n];
             buf[*at] = 0.5 * (x + next) * *damping;
             *at = (*at + 1) % n;
-            Some(x)
+            x
         }
         Source::Drum {
             f0,
@@ -921,7 +1289,7 @@ fn next_value(src: &mut Source, bank: Option<&Bank>, bend: f64, released: bool) 
                 *last = w;
                 w = hp * 0.5;
             }
-            Some(s * *tone + w * *noise_level)
+            s * *tone + w * *noise_level
         }
     }
 }
@@ -967,6 +1335,19 @@ impl SampleList {
     /// Output frames in all.
     pub fn length(&self) -> u64 {
         self.total
+    }
+
+    /// The samples heard in the `n` output frames from `from`.
+    pub fn heard(&self, from: u64, n: usize) -> impl Iterator<Item = usize> + '_ {
+        let end = from + n as u64;
+        let first = self.spans.partition_point(|s| s.0 + s.1 <= from);
+        let some = self.spans[first..].iter().take_while(move |s| s.0 < end);
+        some.map(|s| s.2)
+    }
+
+    /// Plays from `bank` instead: the same one, with other samples unpacked.
+    pub fn play_from(&mut self, bank: Arc<Bank>) {
+        self.bank = bank;
     }
 
     /// The (sample index, first frame) of each sample played.
@@ -1097,6 +1478,78 @@ mod tests {
             .count();
         let hz = ups as f32 / (part.len() as f32 / 44_100.0);
         assert!((hz - 882.0).abs() < 10.0, "{hz}");
+    }
+
+    /// Notes of 3 s each, two at a time, through a bank of one long sample that never
+    /// repeats: any frame lost on the way shows.
+    fn long_notes() -> (Arc<Song>, Arc<crate::Bank>) {
+        let mut seed = 1u32;
+        let mut last = 0.0f32;
+        let long: Vec<i16> = (0..5 * 44_100)
+            .map(|_| {
+                last += 0.05 * (noise(&mut seed) - last);
+                (last * 60_000.0) as i16
+            })
+            .collect();
+        let sf = crate::sf2::build("b", &[("Long", 0, 0)], &[("long", 44_100, 60, &long)]);
+        let bank = Arc::new(crate::Bank::read(Arc::new(sf)).unwrap());
+        // 480 ticks are half a second.
+        let notes: Vec<(u8, u32, u32)> = (0..8).map(|k| (55 + k as u8, k * 1440, 2880)).collect();
+        let song = crate::smf::parse(&crate::smf::build("l", 0, &notes)).unwrap();
+        (Arc::new(song), bank)
+    }
+
+    #[test]
+    fn a_soundfont_goes_on_the_same_after_a_seek() {
+        let (song, bank) = long_notes();
+        let mut a = Synth::new(song.clone(), Some(bank.clone()), 44_100);
+        let mut out = Vec::new();
+        a.render(8 * 44_100, &mut out);
+        let to = 4096 * 70;
+        let mut b = Synth::new(song, Some(bank), 44_100);
+        b.skip(to);
+        let mut tail = Vec::new();
+        b.render(44_100, &mut tail);
+        let want = &out[2 * to as usize..][..tail.len()];
+        let diff: Vec<f32> = tail.iter().zip(want).map(|(x, y)| x - y).collect();
+        // Only what the room held from long before is missing.
+        assert!(rms(want) > 0.01);
+        assert!(
+            rms(&diff) < 0.01 * rms(want),
+            "{} of {}",
+            rms(&diff),
+            rms(want)
+        );
+        // A copy kept to seek to goes on from there too.
+        let mut c = b.mark();
+        let (mut x, mut y) = (Vec::new(), Vec::new());
+        b.render(44_100, &mut x);
+        c.render(44_100, &mut y);
+        let diff: Vec<f32> = x.iter().zip(&y).map(|(x, y)| x - y).collect();
+        assert!(rms(&diff) < 0.2 * rms(&x));
+    }
+
+    #[test]
+    fn a_soundfont_hears_the_controllers() {
+        let (song, bank) = long_notes();
+        let level = |cc: &[(u8, u8)]| {
+            let mut s = Synth::new(song.clone(), Some(bank.clone()), 44_100);
+            for &(cc, value) in cc {
+                s.control(0, cc, value);
+            }
+            let mut out = Vec::new();
+            s.render(44_100, &mut out);
+            let side = |k: usize| rms(&out.iter().skip(k).step_by(2).copied().collect::<Vec<_>>());
+            (side(0), side(1))
+        };
+        // Dry, so that the room does not blur the sides.
+        let (l, r) = level(&[(91, 0)]);
+        assert!((l / r - 1.0).abs() < 0.01);
+        let (half, _) = level(&[(91, 0), (7, 50)]);
+        assert!((half / l - 0.25).abs() < 0.01, "{}", half / l);
+        let (l, r) = level(&[(91, 0), (10, 127)]);
+        assert!(l < 0.05 * r, "{l} {r}");
+        assert_eq!(level(&[(91, 0), (11, 0)]), (0.0, 0.0));
     }
 
     #[test]

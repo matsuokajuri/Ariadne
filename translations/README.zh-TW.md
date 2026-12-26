@@ -248,6 +248,7 @@ Ariadne 的自有程式碼（`app` 資料夾）和編譯後的程式採用 [GPL-
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) 的地名資料 | 根據相片座標離線查詢拍攝地點 | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI 樂器音色 | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 程式包含的 400 多個函式庫及其授權條款全文，請參閱 [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md)（簡體中文，授權條款為原文）。
 

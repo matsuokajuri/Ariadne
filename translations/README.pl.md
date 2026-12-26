@@ -248,6 +248,7 @@ Wykorzystane prace innych autorów:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Nazwy geograficzne z bazy [GeoNames](https://www.geonames.org) | Ustalanie miejsca wykonania zdjęcia w trybie offline na podstawie współrzędnych | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Brzmienia instrumentów MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Ponad czterysta bibliotek zawartych w programie oraz pełne teksty ich licencji wymieniono w pliku [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (w języku chińskim, teksty licencji w oryginale).
 

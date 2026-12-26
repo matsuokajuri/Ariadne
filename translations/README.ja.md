@@ -248,6 +248,7 @@ Ariadne 独自のコード（`app` フォルダー）とビルドされたプロ
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) の地名データ | 写真の座標に基づく撮影場所のオフライン検索 | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI の楽器音色 | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 プログラムに含まれる 400 以上のライブラリとそのライセンスの全文は、[`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) に記載されています（中国語、ライセンス条文は原文）。
 

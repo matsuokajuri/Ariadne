@@ -248,6 +248,7 @@ pwsh app/ghostscript.ps1
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | ข้อมูลชื่อสถานที่จาก [GeoNames](https://www.geonames.org) | ค้นหาสถานที่ถ่ายภาพแบบออฟไลน์จากพิกัดของรูปถ่าย | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | เสียงเครื่องดนตรี MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 ไลบรารีกว่าสี่ร้อยรายการที่รวมอยู่ในโปรแกรมและข้อความฉบับเต็มของสัญญาอนุญาตแสดงอยู่ใน [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (ภาษาจีน โดยข้อความสัญญาอนุญาตเป็นภาษาต้นฉบับ)
 

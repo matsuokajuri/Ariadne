@@ -436,7 +436,7 @@ impl Decoder for SoundFileDecoder {
             Format::Mpc => &["mpc", "mp+", "mpp"],
             Format::OggAudio => &["oga", "opus", "spx"],
             Format::Midi => &["mid", "midi", "kar", "rmi"],
-            Format::SoundFont => &["sf2"],
+            Format::SoundFont => &["sf2", "sf3"],
             Format::Dls => &["dls"],
             Format::Xi => &["xi"],
             Format::Sfz => &["sfz"],

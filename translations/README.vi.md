@@ -248,6 +248,7 @@ Các thành phần của bên thứ ba được sử dụng:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Dữ liệu địa danh của [GeoNames](https://www.geonames.org) | Tra cứu ngoại tuyến địa điểm chụp ảnh dựa trên tọa độ của ảnh | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Âm sắc nhạc cụ MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Hơn bốn trăm thư viện có trong chương trình cùng toàn văn giấy phép của các thư viện này được liệt kê trong [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (bằng tiếng Trung; văn bản giấy phép ở ngôn ngữ gốc).
 

@@ -4,14 +4,16 @@
 //!
 //! - [`smf`]: Standard MIDI Files (`.mid`, `.midi`, `.kar`) and RIFF MIDI (`.rmi`), read into
 //!   timed events with their text (title, copyright, karaoke lyrics);
-//! - [`sf2`], [`dls`], [`xi`]: SoundFont 2, Downloadable Sounds and FastTracker 2 instruments,
+//! - [`sf2`], [`dls`], [`xi`]: SoundFont 2 and 3, Downloadable Sounds and FastTracker 2 instruments,
 //!   read into one [`Bank`] model (presets of key/velocity zones over samples);
 //! - [`sfz`]: SFZ instrument text (regions over sample files beside it);
-//! - [`synth`]: a small synthesiser that plays a song through a bank, or through a built-in
+//! - [`synth`]: a synthesiser that plays a song through a bank (a SoundFont with its
+//!   modulators, envelopes, LFOs, reverberation and chorus: `rules`, `room`), or through a built-in
 //!   General MIDI approximation (oscillators, plucked strings and noise drums) when there is
 //!   no bank; [`synth::SampleList`] plays a bank's samples one after another.
 //!
-//! Nothing is bundled: a SoundFont is used only when the user has one.
+//! Nothing is bundled here: the caller hands the bank over. SoundFont 3 packs its samples as
+//! Ogg Vorbis; whoever opens one unpacks them ([`Bank::packed`], [`Bank::unpack`]).
 
 #![deny(unsafe_code)]
 #![allow(clippy::needless_range_loop)]
@@ -19,6 +21,8 @@
 use std::sync::Arc;
 
 pub mod dls;
+mod room;
+pub mod rules;
 pub mod sf2;
 pub mod sfz;
 pub mod smf;
@@ -60,6 +64,8 @@ pub enum SampleFormat {
     I16,
     /// Unsigned 8-bit (DLS, WAVE).
     U8,
+    /// An Ogg Vorbis stream of this many bytes (SoundFont 3), silent until unpacked.
+    Packed(usize),
 }
 
 impl SampleFormat {
@@ -67,6 +73,7 @@ impl SampleFormat {
         match self {
             SampleFormat::I16 => 2,
             SampleFormat::U8 => 1,
+            SampleFormat::Packed(_) => 0,
         }
     }
 }
@@ -158,6 +165,9 @@ pub struct Zone {
     pub exclusive: u16,
     /// Keys fixed by the zone (drum kits playing one pitch whatever the key).
     pub fixed_key: Option<u8>,
+    /// A SoundFont zone's generators and modulators: the level, pan, envelopes and filter
+    /// come from these.
+    pub rules: Option<Arc<rules::Rules>>,
 }
 
 impl Zone {
@@ -182,6 +192,7 @@ impl Zone {
             q_db: 0.0,
             exclusive: 0,
             fixed_key: None,
+            rules: None,
         }
     }
 }
@@ -215,6 +226,7 @@ impl BankKind {
 }
 
 /// Instruments over samples, whatever file they came from.
+#[derive(Clone)]
 pub struct Bank {
     pub kind: BankKind,
     /// Text fields by the sound tags' keys ("title", "copyright", "comment", "encoder",
@@ -255,7 +267,38 @@ impl Bank {
             SampleFormat::U8 => d
                 .get(s.offset + i)
                 .map_or(0.0, |&b| (f32::from(b) - 128.0) / 128.0),
+            SampleFormat::Packed(_) => 0.0,
         }
+    }
+
+    /// The packed samples among `wanted` (all, without it): their numbers and their bytes in
+    /// the bank's data.
+    pub fn packed(&self, wanted: Option<&[bool]>) -> Vec<(usize, std::ops::Range<usize>)> {
+        let want = |k: usize| wanted.is_none_or(|w| w.get(k) == Some(&true));
+        let packed = self.samples.iter().enumerate().filter(|&(k, _)| want(k));
+        packed
+            .filter_map(|(k, s)| match s.format {
+                SampleFormat::Packed(n) => Some((k, s.offset..s.offset + n)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Takes samples unpacked from [`Bank::packed`]'s bytes, each cut or filled up to the
+    /// length its stream gave. The packed data is let go; the samples left out stay silent.
+    pub fn unpack(&mut self, samples: Vec<(usize, Vec<i16>)>) {
+        let long = samples.iter().map(|(_, s)| 2 * s.len()).sum();
+        let mut data: Vec<u8> = Vec::with_capacity(long);
+        for (k, frames) in samples {
+            let Some(s) = self.samples.get_mut(k) else {
+                continue;
+            };
+            s.format = SampleFormat::I16;
+            s.offset = data.len();
+            let all = frames.into_iter().chain(std::iter::repeat(0));
+            data.extend(all.take(s.len).flat_map(i16::to_le_bytes));
+        }
+        self.data = Arc::new(data);
     }
 
     /// The preset for a bank and program, falling back as General MIDI players do: the same

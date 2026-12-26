@@ -248,6 +248,7 @@ Ariadne का अपना कोड (`app` फ़ोल्डर) और ब�
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) का स्थान-नाम डेटा | फ़ोटो के निर्देशांकों से उसे लेने के स्थान की ऑफ़लाइन खोज | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI वाद्ययंत्रों की ध्वनियाँ | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 प्रोग्राम में शामिल चार सौ से अधिक लाइब्रेरी और उनके लाइसेंस का पूरा पाठ [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) में दिया गया है (चीनी में; लाइसेंस के पाठ मूल भाषा में)।
 

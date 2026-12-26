@@ -2688,6 +2688,10 @@ msgid "已清除记录"
 msgstr "История очищена"
 
 #: ariadne/src/app/options.rs
+msgid "无法写入数据文件夹"
+msgstr "Не удалось выполнить запись в папку данных"
+
+#: ariadne/src/app/options.rs
 msgid "请先启用“注册文件关联”"
 msgstr "Сначала включите параметр «Регистрация сопоставлений файлов»"
 
@@ -4755,8 +4759,8 @@ msgid "MIDI 音色库"
 msgstr "Банк звуков MIDI"
 
 #: ariadne/src/settings.rs
-msgid "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"
-msgstr "Поддерживаются файлы SoundFont (.sf2). Изменения вступят в силу при следующем открытии файла MIDI"
+msgid "未选择时使用内置的 MuseScore General。支持 SoundFont 文件（SF2、SF3），下次打开 MIDI 文件时生效"
+msgstr "Если файл не выбран, используется встроенный банк MuseScore General. Поддерживаются файлы SoundFont (SF2, SF3). Изменения вступят в силу при следующем открытии файла MIDI"
 
 #: ariadne/src/settings.rs
 msgid "显示"
@@ -5114,6 +5118,18 @@ msgstr "Исходный код, документация и сообщения 
 #: ariadne/src/settings.rs
 msgid "打开"
 msgstr "Открыть"
+
+#: ariadne/src/settings.rs
+msgid "内置 MIDI 音色库"
+msgstr "Встроенный банк звуков MIDI"
+
+#: ariadne/src/settings.rs
+msgid "MuseScore General 0.2，以 MIT 许可证发布。© Frank Wen、Michael Cowgill、S. Christian Collins、Ethan Winer、Michael Schorsch"
+msgstr "MuseScore General 0.2, распространяется по лицензии MIT. © Frank Wen, Michael Cowgill, S. Christian Collins, Ethan Winer, Michael Schorsch"
+
+#: ariadne/src/settings.rs
+msgid "查看许可证"
+msgstr "Показать лицензию"
 
 #: ariadne/src/settings.rs
 msgid "数据文件夹"

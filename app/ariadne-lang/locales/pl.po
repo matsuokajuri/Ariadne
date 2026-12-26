@@ -2688,6 +2688,10 @@ msgid "已清除记录"
 msgstr "Wyczyszczono historię"
 
 #: ariadne/src/app/options.rs
+msgid "无法写入数据文件夹"
+msgstr "Nie można zapisać w folderze danych"
+
+#: ariadne/src/app/options.rs
 msgid "请先启用“注册文件关联”"
 msgstr "Najpierw włącz opcję „Rejestruj skojarzenia plików”"
 
@@ -4755,8 +4759,8 @@ msgid "MIDI 音色库"
 msgstr "Bank dźwięków MIDI"
 
 #: ariadne/src/settings.rs
-msgid "支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"
-msgstr "Obsługuje pliki SoundFont (.sf2). Zmiana zacznie obowiązywać po następnym otwarciu pliku MIDI"
+msgid "未选择时使用内置的 MuseScore General。支持 SoundFont 文件（SF2、SF3），下次打开 MIDI 文件时生效"
+msgstr "Jeśli nie wybrano pliku, używany jest wbudowany bank MuseScore General. Obsługuje pliki SoundFont (SF2, SF3). Zmiana zacznie obowiązywać po następnym otwarciu pliku MIDI"
 
 #: ariadne/src/settings.rs
 msgid "显示"
@@ -5114,6 +5118,18 @@ msgstr "Kod źródłowy, dokumentacja i zgłaszanie problemów. Program udostęp
 #: ariadne/src/settings.rs
 msgid "打开"
 msgstr "Otwórz"
+
+#: ariadne/src/settings.rs
+msgid "内置 MIDI 音色库"
+msgstr "Wbudowany bank dźwięków MIDI"
+
+#: ariadne/src/settings.rs
+msgid "MuseScore General 0.2，以 MIT 许可证发布。© Frank Wen、Michael Cowgill、S. Christian Collins、Ethan Winer、Michael Schorsch"
+msgstr "MuseScore General 0.2, udostępniany na licencji MIT. © Frank Wen, Michael Cowgill, S. Christian Collins, Ethan Winer, Michael Schorsch"
+
+#: ariadne/src/settings.rs
+msgid "查看许可证"
+msgstr "Pokaż licencję"
 
 #: ariadne/src/settings.rs
 msgid "数据文件夹"

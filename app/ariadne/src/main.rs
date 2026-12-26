@@ -106,8 +106,11 @@ fn hardware() -> bool {
     std::env::var_os("ARIADNE_SOFTWARE_DECODE").is_none() && settings::now().gpu
 }
 
-/// MIDI 用设置里选的音色库；那个文件不见了就还是自己找。
+/// MIDI 用设置里选的音色库；没有选、文件又不在，就用曲子旁边的，再没有就用自带的。
 fn use_soundfont() {
+    // 四十兆放在程序文件里，用到哪一段系统才读哪一段。许可证在同一个文件夹。
+    let own_sounds = include_bytes!("../sounds/MuseScore_General.sf3");
+    specular_video::synth_sound::set_own_soundfont("MuseScore General", own_sounds);
     let own = PathBuf::from(&settings::now().soundfont);
     specular_video::synth_sound::set_soundfont(Some(own).filter(|p| p.is_file()));
 }
@@ -241,9 +244,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_act, |a, name| a.button(&name));
     on!(on_key, |a, text, ctrl, alt, shift| a
         .key(&text, ctrl, alt, shift));
-    on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
-        dx,
-        dy,
     on!(Keys.on_pressed, |a, text, ctrl, alt, shift| a
         .key(&text, ctrl, alt, shift));
     let weak = ui.as_weak();
@@ -252,6 +252,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.invoke_back_to_keys();
         }
     });
+    on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
+        dx,
+        dy,
         (x, y),
         ctrl
     ));

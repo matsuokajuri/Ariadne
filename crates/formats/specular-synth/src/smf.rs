@@ -26,6 +26,8 @@ pub enum Kind {
     Program(u8),
     /// Pitch bend, -8192..8191.
     Bend(i16),
+    /// Channel pressure.
+    Pressure(u8),
     /// A General MIDI, GS or XG reset (system exclusive).
     Reset,
 }
@@ -256,6 +258,7 @@ pub fn parse(d: &[u8]) -> Result<Song> {
                         0x90 => Some(Kind::NoteOn { key: a, vel: v }),
                         0xB0 => Some(Kind::Control { cc: a, value: v }),
                         0xC0 => Some(Kind::Program(a)),
+                        0xD0 => Some(Kind::Pressure(a)),
                         0xE0 => Some(Kind::Bend(((i16::from(v) << 7) | i16::from(a)) - 8192)),
                         _ => None,
                     };

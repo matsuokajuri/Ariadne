@@ -3,7 +3,9 @@
 //!
 //! - A MIDI file (`Other(b"midi", 0)`) plays through the SoundFont the session found
 //!   ([`crate::mp4::SoundExtra::bank`]: one beside the song or installed on the system), a
-//!   RIFF MIDI file's own DLS bank, else the built-in General MIDI sounds. Its samples are
+//!   RIFF MIDI file's own DLS bank, the application's own SoundFont ([`set_own_soundfont`]),
+//!   else the built-in General MIDI sounds. Of a SoundFont 3 file, whose samples are Ogg
+//!   Vorbis streams, only the ones the song plays are decoded, all before it starts. Its samples are
 //!   runs of 4096 frames with no bytes of their own; the decoder keeps a copy of the
 //!   synthesiser every 32 runs, so a seek replays at most about three seconds silently.
 //! - A SoundFont, DLS or XI bank (`Other(b"bank", kind)`) plays its samples one after another
@@ -12,7 +14,7 @@
 //!   their PCM ([`sfz_track`]).
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use specular_core::Source;
 use specular_synth::synth::{SampleList, Synth};
@@ -48,6 +50,10 @@ pub(crate) fn name(tag: &[u8; 4], code: u8) -> String {
     match (tag, code) {
         (b"midi", 1) => "MIDI (SoundFont)".into(),
         (b"midi", 2) => "MIDI (its own DLS bank)".into(),
+        (b"midi", 3) => match OWN.get() {
+            Some((n, _)) => format!("MIDI ({n})"),
+            None => "MIDI (SoundFont)".into(),
+        },
         (b"midi", _) => "MIDI (built-in sounds)".into(),
         (_, 1) => "DLS samples".into(),
         (_, 2) => "FastTracker 2 instrument samples".into(),
@@ -131,6 +137,47 @@ fn bytes_of(source: Option<&External>, data: &[u8]) -> specular_synth::Bytes {
     }
 }
 
+/// The most frames unpacked at once: 512 MB of them, over twice what a large bank holds.
+const MOST_FRAMES: usize = 1 << 28;
+
+/// `bank` with its packed samples (all, or the `wanted` ones) decoded.
+fn unpacked(mut bank: Bank, wanted: Option<&[bool]>) -> Bank {
+    let mut left = MOST_FRAMES;
+    let mut packed = bank.packed(wanted);
+    packed.retain(|&(k, _)| {
+        let n = bank.samples[k].len;
+        let fits = n <= left;
+        left -= if fits { n } else { 0 };
+        fits
+    });
+    if packed.is_empty() {
+        return bank;
+    }
+    let data = Arc::clone(&bank.data);
+    let one = |i: usize| -> Vec<i16> {
+        let d: &[u8] = (*data).as_ref();
+        let Some(ogg) = d.get(packed[i].1.clone()) else {
+            return Vec::new();
+        };
+        let source = Arc::new(Source::from_vec("sample.ogg", ogg.to_vec()));
+        let track = crate::ogg::parse(source.bytes(), true)
+            .ok()
+            .and_then(|m| m.audio);
+        let sound = track.and_then(|t| crate::audio::decode_track(&t, &source).ok());
+        let Some((x, ch, _)) = sound else {
+            specular_log::debug!(target: specular_log::DECODE, "video: a SoundFont sample does not decode");
+            return Vec::new();
+        };
+        let left = x.iter().step_by(usize::from(ch.max(1)));
+        left.map(|v| (v.clamp(-1.0, 1.0) * 32767.0) as i16)
+            .collect()
+    };
+    let done = crate::ts::in_order(16, 0..packed.len(), one);
+    let samples = done.into_iter().map(|(i, x)| (packed[i].0, x)).collect();
+    bank.unpack(samples);
+    bank
+}
+
 struct Song {
     synth: Synth,
     at: usize,
@@ -150,14 +197,14 @@ impl SoundDecoder for Song {
         if index != self.at {
             let k = (index / KEEP_EVERY).min(self.kept.len().saturating_sub(1));
             if index < self.at || k * KEEP_EVERY > self.at {
-                self.synth = self.kept[k].clone();
+                self.synth = self.kept[k].mark();
                 self.at = k * KEEP_EVERY;
             }
             self.synth.skip((index - self.at) as u64 * PCM_FRAMES);
             self.at = index;
         }
         if self.at.is_multiple_of(KEEP_EVERY) && self.at / KEEP_EVERY == self.kept.len() {
-            self.kept.push(self.synth.clone());
+            self.kept.push(self.synth.mark());
         }
         self.synth.render(PCM_FRAMES as usize, out);
         self.at += 1;
@@ -168,6 +215,8 @@ impl SoundDecoder for Song {
 
 struct Samples {
     list: SampleList,
+    /// The bank as its file has it, and which samples of it are unpacked now.
+    packed: Option<(Bank, Vec<usize>)>,
 }
 
 impl SoundDecoder for Samples {
@@ -180,8 +229,18 @@ impl SoundDecoder for Samples {
         _: &[u8],
         out: &mut Vec<f32>,
     ) -> std::result::Result<(), String> {
-        self.list
-            .render(index as u64 * PCM_FRAMES, PCM_FRAMES as usize, out);
+        let (from, n) = (index as u64 * PCM_FRAMES, PCM_FRAMES as usize);
+        if let Some((bank, now)) = &mut self.packed {
+            let need: Vec<usize> = self.list.heard(from, n).collect();
+            if !need.iter().all(|k| now.contains(k)) {
+                let wanted: Vec<bool> =
+                    (0..bank.samples.len()).map(|k| need.contains(&k)).collect();
+                self.list
+                    .play_from(Arc::new(unpacked(bank.clone(), Some(&wanted))));
+                *now = need;
+            }
+        }
+        self.list.render(from, n, out);
         Ok(())
     }
     fn reset(&mut self) {}
@@ -204,17 +263,28 @@ pub(crate) fn midi_decoder(t: &AudioTrack, data: &[u8]) -> Opened {
         // Asked only whether it plays.
         return Ok((Box::new(Silent), 2, RATE));
     }
-    let song = smf::parse(data).map_err(|e| Silence::Unsupported(e.to_string()))?;
-    let bank = match &t.extra.bank {
-        Some(b) => Bank::read(Arc::new(SourceBytes(Arc::clone(&b.0)))).ok(),
-        None => smf::unwrap(data)
+    let song = Arc::new(smf::parse(data).map_err(|e| Silence::Unsupported(e.to_string()))?);
+    let bank = match (&t.extra.bank, &t.codec) {
+        (Some(b), _) => Bank::read(Arc::new(SourceBytes(Arc::clone(&b.0)))).ok(),
+        (None, AudioCodec::Other(_, 3)) => OWN
+            .get()
+            .and_then(|(_, font)| Bank::read(Arc::new(*font)).ok()),
+        _ => smf::unwrap(data)
             .1
             .and_then(|r| Bank::read(Arc::new(data[r].to_vec())).ok()),
     };
-    let synth = Synth::new(Arc::new(song), bank.map(Arc::new), RATE);
+    let bank = bank.map(|b| {
+        if b.packed(None).is_empty() {
+            return Arc::new(b);
+        }
+        let b = Arc::new(b);
+        let used = Synth::samples_used(&song, &b);
+        Arc::new(unpacked(Arc::unwrap_or_clone(b), Some(&used)))
+    });
+    let synth = Synth::new(song, bank, RATE);
     Ok((
         Box::new(Song {
-            kept: vec![synth.clone()],
+            kept: vec![synth.mark()],
             synth,
             at: 0,
         }),
@@ -230,9 +300,18 @@ pub(crate) fn bank_decoder(t: &AudioTrack, data: &[u8]) -> Opened {
     }
     let bank = Bank::read(bytes_of(t.extra.source.as_ref(), data))
         .map_err(|e| Silence::Unsupported(e.to_string()))?;
+    let packed = (!bank.packed(None).is_empty()).then(|| {
+        // The presets are not needed again.
+        let bank = Bank {
+            presets: Vec::new(),
+            ..bank.clone()
+        };
+        (bank, Vec::new())
+    });
     Ok((
         Box::new(Samples {
             list: SampleList::new(Arc::new(bank), RATE),
+            packed,
         }),
         2,
         RATE,
@@ -273,8 +352,16 @@ pub fn set_soundfont(font: Option<std::path::PathBuf>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = font;
 }
 
-/// Whether `file` is a SoundFont a MIDI file can play through (its tables are read; samples
-/// packed as Ogg Vorbis, SF3, are not supported).
+/// The application's own SoundFont: its name and its file.
+static OWN: OnceLock<(&'static str, &'static [u8])> = OnceLock::new();
+
+/// Plays MIDI files through `font`, a SoundFont built into the application and shown as
+/// `name`, whenever no other is picked or found. Only the first call counts.
+pub fn set_own_soundfont(name: &'static str, font: &'static [u8]) {
+    let _ = OWN.set((name, font));
+}
+
+/// Whether `file` is a SoundFont a MIDI file can play through (its tables are read).
 pub fn is_soundfont(file: &Path) -> bool {
     Source::open(file)
         .is_ok_and(|s| specular_synth::sf2::is_sf2(s.bytes()) && Bank::parse(s.bytes()).is_ok())
@@ -282,11 +369,13 @@ pub fn is_soundfont(file: &Path) -> bool {
 
 /// The SoundFont a MIDI file plays through: the one picked with [`set_soundfont`] while it
 /// exists, else `SPECULAR_SOUNDFONT` when set, else one named
-/// like the song beside it, else the first `.sf2` beside it, else the system's General MIDI
-/// font (`default-GM.sf2`, `FluidR3_GM.sf2`…), else the first one installed.
+/// like the song beside it, else the first `.sf2` or `.sf3` beside it, else the system's
+/// General MIDI font (`default-GM.sf2`, `FluidR3_GM.sf2`…), else the first one installed.
 pub fn find_soundfont(song: &Path) -> Option<std::path::PathBuf> {
-    let is_sf2 =
-        |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("sf2")) && p.is_file();
+    let is_sf2 = |p: &Path| {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or_default();
+        ["sf2", "sf3"].iter().any(|e| ext.eq_ignore_ascii_case(e)) && p.is_file()
+    };
     let picked = PICKED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -298,8 +387,8 @@ pub fn find_soundfont(song: &Path) -> Option<std::path::PathBuf> {
         let p = std::path::PathBuf::from(p);
         return is_sf2(&p).then_some(p);
     }
-    let same = song.with_extension("sf2");
-    if is_sf2(&same) {
+    let same = ["sf2", "sf3"].map(|e| song.with_extension(e));
+    if let Some(same) = same.into_iter().find(|p| is_sf2(p)) {
         return Some(same);
     }
     let in_dir = |d: &Path| -> Vec<std::path::PathBuf> {
@@ -339,7 +428,7 @@ pub fn find_soundfont(song: &Path) -> Option<std::path::PathBuf> {
 }
 
 /// Attaches what a song's or bank's track plays from: a bank its own file, a MIDI song the
-/// SoundFont found for it (the codec then says so).
+/// SoundFont found for it, or the application's own (the codec then says which).
 pub(crate) fn attach(source: &Arc<Source>, a: &mut AudioTrack) {
     if is_bank(&a.codec) {
         a.extra.source = Some(External(Arc::clone(source)));
@@ -349,6 +438,8 @@ pub(crate) fn attach(source: &Arc<Source>, a: &mut AudioTrack) {
         if let Some(f) = font.filter(|f| specular_synth::sf2::is_sf2(f.bytes())) {
             a.extra.bank = Some(External(Arc::new(f)));
             a.codec = AudioCodec::Other(*b"midi", 1);
+        } else if OWN.get().is_some() {
+            a.codec = AudioCodec::Other(*b"midi", 3);
         }
     }
 }

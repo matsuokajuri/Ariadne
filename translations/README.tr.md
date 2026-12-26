@@ -248,6 +248,7 @@ Kullanılan üçüncü taraf çalışmaları:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) yer adları | Fotoğrafın çekildiği yeri koordinatlarına göre çevrimdışı bulma | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI çalgı sesleri | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Programın içerdiği dört yüzden fazla kitaplık ve bunların lisanslarının tam metinleri [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) dosyasında yer alır (Çince; lisans metinleri özgün dillerindedir).
 

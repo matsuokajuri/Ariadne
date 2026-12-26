@@ -248,6 +248,7 @@ Ressources tierces utilisées :
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Noms de lieux de [GeoNames](https://www.geonames.org) | Recherche hors connexion du lieu de prise de vue d’une photo à partir de ses coordonnées | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Sons d’instruments MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Les plus de quatre cents bibliothèques incluses dans le programme et le texte intégral de leurs licences sont répertoriés dans [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (en chinois ; textes des licences en version originale).
 

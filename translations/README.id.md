@@ -248,6 +248,7 @@ Karya pihak ketiga yang digunakan:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Data nama tempat dari [GeoNames](https://www.geonames.org) | Pencarian lokasi pengambilan foto secara offline berdasarkan koordinatnya | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Suara instrumen MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Lebih dari empat ratus pustaka yang disertakan dalam program beserta teks lengkap lisensinya tercantum di [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (dalam bahasa Tionghoa; teks lisensi dalam bahasa aslinya).
 

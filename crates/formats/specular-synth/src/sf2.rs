@@ -2,12 +2,15 @@
 //! the 16-bit sample data (`smpl`; the low byte of 24-bit `sm24` is not used) and the
 //! "hydra" of nine tables (`phdr` … `shdr`). Presets and instruments are flattened into
 //! [`Zone`]s: instrument generators are absolute (a zone's own over the global zone's),
-//! preset generators add to them, key and velocity ranges intersect. Modulators are not
-//! read; the specification's default ones are the synthesiser's (velocity and the channel's
-//! volume, expression and pan).
+//! preset generators add to them, key and velocity ranges intersect. The generators and
+//! modulators that shape a note while it sounds go along as the zone's [`Rules`].
 //!
-//! SF3 files (Ogg Vorbis samples) are refused in words.
+//! SoundFont 3 (MuseScore's: the same tables, each sample an Ogg Vorbis stream) is read
+//! too; its samples stay packed until [`Bank::unpack`].
 
+use std::sync::Arc;
+
+use crate::rules::{self, Modulator, Rules};
 use crate::{
     Bank, BankKind, Envelope, LoopMode, Preset, Result, Sample, SampleFormat, Zone, bad, chunks,
     list, text, u16le, u32le,
@@ -48,7 +51,7 @@ mod g {
     pub const SCALE_TUNING: usize = 56;
     pub const EXCLUSIVE: usize = 57;
     pub const ROOT_KEY: usize = 58;
-    pub const COUNT: usize = 61;
+    pub const COUNT: usize = crate::rules::GENERATORS;
 }
 
 /// A zone's generator values (`None`: not given).
@@ -84,16 +87,18 @@ fn tc(v: f32) -> f32 {
     }
 }
 
-/// The zones of a bag table range: each zone's generators, in order.
+/// The zones of a bag table range: each zone's generators and modulators, in order.
 fn bags(
     d: &[u8],
     bag: &std::ops::Range<usize>,
     gens: &std::ops::Range<usize>,
+    mods: &std::ops::Range<usize>,
     first: usize,
     last: usize,
-) -> Vec<Gens> {
+) -> Vec<(Gens, Vec<Modulator>)> {
     let nbags = bag.len() / 4;
     let ngens = gens.len() / 4;
+    let nmods = mods.len() / 10;
     let mut out = Vec::new();
     for b in first..last.min(nbags.saturating_sub(1)) {
         let g0 = usize::from(u16le(d, bag.start + 4 * b));
@@ -107,9 +112,30 @@ fn bags(
                 z[op] = Some(amount);
             }
         }
-        out.push(z);
+        let m0 = usize::from(u16le(d, bag.start + 4 * b + 2));
+        let m1 = usize::from(u16le(d, bag.start + 4 * (b + 1) + 2));
+        let moves = (m0..m1.min(nmods)).map(|m| {
+            let at = mods.start + 10 * m;
+            Modulator {
+                source: u16le(d, at),
+                dest: u16le(d, at + 2),
+                amount: u16le(d, at + 4) as i16,
+                by: u16le(d, at + 6),
+                transform: u16le(d, at + 8),
+            }
+        });
+        out.push((z, moves.collect()));
     }
     out
+}
+
+/// How many frames an Ogg stream says it holds: its last page's position, as far as its size
+/// makes that likely.
+fn ogg_frames(d: &[u8]) -> usize {
+    let last = d.windows(4).rposition(|w| w == b"OggS");
+    let at = last.and_then(|i| d.get(i + 6..i + 14));
+    at.map_or(0, |b| u64::from_le_bytes(b.try_into().unwrap_or([0; 8])))
+        .min(512 * d.len() as u64) as usize
 }
 
 /// Reads the bank's tables; its samples' bytes are `d`'s, attached by [`Bank::read`] (or
@@ -122,17 +148,6 @@ pub fn read(d: &[u8]) -> Result<Bank> {
     let info = list(&top, d, b"INFO")
         .map(|r| crate::info_fields(d, r.clone()))
         .unwrap_or_default();
-    if let Some(r) = list(&top, d, b"INFO") {
-        let ver = chunks(d, r.start, r.end)
-            .into_iter()
-            .find(|(id, _)| id == b"ifil")
-            .map(|(_, b)| u16le(d, b.start));
-        if ver == Some(3) {
-            return Err(crate::Error::Unsupported(
-                "SoundFont 3 (Ogg Vorbis samples)".into(),
-            ));
-        }
-    }
     let sdta = list(&top, d, b"sdta").ok_or_else(|| bad("SoundFont without sample data"))?;
     let smpl = chunks(d, sdta.start, sdta.end)
         .into_iter()
@@ -154,6 +169,10 @@ pub fn read(d: &[u8]) -> Result<Bank> {
             })
     };
     let (phdr, pbag, pgen) = (table(b"phdr")?, table(b"pbag")?, table(b"pgen")?);
+    let (pmod, imod) = (
+        table(b"pmod").unwrap_or(0..0),
+        table(b"imod").unwrap_or(0..0),
+    );
     let (inst, ibag, igen, shdr) = (
         table(b"inst")?,
         table(b"ibag")?,
@@ -167,39 +186,57 @@ pub fn read(d: &[u8]) -> Result<Bank> {
     let mut samples = Vec::with_capacity(nsamples);
     for k in 0..nsamples {
         let at = shdr.start + 46 * k;
-        let start = (u32le(d, at + 20) as usize).min(frames);
-        let end = (u32le(d, at + 24) as usize).clamp(start, frames);
-        let ls = (u32le(d, at + 28) as usize).saturating_sub(start);
-        let le = (u32le(d, at + 32) as usize).saturating_sub(start);
         let kind = u16le(d, at + 44);
-        samples.push(Sample {
+        let mut s = Sample {
             name: text(&d[at..at + 20]),
             rate: u32le(d, at + 36).clamp(400, 384_000),
             format: SampleFormat::I16,
-            offset: smpl.start + 2 * start,
-            // ROM samples (bit 15) have no data here.
-            len: if kind & 0x8000 != 0 { 0 } else { end - start },
-            loop_start: ls,
-            loop_end: le,
+            offset: 0,
+            len: 0,
+            loop_start: 0,
+            loop_end: 0,
             root: d[at + 40].min(127),
             cents: i16::from(d[at + 41] as i8),
-        });
+        };
+        if kind & 0x10 != 0 {
+            // Packed: the ends are byte offsets, the loop counts from the sample's start.
+            let start = (u32le(d, at + 20) as usize).min(smpl.len());
+            let end = (u32le(d, at + 24) as usize).clamp(start, smpl.len());
+            s.format = SampleFormat::Packed(end - start);
+            s.offset = smpl.start + start;
+            s.len = ogg_frames(&d[smpl.start + start..smpl.start + end]);
+            s.loop_start = u32le(d, at + 28) as usize;
+            s.loop_end = u32le(d, at + 32) as usize;
+            samples.push(s);
+            continue;
+        }
+        let start = (u32le(d, at + 20) as usize).min(frames);
+        let end = (u32le(d, at + 24) as usize).clamp(start, frames);
+        s.offset = smpl.start + 2 * start;
+        s.loop_start = (u32le(d, at + 28) as usize).saturating_sub(start);
+        s.loop_end = (u32le(d, at + 32) as usize).saturating_sub(start);
+        // ROM samples (bit 15) have no data here.
+        s.len = if kind & 0x8000 != 0 { 0 } else { end - start };
+        samples.push(s);
     }
 
     // Instruments: their zones with absolute values.
     let ninst = (inst.len() / 22).saturating_sub(1);
-    let mut instruments: Vec<Vec<Gens>> = Vec::with_capacity(ninst);
+    type Inner = (Gens, [Vec<Modulator>; 2]);
+    let mut instruments: Vec<Vec<Inner>> = Vec::with_capacity(ninst);
     for k in 0..ninst {
         let at = inst.start + 22 * k;
         let b0 = usize::from(u16le(d, at + 20));
         let b1 = usize::from(u16le(d, at + 22 + 20));
-        let zones = bags(d, &ibag, &igen, b0, b1);
+        let zones = bags(d, &ibag, &igen, &imod, b0, b1);
         let mut global: Gens = [None; g::COUNT];
+        let mut all: Vec<Modulator> = Vec::new();
         let mut out = Vec::new();
-        for (i, z) in zones.into_iter().enumerate() {
+        for (i, (z, mods)) in zones.into_iter().enumerate() {
             if z[g::SAMPLE_ID].is_none() {
                 if i == 0 {
                     global = z;
+                    all = mods;
                 }
                 continue;
             }
@@ -209,7 +246,7 @@ pub fn read(d: &[u8]) -> Result<Bank> {
                     m[g] = z[g];
                 }
             }
-            out.push(m);
+            out.push((m, [all.clone(), mods]));
         }
         instruments.push(out);
     }
@@ -222,13 +259,15 @@ pub fn read(d: &[u8]) -> Result<Bank> {
         let at = phdr.start + 38 * k;
         let b0 = usize::from(u16le(d, at + 24));
         let b1 = usize::from(u16le(d, at + 38 + 24));
-        let zones = bags(d, &pbag, &pgen, b0, b1);
+        let zones = bags(d, &pbag, &pgen, &pmod, b0, b1);
         let mut global: Gens = [None; g::COUNT];
+        let mut all: Vec<Modulator> = Vec::new();
         let mut out = Vec::new();
-        for (i, pz) in zones.into_iter().enumerate() {
+        for (i, (pz, mods)) in zones.into_iter().enumerate() {
             let Some(inst_no) = pz[g::INSTRUMENT] else {
                 if i == 0 {
                     global = pz;
+                    all = mods;
                 }
                 continue;
             };
@@ -241,8 +280,12 @@ pub fn read(d: &[u8]) -> Result<Bank> {
             let Some(izones) = instruments.get(inst_no as u16 as usize) else {
                 continue;
             };
-            for iz in izones {
-                if let Some(z) = zone(&def, iz, &p, &samples) {
+            for (iz, [over, own]) in izones {
+                if let Some(mut z) = zone(&def, iz, &p, &samples) {
+                    z.rules = Some(Arc::new(Rules {
+                        gens: values(&def, iz, &p),
+                        mods: rules::modulators([over, own], [&all, &mods]),
+                    }));
                     out.push(z);
                 }
             }
@@ -325,6 +368,17 @@ fn zone(def: &[i16; g::COUNT], iz: &Gens, p: &Gens, samples: &[Sample]) -> Optio
         fixed_key: iz[g::KEYNUM]
             .filter(|k| (0..=127).contains(k))
             .map(|k| k as u8),
+        rules: None,
+    })
+}
+
+/// The generators of an instrument zone under a preset zone: the preset's add to them, but
+/// for the ones only an instrument may give.
+fn values(def: &[i16; g::COUNT], iz: &Gens, p: &Gens) -> [f32; g::COUNT] {
+    std::array::from_fn(|k| {
+        let own = matches!(k, 0..=4 | 12 | 41 | 43..=47 | 50 | 53 | 54 | 57 | 58);
+        let more = if own { 0 } else { p[k].unwrap_or(0) };
+        f32::from(iz[k].unwrap_or(def[k])) + f32::from(more)
     })
 }
 
@@ -480,5 +534,46 @@ mod tests {
         assert_eq!(z[1].root, 72);
         assert!((bank.frame(&bank.samples[0], 2) - 600.0 / 32768.0).abs() < 1e-6);
         assert!(bank.find(5, 0).is_some());
+        assert_eq!(z[0].rules.as_ref().unwrap().mods.len(), 8);
+    }
+
+    #[test]
+    fn packed_samples_wait_to_be_unpacked() {
+        // Two "Ogg" pages in place of sample A; what they hold is up to whoever unpacks them.
+        let mut ogg = vec![0u8; 200];
+        for (at, frames) in [(0, 10u64), (100, 300)] {
+            ogg[at..at + 4].copy_from_slice(b"OggS");
+            ogg[at + 6..at + 14].copy_from_slice(&frames.to_le_bytes());
+        }
+        let a: Vec<i16> = ogg
+            .chunks(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        let mut f = build("Test", &[("Piano", 0, 0)], &[("A", 22050, 60, &a)]);
+        let at = f.windows(4).position(|w| w == b"shdr").unwrap() + 8;
+        let word = |f: &mut Vec<u8>, k: usize, v: u32| {
+            f[at + k..at + k + 4].copy_from_slice(&v.to_le_bytes());
+        };
+        // Bytes, not frames; the loop from the sample's start; type mono, packed.
+        for (k, v) in [(20, 0), (24, 200), (28, 20), (32, 250)] {
+            word(&mut f, k, v);
+        }
+        f[at + 44] = 0x11;
+        let mut bank = crate::Bank::read(Arc::new(f)).unwrap();
+        assert_eq!(bank.samples[0].len, 300);
+        assert_eq!(
+            (bank.samples[0].loop_start, bank.samples[0].loop_end),
+            (20, 250)
+        );
+        assert_eq!(bank.frame(&bank.samples[0], 5), 0.0);
+        assert!(bank.packed(Some(&[false])).is_empty());
+        let packed = bank.packed(None);
+        assert_eq!(packed.len(), 1);
+        assert_eq!((*bank.data).as_ref()[packed[0].1.clone()], ogg[..]);
+        bank.unpack(vec![(0, vec![16384; 100])]);
+        assert_eq!(bank.samples[0].len, 300);
+        assert_eq!(bank.frame(&bank.samples[0], 5), 0.5);
+        assert_eq!(bank.frame(&bank.samples[0], 200), 0.0);
+        assert!(bank.packed(None).is_empty());
     }
 }

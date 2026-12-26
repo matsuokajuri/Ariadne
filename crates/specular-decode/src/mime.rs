@@ -1147,6 +1147,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     // (played through the user's SoundFont, else the built-in sounds). `.rmi` is RIFF MIDI.
     ("xi", Some("audio/x-xi")),
     ("sf2", Some("audio/x-soundfont")),
+    ("sf3", Some("audio/x-soundfont")),
     ("sfz", Some("audio/x-sfz")),
     ("dls", Some("audio/dls")),
     ("mid", Some("audio/midi")),

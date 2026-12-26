@@ -103,7 +103,7 @@ pub struct Settings {
     pub voice: u8,
     pub lyric_size: u8,
     pub lyric_more: bool,
-    /// MIDI 用的音色库；空的是自己找。
+    /// MIDI 用的音色库；空的是自己找，找不到用自带的。
     pub soundfont: String,
 
     // --- 字幕 ---
@@ -1113,7 +1113,9 @@ pub const TABS: &[Tab] = &[
                     row(
                         "soundfont",
                         key!("MIDI 音色库"),
-                        key!("支持 SoundFont（.sf2）文件。下次打开 MIDI 文件时生效"),
+                        key!(
+                            "未选择时使用内置的 MuseScore General。支持 SoundFont 文件（SF2、SF3），下次打开 MIDI 文件时生效"
+                        ),
                         File,
                     ),
                 ],
@@ -1525,6 +1527,14 @@ pub const TABS: &[Tab] = &[
                         key!("项目主页"),
                         key!("源代码、文档和问题反馈。以 GPL-3.0 许可证发布"),
                         Button(key!("打开")),
+                    ),
+                    row(
+                        "sounds",
+                        key!("内置 MIDI 音色库"),
+                        key!(
+                            "MuseScore General 0.2，以 MIT 许可证发布。© Frank Wen、Michael Cowgill、S. Christian Collins、Ethan Winer、Michael Schorsch"
+                        ),
+                        Button(key!("查看许可证")),
                     ),
                 ],
             },

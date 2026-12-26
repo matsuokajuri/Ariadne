@@ -248,6 +248,7 @@ pwsh app/ghostscript.ps1
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Географічні назви з [GeoNames](https://www.geonames.org) | Визначення місця зйомки за координатами фотографії без підключення до мережі | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Звуки інструментів MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Понад чотириста бібліотек, що входять до складу програми, і повні тексти їхніх ліцензій наведено у файлі [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) (китайською мовою; тексти ліцензій — мовою оригіналу).
 

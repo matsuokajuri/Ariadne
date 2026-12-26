@@ -248,6 +248,7 @@ Third-party works used:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Place names from [GeoNames](https://www.geonames.org) | Offline lookup of where a photo was taken, based on its coordinates | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI instrument sounds | [MIT](app/ariadne/sounds/MuseScore_General_License.md) |
 
 The more than four hundred libraries included in the program and the full text of their licenses are listed in [`app/THIRD-PARTY.md`](app/THIRD-PARTY.md) (in Chinese; license texts in the original).
 

@@ -248,6 +248,7 @@ Verwendete Werke Dritter:
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | Ortsnamen von [GeoNames](https://www.geonames.org) | Offline-Ermittlung des Aufnahmeorts anhand der Koordinaten eines Fotos | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | Instrumentenklänge für MIDI | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 Die mehr als vierhundert im Programm enthaltenen Bibliotheken und die vollständigen Texte ihrer Lizenzen sind in [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md) aufgeführt (auf Chinesisch; Lizenztexte im Original).
 

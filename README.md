@@ -248,6 +248,7 @@ Ariadne 的自有代码（`app` 目录）和编译后的程序采用 [GPL-3.0](L
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org) 的地名数据 | 根据照片坐标离线查询拍摄地点 | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI 乐器音色 | [MIT](app/ariadne/sounds/MuseScore_General_License.md) |
 
 程序包含的四百多个库及其许可证全文见 [`app/THIRD-PARTY.md`](app/THIRD-PARTY.md)。
 

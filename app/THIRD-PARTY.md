@@ -4,7 +4,8 @@
 
 以下库已编入 `ariadne.exe`，分别适用各自的许可证。来自 Specular 的部分（MIT）及其附带的数据和字体见
 [`packaging/THIRD-PARTY.md`](../packaging/THIRD-PARTY.md)；FFmpeg 见
-[`third_party/ffmpeg`](../third_party/ffmpeg)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
+[`third_party/ffmpeg`](../third_party/ffmpeg)；MIDI 音色库 MuseScore General（MIT）见
+[`app/ariadne/sounds`](ariadne/sounds)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
 
 ## 共 408 个
 

@@ -248,6 +248,7 @@ Ariadne의 자체 코드(`app` 폴더)와 빌드된 프로그램에는 [GPL-3.0]
 | [acadrust](https://crates.io/crates/acadrust) | DWG | MPL-2.0 |
 | [truehd](https://crates.io/crates/truehd) | Dolby TrueHD | Apache-2.0 |
 | [GeoNames](https://www.geonames.org)의 지명 데이터 | 사진의 좌표를 기준으로 촬영 장소를 오프라인으로 조회 | CC BY 4.0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) 0.2 | MIDI 악기 음색 | [MIT](../app/ariadne/sounds/MuseScore_General_License.md) |
 
 프로그램에 포함된 400개가 넘는 라이브러리와 해당 라이선스 전문은 [`app/THIRD-PARTY.md`](../app/THIRD-PARTY.md)에 나와 있습니다(중국어, 라이선스 본문은 원문).
 
