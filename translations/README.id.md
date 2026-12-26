@@ -81,6 +81,7 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 
 - **Hanya baca**: tidak ada fungsi untuk mengedit, mengonversi, atau menyimpan sebagai file lain, dan tidak ada file apa pun yang dibuat di folder Anda.
 - **Buka di program pengeditan**: tekan <kbd>Ctrl</kbd>+<kbd>E</kbd> atau klik tombol edit di bilah judul untuk membuka file saat ini di program pengeditan yang terinstal. Setelah file disimpan di program tersebut, konten yang baru ditampilkan secara otomatis dan posisi saat ini dipertahankan. Program pengeditan untuk setiap jenis file dapat ditentukan di pengaturan.
+- **Pembaruan otomatis**: saat program lain mengubah file saat ini atau foldernya, konten terbaru ditampilkan secara otomatis. Kecuali untuk file berukuran besar, program lain dapat menimpa file yang sedang terbuka.
 - **Pengoperasian yang konsisten**: pintasan dan posisi tombol untuk berpindah file, layar penuh, zoom, dan melihat informasi sama untuk semua jenis file. Hanya alat di bagian tengah yang berubah sesuai dengan jenis file.
 - **Informasi file**: tekan <kbd>I</kbd> untuk melihat detail file, seperti waktu, lokasi, dan perangkat pengambilan foto, penulis dokumen, atau pengodean video.
 - **Cari dan salin**: cari, pilih, dan salin teks dalam dokumen, buku elektronik, dan tabel. Tautan dapat dibuka, dan Anda dapat kembali ke posisi sebelumnya.

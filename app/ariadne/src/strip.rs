@@ -504,6 +504,13 @@ impl Strip {
             }
             let before = (self.at, self.off);
             self.go(to);
+            if !forward && before == (self.at, self.off) {
+                // 缩小以后几页一起露着，已经到底：从最上面的那页往回翻。
+                match self.at.checked_sub(u32::from(self.off <= 1.0)) {
+                    Some(p) => self.go(p),
+                    None => return false,
+                }
+            }
             return before != (self.at, self.off);
         }
         let to = if forward {
@@ -522,8 +529,12 @@ impl Strip {
         let most = (self.win.1 - 48.0).max(self.win.1 * 0.6);
         let d = if forward { -most } else { most };
         if self.flow == Flow::Scroll {
-            if self.height(self.at) + 2.0 * self.frame.pad <= self.win.1 + 1.0 && !self.frame.corner
-            {
+            let fits = |n: f32| {
+                let h = n * self.height(self.at) + (n - 1.0) * self.frame.gap;
+                h + 2.0 * self.frame.pad <= self.win.1 + 1.0
+            };
+            // 一屏能放好几页的，照样往前走一屏。
+            if fits(1.0) && !fits(2.0) && !self.frame.corner {
                 return self.turn(forward);
             }
             return self.scroll(0.0, d);
@@ -776,6 +787,24 @@ mod tests {
         assert!((p.y + 0.5 * p.h - 20.0).abs() < 2.0, "{p:?}");
         s.go_to(1, 0.0);
         assert_eq!(s.page(), 1);
+    }
+
+    #[test]
+    fn zoomed_out_pages_turn_back_from_the_end() {
+        // 缩小到一屏露着好几页。
+        let mut s = strip(10, Flow::Scroll, Fit::Free(0.2));
+        while s.scroll(0.0, -300.0) {}
+        for back in [Strip::turn, Strip::screen] {
+            let end = s.seen()[0].page;
+            let mut steps = 0;
+            while back(&mut s, false) {
+                steps += 1;
+                assert!(steps <= 10, "每次都要往前走");
+            }
+            assert!(steps > 0 && end > 0);
+            assert_eq!(s.seen()[0].page, 0);
+            while s.scroll(0.0, -300.0) {}
+        }
     }
 
     #[test]

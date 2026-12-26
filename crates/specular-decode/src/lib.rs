@@ -129,6 +129,7 @@ mod stac_dec;
 mod svg;
 mod svg_css;
 mod svg_fonts;
+mod svg_html;
 mod tdms_dec;
 pub mod text_dec;
 pub mod text_tags;

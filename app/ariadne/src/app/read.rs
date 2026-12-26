@@ -117,34 +117,45 @@ impl App {
 
     /// 后台画好了、量好了。
     pub(super) fn take_pages(&mut self) {
-        let mut said = None;
         let mut news = crate::words::News::default();
         let mut cells = None;
         let ui = self.ui();
         match (&mut self.reader, &mut self.grid) {
-            (Some(r), _) => (said, news) = r.take(),
+            (Some(r), _) => news = r.take(),
             (_, Some(g)) => cells = g.take(&ui),
             _ => return,
         }
         if let Some(c) = cells {
             self.put_cells(c);
         }
-        let lost = self.reader.as_ref().is_some_and(|r| r.lost);
-        if let Some(l) = self.item.as_mut().filter(|_| lost) {
-            let told = ariadne_read::no_pictures();
-            if !l.lacks.iter().any(|t| t == told) {
-                l.lacks.push(told.to_owned());
-                ui.set_lacks(l.lacks.join("\n").into());
-            }
-        }
-        if let Some(t) = said {
-            self.toast(&t);
+        let (reader, grid) = (self.reader.as_ref(), self.grid.as_ref());
+        let lacks = [
+            (reader.is_some_and(|r| r.lost), ariadne_read::no_pictures()),
+            (reader.is_some_and(|r| r.torn), ariadne_read::torn()),
+            (
+                reader.is_some_and(|r| !r.broken.is_empty()),
+                t!("部分页面无法显示"),
+            ),
+            (grid.is_some_and(|g| g.broken), t!("部分内容无法显示")),
+        ];
+        for (_, told) in lacks.into_iter().filter(|(on, _)| *on) {
+            self.lack(told);
         }
         if let Some(text) = news.copied {
             self.put(text, "");
         }
         self.show_found();
         self.layout();
+    }
+
+    /// 看着看着才知道有的地方显示不了。
+    pub(super) fn lack(&mut self, told: &str) {
+        let Some(l) = &mut self.item else { return };
+        if !l.lacks.iter().any(|t| t == told) {
+            l.lacks.push(told.to_owned());
+            let all = l.lacks.join("\n");
+            self.ui().set_lacks(all.into());
+        }
     }
 
     pub(super) fn lay_reader(&mut self) {
@@ -227,7 +238,7 @@ impl App {
         let size = book((ui.get_area_w(), ui.get_area_h()), self.book_flow(&ui));
         let (w, h, letters) = self.leaf;
         let same = (size.0 - w).abs() < 2.0 && (size.1 - h).abs() < 2.0;
-        if same && letters == self.style.letters {
+        if same && letters == self.style.letters && !self.retaste {
             return self.reflow_timer.stop();
         }
         if wait.is_zero() {
@@ -257,6 +268,7 @@ impl App {
                 (i, (page - from) as f32 / (to - from) as f32)
             });
         }
+        self.retaste = false;
         let ui = self.ui();
         self.fit_book(&ui);
         self.start(self.job(path));

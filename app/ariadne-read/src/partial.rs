@@ -57,6 +57,16 @@ const IN_CODING: &[(&str, Key, Key)] = &[
     ("layer data missing", key!("部分图层缺少数据"), NONE),
     ("text not shown", key!("文字未显示"), NONE),
     (
+        "HTML text simplified",
+        key!("内嵌的 HTML 文字仅显示基本样式"),
+        NONE,
+    ),
+    (
+        "HTML content not shown",
+        key!("部分内嵌的 HTML 内容未显示"),
+        NONE,
+    ),
+    (
         "clipping ignored",
         key!("剪裁未生效，可能显示多余内容"),
         NONE,
@@ -174,6 +184,129 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("too large", key!("零件过多，仅显示一部分"), NONE),
 ];
 
+/// 图纸和地图的备注，写法同上；先写的先认。
+const IN_DRAWINGS: &[(&str, Key, Key)] = &[
+    (
+        "images are drawn as their frames",
+        key!("外部图片仅显示边框"),
+        NONE,
+    ),
+    ("viewports are not shown", key!("部分视口未显示"), NONE),
+    ("contains itself", NONE, NONE),
+    ("reference cycle", NONE, NONE),
+    (
+        "nested too deeply",
+        key!("图块嵌套过深，部分内容未显示"),
+        NONE,
+    ),
+    ("linetype ", NONE, NONE),
+    ("is not defined", key!("部分图块缺少定义，未显示"), NONE),
+    ("control polygon", key!("部分样条曲线的形状不准确"), NONE),
+    ("drawn solid", key!("部分填充图案显示为纯色"), NONE),
+    (
+        "drawn as filled rectangles",
+        key!("图形过多，缩小时以方块表示"),
+        NONE,
+    ),
+    (
+        "unknown commands skipped",
+        key!("已跳过无法识别的指令"),
+        NONE,
+    ),
+    ("skipped a ", key!("已跳过损坏的数据"), NONE),
+    // 太大、太多的。
+    ("too much tag text", NONE, NONE),
+    ("too many", key!("内容过多，仅显示一部分"), NONE),
+    (" limit", key!("内容过多，仅显示一部分"), NONE),
+    (" array was cut", key!("内容过多，仅显示一部分"), NONE),
+    ("cut short after", key!("内容过多，仅显示一部分"), NONE),
+    ("only the first", key!("内容过多，仅显示一部分"), NONE),
+    ("only its first", key!("内容过多，仅显示一部分"), NONE),
+    // 没读完的。
+    ("stopped at line", key!("文件不完整，末尾数据缺失"), NONE),
+    ("ends inside", key!("文件不完整，末尾数据缺失"), NONE),
+    ("truncated", key!("文件不完整，末尾数据缺失"), NONE),
+    (
+        "the header promises",
+        key!("文件不完整，末尾数据缺失"),
+        NONE,
+    ),
+    // 地图自己的说法。
+    (
+        "update to a chart cell",
+        key!("此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"),
+        NONE,
+    ),
+    (
+        "network links are not followed",
+        key!("网络链接中的内容未加载"),
+        NONE,
+    ),
+    (
+        "ground overlays are not shown",
+        key!("地面叠加图像未显示"),
+        NONE,
+    ),
+    (
+        "geometries are not shown",
+        key!("部分类型的图形不受支持，未显示"),
+        NONE,
+    ),
+    (
+        "drawn as stored",
+        key!("部分图层使用其他坐标系，位置可能不准确"),
+        NONE,
+    ),
+    (
+        "different coordinate systems",
+        key!("部分图层使用其他坐标系，位置可能不准确"),
+        NONE,
+    ),
+    ("(.dbf) is unreadable", key!("属性表已损坏，无法读取"), NONE),
+    (
+        "no attribute table (.dbf)",
+        key!("缺少属性表文件（.dbf）"),
+        NONE,
+    ),
+    (
+        "no attribute file (.mid)",
+        key!("缺少属性表文件（.mid）"),
+        NONE,
+    ),
+    (
+        "could not be projected",
+        key!("部分位置无法换算，未显示"),
+        NONE,
+    ),
+    ("have no position", NONE, NONE),
+    ("nodes outside the file", NONE, NONE),
+    ("heights and measures", NONE, NONE),
+    ("nested columns are not shown", NONE, NONE),
+    ("layer ", key!("部分图层无法读取，未显示"), NONE),
+    // 坏了的。
+    (
+        "checksum does not match",
+        key!("文件校验不一致，数据可能已损坏"),
+        NONE,
+    ),
+    (
+        "wrong checksum",
+        key!("已跳过损坏的数据"),
+        key!("已跳过 {n} 处损坏的数据"),
+    ),
+    (
+        "damaged records",
+        key!("已跳过损坏的数据"),
+        key!("已跳过 {n} 处损坏的数据"),
+    ),
+    ("damaged", key!("已跳过损坏的数据"), NONE),
+    ("unreadable", key!("已跳过损坏的数据"), NONE),
+    ("points outside", key!("已跳过损坏的数据"), NONE),
+    ("negative length", key!("已跳过损坏的数据"), NONE),
+    ("is not a Feature", key!("已跳过损坏的数据"), NONE),
+    ("has no definition", key!("已跳过损坏的数据"), NONE),
+];
+
 /// 没列在上面、但看得出是缺了东西的说法。
 const LACKS: &[&str] = &[
     "not shown",
@@ -248,12 +381,20 @@ fn coding(format: Format, text: &str) -> Vec<String> {
 
 /// 模型的备注里说没读全的地方。
 pub(crate) fn of_notes(notes: &[String]) -> Vec<String> {
+    told(notes, IN_NOTES)
+}
+
+/// 图纸和地图的备注里说没读全的地方。
+pub(crate) fn of_drawing(warnings: &[String]) -> Vec<String> {
+    told(warnings, IN_DRAWINGS)
+}
+
+fn told(notes: &[String], known: &[(&str, Key, Key)]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for n in notes {
         let t = if let Some(own) = n.strip_prefix(OWN) {
             own.to_owned()
-        } else if let Some((english, bare, counted)) = IN_NOTES.iter().find(|(e, ..)| n.contains(e))
-        {
+        } else if let Some((english, bare, counted)) = known.iter().find(|(e, ..)| n.contains(e)) {
             // 数写在句子最前面，或者紧挨着这个词。
             let near = number(n, n.find(english).map_or(0, |p| n[..p].trim_end().len()));
             let first = n.split(' ').next().unwrap_or_default();
@@ -301,6 +442,28 @@ mod tests {
         assert_eq!(
             of(Format::Psd, "8-bit (1 adjustment layer not drawn)"),
             "1 个调整图层未生效"
+        );
+    }
+
+    #[test]
+    fn warnings_of_drawings() {
+        let of = |n: &[&str]| of_drawing(&n.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        assert_eq!(
+            of(&[
+                "linetype DASH is not defined",
+                "block A is not defined",
+                "block B is not defined",
+                "12 damaged records were skipped",
+                "too many features; the rest are not shown",
+                "3 records have no position and are not drawn",
+                "layer roads is not shown: bad blob",
+            ]),
+            [
+                "部分图块缺少定义，未显示",
+                "已跳过 12 处损坏的数据",
+                "内容过多，仅显示一部分",
+                "部分图层无法读取，未显示",
+            ]
         );
     }
 

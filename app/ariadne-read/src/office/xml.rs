@@ -205,6 +205,14 @@ impl Rels {
             .map(|r| r.target.as_str())
     }
 
+    /// `id` 指着文件外面的东西：在哪儿。
+    pub fn outside(&self, id: &str) -> Option<&str> {
+        self.0
+            .get(id)
+            .filter(|r| r.external)
+            .map(|r| r.target.as_str())
+    }
+
     /// 链接指着哪：外面的地址，或者自己的一个零件（`#` 开头）。
     pub fn link(&self, id: &str) -> Option<String> {
         let r = self.0.get(id)?;
@@ -366,6 +374,20 @@ const KNOWN: [&str; 24] = [
     "xr", "v", "wne", "cx", "cx1", "cx2", "cx3", "cx5", "cx6", "cx7", "cx8",
 ];
 
+/// 首选的内容我们画不出来，后备的那份倒是一张画好的图（嵌入的对象、墨迹）或者一句说明
+/// （切片器）：用后备的。
+fn better(choice: &roxmltree::Node<'_, '_>, spare: Option<&roxmltree::Node<'_, '_>>) -> bool {
+    let Some(spare) = spare else { return false };
+    let has = |n: &roxmltree::Node<'_, '_>, names: &[&str]| {
+        n.descendants()
+            .any(|d| d.is_element() && names.contains(&d.tag_name().name()))
+    };
+    has(choice, &["oleObj", "control", "contentPart"])
+        && !has(choice, &["pic"])
+        && has(spare, &["pic"])
+        || has(choice, &["slicer"])
+}
+
 pub fn parse(text: &str) -> Option<El> {
     // 老格式开头写着是哪种文档（`<!DOCTYPE …>`），要认；自己定义的“实体”没有哪种文档用，
     // 却能让几百字节展开成几个 GB，不认。
@@ -406,10 +428,11 @@ fn grow(n: roxmltree::Node<'_, '_>, out: &mut Vec<El>, depth: usize) {
                 && c.attribute("Requires")
                     .is_some_and(|r| r.split_whitespace().all(|p| KNOWN.contains(&p)))
         };
+        let spare = n.children().find(|c| c.tag_name().name() == "Fallback");
         let pick = n
             .children()
-            .find(able)
-            .or_else(|| n.children().find(|c| c.tag_name().name() == "Fallback"));
+            .find(|c| able(c) && !better(c, spare.as_ref()))
+            .or(spare);
         for k in pick
             .iter()
             .flat_map(|p| p.children())

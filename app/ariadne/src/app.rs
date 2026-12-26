@@ -100,6 +100,8 @@ enum Reply {
     Handed(String, bool, Result<(), String>),
     /// 正看的文件，别的软件存了新的内容。
     Changed(u64),
+    /// 它的文件夹里多了、少了文件。
+    Around(u64),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -262,6 +264,12 @@ pub struct App {
     rows: Rc<VecModel<Track>>,
     /// 这一首是接着上一首自动放的，放不了就再往下。
     auto: bool,
+    /// 自己接着放时没放成的，不再去试。
+    missed: std::collections::HashSet<PathBuf>,
+    /// 放完了，该做的已经做过。
+    done: bool,
+    /// 正看着的文件已经从文件夹里删掉、移走了；换了别的就不再列着它。
+    gone: Option<PathBuf>,
     roll_zoom: f32,
     /// 卷帘里没有选中的声部，画得淡。
     faded: u16,
@@ -310,6 +318,10 @@ pub struct App {
     editor_timer: Timer,
     /// 文件改过了，等一下重新读。
     reload_timer: Timer,
+    /// 换了字体、行距、代码的显示方式，正等着重新排。
+    retaste: bool,
+    /// 该重新列文件夹了。
+    relist_timer: Timer,
 }
 
 impl App {
@@ -389,6 +401,9 @@ impl App {
                 list_cancel: CancelToken::new(),
                 rows: Rc::default(),
                 auto: false,
+                missed: std::collections::HashSet::new(),
+                done: false,
+                gone: None,
                 roll_zoom: 1.0,
                 faded: 0,
                 grab: None,
@@ -423,6 +438,8 @@ impl App {
                 enrol_timer: Timer::default(),
                 editor_timer: Timer::default(),
                 reload_timer: Timer::default(),
+                retaste: false,
+                relist_timer: Timer::default(),
             })
         });
         let mut a = app.borrow_mut();
@@ -527,24 +544,12 @@ impl App {
         if !auto {
             self.stop_looking();
         }
-        self.stop_playing();
+        self.forget_gone();
+        self.depart();
         crate::crash::viewing(&path);
-        self.want = None;
-        self.going = None;
-        self.again = None;
-        self.chapter = None;
-        self.first = None;
-        self.staying = None;
-        self.reload_timer.stop();
-        self.visit += 1;
-        self.visiting.cancel();
-        self.visiting = CancelToken::new();
-        self.step_timer.stop();
-        self.reflow_timer.stop();
-        // 上一个文件的菜单和提示不带到这一个。
-        self.ui().set_menu(0);
-        self.hide_toast(Duration::ZERO);
-        self.drop_lock();
+        if !auto {
+            self.missed.clear();
+        }
         let ui = self.ui();
         self.fit_book(&ui);
         self.watch_file();
@@ -562,6 +567,33 @@ impl App {
                 a.clear_picture(t!("正在打开…"));
             }
         });
+    }
+
+    /// 不看原来的了：为它做的、等着做的都不要了。
+    fn depart(&mut self) {
+        self.stop_playing();
+        self.cancel.cancel();
+        self.seq += 1;
+        self.loading = false;
+        self.want = None;
+        self.going = None;
+        self.again = None;
+        self.chapter = None;
+        self.first = None;
+        self.staying = None;
+        self.retaste = false;
+        self.done = false;
+        self.visit += 1;
+        self.visiting.cancel();
+        self.visiting = CancelToken::new();
+        self.reload_timer.stop();
+        self.step_timer.stop();
+        self.reflow_timer.stop();
+        self.slow_timer.stop();
+        // 上一个文件的菜单和提示不带到这一个。
+        self.ui().set_menu(0);
+        self.hide_toast(Duration::ZERO);
+        self.drop_lock();
     }
 
     fn show_place(&self) {
@@ -597,6 +629,7 @@ impl App {
         let bare = bare.and_then(|w| w.strip_suffix(after)).unwrap_or(why);
         self.clear_picture(bare);
         self.ui().set_failed(true);
+        self.tell_controls();
     }
 
     fn clear_picture(&mut self, message: &str) {
@@ -723,7 +756,7 @@ impl App {
                     }
                     if e.locked && !self.auto {
                         self.ask_password();
-                    } else if !(self.auto && self.next_track(true)) {
+                    } else if !(self.auto && self.skip_missed()) {
                         self.fail(&e.why);
                         self.keep_showing();
                     }
@@ -766,8 +799,9 @@ impl App {
                 Reply::Enrolled(bad) => self.enrolled(bad),
                 Reply::Editors(v) => self.editors_found(v),
                 Reply::Handed(name, big, r) => self.handed(&name, big, r),
-                Reply::Changed(v) if v != self.visit => {}
+                Reply::Changed(v) | Reply::Around(v) if v != self.visit => {}
                 Reply::Changed(_) => self.file_changed(),
+                Reply::Around(_) => self.relist(Duration::ZERO),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
                 | Reply::Trial(v, _)
@@ -1413,7 +1447,14 @@ impl App {
         if let Some(dir) = self.path().and_then(|p| p.parent()) {
             d = d.set_directory(dir);
         }
-        self.ask(d, App::add_sub);
+        let visit = self.visit;
+        self.ask(d, move |a, p| {
+            if a.visit == visit {
+                a.add_sub(p);
+            } else {
+                a.toast(edit::moved_on());
+            }
+        });
     }
 
     fn ask(&self, mut dialog: rfd::AsyncFileDialog, then: impl Fn(&mut App, &Path) + 'static) {

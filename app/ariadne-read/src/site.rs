@@ -4,6 +4,8 @@
 //! （`file://主机/…`、`\\主机\…`）；它要的每一样东西都要先问过这里，这里只给显示用得着的几类，
 //! 脚本想读的数据一概不给。
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Arc;
 
@@ -41,6 +43,8 @@ pub struct Site {
     kind: Kind,
     /// 网页自己的路径，照网址的写法：`C:/a/b.html`、`/主机/共享/b.html`。
     own: String,
+    /// 要过、没给成的图片和样式。
+    lost: RefCell<HashSet<String>>,
 }
 
 impl Site {
@@ -51,7 +55,13 @@ impl Site {
             page: Arc::clone(page),
             kind,
             own: slashed(&path),
+            lost: RefCell::default(),
         }
+    }
+
+    /// 有几个图片和样式没加载。
+    pub fn lost(&self) -> usize {
+        self.lost.borrow().len()
     }
 
     pub fn address(&self) -> String {
@@ -85,6 +95,11 @@ impl Site {
                         "body": base64::engine::general_purpose::STANDARD.encode(body),
                     }),
                 )
+            }
+            None if matches!(what, "Image" | "Stylesheet") => {
+                self.lost.borrow_mut().insert(url.to_owned());
+                let answer = json!({ "requestId": id, "errorReason": "Failed" });
+                ("Fetch.failRequest", answer)
             }
             // 要去别处的网页说“取消了”，浏览器就留在原来那一页，不换成出错的页面。
             None if what == "Document" => (

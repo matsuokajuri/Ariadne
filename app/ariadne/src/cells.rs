@@ -47,6 +47,8 @@ enum Key {
 enum Got {
     Tile(Tile, Option<SharedPixelBuffer<slint::Rgba8Pixel>>),
     Tally(usize, [u64; 4], Tally),
+    /// 这一件中途出错了。
+    Broken(Key),
 }
 
 /// 每张工作表各自停在哪儿。
@@ -95,6 +97,8 @@ pub struct Grid {
     stands: Vec<Stand>,
     press: Press<Key>,
     rx: mpsc::Receiver<Got>,
+    /// 有的地方没画成。
+    pub broken: bool,
     tiles: HashMap<Tile, (u64, Option<Image>)>,
     version: u64,
     /// 正显示的是照哪个倍数画的；新的倍数全画好了才换过去，中间不闪白。
@@ -142,13 +146,21 @@ impl Grid {
         let (tx, rx) = mpsc::channel();
         let t = Arc::clone(&table);
         let ring = Arc::clone(&wake);
-        let press = Press::new("ariadne-table", 3, move |k, cancel| {
+        let broke = {
+            let (tx, ring) = (tx.clone(), Arc::clone(&wake));
+            move |k| {
+                let _ = tx.send(Got::Broken(k));
+                ring();
+            }
+        };
+        let draw = move |k, cancel: &CancelToken| {
             let got = work(&*t, k, cancel);
             if !cancel.is_cancelled() {
                 let _ = tx.send(got);
                 ring();
             }
-        });
+        };
+        let press = Press::new("ariadne-table", 3, draw, broke);
         let n = table.tabs().len();
         let mut parts = 0u32;
         let starts = std::iter::once(0)
@@ -164,6 +176,7 @@ impl Grid {
             stands: vec![Stand::default(); n.max(1)],
             press,
             rx,
+            broken: false,
             tiles: HashMap::new(),
             version: 0,
             shown: 0,
@@ -300,6 +313,12 @@ impl Grid {
                     self.tiles.insert(t, (self.version, image));
                 }
                 Got::Tally(tab, area, t) => self.tally = Some((tab, area, t)),
+                Got::Broken(k) => {
+                    self.broken = true;
+                    if let Key::Tile(t) = k {
+                        self.tiles.insert(t, (self.version, None));
+                    }
+                }
             }
         }
         self.copied.1.try_iter().last()

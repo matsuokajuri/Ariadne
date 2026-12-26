@@ -276,7 +276,7 @@ pub(crate) fn pages(
     search: Option<String>,
 ) -> Result<Arc<dyn Session>> {
     let book = Book::open_html(doc, &Default::default()).map_err(map_epub_err)?;
-    let inner = crate::epub_dec::open_book(book, source.clone(), format)?;
+    let inner = crate::epub_dec::open_document(book, source.clone(), format)?;
     let shared = Arc::new(Shared {
         model,
         facts,

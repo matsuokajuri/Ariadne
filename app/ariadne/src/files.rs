@@ -295,7 +295,11 @@ fn is_private(_: &std::fs::DirEntry) -> bool {
 }
 
 /// 一个文件夹里能打开的文件，照设置里说的排好了。列一次就够：换着看里面的哪一个，都从这里取。
-pub struct Folder(Vec<PathBuf>);
+pub struct Folder {
+    all: Vec<PathBuf>,
+    /// 正要看的那个还在文件夹里。
+    pub real: bool,
+}
 
 impl Folder {
     /// 列出 `dir`；`own` 是正要看的那个，什么类型都算。会很慢（网络盘、几万个文件），
@@ -326,11 +330,15 @@ impl Folder {
                 (wanted || file).then(|| Entry::new(path, about.as_ref()))
             })
             .collect();
-        if let Some(own) = own.filter(|own| !v.iter().any(|e| e.path == *own)) {
+        let lost = own.filter(|own| !v.iter().any(|e| e.path == *own));
+        if let Some(own) = lost {
             v.push(Entry::read(own.to_path_buf(), by));
         }
         sort(&mut v, by);
-        Folder(v.into_iter().map(|e| e.path).collect())
+        Folder {
+            all: v.into_iter().map(|e| e.path).collect(),
+            real: lost.is_none(),
+        }
     }
 
     /// `path` 旁边的文件和它自己的位置；`path` 自己总在里面。走哪些听设置的。
@@ -344,20 +352,20 @@ impl Folder {
                 is_media(p) && (!near || kind(p) == own)
             }
         };
-        let list = self.0.iter().filter(|p| *p == path || same(p));
+        let list = self.all.iter().filter(|p| *p == path || same(p));
         let v: Vec<PathBuf> = list.cloned().collect();
         let at = v.iter().position(|p| p == path).unwrap_or(0);
         (v, at)
     }
 
     pub fn has(&self, path: &Path) -> bool {
-        self.0.iter().any(|p| p == path)
+        self.all.iter().any(|p| p == path)
     }
 
     /// 打开这个文件夹时看哪些：能看能放的，文字不算；一个也没有，才看文字。
     pub fn shown(&self) -> impl Iterator<Item = &PathBuf> {
-        let media = self.0.iter().any(|p| is_media(p));
-        self.0.iter().filter(move |p| is_media(p) == media)
+        let media = self.all.iter().any(|p| is_media(p));
+        self.all.iter().filter(move |p| is_media(p) == media)
     }
 }
 

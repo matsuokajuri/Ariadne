@@ -30,6 +30,7 @@ mod permit;
 pub mod pixels;
 mod plain;
 mod postscript;
+mod remarks;
 mod scratch;
 mod shape;
 mod site;
@@ -299,6 +300,13 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     show(file)
 }
 
+/// 笔记、Markdown 里引用了、但没显示出来的图片。
+fn left_out(s: &dyn Session) -> Option<String> {
+    let all = &s.header()?.summary;
+    let (_, n) = all.iter().find(|(k, _)| *k == "pictures-not-shown")?;
+    Some(tf!("{n} 张图片未显示", n))
+}
+
 /// 图纸查看器说“这种对象没画”时的写法，前面是对象的名字。
 const NOT_DRAWN: &str = " entities are not drawn";
 
@@ -364,6 +372,15 @@ pub fn torn() -> &'static str {
 }
 
 fn undrawn(s: &dyn Session) -> Vec<String> {
+    let mut all = remarks::of(s);
+    // 换成预览图的，图本身缺什么不用再说。
+    if all.is_empty() || s.info().format != Format::Eps {
+        all.extend(lacking(s));
+    }
+    all
+}
+
+fn lacking(s: &dyn Session) -> Vec<String> {
     if let Some(m) = s.mesh() {
         let told = partial::of_notes(&m.mesh.notes);
         let mut lost: Vec<&str> = m
@@ -387,24 +404,33 @@ fn undrawn(s: &dyn Session) -> Vec<String> {
         if !torn.is_empty() {
             return torn;
         }
-        let own = postscript::note(s);
-        let told = if own.is_some() {
-            Vec::new()
-        } else {
-            partial::of_coding(s)
-        };
-        return own.into_iter().chain(told).chain(unshown(s)).collect();
+        return partial::of_coding(s)
+            .into_iter()
+            .chain(slices::missing(s))
+            .chain(left_out(s))
+            .chain(unshown(s))
+            .collect();
     };
-    let mut kinds: Vec<&str> = d
-        .prepared
-        .scene
-        .warnings
+    let warnings = &d.prepared.scene.warnings;
+    let (objects, others): (Vec<_>, Vec<_>) = warnings
+        .iter()
+        .cloned()
+        .partition(|w| w.ends_with(NOT_DRAWN));
+    let mut kinds: Vec<&str> = objects
         .iter()
         .filter_map(|w| w.strip_suffix(NOT_DRAWN))
         .map(entity)
         .collect();
     kinds.dedup();
     let lost = some(kinds);
+    // `external reference 名字 is not loaded`
+    let outside = |w: &str| {
+        let name = w.strip_prefix("external reference ")?;
+        Some(name.strip_suffix(" is not loaded")?.to_owned())
+    };
+    let (names, others): (Vec<_>, Vec<_>) = others.into_iter().partition(|w| outside(w).is_some());
+    let names: Vec<String> = names.iter().filter_map(|w| outside(w)).collect();
+    let names = some(names.iter().map(String::as_str).collect());
     let fonts = d.prepared.missing_fonts.iter().map(|f| f.file.as_str());
     let fonts = some(
         fonts
@@ -413,6 +439,8 @@ fn undrawn(s: &dyn Session) -> Vec<String> {
     );
     lost.map(|l| tf!("未显示：{kinds}", kinds = l))
         .into_iter()
+        .chain(names.map(|n| tf!("未加载外部参照：{files}", files = n)))
+        .chain(partial::of_drawing(&others))
         .chain(fonts.map(|f| tf!("缺少字体：{fonts}", fonts = f)))
         .collect()
 }

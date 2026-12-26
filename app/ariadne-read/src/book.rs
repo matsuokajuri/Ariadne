@@ -3,8 +3,8 @@
 //! 这样的书请 Edge 一章一章印成 PDF（见 [`crate::web`]），再按顺序接成一本；
 //! 普通的书还是内置引擎排，又快又不求人。书里的东西都从内存里递过去，不落到硬盘上。
 
-use std::collections::{BTreeSet, HashMap};
-use std::sync::{Arc, OnceLock};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::{Value, json};
 use specular_core::{CancelToken, Raster, Source};
@@ -18,6 +18,7 @@ pub use specular_epub::Side;
 use specular_epub::{Book, Direction, decode_text, resolve};
 
 use crate::plain::{Leaf, Taste, leaf, taste};
+use crate::remarks;
 use crate::web::{Batch, Paper, typesetter};
 
 const HOST: &str = "http://book.invalid/";
@@ -55,15 +56,23 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 /// 排好一本书，当作 `source` 的内容。
 fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let texts = Texts::read(&book);
-    if texts.need_browser(&book)
-        && let Some(setter) = typesetter()
-    {
-        let print = Print::new(&book, texts);
-        match print.run(setter, source, format) {
-            Ok(s) => return Ok(s),
-            Err(e) => specular_log::warn!(target: specular_log::DECODE, "电子书改用内置引擎：{e}"),
+    let mut told = Vec::new();
+    if texts.need_browser(&book) {
+        if let Some(setter) = typesetter() {
+            let print = Print::new(&book, texts);
+            match print.run(setter, source, format) {
+                Ok(s) => {
+                    remarks::put(source, told);
+                    return Ok(s);
+                }
+                Err(e) => {
+                    specular_log::warn!(target: specular_log::DECODE, "电子书改用内置引擎：{e}");
+                }
+            }
         }
+        told.push(t!("无法使用 Microsoft Edge 排版，部分版式可能无法正确显示").to_owned());
     }
+    remarks::put(source, told);
     specular_decode::open_book(book, Arc::clone(source), format)
 }
 
@@ -247,6 +256,8 @@ struct Print<'a> {
     taste: Taste,
     lang: String,
     torn: usize,
+    /// 书里没有的图片。
+    lost: Mutex<HashSet<String>>,
 }
 
 impl<'a> Print<'a> {
@@ -301,6 +312,7 @@ impl<'a> Print<'a> {
             leaf: leaf(),
             taste: taste(),
             torn,
+            lost: Mutex::default(),
         }
     }
 
@@ -353,6 +365,37 @@ impl<'a> Print<'a> {
             margin: margin / k,
             letters: 1.0,
         }
+    }
+
+    fn find(&self, address: &str) -> Option<(Vec<u8>, String)> {
+        let whole = address.strip_prefix(HOST)?;
+        let (path, _) = resolve("", whole)?;
+        if let Some(&i) = self.at.get(&path) {
+            let text = &self.docs[i].1;
+            let kind = self.book.media_type_of(&path);
+            if path == COVER || whole.ends_with(LOOSE) || kind == "text/html" {
+                return Some((text.clone().into_bytes(), "text/html; charset=utf-8".into()));
+            }
+            if kind.starts_with("image/") && kind != "image/svg+xml" {
+                // 正文里直接列了一张图。
+                let page = format!("<!DOCTYPE html><img src=\"{HOST}{}?\">", escape(&path));
+                return Some(if whole.ends_with('?') {
+                    (self.book.read(&path)?.into_vec(), kind)
+                } else {
+                    (page.into_bytes(), "text/html; charset=utf-8".into())
+                });
+            }
+            let kind = if kind == "image/svg+xml" {
+                "image/svg+xml; charset=utf-8"
+            } else {
+                "application/xhtml+xml; charset=utf-8"
+            };
+            return Some((plain_names(text).into_bytes(), kind.into()));
+        }
+        Some((
+            self.book.read(&path)?.into_vec(),
+            self.book.media_type_of(&path),
+        ))
     }
 
     fn spine_of(&self, i: usize) -> Option<usize> {
@@ -436,6 +479,11 @@ impl<'a> Print<'a> {
             source: Arc::clone(source),
             format,
             torn: self.torn,
+            lost: !self
+                .lost
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_empty(),
         });
         Bound::page(&bound, 0)
     }
@@ -510,35 +558,13 @@ impl Batch for Print<'_> {
         format!("{HOST}{}{loose}", escape(&self.docs[i].0))
     }
 
-    fn serve(&self, address: &str) -> Option<(Vec<u8>, String)> {
-        let whole = address.strip_prefix(HOST)?;
-        let (path, _) = resolve("", whole)?;
-        if let Some(&i) = self.at.get(&path) {
-            let text = &self.docs[i].1;
-            let kind = self.book.media_type_of(&path);
-            if path == COVER || whole.ends_with(LOOSE) || kind == "text/html" {
-                return Some((text.clone().into_bytes(), "text/html; charset=utf-8".into()));
-            }
-            if kind.starts_with("image/") && kind != "image/svg+xml" {
-                // 正文里直接列了一张图。
-                let page = format!("<!DOCTYPE html><img src=\"{HOST}{}?\">", escape(&path));
-                return Some(if whole.ends_with('?') {
-                    (self.book.read(&path)?.into_vec(), kind)
-                } else {
-                    (page.into_bytes(), "text/html; charset=utf-8".into())
-                });
-            }
-            let kind = if kind == "image/svg+xml" {
-                "image/svg+xml; charset=utf-8"
-            } else {
-                "application/xhtml+xml; charset=utf-8"
-            };
-            return Some((plain_names(text).into_bytes(), kind.into()));
+    fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)> {
+        let found = self.find(address);
+        if picture && found.is_none() {
+            let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
+            lost.insert(address.to_owned());
         }
-        Some((
-            self.book.read(&path)?.into_vec(),
-            self.book.media_type_of(&path),
-        ))
+        found
     }
 
     fn look(&self, i: usize) -> String {
@@ -603,6 +629,8 @@ struct Bound {
     format: Format,
     chapters: OnceLock<Vec<Option<Arc<str>>>>,
     torn: usize,
+    /// 有图片没显示出来。
+    lost: bool,
 }
 
 impl Bound {
@@ -639,7 +667,9 @@ struct Sheet {
 
 impl Session for Sheet {
     fn unshown(&self) -> Vec<Unshown> {
-        vec![Unshown::Damaged(self.book.torn)]
+        let mut out = vec![Unshown::Damaged(self.book.torn)];
+        out.extend(self.book.lost.then_some(Unshown::Pictures));
+        out
     }
     fn info(&self) -> &ImageInfo {
         &self.info

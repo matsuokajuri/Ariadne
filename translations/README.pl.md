@@ -81,6 +81,7 @@ Ponadto elementy sterujące wideo są wyświetlane na obrazie i znikają, gdy my
 
 - **Tylko do odczytu**: program nie ma funkcji edycji, konwersji ani zapisywania pod inną nazwą i nie tworzy żadnych plików w folderach użytkownika.
 - **Otwieranie w programie do edycji**: naciśnij klawisze <kbd>Ctrl</kbd>+<kbd>E</kbd> lub kliknij przycisk „Edytuj” na pasku tytułu, aby otworzyć bieżący plik w zainstalowanym programie do edycji. Po zapisaniu pliku w tym programie nowa zawartość jest wyświetlana automatycznie, a bieżące miejsce zostaje zachowane. W ustawieniach można wskazać program do edycji dla każdego typu plików.
+- **Automatyczna aktualizacja**: gdy inny program zmieni bieżący plik lub jego folder, automatycznie wyświetlana jest najnowsza zawartość. Z wyjątkiem większych plików inne programy mogą zapisywać zmiany w otwartym pliku.
 - **Jednolita obsługa**: skróty klawiaturowe i położenie przycisków służących do przełączania plików, włączania pełnego ekranu, zmiany powiększenia i wyświetlania informacji są takie same dla wszystkich typów plików. Zależnie od typu pliku zmieniają się tylko narzędzia pośrodku.
 - **Informacje o pliku**: naciśnij klawisz <kbd>I</kbd>, aby wyświetlić szczegóły pliku, na przykład datę i miejsce wykonania zdjęcia oraz użyte urządzenie, autora dokumentu lub kodek wideo.
 - **Wyszukiwanie i kopiowanie**: w dokumentach, książkach elektronicznych i tabelach można wyszukiwać, zaznaczać i kopiować tekst. Można też otwierać linki, a następnie wracać do poprzedniego miejsca.

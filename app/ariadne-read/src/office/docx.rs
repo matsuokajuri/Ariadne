@@ -1813,6 +1813,11 @@ impl Word {
             .and_then(|i| i.at("r:id").or(i.at("o:relid")))
             .and_then(|id| look.rels.target(id))
             .map(str::to_owned);
+        let named = e.kid("imagedata").and_then(|i| {
+            ["r:id", "o:relid", "r:href"]
+                .iter()
+                .find_map(|k| i.at(k).filter(|v| !v.is_empty()))
+        });
         let art = e
             .kid("textpath")
             .and_then(|t| t.at("string"))
@@ -1836,7 +1841,7 @@ impl Word {
             }
         } else {
             let filled = e.at("filled").is_none_or(truth)
-                && image.is_none()
+                && named.is_none()
                 && line.is_none()
                 && !kind.ends_with("_t75");
             let stroked =
@@ -1884,6 +1889,11 @@ impl Word {
                     r2(iw),
                     r2(ih)
                 );
+            } else if let Some(id) = named {
+                if image.is_none() {
+                    kit.is_outside(look.rels, id);
+                }
+                inner.push_str(&shapes::no_picture(w, h));
             } else if let Some(t) = art {
                 // 艺术字撑满整个框，水印就是这么做的。
                 let family = e

@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Microsoft Edge tidak dapat digunakan untuk tata letak; sebagian pemformatan mungkin tidak ditampilkan dengan benar"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Data halaman ini rusak. Sebagian konten tidak ada"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "File kosong"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} gambar tidak ditampilkan"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "Berisi lampiran yang tidak ditampilkan: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "Tekstur tidak ditemukan: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "Tidak ditampilkan: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "Referensi eksternal tidak dimuat: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "Belum didukung: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "Gambar tidak ditampilkan"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (tidak ada grafik pratinjau dalam file)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[Gambar]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n} gambar tidak ditampilkan"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "Gambar eksternal tertaut yang tidak ditampilkan: {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "Slide {n} tidak dapat dibaca"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "Slide ini tidak dapat dibaca"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "Sebagian kontrol tidak ditampilkan"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "Hentian halaman sebelum"
 msgid "取消{name}"
 msgstr "{name}: dihapus"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Video dan audio dalam dokumen tidak dapat diputar"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "Grafik SmartArt (data tidak ada)"
@@ -1932,6 +1956,10 @@ msgstr "Grafik SmartArt (data tidak ada)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} baris × {columns} kolom"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "Sebagian objek tersemat tidak ditampilkan"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "Data beberapa lapisan tidak ada"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "Teks tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "Teks HTML tersemat hanya ditampilkan dengan gaya dasar"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "Sebagian konten HTML tersemat tidak ditampilkan"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "Terlalu banyak komponen, hanya sebagian yang ditampilkan"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "Hanya bingkai gambar eksternal yang ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "Sebagian viewport tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "Blok bersarang terlalu dalam; sebagian konten tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "Sebagian blok tidak memiliki definisi dan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "Bentuk sebagian spline tidak akurat"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "Sebagian pola arsiran ditampilkan sebagai warna solid"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "Terlalu banyak bentuk; ditampilkan sebagai kotak saat diperkecil"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "Instruksi yang tidak dikenali dilewati"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Konten terlalu banyak; hanya sebagian yang ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "File ini adalah pembaruan peta laut dan hanya berisi perubahan; untuk peta lengkap, buka file .000 dengan nama yang sama"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "Konten dari tautan jaringan tidak dimuat"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "Gambar hamparan permukaan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "Sebagian jenis bentuk tidak didukung dan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "Sebagian lapisan menggunakan sistem koordinat lain; posisinya mungkin tidak akurat"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "Tabel atribut rusak dan tidak dapat dibaca"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "File tabel atribut (.dbf) tidak ada"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "File tabel atribut (.mid) tidak ada"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "Sebagian posisi tidak dapat dikonversi dan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "Sebagian lapisan tidak dapat dibaca dan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "Checksum tidak cocok; data mungkin rusak"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "Hanya pratinjau yang disematkan oleh kamera yang ditampilkan. Format RAW ini belum didukung"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "Program dalam file menyebabkan kesalahan ({why}, lokasi: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "Pemindaian tidak berkesinambungan; perkiraan jumlah irisan yang hilang: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "Terlalu banyak file dalam folder; jumlah file yang dibaca: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "File data yang tidak dapat dibaca dan tidak ditampilkan: {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "Volume {volume}, irisan {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "{n} bidang memiliki batas yang tidak valid dan tidak ditampilkan"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "File tidak berisi bidang yang dapat ditampilkan, hanya garis, titik, atau teks"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "Gambar atau file gaya yang tidak dimuat: {n} (file tidak ada atau memerlukan koneksi jaringan)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "Buka video terlebih dahulu, lalu lepaskan file subtitel"
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "Tidak ditemukan video atau musik yang cocok dengan “{name}”"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "Telah beralih ke file lain; silakan pilih lagi"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "Semua bagian"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n} not"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "Sebagian konten tidak dapat ditampilkan"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "Dilanjutkan dari posisi terakhir: {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "Kembali ke awal"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "Sebagian halaman tidak dapat ditampilkan"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "{kind} {ext}"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "Pemutar dan penampil multimedia"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "Halaman {page} tidak dapat ditampilkan: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "Gulir"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "Reset"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "Halaman ini tidak dapat ditampilkan"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

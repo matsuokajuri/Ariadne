@@ -35,24 +35,28 @@ fn stale(said: &State, ago: Duration, now: &State) -> bool {
 impl App {
     /// 放的东西变了、放到了别处，都告诉系统。每次更新画面都会来问，没变就什么也不做。
     pub(super) fn tell_controls(&mut self) {
-        let on = settings::now().panel && desk::plays(self.desk());
+        let on = settings::now().panel;
         #[cfg(feature = "script")]
         let on = on && !self.controls.barred;
-        let Some(p) = self.playing.as_ref().filter(|_| on) else {
+        // 会动的图片也在播放，但不归媒体键管。
+        let plays = self.playing.is_some() && desk::plays(self.desk());
+        let on = on && (plays || self.unplayed());
+        if !on {
             return self.hush_controls();
-        };
+        }
         let now = Instant::now();
+        let p = self.playing.as_ref();
         let mut state = State {
-            playing: p.is_playing(),
-            at: p.time(now),
-            length: p.duration().unwrap_or_default(),
+            playing: p.is_some_and(Playing::is_playing),
+            at: p.map(|p| p.time(now)).unwrap_or_default(),
+            length: p.and_then(Playing::duration).unwrap_or_default(),
             speed: self.speed,
             next: false,
             previous: false,
         };
         let known = self.controls.about.filter(|a| a.0 == self.visit);
         let (_, next, previous) = known.unwrap_or_else(|| {
-            let song = self.song().is_some();
+            let song = self.sings();
             let next = match song {
                 true => self.tracks.len() > 1,
                 false => self.film_beside(true).is_some(),
@@ -98,6 +102,18 @@ impl App {
         }
     }
 
+    /// 正看着的是歌，放得了放不了都算。
+    fn sings(&self) -> bool {
+        self.song().is_some()
+            || self.item.is_none() && self.path().is_some_and(|p| files::is_sound(p))
+    }
+
+    /// 音视频没能打开：媒体键还能换到前后的文件。
+    fn unplayed(&self) -> bool {
+        let plays = |p: &PathBuf| files::is_sound(p) || files::is_video(p);
+        self.item.is_none() && self.ui().get_failed() && self.path().is_some_and(plays)
+    }
+
     /// 没有在放的：不占着媒体键。
     pub(super) fn hush_controls(&mut self) {
         self.controls.about = None;
@@ -110,6 +126,7 @@ impl App {
 
     fn about_playing(&self) -> About {
         let song = self.song();
+        let film = !self.sings();
         let named = match (song, self.path()) {
             (Some(s), _) => s.named.clone(),
             (None, Some(p)) => Named::of_file(p),
@@ -120,7 +137,7 @@ impl App {
         let covers = covers.map_or(&[][..], |i| &i.levels);
         let big = |l: &&slint::SharedPixelBuffer<_>| l.width().max(l.height()) >= COVER;
         About {
-            film: song.is_none(),
+            film,
             title: named.title,
             artist: named.artist,
             album: named.album,
@@ -154,17 +171,22 @@ impl App {
     pub(super) fn take_presses(&mut self) {
         let presses = self.controls.panel.as_ref().map(Panel::presses);
         for press in presses.unwrap_or_default() {
-            let Some(p) = &mut self.playing else { return };
             match press {
                 Press::Play | Press::Pause => {
-                    if p.is_playing() != (press == Press::Play) {
+                    if let Some(p) = &mut self.playing
+                        && p.is_playing() != (press == Press::Play)
+                    {
                         p.toggle(Instant::now());
                     }
                 }
-                Press::Seek(t) => p.seek(t),
+                Press::Seek(t) => {
+                    if let Some(p) = &mut self.playing {
+                        p.seek(t);
+                    }
+                }
                 Press::Next | Press::Previous => {
                     let forward = press == Press::Next;
-                    if self.song().is_some() {
+                    if self.sings() {
                         self.step_track(forward);
                     } else if let Some(at) = self.film_beside(forward) {
                         self.go_file(at);

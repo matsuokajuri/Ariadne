@@ -1192,6 +1192,8 @@ impl App {
             "hdr",
             "gpu",
             "soundfont",
+            // 书和代码的排版，几项一起换上。
+            "book_font",
         ] {
             self.apply_option(t);
         }
@@ -1349,7 +1351,7 @@ impl App {
         match id {
             "lang" => self.speak(),
             "theme" => self.wear_theme(),
-            "sort" | "around" => self.relist(),
+            "sort" | "around" => self.relist(listing::WAIT),
             "remember" if !set.remember => self.mark = None,
             "keep_speed" => settings::change(|s| s.speed = self.speed),
             "hide" => self.stirred(),
@@ -1406,6 +1408,7 @@ impl App {
             | "code_wrap" | "code_tab" => {
                 ariadne_read::set_taste(set.setting());
                 if matches!(self.desk(), Desk::Book | Desk::Text) {
+                    self.retaste = true;
                     let wait = Duration::from_millis(150);
                     self.after(&self.reflow_timer, wait, App::reflow);
                 }

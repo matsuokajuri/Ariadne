@@ -18,6 +18,7 @@ use super::grid::{
     Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Note,
     Phrase, Picture, Row, Spark, Style, Tab, Table, Thing, Value, Written,
 };
+use super::incell::{self, Extra, Shelf};
 use super::looks::{self, Pivot};
 use super::rules::{Axis, Mark3, Rule, Test, TextTest, icon_set};
 use super::xml::{El, Package, Rels, number, truth};
@@ -595,6 +596,8 @@ struct Cells {
     rows: Vec<Row>,
     formulas: Vec<Written>,
     arrays: Vec<(Area, Arc<str>)>,
+    /// 值不是普通的值的格子（放进格子的图片、股票……）：在哪儿、第几条元数据。
+    rich: Vec<((u32, u32), u32)>,
 }
 
 fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face) -> Cells {
@@ -602,6 +605,7 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
     let mut arrays: Vec<(Area, Arc<str>)> = Vec::new();
     let mut spread: Option<Area> = None;
     let mut written: Vec<Written> = Vec::new();
+    let mut rich = Vec::new();
     let mut r = Reader::from_str(text);
     let mut g = Gather::new(colors, normal);
     // 正在读的格子：列、格式、类型、值、公式。
@@ -706,6 +710,7 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
                     }
                     b"c" => {
                         (col, style, kind, group) = (home.1, 0, [0; 10], None);
+                        let mut meta = None;
                         for a in s.attributes().with_checks(false).flatten() {
                             match a.key.as_ref() {
                                 b"r" => col = address(&a.value).map_or(col, |a| a.1),
@@ -719,10 +724,15 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
                                     let n = a.value.len().min(10);
                                     kind[..n].copy_from_slice(&a.value[..n]);
                                 }
+                                b"vm" => {
+                                    let v = std::str::from_utf8(&a.value).ok();
+                                    meta = v.and_then(|v| v.parse().ok());
+                                }
                                 _ => {}
                             }
                         }
                         home.1 = col + 1;
+                        rich.extend(meta.map(|m| ((home.0, col), m)));
                         if empty && let Some(row) = out.last_mut() {
                             row.cells.push(Cell {
                                 col: col as u16,
@@ -807,6 +817,7 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
         rows: out,
         formulas: written,
         arrays,
+        rich,
     }
 }
 
@@ -881,6 +892,14 @@ struct Desk<'a> {
     inner: RefCell<Vec<Diff>>,
 }
 
+/// 一张表里要等格子的位置定下来才放得上去的。
+#[derive(Default)]
+struct Loose {
+    drawing: Option<String>,
+    rich: Vec<((u32, u32), u32)>,
+    extras: Vec<Extra>,
+}
+
 fn comment(c: &El) -> Option<Note> {
     let at = Area::parse(c.at("ref")?)?;
     let text = c.kid("text").map(|e| e.words()).unwrap_or_default();
@@ -913,7 +932,7 @@ impl Desk<'_> {
     }
 
     /// 坏了的表也留着，能读出几行就给几行。
-    fn tab(&self, path: &str, name: &str) -> (Tab, Option<String>) {
+    fn tab(&self, path: &str, name: &str) -> (Tab, Loose) {
         let (text, mut torn) = match self.pkg.text(path) {
             Some(t) => (t, false),
             None => (self.pkg.scraps(path).unwrap_or_default(), true),
@@ -925,7 +944,8 @@ impl Desk<'_> {
             torn = true;
             closed(&text[..cut.start]).unwrap_or_default()
         });
-        let rels = self.pkg.rels(path);
+        let rels = Rc::new(self.pkg.rels(path));
+        let mut loose = Loose::default();
         let mut t = Tab {
             name: name.to_owned(),
             lines: true,
@@ -938,6 +958,7 @@ impl Desk<'_> {
             rows: t.rows,
             formulas: t.formulas,
             arrays: t.arrays,
+            rich: loose.rich,
         } = rows(&text[cut], self.strings, self.colors, &self.sheets.normal);
 
         let f = x.kid("sheetFormatPr");
@@ -1021,12 +1042,13 @@ impl Desk<'_> {
             Some((Area::parse(h.at("ref")?)?, to.into()))
         }));
         self.rules(&x, &mut t);
-        let drawing = x
+        loose.drawing = x
             .kid("drawing")
             .and_then(|d| d.at("r:id"))
             .and_then(|i| rels.target(i))
             .map(str::to_owned);
-        (t, drawing)
+        loose.extras = incell::extras(&x, self.pkg, &rels);
+        (t, loose)
     }
 
     fn table(&self, path: &str) -> Option<Table> {
@@ -1369,9 +1391,12 @@ fn closed(head: &str) -> Option<El> {
 struct Floating {
     anchor: Anchor,
     e: El,
+    rels: Rc<Rels>,
+    /// 放在哪一格里的图片。
+    inside: Option<(u32, u32)>,
 }
 
-fn floating(x: &El) -> Vec<Floating> {
+fn floating(x: &El, rels: &Rc<Rels>) -> Vec<Floating> {
     let len = |v: Option<&El>, k: &str| {
         v.and_then(|e| e.kid(k))
             .and_then(|e| number(e.words().trim()))
@@ -1427,8 +1452,94 @@ fn floating(x: &El) -> Vec<Floating> {
             out.push(Floating {
                 anchor,
                 e: e.clone(),
+                rels: rels.clone(),
+                inside: None,
             });
         }
+    }
+    out
+}
+
+/// 一张表上所有的图形：绘图层里的、嵌入的对象和控件、放在格子里的图片。`lost` 记下画不出来的。
+fn all_floating(
+    t: &mut Tab,
+    loose: &Loose,
+    pkg: &Package,
+    shelf: &Shelf,
+    lost: &mut Vec<&'static str>,
+) -> Vec<Floating> {
+    let mut out = Vec::new();
+    if let Some(d) = &loose.drawing
+        && let Some(x) = pkg.xml(d)
+    {
+        out = floating(&x, &Rc::new(pkg.rels(d)));
+    }
+    // 位置的写法和绘图层的一样，只是外面少套一层。
+    let laid = |anchor: &El, e: &El, rels: &Rc<Rels>| {
+        let kids = anchor.kids.iter().cloned().chain([e.clone()]).collect();
+        let layer = El::new(super::xml::Node {
+            kids: vec![El::new(super::xml::Node {
+                name: "twoCellAnchor".into(),
+                kids,
+                ..Default::default()
+            })],
+            ..Default::default()
+        });
+        floating(&layer, rels)
+    };
+    for extra in &loose.extras {
+        let control = match extra {
+            Extra::Shown { anchor, e, rels } => {
+                out.extend(laid(anchor, e, rels));
+                continue;
+            }
+            Extra::Hidden { id, mark, spare } => {
+                if let Some(f) = out.iter_mut().find(|f| incell::is_shape(&f.e, id)) {
+                    f.e = incell::uncover(&f.e, mark);
+                    continue;
+                }
+                if let Some((anchor, e)) = spare {
+                    out.extend(laid(anchor, e, &Rc::default()));
+                    continue;
+                }
+                true
+            }
+            Extra::Lost { control } => *control,
+        };
+        lost.push(if control {
+            t!("部分控件未显示")
+        } else {
+            t!("部分嵌入对象未显示")
+        });
+    }
+    let named = t.formulas.iter().filter(|w| w.text.contains("DISPIMG("));
+    let named: Vec<_> = named.map(|w| (w.at, shelf.of_formula(&w.text))).collect();
+    let valued = loose.rich.iter().filter_map(|(at, vm)| {
+        let shot = shelf.of_value(*vm)?;
+        Some((*at, Some(shot)))
+    });
+    for (at, shot) in named.into_iter().chain(valued) {
+        let Some((e, rels)) = shot else {
+            lost.push(crate::no_pictures());
+            continue;
+        };
+        let row = t.rows.binary_search_by_key(&at.0, |r| r.n);
+        if let Ok(r) = row
+            && let Some(c) = t.rows[r]
+                .cells
+                .iter_mut()
+                .find(|c| u32::from(c.col) == at.1)
+        {
+            c.value = Value::Blank;
+        }
+        let whole = t.merges.iter().find(|m| m.has(at.0, at.1));
+        let (r0, c0, r1, c1) = whole.map_or((at.0, at.1, at.0, at.1), |m| (m.r0, m.c0, m.r1, m.c1));
+        out.push(Floating {
+            anchor: Anchor::Part((c0, 0.0, r0, 0.0), (c1, 1.0, r1, 1.0)),
+            e: e.clone(),
+            rels: rels.clone(),
+            inside: Some(at),
+        });
     }
     out
 }
@@ -1542,13 +1653,17 @@ pub fn read(pkg: Package) -> Option<Book> {
                 .kid("drawing")
                 .and_then(|d| d.at("r:id"))
                 .and_then(|i| pkg.rels(path).target(i).map(str::to_owned));
+            let loose = Loose {
+                drawing,
+                ..Loose::default()
+            };
             Some((
                 Tab {
                     name: name.to_owned(),
                     chart: true,
                     ..Tab::default()
                 },
-                drawing,
+                loose,
             ))
         } else {
             Some(desk.tab(path, name))
@@ -1586,23 +1701,18 @@ pub fn read(pkg: Package) -> Option<Book> {
     }
 
     // 定好格子的位置，再把图形放上去。
-    let floats: Vec<_> = tabs
-        .iter()
-        .map(|(_, d)| {
-            d.as_ref()
-                .and_then(|d| Some((floating(&pkg.xml(d)?), pkg.rels(d))))
-                .unwrap_or_default()
-        })
-        .collect();
+    let shelf = Shelf::new(&pkg, &rels);
+    let mut lost = Vec::new();
     let mut done = Vec::new();
     let mut things = Vec::new();
-    for ((mut t, _), (list, rels)) in tabs.into_iter().zip(floats) {
+    for (mut t, loose) in tabs {
+        let list = all_floating(&mut t, &loose, &pkg, &shelf, &mut lost);
         if !t.chart {
             let floats: Vec<Anchor> = list.iter().map(|f| f.anchor).collect();
             t.lay_out(&sheets.styles, (0, 0), &floats);
         }
         done.push(t);
-        things.push((list, rels));
+        things.push(list);
     }
     for t in &mut hidden {
         t.lay_out(&sheets.styles, (0, 0), &[]);
@@ -1635,10 +1745,13 @@ pub fn read(pkg: Package) -> Option<Book> {
     let mut known: HashMap<String, usize> = HashMap::new();
     let map = ColorMap::new();
     let mut kit = Kit::new(Some(pkg));
+    for l in lost {
+        kit.lack(l);
+    }
     let cells = Rc::clone(&out);
     kit.cells = Some(Box::new(move |f| super::formula::cells(f, &cells)));
     let mut placed: Vec<Vec<Thing>> = Vec::new();
-    for (t, (list, rels)) in out.tabs.iter().zip(&things) {
+    for (t, list) in out.tabs.iter().zip(&things) {
         let mut v = Vec::new();
         for f in list {
             let at = if t.chart {
@@ -1646,10 +1759,19 @@ pub fn read(pkg: Package) -> Option<Book> {
             } else {
                 t.place(&f.anchor)
             };
-            if let Some(what) = drawn(
+            // 贴着格线放的图片会盖住格线。
+            let at = if f.inside.is_some() {
+                at.inset(-1.0)
+            } else {
+                at
+            };
+            if at.width() < 0.0 || at.height() < 0.0 {
+                continue;
+            }
+            if let Some(mut what) = drawn(
                 &f.e,
                 at,
-                rels,
+                &f.rels,
                 &theme,
                 &map,
                 &mut kit,
@@ -1657,7 +1779,14 @@ pub fn read(pkg: Package) -> Option<Book> {
                 &mut pictures,
                 &mut known,
             ) {
-                let link = super::link::shape(&f.e, rels).map(Into::into);
+                if let (Some(_), Drawn::Picture { fit, .. }) = (f.inside, &mut what) {
+                    *fit = true;
+                }
+                let own = f.inside.and_then(|(r, c)| {
+                    let l = t.links.iter().find(|(a, _)| a.has(r, c));
+                    l.map(|(_, to)| to.clone())
+                });
+                let link = own.or_else(|| super::link::shape(&f.e, &f.rels).map(Into::into));
                 let mut text = String::new();
                 written(&f.e, &mut text);
                 v.push(Thing {
@@ -1673,10 +1802,7 @@ pub fn read(pkg: Package) -> Option<Book> {
     if no_words {
         torn.push(t!("文字内容已损坏，部分单元格无法显示").to_owned());
     }
-    let bad = kit.pkg.as_ref().map_or(0, Package::damaged);
-    if bad > 0 {
-        torn.push(tf!("已跳过 {n} 处损坏的数据", n = bad));
-    }
+    torn.extend(kit.torn());
     drop(kit);
     let mut out = Rc::into_inner(out)?;
     out.torn = torn;
@@ -1768,7 +1894,12 @@ fn plain_picture(
     let index = match known.get(path) {
         Some(i) => *i,
         None => {
-            pictures.push(Picture::new(kit.pkg.as_ref()?.read(path)?));
+            let bytes = kit.pkg.as_ref()?.read(path)?;
+            // 认不出来的按一般的图形走一遍，在那边算进“没显示出来”。
+            if !crate::pixels::known(&bytes) {
+                return None;
+            }
+            pictures.push(Picture::new(bytes));
             known.insert(path.to_owned(), pictures.len() - 1);
             pictures.len() - 1
         }
@@ -1784,6 +1915,7 @@ fn plain_picture(
             x.and_then(|x| x.flag("flipH")).unwrap_or(false),
             x.and_then(|x| x.flag("flipV")).unwrap_or(false),
         ),
+        fit: false,
     })
 }
 

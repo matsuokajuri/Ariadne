@@ -23,7 +23,8 @@ use crate::{
 /// CSS px per point.
 const PX_PER_PT: f32 = 4.0 / 3.0;
 
-/// Page setup for the reflowable books opened from now on; `None` uses the defaults.
+/// Page setup for the reflowable books opened from now on; `None` uses the defaults. Text
+/// documents ([`open_document`]) don't follow it.
 static PAGE: Mutex<Option<(f32, f32, f32, f32)>> = Mutex::new(None);
 
 /// Lays out the reflowable books opened from now on for pages of `width` × `height` with
@@ -268,6 +269,25 @@ pub fn open_book(book: Book, source: Arc<Source>, format: Format) -> Result<Arc<
     if let Some(p) = *PAGE.lock().unwrap_or_else(PoisonError::into_inner) {
         (setup.width, setup.height, setup.margin, setup.font_size) = p;
     }
+    lay_out(book, source, format, setup)
+}
+
+/// A text document written as a book (Markdown, subtitles…): always on the default page, not
+/// on the one the reader's books are fitted to.
+pub(crate) fn open_document(
+    book: Book,
+    source: Arc<Source>,
+    format: Format,
+) -> Result<Arc<dyn Session>> {
+    lay_out(book, source, format, PageSetup::default())
+}
+
+fn lay_out(
+    book: Book,
+    source: Arc<Source>,
+    format: Format,
+    mut setup: PageSetup,
+) -> Result<Arc<dyn Session>> {
     (setup.font, setup.line_scale) = TEXT.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let pages = book
         .paginate(&setup, Arc::new(Pictures(source.clone())), &|| false)
@@ -477,9 +497,13 @@ impl Session for EpubSession {
             let picture = kind.starts_with("image/") && kind != "image/svg+xml";
             !picture && book.read(p).is_none()
         };
-        vec![Unshown::Damaged(
+        let mut out = vec![Unshown::Damaged(
             book.spine().iter().filter(|p| lost(p)).count(),
-        )]
+        )];
+        if self.shared.pages.lost_images() > 0 {
+            out.push(Unshown::Pictures);
+        }
+        out
     }
     fn info(&self) -> &ImageInfo {
         &self.info

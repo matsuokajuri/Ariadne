@@ -183,11 +183,12 @@ const SHORTEST: Duration = Duration::from_millis(300);
 
 /// 该不该从 B 回到 A：上次更新放到 `before`，这次到 `t`，尾是 `b`。
 ///
-/// 照常放着，刚越过 B 才回去；自己跳到 B 后面的不拉回来。B 就是片尾（`tail`）时，
+/// 照常放着，刚越过 B 才回去；停在 B 上再放的（定尾时正停着）也算。自己跳到 B 后面的不拉回来。
+/// B 就是片尾（`tail`）时，
 /// 时间走不过去，放完就是到了，不管是怎么走到那儿的。
 fn turns_back(before: Duration, t: Duration, b: Duration, tail: bool, now: Going) -> bool {
     match now {
-        Going::On => before < b && t >= b,
+        Going::On => before <= b && t >= b,
         Going::Over => before < b || tail,
         Going::Held => false,
     }
@@ -689,6 +690,7 @@ mod tests {
         assert!(turns_back(s(4.9), s(5.0), s(5.0), false, On));
         assert!(!turns_back(s(4.0), s(4.1), s(5.0), false, On));
         assert!(!turns_back(s(7.0), s(7.1), s(5.0), false, On));
+        assert!(turns_back(s(5.0), s(5.0), s(5.0), false, On));
         assert!(!turns_back(s(7.0), s(9.0), s(5.0), false, Over));
         assert!(!turns_back(s(4.9), s(5.0), s(5.0), false, Held));
         // B 在片尾：放完就回去，跳到片尾再放完的也是；停着的不动。

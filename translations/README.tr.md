@@ -81,6 +81,7 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 
 - **Salt okunur**: düzenleme, dönüştürme ve farklı kaydetme işlevleri yoktur; klasörlerinizde hiçbir dosya oluşturulmaz.
 - **Düzenleyicide açma**: geçerli dosyayı yüklü bir düzenleyicide açmak için <kbd>Ctrl</kbd>+<kbd>E</kbd> tuşlarına basın veya başlık çubuğundaki düzenleme düğmesine tıklayın. Dosya düzenleyicide kaydedildiğinde yeni içerik otomatik olarak gösterilir ve bulunduğunuz konum korunur. Ayarlarda her dosya türü için bir düzenleyici belirlenebilir.
+- **Otomatik güncelleme**: başka bir program geçerli dosyayı veya klasörünü değiştirdiğinde en son içerik otomatik olarak gösterilir. Büyük dosyalar dışında, diğer programlar açık olan bir dosyanın üzerine kaydedebilir.
 - **Tutarlı kullanım**: dosyalar arasında geçiş, tam ekran, yakınlaştırma ve bilgi görüntüleme için kullanılan kısayollar ve düğmelerin yerleri tüm dosya türlerinde aynıdır. Yalnızca ortadaki araçlar dosya türüne göre değişir.
 - **Dosya bilgileri**: dosyanın ayrıntılarını görüntülemek için <kbd>I</kbd> tuşuna basın. Örneğin bir fotoğrafın çekildiği zaman, yer ve cihaz, bir belgenin yazarı veya bir videonun kodlaması gösterilir.
 - **Bulma ve kopyalama**: belgelerde, e-kitaplarda ve tablolarda metin bulunabilir, seçilebilir ve kopyalanabilir. Bağlantılar açılabilir ve ardından önceki konuma dönülebilir.

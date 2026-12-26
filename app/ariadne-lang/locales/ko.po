@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name}({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Microsoft Edge를 레이아웃에 사용할 수 없어 일부 서식이 올바르게 표시되지 않을 수 있습니다"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "이 페이지의 데이터가 손상되었습니다. 일부 내용이 누락되었습니다"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "빈 파일입니다"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "이미지 {n}개가 표시되지 않습니다"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "표시되지 않는 첨부 파일이 있습니다: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "누락된 텍스처: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "표시되지 않는 항목: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "불러오지 않은 외부 참조: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "아직 지원되지 않음: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "이미지가 표시되지 않음"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt(파일에 미리 보기 그래픽 없음)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[이미지]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "이미지 {n}개가 표시되지 않습니다"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "연결된 외부 이미지 {n}개가 표시되지 않음"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "{n}번 슬라이드를 읽을 수 없습니다"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "이 슬라이드를 읽을 수 없습니다"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "일부 컨트롤이 표시되지 않음"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "단락 앞에서 페이지 나누기"
 msgid "取消{name}"
 msgstr "{name} 해제"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "문서의 비디오와 오디오는 재생할 수 없습니다"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt 그래픽(데이터 없음)"
@@ -1932,6 +1956,10 @@ msgstr "SmartArt 그래픽(데이터 없음)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows}행 × {columns}열"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "일부 포함된 개체가 표시되지 않음"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "일부 레이어의 데이터가 누락되었습니다"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "텍스트가 표시되지 않습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "포함된 HTML 텍스트는 기본 스타일로만 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "포함된 HTML 콘텐츠의 일부가 표시되지 않음"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "부품이 너무 많아 일부만 표시됩니다"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "외부 이미지는 테두리만 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "일부 뷰포트가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "블록이 너무 깊게 중첩되어 일부 내용이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "정의가 없는 일부 블록이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "일부 스플라인의 모양이 정확하지 않습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "일부 해치 패턴은 단색으로 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "도형이 너무 많아 축소하면 사각형으로 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "인식할 수 없는 명령을 건너뛰었습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "내용이 너무 많아 일부만 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "이 파일은 해도 업데이트이며 변경된 부분만 포함합니다. 전체 해도를 보려면 이름이 같은 .000 파일을 여십시오"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "네트워크 링크의 내용을 불러오지 않았습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "지면 오버레이 이미지가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "지원되지 않는 일부 유형의 도형이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "일부 레이어는 다른 좌표계를 사용하므로 위치가 정확하지 않을 수 있습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "속성 테이블이 손상되어 읽을 수 없습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "속성 테이블 파일(.dbf)이 없습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "속성 테이블 파일(.mid)이 없습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "변환할 수 없는 일부 위치가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "읽을 수 없는 일부 레이어가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "체크섬이 일치하지 않습니다. 데이터가 손상되었을 수 있습니다"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "카메라가 저장한 미리 보기 이미지만 표시됩니다. 이 RAW 형식은 아직 지원되지 않습니다"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "파일의 프로그램에서 오류가 발생했습니다({why}, 위치: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "스캔이 연속되지 않습니다. 누락된 슬라이스 수(근사치): {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "폴더에 파일이 너무 많아 처음 {n}개만 읽었습니다"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "읽을 수 없는 데이터 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "볼륨 {volume}, 단면 {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "면 {n}개는 경계가 잘못되어 표시되지 않습니다"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "파일에 표시할 수 있는 면이 없고 선, 점 또는 텍스트만 있습니다"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "이미지 또는 스타일 파일 {n}개를 불러오지 못했습니다(파일이 없거나 네트워크 연결이 필요함)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "먼저 비디오를 연 다음 자막 파일을 끌어다 놓으세요"
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}”에 해당하는 동영상이나 음악을 찾을 수 없습니다"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "다른 파일로 전환되었습니다. 다시 선택하십시오"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "모든 파트"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "음표 {n}개"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "일부 내용을 표시할 수 없습니다"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "마지막 위치부터 계속: {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "처음으로 돌아가기"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "일부 페이지를 표시할 수 없습니다"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "{ext} {kind}"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "멀티미디어 플레이어 및 뷰어"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "{page}페이지를 표시할 수 없습니다: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "스크롤"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "원래대로"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "이 페이지를 표시할 수 없습니다"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

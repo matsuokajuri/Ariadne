@@ -12,7 +12,7 @@ use specular_decode::{ContentsEntry, Result};
 use specular_drawpage::kurbo::{Affine, BezPath, Point, Rect, Shape};
 use specular_drawpage::{Image, Op, Paint, Stop};
 
-use super::art::Art;
+use super::art::{Art, missing, moved};
 use super::format::{self, Shown};
 use super::formula::{self, Formula, Value as Answer};
 use super::looks::{self, Pivot, Worn};
@@ -450,6 +450,8 @@ pub enum Drawn {
         crop: [f64; 4],
         turn: f64,
         flip: (bool, bool),
+        /// 放在格子里的：不变形，居中放下。
+        fit: bool,
     },
     /// 图表和形状：排好的画里的第几幅。
     Art(u32),
@@ -1276,15 +1278,25 @@ impl Grid {
                 crop,
                 turn,
                 flip,
+                fit,
             } => {
                 let Some(image) = self.book.pictures.get(*index).and_then(Picture::image) else {
+                    let put = Affine::translate((at.x0, at.y0));
+                    let empty = missing(t!("图片未显示"), at.width(), at.height());
+                    out.extend(empty.into_iter().map(|o| Mark::Op(moved(o, put))));
                     return;
                 };
                 let (iw, ih) = (f64::from(image.width), f64::from(image.height));
                 let [l, t0, r, b] = *crop;
                 let (sw, sh) = ((1.0 - l - r).max(0.001), (1.0 - t0 - b).max(0.001));
-                let (kx, ky) = (at.width() / (iw * sw), at.height() / (ih * sh));
                 let c = at.center();
+                let at = if *fit {
+                    let k = (at.width() / (iw * sw)).min(at.height() / (ih * sh));
+                    Rect::from_center_size(c, (iw * sw * k, ih * sh * k))
+                } else {
+                    at
+                };
+                let (kx, ky) = (at.width() / (iw * sw), at.height() / (ih * sh));
                 let mut m = Affine::translate((at.x0, at.y0))
                     * Affine::scale_non_uniform(kx, ky)
                     * Affine::translate((-l * iw, -t0 * ih));

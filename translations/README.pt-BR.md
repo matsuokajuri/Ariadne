@@ -81,6 +81,7 @@ Além disso, os controles de vídeo são exibidos sobre a imagem e ocultados qua
 
 - **Somente leitura**: não há funções de edição, conversão ou salvamento com outro nome, e nenhum arquivo é criado nas pastas do usuário.
 - **Abertura em um software de edição**: pressione <kbd>Ctrl</kbd>+<kbd>E</kbd> ou clique no botão “Editar” na barra de título para abrir o arquivo atual em um software de edição instalado. Depois que o arquivo é salvo nesse software, o novo conteúdo é exibido automaticamente e a posição atual é mantida. Nas configurações, é possível definir um software de edição para cada tipo de arquivo.
+- **Atualização automática**: quando outro programa altera o arquivo atual ou a pasta dele, o conteúdo mais recente é exibido automaticamente. Exceto no caso de arquivos grandes, outros programas podem sobrescrever um arquivo enquanto ele está aberto.
 - **Operação uniforme**: os atalhos e a posição dos botões para alternar entre arquivos, usar a tela inteira, ajustar o zoom e exibir informações são os mesmos para todos os tipos de arquivo. Somente as ferramentas do meio mudam conforme o tipo.
 - **Informações do arquivo**: pressione <kbd>I</kbd> para ver os detalhes de um arquivo, como a data, o local e o dispositivo de captura de uma foto, o autor de um documento ou o codec de um vídeo.
 - **Localizar e copiar**: localize, selecione e copie texto em documentos, e-books e tabelas. Também é possível abrir links e depois voltar ao local anterior.

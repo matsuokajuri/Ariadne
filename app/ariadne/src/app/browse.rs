@@ -412,6 +412,20 @@ impl App {
         }
     }
 
+    /// 放照片：去第一张、最后一张。
+    fn edge_photo(&mut self, start: bool) {
+        let Some(show) = &self.show else { return };
+        let to = if start {
+            show.deck.first()
+        } else {
+            show.deck.last()
+        };
+        match to.and_then(|p| self.files.iter().position(|f| f == p)) {
+            Some(at) if at != self.at => self.go_file(at),
+            _ => self.keep_showing(),
+        }
+    }
+
     /// 停在这张，或者接着换。
     pub(super) fn hold_show(&mut self) {
         if let Some(s) = &mut self.show {
@@ -432,7 +446,11 @@ impl App {
                     s.over = false;
                 }
                 self.ui().set_show_over(false);
-                self.go_edge(a == Act::Start);
+                if self.reader.is_some() {
+                    self.go_edge(a == Act::Start);
+                } else {
+                    self.edge_photo(a == Act::Start);
+                }
             }
             // 放映时没有这些。
             Act::Rail | Act::Panel | Act::Info | Act::Ruler | Act::Rotate => {}

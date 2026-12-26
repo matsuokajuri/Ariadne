@@ -14,6 +14,7 @@ mod format;
 mod formula;
 mod geometry;
 pub mod grid;
+mod incell;
 mod link;
 mod looks;
 mod math;

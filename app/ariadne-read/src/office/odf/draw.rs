@@ -631,6 +631,12 @@ impl Maker<'_> {
         // 同一张图常存两份：LibreOffice 自己的矢量格式（.svm）别人不认，用另一份。
         let own = |k: &El| k.is("image") && k.at("href").is_some_and(|h| h.ends_with(".svm"));
         let spare = e.all("image").any(|k| !own(k));
+        let known = e.kids.iter().any(|k| {
+            matches!(
+                &*k.name,
+                "object" | "object-ole" | "plugin" | "applet" | "floating-frame"
+            )
+        });
         for k in e.kids.iter().filter(|k| !(spare && own(k))) {
             match &*k.name {
                 "text-box" => {
@@ -711,7 +717,18 @@ impl Maker<'_> {
                     }
                 }
                 "image" => {
-                    let Some(id) = self.picture(k) else { continue };
+                    let id = match self.picture(k) {
+                        Some(id) => id,
+                        // 后面还有别的样子可用的，不急着说没有。
+                        None if e.kids.iter().filter(|k| k.is("image")).count() > 1 || known => {
+                            continue;
+                        }
+                        // 链接到别处的图片，不去读；写明在哪儿，由后面统一说。
+                        None => match k.at("href").filter(|h| !h.is_empty()) {
+                            Some(h) => self.parts.external(&self.part, "image", h),
+                            None => continue,
+                        },
+                    };
                     let crop = self.crop(k, p);
                     let alpha = p
                         .at("image-opacity")
@@ -759,12 +776,6 @@ impl Maker<'_> {
                 _ => {}
             }
         }
-        let known = e.kids.iter().any(|k| {
-            matches!(
-                &*k.name,
-                "object" | "object-ole" | "plugin" | "applet" | "floating-frame"
-            )
-        });
         known.then(|| Drawn {
             spot,
             xml: format!(

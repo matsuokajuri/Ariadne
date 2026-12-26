@@ -30,6 +30,7 @@ use specular_core::{CancelToken, Orientation, PixelLayout, Raster, RasterPlane, 
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -311,6 +312,18 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
     if !specular_limits::xml_within_depth(&xml, specular_limits::MAX_XML_DEPTH) {
         return Err(DecodeError::Malformed("elements nested too deeply".into()));
     }
+    let html = std::str::from_utf8(&xml)
+        .ok()
+        .and_then(crate::svg_html::rewrite);
+    if let Some((with_text, found)) = html {
+        xml = Cow::Owned(with_text.into_bytes());
+        if found.text > 0 {
+            notes.push("HTML text simplified");
+        }
+        if found.lost > 0 {
+            notes.push("HTML content not shown");
+        }
+    }
     let mut opt = usvg::Options::default();
     if needs_fonts(&xml) {
         let f = fonts(font_set);
@@ -337,9 +350,29 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
             notes.push("embedded fonts");
         }
     }
+    // Pictures that can't be shown, each once however often it is used.
+    let lost: Arc<Mutex<HashSet<u64>>> = Arc::default();
+    let lose = |lost: &Mutex<HashSet<u64>>, what: &[u8]| {
+        let mut h = DefaultHasher::new();
+        what.hash(&mut h);
+        lost.lock().insert(h.finish());
+    };
+    let (lost_data, lost_file) = (Arc::clone(&lost), Arc::clone(&lost));
     opt.image_href_resolver = usvg::ImageHrefResolver {
-        resolve_data: Box::new(resolve_data),
-        resolve_string: Box::new(move |href, opts| resolve_file(href, dir.as_deref(), opts)),
+        resolve_data: Box::new(move |mime, data, opts| {
+            let found = resolve_data(mime, Arc::clone(&data), opts);
+            if found.is_none() {
+                lose(&lost_data, &data);
+            }
+            found
+        }),
+        resolve_string: Box::new(move |href, opts| {
+            let found = resolve_file(href, dir.as_deref(), opts);
+            if found.is_none() {
+                lose(&lost_file, href.as_bytes());
+            }
+            found
+        }),
     };
     let tree =
         usvg::Tree::from_data(&xml, &opt).map_err(|e| DecodeError::Malformed(e.to_string()))?;
@@ -360,7 +393,11 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
         ((iw * k).round() as u32).max(1),
         ((ih * k).round() as u32).max(1),
     );
-    let notes = notes.iter().map(|n| format!(", {n}")).collect::<String>();
+    let mut notes = notes.iter().map(|n| format!(", {n}")).collect::<String>();
+    let lost = lost.lock().len();
+    if lost > 0 {
+        notes += &format!(", {lost} pictures not shown");
+    }
     let info = ImageInfo {
         format: Format::Svg,
         width: w,

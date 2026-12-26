@@ -643,6 +643,9 @@ impl App {
                 more
             }
         };
+        if scene.lost() {
+            self.lack(t!("部分内容无法显示"));
+        }
         if more {
             self.after(&self.scene_timer, Duration::from_millis(15), |a| {
                 a.ui().window().request_redraw();

@@ -315,14 +315,7 @@ pub fn blip(r: &Rec<'_>) -> Option<Blip> {
             let (ext, bytes) = match r.kind {
                 0xF01A => ("emf", raw),
                 0xF01B => ("wmf", placeable(h, raw)),
-                _ => (
-                    "pict",
-                    if raw.len() > 522 && raw[522..].starts_with(&[0, 0x11, 2]) {
-                        raw
-                    } else {
-                        [vec![0; 512], raw].concat()
-                    },
-                ),
+                _ => ("pict", pict(raw)),
             };
             Some(Blip { ext, bytes })
         }
@@ -341,6 +334,14 @@ pub fn blip(r: &Rec<'_>) -> Option<Blip> {
         0xF01F => bitmap(r.data.get(ids + 1..)?).map(|bytes| Blip { ext: "bmp", bytes }),
         _ => None,
     }
+}
+
+/// 补上 PICT 文件开头空着的一段。
+pub fn pict(raw: Vec<u8>) -> Vec<u8> {
+    if raw.len() > 522 && raw[522..].starts_with(&[0, 0x11, 2]) {
+        return raw;
+    }
+    [vec![0; 512], raw].concat()
 }
 
 /// 补上 WMF 文件开头写尺寸的那一段。
@@ -1434,10 +1435,9 @@ fn draw_deep(
             adjust(s.kind, &p, w, h)
         )
     });
-    if let (75, Some(id)) = (
-        s.kind,
-        p.get(260).filter(|i| *i > 0).and_then(|i| host.picture(i)),
-    ) {
+    if let (75, Some(i)) = (s.kind, p.get(260).filter(|i| *i > 0)) {
+        // 图片读不出来的，写一个找不到的编号，画的时候会说明。
+        let id = host.picture(i).unwrap_or_else(|| "lost".to_owned());
         let cut = |i: u16| (p.fixed(i).unwrap_or(0.0) * 1e5).round() as i64;
         let mut change = String::new();
         if let (c, b) = (p.fixed(264).unwrap_or(1.0), p.fixed(265).unwrap_or(0.0))
@@ -1566,5 +1566,30 @@ mod tests {
             "{out}"
         );
         assert!(crate::office::xml::parse(&out).is_some());
+    }
+
+    #[test]
+    fn a_picture_that_cannot_be_read_still_has_a_place() {
+        let mut s = Shape {
+            kind: 75,
+            ..Shape::default()
+        };
+        let mut opt = 260u16.to_le_bytes().to_vec();
+        opt.extend(1u32.to_le_bytes());
+        let mut rec = vec![0x13, 0x00, 0x0B, 0xF0, 6, 0, 0, 0];
+        rec.extend(opt);
+        s.props.read(&records(&rec)[0]);
+        let mut out = String::new();
+        draw(&s, [0.0, 0.0, 100.0, 50.0], &mut Plain, &mut out);
+        let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let whole = format!("<g xmlns:r=\"{r}\">{out}</g>");
+        let e = crate::office::xml::parse(&whole).unwrap();
+        let pic = e.kid("pic").unwrap();
+        assert!(crate::office::shapes::names_picture(pic), "{out}");
+        // 没指定图片的空框，不算缺图。
+        s.props = Default::default();
+        let mut out = String::new();
+        draw(&s, [0.0, 0.0, 100.0, 50.0], &mut Plain, &mut out);
+        assert!(!out.contains("blipFill"), "{out}");
     }
 }

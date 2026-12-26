@@ -2251,14 +2251,16 @@ impl Rtf {
             }
         };
         let (w, h) = (side("picwgoal", "picw"), side("pichgoal", "pich"));
-        let data = match p.kind {
-            "wmf" => escher::with_size(w, h, &p.data),
-            "bmp" => escher::bitmap(&p.data).unwrap_or_default(),
-            _ => p.data,
-        };
-        if data.is_empty() || p.kind == "pict" {
+        if p.data.is_empty() {
             return;
         }
+        let data = match p.kind {
+            "wmf" => escher::with_size(w, h, &p.data),
+            // 读不懂的也留着，画的时候会说明。
+            "bmp" => escher::bitmap(&p.data).unwrap_or(p.data),
+            "pict" => escher::pict(p.data),
+            _ => p.data,
+        };
         let ext = if p.kind.is_empty() { "png" } else { p.kind };
         if self.state().to == To::Value {
             // 图形的填充或内容。
@@ -2651,6 +2653,16 @@ mod tests {
         );
         assert!(!b.contains("gone"));
         assert!(b.contains("HYPERLINK") && b.contains(">link</t>"));
+    }
+
+    #[test]
+    fn unreadable_pictures_keep_their_place() {
+        let b = body(r"{\rtf1{\pict\dibitmap0\picw10\pich10\picwgoal900\pichgoal900 0102}\par}");
+        assert!(b.contains("<blip r:embed="), "{b}");
+        let b = body(r"{\rtf1{\pict\macpict\picw10\pich10\picwgoal900\pichgoal900 0102}\par}");
+        assert!(b.contains("<blip r:embed="), "{b}");
+        let b = body(r"{\rtf1{\pict\pngblip\picw10\pich10}\par}");
+        assert!(!b.contains("<blip"), "{b}");
     }
 
     #[test]

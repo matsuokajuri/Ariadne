@@ -3,7 +3,7 @@
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow } from "parts.slint";
-import { Leaf, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
+import { Leaf, Fault, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
 
 component Sheet inherits Rectangle {
     in property <Leaf> at;
@@ -58,6 +58,29 @@ component Spot inherits Rectangle {
     if root.spot.fill && !root.spot.pin && !root.spot.now: Rectangle { y: parent.height - self.height; height: 1.5px; background: root.spot.tint.with-alpha(70%); }
 }
 
+// 画不出来的页：在页上写明原因
+component Broken inherits Rectangle {
+    in property <Fault> fault;
+    x: root.fault.at.x;
+    y: root.fault.at.y;
+    width: root.fault.at.w;
+    height: root.fault.at.h;
+    background: Doc.paper;
+    clip: true;
+    accessible-role: text;
+    accessible-label: T.t("无法显示此页") + "\n" + root.fault.why;
+    // 页面比窗口高的时候也看得见
+    VerticalLayout {
+        height: min(root.height, 480px);
+        alignment: center;
+        padding: 12px;
+        spacing: 8px;
+        if root.height > 120px: HorizontalLayout { alignment: center; Icon { size: 28px; commands: Icons.broken; ink: Doc.paper-ink.with-alpha(45%); } }
+        Label { text: T.t("无法显示此页"); font-size: 15px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; color: Doc.paper-ink.with-alpha(80%); }
+        Label { text: root.fault.why; horizontal-alignment: center; wrap: word-wrap; color: Doc.paper-ink.with-alpha(60%); }
+    }
+}
+
 export component Reader inherits Rectangle {
     // 页和页接在一起，没有缝
     in property <bool> joined;
@@ -71,6 +94,7 @@ export component Reader inherits Rectangle {
         part-print: Doc.part-prints[i];
         joined: root.joined;
     }
+    for f in Doc.faults: Broken { fault: f; }
     for s in Remarks.spots: Spot { spot: s; }
     for m in Doc.chosen: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: P.accent.with-alpha(32%); }
     for m in Doc.found: Rectangle { x: m.x - 1px; y: m.y; width: m.w + 2px; height: m.h; border-radius: 2px; background: #ffc62e70; }
@@ -158,6 +182,7 @@ component ThumbCell inherits Rectangle {
             height: max(1px, root.k * 1px);
             background: Doc.paper;
             Image { width: 100%; height: 100%; source: root.thumb.print; image-fit: fill; image-rendering: smooth; }
+            if root.thumb.broken: Icon { size: 22px; commands: Icons.broken; ink: Doc.paper-ink.with-alpha(45%); }
         }
         Rectangle {
             width: frame.width + (root.current ? 6px : 2px);

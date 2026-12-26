@@ -6,12 +6,13 @@
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use specular_core::{CancelToken, Source};
 use specular_decode::{DecodeRequest, Format, Session};
 
+use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
 
 /// Ghostscript 的程序，和 Ariadne 放在一起。
@@ -74,17 +75,6 @@ fn find() -> Option<PathBuf> {
         .map(|(_, exe)| exe)
 }
 
-/// 画好了但有话要说的：哪份 PDF、什么话。
-static NOTES: Mutex<Vec<(Weak<Source>, String)>> = Mutex::new(Vec::new());
-
-/// 这份 PDF 是从 PostScript 来的，而且缺了东西：缺什么。
-pub fn note(s: &dyn Session) -> Option<String> {
-    let of = Arc::as_ptr(s.source());
-    let notes = NOTES.lock().unwrap_or_else(PoisonError::into_inner);
-    let (_, what) = notes.iter().find(|(w, _)| w.as_ptr() == of)?;
-    Some(what.clone())
-}
-
 /// 扩展名是 .ps、.eps，开头只有注释、没写 `%!` 的，也是。
 fn plain(source: &Source) -> Option<&[u8]> {
     let b = source.bytes();
@@ -110,18 +100,13 @@ pub fn open(source: &Arc<Source>) -> Option<specular_decode::Result<Arc<dyn Sess
         let preview = crate::registry().open_as(Arc::clone(source), Format::Eps);
         match preview {
             Ok(s) => {
-                remember(s.source(), tf!("仅显示文件内嵌的预览图（{why}）", why));
+                let note = tf!("仅显示文件内嵌的预览图（{why}）", why);
+                remarks::put(s.source(), vec![note]);
                 Ok(s)
             }
             Err(_) => Err(crate::told(why)),
         }
     }))
-}
-
-fn remember(source: &Arc<Source>, what: String) {
-    let mut notes = NOTES.lock().unwrap_or_else(PoisonError::into_inner);
-    notes.retain(|(w, _)| w.strong_count() > 0);
-    notes.push((Arc::downgrade(source), what));
 }
 
 fn run(exe: &Path, source: &Arc<Source>, ps: &[u8]) -> Result<Arc<dyn Session>, String> {
@@ -149,7 +134,7 @@ fn run(exe: &Path, source: &Arc<Source>, ps: &[u8]) -> Result<Arc<dyn Session>, 
         say.push(tf!("缺少字体 {fonts}，已使用相近字体替代", fonts));
     }
     if !say.is_empty() {
-        remember(&pdf, ariadne_lang::sentences(&say));
+        remarks::put(&pdf, vec![ariadne_lang::sentences(&say)]);
     }
     Ok(s)
 }
@@ -581,7 +566,11 @@ mod tests {
         let p = crate::pixels::shown(&*s, r).unwrap();
         let at = (p.h as usize / 2 * p.w as usize + p.w as usize / 2) * 4;
         let size = s.page_points().unwrap();
-        (size, p.data[at..][..3].try_into().unwrap(), note(&*s))
+        (
+            size,
+            p.data[at..][..3].try_into().unwrap(),
+            remarks::of(&*s).pop(),
+        )
     }
 
     /// 旁边没放 Ghostscript 时只能跳过；`app/ghostscript.ps1` 会放好它。

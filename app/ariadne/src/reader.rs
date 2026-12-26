@@ -11,7 +11,9 @@ use std::time::Instant;
 
 use ariadne_read::Side;
 use ariadne_read::explain;
-use slint::{ComponentHandle, Image, Model, ModelNotify, ModelRc, ModelTracker, SharedPixelBuffer};
+use slint::{
+    ComponentHandle, Image, Model, ModelNotify, ModelRc, ModelTracker, SharedPixelBuffer, VecModel,
+};
 use specular_anim::Waker;
 use specular_core::{CancelToken, Orientation};
 use specular_decode::{Rect, Session};
@@ -26,7 +28,7 @@ use crate::slots::Slots;
 use crate::strip::{Fit, Flow, Frame, Half, Pairs, Placed, Strip};
 use crate::tone::{self, Area, Keep, tint};
 use crate::words::{News, Texts, Words};
-use crate::{AppWindow, Desk, Doc, Leaf, Thumb};
+use crate::{AppWindow, Desk, Doc, Fault, Leaf, Thumb};
 
 type Pixels = SharedPixelBuffer<slint::Rgba8Pixel>;
 
@@ -97,6 +99,8 @@ enum Got {
         notes: String,
         /// 文档里有图片解不开。
         lost: bool,
+        /// 这一页的画面缺了一截。
+        torn: bool,
     },
     Part {
         n: u32,
@@ -198,12 +202,49 @@ impl Studio {
         tint(r, tone, &keep, part.unwrap_or(WHOLE));
     }
 
+    /// `k` 没做成，中途出错了。
+    fn broke(&self, k: Key) -> Option<Got> {
+        Some(match k {
+            Key::Page { n, w, tone } => Got::Page {
+                n,
+                w,
+                tone,
+                print: Err(t!("解码时出错，文件可能已损坏").to_owned()),
+                notes: String::new(),
+                lost: false,
+                torn: false,
+            },
+            Key::Part { n, part, tone } => Got::Part {
+                n,
+                part,
+                tone,
+                pixels: None,
+            },
+            Key::Thumb { n, tone } => Got::Thumb {
+                n,
+                tone,
+                pixels: None,
+            },
+            // 量不出大小的，照第一页的样子。
+            Key::Sizes { from } => {
+                let to = (from + CHUNK).min(self.doc.page_count());
+                Got::Sizes {
+                    from,
+                    sizes: vec![loader::leaf_size(&*self.doc); (to - from) as usize],
+                }
+            }
+            Key::Text { .. } => return None,
+        })
+    }
+
     fn work(&self, k: Key, unit: f32, cancel: &CancelToken) -> Option<Got> {
         let hold = |r: Rgba| SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h);
         Some(match k {
             Key::Page { n, w, tone } => {
+                let mut cut = false;
                 let print = self.leaf(n).map_err(|e| explain(&e)).and_then(|s| {
-                    let (mut r, whole) = draw(&*s, w, cancel)?;
+                    let (mut r, whole, torn) = draw(&*s, w, cancel)?;
+                    cut = torn;
                     self.dye(&mut r, tone, n, &*s, None, cancel);
                     Ok(Print {
                         pixels: hold(r),
@@ -219,13 +260,16 @@ impl Studio {
                     lost: leaf
                         .as_ref()
                         .is_some_and(|s| ariadne_read::lost_pictures(&**s)),
+                    torn: cut,
                     notes: leaf
                         .and_then(|s| ariadne_read::notes(&*s).map(str::to_owned))
                         .unwrap_or_default(),
                 }
             }
             Key::Part { n, part: p, tone } => {
-                let s = self.leaf(n).ok()?;
+                let Ok(s) = self.leaf(n) else {
+                    return self.broke(k);
+                };
                 let k = f64::from(p.full) / f64::from(s.info().width.max(1));
                 let area = Rect {
                     x: p.x,
@@ -257,14 +301,16 @@ impl Studio {
                 }
             }
             Key::Thumb { n, tone } => {
-                let s = self.leaf(n).ok()?;
+                let Ok(s) = self.leaf(n) else {
+                    return self.broke(k);
+                };
                 let (w, h) = loader::leaf_size(&*s);
                 let k = (THUMB.0 / w).min(THUMB.1 / h) * unit;
                 let r = draw(&*s, ((w * k) as u32).max(1), cancel).ok();
                 Got::Thumb {
                     n,
                     tone,
-                    pixels: r.map(|(mut r, _)| {
+                    pixels: r.map(|(mut r, ..)| {
                         self.dye(&mut r, tone, n, &*s, None, cancel);
                         hold(r)
                     }),
@@ -291,19 +337,30 @@ impl Studio {
     }
 }
 
-/// 画出 `w` 像素宽的一整页；只有像素的（扫描件）给不小于 `w` 的一级。
-fn draw(s: &dyn Session, w: u32, cancel: &CancelToken) -> Result<(Rgba, bool), String> {
+/// 画出 `w` 像素宽的一整页；只有像素的（扫描件）给不小于 `w` 的一级。还有它是不是存着的全部
+/// 像素，是不是缺了一截。
+fn draw(s: &dyn Session, w: u32, cancel: &CancelToken) -> Result<(Rgba, bool, bool), String> {
+    let (r, whole, torn) = drawn(s, w, cancel)?;
+    // 一点也没解出来，只剩一片底色。
+    if torn && r.data.chunks_exact(4).all(|p| p == &r.data[..4]) {
+        return Err(t!("文件不完整或已损坏").to_owned());
+    }
+    Ok((r, whole, torn))
+}
+
+fn drawn(s: &dyn Session, w: u32, cancel: &CancelToken) -> Result<(Rgba, bool, bool), String> {
     let info = s.info();
     let k = f64::from(w) / f64::from(info.width.max(1));
     let h = ((f64::from(info.height) * k).round() as u32).max(1);
     let all = Rect { x: 0, y: 0, w, h };
     if let Some(r) = s.decode_zoomed(k, all, cancel) {
         let r = r.map_err(|e| explain(&e))?;
+        let torn = r.truncated;
         let mut r = pixels::to_rgba(r, Orientation::NORMAL)?;
         flatten(&mut r.data);
-        return Ok((r, false));
+        return Ok((r, false, torn));
     }
-    let levels = loader::still(s, cancel)?;
+    let (levels, torn) = loader::still(s, cancel)?;
     let at = levels.iter().rposition(|l| l.width() >= w).unwrap_or(0);
     let l = &levels[at];
     let mut r = Rgba {
@@ -314,7 +371,7 @@ fn draw(s: &dyn Session, w: u32, cancel: &CancelToken) -> Result<(Rgba, bool), S
     if info.has_alpha {
         flatten(&mut r.data);
     }
-    Ok((r, at == 0))
+    Ok((r, at == 0, torn))
 }
 
 /// 透明的地方是白纸。
@@ -334,6 +391,8 @@ fn flatten(data: &mut [u8]) {
 struct Thumbs {
     sizes: RefCell<Vec<(f32, f32)>>,
     have: RefCell<HashMap<u32, (u8, Image)>>,
+    /// 画不出来的。
+    broken: RefCell<HashSet<u32>>,
     /// 最近露过面的，先画最后要的。
     asked: RefCell<VecDeque<u32>>,
     tone: Cell<u8>,
@@ -368,6 +427,7 @@ impl Model for Thumbs {
             print: print.map(|(_, i)| i.clone()).unwrap_or_default(),
             number: self.numbers.called(n).into(),
             name: slint::SharedString::default(),
+            broken: self.broken.borrow().contains(&n),
             aspect: w / h.max(1.0),
         })
     }
@@ -387,9 +447,13 @@ pub struct Reader {
     parts: HashMap<u32, (Part, u8, u64, Image)>,
     /// 没有更细的可画。
     plain: HashSet<u32>,
-    broken: HashSet<u32>,
+    /// 画不出来的页，和为什么。
+    pub broken: HashMap<u32, String>,
+    faults: Rc<VecModel<Fault>>,
     /// 画过的页上有图片解不开。
     pub lost: bool,
+    /// 画过的页有的缺了一截。
+    pub torn: bool,
     notes: HashMap<u32, String>,
     /// 还没量过大小的从哪一页起；`None` 是都量过了。
     unmeasured: Option<u32>,
@@ -485,21 +549,27 @@ impl Reader {
         let sizes = vec![size; pages as usize];
         let (tx, rx) = mpsc::channel();
         let words = Words::new(ui, Arc::clone(&doc), Arc::clone(&wake));
-        let studio = Studio {
+        let studio = Arc::new(Studio {
             doc: Arc::clone(&doc),
             texts: Arc::clone(&words.texts),
             open: Mutex::default(),
             keeps: Mutex::default(),
-        };
+        });
         let unit = ui.window().scale_factor().max(0.1);
         let ring = Arc::clone(&wake);
-        let press = Press::new("ariadne-page", 3, move |k, cancel| {
+        let send = move |g| {
+            let _ = tx.send(g);
+            ring();
+        };
+        let (other, say) = (Arc::clone(&studio), send.clone());
+        let work = move |k, cancel: &CancelToken| {
             let got = studio.work(k, unit, cancel);
-            if let Some(g) = got.filter(|_| !cancel.is_cancelled()) {
-                let _ = tx.send(g);
-                ring();
-            }
-        });
+            got.filter(|_| !cancel.is_cancelled()).map(&send);
+        };
+        let broke = move |k| {
+            other.broke(k).map(&say);
+        };
+        let press = Press::new("ariadne-page", 3, work, broke);
         let mut strip = Strip::new(sizes.clone(), flow_of(style.flow), fit, frame(desk));
         if let Some(b) = ariadne_read::spread(&*doc) {
             let half = |s: &Side| match s {
@@ -528,11 +598,14 @@ impl Reader {
         d.set_prints(slots.prints());
         d.set_parts(details.leaves());
         d.set_part_prints(details.prints());
+        let faults = Rc::new(VecModel::default());
+        d.set_faults(ModelRc::from(Rc::clone(&faults)));
         d.set_thumb_aspect(size.1 / size.0.max(1.0));
         let numbers = Numbers::of(&*doc);
         let thumbs = Rc::new(Thumbs {
             sizes: RefCell::new(sizes),
             have: RefCell::default(),
+            broken: RefCell::default(),
             asked: RefCell::default(),
             tone: Cell::new(tone),
             numbers: numbers.clone(),
@@ -552,8 +625,10 @@ impl Reader {
             pages: HashMap::new(),
             parts: HashMap::new(),
             plain: HashSet::new(),
-            broken: HashSet::new(),
+            broken: HashMap::new(),
+            faults,
             lost: false,
+            torn: false,
             notes: HashMap::new(),
             unmeasured: (!same && pages > 1).then_some(0),
             slots,
@@ -589,9 +664,8 @@ impl Reader {
         self.layout(ui);
     }
 
-    /// 收下后台画好的；返回要告诉用户的话，和正文那边要接着做的事。
-    pub fn take(&mut self) -> (Option<String>, News) {
-        let mut said = None;
+    /// 收下后台画好的；返回正文那边要接着做的事。
+    pub fn take(&mut self) -> News {
         while let Ok(g) = self.rx.try_recv() {
             self.version += 1;
             let version = self.version;
@@ -603,8 +677,10 @@ impl Reader {
                     print,
                     notes,
                     lost,
+                    torn,
                 } => {
                     self.lost |= lost;
+                    self.torn |= torn;
                     self.notes.insert(n, notes);
                     match print {
                         Ok(p) => {
@@ -621,10 +697,7 @@ impl Reader {
                             );
                         }
                         Err(why) => {
-                            if self.broken.insert(n) {
-                                let n = self.numbers.called(n);
-                                said = Some(tf!("无法显示第 {page} 页：{why}", page = n, why));
-                            }
+                            self.broken.insert(n, why);
                         }
                     }
                 }
@@ -649,6 +722,9 @@ impl Reader {
                         // 离得最远的先扔。
                         let far = have.keys().copied().max_by_key(|k| k.abs_diff(n));
                         far.map(|k| have.remove(&k));
+                    }
+                    if pixels.is_none() {
+                        self.thumbs.broken.borrow_mut().insert(n);
                     }
                     let image = pixels.map(Image::from_rgba8).unwrap_or_default();
                     have.insert(n, (tone, image));
@@ -680,7 +756,7 @@ impl Reader {
         if let Some((page, area)) = news.go {
             self.strip.reveal(page, area);
         }
-        (said, news)
+        news
     }
 
     /// 摆好页面，把还缺的交给后台。
@@ -709,7 +785,7 @@ impl Reader {
     }
 
     fn done(&self, n: u32, w: u32) -> bool {
-        self.broken.contains(&n)
+        self.broken.contains_key(&n)
             || self
                 .pages
                 .get(&n)
@@ -814,6 +890,19 @@ impl Reader {
                 Some((u64::MAX, i.clone()))
             })
         });
+        let faults: Vec<Fault> = seen
+            .iter()
+            .filter_map(|p| {
+                let why = self.broken.get(&p.page)?;
+                Some(Fault {
+                    at: leaf(p),
+                    why: why.into(),
+                })
+            })
+            .collect();
+        if !faults.iter().eq(&self.faults.iter().collect::<Vec<_>>()) {
+            self.faults.set_vec(faults);
+        }
         let parts = &self.parts;
         let unit = self.strip.unit;
         let items: Vec<_> = seen

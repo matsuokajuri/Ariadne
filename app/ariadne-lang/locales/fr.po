@@ -32,6 +32,10 @@ msgstr "{label} : {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page ; certains éléments de mise en forme peuvent ne pas s’afficher correctement"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Les données de cette page sont endommagées. Une partie du contenu manque"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "Le fichier est vide"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|# image n’est pas affichée|# images ne sont pas affichées}"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "Contient des pièces jointes non affichées : {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "Textures manquantes : {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "Éléments non affichés : {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "Références externes non chargées : {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "Pas encore pris en charge : {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "Image non affichée"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (aucun aperçu graphique dans le fichier)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[Image]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n|# image n’est pas affichée|# images ne sont pas affichées}"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "Images externes liées non affichées : {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "Impossible de lire la diapositive {n}"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "Impossible de lire cette diapositive"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "Certains contrôles ne sont pas affichés"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "Saut de page avant"
 msgid "取消{name}"
 msgstr "Sans {name}"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Les vidéos et les sons des documents ne peuvent pas être lus"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "Graphique SmartArt (données manquantes)"
@@ -1932,6 +1956,10 @@ msgstr "Graphique SmartArt (données manquantes)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|# ligne|# lignes} × {columns|# colonne|# colonnes}"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "Certains objets incorporés ne sont pas affichés"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "Des données sont manquantes pour certains calques"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "Le texte n’est pas affiché"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "Le texte HTML incorporé est affiché avec une mise en forme de base uniquement"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "Certains contenus HTML incorporés ne sont pas affichés"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "Trop de pièces, seule une partie est affichée"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "Seul le cadre des images externes est affiché"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "Certaines fenêtres ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "Les blocs sont imbriqués trop profondément ; une partie du contenu n’est pas affichée"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "Certains blocs n’ont pas de définition et ne sont pas affichés"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "La forme de certaines splines n’est pas exacte"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "Certains motifs de hachures sont affichés en couleur unie"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "Les formes sont trop nombreuses ; elles sont représentées par des carrés en zoom arrière"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "Des instructions non reconnues ont été ignorées"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Le contenu est trop volumineux ; seule une partie est affichée"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "Ce fichier est une mise à jour de carte marine et ne contient que les modifications ; pour la carte complète, ouvrez le fichier .000 du même nom"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "Le contenu des liens réseau n’a pas été chargé"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "Les images superposées au sol ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "Certains types de formes ne sont pas pris en charge et ne sont pas affichés"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "Certains calques utilisent un autre système de coordonnées ; leur position peut ne pas être exacte"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "La table attributaire est endommagée et ne peut pas être lue"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "Le fichier de la table attributaire (.dbf) est manquant"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "Le fichier de la table attributaire (.mid) est manquant"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "Certaines positions n’ont pas pu être converties et ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "Certains calques n’ont pas pu être lus et ne sont pas affichés"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "La somme de contrôle ne correspond pas ; les données sont peut-être endommagées"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "Seul l’aperçu intégré par l’appareil photo est affiché. Ce format RAW n’est pas encore pris en charge"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "Le programme contenu dans le fichier a provoqué une erreur ({why}, emplacement : {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "L’acquisition n’est pas continue ; nombre approximatif de coupes manquantes : {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "Le dossier contient trop de fichiers ; nombre de fichiers lus : {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "Fichiers de données illisibles et non affichés : {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "Volume {volume}, coupe {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "{n|# face au contour non valide n’est pas affichée|# faces au contour
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Le fichier ne contient aucune face affichable, uniquement des lignes, des points ou du texte"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "Images ou fichiers de style non chargés : {n} (les fichiers n’existent pas ou nécessitent une connexion réseau)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "Ouvrez d’abord une vidéo, puis déposez le fichier de sous-titres"
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "Aucune vidéo ni musique correspondant à « {name} » n’a été trouvée"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "Un autre fichier est maintenant ouvert ; veuillez choisir à nouveau"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "Toutes les parties"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n|# note|# notes}"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "Une partie du contenu ne peut pas être affichée"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "Reprise à la dernière position : {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "Revenir au début"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "Certaines pages ne peuvent pas être affichées"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "Fichier {ext} ({kind})"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "Lecteur et visionneuse multimédia"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "Impossible d’afficher la page {page} : {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "Défilement"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "Réinitialiser"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "Cette page ne peut pas être affichée"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

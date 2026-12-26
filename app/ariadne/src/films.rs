@@ -7,7 +7,7 @@ use std::sync::{Arc, mpsc};
 
 use slint::{ComponentHandle, Image, ModelRc, SharedPixelBuffer, VecModel};
 use specular_anim::Waker;
-use specular_core::Source;
+use specular_core::{CancelToken, Source};
 
 use crate::files;
 use crate::loader;
@@ -47,7 +47,14 @@ impl Films {
         let (tx, rx) = mpsc::channel();
         let list = Arc::clone(&files);
         let side = (96.0 * ui.window().scale_factor()) as u32;
-        let press = Press::new("ariadne-film", 3, move |i: usize, cancel| {
+        let broke = {
+            let (tx, wake) = (tx.clone(), Arc::clone(&wake));
+            move |i| {
+                let _ = tx.send((i, None));
+                wake();
+            }
+        };
+        let work = move |i: usize, cancel: &CancelToken| {
             let read = || {
                 let s = ariadne_read::open(Arc::new(Source::open(&list[i]).ok()?)).ok()?;
                 let r = loader::small(&*s, side, cancel)?;
@@ -58,7 +65,8 @@ impl Films {
                 let _ = tx.send((i, got));
                 wake();
             }
-        });
+        };
+        let press = Press::new("ariadne-film", 3, work, broke);
         let f = Films {
             files,
             press,

@@ -25,11 +25,13 @@ struct State<K> {
 }
 
 impl<K: Copy + Eq + Hash + Send + 'static> Press<K> {
-    /// `work` 在后台线程上跑，自己把结果送回去；被取消的就别送了。
+    /// `work` 在后台线程上跑，自己把结果送回去；被取消的就别送了。它中途出错时叫 `broke`，
+    /// 界面好知道这一件没做成，不再等。
     pub fn new(
         name: &'static str,
         workers: usize,
         work: impl Fn(K, &CancelToken) + Send + Sync + 'static,
+        broke: impl Fn(K) + Send + Sync + 'static,
     ) -> Press<K> {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
@@ -39,15 +41,17 @@ impl<K: Copy + Eq + Hash + Send + 'static> Press<K> {
             }),
             bell: Condvar::new(),
         });
-        let work = Arc::new(work);
+        let work = Arc::new((work, broke));
         for i in 0..workers.max(1) {
             let (shared, work) = (Arc::clone(&shared), Arc::clone(&work));
             // 头一个工人只做急的：别人都在画缩略图时，翻到新的一页也马上有人画。
             let urgent = i == 0 && workers > 1;
             specular_thread::spawn(name, move || {
                 while let Some((k, cancel)) = shared.take(urgent) {
-                    if catch_unwind(AssertUnwindSafe(|| work(k, &cancel))).is_err() {
-                        eprintln!("{name}：部分区域绘制出错");
+                    let (work, broke) = &*work;
+                    let r = catch_unwind(AssertUnwindSafe(|| work(k, &cancel)));
+                    if r.is_err() && !cancel.is_cancelled() {
+                        broke(k);
                     }
                     shared.lock().doing.retain(|(d, _)| *d != k);
                 }
@@ -120,12 +124,17 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let (go, gate) = mpsc::channel::<()>();
         let gate = Mutex::new(gate);
-        let p = Press::new("test-press", 1, move |k: u32, c| {
-            if k == 1 {
-                let _ = gate.lock().unwrap().recv();
-            }
-            let _ = tx.send((k, c.is_cancelled()));
-        });
+        let p = Press::new(
+            "test-press",
+            1,
+            move |k: u32, c| {
+                if k == 1 {
+                    let _ = gate.lock().unwrap().recv();
+                }
+                let _ = tx.send((k, c.is_cancelled()));
+            },
+            |_| {},
+        );
         p.want([(true, 1), (true, 2), (true, 3)]);
         // 等 1 开了工再改主意。
         while p.shared.lock().doing.is_empty() {
@@ -141,16 +150,37 @@ mod tests {
     }
 
     #[test]
+    fn what_breaks_is_told() {
+        let (tx, rx) = mpsc::channel();
+        let p = Press::new(
+            "test-press",
+            1,
+            |k: u32, _| assert!(k != 1),
+            move |k| {
+                let _ = tx.send(k);
+            },
+        );
+        p.want([(true, 1), (true, 2)]);
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(1));
+        assert!(rx.recv_timeout(Duration::from_millis(50)).is_err());
+    }
+
+    #[test]
     fn one_worker_is_kept_for_the_page_in_view() {
         let (tx, rx) = mpsc::channel();
         let (go, gate) = mpsc::channel::<()>();
         let gate = Mutex::new(gate);
-        let p = Press::new("test-press", 2, move |k: u32, _| {
-            if k >= 100 {
-                let _ = gate.lock().unwrap().recv();
-            }
-            let _ = tx.send(k);
-        });
+        let p = Press::new(
+            "test-press",
+            2,
+            move |k: u32, _| {
+                if k >= 100 {
+                    let _ = gate.lock().unwrap().recv();
+                }
+                let _ = tx.send(k);
+            },
+            |_| {},
+        );
         p.want([(false, 100), (false, 101)]);
         while p.shared.lock().doing.is_empty() {
             std::thread::sleep(Duration::from_millis(1));

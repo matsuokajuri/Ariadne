@@ -7,7 +7,7 @@ use super::*;
 use crate::files::Folder;
 
 /// 界面最多等这么久。平常的文件夹早就列完了，一打开就知道有几个文件，不会先空着再补。
-const WAIT: Duration = Duration::from_millis(40);
+pub(super) const WAIT: Duration = Duration::from_millis(40);
 
 /// 后台说的。
 enum Step {
@@ -31,6 +31,8 @@ pub(super) struct Listing {
     seen: bool,
     /// 一起拖进来的字幕和歌词，还没有找到各自的文件。
     extras: Vec<PathBuf>,
+    /// 列着的时候又变了，列完再列一遍。
+    again: bool,
 }
 
 /// 检查用：装作列得很慢，毫秒。
@@ -86,7 +88,7 @@ impl App {
         self.drop_extras();
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         let own = path.clone();
-        self.look(path, false, extras, move |say| {
+        self.look(path, false, extras, WAIT, move |say| {
             if own.is_dir() {
                 say(Step::Dir(list(&own, None)));
             } else if specular_playlist::Kind::of_path(&own).is_some() {
@@ -104,28 +106,35 @@ impl App {
         self.drop_extras();
         // 没有一个能打开的，说出第一个为什么不行。
         let first = mains[0].clone();
-        self.look(first, false, extras, move |say| {
+        self.look(first, false, extras, WAIT, move |say| {
             let (all, skipped) = gather(mains);
             say(Step::Many(all, skipped));
         });
     }
 
-    /// 文件夹里的顺序改了，正看着的还是这个。
-    pub(super) fn relist(&mut self) {
+    /// 文件夹里的顺序改了，或者多了、少了文件；正看着的还是这个。最多等 `wait` 这么久，
+    /// 列完了再换上。
+    pub(super) fn relist(&mut self, wait: Duration) {
+        // 正要打开别的：那边要紧，打开了再说。
+        if let Some(l) = &mut self.listing {
+            l.again = true;
+            return;
+        }
         let Some(own) = self.path().cloned().filter(|_| !self.queue) else {
             return;
         };
-        self.look(own.clone(), true, Vec::new(), move |say| {
+        self.look(own.clone(), true, Vec::new(), wait, move |say| {
             say(Step::Beside(around(&own)));
         });
     }
 
-    /// 在后台做 `f`，做得快就等它，慢就先不等。
+    /// 在后台做 `f`，`wait` 以内做得完就等它，慢就先不等。
     fn look(
         &mut self,
         path: PathBuf,
         seen: bool,
         extras: Vec<PathBuf>,
+        wait: Duration,
         f: impl FnOnce(&dyn Fn(Step)) + Send + 'static,
     ) {
         let (tx, rx) = mpsc::channel();
@@ -147,8 +156,9 @@ impl App {
             path,
             seen,
             extras,
+            again: false,
         });
-        let end = Instant::now() + WAIT;
+        let end = Instant::now() + wait;
         let mut file = false;
         while let Some(l) = &self.listing {
             match l
@@ -200,6 +210,9 @@ impl App {
         if !l.seen {
             self.hide_toast(Duration::ZERO);
         }
+        if l.again {
+            self.after(&self.relist_timer, Duration::ZERO, |a| a.relist(WAIT));
+        }
         let mut many = false;
         match s {
             Step::File => {}
@@ -214,7 +227,11 @@ impl App {
                     let (v, at) = all.beside(first);
                     self.open_among(v, at);
                 }
-                None => self.toast(t!("此文件夹中没有支持的文件")),
+                None => {
+                    self.toast(t!("此文件夹中没有支持的文件"));
+                    // 还看着原来的；它旁边的可能刚才没列完。
+                    self.after(&self.relist_timer, Duration::ZERO, |a| a.relist(WAIT));
+                }
             },
             Step::List(list) => self.open_list(&l.path, list),
             Step::Many(all, _) if all.is_empty() => {
@@ -244,9 +261,10 @@ impl App {
         };
         if !all.has(&own) {
             // 列着的时候又换了一个。
-            return self.relist();
+            return self.relist(WAIT);
         }
         (self.files, self.at) = all.beside(&own);
+        self.gone = (!all.real).then_some(own);
         let session = self.item.as_ref().map(|i| Arc::clone(&i.session));
         if let Some(s) = session {
             self.join_series(&*s);
@@ -275,6 +293,22 @@ impl App {
         }
     }
 
+    /// 换了别的文件：已经不在文件夹里的那个不再列着。
+    pub(super) fn forget_gone(&mut self) {
+        let Some(own) = self.path().cloned() else {
+            return;
+        };
+        let Some(gone) = self.gone.take().filter(|_| !self.queue) else {
+            return;
+        };
+        if gone == own {
+            self.gone = Some(gone);
+            return;
+        }
+        self.files.retain(|p| *p != gone);
+        self.at = self.files.iter().position(|p| *p == own).unwrap_or(0);
+    }
+
     /// 还没打开，不知道是什么。
     #[cfg(feature = "script")]
     pub(super) fn looking(&self) -> bool {
@@ -284,7 +318,9 @@ impl App {
     /// 播放列表：里面的文件按它的顺序放。不联网，所以网络地址跳过。
     fn open_list(&mut self, path: &Path, list: Option<Playlist>) {
         let refuse = |a: &mut App, why: &str| {
-            a.stop_playing();
+            a.depart();
+            a.queue = false;
+            a.gone = None;
             a.files = vec![path.to_path_buf()];
             a.at = 0;
             a.ui().set_name(files::name(path).into());

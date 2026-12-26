@@ -81,6 +81,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 
 - **Read-only**: there are no functions for editing, converting or saving as, and no files are ever created in your folders.
 - **Open in an editor**: press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the edit button in the title bar to open the current file in an installed editor. After you save it there, the new contents appear automatically and the current position is kept. An editor can be assigned to each type of file in the settings.
+- **Automatic updates**: when another program changes the current file or its folder, the latest contents appear automatically. Except for larger files, other programs can save over a file while it is open.
 - **Consistent operation**: the shortcuts and buttons for switching files, full screen, zooming and viewing information are the same for all types of files. Only the tools in between change with the type.
 - **File information**: press <kbd>I</kbd> to view the details of a file, such as when, where and with which device a photo was taken, the author of a document, or the encoding of a video.
 - **Find and copy**: find, select and copy text in documents, e-books and tables. Links can be opened, and you can return to where you were before.

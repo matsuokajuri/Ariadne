@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Sayfa düzeni için Microsoft Edge kullanılamadı; bazı biçimlendirmeler doğru görüntülenmeyebilir"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Bu sayfanın verileri bozuk. İçeriğin bir kısmı eksik"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "Dosya boş"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n} resim gösterilmiyor"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "Gösterilmeyen ekler içeriyor: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "Eksik dokular: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "Gösterilmeyenler: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "Yüklenmeyen dış referanslar: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "Henüz desteklenmiyor: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "Görsel gösterilmiyor"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (dosyada önizleme grafiği yok)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[Resim]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n} resim gösterilmiyor"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "Gösterilmeyen bağlantılı dış görseller: {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "Slayt {n} okunamadı"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "Bu slayt okunamadı"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "Bazı denetimler gösterilmiyor"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "Önce sayfa sonu"
 msgid "取消{name}"
 msgstr "{name} kaldırıldı"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Belgelerdeki video ve sesler oynatılamaz"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt grafiği (veriler eksik)"
@@ -1932,6 +1956,10 @@ msgstr "SmartArt grafiği (veriler eksik)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} satır × {columns} sütun"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "Bazı katıştırılmış nesneler gösterilmiyor"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "Bazı katmanların verileri eksik"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "Metin gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "Katıştırılmış HTML metni yalnızca temel biçimlendirmeyle gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "Katıştırılmış HTML içeriğinin bir kısmı gösterilmiyor"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "Parça sayısı çok fazla, yalnızca bir bölümü gösteriliyor"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "Dış görsellerin yalnızca çerçevesi gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "Bazı görünüm pencereleri gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "Bloklar çok derin iç içe geçmiş; içeriğin bir kısmı gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "Bazı blokların tanımı yok ve bunlar gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "Bazı spline eğrilerinin şekli tam doğru değil"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "Bazı tarama desenleri düz dolgu olarak gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "Çok fazla şekil var; uzaklaştırıldığında kare olarak gösterilir"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "Tanınmayan yönergeler atlandı"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Çok fazla içerik var; yalnızca bir kısmı gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "Bu dosya bir deniz haritası güncellemesidir ve yalnızca değişiklikleri içerir; tam harita için aynı adlı .000 dosyasını açın"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "Ağ bağlantılarındaki içerik yüklenmedi"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "Zemin kaplama görselleri gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "Bazı şekil türleri desteklenmiyor ve gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "Bazı katmanlar farklı bir koordinat sistemi kullanıyor; konumları tam doğru olmayabilir"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "Öznitelik tablosu bozuk ve okunamıyor"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "Öznitelik tablosu dosyası (.dbf) eksik"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "Öznitelik tablosu dosyası (.mid) eksik"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "Bazı konumlar dönüştürülemedi ve gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "Bazı katmanlar okunamadı ve gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "Sağlama toplamı eşleşmiyor; veriler bozuk olabilir"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "Yalnızca kameranın eklediği önizleme gösteriliyor. Bu RAW biçimi henüz desteklenmiyor"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "Dosyadaki program hata verdi ({why}, konum: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "Tarama kesintisiz değil; yaklaşık eksik kesit sayısı: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "Klasörde çok fazla dosya var; okunan dosya sayısı: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "Okunamayan ve gösterilmeyen veri dosyaları: {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "Hacim {volume}, kesit {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "Sınırı geçersiz olan {n} yüzey gösterilmiyor"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Dosya görüntülenebilir yüzey içermiyor, yalnızca çizgiler, noktalar veya metin var"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "Yüklenmeyen görseller veya stil dosyaları: {n} (dosyalar mevcut değil veya ağ bağlantısı gerektiriyor)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "Önce bir video açın, ardından altyazı dosyasını sürükleyip bır
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}” ile eşleşen bir video veya müzik bulunamadı"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "Başka bir dosyaya geçildi; lütfen yeniden seçin"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "Tüm partiler"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n} nota"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "İçeriğin bir kısmı görüntülenemiyor"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "Son konumdan sürdürüldü: {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "Başa dön"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "Bazı sayfalar görüntülenemiyor"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "{ext} dosyası ({kind})"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "Multimedya oynatıcı ve görüntüleyici"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "Sayfa {page} görüntülenemiyor: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "Kaydır"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "Sıfırla"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "Bu sayfa görüntülenemiyor"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

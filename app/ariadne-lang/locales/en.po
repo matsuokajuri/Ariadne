@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Microsoft Edge could not be used for layout; some formatting may not be displayed correctly"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "The data of this page is damaged. Some content is missing"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "The file is empty"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|1 image is not shown|# images are not shown}"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "Contains attachments that are not shown: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "Missing textures: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "Not shown: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "External references not loaded: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "Not yet supported: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "Image not shown"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (no preview graphic in the file)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[Image]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n|1 image is not shown|# images are not shown}"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "Linked external images not shown: {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "Slide {n} could not be read"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "This slide could not be read"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "Some controls are not shown"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "Page break before"
 msgid "取消{name}"
 msgstr "{name} removed"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Video and audio in documents cannot be played"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt graphic (data missing)"
@@ -1932,6 +1956,10 @@ msgstr "SmartArt graphic (data missing)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|1 row|# rows} × {columns|1 column|# columns}"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "Some embedded objects are not shown"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "Data is missing for some layers"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "Text is not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "Embedded HTML text is shown with basic styling only"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "Some embedded HTML content is not shown"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "Too many parts, only some are shown"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "Only the frames of external images are shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "Some viewports are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "Blocks are nested too deeply; some content is not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "Some blocks have no definition and are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "The shapes of some splines are not accurate"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "Some hatch patterns are shown as solid fills"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "There are too many shapes; they are shown as squares when zoomed out"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "Unrecognized instructions were skipped"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "There is too much content; only part of it is shown"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "This file is a chart update and contains only the changes; for the complete chart, open the .000 file with the same name"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "Content behind network links was not loaded"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "Ground overlay images are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "Some types of shapes are not supported and are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "Some layers use a different coordinate system; their positions may not be accurate"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "The attribute table is damaged and cannot be read"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "The attribute table file (.dbf) is missing"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "The attribute table file (.mid) is missing"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "Some positions could not be converted and are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "Some layers could not be read and are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "The checksum does not match; the data may be damaged"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "Only the preview embedded by the camera is shown. This RAW format is not yet supported"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "The program in the file caused an error ({why}, at: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "The scan is not continuous; approximate number of missing slices: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "There are too many files in the folder; number of files read: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "Data files that could not be read and are not shown: {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "Volume {volume}, slice {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "{n|1 face has an invalid boundary and is not shown|# faces have invalid 
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "The file contains no displayable faces, only lines, points or text"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "Images or style files not loaded: {n} (the files do not exist or require a network connection)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "Open a video first, then drop the subtitle file"
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "No video or music matching “{name}” was found"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "Another file is now open; please choose again"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "All parts"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n|1 note|# notes}"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "Some content cannot be displayed"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "Resumed at last position: {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "Back to beginning"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "Some pages cannot be displayed"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "{ext} file ({kind})"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "Multimedia player and viewer"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "Page {page} cannot be displayed: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "Scroll"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "Reset"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "This page cannot be displayed"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

@@ -20,6 +20,11 @@ pub fn decode(bytes: &[u8]) -> Option<specular_drawpage::Image> {
     decode_named("picture", bytes)
 }
 
+/// 看开头认不认得，不解开。
+pub fn known(bytes: &[u8]) -> bool {
+    crate::metafile::unpack(bytes).is_some() || crate::registry().probe(bytes).is_some()
+}
+
 pub fn decode_named(name: &str, bytes: &[u8]) -> Option<specular_drawpage::Image> {
     let p = decode_rgba(name, bytes)?;
     specular_drawpage::Image::from_rgba(p.w, p.h, p.data)

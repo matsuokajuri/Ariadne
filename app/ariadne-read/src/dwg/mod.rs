@@ -93,11 +93,28 @@ fn read(b: &[u8]) -> Result<VectorScene> {
     let doc = DwgReader::from_stream_with_options(Cursor::new(b), options)
         .read()
         .map_err(|e| bad(e.to_string()))?;
+    let damaged = damaged(&doc);
     let mut scene = scene(doc).map_err(bad)?;
+    scene.warnings.extend(damaged);
     scene.format = "DWG".into();
     scene.version = String::from_utf8_lossy(&b[..6]).into_owned();
     scene.release = specular_cad::release_name(&scene.version).map(Into::into);
     Ok(scene)
+}
+
+/// 读的时候跳过了坏掉的部分：写成图纸查看器那样的备注。
+fn damaged(doc: &CadDocument) -> Option<String> {
+    let said = doc.notifications.iter().map(|n| n.message.as_str());
+    let said: Vec<&str> = said.collect();
+    // 记录的总数写在最后一句里；整页坏了的不算在内。
+    let records = said.iter().find_map(|m| {
+        let (head, _) = m.split_once(" records skipped")?;
+        head.rsplit(' ').next()?.parse::<usize>().ok()
+    });
+    let whole = |m: &&&str| m.contains("skipped corrupt") || m.contains("truncated AC15 section");
+    let pages = said.iter().filter(whole).count();
+    let n = records.unwrap_or(0) + pages;
+    (n > 0).then(|| format!("{n} damaged records were skipped"))
 }
 
 /// 补上没有的，在内存里写成 DXF，再读成要画的东西。

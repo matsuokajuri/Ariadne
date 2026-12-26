@@ -45,6 +45,12 @@ pub fn members(s: &dyn Session) -> Vec<PathBuf> {
     }
 }
 
+/// 这一套里缺了什么。
+pub fn missing(s: &dyn Session) -> Vec<String> {
+    let own = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
+    own.map_or_else(Vec::new, |s| s.deck.lacks.clone())
+}
+
 /// 摊开成一层层的扫描。
 pub fn is_stack(s: &dyn Session) -> bool {
     s.as_any().is_some_and(|a| a.is::<Slide>())
@@ -100,6 +106,8 @@ struct Deck {
     /// 一打开停在哪页。
     start: u32,
     contents: Arc<[ContentsEntry]>,
+    /// 缺了什么，给用户看的话。
+    lacks: Vec<String>,
 }
 
 /// 哪一份数据、停在哪几层，最小和最大的值是多少。
@@ -149,9 +157,10 @@ fn frames(s: &Arc<dyn Session>) -> Option<Deck> {
             count,
             start: s.page_index(),
             contents: Arc::new([]),
+            lacks: Vec::new(),
         });
     }
-    let files = same_series(s)?;
+    let (files, lacks) = same_series(s)?;
     let own = s.source().path();
     let start = files.iter().position(|f| f.0 == own)?;
     Some(Deck {
@@ -160,30 +169,52 @@ fn frames(s: &Arc<dyn Session>) -> Option<Deck> {
         start: start as u32,
         what: What::Files(files),
         contents: Arc::new([]),
+        lacks,
     })
 }
 
+/// 最多看多少个文件。
+const MOST_FILES: usize = 5000;
+
+/// 一层的文件，读进内存，不占着它。
+fn one_layer(path: &std::path::Path) -> std::io::Result<Source> {
+    Source::light(path, 64 << 20, std::time::Duration::from_millis(100))
+}
+
+/// 一套片子：每一层在哪个文件的第几页；还有缺了什么。
+type Series = (Vec<(PathBuf, u32)>, Vec<String>);
+
 /// CT、核磁共振常常一层一个文件：同一个文件夹里属于同一次扫描的排成一套。
-fn same_series(s: &Arc<dyn Session>) -> Option<Vec<(PathBuf, u32)>> {
+fn same_series(s: &Arc<dyn Session>) -> Option<Series> {
     if s.info().format != Format::Dicom {
         return None;
     }
     let path = s.source().path();
     let limits = series::ScanLimits {
-        files: 5000,
+        files: MOST_FILES,
         dicomdir_levels: 0,
     };
     let scan = series::scan(path, limits, &AtomicBool::new(false)).ok()?;
-    let files: Vec<(PathBuf, u32)> = scan
+    let mine = scan
         .series
         .into_iter()
-        .find(|s| s.items.iter().any(|i| i.key == path))?
+        .find(|s| s.items.iter().any(|i| i.key == path))?;
+    let gaps = mine.missing();
+    let lacks = (gaps > 0)
+        .then(|| tf!("扫描不连续，约缺少 {n} 层", n = gaps))
+        .into_iter()
+        .chain(
+            scan.capped
+                .then(|| tf!("文件夹中的文件过多，仅读取了前 {n} 个", n = MOST_FILES)),
+        )
+        .collect();
+    let files: Vec<(PathBuf, u32)> = mine
         .items
         .into_iter()
         .filter(|i| i.instance.has_image())
         .flat_map(|i| (0..i.instance.frames).map(move |k| (i.key.clone(), k)))
         .collect();
-    (files.len() > 1).then_some(files)
+    (files.len() > 1).then_some((files, lacks))
 }
 
 fn grid(s: &Arc<dyn Session>) -> Option<Deck> {
@@ -202,10 +233,12 @@ fn grid(s: &Arc<dyn Session>) -> Option<Deck> {
         })
         .collect();
     let mut parts = Vec::new();
+    let mut lost = 0;
     let mut first = 0;
     for (page, session) in sessions.into_iter().enumerate() {
         // 打不开的那一份跳过，别让整个文件都看不了。
         let Some(session) = session else {
+            lost += 1;
             continue;
         };
         let science = session
@@ -283,6 +316,10 @@ fn grid(s: &Arc<dyn Session>) -> Option<Deck> {
             limits: Mutex::default(),
         },
         contents: contents.into(),
+        lacks: (lost > 0)
+            .then(|| tf!("{n} 份数据无法读取，未显示", n = lost))
+            .into_iter()
+            .collect(),
     })
 }
 
@@ -347,7 +384,7 @@ impl Deck {
                 let s = if path == deck.base.source().path() {
                     Arc::clone(&deck.base)
                 } else {
-                    crate::registry().open(Arc::new(Source::open(path)?))?
+                    crate::registry().open(Arc::new(one_layer(path)?))?
                 };
                 slide.info = s.info().clone();
                 slide.whole = Some(match frame {

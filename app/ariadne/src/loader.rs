@@ -3,6 +3,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Raster, Source};
@@ -12,6 +13,7 @@ use specular_video::sound_view::SoundSession;
 
 use ariadne_read::{Window, explain};
 
+use crate::files;
 use crate::lyrics::Words;
 use crate::pixels;
 use crate::playing::Reel;
@@ -69,6 +71,8 @@ pub struct Loaded {
     pub lacks: Vec<String>,
     /// 这一页的画面有一截是空的。
     pub torn: bool,
+    /// 文件还占着，别的软件不能覆盖它。
+    pub held: bool,
 }
 
 impl Loaded {
@@ -163,7 +167,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
             return reply(r);
         }
         let r = catch_unwind(AssertUnwindSafe(|| match job {
-            Job::Open(p) => open(&p, |p| Source::open(p), &cancel),
+            Job::Open(p) => open(&p, light, &cancel),
             Job::Loose(p) => open(&p, loose, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
@@ -174,15 +178,26 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
     }
 }
 
-/// 比这还大的不往内存里读，仍然占着；多半是录像，编辑软件也不会写回原来的文件。
+/// 交给别的软件编辑的文件，比这还大的不往内存里读，仍然占着；多半是录像，编辑软件也不会写回
+/// 原来的文件。
 pub const LOOSE: u64 = 512 << 20;
 
 fn loose(path: &Path) -> std::io::Result<Source> {
-    if std::fs::metadata(path)?.len() > LOOSE {
-        Source::open(path)
-    } else {
-        Source::read(path)
-    }
+    Source::light(path, LOOSE, Duration::MAX)
+}
+
+/// 平时打开的文件也读进内存，别的软件随时能覆盖保存。录像看得久、多半很大，要小一些才读。
+const LIGHT: u64 = 256 << 20;
+const LIGHT_FILM: u64 = 64 << 20;
+/// 这么久还没读完的（网络盘、很慢的硬盘），改成边看边读，不让人等。
+const PATIENCE: Duration = Duration::from_millis(250);
+
+fn light(path: &Path) -> std::io::Result<Source> {
+    let most = match files::is_video(path) {
+        true => LIGHT_FILM,
+        false => LIGHT,
+    };
+    Source::light(path, most, PATIENCE)
 }
 
 type Way = fn(&Path) -> std::io::Result<Source>;
@@ -194,6 +209,7 @@ fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
         return Err(gone().into());
     }
     let mut l = l?;
+    l.held = source.holds_file();
     l.note = note(path, &l);
     // 有的格式是换成别的再打开的，所以看原来的文件。
     let short = ariadne_read::cut_short(source.bytes()) || as_sound(&*l.session).is_some_and(short);
@@ -439,6 +455,7 @@ impl Loaded {
             free: false,
             note: String::new(),
             lacks: Vec::new(),
+            held: false,
             torn: false,
         }
     }
@@ -525,9 +542,12 @@ fn short(s: &SoundSession) -> bool {
     })
 }
 
-pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<Levels, String> {
+/// 还有画面是不是缺了一截。
+pub fn still(s: &dyn Session, cancel: &CancelToken) -> Result<(Levels, bool), String> {
     let (raster, _) = decoded(s, cancel)?;
-    Ok(halved(pixels::within_limit(pixels::shown(s, raster)?)))
+    let torn = raster.truncated;
+    let all = halved(pixels::within_limit(pixels::shown(s, raster)?));
+    Ok((all, torn))
 }
 
 /// 解出来的画面，和它是不是原大。

@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Не удалось использовать Microsoft Edge для вёрстки; часть форматирования может отображаться неправильно"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Данные этой страницы повреждены, часть содержимого отсутствует"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "Файл пуст"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n|Не отображается # изображение|Не отображаются # изображения|Не отображается # изображений}"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "Содержит вложения, которые не отображаются: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "Отсутствуют текстуры: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "Не показано: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "Не загружены внешние ссылки: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "Пока не поддерживается: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "Изображение не показано"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (в файле нет рисунка для просмотра)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[Изображение]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n|Не отображается # изображение|Не отображаются # изображения|Не отображается # изображений}"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "Связанных внешних изображений не показано: {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "Не удалось прочитать слайд {n}"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "Не удалось прочитать этот слайд"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "Некоторые элементы управления не отображаются"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "С новой страницы"
 msgid "取消{name}"
 msgstr "{name}: отменено"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Видео и звук в документах не воспроизводятся"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "Рисунок SmartArt (нет данных)"
@@ -1932,6 +1956,10 @@ msgstr "Рисунок SmartArt (нет данных)"
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|# строка|# строки|# строк} × {columns|# столбец|# столбца|# столбцов}"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "Некоторые внедрённые объекты не отображаются"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "Отсутствуют данные некоторых слоёв"
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "Текст не отображается"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "Встроенный текст HTML показан только с базовым оформлением"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "Часть встроенного содержимого HTML не отображается"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "Слишком много деталей, показана только часть"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "Для внешних изображений показаны только рамки"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "Некоторые видовые экраны не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "Блоки вложены слишком глубоко; часть содержимого не отображается"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "Некоторые блоки не имеют определения и не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "Форма некоторых сплайнов неточна"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "Некоторые штриховки показаны сплошной заливкой"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "Слишком много фигур; при уменьшении масштаба они показаны квадратами"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "Нераспознанные инструкции пропущены"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Слишком много содержимого; показана только часть"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "Этот файл — обновление морской карты и содержит только изменения; чтобы увидеть карту полностью, откройте одноимённый файл .000"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "Содержимое сетевых ссылок не загружено"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "Изображения, наложенные на местность, не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "Некоторые типы фигур не поддерживаются и не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "Некоторые слои используют другую систему координат; их положение может быть неточным"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "Таблица атрибутов повреждена и не может быть прочитана"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "Отсутствует файл таблицы атрибутов (.dbf)"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "Отсутствует файл таблицы атрибутов (.mid)"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "Некоторые положения не удалось пересчитать, они не показаны"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "Некоторые слои не удалось прочитать, они не показаны"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "Контрольная сумма не совпадает; данные могут быть повреждены"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "Показано только изображение для просмотра, встроенное камерой. Этот формат RAW пока не поддерживается"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "Ошибка программы в файле ({why}, место: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "Сканирование с пропусками; примерное число отсутствующих срезов: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "В папке слишком много файлов; прочитано файлов: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "Файлов данных, которые не удалось прочитать и показать: {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "Объём {volume}, срез {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "{n|Не отображается # грань с недопустимо�
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Файл не содержит отображаемых граней, только линии, точки или текст"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "Не загружено изображений или файлов стилей: {n} (файлы не существуют или требуют подключения к сети)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "Сначала откройте видео, затем перетащи�
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "Не найдено видео или музыки, соответствующих «{name}»"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "Открыт другой файл; повторите выбор"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "Все партии"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n|# нота|# ноты|# нот}"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "Часть содержимого невозможно отобразить"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "Продолжено с последней позиции: {at}"
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "К началу"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "Некоторые страницы невозможно отобразить"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "Файл {ext} ({kind})"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "Мультимедийный проигрыватель и средство просмотра"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "Не удаётся отобразить страницу {page}: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "Прокрутка"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "Сбросить"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "Не удаётся отобразить эту страницу"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

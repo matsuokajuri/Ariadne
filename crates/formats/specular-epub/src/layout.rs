@@ -165,6 +165,8 @@ pub struct Pages {
     /// The memory budget's share of the book's font files the text stack keeps.
     _fonts_held: Vec<specular_core::Reservation>,
     pub(crate) images: Vec<ImageRes>,
+    /// Pictures the book names but does not hold, or that can't be decoded.
+    lost_images: usize,
     anchors: HashMap<(usize, String), usize>,
     spine_first: Vec<Option<usize>>,
     toc_pages: Vec<Option<usize>>,
@@ -192,6 +194,11 @@ impl Pages {
 
     pub fn is_empty(&self) -> bool {
         self.pages.is_empty()
+    }
+
+    /// Pictures left out of the pages: missing from the book, or unreadable.
+    pub fn lost_images(&self) -> usize {
+        self.lost_images
     }
 
     /// Page size in CSS px.
@@ -2045,6 +2052,7 @@ pub(crate) fn paginate(
                 .or(spine_first.get(sp).copied().flatten())
         })
         .collect();
+    let lost_images = ctx.image_ids.values().filter(|i| i.is_none()).count();
     let Ctx {
         font_table,
         images,
@@ -2073,6 +2081,7 @@ pub(crate) fn paginate(
         fonts: font_table,
         _fonts_held: fonts.into_held(),
         images,
+        lost_images,
         anchors,
         spine_first,
         toc_pages,

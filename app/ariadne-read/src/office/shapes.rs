@@ -713,6 +713,9 @@ pub fn shape(
     } else {
         look.shape_fill(filled, style, kit)
     };
+    if e.is("pic") && plays(e) {
+        kit.lack(t!("不支持播放文档中的视频和音频"));
+    }
     let line = look.shape_line(lined, style, kit);
     let shadow = look.shadow(shadowed, style);
     let mut out = match &line {
@@ -742,6 +745,9 @@ pub fn shape(
         _ => draw::paint(&o, &p, &fill, line.as_ref(), shadow.as_ref(), kit),
     };
     out = look.finish(out, &o, &p, shadowed, style, kit);
+    if e.is("pic") && matches!(fill, Fill::None) && names_picture(e) {
+        out.push_str(&no_picture(p.w, p.h));
+    }
     if let Some(f) = style.and_then(|s| s.kid("fontRef")) {
         setup.color = look.color_in(f).or(setup.color);
         setup.major = f.at("idx") == Some("major");
@@ -778,6 +784,33 @@ pub fn shape(
         return beside;
     }
     format!(r#"<div class="s" style="{}">{out}</div>{beside}"#, p.css())
+}
+
+/// 这张图片其实是一段视频或声音的封面。
+fn plays(pic: &El) -> bool {
+    pic.down("nvPicPr/nvPr").is_some_and(|n| {
+        n.kids.iter().any(|k| {
+            matches!(
+                &*k.name,
+                "videoFile" | "audioFile" | "wavAudioFile" | "quickTimeFile" | "audioCd"
+            )
+        })
+    })
+}
+
+/// 写明了用哪张图片。空着等人放图片的占位符不算。
+pub fn names_picture(pic: &El) -> bool {
+    pic.down("blipFill/blip").is_some_and(|b| {
+        b.at("r:embed")
+            .or(b.at("r:link"))
+            .is_some_and(|id| !id.is_empty())
+    })
+}
+
+/// 图片没有、解不开时留的框；太小的写不下字，只画框。
+pub fn no_picture(w: f64, h: f64) -> String {
+    let room = w >= 64.0 && h >= 24.0;
+    note(if room { t!("图片未显示") } else { "" }, w, h)
 }
 
 fn wrap(n: super::xml::Node) -> El {
@@ -846,6 +879,9 @@ pub fn graphic(
             .css(),
             1,
         );
+    }
+    if data.find("oleObj").is_some() {
+        return note(t!("嵌入对象，不支持显示"), w, h);
     }
     String::new()
 }

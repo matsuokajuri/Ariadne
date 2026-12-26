@@ -511,6 +511,13 @@ pub fn convert(pkg: Package) -> Option<Made> {
         if let Some(t) = slide.shapes() {
             html.push_str(&shapes::tree(t, None, &here, &mut kit, &mut host));
         }
+        // 控件（按钮、网页、播放器）只有一张最后看到的样子。
+        for c in slide.e.down("cSld/controls").iter().flat_map(|c| &c.kids) {
+            match c.find("pic") {
+                Some(p) => html.push_str(&shapes::shape(p, None, &here, &mut kit, &mut host)),
+                None => kit.lack(t!("部分控件未显示")),
+            }
+        }
         html.push_str("</div>\n");
         if let Some(pkg) = &kit.pkg {
             remarks(pkg, &slide, &who, n as u32, (w, h), &host, &mut review);

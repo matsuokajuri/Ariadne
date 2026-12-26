@@ -37,21 +37,41 @@ impl App {
         } else {
             self.tracks.clone()
         };
-        let here = list.iter().position(|&i| i == self.at);
-        let next = match (self.memory.order(), here) {
-            (SHUFFLE, Some(h)) if list.len() > 1 => {
-                // 随便挑一首，不挑刚放完的这一首。
-                let k = dice(list.len() as u64 - 1) as usize;
-                list.get(if k >= h { k + 1 } else { k })
-            }
-            (LOOP, Some(h)) if h + 1 == list.len() => list.first().filter(|_| list.len() > 1),
-            _ => list.iter().find(|&&i| i > self.at),
+        let order = if list.contains(&self.at) {
+            self.memory.order()
+        } else {
+            0
         };
+        // 不挑刚放完的这一首；自己接着放时，刚才没放成的也不挑。
+        let bad = |i: usize| auto && self.missed.contains(&self.files[i]);
+        let others: Vec<usize> = list
+            .into_iter()
+            .filter(|&i| i != self.at && !bad(i))
+            .collect();
+        let next = match order {
+            SHUFFLE => others.get(dice(others.len() as u64) as usize),
+            _ => others.iter().find(|&&i| i > self.at),
+        };
+        let next = next.or_else(|| others.first().filter(|_| order == LOOP));
         if let Some(&at) = next {
             self.at = at;
             self.load(auto);
         }
         next.is_some()
+    }
+
+    /// 自己接着放的这一个没放成：记下来，去放下一个。都没放成就是 `false`。
+    pub(super) fn skip_missed(&mut self) -> bool {
+        let Some(own) = self.path().cloned() else {
+            return false;
+        };
+        let film = !self.queue && files::is_video(&own);
+        self.missed.insert(own);
+        if film {
+            self.next_film()
+        } else {
+            self.next_track(true)
+        }
     }
 
     /// 音乐页上的上一首、下一首：只在曲目里走。
@@ -100,16 +120,17 @@ impl App {
 
     /// 放完了。
     fn ended(&mut self) {
-        if self.memory.order() == ONE {
+        let order = self.memory.order();
+        // 整张循环，能放的只有这一首，也接着放它。
+        if order == ONE || !self.next_track(true) && order == LOOP {
             if let Some(p) = &mut self.playing {
                 p.seek(Duration::ZERO);
                 if !p.is_playing() {
                     p.toggle(Instant::now());
                 }
             }
-            return self.tick();
+            self.tick();
         }
-        self.next_track(true);
     }
 
     pub(super) fn stop_playing(&mut self) {
@@ -440,7 +461,10 @@ impl App {
         let r = p.tick(now, self.volume, self.muted || self.silent);
         let silence = p.take_silence();
         let error = p.error();
+        // 放完了只管一次：停在末尾的时候改了顺序、换了设置，不再自己放起来。
         let ended = p.ended();
+        let ended = ended && !std::mem::replace(&mut self.done, ended);
+        self.done &= p.ended();
         let song = self.song().is_some();
         if let Some(f) = r.show {
             self.show_frame(&f);
@@ -459,7 +483,7 @@ impl App {
                 S::NoTrack => {}
                 S::Unsupported(c) if song => {
                     self.toast(&tf!("无法播放：不支持 {codec} 音频", codec = c));
-                    if self.auto && self.next_track(true) {
+                    if self.auto && self.skip_missed() {
                         return;
                     }
                 }
@@ -498,11 +522,7 @@ impl App {
         if self.queue {
             let _ = self.next_track(true);
         } else if after == 1 {
-            let next = (self.at + 1..self.files.len()).find(|&i| files::is_video(&self.files[i]));
-            if let Some(at) = next {
-                self.at = at;
-                self.load(true);
-            }
+            let _ = self.next_film();
         } else if after == 2
             && let Some(p) = &mut self.playing
         {
@@ -512,6 +532,16 @@ impl App {
             }
             self.tick();
         }
+    }
+
+    /// 文件夹里的下一个视频；中间的图片、音乐跳过去。
+    fn next_film(&mut self) -> bool {
+        let next = (self.at + 1..self.files.len()).find(|&i| files::is_video(&self.files[i]));
+        if let Some(at) = next {
+            self.at = at;
+            self.load(true);
+        }
+        next.is_some()
     }
 
     pub(super) fn show_transport(&self, now: Instant) {

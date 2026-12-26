@@ -81,6 +81,7 @@ Además, los controles de video aparecen sobre la imagen y se ocultan cuando el 
 
 - **Solo lectura**: no hay funciones para editar, convertir ni guardar con otro nombre, y nunca se crean archivos en sus carpetas.
 - **Abrir en un editor**: presione <kbd>Ctrl</kbd>+<kbd>E</kbd> o haga clic en el botón de edición de la barra de título para abrir el archivo actual en un editor instalado. Después de guardarlo en el editor, el nuevo contenido se muestra automáticamente y se conserva la posición actual. En la configuración se puede asignar un editor a cada tipo de archivo.
+- **Actualización automática**: cuando otro programa modifica el archivo actual o su carpeta, se muestra automáticamente el contenido más reciente. Salvo en el caso de archivos grandes, otros programas pueden sobrescribir un archivo mientras está abierto.
 - **Manejo uniforme**: los métodos abreviados y la posición de los botones para cambiar de archivo, usar la pantalla completa, aplicar zoom y ver la información son iguales en todos los tipos de archivo. Solo las herramientas situadas entre esos botones varían según el tipo.
 - **Información del archivo**: presione <kbd>I</kbd> para ver los detalles de un archivo, como la fecha, el lugar y el dispositivo con los que se tomó una foto, el autor de un documento o la codificación de un video.
 - **Buscar y copiar**: se puede buscar, seleccionar y copiar texto en documentos, libros electrónicos y tablas. También se pueden abrir vínculos y volver después a la posición anterior.

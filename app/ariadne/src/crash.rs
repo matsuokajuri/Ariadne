@@ -68,6 +68,8 @@ pub fn watch() {
         before(info);
         if ends(info, ui) {
             record(&panicked(info));
+            #[cfg(windows)]
+            fault::nudge();
         }
     }));
     #[cfg(windows)]
@@ -181,6 +183,19 @@ mod fault {
     pub fn watch() {
         // SAFETY: `on_fault` 的写法照系统的要求，一直都在。
         unsafe { SetUnhandledExceptionFilter(Some(on_fault)) };
+    }
+
+    /// 出错以后窗口系统要收到下一条消息才会退出来。鼠标不动就没有消息，窗口一直僵在那儿，
+    /// 所以自己给自己留一条空的。
+    #[allow(unsafe_code)]
+    pub fn nudge() {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::System::Threading::GetCurrentThreadId;
+        use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_NULL};
+        // SAFETY: 没有参数，只返回一个数。
+        let own = unsafe { GetCurrentThreadId() };
+        // SAFETY: 给自己这个线程的一条空消息，不带指针。
+        let _ = unsafe { PostThreadMessageW(own, WM_NULL, WPARAM(0), LPARAM(0)) };
     }
 
     #[allow(unsafe_code)]

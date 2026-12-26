@@ -1,7 +1,9 @@
 //! 编辑：把正看着的文件交给编辑软件，人家存了新的内容，这边就换成新的（交给谁见 `editors.rs`）。
 //!
-//! Windows 不让别的程序截短、替换一个正映射在内存里的文件，所以交出去以后要重新读一遍，
-//! 这次整个读进内存（[`Job::Loose`]），不再占着它。
+//! Windows 不让别的程序截短、替换一个正映射在内存里的文件。平常打开的文件多半已经整个读进了内存；
+//! 太大、太慢而没有这么做的，交出去以后重新读一遍（[`Job::Loose`]），不再占着它。
+//!
+//! 没有交出去的也盯着：用别的办法改了，或者文件夹里多了、少了什么，一样跟上。
 
 use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
@@ -10,8 +12,10 @@ use super::*;
 use crate::editors::{self, Found, Program};
 use crate::loader::LOOSE;
 
-/// 多久看一次文件变了没有。
-const LOOK: Duration = Duration::from_millis(300);
+/// 多久看一次文件和它的文件夹变了没有。
+const LOOK: Duration = Duration::from_millis(400);
+/// 正在放的音视频，隔这么久再看停下来没有。
+const HUSH: Duration = Duration::from_secs(1);
 /// 新的内容没读出来，过多久再试；一次比一次等得久。
 const RETRY: Duration = Duration::from_millis(700);
 /// 试过这么多次还不行，说一声。
@@ -23,8 +27,8 @@ pub struct Editing {
     pub found: HashMap<String, Found>,
     /// 正在找的。
     asking: HashSet<String>,
-    /// 等找到了马上交出去。
-    waiting: bool,
+    /// 等找到了马上交出去的是哪个文件。
+    waiting: Option<PathBuf>,
     /// 菜单里现在列着的。
     listed: Vec<Program>,
     /// 交出去过的文件：再打开时不占着，改了就重新读。
@@ -50,6 +54,36 @@ pub struct Stay {
 fn stamp(p: &Path) -> Option<(SystemTime, u64)> {
     let m = std::fs::metadata(p).ok()?;
     Some((m.modified().ok()?, m.len()))
+}
+
+/// 隔一会儿看一次的东西变了没有。
+struct Watched {
+    known: Option<(SystemTime, u64)>,
+    last: Option<(SystemTime, u64)>,
+}
+
+impl Watched {
+    fn new(now: Option<(SystemTime, u64)>) -> Watched {
+        Watched {
+            known: now,
+            last: now,
+        }
+    }
+
+    /// 正写到一半的、暂时不在的，等它停下来才算。
+    fn changed(&mut self, now: Option<(SystemTime, u64)>) -> bool {
+        let new = now.is_some() && now != self.known && now == self.last;
+        self.last = now;
+        if new {
+            self.known = now;
+        }
+        new
+    }
+}
+
+/// 对话框开着的时候换了文件。
+pub(super) fn moved_on() -> &'static str {
+    t!("已切换到其他文件，请重新选择")
 }
 
 impl App {
@@ -93,7 +127,8 @@ impl App {
         let ready = self
             .path()
             .is_some_and(|p| self.editing.found.contains_key(&editors::ext(p)));
-        if ready && std::mem::take(&mut self.editing.waiting) {
+        // 等的时候换了文件，就不算了。
+        if ready && self.editing.waiting.take().as_ref() == self.path() {
             self.edit();
         }
     }
@@ -157,7 +192,7 @@ impl App {
                 self.ui().invoke_edit_menu();
             }
             None => {
-                self.editing.waiting = true;
+                self.editing.waiting = Some(path);
                 self.ask_editors();
             }
         }
@@ -206,7 +241,11 @@ impl App {
         let d = rfd::AsyncFileDialog::new()
             .set_title(t!("选择编辑软件"))
             .add_filter(t!("程序"), &["exe"]);
+        let visit = self.visit;
         self.ask(d, move |a, p| {
+            if a.visit != visit {
+                return a.toast(moved_on());
+            }
             let path = p.to_string_lossy().into_owned();
             let name = editors::called(&path);
             if name.eq_ignore_ascii_case("ariadne") {
@@ -236,13 +275,10 @@ impl App {
             playing.toggle(Instant::now());
             self.tick();
         }
-        let big = std::fs::metadata(&path).is_ok_and(|m| m.len() > LOOSE);
-        if self.editing.out.insert(path.clone()) {
-            if big {
-                self.watch_file();
-            } else {
-                self.reload(false);
-            }
+        let held = self.item.as_ref().is_none_or(|l| l.held);
+        let big = held && std::fs::metadata(&path).is_ok_and(|m| m.len() > LOOSE);
+        if self.editing.out.insert(path.clone()) && held && !big {
+            self.reload(false);
         }
         let name = p.name.clone();
         self.toast(&tf!("正在使用“{name}”打开…", name));
@@ -280,36 +316,52 @@ impl App {
         }
     }
 
-    /// 盯着正看的文件：别的软件存完了就重新读。只盯交出去过的。
+    /// 盯着正看的文件和它所在的文件夹，直到换了文件：存了新的内容就重新读，多了、少了文件就重新列。
     pub(super) fn watch_file(&mut self) {
         let Some(path) = self.path().cloned() else {
             return;
         };
-        if !self.editing.out.contains(&path) || self.editing.watching == Some(self.visit) {
+        if self.editing.watching == Some(self.visit) {
             return;
         }
         self.editing.watching = Some(self.visit);
+        // 播放列表里的文件哪儿都有，不管它们旁边的。
+        let folder = path.parent().filter(|_| !self.queue).map(PathBuf::from);
         let (visit, cancel) = (self.visit, self.visiting.clone());
-        let was = stamp(&path);
-        self.work("ariadne-watch", move || {
-            let mut last = was;
+        let (tx, wake) = (self.tx.clone(), self.waker());
+        specular_thread::spawn("ariadne-watch", move || {
+            let around = || folder.as_deref().and_then(stamp);
+            let mut file = Watched::new(stamp(&path));
+            let mut beside = Watched::new(around());
             loop {
                 std::thread::sleep(LOOK);
                 if cancel.is_cancelled() {
-                    return None;
+                    return;
                 }
-                // 正写到一半的、暂时不在的，等它停下来再读。
-                let now = stamp(&path);
-                if now.is_some() && now != was && now == last {
-                    return Some(Reply::Changed(visit));
+                let news = [
+                    (file.changed(stamp(&path)), Reply::Changed(visit)),
+                    (beside.changed(around()), Reply::Around(visit)),
+                ];
+                for (_, r) in news.into_iter().filter(|(new, _)| *new) {
+                    let _ = tx.send(r);
+                    wake();
                 }
-                last = now;
             }
         });
     }
 
     pub(super) fn file_changed(&mut self) {
-        self.editing.watching = None;
+        let given = self.path().is_some_and(|p| self.editing.out.contains(p));
+        // 正放着的不打断：可能还在录、还在下载。停下来或者放完了再换。
+        let running = self.playing.as_ref().is_some_and(Playing::is_playing);
+        if !given && running && desk::plays(self.desk()) {
+            let visit = self.visit;
+            return self.after(&self.reload_timer, HUSH, move |a| {
+                if a.visit == visit {
+                    a.file_changed();
+                }
+            });
+        }
         self.editing.failed = 0;
         self.reload(true);
     }
@@ -328,7 +380,6 @@ impl App {
         let Some(path) = self.path().cloned() else {
             return;
         };
-        self.watch_file();
         let now = Instant::now();
         self.staying = Some(Stay {
             news,
@@ -407,5 +458,28 @@ impl App {
         if p.is_playing() != on {
             p.toggle(Instant::now());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_counts_once_it_has_settled() {
+        let at = |s, n| Some((SystemTime::UNIX_EPOCH + Duration::from_secs(s), n));
+        let mut w = Watched::new(at(1, 10));
+        let mut seen = |now| w.changed(now);
+        assert!(!seen(at(1, 10)));
+        // 正在写。
+        assert!(!seen(at(2, 0)));
+        assert!(!seen(at(2, 5)));
+        assert!(seen(at(2, 5)));
+        assert!(!seen(at(2, 5)));
+        // 先删掉，再存一个新的。
+        assert!(!seen(None));
+        assert!(!seen(None));
+        assert!(!seen(at(3, 7)));
+        assert!(seen(at(3, 7)));
     }
 }

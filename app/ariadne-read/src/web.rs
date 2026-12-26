@@ -21,6 +21,7 @@ use specular_decode::{DecodeError, Format, Result, Session};
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
 use crate::accents;
+use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
 use crate::site::{Kind, Site};
 
@@ -62,12 +63,29 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         return None;
     }
     let site = Site::new(source, kind);
-    Some(print(&browser, site, true).and_then(|pdf| printed(source, pdf)))
+    Some(print(&browser, site, true).and_then(|p| p.show(source)))
 }
 
-fn printed(source: &Source, pdf: Vec<u8>) -> Result<Arc<dyn Session>> {
-    let name = source.path().with_extension("pdf");
-    crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
+/// 印好的网页。
+struct Printed {
+    pdf: Vec<u8>,
+    /// 有几个图片和样式没加载。
+    lost: usize,
+}
+
+impl Printed {
+    fn show(self, source: &Source) -> Result<Arc<dyn Session>> {
+        let name = source.path().with_extension("pdf");
+        let pdf = Arc::new(Source::from_vec(name, self.pdf));
+        let lost = (self.lost > 0).then(|| {
+            tf!(
+                "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）",
+                n = self.lost
+            )
+        });
+        remarks::put(&pdf, lost.into_iter().collect());
+        crate::registry().open_as(pdf, Format::Pdf)
+    }
 }
 
 /// 扩展名是别的、内容其实是网页的文件，该当哪种网页打开。
@@ -116,7 +134,7 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
     let kind = disguised(source.bytes())?;
     let browser = find()?;
     let run = || {
-        let pdf = if kind == "mht" {
+        let page = if kind == "mht" {
             // 单文件网页只能从文件里开，还得叫这个扩展名，所以在临时目录里放一份。
             let dir = Scratch::new().map_err(failed)?;
             let page = dir.dir.join("page.mht");
@@ -127,7 +145,7 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
             // Word、Excel 的文件里用不着脚本。
             print(&browser, Site::new(source, Kind::Html), false)?
         };
-        printed(source, pdf)
+        page.show(source)
     };
     Some(run())
 }
@@ -438,8 +456,8 @@ impl Typesetter {
 pub trait Batch {
     /// 第 `i` 份的网址；`again` 是照严格的写法读不通，换宽松的再来。
     fn address(&self, i: usize, again: bool) -> String;
-    /// 网址里是什么：内容和类型。
-    fn serve(&self, address: &str) -> Option<(Vec<u8>, String)>;
+    /// 网址里是什么：内容和类型。`picture`：是当图片要的。
+    fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)>;
     /// 装好以后跑的脚本。
     fn look(&self, i: usize) -> String;
     /// 看过脚本的结果，说怎么印。
@@ -533,7 +551,8 @@ impl Typesetter {
                 Some("Fetch.requestPaused") => {
                     let id = &m["params"]["requestId"];
                     let what = m["params"]["request"]["url"].as_str().unwrap_or("");
-                    match batch.serve(what) {
+                    let picture = m["params"]["resourceType"] == json!("Image");
+                    match batch.serve(what, picture) {
                         Some((body, kind)) => {
                             let body = base64::engine::general_purpose::STANDARD.encode(body);
                             let answer = json!({
@@ -635,7 +654,7 @@ fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
 }
 
 /// `scripts`：网页里的脚本跑不跑。
-fn print(exe: &Path, site: Site, scripts: bool) -> Result<Vec<u8>> {
+fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     let mut b = Browser::start(exe).map_err(failed)?;
     b.blank()?;
     if !scripts {
@@ -699,7 +718,10 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Vec<u8>> {
             "generateTaggedPDF": true,
         }),
     )?;
-    bytes_of(&pdf)
+    Ok(Printed {
+        pdf: bytes_of(&pdf)?,
+        lost: b.site.as_ref().map_or(0, Site::lost),
+    })
 }
 
 #[cfg(test)]

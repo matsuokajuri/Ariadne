@@ -32,6 +32,10 @@ msgstr "{label}: {value}"
 msgid "{name}（{note}）"
 msgstr "{name} ({note})"
 
+#: ariadne-read/src/book.rs
+msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "লেআউটের জন্য Microsoft Edge ব্যবহার করা যায়নি; কিছু ফরম্যাটিং সঠিকভাবে প্রদর্শিত নাও হতে পারে"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "এই পৃষ্ঠার ডেটা ক্ষতিগ্রস্ত। কিছু বিষয়বস্তু অনুপস্থিত"
@@ -1272,6 +1276,10 @@ msgid "文件为空"
 msgstr "ফাইলটি খালি"
 
 #: ariadne-read/src/lib.rs
+msgid "{n} 张图片未显示"
+msgstr "{n}টি ছবি দেখানো হয়নি"
+
+#: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
 msgstr "এতে এমন সংযুক্তি আছে যা দেখানো হয়নি: {files}"
 
@@ -1302,6 +1310,10 @@ msgstr "অনুপস্থিত টেক্সচার: {files}"
 #: ariadne-read/src/lib.rs
 msgid "未显示：{kinds}"
 msgstr "দেখানো হয়নি: {kinds}"
+
+#: ariadne-read/src/lib.rs
+msgid "未加载外部参照：{files}"
+msgstr "লোড না হওয়া বাহ্যিক রেফারেন্স: {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1581,6 +1593,10 @@ msgid "暂不支持：{what}"
 msgstr "এখনও সমর্থিত নয়: {what}"
 
 #: ariadne-read/src/office/art.rs
+msgid "图片未显示"
+msgstr "ছবি দেখানো হয়নি"
+
+#: ariadne-read/src/office/art.rs
 msgid "SmartArt（文件不含预览图形）"
 msgstr "SmartArt (ফাইলে প্রাকদর্শনের গ্রাফিক নেই)"
 
@@ -1713,8 +1729,8 @@ msgid "［图］"
 msgstr "[ছবি]"
 
 #: ariadne-read/src/office/draw.rs
-msgid "{n} 张图片未显示"
-msgstr "{n}টি ছবি দেখানো হয়নি"
+msgid "{n} 张链接的外部图片未显示"
+msgstr "দেখানো হয়নি এমন লিঙ্ক করা বাহ্যিক ছবি: {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1743,6 +1759,10 @@ msgstr "স্লাইড {n} পড়া যায়নি"
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取此幻灯片"
 msgstr "এই স্লাইডটি পড়া যায়নি"
+
+#: ariadne-read/src/office/pptx.rs
+msgid "部分控件未显示"
+msgstr "কিছু নিয়ন্ত্রণ দেখানো হয়নি"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
@@ -1925,6 +1945,10 @@ msgstr "আগে পৃষ্ঠা বিরতি"
 msgid "取消{name}"
 msgstr "{name}: সরানো হয়েছে"
 
+#: ariadne-read/src/office/shapes.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "নথির ভিডিও ও অডিও চালানো যায় না"
+
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt গ্রাফিক (ডেটা অনুপস্থিত)"
@@ -1932,6 +1956,10 @@ msgstr "SmartArt গ্রাফিক (ডেটা অনুপস্থিত
 #: ariadne-read/src/office/table.rs
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows}টি সারি × {columns}টি কলাম"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "部分嵌入对象未显示"
+msgstr "কিছু এম্বেড করা অবজেক্ট দেখানো হয়নি"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
@@ -1992,6 +2020,14 @@ msgstr "কিছু লেয়ারের ডেটা অনুপস্থ
 #: ariadne-read/src/partial.rs
 msgid "文字未显示"
 msgstr "টেক্সট দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 HTML 文字仅显示基本样式"
+msgstr "এম্বেড করা HTML পাঠ্য শুধু মৌলিক শৈলীতে দেখানো হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "部分内嵌的 HTML 内容未显示"
+msgstr "এম্বেড করা কিছু HTML বিষয়বস্তু দেখানো হয়নি"
 
 #: ariadne-read/src/partial.rs
 msgid "剪裁未生效，可能显示多余内容"
@@ -2126,6 +2162,86 @@ msgid "零件过多，仅显示一部分"
 msgstr "যন্ত্রাংশ অত্যধিক, শুধু কিছু দেখানো হয়েছে"
 
 #: ariadne-read/src/partial.rs
+msgid "外部图片仅显示边框"
+msgstr "বাহ্যিক ছবির শুধু ফ্রেম দেখানো হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视口未显示"
+msgstr "কিছু ভিউপোর্ট দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "图块嵌套过深，部分内容未显示"
+msgstr "ব্লকগুলি অতিরিক্ত গভীরে নেস্ট করা; কিছু বিষয়বস্তু দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图块缺少定义，未显示"
+msgstr "কিছু ব্লকের সংজ্ঞা নেই এবং সেগুলি দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "部分样条曲线的形状不准确"
+msgstr "কিছু স্প্লাইনের আকৃতি সঠিক নয়"
+
+#: ariadne-read/src/partial.rs
+msgid "部分填充图案显示为纯色"
+msgstr "কিছু হ্যাচ প্যাটার্ন একরঙা ভরাট হিসেবে দেখানো হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "图形过多，缩小时以方块表示"
+msgstr "আকৃতির সংখ্যা অত্যধিক; জুম আউট করলে সেগুলি বর্গ হিসেবে দেখানো হয়"
+
+#: ariadne-read/src/partial.rs
+msgid "已跳过无法识别的指令"
+msgstr "অচেনা নির্দেশ এড়িয়ে যাওয়া হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "বিষয়বস্তু অত্যধিক; শুধু একটি অংশ দেখানো হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
+msgstr "এই ফাইলটি নৌ-চার্টের আপডেট এবং এতে শুধু পরিবর্তনগুলি আছে; সম্পূর্ণ চার্টের জন্য একই নামের .000 ফাইলটি খুলুন"
+
+#: ariadne-read/src/partial.rs
+msgid "网络链接中的内容未加载"
+msgstr "নেটওয়ার্ক লিঙ্কের বিষয়বস্তু লোড করা হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "地面叠加图像未显示"
+msgstr "গ্রাউন্ড ওভারলে ছবি দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "部分类型的图形不受支持，未显示"
+msgstr "কিছু ধরনের আকৃতি সমর্থিত নয় এবং দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层使用其他坐标系，位置可能不准确"
+msgstr "কিছু স্তর ভিন্ন স্থানাঙ্ক ব্যবস্থা ব্যবহার করে; সেগুলির অবস্থান সঠিক নাও হতে পারে"
+
+#: ariadne-read/src/partial.rs
+msgid "属性表已损坏，无法读取"
+msgstr "অ্যাট্রিবিউট টেবিল ক্ষতিগ্রস্ত এবং পড়া যাচ্ছে না"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.dbf）"
+msgstr "অ্যাট্রিবিউট টেবিলের ফাইল (.dbf) নেই"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少属性表文件（.mid）"
+msgstr "অ্যাট্রিবিউট টেবিলের ফাইল (.mid) নেই"
+
+#: ariadne-read/src/partial.rs
+msgid "部分位置无法换算，未显示"
+msgstr "কিছু অবস্থান রূপান্তর করা যায়নি এবং দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层无法读取，未显示"
+msgstr "কিছু স্তর পড়া যায়নি এবং দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "文件校验不一致，数据可能已损坏"
+msgstr "চেকসাম মেলে না; ডেটা ক্ষতিগ্রস্ত হতে পারে"
+
+#: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
 msgstr "শুধু ক্যামেরার এমবেড করা প্রাকদর্শন দেখানো হয়েছে। এই RAW ফরম্যাট এখনও সমর্থিত নয়"
 
@@ -2210,6 +2326,18 @@ msgid "文件中的程序出错（{why}，位置：{at}）"
 msgstr "ফাইলের ভেতরের প্রোগ্রামে ত্রুটি হয়েছে ({why}, অবস্থান: {at})"
 
 #: ariadne-read/src/slices.rs
+msgid "扫描不连续，约缺少 {n} 层"
+msgstr "স্ক্যানটি ধারাবাহিক নয়; অনুপস্থিত স্লাইসের আনুমানিক সংখ্যা: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "文件夹中的文件过多，仅读取了前 {n} 个"
+msgstr "ফোল্ডারে ফাইলের সংখ্যা অত্যধিক; পড়া ফাইলের সংখ্যা: {n}"
+
+#: ariadne-read/src/slices.rs
+msgid "{n} 份数据无法读取，未显示"
+msgstr "পড়া যায়নি এবং দেখানো হয়নি এমন ডেটা ফাইল: {n}"
+
+#: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
 msgstr "ভলিউম {volume}, স্লাইস {layer}"
 
@@ -2254,6 +2382,10 @@ msgstr "{n}টি তলের সীমানা অবৈধ, তাই দে
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "ফাইলে প্রদর্শনযোগ্য কোনো তল নেই, শুধু রেখা, বিন্দু বা টেক্সট আছে"
+
+#: ariadne-read/src/web.rs
+msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
+msgstr "লোড না হওয়া ছবি বা স্টাইল ফাইল: {n} (ফাইল নেই অথবা নেটওয়ার্ক সংযোগ প্রয়োজন)"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2314,6 +2446,10 @@ msgstr "প্রথমে একটি ভিডিও খুলুন, তা�
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
 msgstr "“{name}”-এর সঙ্গে মেলে এমন কোনো ভিডিও বা সংগীত পাওয়া যায়নি"
+
+#: ariadne/src/app/edit.rs
+msgid "已切换到其他文件，请重新选择"
+msgstr "অন্য একটি ফাইল খোলা হয়েছে; আবার নির্বাচন করুন"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2538,6 +2674,10 @@ msgstr "সব পার্ট"
 #: ariadne/src/app/look.rs
 msgid "{n} 个音"
 msgstr "{n}টি নোট"
+
+#: ariadne/src/app/look.rs
+msgid "部分内容无法显示"
+msgstr "কিছু বিষয়বস্তু প্রদর্শন করা যাচ্ছে না"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
@@ -2995,6 +3135,10 @@ msgstr "সর্বশেষ অবস্থান থেকে অব্যা
 #: ariadne/src/app/read.rs
 msgid "返回开头"
 msgstr "শুরুতে ফিরে যান"
+
+#: ariadne/src/app/read.rs
+msgid "部分页面无法显示"
+msgstr "কিছু পৃষ্ঠা প্রদর্শন করা যাচ্ছে না"
 
 #: ariadne/src/app/read.rs
 msgid "此批注没有位置信息"
@@ -3597,10 +3741,6 @@ msgstr "{ext} {kind}"
 #: ariadne/src/opens.rs
 msgid "多媒体播放器和查看器"
 msgstr "মাল্টিমিডিয়া প্লেয়ার ও ভিউয়ার"
-
-#: ariadne/src/reader.rs
-msgid "无法显示第 {page} 页：{why}"
-msgstr "পৃষ্ঠা {page} দেখানো যাচ্ছে না: {why}"
 
 #: ariadne/src/roll.rs
 msgid "大钢琴"
@@ -5739,6 +5879,10 @@ msgstr "স্ক্রল করুন"
 #: ariadne/ui/parts.slint
 msgid "还原"
 msgstr "রিসেট করুন"
+
+#: ariadne/ui/reader.slint
+msgid "无法显示此页"
+msgstr "এই পৃষ্ঠা প্রদর্শন করা যাচ্ছে না"
 
 #: ariadne/ui/reader.slint
 msgid "查找内容"

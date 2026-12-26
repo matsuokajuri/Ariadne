@@ -375,15 +375,58 @@ impl Source {
     /// delete a file while any of it is mapped, so holding a mapped source keeps every other
     /// program from saving over the file; a source read this way lets go of it at once.
     pub fn read(path: impl AsRef<Path>) -> io::Result<Source> {
+        let whole = Source::read_within(path.as_ref(), u64::MAX, std::time::Duration::MAX)?;
+        whole.ok_or_else(|| io::ErrorKind::TimedOut.into())
+    }
+
+    /// [`Source::read`] for files of up to `most` bytes that arrive within `patience`; everything
+    /// else (a long film, a file on a slow network share) is mapped after all, so that opening it
+    /// does not wait for bytes nobody has asked for.
+    pub fn light(
+        path: impl AsRef<Path>,
+        most: u64,
+        patience: std::time::Duration,
+    ) -> io::Result<Source> {
         let path = path.as_ref();
-        let mut file = open_regular(path)?;
+        match Source::read_within(path, most, patience) {
+            Ok(Some(s)) => Ok(s),
+            _ => Source::open(path),
+        }
+    }
+
+    fn read_within(
+        path: &Path,
+        most: u64,
+        patience: std::time::Duration,
+    ) -> io::Result<Option<Source>> {
+        const STEP: u64 = 4 << 20;
+        let begun = std::time::Instant::now();
+        let file = open_regular(path)?;
         let meta = file.metadata()?;
+        if meta.len() > most {
+            return Ok(None);
+        }
         let mut data = Vec::with_capacity(meta.len() as usize);
-        io::Read::read_to_end(&mut file, &mut data)?;
-        Ok(Source {
+        while io::Read::read_to_end(&mut io::Read::take(&file, STEP), &mut data)? > 0 {
+            if data.len() as u64 > most
+                || (data.len() as u64) < meta.len() && begun.elapsed() > patience
+            {
+                return Ok(None);
+            }
+        }
+        Ok(Some(Source {
             modified: meta.modified().ok(),
             ..Source::from_vec(path, data)
-        })
+        }))
+    }
+
+    /// Whether this source keeps its file mapped, and other programs from replacing it.
+    pub fn holds_file(&self) -> bool {
+        match &self.bytes {
+            Bytes::Mapped(_) => true,
+            Bytes::Slice { parent, .. } => parent.holds_file(),
+            Bytes::Owned(_) | Bytes::Folder => false,
+        }
     }
 
     /// Wrap bytes that are already in memory (tests, clipboard).

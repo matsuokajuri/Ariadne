@@ -988,6 +988,10 @@ pub struct Kit {
     /// 整份文件用什么语言，图表里没写语言的字按它挑字体。
     pub lang: String,
     next: usize,
+    /// 引用着、但不在文件里的图片。
+    outside: HashSet<String>,
+    /// 别的没显示出来的东西，给用户看的话。
+    lacks: Vec<String>,
 }
 
 /// 一块格子里的内容。
@@ -1021,6 +1025,8 @@ impl Kit {
             cells: None,
             lang: String::new(),
             next: 0,
+            outside: HashSet::new(),
+            lacks: Vec::new(),
         }
     }
 
@@ -1177,7 +1183,29 @@ impl Kit {
         let others = bad.saturating_sub(lost);
         let others = (others > 0).then(|| tf!("已跳过 {n} 处损坏的数据", n = others));
         let pictures = (lost > 0).then_some(pictures);
-        pictures.into_iter().chain(others).collect()
+        let linked = self.outside.len();
+        let linked = (linked > 0).then(|| tf!("{n} 张链接的外部图片未显示", n = linked));
+        pictures
+            .into_iter()
+            .chain(linked)
+            .chain(self.lacks.iter().cloned())
+            .chain(others)
+            .collect()
+    }
+
+    /// 有东西没显示出来，说一声；同样的话只说一遍。
+    pub fn lack(&mut self, what: &str) {
+        if !self.lacks.iter().any(|l| l == what) {
+            self.lacks.push(what.to_owned());
+        }
+    }
+
+    /// `id` 引用的图片不在文件里：记下来，返回 `true`。
+    pub fn is_outside(&mut self, rels: &Rels, id: &str) -> bool {
+        let to = rels.outside(id).map(str::to_owned);
+        let found = to.is_some();
+        self.outside.extend(to);
+        found
     }
 
     pub fn picture(&mut self, path: &str) -> Option<usize> {
@@ -1223,14 +1251,20 @@ impl Kit {
             }
         }
         let svg = blip.find("svgBlip").and_then(|s| s.at("r:embed"));
-        [svg, blip.at("r:embed")]
+        let own = [svg, blip.at("r:embed")]
             .into_iter()
             .flatten()
             .find_map(|id| {
                 rels.target(id)
                     .map(str::to_owned)
                     .and_then(|p| self.picture(&p))
-            })
+            });
+        if own.is_none() {
+            for id in ["r:embed", "r:link"].iter().filter_map(|k| blip.at(k)) {
+                self.is_outside(rels, id);
+            }
+        }
+        own
     }
 }
 

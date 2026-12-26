@@ -81,6 +81,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 
 - **Chỉ đọc**: không có chức năng chỉnh sửa, chuyển đổi hoặc lưu thành tệp khác, và không có tệp nào được tạo trong các thư mục của bạn.
 - **Mở bằng phần mềm chỉnh sửa**: nhấn <kbd>Ctrl</kbd>+<kbd>E</kbd> hoặc bấm vào nút chỉnh sửa trên thanh tiêu đề để mở tệp hiện tại bằng phần mềm chỉnh sửa đã cài đặt. Sau khi bạn lưu tệp trong phần mềm đó, nội dung mới tự động hiển thị và vị trí đang xem được giữ nguyên. Có thể chỉ định phần mềm chỉnh sửa cho từng loại tệp trong phần cài đặt.
+- **Tự động cập nhật**: khi một chương trình khác thay đổi tệp hiện tại hoặc thư mục chứa tệp, nội dung mới nhất sẽ tự động hiển thị. Trừ các tệp lớn, những chương trình khác có thể lưu đè lên tệp đang mở.
 - **Thao tác nhất quán**: phím tắt và vị trí của các nút dùng để chuyển tệp, xem toàn màn hình, thu phóng và xem thông tin đều giống nhau ở mọi loại tệp. Chỉ các công cụ ở giữa thay đổi theo loại tệp.
 - **Thông tin tệp**: nhấn <kbd>I</kbd> để xem thông tin chi tiết của tệp, chẳng hạn như thời gian, địa điểm và thiết bị chụp ảnh, tác giả của tài liệu hoặc định dạng mã hóa của video.
 - **Tìm và sao chép**: tìm, chọn và sao chép văn bản trong tài liệu, sách điện tử và bảng. Có thể mở liên kết rồi quay lại vị trí trước đó.

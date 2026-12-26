@@ -497,6 +497,9 @@ impl Studio<'_, '_> {
                     }
                 }
                 put(from_svg(&svg), spin * mirror);
+                if e.is("pic") && matches!(fill, Fill::None) && super::shapes::names_picture(e) {
+                    put(missing(t!("图片未显示"), p.w, p.h), spin);
+                }
                 if let Some(t) = e.kid("txBody") {
                     let room = [o.text[0], o.text[1], o.text[2], o.text[3]];
                     let ops = words(t, style, p.w, p.h, room, look);
@@ -578,7 +581,7 @@ fn hidden(e: &El) -> bool {
 }
 
 /// 画不出来的东西，留个框说明。
-fn missing(note: &str, w: f64, h: f64) -> Vec<Op> {
+pub fn missing(note: &str, w: f64, h: f64) -> Vec<Op> {
     let gray = [140, 140, 140, 255];
     let r = Rect::new(0.4, 0.4, (w - 0.4).max(1.0), (h - 0.4).max(1.0));
     let mut out = vec![Op::Stroke {

@@ -115,7 +115,9 @@ struct Tiles {
     shown: Vec<u32>,
     mesh: Option<MeshGpu>,
     points: Option<(PointsModel, PointsGpu)>,
-    reading: Option<mpsc::Receiver<Option<Read>>>,
+    reading: Option<mpsc::Receiver<Result<Option<Read>, ()>>>,
+    /// 有的片读不出来。
+    lost: bool,
     /// 上一次按哪个镜头读的。
     asked: Option<(Camera, (u32, u32))>,
 }
@@ -180,6 +182,7 @@ pub fn of(s: &dyn Session) -> Option<Scene> {
             mesh: None,
             points: None,
             reading: None,
+            lost: false,
             asked: None,
         }))
     };
@@ -605,6 +608,13 @@ fn dot((w, h): (u32, u32), unit: f32, n: usize) -> f32 {
     (room.sqrt() * 0.45).clamp(1.5, 7.0) as f32
 }
 
+impl Scene {
+    /// 有一部分读不出来，画面里缺着。
+    pub fn lost(&self) -> bool {
+        matches!(&self.what, What::Tiles(t) if t.lost)
+    }
+}
+
 pub enum Paint {
     /// 和上次一样。
     Same,
@@ -620,7 +630,7 @@ impl Tiles {
         let mut fresh = false;
         if let Some(rx) = &self.reading {
             match rx.try_recv() {
-                Ok(Some((shown, mesh, points))) => {
+                Ok(Ok(Some((shown, mesh, points)))) => {
                     self.shown = shown;
                     self.mesh = mesh;
                     self.points = points;
@@ -628,7 +638,11 @@ impl Tiles {
                     fresh = true;
                 }
                 Err(mpsc::TryRecvError::Empty) => return false,
-                Ok(None) | Err(mpsc::TryRecvError::Disconnected) => self.reading = None,
+                Ok(Ok(None)) => self.reading = None,
+                Ok(Err(())) | Err(mpsc::TryRecvError::Disconnected) => {
+                    self.reading = None;
+                    self.lost = true;
+                }
             }
         }
         if self.asked == Some((*cam, size)) {
@@ -655,22 +669,25 @@ impl Tiles {
     }
 }
 
-/// 该显示的和已经显示的一样就返回 `None`。
-fn read_tiles(model: &Tiles3dModel, view: &Tiles3dView, shown: &[u32]) -> Option<Read> {
+/// 该显示的和已经显示的一样就返回 `None`，读不出来就是 `Err`。
+fn read_tiles(model: &Tiles3dModel, view: &Tiles3dView, shown: &[u32]) -> Result<Option<Read>, ()> {
     let want = model.select(view);
     if want.is_empty() || want == shown {
-        return None;
+        return Ok(None);
     }
-    let s = model.scene(&want, &CancelToken::new()).ok()?;
+    let s = model.scene(&want, &CancelToken::new()).map_err(|_| ())?;
     let mesh = match &s.mesh {
-        Some(m) => Some(upload(&mut *STAGE.get()?.lock().ok()?, m)),
+        Some(m) => {
+            let stage = STAGE.get().and_then(|s| s.lock().ok());
+            Some(upload(&mut *stage.ok_or(())?, m))
+        }
         None => None,
     };
     let points = s.points.map(|m| {
         let g = PointsGpu::new(&m.loading);
         (m, g)
     });
-    Some((want, mesh, points))
+    Ok(Some((want, mesh, points)))
 }
 
 /// 渲染器画的是线性光、范围更大的颜色；这里转成屏幕上的颜色，底子留透明。

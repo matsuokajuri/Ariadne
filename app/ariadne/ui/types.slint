@@ -72,8 +72,15 @@ export struct Leaf {
     shown: bool,
 }
 
+// 画不出来的一页，和为什么
+export struct Fault {
+    at: Leaf,
+    why: string,
+}
+
 export struct Thumb {
     print: image,
+    broken: bool,
     number: string,
     name: string,
     // 宽是高的几倍
@@ -108,6 +115,7 @@ export global Doc {
     // 放得很大时，看得见的那一块另画清楚
     in property <[Leaf]> parts;
     in property <[image]> part-prints;
+    in property <[Fault]> faults;
     in property <color> paper: white;
     in property <color> paper-ink: black;
     in property <bool> ready;
