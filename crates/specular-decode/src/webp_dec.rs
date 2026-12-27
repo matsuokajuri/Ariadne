@@ -341,6 +341,37 @@ mod tests {
         assert!(s.decode_memory(&DecodeRequest::full(1)) > 0);
     }
 
+    /// A smaller scale shows the same picture: every sample of every plane is the average of
+    /// the block it stands for. The chroma planes were halved once too little and cut to the
+    /// size luma calls for, so the colours of a quarter of the picture lay over all of it.
+    #[test]
+    fn scales_keep_the_colours_in_place() {
+        let s = open("saturated-q90.webp");
+        let get = |scale| {
+            let r = s.decode(&DecodeRequest::full(scale), &CancelToken::new());
+            r.unwrap()
+        };
+        let full = get(1);
+        for scale in [2, 4, 8] {
+            let small = get(scale);
+            assert_eq!(small.planes[1].width, small.width.div_ceil(2));
+            assert_eq!(small.planes[1].height, small.height.div_ceil(2));
+            let n = scale as usize;
+            for (i, (big, p)) in full.planes.iter().zip(&small.planes).enumerate() {
+                // Whole blocks only: the last ones may hang over the edge.
+                let (w, h) = (big.width as usize / n, big.height as usize / n);
+                for (y, x) in (0..h * w).map(|k| (k / w, k % w)) {
+                    let block = (0..n * n)
+                        .map(|k| u32::from(big.data[(y * n + k / n) * big.stride + x * n + k % n]));
+                    let mean = block.sum::<u32>() as f64 / (n * n) as f64;
+                    let got = f64::from(p.data[y * p.stride + x]);
+                    let what = format!("1/{scale}, plane {i} at {x},{y}: {got}, not {mean}");
+                    assert!((got - mean).abs() <= 1.0, "{what}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn animation_frames() {
         let s = open("anim-lossless.webp");

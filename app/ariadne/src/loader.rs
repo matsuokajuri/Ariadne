@@ -559,9 +559,13 @@ fn decoded(s: &dyn Session, cancel: &CancelToken) -> Result<(Raster, bool), Stri
         .into_iter()
         .find(|k| side.div_ceil(*k) <= pixels::MAX_SIDE)
         .unwrap_or(8);
-    let raster = s
-        .decode(&DecodeRequest::full(scale), cancel)
-        .map_err(|e| explain(&e))?;
+    let mut ask = DecodeRequest::full(scale);
+    if scale > 1 {
+        // 看得见的那一块马上要用原来的像素，顺便准备好。
+        s.want_levels(&[1, scale]);
+        ask.prepare_regions = true;
+    }
+    let raster = s.decode(&ask, cancel).map_err(|e| explain(&e))?;
     Ok((raster, scale == 1))
 }
 

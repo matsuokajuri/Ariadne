@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "{n} nốt"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "Không thể hiển thị mọi chi tiết của ảnh khi phóng to"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "Một phần nội dung không thể hiển thị"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "Vừa với cửa sổ"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "Vừa chiều rộng"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "Cỡ chữ 100%"
 msgid "适合整页"
 msgstr "Vừa cả trang"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "Vừa chiều rộng"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "Ảnh quá lớn, không thể sao chép"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "Không thể sao chép ảnh này"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "Đã sao chép ảnh"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "Đang sao chép ảnh…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "Không thể mở vị trí tệp"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "Tệp trước"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "Mở bằng phần mềm chỉnh sửa"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "Mở vị trí tệp"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "Phóng to vừa cửa sổ"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "Ảnh dài vừa chiều rộng"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "Ảnh có chiều cao lớn hơn nhiều so với chiều rộng được hiển thị từ đầu và cuộn bằng con lăn chuột"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "Giữ mức thu phóng và vị trí khi chuyển ảnh"
 
@@ -5743,6 +5779,14 @@ msgstr "Bản nhạc tiếp theo"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "Tốc độ phát"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "Sao chép khung hình hiện tại"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "Sao chép ảnh"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

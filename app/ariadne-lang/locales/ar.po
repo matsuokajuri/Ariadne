@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "{n|نغمة واحدة|نغمتان|# نغمات|# نغمة|# نغمة}"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "تعذّر عرض جميع تفاصيل الصورة عند تكبيرها"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "يتعذّر عرض بعض المحتوى"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "ملاءمة النافذة"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "ملاءمة العرض"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "حجم الخط 100%"
 msgid "适合整页"
 msgstr "ملاءمة الصفحة"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "ملاءمة العرض"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "الصورة كبيرة جدًا ولا يمكن نسخها"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "تعذّر نسخ هذه الصورة"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "تم نسخ الصورة"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "جارٍ نسخ الصورة…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "تعذّر فتح موقع الملف"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "الملف السابق"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "فتح في برنامج التحرير"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "فتح موقع الملف"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "التكبير إلى حجم النافذة"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "ملاءمة الصور الطويلة للعرض"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "تُعرض الصور التي يزيد ارتفاعها كثيرًا على عرضها من أعلاها، ويمكن تمريرها بعجلة الماوس"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "الاحتفاظ بالتكبير والموضع عند التنقل بين الصور"
 
@@ -5743,6 +5779,14 @@ msgstr "المقطوعة التالية"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "سرعة التشغيل"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "نسخ الصورة الحالية"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "نسخ الصورة"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

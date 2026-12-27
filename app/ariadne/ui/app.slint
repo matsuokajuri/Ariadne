@@ -66,6 +66,14 @@ export component AppWindow inherits Window {
     in property <length> detail-y;
     in property <length> detail-w;
     in property <length> detail-h;
+    // 那一块把看得见的都盖住了，下面那张不用再画（透明的会透出来）
+    in property <bool> detail-alone;
+    // 正看着的能当成一张图片复制
+    in property <bool> copies;
+    // 长图从上往下看：右边有滚动条
+    in property <bool> long;
+    // 按 1 是适合宽度，不是原始大小
+    in property <bool> goes-wide;
     in property <string> message;
     // 上面那句是没能打开的原因，不是“正在打开…”
     in property <bool> failed;
@@ -314,7 +322,7 @@ export component AppWindow inherits Window {
             width: root.pic-w;
             height: root.pic-h;
             // 横过来的，宽高先对调再转
-            Image {
+            if !root.detail-alone: Image {
                 property <bool> across: mod(root.turns, 2) == 1;
                 width: self.across ? parent.height : parent.width;
                 height: self.across ? parent.width : parent.height;
@@ -634,6 +642,16 @@ export component AppWindow inherits Window {
             value: Doc.value;
             portion: Doc.portion;
             hint: Doc.hint;
+            moved-to(f) => { Doc.scroll-to(f); }
+        }
+
+        if root.long && root.desk == Desk.picture && !root.show: Scroller {
+            x: parent.width - self.width;
+            y: root.full ? 56px : 4px;
+            width: 14px;
+            height: parent.height - self.y - 4px;
+            value: Doc.value;
+            portion: Doc.portion;
             moved-to(f) => { Doc.scroll-to(f); }
         }
 
@@ -1200,6 +1218,7 @@ export component AppWindow inherits Window {
             MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
             MenuLine { }
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
         }
     }
     if root.menu == 11: Menu {
@@ -1226,14 +1245,16 @@ export component AppWindow inherits Window {
             if tuned: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
             if root.desk == Desk.picture: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
             if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
-            if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
+            if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: root.goes-wide ? T.t("适合宽度") : T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
             if root.desk == Desk.picture && Side.has-strip: MenuRow { text: T.t("放映此文件夹中的图片"); keys: "F5"; clicked => { root.menu = 0; root.act("show"); } }
             if root.draws: MenuRow { text: T.t("测量"); keys: "M"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
             MenuLine { }
+            if root.copies && root.has-picture: MenuRow { text: root.desk == Desk.video ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
             if !root.full: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
             MenuRow { text: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
             MenuLine { }
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
         }
     }
     // 窗口窄的时候，标题栏里放不下的
@@ -1247,6 +1268,7 @@ export component AppWindow inherits Window {
             padding-bottom: 4px;
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
             MenuRow { text: T.t("选择编辑软件…"); clicked => { root.menu = 9; } }
+            if root.desk != Desk.empty: MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
             MenuLine { }
             if root.desk != Desk.empty: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
             if root.desk != Desk.empty: MenuRow { text: T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }

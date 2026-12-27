@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "{n} โน้ต"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "ไม่สามารถแสดงรายละเอียดทั้งหมดของรูปภาพเมื่อขยาย"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "เนื้อหาบางส่วนแสดงไม่ได้"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "พอดีกับหน้าต่าง"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "พอดีกับความกว้าง"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "ขนาดแบบอักษร 100%"
 msgid "适合整页"
 msgstr "พอดีกับหน้า"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "พอดีกับความกว้าง"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "รูปภาพใหญ่เกินไป ไม่สามารถคัดลอกได้"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "ไม่สามารถคัดลอกรูปภาพนี้ได้"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "คัดลอกรูปภาพแล้ว"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "กำลังคัดลอกรูปภาพ…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "ไม่สามารถเปิดตำแหน่งไฟล์ได้"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "ไฟล์ก่อนหน้า"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "เปิดในโปรแกรมแก้ไข"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "เปิดตำแหน่งไฟล์"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "ขยายให้พอดีกับหน้าต่าง"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "แสดงรูปภาพแนวยาวให้พอดีกับความกว้าง"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "รูปภาพที่สูงกว่าความกว้างมากจะแสดงจากด้านบนสุด และเลื่อนขึ้นลงด้วยล้อเมาส์"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "คงการซูมและตำแหน่งไว้เมื่อสลับรูปภาพ"
 
@@ -5743,6 +5779,14 @@ msgstr "แทร็กถัดไป"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "ความเร็วในการเล่น"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "คัดลอกภาพปัจจุบัน"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "คัดลอกรูปภาพ"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

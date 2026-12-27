@@ -10,7 +10,7 @@
 //! Software\Ariadne                       Exe：登记的是哪一份程序；Made：为登记新建的键
 //! Software\Ariadne\Capabilities          名字、说明；FileAssociations 里每种类型一个值
 //! Software\RegisteredApplications        Ariadne：上面那个键在哪儿
-//! Software\Classes\Ariadne.mp4           这种类型叫什么、用什么图标、怎么打开
+//! Software\Classes\Ariadne.mp4           这种类型叫什么、用什么图标、怎么打开；一次可以打开很多个
 //! Software\Classes\.mp4\OpenWithProgids  Ariadne.mp4
 //! ```
 
@@ -198,6 +198,8 @@ mod system {
     const TYPES: &str = r"Software\Ariadne\Capabilities\FileAssociations";
     const LISTED: &str = r"Software\RegisteredApplications";
     const CLASSES: &str = r"Software\Classes";
+    /// 选中了多少个文件都能一起打开；不写的话，超过十五个，右键菜单里就没有“打开”了。
+    const MANY: &str = "MultiSelectModel";
 
     /// 一次只改一遍：启动时的核对在后台，可能正赶上用户在设置里点。
     static BUSY: Mutex<()> = Mutex::new(());
@@ -265,6 +267,14 @@ mod system {
         }
         let have = root.open(TYPES).ok().flatten();
         let mut have = have.and_then(|k| k.names().ok()).unwrap_or_default();
+        // 早先的版本没有写这一条，看一种就知道。
+        let many = want.first().is_none_or(|t| {
+            let open = root.open(&format!(r"{CLASSES}\{}\shell\open", t.id));
+            open.ok().flatten().and_then(|k| k.text(MANY)).is_some()
+        });
+        if !many {
+            return true;
+        }
         let mut want: Vec<&str> = want.iter().map(|t| t.ext.as_str()).collect();
         have.sort_unstable();
         want.sort_unstable();
@@ -312,9 +322,9 @@ mod system {
             let class = root.make(&format!(r"{CLASSES}\{}", t.id))?;
             class.set("", &t.name)?;
             class.make("DefaultIcon")?.set("", &format!("{exe},0"))?;
-            class
-                .make(r"shell\open\command")?
-                .set("", &format!(r#""{exe}" "%1""#))?;
+            let open = class.make(r"shell\open")?;
+            open.set(MANY, "Player")?;
+            open.make("command")?.set("", &format!(r#""{exe}" "%1""#))?;
             root.make(&format!(r"{CLASSES}\{}\OpenWithProgids", t.ext))?
                 .set(&t.id, "")?;
         }
@@ -814,6 +824,15 @@ mod tests {
             assert!(!behind(root, &here, &want));
             // 能打开的类型变了。
             assert!(behind(root, &here, &want[1..]));
+            // 早先的版本登记的，一次打不开太多文件。
+            let open = format!(r"Software\Classes\{}\shell\open", want[0].id);
+            root.open(&open)
+                .unwrap()
+                .unwrap()
+                .unset("MultiSelectModel")
+                .unwrap();
+            assert!(behind(root, &here, &want));
+            write(root, &here, &want).unwrap();
             // 登记的那一份还在：另一份不抢。不在了：跟过来。
             assert!(!behind(root, Path::new(EXE), &want));
             write(root, Path::new(EXE), &want).unwrap();

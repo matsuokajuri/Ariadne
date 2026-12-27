@@ -455,43 +455,19 @@ fn plane_scaled(
     }
 }
 
-/// Planar output: the VP8 planes (box-downscaled). At scale `s` luma is averaged over s×s and
-/// chroma over (s/2)×(s/2), keeping 4:2:0.
+/// Planar output: the VP8 planes, each box-downscaled by the scale, which keeps 4:2:0:
+/// ceil(ceil(w/2)/s) = ceil(ceil(w/s)/2).
 fn yuv_planes(frame: &crate::vp8::Frame, scale: u32, parallel: bool) -> Decoded {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let bw = frame.buffer_width() as usize;
     let s = scale as usize;
     let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-    let cf = (s / 2).max(1);
     let y = plane_scaled(&frame.ybuf, bw, w, h, s, parallel);
     let (cb, cr) = rayon_join(
         parallel,
-        || plane_scaled(&frame.ubuf, bw / 2, cw, ch, cf, parallel),
-        || plane_scaled(&frame.vbuf, bw / 2, cw, ch, cf, parallel),
+        || plane_scaled(&frame.ubuf, bw / 2, cw, ch, s, parallel),
+        || plane_scaled(&frame.vbuf, bw / 2, cw, ch, s, parallel),
     );
-    // At scale 1 the chroma planes are ceil(w/2); when scaled, make them ceil(Yw/2) exactly.
-    let fix = |p: Plane, yw: u32, yh: u32| -> Plane {
-        let (tw, th) = (yw.div_ceil(2), yh.div_ceil(2));
-        if p.width == tw && p.height == th {
-            return p;
-        }
-        let mut data = vec![0u8; (tw * th) as usize];
-        for yy in 0..th as usize {
-            let sy = yy.min(p.height as usize - 1);
-            for xx in 0..tw as usize {
-                let sx = xx.min(p.width as usize - 1);
-                data[yy * tw as usize + xx] = p.data[sy * p.stride + sx];
-            }
-        }
-        Plane {
-            width: tw,
-            height: th,
-            stride: tw as usize,
-            data,
-        }
-    };
-    let cb = fix(cb, y.width, y.height);
-    let cr = fix(cr, y.width, y.height);
     Decoded {
         width: y.width,
         height: y.height,

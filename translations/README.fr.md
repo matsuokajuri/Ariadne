@@ -53,7 +53,7 @@ La navigation entre les cellules et le changement de feuille fonctionnent comme 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="Image : un lac au crépuscule, avec en dessous une bande d’images présentant les photos du même dossier"></picture>
 <h3>Images</h3>
-Zoomez avec la molette de la souris et faites glisser l’image pour la déplacer. La bande d’images en bas présente celles du même dossier. Les images peuvent être pivotées à l’écran et défiler automatiquement en diaporama.
+Zoomez avec la molette de la souris et faites glisser l’image pour la déplacer. La bande d’images en bas présente celles du même dossier. Les images peuvent être pivotées à l’écran et défiler automatiquement en diaporama. Les longues captures d’écran s’affichent à partir du haut et défilent avec la molette.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="Plan d’une petite maison, avec la liste des calques à droite"></picture>
@@ -142,10 +142,11 @@ Lorsque le contenu d’un fichier n’a pas pu être lu intégralement (par exem
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · ajuster à la fenêtre · taille réelle |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Table des matières et miniatures (bande d’images en bas pour les images) · calques, parties et vues · informations sur le fichier |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Rechercher · résultat suivant ; avec <kbd>Shift</kbd> enfoncée, résultat précédent |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copier le texte ou les cellules sélectionnés · tout sélectionner |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copier le texte ou les cellules sélectionnés, ou l’image actuelle · tout sélectionner |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Revenir à la position précédant l’ouverture d’un lien |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Ouvrir le fichier actuel dans un éditeur |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Ouvrir un fichier ; les fichiers peuvent aussi être déposés dans la fenêtre |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Ouvrir l’emplacement du fichier actuel |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Ouvrir un ou plusieurs fichiers ; les fichiers peuvent aussi être déposés dans la fenêtre |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Paramètres |
 
 Les autres touches servent à naviguer dans un fichier ; leur fonction dépend du type de fichier :
@@ -162,6 +163,7 @@ Les autres touches servent à naviguer dans un fichier ; leur fonction dépend 
 - Vidéo et musique : <kbd>M</kbd> coupe le son, <kbd>[</kbd> <kbd>]</kbd> ralentissent et accélèrent la lecture, <kbd>V</kbd> affiche ou masque les sous-titres, <kbd>Z</kbd> <kbd>X</kbd> avancent et retardent les sous-titres, <kbd>A</kbd> change de piste audio, <kbd>B</kbd> définit le début puis la fin d’une boucle A-B et l’annule au troisième appui, <kbd>,</kbd> <kbd>.</kbd> passent à l’image précédente et à l’image suivante.
 - Touches multimédias : lorsqu’une musique ou une vidéo est ouverte, les touches multimédias lecture/pause, précédent et suivant du clavier fonctionnent même si Ariadne est en arrière-plan. Le panneau multimédia du système et l’écran de verrouillage affichent le contenu en cours de lecture. Cette fonction peut être désactivée dans les paramètres.
 - Images : <kbd>R</kbd> fait pivoter de 90 degrés. Plans et cartes : <kbd>M</kbd> permet de mesurer. Tableaux et plans : <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passent d’un onglet à l’autre en bas. Tableaux : maintenez <kbd>Shift</kbd> enfoncée pendant le déplacement pour étendre la sélection.
+- Images longues : la molette, <kbd>↑</kbd> <kbd>↓</kbd> et <kbd>PgUp</kbd> <kbd>PgDn</kbd> font défiler l’image. <kbd>1</kbd> l’ajuste à la largeur et <kbd>0</kbd> l’affiche en entier.
 - La molette de la souris permet de zoomer dans les modèles 3D, les plans et les cartes ; pour les scanners (CT) et autres images en coupes, la molette et les touches de direction font passer d’une coupe à l’autre. Avec <kbd>Ctrl</kbd> enfoncée, la molette effectue toujours un zoom.
 
 ## Paramètres

@@ -302,6 +302,7 @@ impl App {
         {
             self.toast(t!("请先选择要复制的文字"));
         }
+        self.copy_picture();
     }
 
     /// 设置里说了听从 PDF 的“禁止复制”，而这份正好写了。

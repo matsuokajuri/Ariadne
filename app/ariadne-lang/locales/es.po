@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "{n|1 nota|# notas}"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "No se pueden mostrar todos los detalles de la imagen al ampliarla"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "Parte del contenido no se puede mostrar"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "Ajustar a la ventana"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "Ancho de página"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "Tamaño de fuente 100%"
 msgid "适合整页"
 msgstr "Página completa"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "Ancho de página"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "La imagen es demasiado grande para copiarla"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "No se pudo copiar esta imagen"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "Imagen copiada"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "Copiando la imagen…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "No se pudo abrir la ubicación del archivo"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "Archivo anterior"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "Abrir en el editor"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "Abrir ubicación del archivo"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "Ampliar al tamaño de la ventana"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "Ajustar las imágenes largas al ancho"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "Las imágenes mucho más altas que anchas empiezan por la parte superior y se desplazan con la rueda del mouse"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "Mantener el zoom y la posición al cambiar de imagen"
 
@@ -5743,6 +5779,14 @@ msgstr "Pista siguiente"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "Velocidad de reproducción"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "Copiar la imagen actual"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "Copiar imagen"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

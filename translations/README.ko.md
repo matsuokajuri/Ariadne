@@ -53,7 +53,7 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="이미지: 해 질 녘의 호수, 아래쪽 필름 스트립에 같은 폴더의 사진"></picture>
 <h3>이미지</h3>
-마우스 휠로 확대/축소하고 끌어서 이동합니다. 아래쪽 필름 스트립에는 같은 폴더의 이미지가 표시됩니다. 이미지를 회전하여 보거나 슬라이드 쇼로 볼 수도 있습니다.
+마우스 휠로 확대/축소하고 끌어서 이동합니다. 아래쪽 필름 스트립에는 같은 폴더의 이미지가 표시됩니다. 이미지를 회전하여 보거나 슬라이드 쇼로 볼 수도 있습니다. 세로로 긴 스크린샷은 맨 위부터 표시되며 마우스 휠로 스크롤합니다.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="도면: 작은 집의 평면도, 오른쪽에 레이어 목록"></picture>
@@ -142,10 +142,11 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 확대/축소 · 창에 맞춤 · 실제 크기 |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 목차 및 축소판(이미지는 아래쪽 필름 스트립) · 레이어, 파트, 시점 · 파일 정보 |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 찾기 · 다음 일치 항목(<kbd>Shift</kbd>를 함께 누르면 이전 항목) |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 선택한 텍스트 또는 셀 복사 · 모두 선택 |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 선택한 텍스트, 셀 또는 현재 이미지 복사 · 모두 선택 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | 링크를 열기 전의 위치로 돌아가기 |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | 편집 프로그램에서 현재 파일 열기 |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | 파일 열기(파일을 창으로 끌어다 놓기도 가능) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | 현재 파일의 위치 열기 |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | 하나 이상의 파일 열기(파일을 창으로 끌어다 놓기도 가능) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | 설정 |
 
 나머지 키는 파일 안에서 이동하는 데 사용되며, 기능은 파일 유형에 따라 다릅니다.
@@ -162,6 +163,7 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 - 비디오 및 음악: <kbd>M</kbd>은 음소거, <kbd>[</kbd> <kbd>]</kbd>는 재생 속도 낮추기/높이기, <kbd>V</kbd>는 자막 표시/숨기기, <kbd>Z</kbd> <kbd>X</kbd>는 자막 앞당기기/늦추기, <kbd>A</kbd>는 오디오 트랙 전환, <kbd>B</kbd>는 A-B 반복의 시작점과 끝점을 차례로 설정(세 번째로 누르면 해제), <kbd>,</kbd> <kbd>.</kbd>는 이전/다음 프레임 이동에 사용합니다.
 - 미디어 키: 음악이나 동영상을 열어 두면 Ariadne가 백그라운드에 있어도 키보드의 재생/일시 중지, 이전, 다음 미디어 키를 사용할 수 있습니다. 시스템 미디어 패널과 잠금 화면에는 재생 중인 콘텐츠가 표시됩니다. 설정에서 끌 수 있습니다.
 - 이미지: <kbd>R</kbd>로 90도 회전합니다. 도면 및 지도: <kbd>M</kbd>으로 측정합니다. 표 및 도면: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd>으로 아래쪽 탭을 전환합니다. 표: <kbd>Shift</kbd>를 누른 채 이동하면 선택 영역이 확장됩니다.
+- 세로로 긴 이미지: 마우스 휠, <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd>으로 스크롤합니다. <kbd>1</kbd>은 너비에 맞추고, <kbd>0</kbd>은 이미지 전체를 표시합니다.
 - 3D 모델, 도면, 지도에서는 마우스 휠로 확대/축소합니다. CT 등의 단층 촬영 영상에서는 마우스 휠이나 화살표 키로 한 단면씩 이동합니다. <kbd>Ctrl</kbd>을 누른 채 마우스 휠을 돌리면 항상 확대/축소됩니다.
 
 ## 설정

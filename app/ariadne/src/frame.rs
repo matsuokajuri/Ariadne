@@ -1,8 +1,4 @@
-//! 窗口本身：系统的云母背景（会透出桌面的颜色）、最大化按钮上弹出的分屏布局、放着的时候不熄屏，
-//! 和把文件交给已经开着的窗口。
-
-use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock, PoisonError};
+//! 窗口本身：系统的云母背景（会透出桌面的颜色）、最大化按钮上弹出的分屏布局、放着的时候不熄屏。
 
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::window::{Theme, Window, WindowAttributes};
@@ -94,6 +90,40 @@ pub fn browse(url: &str) -> bool {
     r.0 as usize > 32
 }
 
+/// 在资源管理器里打开文件所在的文件夹，选中它。网络盘上可能要等，在后台调用。
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn reveal(file: &std::path::Path) -> bool {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+    use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, SHOpenFolderAndSelectItems};
+    use windows::core::HSTRING;
+    // SAFETY: 没有别的前提；成功了，下面关一次。
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    // SAFETY: 路径以零结尾，在调用期间一直活着；得到的只在下面还一次。
+    let item = unsafe { ILCreateFromPathW(&HSTRING::from(file)) };
+    let done = !item.is_null() && {
+        // SAFETY: 刚得到的文件位置，还没有还掉。不另外说里面的哪几个，就是选中它自己。
+        let r = unsafe { SHOpenFolderAndSelectItems(item, None, 0) };
+        // SAFETY: 上面的 `ILCreateFromPathW` 给的，用完了。
+        unsafe { ILFree(Some(item)) };
+        r.is_ok()
+    };
+    if com {
+        // SAFETY: 和上面成功的那一次成对，在同一个线程上。
+        unsafe { CoUninitialize() };
+    }
+    done
+}
+
+#[cfg(not(windows))]
+pub fn reveal(file: &std::path::Path) -> bool {
+    let folder = file.parent().unwrap_or(file);
+    std::process::Command::new("xdg-open")
+        .arg(folder)
+        .spawn()
+        .is_ok()
+}
+
 #[cfg(not(windows))]
 pub fn browse(url: &str) -> bool {
     std::process::Command::new("xdg-open")
@@ -110,7 +140,7 @@ pub fn attributes(a: WindowAttributes, _mica: bool, big: bool) -> WindowAttribut
 
 /// 这类窗口的名字，靠它找到已经开着的那个；自动检查用的另叫一个，不去打扰真的在用的。
 #[cfg(windows)]
-const CLASS: &str = if cfg!(feature = "script") {
+pub const CLASS: &str = if cfg!(feature = "script") {
     "AriadneScript"
 } else {
     "Ariadne"
@@ -184,125 +214,6 @@ pub fn keep_awake(need: Need) {
     }
 }
 
-// --- 用已经开着的窗口 ---
-
-/// 别的 Ariadne 交过来要打开的文件，等界面来取。
-static HANDED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-static WAKE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
-
-/// 有文件交过来时怎么叫醒界面。
-pub fn when_handed(wake: impl Fn() + Send + Sync + 'static) {
-    let _ = WAKE.set(Box::new(wake));
-}
-
-pub fn handed() -> Vec<PathBuf> {
-    std::mem::take(&mut HANDED.lock().unwrap_or_else(PoisonError::into_inner))
-}
-
-/// 交过来的东西前面的记号，免得把别的程序发来的当成路径。
-#[cfg(windows)]
-const MARK: usize = 0x4172_6961;
-
-/// 已经有一个窗口开着的话，把文件交给它去开；没有、或者它没应声，就返回 `false`。
-#[cfg(windows)]
-#[allow(unsafe_code)]
-pub fn hand_over(file: &std::path::Path) -> bool {
-    use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Foundation::{LPARAM, WPARAM};
-    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, SMTO_ABORTIFHUNG,
-        SendMessageTimeoutW, WM_COPYDATA,
-    };
-    use windows::core::{HSTRING, PCWSTR};
-    let Ok(file) = std::path::absolute(file) else {
-        return false;
-    };
-    let class = HSTRING::from(CLASS);
-    // SAFETY: 名字以零结尾，调用期间一直在。
-    let Ok(hwnd) = (unsafe { FindWindowW(&class, PCWSTR::null()) }) else {
-        return false;
-    };
-    let mut pid = 0;
-    // SAFETY: 只往 `pid` 里写；窗口刚好没了就写不成，还是 0。
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    // 刚被双击的是这个程序，只有它能把“到前面来”的权利让给那一个。
-    // SAFETY: 只传一个数。
-    let _ = unsafe { AllowSetForegroundWindow(pid) };
-    let text: Vec<u16> = file.as_os_str().encode_wide().collect();
-    let data = COPYDATASTRUCT {
-        dwData: MARK,
-        cbData: (text.len() * 2) as u32,
-        lpData: text.as_ptr() as *mut _,
-    };
-    let mut said = 0;
-    // SAFETY: `data` 和它指着的字在对方答复以前一直在；系统把它们抄一份给那边，不会改。
-    let sent = unsafe {
-        SendMessageTimeoutW(
-            hwnd,
-            WM_COPYDATA,
-            WPARAM(0),
-            LPARAM(&raw const data as isize),
-            SMTO_ABORTIFHUNG,
-            3000,
-            Some(&mut said),
-        )
-    };
-    sent.0 != 0 && said == 1
-}
-
-#[cfg(not(windows))]
-pub fn hand_over(_file: &std::path::Path) -> bool {
-    false
-}
-
-/// 收下交过来的文件，把窗口带到前面。
-#[cfg(windows)]
-#[allow(unsafe_code)]
-fn take_over(
-    hwnd: windows::Win32::Foundation::HWND,
-    l: windows::Win32::Foundation::LPARAM,
-) -> bool {
-    use std::os::windows::ffi::OsStringExt;
-    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    };
-    // SAFETY: 这条消息的参数总是指着一个 COPYDATASTRUCT，系统保证处理完以前都能读。
-    let Some(data) = (unsafe { (l.0 as *const COPYDATASTRUCT).as_ref() }) else {
-        return false;
-    };
-    let n = data.cbData as usize / 2;
-    if data.dwData != MARK || n == 0 || n > 32_768 || data.lpData.is_null() {
-        return false;
-    }
-    let mut text = vec![0_u16; n];
-    // SAFETY: 系统抄过来的正好有 `cbData` 个字节；按字节抄，不管它有没有对齐。
-    unsafe {
-        std::ptr::copy_nonoverlapping(data.lpData.cast::<u8>(), text.as_mut_ptr().cast(), n * 2);
-    }
-    let file = PathBuf::from(std::ffi::OsString::from_wide(&text));
-    HANDED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(file);
-    if let Some(wake) = WAKE.get() {
-        wake();
-    }
-    #[cfg(feature = "script")]
-    if quiet() {
-        return true;
-    }
-    // SAFETY: `hwnd` 是正在收消息的窗口，只问一句它是不是最小化了。
-    if unsafe { IsIconic(hwnd) }.as_bool() {
-        // SAFETY: 同上，只动它的显示状态。
-        let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
-    }
-    // SAFETY: 同上。
-    let _ = unsafe { SetForegroundWindow(hwnd) };
-    true
-}
-
 #[cfg(not(windows))]
 pub fn snap_layouts(_window: &Window) {}
 
@@ -338,7 +249,7 @@ mod snap {
     };
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTMAXBUTTON, IsZoomed, WM_COPYDATA,
+        GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTMAXBUTTON, IsZoomed,
         WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
         WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WS_MAXIMIZEBOX,
         WindowFromPoint,
@@ -372,6 +283,7 @@ mod snap {
     #[allow(unsafe_code)]
     pub fn install(window: &Window) {
         let Some(h) = handle(window) else { return };
+        crate::gate::main_window(h);
         // SAFETY: winit 只在创建窗口的线程上给出句柄，窗口此刻还在；`watch` 不用附带的数据，
         // 并在窗口的最后一条消息时把自己摘下来。
         let _ = unsafe { SetWindowSubclass(HWND(h as *mut _), Some(watch), ID, 0) };
@@ -431,7 +343,6 @@ mod snap {
         };
         let maximize = w.0 as u32 == HTMAXBUTTON;
         let done = match msg {
-            WM_COPYDATA if super::take_over(hwnd, l) => Some(LRESULT(1)),
             WM_NCHITTEST => on_button(hwnd, point(l)).map(|_| LRESULT(HTMAXBUTTON as isize)),
             WM_NCMOUSEMOVE if maximize => {
                 let mut track = TRACKMOUSEEVENT {
@@ -492,7 +403,7 @@ mod snap {
 
 /// 自动检查时窗口在屏幕外面，要看真实窗口才设 `ARIADNE_SHOW`。
 #[cfg(feature = "script")]
-fn quiet() -> bool {
+pub fn quiet() -> bool {
     std::env::var_os("ARIADNE_SHOW").is_none()
 }
 

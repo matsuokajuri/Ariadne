@@ -53,7 +53,7 @@ Lo spostamento tra le celle e tra i fogli di lavoro funziona come in Excel; i nu
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="Immagine: un lago al crepuscolo; in basso, la sequenza immagini con le foto della stessa cartella"></picture>
 <h3>Immagini</h3>
-La rotellina del mouse regola lo zoom, il trascinamento sposta l’immagine. La sequenza immagini in basso mostra le immagini della stessa cartella. È possibile ruotare la visualizzazione e avviare una presentazione automatica.
+La rotellina del mouse regola lo zoom, il trascinamento sposta l’immagine. La sequenza immagini in basso mostra le immagini della stessa cartella. È possibile ruotare la visualizzazione e avviare una presentazione automatica. Gli screenshot lunghi partono dall’alto e scorrono con la rotellina.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="Disegno: la planimetria di una piccola casa, con l’elenco dei livelli a destra"></picture>
@@ -142,10 +142,11 @@ Quando non è stato possibile leggere tutto il contenuto di un file (ad esempio 
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · adattamento alla finestra · dimensioni effettive |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Sommario e miniature (per le immagini, sequenza immagini in basso) · livelli, parti e angoli di visualizzazione · informazioni sul file |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Ricerca · risultato successivo; con <kbd>Shift</kbd> premuto, risultato precedente |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copia del testo o delle celle selezionate · selezione di tutto il contenuto |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copia del testo o delle celle selezionate oppure dell’immagine corrente · selezione di tutto il contenuto |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Ritorno alla posizione precedente all’apertura di un collegamento |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Apertura del file corrente in un programma di modifica |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Apertura di un file; i file possono anche essere trascinati nella finestra |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Apertura del percorso del file corrente |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Apertura di uno o più file; i file possono anche essere trascinati nella finestra |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Impostazioni |
 
 Gli altri tasti servono per spostarsi all’interno di un file e la loro funzione dipende dal tipo di file:
@@ -162,6 +163,7 @@ Gli altri tasti servono per spostarsi all’interno di un file e la loro funzion
 - Video e musica: <kbd>M</kbd> disattiva l’audio; <kbd>[</kbd> <kbd>]</kbd> rallentano e accelerano la riproduzione; <kbd>V</kbd> mostra o nasconde i sottotitoli; <kbd>Z</kbd> <kbd>X</kbd> anticipano e ritardano i sottotitoli; <kbd>A</kbd> cambia la traccia audio; <kbd>B</kbd> imposta prima l’inizio e poi la fine della ripetizione A-B e la disattiva alla terza pressione; <kbd>,</kbd> <kbd>.</kbd> passano al fotogramma precedente e successivo.
 - Tasti multimediali: quando è aperto un brano o un video, i tasti multimediali riproduci/pausa, precedente e successivo della tastiera funzionano anche con Ariadne in background. Il pannello multimediale del sistema e la schermata di blocco mostrano il contenuto in riproduzione. La funzione può essere disattivata nelle impostazioni.
 - Immagini: <kbd>R</kbd> ruota di 90 gradi. Disegni e mappe: <kbd>M</kbd> misura le distanze. Tabelle e disegni: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passano da una scheda all’altra tra quelle in basso. Tabelle: spostandosi con <kbd>Shift</kbd> premuto si estende la selezione.
+- Immagini lunghe: la rotellina, <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>PgUp</kbd> <kbd>PgDn</kbd> fanno scorrere l’immagine. <kbd>1</kbd> la adatta alla larghezza, <kbd>0</kbd> la mostra per intero.
 - Nei modelli 3D, nei disegni e nelle mappe la rotellina del mouse regola lo zoom; nelle scansioni TC e nelle altre tomografie la rotellina e i tasti di direzione passano da uno strato all’altro. Lo scorrimento con <kbd>Ctrl</kbd> premuto regola sempre lo zoom.
 
 ## Impostazioni

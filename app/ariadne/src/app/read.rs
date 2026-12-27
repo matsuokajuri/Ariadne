@@ -436,6 +436,12 @@ impl App {
             r.stop();
             r.strip.bar_to(f);
             self.layout();
+        } else if self.long {
+            self.slide.stop();
+            self.slide_to(|v, s| {
+                v.go(f, s);
+                true
+            });
         }
     }
 
@@ -471,6 +477,9 @@ impl App {
 
     pub(super) fn screen(&mut self, down: bool) {
         let ui = self.ui();
+        if self.long {
+            return self.slide_screen(down);
+        }
         if let Some(r) = &mut self.reader {
             r.stop();
             if !r.strip.screen(down) {
@@ -489,11 +498,19 @@ impl App {
     }
 
     pub(super) fn line(&mut self, down: bool) {
+        if self.long && self.leaves_long(!down) {
+            return self.turn_page(down);
+        }
         self.roll_by(0.0, if down { -NOTCH } else { NOTCH });
     }
 
     pub(super) fn go_edge(&mut self, start: bool) {
         let ui = self.ui();
+        if self.long {
+            self.slide.stop();
+            self.slide_to(|v, s| v.pan(0.0, if start { 1e9 } else { -1e9 }, s));
+            return;
+        }
         if let Some(r) = &mut self.reader {
             r.stop();
             if start {
@@ -517,6 +534,9 @@ impl App {
     /// 滚轮：往下滚的接着滚；一次一页的先在页里挪，到边了再翻。
     pub(super) fn roll_by(&mut self, dx: f32, dy: f32) {
         let ui = self.ui();
+        if self.long {
+            return self.slide_by(dx, dy);
+        }
         if let Some(g) = &mut self.grid {
             g.wheel(&ui, dx, dy, NOTCH);
             ui.window().request_redraw();

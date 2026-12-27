@@ -53,7 +53,7 @@ A navegação entre células e planilhas funciona como no Excel, e os números d
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="Imagem: um lago ao entardecer, com a tira de filme abaixo mostrando as fotos da mesma pasta"></picture>
 <h3>Imagens</h3>
-Use a roda do mouse para ajustar o zoom e arraste para mover a imagem. A tira de filme na parte inferior mostra as imagens da mesma pasta. É possível girar a exibição e iniciar uma apresentação de slides automática.
+Use a roda do mouse para ajustar o zoom e arraste para mover a imagem. A tira de filme na parte inferior mostra as imagens da mesma pasta. É possível girar a exibição e iniciar uma apresentação de slides automática. Capturas de tela longas começam pelo topo e rolam com a roda do mouse.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="Desenho: planta baixa de uma pequena casa, com a lista de camadas à direita"></picture>
@@ -142,10 +142,11 @@ Quando não é possível ler todo o conteúdo de um arquivo (por exemplo, se há
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · ajustar à janela · tamanho real |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Sumário e miniaturas (para imagens, tira de filme na parte inferior) · camadas, partes e ângulos de visão · informações do arquivo |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Localizar · próxima ocorrência; com <kbd>Shift</kbd> pressionado, ocorrência anterior |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar o texto ou as células selecionadas · selecionar tudo |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar o texto ou as células selecionadas, ou a imagem atual · selecionar tudo |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Voltar ao local anterior à abertura de um link |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Abrir o arquivo atual em um software de edição |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir um arquivo; também é possível arrastar arquivos para a janela |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Abrir o local do arquivo atual |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir um ou mais arquivos; também é possível arrastar arquivos para a janela |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Configurações |
 
 As demais teclas são usadas para navegar dentro do arquivo, e sua função depende do tipo de arquivo:
@@ -162,6 +163,7 @@ As demais teclas são usadas para navegar dentro do arquivo, e sua função depe
 - Vídeo e música: <kbd>M</kbd> desativa o som; <kbd>[</kbd> <kbd>]</kbd> diminuem e aumentam a velocidade de reprodução; <kbd>V</kbd> mostra ou oculta as legendas; <kbd>Z</kbd> <kbd>X</kbd> adiantam e atrasam as legendas; <kbd>A</kbd> alterna a faixa de áudio; <kbd>B</kbd> define primeiro o início e depois o fim da repetição A-B e a desativa quando pressionada pela terceira vez; <kbd>,</kbd> <kbd>.</kbd> vão para o quadro anterior e para o próximo.
 - Teclas de mídia: enquanto houver uma música ou um vídeo aberto, as teclas de mídia reproduzir/pausar, anterior e próximo do teclado funcionam mesmo com o Ariadne em segundo plano. O painel de mídia do sistema e a tela de bloqueio mostram o conteúdo em reprodução. É possível desativar esse recurso nas configurações.
 - Imagens: <kbd>R</kbd> gira 90 graus. Desenhos e mapas: <kbd>M</kbd> mede distâncias. Tabelas e desenhos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alternam entre as guias na parte inferior. Tabelas: mantenha <kbd>Shift</kbd> pressionado ao se mover para estender a seleção.
+- Imagens longas: a roda do mouse, <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>PgUp</kbd> <kbd>PgDn</kbd> rolam a imagem. <kbd>1</kbd> ajusta à largura e <kbd>0</kbd> mostra a imagem inteira.
 - A roda do mouse altera o zoom em modelos 3D, desenhos e mapas; em exames de TC e outras tomografias, a roda do mouse e as teclas de direção percorrem os cortes. Rolar com <kbd>Ctrl</kbd> pressionado sempre altera o zoom.
 
 ## Configurações

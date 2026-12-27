@@ -129,6 +129,8 @@ pub struct Settings {
     /// 0 原来多大就多大，1 放大到窗口。
     pub photo_grow: u8,
     pub photo_keep: bool,
+    /// 又长又窄的图片从顶上开始，按宽度看。
+    pub photo_long: bool,
     pub backdrop: u8,
     pub pixels: bool,
     /// 会动的图：0 照文件里写的次数，1 一直重复，2 先停着。
@@ -230,6 +232,7 @@ impl Default for Settings {
             photo_fit: 0,
             photo_grow: 0,
             photo_keep: false,
+            photo_long: true,
             backdrop: 0,
             pixels: false,
             gif: 0,
@@ -1264,6 +1267,12 @@ pub const TABS: &[Tab] = &[
                             &[key!("原始大小"), key!("放大至窗口")],
                             Own(|s| &mut s.photo_grow),
                         ),
+                    ),
+                    row(
+                        "photo_long",
+                        key!("长图适合宽度"),
+                        key!("高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"),
+                        Switch(Own(|s| &mut s.photo_long)),
                     ),
                     row(
                         "photo_keep",

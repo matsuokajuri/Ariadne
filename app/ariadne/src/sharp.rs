@@ -1,4 +1,5 @@
-//! 放大后仍然清楚：矢量内容（PDF、SVG、图纸、文字页）按屏幕像素重画看得见的那一块。
+//! 放大后仍然清楚：矢量内容（PDF、SVG、图纸、文字页）按屏幕像素重画看得见的那一块；特大的图片
+//! 平时显示的是缩小过的，看得见的那一块用原来的像素。
 //!
 //! 图纸还能开关图层；关掉以后整张也重画，缩小时看到的才是一样的。
 
@@ -198,21 +199,28 @@ pub struct Part {
 }
 
 impl Part {
-    /// 页面左上角在窗口的 `at`（物理像素）时，看得见的那一块，四边各多画一些，挪动时不露馅。
-    pub fn seen(full: (f64, f64), at: (f64, f64), win: (f64, f64), spare: f64) -> Option<Part> {
-        let side = |full: f64, at: f64, win: f64| {
+    /// 页面左上角在窗口的 `at`（物理像素）时，看得见的那一块；左右、上下各多画窗口的几分之几，
+    /// 挪动时不露馅。
+    pub fn seen(
+        full: (f64, f64),
+        at: (f64, f64),
+        win: (f64, f64),
+        spare: (f64, f64),
+    ) -> Option<Part> {
+        let side = |full: f64, at: f64, win: f64, spare: f64| {
             let a = (-at - win * spare).max(0.0).floor();
             let b = (win - at + win * spare).min(full).ceil();
             (b > a).then_some((a as u32, (b - a) as u32))
         };
-        let (x, w) = side(full.0, at.0, win.0)?;
-        let (y, h) = side(full.1, at.1, win.1)?;
+        let (x, w) = side(full.0, at.0, win.0, spare.0)?;
+        let (y, h) = side(full.1, at.1, win.1, spare.1)?;
         Some(Part { full, x, y, w, h })
     }
 
     /// 画面顺时针转 `turns` 个直角以前，这一块在哪儿。
     fn before(&self, turns: u8) -> Part {
-        let (fw, fh) = (self.full.0 as u32, self.full.1 as u32);
+        // `seen` 给的那一块最多到这儿。
+        let (fw, fh) = (self.full.0.ceil() as u32, self.full.1.ceil() as u32);
         let far = |all: u32, a: u32, long: u32| all.saturating_sub(a + long);
         let (x, y) = match turns % 4 {
             0 => return *self,
@@ -250,6 +258,8 @@ pub struct Ask {
     pub whole: bool,
     /// 转过来看的：转了几个直角。`part` 是转过以后的那一块。
     pub turns: u8,
+    /// 显示着的是缩小过的图片，原来的像素更多。
+    pub reduced: bool,
 }
 
 #[derive(Default)]
@@ -267,9 +277,13 @@ pub fn run(ask: Ask, cancel: CancelToken, reply: impl FnOnce(Got) + Send + 'stat
             got.whole = ask.sheet.as_ref().and_then(Sheet::whole);
         }
         if let Some(p) = ask.part.filter(|_| !cancel.is_cancelled()) {
-            got.detail = draw(&ask, p.before(ask.turns), &cancel).map(|r| {
+            got.detail = draw(&ask, p.before(ask.turns), &cancel).map(|(p, r)| {
                 let r = turned(r, ask.turns);
-                (p, SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h))
+                (
+                    // 再转三个直角就是转回去。
+                    p.before(4 - ask.turns % 4),
+                    SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h),
+                )
             });
         }
         if !cancel.is_cancelled() {
@@ -279,7 +293,7 @@ pub fn run(ask: Ask, cancel: CancelToken, reply: impl FnOnce(Got) + Send + 'stat
 }
 
 /// 顺时针转 `turns` 个直角。
-fn turned(r: Rgba, turns: u8) -> Rgba {
+pub fn turned(r: Rgba, turns: u8) -> Rgba {
     let turns = turns % 4;
     if turns == 0 {
         return r;
@@ -304,7 +318,11 @@ fn turned(r: Rgba, turns: u8) -> Rgba {
     }
 }
 
-fn draw(ask: &Ask, p: Part, cancel: &CancelToken) -> Option<Rgba> {
+/// 画出来的，和它是哪一块。
+fn draw(ask: &Ask, p: Part, cancel: &CancelToken) -> Option<(Part, Rgba)> {
+    if ask.reduced {
+        return original(&*ask.session, p, cancel);
+    }
     let info = ask.session.info();
     let k = p.full.0 / f64::from(info.width);
     let part = Rect {
@@ -315,14 +333,58 @@ fn draw(ask: &Ask, p: Part, cancel: &CancelToken) -> Option<Rgba> {
     };
     if let Some(s) = &ask.sheet {
         let r = s.draw(k, part, ask.unit)?;
-        return Some(s.named(r, k, part, ask.unit));
+        return Some((p, s.named(r, k, part, ask.unit)));
     }
     let raster = ask.session.decode_zoomed(k, part, cancel)?.ok()?;
     let mut r = pixels::to_rgba(raster, Orientation::NORMAL).ok()?;
     if info.has_alpha {
         paint_back(&mut r.data);
     }
-    Some(r)
+    Some((p, r))
+}
+
+/// 图片原来的像素；显示得比原来小，就按解码器的缩小倍数解。
+fn original(s: &dyn Session, p: Part, cancel: &CancelToken) -> Option<(Part, Rgba)> {
+    let info = s.info();
+    let (w, h) = info.display_size();
+    let k = p.full.0 / f64::from(w);
+    let scale = [8, 4, 2]
+        .into_iter()
+        .find(|s| k * f64::from(*s) <= 1.001)
+        .unwrap_or(1);
+    // 这一级的一个像素，显示出来是几个。
+    let kx = p.full.0 / f64::from(w.div_ceil(scale));
+    let ky = p.full.1 / f64::from(h.div_ceil(scale));
+    let span = |a: u32, long: u32, k: f64| {
+        let from = (f64::from(a) / k).floor();
+        (
+            from as u32,
+            ((f64::from(a + long) / k).ceil() - from) as u32,
+        )
+    };
+    let ((x, w), (y, h)) = (span(p.x, p.w, kx), span(p.y, p.h, ky));
+    let (got, r) = pixels::piece(s, scale, Rect { x, y, w, h }, cancel).ok()??;
+    let side = |a: u32, long: u32, k: f64, full: f64| {
+        let from = (f64::from(a) * k).round();
+        let to = f64::from(a + long) * k;
+        // 到了头，和 `seen` 说的头是同一处，不然总差着一个像素。
+        let to = if to > full - 0.5 {
+            full.ceil()
+        } else {
+            to.round()
+        };
+        (from as u32, (to - from) as u32)
+    };
+    let (x, w) = side(got.x, got.w, kx, p.full.0);
+    let (y, h) = side(got.y, got.h, ky, p.full.1);
+    let part = Part {
+        full: p.full,
+        x,
+        y,
+        w,
+        h,
+    };
+    Some((part, pixels::within_limit(r)))
 }
 
 /// 透明的画面垫上底色（和 `app.slint` 里的一样），下面那张模糊的才不会从边缘透出来。
@@ -346,16 +408,20 @@ mod tests {
     fn asks_only_for_what_is_seen() {
         let full = (10_000.0, 5_000.0);
         let win = (1000.0, 800.0);
-        let seen = Part::seen(full, (-2000.0, -100.0), win, 0.0).unwrap();
+        let none = (0.0, 0.0);
+        let seen = Part::seen(full, (-2000.0, -100.0), win, none).unwrap();
         assert_eq!((seen.x, seen.y, seen.w, seen.h), (2000, 100, 1000, 800));
-        let drawn = Part::seen(full, (-2000.0, -100.0), win, 0.25).unwrap();
+        let drawn = Part::seen(full, (-2000.0, -100.0), win, (0.25, 0.25)).unwrap();
         assert_eq!((drawn.x, drawn.y), (1750, 0));
         assert!(drawn.covers(&seen));
-        let moved = Part::seen(full, (-2200.0, -100.0), win, 0.0).unwrap();
+        let moved = Part::seen(full, (-2200.0, -100.0), win, none).unwrap();
         assert!(drawn.covers(&moved));
-        let far = Part::seen(full, (-2600.0, -100.0), win, 0.0).unwrap();
+        let far = Part::seen(full, (-2600.0, -100.0), win, none).unwrap();
         assert!(!drawn.covers(&far));
-        assert!(Part::seen(full, (2000.0, 0.0), win, 0.25).is_none());
+        assert!(Part::seen(full, (2000.0, 0.0), win, (0.25, 0.25)).is_none());
+        // 从上往下看的，上下多画一些就好。
+        let tall = Part::seen(full, (0.0, -900.0), win, (0.0, 1.0)).unwrap();
+        assert_eq!((tall.x, tall.w, tall.y, tall.h), (0, 1000, 100, 2400));
     }
 
     /// 转过来看时，要的那一块画出来再转过去，正好是同一块。

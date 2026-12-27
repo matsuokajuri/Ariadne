@@ -275,6 +275,7 @@ impl App {
         });
         self.ui().set_show(true);
         self.view.set_fit();
+        self.start_long(true);
         if !self.full {
             self.set_full(true);
         }
@@ -362,6 +363,7 @@ impl App {
         if self.full != show.full {
             self.set_full(show.full);
         }
+        self.start_long(true);
         self.stirred();
         self.layout();
     }

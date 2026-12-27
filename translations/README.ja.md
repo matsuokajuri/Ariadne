@@ -53,7 +53,7 @@ Rust で開発された Windows 用のマルチメディア プレーヤー兼�
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="画像：夕暮れの湖、下部のフィルムストリップに同じフォルダー内の写真"></picture>
 <h3>画像</h3>
-マウス ホイールで拡大/縮小し、ドラッグで移動します。下部のフィルムストリップには、同じフォルダー内の画像が表示されます。画像の回転表示とスライドショーにも対応しています。
+マウス ホイールで拡大/縮小し、ドラッグで移動します。下部のフィルムストリップには、同じフォルダー内の画像が表示されます。画像の回転表示とスライドショーにも対応しています。縦長のスクリーンショットは先頭から表示され、ホイールで上下にスクロールできます。
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="図面：小さな家の間取り図、右側にレイヤーの一覧"></picture>
@@ -142,10 +142,11 @@ RealVideo 8–10 および HD（RMVB の多くで使用されている形式）�
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 拡大/縮小 · ウィンドウに合わせる · 実際のサイズ |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 目次とサムネイル（画像では下部のフィルムストリップ） · レイヤー、パート、視点 · ファイル情報 |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 検索 · 次の一致項目（<kbd>Shift</kbd> を同時に押すと前の一致項目） |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 選択した文字列またはセルをコピー · すべて選択 |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 選択した文字列、セル、または表示中の画像をコピー · すべて選択 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | リンクを開く前の位置に戻る |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | 現在のファイルを編集ソフトウェアで開く |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | ファイルを開く（ウィンドウへのドラッグ アンド ドロップも可能） |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | 現在のファイルの場所を開く |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | 1 つまたは複数のファイルを開く（ウィンドウへのドラッグ アンド ドロップも可能） |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | 設定 |
 
 その他のキーは、ファイル内の移動に使用します。機能はファイルの種類によって異なります。
@@ -162,6 +163,7 @@ RealVideo 8–10 および HD（RMVB の多くで使用されている形式）�
 - 動画と音楽：<kbd>M</kbd> でミュート、<kbd>[</kbd> <kbd>]</kbd> で再生の減速/加速、<kbd>V</kbd> で字幕の表示/非表示、<kbd>Z</kbd> <kbd>X</kbd> で字幕の表示タイミングの調整（早める/遅らせる）、<kbd>A</kbd> で音声トラックの切り替え、<kbd>B</kbd> で A-B リピートの始点、終点の順の設定（3 回目で解除）、<kbd>,</kbd> <kbd>.</kbd> で前/次のフレームへの移動を行います。
 - メディア キー：音楽または動画を開いている間は、Ariadne がバックグラウンドにある場合でも、キーボードの再生/一時停止、前へ、次へのメディア キーを使用できます。システムのメディア パネルとロック画面には再生中のコンテンツが表示されます。設定で無効にできます。
 - 画像：<kbd>R</kbd> で 90 度回転します。図面と地図：<kbd>M</kbd> で測定します。表と図面：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> で下部のタブを切り替えます。表：<kbd>Shift</kbd> を押しながら移動すると、選択範囲を拡張できます。
+- 縦長の画像：ホイール、<kbd>↑</kbd> <kbd>↓</kbd>、<kbd>PgUp</kbd> <kbd>PgDn</kbd> でスクロールします。<kbd>1</kbd> で幅に合わせ、<kbd>0</kbd> で画像全体を表示します。
 - 3D モデル、図面、地図では、マウス ホイールで拡大/縮小します。CT などの断層画像では、マウス ホイールまたは方向キーで 1 枚ずつ切り替えます。<kbd>Ctrl</kbd> を押しながらマウス ホイールを回すと、常に拡大/縮小になります。
 
 ## 設定

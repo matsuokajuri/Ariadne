@@ -14,6 +14,7 @@ mod faces;
 mod files;
 mod films;
 mod frame;
+mod gate;
 mod glide;
 mod gpu;
 mod input;
@@ -67,14 +68,13 @@ fn skip_second_probe() {
     unsafe { std::env::set_var("SLINT_WGPU_CPU", "1") };
 }
 
-/// 启动时要打开的文件；自动检查时写在脚本后面。
-fn first_file() -> Option<PathBuf> {
-    let mut args = std::env::args_os().skip(1).map(PathBuf::from);
-    let first = args.next()?;
-    if cfg!(feature = "script") && first.as_os_str() == "--script" {
-        return args.nth(1);
+/// 启动时要打开的文件，可能有好几个；自动检查时写在脚本后面。
+fn given() -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    if cfg!(feature = "script") && all.first().is_some_and(|a| a.as_os_str() == "--script") {
+        all.drain(..all.len().min(2));
     }
-    Some(first)
+    all
 }
 
 /// 谁都不认识的文件，看 ffmpeg 认不认识。
@@ -161,11 +161,12 @@ fn main() -> std::process::ExitCode {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let set = settings::now();
-    if set.single == 1 && first_file().is_some_and(|p| frame::hand_over(&p)) {
-        return Ok(());
-    }
     // 解码的子进程到这里就不再往下走；它出错由这边善后，不算程序出错。
     ariadne_read::host();
+    let given = given();
+    if gate::pass(&given, set.single == 1) {
+        return Ok(());
+    }
     skip_second_probe();
     crash::watch();
     specular_video::install();
@@ -177,8 +178,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     ariadne_read::set_taste(set.setting());
     use_soundfont();
     ariadne_read::review::set_markup(set.changes == 1);
-    if let Some(p) = first_file() {
-        loader::ahead(&p);
+    // 好几个的话，从名字最靠前的开始看。
+    let first = given
+        .iter()
+        .min_by(|a, b| files::natural(&files::name(a), &files::name(b)));
+    if let Some(p) = first {
+        loader::ahead(p);
     }
     // 找显卡解码器要一百毫秒，趁准备窗口时在后台做，第一个视频就不用等。
     let probe = || {
@@ -352,7 +357,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Options.on_close, |a| a.back_options());
 
     let weak = ui.as_weak();
-    frame::when_handed(move || {
+    gate::when_handed(move || {
         let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_wake());
     });
 
@@ -427,10 +432,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let file = file.ok_or(t!("--script 后面要有脚本文件"))?;
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
     }
-    if let Some(p) = first_file() {
-        app.borrow_mut().open(&p);
-    }
+    app.borrow_mut().begin(given);
     let done = ui.run();
+    gate::close();
     shine::uninstall();
     done?;
     app.borrow_mut().quit();

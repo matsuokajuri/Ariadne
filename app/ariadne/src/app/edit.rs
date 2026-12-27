@@ -255,7 +255,7 @@ impl App {
         });
     }
 
-    fn leave_full(&mut self) {
+    pub(super) fn leave_full(&mut self) {
         if self.show.is_some() {
             self.leave_show();
         }

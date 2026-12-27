@@ -53,7 +53,7 @@ Navigasi sel dan perpindahan antarlembar kerja sama seperti di Excel, sedangkan 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="Gambar: danau saat senja, dengan strip film di bawah yang menampilkan foto dalam folder yang sama"></picture>
 <h3>Gambar</h3>
-Gunakan roda mouse untuk zoom dan seret untuk menggeser. Strip film di bagian bawah menampilkan gambar dalam folder yang sama. Tampilan gambar dapat dirotasi, dan gambar dapat ditayangkan sebagai peragaan slide otomatis.
+Gunakan roda mouse untuk zoom dan seret untuk menggeser. Strip film di bagian bawah menampilkan gambar dalam folder yang sama. Tampilan gambar dapat dirotasi, dan gambar dapat ditayangkan sebagai peragaan slide otomatis. Tangkapan layar panjang ditampilkan dari atas dan digulir dengan roda mouse.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="Gambar teknik: denah rumah kecil, dengan daftar lapisan di sebelah kanan"></picture>
@@ -142,10 +142,11 @@ Jika isi file tidak dapat dibaca secara lengkap (misalnya, hanya pratinjau yang 
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · sesuaikan dengan jendela · ukuran sebenarnya |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Daftar isi dan gambar mini (untuk gambar: strip film di bagian bawah) · lapisan, bagian, dan sudut pandang · informasi file |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Cari · hasil berikutnya; tahan <kbd>Shift</kbd> untuk hasil sebelumnya |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Salin teks atau sel yang dipilih · pilih semua |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Salin teks atau sel yang dipilih, atau gambar saat ini · pilih semua |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Kembali ke posisi sebelum membuka tautan |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Buka file saat ini di program pengeditan |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Buka file; file juga dapat diseret dan dilepaskan ke jendela |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Buka lokasi file saat ini |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Buka satu atau beberapa file; file juga dapat diseret dan dilepaskan ke jendela |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Pengaturan |
 
 Tombol lainnya digunakan untuk navigasi di dalam file, dan fungsinya bergantung pada jenis file:
@@ -162,6 +163,7 @@ Tombol lainnya digunakan untuk navigasi di dalam file, dan fungsinya bergantung 
 - Video dan musik: <kbd>M</kbd> membisukan suara; <kbd>[</kbd> <kbd>]</kbd> memperlambat, mempercepat pemutaran; <kbd>V</kbd> menampilkan atau menyembunyikan subtitel; <kbd>Z</kbd> <kbd>X</kbd> menampilkan subtitel lebih awal, lebih lambat; <kbd>A</kbd> mengganti trek audio; <kbd>B</kbd> menetapkan titik awal, lalu titik akhir pengulangan A-B, dan membatalkannya pada penekanan ketiga; <kbd>,</kbd> <kbd>.</kbd> berpindah ke bingkai sebelumnya, berikutnya.
 - Tombol media: selama musik atau video dibuka, tombol media putar/jeda, sebelumnya, dan berikutnya pada keyboard tetap berfungsi meskipun Ariadne berjalan di latar belakang. Panel media sistem dan layar kunci menampilkan konten yang sedang diputar. Fitur ini dapat dinonaktifkan di pengaturan.
 - Gambar: <kbd>R</kbd> merotasi 90 derajat. Gambar teknik dan peta: <kbd>M</kbd> mengukur jarak. Tabel dan gambar teknik: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> berpindah antartab di bagian bawah. Tabel: tahan <kbd>Shift</kbd> saat berpindah untuk memperluas pilihan.
+- Gambar panjang: roda mouse, <kbd>↑</kbd> <kbd>↓</kbd>, dan <kbd>PgUp</kbd> <kbd>PgDn</kbd> untuk menggulir. <kbd>1</kbd> menyesuaikan dengan lebar, <kbd>0</kbd> menampilkan seluruh gambar.
 - Roda mouse berfungsi sebagai zoom pada model 3D, gambar teknik, dan peta; pada CT dan pemindaian tomografi lainnya, roda mouse dan tombol panah digunakan untuk berpindah irisan demi irisan. Menggulir sambil menahan <kbd>Ctrl</kbd> selalu berfungsi sebagai zoom.
 
 ## Pengaturan

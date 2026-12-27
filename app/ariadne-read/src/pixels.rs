@@ -5,7 +5,7 @@ use specular_core::{
     CancelToken, HdrEncoding, Orientation, PixelLayout, Raster, Source, YuvEncoding, YuvMatrix,
     hdr, yuv,
 };
-use specular_decode::{DecodeRequest, Session};
+use specular_decode::{DecodeRequest, Rect, Session};
 
 use crate::colour::{Float, Ink, PEAK};
 
@@ -71,6 +71,113 @@ pub fn shown(s: &dyn Session, r: Raster) -> Result<Rgba, String> {
     };
     let icc = info.icc_profile.as_ref().and_then(|p| Ink::profile(p));
     convert(r, info.orientation, icc.as_deref())
+}
+
+/// 整个画面缩小到 1/`scale`、转正以后，`want` 那一块的像素，和给出来的究竟是哪一块。
+///
+/// 特大的画面只给看得见的那一块用；解码器给的可能比要的多，也可能少一点边。
+pub fn piece(
+    s: &dyn Session,
+    scale: u32,
+    want: Rect,
+    cancel: &CancelToken,
+) -> specular_decode::Result<Option<(Rect, Rgba)>> {
+    let info = s.info();
+    let all = (info.width.div_ceil(scale), info.height.div_ceil(scale));
+    let upright = info.orientation.display_size(all.0, all.1);
+    let Some(want) = common(
+        want,
+        Rect {
+            x: 0,
+            y: 0,
+            w: upright.0,
+            h: upright.1,
+        },
+    ) else {
+        return Ok(None);
+    };
+    if !s.regions_ready() {
+        s.prepare_regions(cancel)?;
+    }
+    let raster = s.decode(
+        &DecodeRequest {
+            scale,
+            region: Some(placed(want, upright, info.orientation, false)),
+            parallel: true,
+            prepare_regions: false,
+        },
+        cancel,
+    )?;
+    let got = Rect {
+        x: raster.origin.0,
+        y: raster.origin.1,
+        w: raster.width,
+        h: raster.height,
+    };
+    let got = placed(got, all, info.orientation, true);
+    let Ok(r) = shown(s, raster) else {
+        return Ok(None);
+    };
+    Ok(common(want, got).map(|part| (part, cut(r, got, part))))
+}
+
+/// 两块重叠的地方。
+fn common(a: Rect, b: Rect) -> Option<Rect> {
+    let side = |a: u32, al: u32, b: u32, bl: u32| {
+        let (from, to) = (a.max(b), (a + al).min(b + bl));
+        (to > from).then(|| (from, to - from))
+    };
+    let (x, w) = side(a.x, a.w, b.x, b.w)?;
+    let (y, h) = side(a.y, a.h, b.y, b.h)?;
+    Some(Rect { x, y, w, h })
+}
+
+/// `r` 是整个画面的 `all` 那一块，只留下 `part`。
+fn cut(r: Rgba, all: Rect, part: Rect) -> Rgba {
+    if all == part {
+        return r;
+    }
+    let (row, from) = (r.w as usize * 4, (part.x - all.x) as usize * 4);
+    let rows = r.data.chunks_exact(row).skip((part.y - all.y) as usize);
+    let mut data = Vec::with_capacity(part.w as usize * part.h as usize * 4);
+    for line in rows.take(part.h as usize) {
+        data.extend_from_slice(&line[from..from + part.w as usize * 4]);
+    }
+    Rgba {
+        w: part.w,
+        h: part.h,
+        data,
+    }
+}
+
+/// `r` 这一块转正以后（`up`）在哪儿，或者反过来，转正以前在哪儿；`all` 是现在整个有多大。
+fn placed(r: Rect, all: (u32, u32), o: Orientation, up: bool) -> Rect {
+    let (q, flip) = o.to_rotation_flip();
+    let mirror = |r: Rect, all: (u32, u32)| Rect {
+        x: all.0 - r.x - r.w,
+        ..r
+    };
+    // 顺时针转一个直角。
+    let turn = |r: Rect, all: (u32, u32)| {
+        let to = Rect {
+            x: all.1 - r.y - r.h,
+            y: r.x,
+            w: r.h,
+            h: r.w,
+        };
+        (to, (all.1, all.0))
+    };
+    let (mut r, mut all) = (r, all);
+    if up && flip {
+        r = mirror(r, all);
+    }
+    for _ in 0..(if up { q } else { (4 - q) % 4 }) {
+        (r, all) = turn(r, all);
+    }
+    if !up && flip {
+        r = mirror(r, all);
+    }
+    r
 }
 
 /// 文件没有要换算的色彩配置。
@@ -541,6 +648,41 @@ mod tests {
         // 6：顺时针转 90 度，原来的左边到了上面；8 相反。
         assert_eq!(red_at(6), (1, 2, 0));
         assert_eq!(red_at(8), (1, 2, 1));
+    }
+
+    /// 要看得见的一块：在存着的画面里找对地方，取出来、转正以后正好是那一块。
+    #[test]
+    fn pieces_are_found_whatever_the_orientation() {
+        let whole = Rgba {
+            w: 5,
+            h: 3,
+            data: (0..15u8).flat_map(|i| [i, 0, 0, 255]).collect(),
+        };
+        let all = Rect {
+            x: 0,
+            y: 0,
+            w: 5,
+            h: 3,
+        };
+        for o in (1..=8).map(Orientation::from_exif) {
+            let up = turn(whole.clone(), o);
+            let upright = Rect {
+                x: 0,
+                y: 0,
+                w: up.w,
+                h: up.h,
+            };
+            let want = Rect {
+                x: 1,
+                y: 0,
+                w: 2,
+                h: 2,
+            };
+            let stored = placed(want, (up.w, up.h), o, false);
+            assert_eq!(placed(stored, (5, 3), o, true), want, "{o:?}");
+            let got = turn(cut(whole.clone(), all, stored), o);
+            assert_eq!(got.data, cut(up, upright, want).data, "{o:?}");
+        }
     }
 
     #[test]

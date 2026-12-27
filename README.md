@@ -53,7 +53,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/image-dark.webp"><img src=".github/assets/ariadne/image-light.webp" alt="图片：黄昏的湖泊，下方胶片条显示同一文件夹中的照片"></picture>
 <h3>图片</h3>
-使用滚轮缩放，按住鼠标拖动，底部胶片条显示同一文件夹中的图片。支持旋转显示和自动放映。
+使用滚轮缩放，按住鼠标拖动，底部胶片条显示同一文件夹中的图片。支持旋转显示和自动放映。长截图从顶部开始显示，使用滚轮上下滚动。
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/drawing-dark.webp"><img src=".github/assets/ariadne/drawing-light.webp" alt="图纸：小屋平面图，右侧为图层列表"></picture>
@@ -142,10 +142,11 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | 缩放 · 适应窗口 · 原始大小 |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 目录和缩略图（图片为底部胶片条） · 图层、声部和视角 · 文件信息 |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 查找 · 下一个匹配项，同时按住 <kbd>Shift</kbd> 为上一个 |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 复制所选文字或单元格 · 全选 |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 复制所选文字、单元格或当前图片 · 全选 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | 返回打开链接前的位置 |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | 使用编辑软件打开当前文件 |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开文件，也可将文件拖放到窗口 |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | 打开当前文件所在位置 |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | 打开一个或多个文件，也可将文件拖放到窗口 |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | 设置 |
 
 其余按键用于文件内导航，功能因文件类型而异：
@@ -162,6 +163,7 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 - 视频和音乐：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 减慢、加快播放，<kbd>V</kbd> 显示或关闭字幕，<kbd>Z</kbd> <kbd>X</kbd> 字幕提前、延后，<kbd>A</kbd> 切换音轨，<kbd>B</kbd> 依次设置 A-B 循环的起点和终点，第三次按下时取消，<kbd>,</kbd> <kbd>.</kbd> 上一帧、下一帧。
 - 媒体键：播放音乐或视频时，即使 Ariadne 位于后台，键盘上的播放/暂停、上一个和下一个媒体键同样有效；系统媒体面板和锁定屏幕上显示正在播放的内容。可在设置中关闭。
 - 图片：<kbd>R</kbd> 旋转 90 度。图纸和地图：<kbd>M</kbd> 测量。表格和图纸：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切换底部标签。表格：按住 <kbd>Shift</kbd> 移动可扩展选区。
+- 长图：滚轮、<kbd>↑</kbd> <kbd>↓</kbd> 和 <kbd>PgUp</kbd> <kbd>PgDn</kbd> 用于滚动，<kbd>1</kbd> 适合宽度，<kbd>0</kbd> 显示整张图片。
 - 三维模型、图纸和地图使用滚轮缩放；CT 等断层扫描使用滚轮和方向键逐层切换。按住 <kbd>Ctrl</kbd> 滚动始终为缩放。
 
 ## 设置

@@ -18,8 +18,17 @@ enum Step {
     Dir(Folder),
     /// 要打开的是播放列表；读不出来就是 `None`。
     List(Option<Playlist>),
-    /// 拖进来好几个：能打开的，和跳过了几个。
-    Many(Vec<PathBuf>, usize),
+    /// 一次打开好几个。
+    Many(Many),
+}
+
+struct Many {
+    /// 能打开的。
+    all: Vec<PathBuf>,
+    /// 跳过了几个。
+    skipped: usize,
+    /// 里面的几个已经打开了，这次又多了几个。
+    joined: bool,
 }
 
 /// 正在列的这一次。打开了别的就换掉，旧的结果没有人再收。
@@ -100,15 +109,19 @@ impl App {
         });
     }
 
-    /// 一次打开好几个：像播放列表那样只在它们中间换。
-    pub(super) fn open_many(&mut self, mains: Vec<PathBuf>, extras: Vec<PathBuf>) {
+    /// 一次打开好几个：像播放列表那样只在它们中间换。`joined`：里面的几个已经打开了。
+    pub(super) fn open_many(&mut self, mains: Vec<PathBuf>, extras: Vec<PathBuf>, joined: bool) {
         self.close_options();
         self.drop_extras();
         // 没有一个能打开的，说出第一个为什么不行。
         let first = mains[0].clone();
         self.look(first, false, extras, WAIT, move |say| {
             let (all, skipped) = gather(mains);
-            say(Step::Many(all, skipped));
+            say(Step::Many(Many {
+                all,
+                skipped,
+                joined,
+            }));
         });
     }
 
@@ -234,11 +247,13 @@ impl App {
                 }
             },
             Step::List(list) => self.open_list(&l.path, list),
-            Step::Many(all, _) if all.is_empty() => {
+            Step::Many(m) if m.all.is_empty() => {
                 return self.open_with(&l.path, l.extras);
             }
-            Step::Many(all, skipped) => {
-                self.open_all(all, skipped);
+            Step::Many(m) => {
+                if !self.open_all(m, l.extras.is_empty()) {
+                    return;
+                }
                 many = true;
             }
         }
@@ -248,6 +263,7 @@ impl App {
     /// 打开文件夹里的一个；`v` 是能换着看的。
     fn open_among(&mut self, v: Vec<PathBuf>, at: usize) {
         self.queue = false;
+        self.drops.began = v.get(at).cloned();
         self.files = v;
         self.tracks.clear();
         self.at = at;
@@ -265,6 +281,11 @@ impl App {
         }
         (self.files, self.at) = all.beside(&own);
         self.gone = (!all.real).then_some(own);
+        self.regrouped();
+    }
+
+    /// 正看着的没变，和它一起的变了。
+    fn regrouped(&mut self) {
         let session = self.item.as_ref().map(|i| Arc::clone(&i.session));
         if let Some(s) = session {
             self.join_series(&*s);
@@ -360,10 +381,30 @@ impl App {
         }
     }
 
-    /// 一起拖进来的好几个，跳过了 `skipped` 个打不开的。
-    fn open_all(&mut self, all: Vec<PathBuf>, skipped: usize) {
+    /// 一起打开的好几个；`bare`：没有带着字幕和歌词。返回 `false` 是没有理会。
+    fn open_all(&mut self, m: Many, bare: bool) -> bool {
+        let Many {
+            all,
+            skipped,
+            joined,
+        } = m;
         let n = all.len();
-        self.open_queue(all);
+        let own = self.path().cloned().filter(|_| joined);
+        // 前几个打开之后，用户又换了别的。
+        let moved = own.is_some() && own != self.drops.began;
+        let here = all.iter().position(|p| Some(p) == own.as_ref());
+        match here {
+            Some(at) if moved || (at == 0 && bare) => {
+                self.queue = true;
+                self.gone = None;
+                self.files = all;
+                self.tracks.clear();
+                self.at = at;
+                self.regrouped();
+            }
+            None if moved => return false,
+            _ => self.open_queue(all),
+        }
         let opened = tf!("已打开 {n} 个文件", n);
         self.toast(&match skipped {
             0 => opened,
@@ -374,11 +415,13 @@ impl App {
             }
         });
         self.hide_toast(Duration::from_secs(4));
+        true
     }
 
     /// 只在这几个文件里换，从第一个开始。
     fn open_queue(&mut self, list: Vec<PathBuf>) {
         self.queue = true;
+        self.drops.began = list.first().cloned();
         self.files = list;
         self.tracks.clear();
         self.at = 0;

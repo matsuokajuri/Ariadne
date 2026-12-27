@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "{n} not"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "Tidak semua detail gambar dapat ditampilkan saat diperbesar"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "Sebagian konten tidak dapat ditampilkan"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "Sesuaikan dengan jendela"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "Sesuaikan lebar"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "Ukuran font 100%"
 msgid "适合整页"
 msgstr "Sesuaikan halaman"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "Sesuaikan lebar"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "Gambar terlalu besar untuk disalin"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "Gambar ini tidak dapat disalin"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "Gambar disalin"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "Menyalin gambar…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "Lokasi file tidak dapat dibuka"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "File sebelumnya"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "Buka di program pengeditan"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "Buka lokasi file"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "Perbesar hingga seukuran jendela"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "Sesuaikan gambar panjang dengan lebar"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "Gambar yang jauh lebih tinggi daripada lebarnya ditampilkan dari atas dan digulir dengan roda mouse"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "Pertahankan zoom dan posisi saat beralih gambar"
 
@@ -5743,6 +5779,14 @@ msgstr "Trek berikutnya"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "Kecepatan pemutaran"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "Salin gambar saat ini"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "Salin gambar"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

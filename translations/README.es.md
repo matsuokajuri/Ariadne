@@ -53,7 +53,7 @@ El desplazamiento entre celdas y el cambio de hoja funcionan como en Excel. Los 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/image-dark.webp"><img src="../.github/assets/ariadne/en/image-light.webp" alt="Imagen: un lago al anochecer y, debajo, una tira de imágenes con las fotos de la misma carpeta"></picture>
 <h3>Imágenes</h3>
-Use la rueda del mouse para aplicar zoom y arrastre la imagen para moverla. La tira de imágenes de la parte inferior muestra las que contiene la misma carpeta. Las imágenes se pueden girar en pantalla y ver como presentación automática.
+Use la rueda del mouse para aplicar zoom y arrastre la imagen para moverla. La tira de imágenes de la parte inferior muestra las que contiene la misma carpeta. Las imágenes se pueden girar en pantalla y ver como presentación automática. Las capturas de pantalla largas empiezan por la parte superior y se desplazan con la rueda del mouse.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/drawing-dark.webp"><img src="../.github/assets/ariadne/en/drawing-light.webp" alt="Plano: planta de una casa pequeña, con la lista de capas a la derecha"></picture>
@@ -142,10 +142,11 @@ Cuando el contenido de un archivo no se ha podido leer por completo (por ejemplo
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · ajustar a la ventana · tamaño real |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Índice y miniaturas (en las imágenes, la tira de imágenes inferior) · capas, partes y vistas · información del archivo |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Buscar · coincidencia siguiente; con <kbd>Shift</kbd> presionada, la anterior |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar el texto o las celdas seleccionados · seleccionar todo |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar el texto o las celdas seleccionados, o la imagen actual · seleccionar todo |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Volver a la posición previa a la apertura de un vínculo |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Abrir el archivo actual en un editor |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir un archivo; también se pueden arrastrar archivos a la ventana |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Abrir la ubicación del archivo actual |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir uno o varios archivos; también se pueden arrastrar archivos a la ventana |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Configuración |
 
 Las demás teclas sirven para desplazarse dentro de un archivo; su función depende del tipo de archivo:
@@ -162,6 +163,7 @@ Las demás teclas sirven para desplazarse dentro de un archivo; su función depe
 - Video y música: <kbd>M</kbd> silencia el sonido, <kbd>[</kbd> <kbd>]</kbd> reducen y aumentan la velocidad de reproducción, <kbd>V</kbd> muestra u oculta los subtítulos, <kbd>Z</kbd> <kbd>X</kbd> adelantan y retrasan los subtítulos, <kbd>A</kbd> cambia la pista de audio, <kbd>B</kbd> establece primero el inicio y después el final de una repetición A-B y la cancela al presionarla por tercera vez, <kbd>,</kbd> <kbd>.</kbd> pasan al fotograma anterior y al siguiente.
 - Teclas multimedia: mientras haya música o un vídeo abierto, las teclas multimedia de reproducir/pausar, anterior y siguiente del teclado funcionan incluso con Ariadne en segundo plano. El panel multimedia del sistema y la pantalla de bloqueo muestran el contenido en reproducción. Esta función se puede desactivar en la configuración.
 - Imágenes: <kbd>R</kbd> gira 90 grados. Planos y mapas: <kbd>M</kbd> sirve para medir. Tablas y planos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> cambian entre las pestañas de la parte inferior. Tablas: mantenga presionada la tecla <kbd>Shift</kbd> mientras se desplaza para ampliar la selección.
+- Imágenes largas: la rueda del mouse, <kbd>↑</kbd> <kbd>↓</kbd> y <kbd>PgUp</kbd> <kbd>PgDn</kbd> desplazan la imagen. <kbd>1</kbd> la ajusta al ancho y <kbd>0</kbd> la muestra entera.
 - En los modelos 3D, los planos y los mapas, la rueda del mouse aplica zoom; en las TC y otros estudios por cortes, la rueda y las teclas de dirección pasan de un corte a otro. Con la tecla <kbd>Ctrl</kbd> presionada, la rueda siempre aplica zoom.
 
 ## Configuración

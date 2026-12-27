@@ -16,6 +16,7 @@ mod options;
 mod outlet;
 mod play;
 mod read;
+mod share;
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
@@ -35,6 +36,7 @@ use crate::cells::Grid;
 use crate::desk;
 use crate::files;
 use crate::films::Films;
+use crate::glide::Glide;
 use crate::gpu::{self, Gpu};
 use crate::input::{self, Act, Wheel};
 use crate::keys;
@@ -102,6 +104,8 @@ enum Reply {
     Changed(u64),
     /// 它的文件夹里多了、少了文件。
     Around(u64),
+    /// 在后台做的事做完了，或者没做成：要说的一句话。
+    Said(String),
     /// 试写画好了。
     Trial(u64, slint::SharedPixelBuffer<slint::Rgba8Pixel>),
 }
@@ -174,6 +178,11 @@ pub struct App {
 
     // --- 看图、三维、图纸、扫描 ---
     view: View,
+    /// 当长图看着：滚轮往下走，不是缩放。
+    long: bool,
+    /// 长图平顺地滚动，和上次滚动是什么时候。
+    slide: Glide,
+    slid: Instant,
     /// 转过来看：几个直角。
     turns: u8,
     /// 右边“看法”的每一行，分隔线是 `None`。
@@ -182,6 +191,8 @@ pub struct App {
     detail: Option<Part>,
     /// 正在画哪一块，编号和取消。
     asked: Option<Part>,
+    /// 上一次去取的是哪一块；取回来的还是不够，就不再取同一块。
+    tried: Option<Part>,
     sharp_seq: u64,
     sharp_cancel: CancelToken,
     /// 开关过图层，整张图还没重画。
@@ -350,10 +361,14 @@ impl App {
                 memory: Memory::load(Memory::place()),
                 saved_at: Instant::now(),
                 view: View::default(),
+                long: false,
+                slide: Glide::default(),
+                slid: Instant::now(),
                 turns: 0,
                 ways: Vec::new(),
                 detail: None,
                 asked: None,
+                tried: None,
                 sharp_seq: 0,
                 sharp_cancel: CancelToken::new(),
                 stale: false,
@@ -799,6 +814,10 @@ impl App {
                 Reply::Enrolled(bad) => self.enrolled(bad),
                 Reply::Editors(v) => self.editors_found(v),
                 Reply::Handed(name, big, r) => self.handed(&name, big, r),
+                Reply::Said(what) => {
+                    self.toast(&what);
+                    self.hide_toast(Duration::from_secs(2));
+                }
                 Reply::Changed(v) | Reply::Around(v) if v != self.visit => {}
                 Reply::Changed(_) => self.file_changed(),
                 Reply::Around(_) => self.relist(Duration::ZERO),
@@ -891,6 +910,8 @@ impl App {
         if let Some(old) = was.filter(|_| stay.is_some()) {
             l.like(old);
         }
+        self.long = false;
+        self.slide.stop();
         self.view = match was {
             Some(old) if stay.is_some() => self.view.carried(old.size, l.size),
             Some(old) if desk == Desk::Picture && settings::now().photo_keep => {
@@ -932,7 +953,7 @@ impl App {
         } else if desk::plays(desk) {
             self.open_player(stay.as_ref());
         } else {
-            self.open_picture();
+            self.open_picture(stay.is_none());
         }
         if let Some(s) = &stay {
             self.settle_in(s, table);
@@ -1017,6 +1038,7 @@ impl App {
         let rolled = match (&mut self.reader, &mut self.grid) {
             (Some(r), _) => r.glide(now),
             (_, Some(g)) => g.glide(&ui, now),
+            _ if self.long => self.slide_on(now),
             _ => false,
         };
         if rolled {
@@ -1043,9 +1065,7 @@ impl App {
         self.take_films();
         self.tick_playing();
         self.watch();
-        for p in crate::frame::handed() {
-            self.open(&p);
-        }
+        self.take_handed();
     }
 
     /// 文件所在的 U 盘拔了、网络断了：读出来的已经不是它的内容，不能接着当真的给人看。
@@ -1169,6 +1189,7 @@ impl App {
             Act::OpenDialog => self.ask_file(),
             Act::Edit => self.edit(),
             Act::Settings => self.toggle_options(),
+            Act::Reveal => self.reveal(),
             Act::Copy => self.copy(),
             Act::All => self.choose_all(),
             Act::Find => self.open_find(),
@@ -1204,6 +1225,8 @@ impl App {
             "full" => self.act(Act::Fullscreen),
             "open" => self.act(Act::OpenDialog),
             "edit" => self.act(Act::Edit),
+            "copy" => self.act(Act::Copy),
+            "reveal" => self.act(Act::Reveal),
             "show" => self.toggle_show(),
             "show-back" => self.step_show(false),
             "show-next" => self.step_show(true),
@@ -1264,6 +1287,14 @@ impl App {
         };
         // 设置里说了上下键和滚轮换图。
         let up_down = [Key::UpArrow, Key::DownArrow].map(slint::SharedString::from);
+        // 长图和文档一样从上往下看，到了头才换文件。
+        let act = act.map(|a| {
+            if self.rolls() {
+                self.along(a, text, shift)
+            } else {
+                a
+            }
+        });
         let act = match act {
             Some(a @ (Act::ZoomIn | Act::ZoomOut))
                 if self.desk() == Desk::Picture
@@ -1288,9 +1319,50 @@ impl App {
         act.is_some()
     }
 
+    /// 看着长图的时候，这个键该做什么。换过的键不在这里面。
+    fn along(&self, a: Act, text: &str, shift: bool) -> Act {
+        let is = |k: Key| slint::SharedString::from(k) == text;
+        match a {
+            Act::ZoomIn if is(Key::UpArrow) => Act::LineUp,
+            Act::ZoomOut if is(Key::DownArrow) => Act::LineDown,
+            Act::NextFile if is(Key::PageDown) => Act::ScreenDown,
+            Act::PrevFile if is(Key::PageUp) => Act::ScreenUp,
+            Act::FirstFile if is(Key::Home) => Act::Start,
+            Act::LastFile if is(Key::End) => Act::End,
+            // 会动的，空格还是停住、接着放。
+            Act::PlayPause if text == " " && self.playing.is_none() => {
+                if shift {
+                    Act::ScreenUp
+                } else {
+                    Act::ScreenDown
+                }
+            }
+            a => a,
+        }
+    }
+
+    /// 设置里说了滚轮和上下键换图：长图到了头，停一下再滚才换。
+    pub(super) fn leaves_long(&mut self, up: bool) -> bool {
+        let now = Instant::now();
+        let rested = now.duration_since(self.slid) > Duration::from_millis(300);
+        let leaves = settings::now().photo_wheel == 1 && rested && self.slid_out(up);
+        if !leaves {
+            self.slid = now;
+            self.steps = 0.0;
+        }
+        leaves
+    }
+
     pub fn wheel(&mut self, dx: f32, dy: f32, at: (f32, f32), ctrl: bool) -> bool {
         let set = settings::now();
         let w = match input::wheel(self.desk(), self.show.is_some(), ctrl) {
+            Wheel::Zoom if !ctrl && self.rolls() => {
+                if self.leaves_long(dy > 0.0) {
+                    Wheel::Step
+                } else {
+                    Wheel::Scroll
+                }
+            }
             Wheel::Zoom if !ctrl && self.desk() == Desk::Picture && set.photo_wheel == 1 => {
                 Wheel::Step
             }
@@ -1368,6 +1440,7 @@ impl App {
         }
         if right {
             if self.desk() != Desk::Empty {
+                self.ui().set_copies(self.is_photo());
                 self.ui().invoke_media_menu(x, y);
             }
             return;
@@ -1434,9 +1507,13 @@ impl App {
     }
 
     fn ask_file(&self) {
-        self.ask(
-            rfd::AsyncFileDialog::new().set_title(t!("打开文件")),
-            App::open,
+        let dialog = rfd::AsyncFileDialog::new().set_title(t!("打开文件"));
+        self.ask_with(
+            dialog,
+            |d| d.pick_files(),
+            |a, all| {
+                a.open_these(all.iter().map(|f| f.path().to_path_buf()).collect());
+            },
         );
     }
 
@@ -1457,15 +1534,25 @@ impl App {
         });
     }
 
-    fn ask(&self, mut dialog: rfd::AsyncFileDialog, then: impl Fn(&mut App, &Path) + 'static) {
+    fn ask(&self, dialog: rfd::AsyncFileDialog, then: impl Fn(&mut App, &Path) + 'static) {
+        self.ask_with(dialog, |d| d.pick_file(), move |a, f| then(a, f.path()));
+    }
+
+    /// `pick`：选一个，还是好几个。
+    fn ask_with<T, F: Future<Output = Option<T>> + 'static>(
+        &self,
+        mut dialog: rfd::AsyncFileDialog,
+        pick: impl FnOnce(rfd::AsyncFileDialog) -> F + 'static,
+        then: impl FnOnce(&mut App, T) + 'static,
+    ) {
         let me = self.me.clone();
         self.ui().window().with_winit_window(|w| {
             dialog = std::mem::take(&mut dialog).set_parent(w);
         });
         let _ = slint::spawn_local(async move {
-            let picked = dialog.pick_file().await;
+            let picked = pick(dialog).await;
             if let (Some(f), Some(a)) = (picked, me.upgrade()) {
-                then(&mut a.borrow_mut(), f.path());
+                then(&mut a.borrow_mut(), f);
             }
         });
     }

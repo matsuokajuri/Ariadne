@@ -2676,12 +2676,20 @@ msgid "{n} 个音"
 msgstr "음표 {n}개"
 
 #: ariadne/src/app/look.rs
+msgid "放大后无法显示图片的全部细节"
+msgstr "확대해도 이미지의 세부 정보를 모두 표시할 수 없습니다"
+
+#: ariadne/src/app/look.rs
 msgid "部分内容无法显示"
 msgstr "일부 내용을 표시할 수 없습니다"
 
 #: ariadne/src/app/look.rs
 msgid "适应窗口"
 msgstr "창에 맞춤"
+
+#: ariadne/src/app/look.rs
+msgid "适合宽度"
+msgstr "너비에 맞춤"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3188,9 +3196,25 @@ msgstr "글꼴 크기 100%"
 msgid "适合整页"
 msgstr "페이지에 맞춤"
 
-#: ariadne/src/app/read.rs
-msgid "适合宽度"
-msgstr "너비에 맞춤"
+#: ariadne/src/app/share.rs
+msgid "图片过大，无法复制"
+msgstr "이미지가 너무 커서 복사할 수 없습니다"
+
+#: ariadne/src/app/share.rs
+msgid "无法复制此图片"
+msgstr "이 이미지를 복사할 수 없습니다"
+
+#: ariadne/src/app/share.rs
+msgid "已复制图片"
+msgstr "이미지를 복사했습니다"
+
+#: ariadne/src/app/share.rs
+msgid "正在复制图片…"
+msgstr "이미지 복사 중…"
+
+#: ariadne/src/app/share.rs
+msgid "无法打开文件所在位置"
+msgstr "파일 위치를 열 수 없습니다"
 
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
@@ -3464,6 +3488,10 @@ msgstr "이전 파일"
 #: ariadne/src/keys.rs
 msgid "使用编辑软件打开"
 msgstr "편집 프로그램에서 열기"
+
+#: ariadne/src/keys.rs
+msgid "打开文件所在位置"
+msgstr "파일 위치 열기"
 
 #: ariadne/src/keys.rs
 msgid "全屏"
@@ -5068,6 +5096,14 @@ msgid "放大至窗口"
 msgstr "창 크기로 확대"
 
 #: ariadne/src/settings.rs
+msgid "长图适合宽度"
+msgstr "세로로 긴 이미지를 너비에 맞춤"
+
+#: ariadne/src/settings.rs
+msgid "高度远大于宽度的图片从顶部开始显示，使用滚轮上下滚动"
+msgstr "높이가 너비보다 훨씬 큰 이미지를 맨 위부터 표시하고 마우스 휠로 스크롤합니다"
+
+#: ariadne/src/settings.rs
 msgid "切换图片时保持缩放位置"
 msgstr "이미지를 전환할 때 확대/축소 및 위치 유지"
 
@@ -5743,6 +5779,14 @@ msgstr "다음 트랙"
 #: ariadne/ui/app.slint
 msgid "播放速度"
 msgstr "재생 속도"
+
+#: ariadne/ui/app.slint
+msgid "复制当前画面"
+msgstr "현재 화면 복사"
+
+#: ariadne/ui/app.slint
+msgid "复制图片"
+msgstr "이미지 복사"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

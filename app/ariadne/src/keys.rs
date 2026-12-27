@@ -221,6 +221,13 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 all,
                 &["Ctrl+E"],
             ),
+            command(
+                "k_reveal",
+                key!("打开文件所在位置"),
+                Act::Reveal,
+                all,
+                &["Ctrl+Enter"],
+            ),
             command("k_full", key!("全屏"), Act::Fullscreen, all, &["F", "F11"]),
             command("k_show", key!("放映"), Act::Show, all, &["F5"]),
             command("k_in", key!("放大"), Act::ZoomIn, all, &["+", "="]),

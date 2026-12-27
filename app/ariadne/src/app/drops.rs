@@ -1,15 +1,21 @@
-//! 拖进来的文件：一次可能有好几个，还可能带着字幕和歌词。
+//! 一次打开的好几个文件：拖进来的、在资源管理器里选中一起打开的，还可能带着字幕和歌词。
 
 use super::*;
 
-/// 系统把一起拖进来的文件一个个说，隔这么久没有下一个就是齐了。
+/// 系统把一起拖进来的文件一个个说，隔这么久没有下一个就是齐了；一起启动的程序交过来的也是。
 const GATHER: Duration = Duration::from_millis(60);
 
 #[derive(Default)]
 pub(super) struct Drops {
     /// 这一次拖进来的，还没收齐。
     fresh: Vec<PathBuf>,
+    /// 是别的程序交过来的，不是拖进来的。
+    handed: bool,
+    /// 和它们一起的，前面已经打开了。
+    before: Vec<PathBuf>,
     timer: Timer,
+    /// 打开时从哪个文件开始的；正看着的不是它，就是用户又换了别的。
+    pub(super) began: Option<PathBuf>,
     /// 一起拖进来的字幕和歌词，各配哪个视频、哪首歌；那个文件打开了才加得上。
     brought: Vec<(PathBuf, PathBuf)>,
 }
@@ -49,8 +55,39 @@ impl App {
     /// 拖进来一个文件。先记下，等这一次的都到齐。
     pub fn dropped(&mut self, path: &Path) {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        self.drops.before.clear();
+        self.drops.handed = false;
         self.drops.fresh.push(path);
         self.after(&self.drops.timer, GATHER, App::take_drops);
+    }
+
+    /// 启动时要打开的。
+    pub fn begin(&mut self, files: Vec<PathBuf>) {
+        let files = files
+            .into_iter()
+            .map(|p| std::path::absolute(&p).unwrap_or(p));
+        self.drops.fresh = files.collect();
+        self.drops.handed = true;
+        // 窗口还没画出来的时候，一起启动的多半都已经交过来了。
+        for h in crate::gate::handed() {
+            self.drops.fresh.extend(h.files);
+        }
+        if !self.drops.fresh.is_empty() {
+            self.take_drops();
+        }
+    }
+
+    /// 后启动的程序交过来的。
+    pub(super) fn take_handed(&mut self) {
+        for h in crate::gate::handed() {
+            if !h.more {
+                self.drops.fresh.clear();
+                self.drops.before.clear();
+            }
+            self.drops.handed = true;
+            self.drops.fresh.extend(h.files);
+            self.after(&self.drops.timer, GATHER, App::take_drops);
+        }
     }
 
     /// 都处理完了。
@@ -61,13 +98,44 @@ impl App {
 
     fn take_drops(&mut self) {
         let mut all = std::mem::take(&mut self.drops.fresh);
+        if !self.drops.handed {
+            if all.iter().all(|p| is_extra(p)) {
+                all.sort_by(|a, b| files::natural(&files::name(a), &files::name(b)));
+                return all.iter().for_each(|p| self.add_extra(p));
+            }
+            return self.open_these(all);
+        }
+        let mut before = std::mem::take(&mut self.drops.before);
+        let joined = !before.is_empty();
+        // 重复的不用再开一遍。
+        all.retain(|p| !before.contains(p));
+        if all.is_empty() {
+            self.drops.before = before;
+            return;
+        }
+        before.append(&mut all);
+        self.drops.before.clone_from(&before);
+        self.open_all_of(before, joined);
+    }
+
+    /// 打开这几个，字幕和歌词配给里面的视频和歌。
+    pub(super) fn open_these(&mut self, all: Vec<PathBuf>) {
+        self.open_all_of(all, false);
+    }
+
+    /// `joined`：里面的几个已经打开了，这次又多了几个。
+    fn open_all_of(&mut self, mut all: Vec<PathBuf>, joined: bool) {
         all.sort_by(|a, b| files::natural(&files::name(a), &files::name(b)));
         all.dedup();
-        let (extras, mains): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| is_extra(p));
+        let (mut extras, mut mains): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| is_extra(p));
+        // 只有字幕，就看字幕本身写了什么。
+        if mains.is_empty() {
+            mains = std::mem::take(&mut extras);
+        }
         match &mains[..] {
-            [] => extras.iter().for_each(|p| self.add_extra(p)),
+            [] => {}
             [one] => self.open_with(one, extras),
-            _ => self.open_many(mains, extras),
+            _ => self.open_many(mains, extras, joined),
         }
     }
 

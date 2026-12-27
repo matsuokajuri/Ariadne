@@ -28,8 +28,8 @@ specular-render-3d = { path = "../../crates/specular-render-3d" }
 specular-mesh = { path = "../../crates/formats/specular-mesh" }
 specular-mol = { path = "../../crates/formats/specular-mol" }
 specular-neuro = { path = "../../crates/formats/specular-neuro" }
-# 把选中的字放进剪贴板；Slint 的输入框用的也是它。
-arboard = { version = "3.7", default-features = false }
+# 把选中的字、正看着的图片放进剪贴板；Slint 的输入框用的也是它。
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 bytemuck = "1"
 cpal = "0.17.3"
 encoding_rs = "0.8"
@@ -69,6 +69,7 @@ windows = { version = "0.62", features = [
     "Win32_Security",
     # 找编辑软件、把文件交给它（src/editors.rs）。
     "Win32_System_Com",
+    # 一起打开的文件交给最先启动的那个（src/gate.rs）。
     "Win32_System_DataExchange",
     # 出错时留个记录（src/crash.rs）。
     "Win32_System_Diagnostics_Debug",
@@ -82,6 +83,8 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    # 在资源管理器里选中文件（src/frame.rs）。
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

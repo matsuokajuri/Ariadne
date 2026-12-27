@@ -27,7 +27,8 @@ const CT: [(ariadne_lang::Key, f64, f64); 5] = [
 impl App {
     // --- 刚打开 ---
 
-    pub(super) fn open_picture(&mut self) {
+    /// `fresh`：不是同一个文件重新读的，缩放照设置里说的来。
+    pub(super) fn open_picture(&mut self, fresh: bool) {
         let Some(item) = &self.item else { return };
         let ui = self.ui();
         // 会动的图片。
@@ -42,15 +43,37 @@ impl App {
         }
         self.show_windows();
         let set = settings::now();
-        if self.desk() == Desk::Picture && set.photo_fit == 1 && self.show.is_none() {
+        self.start_long(fresh);
+        if self.desk() == Desk::Picture && set.photo_fit == 1 && self.show.is_none() && fresh {
             let s = self.space();
-            if self.view.is_fit() && s.fit() < 1.0 {
-                self.view.zoom_to(1.0, (s.win.0 / 2.0, s.win.1 / 2.0), s);
+            if (self.view.is_fit() || self.view.is_wide()) && s.fit() < 1.0 {
+                let top = if s.is_long() { 0.0 } else { s.win.1 / 2.0 };
+                self.view.zoom_to(1.0, (s.win.0 / 2.0, top), s);
             }
         }
         if self.desk() == Desk::Model && set.spin && self.spinning.is_none() {
             self.toggle_spin();
         }
+    }
+
+    /// 能不能当长图看：从顶上开始，按宽度看。
+    fn can_be_long(&self) -> bool {
+        self.desk() == Desk::Picture
+            && self.show.is_none()
+            && settings::now().photo_long
+            && self.space().is_long()
+    }
+
+    /// 换了内容：是长图就从顶上开始看。`fresh`：缩放还没有定下来。
+    pub(super) fn start_long(&mut self, fresh: bool) {
+        let can = self.can_be_long();
+        if can && fresh && self.view.is_fit() {
+            self.view.set_wide(self.space());
+        } else if !can && self.view.is_wide() {
+            self.view.set_fit();
+        }
+        self.long = can && !self.view.is_fit();
+        self.slide.stop();
     }
 
     /// 同一份里换了一页（一层、一张图纸、图标的另一个尺寸）：视角、缩放、图层都留着。
@@ -71,6 +94,10 @@ impl App {
         self.plain = l.scene.is_some();
         self.ui().set_backdrop(l.alpha);
         self.item = Some(l);
+        if self.view.is_wide() {
+            self.view.set_fit();
+        }
+        self.start_long(true);
         self.show_page();
         self.show_ways();
         self.layout();
@@ -415,6 +442,7 @@ impl App {
         self.drop_detail();
         self.level = None;
         self.view.set_fit();
+        self.start_long(true);
         self.layout();
     }
 
@@ -469,6 +497,7 @@ impl App {
         ui.set_pic_w(r.w);
         ui.set_pic_h(r.h);
         ui.set_zoom(format!("{:.0}%", self.percent(s)).into());
+        self.show_slide(ui, s);
         self.watch_detail();
         self.show_ruler();
         self.show_scale();
@@ -504,6 +533,19 @@ impl App {
         }
     }
 
+    /// 长图右边的滚动条，和右键菜单里“1”那个键会做什么。
+    fn show_slide(&self, ui: &AppWindow, s: Space) {
+        ui.set_long(self.long);
+        ui.set_goes_wide(self.can_be_long() && !self.view.is_wide() && s.wide() < 1.0);
+        if self.long {
+            let (hidden, at) = self.view.rest(s);
+            let doc = ui.global::<Doc>();
+            doc.set_value(at);
+            doc.set_portion(s.win.1 / (s.win.1 + hidden));
+            doc.set_hint(slint::SharedString::default());
+        }
+    }
+
     /// 画面没转以前的宽。
     fn across(&self, w: f32, h: f32) -> f32 {
         if self.turns % 2 == 1 { h } else { w }
@@ -515,20 +557,30 @@ impl App {
         self.view.zoom(s) / if free { s.fit() } else { 1.0 } * 100.0
     }
 
-    /// 画面在窗口里的大小和位置，物理像素。
-    fn place(&self, spare: f64) -> Option<Part> {
+    /// 看得见的那一块（物理像素），左右、上下各多出窗口的几分之几。
+    fn place(&self, spare: (f64, f64)) -> Option<Part> {
         let s = self.space();
         let r = self.view.rect(s);
         let unit = f64::from(self.ui().window().scale_factor().max(0.1));
         let px = |v: f32| f64::from(v) * unit;
         // 一张贴图放得下多少就多画多少。
-        let room = f64::from(pixels::MAX_SIDE) / px(s.win.0.max(s.win.1));
+        let most = |win: f32| ((f64::from(pixels::MAX_SIDE) / px(win) - 1.0) / 2.0).max(0.0);
         Part::seen(
             (px(r.w), px(r.h)),
             (px(r.x), px(r.y)),
             (px(s.win.0), px(s.win.1)),
-            spare.min((room - 1.0) / 2.0).max(0.0),
+            (spare.0.min(most(s.win.0)), spare.1.min(most(s.win.1))),
         )
+    }
+
+    /// 显示着的是缩小过的图片，文件里的像素更多。会动的不算，一帧帧都是另外解的。
+    pub(super) fn reduced(&self) -> bool {
+        self.playing.is_none()
+            && self.item.as_ref().is_some_and(|i| {
+                let own = i.session.info().display_size().0;
+                let have = i.levels.first().map_or(own, |l| l.width());
+                matches!(i.desk, Desk::Picture | Desk::Map) && i.sheet.is_none() && have < own
+            })
     }
 
     /// 叠着的那一块跟着画面走；现有的像素不够清楚就去重画。
@@ -550,9 +602,25 @@ impl App {
         if item.sheet.is_none() && need <= f64::from(have.width()) * 1.05 {
             return self.drop_detail();
         }
-        let Some(seen) = self.place(0.0) else { return };
-        let done = |p: &Option<Part>| p.is_some_and(|p| p.covers(&seen));
-        if done(&self.detail) || done(&self.asked) {
+        let reduced = self.reduced();
+        let Some(seen) = self.place((0.0, 0.0)) else {
+            return;
+        };
+        let covers = |p: &Option<Part>, part: &Part| p.is_some_and(|p| p.covers(part));
+        // 透明的图片，下面缩小过的那张不能再透出来。
+        ui.set_detail_alone(reduced && item.alpha && covers(&self.detail, &seen));
+        if reduced {
+            // 图片的像素现成就有，一块接一块地取，滚动的时候也不停；快看到头了就去取下一块。
+            let near = if self.long { (0.0, 0.4) } else { (0.0, 0.0) };
+            let near = self.place(near).unwrap_or(seen);
+            let next = self.place(self.spare());
+            if self.asked.is_none() && !covers(&self.detail, &near) && self.tried != next {
+                self.tried = next;
+                self.sharpen();
+            }
+            return;
+        }
+        if covers(&self.detail, &seen) || covers(&self.asked, &seen) {
             return;
         }
         self.after(&self.sharp_timer, Duration::from_millis(40), App::sharpen);
@@ -563,15 +631,23 @@ impl App {
         self.sharp_cancel.cancel();
         self.sharp_timer.stop();
         self.asked = None;
+        self.tried = None;
         if self.detail.take().is_some() {
             let ui = self.ui();
             ui.set_has_detail(false);
+            ui.set_detail_alone(false);
             ui.set_detail(Image::default());
         }
     }
 
+    /// 看得见的以外多取多少：长图只上下滚，左右不用。
+    fn spare(&self) -> (f64, f64) {
+        if self.long { (0.0, 1.0) } else { (0.25, 0.25) }
+    }
+
     pub(super) fn sharpen(&mut self) {
-        let part = self.place(0.25);
+        let part = self.place(self.spare());
+        let reduced = self.reduced();
         let Some(item) = &self.item else { return };
         let ask = Ask {
             session: Arc::clone(&item.session),
@@ -580,6 +656,7 @@ impl App {
             unit: f64::from(self.ui().window().scale_factor()),
             whole: self.stale,
             turns: self.turns,
+            reduced,
         };
         self.asked = part;
         self.sharp_seq += 1;
@@ -607,7 +684,12 @@ impl App {
                 ui.set_has_detail(true);
                 self.detail = Some(part);
             }
-            None => self.plain = item.sheet.is_none(),
+            None => {
+                self.plain = item.sheet.is_none();
+                if self.reduced() {
+                    self.lack(t!("放大后无法显示图片的全部细节"));
+                }
+            }
         }
         self.layout();
     }
@@ -669,6 +751,9 @@ impl App {
             scene.zoom_by(factor, at, s.win);
         } else {
             self.view.zoom_by(factor, at, s);
+            // 缩小到看得到全部，就和别的图片一样了。
+            self.slide.stop();
+            self.long &= self.view.rest(s).0 > 0.0;
         }
         self.zoomed(s);
     }
@@ -688,11 +773,23 @@ impl App {
             self.zoomed(s);
             return self.show_ways();
         }
+        self.slide.stop();
         // 地图和芯片也没有原始大小。
         if all || self.item.as_ref().is_some_and(|i| i.free) {
             self.view.set_fit();
+            self.long = false;
+        } else if self.can_be_long() {
+            // 长图先适合宽度，再按才是原始大小。
+            self.long = true;
+            if self.view.is_wide() {
+                self.view.zoom_to(1.0, (s.win.0 / 2.0, 0.0), s);
+            } else {
+                self.view.set_wide(s);
+            }
         } else {
-            self.view.zoom_to(1.0, (s.win.0 / 2.0, s.win.1 / 2.0), s);
+            let top = self.view.is_fit() && s.is_long();
+            let y = if top { 0.0 } else { s.win.1 / 2.0 };
+            self.view.zoom_to(1.0, (s.win.0 / 2.0, y), s);
         }
         self.zoomed(s);
     }
@@ -703,12 +800,70 @@ impl App {
         let (fit, zoom) = self.scene().map_or(fit, |c| (c.is_fit(), c.zoom() * 100.0));
         self.toast(&if fit {
             t!("适应窗口").to_owned()
+        } else if self.view.is_wide() && s.wide() < 1.0 {
+            t!("适合宽度").to_owned()
         } else {
             format!("{zoom:.0}%")
         });
     }
 
+    // --- 长图 ---
+
+    /// 正当长图看着，而且上下还有看不到的。
+    pub(super) fn rolls(&self) -> bool {
+        self.long && self.view.rest(self.space()).0 > 0.0
+    }
+
+    /// 滚轮、上下键：平顺地走。
+    pub(super) fn slide_by(&mut self, dx: f32, dy: f32) {
+        if self.slide.push(dy, NOTCH) {
+            self.ui().window().request_redraw();
+            if dx == 0.0 {
+                return;
+            }
+        } else {
+            self.slide.stop();
+        }
+        let dy = if self.slide.moving() { 0.0 } else { dy };
+        self.slide_to(|v, s| v.pan(dx, dy, s));
+    }
+
+    /// 直接到那儿；返回是否真的动了。
+    pub(super) fn slide_to(&mut self, go: impl FnOnce(&mut View, Space) -> bool) -> bool {
+        let s = self.space();
+        let moved = go(&mut self.view, s);
+        self.layout();
+        moved
+    }
+
+    /// 往下（往上）看一屏；到头了就换下一个（上一个）文件。
+    pub(super) fn slide_screen(&mut self, down: bool) {
+        self.slide.stop();
+        let step = self.space().win.1 * if down { -0.9 } else { 0.9 };
+        if !self.slide_to(|v, s| v.pan(0.0, step, s)) {
+            self.step_file(down);
+        }
+    }
+
+    /// 平顺地走着的，走一小步；返回是否还在动。
+    pub(super) fn slide_on(&mut self, now: Instant) -> bool {
+        if !self.slide.moving() {
+            return false;
+        }
+        let d = self.slide.step(now);
+        self.slide_to(|v, s| v.pan(0.0, d, s));
+        true
+    }
+
+    /// 再往这边滚已经走不动了。
+    pub(super) fn slid_out(&self, up: bool) -> bool {
+        let (hidden, at) = self.view.rest(self.space());
+        let left = if up { at } else { 1.0 - at };
+        !self.slide.moving() && left * hidden < 0.5
+    }
+
     pub(super) fn drag_picture(&mut self, dx: f32, dy: f32, slide: bool) {
+        self.slide.stop();
         let s = self.space();
         if self.ui().global::<Side>().get_ruler() && !slide {
             let (from, gone) = self.ruling.unwrap_or((self.pressed, (0.0, 0.0)));

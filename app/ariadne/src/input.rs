@@ -71,8 +71,11 @@ pub enum Act {
     Edit,
     /// 设置页：打开、关上。
     Settings,
-    /// 正文和表格里：复制选中的、全选、查找、下一处（`true`）和上一处。
+    /// 打开它所在的文件夹，选中它。
+    Reveal,
+    /// 复制选中的文字、单元格，或者正看着的图片。
     Copy,
+    /// 正文和表格里：全选、查找、下一处（`true`）和上一处。
     All,
     Find,
     FindNext(bool),
@@ -95,6 +98,7 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
         return match low {
             'o' => Some(Act::OpenDialog),
             'e' => Some(Act::Edit),
+            _ if is(K::Return) => Some(Act::Reveal),
             ',' => Some(Act::Settings),
             'c' => Some(Act::Copy),
             'a' => Some(Act::All),

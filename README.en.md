@@ -53,7 +53,7 @@ Cells and worksheets are navigated as in Excel, and row numbers, column letters 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/en/image-dark.webp"><img src=".github/assets/ariadne/en/image-light.webp" alt="Picture: a lake at dusk, with a filmstrip below showing the photos in the same folder"></picture>
 <h3>Pictures</h3>
-Zoom with the mouse wheel and drag to move. The filmstrip at the bottom shows the pictures in the same folder. Pictures can be rotated on screen and shown as a slide show.
+Zoom with the mouse wheel and drag to move. The filmstrip at the bottom shows the pictures in the same folder. Pictures can be rotated on screen and shown as a slide show. Tall screenshots start at the top and scroll with the mouse wheel.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/en/drawing-dark.webp"><img src=".github/assets/ariadne/en/drawing-light.webp" alt="Drawing: the floor plan of a small house, with the list of layers on the right"></picture>
@@ -142,10 +142,11 @@ When the contents of a file could not be read completely (for example, only a pr
 | <kbd>+</kbd> <kbd>-</kbd> · <kbd>0</kbd> · <kbd>1</kbd> | Zoom · fit to window · actual size |
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Contents and thumbnails (filmstrip at the bottom for pictures) · layers, parts and views · file information |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Find · next match; hold <kbd>Shift</kbd> for the previous one |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells · select all |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells, or the current picture · select all |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Return to the position before opening a link |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Open the current file in an editor |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a file; files can also be dropped onto the window |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Open the location of the current file |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open one or more files; files can also be dropped onto the window |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
 
 The remaining keys are used to navigate within a file, and their function depends on its type:
@@ -162,6 +163,7 @@ The remaining keys are used to navigate within a file, and their function depend
 - Video and music: <kbd>M</kbd> mutes, <kbd>[</kbd> <kbd>]</kbd> slow down and speed up playback, <kbd>V</kbd> shows or hides subtitles, <kbd>Z</kbd> <kbd>X</kbd> show subtitles earlier or later, <kbd>A</kbd> switches the audio track, <kbd>B</kbd> sets the start and then the end of an A-B loop and cancels it on the third press, <kbd>,</kbd> <kbd>.</kbd> go to the previous or next frame.
 - Media keys: while music or a video is open, the play/pause, previous and next media keys on the keyboard work even when Ariadne is in the background. The system media panel and the lock screen show what is playing. This can be turned off in the settings.
 - Pictures: <kbd>R</kbd> rotates by 90 degrees. Drawings and maps: <kbd>M</kbd> measures. Tables and drawings: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switch between the tabs at the bottom. Tables: hold <kbd>Shift</kbd> while moving to extend the selection.
+- Tall pictures: the mouse wheel, <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>PgUp</kbd> <kbd>PgDn</kbd> scroll. <kbd>1</kbd> fits the width, and <kbd>0</kbd> shows the whole picture.
 - The mouse wheel zooms 3D models, drawings and maps, and moves through CT and other tomographic scans slice by slice, as do the arrow keys. Scrolling with <kbd>Ctrl</kbd> held always zooms.
 
 ## Settings
