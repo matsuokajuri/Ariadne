@@ -46,6 +46,11 @@ const KEPT: &[(&str, &[&str])] = &[
     ("ariadne-read/src/fonts.rs", &["永", "天地玄黄", "Ag 永"]),
     // 在网页里执行的代码。
     ("ariadne-read/src/web.rs", &["(() =>"]),
+    // 内置标题样式的各种名字，和双行合一外面的括号。
+    (
+        "ariadne-read/src/office/docx.rs",
+        &["标题", "標題", "見出し", "（", "）"],
+    ),
     // 存下来的按键名，显示时才翻译。
     ("ariadne/src/keys.rs", &["空格", "Shift+空格"]),
     // 要比对的文件夹名和文件名。

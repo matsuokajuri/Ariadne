@@ -109,6 +109,9 @@ export struct Head {
     size: length,
     text: string,
     on: bool,
+    // 前面紧挨着藏起来的几行（列）；筛选留下的行
+    gap: bool,
+    sifted: bool,
 }
 
 // 多页的内容：幻灯片、文档、书、代码、字体样张
@@ -312,6 +315,8 @@ export global Cells {
     in property <Leaf> note-by;
     // 整张就是一幅图表，没有格子
     in property <bool> chart;
+    // 从右往左的表：行号在右边。下面的位置都从第一列那一边量
+    in property <bool> turned;
     in property <string> spot;
     in property <string> content;
     in property <string> formula;
@@ -328,6 +333,17 @@ export global Cells {
     callback release(length, length);
     callback hover(length, length);
     callback menu(length, length);
+    // 列标上：指着两列的分界没有；按住分界拖，松手后改列宽；双击放得下字；按列标、行号选中整列、整行
+    in property <bool> edge;
+    in property <bool> guiding;
+    in property <length> guide;
+    callback edge-hover(length);
+    callback edge-press(length, bool);
+    callback edge-drag(length);
+    callback edge-drop();
+    callback edge-fit(length);
+    callback row-press(length, bool);
+    callback row-drag(length);
     callback scroll-x(float);
     callback scroll-y(float);
 }
@@ -350,6 +366,8 @@ export global Side {
     in property <[Fact]> facts;
     // 底下的标签：工作表、图纸
     in property <[string]> tabs;
+    // 工作表标签的颜色，没有的是透明
+    in property <[color]> tab-inks;
     in property <int> tab-at;
     // 右下角的一行小字：坐标
     in property <string> readout;

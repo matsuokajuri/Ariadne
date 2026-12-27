@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Document incorporé, pas encore pris en charge"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Sous-document, affichage pas encore pris en charge"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Mise en forme modifiée"
 
@@ -1860,6 +1864,10 @@ msgstr "Image GIF"
 msgid "二进制数据"
 msgstr "Données binaires"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "La base de données est peut-être chiffrée, ou n’est pas une base SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Impossible de démarrer le processus de lecture des bases de données ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n|# vue|# vues}"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n|# table virtuelle illisible|# tables virtuelles illisibles}"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Tables virtuelles illisibles : {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Vues illisibles : {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "Graphique SmartArt (données manquantes)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|# ligne|# lignes} × {columns|# colonne|# colonnes}"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} lignes masquées"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} colonnes masquées"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Certains objets incorporés ne sont pas affichés"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Impossible de lire cette feuille"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Feuilles masquées : {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Les données textuelles sont endommagées. Certaines cellules ne peuvent pas être affichées"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Les informations de mise en forme sont absentes ou endommagées ; les nombres, les couleurs et les bordures peuvent être mal affichés"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

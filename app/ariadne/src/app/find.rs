@@ -269,7 +269,9 @@ impl App {
         let f = ui.global::<Find>();
         f.set_menu_link(web.into());
         f.set_menu_chosen(!c.get_chart());
-        ui.invoke_page_menu(at.0 + c.get_gutter(), at.1 + c.get_strip());
+        // 从右往左的表，行号在右边。
+        let left = if c.get_turned() { 0.0 } else { c.get_gutter() };
+        ui.invoke_page_menu(at.0 + left, at.1 + c.get_strip());
     }
 
     // --- 右键菜单 ---

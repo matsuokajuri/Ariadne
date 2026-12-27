@@ -316,15 +316,21 @@ fn color(name: &str) -> Option<[u8; 3]> {
     Some(match name.to_lowercase().as_str() {
         "red" | "红色" | "赤" => [255, 0, 0],
         "blue" | "蓝色" | "青" => [0, 0, 255],
-        "green" | "绿色" | "緑" => [0, 128, 0],
+        "green" | "绿色" | "緑" => [0, 255, 0],
         "yellow" | "黄色" | "黄" => [255, 255, 0],
         "magenta" | "洋红色" | "紫" => [255, 0, 255],
         "cyan" | "蓝绿色" | "水" => [0, 255, 255],
         "white" | "白色" | "白" => [255, 255, 255],
         "black" | "黑色" | "黒" => [0, 0, 0],
-        "color3" => [255, 0, 0],
-        "color10" => [0, 128, 0],
-        _ => return None,
+        // `[Color 5]`：老式调色板里的第几种。
+        n => {
+            let n = ["color", "颜色", "色"]
+                .iter()
+                .find_map(|p| n.strip_prefix(p))?;
+            let i = n.trim().parse::<usize>().ok()?.checked_sub(1)?;
+            let [_, r, g, b] = super::xlsx::PALETTE.get(i)?.to_be_bytes();
+            [r, g, b]
+        }
     })
 }
 
@@ -608,10 +614,12 @@ fn date(v: f64, s: &Section, old_mac: bool) -> Option<String> {
                     },
                     b'a' => {
                         let names = places::names(asian);
+                        // 简体中文的 `aaa` 只有“二”，`aaaa` 才是“星期二”。
+                        let short = &names.short_days[week];
                         out.push_str(if n >= 4 {
                             &names.days[week]
                         } else {
-                            &names.short_days[week]
+                            short.strip_prefix('周').unwrap_or(short)
                         });
                     }
                     b'h' => {
@@ -653,7 +661,15 @@ pub fn general(v: f64) -> String {
         return "0".into();
     }
     let a = v.abs();
-    if !(1e-9..1e11).contains(&a) {
+    // 很小的数，写得下的才照小数写：0.00001，1.23457E-05。
+    if (1e-9..1e-4).contains(&a) {
+        let s = format!("{a:.12}");
+        let s = s.trim_end_matches('0');
+        if s.len() <= 11 {
+            return format!("{}{s}", if v < 0.0 { "-" } else { "" });
+        }
+    }
+    if !(1e-4..1e11).contains(&a) {
         let s = format!("{v:.5E}");
         let (m, e) = s.split_once('E').unwrap_or((&s, "0"));
         let m = if m.contains('.') {
@@ -670,6 +686,36 @@ pub fn general(v: f64) -> String {
         s.trim_end_matches('0').trim_end_matches('.').to_owned()
     } else {
         s
+    }
+}
+
+/// 去掉第 15 位有效数字后面的零头。
+fn fifteen(v: f64) -> f64 {
+    format!("{v:.14E}").parse().unwrap_or(v)
+}
+
+/// “常规”格式的数完整写出来：内容栏里、复制出去的。
+pub fn full(v: f64) -> String {
+    let v = fifteen(v);
+    let a = v.abs();
+    if v == 0.0 || !a.is_finite() {
+        return general(v);
+    }
+    let s = if (1e-9..1e21).contains(&a) {
+        let places = (14.0 - a.log10().floor()).clamp(0.0, 30.0) as usize;
+        format!("{v:.places$}")
+    } else {
+        format!("{v:.14E}")
+    };
+    let (m, e) = s.split_once('E').unwrap_or((&s, ""));
+    let m = if m.contains('.') {
+        m.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        m
+    };
+    match e.parse::<i32>() {
+        Ok(e) => format!("{m}E{}{:02}", if e < 0 { '-' } else { '+' }, e.abs()),
+        Err(_) => m.to_owned(),
     }
 }
 
@@ -828,6 +874,18 @@ fn number(v: f64, s: &Section) -> String {
 /// 四舍五入到几位小数。标准库逢 0.5 取偶数，而且 1.005 存下来比 1.005 小一点点；
 /// 按写出来的数进位。
 fn rounded(a: f64, places: usize) -> String {
+    // 最多十五位有效数字，再往后都写零。
+    let keep = if a > 0.0 {
+        14 - a.log10().floor() as i64
+    } else {
+        15
+    };
+    if (places as i64) > keep || keep < 0 {
+        let n = keep.max(0) as usize;
+        let s = format!("{:.n$}", fifteen(a));
+        let point = if n == 0 && places > 0 { "." } else { "" };
+        return format!("{s}{point}{}", "0".repeat(places.saturating_sub(n)));
+    }
     let k = 10f64.powi(places.min(15) as i32);
     let x = a * k;
     if x < 1e14 && (x.fract() - 0.5).abs() < x.max(1.0) * 1e-14 {
@@ -836,22 +894,41 @@ fn rounded(a: f64, places: usize) -> String {
     format!("{a:.places$}")
 }
 
-/// 分数：`# ?/?`。
+/// 分数：`# ?/?`。前后、中间夹着的文字照写。
 fn fraction(v: f64, b: &[Bit], slash: usize) -> String {
-    let den: String = b[slash + 1..]
-        .iter()
-        .take_while(|x| matches!(x, Bit::Digit(_) | Bit::Text(_)))
-        .map(|x| match x {
-            Bit::Text(t) => t.trim().to_owned(),
-            Bit::Digit(c) => c.to_string(),
-            _ => String::new(),
-        })
-        .collect();
+    let (mut den, mut tail) = (String::new(), String::new());
+    for x in &b[slash + 1..] {
+        match x {
+            Bit::Digit(c) if tail.is_empty() => den.push(*c),
+            Bit::Text(t) if tail.is_empty() => {
+                let t = if den.is_empty() { t.trim_start() } else { t };
+                let n = t.bytes().take_while(u8::is_ascii_digit).count();
+                den.push_str(&t[..n]);
+                tail.push_str(&t[n..]);
+            }
+            Bit::Text(t) => tail.push_str(t),
+            _ => {}
+        }
+    }
     let fixed: Option<f64> = den.parse().ok().filter(|d| *d > 0.0);
     let most = 10f64.powi(den.chars().count().clamp(1, 4) as i32) - 1.0;
-    let has_whole = b[..slash]
+    // 紧挨着斜线的占位是分子，再前面的是整数。
+    let digit = |x: &Bit| matches!(x, Bit::Digit(_));
+    let over = b[..slash]
         .iter()
-        .any(|x| matches!(x, Bit::Text(t) if t.contains(' ')));
+        .rposition(|x| !digit(x))
+        .map_or(0, |i| i + 1);
+    let has_whole = b[..over].iter().any(digit);
+    let words = |b: &[Bit]| -> String {
+        let text = |x: &Bit| match x {
+            Bit::Text(t) => t.clone(),
+            _ => String::new(),
+        };
+        b.iter().map(text).collect()
+    };
+    let from = b.iter().position(digit).unwrap_or(0).min(over);
+    let last = b[..over].iter().rposition(digit).map_or(over, |i| i + 1);
+    let (head, mid) = (words(&b[..from]), words(&b[last..over]));
     let a = v.abs();
     let (whole, rest) = if has_whole {
         (a.floor(), a.fract())
@@ -890,12 +967,12 @@ fn fraction(v: f64, b: &[Bit], slash: usize) -> String {
         (n, d)
     };
     if n == 0.0 && !must {
-        return format!("{whole}");
+        return format!("{head}{whole}{tail}");
     }
     if whole > 0.0 || (has_whole && zero) {
-        format!("{whole} {n}/{d}")
+        format!("{head}{whole}{mid}{n}/{d}{tail}")
     } else {
-        format!("{n}/{d}")
+        format!("{head}{n}/{d}{tail}")
     }
 }
 
@@ -975,7 +1052,13 @@ pub fn show(v: f64, code: &str, old_mac: bool) -> Shown {
         return Shown::new(text, color);
     }
     if s.dated() {
-        let text = date(v, s, old_mac).unwrap_or_else(|| "########".into());
+        // 从 1904 年数起的，负的时间也写得出来。
+        let text = if old_mac && v < 0.0 {
+            date(-v, s, old_mac).map(|t| format!("-{t}"))
+        } else {
+            date(v, s, old_mac)
+        };
+        let text = text.unwrap_or_else(|| "########".into());
         return Shown::new(text, s.color);
     }
     let mut text = if s.bits.contains(&Bit::At) {
@@ -1015,18 +1098,17 @@ pub fn show(v: f64, code: &str, old_mac: bool) -> Shown {
 /// 文字按格式的第四段显示（多半是原样）。
 pub fn show_text(t: &str, code: &str) -> Shown {
     let all = sections(code);
+    let one = |b: &Bit| match b {
+        Bit::At | Bit::General => t.to_owned(),
+        Bit::Text(x) => x.clone(),
+        _ => String::new(),
+    };
+    // 第四段管文字；它是空的（`;;;`）就什么也不显示。
     let s = all
         .get(3)
         .or_else(|| all.iter().find(|s| s.bits.contains(&Bit::At)));
-    match s.filter(|s| s.bits.contains(&Bit::At)) {
-        Some(s) => {
-            let one = |b: &Bit| match b {
-                Bit::At => t.to_owned(),
-                Bit::Text(x) => x.clone(),
-                _ => String::new(),
-            };
-            Shown::new(s.bits.iter().map(one).collect(), s.color)
-        }
+    match s {
+        Some(s) => Shown::new(s.bits.iter().map(one).collect(), s.color),
         None => Shown::new(t.to_owned(), None),
     }
 }
@@ -1104,16 +1186,42 @@ mod tests {
     }
 
     #[test]
+    fn units_weekdays_and_colours() {
+        let f = |v, c| show(v, c, false).text;
+        assert_eq!(f(0.75, "# ?/?\\\""), "3/4\"");
+        assert_eq!(f(1.5, "\"约 \"# ?/?\" 杯\""), "约 1 1/2 杯");
+        // 2025 年 1 月 21 日是星期二。
+        assert_eq!(f(45678.0, "\"周\"[$-804]aaa"), "周二");
+        assert_eq!(f(45678.0, "[$-804]aaaa"), "星期二");
+        let ink = |c: &str| show(1.0, c, false).color;
+        assert_eq!(ink("[Color 5]0"), Some([0, 0, 255]));
+        assert_eq!(ink("[Color3]0"), Some([255, 0, 0]));
+        assert_eq!(ink("[Green]0"), Some([0, 255, 0]));
+        // 从 1904 年数起的，负的时间也有。
+        assert_eq!(show(-0.25, "h:mm", true).text, "-6:00");
+        assert_eq!(show(-0.25, "h:mm", false).text, "########");
+        assert_eq!(f(0.1, "0.00000000000000000000"), "0.10000000000000000000");
+        assert_eq!(f(1.0, ";;;"), "");
+    }
+
+    #[test]
     fn plain_numbers() {
         assert_eq!(general(0.1 + 0.2), "0.3");
         assert_eq!(general(1e15), "1E+15");
         assert_eq!(general(123_456_789.0), "123456789");
         assert_eq!(general(-2.5), "-2.5");
+        assert_eq!(general(0.00001), "0.00001");
+        assert_eq!(general(1.234_567_8E-05), "1.23457E-05");
+        assert_eq!(general(3.456E-08), "3.456E-08");
+        assert_eq!(full(0.1 + 0.2), "0.3");
+        assert_eq!(full(1.234_567_89E-05), "0.0000123456789");
+        assert_eq!(full(1e21), "1E+21");
     }
 
     #[test]
     fn text_in_formats() {
         assert_eq!(show_text("甲", "0;0;0;@\"先生\"").text, "甲先生");
         assert_eq!(show_text("甲", "0.00").text, "甲");
+        assert_eq!(show_text("甲", ";;;").text, "");
     }
 }

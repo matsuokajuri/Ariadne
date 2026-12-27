@@ -15,8 +15,8 @@ use super::draw::{Color, ColorMap, EMU, Kit, Look, Theme};
 use super::format;
 use super::formula::Formula;
 use super::grid::{
-    Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Face, Fill, Note,
-    Phrase, Picture, Row, Spark, Style, Tab, Table, Thing, Value, Written,
+    Across, Anchor, Area, Book, Cell, Column, Dash, Diff, Down, Drawn, Edge, Empty, Face, Fill,
+    Note, Phrase, Picture, Row, Spark, Style, Tab, Table, Thing, Value, Written,
 };
 use super::incell::{self, Extra, Shelf};
 use super::looks::{self, Pivot};
@@ -102,7 +102,15 @@ fn face_part(f: &mut Face, name: &str, at: &dyn Fn(&str) -> Option<String>, colo
         "b" => f.bold = on(),
         "i" => f.italic = on(),
         "strike" => f.strike = on(),
-        "u" => f.underline = val.as_deref() != Some("none"),
+        "u" => {
+            f.underline = val.as_deref() != Some("none");
+            f.rule = match val.as_deref() {
+                Some("double") => 1,
+                Some("singleAccounting") => 2,
+                Some("doubleAccounting") => 3,
+                _ => 0,
+            };
+        }
         "color" => {
             if let Some(c) = colors.get(at) {
                 f.color = c;
@@ -282,6 +290,10 @@ fn styles(root: &El, colors: &Colors<'_>) -> Sheets {
                 code: code(at("numFmtId") as u32),
                 across: across(get("horizontal").unwrap_or("")),
                 down: down(get("vertical").unwrap_or("")),
+                spread: matches!(get("vertical"), Some("justify" | "distributed")),
+                check: x
+                    .kid("extLst")
+                    .is_some_and(|e| e.find("xfComplement").is_some()),
                 wrap: get("wrapText").is_some_and(truth),
                 shrink: get("shrinkToFit").is_some_and(truth),
                 turn: get("textRotation").and_then(number).unwrap_or(0.0) as i16,
@@ -343,7 +355,8 @@ pub fn across(s: &str) -> Across {
         "center" => Across::Center,
         "right" => Across::Right,
         "fill" => Across::Fill,
-        "justify" | "distributed" => Across::Justify,
+        "justify" => Across::Justify,
+        "distributed" => Across::Spread,
         "centerContinuous" => Across::Span,
         _ => Across::General,
     }
@@ -671,7 +684,7 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
         value.clear();
         formula.clear();
         row.cells.push(Cell {
-            col: col as u16,
+            col,
             style,
             value: made,
         });
@@ -735,7 +748,7 @@ fn rows(text: &str, strings: &[Arc<Phrase>], colors: &Colors<'_>, normal: &Face)
                         rich.extend(meta.map(|m| ((home.0, col), m)));
                         if empty && let Some(row) = out.last_mut() {
                             row.cells.push(Cell {
-                                col: col as u16,
+                                col,
                                 style,
                                 value: Value::Blank,
                             });
@@ -995,6 +1008,16 @@ impl Desk<'_> {
         if let Some(v) = x.down("sheetViews/sheetView") {
             t.lines = v.flag("showGridLines").unwrap_or(true);
             t.zeros = v.flag("showZeros").unwrap_or(true);
+            t.rtl = v.flag("rightToLeft").unwrap_or(false);
+            t.breaks = v.flag("breaks").unwrap_or(false);
+            t.source = v.flag("showFormulas").unwrap_or(false);
+            if t.source {
+                // 显示公式的时候，每列都宽一倍。
+                t.default_width *= 2.0;
+                for c in &mut t.columns {
+                    c.width = c.width.map(|w| w * 2.0);
+                }
+            }
             if let Some(p) = v
                 .kid("pane")
                 .filter(|p| p.at("state").is_some_and(|s| s.starts_with("frozen")))
@@ -1009,10 +1032,44 @@ impl Desk<'_> {
                     .map_or((0, 0), |a| (a.r0, a.c0));
             }
         }
+        t.tint = x
+            .kid("sheetPr")
+            .and_then(|p| p.kid("tabColor"))
+            .and_then(|c| self.colors.of(c));
+        if let Some(f) = x
+            .kid("autoFilter")
+            .filter(|f| f.kid("filterColumn").is_some())
+        {
+            t.sieves
+                .extend(f.at("ref").and_then(Area::parse).map(|a| (a.r0, a.r1)));
+        }
+        for v in x
+            .all("dataValidations")
+            .flat_map(|v| v.all("dataValidation"))
+            .filter(|v| v.flag("showInputMessage") == Some(true))
+        {
+            let said: Vec<&str> = [v.at("promptTitle"), v.at("prompt")]
+                .into_iter()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+                .collect();
+            if !said.is_empty() {
+                let said = unescaped(said.join("\n"));
+                let at = areas(v.at("sqref").unwrap_or(""));
+                t.hints.extend(at.into_iter().map(|a| (a, said.clone())));
+            }
+        }
         let mut talk = Vec::new();
         for (path, kind) in rels.list() {
             match kind {
-                "table" => t.tables.extend(self.table(path)),
+                "table" => {
+                    let x = self.pkg.xml(path);
+                    let f = x.as_ref().and_then(|x| x.kid("autoFilter"));
+                    let f = f.filter(|f| f.kid("filterColumn").is_some());
+                    let at = f.and_then(|f| f.at("ref")).and_then(Area::parse);
+                    t.sieves.extend(at.map(|a| (a.r0, a.r1)));
+                    t.tables.extend(self.table(path));
+                }
                 "pivotTable" => t.tables.extend(self.pivot(path).into_iter().flatten()),
                 "comments" => {
                     let c = self.pkg.xml(path);
@@ -1165,8 +1222,27 @@ impl Desk<'_> {
         for ext in x.all("extLst").flat_map(|e| &e.kids) {
             ext.find_all("sparklineGroup", &mut groups);
         }
-        for g in groups {
+        for (n, g) in groups.into_iter().enumerate() {
             let color = |k: &str| g.kid(k).and_then(|c| self.colors.of(c));
+            // 勾了才标出来；没写颜色的，用线的颜色。
+            let mark = |on: &str, ink: &str| {
+                (g.flag(on) == Some(true)).then(|| {
+                    color(ink)
+                        .or_else(|| color("colorSeries"))
+                        .unwrap_or([208, 0, 0, 255])
+                })
+            };
+            let ends = |k: &str, own: &str| {
+                let kind = g.at(k).unwrap_or("individual");
+                let own = g
+                    .num(own)
+                    .filter(|_| matches!(kind, "custom" | "individual"));
+                (own, kind == "group")
+            };
+            let (low, high) = (
+                ends("minAxisType", "manualMin"),
+                ends("maxAxisType", "manualMax"),
+            );
             let kind = match g.at("type") {
                 Some("column") => 1,
                 Some("stacked") => 2,
@@ -1185,9 +1261,25 @@ impl Desk<'_> {
                     values: Vec::new(),
                     from: f.words(),
                     color: color("colorSeries").unwrap_or([55, 96, 146, 255]),
-                    low: color("colorNegative")
-                        .filter(|_| g.flag("negative") == Some(true) || kind == 2),
-                    range: g.num("manualMin").zip(g.num("manualMax")),
+                    weight: g.num("lineWeight").unwrap_or(0.75).clamp(0.25, 6.0),
+                    marks: [
+                        mark("high", "colorHigh"),
+                        mark("low", "colorLow"),
+                        mark("first", "colorFirst"),
+                        mark("last", "colorLast"),
+                        mark("negative", "colorNegative"),
+                        mark("markers", "colorMarkers").filter(|_| kind == 0),
+                    ],
+                    axis: (g.flag("displayXAxis") == Some(true))
+                        .then(|| color("colorAxis").unwrap_or([0, 0, 0, 255])),
+                    empty: match g.at("displayEmptyCellsAs") {
+                        Some("gap") => Empty::Gap,
+                        Some("span") => Empty::Span,
+                        _ => Empty::Zero,
+                    },
+                    turned: g.flag("rightToLeft") == Some(true),
+                    range: (low.0, high.0),
+                    group: (n as u32, low.1, high.1),
                 });
             }
         }
@@ -1432,6 +1524,9 @@ fn floating(x: &El, rels: &Rc<Rels>) -> Vec<Floating> {
                 Anchor::Part(part(a.kid("from")), part(a.kid("to")))
             }
             "twoCellAnchor" => Anchor::Two(corner(a.kid("from")), corner(a.kid("to"))),
+            "oneCellAnchor" if a.at("loose").is_some() => {
+                Anchor::Loose(corner(a.kid("from")), ext.0, ext.1)
+            }
             "oneCellAnchor" => Anchor::One(corner(a.kid("from")), ext.0, ext.1),
             "absoluteAnchor" => {
                 let p = a.kid("pos").map_or((0.0, 0.0), |e| {
@@ -1525,10 +1620,7 @@ fn all_floating(
         };
         let row = t.rows.binary_search_by_key(&at.0, |r| r.n);
         if let Ok(r) = row
-            && let Some(c) = t.rows[r]
-                .cells
-                .iter_mut()
-                .find(|c| u32::from(c.col) == at.1)
+            && let Some(c) = t.rows[r].cells.iter_mut().find(|c| c.col == at.1)
         {
             c.value = Value::Blank;
         }
@@ -1612,7 +1704,12 @@ pub fn read(pkg: Package) -> Option<Book> {
     let shared = rels.of("sharedStrings");
     let text = shared.and_then(|p| pkg.text(p));
     // 坏了的不凑合着用：文字是按次序认的，错一个后面的全错。
-    let no_words = text.is_none() && shared.is_some_and(|p| pkg.scraps(p).is_some());
+    let cut = |t: &String| {
+        let t = t.trim_end();
+        !(t.ends_with("sst>") || t.ends_with("/>"))
+    };
+    let no_words = shared.is_some() && text.as_ref().is_none_or(cut);
+    let no_looks = rels.of("styles").is_some_and(|p| pkg.text(p).is_none());
     let text = text.unwrap_or_default();
     let strings = shared_strings(&text, &colors, &sheets.normal);
     drop(text);
@@ -1727,6 +1824,10 @@ pub fn read(pkg: Package) -> Option<Book> {
         .filter_map(|d| Some((d.at("name")?.to_lowercase(), d.words())))
         .collect();
     let mut out = Book::of(done);
+    let away: Vec<&str> = hidden.iter().map(|t| &*t.name).collect();
+    if !away.is_empty() {
+        out.about = tf!("隐藏的工作表：{names}", names = ariadne_lang::list(&away));
+    }
     out.hidden = hidden;
     out.styles = sheets.styles;
     out.diffs = sheets.diffs;
@@ -1802,7 +1903,10 @@ pub fn read(pkg: Package) -> Option<Book> {
     if no_words {
         torn.push(t!("文字内容已损坏，部分单元格无法显示").to_owned());
     }
-    torn.extend(kit.torn());
+    if no_looks {
+        torn.push(t!("格式信息缺失或已损坏，数字、颜色和边框可能显示有误").to_owned());
+    }
+    torn.extend(kit.torn(0));
     drop(kit);
     let mut out = Rc::into_inner(out)?;
     out.torn = torn;

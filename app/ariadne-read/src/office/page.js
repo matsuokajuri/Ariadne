@@ -7,21 +7,41 @@ const all = (s, e = document) => [...e.querySelectorAll(s)];
 // 不在文档树里的内容（模板）也要管到。
 const roots = () => [document, ...all("template").map(t => t.content)];
 
+// 解不开的图片：第几张。
+const broken = new Set();
 async function pictures() {
     const urls = P.map(d => {
         const [head, body] = [d.slice(5, d.indexOf(";")), d.slice(d.indexOf(",") + 1)];
         return URL.createObjectURL(new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], { type: head }));
     });
     // 先都装一遍，后面用到时马上就有。
-    await Promise.all(urls.map(u => {
+    await Promise.all(urls.map((u, n) => {
         const i = new Image();
         i.src = u;
-        return i.decode().catch(() => 0);
+        return i.decode().catch(() => { if (!i.naturalWidth) broken.add(n); });
     }));
     const waits = [];
     for (const r of roots()) {
         for (const e of all("[data-p]", r)) {
             const u = urls[+e.dataset.p];
+            if (broken.has(+e.dataset.p)) {
+                // 留一个写明了的框，不能像什么都没有一样。
+                const box = document.createElement(e.localName == "img" ? "div" : "span");
+                if (e.localName == "img") {
+                    box.className = "miss " + e.className;
+                    box.style.cssText = e.style.cssText;
+                    box.textContent = LOST;
+                    e.replaceWith(box);
+                } else {
+                    const g = e.closest("svg"), up = g && g.parentElement;
+                    if (up && !up.querySelector(":scope>.lost")) {
+                        box.className = "miss lost";
+                        box.textContent = LOST;
+                        g.after(box);
+                    }
+                }
+                continue;
+            }
             if (e.localName == "img") {
                 e.src = u;
                 if (r == document) waits.push(e.decode().catch(() => 0));
@@ -33,6 +53,11 @@ async function pictures() {
     await Promise.all(waits);
     await Promise.all([...document.fonts].map(f => f.load().catch(() => 0)));
 }
+
+// 整节竖排时，草稿台逆时针转了 90 度，量出来的方块就和横排的一样；
+// 不跟着转的几样（`offsetWidth` 这些）从这里拿。
+let V = false;
+const longOf = e => V ? e.offsetHeight : e.offsetWidth, innerOf = e => V ? e.clientHeight : e.clientWidth;
 
 // 每种字：一行自然有多高、什么字体。
 const natural = new Map();
@@ -69,7 +94,7 @@ function measure(root) {
         // 中日韩字体的行高，Word 另有算法。
         const k = flow && H[c.split(" ").find(n => H[n])];
         if (k) h = parseFloat(cs.fontSize) * k;
-        const f = { h, raw: s.getBoundingClientRect().height, family: cs.fontFamily, size: cs.fontSize };
+        const f = { h, raw: s.getBoundingClientRect().height, family: cs.fontFamily, size: cs.fontSize, up: flow && cs.getPropertyValue("--up") == "1" };
         if (SLIDES) {
             const m = s.nextSibling;
             f.h = parseFloat(cs.fontSize) * (parseFloat(cs.getPropertyValue("--h")) || 1.2);
@@ -136,8 +161,8 @@ function trim(list) {
         if (s.length < 8 || !HANGS.test(s) && !GIVES.test(s) && !(SET.lean == "1" && s.includes(" "))) continue;
         for (const e of own(".hg", p)) relax(e);
         const cs = getComputedStyle(p);
-        if (cs.textAlign != "justify" || cs.writingMode != "horizontal-tb" || cs.direction == "rtl") continue;
-        jobs.push({ p, size: parseFloat(cs.fontSize), end: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth), at: 0 });
+        if (cs.textAlign != "justify" || cs.writingMode != (V ? "vertical-rl" : "horizontal-tb") || cs.direction == "rtl") continue;
+        jobs.push({ p, size: parseFloat(cs.fontSize), end: parseFloat(cs.paddingInlineEnd) + parseFloat(cs.borderInlineEndWidth), at: 0 });
     }
     if (!jobs.length) return;
     for (const j of jobs) j.p.classList.add("loose");
@@ -222,7 +247,7 @@ function step(j, r) {
         const same = i => low(i) <= base + j.line * .5;
         if (!isFinite(base)) return null;
         // 下一行从哪个字开始：先按上一行的字数猜。
-        let a = at, b = N, go = j.per || Math.max(4, Math.floor(j.p.offsetWidth / j.size));
+        let a = at, b = N, go = j.per || Math.max(4, Math.floor(longOf(j.p) / j.size));
         for (let i = Math.min(N - 1, at + go), k = 2; ; ) {
             if (same(i)) { a = i; if (i == N - 1) return null; i = Math.min(N - 1, i + k); k *= 2; if (b < N) break; }
             else { b = i; if (i - k <= a) break; i -= k; k *= 2; if (a > at) break; }
@@ -388,7 +413,7 @@ function roomy(list) {
     for (const g of grown) if (g.block) {
         if (g.more > .5) g.e.style.marginBlock = (g.more / 2).toFixed(2) + "px";
     } else if (!g.one) {
-        g.s.style.height = g.H.toFixed(2) + "px";
+        g.s.style.blockSize = g.H.toFixed(2) + "px";
         g.s.style.verticalAlign = (-g.low).toFixed(2) + "px";
     }
 }
@@ -441,9 +466,15 @@ function heights(root) {
         // LibreOffice 把多出来的行距全放在字的下面。
         if (SLIDES) seat(p, lead.h, f);
         const more = open && flow && m[1] == "m" ? lead.h - lead.h / v : 0;
-        if (more > .5 && !p.querySelector("svg,img,.s")) p.style.translate = `0 ${-more / 2}px`;
+        if (more > .5 && !p.querySelector("svg,img,.s")) {
+            // 有底色、边框的，框不动，只把字往上提。
+            if ("x" in p.dataset) for (const t of ts) t.style.cssText += `;position:relative;top:${-more / 2}px`;
+            else p.style.translate = `0 ${-more / 2}px`;
+        }
         const tall = new Map(kinds.filter(k => k.h > lead.h * 1.001).map(k => [k.c, k.h]));
         if (tall.size) for (const t of ts) if (tall.has(t.className)) t.style.lineHeight = tall.get(t.className) + "px";
+        // 升高、降低的字，行跟着长高；写死了行高的不管。
+        if (flow && m[1] != "x") for (const t of ts) if (natural.get(t.className).up) t.style.lineHeight = natural.get(t.className).h + "px";
         if (flow) for (const t of ts) if ("h" in t.dataset) {
             const more = ((tall.get(t.className) || lead.h) - natural.get(t.className).raw) / 2;
             if (more > .2) t.style.paddingBlock = more.toFixed(2) + "px";
@@ -467,18 +498,23 @@ function tabs(list) {
         for (const { p, tabs, stops, step } of ps) {
             const t = tabs[k];
             if (!t) continue;
-            const box = p.getBoundingClientRect(), cs = getComputedStyle(p);
-            const zoom = p.offsetWidth ? box.width / p.offsetWidth : 1;
-            const shift = parseFloat(cs.marginLeft) / PX;
-            const x = (t.getBoundingClientRect().left - box.left) / zoom / PX + shift;
-            const room = box.width / zoom / PX - parseFloat(cs.paddingRight) / PX + shift;
+            const box = p.getBoundingClientRect(), cs = getComputedStyle(p), rtl = cs.direction == "rtl";
+            const zoom = longOf(p) ? box.width / longOf(p) : 1;
+            const shift = parseFloat(cs.marginInlineStart) / PX, here = t.getBoundingClientRect();
+            const x = (rtl ? box.right - here.right : here.left - box.left) / zoom / PX + shift;
+            const room = box.width / zoom / PX - parseFloat(cs.paddingInlineEnd) / PX + shift;
             // 悬挂缩进的位置也算一个制表位。
-            const hang = parseFloat(cs.paddingLeft) / PX + shift;
+            const hang = parseFloat(cs.paddingInlineStart) / PX + shift;
             const own = stops.filter(s => s[0] > x + .3);
             if (parseFloat(cs.textIndent) < 0 && hang > x + (t.classList.contains("in") ? -.3 : .3)) own.push([hang, "left", ""]);
             own.sort((a, b) => a[0] - b[0]);
             let stop = own[0];
-            if (!stop) {
+            if (t.dataset.pt) {
+                // 按版心或段落的边对齐的制表符，不看制表位。
+                const [to, side, lead] = t.dataset.pt.split(","), up = getComputedStyle(p.parentElement);
+                const [a, b] = to == "indent" ? [hang, room] : [0, (innerOf(p.parentElement) - parseFloat(up.paddingInlineStart) - parseFloat(up.paddingInlineEnd)) / PX];
+                stop = [side == "center" ? (a + b) / 2 : side == "right" ? b : a, side || "left", lead];
+            } else if (!stop) {
                 let at = Math.floor(x / step + 1.001) * step;
                 while (at <= x + .3) at += step;
                 stop = [at, "left", ""];
@@ -501,7 +537,7 @@ function tabs(list) {
                     const s = r.toString(), i = s.search(/[.．]/);
                     if (i >= 0) wide *= i / s.length;
                 }
-                const end = Math.min(stop[0], room > x ? room : stop[0]);
+                const end = t.dataset.pt ? stop[0] : Math.min(stop[0], room > x ? room : stop[0]);
                 w = end - x - (/^c/.test(kind) ? wide / 2 : wide);
             } else if (stop[0] > room + 200) {
                 w = Math.max(room - x, 0);
@@ -510,7 +546,7 @@ function tabs(list) {
         }
         if (!jobs.length) break;
         for (const [t, w, lead] of jobs) {
-            t.style.width = w + "pt";
+            t.style.inlineSize = w + "pt";
             const c = LEAD[lead], near = t.closest(".t");
             const line = near && getComputedStyle(near).textDecorationLine.includes("underline");
             t.innerHTML = c ? `<span class="ld">${c.repeat(Math.min(500, Math.ceil(w / 1.5)))}</span>` : line ? '<span class="ud"></span>' : "";
@@ -521,7 +557,13 @@ function tabs(list) {
 // 字符缩放、艺术字：量了才知道缩多少。
 function squeeze(root) {
     const v = all(".nar:not([style])", root).map(e => [e, e.getBoundingClientRect().width]);
-    for (const [e, w] of v) e.style.cssText = `width:${w * e.dataset.k}px;transform:scaleX(${e.dataset.k})`;
+    for (const [e, w] of v) e.style.cssText = `inline-size:${w * e.dataset.k}px;transform:${V ? "scaleY" : "scaleX"}(${e.dataset.k})`;
+    // 调整宽度：短的拉开字距，长的压扁。
+    const fixed = all(".fw:not([style])", root).map(e => [e, e.getBoundingClientRect().width, e.dataset.w * PX]);
+    for (const [e, w, to] of fixed) {
+        const n = [...e.textContent].length;
+        e.style.cssText = `inline-size:${to}px;` + (w > to ? `transform:${V ? "scaleY" : "scaleX"}(${to / w})` : n > 1 ? `letter-spacing:${(to - w) / (n - 1)}px` : "");
+    }
     for (const e of all(".art:not([transform])", root)) {
         const b = e.getBBox();
         if (b.width && b.height) e.setAttribute("transform", `scale(${e.dataset.w / b.width} ${e.dataset.h / b.height}) translate(${-b.x} ${-b.y})`);
@@ -576,10 +618,30 @@ function fit() {
     }
 }
 
+// LibreOffice 存成 doc 时把行里的文本框拆成前后挨着的两个：形状留在行里，字另放在一个透明的浮动框里。合回去。
+function reunite(r) {
+    for (const a of all(".an", r)) {
+        const f = a.nextElementSibling, s = a.firstElementChild;
+        if (!f || !f.classList.contains("il") || !f.querySelector(":scope > .s > .g") || f.querySelector(".tx")) continue;
+        const d = JSON.parse(a.dataset.a);
+        if (d.wrap != "none" || d.behind || d.vr != "paragraph" || d.hr != "character" && d.hr != "column") continue;
+        const clear = [...a.querySelectorAll(":scope > .s > .g *")].every(p => /,0\)$/.test(p.getAttribute("fill")) && !p.hasAttribute("stroke"));
+        if (!clear || !s || !s.querySelector(":scope > .tx")) continue;
+        const [w, h, W, H] = [a, f].flatMap(e => [parseFloat(e.style.width), parseFloat(e.style.height)]);
+        const same = Math.abs(w - W) < 1 && Math.abs(h - H) < 1;
+        if (!same && (d.hr != "character" || !(d.x >= 0 && d.y >= 0 && d.x + w < W + 1 && d.y + h < H + 1))) continue;
+        s.style.left = (same ? 0 : d.x) + "pt";
+        s.style.top = (same ? 0 : d.y) + "pt";
+        f.append(s);
+        a.remove();
+    }
+}
+
 async function lay() {
     await pictures();
     let seen = { marks: [] };
     if (document.body.classList.contains("flow")) {
+        for (const r of roots()) reunite(r);
         seen = await flow();
     } else {
         heights(document);
@@ -589,6 +651,7 @@ async function lay() {
         fit();
     }
     links();
+    seen.lost = broken.size;
     seen.remarks = remarks();
     return seen;
 }
@@ -673,6 +736,32 @@ function links() {
     }
 }
 
+// 连在一起的文本框：前一个放不下的，接着写进后一个。
+function chains() {
+    const sets = new Map();
+    for (const e of all("[data-lk]")) {
+        const [id, n] = e.dataset.lk.split(",");
+        if (!sets.has(id)) sets.set(id, []);
+        sets.get(id).push([+n, e]);
+    }
+    for (const list of sets.values()) {
+        list.sort((a, b) => a[0] - b[0]);
+        for (let i = 0; i + 1 < list.length; i++) {
+            const from = list[i][1], to = list[i + 1][1], box = from.closest(".tx") || from;
+            const cs = getComputedStyle(box), low = box.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom);
+            const ok = y => y <= low + 1, kids = [...from.children];
+            let k = 0;
+            while (k < kids.length && ok(kids[k].getBoundingClientRect().bottom)) k++;
+            if (k >= kids.length) break;
+            if (split(kids[k], ok, k == 0)) k++;
+            const rest = [...from.children].slice(k);
+            if (!rest.length) break;
+            to.prepend(...rest);
+            trim(rest);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- 分页
 
 const div = (cls, css = "") => {
@@ -717,7 +806,7 @@ function leaves(p, out = []) {
     for (const c of p.childNodes) {
         if (c.nodeType == 3) { if (c.data.length) out.push(c); }
         else if (c.nodeType == 1) {
-            if (/\b(il|tab|over|nar)\b/.test(c.className) || /^(img|math|ruby|br)$/i.test(c.localName)) out.push(c);
+            if (/\b(il|tab|over|nar|fw|tw|vt)\b/.test(c.className) || /^(img|math|ruby|br)$/i.test(c.localName)) out.push(c);
             else if (!/\b(an|fl|drop)\b/.test(c.className)) leaves(c, out);
         }
     }
@@ -740,11 +829,41 @@ function lines(p) {
     }
     if (out.length) {
         const cs = getComputedStyle(p);
-        const end = p.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+        const end = p.getBoundingClientRect().bottom - parseFloat(cs.paddingBlockEnd) - parseFloat(cs.borderBlockEndWidth);
         const extra = end - out[out.length - 1].start;
         for (const l of out) l.bottom = l.start + extra;
     }
     return out;
+}
+
+// 页眉页脚里引用的标题：这一页的第一个（`l` 是最后一个），这一页没有就往前找。
+function refer(pages, late) {
+    const refs = pages.flatMap((p, i) => all(".sr", p.el).map(e => [e, i]));
+    if (!refs.length) return;
+    const found = new Map();
+    pages.forEach((p, i) => {
+        for (const e of all("[data-y]:not(.sr)", p.el)) {
+            const [id, words, label] = JSON.parse(e.dataset.y);
+            if (!found.has(id)) found.set(id, []);
+            const list = found.get(id), last = list[list.length - 1];
+            // 同一处的几截字接起来。
+            if (words === undefined && last && last.e.nextElementSibling == e) { last.words += e.textContent; last.e = e; }
+            else list.push({ i, e, words: words ?? e.textContent, label: label || "" });
+        }
+    });
+    for (const [e, i] of refs) {
+        const list = found.get(JSON.parse(e.dataset.y)) || [], how = e.dataset.w, here = list.filter(x => x.i == i);
+        const hit = (how.includes("l") ? here[here.length - 1] : here[0]) || list.filter(x => x.i < i).pop() || list[0];
+        if (!hit) continue;
+        let text = /[nrw]/.test(how) ? hit.label : hit.words;
+        if (how.includes("t")) text = text.replace(/[^\d.]/g, "");
+        const t = e.querySelector(".t") || document.createElement("span");
+        if (!t.className) t.className = "t " + e.dataset.k;
+        t.textContent = text;
+        e.replaceChildren(t);
+        const p = e.closest("[data-t]");
+        if (p && !late.includes(p)) late.push(p);
+    }
 }
 
 // 从第 k 行起切成两段。
@@ -786,12 +905,13 @@ function cut(p, ls, k) {
     const rest = p.cloneNode(false);
     rest.append(frag);
     delete rest.dataset.o;
+    delete rest.dataset.y;
     rest.style.textIndent = "0";
-    rest.style.marginTop = "0";
-    rest.style.borderTop = "0";
-    rest.style.paddingTop = "0";
-    p.style.borderBottom = "0";
-    p.style.paddingBottom = "0";
+    rest.style.marginBlockStart = "0";
+    rest.style.borderBlockStart = "0";
+    rest.style.paddingBlockStart = "0";
+    p.style.borderBlockEnd = "0";
+    p.style.paddingBlockEnd = "0";
     if (getComputedStyle(p).textAlign == "justify" && !/<br><\/span>$/.test(p.innerHTML)) p.style.textAlignLast = "justify";
     p.after(rest);
     return rest;
@@ -835,10 +955,10 @@ function splitTable(t, ok, force) {
     const spans = rows.flatMap((w, i) => [...w.cells].filter(c => c.rowSpan > 1).map(c => [i, c]));
     const fine = c => topped([c], () => {
         const k = c.lastElementChild;
-        return !k || whole(k) || ok(k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).paddingBottom), seen);
+        return !k || whole(k) || ok(k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).paddingBlockEnd), seen);
     });
     while (r + 1 < rows.length && spans.some(([i, c]) => i <= r && i + c.rowSpan > r + 1)
-        && ok(rows[r].getBoundingClientRect().top + (parseFloat(rows[r].style.height) || 0) * PX, seen)
+        && ok(rows[r].getBoundingClientRect().top + (parseFloat(rows[r].style.blockSize) || 0) * PX, seen)
         && [...rows[r].cells].filter(c => c.rowSpan < 2).concat(spans.filter(([i, c]) => i + c.rowSpan == r + 1).map(s => s[1])).every(fine)) {
         seen.push(...noteRefs(rows[r]));
         r++;
@@ -884,10 +1004,33 @@ function splitTable(t, ok, force) {
     });
     if (!tail.length) return false;
     body.append(...tail);
-    rest.style.marginTop = "0";
+    rest.style.marginBlockStart = "0";
     t.after(rest);
     for (const c of stood) stand(c.parentElement);
     return true;
+}
+
+// 一条注从第 `y` 像素处切开，切下来的装进新的一份；一行也留不下就返回 null。
+function cutNote(d, y) {
+    const top = d.getBoundingClientRect().top, ok = b => b - top <= y + .5;
+    const kids = [...d.children];
+    let i = 0;
+    while (i < kids.length && ok(kids[i].getBoundingClientRect().bottom)) i++;
+    if (i >= kids.length) return null;
+    if (split(kids[i], ok, false)) i++;
+    if (!i) return null;
+    const rest = d.cloneNode(false);
+    rest.append(...[...d.children].slice(i));
+    return rest;
+}
+
+// 一条注至少要放下多高：头两行；三行以内的不切。
+function least(d) {
+    const h = d.getBoundingClientRect(), p = d.firstElementChild;
+    if (!p) return h.height;
+    const ls = p.classList.contains("p") ? lines(p) : [];
+    if (ls.length > 3) return ls[1].bottom - h.top;
+    return d.children.length > 1 ? p.getBoundingClientRect().bottom - h.top : h.height;
 }
 
 // 量的时候都靠上，不然竖直居中的格子量不准。
@@ -905,7 +1048,7 @@ const whole = e => e.classList.contains("turn");
 // 格子里放不下的那些：能断的先断开。
 function overflow(c, ok) {
     return topped([c], () => {
-        const kids = [...c.children], pad = parseFloat(getComputedStyle(c).paddingBottom);
+        const kids = [...c.children], pad = parseFloat(getComputedStyle(c).paddingBlockEnd);
         const fits = y => ok(y + pad);
         let i = 0;
         while (i < kids.length && (whole(kids[i]) || fits(kids[i].getBoundingClientRect().bottom))) i++;
@@ -923,7 +1066,7 @@ function splitCells(row, ok, force) {
     let some = false, more = false;
     for (const c of row.cells) {
         const kids = [...c.children];
-        const pad = parseFloat(getComputedStyle(c).paddingBottom);
+        const pad = parseFloat(getComputedStyle(c).paddingBlockEnd);
         const fits = (y, f) => ok(y + pad, f);
         let i = 0;
         while (i < kids.length && (whole(kids[i]) || fits(kids[i].getBoundingClientRect().bottom, noteRefs(kids[i])))) i++;
@@ -947,8 +1090,8 @@ function splitCells(row, ok, force) {
     }
     if (!some) return null;
     const rest = row.cloneNode(false);
-    rest.style.height = "";
-    row.style.height = "";
+    rest.style.blockSize = "";
+    row.style.blockSize = "";
     plan.forEach(([c, kids, i], k) => {
         const n = c.cloneNode(false);
         let e = i < kids.length ? (cuts[k] ? kids[i].nextElementSibling : kids[i]) : null;
@@ -978,8 +1121,14 @@ function undo(cuts, plan) {
 const same = (a, b) => a && a.w == b.w && a.h == b.h;
 
 async function flow() {
-    const stage = div("stage"), open = document.body.classList.contains("open");
-    document.body.append(stage);
+    const flat = div("stage"), upright = div("stage v"), open = document.body.classList.contains("open");
+    document.body.append(flat, upright);
+    let stage = flat;
+    const turn = on => { V = !!on; stage = V ? upright : flat; };
+    // 版面上的一块：竖排的一节，行首在上，第一行在右。
+    const put = (x, y, w, h) => (V ? `top:${x}px;right:${y}px;height:${w}px` : `left:${x}px;top:${y}px;width:${w}px`)
+        + (h == null ? "" : `;${V ? "width" : "height"}:${h}px`);
+    const paper = document.querySelector("template.paper");
     const hfs = all("template.hf"), noteText = all("template.note");
     const secs = all("template.sec").map(t => ({ ...JSON.parse(t.dataset.s), content: t.content }));
     for (const s of secs.flatMap(s => s.lead ? [s, s.lead] : [s])) {
@@ -990,13 +1139,15 @@ async function flow() {
     document.head.append(css);
     const pages = [], marks = [];
     let page = null, number = 0;
+    // 上一页没放完的注；行号数到几了。
+    let carry = [], count = { n: 0, sec: null, page: null };
 
     // 脚注按正文的宽度排好，记下多高。
     const notes = new Map();
     const note = (n, w) => {
-        const key = n + "/" + w;
+        const key = n + "/" + w + V;
         if (!notes.has(key)) {
-            const d = div("note", `width:${w}px`);
+            const d = div("note", `inline-size:${w}px`);
             d.append(noteText[n - 1].content.cloneNode(true));
             heights(d);
             stage.append(d);
@@ -1004,14 +1155,40 @@ async function flow() {
             stand(d);
             tabs([d]);
             trim([d]);
-            notes.set(key, { h: d.getBoundingClientRect().height, d });
+            notes.set(key, { h: d.getBoundingClientRect().height, least: least(d), d });
             d.remove();
         }
         return notes.get(key);
     };
-    const noteHeight = (refs, s) => {
-        const w = s.w - s.ml - s.mr;
-        return refs.reduce((h, f) => h + note(+f.dataset.n, w).h, 0);
+    const noteHeight = (refs, w) => refs.reduce((h, f) => h + note(+f.dataset.n, w).h, 0);
+    // 放注的一块：在这一栏的底下，从下往上长；`h` 是已经占掉的高。
+    const shelf = (x, w, base) => {
+        const b = { x, w, base, h: 0, list: [] };
+        page.notes.push(b);
+        return b;
+    };
+    const store = (b, item, h) => {
+        if (!b.list.length) b.h += 12;
+        b.list.push(item);
+        b.h += h;
+    };
+    // 上一页没放完的先放；还是太长就再切，给正文留几行。
+    const resume = (b, room) => {
+        const list = carry;
+        carry = [];
+        for (const [i, d] of list.entries()) {
+            if (i && carry.length) { carry.push(d); continue; }
+            stage.append(d);
+            const free = room - b.h - 12 - (b.list.length ? 0 : 56);
+            let h = d.getBoundingClientRect().height;
+            if (h > free) {
+                const rest = cutNote(d, free);
+                if (rest) { carry.push(rest); h = d.getBoundingClientRect().height; }
+                else if (b.list.length) { d.remove(); carry.push(d); continue; }
+            }
+            d.remove();
+            store(b, { d, more: true }, h);
+        }
     };
 
     // 页眉页脚：每节每种排一次，每页拿一份拷贝。
@@ -1021,6 +1198,8 @@ async function flow() {
         if (i === undefined || !hfs[i]) return null;
         const w = s.w - s.ml - s.mr, key = [i, which, w, s.ml, s.h, s.hd, s.ft, s.number % 2].join();
         if (!heads.has(key)) {
+            const was = V;
+            turn(false);
             const d = div("hf", `left:${s.ml}px;width:${w}px`);
             d.append(hfs[i].content.cloneNode(true));
             heights(d);
@@ -1035,8 +1214,8 @@ async function flow() {
             for (const a of all(".an", d)) if (!a.parentElement.closest(".an")) nest(a);
             const box = d.getBoundingClientRect();
             const moves = all(".an", d).filter(a => !a.parentElement.closest(".an")).map(a => {
-                const p = a.closest(".p").getBoundingClientRect();
-                return [a, p.top - box.top + top, a.offsetWidth, a.offsetHeight];
+                const p = a.closest(".p").getBoundingClientRect(), q = a.getBoundingClientRect();
+                return [a, p.top - box.top + top, a.offsetWidth, a.offsetHeight, { ch: s.ml + q.left - box.left, line: q.top - box.top + top }];
             });
             // 页眉自己的底色在整页的底上面，在浮动的东西下面。
             const band = d.querySelector(".band");
@@ -1045,8 +1224,8 @@ async function flow() {
                 float.append(div("shade", `left:${s.ml + r.left - box.left}px;top:${top + r.top - box.top}px;width:${r.width}px;height:${r.height}px;background:${band.style.background}`));
                 band.style.background = "none";
             }
-            for (const [a, y, aw, ah] of moves) {
-                const [x, v] = where(JSON.parse(a.dataset.a), s, { x: s.ml, w }, y, aw, ah);
+            for (const [a, y, aw, ah, at] of moves) {
+                const [x, v] = where(JSON.parse(a.dataset.a), s, { ...at, x: s.ml, w }, y, aw, ah);
                 a.style.left = x + "px";
                 a.style.top = v + "px";
                 a.style.zIndex = JSON.parse(a.dataset.a).z;
@@ -1054,6 +1233,7 @@ async function flow() {
             }
             d.remove();
             heads.set(key, { d, float, h });
+            turn(was);
         }
         return heads.get(key);
     };
@@ -1097,6 +1277,9 @@ async function flow() {
         // 内侧、外侧看是单数页还是双数页。
         const low = s.number % 2 ? "inside" : "outside";
         const at = (v, [p, q], size) => typeof v == "number" ? p + v * PX : v[0] == "%" ? p + (q - p) * v.slice(1) : v == "left" || v == "top" || v == low ? p : v == "center" ? (p + q - size) / 2 : q - size;
+        // 相对于所在的字、所在的行。
+        if (a.hr == "character" && col.ch != null) H.fill(col.ch);
+        if (a.vr == "line" && col.line != null) y = col.line;
         const x = at(a.x, H, w);
         // 跟着段落走的，跑出页面底边就往上收。
         const top = V ? at(a.y, V, h) : Math.max(0, Math.min(y + (typeof a.y == "number" ? a.y * PX : 0), s.h - h));
@@ -1105,6 +1288,7 @@ async function flow() {
 
     function newPage(s, first) {
         const from = s;
+        turn(false);
         // 首页可以有自己的纸和边距。
         if (first && s.lead) s = { ...s, ...s.lead };
         number = first && s.start != null ? s.start : number + 1;
@@ -1121,6 +1305,7 @@ async function flow() {
         const [h, f] = [head(s, "head", kind), head(s, "foot", kind)];
         const back = div("layer"), front = div("layer"), body = div("body");
         el.append(back, body, front);
+        if (paper) for (const c of paper.content.children) { const n = c.cloneNode(true); n.classList.add("whole"); back.append(n); }
         for (const x of [h, f]) if (x) back.append(x.float.cloneNode(true), x.d.cloneNode(true));
         if (s.edges) back.append(div("edge", s.edges));
         const top = s.mt >= 0 ? Math.max(s.mt, h ? s.hd + h.h : 0) : -s.mt;
@@ -1128,19 +1313,55 @@ async function flow() {
         Object.assign(s, { top, bot: bottom });
         page = { from, el, back, front, body, top, bottom, y: top, s, notes: [], notesH: 0, number, cols: [] };
         pages.push(page);
+        if (!s.tb) return;
+        // 竖排：换成横排的说法，纸转过来，行首是上边距，第一行挨着右边距。
+        turn(true);
+        const flip = { ...s, flat: s, w: s.h, h: s.w, ml: top, mr: s.h - bottom, mt: s.mr, mb: s.ml, top: s.mr, bot: s.w - s.ml };
+        Object.assign(page, { s: flip, top: flip.top, bottom: flip.bot, y: flip.top });
     }
 
     // 浮动的东西所在的栏，在表格里就是那一格。
-    const cell = (a, x, w, top0) => {
-        const td = a.closest("td");
-        if (!td) return { x, w };
-        const cs = getComputedStyle(td), l = parseFloat(cs.paddingLeft);
-        return { x: td.getBoundingClientRect().left - top0.left + l + x, w: td.clientWidth - l - parseFloat(cs.paddingRight) };
+    const cell = (a, x, y, w, top0) => {
+        const td = a.closest("td"), q = a.getBoundingClientRect();
+        const at = V ? {} : { ch: q.left - top0.left + x, line: q.top - top0.top + y };
+        if (!td) return { ...at, x, w };
+        const cs = getComputedStyle(td), l = parseFloat(cs.paddingInlineStart), r = parseFloat(cs.paddingInlineEnd);
+        const left = td.getBoundingClientRect().left - top0.left + x;
+        return { ...at, x: left + (cs.direction == "rtl" ? r : l), w: innerOf(td) - l - r };
     };
+
+    // 浮动的东西在纸上的位置；竖排的一节里，栏和段落的位置先从横排的说法换回来。
+    const spot = (d, s, c, py, aw, ah) => {
+        if (!V) return where(d, s, c, py, aw, ah);
+        const f = s.flat;
+        return where(d, { ...f, number: s.number }, { x: f.ml, w: f.w - f.ml - f.mr }, c.x, aw, ah);
+    };
+
+    // 行号写在正文的左边，每栏自己的一列。
+    function tally(nodes, x, y, w, top0, s) {
+        const l = s.ln;
+        if (l.mode == "newPage" && count.page != page || l.mode == "newSection" && count.sec != s.content) count.n = 0;
+        count.sec = s.content;
+        count.page = page;
+        const gap = l.gap != null ? l.gap * PX : s.cols.length > 1 ? 12 : 24;
+        for (const p of nodes) {
+            if (!p.classList.contains("p") || "u" in p.dataset || p.querySelector(":scope>.an table")) continue;
+            const high = parseFloat(getComputedStyle(p).lineHeight) || 16;
+            for (const q of lines(p)) {
+                const n = l.from + count.n++;
+                if (n % l.by) continue;
+                const e = div("ln " + l.class, put(Math.max(0, x - gap - 60), y + q.bottom - top0.top - high, 60, high) + `;line-height:${high}px`);
+                e.textContent = l.names ? l.names[n - 1] || n : n;
+                if (V) e.classList.add("v");
+                page.back.append(e);
+            }
+        }
+    }
 
     // 收下一栏的内容，浮动的东西摆到页面上。
     function take(nodes, x, y, w, top0, s) {
-        const col = div("col", `left:${x}px;top:${y}px;width:${w}px`);
+        const col = div(V ? "col v" : "col", put(x, y, w));
+        if (s.ln) tally(nodes, x, y, w, top0, s);
         const moves = [];
         for (const n of nodes) {
             for (const o of (n.dataset.o ? [n] : []).concat(all("[data-o]", n))) {
@@ -1150,13 +1371,13 @@ async function flow() {
             for (const a of all(".an", n)) {
                 if (a.parentElement.closest(".an")) continue;
                 const p = a.closest(".p").getBoundingClientRect();
-                moves.push([a, cell(a, x, w, top0), p.top - top0.top + y, a.offsetWidth, a.offsetHeight]);
+                moves.push([a, cell(a, x, y, w, top0), p.top - top0.top + y, a.offsetWidth, a.offsetHeight]);
             }
         }
         col.append(...nodes);
         for (const [a, c, py, aw, ah] of moves) {
             const d = JSON.parse(a.dataset.a);
-            const [ax, ay] = where(d, s, c, py, aw, ah);
+            const [ax, ay] = spot(d, s, c, py, aw, ah);
             a.style.left = ax + "px";
             a.style.top = ay + "px";
             a.style.zIndex = d.z;
@@ -1172,22 +1393,30 @@ async function flow() {
         for (const a of all(".an:not([data-ok])", p)) {
             a.dataset.ok = "";
             if (a.parentElement.closest(".an")) continue;
-            const d = JSON.parse(a.dataset.a), host = a.closest(".p"), c = cell(a, x, w, top0);
+            const d = JSON.parse(a.dataset.a), host = a.closest(".p"), c = cell(a, x, y, w, top0);
             let aw = a.offsetWidth, ah = a.offsetHeight;
             const table = p.classList.contains("ft") && a.querySelector("table");
             const py = host.getBoundingClientRect().top - top0.top + y;
-            let [ax, ay] = where(d, s, c, py, aw, ah);
+            // 竖排时把纸上的方块换成横排的说法，后面照横排的算。
+            const at = () => {
+                [aw, ah] = [a.offsetWidth, a.offsetHeight];
+                const [px, qy] = spot(d, s, c, py, aw, ah);
+                if (!V) return [px, qy];
+                const lie = [qy, s.flat.w - px - aw];
+                [aw, ah] = [ah, aw];
+                return lie;
+            };
+            let [ax, ay] = at();
             // 表格太大就排进正文里，能跨页；LibreOffice 的框不这样。
             if (table && !open && (ah > (page.bottom - page.top) * .5 || aw > w * .7)) {
-                table.style.marginLeft = ax - x + "px";
+                table.style.marginInlineStart = ax - x + "px";
                 p.replaceWith(table);
                 return true;
             }
             if (!a.dataset.nest && a.querySelector(".an")) {
                 a.dataset.nest = "";
                 nest(a);
-                [aw, ah] = [a.offsetWidth, a.offsetHeight];
-                [ax, ay] = where(d, s, c, py, aw, ah);
+                [ax, ay] = at();
             }
             if (d.wrap == "none" || a.closest("td") && d.vr != "paragraph" && d.vr != "line") continue;
             const [gt, gr, gb, gl] = d.gap.map(v => v * PX);
@@ -1204,7 +1433,8 @@ async function flow() {
             const ty = to.getBoundingClientRect().top - top0.top + y;
             if (ay + ah + gb <= ty) continue;
             const cs = getComputedStyle(to);
-            const pad = k => parseFloat(cs["padding" + k]) + parseFloat(cs["margin" + k]);
+            const rtl = cs.direction == "rtl";
+            const pad = k => { const n = "Inline" + (k == "Left" != rtl ? "Start" : "End"); return parseFloat(cs["padding" + n]) + parseFloat(cs["margin" + n]); };
             // 两边都不到一英寸，Word 就不往旁边放字了。
             const whole = d.wrap == "topAndBottom" || Math.max(L - gl, R - gr) < 96;
             const left = d.side == "right" || d.side != "left" && L <= R;
@@ -1226,7 +1456,7 @@ async function flow() {
             const put = (side, clear, width, h) => {
                 const e = document.createElement("span");
                 e.className = "fl";
-                e.style.cssText = `float:${side};clear:${clear};width:${width};height:${h}px`;
+                e.style.cssText = `float:${side};clear:${clear};inline-size:${width};block-size:${h}px`;
                 f.append(e);
             };
             let from = 0;
@@ -1258,28 +1488,41 @@ async function flow() {
     };
 
     // 装满一栏。`fresh`：这一栏从页面顶上开始。
-    function fill(feed, s, x, y, w, room, fresh, auto) {
+    // `shelf` 是放注的那一块；`dry` 只是试试放不放得下，不真放。
+    function fill(feed, s, x, y, w, room, fresh, auto, shelf, dry) {
         const b = feed.el;
-        b.style.width = w + "px";
+        b.style.inlineSize = w + "px";
         feed.fit(w);
         if (!b.children.length) feed.more();
         const lead = b.firstElementChild;
-        if (auto && lead) lead.style.marginTop = "0";
+        if (auto && lead) lead.style.marginBlockStart = "0";
         if (auto && lead && lead.classList.contains("gap")) lead.remove();
         const top0 = b.getBoundingClientRect();
         const refs = [];
-        let need = 0;
-        const cost = f => f.length ? noteHeight(f, s) + (page.notes.length ? 0 : 12) : 0;
+        const cost = f => f.length ? noteHeight(f, shelf.w) + (shelf.list.length ? 0 : 12) : 0;
         const done = (i, why) => {
             const nodes = [...b.children].slice(0, i);
             const last = nodes[nodes.length - 1];
             const h = last ? Math.max(0, last.getBoundingClientRect().bottom - top0.top) : 0;
             const used = nodes.flatMap(noteRefs);
+            if (dry) {
+                for (const n of nodes) n.remove();
+                return { why, h, n: i };
+            }
             take(nodes, x, y, w, top0, s);
-            if (used.length) {
-                if (!page.notes.length) page.notesH += 12;
-                page.notes.push(...used);
-                page.notesH += noteHeight(used, s);
+            let free = room - h - (shelf.list.length ? 0 : 12);
+            for (const f of used) {
+                const { h: high, d } = note(+f.dataset.n, shelf.w), n = d.cloneNode(true);
+                // 放不下的注切开，剩下的排到下一页。
+                let now = high;
+                if (high > free + 1) {
+                    stage.append(n);
+                    const rest = cutNote(n, free);
+                    if (rest) { now = n.getBoundingClientRect().height; carry.push(rest); }
+                    n.remove();
+                }
+                free -= now;
+                store(shelf, { d: n, f }, now);
             }
             return { why, h, n: i };
         };
@@ -1297,10 +1540,18 @@ async function flow() {
             }
             if (c.querySelector(".an:not([data-ok])") && wrapAround(c, x, y, w, top0, s)) continue;
             const f = noteRefs(c);
-            const fits = (py, more) => py - top0.top + (more.length || need ? cost(refs.concat(more)) : 0) <= room + .7;
+            const fits = (py, more) => {
+                const all = refs.concat(more), at = py - top0.top;
+                if (at + cost(all) <= room + .7) return true;
+                // 注太长：引用它的那一行留在这一页，注放得下多少放多少，后面的正文都到下一页去。
+                const f = more[more.length - 1];
+                if (!f || dry || carry.length) return false;
+                const n = note(+f.dataset.n, shelf.w), q = f.getBoundingClientRect();
+                const line = parseFloat(getComputedStyle(f.closest("[data-l]") || f).lineHeight) || 16;
+                return n.least < n.h && py - q.bottom < line && at + cost(all) - n.h + n.least <= room + .7;
+            };
             if (fits(c.getBoundingClientRect().bottom, f)) {
                 refs.push(...f);
-                if (f.length) need = 1;
                 i++;
                 continue;
             }
@@ -1319,9 +1570,35 @@ async function flow() {
         }
     }
 
+    // 各栏不一样宽，或者带着脚注、绕排的：一次次试，找到刚好放得下的高。
+    function even(feed, s, y, room, fresh, auto) {
+        if (feed.left > 400) return null;
+        while (feed.more(400));
+        const b = feed.el;
+        if (b.children.length > 600 || b.querySelector(".brk")) return null;
+        const copy = b.cloneNode(true), wide = feed.wide;
+        const restore = () => { b.replaceChildren(...copy.cloneNode(true).childNodes); feed.wide = wide; };
+        const fit = h => {
+            restore();
+            let x = s.ml, head = auto;
+            for (const [w, gap] of s.cols) {
+                const r = fill(feed, s, x, y, w, h, fresh, head, { w, list: [] }, true);
+                if (r.why == "end") return true;
+                head = true;
+                x += w + gap;
+            }
+            return false;
+        };
+        let [a, b1] = [0, room];
+        if (!fit(b1)) { restore(); return null; }
+        while (b1 - a > 1.5) { const m = (a + b1) / 2; if (fit(m)) b1 = m; else a = m; }
+        restore();
+        return b1;
+    }
+
     // 最后一段分栏：各栏拉平。
     function balance(feed, s, y, room) {
-        if (feed.left > 400 || s.cols.some(c => Math.abs(c[0] - s.cols[0][0]) > 1)) return null;
+        if (V || s.rtl || s.ln || feed.left > 400 || s.cols.some(c => Math.abs(c[0] - s.cols[0][0]) > 1)) return null;
         while (feed.more(400));
         const b = feed.el, n = s.cols.length;
         if (b.querySelector(".brk,.fn") || all(".an", b).some(a => JSON.parse(a.dataset.a).wrap != "none")) return null;
@@ -1347,36 +1624,53 @@ async function flow() {
     for (let si = 0; si < secs.length; si++) {
         let s = secs[si];
         const next = secs[si + 1];
-        const joined = s.type == "continuous" && same(page && page.from, s);
+        const joined = s.type == "continuous" && same(page && page.from, s) && !page.from.tb == !s.tb;
         if (!joined) {
             newPage(s, true);
             const odd = page.number % 2;
             if (si && s.start == null && (s.type == "oddPage" && !odd || s.type == "evenPage" && odd)) newPage(s, true);
         }
+        turn(s.tb);
         const feed = new Feed(s.content, stage);
         let auto = false;
         for (let guard = 0; guard < 20000; guard++) {
             const live = page.from == s ? page.s : s, cols = live.cols;
-            const p = { ...live, number: page.number, ml: page.s.ml, mr: page.s.mr, top: page.top, bot: page.bottom };
-            const room = () => page.bottom - page.y - page.notesH;
+            const p = { ...live, number: page.number, w: page.s.w, h: page.s.h, flat: page.s.flat, ml: page.s.ml, mr: page.s.mr, top: page.top, bot: page.bottom };
             const y0 = page.y, fresh = y0 <= page.top + .5;
-            let x = p.ml, low = 0, why = "full";
-            if (cols.length > 1 && s.level && next && next.type == "continuous" && same(s, next)) {
-                const h = balance(feed, p, y0, room());
+            let room = page.bottom - page.y - page.notesH;
+            let x = p.ml, low = 0, why = "full", line = page.bottom - y0;
+            if (cols.length > 1 && s.level && next && next.type == "continuous" && same(s, next) && !carry.length) {
+                const h = balance(feed, p, y0, room);
                 if (h != null) { page.y = y0 + h; why = "end"; break; }
+                const most = even(feed, p, y0, room, fresh, auto);
+                if (most != null) line = room = most;
             }
+            const shelves = [], whole = cols.length < 2;
             for (const [k, [w, gap]] of cols.entries()) {
-                const r = fill(feed, p, x, y0, w, room(), fresh, auto);
+                // 只有一栏的，注排在整页的底下；分了栏的，各栏放各栏的。
+                const at = p.rtl ? p.w - p.mr - (x - p.ml) - w : x;
+                const b = shelf(whole ? p.ml : at, whole ? p.w - p.ml - p.mr : w, page.notesH);
+                shelves.push(b);
+                if (carry.length) resume(b, room);
+                const r = fill(feed, p, at, y0, w, room - b.h, fresh, auto, b);
                 low = Math.max(low, r.h);
                 why = r.why;
                 auto = why == "full";
-                if (s.sep && k + 1 < cols.length) page.back.append(div("sep", `left:${x + w + gap / 2}px;top:${y0}px;height:${page.bottom - y0}px`));
+                if (s.sep && k + 1 < cols.length) page.back.append(div(V ? "sep v" : "sep", V ? `top:${x + w + gap / 2}px;right:${y0}px;width:${line}px` : `left:${(p.rtl ? at - gap : at + w) + gap / 2}px;top:${y0}px;height:${line}px`));
                 x += w + gap;
                 if (why == "end" || why == "page") break;
             }
+            page.notesH += Math.max(...shelves.map(b => b.h));
             page.y = y0 + low;
             if (why == "end") break;
             newPage(s, false);
+        }
+        // 正文完了，注还没完：接着排满几页。
+        for (let guard = 0; carry.length && guard < 500; guard++) {
+            newPage(s, false);
+            const b = shelf(page.s.ml, page.s.w - page.s.ml - page.s.mr, 0);
+            resume(b, page.bottom - page.top);
+            page.notesH = b.h;
         }
         feed.el.remove();
     }
@@ -1384,41 +1678,49 @@ async function flow() {
 
     // 收尾：脚注、页码、竖直居中。
     const total = pages.length;
-    const count = new Map();
-    for (const p of pages) count.set(p.s.content, (count.get(p.s.content) || 0) + 1);
+    const each = new Map();
+    for (const p of pages) each.set(p.s.content, (each.get(p.s.content) || 0) + 1);
     const late = [];
+    refer(pages, late);
     for (const p of pages) {
         const s = p.s;
-        if (p.notes.length) {
-            const box = div("notes", `left:${s.ml}px;width:${s.w - s.ml - s.mr}px;bottom:${s.h - p.bottom}px`);
-            box.append(div("rule"));
-            p.notes.forEach((f, i) => {
-                const n = note(+f.dataset.n, s.w - s.ml - s.mr).d.cloneNode(true);
-                if (s.each && f.textContent) {
-                    const mark = s.marks ? s.marks[i] || i + 1 : i + 1;
+        let i = 0;
+        turn(s.tb);
+        for (const b of p.notes) {
+            if (!b.list.length) continue;
+            const away = s.h - p.bottom + b.base;
+            const box = div(V ? "notes v" : "notes", V ? `top:${b.x}px;height:${b.w}px;left:${away}px` : `left:${b.x}px;width:${b.w}px;bottom:${away}px`);
+            // 接着上一页的，横线画满。
+            box.append(div(b.list[0].more ? "rule more" : "rule"));
+            for (const { d, f } of b.list) {
+                if (f && s.each && f.textContent) {
+                    const n = s.from + i++, mark = s.marks ? s.marks[n - 1] || n : n;
                     f.textContent = mark;
-                    for (const r of all(".fr", n)) r.textContent = mark;
+                    for (const r of all(".fr", d)) r.textContent = mark;
                 }
-                box.append(n);
-            });
+                box.append(d);
+            }
             p.el.append(box);
         }
+        turn(false);
         for (const e of all(".pg", p.el)) {
-            const n = e.dataset.f == "NUMPAGES" ? total : e.dataset.f == "SECTIONPAGES" ? count.get(s.content) : s.names ? s.names[p.number - 1] || p.number : p.number;
+            const n = e.dataset.f == "NUMPAGES" ? total : e.dataset.f == "SECTIONPAGES" ? each.get(s.content) : s.names ? s.names[p.number - 1] || p.number : p.number;
             e.textContent = n;
             const t = e.closest("[data-t]");
             if (t && !late.includes(t)) late.push(t);
         }
         if (s.va == "center" || s.va == "bottom") {
             const free = Math.max(0, p.bottom - p.notesH - p.y) / (s.va == "center" ? 2 : 1);
-            for (const c of p.cols) c.style.transform = `translateY(${free}px)`;
+            for (const c of p.cols) c.style.transform = s.tb ? `translateX(${-free}px)` : `translateY(${free}px)`;
         }
     }
-    stage.remove();
+    flat.remove();
+    upright.remove();
     for (const t of all("template")) t.remove();
     document.body.append(...pages.map(p => p.el));
     // 页码的位数定了，靠右的制表符重新算。
-    for (const t of late) for (const b of own(".tab", t)) { b.style.width = ""; b.innerHTML = ""; }
-    tabs(late);
+    for (const t of late) for (const b of own(".tab", t)) { b.style.inlineSize = ""; b.innerHTML = ""; }
+    tabs(late.filter(t => !t.closest(".col.v")));
+    chains();
     return { marks };
 }

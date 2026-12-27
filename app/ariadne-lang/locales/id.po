@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Dokumen yang disematkan, belum didukung"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Subdokumen, belum didukung untuk ditampilkan"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Pemformatan diubah"
 
@@ -1860,6 +1864,10 @@ msgstr "Gambar GIF"
 msgid "二进制数据"
 msgstr "Data biner"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "Basis data mungkin dienkripsi, atau bukan basis data SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Proses pembaca database tidak dapat dimulai ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n} tampilan"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n} tabel virtual tidak dapat dibaca"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Tabel virtual yang tidak dapat dibaca: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Tampilan yang tidak dapat dibaca: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "Grafik SmartArt (data tidak ada)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} baris × {columns} kolom"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} baris disembunyikan"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} kolom disembunyikan"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Sebagian objek tersemat tidak ditampilkan"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Lembar ini tidak dapat dibaca"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Lembar kerja tersembunyi: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Data teks rusak. Beberapa sel tidak dapat ditampilkan"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Informasi format tidak ada atau rusak; angka, warna, dan batas mungkin ditampilkan tidak benar"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

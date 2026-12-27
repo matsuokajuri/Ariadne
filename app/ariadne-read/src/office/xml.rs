@@ -1,6 +1,6 @@
 //! Office 文档的零件：压缩包里的文件、它们之间的关系，和一棵好用的 XML 树。
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::ops::Deref;
@@ -19,6 +19,8 @@ pub struct Package {
     names: HashMap<String, String>,
     /// 有，但是坏了、读不出来的零件。
     bad: RefCell<HashSet<String>>,
+    /// “严格”格式：长度写成 `12pt`、`2cm`，百分数带 `%`，读的时候换成平常的单位。
+    strict: Cell<bool>,
 }
 
 impl Package {
@@ -39,6 +41,7 @@ impl Package {
             names,
             parts: HashMap::new(),
             bad: RefCell::default(),
+            strict: Cell::new(false),
         })
     }
 
@@ -52,6 +55,7 @@ impl Package {
             names,
             parts,
             bad: RefCell::default(),
+            strict: Cell::new(false),
         }
     }
 
@@ -125,7 +129,23 @@ impl Package {
     }
 
     pub fn xml(&self, path: &str) -> Option<El> {
-        parse(&self.text(path)?)
+        let text = self.text(path)?;
+        let e = parse(&text);
+        // 压缩包没坏，里面写的东西坏了，也是少了一块。旧式图形的零件本来就常常不合规矩。
+        let lower = path.to_lowercase();
+        if e.is_none()
+            && !text.trim().is_empty()
+            && !lower.ends_with(".vml")
+            && let Some(name) = self.names.get(&lower)
+        {
+            self.bad.borrow_mut().insert(name.clone());
+        }
+        e.map(|e| if self.strict.get() { plain(&e) } else { e })
+    }
+
+    /// 从现在起按“严格”格式来读。
+    pub fn strict(&self) {
+        self.strict.set(true);
     }
 
     /// 零件 `part` 引用了哪些别的零件。
@@ -357,6 +377,48 @@ impl Node {
         }
         s
     }
+}
+
+/// 带单位的长度，换成点。
+fn points(v: &str) -> Option<f64> {
+    let at = v.len().checked_sub(2).filter(|i| v.is_char_boundary(*i))?;
+    let (n, unit) = v.split_at(at);
+    let k = match unit {
+        "pt" => 1.0,
+        "in" => 72.0,
+        "cm" => 72.0 / 2.54,
+        "mm" => 7.2 / 2.54,
+        "pc" | "pi" => 12.0,
+        _ => return None,
+    };
+    Some(number(n)? * k)
+}
+
+/// “严格”格式里带单位的数，换成平常格式用的：字号是半点，图形是 EMU，别的是二十分之一点。
+fn plain(e: &El) -> El {
+    let k = match &*e.name {
+        "sz" | "szCs" | "kern" | "position" => 2.0,
+        "ext" | "off" | "chExt" | "chOff" | "extent" | "effectExtent" | "ln" | "bodyPr"
+        | "anchor" | "inline" | "simplePos" => 12700.0,
+        _ => 20.0,
+    };
+    let own = matches!(&*e.name, "tblW" | "tcW" | "tblInd" | "zoom");
+    let attrs = e.attrs.iter().map(|(n, v)| {
+        let v = match (points(v), v.strip_suffix('%').and_then(number)) {
+            (Some(p), _) => (p * k).to_string().into(),
+            (_, Some(p)) if e.is("w") => p.to_string().into(),
+            (_, Some(p)) if !own => (p * 1000.0).to_string().into(),
+            _ => v.clone(),
+        };
+        (n.clone(), v)
+    });
+    Node {
+        name: e.name.clone(),
+        attrs: attrs.collect(),
+        kids: e.kids.iter().map(plain).collect(),
+        text: e.text.clone(),
+    }
+    .into()
 }
 
 pub fn truth(v: &str) -> bool {

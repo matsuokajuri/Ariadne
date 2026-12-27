@@ -327,6 +327,8 @@ pub fn named(name: &str) -> Option<Color> {
 pub struct Fonts {
     pub latin: String,
     pub ea: String,
+    /// 阿拉伯文、希伯来文、泰文这些用的。
+    pub cs: String,
     scripts: HashMap<String, String>,
 }
 
@@ -376,6 +378,7 @@ impl Theme {
             Fonts {
                 latin: face("latin"),
                 ea: face("ea"),
+                cs: face("cs"),
                 scripts: f
                     .iter()
                     .flat_map(|f| f.all("font"))
@@ -904,6 +907,35 @@ pub enum Fill {
     },
 }
 
+/// 字用渐变来填，写成样式。
+pub fn ink(fill: &Fill) -> Option<String> {
+    let Fill::Gradient {
+        stops,
+        angle,
+        round,
+    } = fill
+    else {
+        return None;
+    };
+    let list: Vec<String> = stops
+        .iter()
+        .map(|(at, c)| format!("{} {}%", c.css(), r2(at * 100.0)))
+        .collect();
+    let list = list.join(",");
+    let kind = match round {
+        Some((x, y, _)) => format!(
+            "radial-gradient(at {}% {}%,{list})",
+            r2(x * 100.0),
+            r2(y * 100.0)
+        ),
+        None => format!("linear-gradient({}deg,{list})", r2(angle + 90.0)),
+    };
+    Some(format!(
+        // 底不铺到边：印成 PDF 时，框的边上会留下一圈淡淡的线。
+        "background:{kind} center/calc(100% - 1.5px) calc(100% - 1.5px) no-repeat;-webkit-background-clip:text;-webkit-text-fill-color:transparent;"
+    ))
+}
+
 #[derive(Clone, Debug)]
 pub struct Line {
     pub color: Color,
@@ -1175,12 +1207,13 @@ impl Kit {
         &self.sheet
     }
 
-    /// 坏了、没显示出来的，给用户看的话。
-    pub fn torn(&self) -> Vec<String> {
+    /// 坏了、没显示出来的，给用户看的话。`broken` 是浏览器解不开的图片数。
+    pub fn torn(&self, broken: usize) -> Vec<String> {
         let bad = self.pkg.as_ref().map_or(0, Package::damaged);
         let lost = self.pics.known.values().filter(|i| i.is_none()).count();
-        let pictures = tf!("{n} 张图片未显示", n = lost);
         let others = bad.saturating_sub(lost);
+        let lost = lost + broken;
+        let pictures = tf!("{n} 张图片未显示", n = lost);
         let others = (others > 0).then(|| tf!("已跳过 {n} 处损坏的数据", n = others));
         let pictures = (lost > 0).then_some(pictures);
         let linked = self.outside.len();
@@ -2149,6 +2182,13 @@ pub fn split_word(text: &str, hint: bool) -> Vec<(bool, String)> {
         }
     }
     out
+}
+
+/// 阿拉伯文、希伯来文、泰文、印度各种文字：Word 另有一套字号、粗细和字体给它们。
+pub fn complex(c: char) -> bool {
+    matches!(c as u32,
+        0x590..=0x8FF | 0x900..=0xEFF | 0xF00..=0x109F | 0x1780..=0x17FF
+        | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE)
 }
 
 /// SVG 里的一行字。

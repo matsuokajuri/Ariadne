@@ -178,9 +178,7 @@ fn font(d: &[u8]) -> Option<String> {
     if s(2)? & 8 != 0 {
         out.push_str("<strike/>");
     }
-    if u8_at(d, 8)? != 0 {
-        out.push_str("<u/>");
-    }
+    out.push_str(super::look::under(u8_at(d, 8)?));
     match s(6)? {
         1 => out.push_str("<vertAlign val=\"superscript\"/>"),
         2 => out.push_str("<vertAlign val=\"subscript\"/>"),
@@ -323,7 +321,7 @@ pub(super) fn dxf(d: &[u8]) -> Option<String> {
                 if u16_at(v, 0)? == 0 {
                     "<u val=\"none\"/>".into()
                 } else {
-                    "<u/>".into()
+                    super::look::under(u16_at(v, 0)? as u8).into()
                 },
             ),
             28 => put(&mut font, on("i")),
@@ -792,16 +790,30 @@ fn sparkline_group(d: &[u8]) -> Option<String> {
         inner.push_str(&colored(name, c.take(8)?));
     }
     let (high, low) = (c.f64()?, c.f64()?);
-    c.f64()?;
+    let weight = c.f64()?;
     let kind = match c.u32()? {
         1 => "column",
         2 => "stacked",
         _ => "line",
     };
     let mut out = format!(
-        "<sparklineGroup type=\"{kind}\" negative=\"{}\"",
-        flags >> 8 & 1
+        "<sparklineGroup type=\"{kind}\" lineWeight=\"{weight}\" displayEmptyCellsAs=\"{}\"",
+        ["gap", "zero", "span", "gap"][usize::from(flags >> 1 & 3)]
     );
+    for (i, name) in [
+        (3, "markers"),
+        (4, "high"),
+        (5, "low"),
+        (6, "first"),
+        (7, "last"),
+        (8, "negative"),
+        (9, "displayXAxis"),
+        (15, "rightToLeft"),
+    ] {
+        if flags >> i & 1 != 0 {
+            let _ = write!(out, " {name}=\"1\"");
+        }
+    }
     // 上下限自己定的才写。
     if flags >> 11 & 15 == 0 && high > low {
         let _ = write!(out, " manualMax=\"{high}\" manualMin=\"{low}\"");
@@ -827,6 +839,7 @@ fn sheet(d: &[u8], r: &Reader, fonts: &[String]) -> String {
     let mut home = (0, 0);
     let mut spot = String::new();
     let mut looked = false;
+    let mut tint = String::new();
     // 正写着的那条规则：开头已经写了，里面的还没收尾。
     let mut open = false;
     // 数据条的开头，和跟在后面的颜色。
@@ -863,12 +876,21 @@ fn sheet(d: &[u8], r: &Reader, fonts: &[String]) -> String {
                     cells.push_str(&t);
                 }
             }
+            147 => {
+                let c = d
+                    .get(3..11)
+                    .map_or_else(String::new, |c| colored("tabColor", c));
+                if !c.is_empty() {
+                    tint = format!("<sheetPr>{c}</sheetPr>");
+                }
+            }
             137 if !looked => {
                 looked = true;
                 let f = c.u16().unwrap_or(0);
                 c.u32();
                 view = format!(
-                    " showGridLines=\"{}\" showZeros=\"{}\" rightToLeft=\"{}\" topLeftCell=\"{}\"",
+                    " showFormulas=\"{}\" showGridLines=\"{}\" showZeros=\"{}\" rightToLeft=\"{}\" topLeftCell=\"{}\"",
+                    f >> 1 & 1,
                     f >> 2 & 1,
                     f >> 4 & 1,
                     f >> 5 & 1,
@@ -1070,7 +1092,7 @@ fn sheet(d: &[u8], r: &Reader, fonts: &[String]) -> String {
         cells.push_str("</row>");
     }
     format!(
-        "<worksheet {NS}><sheetViews><sheetView{view}>{pane}</sheetView></sheetViews><sheetFormatPr{format}/><cols>{cols}</cols><sheetData>{cells}</sheetData><mergeCells>{merges}</mergeCells>{rules}<hyperlinks>{links}</hyperlinks>{drawing}<tableParts>{parts}</tableParts><extLst><ext><conditionalFormattings>{newer}</conditionalFormattings><sparklineGroups>{sparks}</sparklineGroups></ext></extLst></worksheet>"
+        "<worksheet {NS}>{tint}<sheetViews><sheetView{view}>{pane}</sheetView></sheetViews><sheetFormatPr{format}/><cols>{cols}</cols><sheetData>{cells}</sheetData><mergeCells>{merges}</mergeCells>{rules}<hyperlinks>{links}</hyperlinks>{drawing}<tableParts>{parts}</tableParts><extLst><ext><conditionalFormattings>{newer}</conditionalFormattings><sparklineGroups>{sparks}</sparklineGroups></ext></extLst></worksheet>"
     )
 }
 

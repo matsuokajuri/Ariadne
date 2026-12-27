@@ -376,6 +376,10 @@ impl Maker<'_> {
     pub fn shape(&mut self, e: &El, from: (f64, f64)) -> Option<Drawn> {
         if e.at("layer")
             .is_some_and(|l| self.o.hidden.iter().any(|h| h == l))
+            || matches!(
+                e.at("ooo:display").or(e.at("display")),
+                Some("none" | "printer")
+            )
         {
             return None;
         }
@@ -1165,6 +1169,12 @@ impl Maker<'_> {
             .filter(|k| matches!(&*k.name, "p" | "h" | "list" | "table" | "section"))
             .cloned()
             .collect();
+        // 连在一起的文本框：字都在第一个里，后面的只写着接第几个。
+        let link = own
+            .at("name")
+            .and_then(|n| self.text.chains.get(n))
+            .copied();
+        let link = link.filter(|_| self.kind == Kind::Text);
         let held = |k: &El| {
             !k.words().trim().is_empty()
                 || k.find("frame").is_some()
@@ -1173,7 +1183,7 @@ impl Maker<'_> {
                     .any(|n| k.find(n).is_some())
                 || k.find("s").is_some()
         };
-        if !kids.iter().any(held) {
+        if !kids.iter().any(held) && link.is_none_or(|l| l.1 == 0) {
             return String::new();
         }
         let inset = |side: &str, d: f64| {
@@ -1232,8 +1242,15 @@ impl Maker<'_> {
         }
         b.push_str("</bodyPr>");
         if self.kind == Kind::Text {
+            let id = match link {
+                Some((i, k)) if k > 0 => {
+                    return format!("<linkedTxbx id=\"s{i}\" seq=\"{k}\"/>{b}");
+                }
+                Some((i, _)) => format!(" id=\"s{i}\""),
+                None => String::new(),
+            };
             let t = self.boxed(&kids, chain, spot, solid);
-            return format!("<txbx><txbxContent>{t}</txbxContent></txbx>{b}");
+            return format!("<txbx{id}><txbxContent>{t}</txbxContent></txbx>{b}");
         }
         let t = self.paragraphs(&kids, own, chain);
         format!("<txBody>{b}{t}</txBody>")

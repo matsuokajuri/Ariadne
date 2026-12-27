@@ -24,7 +24,7 @@ fn print_table(path: &str, t: &dyn Table, brief: bool) {
         }
         for r in 0..rows.min(20_000) {
             for c in 0..columns.min(200) {
-                if let Some(j) = t.jump(i, (r, c), (-1.0, -1.0)) {
+                if let Some(j) = t.jump(i, (r, c), (-1.0, -1.0), None) {
                     links += 1;
                     if !brief {
                         println!("→ {} {j:?}", t.spot(i, r, c).name);

@@ -1789,6 +1789,11 @@ fn pies(c: &mut Canvas<'_, '_>, p: &Plot, a: Area, full: bool) {
     let r = r / (1.0 + burst.min(1.0));
     let (cx, cy) = (a.x + a.w / 2.0, a.y + a.h / 2.0);
     let first = p.e.val_num("firstSliceAng").unwrap_or(0.0);
+    let r = if hole > 0.0 || full {
+        r
+    } else {
+        r.min(shrink(c, p, rings[0], a, first)).max(r * 0.5)
+    };
     let ring = r * (1.0 - hole) / rings.len().max(1) as f64;
     for (k, s) in rings.iter().enumerate() {
         let (r1, r0) = if hole > 0.0 {
@@ -1895,6 +1900,14 @@ fn pies(c: &mut Canvas<'_, '_>, p: &Plot, a: Area, full: bool) {
                 let mut q = (ox + rr * u.0, oy + rr * u.1);
                 if !inside {
                     q = beyond(q, u, &t, ty.size);
+                    // 再放不下的，也不伸到图表外面去。
+                    let (wide, tall) = block(&t, ty.size);
+                    let keep = |v: f64, long: f64, all: f64| {
+                        v.min(all - long / 2.0 - 2.0).max(long / 2.0 + 2.0)
+                    };
+                    if ty.tag.as_ref().is_none_or(|g| g.by == (0.0, 0.0)) {
+                        q = (keep(q.0, wide, c.size.0), keep(q.1, tall, c.size.1));
+                    }
                 }
                 if let Some(g) = &mut ty.tag {
                     g.swing((ox, oy), q);
@@ -1921,10 +1934,51 @@ impl Tag {
     }
 }
 
+/// 这几行字有多宽多高。
+fn block(t: &str, size: f64) -> (f64, f64) {
+    let wide = t.split('\n').map(|l| width(l, size)).fold(0.0, f64::max);
+    (wide, t.split('\n').count() as f64 * size * 1.2)
+}
+
+/// 饼外面有标签时，饼最大多大才让标签都放得进 `a`。
+fn shrink(c: &mut Canvas<'_, '_>, p: &Plot, s: &Series, a: Area, first: f64) -> f64 {
+    let total: f64 = s.values.iter().flatten().map(|v| v.abs()).sum();
+    let turn = if p.e.on("counter") == Some(true) {
+        -1.0
+    } else {
+        1.0
+    };
+    let mut at = first;
+    let mut out = f64::MAX;
+    for (i, v) in s.values.iter().enumerate() {
+        let share = v.unwrap_or(0.0).abs() / total.max(1e-300);
+        let mid = (at + turn * share * 180.0 - 90.0).to_radians();
+        at += turn * share * 360.0;
+        let Some((t, ty, pos)) = c
+            .point_label(&p.e, s, i, Some(share))
+            .filter(|_| share > 0.0)
+        else {
+            continue;
+        };
+        let inside = matches!(pos.as_str(), "ctr" | "inEnd") || (pos != "outEnd" && share > 0.08);
+        if inside || ty.tag.as_ref().is_some_and(|g| g.by != (0.0, 0.0)) {
+            continue;
+        }
+        let u = (mid.cos(), mid.sin());
+        let (wide, tall) = block(&t, ty.size);
+        let far = beyond((0.0, 0.0), u, &t, ty.size);
+        for (u, far, long, half) in [(u.0, far.0, wide, a.w / 2.0), (u.1, far.1, tall, a.h / 2.0)] {
+            if u.abs() > 0.05 {
+                out = out.min((half - far.abs() - long / 2.0) / u.abs() - 4.0);
+            }
+        }
+    }
+    out
+}
+
 /// 圆外面的标签：整块字都在 `q` 朝 `u` 那一边，返回正中在哪里。
 fn beyond(q: (f64, f64), u: (f64, f64), t: &str, size: f64) -> (f64, f64) {
-    let wide = t.split('\n').map(|l| width(l, size)).fold(0.0, f64::max);
-    let tall = t.split('\n').count() as f64 * size * 1.2;
+    let (wide, tall) = block(t, size);
     let k = |v: f64| (v * 2.0).clamp(-1.0, 1.0) / 2.0;
     (q.0 + wide * k(u.0), q.1 + tall * k(u.1))
 }

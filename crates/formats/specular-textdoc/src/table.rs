@@ -15,6 +15,8 @@ const SAMPLE_ROWS: usize = 1000;
 #[derive(Clone, Debug)]
 pub struct Table {
     pub delimiter: u8,
+    /// What ends a row: a line feed, or a carriage return alone in files of the old Mac kind.
+    line: u8,
     start: usize,
     end: usize,
     marks: Vec<u64>,
@@ -28,7 +30,8 @@ pub struct Table {
 /// The delimiter of the lines in `sample` (outside quotes): the candidate whose count per
 /// line is the same on most lines; comma when nothing settles it.
 pub fn sniff_delimiter(sample: &[u8]) -> u8 {
-    let lines: Vec<&[u8]> = sample.split(|&b| b == b'\n').take(50).collect();
+    let line = line_end(sample);
+    let lines: Vec<&[u8]> = sample.split(|&b| b == line).take(50).collect();
     // A last line cut off by the sample's edge is left out.
     let lines = if lines.len() > 1 {
         &lines[..lines.len() - 1]
@@ -68,8 +71,23 @@ pub fn sniff_delimiter(sample: &[u8]) -> u8 {
     best.0
 }
 
-/// Where the row starting at `at` ends (its line end, or `end`), skipping quoted fields.
-fn row_end(data: &[u8], mut at: usize, end: usize, d: u8) -> usize {
+/// What ends the rows of `sample`: a carriage return when there are only those outside quotes.
+fn line_end(sample: &[u8]) -> u8 {
+    let mut quoted = false;
+    let mut mac = false;
+    for (i, &c) in sample.iter().enumerate() {
+        match c {
+            b'"' => quoted = !quoted,
+            b'\n' if !quoted => return b'\n',
+            b'\r' if !quoted && sample.get(i + 1) != Some(&b'\n') => mac = true,
+            _ => {}
+        }
+    }
+    if mac { b'\r' } else { b'\n' }
+}
+
+/// Where the row starting at `at` ends (its `line` end, or `end`), skipping quoted fields.
+fn row_end(data: &[u8], mut at: usize, end: usize, d: u8, line: u8) -> usize {
     let data = &data[..end];
     let mut field_start = true;
     loop {
@@ -90,9 +108,9 @@ fn row_end(data: &[u8], mut at: usize, end: usize, d: u8) -> usize {
                 }
             }
         }
-        match scan::find2(data, at, d, b'\n') {
+        match scan::find2(data, at, d, line) {
             None => return end,
-            Some(i) if data[i] == b'\n' => return i,
+            Some(i) if data[i] == line => return i,
             Some(i) => {
                 at = i + 1;
                 field_start = true;
@@ -172,11 +190,12 @@ impl Table {
         let d = delimiter.unwrap_or_else(|| {
             sniff_delimiter(&data[start..end.min(start + crate::encoding::SAMPLE)])
         });
+        let line = line_end(&data[start..end.min(start + crate::encoding::SAMPLE)]);
         let mut marks = vec![start as u64];
         let mut rows = 0u64;
         let mut at = start;
         while at < end {
-            let e = row_end(data, at, end, d);
+            let e = row_end(data, at, end, d, line);
             // Blank lines are no rows (as other readers skip them).
             if blank(&data[at..e]) {
                 at = e + 1;
@@ -193,6 +212,7 @@ impl Table {
         }
         let mut t = Table {
             delimiter: d,
+            line,
             start,
             end,
             marks,
@@ -233,7 +253,7 @@ impl Table {
         let mut at = self.marks.get(mark).copied().unwrap_or(self.start as u64) as usize;
         let mut row = mark as u64 * STEP;
         while row < self.rows && out.len() < n && at <= self.end {
-            let e = row_end(data, at, self.end, self.delimiter);
+            let e = row_end(data, at, self.end, self.delimiter, self.line);
             if blank(&data[at..e]) {
                 at = e + 1;
                 continue;
@@ -271,6 +291,14 @@ mod tests {
     }
 
     #[test]
+    fn returns_alone_end_rows() {
+        let d = b"a,b\r1,2\r3,\"x\ry\"\r";
+        let t = Table::build(d, 0, None, &|| false).unwrap();
+        assert_eq!((t.len(), t.columns), (3, 2));
+        assert_eq!(t.rows(d, 2, 1)[0][1].as_ref(), b"x\ry");
+    }
+
+    #[test]
     fn quoting_and_header() {
         let d =
             b"name,note,n\r\n\"Smith, J\",\"said \"\"hi\"\"\nthen left\",3\r\nplain,5\" screen,4\n";
@@ -285,6 +313,14 @@ mod tests {
         assert_eq!(rows[1][2].as_ref(), b"4");
         let t = Table::build(b"1,2\n3,4\n", 0, None, &|| false).unwrap();
         assert!(!t.header);
+    }
+
+    #[test]
+    fn rows_of_old_macs() {
+        let d = b"name;n\r\"a\nb\";1\rc;2\r";
+        let t = Table::build(d, 0, None, &|| false).unwrap();
+        assert_eq!((t.len(), t.columns, t.delimiter), (3, 2, b';'));
+        assert_eq!(t.rows(d, 1, 1)[0][0].as_ref(), b"a\nb");
     }
 
     /// The `csv` crate as the oracle: every row and field of a generated table with quotes,

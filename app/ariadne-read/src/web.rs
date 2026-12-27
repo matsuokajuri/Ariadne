@@ -25,7 +25,7 @@ use crate::accents;
 use crate::coding;
 use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
-use crate::site::{Kind, Site};
+use crate::site::{self, Kind, Site};
 
 /// 整个过程最多等多久。
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -63,6 +63,11 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let kind = Kind::of(&crate::extension(source.path()));
     if kind == Kind::Packed && !source.path().is_file() {
         return None;
+    }
+    if kind == Kind::Packed
+        && let Some(b) = site::mended(source.bytes())
+    {
+        return Some(packed(&browser, &b, true).and_then(|p| p.show(source)));
     }
     let site = Site::new(source, kind);
     Some(print(&browser, site, true).and_then(|p| p.show(source)))
@@ -142,12 +147,8 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
     let browser = find()?;
     let run = || {
         let page = if kind == "mht" {
-            // 单文件网页只能从文件里开，还得叫这个扩展名，所以在临时目录里放一份。
-            let dir = Scratch::new().map_err(failed)?;
-            let page = dir.dir.join("page.mht");
-            std::fs::write(&page, source.bytes()).map_err(failed)?;
-            let page = Arc::new(Source::open(&page).map_err(failed)?);
-            print(&browser, Site::new(&page, Kind::Packed), false)?
+            let fixed = site::mended(source.bytes());
+            packed(&browser, fixed.as_deref().unwrap_or(source.bytes()), false)?
         } else {
             // Word、Excel 的文件里用不着脚本。
             print(&browser, Site::new(source, Kind::Html), false)?
@@ -155,6 +156,15 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
         page.show(source)
     };
     Some(run())
+}
+
+/// 单文件网页只能从文件里开，还得叫这个扩展名，所以在临时目录里放一份。
+fn packed(browser: &Path, b: &[u8], scripts: bool) -> Result<Printed> {
+    let dir = Scratch::new().map_err(failed)?;
+    let page = dir.dir.join("page.mht");
+    std::fs::write(&page, b).map_err(failed)?;
+    let page = Arc::new(Source::open(&page).map_err(failed)?);
+    print(browser, Site::new(&page, Kind::Packed), scripts)
 }
 
 /// 这台电脑能不能排版网页。

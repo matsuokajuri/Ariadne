@@ -30,6 +30,7 @@ mod rules;
 mod shapes;
 mod smart;
 pub mod table;
+mod vml;
 mod xlsx;
 mod xml;
 
@@ -101,7 +102,9 @@ impl Made {
         for (i, k) in self.kit.tall.iter().filter(|_| !self.open) {
             s.push_str(&format!("y{i}:{k:.3},"));
         }
-        s.push_str("};\n");
+        s.push_str("},LOST=");
+        s.push_str(&serde_json::Value::from(t!("图片未显示")).to_string());
+        s.push_str(";\n");
         s.push_str(SCRIPT);
         s.push_str("</script></body></html>");
         s
@@ -389,7 +392,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         contents: (contents.len() > 1).then(|| contents.into()),
         markup: made.review.changed.then_some(made.review.markup),
         remarks: made.review.done(&seen["remarks"]).into(),
-        torn: made.kit.torn(),
+        torn: made.kit.torn(seen["lost"].as_u64().unwrap_or(0) as usize),
     });
     Ok(Arc::new(Leaf {
         inner,

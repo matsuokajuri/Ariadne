@@ -100,7 +100,14 @@ struct Block {
 }
 
 pub fn parquet(source: &Arc<Source>, name: String) -> Made {
-    let f = File::open(source.bytes()).map_err(DecodeError::Unsupported)?;
+    let f = File::open(source.bytes()).map_err(|e| {
+        // 目录在最后面，没有它就是没下载完。
+        if source.bytes().ends_with(b"PAR1") || source.bytes().ends_with(b"PARE") {
+            DecodeError::Unsupported(e)
+        } else {
+            DecodeError::Truncated("Parquet".into())
+        }
+    })?;
     let mut groups = vec![0];
     for g in &f.row_groups {
         groups.push(groups[groups.len() - 1] + g.rows);
@@ -156,7 +163,11 @@ pub fn parquet(source: &Arc<Source>, name: String) -> Made {
         groups,
         cache: Mutex::default(),
     };
-    Ok((what, vec![(name, Box::new(table) as Box<dyn Records>)]))
+    Ok((
+        what,
+        vec![(name, Box::new(table) as Box<dyn Records>)],
+        Vec::new(),
+    ))
 }
 
 impl Parquet {
@@ -403,7 +414,11 @@ pub fn arrow(source: &Arc<Source>, name: String) -> Made {
         batches: ipc.batches,
         starts,
     };
-    Ok((what, vec![(name, Box::new(table) as Box<dyn Records>)]))
+    Ok((
+        what,
+        vec![(name, Box::new(table) as Box<dyn Records>)],
+        Vec::new(),
+    ))
 }
 
 fn item(a: &Arr, f: &Field, i: usize) -> Datum {

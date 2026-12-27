@@ -290,6 +290,66 @@ impl Reading {
     }
 }
 
+/// Whether all there is beyond ASCII are the signs of measurements and prices (`°C`, `µL`,
+/// `£3.50`, `±0.5`), each by itself among ASCII: too few for a guess, which would take each
+/// and its neighbour for a Chinese character. The Western and the Cyrillic Windows sets have
+/// them at the same places.
+fn only_signs(b: &[u8]) -> bool {
+    let at = |i: Option<usize>| i.and_then(|i| b.get(i)).copied().unwrap_or(b' ');
+    let mut any = false;
+    for (i, &c) in b.iter().enumerate().filter(|(_, c)| !c.is_ascii()) {
+        let (before, after) = (at(i.checked_sub(1)), at(Some(i + 1)));
+        let ends = !after.is_ascii_alphanumeric();
+        let ok = match c {
+            // ° º
+            0xB0 | 0xBA => {
+                (matches!(after, b'C' | b'F' | b'K') && !at(Some(i + 2)).is_ascii_alphanumeric())
+                    || ends && !before.is_ascii_alphabetic()
+            }
+            // µ
+            0xB5 => matches!(
+                after,
+                b'g' | b'l'
+                    | b'L'
+                    | b'm'
+                    | b's'
+                    | b'A'
+                    | b'V'
+                    | b'F'
+                    | b'W'
+                    | b'M'
+                    | b'N'
+                    | b'J'
+                    | b'S'
+                    | b'H'
+                    | b'P'
+                    | b' '
+                    | b'/'
+            ),
+            // £ ¥ €
+            0xA3 | 0xA5 | 0x80 => {
+                after.is_ascii_digit()
+                    || before.is_ascii_digit()
+                    || ends && !before.is_ascii_alphanumeric()
+            }
+            // ± × ÷
+            0xB1 | 0xD7 | 0xF7 => after.is_ascii_digit() || after == b' ' || after == b'/',
+            // ² ³ ¹
+            0xB2 | 0xB3 | 0xB9 => ends && before.is_ascii_alphanumeric(),
+            // © ® §
+            0xA9 | 0xAE | 0xA7 => ends || after.is_ascii_digit(),
+            // ¼ ½ ¾
+            0xBC..=0xBE => ends,
+            _ => false,
+        };
+        if !ok || !before.is_ascii() || !after.is_ascii() {
+            return false;
+        }
+        any = true;
+    }
+    any
+}
+
 /// The character set of a file by its [`sample`]; `dos` for DOS art (`.nfo`, `.diz`), `hint`
 /// a language code for the legacy guess. `None`: the bytes are not text.
 pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> {
@@ -326,12 +386,23 @@ pub fn detect_with(
         let charset = Charset::of(e);
         return Some(Detected { charset, bom: 0 });
     }
-    if sample.contains(&0) {
-        return None;
+    // A few zeros in a text (a line a device cut short), or many after it (a log a power cut
+    // left unfinished), do not make it binary.
+    let end = sample.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+    let (sample, padded) = (&sample[..end], end < sample.len());
+    let zeros = sample.iter().filter(|&&b| b == 0).count();
+    if zeros > 0 || padded {
+        let plain = |b: &u8| *b == 0 || !specular_subs::charset::is_stray(*b);
+        if zeros > (sample.len() / 200).max(1)
+            || !sample.contains(&b'\n')
+            || !sample.iter().all(plain)
+        {
+            return None;
+        }
     }
     let controls = sample
         .iter()
-        .filter(|&&b| specular_subs::charset::is_stray(b))
+        .filter(|&&b| b != 0 && specular_subs::charset::is_stray(b))
         .count();
     if !dos && controls * 20 > sample.len().max(1) {
         return None;
@@ -359,6 +430,8 @@ pub fn detect_with(
         }
         if utf8 > old.len() {
             Charset::Utf8
+        } else if only_signs(&old) {
+            Charset::Legacy(encoding_rs::WINDOWS_1252)
         } else {
             let e = specular_subs::charset::detect(&old, hint);
             Charset::of(second(e, &old))
@@ -399,6 +472,23 @@ mod tests {
         let mut b = ascii.into_bytes();
         b.extend(late.bytes());
         assert_eq!(found(&b), Some(Charset::Utf8));
+    }
+
+    #[test]
+    fn signs_of_measurements() {
+        let found = |b: &[u8]| detect(b, false, None).map(|d| d.charset);
+        let west = Some(Charset::Legacy(encoding_rs::WINDOWS_1252));
+        for b in [
+            &b"Time,Temp (\xB0C)\n1,20.5\n"[..],
+            b"Vol (\xB5L),x\n1,2\n",
+            b"item,price\ntea,\xA33.50\n",
+            b"angle\n90\xB0\n45\xB0\n",
+            b"area,m\xB2\n3,\xB10.5\n",
+        ] {
+            assert_eq!(found(b), west, "{b:x?}");
+        }
+        let b = gbk("温度\n二十度\n");
+        assert_ne!(found(&b), west);
     }
 
     #[test]
@@ -503,5 +593,26 @@ mod tests {
         // Binary data.
         assert_eq!(d(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", false), None);
         assert_eq!(d(&[1, 2, 3, 4, 5, 6, 7, b'a'], false), None);
+    }
+
+    fn name(b: &[u8]) -> Option<Charset> {
+        detect(b, false, None).map(|d| d.charset)
+    }
+
+    #[test]
+    fn a_few_signs_are_western() {
+        let west = Some(Charset::Legacy(encoding_rs::WINDOWS_1252));
+        assert_eq!(name(b"Time,Temp (\xB0C),Vol (\xB5L)\n1,2,3\n"), west);
+        assert_eq!(name(b"item,price\nbook,\xA33.50\n"), west);
+    }
+
+    #[test]
+    fn stray_zeros_are_still_text() {
+        assert_eq!(name(b"a,b\n1\0,2\n"), Some(Charset::Utf8));
+        let mut log = b"one line\n".to_vec();
+        log.resize(3000, 0);
+        assert_eq!(name(&log), Some(Charset::Utf8));
+        assert_eq!(name(b"RIFF\0\0\0\0"), None);
+        assert_eq!(name(b"a\0\n\0\x01\x02\0\0b\0"), None);
     }
 }

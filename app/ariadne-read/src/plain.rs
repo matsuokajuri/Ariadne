@@ -680,7 +680,7 @@ pub fn chinese_first(guess: Charset, body: &[u8]) -> bool {
     {
         return false;
     }
-    let (mut common, mut all) = (0u32, 0u32);
+    let (mut common, mut all, mut first) = (0u32, 0u32, 0u32);
     let mut b = body[..body.len().min(1 << 16)].iter().copied();
     while let Some(lead) = b.next() {
         if lead < 0x81 {
@@ -693,9 +693,11 @@ pub fn chinese_first(guess: Charset, body: &[u8]) -> bool {
         }
         all += 1;
         common += u32::from((0xB0..=0xD7).contains(&lead) && trail >= 0xA1);
+        first += u32::from((0xB0..=0xC8).contains(&lead) && trail >= 0xA1);
     }
-    // 韩文也落在这一段，字数够多时猜得准，听它的。
-    let korean = e == encoding_rs::EUC_KR && all >= 60;
+    // 韩文也落在这一段，字数够多时猜得准，听它的。韩文字母都在这一段的前一半，
+    // 八个以上的汉字很难碰巧全在那里。
+    let korean = e == encoding_rs::EUC_KR && (all >= 60 || all >= 8 && first == all);
     common >= 2 && common * 100 >= all * 85 && !korean
 }
 

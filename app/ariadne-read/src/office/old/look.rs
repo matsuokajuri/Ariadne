@@ -165,6 +165,17 @@ impl<'g> Rules<'g> {
     }
 }
 
+/// 下划线的种类。
+pub fn under(kind: u8) -> &'static str {
+    match kind {
+        0 => "",
+        2 => "<u val=\"double\"/>",
+        0x21 => "<u val=\"singleAccounting\"/>",
+        0x22 => "<u val=\"doubleAccounting\"/>",
+        _ => "<u/>",
+    }
+}
+
 /// “比大小”和“公式”两种。
 fn plain(kind: u8, op: u8) -> Option<String> {
     let ops = [
@@ -180,8 +191,11 @@ fn plain(kind: u8, op: u8) -> Option<String> {
     Some(if kind == 1 {
         let op = ops.get(usize::from(op).checked_sub(1)?)?;
         format!("cellIs\" operator=\"{op}\"")
-    } else {
+    } else if kind == 2 {
         "expression\"".into()
+    } else {
+        // 别的软件写坏的，Excel 也不理会。
+        return None;
     })
 }
 

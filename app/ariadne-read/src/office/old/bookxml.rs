@@ -353,9 +353,13 @@ fn face(f: &El, name: &str) -> String {
             let _ = write!(o, "<{to}/>");
         }
     }
-    if f.at("Underline").is_some_and(|u| u != "None") {
-        o.push_str("<u/>");
-    }
+    o.push_str(match f.at("Underline") {
+        None | Some("None") => "",
+        Some("Double") => "<u val=\"double\"/>",
+        Some("SingleAccounting") => "<u val=\"singleAccounting\"/>",
+        Some("DoubleAccounting") => "<u val=\"doubleAccounting\"/>",
+        _ => "<u/>",
+    });
     match f.at("VerticalAlign") {
         Some("Superscript") => o.push_str("<vertAlign val=\"superscript\"/>"),
         Some("Subscript") => o.push_str("<vertAlign val=\"subscript\"/>"),

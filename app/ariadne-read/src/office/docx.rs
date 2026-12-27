@@ -1,6 +1,6 @@
 //! 文字文档：样式一层层算清楚，写成网页，由 `page.js` 分页。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use super::draw::{self, Color, ColorMap, EMU, Kit, Look, Theme, r2};
@@ -8,7 +8,8 @@ use super::numbers;
 use super::review::{self, Mark, Review};
 use super::shapes::{self, Host, TextSetup};
 use super::xml::{El, Package, Rels, escape, number, truth};
-use super::{Made, bend, link};
+use super::{Made, bend, link, vml};
+use vml::length;
 
 struct Style {
     kind: String,
@@ -27,7 +28,8 @@ struct Level {
     suff: String,
     p: Option<El>,
     r: Option<El>,
-    right: bool,
+    /// 往左靠还是居中，写成样式的名字；平常的是空的。
+    side: &'static str,
     picture: Option<String>,
 }
 
@@ -67,10 +69,14 @@ struct Flow {
 
 struct Field {
     code: String,
+    /// 旧式表单的那一格：打没打勾、选了第几项。
+    form: Option<El>,
     /// 点一下去哪。
     link: Option<String>,
     shown: bool,
     hide: bool,
+    /// 结果外面套了一层，结束时要合上。
+    wrapped: bool,
 }
 
 struct Word {
@@ -101,6 +107,10 @@ struct Word {
     /// 脚注、尾注各用了哪些，按出现的先后。
     used: [Vec<String>; 2],
     note_kind: [String; 2],
+    /// 注从几号起、要不要每节重来；现在数到几了；已经给出去的编号。
+    note_from: [(i64, bool); 2],
+    note_at: [i64; 2],
+    labels: [Vec<String>; 2],
     /// 正在写第几条注的内容。
     inside: Option<(usize, usize)>,
     depth: usize,
@@ -108,13 +118,23 @@ struct Word {
     /// 这一节的纸和边距（宽、高、左、右、上、下），按百分比定大小的图形要用。
     paper: [f64; 6],
     size: Option<(f64, f64)>,
+    /// 旧式图形引用的样子（`shapetype`）。
+    kinds: HashMap<String, El>,
+    /// 行号的样子。
+    line_class: String,
+    /// 正在写页眉页脚。
+    running: bool,
+    /// 页眉页脚要引用的样式，正文里用到的地方作上记号。
+    wanted: HashSet<String>,
     review: Review,
 }
 
 /// 开关属性：样式之间每多一层就翻一次。
-const TOGGLES: [&str; 9] = [
+const TOGGLES: [&str; 11] = [
     "b",
     "i",
+    "bCs",
+    "iCs",
     "caps",
     "smallCaps",
     "strike",
@@ -132,6 +152,8 @@ struct Run {
     para: Vec<El>,
     table: Vec<El>,
     base: Option<El>,
+    /// 阿拉伯文、希伯来文、泰文这类字，另用一套字号、粗细和字体。
+    complex: bool,
     /// 在目录里：Word 给每条套了超链接样式，但不照着画下划线。
     toc: bool,
 }
@@ -155,6 +177,11 @@ impl Run {
         number(self.val(n)?)
     }
     fn on(&self, n: &str) -> bool {
+        let n = match n {
+            "b" if self.complex => "bCs",
+            "i" if self.complex => "iCs",
+            _ => n,
+        };
         if let Some(v) = self.direct.as_ref().and_then(|d| d.on(n)) {
             return v;
         }
@@ -166,7 +193,8 @@ impl Run {
         base || one(&self.char_style) ^ one(&self.para) ^ one(&self.table)
     }
     fn size(&self) -> f64 {
-        self.num("sz").unwrap_or(20.0) / 2.0
+        let own = if self.complex { "szCs" } else { "sz" };
+        self.num(own).unwrap_or(20.0) / 2.0
     }
 }
 
@@ -225,14 +253,19 @@ fn edge(e: Option<&El>, look: &Look<'_>, dark: bool) -> Option<String> {
 
 /// 颜色属性；自动的返回 `None`。
 fn color_of(e: &El, key: &str, look: &Look<'_>) -> Option<Color> {
-    if let Some(c) = e.at(key).filter(|c| *c != "auto") {
-        return Color::hex(c).or_else(|| draw::named(c));
-    }
     let (theme, tint, shade) = if key == "fill" {
         ("themeFill", "themeFillTint", "themeFillShade")
     } else {
         ("themeColor", "themeTint", "themeShade")
     };
+    // 两个都写了应当一样；有的程序只改主题颜色，旁边留着黑色没动。
+    let stale = e.at(theme).is_some_and(|t| look.scheme(t).is_some());
+    if let Some(c) = e
+        .at(key)
+        .filter(|c| *c != "auto" && !(stale && *c == "000000"))
+    {
+        return Color::hex(c).or_else(|| draw::named(c));
+    }
     let c = look.scheme(e.at(theme)?)?;
     let hex = |n: &str| {
         e.at(n)
@@ -280,7 +313,16 @@ impl Host for Word {
     }
 
     fn text(&mut self, sp: &El, _: &TextSetup, look: &Look<'_>, kit: &mut Kit) -> Option<String> {
+        // 连在一起的文本框：字都在第一个里，后面的只写着接第几个。
+        let part = |id: &str, n: f64, s: &str| {
+            let id: String = id.chars().filter(char::is_ascii_alphanumeric).collect();
+            format!(r#"<div data-lk="{id},{n}">{s}</div>"#)
+        };
+        if let Some(l) = sp.kid("linkedTxbx") {
+            return Some(part(l.at("id")?, l.num("seq").unwrap_or(1.0), ""));
+        }
         let c = sp.down("txbx/txbxContent")?;
+        let first = sp.kid("txbx").and_then(|t| t.at("id"));
         let color = sp.down("style/fontRef").and_then(|f| look.color_in(f));
         let w = sp
             .down("spPr/xfrm/ext")
@@ -293,7 +335,66 @@ impl Host for Word {
             ..Place::default()
         };
         let s = self.inner(c, &place, look, kit);
-        Some(s).filter(|s| !s.is_empty())
+        let s = Some(s).filter(|s| !s.is_empty())?;
+        Some(match first {
+            Some(id) => part(id, 0.0, &s),
+            None => s,
+        })
+    }
+
+    fn bends(&mut self, sp: &El, look: &Look<'_>, kit: &mut Kit) -> Option<Vec<bend::Row>> {
+        let c = sp.down("txbx/txbxContent")?;
+        let color = sp.down("style/fontRef").and_then(|f| look.color_in(f));
+        let mut out = Vec::new();
+        for p in c.all("p") {
+            let direct = p.kid("pPr");
+            let id = direct.and_then(|d| d.val("pStyle"));
+            let id = id.unwrap_or(&self.default_p);
+            let base = Run {
+                para: self.style_parts(id, "rPr"),
+                base: self.base_r.clone(),
+                ..Run::default()
+            };
+            let styles = self.style_parts(id, "pPr");
+            let side = direct.into_iter().chain(&styles).find_map(|e| e.val("jc"));
+            let mut row = bend::Row {
+                spans: Vec::new(),
+                side: match side {
+                    Some("center" | "both" | "distribute") => 0.5,
+                    Some("right" | "end") => 1.0,
+                    _ => 0.0,
+                },
+            };
+            let mut runs = Vec::new();
+            p.find_all("r", &mut runs);
+            for r in runs {
+                let text: String = r.all("t").map(|t| t.text.as_str()).collect();
+                let run = self.run(r.kid("rPr"), &base);
+                let text = if run.on("caps") {
+                    text.to_uppercase()
+                } else {
+                    text
+                };
+                let own = run.kid("color").and_then(|c| color_of(c, "val", look));
+                let own = own.or(color).unwrap_or(Color::BLACK);
+                let fill = ink(&run, look).unwrap_or(draw::Fill::Solid(own));
+                for (east, s) in draw::split_word(&text, run.at_hint()) {
+                    row.spans.push(bend::Span {
+                        text: s,
+                        families: self.font(&run, east, look).to_vec(),
+                        bold: run.on("b"),
+                        italic: run.on("i"),
+                        size: run.size(),
+                        spacing: twips(run.num("spacing")),
+                        fill: fill.clone(),
+                        line: rim(&run, look),
+                    });
+                }
+            }
+            out.push(row);
+        }
+        let _ = kit;
+        Some(out).filter(|o| o.iter().any(|r| !r.spans.is_empty()))
     }
 }
 
@@ -371,7 +472,21 @@ impl Word {
                 "Times New Roman".to_owned()
             }
         };
-        if east {
+        if r.complex {
+            let cs = r.all().filter_map(|e| e.kid("rFonts")).find_map(|f| {
+                let theme = f.at("cstheme").map(|t| {
+                    if t.starts_with("major") {
+                        look.theme.major.cs.clone()
+                    } else {
+                        look.theme.minor.cs.clone()
+                    }
+                });
+                theme
+                    .filter(|n| !n.is_empty())
+                    .or_else(|| f.at("cs").map(str::to_owned))
+            });
+            [cs.unwrap_or_else(|| "Times New Roman".into()), find(false)]
+        } else if east {
             [find(true), find(false)]
         } else {
             [find(false), find(true)]
@@ -384,6 +499,9 @@ impl Word {
         let mut size = full;
         let mut css = String::new();
         let mut up = r.num("position").unwrap_or(0.0) / 2.0;
+        if up != 0.0 {
+            css.push_str("--up:1;");
+        }
         match r.val("vertAlign") {
             Some("superscript") => {
                 size *= 0.65;
@@ -450,6 +568,9 @@ impl Word {
         }
         if r.on("strike") || r.on("dstrike") {
             deco.push("line-through");
+            if r.on("dstrike") && deco.len() == 1 {
+                css.push_str("text-decoration-style:double;");
+            }
         }
         if !deco.is_empty() {
             // 下划线从头画到尾，不避开字母的尾巴。
@@ -475,6 +596,13 @@ impl Word {
         }
         if r.on("outline") {
             css.push_str("-webkit-text-stroke:.4pt currentcolor;-webkit-text-fill-color:#fff;");
+        }
+        if r.on("emboss") {
+            css.push_str("color:#fff;text-shadow:.05em .05em 0 #555,-.02em -.02em 0 #ccc;");
+        } else if r.on("imprint") {
+            css.push_str("color:#fff;text-shadow:-.05em -.05em 0 #555,.02em .02em 0 #ccc;");
+        } else if r.on("shadow") {
+            css.push_str("text-shadow:.07em .07em 0 #aaa;");
         }
         if let Some(e) = r.val("em").filter(|e| *e != "none") {
             let (mark, at) = match e {
@@ -502,6 +630,7 @@ impl Word {
         {
             let _ = write!(css, "border:{b};");
         }
+        css.push_str(&effects(r, look));
         css
     }
 
@@ -514,12 +643,66 @@ impl Word {
         kit: &mut Kit,
         out: &mut String,
     ) {
+        // 复杂文种的字单独一段一段地写；标明了是从右往左的，整截都算。
+        if !r.complex {
+            let mut turned = r.clone();
+            turned.complex = true;
+            if r.on("rtl") || r.on("cs") {
+                return self.put(s, &turned, place, look, kit, out);
+            }
+            if s.chars().any(draw::complex) {
+                let mut rest = s;
+                while let Some(c) = rest.chars().next() {
+                    let is = draw::complex(c);
+                    // 中间的空格跟着前面走。
+                    let end = rest.find(|c: char| c != ' ' && draw::complex(c) != is);
+                    let (a, b) = rest.split_at(end.unwrap_or(rest.len()));
+                    rest = b;
+                    if is {
+                        self.put(a, &turned, place, look, kit, out);
+                    } else {
+                        self.plain(a, r, place, look, kit, out);
+                    }
+                }
+                return;
+            }
+        }
+        self.plain(s, r, place, look, kit, out);
+    }
+
+    /// 一截字，不用再分文种的。
+    fn plain(
+        &self,
+        s: &str,
+        r: &Run,
+        place: &Place,
+        look: &Look<'_>,
+        kit: &mut Kit,
+        out: &mut String,
+    ) {
         let hint = r.at_hint();
         let wide = r.num("w").filter(|w| (*w - 100.0).abs() > 1.0 && *w > 0.0);
         let small = r.on("smallCaps") && !r.on("caps");
         let mut parts = Vec::new();
+        let words = r.val("u") == Some("words");
         for (east, s) in draw::split_word(s, hint) {
             let mut css = self.run_css(r, east, place, look);
+            // “只给字加下划线”：空格底下不画。
+            if words && s.contains(' ') {
+                let bare = css.replace(
+                    "text-decoration-line:underline",
+                    "text-decoration-line:none",
+                );
+                for s in s.split_inclusive(' ') {
+                    let (a, b) = s.split_at(s.trim_end_matches(' ').len());
+                    for (css, s) in [(&css, a), (&bare, b)] {
+                        if !s.is_empty() {
+                            parts.push((east, css.clone(), s.to_owned()));
+                        }
+                    }
+                }
+                continue;
+            }
             if small && !east {
                 // 小型大写：Word 画成八成大小，不用字体自己的，也不用浏览器的七成。
                 css = css.replace("font-variant-caps:small-caps;", "");
@@ -593,7 +776,7 @@ impl Word {
         if place.in_table && self.cell_gap && flow.after > 0.0 {
             let _ = write!(
                 flow.out,
-                r#"<div class="gap" style="height:{}pt"></div>"#,
+                r#"<div class="gap" style="block-size:{}pt"></div>"#,
                 r2(flow.after)
             );
         }
@@ -645,7 +828,7 @@ impl Word {
                     if flow.after > 0.0 {
                         let _ = write!(
                             flow.out,
-                            r#"<div class="gap" style="height:{}pt"></div>"#,
+                            r#"<div class="gap" style="block-size:{}pt"></div>"#,
                             r2(flow.after)
                         );
                     }
@@ -665,6 +848,11 @@ impl Word {
                 }
                 "altChunk" => flow.out.push_str(&shapes::note(
                     t!("嵌入文档，暂不支持显示"),
+                    place.width.max(60.0),
+                    40.0,
+                )),
+                "subDoc" => flow.out.push_str(&shapes::note(
+                    t!("子文档，暂不支持显示"),
                     place.width.max(60.0),
                     40.0,
                 )),
@@ -926,14 +1114,19 @@ impl Word {
         if which == Some(true) && hanging != 0.0 {
             first = -hanging;
         }
+        // 缩进说的是行首、行尾，边框说的是左边、右边：从右往左的段落里两样正好对调。
+        let rtl = props.on("bidi").unwrap_or(false);
+        let ends = [
+            ("start", left, if rtl { "right" } else { "left" }),
+            ("end", right, if rtl { "left" } else { "right" }),
+        ];
         let mut edges = String::new();
-        for (n, k) in [("left", "left"), ("right", "right")] {
+        for (k, inset, n) in ends {
             if let Some((b, s)) = side(n) {
-                let _ = write!(edges, "border-{k}:{b};");
                 let _ = write!(
                     edges,
-                    "margin-{k}:{}pt;padding-{k}:{}pt;",
-                    r2(if k == "left" { left } else { right } - s),
+                    "border-inline-{k}:{b};margin-inline-{k}:{}pt;padding-inline-{k}:{}pt;",
+                    r2(inset - s),
                     r2(s)
                 );
             }
@@ -941,11 +1134,11 @@ impl Word {
         if self.open {
             // LibreOffice 的边框画在缩进的里面，Word 画在外面。
             edges.clear();
-            for (n, d) in [("left", left), ("right", right)] {
+            for (k, d, n) in ends {
                 if let Some((b, s)) = side(n) {
                     let _ = write!(
                         edges,
-                        "border-{n}:{b};margin-{n}:{}pt;padding-{n}:{}pt;",
+                        "border-inline-{k}:{b};margin-inline-{k}:{}pt;padding-inline-{k}:{}pt;",
                         r2(d),
                         r2(s)
                     );
@@ -971,19 +1164,23 @@ impl Word {
                 flow.out.insert_str(i + j, " data-j=\"\"");
             }
             if let Some((b, s)) = &tops[2] {
-                let _ = write!(css, "border-top:{b};");
+                let _ = write!(css, "border-block-start:{b};");
                 before += s;
             }
-            let _ = write!(css, "padding-top:{}pt;", r2(before));
+            let _ = write!(css, "padding-block-start:{}pt;", r2(before));
             before = 0.0;
         } else if let Some((b, s)) = &tops[0] {
-            let _ = write!(css, "border-top:{b};padding-top:{}pt;", r2(*s));
+            let _ = write!(
+                css,
+                "border-block-start:{b};padding-block-start:{}pt;",
+                r2(*s)
+            );
         }
         if let Some((b, s)) = &tops[1] {
-            let _ = write!(css, "border-bottom:{b};padding-bottom:{}pt;", r2(*s));
+            let _ = write!(css, "border-block-end:{b};padding-block-end:{}pt;", r2(*s));
         }
         if before != 0.0 {
-            let _ = write!(css, "margin-top:{}pt;", r2(before));
+            let _ = write!(css, "margin-block-start:{}pt;", r2(before));
         }
         if !framed {
             // 有底纹的，缩进的地方不上色。
@@ -993,20 +1190,19 @@ impl Word {
                 "padding"
             };
             if left != 0.0 {
-                let _ = write!(css, "{k}-left:{}pt;", r2(left));
+                let _ = write!(css, "{k}-inline-start:{}pt;", r2(left));
             }
             if right != 0.0 {
-                let _ = write!(css, "{k}-right:{}pt;", r2(right));
+                let _ = write!(css, "{k}-inline-end:{}pt;", r2(right));
             }
         }
         if first != 0.0 {
             let _ = write!(css, "text-indent:{}pt;", r2(first));
         }
-        let rtl = props.on("bidi").unwrap_or(false);
+        // “左对齐”说的是靠行首。
         css.push_str(match props.at("jc", "val").unwrap_or("left") {
             "center" => "text-align:center;",
-            "right" | "end" if !rtl => "text-align:right;",
-            "left" | "start" if rtl => "text-align:right;",
+            "right" | "end" => "text-align:end;",
             "both" | "lowKashida" | "mediumKashida" | "highKashida" => "text-align:justify;",
             "distribute" => {
                 "text-align:justify;text-align-last:justify;text-justify:inter-character;"
@@ -1044,6 +1240,12 @@ impl Word {
             }
         }
         let mut open = format!(r#"<div class="{class}" data-l="{height}""#);
+        if props.on("suppressLineNumbers") == Some(true) {
+            open.push_str(" data-u=\"\"");
+        }
+        if !key.is_empty() {
+            open.push_str(" data-x=\"\"");
+        }
         let marks = link::marks(&link::bookmarks(p, &mut self.marks));
         // 制表位，靠前的来源可以取消靠后的。
         let mut stops: Vec<(f64, String, String)> = Vec::new();
@@ -1109,6 +1311,14 @@ impl Word {
                     "{label}{}",
                     words.split_whitespace().collect::<Vec<_>>().join(" ")
                 )))
+            );
+        }
+        if !self.running && self.wanted.contains(&id) {
+            let label = number.as_ref().map_or("", |n| n.1.trim());
+            let _ = write!(
+                open,
+                " data-y='{}'",
+                attr(&format!("[{},{},{}]", json(&id), json(&words), json(label)))
             );
         }
         let count = parts.len();
@@ -1251,8 +1461,8 @@ impl Word {
             self.put(&text, &r, place, look, kit, &mut html);
         }
         html = html.replace("text-decoration", "x-text-decoration");
-        if l.right {
-            html = format!(r#"<span class="nr">{html}</span>"#);
+        if !l.side.is_empty() {
+            html = format!(r#"<span class="{}"><span>{html}</span></span>"#, l.side);
         }
         if !html.is_empty() || !l.text.is_empty() {
             let class = kit.class(&self.run_css(&r, false, place, look));
@@ -1328,8 +1538,93 @@ impl Word {
                 f.hide = true;
                 self.equation(&code, run, place, look, kit, out);
             }
+            "FORMCHECKBOX" => {
+                let Some(b) = f.form.as_ref().and_then(|f| f.kid("checkBox")).cloned() else {
+                    return;
+                };
+                f.hide = true;
+                let on = b.on("checked").or(b.on("default")).unwrap_or(false);
+                let mut run = run.clone();
+                if let Some(v) = b.val("size") {
+                    run.direct = Some(with(run.direct.as_ref(), "sz", v));
+                }
+                self.put(if on { "☒" } else { "☐" }, &run, place, look, kit, out);
+            }
+            "FORMDROPDOWN" => {
+                let Some(l) = f.form.as_ref().and_then(|f| f.kid("ddList")).cloned() else {
+                    return;
+                };
+                f.hide = true;
+                let i = l.val_num("result").or(l.val_num("default")).unwrap_or(0.0);
+                let text = l.all("listEntry").nth(i as usize);
+                let text = text.and_then(|t| t.at("val")).unwrap_or("").to_owned();
+                self.put(&text, run, place, look, kit, out);
+            }
+            "STYLEREF" if self.running => {
+                // 每页不一样，分好页再填；填不上的用文件里存着的。
+                if let Some((id, how)) = self.refers(&code) {
+                    let class = kit.class(&self.run_css(run, false, place, look));
+                    let _ = write!(
+                        out,
+                        r#"<span class="sr" data-y='{}' data-w="{how}" data-k="{class}">"#,
+                        attr(&json(&id))
+                    );
+                    self.wanted.insert(id);
+                    if let Some(f) = self.fields.last_mut() {
+                        f.wrapped = true;
+                    }
+                }
+            }
             _ => {}
         }
+    }
+
+    /// `STYLEREF` 引用哪个样式，后面跟着哪几个开关。
+    fn refers(&self, code: &str) -> Option<(String, String)> {
+        let rest = code.get(8..)?.trim();
+        let (name, rest) = match rest.strip_prefix(['"', '“']) {
+            Some(r) => r.split_once(['"', '”'])?,
+            None => rest.split_once(' ').unwrap_or((rest, "")),
+        };
+        let how: String = rest
+            .split('\\')
+            .skip(1)
+            .filter_map(|s| s.chars().next())
+            .filter(|c| c.is_ascii_alphabetic())
+            .collect();
+        // 只写一个数的是第几级标题；内置的标题，界面是什么语言就写成什么。
+        let level = name.trim_start_matches(|c: char| !c.is_ascii_digit());
+        let built = level.len() == 1
+            && [
+                "",
+                "标题",
+                "標題",
+                "見出し",
+                "제목",
+                "heading",
+                "überschrift",
+                "titre",
+            ]
+            .contains(&name[..name.len() - 1].trim().to_lowercase().as_str());
+        let name = if built {
+            format!("heading {level}")
+        } else {
+            name.to_lowercase()
+        };
+        let mut found: Vec<&String> = self
+            .styles
+            .iter()
+            .filter(|(id, s)| {
+                let own = s.e.val("name").unwrap_or("").to_lowercase();
+                let other = s.e.val("aliases").unwrap_or("").to_lowercase();
+                own == name
+                    || id.to_lowercase() == name
+                    || other.split(',').any(|a| a.trim() == name)
+            })
+            .map(|s| s.0)
+            .collect();
+        found.sort();
+        Some((found.first()?.to_string(), how))
     }
 
     /// `EQ` 域：分数、根号、带圈字和注音。
@@ -1361,8 +1656,40 @@ impl Word {
         kit: &mut Kit,
         parts: &mut Vec<String>,
     ) {
-        for k in &parent.kids {
+        let mut at = 0;
+        while let Some(k) = parent.kids.get(at) {
+            at += 1;
             match &*k.name {
+                // “调整宽度”：编号相同的几截字，合起来正好这么宽。
+                "r" if k
+                    .down("rPr/fitText")
+                    .is_some_and(|f| f.num("val").is_some()) =>
+                {
+                    let of = |k: &El| {
+                        let f = k.down("rPr/fitText")?;
+                        Some((f.at("id").map(str::to_owned), f.num("val")?.to_bits()))
+                    };
+                    let same = of(k);
+                    let more = parent.kids[at..].iter();
+                    at += more.take_while(|n| n.is("r") && of(n) == same).count();
+                    let from = parent.kids[..at].iter().rposition(|n| std::ptr::eq(n, k));
+                    let mut some = vec![String::new()];
+                    for r in &parent.kids[from.unwrap_or(at - 1)..at] {
+                        self.one_run(r, base, place, look, kit, &mut some);
+                    }
+                    let w = same.map_or(0.0, |s| f64::from_bits(s.1) / 20.0);
+                    let s = some.concat();
+                    if !s.is_empty() {
+                        push(
+                            parts,
+                            &format!(r#"<span class="fw" data-w="{}">{s}</span>"#, r2(w)),
+                        );
+                    }
+                }
+                "subDoc" => push(
+                    parts,
+                    &shapes::note(t!("子文档，暂不支持显示"), place.width.max(60.0), 40.0),
+                ),
                 "r" => self.one_run(k, base, place, look, kit, parts),
                 "hyperlink" => {
                     let to = match k.at("r:id").and_then(|id| look.rels.link(id)) {
@@ -1405,9 +1732,11 @@ impl Word {
                     let run = self.run(k.find("rPr"), base);
                     self.fields.push(Field {
                         code: k.at("instr").unwrap_or("").to_owned(),
+                        form: None,
                         link: None,
                         shown: true,
                         hide: false,
+                        wrapped: false,
                     });
                     let mut s = String::new();
                     self.field(&run, place, look, kit, &mut s);
@@ -1415,7 +1744,9 @@ impl Word {
                     if self.visible() {
                         self.runs(k, base, place, look, kit, parts);
                     }
-                    self.fields.pop();
+                    if self.fields.pop().is_some_and(|f| f.wrapped) {
+                        push(parts, "</span>");
+                    }
                 }
                 "oMath" | "oMathPara" => {
                     let run = self.run(k.find("rPr").filter(|r| r.kid("rFonts").is_some()), base);
@@ -1450,6 +1781,11 @@ impl Word {
     ) {
         let run = self.run(r.kid("rPr"), base);
         let hidden = run.on("vanish");
+        let called = r
+            .down("rPr/rStyle")
+            .and_then(|s| s.at("val"))
+            .filter(|s| !self.running && self.wanted.contains(*s))
+            .map(|id| attr(&json(id)));
         let change = r.kid("rPr").and_then(|p| Some((p, p.kid("rPrChange")?)));
         if let Some((now, c)) = change {
             let what = match c.kid("rPr") {
@@ -1466,9 +1802,11 @@ impl Word {
                     match k.at("fldCharType") {
                         Some("begin") => self.fields.push(Field {
                             code: String::new(),
+                            form: k.kid("ffData").cloned(),
                             link: None,
                             shown: false,
                             hide: false,
+                            wrapped: false,
                         }),
                         Some("separate") => {
                             self.field(&run, place, look, kit, &mut s);
@@ -1480,7 +1818,9 @@ impl Word {
                             if self.fields.last().is_some_and(|f| !f.shown) {
                                 self.field(&run, place, look, kit, &mut s);
                             }
-                            self.fields.pop();
+                            if self.fields.pop().is_some_and(|f| f.wrapped) {
+                                s.push_str("</span>");
+                            }
                         }
                     }
                     push(parts, &s);
@@ -1503,8 +1843,62 @@ impl Word {
             }
             let mut s = String::new();
             match &*k.name {
-                "t" | "delText" => self.put(&k.text, &run, place, look, kit, &mut s),
-                "tab" | "ptab" => self.put("\t", &run, place, look, kit, &mut s),
+                "t" | "delText" => match run.kid("eastAsianLayout") {
+                    Some(l) if l.flag("combine") == Some(true) => {
+                        // 两行小字占一行的高，外面可以有括号。
+                        let (a, b) = match l.at("combineBrackets") {
+                            Some("round") => ("（", "）"),
+                            Some("square") => ("［", "］"),
+                            Some("angle") => ("〈", "〉"),
+                            Some("curly") => ("｛", "｝"),
+                            _ => ("", ""),
+                        };
+                        let n = k.text.chars().count().div_ceil(2);
+                        let (one, two): (String, String) = (
+                            k.text.chars().take(n).collect(),
+                            k.text.chars().skip(n).collect(),
+                        );
+                        let class = kit.class(&self.run_css(&run, true, place, look));
+                        let _ = write!(
+                            s,
+                            r#"<span class="t {class}">{a}<span class="tw"><span>{}</span><span>{}</span></span>{b}</span>"#,
+                            escape(&one),
+                            escape(&two)
+                        );
+                    }
+                    Some(l) if l.flag("vert") == Some(true) => {
+                        let class = kit.class(&self.run_css(&run, false, place, look));
+                        // “适应行宽”：太长的压进一个字高里。
+                        let n = k.text.chars().map(|c| if c.is_ascii() { 0.5 } else { 1.0 });
+                        let n: f64 = n.sum();
+                        let small = if l.flag("vertCompress") == Some(true) && n > 1.0 {
+                            format!(r#" style="font-size:{}em""#, r2(1.0 / n))
+                        } else {
+                            String::new()
+                        };
+                        let _ = write!(
+                            s,
+                            r#"<span class="t {class}"><span class="vt"{small}>{}</span></span>"#,
+                            escape(&k.text)
+                        );
+                    }
+                    _ => self.put(&k.text, &run, place, look, kit, &mut s),
+                },
+                "tab" => self.put("\t", &run, place, look, kit, &mut s),
+                "ptab" => {
+                    self.put("\t", &run, place, look, kit, &mut s);
+                    let to = ["relativeTo", "alignment", "leader"].map(|n| {
+                        let v = k.at(n).unwrap_or("");
+                        v.chars()
+                            .filter(char::is_ascii_alphabetic)
+                            .collect::<String>()
+                    });
+                    s = s.replacen(
+                        r#"class="tab""#,
+                        &format!(r#"class="tab" data-pt="{}""#, to.join(",")),
+                        1,
+                    );
+                }
                 "noBreakHyphen" => self.put("\u{2011}", &run, place, look, kit, &mut s),
                 "softHyphen" => self.put("\u{ad}", &run, place, look, kit, &mut s),
                 "cr" => self.put("\n", &run, place, look, kit, &mut s),
@@ -1551,11 +1945,15 @@ impl Word {
                     if let Some(id) = k.at("id").filter(|i| self.notes[which].contains_key(*i)) {
                         self.used[which].push(id.to_owned());
                         let n = self.used[which].len();
+                        // 自己带记号的不占编号。
                         let text = if custom {
                             String::new()
                         } else {
-                            numbers::count(n as i64, &self.note_kind[which])
+                            let at = self.note_from[which].0 + self.note_at[which];
+                            self.note_at[which] += 1;
+                            numbers::count(at, &self.note_kind[which])
                         };
+                        self.labels[which].push(text.clone());
                         let class = kit.class(&self.run_css(&run, false, place, look));
                         let kind = if which == 0 { "fn" } else { "en" };
                         let _ = write!(
@@ -1567,7 +1965,7 @@ impl Word {
                 }
                 "footnoteRef" | "endnoteRef" => {
                     if let Some((which, n)) = self.inside {
-                        let text = numbers::count(n as i64, &self.note_kind[which]);
+                        let text = self.labels[which].get(n - 1).cloned().unwrap_or_default();
                         let class = kit.class(&self.run_css(&run, false, place, look));
                         let _ = write!(
                             s,
@@ -1617,6 +2015,9 @@ impl Word {
             }
             if let Some(to) = self.link() {
                 s = link::tie(&s, to);
+            }
+            if let Some(id) = called.as_ref().filter(|_| k.is("t")) {
+                s = format!("<span data-y='[{id}]'>{s}</span>");
             }
             match &*k.name {
                 "t" | "delText" => self.review.hear(&k.text),
@@ -1752,10 +2153,7 @@ impl Word {
     fn picture(&mut self, e: &El, look: &Look<'_>, kit: &mut Kit) -> String {
         let mut out = String::new();
         for k in &e.kids {
-            if matches!(
-                &*k.name,
-                "shape" | "rect" | "roundrect" | "oval" | "line" | "group" | "polyline"
-            ) {
+            if vml::is_shape(&k.name) {
                 out.push_str(&self.vml(k, None, look, kit));
             }
         }
@@ -1768,13 +2166,13 @@ impl Word {
         e: &El,
         text: &str,
         size: (f64, f64),
-        fill: Option<Color>,
+        fill: &draw::Fill,
         kit: &mut Kit,
     ) -> Option<String> {
-        let kind = e.at("type")?.rsplit("_t").next()?.parse().ok()?;
+        let kind = vml::kind(e)?;
         let adjust: Vec<Option<f64>> = e.at("adj").unwrap_or("").split(',').map(number).collect();
         let (name, adjust) = bend::old(kind, &adjust)?;
-        if name == "textPlain" {
+        if name == "textPlain" && matches!(fill, draw::Fill::Solid(_) | draw::Fill::None) {
             return None;
         }
         let adjust = adjust.into_iter().map(|(k, v)| (k, v as f64)).collect();
@@ -1806,7 +2204,7 @@ impl Word {
                 italic: get("font-style") == Some("italic"),
                 size: 36.0,
                 spacing: 0.0,
-                fill: fill.map_or(draw::Fill::None, draw::Fill::Solid),
+                fill: fill.clone(),
                 line: edge.clone(),
             }],
             side: 0.5,
@@ -1857,30 +2255,34 @@ impl Word {
                 number(b.trim()).or(length(b))?,
             ))
         };
-        let line = e.is("line").then(|| {
-            let p = |n: &str| {
-                pair(e.at(n).map(|v| v.replace("pt", "")).as_deref()).unwrap_or((0.0, 0.0))
-            };
-            (p("from"), p("to"))
+        // 用点写的（直线、曲线、折线），框就是这些点占的地方。
+        let points = vml::points(e, &|v, down| match within {
+            Some((kx, ky, ox, oy)) => {
+                let v = number(v).or_else(|| length(v)).unwrap_or(0.0);
+                if down { (v - oy) * ky } else { (v - ox) * kx }
+            }
+            None => length(v).unwrap_or(0.0),
         });
-        if let Some(((ax, ay), (bx, by))) = line {
-            let k = within.unwrap_or((1.0, 1.0, 0.0, 0.0));
-            let f = |x: f64, y: f64| ((x - k.2) * k.0, (y - k.3) * k.1);
-            let ((ax, ay), (bx, by)) = (f(ax, ay), f(bx, by));
-            (x, y, w, h) = (ax.min(bx), ay.min(by), (ax - bx).abs(), (ay - by).abs());
-        }
-        let color = |v: Option<&str>| {
-            let v = v?.split([' ', '[']).next()?;
-            Color::hex(v).or_else(|| draw::named(v))
-        };
-        let kind = e.at("type").unwrap_or("");
+        let points = points.map(|mut list| {
+            let side = |f: fn(f64, f64) -> f64, from: f64| {
+                list.iter()
+                    .fold((from, from), |a, p| (f(a.0, p.0), f(a.1, p.1)))
+            };
+            let (a, b) = (side(f64::min, f64::MAX), side(f64::max, f64::MIN));
+            (x, y, w, h) = (a.0, a.1, b.0 - a.0, b.1 - a.1);
+            for p in &mut list {
+                *p = (p.0 - a.0, p.1 - a.1);
+            }
+            list
+        });
+        let kind = vml::kind(e).unwrap_or(0);
         let image = e
             .kid("imagedata")
-            .and_then(|i| i.at("r:id").or(i.at("o:relid")))
+            .and_then(|i| i.at("r:id").or(i.at("relid")))
             .and_then(|id| look.rels.target(id))
             .map(str::to_owned);
         let named = e.kid("imagedata").and_then(|i| {
-            ["r:id", "o:relid", "r:href"]
+            ["r:id", "relid", "r:href"]
                 .iter()
                 .find_map(|k| i.at(k).filter(|v| !v.is_empty()))
         });
@@ -1889,14 +2291,13 @@ impl Word {
             .and_then(|t| t.at("string"))
             .filter(|s| !s.is_empty());
         let mut inner = String::new();
+        // 文字离框多远，看形状。
+        let mut room = [0.0; 4];
         if e.is("group") {
             let (cw, ch) = pair(e.at("coordsize")).unwrap_or((1000.0, 1000.0));
             let (ox, oy) = pair(e.at("coordorigin")).unwrap_or((0.0, 0.0));
             for k in &e.kids {
-                if matches!(
-                    &*k.name,
-                    "shape" | "rect" | "roundrect" | "oval" | "line" | "group" | "polyline"
-                ) {
+                if vml::is_shape(&k.name) {
                     inner.push_str(&self.vml(
                         k,
                         Some((w / cw.max(1.0), h / ch.max(1.0), ox, oy)),
@@ -1906,27 +2307,13 @@ impl Word {
                 }
             }
         } else {
-            let filled = e.at("filled").is_none_or(truth)
-                && named.is_none()
-                && line.is_none()
-                && !kind.ends_with("_t75");
-            let stroked =
-                e.at("stroked").is_none_or(truth) && !kind.ends_with("_t75") && art.is_none();
-            let fill = if filled {
-                color(e.at("fillcolor")).or(Some(Color::WHITE))
-            } else {
-                None
-            };
-            let opacity = e.kid("fill").and_then(|f| f.at("opacity")).and_then(|o| {
-                match o.strip_suffix('f') {
-                    Some(f) => number(f).map(|f| f / 65536.0),
-                    None => number(o),
-                }
-            });
-            let fill = fill.map(|c| Color {
-                a: opacity.unwrap_or(1.0),
-                ..c
-            });
+            let base = e
+                .at("type")
+                .and_then(|t| self.kinds.get(t.trim_start_matches('#')))
+                .cloned();
+            let props = vml::properties(e, base.as_ref(), (w, h), points.as_deref());
+            let props = props.unwrap_or_default();
+            let fill = look.fill(&props, kit).unwrap_or(draw::Fill::None);
             let data = e.kid("imagedata");
             if let Some(p) = image.as_ref().and_then(|p| kit.tinted(p, data)) {
                 let crop = e
@@ -1963,7 +2350,7 @@ impl Word {
                     kit.is_outside(look.rels, id);
                 }
                 inner.push_str(&shapes::no_picture(w, h));
-            } else if let Some(bent) = art.and_then(|t| self.bent(e, t, (w, h), fill, kit)) {
+            } else if let Some(bent) = art.and_then(|t| self.bent(e, t, (w, h), &fill, kit)) {
                 inner.push_str(&bent);
             } else if let Some(t) = art {
                 // 艺术字撑满整个框，水印就是这么做的。
@@ -1979,7 +2366,10 @@ impl Word {
                             .replace("quot", "")
                     })
                     .unwrap_or_default();
-                let c = fill.unwrap_or(Color::BLACK);
+                let c = match fill {
+                    draw::Fill::Solid(c) => c,
+                    _ => Color::BLACK,
+                };
                 let _ = write!(
                     inner,
                     r#"<svg class="g" width="{0}pt" height="{1}pt" viewBox="0 0 {0} {1}"><text class="art" data-w="{0}" data-h="{1}" x="0" y="0" font-size="100" fill="{2}" font-family="{3}">{4}</text></svg>"#,
@@ -1990,62 +2380,29 @@ impl Word {
                     escape(t)
                 );
             } else {
-                let weight = e.at("strokeweight").and_then(length).unwrap_or(0.75);
-                let edge = stroked.then(|| {
-                    let mut l = draw::Line::plain(
-                        color(e.at("strokecolor")).unwrap_or(Color::BLACK),
-                        weight,
-                    );
-                    if let Some(d) = e
-                        .kid("stroke")
-                        .and_then(|s| s.at("dashstyle"))
-                        .filter(|d| *d != "solid")
-                    {
-                        l.dash = draw::dashes(if d.contains("dot") || d.starts_with("1 1") {
-                            "sysDot"
-                        } else {
-                            "dash"
-                        });
-                    }
-                    if e.kid("stroke")
-                        .and_then(|s| s.at("endarrow"))
-                        .is_some_and(|a| a != "none")
-                    {
-                        l.tail = Some(("triangle".into(), 3.0, 3.0));
-                    }
-                    l
-                });
-                let name = match (&*e.name, kind.rsplit("_t").next().unwrap_or("")) {
-                    ("line", _) | (_, "32" | "20") => "line",
-                    ("roundrect", _) | (_, "176") => "roundRect",
-                    ("oval", _) | (_, "3") => "ellipse",
-                    (_, "4") => "diamond",
-                    (_, "5") => "triangle",
-                    (_, "13") => "rightArrow",
-                    (_, "66") => "leftArrow",
-                    (_, "67") => "downArrow",
-                    (_, "68") => "upArrow",
-                    (_, "87") => "leftBrace",
-                    (_, "88") => "rightBrace",
-                    (_, "185") => "bracketPair",
-                    (_, "186") => "bracePair",
-                    _ => "rect",
-                };
-                let mut o = super::geometry::preset(name, w, h, &super::geometry::Adjust::new());
-                if let (Some(((ax, ay), (bx, by))), Some(p)) = (line, o.pieces.first_mut())
-                    && (ax > bx) != (ay > by)
-                {
-                    p.d = format!("M0 {}L{} 0", r2(h), r2(w));
-                }
+                let outline = draw::outline(&props, w, h);
+                room = outline.text;
+                let flip = get("flip").unwrap_or("");
                 let q = draw::Place {
                     w,
                     h,
+                    flip_h: flip.contains('x'),
+                    flip_v: flip.contains('y'),
                     ..draw::Place::default()
                 };
-                let f = fill
-                    .filter(|_| name != "line")
-                    .map_or(draw::Fill::None, draw::Fill::Solid);
-                inner.push_str(&draw::paint(&o, &q, &f, edge.as_ref(), None, kit));
+                let line = look.shape_line(&props, None, kit);
+                let shadow = look.shadow(&props, None);
+                // 没有图片可画的图片框，不要露出一个白方块。
+                if kind != 75 || named.is_some() {
+                    inner.push_str(&draw::paint(
+                        &outline,
+                        &q,
+                        &fill,
+                        line.as_ref(),
+                        shadow.as_ref(),
+                        kit,
+                    ));
+                }
             }
             if let Some(c) = e.down("textbox/txbxContent") {
                 let p = Place {
@@ -2059,7 +2416,8 @@ impl Word {
                     .map(|i| i.split(',').map(|v| length(v).unwrap_or(-1.0)).collect())
                     .unwrap_or_default();
                 let pad = |i: usize, d: f64| pad.get(i).copied().filter(|v| *v >= 0.0).unwrap_or(d);
-                let (l, t, r, b) = (pad(0, 7.2), pad(1, 3.6), pad(2, 7.2), pad(3, 3.6));
+                let (l, t) = (room[0] + pad(0, 7.2), room[1] + pad(1, 3.6));
+                let (r, b) = (room[2] + pad(2, 7.2), room[3] + pad(3, 3.6));
                 let v = match get("v-text-anchor") {
                     Some("middle") => "justify-content:center;",
                     Some("bottom") => "justify-content:flex-end;",
@@ -2126,6 +2484,8 @@ impl Word {
             Some("square" | "tight" | "through") => "square",
             _ => "none",
         };
+        let gap = [("top", 0.0), ("right", 9.0), ("bottom", 0.0), ("left", 9.0)];
+        let gap = gap.map(|(n, d)| len(&format!("mso-wrap-distance-{n}")).unwrap_or(d));
         let z = get("z-index").and_then(number);
         let behind = z.is_some_and(|z| z < 0.0);
         // 衬在字下面的写成负数，差一个固定的数就是 `relativeHeight`。
@@ -2139,7 +2499,7 @@ impl Word {
             ],
             wrap,
             (behind, level),
-            [0.0, 9.0, 0.0, 9.0],
+            gap,
             "both",
             &size,
             &inner,
@@ -2275,6 +2635,19 @@ impl Word {
                 .for_each(|w| *w = share);
         }
         widths.truncate(columns);
+        // 每列都存成一样宽，格子上写的却不一样：程序生成的文件常这样，以格子写的为准。
+        let even = widths.len() > 1 && widths.iter().all(|w| (w - widths[0]).abs() < 1.0);
+        if even && !self.open {
+            let mut own = vec![0.0_f64; columns];
+            for c in rows.iter().flat_map(|r| &r.1).filter(|c| c.span == 1) {
+                let w = c.e.down("tcPr/tcW").filter(|w| w.at("type") != Some("pct"));
+                let w = w.and_then(|w| w.num("w")).unwrap_or(0.0) / 20.0;
+                own[c.col] = own[c.col].max(w);
+            }
+            if own.iter().all(|w| *w > 1.0) {
+                widths = own;
+            }
+        }
         let sum: f64 = widths.iter().sum();
         // 百分比宽度跟着页面走，存下来的列宽只当比例。
         if let Some(w) = total.filter(|w| {
@@ -2392,9 +2765,13 @@ impl Word {
             && get("tblW").is_some_and(|t| t.at("type") == Some("pct"));
         for w in &widths {
             let _ = if loose {
-                write!(html, r#"<col style="width:{}%">"#, r2(*w / sum * 100.0))
+                write!(
+                    html,
+                    r#"<col style="inline-size:{}%">"#,
+                    r2(*w / sum * 100.0)
+                )
             } else {
-                write!(html, r#"<col style="width:{}pt">"#, r2(*w))
+                write!(html, r#"<col style="inline-size:{}pt">"#, r2(*w))
             };
         }
         html.push_str("</colgroup>");
@@ -2416,7 +2793,7 @@ impl Word {
             }
             let _ = write!(html, r#"<tr class="{class}""#);
             if let Some(h) = h {
-                let _ = write!(html, r#" style="height:{}pt""#, r2(h));
+                let _ = write!(html, r#" style="block-size:{}pt""#, r2(h));
             }
             html.push('>');
             let mut at = 0;
@@ -2485,6 +2862,7 @@ impl Word {
                     edge(b.as_ref(), look, false)
                 };
                 let mut css = String::new();
+                let mut slant = Vec::new();
                 let mut thin: f64 = 0.0;
                 for (n, alt, outer, inside) in [
                     ("top", "top", top, "insideH"),
@@ -2493,12 +2871,39 @@ impl Word {
                     ("left", "start", left, "insideV"),
                 ] {
                     if let Some(b) = side(n, alt, outer, inside).filter(|b| !b.is_empty()) {
-                        let _ = write!(css, "border-{n}:{b};");
+                        let _ = write!(css, "border-{}:{b};", flowing(n));
                         // 浏览器的线宽只有整像素，多占少占的从里面补回来，不然每行都差一点。
                         let w = b.split("pt").next().and_then(|w| w.parse::<f64>().ok());
                         if let Some(w) = w.filter(|_| n == "top") {
                             thin = (w / 0.75).floor().max(1.0) * 0.75 - w;
                         }
+                    }
+                }
+                // 斜线表头。
+                for (n, line) in [("tl2br", "0 0L1 1"), ("tr2bl", "1 0L0 1")] {
+                    let b = own.and_then(|o| o.kid("tcBorders")?.kid(n));
+                    let from = |p: &El| p.down("tcPr/tcBorders")?.kid(n).cloned();
+                    let b = b.cloned().or_else(|| parts.iter().find_map(from));
+                    if let Some(l) = edge(b.as_ref(), look, false).filter(|l| !l.is_empty()) {
+                        let mut l = l.splitn(3, ' ');
+                        let w = l.next().and_then(|w| number(w.trim_end_matches("pt")));
+                        let dash = match l.next() {
+                            Some("dashed") => " stroke-dasharray='4 3'",
+                            Some("dotted") => " stroke-dasharray='1 1.5'",
+                            _ => "",
+                        };
+                        let line = format!(
+                            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'><path d='M{line}' stroke='{}' stroke-width='{}'{dash} vector-effect='non-scaling-stroke'/></svg>",
+                            l.next().unwrap_or("#000"),
+                            r2(w.unwrap_or(0.5) / 0.75)
+                        );
+                        slant.push(format!(
+                            "url(\"data:image/svg+xml,{}\") 0 0/100% 100% no-repeat",
+                            line.replace('%', "%25")
+                                .replace('#', "%23")
+                                .replace('<', "%3C")
+                                .replace('>', "%3E")
+                        ));
                     }
                 }
                 let mar = own.and_then(|o| o.kid("tcMar"));
@@ -2515,11 +2920,11 @@ impl Word {
                     .collect();
                 let _ = write!(
                     css,
-                    "padding:{}pt {}pt {}pt {}pt;",
+                    "padding-block:{}pt {}pt;padding-inline:{}pt {}pt;",
                     r2(pads[0]),
-                    r2(pads[1]),
                     r2(pads[2]),
-                    r2(pads[3])
+                    r2(pads[3]),
+                    r2(pads[1])
                 );
                 let shade = own
                     .and_then(|o| shading(o.kid("shd"), look))
@@ -2530,7 +2935,10 @@ impl Word {
                             .find_map(|s| shading(s.down("tcPr/shd"), look))
                     });
                 if let Some(c) = shade {
-                    let _ = write!(css, "background:{};", c.css());
+                    slant.push(c.css());
+                }
+                if !slant.is_empty() {
+                    let _ = write!(css, "background:{};", slant.join(","));
                 }
                 let v = own
                     .and_then(|o| o.val("vAlign"))
@@ -2633,17 +3041,20 @@ impl Word {
             }
         };
         let mut css = if loose {
-            format!("width:{}%;", r2(sum / place.width * 100.0))
+            format!("inline-size:{}%;", r2(sum / place.width * 100.0))
         } else {
-            format!("width:{}pt;", r2(sum))
+            format!("inline-size:{}pt;", r2(sum))
         };
         if shift != 0.0 {
-            let _ = write!(css, "margin-left:{}pt;", r2(shift));
+            let _ = write!(css, "margin-inline-start:{}pt;", r2(shift));
         }
+        // 从右往左的表格：第一列在最右边，整张表也靠右。
+        let back = get("bidiVisual").is_some_and(|b| b.flag("val") != Some(false));
+        let dir = if back { r#" dir="rtl""# } else { "" };
         if let Some(s) = spacing {
             let _ = write!(css, "border-collapse:separate;border-spacing:{}pt;", r2(s));
         }
-        let table = format!(r#"<table class="tb" style="{css}">{html}</table>"#);
+        let table = format!(r#"<table class="tb"{dir} style="{css}">{html}</table>"#);
         let Some(f) = float else { return table };
         let t = |n: &str| f.num(n).unwrap_or(0.0) / 20.0;
         let x = f
@@ -2703,15 +3114,9 @@ impl Word {
             let v: Vec<String> = (1..=n).map(|i| json(&numbers::count(i, kind))).collect();
             format!("[{}]", v.join(","))
         };
-        let foot = [s.kid("footnotePr"), notes.kid("footnotePr")];
-        let foot = |n: &str| {
-            foot.iter()
-                .flatten()
-                .find_map(|f| f.val(n))
-                .map(str::to_owned)
-        };
+        let rule = |n: &str| note_rule(s, notes, "footnotePr", n);
         format!(
-            r#"{{{},"lead":{},"sep":{},"level":{},"type":{},"title":{},"even":{even},"mirror":{mirror},"head":{},"foot":{},"start":{},"names":{},"va":{},"marks":{},"each":{}}}"#,
+            r#"{{{},"lead":{},"sep":{},"level":{},"type":{},"title":{},"even":{even},"mirror":{mirror},"head":{},"foot":{},"start":{},"names":{},"va":{},"marks":{},"each":{},"from":{},"rtl":{}{}}}"#,
             self.sheet(s, look),
             s.kid("first")
                 .map_or("null".into(), |f| format!("{{{}}}", self.sheet(f, look))),
@@ -2725,8 +3130,35 @@ impl Word {
                 .map_or("null".into(), |v| v.to_string()),
             names(fmt, 1200),
             json(s.val("vAlign").unwrap_or("top")),
-            names(foot("numFmt").as_deref().unwrap_or("decimal"), 99),
-            foot("numRestart").as_deref() == Some("eachPage"),
+            names(rule("numFmt").unwrap_or("decimal"), 99),
+            rule("numRestart") == Some("eachPage"),
+            rule("numStart").and_then(number).unwrap_or(1.0),
+            s.on("bidi") == Some(true),
+            self.line_numbers(s),
+        )
+    }
+
+    /// 行号：隔几行写一个、从几起、离正文多远、什么时候重来。
+    fn line_numbers(&self, s: &El) -> String {
+        let Some((l, by)) = s
+            .kid("lnNumType")
+            .and_then(|l| Some((l, l.num("countBy")?)))
+            .filter(|l| l.1 >= 1.0)
+        else {
+            return String::new();
+        };
+        format!(
+            r#","ln":{{"by":{by},"from":{},"gap":{},"mode":{},"class":{},"names":{}}}"#,
+            l.num("start").unwrap_or(0.0) + 1.0,
+            l.num("distance")
+                .filter(|d| *d > 0.0)
+                .map_or("null".into(), |d| r2(d / 20.0).to_string()),
+            json(l.at("restart").unwrap_or("newPage")),
+            json(&self.line_class),
+            l.at("fmt").map_or("null".into(), |f| {
+                let v: Vec<String> = (1..=999).map(|i| json(&numbers::count(i, f))).collect();
+                format!("[{}]", v.join(","))
+            }),
         )
     }
 
@@ -2742,7 +3174,11 @@ impl Word {
             mar("left", 1800.0),
             mar("right", 1800.0),
         );
-        let room = w - left - right - gutter;
+        let room = if upright(s) {
+            h - mar("top", 1440.0).abs() - mar("bottom", 1440.0).abs()
+        } else {
+            w - left - right - gutter
+        };
         let columns = columns(s, room);
         let cols: Vec<String> = columns
             .iter()
@@ -2766,7 +3202,7 @@ impl Word {
             }
         }
         format!(
-            r#""w":{},"h":{},"mt":{},"mr":{},"mb":{},"ml":{},"hd":{},"ft":{},"cols":[{}],"edges":{}"#,
+            r#""w":{},"h":{},"mt":{},"mr":{},"mb":{},"ml":{},"hd":{},"ft":{},"cols":[{}],"edges":{},"tb":{}"#,
             r2(w),
             r2(h),
             r2(mar("top", 1440.0)),
@@ -2777,8 +3213,128 @@ impl Word {
             r2(mar("footer", 720.0)),
             cols.join(","),
             json(&edges),
+            upright(s),
         )
     }
+}
+
+/// Word 2010 起的文字效果，名字前面都带 `w14:`：去掉以后和图形的写法一样，
+/// 只是透明度说的是“透掉多少”，正好反过来。
+fn modern(e: &El) -> El {
+    let own = |n: &str| n.trim_start_matches("w14:").to_owned();
+    let mut n = super::xml::Node {
+        name: own(&e.name).into(),
+        attrs: e
+            .attrs
+            .iter()
+            .map(|(k, v)| (own(k).into(), v.clone()))
+            .collect(),
+        kids: e.kids.iter().map(modern).collect(),
+        ..Default::default()
+    };
+    if &*n.name == "alpha"
+        && let Some((_, v)) = n.attrs.iter_mut().find(|a| &*a.0 == "val")
+        && let Some(p) = number(v)
+    {
+        *v = (100_000.0 - p).to_string().into();
+    }
+    n.into()
+}
+
+/// 字的填充，不管是哪一代的写法。
+fn ink(r: &Run, look: &Look<'_>) -> Option<draw::Fill> {
+    let f = modern(r.kid("w14:textFill")?);
+    look.fill(&f, &mut Kit::new(None))
+}
+
+/// 字的轮廓。
+fn rim(r: &Run, look: &Look<'_>) -> Option<draw::Line> {
+    let l = modern(r.kid("w14:textOutline")?);
+    look.line(Some((&l, look)), None, &mut Kit::new(None))
+}
+
+/// 渐变、轮廓、发光、阴影，写成样式。
+fn effects(r: &Run, look: &Look<'_>) -> String {
+    let mut css = String::new();
+    let fill = ink(r, look);
+    match &fill {
+        Some(draw::Fill::None) => css.push_str("-webkit-text-fill-color:transparent;"),
+        Some(draw::Fill::Solid(c)) => {
+            let _ = write!(css, "color:{};", c.css());
+        }
+        Some(f) => css.push_str(&draw::ink(f).unwrap_or_default()),
+        None => {}
+    }
+    if let Some(l) = rim(r, look) {
+        let _ = write!(
+            css,
+            "-webkit-text-stroke:{}pt {};",
+            r2(l.width),
+            l.color.css()
+        );
+    }
+    let mut shades = Vec::new();
+    if let Some(g) = r.kid("w14:glow").map(modern)
+        && let Some(c) = look.color_in(&g)
+    {
+        let w = g.num("rad").unwrap_or(0.0) / EMU;
+        // 一层太淡，叠两层才像。
+        for k in [0.5, 1.0] {
+            shades.push(format!("0 0 {}pt {}", r2(w * k), c.css()));
+        }
+    }
+    if let Some(s) = r.kid("w14:shadow").map(modern)
+        && let Some(c) = look.color_in(&s)
+    {
+        let d = s.num("dist").unwrap_or(0.0) / EMU;
+        let a = (s.num("dir").unwrap_or(0.0) / 60000.0).to_radians();
+        shades.push(format!(
+            "{}pt {}pt {}pt {}",
+            r2(d * a.cos()),
+            r2(d * a.sin()),
+            r2(s.num("blurRad").unwrap_or(0.0) / EMU),
+            c.css()
+        ));
+    }
+    if !shades.is_empty() {
+        let _ = write!(css, "text-shadow:{};", shades.join(","));
+    }
+    css
+}
+
+/// 上下左右换成跟着文字走的说法：从右往左的表格里，“左”是第一列那边。
+fn flowing(side: &str) -> &'static str {
+    match side {
+        "top" => "block-start",
+        "bottom" => "block-end",
+        "right" => "inline-end",
+        _ => "inline-start",
+    }
+}
+
+/// 注的一条规矩：这一节写了的照这一节的，没写的看整份文档的。
+fn note_rule<'a>(s: &'a El, all: &'a El, kind: &str, n: &str) -> Option<&'a str> {
+    [s, all].into_iter().find_map(|e| e.kid(kind)?.val(n))
+}
+
+/// 这一节是竖排的。
+fn upright(s: &El) -> bool {
+    matches!(
+        s.val("textDirection"),
+        Some("tbRl" | "tbRlV" | "rl" | "rlV")
+    )
+}
+
+/// 添上一个属性，压过原来的。
+fn with(props: Option<&El>, name: &str, val: &str) -> El {
+    let mut n = props.map(|p| (**p).clone()).unwrap_or_default();
+    let own = super::xml::Node {
+        name: name.into(),
+        attrs: vec![("val".into(), val.into())],
+        ..Default::default()
+    };
+    n.kids.insert(0, own.into());
+    n.into()
 }
 
 impl Run {
@@ -2834,25 +3390,6 @@ fn columns(s: &El, room: f64) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// VML 里带单位的长度，换成点。
-fn length(s: &str) -> Option<f64> {
-    let s = s.trim();
-    let i = s
-        .find(|c: char| c.is_ascii_alphabetic() || c == '%')
-        .unwrap_or(s.len());
-    let v = number(s[..i].trim())?;
-    Some(match &s[i..] {
-        "pt" => v,
-        "in" => v * 72.0,
-        "cm" => v * 72.0 / 2.54,
-        "mm" => v * 72.0 / 25.4,
-        "pc" => v * 12.0,
-        "px" | "" => v * 0.75,
-        "emu" => v / EMU,
-        _ => return None,
-    })
-}
-
 fn numbering(root: Option<&El>, rels: &Rels) -> HashMap<String, Num> {
     let Some(root) = root else {
         return HashMap::new();
@@ -2875,7 +3412,11 @@ fn numbering(root: Option<&El>, rels: &Rels) -> HashMap<String, Num> {
         suff: l.val("suff").unwrap_or("tab").to_owned(),
         p: l.kid("pPr").cloned(),
         r: l.kid("rPr").cloned(),
-        right: matches!(l.val("lvlJc"), Some("right" | "end")),
+        side: match l.val("lvlJc") {
+            Some("right" | "end") => "nr",
+            Some("center") => "nr nc",
+            _ => "",
+        },
         picture: l
             .val("lvlPicBulletId")
             .and_then(|i| pictures.get(i).cloned()),
@@ -2945,7 +3486,11 @@ pub fn convert(pkg: Package) -> Option<Made> {
         .of("officeDocument")
         .unwrap_or("word/document.xml")
         .to_owned();
-    let doc = pkg.xml(&main)?;
+    let mut doc = pkg.xml(&main)?;
+    if doc.at("conformance") == Some("strict") {
+        pkg.strict();
+        doc = pkg.xml(&main)?;
+    }
     let body = doc.kid("body")?.clone();
     let rels = pkg.rels(&main);
     let part = |kind: &str| rels.of(kind).and_then(|p| pkg.xml(p));
@@ -3056,26 +3601,22 @@ pub fn convert(pkg: Package) -> Option<Made> {
             notes(part("endnotes").as_ref(), "endnote"),
         ],
         used: [Vec::new(), Vec::new()],
-        note_kind: ["decimal".into(), "lowerRoman".into()],
+        note_kind: Default::default(),
+        note_from: [(1, false); 2],
+        note_at: [0; 2],
+        labels: Default::default(),
         inside: None,
         depth: 0,
         z: 0,
         paper: [595.3, 841.9, 90.0, 90.0, 72.0, 72.0],
         size: None,
+        kinds: HashMap::new(),
+        line_class: String::new(),
+        running: false,
+        wanted: HashSet::new(),
         review: Review::read(&pkg, &rels),
         styles,
     };
-    for (i, n) in ["footnotePr", "endnotePr"].iter().enumerate() {
-        let mut v = Vec::new();
-        body.find_all(n, &mut v);
-        if let Some(k) = v
-            .first()
-            .and_then(|e| e.val("numFmt"))
-            .or_else(|| settings.kid(n)?.val("numFmt"))
-        {
-            k.clone_into(&mut w.note_kind[i]);
-        }
-    }
     // 先把各节找出来，段落的行距要看它在哪一节。
     fn sections(e: &El, out: &mut Vec<El>) {
         for k in &e.kids {
@@ -3117,6 +3658,9 @@ pub fn convert(pkg: Package) -> Option<Made> {
         .iter()
         .map(|p| (pkg.xml(p).unwrap_or_default(), pkg.rels(p)))
         .collect();
+    for e in read.iter().map(|r| &r.0).chain([&body]) {
+        vml::types(e, &mut w.kinds);
+    }
     kit.pkg = Some(pkg);
     let look = |rels| Look {
         theme: &theme,
@@ -3127,12 +3671,30 @@ pub fn convert(pkg: Package) -> Option<Made> {
     };
     let room = |s: &El| {
         let get = |a: &str, b: &str, d: f64| s.kid(a).and_then(|e| e.num(b)).unwrap_or(d) / 20.0;
+        if upright(s) {
+            return get("pgSz", "h", 16838.0)
+                - get("pgMar", "top", 1440.0).abs()
+                - get("pgMar", "bottom", 1440.0).abs();
+        }
         get("pgSz", "w", 11906.0)
             - get("pgMar", "left", 1800.0)
             - get("pgMar", "right", 1800.0)
             - get("pgMar", "gutter", 0.0)
     };
     let set_grid = |w: &mut Word, s: &El| {
+        for (i, (n, d)) in [("footnotePr", "decimal"), ("endnotePr", "lowerRoman")]
+            .into_iter()
+            .enumerate()
+        {
+            let rule = |k: &str| note_rule(s, &settings, n, k);
+            rule("numFmt").unwrap_or(d).clone_into(&mut w.note_kind[i]);
+            let from = rule("numStart").and_then(number).unwrap_or(1.0) as i64;
+            let again = rule("numRestart") == Some("eachSect");
+            w.note_from[i] = (from, again);
+            if again {
+                w.note_at[i] = 0;
+            }
+        }
         let get = |a: &str, b: &str, d: f64| s.kid(a).and_then(|e| e.num(b)).unwrap_or(d) / 20.0;
         w.paper = [
             get("pgSz", "w", 11906.0),
@@ -3158,6 +3720,23 @@ pub fn convert(pkg: Package) -> Option<Made> {
     if let Some(s) = list.first() {
         set_grid(&mut w, s);
     }
+    let rule = |s: &&Style| {
+        s.e.val("name")
+            .is_some_and(|n| n.eq_ignore_ascii_case("line number"))
+    };
+    let run = Run {
+        char_style: w
+            .styles
+            .values()
+            .find(rule)
+            .and_then(|s| s.e.kid("rPr").cloned())
+            .into_iter()
+            .collect(),
+        para: w.style_parts(&w.default_p, "rPr"),
+        base: w.base_r.clone(),
+        ..Run::default()
+    };
+    w.line_class = kit.class(&w.run_css(&run, false, &Place::default(), &look(&rels)));
     let mut html = String::new();
     if !w.open {
         // 标点怎么收窄、行末怎么挤，由脚本按这几样来办。
@@ -3178,7 +3757,9 @@ pub fn convert(pkg: Package) -> Option<Made> {
             width: list.first().map_or(400.0, room),
             ..Place::default()
         };
+        w.running = true;
         let mut inner = w.inner(e, &p, &look(r), &mut kit);
+        w.running = false;
         // 开放文档的页眉页脚是一个框：有最小高度、底色和边框。
         if let Some(b) = e.kid("band") {
             let n = |k: &str| r2(b.num(k).unwrap_or(0.0) / 20.0);
@@ -3201,7 +3782,10 @@ pub fn convert(pkg: Package) -> Option<Made> {
                     );
                 }
             }
-            let gap = format!(r#"<div class="gap" style="height:{}pt"></div>"#, n("gap"));
+            let gap = format!(
+                r#"<div class="gap" style="block-size:{}pt"></div>"#,
+                n("gap")
+            );
             inner = format!(r#"<div class="band" style="{css}">{inner}</div>"#);
             inner = if b.flag("after") == Some(true) {
                 inner + &gap
@@ -3325,12 +3909,30 @@ pub fn convert(pkg: Package) -> Option<Made> {
     for n in &w.foot {
         let _ = write!(html, r#"<template class="note">{n}</template>"#);
     }
-    if let Some(c) = doc
+    if let Some(b) = doc
         .kid("background")
-        .and_then(|b| color_of(b, "color", &here))
         .filter(|_| settings.on("displayBackgroundShape") == Some(true))
     {
-        let _ = write!(html, r#"<style>.page{{background:{}}}</style>"#, c.css());
+        if let Some(c) = color_of(b, "color", &here) {
+            let _ = write!(html, r#"<style>.page{{background:{}}}</style>"#, c.css());
+        }
+        // 图片、纹理、渐变铺满整张纸。
+        let [pw, ph, ..] = w.paper;
+        let fill = b
+            .kid("background")
+            .filter(|v| v.kid("fill").is_some_and(|f| f.at("type").is_some()))
+            .and_then(|v| look(&rels).fill(&vml::properties(v, None, (pw, ph), None)?, &mut kit))
+            .filter(|f| !matches!(f, draw::Fill::Solid(_) | draw::Fill::None));
+        if let Some(f) = fill {
+            let q = draw::Place {
+                w: pw,
+                h: ph,
+                ..draw::Place::default()
+            };
+            let whole = draw::outline(&El::default(), pw, ph);
+            let paper = draw::paint(&whole, &q, &f, None, None, &mut kit);
+            let _ = write!(html, r#"<template class="paper">{paper}</template>"#);
+        }
     }
     html.push_str(&done);
     let open = settings
@@ -3347,4 +3949,107 @@ pub fn convert(pkg: Package) -> Option<Made> {
         open,
         review: w.review,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::old::Parts;
+    use super::*;
+
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    /// 只有正文（和样式）的文档，转成的网页。
+    fn page(body: &str, styles: &str) -> String {
+        let mut p = Parts::default();
+        p.link("", "officeDocument", "word/document.xml");
+        p.put(
+            "word/document.xml",
+            format!(r#"<document xmlns="{W}"><body>{body}<sectPr/></body></document>"#),
+        );
+        p.link("word/document.xml", "styles", "word/styles.xml");
+        p.put(
+            "word/styles.xml",
+            format!(r#"<styles xmlns="{W}">{styles}</styles>"#),
+        );
+        let made = convert(p.finish()).unwrap();
+        format!("{}{}", made.kit.css(), made.html)
+    }
+
+    #[test]
+    fn form_boxes_show_what_was_chosen() {
+        let field = |kind: &str, data: &str| {
+            format!(
+                r#"<p><r><fldChar fldCharType="begin"><ffData>{data}</ffData></fldChar></r><r><instrText> {kind} </instrText></r><r><fldChar fldCharType="end"/></r></p>"#
+            )
+        };
+        let h = page(
+            &[
+                field("FORMCHECKBOX", r#"<checkBox><checked/></checkBox>"#),
+                field("FORMCHECKBOX", r#"<checkBox><default val="0"/></checkBox>"#),
+                field(
+                    "FORMDROPDOWN",
+                    r#"<ddList><result val="1"/><listEntry val="甲"/><listEntry val="乙"/></ddList>"#,
+                ),
+            ]
+            .concat(),
+            "",
+        );
+        assert!(h.contains('☒') && h.contains('☐'), "{h}");
+        assert!(h.contains(">乙<") && !h.contains('甲'), "{h}");
+    }
+
+    #[test]
+    fn arabic_takes_its_own_size() {
+        let h = page(
+            r#"<p><pPr><bidi/></pPr><r><rPr><rtl/><sz val="20"/><szCs val="40"/><rFonts ascii="Arial" cs="Sakkal Majalla"/></rPr><t>مرحبا</t></r></p>"#,
+            "",
+        );
+        assert!(h.contains("20pt") && h.contains("Sakkal Majalla"), "{h}");
+    }
+
+    #[test]
+    fn words_squeezed_into_a_width() {
+        let h = page(
+            r#"<p><r><rPr><fitText val="1200" id="7"/></rPr><t>姓</t></r><r><rPr><fitText val="1200" id="7"/></rPr><t>名</t></r><r><t>：</t></r></p>"#,
+            "",
+        );
+        assert_eq!(
+            h.matches(r#"<span class="fw" data-w="60">"#).count(),
+            1,
+            "{h}"
+        );
+    }
+
+    #[test]
+    fn headers_quote_the_heading_of_their_page() {
+        let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let mut p = Parts::default();
+        p.link("", "officeDocument", "word/document.xml");
+        let id = p.link("word/document.xml", "header", "word/header1.xml");
+        p.put(
+            "word/document.xml",
+            format!(
+                r#"<document xmlns="{W}" xmlns:r="{r}"><body><p><pPr><pStyle val="1"/></pPr><r><t>第一章</t></r></p><sectPr><headerReference type="default" r:id="{id}"/></sectPr></body></document>"#
+            ),
+        );
+        p.put(
+            "word/header1.xml",
+            format!(
+                r#"<hdr xmlns="{W}"><p><r><fldChar fldCharType="begin"/></r><r><instrText> STYLEREF "标题 1" \n \* MERGEFORMAT </instrText></r><r><fldChar fldCharType="separate"/></r><r><t>旧的</t></r><r><fldChar fldCharType="end"/></r></p></hdr>"#
+            ),
+        );
+        p.link("word/document.xml", "styles", "word/styles.xml");
+        p.put(
+            "word/styles.xml",
+            format!(
+                r#"<styles xmlns="{W}"><style type="paragraph" styleId="1"><name val="heading 1"/></style></styles>"#
+            ),
+        );
+        let h = convert(p.finish()).unwrap().html;
+        assert!(
+            h.contains(r#"<span class="sr" data-y='"1"' data-w="n""#),
+            "{h}"
+        );
+        assert!(h.contains(r#"data-y='["1","第一章",""]'"#), "{h}");
+    }
 }

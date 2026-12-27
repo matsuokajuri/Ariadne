@@ -372,6 +372,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Cells.on_menu, |a, x, y| a.cell_menu((x, y)));
     on!(Cells.on_stretch, |a, x, y| a
         .on_table(|g, ui| g.stretch(ui, x, y)));
+    on!(Cells.on_edge_hover, |a, x| a
+        .on_table(|g, ui| g.edge_hover(ui, x)));
+    on!(Cells.on_edge_press, |a, x, more| a
+        .on_table(|g, ui| g.edge_press(ui, x, more)));
+    on!(Cells.on_edge_drag, |a, x| a
+        .on_table(|g, ui| g.edge_drag(ui, x)));
+    on!(Cells.on_edge_drop, |a| a.on_table(|g, ui| g.edge_drop(ui)));
+    on!(Cells.on_edge_fit, |a, x| a
+        .on_table(|g, ui| g.edge_fit(ui, x)));
+    on!(Cells.on_row_press, |a, y, more| a
+        .on_table(|g, ui| g.row_press(ui, y, more)));
+    on!(Cells.on_row_drag, |a, y| a
+        .on_table(|g, ui| g.row_press(ui, y, true)));
     on!(Cells.on_scroll_x, |a, f| a
         .on_table(|g, ui| g.bar(ui, f, false)));
     on!(Cells.on_scroll_y, |a, f| a

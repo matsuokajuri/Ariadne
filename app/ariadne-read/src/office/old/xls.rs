@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Shape};
-use super::look::{Rules, Tables, table_styles};
+use super::look::{Rules, Tables, table_styles, under};
 use super::pivot::Pivots;
 use super::tokens::{Age, Reader, Shelf, fault, rk};
 use super::{NS, Parts, codepage, f64_at, hex, i16_at, literal, u8_at, u16_at, u32_at, wide};
@@ -567,9 +567,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
             if s(2) & 8 != 0 {
                 xml.push_str("<strike/>");
             }
-            if x.d[10] != 0 {
-                xml.push_str("<u/>");
-            }
+            xml.push_str(under(x.d[10]));
             match s(8) {
                 1 => xml.push_str("<vertAlign val=\"superscript\"/>"),
                 2 => xml.push_str("<vertAlign val=\"subscript\"/>"),
@@ -841,6 +839,7 @@ fn sheet(
         ));
     };
     let mut heads: Vec<(u16, String)> = Vec::new();
+    let mut tint = String::new();
     let (mut cols, mut merges, mut view, mut pane, mut format) = (
         String::new(),
         String::new(),
@@ -996,12 +995,21 @@ fn sheet(
                 let f = u16_at(d, 0).unwrap_or(0);
                 frozen = f & 8 != 0;
                 view = format!(
-                    " showGridLines=\"{}\" showZeros=\"{}\" topLeftCell=\"{}{}\"",
+                    " showGridLines=\"{}\" showZeros=\"{}\" rightToLeft=\"{}\" showFormulas=\"{}\" topLeftCell=\"{}{}\"",
                     f >> 1 & 1,
                     f >> 4 & 1,
+                    f >> 6 & 1,
+                    f & 1,
                     letters(u16_at(d, 4).unwrap_or(0).into()),
                     u32::from(u16_at(d, 2).unwrap_or(0)) + 1
                 );
+            }
+            // 标签的颜色。
+            0x862 => {
+                let c = u32_at(d, 16).unwrap_or(0) & 0x7F;
+                if (8..64).contains(&c) {
+                    tint = format!("<sheetPr><tabColor indexed=\"{c}\"/></sheetPr>");
+                }
             }
             0x41 => pane = Some((u16_at(d, 0).unwrap_or(0), u16_at(d, 2).unwrap_or(0))),
             0x1B0 | 0x1B1 | 0x879 | 0x87A | 0x87B if g.r.age == Age::Eight => {
@@ -1093,7 +1101,7 @@ fn sheet(
         art.parts.link(path, "comments", &p);
     }
     format!(
-        "<worksheet {NS}><sheetViews><sheetView{view}>{pane}</sheetView></sheetViews><sheetFormatPr{format}/><cols>{cols}</cols>\
+        "<worksheet {NS}>{tint}<sheetViews><sheetView{view}>{pane}</sheetView></sheetViews><sheetFormatPr{format}/><cols>{cols}</cols>\
          <sheetData>{data}</sheetData><mergeCells>{merges}</mergeCells>{rules}<hyperlinks>{links}</hyperlinks>{drawing}</worksheet>"
     )
 }

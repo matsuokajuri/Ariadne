@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Tài liệu nhúng, chưa được hỗ trợ"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Tài liệu con, chưa hỗ trợ hiển thị"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Thay đổi định dạng"
 
@@ -1860,6 +1864,10 @@ msgstr "Ảnh GIF"
 msgid "二进制数据"
 msgstr "Dữ liệu nhị phân"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "Cơ sở dữ liệu có thể đã được mã hóa hoặc không phải là cơ sở dữ liệu SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Không thể khởi động tiến trình đọc cơ sở dữ liệu ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n} dạng xem"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n} bảng ảo không thể đọc"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Bảng ảo không đọc được: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Khung nhìn không đọc được: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "Đồ họa SmartArt (thiếu dữ liệu)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} hàng × {columns} cột"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} hàng bị ẩn"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} cột bị ẩn"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Một số đối tượng nhúng không được hiển thị"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Không thể đọc trang tính này"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Trang tính bị ẩn: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Dữ liệu văn bản bị hỏng, một số ô không thể hiển thị"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Thông tin định dạng bị thiếu hoặc bị hỏng; số, màu sắc và đường viền có thể hiển thị không đúng"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

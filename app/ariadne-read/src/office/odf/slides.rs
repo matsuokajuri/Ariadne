@@ -305,6 +305,7 @@ impl Maker<'_> {
             props: t,
             key,
             blank: true,
+            raw: false,
             link: None,
         };
         let mut runs = Runs {

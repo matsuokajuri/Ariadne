@@ -2,12 +2,12 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Instant;
 
 use ariadne_read::words::Needle;
 use ariadne_read::{Jump, Lines, Plan, Table, Tally};
-use slint::{ComponentHandle, Image, ModelRc, SharedPixelBuffer, VecModel};
+use slint::{Color, ComponentHandle, Image, ModelRc, SharedPixelBuffer, VecModel};
 use specular_anim::Waker;
 use specular_core::CancelToken;
 
@@ -36,7 +36,26 @@ struct Tile {
     k: u64,
     x: u32,
     y: u32,
+    /// 列宽改到第几版。
+    look: u32,
 }
+
+/// 每张表拖过以后的列宽：每一列从哪儿起。
+type Wide = Arc<Mutex<Vec<Option<Arc<[f64]>>>>>;
+
+/// 按在列标上以后。
+#[derive(Clone, Copy)]
+enum Held {
+    /// 拖着第几列的右边；现在拖到哪儿（逻辑像素）。
+    Edge(u64, f32),
+    /// 选着整列。
+    Column,
+}
+
+/// 离两列的分界多近算指着它（逻辑像素）。
+const NEAR: f32 = 5.0;
+/// 列宽最窄、最宽（点）。
+const WIDTHS: (f64, f64) = (8.0, 3000.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Key {
@@ -111,6 +130,12 @@ type Panes = [Pane; 4];
 
 pub struct Grid {
     table: Arc<dyn Table>,
+    /// 每张工作表的样子；列宽拖过的改在这里，文件不动。
+    plans: Vec<Plan>,
+    wide: Wide,
+    /// 每张表的列宽改到第几版。
+    looks: Vec<u32>,
+    held: Option<Held>,
     pub tab: usize,
     pub zoom: f32,
     stands: Vec<Stand>,
@@ -121,7 +146,7 @@ pub struct Grid {
     tiles: HashMap<Tile, (u64, Option<Image>)>,
     version: u64,
     /// 正显示的是照哪个倍数画的；新的倍数全画好了才换过去，中间不闪白。
-    shown: u64,
+    shown: (u64, u32),
     panes: [Slots<Tile>; 4],
     tally: Option<(usize, [u64; 4], Tally)>,
     columns: Rc<VecModel<Head>>,
@@ -164,6 +189,8 @@ impl Grid {
     pub fn new(ui: &AppWindow, table: Arc<dyn Table>, wake: Waker) -> Grid {
         let (tx, rx) = mpsc::channel();
         let t = Arc::clone(&table);
+        let wide = Wide::default();
+        let xs = Arc::clone(&wide);
         let ring = Arc::clone(&wake);
         let broke = {
             let (tx, ring) = (tx.clone(), Arc::clone(&wake));
@@ -173,7 +200,7 @@ impl Grid {
             }
         };
         let draw = move |k, cancel: &CancelToken| {
-            let got = work(&*t, k, cancel);
+            let got = work(&*t, &xs, k, cancel);
             if !cancel.is_cancelled() {
                 let _ = tx.send(got);
                 ring();
@@ -198,7 +225,7 @@ impl Grid {
             broken: false,
             tiles: HashMap::new(),
             version: 0,
-            shown: 0,
+            shown: (0, 0),
             panes: Default::default(),
             tally: None,
             columns: Rc::default(),
@@ -216,6 +243,10 @@ impl Grid {
             over: None,
             label: None,
             wake,
+            plans: table.tabs().to_vec(),
+            wide,
+            looks: vec![0; n.max(1)],
+            held: None,
             table,
         };
         let c = ui.global::<Cells>();
@@ -244,11 +275,169 @@ impl Grid {
             ModelRc::default()
         });
         side.set_tab_at(0);
+        let ink = |p: &Plan| {
+            p.tint
+                .map_or_else(Color::default, |[r, g, b]| Color::from_rgb_u8(r, g, b))
+        };
+        side.set_tab_inks(ModelRc::new(VecModel::from_iter(g.plans.iter().map(ink))));
+        c.set_guiding(false);
         g
     }
 
     fn plan(&self) -> &Plan {
-        &self.table.tabs()[self.tab]
+        &self.plans[self.tab]
+    }
+
+    /// 拖过列宽的，每一列从哪儿起。
+    fn xs(&self) -> Option<&[f64]> {
+        match &self.plan().columns {
+            Lines::Each(v) if self.looks[self.tab] > 0 => Some(v),
+            _ => None,
+        }
+    }
+
+    // --- 列标 ---
+
+    /// 列标上的 `x`（从第一列那一边量，逻辑像素）指着哪一列的右边。
+    fn edge(&self, r: &Room, x: f32) -> Option<u64> {
+        let p = self.plan();
+        if p.chart.is_some() {
+            return None;
+        }
+        let v = f64::from(x) * r.unit;
+        let end = |i: u64| {
+            let at = (p.columns.at(i + 1) * r.k).round();
+            (at - if i < p.frozen.1 { 0.0 } else { r.off.0 }) / r.unit
+        };
+        let at = p
+            .columns
+            .find(if v < r.hold.0 { v } else { v + r.off.0 } / r.k);
+        // 左边那一列的右边，跳过藏起来的。
+        let open = |i: &u64| p.columns.at(i + 1) > p.columns.at(*i);
+        let before = (0..at).rev().find(open);
+        let near = |i: &u64| (end(*i) - f64::from(x)).abs() <= f64::from(NEAR);
+        let i = [Some(at), before].into_iter().flatten().find(near)?;
+        // 分界往后一点是藏起来的那一列：往右拖把它拉出来。
+        let hidden = i + 1 < p.columns.count() && !open(&(i + 1));
+        if hidden && f64::from(x) > end(i) + 0.5 {
+            let last = (i + 1..p.columns.count()).take_while(|n| !open(n)).last();
+            return last;
+        }
+        Some(i)
+    }
+
+    pub fn edge_hover(&mut self, ui: &AppWindow, x: f32) {
+        let r = self.room(ui);
+        let on = self.edge(&r, self.turn(&r, x)).is_some();
+        ui.global::<Cells>().set_edge(on);
+    }
+
+    pub fn edge_press(&mut self, ui: &AppWindow, x: f32, more: bool) {
+        self.glide.stop();
+        let r = self.room(ui);
+        let at = self.turn(&r, x);
+        if let Some(i) = self.edge(&r, at).filter(|_| !more) {
+            self.held = Some(Held::Edge(i, at));
+        } else if self.plan().chart.is_none() {
+            self.held = Some(Held::Column);
+            let (_, column) = self.under(ui, x, 0.0);
+            self.pick_line(false, column, more);
+        }
+    }
+
+    pub fn edge_drag(&mut self, ui: &AppWindow, x: f32) {
+        let r = self.room(ui);
+        let at = self.turn(&r, x);
+        match self.held {
+            Some(Held::Edge(i, _)) => {
+                let end = ((r.hold.0 + r.body.0) / r.unit) as f32;
+                let at = at.clamp(self.left(&r, i) + (WIDTHS.0 * r.k / r.unit) as f32, end);
+                self.held = Some(Held::Edge(i, at));
+                let c = ui.global::<Cells>();
+                c.set_guide(at);
+                c.set_guiding(true);
+            }
+            Some(Held::Column) => {
+                let end = ((r.hold.0 + r.body.0 - 1.0) / r.unit) as f32;
+                let (_, column) = self.under(ui, self.turn(&r, at.clamp(0.0, end)), 0.0);
+                self.pick_line(false, column, true);
+            }
+            None => {}
+        }
+    }
+
+    pub fn edge_drop(&mut self, ui: &AppWindow) {
+        let c = ui.global::<Cells>();
+        let moved = c.get_guiding();
+        c.set_guiding(false);
+        if let Some(Held::Edge(i, at)) = self.held.take()
+            && moved
+        {
+            let r = self.room(ui);
+            let width = f64::from(at - self.left(&r, i)) * r.unit / r.k;
+            self.widen(i, width);
+        }
+    }
+
+    /// 双击分界：放得下这一列里的字；本来藏着的拉出来。
+    pub fn edge_fit(&mut self, ui: &AppWindow, x: f32) {
+        self.held = None;
+        ui.global::<Cells>().set_guiding(false);
+        let r = self.room(ui);
+        let Some(i) = self.edge(&r, self.turn(&r, x)) else {
+            return;
+        };
+        let p = self.plan();
+        let first = p.rows.find((r.hold.1 + r.off.1) / r.k);
+        let need = self.table.fit(self.tab, i, first..first + 500);
+        self.widen(i, need.max(24.0));
+    }
+
+    pub fn row_press(&mut self, ui: &AppWindow, y: f32, more: bool) {
+        self.glide.stop();
+        if self.plan().chart.is_some() {
+            return;
+        }
+        let r = self.room(ui);
+        let end = ((r.hold.1 + r.body.1 - 1.0) / r.unit) as f32;
+        let (row, _) = self.under(ui, 0.0, y.clamp(0.0, end));
+        self.pick_line(true, row, more);
+    }
+
+    /// 选中一整行（列）里有内容的部分；`more` 是从上次选的那一行（列）连到这里。
+    fn pick_line(&mut self, row: bool, i: u64, more: bool) {
+        self.label = None;
+        let used = self.plan().used;
+        let s = self.here();
+        if row {
+            s.cursor = (i, 0);
+            s.from = (if more { s.from.0 } else { i }, used.1.saturating_sub(1));
+        } else {
+            s.cursor = (0, i);
+            s.from = (used.0.saturating_sub(1), if more { s.from.1 } else { i });
+        }
+    }
+
+    /// 第 `i` 列的左边在列标上的哪儿（逻辑像素）。
+    fn left(&self, r: &Room, i: u64) -> f32 {
+        let p = self.plan();
+        let at = (p.columns.at(i) * r.k).round();
+        ((at - if i < p.frozen.1 { 0.0 } else { r.off.0 }) / r.unit) as f32
+    }
+
+    /// 只改看的样子，不动文件。
+    fn widen(&mut self, i: u64, width: f64) {
+        let xs = self.plans[self.tab].widen(i, width.clamp(WIDTHS.0, WIDTHS.1));
+        self.set_wide(self.tab, xs);
+    }
+
+    fn set_wide(&mut self, tab: usize, xs: Arc<[f64]>) {
+        let mut w = self.wide.lock().unwrap_or_else(PoisonError::into_inner);
+        if w.len() <= tab {
+            w.resize(tab + 1, None);
+        }
+        w[tab] = Some(xs);
+        self.looks[tab] += 1;
     }
 
     fn here(&mut self) -> &mut Stand {
@@ -347,7 +536,7 @@ impl Grid {
     pub fn layout(&mut self, ui: &AppWindow) {
         self.clamp(ui);
         let r = self.room(ui);
-        let bits = r.k.to_bits();
+        let bits = (r.k.to_bits(), self.looks[self.tab]);
         // 四块各露出整张里的哪一段：起点、长度。
         let xs = [(r.hold.0 + r.off.0, r.body.0), (0.0, r.hold.0)];
         let ys = [(r.hold.1 + r.off.1, r.body.1), (0.0, r.hold.1)];
@@ -385,14 +574,16 @@ impl Grid {
         let (tab, slack) = (self.tab, 3);
         self.tiles.retain(|t, _| {
             t.tab == tab
-                && (t.k == shown && shown != bits
+                && ((t.k, t.look) == shown && shown != bits
                     || near.iter().any(|n| {
-                        n.k == t.k && n.x.abs_diff(t.x) <= slack && n.y.abs_diff(t.y) <= slack
+                        (n.k, n.look) == (t.k, t.look)
+                            && n.x.abs_diff(t.x) <= slack
+                            && n.y.abs_diff(t.y) <= slack
                     }))
         });
 
         // 正显示的倍数和现在的不一样时，拉大缩小先顶着。
-        let old = f64::from_bits(shown);
+        let old = f64::from_bits(shown.0);
         let grow = if old > 0.0 { r.k / old } else { 1.0 };
         for (i, (x, y)) in panes.into_iter().enumerate() {
             let shrunk = |(a, l): (f64, f64)| (a / grow, l / grow);
@@ -424,7 +615,7 @@ impl Grid {
     }
 
     /// 盖住整张里这一片的小块；`more` 是四边多要几分之几。
-    fn cover(&self, k: u64, x: (f64, f64), y: (f64, f64), more: f64) -> Vec<Tile> {
+    fn cover(&self, (k, look): (u64, u32), x: (f64, f64), y: (f64, f64), more: f64) -> Vec<Tile> {
         let kf = f64::from_bits(k);
         if x.1 <= 0.0 || y.1 <= 0.0 || kf <= 0.0 {
             return Vec::new();
@@ -446,6 +637,7 @@ impl Grid {
                     k,
                     x: tx,
                     y: ty,
+                    look,
                 });
             }
         }
@@ -529,6 +721,7 @@ impl Grid {
         let p = self.plan();
         let px = |v: f64| (v / r.unit) as f32;
         c.set_chart(p.chart.is_some());
+        c.set_turned(p.rtl);
         c.set_gutter(px(r.edge.0));
         c.set_strip(px(r.edge.1));
         c.set_hold_w(px(r.hold.0));
@@ -536,6 +729,8 @@ impl Grid {
         c.set_moved_x(r.off.0 > 0.0);
         c.set_moved_y(r.off.1 > 0.0);
         let area = self.area();
+        // 筛选留下的行；头一行是标题，不算。
+        let sifted = |i: u64| p.sieves.iter().any(|(a, b)| i > *a && i <= *b);
         let heads = |lines: &Lines, frozen: u64, side: usize, name: &dyn Fn(u64) -> String| {
             let (hold, body, off) = if side == 0 {
                 (r.hold.0, r.body.0, r.off.0)
@@ -555,6 +750,8 @@ impl Grid {
                         size: px(b - a),
                         text: name(i).into(),
                         on: on(i),
+                        gap: i > 0 && lines.at(i) <= lines.at(i - 1),
+                        sifted: side == 1 && sifted(i),
                     });
                 }
             };
@@ -700,6 +897,11 @@ impl Grid {
     // --- 走动 ---
 
     pub fn scroll(&mut self, ui: &AppWindow, dx: f32, dy: f32) -> bool {
+        // 从右往左的表，往左才是往后。
+        self.shift(ui, if self.plan().rtl { -dx } else { dx }, dy)
+    }
+
+    fn shift(&mut self, ui: &AppWindow, dx: f32, dy: f32) -> bool {
         let s = f64::from(self.zoom) * PER_PT;
         let before = self.here().off;
         let off = &mut self.here().off;
@@ -737,10 +939,20 @@ impl Grid {
         }
     }
 
+    /// 从右往左的表：窗口里的横坐标，换成从第一列那一边量的。
+    fn turn(&self, r: &Room, x: f32) -> f32 {
+        if self.plan().rtl {
+            ((r.hold.0 + r.body.0) / r.unit) as f32 - x
+        } else {
+            x
+        }
+    }
+
     /// 窗口里的一点（从左上角那格算起，逻辑像素）是哪一格。
     fn under(&self, ui: &AppWindow, x: f32, y: f32) -> (u64, u64) {
         let r = self.room(ui);
         let p = self.plan();
+        let x = self.turn(&r, x);
         let side = |v: f32, hold: f64, off: f64, lines: &Lines| {
             let v = f64::from(v) * r.unit;
             lines.find(if v < hold { v } else { v + off } / r.k)
@@ -757,7 +969,10 @@ impl Grid {
         self.choose(at, more);
         // 点在文本框上，要看的是它。
         let spot = self.point(ui, x, y);
-        let label = self.table.label(self.tab, spot).filter(|_| !more);
+        let label = self
+            .table
+            .label(self.tab, spot, self.xs())
+            .filter(|_| !more);
         self.label = label.map(|(text, at)| (text.to_owned(), at));
     }
 
@@ -775,6 +990,7 @@ impl Grid {
     /// 按着拖：连着选；拖出边就跟着滚。
     pub fn stretch(&mut self, ui: &AppWindow, x: f32, y: f32) {
         let r = self.room(ui);
+        let x = self.turn(&r, x);
         let past = |v: f32, hold: f64, body: f64| {
             let v = f64::from(v) * r.unit;
             let end = hold + body;
@@ -791,12 +1007,12 @@ impl Grid {
             past(y, r.hold.1, r.body.1) as f32,
         );
         if dx != 0.0 || dy != 0.0 {
-            self.scroll(ui, dx, dy);
+            self.shift(ui, dx, dy);
         }
         let inside = |v: f32, long: f64| v.clamp(0.0, ((long - 1.0) / r.unit) as f32);
         let at = self.under(
             ui,
-            inside(x, r.hold.0 + r.body.0),
+            self.turn(&r, inside(x, r.hold.0 + r.body.0)),
             inside(y, r.hold.1 + r.body.1),
         );
         self.choose(at, true);
@@ -812,6 +1028,7 @@ impl Grid {
             self.table.area(self.tab, s.cursor.0, s.cursor.1)
         };
         let p = self.plan();
+        let dx = if p.rtl { -dx } else { dx };
         let walk = |lines: &Lines, low: u64, high: u64, d: i8| {
             let mut i = if d > 0 { high } else { low };
             loop {
@@ -919,7 +1136,15 @@ impl Grid {
             let at = |i: u64| ((edge + (lines.at(i) * r.k).round() - moved) / r.unit) as f32;
             (at(a), at(b + 1))
         };
-        let across = |a, b| span(&p.columns, p.frozen.1, r.edge.0, r.off.0, a, b);
+        let across = |a, b| {
+            let (x0, x1) = span(&p.columns, p.frozen.1, r.edge.0, r.off.0, a, b);
+            if p.rtl {
+                let whole = ((r.edge.0 + r.hold.0 + r.body.0) / r.unit) as f32;
+                (whole - x1, whole - x0)
+            } else {
+                (x0, x1)
+            }
+        };
         let down = |a, b| span(&p.rows, p.frozen.0, r.edge.1, r.off.1, a, b);
         // 哪几行（列）露着，藏起来的不算。
         let shown = |lines: &Lines, frozen: u64, hold: f64, body: f64, off: f64| -> Vec<u64> {
@@ -1064,7 +1289,10 @@ impl Grid {
         self.zoom = z.clamp(LEAST, MOST);
         let new = f64::from(self.zoom) * PER_PT;
         // 指着的那一格不动；没指着就是左上角不动。
-        let p = at.unwrap_or_default();
+        let mut p = at.unwrap_or_default();
+        if self.plan().rtl && at.is_some() {
+            p.0 = ((r.edge.0 + r.hold.0 + r.body.0) / r.unit) as f32 - p.0;
+        }
         let hold = (r.hold.0 / r.unit, r.hold.1 / r.unit);
         let side = |v: f32, edge: f64, hold: f64| (f64::from(v) - edge / r.unit - hold).max(0.0);
         let (px, py) = (side(p.0, r.edge.0, hold.0), side(p.1, r.edge.1, hold.1));
@@ -1078,12 +1306,24 @@ impl Grid {
     pub fn take_over(&mut self, ui: &AppWindow, old: &Grid) {
         self.zoom = old.zoom;
         let was = old.table.tabs();
+        let mut kept = Vec::new();
         for (i, t) in self.table.tabs().iter().enumerate() {
             if let Some(n) = was.iter().position(|o| o.name == t.name) {
                 self.stands[i] = old.stands[n];
+                // 拖过的列宽也留着。
+                if old.looks[n] > 0 && old.plans[n].columns.count() == t.columns.count() {
+                    kept.push((i, n));
+                }
                 if n == old.tab {
                     self.tab = i;
                 }
+            }
+        }
+        for (i, n) in kept {
+            if let Lines::Each(xs) = &old.plans[n].columns {
+                self.plans[i].columns = old.plans[n].columns.clone();
+                self.plans[i].hidden.1 = old.plans[n].hidden.1;
+                self.set_wide(i, Arc::clone(xs));
             }
         }
         ui.global::<Side>().set_tab_at(self.tab as i32);
@@ -1096,7 +1336,7 @@ impl Grid {
             self.over = None;
             self.label = None;
             self.glide.stop();
-            self.shown = 0;
+            self.shown = (0, 0);
             ui.global::<Side>().set_tab_at(i as i32);
         }
     }
@@ -1107,6 +1347,7 @@ impl Grid {
     /// 窗口里的这一点，在整张表的哪儿（点）。
     fn point(&self, ui: &AppWindow, x: f32, y: f32) -> (f64, f64) {
         let r = self.room(ui);
+        let x = self.turn(&r, x);
         let side = |v: f32, hold: f64, off: f64| {
             let v = f64::from(v) * r.unit;
             (if v < hold { v } else { v + off }) / r.k
@@ -1118,7 +1359,7 @@ impl Grid {
         let at = self.point(ui, x, y);
         let (row, column) = self.under(ui, x, y);
         let a = self.table.area(self.tab, row, column);
-        self.table.jump(self.tab, (a[0], a[1]), at)
+        self.table.jump(self.tab, (a[0], a[1]), at, self.xs())
     }
 
     /// 跳到自己里面的几格，记着从哪儿来的。
@@ -1303,7 +1544,9 @@ impl Grid {
         let what = self.finding.as_ref().and_then(|f| Needle::new(&f.text));
         let cell = self.table.spot(tab, c.row, c.column).text;
         if let Some(what) = what.filter(|w| !w.within(&cell)) {
-            let label = self.table.labelled(tab, (c.row, c.column), &what);
+            let label = self
+                .table
+                .labelled(tab, (c.row, c.column), &what, self.xs());
             self.label = label.map(|(text, at)| (text.to_owned(), at));
         }
         let old = self.here().off.1;
@@ -1318,7 +1561,11 @@ impl Grid {
         let r = self.room(ui);
         let p = self.plan();
         let side = |lines: &Lines, i: u64, off: f64| lines.at(i) * r.k - off;
-        let right = side(&p.columns, c.column + 1, r.off.0) + r.edge.0;
+        let right = if p.rtl {
+            r.hold.0 + r.body.0 - side(&p.columns, c.column, r.off.0)
+        } else {
+            side(&p.columns, c.column + 1, r.off.0) + r.edge.0
+        };
         let top = side(&p.rows, c.row, r.off.1) + r.edge.1;
         let over = FIND_BAR.1 * r.unit - top;
         let width = r.edge.0 + r.hold.0 + r.body.0;
@@ -1356,7 +1603,7 @@ impl Drop for Grid {
     }
 }
 
-fn work(t: &dyn Table, k: Key, cancel: &CancelToken) -> Got {
+fn work(t: &dyn Table, wide: &Wide, k: Key, cancel: &CancelToken) -> Got {
     match k {
         Key::Tile(i) => {
             let k = f64::from_bits(i.k);
@@ -1364,7 +1611,10 @@ fn work(t: &dyn Table, k: Key, cancel: &CancelToken) -> Got {
                 f64::from(i.x) * f64::from(TILE.0) / k,
                 f64::from(i.y) * f64::from(TILE.1) / k,
             );
-            let r = t.piece(i.tab, at, k, TILE, cancel);
+            let own = wide.lock().unwrap_or_else(PoisonError::into_inner);
+            let xs = own.get(i.tab).cloned().flatten();
+            drop(own);
+            let r = t.piece(i.tab, at, k, TILE, xs.as_deref(), cancel);
             Got::Tile(
                 i,
                 r.map(|r| SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h)),

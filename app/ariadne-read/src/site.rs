@@ -257,6 +257,44 @@ fn slashed(path: &Path) -> String {
     format!("{head}/{}", rest.trim_start_matches('/'))
 }
 
+/// 单文件网页里浏览器不认的两种写法：换行只写了一半的整页空白；
+/// 图片的地址写成 `file:///…` 的（Word 就这样存），图片全是坏的。返回改好的一份，不用改的是 `None`。
+pub fn mended(b: &[u8]) -> Option<Vec<u8>> {
+    let head = &b[..b.len().min(4096)];
+    let bare = !head.windows(2).any(|w| w == b"\r\n") && head.contains(&b'\n');
+    let mut out: Vec<u8> = Vec::with_capacity(b.len() + b.len() / 16);
+    let mut changed = bare;
+    // 在每一部分的头里，还是在内容里。
+    let mut header = true;
+    for line in b.split_inclusive(|c| *c == b'\n') {
+        let end = line.strip_suffix(b"\n").unwrap_or(line);
+        let end = end.strip_suffix(b"\r").unwrap_or(end);
+        if end.starts_with(b"--") {
+            header = true;
+        } else if end.is_empty() {
+            header = false;
+        }
+        let from = out.len();
+        out.extend_from_slice(if bare { end } else { line });
+        if bare && line.ends_with(b"\n") {
+            out.extend_from_slice(b"\r\n");
+        }
+        let low = end.to_ascii_lowercase();
+        let at = |what: &[u8]| low.windows(what.len()).position(|w| w == what);
+        let places: &[&[u8]] = if header {
+            &[b"content-location: file:///", b"content-location:file:///"]
+        } else {
+            &[b"src=3d\"file:///", b"src=\"file:///"]
+        };
+        if let Some((i, p)) = places.iter().find_map(|p| Some((at(p)?, p))) {
+            let to = from + i + p.len();
+            out.splice(to - 8..to, *b"http://file.invalid/");
+            changed = true;
+        }
+    }
+    changed.then_some(out)
+}
+
 /// 单文件网页要从文件里开，这是它的网址。
 fn file_address(path: &Path) -> String {
     let p = slashed(path);
@@ -477,6 +515,19 @@ mod tests {
         assert!(!unnamed_utf8(b"<p>abc</p>"));
         assert!(!unnamed_utf8("<meta charset=utf-8><p>中文".as_bytes()));
         assert!(!unnamed_utf8(&[b'<', b'p', b'>', 0xD6, 0xD0, 0xCE, 0xC4]));
+    }
+
+    #[test]
+    fn mends_single_file_pages() {
+        let page = "MIME-Version: 1.0\r\n\r\n--x\r\nContent-Location: file:///C:/a/b.png\r\n\r\nabc src=3D\"file:///C:/a/b.png\"\r\n";
+        let fixed = String::from_utf8(mended(page.as_bytes()).unwrap()).unwrap();
+        assert!(fixed.contains("Content-Location: http://file.invalid/C:/a/b.png\r\n"));
+        assert!(fixed.contains("src=3D\"http://file.invalid/C:/a/b.png\""));
+        assert!(mended(b"MIME-Version: 1.0\r\n\r\nabc\r\n").is_none());
+        assert_eq!(
+            mended(b"MIME-Version: 1.0\n\nabc").unwrap(),
+            b"MIME-Version: 1.0\r\n\r\nabc"
+        );
     }
 
     #[test]

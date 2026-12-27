@@ -12,7 +12,7 @@ component Pane inherits Rectangle {
     clip: true;
     background: white;
     for t[i] in root.tiles: Image {
-        x: t.x;
+        x: Cells.turned ? parent.width - t.x - t.w : t.x;
         y: t.y;
         width: t.w;
         height: t.h;
@@ -21,7 +21,7 @@ component Pane inherits Rectangle {
         image-fit: fill;
     }
     Rectangle {
-        x: root.area.x;
+        x: Cells.turned ? parent.width - root.area.x - root.area.w : root.area.x;
         y: root.area.y;
         width: root.area.w;
         height: root.area.h;
@@ -29,7 +29,7 @@ component Pane inherits Rectangle {
         background: P.accent.with-alpha(16%);
     }
     Rectangle {
-        x: root.cursor.x - 1px;
+        x: (Cells.turned ? parent.width - root.cursor.x - root.cursor.w : root.cursor.x) - 1px;
         y: root.cursor.y - 1px;
         width: root.cursor.w + 2px;
         height: root.cursor.h + 2px;
@@ -49,17 +49,27 @@ component HeadCell inherits Rectangle {
         accessible-role: none;
         text: root.head.text;
         font-size: 11px;
-        color: root.head.on ? P.ink : P.ink2;
+        color: root.head.sifted ? P.accent : root.head.on ? P.ink : P.ink2;
         font-weight: root.head.on ? 600 : 400;
         horizontal-alignment: center;
         overflow: clip;
     }
     Rectangle {
-        x: root.flat ? parent.width - 1px : 0px;
+        x: root.flat && !Cells.turned ? parent.width - 1px : 0px;
         y: root.flat ? 0px : parent.height - 1px;
         width: root.flat ? 1px : parent.width;
         height: root.flat ? parent.height : 1px;
         background: P.line;
+    }
+    // 前面有藏起来的：两道线
+    if root.head.gap: Rectangle {
+        x: root.flat && Cells.turned ? parent.width - self.width : 0px;
+        y: 0px;
+        width: root.flat ? 4px : parent.width;
+        height: root.flat ? parent.height : 4px;
+        background: P.surface;
+        Rectangle { x: 0px; y: 0px; width: root.flat ? 1px : parent.width; height: root.flat ? parent.height : 1px; background: P.ink2; }
+        Rectangle { x: root.flat ? 3px : 0px; y: root.flat ? 0px : 3px; width: root.flat ? 1px : parent.width; height: root.flat ? parent.height : 1px; background: P.ink2; }
     }
 }
 
@@ -73,7 +83,7 @@ export component Table inherits Rectangle {
     clip: true;
     // 正文
     Pane {
-        x: root.body-x;
+        x: Cells.turned ? 0px : root.body-x;
         y: root.body-y;
         width: max(0px, root.width - root.body-x);
         height: max(0px, root.height - root.body-y);
@@ -83,7 +93,7 @@ export component Table inherits Rectangle {
         cursor: Cells.cursors[0];
     }
     if Cells.hold-h > 0px: Pane {
-        x: root.body-x;
+        x: Cells.turned ? 0px : root.body-x;
         y: root.up;
         width: max(0px, root.width - root.body-x);
         height: Cells.hold-h;
@@ -93,7 +103,7 @@ export component Table inherits Rectangle {
         cursor: Cells.cursors[1];
     }
     if Cells.hold-w > 0px: Pane {
-        x: root.left;
+        x: Cells.turned ? root.width - root.body-x : root.left;
         y: root.body-y;
         width: Cells.hold-w;
         height: max(0px, root.height - root.body-y);
@@ -103,7 +113,7 @@ export component Table inherits Rectangle {
         cursor: Cells.cursors[2];
     }
     if Cells.hold-w > 0px && Cells.hold-h > 0px: Pane {
-        x: root.left;
+        x: Cells.turned ? root.width - root.body-x : root.left;
         y: root.up;
         width: Cells.hold-w;
         height: Cells.hold-h;
@@ -113,13 +123,13 @@ export component Table inherits Rectangle {
         cursor: Cells.cursors[3];
     }
     // 冻结线：滚过去以后才深一点
-    if Cells.hold-h > 0px: Rectangle { x: root.left; y: root.body-y - 1px; width: root.width; height: 1px; background: Cells.moved-y ? #00000055 : #0000002e; }
-    if Cells.hold-w > 0px: Rectangle { x: root.body-x - 1px; y: root.up; width: 1px; height: root.height; background: Cells.moved-x ? #00000055 : #0000002e; }
+    if Cells.hold-h > 0px: Rectangle { x: Cells.turned ? 0px : root.left; y: root.body-y - 1px; width: root.width - root.left; height: 1px; background: Cells.moved-y ? #00000055 : #0000002e; }
+    if Cells.hold-w > 0px: Rectangle { x: Cells.turned ? root.width - root.body-x : root.body-x - 1px; y: root.up; width: 1px; height: root.height; background: Cells.moved-x ? #00000055 : #0000002e; }
 
-    for m in Cells.found: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: #ffc62e70; }
+    for m in Cells.found: Rectangle { x: Cells.turned ? root.width - m.x - m.w : m.x; y: m.y; width: m.w; height: m.h; background: #ffc62e70; }
 
     hand := TouchArea {
-        x: root.left;
+        x: Cells.turned ? 0px : root.left;
         y: root.up;
         width: parent.width - root.left;
         height: parent.height - root.up;
@@ -144,8 +154,9 @@ export component Table inherits Rectangle {
 
     // 批注：贴在格子右边，放不下就放左边
     if Cells.note != "": Rectangle {
-        property <length> right: Cells.note-by.x + Cells.note-by.w + 8px;
-        x: self.right + self.width + 16px < root.width ? self.right : max(root.left + 8px, Cells.note-by.x - self.width - 8px);
+        property <length> from: Cells.turned ? root.width - Cells.note-by.x - Cells.note-by.w : Cells.note-by.x;
+        property <length> right: self.from + Cells.note-by.w + 8px;
+        x: self.right + self.width + 16px < root.width ? self.right : max((Cells.turned ? 0px : root.left) + 8px, self.from - self.width - 8px);
         y: max(root.up + 4px, min(Cells.note-by.y, root.height - self.height - 20px));
         width: min(300px, said.preferred-width + 24px);
         height: min(root.height - root.up - 24px, said.preferred-height + 16px);
@@ -159,37 +170,76 @@ export component Table inherits Rectangle {
     }
 
     Rectangle {
-        x: root.left;
+        x: Cells.turned ? 0px : root.left;
         y: 0;
         width: parent.width - root.left;
         height: root.up;
         background: P.surface;
         clip: true;
-        for c in Cells.columns: HeadCell { x: c.at; width: c.size; height: parent.height; head: c; flat: true; }
+        for c in Cells.columns: HeadCell { x: Cells.turned ? parent.width - c.at - c.size : c.at; width: c.size; height: parent.height; head: c; flat: true; }
         Rectangle { y: parent.height - 1px; height: 1px; background: P.line2; }
+        TouchArea {
+            mouse-cursor: Cells.edge || Cells.guiding ? col-resize : default;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    root.touched();
+                    Cells.edge-press(self.mouse-x, e.modifiers.shift);
+                }
+                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { Cells.edge-drop(); }
+                if (e.kind == PointerEventKind.move && !self.pressed) { Cells.edge-hover(self.mouse-x); }
+            }
+            moved => { Cells.edge-drag(self.mouse-x); }
+            double-clicked => { Cells.edge-fit(self.mouse-x); }
+            scroll-event(e) => {
+                if (e.modifiers.shift && e.delta-x == 0px) { root.wheel(e.delta-y, 0px, e.modifiers.control); }
+                else { root.wheel(e.delta-x, e.delta-y, e.modifiers.control); }
+                accept
+            }
+        }
     }
     Rectangle {
-        x: 0;
+        x: Cells.turned ? parent.width - self.width : 0px;
         y: root.up;
         width: root.left;
         height: parent.height - root.up;
         background: P.surface;
         clip: true;
         for r in Cells.rows: HeadCell { y: r.at; width: parent.width; height: r.size; head: r; }
-        Rectangle { x: parent.width - 1px; width: 1px; background: P.line2; }
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    root.touched();
+                    Cells.row-press(self.mouse-y, e.modifiers.shift);
+                }
+            }
+            moved => { Cells.row-drag(self.mouse-y); }
+            scroll-event(e) => {
+                root.wheel(e.delta-x, e.delta-y, e.modifiers.control);
+                accept
+            }
+        }
+        Rectangle { x: Cells.turned ? 0px : parent.width - 1px; width: 1px; background: P.line2; }
     }
     Rectangle {
-        x: 0;
+        x: Cells.turned ? parent.width - self.width : 0px;
         y: 0;
         width: root.left;
         height: root.up;
         visible: !Cells.chart;
         background: P.surface;
-        Rectangle { x: parent.width - 1px; width: 1px; background: P.line2; }
+        Rectangle { x: Cells.turned ? 0px : parent.width - 1px; width: 1px; background: P.line2; }
         Rectangle { y: parent.height - 1px; height: 1px; background: P.line2; }
     }
+    // 拖着列宽：松手后分界在哪儿
+    if Cells.guiding: Rectangle {
+        x: (Cells.turned ? parent.width - root.left - Cells.guide : root.left + Cells.guide) - 1px;
+        y: 0;
+        width: 2px;
+        height: parent.height;
+        background: P.accent;
+    }
     Scroller {
-        x: parent.width - self.width;
+        x: Cells.turned ? 0px : parent.width - self.width;
         y: root.body-y;
         width: 14px;
         height: parent.height - root.body-y - 14px;
@@ -199,14 +249,14 @@ export component Table inherits Rectangle {
         moved-to(f) => { Cells.scroll-y(f); }
     }
     Scroller {
-        x: root.body-x;
+        x: Cells.turned ? 14px : root.body-x;
         y: parent.height - self.height;
         width: parent.width - root.body-x - 14px;
         height: 14px;
         flat: true;
-        value: Cells.value-x;
+        value: Cells.turned ? 1 - Cells.value-x : Cells.value-x;
         portion: Cells.portion-x;
-        moved-to(f) => { Cells.scroll-x(f); }
+        moved-to(f) => { Cells.scroll-x(Cells.turned ? 1 - f : f); }
     }
 }
 

@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Dokument osadzony, jeszcze nieobsługiwany"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Dokument podrzędny, wyświetlanie jeszcze nieobsługiwane"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Zmieniono formatowanie"
 
@@ -1860,6 +1864,10 @@ msgstr "Obraz GIF"
 msgid "二进制数据"
 msgstr "Dane binarne"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "Baza danych może być zaszyfrowana lub nie jest bazą danych SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Nie można uruchomić procesu odczytującego bazy danych ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n|1 widok|# widoki|# widoków}"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n|Nie można odczytać 1 tabeli wirtualnej|Nie można odczytać # tabel wirtualnych|Nie można odczytać # tabel wirtualnych}"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Tabele wirtualne, których nie można odczytać: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Widoki, których nie można odczytać: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "Grafika SmartArt (brak danych)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|1 wiersz|# wiersze|# wierszy} × {columns|1 kolumna|# kolumny|# kolumn}"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "Ukryte wiersze: {n}"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "Ukryte kolumny: {n}"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Niektóre osadzone obiekty nie są wyświetlane"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Nie można odczytać tego arkusza"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Ukryte arkusze: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Dane tekstowe są uszkodzone. Niektórych komórek nie można wyświetlić"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Brakuje informacji o formatowaniu lub są one uszkodzone; liczby, kolory i obramowania mogą być wyświetlane nieprawidłowo"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

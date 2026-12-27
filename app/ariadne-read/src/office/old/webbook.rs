@@ -1789,7 +1789,7 @@ mod tests {
              <tr><td class=t>007<td>1,234.50<br>元\
              <tr><td>&nbsp;<td>8<td>A<b>B</b></table>",
         );
-        let words = |r: u32, c: u16| -> String {
+        let words = |r: u32, c: u32| -> String {
             let t = &b.tabs[0];
             let row = t.rows.iter().find(|x| x.n == r);
             row.and_then(|x| x.cells.iter().find(|x| x.col == c))

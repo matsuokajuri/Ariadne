@@ -161,12 +161,8 @@ impl Rule {
             for a in &self.areas {
                 let from = tab.rows.partition_point(|r| r.n < a.r0);
                 for row in tab.rows[from..].iter().take_while(|r| r.n <= a.r1) {
-                    for cell in row
-                        .cells
-                        .iter()
-                        .filter(|c| (a.c0..=a.c1).contains(&u32::from(c.col)))
-                    {
-                        let v = value(book, tab, row.n, u32::from(cell.col));
+                    for cell in row.cells.iter().filter(|c| (a.c0..=a.c1).contains(&c.col)) {
+                        let v = value(book, tab, row.n, cell.col);
                         if let Answer::Number(n) = v {
                             s.numbers.push(n);
                         }

@@ -928,7 +928,8 @@ impl App {
         if let Some(g) = &mut self.grid {
             let c = ui.global::<crate::Cells>();
             let at = g.beside(&ui).unwrap_or(middle);
-            return self.cell_menu((at.0 - c.get_gutter(), at.1 - c.get_strip()));
+            let left = if c.get_turned() { 0.0 } else { c.get_gutter() };
+            return self.cell_menu((at.0 - left, at.1 - c.get_strip()));
         }
         let at = self.reader.as_ref().and_then(|r| {
             let (page, a) = r.words.caret_area()?;

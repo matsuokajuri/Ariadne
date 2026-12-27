@@ -35,7 +35,14 @@ struct Flow {
     /// 贴着页面的图形，跟着下一段走。
     pending: Vec<El>,
     /// 脚注开头的编号。
-    label: Option<&'static str>,
+    label: Option<Mark>,
+}
+
+/// 脚注开头写什么：自动的编号，或者自己定的记号。
+#[derive(Clone)]
+struct Mark {
+    end: bool,
+    own: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -65,6 +72,13 @@ pub struct State {
     faces: HashMap<(usize, String, bool), (String, Face)>,
     room: f64,
     relative_tabs: bool,
+    /// 所在的节的底色、左右缩进。
+    tint: Option<String>,
+    inset: (f64, f64),
+    /// 从右往左的表格里，格子的左右要对调。
+    mirrored: bool,
+    /// 连在一起的文本框：名字 → 第几串、第几个。
+    pub chains: HashMap<String, (usize, usize)>,
     /// 写着结尾在哪的批注。
     ends: HashSet<String>,
     /// 批注，和它在文件里的编号。
@@ -131,6 +145,7 @@ impl Maker<'_> {
         self.text.flow.top = true;
         let mut ends = Vec::new();
         self.o.body.find_all("annotation-end", &mut ends);
+        self.text.chains = chains(&self.o.body);
         self.text.ends = ends
             .iter()
             .filter_map(|e| e.at("name").map(str::to_owned))
@@ -162,7 +177,7 @@ impl Maker<'_> {
 
         self.parts.put(
             "word/numbering.xml",
-            format!("<numbering>{}</numbering>", self.text.numbering),
+            format!("<numbering {NS}>{}</numbering>", self.text.numbering),
         );
         self.parts.link(DOC, "numbering", "word/numbering.xml");
         for (i, n) in ["footnote", "endnote"].iter().enumerate() {
@@ -186,8 +201,14 @@ impl Maker<'_> {
             .filter_map(|n| {
                 let c = self.o.common.get("notes")?.get(*n)?;
                 Some(format!(
-                    "<{n}Pr><numFmt val=\"{}\"/></{n}Pr>",
-                    count_name(c.at("num-format")?)
+                    "<{n}Pr><numFmt val=\"{}\"/><numStart val=\"{}\"/><numRestart val=\"{}\"/></{n}Pr>",
+                    count_name(c.at("num-format")?),
+                    c.num("start-value").unwrap_or(0.0).max(0.0) + 1.0,
+                    match c.at("start-numbering-at") {
+                        Some("chapter") => "eachSect",
+                        Some("page") => "eachPage",
+                        _ => "continuous",
+                    }
                 ))
             })
             .collect();
@@ -338,6 +359,26 @@ impl Maker<'_> {
                 twips(h + more)
             );
         }
+        if p.at("writing-mode").is_some_and(|m| m.starts_with("tb")) {
+            o.push_str("<textDirection val=\"tbRl\"/>");
+        }
+        let lines = self.o.common.get("linenumbering-configuration");
+        if let Some(l) = lines
+            .and_then(|t| t.values().next())
+            .filter(|l| l.at("number-lines") != Some("false"))
+        {
+            let _ = write!(
+                o,
+                "<lnNumType countBy=\"{}\" distance=\"{}\" restart=\"{}\"/>",
+                l.num("increment").unwrap_or(1.0).max(1.0),
+                twips(l.at("offset").and_then(length).unwrap_or(14.0)),
+                if l.at("restart-on-page") == Some("true") {
+                    "newPage"
+                } else {
+                    "continuous"
+                }
+            );
+        }
         o.push_str("</sectPr>");
         o
     }
@@ -453,7 +494,13 @@ impl Maker<'_> {
             p.len("page-width").unwrap_or(595.3),
             p.len("page-height").unwrap_or(841.9),
         );
-        let whole = p.at("background-size") == Some("full");
+        // 没写的，底色铺满整张纸；带影子的是一块“纸”，只到页边距。
+        let framed = p.at("shadow").is_some_and(|s| s != "none");
+        let whole = match p.at("background-size") {
+            Some("border") => false,
+            Some(_) => true,
+            None => !framed,
+        };
         let (l, t) = (margin(p, "left"), margin(p, "top"));
         let area = if whole {
             (0.0, 0.0, w, h)
@@ -682,6 +729,14 @@ impl Maker<'_> {
                         .as_ref()
                         .and_then(|s| s.kid("section-properties")?.at("dont-balance-text-columns"))
                         == Some("true");
+                    let own = s.as_ref().and_then(|s| s.kid("section-properties"));
+                    let own = Props(own.cloned().into_iter().collect());
+                    let side = |n: &str| own.side("margin", n).and_then(length).unwrap_or(0.0);
+                    let (l, r) = self.text.inset;
+                    let tint = own.at("background-color").and_then(ink);
+                    let tint = tint.or_else(|| self.text.tint.clone());
+                    let tint = std::mem::replace(&mut self.text.tint, tint);
+                    self.text.inset = (l + side("left"), r + side("right"));
                     let cols = s.and_then(|s| s.down("section-properties/columns").cloned());
                     if !self.text.flow.top
                         || cols
@@ -689,6 +744,7 @@ impl Maker<'_> {
                             .is_none_or(|c| c.num("column-count").unwrap_or(1.0) < 2.0)
                     {
                         self.blocks(&k.kids, None, out);
+                        (self.text.tint, self.text.inset) = (tint, (l, r));
                         continue;
                     }
                     if !out.is_empty() {
@@ -704,6 +760,7 @@ impl Maker<'_> {
                     self.text.section.uneven = false;
                     self.text.section.follows = true;
                     self.text.section.start = None;
+                    (self.text.tint, self.text.inset) = (tint, (l, r));
                 }
                 "index-body" | "table-of-content" | "illustration-index" | "table-index"
                 | "object-index" | "user-index" | "alphabetical-index" | "bibliography"
@@ -754,6 +811,14 @@ impl Maker<'_> {
         let mut o = format!("<abstractNum abstractNumId=\"{n}\">");
         for level in 1..=10 {
             let Some(l) = level_of(style, level) else {
+                // 没有样式的列表，照样有圆点。
+                if style.is_none() {
+                    let _ = write!(
+                        o,
+                        "<lvl ilvl=\"{}\"><start val=\"1\"/><numFmt val=\"bullet\"/><lvlText val=\"•\"/></lvl>",
+                        level - 1
+                    );
+                }
                 continue;
             };
             let from = start
@@ -775,7 +840,21 @@ impl Maker<'_> {
                 );
             } else if l.name.ends_with("-image") {
                 o.push_str("<numFmt val=\"bullet\"/><lvlText val=\"•\"/>");
+                // 图片当符号：图片登记在编号那一份里。
+                let part = std::mem::replace(&mut self.part, "word/numbering.xml".into());
+                if let Some(id) = self.picture(l) {
+                    let k = self.next();
+                    let _ = write!(o, "<lvlPicBulletId val=\"{k}\"/>");
+                    let _ = write!(
+                        self.text.numbering,
+                        "<numPicBullet numPicBulletId=\"{k}\"><pict><imagedata r:id=\"{id}\"/></pict></numPicBullet>"
+                    );
+                }
+                self.part = part;
             } else {
+                if l.at("is-legal") == Some("true") {
+                    o.push_str("<isLgl/>");
+                }
                 let f = l.at("num-format").unwrap_or("");
                 let text = match l.at("num-list-format") {
                     // 新的写法：`%1%.%2%.`。
@@ -1008,6 +1087,7 @@ impl Maker<'_> {
             props: text,
             key: format!("{}|{name}", self.text.base.key),
             blank: true,
+            raw: false,
             link: None,
         };
         let pending = std::mem::take(&mut self.text.flow.pending);
@@ -1017,15 +1097,40 @@ impl Maker<'_> {
             out: String::new(),
         };
         if let Some(l) = label {
-            let look = sink.m.sign(&walk, l.starts_with("endnote"), false);
-            let _ = write!(sink.out, "<r>{look}<{l}/></r><r>{look}<t> </t></r>");
+            let look = sink.m.sign(&walk, l.end, false);
+            let mark = match l.own {
+                // 有的软件在正文里又写了一遍。
+                Some(m) if e.words().trim_start().starts_with(&m) => String::new(),
+                Some(m) => format!("<t>{}</t>", escape(&m)),
+                None if l.end => "<endnoteRef/>".into(),
+                None => "<footnoteRef/>".into(),
+            };
+            if !mark.is_empty() {
+                let _ = write!(sink.out, "<r>{look}{mark}</r><r>{look}<t> </t></r>");
+            }
         }
         for f in &pending {
             sink.thing(&walk, f);
         }
         o.inline(sink.m.scope, e, &mut walk, &mut sink);
-        let runs = sink.out;
+        let mut runs = sink.out;
         out.push_str(&std::mem::take(&mut self.text.flow.before));
+        // 首字下沉：头几个字单独放在一个框里，占几行就放大几倍。
+        if let Some(d) = p.kid("drop-cap")
+            && let Some(lines) = d.num("lines").filter(|n| *n > 1.0)
+            && let Some((cap, rest)) = first_letters(&runs, d.at("length").unwrap_or("1"))
+        {
+            let size = self.face(&walk, true).1.size;
+            let gap = d.at("distance").and_then(length).unwrap_or(0.0);
+            let _ = write!(
+                out,
+                "<p><pPr><framePr dropCap=\"drop\" lines=\"{lines}\" wrap=\"around\" hSpace=\"{}\"/><spacing before=\"0\" after=\"0\" line=\"{}\" lineRule=\"exact\"/></pPr>{}</p>",
+                twips(gap),
+                twips(size * 1.3 * lines),
+                resized(&cap, size * 1.3 * lines * 0.93)
+            );
+            runs = rest;
+        }
 
         let mut pr = String::new();
         if let Some(s) = chain.iter().filter_map(|s| s.at("name")).find(|n| {
@@ -1109,7 +1214,8 @@ impl Maker<'_> {
                 );
             }
         }
-        let right = side(&p, "right").unwrap_or(0.0);
+        let left = left + self.text.inset.0;
+        let right = side(&p, "right").unwrap_or(0.0) + self.text.inset.1;
         let _ = write!(
             pr,
             "<ind left=\"{}\" right=\"{}\" {}=\"{}\"/>",
@@ -1137,17 +1243,25 @@ impl Maker<'_> {
         });
         let (h, rule) = height.unwrap_or((240.0, "auto"));
         let _ = write!(pr, " line=\"{}\" lineRule=\"{rule}\"/>", h.round());
+        // 左右说的是纸上的左右；Word 里从右往左的段落，说的是开头和结尾。
+        let turned = p.at("writing-mode") == Some("rl-tb");
         let jc = match p.at("text-align") {
             Some("center") => "center",
-            Some("end" | "right") => "right",
+            Some("left" | "start") if turned => "right",
+            Some("end" | "right") if !turned => "right",
+            Some("justify") if p.at("text-align-last") == Some("justify") => "distribute",
             Some("justify") => "both",
             _ => "left",
         };
         let _ = write!(pr, "<jc val=\"{jc}\"/>");
-        if p.at("writing-mode") == Some("rl-tb") {
+        if turned {
             pr.push_str("<bidi/>");
         }
-        if let Some(c) = p.at("background-color").and_then(ink) {
+        if p.at("number-lines") == Some("false") {
+            pr.push_str("<suppressLineNumbers/>");
+        }
+        let tint = self.text.tint.clone();
+        if let Some(c) = p.at("background-color").and_then(ink).or(tint) {
             let _ = write!(pr, "<shd val=\"clear\" fill=\"{c}\"/>");
         }
         let edges: String = ["top", "left", "bottom", "right"]
@@ -1177,9 +1291,9 @@ impl Maker<'_> {
             };
             let leader = match (t.at("leader-style").unwrap_or("none"), t.at("leader-text")) {
                 ("none", None) => "",
+                (_, Some("·")) => "middleDot",
                 (_, Some("-")) | ("dash", _) => "hyphen",
                 (_, Some("_")) | ("solid", _) => "underscore",
-                (_, Some("·")) => "middleDot",
                 (_, Some(" ")) => "",
                 _ => "dot",
             };
@@ -1287,6 +1401,11 @@ impl Maker<'_> {
             out,
             "<tbl><tblPr><tblW w=\"{w}\" type=\"{kind}\"/><tblLayout type=\"fixed\"/><tblLook val=\"0000\"/>"
         );
+        let mirrored = p.at("writing-mode") == Some("rl-tb");
+        if mirrored {
+            out.push_str("<bidiVisual/>");
+        }
+        let mirrored = std::mem::replace(&mut self.text.mirrored, mirrored);
         match p.at("align") {
             Some("center") => out.push_str("<jc val=\"center\"/>"),
             Some("right") => out.push_str("<jc val=\"right\"/>"),
@@ -1318,6 +1437,7 @@ impl Maker<'_> {
             }
         }
         out.push_str("</tbl>");
+        self.text.mirrored = mirrored;
         self.text.flow.tail = None;
     }
 
@@ -1430,15 +1550,24 @@ impl Maker<'_> {
             out.push_str("<vMerge val=\"restart\"/>");
         }
         out.push_str("<tcBorders>");
+        let real = |n: &'static str| match n {
+            "left" if self.text.mirrored => "right",
+            "right" if self.text.mirrored => "left",
+            n => n,
+        };
         for n in ["top", "left", "bottom", "right"] {
             out.push_str(
-                &edge(n, p.side("border", n), 0.0).unwrap_or_else(|| format!("<{n} val=\"nil\"/>")),
+                &edge(n, p.side("border", real(n)), 0.0)
+                    .unwrap_or_else(|| format!("<{n} val=\"nil\"/>")),
             );
+        }
+        for (n, a) in [("tl2br", "diagonal-tl-br"), ("tr2bl", "diagonal-bl-tr")] {
+            out.push_str(&edge(n, p.at(a), 0.0).unwrap_or_default());
         }
         out.push_str("</tcBorders><tcMar>");
         let pad = |n: &str| p.side("padding", n).and_then(length).unwrap_or(0.0);
         for n in ["top", "left", "bottom", "right"] {
-            let _ = write!(out, "<{n} w=\"{}\" type=\"dxa\"/>", twips(pad(n)));
+            let _ = write!(out, "<{n} w=\"{}\" type=\"dxa\"/>", twips(pad(real(n))));
         }
         out.push_str("</tcMar>");
         if let Some(c) = p
@@ -1463,7 +1592,10 @@ impl Maker<'_> {
             &mut self.text.room,
             (width - pad("left") - pad("right")).max(1.0),
         );
+        // 节的底色、缩进只管节里直接的段落。
+        let (tint, inset) = (self.text.tint.take(), std::mem::take(&mut self.text.inset));
         self.blocks(&e.kids, None, &mut inner);
+        (self.text.tint, self.text.inset) = (tint, inset);
         self.text.room = room;
         self.text.flow = flow;
         if inner.is_empty() || inner.ends_with("</tbl>") {
@@ -1789,17 +1921,98 @@ impl Maker<'_> {
         let part = std::mem::replace(&mut self.part, path);
         let flow = std::mem::take(&mut self.text.flow);
         let base = std::mem::take(&mut self.text.base);
-        self.text.flow.label = Some(["footnoteRef", "endnoteRef"][which]);
+        let own = e.kid("note-citation").and_then(|c| c.at("label"));
+        let own = own.filter(|l| !l.is_empty()).map(str::to_owned);
+        self.text.flow.label = Some(Mark {
+            end: which == 1,
+            own: own.clone(),
+        });
+        let (tint, inset) = (self.text.tint.take(), std::mem::take(&mut self.text.inset));
         let mut body = String::new();
         if let Some(b) = e.kid("note-body") {
             self.blocks(&b.kids, None, &mut body);
         }
+        (self.text.tint, self.text.inset) = (tint, inset);
         self.text.base = base;
         self.text.flow = flow;
         self.part = part;
         let _ = write!(self.text.notes[which], "<{tag} id=\"{id}\">{body}</{tag}>");
         let look = self.sign(w, which == 1, true);
-        format!("<r>{look}<{tag}Reference id=\"{id}\"/></r>")
+        match own {
+            Some(l) => format!(
+                "<r>{look}<{tag}Reference id=\"{id}\" customMarkFollows=\"1\"/><t>{}</t></r>",
+                escape(&l)
+            ),
+            None => format!("<r>{look}<{tag}Reference id=\"{id}\"/></r>"),
+        }
+    }
+}
+
+/// 连在一起的文本框：哪个框是第几串的第几个。
+fn chains(body: &El) -> HashMap<String, (usize, usize)> {
+    let mut frames = Vec::new();
+    body.find_all("frame", &mut frames);
+    let next: HashMap<&str, &str> = frames
+        .iter()
+        .filter_map(|f| Some((f.at("name")?, f.kid("text-box")?.at("chain-next-name")?)))
+        .filter(|(_, n)| !n.is_empty())
+        .collect();
+    let mut out = HashMap::new();
+    let mut heads: Vec<&str> = next.keys().copied().collect();
+    heads.retain(|n| !next.values().any(|v| v == n));
+    heads.sort_unstable();
+    for (i, head) in heads.into_iter().enumerate() {
+        let mut at = Some(head);
+        for k in 0..200 {
+            let Some(n) = at.filter(|n| !out.contains_key(*n)) else {
+                break;
+            };
+            out.insert(n.to_owned(), (i, k));
+            at = next.get(n).copied();
+        }
+    }
+    out
+}
+
+/// 从一串 `<r>` 里取下开头的几个字：几个，或者第一个词（`word`）。返回取下的和剩下的。
+fn first_letters(runs: &str, many: &str) -> Option<(String, String)> {
+    let from = runs.find("<t xml:space=\"preserve\">")?;
+    // 前面有图、有域的不动。
+    let run = runs[..from].rfind("<r>")?;
+    if runs[..run].contains("<drawing>") || runs[..run].contains("fldChar") {
+        return None;
+    }
+    let text = from + "<t xml:space=\"preserve\">".len();
+    let end = text + runs[text..].find("</t>")?;
+    let words = &runs[text..end];
+    if words.starts_with('&') || words.trim().is_empty() {
+        return None;
+    }
+    let n = match many {
+        "word" => words
+            .find(|c: char| c.is_whitespace() || c == '&')
+            .unwrap_or(words.len()),
+        n => {
+            let n = number(n).unwrap_or(1.0).clamp(1.0, 20.0) as usize;
+            let n = words.char_indices().nth(n).map_or(words.len(), |c| c.0);
+            words[..n].find('&').unwrap_or(n)
+        }
+    };
+    let look = &runs[run..text];
+    let cap = format!("{look}{}</t></r>", &words[..n]);
+    let rest = format!("{}{look}{}", &runs[..run], &runs[text + n..]);
+    Some((cap, rest))
+}
+
+/// 换一个字号。
+fn resized(run: &str, size: f64) -> String {
+    let sz = format!("<sz val=\"{}\"/>", (size * 2.0).round());
+    match run.find("<sz val=") {
+        Some(a) => {
+            let z = a + run[a..].find("/>").map_or(0, |i| i + 2);
+            format!("{}{sz}{}", &run[..a], &run[z..])
+        }
+        None => run.to_owned(),
     }
 }
 
@@ -2002,6 +2215,27 @@ impl Sink for Runs<'_, '_> {
         let from = self.out.len();
         let (look, f) = self.m.face(w, false);
         let (east, g) = self.m.face(w, true);
+        // 每个词的头一个字母大写。
+        let raised;
+        let s = if w.props.at("text-transform") == Some("capitalize") {
+            let mut inside = self.out[..from]
+                .strip_suffix("</t></r>")
+                .and_then(|o| o.chars().next_back())
+                .is_some_and(char::is_alphanumeric);
+            let mut t = String::with_capacity(s.len());
+            for c in s.chars() {
+                if inside {
+                    t.push(c);
+                } else {
+                    t.extend(c.to_uppercase());
+                }
+                inside = c.is_alphanumeric() || c == '\'' || c == '’';
+            }
+            raised = t;
+            &raised
+        } else {
+            s
+        };
         let t = |s: &str| format!("<t xml:space=\"preserve\">{}</t>", escape(s));
         if (f.size - g.size).abs() < 0.01 && f.bold == g.bold && f.italic == g.italic {
             let _ = write!(self.out, "<r>{look}{}</r>", t(s));

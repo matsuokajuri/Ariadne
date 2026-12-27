@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Внедрённый документ, отображение пока не поддерживается"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Вложенный документ, отображение пока не поддерживается"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Изменение формата"
 
@@ -1860,6 +1864,10 @@ msgstr "Изображение GIF"
 msgid "二进制数据"
 msgstr "Двоичные данные"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "База данных может быть зашифрована или не является базой данных SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Не удалось запустить процесс чтения баз данных ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n|# представление|# представления|# представлений}"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n|не удаётся прочитать # виртуальную таблицу|не удаётся прочитать # виртуальные таблицы|не удаётся прочитать # виртуальных таблиц}"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Не удаётся прочитать виртуальные таблицы: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Не удаётся прочитать представления: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "Рисунок SmartArt (нет данных)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|# строка|# строки|# строк} × {columns|# столбец|# столбца|# столбцов}"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "Скрыто строк: {n}"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "Скрыто столбцов: {n}"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Некоторые внедрённые объекты не отображаются"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Не удалось прочитать этот лист"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Скрытые листы: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Текстовые данные повреждены, некоторые ячейки невозможно отобразить"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Сведения о форматировании отсутствуют или повреждены; числа, цвета и границы могут отображаться неправильно"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

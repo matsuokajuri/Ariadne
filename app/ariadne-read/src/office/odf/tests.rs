@@ -123,6 +123,60 @@ fn conditions_and_sparklines() {
     assert!(p.text("xl/styles.xml").unwrap().contains("CC0000"));
 }
 
+#[test]
+fn sheets_keep_their_direction_colour_and_hints() {
+    let p = made(
+        "spreadsheet",
+        r##"<office:automatic-styles>
+        <style:style style:name="ta" style:family="table"><style:table-properties style:writing-mode="rl-tb" table:tab-color="#ff8800"/></style:style>
+        <style:style style:name="c1" style:family="table-cell"><style:table-cell-properties style:diagonal-bl-tr="1pt solid #000000" style:diagonal-tl-br="1pt solid #000000"/><style:text-properties style:text-underline-style="solid" style:text-underline-type="double"/></style:style>
+        </office:automatic-styles>"##,
+        r#"<table:content-validations><table:content-validation table:name="v1"><table:help-message table:title="日期" table:display="true"><text:p>写今天</text:p></table:help-message></table:content-validation></table:content-validations>
+        <table:table table:name="甲" table:style-name="ta">
+        <table:table-row><table:table-cell table:style-name="c1" office:value-type="string"><text:p>一</text:p><text:p>    二</text:p></table:table-cell><table:table-cell table:content-validation-name="v1"/></table:table-row>
+        <table:table-row table:visibility="filter"><table:table-cell office:value-type="float" office:value="1"/></table:table-row>
+        </table:table>"#,
+    );
+    let (s, styles) = (sheet(&p), p.text("xl/styles.xml").unwrap());
+    for want in [
+        r#"rightToLeft="1""#,
+        "<tabColor rgb=\"FFFF8800\"/>",
+        "一\n    二",
+        r#"promptTitle="日期" prompt="写今天" sqref="B1:B1""#,
+        "<filterColumn/>",
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+    for want in [r#"diagonalUp="1" diagonalDown="1""#, r#"<u val="double"/>"#] {
+        assert!(styles.contains(want), "{want}\n{styles}");
+    }
+}
+
+#[test]
+fn packages_without_their_mark_are_known() {
+    use std::io::{Cursor, Write};
+    let made = |files: &[(&str, &str)]| {
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, text) in files {
+            z.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        }
+        z.finish().unwrap().into_inner()
+    };
+    let mime = "application/vnd.oasis.opendocument.spreadsheet";
+    let list = format!(
+        r#"<manifest:manifest xmlns:manifest="m"><manifest:file-entry manifest:full-path="/" manifest:media-type="{mime}"/></manifest:manifest>"#
+    );
+    // 压缩过、不在最前面；只剩清单里写着。
+    let late = made(&[("content.xml", "<a/>"), ("mimetype", mime)]);
+    let list = made(&[("content.xml", "<a/>"), ("META-INF/manifest.xml", &list)]);
+    for b in [&late, &list] {
+        assert!(sniff(b) && is_sheet(b));
+    }
+    assert!(!sniff(&made(&[("content.xml", "<a/>"), ("a.txt", "b")])));
+}
+
 fn document(p: &Package) -> String {
     p.text("word/document.xml").unwrap()
 }

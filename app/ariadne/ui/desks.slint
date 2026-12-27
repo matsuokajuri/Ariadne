@@ -146,6 +146,7 @@ export component Panel inherits Rectangle {
 component Tab inherits Rectangle {
     in property <string> text;
     in property <bool> on;
+    in property <color> ink;
     callback clicked();
     width: min(220px, name.preferred-width + 28px);
     in property <int> index;
@@ -174,6 +175,14 @@ component Tab inherits Rectangle {
             color: root.on ? P.ink : P.ink2;
             overflow: elide;
         }
+        Rectangle {
+            x: 10px;
+            y: parent.height - 4px;
+            width: parent.width - 20px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: root.ink;
+        }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -196,7 +205,7 @@ export component Foot inherits Rectangle {
         tabs := HorizontalLayout {
             alignment: start;
             accessible-role: tab-list;
-            for t[i] in Side.tabs: Tab { text: t; index: i; count: Side.tabs.length; on: i == Side.tab-at; clicked => { Side.pick-tab(i); } }
+            for t[i] in Side.tabs: Tab { text: t; index: i; count: Side.tabs.length; on: i == Side.tab-at; ink: i < Side.tab-inks.length ? Side.tab-inks[i] : transparent; clicked => { Side.pick-tab(i); } }
         }
     }
     words := Label {

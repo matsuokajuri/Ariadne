@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Katıştırılmış belge, henüz desteklenmiyor"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Alt belge, görüntüleme henüz desteklenmiyor"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Biçimlendirme değiştirildi"
 
@@ -1860,6 +1864,10 @@ msgstr "GIF resmi"
 msgid "二进制数据"
 msgstr "İkili veri"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "Veritabanı şifrelenmiş olabilir veya bir SQLite veritabanı değildir"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "Veritabanı okuma işlemi başlatılamadı ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n} görünüm"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n} sanal tablo okunamıyor"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Okunamayan sanal tablolar: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Okunamayan görünümler: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "SmartArt grafiği (veriler eksik)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} satır × {columns} sütun"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} satır gizli"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} sütun gizli"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Bazı katıştırılmış nesneler gösterilmiyor"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "Bu çalışma sayfası okunamadı"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Gizli çalışma sayfaları: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "Metin verileri bozuk. Bazı hücreler gösterilemiyor"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Biçim bilgileri eksik veya bozuk; sayılar, renkler ve kenarlıklar yanlış görüntülenebilir"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

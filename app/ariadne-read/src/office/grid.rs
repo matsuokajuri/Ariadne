@@ -129,6 +129,8 @@ pub struct Face {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    /// 下划线的样子：0 单线，1 双线，2、3 是会计用的单线、双线（和格子一样宽）。
+    pub rule: u8,
     pub strike: bool,
     pub color: Rgba,
     /// 没有专门指定颜色，表格样式可以改。
@@ -145,6 +147,7 @@ impl Default for Face {
             bold: false,
             italic: false,
             underline: false,
+            rule: 0,
             strike: false,
             color: [0, 0, 0, 255],
             auto: true,
@@ -301,6 +304,8 @@ pub enum Across {
     Right,
     Fill,
     Justify,
+    /// 分散：每一行都撑满。
+    Spread,
     /// 在后面的空格子之间居中。
     Span,
 }
@@ -325,6 +330,10 @@ pub struct Style {
     pub code: Arc<str>,
     pub across: Across,
     pub down: Down,
+    /// 上下撑满：几行字均匀分开。
+    pub spread: bool,
+    /// 对错显示成复选框。
+    pub check: bool,
     pub wrap: bool,
     pub shrink: bool,
     /// 转多少度，逆时针为正；255 是竖着一个字一行。
@@ -381,7 +390,7 @@ pub enum Value {
 
 #[derive(Clone, Debug)]
 pub struct Cell {
-    pub col: u16,
+    pub col: u32,
     pub style: u32,
     pub value: Value,
 }
@@ -399,7 +408,7 @@ pub struct Row {
 impl Row {
     pub fn cell(&self, c: u32) -> Option<&Cell> {
         self.cells
-            .binary_search_by_key(&c, |x| u32::from(x.col))
+            .binary_search_by_key(&c, |x| x.col)
             .ok()
             .map(|i| &self.cells[i])
     }
@@ -439,6 +448,8 @@ pub enum Anchor {
     /// 同上，但偏移是占那一格的比例。
     Part((u32, f64, u32, f64), (u32, f64, u32, f64)),
     One((u32, f64, u32, f64), f64, f64),
+    /// 从哪格的左上角挪多少，可以挪到格子外面去；多宽、多高。
+    Loose((u32, f64, u32, f64), f64, f64),
     Fixed(f64, f64, f64, f64),
 }
 
@@ -484,8 +495,28 @@ pub struct Spark {
     /// 数据在哪儿。
     pub from: String,
     pub color: Rgba,
-    pub low: Option<Rgba>,
-    pub range: Option<(f64, f64)>,
+    /// 折线多粗，点。
+    pub weight: f64,
+    /// 最高、最低、第一个、最后一个、负的、每一个：要标出来的用什么颜色。
+    pub marks: [Option<Rgba>; 6],
+    pub axis: Option<Rgba>,
+    /// 空格子：断开、当作零、接着连。
+    pub empty: Empty,
+    /// 从右往左画。
+    pub turned: bool,
+    /// 自己定的上下限。
+    pub range: (Option<f64>, Option<f64>),
+    /// 第几组；下限、上限是不是整组用一样的。
+    pub group: (u32, bool, bool),
+}
+
+/// 迷你图遇到空格子怎么画。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Empty {
+    Gap,
+    #[default]
+    Zero,
+    Span,
 }
 
 /// 一条公式：在哪格、怎么写的、原来写在哪格（几格共用一条时）。
@@ -509,6 +540,8 @@ pub struct Tab {
     pub default_hidden: bool,
     /// 没写宽度的列，让里面的数字撑开。
     pub fit: bool,
+    /// 不自动换行的格子里，手动换的行也分开（LibreOffice 是这样，Excel 不是）。
+    pub breaks: bool,
     /// 这张表坏了，没读全。
     pub torn: bool,
     pub merges: Vec<Area>,
@@ -518,6 +551,16 @@ pub struct Tab {
     pub origin: (u32, u32),
     pub lines: bool,
     pub zeros: bool,
+    /// 从右往左：A 列在最右边。
+    pub rtl: bool,
+    /// 显示公式，不显示结果。
+    pub source: bool,
+    /// 工作表标签的颜色。
+    pub tint: Option<Rgba>,
+    /// 选中这几格时给的提示（数据验证）。
+    pub hints: Vec<(Area, String)>,
+    /// 正在筛选的几行。
+    pub sieves: Vec<(u32, u32)>,
     pub tables: Vec<Table>,
     pub rules: Vec<Rule>,
     pub sparks: Vec<Spark>,
@@ -602,12 +645,20 @@ impl Tab {
         more(&mut self.ys, self.default_height, 50, 500.0);
     }
 
+    /// 列宽改成 `xs` 以后，图形跟着它左边那一列挪了多少。
+    pub(super) fn slip(&self, at: &Rect, xs: &[f64]) -> f64 {
+        let own = self.xs.partition_point(|x| *x <= at.x0).saturating_sub(1);
+        xs.get(own)
+            .zip(self.xs.get(own))
+            .map_or(0.0, |(a, b)| a - b)
+    }
+
     /// 写了东西的有几行几列。
     fn filled(&self) -> (u32, u32) {
         let mut end = (0, 0);
         for r in &self.rows {
             let last = r.cells.iter().filter(|c| !matches!(c.value, Value::Blank));
-            if let Some(c) = last.map(|c| u32::from(c.col) + 1).max() {
+            if let Some(c) = last.map(|c| c.col + 1).max() {
                 end = (end.0.max(r.n + 1), end.1.max(c));
             }
         }
@@ -619,7 +670,7 @@ impl Tab {
         let least = floats.iter().fold(least, |m: (u32, u32), a| {
             let (r, c) = match *a {
                 Anchor::Two(_, b) | Anchor::Part(_, b) => (b.2 + 1, b.0 + 1),
-                Anchor::One(a, ..) => (a.2 + 1, a.0 + 1),
+                Anchor::One(a, ..) | Anchor::Loose(a, ..) => (a.2 + 1, a.0 + 1),
                 Anchor::Fixed(..) => (1, 1),
             };
             (m.0.max(r.min(MOST.1)), m.1.max(c.min(MOST.0)))
@@ -634,7 +685,7 @@ impl Tab {
         let (mut dressed_rows, mut dressed_cols) = (0, 0);
         for r in &self.rows {
             for c in &r.cells {
-                let end = u32::from(c.col) + 1;
+                let end = c.col + 1;
                 if !matches!(c.value, Value::Blank) {
                     rows = rows.max(r.n + 1);
                     cols = cols.max(end);
@@ -709,7 +760,7 @@ impl Tab {
         // 只写了大小的图形，伸到哪一格要等格子的宽高定了才知道。
         for a in floats {
             let ((c, right), (r, bottom)) = match *a {
-                Anchor::One(f, w, h) => ((f.0, f.1 + w), (f.2, f.3 + h)),
+                Anchor::One(f, w, h) | Anchor::Loose(f, w, h) => ((f.0, f.1 + w), (f.2, f.3 + h)),
                 Anchor::Fixed(l, t, w, h) => ((0, l + w), (0, t + h)),
                 _ => continue,
             };
@@ -770,7 +821,7 @@ impl Tab {
         let mut faces = std::collections::HashMap::new();
         for r in &self.rows {
             for c in &r.cells {
-                let i = usize::from(c.col);
+                let i = c.col as usize;
                 let (Value::Number(v), Some(true), Some(s)) =
                     (&c.value, free.get(i), styles.get(c.style as usize))
                 else {
@@ -801,7 +852,7 @@ impl Tab {
                 continue;
             };
             let area = merged
-                .then(|| self.merges.iter().find(|m| m.has(r.n, u32::from(c.col))))
+                .then(|| self.merges.iter().find(|m| m.has(r.n, c.col)))
                 .flatten();
             if area.is_some_and(|m| m.r1 > m.r0) {
                 continue;
@@ -811,9 +862,18 @@ impl Tab {
                 most = most.max(one);
                 continue;
             };
+            // 转过来的，行高要放得下字的长度。
+            if s.turn != 0 && s.turn != 255 && area.is_none() {
+                let a = f64::from(if s.turn > 90 { s.turn - 90 } else { s.turn }).to_radians();
+                let long = t.text.chars().take(200).map(super::csv::rough).sum::<f64>()
+                    * f64::from(s.face.size);
+                let need = long * a.sin().abs() + one * a.cos().abs() + 3.0;
+                most = most.max(need.min(one * 12.0));
+                continue;
+            }
             let lines = if s.wrap {
                 let room =
-                    (widths.get(usize::from(c.col)).copied().unwrap_or(0.0) - 2.0 * PAD).max(4.0);
+                    (widths.get(c.col as usize).copied().unwrap_or(0.0) - 2.0 * PAD).max(4.0);
                 let width = |l: &str| {
                     l.chars()
                         .map(|c| if c.is_ascii() { 0.52 } else { 1.0 })
@@ -828,6 +888,8 @@ impl Tab {
                         .map(|l| (width(l) / room).ceil().max(1.0))
                         .sum()
                 }
+            } else if self.breaks && area.is_none() {
+                t.text.lines().count().max(1) as f64
             } else {
                 1.0
             };
@@ -863,6 +925,10 @@ impl Tab {
             }
             Anchor::One(f, w, h) => {
                 Rect::new(x(f.0, f.1), y(f.2, f.3), x(f.0, f.1) + w, y(f.2, f.3) + h)
+            }
+            Anchor::Loose(f, w, h) => {
+                let (l, t) = (x(f.0, 0.0) + f.1, y(f.2, 0.0) + f.3);
+                Rect::new(l, t, l + w, t + h)
             }
             Anchor::Fixed(l, t, w, h) => Rect::new(l, t, l + w, t + h),
         }
@@ -1028,6 +1094,26 @@ impl Book {
             let mut sparks = std::mem::take(&mut self.tabs[i].sparks);
             for s in &mut sparks {
                 s.values = formula::series(&s.from, self, &self.tabs[i]);
+                match s.empty {
+                    Empty::Zero => s.values.iter_mut().for_each(|v| *v = v.or(Some(0.0))),
+                    Empty::Span if s.kind == 0 => {}
+                    _ => {}
+                }
+            }
+            // 整组用一样的上下限。
+            let mut ends: HashMap<u32, (f64, f64)> = HashMap::new();
+            for s in &sparks {
+                let e = ends.entry(s.group.0).or_insert((f64::MAX, f64::MIN));
+                for v in s.values.iter().flatten() {
+                    *e = (e.0.min(*v), e.1.max(*v));
+                }
+            }
+            for s in &mut sparks {
+                let Some((lo, hi)) = ends.get(&s.group.0).copied().filter(|e| e.0 <= e.1) else {
+                    continue;
+                };
+                s.range.0 = s.range.0.or(s.group.1.then_some(lo));
+                s.range.1 = s.range.1.or(s.group.2.then_some(hi));
             }
             self.tabs[i].sparks = sparks;
         }
@@ -1204,7 +1290,13 @@ impl Pages for Grid {
             }
             return Ok(sheet);
         }
-        let (cols, rows) = leaf.panes(tab);
+        let (mut cols, rows) = leaf.panes(tab);
+        if tab.rtl {
+            // 整页左右反过来。
+            for (_, x, w) in &mut cols {
+                *x = f64::from(sheet.size.0) - *x - *w;
+            }
+        }
         let mut set = setter();
         for (r, y, h) in &rows {
             for (c, x, w) in &cols {
@@ -1214,6 +1306,7 @@ impl Pages for Grid {
                 let mut p = Pane {
                     grid: self,
                     tab,
+                    xs: &tab.xs,
                     rows: r.clone(),
                     cols: c.clone(),
                     rect: Rect::new(*x, *y, x + w, y + h),
@@ -1230,9 +1323,18 @@ impl Pages for Grid {
 
 impl Grid {
     /// 第 `i` 张里的一块（点），左上角挪到纸的左上角。
-    pub(super) fn block(&self, i: usize, area: Rect) -> Option<Sheet> {
+    /// `xs` 是拖过列宽以后每一列的新位置。
+    pub(super) fn block(&self, i: usize, area: Rect, xs: Option<&[f64]>) -> Option<Sheet> {
         let tab = self.book.tabs.get(i)?;
+        let xs = xs.unwrap_or(&tab.xs);
         let mut sheet = Sheet::new((area.width() as f32, area.height() as f32));
+        let flip = |a: f64, b: f64| {
+            if tab.rtl {
+                (area.width() - b, area.width() - a)
+            } else {
+                (a, b)
+            }
+        };
         if tab.chart {
             for t in &tab.things {
                 self.thing(t, (-area.x0, -area.y0), &mut sheet.marks);
@@ -1244,20 +1346,21 @@ impl Grid {
             let to = v.partition_point(|x| *x < b).min(v.len() - 1);
             (from < to && v[from] < b).then_some(from as u32..to as u32)
         };
-        let (Some(rows), Some(cols)) = (
-            span(&tab.ys, area.y0, area.y1),
-            span(&tab.xs, area.x0, area.x1),
-        ) else {
+        let (Some(rows), Some(cols)) =
+            (span(&tab.ys, area.y0, area.y1), span(xs, area.x0, area.x1))
+        else {
             return Some(sheet);
         };
         let at = |v: &[f64], i: u32| v[i as usize];
+        let (x0, x1) = flip(at(xs, cols.start) - area.x0, at(xs, cols.end) - area.x0);
         let mut p = Pane {
             grid: self,
             tab,
+            xs,
             rect: Rect::new(
-                at(&tab.xs, cols.start) - area.x0,
+                x0,
                 at(&tab.ys, rows.start) - area.y0,
-                at(&tab.xs, cols.end) - area.x0,
+                x1,
                 at(&tab.ys, rows.end) - area.y0,
             ),
             rows,
@@ -1344,8 +1447,14 @@ fn strips(
     out: &mut Vec<Mark>,
 ) {
     let (w, h) = (f64::from(size.0), f64::from(size.1));
+    // 从右往左的，行号在右边。
+    let side = if t.rtl {
+        (w - t.gutter, w)
+    } else {
+        (0.0, t.gutter)
+    };
     out.push(rect(Rect::new(0.0, 0.0, w, STRIP), STRIP_BACK));
-    out.push(rect(Rect::new(0.0, 0.0, t.gutter, h), STRIP_BACK));
+    out.push(rect(Rect::new(side.0, 0.0, side.1, h), STRIP_BACK));
     let look = Look::new(8.5).color(STRIP_INK);
     let edge = Edge::thin(STRIP_LINE).thick(0.5);
     let mut put = |s: &str, cx: f64, cy: f64, room: f64, out: &mut Vec<Mark>| {
@@ -1358,10 +1467,15 @@ fn strips(
             ));
         }
     };
-    for (r, x, _) in cols {
+    for (r, x, long) in cols {
         let base = t.xs[r.start as usize];
         for c in r.clone() {
-            let (a, b) = (t.xs[c as usize] - base + x, t.xs[c as usize + 1] - base + x);
+            let (a, b) = (t.xs[c as usize] - base, t.xs[c as usize + 1] - base);
+            let (a, b) = if t.rtl {
+                (x + long - b, x + long - a)
+            } else {
+                (x + a, x + b)
+            };
             if b - a < 0.5 {
                 continue;
             }
@@ -1378,13 +1492,15 @@ fn strips(
             }
             if b - a > 7.0 {
                 let n = u64::from(c) + 1 + if c >= t.jump.0 { t.jump.1 } else { 0 };
-                put(&n.to_string(), t.gutter / 2.0, (a + b) / 2.0, t.gutter, out);
+                let mid = (side.0 + side.1) / 2.0;
+                put(&n.to_string(), mid, (a + b) / 2.0, t.gutter, out);
             }
-            edge.draw((4.0, b), (t.gutter, b), out);
+            edge.draw((side.0, b), (side.1, b), out);
         }
     }
     edge.draw((0.0, STRIP), (w, STRIP), out);
-    edge.draw((t.gutter, 0.0), (t.gutter, h), out);
+    let line = if t.rtl { side.0 } else { side.1 };
+    edge.draw((line, 0.0), (line, h), out);
     let freeze = Edge::thin(FREEZE);
     // 冻结线：重复出来的部分后面，或者第一页里冻结的那一行下面。
     let mark = |v: &[Span], at: &[f64], n: u32| {
@@ -1401,7 +1517,14 @@ fn strips(
     if let Some(y) = mark(rows, &t.ys, t.origin.0 + t.frozen.0).filter(|_| t.frozen.0 > 0) {
         freeze.draw((0.0, y), (w, y), out);
     }
-    if let Some(x) = mark(cols, &t.xs, t.origin.1 + t.frozen.1).filter(|_| t.frozen.1 > 0) {
+    if let Some(x) = mark(cols, &t.xs, t.origin.1 + t.frozen.1)
+        .filter(|_| t.frozen.1 > 0)
+        .map(|x| match cols {
+            [_, own] if t.rtl => own.1 + own.2,
+            [(_, from, long)] if t.rtl => from + long - (x - from),
+            _ => x,
+        })
+    {
         freeze.draw((x, 0.0), (x, h), out);
     }
 }
@@ -1436,6 +1559,8 @@ struct Seen {
 struct Pane<'a> {
     grid: &'a Grid,
     tab: &'a Tab,
+    /// 每一列从哪儿起；拖过列宽的和表里写的不一样。
+    xs: &'a [f64],
     rows: Range<u32>,
     cols: Range<u32>,
     rect: Rect,
@@ -1443,9 +1568,21 @@ struct Pane<'a> {
 }
 
 impl Pane<'_> {
+    /// 第 `c` 列从哪儿起；从右往左的表，是它的右边。
     fn x(&self, c: u32) -> f64 {
-        let i = (c as usize).min(self.tab.xs.len() - 1);
-        self.rect.x0 + self.tab.xs[i] - self.tab.xs[self.cols.start as usize]
+        let i = (c as usize).min(self.xs.len() - 1);
+        let d = self.xs[i] - self.xs[self.cols.start as usize];
+        if self.tab.rtl {
+            self.rect.x1 - d
+        } else {
+            self.rect.x0 + d
+        }
+    }
+
+    /// 从第 `a` 列起、到第 `b` 列之前，左边和右边在哪儿。
+    fn span(&self, a: u32, b: u32) -> (f64, f64) {
+        let (a, b) = (self.x(a), self.x(b));
+        (a.min(b), a.max(b))
     }
 
     fn y(&self, r: u32) -> f64 {
@@ -1569,8 +1706,13 @@ impl Pane<'_> {
         };
         let mut looks: HashMap<(u32, u32), Seen> = HashMap::new();
         for r in rows.start.saturating_sub(1)..(rows.end + 1).min(tab.ys.len() as u32 - 1) {
-            for c in cols.start.saturating_sub(1)..(cols.end + 1).min(tab.xs.len() as u32 - 1) {
-                let s = self.seen(r, c);
+            for c in cols.start.saturating_sub(1)..(cols.end + 1).min(self.xs.len() as u32 - 1) {
+                let mut s = self.seen(r, c);
+                if !merged.contains_key(&(r, c)) && self.slant(r, c, &s).is_some() {
+                    // 斜着的边和底色另外画。
+                    s.fill = None;
+                    s.edges[..3].fill(None);
+                }
                 let same =
                     |r2: u32, c2: u32| merged.get(&(r, c)).is_some_and(|i| merges[*i].has(r2, c2));
                 let (ri, ci) = (
@@ -1601,6 +1743,7 @@ impl Pane<'_> {
         }
 
         self.fills(&looks, &merged, &merges);
+        self.slants(&merged);
         self.texts(&looks, &merged, &merges, set);
         let drawn = |v: Vec<Option<(u8, Edge)>>| -> Vec<Option<Edge>> {
             let seen = |e: Option<(u8, Edge)>| e.map(|e| e.1).filter(|e| e.width > 0.0);
@@ -1610,10 +1753,10 @@ impl Pane<'_> {
         self.sparks();
         let notes = tab.notes.iter().map(|n| n.at);
         for (r, c) in notes.filter(|(r, c)| rows.contains(r) && cols.contains(c)) {
-            // 有批注的格子，右上角一个小红三角。
+            // 有批注的格子，末尾上面的角上一个小红三角。
             let (x, y) = (self.x(c + 1), self.y(r));
             let mut p = BezPath::new();
-            p.move_to((x - 5.0, y));
+            p.move_to((if tab.rtl { x + 5.0 } else { x - 5.0 }, y));
             p.line_to((x, y));
             p.line_to((x, y + 5.0));
             p.close_path();
@@ -1624,18 +1767,27 @@ impl Pane<'_> {
             }));
         }
         let shift = (
-            self.rect.x0 - tab.xs[cols.start as usize],
+            self.rect.x0 - self.xs[cols.start as usize],
             self.rect.y0 - tab.ys[rows.start as usize],
         );
         let view = Rect::new(
-            tab.xs[cols.start as usize],
+            self.xs[cols.start as usize],
             tab.ys[rows.start as usize],
-            tab.xs[cols.end as usize],
+            self.xs[cols.end as usize],
             tab.ys[rows.end as usize],
         );
         for t in &tab.things {
+            let mut shift = shift;
+            // 列宽拖过的，图形跟着它左边那一列走。
+            let moved = tab.slip(&t.at, self.xs);
+            let at = t.at + specular_drawpage::kurbo::Vec2::new(moved, 0.0);
+            shift.0 += moved;
+            if tab.rtl {
+                let from = self.xs[cols.start as usize];
+                shift.0 = self.rect.x1 - (at.x1 - from) - t.at.x0;
+            }
             // 转了的、带阴影的会伸出去一点。
-            if t.at.inflate(24.0, 24.0).intersect(view).area() > 0.0 {
+            if at.inflate(24.0, 24.0).intersect(view).area() > 0.0 {
                 self.grid.thing(t, shift, &mut self.marks);
             }
         }
@@ -1658,7 +1810,8 @@ impl Pane<'_> {
             let mut run: Option<(u32, Rgba)> = None;
             let flush = |run: &mut Option<(u32, Rgba)>, end: u32, me: &mut Self| {
                 if let Some((from, color)) = run.take() {
-                    let r = Rect::new(me.x(from), y0, me.x(end) + LAP, y1 + LAP);
+                    let (x0, x1) = me.span(from, end);
+                    let r = Rect::new(x0, y0, x1 + LAP, y1 + LAP);
                     me.marks.push(rect(r, color));
                 }
             };
@@ -1694,12 +1847,8 @@ impl Pane<'_> {
                         flush(&mut run, c, self);
                         let m = area.unwrap_or(Area::one(r, c));
                         if (r, c) == (m.r0, m.c0) {
-                            let b = Rect::new(
-                                self.x(m.c0),
-                                self.y(m.r0),
-                                self.x(m.c1 + 1),
-                                self.y(m.r1 + 1),
-                            );
+                            let (x0, x1) = self.span(m.c0, m.c1 + 1);
+                            let b = Rect::new(x0, self.y(m.r0), x1, self.y(m.r1 + 1));
                             self.marks.push(gradient(b, angle, &stops));
                         }
                     }
@@ -1716,8 +1865,9 @@ impl Pane<'_> {
             .collect();
         bars.sort_by_key(|b| b.0);
         for ((r, c), bar) in bars {
-            let (x, y) = (self.x(c) + 1.5, self.y(r) + 1.5);
-            let (w, h) = (self.x(c + 1) - 1.5 - x, self.y(r + 1) - 1.5 - y);
+            let (x0, x1) = self.span(c, c + 1);
+            let (x, y) = (x0 + 1.5, self.y(r) + 1.5);
+            let (w, h) = (x1 - 1.5 - x, self.y(r + 1) - 1.5 - y);
             if w > 0.0 && h > 0.0 {
                 let (from, to) = (x + w * bar.from, x + w * bar.to);
                 let b = Rect::new(from.min(to), y, from.max(to), y + h);
@@ -1755,6 +1905,70 @@ impl Pane<'_> {
         }
     }
 
+    /// 斜着写字、又有左右边框的格子：两边跟着字斜，上边往旁边挪多少。
+    fn slant(&self, r: u32, c: u32, s: &Seen) -> Option<f64> {
+        let turn = self.style(r, c).turn;
+        let deg = match turn {
+            1..=89 => f64::from(turn),
+            91..=179 => 90.0 - f64::from(turn),
+            _ => return None,
+        };
+        (s.edges[0].is_some() || s.edges[2].is_some())
+            .then(|| (self.y(r + 1) - self.y(r)) / deg.to_radians().tan())
+    }
+
+    fn slants(&mut self, merged: &HashMap<(u32, u32), usize>) {
+        for r in self.rows.clone() {
+            let Some(row) = self.tab.row(r) else { continue };
+            let (y0, y1) = (self.y(r), self.y(r + 1));
+            if y1 - y0 < 0.5 {
+                continue;
+            }
+            for cell in &row.cells {
+                let c = cell.col;
+                if !matches!(self.style(r, c).turn, 1..=89 | 91..=179)
+                    || merged.contains_key(&(r, c))
+                {
+                    continue;
+                }
+                let s = self.seen(r, c);
+                let Some(off) = self.slant(r, c, &s) else {
+                    continue;
+                };
+                let (x0, x1) = self.span(c, c + 1);
+                if x1.max(x1 + off) < self.rect.x0 || x0.min(x0 + off) > self.rect.x1 {
+                    continue;
+                }
+                let color = match &s.fill {
+                    Some(Fill::Solid(k)) => *k,
+                    Some(Fill::Gradient { stops, .. }) => stops.first().map_or(WHITE, |s| s.1),
+                    None => WHITE,
+                };
+                let mut p = BezPath::new();
+                p.move_to((x0, y1));
+                p.line_to((x1, y1));
+                p.line_to((x1 + off, y0));
+                p.line_to((x0 + off, y0));
+                p.close_path();
+                self.marks.push(Mark::Op(Op::Fill {
+                    path: p,
+                    even_odd: false,
+                    paint: Paint::Solid(color),
+                }));
+                let sides = [
+                    ((x0, y1), (x0 + off, y0)),
+                    ((x0 + off, y0), (x1 + off, y0)),
+                    ((x1, y1), (x1 + off, y0)),
+                ];
+                for (e, (a, b)) in s.edges.iter().zip(sides) {
+                    if let Some(e) = e.filter(|e| e.width > 0.0) {
+                        e.draw(a, b, &mut self.marks);
+                    }
+                }
+            }
+        }
+    }
+
     fn borders(&mut self, hor: &[Option<Edge>], ver: &[Option<Edge>], nc: usize) {
         for (i, row) in hor.chunks(nc.max(1)).enumerate() {
             let y = self.y(self.rows.start + i as u32);
@@ -1765,10 +1979,8 @@ impl Pane<'_> {
                     continue;
                 };
                 let n = row[c..].iter().take_while(|x| **x == Some(e)).count();
-                let (a, b) = (
-                    self.x(self.cols.start + c as u32),
-                    self.x(self.cols.start + (c + n) as u32),
-                );
+                let (a, b) =
+                    self.span(self.cols.start + c as u32, self.cols.start + (c + n) as u32);
                 if b > a {
                     let o = f64::from(e.width) / 2.0;
                     e.draw((a - o, y), (b + o, y), &mut self.marks);
@@ -1808,16 +2020,13 @@ impl Pane<'_> {
         set: &mut Type,
     ) {
         let tab = self.tab;
-        // 从外面伸进来的长文字，往两边多看几列。
-        const REACH: u32 = 24;
-        let around = Area {
-            r0: self.rows.start,
-            c0: self.cols.start.saturating_sub(REACH),
-            r1: self.rows.end.max(1) - 1,
-            c1: self.cols.end + REACH,
-        };
         // 旁边的合并单元格：里面的字不会伸过来，别的字也伸不进去。
-        let near: Vec<&Area> = tab.merges.iter().filter(|m| m.meets(&around)).collect();
+        let rows = self.rows.clone();
+        let near: Vec<&Area> = tab
+            .merges
+            .iter()
+            .filter(|m| m.r0 < rows.end && m.r1 >= rows.start)
+            .collect();
         for m in merges {
             if self.rows.contains(&m.r0) && self.cols.contains(&m.c0) {
                 continue;
@@ -1832,39 +2041,56 @@ impl Pane<'_> {
             if row.hidden || self.y(r + 1) - self.y(r) < 0.5 {
                 continue;
             }
-            let (lo, hi) = (self.cols.start.saturating_sub(REACH), self.cols.end + REACH);
             let cols = self.cols.clone();
             for c in row
                 .cells
                 .iter()
-                .filter(|c| cols.contains(&u32::from(c.col)) && blank(&c.value))
+                .filter(|c| cols.contains(&c.col) && blank(&c.value))
             {
-                if self.style(r, u32::from(c.col)).diagonal.is_some() {
-                    self.text(
-                        r,
-                        c,
-                        &Seen::default(),
-                        Area::one(r, u32::from(c.col)),
-                        None,
-                        set,
-                    );
+                if self.style(r, c.col).diagonal.is_some() {
+                    self.text(r, c, &Seen::default(), Area::one(r, c.col), None, set);
                 }
             }
-            let full: Vec<&Cell> = row
-                .cells
-                .iter()
-                .filter(|c| (lo..hi).contains(&u32::from(c.col)) && !blank(&c.value))
+            // 这几列里的，和两边最近的一格：长文字会从外面伸进来。
+            let from = row.cells.partition_point(|c| c.col < cols.start);
+            let to = row.cells.partition_point(|c| c.col < cols.end);
+            let some = |c: &&Cell| !blank(&c.value);
+            let before = row.cells[..from].iter().rev().find(some);
+            let after = row.cells[to.max(from)..].iter().find(some);
+            let full: Vec<&Cell> = before
+                .into_iter()
+                .chain(row.cells[from..to.max(from)].iter().filter(some))
+                .chain(after)
                 .collect();
             for (i, cell) in full.iter().enumerate() {
-                let c = u32::from(cell.col);
+                let c = cell.col;
                 let area = merged.get(&(r, c)).map(|i| *merges[*i]);
+                // 够不着这几列的不必排。
+                let far = |t: &Phrase| {
+                    let wide = 1.3 * f64::from(self.style(r, c).face.size);
+                    let gap = if c < cols.start {
+                        self.xs[cols.start as usize] - self.xs[c as usize + 1]
+                    } else {
+                        self.xs[c as usize] - self.xs[cols.end as usize]
+                    };
+                    t.text.len() as f64 * wide < gap
+                };
+                if !cols.contains(&c)
+                    && match &cell.value {
+                        Value::Text(t) => far(t),
+                        Value::Formula(_) => false,
+                        _ => true,
+                    }
+                {
+                    continue;
+                }
                 if area.is_some_and(|m| (r, c) != (m.r0, m.c0))
                     || (area.is_none() && near.iter().any(|m| m.has(r, c)))
                 {
                     continue;
                 }
                 // 藏起来的列，里面的字也不伸出来。
-                let edge = |c: u32| tab.xs.get(c as usize);
+                let edge = |c: u32| self.xs.get(c as usize);
                 if area.is_none() && edge(c).is_some_and(|a| edge(c + 1).is_some_and(|b| b <= a)) {
                     continue;
                 }
@@ -1877,22 +2103,14 @@ impl Pane<'_> {
                     }
                 };
                 // 旁边空着的地方，长文字可以伸过去。
-                let mut left = if i == 0 {
-                    lo
-                } else {
-                    u32::from(full[i - 1].col) + 1
-                };
-                let mut right = full.get(i + 1).map_or(hi, |n| u32::from(n.col));
-                for k in (left..c).rev() {
-                    if near.iter().any(|m| m.has(r, k)) {
-                        left = k + 1;
-                        break;
-                    }
-                }
-                for k in c + 1..right {
-                    if near.iter().any(|m| m.has(r, k)) {
-                        right = k;
-                        break;
+                let mut left = i.checked_sub(1).map_or(0, |i| full[i].col + 1);
+                let end = self.xs.len() as u32 - 1;
+                let mut right = full.get(i + 1).map_or(end, |n| n.col);
+                for m in near.iter().filter(|m| (m.r0..=m.r1).contains(&r)) {
+                    if m.c1 < c {
+                        left = left.max(m.c1 + 1);
+                    } else if m.c0 > c {
+                        right = right.min(m.c0);
                     }
                 }
                 self.text(
@@ -1917,15 +2135,11 @@ impl Pane<'_> {
         spill: Option<(u32, u32)>,
         set: &mut Type,
     ) {
-        let c = u32::from(cell.col);
+        let c = cell.col;
         let style = self.style(r, c).clone();
         let face = seen.face.as_ref().unwrap_or(&style.face);
-        let mut at = Rect::new(
-            self.x(area.c0),
-            self.y(area.r0),
-            self.x(area.c1 + 1),
-            self.y(area.r1 + 1),
-        );
+        let (x0, x1) = self.span(area.c0, area.c1 + 1);
+        let mut at = Rect::new(x0, self.y(area.r0), x1, self.y(area.r1 + 1));
         if let Some((e, up, down)) = &style.diagonal {
             if *up {
                 e.draw((at.x0, at.y1), (at.x1, at.y0), &mut self.marks);
@@ -1971,7 +2185,26 @@ impl Pane<'_> {
         } else {
             &cell.value
         };
+        if let (true, Value::Bool(b)) = (style.check, value) {
+            self.tick(*b, at, &style, face);
+            return;
+        }
+        let source = self.tab.source.then(|| match value {
+            Value::Number(v) => self
+                .tab
+                .formula(r, c)
+                .unwrap_or_else(|| format::general(*v)),
+            _ => self.tab.formula(r, c).unwrap_or_default(),
+        });
+        let source = source.filter(|s| !s.is_empty());
         let (shown, runs): (Shown, &[Run]) = match value {
+            _ if source.is_some() => (
+                Shown {
+                    text: source.clone().unwrap_or_default(),
+                    ..Shown::default()
+                },
+                &[],
+            ),
             Value::Blank => return,
             Value::Number(v) if *v == 0.0 && !self.tab.zeros => return,
             Value::Number(v) => (format::show(*v, code, book.old_mac), &[]),
@@ -1999,11 +2232,15 @@ impl Pane<'_> {
         if shown.text.trim().is_empty() {
             return;
         }
-        let number = matches!(value, Value::Number(_));
+        let formula = source.as_ref().is_some_and(|s| s.starts_with('='));
+        let number = matches!(value, Value::Number(_)) && !formula;
         let across = match (style.across, value) {
+            (Across::General, _) if formula => Across::Left,
             (Across::General, Value::Number(_)) => Across::Right,
             (Across::General, Value::Bool(_) | Value::Error(_)) => Across::Center,
             (Across::General, _) if style.turn == 255 => Across::Center,
+            // 阿拉伯文、希伯来文开头的靠右。
+            (Across::General, _) if backwards(&shown.text) => Across::Right,
             (Across::General, _) => Across::Left,
             (a, _) => a,
         };
@@ -2017,11 +2254,22 @@ impl Pane<'_> {
         if text.len() > LONGEST {
             text.truncate(text.floor_char_boundary(LONGEST));
         }
+        if text.contains('\t') {
+            // 制表符不是方框，空开一点。
+            text = text.replace('\t', if runs.is_empty() { "    " } else { " " });
+        }
+        if runs.is_empty() && text.contains('\0') {
+            text = text.replace('\0', "");
+        }
+        let filled = matches!(across, Across::Justify | Across::Spread);
+        if style.turn == 255 && self.stacked(&text, &base, at, across, &style, set) {
+            return;
+        }
         // 不换行的格子里，文字中间的换行不起作用。
-        if !style.wrap
+        if !(style.wrap || self.tab.breaks)
             && style.turn != 255
             && text.contains(['\n', '\r'])
-            && across != Across::Justify
+            && !filled
         {
             if runs.is_empty() {
                 text = text.replace(['\r', '\n'], "");
@@ -2047,15 +2295,29 @@ impl Pane<'_> {
         let (lp, rp) = match across {
             Across::Right => (PAD, PAD + indent),
             Across::Center | Across::Span => (PAD, PAD),
+            Across::Spread => (PAD + indent, PAD + indent),
             _ => (PAD + indent, PAD),
         };
         let upright = style.turn == 0 || style.turn == 255;
         let room = (at.width() - lp - rp).max(1.0);
-        let wraps =
-            (style.wrap || across == Across::Justify) && !number && upright && style.turn != 255;
+        let wraps = (style.wrap || filled) && !number && style.turn != 255;
+        // 斜着、竖着的字，一行能有多长看格子有多高。
+        let along = {
+            let a = f64::from(if style.turn > 90 {
+                style.turn - 90
+            } else {
+                style.turn
+            })
+            .to_radians();
+            let (sin, cos) = (a.sin().abs(), a.cos().abs());
+            ((at.height() - 3.0) / sin.max(0.01)).min((at.width() - 2.0 * PAD) / cos.max(0.01))
+        };
 
+        // 双线、会计用的下划线自己画。
+        let ruled = base.underline && base.rule > 0 && runs.is_empty() && upright;
         let spans = |k: f32, text: &str| -> Vec<(Range<usize>, Look)> {
-            let whole = base.look(k);
+            let mut whole = base.look(k);
+            whole.underline &= !ruled;
             if runs.is_empty() || style.turn == 255 {
                 return vec![(0..text.len(), whole)];
             }
@@ -2071,6 +2333,7 @@ impl Pane<'_> {
         };
         let align = match across {
             Across::Center | Across::Span => Align::Center,
+            Across::Spread if number => Align::Center,
             Across::Right => Align::Right,
             Across::Justify => Align::Justify,
             _ => Align::Left,
@@ -2078,8 +2341,12 @@ impl Pane<'_> {
         let lay = |set: &mut Type, k: f32, text: &str| -> Vec<Line> {
             let setting = Setting {
                 // 换行的地方要和 Excel 一样：两边一共只留 3.75 磅。
-                width: wraps.then_some((room + 2.0 * PAD - 3.75) as f32),
-                align: if wraps { align } else { Align::Left },
+                width: wraps.then_some(if upright {
+                    (room + 2.0 * PAD - 3.75) as f32
+                } else {
+                    along.max(1.0) as f32
+                }),
+                align: if wraps && upright { align } else { Align::Left },
                 ..Setting::default()
             };
             set.lines(text, &spans(k, text), &[], &setting)
@@ -2106,10 +2373,27 @@ impl Pane<'_> {
         if lines.is_empty() {
             return;
         }
+        if across == Across::Spread && wraps && upright {
+            let whole = spans(1.0, &text);
+            let room = room.min(room + 2.0 * PAD - 3.75);
+            for l in &mut lines {
+                let gap = (room - f64::from(l.width)) / 2.0;
+                match spread(set, l, &text, &whole, room) {
+                    Some(new) => *l = new,
+                    // 只有一个字、一个词的居中。
+                    None => {
+                        let marks = std::mem::take(&mut l.marks);
+                        l.marks = shifted(marks, gap as f32, 0.0).collect();
+                    }
+                }
+            }
+            width = widest(&lines);
+        }
         // 会计格式：货币符号靠左，数字靠右，中间撑开。
         if let (Some((i, c)), 1, true) = (gap, lines.len(), upright && width <= room) {
             let (left, right) = (text[..i].to_owned(), text[i..].to_owned());
-            let look = base.look(1.0);
+            let mut look = base.look(1.0);
+            look.underline &= !ruled;
             let (a, z) = (set.plain(&left, &look), set.plain(&right, &look));
             let one = &lines[0];
             let high = f64::from(one.ascent + one.descent);
@@ -2138,6 +2422,9 @@ impl Pane<'_> {
             }
             self.marks.extend(shifted(a.marks, (at.x0 + lp) as f32, y));
             self.marks.extend(shifted(z.marks, x1 as f32, y));
+            if ruled {
+                self.rule(&base, (at.x0 + lp, at.x1 - rp), f64::from(y));
+            }
             return;
         }
         // 行距：字体自己的高度，加上 Excel 留的一点空。
@@ -2156,7 +2443,8 @@ impl Pane<'_> {
         }
 
         if !upright {
-            self.turned(lines, width, step, at, across, &style);
+            let edged = style.edges[0].is_some() || style.edges[2].is_some();
+            self.turned(lines, width, step, at, across, &style, edged);
             return;
         }
         // 文字比格子宽：伸到旁边的空格子里去。
@@ -2166,13 +2454,14 @@ impl Pane<'_> {
         if across == Across::Span {
             // 跨列居中：后面连着的空格子也算进来。
             let mut end = c + 1;
-            while end < self.tab.xs.len() as u32 - 1
+            while end < self.xs.len() as u32 - 1
                 && self.tab.cell(r, end).is_some_and(|x| blank(&x.value))
                 && self.style(r, end).across == Across::Span
             {
                 end += 1;
             }
-            clip.x1 = self.x(end);
+            (clip.x0, clip.x1) = self.span(c, end);
+            start = clip.x0 + lp;
             span = clip.x1 - clip.x0 - lp - rp;
         }
         if let Some((left, right)) = spill.filter(|_| !wraps && !number && width > span + 0.6) {
@@ -2182,12 +2471,8 @@ impl Pane<'_> {
                 Align::Right => (over, 0.0),
                 _ => (0.0, over),
             };
-            let reach = Rect::new(
-                self.x(left).min(clip.x0),
-                at.y0,
-                self.x(right).max(clip.x1),
-                at.y1,
-            );
+            let (x0, x1) = self.span(left, right);
+            let reach = Rect::new(x0.min(clip.x0), at.y0, x1.max(clip.x1), at.y1);
             let drawn = Rect::new(
                 (clip.x0 - dl).max(reach.x0),
                 at.y0,
@@ -2209,13 +2494,19 @@ impl Pane<'_> {
                 span = room;
             }
         }
+        let loose = (at.height() - 1.6 - solid) / (n - 1.0).max(1.0);
+        let apart = style.spread && n > 1.0 && loose > step;
+        if apart {
+            step = loose;
+        }
         let height = step * n;
         let top = match style.down {
+            _ if apart => at.y0 + 0.8 - (step - solid) / 2.0,
             Down::Top => at.y0 + 0.8,
             Down::Middle => at.y0 + (at.height() - height) / 2.0,
             Down::Bottom => at.y1 - height - 0.8,
         };
-        let tight = width > clip.width() - 1.0 || height > at.height() + 1.0;
+        let tight = width > clip.width() - 1.0 || height > at.height() + 1.0 && !apart;
         if tight {
             self.marks.push(Mark::Op(Op::PushClip {
                 path: clip.to_path(0.1),
@@ -2237,6 +2528,11 @@ impl Pane<'_> {
                 (_, Align::Center) => start + (span - f64::from(l.width)) / 2.0,
                 (_, Align::Right) => at.x1 - rp - f64::from(l.width),
             };
+            if ruled {
+                let own = (x, x + f64::from(l.width));
+                let whole = (at.x0 + lp, at.x1 - rp);
+                self.rule(&base, if base.rule > 1 { whole } else { own }, y);
+            }
             for k in 1..repeat {
                 self.marks.extend(shifted(
                     l.marks.clone(),
@@ -2251,7 +2547,116 @@ impl Pane<'_> {
         }
     }
 
+    /// 双下划线、会计用的下划线：从哪儿到哪儿，字的基线在哪儿。
+    fn rule(&mut self, face: &Face, x: (f64, f64), y: f64) {
+        let size = f64::from(face.size);
+        let thick = (size * 0.055).max(0.5);
+        let mut at = y + size * if face.rule > 1 { 0.22 } else { 0.1 };
+        for _ in 0..if face.rule == 2 { 1 } else { 2 } {
+            self.marks
+                .push(rect(Rect::new(x.0, at, x.1, at + thick), face.color));
+            at += thick * 2.4;
+        }
+    }
+
+    /// 复选框。
+    fn tick(&mut self, on: bool, at: Rect, style: &Style, face: &Face) {
+        let size = f64::from(face.size) * 0.95;
+        let x = match style.across {
+            Across::Left => at.x0 + PAD,
+            Across::Right => at.x1 - PAD - size,
+            _ => at.center().x - size / 2.0,
+        };
+        let y = match style.down {
+            Down::Top => at.y0 + 1.5,
+            Down::Middle => at.center().y - size / 2.0,
+            Down::Bottom => at.y1 - 1.5 - size,
+        };
+        let b = Rect::new(x, y, x + size, y + size);
+        let stroke = |path: BezPath, w: f64, color: Rgba| {
+            Mark::Op(Op::Stroke {
+                path,
+                stroke: specular_drawpage::kurbo::Stroke::new(w),
+                paint: Paint::Solid(color),
+            })
+        };
+        let round = b.inset(-size * 0.05).to_rounded_rect(size * 0.15);
+        if on {
+            self.marks.push(Mark::Op(Op::Fill {
+                path: round.to_path(0.05),
+                even_odd: false,
+                paint: Paint::Solid(face.color),
+            }));
+            let mut p = BezPath::new();
+            p.move_to((x + size * 0.24, y + size * 0.52));
+            p.line_to((x + size * 0.43, y + size * 0.71));
+            p.line_to((x + size * 0.77, y + size * 0.31));
+            self.marks.push(stroke(p, size * 0.11, WHITE));
+        } else {
+            self.marks
+                .push(stroke(round.to_path(0.05), size * 0.08, face.color));
+        }
+    }
+
+    /// 一个字一个字往下写的，分成几列：换行的地方另起一列，写不下的也是，从右往左排。
+    /// 只有一列的不归这里管。
+    fn stacked(
+        &mut self,
+        text: &str,
+        face: &Face,
+        at: Rect,
+        across: Across,
+        style: &Style,
+        set: &mut Type,
+    ) -> bool {
+        let look = face.look(1.0);
+        let step = f64::from(face.size) * 1.25;
+        let most = if style.wrap {
+            ((at.height() - 1.0) / step).floor().max(1.0) as usize
+        } else {
+            usize::MAX
+        };
+        let columns: Vec<Vec<char>> = text
+            .split('\n')
+            .flat_map(|l| {
+                let v: Vec<char> = l.chars().filter(|c| !c.is_whitespace()).collect();
+                v.chunks(most).map(<[char]>::to_vec).collect::<Vec<_>>()
+            })
+            .collect();
+        if columns.len() < 2 {
+            return false;
+        }
+        let wide = step * columns.len() as f64;
+        let right = match across {
+            Across::Left => at.x0 + PAD + wide,
+            Across::Right => at.x1 - PAD,
+            _ => at.center().x + wide / 2.0,
+        };
+        let long = columns.iter().map(Vec::len).max().unwrap_or(0) as f64 * step;
+        self.marks.push(Mark::Op(Op::PushClip {
+            path: at.to_path(0.1),
+            even_odd: false,
+        }));
+        for (i, v) in columns.iter().enumerate() {
+            let x = right - step * (i as f64 + 0.5);
+            let top = match style.down {
+                Down::Top => at.y0 + 0.8,
+                Down::Middle => at.center().y - long / 2.0,
+                Down::Bottom => at.y1 - 0.8 - long,
+            };
+            for (k, c) in v.iter().enumerate() {
+                let l = set.plain(&c.to_string(), &look);
+                let y = top + step * (k as f64 + 0.5) + f64::from(l.ascent - l.descent) / 2.0;
+                let x = x - f64::from(l.width) / 2.0;
+                self.marks.extend(shifted(l.marks, x as f32, y as f32));
+            }
+        }
+        self.marks.push(Mark::Op(Op::Pop));
+        true
+    }
+
     /// 斜着、竖着的字。
+    #[expect(clippy::too_many_arguments, reason = "画一格的收尾，只有一处用")]
     fn turned(
         &mut self,
         lines: Vec<Line>,
@@ -2260,6 +2665,7 @@ impl Pane<'_> {
         at: Rect,
         across: Across,
         style: &Style,
+        edged: bool,
     ) {
         let deg = if style.turn > 90 {
             f64::from(style.turn) - 90.0
@@ -2267,9 +2673,15 @@ impl Pane<'_> {
             -f64::from(style.turn)
         };
         let height = step * lines.len() as f64;
+        // 几行长短不一的，往哪头靠看上下怎么对齐。
+        let lean = match (style.down, deg > 0.0) {
+            (Down::Middle, _) => 0.5,
+            (Down::Top, true) | (Down::Bottom, false) => 0.0,
+            _ => 1.0,
+        };
         let mut marks = Vec::new();
         for (i, l) in lines.into_iter().enumerate() {
-            let x = (width - f64::from(l.width)) / 2.0 - width / 2.0;
+            let x = (width - f64::from(l.width)) * lean - width / 2.0;
             let y = step * i as f64 + (step + f64::from(l.ascent - l.descent)) / 2.0 - height / 2.0;
             marks.extend(shifted(l.marks, x as f32, y as f32));
         }
@@ -2288,6 +2700,26 @@ impl Pane<'_> {
             Down::Middle => at.center().y,
             Down::Bottom => at.y1 - 1.5 - bh / 2.0,
         };
+        // 边框跟着斜的，居中、靠右也要跟着边框。
+        let cx = if edged && matches!(across, Across::Center | Across::Right | Across::Span) {
+            cx - (at.y1 - cy) / a.tan()
+        } else {
+            cx
+        };
+        // 立着的不出格子；斜着的可以伸到左右两边，不能盖住上下两行。
+        let steep = a.cos().abs() < 0.02;
+        let over = bh > at.height() + 0.5 || steep && bw > at.width() + 0.5;
+        if over {
+            let clip = if steep {
+                at
+            } else {
+                Rect::new(at.x0 - bh, at.y0, at.x1 + bh, at.y1)
+            };
+            self.marks.push(Mark::Op(Op::PushClip {
+                path: clip.to_path(0.1),
+                even_odd: false,
+            }));
+        }
         let m = Affine::translate((cx, cy)) * Affine::rotate(a);
         for mut op in marks_to_ops(marks) {
             match &mut op {
@@ -2297,79 +2729,205 @@ impl Pane<'_> {
             }
             self.marks.push(Mark::Op(op));
         }
+        if over {
+            self.marks.push(Mark::Op(Op::Pop));
+        }
     }
 
     fn sparks(&mut self) {
-        for s in self
-            .tab
-            .sparks
-            .iter()
-            .filter(|s| self.rows.contains(&s.at.0) && self.cols.contains(&s.at.1))
-        {
+        for s in &self.tab.sparks {
             let (r, c) = s.at;
-            let b = Rect::new(self.x(c), self.y(r), self.x(c + 1), self.y(r + 1)).inset(-3.0);
-            let all: Vec<f64> = s.values.iter().flatten().copied().collect();
-            let (Some(lo), Some(hi)) = (
-                all.iter().copied().reduce(f64::min),
-                all.iter().copied().reduce(f64::max),
-            ) else {
-                continue;
-            };
-            let (mut lo, mut hi) = s.range.unwrap_or((lo, hi));
-            if s.kind != 0 {
-                (lo, hi) = (lo.min(0.0), hi.max(0.0));
-            }
-            let n = s.values.len().max(1) as f64;
-            let y = |v: f64| b.y1 - (v - lo) / (hi - lo).max(1e-300) * b.height();
-            if s.kind == 0 {
-                let step = b.width() / (n - 1.0).max(1.0);
-                let mut p = BezPath::new();
-                let mut open = false;
-                for (i, v) in s.values.iter().enumerate() {
-                    let Some(v) = v else {
-                        open = false;
-                        continue;
-                    };
-                    let q = Point::new(b.x0 + step * i as f64, y(*v));
-                    if open {
-                        p.line_to(q)
-                    } else {
-                        p.move_to(q)
-                    }
-                    open = true;
+            if self.rows.contains(&r) && self.cols.contains(&c) {
+                let (x0, x1) = self.span(c, c + 1);
+                let b = Rect::new(x0, self.y(r), x1, self.y(r + 1)).inset(-3.0);
+                if b.width() > 0.0 && b.height() > 0.0 {
+                    spark(s, b, &mut self.marks);
                 }
-                let stroke = specular_drawpage::kurbo::Stroke::new(1.0);
-                self.marks.push(Mark::Op(Op::Stroke {
-                    path: p,
-                    stroke,
-                    paint: Paint::Solid(s.color),
-                }));
-                continue;
-            }
-            let w = b.width() / n;
-            for (i, v) in s.values.iter().enumerate() {
-                let Some(v) = v.filter(|v| *v != 0.0) else {
-                    continue;
-                };
-                let x = b.x0 + w * i as f64;
-                let mid = b.center().y;
-                let (a, z) = if s.kind == 2 {
-                    (mid, if v > 0.0 { b.y0 } else { b.y1 })
-                } else {
-                    (y(0.0), y(v))
-                };
-                let color = if v < 0.0 {
-                    s.low.unwrap_or(s.color)
-                } else {
-                    s.color
-                };
-                self.marks.push(rect(
-                    Rect::new(x + w * 0.12, a.min(z), x + w * 0.88, a.max(z)),
-                    color,
-                ));
             }
         }
     }
+}
+
+/// 把一行字均匀撑到 `room` 那么宽；只有一个字、一个词的撑不开。
+fn spread(
+    set: &mut Type,
+    line: &Line,
+    text: &str,
+    spans: &[(Range<usize>, Look)],
+    room: f64,
+) -> Option<Line> {
+    let raw = text.get(line.range.clone())?;
+    let own = raw.trim();
+    let from = line.range.start + (raw.len() - raw.trim_start().len());
+    let east = |c: char| c as u32 >= 0x2E80;
+    let mut chars = own.char_indices().peekable();
+    // 每个字后面能不能撑开。
+    let mut gaps = Vec::new();
+    while let Some((i, c)) = chars.next() {
+        let next = chars.peek().map(|n| n.1);
+        let open = next.is_some_and(|n| c.is_whitespace() || east(c) || east(n));
+        gaps.push((i..i + c.len_utf8(), open));
+    }
+    let n = gaps.iter().filter(|g| g.1).count();
+    if n == 0 {
+        return None;
+    }
+    let looks = |space: f32| {
+        let mut out: Vec<(Range<usize>, Look)> = Vec::new();
+        for (r, open) in &gaps {
+            let at = from + r.start;
+            let Some((_, l)) = spans.iter().find(|(s, _)| s.contains(&at)) else {
+                continue;
+            };
+            let l = Look {
+                spacing: if *open { space } else { 0.0 },
+                ..l.clone()
+            };
+            match out.last_mut() {
+                Some((o, was)) if o.end == r.start && *was == l => o.end = r.end,
+                _ => out.push((r.clone(), l)),
+            }
+        }
+        out
+    };
+    let mut lay = |space: f32| {
+        let v = set.lines(own, &looks(space), &[], &Setting::default());
+        v.into_iter().next()
+    };
+    let bare = f64::from(lay(0.0)?.width);
+    let space = (room - bare) / n as f64;
+    (space > 0.0).then(|| lay(space as f32)).flatten()
+}
+
+fn spark(s: &Spark, b: Rect, out: &mut Vec<Mark>) {
+    let all = || s.values.iter().flatten().copied();
+    let (Some(least), Some(most)) = (all().reduce(f64::min), all().reduce(f64::max)) else {
+        return;
+    };
+    let (mut lo, mut hi) = (s.range.0.unwrap_or(least), s.range.1.unwrap_or(most));
+    if s.kind == 1 {
+        // 有正有负的从零画起；都是正的，最矮的那根也露一点。
+        if least < 0.0 {
+            hi = hi.max(0.0);
+        }
+        if most > 0.0 && least < 0.0 {
+            lo = lo.min(0.0);
+        }
+        if s.range.0.is_none() && least >= 0.0 {
+            lo -= (hi - lo).abs().max(hi.abs() * 1e-6) * 0.08;
+        }
+        if s.range.1.is_none() && most < 0.0 {
+            hi += (hi - lo).abs().max(lo.abs() * 1e-6) * 0.08;
+        }
+    }
+    let n = s.values.len().max(1) as f64;
+    let flat = hi - lo <= 0.0;
+    let y = |v: f64| {
+        if flat {
+            b.center().y
+        } else {
+            (b.y1 - (v - lo) / (hi - lo) * b.height()).clamp(b.y0, b.y1)
+        }
+    };
+    let last = s.values.iter().rposition(Option::is_some);
+    let first = s.values.iter().position(Option::is_some);
+    // 这个点标成什么颜色：最高最低的盖过头尾的，再盖过负的。
+    let mark = |i: usize, v: f64| {
+        let [high, low, head, tail, minus, each] = s.marks;
+        high.filter(|_| v >= most)
+            .or(low.filter(|_| v <= least))
+            .or(head.filter(|_| Some(i) == first))
+            .or(tail.filter(|_| Some(i) == last))
+            .or(minus.filter(|_| v < 0.0))
+            .or(each)
+    };
+    let place = |x: f64| if s.turned { b.x0 + b.x1 - x } else { x };
+    if let Some(color) = s.axis {
+        let at = match s.kind {
+            2 => Some(b.center().y),
+            _ => (lo <= 0.0 && hi >= 0.0 && !flat).then(|| y(0.0)),
+        };
+        if let Some(at) = at {
+            Edge::thin(color)
+                .thick(0.75)
+                .draw((b.x0, at), (b.x1, at), out);
+        }
+    }
+    if s.kind == 0 {
+        let step = b.width() / (n - 1.0).max(1.0);
+        let at = |i: usize| {
+            let x = if n < 2.0 {
+                b.center().x
+            } else {
+                b.x0 + step * i as f64
+            };
+            place(x)
+        };
+        let mut p = BezPath::new();
+        let (mut open, mut dots) = (false, Vec::new());
+        let have = |i: usize| s.values.get(i).is_some_and(Option::is_some);
+        for (i, v) in s.values.iter().enumerate() {
+            let Some(v) = *v else {
+                open &= s.empty == Empty::Span;
+                continue;
+            };
+            let q = Point::new(at(i), y(v));
+            if open {
+                p.line_to(q)
+            } else {
+                p.move_to(q)
+            }
+            open = true;
+            // 前后都空着的一个点连不成线，点出来。
+            let alone = s.empty != Empty::Span && !(i > 0 && have(i - 1)) && !have(i + 1);
+            if let Some(c) = mark(i, v).or(alone.then_some(s.color)) {
+                dots.push((q, c));
+            }
+        }
+        out.push(Mark::Op(Op::Stroke {
+            path: p,
+            stroke: specular_drawpage::kurbo::Stroke::new(s.weight),
+            paint: Paint::Solid(s.color),
+        }));
+        for (q, color) in dots {
+            let r = s.weight * 1.2 + 0.5;
+            let dot = specular_drawpage::kurbo::Circle::new(q, r);
+            out.push(Mark::Op(Op::Fill {
+                path: dot.to_path(0.05),
+                even_odd: false,
+                paint: Paint::Solid(color),
+            }));
+        }
+        return;
+    }
+    let w = b.width() / n;
+    for (i, v) in s.values.iter().enumerate() {
+        let Some(v) = v.filter(|v| *v != 0.0) else {
+            continue;
+        };
+        let x = b.x0 + w * i as f64;
+        let mid = b.center().y;
+        let (a, z) = if s.kind == 2 {
+            (mid, if v > 0.0 { b.y0 } else { b.y1 })
+        } else if flat {
+            (b.y1, b.y0)
+        } else {
+            (y(0.0), y(v))
+        };
+        let (l, r) = (place(x + w * 0.12), place(x + w * 0.88));
+        let color = mark(i, v).unwrap_or(s.color);
+        out.push(rect(
+            Rect::new(l.min(r), a.min(z), l.max(r), a.max(z)),
+            color,
+        ));
+    }
+}
+
+/// 头一个有方向的字是不是从右往左写的。
+fn backwards(t: &str) -> bool {
+    t.chars().find(|c| c.is_alphabetic()).is_some_and(
+        |c| matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}'),
+    )
 }
 
 fn blank(v: &Value) -> bool {

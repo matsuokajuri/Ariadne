@@ -559,7 +559,10 @@ fn authorize(ctx: &AuthContext<'_>, tables: &HashSet<String>, views: bool) -> Au
             }
         }
         AuthAction::Pragma { pragma_name, .. }
-            if ctx.accessor.is_none() && pragma_name.eq_ignore_ascii_case("table_info") =>
+            if ctx.accessor.is_none()
+                && ["table_info", "table_xinfo"]
+                    .iter()
+                    .any(|p| pragma_name.eq_ignore_ascii_case(p)) =>
         {
             Authorization::Allow
         }

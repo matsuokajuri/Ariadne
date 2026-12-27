@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "مستند مضمّن، عرضه غير مدعوم حاليًا"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "مستند فرعي، العرض غير مدعوم حتى الآن"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "تغيير في التنسيق"
 
@@ -1860,6 +1864,10 @@ msgstr "صورة GIF"
 msgid "二进制数据"
 msgstr "بيانات ثنائية"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "قد تكون قاعدة البيانات مشفّرة، أو ليست قاعدة بيانات SQLite"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "تعذّر بدء عملية قراءة قواعد البيانات ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n|طريقة عرض واحدة|طريقتا عرض|# طرق عرض|# طريقة عرض|# طريقة عرض}"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "تعذّرت قراءة {n|جدول ظاهري واحد|جدولين ظاهريين|# جداول ظاهرية|# جدولًا ظاهريًا|# جدول ظاهري}"
+msgid "无法读取的虚拟表：{names}"
+msgstr "جداول افتراضية تتعذّر قراءتها: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "طرق عرض تتعذّر قراءتها: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "رسم SmartArt (البيانات مفقودة)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|صف واحد|صفان|# صفوف|# صفًا|# صف} × {columns|عمود واحد|عمودان|# أعمدة|# عمودًا|# عمود}"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} من الصفوف مخفية"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} من الأعمدة مخفية"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "بعض الكائنات المضمّنة غير معروضة"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "تعذّرت قراءة هذه الورقة"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "أوراق عمل مخفية: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "بيانات النص تالفة، ولا يمكن عرض بعض الخلايا"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "معلومات التنسيق مفقودة أو تالفة؛ قد تُعرض الأرقام والألوان والحدود بشكل غير صحيح"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

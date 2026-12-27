@@ -3,7 +3,8 @@
 //! 正文、脚注、页眉、文本框的字都接在一条长长的文字里，按位置（cp）切；
 //! 格式存在另外的页里，按字在文件里的位置（fc）查。
 
-use std::collections::{BTreeMap, HashMap};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use specular_decode::DecodeError;
 
@@ -114,6 +115,8 @@ struct Doc<'a> {
     deep: u32,
     /// 域：还在代码里没有。
     fields: Vec<bool>,
+    /// 当项目符号用的图片，在第几个字。
+    bullets: RefCell<BTreeSet<usize>>,
 }
 
 /// 97 版里第 `n` 对“位置、长度”指的数据。
@@ -193,6 +196,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         parts: Parts::default(),
         part: DOC.into(),
         deep: 0,
+        bullets: RefCell::default(),
         fields: Vec::new(),
     };
     d.read_text().ok_or_else(broken)?;
@@ -344,6 +348,16 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     }
     if dop.get(6).is_some_and(|v| v & 0x20 != 0) {
         set.push_str("<mirrorMargins/>");
+    }
+    for (at, tag) in [(2, "footnotePr"), (52, "endnotePr")] {
+        if let Some(v) = u16_at(dop, at) {
+            set.push_str(&note_rules(
+                tag,
+                None,
+                Some(u32::from(v >> 2)),
+                Some((v & 3) as u8),
+            ));
+        }
     }
     set.push_str(&format!(
         "<compat><doNotUseHTMLParagraphAutoSpacing val=\"{}\"/><adjustLineHeightInTable val=\"{}\"/></compat>",
@@ -652,7 +666,8 @@ struct Cell<'a> {
     right: i32,
     flags: u16,
     /// 上、左、下、右。
-    edges: [Option<Edge<'a>>; 4],
+    /// 上、左、下、右、两条斜线。
+    edges: [Option<Edge<'a>>; 6],
     shade: Option<String>,
     pad: [Option<i32>; 4],
 }
@@ -706,7 +721,7 @@ fn row<'a>(list: &[Sprm<'a>]) -> Row<'a> {
                         break;
                     };
                     c.flags = u16_at(t, 0).unwrap_or(0);
-                    for (k, e) in c.edges.iter_mut().enumerate() {
+                    for (k, e) in c.edges.iter_mut().take(4).enumerate() {
                         *e = Some(Edge {
                             d: &t[4 + k * 4..8 + k * 4],
                             color: None,
@@ -752,6 +767,11 @@ fn row<'a>(list: &[Sprm<'a>]) -> Row<'a> {
             0xD62B => {
                 if let Some(c) = cells.get_mut(usize::from(b(v))) {
                     c.flags = c.flags & !0x60 | u16::from(u8_at(v, 1).unwrap_or(0) & 3) << 5;
+                }
+            }
+            0x7629 => {
+                for c in cells.get_mut(range(v, usize::MAX)).unwrap_or(&mut []) {
+                    c.flags = c.flags & !0x1C | (u16_at(v, 2).unwrap_or(0) & 7) << 2;
                 }
             }
             0xD62C => {
@@ -1196,6 +1216,10 @@ impl<'a> Doc<'a> {
                     });
                     out.push_str(&x.unwrap_or_default());
                 }
+                for (e, name) in c.edges[4..].iter().zip(["tl2br", "tr2bl"]) {
+                    let x = e.as_ref().and_then(|e| e.xml(name));
+                    out.push_str(&x.unwrap_or_default());
+                }
                 out.push_str("</tcBorders>");
                 out.push_str(c.shade.as_deref().unwrap_or(""));
                 if let Some(pad) = pad {
@@ -1418,6 +1442,8 @@ impl<'a> Doc<'a> {
                 );
             }
             let plain = match c {
+                // 嵌在行里的图形后面垫着的空图片。
+                1 if special && at > 0 && self.text[at - 1] == 8 && self.sits(at - 1) => false,
                 1 if special => {
                     let from = last(list, &[0x6A03]).and_then(|v| u32_at(v, 0));
                     if let (Some(from), false) = (from, on(0x0806) || on(0x080A)) {
@@ -1437,7 +1463,8 @@ impl<'a> Doc<'a> {
                     false
                 }
                 8 if special => {
-                    put = self.floating(at).unwrap_or_default();
+                    let sits = self.sits(at);
+                    put = self.floating(at, sits).unwrap_or_default();
                     false
                 }
                 0x28 if special && last(list, &[0x6A09]).is_some() => {
@@ -1552,6 +1579,20 @@ impl<'a> Doc<'a> {
         false
     }
 
+    /// 样式里定的是不是从右往左的段落。
+    fn reversed(&self, mut n: u16) -> bool {
+        for _ in 0..12 {
+            let Some(Some(s)) = self.styles.get(usize::from(n)) else {
+                return false;
+            };
+            if let Some(v) = last(&s.para, &[0x2441]) {
+                return b(v) != 0;
+            }
+            n = s.base;
+        }
+        false
+    }
+
     fn run_props(&self, list: &[Sprm<'a>], style: Option<u16>) -> String {
         let mut m: BTreeMap<&str, String> = BTreeMap::new();
         let mut faces: BTreeMap<&str, String> = BTreeMap::new();
@@ -1578,6 +1619,13 @@ impl<'a> Doc<'a> {
                 0x083B => "caps",
                 0x083C => "vanish",
                 0x2A53 => "dstrike",
+                0x0839 => "shadow",
+                0x0854 => "imprint",
+                0x0858 => "emboss",
+                0x085C => "bCs",
+                0x085D => "iCs",
+                0x085A => "rtl",
+                0x0882 => "cs",
                 0x0868 => "snapToGrid",
                 _ => "",
             };
@@ -1623,6 +1671,36 @@ impl<'a> Doc<'a> {
                 }
                 0x4A43 => {
                     m.insert("sz", format!("<sz val=\"{}\"/>", u(v)));
+                }
+                0x4A61 => {
+                    m.insert("szCs", format!("<szCs val=\"{}\"/>", u(v)));
+                }
+                0xCA76 => {
+                    let id = u32_at(v, 4).unwrap_or(0);
+                    m.insert(
+                        "fitText",
+                        format!(
+                            "<fitText val=\"{}\" id=\"{id}\"/>",
+                            u32_at(v, 0).unwrap_or(0)
+                        ),
+                    );
+                }
+                // 两个字节：纵横混排还是双行合一，用什么括号、要不要压扁。
+                0xCA78 => {
+                    let more = usize::from(u8_at(v, 1).unwrap_or(0));
+                    let kinds = ["none", "round", "square", "angle", "curly"];
+                    let x = match b(v) & 3 {
+                        2 => format!(
+                            "<eastAsianLayout combine=\"1\" combineBrackets=\"{}\"/>",
+                            kinds.get(more).unwrap_or(&"none")
+                        ),
+                        1 => format!(
+                            "<eastAsianLayout vert=\"1\" vertCompress=\"{}\"/>",
+                            u8::from(more != 0)
+                        ),
+                        _ => String::new(),
+                    };
+                    m.insert("eastAsianLayout", x);
                 }
                 0x4845 => {
                     m.insert("position", format!("<position val=\"{}\"/>", i(v)));
@@ -1740,6 +1818,12 @@ impl<'a> Doc<'a> {
         let mut edges: BTreeMap<u16, String> = BTreeMap::new();
         let mut tabs = String::new();
         let mut frame: HashMap<u16, i32> = HashMap::new();
+        // 老的写法里，左右是纸上的左右；从右往左的段落要对调。
+        let turned = match last(list, &[0x2441]) {
+            Some(v) => b(v) != 0,
+            None => style.is_some_and(|s| self.reversed(s)),
+        };
+        let has = |id: u16| last(list, &[id]).is_some();
         for (op, v) in list {
             let flag = match op {
                 0x2405 => "keepLines",
@@ -1749,6 +1833,7 @@ impl<'a> Doc<'a> {
                 0x2437 => "autoSpaceDE",
                 0x2438 => "autoSpaceDN",
                 0x2441 => "bidi",
+                0x240C => "suppressLineNumbers",
                 0x2447 => "snapToGrid",
                 0x246D => "contextualSpacing",
                 _ => "",
@@ -1774,13 +1859,24 @@ impl<'a> Doc<'a> {
                         "both",
                         "both",
                     ];
+                    let mut n = usize::from(b(v));
+                    if turned && *op == 0x2403 && !has(0x2461) {
+                        n = [2, 1, 0].get(n).copied().unwrap_or(n);
+                    }
                     m.insert(
                         "jc",
-                        format!(
-                            "<jc val=\"{}\"/>",
-                            k.get(usize::from(b(v))).unwrap_or(&"left")
-                        ),
+                        format!("<jc val=\"{}\"/>", k.get(n).unwrap_or(&"left")),
                     );
+                }
+                0x840F if turned => {
+                    if !has(0x845D) {
+                        set("ind", "right", i(v).to_string());
+                    }
+                }
+                0x840E if turned => {
+                    if !has(0x845E) {
+                        set("ind", "left", i(v).to_string());
+                    }
                 }
                 0x840F | 0x845E => set("ind", "left", i(v).to_string()),
                 0x840E | 0x845D => set("ind", "right", i(v).to_string()),
@@ -1989,13 +2085,11 @@ impl<'a> Doc<'a> {
         if out.is_empty() {
             return None;
         }
-        Some(format!(
-            "<drawing><inline><extent cx=\"{w:.0}\" cy=\"{h:.0}\"/><docPr id=\"1\" name=\"\"/><graphic><graphicData>{out}</graphicData></graphic></inline></drawing>"
-        ))
+        Some(seated(w, h, &out))
     }
 
     /// 浮在页面上的图形。
-    fn floating(&mut self, at: usize) -> Option<String> {
+    fn floating(&mut self, at: usize, sits: bool) -> Option<String> {
         let spot = *self.spots.get(&at)?;
         let s = self.shapes.get(&spot.shape)?.clone();
         let [l, t, r, b] = spot.rect.map(|v| f64::from(v) * 635.0);
@@ -2005,7 +2099,23 @@ impl<'a> Doc<'a> {
         if out.is_empty() {
             return None;
         }
+        if sits {
+            return Some(seated(w, h, &out));
+        }
         Some(anchored(&s, [l, t, r, b], spot.flags.into(), &out))
+    }
+
+    /// 第 `at` 个字的图形是不是嵌在行里的：这样的包在一个 `SHAPE` 域里。
+    fn sits(&self, at: usize) -> bool {
+        let before = &self.text[at.saturating_sub(64)..at];
+        let Some((0x14, code)) = before.split_last() else {
+            return false;
+        };
+        let from = code.iter().rposition(|c| *c == 0x13).map_or(0, |i| i + 1);
+        String::from_utf16_lossy(&code[from..])
+            .trim_start()
+            .to_ascii_uppercase()
+            .starts_with("SHAPE")
     }
 
     // ---- 样式和编号 ----
@@ -2050,8 +2160,36 @@ impl<'a> Doc<'a> {
         out
     }
 
-    fn numbering(&self) -> String {
-        let mut out = format!("<numbering {NS}>");
+    fn numbering(&mut self) -> String {
+        "word/numbering.xml".clone_into(&mut self.part);
+        let list = self.lists();
+        // 用到的图片项目符号，写在最前面。
+        let mut marks = String::new();
+        let used = self.bullets.take();
+        for m in used {
+            let from = self
+                .runs_in(m, m + 1)
+                .first()
+                .and_then(|r| last(&r.2, &[0x6A03]));
+            let from = from.and_then(|v| u32_at(v, 0));
+            let x = from
+                .and_then(|f| self.inline(f as usize))
+                .unwrap_or_default();
+            if let Some(id) = x
+                .split("r:embed=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+            {
+                marks.push_str(&format!(
+                    "<numPicBullet numPicBulletId=\"{m}\"><pict><imagedata r:id=\"{id}\"/></pict></numPicBullet>"
+                ));
+            }
+        }
+        format!("<numbering {NS}>{marks}{list}</numbering>")
+    }
+
+    fn lists(&self) -> String {
+        let mut out = String::new();
         // 各级的内容接在表的后面，不算在长度里。
         let at = 0x9A + 73 * 8;
         let fc = u32_at(self.main, at).unwrap_or(0) as usize;
@@ -2112,7 +2250,6 @@ impl<'a> Doc<'a> {
             }
             out.push_str("</num>");
         }
-        out.push_str("</numbering>");
         out
     }
 
@@ -2156,12 +2293,26 @@ impl<'a> Doc<'a> {
         }
         // 属性借用的是这一小段数据，换成自己的再翻译。
         let (p, r) = (props_text(para), props_text(run));
+        // 用图片当符号的：图片放在一个专门的书签里，写的是第几个。
+        if last(&r, &[0x4888]).is_some_and(|v| b(v) & 1 != 0)
+            && let Some(n) = last(&r, &[0x6887]).and_then(|v| u32_at(v, 0))
+            && let Some(at) = self.home_of("_PictureBullets")
+        {
+            let at = at + n as usize;
+            self.bullets.borrow_mut().insert(at);
+            out.push_str(&format!("<lvlPicBulletId val=\"{at}\"/>"));
+        }
         out.push_str(&format!(
             "<pPr>{}</pPr><rPr>{}</rPr></lvl>",
             self.para_props_of(&p),
             self.run_props_of(&r)
         ));
         Some((out, at + 2 + len * 2))
+    }
+
+    fn home_of(&self, mark: &str) -> Option<usize> {
+        let mut all = self.marks.iter();
+        all.find(|m| m.1.iter().any(|n| n == mark)).map(|m| *m.0)
     }
 
     fn para_props_of(&self, d: &[Sprm<'_>]) -> String {
@@ -2223,6 +2374,13 @@ fn style(d: &[u8], base: usize) -> Option<Style<'_>> {
 }
 
 /// 图文框的位置和大小；没有框就是 `None`。
+/// 和字排在一行里的图。
+fn seated(w: f64, h: f64, out: &str) -> String {
+    format!(
+        "<drawing><inline><extent cx=\"{w:.0}\" cy=\"{h:.0}\"/><docPr id=\"1\" name=\"\"/><graphic><graphicData>{out}</graphicData></graphic></inline></drawing>"
+    )
+}
+
 /// 浮动图形的位置和绕排。`rect` 是 EMU，`f` 是文件里那几位标志。
 pub(super) fn anchored(s: &Shape<'_>, [l, t, r, b]: [f64; 4], f: u32, out: &str) -> String {
     let (w, h) = ((r - l).abs(), (b - t).abs());
@@ -2375,6 +2533,9 @@ fn table_props(r: &Row<'_>, left: i32) -> String {
     out.push_str(&format!(
         "<tblW w=\"{sum}\" type=\"dxa\"/><tblLayout type=\"fixed\"/><tblLook val=\"0000\"/>"
     ));
+    if last(t, &[0x560B, 0x5664]).is_some_and(|v| b(v) != 0) {
+        out.push_str("<bidiVisual/>");
+    }
     let pad = padding(t);
     let jc = last(t, &[0x5400, 0x548A]).map_or(0, u);
     if (1..=2).contains(&jc) {
@@ -2436,6 +2597,25 @@ fn table_props(r: &Row<'_>, left: i32) -> String {
     out
 }
 
+/// 脚注、尾注怎么编号：什么样的数、从几开始、什么时候重来。
+fn note_rules(tag: &str, kind: Option<u8>, start: Option<u32>, again: Option<u8>) -> String {
+    let mut out = String::new();
+    if let Some(k) = kind {
+        out.push_str(&format!("<numFmt val=\"{}\"/>", count_name(k)));
+    }
+    if let Some(n) = start {
+        out.push_str(&format!("<numStart val=\"{}\"/>", n.max(1)));
+    }
+    if let Some(k) = again {
+        let k = ["continuous", "eachSect", "eachPage"][usize::from(k.min(2))];
+        out.push_str(&format!("<numRestart val=\"{k}\"/>"));
+    }
+    if out.is_empty() {
+        return out;
+    }
+    format!("<{tag}>{out}</{tag}>")
+}
+
 fn section(list: &[Sprm<'_>], refs: &str) -> String {
     let get = |ids: &[u16]| last(list, ids);
     let num = |ids: &[u16], d: i32| get(ids).map_or(d, i);
@@ -2478,13 +2658,13 @@ fn section(list: &[Sprm<'_>], refs: &str) -> String {
         );
     }
     if edges.contains("sz=") {
-        let from = if get(&[0x522F]).map_or(0, u) >> 5 & 7 == 1 {
-            "page"
-        } else {
-            "text"
-        };
+        let how = get(&[0x522F]).map_or(0, u);
+        let from = if how >> 5 & 7 == 1 { "page" } else { "text" };
+        let on = ["allPages", "firstPage", "notFirstPage"]
+            .get((how & 7) as usize)
+            .unwrap_or(&"allPages");
         out.push_str(&format!(
-            "<pgBorders offsetFrom=\"{from}\">{edges}</pgBorders>"
+            "<pgBorders offsetFrom=\"{from}\" display=\"{on}\">{edges}</pgBorders>"
         ));
     }
     let count = num(&[0x500B], 0) + 1;
@@ -2529,13 +2709,38 @@ fn section(list: &[Sprm<'_>], refs: &str) -> String {
         ));
     }
     out.push_str("/>");
-    for (op, tag) in [(0x5040, "footnotePr"), (0x5042, "endnotePr")] {
-        if let Some(v) = get(&[op]) {
-            out.push_str(&format!(
-                "<{tag}><numFmt val=\"{}\"/></{tag}>",
-                count_name(b(v))
-            ));
+    for ([kind, start, again], tag) in [
+        ([0x5040, 0x503F, 0x303C], "footnotePr"),
+        ([0x5042, 0x5041, 0x303E], "endnotePr"),
+    ] {
+        out.push_str(&note_rules(
+            tag,
+            get(&[kind]).map(b),
+            get(&[start]).map(u),
+            get(&[again]).map(b),
+        ));
+    }
+    // 行号：每几行写一个，0 是没有。
+    let by = get(&[0x5015]).map_or(0, u);
+    if by > 0 {
+        out.push_str(&format!(
+            "<lnNumType countBy=\"{by}\" start=\"{}\" restart=\"{}\"",
+            get(&[0x501B]).map_or(0, u),
+            ["newPage", "newSection", "continuous"]
+                [usize::from(get(&[0x3013]).map_or(0, b).min(2))]
+        ));
+        if let Some(d) = get(&[0x9016]).map(i).filter(|d| *d > 0) {
+            out.push_str(&format!(" distance=\"{d}\""));
         }
+        out.push_str("/>");
+    }
+    if on(0x3228) {
+        out.push_str("<bidi/>");
+    }
+    match get(&[0x5033]).map_or(0, u) {
+        1 | 5 => out.push_str("<textDirection val=\"tbRl\"/>"),
+        3 => out.push_str("<textDirection val=\"btLr\"/>"),
+        _ => {}
     }
     let align = ["top", "center", "both", "bottom"];
     out.push_str(&format!(

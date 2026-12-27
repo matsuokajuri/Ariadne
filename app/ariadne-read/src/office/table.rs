@@ -4,9 +4,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use specular_core::CancelToken;
-use specular_drawpage::kurbo::Rect;
+use specular_drawpage::kurbo::{Rect, Vec2};
 
-use super::grid::{Area, Cell, Grid, Tab, Thing, Value, letters};
+use super::grid::{Area, Cell, Face, Grid, Tab, Thing, Value, letters};
 use super::{format, formula, link};
 use crate::page::Sheet;
 use crate::pixels::Rgba;
@@ -17,6 +17,12 @@ const MOST_TEXT: usize = 64 << 20;
 
 /// 冻结的行列占得比这还多（点），就不冻结了，不然没有地方滚。
 const MOST_FROZEN: f64 = 330.0;
+
+impl Default for Lines {
+    fn default() -> Lines {
+        Lines::Even(0, 0.0)
+    }
+}
 
 /// 每行（列）在哪儿。
 #[derive(Clone, Debug)]
@@ -59,7 +65,7 @@ impl Lines {
 }
 
 /// 一张工作表的样子，单位是点。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Plan {
     pub name: String,
     pub columns: Lines,
@@ -72,13 +78,40 @@ pub struct Plan {
     pub used: (u64, u64),
     /// 第一行是数据库里的列名，不算数据。
     pub named: bool,
+    /// 从右往左：第一列在最右边。位置照样从第一列量起，摆的时候整个反过来。
+    pub rtl: bool,
+    /// 标签的颜色。
+    pub tint: Option<[u8; 3]>,
+    /// 有内容的部分里藏起来了几行、几列。
+    pub hidden: (u64, u64),
+    /// 正在筛选的几行：从哪行到哪行。
+    pub sieves: Vec<(u64, u64)>,
 }
 
 impl Plan {
+    /// 把第 `i` 列改成这么宽（点），后面的跟着挪；返回每一列的新位置。
+    pub fn widen(&mut self, i: u64, width: f64) -> Arc<[f64]> {
+        let old = self.columns.at(i + 1) - self.columns.at(i);
+        let xs: Vec<f64> = (0..=self.columns.count())
+            .map(|n| self.columns.at(n) + if n > i { width - old } else { 0.0 })
+            .collect();
+        self.hidden.1 = gone(&xs, self.used.1 as u32);
+        let xs: Arc<[f64]> = xs.into();
+        self.columns = Lines::Each(Arc::clone(&xs));
+        xs
+    }
+
     /// 有多大，给人看的。
     pub fn extent(&self) -> String {
         let rows = self.used.0 - u64::from(self.named).min(self.used.0);
-        tf!("{rows} 行 × {columns} 列", rows, columns = self.used.1)
+        let mut out = vec![tf!("{rows} 行 × {columns} 列", rows, columns = self.used.1)];
+        if self.hidden.0 > 0 {
+            out.push(tf!("隐藏 {n} 行", n = self.hidden.0));
+        }
+        if self.hidden.1 > 0 {
+            out.push(tf!("隐藏 {n} 列", n = self.hidden.1));
+        }
+        ariadne_lang::clauses(&out)
     }
 }
 
@@ -137,8 +170,21 @@ pub trait Table: Send + Sync {
         at: (f64, f64),
         k: f64,
         size: (u32, u32),
+        xs: Option<&[f64]>,
         cancel: &CancelToken,
     ) -> Option<Rgba>;
+    /// 这一列要多宽才放得下这几行（和附近的）里的字，点。
+    fn fit(&self, tab: usize, column: u64, rows: Range<u64>) -> f64 {
+        let one = |r| {
+            let s = self.spot(tab, r, column);
+            if s.area[1] == s.area[3] {
+                wide(&s.text)
+            } else {
+                0.0
+            }
+        };
+        rows.take(500).map(one).fold(0.0, f64::max) * f64::from(Face::default().size) + 9.0
+    }
     fn spot(&self, tab: usize, row: u64, column: u64) -> Spot;
     /// 这一格连着哪些格子（合并过的不止一格）。
     fn area(&self, _tab: usize, row: u64, column: u64) -> [u64; 4] {
@@ -149,11 +195,17 @@ pub trait Table: Send + Sync {
         None
     }
     /// 整张里 `at`（点）的位置上盖着一个写了字的图形：什么字，占着哪一块。
-    fn label(&self, _tab: usize, _at: (f64, f64)) -> Option<(&str, [f64; 4])> {
+    fn label(&self, _tab: usize, _at: (f64, f64), _xs: Option<&[f64]>) -> Option<(&str, [f64; 4])> {
         None
     }
     /// 左上角压着这一格、写着要找的字的图形。
-    fn labelled(&self, _tab: usize, _cell: (u64, u64), _what: &Needle) -> Option<(&str, [f64; 4])> {
+    fn labelled(
+        &self,
+        _tab: usize,
+        _cell: (u64, u64),
+        _what: &Needle,
+        _xs: Option<&[f64]>,
+    ) -> Option<(&str, [f64; 4])> {
         None
     }
     /// 上、左、下、右，都算在内；藏起来的行列不算。
@@ -169,9 +221,21 @@ pub trait Table: Send + Sync {
         cancel: &CancelToken,
     ) -> Option<Hits>;
     /// 指着这一格、整张里 `at`（点）的位置，点一下去哪儿。
-    fn jump(&self, _tab: usize, _cell: (u64, u64), _at: (f64, f64)) -> Option<Jump> {
+    fn jump(
+        &self,
+        _tab: usize,
+        _cell: (u64, u64),
+        _at: (f64, f64),
+        _xs: Option<&[f64]>,
+    ) -> Option<Jump> {
         None
     }
+}
+
+/// 最长的一行大概几个字宽。
+fn wide(t: &str) -> f64 {
+    let line = |l: &str| l.chars().take(1000).map(super::csv::rough).sum::<f64>();
+    t.lines().map(line).fold(0.0, f64::max)
 }
 
 /// 一格的字找得到找不到：`1,234.5` 用 `1234.5` 也找得到。
@@ -190,8 +254,14 @@ fn corner(t: &Tab, l: &Thing) -> (u64, u64) {
 }
 
 /// 图形上的字，和它占着的左、上、右、下。
-fn label(l: &Thing) -> (&str, [f64; 4]) {
-    (&l.text, [l.at.x0, l.at.y0, l.at.x1, l.at.y1])
+fn label<'a>(l: &'a Thing, r: &Rect) -> (&'a str, [f64; 4]) {
+    (&l.text, [r.x0, r.y0, r.x1, r.y1])
+}
+
+/// 图形在哪儿；列宽拖过的（`xs`）跟着挪。
+fn place(t: &Tab, l: &Thing, xs: Option<&[f64]>) -> Rect {
+    let d = xs.map_or(0.0, |xs| t.slip(&l.at, xs));
+    l.at + Vec2::new(d, 0.0)
 }
 
 /// 复制出去的一行行格子。
@@ -278,6 +348,14 @@ pub(super) fn plans(tabs: &[Tab], used: &[(u32, u32)]) -> Vec<Plan> {
             Plan {
                 name: t.name.clone(),
                 named: false,
+                rtl: t.rtl,
+                tint: t.tint.map(|[r, g, b, _]| [r, g, b]),
+                hidden: (gone(&t.ys, u.0), gone(&t.xs, u.1)),
+                sieves: t
+                    .sieves
+                    .iter()
+                    .map(|(a, b)| (u64::from(*a), u64::from(*b)))
+                    .collect(),
                 columns: Lines::Each(t.xs.as_slice().into()),
                 rows: Lines::Each(t.ys.as_slice().into()),
                 frozen: (
@@ -306,11 +384,41 @@ impl Table for Grid {
         at: (f64, f64),
         k: f64,
         size: (u32, u32),
+        xs: Option<&[f64]>,
         cancel: &CancelToken,
     ) -> Option<Rgba> {
         let (w, h) = (f64::from(size.0) / k, f64::from(size.1) / k);
         let area = Rect::new(at.0, at.1, at.0 + w, at.1 + h);
-        paint(self.block(tab, area)?, k, size, cancel)
+        paint(self.block(tab, area, xs)?, k, size, cancel)
+    }
+
+    fn fit(&self, tab: usize, column: u64, rows: Range<u64>) -> f64 {
+        let Some(t) = self.book.tabs.get(tab) else {
+            return 0.0;
+        };
+        let rows = rows.start.saturating_sub(10_000)..rows.end + 10_000;
+        let from = t.rows.partition_point(|r| u64::from(r.n) < rows.start);
+        let own = t.rows[from..]
+            .iter()
+            .take_while(|r| u64::from(r.n) < rows.end);
+        let need = own.filter_map(|row| {
+            let c = column as u32;
+            let cell = row.cell(c)?;
+            let s = self.book.styles.get(cell.style as usize)?;
+            if t.merges.iter().any(|m| m.has(row.n, c)) || !matches!(s.turn, 0 | 255) {
+                return None;
+            }
+            let text = match self.say(t, row.n, cell) {
+                (_, Some(v)) if s.code.is_empty() || s.code.eq_ignore_ascii_case("general") => {
+                    format::general(v)
+                }
+                (text, _) => text,
+            };
+            let bold = if s.face.bold { 1.08 } else { 1.0 };
+            let indent = f64::from(s.indent) * t.indent + f64::from(s.pad);
+            Some(wide(&text) * f64::from(s.face.size) * bold + indent)
+        });
+        need.fold(0.0, f64::max) + 9.0
     }
 
     fn spot(&self, tab: usize, row: u64, column: u64) -> Spot {
@@ -342,21 +450,31 @@ impl Table for Grid {
 
     fn note(&self, tab: usize, (row, column): (u64, u64)) -> Option<&str> {
         let at = (row as u32, column as u32);
-        let list = &self.book.tabs.get(tab)?.notes;
-        let i = list.binary_search_by_key(&at, |n| n.at).ok()?;
-        Some(list[i].text.as_str()).filter(|t| !t.is_empty())
+        let t = self.book.tabs.get(tab)?;
+        let own = t.notes.binary_search_by_key(&at, |n| n.at).ok();
+        let own = own.map(|i| t.notes[i].text.as_str());
+        let hint = || t.hints.iter().find(|(a, _)| a.has(at.0, at.1));
+        own.filter(|t| !t.is_empty())
+            .or_else(|| hint().map(|h| h.1.as_str()))
     }
 
-    fn label(&self, tab: usize, at: (f64, f64)) -> Option<(&str, [f64; 4])> {
-        let things = &self.book.tabs.get(tab)?.things;
-        let r = things.iter().rev().find(|t| t.at.contains(at))?;
-        (!r.text.is_empty()).then(|| label(r))
+    fn label(&self, tab: usize, at: (f64, f64), xs: Option<&[f64]>) -> Option<(&str, [f64; 4])> {
+        let t = self.book.tabs.get(tab)?;
+        let mut all = t.things.iter().rev().map(|l| (l, place(t, l, xs)));
+        let (l, r) = all.find(|(_, r)| r.contains(at))?;
+        (!l.text.is_empty()).then(|| label(l, &r))
     }
 
-    fn labelled(&self, tab: usize, cell: (u64, u64), what: &Needle) -> Option<(&str, [f64; 4])> {
+    fn labelled(
+        &self,
+        tab: usize,
+        cell: (u64, u64),
+        what: &Needle,
+        xs: Option<&[f64]>,
+    ) -> Option<(&str, [f64; 4])> {
         let t = self.book.tabs.get(tab)?;
         let on = |l: &&Thing| corner(t, l) == cell && what.within(&l.text);
-        t.things.iter().find(on).map(label)
+        t.things.iter().find(on).map(|l| label(l, &place(t, l, xs)))
     }
 
     fn tally(&self, tab: usize, area: [u64; 4], cancel: &CancelToken) -> Tally {
@@ -374,7 +492,7 @@ impl Table for Grid {
                 continue;
             }
             for cell in &row.cells {
-                let c = u32::from(cell.col);
+                let c = cell.col;
                 if (c0..=c1).contains(&c)
                     && !hidden(&t.xs, c)
                     && !matches!(cell.value, Value::Blank)
@@ -440,11 +558,20 @@ impl Table for Grid {
                 continue;
             }
             for cell in &row.cells {
-                let c = u32::from(cell.col);
+                let c = cell.col;
                 if hidden(&t.xs, c) || matches!(cell.value, Value::Blank) {
                     continue;
                 }
-                let text = self.say(t, row.n, cell).0;
+                let (mut text, number) = self.say(t, row.n, cell);
+                // 格子里显示的是科学记数法，照着它也要找得到。
+                if let Some(v) = number
+                    && !matches(what, &text)
+                {
+                    let shown = format::general(v);
+                    if shown.contains('E') {
+                        text = shown;
+                    }
+                }
                 letters |= !text.is_empty();
                 // 盖在合并的格子底下的，看不见，不算。
                 let under = |m: &Area| m.has(row.n, c) && (m.r0, m.c0) != (row.n, c);
@@ -478,11 +605,17 @@ impl Table for Grid {
         Some((hits, letters))
     }
 
-    fn jump(&self, tab: usize, cell: (u64, u64), at: (f64, f64)) -> Option<Jump> {
+    fn jump(
+        &self,
+        tab: usize,
+        cell: (u64, u64),
+        at: (f64, f64),
+        xs: Option<&[f64]>,
+    ) -> Option<Jump> {
         let t = self.book.tabs.get(tab)?;
-        let on = |r: &Rect| r.contains(at);
         // 图形压着格子，后画的在上面。
-        if let Some(thing) = t.things.iter().rev().find(|x| on(&x.at)) {
+        let on = |l: &&Thing| place(t, l, xs).contains(at);
+        if let Some(thing) = t.things.iter().rev().find(on) {
             return self.aim(thing.link.as_deref()?, tab);
         }
         let (r, c) = (cell.0 as u32, cell.1 as u32);
@@ -494,6 +627,12 @@ impl Table for Grid {
         let to = formula::link(&text, &self.book, t, r, c)?;
         self.aim(&to, tab)
     }
+}
+
+/// 前 `n` 行（列）里藏起来了几行。
+fn gone(v: &[f64], n: u32) -> u64 {
+    let v = &v[..v.len().min(n as usize + 1)];
+    v.windows(2).filter(|w| w[1] <= w[0]).count() as u64
 }
 
 /// 这一行（列）藏起来了。
@@ -561,7 +700,16 @@ impl Grid {
         let book = &self.book;
         let style = book.styles.get(cell.style as usize);
         let code = style.map_or("", |s| &s.code);
-        let number = |v: f64| (format::show(v, code, book.old_mac).text, Some(v));
+        // 格子里放不下才写成科学记数法的，这里写全。
+        let plain = code.is_empty() || code.eq_ignore_ascii_case("general");
+        let number = |v: f64| {
+            let text = if plain {
+                format::full(v)
+            } else {
+                format::show(v, code, book.old_mac).text
+            };
+            (text, Some(v))
+        };
         let yes = |b: bool| (if b { "TRUE" } else { "FALSE" }.to_owned(), None);
         match &cell.value {
             Value::Blank => Default::default(),
@@ -570,7 +718,7 @@ impl Grid {
             Value::Bool(b) => yes(*b),
             Value::Error(e) => (e.to_string(), None),
             Value::Formula(f) => {
-                match formula::evaluate(f, book, tab, r, cell.col.into()) {
+                match formula::evaluate(f, book, tab, r, cell.col) {
                     Some(formula::Value::Number(v)) => number(v),
                     Some(formula::Value::Blank) => number(0.0),
                     Some(formula::Value::Bool(b)) => yes(b),
@@ -766,6 +914,24 @@ mod tests {
     }
 
     #[test]
+    fn columns_can_be_dragged() {
+        let g = grid();
+        let mut p = g.tabs()[0].clone();
+        assert_eq!(p.hidden, (0, 1));
+        assert_eq!((p.columns.at(1), p.columns.at(2)), (40.0, 40.0));
+        // 把藏着的第二列拉出来。
+        let xs = p.widen(1, 25.0);
+        assert_eq!((xs[1], xs[2], xs[3]), (40.0, 65.0, 105.0));
+        assert_eq!((p.columns.find(50.0), p.hidden), (1, (0, 0)));
+        // 图形跟着它左边那一列走。
+        let t = &g.book.tabs[0];
+        assert_eq!(t.slip(&Rect::new(5.0, 0.0, 90.0, 9.0), &xs), 0.0);
+        assert_eq!(t.slip(&Rect::new(45.0, 0.0, 90.0, 9.0), &xs), 25.0);
+        // 双击：越长的字要越宽。
+        assert!(g.fit(0, 0, 0..3) > 15.0 && g.fit(0, 0, 0..3) < 40.0);
+    }
+
+    #[test]
     fn copies_what_is_seen() {
         let g = grid();
         let c = CancelToken::new();
@@ -790,10 +956,10 @@ mod tests {
         assert_eq!(hits(2..4000), (vec![], false));
         let at = [50.0, 20.0, 110.0, 50.0];
         let label = Some(("框里的字\n第二段", at));
-        assert_eq!(g.labelled(1, (1, 1), &what), label);
-        assert_eq!(g.labelled(1, (1, 0), &what), None);
-        assert_eq!(g.label(1, (60.0, 45.0)), label);
-        assert_eq!(g.label(1, (10.0, 45.0)), None);
+        assert_eq!(g.labelled(1, (1, 1), &what, None), label);
+        assert_eq!(g.labelled(1, (1, 0), &what, None), None);
+        assert_eq!(g.label(1, (60.0, 45.0), None), label);
+        assert_eq!(g.label(1, (10.0, 45.0), None), None);
     }
 
     #[test]
@@ -819,7 +985,7 @@ mod tests {
     #[test]
     fn links_lead_to_cells() {
         let g = grid();
-        let jump = |r, c| g.jump(0, (r, c), (-1.0, -1.0));
+        let jump = |r, c| g.jump(0, (r, c), (-1.0, -1.0), None);
         assert_eq!(jump(0, 0), Some(Jump::Cells(1, [1, 1, 2, 2])));
         assert_eq!(jump(0, 2), Some(Jump::Cells(0, [1, 2, 1, 2])));
         assert_eq!(jump(1, 2), None);

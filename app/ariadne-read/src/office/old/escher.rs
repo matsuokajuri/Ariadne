@@ -97,7 +97,13 @@ impl<'a> Props<'a> {
                 extra = r.data.get(at..end).unwrap_or(&[]);
                 at = end;
             }
-            self.0.insert(id & 0x3FFF, (v, extra));
+            let id = id & 0x3FFF;
+            // 开关分在几张表里写的，合在一起算。
+            let v = match self.0.get(&id) {
+                Some(old) if id & 63 == 63 => mixed(v, old.0),
+                _ => v,
+            };
+            self.0.insert(id, (v, extra));
         }
     }
 
@@ -131,19 +137,19 @@ impl<'a> Props<'a> {
         for (k, v) in &self.0 {
             let merged = match m.get(k) {
                 // 开关按位合并。
-                Some(b) if k & 63 == 63 => {
-                    let own = v.0 >> 16;
-                    (
-                        (v.0 & own | b.0 & !own & 0xFFFF) | (v.0 | b.0) & 0xFFFF_0000,
-                        v.1,
-                    )
-                }
+                Some(b) if k & 63 == 63 => (mixed(v.0, b.0), v.1),
                 _ => *v,
             };
             m.insert(*k, merged);
         }
         Props(m)
     }
+}
+
+/// 两份开关合成一份：`own` 说了的听它的，其余照 `base`。
+fn mixed(own: u32, base: u32) -> u32 {
+    let said = own >> 16;
+    (own & said | base & !said & 0xFFFF) | (own | base) & 0xFFFF_0000
 }
 
 /// 一个形状，或者一组。
@@ -641,7 +647,7 @@ pub fn line(p: &Props<'_>, on: bool, host: &dyn Host) -> String {
     s
 }
 
-fn shadow(p: &Props<'_>, host: &dyn Host) -> String {
+pub fn shadow(p: &Props<'_>, host: &dyn Host) -> String {
     if !p.flag(575, 1).unwrap_or(false) {
         return String::new();
     }
@@ -870,6 +876,20 @@ const NAMES: [&str; 203] = [
     "rect",
 ];
 
+/// 编号对应的预设形状；太大的编号没有。
+pub fn name(kind: u16) -> Option<&'static str> {
+    NAMES.get(usize::from(kind)).copied()
+}
+
+/// 有编号的形状的轮廓，大小按 EMU 算。
+pub fn outline(kind: u16, p: &Props<'_>, w: f64, h: f64) -> String {
+    let name = name(kind).filter(|_| kind != 100).unwrap_or("rect");
+    format!(
+        "<prstGeom prst=\"{name}\"><avLst>{}</avLst></prstGeom>",
+        adjust(kind, p, w, h)
+    )
+}
+
 /// 调整的把手：老格式以 21600 为边长写坐标，新格式按各自的规则写比例。
 fn adjust(kind: u16, p: &Props<'_>, w: f64, h: f64) -> String {
     let a = |i: u16| p.get(327 + i).map(|v| f64::from(v as i32));
@@ -1084,9 +1104,9 @@ fn guides(p: &Props<'_>, [l, t, r, b]: [i32; 4], room: (f64, f64)) -> Vec<f64> {
 
 /// 往轮廓里添线段。
 #[derive(Default)]
-struct Pen {
-    out: String,
-    at: (f64, f64),
+pub struct Pen {
+    pub out: String,
+    pub at: (f64, f64),
     open: bool,
 }
 
@@ -1101,16 +1121,16 @@ impl Pen {
         self.at = points.last().copied().unwrap_or(self.at);
         self.open = true;
     }
-    fn go(&mut self, p: (f64, f64)) {
+    pub fn go(&mut self, p: (f64, f64)) {
         self.put("moveTo", &[p]);
     }
-    fn line(&mut self, p: (f64, f64)) {
+    pub fn line(&mut self, p: (f64, f64)) {
         self.put(if self.open { "lnTo" } else { "moveTo" }, &[p]);
     }
-    fn curve(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
+    pub fn curve(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
         self.put("cubicBezTo", &[a, b, c]);
     }
-    fn quarter(&mut self, q: (f64, f64), flat: bool) {
+    pub fn quarter(&mut self, q: (f64, f64), flat: bool) {
         const K: f64 = 0.552_284_75;
         let p = self.at;
         let (dx, dy) = ((q.0 - p.0) * K, (q.1 - p.1) * K);
@@ -1121,7 +1141,7 @@ impl Pen {
         }
     }
     /// 椭圆弧，角度顺时针；`fresh` 是另起一笔，不和前面连上。
-    fn arc(&mut self, c: (f64, f64), r: (f64, f64), from: f64, sweep: f64, fresh: bool) {
+    pub fn arc(&mut self, c: (f64, f64), r: (f64, f64), from: f64, sweep: f64, fresh: bool) {
         let at = |a: f64| (c.0 + r.0 * a.cos(), c.1 + r.1 * a.sin());
         let (from, sweep) = (from.to_radians(), sweep.clamp(-360.0, 360.0).to_radians());
         if fresh {
@@ -1139,6 +1159,35 @@ impl Pen {
             let two = (q.0 + k * r.0 * b.sin(), q.1 - k * r.1 * b.cos());
             self.curve(one, two, q);
         }
+    }
+}
+
+impl Pen {
+    pub fn close(&mut self) {
+        self.out.push_str("<close/>");
+    }
+    /// 椭圆弧：外框的两角、起点和终点的方向。
+    pub fn sweep(&mut self, [a, b, p, q]: [(f64, f64); 4], clockwise: bool, fresh: bool) {
+        let c = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
+        let r = ((b.0 - a.0).abs() / 2.0, (b.1 - a.1).abs() / 2.0);
+        let at = |p: (f64, f64)| ((p.1 - c.1) * r.0).atan2((p.0 - c.0) * r.1).to_degrees();
+        let (from, to) = (at(p), at(q));
+        let sweep = if clockwise {
+            (to - from).rem_euclid(360.0)
+        } else {
+            -(from - to).rem_euclid(360.0)
+        };
+        self.arc(c, r, from, if sweep == 0.0 { 360.0 } else { sweep }, fresh);
+    }
+    /// 二次曲线。
+    pub fn bend(&mut self, c: (f64, f64), q: (f64, f64)) {
+        let p = self.at;
+        let two = |a: f64, b: f64| a + (b - a) * 2.0 / 3.0;
+        self.curve(
+            (two(p.0, c.0), two(p.1, c.1)),
+            (two(q.0, c.0), two(q.1, c.1)),
+            q,
+        );
     }
 }
 
@@ -1217,7 +1266,7 @@ fn freeform(p: &Props<'_>, room: (f64, f64)) -> Option<String> {
                 let Some(q) = it.next() else { break };
                 path.go(q);
             }
-            3 => path.out.push_str("<close/>"),
+            3 => path.close(),
             4 => {}
             5 => {
                 let mut left = usize::from(s & 0xFF);
@@ -1243,24 +1292,7 @@ fn freeform(p: &Props<'_>, room: (f64, f64)) -> Option<String> {
                             && let (Some(a), Some(b), Some(p), Some(q)) =
                                 (it.next(), it.next(), it.next(), it.next())
                         {
-                            let c = (f64::midpoint(a.0, b.0), f64::midpoint(a.1, b.1));
-                            let r = ((b.0 - a.0).abs() / 2.0, (b.1 - a.1).abs() / 2.0);
-                            let at = |p: (f64, f64)| {
-                                ((p.1 - c.1) * r.0).atan2((p.0 - c.0) * r.1).to_degrees()
-                            };
-                            let (from, to) = (at(p), at(q));
-                            let sweep = if k < 5 {
-                                -(from - to).rem_euclid(360.0)
-                            } else {
-                                (to - from).rem_euclid(360.0)
-                            };
-                            path.arc(
-                                c,
-                                r,
-                                from,
-                                if sweep == 0.0 { 360.0 } else { sweep },
-                                k % 2 == 0,
-                            );
+                            path.sweep([a, b, p, q], k >= 5, k % 2 == 0);
                             left -= 4;
                         }
                     }
@@ -1275,13 +1307,7 @@ fn freeform(p: &Props<'_>, room: (f64, f64)) -> Option<String> {
                         while left >= 2
                             && let (Some(c), Some(q)) = (it.next(), it.next())
                         {
-                            let p = path.at;
-                            let two = |a: f64, b: f64| a + (b - a) * 2.0 / 3.0;
-                            path.curve(
-                                (two(p.0, c.0), two(p.1, c.1)),
-                                (two(q.0, c.0), two(q.1, c.1)),
-                                q,
-                            );
+                            path.bend(c, q);
                             left -= 2;
                         }
                     }
@@ -1473,17 +1499,7 @@ fn draw_deep(
     } else {
         None
     };
-    let shape = shape.unwrap_or_else(|| {
-        let name = if s.kind == 100 {
-            "rect"
-        } else {
-            NAMES.get(usize::from(s.kind)).copied().unwrap_or("rect")
-        };
-        format!(
-            "<prstGeom prst=\"{name}\"><avLst>{}</avLst></prstGeom>",
-            adjust(s.kind, &p, w, h)
-        )
-    });
+    let shape = shape.unwrap_or_else(|| outline(s.kind, &p, w, h));
     if let (75, Some(i)) = (s.kind, p.get(260).filter(|i| *i > 0)) {
         // 图片读不出来的，写一个找不到的编号，画的时候会说明。
         let id = host.picture(i).unwrap_or_else(|| "lost".to_owned());

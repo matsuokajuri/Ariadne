@@ -133,6 +133,9 @@ fn run_css(
     };
     let color = color.or_else(|| look.scheme("tx1")).unwrap_or(Color::BLACK);
     let _ = write!(css, "color:{};", color.css());
+    if let Some(s) = fill.as_ref().filter(|_| !link).and_then(draw::ink) {
+        css.push_str(&s);
+    }
     let mut deco = Vec::new();
     let u = c.at("u").unwrap_or(if link { "sng" } else { "none" });
     if u != "none" {
@@ -635,6 +638,10 @@ pub trait Host {
     fn cells(&self) -> Levels {
         default_levels()
     }
+    /// 要弯的艺术字，一行行的；`None` 是照 `txBody` 自己找。
+    fn bends(&mut self, _sp: &El, _look: &Look<'_>, _kit: &mut Kit) -> Option<Vec<Row>> {
+        None
+    }
     /// 最外面的形状不照存下来的大小画，按页面的百分比另算。
     fn size(&mut self) -> Option<(f64, f64)> {
         None
@@ -845,6 +852,7 @@ pub fn shape(
         shadow.as_ref().filter(|_| bare),
         look,
         kit,
+        host,
     ) {
         out.push_str(&art);
     } else if let Some(t) = host.text(e, &setup, look, kit) {
@@ -874,6 +882,7 @@ pub fn shape(
 }
 
 /// 艺术字：框里的字照 `prstTxWarp` 弯。没有变形的返回 `None`。
+#[expect(clippy::too_many_arguments, reason = "画一个图形的一步，只有一处用")]
 fn bent(
     e: &El,
     setup: &TextSetup,
@@ -882,8 +891,9 @@ fn bent(
     shadow: Option<&Shadow>,
     look: &Look<'_>,
     kit: &mut Kit,
+    host: &mut dyn Host,
 ) -> Option<String> {
-    let tx = e.kid("txBody")?;
+    let tx = e.kid("txBody");
     let warp = setup.body.iter().find_map(|b| b.kid("prstTxWarp"))?;
     let body = Chain(setup.body.iter().collect());
     if body.at("vert").is_some_and(|v| v != "horz") {
@@ -914,7 +924,10 @@ fn bent(
         let l = warp.kid("ln");
         (f, l.and_then(|l| look.line(Some((l, look)), None, kit)))
     });
-    let rows = rows(tx, setup, over.as_ref(), look, kit);
+    let rows = match tx {
+        Some(tx) => rows(tx, setup, over.as_ref(), look, kit),
+        None => host.bends(e, look, kit)?,
+    };
     let art = bend::draw(&rows, &Guides { lines, full }, (w, h), shadow, kit)?;
     Some(format!(
         r#"<div class="s" style="left:{}pt;top:{}pt;width:{}pt;height:{}pt">{art}</div>"#,

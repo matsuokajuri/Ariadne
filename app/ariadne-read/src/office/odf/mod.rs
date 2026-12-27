@@ -40,9 +40,26 @@ enum Kind {
 pub fn sniff(b: &[u8]) -> bool {
     let has = |n: usize, w: &[u8]| b[..b.len().min(n)].windows(w.len()).any(|x| x == w);
     if b.starts_with(b"PK") {
-        return has(400, b"vnd.oasis.opendocument");
+        return has(400, b"vnd.oasis.opendocument") || declared(b).is_some();
     }
     has(1024, b"<office:document") && has(16384, b"names:tc:opendocument")
+}
+
+/// 重新打包过的：`mimetype` 被压缩了、不在最前面，或者没有了，要打开来看。
+fn declared(b: &[u8]) -> Option<String> {
+    // 文件目录在末尾。没有这一样东西的不必解开看。
+    let tail = &b[b.len().saturating_sub(4 << 20)..];
+    memchr::memmem::find(tail, b"content.xml")
+        .or_else(|| memchr::memmem::find(tail, b"mimetype"))?;
+    let pkg = Package::open(b.to_vec())?;
+    let ours = |t: &String| t.contains("vnd.oasis.opendocument");
+    pkg.text("mimetype").filter(ours).or_else(|| {
+        let m = pkg.xml("META-INF/manifest.xml")?;
+        let root = m
+            .all("file-entry")
+            .find(|e| e.at("full-path") == Some("/"))?;
+        root.at("media-type").map(str::to_owned).filter(ours)
+    })
 }
 
 const OPEN: &str = "<table:table-row";
@@ -72,7 +89,9 @@ fn row_end(text: &str, mut at: usize) -> Option<usize> {
 pub fn is_sheet(b: &[u8]) -> bool {
     let head = &b[..b.len().min(400)];
     if b.starts_with(b"PK") {
-        return head.windows(24).any(|w| w == b"opendocument.spreadsheet");
+        return head.windows(24).any(|w| w == b"opendocument.spreadsheet")
+            || !head.windows(12).any(|w| w == b"opendocument")
+                && declared(b).is_some_and(|t| t.contains("opendocument.spreadsheet"));
     }
     // 不打包的，类型写在根元素里。
     b[..b.len().min(16384)]
@@ -513,6 +532,12 @@ struct Face {
     wide: f64,
     mark: Option<&'static str>,
     edge: Option<(f64, String)>,
+    /// 只有一个标签的效果：双删除线、阳文、阴文、阴影。
+    tags: Vec<&'static str>,
+    /// 双行合一、转了方向的字：`eastAsianLayout` 的属性。
+    lay: String,
+    /// 阿拉伯文这些复杂文种的字体、大小、粗、斜。
+    complex: (String, Option<f64>, Option<bool>, Option<bool>),
 }
 
 impl Odf {
@@ -586,6 +611,7 @@ impl Odf {
                 ("dot-dot-dash", ..) => "dotDotDash",
                 ("wave", ..) => "wave",
                 (_, _, Some("bold" | "thick")) => "thick",
+                _ if p.at("text-underline-mode") == Some("skip-white-space") => "words",
                 _ => "single",
             };
             (kind.to_owned(), p.at("text-underline-color").and_then(ink))
@@ -595,6 +621,38 @@ impl Odf {
             .or_else(|| p.at("text-crossing-out"))
             .is_some_and(|s| s != "none")
             || p.at("text-line-through-type").is_some_and(|s| s != "none");
+        let mut tags = Vec::new();
+        if struck && p.at("text-line-through-type") == Some("double") {
+            tags.push("dstrike");
+        }
+        match p.at("font-relief") {
+            Some("embossed") => tags.push("emboss"),
+            Some("engraved") => tags.push("imprint"),
+            _ => {}
+        }
+        if p.at("text-shadow").is_some_and(|s| s != "none") {
+            tags.push("shadow");
+        }
+        let lay = match (p.at("text-combine"), p.at("text-rotation-angle")) {
+            (Some("lines" | "letters"), _) => {
+                let kind = match p
+                    .at("text-combine-start-char")
+                    .and_then(|c| c.chars().next())
+                {
+                    Some('(' | '（') => "round",
+                    Some('[' | '［' | '〔') => "square",
+                    Some('<' | '〈' | '＜') => "angle",
+                    Some('{' | '｛') => "curly",
+                    _ => "none",
+                };
+                format!(" combine=\"1\" combineBrackets=\"{kind}\"")
+            }
+            (_, Some("90" | "270")) => {
+                let fit = p.at("text-rotation-scale") == Some("line-height");
+                format!(" vert=\"1\" vertCompress=\"{}\"", u8::from(fit))
+            }
+            _ => String::new(),
+        };
         let (mut up, mut shrink) = (0.0, 1.0);
         if let Some(v) = p.at("text-position") {
             let mut v = v.split_whitespace();
@@ -630,7 +688,16 @@ impl Odf {
             color: color.flatten(),
             back: p.at("background-color").and_then(ink),
             under,
-            strike: struck,
+            strike: struck && !tags.contains(&"dstrike"),
+            tags,
+            lay,
+            complex: (
+                font("font-family-complex", "font-name-complex"),
+                measure("font-size-complex"),
+                p.at("font-weight-complex").map(heavy),
+                p.at("font-style-complex")
+                    .map(|s| s == "italic" || s == "oblique"),
+            ),
             up,
             shrink,
             caps: p.at("text-transform") == Some("uppercase"),
@@ -663,12 +730,29 @@ impl Odf {
 impl Face {
     fn word(&self) -> String {
         let mut o = format!(
-            "<rPr><rFonts ascii=\"{0}\" hAnsi=\"{0}\" eastAsia=\"{1}\"/><b val=\"{2}\"/><i val=\"{3}\"/>",
+            "<rPr><rFonts ascii=\"{0}\" hAnsi=\"{0}\" eastAsia=\"{1}\" cs=\"{4}\"/><b val=\"{2}\"/><i val=\"{3}\"/>",
             escape(&self.latin),
             escape(&self.ea),
             u8::from(self.bold),
-            u8::from(self.italic)
+            u8::from(self.italic),
+            escape(if self.complex.0.is_empty() {
+                &self.latin
+            } else {
+                &self.complex.0
+            })
         );
+        o.push_str(&format!(
+            "<bCs val=\"{}\"/><iCs val=\"{}\"/><szCs val=\"{}\"/>",
+            u8::from(self.complex.2.unwrap_or(self.bold)),
+            u8::from(self.complex.3.unwrap_or(self.italic)),
+            self.complex.1.unwrap_or(self.size) * 2.0
+        ));
+        for t in &self.tags {
+            o.push_str(&format!("<{t}/>"));
+        }
+        if !self.lay.is_empty() {
+            o.push_str(&format!("<eastAsianLayout{}/>", self.lay));
+        }
         let mut size = self.size;
         if self.up != 0.0 {
             // 常见的上下标交给排版那边，奇怪的比例自己算。
@@ -897,6 +981,8 @@ struct Walk {
     key: String,
     /// 前面刚好是空白：再来的空白不要了。
     blank: bool,
+    /// 连着的空格都要（表格的格子里）。
+    raw: bool,
     /// 点一下去哪。
     link: Option<Arc<str>>,
 }
@@ -993,6 +1079,15 @@ impl Odf {
                 }
                 "hidden-text" | "hidden-paragraph" if k.at("is-hidden") == Some("true") => {}
                 "bookmark" | "bookmark-start" => out.thing(w, k),
+                // 交叉引用：点了跳到书签那里。
+                "bookmark-ref" => {
+                    let mut inner = w.clone();
+                    if let Some(n) = k.at("ref-name").filter(|_| w.link.is_none()) {
+                        inner.link = link::odf(&format!("#{n}")).map(Into::into);
+                    }
+                    self.inline(scope, k, &mut inner, out);
+                    w.blank = inner.blank;
+                }
                 "annotation" | "annotation-end" | "change" | "change-start" | "change-end" => {
                     out.review(w, k);
                 }
@@ -1011,6 +1106,14 @@ impl Odf {
 
 /// 连着的空白只算一个空格，开头的不算。
 fn put(s: &str, w: &mut Walk, out: &mut dyn Sink) {
+    // LibreOffice 的表格把行首的空格照原样写着。
+    if w.raw && !s.contains(['\n', '\r']) {
+        w.blank = s.ends_with(' ');
+        if !s.is_empty() {
+            out.text(w, s);
+        }
+        return;
+    }
     let mut t = String::with_capacity(s.len());
     for c in s.chars() {
         if matches!(c, ' ' | '\t' | '\n' | '\r') {

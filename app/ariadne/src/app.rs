@@ -712,6 +712,7 @@ impl App {
         ui.global::<crate::Coding>().set_shown(false);
         let side = ui.global::<Side>();
         side.set_tabs(ModelRc::default());
+        side.set_tab_inks(ModelRc::default());
         side.set_panel(0);
         self.notes = None;
         self.show_rail(false);
@@ -975,6 +976,7 @@ impl App {
         }
         let side = ui.global::<Side>();
         side.set_tabs(ModelRc::default());
+        side.set_tab_inks(ModelRc::default());
         side.set_tab_at(0);
         ui.set_parts(ModelRc::default());
         ui.set_backdrop(l.alpha);

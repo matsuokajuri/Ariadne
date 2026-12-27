@@ -132,6 +132,7 @@ struct Ledger {
     leaves: Vec<Leaf>,
     plans: Vec<Plan>,
     what: String,
+    torn: Vec<String>,
 }
 
 /// 认得的数据文件。
@@ -150,17 +151,24 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         columns::arrow(source, stem)
     } else if crate::extension(source.path()) == "dbf" {
         dbf::open(source, stem)
+    } else if matches!(
+        crate::extension(source.path()).as_str(),
+        "db" | "db3" | "s3db" | "sl3" | "sqlite" | "sqlite3"
+    ) && sqlite::locked(bytes)
+    {
+        Err(crate::told(t!("数据库可能已加密，或不是 SQLite 数据库")))
     } else {
         return None;
     };
-    Some(made.and_then(|(what, list)| {
-        let ledger = Ledger::new(what, list);
+    Some(made.and_then(|(what, list, torn)| {
+        let ledger = Ledger::new(what, list, torn);
         session(Arc::new(ledger), Arc::clone(source), Format::Csv)
     }))
 }
 
 /// 说明，和一张张表：名字、数据。
-type Made = Result<(String, Vec<(String, Box<dyn Records>)>)>;
+/// 是什么、每张表的名字和数据、哪些读不了。
+type Made = Result<(String, Vec<(String, Box<dyn Records>)>, Vec<String>)>;
 
 fn styles() -> Vec<Style> {
     let base = Style {
@@ -190,7 +198,7 @@ fn styles() -> Vec<Style> {
     vec![base, number, head, faint]
 }
 
-fn row(n: u32, cells: impl Iterator<Item = (u16, u32, String)>) -> Row {
+fn row(n: u32, cells: impl Iterator<Item = (u32, u32, String)>) -> Row {
     let cells = cells
         .map(|(col, style, text)| Cell {
             col,
@@ -213,7 +221,7 @@ fn row(n: u32, cells: impl Iterator<Item = (u16, u32, String)>) -> Row {
 }
 
 impl Ledger {
-    fn new(what: String, list: Vec<(String, Box<dyn Records>)>) -> Ledger {
+    fn new(what: String, list: Vec<(String, Box<dyn Records>)>, torn: Vec<String>) -> Ledger {
         let mut leaves = Vec::new();
         let mut plans = Vec::new();
         for (name, records) in list {
@@ -228,11 +236,13 @@ impl Ledger {
             plans.push(Plan {
                 name,
                 named: true,
+                rtl: false,
                 columns: Lines::Each(xs.into()),
                 rows: Lines::Even(rows + SPARE.0, HIGH),
                 frozen: (1, 0),
                 chart: None,
                 used: (rows, widths.len() as u64),
+                ..Plan::default()
             });
             leaves.push(Leaf { records, widths });
         }
@@ -240,6 +250,7 @@ impl Ledger {
             leaves,
             plans,
             what,
+            torn,
         }
     }
 
@@ -255,7 +266,7 @@ impl Ledger {
             let heads = leaf.records.heads();
             let cells = cols.clone().filter_map(|c| {
                 let h = heads.get(c)?;
-                Some((c as u16, 2, h.clone()))
+                Some((c as u32, 2, h.clone()))
             });
             rows.push(row(0, cells));
         }
@@ -280,7 +291,7 @@ impl Ledger {
                         None => d.text,
                     },
                 };
-                (c as u16, style, text)
+                (c as u32, style, text)
             });
             rows.push(row(i as u32 + head as u32, cells));
         }
@@ -405,7 +416,7 @@ impl Pages for Ledger {
         let to = self.plans[n as usize].columns.find(w) as usize + 1;
         let sheet = self
             .block(n as usize, 0, PAGE, 0..to)
-            .and_then(|g| g.block(0, Rect::new(0.0, 0.0, w, h)));
+            .and_then(|g| g.block(0, Rect::new(0.0, 0.0, w, h), None));
         Ok(sheet.unwrap_or_else(|| Sheet::new((w as f32, h as f32))))
     }
 
@@ -415,6 +426,10 @@ impl Pages for Ledger {
 
     fn describe(&self) -> String {
         self.what.clone()
+    }
+
+    fn torn(&self) -> Vec<String> {
+        self.torn.clone()
     }
 
     fn shape(&self) -> crate::Shape {
@@ -437,17 +452,21 @@ impl Table for Ledger {
         at: (f64, f64),
         k: f64,
         size: (u32, u32),
+        xs: Option<&[f64]>,
         cancel: &CancelToken,
     ) -> Option<Rgba> {
         let (w, h) = (f64::from(size.0) / k, f64::from(size.1) / k);
         let first = (at.1 / HIGH).max(0.0) as u64;
         let count = (h / HIGH).ceil() as u64 + 2;
-        let columns = &self.plans.get(tab)?.columns;
+        let columns = match xs {
+            Some(v) => &Lines::Each(v.into()),
+            None => &self.plans.get(tab)?.columns,
+        };
         let cols = columns.find(at.0) as usize..columns.find(at.0 + w) as usize + 1;
         let grid = self.block(tab, first, count, cols)?;
         let y = at.1 - first as f64 * HIGH;
         paint(
-            grid.block(0, Rect::new(at.0, y, at.0 + w, y + h))?,
+            grid.block(0, Rect::new(at.0, y, at.0 + w, y + h), xs)?,
             k,
             size,
             cancel,
@@ -552,7 +571,11 @@ mod tests {
 
     fn ledger() -> Ledger {
         let heads = ["编号", "空", "名字"].map(str::to_owned).to_vec();
-        Ledger::new(String::new(), vec![("表".into(), Box::new(Count(heads)))])
+        Ledger::new(
+            String::new(),
+            vec![("表".into(), Box::new(Count(heads)))],
+            Vec::new(),
+        )
     }
 
     #[test]

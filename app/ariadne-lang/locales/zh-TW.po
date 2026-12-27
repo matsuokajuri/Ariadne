@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "內嵌文件，尚不支援顯示"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "子文件，暫不支援顯示"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "格式變更"
 
@@ -1860,6 +1864,10 @@ msgstr "GIF 圖片"
 msgid "二进制数据"
 msgstr "二進位資料"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "資料庫可能已加密，或不是 SQLite 資料庫"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "無法啟動資料庫讀取處理程序（{why}）"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n} 個檢視表"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n} 個虛擬資料表無法讀取"
+msgid "无法读取的虚拟表：{names}"
+msgstr "無法讀取的虛擬資料表：{names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "無法讀取的檢視：{names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "SmartArt 圖形（缺少資料）"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows} 列 × {columns} 欄"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "隱藏 {n} 列"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "隱藏 {n} 欄"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "部分內嵌物件未顯示"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "無法讀取此工作表"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "隱藏的工作表：{names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "文字內容已損毀，部分儲存格無法顯示"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "格式資訊缺失或已損毀，數字、色彩和框線可能顯示有誤"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

@@ -1765,6 +1765,10 @@ msgid "嵌入文档，暂不支持显示"
 msgstr "Embedded document, not yet supported"
 
 #: ariadne-read/src/office/docx.rs
+msgid "子文档，暂不支持显示"
+msgstr "Subdocument, display not yet supported"
+
+#: ariadne-read/src/office/docx.rs
 msgid "格式更改"
 msgstr "Formatting changed"
 
@@ -1860,6 +1864,10 @@ msgstr "GIF image"
 msgid "二进制数据"
 msgstr "Binary data"
 
+#: ariadne-read/src/office/records/mod.rs
+msgid "数据库可能已加密，或不是 SQLite 数据库"
+msgstr "The database may be encrypted, or is not an SQLite database"
+
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法启动数据库读取进程（{why}）"
 msgstr "The process that reads databases could not be started ({why})"
@@ -1885,8 +1893,12 @@ msgid "{n} 个视图"
 msgstr "{n|1 view|# views}"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 个虚拟表无法读取"
-msgstr "{n|1 virtual table cannot be read|# virtual tables cannot be read}"
+msgid "无法读取的虚拟表：{names}"
+msgstr "Virtual tables that cannot be read: {names}"
+
+#: ariadne-read/src/office/records/sqlite.rs
+msgid "无法读取的视图：{names}"
+msgstr "Views that cannot be read: {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2001,6 +2013,14 @@ msgstr "SmartArt graphic (data missing)"
 msgid "{rows} 行 × {columns} 列"
 msgstr "{rows|1 row|# rows} × {columns|1 column|# columns}"
 
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 行"
+msgstr "{n} rows hidden"
+
+#: ariadne-read/src/office/table.rs
+msgid "隐藏 {n} 列"
+msgstr "{n} columns hidden"
+
 #: ariadne-read/src/office/xlsx.rs
 msgid "部分嵌入对象未显示"
 msgstr "Some embedded objects are not shown"
@@ -2014,8 +2034,16 @@ msgid "无法读取此工作表"
 msgstr "This sheet could not be read"
 
 #: ariadne-read/src/office/xlsx.rs
+msgid "隐藏的工作表：{names}"
+msgstr "Hidden worksheets: {names}"
+
+#: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
 msgstr "The text data is damaged. Some cells cannot be shown"
+
+#: ariadne-read/src/office/xlsx.rs
+msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
+msgstr "Formatting information is missing or damaged; numbers, colors, and borders may be shown incorrectly"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"

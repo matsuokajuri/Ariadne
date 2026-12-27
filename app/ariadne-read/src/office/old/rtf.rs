@@ -3,7 +3,7 @@
 //! RTF 是一串带花括号的控制字。段落、字的格式写在用到的地方，样式里有的也会重写一遍，
 //! 所以样式表只取名字，编号只取写好的那份文字。
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use encoding_rs::Encoding;
 use specular_decode::DecodeError;
@@ -67,7 +67,12 @@ enum Class {
     Western,
     East,
     Other,
+    /// 从右往左的文字，或者说它另一种方向时的样子。
+    Turned,
 }
+
+/// `\\af`、`\\ab`、`\\ai`、`\\afs`：另一种方向的文字用什么字体、粗细、斜不斜、多大。
+type Other = [Option<i32>; 4];
 
 #[derive(Clone, Debug, PartialEq)]
 struct Chr {
@@ -88,6 +93,12 @@ struct Chr {
     scale: i32,
     dot: &'static str,
     border: Option<Border>,
+    turned: bool,
+    other: Other,
+    /// 调整到多宽、第几处；双行合一的括号；纵横混排压不压扁。
+    fit: Option<(i32, i32)>,
+    twin: i32,
+    cross: Option<i32>,
     /// 谁、什么时候加的，删的，改的格式。
     by: [(i32, i32); 3],
 }
@@ -108,7 +119,8 @@ struct Par {
 #[derive(Clone, Debug, Default)]
 struct Cell {
     right: i32,
-    borders: [Option<Border>; 4],
+    /// 上、左、下、右、两条斜线。
+    borders: [Option<Border>; 6],
     shade: (i32, i32, i32),
     pad: [Option<i32>; 4],
     align: &'static str,
@@ -125,6 +137,7 @@ struct Row {
     height: i32,
     head: bool,
     whole: bool,
+    turned: bool,
     align: &'static str,
     borders: [Option<Border>; 6],
     pad: [Option<i32>; 4],
@@ -146,6 +159,8 @@ struct Story {
     levels: Vec<Level>,
     runs: String,
     part: String,
+    /// 这一段的编号写在文字里。
+    listed: bool,
 }
 
 /// 花括号里的内容往哪去。
@@ -167,6 +182,9 @@ enum To {
     Math,
     /// 改过文件的人。
     People,
+    /// 老式的编号、绘图对象的设置。
+    Pn,
+    Old,
 }
 
 /// 花括号合上时要做的事。
@@ -187,6 +205,11 @@ enum End {
         from: usize,
     },
     Remark(Remark),
+    Pn,
+    PnText(bool),
+    Old,
+    OldWords,
+    Background,
     /// 批注的一样东西：写它的人、编号、日期、回的是谁、管的字从哪到哪。
     About(&'static str),
 }
@@ -207,10 +230,59 @@ struct Sect {
     number: &'static str,
     align: &'static str,
     grid: &'static str,
+    lines: &'static str,
+    /// 脚注、尾注的编号。
+    rules: [Rule; 2],
     columns: Vec<(i32, i32)>,
     column: usize,
     borders: [Option<Border>; 4],
     refs: String,
+}
+
+/// 注怎么编号：什么样的数、从几开始、什么时候重来。
+#[derive(Clone, Copy, Debug, Default)]
+struct Rule {
+    kind: &'static str,
+    start: Option<i32>,
+    again: &'static str,
+}
+
+impl Rule {
+    fn xml(self, tag: &str) -> String {
+        let mut o = String::new();
+        if !self.kind.is_empty() {
+            o.push_str(&format!("<numFmt val=\"{}\"/>", self.kind));
+        }
+        if let Some(n) = self.start {
+            o.push_str(&format!("<numStart val=\"{n}\"/>"));
+        }
+        if !self.again.is_empty() {
+            o.push_str(&format!("<numRestart val=\"{}\"/>", self.again));
+        }
+        if o.is_empty() {
+            return o;
+        }
+        format!("<{tag}>{o}</{tag}>")
+    }
+}
+
+/// 老式的编号：`\\pn`。
+#[derive(Clone, Default, PartialEq)]
+struct Pn {
+    kind: &'static str,
+    start: i32,
+    before: String,
+    after: String,
+}
+
+/// 老式的绘图对象：`\\do`。
+#[derive(Default)]
+struct Old {
+    kind: u16,
+    flags: u32,
+    nums: HashMap<String, i32>,
+    points: Vec<[i32; 2]>,
+    words: usize,
 }
 
 #[derive(Default)]
@@ -289,6 +361,19 @@ struct Rtf {
     remark: Remark,
     /// 写完的批注，按先后：编号和内容。
     remarks: Vec<(String, String)>,
+    /// 调整宽度的字：多宽、第几处。
+    fit: i32,
+    fits: i32,
+    rules: [Rule; 2],
+    /// 编号写在文字里的列表；没写的用的定义。
+    told: BTreeSet<i32>,
+    lists: String,
+    pn: Pn,
+    pns: Vec<Pn>,
+    old: Old,
+    /// 正在读整个文件的底色；读到的颜色。
+    backing: bool,
+    paint: Option<[u8; 3]>,
 }
 
 pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
@@ -343,6 +428,16 @@ pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
         person: String::new(),
         remark: Remark::default(),
         remarks: Vec::new(),
+        fit: 0,
+        fits: 0,
+        rules: Default::default(),
+        told: BTreeSet::new(),
+        lists: lists(b),
+        pn: Pn::default(),
+        pns: Vec::new(),
+        old: Old::default(),
+        backing: false,
+        paint: None,
     };
     d.parts.link("", "officeDocument", DOC);
     d.read(b);
@@ -354,6 +449,7 @@ fn story(part: &str) -> Story {
         levels: vec![Level::default()],
         runs: String::new(),
         part: part.to_owned(),
+        listed: false,
     }
 }
 
@@ -375,6 +471,11 @@ fn plain(font: i32) -> Chr {
         scale: 100,
         dot: "",
         border: None,
+        turned: false,
+        other: [None; 4],
+        fit: None,
+        twin: -1,
+        cross: None,
         by: [(0, 0); 3],
     }
 }
@@ -723,7 +824,7 @@ impl Rtf {
                     w.push_str(s);
                 }
             }
-            To::Skip | To::Either | To::Picture | To::RowProps => {}
+            To::Skip | To::Either | To::Picture | To::RowProps | To::Pn | To::Old => {}
         }
     }
 
@@ -903,8 +1004,42 @@ impl Rtf {
                 self.math.push_str(&format!("<{}>", &w[1..]));
                 To::Math
             }
-            "shppict" | "shpinst" | "fldrslt" | "result" | "listtext" | "pntext" | "mmath"
-            | "ftntext" => self.state().to,
+            "listtext" | "pntext" => {
+                self.story().listed = true;
+                self.state().to
+            }
+            "pn" if self.state().to == To::Body => {
+                self.pn = Pn {
+                    start: 1,
+                    ..Pn::default()
+                };
+                end = Some(End::Pn);
+                To::Pn
+            }
+            "pntxta" | "pntxtb" if self.state().to == To::Pn => {
+                self.code.clear();
+                end = Some(End::PnText(w == "pntxta"));
+                To::Code
+            }
+            "do" if self.state().to == To::Body => {
+                self.old = Old {
+                    flags: 2 << 1 | 2 << 3 | 3 << 5,
+                    ..Old::default()
+                };
+                end = Some(End::Old);
+                To::Old
+            }
+            "dptxbxtext" if self.state().to == To::Old => {
+                self.begin(&self.stories[self.stories.len() - 1].part.clone());
+                end = Some(End::OldWords);
+                To::Body
+            }
+            "background" => {
+                self.backing = true;
+                end = Some(End::Background);
+                To::Skip
+            }
+            "shppict" | "shpinst" | "fldrslt" | "result" | "mmath" | "ftntext" => self.state().to,
             "nonshppict" | "shprslt" | "info" | "listtable" | "listoverridetable" | "revtbl"
             | "rsidtbl" | "nonesttables" | "do" | "pn" | "bkmkstart" | "bkmkend" | "comment"
             | "annotation" | "atnid" | "atnauthor" | "atndate" | "atnref" | "atnparent"
@@ -971,7 +1106,7 @@ impl Rtf {
         let whole = |e: &End| {
             matches!(
                 e,
-                End::Story(..) | End::Note(..) | End::Words | End::Remark(..)
+                End::Story(..) | End::Note(..) | End::Words | End::OldWords | End::Remark(..)
             )
         };
         let story = if self.stack.last().is_some_and(|s| s.1.iter().any(whole)) {
@@ -1006,6 +1141,29 @@ impl Rtf {
                         self.words.push(body);
                     }
                 }
+                End::OldWords => {
+                    self.old.words = self.words.len();
+                    self.words.push(story.0.clone());
+                }
+                End::PnText(after) => {
+                    let t = std::mem::take(&mut self.code);
+                    *(if after {
+                        &mut self.pn.after
+                    } else {
+                        &mut self.pn.before
+                    }) = t;
+                }
+                End::Pn => {
+                    let pn = std::mem::take(&mut self.pn);
+                    // 和前一段一样的接着数。
+                    if self.pns.last() != Some(&pn) {
+                        self.pns.push(pn);
+                    }
+                    let n = self.pns.len() as i32;
+                    self.top().par.attrs.insert("pn", n);
+                }
+                End::Old => self.old_shape(),
+                End::Background => self.backing = false,
                 End::Picture => self.picture(),
                 End::Code => {
                     let code = std::mem::take(&mut self.code);
@@ -1168,6 +1326,14 @@ impl Rtf {
                 }
                 return;
             }
+            To::Pn => {
+                self.pn_word(w, n);
+                return;
+            }
+            To::Old => {
+                self.old_word(w, n.unwrap_or(0));
+                return;
+            }
             // 图形的位置写在跳过的内容里。
             To::Skip | To::Either | To::Code | To::Name | To::Value => {
                 self.shape_word(w, n.unwrap_or(0));
@@ -1233,7 +1399,18 @@ impl Rtf {
             "column" => self.mark("<br type=\"column\"/>"),
             "chpgn" => self.mark(&field("PAGE")),
             "sectnum" => self.mark(&field("SECTION")),
-            "chdate" | "chdpl" | "chdpa" => self.mark(&field("DATE")),
+            // 打开文件这天的日期、时间。
+            "chdate" | "chdpl" | "chdpa" | "chtime" => {
+                let now = crate::office::local_now();
+                let (y, m, d) = crate::office::format::civil(now.floor() as i64 - 25569);
+                let minutes = (now.fract() * 1440.0) as i64;
+                let t = if w == "chtime" {
+                    format!("{}:{:02}", minutes / 60, minutes % 60)
+                } else {
+                    format!("{y}/{m}/{d}")
+                };
+                self.write(&t);
+            }
             "chftn" => {
                 // 正文里的由脚注自己来写。
                 let part = &self.stories[self.stories.len() - 1].part;
@@ -1270,8 +1447,9 @@ impl Rtf {
                 self.top().chr.font = n.unwrap_or(0);
             }
             "stshfdbch" => self.default_east = n,
-            "htmautsp" | "facingp" | "margmirror" => {
-                let k = ["htmautsp", "facingp", "margmirror"]
+            "viewbksp" if n == Some(0) => {}
+            "htmautsp" | "facingp" | "margmirror" | "viewbksp" => {
+                let k = ["htmautsp", "facingp", "margmirror", "viewbksp"]
                     .into_iter()
                     .find(|k| *k == w)
                     .unwrap_or("");
@@ -1336,10 +1514,26 @@ impl Rtf {
                 Class::East => c.east = n,
                 Class::Western => c.font = v,
                 Class::Other => {}
+                Class::Turned => c.other[0] = n,
             },
-            "loch" | "ltrch" => c.class = Class::Western,
+            "ab" => c.other[1] = Some(i32::from(on)),
+            "ai" => c.other[2] = Some(i32::from(on)),
+            "afs" => c.other[3] = n,
+            "loch" => c.class = Class::Western,
+            "ltrch" => (c.class, c.turned) = (Class::Western, false),
             "dbch" => c.class = Class::East,
-            "hich" | "rtlch" => c.class = Class::Other,
+            "hich" => c.class = Class::Other,
+            "rtlch" => (c.class, c.turned) = (Class::Turned, true),
+            // 一处分成几段写的，后面几段写 -1。
+            "fittext" => {
+                if v > 0 {
+                    self.fits += 1;
+                    self.fit = v;
+                }
+                c.fit = Some((self.fit, self.fits));
+            }
+            "twoinone" => c.twin = v,
+            "horzvert" => c.cross = n.or(Some(0)),
             "fs" => c.size = n.unwrap_or(24),
             "cf" => c.color = v,
             "cb" | "highlight" | "chcbpat" => c.back = v,
@@ -1407,17 +1601,53 @@ impl Rtf {
             None => ascii.clone(),
         };
         if !ascii.is_empty() || !east.is_empty() {
-            let (a, e) = (escape(&ascii), escape(&east));
+            let other = c.other[0]
+                .map(|f| self.name_of(f))
+                .filter(|f| !f.is_empty());
+            let other = other.unwrap_or_else(|| ascii.clone());
+            let (a, o) = if c.turned {
+                (other, ascii)
+            } else {
+                (ascii, other)
+            };
+            let (a, e, o) = (escape(&a), escape(&east), escape(&o));
             s.push_str(&format!(
-                "<rFonts ascii=\"{a}\" hAnsi=\"{a}\" eastAsia=\"{e}\" cs=\"{a}\"/>"
+                "<rFonts ascii=\"{a}\" hAnsi=\"{a}\" eastAsia=\"{e}\" cs=\"{o}\"/>"
             ));
         }
         for (b, tag) in SWITCHES {
-            if c.on & b != 0 {
+            if c.on & b != 0 && !matches!(tag, "b" | "i") {
                 s.push_str(&format!("<{tag}/>"));
             }
         }
-        s.push_str(&format!("<sz val=\"{}\"/>", c.size));
+        // 主要的那一套，和另一种方向的那一套。
+        for (k, main, tag, over) in [
+            (1, i32::from(c.on & bit::BOLD != 0), "b", "bCs"),
+            (2, i32::from(c.on & bit::ITALIC != 0), "i", "iCs"),
+            (3, c.size, "sz", "szCs"),
+        ] {
+            let other = c.other[k].unwrap_or(main);
+            let (a, o) = if c.turned {
+                (other, main)
+            } else {
+                (main, other)
+            };
+            s.push_str(&format!("<{tag} val=\"{a}\"/><{over} val=\"{o}\"/>"));
+        }
+        if let Some((w, id)) = c.fit.filter(|f| f.0 > 0) {
+            s.push_str(&format!("<fitText val=\"{w}\" id=\"{id}\"/>"));
+        }
+        if c.twin >= 0 {
+            let kinds = ["none", "round", "square", "angle", "curly"];
+            s.push_str(&format!(
+                "<eastAsianLayout combine=\"1\" combineBrackets=\"{}\"/>",
+                kinds.get(c.twin as usize).unwrap_or(&"none")
+            ));
+        } else if let Some(k) = c.cross {
+            s.push_str(&format!(
+                "<eastAsianLayout vert=\"1\" vertCompress=\"{k}\"/>"
+            ));
+        }
         if let Some(c) = self.ink(c.color) {
             s.push_str(&format!("<color val=\"{}\"/>", hex(c)));
         }
@@ -1567,7 +1797,10 @@ impl Rtf {
         let k = self.stack.len() - 1;
         let tab = &mut self.tab;
         let p = &mut self.stack[k].0.par;
-        const NUMS: [&str; 17] = [
+        const NUMS: [&str; 20] = [
+            "ls",
+            "ilvl",
+            "noline",
             "li",
             "ri",
             "fi",
@@ -1626,7 +1859,8 @@ impl Rtf {
             "tqc" => tab.0 = "center",
             "tqr" => tab.0 = "right",
             "tqdec" => tab.0 = "decimal",
-            "tldot" | "tlmdot" => tab.1 = "dot",
+            "tldot" => tab.1 = "dot",
+            "tlmdot" => tab.1 = "middleDot",
             "tlhyph" => tab.1 = "hyphen",
             "tlul" | "tlth" | "tleq" => tab.1 = "underscore",
             "tx" => {
@@ -1684,6 +1918,7 @@ impl Rtf {
             ("pagebb", "pageBreakBefore"),
             ("contextualspace", "contextualSpacing"),
             ("rtlpar", "bidi"),
+            ("noline", "suppressLineNumbers"),
         ] {
             if on(k) {
                 s.push_str(&format!("<{tag}/>"));
@@ -1764,6 +1999,17 @@ impl Rtf {
         {
             s.push_str(&format!("<outlineLvl val=\"{l}\"/>"));
         }
+        // 文字里没有写出编号时才用得着，最后再看。
+        let part = &self.stories[self.stories.len() - 1].part;
+        let list = get("pn").map(|n| (PN + n, 0)).or_else(|| {
+            let ls = get("ls").filter(|n| *n > 0)?;
+            Some((ls, get("ilvl").unwrap_or(0)))
+        });
+        if let Some((id, level)) = list.filter(|_| part == DOC) {
+            s.push_str(&format!(
+                "{LIST}<ilvl val=\"{level}\"/><numId val=\"{id}\"/></numPr>"
+            ));
+        }
         if p.level == 0 {
             s.push_str(&frame_props(&p.frame).unwrap_or_default());
         }
@@ -1779,7 +2025,15 @@ impl Rtf {
         self.flush();
         let p = self.state().par.clone();
         let level = level.unwrap_or(p.level);
-        let props = self.par_props(&p, sect.as_deref());
+        let mut props = self.par_props(&p, sect.as_deref());
+        // Word 会把编号写在文字里；没写的才照列表的定义数。
+        let ls = p.attrs.get("ls").copied().unwrap_or(0);
+        if std::mem::take(&mut self.story().listed) {
+            self.told.insert(ls);
+            props = unlisted(&props);
+        } else if ls > 0 && self.told.contains(&ls) {
+            props = unlisted(&props);
+        }
         let c = self.state().chr.clone();
         let mut mark = self.run_props(&c);
         if c.on & bit::DELETED != 0 {
@@ -1845,6 +2099,7 @@ impl Rtf {
             "trrh" => r.height = v,
             "trhdr" => r.head = true,
             "trkeep" => r.whole = true,
+            "rtlrow" | "taprtl" => r.turned = true,
             "trql" => r.align = "left",
             "trqc" => r.align = "center",
             "trqr" => r.align = "right",
@@ -1897,9 +2152,11 @@ impl Rtf {
                 ]
                 .iter()
                 .position(|k| *k == w);
-                let cell = ["clbrdrt", "clbrdrl", "clbrdrb", "clbrdrr"]
-                    .iter()
-                    .position(|k| *k == w);
+                let cell = [
+                    "clbrdrt", "clbrdrl", "clbrdrb", "clbrdrr", "cldglu", "cldgll",
+                ]
+                .iter()
+                .position(|k| *k == w);
                 self.edge = match (row, cell) {
                     (Some(i), _) => Edge::Row(i),
                     (_, Some(i)) => Edge::Cell(i),
@@ -1940,6 +2197,9 @@ impl Rtf {
             edges.last().copied().unwrap_or(0) - lead,
             lead + pad[1]
         );
+        if first.turned {
+            out.push_str("<bidiVisual/>");
+        }
         if !first.align.is_empty() {
             out.push_str(&format!("<jc val=\"{}\"/>", first.align));
         }
@@ -2012,6 +2272,11 @@ impl Rtf {
                         out.push_str(&self.border(name, b));
                     }
                 }
+                for (b, name) in c.borders[4..].iter().zip(["tl2br", "tr2bl"]) {
+                    if let Some(b) = b.as_ref().filter(|b| !b.kind.is_empty()) {
+                        out.push_str(&self.border(name, b));
+                    }
+                }
                 out.push_str("</tcBorders>");
                 out.push_str(&self.shade(c.shade));
                 if own != pad || c.pad.iter().any(Option::is_some) {
@@ -2051,7 +2316,10 @@ impl Rtf {
             self.paper.insert(k, v);
             return true;
         }
-        const NUMS: [&str; 16] = [
+        if self.note_word(w, n) {
+            return true;
+        }
+        const NUMS: [&str; 22] = [
             "pgwsxn",
             "pghsxn",
             "marglsxn",
@@ -2068,6 +2336,12 @@ impl Rtf {
             "pgnrestart",
             "pgnstarts",
             "sectlinegrid",
+            "linemod",
+            "linex",
+            "linestarts",
+            "stextflow",
+            "rtlsect",
+            "pgbrdropt",
         ];
         let s = &mut self.sect;
         if let Some(k) = NUMS.iter().find(|k| **k == w) {
@@ -2082,6 +2356,9 @@ impl Rtf {
                     ..Sect::default()
                 };
             }
+            "linerestart" => s.lines = "newSection",
+            "lineppage" => s.lines = "newPage",
+            "linecont" => s.lines = "continuous",
             "sbknone" => s.kind = "continuous",
             "sbkcol" => s.kind = "nextColumn",
             "sbkpage" => s.kind = "nextPage",
@@ -2111,6 +2388,58 @@ impl Rtf {
             "pgbrdrb" => self.edge = Edge::Page(2),
             "pgbrdrr" => self.edge = Edge::Page(3),
             _ => return false,
+        }
+        true
+    }
+
+    /// `\\ftnstart`、`\\saftnnrlc` 这些：`s` 是这一节的，`a` 是尾注的。
+    fn note_word(&mut self, w: &str, n: Option<i32>) -> bool {
+        let own = w.strip_prefix('s').filter(|r| r.contains("ftn"));
+        let rest = own.unwrap_or(w);
+        let end = rest.strip_prefix('a').filter(|r| r.starts_with("ftn"));
+        let Some(what) = end.unwrap_or(rest).strip_prefix("ftn") else {
+            return false;
+        };
+        let rules = if own.is_some() {
+            &mut self.sect.rules
+        } else {
+            &mut self.rules
+        };
+        let r = &mut rules[usize::from(end.is_some())];
+        match what {
+            "start" => r.start = n,
+            "rstpg" => r.again = "eachPage",
+            "restart" => r.again = "eachSect",
+            "rstcont" => r.again = "continuous",
+            _ => {
+                let kinds = [
+                    ("nar", "decimal"),
+                    ("nalc", "lowerLetter"),
+                    ("nauc", "upperLetter"),
+                    ("nrlc", "lowerRoman"),
+                    ("nruc", "upperRoman"),
+                    ("nchi", "chicago"),
+                    ("nchosung", "chosung"),
+                    ("nganada", "ganada"),
+                    ("ncnum", "decimalEnclosedCircle"),
+                    ("ndbnum", "ideographDigital"),
+                    ("ndbnumd", "koreanDigital"),
+                    ("ndbnumt", "japaneseCounting"),
+                    ("ndbnumk", "japaneseLegal"),
+                    ("ndbar", "decimalFullWidth"),
+                    ("ngbnum", "decimalEnclosedFullstop"),
+                    ("ngbnumd", "decimalEnclosedParen"),
+                    ("ngbnuml", "decimalEnclosedCircleChinese"),
+                    ("ngbnumk", "ideographEnclosedCircle"),
+                    ("nzodiac", "ideographTraditional"),
+                    ("nzodiacd", "ideographZodiac"),
+                    ("nzodiacl", "ideographZodiacTraditional"),
+                ];
+                let Some(k) = kinds.iter().find(|k| k.0 == what) else {
+                    return false;
+                };
+                r.kind = k.1;
+            }
         }
         true
     }
@@ -2150,7 +2479,19 @@ impl Rtf {
             get("guttersxn", "gutter", 0)
         ));
         if s.borders.iter().flatten().any(|b| !b.kind.is_empty()) {
-            o.push_str("<pgBorders offsetFrom=\"page\">");
+            let how = get("pgbrdropt", "", 0);
+            o.push_str(&format!(
+                "<pgBorders offsetFrom=\"{}\" display=\"{}\">",
+                // 没写的，Word 从纸边量起。
+                if s.nums.contains_key("pgbrdropt") && how >> 5 & 7 != 1 {
+                    "text"
+                } else {
+                    "page"
+                },
+                ["allPages", "firstPage", "notFirstPage"]
+                    .get((how & 7) as usize)
+                    .unwrap_or(&"allPages")
+            ));
             for (b, name) in s.borders.iter().zip(["top", "left", "bottom", "right"]) {
                 o.push_str(&b.as_ref().map(|b| self.border(name, b)).unwrap_or_default());
             }
@@ -2190,6 +2531,34 @@ impl Rtf {
             "/><vAlign val=\"{}\"/>",
             if s.align.is_empty() { "top" } else { s.align }
         ));
+        for (r, tag) in s.rules.iter().zip(["footnotePr", "endnotePr"]) {
+            o.push_str(&r.xml(tag));
+        }
+        let by = get("linemod", "", 0);
+        if by > 0 {
+            o.push_str(&format!(
+                "<lnNumType countBy=\"{by}\" start=\"{}\" restart=\"{}\"",
+                get("linestarts", "", 1) - 1,
+                if s.lines.is_empty() {
+                    "newPage"
+                } else {
+                    s.lines
+                }
+            ));
+            let gap = get("linex", "", 0);
+            if gap > 0 {
+                o.push_str(&format!(" distance=\"{gap}\""));
+            }
+            o.push_str("/>");
+        }
+        if on("rtlsect") {
+            o.push_str("<bidi/>");
+        }
+        match get("stextflow", "", 0) {
+            1 | 5 => o.push_str("<textDirection val=\"tbRl\"/>"),
+            3 => o.push_str("<textDirection val=\"btLr\"/>"),
+            _ => {}
+        }
         if !s.grid.is_empty() {
             o.push_str(&format!(
                 "<docGrid type=\"{}\" linePitch=\"{}\"/>",
@@ -2199,6 +2568,142 @@ impl Rtf {
         }
         o.push_str("</sectPr>");
         o
+    }
+
+    // ---- 老式的编号和绘图对象 ----
+
+    fn pn_word(&mut self, w: &str, n: Option<i32>) {
+        let p = &mut self.pn;
+        match w {
+            "pnlvlblt" => p.kind = "bullet",
+            "pnstart" => p.start = n.unwrap_or(1),
+            _ => {
+                let kinds = [
+                    ("pndec", "decimal"),
+                    ("pncard", "cardinalText"),
+                    ("pnucltr", "upperLetter"),
+                    ("pnucrm", "upperRoman"),
+                    ("pnlcltr", "lowerLetter"),
+                    ("pnlcrm", "lowerRoman"),
+                    ("pnord", "ordinal"),
+                    ("pnordt", "ordinalText"),
+                    ("pncnum", "decimalEnclosedCircle"),
+                    ("pndbnum", "ideographDigital"),
+                    ("pnaiu", "aiueo"),
+                    ("pnaiud", "aiueoFullWidth"),
+                    ("pniroha", "iroha"),
+                    ("pnzodiac", "ideographTraditional"),
+                    ("pnganada", "ganada"),
+                    ("pnchosung", "chosung"),
+                    ("pndecd", "decimalFullWidth"),
+                    ("pngbnum", "decimalEnclosedFullstop"),
+                ];
+                if let Some(k) = kinds.iter().find(|k| k.0 == w) {
+                    p.kind = k.1;
+                }
+            }
+        }
+    }
+
+    fn old_word(&mut self, w: &str, v: i32) {
+        let o = &mut self.old;
+        let mut set = |shift: u32, v: u32| o.flags = o.flags & !(3 << shift) | v << shift;
+        match w {
+            "dobxmargin" => set(1, 0),
+            "dobxpage" => set(1, 1),
+            "dobxcolumn" => set(1, 2),
+            "dobymargin" => set(3, 0),
+            "dobypage" => set(3, 1),
+            "dobypara" => set(3, 2),
+            "dprect" => o.kind = 1,
+            "dproundr" => o.kind = 2,
+            "dpellipse" => o.kind = 3,
+            "dpline" => o.kind = 20,
+            "dparc" => o.kind = 19,
+            "dptxbx" | "dpcallout" => o.kind = 202,
+            "dppolyline" | "dppolygon" => o.kind = 100,
+            "dpptx" => o.points.push([v, 0]),
+            "dppty" => {
+                if let Some(p) = o.points.last_mut() {
+                    p[1] = v;
+                }
+            }
+            _ => drop(o.nums.insert(w.to_owned(), v)),
+        }
+    }
+
+    fn old_shape(&mut self) {
+        let o = std::mem::take(&mut self.old);
+        if o.kind == 0 {
+            return;
+        }
+        let n = |k: &str| o.nums.get(k).copied();
+        let rgb = |k: &str| {
+            let c = |s: &str| n(&format!("{k}{s}")).map(|v| v.clamp(0, 255));
+            // 灰度的只有一个数。
+            let gray = n(&format!("{k}gray"));
+            match (c("cr"), c("cg"), c("cb"), gray) {
+                (Some(r), Some(g), Some(b), _) => Some(r | g << 8 | b << 16),
+                (.., Some(g)) => Some(g.clamp(0, 255) * 0x01_01_01),
+                _ => None,
+            }
+        };
+        let (x, y) = (n("dpx").unwrap_or(0), n("dpy").unwrap_or(0));
+        let (w, h) = (n("dpxsize").unwrap_or(0), n("dpysize").unwrap_or(0));
+        let mut raw = Raw {
+            kind: o.kind,
+            flags: o.flags,
+            rect: [x, y, x + w, y + h],
+            words: o.words,
+            ..Raw::default()
+        };
+        if o.kind == 20 && o.points.len() > 1 {
+            let (a, b) = (o.points[0], o.points[1]);
+            let (l, t) = (a[0].min(b[0]), a[1].min(b[1]));
+            raw.rect = [x + l, y + t, x + a[0].max(b[0]), y + a[1].max(b[1])];
+            raw.flip = if a[0] > b[0] { 0x40 } else { 0 } | if a[1] > b[1] { 0x80 } else { 0 };
+        } else if o.kind == 100 {
+            let all: String = o
+                .points
+                .iter()
+                .map(|p| format!(";({},{})", p[0], p[1]))
+                .collect();
+            raw.set("geoRight", &w.max(1).to_string());
+            raw.set("geoBottom", &h.max(1).to_string());
+            raw.set("pVertices", &format!("8;{}{all}", o.points.len()));
+            raw.kind = 0;
+        }
+        let pattern = n("dpfillpat").unwrap_or(0);
+        let fill = match pattern {
+            0 => None,
+            // 实心的用前景色，别的花纹当作两种颜色掺在一起的底色。
+            1 => rgb("dpfillfg"),
+            _ => rgb("dpfillbg"),
+        };
+        raw.set("fFilled", if fill.is_some() { "1" } else { "0" });
+        raw.set("fillColor", &fill.unwrap_or(0xFF_FF_FF).to_string());
+        let line = n("dplinehollow").is_none();
+        raw.set("fLine", if line { "1" } else { "0" });
+        raw.set("lineColor", &rgb("dplineco").unwrap_or(0).to_string());
+        raw.set(
+            "lineWidth",
+            &(n("dplinew").unwrap_or(15).max(1) * 635).to_string(),
+        );
+        let dash = [
+            ("dplinedash", "1"),
+            ("dplinedot", "2"),
+            ("dplinedado", "3"),
+            ("dplinedadodo", "4"),
+        ];
+        if let Some(d) = dash.iter().find(|d| n(d.0).is_some()) {
+            raw.set("lineDashing", d.1);
+        }
+        if let Some(m) = n("dptxbxmar") {
+            for k in ["dxTextLeft", "dyTextTop", "dxTextRight", "dyTextBottom"] {
+                raw.set(k, &(m * 635).to_string());
+            }
+        }
+        self.place(&raw);
     }
 
     // ---- 图片和图形 ----
@@ -2333,6 +2838,17 @@ impl Rtf {
             up.kids.push(raw);
             return;
         }
+        // 整个文件的底色。
+        if self.backing {
+            let color = raw.props.get(&385).map_or(0xFF_FF_FF, |v| v.0);
+            let [r, g, b, _] = color.to_le_bytes();
+            self.paint = Some([r, g, b]);
+            return;
+        }
+        self.place(&raw);
+    }
+
+    fn place(&mut self, raw: &Raw) {
         let s = raw.build();
         let [l, t, r, b] = raw.rect.map(|v| f64::from(v) * 635.0);
         let (w, h) = ((r - l).abs(), (b - t).abs());
@@ -2354,9 +2870,20 @@ impl Rtf {
             self.stack[0].0.to = To::Body;
             self.done()
         };
+        let lists = format!("{}{}", self.lists, self.old_lists());
+        self.parts.put(
+            "word/numbering.xml",
+            format!("<numbering {NS}>{lists}</numbering>"),
+        );
+        self.parts.link(DOC, "numbering", "word/numbering.xml");
+        let paint = self
+            .paint
+            .map(hex)
+            .filter(|_| self.doc_flags.contains(&"viewbksp"));
+        let paint = paint.map_or_else(String::new, |c| format!("<background color=\"{c}\"/>"));
         self.parts.put(
             DOC,
-            format!("<document {NS}><body>{body}{last}</body></document>"),
+            format!("<document {NS}>{paint}<body>{body}{last}</body></document>"),
         );
         for (name, text) in ["footnote", "endnote"]
             .into_iter()
@@ -2402,6 +2929,12 @@ impl Rtf {
         if has("margmirror") {
             set.push_str("<mirrorMargins/>");
         }
+        if has("viewbksp") {
+            set.push_str("<displayBackgroundShape/>");
+        }
+        for (r, tag) in self.rules.iter().zip(["footnotePr", "endnotePr"]) {
+            set.push_str(&r.xml(tag));
+        }
         if !has("htmautsp") {
             set.push_str("<compat><doNotUseHTMLParagraphAutoSpacing/></compat>");
         }
@@ -2411,6 +2944,238 @@ impl Rtf {
         );
         self.parts.link(DOC, "settings", "word/settings.xml");
         self.parts.finish()
+    }
+}
+
+/// 老式编号的列表，排在普通的后面。
+const PN: i32 = 100_000;
+const LIST: &str = "<numPr>";
+
+fn unlisted(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find(LIST) {
+        out.push_str(&rest[..at]);
+        rest = rest[at..]
+            .find("</numPr>")
+            .map_or("", |z| &rest[at + z + 8..]);
+    }
+    out.push_str(rest);
+    out
+}
+
+impl Rtf {
+    fn old_lists(&self) -> String {
+        let one = |(i, p): (usize, &Pn)| {
+            let id = PN + i as i32 + 1;
+            let kind = if p.kind.is_empty() { "decimal" } else { p.kind };
+            let (a, z) = (escape(&p.before), escape(&p.after));
+            let text = match kind {
+                "bullet" if a.is_empty() && z.is_empty() => "•".to_owned(),
+                "bullet" => format!("{a}{z}"),
+                _ => format!("{a}%1{z}"),
+            };
+            format!(
+                "<abstractNum abstractNumId=\"{id}\"><lvl ilvl=\"0\"><start val=\"{}\"/><numFmt val=\"{kind}\"/><lvlText val=\"{text}\"/></lvl></abstractNum><num numId=\"{id}\"><abstractNumId val=\"{id}\"/></num>",
+                p.start
+            )
+        };
+        self.pns.iter().enumerate().map(one).collect()
+    }
+}
+
+/// 列表的定义：`\\listtable` 和 `\\listoverridetable`，换成 Word 新格式的写法。
+fn lists(b: &[u8]) -> String {
+    let find = |what: &[u8]| b.windows(what.len()).position(|w| w == what);
+    let mut out = String::new();
+    let Some(from) = find(b"\\listtable") else {
+        return out;
+    };
+    let mut p = Tokens { b, at: from + 10 };
+    let mut deep = 0;
+    // 现在这个列表：编号、级别的内容。
+    let (mut id, mut levels, mut level) = (0, String::new(), 0);
+    let mut l = Lvl::default();
+    let mut text: Option<i32> = None;
+    while let Some(t) = p.next() {
+        match t {
+            Token::Open => deep += 1,
+            Token::Close => {
+                deep -= 1;
+                if deep < 0 {
+                    break;
+                }
+                if text == Some(deep + 1) {
+                    text = None;
+                } else if deep == 1 && l.open {
+                    levels.push_str(&std::mem::take(&mut l).xml(level));
+                    level += 1;
+                } else if deep == 0 {
+                    out.push_str(&format!(
+                        "<abstractNum abstractNumId=\"{id}\">{levels}</abstractNum>"
+                    ));
+                    levels.clear();
+                    level = 0;
+                }
+            }
+            Token::Word(w, n) => match w {
+                "listid" => id = n,
+                "listlevel" => {
+                    l = Lvl {
+                        open: true,
+                        start: 1,
+                        ..Lvl::default()
+                    }
+                }
+                "leveltext" => text = Some(deep),
+                "levelnfc" | "levelnfcn" => l.kind = n,
+                "leveljc" | "leveljcn" => l.align = n,
+                "levelfollow" => l.after = n,
+                "levelstartat" => l.start = n,
+                "fi" => l.first = n,
+                "li" | "lin" => l.left = n,
+                "u" if text.is_some() => {
+                    l.text.extend(char::from_u32(n as u32 & 0xFFFF));
+                    // 后面跟着一个替代的字。
+                    p.skip();
+                }
+                _ => {}
+            },
+            Token::Byte(c) if text.is_some() => l.byte(c),
+            Token::Byte(_) => {}
+        }
+    }
+    let Some(from) = find(b"\\listoverridetable") else {
+        return out;
+    };
+    let mut p = Tokens { b, at: from + 18 };
+    let (mut deep, mut id) = (0, 0);
+    while let Some(t) = p.next() {
+        match t {
+            Token::Open => deep += 1,
+            Token::Close => {
+                deep -= 1;
+                if deep < 0 {
+                    break;
+                }
+            }
+            Token::Word("listid", n) => id = n,
+            Token::Word("ls", n) => out.push_str(&format!(
+                "<num numId=\"{n}\"><abstractNumId val=\"{id}\"/></num>"
+            )),
+            _ => {}
+        }
+    }
+    out
+}
+
+enum Token<'a> {
+    Open,
+    Close,
+    Word(&'a str, i32),
+    Byte(u8),
+}
+
+struct Tokens<'a> {
+    b: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Tokens<'a> {
+    fn skip(&mut self) {
+        let from = self.at;
+        if !matches!(self.next(), Some(Token::Byte(_))) {
+            self.at = from;
+        }
+    }
+
+    fn next(&mut self) -> Option<Token<'a>> {
+        loop {
+            let c = *self.b.get(self.at)?;
+            self.at += 1;
+            return Some(match c {
+                b'{' => Token::Open,
+                b'}' => Token::Close,
+                b'\r' | b'\n' => continue,
+                b'\\' => {
+                    let rest = &self.b[self.at..];
+                    let n = rest.iter().take_while(|c| c.is_ascii_alphabetic()).count();
+                    if n == 0 {
+                        self.at += 1;
+                        if rest.first() == Some(&b'\'') {
+                            let h = std::str::from_utf8(rest.get(1..3)?).ok();
+                            self.at += 2;
+                            Token::Byte(h.and_then(|h| u8::from_str_radix(h, 16).ok())?)
+                        } else if rest.first() == Some(&b'*') {
+                            continue;
+                        } else {
+                            Token::Byte(*rest.first()?)
+                        }
+                    } else {
+                        let digits = &rest[n..];
+                        let d = digits
+                            .iter()
+                            .enumerate()
+                            .take_while(|(i, c)| c.is_ascii_digit() || *i == 0 && **c == b'-')
+                            .count();
+                        self.at += n + d + usize::from(digits.get(d) == Some(&b' '));
+                        let v = std::str::from_utf8(&digits[..d]).ok()?;
+                        Token::Word(
+                            std::str::from_utf8(&rest[..n]).ok()?,
+                            v.parse().unwrap_or(0),
+                        )
+                    }
+                }
+                c => Token::Byte(c),
+            });
+        }
+    }
+}
+
+/// 列表的一级。
+#[derive(Default)]
+struct Lvl {
+    open: bool,
+    kind: i32,
+    align: i32,
+    after: i32,
+    start: i32,
+    first: i32,
+    left: i32,
+    /// 头一个是长度；0 到 8 是第几级的数。
+    text: String,
+}
+
+impl Lvl {
+    fn byte(&mut self, c: u8) {
+        self.text.push(char::from(c));
+    }
+
+    fn xml(&self, n: i32) -> String {
+        let mut words = String::new();
+        let len = self.text.chars().next().map_or(0, |c| c as usize);
+        for c in self.text.chars().skip(1).take(len) {
+            match c {
+                '\0'..='\u{8}' => words.push_str(&format!("%{}", c as u32 + 1)),
+                // Symbol 字体的圆点。
+                '\u{f0b7}' | '\u{b7}' if self.kind == 23 => words.push('•'),
+                c => words.push(c),
+            }
+        }
+        let (tag, first) = if self.first < 0 {
+            ("hanging", -self.first)
+        } else {
+            ("firstLine", self.first)
+        };
+        format!(
+            "<lvl ilvl=\"{n}\"><start val=\"{}\"/><numFmt val=\"{}\"/><lvlText val=\"{}\"/><lvlJc val=\"{}\"/><suff val=\"{}\"/><pPr><ind left=\"{}\" {tag}=\"{first}\"/></pPr></lvl>",
+            self.start,
+            super::doc::count_name(self.kind.clamp(0, 255) as u8),
+            escape(&words),
+            ["left", "center", "right"][self.align.clamp(0, 2) as usize],
+            ["tab", "space", "nothing"][self.after.clamp(0, 2) as usize],
+            self.left
+        )
     }
 }
 

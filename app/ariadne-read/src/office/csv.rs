@@ -23,6 +23,9 @@ const SMALL: u64 = 300_000;
 /// 大文件每页几行。
 const PER_PAGE: u64 = 50;
 pub(super) const HIGH: f64 = 15.0;
+/// 最多认多少列。
+const MOST: usize = 1_000_000;
+const ALL: Range<usize> = 0..MOST;
 /// 一列最宽，点。
 pub(super) const WIDE: f64 = 240.0;
 
@@ -111,20 +114,26 @@ fn numeric(s: &str) -> bool {
         && t.replace(',', "").parse::<f64>().is_ok()
 }
 
-fn row(n: u32, fields: &[String], header: bool) -> Row {
-    let cells = fields
+/// 一行。`one` 是只画一行高的：里面的换行写成记号；`keep` 是要画的几列。
+fn row(n: u32, fields: &[String], header: bool, one: bool, keep: Range<usize>) -> Row {
+    let from = keep.start.min(fields.len());
+    let cells = fields[from..keep.end.clamp(from, fields.len())]
         .iter()
         .enumerate()
-        .take(16384)
+        .take(MOST)
         .map(|(c, f)| {
+            let c = c + from;
             let f = f.trim_end_matches(['\r', '\n']);
             let value = if f.is_empty() {
                 Value::Blank
+            } else if one && f.contains(['\n', '\r']) {
+                let f = f.replace("\r\n", "\n").replace(['\r', '\n'], " ↵ ");
+                Value::Text(Arc::new(Phrase::plain(&f)))
             } else {
                 Value::Text(Arc::new(Phrase::plain(f)))
             };
             Cell {
-                col: c as u16,
+                col: c as u32,
                 style: if header { 2 } else { u32::from(numeric(f)) },
                 value,
             }
@@ -151,7 +160,7 @@ pub fn rough(c: char) -> f64 {
 
 /// 每列多宽，按抽出来的行估计。
 fn widths(rows: &[Vec<String>], header: bool, count: usize) -> Vec<f64> {
-    let mut out = vec![36.0f64; count.min(16384)];
+    let mut out = vec![36.0f64; count.min(MOST)];
     let size = f64::from(Style::default().face.size);
     for (i, r) in rows.iter().enumerate() {
         let k = if header && i == 0 { 1.08 } else { 1.0 };
@@ -189,7 +198,7 @@ fn whole(file: &TableFile, skip: u64, name: String, what: String) -> Grid {
         rows: rows
             .iter()
             .enumerate()
-            .map(|(i, r)| row(i as u32, r, header && i == 0))
+            .map(|(i, r)| row(i as u32, r, header && i == 0, false, ALL))
             .collect(),
         columns: columns(&widths),
         default_width: 54.0,
@@ -205,6 +214,11 @@ fn whole(file: &TableFile, skip: u64, name: String, what: String) -> Grid {
     book.styles = styles;
     book.about = what;
     book.into_pages()
+}
+
+/// 这几列，和两边长文字够得着的几列。
+fn near(r: &Range<usize>) -> Range<usize> {
+    r.start.saturating_sub(64)..r.end + 64
 }
 
 /// 很大的表格：翻到哪页读哪页。
@@ -239,7 +253,7 @@ impl Long {
             }))
             .collect();
         let cols = cuts(&xs, super::grid::WIDEST, 0.0, Vec::new());
-        let header = header.then(|| row(0, &sample[0], true));
+        let header = header.then(|| row(0, &sample[0], true, true, ALL));
         let mut wide = xs.clone();
         for _ in 0..SPARE.1 {
             wide.push(wide.last().copied().unwrap_or_default() + 54.0);
@@ -248,11 +262,13 @@ impl Long {
         let plan = Plan {
             name: name.clone(),
             named: false,
+            rtl: false,
             columns: Lines::Each(wide.into()),
             rows: Lines::Even(count + SPARE.0, HIGH),
             frozen: (u64::from(header.is_some()), 0),
             chart: None,
             used: (count, widths.len() as u64),
+            ..Plan::default()
         };
         let mut l = Long {
             plan: vec![plan],
@@ -267,9 +283,16 @@ impl Long {
             what,
         };
         let mut size = (0.0f32, 0.0f32);
-        for i in 0..l.cols.len() as u32 {
-            let s = l.leaf(i).size(0);
-            size = (size.0.max(s.0), size.1.max(s.1));
+        // 每段都一样高，最宽的那段定纸有多宽。
+        let wide = |r: &Range<u32>| {
+            l.widths[r.start as usize..r.end as usize]
+                .iter()
+                .sum::<f64>()
+        };
+        let widest =
+            (0..l.cols.len()).max_by(|a, b| wide(&l.cols[*a]).total_cmp(&wide(&l.cols[*b])));
+        if let Some(i) = widest {
+            size = l.leaf(i as u32).size(0);
         }
         l.size = size;
         l
@@ -280,16 +303,25 @@ impl Long {
         let first = self.from + u64::from(n / wide) * PER_PAGE;
         let rows = self.file.rows(first, PER_PAGE as usize);
         let head = u32::from(self.header.is_some());
+        let own = &self.cols[(n % wide) as usize];
+        let keep = near(&(own.start as usize..own.end as usize));
         let mut tab = Tab {
             name: self.name.clone(),
             rows: self
                 .header
                 .iter()
-                .cloned()
+                .map(|h| Row {
+                    n: h.n,
+                    cells: (h.cells.iter())
+                        .filter(|c| keep.contains(&(c.col as usize)))
+                        .cloned()
+                        .collect(),
+                    ..Row::default()
+                })
                 .chain(
                     rows.iter()
                         .enumerate()
-                        .map(|(i, r)| row(i as u32 + head, r, false)),
+                        .map(|(i, r)| row(i as u32 + head, r, false, true, keep.clone())),
                 )
                 .collect(),
             columns: columns(&self.widths),
@@ -369,6 +401,7 @@ impl Table for Long {
         at: (f64, f64),
         k: f64,
         size: (u32, u32),
+        new: Option<&[f64]>,
         cancel: &CancelToken,
     ) -> Option<Rgba> {
         let (w, h) = (f64::from(size.0) / k, f64::from(size.1) / k);
@@ -378,11 +411,19 @@ impl Table for Long {
         let head = first == 0 && self.header.is_some();
         let mut widths = self.widths.clone();
         widths.resize(widths.len() + SPARE.1, 54.0);
+        let Lines::Each(xs) = &self.plan[0].columns else {
+            return None;
+        };
+        let xs = new.unwrap_or(xs);
+        let keep = near(
+            &(xs.partition_point(|x| *x <= at.0).saturating_sub(1)
+                ..xs.partition_point(|x| *x < at.0 + w)),
+        );
         let mut tab = Tab {
             rows: read
                 .iter()
                 .enumerate()
-                .map(|(i, r)| row(i as u32, r, head && i == 0))
+                .map(|(i, r)| row(i as u32, r, head && i == 0, true, keep.clone()))
                 .collect(),
             columns: columns(&widths),
             default_width: 54.0,
@@ -404,7 +445,7 @@ impl Table for Long {
         let grid = book.into_one(0..count as u32, 0..widths.len() as u32);
         let y = at.1 - first as f64 * HIGH;
         paint(
-            grid.block(0, Rect::new(at.0, y, at.0 + w, y + h))?,
+            grid.block(0, Rect::new(at.0, y, at.0 + w, y + h), new)?,
             k,
             size,
             cancel,

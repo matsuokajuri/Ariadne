@@ -150,7 +150,11 @@ pub fn open(source: &Arc<Source>, name: String) -> Made {
         memo,
     };
     dbf.heads = heads.iter().map(|h| dbf.decode(h)).collect();
-    Ok((what, vec![(name, Box::new(dbf) as Box<dyn Records>)]))
+    Ok((
+        what,
+        vec![(name, Box::new(dbf) as Box<dyn Records>)],
+        Vec::new(),
+    ))
 }
 
 /// 编码：旁边的 `.cpg` 说了算，再看文件头，都没有就按内容猜。
@@ -447,7 +451,7 @@ mod tests {
     #[test]
     fn skips_what_was_deleted() {
         let source = Arc::new(Source::from_vec("a.dbf", sample(2)));
-        let (what, tables) = open(&source, "a".into()).unwrap();
+        let (what, tables, _) = open(&source, "a".into()).unwrap();
         assert!(
             what.contains("2 行 × 2 列") && what.contains("1 行已标为删除"),
             "{what}"

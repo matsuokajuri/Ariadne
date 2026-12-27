@@ -55,7 +55,10 @@ struct Shelf {
     db: Arc<Db>,
     /// 加好引号的表名。
     table: String,
-    heads: Vec<String>,
+    /// 表里真正的列名。
+    inner: Vec<String>,
+    /// 给人看的列名，不写就和上面一样。
+    shown: Vec<String>,
     /// 编号那一列叫什么。
     id: &'static str,
     len: u64,
@@ -87,26 +90,48 @@ pub fn open(source: &Arc<Source>) -> Made {
     let db = Arc::new(Db(file.map_err(|e| wrong(&e))?));
     let list = db
         .ask(
-            "SELECT name, type, lower(substr(ltrim(sql), 1, 20)) FROM sqlite_master \
-             WHERE type IN ('table', 'view') AND substr(name, 1, 7) != 'sqlite_' \
+            "SELECT name, type, lower(substr(ltrim(sql), 1, 20)), substr(sql, 1, 20000) \
+             FROM sqlite_master WHERE type IN ('table', 'view') AND substr(name, 1, 7) != 'sqlite_' \
              ORDER BY type, name",
             &[],
             10_000,
         )
         .map_err(|e| wrong(&e))?;
     let begun = Instant::now();
-    let (mut out, mut tables, mut views, mut lost) = (Vec::new(), 0, 0, 0);
+    let (mut out, mut tables, mut views) = (Vec::new(), 0, 0);
+    let mut lost: [Vec<String>; 2] = Default::default();
     let mut rough = false;
+    let named: Vec<&str> = list.rows().filter_map(|r| r[0].as_str()).collect();
+    let made = |r: &[SqlValue]| r[2].as_str() == Some("create virtual table");
+    // 全文索引这类虚拟表，字存在它自己的几张内部表里：内部表不列出来。
+    let inner: Vec<String> = list
+        .rows()
+        .filter(|r| made(r))
+        .filter_map(|r| r[0].as_str())
+        .flat_map(|n| INNER.iter().map(move |k| format!("{n}_{k}")))
+        .collect();
     for r in list.rows() {
         let (Some(name), Some(kind)) = (r[0].as_str(), r[1].as_str()) else {
             continue;
         };
-        if r[2].as_str() == Some("create virtual table") {
-            lost += 1;
+        if inner.iter().any(|n| n == name) {
             continue;
         }
         let quick = begun.elapsed() < COUNTING.1;
-        match Shelf::new(&db, name, kind == "view", quick) {
+        let shelf = if made(r) {
+            let store = format!("{name}_content");
+            named
+                .contains(&store.as_str())
+                .then(|| Shelf::new(&db, &store, false, quick))
+                .flatten()
+                .map(|(mut s, sure)| {
+                    s.shown = columns(r[3].as_str().unwrap_or(""), &s.inner);
+                    (s, sure)
+                })
+        } else {
+            Shelf::new(&db, name, kind == "view", quick)
+        };
+        match shelf {
             Some((s, sure)) => {
                 rough |= !sure;
                 if kind == "view" {
@@ -116,11 +141,11 @@ pub fn open(source: &Arc<Source>) -> Made {
                 }
                 out.push((name.to_owned(), Box::new(s) as Box<dyn Records>));
             }
-            None => lost += 1,
+            None => lost[usize::from(kind == "view")].push(name.to_owned()),
         }
     }
     if out.is_empty() {
-        return Err(crate::told(if lost > 0 {
+        return Err(crate::told(if !lost[0].is_empty() {
             t!("数据库仅包含无法读取的虚拟表（如全文索引）")
         } else {
             t!("数据库不包含任何表")
@@ -130,13 +155,71 @@ pub fn open(source: &Arc<Source>) -> Made {
     if views > 0 {
         what.push(tf!("{n} 个视图", n = views));
     }
-    if lost > 0 {
-        what.push(tf!("{n} 个虚拟表无法读取", n = lost));
-    }
+    let torn = [
+        (!lost[0].is_empty()).then(|| {
+            tf!(
+                "无法读取的虚拟表：{names}",
+                names = ariadne_lang::list(&lost[0])
+            )
+        }),
+        (!lost[1].is_empty()).then(|| {
+            tf!(
+                "无法读取的视图：{names}",
+                names = ariadne_lang::list(&lost[1])
+            )
+        }),
+    ];
     if rough {
         what.push(t!("行数为估计值").into());
     }
-    Ok((ariadne_lang::clauses(&what), out))
+    let torn = torn.into_iter().flatten().collect();
+    Ok((ariadne_lang::clauses(&what), out, torn))
+}
+
+/// 虚拟表的内部表，名字接在它后面。
+const INNER: [&str; 11] = [
+    "content", "data", "idx", "docsize", "config", "segments", "segdir", "stat", "node", "parent",
+    "rowid",
+];
+
+/// 全文索引存字的表，列名是 `c0`、`c1` 或者 `c0标题`：换回建表时写的名字。
+fn columns(sql: &str, heads: &[String]) -> Vec<String> {
+    let inside = sql
+        .split_once('(')
+        .and_then(|(_, s)| s.rsplit_once(')'))
+        .map_or("", |s| s.0);
+    let named: Vec<&str> = inside
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.contains('='))
+        .map(|s| {
+            let word = s.split_whitespace().next().unwrap_or(s);
+            word.trim_matches(['"', '\'', '`', '[', ']'])
+        })
+        .collect();
+    heads
+        .iter()
+        .map(|h| {
+            let Some(rest) = h.strip_prefix('c') else {
+                return h.clone();
+            };
+            let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+            let (at, own) = rest.split_at(n);
+            match (at.parse::<usize>(), own) {
+                (Ok(i), "") => named.get(i).map_or_else(|| h.clone(), |s| (*s).to_owned()),
+                (Ok(_), own) => own.to_owned(),
+                _ => h.clone(),
+            }
+        })
+        .collect()
+}
+
+/// 整个加了密的数据库开头是随机的字节，页的大小还是对的。
+pub fn locked(b: &[u8]) -> bool {
+    let head = &b[..b.len().min(1024)];
+    let mut seen = [false; 256];
+    head.iter().for_each(|c| seen[usize::from(*c)] = true);
+    b.len() >= 1024 && b.len().is_multiple_of(512) && seen.iter().filter(|s| **s).count() > 200
 }
 
 impl Shelf {
@@ -144,9 +227,11 @@ impl Shelf {
     fn new(db: &Arc<Db>, name: &str, view: bool, quick: bool) -> Option<(Shelf, bool)> {
         let table = quote(name);
         let heads: Vec<String> = db
-            .ask(&format!("PRAGMA table_info({table})"), &[], 5000)
+            // `table_info` 不说生成列。
+            .ask(&format!("PRAGMA table_xinfo({table})"), &[], 5000)
             .ok()?
             .rows()
+            .filter(|r| r.get(6).and_then(|h| h.as_i64()) != Some(1))
             .filter_map(|r| r.get(1)?.to_text())
             .collect();
         if heads.is_empty() {
@@ -190,7 +275,8 @@ impl Shelf {
         let shelf = Shelf {
             db: Arc::clone(db),
             table,
-            heads,
+            shown: heads.clone(),
+            inner: heads,
             id,
             len,
             order,
@@ -206,7 +292,7 @@ impl Shelf {
         brief: bool,
     ) -> (String, Option<i64>) {
         let mut s = String::from("SELECT ");
-        for c in &self.heads[cols] {
+        for c in &self.inner[cols] {
             let c = quote(c);
             // 图片这类大块的数据只要个开头和大小。
             let text = if brief {
@@ -215,7 +301,7 @@ impl Shelf {
                 c.clone()
             };
             s += &format!(
-                "iif(typeof({c})='blob',substr({c},1,8),{text}),iif(typeof({c})='blob',length({c}),0),"
+                "iif(typeof({c})='blob',substr({c},1,8),{text}),iif(typeof({c})='blob',length({c}),-1),"
             );
         }
         let (id, table) = (self.id, &self.table);
@@ -246,7 +332,7 @@ impl Shelf {
 
 impl Records for Shelf {
     fn heads(&self) -> &[String] {
-        &self.heads
+        &self.shown
     }
 
     fn count(&self) -> u64 {
@@ -311,6 +397,8 @@ impl Records for Shelf {
                 let mut it = r.into_iter();
                 while let (Some(d), Some(size)) = (it.next(), it.next()) {
                     v.push(match d {
+                        // 空的二进制数据不是没有数据。
+                        _ if size.as_i64() == Some(0) => Datum::bytes(&[], 0),
                         SqlValue::Null => Datum::null(),
                         SqlValue::Int(i) => Datum::int(i),
                         SqlValue::Real(f) => Datum::real(f),
@@ -323,5 +411,36 @@ impl Records for Shelf {
                 v
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_text_columns_get_their_names_back() {
+        let heads = ["id", "c0", "c1"].map(str::to_owned);
+        let sql =
+            "CREATE VIRTUAL TABLE 笔记 USING fts5(标题, \"正文\" UNINDEXED, tokenize='trigram')";
+        assert_eq!(columns(sql, &heads), ["id", "标题", "正文"]);
+        // 更早的版本把名字接在后面。
+        let heads = ["docid", "c0title", "c1body"].map(str::to_owned);
+        assert_eq!(columns("", &heads), ["docid", "title", "body"]);
+        assert_eq!(columns("", &["color".to_owned()]), ["color"]);
+    }
+
+    #[test]
+    fn random_pages_are_locked_ones() {
+        let mut n = 1u32;
+        let noise: Vec<u8> = (0..4096)
+            .map(|_| {
+                n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (n >> 24) as u8
+            })
+            .collect();
+        assert!(locked(&noise));
+        assert!(!locked(&noise[..4095]));
+        assert!(!locked(&b"plain words ".repeat(1024)));
     }
 }

@@ -15,8 +15,19 @@ pub fn to_html(e: &El) -> String {
         small: false,
         deep: false,
     };
-    let whole = |m: &&El| match m.kid("mathml").and_then(|n| n.kids.first()) {
+    let whole = |m: &&El| {
+        match m.kid("mathml").and_then(|n| n.kids.first()) {
         Some(n) => native(n),
+        None if block && numbered(m).is_some() => numbered(m)
+            .map(|(l, r)| {
+                let f = |e: &El| pieces(e, cx).concat();
+                format!(
+                    r#"<span class="tg"><span></span><math display="block"><mrow>{}</mrow></math><span class="tn"><math><mrow>{}</mrow></math></span></span>"#,
+                    f(&l),
+                    f(&r)
+                )
+            })
+            .unwrap_or_default(),
         // 一块一个，行末放不下的时候好断开；单独一行的放得下就不断，由脚本来看。
         None => {
             let v = pieces(m, cx);
@@ -29,8 +40,60 @@ pub fn to_html(e: &El) -> String {
                     .collect()
             }
         }
+    }
     };
     all.iter().map(whole).collect()
+}
+
+/// 一行公式末尾的编号：`#` 前面是公式，后面是编号。
+fn split(row: &El) -> Option<(El, El)> {
+    let has = |k: &El| k.is("r") && k.all("t").any(|t| t.text.contains('#'));
+    let at = row.kids.iter().rposition(has)?;
+    let run = &row.kids[at];
+    let text: String = run.all("t").map(|t| t.text.as_str()).collect();
+    let (a, b) = text.rsplit_once('#')?;
+    let part = |s: &str| -> El {
+        let mut n = (**run).clone();
+        n.kids.retain(|k| !k.is("t"));
+        n.kids.push(
+            super::xml::Node {
+                name: "t".into(),
+                text: s.to_owned(),
+                ..Default::default()
+            }
+            .into(),
+        );
+        n.into()
+    };
+    let side = |kids: Vec<El>| -> El {
+        super::xml::Node {
+            name: "e".into(),
+            kids,
+            ..Default::default()
+        }
+        .into()
+    };
+    let mut left = row.kids[..at].to_vec();
+    left.push(part(a));
+    let mut right = vec![part(b)];
+    right.extend(row.kids[at + 1..].iter().cloned());
+    Some((side(left), side(right)))
+}
+
+/// 单独一行、带编号的公式。
+fn numbered(m: &El) -> Option<(El, El)> {
+    let mut own = m.kids.iter().filter(|k| !k.name.ends_with("Pr"));
+    let first = own.next()?;
+    if first.is("eqArr") && own.next().is_none() {
+        let mut rows = first.all("e");
+        let row = rows.next()?;
+        return split(row).filter(|_| rows.next().is_none());
+    }
+    // 没有编好的，后面整个是括号里的才算。
+    split(m).filter(|(_, r)| {
+        let t = r.words();
+        t.starts_with('(') && t.ends_with(')')
+    })
 }
 
 /// 本来就是 MathML 的（开放文档），包一层，和 Office 的公式走同一条路。
@@ -557,6 +620,8 @@ fn one(e: &El, cx: Cx) -> String {
             let rows: Vec<Vec<(String, String)>> = e
                 .all("e")
                 .map(|r| {
+                    let cut = split(r);
+                    let r = cut.as_ref().map_or(r, |c| &c.0);
                     let mut cells = vec![String::new()];
                     for (k, s) in spaced(&atoms(r, cx), cx) {
                         if k == Kind::Mark {
@@ -572,11 +637,16 @@ fn one(e: &El, cx: Cx) -> String {
                         0 => "right",
                         _ => "left",
                     };
-                    cells
+                    let mut cells: Vec<(String, String)> = cells
                         .into_iter()
                         .enumerate()
                         .map(|(i, c)| (side(i).to_owned(), c))
-                        .collect()
+                        .collect();
+                    if let Some((_, tag)) = &cut {
+                        let tag = format!(r#"<mspace width="2em"/>{}"#, inside(tag, cx));
+                        cells.push(("right".into(), tag));
+                    }
+                    cells
                 })
                 .collect();
             table(&rows, 0.0)
@@ -914,6 +984,17 @@ mod tests {
         );
         assert_eq!(s.matches("<mtd").count(), 4, "{s}");
         assert!(!s.contains("&amp;"), "{s}");
+    }
+
+    #[test]
+    fn numbered_equations() {
+        let s = html(
+            "<oMathPara><oMath><eqArr><e><r><t>E=m#</t></r><d><e><r><t>1</t></r></e></d></e></eqArr></oMath></oMathPara>",
+        );
+        assert!(s.contains("class=\"tn\"") && !s.contains('#'), "{s}");
+        // 不是编号的井号照写。
+        let s = html("<oMathPara><oMath><r><t>#A=5</t></r></oMath></oMathPara>");
+        assert!(s.contains('#') && !s.contains("tg"), "{s}");
     }
 
     #[test]

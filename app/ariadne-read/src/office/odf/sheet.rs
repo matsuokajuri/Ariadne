@@ -54,6 +54,10 @@ struct Tab {
     mapped: HashMap<String, Vec<String>>,
     /// 合并单元格盖住的格子，样子跟着左上角那格。
     over: HashMap<(usize, usize), String>,
+    /// 数据验证用在哪些格子上。
+    valid: std::collections::BTreeMap<String, Vec<String>>,
+    /// 筛掉的行，头尾是第几行。
+    sieve: Option<(usize, usize)>,
     /// 重复出来的格子写了多少字节。
     copied: usize,
 }
@@ -155,14 +159,9 @@ impl Maker<'_> {
         st.fills.push_str("</fill>");
         let _ = write!(
             st.borders,
-            "<border{}>{}</border>",
-            if c.at("diagonal-bl-tr").and_then(border).is_some() {
-                " diagonalUp=\"1\""
-            } else if c.at("diagonal-tl-br").and_then(border).is_some() {
-                " diagonalDown=\"1\""
-            } else {
-                ""
-            },
+            "<border diagonalUp=\"{}\" diagonalDown=\"{}\">{}</border>",
+            u8::from(c.at("diagonal-bl-tr").and_then(border).is_some()),
+            u8::from(c.at("diagonal-tl-br").and_then(border).is_some()),
             edges(&c)
         );
         let code = chain
@@ -189,10 +188,13 @@ impl Maker<'_> {
             Some("start" | "left") => "left",
             Some("center") => "center",
             Some("end" | "right") => "right",
+            Some("justify") if p.at("text-justify") == Some("distribute") => "distributed",
             Some("justify") => "justify",
             _ => "general",
         };
         let down = match c.at("vertical-align") {
+            Some("justify") if c.at("vertical-justify") == Some("distribute") => "distributed",
+            Some("justify") => "justify",
             Some("top") => "top",
             Some("middle") => "center",
             _ => "bottom",
@@ -269,6 +271,17 @@ impl Maker<'_> {
                 "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF{c}\"/><bgColor rgb=\"FF{c}\"/></patternFill></fill>"
             );
         }
+        let code = chain
+            .iter()
+            .find_map(|s| s.at("data-style-name"))
+            .map(|n| match code(self.o, MASTER, n, 0) {
+                c if c.is_empty() => code(self.o, BODY, n, 0),
+                c => c,
+            })
+            .filter(|c| !c.is_empty());
+        if let Some(c) = code {
+            let _ = write!(o, "<numFmt formatCode=\"{}\"/>", escape(&c));
+        }
         let _ = write!(o, "<border>{}</border></dxf>", edges(&c));
         st.dxfs.push_str(&o);
         i
@@ -306,8 +319,8 @@ impl Maker<'_> {
             let Some(area) = f.at("target-range-address") else {
                 continue;
             };
-            let area: Vec<String> = area
-                .split_whitespace()
+            let area: Vec<String> = apart(area)
+                .into_iter()
                 .map(|a| {
                     formula::reference(a)
                         .rsplit('!')
@@ -354,10 +367,35 @@ impl Maker<'_> {
             let kind = g.at("type").unwrap_or("line");
             let _ = write!(
                 sparks,
-                "<sparklineGroup type=\"{}\" negative=\"{}\"",
+                "<sparklineGroup type=\"{}\" displayEmptyCellsAs=\"{}\"",
                 escape(kind),
-                u8::from(g.at("negative") == Some("true"))
+                escape(g.at("display-empty-cells-as").unwrap_or("zero"))
             );
+            for (from, to) in [
+                ("negative", "negative"),
+                ("markers", "markers"),
+                ("high", "high"),
+                ("low", "low"),
+                ("first", "first"),
+                ("last", "last"),
+                ("display-x-axis", "displayXAxis"),
+                ("right-to-left", "rightToLeft"),
+            ] {
+                if g.at(from) == Some("true") {
+                    let _ = write!(sparks, " {to}=\"1\"");
+                }
+            }
+            for (from, to) in [
+                ("min-axis-type", "minAxisType"),
+                ("max-axis-type", "maxAxisType"),
+            ] {
+                if let Some(v) = g.at(from) {
+                    let _ = write!(sparks, " {to}=\"{}\"", escape(v));
+                }
+            }
+            if let Some(w) = g.at("line-width").and_then(length) {
+                let _ = write!(sparks, " lineWeight=\"{w}\"");
+            }
             for (from, to) in [("manual-min", "manualMin"), ("manual-max", "manualMax")] {
                 if let Some(v) = g.num(from) {
                     let _ = write!(sparks, " {to}=\"{v}\"");
@@ -367,6 +405,12 @@ impl Maker<'_> {
             for (from, to) in [
                 ("color-series", "colorSeries"),
                 ("color-negative", "colorNegative"),
+                ("color-axis", "colorAxis"),
+                ("color-markers", "colorMarkers"),
+                ("color-first", "colorFirst"),
+                ("color-last", "colorLast"),
+                ("color-high", "colorHigh"),
+                ("color-low", "colorLow"),
             ] {
                 if let Some(c) = g.at(from).and_then(ink) {
                     let _ = write!(sparks, "<{to} rgb=\"FF{c}\"/>");
@@ -401,16 +445,61 @@ impl Maker<'_> {
             );
             self.parts.link(path, "comments", &p);
         }
-        let view = self.view(name);
+        let own = self
+            .o
+            .chain(BODY, "table", t.at("style-name").unwrap_or(""));
+        let own = Props::of(&own, "table-properties");
+        let tint = own.at("tab-color").and_then(ink);
+        let tint = tint.map_or_else(String::new, |c| {
+            format!("<sheetPr><tabColor rgb=\"FF{c}\"/></sheetPr>")
+        });
+        let sieve = tab.sieve.map_or_else(String::new, |(a, b)| {
+            format!(
+                "<autoFilter ref=\"A{}:A{b}\"><filterColumn/></autoFilter>",
+                a.max(1)
+            )
+        });
+        let hints = self.hints(&tab);
+        let turned = own.at("writing-mode").is_some_and(|m| m.starts_with("rl"));
+        let view = self.view(name, turned);
         format!(
-            "<worksheet {NS}><sheetViews>{view}</sheetViews><sheetFormatPr defaultColPoints=\"{standard}\" defaultRowHeight=\"12.8\"/><cols>{cols}</cols>\
-             <sheetData>{}</sheetData><mergeCells>{}</mergeCells>{rules}<hyperlinks>{}</hyperlinks>{drawing}{sparks}</worksheet>",
+            "<worksheet {NS}>{tint}<sheetViews>{view}</sheetViews><sheetFormatPr defaultColPoints=\"{standard}\" defaultRowHeight=\"12.8\"/><cols>{cols}</cols>\
+             <sheetData>{}</sheetData>{sieve}<mergeCells>{}</mergeCells>{rules}{hints}<hyperlinks>{}</hyperlinks>{drawing}{sparks}</worksheet>",
             tab.data, tab.merges, tab.links
         )
     }
 
+    /// 选中格子时给的提示：数据验证里写着的。
+    fn hints(&self, tab: &Tab) -> String {
+        let mut out = String::new();
+        let list = self.o.body.all("content-validations");
+        for v in list.flat_map(|l| l.all("content-validation")) {
+            let Some(at) = v.at("name").and_then(|n| tab.valid.get(n)) else {
+                continue;
+            };
+            let Some(h) = v
+                .kid("help-message")
+                .filter(|h| h.at("display") == Some("true"))
+            else {
+                continue;
+            };
+            let said: Vec<String> = h.all("p").map(|p| p.words()).collect();
+            let _ = write!(
+                out,
+                "<dataValidation showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\" sqref=\"{}\"/>",
+                escape(h.at("title").unwrap_or("")),
+                escape(&said.join("\n")),
+                at.join(" ")
+            );
+        }
+        if !out.is_empty() {
+            out = format!("<dataValidations>{out}</dataValidations>");
+        }
+        out
+    }
+
     /// 冻结的行列、要不要网格线：存在设置里。
-    fn view(&self, name: &str) -> String {
+    fn view(&self, name: &str, turned: bool) -> String {
         let mut v = Vec::new();
         self.o.settings.find_all("config-item-map-named", &mut v);
         let tables = v.into_iter().find(|m| m.at("name") == Some("Tables"));
@@ -442,9 +531,10 @@ impl Maker<'_> {
             String::new()
         };
         format!(
-            "<sheetView showGridLines=\"{}\" showZeros=\"{}\">{pane}</sheetView>",
+            "<sheetView breaks=\"1\" showGridLines=\"{}\" showZeros=\"{}\" rightToLeft=\"{}\">{pane}</sheetView>",
             u8::from(grid),
-            u8::from(zeros)
+            u8::from(zeros),
+            u8::from(turned)
         )
     }
 
@@ -648,6 +738,18 @@ impl Maker<'_> {
                     escape(&format!("{who}{}", said.join("\n")))
                 );
             }
+            if let Some(v) = cell.at("content-validation-name") {
+                let list = tab.valid.entry(v.to_owned()).or_default();
+                if list.len() < 10_000 {
+                    list.push(format!(
+                        "{}{}:{}{}",
+                        letters(c as u32),
+                        from + 1,
+                        letters((c + n - 1).min(COLS - 1) as u32),
+                        from.saturating_add(times).min(ROWS)
+                    ));
+                }
+            }
             let mut a = Vec::new();
             for p in cell.all("p") {
                 p.find_all("a", &mut a);
@@ -679,6 +781,10 @@ impl Maker<'_> {
             c = c.saturating_add(n).min(COLS);
         }
         let hidden = hidden || row.at("visibility").is_some_and(|v| v != "visible");
+        if row.at("visibility") == Some("filter") {
+            let (a, _) = tab.sieve.unwrap_or((from, from));
+            tab.sieve = Some((a, *at));
+        }
         let mut attrs = String::new();
         if let Some(h) = p.len("row-height") {
             let _ = write!(attrs, " ht=\"{h:.3}\"");
@@ -760,6 +866,7 @@ impl Maker<'_> {
         for (i, p) in e.kids.iter().filter(|k| k.is("p")).enumerate() {
             let mut w = Walk {
                 blank: true,
+                raw: true,
                 ..Walk::default()
             };
             if i > 0 {
@@ -801,7 +908,7 @@ impl Maker<'_> {
             let _ = match a.at {
                 Some((r, c)) => write!(
                     out,
-                    "<oneCellAnchor><from><col>{c}</col><colOff>{}</colOff><row>{r}</row><rowOff>{}</rowOff></from>{ext}{}</oneCellAnchor>",
+                    "<oneCellAnchor loose=\"1\"><from><col>{c}</col><colOff>{}</colOff><row>{r}</row><rowOff>{}</rowOff></from>{ext}{}</oneCellAnchor>",
                     emu(s.x),
                     emu(s.y),
                     d.xml
@@ -835,7 +942,13 @@ fn font(f: &Face, name: &str) -> String {
         (f.bold, "<b/>"),
         (f.italic, "<i/>"),
         (f.strike, "<strike/>"),
-        (f.under.is_some(), "<u/>"),
+        (
+            f.under.is_some(),
+            match &f.under {
+                Some((k, _)) if k == "double" => "<u val=\"double\"/>",
+                _ => "<u/>",
+            },
+        ),
     ] {
         if on {
             o.push_str(tag);
@@ -934,6 +1047,17 @@ fn time(s: &str) -> Option<f64> {
         }
     }
     Some(if neg { -sum } else { sum } / 86400.0)
+}
+
+/// 空格隔开的几片区域；`'表 一'.A1` 引号里的空格不算。
+fn apart(s: &str) -> Vec<&str> {
+    let mut quoted = false;
+    s.split(|c: char| {
+        quoted ^= c == '\'';
+        !quoted && c.is_whitespace()
+    })
+    .filter(|p| !p.is_empty())
+    .collect()
 }
 
 /// 数字格式换成 Excel 的写法。
