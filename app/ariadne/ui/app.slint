@@ -475,6 +475,9 @@ export component AppWindow inherits Window {
             seek(f) => { root.seek(f); }
             set-volume(v) => { root.set-volume(v); }
             open-speed(m) => { root.open-menu(1, m); }
+            voiced: root.voices.length > 1;
+            voices-open: root.menu == 3;
+            open-voices(m) => { root.open-menu(3, m); }
         }
 
         if root.desk == Desk.table: Table {
@@ -1291,7 +1294,7 @@ export component AppWindow inherits Window {
             if root.desk == Desk.music && root.tracks.length > 1: MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
             if tuned && root.can-play: MenuLine { }
             if tuned && root.can-play: MenuRow { text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
-            if root.desk == Desk.video && root.voices.length > 0: MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
+            if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
             if root.desk == Desk.video: MenuRow { text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
             if tuned: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
             if root.desk == Desk.picture: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }

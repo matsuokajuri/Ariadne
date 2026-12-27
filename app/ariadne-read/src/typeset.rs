@@ -252,19 +252,24 @@ impl Type {
 
     /// 中日韩字体在 Word 里一行有多高（字号的几倍）。西文字体、没装的字体返回 `None`。
     pub fn word_line(&mut self, family: &str) -> Option<f32> {
-        use skrifa::raw::TableProvider;
-        let f = self.fonts.collection.family_by_name(family)?;
-        let one = f.fonts().first()?;
-        let data = one.load(Some(&mut self.fonts.source_cache))?;
-        let font = skrifa::FontRef::from_index(data.data(), one.index()).ok()?;
-        let os2 = font.os2().ok()?;
-        // 支持的代码页：日文、简体、韩文、繁体、朝鲜文组合式。
-        if os2.ul_code_page_range_1()? >> 17 & 0b1_1111 == 0 {
-            return None;
-        }
-        let em = f32::from(font.head().ok()?.units_per_em());
-        Some(1.3 * (f32::from(os2.us_win_ascent()) + f32::from(os2.us_win_descent())) / em)
+        word_line(&mut self.fonts, family)
     }
+}
+
+/// 见 [`Type::word_line`]。
+fn word_line(fonts: &mut FontContext, family: &str) -> Option<f32> {
+    use skrifa::raw::TableProvider;
+    let f = fonts.collection.family_by_name(family)?;
+    let one = f.fonts().first()?;
+    let data = one.load(Some(&mut fonts.source_cache))?;
+    let font = skrifa::FontRef::from_index(data.data(), one.index()).ok()?;
+    let os2 = font.os2().ok()?;
+    // 支持的代码页：日文、简体、韩文、繁体、朝鲜文组合式。
+    if os2.ul_code_page_range_1()? >> 17 & 0b1_1111 == 0 {
+        return None;
+    }
+    let em = f32::from(font.head().ok()?.units_per_em());
+    Some(1.3 * (f32::from(os2.us_win_ascent()) + f32::from(os2.us_win_descent())) / em)
 }
 
 /// 排字机，全程序一台。
@@ -327,9 +332,9 @@ fn context() -> FontContext {
 
 /// 电脑上装了的字体，给人挑的：认得出汉字的在前，各自按名字排。
 pub fn families() -> Vec<(String, bool)> {
-    let mut set = setter();
-    let names: Vec<String> = set
-        .fonts
+    // 每个字体文件都要打开看一眼，得好几秒。不能占着排字机，这期间打开的文档要用它。
+    let mut fonts = context();
+    let names: Vec<String> = fonts
         .collection
         .family_names()
         .filter(|n| !n.starts_with(['@', '.']))
@@ -337,7 +342,7 @@ pub fn families() -> Vec<(String, bool)> {
         .collect();
     let mut all: Vec<(String, bool)> = Vec::new();
     for n in names {
-        let east = set.word_line(&n).is_some();
+        let east = word_line(&mut fonts, &n).is_some();
         all.push((n, east));
     }
     all.sort_by_key(|(n, east)| (!east, n.to_lowercase()));

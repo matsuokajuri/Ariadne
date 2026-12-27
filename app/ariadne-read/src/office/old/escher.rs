@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::io::Read;
 
 use super::{hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
+use crate::office::bend;
 use crate::office::xml::escape;
 
 /// 1 点是多少 EMU。
@@ -672,7 +673,7 @@ const NAMES: [&str; 203] = [
     "triangle",
     "rtTriangle",
     "parallelogram",
-    "trapezoid",
+    "oldTrapezoid",
     "hexagon",
     "octagon",
     "plus",
@@ -935,6 +936,40 @@ fn adjust(kind: u16, p: &Props<'_>, w: f64, h: f64) -> String {
         58 | 59 | 60 | 92 | 187 => vec![unit(10800.0 - a(0).unwrap_or(2700.0))],
         34 | 38 => vec![unit(a(0).unwrap_or(10800.0))],
         35 | 36 | 39 | 40 => (0..3).map_while(|i| a(i).map(unit)).collect(),
+        // 两头、四面都有箭头的标注：方框的大小、箭头多长、半个箭头多宽、杆多粗。
+        81..=83 => {
+            let (box_, long) = (a(0).unwrap_or(10395.0), a(1));
+            let (across, along) = match kind {
+                81 => (h / s, w / s),
+                82 => (w / s, h / s),
+                _ => (1.0, 1.0),
+            };
+            let d = if kind == 83 { 3999.0 } else { 5400.0 };
+            vec![
+                unit(a(3).unwrap_or(d)) * across,
+                unit(a(2).unwrap_or(d)) * across,
+                unit(long.unwrap_or(d)) * along,
+                unit(box_),
+            ]
+        }
+        // 先是杆的粗细，再是半个箭头的宽，再是箭头的长。
+        89 => vec![
+            unit(a(2).unwrap_or(5400.0)),
+            unit(a(1).unwrap_or(5400.0)),
+            unit(a(0).unwrap_or(5400.0)),
+        ],
+        // 环形箭头：起止的角度和内圈的半径。
+        99 => {
+            let turn = |i: u16, d: f64| (a(i).unwrap_or(d) / 65536.0).rem_euclid(360.0) * 60000.0;
+            let thick = unit(10800.0 - a(2).unwrap_or(5400.0));
+            vec![
+                thick,
+                1_800_000.0,
+                turn(1, 0.0),
+                turn(0, -180.0 * 65536.0),
+                thick.min(25000.0),
+            ]
+        }
         85 | 86 => vec![unit(a(0).unwrap_or(1800.0)) * h / s],
         87 | 88 => vec![
             unit(a(0).unwrap_or(1800.0)) * h / s,
@@ -1339,8 +1374,8 @@ fn body(p: &Props<'_>) -> String {
     )
 }
 
-/// 艺术字：按框的高度排成一行一行的大字。
-fn word_art(p: &Props<'_>, h: f64, host: &mut dyn Host) -> Option<String> {
+/// 艺术字：字拉到占满整个框，按种类弯。
+fn word_art(kind: u16, p: &Props<'_>, h: f64, host: &mut dyn Host) -> Option<String> {
     let t = p.text(192)?;
     let lines: Vec<&str> = t.split(['\r', '\n', '\u{b}']).collect();
     let size = (h / EMU / lines.len() as f64 / 1.25).clamp(1.0, 400.0);
@@ -1360,10 +1395,22 @@ fn word_art(p: &Props<'_>, h: f64, host: &mut dyn Host) -> Option<String> {
         if on(5) { " b=\"1\"" } else { "" },
         if on(4) { " i=\"1\"" } else { "" }
     );
+    let adjust: Vec<Option<f64>> = (0..2)
+        .map(|i| p.get(327 + i).map(|v| f64::from(v as i32)))
+        .collect();
+    let (name, list) = bend::old(kind, &adjust).unwrap_or(("textPlain", Vec::new()));
+    let list: String = list
+        .iter()
+        .map(|(n, v)| format!("<gd name=\"{n}\" fmla=\"val {v}\"/>"))
+        .collect();
+    let warp = format!(
+        "<bodyPr lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\" wrap=\"none\"><prstTxWarp prst=\"{name}\" full=\"1\"><avLst>{list}</avLst></prstTxWarp></bodyPr>"
+    );
     Some(
-        lines
+        std::iter::once(warp)
+            .chain(lines
             .iter()
-            .map(|l| format!("<p><pPr algn=\"ctr\"/><r><rPr sz=\"{}\"{attrs}>{paint}{font}</rPr><t>{}</t></r></p>", (size * 100.0) as i64, escape(l)))
+            .map(|l| format!("<p><pPr algn=\"ctr\"/><r><rPr sz=\"{}\"{attrs}>{paint}{font}</rPr><t>{}</t></r></p>", (size * 100.0) as i64, escape(l))))
             .collect(),
     )
 }
@@ -1482,7 +1529,7 @@ fn draw_deep(
     }
     let is_line = matches!(s.kind, 20 | 32..=40);
     let words = if art {
-        word_art(&p, h * real, host)
+        word_art(s.kind, &p, h * real, host)
     } else {
         host.text(s)
     };
@@ -1507,12 +1554,7 @@ fn draw_deep(
         shadow(&p, host)
     ));
     if let Some(t) = words {
-        let b = if art {
-            "<bodyPr lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\" wrap=\"none\"/>"
-                .into()
-        } else {
-            body(&p)
-        };
+        let b = if art { String::new() } else { body(&p) };
         out.push_str(&if host.word() && !art {
             format!("<txbx><txbxContent>{t}</txbxContent></txbx>{b}")
         } else {

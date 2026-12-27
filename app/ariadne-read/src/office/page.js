@@ -528,6 +528,40 @@ function squeeze(root) {
     }
 }
 
+// 竖排的格子：一行字的长短是格子的高，格子有多高听别的格子的；那样放不下的，再把这一行撑高。
+function stand(root) {
+    const list = all("td>.turn", root).filter(e => e.isConnected);
+    if (!list.length) return;
+    for (const e of list) e.style.cssText += ";position:absolute;height:0";
+    const room = td => {
+        const s = getComputedStyle(td);
+        return [td.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), td.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)];
+    };
+    const sizes = list.map(e => room(e.parentElement));
+    list.forEach((e, i) => {
+        const [w, h] = sizes[i];
+        const put = h => { e.style.height = h + "px"; };
+        e.style.width = w + "px";
+        const wide = h => {
+            put(h);
+            const all = [...e.children].map(c => c.getBoundingClientRect());
+            return Math.max(...all.map(r => r.right)) - Math.min(...all.map(r => r.left)) <= w + 1;
+        };
+        let [a, b] = [h, h];
+        if (!e.classList.contains("fixed")) {
+            // 至少放得下最长的一个词，最多撑到一行写完。
+            e.style.height = "min-content";
+            [a, b] = [Math.max(h, e.offsetHeight), 1200];
+        }
+        if (b > a && e.children.length && !wide(a)) {
+            if (wide(b)) while (b - a > 2) { const m = (a + b) / 2; if (wide(m)) b = m; else a = m; }
+            a = b;
+        }
+        put(a);
+        e.style.position = "";
+    });
+}
+
 // “溢出时缩小文字”，但文件里没写缩了多少。
 function fit() {
     for (const b of all(".fit")) {
@@ -551,6 +585,7 @@ async function lay() {
         heights(document);
         tabs([document]);
         squeeze(document);
+        stand(document);
         fit();
     }
     links();
@@ -662,7 +697,7 @@ class Feed {
         f.append(...some);
         heights(f);
         this.el.append(f);
-        for (const e of some) if (e.isConnected) squeeze(e);
+        for (const e of some) if (e.isConnected) { squeeze(e); stand(e); }
         tabs(some);
         roomy(some);
         if (this.wide) trim(some);
@@ -796,28 +831,41 @@ function splitTable(t, ok, force) {
         seen.push(...refs);
     }
     if (r >= rows.length) return false;
+    // 被跨行的格子撑高的行，自己的内容放得下就留在这一页。
+    const spans = rows.flatMap((w, i) => [...w.cells].filter(c => c.rowSpan > 1).map(c => [i, c]));
+    const fine = c => topped([c], () => {
+        const k = c.lastElementChild;
+        return !k || whole(k) || ok(k.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).paddingBottom), seen);
+    });
+    while (r + 1 < rows.length && spans.some(([i, c]) => i <= r && i + c.rowSpan > r + 1)
+        && ok(rows[r].getBoundingClientRect().top + (parseFloat(rows[r].style.height) || 0) * PX, seen)
+        && [...rows[r].cells].filter(c => c.rowSpan < 2).concat(spans.filter(([i, c]) => i + c.rowSpan == r + 1).map(s => s[1])).every(fine)) {
+        seen.push(...noteRefs(rows[r]));
+        r++;
+    }
     let head = 0;
     while (head < rows.length && rows[head].classList.contains("th")) head++;
     if (head == rows.length) head = 0;
-    const row = rows[r];
+    // 标题行自己就放不下，不当标题行。
+    if (r < head) head = 0;
+    const row = rows[r], must = force && r <= head;
     let extra = null;
-    // 行里放得下几行字，就从行中间断开。
-    if (r >= head && !row.classList.contains("cs")) extra = splitRow(row, (y, f) => ok(y, seen.concat(f)), force && r == 0);
-    if (!extra) {
-        if (r <= head) {
-            if (!force) return false;
-            if (r == head) { if (rows.length == head + 1) return false; r = head + 1; }
-        }
+    // 行里放得下几行字，就从行中间断开；说了不许断的，一整页都放不下也只能断。
+    if (!row.classList.contains("cs") || must) extra = splitRow(row, (y, f) => ok(y, seen.concat(f)), must);
+    if (!extra && r <= head) {
+        if (!force) return false;
+        if (rows.length == head + 1) return false;
+        r = head + 1;
     }
     const rest = t.cloneNode(false);
     for (const c of t.children) if (c.localName == "colgroup") rest.append(c.cloneNode(true));
     const body = document.createElement("tbody");
     rest.append(body);
-    if (r >= head) for (const h of rows.slice(0, head)) body.append(h.cloneNode(true));
+    for (const h of rows.slice(0, head)) body.append(h.cloneNode(true));
     const tail = rows.slice(extra ? r + 1 : r);
     if (extra) tail.unshift(extra);
-    // 跨行的格子断开，下半截留个空格子。
-    const to = extra ? r + 1 : r;
+    // 跨行的格子断开，放不下的内容挪到下半截里去。
+    const to = extra ? r + 1 : r, stood = [];
     rows.slice(0, to).forEach((w, i) => {
         for (const c of [...w.cells]) {
             // 还要盖住第 r 行起的几行。
@@ -825,7 +873,9 @@ function splitTable(t, ok, force) {
             if (c.rowSpan > 1 && i < r && over > 0) {
                 const n = c.cloneNode(false);
                 n.rowSpan = over;
+                n.append(...overflow(c, y => ok(y, seen)));
                 c.rowSpan = to - i;
+                if (c.querySelector(":scope>.turn")) stood.push(c);
                 const first = tail[0];
                 const after = [...first.cells].find(d => +d.dataset.c > +c.dataset.c);
                 first.insertBefore(n, after || null);
@@ -836,10 +886,39 @@ function splitTable(t, ok, force) {
     body.append(...tail);
     rest.style.marginTop = "0";
     t.after(rest);
+    for (const c of stood) stand(c.parentElement);
     return true;
 }
 
+// 量的时候都靠上，不然竖直居中的格子量不准。
+const topped = (cells, f) => {
+    const was = cells.map(c => c.style.verticalAlign);
+    for (const c of cells) c.style.verticalAlign = "top";
+    const v = f();
+    cells.forEach((c, i) => { c.style.verticalAlign = was[i]; });
+    return v;
+};
+
+// 竖排的字不断开，跟着上半截，高矮回头再量。
+const whole = e => e.classList.contains("turn");
+
+// 格子里放不下的那些：能断的先断开。
+function overflow(c, ok) {
+    return topped([c], () => {
+        const kids = [...c.children], pad = parseFloat(getComputedStyle(c).paddingBottom);
+        const fits = y => ok(y + pad);
+        let i = 0;
+        while (i < kids.length && (whole(kids[i]) || fits(kids[i].getBoundingClientRect().bottom))) i++;
+        if (i < kids.length && split(kids[i], fits, false)) i++;
+        return [...c.children].slice(i);
+    });
+}
+
 function splitRow(row, ok, force) {
+    return topped([...row.cells], () => splitCells(row, ok, force));
+}
+
+function splitCells(row, ok, force) {
     const plan = [];
     let some = false, more = false;
     for (const c of row.cells) {
@@ -847,8 +926,7 @@ function splitRow(row, ok, force) {
         const pad = parseFloat(getComputedStyle(c).paddingBottom);
         const fits = (y, f) => ok(y + pad, f);
         let i = 0;
-        while (i < kids.length && fits(kids[i].getBoundingClientRect().bottom, noteRefs(kids[i]))) i++;
-        if (c.rowSpan > 1 && i < kids.length) return null;
+        while (i < kids.length && (whole(kids[i]) || fits(kids[i].getBoundingClientRect().bottom, noteRefs(kids[i])))) i++;
         if (i < kids.length && i == 0 && !kids[0].textContent && kids.length == 1) i = 1;
         plan.push([c, kids, i, fits]);
         if (i > 0) some = true;
@@ -875,8 +953,12 @@ function splitRow(row, ok, force) {
         const n = c.cloneNode(false);
         let e = i < kids.length ? (cuts[k] ? kids[i].nextElementSibling : kids[i]) : null;
         while (e) { const x = e.nextElementSibling; n.append(e); e = x; }
+        // 还要跨下面几行的，由下半截去跨。
+        c.rowSpan = 1;
+        n.style.verticalAlign = "";
         rest.append(n);
     });
+    stand(row);
     return rest;
 }
 
@@ -919,6 +1001,7 @@ async function flow() {
             heights(d);
             stage.append(d);
             squeeze(d);
+            stand(d);
             tabs([d]);
             trim([d]);
             notes.set(key, { h: d.getBoundingClientRect().height, d });
@@ -943,6 +1026,7 @@ async function flow() {
             heights(d);
             stage.append(d);
             squeeze(d);
+            stand(d);
             tabs([d]);
             const h = d.getBoundingClientRect().height;
             const top = which == "head" ? s.hd : s.h - s.ft - h;
@@ -965,7 +1049,7 @@ async function flow() {
                 const [x, v] = where(JSON.parse(a.dataset.a), s, { x: s.ml, w }, y, aw, ah);
                 a.style.left = x + "px";
                 a.style.top = v + "px";
-                if (JSON.parse(a.dataset.a).z < 0) a.style.zIndex = -2;
+                a.style.zIndex = JSON.parse(a.dataset.a).z;
                 float.append(a);
             }
             d.remove();
@@ -991,6 +1075,7 @@ async function flow() {
             const x = at(d.x, x0, w, bw), y = para ? typeof d.y == "number" ? y0 + d.y * PX : y0 : at(d.y, 0, o.height, bh);
             b.style.left = x + "px";
             b.style.top = y + "px";
+            b.style.zIndex = d.z;
             if (d.wrap == "none" || !para) continue;
             const [gt, gr, gb, gl] = d.gap.map(v => v * PX);
             const L = x - x0, R = w - L - bw, left = d.side == "right" || d.side != "left" && L <= R;

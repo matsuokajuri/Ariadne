@@ -947,6 +947,56 @@ struct Cursor {
     lead: u64,
 }
 
+/// Keeps the sound to its time stamps: where some of it is missing (a recording with drops,
+/// a stretch cut out), what follows waits for its time instead of coming early.
+#[derive(Clone, Copy, Debug, Default)]
+struct Pace {
+    /// The usual step from one sample's time to the next (ticks).
+    usual: u64,
+    /// The time of the first sample heard since the last seek, and the track-rate frames
+    /// made from there on.
+    since: Option<(u64, i64)>,
+}
+
+impl Pace {
+    /// Later than this it is missing sound, not rounding (seconds).
+    const SLACK: f64 = 0.04;
+
+    fn new(samples: &[crate::mp4::Sample]) -> Pace {
+        let every = (samples.len() / 1000).max(1);
+        let mut steps: Vec<u64> = samples
+            .windows(2)
+            .step_by(every)
+            .filter_map(|w| w[1].dts.checked_sub(w[0].dts).filter(|&d| d > 0))
+            .collect();
+        steps.sort_unstable();
+        Pace {
+            usual: steps.get(steps.len() / 2).copied().unwrap_or(0),
+            since: None,
+        }
+    }
+
+    /// The frames missing before a sample at `dts`, whose predecessor was at `before`. Only
+    /// a step longer than usual counts: time stamps that run a little off all along are
+    /// left alone.
+    fn missing(&self, before: u64, dts: u64, timescale: u32, rate: u32) -> u64 {
+        let Some((from, made)) = self.since else {
+            return 0;
+        };
+        if self.usual == 0 || dts.saturating_sub(before) * 2 <= self.usual * 3 {
+            return 0;
+        }
+        let due =
+            i128::from(dts.saturating_sub(from)) * i128::from(rate) / i128::from(timescale.max(1));
+        let late = due - i128::from(made);
+        if late as f64 > Pace::SLACK * f64::from(rate) {
+            late as u64
+        } else {
+            0
+        }
+    }
+}
+
 /// One file's sound in the decoder: the heard one, and the next one primed for gapless play.
 struct Segment {
     source: Arc<Source>,
@@ -962,6 +1012,7 @@ struct Segment {
     surround: usize,
     resampler: Resampler,
     cur: Cursor,
+    pace: Pace,
     /// The tags levelling reads, and the album the file is from (album and album artist).
     tags: GainTags,
     album: Option<String>,
@@ -1035,6 +1086,7 @@ impl Segment {
             surround: usize::from(ch),
             resampler: Resampler::new(usize::from(format.channels), rate, format.rate),
             cur: Cursor::default(),
+            pace: Pace::new(&track.samples),
             tags: tags.gain,
             album,
             meter: None,
@@ -1092,6 +1144,7 @@ impl Segment {
         std::mem::swap(&mut self.resampler, &mut prev.resampler);
         prev.continues = false;
         self.cur = Cursor::default();
+        self.pace.since = None;
         self.started = false;
         self.pos = 0;
     }
@@ -1109,13 +1162,14 @@ impl Segment {
     /// Moves to `target_ns` from the first video frame.
     fn seek(&mut self, target_ns: i64, device_rate: u32) {
         self.cur = self.locate(target_ns);
+        self.pace.since = None;
         self.started = false;
         self.dec.reset();
         self.resampler.reset();
         self.pos = (i128::from(target_ns.max(0)) * i128::from(device_rate) / 1_000_000_000) as u64;
     }
 
-    /// Decodes the next coded sample (or a tenth of a second of lead-in silence) into
+    /// Decodes the next coded sample (or a tenth of a second of silence before it) into
     /// `pcm` at the track's channels and rate; false when nothing was made for the output
     /// (pre-roll).
     fn decode_next(&mut self, pcm: &mut Vec<f32>) -> bool {
@@ -1129,6 +1183,26 @@ impl Segment {
         let Some(s) = self.track.samples.get(self.cur.sample) else {
             return true;
         };
+        if self.cur.drop == 0
+            && let Some(before) = self.cur.sample.checked_sub(1)
+        {
+            let before = self.track.samples[before].dts;
+            let n = self
+                .pace
+                .missing(before, s.dts, self.track.timescale, self.rate);
+            if n > 0 {
+                if let Some(p) = &mut self.pace.since {
+                    p.1 += n as i64;
+                }
+                // Landed in the gap: what is skipped comes off it first.
+                let cut = n.min(self.cur.skip);
+                self.cur.skip -= cut;
+                self.cur.lead = n - cut;
+                if self.cur.lead > 0 {
+                    return self.decode_next(pcm);
+                }
+            }
+        }
         self.cur.sample += 1;
         let data = self.source.bytes();
         let bytes = self.track.sample_data(data, s);
@@ -1144,6 +1218,18 @@ impl Segment {
         ) {
             specular_log::debug!(target: specular_log::DECODE, "video: sound sample {}: {e}", self.cur.sample - 1);
             pcm.clear();
+            // What comes after it keeps its time.
+            let next = self.track.samples.get(self.cur.sample).map(|n| n.dts);
+            let step = next.map_or(0, |n| n.saturating_sub(s.dts));
+            let ticks = u128::from(step.min(self.pace.usual));
+            let n = ticks * u128::from(self.rate) / u128::from(self.track.timescale.max(1));
+            pcm.resize(n as usize * self.ch, 0.0);
+        }
+        if self.cur.drop == 0 {
+            // A decoder started cold holds some back.
+            let held = if k == 0 { self.dec.lag() as i64 } else { 0 };
+            let made = (pcm.len() / self.ch) as i64;
+            self.pace.since.get_or_insert((s.dts, held)).1 += made;
         }
         if self.cur.sample == self.track.samples.len() && !self.continues {
             // (A decoder going on into the next piece keeps what it holds for it.)
@@ -2430,5 +2516,102 @@ mod tests {
             .map(|(a, b)| (a - b).abs())
             .fold(0.0f32, f32::max);
         assert!(err < 2e-3, "worst error {err}");
+    }
+
+    /// Mono PCM of `N` pieces of a tenth of a second at 1 kHz, each full of its own number,
+    /// at `times` (milliseconds).
+    fn pieces(times: &[u64]) -> (Vec<u8>, AudioTrack) {
+        let mut data = Vec::new();
+        let samples = times
+            .iter()
+            .enumerate()
+            .map(|(k, &dts)| {
+                let offset = data.len() as u64;
+                for _ in 0..800 {
+                    data.extend(((k as i16 + 1) * 256).to_le_bytes());
+                }
+                crate::mp4::Sample {
+                    offset,
+                    size: 1600,
+                    dts,
+                    cts: 0,
+                    duration: 100,
+                    sync: true,
+                }
+            })
+            .collect::<Vec<_>>();
+        let track = AudioTrack {
+            codec: AudioCodec::Pcm {
+                bits: 16,
+                float: false,
+                little_endian: true,
+            },
+            channels: 1,
+            sample_rate: 8000,
+            timescale: 1000,
+            duration: 0,
+            sample_count: samples.len() as u32,
+            samples,
+            edit: Default::default(),
+            layout: Default::default(),
+            extra: Default::default(),
+        };
+        (data, track)
+    }
+
+    /// What is heard from `from_ms` on: (piece number, frames) in turn, 0 for silence.
+    fn heard(times: &[u64], from_ms: i64) -> Vec<(i32, usize)> {
+        let (data, track) = pieces(times);
+        let movie = Movie {
+            audio: Some(track),
+            ..Movie::default()
+        };
+        let format = DeviceFormat {
+            rate: 8000,
+            channels: 1,
+        };
+        let source = Arc::new(Source::from_vec("gap.wav", data));
+        let mut s = Segment::new(source, &movie, 0, format, DeviceOrder::Wave, false).unwrap();
+        s.seek(from_ms * 1_000_000, 8000);
+        let (mut all, mut pcm) = (Vec::new(), Vec::new());
+        while !s.at_end() {
+            if s.decode_next(&mut pcm) {
+                all.extend(pcm.iter().map(|v| (v * 128.0).round() as i32));
+            }
+        }
+        let mut out: Vec<(i32, usize)> = Vec::new();
+        for v in all {
+            match out.last_mut() {
+                Some(l) if l.0 == v => l.1 += 1,
+                _ => out.push((v, 1)),
+            }
+        }
+        out
+    }
+
+    /// A stretch missing in the middle is silent, and what follows it keeps its time.
+    #[test]
+    fn missing_sound_is_waited_out() {
+        // 100 ms each; nothing between 300 and 800 ms.
+        let times = [0, 100, 200, 800, 900];
+        let rest = [(4, 800), (5, 800)];
+        let gap = |n| [&[(3, 800), (0, n)][..], &rest].concat();
+        assert_eq!(
+            heard(&times, 0),
+            [&[(1, 800), (2, 800)][..], &gap(4000)].concat()
+        );
+        assert_eq!(heard(&times, 200), gap(4000));
+        // Landing in the gap: only the rest of it is waited for.
+        assert_eq!(heard(&times, 500), [&[(0, 2400)][..], &rest].concat());
+        assert_eq!(heard(&times, 800), rest);
+    }
+
+    /// Time stamps a little off (rounded, or a clock that runs slow) put nothing in.
+    #[test]
+    fn uneven_time_stamps_are_no_gaps() {
+        let near = [0, 101, 199, 300, 402, 500];
+        assert_eq!(heard(&near, 0).iter().map(|p| p.1).sum::<usize>(), 4800);
+        let slow: Vec<u64> = (0..50).map(|k| k * 104).collect();
+        assert_eq!(heard(&slow, 0).iter().map(|p| p.1).sum::<usize>(), 40_000);
     }
 }

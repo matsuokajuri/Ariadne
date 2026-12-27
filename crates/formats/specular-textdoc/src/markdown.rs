@@ -8,6 +8,7 @@
 //! paths relative to the file, through the caller; anything on the network shows its
 //! description instead. Raw HTML is laid out too, as far as it shows something ([`crate::html`]).
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use specular_epub::{HtmlSection, html_escape as esc, unescape};
@@ -120,33 +121,70 @@ pub fn convert(text: &str, load: PictureLoader, how: Formulas, tex: &mut Tex) ->
         .split('\n')
         .map(|l| l.strip_suffix('\r').unwrap_or(l))
         .collect();
-    let mut ctx = Ctx {
-        refs: HashMap::new(),
-        load,
-        pictures: Vec::new(),
-        by_src: HashMap::new(),
-        missing: 0,
-        budget: 64 << 20,
-        notes: HashMap::new(),
-        order: Vec::new(),
-        how,
-        tex,
-        formulas: 0,
-        unset: 0,
-    };
-    let lines = collect_refs(&lines, &mut ctx.refs, &mut ctx.notes);
+    let mut ctx = Ctx::new(load, how, tex);
+    let (facts, used) = front_matter(&lines);
+    let lines = collect_refs(&lines[used..], &mut ctx.refs, &mut ctx.notes);
     let mut body = String::with_capacity(text.len() * 5 / 4);
+    body.push_str(&facts);
     blocks(&lines, &mut ctx, &mut body, 0);
     footnotes(&mut ctx, &mut body);
-    let (body, headings) = number_headings(&body);
-    Rendered {
-        title: headings.first().map(|h| h.0.clone()),
-        section: HtmlSection { body, headings },
-        pictures: ctx.pictures,
-        missing_pictures: ctx.missing,
-        formulas: ctx.formulas,
-        unset_formulas: ctx.unset,
+    ctx.rendered(&body)
+}
+
+/// [`convert`] for a piece of HTML.
+pub fn convert_html(text: &str, load: PictureLoader, how: Formulas, tex: &mut Tex) -> Rendered {
+    let mut ctx = Ctx::new(load, how, tex);
+    let mut body = String::with_capacity(text.len());
+    ctx.html(text, &mut body);
+    ctx.rendered(&body)
+}
+
+/// What a site's generator reads at the start of a document (YAML between `---`, TOML
+/// between `+++`), as a table of names and values; and how many lines that was.
+fn front_matter(lines: &[&str]) -> (String, usize) {
+    let none = (String::new(), 0);
+    let mark = match lines.first().map(|l| l.trim_end()) {
+        Some(m @ ("---" | "+++")) => m,
+        _ => return none,
+    };
+    let ends = |l: &&str| l.trim_end() == mark || mark == "---" && l.trim_end() == "...";
+    let Some(n) = lines[1..].iter().take(500).position(ends) else {
+        return none;
+    };
+    let sep = if mark == "---" { ':' } else { '=' };
+    // (name, value and the lines under it)
+    let mut rows: Vec<(&str, Vec<&str>)> = Vec::new();
+    for l in &lines[1..=n] {
+        let name = (l.split_once(sep))
+            .filter(|(k, _)| !k.is_empty() && !k.starts_with([' ', '\t', '-', '#', '[']))
+            .filter(|(_, v)| sep == '=' || v.is_empty() || v.starts_with([' ', '\t']));
+        match (name, rows.last_mut()) {
+            (Some((k, v)), _) => rows.push((k.trim(), vec![v.trim()])),
+            (None, _) if l.trim().is_empty() || l.starts_with('#') => {}
+            (None, Some(row)) => row.1.push(l.trim()),
+            // No such thing after all: a line, and text under it.
+            (None, None) => return none,
+        }
     }
+    if rows.is_empty() {
+        return none;
+    }
+    let mut out = String::from("<table class=\"front\">");
+    for (k, v) in rows {
+        let bare = |v: &&str| {
+            let v = v.strip_prefix("- ").unwrap_or(v);
+            let quoted = |q| v.strip_prefix(q).and_then(|v| v.strip_suffix(q));
+            esc(quoted('"').or_else(|| quoted('\'')).unwrap_or(v))
+        };
+        let lines: Vec<String> = v.iter().filter(|v| !v.is_empty()).map(bare).collect();
+        out.push_str(&format!(
+            "<tr><td><b>{}</b></td><td>{}</td></tr>\n",
+            esc(k),
+            lines.join("<br/>")
+        ));
+    }
+    out.push_str("</table>\n");
+    (out, n + 2)
 }
 
 /// Writes the footnotes under a line; the ones nothing refers to come last.
@@ -218,6 +256,7 @@ fn collect_refs<'a>(
     let mut out = Vec::with_capacity(lines.len());
     let mut fence: Option<(char, usize)> = None;
     let mut next = 0;
+    let used_names = OnceCell::new();
     while let Some(&l) = lines.get(next) {
         next += 1;
         if let Some(f) = fence_open(l) {
@@ -267,27 +306,81 @@ fn collect_refs<'a>(
             continue;
         }
         if fence.is_none()
-            && indent(l) < 4
-            && let Some(rest) = l.trim_start().strip_prefix('[')
-            && let Some((id, def)) = rest.split_once("]:")
-            && !id.is_empty()
+            && let Some((id, url, used)) = definition(&lines[next - 1..])
         {
-            let def = def.trim();
-            let (url, title) = match def.split_once(char::is_whitespace) {
-                Some((u, t)) => (
-                    u,
-                    Some(t.trim().trim_matches(['"', '\'', '(', ')']).to_owned()),
-                ),
-                None => (def, None),
-            };
-            let url = url.trim_start_matches('<').trim_end_matches('>');
-            refs.entry(id.to_lowercase())
-                .or_insert((url.to_owned(), title));
-            continue;
+            // `[Note]: soon`: more likely words than a link nobody uses.
+            let address = url.is_empty() || url.contains(['/', '.', '#', ':', '@', '?']);
+            if address || used_names.get_or_init(|| names_used(lines)).contains(id) {
+                refs.entry(id.to_lowercase())
+                    .or_insert((url.to_owned(), None));
+                next += used - 1;
+                continue;
+            }
         }
         out.push(l);
     }
     out
+}
+
+/// What stands in brackets anywhere, but where it is defined.
+fn names_used<'a>(lines: &[&'a str]) -> HashSet<&'a str> {
+    let mut out = HashSet::new();
+    for l in lines {
+        let mut last = 0;
+        for (i, _) in l.match_indices(']') {
+            if let Some(from) = l[last..i].rfind('[').map(|f| last + f)
+                && !l[i + 1..].starts_with(':')
+            {
+                out.insert(&l[from + 1..i]);
+            }
+            last = i;
+        }
+    }
+    out
+}
+
+/// A link reference definition at the start of `lines`: its name, the address and how many
+/// lines it takes. Its title goes unused, but what is no title makes it a line of text:
+/// `[Note]: please install Python first`.
+fn definition<'a>(lines: &[&'a str]) -> Option<(&'a str, &'a str, usize)> {
+    let l = lines.first().filter(|l| indent(l) < 4)?;
+    let (id, def) = l.trim_start().strip_prefix('[')?.split_once("]:")?;
+    if id.trim().is_empty() || id.contains('[') {
+        return None;
+    }
+    let mut used = 1;
+    let mut def = def.trim();
+    let next = |n: usize| lines.get(n).map_or("", |l| l.trim());
+    if def.is_empty() {
+        // On a line of its own, if it is one.
+        def = next(1);
+        used = 2;
+        if def.contains(char::is_whitespace) || !def.contains(['/', '.', '#']) {
+            return None;
+        }
+    }
+    let (url, rest) = match def.strip_prefix('<') {
+        Some(d) => d.split_once('>')?,
+        None => {
+            let end = def.find(char::is_whitespace).unwrap_or(def.len());
+            def.split_at(end)
+        }
+    };
+    let title = |t: &str| {
+        let ends = [('"', '"'), ('\'', '\''), ('(', ')')];
+        t.len() > 1
+            && ends
+                .iter()
+                .any(|(a, b)| t.starts_with(*a) && t.ends_with(*b))
+    };
+    let rest_is_title = title(rest.trim()) && rest.starts_with(char::is_whitespace);
+    if !rest.trim().is_empty() && !rest_is_title {
+        return None;
+    }
+    if rest.trim().is_empty() && title(next(used)) && indent(lines[used]) > 0 {
+        used += 1;
+    }
+    Some((id, url, used))
 }
 
 fn indent(l: &str) -> usize {
@@ -420,6 +513,13 @@ fn table_delims(l: &str) -> Option<Vec<&'static str>> {
         });
     }
     Some(out)
+}
+
+/// The alignments of a table whose header row and delimiter row start `lines`.
+fn table_start(lines: &[&str]) -> Option<Vec<&'static str>> {
+    let l = lines.first().filter(|l| l.contains('|'))?;
+    let aligns = table_delims(lines.get(1)?)?;
+    (table_cells(l).len() == aligns.len()).then_some(aligns)
 }
 
 fn table_cells(l: &str) -> Vec<String> {
@@ -702,10 +802,7 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
             continue;
         }
         // A table: a header row and a delimiter row.
-        if l.contains('|')
-            && let Some(aligns) = lines.get(i + 1).and_then(|n| table_delims(n))
-            && table_cells(l).len() == aligns.len()
-        {
+        if let Some(aligns) = table_start(&lines[i..]) {
             out.push_str("<table><tr>");
             for (c, a) in table_cells(l).iter().zip(&aligns) {
                 out.push_str(&format!("<th style=\"text-align:{a}\">"));
@@ -748,7 +845,7 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
                 i += 1;
                 break;
             }
-            if starts_block(n) {
+            if starts_block(n) || table_start(&lines[i..]).is_some() {
                 break;
             }
             para.push(n.trim_start());
@@ -1012,7 +1109,8 @@ fn list(
         let simple = !loose
             && item
                 .iter()
-                .all(|l| !l.trim().is_empty() && !starts_block(l) && indent(l) < 4);
+                .all(|l| !l.trim().is_empty() && !starts_block(l) && indent(l) < 4)
+            && (0..item.len()).all(|i| table_start(&item[i..]).is_none());
         if simple {
             inline(item.join("\n").trim(), ctx, out);
         } else {
@@ -1074,7 +1172,37 @@ fn is_remote(src: &str) -> bool {
         })
 }
 
-impl Ctx<'_> {
+impl<'a> Ctx<'a> {
+    fn new(load: PictureLoader<'a>, how: Formulas, tex: &'a mut Tex) -> Ctx<'a> {
+        Ctx {
+            refs: HashMap::new(),
+            load,
+            pictures: Vec::new(),
+            by_src: HashMap::new(),
+            missing: 0,
+            budget: 64 << 20,
+            notes: HashMap::new(),
+            order: Vec::new(),
+            how,
+            tex,
+            formulas: 0,
+            unset: 0,
+        }
+    }
+
+    /// The document whose body was written.
+    fn rendered(self, body: &str) -> Rendered {
+        let (body, headings) = number_headings(body);
+        Rendered {
+            title: headings.first().map(|h| h.0.clone()),
+            section: HtmlSection { body, headings },
+            pictures: self.pictures,
+            missing_pictures: self.missing,
+            formulas: self.formulas,
+            unset_formulas: self.unset,
+        }
+    }
+
     /// Counts a reference to footnote `id`: its number, and how many there were before.
     fn refer(&mut self, id: &str) -> Option<(usize, usize)> {
         let note = self.notes.get_mut(id)?;
@@ -1444,11 +1572,155 @@ fn inline(s: &str, ctx: &mut Ctx, out: &mut String) {
     inline_depth(s, ctx, out, 0);
 }
 
-fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
+/// A run of `*`, `_` or `~` that may start or end emphasis.
+struct Run {
+    /// Where it is in the markup written.
+    at: usize,
+    c: u8,
+    /// How many there were, and how many are left.
+    len: usize,
+    left: usize,
+    opens: bool,
+    closes: bool,
+    /// Nothing that ends later may start here.
+    dead: bool,
+    /// The tags its characters became: those that end something, those that start something.
+    ended: String,
+    started: String,
+}
+
+/// Whether a run between two characters may start emphasis, and may end it (CommonMark 6.2).
+/// Where words are not set apart by spaces, a mark next to one of their characters does as
+/// next to a space: `**注意：**请先保存`.
+fn flanks(c: u8, before: Option<char>, after: Option<char>) -> (bool, bool) {
+    let space = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    let mark = |c: Option<char>| c.is_some_and(|c| !c.is_alphanumeric() && !c.is_whitespace());
+    let apart = |c| space(c) || mark(c) || c.is_some_and(unspaced);
+    let left = !space(after) && (!mark(after) || apart(before));
+    let right = !space(before) && (!mark(before) || apart(after));
+    if c == b'_' {
+        (
+            left && (!right || mark(before)),
+            right && (!left || mark(after)),
+        )
+    } else {
+        (left, right)
+    }
+}
+
+/// A character of a script written without spaces between words.
+fn unspaced(c: char) -> bool {
+    matches!(u32::from(c), 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
+}
+
+/// Finds which runs start and end emphasis (CommonMark's "process emphasis").
+fn emphasize(runs: &mut [Run]) {
+    // Below these, nothing was found for such an end before.
+    let mut bottom: HashMap<(u8, bool, usize), usize> = HashMap::new();
+    let mut i = 0;
+    while i < runs.len() {
+        let end = &runs[i];
+        if !end.closes || end.left == 0 {
+            i += 1;
+            continue;
+        }
+        let key = (end.c, end.opens, end.len % 3);
+        let from = bottom.get(&key).copied().unwrap_or(0);
+        let fits = |r: &Run| {
+            let thirds = (r.closes || end.opens)
+                && (r.len + end.len).is_multiple_of(3)
+                && !(r.len.is_multiple_of(3) && end.len.is_multiple_of(3));
+            let same = r.c != b'~' || r.left == end.left;
+            r.c == end.c && r.opens && !r.dead && r.left > 0 && !thirds && same
+        };
+        let Some(o) = (from..i).rev().find(|&o| fits(&runs[o])) else {
+            bottom.insert(key, i);
+            i += 1;
+            continue;
+        };
+        let n = runs[o].left.min(runs[i].left).min(2);
+        let tag = match (runs[i].c, n) {
+            (b'~', _) => "del",
+            (_, 1) => "em",
+            _ => "strong",
+        };
+        runs[o].started.insert_str(0, &format!("<{tag}>"));
+        runs[o].left -= n;
+        runs[i].ended.push_str(&format!("</{tag}>"));
+        runs[i].left -= n;
+        for r in &mut runs[o + 1..i] {
+            r.dead = true;
+        }
+    }
+}
+
+/// An address written without marks at the start of `s` (`https://…`, `www.…`): its length.
+/// `before` is the character before it.
+fn bare_link(s: &str, before: Option<char>) -> Option<usize> {
+    if before.is_some_and(|c| c.is_alphanumeric() && !unspaced(c) || c == '/') {
+        return None;
+    }
+    let host = ["https://", "http://", "www."]
+        .iter()
+        .find_map(|p| s.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)))?
+        .len();
+    let start = if s[..host].ends_with('/') { host } else { 0 };
+    let mut path = false;
+    let end = s[start..].find(|c: char| {
+        path |= c == '/';
+        // Full-width marks end the sentence, not the address.
+        let word = c.is_alphanumeric() && (path || !unspaced(c));
+        !word && !c.is_ascii_graphic() || matches!(c, '<' | '`' | '"')
+    });
+    let mut url = &s[..end.map_or(s.len(), |e| start + e)];
+    // Marks at the end belong to the sentence, too.
+    loop {
+        let shorter =
+            url.trim_end_matches(['?', '!', '.', ',', ':', ';', '*', '_', '~', '\'', '|']);
+        let open = shorter.matches('(').count() < shorter.matches(')').count();
+        let shorter = shorter
+            .strip_suffix(')')
+            .filter(|_| open)
+            .unwrap_or(shorter);
+        let square = shorter.matches('[').count() < shorter.matches(']').count();
+        let shorter = shorter
+            .strip_suffix(']')
+            .filter(|_| square)
+            .unwrap_or(shorter);
+        if shorter.len() == url.len() {
+            break;
+        }
+        url = shorter;
+    }
+    let name = url.get(start..)?.split(['/', '?', '#', ':']).next()?;
+    let fine =
+        name.contains('.') && !name.starts_with('.') && !name.ends_with('.') || name == "localhost";
+    fine.then_some(url.len())
+}
+
+/// A mail address around the `@` at the start of `s`, after `text`: the lengths of its parts.
+fn bare_mail(text: &str, s: &str) -> Option<(usize, usize)> {
+    let part = |c: &char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+');
+    let name = text.chars().rev().take_while(part).count();
+    let host = s[1..]
+        .chars()
+        .take_while(|c| part(c) && !matches!(c, '_' | '+'));
+    let host: String = host.collect();
+    let host = host.trim_end_matches(['.', '-']);
+    let last = host.rsplit_once('.')?.1;
+    let fine = name > 0 && last.len() > 1 && last.chars().all(|c| c.is_ascii_alphabetic());
+    fine.then_some((name, 1 + host.len()))
+}
+
+/// Writes inline markup; from the second `depth` on, that of a link's text.
+fn inline_depth(s: &str, ctx: &mut Ctx, end: &mut String, depth: usize) {
     if depth > 16 {
-        out.push_str(&esc(s));
+        end.push_str(&esc(s));
         return;
     }
+    let mut made = String::with_capacity(s.len() + 16);
+    let out = &mut made;
+    let mut runs: Vec<Run> = Vec::new();
     let mut i = 0;
     let b = s.as_bytes();
     let mut text = String::new();
@@ -1611,45 +1883,48 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
             },
             b'*' | b'_' | b'~' => {
                 let n = s[i..].bytes().take_while(|&x| x == c).count();
-                let run = &s[i..i + n];
-                // Intraword underscores are not emphasis.
-                let prev = s[..i].chars().next_back();
-                let next = s[i + n..].chars().next();
-                let opens = next.is_some_and(|ch| !ch.is_whitespace())
-                    && !(c == b'_' && prev.is_some_and(char::is_alphanumeric));
-                let tag = match (c, n) {
-                    (b'~', 2) => Some(("del", 2)),
-                    (b'~', _) => None,
-                    (_, 1) => Some(("em", 1)),
-                    (_, 2) => Some(("strong", 2)),
-                    (_, _) => Some(("strong", 2)),
-                };
-                if let (true, Some((tag, len))) = (opens, tag) {
-                    let marker = &run[..len];
-                    if let Some(e) = find_closer(&s[i + len..], marker, c) {
-                        flush(&mut text, out);
-                        if n == 3 && c != b'~' {
-                            out.push_str("<em>");
-                        }
-                        out.push_str(&format!("<{tag}>"));
-                        let inner_start = i + if n == 3 && c != b'~' { 3 } else { len };
-                        let inner_end = i + len + e;
-                        let inner = &s[inner_start.min(inner_end)..inner_end];
-                        inline_depth(inner, ctx, out, depth + 1);
-                        out.push_str(&format!("</{tag}>"));
-                        let mut used = len + e + len;
-                        if n == 3 && c != b'~' {
-                            out.push_str("</em>");
-                            if s[i + used..].starts_with(c as char) {
-                                used += 1;
-                            }
-                        }
-                        i += used;
-                        continue;
-                    }
+                let (before, after) = (s[..i].chars().next_back(), s[i + n..].chars().next());
+                let (opens, closes) = flanks(c, before, after);
+                if (opens || closes) && (c != b'~' || n == 2) {
+                    flush(&mut text, out);
+                    runs.push(Run {
+                        at: out.len(),
+                        c,
+                        len: n,
+                        left: n,
+                        opens,
+                        closes,
+                        dead: false,
+                        ended: String::new(),
+                        started: String::new(),
+                    });
+                } else {
+                    text.push_str(&s[i..i + n]);
                 }
-                text.push_str(run);
                 i += n;
+            }
+            b'h' | b'H' | b'w' | b'W'
+                if depth == 0
+                    && let Some(n) = bare_link(&s[i..], s[..i].chars().next_back()) =>
+            {
+                flush(&mut text, out);
+                let to = &s[i..i + n];
+                let whole = format!("{}{to}", if to.contains("://") { "" } else { "http://" });
+                let end = open_link(&whole, out);
+                out.push_str(&esc(to));
+                out.push_str(end);
+                i += n;
+            }
+            b'@' if depth == 0
+                && let Some((name, host)) = bare_mail(&text, &s[i..]) =>
+            {
+                let name = text.split_off(text.len() - name);
+                flush(&mut text, out);
+                let to = format!("{name}{}", &s[i..i + host]);
+                let end = open_link(&format!("mailto:{to}"), out);
+                out.push_str(&esc(&to));
+                out.push_str(end);
+                i += host;
             }
             _ => {
                 // Whole characters.
@@ -1660,6 +1935,16 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
         }
     }
     flush(&mut text, out);
+    emphasize(&mut runs);
+    let mut from = 0;
+    for r in runs {
+        end.push_str(&made[from..r.at]);
+        end.push_str(&r.ended);
+        end.extend(std::iter::repeat_n(char::from(r.c), r.left));
+        end.push_str(&r.started);
+        from = r.at;
+    }
+    end.push_str(&made[from..]);
 }
 
 /// A reference to a footnote (`[^id]`) at the start of `s`: its number, how many there were
@@ -1676,42 +1961,6 @@ fn note_at(s: &str, ctx: &mut Ctx) -> Option<(usize, usize, usize)> {
         note.calls += 1;
     }
     Some((n, before, end + 3))
-}
-
-/// Where the closing `marker` of an emphasis run is in `s` (not after whitespace, not part
-/// of a longer run unless it is the run's end).
-fn find_closer(s: &str, marker: &str, c: u8) -> Option<usize> {
-    let b = s.as_bytes();
-    let mut i = 0;
-    while i < b.len() {
-        match b[i] {
-            b'\\' => i += 2,
-            b'`' => {
-                // Code spans hide markers.
-                let n = s[i..].bytes().take_while(|&x| x == b'`').count();
-                match s[i + n..].find(&s[i..i + n]) {
-                    Some(e) => i += n + e + n,
-                    None => i += n,
-                }
-            }
-            b'$' => i += formula_at(&s[i..], s[..i].chars().next_back()).map_or(1, |f| f.2),
-            // Nor are there any in a tag.
-            b'<' => i += raw_at(&s[i..]).map_or(1, |(_, used)| used),
-            x if x == c => {
-                let n = s[i..].bytes().take_while(|&y| y == c).count();
-                let after_space = i == 0 || b[i - 1].is_ascii_whitespace();
-                let next = s[i + n..].chars().next();
-                let intraword = c == b'_' && next.is_some_and(char::is_alphanumeric);
-                if !after_space && !intraword && n >= marker.len() && i > 0 {
-                    // Use the run's last characters, so `**a**b` closes at the run.
-                    return Some(i + n - marker.len());
-                }
-                i += n;
-            }
-            _ => i += 1,
-        }
-    }
-    None
 }
 
 #[cfg(test)]
@@ -1810,6 +2059,115 @@ mod tests {
             "{h}"
         );
         assert!(!h.contains("[r]:"), "{h}");
+    }
+
+    #[test]
+    fn emphasis_nests() {
+        for (md, want) in [
+            ("***both***", "<em><strong>both</strong></em>"),
+            ("___both___", "<em><strong>both</strong></em>"),
+            ("***a** b*", "<em><strong>a</strong> b</em>"),
+            ("***a* b**", "<strong><em>a</em> b</strong>"),
+            ("*a**b**c*", "<em>a<strong>b</strong>c</em>"),
+            ("**a*b*c**", "<strong>a<em>b</em>c</strong>"),
+            ("**注意：**后面", "<strong>注意：</strong>后面"),
+            ("前面**（括号）**后面", "前面<strong>（括号）</strong>后面"),
+            (
+                "**a** ~~**b**~~",
+                "<strong>a</strong> <del><strong>b</strong></del>",
+            ),
+            ("10~20，30~40", "10~20，30~40"),
+            (
+                "2 * 3 * 4 snake_case_name __init__",
+                "2 * 3 * 4 snake_case_name <strong>init</strong>",
+            ),
+            ("**never closed", "**never closed"),
+            ("*a `*` b*", "<em>a <code>*</code> b</em>"),
+            ("** a **", "** a **"),
+        ] {
+            assert_eq!(html(md), format!("<p>{want}</p>\n"), "{md}");
+        }
+    }
+
+    #[test]
+    fn addresses_are_links() {
+        let a = |to: &str, text: &str| format!("<a class=\"link\" href=\"{to}\">{text}</a>");
+        for (md, want) in [
+            (
+                "见https://a.com/x_y_z。",
+                format!("见{}。", a("https://a.com/x_y_z", "https://a.com/x_y_z")),
+            ),
+            (
+                "(http://a.com/b(c))",
+                format!("({})", a("http://a.com/b(c)", "http://a.com/b(c)")),
+            ),
+            (
+                "www.a.com, b",
+                format!("{}, b", a("http://www.a.com", "www.a.com")),
+            ),
+            (
+                "**https://a.com**",
+                format!("<strong>{}</strong>", a("https://a.com", "https://a.com")),
+            ),
+            (
+                "写信到a.b@c.com。",
+                format!("写信到{}。", a("mailto:a.b@c.com", "a.b@c.com")),
+            ),
+            (
+                "[http://x.com](http://y.com)",
+                a("http://y.com", "http://x.com"),
+            ),
+            (
+                "xhttp://a @b http:// www. a@b",
+                "xhttp://a @b http:// www. a@b".into(),
+            ),
+        ] {
+            assert_eq!(html(md), format!("<p>{want}</p>\n"), "{md}");
+        }
+    }
+
+    #[test]
+    fn words_are_no_definitions() {
+        let h = html(
+            "[注意]: 请先安装 Python\n\n[2024-01-01 10:00]: 开始部署\n\n[日期]: 今天\n\n[空]:\n\n后面",
+        );
+        for w in [
+            "[注意]: 请先安装 Python",
+            "[2024-01-01 10:00]: 开始部署",
+            "[日期]: 今天",
+            "[空]:",
+        ] {
+            assert!(h.contains(w), "{h}");
+        }
+        let h = html(
+            "[a] [b] [c] [d]\n\n[a]: x.md\n[b]: <http://b.com> 'B'\n[c]:\n  http://c.com\n  \"C\"\n[d]: there",
+        );
+        assert_eq!(h.matches("class=\"link\"").count(), 4, "{h}");
+        assert!(
+            !h.contains("]:") && !h.contains("\"C\"") && !h.contains("there"),
+            "{h}"
+        );
+    }
+
+    #[test]
+    fn front_matter_is_a_table() {
+        let h = html("---\ntitle: \"甲: 乙\"\ntags:\n  - a\n  - b\n---\n\n# 正文\n");
+        assert!(h.contains("<b>title</b></td><td>甲: 乙</td>"), "{h}");
+        assert!(
+            h.contains("<td>a<br/>b</td>") && h.contains("正文</h1>"),
+            "{h}"
+        );
+        assert!(!h.contains("<hr/>"), "{h}");
+        let h = html("---\n\nwords\n\n---\n");
+        assert_eq!(h, "<hr/>\n<p>words</p>\n<hr/>\n");
+    }
+
+    #[test]
+    fn a_table_ends_a_paragraph() {
+        let h = html("看下表\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+        assert!(h.starts_with("<p>看下表</p>\n<table>"), "{h}");
+        let h = html("- 看下表\n  | A |\n  |---|\n  | 1 |\n");
+        assert!(h.contains("<table>"), "{h}");
     }
 
     fn set(md: &str) -> Rendered {

@@ -12,6 +12,7 @@
 //! - Sound: PCM, MPEG audio (Layers I–III), AC-3, AAC; times from the byte position for
 //!   constant-rate streams, else from the chunk count.
 
+use crate::extras::{Packet, SubStream, TrackInfo};
 use crate::mp4::{
     AdpcmKind, AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result,
     Sample, VideoTrack,
@@ -132,6 +133,7 @@ struct Stream {
     start: u32,
     sample_size: u32,
     format: Vec<u8>,
+    name: Option<String>,
     /// OpenDML super index: (offset, size) of each standard index chunk.
     indx: Vec<(u64, u32)>,
     samples: Vec<(u64, u32, bool)>,
@@ -144,16 +146,20 @@ fn stream_of(id: &[u8; 4], ix: bool) -> Option<usize> {
     usize::from_str_radix(n, 16).ok()
 }
 
-/// Parses an AVI file. With `samples`, every chunk is listed (always the case: the index is
-/// needed for the length).
-pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
-    if !sniff(data) {
-        return Err(bad("not an AVI file"));
-    }
-    let mut streams: Vec<Stream> = Vec::new();
-    let mut movi: Vec<(usize, usize)> = Vec::new();
-    let mut idx1: Option<(usize, usize)> = None;
-    let mut micro_per_frame = 0u32;
+/// What the headers say and where the chunks are.
+#[derive(Default)]
+struct Lists {
+    streams: Vec<Stream>,
+    movi: Vec<(usize, usize)>,
+    idx1: Option<(usize, usize)>,
+    micro_per_frame: u32,
+    /// The languages of the sound streams, by their order among them (INFO's `IAS1` to
+    /// `IAS9`).
+    languages: Vec<(usize, String)>,
+}
+
+fn lists(data: &[u8]) -> Lists {
+    let mut all = Lists::default();
     // The RIFF parts: AVI, then AVIX ones (OpenDML).
     for part in chunks(data, 0, data.len()) {
         if &part.id != b"RIFF" || part.end < part.data + 4 {
@@ -164,25 +170,200 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
                 (b"LIST", Some(b"hdrl")) => {
                     for h in chunks(data, c.data + 4, c.end) {
                         if &h.id == b"avih" {
-                            micro_per_frame = u32le(data, h.data).unwrap_or(0);
+                            all.micro_per_frame = u32le(data, h.data).unwrap_or(0);
                         }
                         if &h.id == b"LIST" && data.get(h.data..h.data + 4) == Some(b"strl") {
-                            streams.push(stream_list(data, h.data + 4, h.end));
+                            all.streams.push(stream_list(data, h.data + 4, h.end));
                         }
                     }
                 }
-                (b"LIST", Some(b"movi")) => movi.push((c.data + 4, c.end)),
+                (b"LIST", Some(b"movi")) => all.movi.push((c.data + 4, c.end)),
+                (b"LIST", Some(b"INFO")) => {
+                    for i in chunks(data, c.data + 4, c.end) {
+                        if let [b'I', b'A', b'S', n @ b'1'..=b'9'] = i.id {
+                            let said = text(&data[i.data..i.end]);
+                            all.languages.push((usize::from(n - b'1'), said));
+                        }
+                    }
+                }
                 // An index cut short lists only the first pictures: the chunks are read
                 // themselves then.
                 _ if &c.id == b"idx1" => {
                     let whole =
                         u32le(data, c.data - 4).is_some_and(|n| c.data + n as usize == c.end);
-                    idx1 = whole.then_some((c.data, c.end));
+                    all.idx1 = whole.then_some((c.data, c.end));
                 }
                 _ => {}
             }
         }
     }
+    all
+}
+
+/// Text up to its zero byte: UTF-8 when it is valid, else byte by byte (the reader may know
+/// the code page).
+fn text(b: &[u8]) -> String {
+    let b = b.split(|&x| x == 0).next().unwrap_or_default();
+    let s = std::str::from_utf8(b).map_or_else(
+        |_| b.iter().map(|&x| char::from(x)).collect(),
+        str::to_owned,
+    );
+    s.trim().to_owned()
+}
+
+/// The sound streams, when there are several; their ids are their numbers in the file.
+pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    let all = lists(data);
+    let sounds = all.streams.iter().enumerate();
+    let sounds = sounds.filter(|(_, s)| &s.kind == b"auds");
+    let out: Vec<TrackInfo> = sounds
+        .enumerate()
+        .filter_map(|(nth, (i, s))| {
+            let (codec, channels, _) = wave_codec(&s.format)?;
+            let mut t = TrackInfo {
+                id: i as u64,
+                codec: codec.name(),
+                name: s.name.clone(),
+                default: nth == 0,
+                channels,
+                ..TrackInfo::default()
+            };
+            if let Some((_, l)) = all.languages.iter().find(|l| l.0 == nth) {
+                t.say_language(l);
+            }
+            Some(t)
+        })
+        .collect();
+    if out.len() < 2 { Vec::new() } else { out }
+}
+
+/// Whether a stream is DivX's picture subtitles (which call themselves video, too).
+fn is_sub(s: &Stream) -> bool {
+    let c = s.format.get(16..20).unwrap_or_default();
+    [b"DXSB", b"DXSA"]
+        .iter()
+        .any(|w| s.handler == **w || c == *w)
+}
+
+/// DivX's picture subtitles (XSUB). Each packet says itself when it shows.
+pub(crate) fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    if !lists(data).streams.iter().any(is_sub) {
+        return Vec::new();
+    }
+    let Ok((streams, _)) = streams(data) else {
+        return Vec::new();
+    };
+    // Placed on the picture: its size goes along.
+    let picture = streams.iter().find(|s| &s.kind == b"vids" && !is_sub(s));
+    let size = picture.map_or((0, 0), |s| {
+        let n = |at| u32le(&s.format, at).unwrap_or(0) as i32;
+        (n(4).unsigned_abs(), n(8).unsigned_abs())
+    });
+    let subs = streams.iter().enumerate().filter(|(_, s)| is_sub(s));
+    subs.map(|(i, s)| {
+        let bytes = s.samples.iter().filter_map(|&(off, size, _)| {
+            let at = usize::try_from(off).ok()?;
+            data.get(at..at + size as usize)
+        });
+        SubStream {
+            info: TrackInfo {
+                id: i as u64,
+                codec: if s.format.get(16..20) == Some(b"DXSA") || &s.handler == b"DXSA" {
+                    "DXSA".into()
+                } else {
+                    "DXSB".into()
+                },
+                name: s.name.clone(),
+                ..TrackInfo::default()
+            },
+            private: format!("size: {}x{}\n", size.0, size.1).into_bytes(),
+            packets: bytes
+                .filter(|b| b.len() > 27)
+                .map(|b| {
+                    let (start_us, end) = xsub_times(b).unwrap_or_default();
+                    Packet {
+                        start_us,
+                        dur_us: (end > start_us).then_some(end - start_us),
+                        data: b.to_vec(),
+                    }
+                })
+                .collect(),
+        }
+    })
+    .filter(|s| !s.packets.is_empty())
+    .collect()
+}
+
+/// When an XSUB packet shows and hides, from its first bytes:
+/// `[00:00:01.000-00:00:02.500]`.
+fn xsub_times(b: &[u8]) -> Option<(i64, i64)> {
+    let b = b.get(..27)?;
+    let time = |b: &[u8]| {
+        let n = |r: std::ops::Range<usize>| {
+            b.get(r)?.iter().try_fold(0i64, |a, x| {
+                x.is_ascii_digit().then(|| a * 10 + i64::from(x - b'0'))
+            })
+        };
+        Some((((n(0..2)? * 60 + n(3..5)?) * 60 + n(6..8)?) * 1000 + n(9..12)?) * 1000)
+    };
+    (b[0] == b'[' && b[13] == b'-').then_some(())?;
+    Some((time(&b[1..13])?, time(&b[14..26])?))
+}
+
+/// Parses an AVI file. With `samples`, every chunk is listed (always the case: the index is
+/// needed for the length).
+pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
+    parse_with(data, samples, None)
+}
+
+/// [`parse`] with the sound stream numbered `audio` (an id from `audio_tracks`).
+pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
+    let (streams, micro_per_frame) = streams(data)?;
+    let mut movie = Movie {
+        brand: *b"AVI ",
+        ..Movie::default()
+    };
+    // Type-1 DV AVI: one interleaved `iavs` stream holds the DV frames, sound included.
+    if let Some(s) = streams
+        .iter()
+        .find(|s| &s.kind == b"vids" && !is_sub(s))
+        .or_else(|| streams.iter().find(|s| &s.kind == b"iavs"))
+    {
+        movie.video = Some(video_track(data, s, micro_per_frame, samples));
+    }
+    let sound = |s: &&Stream| &s.kind == b"auds";
+    if let Some(s) = audio
+        .and_then(|i| streams.get(usize::try_from(i).ok()?))
+        .filter(sound)
+        .or_else(|| streams.iter().find(sound))
+    {
+        movie.audio = audio_track(s, samples);
+        movie.has_audio = movie.audio.is_some();
+    }
+    let vd = movie.video.as_ref().and_then(|v| v.duration_us());
+    let ad = movie
+        .audio
+        .as_ref()
+        .and_then(|a| (a.timescale > 0).then(|| a.duration * 1_000_000 / u64::from(a.timescale)));
+    movie.duration_us = vd.max(ad);
+    if movie.video.is_none() && movie.audio.is_none() {
+        return Err(Error::Unsupported("no video or sound in the stream".into()));
+    }
+    Ok(movie)
+}
+
+/// The streams with their chunks listed, and the header's microseconds a frame.
+fn streams(data: &[u8]) -> Result<(Vec<Stream>, u32)> {
+    if !sniff(data) {
+        return Err(bad("not an AVI file"));
+    }
+    let Lists {
+        mut streams,
+        movi,
+        idx1,
+        micro_per_frame,
+        ..
+    } = lists(data);
     if streams.is_empty() {
         return Err(bad("no streams in the AVI header"));
     }
@@ -217,32 +398,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
     if total > MAX_SAMPLES {
         return Err(Error::Unsupported(format!("{total} chunks")));
     }
-    let mut movie = Movie {
-        brand: *b"AVI ",
-        ..Movie::default()
-    };
-    // Type-1 DV AVI: one interleaved `iavs` stream holds the DV frames, sound included.
-    if let Some(s) = streams
-        .iter()
-        .find(|s| &s.kind == b"vids")
-        .or_else(|| streams.iter().find(|s| &s.kind == b"iavs"))
-    {
-        movie.video = Some(video_track(data, s, micro_per_frame, samples));
-    }
-    if let Some(s) = streams.iter().find(|s| &s.kind == b"auds") {
-        movie.audio = audio_track(s, samples);
-        movie.has_audio = movie.audio.is_some();
-    }
-    let vd = movie.video.as_ref().and_then(|v| v.duration_us());
-    let ad = movie
-        .audio
-        .as_ref()
-        .and_then(|a| (a.timescale > 0).then(|| a.duration * 1_000_000 / u64::from(a.timescale)));
-    movie.duration_us = vd.max(ad);
-    if movie.video.is_none() && movie.audio.is_none() {
-        return Err(Error::Unsupported("no video or sound in the stream".into()));
-    }
-    Ok(movie)
+    Ok((streams, micro_per_frame))
 }
 
 fn stream_list(d: &[u8], from: usize, to: usize) -> Stream {
@@ -265,6 +421,7 @@ fn stream_list(d: &[u8], from: usize, to: usize) -> Stream {
                 s.sample_size = u32le(b, 44).unwrap_or(0);
             }
             b"strf" => s.format = d[c.data..c.end].to_vec(),
+            b"strn" => s.name = Some(text(&d[c.data..c.end])).filter(|n| !n.is_empty()),
             b"indx" => {
                 // AVISUPERINDEX: longs per entry 4, sub type 0, type 0 (index of indexes).
                 let b = &d[c.data..c.end];

@@ -15,8 +15,10 @@ use specular_decode::{
     Result, Session,
 };
 pub use specular_epub::Side;
-use specular_epub::{Book, Direction, HtmlDoc, PageSetup, decode_text, resolve};
+use specular_epub::{Book, Direction, HtmlDoc, Options, PageSetup, decode_named, resolve};
+use specular_textdoc::Charset;
 
+use crate::coding;
 use crate::plain::{Leaf, Taste, leaf, taste};
 use crate::remarks;
 use crate::web::{self, Batch, Paper, typesetter};
@@ -38,13 +40,19 @@ const SOME_TEXT: usize = 3 << 20;
 /// 打开一本电子书；不是电子书时返回 `None`。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let b = source.bytes();
+    let how = Options {
+        charset: match coding::picked(source) {
+            Some(Charset::Legacy(e)) => Some(e),
+            _ => None,
+        },
+        ..Options::default()
+    };
     let (format, book) = if specular_epub::is_epub(b) {
-        let book = Book::open(Arc::clone(source), &Default::default());
-        (Format::Epub, book)
+        (Format::Epub, Book::open(Arc::clone(source), &how))
     } else if specular_epub::is_mobi(b) {
-        (Format::Mobi, Book::open_mobi(b, &Default::default()))
+        (Format::Mobi, Book::open_mobi(b, &how))
     } else if specular_epub::is_fb2(b) {
-        (Format::Fb2, Book::open_fb2(b, &Default::default()))
+        (Format::Fb2, Book::open_fb2(b, &how))
     } else {
         return None;
     };
@@ -56,6 +64,12 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 /// 排好一本书，当作 `source` 的内容。
 fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let texts = Texts::read(&book);
+    // 好好的 UTF-8 用不着指定编码。
+    if let Some(e) = texts.charset.or(book.was_in()) {
+        coding::note(source, source, e.name());
+    } else if coding::picked(source).is_some() {
+        coding::note(source, source, "");
+    }
     let mut told = Vec::new();
     if texts.need_browser(&book) {
         if let Some(setter) = typesetter() {
@@ -109,13 +123,16 @@ struct Texts {
     styles: String,
     /// 有几章读不出来。
     torn: usize,
+    /// 第一章不是 UTF-8 的（或者坏了一点的）是什么编码。
+    charset: Option<&'static encoding_rs::Encoding>,
 }
 
 impl Texts {
     fn read(book: &Book) -> Texts {
-        let get = |p: &str| Some(decode_text(&book.read(p)?));
+        let get = |p: &str| Some(decode_named(&book.read(p)?));
         let docs = book.spine();
         let mut torn = 0;
+        let mut charset = None;
         let docs = docs
             .into_iter()
             .map(|p| {
@@ -123,8 +140,10 @@ impl Texts {
                 let text = if kind.starts_with("image/") && kind != "image/svg+xml" {
                     None
                 } else {
-                    let text = get(p);
-                    torn += usize::from(text.is_none());
+                    let read = get(p);
+                    torn += usize::from(read.is_none());
+                    let (text, set) = read.unzip();
+                    charset = charset.or(set.flatten());
                     text
                 };
                 (p.to_owned(), text.unwrap_or_default())
@@ -133,11 +152,16 @@ impl Texts {
         let styles = book
             .files()
             .filter(|(p, kind)| *kind == "text/css" || p.ends_with(".css"))
-            .filter_map(|(p, _)| get(p))
+            .filter_map(|(p, _)| Some(get(p)?.0))
             .collect::<Vec<_>>()
             .join("\n")
             .to_ascii_lowercase();
-        Texts { docs, styles, torn }
+        Texts {
+            docs,
+            styles,
+            torn,
+            charset,
+        }
     }
 
     fn need_browser(&self, book: &Book) -> bool {

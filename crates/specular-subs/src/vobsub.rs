@@ -298,7 +298,7 @@ pub fn decode_spu(spu: &[u8], h: &Header) -> Option<Spu> {
 }
 
 /// Reads nibbles from `start` up to `end`.
-struct Nibbles<'a> {
+pub(crate) struct Nibbles<'a> {
     d: &'a [u8],
     pos: usize,
     half: bool,
@@ -306,7 +306,7 @@ struct Nibbles<'a> {
 }
 
 impl<'a> Nibbles<'a> {
-    fn new(d: &'a [u8], start: usize, end: usize) -> Nibbles<'a> {
+    pub(crate) fn new(d: &'a [u8], start: usize, end: usize) -> Nibbles<'a> {
         Nibbles {
             d,
             pos: start,
@@ -331,7 +331,7 @@ impl<'a> Nibbles<'a> {
     }
 
     /// One run code: 1 to 4 nibbles, by its leading zeros.
-    fn code(&mut self) -> Option<u32> {
+    pub(crate) fn code(&mut self) -> Option<u32> {
         let mut v = self.nibble()?;
         if v < 0x4 {
             v = (v << 4) | self.nibble()?;
@@ -345,7 +345,7 @@ impl<'a> Nibbles<'a> {
         Some(v)
     }
 
-    fn align(&mut self) {
+    pub(crate) fn align(&mut self) {
         if self.half {
             self.half = false;
             self.pos += 1;

@@ -192,11 +192,6 @@ fn slides_place_their_shapes() {
         r#"<draw:page draw:name="第一页" draw:master-page-name="M"><draw:custom-shape draw:style-name="g1" svg:x="2.54cm" svg:y="1in" svg:width="5.08cm" svg:height="72pt"><svg:title>框</svg:title><svg:desc>绿色的“框”</svg:desc><text:p>你好</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape></draw:page>
         <draw:page draw:master-page-name="M"/>"#,
     );
-    let show = p.text("ppt/presentation.xml").unwrap();
-    assert!(
-        show.contains("9144000") && show.contains("6858000"),
-        "{show}"
-    );
     assert_eq!(
         p.names()
             .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
@@ -205,6 +200,7 @@ fn slides_place_their_shapes() {
     );
     let s = p.text("ppt/slides/slide1.xml").unwrap();
     for want in [
+        r#" cx="9144000" cy="6858000">"#,
         r#"<off x="914400" y="914400"/>"#,
         r#"<ext cx="1828800" cy="914400"/>"#,
         "00AA00",
@@ -213,6 +209,55 @@ fn slides_place_their_shapes() {
     ] {
         assert!(s.contains(want), "{want}\n{s}");
     }
+}
+
+/// 绘图：每页有自己的大小；藏起来的图层不画；尺寸线写出长度；标注有引线；沿路径写的字留着路径。
+#[test]
+fn drawings_keep_their_pages_and_marks() {
+    let layout = |name: &str, w: &str, h: &str| {
+        format!(
+            r#"<style:page-layout style:name="{name}"><style:page-layout-properties fo:page-width="{w}" fo:page-height="{h}"/></style:page-layout>"#
+        )
+    };
+    let styles = format!(
+        r##"<office:automatic-styles>{}{}
+        <style:style style:name="g1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#00aa00"/></style:style>
+        <style:style style:name="m1" style:family="graphic"><style:graphic-properties draw:unit="mm" draw:show-unit="true" draw:decimal-places="0"/></style:style>
+        </office:automatic-styles><office:master-styles>
+        <draw:layer-set><draw:layer draw:name="layout"/><draw:layer draw:name="草稿" draw:display="none"/></draw:layer-set>
+        <style:master-page style:name="A" style:page-layout-name="PA"/><style:master-page style:name="B" style:page-layout-name="PB"/></office:master-styles>"##,
+        layout("PA", "20cm", "10cm"),
+        layout("PB", "10cm", "20cm"),
+    );
+    let p = made(
+        "drawing",
+        &styles,
+        r#"<draw:page draw:name="横页" draw:master-page-name="A">
+        <draw:rect draw:style-name="g1" draw:layer="草稿" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"><text:p>看不见</text:p></draw:rect>
+        <draw:rect draw:style-name="g1" draw:layer="layout" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"><text:p>看得见</text:p></draw:rect>
+        <draw:measure draw:style-name="m1" svg:x1="2cm" svg:y1="5cm" svg:x2="7cm" svg:y2="5cm"><text:p><text:measure text:kind="value">50</text:measure></text:p></draw:measure>
+        <draw:line draw:style-name="g1" svg:x1="5cm" svg:y1="4cm" svg:x2="1cm" svg:y2="8cm"><text:p>线上的字</text:p></draw:line>
+        </draw:page><draw:page draw:name="竖页" draw:master-page-name="B"><draw:custom-shape draw:style-name="g1" svg:x="1cm" svg:y="1cm" svg:width="5cm" svg:height="2cm"><text:p>弯的字</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="fontwork-arch-up-curve" draw:text-path="true" draw:enhanced-path="M 0 10800 C 0 0 21600 0 21600 10800 N"/></draw:custom-shape></draw:page>"#,
+    );
+    let one = p.text("ppt/slides/slide1.xml").unwrap();
+    let two = p.text("ppt/slides/slide2.xml").unwrap();
+    assert!(
+        one.contains(r#"cx="7200000""#) && one.contains(r#"cy="3600000""#),
+        "{one}"
+    );
+    assert!(
+        two.contains(r#"cx="3600000""#) && two.contains(r#"cy="7200000""#),
+        "{two}"
+    );
+    assert!(one.contains("看得见") && !one.contains("看不见"), "{one}");
+    // 从右上画到左下的线，字往右上斜着写，不倒过来。
+    let words = one.split("<sp>").find(|s| s.contains("线上的字")).unwrap();
+    assert!(words.contains(r#"<xfrm rot="18900000">"#), "{words}");
+    assert!(one.contains("50"), "{one}");
+    assert!(
+        two.contains("弯的字") && two.contains("<prstTxWarp") && two.contains(" d=\"M"),
+        "{two}"
+    );
 }
 
 #[test]

@@ -1590,11 +1590,12 @@ impl Maker<'_> {
         let gap = |n: &str| emu(p.side("margin", n).and_then(length).unwrap_or(0.0));
         let _ = write!(
             out,
-            "<r><drawing><anchor distT=\"{}\" distB=\"{}\" distL=\"{}\" distR=\"{}\" behindDoc=\"{}\">",
+            "<r><drawing><anchor distT=\"{}\" distB=\"{}\" distL=\"{}\" distR=\"{}\" relativeHeight=\"{}\" behindDoc=\"{}\">",
             gap("top"),
             gap("bottom"),
             gap("left"),
             gap("right"),
+            e.num("z-index").unwrap_or(0.0),
             u8::from(
                 p.at("run-through") == Some("background") && p.at("wrap") == Some("run-through")
             )
@@ -1672,7 +1673,7 @@ impl Maker<'_> {
         };
         let mut o = format!(
             "<tbl><tblPr><tblW w=\"{0}\" type=\"dxa\"/><tblLayout type=\"fixed\"/><tblLook val=\"0000\"/>\
-             <tblpPr wrap=\"{10}\" side=\"{11}\" horzAnchor=\"{1}\" vertAnchor=\"{2}\"{3}{4} leftFromText=\"{5}\" rightFromText=\"{6}\" topFromText=\"{7}\" bottomFromText=\"{8}\"/>\
+             <tblpPr z=\"{12}\" wrap=\"{10}\" side=\"{11}\" horzAnchor=\"{1}\" vertAnchor=\"{2}\"{3}{4} leftFromText=\"{5}\" rightFromText=\"{6}\" topFromText=\"{7}\" bottomFromText=\"{8}\"/>\
              <tblCellMar><left w=\"0\" type=\"dxa\"/><right w=\"0\" type=\"dxa\"/></tblCellMar></tblPr><tblGrid><gridCol w=\"{0}\"/></tblGrid>\
              <tr><trPr><trHeight val=\"{9}\"/></trPr><tc><tcPr><tcW w=\"{0}\" type=\"dxa\"/><tcBorders>",
             twips(spot.w),
@@ -1686,7 +1687,8 @@ impl Maker<'_> {
             gap("bottom"),
             twips(spot.h),
             wrap.0,
-            wrap.1
+            wrap.1,
+            e.num("z-index").unwrap_or(0.0)
         );
         for n in ["top", "left", "bottom", "right"] {
             o.push_str(

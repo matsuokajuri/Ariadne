@@ -2034,6 +2034,14 @@ msgid "{n} 个图形仅显示为方框"
 msgstr "{n|رسم واحد معروض كمربع فقط|رسمان معروضان كمربعين فقط|# رسومات معروضة كمربعات فقط|# رسمًا معروضًا كمربعات فقط|# رسم معروض كمربعات فقط}"
 
 #: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "المحتوى كثير جدًا، ويُعرض جزء منه فقط"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 PostScript 内容未显示"
+msgstr "محتوى PostScript المضمّن غير معروض"
+
+#: ariadne-read/src/partial.rs
 msgid "部分图层无法解码"
 msgstr "تعذّر فك ترميز بعض الطبقات"
 
@@ -2236,10 +2244,6 @@ msgstr "الأشكال كثيرة جدًا، وتُعرض على هيئة مرب
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
 msgstr "تم تخطي تعليمات غير معروفة"
-
-#: ariadne-read/src/partial.rs
-msgid "内容过多，仅显示一部分"
-msgstr "المحتوى كثير جدًا، ويُعرض جزء منه فقط"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
@@ -2478,6 +2482,10 @@ msgstr "صورة، ارتباط إلى {address}"
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "التعليقات"
+
+#: ariadne/src/app/browse.rs
+msgid "正在读取目录…"
+msgstr "جارٍ قراءة المحتويات…"
 
 #: ariadne/src/app/browse.rs
 msgid "此文件没有目录"
@@ -3135,6 +3143,10 @@ msgstr "تم إيقاف الترجمة"
 #: ariadne/src/app/play.rs
 msgid "音轨：{name}"
 msgstr "المسار الصوتي: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "正在读取音轨…"
+msgstr "جارٍ قراءة المسارات الصوتية…"
 
 #: ariadne/src/app/play.rs
 msgid "没有其他音轨"

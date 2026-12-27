@@ -1,8 +1,9 @@
 //! 框、形状、线、组合：换成 Office 的图形。
 
+use std::collections::HashMap;
 use std::fmt::Write;
 
-use specular_drawpage::kurbo::{Affine, BezPath, Ellipse, PathEl, Point, Rect, Shape};
+use specular_drawpage::kurbo::{Affine, BezPath, Ellipse, PathEl, Point, Rect, Shape, Vec2};
 use specular_odf::geometry::{self, Eval, Part};
 
 use super::super::link;
@@ -46,7 +47,7 @@ impl Spot {
         m.transform_rect_bbox(Rect::new(self.x, self.y, self.x + self.w, self.y + self.h))
     }
 
-    fn xml(&self, from: (f64, f64)) -> String {
+    pub fn xml(&self, from: (f64, f64)) -> String {
         let mut a = String::new();
         if self.turn != 0.0 {
             let _ = write!(
@@ -103,6 +104,23 @@ fn view(e: &El) -> Option<Rect> {
         .collect();
     (v.len() == 4 && v[2] > 0.0 && v[3] > 0.0)
         .then(|| Rect::new(v[0], v[1], v[0] + v[2], v[1] + v[3]))
+}
+
+/// 每一条路径自己的坐标大小：`100 100 0 0`。
+fn sizes(e: &El) -> HashMap<usize, Rect> {
+    let v: Vec<f64> = e
+        .at("ooo:sub-view-size")
+        .unwrap_or("")
+        .split_whitespace()
+        .map(|n| number(n).unwrap_or(0.0))
+        .collect();
+    v.as_chunks::<2>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, [w, h])| *w > 0.0 && *h > 0.0)
+        .map(|(i, [w, h])| (i, Rect::new(0.0, 0.0, *w, *h)))
+        .collect()
 }
 
 fn into_box(v: Rect, w: f64, h: f64) -> Affine {
@@ -238,6 +256,42 @@ fn geometry_xml(parts: &[Part], text: Option<Rect>) -> String {
     o
 }
 
+/// 尺寸线上没有写字的，量出来写上。
+fn said_length(e: &El, p: &Props, long: f64) -> El {
+    let unit = p.at("unit").unwrap_or("cm");
+    let k = match unit {
+        "mm" => CM / 10.0,
+        "m" => CM * 100.0,
+        "km" => CM * 100_000.0,
+        "pt" => 1.0,
+        "pc" => 12.0,
+        "inch" => 72.0,
+        "ft" => 864.0,
+        "mi" => 72.0 * 63_360.0,
+        _ => CM,
+    };
+    let digits = p
+        .at("decimal-places")
+        .and_then(number)
+        .unwrap_or(2.0)
+        .clamp(0.0, 10.0) as usize;
+    let mut text = format!("{:.digits$}", long / k);
+    if p.at("show-unit") == Some("true") {
+        let _ = write!(text, " {}", if unit == "automatic" { "cm" } else { unit });
+    }
+    let line = super::super::xml::Node {
+        name: "p".into(),
+        text,
+        ..Default::default()
+    };
+    let mut all = super::super::xml::Node {
+        name: e.name.clone(),
+        ..Default::default()
+    };
+    all.kids.push(line.into());
+    all.into()
+}
+
 fn one(path: BezPath, closed: bool) -> Vec<Part> {
     vec![Part {
         path,
@@ -320,6 +374,11 @@ impl Maker<'_> {
 
     /// 图形。`from` 是坐标的原点。
     pub fn shape(&mut self, e: &El, from: (f64, f64)) -> Option<Drawn> {
+        if e.at("layer")
+            .is_some_and(|l| self.o.hidden.iter().any(|h| h == l))
+        {
+            return None;
+        }
         // 套着超链接的，或者写明了点一下做什么的。
         let (mut d, to) = if e.is("a") {
             let d = e.kids.iter().find_map(|k| self.shape(k, from))?;
@@ -367,6 +426,9 @@ impl Maker<'_> {
         if e.is("frame") {
             return self.frame(e, spot, &chain, &p, from);
         }
+        if e.is("measure") {
+            return Some(self.measure(e, &chain, &p, from));
+        }
         if let Some(g) = e.kid("enhanced-geometry") {
             spot.flip.0 ^= g.at("mirror-horizontal") == Some("true");
             spot.flip.1 ^= g.at("mirror-vertical") == Some("true");
@@ -378,6 +440,11 @@ impl Maker<'_> {
             && !e.is("custom-shape")
         {
             slant(v, &mut spot, transform(t));
+        }
+        if let (Some(g), Some(v)) = (e.kid("enhanced-geometry"), &parts)
+            && g.at("text-path") == Some("true")
+        {
+            return Some(self.word_art(e, v, &chain, &p, spot, from));
         }
         let geometry = match &parts {
             Some(p) => geometry_xml(p, text),
@@ -393,6 +460,9 @@ impl Maker<'_> {
         };
         self.mirror = (false, false);
         self.ground(&fill);
+        if e.is("line") && !e.words().trim().is_empty() {
+            return Some(self.told_line(e, &chain, &p, spot, from));
+        }
         let xml = format!(
             "<sp>{}<spPr>{}{geometry}{fill}{}{}</spPr>{}</sp>",
             self.holder(e),
@@ -402,6 +472,190 @@ impl Maker<'_> {
             self.words(e, e, &chain, &p, spot, true)
         );
         Some(Drawn { spot, xml })
+    }
+
+    /// 写着字的直线：字跟着线倾斜，从左往右读。
+    fn told_line(
+        &mut self,
+        e: &El,
+        chain: &[El],
+        p: &Props,
+        spot: Spot,
+        from: (f64, f64),
+    ) -> Drawn {
+        let down = if spot.flip.0 == spot.flip.1 {
+            spot.h
+        } else {
+            -spot.h
+        };
+        let long = spot.w.hypot(spot.h);
+        let along = Spot {
+            x: spot.x + (spot.w - long) / 2.0,
+            y: spot.y + spot.h / 2.0,
+            w: long,
+            h: 0.0,
+            turn: down.atan2(spot.w).to_degrees(),
+            flip: (false, false),
+        };
+        let line = format!(
+            "<sp>{}<spPr>{}<prstGeom prst=\"line\"/><noFill/>{}{}</spPr></sp>",
+            self.holder(e),
+            spot.xml(from),
+            stroke(self, p, true),
+            shadow(p),
+        );
+        let words = self.words(e, e, chain, p, along, true);
+        let xml = format!(
+            "<grpSp><nvGrpSpPr/><grpSpPr/>{line}<sp><spPr>{}<prstGeom prst=\"rect\"/><noFill/></spPr>{words}</sp></grpSp>",
+            along.xml(from),
+        );
+        Drawn { spot, xml }
+    }
+
+    /// 艺术字：路径是字的上下两条线，形状的颜色和边线是字的。
+    fn word_art(
+        &mut self,
+        e: &El,
+        parts: &[Part],
+        chain: &[El],
+        p: &Props,
+        spot: Spot,
+        from: (f64, f64),
+    ) -> Drawn {
+        let unit = Affine::scale_non_uniform(1.0 / spot.w.max(1e-6), 1.0 / spot.h.max(1e-6));
+        let d: String = parts
+            .iter()
+            .flat_map(|p| (unit * &p.path).elements().to_vec())
+            .map(|e| {
+                let q = |p: Point| format!("{:.5} {:.5}", p.x, p.y);
+                match e {
+                    PathEl::MoveTo(a) => format!("M{}", q(a)),
+                    PathEl::LineTo(a) => format!("L{}", q(a)),
+                    PathEl::QuadTo(a, b) => format!("Q{} {}", q(a), q(b)),
+                    PathEl::CurveTo(a, b, c) => format!("C{} {} {}", q(a), q(b), q(c)),
+                    PathEl::ClosePath => String::new(),
+                }
+            })
+            .collect();
+        let warp = format!(
+            "<prstTxWarp full=\"1\" d=\"{d}\">{}{}</prstTxWarp></bodyPr>",
+            self.fill(p, true),
+            stroke(self, p, true)
+        );
+        // 没有字的，什么也不画。
+        let words = self
+            .words(e, e, chain, p, spot, true)
+            .replacen("</bodyPr>", &warp, 1);
+        let xml = format!(
+            "<sp>{}<spPr>{}<prstGeom prst=\"rect\"/><noFill/><ln><noFill/></ln>{}</spPr>{words}</sp>",
+            self.holder(e),
+            spot.xml(from),
+            shadow(p),
+        );
+        Drawn { spot, xml }
+    }
+
+    /// 尺寸线：两头的界线、带箭头的线和线上的数。
+    fn measure(&mut self, e: &El, chain: &[El], p: &Props, from: (f64, f64)) -> Drawn {
+        let l = |n: &str| e.at(n).and_then(length).unwrap_or(0.0);
+        let (a, b) = (Point::new(l("x1"), l("y1")), Point::new(l("x2"), l("y2")));
+        let long = (b - a).hypot();
+        let along = if long > 0.0 {
+            (b - a) / long
+        } else {
+            (1.0, 0.0).into()
+        };
+        // 从左往右量的，线在上面；写了“below”的反过来。
+        let side = if p.at("placing") == Some("below") {
+            -1.0
+        } else {
+            1.0
+        };
+        let out = Vec2::new(along.y, -along.x) * side;
+        let get = |n: &str, d: f64| p.len(n).unwrap_or(d);
+        let far = get("line-distance", CM * 0.8);
+        let (gap, over) = (
+            get("guide-distance", CM * 0.1),
+            get("guide-overhang", CM * 0.2),
+        );
+        let (c, d) = (a + out * far, b + out * far);
+        let guide = |q: Point, more: f64| (q + out * gap, q + out * (far + over + more));
+        let mut lines = vec![(c, d, true)];
+        for (q, n) in [(a, "start-guide"), (b, "end-guide")] {
+            let (x, y) = guide(q, get(n, 0.0));
+            lines.push((x, y, false));
+        }
+        let pen = stroke(self, p, true);
+        // 界线没有箭头。
+        let plain = pen
+            .find("<headEnd")
+            .or_else(|| pen.find("<tailEnd"))
+            .map_or_else(|| pen.clone(), |i| format!("{}</ln>", &pen[..i]));
+        let mut bounds = Rect::from_points(c, d);
+        let mut xml = String::new();
+        for (x, y, main) in lines {
+            let r = Rect::from_points(x, y);
+            bounds = bounds.union(r);
+            let mut path = BezPath::new();
+            path.move_to(x - r.origin().to_vec2());
+            path.line_to(y - r.origin().to_vec2());
+            let spot = Spot {
+                x: r.x0,
+                y: r.y0,
+                w: r.width(),
+                h: r.height(),
+                ..Spot::default()
+            };
+            let _ = write!(
+                xml,
+                "<sp><spPr>{}{}<noFill/>{}</spPr></sp>",
+                spot.xml(from),
+                geometry_xml(&one(path, false), None),
+                if main { &pen } else { &plain }
+            );
+        }
+        // 数写在线的外侧，跟着线转，不倒着写。
+        let mut turn = along.y.atan2(along.x).to_degrees();
+        let flipped = !(-90.0..90.0).contains(&turn);
+        if flipped {
+            turn += 180.0;
+        }
+        let tall = CM;
+        let up = if flipped { -side } else { side };
+        let mid = c.midpoint(d) + Vec2::new(along.y, -along.x) * (side * tall / 2.0);
+        let spot = Spot {
+            x: mid.x - long / 2.0,
+            y: mid.y - tall / 2.0,
+            w: long,
+            h: tall,
+            turn,
+            flip: (false, false),
+        };
+        let mut own = e.clone();
+        if own.words().trim().is_empty() {
+            own = said_length(e, p, long);
+        }
+        let words = self.words(&own, e, chain, p, spot, true);
+        if let Some((_, rest)) = words.split_once('>').filter(|_| !words.is_empty()) {
+            let rest = rest.split_once("</bodyPr>").map_or(rest, |r| r.1);
+            let _ = write!(
+                xml,
+                "<sp><spPr>{}<prstGeom prst=\"rect\"/><noFill/></spPr><txBody><bodyPr lIns=\"0\" rIns=\"0\" tIns=\"12700\" bIns=\"12700\" wrap=\"none\" anchor=\"{}\"/>{}</sp>",
+                spot.xml(from),
+                if up > 0.0 { "b" } else { "t" },
+                rest.replace("algn=\"l\"", "algn=\"ctr\"")
+            );
+        }
+        Drawn {
+            spot: Spot {
+                x: bounds.x0,
+                y: bounds.y0,
+                w: bounds.width(),
+                h: bounds.height(),
+                ..Spot::default()
+            },
+            xml: format!("<grpSp><nvGrpSpPr/><grpSpPr/>{xml}</grpSp>"),
+        }
     }
 
     /// 形状的轮廓和放字的地方；直线和方框不用。
@@ -417,7 +671,34 @@ impl Maker<'_> {
             Rect::new(0.0, 0.0, w, h).to_rounded_rect(r).to_path(0.01)
         };
         match &*e.name {
-            "rect" | "caption" => (
+            "caption" => {
+                let r = e.at("corner-radius").and_then(length).unwrap_or(0.0);
+                let body = if r > 0.0 {
+                    round(r)
+                } else {
+                    Rect::new(0.0, 0.0, w, h).to_path(0.01)
+                };
+                let mut v = one(body, true);
+                let l = |n: &str| e.at(n).and_then(length);
+                if let (Some(x), Some(y)) = (l("caption-point-x"), l("caption-point-y"))
+                    && !Rect::new(0.0, 0.0, w, h).contains(Point::new(x, y))
+                {
+                    // 从左右两边的中间出去；正上方、正下方的，从上下出去。
+                    let from = if x < 0.0 {
+                        Point::new(0.0, h / 2.0)
+                    } else if x > w {
+                        Point::new(w, h / 2.0)
+                    } else {
+                        Point::new(w / 2.0, if y < 0.0 { 0.0 } else { h })
+                    };
+                    let mut p = BezPath::new();
+                    p.move_to(from);
+                    p.line_to((x, y));
+                    v.extend(one(p, false));
+                }
+                (Some(v), Some(Rect::new(0.0, 0.0, w, h)))
+            }
+            "rect" => (
                 e.at("corner-radius")
                     .and_then(length)
                     .filter(|r| *r > 0.0)
@@ -518,6 +799,36 @@ impl Maker<'_> {
                 (Some(one(p, true)), None)
             }
             "connector" => {
+                // 没有存走线的，中间拐两个直角，或者弯过去。
+                if e.at("d").is_none() {
+                    let q = |x: f64, y: f64| {
+                        Point::new(
+                            if s.flip.0 { w - x } else { x },
+                            if s.flip.1 { h - y } else { y },
+                        )
+                    };
+                    let mid = if w >= h {
+                        [(w / 2.0, 0.0), (w / 2.0, h)]
+                    } else {
+                        [(0.0, h / 2.0), (w, h / 2.0)]
+                    };
+                    let [a, b] = mid.map(|(x, y)| q(x, y));
+                    let mut p = BezPath::new();
+                    p.move_to(q(0.0, 0.0));
+                    match e.at("type") {
+                        Some("line" | "lines") => {}
+                        Some("curve") => p.curve_to(a, b, q(w, h)),
+                        _ => {
+                            p.line_to(a);
+                            p.line_to(b);
+                        }
+                    }
+                    if e.at("type") != Some("curve") {
+                        p.line_to(q(w, h));
+                    }
+                    s.flip = (false, false);
+                    return (Some(one(p, false)), None);
+                }
                 // 走线存着时照着画；坐标是百分之一毫米，从起点算起。
                 let k = CM / 1000.0;
                 let Some(p) = e
@@ -602,7 +913,18 @@ impl Maker<'_> {
                 let mut ev = Eval::new(&formulas, &modifiers, frame);
                 let to = into_box(v, w, h);
                 let parts = match g.at("ooo:enhanced-path").or_else(|| g.at("enhanced-path")) {
-                    Some(p) => geometry::build(&move_edge(p), &mut ev, to),
+                    Some(p) => {
+                        // 从 Office 的格式转来的形状，每一条路径可以有自己的坐标大小；是 0 的
+                        // 跟着整个形状。
+                        let own = sizes(g);
+                        p.split_inclusive('N')
+                            .enumerate()
+                            .flat_map(|(i, p)| match own.get(&i) {
+                                Some(r) => geometry::build(p, &mut ev, into_box(*r, w, h)),
+                                None => geometry::build(&move_edge(p), &mut ev, to),
+                            })
+                            .collect()
+                    }
                     None => geometry::preset(g.at("type").unwrap_or(""), w, h)
                         .map(|p| one(p, true))
                         .unwrap_or_default(),
@@ -855,9 +1177,13 @@ impl Maker<'_> {
             return String::new();
         }
         let inset = |side: &str, d: f64| {
-            p.side("padding", side)
-                .and_then(length)
-                .unwrap_or(if solid { d } else { 0.0 })
+            p.side("padding", side).and_then(length).unwrap_or(
+                if solid && self.kind != Kind::Slides {
+                    d
+                } else {
+                    0.0
+                },
+            )
         };
         let mut b = format!(
             "<bodyPr lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"",

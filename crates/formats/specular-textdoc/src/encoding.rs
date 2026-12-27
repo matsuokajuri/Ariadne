@@ -1,14 +1,30 @@
 //! The character set of a text file: a byte-order mark says it; UTF-16 without one is known
-//! by its shape; valid UTF-8 is UTF-8; DOS art (`.nfo`, `.diz`) that is not UTF-8 is code page 437; anything else is guessed among
-//! the legacy code pages (`specular_subs::charset`). Bytes that are not text (NULs outside
-//! UTF-16, many control characters) are refused as binary.
+//! by its shape; UTF-8 is UTF-8, a few damaged bytes or not; DOS art (`.nfo`, `.diz`) that is
+//! not UTF-8 is code page 437; anything else is guessed among the legacy code pages
+//! (`specular_subs::charset`). Bytes that are not text (NULs outside UTF-16, many control
+//! characters) are refused as binary.
+//!
+//! Some files hold more than one set: logs that several programs write to, documents put
+//! together from others. A [`Reading`] decodes line by line, each in the set it is in.
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 use encoding_rs::Encoding;
 
 /// Bytes looked at to decide.
 pub const SAMPLE: usize = 64 << 10;
+/// Fewer bytes beyond ASCII than this in the first [`SAMPLE`] say too little; more are looked
+/// for in the rest of the file.
+const ENOUGH: usize = 64;
+
+/// Has the last word on a guessed legacy set: given the guess and the bytes, says which it is.
+pub type Second = fn(&'static Encoding, &[u8]) -> &'static Encoding;
+
+/// The [`Second`] that agrees.
+pub fn as_guessed(e: &'static Encoding, _: &[u8]) -> &'static Encoding {
+    e
+}
 
 /// A character set the readers decode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,10 +154,155 @@ fn utf8_prefix(b: &[u8]) -> bool {
     }
 }
 
-/// The character set of a file starting with `sample` (its first [`SAMPLE`] bytes or so);
-/// `dos` for DOS art (`.nfo`, `.diz`), `hint` a language code for the legacy guess. `None`:
-/// the bytes are not text.
+/// The bytes of the file `raw` to decide by: its start, and when that is (nearly) all ASCII,
+/// as logs and tables are that get to names much later, the first lines that are not.
+pub fn sample(raw: &[u8]) -> Cow<'_, [u8]> {
+    let head = &raw[..raw.len().min(SAMPLE)];
+    let far = |b: &[u8]| b.iter().filter(|b| !b.is_ascii()).count();
+    if raw.len() == head.len() || head.contains(&0) || far(head) >= ENOUGH {
+        return Cow::Borrowed(head);
+    }
+    // From the start of the line that is cut.
+    let cut = head.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+    let mut all = head[..cut].to_vec();
+    let end = all.len() + SAMPLE;
+    each_line(
+        raw,
+        cut,
+        |l| !l.is_ascii(),
+        |l| {
+            // Of a long line, what is around its first characters.
+            let at = l.iter().position(|b| !b.is_ascii()).unwrap_or(0);
+            all.extend_from_slice(&l[at..l.len().min(at + SAMPLE / 4)]);
+            all.push(b'\n');
+            all.len() < end
+        },
+    );
+    if all.len() == cut {
+        return Cow::Borrowed(head);
+    }
+    Cow::Owned(all)
+}
+
+/// Gives the lines of `raw[from..]` that are `wanted` to `f`, until it says no. Whole blocks
+/// without any are passed over quickly.
+fn each_line(
+    raw: &[u8],
+    from: usize,
+    wanted: impl Fn(&[u8]) -> bool,
+    mut f: impl FnMut(&[u8]) -> bool,
+) {
+    let mut at = from;
+    while at < raw.len() {
+        let mut end = raw.len().min(at + SAMPLE);
+        if end < raw.len() {
+            end = crate::scan::find(raw, end, b'\n').map_or(raw.len(), |i| i + 1);
+        }
+        let block = &raw[at..end];
+        if wanted(block) {
+            for l in block.split(|&b| b == b'\n').filter(|l| wanted(l)) {
+                if !f(l) {
+                    return;
+                }
+            }
+        }
+        at = end;
+    }
+}
+
+/// How the lines of a file are read. Most are in one set. When that was found out, not said,
+/// a line that cannot be in it is read in another: one of a legacy set in a file of UTF-8, or
+/// the other way round.
+#[derive(Debug)]
+pub struct Reading {
+    pub charset: Charset,
+    /// Nobody said which set it is.
+    guessed: bool,
+    second: Second,
+    /// The legacy set of the lines that are not UTF-8, once asked for.
+    odd: OnceLock<Option<&'static Encoding>>,
+}
+
+impl Reading {
+    pub fn new(charset: Charset, guessed: bool, second: Second) -> Reading {
+        Reading {
+            charset,
+            guessed,
+            second,
+            odd: OnceLock::new(),
+        }
+    }
+
+    /// The set of a line made of `parts`, one of `file`.
+    pub fn of(&self, parts: &[&[u8]], file: &[u8]) -> Charset {
+        use specular_subs::charset::{legacy, mostly_utf8, surely_utf8};
+        if !self.guessed || parts.iter().all(|p| p.is_ascii()) {
+            return self.charset;
+        }
+        let line = || match parts {
+            [one] => Cow::Borrowed(*one),
+            _ => Cow::Owned(parts.join(&b'\t')),
+        };
+        match self.charset {
+            Charset::Utf8 => {
+                if parts.iter().all(|p| std::str::from_utf8(p).is_ok()) || mostly_utf8(&line()) {
+                    return Charset::Utf8;
+                }
+                let odd = self.odd.get_or_init(|| {
+                    let mut all = Vec::new();
+                    let bad = |l: &[u8]| std::str::from_utf8(l).is_err();
+                    each_line(file, 0, bad, |l| {
+                        if !mostly_utf8(l) {
+                            all.extend_from_slice(&l[..l.len().min(SAMPLE)]);
+                            all.push(b'\n');
+                        }
+                        all.len() < SAMPLE
+                    });
+                    legacy(&all).map(|e| (self.second)(e, &all))
+                });
+                odd.map_or(Charset::Utf8, Charset::of)
+            }
+            Charset::Legacy(_) if surely_utf8(&line()) => Charset::Utf8,
+            c => c,
+        }
+    }
+
+    /// `line`, one of `file`, decoded.
+    pub fn text<'a>(&self, line: &'a [u8], file: &[u8]) -> Cow<'a, str> {
+        self.of(&[line], file).decode(line)
+    }
+
+    /// Any part of `file` decoded, line by line where that matters.
+    pub fn whole<'a>(&self, part: &'a [u8], file: &[u8]) -> Cow<'a, str> {
+        let one = match self.charset {
+            Charset::Utf8 => std::str::from_utf8(part).is_ok(),
+            Charset::Legacy(_) => false,
+            _ => true,
+        };
+        if one || !self.guessed {
+            return self.charset.decode(part);
+        }
+        let mut all = String::with_capacity(part.len() * 3 / 2);
+        for l in part.split_inclusive(|&b| b == b'\n') {
+            all.push_str(&self.text(l, file));
+        }
+        Cow::Owned(all)
+    }
+}
+
+/// The character set of a file by its [`sample`]; `dos` for DOS art (`.nfo`, `.diz`), `hint`
+/// a language code for the legacy guess. `None`: the bytes are not text.
 pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> {
+    detect_with(sample, dos, hint, as_guessed)
+}
+
+/// [`detect`], where `second` has the last word on a legacy set.
+pub fn detect_with(
+    sample: &[u8],
+    dos: bool,
+    hint: Option<&str>,
+    second: Second,
+) -> Option<Detected> {
     // Before UTF-16: its little-endian mark starts the UTF-32 one.
     if let Some(big) = specular_subs::charset::utf32_mark(sample) {
         let charset = if big {
@@ -179,14 +340,29 @@ pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> 
         Charset::Utf8
     } else if dos {
         Charset::Cp437
+    } else if specular_subs::charset::mostly_utf8(sample) {
+        Charset::Utf8
     } else {
         // Cut the sample at a line end so the guess does not see half a character.
         let cut = sample
             .iter()
             .rposition(|&b| b == b'\n')
             .map_or(sample.len(), |i| i + 1);
-        let e = specular_subs::charset::detect(&sample[..cut], hint);
-        Charset::of(e)
+        // The lines in UTF-8 apart: the file is what most of it is.
+        let (mut utf8, mut old) = (0, Vec::new());
+        for l in sample[..cut].split_inclusive(|&b| b == b'\n') {
+            if specular_subs::charset::surely_utf8(l) {
+                utf8 += l.len();
+            } else if !l.is_ascii() {
+                old.extend_from_slice(l);
+            }
+        }
+        if utf8 > old.len() {
+            Charset::Utf8
+        } else {
+            let e = specular_subs::charset::detect(&old, hint);
+            Charset::of(second(e, &old))
+        }
     };
     Some(Detected { charset, bom: 0 })
 }
@@ -204,6 +380,56 @@ mod tests {
         assert_eq!(cp437(0x01), '☺');
         assert_eq!(cp437(b'A'), 'A');
         assert_eq!(Charset::Cp437.decode(b"\xB0\xB1\xB2 ok\r\n"), "░▒▓ ok\r\n");
+    }
+
+    fn gbk(s: &str) -> Vec<u8> {
+        encoding_rs::GBK.encode(s).0.into_owned()
+    }
+
+    #[test]
+    fn names_far_down_count_too() {
+        let ascii = "2024-01-01 10:00:00 INFO started\n".repeat(3000);
+        let late = "2024-01-01 10:00:01 错误：连接超时，正在重试\n".repeat(20);
+        let found = |b: &[u8]| detect(&sample(b), false, None).map(|d| d.charset);
+        let mut b = ascii.clone().into_bytes();
+        assert!(b.len() > SAMPLE);
+        assert_eq!(found(&b), Some(Charset::Utf8));
+        b.extend(gbk(&late));
+        assert_eq!(found(&b), Some(Charset::Legacy(encoding_rs::GBK)));
+        let mut b = ascii.into_bytes();
+        b.extend(late.bytes());
+        assert_eq!(found(&b), Some(Charset::Utf8));
+    }
+
+    #[test]
+    fn a_file_in_two_sets() {
+        let a = "第一个程序写的：服务已经启动\n";
+        let b = "第二个程序写的：连接超时，正在重试\n";
+        for (utf8, old) in [(5, 2), (2, 5)] {
+            let mut file = Vec::new();
+            for _ in 0..utf8 {
+                file.extend(a.bytes());
+            }
+            for _ in 0..old {
+                file.extend(gbk(b));
+            }
+            let d = detect(&sample(&file), false, None).unwrap();
+            let gb = Charset::Legacy(encoding_rs::GBK);
+            assert_eq!(d.charset, if utf8 > old { Charset::Utf8 } else { gb });
+            let r = Reading::new(d.charset, true, as_guessed);
+            assert_eq!(r.whole(&file, &file), a.repeat(utf8) + &b.repeat(old));
+            // What the user said holds for all of it.
+            let r = Reading::new(gb, false, as_guessed);
+            assert!(!r.whole(&file, &file).contains(a));
+        }
+        // A bad byte harms one character (of three bytes), on whatever line it is.
+        let mut file = a.repeat(9).into_bytes();
+        file.extend(b"plain w\xf4rds\n");
+        file[40] = 0xFF;
+        let r = Reading::new(Charset::Utf8, true, as_guessed);
+        let s = r.whole(&file, &file);
+        assert!(s.ends_with("plain w\u{fffd}rds\n"), "{s}");
+        assert_eq!(s.matches('\u{fffd}').count(), 4, "{s}");
     }
 
     #[test]

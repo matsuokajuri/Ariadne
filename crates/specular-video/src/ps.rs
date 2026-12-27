@@ -5,7 +5,10 @@
 //! - Pack headers of either version, system headers, padding and DVD navigation packs are
 //!   walked by their lengths; the first video stream (0xE0–0xEF) and one sound stream are
 //!   taken: AC-3 in private stream 1 first (a DVD's first audio stream), else MPEG audio
-//!   (0xC0–0xDF), DVD LPCM or DTS.
+//!   (0xC0–0xDF), DVD LPCM or DTS. [`audio_tracks`] lists all of them, [`subtitles`] a
+//!   DVD's sub-pictures.
+//! - The clock may start again in the middle: a DVD title in several parts, files joined end
+//!   to end. The times after it go on from those before ([`Runs`]).
 //! - Video samples are pictures, cut at start codes across PES packets (a field pair is one
 //!   sample): a PES packet's PTS belongs to the first picture that starts in it, and pictures
 //!   without one are timed from their GOP's temporal references.
@@ -15,6 +18,9 @@
 //! that packet's payload in the top 16 bits of [`Sample::offset`] (files are far below 2^48
 //! bytes); [`PsLayout::read`] gathers its bytes from that packet on.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::extras::{Packet as SubPacket, SubStream, TrackInfo};
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
     VideoTrack,
@@ -226,6 +232,102 @@ struct Piece {
     len: usize,
     pts: Option<i64>,
     dts: Option<i64>,
+    /// How often the clock had started again before it.
+    run: usize,
+}
+
+/// A pack header's clock (90 kHz).
+fn pack_clock(data: &[u8], at: usize) -> Option<i64> {
+    let b = data.get(at + 4..at + 9)?;
+    if b[0] >> 4 == 2 {
+        return Some(ts33(b));
+    }
+    (b[0] >> 6 == 1).then(|| {
+        i64::from(b[0] >> 3 & 7) << 30
+            | i64::from(b[0] & 3) << 28
+            | i64::from(b[1]) << 20
+            | i64::from(b[2] >> 3) << 15
+            | i64::from(b[2] & 3) << 13
+            | i64::from(b[3]) << 5
+            | i64::from(b[4] >> 3)
+    })
+}
+
+/// The stretches of a stream between which its clock starts again.
+#[derive(Default)]
+struct Runs {
+    /// The last clock before each new start, and the first after it.
+    jumps: Vec<(i64, i64)>,
+    /// What to add to the times of each stretch.
+    shift: Vec<i64>,
+}
+
+impl Runs {
+    /// Whether the clock went from `last` to `now` without a break. (It runs evenly; it
+    /// stands still, and then jumps, only where nothing is sent for a while.)
+    fn goes_on(last: i64, now: i64) -> bool {
+        (last - 9_000..=last + 10 * 90_000).contains(&now)
+    }
+
+    /// Lines the stretches up by the times of `pieces`.
+    fn settle(&mut self, pieces: &[Piece]) {
+        let mut spans: Vec<Option<(i64, i64)>> = vec![None; self.jumps.len() + 1];
+        for p in pieces {
+            if let (Some(t), Some(s)) = (p.pts, spans.get_mut(p.run)) {
+                *s = Some(s.map_or((t, t), |(a, b)| (a.min(t), b.max(t))));
+            }
+        }
+        self.shift = vec![0];
+        // The latest time so far, on the common timeline.
+        let mut high = spans[0].map(|s| s.1);
+        for (i, &(last, first)) in self.jumps.iter().enumerate() {
+            let before = self.shift[i];
+            let clock = before + last - first;
+            let shift = match (high, spans[i + 1]) {
+                (Some(high), Some((low, _))) => {
+                    let near = |s: i64| (low + s - high).abs() < 5 * 90_000;
+                    if near(clock) {
+                        clock.max(high + 3_600 - low)
+                    } else if near(before) {
+                        // Only the pack headers' clock did.
+                        before
+                    } else {
+                        high + 3_600 - low
+                    }
+                }
+                _ => clock,
+            };
+            high = high.max(spans[i + 1].map(|s| s.1 + shift));
+            self.shift.push(shift);
+        }
+    }
+
+    /// Puts `pieces` on the common timeline.
+    fn apply(&self, pieces: &mut [Piece]) {
+        for p in pieces {
+            let s = self.shift.get(p.run).copied().unwrap_or(0);
+            p.pts = p.pts.map(|t| t + s);
+            p.dts = p.dts.map(|t| t + s);
+        }
+    }
+}
+
+/// Whether the clock starts again somewhere in `data`, as far as looking in a few places
+/// tells.
+fn clock_restarts(data: &[u8]) -> bool {
+    let mut last = i64::MIN;
+    (0..24).any(|k| {
+        let from = data.len() / 24 * k;
+        let near = &data[..data.len().min(from + (64 << 10))];
+        let mut at = resync(near, from);
+        while let Some(a) = at.filter(|&a| near[a + 3] != PACK) {
+            at = resync(near, a + 4);
+        }
+        let Some(now) = at.and_then(|a| pack_clock(data, a)) else {
+            return false;
+        };
+        std::mem::replace(&mut last, now) > now
+    })
 }
 
 /// Every PES packet in `ranges`, by stream (id and substream).
@@ -233,8 +335,10 @@ fn walk(
     data: &[u8],
     ranges: &[std::ops::Range<usize>],
     mut f: impl FnMut(u8, u8, Piece) -> Result<()>,
-) -> Result<()> {
+) -> Result<Runs> {
+    let mut runs = Runs::default();
     for r in ranges {
+        let mut clock = None;
         let mut at = if r.start == 0 {
             0
         } else {
@@ -257,6 +361,14 @@ fn walk(
             if p.code == END {
                 continue;
             }
+            if p.code == PACK {
+                if let Some(now) = pack_clock(data, p.at)
+                    && let Some(last) = clock.replace(now).filter(|&l| !Runs::goes_on(l, now))
+                {
+                    runs.jumps.push((last, now));
+                }
+                continue;
+            }
             if let Some(pes) = pes(data, &p) {
                 f(
                     pes.stream,
@@ -267,12 +379,13 @@ fn walk(
                         len: pes.payload.len(),
                         pts: pes.pts,
                         dts: pes.dts,
+                        run: runs.jumps.len(),
                     },
                 )?;
             }
         }
     }
-    Ok(())
+    Ok(runs)
 }
 
 /// The sound codings a programme stream carries, best first.
@@ -293,23 +406,169 @@ fn audio_rank(stream: u8, sub: u8) -> Option<(u8, AudioCodec)> {
     })
 }
 
+/// A sound stream's id for [`parse_with`]: the stream and its substream.
+fn track_id(stream: u8, sub: u8) -> u64 {
+    u64::from(stream) << 8 | u64::from(sub)
+}
+
+/// The stretches of `data` that say which streams there are: its start and a few places
+/// further on, for those that begin later.
+fn glimpses(data: &[u8]) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::with_capacity(8);
+    out.push(0..data.len().min(EDGE));
+    if data.len() > 4 * EDGE {
+        for k in 1..8 {
+            let at = data.len() / 8 * k;
+            out.push(at..at + (1 << 20));
+        }
+    }
+    out
+}
+
+/// The sound tracks, when there are several.
+pub fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    if sniff_es(data) || !sniff(data) {
+        return Vec::new();
+    }
+    let mut found: BTreeMap<(u8, u8), Vec<Piece>> = BTreeMap::new();
+    let _ = walk(data, &glimpses(data), |stream, sub, p| {
+        if audio_rank(stream, sub).is_some() {
+            let list = found.entry((stream, sub)).or_default();
+            if list.len() < 8 {
+                list.push(p);
+            }
+        }
+        Ok(())
+    });
+    if found.len() < 2 {
+        return Vec::new();
+    }
+    let main = main_sound(found.keys().copied());
+    found
+        .iter()
+        .filter_map(|(&(stream, sub), pieces)| {
+            let (_, codec) = audio_rank(stream, sub)?;
+            let layout = PsLayout { stream, sub };
+            let t = audio_track(data, layout, codec, pieces, 0, true);
+            let mut movie = Movie {
+                audio: Some(t),
+                ..Movie::default()
+            };
+            crate::complete(data, &mut movie);
+            let t = movie.audio?;
+            Some(TrackInfo {
+                id: track_id(stream, sub),
+                codec: t.codec.name(),
+                default: main == Some((stream, sub)),
+                channels: t.channels,
+                ..TrackInfo::default()
+            })
+        })
+        .collect()
+}
+
+/// The sound stream that plays unless another is asked for.
+fn main_sound(all: impl Iterator<Item = (u8, u8)>) -> Option<(u8, u8)> {
+    all.filter_map(|(stream, sub)| Some((audio_rank(stream, sub)?.0, stream, sub)))
+        .min()
+        .map(|(_, stream, sub)| (stream, sub))
+}
+
+/// A DVD's sub-picture streams. Their colours and languages are in the disc's `.IFO`, not
+/// here.
+pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    if sniff_es(data) || !sniff(data) {
+        return Vec::new();
+    }
+    let mut list: BTreeMap<u8, Vec<Piece>> = BTreeMap::new();
+    let whole = 0..data.len();
+    let walked = walk(data, std::slice::from_ref(&whole), |stream, sub, p| {
+        if stream == PRIVATE1 && (0x20..=0x3F).contains(&sub) {
+            list.entry(sub).or_default().push(p);
+        }
+        Ok(())
+    });
+    if walked.is_err() || list.is_empty() {
+        return Vec::new();
+    }
+    // On the picture's timeline.
+    let Ok((movie, runs, origin)) = demux(data, true, None) else {
+        return Vec::new();
+    };
+    let Some(v) = movie.video.as_ref() else {
+        return Vec::new();
+    };
+    let size = format!("size: {}x{}\n", v.width.max(1), v.height.max(1));
+    list.into_iter()
+        .map(|(sub, mut pieces)| {
+            runs.apply(&mut pieces);
+            // A sub-picture says how long it is; it may take several packets.
+            let mut packets: Vec<SubPacket> = Vec::new();
+            let mut open: Option<(i64, Vec<u8>)> = None;
+            for p in pieces {
+                let bytes = &data[p.payload_start..p.payload_start + p.len];
+                match (&mut open, p.pts) {
+                    (o, Some(t)) => *o = Some((t - origin, bytes.to_vec())),
+                    (Some(o), None) => o.1.extend_from_slice(bytes),
+                    (None, None) => continue,
+                }
+                let whole = open.as_ref().is_some_and(|(_, b)| {
+                    b.len() > 2 && b.len() >= usize::from(u16::from_be_bytes([b[0], b[1]]))
+                });
+                if whole && let Some((t, b)) = open.take() {
+                    packets.push(SubPacket {
+                        start_us: t * 100 / 9,
+                        dur_us: None,
+                        data: b,
+                    });
+                }
+            }
+            SubStream {
+                info: TrackInfo {
+                    id: track_id(PRIVATE1, sub),
+                    codec: "S_VOBSUB".into(),
+                    ..TrackInfo::default()
+                },
+                private: size.clone().into_bytes(),
+                packets,
+            }
+        })
+        .filter(|s| !s.packets.is_empty())
+        .collect()
+}
+
 /// Parses a programme stream or a bare MPEG video stream. With `samples`, every picture and
 /// sound packet is listed; without, only the ends of the file are read.
 pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
+    parse_with(data, samples, None)
+}
+
+/// [`parse`] with the sound stream `audio` (an id from [`audio_tracks`]).
+pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
     if sniff_es(data) {
         return parse_es(data, samples);
     }
+    demux(data, samples, audio).map(|d| d.0)
+}
+
+/// The movie in a programme stream; the stretches of its clock, lined up, and the time on
+/// them that is the movie's 0.
+fn demux(data: &[u8], samples: bool, wanted: Option<u64>) -> Result<(Movie, Runs, i64)> {
     if !sniff(data) {
         return Err(bad("not an MPEG programme stream"));
     }
     let whole = 0..data.len();
-    let ranges: Vec<std::ops::Range<usize>> = if samples || data.len() <= 2 * EDGE {
+    // Between the ends the clock may start again; how long it is, all of it says then.
+    let all = samples
+        || data.len() <= 2 * EDGE
+        || !specular_core::fill::pending(data) && clock_restarts(data);
+    let ranges: Vec<std::ops::Range<usize>> = if all {
         vec![whole]
     } else {
         vec![0..EDGE, data.len() - EDGE..data.len()]
     };
     let mut video_id: Option<u8> = None;
-    let mut audio: Option<(u8, u8, u8, AudioCodec)> = None;
+    let mut sounds = BTreeSet::new();
     let mut vpieces: Vec<Piece> = Vec::new();
     let mut apieces: Vec<Piece> = Vec::new();
     // First pass over the head: which streams there are.
@@ -318,17 +577,20 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         if (0xE0..=0xEF).contains(&stream) {
             video_id.get_or_insert(stream);
         }
-        if let Some((rank, codec)) = audio_rank(stream, sub)
-            && audio.as_ref().is_none_or(|a| rank < a.2)
-        {
-            audio = Some((stream, sub, rank, codec));
+        if audio_rank(stream, sub).is_some() {
+            sounds.insert((stream, sub));
         }
         Ok(())
     })?;
+    // One that begins later is there to be asked for, too.
+    let asked = wanted.map(|id| ((id >> 8) as u8, id as u8));
+    let audio = asked
+        .or_else(|| main_sound(sounds.iter().copied()))
+        .and_then(|(stream, sub)| Some((stream, sub, audio_rank(stream, sub)?.1)));
     if video_id.is_none() && audio.is_none() {
         return Err(Error::Unsupported("no video or sound in the stream".into()));
     }
-    walk(data, &ranges, |stream, sub, piece| {
+    let mut runs = walk(data, &ranges, |stream, sub, piece| {
         if Some(stream) == video_id {
             vpieces.push(piece);
         } else if audio.as_ref().is_some_and(|a| a.0 == stream && a.1 == sub) {
@@ -339,10 +601,16 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         }
         Ok(())
     })?;
+    runs.settle(if vpieces.is_empty() {
+        &apieces
+    } else {
+        &vpieces
+    });
+    runs.apply(&mut vpieces);
     let mut origin = vpieces
         .iter()
-        .chain(&apieces)
         .filter_map(|p| p.pts)
+        .chain(apieces.iter().filter(|p| p.run == 0).filter_map(|p| p.pts))
         .min()
         .unwrap_or(0);
     let mut movie = Movie {
@@ -353,17 +621,33 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
     };
     if let Some(id) = video_id {
         let layout = PsLayout { stream: id, sub: 0 };
-        let mut v = video_track(data, layout, &vpieces, origin, samples)?;
+        let (mut v, later) = video_track(data, layout, &vpieces, origin, true)?;
+        // Pictures without times of their own can reach into the next stretch.
+        if later.iter().any(|&t| t > 0) {
+            for p in &mut vpieces {
+                let t = later.get(p.run).copied().unwrap_or(0);
+                p.pts = p.pts.map(|p| p + t);
+                p.dts = p.dts.map(|p| p + t);
+            }
+            for (s, t) in runs.shift.iter_mut().zip(&later) {
+                *s += t;
+            }
+            (v, _) = video_track(data, layout, &vpieces, origin, true)?;
+        }
         // A picture without a PTS shown before the first one with a PTS (an I picture
         // whose packet only has a DTS, ahead of the B pictures after it): the movie starts
         // with it, not before it (it was cut as lying before the start).
         if let Some(early) = v.samples.iter().map(|s| s.cts).min().filter(|&c| c < 0) {
             origin += early;
-            v = video_track(data, layout, &vpieces, origin, samples)?;
+            (v, _) = video_track(data, layout, &vpieces, origin, true)?;
+        }
+        if !samples {
+            v.samples.clear();
         }
         movie.video = Some(v);
     }
-    if let Some((stream, sub, _, codec)) = audio {
+    runs.apply(&mut apieces);
+    if let Some((stream, sub, codec)) = audio {
         movie.audio = Some(audio_track(
             data,
             PsLayout { stream, sub },
@@ -379,7 +663,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         .map_or(0, |v| v.duration)
         .max(movie.audio.as_ref().map_or(0, |a| a.duration));
     movie.duration_us = (d > 0).then(|| d * 1_000_000 / 90_000);
-    Ok(movie)
+    Ok((movie, runs, origin))
 }
 
 /// A picture found in the video stream: where it starts (the first header byte of its
@@ -425,13 +709,15 @@ impl Es<'_> {
     }
 }
 
+/// The video track; and by how much the pictures of each stretch of the clock have to come
+/// later, not to start before those of the one before have ended.
 fn video_track(
     data: &[u8],
     layout: PsLayout,
     pieces: &[Piece],
     origin: i64,
     samples: bool,
-) -> Result<VideoTrack> {
+) -> Result<(VideoTrack, Vec<i64>)> {
     let mut starts = Vec::with_capacity(pieces.len());
     let mut pos = 0u64;
     for p in pieces {
@@ -479,7 +765,15 @@ fn video_track(
     let mut config: Vec<u8> = Vec::new();
     let mut used_pts = vec![false; pieces.len()];
     let (mut started, mut leading_b, mut closed) = (false, false, false);
+    let mut run = 0;
     for &(k, off, pos, code) in &codes {
+        if pieces[k].run != run {
+            // Another recording: nothing in it predicts from the one before.
+            run = pieces[k].run;
+            (started, in_picture, open_field) = (false, false, None);
+            header_start = None;
+            gop += 1;
+        }
         match code {
             0xB3 | 0xB8 => {
                 if in_picture {
@@ -617,6 +911,27 @@ fn video_track(
         last_base = Some((p.gop, base, n));
         times.push((pts, p.dts));
     }
+    let mut spans: Vec<Option<(i64, i64)>> = Vec::new();
+    for (p, &(t, _)) in pics.iter().zip(&times) {
+        let r = pieces[p.piece].run;
+        if spans.len() <= r {
+            spans.resize(r + 1, None);
+        }
+        spans[r] = Some(spans[r].map_or((t, t), |(a, b)| (a.min(t), b.max(t))));
+    }
+    let (mut add, mut high) = (0, None::<i64>);
+    let later: Vec<i64> = spans
+        .iter()
+        .map(|s| {
+            if let Some((low, top)) = *s {
+                if let Some(h) = high {
+                    add += (h + frame_ticks - (low + add)).max(0);
+                }
+                high = Some(high.map_or(top + add, |h: i64| h.max(top + add)));
+            }
+            add
+        })
+        .collect();
     // Two pictures stamped with the same time (muxers do that) stay two frames: the later
     // in decoding order a tick after.
     let mut by_time: Vec<usize> = (0..times.len()).collect();
@@ -682,7 +997,7 @@ fn video_track(
         }
         v.interlaced = s.mpeg2 && !s.progressive;
     }
-    Ok(v)
+    Ok((v, later))
 }
 
 /// The piece and payload offset of stream position `pos`.
@@ -808,9 +1123,10 @@ fn parse_es(data: &[u8], samples: bool) -> Result<Movie> {
             len: ES_PIECE.min(data.len() - at),
             pts: (at == 0).then_some(0),
             dts: None,
+            run: 0,
         })
         .collect();
-    let mut v = video_track(data, PsLayout { stream: 0, sub: 0 }, &pieces, 0, true)?;
+    let (mut v, _) = video_track(data, PsLayout { stream: 0, sub: 0 }, &pieces, 0, true)?;
     // Contiguous bytes: the samples are plain ranges.
     v.layout = Layout::Contiguous;
     for s in &mut v.samples {
@@ -827,4 +1143,74 @@ fn parse_es(data: &[u8], samples: bool) -> Result<Movie> {
         video: Some(v),
         ..Movie::default()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(run: usize, pts: i64) -> Piece {
+        Piece {
+            at: 0,
+            payload_start: 0,
+            len: 0,
+            pts: Some(pts),
+            dts: None,
+            run,
+        }
+    }
+
+    fn lined_up(jumps: &[(i64, i64)], times: &[(usize, i64)]) -> Vec<i64> {
+        let mut pieces: Vec<Piece> = times.iter().map(|t| at(t.0, t.1)).collect();
+        let mut runs = Runs {
+            jumps: jumps.to_vec(),
+            shift: Vec::new(),
+        };
+        runs.settle(&pieces);
+        runs.apply(&mut pieces);
+        pieces.iter().filter_map(|p| p.pts).collect()
+    }
+
+    /// Files joined end to end: each goes on where the one before stops.
+    #[test]
+    fn joined_files_follow_each_other() {
+        let t = lined_up(
+            &[(900_000, 0), (450_000, 0)],
+            &[
+                (0, 45_000),
+                (0, 945_000),
+                (1, 45_000),
+                (1, 495_000),
+                (2, 45_000),
+            ],
+        );
+        assert!(t.windows(2).all(|w| w[0] < w[1]), "{t:?}");
+        assert!((t[2] - t[1]) < 90_000 && (t[4] - t[3]) < 90_000, "{t:?}");
+        // What is inside each piece keeps its length.
+        assert_eq!((t[1] - t[0], t[3] - t[2]), (900_000, 450_000));
+    }
+
+    /// Only the pack headers' clock starts again; the packets' times go on by themselves.
+    #[test]
+    fn times_that_go_on_are_left_alone() {
+        let times = [(0, 45_000), (0, 945_000), (1, 948_600), (1, 990_000)];
+        let t = lined_up(&[(900_000, 0)], &times);
+        assert_eq!(t, [45_000, 945_000, 948_600, 990_000]);
+    }
+
+    #[test]
+    fn a_pack_header_s_clock() {
+        // MPEG-2: 33 bits in three pieces, marker bits between.
+        let t: i64 = 0x1_2345_6789;
+        let b = [
+            0x44 | (t >> 27 & 0x38) as u8 | (t >> 28 & 3) as u8,
+            (t >> 20) as u8,
+            (t >> 12 & 0xF8) as u8 | 4 | (t >> 13 & 3) as u8,
+            (t >> 5) as u8,
+            (t << 3 & 0xF8) as u8 | 4,
+        ];
+        let d = [&[0, 0, 1, 0xBA][..], &b].concat();
+        assert_eq!(pack_clock(&d, 0), Some(t));
+        assert_eq!(pack_clock(&d[..8], 0), None);
+    }
 }

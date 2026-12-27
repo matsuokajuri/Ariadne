@@ -320,6 +320,8 @@ pub fn convert(pkg: Package) -> Option<Made> {
     let size = show.kid("sldSz");
     let get = |n: &str, d: f64| size.and_then(|s| s.num(n)).unwrap_or(d) / super::draw::EMU;
     let (w, h) = (get("cx", 9_144_000.0), get("cy", 6_858_000.0));
+    let usual = (w, h);
+    let drawing = show.flag("drawing") == Some(true);
     let mut masters: HashMap<String, Master> = HashMap::new();
     let mut layouts: HashMap<String, Sheet> = HashMap::new();
     let defaults = show.kid("defaultTextStyle").cloned();
@@ -352,6 +354,8 @@ pub fn convert(pkg: Package) -> Option<Made> {
     let mut kit = Kit::new(None);
     kit.open = show.at("open") == Some("1");
     let mut html = String::new();
+    // 第一页多大。
+    let mut first = None;
     let mut pages = Vec::new();
     let mut review = Review::default();
     let who = people(&pkg, &rels);
@@ -372,6 +376,21 @@ pub fn convert(pkg: Package) -> Option<Made> {
                 shapes::note(t!("无法读取此幻灯片"), w, h)
             );
             continue;
+        };
+        // 从开放文档换来的，每一页自己写着多大；网页里和第一页不一样的另起一种纸。
+        let own = |n: &str| slide.e.num(n).map(|v| v / super::draw::EMU);
+        let (w, h) = (own("cx").unwrap_or(w), own("cy").unwrap_or(h));
+        let first = *first.get_or_insert((w, h));
+        let paper = if (w - first.0).abs() < 0.01 && (h - first.1).abs() < 0.01 {
+            String::new()
+        } else {
+            let _ = write!(
+                html,
+                "<style>@page p{n}{{margin:0;size:{}pt {}pt}}</style>",
+                r2(w),
+                r2(h)
+            );
+            format!("page:p{n};")
         };
         let layout_path = if *is_layout {
             Some(path.clone())
@@ -453,7 +472,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         };
         let _ = write!(
             html,
-            r#"<div class="page"{} style="width:{}pt;height:{}pt">"#,
+            r#"<div class="page"{} style="{paper}width:{}pt;height:{}pt">"#,
             link::marks(
                 &std::iter::once(path.as_str())
                     .chain(slide.e.at("name"))
@@ -531,7 +550,13 @@ pub fn convert(pkg: Package) -> Option<Made> {
             })
             .and_then(|t| t.kid("txBody"))
             .map(|t| t.all("p").map(|p| p.words()).collect::<Vec<_>>().join(" "));
-        let title = if *is_layout {
+        let title = if drawing {
+            // 自动起的名字（“page1”）不算。
+            slide.e.at("name").map(str::to_owned).filter(|n| {
+                !n.strip_prefix("page")
+                    .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+            })
+        } else if *is_layout {
             slide
                 .e
                 .kid("cSld")
@@ -563,9 +588,10 @@ pub fn convert(pkg: Package) -> Option<Made> {
     Some(Made {
         html,
         kit,
-        size: (w, h),
+        size: first.unwrap_or(usual),
         pages,
         flow: false,
+        drawing,
         open: show.at("open") == Some("1"),
         review,
     })

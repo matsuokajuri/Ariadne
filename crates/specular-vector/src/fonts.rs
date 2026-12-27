@@ -44,6 +44,8 @@ pub struct Face {
     pub descent: f32,
     /// Synthesised italic: the font has no italic of its own.
     pub fake_italic: bool,
+    /// Asked for bold, and the font has none.
+    pub fake_bold: bool,
     glyphs: Mutex<HashMap<u32, Option<Arc<Glyph>>>>,
 }
 
@@ -101,7 +103,8 @@ impl Face {
     ) -> Option<Face> {
         let font = FontRef::from_index((*data).as_ref(), index).ok()?;
         let axes = font.axes();
-        let coords = if bold && axes.iter().any(|a| a.tag() == Tag::new(b"wght")) {
+        let varies = axes.iter().any(|a| a.tag() == Tag::new(b"wght"));
+        let coords = if bold && varies {
             let loc = axes.location([(Tag::new(b"wght"), 700.0)]);
             loc.coords().to_vec()
         } else {
@@ -123,6 +126,7 @@ impl Face {
             ascent: m.ascent,
             descent: m.descent,
             fake_italic,
+            fake_bold: bold && !varies,
             glyphs: Mutex::new(HashMap::new()),
         })
     }
@@ -140,6 +144,7 @@ impl Face {
             ascent: above * 1.2,
             descent: -below,
             fake_italic: true,
+            fake_bold: false,
             glyphs: Mutex::new(HashMap::new()),
         }
     }
@@ -473,6 +478,26 @@ impl Fonts {
             return Some(self.bundled.clone());
         }
         self.fallbacks.iter().find(|f| f.has(c)).cloned()
+    }
+
+    /// As [`Fonts::fallback_for`], in the style asked for when that font has it.
+    pub fn fallback_styled(
+        &self,
+        primary: &Face,
+        c: char,
+        bold: bool,
+        italic: bool,
+    ) -> Option<Arc<Face>> {
+        let plain = self.fallback_for(primary, c)?;
+        if !bold && !italic {
+            return Some(plain);
+        }
+        if Arc::ptr_eq(&plain, &self.bundled) {
+            return Some(self.default_face(bold));
+        }
+        self.system_face(&plain.family, bold, italic)
+            .filter(|f| f.has(c))
+            .or(Some(plain))
     }
 
     fn system_face(&self, family: &str, bold: bool, italic: bool) -> Option<Arc<Face>> {

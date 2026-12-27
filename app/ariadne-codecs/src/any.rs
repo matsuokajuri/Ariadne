@@ -12,6 +12,7 @@ use std::borrow::Cow;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use specular_core::Source;
+use specular_video::extras::TrackInfo;
 use specular_video::foreign::{Gather, Gathered, OWN, Opened, Trouble};
 use specular_video::mp4::{
     AudioCodec, AudioTrack, Codec, Colour, Edit, Error, Layout, Movie, Result, Sample, SoundExtra,
@@ -317,7 +318,13 @@ pub fn rescue(source: &Source, m: &mut Movie, what: Trouble) {
             let fits = |s: &Stream| ask && kind(s) && known(s);
             let named = |s: &Stream| fits(s) && id.is_some_and(|id| s.get(N::Id) == id as i64);
             let first = || streams.iter().position(fits);
-            streams.iter().position(named).or_else(first)
+            // 有的容器两边编号不一样，就按次序找。
+            let nth = || {
+                let mut all = (0..streams.len()).filter(|i| kind(&streams[*i]));
+                let i = all.nth(id.and(Some(what.nth))?)?;
+                fits(&streams[i]).then_some(i)
+            };
+            streams.iter().position(named).or_else(nth).or_else(first)
         };
         let v = find(what.picture, is_picture, None);
         let a = find(what.sound, is_sound, what.track);
@@ -413,23 +420,57 @@ fn again(source: &Source, name: &str, deep: bool, want: &[usize], m: &mut Movie)
 }
 
 /// 上一个兜底打开的文件：放一首歌要问好几次，不用每次从头拆。
-static RECENT: Mutex<Option<(std::path::PathBuf, usize, bool, Movie)>> = Mutex::new(None);
+static RECENT: Mutex<Option<(Asked, Movie)>> = Mutex::new(None);
+
+/// 哪个文件（路径、大小），要不要样本表，听第几路。
+type Asked = (std::path::PathBuf, usize, bool, Option<u64>);
 
 /// 谁都不认识的容器。
-pub fn last(source: &Source, samples: bool) -> Option<Result<Movie>> {
+pub fn last(source: &Source, samples: bool, track: Option<u64>) -> Option<Result<Movie>> {
     let data = source.bytes();
-    let key = (source.path().to_owned(), data.len(), samples);
+    let key = (source.path().to_owned(), data.len(), samples, track);
     let mut recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((p, n, s, m)) = recent.as_ref()
-        && (p, n, s) == (&key.0, &key.1, &key.2)
+    if let Some((k, m)) = recent.as_ref()
+        && *k == key
     {
         return Some(Ok(m.clone()));
     }
-    let r = whole(source, samples)?;
+    let r = whole(source, samples, track)?;
     if let Ok(m) = &r {
-        *recent = Some((key.0, key.1, key.2, m.clone()));
+        *recent = Some((key, m.clone()));
     }
     Some(r)
+}
+
+/// 这种容器里的几条声音；编号是第几路。
+pub fn tracks(source: &Source) -> Vec<TrackInfo> {
+    if !recognises(source, false) {
+        return Vec::new();
+    }
+    let Ok(Some(f)) = File::open(source, &extension(source), true) else {
+        return Vec::new();
+    };
+    let sounds = f.streams.iter().enumerate().filter(|(_, s)| is_sound(s));
+    let first = sounds.clone().find(|(_, s)| known(s)).map(|(i, _)| i);
+    sounds
+        .map(|(i, s)| {
+            let said = |k: &str| {
+                let key = format!("{i}:{k}");
+                let mut all = f.stream_tags.iter();
+                let (_, v) = all.find(|t| t.0.eq_ignore_ascii_case(&key))?;
+                Some(v.trim().to_owned()).filter(|v| !v.is_empty())
+            };
+            TrackInfo {
+                id: i as u64,
+                codec: s.title.clone(),
+                lang: said("language").filter(|l| l != "und"),
+                name: said("title"),
+                default: first == Some(i),
+                channels: u16::try_from(s.get(N::Channels)).unwrap_or(0),
+                ..TrackInfo::default()
+            }
+        })
+        .collect()
 }
 
 /// 像不像 ffmpeg 认识的文件；`sure`：内容就像，不只是扩展名对。解码进程起不来的时候说不准，
@@ -459,7 +500,7 @@ pub fn open(
     }
 }
 
-fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
+fn whole(source: &Source, samples: bool, track: Option<u64>) -> Option<Result<Movie>> {
     let (data, name) = (source.bytes(), extension(source));
     if !recognises(source, false) {
         return None;
@@ -474,7 +515,10 @@ fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
         let good = streams.iter().position(|s| kind(s) && known(s));
         good.or_else(|| streams.iter().position(|s| fits(&s)))
     };
-    let (v, a) = (find(is_picture), find(is_sound));
+    let asked = track
+        .and_then(|t| usize::try_from(t).ok())
+        .filter(|i| streams.get(*i).is_some_and(is_sound));
+    let (v, a) = (find(is_picture), asked.or_else(|| find(is_sound)));
     let (format, length, start) = (std::mem::take(&mut f.format), f.length, f.start);
     if v.is_none() && a.is_none() {
         return None;

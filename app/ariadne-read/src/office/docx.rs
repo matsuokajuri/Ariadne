@@ -8,7 +8,7 @@ use super::numbers;
 use super::review::{self, Mark, Review};
 use super::shapes::{self, Host, TextSetup};
 use super::xml::{El, Package, Rels, escape, number, truth};
-use super::{Made, link};
+use super::{Made, bend, link};
 
 struct Style {
     kind: String,
@@ -746,11 +746,23 @@ impl Word {
         self.anchor(
             &[&json(&hr), &x, &json(&vr), &y],
             wrap,
-            false,
+            (false, 0),
             [dv, dh, dv, dh],
             "both",
             &format!("{style}{height}"),
             inner,
+        )
+    }
+
+    /// 浮动的东西叠在第几层：文件里写了的照写的，没写的按出现的先后。
+    fn level(&mut self, given: Option<f64>) -> i64 {
+        given.map_or_else(
+            || {
+                self.z += 1;
+                self.z
+            },
+            // 浏览器的层次号是 32 位的。
+            |z| z.clamp(0.0, 2e9) as i64,
         )
     }
 
@@ -759,13 +771,12 @@ impl Word {
         &mut self,
         at: &[&str; 4],
         wrap: &str,
-        behind: bool,
+        (behind, level): (bool, i64),
         gap: [f64; 4],
         side: &str,
         style: &str,
         inner: &str,
     ) -> String {
-        self.z += 1;
         let data = format!(
             r#"{{"hr":{},"x":{},"vr":{},"y":{},"wrap":"{wrap}","behind":{behind},"gap":[{},{},{},{}],"side":"{side}","z":{}}}"#,
             at[0],
@@ -776,7 +787,7 @@ impl Word {
             r2(gap[1]),
             r2(gap[2]),
             r2(gap[3]),
-            self.z
+            level
         );
         format!(
             r#"<span class="an" data-a='{}' style="{style}">{inner}</span>"#,
@@ -1721,21 +1732,20 @@ impl Word {
         };
         let gap = ["distT", "distR", "distB", "distL"].map(|n| d.num(n).unwrap_or(0.0) / EMU);
         // 整页的底垫在所有东西下面。
-        let z = self.z;
-        if d.flag("paper") == Some(true) {
-            self.z = -3;
-        }
-        let a = self.anchor(
+        let level = if d.flag("paper") == Some(true) {
+            -2
+        } else {
+            self.level(d.num("relativeHeight"))
+        };
+        self.anchor(
             &[&hr, &x, &vr, &y],
             kind,
-            d.flag("behindDoc") == Some(true),
+            (d.flag("behindDoc") == Some(true), level),
             gap,
             side,
             &style,
             &inner,
-        );
-        self.z = self.z.max(z);
-        a
+        )
     }
 
     /// 老的 VML 图形：图片、文本框、艺术字（水印）。
@@ -1750,6 +1760,59 @@ impl Word {
             }
         }
         out
+    }
+
+    /// 变了形的旧式艺术字；拉直撑满的那种返回 `None`。
+    fn bent(
+        &self,
+        e: &El,
+        text: &str,
+        size: (f64, f64),
+        fill: Option<Color>,
+        kit: &mut Kit,
+    ) -> Option<String> {
+        let kind = e.at("type")?.rsplit("_t").next()?.parse().ok()?;
+        let adjust: Vec<Option<f64>> = e.at("adj").unwrap_or("").split(',').map(number).collect();
+        let (name, adjust) = bend::old(kind, &adjust)?;
+        if name == "textPlain" {
+            return None;
+        }
+        let adjust = adjust.into_iter().map(|(k, v)| (k, v as f64)).collect();
+        let lines = bend::preset(name, &adjust, size.0, size.1)?;
+        let style = e.kid("textpath").and_then(|t| t.at("style")).unwrap_or("");
+        let style = style.replace("&quot;", "\"");
+        let get = |n: &str| {
+            let mut all = style.split(';').filter_map(|p| p.split_once(':'));
+            all.find(|p| p.0.trim() == n).map(|p| p.1.trim())
+        };
+        let family = get("font-family").map_or("", |f| f.trim_matches('"'));
+        // 写了边线的才描边。
+        let edge = e
+            .at("strokecolor")
+            .filter(|_| e.at("stroked").is_none_or(truth))
+            .and_then(|c| {
+                let c = c.split([' ', '[']).next()?;
+                Color::hex(c).or_else(|| draw::named(c))
+            })
+            .map(|c| {
+                let w = e.at("strokeweight").and_then(length).unwrap_or(0.75);
+                draw::Line::plain(c, w)
+            });
+        let row = |t: &str| bend::Row {
+            spans: vec![bend::Span {
+                text: t.to_owned(),
+                families: vec![family.to_owned(), crate::home::home().serif.to_owned()],
+                bold: get("font-weight") == Some("bold"),
+                italic: get("font-style") == Some("italic"),
+                size: 36.0,
+                spacing: 0.0,
+                fill: fill.map_or(draw::Fill::None, draw::Fill::Solid),
+                line: edge.clone(),
+            }],
+            side: 0.5,
+        };
+        let rows: Vec<bend::Row> = text.split(['\n', '\r']).map(row).collect();
+        bend::draw(&rows, &bend::Guides { lines, full: true }, size, None, kit)
     }
 
     fn vml(
@@ -1864,7 +1927,8 @@ impl Word {
                 a: opacity.unwrap_or(1.0),
                 ..c
             });
-            if let Some(p) = image.as_ref().and_then(|p| kit.picture(p)) {
+            let data = e.kid("imagedata");
+            if let Some(p) = image.as_ref().and_then(|p| kit.tinted(p, data)) {
                 let crop = e
                     .kid("imagedata")
                     .map(|i| {
@@ -1899,6 +1963,8 @@ impl Word {
                     kit.is_outside(look.rels, id);
                 }
                 inner.push_str(&shapes::no_picture(w, h));
+            } else if let Some(bent) = art.and_then(|t| self.bent(e, t, (w, h), fill, kit)) {
+                inner.push_str(&bent);
             } else if let Some(t) = art {
                 // 艺术字撑满整个框，水印就是这么做的。
                 let family = e
@@ -2060,7 +2126,10 @@ impl Word {
             Some("square" | "tight" | "through") => "square",
             _ => "none",
         };
-        let behind = get("z-index").is_some_and(|z| z.starts_with('-'));
+        let z = get("z-index").and_then(number);
+        let behind = z.is_some_and(|z| z < 0.0);
+        // 衬在字下面的写成负数，差一个固定的数就是 `relativeHeight`。
+        let level = self.level(z.map(|z| if behind { z + 503_316_480.0 } else { z }));
         self.anchor(
             &[
                 &from("mso-position-horizontal-relative", "column"),
@@ -2069,7 +2138,7 @@ impl Word {
                 &at("mso-position-vertical", y),
             ],
             wrap,
-            behind,
+            (behind, level),
             [0.0, 9.0, 0.0, 9.0],
             "both",
             &size,
@@ -2467,16 +2536,18 @@ impl Word {
                     .and_then(|o| o.val("vAlign"))
                     .or_else(|| parts.iter().find_map(|p| p.down("tcPr")?.val("vAlign")))
                     .or_else(|| styles.iter().find_map(|s| s.down("tcPr")?.val("vAlign")));
-                match v {
-                    Some("center") => css.push_str("vertical-align:middle;"),
-                    Some("bottom") => css.push_str("vertical-align:bottom;"),
-                    _ => {}
-                }
                 let turned = match own.and_then(|o| o.val("textDirection")) {
                     Some("tbRl" | "tbRlV" | "tbV" | "rl" | "rlV") => "writing-mode:vertical-rl;",
                     Some("btLr" | "lr") => "writing-mode:sideways-lr;",
                     _ => "",
                 };
+                // 竖排的格子里，“上中下”说的是从一侧到另一侧，由里面那一层来摆。
+                match v {
+                    _ if !turned.is_empty() => {}
+                    Some("center") => css.push_str("vertical-align:middle;"),
+                    Some("bottom") => css.push_str("vertical-align:bottom;"),
+                    _ => {}
+                }
                 let w: f64 = widths
                     .get(c.col..(c.col + c.span).min(columns))
                     .map_or(0.0, |w| w.iter().sum());
@@ -2498,17 +2569,21 @@ impl Word {
                     body: place.body,
                 };
                 let mut text = self.inner(&c.e, &inner, look, kit);
-                if let Some(h) = exact.filter(|_| down == 1) {
+                if let Some(h) = exact.filter(|_| down == 1 && turned.is_empty()) {
                     text = format!(
                         r#"<div style="height:{}pt;overflow:hidden">{text}</div>"#,
                         r2(h - pads[0] - pads[2])
                     );
                 }
                 if !turned.is_empty() {
-                    text = format!(
-                        r#"<div class="turn" style="{turned}max-height:{}pt">{text}</div>"#,
-                        r2(h.unwrap_or(200.0).max(40.0))
-                    );
+                    let side = match v {
+                        Some("center") => "justify-content:center",
+                        Some("bottom") => "justify-content:flex-end",
+                        _ => "",
+                    };
+                    let fixed = if exact.is_some() { " fixed" } else { "" };
+                    text =
+                        format!(r#"<div class="turn{fixed}" style="{turned}{side}">{text}</div>"#);
                 }
                 let fine = if thin.abs() > 0.02 {
                     let _ = write!(css, "--b:{}pt;", r2(-thin));
@@ -2596,7 +2671,7 @@ impl Word {
         let a = self.anchor(
             &[&hr, &x, &vr, &y],
             f.at("wrap").unwrap_or("square"),
-            false,
+            (false, f.num("z").map_or(0, |z| z as i64)),
             gap,
             f.at("side").unwrap_or("both"),
             &format!("width:{}pt", r2(sum)),
@@ -3268,6 +3343,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         size: (595.3, 841.9),
         pages: Vec::new(),
         flow: true,
+        drawing: false,
         open,
         review: w.review,
     })

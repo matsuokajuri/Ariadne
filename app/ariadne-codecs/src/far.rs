@@ -50,6 +50,8 @@ pub struct File {
     pub length: i64,
     pub start: i64,
     pub tags: Vec<(String, String)>,
+    /// 各路自己的标签，名字前面是第几路：“1:language”。
+    pub stream_tags: Vec<(String, String)>,
 }
 
 impl File {
@@ -69,7 +71,9 @@ impl File {
         let mut i = In(b);
         let (format, length, start) = (i.text()?, i.num()?, i.num()?);
         let tags = (0..i.size()?.min(1000)).map(|_| Some((i.text()?, i.text()?)));
-        let tags = tags.collect::<Option<_>>()?;
+        let tags = tags.collect::<Option<Vec<_>>>()?;
+        let own = |t: &(String, String)| !t.0.starts_with(|c: char| c.is_ascii_digit());
+        let (tags, stream_tags) = tags.into_iter().partition(own);
         let streams = (0..i.size()?).map_while(|_| Stream::unpack(i.bytes()?));
         Some(File {
             streams: streams.collect(),
@@ -78,6 +82,7 @@ impl File {
             length,
             start,
             tags,
+            stream_tags,
         })
     }
 

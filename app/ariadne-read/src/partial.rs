@@ -34,6 +34,57 @@ const IN_CODING: &[(&str, Key, Key)] = &[
         key!("{n} 个图形仅显示为方框"),
     ),
     (
+        " objects not drawn",
+        key!("部分图形未显示"),
+        key!("{n} 个图形未显示"),
+    ),
+    (
+        " object not drawn",
+        key!("部分图形未显示"),
+        key!("{n} 个图形未显示"),
+    ),
+    (
+        " record not drawn",
+        key!("部分图形未显示"),
+        key!("{n} 个图形未显示"),
+    ),
+    (
+        " records not drawn",
+        key!("部分图形未显示"),
+        key!("{n} 个图形未显示"),
+    ),
+    (
+        " image not drawn",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " images not drawn",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " bitmap not drawn",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " bitmaps not drawn",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        "too large to draw in full",
+        key!("内容过多，仅显示一部分"),
+        NONE,
+    ),
+    ("limits reached", key!("内容过多，仅显示一部分"), NONE),
+    (
+        "PostScript data not drawn",
+        key!("内嵌的 PostScript 内容未显示"),
+        NONE,
+    ),
+    (
         " layer(s) not decodable",
         key!("部分图层无法解码"),
         key!("{n} 个图层无法解码"),
@@ -443,6 +494,25 @@ mod tests {
             of(Format::Psd, "8-bit (1 adjustment layer not drawn)"),
             "1 个调整图层未生效"
         );
+        // 绘图各有各的说法，单数复数都要认得。
+        for (text, told) in [
+            ("Visio drawing (vsdx), 1 image not drawn", "1 张图片未显示"),
+            ("Visio drawing (vsdx), 3 images not drawn", "3 张图片未显示"),
+            (
+                "Visio drawing (vsdx), too large to draw in full",
+                "内容过多，仅显示一部分",
+            ),
+            (
+                "OpenDocument drawing, page 1, 2 objects not drawn",
+                "2 个图形未显示",
+            ),
+            (
+                "WordPerfect Graphics 2, PostScript data not drawn, 1 record not drawn, limits reached",
+                "1 个图形未显示；内容过多，仅显示一部分；内嵌的 PostScript 内容未显示",
+            ),
+        ] {
+            assert_eq!(of(Format::Visio, text), told);
+        }
     }
 
     #[test]

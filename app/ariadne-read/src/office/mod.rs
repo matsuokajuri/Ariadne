@@ -4,6 +4,7 @@
 //! 表格的格子位置是定死的，自己画，多少行都能马上翻到。
 
 mod art;
+mod bend;
 mod chart;
 mod crypt;
 pub(crate) mod csv;
@@ -60,6 +61,8 @@ struct Made {
     pages: Vec<Page>,
     /// 要由脚本分页的。
     flow: bool,
+    /// 一页一页的图，不是拿来放映的。
+    drawing: bool,
     /// 按 LibreOffice 的办法算行距，不按 Word 的。
     open: bool,
     review: review::Review,
@@ -259,6 +262,9 @@ pub fn is_office(ext: &str) -> bool {
                 | "odp"
                 | "otp"
                 | "fodp"
+                | "odg"
+                | "otg"
+                | "fodg"
                 | "odf"
         )
 }
@@ -377,7 +383,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         }
     }
     let book = Arc::new(Book {
-        slides: !made.flow,
+        slides: !made.flow && !made.drawing,
         notes: made.pages.iter().map(|p| p.notes.clone()).collect(),
         names,
         contents: (contents.len() > 1).then(|| contents.into()),

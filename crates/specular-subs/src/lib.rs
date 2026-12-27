@@ -5,8 +5,8 @@
 //!   Matroska's
 //!   `S_TEXT/UTF8`, `S_TEXT/ASS|SSA` and `S_TEXT/WEBVTT`, MP4 timed text (`tx3g`) and MP4
 //!   WebVTT (`wvtt`).
-//! - Pictures: Blu-ray PGS (`.sup`, `S_HDMV/PGS`) and DVD VobSub (`.idx` + `.sub`,
-//!   `S_VOBSUB`).
+//! - Pictures: Blu-ray PGS (`.sup`, `S_HDMV/PGS`), DVD VobSub (`.idx` + `.sub`,
+//!   `S_VOBSUB`) and DivX's XSUB (`DXSB`, `DXSA`).
 //! - Broadcasts: DVB picture subtitles ([`dvb`]), teletext pages ([`teletext`]) and
 //!   Japan's captions ([`arib`]).
 //! - Closed captions carried in the video: CEA-608 ([`cea608`]) and CEA-708 ([`cea708`]).
@@ -41,6 +41,7 @@ pub mod ttml;
 pub mod vobsub;
 pub mod vtt;
 pub mod write;
+pub mod xsub;
 
 /// A colour as straight RGBA.
 pub type Rgba = [u8; 4];
@@ -394,7 +395,20 @@ pub fn decode_stream<'a>(
     };
     match codec {
         "S_TEXT/UTF8" | "S_TEXT/ASCII" => {
-            Ok(text(&|d, _| mp4text::utf8_block(d).into_iter().collect()))
+            // Old files (OGM) have them in the local character set: all of them together
+            // tell which.
+            let all: Vec<u8> = packets
+                .iter()
+                .flat_map(|p| p.2.iter().chain(b"\n"))
+                .copied()
+                .take(1 << 16)
+                .collect();
+            let set = charset::detect(&all, None);
+            Ok(text(&|d, _| {
+                let (s, _) = set.decode_without_bom_handling(d);
+                let c = markup::parse(&s);
+                (!c.is_empty()).then_some(c).into_iter().collect()
+            }))
         }
         "S_TEXT/ASS" | "S_TEXT/SSA" | "S_ASS" | "S_SSA" => {
             let script = ass::Script::parse_header(&String::from_utf8_lossy(private));
@@ -435,6 +449,16 @@ pub fn decode_stream<'a>(
                 }
             }
             Ok(Track::new(cues))
+        }
+        "DXSB" | "DXSA" => {
+            let h = vobsub::Header::parse(&String::from_utf8_lossy(private));
+            let cues = packets
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &(start, dur, b))| {
+                    xsub::cue(b, codec == "DXSA", h.size, start, end_of(i, start, dur))
+                });
+            Ok(Track::new(cues.collect()))
         }
         "S_DVBSUB" => {
             let mut dec = dvb::Decoder::new(private);

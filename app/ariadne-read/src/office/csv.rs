@@ -6,7 +6,7 @@ use std::sync::Arc;
 use specular_core::{CancelToken, Source};
 use specular_decode::{ContentsEntry, Format, Result, Session};
 use specular_drawpage::kurbo::Rect;
-use specular_textdoc::{Charset, TableFile};
+use specular_textdoc::TableFile;
 
 use super::grid::{
     Across, Book, Cell, Column, Down, Edge, Face, Fill, Grid, Phrase, Row, Style, Tab, Value, cuts,
@@ -15,7 +15,7 @@ use super::table::{Hits, Lines, Plan, Rows, Spot, Table, Tally, matches, name, p
 use crate::coding;
 use crate::page::{Pages, Sheet, session};
 use crate::pixels::Rgba;
-use crate::plain::{chinese_first, refused};
+use crate::plain::{refused, second};
 use crate::words::Needle;
 
 /// 格子不超过这么多的，整个读进来，长文字可以换行；再大的按页读。
@@ -29,14 +29,12 @@ pub(super) const WIDE: f64 = 240.0;
 pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let tab = (format == Format::Tsv).then_some(b'\t');
     let bytes = || crate::plain::bytes(&source);
-    let read = |c, d| TableFile::open_as(bytes(), c, d, &|| false).map_err(refused);
-    let mut file = match coding::picked(&source) {
-        Some(c) => read(c, tab)?,
-        None => TableFile::open(bytes(), tab, &|| false).map_err(refused)?,
+    let picked = coding::picked(&source);
+    let read = |d| match picked {
+        Some(c) => TableFile::open_as(bytes(), c, d, &|| false).map_err(refused),
+        None => TableFile::open_with(bytes(), d, second, &|| false).map_err(refused),
     };
-    if chinese_first(file.charset, source.bytes()) && coding::picked(&source).is_none() {
-        file = read(Charset::Legacy(encoding_rs::GBK), tab)?;
-    }
+    let mut file = read(tab)?;
     coding::note(&source, &source, file.charset.name());
     // Excel 认的第一行：`sep=;`，写明用什么分隔。
     let first = file.rows(0, 1).pop().unwrap_or_default();
@@ -50,7 +48,7 @@ pub fn open(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
         });
     let mut skip = 0;
     if let Some(d) = sep.filter(|_| first.len() <= 2) {
-        file = read(file.charset, Some(d))?;
+        file = read(Some(d))?;
         skip = 1;
     }
     if file.table.is_empty() {

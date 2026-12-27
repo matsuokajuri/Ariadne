@@ -2034,6 +2034,14 @@ msgid "{n} 个图形仅显示为方框"
 msgstr "{n|1 gráfico se muestra solo como recuadro|# gráficos se muestran solo como recuadros}"
 
 #: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Hay demasiado contenido; solo se muestra una parte"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 PostScript 内容未显示"
+msgstr "El contenido PostScript incrustado no se muestra"
+
+#: ariadne-read/src/partial.rs
 msgid "部分图层无法解码"
 msgstr "Algunas capas no se pudieron decodificar"
 
@@ -2236,10 +2244,6 @@ msgstr "Hay demasiadas formas; al alejar la vista se muestran como cuadrados"
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
 msgstr "Se han omitido instrucciones no reconocidas"
-
-#: ariadne-read/src/partial.rs
-msgid "内容过多，仅显示一部分"
-msgstr "Hay demasiado contenido; solo se muestra una parte"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
@@ -2478,6 +2482,10 @@ msgstr "Imagen, vínculo a {address}"
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Comentarios"
+
+#: ariadne/src/app/browse.rs
+msgid "正在读取目录…"
+msgstr "Leyendo el índice…"
 
 #: ariadne/src/app/browse.rs
 msgid "此文件没有目录"
@@ -3135,6 +3143,10 @@ msgstr "Subtítulos desactivados"
 #: ariadne/src/app/play.rs
 msgid "音轨：{name}"
 msgstr "Pista de audio: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "正在读取音轨…"
+msgstr "Leyendo las pistas de audio…"
 
 #: ariadne/src/app/play.rs
 msgid "没有其他音轨"

@@ -40,6 +40,18 @@ fn probe() {
     assert!(!is_hpgl(b"\x89PNG\r\n\x1a\n"));
     assert!(!is_hpgl(b""));
     assert!(!is_hpgl(b"IN;SPx;"));
+    // Words that start with commands.
+    let long = format!("public class A {{\n{}}}", "    int a = 1;\n".repeat(900));
+    for code in [
+        "public class Solution {\n    int a;\n}\n",
+        "PUBLIC Start\nStart PROC\n",
+        "public $title;",
+        &long[..PROBE_LEN],
+    ] {
+        assert!(!is_hpgl(code.as_bytes()), "{code:.20}");
+    }
+    assert!(is_hpgl(b"IN;SP1;PU10,10;LBSheet 1\x03PD20,20;"));
+    assert!(is_hpgl(b"IN;DT*;LBSheet 1*PD20,20;"));
     assert!(!is_hpgl(b"PA1..2;PD3;"));
 }
 

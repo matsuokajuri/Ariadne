@@ -257,8 +257,11 @@ impl Clip {
         // HEVC fields are woven after the software decoder.
         let hevc_fields =
             self.codec == Codec::Hevc && crate::hevc_fields::field_seq(&self.track.config);
+        // Pictures timed by slots have to come out in presentation order; the hardware gives
+        // them in the order they are decoded.
+        let slots = self.codec == Codec::H264 && self.track.slot_timing;
         let hard = match self.hw_codec() {
-            Some(c) if video_supported(c) && !hevc_fields => {
+            Some(c) if video_supported(c) && !hevc_fields && !slots => {
                 VideoDecoder::new(c, &self.track.config)
             }
             _ => Err(specular_hwdec::Error::Unavailable),

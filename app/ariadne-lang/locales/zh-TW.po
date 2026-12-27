@@ -2034,6 +2034,14 @@ msgid "{n} 个图形仅显示为方框"
 msgstr "{n} 個圖形僅顯示為方框"
 
 #: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "內容過多，僅顯示一部分"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 PostScript 内容未显示"
+msgstr "內嵌的 PostScript 內容未顯示"
+
+#: ariadne-read/src/partial.rs
 msgid "部分图层无法解码"
 msgstr "部分圖層無法解碼"
 
@@ -2236,10 +2244,6 @@ msgstr "圖形過多，縮小時以方塊表示"
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
 msgstr "已略過無法辨識的指令"
-
-#: ariadne-read/src/partial.rs
-msgid "内容过多，仅显示一部分"
-msgstr "內容過多，僅顯示一部分"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
@@ -2478,6 +2482,10 @@ msgstr "圖片，連結至 {address}"
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "註解"
+
+#: ariadne/src/app/browse.rs
+msgid "正在读取目录…"
+msgstr "正在讀取目錄…"
 
 #: ariadne/src/app/browse.rs
 msgid "此文件没有目录"
@@ -3135,6 +3143,10 @@ msgstr "字幕已關閉"
 #: ariadne/src/app/play.rs
 msgid "音轨：{name}"
 msgstr "音軌：{name}"
+
+#: ariadne/src/app/play.rs
+msgid "正在读取音轨…"
+msgstr "正在讀取音軌…"
 
 #: ariadne/src/app/play.rs
 msgid "没有其他音轨"

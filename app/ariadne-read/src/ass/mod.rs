@@ -1,7 +1,7 @@
 //! ASS / SSA 字幕：照作者写的样子画——位置、动画、卡拉OK、旋转透视、描边模糊、画出来的图形。
 //! 行为对着 libass 来。
 
-mod faces;
+pub(crate) mod faces;
 mod ink;
 mod lay;
 mod script;

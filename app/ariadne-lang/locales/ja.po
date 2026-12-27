@@ -2034,6 +2034,14 @@ msgid "{n} 个图形仅显示为方框"
 msgstr "{n} 個の図形は枠のみで表示されています"
 
 #: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "内容が多すぎるため、一部のみ表示されています"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 PostScript 内容未显示"
+msgstr "埋め込まれた PostScript の内容は表示されていません"
+
+#: ariadne-read/src/partial.rs
 msgid "部分图层无法解码"
 msgstr "一部のレイヤーをデコードできませんでした"
 
@@ -2236,10 +2244,6 @@ msgstr "図形が多すぎるため、縮小時は四角形で表示されます
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
 msgstr "認識できない命令をスキップしました"
-
-#: ariadne-read/src/partial.rs
-msgid "内容过多，仅显示一部分"
-msgstr "内容が多すぎるため、一部のみ表示されています"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
@@ -2478,6 +2482,10 @@ msgstr "画像、{address} へのリンク"
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "コメント"
+
+#: ariadne/src/app/browse.rs
+msgid "正在读取目录…"
+msgstr "目次を読み込んでいます…"
 
 #: ariadne/src/app/browse.rs
 msgid "此文件没有目录"
@@ -3135,6 +3143,10 @@ msgstr "字幕をオフにしました"
 #: ariadne/src/app/play.rs
 msgid "音轨：{name}"
 msgstr "音声トラック：{name}"
+
+#: ariadne/src/app/play.rs
+msgid "正在读取音轨…"
+msgstr "音声トラックを読み込んでいます…"
 
 #: ariadne/src/app/play.rs
 msgid "没有其他音轨"

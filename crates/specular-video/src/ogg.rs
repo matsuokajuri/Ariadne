@@ -21,6 +21,7 @@
 
 use std::borrow::Cow;
 
+use crate::extras::{Packet as SubPacket, SubStream, TrackInfo};
 use crate::mkv::opus_samples;
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
@@ -148,6 +149,8 @@ struct Stream {
     kind: Kind,
     /// The last page's sequence number.
     seq: Option<u32>,
+    /// Began before any other had given more than its headers.
+    early: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,6 +166,8 @@ enum Kind {
     Ogm,
     /// An OGM sound stream (the 0x01 stream header naming its WAVE format tag).
     OgmAudio,
+    /// An OGM subtitle stream.
+    OgmText,
     Skip,
 }
 
@@ -183,6 +188,8 @@ fn kind(first: &[u8]) -> Kind {
         Kind::Ogm
     } else if first.starts_with(b"\x01audio") {
         Kind::OgmAudio
+    } else if first.starts_with(b"\x01text") {
+        Kind::OgmText
     } else {
         Kind::Skip
     }
@@ -212,6 +219,8 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
     let mut streams: Vec<Stream> = Vec::new();
     let mut at = 0;
     let mut total = 0usize;
+    // A stream of the first group has got past its headers.
+    let mut flowing = false;
     while let Some(p) = next_page(data, at) {
         at = p.end;
         let idx = match streams.iter().position(|s| s.serial == p.serial) {
@@ -224,6 +233,7 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
                     headers: Vec::new(),
                     kind: Kind::Skip,
                     seq: None,
+                    early: !flowing,
                 });
                 streams.len() - 1
             }
@@ -268,6 +278,7 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
                 total += 1;
             }
         }
+        flowing |= p.granule > 0;
         if let Some(i) = last_done
             && p.granule != -1
         {
@@ -834,8 +845,142 @@ fn fill_lost(list: &mut Vec<Sample>, from: usize, gap: i64) -> i64 {
     added
 }
 
+/// A stream's comments (a Vorbis comment block), wherever its codec keeps them.
+fn comment_block(data: &[u8], s: &Stream) -> Option<Vec<u8>> {
+    let p = s.packets.get(1)?;
+    let mut b = prefix(data, s.serial, p, p.size.min(1 << 24))?;
+    // Vorbis and OGM: a type byte and `vorbis`; Opus: `OpusTags`; FLAC: a block header.
+    let skip = match s.kind {
+        Kind::Opus => 8,
+        Kind::Flac => 4,
+        Kind::Speex => 0,
+        _ => 7,
+    };
+    (skip <= b.len()).then(|| b.split_off(skip))
+}
+
+/// The comments of the sound that plays.
+pub(crate) fn sound_comments(data: &[u8]) -> Option<Vec<u8>> {
+    let streams = walk(data).ok()?;
+    comment_block(data, streams.get(main_sound(&streams)?)?)
+}
+
+/// A stream's label: its number in the file, its language and title from its comments.
+fn label(data: &[u8], i: usize, s: &Stream) -> TrackInfo {
+    let mut t = TrackInfo {
+        id: i as u64,
+        ..TrackInfo::default()
+    };
+    let mut language = None;
+    if let Some(b) = comment_block(data, s) {
+        crate::sound_tags::comments(&b, |key, value| {
+            let value = || String::from_utf8_lossy(value).trim().to_owned();
+            match key {
+                "TITLE" => t.name = Some(value()).filter(|n| !n.is_empty()),
+                "LANGUAGE" => language = Some(value()),
+                _ => {}
+            }
+        });
+    }
+    if let Some(l) = language {
+        t.say_language(&l);
+    }
+    t
+}
+
+fn is_sound(s: &Stream) -> bool {
+    matches!(
+        s.kind,
+        Kind::Vorbis | Kind::Opus | Kind::Flac | Kind::Speex | Kind::OgmAudio
+    )
+}
+
+/// The sound stream that plays unless another is asked for.
+fn main_sound(streams: &[Stream]) -> Option<usize> {
+    let own = |s: &Stream| is_sound(s) && s.kind != Kind::OgmAudio;
+    let first = streams.iter().position(own);
+    first.or_else(|| streams.iter().position(is_sound))
+}
+
+/// The sound streams that play side by side, when there are several. (Streams one after
+/// the other, as in recordings joined end to end, are no choice.)
+pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    let Ok(streams) = walk(data) else {
+        return Vec::new();
+    };
+    let main = main_sound(&streams);
+    let sounds = streams
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| is_sound(s) && s.early);
+    let out: Vec<TrackInfo> = sounds
+        .filter_map(|(i, s)| {
+            let a = audio_track(data, s, false)?;
+            Some(TrackInfo {
+                codec: a.codec.name(),
+                channels: a.channels,
+                default: main == Some(i),
+                ..label(data, i, s)
+            })
+        })
+        .collect();
+    if out.len() < 2 { Vec::new() } else { out }
+}
+
+/// OGM's text subtitles.
+pub(crate) fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    let Ok(streams) = walk(data) else {
+        return Vec::new();
+    };
+    let subs = streams
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.kind == Kind::OgmText);
+    subs.filter_map(|(i, s)| {
+        // The stream header: 100 ns units per tick at 17, ticks per unit at 25.
+        let le = |at: usize| -> Option<i64> {
+            Some(i64::from_le_bytes(
+                s.headers.first()?.get(at..at + 8)?.try_into().ok()?,
+            ))
+        };
+        let unit = le(17).filter(|&u| u > 0).unwrap_or(10_000);
+        let per = le(25).filter(|&u| u > 0).unwrap_or(1);
+        let us = |n: i64| (i128::from(n) * i128::from(unit) / i128::from(per) / 10) as i64;
+        let packets: Vec<SubPacket> = ogm_data(data, s)
+            .into_iter()
+            .filter_map(|d| {
+                let mut b = read_packet(data, s.serial, &d.payload?)?;
+                while b.last().is_some_and(|&x| x == 0) {
+                    b.pop();
+                }
+                // One of nothing but a blank clears the screen; the durations do that here.
+                let words = b.iter().any(|x| !x.is_ascii_whitespace());
+                words.then_some(SubPacket {
+                    start_us: us(d.granule?),
+                    dur_us: Some(us(d.length?)),
+                    data: b,
+                })
+            })
+            .collect();
+        (!packets.is_empty()).then(|| SubStream {
+            info: TrackInfo {
+                codec: "S_TEXT/UTF8".into(),
+                ..label(data, i, s)
+            },
+            private: Vec::new(),
+            packets,
+        })
+    })
+    .collect()
+}
+
 /// Parses an Ogg movie. With `samples`, every frame and sound packet is listed.
 pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
+    parse_with(data, samples, None)
+}
+
+/// [`parse`] with the sound stream numbered `audio` (an id from `audio_tracks`).
+pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
     if !sniff(data) {
         return Err(bad("not an Ogg stream"));
     }
@@ -843,10 +988,10 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
     let video_stream = streams
         .iter()
         .find(|s| matches!(s.kind, Kind::Theora | Kind::Dirac | Kind::Ogm));
-    let audio_stream = streams
-        .iter()
-        .find(|s| matches!(s.kind, Kind::Vorbis | Kind::Opus | Kind::Flac | Kind::Speex))
-        .or_else(|| streams.iter().find(|s| s.kind == Kind::OgmAudio));
+    let audio_stream = audio
+        .and_then(|i| streams.get(usize::try_from(i).ok()?))
+        .filter(|s| is_sound(s))
+        .or_else(|| streams.get(main_sound(&streams)?));
     let video = match video_stream {
         Some(s) if s.kind == Kind::Theora => theora_track(data, s, samples),
         Some(s) if s.kind == Kind::Dirac => dirac_track(data, s, samples),

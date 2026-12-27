@@ -163,6 +163,7 @@ impl App {
         self.marks.clear();
         self.subs = None;
         self.voices = Voices::default();
+        self.searching = false;
         self.voice_late = 0;
         self.show_voices();
         self.show_cues(Screen::default());
@@ -315,7 +316,8 @@ impl App {
                 self.hide_toast(Duration::from_secs(5));
             }
         }
-        if !video {
+        // 曲谱里没有这些。
+        if !video && (self.song().is_none() || self.roll().is_some()) {
             return self.add_brought();
         }
         self.voices = Voices::new(left.voice);
@@ -323,21 +325,27 @@ impl App {
         if let Some(p) = self.playing.as_mut().filter(|_| left.voice_late != 0) {
             p.set_late(left.voice_late);
         }
-        let size = self.memory.subtitle_size();
-        let subs = Subs::new(&path, left.subtitle, left.subtitle_late, size);
-        let search = subs.search();
-        self.subs = Some(subs);
+        let search = video.then(|| {
+            let size = self.memory.subtitle_size();
+            let subs = Subs::new(&path, left.subtitle, left.subtitle_late, size);
+            let search = subs.search();
+            self.subs = Some(subs);
+            search
+        });
         self.add_brought();
         self.read_sub();
+        self.searching = true;
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             specular_thread::spawn("ariadne-extras", move || {
                 // 旁边的字幕文件很快就能找到，先说。
-                let (near, chosen) = search();
-                let _ = tx.send(Reply::Near(seq, near, chosen));
-                wake();
-                let x = specular_video::extras::read(source.bytes());
+                if let Some(search) = search {
+                    let (near, chosen) = search();
+                    let _ = tx.send(Reply::Near(seq, near, chosen));
+                    wake();
+                }
+                let x = specular_video::extras::read_source(&source);
                 let _ = tx.send(Reply::Extras(seq, Box::new(x)));
                 wake();
             });
@@ -622,12 +630,10 @@ impl App {
         self.ui().set_chapters(choices(rows.map(|(i, (c, t))| {
             let name = c
                 .name(ariadne_lang::current().tag)
-                .map(str::trim)
+                .map(|n| crate::text::readable(n.trim()))
                 .filter(|n| !n.is_empty());
             Choice {
-                text: name
-                    .map_or_else(|| tf!("第 {n} 章", n = i + 1), str::to_owned)
-                    .into(),
+                text: name.unwrap_or_else(|| tf!("第 {n} 章", n = i + 1)).into(),
                 note: clock(Duration::from_secs_f64(*t), total).into(),
                 ..Choice::default()
             }
@@ -1084,12 +1090,12 @@ impl App {
     }
 
     pub(super) fn next_voice(&mut self) {
-        // 只有视频才分音轨。
-        if self.subs.is_none() {
+        if self.subs.is_none() && self.song().is_none() {
             return;
         }
         match self.voices.next() {
             Some(i) => self.pick_voice(i as i32),
+            None if self.searching => self.toast(t!("正在读取音轨…")),
             None => self.toast(t!("没有其他音轨")),
         }
     }

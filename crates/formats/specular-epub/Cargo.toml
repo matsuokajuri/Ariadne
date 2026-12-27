@@ -13,6 +13,8 @@ specular-archive = { path = "../../specular-archive" }
 specular-core = { path = "../../specular-core" }
 # The bundled fonts: always there, the same on every machine.
 specular-theme = { path = "../../specular-theme" }
+specular-subs = { path = "../../specular-subs" }  # character set guessing
+encoding_rs = "0.8"
 # The app's text stack: inline shaping, bidi and line breaking (block layout is ours).
 parley = "0.11"
 fontique = "0.11"

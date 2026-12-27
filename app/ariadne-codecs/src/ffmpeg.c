@@ -517,7 +517,7 @@ const char *ariadne_ff_whole(const Movie *m, int64_t *length, int64_t *start)
     return m->f->iformat->name;
 }
 
-/* 第 k 个标签；没有了返回 0。 */
+/* 第 k 个标签：先是整个文件的（返回 1），再是各路的（返回第几路加 2）；没有了返回 0。 */
 int32_t ariadne_ff_tag(const Movie *m, int32_t k, const char **key, const char **value)
 {
     const AVDictionaryEntry *e = NULL;
@@ -527,6 +527,13 @@ int32_t ariadne_ff_tag(const Movie *m, int32_t k, const char **key, const char *
             *value = e->value;
             return 1;
         }
+    for (unsigned i = 0; i < m->f->nb_streams; i++)
+        for (e = NULL; (e = av_dict_iterate(m->f->streams[i]->metadata, e));)
+            if (!k--) {
+                *key = e->key;
+                *value = e->value;
+                return (int32_t)i + 2;
+            }
     return 0;
 }
 

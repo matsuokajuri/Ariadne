@@ -94,7 +94,7 @@ fn open_sound(source: Arc<Source>, track: Option<u64>, wake: Waker) -> mpsc::Rec
         let set = settings::now();
         let track = track.or_else(|| {
             let want = Some(set.voice()).filter(|v| !v.is_empty())?;
-            let x = specular_video::extras::read(source.bytes());
+            let x = specular_video::extras::read_source(&source);
             voices::prefer(&x.audio, want)
         });
         let out = Box::new(Speaker::default());

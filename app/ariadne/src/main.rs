@@ -91,11 +91,51 @@ fn other(
         return None;
     }
     let fits = match how {
-        Guess::Sure => any::recognises(source, true),
+        // 源代码、配置文件的头几个字，碰巧像它认识的格式（`#define` 像 XBM）。
+        Guess::Sure => !is_words(source) && any::recognises(source, true),
         Guess::Maybe => any::recognises(source, false),
         Guess::Film => any::has_picture(source),
     };
     if fits { any::open(source) } else { None }
+}
+
+/// 内容是普通的文字，不是用文字写的图。
+fn is_words(source: &specular_core::Source) -> bool {
+    use specular_subs::charset::{is_stray, mostly_utf8};
+    let b = source.bytes();
+    let head = &b[..b.len().min(4096)];
+    // 不从一个字的中间断开。
+    let line = head.iter().rposition(|b| *b == b'\n');
+    let head = line.map_or(head, |n| &head[..=n]);
+    if head.iter().any(|b| is_stray(*b)) {
+        return false;
+    }
+    if !mostly_utf8(head) && !ariadne_read::is_code(source.path()) {
+        return false;
+    }
+    let text = String::from_utf8_lossy(head);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    // XBM：先写宽和高，再写每个点。
+    let xbm = || {
+        let mut names = text
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("#define"));
+        let mut size = |end| {
+            let line = names.next().unwrap_or_default();
+            let mut w = line.split_whitespace();
+            w.next().is_some_and(|n| n.ends_with(end))
+                && w.next().is_some_and(|n| n.parse::<u32>().is_ok())
+        };
+        size("width") && size("height") && text.contains("_bits")
+    };
+    let picture = text.starts_with("/* XPM")
+        || text.starts_with("! XPM")
+        || text.starts_with("YUV4MPEG2")
+        || matches!(
+            text.as_bytes(),
+            [b'P', b'1'..=b'3', b' ' | b'\t' | b'\r' | b'\n', ..]
+        );
+    !picture && !xbm()
 }
 
 /// 没改过的窗口多大，和 `app.slint` 里的一致。
@@ -467,4 +507,31 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     app.borrow_mut().quit();
     ariadne_read::tidy();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn code_is_no_picture() {
+        let words =
+            |name: &str, b: &[u8]| is_words(&specular_core::Source::from_vec(name, b.to_vec()));
+        assert!(words(
+            "a.c",
+            b"#define _CRT_SECURE_NO_WARNINGS\n#include <stdio.h>\n"
+        ));
+        assert!(words("b.h", b"#define WIDTH 10\n#define HEIGHT 20\n"));
+        assert!(words("c.c", b"#define A \"\xd6\xd0\xce\xc4\"\n"));
+        let bits = b"#define a_width 8\n#define a_height 1\nstatic char a_bits[] = {0x01};\n";
+        for (name, b) in [
+            ("a.xbm", &bits[..]),
+            ("a.xpm", b"/* XPM */\nstatic char *a[] = {"),
+            ("a.ppm", b"P3\n1 1\n255\n1 2 3\n"),
+            ("a.y4m", b"YUV4MPEG2 W2 H2 F1:1\nFRAME\nPPPPPP"),
+            ("a.bin", b"\0\x01abc"),
+        ] {
+            assert!(!words(name, b), "{name}");
+        }
+    }
 }

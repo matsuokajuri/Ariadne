@@ -2034,6 +2034,14 @@ msgid "{n} 个图形仅显示为方框"
 msgstr "{n} đồ họa chỉ được hiển thị dưới dạng khung"
 
 #: ariadne-read/src/partial.rs
+msgid "内容过多，仅显示一部分"
+msgstr "Có quá nhiều nội dung; chỉ hiển thị một phần"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的 PostScript 内容未显示"
+msgstr "Nội dung PostScript được nhúng không được hiển thị"
+
+#: ariadne-read/src/partial.rs
 msgid "部分图层无法解码"
 msgstr "Không thể giải mã một số lớp"
 
@@ -2236,10 +2244,6 @@ msgstr "Có quá nhiều hình; khi thu nhỏ, chúng được hiển thị dư�
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
 msgstr "Đã bỏ qua các lệnh không nhận dạng được"
-
-#: ariadne-read/src/partial.rs
-msgid "内容过多，仅显示一部分"
-msgstr "Có quá nhiều nội dung; chỉ hiển thị một phần"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
@@ -2478,6 +2482,10 @@ msgstr "Hình ảnh, liên kết đến {address}"
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Chú thích"
+
+#: ariadne/src/app/browse.rs
+msgid "正在读取目录…"
+msgstr "Đang đọc mục lục…"
 
 #: ariadne/src/app/browse.rs
 msgid "此文件没有目录"
@@ -3135,6 +3143,10 @@ msgstr "Đã tắt phụ đề"
 #: ariadne/src/app/play.rs
 msgid "音轨：{name}"
 msgstr "Rãnh âm thanh: {name}"
+
+#: ariadne/src/app/play.rs
+msgid "正在读取音轨…"
+msgstr "Đang đọc các rãnh âm thanh…"
 
 #: ariadne/src/app/play.rs
 msgid "没有其他音轨"

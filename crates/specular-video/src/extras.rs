@@ -1,7 +1,7 @@
 //! What a movie holds besides the picture and the sound that plays: its sound tracks (to
 //! choose one), its subtitle streams (raw packets, for `specular-subs` to decode) and its
-//! chapters. Matroska and MP4/MOV; transport streams and WTV recordings list their sound
-//! tracks; other containers have none here.
+//! chapters. Matroska and MP4/MOV have all of these; transport and programme streams, AVI
+//! and Ogg their sound tracks and subtitles; WTV, ASF and MXF their sound tracks.
 //!
 //! - Matroska: `Tracks` (type, number, codec, language, name, default and forced flags;
 //!   their stored coding undone by [`mkv::Coding`]), every block of the
@@ -45,6 +45,23 @@ pub struct TrackInfo {
 }
 
 impl TrackInfo {
+    /// Takes a language written in words or as a code ("jpn", "en-US", "Japanese",
+    /// "Japanese[ja]"): a code becomes the language, words the name (when there is none).
+    pub(crate) fn say_language(&mut self, s: &str) {
+        let s = s.trim().trim_end_matches(char::from(0));
+        let bracketed = s
+            .strip_suffix(']')
+            .and_then(|s| s.rsplit_once('['))
+            .map(|(_, code)| code);
+        let code = bracketed.unwrap_or(s);
+        let first = code.split(['-', '_']).next().unwrap_or_default();
+        if matches!(first.len(), 2 | 3) && first.bytes().all(|b| b.is_ascii_alphabetic()) {
+            self.lang = Some(code.to_ascii_lowercase()).filter(|c| c != "und");
+        } else if self.name.is_none() && !s.is_empty() {
+            self.name = Some(s.to_owned());
+        }
+    }
+
     /// Sets the flags a track name spells out ("English SDH", "Audio Description").
     fn flags_from_name(&mut self) {
         let Some(n) = self.name.as_deref() else {
@@ -187,6 +204,38 @@ pub struct Extras {
     pub picture_start_us: i64,
 }
 
+/// The sound tracks of the containers whose chapters and subtitles are not read together
+/// with them. (A transport stream's are read with its subtitles.)
+pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    if crate::ps::sniff(data) {
+        crate::ps::audio_tracks(data)
+    } else if crate::avi::sniff(data) {
+        crate::avi::audio_tracks(data)
+    } else if crate::ogg::sniff(data) {
+        crate::ogg::audio_tracks(data)
+    } else if crate::mxf::sniff(data) {
+        crate::mxf::audio_tracks(data)
+    } else if crate::wtv::sniff(data) {
+        crate::wtv::audio_tracks(data)
+    } else if crate::asf::sniff(data) {
+        crate::asf::audio_tracks(data)
+    } else {
+        Vec::new()
+    }
+}
+
+/// [`read`] of a file; one only the app can read has its sound tracks listed by the app.
+pub fn read_source(source: &specular_core::Source) -> Extras {
+    let mut x = read(source.bytes());
+    if x.audio.is_empty() {
+        x.audio = crate::foreign::tracks(source);
+        for t in x.audio.iter_mut() {
+            t.flags_from_name();
+        }
+    }
+    x
+}
+
 /// Reads a movie's sound tracks, subtitle streams and chapters.
 pub fn read(data: &[u8]) -> Extras {
     let (mut x, captions) = if mkv::sniff(data) {
@@ -200,16 +249,26 @@ pub fn read(data: &[u8]) -> Extras {
             ..Extras::default()
         };
         (x, None)
-    } else if crate::wtv::sniff(data) {
+    } else {
         let x = Extras {
-            audio: crate::wtv::audio_tracks(data),
+            audio: audio_tracks(data),
+            subtitles: if crate::ps::sniff(data) {
+                crate::ps::subtitles(data)
+            } else if crate::avi::sniff(data) {
+                crate::avi::subtitles(data)
+            } else if crate::ogg::sniff(data) {
+                crate::ogg::subtitles(data)
+            } else {
+                Vec::new()
+            },
             ..Extras::default()
         };
         (x, None)
-    } else {
-        (Extras::default(), None)
     };
     let movie = crate::parse_movie(data, true).ok();
+    if x.chapters.is_empty() {
+        x.chapters = crate::sound_tags::chapters(data);
+    }
     x.picture_start_us = movie.as_ref().map_or(0, |m| picture_start(data, m));
     for t in x.audio.iter_mut() {
         t.flags_from_name();

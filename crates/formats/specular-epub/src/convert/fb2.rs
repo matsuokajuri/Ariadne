@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use super::{Builder, Meta, Toc, esc, image_type, xhtml};
 use crate::Error;
-use crate::xml::{Doc, Kind, NodeId, local_of};
+use crate::xml::{Doc, Kind, NodeId, decode_named, local_of};
 
 /// The book's own small style sheet: FB2 has none.
 const CSS: &str = "h1,h2,h3,h4,h5,h6{text-align:center}\n\
@@ -240,7 +240,12 @@ fn text_of(doc: &Doc, n: NodeId, local: &str) -> Option<String> {
 }
 
 /// Converts the FB2 document in `data` (or the one FB2 inside a ZIP) to an EPUB package.
-pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
+/// Also the character set it was read in, where one may doubt it; `charset` is the one the
+/// reader chose.
+pub fn to_epub(
+    data: &[u8],
+    charset: Option<&'static encoding_rs::Encoding>,
+) -> Result<(Vec<u8>, Option<&'static encoding_rs::Encoding>), Error> {
     let owned;
     let data = if data.starts_with(b"PK\x03\x04") {
         owned = unzip_fb2(data)?;
@@ -251,7 +256,12 @@ pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
     if !is_fb2(data) {
         return Err(Error::NotEpub);
     }
-    let doc = Doc::parse_xml(data);
+    let chosen = charset.filter(|_| std::str::from_utf8(data).is_err());
+    let (text, was_in) = match chosen {
+        Some(e) => (e.decode(data).0.into_owned(), Some(e)),
+        None => decode_named(data),
+    };
+    let doc = Doc::of(&text);
     let root = doc
         .find(0, "FictionBook".to_ascii_lowercase().as_str())
         .or_else(|| doc.find(0, "fictionbook"))
@@ -450,7 +460,7 @@ pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
             ..t
         })
         .collect();
-    Ok(b.finish())
+    Ok((b.finish(), was_in))
 }
 
 /// The FB2 inside a `.fb2.zip`.
@@ -510,7 +520,7 @@ mod tests {
              <body name=\"notes\"><section id=\"n1\"><p>A note</p></section></body>\
              <binary id=\"c.png\" content-type=\"image/png\">{b64}</binary></FictionBook>"
         );
-        let epub = to_epub(fb2.as_bytes()).unwrap();
+        let epub = to_epub(fb2.as_bytes(), None).unwrap().0;
         let book = crate::Book::open(epub, &Default::default()).unwrap();
         let m = book.metadata();
         assert_eq!(m.title.as_deref(), Some("Stars & Sea"));

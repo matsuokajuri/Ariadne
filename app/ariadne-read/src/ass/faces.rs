@@ -14,7 +14,7 @@ use skrifa::raw::types::Tag;
 use skrifa::string::StringId;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use specular_core::Source;
-use specular_drawpage::kurbo::BezPath;
+use specular_drawpage::kurbo::{Affine, BezPath, Shape, Stroke, stroke};
 
 pub type Bytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
 
@@ -274,6 +274,29 @@ impl OutlinePen for Pen {
     }
     fn close(&mut self) {
         self.0.close_path();
+    }
+}
+
+/// 字体没有粗体时自己加粗：四周粗六十四分之一个字，左边和底边不动。
+pub fn thick(mut o: BezPath, em: f64) -> BezPath {
+    let more = em / 64.0;
+    let s = stroke(
+        o.elements().iter().copied(),
+        &Stroke::new(more),
+        &Default::default(),
+        2.0,
+    );
+    o.extend(same_way(&o, s));
+    o.apply_affine(Affine::translate((more / 2.0, -more / 2.0)));
+    o
+}
+
+/// 叠上去的轮廓和原来的转同一个方向，不然重叠的地方会互相抵消。
+pub fn same_way(a: &BezPath, b: BezPath) -> BezPath {
+    if a.area() * b.area() < 0.0 {
+        b.reverse_subpaths()
+    } else {
+        b
     }
 }
 

@@ -31,7 +31,6 @@ impl Maker<'_> {
         let body = self.o.body.clone();
         let pages: Vec<&El> = body.all("page").collect();
         self.slides.pages = pages.len();
-        let mut size = (720.0, 540.0);
         let mut ids = String::new();
         for (i, p) in pages.iter().enumerate() {
             let master = self
@@ -39,25 +38,20 @@ impl Maker<'_> {
                 .master(p.at("master-page-name").unwrap_or(""))
                 .cloned()
                 .unwrap_or_default();
-            if i == 0 {
-                let l = master
-                    .at("page-layout-name")
-                    .and_then(|n| self.o.style(MASTER, "page", n))
-                    .and_then(|l| l.kid("page-layout-properties"));
-                let get = |n: &str| {
-                    l.and_then(|l| l.at(n))
-                        .and_then(length)
-                        .filter(|v| *v > 1.0)
-                };
-                size = (
-                    get("page-width").unwrap_or(720.0),
-                    get("page-height").unwrap_or(540.0),
-                );
-            }
+            let l = master
+                .at("page-layout-name")
+                .and_then(|n| self.o.style(MASTER, "page", n))
+                .and_then(|l| l.kid("page-layout-properties"));
+            let get = |n: &str| l.and_then(|l| l.at(n)).and_then(length);
+            // 绘图的每一页可以不一样大。
+            let size = [("page-width", 720.0), ("page-height", 540.0)]
+                .map(|(n, d)| get(n).filter(|v| *v > 1.0).unwrap_or(d));
+            let edge = ["left", "top", "right", "bottom"]
+                .map(|n| get(&format!("margin-{n}")).unwrap_or(0.0).max(0.0));
             self.slides.page = i + 1;
             let path = format!("ppt/slides/slide{}.xml", i + 1);
             self.part.clone_from(&path);
-            let slide = self.slide(p, &master, &body);
+            let slide = self.slide(p, &master, &body, size, edge);
             self.parts.put(&path, slide);
             let _ = write!(
                 ids,
@@ -65,11 +59,18 @@ impl Maker<'_> {
                 self.parts.link(SHOW, "slide", &path)
             );
         }
-        self.parts.put(SHOW, format!("<presentation {NS} open=\"{}\"><sldIdLst>{ids}</sldIdLst><sldSz cx=\"{}\" cy=\"{}\"/></presentation>", u8::from(!self.o.microsoft), emu(size.0), emu(size.1)));
+        self.parts.put(SHOW, format!("<presentation {NS} open=\"{}\" drawing=\"{}\"><sldIdLst>{ids}</sldIdLst></presentation>", u8::from(!self.o.microsoft), u8::from(self.o.drawing)));
         Some(self.parts.finish())
     }
 
-    fn slide(&mut self, page: &El, master: &El, body: &El) -> String {
+    fn slide(
+        &mut self,
+        page: &El,
+        master: &El,
+        body: &El,
+        size: [f64; 2],
+        edge: [f64; 4],
+    ) -> String {
         let look = |m: &Self, scope: usize, e: &El| {
             Props::of(
                 &m.o.chain(scope, "drawing-page", e.at("style-name").unwrap_or("")),
@@ -98,6 +99,8 @@ impl Maker<'_> {
         }
         // 背景：自己的，没有就用母版的；渐变和图片的名字在各自的地方找。
         let mut back = String::new();
+        // 背景只铺页边距以内的。
+        let mut within = false;
         let shows = own.at("background-visible") != Some("false");
         // LibreOffice 把母版的背景写在“母版名-background”这个样式里。
         let named = Props::of(
@@ -115,6 +118,7 @@ impl Maker<'_> {
             {
                 self.scope = scope;
                 back = self.fill(p, false);
+                within = p.at("background-size") == Some("border");
             }
         }
         let back = if back.is_empty() || back == "<noFill/>" {
@@ -125,6 +129,22 @@ impl Maker<'_> {
         self.slides.dark = dark(&back).unwrap_or(false);
         self.slides.under = self.slides.dark;
         let mut tree = String::new();
+        let back = if within && edge.iter().any(|e| *e > 0.0) {
+            let spot = Spot {
+                x: edge[0],
+                y: edge[1],
+                w: (size[0] - edge[0] - edge[2]).max(0.0),
+                h: (size[1] - edge[1] - edge[3]).max(0.0),
+                ..Spot::default()
+            };
+            tree = format!(
+                "<sp><spPr>{}<prstGeom prst=\"rect\"/>{back}</spPr></sp>",
+                spot.xml((0.0, 0.0))
+            );
+            "<solidFill><srgbClr val=\"FFFFFF\"/></solidFill>".into()
+        } else {
+            back
+        };
         if own.at("background-objects-visible") != Some("false") {
             self.scope = MASTER;
             for k in &master.kids {
@@ -158,8 +178,10 @@ impl Maker<'_> {
             ""
         };
         format!(
-            "<sld {NS}{hidden} name=\"{}\"><cSld><bg><bgPr>{back}</bgPr></bg><spTree>{tree}</spTree></cSld></sld>",
-            escape(page.at("name").unwrap_or(""))
+            "<sld {NS}{hidden} name=\"{}\" cx=\"{}\" cy=\"{}\"><cSld><bg><bgPr>{back}</bgPr></bg><spTree>{tree}</spTree></cSld></sld>",
+            escape(page.at("name").unwrap_or("")),
+            emu(size[0]),
+            emu(size[1])
         )
     }
 

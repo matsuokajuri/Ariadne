@@ -129,6 +129,10 @@ struct Odf {
     common: Table,
     auto: [Table; 2],
     masters: Vec<El>,
+    /// 绘图文档，不是演示文稿。
+    drawing: bool,
+    /// 不显示的图层。
+    hidden: Vec<String>,
     /// 字体的代号 → 真名。
     fonts: HashMap<String, String>,
     settings: El,
@@ -189,6 +193,7 @@ impl Odf {
             };
             Some((kind, k.clone()))
         })?;
+        self.drawing = e.is("drawing");
         (self.kind, self.body) = (kind, e);
         Some(self)
     }
@@ -307,6 +312,15 @@ impl Odf {
                 }
             }
         }
+        let layers = root.down("master-styles/layer-set");
+        self.hidden.extend(
+            layers
+                .iter()
+                .flat_map(|s| s.all("layer"))
+                // 只打印的，屏幕上也不显示。
+                .filter(|l| matches!(l.at("display"), Some("none" | "printer")))
+                .filter_map(|l| l.at("name").map(str::to_owned)),
+        );
         self.masters.extend(
             root.kid("master-styles")
                 .iter()

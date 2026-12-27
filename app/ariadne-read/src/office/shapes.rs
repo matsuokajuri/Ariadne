@@ -2,7 +2,9 @@
 
 use std::fmt::Write;
 
-use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, r2};
+use super::bend::{self, Guides, Row, Span};
+use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, Shadow, r2};
+use super::geometry;
 use super::link;
 use super::numbers::slide_count;
 use super::xml::{El, Rels, escape};
@@ -56,16 +58,8 @@ fn face<'a>(name: &'a str, look: &'a Look<'_>, lang: &str, east: bool) -> &'a st
     }
 }
 
-/// 一段连续文字的样式（不含大小写和颜色的来源说明）。
-fn run_css(
-    c: &Chain<'_>,
-    east: bool,
-    setup: &TextSetup,
-    look: &Look<'_>,
-    kit: &mut Kit,
-    scale: f64,
-    link: bool,
-) -> (String, f64) {
+/// 西文和东亚文字各用什么字体。
+fn faces<'a>(c: &Chain<'a>, setup: &TextSetup, look: &'a Look<'_>) -> (&'a str, &'a str) {
     let lang = c.at("lang").unwrap_or("");
     let lang = if lang.starts_with("en") {
         c.at("altLang").unwrap_or(lang)
@@ -83,8 +77,23 @@ fn run_css(
             .filter(|f| !f.is_empty())
             .unwrap_or(d)
     };
-    let latin = face(name("latin", theme.0), look, lang, false);
-    let ea = face(name("ea", theme.1), look, lang, true);
+    (
+        face(name("latin", theme.0), look, lang, false),
+        face(name("ea", theme.1), look, lang, true),
+    )
+}
+
+/// 一段连续文字的样式（不含大小写和颜色的来源说明）。
+fn run_css(
+    c: &Chain<'_>,
+    east: bool,
+    setup: &TextSetup,
+    look: &Look<'_>,
+    kit: &mut Kit,
+    scale: f64,
+    link: bool,
+) -> (String, f64) {
+    let (latin, ea) = faces(c, setup, look);
     let family = if east {
         draw::family(&[ea, latin])
     } else {
@@ -257,11 +266,18 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
             props.num("marL").unwrap_or(0.0) / EMU,
             props.num("indent").unwrap_or(0.0) / EMU,
         );
+        // 从右往左写的，缩进、符号都在右边。
+        let rtl = props.on("rtl");
+        let (near, far) = if rtl {
+            ("right", "left")
+        } else {
+            ("left", "right")
+        };
         if left != 0.0 {
-            let _ = write!(css, "padding-left:{}pt;", r2(left));
+            let _ = write!(css, "padding-{near}:{}pt;", r2(left));
         }
         if let Some(r) = props.num("marR").filter(|r| *r != 0.0) {
-            let _ = write!(css, "padding-right:{}pt;", r2(r / EMU));
+            let _ = write!(css, "padding-{far}:{}pt;", r2(r / EMU));
         }
         if indent != 0.0 {
             let _ = write!(css, "text-indent:{}pt;", r2(indent));
@@ -272,9 +288,10 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
             "r" => "text-align:right;",
             "just" | "justLow" | "thaiDist" => "text-align:justify;",
             "dist" => "text-align:justify;text-align-last:justify;",
+            _ if rtl => "text-align:left;",
             _ => "",
         });
-        if props.on("rtl") {
+        if rtl {
             css.push_str("direction:rtl;");
         }
         let mut html = String::new();
@@ -376,13 +393,22 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                     } else {
                         text
                     };
-                    for (east, s) in draw::split_scripts(
-                        &text,
-                        hint && text.chars().any(|c| draw::eastern(c) == Some(true)),
-                    ) {
-                        let css = run_css(&c, east, setup, look, kit, scale, link).0;
-                        let class = kit.class(&css);
-                        let _ = write!(html, r#"<span class="t {class}">{}</span>"#, tabs(&s));
+                    let hint = hint && text.chars().any(|c| draw::eastern(c) == Some(true));
+                    let sign = c.kid("sym").and_then(|s| s.at("typeface"));
+                    for (signs, part) in split_signs(&text) {
+                        // 插入的符号，字体写在 `sym` 里。
+                        let own = sign.filter(|_| signs).and_then(|f| {
+                            super::xml::parse(&format!(
+                                "<rPr><latin typeface=\"{0}\"/><ea typeface=\"{0}\"/></rPr>",
+                                escape(f)
+                            ))
+                        });
+                        let c = Chain(own.iter().chain(c.0.iter().copied()).collect());
+                        for (east, s) in draw::split_scripts(part, hint) {
+                            let css = run_css(&c, east, setup, look, kit, scale, link).0;
+                            let class = kit.class(&css);
+                            let _ = write!(html, r#"<span class="t {class}">{}</span>"#, tabs(&s));
+                        }
                     }
                     let to = r
                         .down("rPr/hlinkClick")
@@ -455,6 +481,12 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
         let default = props.num("defTabSz").unwrap_or(914_400.0) / EMU;
         let class = kit.class(&css);
         let _ = write!(out, r#"<p class="{class}" data-l="{line}""#);
+        // 不换行的框按这个往外长。
+        match align {
+            "ctr" => out.push_str(r#" data-a="center""#),
+            "r" => out.push_str(r#" data-a="flex-end""#),
+            _ => {}
+        }
         if html.contains("class=\"tab\"") {
             let _ = write!(
                 out,
@@ -481,6 +513,25 @@ pub fn tabs(s: &str) -> String {
     escape(s)
         .replace('\t', r#"<span class="tab"></span>"#)
         .replace(['\u{b}', '\n'], "<br>")
+}
+
+/// 把符号字体的字符（私用区 F000～F0FF）和别的字分开。
+fn split_signs(s: &str) -> Vec<(bool, &str)> {
+    let sign = |c: char| ('\u{f000}'..='\u{f0ff}').contains(&c);
+    let mut out = Vec::new();
+    let mut from = 0;
+    let mut last = None;
+    for (i, c) in s.char_indices() {
+        if last.is_some_and(|l| l != sign(c)) {
+            out.push((!sign(c), &s[from..i]));
+            from = i;
+        }
+        last = Some(sign(c));
+    }
+    if let Some(l) = last {
+        out.push((l, &s[from..]));
+    }
+    out
 }
 
 /// 符号字体的私用区字符：Wingdings 这些字体按原样就能找到字。
@@ -529,13 +580,10 @@ pub fn text_box(
     }
     let mut own = String::new();
     if c.at("wrap") == Some("none") {
-        // 不换行的框，文字按对齐方式往外长。
-        css.push_str("align-items:");
-        css.push_str(if inner.contains("text-align:center") {
-            "center;"
-        } else {
-            "safe center;"
-        });
+        // 不换行的框，文字按第一段的对齐方式往外长。
+        let first = inner.split_once("<p ").and_then(|p| p.1.split_once('>'));
+        let side = first.and_then(|p| p.0.split_once("data-a=\"")?.1.split_once('"'));
+        let _ = write!(css, "align-items:{};", side.map_or("flex-start", |s| s.0));
         own.push_str("white-space:pre;width:max-content;flex:none;");
     }
     if c.on("anchorCtr") {
@@ -787,7 +835,19 @@ pub fn shape(
         setup.body.insert(0, b.clone());
     }
     let mut beside = String::new();
-    if let Some(t) = host.text(e, &setup, look, kit) {
+    // 形状自己什么也没画的，影子是给字的。
+    let bare = matches!(fill, Fill::None) && line.is_none();
+    if let Some(art) = bent(
+        e,
+        &setup,
+        &p,
+        o.text,
+        shadow.as_ref().filter(|_| bare),
+        look,
+        kit,
+    ) {
+        out.push_str(&art);
+    } else if let Some(t) = host.text(e, &setup, look, kit) {
         if p.flip_h {
             o.text.swap(0, 2);
         }
@@ -811,6 +871,145 @@ pub fn shape(
         return beside;
     }
     format!(r#"<div class="s" style="{}">{out}</div>{beside}"#, p.css())
+}
+
+/// 艺术字：框里的字照 `prstTxWarp` 弯。没有变形的返回 `None`。
+fn bent(
+    e: &El,
+    setup: &TextSetup,
+    p: &Place,
+    room: [f64; 4],
+    shadow: Option<&Shadow>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+) -> Option<String> {
+    let tx = e.kid("txBody")?;
+    let warp = setup.body.iter().find_map(|b| b.kid("prstTxWarp"))?;
+    let body = Chain(setup.body.iter().collect());
+    if body.at("vert").is_some_and(|v| v != "horz") {
+        return None;
+    }
+    // 旧格式的艺术字占满整个框，字的颜色和边线都跟着形状。
+    let full = warp.flag("full") == Some(true);
+    let inset = |n: &str, d: f64| body.num(n).map_or(d, |v| v / EMU);
+    let [l, t, r, b] = if full {
+        [0.0; 4]
+    } else {
+        [
+            room[0] + inset("lIns", 7.2),
+            room[1] + inset("tIns", 3.6),
+            room[2] + inset("rIns", 7.2),
+            room[3] + inset("bIns", 3.6),
+        ]
+    };
+    let (w, h) = ((p.w - l - r).max(1.0), (p.h - t - b).max(1.0));
+    let lines = match warp.at("d") {
+        Some(d) => geometry::strokes(d, w, h),
+        None => {
+            let adjust = geometry::adjustments(warp.kid("avLst"));
+            bend::preset(warp.at("prst")?, &adjust, w, h)?
+        }
+    };
+    let over = look.fill(warp, kit).map(|f| {
+        let l = warp.kid("ln");
+        (f, l.and_then(|l| look.line(Some((l, look)), None, kit)))
+    });
+    let rows = rows(tx, setup, over.as_ref(), look, kit);
+    let art = bend::draw(&rows, &Guides { lines, full }, (w, h), shadow, kit)?;
+    Some(format!(
+        r#"<div class="s" style="left:{}pt;top:{}pt;width:{}pt;height:{}pt">{art}</div>"#,
+        r2(l),
+        r2(t),
+        r2(w),
+        r2(h)
+    ))
+}
+
+/// 要弯的字：一段段拆成样子相同的几截。
+fn rows(
+    tx: &El,
+    setup: &TextSetup,
+    over: Option<&(Fill, Option<Line>)>,
+    look: &Look<'_>,
+    kit: &mut Kit,
+) -> Vec<Row> {
+    let own = tx.kid("lstStyle").cloned();
+    let sources: Vec<&El> = own.iter().chain(&setup.levels.0).collect();
+    let mut out = Vec::new();
+    for p in tx.all("p") {
+        let direct = p.kid("pPr");
+        let level = direct.and_then(|d| d.num("lvl")).unwrap_or(0.0);
+        let key = format!("lvl{}pPr", level.clamp(0.0, 8.0) as usize + 1);
+        let props = Chain(
+            direct
+                .into_iter()
+                .chain(sources.iter().filter_map(|s| s.kid(&key)))
+                .chain(sources.iter().filter_map(|s| s.kid("defPPr")))
+                .collect(),
+        );
+        let side = match props.at("algn") {
+            Some("ctr") => 0.5,
+            Some("r") => 1.0,
+            _ => 0.0,
+        };
+        let new = || Row {
+            spans: Vec::new(),
+            side,
+        };
+        let mut row = new();
+        for r in &p.kids {
+            if r.is("br") {
+                out.push(std::mem::replace(&mut row, new()));
+                continue;
+            }
+            if !r.is("r") && !r.is("fld") {
+                continue;
+            }
+            let chain = Chain(
+                r.kid("rPr")
+                    .into_iter()
+                    .chain(props.0.iter().filter_map(|e| e.kid("defRPr")))
+                    .collect(),
+            );
+            let mut text = r.kid("t").map(|t| t.text.clone()).unwrap_or_default();
+            if r.at("type") == Some("slidenum")
+                && let Some(n) = setup.page
+            {
+                text = n.to_string();
+            }
+            if chain.at("cap") == Some("all") {
+                text = text.to_uppercase();
+            }
+            let (latin, ea) = faces(&chain, setup, look);
+            let (fill, line) = match over {
+                Some(o) => o.clone(),
+                None => {
+                    let c = setup.color.or_else(|| look.scheme("tx1"));
+                    let fill = chain.0.iter().find_map(|e| look.fill(e, kit));
+                    let line = chain.kid("ln");
+                    (
+                        fill.unwrap_or(Fill::Solid(c.unwrap_or(Color::BLACK))),
+                        line.and_then(|l| look.line(Some((l, look)), None, kit)),
+                    )
+                }
+            };
+            for (east, s) in draw::split_scripts(&text, false) {
+                let families = if east { [ea, latin] } else { [latin, ea] };
+                row.spans.push(Span {
+                    text: s,
+                    families: families.map(str::to_owned).to_vec(),
+                    bold: chain.at("b").map_or(setup.bold, super::xml::truth),
+                    italic: chain.on("i"),
+                    size: chain.num("sz").unwrap_or(1800.0) / 100.0,
+                    spacing: chain.num("spc").unwrap_or(0.0) / 100.0,
+                    fill: fill.clone(),
+                    line: line.clone(),
+                });
+            }
+        }
+        out.push(row);
+    }
+    out
 }
 
 /// 这张图片其实是一段视频或声音的封面。

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use specular_drawpage::kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, stroke};
 use unicode_bidi::{BidiInfo, Level};
 
-use super::faces::{Face, Faces, Han};
+use super::faces::{Face, Faces, Han, same_way, thick};
 use super::script::{Event, Script};
 use super::tags::{Line, Look, Scroll, Song, What};
 use crate::accents::is_mark;
@@ -766,16 +766,7 @@ fn outline(g: &Glyph, l: &Look) -> BezPath {
         }
         let mut o = t * &*o;
         if g.fake.0 {
-            // 四周加粗六十四分之一个字，左边和底边不动。
-            let more = f.em / 64.0;
-            let s = stroke(
-                o.elements().iter().copied(),
-                &Stroke::new(more),
-                &Default::default(),
-                2.0,
-            );
-            o.extend(same_way(&o, s));
-            o.apply_affine(Affine::translate((more / 2.0, -more / 2.0)));
+            o = thick(o, f.em);
         }
         p.extend(Affine::translate((x, y)) * Affine::scale_non_uniform(k.0, k.1) * o);
     }
@@ -789,15 +780,6 @@ fn outline(g: &Glyph, l: &Look) -> BezPath {
         p.extend(same_way(&p, block(0.0, at - half, wide, at + half)));
     }
     p
-}
-
-/// 叠上去的轮廓和原来的转同一个方向，不然重叠的地方会互相抵消。
-fn same_way(a: &BezPath, b: BezPath) -> BezPath {
-    if a.area() * b.area() < 0.0 {
-        b.reverse_subpaths()
-    } else {
-        b
-    }
 }
 
 /// 四周加一圈边。横竖不一样宽时先拉成一样的。

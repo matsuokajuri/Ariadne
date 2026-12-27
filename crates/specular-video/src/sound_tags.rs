@@ -12,6 +12,8 @@
 //! Format metadata chapter, the Matroska specification's tagging and attachment pages,
 //! Microsoft's RIFF and Apple's AIFF-C documents.
 
+use crate::extras::Chapter;
+
 /// The keys of [`Tags::fields`], in the order they are shown.
 pub const KEYS: &[&str] = &[
     "title",
@@ -729,6 +731,21 @@ fn genre(v: &str) -> String {
 
 /// Reads one ID3v2 tag at the start of `d`; its length.
 fn id3v2(d: &[u8], t: &mut Tags) -> Option<usize> {
+    let mut year = None;
+    let (ver, total) = id3v2_frames(d, &mut |id, f| id3_frame(id, f, t, &mut year))?;
+    t.kind(match ver {
+        2 => "ID3v2.2",
+        3 => "ID3v2.3",
+        _ => "ID3v2.4",
+    });
+    if let Some(y) = year {
+        t.set("date", &y);
+    }
+    Some(total)
+}
+
+/// Walks the frames of the ID3v2 tag at the start of `d`; its version and whole size.
+fn id3v2_frames(d: &[u8], each: &mut dyn FnMut(&str, &[u8])) -> Option<(u8, usize)> {
     let h = d.get(..10)?;
     let ver = h[3];
     if !(2..=4).contains(&ver) || h[6..10].iter().any(|b| b & 0x80 != 0) {
@@ -754,13 +771,7 @@ fn id3v2(d: &[u8], t: &mut Tags) -> Option<usize> {
         };
         at = n;
     }
-    t.kind(match ver {
-        2 => "ID3v2.2",
-        3 => "ID3v2.3",
-        _ => "ID3v2.4",
-    });
     let (id_len, head_len) = if ver == 2 { (3, 6) } else { (4, 10) };
-    let mut year = None;
     while at + head_len <= body.len() {
         let id = &body[at..at + id_len];
         if id[0] == 0 {
@@ -802,12 +813,217 @@ fn id3v2(d: &[u8], t: &mut Tags) -> Option<usize> {
             f.remove(0);
         }
         let id = std::str::from_utf8(id).unwrap_or("");
-        id3_frame(id, &f, t, &mut year);
+        each(id, &f);
     }
-    if let Some(y) = year {
-        t.set("date", &y);
+    Some((ver, total.min(d.len())))
+}
+
+/// The chapters of an ID3v2 tag (`CHAP` frames: audio books, podcasts), in time order.
+fn id3_chapters(d: &[u8]) -> Vec<Chapter> {
+    let mut out = Vec::new();
+    // The version says how a frame's size is written; those inside a chapter are alike.
+    let _ = id3v2_frames(d, &mut |id, f| {
+        if id != "CHAP" || out.len() >= 10_000 {
+            return;
+        }
+        // Its own name, then start and end in milliseconds and in bytes, then frames.
+        let Some(b) = f.iter().position(|&b| b == 0).and_then(|n| f.get(n + 1..)) else {
+            return;
+        };
+        let (Some(start), Some(end)) = (be32(b, 0), be32(b, 4)) else {
+            return;
+        };
+        let inner = b.get(16..).unwrap_or_default();
+        let mut names = Vec::new();
+        let mut at = 0;
+        while let (Some(id), Some(plain)) = (inner.get(at..at + 4), be32(inner, at + 4)) {
+            let body = at + 10;
+            // Version 4 leaves the top bit of each byte out; writers get it wrong.
+            let seven = syncsafe(&inner[at + 4..at + 8]);
+            let fits = |n: usize| {
+                let end = body.saturating_add(n);
+                end == inner.len() || inner.get(end).is_some_and(u8::is_ascii_uppercase)
+            };
+            let size = if d[3] == 4 && fits(seven) || !fits(plain) {
+                seven
+            } else {
+                plain
+            };
+            let Some((&enc, text)) = inner.get(body..body + size).and_then(<[u8]>::split_first)
+            else {
+                break;
+            };
+            if id == b"TIT2" {
+                names.push((String::new(), clean(&id3_text(enc, text))));
+            }
+            at = body + size;
+        }
+        out.push(Chapter {
+            start_us: start as i64 * 1000,
+            end_us: (end > start && end != 0xFFFF_FFFF).then_some(end as i64 * 1000),
+            names,
+        });
+    });
+    out.sort_by_key(|c| c.start_us);
+    out
+}
+
+/// The chapters written as Vorbis comments: `CHAPTER001=00:01:30.500` and
+/// `CHAPTER001NAME=…`, or a whole cue sheet in `CUESHEET`.
+fn comment_chapters(d: &[u8]) -> Vec<Chapter> {
+    let mut out: Vec<(u32, Chapter)> = Vec::new();
+    let mut sheet = Vec::new();
+    comments(d, |key, value| {
+        let value = || String::from_utf8_lossy(value).trim().to_owned();
+        if key == "CUESHEET" {
+            sheet = cue_chapters(&value());
+        }
+        let Some(rest) = key.strip_prefix("CHAPTER") else {
+            return;
+        };
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let (Ok(n), what) = (rest[..digits].parse(), &rest[digits..]) else {
+            return;
+        };
+        if out.len() >= 10_000 || !matches!(what, "" | "NAME") {
+            return;
+        }
+        let k = out.iter().position(|c| c.0 == n).unwrap_or_else(|| {
+            let start_us = i64::MIN;
+            out.push((
+                n,
+                Chapter {
+                    start_us,
+                    ..Chapter::default()
+                },
+            ));
+            out.len() - 1
+        });
+        let c = &mut out[k].1;
+        if what == "NAME" {
+            c.names = vec![(String::new(), value())];
+        } else if let Some(t) = clock_us(&value()) {
+            c.start_us = t;
+        }
+    });
+    let mut all: Vec<Chapter> = out.into_iter().map(|c| c.1).collect();
+    all.retain(|c| c.start_us >= 0);
+    all.sort_by_key(|c| c.start_us);
+    if all.is_empty() { sheet } else { all }
+}
+
+/// `1:02:03.500` in microseconds; the hours may be missing.
+fn clock_us(s: &str) -> Option<i64> {
+    let mut us = 0f64;
+    for part in s.split(':') {
+        us = us * 60.0 + part.trim().parse::<f64>().ok().filter(|v| *v >= 0.0)?;
     }
-    Some(total.min(d.len()))
+    Some((us * 1e6).round() as i64).filter(|t| *t < i64::MAX / 4)
+}
+
+/// The tracks of a cue sheet for the file it is in.
+fn cue_chapters(s: &str) -> Vec<Chapter> {
+    let mut out: Vec<Chapter> = Vec::new();
+    let mut open = false;
+    for l in s.lines().map(str::trim) {
+        let (word, rest) = l.split_once([' ', '\t']).unwrap_or((l, ""));
+        let rest = rest.trim();
+        match word.to_ascii_uppercase().as_str() {
+            "TRACK" => {
+                out.push(Chapter {
+                    start_us: -1,
+                    ..Chapter::default()
+                });
+                open = true;
+            }
+            "TITLE" if open => {
+                if let Some(c) = out.last_mut() {
+                    c.names = vec![(String::new(), rest.trim_matches('"').to_owned())];
+                }
+            }
+            // Minutes, seconds and frames, 75 a second. (00 is the pause before.)
+            "INDEX" => {
+                let (Some(c), Some(at)) = (out.last_mut(), rest.strip_prefix("01")) else {
+                    continue;
+                };
+                let n: Vec<i64> = at
+                    .trim()
+                    .split(':')
+                    .filter_map(|n| n.parse().ok().filter(|n| (0..1_000_000_000).contains(n)))
+                    .collect();
+                if let [m, s, f] = n[..] {
+                    c.start_us = (m * 60 + s) * 1_000_000 + f * 1_000_000 / 75;
+                }
+            }
+            _ => {}
+        }
+        if out.len() > 10_000 {
+            break;
+        }
+    }
+    out.retain(|c| c.start_us >= 0);
+    out
+}
+
+/// Each comment of a Vorbis comment block: its key in capitals, its value.
+pub(crate) fn comments(d: &[u8], mut each: impl FnMut(&str, &[u8])) {
+    let Some(vendor) = le32(d, 0) else { return };
+    let mut at = 4 + vendor;
+    let Some(n) = le32(d, at) else { return };
+    at += 4;
+    for _ in 0..n.min(100_000) {
+        let Some(len) = le32(d, at) else { break };
+        let Some(c) = d.get(at + 4..at + 4 + len) else {
+            break;
+        };
+        at += 4 + len;
+        if let Some(eq) = c.iter().position(|&b| b == b'=') {
+            let key = String::from_utf8_lossy(&c[..eq]).to_ascii_uppercase();
+            each(&key, &c[eq + 1..]);
+        }
+    }
+}
+
+/// The chapters a sound file's tags hold.
+pub(crate) fn chapters(d: &[u8]) -> Vec<Chapter> {
+    let mut at = 0;
+    if d.starts_with(b"ID3") {
+        let all = id3_chapters(d);
+        if !all.is_empty() {
+            return all;
+        }
+        at = id3v2_frames(d, &mut |_, _| {}).map_or(0, |t| t.1);
+    }
+    let d = &d[at..];
+    if d.starts_with(b"fLaC") {
+        let mut at = 4;
+        while let Some(h) = be32(d, at) {
+            let len = h & 0xFF_FFFF;
+            if h >> 24 & 0x7F == 4 {
+                return comment_chapters(d.get(at + 4..at + 4 + len).unwrap_or_default());
+            }
+            if h >> 31 != 0 {
+                break;
+            }
+            at += 4 + len;
+        }
+    } else if crate::ogg::sniff(d) {
+        return crate::ogg::sound_comments(d).map_or_else(Vec::new, |b| comment_chapters(&b));
+    } else if d.starts_with(b"RIFF") || d.starts_with(b"FORM") {
+        // WAVE and AIFF keep an ID3 tag in a chunk.
+        let big = d.starts_with(b"FORM");
+        let mut at = 12;
+        while let Some(id) = d.get(at..at + 4) {
+            let Some(len) = (if big { be32 } else { le32 })(d, at + 4) else {
+                break;
+            };
+            if id.eq_ignore_ascii_case(b"id3 ") {
+                return id3_chapters(d.get(at + 8..).unwrap_or_default());
+            }
+            at = at.saturating_add(8 + len + (len & 1));
+        }
+    }
+    Vec::new()
 }
 
 fn id3_frame(id: &str, f: &[u8], t: &mut Tags, year: &mut Option<String>) {
@@ -1905,8 +2121,90 @@ mod tests {
         assert_eq!(t.get("album"), Some("First"));
         assert_eq!(t.get("album-artist"), None);
     }
-}
 
-#[cfg(test)]
-#[path = "sound_tags_lyrics_tests.rs"]
-mod lyrics_tests;
+    fn chap(name: &str, start: u32, end: u32, inner: &[u8]) -> Vec<u8> {
+        let mut b = name.as_bytes().to_vec();
+        b.push(0);
+        b.extend(start.to_be_bytes());
+        b.extend(end.to_be_bytes());
+        b.extend([0xFF; 8]);
+        b.extend_from_slice(inner);
+        frame(b"CHAP", &b)
+    }
+
+    fn times(c: &[Chapter]) -> Vec<(i64, Option<&str>)> {
+        c.iter()
+            .map(|c| (c.start_us / 1000, c.names.first().map(|n| n.1.as_str())))
+            .collect()
+    }
+
+    /// An MP3 audio book's chapters, out of order, one of them without a name.
+    #[test]
+    fn id3_chapter_frames() {
+        let title = |s: &str| {
+            let mut b = vec![3];
+            b.extend_from_slice(s.as_bytes());
+            frame(b"TIT2", &b)
+        };
+        let frames = [
+            chap("ch1", 90_500, 200_000, &title("第二章")),
+            chap("ch0", 0, 90_500, &title("第一章")),
+            chap("ch2", 200_000, 0xFFFF_FFFF, &[]),
+        ];
+        for ver in [3, 4] {
+            let all = chapters(&tag(ver, &frames));
+            assert_eq!(
+                times(&all),
+                [
+                    (0, Some("第一章")),
+                    (90_500, Some("第二章")),
+                    (200_000, None)
+                ]
+            );
+            assert_eq!(all[0].end_us, Some(90_500_000));
+            assert_eq!(all[2].end_us, None);
+        }
+        // Cut off anywhere: no panic.
+        let whole = tag(3, &frames);
+        for n in 0..whole.len() {
+            chapters(&whole[..n]);
+        }
+    }
+
+    /// `CHAPTERnnn` comments and a cue sheet in a FLAC file.
+    #[test]
+    fn comment_chapters_and_cue_sheets() {
+        let flac = |list: &[&str]| {
+            let mut b = 0u32.to_le_bytes().to_vec();
+            b.extend((list.len() as u32).to_le_bytes());
+            for c in list {
+                b.extend((c.len() as u32).to_le_bytes());
+                b.extend_from_slice(c.as_bytes());
+            }
+            let mut v = b"fLaC".to_vec();
+            v.extend((0x8400_0000 | b.len() as u32).to_be_bytes());
+            v.extend(b);
+            v
+        };
+        let d = flac(&[
+            "TITLE=书",
+            "CHAPTER002=00:01:30.500",
+            "CHAPTER002NAME=第二章",
+            "CHAPTER001=00:00:00.000",
+            "chapter001name=第一章",
+            "CHAPTER003NAME=没有时间",
+        ]);
+        assert_eq!(
+            times(&chapters(&d)),
+            [(0, Some("第一章")), (90_500, Some("第二章"))]
+        );
+        let cue = "CUESHEET=TITLE \"唱片\"\nFILE \"a.flac\" WAVE\n  TRACK 01 AUDIO\n    \
+                   TITLE \"一\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"二\"\n    \
+                   INDEX 00 03:58:00\n    INDEX 01 04:00:15\n  TRACK 03 AUDIO\n    \
+                   INDEX 01 99999999999999999:00:00";
+        assert_eq!(
+            times(&chapters(&flac(&[cue]))),
+            [(0, Some("一")), (240_200, Some("二"))]
+        );
+    }
+}

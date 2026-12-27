@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kurbo::Affine;
+use kurbo::{Affine, Rect};
 use specular_vector::fonts::{Face, Fonts};
 use specular_vector::scene::FontSpec;
 
@@ -45,6 +45,8 @@ pub struct Run {
     pub strike: bool,
     /// Extra space after each character, points.
     pub letter_spacing: f64,
+    /// How far above the line it sits, points (raised or lowered text).
+    pub rise: f64,
 }
 
 impl Run {
@@ -59,6 +61,7 @@ impl Run {
             underline: false,
             strike: false,
             letter_spacing: 0.0,
+            rise: 0.0,
         }
     }
 }
@@ -112,6 +115,14 @@ impl TextBlock {
         self.paragraphs
             .iter()
             .all(|p| p.runs.iter().all(|r| r.text.trim().is_empty()))
+    }
+
+    /// The room its lines take, box space; `None` without visible characters.
+    pub fn extent(&self) -> Option<Rect> {
+        if self.is_empty() {
+            return None;
+        }
+        lay(self).2
     }
 }
 
@@ -207,6 +218,7 @@ struct G {
     underline: bool,
     strike: bool,
     size: f64,
+    rise: f64,
     /// A break opportunity after this glyph (space, hyphen).
     brk: bool,
     space: bool,
@@ -250,7 +262,7 @@ fn glyphs_of(p: &Paragraph, out: &mut Vec<G>) {
             if !newline
                 && !c.is_whitespace()
                 && !f.has(c)
-                && let Some(fb) = fonts.fallback_for(&f, c)
+                && let Some(fb) = fonts.fallback_styled(&f, c, r.bold, r.italic)
             {
                 f = fb;
             }
@@ -265,8 +277,8 @@ fn glyphs_of(p: &Paragraph, out: &mut Vec<G>) {
             };
             let space = c == ' ';
             out.push(G {
-                asc: f64::from(f.ascent) * scale,
-                desc: f64::from(f.descent) * scale,
+                asc: f64::from(f.ascent) * scale + r.rise,
+                desc: f64::from(f.descent) * scale + r.rise,
                 face: f,
                 c,
                 adv: if tab { adv * 4.0 } else { adv },
@@ -275,6 +287,7 @@ fn glyphs_of(p: &Paragraph, out: &mut Vec<G>) {
                 underline: r.underline,
                 strike: r.strike,
                 size: r.size,
+                rise: r.rise,
                 brk: space || c == '-' || c == '\u{200b}' || is_cjk(c),
                 space,
                 newline,
@@ -283,12 +296,26 @@ fn glyphs_of(p: &Paragraph, out: &mut Vec<G>) {
     }
 }
 
+/// Marks that do not begin a line, and those that do not end one.
+fn clings(before: char, after: char) -> bool {
+    const TO_THE_LEFT: &str =
+        "、。，．：；！？）］｝〕〉》」』】〙〗ー々…‥・ァィゥェォッャュョヮヵヶ,.:;!?)]}%’”";
+    const TO_THE_RIGHT: &str = "（［｛〔〈《「『【〘〖([{‘“";
+    TO_THE_LEFT.contains(after) || TO_THE_RIGHT.contains(before)
+}
+
 fn is_cjk(c: char) -> bool {
     matches!(c as u32, 0x3000..=0x9fff | 0xac00..=0xd7af | 0xf900..=0xfaff | 0xff00..=0xffef)
 }
 
 /// Lays `t` out: glyphs and decoration lines in box space.
 pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
+    let (glyphs, lines, _) = lay(t);
+    (glyphs, lines)
+}
+
+/// As [`layout`], with the room the lines take.
+fn lay(t: &TextBlock) -> (Vec<Placed>, Vec<Line>, Option<Rect>) {
     struct L {
         start: usize,
         end: usize,
@@ -306,6 +333,11 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
         let start = all.len();
         glyphs_of(p, &mut all);
         let end = all.len();
+        for k in start + 1..end {
+            if !all[k - 1].space && clings(all[k - 1].c, all[k].c) {
+                all[k - 1].brk = false;
+            }
+        }
         if pi > 0 {
             y += p.space_before;
         }
@@ -328,7 +360,9 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
         let mut first = true;
         loop {
             let left = p.indent_left + if first { p.indent_first } else { 0.0 };
-            let avail = (t.width - left - p.indent_right).max(1.0);
+            // Unwrapped text only needs a middle and two sides: they may be one point.
+            let avail = t.width - left - p.indent_right;
+            let avail = if t.wrap { avail.max(1.0) } else { avail };
             // Greedy: take glyphs until the width is exceeded, then back up to a break.
             let mut j = i;
             let mut w = 0.0;
@@ -413,6 +447,7 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
     };
     let mut placed = Vec::with_capacity(all.len());
     let mut deco = Vec::new();
+    let mut room: Option<Rect> = None;
     for l in &lines {
         let slack = l.avail - l.width;
         let (mut x, gap) = match l.align {
@@ -428,8 +463,9 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
                 }
             }
         };
-        let base = l.y + dy;
+        let x0 = x;
         for g in &all[l.start..l.end] {
+            let base = l.y + dy - g.rise;
             let adv = g.adv + if g.space { gap } else { 0.0 };
             if g.underline {
                 deco.push(Line {
@@ -463,6 +499,10 @@ pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
             }
             x += adv;
         }
+        if x > x0 {
+            let r = Rect::new(x0, dy, x, dy + total);
+            room = Some(room.map_or(r, |a| a.union(r)));
+        }
     }
-    (placed, deco)
+    (placed, deco, room)
 }

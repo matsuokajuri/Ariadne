@@ -6,7 +6,7 @@ use std::fmt::Write;
 use base64::Engine;
 
 use super::geometry::{self, Outline, Tone};
-use super::xml::{El, Package, Rels, escape};
+use super::xml::{El, Package, Rels, escape, number};
 
 /// EMU 换成点。
 pub const EMU: f64 = 12700.0;
@@ -1221,6 +1221,33 @@ impl Kit {
         i
     }
 
+    /// 图片，照着老的 VML 里 `imagedata` 写明的办法重新着色。
+    pub fn tinted(&mut self, path: &str, data: Option<&El>) -> Option<usize> {
+        let changes = data.map(Recolor::vml).unwrap_or_default();
+        if !changes.is_empty()
+            && let Some(i) = self.recolored(path, &changes)
+        {
+            return i;
+        }
+        self.picture(path)
+    }
+
+    /// 重新着色的图片；外面一层是 `None` 的，这张图改不了。
+    fn recolored(&mut self, path: &str, changes: &[Recolor]) -> Option<Option<usize>> {
+        let key = format!("{path}{changes:?}");
+        if let Some(&i) = self.pics.known.get(&key) {
+            return Some(i);
+        }
+        let bytes = self.pkg.as_ref()?.read(path)?;
+        let mut image = crate::pixels::decode_rgba("picture", &bytes)?;
+        for px in image.data.chunks_exact_mut(4) {
+            changes.iter().for_each(|c| c.apply(px));
+        }
+        let i = png(&image).and_then(|b| self.pics.add(&b));
+        self.pics.known.insert(key, i);
+        Some(i)
+    }
+
     /// `blip` 引用的图片，照着写明的办法重新着色；有矢量版的用矢量版。
     pub fn blip(&mut self, blip: &El, look: &Look<'_>) -> Option<usize> {
         let rels = look.rels;
@@ -1231,24 +1258,9 @@ impl Kit {
             .collect();
         if !changes.is_empty()
             && let Some(p) = blip.at("r:embed").and_then(|id| rels.target(id))
+            && let Some(i) = self.recolored(p, &changes)
         {
-            let key = format!("{p}{changes:?}");
-            if let Some(&i) = self.pics.known.get(&key) {
-                return i;
-            }
-            let image = self
-                .pkg
-                .as_ref()
-                .and_then(|x| x.read(p))
-                .and_then(|b| crate::pixels::decode_rgba("picture", &b));
-            if let Some(mut image) = image {
-                for px in image.data.chunks_exact_mut(4) {
-                    changes.iter().for_each(|c| c.apply(px));
-                }
-                let i = png(&image).and_then(|b| self.pics.add(&b));
-                self.pics.known.insert(key, i);
-                return i;
-            }
+            return i;
         }
         let svg = blip.find("svgBlip").and_then(|s| s.at("r:embed"));
         let own = [svg, blip.at("r:embed")]
@@ -1302,6 +1314,40 @@ impl Recolor {
         })
     }
 
+    /// 老的 VML 的写法：对比度是倍数，亮度是加上去的数。
+    fn vml(e: &El) -> Vec<Recolor> {
+        let v = |n: &str, d: f64| {
+            let v = e.at(n).map(str::trim);
+            v.and_then(|v| match v.strip_suffix('f') {
+                Some(f) => number(f).map(|f| f / 65536.0),
+                None => number(v),
+            })
+            .unwrap_or(d)
+        };
+        let mut out = Vec::new();
+        let (gain, black) = (v("gain", 1.0).max(0.0), v("blacklevel", 0.0));
+        if (gain - 1.0).abs() > 0.01 || black.abs() > 0.01 {
+            out.push(Recolor::Light {
+                bright: black * 2.0,
+                contrast: if gain <= 1.0 {
+                    gain - 1.0
+                } else {
+                    1.0 - 1.0 / gain
+                },
+            });
+        }
+        if e.flag("bilevel") == Some(true) {
+            out.push(Recolor::Two256(0.5));
+        } else if e.flag("grayscale") == Some(true) {
+            out.push(Recolor::Gray);
+        }
+        let clear = e
+            .at("chromakey")
+            .and_then(|c| Color::hex(c.split(' ').next().unwrap_or(c)));
+        out.extend(clear.map(|c| Recolor::Clear(c, Color { a: 0.0, ..c })));
+        out
+    }
+
     fn apply(&self, px: &mut [u8]) {
         let rgb = [0, 1, 2].map(|i| f64::from(px[i]) / 255.0);
         let light = Color { rgb, a: 1.0 }.light();
@@ -1316,7 +1362,9 @@ impl Recolor {
                 } else {
                     1.0 + contrast
                 };
-                (rgb.map(|c| (c - 0.5) * k + 0.5 + bright), 1.0)
+                // 亮度一半加在调对比度之前，一半在后；全加在后面，“冲蚀”就成了一片白。
+                let b = bright / 2.0;
+                (rgb.map(|c| (c + b - 0.5) * k + 0.5 + b), 1.0)
             }
             Recolor::Gray => ([light; 3], 1.0),
             Recolor::Two256(t) => ([if light >= *t { 1.0 } else { 0.0 }; 3], 1.0),
@@ -1536,12 +1584,17 @@ pub fn paint(
         }
         _ => None,
     };
+    // 线头：写进描边的属性里；线本身要剪短多少，箭尖才露得出来。
     let mut ends = String::new();
+    let mut cuts = [0.0; 2];
     if let Some(l) = line {
-        for (which, e) in [("start", &l.head), ("end", &l.tail)] {
+        for (i, e) in [&l.head, &l.tail].into_iter().enumerate() {
             if let Some((kind, ew, el)) = e {
                 let id = kit.id();
-                defs.push_str(&arrow(id, kind, *ew, *el, l.color, which == "start"));
+                let a = Arrow::new(kind, *ew, *el, l.width);
+                defs.push_str(&a.marker(id, l.color, i == 0));
+                cuts[i] = a.cut;
+                let which = if i == 0 { "start" } else { "end" };
                 let _ = write!(ends, r#" marker-{which}="url(#u{id})""#);
             }
         }
@@ -1552,14 +1605,20 @@ pub fn paint(
             (Tone::Shade(k), Fill::Solid(c)) => format!(r#" fill="{}""#, c.shade(k).css()),
             _ => base.clone(),
         };
+        // 封口的没有线头。
+        let open = !ends.is_empty() && !piece.d.contains('Z');
         let s = line
             .filter(|_| piece.stroke)
-            .map(|l| l.attrs() + &ends)
+            .map(|l| l.attrs() + if open { &ends } else { "" })
             .unwrap_or_default();
         if s.is_empty() && f.contains("\"none\"") {
             continue;
         }
-        let _ = write!(body, r#"<path d="{}"{f}{s} fill-rule="evenodd"/>"#, piece.d);
+        let short = (open && !s.is_empty())
+            .then(|| geometry::trim(&piece.d, cuts[0], cuts[1]))
+            .flatten();
+        let d = short.as_deref().unwrap_or(&piece.d);
+        let _ = write!(body, r#"<path d="{d}"{f}{s} fill-rule="evenodd"/>"#);
         // 明暗不同的面，在图案、渐变上盖一层半透明的黑或白。
         if let (Tone::Shade(k), Fill::Gradient { .. } | Fill::Picture { .. }) = (piece.tone, fill) {
             let c = if k > 0.0 { "#fff" } else { "#000" };
@@ -1626,28 +1685,76 @@ pub fn paint(
     out
 }
 
-fn arrow(id: usize, kind: &str, w: f64, l: f64, c: Color, start: bool) -> String {
-    let (d, open) = match kind {
-        "arrow" => ("M0 0L10 5L0 10", true),
-        "stealth" => ("M0 0L10 5L0 10L3.5 5Z", false),
-        "diamond" => ("M0 5L5 0L10 5L5 10Z", false),
-        "oval" => ("M0 5A5 5 0 1 1 10 5A5 5 0 1 1 0 5Z", false),
-        _ => ("M0 0L10 5L0 10Z", false),
-    };
-    let at = if matches!(kind, "diamond" | "oval") {
-        5.0
-    } else {
-        9.0
-    };
-    let paint = if open {
-        format!(r#"fill="none" stroke="{}" stroke-width="1.6""#, c.css())
-    } else {
-        format!(r#"fill="{}""#, c.css())
-    };
-    let orient = if start { "auto-start-reverse" } else { "auto" };
-    format!(
-        r#"<marker id="u{id}" viewBox="0 0 10 10" refX="{at}" refY="5" markerWidth="{l}" markerHeight="{w}" preserveAspectRatio="none" orient="{orient}" overflow="visible"><path d="{d}" {paint}/></marker>"#
-    )
+/// 一头的箭头，大小都是磅。
+struct Arrow {
+    kind: String,
+    w: f64,
+    l: f64,
+    /// 线宽。
+    line: f64,
+    /// 线从这一头剪短多少。
+    cut: f64,
+}
+
+impl Arrow {
+    /// `w`、`l` 是线宽的几倍；细线按 2 磅算，不然看不见。
+    fn new(kind: &str, w: f64, l: f64, line: f64) -> Arrow {
+        let base = line.max(2.0);
+        // 开口的箭头比实心的大半个线宽。
+        let more = if kind == "arrow" { 0.5 } else { 0.0 };
+        let (w, l) = ((w + more) * base, (l + more) * base);
+        let cut = match kind {
+            "diamond" | "oval" => 0.0,
+            "arrow" => line.min(l * 0.8),
+            // 线停在箭头里面：再往前，箭头就比线细了。
+            "stealth" => l * 0.6,
+            _ => l * 0.75,
+        };
+        Arrow {
+            kind: kind.to_owned(),
+            w,
+            l,
+            line,
+            cut,
+        }
+    }
+
+    fn marker(&self, id: usize, c: Color, start: bool) -> String {
+        let (w, l) = (self.w, self.l);
+        let (m, c) = (r2(w / 2.0), c.css());
+        // 开口的箭头，两笔相接的尖角比交点还要靠前。
+        let nose = (self.line / 2.0 * (w / 2.0).hypot(l) / (w / 2.0)).min(l / 2.0);
+        let d = match &*self.kind {
+            "arrow" => format!("M0 0L{} {m}L0 {}", r2(l - nose), r2(w)),
+            "stealth" => format!("M0 0L{} {m}L0 {}L{} {m}Z", r2(l), r2(w), r2(l * 0.35)),
+            "diamond" => format!("M0 {m}L{0} 0L{1} {m}L{0} {2}Z", r2(l / 2.0), r2(l), r2(w)),
+            "oval" => format!(
+                "M0 {m}A{0} {m} 0 1 1 {1} {m}A{0} {m} 0 1 1 0 {m}Z",
+                r2(l / 2.0),
+                r2(l)
+            ),
+            _ => format!("M0 0L{} {m}L0 {}Z", r2(l), r2(w)),
+        };
+        let at = match &*self.kind {
+            "diamond" | "oval" => l / 2.0,
+            _ => l - self.cut,
+        };
+        let paint = if self.kind == "arrow" {
+            format!(
+                r#"fill="none" stroke="{c}" stroke-width="{}""#,
+                r2(self.line)
+            )
+        } else {
+            format!(r#"fill="{c}""#)
+        };
+        let orient = if start { "auto-start-reverse" } else { "auto" };
+        format!(
+            r#"<marker id="u{id}" markerUnits="userSpaceOnUse" refX="{}" refY="{m}" markerWidth="{}" markerHeight="{}" orient="{orient}" overflow="visible"><path d="{d}" {paint}/></marker>"#,
+            r2(at),
+            r2(l),
+            r2(w)
+        )
+    }
 }
 
 /// 一圈圈方框的渐变：SVG 没有，从中心到四边各铺一块直的。
@@ -1909,9 +2016,7 @@ fn pattern(name: &str) -> (u32, &'static str, bool) {
 pub fn family(names: &[&str]) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut push = |n: &str| {
-        let n = n
-            .trim_start_matches('@')
-            .replace(['"', '\\', ';', '<', '>'], "");
+        let n = plain_name(n.trim_start_matches('@')).replace(['"', '\\', ';', '<', '>'], "");
         let n = format!("'{}'", n.replace('\'', "\\'"));
         if n.len() > 2 && !out.contains(&n) {
             out.push(n);
@@ -1924,6 +2029,28 @@ pub fn family(names: &[&str]) -> String {
         }
     }
     out.join(",")
+}
+
+/// 字体名字去掉老 Windows 加在后面的字符集：`Arial CE`、`Times New Roman Cyr`。没有叫这种
+/// 名字的字体，说的就是前面那一个。
+pub fn plain_name(n: &str) -> &str {
+    let n = n.trim_end();
+    const SETS: [&str; 10] = [
+        " CE",
+        " Cyr",
+        " Greek",
+        " Tur",
+        " Baltic",
+        " (Hebrew)",
+        " (Arabic)",
+        " (Vietnamese)",
+        " (Thai)",
+        " CYR",
+    ];
+    SETS.iter()
+        .find_map(|s| n.strip_suffix(s))
+        .filter(|n| !n.is_empty())
+        .unwrap_or(n)
 }
 
 fn twin(n: &str) -> Option<&'static str> {

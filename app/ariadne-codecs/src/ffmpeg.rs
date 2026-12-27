@@ -482,9 +482,13 @@ impl File {
             #[allow(unsafe_code)]
             let some =
                 unsafe { ariadne_ff_tag(self.raw.as_ptr(), k, &raw mut key, &raw mut value) };
-            (some != 0).then(|| (words(key), words(value)))
+            // `some` 是第几路加一；整个文件的是一以下。
+            (some != 0).then(|| match some.checked_sub(2).filter(|i| *i >= 0) {
+                Some(i) => (format!("{i}:{}", words(key)), words(value)),
+                None => (words(key), words(value)),
+            })
         };
-        (0..200).map_while(one).collect()
+        (0..400).map_while(one).collect()
     }
 
     pub fn streams(&self) -> Vec<Stream> {

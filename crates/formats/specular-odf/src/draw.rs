@@ -1996,6 +1996,7 @@ fn run_of(text: &str, ts: &TextStyle) -> Run {
         underline: ts.underline,
         strike: ts.strike,
         letter_spacing: ts.letter_spacing,
+        rise: 0.0,
     }
 }
 

@@ -10,6 +10,7 @@ use specular_core::Source;
 use specular_decode::DecodeError;
 use specular_hwdec::video::VideoFrame;
 
+use crate::extras::TrackInfo;
 use crate::mp4::{self, AudioCodec, AudioTrack, Codec, Movie, Sample, VideoTrack};
 
 /// Decodes one coded picture at a time.
@@ -79,8 +80,11 @@ pub struct Decoders {
     /// Takes over the tracks this crate read but can't play (the picture, the sound, or
     /// both), when the app has a decoder for them; the sound track asked for, if any.
     pub rescue: fn(&Source, &mut Movie, Trouble),
-    /// Reads a file none of this crate's readers could (with its samples when asked).
-    pub last: fn(&Source, bool) -> Option<mp4::Result<Movie>>,
+    /// Reads a file none of this crate's readers could (with its samples when asked), with
+    /// the sound track asked for (an id from [`Decoders::tracks`]).
+    pub last: fn(&Source, bool, Option<u64>) -> Option<mp4::Result<Movie>>,
+    /// The sound tracks of a file [`Decoders::last`] reads.
+    pub tracks: fn(&Source) -> Vec<TrackInfo>,
     /// The name of a coding of the app's own ([`OWN`]), from the track's configuration.
     pub name: fn(&[u8]) -> Option<String>,
 }
@@ -96,6 +100,8 @@ pub struct Trouble {
     pub sound: bool,
     /// The sound track asked for (an id from [`crate::extras::read`]).
     pub track: Option<u64>,
+    /// Which of the file's sound tracks that is.
+    pub nth: usize,
 }
 
 static DECODERS: OnceLock<Decoders> = OnceLock::new();
@@ -153,10 +159,15 @@ pub(crate) fn rescue(source: &Source, m: &mut Movie, track: Option<u64>) {
             )
     });
     if picture || sound {
+        let nth = track.filter(|_| sound).and_then(|id| {
+            let all = crate::extras::audio_tracks(source.bytes());
+            all.iter().position(|t| t.id == id)
+        });
         let what = Trouble {
             picture,
             sound,
             track,
+            nth: nth.unwrap_or(0),
         };
         (d.rescue)(source, m, what);
     }
@@ -164,7 +175,12 @@ pub(crate) fn rescue(source: &Source, m: &mut Movie, track: Option<u64>) {
 
 /// The file as the app reads it, after this crate's readers failed with `why`; what is
 /// refused for its protection stays refused.
-pub(crate) fn last(source: &Source, samples: bool, why: mp4::Error) -> mp4::Result<Movie> {
+pub(crate) fn last(
+    source: &Source,
+    samples: bool,
+    track: Option<u64>,
+    why: mp4::Error,
+) -> mp4::Result<Movie> {
     let locked = |s: &str| {
         let s = s.to_ascii_lowercase();
         ["encrypt", "drm", "protect"].iter().any(|w| s.contains(w))
@@ -174,12 +190,22 @@ pub(crate) fn last(source: &Source, samples: bool, why: mp4::Error) -> mp4::Resu
     if matches!(&why, mp4::Error::Unsupported(s) if locked(s) || half(s)) {
         return Err(why);
     }
-    match get().and_then(|d| (d.last)(source, samples)) {
+    match get().and_then(|d| (d.last)(source, samples, track)) {
         Some(Ok(m)) => Ok(m),
         // Not a file this crate knows, and the app says what went wrong with it.
         Some(Err(e)) if matches!(why, mp4::Error::Malformed(_)) => Err(e),
         _ => Err(why),
     }
+}
+
+/// The sound tracks of a file only the app can read, when there are several.
+pub(crate) fn tracks(source: &Source) -> Vec<TrackInfo> {
+    let Some(d) = get() else { return Vec::new() };
+    if crate::parse_movie(source.bytes(), false).is_ok() {
+        return Vec::new();
+    }
+    let all = (d.tracks)(source);
+    if all.len() < 2 { Vec::new() } else { all }
 }
 
 /// The name of a video track's coding.

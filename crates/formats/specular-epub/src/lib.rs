@@ -33,7 +33,7 @@ pub use convert::{Builder, Toc};
 pub use fonts::{PlatformFonts, platform_fonts, use_platform_fonts};
 pub use layout::{LinkTo, Pages, TextLine};
 pub use package::resolve;
-pub use xml::{decode_entities as unescape, decode_text};
+pub use xml::{decode_entities as unescape, decode_named, decode_text};
 
 /// Largest XHTML, CSS, NCX or OPF part read.
 const MAX_TEXT_PART: u64 = 64 << 20;
@@ -109,6 +109,8 @@ impl DrmScheme {
 pub struct Options {
     /// Archive limits (entries, sizes, ratios).
     pub archive: specular_archive::Limits,
+    /// The character set of the text that is not UTF-8, when the reader chose one.
+    pub charset: Option<&'static encoding_rs::Encoding>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -266,6 +268,9 @@ pub fn is_epub(bytes: &[u8]) -> bool {
 pub(crate) struct Inner {
     archive: Archive,
     pkg: package::Package,
+    charset: Option<&'static encoding_rs::Encoding>,
+    /// The set a book rewritten as EPUB was in ([`Book::charset`]).
+    was_in: Option<&'static encoding_rs::Encoding>,
 }
 
 /// An entry's bytes, with the memory budget's share of them: the reservation is held as
@@ -323,6 +328,29 @@ fn read_part(archive: &Archive, i: usize, max: u64) -> Option<Part> {
     Some(Part { bytes, held })
 }
 
+/// Text the reader chose the character set of, as UTF-8. What is UTF-8 stays.
+fn recoded(mut part: Part, path: &str, charset: Option<&'static encoding_rs::Encoding>) -> Part {
+    const TEXTS: &[&str] = &[
+        "xhtml", "html", "htm", "xht", "xml", "opf", "ncx", "css", "svg", "txt",
+    ];
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let known =
+        |b: &[u8]| std::str::from_utf8(b).is_ok() || encoding_rs::Encoding::for_bom(b).is_some();
+    if let Some(e) = charset
+        && TEXTS.contains(&ext.as_str())
+        && !known(&part.bytes)
+    {
+        let (text, _) = e.decode_without_bom_handling(&part.bytes);
+        // The mark says that the declaration no longer holds.
+        let text = format!("\u{feff}{text}").into_bytes();
+        let more = text.len().saturating_sub(part.bytes.len()) as u64;
+        if part.held.grow(more).is_ok() {
+            part.bytes = text;
+        }
+    }
+    part
+}
+
 impl Inner {
     /// An entry's bytes, de-obfuscated when it is an obfuscated font.
     pub(crate) fn read(&self, path: &str, max: u64) -> Option<Part> {
@@ -331,15 +359,16 @@ impl Inner {
         if let Some(o) = self.pkg.obfuscated.get(path) {
             o.undo(&mut d.bytes);
         }
-        Some(d)
+        Some(recoded(d, path, self.charset))
     }
 }
 
-struct ArchiveReader<'a>(&'a Archive);
+struct ArchiveReader<'a>(&'a Archive, Option<&'static encoding_rs::Encoding>);
 
 impl package::Reader for ArchiveReader<'_> {
     fn read(&self, path: &str) -> Option<Part> {
-        read_part(self.0, self.0.find(path)?, MAX_TEXT_PART)
+        let part = read_part(self.0, self.0.find(path)?, MAX_TEXT_PART)?;
+        Some(recoded(part, path, self.1))
     }
 
     fn exists(&self, path: &str) -> bool {
@@ -365,12 +394,14 @@ impl std::fmt::Debug for Book {
 impl Book {
     /// Opens a Mobipocket, Kindle (MOBI, AZW, AZW3) or PalmDOC book, rewritten as EPUB.
     pub fn open_mobi(data: &[u8], opts: &Options) -> Result<Book, Error> {
-        Book::open(convert::mobi::to_epub(data)?, opts)
+        let (epub, was_in) = convert::mobi::to_epub(data, opts.charset)?;
+        Book::package(epub, opts, was_in)
     }
 
     /// Opens a FictionBook 2 book (FB2, or one zipped alone), rewritten as EPUB.
     pub fn open_fb2(data: &[u8], opts: &Options) -> Result<Book, Error> {
-        Book::open(convert::fb2::to_epub(data)?, opts)
+        let (epub, was_in) = convert::fb2::to_epub(data, opts.charset)?;
+        Book::package(epub, opts, was_in)
     }
 
     /// Opens a document another reader wrote as XHTML (Markdown, RTF), packaged as EPUB.
@@ -380,6 +411,14 @@ impl Book {
 
     /// Reads the package of the EPUB in `data` (no page is laid out).
     pub fn open(data: impl ByteSource, opts: &Options) -> Result<Book, Error> {
+        Book::package(data, opts, None)
+    }
+
+    fn package(
+        data: impl ByteSource,
+        opts: &Options,
+        was_in: Option<&'static encoding_rs::Encoding>,
+    ) -> Result<Book, Error> {
         let archive = Archive::from_bytes(
             data,
             specular_archive::Options {
@@ -395,12 +434,17 @@ impl Book {
         if archive.format() != specular_archive::Format::Zip {
             return Err(Error::NotEpub);
         }
-        let pkg = package::read_package(&ArchiveReader(&archive))?;
+        let pkg = package::read_package(&ArchiveReader(&archive, opts.charset))?;
         if pkg.spine.is_empty() {
             return Err(Error::NoPages);
         }
         Ok(Book {
-            inner: Arc::new(Inner { archive, pkg }),
+            inner: Arc::new(Inner {
+                archive,
+                pkg,
+                charset: opts.charset,
+                was_in,
+            }),
         })
     }
 
@@ -532,6 +576,12 @@ impl Book {
             return p.manifest[i].media_type.clone();
         }
         media_type_from_name(path).to_owned()
+    }
+
+    /// The character set a Mobipocket or FictionBook book was read in, where one may doubt it
+    /// ([`decode_named`]). An EPUB's documents may each be in their own.
+    pub fn was_in(&self) -> Option<&'static encoding_rs::Encoding> {
+        self.inner.was_in
     }
 
     /// Lays the book out into pages. Slow for long books (all of the text is shaped);

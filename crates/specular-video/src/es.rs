@@ -440,6 +440,51 @@ fn hevc_poc_lsb(nal: &[u8], sets: &HevcSets) -> Option<Option<(u32, u32)>> {
     Some(Some((b.u(bits)?, bits)))
 }
 
+/// Presentation ranks of HEVC access units (Annex B) in decode order, from their order
+/// counts. `None` when a unit doesn't say.
+pub(crate) fn hevc_presentation(units: &[&[u8]]) -> Option<Vec<i64>> {
+    let mut sets = HevcSets::default();
+    let mut keyed = Vec::with_capacity(units.len());
+    let (mut period, mut prev) = (0i64, (0i64, 0i64));
+    for (i, au) in units.iter().enumerate() {
+        let mut shown = None;
+        for nal in crate::ts::nal_units(au) {
+            let Some(&h) = nal.first() else { continue };
+            match (h >> 1) & 0x3F {
+                33 => {
+                    if let Some((id, bits, separate)) = hevc_sps(nal) {
+                        sets.sps.insert(id, (bits, separate));
+                    }
+                }
+                34 => {
+                    if let Some((id, p)) = hevc_pps(nal) {
+                        sets.pps.insert(id, p);
+                    }
+                }
+                t @ 0..=31 => {
+                    let (lsb, bits) = hevc_poc_lsb(nal, &sets)??;
+                    if (16..=20).contains(&t) {
+                        period += 1;
+                        prev = (0, 0);
+                    }
+                    let tid = nal.get(1).map_or(0, |b| (b & 7).saturating_sub(1));
+                    let referred = !(t <= 14 && t % 2 == 0 || (6..=9).contains(&t));
+                    shown = Some(poc(lsb, bits, &mut prev, tid == 0 && referred));
+                    break;
+                }
+                _ => {}
+            }
+        }
+        keyed.push((period, shown?, i));
+    }
+    let mut rank = vec![0i64; keyed.len()];
+    keyed.sort_unstable();
+    for (r, &(_, _, i)) in keyed.iter().enumerate() {
+        rank[i] = r as i64;
+    }
+    Some(rank)
+}
+
 /// Order count from its lsb: the msb follows the previous reference picture's.
 fn poc(lsb: u32, bits: u32, prev: &mut (i64, i64), update: bool) -> i64 {
     let max = 1i64 << bits;

@@ -15,6 +15,8 @@ use crate::{MAX_LAYERS, Op, Page, Paint, Rgba, Stop};
 const MIN_LINE_PX: f64 = 0.75;
 /// Slant of a synthesised italic.
 const FAKE_ITALIC: f64 = 0.2;
+/// What a synthesised bold adds around its letters, of the em.
+const FAKE_BOLD: f64 = 0.035;
 
 fn colour(c: Rgba) -> AlphaColor<Srgb> {
     AlphaColor::from_rgba8(c[0], c[1], c[2], c[3])
@@ -300,5 +302,9 @@ fn draw_text(ctx: &mut RenderContext, base: Affine, t: &crate::TextBlock) {
         ctx.set_transform(gm);
         ctx.set_paint(colour(g.color));
         ctx.fill_path(&glyph.path);
+        if g.face.fake_bold {
+            ctx.set_stroke(Stroke::new(f64::from(g.face.units_per_em) * FAKE_BOLD));
+            ctx.stroke_path(&glyph.path);
+        }
     }
 }

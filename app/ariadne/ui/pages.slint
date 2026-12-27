@@ -311,6 +311,10 @@ export component Song inherits Rectangle {
     callback seek(float);
     callback set-volume(float);
     callback open-speed(length);
+    /// 不止一条音轨时才有这个按钮。
+    in property <bool> voiced;
+    in property <bool> voices-open;
+    callback open-voices(length);
     property <length> desk-w: min(420px * root.scale, (root.sung ? root.span * 0.44 - 48px : root.room - 64px));
     property <bool> sung: root.lyrics.length > 0;
     if root.haze.width > 0: Image {
@@ -417,6 +421,10 @@ export component Song inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         speeds := SpeedButton { speed: root.speed; on: root.speed-open; enabled: root.can-play; clicked => { root.open-speed(self.middle); } }
+                    }
+                    if root.voiced: VerticalLayout {
+                        alignment: center;
+                        IconButton { side: 44px; tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.voices-open; clicked => { root.open-voices(self.middle); } }
                     }
                 }
                 Rectangle { height: 8px; }

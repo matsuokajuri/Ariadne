@@ -8183,6 +8183,7 @@ name = "specular-epub"
 version = "0.1.7"
 dependencies = [
  "crc32fast",
+ "encoding_rs",
  "fontique 0.11.1",
  "parley 0.11.1",
  "sha1",
@@ -8192,6 +8193,7 @@ dependencies = [
  "specular-font",
  "specular-jpeg",
  "specular-png",
+ "specular-subs",
  "specular-theme",
  "specular-thread",
  "thiserror 2.0.21",

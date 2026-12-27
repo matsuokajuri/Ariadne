@@ -19,7 +19,7 @@ pub mod scan;
 pub mod table;
 pub mod tex;
 
-pub use encoding::Charset;
+pub use encoding::{Charset, Reading, Second};
 pub use lines::LineIndex;
 pub use table::Table;
 
@@ -75,7 +75,7 @@ fn prepare(data: Bytes, d: encoding::Detected) -> Result<(Bytes, usize, Charset)
 pub struct TextFile {
     data: Bytes,
     start: usize,
-    decode: Charset,
+    reading: Reading,
     /// The file's character set.
     pub charset: Charset,
     pub index: LineIndex,
@@ -105,10 +105,20 @@ fn clip(s: std::borrow::Cow<'_, str>) -> String {
 impl TextFile {
     /// Opens `data` as text; `dos` reads non-UTF-8 bytes as code page 437 (`.nfo`, `.diz`).
     pub fn open(data: Bytes, dos: bool, cancel: &dyn Fn() -> bool) -> Result<TextFile, Error> {
-        let raw = (*data).as_ref();
-        let d = encoding::detect(&raw[..raw.len().min(encoding::SAMPLE)], dos, None)
-            .ok_or(Error::Binary)?;
-        TextFile::read(data, d, cancel)
+        TextFile::open_with(data, dos, encoding::as_guessed, cancel)
+    }
+
+    /// [`TextFile::open`], where `second` has the last word on a legacy character set.
+    pub fn open_with(
+        data: Bytes,
+        dos: bool,
+        second: Second,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TextFile, Error> {
+        let sample = encoding::sample((*data).as_ref());
+        let d = encoding::detect_with(&sample, dos, None, second).ok_or(Error::Binary)?;
+        drop(sample);
+        TextFile::read(data, d, Some(second), cancel)
     }
 
     /// Opens `data` as text in `charset`, whatever it looks like.
@@ -118,20 +128,23 @@ impl TextFile {
         cancel: &dyn Fn() -> bool,
     ) -> Result<TextFile, Error> {
         let bom = charset.mark((*data).as_ref());
-        TextFile::read(data, encoding::Detected { charset, bom }, cancel)
+        TextFile::read(data, encoding::Detected { charset, bom }, None, cancel)
     }
 
     fn read(
         data: Bytes,
         d: encoding::Detected,
+        second: Option<Second>,
         cancel: &dyn Fn() -> bool,
     ) -> Result<TextFile, Error> {
         let (data, start, decode) = prepare(data, d)?;
+        let guess = second.unwrap_or(encoding::as_guessed);
+        let reading = Reading::new(decode, second.is_some(), guess);
         let index = LineIndex::build((*data).as_ref(), start, cancel).ok_or(Error::Cancelled)?;
         Ok(TextFile {
             data,
             start,
-            decode,
+            reading,
             charset: d.charset,
             index,
         })
@@ -151,8 +164,13 @@ impl TextFile {
         self.index
             .lines(self.bytes(), first, n)
             .into_iter()
-            .map(|l| clip(self.decode.decode(l)))
+            .map(|l| clip(self.text(l)))
             .collect()
+    }
+
+    /// One line of [`TextFile::bytes`], or part of one, decoded.
+    pub fn text<'a>(&self, line: &'a [u8]) -> std::borrow::Cow<'a, str> {
+        self.reading.text(line, self.bytes())
     }
 
     /// The first `max` bytes of text, decoded (for search and previews).
@@ -163,14 +181,14 @@ impl TextFile {
         while end < b.len() && end > 0 && (b[end] & 0xC0) == 0x80 {
             end -= 1;
         }
-        self.decode.decode(&b[..end]).into_owned()
+        self.reading.whole(&b[..end], self.bytes()).into_owned()
     }
 }
 
 /// A CSV or TSV file: its character set and row index.
 pub struct TableFile {
     data: Bytes,
-    decode: Charset,
+    reading: Reading,
     pub charset: Charset,
     pub table: Table,
 }
@@ -192,10 +210,20 @@ impl TableFile {
         delimiter: Option<u8>,
         cancel: &dyn Fn() -> bool,
     ) -> Result<TableFile, Error> {
-        let raw = (*data).as_ref();
-        let d = encoding::detect(&raw[..raw.len().min(encoding::SAMPLE)], false, None)
-            .ok_or(Error::Binary)?;
-        TableFile::read(data, d, delimiter, cancel)
+        TableFile::open_with(data, delimiter, encoding::as_guessed, cancel)
+    }
+
+    /// [`TableFile::open`], where `second` has the last word on a legacy character set.
+    pub fn open_with(
+        data: Bytes,
+        delimiter: Option<u8>,
+        second: Second,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TableFile, Error> {
+        let sample = encoding::sample((*data).as_ref());
+        let d = encoding::detect_with(&sample, false, None, second).ok_or(Error::Binary)?;
+        drop(sample);
+        TableFile::read(data, d, Some(second), delimiter, cancel)
     }
 
     /// Opens `data` as a table in `charset`, whatever it looks like.
@@ -207,21 +235,24 @@ impl TableFile {
     ) -> Result<TableFile, Error> {
         let bom = charset.mark((*data).as_ref());
         let d = encoding::Detected { charset, bom };
-        TableFile::read(data, d, delimiter, cancel)
+        TableFile::read(data, d, None, delimiter, cancel)
     }
 
     fn read(
         data: Bytes,
         d: encoding::Detected,
+        second: Option<Second>,
         delimiter: Option<u8>,
         cancel: &dyn Fn() -> bool,
     ) -> Result<TableFile, Error> {
         let (data, start, decode) = prepare(data, d)?;
+        let guess = second.unwrap_or(encoding::as_guessed);
+        let reading = Reading::new(decode, second.is_some(), guess);
         let table =
             Table::build((*data).as_ref(), start, delimiter, cancel).ok_or(Error::Cancelled)?;
         Ok(TableFile {
             data,
-            decode,
+            reading,
             charset: d.charset,
             table,
         })
@@ -232,7 +263,11 @@ impl TableFile {
         self.table
             .rows((*self.data).as_ref(), first, n)
             .into_iter()
-            .map(|r| r.iter().map(|f| clip(self.decode.decode(f))).collect())
+            .map(|r| {
+                let fields: Vec<&[u8]> = r.iter().map(|f| &**f).collect();
+                let c = self.reading.of(&fields, (*self.data).as_ref());
+                fields.iter().map(|f| clip(c.decode(f))).collect()
+            })
             .collect()
     }
 
@@ -242,7 +277,7 @@ impl TableFile {
         self.table
             .raw_rows((*self.data).as_ref(), first, n)
             .into_iter()
-            .map(|r| self.decode.decode(r).into_owned())
+            .map(|r| self.reading.text(r, (*self.data).as_ref()).into_owned())
             .collect()
     }
 

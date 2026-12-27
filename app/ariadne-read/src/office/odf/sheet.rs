@@ -7,6 +7,7 @@ use super::super::format::days;
 use super::super::grid::letters;
 use super::super::link;
 use super::super::old::NS;
+use super::super::places;
 use super::super::xml::{El, Package, escape, number};
 use super::{BODY, Face, MASTER, Maker, Odf, Props, Sink, Walk, border, emu, formula, ink, length};
 
@@ -969,21 +970,10 @@ pub fn code(o: &Odf, scope: usize, name: &str, depth: usize) -> String {
         Some('１') => out.push_str("[DBNum3]"),
         _ => {}
     }
-    let quote = |t: &str| -> String {
-        if t.is_empty() {
-            String::new()
-        } else if t.chars().all(|c| {
-            matches!(
-                c,
-                ' ' | '-' | '/' | ':' | '(' | ')' | '+' | '$' | '%' | '¥' | '€'
-            )
-        }) {
-            t.to_owned()
-        } else {
-            format!("\"{}\"", t.replace('"', ""))
-        }
-    };
+    out.push_str(&place(s));
     let long = |k: &El| k.at("style") == Some("long");
+    // 年号纪年、民国纪年的年。
+    let eras = |k: &El| matches!(k.at("calendar"), Some("gengou" | "ROC"));
     let mut first = s.is("time-style") && s.at("truncate-on-overflow") == Some("false");
     for k in &s.kids {
         match &*k.name {
@@ -1019,6 +1009,8 @@ pub fn code(o: &Odf, scope: usize, name: &str, depth: usize) -> String {
                     .map_or_else(|| n("min-denominator-digits"), str::to_owned);
                 let _ = write!(out, "{}/{under}", n("min-numerator-digits"));
             }
+            "era" => out.push_str(if long(k) { "ggg" } else { "g" }),
+            "year" if eras(k) => out.push_str(if long(k) { "ee" } else { "e" }),
             "year" => out.push_str(if long(k) { "yyyy" } else { "yy" }),
             "month" => out.push_str(match (k.at("textual") == Some("true"), long(k)) {
                 (true, true) => "mmmm",
@@ -1027,6 +1019,10 @@ pub fn code(o: &Odf, scope: usize, name: &str, depth: usize) -> String {
                 _ => "m",
             }),
             "day" => out.push_str(if long(k) { "dd" } else { "d" }),
+            // 没说哪里的东亚历法，按这台电脑的语言。
+            "day-of-week" if eras(k) && s.at("language").is_none() => {
+                out.push_str(if long(k) { "aaaa" } else { "aaa" });
+            }
             "day-of-week" => out.push_str(if long(k) { "dddd" } else { "ddd" }),
             n @ ("hours" | "minutes" | "seconds") => {
                 let c = &n[..1];
@@ -1078,10 +1074,68 @@ pub fn code(o: &Odf, scope: usize, name: &str, depth: usize) -> String {
     }
 }
 
+/// 照原样写的文字。
+fn quote(t: &str) -> String {
+    let plain = |c| {
+        matches!(
+            c,
+            ' ' | '-' | '/' | ':' | '(' | ')' | '+' | '$' | '%' | '¥' | '€'
+        )
+    };
+    if t.chars().all(plain) {
+        t.to_owned()
+    } else {
+        // 引号里面写不了引号。
+        format!("\"{}\"", t.replace('"', "\"\\\"\""))
+    }
+}
+
+/// 月份、星期用哪里的说法，按哪一种历法记年：`[$-30411]`。
+fn place(s: &El) -> String {
+    let named = |k: &El| {
+        k.is("era") || k.is("day-of-week") || k.is("month") && k.at("textual") == Some("true")
+    };
+    let calendar = s.kids.iter().find_map(|k| match k.at("calendar")? {
+        // 星期没有年号，不能算。
+        "gengou" if !k.is("day-of-week") => Some((3, "ja-JP")),
+        "ROC" if !k.is("day-of-week") => Some((4, "zh-TW")),
+        "buddhist" => Some((7, "th-TH")),
+        "dangi" | "dangun" => Some((5, "ko-KR")),
+        _ => None,
+    });
+    if calendar.is_none() && !s.kids.iter().any(named) {
+        return String::new();
+    }
+    let id = match (s.at("language"), calendar) {
+        (Some(l), _) => {
+            let c = s.at("country").filter(|c| !c.is_empty() && *c != "none");
+            places::id_of(&c.map_or_else(|| l.to_owned(), |c| format!("{l}-{c}")))
+        }
+        (None, Some((_, l))) => places::id_of(l),
+        (None, None) => 0,
+    };
+    let id = id & 0xFFFF | calendar.map_or(0, |c| c.0) << 16;
+    if id == 0 {
+        String::new()
+    } else {
+        format!("[$-{id:X}]")
+    }
+}
+
 fn digits(k: &El) -> String {
     let least = k.num("min-integer-digits").unwrap_or(0.0).clamp(0.0, 30.0) as usize;
     let places = k.num("decimal-places");
-    if places.is_none() && k.at("grouping").is_none() && least <= 1 && k.is("number") {
+    // 夹在数字中间的文字：离小数点几位，负的在小数点后面。
+    let mut inside: Vec<(i64, String)> = k
+        .all("embedded-text")
+        .map(|t| (t.num("position").unwrap_or(0.0) as i64, quote(&t.words())))
+        .collect();
+    if places.is_none()
+        && k.at("grouping").is_none()
+        && least <= 1
+        && k.is("number")
+        && inside.is_empty()
+    {
         return "General".into();
     }
     // 位数不够时留空位，不补零。
@@ -1104,6 +1158,34 @@ fn digits(k: &El) -> String {
     } else if whole.is_empty() {
         whole.push('#');
     }
+    // 指数每次跳三位：`##0.0E+0`。
+    let step = k.num("exponent-interval").unwrap_or(1.0).clamp(1.0, 30.0) as usize;
+    while whole.len() < step {
+        whole.insert(0, '#');
+    }
+    inside.sort_by_key(|(at, _)| *at);
+    for (at, t) in inside.iter().filter(|(at, _)| (0..=30).contains(at)) {
+        // 数字的位数从右往左数，已经放进去的文字和逗号不算。
+        let digit = |c: &char| matches!(c, '0' | '#' | '?');
+        while whole.chars().filter(digit).count() <= *at as usize {
+            whole.insert(0, '#');
+        }
+        let mut quoted = false;
+        let mut left = *at;
+        let mut to = whole.len();
+        for (i, c) in whole.char_indices().rev() {
+            if left == 0 {
+                break;
+            }
+            quoted ^= c == '"';
+            if digit(&c) && !quoted {
+                left -= 1;
+                to = i;
+            }
+        }
+        // 同一个位置的几段，按写的顺序。
+        whole.insert_str(to, t);
+    }
     let n = places.unwrap_or(0.0).clamp(0.0, 30.0) as usize;
     let sure = k.num("min-decimal-places").map_or(
         if k.at("decimal-replacement") == Some("") {
@@ -1113,11 +1195,17 @@ fn digits(k: &El) -> String {
         },
         |m| m.clamp(0.0, n as f64) as usize,
     );
-    let part = if n > 0 {
+    let mut part = if n > 0 {
         format!(".{}{}", "0".repeat(sure), "#".repeat(n - sure))
     } else {
         String::new()
     };
+    for (at, t) in inside.iter().filter(|(at, _)| *at < 0) {
+        let to = 1 + at.unsigned_abs() as usize;
+        if to <= part.len() {
+            part.insert_str(to, t);
+        }
+    }
     // 按千、百万显示。
     let scale = k
         .num("display-factor")
@@ -1352,5 +1440,72 @@ impl Sink for Rich<'_> {
             n if n == "frame" || n == "g" || super::draw::is_shape(n) => {}
             _ => self.text(w, &e.words()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn el(s: &str) -> El {
+        super::super::super::xml::parse(s).unwrap()
+    }
+
+    #[test]
+    fn words_inside_numbers() {
+        for (attrs, inside, want) in [
+            // 以万元显示一位小数、电话号码、时间。
+            (
+                r#"min-integer-digits="2" display-factor="1000""#,
+                vec![(1, ".")],
+                "0\".\"0,",
+            ),
+            (
+                r#"min-integer-digits="11""#,
+                vec![(8, "-"), (4, "-")],
+                "000-0000-0000",
+            ),
+            (r#"min-integer-digits="4""#, vec![(2, ":")], "00:00"),
+            (
+                r#"min-integer-digits="1" decimal-places="1""#,
+                vec![(0, "!")],
+                "0\"!\".0",
+            ),
+            (
+                r#"min-integer-digits="1" grouping="true""#,
+                vec![(4, "万")],
+                "#\"万\"#,##0",
+            ),
+            (
+                r#"min-integer-digits="1" decimal-places="4""#,
+                vec![(-2, " ")],
+                "0.00 00",
+            ),
+        ] {
+            let inside: String = inside
+                .iter()
+                .map(|(at, t)| format!(r#"<embedded-text position="{at}">{t}</embedded-text>"#))
+                .collect();
+            let k = el(&format!("<number {attrs}>{inside}</number>"));
+            assert_eq!(digits(&k), want, "{attrs}");
+        }
+        let k = el(
+            r#"<scientific-number decimal-places="1" min-integer-digits="1" exponent-interval="3"/>"#,
+        );
+        assert_eq!(digits(&k), "##0.0");
+        assert_eq!(quote("5\""), "\"5\"\\\"\"\"");
+    }
+
+    #[test]
+    fn days_and_years_of_a_place() {
+        let of = |attrs: &str, kids: &str| {
+            place(&el(&format!("<date-style {attrs}>{kids}</date-style>")))
+        };
+        let week = r#"<day-of-week style="long"/>"#;
+        assert_eq!(of(r#"language="zh" country="CN""#, week), "[$-804]");
+        let era = r#"<era calendar="gengou"/><year calendar="gengou"/>"#;
+        assert_eq!(of(r#"language="ja" country="JP""#, era), "[$-30411]");
+        assert_eq!(of("", r#"<year calendar="ROC"/>"#), "[$-40404]");
+        assert_eq!(of("", r#"<year/><month style="long"/>"#), "");
     }
 }

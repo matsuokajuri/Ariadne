@@ -416,16 +416,10 @@ impl Plain {
 
 /// 从 `first` 起的 `n` 行，解成文字；多长的行都不截断。
 fn raw_lines(file: &TextFile, first: u64, n: u64, tab: usize) -> Vec<String> {
-    // UTF-16 打开时已经转成了 UTF-8。
-    let charset = if file.charset.is_wide() {
-        Charset::Utf8
-    } else {
-        file.charset
-    };
     file.index
         .lines(file.bytes(), first, n as usize)
         .into_iter()
-        .map(|b| clean(&charset.decode(b), tab))
+        .map(|b| clean(&file.text(b), tab))
         .collect()
 }
 
@@ -656,12 +650,19 @@ pub fn refused(e: specular_textdoc::Error) -> DecodeError {
 }
 
 pub fn text_file(bytes: specular_textdoc::Bytes, dos: bool) -> Result<TextFile> {
-    let file = TextFile::open(Arc::clone(&bytes), dos, &|| false).map_err(refused)?;
-    if chinese_first(file.charset, file.body()) {
-        let gbk = Charset::Legacy(encoding_rs::GBK);
-        return TextFile::open_as(bytes, gbk, &|| false).map_err(refused);
+    TextFile::open_with(bytes, dos, second, &|| false).map_err(refused)
+}
+
+/// 猜出来的老编码对不对，最后由它定。
+pub fn second(
+    guess: &'static encoding_rs::Encoding,
+    body: &[u8],
+) -> &'static encoding_rs::Encoding {
+    if chinese_first(Charset::Legacy(guess), body) {
+        encoding_rs::GBK
+    } else {
+        guess
     }
-    Ok(file)
 }
 
 /// 很短的国标文件会被猜成繁体、日文、韩文。绝大多数是常用汉字的，其实是国标；
@@ -776,6 +777,23 @@ mod tests {
             .0
             .into_owned();
         assert_eq!(read(&latin), "café crème brûlée");
+    }
+
+    #[test]
+    fn a_log_two_programs_wrote() {
+        let gbk = |s: &str| encoding_rs::GBK.encode(s).0.into_owned();
+        // 前面很长一段全是英文，后面才有国标的汉字。
+        let mut late = "2024-01-01 INFO started\n".repeat(4000).into_bytes();
+        late.extend(gbk("错误：找不到文件\n"));
+        // 一个程序写 UTF-8，另一个写国标。
+        let mut mixed = "服务已经启动，等待连接\n".repeat(9).into_bytes();
+        mixed.extend(gbk("连接超时，正在重试\n"));
+        for (b, end) in [(late, "错误：找不到文件"), (mixed, "连接超时，正在重试")]
+        {
+            let file = text_file(Arc::new(b), false).unwrap();
+            let last = raw_lines(&file, file.index.len() - 1, 1, 4);
+            assert_eq!(last, [end]);
+        }
     }
 
     fn plain(text: &str, shape: Shape) -> Plain {

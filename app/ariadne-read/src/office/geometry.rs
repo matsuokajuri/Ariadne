@@ -3,7 +3,11 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
+use specular_drawpage::kurbo::{Affine, BezPath, PathEl};
+
 use super::xml::{El, number};
+
+mod figures;
 
 /// 一条轮廓怎么填色。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,13 +76,24 @@ impl Pen {
     }
     /// 椭圆弧：半径、起始角、转过的角（度，顺时针为正）。
     fn arc(&mut self, rx: f64, ry: f64, from: f64, sweep: f64) -> &mut Self {
+        self.arc_as(rx, ry, (rx, ry), from, sweep)
+    }
+    /// 同上，角度是在半径为 `k` 的椭圆上量的（图案拉伸以前的样子）。
+    fn arc_as(
+        &mut self,
+        rx: f64,
+        ry: f64,
+        (kx, ky): (f64, f64),
+        from: f64,
+        sweep: f64,
+    ) -> &mut Self {
         if rx <= 0.0 || ry <= 0.0 || sweep == 0.0 {
             return self;
         }
         // 角度是按没压扁的圆量的，换成参数角。
         let t = |deg: f64| {
             let a = deg.to_radians();
-            (a.sin() * rx).atan2(a.cos() * ry)
+            (a.sin() * kx).atan2(a.cos() * ky)
         };
         let a = t(from);
         let (cx, cy) = (self.x - rx * a.cos(), self.y - ry * a.sin());
@@ -137,6 +152,18 @@ impl Outline {
             tone,
             stroke,
         });
+        self
+    }
+
+    /// 离中线 `mid` 的距离放大：横着 `kx` 倍，竖着 `ky` 倍（其中一个是 1）。
+    fn wider(mut self, mid: f64, kx: f64, ky: f64) -> Outline {
+        let f = |x: f64, y: f64| {
+            let k = |v: f64, k: f64| if k == 1.0 { v } else { mid + (v - mid) * k };
+            (k(x, kx), k(y, ky))
+        };
+        for p in &mut self.pieces {
+            p.d = remap(&p.d, f, false, false);
+        }
         self
     }
 
@@ -200,6 +227,9 @@ pub type Adjust = HashMap<String, f64>;
 
 /// 预设形状 `name`，画在 `w` × `h` 里；不认识的当矩形。
 pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
+    if let Some(o) = figures::figure(name, w, h, adjust) {
+        return o;
+    }
     let get = |k: &str, d: f64| adjust.get(k).copied().unwrap_or(d);
     let a1 = |d: f64| {
         adjust
@@ -336,6 +366,8 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             let x = (ss * a1(25000.0).max(0.0)).min(cx);
             polygon(&[(0.0, h), (x, 0.0), (w - x, 0.0), (w, h)]).inset(x * 0.67, 0.0, x * 0.67, 0.0)
         }
+        // 老格式的梯形上边宽。
+        "oldTrapezoid" => turned(preset("trapezoid", w, h, adjust), "over"),
         "nonIsoscelesTrapezoid" => {
             let (x, y) = ((ss * a1(25000.0)).min(w), (ss * a2(25000.0)).min(w));
             polygon(&[(0.0, h), (x, 0.0), (w - y, 0.0), (w, h)])
@@ -398,8 +430,14 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             ])
             .inset(s / 2.0, s / 2.0, s / 2.0, s / 2.0)
         }
-        "decagon" => star(w, h, 10, None, 180.0),
-        "dodecagon" => star(w, h, 12, None, 165.0),
+        // 角顶到框边上。
+        "decagon" => star(w, h, 10, None, 180.0).wider(cy, 1.0, 1.05146),
+        "dodecagon" => {
+            let k = 1.0 / 15f64.to_radians().cos();
+            star(w, h, 12, None, 165.0)
+                .wider(cy, 1.0, k)
+                .wider(cx, k, 1.0)
+        }
         "star4" => star(w, h, 4, Some(a1(12500.0) * 2.0), -90.0).inset(
             w * 0.36,
             h * 0.36,
@@ -420,18 +458,15 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             });
             stretch(v.collect(), w, h).inset(w * 0.31, h * 0.38, w * 0.31, h * 0.24)
         }
-        "star6" => star(w, h, 6, Some(a1(28868.0) * 2.0), -90.0).inset(
-            w * 0.25,
-            h * 0.25,
-            w * 0.25,
-            h * 0.25,
-        ),
+        "star6" => star(w, h, 6, Some(a1(28868.0) * 2.0), -90.0)
+            .wider(cx, get("hf", 115_470.0) / 100_000.0, 1.0)
+            .inset(w * 0.2113, h * 0.25, w * 0.2113, h * 0.25),
         "star8" => {
             star(w, h, 8, Some(a1(37500.0) * 2.0), -90.0).inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2)
         }
-        "star10" => {
-            star(w, h, 10, Some(a1(42533.0) * 2.0), -90.0).inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2)
-        }
+        "star10" => star(w, h, 10, Some(a1(42533.0) * 2.0), -90.0)
+            .wider(cx, get("hf", 105_146.0) / 100_000.0, 1.0)
+            .inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2),
         "star12" => {
             star(w, h, 12, Some(a1(37500.0) * 2.0), -90.0).inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2)
         }
@@ -444,20 +479,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
         "star32" => {
             star(w, h, 32, Some(a1(37500.0) * 2.0), -90.0).inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2)
         }
-        "irregularSeal1" => {
-            star(w, h, 12, Some(0.62), -80.0).inset(w * 0.24, h * 0.24, w * 0.24, h * 0.24)
-        }
-        "irregularSeal2" => {
-            star(w, h, 14, Some(0.66), -70.0).inset(w * 0.24, h * 0.24, w * 0.24, h * 0.24)
-        }
-        "gear6" | "gear9" => star(
-            w,
-            h,
-            if name == "gear6" { 12 } else { 18 },
-            Some(0.8),
-            -90.0,
-        )
-        .inset(w * 0.2, h * 0.2, w * 0.2, h * 0.2),
         "plus" => {
             let s = ss * a1(25000.0).clamp(0.0, 0.5);
             cross(w, h, s, s).inset(0.0, s, 0.0, s)
@@ -504,52 +525,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 .z();
             })
         }
-        "mathNotEqual" => {
-            let (t, g, x) = (h * a1(23520.0), h * a3(11760.0) / 2.0, w * 0.1323);
-            whole(|d| {
-                d.many(&[
-                    (x, cy - g - t),
-                    (w - x, cy - g - t),
-                    (w - x, cy - g),
-                    (x, cy - g),
-                ])
-                .z();
-                d.many(&[
-                    (x, cy + g),
-                    (w - x, cy + g),
-                    (w - x, cy + g + t),
-                    (x, cy + g + t),
-                ])
-                .z();
-                let s = h * 0.18;
-                d.many(&[
-                    (cx + s - t / 2.0, h * 0.1),
-                    (cx + s + t / 2.0, h * 0.1),
-                    (cx - s + t / 2.0, h * 0.9),
-                    (cx - s - t / 2.0, h * 0.9),
-                ])
-                .z();
-            })
-        }
-        "mathMultiply" => {
-            let t = ss * a1(23520.0) / 2.0 * std::f64::consts::SQRT_2;
-            let r = (w * 0.26, h * 0.26);
-            let q = |x: f64, y: f64| (cx + x, cy + y);
-            polygon(&[
-                q(0.0, -t),
-                q(r.0, -r.1 - t),
-                q(r.0 + t, -r.1),
-                q(t, 0.0),
-                q(r.0 + t, r.1),
-                q(r.0, r.1 + t),
-                q(0.0, t),
-                q(-r.0, r.1 + t),
-                q(-r.0 - t, r.1),
-                q(-t, 0.0),
-                q(-r.0 - t, -r.1),
-                q(-r.0, -r.1 - t),
-            ])
-        }
         "mathDivide" => {
             let (t, x, r) = (h * a1(23520.0) / 2.0, w * 0.1323, h * a3(11760.0));
             whole(|d| {
@@ -570,6 +545,8 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
         }
         "chevron" => {
             let x = (ss * a1(50000.0)).clamp(0.0, w);
+            // 尖比身子长的，中间没有放字的地方，用整个框。
+            let side = if x * 2.0 < w { x } else { 0.0 };
             polygon(&[
                 (0.0, 0.0),
                 (w - x, 0.0),
@@ -578,7 +555,7 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 (0.0, h),
                 (x, cy),
             ])
-            .inset(x, 0.0, x, 0.0)
+            .inset(side, 0.0, side, 0.0)
         }
         "rightArrow" | "leftArrow" | "upArrow" | "downArrow" | "notchedRightArrow"
         | "stripedRightArrow" => {
@@ -683,6 +660,28 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 (x, cy + hw),
             ])
         }
+        "leftUpArrow" => {
+            let a2 = a2(25000.0).clamp(0.0, 0.5);
+            let a1 = a1(25000.0).clamp(0.0, a2 * 2.0);
+            let x1 = ss * a3(25000.0).clamp(0.0, 1.0 - a2 * 2.0);
+            let (hw, t) = (ss * a2, ss * a1 / 2.0);
+            let (x4, y4) = (w - hw, h - hw);
+            polygon(&[
+                (0.0, y4),
+                (x1, y4 - hw),
+                (x1, y4 - t),
+                (x4 - t, y4 - t),
+                (x4 - t, x1),
+                (x4 - hw, x1),
+                (x4, 0.0),
+                (w, x1),
+                (x4 + t, x1),
+                (x4 + t, y4 + t),
+                (x1, y4 + t),
+                (x1, h),
+            ])
+            .inset(x1 / 2.0, y4 - t, hw - t, hw - t)
+        }
         "leftRightUpArrow" => {
             let (t, hw, x) = (ss * a1(25000.0) / 2.0, ss * a2(25000.0), ss * a3(25000.0));
             let y = h - hw;
@@ -760,41 +759,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                     .z();
             })
         }
-        "curvedRightArrow" | "curvedLeftArrow" | "curvedDownArrow" | "curvedUpArrow" => {
-            let side = matches!(name, "curvedDownArrow" | "curvedUpArrow");
-            let (w, h) = if side { (h, w) } else { (w, h) };
-            let (t, hw, x) = (
-                w.min(h) * a1(25000.0),
-                w.min(h) * a2(50000.0) / 2.0,
-                w.min(h) * a3(25000.0),
-            );
-            let end = h - hw;
-            let mut o = Outline::default();
-            o.add(Tone::Plain, true, |d| {
-                let ry = (end - t / 2.0) / 2.0;
-                d.m(w, 0.0).arc(w, ry, 270.0, -90.0).l(0.0, ry + t).c(
-                    (0.0, ry + t + ry * 0.5),
-                    (w * 0.4, end + t / 2.0),
-                    (w - x, end + t / 2.0),
-                );
-                d.l(w - x, h)
-                    .l(w, end)
-                    .l(w - x, end - hw)
-                    .l(w - x, end - t / 2.0);
-                d.c(
-                    (w * 0.45, end - t / 2.0),
-                    (w * 0.1, ry + t * 1.4),
-                    (w * 0.02, ry + t / 2.0),
-                );
-                d.c((w * 0.1, t * 1.6), (w * 0.5, t), (w, t)).z();
-            });
-            match name {
-                "curvedLeftArrow" => turned(o, "left"),
-                "curvedDownArrow" => turned(o, "flat"),
-                "curvedUpArrow" => turned(turned(o, "flat"), "over"),
-                _ => o,
-            }
-        }
         "rightArrowCallout" | "leftArrowCallout" | "upArrowCallout" | "downArrowCallout" => {
             let upright = matches!(name, "upArrowCallout" | "downArrowCallout");
             let (w, h) = if upright { (h, w) } else { (w, h) };
@@ -821,6 +785,126 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 "downArrowCallout" => turned(o, "down"),
                 _ => o,
             }
+        }
+        "leftRightArrowCallout" | "upDownArrowCallout" => {
+            let upright = name == "upDownArrowCallout";
+            let (w, h) = if upright { (h, w) } else { (w, h) };
+            let c = h / 2.0;
+            let hw = (ss * a2(25000.0)).clamp(0.0, c);
+            let t = (ss * a1(25000.0) / 2.0).clamp(0.0, hw);
+            let x = (ss * a3(25000.0)).clamp(0.0, w / 2.0);
+            let half = (w * a4(48123.0) / 2.0).clamp(0.0, w / 2.0 - x);
+            let (x2, x3) = (w / 2.0 - half, w / 2.0 + half);
+            let o = polygon(&[
+                (0.0, c),
+                (x, c - hw),
+                (x, c - t),
+                (x2, c - t),
+                (x2, 0.0),
+                (x3, 0.0),
+                (x3, c - t),
+                (w - x, c - t),
+                (w - x, c - hw),
+                (w, c),
+                (w - x, c + hw),
+                (w - x, c + t),
+                (x3, c + t),
+                (x3, h),
+                (x2, h),
+                (x2, c + t),
+                (x, c + t),
+                (x, c + hw),
+            ])
+            .inset(x2, 0.0, x2, 0.0);
+            if upright { turned(o, "down") } else { o }
+        }
+        "quadArrowCallout" => {
+            let a2 = a2(18515.0).clamp(0.0, 0.5);
+            let a1 = a1(18515.0).clamp(0.0, a2 * 2.0);
+            let a3 = a3(18515.0).clamp(0.0, 0.5 - a2);
+            let a4 = a4(48123.0).clamp(a1.min(1.0 - a3 * 2.0), 1.0 - a3 * 2.0);
+            let (hw, t, x) = (ss * a2, ss * a1 / 2.0, ss * a3);
+            let (dx, dy) = (w * a4 / 2.0, h * a4 / 2.0);
+            // 一个角上的六个点，其余三个角是它的镜像。
+            let corner = [
+                (0.0, cy),
+                (x, cy - hw),
+                (x, cy - t),
+                (cx - dx, cy - t),
+                (cx - dx, cy - dy),
+                (cx - t, cy - dy),
+                (cx - t, x),
+                (cx - hw, x),
+                (cx, 0.0),
+            ];
+            let right = corner.iter().rev().skip(1).map(|p| (w - p.0, p.1));
+            let top: Vec<_> = corner.iter().copied().chain(right).collect();
+            let under = top.iter().rev().skip(1).map(|p| (p.0, h - p.1));
+            let all: Vec<_> = top.iter().copied().chain(under).collect();
+            polygon(&all).inset(cx - dx, cy - dy, cx - dx, cy - dy)
+        }
+        "circularArrow" | "leftCircularArrow" | "leftRightCircularArrow" => {
+            let d = match name {
+                "circularArrow" => (1_142_319.0, 20_457_681.0, 10_800_000.0),
+                "leftCircularArrow" => (-1_142_319.0, 1_142_319.0, 10_800_000.0),
+                _ => (1_142_319.0, 20_457_681.0, 11_942_319.0),
+            };
+            let angle = |k: &str, d: f64| get(k, d) / 60000.0;
+            let tip = angle("adj2", d.0).clamp(-90.0, 90.0);
+            let (en, st) = (angle("adj3", d.1), angle("adj4", d.2));
+            let head = ss * get("adj5", 12500.0).clamp(0.0, 25000.0) / 100_000.0;
+            let t = (ss * a1(12500.0) / 2.0).clamp(0.0, head);
+            let (rx, ry) = (cx - head, cy - head);
+            let sweep = if name == "leftCircularArrow" {
+                -(st - en).rem_euclid(360.0)
+            } else {
+                (en - st).rem_euclid(360.0)
+            };
+            // 环带的中线往外 `by`，角度 `deg` 的那一点。
+            let at = |by: f64, deg: f64| {
+                let p = on_ellipse(cx, cy, rx, ry, deg);
+                let a = deg.to_radians();
+                (p.0 + by * a.cos(), p.1 + by * a.sin())
+            };
+            whole(|d| {
+                let go = |d: &mut Pen, p: (f64, f64)| {
+                    d.l(p.0, p.1);
+                };
+                if name == "leftRightCircularArrow" {
+                    let (a, b) = (at(-head, st), at(0.0, st - tip));
+                    d.m(at(-t, st).0, at(-t, st).1).l(a.0, a.1).l(b.0, b.1);
+                    go(d, at(head, st));
+                    go(d, at(t, st));
+                } else {
+                    let a = at(t, st);
+                    d.m(a.0, a.1);
+                }
+                d.arc(rx + t, ry + t, st, sweep);
+                go(d, at(head, en));
+                go(d, at(0.0, en + tip));
+                go(d, at(-head, en));
+                go(d, at(-t, en));
+                d.arc(rx - t, ry - t, en, -sweep).z();
+            })
+        }
+        "swooshArrow" => {
+            let up = h * a1(25000.0).clamp(0.0, 0.75);
+            let x = w - (ss * a2(16667.0)).clamp(0.0, w * 0.7);
+            // 箭头朝右上斜一点。
+            let lean = (90.0f64 / 14.0).to_radians().tan();
+            let y = ss / 8.0;
+            let (fx, fy) = (x + up * lean, y + up);
+            let (ex, ey) = (fx + y * lean, fy + y);
+            whole(|d| {
+                d.m(0.0, h)
+                    .q((w / 6.0, h / 3.0), (x, y))
+                    .l(x - y * lean, 0.0)
+                    .l(w, ey / 2.0 - h / 20.0)
+                    .l(ex, ey)
+                    .l(fx, fy)
+                    .q((w / 4.0, fy + h / 12.0), (0.0, h))
+                    .z();
+            })
         }
         "line" | "straightConnector1" | "lineInv" => {
             let (a, b) = if name == "lineInv" {
@@ -854,7 +938,7 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 d.m(0.0, 0.0).c((cx, 0.0), (w, cy), (w, h));
             }],
         ),
-        "curvedConnector3" | "curvedConnector4" | "curvedConnector5" => {
+        "curvedConnector3" => {
             let x = w * a1(50000.0);
             of(
                 &[Tone::Empty],
@@ -872,25 +956,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             whole(|d| {
                 ellipse(d, cx, cy, cx, cy);
                 d.m(t, cy).arc(cx - t, cy - t, 180.0, -360.0).z();
-            })
-        }
-        "noSmoking" => {
-            let t = ss * a1(18750.0).clamp(0.0, 0.5);
-            let (rx, ry) = (cx - t, cy - t);
-            whole(|d| {
-                ellipse(d, cx, cy, cx, cy);
-                // 圈里去掉一道斜杠，剩下两块洞。
-                let half = (t / 2.0 / rx.min(ry).max(1e-9))
-                    .clamp(-1.0, 1.0)
-                    .asin()
-                    .to_degrees();
-                for turn in [0.0, 180.0] {
-                    let a: f64 = 45.0 + turn + half;
-                    let r = a.to_radians();
-                    d.m(cx + rx * r.cos(), cy + ry * r.sin())
-                        .arc(rx, ry, a, 180.0 - half * 2.0)
-                        .z();
-                }
             })
         }
         "blockArc" => {
@@ -985,10 +1050,21 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 (w, h),
                 (0.0, h),
             ])
+            .inset(
+                0.0,
+                if w > h { h - t } else { 0.0 },
+                if w > h { 0.0 } else { w - s },
+                0.0,
+            )
         }
         "diagStripe" => {
             let k = a1(50000.0);
-            polygon(&[(0.0, h * k), (w * k, 0.0), (w, 0.0), (0.0, h)])
+            polygon(&[(0.0, h * k), (w * k, 0.0), (w, 0.0), (0.0, h)]).inset(
+                0.0,
+                0.0,
+                w * (1.0 - k) / 2.0,
+                h * (1.0 - k) / 2.0,
+            )
         }
         "plaque" => {
             let r = ss * a1(16667.0).clamp(0.0, 0.5);
@@ -1016,7 +1092,12 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                     .arc(cx, r, 0.0, 180.0)
                     .z();
             });
-            o.add(Tone::Shade(0.4), true, |d| ellipse(d, cx, r, cx, r));
+            let top = if name == "can" {
+                Tone::Shade(0.2)
+            } else {
+                Tone::Plain
+            };
+            o.add(top, true, |d| ellipse(d, cx, r, cx, r));
             o.inset(0.0, r * 2.0, 0.0, r)
         }
         "flowChartMagneticDrum" => {
@@ -1058,7 +1139,7 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             o.add(Tone::Plain, true, |d| {
                 d.many(&i).z();
             });
-            for (k, shade) in [0.2, -0.2, -0.4, 0.4].into_iter().enumerate() {
+            for (k, shade) in [0.2, -0.4, -0.2, 0.4].into_iter().enumerate() {
                 let m = (k + 1) % 4;
                 o.add(Tone::Shade(shade), true, |d| {
                     d.many(&[e[k], e[m], i[m], i[k]]).z();
@@ -1092,9 +1173,9 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
         }
         "heart" => whole(|d| {
             d.m(cx, h / 4.0)
-                .c((w * 0.7083, -h / 3.0), (w * 1.4167, h / 4.0), (cx, h));
+                .c((w * 0.7083, -h / 3.0), (w * 1.5208, h / 4.0), (cx, h));
             d.c(
-                (-w * 0.4167, h / 4.0),
+                (-w * 0.5208, h / 4.0),
                 (w * 0.2917, -h / 3.0),
                 (cx, h / 4.0),
             )
@@ -1118,83 +1199,57 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             .map(|(x, y)| (f64::from(x) / 21600.0 * w, f64::from(y) / 21600.0 * h)),
         ),
         "sun" => {
-            let k = a1(25000.0).clamp(0.125, 0.469);
+            let k = 0.5 - a1(25000.0).clamp(0.125, 0.46875);
+            // 字放在圆里最大的方框里。
+            let room = 0.5 - k * std::f64::consts::FRAC_1_SQRT_2;
+            // 尖在外圈，底边在离心 `g` 的地方。
+            let near = |v: f64| (0.5 - k * v / 32768.0) * 0.75;
+            let (far, side) = (near(30274.0), near(12540.0));
+            let e = 0.036_62;
+            let (x, y) = (18436.0 / 21600.0, 3163.0 / 21600.0);
             whole(|d| {
-                for i in 0..8 {
-                    let a = (45.0 * f64::from(i)).to_radians();
-                    let s = 0.16;
-                    let p = |r: f64, a: f64| (cx + w * r * a.cos(), cy + h * r * a.sin());
-                    let base = (0.5 - k) * 1.17;
-                    d.many(&[p(0.5, a), p(base, a - s * 2.0), p(base, a + s * 2.0)])
-                        .z();
+                let mut ray = |v: [(f64, f64); 3]| {
+                    d.many(&v.map(|(x, y)| (x * w, y * h))).z();
+                };
+                for (up, over) in [(false, false), (true, false), (false, true), (true, true)] {
+                    let f = |p: (f64, f64)| {
+                        let p = if over { (p.1, p.0) } else { p };
+                        if up { (1.0 - p.0, 1.0 - p.1) } else { p }
+                    };
+                    ray([
+                        (1.0, 0.5),
+                        (1.0 - far, 1.0 - side - 0.125),
+                        (1.0 - far, side + 0.125),
+                    ]
+                    .map(f));
                 }
-                ellipse(d, cx, cy, w * (0.5 - k), h * (0.5 - k));
+                for (right, low) in [(true, false), (false, false), (false, true), (true, true)] {
+                    ray(
+                        [(x, y), (1.0 - far - e, side + e), (1.0 - side - e, far + e)].map(
+                            |(x, y)| {
+                                (
+                                    if right { x } else { 1.0 - x },
+                                    if low { 1.0 - y } else { y },
+                                )
+                            },
+                        ),
+                    );
+                }
+                ellipse(d, cx, cy, w * k, h * k);
             })
+            .inset(w * room, h * room, w * room, h * room)
         }
         "moon" => {
             let k = a1(50000.0).clamp(0.0, 0.875);
             whole(|d| {
+                // 里面那条是过两个尖和 `k` 的圆弧，和外框一起压扁。
+                let c = (2.0 - k * k) / (2.0 * (1.0 - k));
+                let a = 1f64.atan2(c - 1.0).to_degrees();
                 d.m(w, h).arc(w, cy, 90.0, 180.0);
-                d.c(
-                    (w * (k * 0.6 + 0.4), h * 0.2),
-                    (w * k, h * 0.35),
-                    (w * k, cy),
-                );
-                d.c((w * k, h * 0.65), (w * (k * 0.6 + 0.4), h * 0.8), (w, h))
+                d.arc_as(w * (c - k), cy * (c - k), (1.0, 1.0), 180.0 + a, -2.0 * a)
                     .z();
             })
-        }
-        "cloud" | "cloudCallout" => {
-            // 一圈大小不一的弧。
-            let p = [
-                (0.09, 0.35),
-                (0.10, 0.17),
-                (0.28, 0.09),
-                (0.41, 0.06),
-                (0.52, 0.03),
-                (0.63, 0.04),
-                (0.74, 0.02),
-                (0.86, 0.09),
-                (0.90, 0.21),
-                (0.99, 0.33),
-                (0.96, 0.52),
-                (0.98, 0.70),
-                (0.85, 0.77),
-                (0.76, 0.90),
-                (0.62, 0.87),
-                (0.51, 1.0),
-                (0.38, 0.93),
-                (0.22, 0.97),
-                (0.13, 0.82),
-                (0.02, 0.70),
-                (0.05, 0.55),
-                (0.0, 0.43),
-            ];
-            let mut o = whole(|d| {
-                d.m(p[0].0 * w, p[0].1 * h);
-                for i in 0..p.len() {
-                    let (a, b) = (p[i], p[(i + 1) % p.len()]);
-                    let r = ((b.0 - a.0).hypot(b.1 - a.1) * 0.56).max(0.01);
-                    let _ = write!(
-                        d.d,
-                        "A{} {} 0 0 1 {} {}",
-                        n(r * w),
-                        n(r * h),
-                        n(b.0 * w),
-                        n(b.1 * h)
-                    );
-                }
-                d.z();
-            });
-            if name == "cloudCallout" {
-                let (tx, ty) = (cx + w * a1(-20833.0), cy + h * a2(62500.0));
-                for (k, r) in [(0.72, 0.05), (0.88, 0.033), (1.0, 0.017)] {
-                    o.add(Tone::Plain, true, |d| {
-                        ellipse(d, cx + (tx - cx) * k, cy + (ty - cy) * k, ss * r, ss * r)
-                    });
-                }
-            }
-            o.inset(w * 0.14, h * 0.16, w * 0.2, h * 0.2)
+            .inset(w * k * 0.29, h * 0.15, w * (1.0 - k), h * 0.15)
         }
         "leftBracket" | "rightBracket" => {
             let r = (ss * a1(8333.0)).min(cy);
@@ -1246,28 +1301,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             });
             o.inset(r * 0.3, r * 0.3, r * 0.3, r * 0.3)
         }
-        "bracePair" => {
-            let r = ss * a1(8333.0).clamp(0.0, 0.25);
-            of(
-                &[Tone::Empty],
-                [|d: &mut Pen| {
-                    d.m(r * 2.0, h)
-                        .arc(r, r, 90.0, 90.0)
-                        .l(r, cy + r)
-                        .arc(r, r, 0.0, -90.0)
-                        .arc(r, r, 90.0, -90.0);
-                    d.l(r, r).arc(r, r, 180.0, 90.0);
-                    d.m(w - r * 2.0, 0.0)
-                        .arc(r, r, 270.0, 90.0)
-                        .l(w - r, cy - r)
-                        .arc(r, r, 180.0, -90.0);
-                    d.arc(r, r, 270.0, -90.0)
-                        .l(w - r, h - r)
-                        .arc(r, r, 0.0, 90.0);
-                }],
-            )
-            .inset(r * 1.3, r * 0.3, r * 1.3, r * 0.3)
-        }
         "wedgeRectCallout" | "wedgeRoundRectCallout" => {
             let (x, y) = (cx + w * a1(-20833.0), cy + h * a2(62500.0));
             let r = if name == "wedgeRoundRectCallout" {
@@ -1303,20 +1336,22 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             o.add(Tone::Plain, border, |d| {
                 d.many(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]).z();
             });
-            let default = [
-                18750.0, -8333.0, 18750.0, -16667.0, 112_500.0, -46667.0, 112_963.0, -8333.0,
+            // 一到三段的引线，没写的时候往左下伸。
+            let default: [&[f64]; 3] = [
+                &[18750.0, -8333.0, 112_500.0, -38333.0],
+                &[18750.0, -8333.0, 18750.0, -16667.0, 112_500.0, -46667.0],
+                &[
+                    18750.0, -8333.0, 18750.0, -16667.0, 100_000.0, -16667.0, 112_963.0, -8333.0,
+                ],
             ];
-            let first = [18750.0, -8333.0, 112_500.0, -38333.0];
-            let joints = name
-                .chars()
-                .last()
-                .and_then(|c| c.to_digit(10))
-                .unwrap_or(1) as usize
-                + 1;
-            let v: Vec<_> = (0..joints)
+            let default = match name.as_bytes().last() {
+                Some(b'2') => default[1],
+                Some(b'3') => default[2],
+                _ => default[0],
+            };
+            let v: Vec<_> = (0..default.len() / 2)
                 .map(|i| {
-                    let d = |k: usize| if joints == 2 { first[k] } else { default[k] };
-                    let g = |k: usize| get(&format!("adj{}", k + 1), d(k)) / 100_000.0;
+                    let g = |k: usize| get(&format!("adj{}", k + 1), default[k]) / 100_000.0;
                     (w * g(i * 2 + 1), h * g(i * 2))
                 })
                 .collect();
@@ -1330,72 +1365,57 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             }
             o
         }
-        "ribbon" | "ribbon2" => {
-            let (t, k) = (h * a1(16667.0), w * a2(50000.0) / 2.0);
-            let e = w / 8.0;
-            let mut o = Outline::default();
-            o.add(Tone::Plain, true, |d| {
-                d.many(&[
-                    (0.0, t),
-                    (cx - k + e / 4.0, t),
-                    (cx - k + e / 4.0, h),
-                    (0.0, h),
-                    (e, (h + t) / 2.0),
-                ])
-                .z();
-                d.many(&[
-                    (w, t),
-                    (cx + k - e / 4.0, t),
-                    (cx + k - e / 4.0, h),
-                    (w, h),
-                    (w - e, (h + t) / 2.0),
-                ])
-                .z();
-            });
-            o.add(Tone::Plain, true, |d| {
-                d.many(&[
-                    (cx - k, 0.0),
-                    (cx + k, 0.0),
-                    (cx + k, h - t),
-                    (cx - k, h - t),
-                ])
-                .z();
-            });
-            let o = o.inset(cx - k, 0.0, cx - k, t);
-            if name == "ribbon2" {
-                turned(o, "over")
-            } else {
-                o
-            }
-        }
-        "ellipseRibbon" | "ellipseRibbon2" => {
-            let (b, k, t) = (h * a1(25000.0), w * a2(50000.0) / 2.0, h * a3(12500.0));
-            let o = whole(|d| {
-                d.m(0.0, 0.0)
-                    .q((cx, b * 2.0), (w, 0.0))
-                    .l(w * 0.875, h * 0.4)
-                    .l(w, h - b)
-                    .q((cx + k * 1.5, h - t), (cx + k, h - t));
-                d.l(cx + k, h)
-                    .q((cx, h + t), (cx - k, h))
-                    .l(cx - k, h - t)
-                    .q((cx - k * 1.5, h - t), (0.0, h - b))
-                    .l(w * 0.125, h * 0.4)
+        "leftRightRibbon" => {
+            let a3 = a3(16667.0).clamp(0.0, 0.33333);
+            let a1 = a1(50000.0).clamp(0.0, 1.0 - a3);
+            let fold = w / 32.0;
+            let x1 = (ss * a2(50000.0)).clamp(0.0, cx - fold);
+            let (dy, down) = (h * a1 / 2.0, h * a3 / 2.0);
+            let r = a3 * ss / 4.0;
+            // 左半条的上沿、箭头尖、下沿；右半条是它转半圈。
+            let ly1 = cy - down - dy;
+            let ly2 = ly1 + dy;
+            let ly3 = ly2 * 2.0 - ly1;
+            let ly4 = ly2 * 2.0;
+            let edge = |d: &mut Pen| {
+                d.m(0.0, ly2)
+                    .l(x1, 0.0)
+                    .l(x1, ly1)
+                    .l(cx, ly1)
+                    .arc(fold, r, 270.0, 180.0)
+                    .arc(fold, r, 270.0, -180.0)
+                    .l(w - x1, h - ly3)
+                    .l(w - x1, h - ly4)
+                    .l(w, h - ly2)
+                    .l(w - x1, h)
+                    .l(w - x1, h - ly1)
+                    .l(cx, h - ly1)
+                    .arc(fold, r, 90.0, 90.0)
+                    .l(cx - fold, ly3)
+                    .l(x1, ly3)
+                    .l(x1, ly4)
                     .z();
-            })
-            .inset(cx - k, b, cx - k, 0.0);
-            if name == "ellipseRibbon" {
-                o
-            } else {
-                turned(o, "over")
-            }
-        }
-        "wave" | "doubleWave" | "flowChartPunchedTape" => {
-            let k = h * match name {
-                "wave" => a1(12500.0),
-                "doubleWave" => a1(6250.0),
-                _ => 0.1,
             };
+            let mut o = Outline::default();
+            o.add(Tone::Plain, false, edge);
+            o.add(Tone::Shade(-0.2), false, |d| {
+                d.m(cx + fold, ly1 + r)
+                    .arc(fold, r, 0.0, 90.0)
+                    .arc(fold, r, 270.0, -180.0)
+                    .l(cx + fold, h - ly3)
+                    .z();
+            });
+            o.add(Tone::Empty, true, |d| {
+                edge(d);
+                d.m(cx + fold, ly1 + r)
+                    .l(cx + fold, h - ly3)
+                    .m(cx - fold, h - ly1 - r)
+                    .l(cx - fold, ly3);
+            });
+            o.inset(x1, ly1, x1, ly1)
+        }
+        "wave" | "doubleWave" => {
+            let k = h * a1(if name == "wave" { 12500.0 } else { 6250.0 });
             let turns = if name == "doubleWave" { 2 } else { 1 };
             let step = w / f64::from(turns);
             whole(|d| {
@@ -1420,12 +1440,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 d.z();
             })
             .inset(0.0, k * 2.0, 0.0, k * 2.0)
-        }
-        "horizontalScroll" | "verticalScroll" => {
-            let r = ss * a1(12500.0) / 2.0;
-            let mut o = whole(|d| round_rect(d, 0.0, r, w, h - r * 2.0, [r; 4]));
-            o.add(Tone::Shade(-0.2), true, |d| ellipse(d, r, r * 2.0, r, r));
-            o.inset(r * 2.0, r * 2.0, r, r * 2.0)
         }
         "flowChartPredefinedProcess" => {
             let mut o = polygon(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]);
@@ -1495,6 +1509,13 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
             });
             o
         }
+        "flowChartOfflineStorage" => {
+            let mut o = polygon(&[(0.0, 0.0), (w, 0.0), (cx, h)]);
+            o.add(Tone::Empty, true, |d| {
+                d.m(w * 0.4, h * 0.8).l(w * 0.6, h * 0.8);
+            });
+            o.inset(w / 4.0, 0.0, w / 4.0, cy)
+        }
         "flowChartOnlineStorage" => whole(|d| {
             let r = w / 6.0;
             d.m(r, 0.0)
@@ -1513,9 +1534,6 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 .z();
         })
         .inset(0.0, h * 0.146, w * 0.146, h * 0.146),
-        "flowChartMagneticTape" => whole(|d| {
-            d.m(cx, h).arc(cx, cy, 90.0, 315.0).l(w, h).z();
-        }),
         "flowChartDisplay" => whole(|d| {
             d.m(0.0, cy)
                 .l(w / 6.0, 0.0)
@@ -1525,17 +1543,53 @@ pub fn preset(name: &str, w: f64, h: f64, adjust: &Adjust) -> Outline {
                 .z();
         })
         .inset(w / 6.0, 0.0, w / 6.0, 0.0),
-        "funnel" => whole(|d| {
-            d.m(0.0, h * 0.2)
-                .arc(cx, h * 0.2, 180.0, 180.0)
-                .l(w * 0.62, h * 0.85)
-                .arc(w * 0.12, h * 0.1, 0.0, 180.0)
-                .z();
-            d.m(w * 0.06, h * 0.2)
-                .arc(w * 0.44, h * 0.14, 180.0, -360.0)
-                .z();
-        }),
-        s if s.starts_with("actionButton") => action(s, w, h),
+        "chartPlus" | "chartStar" | "chartX" => {
+            let mut o = Outline::default();
+            o.add(Tone::Plain, false, |d| {
+                d.many(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]).z();
+            });
+            o.add(Tone::Empty, true, |d| {
+                if name != "chartPlus" {
+                    d.m(0.0, 0.0).l(w, h).m(0.0, h).l(w, 0.0);
+                }
+                if name != "chartX" {
+                    d.m(cx, 0.0).l(cx, h);
+                }
+                if name == "chartPlus" {
+                    d.m(0.0, cy).l(w, cy);
+                }
+            });
+            o
+        }
+        "cornerTabs" | "squareTabs" | "plaqueTabs" => {
+            // 四个角上各一小块，边长是对角线的二十分之一。
+            let r = w.hypot(h) / 20.0;
+            whole(|d| {
+                for (x, y, start) in [
+                    (0.0, 0.0, 0.0),
+                    (w, 0.0, 90.0),
+                    (w, h, 180.0),
+                    (0.0, h, 270.0),
+                ] {
+                    let (sx, sy) = (if x > 0.0 { -r } else { r }, if y > 0.0 { -r } else { r });
+                    match name {
+                        "cornerTabs" => d.many(&[(x, y), (x + sx, y), (x, y + sy)]),
+                        "squareTabs" => {
+                            d.many(&[(x, y), (x + sx, y), (x + sx, y + sy), (x, y + sy)])
+                        }
+                        _ => {
+                            let a = if start % 180.0 == 0.0 {
+                                (x + sx, y)
+                            } else {
+                                (x, y + sy)
+                            };
+                            d.m(x, y).l(a.0, a.1).arc(r, r, start, 90.0)
+                        }
+                    }
+                    .z();
+                }
+            })
+        }
         // 普通矩形，也是没见过的形状的替身。
         _ => polygon(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]),
     }
@@ -1619,53 +1673,6 @@ fn callout(d: &mut Pen, w: f64, h: f64, x: f64, y: f64, r: f64) {
     d.z();
 }
 
-fn action(name: &str, w: f64, h: f64) -> Outline {
-    let mut o = polygon(&[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]);
-    let s = w.min(h) * 0.375;
-    let (cx, cy) = (w / 2.0, h / 2.0);
-    let p = |x: f64, y: f64| (cx + x * s, cy + y * s);
-    let mark: Vec<(f64, f64)> = match &name["actionButton".len()..] {
-        "ForwardNext" => vec![p(-0.75, -1.0), p(0.75, 0.0), p(-0.75, 1.0)],
-        "BackPrevious" => vec![p(0.75, -1.0), p(-0.75, 0.0), p(0.75, 1.0)],
-        "End" => vec![
-            p(-0.8, -1.0),
-            p(0.45, 0.0),
-            p(0.45, -1.0),
-            p(0.8, -1.0),
-            p(0.8, 1.0),
-            p(0.45, 1.0),
-            p(0.45, 0.0),
-            p(-0.8, 1.0),
-        ],
-        "Beginning" => vec![
-            p(0.8, -1.0),
-            p(-0.45, 0.0),
-            p(-0.45, -1.0),
-            p(-0.8, -1.0),
-            p(-0.8, 1.0),
-            p(-0.45, 1.0),
-            p(-0.45, 0.0),
-            p(0.8, 1.0),
-        ],
-        "Home" => vec![
-            p(0.0, -1.0),
-            p(1.0, 0.0),
-            p(0.75, 0.0),
-            p(0.75, 1.0),
-            p(-0.75, 1.0),
-            p(-0.75, 0.0),
-            p(-1.0, 0.0),
-        ],
-        _ => Vec::new(),
-    };
-    if !mark.is_empty() {
-        o.add(Tone::Shade(-0.4), true, |d| {
-            d.many(&mark).z();
-        });
-    }
-    o
-}
-
 /// 按朝右画好的图案转个方向；`w` × `h` 是转完以后的大小。
 fn turn(o: Outline, w: f64, h: f64, how: &str) -> Outline {
     let f = |x: f64, y: f64| match how {
@@ -1720,6 +1727,151 @@ fn remap(d: &str, f: impl Fn(f64, f64) -> (f64, f64), flips: bool, swaps: bool) 
             }
         }
     }
+    out
+}
+
+type Point = (f64, f64);
+
+/// 路径里的一段，都化成三次曲线。
+fn cubic(op: char, v: &[f64], from: Point) -> Option<[Point; 4]> {
+    let mix = |a: Point, b: Point, k: f64| (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k);
+    Some(match (op, v) {
+        ('L', &[x, y]) => [
+            from,
+            mix(from, (x, y), 1.0 / 3.0),
+            mix(from, (x, y), 2.0 / 3.0),
+            (x, y),
+        ],
+        ('C', &[a, b, c, d, x, y]) => [from, (a, b), (c, d), (x, y)],
+        ('Q', &[a, b, x, y]) => {
+            let k = 2.0 / 3.0;
+            [from, mix(from, (a, b), k), mix((x, y), (a, b), k), (x, y)]
+        }
+        // 画笔写的弧都不超过四分之一圈。
+        ('A', &[rx, ry, _, _, sweep, x, y]) if rx > 0.0 && ry > 0.0 => {
+            let (a, b) = ((from.0 / rx, from.1 / ry), (x / rx, y / ry));
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let half = (dx.hypot(dy) / 2.0).min(1.0).asin();
+            let k = 4.0 / 3.0 * (half / 2.0).tan();
+            let (along, turn) = (dy.atan2(dx), if sweep > 0.5 { half } else { -half });
+            let (p, q) = (along - turn, along + turn);
+            [
+                from,
+                ((a.0 + k * p.cos()) * rx, (a.1 + k * p.sin()) * ry),
+                ((b.0 - k * q.cos()) * rx, (b.1 - k * q.sin()) * ry),
+                (x, y),
+            ]
+        }
+        _ => return None,
+    })
+}
+
+/// 一条不封口的线，从两头各剪掉一截，给箭头让出地方；封口的、分成几条的、太短的不剪。
+pub fn trim(d: &str, start: f64, end: f64) -> Option<String> {
+    let mut parts: Vec<[Point; 4]> = Vec::new();
+    let mut at = (0.0, 0.0);
+    let mut rest = d;
+    while let Some(op) = rest.chars().next() {
+        let to = rest[1..]
+            .find(|c: char| c.is_ascii_uppercase())
+            .map_or(rest.len(), |i| i + 1);
+        let v: Vec<f64> = rest[1..to].split(' ').filter_map(number).collect();
+        rest = &rest[to..];
+        if op == 'M' {
+            if !parts.is_empty() {
+                return None;
+            }
+            at = (*v.first()?, *v.get(1)?);
+            continue;
+        }
+        let c = cubic(op, &v, at)?;
+        at = c[3];
+        parts.push(c);
+    }
+    let point = |c: &[Point; 4], t: f64| {
+        let s = 1.0 - t;
+        let k = [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t];
+        c.iter()
+            .zip(k)
+            .fold((0.0, 0.0), |p, (q, k)| (p.0 + q.0 * k, p.1 + q.1 * k))
+    };
+    const STEPS: u32 = 48;
+    let long = |c: &[Point; 4]| -> f64 {
+        (1..=STEPS)
+            .map(|i| {
+                let (a, b) = (
+                    point(c, f64::from(i - 1) / f64::from(STEPS)),
+                    point(c, f64::from(i) / f64::from(STEPS)),
+                );
+                (b.0 - a.0).hypot(b.1 - a.1)
+            })
+            .sum()
+    };
+    if parts.iter().map(long).sum::<f64>() <= (start + end) * 1.01 {
+        return None;
+    }
+    let back = |c: [Point; 4]| [c[3], c[2], c[1], c[0]];
+    for cut in [end, start] {
+        // 先剪尾，再掉过头来剪头。
+        let mut left = cut;
+        while left > 0.0 {
+            let c = *parts.last()?;
+            let l = long(&c);
+            if l <= left {
+                left -= l;
+                parts.pop();
+                continue;
+            }
+            // 从末尾往回走够 `left`，在那儿断开。
+            let (mut t, mut p) = (1.0, c[3]);
+            while left > 0.0 && t > 0.0 {
+                let next = t - 1.0 / f64::from(STEPS);
+                let q = point(&c, next.max(0.0));
+                let step = (p.0 - q.0).hypot(p.1 - q.1);
+                if step >= left {
+                    t -= left / step.max(1e-9) / f64::from(STEPS);
+                    break;
+                }
+                left -= step;
+                (t, p) = (next, q);
+            }
+            let mix = |a: Point, b: Point| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            let (a, b, e) = (mix(c[0], c[1]), mix(c[1], c[2]), mix(c[2], c[3]));
+            let (f, g) = (mix(a, b), mix(b, e));
+            *parts.last_mut()? = [c[0], a, f, mix(f, g)];
+            break;
+        }
+        parts = parts.into_iter().rev().map(back).collect();
+    }
+    let mut pen = Pen::default();
+    pen.m(parts.first()?[0].0, parts.first()?[0].1);
+    for c in &parts {
+        // 直线还写成直线。
+        let (dx, dy) = (c[3].0 - c[0].0, c[3].1 - c[0].1);
+        let off = |p: Point| (dx * (p.1 - c[0].1) - dy * (p.0 - c[0].0)).abs();
+        if off(c[1]) + off(c[2]) <= 1e-3 * dx.hypot(dy) {
+            pen.l(c[3].0, c[3].1);
+        } else {
+            pen.c(c[1], c[2], c[3]);
+        }
+    }
+    Some(pen.d)
+}
+
+/// 一条 SVG 路径里的每一笔，坐标从 0～1 放大到 `w` × `h`。
+pub fn strokes(d: &str, w: f64, h: f64) -> Vec<BezPath> {
+    let Ok(mut p) = BezPath::from_svg(d) else {
+        return Vec::new();
+    };
+    p.apply_affine(Affine::scale_non_uniform(w, h));
+    let mut out: Vec<BezPath> = Vec::new();
+    for e in p.elements() {
+        match (e, out.last_mut()) {
+            (PathEl::MoveTo(_), _) | (_, None) => out.push(BezPath::from_vec(vec![*e])),
+            (_, Some(o)) => o.push(*e),
+        }
+    }
+    out.retain(|p| p.elements().len() > 1);
     out
 }
 
@@ -1893,6 +2045,7 @@ impl Guides {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use specular_drawpage::kurbo::Shape;
 
     #[test]
     fn arrows_point_where_they_should() {
@@ -1902,6 +2055,68 @@ mod tests {
         assert!(d("leftArrow").contains("L0 25"));
         assert!(d("upArrow").contains("L50 0"));
         assert!(d("downArrow").contains("L50 50"));
+    }
+
+    /// ECMA-376 里全部预设形状的名字。
+    const NAMES: &str = "\
+        accentBorderCallout1 accentBorderCallout2 accentBorderCallout3 accentCallout1 \
+        accentCallout2 accentCallout3 actionButtonBackPrevious actionButtonBeginning \
+        actionButtonBlank actionButtonDocument actionButtonEnd actionButtonForwardNext \
+        actionButtonHelp actionButtonHome actionButtonInformation actionButtonMovie \
+        actionButtonReturn actionButtonSound arc bentArrow bentConnector2 bentConnector3 \
+        bentConnector4 bentConnector5 bentUpArrow bevel blockArc borderCallout1 \
+        borderCallout2 borderCallout3 bracePair bracketPair callout1 callout2 callout3 can \
+        chartPlus chartStar chartX chevron chord circularArrow cloud cloudCallout corner \
+        cornerTabs cube curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 \
+        curvedDownArrow curvedLeftArrow curvedRightArrow curvedUpArrow decagon diagStripe \
+        diamond dodecagon donut doubleWave downArrow downArrowCallout ellipse ellipseRibbon \
+        ellipseRibbon2 flowChartAlternateProcess flowChartCollate flowChartConnector \
+        flowChartDecision flowChartDelay flowChartDisplay flowChartDocument flowChartExtract \
+        flowChartInputOutput flowChartInternalStorage flowChartMagneticDisk \
+        flowChartMagneticDrum flowChartMagneticTape flowChartManualInput \
+        flowChartManualOperation flowChartMerge flowChartMultidocument \
+        flowChartOfflineStorage flowChartOffpageConnector flowChartOnlineStorage flowChartOr \
+        flowChartPredefinedProcess flowChartPreparation flowChartProcess \
+        flowChartPunchedCard flowChartPunchedTape flowChartSort flowChartSummingJunction \
+        flowChartTerminator foldedCorner frame funnel gear6 gear9 halfFrame heart heptagon \
+        hexagon homePlate horizontalScroll irregularSeal1 irregularSeal2 leftArrow \
+        leftArrowCallout leftBrace leftBracket leftCircularArrow leftRightArrow \
+        leftRightArrowCallout leftRightCircularArrow leftRightRibbon leftRightUpArrow \
+        leftUpArrow lightningBolt line lineInv mathDivide mathEqual mathMinus mathMultiply \
+        mathNotEqual mathPlus moon noSmoking nonIsoscelesTrapezoid notchedRightArrow octagon \
+        parallelogram pentagon pie pieWedge plaque plaqueTabs plus quadArrow \
+        quadArrowCallout rect ribbon ribbon2 rightArrow rightArrowCallout rightBrace \
+        rightBracket round1Rect round2DiagRect round2SameRect roundRect rtTriangle \
+        smileyFace snip1Rect snip2DiagRect snip2SameRect snipRoundRect squareTabs star10 \
+        star12 star16 star24 star32 star4 star5 star6 star7 star8 straightConnector1 \
+        stripedRightArrow sun swooshArrow teardrop trapezoid triangle upArrow upArrowCallout \
+        upDownArrow upDownArrowCallout uturnArrow verticalScroll wave wedgeEllipseCallout \
+        wedgeRectCallout wedgeRoundRectCallout";
+
+    #[test]
+    fn every_preset_has_its_own_outline() {
+        for (w, h) in [(300.0, 100.0), (60.0, 200.0), (100.0, 100.0)] {
+            let whole = preset("rect", w, h, &Adjust::new()).pieces[0].d.clone();
+            for name in NAMES.split_whitespace() {
+                let o = preset(name, w, h, &Adjust::new());
+                let plain = o.pieces.len() == 1 && o.pieces[0].d == whole;
+                let square = ["rect", "flowChartProcess", "actionButtonBlank"].contains(&name);
+                assert_eq!(plain, square, "{name}");
+                // 都是正常的数，离框不会太远（引线、尖角伸出去一些）。
+                for p in o.pieces.iter().flat_map(|p| strokes(&p.d, 1.0, 1.0)) {
+                    let b = p.bounding_box();
+                    let inside = b.x0 > -w * 0.6 && b.y0 > -h * 0.4;
+                    assert!(
+                        inside && b.x1 < w * 1.6 && b.y1 < h * 1.4,
+                        "{name} {w}x{h} {b:?}"
+                    );
+                }
+                assert!(
+                    o.text[0] + o.text[2] < w && o.text[1] + o.text[3] < h,
+                    "{name}"
+                );
+            }
+        }
     }
 
     #[test]

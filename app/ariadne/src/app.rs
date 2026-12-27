@@ -269,6 +269,8 @@ pub struct App {
     /// 屏幕上画成图的字幕。
     signs: RefCell<Vec<Sign>>,
     voices: Voices,
+    /// 音轨、字幕、章节还没读出来。
+    searching: bool,
     /// 声音比画面晚多少毫秒放，负的是早。
     voice_late: i64,
     /// 片子的每一章从第几秒开始。
@@ -428,6 +430,7 @@ impl App {
                 subs: None,
                 signs: RefCell::default(),
                 voices: Voices::default(),
+                searching: false,
                 voice_late: 0,
                 marks: Vec::new(),
                 tracks: Vec::new(),
@@ -826,6 +829,7 @@ impl App {
                     }
                 }
                 Reply::Extras(_, x) => {
+                    self.searching = false;
                     if let Some(id) = self.voices.found(&x.audio) {
                         self.listen(id);
                     }

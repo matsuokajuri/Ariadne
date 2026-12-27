@@ -1951,6 +1951,148 @@ pub(crate) fn from_annex_b(data: &[u8], v: &mut crate::mp4::VideoTrack) {
     v.layout = crate::mp4::Layout::AnnexBIn(Box::new(std::mem::take(&mut v.layout)));
 }
 
+/// The parameter sets of an `avcC` (or `hvcC`) record.
+fn record_sets(config: &[u8], hevc: bool) -> Option<Vec<&[u8]>> {
+    let mut out = Vec::new();
+    let mut p = if hevc { 23 } else { 5 };
+    let arrays = if hevc { *config.get(22)? } else { 2 };
+    for k in 0..arrays {
+        let n = if hevc {
+            let n = config.get(p + 1..p + 3)?;
+            p += 3;
+            usize::from(u16::from_be_bytes([n[0], n[1]]))
+        } else {
+            let n = *config.get(p)?;
+            p += 1;
+            usize::from(if k == 0 { n & 31 } else { n })
+        };
+        for _ in 0..n {
+            let l = config.get(p..p + 2)?;
+            let l = usize::from(u16::from_be_bytes([l[0], l[1]]));
+            out.push(config.get(p + 2..p + 2 + l)?);
+            p += 2 + l;
+        }
+    }
+    Some(out)
+}
+
+/// H.264 and HEVC in a container that only knows pictures in the order they are decoded (AVI,
+/// ASF, Matroska's VFW mode): its times are slots, and the pictures' own order counts say
+/// which picture is shown in which.
+pub(crate) fn by_order_count(data: &[u8], v: &mut crate::mp4::VideoTrack) {
+    use crate::mp4::Layout;
+    let hevc = match v.codec {
+        Some(Codec::H264) => false,
+        Some(Codec::Hevc) => true,
+        _ => return,
+    };
+    if !v.slot_timing || v.samples.len() < 2 {
+        return;
+    }
+    if v.samples.windows(2).any(|w| w[1].cts < w[0].cts) {
+        // These are the times the pictures are shown at.
+        v.slot_timing = false;
+        return;
+    }
+    // Reading every picture would wait for the whole file.
+    if specular_core::fill::pending(data) {
+        return;
+    }
+    let Some(sets) = record_sets(&v.config, hevc) else {
+        return;
+    };
+    let (layout, prefix) = match &v.layout {
+        Layout::AnnexBIn(inner) => (&**inner, None),
+        l => {
+            let b = v.config.get(if hevc { 21 } else { 4 }).copied();
+            (l, Some(usize::from(b.unwrap_or(3) & 3) + 1))
+        }
+    };
+    // Of every picture the start of its first slice, and parameter sets on the way there.
+    let needed = |s: &Sample| {
+        const HEAD: u32 = 8 << 10;
+        let head = Sample {
+            size: s.size.min(HEAD),
+            ..*s
+        };
+        let b = layout.read(data, &head)?;
+        let mut nals: Vec<&[u8]> = Vec::new();
+        match prefix {
+            None => nals.extend(nal_units(&b)),
+            Some(n) => {
+                let mut rest = &b[..];
+                while rest.len() > n {
+                    let (len, tail) = rest.split_at(n);
+                    let len = len.iter().fold(0usize, |a, &x| a << 8 | usize::from(x));
+                    let len = len.min(tail.len());
+                    nals.push(&tail[..len]);
+                    rest = &tail[len..];
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for n in nals {
+            let Some(&h) = n.first() else { continue };
+            let (set, slice) = if hevc {
+                let t = (h >> 1) & 0x3F;
+                (matches!(t, 33 | 34), t < 32)
+            } else {
+                let t = h & 0x1F;
+                (matches!(t, 7 | 8), matches!(t, 1 | 5))
+            };
+            if set || slice {
+                out.extend_from_slice(&[0, 0, 1]);
+                out.extend_from_slice(if slice { &n[..n.len().min(64)] } else { n });
+            }
+            if slice {
+                break;
+            }
+        }
+        Some(out)
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let part = v.samples.len().div_ceil(threads).max(256);
+    let units: Option<Vec<Vec<u8>>> = std::thread::scope(|scope| {
+        let jobs: Vec<_> = v
+            .samples
+            .chunks(part)
+            .map(|c| {
+                specular_thread::spawn_scoped(scope, "ts-order", || {
+                    c.iter().map(needed).collect::<Option<Vec<_>>>()
+                })
+            })
+            .collect();
+        let mut all = Vec::with_capacity(v.samples.len());
+        for j in jobs {
+            all.extend(j.join().ok()??);
+        }
+        Some(all)
+    });
+    let Some(mut units) = units else {
+        return;
+    };
+    let mut head = Vec::new();
+    for s in sets {
+        head.extend_from_slice(&[0, 0, 1]);
+        head.extend_from_slice(s);
+    }
+    units[0].splice(0..0, head);
+    let units: Vec<&[u8]> = units.iter().map(Vec::as_slice).collect();
+    let rank = if hevc {
+        crate::es::hevc_presentation(&units)
+    } else {
+        crate::mxf::h264_presentation(&units)
+    };
+    let Some(rank) = rank else {
+        return;
+    };
+    let slots: Vec<(i64, u32)> = v.samples.iter().map(|s| (s.cts, s.duration)).collect();
+    for (s, r) in v.samples.iter_mut().zip(rank) {
+        (s.cts, s.duration) = slots[r as usize];
+    }
+    v.slot_timing = false;
+}
+
 /// The coded size, field coding and sample aspect ratio from an H.264 SPS.
 /// The coded size an H.264 sequence parameter set gives (after cropping).
 pub(crate) fn h264_size(sps: &[u8]) -> Option<(u32, u32)> {

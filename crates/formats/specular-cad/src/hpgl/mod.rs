@@ -71,6 +71,7 @@ fn commands_ok(b: &[u8]) -> bool {
     let mut i = 0;
     let mut seen = 0;
     let mut opener = false;
+    let mut end = lex::ETX;
     while seen < 6 {
         while i < b.len() && (lex::is_space(b[i]) || b[i] == b';' || b[i] == b',') {
             i += 1;
@@ -109,14 +110,20 @@ fn commands_ok(b: &[u8]) -> bool {
         i += 2;
         match &mn {
             b"LB" | b"BL" | b"WD" => {
-                // Text to the terminator.
-                while i < b.len() && b[i] != lex::ETX {
-                    i += 1;
+                // Text to the terminator; without one it is no label, but a word that starts
+                // with commands (`public`).
+                match b[i..].iter().position(|&c| c == end) {
+                    Some(n) => i += n + 1,
+                    // Cut off where the head ends.
+                    None if i + 500 > PROBE_LEN => i = b.len(),
+                    None => return settled,
                 }
-                i += 1;
             }
             b"DT" | b"SM" => {
                 if i < b.len() && b[i] != b';' {
+                    if &mn == b"DT" {
+                        end = b[i];
+                    }
                     i += 1;
                 }
             }

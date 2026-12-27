@@ -425,7 +425,6 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
     for p in shown {
         let (w, h) = page_size(&p.sheet, &styles);
         let mut page = Page::new(p.name.clone(), (w * 72.0, h * 72.0));
-        let to_page = Affine::new([72.0, 0.0, 0.0, -72.0, 0.0, h * 72.0]);
         // Background pages, deepest first.
         let mut backs = Vec::new();
         let mut seen = HashSet::from([p.id]);
@@ -441,7 +440,9 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
             cur = bp.back_page;
         }
         for bp in backs.iter().rev().chain(std::iter::once(&p)) {
-            let env = env_of(&bp.sheet, &bp.rels);
+            let env = env_of(&bp.sheet, &styles, &bp.rels);
+            let k = 72.0 / env.unit;
+            let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
             draw::draw_shapes(&mut ctx, &env, &bp.shapes, to_page, &mut page.ops);
         }
         facts.page_names.push(p.name.clone());
@@ -456,8 +457,9 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
                 (w, h) = (2.0, 2.0);
             }
             let mut page = Page::new(name.clone(), (w * 72.0, h * 72.0));
-            let to_page = Affine::new([72.0, 0.0, 0.0, -72.0, 0.0, h * 72.0]);
-            let env = env_of(ps, &m.rels);
+            let env = env_of(ps, &styles, &m.rels);
+            let k = 72.0 / env.unit;
+            let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
             draw::draw_shapes(&mut ctx, &env, &m.shapes, to_page, &mut page.ops);
             facts.page_names.push(name.clone());
             pages.push(page);
@@ -477,25 +479,45 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
     Ok(Document { pages, facts })
 }
 
-/// The page size in inches (PageWidth/PageHeight, through the page's styles); Letter when
-/// unset; at most 200 inches a side.
-fn page_size(ps: &Sheet, styles: &HashMap<u32, Sheet>) -> (f64, f64) {
-    let get = |n: &str| {
-        ps.num(n).or_else(|| {
-            ps.fill_style
-                .or(ps.line_style)
-                .and_then(|i| styles.get(&i))
-                .and_then(|s| s.num(n))
-        })
-    };
-    let ok = |v: Option<f64>, d: f64| v.filter(|x| *x > 1e-6 && x.is_finite()).unwrap_or(d);
-    (
-        ok(get("PageWidth"), 8.5).min(200.0),
-        ok(get("PageHeight"), 11.0).min(200.0),
-    )
+/// A page-sheet cell, through the page's styles.
+fn page_cell(ps: &Sheet, styles: &HashMap<u32, Sheet>, n: &str) -> Option<f64> {
+    ps.num(n).or_else(|| {
+        ps.fill_style
+            .or(ps.line_style)
+            .and_then(|i| styles.get(&i))
+            .and_then(|s| s.num(n))
+    })
 }
 
-fn env_of<'a>(ps: &Sheet, rels: &'a HashMap<String, String>) -> PageEnv<'a> {
+/// The drawing's inches in one inch of paper (DrawingScale to PageScale: a plan at 1:50
+/// gives 50).
+fn drawing_unit(ps: &Sheet, styles: &HashMap<u32, Sheet>) -> f64 {
+    let get = |n| page_cell(ps, styles, n).filter(|v| *v > 1e-9 && v.is_finite());
+    match (get("DrawingScale"), get("PageScale")) {
+        (Some(d), Some(p)) => (d / p).clamp(1e-6, 1e9),
+        _ => 1.0,
+    }
+}
+
+/// The page's size on paper in inches (PageWidth/PageHeight, which are in the drawing's
+/// scale); Letter when unset; at most 200 inches a side.
+fn page_size(ps: &Sheet, styles: &HashMap<u32, Sheet>) -> (f64, f64) {
+    let unit = drawing_unit(ps, styles);
+    let side = |n: &str, d: f64| {
+        page_cell(ps, styles, n)
+            .map(|v| v / unit)
+            .filter(|x| *x > 1e-6 && x.is_finite())
+            .unwrap_or(d)
+            .min(200.0)
+    };
+    (side("PageWidth", 8.5), side("PageHeight", 11.0))
+}
+
+fn env_of<'a>(
+    ps: &Sheet,
+    styles: &HashMap<u32, Sheet>,
+    rels: &'a HashMap<String, String>,
+) -> PageEnv<'a> {
     let idx = |n: &str| {
         ps.num(n)
             .map(|v| v as i64)
@@ -515,6 +537,7 @@ fn env_of<'a>(ps: &Sheet, rels: &'a HashMap<String, String>) -> PageEnv<'a> {
         var_style: idx("VariationStyleIndex"),
         layers,
         rels,
+        unit: drawing_unit(ps, styles),
     }
 }
 

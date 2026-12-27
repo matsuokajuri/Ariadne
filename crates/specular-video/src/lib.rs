@@ -121,7 +121,7 @@ pub fn parse_movie(data: &[u8], samples: bool) -> mp4::Result<mp4::Movie> {
 }
 
 /// [`parse_movie`] taking the sound track `audio` (an id from [`extras::read`]) of a movie
-/// with several, where the container allows the choice (Matroska, MP4/MOV).
+/// with several.
 pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::Result<mp4::Movie> {
     let mut movie = if let Some(m) = foreign::movie(data, samples) {
         m
@@ -130,21 +130,21 @@ pub fn parse_movie_with(data: &[u8], samples: bool, audio: Option<u64>) -> mp4::
     } else if ts::sniff(data) {
         ts::parse_with(data, samples, audio)
     } else if ps::sniff(data) {
-        ps::parse(data, samples)
+        ps::parse_with(data, samples, audio)
     } else if avi::sniff(data) {
-        avi::parse(data, samples)
+        avi::parse_with(data, samples, audio)
     } else if ogg::sniff(data) {
-        ogg::parse(data, samples)
+        ogg::parse_with(data, samples, audio)
     } else if ivf::sniff(data) {
         ivf::parse(data, samples)
     } else if mxf::sniff(data) {
-        mxf::parse(data, samples)
+        mxf::parse_with(data, samples, audio)
     } else if dvfile::sniff(data) {
         dvfile::parse(data, samples)
     } else if wtv::sniff(data) {
         wtv::parse_with(data, samples, audio)
     } else if asf::sniff(data) {
-        asf::parse(data, samples)
+        asf::parse_with(data, samples, audio)
     } else if flv::sniff(data) {
         flv::parse(data, samples)
     } else if y4m::sniff(data) {
@@ -179,6 +179,7 @@ fn complete(data: &[u8], movie: &mut mp4::Movie) {
     if let Some(v) = movie.video.as_mut() {
         mpeg4::complete_track(data, v);
         ts::from_annex_b(data, v);
+        ts::by_order_count(data, v);
     }
     if let Some(v) = movie.video.as_mut()
         && v.codec == Some(mp4::Codec::ProRes)
@@ -287,7 +288,7 @@ pub fn parse_source(
             let mut m = match parse_movie_with(data, samples, audio) {
                 Ok(m) => m,
                 Err(e) => {
-                    let mut m = foreign::last(source, samples, e)?;
+                    let mut m = foreign::last(source, samples, audio, e)?;
                     complete(data, &mut m);
                     m
                 }

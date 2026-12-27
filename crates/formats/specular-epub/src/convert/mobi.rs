@@ -18,6 +18,8 @@
 
 use std::collections::BTreeMap;
 
+use encoding_rs::Encoding;
+
 use super::{Builder, Meta, Toc, esc, image_type, xhtml};
 use crate::{DrmScheme, Error};
 
@@ -283,7 +285,8 @@ struct Header {
     compression: u16,
     text_records: usize,
     encryption: u16,
-    utf8: bool,
+    /// UTF-8, or the set the header names, the text looks like or the reader chose.
+    charset: &'static Encoding,
     version: u32,
     first_image: usize,
     huff: (usize, usize),
@@ -293,10 +296,31 @@ struct Header {
     skel: Option<usize>,
     frag: Option<usize>,
     exth: BTreeMap<u32, Vec<Vec<u8>>>,
-    full_name: String,
+    full_name: Vec<u8>,
 }
 
 const NONE: u32 = 0xFFFF_FFFF;
+
+/// The set a Windows code page number names.
+fn code_page(n: u32) -> &'static Encoding {
+    match n {
+        65001 => encoding_rs::UTF_8,
+        932 => encoding_rs::SHIFT_JIS,
+        936 | 54936 => encoding_rs::GBK,
+        949 => encoding_rs::EUC_KR,
+        950 => encoding_rs::BIG5,
+        874 => encoding_rs::WINDOWS_874,
+        1250 => encoding_rs::WINDOWS_1250,
+        1251 => encoding_rs::WINDOWS_1251,
+        1253 => encoding_rs::WINDOWS_1253,
+        1254 => encoding_rs::WINDOWS_1254,
+        1255 => encoding_rs::WINDOWS_1255,
+        1256 => encoding_rs::WINDOWS_1256,
+        1257 => encoding_rs::WINDOWS_1257,
+        1258 => encoding_rs::WINDOWS_1258,
+        _ => encoding_rs::WINDOWS_1252,
+    }
+}
 
 impl Header {
     fn parse(pdb: &Pdb, base: usize, mobi: bool) -> Result<Header, Error> {
@@ -309,7 +333,7 @@ impl Header {
             compression,
             text_records,
             encryption,
-            utf8: false,
+            charset: encoding_rs::WINDOWS_1252,
             version: 0,
             first_image: NONE as usize,
             huff: (0, 0),
@@ -319,7 +343,7 @@ impl Header {
             skel: None,
             frag: None,
             exth: BTreeMap::new(),
-            full_name: String::new(),
+            full_name: Vec::new(),
         };
         if !mobi || r.get(16..20) != Some(b"MOBI") {
             return Ok(h);
@@ -330,7 +354,7 @@ impl Header {
             v.filter(|&v| v != NONE && v != 0)
                 .map(|v| v as usize + base)
         };
-        h.utf8 = field(28) == Some(65001);
+        h.charset = code_page(field(28).unwrap_or(0));
         h.version = field(36).unwrap_or(0);
         h.first_image = field(108)
             .filter(|&v| v != NONE)
@@ -351,7 +375,7 @@ impl Header {
         let name_off = field(84).unwrap_or(0) as usize;
         let name_len = field(88).unwrap_or(0) as usize;
         if let Some(n) = r.get(name_off..name_off + name_len) {
-            h.full_name = h.text(n);
+            h.full_name = n.to_vec();
         }
         if field(128).is_some_and(|f| f & 0x40 != 0) {
             let at = 16 + hl;
@@ -377,11 +401,7 @@ impl Header {
     }
 
     fn text(&self, b: &[u8]) -> String {
-        if self.utf8 {
-            String::from_utf8_lossy(b).into_owned()
-        } else {
-            b.iter().map(|&c| crate::xml::cp1252(c)).collect()
-        }
+        self.charset.decode_without_bom_handling(b).0.into_owned()
     }
 
     fn exth_text(&self, t: u32) -> Vec<String> {
@@ -608,7 +628,7 @@ fn pictures(pdb: &Pdb, h: &Header, b: &mut Builder) -> Result<BTreeMap<usize, St
 fn meta(h: &Header) -> Meta {
     let first = |t: u32| h.exth_text(t).into_iter().next();
     Meta {
-        title: first(503).unwrap_or_else(|| h.full_name.clone()),
+        title: first(503).unwrap_or_else(|| h.text(&h.full_name)),
         authors: h.exth_text(100),
         publisher: first(101),
         date: first(106),
@@ -630,7 +650,12 @@ fn cover(h: &Header, pics: &BTreeMap<usize, String>) -> Option<String> {
 }
 
 /// Converts a Mobipocket, Kindle (KF8) or PalmDOC book to an EPUB package.
-pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
+/// Also the character set it was read in, where one may doubt it; `charset` is the one the
+/// reader chose.
+pub fn to_epub(
+    data: &[u8],
+    charset: Option<&'static Encoding>,
+) -> Result<(Vec<u8>, Option<&'static Encoding>), Error> {
     if is_kfx(data) {
         return Err(if data.starts_with(b"\xeaDRMION\xee") {
             Error::Drm(DrmScheme::Kindle)
@@ -662,6 +687,16 @@ pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
             h = k;
         }
     }
+    let text = h.raw_text(&pdb)?;
+    // Few headers tell a set other than UTF-8 truly: they say Western for all the others.
+    let whole = std::str::from_utf8(&text).is_ok();
+    let western = h.charset == encoding_rs::WINDOWS_1252;
+    if western && !text.is_ascii() || h.charset == encoding_rs::UTF_8 && !whole {
+        h.charset = specular_subs::charset::detect(&text, None);
+    }
+    if let Some(e) = charset.filter(|_| !whole) {
+        h.charset = e;
+    }
     let mut b = Builder {
         meta: meta(&h),
         ..Builder::default()
@@ -676,7 +711,6 @@ pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
     if let Some(c) = cover(&h, &pics) {
         b.set_cover(&c);
     }
-    let text = h.raw_text(&pdb)?;
     if !mobi {
         palm_text(&h, &text, &mut b)?;
     } else if h.version >= 8 && h.fdst.is_some() {
@@ -684,7 +718,8 @@ pub fn to_epub(data: &[u8]) -> Result<Vec<u8>, Error> {
     } else {
         mobi6(&pdb, &h, &text, &pics, &mut b)?;
     }
-    Ok(b.finish())
+    let doubt = !text.is_ascii() && !(h.charset == encoding_rs::UTF_8 && whole);
+    Ok((b.finish(), doubt.then_some(h.charset)))
 }
 
 /// A PalmDOC: plain text, paragraphs at blank lines.
@@ -697,7 +732,7 @@ fn palm_text(h: &Header, text: &[u8], b: &mut Builder) -> Result<(), Error> {
         body.push_str("</p>\n");
     }
     if b.meta.title.is_empty() {
-        b.meta.title = h.full_name.clone();
+        b.meta.title = h.text(&h.full_name);
     }
     b.add(
         "text/p0.xhtml",
@@ -1163,12 +1198,12 @@ mod tests {
 
     #[test]
     fn refusals() {
-        let e = to_epub(b"\xeaDRMION\xee rest").unwrap_err();
+        let e = to_epub(b"\xeaDRMION\xee rest", None).unwrap_err();
         assert_eq!(e, Error::Drm(DrmScheme::Kindle));
         assert!(matches!(
-            to_epub(b"CONT\x02\x00 rest"),
+            to_epub(b"CONT\x02\x00 rest", None),
             Err(Error::Unsupported(_))
         ));
-        assert_eq!(to_epub(b"not a book").unwrap_err(), Error::NotEpub);
+        assert_eq!(to_epub(b"not a book", None).unwrap_err(), Error::NotEpub);
     }
 }

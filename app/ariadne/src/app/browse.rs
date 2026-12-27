@@ -128,6 +128,8 @@ impl App {
             let on = !side.get_rail();
             side.set_rail(on);
             self.memory.set_rail(desk::name(desk), on);
+        } else if self.searching {
+            return self.toast(t!("正在读取目录…"));
         } else {
             return self.toast(t!("此文件没有目录"));
         }

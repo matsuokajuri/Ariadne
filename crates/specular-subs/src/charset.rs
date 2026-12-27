@@ -1,6 +1,8 @@
 //! The character set of a subtitle file: a byte-order mark says it (UTF-8, UTF-16 LE/BE);
-//! UTF-16 without one is known by its shape; valid UTF-8 is UTF-8; anything else is guessed among the legacy code pages subtitles are
-//! still shared in (Windows-125x, ISO-8859-x, KOI8-R, Shift_JIS, GBK, Big5, EUC-KR).
+//! UTF-16 without one is known by its shape; UTF-8, whole or with a few damaged bytes, is
+//! UTF-8; anything else is guessed among the legacy code pages subtitles are still shared in
+//! (Windows-125x, ISO-8859-x, KOI8-R, Shift_JIS, GBK, Big5, EUC-KR), of which a few damaged
+//! bytes do not rule out one either.
 //!
 //! The guess scores each decoding by how plausible its words are: words whose letters are
 //! all in one script, and the share of that script's most common letters. A language hint
@@ -106,20 +108,27 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
     if let Some(e) = utf16_unmarked(bytes) {
         return e;
     }
-    if std::str::from_utf8(bytes).is_ok() {
+    if mostly_utf8(bytes) {
         return encoding_rs::UTF_8;
     }
-    // Multi-byte sets: no errors, and most non-ASCII characters are CJK or kana/hangul.
+    let telling = telling(bytes);
+    let bytes = &*telling;
+    // Multi-byte sets: (hardly) any errors, and most non-ASCII characters are CJK or
+    // kana/hangul.
     let mut best_multi: Option<(&'static Encoding, f64)> = None;
     for &e in MULTI {
         let (s, had_errors) = e.decode_without_bom_handling(bytes);
-        if had_errors {
-            continue;
-        }
+        let errors = if had_errors {
+            s.chars().filter(|&c| c == '\u{fffd}').count()
+        } else {
+            0
+        };
         let (mut cjk, mut other, mut kana, mut hangul) = (0usize, 0usize, 0usize, 0usize);
-        for c in s.chars().filter(|c| !c.is_ascii()) {
-            if matches!(c as u32, 0x3000..=0x303F | 0xFF00..=0xFFEF) {
-                // Full-width punctuation and forms: neutral.
+        let mut narrow = 0usize;
+        for c in s.chars().filter(|c| !c.is_ascii() && *c != '\u{fffd}') {
+            if matches!(c as u32, 0x2010..=0x2026 | 0x3000..=0x303F | 0xFF00..=0xFFEF) {
+                // Quotes, dashes, full-width punctuation and forms: neutral.
+                narrow += usize::from(matches!(c, '\u{ff61}'..='\u{ff9f}'));
                 continue;
             }
             match script(c) {
@@ -139,7 +148,17 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
             continue;
         }
         let good = cjk + kana + hangul;
-        let mut score = good as f64 / total as f64;
+        // Accented letters among ASCII ones can look like characters of these sets; but those
+        // seldom stand alone, one by one.
+        if total >= 3 && !in_company(&s) {
+            continue;
+        }
+        if errors > 0 && (errors * 20 > good || !everyday(e, bytes, kana, good)) {
+            continue;
+        }
+        let mut score = (good as f64 - errors as f64) / total as f64;
+        // A Chinese sentence read as Shift_JIS is mostly half-width katakana.
+        score -= 0.3 * narrow as f64 / (total + narrow) as f64;
         // Japanese has kana throughout, Korean is nearly all hangul.
         if (e == encoding_rs::SHIFT_JIS || e == encoding_rs::EUC_JP) && kana * 10 >= good {
             score += 0.2;
@@ -160,6 +179,11 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
     if let Some((e, _)) = best_multi {
         return e;
     }
+    single(bytes, hint).0
+}
+
+/// The most plausible single-byte set, and how plausible it is.
+fn single(bytes: &[u8], hint: Option<&str>) -> (&'static Encoding, f64) {
     let hinted = hint.and_then(lang_encoding);
     let mut best = (encoding_rs::WINDOWS_1252, f64::MIN);
     for &e in SINGLE {
@@ -172,7 +196,97 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
             best = (e, score);
         }
     }
-    best.0
+    best
+}
+
+/// The legacy set `bytes`, some lines of a file in UTF-8, are written in; `None` when they
+/// are too few to say, or more likely just damaged.
+pub fn legacy(bytes: &[u8]) -> Option<&'static Encoding> {
+    if bytes.iter().filter(|b| !b.is_ascii()).count() < 4 {
+        return None;
+    }
+    let e = detect(bytes, None);
+    let sure = MULTI.contains(&e) || e != encoding_rs::UTF_8 && single(bytes, None).1 > 0.5;
+    sure.then_some(e)
+}
+
+/// What there is to guess by in a long text: lines beyond ASCII, up to a quarter of a
+/// megabyte of them.
+fn telling(b: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    const MOST: usize = 256 << 10;
+    if b.len() <= MOST {
+        return b.into();
+    }
+    let mut all = Vec::new();
+    for l in b.split_inclusive(|&b| b == b'\n').filter(|l| !l.is_ascii()) {
+        all.extend_from_slice(&l[..l.len().min(MOST)]);
+        if all.len() >= MOST {
+            break;
+        }
+    }
+    all.into()
+}
+
+/// How much of `b` speaks for UTF-8, and how many pieces of it are no UTF-8 at all. Two
+/// bytes of a legacy set are often a character of UTF-8 by chance, three hardly ever.
+fn utf8_signs(b: &[u8]) -> (usize, usize) {
+    let (mut signs, mut bad) = (0, 0);
+    for c in b.utf8_chunks() {
+        let more = c.valid().chars().filter(|c| !c.is_ascii());
+        signs += more.map(|c| c.len_utf8() * 2 - 3).sum::<usize>();
+        bad += usize::from(!c.invalid().is_empty());
+    }
+    (signs, bad)
+}
+
+/// Whether `b` is UTF-8, perhaps with some of it damaged: a byte lost or changed, a cut
+/// somewhere in a character.
+pub fn mostly_utf8(b: &[u8]) -> bool {
+    std::str::from_utf8(b).is_ok() || {
+        let (signs, bad) = utf8_signs(b);
+        signs >= bad * 5 && signs >= 6
+    }
+}
+
+/// Whether `b` is UTF-8 and surely nothing else: whole, with enough characters beyond ASCII
+/// in it that they cannot be there by chance.
+pub fn surely_utf8(b: &[u8]) -> bool {
+    !b.is_ascii() && std::str::from_utf8(b).is_ok() && utf8_signs(b).0 >= 6
+}
+
+/// Whether some of the characters beyond ASCII are next to one another.
+fn in_company(s: &str) -> bool {
+    let mut before = false;
+    s.chars().any(|c| {
+        let far = !c.is_ascii();
+        std::mem::replace(&mut before, far) && far
+    })
+}
+
+/// Whether the characters are those everyday text in the set `e` is made of (`kana` and
+/// `good` count them): asked for when some bytes are none of its characters.
+fn everyday(e: &'static Encoding, bytes: &[u8], kana: usize, good: usize) -> bool {
+    if e == encoding_rs::SHIFT_JIS || e == encoding_rs::EUC_JP {
+        return kana * 5 >= good;
+    }
+    // The rows of the common characters.
+    let rows = if e == encoding_rs::GBK {
+        0xB0..=0xD7
+    } else if e == encoding_rs::BIG5 {
+        0xA4..=0xC6
+    } else {
+        0xB0..=0xC8
+    };
+    let (mut common, mut all) = (0usize, 0usize);
+    let mut b = bytes.iter().copied();
+    while let Some(lead) = b.next() {
+        // Full-width punctuation is in all of them.
+        if lead >= 0x81 && b.next().is_some() && !(0xA1..=0xA3).contains(&lead) {
+            all += 1;
+            common += usize::from(rows.contains(&lead));
+        }
+    }
+    common * 100 >= all * 85
 }
 
 /// The share of two-byte pairs whose bytes are both 0xA1 or more.
@@ -633,6 +747,75 @@ mod tests {
             let (s, _) = decode(&bytes, None, None);
             assert_eq!(s, *text);
         }
+    }
+
+    #[test]
+    fn some_damage_changes_nothing() {
+        let line = "第二天早上，他们离开了那个村子。\n";
+        let whole = line.repeat(20);
+        // A byte changed, one lost, the start cut off.
+        let mut changed = whole.clone().into_bytes();
+        changed[100] = 0xFF;
+        let mut lost = whole.clone().into_bytes();
+        lost.remove(100);
+        let cut = &whole.as_bytes()[1..];
+        for b in [&changed[..], &lost, cut] {
+            assert_eq!(detect(b, None), encoding_rs::UTF_8);
+            let (s, _) = decode(b, None, None);
+            assert!(
+                s.contains(line) && s.matches('\u{fffd}').count() <= 2,
+                "{s}"
+            );
+        }
+        for (e, line) in [
+            (encoding_rs::GBK, line),
+            (encoding_rs::BIG5, "第二天早上，他們離開了那個村子。\n"),
+            (encoding_rs::SHIFT_JIS, "次の日の朝、彼らはその村を出た。\n"),
+            (
+                encoding_rs::EUC_KR,
+                "다음 날 아침 그들은 그 마을을 떠났다.\n",
+            ),
+        ] {
+            let whole = enc(e, &line.repeat(20));
+            let mut changed = whole.clone();
+            changed[90] = 0xFF;
+            let mut lost = whole.clone();
+            lost.remove(2);
+            for b in [changed, lost] {
+                assert_eq!(detect(&b, None), e, "{}", e.name());
+            }
+            // Nor is a legacy set taken for damaged UTF-8.
+            assert!(!mostly_utf8(&whole) && !surely_utf8(&whole));
+        }
+    }
+
+    #[test]
+    fn accents_among_letters_are_no_characters() {
+        for (e, s) in [
+            (
+                encoding_rs::WINDOWS_1252,
+                "Die schöne Müllerin fährt für ein Jahr über Land",
+            ),
+            (
+                encoding_rs::WINDOWS_1252,
+                "La canción más fácil también está aquí",
+            ),
+            (encoding_rs::WINDOWS_1250, "Zażółć gęślą jaźń, proszę cię"),
+        ] {
+            assert_eq!(detect(&enc(e, s), None), e, "{s}");
+        }
+    }
+
+    #[test]
+    fn the_odd_lines_of_a_file() {
+        let gbk = enc(encoding_rs::GBK, "连接超时，正在重试\n");
+        assert_eq!(legacy(&gbk), Some(encoding_rs::GBK));
+        assert_eq!(
+            legacy(b"caf\xe9 br\xfbl\xe9e, d\xe9j\xe0\n"),
+            Some(encoding_rs::WINDOWS_1252)
+        );
+        // A flipped bit is no accent.
+        assert_eq!(legacy(b"connec\xf4ed\n"), None);
     }
 
     #[test]

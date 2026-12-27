@@ -20,6 +20,7 @@
 //!   right; an OP-Atom picture file's sound is found in the clip's sound files beside it
 //!   ([`sibling_sound`]).
 
+use crate::extras::TrackInfo;
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Colour, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
     VideoTrack,
@@ -902,8 +903,72 @@ fn clip_units(
     out
 }
 
+fn is_sound(s: &&Stream) -> bool {
+    matches!(s.key[12], 0x16 | 0x06)
+}
+
+/// The sound of a file as it is heard: a track per channel is usual (a camera's channels 1
+/// to 4 or 8), so two mono tracks side by side play as left and right, and are one choice.
+/// Each with the number of its (first) track among the sound tracks.
+fn sounds(
+    data: &[u8],
+    streams: &[Stream],
+    meta: &Metadata,
+    fps: Option<(u32, u32)>,
+    samples: bool,
+) -> Vec<(usize, AudioTrack)> {
+    let mut out: Vec<(usize, AudioTrack)> = Vec::new();
+    let mut open = false;
+    let all = streams.iter().filter(is_sound).enumerate();
+    for (i, t) in all.filter_map(|(i, s)| Some((i, sound_track(data, s, meta, fps, samples)?))) {
+        match out.last_mut() {
+            Some((_, first)) if open && pairs(first, &t) => {
+                first.extra.companions.push(t);
+                open = false;
+            }
+            _ => {
+                out.push((i, t));
+                open = true;
+            }
+        }
+    }
+    out
+}
+
+/// The sound tracks, when there is something to choose from.
+pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    let Some(start) = find_header(data) else {
+        return Vec::new();
+    };
+    let w = walk(data, start);
+    let all = sounds(data, &w.streams, &metadata(&w.sets), None, true);
+    if all.len() < 2 {
+        return Vec::new();
+    }
+    let paired = all.iter().any(|(_, t)| !t.extra.companions.is_empty());
+    all.iter()
+        .map(|(i, t)| TrackInfo {
+            id: *i as u64,
+            codec: t.codec.name(),
+            // The channels as they are numbered on the machine that made them.
+            name: paired.then(|| match t.extra.companions.len() {
+                0 => format!("{}", i + 1),
+                n => format!("{}+{}", i + 1, i + 1 + n),
+            }),
+            default: *i == all[0].0,
+            channels: t.channels + t.extra.companions.len() as u16,
+            ..TrackInfo::default()
+        })
+        .collect()
+}
+
 /// Parses an MXF file. With `samples`, the sample tables too.
 pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
+    parse_with(data, samples, None)
+}
+
+/// [`parse`] with the sound track `audio` (an id from `audio_tracks`).
+pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
     let start = find_header(data).ok_or_else(|| bad("no header partition"))?;
     let w = walk(data, start);
     if w.encrypted && w.streams.is_empty() {
@@ -911,7 +976,6 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
     }
     let meta = metadata(&w.sets);
     let is_picture = |s: &&Stream| matches!(s.key[12], 0x15 | 0x05);
-    let is_sound = |s: &&Stream| matches!(s.key[12], 0x16 | 0x06);
     let mut movie = Movie {
         brand: *b"mxf ",
         make: meta.company.clone().filter(|s| !s.is_empty()),
@@ -928,24 +992,13 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         .video
         .as_ref()
         .map(|v| (v.timescale, v.samples.first().map_or(1, |s| s.duration)));
-    // Sound: one track per channel is usual (a camera's channels 1 to 4 or 8); the first
-    // two mono tracks play as left and right.
-    let sounds: Vec<AudioTrack> = w
-        .streams
-        .iter()
-        .filter(is_sound)
-        .filter_map(|s| sound_track(data, s, &meta, fps, samples))
-        .collect();
-    let count = sounds.len();
-    let mut sounds = sounds.into_iter();
-    if let Some(mut first) = sounds.next() {
-        if let Some(second) = sounds.next()
-            && pairs(&first, &second)
-        {
-            first.extra.companions.push(second);
-        }
-        first.extra.tracks = count;
-        movie.audio = Some(first);
+    let count = w.streams.iter().filter(is_sound).count();
+    let mut all = sounds(data, &w.streams, &meta, fps, samples);
+    if !all.is_empty() {
+        let at = all.iter().position(|(i, _)| audio == Some(*i as u64));
+        let (_, mut t) = all.swap_remove(at.unwrap_or(0));
+        t.extra.tracks = count;
+        movie.audio = Some(t);
         movie.has_audio = true;
     }
     movie.timescale = 1_000_000;

@@ -13,7 +13,9 @@ use specular_drawpage::{
     VAlign,
 };
 
-use crate::{Diagram, EMPTY_BOUNDS, Error, MAX_ELEMENTS, colour, faded, grow, page, text_block};
+use crate::{
+    Diagram, EMPTY_BOUNDS, Error, MAX_ELEMENTS, colour, faded, grow, heads, page, text_block,
+};
 
 /// Whether `d` is an Excalidraw scene: JSON naming `"type": "excalidraw"` near its start.
 pub fn is_excalidraw(d: &[u8]) -> bool {
@@ -40,6 +42,38 @@ fn family(n: i64) -> &'static str {
         6 => "Nunito",
         7 => "Lilita One",
         _ => "Helvetica",
+    }
+}
+
+/// How a line end is drawn: the kind, its length and whether it is filled.
+fn head(name: &str) -> Option<(&'static str, f64, bool)> {
+    Some(match name {
+        // Two strokes of 25 at 20 degrees.
+        "arrow" => ("open", 23.5, true),
+        "triangle" => ("block", 13.6, true),
+        "triangle_outline" => ("block", 13.6, false),
+        "dot" | "circle" => ("oval", 13.6, true),
+        "circle_outline" => ("oval", 13.6, false),
+        "bar" => ("baseDash", 30.0, true),
+        "diamond" => ("diamondThin", 21.8, true),
+        "diamond_outline" => ("diamondThin", 21.8, false),
+        "crowfoot_one" | "cardinality_one" => ("ERone", 18.0, true),
+        "crowfoot_many" | "cardinality_many" => ("ERmany", 18.0, true),
+        "crowfoot_one_or_many" | "cardinality_one_or_many" => ("ERoneToMany", 18.0, true),
+        "cardinality_exactly_one" => ("ERmandOne", 18.0, true),
+        "cardinality_zero_or_one" => ("ERzeroToOne", 12.0, true),
+        "cardinality_zero_or_many" => ("ERzeroToMany", 12.0, true),
+        _ => return None,
+    })
+}
+
+/// Where a line's own text sits: halfway through its points.
+fn halfway(pts: &[Point]) -> Point {
+    let n = pts.len();
+    if n % 2 == 1 {
+        pts[n / 2]
+    } else {
+        pts[n / 2 - 1].midpoint(pts[n / 2])
     }
 }
 
@@ -78,9 +112,36 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    for e in elements.iter().take(MAX_ELEMENTS) {
-        if e.get("isDeleted").and_then(Value::as_bool) == Some(true) {
-            continue;
+    let live = |e: &&Value| e.get("isDeleted").and_then(Value::as_bool) != Some(true);
+    // Texts that sit on a line, by the line; and the frames, by name.
+    let mut on_line: HashMap<&str, &Value> = HashMap::new();
+    let mut frames: HashMap<&str, (Rect, f64)> = HashMap::new();
+    for e in elements.iter().filter(live) {
+        match s(e, "type") {
+            "text" if !s(e, "containerId").is_empty() => {
+                on_line.insert(s(e, "containerId"), e);
+            }
+            "frame" | "magicframe" => {
+                let (x, y) = (f(e, "x", 0.0), f(e, "y", 0.0));
+                let r = Rect::new(x, y, x + f(e, "width", 0.0), y + f(e, "height", 0.0));
+                frames.insert(s(e, "id"), (r, f(e, "angle", 0.0)));
+            }
+            _ => {}
+        }
+    }
+    let mut lines: HashMap<&str, Point> = HashMap::new();
+    let mut open = false;
+    for e in elements.iter().filter(live).take(MAX_ELEMENTS) {
+        // What a frame holds ends at its edge.
+        if std::mem::take(&mut open) {
+            ops.push(Op::Pop);
+        }
+        if let Some((r, turn)) = frames.get(s(e, "frameId")) {
+            ops.push(Op::PushClip {
+                path: Affine::rotate_about(*turn, r.center()) * r.to_path(0.1),
+                even_odd: false,
+            });
+            open = true;
         }
         let (x, y, w, h) = (
             f(e, "x", 0.0),
@@ -129,11 +190,28 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                 let path = match kind {
                     "ellipse" => Ellipse::from_rect(r).to_path(0.1),
                     "diamond" => {
+                        let at = [
+                            (x + w / 2.0, y),
+                            (x + w, y + h / 2.0),
+                            (x + w / 2.0, y + h),
+                            (x, y + h / 2.0),
+                        ]
+                        .map(Point::from);
+                        // Rounded corners take a quarter of each side.
+                        let cut = if rounded { 0.25 } else { 0.0 };
                         let mut p = BezPath::new();
-                        p.move_to((x + w / 2.0, y));
-                        p.line_to((x + w, y + h / 2.0));
-                        p.line_to((x + w / 2.0, y + h));
-                        p.line_to((x, y + h / 2.0));
+                        for k in 0..4 {
+                            let (a, b, c) = (at[(k + 3) % 4], at[k], at[(k + 1) % 4]);
+                            let (from, to) = (b.lerp(a, cut), b.lerp(c, cut));
+                            if k == 0 {
+                                p.move_to(from);
+                            } else {
+                                p.line_to(from);
+                            }
+                            if rounded {
+                                p.quad_to(b, to);
+                            }
+                        }
                         p.close_path();
                         p
                     }
@@ -180,6 +258,23 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                         ops.push(t);
                     }
                 }
+                if matches!(kind, "embeddable" | "iframe") {
+                    // A page from the web is not fetched: its address stands for it.
+                    if let Some(t) = text_block(
+                        s(e, "link"),
+                        (x + 8.0, y + 8.0, (w - 16.0).max(1.0), (h - 16.0).max(1.0)),
+                        "Helvetica",
+                        14.0,
+                        [120, 120, 120, 255],
+                        false,
+                        false,
+                        HAlign::Centre,
+                        VAlign::Middle,
+                        angle.to_degrees(),
+                    ) {
+                        ops.push(t);
+                    }
+                }
             }
             "line" | "arrow" | "freedraw" => {
                 out.connectors += usize::from(kind == "arrow");
@@ -197,19 +292,55 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                 if pts.len() < 2 {
                     continue;
                 }
-                let mut p = BezPath::new();
-                p.move_to(pts[0]);
-                if kind == "freedraw" || (rounded && pts.len() > 2) {
-                    // Through the points, smoothly (midpoint quadratics).
-                    for i in 1..pts.len() - 1 {
-                        p.quad_to(pts[i], pts[i].midpoint(pts[i + 1]));
+                let mut run = pts.clone();
+                let mut ends = Vec::new();
+                if let Some(c) = stroke_c {
+                    let paint = Paint::Solid(c);
+                    for key in ["endArrowhead", "startArrowhead"] {
+                        if let Some((name, long, filled)) = head(s(e, key)) {
+                            let n = run.len();
+                            let piece = (run[n - 1] - run[n - 2]).hypot();
+                            let back = heads::draw(
+                                &mut ends,
+                                &heads::End {
+                                    kind: name,
+                                    tip: run[n - 1],
+                                    from: run[n - 2],
+                                    // Not longer than half of the piece it is on.
+                                    long: long.min(piece / 2.0),
+                                    off: 0.0,
+                                    filled,
+                                    paint: &paint,
+                                    width,
+                                },
+                            );
+                            heads::shorten(&mut run, if name == "open" { 0.0 } else { back });
+                        }
+                        run.reverse();
                     }
-                    p.line_to(pts[pts.len() - 1]);
+                }
+                let mut p = BezPath::new();
+                p.move_to(run[0]);
+                if kind == "freedraw" {
+                    // Smoothly past the points (midpoint quadratics).
+                    for i in 1..run.len() - 1 {
+                        p.quad_to(run[i], run[i].midpoint(run[i + 1]));
+                    }
+                    p.line_to(run[run.len() - 1]);
+                } else if rounded && run.len() > 2 {
+                    // Through the points: a curve whose slope at each is that of its neighbours.
+                    for i in 0..run.len() - 1 {
+                        let (a, b) = (run[i], run[i + 1]);
+                        let before = run[i.saturating_sub(1)];
+                        let after = run[(i + 2).min(run.len() - 1)];
+                        p.curve_to(a + (b - before) / 6.0, b - (after - a) / 6.0, b);
+                    }
                 } else {
-                    for q in &pts[1..] {
+                    for q in &run[1..] {
                         p.line_to(*q);
                     }
                 }
+                lines.insert(s(e, "id"), halfway(&pts));
                 for q in &pts {
                     grow(&mut bounds, q.x, q.y);
                 }
@@ -233,29 +364,28 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                 } else {
                     stroke.clone()
                 };
+                // The line stops short of the text on it.
+                let hole = on_line.get(s(e, "id")).map(|t| {
+                    let size = (f(t, "width", 0.0) + 8.0, f(t, "height", 0.0) + 4.0);
+                    Rect::from_center_size(halfway(&pts), size)
+                });
+                if let Some(h) = hole {
+                    let mut around = p.bounding_box().union(h).inflate(1e3, 1e3).to_path(0.1);
+                    around.extend(h.to_path(0.1));
+                    ops.push(Op::PushClip {
+                        path: around,
+                        even_odd: true,
+                    });
+                }
                 ops.push(Op::Stroke {
                     path: p,
-                    stroke: st.clone(),
-                    paint: paint.clone(),
+                    stroke: st,
+                    paint,
                 });
-                let size = 10.0 + width * 3.0;
-                let n = pts.len();
-                let head = |k: &str| match k {
-                    "arrow" => "open",
-                    "triangle" => "classic",
-                    "triangle_outline" => "open",
-                    "dot" | "circle" => "dot",
-                    "circle_outline" => "circle_outline",
-                    "bar" => "bar",
-                    "diamond" | "diamond_outline" => "diamond",
-                    _ => "none",
-                };
-                if let Some(k) = e.get("endArrowhead").and_then(Value::as_str) {
-                    crate::arrowhead(&mut ops, pts[n - 1], pts[n - 2], head(k), size, &paint, &st);
+                if hole.is_some() {
+                    ops.push(Op::Pop);
                 }
-                if let Some(k) = e.get("startArrowhead").and_then(Value::as_str) {
-                    crate::arrowhead(&mut ops, pts[0], pts[1], head(k), size, &paint, &st);
-                }
+                ops.append(&mut ends);
             }
             "text" => {
                 grow_box(&mut bounds);
@@ -275,6 +405,10 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                     .and_then(Value::as_str)
                     .unwrap_or("");
                 let size = f(e, "fontSize", 20.0);
+                // On a line: around its middle, wherever the line has gone since.
+                let (x, y) = lines
+                    .get(s(e, "containerId"))
+                    .map_or((x, y), |m| (m.x - w / 2.0, m.y - h / 2.0));
                 let fam = family(e.get("fontFamily").and_then(Value::as_i64).unwrap_or(1));
                 if let Some(t) = text_block(
                     text,
@@ -299,13 +433,46 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
                     (Some(b), Some(dec)) => match Image::decode(dec, &b) {
                         Some(img) => {
                             let (iw, ih) = (f64::from(img.width), f64::from(img.height));
+                            // The part shown, in the picture's own pixels.
+                            let part = e
+                                .get("crop")
+                                .filter(|c| c.is_object())
+                                .map(|c| {
+                                    let kx = iw / f(c, "naturalWidth", iw).max(1e-9);
+                                    let ky = ih / f(c, "naturalHeight", ih).max(1e-9);
+                                    let (cx, cy) = (f(c, "x", 0.0) * kx, f(c, "y", 0.0) * ky);
+                                    let (cw, ch) = (f(c, "width", 0.0), f(c, "height", 0.0));
+                                    Rect::new(cx, cy, cx + cw * kx, cy + ch * ky)
+                                })
+                                .filter(|r| r.width() > 0.0 && r.height() > 0.0)
+                                .unwrap_or(Rect::new(0.0, 0.0, iw, ih));
+                            let sign = |i: usize| {
+                                e.get("scale")
+                                    .and_then(|v| v.get(i)?.as_f64())
+                                    .map_or(1.0, |v| if v < 0.0 { -1.0 } else { 1.0 })
+                            };
+                            let whole = part == Rect::new(0.0, 0.0, iw, ih);
+                            let frame = Rect::new(x, y, x + w, y + h);
+                            if !whole {
+                                ops.push(Op::PushClip {
+                                    path: rot * frame.to_path(0.1),
+                                    even_odd: false,
+                                });
+                            }
                             ops.push(Op::Image {
                                 image: Arc::new(img),
                                 transform: rot
-                                    * Affine::translate((x, y))
-                                    * Affine::scale_non_uniform(w / iw, h / ih),
+                                    * Affine::translate(frame.center().to_vec2())
+                                    * Affine::scale_non_uniform(
+                                        sign(0) * w / part.width(),
+                                        sign(1) * h / part.height(),
+                                    )
+                                    * Affine::translate(-part.center().to_vec2()),
                                 opacity: opacity as f32,
                             });
+                            if !whole {
+                                ops.push(Op::Pop);
+                            }
                         }
                         None => out.missing_pictures += 1,
                     },
@@ -314,6 +481,9 @@ pub fn open_excalidraw(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram
             }
             _ => {}
         }
+    }
+    if open {
+        ops.push(Op::Pop);
     }
     out.pages
         .push(page("Scene".into(), bounds, ops, background));
@@ -339,5 +509,57 @@ mod tests {
         assert!((p.size.0 - 240.0).abs() < 1e-6, "{:?}", p.size);
         assert!(p.ops.iter().any(|o| matches!(o, Op::Text(_))));
         assert!(!is_excalidraw(b"{\"type\": \"other\"}"));
+    }
+
+    fn scene(elements: &str) -> Diagram {
+        let j = format!(r#"{{"type":"excalidraw","elements":[{elements}],"files":{{}}}}"#);
+        open_excalidraw(j.as_bytes(), None).unwrap()
+    }
+
+    #[test]
+    fn line_ends() {
+        let ops = |end: &str| {
+            let d = scene(&format!(
+                r##"{{"type":"arrow","points":[[0,0],[100,0]],"strokeColor":"#000000","strokeWidth":1,"endArrowhead":"{end}"}}"##
+            ));
+            let fills = d.pages[0]
+                .ops
+                .iter()
+                .filter(|o| matches!(o, Op::Fill { .. }))
+                .count();
+            (fills, d.pages[0].ops.len())
+        };
+        assert_eq!(ops("triangle"), (1, 3));
+        assert_eq!(ops("triangle_outline"), (0, 2));
+        assert_eq!(ops("diamond_outline"), (0, 2));
+        assert_eq!(ops("crowfoot_many"), (0, 2));
+        assert_eq!(ops("nothing"), (0, 1));
+    }
+
+    #[test]
+    fn frames_cut_and_lines_leave_room_for_their_text() {
+        let d = scene(
+            r##"{"type":"arrow","id":"a","points":[[0,0],[100,0]],"strokeColor":"#000000","strokeWidth":1},
+            {"type":"text","containerId":"a","x":900,"y":900,"width":20,"height":25,"text":"yes","fontSize":20},
+            {"type":"frame","id":"f","x":0,"y":50,"width":50,"height":50},
+            {"type":"rectangle","frameId":"f","x":20,"y":60,"width":100,"height":10,"strokeColor":"#000000"}"##,
+        );
+        let clips: Vec<bool> = d.pages[0]
+            .ops
+            .iter()
+            .filter_map(|o| match o {
+                Op::PushClip { even_odd, .. } => Some(*even_odd),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(clips, [true, false]);
+        let pops = d.pages[0].ops.iter().filter(|o| matches!(o, Op::Pop));
+        assert_eq!(pops.count(), 2);
+        // The text went where the line is.
+        let at = d.pages[0].ops.iter().find_map(|o| match o {
+            Op::Text(t) => Some(t.transform * Point::new(t.width / 2.0, t.height / 2.0)),
+            _ => None,
+        });
+        assert!((at.unwrap().x - 70.0).abs() < 1e-6, "{at:?}");
     }
 }

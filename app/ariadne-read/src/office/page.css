@@ -55,6 +55,8 @@ img{display:inline-block}
 .layer{isolation:isolate}
 .il{display:inline-block;position:relative}
 .drop{float:left}
+.turn{display:flex;flex-direction:column}
+.turn>*{flex:none}
 .p[data-c]{text-indent:0!important;margin-top:0!important}
 .p[data-j]{border-bottom:0!important;padding-bottom:0!important}
 .sep{border-left:.5pt solid #000}

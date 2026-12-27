@@ -140,7 +140,7 @@ impl App {
 /// 能不能直接接在后面放：有好几条音轨、又说过想听哪种语言的，要单独去挑。
 fn joins(l: &Loaded) -> bool {
     settings::now().voice().is_empty() || {
-        let x = specular_video::extras::read(l.session.source().bytes());
+        let x = specular_video::extras::read_source(l.session.source());
         x.audio.len() < 2
     }
 }

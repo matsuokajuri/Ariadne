@@ -368,23 +368,133 @@ fn name_of(source: &Source) -> String {
         .unwrap_or_default()
 }
 
+/// A notebook being written: its cells and their outputs one after another.
+#[derive(Default)]
+struct Pieces {
+    body: String,
+    headings: Vec<(String, String, u32)>,
+    pictures: Vec<(String, Vec<u8>)>,
+    missing: usize,
+    formulas: usize,
+    unset_formulas: usize,
+}
+
+impl Pieces {
+    /// Adds what a cell or an output became; `key` tells its names from the others'.
+    fn add(&mut self, r: specular_textdoc::markdown::Rendered, key: &str) {
+        let mut cell = r.section.body;
+        self.missing += r.missing_pictures;
+        self.formulas += r.formulas;
+        self.unset_formulas += r.unset_formulas;
+        // Its footnotes are not those of another.
+        for mark in ["id=\"fn", "href=\"#fn"] {
+            let (attr, _) = mark.split_at(mark.len() - 2);
+            cell = cell.replace(mark, &format!("{attr}c{key}-fn"));
+        }
+        // Nor its pictures.
+        for (k, (name, bytes)) in r.pictures.into_iter().enumerate().rev() {
+            let new = format!("m{key}_{k}");
+            cell = cell.replace(&format!("images/{name}\""), &format!("images/{new}\""));
+            self.pictures.push((new, bytes));
+        }
+        for (t, id, depth) in r.section.headings {
+            let new = format!("c{key}-{id}");
+            cell = cell.replace(&format!("id=\"{id}\""), &format!("id=\"{new}\""));
+            self.headings.push((t, new, depth));
+        }
+        self.body += "<div class=\"md\">";
+        self.body += &cell;
+        self.body += "</div>\n";
+    }
+
+    /// Adds an output in the richest of its forms that can be shown; whether there was one.
+    fn output(
+        &mut self,
+        bundle: &[(String, String)],
+        key: &str,
+        how: Formulas,
+        tex: &mut Tex,
+    ) -> bool {
+        use specular_textdoc::markdown::{convert, convert_html};
+        let get = |m: &str| bundle.iter().find(|(k, _)| k == m).map(|(_, v)| v);
+        // Pages that a script draws show nothing here.
+        if let Some(t) = get("text/html") {
+            let r = convert_html(t, &|_| None, how, tex);
+            if shows(&r.section.body) {
+                self.add(r, key);
+                return true;
+            }
+        }
+        if let Some(t) = get("text/markdown") {
+            self.add(convert(t, &|_| None, how, tex), key);
+            return true;
+        }
+        let picture = ["image/png", "image/jpeg", "image/gif"]
+            .iter()
+            .find_map(|m| get(m).and_then(|v| base64(v)))
+            .or_else(|| get("image/svg+xml").map(|v| v.clone().into_bytes()));
+        if let Some(bytes) = picture {
+            if self.pictures.len() >= MAX_PICTURES {
+                return false;
+            }
+            let name = format!("o{}", self.pictures.len());
+            self.body +=
+                &format!("<p class=\"pic\"><img src=\"images/{name}\" alt=\"output\"/></p>\n");
+            self.pictures.push((name, bytes));
+            return true;
+        }
+        if let Some(m) = get("text/latex")
+            .filter(|_| how == Formulas::MathMl)
+            .and_then(|t| tex.convert(t.trim().trim_matches('$'), true))
+        {
+            self.formulas += 1;
+            self.body += &format!("<div class=\"tex\">{m}</div>\n");
+            return true;
+        }
+        let words = get("text/plain")
+            .filter(|t| !is_stand_in(t))
+            .or_else(|| get("text/latex"));
+        if let Some(t) = words {
+            self.body += &format!("<pre class=\"out\">{}</pre>\n", esc(t.trim_end()));
+            // The words of a chart that a script draws are not the chart.
+            return get("text/html").is_none();
+        }
+        if bundle.is_empty() {
+            return true;
+        }
+        let kinds: Vec<&str> = bundle
+            .iter()
+            .map(|(k, _)| k.as_str())
+            .filter(|k| *k != "text/plain" || bundle.len() == 1)
+            .collect();
+        self.body += &format!(
+            "<p class=\"missing\">Output not shown ({}).</p>\n",
+            esc(&kinds.join(", "))
+        );
+        false
+    }
+}
+
+/// Whether a laid out piece of HTML has anything to see.
+fn shows(body: &str) -> bool {
+    ["<img ", "<svg", "<math", "<hr", "class=\"missing\""]
+        .iter()
+        .any(|m| body.contains(m))
+        || !html_text(body).trim().is_empty()
+}
+
+/// Whether an output's plain text only says that there is another form of it:
+/// `<IPython.core.display.HTML object>`, `<Figure size 640x480 with 1 Axes>`.
+fn is_stand_in(t: &str) -> bool {
+    let t = t.trim();
+    t.starts_with('<') && t.ends_with('>') && !t.contains('\n')
+}
+
 /// Lays a notebook out as XHTML.
 pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
-    let mut body = String::new();
-    let mut headings = Vec::new();
-    let mut pictures: Vec<(String, Vec<u8>)> = Vec::new();
-    let mut missing = 0;
+    let mut all = Pieces::default();
     let mut not_shown = 0;
-    let (mut formulas, mut unset_formulas) = (0, 0);
     let mut tex = Tex::default();
-    let add_picture = |bytes: Vec<u8>, pictures: &mut Vec<(String, Vec<u8>)>| -> Option<String> {
-        if pictures.len() >= MAX_PICTURES {
-            return None;
-        }
-        let name = format!("o{}", pictures.len());
-        pictures.push((name.clone(), bytes));
-        Some(name)
-    };
     for (i, c) in nb.cells.iter().enumerate() {
         match c.kind.as_str() {
             "markdown" => {
@@ -406,42 +516,20 @@ pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
                     att.iter().find(|(n, _)| n == name).map(|(_, b)| b.clone())
                 };
                 let r = specular_textdoc::markdown::convert(&c.source, &load, how, &mut tex);
-                let mut cell = r.section.body;
-                missing += r.missing_pictures;
-                formulas += r.formulas;
-                unset_formulas += r.unset_formulas;
-                // Nor are its footnotes those of another.
-                for mark in ["id=\"fn", "href=\"#fn"] {
-                    let (attr, _) = mark.split_at(mark.len() - 2);
-                    cell = cell.replace(mark, &format!("{attr}c{i}-fn"));
-                }
-                // Each cell's pictures renamed apart from the other cells'.
-                for (k, (name, bytes)) in r.pictures.into_iter().enumerate().rev() {
-                    let new = format!("m{i}_{k}");
-                    cell = cell.replace(&format!("images/{name}\""), &format!("images/{new}\""));
-                    pictures.push((new, bytes));
-                }
-                for (t, id, depth) in r.section.headings {
-                    let new = format!("c{i}-{id}");
-                    cell = cell.replace(&format!("id=\"{id}\""), &format!("id=\"{new}\""));
-                    headings.push((t, new, depth));
-                }
-                body += "<div class=\"md\">";
-                body += &cell;
-                body += "</div>\n";
+                all.add(r, &format!("{i}"));
             }
             "code" => {
                 let prompt = c.count.map_or_else(|| " ".to_owned(), |n| n.to_string());
-                body += &format!(
+                all.body += &format!(
                     "<p class=\"prompt\">In [{}]:</p>\n<pre class=\"code\">{}</pre>\n",
                     esc(&prompt),
                     esc(c.source.trim_end())
                 );
-                for o in &c.outputs {
+                for (j, o) in c.outputs.iter().enumerate() {
                     match o {
                         Output::Stream { name, text } => {
                             let class = if name == "stderr" { "err" } else { "out" };
-                            body +=
+                            all.body +=
                                 &format!("<pre class=\"{class}\">{}</pre>\n", esc(text.trim_end()));
                         }
                         Output::Error {
@@ -454,69 +542,34 @@ pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
                             } else {
                                 traceback.clone()
                             };
-                            body += &format!("<pre class=\"err\">{}</pre>\n", esc(t.trim_end()));
+                            all.body +=
+                                &format!("<pre class=\"err\">{}</pre>\n", esc(t.trim_end()));
                         }
                         Output::Other(t) => {
                             not_shown += 1;
-                            body += &format!(
+                            all.body += &format!(
                                 "<p class=\"missing\">Output not shown ({}).</p>\n",
                                 esc(t)
                             );
                         }
                         Output::Data { count, bundle } => {
                             if let Some(n) = count {
-                                body += &format!("<p class=\"prompt\">Out [{n}]:</p>\n");
+                                all.body += &format!("<p class=\"prompt\">Out [{n}]:</p>\n");
                             }
-                            let get = |m: &str| bundle.iter().find(|(k, _)| k == m).map(|(_, v)| v);
-                            let picture = ["image/png", "image/jpeg", "image/gif"]
-                                .iter()
-                                .find_map(|m| get(m).and_then(|v| base64(v)))
-                                .or_else(|| get("image/svg+xml").map(|v| v.clone().into_bytes()));
-                            if let Some(bytes) = picture {
-                                match add_picture(bytes, &mut pictures) {
-                                    Some(name) => {
-                                        body += &format!(
-                                            "<p class=\"pic\"><img src=\"images/{name}\" alt=\"output\"/></p>\n"
-                                        )
-                                    }
-                                    None => not_shown += 1,
-                                }
-                            } else if let Some(m) = get("text/latex")
-                                .filter(|_| how == Formulas::MathMl)
-                                .and_then(|t| tex.convert(t.trim().trim_matches('$'), true))
-                            {
-                                formulas += 1;
-                                body += &format!("<div class=\"tex\">{m}</div>\n");
-                            } else if let Some(t) = get("text/plain") {
-                                body +=
-                                    &format!("<pre class=\"out\">{}</pre>\n", esc(t.trim_end()));
-                            } else if let Some(t) =
-                                get("text/latex").or_else(|| get("text/markdown"))
-                            {
-                                body +=
-                                    &format!("<pre class=\"out\">{}</pre>\n", esc(t.trim_end()));
-                            } else if let Some(t) = get("text/html") {
-                                body += &format!(
-                                    "<pre class=\"out\">{}</pre>\n",
-                                    esc(html_text(t).trim())
-                                );
-                            } else if !bundle.is_empty() {
-                                not_shown += 1;
-                                let kinds: Vec<&str> =
-                                    bundle.iter().map(|(k, _)| k.as_str()).collect();
-                                body += &format!(
-                                    "<p class=\"missing\">Output not shown ({}).</p>\n",
-                                    esc(&kinds.join(", "))
-                                );
-                            }
+                            not_shown += usize::from(!all.output(
+                                bundle,
+                                &format!("{i}-{j}"),
+                                how,
+                                &mut tex,
+                            ));
                         }
                     }
                 }
             }
-            _ => body += &format!("<pre class=\"raw\">{}</pre>\n", esc(c.source.trim_end())),
+            _ => all.body += &format!("<pre class=\"raw\">{}</pre>\n", esc(c.source.trim_end())),
         }
     }
-    let n = pictures.len();
+    let n = all.pictures.len();
     Rendered {
         doc: HtmlDoc {
             title: title.to_owned(),
@@ -530,17 +583,17 @@ p.pic img{{max-width:100%}}\n",
                 specular_textdoc::markdown::CSS
             ),
             sections: vec![HtmlSection {
-                body: specular_textdoc::markdown::lead_home(&body, &headings),
-                headings,
+                body: specular_textdoc::markdown::lead_home(&all.body, &all.headings),
+                headings: all.headings,
             }],
-            pictures,
+            pictures: all.pictures,
             ..HtmlDoc::default()
         },
         pictures: n,
-        missing,
+        missing: all.missing,
         not_shown,
-        formulas,
-        unset_formulas,
+        formulas: all.formulas,
+        unset_formulas: all.unset_formulas,
     }
 }
 
@@ -674,6 +727,38 @@ mod tests {
             "{body}"
         );
         assert!(body.contains("<h2 id=\"c1-h0\">B</h2>"), "{body}");
+    }
+
+    #[test]
+    fn outputs_in_their_richest_form() {
+        let html = "<div>\\n<style scoped>\\n td { }\\n\\n th { }\\n</style>\\n<table border=\\\"1\\\" class=\\\"dataframe\\\"><tr><td>甲</td></tr></table></div>";
+        let outs = [
+            format!(r#"{{"text/plain":"0  甲","text/html":"{html}"}}"#),
+            r###"{"text/plain":"<IPython.core.display.Markdown object>","text/markdown":"## 乙"}"###.into(),
+            // A script's chart: its picture, its words, or word of it.
+            r#"{"text/html":"<div id=\"x\"></div><script>draw()</script>","image/png":"iVBORw0KGgo="}"#.into(),
+            r#"{"text/html":"<script>draw()</script>","text/plain":"丙"}"#.into(),
+            r#"{"text/html":"<script>draw()</script>","text/plain":"<Chart object>"}"#.into(),
+        ];
+        let outs = outs.map(|d| format!(r#"{{"output_type":"display_data","data":{d}}}"#));
+        let nb = format!(
+            r#"{{"cells":[{{"cell_type":"code","source":"x","outputs":[{}]}}],"metadata":{{}},"nbformat":4,"nbformat_minor":5}}"#,
+            outs.join(",")
+        );
+        let r = render(&read(nb.as_bytes()).unwrap(), "t", Formulas::Source);
+        let body = &r.doc.sections[0].body;
+        assert!(
+            body.contains("<td>甲</td>") && !body.contains("scoped"),
+            "{body}"
+        );
+        assert!(body.contains("<h2 id=\"c0-1-h0\">乙</h2>"), "{body}");
+        assert!(
+            body.contains("images/o0") && body.contains(">丙</pre>"),
+            "{body}"
+        );
+        assert!(body.contains("Output not shown (text/html)"), "{body}");
+        assert!(!body.contains("object"), "{body}");
+        assert_eq!((r.pictures, r.not_shown), (1, 2));
     }
 
     #[test]

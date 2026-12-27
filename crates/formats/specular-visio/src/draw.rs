@@ -90,6 +90,9 @@ pub(crate) struct PageEnv<'a> {
     pub layers: HashMap<u32, bool>,
     /// Relationships of the page part (id → part).
     pub rels: &'a HashMap<String, String>,
+    /// Drawing inches in an inch of paper (50 at a scale of 1:50). Shapes are measured in
+    /// the drawing's inches; line weights, type sizes and text margins in the paper's.
+    pub unit: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -822,6 +825,9 @@ fn polyline_points(r: &Row, w: f64, h: f64) -> Vec<Point> {
 
 /// Samples a NURBS segment: control points from the current point, the formula's points
 /// and the row's end point; knots and weights as the row gives them.
+///
+/// The knots come in the order C, those of the formula's points, A (the last but one), the
+/// formula's first number (the last), which is then repeated until there are enough.
 fn nurbs_points(r: &Row, p0: Point, p1: Point, w: f64, h: f64) -> Vec<Point> {
     let e = formula_args(r, "E", "NURBS");
     if e.len() < 4 {
@@ -843,23 +849,25 @@ fn nurbs_points(r: &Row, p0: Point, p1: Point, w: f64, h: f64) -> Vec<Point> {
     }
     pts.push(p1);
     knots.push(r.num("A").unwrap_or(knot_last));
+    knots.push(knot_last);
     weights.push(r.num("B").unwrap_or(1.0));
     let n = pts.len();
     if n <= degree {
         return pts[1..n - 1].to_vec();
     }
-    // Clamp: the first knot repeated `degree` more times, the last once more.
-    let mut k = vec![knots[0]; degree];
-    k.extend_from_slice(&knots);
-    while k.len() < n + degree + 1 {
-        k.push(*knots.last().unwrap_or(&1.0));
-    }
-    let (t0, t1) = (k[degree], k[n]);
-    if t1.partial_cmp(&t0) != Some(std::cmp::Ordering::Greater)
-        || weights.iter().any(|w| !w.is_finite())
-    {
+    if weights.iter().any(|w| !w.is_finite()) {
         return pts[1..n - 1].to_vec();
     }
+    let mut k = knots;
+    k.resize(n + degree + 1, knot_last);
+    let rises = k.windows(2).all(|w| w[1] >= w[0]) && k[n] > k[degree];
+    if !rises {
+        // Knots that make no curve: even ones, from the first point to the last.
+        k = (0..n + degree + 1)
+            .map(|i| i.saturating_sub(degree).min(n - degree) as f64)
+            .collect();
+    }
+    let (t0, t1) = (k[degree], k[n]);
     let samples = (n * 12).min(4096);
     let mut out = Vec::with_capacity(samples);
     for i in 1..samples {
@@ -1034,7 +1042,7 @@ fn geometry(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<
         ctx.numd(ch, "LineWeight", 0.75 / PT)
     };
     let scale = (mt.determinant().abs()).sqrt();
-    let w_pt = weight_in * scale;
+    let w_pt = weight_in * scale * env.unit;
     let cap = match ctx.num(ch, "LineCap").map(|v| v as i64) {
         Some(1) | Some(2) => kurbo::Cap::Square,
         _ => kurbo::Cap::Round,
@@ -1512,12 +1520,13 @@ fn text(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>)
         Some(2) => VAlign::Bottom,
         _ => VAlign::Middle,
     };
-    let bw = ((tw - ml - mr) * PT).max(0.0);
-    let bh = ((th - mtp - mb) * PT).max(0.0);
+    let u = env.unit;
+    let bw = ((tw / u - ml - mr) * PT).max(0.0);
+    let bh = ((th / u - mtp - mb) * PT).max(0.0);
     let to_text =
         mt * Affine::translate((tpx, tpy)) * Affine::rotate(ta) * Affine::translate((-tlx, -tly));
-    // Box space (points, y down) → text-local (inches, y up).
-    let mut m = to_text * Affine::new([1.0 / PT, 0.0, 0.0, -1.0 / PT, ml, th - mtp]);
+    // Box space (points of paper, y down) → text-local (the drawing's inches, y up).
+    let mut m = to_text * Affine::new([u / PT, 0.0, 0.0, -u / PT, ml * u, th - mtp * u]);
     // Mirrored (a flipped shape): keep the text readable.
     if m.determinant() < 0.0 {
         m *= Affine::new([-1.0, 0.0, 0.0, 1.0, bw, 0.0]);

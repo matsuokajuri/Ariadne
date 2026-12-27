@@ -147,7 +147,8 @@ pub fn prefer(tracks: &[TrackInfo], lang: &str) -> Option<u64> {
 
 fn label(t: &TrackInfo, i: usize) -> String {
     let lang = t.lang.as_deref().filter(|c| *c != "und").map(language);
-    let name = t.name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+    let name = t.name.as_deref().map(|n| crate::text::readable(n.trim()));
+    let name = name.as_deref().filter(|n| !n.is_empty());
     let mut l = match (lang, name) {
         (Some(l), Some(n)) if n.contains(&l) => n.to_owned(),
         (Some(l), Some(n)) => ariadne_lang::aside(l, n),
@@ -210,6 +211,9 @@ fn note(t: &TrackInfo) -> String {
         ("mp2", "MP2"),
         ("pcm", "PCM"),
         ("lpcm", "PCM"),
+        ("windows media audio pro", "WMA Pro"),
+        ("windows media audio lossless", "WMA Lossless"),
+        ("windows media audio", "WMA"),
         ("sowt", "PCM"),
         ("twos", "PCM"),
     ];

@@ -15,8 +15,10 @@
 
 use std::collections::HashMap;
 
+use crate::extras::TrackInfo;
 use crate::mp4::{
-    AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample, VideoTrack,
+    AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
+    VideoTrack,
 };
 
 fn bad(s: impl Into<String>) -> Error {
@@ -49,6 +51,7 @@ const FILE_PROPERTIES: [u8; 16] = guid(b"8CABDCA1-A947-11CF-8EE4-00C00C205365");
 const STREAM_PROPERTIES: [u8; 16] = guid(b"B7DC0791-A9B7-11CF-8EE6-00C00C205365");
 const HEADER_EXTENSION: [u8; 16] = guid(b"5FBF03B5-A92E-11CF-8EE3-00C00C205365");
 const EXT_STREAM_PROPERTIES: [u8; 16] = guid(b"14E6A5CB-C672-4332-8399-A96952065B5A");
+const LANGUAGE_LIST: [u8; 16] = guid(b"7C4346A9-EFE0-4BFC-B229-393EDE415C85");
 const CONTENT_DESCRIPTION: [u8; 16] = guid(b"75B22633-668E-11CF-A6D9-00AA0062CE6C");
 const EXT_CONTENT_DESCRIPTION: [u8; 16] = guid(b"D2D0A440-E307-11D2-97F0-00A0C95EA850");
 const METADATA_LIBRARY: [u8; 16] = guid(b"44231C94-9498-49D1-A141-1D134E457054");
@@ -635,6 +638,21 @@ struct Stream {
     media: Option<crate::dshow::Media>,
 }
 
+impl Stream {
+    /// The sound's coding, channels and rate.
+    fn sound(&self) -> Option<(AudioCodec, u16, u32)> {
+        match &self.media {
+            Some(crate::dshow::Media::Audio {
+                codec,
+                channels,
+                rate,
+            }) => Some((codec.clone(), *channels, *rate)),
+            Some(_) => None,
+            None => crate::avi::wave_codec(&self.format),
+        }
+    }
+}
+
 fn stream_properties(d: &[u8], from: usize, to: usize) -> Option<Stream> {
     let b = d.get(from..to)?;
     let kind: [u8; 16] = b.get(0..16)?.try_into().ok()?;
@@ -698,6 +716,91 @@ fn ext_stream(d: &[u8], from: usize, to: usize) -> Option<Stream> {
     stream_properties(d, f, t)
 }
 
+/// UTF-16LE text up to its zero.
+fn wide(b: &[u8]) -> String {
+    let units = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]));
+    let units: Vec<u16> = units.take_while(|&u| u != 0).collect();
+    String::from_utf16_lossy(&units).trim().to_owned()
+}
+
+/// An extended stream properties object's stream number, its language (an index into the
+/// file's list) and its name.
+fn ext_label(b: &[u8]) -> Option<(u8, usize, Option<String>)> {
+    let number = (u16le(b, 48)? & 0x7F) as u8;
+    let language = usize::from(u16le(b, 50)?);
+    let name = (u16le(b, 60)? > 0)
+        .then(|| {
+            let len = usize::from(u16le(b, 66)?);
+            Some(wide(b.get(68..68 + len)?))
+        })
+        .flatten()
+        .filter(|n| !n.is_empty());
+    Some((number, language, name))
+}
+
+/// The languages a file names, in order.
+fn languages(b: &[u8]) -> Vec<String> {
+    let mut at = 2;
+    (0..u16le(b, 0).unwrap_or(0))
+        .map_while(|_| {
+            let len = usize::from(*b.get(at)?);
+            let s = wide(b.get(at + 1..at + 1 + len)?);
+            at += 1 + len;
+            Some(s)
+        })
+        .collect()
+}
+
+/// The sound streams, when there are several; their ids are their stream numbers.
+pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
+    let mut streams: Vec<Stream> = Vec::new();
+    let (mut said, mut labels) = (Vec::new(), Vec::new());
+    let mut add = |s: Option<Stream>| {
+        if let Some(s) = s.filter(|s| !streams.iter().any(|o| o.number == s.number)) {
+            streams.push(s);
+        }
+    };
+    let end = u64le(data, 16).unwrap_or(0) as usize;
+    for (id, from, to) in objects(data, 30, end) {
+        if id == STREAM_PROPERTIES {
+            add(stream_properties(data, from, to));
+        } else if id == HEADER_EXTENSION {
+            for (id, from, to) in objects(data, from + 22, to) {
+                if id == EXT_STREAM_PROPERTIES {
+                    add(ext_stream(data, from, to));
+                    labels.extend(ext_label(&data[from..to]));
+                } else if id == LANGUAGE_LIST {
+                    said = languages(&data[from..to]);
+                }
+            }
+        }
+    }
+    let mut out: Vec<TrackInfo> = Vec::new();
+    for s in streams.iter().filter(|s| !s.video) {
+        let Some((codec, channels, _)) = s.sound() else {
+            continue;
+        };
+        let label = labels.iter().find(|l| l.0 == s.number);
+        let mut t = TrackInfo {
+            id: u64::from(s.number),
+            codec: codec.name(),
+            name: label.and_then(|l| l.2.clone()),
+            default: out.is_empty(),
+            channels,
+            ..TrackInfo::default()
+        };
+        if let Some(l) = label.and_then(|l| said.get(l.1)) {
+            t.say_language(l);
+        }
+        out.push(t);
+    }
+    // One language for all of them is only what the encoder was set to.
+    if out.iter().all(|t| t.lang == out[0].lang) {
+        out.iter_mut().for_each(|t| t.lang = None);
+    }
+    if out.len() < 2 { Vec::new() } else { out }
+}
+
 /// A media object being collected.
 struct Object {
     offset: usize,
@@ -709,6 +812,11 @@ struct Object {
 
 /// Parses an ASF file. With `samples`, every media object is listed.
 pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
+    parse_with(data, samples, None)
+}
+
+/// [`parse`] with the sound stream numbered `audio` (an id from `audio_tracks`).
+pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
     if !sniff(data) {
         return Err(bad("not an ASF file"));
     }
@@ -759,7 +867,10 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         .ok_or_else(|| bad("no ASF data object"))?;
     let first_packet = data_from + 26;
     let video = streams.iter().find(|s| s.video);
-    let audio = streams.iter().find(|s| !s.video);
+    let audio = streams
+        .iter()
+        .find(|s| !s.video && audio == Some(u64::from(s.number)))
+        .or_else(|| streams.iter().find(|s| !s.video));
     let wanted = [video.map(|s| s.number), audio.map(|s| s.number)];
     // Media objects per stream, in order of their first piece.
     let mut lists: [Vec<Object>; 2] = Default::default();
@@ -939,15 +1050,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         }
         movie.video = Some(track);
     }
-    let sound = audio.and_then(|s| match &s.media {
-        Some(crate::dshow::Media::Audio {
-            codec,
-            channels,
-            rate,
-        }) => Some((s, (codec.clone(), *channels, *rate))),
-        Some(_) => None,
-        None => crate::avi::wave_codec(&s.format).map(|c| (s, c)),
-    });
+    let sound = audio.and_then(|s| Some((s, s.sound()?)));
     if let Some((s, (codec, channels, rate))) = sound {
         let list = to_samples(&lists[1]);
         let duration = list

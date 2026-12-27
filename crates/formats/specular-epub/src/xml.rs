@@ -7,6 +7,8 @@
 //! children, and unknown entities stay as written. Element and attribute names are kept
 //! lower-cased with their prefix (`dc:title`); [`Doc::local`] drops the prefix.
 
+use encoding_rs::Encoding;
+
 /// Deepest element nesting kept; deeper elements are attached to the deepest one.
 const MAX_DEPTH: usize = 256;
 /// Most nodes a document may have; the rest of the text is dropped.
@@ -58,7 +60,12 @@ impl Doc {
     /// A package file (OPF, NCX, container, encryption): plain XML, where `<meta>` has
     /// content.
     pub fn parse_xml(bytes: &[u8]) -> Doc {
-        parse_str(&decode_text(bytes), false)
+        Doc::of(&decode_text(bytes))
+    }
+
+    /// [`Doc::parse_xml`] of text.
+    pub fn of(text: &str) -> Doc {
+        parse_str(text, false)
     }
 
     pub fn node(&self, id: NodeId) -> &Node {
@@ -174,67 +181,67 @@ pub fn collapse_ws(s: &str) -> String {
     out
 }
 
-/// Bytes to text: UTF-8 (BOM or not), UTF-16 with a BOM or by its zero bytes, else the
-/// encoding the XML declaration names when it is Latin-1 / Windows-1252; invalid UTF-8 is
-/// read as Windows-1252.
+/// Bytes to text, as [`decode_named`] reads them.
 pub fn decode_text(b: &[u8]) -> String {
-    if let Some(rest) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8_lossy(rest).into_owned();
-    }
-    let utf16 = |b: &[u8], le: bool| {
-        let units: Vec<u16> = b
-            .chunks_exact(2)
-            .map(|c| {
-                if le {
-                    u16::from_le_bytes([c[0], c[1]])
-                } else {
-                    u16::from_be_bytes([c[0], c[1]])
-                }
-            })
-            .collect();
-        String::from_utf16_lossy(&units)
-    };
-    if let Some(rest) = b.strip_prefix(&[0xFF, 0xFE]) {
-        return utf16(rest, true);
-    }
-    if let Some(rest) = b.strip_prefix(&[0xFE, 0xFF]) {
-        return utf16(rest, false);
-    }
-    if b.len() >= 4 && b[0] == b'<' && b[1] == 0 {
-        return utf16(b, true);
-    }
-    if b.len() >= 4 && b[0] == 0 && b[1] == b'<' {
-        return utf16(b, false);
-    }
-    let head = &b[..b.len().min(200)];
-    let head_s = String::from_utf8_lossy(head).to_ascii_lowercase();
-    let declared_latin = head_s.starts_with("<?xml")
-        && [
-            "iso-8859-1",
-            "latin1",
-            "windows-1252",
-            "cp1252",
-            "iso-8859-15",
-        ]
-        .iter()
-        .any(|e| head_s.contains(e));
-    match std::str::from_utf8(b) {
-        Ok(s) if !declared_latin => s.to_owned(),
-        _ => b.iter().map(|&c| cp1252(c)).collect(),
-    }
+    decode_named(b).0
 }
 
-pub(crate) fn cp1252(c: u8) -> char {
-    const HIGH: [u16; 32] = [
-        0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-        0x2039, 0x0152, 0x8D, 0x017D, 0x8F, 0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013,
-        0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178,
-    ];
-    if (0x80..0xA0).contains(&c) {
-        char::from_u32(u32::from(HIGH[(c - 0x80) as usize])).unwrap_or('\u{FFFD}')
-    } else {
-        char::from(c)
+/// Bytes to text: UTF-8 or UTF-16 by the byte-order mark (UTF-16 also by its zero bytes),
+/// UTF-8 when it is that, a few damaged bytes or not; else the character set the document
+/// names, or the one its words are most plausible in. The set is told where one may doubt it:
+/// `None` for UTF-8 without damage and for UTF-16.
+pub fn decode_named(b: &[u8]) -> (String, Option<&'static Encoding>) {
+    use specular_subs::charset::{detect, mostly_utf8, surely_utf8};
+    let clean = |e: &'static Encoding, b| (e.decode_without_bom_handling(b).0.into_owned(), None);
+    if let Some((e, n)) = Encoding::for_bom(b) {
+        return clean(e, &b[n..]);
     }
+    match b {
+        [b'<', 0, _, _, ..] => return clean(encoding_rs::UTF_16LE, b),
+        [0, b'<', _, _, ..] => return clean(encoding_rs::UTF_16BE, b),
+        _ => {}
+    }
+    let whole = std::str::from_utf8(b).ok();
+    let named = declared(b);
+    if let Some(s) = whole
+        && (named.is_none() || s.is_ascii() || surely_utf8(b))
+    {
+        return (s.to_owned(), None);
+    }
+    if mostly_utf8(b) && whole.is_none() {
+        return (
+            String::from_utf8_lossy(b).into_owned(),
+            Some(encoding_rs::UTF_8),
+        );
+    }
+    let fits = |e: &&'static Encoding| {
+        let (s, bad) = e.decode_without_bom_handling(b);
+        !bad || s.matches('\u{fffd}').count() * 20 <= s.chars().filter(|c| !c.is_ascii()).count()
+    };
+    let e = named.filter(fits).unwrap_or_else(|| detect(b, None));
+    (e.decode_without_bom_handling(b).0.into_owned(), Some(e))
+}
+
+/// The character set a document says it is in, other than Unicode's: in its XML declaration,
+/// a `<meta>` element or a style sheet's `@charset`.
+fn declared(b: &[u8]) -> Option<&'static Encoding> {
+    let head = String::from_utf8_lossy(&b[..b.len().min(1024)]).to_ascii_lowercase();
+    let head = head.trim_start();
+    let named = if let Some(xml) = head.strip_prefix("<?xml") {
+        xml.split("?>")
+            .next()
+            .and_then(|d| d.split_once("encoding"))
+    } else {
+        None
+    };
+    let (_, rest) = named
+        .or_else(|| head.split_once("charset"))
+        .filter(|(before, _)| !before.contains("<body"))?;
+    let rest =
+        rest.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '=' | '"' | '\''));
+    let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || "-_:.".contains(c)));
+    let e = Encoding::for_label(&rest.as_bytes()[..end.unwrap_or(rest.len())])?;
+    (e.is_ascii_compatible() && e != encoding_rs::UTF_8).then_some(e)
 }
 
 /// `<p>` and friends that an opening tag of the same group closes, and the elements that
@@ -765,6 +772,42 @@ mod tests {
             u.extend(c.to_le_bytes());
         }
         assert_eq!(decode_text(&u), "<a>é</a>");
+    }
+
+    #[test]
+    fn the_sets_books_are_in() {
+        use encoding_rs::{BIG5, GBK, SHIFT_JIS, WINDOWS_1251};
+        for (e, words) in [
+            (
+                WINDOWS_1251,
+                "Глава первая. Всё смешалось в доме Облонских.",
+            ),
+            (GBK, "第一章　他说：“我们走吧。”"),
+            (BIG5, "第一章　他說：「我們走吧。」"),
+            (SHIFT_JIS, "吾輩は猫である。名前はまだ無い。"),
+        ] {
+            let name = e.name();
+            for doc in [
+                format!("<?xml version=\"1.0\" encoding='{name}'?><p>{words}</p>"),
+                format!("<html><head><meta charset={name}></head><p>{words}</p></html>"),
+                // Said wrong, or not at all.
+                format!("<?xml version=\"1.0\" encoding=\"utf-8\"?><p>{words}</p>"),
+                format!("<p>{words}</p>"),
+            ] {
+                let (got, set) = decode_named(&e.encode(&doc).0);
+                assert_eq!((got, set), (doc, Some(e)));
+            }
+            // UTF-8 stays that, whatever it says.
+            let doc = format!("<?xml version=\"1.0\" encoding=\"{name}\"?><p>{words}</p>");
+            assert_eq!(decode_named(doc.as_bytes()), (doc.clone(), None));
+            // One bad byte spoils a character or two.
+            let mut bad = format!("<p>{words}</p>").into_bytes();
+            bad[12] = 0xFF;
+            let (got, set) = decode_named(&bad);
+            assert_eq!(set, Some(encoding_rs::UTF_8));
+            let last: String = words.chars().skip(12).collect();
+            assert!(got.contains(&last), "{got}");
+        }
     }
 
     #[test]

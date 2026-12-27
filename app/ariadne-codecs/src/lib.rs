@@ -49,11 +49,15 @@ pub fn install() {
         #[cfg(windows)]
         last: any::last,
         #[cfg(windows)]
+        tracks: any::tracks,
+        #[cfg(windows)]
         name: any::name,
         #[cfg(not(windows))]
         rescue: |_, _, _| {},
         #[cfg(not(windows))]
-        last: |_, _| None,
+        last: |_, _, _| None,
+        #[cfg(not(windows))]
+        tracks: |_| Vec::new(),
         #[cfg(not(windows))]
         name: |_| None,
     });
