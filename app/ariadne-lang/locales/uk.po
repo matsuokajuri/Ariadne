@@ -36,6 +36,10 @@ msgstr "{name} ({note})"
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
 msgstr "Не вдалося використати Microsoft Edge для верстки; частина форматування може відображатися неправильно"
 
+#: ariadne-read/src/book.rs
+msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Книга завелика для верстки за допомогою Microsoft Edge; частина оформлення може відображатися неправильно"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Дані цієї сторінки пошкоджено, частина вмісту відсутня"
@@ -1312,6 +1316,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|Пропущено # пошкоджений фрагмент даних|Пропущено # пошкоджені фрагменти даних|Пропущено # пошкоджених фрагментів даних}"
 
 #: ariadne-read/src/lib.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "Відео та звук у документах не відтворюються"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持显示文档中的三维模型"
+msgstr "Показ тривимірних моделей у документах не підтримується"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "Доступно сторінок: {n} з {all}"
 
@@ -2001,10 +2013,6 @@ msgstr "З нової сторінки"
 msgid "取消{name}"
 msgstr "{name}: скасовано"
 
-#: ariadne-read/src/office/shapes.rs
-msgid "不支持播放文档中的视频和音频"
-msgstr "Відео та звук у документах не відтворюються"
-
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "Рисунок SmartArt (немає даних)"
@@ -2464,6 +2472,10 @@ msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接
 msgstr "Не завантажено зображень або файлів стилів: {n} (файли не існують або потребують підключення до мережі)"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
+msgstr "Не завантажено сценаріїв, вбудованих сторінок або файлів даних: {n}; частина вмісту може бути відсутня"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Не вдалося виконати верстку веб-сторінки ({why})"
 
@@ -2604,8 +2616,28 @@ msgid "无法打开此链接"
 msgstr "Не вдалося відкрити посилання"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持打开网址和邮件地址：{to}"
-msgstr "Можна відкривати лише веб-адреси та адреси електронної пошти: {to}"
+msgid "未找到链接指向的位置"
+msgstr "Місце, на яке вказує посилання, не знайдено"
+
+#: ariadne/src/app/find.rs
+msgid "已打开“{name}”"
+msgstr "Відкрито «{name}»"
+
+#: ariadne/src/app/find.rs
+msgid "不支持运行程序：{to}"
+msgstr "Запуск програм не підтримується: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "未找到文件：{to}"
+msgstr "Файл не знайдено: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
+msgstr "З міркувань безпеки файли на інших комп’ютерах не відкриваються: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "不支持打开此类链接：{to}"
+msgstr "Посилання такого типу не відкриваються: {to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"

@@ -45,7 +45,10 @@ const KEPT: &[(&str, &[&str])] = &[
     // 字体的示例文字。
     ("ariadne-read/src/fonts.rs", &["永", "天地玄黄", "Ag 永"]),
     // 在网页里执行的代码。
-    ("ariadne-read/src/web.rs", &["(() =>"]),
+    (
+        "ariadne-read/src/web.rs",
+        &["(() =>", "window.dispatchEvent"],
+    ),
     // 内置标题样式的各种名字，和双行合一外面的括号。
     (
         "ariadne-read/src/office/docx.rs",

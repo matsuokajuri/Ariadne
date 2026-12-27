@@ -350,6 +350,9 @@ fn only_signs(b: &[u8]) -> bool {
     any
 }
 
+/// Zeros in a row that are a block never written rather than part of the text.
+const BLOCK: usize = 16;
+
 /// The character set of a file by its [`sample`]; `dos` for DOS art (`.nfo`, `.diz`), `hint`
 /// a language code for the legacy guess. `None`: the bytes are not text.
 pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> {
@@ -390,8 +393,16 @@ pub fn detect_with(
     // left unfinished), do not make it binary.
     let end = sample.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
     let (sample, padded) = (&sample[..end], end < sample.len());
-    let zeros = sample.iter().filter(|&&b| b == 0).count();
-    if zeros > 0 || padded {
+    // Blocks of zeros between lines are the same power cuts, with the log going on after them.
+    let blocks = sample.split(|&b| b != 0).map(<[u8]>::len);
+    let blocks: usize = blocks.filter(|&n| n >= BLOCK).sum();
+    let head = sample.iter().position(|&b| b == b'\n' || b == 0);
+    let blocks = match head {
+        Some(i) if sample[i] == b'\n' => blocks,
+        _ => 0,
+    };
+    let zeros = sample.iter().filter(|&&b| b == 0).count() - blocks;
+    if zeros + blocks > 0 || padded {
         let plain = |b: &u8| *b == 0 || !specular_subs::charset::is_stray(*b);
         if zeros > (sample.len() / 200).max(1)
             || !sample.contains(&b'\n')
@@ -612,6 +623,13 @@ mod tests {
         let mut log = b"one line\n".to_vec();
         log.resize(3000, 0);
         assert_eq!(name(&log), Some(Charset::Utf8));
+        // The log goes on after the block that was never written.
+        log.extend(b"another line\nand one more\n");
+        assert_eq!(name(&log), Some(Charset::Utf8));
+        let mut tar = b"file.txt".to_vec();
+        tar.resize(512, 0);
+        tar.extend(b"its text\n");
+        assert_eq!(name(&tar), None);
         assert_eq!(name(b"RIFF\0\0\0\0"), None);
         assert_eq!(name(b"a\0\n\0\x01\x02\0\0b\0"), None);
     }

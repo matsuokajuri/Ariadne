@@ -17,7 +17,7 @@ use specular_textdoc::Charset;
 use crate::coding;
 
 /// `.invalid` 是保留的，任何网络上都不会有这个名字。
-const HOME: &str = "https://page.invalid/";
+pub const HOME: &str = "https://page.invalid/";
 /// 网页旁边的东西，太大的不要（录像之类，印出来也看不到）。
 const BIG: u64 = 64 << 20;
 
@@ -48,9 +48,48 @@ pub struct Site {
     own: String,
     /// 不让浏览器自己认编码的，换好的文字。
     decoded: Option<(String, Charset)>,
+    /// 整个窗口那一格叫什么，别的都是网页里的分框。
+    frame: String,
     /// 要过、没给成的图片和样式。
     lost: RefCell<HashSet<String>>,
+    /// 要过、没给成的脚本、分框和数据。
+    others: RefCell<HashSet<String>>,
 }
+
+/// 没加载的有几个。
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Lost {
+    /// 图片和样式。
+    pub pictures: usize,
+    /// 脚本、分框里的网页、脚本要的数据。
+    pub others: usize,
+}
+
+/// 统计、广告用的，少了它们网页的内容不缺什么。
+const IDLE: &[&str] = &[
+    "google-analytics.com/",
+    "googletagmanager.com/",
+    "googlesyndication.com/",
+    "googletagservices.com/",
+    "googleadservices.com/",
+    "doubleclick.net/",
+    "facebook.net/",
+    "facebook.com/tr",
+    "hm.baidu.com/",
+    "cnzz.com/",
+    "clarity.ms/",
+    "hotjar.com/",
+    "scorecardresearch.com/",
+    "cloudflareinsights.com/",
+    "amazon-adsystem.com/",
+    "adnxs.com/",
+    "criteo.",
+    "taboola.com/",
+    "outbrain.com/",
+    "sentry.io/",
+    "/gtag/js",
+    "/beacon",
+];
 
 impl Site {
     pub fn new(page: &Arc<Source>, kind: Kind) -> Site {
@@ -63,7 +102,17 @@ impl Site {
             decoded: coding::decoded(page)
                 .filter(|_| kind != Kind::Packed)
                 .map(|(t, c)| (t.into_owned(), c)),
+            frame: String::new(),
             lost: RefCell::default(),
+            others: RefCell::default(),
+        }
+    }
+
+    /// 网页要开在哪一格里。
+    pub fn within(self, frame: &str) -> Site {
+        Site {
+            frame: frame.to_owned(),
+            ..self
         }
     }
 
@@ -73,9 +122,12 @@ impl Site {
         (self.kind != Kind::Packed).then_some(own)
     }
 
-    /// 有几个图片和样式没加载。
-    pub fn lost(&self) -> usize {
-        self.lost.borrow().len()
+    /// 有几样东西没加载。
+    pub fn lost(&self) -> Lost {
+        Lost {
+            pictures: self.lost.borrow().len(),
+            others: self.others.borrow().len(),
+        }
     }
 
     pub fn address(&self) -> String {
@@ -115,15 +167,26 @@ impl Site {
                 let answer = json!({ "requestId": id, "errorReason": "Failed" });
                 ("Fetch.failRequest", answer)
             }
-            // 要去别处的网页说“取消了”，浏览器就留在原来那一页，不换成出错的页面。
-            None if what == "Document" => (
-                "Fetch.failRequest",
-                json!({ "requestId": id, "errorReason": "Aborted" }),
-            ),
-            None => (
-                "Fetch.failRequest",
-                json!({ "requestId": id, "errorReason": "Failed" }),
-            ),
+            None => {
+                let whole = what == "Document" && asked["frameId"] == json!(self.frame);
+                let told = matches!(
+                    what,
+                    "Script" | "Document" | "XHR" | "Fetch" | "EventSource"
+                );
+                if told && !whole && !IDLE.iter().any(|w| url.contains(w)) {
+                    self.others.borrow_mut().insert(url.to_owned());
+                }
+                // 要去别处的网页说“取消了”，浏览器就留在原来那一页，不换成出错的页面。
+                let why = if what == "Document" {
+                    "Aborted"
+                } else {
+                    "Failed"
+                };
+                (
+                    "Fetch.failRequest",
+                    json!({ "requestId": id, "errorReason": why }),
+                )
+            }
         }
     }
 
@@ -228,7 +291,7 @@ fn root(own: &str) -> Option<&str> {
 }
 
 /// `CON`、`NUL`、`COM1` 这些名字不是文件，是设备。
-fn device(name: &str) -> bool {
+pub fn device(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or("").trim_end();
     let stem = stem.to_ascii_uppercase();
     matches!(
@@ -321,7 +384,7 @@ fn escaped(path: &str) -> String {
 }
 
 /// `%20` 这样的换回原来的字；换出来不是文字的返回 `None`。
-fn plain(url: &str) -> Option<String> {
+pub fn plain(url: &str) -> Option<String> {
     let mut out = Vec::with_capacity(url.len());
     let digit = |b: Option<&u8>| char::from(*b?).to_digit(16);
     let mut b = url.as_bytes();

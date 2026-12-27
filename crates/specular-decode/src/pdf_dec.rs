@@ -486,8 +486,11 @@ impl Session for PdfSession {
                 let lacking = m.lacking;
                 (all.is_some() || lacking > 0).then_some(Unshown::Pages { all, lacking })
             });
+            let (media, models) = doc.media();
             form.into_iter()
                 .chain(missing)
+                .chain(media.then_some(Unshown::Media))
+                .chain(models.then_some(Unshown::Models))
                 .chain(files.map(|f| Unshown::Attachment(f.into())))
                 .collect()
         });

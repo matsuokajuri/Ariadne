@@ -13,13 +13,13 @@ pub struct Home {
     pub serif: &'static str,
     /// 其余地方用的，前面的没装就用后面的。
     pub sans: &'static [&'static str],
-    /// 同上，CSS 的写法。
+    /// 同上，CSS 的写法；最后几个是给扩展区的生僻字和“㍿”这类符号的。
     pub css: &'static str,
     /// 电子书的：衬线字体。
     pub book: &'static str,
     /// 没有 BOM 的老文件用的编码。
     pub charset: &'static Encoding,
-    /// 电子书自己的字体之后依次试这些。
+    /// 电子书自己的字体之后依次试这些，也包括扩展区的字体。
     pub fallback: &'static [&'static str],
 }
 
@@ -28,12 +28,16 @@ static HOMES: [Home; 4] = [
         tag: "zh-CN",
         serif: "SimSun",
         sans: &["Microsoft YaHei", "SimSun", "Microsoft JhengHei"],
-        css: "\"Microsoft YaHei\", \"DengXian\", \"SimSun\"",
+        css: "\"Microsoft YaHei\", \"DengXian\", \"SimSun\", \"Yu Gothic\", \"SimSun-ExtB\", \"SimSun-ExtG\", \"MingLiU-ExtB\", \"Segoe UI Symbol\"",
         book: "'Microsoft YaHei'",
         charset: encoding_rs::GBK,
         fallback: &[
             "Microsoft YaHei",
             "Malgun Gothic",
+            "Yu Gothic",
+            "SimSun-ExtB",
+            "SimSun-ExtG",
+            "MingLiU-ExtB",
             "Segoe UI Symbol",
             "Segoe UI Emoji",
         ],
@@ -42,13 +46,17 @@ static HOMES: [Home; 4] = [
         tag: "zh-TW",
         serif: "PMingLiU",
         sans: &["Microsoft JhengHei", "Microsoft YaHei", "SimSun"],
-        css: "\"Microsoft JhengHei\", \"Microsoft YaHei\", \"SimSun\"",
+        css: "\"Microsoft JhengHei\", \"Microsoft YaHei\", \"SimSun\", \"Yu Gothic\", \"SimSun-ExtB\", \"SimSun-ExtG\", \"MingLiU-ExtB\", \"Segoe UI Symbol\"",
         book: "'Microsoft JhengHei','Microsoft YaHei'",
         charset: encoding_rs::BIG5,
         fallback: &[
             "Microsoft JhengHei",
             "Microsoft YaHei",
             "Malgun Gothic",
+            "Yu Gothic",
+            "SimSun-ExtB",
+            "SimSun-ExtG",
+            "MingLiU-ExtB",
             "Segoe UI Symbol",
             "Segoe UI Emoji",
         ],
@@ -57,7 +65,7 @@ static HOMES: [Home; 4] = [
         tag: "ja",
         serif: "MS Mincho",
         sans: &["Yu Gothic", "Meiryo", "Microsoft YaHei"],
-        css: "\"Yu Gothic\", \"Meiryo\", \"Microsoft YaHei\"",
+        css: "\"Yu Gothic\", \"Meiryo\", \"Microsoft YaHei\", \"SimSun-ExtB\", \"SimSun-ExtG\", \"MingLiU-ExtB\", \"Segoe UI Symbol\"",
         book: "'Yu Mincho','Noto Serif JP','Yu Gothic','Microsoft YaHei'",
         charset: encoding_rs::SHIFT_JIS,
         fallback: &[
@@ -65,6 +73,9 @@ static HOMES: [Home; 4] = [
             "Meiryo",
             "Microsoft YaHei",
             "Malgun Gothic",
+            "SimSun-ExtB",
+            "SimSun-ExtG",
+            "MingLiU-ExtB",
             "Segoe UI Symbol",
             "Segoe UI Emoji",
         ],
@@ -73,12 +84,16 @@ static HOMES: [Home; 4] = [
         tag: "ko",
         serif: "Batang",
         sans: &["Malgun Gothic", "Microsoft YaHei", "SimSun"],
-        css: "\"Malgun Gothic\", \"Microsoft YaHei\", \"SimSun\"",
+        css: "\"Malgun Gothic\", \"Microsoft YaHei\", \"SimSun\", \"Yu Gothic\", \"SimSun-ExtB\", \"SimSun-ExtG\", \"MingLiU-ExtB\", \"Segoe UI Symbol\"",
         book: "'Malgun Gothic','Microsoft YaHei'",
         charset: encoding_rs::EUC_KR,
         fallback: &[
             "Malgun Gothic",
             "Microsoft YaHei",
+            "Yu Gothic",
+            "SimSun-ExtB",
+            "SimSun-ExtG",
+            "MingLiU-ExtB",
             "Segoe UI Symbol",
             "Segoe UI Emoji",
         ],

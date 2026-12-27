@@ -458,3 +458,69 @@ fn pictures_say_what_they_show_and_where_they_lead() {
     assert_eq!(links.len(), 1);
     assert_eq!(links[0].0, all[1].0);
 }
+
+/// What the lines of page `i` say.
+fn said(p: &specular_epub::Pages, i: usize) -> Vec<String> {
+    p.text(i)
+        .map(|l| l.chars.iter().map(|c| c.0).collect::<String>())
+        .collect()
+}
+
+fn written(body: &str, css: &str) -> specular_epub::Pages {
+    let b = Book::open(common::book(body, css), &Options::default()).unwrap();
+    paginate(&b)
+}
+
+#[test]
+fn lists_number_as_they_say() {
+    let p = written(
+        "<ol type='a'><li>x</li><li>y</li></ol><ol type='I' start='4'><li>z</li></ol>\
+         <ol reversed='reversed'><li>p</li><li value='7'>q</li><li>r</li></ol>\
+         <ol class='c'><li>s</li><li>t</li></ol>",
+        "ol.c{list-style-type:cjk-ideographic}",
+    );
+    let all = said(&p, 0).join("|");
+    for want in ["a.", "b.", "IV.", "3.", "7.", "6.", "一、", "二、"] {
+        assert!(all.contains(want), "{want}: {all}");
+    }
+}
+
+#[test]
+fn long_words_stay_on_the_page() {
+    let long = "x".repeat(400);
+    let p = written(&format!("<p>{long}</p><pre>{long}</pre>"), "");
+    let wide = p.page_size(0).unwrap().0;
+    let mut n = 0;
+    for l in p.text(0) {
+        for c in &l.chars {
+            assert!(c.2 <= wide, "{c:?}");
+            n += usize::from(c.0 == 'x');
+        }
+    }
+    assert_eq!(n, 800);
+}
+
+#[test]
+fn hidden_embedded_and_missing_parts() {
+    let png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC";
+    let p = written(
+        &format!(
+            "<p hidden='hidden'>unseen</p><p>seen</p><p><img src='{png}' alt='dot'/></p>\
+             <audio src='a.mp3'>old reader</audio><p><input type='text' value='typed'/></p>\
+             <object data='x.swf'>instead</object>"
+        ),
+        "",
+    );
+    let all = said(&p, 0).join("|");
+    assert!(!all.contains("unseen") && all.contains("seen"), "{all}");
+    assert!(all.contains("typed") && all.contains("instead"), "{all}");
+    assert_eq!(p.pictures(0).count(), 1);
+    assert_eq!(p.media(), 1);
+}
+
+/// Thai and its like lost the ends of their lines.
+#[test]
+fn lines_end_where_the_page_ends_them() {
+    let p = written("<p>ไทย<br/>ไทย<br/>abc</p>", "");
+    assert_eq!(p.text(0).count(), 3, "{:?}", said(&p, 0));
+}

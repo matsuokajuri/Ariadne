@@ -5,17 +5,11 @@
 //! （幻灯片）。
 
 use super::xml::{El, Rels, escape};
+use crate::links;
 
-/// 只认网页和邮件：本机的程序、宏、别的文件，看文档时不该点一下就打开。
+/// 网页、邮件和别的文件；程序和宏看文档时不该点一下就运行。
 pub fn web(to: &str) -> Option<String> {
-    let to = to.trim();
-    let lower = to.to_ascii_lowercase();
-    let known = |p: &str| lower.starts_with(p) && to.len() > p.len();
-    if ["http://", "https://", "mailto:"].iter().any(|p| known(p)) {
-        Some(to.to_owned())
-    } else {
-        known("www.").then(|| format!("http://{to}"))
-    }
+    links::noted(to)
 }
 
 /// 书签的名字：不分大小写，空格换掉（几个名字之间用空格隔开）。
@@ -240,7 +234,15 @@ mod tests {
         assert_eq!(f(r"PAGEREF _Toc12 \h").as_deref(), Some("#_toc12"));
         assert_eq!(f("PAGEREF _Toc12"), None);
         assert_eq!(f("HYPERLINK www.a.b").as_deref(), Some("http://www.a.b"));
-        // 本机的文件不点开。
+        // 别的文件自己打开，程序不运行。
+        assert_eq!(
+            f(r#"HYPERLINK "C:\\甲\\乙.docx" \l "x""#).as_deref(),
+            Some("file:///C:/甲/乙.docx#x")
+        );
+        assert_eq!(
+            f(r#"HYPERLINK "../乙.pdf""#).as_deref(),
+            Some("beside:../乙.pdf")
+        );
         assert_eq!(f(r#"HYPERLINK "C:\\Windows\\notepad.exe""#), None);
         assert_eq!(f(r#"HYPERLINK "file:///c:/a.exe""#), None);
         assert_eq!(f("PAGE"), None);

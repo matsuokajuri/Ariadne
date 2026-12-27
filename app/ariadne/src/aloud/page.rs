@@ -6,6 +6,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use accesskit::{Action, Node, NodeId, Rect, Role, TextDirection, TextPosition};
+use ariadne_read::links;
 use ariadne_read::words::{self, Area, BREAK, CUT, Flow, LinkTarget, PageLink, PageText, WRAP};
 
 /// 一段连着的字最多几个：AccessKit 用一个字节记词从第几个字起。
@@ -378,7 +379,7 @@ impl Maker<'_> {
         n.add_action(Action::Focus);
         n.add_action(Action::ScrollIntoView);
         if let LinkTarget::Web(a) = to {
-            n.set_url(&**a);
+            n.set_url(links::shown(a).into_owned());
         }
         self.leaf.nodes.push((id, n));
         self.leaf.links.push((id, to.clone()));
@@ -444,7 +445,9 @@ impl Maker<'_> {
                 let name = match &to {
                     _ if shows.is_some() => shows.as_deref().unwrap_or_default().to_owned(),
                     LinkTarget::Page(n, _) => tf!("图片，链接到第 {page} 页", page = n + 1),
-                    LinkTarget::Web(a) => tf!("图片，链接到 {address}", address = a),
+                    LinkTarget::Web(a) => {
+                        tf!("图片，链接到 {address}", address = links::shown(a))
+                    }
                 };
                 self.link(id, name, &to, area, Vec::new());
             }

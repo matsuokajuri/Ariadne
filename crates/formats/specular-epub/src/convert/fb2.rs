@@ -52,7 +52,7 @@ pub fn is_fb2(head: &[u8]) -> bool {
 }
 
 /// Base64 (RFC 4648), white space skipped; `None` on a stray character.
-fn base64(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() * 3 / 4);
     let (mut acc, mut n) = (0u32, 0);
     for c in s.bytes() {

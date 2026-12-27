@@ -1,6 +1,7 @@
 //! 正文里选字、复制、查找、点链接；表格的复制和查找也从这里走。
 
 use ariadne_read::Jump;
+use ariadne_read::links::{self, Goes};
 use ariadne_read::words::{LinkTarget, PageLink, safe};
 
 use super::*;
@@ -109,7 +110,7 @@ impl App {
         let seen = r.strip.seen();
         let link = r.words.link(&seen, at);
         let text = match link.as_ref().map(|l| &l.to) {
-            Some(LinkTarget::Web(a)) => a.to_string(),
+            Some(LinkTarget::Web(a)) => links::shown(a).into_owned(),
             Some(LinkTarget::Page(n, _)) => tf!("第 {page} 页", page = r.numbers.called(*n)),
             None => String::new(),
         };
@@ -173,35 +174,66 @@ impl App {
     }
 
     /// 点了一个网址；设置里可以说要按着 Ctrl 点才算。
-    fn visit_web(&self, to: &str) {
+    fn visit_web(&mut self, to: &str) {
         if settings::now().links == 1 && !self.ui().global::<Find>().get_ctrl_held() {
             return self.toast(t!("按住 Ctrl 并单击以打开链接"));
         }
         self.browse(to);
     }
 
-    pub(super) fn browse(&self, to: &str) {
-        match safe(to) {
-            Some(a) if self.silent => println!("打开网址：{a}"),
-            Some(a) if frame::browse(a) => self.toast(t!("已在浏览器中打开")),
-            Some(_) => self.toast(t!("无法打开此链接")),
-            None => self.toast(&tf!("仅支持打开网址和邮件地址：{to}", to)),
+    /// 网址交给浏览器，别的文件自己打开。
+    pub(super) fn browse(&mut self, to: &str) {
+        let Some(own) = self.path().cloned() else {
+            return;
+        };
+        match links::goes(to, &own) {
+            Goes::Web(a) if self.silent => println!("打开网址：{a}"),
+            Goes::Web(a) if frame::browse(&a) => self.toast(t!("已在浏览器中打开")),
+            Goes::Web(_) => self.toast(t!("无法打开此链接")),
+            Goes::File(p) if p == own => self.toast(t!("未找到链接指向的位置")),
+            Goes::File(p) => {
+                let name = p.file_name().unwrap_or(p.as_os_str());
+                let name = name.to_string_lossy().into_owned();
+                self.open(&p);
+                self.trail.push((own, p));
+                self.toast_with(&tf!("已打开“{name}”", name), t!("返回"));
+                self.offer_back.set(true);
+            }
+            Goes::Program(to) => self.toast(&tf!("不支持运行程序：{to}", to)),
+            Goes::Missing(to) => self.toast(&tf!("未找到文件：{to}", to)),
+            Goes::Away(to) => {
+                self.toast(&tf!("出于安全考虑，不打开其他计算机上的文件：{to}", to));
+            }
+            Goes::Unknown => self.toast(&tf!("不支持打开此类链接：{to}", to)),
         }
+    }
+
+    /// 从链接过来的，回到写着链接的那个文件。
+    fn back_to_file(&mut self) -> bool {
+        let here = self.path().cloned();
+        while let Some((from, to)) = self.trail.pop() {
+            if here.as_ref() == Some(&to) {
+                self.open(&from);
+                return true;
+            }
+        }
+        false
     }
 
     pub(super) fn go_back(&mut self) {
         let ui = self.ui();
         if let Some(g) = &mut self.grid {
-            if !g.go_back(&ui) {
-                return self.toast(t!("没有可返回的位置"));
+            if g.go_back(&ui) {
+                return g.layout(&ui);
             }
-            return g.layout(&ui);
-        }
-        let Some(r) = &mut self.reader else { return };
-        if r.go_back() {
+        } else if let Some(r) = &mut self.reader
+            && r.go_back()
+        {
             self.caret_follows();
-            self.layout();
-        } else {
+            return self.layout();
+        }
+        let has = self.grid.is_some() || self.reader.is_some();
+        if !self.back_to_file() && has {
             self.toast(t!("没有可返回的位置"));
         }
     }
@@ -241,7 +273,7 @@ impl App {
         let ui = self.ui();
         let Some(g) = &mut self.grid else { return };
         let to = match g.hover(&ui, at.0, at.1) {
-            Some(Jump::Web(a)) => a.to_string(),
+            Some(Jump::Web(a)) => links::shown(&a).into_owned(),
             Some(Jump::Cells(tab, area)) => tf!("跳转到 {to}", to = g.called(tab, area)),
             None => String::new(),
         };
@@ -297,8 +329,8 @@ impl App {
             "find" => self.act(Act::Find),
             "link" => self.browse(&link),
             "copy-link" => {
-                let a = link.as_str();
-                self.put(a.strip_prefix("mailto:").unwrap_or(a).to_owned(), "");
+                let a = links::shown(&link);
+                self.put(a.strip_prefix("mailto:").unwrap_or(&a).to_owned(), "");
             }
             _ => {}
         }

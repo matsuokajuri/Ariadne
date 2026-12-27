@@ -119,6 +119,13 @@ fn date(d: &Dict<'_>) -> Option<String> {
 
 /// The name of the file a file specification stands for.
 pub(crate) fn file_name(spec: &Object<'_>) -> Option<String> {
+    let full = file_path(spec)?;
+    let name = full.rsplit(['/', '\\']).next()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// The path a file specification gives.
+pub(crate) fn file_path(spec: &Object<'_>) -> Option<String> {
     let full = match spec {
         Object::String(s) => crate::decode_text_string(s.as_bytes())?,
         Object::Dict(d) => [&b"UF"[..], b"F", b"Unix", b"DOS", b"Mac"]
@@ -126,8 +133,7 @@ pub(crate) fn file_name(spec: &Object<'_>) -> Option<String> {
             .find_map(|k| crate::decode_text_string(d.get::<PdfString<'_>>(k)?.as_bytes()))?,
         _ => return None,
     };
-    let name = full.rsplit(['/', '\\']).next()?.trim();
-    (!name.is_empty()).then(|| name.to_owned())
+    (!full.trim().is_empty()).then_some(full)
 }
 
 /// The corners of an annotation's marked words, four points each: first the upper edge from left
@@ -380,6 +386,54 @@ pub(crate) fn attachments(pdf: &Pdf) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether any page has sounds or videos to play, and whether any has a model to turn.
+pub(crate) fn media(pdf: &Pdf) -> (bool, bool) {
+    let mut seen = (false, false);
+    for page in pdf.pages().iter() {
+        let all = page.raw().get::<Array<'_>>(b"Annots");
+        for a in all
+            .iter()
+            .flat_map(Array::filter_iter::<Dict<'_>>)
+            .take(10_000)
+        {
+            let kind = a.get::<Name<'_>>(b"Subtype");
+            match kind.as_ref().map_or("", |n| n.as_str()) {
+                "3D" => seen.1 = true,
+                "Movie" | "Sound" => seen.0 = true,
+                // A button on a page can be of this kind too.
+                "Screen" => {
+                    let does = a.get::<Dict<'_>>(b"A");
+                    let does = does.and_then(|d| d.get::<Name<'_>>(b"S"));
+                    seen.0 |= does.is_some_and(|n| n.as_str() == "Rendition");
+                }
+                "RichMedia" => {
+                    if turns(&a) {
+                        seen.1 = true;
+                    } else {
+                        seen.0 = true;
+                    }
+                }
+                _ => {}
+            }
+            if seen == (true, true) {
+                return seen;
+            }
+        }
+    }
+    seen
+}
+
+/// Whether rich media shows a model.
+fn turns(a: &Dict<'_>) -> bool {
+    let all = a
+        .get::<Dict<'_>>(b"RichMediaContent")
+        .and_then(|c| c.get::<Array<'_>>(b"Configurations"));
+    all.iter()
+        .flat_map(Array::filter_iter::<Dict<'_>>)
+        .filter_map(|c| c.get::<Name<'_>>(b"Subtype"))
+        .any(|n| n.as_str() == "3D")
 }
 
 /// Whether the pages are only a stand-in for a form that is laid out by a program (XFA).

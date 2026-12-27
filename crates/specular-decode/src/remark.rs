@@ -83,6 +83,10 @@ pub enum Unshown {
     /// Pages of a file that stops early: how many it had, where it says so, and how many of
     /// those there are miss some of what is on them.
     Pages { all: Option<usize>, lacking: usize },
+    /// Sounds and videos.
+    Media,
+    /// Models that can be turned.
+    Models,
     /// Some of the pictures on the pages drawn so far couldn't be decoded.
     Pictures,
 }

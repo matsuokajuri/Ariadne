@@ -451,6 +451,13 @@ impl Document {
             .unwrap_or_default()
     }
 
+    /// Whether the pages have sounds or videos to play, and whether they have models to turn.
+    pub fn media(&self) -> (bool, bool) {
+        let read = |pdf: &Pdf| Ok(remarks::media(pdf));
+        self.apart(&|| false, RENDER_TIMEOUT, read)
+            .unwrap_or_default()
+    }
+
     /// Whether the pages only stand in for a form that a program lays out (dynamic XFA), which
     /// is not shown.
     pub fn is_live_form(&self) -> bool {

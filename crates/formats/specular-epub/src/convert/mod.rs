@@ -8,6 +8,8 @@ pub mod fb2;
 pub mod html;
 pub mod mobi;
 
+pub(crate) use fb2::base64;
+
 use crate::Error;
 
 /// Largest converted book (its text and pictures).
@@ -184,8 +186,12 @@ impl Builder {
         );
         let mut depth = 0u32;
         let mut open_li = false;
+        // The entries this one is under: a document may start with a lesser heading.
+        let mut above: Vec<u32> = Vec::new();
         for t in &self.toc {
-            let d = t.depth.min(depth + 1);
+            above.retain(|&l| l < t.depth);
+            let d = above.len() as u32;
+            above.push(t.depth);
             if d > depth {
                 nav.push_str("<ol>");
             } else {

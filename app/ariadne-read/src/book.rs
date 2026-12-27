@@ -1,9 +1,11 @@
 //! 电子书里内置引擎排不了的：竖排、注音、公式、图文环绕、底色、固定版式。
 //!
-//! 这样的书请 Edge 一章一章印成 PDF（见 [`crate::web`]），再按顺序接成一本；
+//! 这样的书请 Edge 一章一章印成 PDF（见 [`crate::web`]），再按顺序接成一本，写法一样的小章几章一起印；
 //! 普通的书还是内置引擎排，又快又不求人。书里的东西都从内存里递过去，不落到硬盘上。
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ops::Range;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::{Value, json};
@@ -31,8 +33,13 @@ const COVER: &str = "ariadne-cover.html";
 const SCRIPT: &str = include_str!("book.js");
 
 /// 缺了会看错的，大一些的书也值得等；再大就太慢了。
-const MOST_DOCS: usize = 700;
-const MOST_TEXT: usize = 12 << 20;
+const MOST_DOCS: usize = 5000;
+const MOST_TEXT: usize = 40 << 20;
+/// 并在一起印的：最多几章，一共多长。开一页、印一次的工夫比排这些字还多。
+const TOGETHER: usize = 40;
+const TOGETHER_TEXT: usize = 256 << 10;
+/// 并在一起的，每一章从哪儿开始。
+const CHAPTER: &str = "ariadne-chapter-";
 /// 只是没那么好看的，等不了这么久。
 const FEW_DOCS: usize = 150;
 const SOME_TEXT: usize = 3 << 20;
@@ -85,6 +92,10 @@ fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Sess
             }
         }
         told.push(t!("无法使用 Microsoft Edge 排版，部分版式可能无法正确显示").to_owned());
+    } else if texts.too_long() && texts.looks_for(&book, false) {
+        told.push(
+            t!("书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示").to_owned(),
+        );
     }
     remarks::put(source, told);
     specular_decode::open_book(book, Arc::clone(source), format)
@@ -101,7 +112,7 @@ pub fn print(
     let book = Book::open_html(doc, &Default::default()).map_err(|e| failed(e.to_string()))?;
     let setter = typesetter().ok_or_else(|| failed("no browser".into()))?;
     let texts = Texts::read(&book);
-    if texts.docs.iter().map(|d| d.1.len()).sum::<usize>() > MOST_TEXT {
+    if texts.size() > MOST_TEXT {
         return Err(failed("too long".into()));
     }
     let mut print = Print::new(&book, texts);
@@ -164,12 +175,21 @@ impl Texts {
         }
     }
 
+    fn size(&self) -> usize {
+        self.docs.iter().map(|d| d.1.len()).sum()
+    }
+
+    fn too_long(&self) -> bool {
+        self.docs.len() > MOST_DOCS || self.size() > MOST_TEXT
+    }
+
     fn need_browser(&self, book: &Book) -> bool {
-        let size: usize = self.docs.iter().map(|d| d.1.len()).sum();
-        if self.docs.len() > MOST_DOCS || size > MOST_TEXT {
-            return false;
-        }
-        let small = self.docs.len() <= FEW_DOCS && size <= SOME_TEXT;
+        let small = self.docs.len() <= FEW_DOCS && self.size() <= SOME_TEXT;
+        !self.too_long() && self.looks_for(book, small)
+    }
+
+    /// 有没有内置引擎排不了的；`small`：只是没那么好看的也算。
+    fn looks_for(&self, book: &Book, small: bool) -> bool {
         let look = |css: &str| match want(css) {
             Want::Must => true,
             Want::Nice => small,
@@ -242,6 +262,95 @@ fn want(css: &str) -> Want {
     if nice { Want::Nice } else { Want::No }
 }
 
+/// 一章拆成头尾两半，看能不能和别的章接在一起。
+struct Halves<'a> {
+    /// `<body …>` 为止，去掉了书名。
+    head: String,
+    body: &'a str,
+}
+
+impl Halves<'_> {
+    /// 有图的、章内有链接的、写得不严格的都单独印。
+    fn of(text: &str) -> Option<Halves<'_>> {
+        let alone = [
+            "<img", "<svg", "<image", "<object", "<video", "<audio", "<script", "\"#", "'#",
+        ];
+        if text.len() > TOGETHER_TEXT / 2 || alone.iter().any(|t| text.contains(t)) {
+            return None;
+        }
+        let start = text.find("<body")?;
+        let open = start + text[start..].find('>')? + 1;
+        let end = text.rfind("</body")?;
+        let body = text
+            .get(open..end)
+            .filter(|_| !text[..open].ends_with("/>"))?;
+        let mut head = text[..open].trim_start_matches('\u{feff}').to_owned();
+        if let Some(a) = head.find("<title")
+            && let Some(b) = head[a..].find("</title>")
+        {
+            head.replace_range(a..a + b + 8, "");
+        }
+        let how = roxmltree::ParsingOptions {
+            allow_dtd: true,
+            ..Default::default()
+        };
+        let good = roxmltree::Document::parse_with_options(&plain_names(text), how).is_ok();
+        (good && has_words(text)).then_some(Halves { head, body })
+    }
+}
+
+/// 哪几章一起印：挨着的、开头写得一样的、名字不冲突的。
+fn together(
+    docs: &[(String, String)],
+    halves: &[Option<Halves<'_>>],
+    marks: &[BTreeSet<String>],
+) -> Vec<Range<usize>> {
+    let mut jobs: Vec<Range<usize>> = Vec::new();
+    let mut size = 0;
+    for i in 0..docs.len() {
+        let long = docs[i].1.len();
+        let joins = jobs.last().is_some_and(|j| {
+            let (Some(a), Some(b)) = (&halves[j.start], &halves[i]) else {
+                return false;
+            };
+            j.len() < TOGETHER
+                && size + long <= TOGETHER_TEXT
+                && a.head == b.head
+                && dir_of(&docs[j.start].0) == dir_of(&docs[i].0)
+                && !j.clone().any(|k| {
+                    let named = |id: &String| docs[k].1.contains(&format!("\"{id}\""));
+                    marks[i].iter().any(named) || !marks[k].is_disjoint(&marks[i])
+                })
+                && !marks[j.clone()]
+                    .iter()
+                    .flatten()
+                    .any(|id| docs[i].1.contains(&format!("\"{id}\"")))
+        });
+        match jobs.last_mut().filter(|_| joins) {
+            Some(j) => {
+                j.end = i + 1;
+                size += long;
+            }
+            None => {
+                jobs.push(i..i + 1);
+                size = long;
+            }
+        }
+    }
+    jobs
+}
+
+/// 接成一份，每章前面做个记号，由 `book.js` 换成从新的一页开始。
+fn joined(job: Range<usize>, halves: &[Option<Halves<'_>>]) -> Option<String> {
+    let mut out = halves[job.start].as_ref()?.head.clone();
+    for i in job {
+        out.push_str(&format!("<div id=\"{CHAPTER}{i}\"></div>"));
+        out.push_str(halves[i].as_ref()?.body);
+    }
+    out.push_str("</body></html>");
+    Some(out)
+}
+
 /// 正文里直接写的样式：`<style>` 和 `style="…"`。
 fn styles_in(doc: &str) -> impl Iterator<Item = &str> {
     let blocks = doc
@@ -300,6 +409,10 @@ fn dir_of(path: &str) -> &str {
 struct Print<'a> {
     book: &'a Book,
     docs: Vec<(String, String)>,
+    /// 一次印哪几章。
+    jobs: Vec<Range<usize>>,
+    /// 并在一起的几章合成的一份，按第一章是哪章找。
+    whole: HashMap<usize, String>,
     /// 每一章里，别处要跳到的地方。
     marks: Vec<BTreeSet<String>>,
     at: HashMap<String, usize>,
@@ -310,6 +423,10 @@ struct Print<'a> {
     torn: usize,
     /// 书里没有的图片。
     lost: Mutex<HashSet<String>>,
+    /// 有音频、视频。
+    media: AtomicBool,
+    /// 横着排的、竖着排的各有几份。
+    ways: [AtomicUsize; 2],
 }
 
 impl<'a> Print<'a> {
@@ -350,6 +467,27 @@ impl<'a> Print<'a> {
         for e in book.toc() {
             mark(&e.href, e.fragment.clone());
         }
+        let shift = docs.len() - book.spine().len();
+        let alone = |i: usize| i.checked_sub(shift).is_none_or(|s| book.is_fixed(s));
+        let html = |p: &str| book.media_type_of(p) == "application/xhtml+xml";
+        let same = !texts.styles.contains("-child")
+            && !texts.styles.contains("-of-type")
+            && !texts.styles.contains("counter");
+        let halves: Vec<_> = docs
+            .iter()
+            .enumerate()
+            .map(|(i, (path, text))| {
+                (same && !alone(i) && html(path))
+                    .then(|| Halves::of(text))
+                    .flatten()
+            })
+            .collect();
+        let jobs = together(&docs, &halves, &marks);
+        let whole = jobs
+            .iter()
+            .filter(|j| j.len() > 1)
+            .filter_map(|j| Some((j.start, joined(j.clone(), &halves)?)))
+            .collect();
         Print {
             lang: book
                 .metadata()
@@ -357,6 +495,8 @@ impl<'a> Print<'a> {
                 .first()
                 .cloned()
                 .unwrap_or_default(),
+            jobs,
+            whole,
             book,
             docs,
             marks,
@@ -366,6 +506,8 @@ impl<'a> Print<'a> {
             tagged: web::tagged(),
             torn,
             lost: Mutex::default(),
+            media: AtomicBool::new(false),
+            ways: Default::default(),
         }
     }
 
@@ -425,7 +567,7 @@ impl<'a> Print<'a> {
         let whole = address.strip_prefix(HOST)?;
         let (path, _) = resolve("", whole)?;
         if let Some(&i) = self.at.get(&path) {
-            let text = &self.docs[i].1;
+            let text = self.whole.get(&i).unwrap_or(&self.docs[i].1);
             let kind = self.book.media_type_of(&path);
             if path == COVER || whole.ends_with(LOOSE) || kind == "text/html" {
                 return Some((text.clone().into_bytes(), "text/html; charset=utf-8".into()));
@@ -463,19 +605,33 @@ impl<'a> Print<'a> {
         source: &Arc<Source>,
         format: Format,
     ) -> Result<Arc<dyn Session>> {
-        let prints = setter.print_all(self.docs.len(), self)?;
+        let prints = setter.print_all(self.jobs.len(), self)?;
         let mut parts: Vec<Part> = Vec::new();
         // 每一章从第几页开始，它里面有名字的地方在哪儿。
         let mut starts = Vec::new();
         let mut names: Vec<HashMap<String, (u32, Option<u16>)>> = Vec::new();
         let mut pages = 0;
         let mut sides = Vec::new();
-        for (i, pdf) in prints.into_iter().enumerate() {
-            starts.push(pages);
-            names.push(HashMap::new());
+        for (job, pdf) in self.jobs.iter().zip(prints) {
+            let i = job.start;
+            starts.extend(job.clone().map(|_| pages));
+            names.extend(job.clone().map(|_| HashMap::new()));
             let Some(pdf) = pdf else { continue };
             let pdf = Arc::new(pdf);
-            if !self.marks[i].is_empty() {
+            if job.len() > 1 {
+                let all = places(&pdf, pages);
+                for i in job.clone() {
+                    if let Some(at) = all.get(&format!("{CHAPTER}{i}")) {
+                        starts[i] = at.0;
+                    } else if i > job.start {
+                        starts[i] = starts[i - 1];
+                    }
+                    let own = self.marks[i].iter();
+                    names[i] = own
+                        .filter_map(|id| Some((id.clone(), *all.get(id)?)))
+                        .collect();
+                }
+            } else if !self.marks[i].is_empty() {
                 names[i] = places(&pdf, pages);
             }
             let file = Source::from_vec(source.path().with_extension("pdf"), pdf.to_vec());
@@ -518,21 +674,20 @@ impl<'a> Print<'a> {
         if model.fixed_layout {
             model.sides = sides;
         }
-        model.right_to_left |= self.book.metadata().direction == Direction::Default
-            && self
-                .docs
-                .iter()
-                .any(|d| styles_in(&d.1.to_ascii_lowercase()).any(|s| want(s) == Want::Must));
+        // 书没说往哪边翻的，看排出来多半是不是竖着的。
+        let [flat, down] = [0, 1].map(|i| self.ways[i].load(Ordering::Relaxed));
+        model.right_to_left |= self.book.metadata().direction == Direction::Default && down > flat;
         let bound = Arc::new(Bound {
             chapters: OnceLock::new(),
             parts,
             pages,
             contents,
             links,
-            model,
+            model: Some(model),
             source: Arc::clone(source),
             format,
             torn: self.torn,
+            media: self.media.load(Ordering::Relaxed),
             lost: !self
                 .lost
                 .lock()
@@ -542,6 +697,44 @@ impl<'a> Print<'a> {
         web::printed(source, self.tagged);
         Bound::page(&bound, 0)
     }
+}
+
+/// 给印好的一份 PDF 配上目录。`heads`：各级标题在 PDF 里叫什么、第几级、写的是什么。
+pub fn titled(pdf: Arc<Source>, heads: &[(String, u32, String)]) -> Result<Arc<dyn Session>> {
+    let first = crate::registry().open_as(Arc::clone(&pdf), Format::Pdf)?;
+    if heads.is_empty() {
+        return Ok(first);
+    }
+    let names = places(&Arc::new(pdf.bytes().to_vec()), 0);
+    let mut above: Vec<u32> = Vec::new();
+    let contents = heads
+        .iter()
+        .map(|(name, level, title)| {
+            above.retain(|l| l < level);
+            let depth = above.len() as u32;
+            above.push(*level);
+            ContentsEntry {
+                title: title.as_str().into(),
+                depth,
+                page: names.get(name).map(|p| p.0),
+            }
+        })
+        .collect();
+    let pages = first.page_count();
+    let bound = Arc::new(Bound {
+        parts: vec![Part { first, start: 0 }],
+        pages,
+        contents,
+        links: HashMap::new(),
+        model: None,
+        source: pdf,
+        format: Format::Pdf,
+        chapters: OnceLock::new(),
+        torn: 0,
+        media: false,
+        lost: false,
+    });
+    Bound::page(&bound, 0)
 }
 
 /// PDF 里有名字的地方：第几页、往下千分之几。
@@ -610,7 +803,7 @@ fn plain_names(text: &str) -> String {
 impl Batch for Print<'_> {
     fn address(&self, i: usize, again: bool) -> String {
         let loose = if again { LOOSE } else { "" };
-        format!("{HOST}{}{loose}", escape(&self.docs[i].0))
+        format!("{HOST}{}{loose}", escape(&self.docs[self.jobs[i].start].0))
     }
 
     fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)> {
@@ -623,12 +816,17 @@ impl Batch for Print<'_> {
     }
 
     fn look(&self, i: usize) -> String {
+        let job = self.jobs[i].clone();
+        let i = job.start;
+        let mut marks: Vec<String> = self.marks[job.clone()].iter().flatten().cloned().collect();
+        let many = job.len() > 1;
+        marks.extend(job.filter(|_| many).map(|i| format!("{CHAPTER}{i}")));
         let l = self.leaf;
         let (w, h) = self.book.viewport().unwrap_or(l.size);
         let o = json!({
             "host": HOST, "lang": self.lang, "base": self.base(), "last": self.last(),
             "line": self.taste.line,
-            "marks": self.marks[i], "size": [w, h],
+            "marks": marks, "chapter": CHAPTER, "size": [w, h],
             "wide": self.shrunk().size.0 - 2.0 * self.shrunk().margin,
             "fixed": self.spine_of(i).is_some_and(|s| self.book.is_fixed(s)),
         });
@@ -636,11 +834,17 @@ impl Batch for Print<'_> {
     }
 
     fn paper(&self, _i: usize, seen: &Value) -> Paper {
+        if seen["media"] == json!(1) {
+            self.media.store(true, Ordering::Relaxed);
+        }
         if seen["again"] == json!(1) {
             return Paper::Again;
         }
         if seen["blank"] == json!(1) {
             return Paper::Blank;
+        }
+        if let Some(n) = seen["down"].as_u64() {
+            self.ways[usize::from(n == 1)].fetch_add(1, Ordering::Relaxed);
         }
         let own = |k: usize| seen["size"][k].as_f64().filter(|v| *v > 0.0);
         let inch = |px: f64| px.clamp(48.0, 9600.0) / 96.0;
@@ -680,11 +884,13 @@ struct Bound {
     contents: Arc<[ContentsEntry]>,
     /// 书里的地址（路径，或者路径加“#”加名字）在哪一页。
     links: HashMap<String, (u32, Option<u16>)>,
-    model: BookModel,
+    /// 网页不是书，没有这些。
+    model: Option<BookModel>,
     source: Arc<Source>,
     format: Format,
     chapters: OnceLock<Vec<Option<Arc<str>>>>,
     torn: usize,
+    media: bool,
     /// 有图片没显示出来。
     lost: bool,
 }
@@ -725,6 +931,7 @@ impl Session for Sheet {
     fn unshown(&self) -> Vec<Unshown> {
         let mut out = vec![Unshown::Damaged(self.book.torn)];
         out.extend(self.book.lost.then_some(Unshown::Pictures));
+        out.extend(self.book.media.then_some(Unshown::Media));
         out
     }
     fn info(&self) -> &ImageInfo {
@@ -810,7 +1017,7 @@ impl Session for Sheet {
         self.inner.page_points()
     }
     fn book(&self) -> Option<&BookModel> {
-        Some(&self.book.model)
+        self.book.model.as_ref()
     }
 }
 
@@ -873,6 +1080,45 @@ mod tests {
         assert_eq!(want("em{text-emphasis-style:sesame}"), Want::Must);
         // 选择器里的冒号不是样式。
         assert_eq!(want("a:hover{color:blue}"), Want::No);
+    }
+
+    #[test]
+    fn small_chapters_go_together() {
+        let doc = |n: u32, body: &str| {
+            let head = format!("<html><head><title>第{n}章</title></head><body class=\"a\">");
+            (
+                format!("t/{n}.xhtml"),
+                format!("{head}{body}</body></html>"),
+            )
+        };
+        let mut docs = vec![
+            doc(1, "<h1>第一章 开头</h1>"),
+            doc(2, "<p id=\"x\">第二章&nbsp;的字</p>"),
+            doc(3, "<p>有图片<img src=\"a.png\"/></p>"),
+            doc(4, "<p>没有写完整<br></p>"),
+            doc(5, "<p id=\"x\">第五章的字</p>"),
+            doc(6, "<p>第六章的字</p>"),
+            doc(7, "<p id=\"x\">第七章的字</p>"),
+        ];
+        docs[5].1 = docs[5].1.replace("class=\"a\"", "class=\"b\"");
+        let halves: Vec<_> = docs.iter().map(|d| Halves::of(&d.1)).collect();
+        let mut marks = vec![BTreeSet::new(); 7];
+        let jobs = |marks: &[_]| together(&docs, &halves, marks);
+        assert_eq!(jobs(&marks), [0..2, 2..3, 3..4, 4..5, 5..6, 6..7]);
+        let s = joined(0..2, &halves).unwrap();
+        assert!(s.contains("<h1>第一章 开头</h1><div id=\"ariadne-chapter-1\"></div><p id"));
+        assert!(
+            !s.contains("title") && s.ends_with("</p></body></html>"),
+            "{s}"
+        );
+        // 有人指着的名字在别的章里也有，就分开。
+        let mut two = vec![docs[1].clone(), docs[4].clone()];
+        two[1].0 = "t/9.xhtml".into();
+        let halves: Vec<_> = two.iter().map(|d| Halves::of(&d.1)).collect();
+        marks.truncate(2);
+        assert_eq!(together(&two, &halves, &marks).len(), 1);
+        marks[1].insert("x".into());
+        assert_eq!(together(&two, &halves, &marks), [0..1, 1..2]);
     }
 
     #[test]

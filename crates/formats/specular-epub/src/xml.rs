@@ -261,6 +261,24 @@ fn closes(open: &str, new: &str) -> bool {
     }
 }
 
+/// What may stand in `<head>`; anything else starts the body, as in browsers.
+fn in_head(name: &str) -> bool {
+    matches!(
+        name,
+        "base"
+            | "basefont"
+            | "bgsound"
+            | "head"
+            | "link"
+            | "meta"
+            | "noscript"
+            | "script"
+            | "style"
+            | "template"
+            | "title"
+    )
+}
+
 /// Elements an auto-close search does not cross.
 fn bounds(open: &str, new: &str) -> bool {
     match new {
@@ -338,6 +356,12 @@ fn parse_str(s: &str, html: bool) -> Doc {
         };
         if lt > i {
             let t = decode_entities(&s[i..lt]);
+            if html
+                && stack.last().is_some_and(|(_, n)| n == "head")
+                && !t.trim_matches(['\u{feff}', '\u{a0}']).trim().is_empty()
+            {
+                stack.pop();
+            }
             if push(&mut nodes, top(&stack), Kind::Text(t)).is_none() {
                 break;
             }
@@ -394,6 +418,12 @@ fn parse_str(s: &str, html: bool) -> Doc {
         i = lt + end;
         let local = local_of(&name).to_owned();
         // Implied end tags.
+        if html
+            && !in_head(&local)
+            && let Some(pos) = stack.iter().take(3).position(|(_, n)| n == "head")
+        {
+            stack.truncate(pos);
+        }
         if html
             && let Some(pos) = stack
                 .iter()
@@ -760,6 +790,24 @@ mod tests {
             for (i, n) in self.nodes.iter().enumerate().skip(1) {
                 assert!(self.nodes[n.parent as usize].children.contains(&(i as u32)));
             }
+        }
+    }
+
+    #[test]
+    fn a_head_left_open_ends_where_the_body_starts() {
+        for page in [
+            "<html><head><title>T</title><h1>one</h1><p>two</p></html>",
+            "<html><head><title>T<meta name=a><p>one</p>two</html>",
+            "<head><title>T</title></head>one<p>two",
+            "<html><head><style>p{}</style>one <b>two</b></html>",
+        ] {
+            let d = Doc::parse(page.as_bytes());
+            let head = d.find(0, "head").unwrap();
+            assert!(!d.text(head).contains("one"), "{page}");
+            assert!(
+                d.text(0).contains("one") && d.text(0).contains("two"),
+                "{page}"
+            );
         }
     }
 

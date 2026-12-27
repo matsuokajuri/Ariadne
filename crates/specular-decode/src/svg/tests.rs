@@ -383,3 +383,43 @@ fn borrows_single_letters() {
     assert_eq!(apart.len(), 5, "{apart:?}");
     assert_eq!(apart[2].1, whole[2].1);
 }
+
+/// Lossy WebP comes as brightness and colour apart.
+#[test]
+fn yuv_pictures_become_rgba() {
+    use specular_core::{RasterPlane, YuvEncoding};
+    let plane = |w: u32, h: u32, div: u8, v: u8| RasterPlane {
+        width: w,
+        height: h,
+        stride: w as usize,
+        data: vec![v; (w * h) as usize],
+        h_div: div,
+        v_div: div,
+    };
+    let r = Raster {
+        width: 4,
+        height: 2,
+        origin: (0, 0),
+        scale: 1,
+        layout: PixelLayout::Yuv(YuvEncoding {
+            matrix: specular_core::YuvMatrix::Bt601,
+            full_range: true,
+            bits: 8,
+            cosited_x: false,
+            cosited_y: false,
+            bottom_y: false,
+            right_x: false,
+            alpha: false,
+            colour: specular_core::HdrEncoding::SRGB,
+        }),
+        planes: vec![plane(4, 2, 1, 76), plane(2, 1, 2, 85), plane(2, 1, 2, 255)],
+        truncated: false,
+    };
+    let (w, h, px) = to_rgba8(r).unwrap();
+    assert_eq!((w, h, px.len()), (4, 2, 32));
+    assert!(
+        px[0] > 240 && px[1] < 15 && px[2] < 15 && px[3] == 255,
+        "{:?}",
+        &px[..4]
+    );
+}

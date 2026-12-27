@@ -36,6 +36,10 @@ msgstr "{name} ({note})"
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
 msgstr "Impossibile usare Microsoft Edge per l’impaginazione; parte della formattazione potrebbe non essere visualizzata correttamente"
 
+#: ariadne-read/src/book.rs
+msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "Il libro è troppo lungo per essere impaginato con Microsoft Edge; parte della formattazione potrebbe non essere visualizzata correttamente"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "I dati di questa pagina sono danneggiati. Parte del contenuto manca"
@@ -1312,6 +1316,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|1 sezione danneggiata è stata ignorata|# sezioni danneggiate sono state ignorate}"
 
 #: ariadne-read/src/lib.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "I video e gli audio nei documenti non possono essere riprodotti"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持显示文档中的三维模型"
+msgstr "I modelli 3D nei documenti non possono essere visualizzati"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "Pagine visualizzabili: {n} su {all}"
 
@@ -2001,10 +2013,6 @@ msgstr "Anteponi interruzione"
 msgid "取消{name}"
 msgstr "Rimosso: {name}"
 
-#: ariadne-read/src/office/shapes.rs
-msgid "不支持播放文档中的视频和音频"
-msgstr "I video e gli audio nei documenti non possono essere riprodotti"
-
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "Elemento grafico SmartArt (dati mancanti)"
@@ -2464,6 +2472,10 @@ msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接
 msgstr "Immagini o file di stile non caricati: {n} (i file non esistono o richiedono una connessione di rete)"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
+msgstr "{n} script, pagine incorporate o file di dati non sono stati caricati; alcuni contenuti potrebbero mancare"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Impaginazione della pagina Web non riuscita ({why})"
 
@@ -2604,8 +2616,28 @@ msgid "无法打开此链接"
 msgstr "Impossibile aprire il collegamento"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持打开网址和邮件地址：{to}"
-msgstr "È possibile aprire solo indirizzi Web e di posta elettronica: {to}"
+msgid "未找到链接指向的位置"
+msgstr "La posizione indicata dal collegamento non è stata trovata"
+
+#: ariadne/src/app/find.rs
+msgid "已打开“{name}”"
+msgstr "«{name}» aperto"
+
+#: ariadne/src/app/find.rs
+msgid "不支持运行程序：{to}"
+msgstr "Non è possibile eseguire programmi: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "未找到文件：{to}"
+msgstr "File non trovato: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
+msgstr "Per motivi di sicurezza, i file su altri computer non vengono aperti: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "不支持打开此类链接：{to}"
+msgstr "Non è possibile aprire collegamenti di questo tipo: {to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"

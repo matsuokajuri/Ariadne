@@ -36,6 +36,10 @@ msgstr "{name} ({note})"
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
 msgstr "लेआउट के लिए Microsoft Edge का उपयोग नहीं किया जा सका; कुछ फ़ॉर्मेटिंग सही ढंग से प्रदर्शित नहीं हो सकती"
 
+#: ariadne-read/src/book.rs
+msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "पुस्तक बहुत लंबी है, इसलिए लेआउट के लिए Microsoft Edge का उपयोग नहीं किया गया; कुछ फ़ॉर्मेटिंग सही ढंग से न दिखे"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "इस पृष्ठ का डेटा क्षतिग्रस्त है। कुछ सामग्री अनुपलब्ध है"
@@ -1312,6 +1316,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|क्षतिग्रस्त डेटा का # भाग छोड़ दिया गया|क्षतिग्रस्त डेटा के # भाग छोड़ दिए गए}"
 
 #: ariadne-read/src/lib.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "दस्तावेज़ों के वीडियो और ऑडियो नहीं चलाए जा सकते"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持显示文档中的三维模型"
+msgstr "दस्तावेज़ों के त्रि-आयामी मॉडल नहीं दिखाए जा सकते"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "दिखाए जा सकने वाले पृष्ठ: {all} में से {n}"
 
@@ -2001,10 +2013,6 @@ msgstr "इससे पहले पृष्ठ विराम"
 msgid "取消{name}"
 msgstr "{name}: हटाया गया"
 
-#: ariadne-read/src/office/shapes.rs
-msgid "不支持播放文档中的视频和音频"
-msgstr "दस्तावेज़ों के वीडियो और ऑडियो नहीं चलाए जा सकते"
-
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt ग्राफ़िक (डेटा अनुपलब्ध)"
@@ -2464,6 +2472,10 @@ msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接
 msgstr "लोड नहीं हुई छवियाँ या शैली फ़ाइलें: {n} (फ़ाइलें मौजूद नहीं हैं या नेटवर्क कनेक्शन आवश्यक है)"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
+msgstr "{n} स्क्रिप्ट, एम्बेड किए गए पृष्ठ या डेटा फ़ाइलें लोड नहीं हुईं; कुछ सामग्री अनुपस्थित हो सकती है"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "वेब पेज का लेआउट विफल रहा ({why})"
 
@@ -2604,8 +2616,28 @@ msgid "无法打开此链接"
 msgstr "यह लिंक खोला नहीं जा सका"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持打开网址和邮件地址：{to}"
-msgstr "केवल वेब और ईमेल पते खोले जा सकते हैं: {to}"
+msgid "未找到链接指向的位置"
+msgstr "लिंक जिस स्थान की ओर जाता है वह नहीं मिला"
+
+#: ariadne/src/app/find.rs
+msgid "已打开“{name}”"
+msgstr "“{name}” खोला गया"
+
+#: ariadne/src/app/find.rs
+msgid "不支持运行程序：{to}"
+msgstr "प्रोग्राम नहीं चलाए जा सकते: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "未找到文件：{to}"
+msgstr "फ़ाइल नहीं मिली: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
+msgstr "सुरक्षा कारणों से अन्य कंप्यूटरों की फ़ाइलें नहीं खोली जातीं: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "不支持打开此类链接：{to}"
+msgstr "इस प्रकार के लिंक नहीं खोले जा सकते: {to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"

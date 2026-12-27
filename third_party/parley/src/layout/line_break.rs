@@ -571,7 +571,11 @@ impl<'a, B: Brush> BreakLines<'a, B> {
                         let text_wrap_mode = self.state.line.text_wrap_mode;
                         self.state.line.text_wrap_mode = style.text_wrap_mode;
 
-                        if boundary == Boundary::Line && text_wrap_mode == TextWrapMode::Wrap {
+                        // Take mandatory line breaks before checking for line wrapping.
+                        if !is_newline
+                            && boundary == Boundary::Line
+                            && text_wrap_mode == TextWrapMode::Wrap
+                        {
                             // We do not currently handle breaking within a ligature, so we ignore boundaries in such a position.
                             //
                             // We also don't record boundaries when the advance is 0. As we do not want overflowing content to cause extra consecutive

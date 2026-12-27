@@ -487,13 +487,19 @@ impl Pages for Plain {
         u32::try_from(self.total.max(1).div_ceil(self.shape.rows)).unwrap_or(u32::MAX)
     }
 
-    fn size(&self, _: u32) -> (f32, f32) {
-        self.shape.page
+    fn size(&self, n: u32) -> (f32, f32) {
+        let (w, h) = self.shape.page;
+        // 连成一片的（代码、日志）最后一页有几行就多高，按 End 不会停在一片空白上。
+        let left = self.total.saturating_sub(u64::from(n) * self.shape.rows);
+        if self.shape.top > 0.0 || n == 0 || left >= self.shape.rows {
+            return (w, h);
+        }
+        (w, left.max(1) as f32 * self.shape.step)
     }
 
     fn draw(&self, n: u32, cancel: &CancelToken) -> Result<Sheet> {
         let shape = &self.shape;
-        let mut sheet = Sheet::new(shape.page);
+        let mut sheet = Sheet::new(self.size(n));
         // 整页一起排：每行一个换行符。
         let mut text = String::new();
         let mut spans: Vec<(Range<usize>, Look)> = Vec::new();
@@ -823,6 +829,22 @@ mod tests {
         assert_eq!(words.concat(), "hello brave new world");
         // 没有空格的长串也要折。
         assert!(cut(&"x".repeat(100), 60.0).len() > 5);
+    }
+
+    #[test]
+    fn the_last_page_of_a_log_is_as_tall_as_its_lines() {
+        let p = plain(&"x\n".repeat(60), Shape::code(&Taste::USUAL));
+        let (n, rows) = (p.count() - 1, p.shape.rows);
+        assert_eq!(p.size(0).1, rows as f32 * p.shape.step);
+        let left = p.total - u64::from(n) * rows;
+        assert!(left < rows);
+        assert_eq!(p.size(n).1, left as f32 * p.shape.step);
+        assert_eq!(p.draw(n, &CancelToken::new()).unwrap().size, p.size(n));
+        // 只有一页的，和书一样分页的，照旧。
+        let one = plain("x\n", Shape::code(&Taste::USUAL));
+        assert_eq!(one.size(0), one.shape.page);
+        let book = plain(&"x\n".repeat(60), Shape::prose(&Taste::USUAL));
+        assert_eq!(book.size(book.count() - 1), book.shape.page);
     }
 
     #[test]

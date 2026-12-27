@@ -16,13 +16,28 @@
     // 书自己没说的才用这些；书说了的听书的。
     head.insertBefore(make('style', o.base), head.firstChild);
 
+    const media = b.querySelector('video,audio') ? 1 : 0;
     const see = n => n.namespaceURI == X || n.localName != 'image';
     const pics = [...b.querySelectorAll('img,svg,object,video')].filter(n => see(n) && !n.parentElement.closest('svg'));
     const words = b.innerText.trim();
     if (!words && !pics.length) {
         const back = getComputedStyle(b).backgroundImage != 'none' || b.querySelector('hr,canvas,table,[style*=background]');
-        if (!back && !o.fixed) return { blank: 1 };
+        if (!back && !o.fixed) return { blank: 1, media };
     }
+
+    // 几章并在一起的：每章从新的一页开始，正文自己的上边距（只有第一页有）也一样。
+    const starts = [...b.querySelectorAll(`:scope>div[id^="${o.chapter}"]`)];
+    const own = getComputedStyle(b), num = s => parseFloat(s) || 0;
+    const pad = num(own.paddingBlockStart) + num(own.borderBlockStartWidth), out = num(own.marginBlockStart);
+    starts.forEach((m, i) => {
+        const n = m.nextElementSibling;
+        if (!i || !n || starts.includes(n)) return;
+        const mine = num(getComputedStyle(n).marginBlockStart);
+        n.style.setProperty('margin-block-start', (pad ? out + pad + mine : Math.max(out, mine)) + 'px', 'important');
+        n.style.setProperty('break-before', 'page', 'important');
+        if (/^(p|h[1-6]|div|section|article|header|blockquote)$/.test(n.localName)) n.prepend(m), m.style.cssText = 'height:0;position:absolute';
+        else m.style.breakBefore = 'page';
+    });
 
     // 别的章节、目录要跳到的地方：有人指着它，印出来的 PDF 里才有它的位置。
     const marks = make('div');
@@ -38,7 +53,7 @@
         head.append(make('style', `@page{margin:0!important}html{width:${w}px;height:${h}px;overflow:hidden}body{margin:0;min-height:100%}`));
         b.append(marks);
         await d.fonts.ready;
-        return { size: [w, h] };
+        return { size: [w, h], media };
     }
     // 整章就是一张图（封面、插图页）：占满一页，不留边。
     const one = pics.length == 1 && !words && pics[0];
@@ -58,7 +73,7 @@
             one.setAttribute('style', 'position:absolute!important;inset:0!important;margin:0!important;border:0!important;'
                 + 'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important');
             head.append(make('style', '@page{margin:0!important}html,body{margin:0!important;padding:0!important;writing-mode:horizontal-tb!important}'));
-            return { full: 1 };
+            return { full: 1, media };
         }
     }
     // 行距在书自己的上面放宽、收紧，标题和代码不动。先量完再改，不然会一层层乘下去。
@@ -82,5 +97,5 @@
         if (w > room && room > 0) m.style.fontSize = Math.max(room / w * .98, .35) + 'em';
     }
     await d.fonts.ready;
-    return { down: getComputedStyle(b).writingMode.startsWith('vertical') ? 1 : 0 };
+    return { down: /^(vertical|tb)-rl/.test(getComputedStyle(b).writingMode) ? 1 : 0, media };
 })

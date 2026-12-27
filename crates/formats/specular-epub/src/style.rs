@@ -32,10 +32,23 @@ pub enum ListType {
     Circle,
     Square,
     Decimal,
+    /// 01, 02, …
+    LeadingZero,
     LowerAlpha,
     UpperAlpha,
     LowerRoman,
     UpperRoman,
+    LowerGreek,
+    /// 一、二、…、十一
+    Cjk,
+    /// 一、二、…、一一
+    CjkDigits,
+    /// 甲、乙、…
+    Stem,
+    /// 子、丑、…
+    Branch,
+    Hiragana,
+    Katakana,
     None,
 }
 
@@ -356,9 +369,12 @@ const BLOCK: &[&str] = &[
     "listing",
 ];
 const HIDDEN: &[&str] = &[
-    "head", "title", "script", "style", "meta", "link", "template", "rp", "base", "object",
-    "audio", "video", "iframe", "input", "button", "select", "textarea", "map", "area",
+    "head", "title", "script", "style", "meta", "link", "template", "rp", "base", "audio", "video",
+    "iframe", "map", "area",
 ];
+
+/// Links, unless the book says otherwise.
+const LINK: [u8; 4] = [0, 0, 238, 255];
 
 /// Margins (top, bottom in em) and other defaults of an element.
 fn defaults(tag: &str, s: &mut Style, parent: &Style, cw: f32) {
@@ -501,6 +517,23 @@ pub fn compute(
             s.height = h;
         }
     }
+    if tag == "a" && attr("href").is_some_and(|h| !h.trim().is_empty()) {
+        s.color = LINK;
+        s.underline = true;
+    }
+    if tag == "ol" || tag == "li" {
+        s.list = match attr("type").map(str::trim) {
+            Some("1") => ListType::Decimal,
+            Some("a") => ListType::LowerAlpha,
+            Some("A") => ListType::UpperAlpha,
+            Some("i") => ListType::LowerRoman,
+            Some("I") => ListType::UpperRoman,
+            _ => s.list,
+        };
+    }
+    if attr("hidden").is_some() {
+        s.display = Display::None;
+    }
     if tag == "table" && attr("border").is_some_and(|b| b.trim() != "0") {
         s.border = true;
     }
@@ -574,7 +607,9 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
             }
         }
         "color" => {
-            if let Some(c) = parse_color(v) {
+            if matches!(lower.as_str(), "inherit" | "unset" | "currentcolor") {
+                s.color = parent.color;
+            } else if let Some(c) = parse_color(v) {
                 s.color = c;
             }
         }
@@ -628,7 +663,18 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
                     "disc" => ListType::Disc,
                     "circle" => ListType::Circle,
                     "square" => ListType::Square,
-                    "decimal" | "decimal-leading-zero" => ListType::Decimal,
+                    "decimal" => ListType::Decimal,
+                    "decimal-leading-zero" => ListType::LeadingZero,
+                    "lower-greek" => ListType::LowerGreek,
+                    "cjk-ideographic"
+                    | "simp-chinese-informal"
+                    | "trad-chinese-informal"
+                    | "japanese-informal" => ListType::Cjk,
+                    "cjk-decimal" => ListType::CjkDigits,
+                    "cjk-heavenly-stem" => ListType::Stem,
+                    "cjk-earthly-branch" => ListType::Branch,
+                    "hiragana" => ListType::Hiragana,
+                    "katakana" => ListType::Katakana,
                     "lower-alpha" | "lower-latin" => ListType::LowerAlpha,
                     "upper-alpha" | "upper-latin" => ListType::UpperAlpha,
                     "lower-roman" => ListType::LowerRoman,

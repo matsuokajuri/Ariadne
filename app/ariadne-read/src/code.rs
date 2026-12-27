@@ -8,8 +8,9 @@ use specular_textdoc::TextFile;
 use syntect::highlighting::{
     FontStyle, HighlightState, Highlighter, RangedHighlightIterator, Theme,
 };
-use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet};
 
+use crate::lexer::{self, Lang, Part};
 use crate::page::Rgba;
 
 /// 每多少行存一次分析到哪了，往回翻时不用从头来。
@@ -30,16 +31,31 @@ pub struct Paint {
     saved: Mutex<Saved>,
 }
 
+/// 分析到某一行开头时的状态。
+#[derive(Clone)]
+enum Mark {
+    /// 语法库认识的语言。
+    Known(Box<(ParseState, HighlightState)>),
+    /// 自己认的。
+    Own(&'static Lang, lexer::State),
+}
+
 struct Saved {
     /// 第 `i * STEP` 行开头时的状态。
-    marks: Vec<(ParseState, HighlightState)>,
+    marks: Vec<Mark>,
     /// 最近分析过的一段：起始行和每行的颜色。
     block: Option<(u64, Vec<Vec<Span>>)>,
 }
 
 /// `name`（文件名或扩展名）是不是认识的代码。
 pub fn known(path: &Path) -> bool {
-    by_name(&path.file_name().unwrap_or_default().to_string_lossy()).is_some()
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    by_name(&name).is_some() || own(&name).is_some()
+}
+
+fn own(name: &str) -> Option<&'static Lang> {
+    let ext = name.rsplit_once('.').map_or(name, |(_, e)| e);
+    lexer::by_ext(&ext.to_ascii_lowercase())
 }
 
 fn by_name(name: &str) -> Option<&'static SyntaxReference> {
@@ -58,7 +74,6 @@ fn by_name(name: &str) -> Option<&'static SyntaxReference> {
         ) => "xml",
         Some("ino" | "pde" | "cu" | "cl" | "ipp" | "tcc" | "ixx" | "cppm") => "cpp",
         Some("pyw" | "pyi" | "pyx") => "py",
-        Some("psm1" | "psd1") => "ps1",
         Some("cmd") => "bat",
         Some("htm" | "xhtml" | "shtml") => "html",
         Some("slint") => "rs",
@@ -76,14 +91,21 @@ fn by_name(name: &str) -> Option<&'static SyntaxReference> {
 impl Paint {
     /// 按文件名认语言，认不出再看第一行（`#!/bin/sh`）。
     pub fn of(name: &str, file: &TextFile) -> Option<Paint> {
-        let syntax = by_name(name).or_else(|| {
-            let first = file.lines(0, 1).pop()?;
-            SYNTAXES.find_syntax_by_first_line(&first)
-        })?;
-        let state = HighlightState::new(&Highlighter::new(&THEME), ScopeStack::new());
+        let named = by_name(name);
+        let mark = match own(name).filter(|_| named.is_none()) {
+            Some(l) => Mark::Own(l, lexer::State::default()),
+            None => {
+                let syntax = named.or_else(|| {
+                    let first = file.lines(0, 1).pop()?;
+                    SYNTAXES.find_syntax_by_first_line(&first)
+                })?;
+                let state = HighlightState::new(&Highlighter::new(&THEME), ScopeStack::new());
+                Mark::Known(Box::new((ParseState::new(syntax), state)))
+            }
+        };
         Some(Paint {
             saved: Mutex::new(Saved {
-                marks: vec![(ParseState::new(syntax), state)],
+                marks: vec![mark],
                 block: None,
             }),
         })
@@ -99,16 +121,19 @@ impl Paint {
             // 从最近记下的地方接着分析。
             let mut at = (s.marks.len() as u64 - 1).min(block);
             loop {
-                let Some((mut parse, mut style)) = s.marks.get(at as usize).cloned() else {
+                let Some(mut mark) = s.marks.get(at as usize).cloned() else {
                     return Vec::new();
                 };
                 let lines = read(at * STEP, STEP);
                 let spans = lines
                     .iter()
-                    .map(|l| highlight(l, &mut parse, &mut style))
+                    .map(|l| match &mut mark {
+                        Mark::Known(m) => highlight(l, &mut m.0, &mut m.1),
+                        Mark::Own(lang, state) => own_colours(l, lang, state),
+                    })
                     .collect();
                 if s.marks.len() as u64 == at + 1 {
-                    s.marks.push((parse, style));
+                    s.marks.push(mark);
                 }
                 if at == block {
                     s.block = Some((block * STEP, spans));
@@ -150,6 +175,42 @@ fn highlight(line: &str, parse: &mut ParseState, style: &mut HighlightState) -> 
         })
         .filter(|s| !s.0.is_empty())
         .collect()
+}
+
+/// 自己认的一行，颜色和语法库的一样。
+fn own_colours(line: &str, lang: &Lang, state: &mut lexer::State) -> Vec<Span> {
+    static INKS: LazyLock<Vec<Rgba>> = LazyLock::new(|| {
+        let light = Highlighter::new(&THEME);
+        [
+            "comment",
+            "string",
+            "constant.numeric",
+            "keyword",
+            "variable",
+            "entity.name.function",
+        ]
+        .iter()
+        .map(|s| {
+            let scope: Vec<_> = Scope::new(s).into_iter().collect();
+            ink(Some(light.style_for_stack(&scope).foreground))
+        })
+        .collect()
+    });
+    let plain = ink(THEME.settings.foreground);
+    if line.len() > LONG {
+        return vec![(0..line.len(), plain, false, false)];
+    }
+    let colour = |p| match p {
+        Part::Plain => plain,
+        Part::Comment => INKS[0],
+        Part::Text => INKS[1],
+        Part::Number => INKS[2],
+        Part::Word => INKS[3],
+        Part::Name => INKS[4],
+        Part::Call => INKS[5],
+    };
+    let all = lexer::split(line, lang, state).into_iter();
+    all.map(|(r, p)| (r, colour(p), false, false)).collect()
 }
 
 fn ink(c: Option<syntect::highlighting::Color>) -> Rgba {
@@ -233,6 +294,11 @@ mod tests {
         ] {
             assert!(by_name(n).is_some(), "{n}");
         }
+        for n in [
+            "a.ps1", "b.PSM1", "c.vb", "d.hlsl", "e.adb", "f.ahk", "g.wat", "h.hx",
+        ] {
+            assert!(known(Path::new(n)), "{n}");
+        }
         assert!(by_name("readme.txt").is_none());
         assert!(by_name("noext").is_none());
     }
@@ -250,6 +316,21 @@ mod tests {
         let inside = p.line(300, read);
         assert_eq!(inside.len(), 1);
         assert_eq!(p.line(602, read), code);
+    }
+
+    #[test]
+    fn own_languages_have_colours() {
+        let text = "<#\n".to_owned() + &"x\n".repeat(600) + "#> $a = 1\n";
+        let file = crate::plain::text_file(std::sync::Arc::new(text.into_bytes()), false).unwrap();
+        let p = Paint::of("a.ps1", &file).unwrap();
+        let read = |a: u64, n: u64| file.lines(a, n as usize);
+        let line = p.line(601, read);
+        assert_eq!(line[0].0, 0..2, "{line:?}");
+        let mut inks: Vec<_> = line.iter().map(|s| s.1).collect();
+        inks.sort_unstable();
+        inks.dedup();
+        assert!(inks.len() >= 3, "{line:?}");
+        assert_eq!(p.line(300, read)[0].1, line[0].1);
     }
 
     #[test]

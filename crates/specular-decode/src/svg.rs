@@ -589,6 +589,9 @@ pub(crate) fn decode_rgba(data: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 
 /// A raster as straight-alpha RGBA8 rows: width, height, bytes.
 pub(crate) fn to_rgba8(r: Raster) -> Option<(u32, u32, Vec<u8>)> {
+    if matches!(r.layout, PixelLayout::Yuv(_)) {
+        return to_rgba8(specular_core::yuv::to_rgb(&r)?);
+    }
     let (w, h) = (r.width as usize, r.height as usize);
     let rows = |bpp: usize, f: &mut dyn FnMut(&[u8], &mut [u8])| -> Option<Vec<u8>> {
         let pl = r.planes.first()?;
@@ -622,10 +625,14 @@ pub(crate) fn to_rgba8(r: Raster) -> Option<(u32, u32, Vec<u8>)> {
             let v = hi(s, 0);
             d.copy_from_slice(&[v, v, v, hi(s, 1)]);
         })?,
-        other => {
-            specular_log::debug!(target: specular_log::DECODE, "SVG image in {other:?} not drawn");
-            return None;
+        // Brighter or more vivid than sRGB.
+        PixelLayout::Rgba16(_) | PixelLayout::Rgba16F(_) => {
+            let peak = specular_core::hdr::peak_from_nits(None);
+            rows(8, &mut |s, d| {
+                d.copy_from_slice(&specular_core::hdr::wide_to_srgb8(r.layout, s, peak));
+            })?
         }
+        PixelLayout::Yuv(_) => return None,
     };
     Some((r.width, r.height, out))
 }

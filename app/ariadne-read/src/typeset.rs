@@ -696,6 +696,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rare_characters_have_fonts() {
+        let mut set = setter();
+        let have = |t: &mut Type, n| t.fonts.collection.family_by_name(n).is_some();
+        if !have(&mut set, "SimSun-ExtB") || !have(&mut set, "Yu Gothic") {
+            return;
+        }
+        for look in [Look::new(10.0), Look::mono(10.0)] {
+            let l = set.plain("𠮷野家 𡈽 𪚥 ㍿ A㍿ 𝒜 ✓", &look);
+            let glyphs = l.marks.iter().filter_map(|m| match m {
+                Mark::Glyphs(g) => Some(g),
+                _ => None,
+            });
+            for g in glyphs {
+                assert!(g.at.iter().all(|a| a.0 != 0), "{g:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn complex_scripts_keep_their_line_ends() {
+        let mut set = setter();
+        let look = Look::new(10.0);
+        for s in [
+            "ไทยภาษา\nabc\nไทย\nไทย",
+            "ລາວ\nລາວ",
+            "ខ្មែរ\nខ្មែរ",
+            "မြန်မာ\nမြန်မာ",
+            "क\nक",
+        ] {
+            let all = set.lines(s, &[(0..s.len(), look.clone())], &[], &Setting::default());
+            assert_eq!(all.len(), s.lines().count(), "{s:?}");
+        }
+    }
+
+    #[test]
     fn splits_scripts() {
         let s = "他说“Hello”，再见—";
         let parts: Vec<_> = scripts(s, 0..s.len())

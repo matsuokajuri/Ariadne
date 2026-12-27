@@ -36,6 +36,10 @@ msgstr "{name}（{note}）"
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
 msgstr "Microsoft Edge をレイアウトに使用できないため、一部の書式が正しく表示されない場合があります"
 
+#: ariadne-read/src/book.rs
+msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "書籍が長すぎるため、レイアウトに Microsoft Edge を使用していません。一部の書式が正しく表示されない場合があります"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "このページのデータは破損しています。一部の内容がありません"
@@ -1312,6 +1316,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "破損したデータを {n} か所スキップしました"
 
 #: ariadne-read/src/lib.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "文書内のビデオとオーディオの再生には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持显示文档中的三维模型"
+msgstr "文書内の 3D モデルの表示には対応していません"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "全 {all} ページのうち {n} ページのみ表示できます"
 
@@ -2001,10 +2013,6 @@ msgstr "段落前で改ページ"
 msgid "取消{name}"
 msgstr "{name}：解除"
 
-#: ariadne-read/src/office/shapes.rs
-msgid "不支持播放文档中的视频和音频"
-msgstr "文書内のビデオとオーディオの再生には対応していません"
-
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt グラフィック（データがありません）"
@@ -2464,6 +2472,10 @@ msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接
 msgstr "{n} 個の画像またはスタイル ファイルが読み込まれていません（ファイルが存在しないか、ネットワーク接続が必要です）"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
+msgstr "{n} 個のスクリプト、埋め込みページ、またはデータ ファイルが読み込まれていません。一部の内容が欠けている可能性があります"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Web ページのレイアウトに失敗しました（{why}）"
 
@@ -2604,8 +2616,28 @@ msgid "无法打开此链接"
 msgstr "このリンクを開けませんでした"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持打开网址和邮件地址：{to}"
-msgstr "開くことができるのは Web アドレスとメール アドレスのみです：{to}"
+msgid "未找到链接指向的位置"
+msgstr "リンク先の位置が見つかりません"
+
+#: ariadne/src/app/find.rs
+msgid "已打开“{name}”"
+msgstr "「{name}」を開きました"
+
+#: ariadne/src/app/find.rs
+msgid "不支持运行程序：{to}"
+msgstr "プログラムの実行には対応していません：{to}"
+
+#: ariadne/src/app/find.rs
+msgid "未找到文件：{to}"
+msgstr "ファイルが見つかりません：{to}"
+
+#: ariadne/src/app/find.rs
+msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
+msgstr "セキュリティ上の理由により、ほかのコンピューター上のファイルは開きません：{to}"
+
+#: ariadne/src/app/find.rs
+msgid "不支持打开此类链接：{to}"
+msgstr "この種類のリンクを開くことはできません：{to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"

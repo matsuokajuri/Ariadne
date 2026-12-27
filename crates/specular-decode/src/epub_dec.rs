@@ -503,6 +503,9 @@ impl Session for EpubSession {
         if self.shared.pages.lost_images() > 0 {
             out.push(Unshown::Pictures);
         }
+        if self.shared.pages.media() > 0 {
+            out.push(Unshown::Media);
+        }
         out
     }
     fn info(&self) -> &ImageInfo {

@@ -652,7 +652,7 @@ impl App {
         }
     }
 
-    /// 点书的左边往前翻，右边往后翻。
+    /// 点书的左边往前翻，右边往后翻；从右往左翻的书反过来，和左右键一样。
     pub(super) fn click_book(&mut self, x: f32) {
         if self
             .reader
@@ -663,8 +663,13 @@ impl App {
         }
         let part = x / self.ui().get_area_w().max(1.0);
         if !(0.33..0.67).contains(&part) {
-            self.turn_page(part > 0.5);
+            self.turn_page((part > 0.5) != self.leftward());
         }
+    }
+
+    /// 从右往左翻的书，左边才是下一页。
+    pub(super) fn leftward(&self) -> bool {
+        self.reader.as_ref().is_some_and(|r| r.strip.leftward())
     }
 
     // --- 版式 ---

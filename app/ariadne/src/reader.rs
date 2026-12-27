@@ -548,7 +548,12 @@ impl Reader {
             (_, 1) => Fit::Page,
             _ => Fit::Width,
         };
-        let sizes = vec![size; pages as usize];
+        let mut sizes = vec![size; pages as usize];
+        if desk == Desk::Text && pages > 1 {
+            // 代码和日志只有最后一页可能矮一些。
+            sizes[pages as usize - 1] =
+                loader::leaf(&doc, pages - 1).map_or(size, |s| loader::leaf_size(&*s));
+        }
         let (tx, rx) = mpsc::channel();
         let words = Words::new(ui, Arc::clone(&doc), Arc::clone(&wake));
         let studio = Arc::new(Studio {

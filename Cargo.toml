@@ -322,5 +322,6 @@ accesskit_windows = { path = "third_party/accesskit_windows" }
 # parley with a stricter choice of fonts (third_party/parley/patches, and third_party/parley-ui/patches
 # for the version Slint uses): a font without "ế" that has "ê" and "´" but doesn't say where the
 # accent goes no longer counts as having the letter.
+# A line of Thai and its like ends where the text says (third_party/parley only; as parley 0.12 does).
 parley = { path = "third_party/parley" }
 parley-ui = { package = "parley", path = "third_party/parley-ui" }

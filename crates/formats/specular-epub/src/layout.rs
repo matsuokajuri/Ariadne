@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use parley::{
     Alignment, AlignmentOptions, BreakReason, FontFamily, FontStyle, FontWeight, InlineBox,
-    InlineBoxKind, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
+    InlineBoxKind, LayoutContext, LineHeight, OverflowWrap, PositionedLayoutItem, StyleProperty,
 };
 use skrifa::MetadataProvider;
 use skrifa::instance::{LocationRef, Size};
@@ -171,6 +171,8 @@ pub struct Pages {
     pub(crate) images: Vec<ImageRes>,
     /// Pictures the book names but does not hold, or that can't be decoded.
     lost_images: usize,
+    /// Sounds and videos, which pages can't show.
+    media: usize,
     anchors: HashMap<(usize, String), usize>,
     spine_first: Vec<Option<usize>>,
     toc_pages: Vec<Option<usize>>,
@@ -203,6 +205,11 @@ impl Pages {
     /// Pictures left out of the pages: missing from the book, or unreadable.
     pub fn lost_images(&self) -> usize {
         self.lost_images
+    }
+
+    /// How many sounds and videos the pages have.
+    pub fn media(&self) -> usize {
+        self.media
     }
 
     /// Page size in CSS px.
@@ -488,6 +495,7 @@ struct Ctx<'a> {
     depth: u32,
     paragraphs: u32,
     links: Vec<Href>,
+    media: usize,
 }
 
 /// A link as written: out of the book, or to an archive path and a fragment.
@@ -543,14 +551,33 @@ impl Ctx<'_> {
         id.map(|i| (i, self.images[i as usize].size))
     }
 
-    fn inline_svg(&mut self, bytes: Vec<u8>, size: (u32, u32)) -> u32 {
+    fn inline(&mut self, bytes: Vec<u8>, media: &str, size: (u32, u32)) -> u32 {
         self.images.push(ImageRes {
             path: String::new(),
-            media: "image/svg+xml".into(),
+            media: media.to_owned(),
             size,
             inline: Some(Arc::new(bytes)),
         });
         (self.images.len() - 1) as u32
+    }
+
+    /// A picture written into the page itself (`data:image/png;base64,…`).
+    fn written(&mut self, url: &str) -> Option<(u32, (u32, u32))> {
+        let (head, data) = url.split_once(',')?;
+        let bytes = if head.to_ascii_lowercase().trim_end().ends_with(";base64") {
+            crate::convert::base64(&crate::package::percent_decode(data))?
+        } else {
+            crate::package::percent_bytes(data)
+        };
+        let media = head
+            .get(5..)?
+            .split(';')
+            .next()?
+            .trim()
+            .to_ascii_lowercase();
+        let size = self.decoder.size(&bytes, &media);
+        let size = size.filter(|s| s.0 > 0 && s.1 > 0)?;
+        Some((self.inline(bytes, &media, size), size))
     }
 
     fn stylesheet(&mut self, path: &str) -> Option<Arc<String>> {
@@ -794,6 +821,8 @@ fn shape(
         block.line_height * block.line_scale,
     )));
     b.push_default(StyleProperty::Brush(base.ink.clone()));
+    // A long word goes on in the next line rather than off the page.
+    b.push_default(StyleProperty::OverflowWrap(OverflowWrap::BreakWord));
     for (s, e, st) in spans {
         let r = *s..*e;
         if st.families != base.families {
@@ -1218,9 +1247,18 @@ fn said_of(doc: &Doc, n: NodeId) -> Option<Arc<str>> {
 /// The picture an `<img>` or `<svg>` element shows: its resource and pixel size.
 fn picture_of(ctx: &mut Ctx, d: &DocCtx, n: NodeId) -> Option<(u32, (u32, u32))> {
     let doc = d.doc;
-    if doc.is(n, "img") {
-        let (path, _) = resolve(&d.base, doc.attr(n, "src")?)?;
-        return ctx.image(&path);
+    let shown = if doc.is(n, "img") { "src" } else { "data" };
+    if !doc.is(n, "svg") {
+        let src = doc.attr(n, shown)?.trim();
+        if src
+            .get(..5)
+            .is_some_and(|h| h.eq_ignore_ascii_case("data:"))
+        {
+            return ctx.written(src);
+        }
+        let (path, _) = resolve(&d.base, src)?;
+        let picture = doc.is(n, "img") || media_of(ctx.inner, &path).starts_with("image/");
+        return if picture { ctx.image(&path) } else { None };
     }
     // <svg>: a picture inside, else the drawing itself.
     if let Some(im) = doc.find(n, "image")
@@ -1232,7 +1270,7 @@ fn picture_of(ctx: &mut Ctx, d: &DocCtx, n: NodeId) -> Option<(u32, (u32, u32))>
     let size = svg_size(doc, n).unwrap_or((300, 150));
     let mut s = String::new();
     serialize(doc, n, &mut s, 0);
-    Some((ctx.inline_svg(s.into_bytes(), size), size))
+    Some((ctx.inline(s.into_bytes(), "image/svg+xml", size), size))
 }
 
 fn svg_size(doc: &Doc, n: NodeId) -> Option<(u32, u32)> {
@@ -1275,6 +1313,9 @@ fn walk_children(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, node: NodeId, parent: 
                 let tag = doc.local(c).unwrap_or("").to_owned();
                 let decls = d.styles.matching(doc, c);
                 let mut s = compute(&tag, attrs, &decls, parent, f.width, ctx.root_size);
+                if matches!(tag.as_str(), "audio" | "video") {
+                    ctx.media += 1;
+                }
                 if s.display == Display::None {
                     continue;
                 }
@@ -1348,6 +1389,39 @@ fn walk_children(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, node: NodeId, parent: 
                         f.space(s.margin[2]);
                         continue;
                     }
+                    // What a reader would see in the fields of a form.
+                    "input" => {
+                        let kind = doc.attr(c, "type").unwrap_or("text").trim();
+                        let on = doc.attr(c, "checked").is_some();
+                        let shown = match kind.to_ascii_lowercase().as_str() {
+                            "hidden" | "password" | "file" | "image" => "",
+                            "checkbox" if on => "\u{2611} ",
+                            "checkbox" => "\u{2610} ",
+                            "radio" if on => "\u{25C9} ",
+                            "radio" => "\u{25CB} ",
+                            _ => doc.attr(c, "value").unwrap_or(""),
+                        };
+                        add_text(ctx, f, shown, &s);
+                        continue;
+                    }
+                    "select" => {
+                        let all = doc.descendants(c, "option");
+                        let chosen = all.iter().find(|&&o| doc.attr(o, "selected").is_some());
+                        if let Some(&o) = chosen.or(all.first()) {
+                            add_text(ctx, f, &doc.text(o), &s);
+                        }
+                        continue;
+                    }
+                    "object" => {
+                        if let Some((res, own)) = picture_of(ctx, d, c) {
+                            let size = picture_size(&s, own, f.width, f.fit_w, ctx.page_h);
+                            add_inline_image(f, res, size, said_of(doc, c), s.link);
+                        } else {
+                            // What the page has for readers that can't show it.
+                            walk(ctx, f, d, c, &s);
+                        }
+                        continue;
+                    }
                     "math" => {
                         // MathML is shown as its text.
                         walk(ctx, f, d, c, &s);
@@ -1405,33 +1479,89 @@ fn alpha(mut n: u32, upper: bool) -> String {
     if upper { s.to_uppercase() } else { s }
 }
 
+/// 一, 十一, 一百零二; digits from ten thousand on.
+fn chinese(n: u32) -> String {
+    if n == 0 || n > 9999 {
+        return if n == 0 { "〇".into() } else { n.to_string() };
+    }
+    let digit = |d: u32| "零一二三四五六七八九".chars().nth(d as usize);
+    let mut s = String::new();
+    let mut gap = false;
+    for (unit, name) in [(1000, "千"), (100, "百"), (10, "十"), (1, "")] {
+        let d = n / unit % 10;
+        if d == 0 {
+            gap = !s.is_empty();
+            continue;
+        }
+        if std::mem::take(&mut gap) {
+            s.push('零');
+        }
+        // 十一, not 一十一.
+        if !(d == 1 && unit == 10 && s.is_empty()) {
+            s.extend(digit(d));
+        }
+        s.push_str(name);
+    }
+    s
+}
+
 fn marker_text(doc: &Doc, li: NodeId, list: ListType) -> Option<String> {
     let parent = doc.node(li).parent;
-    let mut n = doc
-        .attr(parent, "start")
-        .and_then(|s| s.trim().parse::<i64>().ok())
-        .unwrap_or(1);
-    for &c in doc.children(parent) {
+    let said = |n: NodeId, name: &str| doc.attr(n, name)?.trim().parse::<i64>().ok();
+    let items = || doc.children(parent).iter().filter(|&&c| doc.is(c, "li"));
+    let down = doc.is(parent, "ol") && doc.attr(parent, "reversed").is_some();
+    let step = if down { -1 } else { 1 };
+    let first = if down { items().count() as i64 } else { 1 };
+    // A number an item gives itself counts for those after it too.
+    let mut n = said(parent, "start").unwrap_or(first).saturating_sub(step);
+    for &c in items() {
+        n = said(c, "value").unwrap_or(n.saturating_add(step));
         if c == li {
             break;
         }
-        if doc.is(c, "li") {
-            n += 1;
-        }
-    }
-    if let Some(v) = doc
-        .attr(li, "value")
-        .and_then(|v| v.trim().parse::<i64>().ok())
-    {
-        n = v;
     }
     let n = n.clamp(0, 1_000_000) as u32;
+    let of = |all: &str| {
+        let all: Vec<char> = all.chars().collect();
+        let mut s = Vec::new();
+        let mut n = n;
+        while n > 0 {
+            n -= 1;
+            s.push(all[n as usize % all.len()]);
+            n /= all.len() as u32;
+        }
+        s.into_iter().rev().collect::<String>()
+    };
     Some(match list {
         ListType::None => return None,
         ListType::Disc => "\u{2022}".into(),
         ListType::Circle => "\u{25E6}".into(),
         ListType::Square => "\u{25AA}".into(),
         ListType::Decimal => format!("{n}."),
+        ListType::LeadingZero => format!("{n:02}."),
+        ListType::LowerGreek => format!("{}.", of("αβγδεζηθικλμνξοπρστυφχψω")),
+        ListType::Cjk => format!("{}、", chinese(n)),
+        ListType::CjkDigits => {
+            let digit = |c: char| "〇一二三四五六七八九".chars().nth(c as usize - 48);
+            format!(
+                "{}、",
+                n.to_string().chars().filter_map(digit).collect::<String>()
+            )
+        }
+        ListType::Stem => format!("{}、", of("甲乙丙丁戊己庚辛壬癸")),
+        ListType::Branch => format!("{}、", of("子丑寅卯辰巳午未申酉戌亥")),
+        ListType::Hiragana => format!(
+            "{}、",
+            of(
+                "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわゐゑをん"
+            )
+        ),
+        ListType::Katakana => format!(
+            "{}、",
+            of(
+                "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヰヱヲン"
+            )
+        ),
         ListType::LowerAlpha => format!("{}.", alpha(n, false)),
         ListType::UpperAlpha => format!("{}.", alpha(n, true)),
         ListType::LowerRoman => format!("{}.", roman(n, false)),
@@ -2031,6 +2161,7 @@ pub(crate) fn paginate(
         depth: 0,
         paragraphs: 0,
         links: Vec::new(),
+        media: 0,
     };
     let mut anchors = HashMap::new();
     let mut pages: Vec<PageData> = Vec::new();
@@ -2209,17 +2340,23 @@ pub(crate) fn paginate(
         images,
         fonts,
         links,
+        media,
         ..
     } = ctx;
     let spine_at: HashMap<&str, usize> = (pkg.spine.iter().enumerate().rev())
         .map(|(i, s)| (pkg.manifest[s.manifest].path.as_str(), i))
+        .collect();
+    // Books made on Windows don't always write the names of their files alike.
+    let loosely: HashMap<String, usize> = (spine_at.iter())
+        .map(|(p, i)| (p.to_lowercase(), *i))
         .collect();
     let links = links
         .into_iter()
         .map(|l| match l {
             Href::Out(s) => Some(LinkTo::Address(s)),
             Href::In(path, fragment) => {
-                let sp = *spine_at.get(path.as_str())?;
+                let sp = spine_at.get(path.as_str());
+                let sp = *sp.or_else(|| loosely.get(&path.to_lowercase()))?;
                 fragment
                     .and_then(|f| anchors.get(&(sp, f)).copied())
                     .or(spine_first.get(sp).copied().flatten())
@@ -2233,6 +2370,7 @@ pub(crate) fn paginate(
         _fonts_held: fonts.into_held(),
         images,
         lost_images,
+        media,
         anchors,
         spine_first,
         toc_pages,

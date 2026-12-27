@@ -774,3 +774,48 @@ fn a_tagged_page_tells_its_headings_and_what_pictures_show() {
     assert_eq!(read("<< /Kids [11 0 R] >>"), []);
     assert_eq!(read("<< /Nums [7 [12 0 R 7]] >>"), []);
 }
+
+/// Links to other files and actions that count from their page.
+#[test]
+fn links_beyond_the_page() {
+    let link = |n: u32, a: &str| {
+        let y = n * 10;
+        format!(
+            "<< /Type /Annot /Subtype /Link /Rect [0 {y} 50 {}] /A << {a} >> >>",
+            y + 8
+        )
+    };
+    let all = [
+        link(0, "/S /GoToR /F (sub\\\\other#1.pdf) /D [0 /Fit]"),
+        link(1, "/S /Launch /F << /Type /Filespec /F (/c/tools/a.exe) >>"),
+        link(2, "/S /Named /N /NextPage"),
+        link(3, "/S /URI /URI (www.example.com)"),
+        link(4, "/S /JavaScript /JS (app.alert\\(1\\))"),
+    ];
+    let page =
+        |more: &str| format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] {more} >>");
+    let d = open(crate::fixture::raw(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>".into(),
+        page(&format!("/Annots [{}]", all.join(" "))),
+        page("/Annots [<< /Type /Annot /Subtype /3D /Rect [0 0 9 9] >>]"),
+    ]))
+    .unwrap();
+    let to: Vec<_> = d
+        .links(0, &never)
+        .unwrap()
+        .into_iter()
+        .map(|l| l.to)
+        .collect();
+    let uri = |s: &str| Target::Uri(s.into());
+    assert_eq!(
+        to,
+        [
+            uri("sub/other%231.pdf"),
+            uri("file:///c:/tools/a.exe"),
+            Target::Page { page: 1, top: None },
+            uri("www.example.com"),
+        ]
+    );
+    assert_eq!(d.media(), (false, true));
+}

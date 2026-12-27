@@ -18,20 +18,30 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use serde_json::{Value, json};
 use specular_core::Source;
-use specular_decode::{DecodeError, Format, Result, Session};
+use specular_decode::{DecodeError, Result, Session};
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
 use crate::accents;
 use crate::coding;
 use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
-use crate::site::{self, Kind, Site};
+use crate::site::{self, Kind, Lost, Site};
 
 /// 整个过程最多等多久。
 const PATIENCE: Duration = Duration::from_secs(20);
-/// 网页装完以后，再给脚本一点时间把图表画出来。
-const SETTLE: Duration = Duration::from_millis(250);
-/// 量一量网页：宽、是不是有底色、内容到哪儿为止、字体是否都装好了。
+/// 印一份网页最多等多久：几万行的表格要十来秒。
+const PRINTING: Duration = Duration::from_secs(120);
+/// 网页装完以后，动画、计时器最多等它们这么久。
+const SETTLE: Duration = Duration::from_millis(2500);
+/// 浏览器这么久没有一点回音，就当网页自己的脚本停不下来了，把它停掉。
+const STUCK: Duration = Duration::from_secs(5);
+/// 赶在网页自己的脚本前面跑的。
+const AHEAD: &str = include_str!("web/ahead.js");
+/// 网页还有没有在变：字体装好了没有、有没有动静、有没有脚本、整页多高。
+const STILL: &str = include_str!("web/still.js");
+/// 把页内滚动的、折叠的摊开，数一数标题和音视频。
+const UNFOLD: &str = include_str!("web/unfold.js");
+/// 量一量网页：宽、是不是有底色、内容到哪儿为止。
 const LOOK: &str = r"(() => {
     const e = document.documentElement, b = document.body || e;
     const r = document.createRange();
@@ -40,9 +50,7 @@ const LOOK: &str = r"(() => {
     const end = Math.max(low(r), ...[...b.children].slice(0, 999).map(low));
     const back = [e, b].map(x => getComputedStyle(x)).some(s =>
         s.backgroundImage != 'none' || !/^(rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)|transparent)$/.test(s.backgroundColor));
-    // 没有脚本、字体也装好了，就不会再变。
-    const still = document.fonts.status == 'loaded' && ![...document.scripts].length;
-    return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end, document.fonts.status == 'loaded' ? 1 : 0, still ? 1 : 0];
+    return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end];
 })()";
 /// 排版的宽度（CSS 像素）；网页自己更宽时照它的，但有个头。
 const WIDTH: f64 = 1100.0;
@@ -78,25 +86,41 @@ struct Printed {
     pdf: Vec<u8>,
     /// 网页是什么编码；不归用户指定的（单文件网页）没有。
     coding: Option<String>,
-    /// 有几个图片和样式没加载。
-    lost: usize,
+    lost: Lost,
+    /// 网页里有几段音频、视频。
+    media: u64,
+    /// 各级标题：在 PDF 里叫什么、第几级、写的是什么。
+    heads: Vec<(String, u32, String)>,
+    /// 写没写哪里是标题、图片的替代文字。
+    tagged: bool,
 }
 
 impl Printed {
     fn show(self, source: &Source) -> Result<Arc<dyn Session>> {
         let name = source.path().with_extension("pdf");
         let pdf = Arc::new(Source::from_vec(name, self.pdf));
-        let lost = (self.lost > 0).then(|| {
-            tf!(
+        let mut told = Vec::new();
+        if self.lost.pictures > 0 {
+            told.push(tf!(
                 "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）",
-                n = self.lost
-            )
-        });
-        remarks::put(&pdf, lost.into_iter().collect());
+                n = self.lost.pictures
+            ));
+        }
+        if self.lost.others > 0 {
+            told.push(tf!(
+                "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失",
+                n = self.lost.others
+            ));
+        }
+        if self.media > 0 {
+            told.push(t!("不支持播放文档中的视频和音频").to_owned());
+        }
+        remarks::put(&pdf, told);
         if let Some(name) = self.coding {
             coding::note(&pdf, source, &name);
         }
-        crate::registry().open_as(pdf, Format::Pdf)
+        printed(&pdf, self.tagged);
+        crate::book::titled(pdf, &self.heads)
     }
 }
 
@@ -193,6 +217,8 @@ pub struct Browser {
     past: Vec<String>,
     /// 正在开的网页要的东西找它拿。
     site: Option<Site>,
+    /// 网页自己的脚本停不下来时把它停掉：上一次有回音是什么时候，停过几次。
+    guard: Option<(Instant, u32)>,
     _dir: Scratch,
 }
 
@@ -259,6 +285,7 @@ impl Browser {
             until: Instant::now() + PATIENCE,
             past: Vec::new(),
             site: None,
+            guard: None,
             _dir: dir,
         })
     }
@@ -269,10 +296,21 @@ impl Browser {
             let mut m = match self.from.recv_timeout(left.min(Duration::from_millis(100))) {
                 Ok(m) => m,
                 Err(RecvTimeoutError::Timeout) if !left.is_zero() && !closing() => {
+                    self.unstick()?;
                     continue;
                 }
                 Err(_) => return Err(failed(tf!("等待浏览器响应超时（{what}）", what))),
             };
+            if let Some(g) = &mut self.guard {
+                g.0 = Instant::now();
+            }
+            // 网页弹出来的框没有人去点，替它点“确定”。
+            if m["method"] == json!("Page.javascriptDialogOpening") {
+                let words = &m["params"]["defaultPrompt"];
+                let answer = json!({ "accept": true, "promptText": words.as_str().unwrap_or("") });
+                self.send("Page.handleJavaScriptDialog", answer)?;
+                continue;
+            }
             if let Some(site) = &self.site
                 && m["method"] == json!("Fetch.requestPaused")
             {
@@ -288,6 +326,60 @@ impl Browser {
                 self.past.push(e.to_owned());
             }
         }
+    }
+
+    /// 太久没有回音：停掉网页里正在跑的脚本；停过还这样，网页的脚本就都不要了。
+    fn unstick(&mut self) -> Result<()> {
+        let Some((heard, times)) = self.guard else {
+            return Ok(());
+        };
+        if heard.elapsed() < STUCK || times > 4 {
+            return Ok(());
+        }
+        self.guard = Some((Instant::now(), times + 1));
+        self.send("Runtime.terminateExecution", json!({}))?;
+        if times > 0 {
+            let off = json!({ "value": true });
+            self.send("Emulation.setScriptExecutionDisabled", off)?;
+        }
+        Ok(())
+    }
+
+    /// 在网页里跑一段，返回它的结果；出错的当作没有结果。
+    fn run(&mut self, js: &str) -> Result<Value> {
+        let ask = json!({ "expression": js, "awaitPromise": true, "returnByValue": true });
+        match self.ask("Runtime.evaluate", ask) {
+            Ok(mut r) => Ok(r["result"]["value"].take()),
+            // 停掉网页脚本的时候，这一段也跟着停了。
+            Err(_) if self.stopped() => Ok(Value::Null),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// 网页的脚本是不是被停掉过。
+    fn stopped(&self) -> bool {
+        self.guard.is_some_and(|g| g.1 > 0)
+    }
+
+    /// 等网页安静下来，最多等 `most`。返回 [`STILL`] 看到的。
+    fn settle(&mut self, most: Duration) -> Result<Value> {
+        let start = Instant::now();
+        loop {
+            let seen = self.run(STILL)?;
+            let done = seen[0] == json!(1) && seen[1] != json!(1);
+            if done || start.elapsed() > most {
+                return Ok(seen);
+            }
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+
+    fn window(&mut self, height: u32) -> Result<()> {
+        let size = json!({
+            "width": WIDTH as u32, "height": height, "deviceScaleFactor": 1, "mobile": false,
+        });
+        self.ask("Emulation.setDeviceMetricsOverride", size)
+            .map(drop)
     }
 
     fn send(&mut self, method: &str, params: Value) -> Result<u32> {
@@ -703,57 +795,75 @@ fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
 
 /// `scripts`：网页里的脚本跑不跑。
 fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
+    /// 等两帧，让网页看到窗口变了。
+    const FRAMES: &str = "window.dispatchEvent(new Event('scroll'));\
+        new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))";
     let mut b = Browser::start(exe).map_err(failed)?;
     b.blank()?;
-    if !scripts {
+    if scripts {
+        let ahead = json!({ "source": AHEAD });
+        b.ask("Page.addScriptToEvaluateOnNewDocument", ahead)?;
+    } else {
         let off = json!({ "value": true });
         b.ask("Emulation.setScriptExecutionDisabled", off)?;
     }
     let page = site.address();
     let told = site.told().map(str::to_owned);
-    b.site = Some(site);
+    let main = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
+    b.site = Some(site.within(main.as_str().unwrap_or("")));
     b.ask(
         "Fetch.enable",
         json!({ "patterns": [{ "urlPattern": "*" }] }),
     )?;
     // 照屏幕上的样子，不用网页给打印机准备的那一套。
     b.ask("Emulation.setEmulatedMedia", json!({ "media": "screen" }))?;
-    let size = json!({
-        "width": WIDTH as u32, "height": (WIDTH * TALL) as u32, "deviceScaleFactor": 1, "mobile": false,
-    });
-    b.ask("Emulation.setDeviceMetricsOverride", size)?;
+    let window = (WIDTH * TALL) as u32;
+    b.window(window)?;
     b.ask("Browser.setDownloadBehavior", json!({ "behavior": "deny" }))
         .ok();
     b.past.clear();
+    b.guard = Some((Instant::now(), 0));
+    b.until = Instant::now() + PATIENCE * 2;
     let went = b.ask("Page.navigate", json!({ "url": page }))?;
     if let Some(e) = went["errorText"].as_str() {
         return Err(failed(e));
     }
     b.event("Page.loadEventFired")?;
+    b.until = Instant::now() + PATIENCE * 2;
     // 单文件网页（MHTML）里脚本一律不跑，也就没有计时器可等，所以在这边等。
-    let mut seen = Value::Null;
-    for i in 0..13 {
-        if i > 0 {
-            std::thread::sleep(SETTLE);
-        }
-        seen = b.ask(
-            "Runtime.evaluate",
-            json!({ "expression": LOOK, "returnByValue": true }),
-        )?;
-        if seen["result"]["value"][if i == 0 { 4 } else { 3 }] == json!(1) {
-            break;
-        }
+    let seen = b.settle(SETTLE)?;
+    let high = seen[3].as_f64().unwrap_or(0.0);
+    if seen[2] == json!(1) && high > f64::from(window) && !b.stopped() {
+        // 滚动到才出现的内容：把窗口拉到整页那么高，让它们都出来。
+        b.window(high.min(30_000.0) as u32)?;
+        b.run(FRAMES)?;
+        b.settle(SETTLE / 2)?;
+        b.window(window)?;
+        b.run(FRAMES)?;
+        b.settle(SETTLE / 2)?;
     }
     let coding = match told {
         Some(t) if t.is_empty() => {
-            let ask = json!({ "expression": "document.characterSet", "returnByValue": true });
-            let r = b.ask("Runtime.evaluate", ask)?;
-            r["result"]["value"].as_str().map(str::to_owned)
+            let name = b.run("document.characterSet")?;
+            name.as_str().map(str::to_owned)
         }
         t => t,
     };
+    // 从这里起跑的都是自己的，慢也要等它做完。
+    b.guard = None;
     b.mend()?;
-    let seen = &seen["result"]["value"];
+    let inside = b.run(UNFOLD)?;
+    let heads = inside["heads"].as_array().into_iter().flatten();
+    let heads: Vec<_> = heads
+        .filter_map(|h| {
+            Some((
+                h[0].as_str()?.to_owned(),
+                h[1].as_u64()? as u32,
+                h[2].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    let seen = b.run(LOOK)?;
     let wide = seen[0].as_f64().unwrap_or(WIDTH).clamp(WIDTH, WIDEST);
     // 白底的网页上下留一点边；有底色的铺满，免得露出白条。
     let edge = if seen[1] == json!(1) { 0.0 } else { 0.35 };
@@ -764,21 +874,30 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     } else {
         long.clamp(WIDTH * 0.62, WIDTH * TALL)
     };
-    let pdf = b.ask(
-        "Page.printToPDF",
-        json!({
-            "printBackground": true,
-            "paperWidth": wide / 96.0,
-            "paperHeight": tall / 96.0,
-            "marginTop": edge, "marginBottom": edge, "marginLeft": 0, "marginRight": 0,
-            "generateDocumentOutline": true,
-            "generateTaggedPDF": true,
-        }),
-    )?;
+    let mut how = json!({
+        "printBackground": true,
+        "paperWidth": wide / 96.0,
+        "paperHeight": tall / 96.0,
+        "marginTop": edge, "marginBottom": edge, "marginLeft": 0, "marginRight": 0,
+        "generateTaggedPDF": tagged(),
+    });
+    b.until = Instant::now() + PRINTING;
+    let mut tagged = tagged();
+    let mut pdf = b.ask("Page.printToPDF", how.clone());
+    if tagged && pdf.is_err() {
+        // 几万行的表格，写不下哪里是什么。
+        tagged = false;
+        how["generateTaggedPDF"] = json!(false);
+        b.until = Instant::now() + PRINTING;
+        pdf = b.ask("Page.printToPDF", how);
+    }
     Ok(Printed {
-        pdf: bytes_of(&pdf)?,
+        pdf: bytes_of(&pdf?)?,
         coding,
-        lost: b.site.as_ref().map_or(0, Site::lost),
+        lost: b.site.as_ref().map_or_else(Lost::default, Site::lost),
+        media: inside["media"].as_u64().unwrap_or(0),
+        heads,
+        tagged,
     })
 }
 
@@ -847,6 +966,83 @@ for (const [id, url] of [["a", "{full}"], ["b", "../other/secret.txt"]]) {{
         for gone in ["SECRET", "REFUSED", "GOT"] {
             assert!(!seen.contains(gone), "{seen}");
         }
+    }
+
+    /// 每一页的字。
+    fn pages(s: &Arc<dyn Session>) -> Vec<String> {
+        (0..s.page_count())
+            .map(|i| {
+                let page = s.open_page(i).unwrap();
+                let text = page.page_text(&CancelToken::new()).unwrap();
+                text.map(|t| t.chars.iter().collect()).unwrap_or_default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn pages_are_shown_in_full() {
+        if find().is_none() {
+            return;
+        }
+        let dir = Scratch::new().unwrap();
+        let show = |name: &str, html: &str| {
+            let to = dir.dir.join(name);
+            std::fs::write(&to, format!("<!doctype html><meta charset=utf-8>{html}")).unwrap();
+            open(&Arc::new(Source::open(&to).unwrap()))
+                .unwrap()
+                .unwrap()
+        };
+        // 弹出来的框、打印、过一会儿才写上去的、滚动到才出现的、停不下来的。
+        let s = show(
+            "a.html",
+            r#"<h1>一</h1><p id=a></p><p id=b></p><p id=c></p><p id=d style="margin-top:4000px"></p>
+<h2 id=two>二</h2><video src=x.mp4></video>
+<script src="https://a.invalid/x.js"></script>
+<script>
+a.textContent = "CONFIRM " + confirm("?") + " " + prompt("?", "GIVEN");
+print();
+setTimeout(() => { b.textContent = "LATER"; }, 700);
+new IntersectionObserver(e => { if (e[0].isIntersecting) d.textContent = "SEEN"; }).observe(d);
+let n = 0;
+(function step() { if (++n < 40) requestAnimationFrame(step); else c.textContent = "DRAWN"; })();
+</script>"#,
+        );
+        let text = pages(&s).concat();
+        for there in ["CONFIRM true GIVEN", "LATER", "DRAWN", "SEEN"] {
+            assert!(text.contains(there), "没有 {there}：{text}");
+        }
+        let told = remarks::of(&*s);
+        assert_eq!(told.len(), 2, "{told:?}");
+        let contents = s.contents().unwrap();
+        let seen: Vec<_> = contents
+            .iter()
+            .map(|e| (&*e.title, e.depth, e.page.unwrap()))
+            .collect();
+        assert_eq!(seen[0], ("一", 0, 0));
+        assert_eq!((seen[1].0, seen[1].1), ("二", 1));
+        assert!(seen[1].2 > 0);
+        // 页内滚动的整个摊开，折叠的打开，不照网页给打印机的纸。
+        let lines: String = (0..200).map(|i| format!("<p>L{i}.")).collect();
+        let s = show(
+            "b.html",
+            &format!(
+                "<style>@page {{ size: A5 landscape }} html, body {{ height: 100%; overflow: hidden }}</style>\
+                 <div style='height:100vh;overflow:auto'>{lines}<details><summary>S</summary>INSIDE</details></div>"
+            ),
+        );
+        let text = pages(&s).concat();
+        for there in ["L0.", "L199.", "INSIDE"] {
+            assert!(text.contains(there), "没有 {there}：{text}");
+        }
+        let (w, h) = s.info().display_size();
+        assert!(h > w, "{w} × {h}");
+        // 停不下来的脚本：停掉它，字还在。
+        let s = show(
+            "c.html",
+            "<p>BEFORE</p><script>for (;;) {}</script><p>AFTER</p>",
+        );
+        let text = pages(&s).concat();
+        assert!(text.contains("BEFORE") && text.contains("AFTER"), "{text}");
     }
 
     fn file_url(path: &Path) -> String {

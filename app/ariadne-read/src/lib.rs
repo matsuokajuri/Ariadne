@@ -21,6 +21,8 @@ pub mod fields;
 mod fonts;
 mod home;
 mod keys;
+mod lexer;
+pub mod links;
 mod lzx;
 mod markdown;
 mod metafile;
@@ -336,6 +338,12 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         Unshown::Damaged(n) if *n > 0 => Some(tf!("已跳过 {n} 处损坏的数据", n)),
         _ => None,
     });
+    let media = all
+        .contains(&Unshown::Media)
+        .then(|| t!("不支持播放文档中的视频和音频").to_owned());
+    let models = all
+        .contains(&Unshown::Models)
+        .then(|| t!("不支持显示文档中的三维模型").to_owned());
     let (whole, lacking) = all
         .iter()
         .find_map(|u| match u {
@@ -354,6 +362,8 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         .chain(lacking)
         .chain(form)
         .chain(files)
+        .chain(media)
+        .chain(models)
         .chain(lost)
         .chain(pictures)
         .collect()

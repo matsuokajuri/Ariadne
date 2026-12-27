@@ -36,6 +36,10 @@ msgstr "{name} ({note})"
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
 msgstr "লেআউটের জন্য Microsoft Edge ব্যবহার করা যায়নি; কিছু ফরম্যাটিং সঠিকভাবে প্রদর্শিত নাও হতে পারে"
 
+#: ariadne-read/src/book.rs
+msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
+msgstr "বইটি খুব দীর্ঘ, তাই বিন্যাসে Microsoft Edge ব্যবহার করা হয়নি; কিছু বিন্যাস সঠিকভাবে না-ও দেখা যেতে পারে"
+
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "এই পৃষ্ঠার ডেটা ক্ষতিগ্রস্ত। কিছু বিষয়বস্তু অনুপস্থিত"
@@ -1312,6 +1316,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "ক্ষতিগ্রস্ত ডেটার {n}টি অংশ এড়িয়ে যাওয়া হয়েছে"
 
 #: ariadne-read/src/lib.rs
+msgid "不支持播放文档中的视频和音频"
+msgstr "নথির ভিডিও ও অডিও চালানো যায় না"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持显示文档中的三维模型"
+msgstr "নথির ত্রিমাত্রিক মডেল দেখানো যায় না"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "দেখানো সম্ভব এমন পৃষ্ঠা: {all}টির মধ্যে {n}টি"
 
@@ -2001,10 +2013,6 @@ msgstr "আগে পৃষ্ঠা বিরতি"
 msgid "取消{name}"
 msgstr "{name}: সরানো হয়েছে"
 
-#: ariadne-read/src/office/shapes.rs
-msgid "不支持播放文档中的视频和音频"
-msgstr "নথির ভিডিও ও অডিও চালানো যায় না"
-
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
 msgstr "SmartArt গ্রাফিক (ডেটা অনুপস্থিত)"
@@ -2464,6 +2472,10 @@ msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接
 msgstr "লোড না হওয়া ছবি বা স্টাইল ফাইল: {n} (ফাইল নেই অথবা নেটওয়ার্ক সংযোগ প্রয়োজন)"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
+msgstr "{n}টি স্ক্রিপ্ট, এমবেড করা পৃষ্ঠা বা ডেটা ফাইল লোড হয়নি; কিছু বিষয়বস্তু অনুপস্থিত থাকতে পারে"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "ওয়েব পেজের লেআউট ব্যর্থ হয়েছে ({why})"
 
@@ -2604,8 +2616,28 @@ msgid "无法打开此链接"
 msgstr "এই লিংকটি খোলা যায়নি"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持打开网址和邮件地址：{to}"
-msgstr "শুধু ওয়েব ও ইমেল ঠিকানা খোলা যায়: {to}"
+msgid "未找到链接指向的位置"
+msgstr "লিঙ্কের নির্দেশিত স্থান পাওয়া যায়নি"
+
+#: ariadne/src/app/find.rs
+msgid "已打开“{name}”"
+msgstr "“{name}” খোলা হয়েছে"
+
+#: ariadne/src/app/find.rs
+msgid "不支持运行程序：{to}"
+msgstr "প্রোগ্রাম চালানো যায় না: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "未找到文件：{to}"
+msgstr "ফাইল পাওয়া যায়নি: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
+msgstr "নিরাপত্তার কারণে অন্য কম্পিউটারের ফাইল খোলা হয় না: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "不支持打开此类链接：{to}"
+msgstr "এই ধরনের লিঙ্ক খোলা যায় না: {to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"

@@ -176,9 +176,58 @@ impl Places {
                     .flatten()
                     .map(Target::Uri)
             }
+            // Another document, or anything else on the reader's computer.
+            "GoToR" | "Launch" => {
+                let spec = action.get::<Object<'_>>(b"F").or_else(|| {
+                    let win = action.get::<Dict<'_>>(b"Win")?;
+                    win.get::<Object<'_>>(b"F")
+                })?;
+                let to = crate::remarks::file_path(&spec)?;
+                (to.len() <= LONGEST_URI).then(|| Target::Uri(beside(&to)))
+            }
             _ => None,
         }
     }
+
+    /// Where the actions that count from the page they are on lead.
+    fn turn(pdf: &Pdf, d: &Dict<'_>, page: usize) -> Option<Target> {
+        let action = d.get::<Dict<'_>>(b"A")?;
+        if action.get::<Name<'_>>(b"S")?.as_str() != "Named" {
+            return None;
+        }
+        let last = pdf.pages().len().checked_sub(1)?;
+        let page = match action.get::<Name<'_>>(b"N")?.as_str() {
+            "NextPage" => (page + 1).min(last),
+            "PrevPage" => page.saturating_sub(1),
+            "FirstPage" => 0,
+            "LastPage" => last,
+            _ => return None,
+        };
+        Some(Target::Page { page, top: None })
+    }
+}
+
+/// The path of a file as an address: `/C/a/b.pdf` is on drive C, others count from the document.
+fn beside(path: &str) -> String {
+    let path = path.trim().replace('\\', "/");
+    let b = path.as_bytes();
+    let whole = |rest: &str, drive: u8| format!("file:///{}:/{rest}", char::from(drive));
+    let (head, path) = match b {
+        [b'/', d, b'/', ..] if d.is_ascii_alphabetic() => (whole("", *d), path[3..].to_owned()),
+        [d, b':', b'/', ..] if d.is_ascii_alphabetic() => (whole("", *d), path[3..].to_owned()),
+        [b'/', b'/', ..] => ("file:".to_owned(), path.clone()),
+        _ => (String::new(), path.clone()),
+    };
+    let mut out = head;
+    for c in path.chars() {
+        match c {
+            '%' => out.push_str("%25"),
+            '#' => out.push_str("%23"),
+            '?' => out.push_str("%3F"),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// A height in user space as points below the page's upper edge.
@@ -215,7 +264,10 @@ pub(crate) fn links(pdf: &Pdf, places: &Places, index: usize) -> Option<Vec<Link
         {
             continue;
         }
-        let Some(to) = places.follow(pdf, &a) else {
+        let to = places
+            .follow(pdf, &a)
+            .or_else(|| Places::turn(pdf, &a, index));
+        let Some(to) = to else {
             continue;
         };
         let rect = a.get::<Vec<f64>>(b"Rect").filter(|r| r.len() == 4);

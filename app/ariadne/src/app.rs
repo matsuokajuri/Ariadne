@@ -242,6 +242,8 @@ pub struct App {
     followed: Option<Instant>,
     /// 提示里的按钮是“回去”，不是“从头”。
     offer_back: Cell<bool>,
+    /// 从哪个文件里的链接到了哪个文件，后来的在后面。
+    trail: Vec<(PathBuf, PathBuf)>,
 
     // --- 文档、书、表格 ---
     reader: Option<Reader>,
@@ -415,6 +417,7 @@ impl App {
                 doubled: None,
                 followed: None,
                 offer_back: Cell::new(false),
+                trail: Vec::new(),
                 reader: None,
                 notes: None,
                 grid: None,
@@ -1188,9 +1191,7 @@ impl App {
             Act::FirstFile => self.go_file(0),
             Act::LastFile => self.go_file(self.files.len().saturating_sub(1)),
             Act::NextPage | Act::PrevPage => {
-                // 从右往左翻的书，左边才是下一页。
-                let back = self.reader.as_ref().is_some_and(|r| r.strip.leftward());
-                self.turn_page((a == Act::NextPage) != back);
+                self.turn_page((a == Act::NextPage) != self.leftward());
             }
             Act::NextTab => self.step_tab(1),
             Act::PrevTab => self.step_tab(-1),
@@ -1343,6 +1344,14 @@ impl App {
         }
         // 放映时翻页的键是固定的，换过别的键也照样管用。
         let fixed = show.then(|| input::in_show(text, ctrl, alt)).flatten();
+        let side = [Key::LeftArrow, Key::RightArrow].map(slint::SharedString::from);
+        let fixed = match fixed {
+            Some(a) if self.leftward() && side.iter().any(|k| k == text) => match a {
+                Act::NextPage => Some(Act::PrevPage),
+                _ => Some(Act::NextPage),
+            },
+            a => a,
+        };
         let act = match press.map(|p| keys::act(self.desk(), &p)) {
             _ if fixed.is_some() => fixed,
             Some(keys::Said::Does(a)) => Some(a),

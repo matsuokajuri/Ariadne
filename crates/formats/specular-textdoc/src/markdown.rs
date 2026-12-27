@@ -924,8 +924,11 @@ fn open_link(url: &str, out: &mut String) -> &'static str {
     }
 }
 
-/// The `href` a link gets: a web or mail address, or a place in this document. Others lead to
-/// files next to it.
+/// What the address of a file next to the document starts with in the `href` of a link to it.
+pub const BESIDE: &str = "beside:";
+
+/// The `href` a link gets: a web or mail address, a place in this document, or a file on this
+/// computer. Scripts and other schemes get none.
 fn followed(url: &str) -> Option<String> {
     let url: String = url.chars().filter(|c| !c.is_control()).collect();
     let url = url.trim();
@@ -933,10 +936,18 @@ fn followed(url: &str) -> Option<String> {
         return (!to.is_empty()).then(|| format!("#u-{}", esc(&unquoted(to))));
     }
     let lower = url.to_ascii_lowercase();
-    ["http://", "https://", "mailto:"]
-        .iter()
-        .any(|s| lower.starts_with(s))
-        .then(|| esc(&url.replace(' ', "%20")))
+    let web = ["http://", "https://", "mailto:"];
+    let to = esc(&url.replace(' ', "%20"));
+    if web.iter().any(|s| lower.starts_with(s)) || lower.starts_with("file:") {
+        return Some(to);
+    }
+    // One letter before the colon is a drive.
+    if lower.as_bytes().get(1) == Some(&b':') && lower.starts_with(|c: char| c.is_ascii_lowercase())
+    {
+        return Some(format!("file:///{}", to.replace('\\', "/")));
+    }
+    let before = url.split(['/', '\\', '#', '?']).next().unwrap_or("");
+    (!url.is_empty() && !before.contains(':')).then(|| format!("{BESIDE}{to}"))
 }
 
 /// `%E6%B9%96` as written.
@@ -2017,10 +2028,12 @@ mod tests {
         assert!(h.contains("line<br/>break"), "{h}");
         assert!(h.contains("<del>gone</del> ©"), "{h}");
         let h = html(
-            "[a](javascript:x) [b](file:///c:/x) [c](docs/a.md) [d](//e/f) <a href='vbscript:x'>e</a>",
+            "[a](javascript:x) [b](data:text/html,x) <a href='vbscript:x'>e</a> [c](docs/a.md#b) [d](file:///c:/x) [e](c:\\x)",
         );
-        assert!(!h.contains("href"), "{h}");
-        assert_eq!(h.matches("class=\"link\"").count(), 5, "{h}");
+        assert_eq!(h.matches("class=\"link\"").count(), 6, "{h}");
+        let to: Vec<_> = h.split("href=\"").skip(1).collect();
+        let to: Vec<_> = to.iter().map(|s| s.split('"').next().unwrap()).collect();
+        assert_eq!(to, ["beside:docs/a.md#b", "file:///c:/x", "file:///c:/x"]);
     }
 
     #[test]
@@ -2144,7 +2157,7 @@ mod tests {
         );
         assert_eq!(h.matches("class=\"link\"").count(), 4, "{h}");
         assert!(
-            !h.contains("]:") && !h.contains("\"C\"") && !h.contains("there"),
+            !h.contains("]:") && !h.contains("\"C\"") && !h.contains(">there"),
             "{h}"
         );
     }
@@ -2446,7 +2459,9 @@ Press <kbd>Ctrl</kbd>+<kbd>O</kbd> H<sub>2</sub>O.
         assert_eq!(r.missing_pictures, 4);
         let h = &r.section.body;
         assert!(
-            h.contains("<u class=\"link\"><span class=\"missing\">[build]</span></u>"),
+            h.contains(
+                "<a class=\"link\" href=\"beside:x\"><span class=\"missing\">[build]</span></a>"
+            ),
             "{h}"
         );
         assert!(h.contains("[c.png]") && !h.contains("src=\"http"), "{h}");
