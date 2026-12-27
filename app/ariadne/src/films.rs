@@ -155,6 +155,7 @@ impl Films {
                 at: i as i32,
                 shown: true,
                 on: i == self.at,
+                name: files::name(&self.files[i]).into(),
             };
             if let Some(p) = self.have.get(&i) {
                 prints[i % slots] = p.clone();

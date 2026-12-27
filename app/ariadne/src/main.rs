@@ -5,6 +5,7 @@
 #[macro_use]
 extern crate ariadne_lang;
 
+mod aloud;
 mod app;
 mod cells;
 mod crash;
@@ -13,6 +14,7 @@ mod editors;
 mod faces;
 mod files;
 mod films;
+mod focus;
 mod frame;
 mod gate;
 mod glide;
@@ -267,6 +269,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             ui.invoke_back_to_keys();
         }
     });
+    let weak = ui.as_weak();
+    ui.global::<Keys>().on_walk(move |by| {
+        if let Some(ui) = weak.upgrade() {
+            focus::walk(&ui, by);
+        }
+    });
+    let weak = ui.as_weak();
+    ui.global::<Keys>().on_turned(move |menu| {
+        if let Some(ui) = weak.upgrade() {
+            focus::turned(&ui, menu);
+        }
+    });
+    let stirred = Rc::clone(&app);
+    ui.on_stirred(move || stirred.borrow().stirred());
     on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
         dx,
         dy,
@@ -356,6 +372,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     by_hand!(on_restore, |a, id| a.restore_option(&id));
     by_hand!(on_tune, |a, i, v| a.tune_band(i, v));
     on!(Options.on_close, |a| a.back_options());
+    on!(Options.on_land, |a, id, part| a.land(&id, part));
 
     let weak = ui.as_weak();
     gate::when_handed(move || {
@@ -421,6 +438,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::CursorMoved { position, .. } if (position.x, position.y) != pointer => {
                 pointer = (position.x, position.y);
                 hook.borrow().stirred();
+            }
+            WindowEvent::Focused(true) => {
+                if let Ok(mut a) = hook.try_borrow_mut() {
+                    a.look_for_reader();
+                }
+            }
+            WindowEvent::MouseInput { .. } | WindowEvent::Touch(_) => focus::pointed(),
+            WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                if let Some(ui) = weak.upgrade() {
+                    focus::keep(&ui);
+                    focus::check_soon(&ui);
+                }
             }
             _ => {}
         }

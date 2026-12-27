@@ -2455,6 +2455,18 @@ msgstr "瀏覽器發生錯誤"
 msgid "没有内容"
 msgstr "沒有內容"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "圖片，連結至第 {page} 頁"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "圖片，連結至 {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "影像"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "註解"
@@ -3248,6 +3260,62 @@ msgstr "正在複製圖片…"
 msgid "无法打开文件所在位置"
 msgstr "無法開啟檔案位置"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "第 {n} 個檔案，共 {all} 個"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "此頁沒有可以朗讀的文字"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "正在讀取此頁…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "第 {page} 頁，共 {all} 頁"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "空白 {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "圖表"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "工作表"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "已選取 {from} 到 {to}"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "文字方塊"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "公式"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "第 {n} 張，共 {all} 張"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "僅支援在文件中使用游標瀏覽"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "游標瀏覽已啟用"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "游標瀏覽已關閉"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "正在讀取資料夾…"
@@ -3283,10 +3351,6 @@ msgstr "選擇字幕檔"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "字幕"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "文字方塊"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "圖層、聲部等面板"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "快顯功能表"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "設定"
 
@@ -3676,6 +3744,10 @@ msgstr "下一個相符項目"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "上一個相符項目"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "游標瀏覽"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "啟用後，無法從禁止複製的 PDF 中複製文字"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "在頁面中顯示游標，使用方向鍵移動，按住 Shift 鍵選取文字"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "使用螢幕助讀程式時"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "永不"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "電子書和小說"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "輸入文字以預覽此字型"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "目前章節"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "側邊欄"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "暫停自動放映"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "繼續自動放映"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "標題列"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "關閉"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "播放速度"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "A-B 重複：設定起點"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "下一首"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "播放速度"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "複製目前畫面"
 
@@ -5863,6 +5959,10 @@ msgstr "縮小字型"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "字型大小 {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "還原"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "內容不完整：{why}"
 msgid "滚动"
 msgstr "捲動"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "還原"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "無法顯示此頁"
@@ -5967,6 +6063,10 @@ msgstr "無法顯示此頁"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "尋找內容"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "頁面"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "找不到相符的設定"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "目前儲存格"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "儲存格內容"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "收合儲存格內容"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "展開儲存格內容"

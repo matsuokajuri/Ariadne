@@ -7,8 +7,10 @@ use hayro::hayro_interpret::{
     InterpreterCache, SoftMask, TransformExt, interpret_page,
 };
 use hayro::hayro_syntax::Pdf;
-use hayro::hayro_syntax::object::{Dict, String as PdfString};
+use hayro::hayro_syntax::object::{Dict, Object, String as PdfString};
 use hayro::kurbo::{Affine, BezPath, Point, Rect, Shape};
+
+use crate::tags::{Pieces, Tag};
 
 /// A glyph and the text it stands for, in points from the page's top left corner, y down.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,12 +26,13 @@ pub struct Word {
     pub vertical: bool,
 }
 
-/// What a page shows: its text, and the boxes of its pictures (left, top, right, bottom in
-/// points from the page's top left corner).
+/// What a page shows: its text, the boxes of its pictures (left, top, right, bottom in points
+/// from the page's top left corner), and what a tagged document says of its parts.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Content {
     pub words: Vec<Word>,
     pub pictures: Vec<[f32; 4]>,
+    pub tags: Vec<(Tag, [f32; 4])>,
 }
 
 /// Glyphs kept of one page; pages with more are maps and plots.
@@ -43,10 +46,31 @@ struct Reader {
     pictures: Vec<[f32; 4]>,
     clips: Vec<Rect>,
     /// Marked content being read, with the text that replaces it and where in `out` it began.
-    marks: Vec<Option<(String, usize)>>,
+    marks: Vec<Mark>,
+    pieces: Pieces,
+}
+
+struct Mark {
+    text: Option<(String, usize)>,
+    /// Its number on the page.
+    id: Option<i64>,
 }
 
 impl Reader {
+    /// Something is drawn in `area`.
+    fn piece(&mut self, area: impl FnOnce() -> Rect) {
+        let Some(id) = self.marks.iter().rev().find_map(|m| m.id) else {
+            return;
+        };
+        let mut r = area();
+        if let Some(c) = self.clips.last() {
+            r = r.intersect(*c);
+        }
+        if r.is_finite() && r.width() >= 0.0 && r.height() >= 0.0 {
+            self.pieces.add(id, r);
+        }
+    }
+
     fn glyph(&mut self, g: &Glyph<'_>, place: Affine, vertical: bool) {
         let text: Box<str> = match g.as_unicode() {
             Some(BfString::Char(c)) => c.to_string().into(),
@@ -74,6 +98,7 @@ impl Reader {
         {
             return;
         }
+        self.piece(|| Rect::from_points(from, from + along + up * 0.6));
         self.out.push(Word {
             text,
             at: [from.x as f32, from.y as f32],
@@ -85,7 +110,9 @@ impl Reader {
 }
 
 impl<'a> Device<'a> for Reader {
-    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {}
+    fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, _: &DrawMode) {
+        self.piece(|| props.transform.transform_rect_bbox(path.bounding_box()));
+    }
     fn push_clip_path(&mut self, clip: &ClipPath) {
         let r = clip.path.bounding_box();
         self.clips
@@ -110,11 +137,12 @@ impl<'a> Device<'a> for Reader {
         }
     }
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        let own = Rect::new(0.0, 0.0, image.width().into(), image.height().into());
+        self.piece(|| props.transform.transform_rect_bbox(own));
         // A stencil is drawn like text, in one colour.
         if !matches!(image, Image::Raster(_)) || self.pictures.len() >= MAX_PICTURES {
             return;
         }
-        let own = Rect::new(0.0, 0.0, image.width().into(), image.height().into());
         let mut r = props.transform.transform_rect_bbox(own);
         if let Some(c) = self.clips.last() {
             r = r.intersect(*c);
@@ -132,10 +160,17 @@ impl<'a> Device<'a> for Reader {
         let text = properties
             .and_then(|p| p.get::<PdfString<'_>>(b"ActualText"))
             .map(|s| crate::decode_text_string(s.as_bytes()).unwrap_or_default());
-        self.marks.push(text.map(|t| (t, self.out.len())));
+        let id = properties.and_then(|p| p.get::<Object<'_>>(b"MCID"));
+        self.marks.push(Mark {
+            text: text.map(|t| (t, self.out.len())),
+            id: match id {
+                Some(Object::Number(n)) => Some(n.as_i64()),
+                _ => None,
+            },
+        });
     }
     fn end_marked_content(&mut self) {
-        let Some(Some((text, from))) = self.marks.pop() else {
+        let Some((text, from)) = self.marks.pop().and_then(|m| m.text) else {
             return;
         };
         replace(&mut self.out, from, &text);
@@ -171,12 +206,15 @@ fn replace(out: &mut Vec<Word>, from: usize, text: &str) {
 pub(crate) fn read(pdf: &Pdf, index: usize, overlay: Option<&Pdf>) -> Option<Content> {
     let mut reader = Reader::default();
     walk(pdf, index, &mut reader)?;
+    reader.marks.clear();
+    let tags = crate::tags::read(pdf, index, &reader.pieces);
     if let Some(over) = overlay {
         walk(over, 0, &mut reader)?;
     }
     Some(Content {
         words: reader.out,
         pictures: reader.pictures,
+        tags,
     })
 }
 

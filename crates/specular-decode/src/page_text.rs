@@ -62,6 +62,11 @@ pub struct PageText {
     pub links: Vec<PageLink>,
     /// The boxes of the page's pictures.
     pub pictures: Vec<Area>,
+    /// What the document says its pictures show, and where each is; empty for one that is only
+    /// there to look nice.
+    pub told: Vec<(Area, Arc<str>)>,
+    /// What the document says are headings: where, and the level from 1.
+    pub heads: Vec<(Area, u8)>,
 }
 
 fn union(a: Area, b: Area) -> Area {

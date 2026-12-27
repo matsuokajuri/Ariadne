@@ -51,6 +51,95 @@ export global Keys {
     callback back();
     // 按键正借给一段文字；文字没了要收回来
     in-out property <bool> lent;
+    // 开着哪个菜单，0 是没有；开着的时候只有菜单里的能停
+    in-out property <int> menu;
+    // 菜单是用键盘叫出来的
+    in-out property <bool> by-key;
+    // 键盘在菜单里走：1、-1 是下一项、上一项，2、-2 是第一项、最后一项
+    callback walk(int);
+    // 换了一个菜单，或者关上了
+    callback turned(int);
+    // 键盘停在某个控件上，不在内容上；停在菜单里
+    in-out property <bool> held;
+    in-out property <bool> held-menu;
+    // 停在第几个单子的行上，从 1 数起；0 是不在
+    in-out property <int> list;
+}
+
+// 键盘能停上去的一块：Tab 走到这里，空格和回车等于单击，别的键照旧管整个窗口。
+// 鼠标点了不停在这里，所以框只有用键盘时才看得到
+export component Stop inherits FocusScope {
+    // 在菜单里
+    in property <bool> menu;
+    in property <bool> on: true;
+    in property <length> round: 8px;
+    // 压在画面上，或者底色就是强调色
+    in property <bool> over;
+    callback press();
+    // 自己要用的键，返回用了没有
+    callback uses(string) -> bool;
+    enabled: root.on && root.menu == (Keys.menu != 0);
+    focus-on-click: false;
+    focus-gained => { Keys.held = true; Keys.held-menu = root.menu; Keys.list = 0; }
+    focus-lost => { Keys.held = false; Keys.held-menu = false; }
+    key-pressed(e) => {
+        let plain = !e.modifiers.control && !e.modifiers.alt;
+        if (plain && root.uses(e.text)) { return accept; }
+        if (plain && (e.text == " " || e.text == Key.Return)) {
+            if (!e.repeat) { root.press(); }
+            return accept;
+        }
+        if (root.menu && plain) {
+            if (e.text == Key.DownArrow || e.text == Key.Tab) { Keys.walk(1); return accept; }
+            if (e.text == Key.UpArrow || e.text == Key.Backtab) { Keys.walk(-1); return accept; }
+            if (e.text == Key.Home) { Keys.walk(2); return accept; }
+            if (e.text == Key.End) { Keys.walk(-2); return accept; }
+        }
+        if (e.text == Key.Escape) {
+            if (root.menu) { Keys.menu = 0; } else { Keys.back(); }
+            return accept;
+        }
+        if (e.text == Key.Tab || e.text == Key.Backtab) { return reject; }
+        Keys.pressed(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift) ? accept : reject
+    }
+    Rectangle {
+        border-radius: root.round;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: root.over ? #ffffff : P.accent;
+    }
+}
+
+// 单子里的一行：Tab 只停一行，上下键在行之间走，回车点它
+export component RowStop inherits Stop {
+    in property <bool> aimed;
+    in property <int> list;
+    callback move(int);
+    // 走到的那一行也许刚滚进来，才做好
+    function follow() { if (root.aimed && Keys.list == root.list) { root.focus(); } }
+    on: root.aimed;
+    changed aimed => { root.follow(); }
+    init => { root.follow(); }
+    focus-gained => { Keys.held = true; Keys.held-menu = false; Keys.list = root.list; }
+    focus-lost => { Keys.held = false; Keys.list = 0; }
+    uses(key) => {
+        if (key == Key.DownArrow) { root.move(1); return true; }
+        if (key == Key.UpArrow) { root.move(-1); return true; }
+        false
+    }
+}
+
+// 别处记着键盘停在哪里的（设置页、拉开的单子）：焦点跟着过来，屏幕阅读器才读得到
+export component Here inherits FocusScope {
+    in property <bool> here;
+    // 屏幕阅读器自己停过来的
+    callback landed();
+    function follow() { if (root.here) { root.focus(); } }
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    changed here => { root.follow(); }
+    init => { root.follow(); }
+    focus-gained => { if (!root.here) { root.landed(); } }
+    key-pressed(e) => { Keys.pressed(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift) ? accept : reject }
 }
 
 // 线条图标，24×24 的格子，线宽统一。
@@ -209,7 +298,7 @@ export component Keycap inherits Rectangle {
     border-width: 1px;
     border-color: P.line2;
     background: P.hover;
-    t := Text { text: root.exact ? Keys.told(root.text) : Keys.now(root.text, Keys.turn); font-size: 11px; color: P.ink2; }
+    t := Text { accessible-role: none; text: root.exact ? Keys.told(root.text) : Keys.now(root.text, Keys.turn); font-size: 11px; color: P.ink2; }
 }
 
 // 悬停片刻后出现的说明：做什么，按哪个键。不会超出窗口边。
@@ -267,6 +356,7 @@ export component Lacks inherits Rectangle {
     accessible-role: button;
     accessible-label: T.f("内容不完整：{why}", root.text);
     accessible-action-default => { root.clicked(); }
+    Stop { round: 11px; press => { root.clicked(); } }
     sign := Label { text: T.t("内容不完整"); font-size: 12px; color: root.ink; }
     ta := TouchArea { clicked => { root.clicked(); } }
     Hint {
@@ -296,6 +386,10 @@ export component IconButton inherits Rectangle {
     in property <bool> over;
     in property <length> side: 36px;
     in property <length> icon-size: 20px;
+    // 在菜单里
+    in property <bool> menu;
+    // 按不按得下去以外，还要念的
+    in property <string> state;
     // 以窗口为准的中线，菜单对着它弹出
     out property <length> middle: self.absolute-position.x + self.width / 2;
     callback clicked();
@@ -306,8 +400,15 @@ export component IconButton inherits Rectangle {
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.tip;
+    accessible-value: root.state;
+    accessible-description: root.keys == "" ? "" : root.exact ? Keys.told(root.keys) : Keys.now(root.keys, Keys.turn);
     accessible-enabled: root.enabled;
+    accessible-checkable: root.lit;
+    accessible-checked: root.lit;
+    accessible-expandable: root.on;
+    accessible-expanded: root.on;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    Stop { on: root.enabled; menu: root.menu; over: root.over; press => { root.clicked(); } }
     Icon {
         size: root.icon-size;
         commands: root.icon;
@@ -345,6 +446,13 @@ export component Stepper inherits Rectangle {
     in property <bool> below;
     in property <bool> framed: true;
     in property <length> least: 48px;
+    // 在菜单里
+    in property <bool> menu;
+    // 调的是什么
+    in property <string> label;
+    // 设置页里键盘停在这里
+    in property <bool> here;
+    callback landed();
     callback less();
     callback more();
     callback pressed();
@@ -354,11 +462,19 @@ export component Stepper inherits Rectangle {
     border-width: root.framed ? 1px : 0px;
     border-color: P.line;
     row := HorizontalLayout {
-        IconButton { side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; below: root.below; clicked => { root.less(); } }
+        IconButton { menu: root.menu; side: 32px; icon-size: 18px; icon: root.icon-less; tip: root.tip-less; keys: root.keys-less; below: root.below; clicked => { root.less(); } }
         Rectangle {
             width: max(root.least, t.preferred-width + 12px);
             border-radius: 8px;
             background: ta.has-hover ? P.hover : transparent;
+            accessible-role: button;
+            accessible-label: root.label;
+            accessible-value: root.text;
+            accessible-description: root.tip;
+            accessible-enabled: root.can-press;
+            accessible-action-default => { if (root.can-press) { root.pressed(); } }
+            Stop { on: root.can-press; menu: root.menu; press => { root.pressed(); } }
+            Here { here: root.here; landed => { root.landed(); } }
             t := Label { text: root.text; font-size: 12px; color: P.ink2; }
             ta := TouchArea { enabled: root.can-press; clicked => { root.pressed(); } }
             Hint {
@@ -371,7 +487,7 @@ export component Stepper inherits Rectangle {
                 anchor-h: parent.height;
             }
         }
-        IconButton { side: 32px; icon-size: 18px; icon: root.icon-more; tip: root.tip-more; keys: root.keys-more; below: root.below; clicked => { root.more(); } }
+        IconButton { menu: root.menu; side: 32px; icon-size: 18px; icon: root.icon-more; tip: root.tip-more; keys: root.keys-more; below: root.below; clicked => { root.more(); } }
     }
 }
 
@@ -387,6 +503,13 @@ export component Slider inherits Rectangle {
     in property <string> label;
     // 指着哪儿的说明，由程序给
     in property <string> hover-text;
+    // 念出来的值：时间、音量；没有就念百分之几
+    in property <string> said;
+    // 自己会走的：键盘停在上面时不跟着念，左右键也归整个窗口
+    in property <bool> runs;
+    // 在菜单里
+    in property <bool> menu;
+    property <string> told;
     callback hovered(float);
     callback dragged(float);
     callback released(float);
@@ -395,7 +518,7 @@ export component Slider inherits Rectangle {
     property <bool> busy: ta.has-hover || ta.pressed;
     accessible-role: slider;
     accessible-label: root.label;
-    accessible-value: round(root.value * 100);
+    accessible-value: root.said == "" ? round(root.value * 100) : root.runs && stop.has-focus ? root.told : root.said;
     accessible-value-minimum: 0;
     accessible-value-maximum: 100;
     accessible-value-step: 5;
@@ -406,6 +529,18 @@ export component Slider inherits Rectangle {
         if (root.enabled) {
             root.dragged(max(0, min(1, to)));
             root.released(max(0, min(1, to)));
+        }
+    }
+    stop := Stop {
+        on: root.enabled;
+        menu: root.menu;
+        over: root.over;
+        focus-gained => { root.told = root.said; Keys.held = true; Keys.held-menu = root.menu; Keys.list = 0; }
+        uses(key) => {
+            if (root.runs) { return false; }
+            if (key == Key.LeftArrow || (key == Key.DownArrow && !root.menu)) { root.step-to(root.value - 0.05); return true; }
+            if (key == Key.RightArrow || (key == Key.UpArrow && !root.menu)) { root.step-to(root.value + 0.05); return true; }
+            false
         }
     }
     Rectangle {
@@ -445,7 +580,7 @@ export component Slider inherits Rectangle {
         border-width: 1px;
         border-color: P.line2;
         background: P.raised;
-        t := Label { text: root.hover-text; font-size: 12px; }
+        t := Label { accessible-role: none; text: root.hover-text; font-size: 12px; }
     }
     ta := TouchArea {
         enabled: root.enabled;
@@ -470,6 +605,7 @@ export component CaptionButton inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
+    Stop { round: 0px; press => { root.clicked(); } }
     Path {
         width: 10px;
         height: 10px;
@@ -499,6 +635,7 @@ export component MainButton inherits Rectangle {
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.text;
+    accessible-description: root.tip + (root.keys == "" ? "" : " " + Keys.now(root.keys, Keys.turn));
     accessible-action-default => { root.clicked(); }
     row := HorizontalLayout {
         padding-left: root.slim ? 11px : 10px;
@@ -507,6 +644,7 @@ export component MainButton inherits Rectangle {
         VerticalLayout { alignment: center; Icon { commands: root.icon; ink: P.on-accent; } }
         if !root.slim: Label { text: root.text; color: P.on-accent; font-weight: 600; }
     }
+    Stop { over: true; press => { root.clicked(); } }
     ta := TouchArea { clicked => { root.clicked(); } }
     Hint {
         text: root.tip;
@@ -523,10 +661,16 @@ export component MainButton inherits Rectangle {
 export component Segments inherits Rectangle {
     in property <[string]> names;
     in property <int> at;
+    // 选的是什么
+    in property <string> label;
+    // 在菜单里
+    in property <bool> menu;
     callback picked(int);
     height: 32px;
     border-radius: 8px;
     background: P.hover;
+    accessible-role: radio-group;
+    accessible-label: root.label;
     HorizontalLayout {
         padding: 2px;
         for n[i] in root.names: Rectangle {
@@ -536,9 +680,14 @@ export component Segments inherits Rectangle {
             background: i == root.at ? P.raised : seg-ta.has-hover ? P.hover : transparent;
             border-width: i == root.at ? 1px : 0px;
             border-color: P.line;
-            accessible-role: button;
+            accessible-role: radio-button;
             accessible-label: n;
+            accessible-checkable: true;
+            accessible-checked: i == root.at;
+            accessible-item-index: i;
+            accessible-item-count: root.names.length;
             accessible-action-default => { root.picked(i); }
+            Stop { round: 6px; menu: root.menu; press => { root.picked(i); } }
             HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
@@ -569,6 +718,12 @@ export component Scroller inherits Rectangle {
     accessible-role: slider;
     accessible-label: T.t("滚动");
     accessible-value: round(root.value * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 5;
+    accessible-orientation: root.flat ? Orientation.horizontal : Orientation.vertical;
+    accessible-action-increment => { root.moved-to(min(1, root.value + 0.05)); root.let-go(); }
+    accessible-action-decrement => { root.moved-to(max(0, root.value - 0.05)); root.let-go(); }
     bar := Rectangle {
         x: root.flat ? root.start : root.width - self.width - 3px;
         y: root.flat ? root.height - self.height - 3px : root.start;
@@ -587,7 +742,7 @@ export component Scroller inherits Rectangle {
         border-width: 1px;
         border-color: P.line2;
         background: P.raised;
-        bubble := Label { x: 12px; width: parent.width - 24px; text: root.hint; font-size: 12px; overflow: elide; }
+        bubble := Label { accessible-role: none; x: 12px; width: parent.width - 24px; text: root.hint; font-size: 12px; overflow: elide; }
     }
     ta := TouchArea {
         pointer-event(e) => {
@@ -605,6 +760,8 @@ export component Scroller inherits Rectangle {
 // 从按钮上方弹出的菜单
 export component Menu inherits Rectangle {
     in property <length> middle;
+    // 是什么菜单
+    in property <string> label;
     property <bool> up;
     x: max(8px, min(P.window-width - self.width - 8px, root.middle - self.width / 2));
     border-radius: 12px;
@@ -614,6 +771,9 @@ export component Menu inherits Rectangle {
     opacity: root.up ? 1 : 0;
     animate opacity { duration: P.quick; easing: ease-out; }
     init => { root.up = true; }
+    accessible-role: list;
+    accessible-id: "role:menu";
+    accessible-label: root.label;
     // 点在空隙里不算点到外面
     TouchArea { }
     @children
@@ -632,18 +792,38 @@ export component MenuRow inherits Rectangle {
     in property <bool> more;
     // 名字太长时折成几行，不截断
     in property <bool> wraps;
+    // 不在菜单里，在面板里
+    in property <bool> free;
+    // 是一个个开关，不是几选一
+    in property <bool> toggles;
     callback clicked();
     height: root.wraps ? max(32px, inside.preferred-height) : 32px;
     preferred-width: inside.preferred-width + 8px;
     accessible-role: button;
+    accessible-id: "role:menu-item";
     accessible-label: root.text;
+    accessible-value: root.note;
+    accessible-description: root.keys == "" ? "" : Keys.now(root.keys, Keys.turn);
+    accessible-checkable: root.on || root.toggles;
+    accessible-checked: root.on;
+    accessible-expandable: root.more;
+    accessible-expanded: false;
     accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { root.clicked(); }
     Rectangle {
         x: 4px;
         width: parent.width - 8px;
         border-radius: 8px;
         background: ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
         ta := TouchArea { clicked => { root.clicked(); } }
+        Stop {
+            menu: !root.free;
+            press => { root.clicked(); }
+            uses(key) => {
+                if (root.more && key == Key.RightArrow) { root.clicked(); return true; }
+                false
+            }
+        }
         if root.on: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
         inside := HorizontalLayout {
             padding-left: 34px;
@@ -680,6 +860,8 @@ export component MenuStep inherits Rectangle {
         framed: false;
         // 字变长变短，两边的按钮不挪
         least: 76px;
+        menu: true;
+        label: root.text;
         text: root.value;
         icon-less: Icons.minus;
         icon-more: Icons.plus;

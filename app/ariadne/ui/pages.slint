@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Keycap, IconButton, Slider } from "parts.slint";
+import { P, Icons, Icon, Label, Keycap, IconButton, Slider, Stop, RowStop, Keys } from "parts.slint";
 import { SpeedButton, Volume } from "desks.slint";
 import { Lock, Tune, Look } from "types.slint";
 
@@ -165,8 +165,11 @@ component LyricLine inherits Rectangle {
     callback picked();
     callback menu(length, length);
     accessible-role: button;
-    accessible-label: root.line.text;
-    accessible-action-default => { root.picked(); }
+    accessible-label: root.line.text + (root.line.more != "" && Look.translate ? "\n" + root.line.more : "");
+    accessible-enabled: root.timed;
+    accessible-checkable: root.current;
+    accessible-checked: root.current;
+    accessible-action-default => { if (root.timed) { root.picked(); } }
     Rectangle {
         border-radius: 8px;
         background: !root.timed ? transparent : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
@@ -361,6 +364,8 @@ export component Song inherits Rectangle {
                     from: Tune.from;
                     to: Tune.to;
                     label: T.t("进度");
+                    said: root.time-now + " / " + root.time-total;
+                    runs: true;
                     enabled: root.can-play;
                     value: root.progress;
                     hover-text: root.time-hover;
@@ -370,9 +375,9 @@ export component Song inherits Rectangle {
                 }
                 HorizontalLayout {
                     height: 16px;
-                    Label { text: root.time-now; font-size: 11px; color: P.ink2; }
+                    Label { accessible-role: none; text: root.time-now; font-size: 11px; color: P.ink2; }
                     Rectangle { }
-                    Label { text: root.time-total; font-size: 11px; color: P.ink3; }
+                    Label { accessible-role: none; text: root.time-total; font-size: 11px; color: P.ink3; }
                 }
                 Rectangle { height: 8px; }
                 HorizontalLayout {
@@ -399,7 +404,9 @@ export component Song inherits Rectangle {
                         animate background { duration: P.quick; easing: ease-out; }
                         accessible-role: button;
                         accessible-label: root.playing ? T.t("暂停") : T.t("播放");
+                        accessible-enabled: root.can-play;
                         accessible-action-default => { root.act("play"); }
+                        Stop { on: root.can-play; round: 26px; over: true; press => { root.act("play"); } }
                         Icon { size: 28px; filled: true; commands: root.playing ? Icons.pause : Icons.play; ink: P.on-accent; }
                         big := TouchArea { enabled: root.can-play; clicked => { root.act("play"); } }
                     }
@@ -440,10 +447,20 @@ export component Song inherits Rectangle {
 component TrackRow inherits Rectangle {
     in property <Track> track;
     in property <bool> current;
+    in property <int> index;
+    in property <int> count;
+    // 键盘停的那一行
+    in property <bool> aimed;
     callback play();
+    callback move(int);
     height: 52px;
     accessible-role: list-item;
     accessible-label: root.track.title;
+    accessible-value: root.track.artist;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
     accessible-action-default => { root.play(); }
     Rectangle {
         x: 6px;
@@ -465,6 +482,7 @@ component TrackRow inherits Rectangle {
             if root.track.artist != "": Label { text: root.track.artist; overflow: elide; font-size: 12px; color: P.ink2; }
         }
         ta := TouchArea { clicked => { root.play(); } }
+        RowStop { list: 4; aimed: root.aimed; move(by) => { root.move(by); } press => { root.play(); } }
     }
 }
 
@@ -498,9 +516,26 @@ export component TrackList inherits Rectangle {
         width: parent.width;
         height: parent.height - 50px;
         horizontal-scrollbar-policy: always-off;
+        accessible-role: AccessibleRole.list;
+        accessible-label: T.t("曲目");
+        // 键盘停在第几行；-1 是停在正放的那一行
+        property <int> cursor: -1;
+        property <int> now: root.at;
+        changed now => { self.cursor = -1; }
+        property <int> aimed: self.cursor >= 0 ? self.cursor : max(0, self.now);
+        function go(to: int) {
+            if (to >= 0 && to < root.tracks.length) {
+                self.cursor = to;
+                self.ensure-row-visible(to, ScrollBehavior.instant);
+            }
+        }
         for t[i] in root.tracks: TrackRow {
             track: t;
             current: i == root.at;
+            index: i;
+            count: root.tracks.length;
+            aimed: i == list.aimed;
+            move(by) => { list.go(i + by); }
             play => { root.play(i); }
         }
     }
@@ -511,7 +546,7 @@ component KeyHelp inherits HorizontalLayout {
     in property <string> keys;
     spacing: 6px;
     Keycap { text: root.keys; }
-    Label { text: root.text; font-size: 12px; color: P.ink3; }
+    Label { accessible-description: Keys.now(root.keys, Keys.turn); text: root.text; font-size: 12px; color: P.ink3; }
 }
 
 // 什么都没打开时
@@ -531,7 +566,7 @@ export component Unlock inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: T.t("此文件受密码保护"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { accessible-id: "role:heading"; text: T.t("此文件受密码保护"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
     Label { text: T.t("密码仅在本次运行期间保留，不会写入磁盘"); color: P.ink2; horizontal-alignment: center; }
     Rectangle { height: 24px; }
@@ -546,7 +581,7 @@ export component Unlock inherits VerticalLayout {
             border-color: input.has-focus ? P.accent : P.line2;
             background: P.raised;
             clip: true;
-            if input.text == "" && input.preedit-text == "": Label { x: 12px; text: T.t("密码"); color: P.ink3; }
+            if input.text == "" && input.preedit-text == "": Label { accessible-role: none; x: 12px; text: T.t("密码"); color: P.ink3; }
             input := TextInput {
                 property <int> tries: Lock.tries;
                 property <bool> seen;
@@ -577,12 +612,13 @@ export component Unlock inherits VerticalLayout {
             accessible-role: button;
             accessible-label: T.t("打开");
             accessible-action-default => { Lock.go(input.text); }
+            Stop { over: true; press => { Lock.go(input.text); } }
             go-text := Label { text: T.t("打开"); color: P.on-accent; font-weight: 600; }
             ta := TouchArea { clicked => { Lock.go(input.text); } }
         }
     }
     Rectangle { height: 12px; }
-    Label { height: 20px; text: Lock.busy ? T.t("正在打开…") : Lock.tries > 0 ? T.t("密码错误，请重试") : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
+    Label { accessible-live-region: AccessibleLiveness.assertive; height: 20px; text: Lock.busy ? T.t("正在打开…") : Lock.tries > 0 ? T.t("密码错误，请重试") : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
 }
 
 // 居中的大按钮
@@ -601,6 +637,7 @@ component Wide inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
+    Stop { over: root.main; press => { root.clicked(); } }
     words := Label { text: root.text; color: root.main ? P.on-accent : P.ink; font-weight: root.main ? 600 : 400; }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -625,13 +662,15 @@ export component Trouble inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: T.t("无法打开此文件"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { accessible-id: "role:heading"; text: T.t("无法打开此文件"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
     HorizontalLayout {
         alignment: center;
         reason := Label {
             width: min(560px, root.width - 80px);
             text: root.why;
+            accessible-live-region: AccessibleLiveness.assertive;
+            accessible-label: T.t("无法打开此文件") + "\n" + root.why;
             wrap: word-wrap;
             color: P.ink2;
             horizontal-alignment: center;
@@ -662,7 +701,7 @@ export component Welcome inherits VerticalLayout {
         }
     }
     Rectangle { height: 20px; }
-    Label { text: T.t("将文件拖放到此处"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    Label { accessible-id: "role:heading"; text: T.t("将文件拖放到此处"); font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     Rectangle { height: 8px; }
     HorizontalLayout {
         padding-left: 40px;

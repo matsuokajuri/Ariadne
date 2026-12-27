@@ -1,0 +1,475 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -138,40 +138,6 @@
+ name = "i_slint_backend_winit"
+ path = "lib.rs"
+ 
+-[[test]]
+-name = "hidden_window_frame_throttle"
+-path = "tests/hidden_window_frame_throttle.rs"
+-harness = false
+-
+-[[test]]
+-name = "hide_from_window_event"
+-path = "tests/hide_from_window_event.rs"
+-harness = false
+-
+-[[test]]
+-name = "hide_with_external_reference"
+-path = "tests/hide_with_external_reference.rs"
+-harness = false
+-
+-[[test]]
+-name = "initial_window_icon"
+-path = "tests/initial_window_icon.rs"
+-harness = false
+-required-features = [
+-    "x11",
+-    "renderer-software",
+-]
+-
+-[[test]]
+-name = "menubar_borrow"
+-path = "tests/menubar_borrow.rs"
+-harness = false
+-
+-[[test]]
+-name = "redraw_before_reshow"
+-path = "tests/redraw_before_reshow.rs"
+-harness = false
+-
+ [dependencies.bytemuck]
+ version = "1.13.1"
+ features = ["derive"]
+diff --git a/accesskit.rs b/accesskit.rs
+--- a/accesskit.rs
++++ b/accesskit.rs
+@@ -18,7 +18,7 @@
+ use i_slint_core::api::Window;
+ use i_slint_core::input::FocusReason;
+ use i_slint_core::item_tree::{ItemTreeRc, ItemTreeRef, ItemTreeWeak};
+-use i_slint_core::items::{ItemRc, WindowItem};
++use i_slint_core::items::{AccessibleRole, ItemRc, WindowItem};
+ use i_slint_core::lengths::{LogicalPoint, ScaleFactor};
+ use i_slint_core::window::{PopupWindowLocation, WindowInner};
+ use i_slint_core::{properties::PropertyTracker, window::WindowAdapter};
+@@ -51,6 +51,8 @@
+     global_property_tracker: Pin<Box<AccessibilityPropertyTracker>>,
+     pending_update: bool,
+     initial_tree_sent: bool,
++    /// The node the application's own tree was last sent for.
++    content_at: Option<NodeId>,
+ }
+ 
+ impl AccessKitAdapter {
+@@ -80,6 +82,8 @@
+                     },
+                 )),
+                 text_state: Default::default(),
++                content: None,
++                has_content: false,
+             },
+             global_property_tracker: Box::pin(PropertyTracker::new_with_dirty_handler(
+                 AccessibilityPropertyDirtyHandler {
+@@ -88,6 +92,52 @@
+             )),
+             pending_update: false,
+             initial_tree_sent: false,
++            content_at: None,
++        }
++    }
++
++    pub fn is_read(&self) -> bool {
++        self.initial_tree_sent
++    }
++
++    /// Sends a whole tree, and the application's own one with it if there is an item for it.
++    fn send_new_tree(&mut self, window_adapter_weak: &Weak<WinitWindowAdapter>) {
++        let content = crate::content::installed().and_then(|c| c.whole());
++        self.nodes.has_content = content.is_some();
++        let mut focus = None;
++        let content_at = self.content_at;
++        self.inner.update_if_active(|| {
++            let mut update =
++                self.nodes.build_new_tree(window_adapter_weak, self.global_property_tracker.as_ref());
++            // Its node can only have the focus once the tree that takes its place is known.
++            if self.nodes.content == Some(update.focus) && content_at != self.nodes.content {
++                focus = Some(update.focus);
++                update.focus = self.nodes.root_node_id;
++            }
++            update
++        });
++        self.content_at = self.nodes.content;
++        if let Some(content) = content.filter(|_| self.content_at.is_some()) {
++            self.inner.update_if_active(|| content);
++        }
++        if let Some(focus) = focus {
++            self.inner.update_if_active(|| TreeUpdate {
++                nodes: Vec::new(),
++                tree: None,
++                tree_id: TreeId::ROOT,
++                focus,
++            });
++        }
++    }
++
++    pub fn update_content(&mut self, update: TreeUpdate) {
++        if !self.initial_tree_sent || self.pending_update {
++            return;
++        }
++        if self.content_at.is_some() {
++            self.inner.update_if_active(|| update);
++        } else {
++            self.reload_tree();
+         }
+     }
+ 
+@@ -109,18 +159,15 @@
+     ) -> Option<DeferredAccessKitAction> {
+         match window_event {
+             accesskit_winit::WindowEvent::InitialTreeRequested => {
+-                self.inner.update_if_active(|| {
+-                    self.nodes.build_new_tree(
+-                        &self.window_adapter_weak,
+-                        self.global_property_tracker.as_ref(),
+-                    )
+-                });
++                self.content_at = None;
++                self.send_new_tree(&self.window_adapter_weak.clone());
+                 self.initial_tree_sent = true;
+                 None
+             }
+             accesskit_winit::WindowEvent::ActionRequested(r) => self.handle_request(r),
+             accesskit_winit::WindowEvent::AccessibilityDeactivated => {
+                 self.initial_tree_sent = false;
++                self.content_at = None;
+                 self.nodes.text_state.clear_all();
+                 None
+             }
+@@ -147,6 +194,9 @@
+     }
+ 
+     fn handle_request(&self, request: ActionRequest) -> Option<DeferredAccessKitAction> {
++        if request.target_tree != TreeId::ROOT {
++            return Some(DeferredAccessKitAction::Content(request));
++        }
+         let a = match request.action {
+             Action::Click => AccessibilityAction::Default,
+             Action::Focus => {
+@@ -215,9 +265,10 @@
+             let mut self_ = self_cell.borrow_mut();
+             let self_ = &mut *self_;
+             self_.pending_update = false;
+-            self_.inner.update_if_active(|| {
+-                self_.nodes.build_new_tree(&win, self_.global_property_tracker.as_ref())
+-            })
++            // Nobody reads yet: whoever comes first is sent everything then.
++            if self_.initial_tree_sent {
++                self_.send_new_tree(&win);
++            }
+         });
+     }
+ 
+@@ -380,6 +431,9 @@
+     text_state: i_slint_core::item_rendering::ItemCache<
+         i_slint_core::textlayout::sharedparley::CachedTextInputAccessibilityState,
+     >,
++    /// The node whose place the application's own tree takes, and whether it has one.
++    content: Option<NodeId>,
++    has_content: bool,
+ }
+ 
+ impl NodeCollection {
+@@ -413,6 +467,8 @@
+                     .or_else(|| window_inner.try_component().map(ItemRc::new_root))
+                     .map(|focus_item| self.find_node_id_by_item_rc(focus_item))
+             })
++            // What the window shows has the keyboard when nothing in particular has it.
++            .map(|id| self.content.filter(|_| id == self.root_node_id).unwrap_or(id))
+             .unwrap_or(self.root_node_id)
+     }
+ 
+@@ -511,7 +567,20 @@
+             })
+             .collect::<Vec<_>>();
+ 
++        let is_content = self.has_content
++            && item.accessible_string_property(AccessibleStringProperty::Id).as_deref()
++                == Some(crate::content::ID);
++        if is_content {
++            self.content = Some(id);
++        }
++        let shows_children_itself = !is_content && speaks_for_children(&item);
++
+         let descendant_children = i_slint_core::accessibility::accessible_descendents(&item)
++            .filter(|_| !is_content)
++            .filter(|child| {
++                !(shows_children_itself
++                    && matches!(child.accessible_role(), AccessibleRole::Text | AccessibleRole::Image))
++            })
+             .map(|child| {
+                 self.build_node_for_item_recursively(
+                     child,
+@@ -660,6 +729,7 @@
+             .collect::<Vec<_>>();
+ 
+         self.all_nodes.clear();
++        self.content = None;
+         let mut nodes = Vec::new();
+ 
+         let root_id = property_tracker.evaluate_as_dependency_root(|| {
+@@ -698,7 +768,8 @@
+         } else {
+             (
+                 match item.accessible_role() {
+-                    i_slint_core::items::AccessibleRole::None => Role::Unknown,
++                    // Nothing to stop at, but what is in it still counts.
++                    i_slint_core::items::AccessibleRole::None => Role::GenericContainer,
+                     i_slint_core::items::AccessibleRole::Button => Role::Button,
+                     i_slint_core::items::AccessibleRole::Checkbox => Role::CheckBox,
+                     i_slint_core::items::AccessibleRole::Combobox => Role::ComboBox,
+@@ -773,7 +844,12 @@
+             node.set_disabled();
+         }
+ 
+-        if !item.is_visible() {
++        // An image nobody named and a text without letters say nothing.
++        let mute = matches!(role, Role::Image | Role::Label)
++            && item
++                .accessible_string_property(AccessibleStringProperty::Label)
++                .is_none_or(|l| l.trim().is_empty());
++        if !item.is_visible() || mute {
+             node.set_hidden();
+         }
+ 
+@@ -807,7 +883,31 @@
+         }
+ 
+         if let Some(id) = item.accessible_string_property(AccessibleStringProperty::Id) {
+-            node.set_author_id(id.to_string());
++            if self.has_content && id == crate::content::ID {
++                node.set_tree_id(crate::content::TREE);
++                // The content's own tree is in logical pixels from the item's top left corner.
++                node.set_transform(
++                    accesskit::Affine::translate(physical_origin.to_vector().to_tuple())
++                        * accesskit::Affine::scale(scale_factor.get() as f64),
++                );
++                node.set_bounds(accesskit::Rect {
++                    x0: 0.,
++                    y0: 0.,
++                    x1: geometry.width() as f64,
++                    y1: geometry.height() as f64,
++                });
++            } else if let Some(role) = refined_role(&id) {
++                node.set_role(role);
++                // A text is named by its value; anything else by its label.
++                if role != Role::Label
++                    && let Some(text) = node.value().map(str::to_owned)
++                {
++                    node.clear_value();
++                    node.set_label(text);
++                }
++            } else {
++                node.set_author_id(id.to_string());
++            }
+         }
+ 
+         if item
+@@ -829,9 +929,11 @@
+                 | Role::MultilineTextInput
+                 | Role::NumberInput
+                 | Role::PasswordInput
++                | Role::RadioButton
+                 | Role::SearchInput
+                 | Role::Slider
+                 | Role::SpinButton
++                | Role::Switch
+                 | Role::Tab
+                 | Role::TextInput
+         ) {
+@@ -948,6 +1050,39 @@
+ 
+         node
+     }
++}
++
++/// Whether the label of `item` already says what the texts and images in it show.
++fn speaks_for_children(item: &ItemRc) -> bool {
++    matches!(
++        item.accessible_role(),
++        AccessibleRole::Button
++            | AccessibleRole::Checkbox
++            | AccessibleRole::Combobox
++            | AccessibleRole::Image
++            | AccessibleRole::ListItem
++            | AccessibleRole::ProgressIndicator
++            | AccessibleRole::RadioButton
++            | AccessibleRole::Slider
++            | AccessibleRole::Spinbox
++            | AccessibleRole::Switch
++            | AccessibleRole::Tab
++            | AccessibleRole::Text
++    )
++}
++
++/// The roles Slint has no name for, asked for with an accessible-id.
++fn refined_role(id: &str) -> Option<Role> {
++    Some(match id {
++        "role:menu" => Role::Menu,
++        "role:menu-item" => Role::MenuItem,
++        "role:menu-item-radio" => Role::MenuItemRadio,
++        "role:dialog" => Role::Dialog,
++        "role:heading" => Role::Heading,
++        "role:toolbar" => Role::Toolbar,
++        "role:status" => Role::Status,
++        _ => return None,
++    })
+ }
+ 
+ type AccessibilityPropertyTracker = PropertyTracker<true, AccessibilityPropertyDirtyHandler>;
+@@ -1003,17 +1138,23 @@
+ pub enum DeferredAccessKitAction {
+     SetFocus(ItemRc),
+     InvokeAccessibleAction(ItemRc, AccessibilityAction),
++    Content(ActionRequest),
+ }
+ 
+ impl DeferredAccessKitAction {
+     pub fn invoke(&self, window: &Window) {
+         match self {
+             DeferredAccessKitAction::SetFocus(item) => {
+-                // pretend this event was caused by a mouse for compatibility purposes
+-                WindowInner::from_pub(window).set_focus_item(item, true, FocusReason::PointerClick);
++                // As from the code: what takes the focus from the keyboard only is meant too.
++                WindowInner::from_pub(window).set_focus_item(item, true, FocusReason::Programmatic);
+             }
+             DeferredAccessKitAction::InvokeAccessibleAction(item, accessibility_action) => {
+                 item.accessible_action(accessibility_action);
++            }
++            DeferredAccessKitAction::Content(request) => {
++                if let Some(content) = crate::content::installed() {
++                    content.act(request.clone());
++                }
+             }
+         }
+     }
+diff --git a/content.rs b/content.rs
+new file mode 100644
+--- /dev/null
++++ b/content.rs
+@@ -0,0 +1,102 @@
++// Added by Ariadne (see patches/ariadne-content-tree.patch), under the crate's licence.
++// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
++
++//! A part of the accessibility tree that the application builds itself, for what it draws as
++//! pictures: the text of a page, the cells of a table.
++//!
++//! The item with the accessible-id [`ID`] stands for it. Its place in the tree is taken by the
++//! tree the application gives, which has node IDs of its own, and while no item with a role of
++//! its own has the focus, the focus is where that tree says.
++
++use std::cell::RefCell;
++use std::rc::Rc;
++
++use accesskit::{ActionRequest, TreeId, TreeUpdate, Uuid};
++use i_slint_core::api::Window;
++use i_slint_core::window::WindowInner;
++
++use crate::winitwindowadapter::WinitWindowAdapter;
++
++/// The accessible-id of the item the content is shown in.
++pub const ID: &str = "content";
++
++/// The tree the content's nodes belong to.
++pub const TREE: TreeId = TreeId(Uuid::from_u128(0x5a_a5c1_0b7d_4e0e_9d53_6b1f_7a21_a7e1));
++
++/// What the application does for assistive technology.
++pub trait Content {
++    /// All of the tree, with its `tree` set, for a reader that knows nothing of it yet.
++    /// `None` while there is nothing to show: the item is an ordinary one then.
++    fn whole(&self) -> Option<TreeUpdate>;
++    /// Something is asked of one of the tree's nodes.
++    fn act(&self, request: ActionRequest);
++}
++
++thread_local! {
++    static CONTENT: RefCell<Option<Rc<dyn Content>>> = const { RefCell::new(None) };
++}
++
++/// Sets who builds the content. There is one, whichever window has the item.
++pub fn install(content: Rc<dyn Content>) {
++    CONTENT.with(|c| *c.borrow_mut() = Some(content));
++}
++
++pub(crate) fn installed() -> Option<Rc<dyn Content>> {
++    CONTENT.with(|c| c.borrow().clone())
++}
++
++/// Why the window's adapter can't be had.
++enum Away {
++    /// There is none.
++    Gone,
++    /// It is at work. Building the tree can run the application's own callbacks, which may well
++    /// come here.
++    Busy,
++}
++
++fn with_adapter<R>(
++    window: &Window,
++    f: impl FnOnce(&mut crate::accesskit::AccessKitAdapter) -> R,
++) -> Result<R, Away> {
++    let adapter = WindowInner::from_pub(window).window_adapter();
++    let adapter = adapter.internal(i_slint_core::InternalToken).ok_or(Away::Gone)?;
++    let adapter = (adapter as &dyn std::any::Any).downcast_ref::<WinitWindowAdapter>();
++    let cell = adapter.and_then(|a| a.accesskit_adapter()).ok_or(Away::Gone)?;
++    let mut access = cell.try_borrow_mut().map_err(|_| Away::Busy)?;
++    Ok(f(&mut access))
++}
++
++/// Whether anything reads the window's accessibility tree at the moment.
++pub fn is_read(window: &Window) -> bool {
++    match with_adapter(window, |a| a.is_read()) {
++        Ok(read) => read,
++        // Nobody else has a tree built.
++        Err(Away::Busy) => true,
++        Err(Away::Gone) => false,
++    }
++}
++
++/// Sends what has changed of the content. Before the first time and when there was nothing to
++/// show, [`Content::whole`] is asked instead.
++pub fn update(window: &Window, update: TreeUpdate) {
++    if let Err(Away::Busy) = with_adapter(window, |a| a.update_content(update)) {
++        reload_later(window);
++    }
++}
++
++/// The content came to be or is gone: the item is to be looked at again.
++pub fn reload(window: &Window) {
++    if let Err(Away::Busy) = with_adapter(window, |a| a.reload_tree()) {
++        reload_later(window);
++    }
++}
++
++/// What is being sent right now no longer holds: once that is done, all of it goes again.
++fn reload_later(window: &Window) {
++    let adapter = Rc::downgrade(&WindowInner::from_pub(window).window_adapter());
++    i_slint_core::timers::Timer::single_shot(Default::default(), move || {
++        if let Some(adapter) = adapter.upgrade() {
++            reload(adapter.window());
++        }
++    });
++}
+diff --git a/lib.rs b/lib.rs
+--- a/lib.rs
++++ b/lib.rs
+@@ -122,6 +122,8 @@
+ 
+ #[cfg(enable_accesskit)]
+ mod accesskit;
++#[cfg(enable_accesskit)]
++pub mod content;
+ #[cfg(muda)]
+ mod muda;
+ #[cfg(xdg_desktop_settings)]

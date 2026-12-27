@@ -2455,6 +2455,18 @@ msgstr "Erro do navegador"
 msgid "没有内容"
 msgstr "Sem conteúdo"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Imagem, link para a página {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Imagem, link para {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Imagem"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Comentários"
@@ -3248,6 +3260,62 @@ msgstr "Copiando a imagem…"
 msgid "无法打开文件所在位置"
 msgstr "Não foi possível abrir o local do arquivo"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "Arquivo {n} de {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "Esta página não contém texto para leitura"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Lendo esta página…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Página {page} de {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Em branco {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Gráfico"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Planilha"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from} até {to} selecionado"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Caixa de texto"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Fórmula"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Imagem {n} de {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "A navegação com cursor só está disponível em documentos"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "Navegação com cursor ativada"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "Navegação com cursor desativada"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Lendo a pasta…"
@@ -3283,10 +3351,6 @@ msgstr "Escolher um arquivo de legenda"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Legendas"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Caixa de texto"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Painéis de camadas, partes e outros"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Menu de atalho"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Configurações"
 
@@ -3676,6 +3744,10 @@ msgstr "Próxima correspondência"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Correspondência anterior"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "Navegação com cursor"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "Quando ativado, não é possível copiar texto de PDFs que não permitem cópia"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Mostra um cursor na página. Mova-o com as teclas de seta e mantenha Shift pressionada para selecionar texto"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "Ao usar um leitor de tela"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Nunca"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "E-books e romances"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Digite um texto para visualizar esta fonte"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Capítulo atual"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Barra lateral"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Pausar apresentação de slides"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Retomar apresentação de slides"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Barra de título"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Fechar"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Velocidade de reprodução"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "Repetição A-B: definir início"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Próxima faixa"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Velocidade de reprodução"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Copiar imagem atual"
 
@@ -5863,6 +5959,10 @@ msgstr "Diminuir tamanho da fonte"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Tamanho da fonte {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Redefinir"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "Conteúdo incompleto: {why}"
 msgid "滚动"
 msgstr "Rolar"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Redefinir"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "Esta página não pode ser exibida"
@@ -5967,6 +6063,10 @@ msgstr "Esta página não pode ser exibida"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Localizar texto"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Páginas"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "Nenhuma configuração correspondente encontrada"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Célula atual"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Conteúdo da célula"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Recolher o conteúdo da célula"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Expandir o conteúdo da célula"

@@ -85,6 +85,7 @@ Darüber hinaus werden bei Videos die Bedienelemente über dem Bild eingeblendet
 - **Einheitliche Bedienung**: Die Tastenkombinationen und die Position der Schaltflächen für Dateiwechsel, Vollbild, Zoom und Dateiinformationen sind bei allen Dateitypen gleich. Nur die Werkzeuge dazwischen richten sich nach dem Dateityp.
 - **Dateiinformationen**: Mit <kbd>I</kbd> zeigen Sie die Details einer Datei an, zum Beispiel Zeitpunkt, Ort und Gerät der Aufnahme bei einem Foto, den Autor eines Dokuments oder die Codierung eines Videos.
 - **Suchen und Kopieren**: In Dokumenten, E-Books und Tabellen kann Text gesucht, markiert und kopiert werden. Links lassen sich öffnen, und anschließend können Sie zur vorherigen Position zurückkehren.
+- **Bildschirmsprachausgabe**: Die Oberfläche und die Inhalte von Dokumenten, E-Books und Tabellen werden über die Windows-Schnittstelle für Barrierefreiheit bereitgestellt, einschließlich Überschriften, Links und Alternativtexten von Bildern. <kbd>F7</kbd> schaltet die Textcursor-Navigation ein; danach lässt sich der Cursor in Dokumenten mit den Pfeiltasten bewegen und Text auswählen.
 - **Kommentare und nachverfolgte Änderungen**: Kommentare aus PDF-, Word- und PowerPoint-Dokumenten werden links aufgelistet; ein Klick führt zur jeweiligen Stelle. Bei Dokumenten mit nachverfolgten Änderungen können Sie zwischen „Endgültige Version“ und „Änderungen anzeigen“ wechseln.
 - **Kennwortgeschützte Dokumente**: Verschlüsselte PDF- und Office-Dokumente können nach Eingabe des Kennworts angezeigt werden. Kennwörter werden nicht auf den Datenträger geschrieben.
 - **Untertitel**: Eingebettete und externe SRT-, ASS- und grafische Blu-ray-Untertitel werden unterstützt; die Textcodierung wird automatisch erkannt. ASS-Untertitel behalten ihre ursprüngliche Position, Farbe und Animation.
@@ -146,6 +147,7 @@ Wenn der Inhalt einer Datei nicht vollständig gelesen werden konnte (zum Beispi
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Suchen · nächster Treffer; mit gedrückter <kbd>Shift</kbd>-Taste vorheriger Treffer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Markierten Text, markierte Zellen oder das aktuelle Bild kopieren · alles markieren |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Zur Position vor dem Öffnen eines Links zurückkehren |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Textcursor-Navigation · Kontextmenü |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Aktuelle Datei im Bearbeitungsprogramm öffnen |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Ordner der aktuellen Datei öffnen |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Eine oder mehrere Dateien öffnen; Dateien können auch in das Fenster gezogen werden |

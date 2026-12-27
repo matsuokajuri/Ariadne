@@ -125,8 +125,6 @@ dependencies = [
 [[package]]
 name = "accesskit_windows"
 version = "0.35.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "498668b90da9995302a0055aaecad4756932333da2ddef6baee1c00844c430fc"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -371,6 +369,8 @@ dependencies = [
 name = "ariadne"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_consumer",
  "arboard",
  "ariadne-codecs",
  "ariadne-lang",
@@ -379,6 +379,8 @@ dependencies = [
  "cpal",
  "embed-resource",
  "encoding_rs",
+ "i-slint-backend-winit",
+ "i-slint-core",
  "i-slint-renderer-femtovg",
  "pollster",
  "rayon",
@@ -3158,9 +3160,9 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-winit"
 version = "1.19.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d170c0918bd38f3afd3dcced2056f8741b8652867ab2554d58a47ad870eab09"
 dependencies = [
+ "accesskit",
+ "accesskit_winit",
  "arboard",
  "block2 0.6.2",
  "cfg_aliases",
@@ -3260,6 +3262,7 @@ version = "1.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8764dedbc051cd5813c320dfe91e0c5be99169f171e1385c6fc183ae7e1b90ba"
 dependencies = [
+ "accesskit",
  "bitflags 2.13.2",
  "bytemuck",
  "chrono",

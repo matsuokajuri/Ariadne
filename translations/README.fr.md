@@ -85,6 +85,7 @@ En outre, les commandes vidéo s’affichent sur l’image et se masquent lorsqu
 - **Utilisation homogène** : les raccourcis et l’emplacement des boutons permettant de changer de fichier, de passer en plein écran, de zoomer et d’afficher les informations sont identiques pour tous les types de fichiers. Seuls les outils situés entre ces boutons varient selon le type.
 - **Informations sur le fichier** : appuyez sur <kbd>I</kbd> pour afficher les détails d’un fichier, par exemple la date, le lieu et l’appareil de prise de vue d’une photo, l’auteur d’un document ou l’encodage d’une vidéo.
 - **Rechercher et copier** : vous pouvez rechercher, sélectionner et copier du texte dans les documents, les livres numériques et les tableaux. Les liens peuvent être ouverts, et vous pouvez ensuite revenir à la position précédente.
+- **Lecteurs d’écran** : l’interface et le contenu des documents, des livres numériques et des tableaux sont accessibles par l’interface d’accessibilité de Windows, y compris les titres, les liens et le texte de remplacement des images. Appuyez sur <kbd>F7</kbd> pour activer la navigation au curseur, puis utilisez les touches de direction pour déplacer le curseur et sélectionner du texte dans les documents.
 - **Commentaires et suivi des modifications** : les commentaires des documents PDF, Word et PowerPoint sont répertoriés à gauche ; cliquez sur l’un d’eux pour y accéder. Pour les documents comportant des modifications suivies, vous pouvez basculer entre « Version finale » et « Afficher les modifications ».
 - **Documents protégés par mot de passe** : saisissez le mot de passe pour afficher les documents PDF et Office chiffrés. Les mots de passe ne sont pas écrits sur le disque.
 - **Sous-titres** : les sous-titres SRT, ASS et graphiques Blu-ray, intégrés ou externes, sont pris en charge, et l’encodage du texte est détecté automatiquement. Les sous-titres ASS conservent leur position, leurs couleurs et leur animation d’origine.
@@ -146,6 +147,7 @@ Lorsque le contenu d’un fichier n’a pas pu être lu intégralement (par exem
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Rechercher · résultat suivant ; avec <kbd>Shift</kbd> enfoncée, résultat précédent |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copier le texte ou les cellules sélectionnés, ou l’image actuelle · tout sélectionner |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Revenir à la position précédant l’ouverture d’un lien |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Navigation au curseur · Menu contextuel |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Ouvrir le fichier actuel dans un éditeur |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Ouvrir l’emplacement du fichier actuel |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Ouvrir un ou plusieurs fichiers ; les fichiers peuvent aussi être déposés dans la fenêtre |

@@ -313,6 +313,12 @@ wgpu-hal = { path = "third_party/wgpu-hal" }
 # Slint's femtovg renderer with a pass between the scene and the window's surface
 # (third_party/i-slint-renderer-femtovg/patches), for HDR output and display profiles.
 i-slint-renderer-femtovg = { path = "third_party/i-slint-renderer-femtovg" }
+# Slint's winit backend that lets the application give the accessibility tree of what it draws as
+# pictures (third_party/i-slint-backend-winit/patches): the text of pages, the cells of tables.
+i-slint-backend-winit = { path = "third_party/i-slint-backend-winit" }
+# AccessKit's Windows adapter with the level of headings where Windows' own Narrator looks for it
+# (third_party/accesskit_windows/patches).
+accesskit_windows = { path = "third_party/accesskit_windows" }
 # parley with a stricter choice of fonts (third_party/parley/patches, and third_party/parley-ui/patches
 # for the version Slint uses): a font without "ế" that has "ê" and "´" but doesn't say where the
 # accent goes no longer counts as having the letter.

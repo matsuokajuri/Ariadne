@@ -596,12 +596,11 @@ impl Session for EpubSession {
                 },
             })
             .collect();
-        out.pictures = self
-            .shared
-            .pages
-            .pictures(page)
-            .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
-            .collect();
+        for (a, alt) in self.shared.pages.pictures(page) {
+            let a = [a[0] / w, a[1] / h, a[2] / w, a[3] / h];
+            out.pictures.push(a);
+            out.told.extend(alt.map(|s| (a, Arc::clone(s))));
+        }
         Some(Ok(Arc::new(out)))
     }
     fn contents(&self) -> Option<Arc<[ContentsEntry]>> {

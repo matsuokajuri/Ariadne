@@ -85,6 +85,7 @@ Ponadto elementy sterujące wideo są wyświetlane na obrazie i znikają, gdy my
 - **Jednolita obsługa**: skróty klawiaturowe i położenie przycisków służących do przełączania plików, włączania pełnego ekranu, zmiany powiększenia i wyświetlania informacji są takie same dla wszystkich typów plików. Zależnie od typu pliku zmieniają się tylko narzędzia pośrodku.
 - **Informacje o pliku**: naciśnij klawisz <kbd>I</kbd>, aby wyświetlić szczegóły pliku, na przykład datę i miejsce wykonania zdjęcia oraz użyte urządzenie, autora dokumentu lub kodek wideo.
 - **Wyszukiwanie i kopiowanie**: w dokumentach, książkach elektronicznych i tabelach można wyszukiwać, zaznaczać i kopiować tekst. Można też otwierać linki, a następnie wracać do poprzedniego miejsca.
+- **Czytniki ekranu**: interfejs oraz zawartość dokumentów, e-booków i tabel są dostępne przez interfejs ułatwień dostępu systemu Windows, łącznie z nagłówkami, linkami i tekstem alternatywnym obrazów. Klawisz <kbd>F7</kbd> włącza przeglądanie z kursorem, w którym klawisze strzałek przesuwają kursor i zaznaczają tekst w dokumentach.
 - **Komentarze i prześledzone zmiany**: komentarze z dokumentów PDF, Word i PowerPoint są wymienione po lewej stronie, a kliknięcie komentarza powoduje przejście do odpowiedniego miejsca. W dokumentach z prześledzonymi zmianami można przełączać się między widokami „Wersja końcowa” i „Pokaż zmiany”.
 - **Dokumenty chronione hasłem**: zaszyfrowane dokumenty PDF i Office można wyświetlić po wprowadzeniu hasła. Hasła nie są zapisywane na dysku.
 - **Napisy**: obsługiwane są osadzone i zewnętrzne napisy SRT i ASS oraz graficzne napisy Blu-ray, a kodowanie tekstu jest wykrywane automatycznie. Napisy ASS zachowują oryginalne położenie, kolory i animacje.
@@ -146,6 +147,7 @@ Jeśli nie udało się odczytać całej zawartości pliku (na przykład dostępn
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Wyszukiwanie · następny wynik; z naciśniętym klawiszem <kbd>Shift</kbd> poprzedni wynik |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Kopiowanie zaznaczonego tekstu, zaznaczonych komórek lub bieżącego obrazu · zaznaczenie wszystkiego |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Powrót do miejsca sprzed otwarcia linku |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Przeglądanie z kursorem · Menu skrótów |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Otwarcie bieżącego pliku w programie do edycji |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Otwarcie lokalizacji bieżącego pliku |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Otwarcie jednego lub wielu plików; pliki można też przeciągnąć do okna |

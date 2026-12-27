@@ -81,6 +81,8 @@ pub(crate) enum Item {
         y: f32,
         w: f32,
         h: f32,
+        /// What the book says it shows; empty when it is only there to look nice.
+        alt: Option<Arc<str>>,
     },
     /// What the glyphs of a line say; draws nothing.
     Text(TextLine),
@@ -240,14 +242,17 @@ impl Pages {
             })
     }
 
-    /// The boxes of the pictures of page `i`: left, top, right and bottom (CSS px).
-    pub fn pictures(&self, i: usize) -> impl Iterator<Item = [f32; 4]> {
+    /// The pictures of page `i`: left, top, right and bottom (CSS px), and what the book says
+    /// each shows.
+    pub fn pictures(&self, i: usize) -> impl Iterator<Item = ([f32; 4], Option<&Arc<str>>)> {
         self.pages
             .get(i)
             .into_iter()
             .flat_map(|p| &p.items)
-            .filter_map(|it| match *it {
-                Item::Image { x, y, w, h, .. } => Some([x, y, x + w, y + h]),
+            .filter_map(|it| match it {
+                Item::Image {
+                    x, y, w, h, alt, ..
+                } => Some(([*x, *y, x + w, y + h], alt.as_ref())),
                 _ => None,
             })
     }
@@ -355,6 +360,9 @@ struct InlineImg {
     res: u32,
     w: f32,
     h: f32,
+    alt: Option<Arc<str>>,
+    /// The link it is part of.
+    link: Option<u32>,
 }
 
 struct Para {
@@ -651,7 +659,13 @@ fn add_text(ctx: &Ctx, f: &mut Flow, raw: &str, s: &Style) {
     }
 }
 
-fn add_inline_image(f: &mut Flow, res: u32, w: f32, h: f32) {
+fn add_inline_image(
+    f: &mut Flow,
+    res: u32,
+    (w, h): (f32, f32),
+    alt: Option<Arc<str>>,
+    link: Option<u32>,
+) {
     let p = f.para.get_or_insert_with(|| Para {
         text: String::new(),
         spans: Vec::new(),
@@ -665,6 +679,8 @@ fn add_inline_image(f: &mut Flow, res: u32, w: f32, h: f32) {
         res,
         w,
         h,
+        alt,
+        link,
     });
     p.space = false;
 }
@@ -874,7 +890,15 @@ fn shape(
                             y: ib.y - top,
                             w: ib.width,
                             h: ib.height,
+                            alt: bx.alt.clone(),
                         });
+                        items.extend(bx.link.map(|id| Item::Link {
+                            id,
+                            x: ib.x,
+                            y: ib.y - top,
+                            w: ib.width,
+                            h: ib.height,
+                        }));
                     }
                 }
             }
@@ -915,13 +939,22 @@ fn flush(ctx: &mut Ctx, f: &mut Flow) {
             Align::End if p.block.rtl != Some(true) => f.width - bx.w,
             _ => (f.width - bx.w) / 2.0,
         };
-        let items = vec![Item::Image {
+        let x = f.left + x.max(0.0);
+        let mut items = vec![Item::Image {
             res: bx.res,
-            x: f.left + x.max(0.0),
+            x,
             y: 0.0,
             w: bx.w,
             h: bx.h,
+            alt: bx.alt.clone(),
         }];
+        items.extend(bx.link.map(|id| Item::Link {
+            id,
+            x,
+            y: 0.0,
+            w: bx.w,
+            h: bx.h,
+        }));
         f.max_w = f.max_w.max(f.left - f.origin + bx.w);
         let anchors = p.anchors.into_iter().map(|a| a.1).collect();
         let keep = f.keep;
@@ -1138,6 +1171,16 @@ fn escape(s: &str) -> Cow<'_, str> {
     )
 }
 
+/// What the book says an `<img>` or `<svg>` element shows.
+fn said_of(doc: &Doc, n: NodeId) -> Option<Arc<str>> {
+    let s = doc.attr(n, "alt").or_else(|| doc.attr(n, "aria-label"));
+    let s = match s {
+        Some(s) => s.to_owned(),
+        None => doc.text(doc.find(n, "title").filter(|_| doc.is(n, "svg"))?),
+    };
+    Some(s.split_whitespace().collect::<Vec<_>>().join(" ").into())
+}
+
 /// The picture an `<img>` or `<svg>` element shows: its resource and pixel size.
 fn picture_of(ctx: &mut Ctx, d: &DocCtx, n: NodeId) -> Option<(u32, (u32, u32))> {
     let doc = d.doc;
@@ -1246,12 +1289,13 @@ fn walk_children(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, node: NodeId, parent: 
                             continue;
                         };
                         let (w, h) = picture_size(&s, own, f.width, f.fit_w, ctx.page_h);
+                        let alt = said_of(doc, c);
                         if s.display == Display::Block {
                             flush(ctx, f);
-                            add_inline_image(f, res, w, h);
+                            add_inline_image(f, res, (w, h), alt, s.link);
                             flush(ctx, f);
                         } else {
-                            add_inline_image(f, res, w, h);
+                            add_inline_image(f, res, (w, h), alt, s.link);
                         }
                         continue;
                     }
@@ -1836,13 +1880,10 @@ fn picture_page(
     res: u32,
     own: (u32, u32),
     size: (f32, f32),
-    margin: f32,
+    alt: Option<Arc<str>>,
     spine: Option<usize>,
 ) -> PageData {
-    let (aw, ah) = (
-        (size.0 - 2.0 * margin).max(1.0),
-        (size.1 - 2.0 * margin).max(1.0),
-    );
+    let (aw, ah) = (size.0.max(1.0), size.1.max(1.0));
     let (iw, ih) = (own.0.max(1) as f32, own.1.max(1) as f32);
     let k = (aw / iw).min(ah / ih);
     let (w, h) = (iw * k, ih * k);
@@ -1855,6 +1896,7 @@ fn picture_page(
             y: (size.1 - h) / 2.0,
             w,
             h,
+            alt,
         }],
     }
 }
@@ -1968,7 +2010,7 @@ pub(crate) fn paginate(
         } else {
             page
         };
-        pages.push(picture_page(res, own, size, 0.0, None));
+        pages.push(picture_page(res, own, size, None, None));
     }
 
     for (si, item) in pkg.spine.iter().enumerate() {
@@ -1986,7 +2028,7 @@ pub(crate) fn paginate(
                 } else {
                     page
                 };
-                pages.push(picture_page(res, own, size, 0.0, Some(si)));
+                pages.push(picture_page(res, own, size, None, Some(si)));
             }
         } else if let Some(bytes) = inner.read(&m.path, MAX_TEXT_PART) {
             let doc = Doc::parse(&bytes);
@@ -2021,7 +2063,7 @@ pub(crate) fn paginate(
                 } else {
                     size
                 };
-                pages.push(picture_page(res, own, size, 0.0, Some(si)));
+                pages.push(picture_page(res, own, size, said_of(&doc, pic), Some(si)));
             } else {
                 let mg = if fixed { 0.0 } else { margin };
                 ctx.page_h = size.1 - 2.0 * mg;

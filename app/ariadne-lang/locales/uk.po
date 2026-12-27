@@ -2455,6 +2455,18 @@ msgstr "Помилка браузера"
 msgid "没有内容"
 msgstr "Немає вмісту"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Зображення, посилання на сторінку {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Зображення, посилання на {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Зображення"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Примітки"
@@ -3248,6 +3260,62 @@ msgstr "Копіювання зображення…"
 msgid "无法打开文件所在位置"
 msgstr "Не вдалося відкрити розташування файлу"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "Файл {n} із {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "На цій сторінці немає тексту для читання"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Читання цієї сторінки…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Сторінка {page} із {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Порожньо {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Діаграма"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Аркуш"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "Виділено від {from} до {to}"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Текстове поле"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Формула"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Зображення {n} із {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "Перегляд із курсором доступний лише в документах"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "Перегляд із курсором увімкнено"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "Перегляд із курсором вимкнено"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Читання папки…"
@@ -3283,10 +3351,6 @@ msgstr "Вибір файлу субтитрів"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Субтитри"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Текстове поле"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Панелі шарів, партій та інші"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Контекстне меню"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Налаштування"
 
@@ -3676,6 +3744,10 @@ msgstr "Наступний збіг"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Попередній збіг"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "Перегляд із курсором"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "Якщо ввімкнено, текст із PDF, які забороняють копіювання, не копіюється"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Показує на сторінці курсор. Він переміщується клавішами зі стрілками, а з утриманням Shift виділяється текст"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "Під час використання засобу читання з екрана"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Ніколи"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "Електронні книги та романи"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Введіть текст для попереднього перегляду шрифту"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Поточний розділ"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Бічна панель"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Призупинити показ слайдів"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Продовжити показ слайдів"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Рядок заголовка"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Закрити"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Швидкість відтворення"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "Повтор A-B: задати початок"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Наступна композиція"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Швидкість відтворення"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Копіювати поточний кадр"
 
@@ -5863,6 +5959,10 @@ msgstr "Зменшити розмір шрифту"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Розмір шрифту {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Скинути"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "Неповний вміст: {why}"
 msgid "滚动"
 msgstr "Прокручування"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Скинути"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "Не вдається відобразити цю сторінку"
@@ -5967,6 +6063,10 @@ msgstr "Не вдається відобразити цю сторінку"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Знайти текст"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Сторінки"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "Відповідних налаштувань не знайдено"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Поточна клітинка"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Вміст клітинки"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Згорнути вміст клітинки"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Розгорнути вміст клітинки"

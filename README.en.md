@@ -85,6 +85,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 - **Consistent operation**: the shortcuts and buttons for switching files, full screen, zooming and viewing information are the same for all types of files. Only the tools in between change with the type.
 - **File information**: press <kbd>I</kbd> to view the details of a file, such as when, where and with which device a photo was taken, the author of a document, or the encoding of a video.
 - **Find and copy**: find, select and copy text in documents, e-books and tables. Links can be opened, and you can return to where you were before.
+- **Screen readers**: the interface and the content of documents, e-books and tables are available through the Windows accessibility interface, including headings, links and the alternative text of pictures. Press <kbd>F7</kbd> to turn on caret browsing, then use the arrow keys to move the cursor and select text in documents.
 - **Comments and tracked changes**: the comments in PDF, Word and PowerPoint documents are listed on the left; click one to go to it. Documents with tracked changes can be switched between “Final version” and “Show changes”.
 - **Password-protected documents**: enter the password to view encrypted PDF and Office documents. Passwords are not written to disk.
 - **Subtitles**: embedded and external SRT, ASS and Blu-ray graphical subtitles are supported, and the text encoding is detected automatically. ASS subtitles keep their original position, colors and animation.
@@ -146,6 +147,7 @@ When the contents of a file could not be read completely (for example, only a pr
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Find · next match; hold <kbd>Shift</kbd> for the previous one |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells, or the current picture · select all |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Return to the position before opening a link |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Caret browsing · Shortcut menu |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Open the current file in an editor |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Open the location of the current file |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open one or more files; files can also be dropped onto the window |

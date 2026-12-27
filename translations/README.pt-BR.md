@@ -85,6 +85,7 @@ Além disso, os controles de vídeo são exibidos sobre a imagem e ocultados qua
 - **Operação uniforme**: os atalhos e a posição dos botões para alternar entre arquivos, usar a tela inteira, ajustar o zoom e exibir informações são os mesmos para todos os tipos de arquivo. Somente as ferramentas do meio mudam conforme o tipo.
 - **Informações do arquivo**: pressione <kbd>I</kbd> para ver os detalhes de um arquivo, como a data, o local e o dispositivo de captura de uma foto, o autor de um documento ou o codec de um vídeo.
 - **Localizar e copiar**: localize, selecione e copie texto em documentos, e-books e tabelas. Também é possível abrir links e depois voltar ao local anterior.
+- **Leitores de tela**: a interface e o conteúdo de documentos, e-books e tabelas ficam disponíveis pela interface de acessibilidade do Windows, incluindo títulos, links e o texto alternativo das imagens. Pressione <kbd>F7</kbd> para ativar a navegação com cursor e use as teclas de seta para mover o cursor e selecionar texto nos documentos.
 - **Comentários e alterações controladas**: os comentários de documentos PDF, Word e PowerPoint são listados à esquerda; clique em um deles para ir ao local correspondente. Em documentos com alterações controladas, é possível alternar entre “Versão final” e “Mostrar alterações”.
 - **Documentos protegidos por senha**: digite a senha para ver documentos PDF e do Office criptografados. As senhas não são gravadas no disco.
 - **Legendas**: há suporte para legendas SRT, ASS e gráficas de Blu-ray, incorporadas ou externas, com detecção automática da codificação do texto. As legendas ASS mantêm a posição, as cores e a animação originais.
@@ -146,6 +147,7 @@ Quando não é possível ler todo o conteúdo de um arquivo (por exemplo, se há
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Localizar · próxima ocorrência; com <kbd>Shift</kbd> pressionado, ocorrência anterior |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar o texto ou as células selecionadas, ou a imagem atual · selecionar tudo |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Voltar ao local anterior à abertura de um link |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Navegação com cursor · Menu de atalho |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Abrir o arquivo atual em um software de edição |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Abrir o local do arquivo atual |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir um ou mais arquivos; também é possível arrastar arquivos para a janela |

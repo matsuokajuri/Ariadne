@@ -7,12 +7,16 @@
 [`third_party/ffmpeg`](../third_party/ffmpeg)；MIDI 音色库 MuseScore General（MIT）见
 [`app/ariadne/sounds`](ariadne/sounds)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
 
-## 共 408 个
+## 共 413 个
 
 | 名称 | 版本 | 许可证 |
 |---|---|---|
 | [ab_glyph_rasterizer](https://github.com/alexheretic/ab-glyph) | 0.1.10 | Apache-2.0 |
 | [acadrust](https://github.com/hakanaktt/acadrust) | 0.6.9 | MPL-2.0 |
+| [accesskit](https://github.com/AccessKit/accesskit) | 0.25.2 | MIT OR Apache-2.0（未附许可证全文） |
+| [accesskit_consumer](https://github.com/AccessKit/accesskit) | 0.39.2 | MIT OR Apache-2.0（未附许可证全文） |
+| [accesskit_windows](https://github.com/AccessKit/accesskit) | 0.35.2 | MIT OR Apache-2.0 |
+| [accesskit_winit](https://github.com/AccessKit/accesskit) | 0.34.2 | Apache-2.0（未附许可证全文） |
 | [adler2](https://github.com/oyvindln/adler2) | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | [aes](https://github.com/RustCrypto/block-ciphers) | 0.9.3 | MIT OR Apache-2.0 |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | 1.1.5 | Unlicense OR MIT |
@@ -370,6 +374,7 @@
 | [usvg](https://github.com/linebender/resvg) | 0.49.0 | Apache-2.0 OR MIT |
 | [utf16_iter](https://github.com/hsivonen/utf16_iter) | 1.0.5 | Apache-2.0 OR MIT |
 | [utf8_iter](https://github.com/hsivonen/utf8_iter) | 1.0.4 | Apache-2.0 OR MIT |
+| [uuid](https://github.com/uuid-rs/uuid) | 1.29.0 | Apache-2.0 OR MIT |
 | [vello_common](https://github.com/linebender/vello) | 0.3.0 | Apache-2.0 OR MIT |
 | [vello_common](https://github.com/linebender/vello) | 0.4.0 | Apache-2.0 OR MIT |
 | [vello_cpu](https://github.com/linebender/vello) | 0.3.0 | Apache-2.0 OR MIT |
@@ -422,7 +427,7 @@
 
 ## 许可证全文
 
-### aes 0.9.3、argon2 0.6.0、arrayvec 0.7.8、assert_matches 1.5.0、atomig 0.4.3、az 1.3.0、base64 0.23.1、base64ct 1.8.3、bit-set 0.10.0、bit-set 0.8.0、bit-vec 0.8.0、bit-vec 0.9.1、bitflags 2.13.2、bitstream-io 4.10.0、blake2 0.11.0、block-buffer 0.10.4、block-buffer 0.12.1、block-padding 0.4.2、blowfish 0.10.0、bytemuck 1.25.2、cbc 0.2.1、cfg-if 1.0.5、cipher 0.5.2、cmov 0.5.4、codespan-reporting 0.13.1、const-field-offset 0.2.1、const-oid 0.10.2、core_detect 1.0.0、cpal 0.17.3、cpubits 0.1.1、cpufeatures 0.3.1、critical-section 1.2.0、crossbeam-channel 0.5.17、crossbeam-deque 0.8.8、crossbeam-epoch 0.9.21、crossbeam-utils 0.8.23、crypto-common 0.1.7、crypto-common 0.2.2、ctr 0.10.1、ctutils 0.4.7、data-url 0.3.2、digest 0.10.7、digest 0.11.3、either 1.19.0、encoding_rs 0.8.42、equivalent 1.0.3、euclid 0.22.14、fixed 1.31.0、flate2 1.1.10、fnv 1.0.7、fontique 0.11.1、fontique 0.12.0、form_urlencoded 1.2.3、gif 0.14.2、glow 0.17.0、glow 0.18.0、hashbrown 0.16.1、hashbrown 0.17.1、hashlink 0.12.2、hmac 0.13.0、htmlparser 0.2.1、hybrid-array 0.4.15、idna 1.1.0、idna_adapter 1.2.2、imgref 1.12.3、indexmap 2.14.2、inout 0.2.5、itertools 0.13.0、itertools 0.15.0、keyboard-types 0.8.3、khronos-egl 6.0.0、kurbo 0.13.1、lazy_static 1.5.1、libz-sys 1.1.33、lock_api 0.4.14、log 0.4.35、lzma-rust2 0.21.0、md-5 0.10.6、minimal-lexical 0.2.1、muda 0.21.2、ntapi 0.4.3、num-bigint 0.4.8、num-integer 0.1.47、num-rational 0.4.2、num-traits 0.2.19、once_cell 1.21.4、parking_lot 0.12.5、parking_lot_core 0.9.12、parlance 0.1.1、parley 0.11.1、parley 0.12.0、parley_data 0.11.1、parley_data 0.12.0、pbkdf2 0.13.0、peniko 0.6.1、percent-encoding 2.3.2、png 0.18.1、pollster 0.4.0、polycool 0.4.0、presser 0.3.1、rayon 1.12.0、rayon-core 1.13.0、regex-automata 0.4.18、regex-syntax 0.8.11、renderdoc-sys 1.1.0、robust 1.2.0、roxmltree 0.21.2、rustc-hash 1.1.0、scoped-tls-hkt 0.1.5、scopeguard 1.2.0、self_cell 1.3.0、sevenz-rust2 0.23.0、sha1 0.11.0、sha2 0.11.1、simplecss 0.2.2、siphasher 1.0.4、smallvec 1.16.4、smol_str 0.2.2、spade 2.15.1、stable_deref_trait 1.2.1、static_assertions 1.1.0、svgtypes 0.16.1、swash 0.2.10、sys-locale 0.3.2、thread_local 1.1.10、tinyvec 1.13.3、unic-langid 0.9.6、unic-langid-impl 0.9.6、unic-langid-macros 0.9.6、unicase 2.10.0、unicode-bidi 0.3.18、unicode-linebreak 0.1.5、unicode-segmentation 1.13.3、unicode-vo 0.1.0、unicode-width 0.2.3、url 2.5.9、utf16_iter 1.0.5、utf8_iter 1.0.4、vtable 0.5.1、weezl 0.1.12、write16 1.0.0、yazi 0.2.1、zeno 0.3.3、zeroize 1.9.1、zune-core 0.5.3、zune-jpeg 0.5.15
+### aes 0.9.3、argon2 0.6.0、arrayvec 0.7.8、assert_matches 1.5.0、atomig 0.4.3、az 1.3.0、base64 0.23.1、base64ct 1.8.3、bit-set 0.10.0、bit-set 0.8.0、bit-vec 0.8.0、bit-vec 0.9.1、bitflags 2.13.2、bitstream-io 4.10.0、blake2 0.11.0、block-buffer 0.10.4、block-buffer 0.12.1、block-padding 0.4.2、blowfish 0.10.0、bytemuck 1.25.2、cbc 0.2.1、cfg-if 1.0.5、cipher 0.5.2、cmov 0.5.4、codespan-reporting 0.13.1、const-field-offset 0.2.1、const-oid 0.10.2、core_detect 1.0.0、cpal 0.17.3、cpubits 0.1.1、cpufeatures 0.3.1、critical-section 1.2.0、crossbeam-channel 0.5.17、crossbeam-deque 0.8.8、crossbeam-epoch 0.9.21、crossbeam-utils 0.8.23、crypto-common 0.1.7、crypto-common 0.2.2、ctr 0.10.1、ctutils 0.4.7、data-url 0.3.2、digest 0.10.7、digest 0.11.3、either 1.19.0、encoding_rs 0.8.42、equivalent 1.0.3、euclid 0.22.14、fixed 1.31.0、flate2 1.1.10、fnv 1.0.7、fontique 0.11.1、fontique 0.12.0、form_urlencoded 1.2.3、gif 0.14.2、glow 0.17.0、glow 0.18.0、hashbrown 0.16.1、hashbrown 0.17.1、hashlink 0.12.2、hmac 0.13.0、htmlparser 0.2.1、hybrid-array 0.4.15、idna 1.1.0、idna_adapter 1.2.2、imgref 1.12.3、indexmap 2.14.2、inout 0.2.5、itertools 0.13.0、itertools 0.15.0、keyboard-types 0.8.3、khronos-egl 6.0.0、kurbo 0.13.1、lazy_static 1.5.1、libz-sys 1.1.33、lock_api 0.4.14、log 0.4.35、lzma-rust2 0.21.0、md-5 0.10.6、minimal-lexical 0.2.1、muda 0.21.2、ntapi 0.4.3、num-bigint 0.4.8、num-integer 0.1.47、num-rational 0.4.2、num-traits 0.2.19、once_cell 1.21.4、parking_lot 0.12.5、parking_lot_core 0.9.12、parlance 0.1.1、parley 0.11.1、parley 0.12.0、parley_data 0.11.1、parley_data 0.12.0、pbkdf2 0.13.0、peniko 0.6.1、percent-encoding 2.3.2、png 0.18.1、pollster 0.4.0、polycool 0.4.0、presser 0.3.1、rayon 1.12.0、rayon-core 1.13.0、regex-automata 0.4.18、regex-syntax 0.8.11、renderdoc-sys 1.1.0、robust 1.2.0、roxmltree 0.21.2、rustc-hash 1.1.0、scoped-tls-hkt 0.1.5、scopeguard 1.2.0、self_cell 1.3.0、sevenz-rust2 0.23.0、sha1 0.11.0、sha2 0.11.1、simplecss 0.2.2、siphasher 1.0.4、smallvec 1.16.4、smol_str 0.2.2、spade 2.15.1、stable_deref_trait 1.2.1、static_assertions 1.1.0、svgtypes 0.16.1、swash 0.2.10、sys-locale 0.3.2、thread_local 1.1.10、tinyvec 1.13.3、unic-langid 0.9.6、unic-langid-impl 0.9.6、unic-langid-macros 0.9.6、unicase 2.10.0、unicode-bidi 0.3.18、unicode-linebreak 0.1.5、unicode-segmentation 1.13.3、unicode-vo 0.1.0、unicode-width 0.2.3、url 2.5.9、utf16_iter 1.0.5、utf8_iter 1.0.4、uuid 1.29.0、vtable 0.5.1、weezl 0.1.12、write16 1.0.0、yazi 0.2.1、zeno 0.3.3、zeroize 1.9.1、zune-core 0.5.3、zune-jpeg 0.5.15
 
 ```text
                               Apache License
@@ -628,7 +633,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### ab_glyph_rasterizer 0.1.10、allocator-api2 0.2.21、anyhow 1.0.104、arboard 3.7.0、color 0.3.3、constant_time_eq 0.4.2、constant_time_eq 0.6.1、fdeflate 0.3.7、fearless_simd 0.7.0、fearless_simd 1.2.0、field-offset 0.3.7、half 2.7.1、hayro 0.10.0、hayro-ccitt 0.6.0、hayro-cmap 0.1.2、hayro-font 0.6.0、hayro-interpret 0.10.0、hayro-jbig2 0.5.0、hayro-jpeg2000 0.6.0、hayro-postscript 0.2.0、hayro-syntax 0.10.0、image 0.25.10、image-webp 0.2.4、itoa 1.0.18、libc 0.2.191、linebender_resource_handle 0.1.1、miniz_oxide 0.8.9、miniz_oxide 0.9.1、naga 30.0.1、naga-types 30.0.1、parley_engine 0.12.0、pin-project 1.1.13、pin-project-lite 0.2.17、portable-atomic 1.15.0、range-alloc 0.1.5、raw-window-handle 0.6.2、resvg 0.48.1、resvg 0.49.0、rustc-hash 2.1.3、ryu 1.0.23、serde 1.0.229、serde_core 1.0.229、serde_json 1.0.154、simdutf8 0.1.5、thiserror 2.0.21、typed-path 0.13.0、ubyte 0.10.4、unicode-ident 1.0.27、usvg 0.48.1、usvg 0.49.0、vello_common 0.3.0、vello_common 0.4.0、vello_cpu 0.3.0、vello_cpu 0.4.0、wgpu 30.0.1、wgpu-core 30.0.1、wgpu-core-deps-windows-linux-android 30.0.1、wgpu-hal 30.0.1、wgpu-naga-bridge 30.0.1、wgpu-types 30.0.1
+### ab_glyph_rasterizer 0.1.10、accesskit_windows 0.35.2、allocator-api2 0.2.21、anyhow 1.0.104、arboard 3.7.0、color 0.3.3、constant_time_eq 0.4.2、constant_time_eq 0.6.1、fdeflate 0.3.7、fearless_simd 0.7.0、fearless_simd 1.2.0、field-offset 0.3.7、half 2.7.1、hayro 0.10.0、hayro-ccitt 0.6.0、hayro-cmap 0.1.2、hayro-font 0.6.0、hayro-interpret 0.10.0、hayro-jbig2 0.5.0、hayro-jpeg2000 0.6.0、hayro-postscript 0.2.0、hayro-syntax 0.10.0、image 0.25.10、image-webp 0.2.4、itoa 1.0.18、libc 0.2.191、linebender_resource_handle 0.1.1、miniz_oxide 0.8.9、miniz_oxide 0.9.1、naga 30.0.1、naga-types 30.0.1、parley_engine 0.12.0、pin-project 1.1.13、pin-project-lite 0.2.17、portable-atomic 1.15.0、range-alloc 0.1.5、raw-window-handle 0.6.2、resvg 0.48.1、resvg 0.49.0、rustc-hash 2.1.3、ryu 1.0.23、serde 1.0.229、serde_core 1.0.229、serde_json 1.0.154、simdutf8 0.1.5、thiserror 2.0.21、typed-path 0.13.0、ubyte 0.10.4、unicode-ident 1.0.27、usvg 0.48.1、usvg 0.49.0、vello_common 0.3.0、vello_common 0.4.0、vello_cpu 0.3.0、vello_cpu 0.4.0、wgpu 30.0.1、wgpu-core 30.0.1、wgpu-core-deps-windows-linux-android 30.0.1、wgpu-hal 30.0.1、wgpu-naga-bridge 30.0.1、wgpu-types 30.0.1
 
 ```text
                                  Apache License
@@ -4866,6 +4871,38 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
   This Source Code Form is "Incompatible With Secondary Licenses", as
   defined by the Mozilla Public License, v. 2.0.
+```
+
+### accesskit_windows 0.35.2
+
+```text
+Copyright 2015 The Chromium Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### adler2 2.0.1
@@ -14192,6 +14229,37 @@ Except as otherwise noted (below and/or in individual files), Rust is
 licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
+```
+
+### uuid 1.29.0
+
+```text
+Copyright (c) 2014 The Rust Project Developers
+Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 ```
 
 ### web-time 1.1.0

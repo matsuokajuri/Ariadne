@@ -1189,6 +1189,7 @@ impl App {
             "sub_ass",
             "volume_most",
             "changes",
+            "caret",
             "hdr",
             "gpu",
             "soundfont",
@@ -1404,6 +1405,7 @@ impl App {
                     self.show_changes(set.changes == 1);
                 }
             }
+            "caret" => self.follow_caret(),
             "book_font" | "book_line" | "book_margin" | "code_color" | "code_numbers"
             | "code_wrap" | "code_tab" => {
                 ariadne_read::set_taste(set.setting());

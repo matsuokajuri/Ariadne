@@ -85,6 +85,7 @@ Además, los controles de video aparecen sobre la imagen y se ocultan cuando el 
 - **Manejo uniforme**: los métodos abreviados y la posición de los botones para cambiar de archivo, usar la pantalla completa, aplicar zoom y ver la información son iguales en todos los tipos de archivo. Solo las herramientas situadas entre esos botones varían según el tipo.
 - **Información del archivo**: presione <kbd>I</kbd> para ver los detalles de un archivo, como la fecha, el lugar y el dispositivo con los que se tomó una foto, el autor de un documento o la codificación de un video.
 - **Buscar y copiar**: se puede buscar, seleccionar y copiar texto en documentos, libros electrónicos y tablas. También se pueden abrir vínculos y volver después a la posición anterior.
+- **Lectores de pantalla**: la interfaz y el contenido de documentos, libros electrónicos y tablas están disponibles a través de la interfaz de accesibilidad de Windows, incluidos los títulos, los vínculos y el texto alternativo de las imágenes. Presione <kbd>F7</kbd> para activar la navegación con cursor y use las teclas de dirección para mover el cursor y seleccionar texto en los documentos.
 - **Comentarios y control de cambios**: los comentarios de los documentos PDF, Word y PowerPoint se enumeran a la izquierda; haga clic en uno para ir a él. En los documentos con control de cambios se puede alternar entre “Versión final” y “Mostrar cambios”.
 - **Documentos protegidos con contraseña**: escriba la contraseña para ver documentos PDF y Office cifrados. Las contraseñas no se guardan en el disco.
 - **Subtítulos**: se admiten subtítulos SRT, ASS y gráficos de Blu-ray, tanto incrustados como externos, y la codificación del texto se detecta automáticamente. Los subtítulos ASS conservan su posición, sus colores y su animación originales.
@@ -146,6 +147,7 @@ Cuando el contenido de un archivo no se ha podido leer por completo (por ejemplo
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Buscar · coincidencia siguiente; con <kbd>Shift</kbd> presionada, la anterior |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar el texto o las celdas seleccionados, o la imagen actual · seleccionar todo |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Volver a la posición previa a la apertura de un vínculo |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Navegación con cursor · Menú contextual |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Abrir el archivo actual en un editor |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Abrir la ubicación del archivo actual |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Abrir uno o varios archivos; también se pueden arrastrar archivos a la ventana |

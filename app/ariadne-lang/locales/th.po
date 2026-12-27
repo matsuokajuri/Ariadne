@@ -2455,6 +2455,18 @@ msgstr "เบราว์เซอร์เกิดข้อผิดพลา
 msgid "没有内容"
 msgstr "ไม่มีเนื้อหา"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "รูปภาพ ลิงก์ไปยังหน้า {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "รูปภาพ ลิงก์ไปยัง {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "รูปภาพ"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "ข้อคิดเห็น"
@@ -3248,6 +3260,62 @@ msgstr "กำลังคัดลอกรูปภาพ…"
 msgid "无法打开文件所在位置"
 msgstr "ไม่สามารถเปิดตำแหน่งไฟล์ได้"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "ไฟล์ที่ {n} จาก {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "หน้านี้ไม่มีข้อความให้อ่าน"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "กำลังอ่านหน้านี้…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "หน้า {page} จาก {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "ว่าง {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "แผนภูมิ"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "แผ่นงาน"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "เลือก {from} ถึง {to} แล้ว"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "กล่องข้อความ"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "สูตร"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "รูปภาพที่ {n} จาก {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "การเรียกดูด้วยเคอร์เซอร์ใช้ได้เฉพาะในเอกสาร"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "เปิดการเรียกดูด้วยเคอร์เซอร์แล้ว"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "ปิดการเรียกดูด้วยเคอร์เซอร์แล้ว"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "กำลังอ่านโฟลเดอร์…"
@@ -3283,10 +3351,6 @@ msgstr "เลือกไฟล์คำบรรยาย"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "คำบรรยาย"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "กล่องข้อความ"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "แผงเลเยอร์ แนวเสียง และอื่นๆ"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "เมนูทางลัด"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "การตั้งค่า"
 
@@ -3676,6 +3744,10 @@ msgstr "รายการที่ตรงกันถัดไป"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "รายการที่ตรงกันก่อนหน้า"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "การเรียกดูด้วยเคอร์เซอร์"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "เมื่อเปิด จะไม่สามารถคัดลอกข้อความจาก PDF ที่ไม่อนุญาตให้คัดลอก"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "แสดงเคอร์เซอร์บนหน้า เลื่อนด้วยแป้นลูกศร และกด Shift ค้างไว้เพื่อเลือกข้อความ"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "เมื่อใช้โปรแกรมอ่านหน้าจอ"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "ไม่ใช้"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "อีบุ๊กและนวนิยาย"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "พิมพ์ข้อความเพื่อดูตัวอย่างแบบอักษรนี้"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "บทปัจจุบัน"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "แถบด้านข้าง"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "หยุดสไลด์โชว์ชั่วคราว"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "เล่นสไลด์โชว์ต่อ"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "แถบชื่อเรื่อง"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "ปิด"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "ความเร็วในการเล่น"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "เล่นซ้ำ A-B: กำหนดจุดเริ่มต้น"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "แทร็กถัดไป"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "ความเร็วในการเล่น"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "คัดลอกภาพปัจจุบัน"
 
@@ -5863,6 +5959,10 @@ msgstr "ลดขนาดแบบอักษร"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "ขนาดแบบอักษร {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "รีเซ็ต"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "เนื้อหาไม่สมบูรณ์: {why}"
 msgid "滚动"
 msgstr "เลื่อน"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "รีเซ็ต"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "ไม่สามารถแสดงหน้านี้ได้"
@@ -5967,6 +6063,10 @@ msgstr "ไม่สามารถแสดงหน้านี้ได้"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "ข้อความที่จะค้นหา"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "หน้า"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "ไม่พบการตั้งค่าที่ตรงกัน"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "เซลล์ปัจจุบัน"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "เนื้อหาของเซลล์"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "ยุบเนื้อหาเซลล์"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "ขยายเนื้อหาเซลล์"

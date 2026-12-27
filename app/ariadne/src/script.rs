@@ -4,7 +4,7 @@
 //! `move x y`、`click x y`、`right x y`（右键点）、
 //! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`shine 文件`（HDR 上屏的数值，存成 PFM）、`quit`、
 //! `set 编号 数`、`press 编号`、`restore 编号`（改一项设置，编号见 `settings.rs` 的表）、`away on|off`（当作最小化了）、
-//! `panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
+//! `hear on|off`（当作有、没有屏幕阅读器开着）、`panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）。
 
 use std::cell::{Cell, RefCell};
@@ -103,11 +103,14 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
     let p = || LogicalPosition::new(n[0], n[1]);
     let send = |e: E| ui.window().dispatch_event(e);
     let press = |text: SharedString| {
+        crate::focus::keep(ui);
+        crate::focus::check_soon(ui);
         send(E::KeyPressed { text: text.clone() });
         send(E::KeyReleased { text });
     };
     let button = Button::Left;
     let click = || {
+        crate::focus::pointed();
         send(E::PointerPressed {
             position: p(),
             button,
@@ -132,6 +135,11 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             let theme = if on { Theme::Light } else { Theme::Dark };
             ui.window().with_winit_window(|w| w.set_theme(Some(theme)));
             ui.invoke_use_light(on);
+        }
+        // 当作有、没有屏幕阅读器开着。
+        "hear" => {
+            crate::aloud::who::pretend(rest == "on");
+            app.borrow_mut().look_for_reader();
         }
         "key" => press(key(rest)),
         "ctrl" | "shift" | "alt" => {
@@ -257,6 +265,9 @@ fn key(name: &str) -> SharedString {
         "delete" => Key::Delete,
         "f3" => Key::F3,
         "f5" => Key::F5,
+        "f7" => Key::F7,
+        "f10" => Key::F10,
+        "menu" => Key::Menu,
         "f11" => Key::F11,
         "enter" => Key::Return,
         "space" => return " ".into(),

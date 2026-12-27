@@ -19,7 +19,7 @@ use specular_epub::{Book, Direction, HtmlDoc, PageSetup, decode_text, resolve};
 
 use crate::plain::{Leaf, Taste, leaf, taste};
 use crate::remarks;
-use crate::web::{Batch, Paper, typesetter};
+use crate::web::{self, Batch, Paper, typesetter};
 
 const HOST: &str = "http://book.invalid/";
 /// 接在网址后面：当普通网页读，不按 XHTML 的严格写法。
@@ -619,7 +619,7 @@ impl Batch for Print<'_> {
         let inch = |px: f64| px.clamp(48.0, 9600.0) / 96.0;
         let mut p = json!({
             "printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
-            "generateTaggedPDF": false,
+            "generateTaggedPDF": web::tagged(),
         });
         if let (Some(w), Some(h)) = (own(0), own(1)) {
             p["paperWidth"] = json!(inch(w));

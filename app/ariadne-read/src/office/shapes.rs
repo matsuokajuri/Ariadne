@@ -671,6 +671,30 @@ pub fn group(
     )
 }
 
+/// 作者给图片、图表写的替代文字。
+pub fn said(p: &El) -> Option<&str> {
+    let said = |n: &str| p.at(n).map(str::trim).filter(|s| !s.is_empty());
+    said("descr").or_else(|| said("title"))
+}
+
+/// 把替代文字写在图形上：印成 PDF 以后，屏幕阅读器念的就是它。
+pub fn tell(mut html: String, said: Option<&str>) -> String {
+    const HEAD: &str = r#"<svg class=""#;
+    // 影子画在前面，图形自己在最后。
+    let Some((said, at)) = said.zip(html.rfind(HEAD)) else {
+        return html;
+    };
+    let from = at + HEAD.len();
+    if let Some(end) = html[from..].find('"') {
+        let said = super::xml::escape(said);
+        html.insert_str(
+            from + end + 1,
+            &format!(r#" role="img" aria-label="{said}""#),
+        );
+    }
+    html
+}
+
 /// 图片、形状、连接线。
 pub fn shape(
     e: &El,
@@ -744,6 +768,9 @@ pub fn shape(
         }
         _ => draw::paint(&o, &p, &fill, line.as_ref(), shadow.as_ref(), kit),
     };
+    let own = e.kids.iter().find(|k| k.name.starts_with("nv"));
+    let own = own.and_then(|n| n.kid("cNvPr")).or_else(|| e.kid("cNvPr"));
+    out = tell(out, own.and_then(|p| said(p)));
     out = look.finish(out, &o, &p, shadowed, style, kit);
     if e.is("pic") && matches!(fill, Fill::None) && names_picture(e) {
         out.push_str(&no_picture(p.w, p.h));
@@ -843,7 +870,11 @@ fn frame(
     let inner = if let Some(t) = data.kid("tbl") {
         table(t, look, kit, host)
     } else {
-        graphic(data, p.w, p.h, look, kit, host)
+        let own = e.down("nvGraphicFramePr/cNvPr");
+        tell(
+            graphic(data, p.w, p.h, look, kit, host),
+            own.and_then(|p| said(p)),
+        )
     };
     format!(r#"<div class="s" style="{}">{inner}</div>"#, p.css())
 }
@@ -1254,4 +1285,26 @@ fn table_style(id: &str, kit: &Kit) -> Option<El> {
         )
     };
     super::xml::parse(&text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pictures_keep_what_they_say() {
+        let of = |attrs: &str| crate::office::xml::parse(&format!("<cNvPr {attrs}/>")).unwrap();
+        let p = of(r#"descr=" 湖 " title="标题""#);
+        assert_eq!(said(&p), Some("湖"));
+        assert_eq!(said(&of(r#"descr=" " title="标题""#)), Some("标题"));
+        assert_eq!(said(&of(r#"name="图片 1""#)), None);
+
+        let shadowed = r#"<svg class="g" a></svg><svg class="g" b><path/></svg>"#;
+        assert_eq!(
+            tell(shadowed.into(), Some("“湖” \"a\"<b>")),
+            "<svg class=\"g\" a></svg><svg class=\"g\" role=\"img\" aria-label=\"“湖” &quot;a&quot;&lt;b&gt;\" b><path/></svg>"
+        );
+        assert_eq!(tell(shadowed.into(), None), shadowed);
+        assert_eq!(tell("<p>字</p>".into(), Some("湖")), "<p>字</p>");
+    }
 }

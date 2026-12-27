@@ -51,10 +51,17 @@ slint = { version = "1.19.1", default-features = false, features = [
     "unstable-winit-030",
     # 界面字体里没有的字用什么字体（src/main.rs）。
     "unstable-fontique-012",
+    # 把界面讲给屏幕阅读器听（src/aloud.rs）。
+    "accessibility",
 ] }
 
 # 界面的渲染器；third_party 里的那份多了上屏前的最后一步（src/shine.rs）。
 i-slint-renderer-femtovg = { version = "=1.19.1", features = ["unstable-wgpu-30"] }
+# 界面的窗口；third_party 里的那份能把正文自己的那棵树接在界面后面（src/aloud.rs）。
+i-slint-backend-winit = { version = "=1.19.1", default-features = false }
+i-slint-core = { version = "=1.19.1", default-features = false }
+# 屏幕阅读器读的那棵树；和 Slint 用的是同一个版本。
+accesskit = "0.25"
 
 [target.'cfg(windows)'.dependencies]
 # 分屏布局、不熄屏、把文件交给已经开着的窗口（src/frame.rs）；和 Slint、wgpu 用的是同一个版本。
@@ -91,6 +98,10 @@ windows = { version = "0.62", features = [
 [features]
 # 自动操作检查：`ariadne --script 文件`，按脚本按键、点鼠标、截图（见 src/script.rs）。
 script = []
+
+[dev-dependencies]
+# 屏幕阅读器那一头看到的样子（src/aloud.rs 的测试）。
+accesskit_consumer = "0.39"
 
 [build-dependencies]
 slint-build = "1.19.1"

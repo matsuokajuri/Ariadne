@@ -8,7 +8,7 @@
 //! paths relative to the file, through the caller; anything on the network shows its
 //! description instead. Raw HTML is laid out too, as far as it shows something ([`crate::html`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use specular_epub::{HtmlSection, html_escape as esc, unescape};
 
@@ -107,10 +107,13 @@ pub fn may_have_formulas(text: &str) -> bool {
 
 /// Converts `text` to XHTML; `load` reads pictures by their (relative) paths.
 pub fn to_xhtml(text: &str, load: PictureLoader) -> Rendered {
-    convert(text, load, Formulas::Source, &mut Tex::default())
+    let mut r = convert(text, load, Formulas::Source, &mut Tex::default());
+    r.section.body = lead_home(&r.section.body, &r.section.headings);
+    r
 }
 
 /// [`to_xhtml`] with the formulas written as `how` says; `tex` holds the macros they share.
+/// [`lead_home`] is still to be called, once the document is whole.
 pub fn convert(text: &str, load: PictureLoader, how: Formulas, tex: &mut Tex) -> Rendered {
     let lines: Vec<&str> = text
         .trim_start_matches('\u{feff}')
@@ -810,6 +813,98 @@ fn number_headings(body: &str) -> (String, Vec<(String, String, u32)>) {
     (out, list)
 }
 
+/// Starts a link to `url`; how it ends.
+fn open_link(url: &str, out: &mut String) -> &'static str {
+    match followed(url) {
+        Some(to) => {
+            out.push_str(&format!("<a class=\"link\" href=\"{to}\">"));
+            "</a>"
+        }
+        None => {
+            out.push_str("<u class=\"link\">");
+            "</u>"
+        }
+    }
+}
+
+/// The `href` a link gets: a web or mail address, or a place in this document. Others lead to
+/// files next to it.
+fn followed(url: &str) -> Option<String> {
+    let url: String = url.chars().filter(|c| !c.is_control()).collect();
+    let url = url.trim();
+    if let Some(to) = url.strip_prefix('#') {
+        return (!to.is_empty()).then(|| format!("#u-{}", esc(&unquoted(to))));
+    }
+    let lower = url.to_ascii_lowercase();
+    ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|s| lower.starts_with(s))
+        .then(|| esc(&url.replace(' ', "%20")))
+}
+
+/// `%E6%B9%96` as written.
+fn unquoted(s: &str) -> String {
+    let b = s.as_bytes();
+    let (mut out, mut i) = (Vec::with_capacity(b.len()), 0);
+    while i < b.len() {
+        let two = s.get(i + 1..i + 3).filter(|_| b[i] == b'%');
+        match two.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(c) => {
+                out.push(c);
+                i += 3;
+            }
+            None => {
+                out.push(b[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| s.to_owned())
+}
+
+/// The name the usual sites give a heading.
+fn slug(heading: &str) -> String {
+    let kept = |c: &char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_');
+    let s = heading.trim().chars().filter(kept);
+    let s = s.map(|c| if c == ' ' { '-' } else { c });
+    s.flat_map(char::to_lowercase).collect()
+}
+
+/// Points the links to places of this document at their headings; those that lead nowhere are
+/// links no more.
+pub fn lead_home(body: &str, headings: &[(String, String, u32)]) -> String {
+    const TO: &str = " href=\"#u-";
+    if !body.contains(TO) {
+        return body.to_owned();
+    }
+    let mut ids: HashMap<String, &str> = HashMap::new();
+    let mut times: HashMap<String, usize> = HashMap::new();
+    for (text, id, _) in headings {
+        let s = slug(&unescape(text));
+        let n = times.entry(s.clone()).or_default();
+        let own = if *n > 0 { format!("{s}-{n}") } else { s };
+        *n += 1;
+        ids.entry(own).or_insert(id);
+    }
+    let own: HashSet<&str> = (body.split(" id=\"u-").skip(1))
+        .filter_map(|s| s.split('"').next())
+        .collect();
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some((before, after)) = rest.split_once(TO) {
+        out.push_str(before);
+        let (to, after) = after.split_once('"').unwrap_or((after, ""));
+        if own.contains(to) {
+            out.push_str(&format!("{TO}{to}\""));
+        } else if let Some(id) = ids.get(&slug(&unescape(to))) {
+            out.push_str(&format!(" href=\"#{id}\""));
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// What a heading says; one made of pictures goes by their descriptions.
 fn heading_text(h: &str) -> String {
     // Formulas by what was written, notes not at all.
@@ -1161,8 +1256,19 @@ impl Ctx<'_> {
             }
             Role::Special => match name {
                 "a" if tag.empty => {}
-                "a" if tag.attr("href").is_some() => out.push_str("<a class=\"link\">"),
-                "a" => out.push_str("<a>"),
+                "a" => {
+                    out.push_str("<a");
+                    if let Some(id) = tag.attr("id").or_else(|| tag.attr("name")) {
+                        out.push_str(&format!(" id=\"u-{}\"", esc(id)));
+                    }
+                    if let Some(to) = tag.attr("href") {
+                        out.push_str(" class=\"link\"");
+                        if let Some(to) = followed(to) {
+                            out.push_str(&format!(" href=\"{to}\""));
+                        }
+                    }
+                    out.push('>');
+                }
                 "br" | "hr" => out.push_str(&format!("<{name}/>")),
                 "wbr" => out.push('\u{200b}'),
                 "q" => out.push('“'),
@@ -1449,11 +1555,11 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
                 i += used;
             }
             b'[' => match link_at(&s[i..], ctx) {
-                Some((label, _dest, used)) => {
+                Some((label, dest, used)) => {
                     flush(&mut text, out);
-                    out.push_str("<u class=\"link\">");
+                    let end = open_link(&dest, out);
                     inline_depth(&label, ctx, out, depth + 1);
-                    out.push_str("</u>");
+                    out.push_str(end);
                     i += used;
                 }
                 None => {
@@ -1462,7 +1568,7 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
                 }
             },
             b'<' => {
-                // An autolink `<https://…>` or `<a@b.c>`: shown, not followed.
+                // An autolink `<https://…>` or `<a@b.c>`.
                 let rest = &s[i + 1..];
                 match rest.find(['>', ' ', '<', '\n']) {
                     Some(e)
@@ -1470,9 +1576,11 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
                             && (is_remote(&rest[..e]) || rest[..e].contains('@')) =>
                     {
                         flush(&mut text, out);
-                        out.push_str("<u class=\"link\">");
+                        let mail = !is_remote(&rest[..e]);
+                        let to = format!("{}{}", if mail { "mailto:" } else { "" }, &rest[..e]);
+                        let end = open_link(&to, out);
                         out.push_str(&esc(&rest[..e]));
-                        out.push_str("</u>");
+                        out.push_str(end);
                         i += e + 2;
                     }
                     _ => {
@@ -1647,13 +1755,39 @@ mod tests {
         let h = html(
             "a [link](http://x.org \"t\") and <https://y.org> & <b>raw</b> 5 * 3 x_y_z\\*\nline  \nbreak ~~gone~~ &copy;",
         );
-        assert!(h.contains("<u class=\"link\">link</u>"), "{h}");
-        assert!(h.contains("<u class=\"link\">https://y.org</u>"), "{h}");
+        assert!(
+            h.contains("<a class=\"link\" href=\"http://x.org\">link</a>"),
+            "{h}"
+        );
+        assert!(
+            h.contains("<a class=\"link\" href=\"https://y.org\">https://y.org</a>"),
+            "{h}"
+        );
         assert!(h.contains("&amp; <b>raw</b>"), "{h}");
         assert!(h.contains("5 * 3 x_y_z*"), "{h}");
         assert!(h.contains("line<br/>break"), "{h}");
         assert!(h.contains("<del>gone</del> ©"), "{h}");
+        let h = html(
+            "[a](javascript:x) [b](file:///c:/x) [c](docs/a.md) [d](//e/f) <a href='vbscript:x'>e</a>",
+        );
         assert!(!h.contains("href"), "{h}");
+        assert_eq!(h.matches("class=\"link\"").count(), 5, "{h}");
+    }
+
+    #[test]
+    fn links_find_their_headings() {
+        let h = html(
+            "[甲](#第一章-起点) [乙](#%E7%AC%AC%E4%BA%8C%E7%AB%A0) [丙](#a-b-1) [丁](#nowhere) [戊](#Top)\n\n\
+             <a name=\"Top\"></a>\n\n# 第一章 起点\n\n## 第二章\n\n## A, *b*!\n\n## A b\n",
+        );
+        for to in ["h0", "h1", "h3", "u-Top"] {
+            assert!(
+                h.contains(&format!("class=\"link\" href=\"#{to}\"")),
+                "{to}: {h}"
+            );
+        }
+        assert!(h.contains("<a class=\"link\">丁</a>"), "{h}");
+        assert!(h.contains("<a id=\"u-Top\">"), "{h}");
     }
 
     #[test]
@@ -1671,7 +1805,10 @@ mod tests {
             "{h}"
         );
         assert!(h.contains("☐ todo") && h.contains("☑ done"), "{h}");
-        assert!(h.contains("<u class=\"link\">ref link</u>"), "{h}");
+        assert!(
+            h.contains("<a class=\"link\" href=\"https://e.org\">ref link</a>"),
+            "{h}"
+        );
         assert!(!h.contains("[r]:"), "{h}");
     }
 
@@ -1841,7 +1978,7 @@ Press <kbd>Ctrl</kbd>+<kbd>O</kbd> H<sub>2</sub>O.
         );
         assert!(h.contains("<h1 id=\"h0\">Ariadne</h1>"), "{h}");
         assert!(
-            h.contains("window<br/> <sub>Windows 11 · <a class=\"link\">site</a></sub>"),
+            h.contains("window<br/> <sub>Windows 11 · <a class=\"link\" href=\"https://e.org\">site</a></sub>"),
             "{h}"
         );
         // One picture of the two, the one for a light page.

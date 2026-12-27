@@ -104,6 +104,11 @@ pub fn caret(t: &PageText, at: (f32, f32), size: (f32, f32)) -> usize {
     let Some(i) = line_near(t, at, size) else {
         return 0;
     };
+    on_line(t, i, at)
+}
+
+/// 停在第 `i` 行，光标离 `at` 最近的是第几个字前面。
+fn on_line(t: &PageText, i: usize, at: (f32, f32)) -> usize {
     let l = &t.lines[i];
     let v = if upright(l.flow) { at.1 } else { at.0 };
     let near = l.chars.clone().min_by(|a, b| {
@@ -113,20 +118,142 @@ pub fn caret(t: &PageText, at: (f32, f32), size: (f32, f32)) -> usize {
     let Some(c) = near else { return l.chars.start };
     let (a, b) = along(l.flow, t.areas[c]);
     let past = v > (a + b) / 2.0;
-    // 从右往左写的字，左半边才是它的后面。
-    let back = match l.flow {
+    let mut c = if past != backward(t, l, c) { c + 1 } else { c };
+    while inner(t, l, c) {
+        c += 1;
+    }
+    c
+}
+
+/// 从右往左写的字，左半边才是它的后面。
+fn backward(t: &PageText, l: &TextLine, c: usize) -> bool {
+    match l.flow {
         Flow::Up => true,
         Flow::Down => false,
         _ if is_rtl(t.chars[c]) => true,
         _ => l.flow == Flow::Left && !t.chars[c].is_alphanumeric(),
-    };
-    let c = if past != back { c + 1 } else { c };
-    // 一个字由几个字符组成（带声调的、表情）时，不停在它们中间。
-    let mut c = c;
-    while l.chars.contains(&c) && c > l.chars.start && t.areas[c] == t.areas[c - 1] {
-        c += 1;
     }
-    c
+}
+
+/// 一个字由几个字符组成（带声调的、表情）时，光标不停在它们中间。
+fn inner(t: &PageText, l: &TextLine, c: usize) -> bool {
+    l.chars.contains(&c) && c > l.chars.start && (t.chars[c] == CUT || t.areas[c] == t.areas[c - 1])
+}
+
+// --- 用键盘走的光标 ---
+
+/// 光标往哪边走。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Walk {
+    Letter,
+    Word,
+    Line,
+    /// 这一行的头和尾。
+    Edge,
+}
+
+/// 光标从第 `at` 个字前面走一步，返回停在哪儿；走出了这一页是 `None`。
+/// `goal`：上下走的时候想停在的横的（竖排是竖的）位置。
+pub fn walk(t: &PageText, at: usize, how: Walk, forward: bool, goal: Option<f32>) -> Option<usize> {
+    let i = line_index(t, at)?;
+    let l = &t.lines[i];
+    let beside = if forward {
+        t.lines.get(i + 1)
+    } else {
+        i.checked_sub(1).map(|i| &t.lines[i])
+    };
+    match how {
+        Walk::Letter if forward => {
+            if at >= l.chars.end {
+                return beside.map(|n| n.chars.start);
+            }
+            let mut c = at + 1;
+            while inner(t, l, c) {
+                c += 1;
+            }
+            // 排不下才换的行，行尾和下一行的头是同一个地方。
+            let wraps = c == l.chars.end && t.chars.get(c) == Some(&WRAP);
+            Some(beside.filter(|_| wraps).map_or(c, |n| n.chars.start))
+        }
+        Walk::Letter => {
+            let (l, mut c) = if at > l.chars.start {
+                (l, at.min(l.chars.end) - 1)
+            } else {
+                let p = beside?;
+                if t.chars.get(p.chars.end) != Some(&WRAP) {
+                    return Some(p.chars.end);
+                }
+                (p, p.chars.end.saturating_sub(1).max(p.chars.start))
+            };
+            while inner(t, l, c) {
+                c -= 1;
+            }
+            Some(c)
+        }
+        // 停在每个词的头上，一段的末尾也停一下。
+        Walk::Word => {
+            let p = paragraph(t, at);
+            let own = starts(t, &p);
+            if forward {
+                let next = own.into_iter().find(|s| *s > at);
+                let next = next.or((at < p.end).then_some(p.end));
+                return next.or((p.end + 1 < t.chars.len()).then_some(p.end + 1));
+            }
+            if let Some(s) = own.into_iter().rfind(|s| *s < at) {
+                return Some(s);
+            }
+            if at > p.start {
+                return Some(p.start);
+            }
+            let p = paragraph(t, p.start.checked_sub(1)?);
+            Some(starts(t, &p).pop().unwrap_or(p.start))
+        }
+        Walk::Line => {
+            let n = beside?;
+            let side = goal.unwrap_or_else(|| {
+                let b = bar(t, at).unwrap_or_default();
+                if upright(l.flow) { b[1] } else { b[0] }
+            });
+            let next = if forward { i + 1 } else { i - 1 };
+            // 横排的下一行是竖的：没有可比的位置，停在头上。
+            if upright(n.flow) != upright(l.flow) {
+                return Some(n.chars.start);
+            }
+            Some(on_line(t, next, (side, side)))
+        }
+        Walk::Edge if forward => Some(l.chars.end),
+        Walk::Edge => Some(l.chars.start),
+    }
+}
+
+/// 光标停在第 `at` 个字前面时画在哪儿：一条没有厚度的线。没有字的页是 `None`。
+pub fn bar(t: &PageText, at: usize) -> Option<Area> {
+    let l = &t.lines[line_index(t, at)?];
+    let last = l.chars.end.checked_sub(1).filter(|e| l.chars.contains(e))?;
+    let c = at.clamp(l.chars.start, last);
+    let (a, b) = along(l.flow, t.areas[c]);
+    // 过了最后一个字，就在它的后面。
+    let v = if (at > last) != backward(t, l, c) {
+        b
+    } else {
+        a
+    };
+    Some(if upright(l.flow) {
+        [l.area[0], v, l.area[2], v]
+    } else {
+        [v, l.area[1], v, l.area[3]]
+    })
+}
+
+/// 第 `at` 个字所在的行往哪边写。
+pub fn flow(t: &PageText, at: usize) -> Flow {
+    line_index(t, at).map_or(Flow::Right, |i| t.lines[i].flow)
+}
+
+/// 从页面的这个高度往下，第一行的头。
+pub fn first_from(t: &PageText, down: f32) -> Option<usize> {
+    let l = t.lines.iter().find(|l| l.area[1] >= down - 0.002);
+    l.or(t.lines.last()).map(|l| l.chars.start)
 }
 
 /// 鼠标压着哪个字；没压在字上是 `None`。
@@ -179,7 +306,7 @@ pub fn areas(t: &PageText, r: &Range<usize>) -> Vec<Area> {
 }
 
 /// 排不下才断开的两行，接起来时中间放什么；`true` 是连同前面那个连字符一起去掉。
-fn joint(t: &PageText, wrap: usize) -> (&'static str, bool) {
+pub fn joint(t: &PageText, wrap: usize) -> (&'static str, bool) {
     let before = |n: usize| wrap.checked_sub(n).and_then(|i| t.chars.get(i)).copied();
     let (Some(a), Some(b)) = (before(1), t.chars.get(wrap + 1).copied()) else {
         return ("", false);
@@ -359,8 +486,6 @@ pub fn find(t: &PageText, what: &Needle) -> Vec<Range<usize>> {
 
 /// 这个字所在的词。中文、日文按词典分，标点和空白各算各的。
 pub fn word(t: &PageText, at: usize) -> Range<usize> {
-    static WORDS: LazyLock<WordSegmenterBorrowed<'static>> =
-        LazyLock::new(|| WordSegmenter::new_auto(WordBreakInvariantOptions::default()));
     let Some(l) = line_of(t, at) else {
         return at..at;
     };
@@ -374,6 +499,28 @@ pub fn word(t: &PageText, at: usize) -> Range<usize> {
     while t.chars.get(run.end) == Some(&WRAP) && run.end + 1 < t.chars.len() {
         run.end = line_of(t, run.end + 1).map_or(run.end + 1, |l| l.chars.end);
     }
+    let (text, from) = joined(t, run);
+    let Some(n) = from.iter().position(|&i| i == at) else {
+        return at..at + 1;
+    };
+    let byte = text.char_indices().nth(n).map_or(0, |(b, _)| b);
+    let mut start = 0;
+    for end in WORDS.segment_str(&text) {
+        if end > byte {
+            let count = |b: usize| text[..b].chars().count();
+            let (a, b) = (count(start), count(end));
+            return from[a]..from[b.max(a + 1) - 1] + 1;
+        }
+        start = end;
+    }
+    at..at + 1
+}
+
+static WORDS: LazyLock<WordSegmenterBorrowed<'static>> =
+    LazyLock::new(|| WordSegmenter::new_auto(WordBreakInvariantOptions::default()));
+
+/// 这些字去掉排版的断行接成一串，每个都记着原来在第几个。
+fn joined(t: &PageText, run: Range<usize>) -> (String, Vec<usize>) {
     let mut text = String::new();
     let mut from = Vec::new();
     for i in run {
@@ -396,20 +543,7 @@ pub fn word(t: &PageText, at: usize) -> Range<usize> {
             }
         }
     }
-    let Some(n) = from.iter().position(|&i| i == at) else {
-        return at..at + 1;
-    };
-    let byte = text.char_indices().nth(n).map_or(0, |(b, _)| b);
-    let mut start = 0;
-    for end in WORDS.segment_str(&text) {
-        if end > byte {
-            let count = |b: usize| text[..b].chars().count();
-            let (a, b) = (count(start), count(end));
-            return from[a]..from[b.max(a + 1) - 1] + 1;
-        }
-        start = end;
-    }
-    at..at + 1
+    (text, from)
 }
 
 /// 这个字所在的一段。
@@ -428,8 +562,87 @@ pub fn paragraph(t: &PageText, at: usize) -> Range<usize> {
 }
 
 fn line_of(t: &PageText, at: usize) -> Option<&TextLine> {
+    line_index(t, at).map(|i| &t.lines[i])
+}
+
+fn line_index(t: &PageText, at: usize) -> Option<usize> {
     let i = t.lines.partition_point(|l| l.chars.end < at);
-    t.lines.get(i).or(t.lines.last())
+    (!t.lines.is_empty()).then(|| i.min(t.lines.len() - 1))
+}
+
+/// 每个词从第几个字起：`r` 是整段。空白算在前面的词里。
+pub fn starts(t: &PageText, r: &Range<usize>) -> Vec<usize> {
+    let (text, from) = joined(t, r.start..r.end.min(t.chars.len()));
+    let mut out = Vec::new();
+    let (mut byte, mut n) = (0, 0);
+    for end in WORDS.segment_str(&text) {
+        let one = &text[byte..end];
+        if one.chars().any(|c| !c.is_whitespace()) {
+            out.push(from[n]);
+        }
+        n += one.chars().count();
+        byte = end;
+    }
+    out
+}
+
+/// 页上的链接各盖着哪些字：文档自己标的，和写在正文里的网址。按先后排，互不重叠；
+/// 没盖着字的（图片上的）不在里面。
+pub fn linked(t: &PageText) -> Vec<(Range<usize>, LinkTarget)> {
+    let mut on: Vec<Option<usize>> = vec![None; t.chars.len()];
+    for (i, link) in t.links.iter().enumerate() {
+        for a in &link.areas {
+            for l in t.lines.iter().filter(|l| meets(&l.area, a)) {
+                for c in l.chars.clone() {
+                    let m = t.areas[c];
+                    let (x, y) = ((m[0] + m[2]) / 2.0, (m[1] + m[3]) / 2.0);
+                    if (a[0]..=a[2]).contains(&x) && (a[1]..=a[3]).contains(&y) {
+                        on[c] = Some(i);
+                    }
+                }
+            }
+        }
+    }
+    let mut out: Vec<(Range<usize>, LinkTarget)> = Vec::new();
+    let mut last = None;
+    for (c, i) in on.iter().enumerate() {
+        // 折到下一行的，中间的断行也算在里面。
+        if t.chars[c] == WRAP && last.is_some() && on.get(c + 1).copied().flatten() == last {
+            continue;
+        }
+        match (i, out.last_mut()) {
+            (Some(_), Some((r, _))) if *i == last => r.end = c + 1,
+            (Some(n), _) => out.push((c..c + 1, t.links[*n].to.clone())),
+            _ => {}
+        }
+        last = *i;
+    }
+    // 正文里写着的网址。
+    let mut c = 0;
+    while c + 4 < t.chars.len() {
+        let head = |s: &str| {
+            let mut own = t.chars[c..].iter();
+            s.chars()
+                .all(|w| own.next().is_some_and(|o| o.eq_ignore_ascii_case(&w)))
+        };
+        if on[c].is_none()
+            && (head("http://") || head("https://") || head("www."))
+            && let Some((r, a)) = address(t, c)
+        {
+            c = r.end.max(c + 1);
+            if on[r.clone()].iter().all(Option::is_none) {
+                out.push((r, LinkTarget::Web(a.into())));
+            }
+            continue;
+        }
+        c += 1;
+    }
+    out.sort_by_key(|(r, _)| r.start);
+    out
+}
+
+fn meets(a: &Area, b: &Area) -> bool {
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
 /// 鼠标下面的链接：文档自己标的，或者写在正文里的网址。
@@ -578,6 +791,57 @@ mod tests {
         assert_eq!(caret(&t, at(11.0, 95.0), SIZE), 5 + 2);
         assert!(over(&t, at(10.0, 5.0), SIZE));
         assert!(!over(&t, at(60.0, 60.0), SIZE));
+    }
+
+    #[test]
+    fn the_caret_walks_by_letter_word_and_line() {
+        let t = page(&["the quick↩", "brown", "fox"]);
+        let go = |at, how, on| walk(&t, at, how, on, None);
+        assert_eq!(go(0, Walk::Letter, true), Some(1));
+        // “quick”后面接着就是“brown”的头；“brown”是一段的末尾，停一下。
+        assert_eq!(go(8, Walk::Letter, true), Some(10));
+        assert_eq!(go(10, Walk::Letter, false), Some(8));
+        assert_eq!(go(14, Walk::Letter, true), Some(15));
+        assert_eq!(go(15, Walk::Letter, true), Some(16));
+        assert_eq!(go(16, Walk::Letter, false), Some(15));
+        assert_eq!(go(0, Walk::Letter, false), None);
+        assert_eq!(go(19, Walk::Letter, true), None);
+
+        assert_eq!(go(0, Walk::Word, true), Some(4));
+        assert_eq!(go(4, Walk::Word, true), Some(10));
+        assert_eq!(go(10, Walk::Word, true), Some(15));
+        assert_eq!(go(15, Walk::Word, true), Some(16));
+        assert_eq!(go(16, Walk::Word, false), Some(10));
+        assert_eq!(go(6, Walk::Word, false), Some(4));
+        assert_eq!(go(0, Walk::Word, false), None);
+
+        assert_eq!(go(2, Walk::Line, true), Some(12));
+        assert_eq!(go(0, Walk::Line, false), None);
+        // 经过短的一行，还回到原来的那一列。
+        assert_eq!(walk(&t, 15, Walk::Line, false, Some(0.4)), Some(8));
+        assert_eq!(go(12, Walk::Edge, true), Some(15));
+        assert_eq!(go(12, Walk::Edge, false), Some(10));
+
+        assert_eq!(bar(&t, 2), Some([0.1, 0.0, 0.1, 0.1]));
+        assert_eq!(bar(&t, 15), Some([0.25, 0.1, 0.25, 0.2]));
+        assert_eq!(bar(&PageText::default(), 0), None);
+        assert_eq!(first_from(&t, 0.05), Some(10));
+        assert_eq!(starts(&t, &(0..15)), [0, 4, 10]);
+    }
+
+    #[test]
+    fn links_cover_their_letters() {
+        let mut t = page(&["see the↩", "docs now", "at www.a.b/c, ok"]);
+        t.links.push(PageLink {
+            areas: vec![[0.2, 0.0, 0.36, 0.1], [0.0, 0.1, 0.21, 0.2]],
+            to: LinkTarget::Page(4, None),
+        });
+        let got = linked(&t);
+        assert_eq!(got.len(), 2);
+        assert_eq!(said(&t, got[0].0.clone()), "the\rdocs");
+        assert_eq!(got[0].1, LinkTarget::Page(4, None));
+        assert_eq!(said(&t, got[1].0.clone()), "www.a.b/c");
+        assert_eq!(got[1].1, LinkTarget::Web("https://www.a.b/c".into()));
     }
 
     #[test]

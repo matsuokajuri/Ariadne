@@ -529,7 +529,10 @@ pre.raw{{background:none;color:#555}}\n\
 p.pic img{{max-width:100%}}\n",
                 specular_textdoc::markdown::CSS
             ),
-            sections: vec![HtmlSection { body, headings }],
+            sections: vec![HtmlSection {
+                body: specular_textdoc::markdown::lead_home(&body, &headings),
+                headings,
+            }],
             pictures,
             ..HtmlDoc::default()
         },
@@ -671,6 +674,19 @@ mod tests {
             "{body}"
         );
         assert!(body.contains("<h2 id=\"c1-h0\">B</h2>"), "{body}");
+    }
+
+    #[test]
+    fn links_lead_from_cell_to_cell() {
+        let nb = read(
+            br##"{"cells":[{"cell_type":"markdown","metadata":{},"source":"[go](#1.-Load-Data)"},
+             {"cell_type":"markdown","metadata":{},"source":"# A\n\n## 1. Load Data"}],
+             "metadata":{},"nbformat":4,"nbformat_minor":5}"##,
+        )
+        .unwrap();
+        let r = render(&nb, "t", Formulas::Source);
+        let body = &r.doc.sections[0].body;
+        assert!(body.contains("href=\"#c1-h1\">go</a>"), "{body}");
     }
 
     #[test]

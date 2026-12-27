@@ -177,7 +177,9 @@ impl Pages {
                         pm.fill_rect(r, &paint(*color), base, None);
                     }
                 }
-                Item::Image { res, x, y, w, h } => {
+                Item::Image {
+                    res, x, y, w, h, ..
+                } => {
                     if x + w < vx0 || *x > vx1 || y + h < vy0 || *y > vy1 {
                         continue;
                     }

@@ -10,6 +10,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -450,12 +451,24 @@ impl Typesetter {
             json!({
                 "printBackground": true, "preferCSSPageSize": true,
                 "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
-                // 给读屏软件用的标签，我们不看；几百页的文档里写它要花一半时间。
-                "generateTaggedPDF": false,
+                "generateTaggedPDF": tagged(),
             }),
         )?;
         Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
     }
+}
+
+/// 印的时候要不要写上哪里是标题、图片的替代文字。只有屏幕阅读器用得着，而几百页的文档里
+/// 写它要花一半时间，所以平常不写。
+static TAGGED: AtomicBool = AtomicBool::new(false);
+
+/// 有没有屏幕阅读器在用。
+pub fn set_heard(on: bool) {
+    TAGGED.store(on, Ordering::Relaxed);
+}
+
+pub fn tagged() -> bool {
+    TAGGED.load(Ordering::Relaxed)
 }
 
 /// 一批网页，一份份印：电子书的每一章。

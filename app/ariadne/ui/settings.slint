@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Keycap, IconButton, Stepper } from "parts.slint";
+import { P, Icons, Icon, Label, Keycap, IconButton, Stepper, Here } from "parts.slint";
 import { Look } from "types.slint";
 import { Caption, Captions } from "pages.slint";
 
@@ -71,6 +71,8 @@ export global Options {
     callback restore(string);
     callback tune(int, float);
     callback close();
+    // 屏幕阅读器自己停到了哪一项上，和它里面的第几个
+    callback land(string, int);
 }
 
 // --- 几种控件 ---
@@ -86,7 +88,10 @@ component Switch inherits Rectangle {
     in property <bool> on;
     in property <bool> can: true;
     in property <string> label;
+    in property <string> note;
+    in property <bool> here;
     callback flip();
+    callback landed();
     width: 40px;
     height: 20px;
     border-radius: 10px;
@@ -99,7 +104,9 @@ component Switch inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: root.on;
     accessible-label: root.label;
+    accessible-description: root.note;
     accessible-action-default => { root.flip(); }
+    Here { here: root.here; landed => { root.landed(); } }
     Rectangle {
         property <length> side: ta.has-hover ? 14px : 12px;
         x: root.on ? root.width - 10px - self.side / 2 : 10px - self.side / 2;
@@ -116,7 +123,14 @@ component Switch inherits Rectangle {
 component Picks inherits Rectangle {
     in property <[string]> names;
     in property <int> at;
+    in property <string> label;
+    in property <string> note;
+    in property <bool> here;
     callback picked(int);
+    callback landed();
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-description: root.note;
     height: 32px;
     border-radius: 8px;
     background: P.hover;
@@ -131,7 +145,10 @@ component Picks inherits Rectangle {
             accessible-label: n;
             accessible-checkable: true;
             accessible-checked: i == root.at;
+            accessible-item-index: i;
+            accessible-item-count: root.names.length;
             accessible-action-default => { root.picked(i); }
+            Here { here: root.here && i == root.at; landed => { root.landed(); } }
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 12px;
@@ -146,6 +163,10 @@ component Push inherits Rectangle {
     in property <string> text;
     in property <bool> arrow;
     in property <bool> on;
+    in property <string> label;
+    in property <string> note;
+    in property <bool> here;
+    callback landed();
     // 窗口窄的时候给左边的名字留出地方
     in property <length> most: max(200px, min(330px, P.window-width - 500px));
     callback clicked();
@@ -157,8 +178,14 @@ component Push inherits Rectangle {
     background: ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.label == "" ? root.text : root.label;
+    accessible-value: root.label == "" ? "" : root.text;
+    accessible-description: root.note;
+    accessible-expandable: root.arrow;
+    accessible-expanded: root.on;
     accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { root.clicked(); }
+    Here { here: root.here; landed => { root.landed(); } }
     row := HorizontalLayout {
         width: parent.width;
         padding-left: 12px;
@@ -177,6 +204,7 @@ component Chips inherits Rectangle {
     // 键盘停在第几个，从 1 数起
     in property <int> aim: -1;
     callback flipped(int);
+    callback landed(int);
     property <int> across: max(1, floor((root.width + 8px) / 120px));
     init => { Options.across = root.across; }
     changed across => { Options.across = root.across; }
@@ -198,6 +226,7 @@ component Chips inherits Rectangle {
         accessible-checkable: true;
         accessible-checked: chip.on;
         accessible-action-default => { root.flipped(i); }
+        Here { here: i + 1 == root.aim; landed => { root.landed(i + 1); } }
         if chip.on: Icon { x: 9px; size: 14px; commands: Icons.check; ink: P.accent; }
         Label { x: 29px; width: parent.width - 35px; text: n; font-size: 12px; color: chip.on ? P.ink : P.ink2; overflow: elide; }
         if i + 1 == root.aim: Ring { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; }
@@ -208,7 +237,14 @@ component Chips inherits Rectangle {
 component Inks inherits HorizontalLayout {
     in property <[color]> list;
     in property <int> at;
+    in property <string> label;
+    in property <string> note;
+    in property <bool> here;
     callback picked(int);
+    callback landed();
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-description: root.note;
     spacing: 4px;
     for c[i] in root.list: Rectangle {
         width: 28px;
@@ -216,9 +252,14 @@ component Inks inherits HorizontalLayout {
         border-radius: 14px;
         border-width: i == root.at ? 2px : 0px;
         border-color: P.accent;
-        accessible-role: button;
+        accessible-role: radio-button;
         accessible-label: T.f("颜色 {n}", i + 1);
+        accessible-checkable: true;
+        accessible-checked: i == root.at;
+        accessible-item-index: i;
+        accessible-item-count: root.list.length;
         accessible-action-default => { root.picked(i); }
+        Here { here: root.here && i == root.at; landed => { root.landed(); } }
         Rectangle {
             width: 20px;
             height: 20px;
@@ -237,6 +278,7 @@ component BandSlider inherits Rectangle {
     in property <bool> can;
     in property <bool> aimed;
     callback moved(float);
+    callback landed();
     property <length> room: root.height - 48px;
     property <length> middle: 22px + root.room / 2;
     property <length> knob: root.middle - root.band.at * root.room / 2;
@@ -248,9 +290,11 @@ component BandSlider inherits Rectangle {
     accessible-enabled: root.can;
     accessible-action-increment => { root.moved(min(1, root.band.at + 1 / 24)); }
     accessible-action-decrement => { root.moved(max(-1, root.band.at - 1 / 24)); }
+    accessible-orientation: Orientation.vertical;
+    Here { here: root.aimed; landed => { root.landed(); } }
     if root.aimed: Ring { x: 0; y: -6px; width: parent.width; height: parent.height + 12px; }
-    Label { y: 0; height: 16px; width: 100%; text: root.band.text; font-size: 11px; color: root.band.at == 0 ? P.ink3 : P.ink; horizontal-alignment: center; }
-    Label { y: parent.height - 16px; height: 16px; width: 100%; text: root.band.name; font-size: 11px; color: P.ink3; horizontal-alignment: center; }
+    Label { accessible-role: none; y: 0; height: 16px; width: 100%; text: root.band.text; font-size: 11px; color: root.band.at == 0 ? P.ink3 : P.ink; horizontal-alignment: center; }
+    Label { accessible-role: none; y: parent.height - 16px; height: 16px; width: 100%; text: root.band.name; font-size: 11px; color: P.ink3; horizontal-alignment: center; }
     Rectangle { y: 22px; width: 4px; height: root.room; border-radius: 2px; background: P.track; }
     Rectangle { y: min(root.middle, root.knob); width: 4px; height: abs(root.knob - root.middle); background: root.can ? P.accent : P.ink3; }
     Rectangle {
@@ -309,6 +353,9 @@ component OptRow inherits VerticalLayout {
     // 键盘停到这里来了：露出从哪里起、多高的一截
     callback aimed-at(length, length);
     property <int> part: Options.aim == root.item.id ? Options.part : -1;
+    property <bool> here: root.part >= 0;
+    // 名字和说明由控件自己说，不用念两遍
+    property <bool> told: root.item.kind != OptKind.said;
     changed part => {
         if (self.part > 0 && root.item.kind == OptKind.chips) {
             root.aimed-at(self.absolute-position.y + 12px + floor((self.part - 1) / Options.across) * 40px, 32px);
@@ -328,8 +375,11 @@ component OptRow inherits VerticalLayout {
             background: into.pressed ? P.press : into.has-hover ? P.hover : transparent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: button;
-            accessible-label: root.item.name + ": " + root.item.text;
+            accessible-label: root.item.name;
+            accessible-value: root.item.text;
+            accessible-description: root.item.note;
             accessible-action-default => { Options.press(root.item.id); }
+            Here { here: root.here; landed => { Options.land(root.item.id, 0); } }
             into := TouchArea { clicked => { Options.press(root.item.id); } }
         }
         if root.part >= 0: Ring { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; }
@@ -344,24 +394,33 @@ component OptRow inherits VerticalLayout {
                 min-width: 120px;
                 alignment: center;
                 spacing: 3px;
-                Label { text: root.item.name; wrap: word-wrap; }
-                if root.item.note != "": Label { text: root.item.note; font-size: 12px; color: P.ink3; wrap: word-wrap; }
+                if root.told: Label { accessible-role: none; text: root.item.name; wrap: word-wrap; }
+                if !root.told: Label { accessible-label: root.item.name + ": " + root.item.text; accessible-description: root.item.note; text: root.item.name; wrap: word-wrap; }
+                if root.item.note != "": Label { accessible-role: none; text: root.item.note; font-size: 12px; color: P.ink3; wrap: word-wrap; }
             }
             VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
-                if root.item.kind == OptKind.toggle: Switch { on: root.item.on; can: root.item.can; label: root.item.name; flip => { Options.set(root.item.id, root.item.on ? 0 : 1); } }
-                if root.item.kind == OptKind.pick: Picks { names: root.item.names; at: root.item.at; picked(i) => { Options.set(root.item.id, i); } }
+                if root.item.kind == OptKind.toggle: Switch { on: root.item.on; can: root.item.can; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } flip => { Options.set(root.item.id, root.item.on ? 0 : 1); } }
+                if root.item.kind == OptKind.pick: Picks { names: root.item.names; at: root.item.at; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } picked(i) => { Options.set(root.item.id, i); } }
                 if root.item.kind == OptKind.list: open := Push {
                     text: root.item.text;
                     arrow: true;
                     on: root.dropped == root.item.id;
+                    label: root.item.name;
+                    note: root.item.note;
+                    // 单子拉开着，焦点在单子里
+                    here: root.here && !self.on;
+                    landed => { Options.land(root.item.id, 0); }
                     property <int> pull: Options.pull;
                     changed pull => { if (root.part >= 0) { self.clicked(); } }
                     clicked => { root.drop(self.absolute-position.x + self.width, self.absolute-position.y, self.height); }
                 }
                 if root.item.kind == OptKind.step: Stepper {
                     text: root.item.text;
+                    label: root.item.name;
+                    here: root.here;
+                    landed => { Options.land(root.item.id, 0); }
                     least: 84px;
                     icon-less: Icons.minus;
                     icon-more: Icons.plus;
@@ -372,18 +431,18 @@ component OptRow inherits VerticalLayout {
                     more => { Options.step(root.item.id, 1); }
                     pressed => { Options.step(root.item.id, 0); }
                 }
-                if root.item.kind == OptKind.ink: Inks { list: root.item.inks; at: root.item.at; picked(i) => { Options.set(root.item.id, i); } }
-                if root.item.kind == OptKind.button: Push { text: root.item.text; clicked => { Options.press(root.item.id); } }
+                if root.item.kind == OptKind.ink: Inks { list: root.item.inks; at: root.item.at; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } picked(i) => { Options.set(root.item.id, i); } }
+                if root.item.kind == OptKind.button: Push { text: root.item.text; note: root.item.name + (root.item.note == "" ? "" : "\n" + root.item.note); here: root.here; landed => { Options.land(root.item.id, 0); } clicked => { Options.press(root.item.id); } }
                 if root.item.kind == OptKind.enter: HorizontalLayout {
                     spacing: 8px;
-                    Label { text: root.item.text; font-size: 12px; color: P.ink2; }
+                    Label { accessible-role: none; text: root.item.text; font-size: 12px; color: P.ink2; }
                     VerticalLayout { alignment: center; Icon { size: 14px; commands: Icons.right; ink: P.ink3; } }
                 }
-                if root.item.kind == OptKind.said: Label { text: root.item.text; color: P.ink2; }
+                if root.item.kind == OptKind.said: Label { accessible-role: none; text: root.item.text; color: P.ink2; }
                 if root.item.kind == OptKind.file: HorizontalLayout {
                     spacing: 4px;
                     if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; tip: T.t("恢复自动选择"); clicked => { Options.restore(root.item.id); } }
-                    Push { text: root.item.text; clicked => { Options.press(root.item.id); } }
+                    Push { text: root.item.text; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } clicked => { Options.press(root.item.id); } }
                 }
                 if root.item.kind == OptKind.key: HorizontalLayout {
                     spacing: 4px;
@@ -396,7 +455,10 @@ component OptRow inherits VerticalLayout {
                         background: key-ta.pressed ? P.press : key-ta.has-hover ? P.hover : transparent;
                         accessible-role: button;
                         accessible-label: T.f("“{name}”的快捷键", root.item.name);
+                        accessible-value: Options.waiting == root.item.id ? T.t("请按下新的快捷键，Esc 取消") : root.item.text;
+                        accessible-description: root.item.note;
                         accessible-action-default => { Options.press(root.item.id); }
+                        Here { here: root.here; landed => { Options.land(root.item.id, 0); } }
                         HorizontalLayout {
                             padding-left: 6px;
                             padding-right: 6px;
@@ -415,13 +477,13 @@ component OptRow inherits VerticalLayout {
     }
     if root.item.kind == OptKind.chips: VerticalLayout {
         padding: 12px;
-        Chips { names: root.item.names; ons: root.item.ons; aim: root.part; flipped(i) => { Options.set(root.item.id, i); } }
+        Chips { names: root.item.names; ons: root.item.ons; aim: root.part; landed(i) => { Options.land(root.item.id, i); } flipped(i) => { Options.set(root.item.id, i); } }
     }
     if root.item.kind == OptKind.bands: HorizontalLayout {
         padding: 16px;
         padding-top: 12px;
         height: 208px;
-        for b[i] in Options.bands: BandSlider { band: b; can: root.item.can; aimed: root.part == i; moved(v) => { Options.tune(i, v); } }
+        for b[i] in Options.bands: BandSlider { band: b; can: root.item.can; aimed: root.part == i; landed => { Options.land(root.item.id, i); } moved(v) => { Options.tune(i, v); } }
     }
     if root.item.kind == OptKind.sample: VerticalLayout {
         padding: 12px;
@@ -433,6 +495,8 @@ component TabRow inherits Rectangle {
     in property <string> text;
     in property <string> icon;
     in property <bool> on;
+    in property <int> index;
+    in property <int> count;
     callback clicked();
     height: 36px;
     border-radius: 8px;
@@ -440,7 +504,11 @@ component TabRow inherits Rectangle {
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: tab;
     accessible-label: root.text;
+    accessible-item-selectable: true;
     accessible-item-selected: root.on;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    Here { here: root.on && Options.aim == "#tabs"; landed => { Options.land("#tabs", root.index); } }
     accessible-action-default => { root.clicked(); }
     Rectangle {
         x: 0;
@@ -485,6 +553,9 @@ export component SettingsPage inherits Rectangle {
     // 点进去以前看到哪里
     property <length> kept-y;
     background: P.ground;
+    // 不再停在哪一项上：焦点还给主窗口
+    property <string> aim: Options.aim;
+    changed aim => { if (root.aim == "" && !box.has-focus) { root.leave-text(); } }
 
     public function take() { box.focus(); }
     public function scroll(by: length) {
@@ -562,12 +633,14 @@ export component SettingsPage inherits Rectangle {
                     reject
                 }
             }
-            if box.text == "": Label { x: 30px; text: T.t("搜索设置"); color: P.ink3; }
+            if box.text == "": Label { accessible-role: none; x: 30px; text: T.t("搜索设置"); color: P.ink3; }
             if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
         }
         Rectangle { height: 10px; }
         for t[i] in Options.tabs: TabRow {
             text: t;
+            index: i;
+            count: Options.tabs.length;
             icon: i == 0 ? Icons.sliders : i == 1 ? Icons.movie : i == 2 ? Icons.sound : i == 3 ? Icons.subtitle : i == 4 ? Icons.picture : i == 5 ? Icons.document : i == 6 ? Icons.keyboard : Icons.info;
             on: Options.query == "" && i == Options.tab;
             clicked => { root.dropped = ""; root.leave-text(); Options.pick-tab(i); }
@@ -598,20 +671,24 @@ export component SettingsPage inherits Rectangle {
                 IconButton { side: 32px; icon-size: 16px; icon: Icons.left; tip: T.t("返回"); keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } }
                 Label { text: Options.inside-of; color: P.ink2; }
                 VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }
-                Label { text: Options.inside; font-weight: 600; horizontal-stretch: 1; }
+                Label { accessible-id: "role:heading"; text: Options.inside; font-weight: 600; horizontal-stretch: 1; }
             }
             for g in Options.groups: VerticalLayout {
                 spacing: 8px;
+                accessible-role: groupbox;
+                accessible-label: g.name;
                 if g.name != "": HorizontalLayout {
-                    Label { text: g.name; font-weight: 600; horizontal-stretch: 1; }
+                    Label { accessible-id: "role:heading"; text: g.name; font-weight: 600; horizontal-stretch: 1; }
                     // 一片格式一起开、一起关
                     if g.rows.length == 1 && g.rows[0].kind == OptKind.chips: Rectangle {
                         width: whole-text.preferred-width + 16px;
                         border-radius: 6px;
                         background: whole.has-hover ? P.hover : transparent;
                         accessible-role: button;
-                        accessible-label: g.name + whole-text.text;
+                        accessible-label: whole-text.text;
+                        accessible-description: g.name;
                         accessible-action-default => { Options.press(g.rows[0].id); }
+                        Here { here: Options.aim == g.rows[0].id && Options.part == 0; landed => { Options.land(g.rows[0].id, 0); } }
                         whole-text := Label { text: g.rows[0].on ? T.t("全部停用") : T.t("全部启用"); font-size: 12px; color: P.accent; }
                         whole := TouchArea { clicked => { Options.press(g.rows[0].id); } }
                         if Options.aim == g.rows[0].id && Options.part == 0: Ring { x: -2px; y: -4px; width: parent.width + 4px; height: parent.height + 8px; border-radius: 8px; }
@@ -646,7 +723,7 @@ export component SettingsPage inherits Rectangle {
                     }
                 }
             }
-            if Options.groups.length == 0: Label { text: T.t("未找到匹配的设置"); color: P.ink2; }
+            if Options.groups.length == 0: Label { accessible-live-region: AccessibleLiveness.polite; text: T.t("未找到匹配的设置"); color: P.ink2; }
         }
     }
     // 滚动条
@@ -696,9 +773,10 @@ export component SettingsPage inherits Rectangle {
         // 量一量最长的一项；字体这样的长单子不必量
         gauge := VerticalLayout {
             visible: false;
-            for n in root.drop-names.length > 24 ? [] : root.drop-names: Label { text: n; }
+            for n in root.drop-names.length > 24 ? [] : root.drop-names: Label { accessible-role: none; text: n; }
         }
         names := ListView {
+            accessible-role: list;
             x: 4px;
             y: 4px;
             width: parent.width - 8px;
@@ -712,7 +790,12 @@ export component SettingsPage inherits Rectangle {
                 height: 32px;
                 accessible-role: list-item;
                 accessible-label: n;
+                accessible-item-index: i;
+                accessible-item-count: root.drop-names.length;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == root.drop-at;
                 accessible-action-default => { Options.set(root.dropped, i); root.dropped = ""; }
+                Here { here: i == root.drop-on; landed => { root.drop-on = i; } }
                 Rectangle { border-radius: 8px; background: one.pressed ? P.press : i == root.drop-on ? P.hover : transparent; }
                 if i == root.drop-at: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
                 Label { x: 34px; width: parent.width - 44px; text: n; overflow: elide; }

@@ -6,6 +6,7 @@ use specular_decode::ContentsEntry;
 use super::*;
 use crate::numbers::Numbers;
 use crate::reader::flow_of;
+use crate::words::Due;
 
 /// 书页离边多远、两页中间留多少，和 `reader.rs` 里书的边框一致。
 const EDGE: f32 = 12.0;
@@ -79,6 +80,7 @@ impl App {
             self.toast_with(&tf!("从上次位置继续：{at}", at), t!("返回开头"));
         }
         self.reader = Some(r);
+        self.follow_caret();
         self.ask_quotes();
         self.show_letters();
         // 栏杆、脚注这些摆好以后，地方和打开以前估的不一样大。
@@ -160,8 +162,18 @@ impl App {
 
     pub(super) fn lay_reader(&mut self) {
         let ui = self.ui();
+        let near = self.near_pages();
+        let veiled = self.show.is_some();
         let Some(r) = &mut self.reader else { return };
+        r.near = near;
+        r.words.veiled = veiled;
         r.layout(&ui);
+        if r.words.land(&r.strip.seen()) {
+            if let Some((page, area)) = r.words.caret_area() {
+                r.strip.reveal(page, area);
+            }
+            r.layout(&ui);
+        }
         if let Some(n) = &mut self.notes {
             n.show(&ui, &r.strip.seen(), self.show.is_some());
         }
@@ -391,8 +403,14 @@ impl App {
         r.leave_mark();
         r.stop();
         match area {
-            Some(a) => r.strip.reveal(page, a),
-            None => r.strip.go(page),
+            Some(a) => {
+                r.strip.reveal(page, a);
+                r.words.head_for(Due::Down(page, a[1]), false);
+            }
+            None => {
+                r.strip.go(page);
+                r.words.head_for(Due::Head(page), false);
+            }
         }
         self.layout();
     }
@@ -428,10 +446,17 @@ impl App {
         pages.reverse();
         self.chapters = pages;
         self.ui()
-            .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| Choice {
-                text: ("    ".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
-                note: numbers.called(*p).into(),
-                ..Choice::default()
+            .set_chapters(choices(c.iter().zip(&self.chapters).map(|(e, p)| {
+                Choice {
+                    text: ("    ".repeat(e.depth.min(6) as usize) + e.title.trim()).into(),
+                    note: numbers.called(*p).into(),
+                    said: ariadne_lang::pair(
+                        e.title.trim(),
+                        &tf!("第 {page} 页", page = numbers.called(*p)),
+                    )
+                    .into(),
+                    ..Choice::default()
+                }
             })));
         self.ui().set_chapter_at(-1);
     }
@@ -502,6 +527,7 @@ impl App {
         if let Some(r) = &mut self.reader {
             r.stop();
             if r.strip.turn(forward) {
+                self.caret_follows();
                 return self.layout();
             }
             return self.toast(if forward {
@@ -532,7 +558,9 @@ impl App {
         }
         if let Some(r) = &mut self.reader {
             r.stop();
-            if !r.strip.screen(down) {
+            if r.strip.screen(down) {
+                self.caret_follows();
+            } else {
                 self.toast(if down {
                     t!("已到达末尾")
                 } else {

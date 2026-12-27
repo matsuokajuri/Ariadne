@@ -65,6 +65,7 @@ use specular_decode::remark::Unshown;
 use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
 pub use typeset::families;
+pub use web::set_heard;
 
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 

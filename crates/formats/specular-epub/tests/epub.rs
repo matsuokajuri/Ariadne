@@ -393,3 +393,43 @@ fn deep_nesting_fits_a_small_stack() {
         }
     });
 }
+
+#[test]
+fn pictures_say_what_they_show_and_where_they_lead() {
+    let svg = |id: &str| {
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" {id} width=\"40\" height=\"20\"><title>a\n plan</title><rect width=\"9\" height=\"9\"/></svg>"
+        )
+    };
+    let body = format!(
+        "<p>Text <img src=\"images/a\" alt=\"  the  lake \"/> more</p>\
+         <p><a href=\"https://e.org/\"><img src=\"images/a\" alt=\"\"/></a></p>\
+         <p><img src=\"images/a\"/> x</p><p>{} y</p><p>{} z</p>",
+        svg(""),
+        svg("aria-label=\"map\"")
+    );
+    let doc = specular_epub::HtmlDoc {
+        sections: vec![specular_epub::HtmlSection {
+            body,
+            ..Default::default()
+        }],
+        pictures: vec![("a".into(), svg("").into_bytes())],
+        ..Default::default()
+    };
+    let p = paginate(&Book::open_html(&doc, &Options::default()).unwrap());
+    let all: Vec<_> = p.pictures(0).collect();
+    let said: Vec<_> = all.iter().map(|(_, s)| s.map(|s| &**s)).collect();
+    assert_eq!(
+        said,
+        [
+            Some("the lake"),
+            Some(""),
+            None,
+            Some("a plan"),
+            Some("map")
+        ]
+    );
+    let links: Vec<_> = p.links(0).collect();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].0, all[1].0);
+}

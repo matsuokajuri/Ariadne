@@ -467,6 +467,8 @@ pub struct Reader {
     ready: bool,
     /// 露着的几页，字也都取来了。
     lettered: bool,
+    /// 没露着、字也先取来的几页：光标要走过去，屏幕阅读器要接着念。
+    pub near: Vec<u32>,
     /// 选字时拖出了窗口，纸自己往那边走；记着上一步是什么时候。
     pulled: Option<Instant>,
     /// 点链接、跳到别处以前看的地方，回去用。
@@ -639,6 +641,7 @@ impl Reader {
             glide: Glide::default(),
             ready: false,
             lettered: false,
+            near: Vec::new(),
             pulled: None,
             trail: Vec::new(),
             page: u32::MAX,
@@ -837,6 +840,12 @@ impl Reader {
             if self.words.texts.got(p.page).is_none() {
                 self.lettered = false;
                 list.push((false, Key::Text { n: p.page }));
+            }
+        }
+        for n in &self.near {
+            if self.words.texts.got(*n).is_none() {
+                self.lettered = false;
+                list.push((false, Key::Text { n: *n }));
             }
         }
         // 前后各备两页，翻过去就有。

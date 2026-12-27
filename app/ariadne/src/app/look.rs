@@ -170,6 +170,7 @@ impl App {
         if let Some(r) = &mut self.reader {
             r.stop();
             r.strip.go(n);
+            r.words.head_for(crate::words::Due::Head(n), false);
             return self.layout();
         }
         self.fetch(n, false);

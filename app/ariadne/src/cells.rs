@@ -86,6 +86,25 @@ pub struct Copied {
     pub size: String,
 }
 
+/// 露着的一行，给屏幕阅读器。
+pub struct Row {
+    pub row: u64,
+    /// 离窗口上边多远、多高（逻辑像素）。
+    pub y: f32,
+    pub h: f32,
+    pub cells: Vec<Cell>,
+}
+
+/// 其中的一格：占着哪些格子，横着从哪儿到哪儿，多高。
+pub struct Cell {
+    pub area: [u64; 4],
+    pub x: (f32, f32),
+    pub h: f32,
+}
+
+/// 屏幕阅读器那边最多同时有几列、一共多少格。
+const HEARD: (usize, usize) = (40, 1200);
+
 /// 露出整张里的哪一段：起点和长度，先横着后竖着。
 type Pane = ((f64, f64), (f64, f64));
 type Panes = [Pane; 4];
@@ -816,6 +835,154 @@ impl Grid {
         );
         self.choose(at, more);
         self.reveal(ui);
+    }
+
+    // --- 给屏幕阅读器 ---
+
+    pub fn cursor(&self) -> (u64, u64) {
+        self.stands[self.tab].cursor
+    }
+
+    pub fn spot(&self, row: u64, column: u64) -> ariadne_read::Spot {
+        self.table.spot(self.tab, row, column)
+    }
+
+    pub fn note_of(&self, cell: (u64, u64)) -> Option<&str> {
+        self.table.note(self.tab, cell)
+    }
+
+    /// 正看的这一张：叫什么，有多大，是不是整张一幅图表。
+    pub fn sheet(&self) -> (&str, String, bool) {
+        let p = self.plan();
+        (&p.name, p.extent(), p.chart.is_some())
+    }
+
+    /// 点着的文本框里的字。
+    pub fn boxed(&self) -> Option<&str> {
+        self.label.as_ref().map(|l| l.0.as_str())
+    }
+
+    /// 选中的一片从哪格到哪格；只有一格的是 `None`。
+    pub fn range(&self) -> Option<[u64; 4]> {
+        let a = self.area();
+        let one = self.table.area(self.tab, a[0], a[1]);
+        (a != one && a[..2] != a[2..]).then_some(a)
+    }
+
+    /// 光标所在的列、所在的行叫什么：冻结住的最后一行、最后一列写着的。
+    pub fn heads(&self) -> (String, String) {
+        let p = self.plan();
+        let (row, column) = self.cursor();
+        let top = if p.named {
+            Some(0)
+        } else {
+            p.frozen.0.checked_sub(1)
+        };
+        let side = p.frozen.1.checked_sub(1);
+        let of =
+            |at: Option<(u64, u64)>| at.map_or_else(String::new, |(r, c)| self.spot(r, c).text);
+        (
+            of(top.filter(|t| row > *t).map(|t| (t, column))),
+            of(side.filter(|s| column > *s).map(|s| (row, s))),
+        )
+    }
+
+    pub fn choose_cell(&mut self, ui: &AppWindow, at: (u64, u64)) {
+        self.choose(at, false);
+        self.reveal(ui);
+    }
+
+    /// 光标那格的中间在哪儿，先让它露出来；整张图表的没有。
+    pub fn beside(&mut self, ui: &AppWindow) -> Option<(f32, f32)> {
+        self.reveal(ui);
+        let at = self.cursor();
+        let rows = self.heard(ui);
+        let l = rows.iter().find(|l| l.row == at.0)?;
+        let c = l.cells.iter().find(|c| c.area[1] == at.1)?;
+        let middle = (
+            c.x.0 + (c.x.1 - c.x.0).min(80.0) / 2.0,
+            l.y + c.h.min(40.0) / 2.0,
+        );
+        Some(middle)
+    }
+
+    /// 露着的每一格，后面为了好看补上的空格子不算；光标那一格总在里面。
+    pub fn heard(&self, ui: &AppWindow) -> Vec<Row> {
+        let p = self.plan();
+        if p.chart.is_some() {
+            return Vec::new();
+        }
+        let r = self.room(ui);
+        // 第 `a` 到第 `b` 行（列）从哪儿到哪儿；冻结住的不跟着滚。
+        let span = |lines: &Lines, frozen: u64, edge: f64, off: f64, a: u64, b: u64| {
+            let moved = if a < frozen { 0.0 } else { off };
+            let at = |i: u64| ((edge + (lines.at(i) * r.k).round() - moved) / r.unit) as f32;
+            (at(a), at(b + 1))
+        };
+        let across = |a, b| span(&p.columns, p.frozen.1, r.edge.0, r.off.0, a, b);
+        let down = |a, b| span(&p.rows, p.frozen.0, r.edge.1, r.off.1, a, b);
+        // 哪几行（列）露着，藏起来的不算。
+        let shown = |lines: &Lines, frozen: u64, hold: f64, body: f64, off: f64| -> Vec<u64> {
+            let from = lines.find((hold + off) / r.k + 1e-6).max(frozen);
+            let end = off + hold + body;
+            let rest = (from..lines.count()).take_while(|i| lines.at(*i) * r.k < end);
+            let all = (0..frozen).chain(rest);
+            let all = all.filter(|i| lines.at(i + 1) > lines.at(*i));
+            all.take(400).collect()
+        };
+        let mut columns = shown(&p.columns, p.frozen.1, r.hold.0, r.body.0, r.off.0);
+        let mut rows = shown(&p.rows, p.frozen.0, r.hold.1, r.body.1, r.off.1);
+        columns.retain(|c| *c < p.used.1);
+        rows.retain(|r| *r < p.used.0);
+        columns.truncate(HEARD.0);
+        rows.truncate((HEARD.1 / columns.len().max(1)).max(8));
+        let mut had = std::collections::HashSet::new();
+        let cell = |a: [u64; 4]| {
+            let (top, bottom) = down(a[0], a[2]);
+            Cell {
+                area: a,
+                x: across(a[1], a[3]),
+                h: bottom - top,
+            }
+        };
+        let mut out: Vec<Row> = rows
+            .into_iter()
+            .map(|row| {
+                let areas = columns.iter().map(|c| self.table.area(self.tab, row, *c));
+                let own: Vec<Cell> = areas
+                    .filter(|a| had.insert((a[0], a[1])))
+                    .map(&cell)
+                    .collect();
+                let (y, end) = down(row, row);
+                Row {
+                    row,
+                    y,
+                    h: end - y,
+                    cells: own,
+                }
+            })
+            .collect();
+        let at = self.cursor();
+        if had.contains(&at) {
+            return out;
+        }
+        // 滚远了、隔着看不见的几列：把它放进该在的那一行。
+        let own = cell(self.table.area(self.tab, at.0, at.1));
+        let i = out.partition_point(|r| r.row < at.0);
+        if let Some(r) = out.get_mut(i).filter(|r| r.row == at.0) {
+            let i = r.cells.partition_point(|c| c.area[1] < at.1);
+            r.cells.insert(i, own);
+        } else {
+            let (y, end) = down(at.0, at.0);
+            let new = Row {
+                row: at.0,
+                y,
+                h: end - y,
+                cells: vec![own],
+            };
+            out.insert(i, new);
+        }
+        out
     }
 
     /// 光标那一格露出来。

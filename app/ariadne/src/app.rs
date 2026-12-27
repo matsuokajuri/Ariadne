@@ -18,8 +18,10 @@ mod outlet;
 mod play;
 mod read;
 mod share;
+mod spoken;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, mpsc};
@@ -54,7 +56,7 @@ use crate::settings;
 use crate::sharp::{self, Ask, Got, Part};
 use crate::shine;
 use crate::signs::Sign;
-use crate::strip::{Fit, Flow, Frame};
+use crate::strip::{Fit, Flow, Frame, Placed};
 use crate::subs::{self, Now, Screen, Subs, Words as Cues};
 use crate::tracks::{self, Named};
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
@@ -90,6 +92,8 @@ enum Reply {
     Parts(u64, Vec<(String, String)>),
     /// 信息面板。
     Facts(u64, Vec<Facts>),
+    /// 文件里自己写着的标题和说明，念给用屏幕阅读器的人听。
+    Told(u64, Vec<String>),
     /// 批注说的是原文里的哪些字。
     Quotes(u64, notes::Quotes),
     /// 设置页要列的：声卡、字体。
@@ -313,6 +317,7 @@ pub struct App {
     /// 因为最小化才停住的，回来接着放。
     paused_away: bool,
     options: options::Options,
+    spoken: spoken::Spoken,
     editing: edit::Editing,
     /// 正重新读同一个文件：原来看到哪儿。
     staying: Option<edit::Stay>,
@@ -342,6 +347,12 @@ pub struct App {
     retaste: bool,
     /// 该重新列文件夹了。
     relist_timer: Timer,
+}
+
+fn waker(ui: Weak<AppWindow>) -> Waker {
+    Arc::new(move || {
+        let _ = ui.upgrade_in_event_loop(|ui| ui.invoke_wake());
+    })
 }
 
 impl App {
@@ -448,6 +459,7 @@ impl App {
                 minimized: false,
                 paused_away: false,
                 options: options::Options::default(),
+                spoken: spoken::Spoken::new(waker(ui.as_weak())),
                 editing: edit::Editing::default(),
                 staying: None,
                 gpu: None,
@@ -501,10 +513,7 @@ impl App {
 
     /// 从任何线程叫醒界面。
     fn waker(&self) -> Waker {
-        let ui = self.ui.clone();
-        Arc::new(move || {
-            let _ = ui.upgrade_in_event_loop(|ui| ui.invoke_wake());
-        })
+        waker(self.ui.clone())
     }
 
     pub fn desk(&self) -> Desk {
@@ -707,6 +716,7 @@ impl App {
         let song = self.path().is_some_and(|p| files::is_sound(p));
         self.show_list(song);
         self.hush_controls();
+        self.retell();
     }
 
     /// 换了内容：先当普通的看，是不是 HDR 等画出来再说。
@@ -854,11 +864,13 @@ impl App {
                 Reply::Around(_) => self.relist(Duration::ZERO),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
+                | Reply::Told(v, _)
                 | Reply::Trial(v, _)
                 | Reply::Quotes(v, _)
                     if v != self.visit => {}
                 Reply::Parts(_, names) => self.parts_named(names),
                 Reply::Facts(_, f) => self.show_facts(&f),
+                Reply::Told(_, t) => self.told(t),
                 Reply::Quotes(_, q) => {
                     if let Some(n) = &mut self.notes {
                         n.quoted(q);
@@ -919,6 +931,8 @@ impl App {
             return self.turned(l);
         }
         self.join_series(&*l.session);
+        self.spoken.renew();
+        self.look_for_reader();
         let again = self.again.take();
         let stay = self.staying.take();
         let desk = l.desk;
@@ -1036,17 +1050,17 @@ impl App {
 
     /// 按此刻的缩放和位置摆好画面。
     pub fn layout(&mut self) {
-        if self.reader.is_some() {
-            return self.lay_reader();
-        }
         let ui = self.ui();
-        if let Some(g) = &mut self.grid {
-            return g.layout(&ui);
+        if self.reader.is_some() {
+            self.lay_reader();
+        } else if let Some(g) = &mut self.grid {
+            g.layout(&ui);
+        } else if self.song().is_some() {
+            self.lay_song(&ui);
+        } else {
+            self.lay_picture(&ui);
         }
-        if self.song().is_some() {
-            return self.lay_song(&ui);
-        }
-        self.lay_picture(&ui);
+        self.retell();
     }
 
     /// 界面换了深浅：图纸的底色、没选过纸色的书也换。
@@ -1089,6 +1103,7 @@ impl App {
 
     /// 后台有结果，或者到了该换画面的时候。
     pub fn tick(&mut self) {
+        self.take_asked();
         self.finish_jobs();
         self.take_listing();
         self.take_presses();
@@ -1098,6 +1113,7 @@ impl App {
         self.tick_playing();
         self.watch();
         self.take_handed();
+        self.retell();
     }
 
     /// 文件所在的 U 盘拔了、网络断了：读出来的已经不是它的内容，不能接着当真的给人看。
@@ -1143,10 +1159,11 @@ impl App {
         self.stirred();
     }
 
-    /// 鼠标动了：盖在画面上的控件都出来，停一会儿再收起。
+    /// 鼠标动了：盖在画面上的控件都出来，停一会儿再收起。用屏幕阅读器时一直留着，
+    /// 收起来的控件是找不到的。
     pub fn stirred(&self) {
         self.ui().set_idle(false);
-        let hides = |a: &App| a.full || a.show.is_some() || a.desk() == Desk::Video;
+        let hides = |a: &App| (a.full || a.show.is_some() || a.desk() == Desk::Video) && !a.heard();
         if hides(self) {
             self.after(&self.idle_timer, settings::now().hide(), move |a| {
                 a.ui().set_idle(hides(a));
@@ -1155,7 +1172,7 @@ impl App {
     }
 
     pub fn act(&mut self, a: Act) {
-        if self.show.is_some() && self.act_in_show(a) {
+        if self.show.is_some() && self.act_in_show(a) || self.walk_caret(a) {
             return;
         }
         match a {
@@ -1227,6 +1244,14 @@ impl App {
             Act::Find => self.open_find(),
             Act::FindNext(forward) => self.find_step(forward),
             Act::Back => self.go_back(),
+            Act::Menu => self.open_menu(),
+            // 在上面的 `walk_caret` 里做了；光标没开着就不管。
+            Act::Caret
+            | Act::Walk(..)
+            | Act::WalkWord(_)
+            | Act::WalkEdge(..)
+            | Act::WalkEnd(..)
+            | Act::Follow => {}
         }
     }
 
@@ -1315,7 +1340,9 @@ impl App {
             _ if fixed.is_some() => fixed,
             Some(keys::Said::Does(a)) => Some(a),
             Some(keys::Said::Gone) => None,
-            _ => input::key(self.desk(), show, text, ctrl, alt, shift),
+            _ => input::caret(text, ctrl, alt, shift)
+                .filter(|_| !show && self.reader.as_ref().is_some_and(|r| r.words.browsing))
+                .or_else(|| input::key(self.desk(), show, text, ctrl, alt, shift)),
         };
         // 设置里说了上下键和滚轮换图。
         let up_down = [Key::UpArrow, Key::DownArrow].map(slint::SharedString::from);

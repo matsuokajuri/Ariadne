@@ -60,6 +60,17 @@ impl App {
         self.show_aim();
     }
 
+    /// 屏幕阅读器自己停到了一项上，不是一步步走过来的。
+    pub fn land(&mut self, id: &str, part: i32) {
+        if id == TABS_ID {
+            if part != self.options.tab() as i32 {
+                self.pick_options(part);
+            }
+            return self.aim(Some(Aim::Tabs));
+        }
+        self.aim(Some(Aim::Row(id.to_owned(), part.max(0) as usize)));
+    }
+
     /// 动了鼠标：不再标出键盘停在哪里。
     pub fn let_go(&mut self) {
         if self.options.aim.is_some() {

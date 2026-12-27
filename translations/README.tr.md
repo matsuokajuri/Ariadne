@@ -85,6 +85,7 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 - **Tutarlı kullanım**: dosyalar arasında geçiş, tam ekran, yakınlaştırma ve bilgi görüntüleme için kullanılan kısayollar ve düğmelerin yerleri tüm dosya türlerinde aynıdır. Yalnızca ortadaki araçlar dosya türüne göre değişir.
 - **Dosya bilgileri**: dosyanın ayrıntılarını görüntülemek için <kbd>I</kbd> tuşuna basın. Örneğin bir fotoğrafın çekildiği zaman, yer ve cihaz, bir belgenin yazarı veya bir videonun kodlaması gösterilir.
 - **Bulma ve kopyalama**: belgelerde, e-kitaplarda ve tablolarda metin bulunabilir, seçilebilir ve kopyalanabilir. Bağlantılar açılabilir ve ardından önceki konuma dönülebilir.
+- **Ekran okuyucular**: Arayüz ile belge, e-kitap ve tabloların içeriği; başlıklar, bağlantılar ve resimlerin alternatif metni dahil olmak üzere Windows erişilebilirlik arabirimi üzerinden sunulur. <kbd>F7</kbd> tuşuna basarak imleçle gezinmeyi açın; ardından belgelerde ok tuşlarıyla imleci taşıyıp metin seçebilirsiniz.
 - **Açıklamalar ve izlenen değişiklikler**: PDF, Word ve PowerPoint belgelerindeki açıklamalar solda listelenir; ilgili konuma gitmek için açıklamaya tıklayın. İzlenen değişiklik içeren belgelerde “Nihai sürüm” ve “Değişiklikleri göster” arasında geçiş yapılabilir.
 - **Parola korumalı belgeler**: şifrelenmiş PDF ve Office belgelerini görüntülemek için parolayı girin. Parolalar diske yazılmaz.
 - **Altyazı**: SRT, ASS ve Blu-ray grafik altyazıları hem gömülü hem de harici olarak desteklenir, metin kodlaması otomatik olarak algılanır. ASS altyazıları özgün konumları, renkleri ve animasyonlarıyla gösterilir.
@@ -146,6 +147,7 @@ Bir dosyanın içeriği tam olarak okunamadığında (örneğin yalnızca önizl
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Bulma · sonraki eşleşme (<kbd>Shift</kbd> basılıyken önceki eşleşme) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Seçili metni, hücreleri veya geçerli resmi kopyalama · tümünü seçme |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Bağlantı açılmadan önceki konuma dönme |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | İmleçle gezinme · Kısayol menüsü |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Geçerli dosyayı düzenleyicide açma |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Geçerli dosyanın konumunu açma |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Bir veya daha fazla dosya açma; dosyalar pencereye sürüklenip bırakılarak da açılabilir |

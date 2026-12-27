@@ -81,6 +81,20 @@ pub enum Act {
     FindNext(bool),
     /// 点了链接以后回到原来看的地方。
     Back,
+    /// 光标浏览：打开、关上。
+    Caret,
+    /// 光标往旁边、上下走一步；`true` 是连着选。
+    Walk(i8, i8, bool),
+    /// 连着选到后一个（`true`）、前一个词。
+    WalkWord(bool),
+    /// 光标到这一行的头（`true`）、尾，连着选不选。
+    WalkEdge(bool, bool),
+    /// 光标到全文的头（`true`）、尾，连着选不选。
+    WalkEnd(bool, bool),
+    /// 打开光标停着的链接。
+    Follow,
+    /// 快捷菜单，和单击右键一样。
+    Menu,
 }
 
 /// 按键对应的动作；`None` 表示不处理。`show` 是正在放映。
@@ -120,6 +134,8 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     }
     // 对所有内容都一样的。
     let same = match low {
+        _ if is(K::Menu) || shift && is(K::F10) => Some(Act::Menu),
+        _ if is(K::F7) => Some(Act::Caret),
         _ if is(K::F11) => Some(Act::Fullscreen),
         _ if is(K::F5) => Some(Act::Show),
         _ if is(K::F3) => Some(Act::FindNext(!shift)),
@@ -196,6 +212,35 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
             ' ' => Some(Act::PlayPause),
             _ => None,
         },
+    }
+}
+
+/// 光标浏览开着的时候，文档里走光标的键；别的键照常。
+pub fn caret(text: &str, ctrl: bool, alt: bool, shift: bool) -> Option<Act> {
+    let mut chars = text.chars();
+    let (Some(c), None, false) = (chars.next(), chars.next(), alt) else {
+        return None;
+    };
+    let is = |k: K| c == char::from(k);
+    if ctrl {
+        return match c {
+            _ if is(K::Home) => Some(Act::WalkEnd(true, shift)),
+            _ if is(K::End) => Some(Act::WalkEnd(false, shift)),
+            // 不按 Shift 的是换文件，在哪儿都一样。
+            _ if shift && is(K::RightArrow) => Some(Act::WalkWord(true)),
+            _ if shift && is(K::LeftArrow) => Some(Act::WalkWord(false)),
+            _ => None,
+        };
+    }
+    match c {
+        _ if is(K::RightArrow) => Some(Act::Walk(1, 0, shift)),
+        _ if is(K::LeftArrow) => Some(Act::Walk(-1, 0, shift)),
+        _ if is(K::DownArrow) => Some(Act::Walk(0, 1, shift)),
+        _ if is(K::UpArrow) => Some(Act::Walk(0, -1, shift)),
+        _ if is(K::Home) => Some(Act::WalkEdge(true, shift)),
+        _ if is(K::End) => Some(Act::WalkEdge(false, shift)),
+        _ if is(K::Return) => Some(Act::Follow),
+        _ => None,
     }
 }
 
@@ -307,6 +352,29 @@ mod tests {
                 assert_eq!(a, first, "{key:?} {d:?}");
             }
         }
+    }
+
+    /// 走光标的键不碰换文件、翻屏的键。
+    #[test]
+    fn the_caret_leaves_the_other_keys_alone() {
+        let press = |k: K, ctrl, shift| {
+            let text = char::from(k).to_string();
+            super::caret(&text, ctrl, false, shift)
+        };
+        assert_eq!(
+            press(K::DownArrow, false, false),
+            Some(Act::Walk(0, 1, false))
+        );
+        assert_eq!(
+            press(K::RightArrow, false, true),
+            Some(Act::Walk(1, 0, true))
+        );
+        assert_eq!(press(K::RightArrow, true, true), Some(Act::WalkWord(true)));
+        assert_eq!(press(K::RightArrow, true, false), None);
+        assert_eq!(press(K::PageDown, false, false), None);
+        assert_eq!(press(K::Home, true, false), Some(Act::WalkEnd(true, false)));
+        assert_eq!(super::caret("c", false, false, false), None);
+        assert_eq!(super::caret(" ", false, false, false), None);
     }
 
     #[test]

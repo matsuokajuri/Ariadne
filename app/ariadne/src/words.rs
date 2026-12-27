@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
-use ariadne_read::words::{self, Area, Needle, PageLink, PageText};
+use ariadne_read::words::{self, Area, Flow, LinkTarget, Needle, PageLink, PageText, Walk};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use specular_anim::Waker;
 use specular_core::CancelToken;
@@ -38,6 +38,15 @@ impl Chosen {
             self.fixed.0.min(self.moving.0),
             self.fixed.1.max(self.moving.1),
         )
+    }
+
+    /// 从哪儿选到哪儿：不动的一头，和跟着走的一头（光标在那儿）。
+    fn ends(&self) -> (Spot, Spot) {
+        if self.moving.0 < self.fixed.0 {
+            (self.fixed.1, self.moving.0)
+        } else {
+            (self.fixed.0, self.moving.1)
+        }
     }
 
     /// 这一页上选中了哪些字；一直选到页尾的，末尾是 `usize::MAX`。
@@ -154,6 +163,30 @@ pub struct News {
     pub go: Option<(u32, Area)>,
 }
 
+/// 光标等着去哪儿：那一页的字还没取来。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Due {
+    /// 露着的第一行。
+    Top,
+    /// 这一页的开头。
+    Head(u32),
+    /// 这一页从上往下这么多（几分之几）起的第一行。
+    Down(u32, f32),
+    /// 这一页的末尾。
+    Tail(u32),
+}
+
+/// 走到了页的外面，往哪一页去。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Walked {
+    /// 停在了新的地方。
+    Here,
+    /// 那一页的字还没取来。
+    Wait,
+    /// 到头了。
+    End,
+}
+
 /// 按着鼠标：从哪儿按下的，此刻在哪儿，是不是已经在选了。
 type Hold = (Spot, (f32, f32), (f32, f32), bool);
 
@@ -169,6 +202,15 @@ pub struct Words {
     marks: Rc<VecModel<Leaf>>,
     found: Rc<VecModel<Leaf>>,
     now: Rc<VecModel<Leaf>>,
+    /// 光标浏览开着：选中的那一头总是画出来，用键盘走。
+    pub browsing: bool,
+    /// 正在放映，光标先不画。
+    pub veiled: bool,
+    /// 光标等着去哪儿，是不是连着选过去。
+    due: Option<(Due, bool)>,
+    /// 上下走的时候想停在的横的位置。
+    goal: Option<f32>,
+    bar: Rc<VecModel<Leaf>>,
 }
 
 impl Words {
@@ -184,8 +226,14 @@ impl Words {
             marks: Rc::default(),
             found: Rc::default(),
             now: Rc::default(),
+            browsing: false,
+            veiled: false,
+            due: None,
+            goal: None,
+            bar: Rc::default(),
         };
         let d = ui.global::<Doc>();
+        d.set_caret(ModelRc::from(Rc::clone(&w.bar)));
         d.set_chosen(ModelRc::from(Rc::clone(&w.marks)));
         d.set_found(ModelRc::from(Rc::clone(&w.found)));
         d.set_found_now(ModelRc::from(Rc::clone(&w.now)));
@@ -382,11 +430,195 @@ impl Words {
         Some(words::copy(&t, &c.on(a.page)?)).filter(|s| !s.trim().is_empty())
     }
 
-    /// 不选了；返回原来有没有选着。
+    /// 不选了；返回原来有没有选着。光标还留在原处。
     pub fn drop(&mut self) -> bool {
         let had = self.any();
+        let at = self.caret().filter(|_| self.browsing);
         self.chosen = None;
+        if let Some(at) = at {
+            self.put(at, false);
+        }
         had
+    }
+
+    // --- 光标浏览 ---
+
+    /// 光标停在哪儿。
+    pub fn caret(&self) -> Option<Spot> {
+        self.chosen.map(|c| c.ends().1)
+    }
+
+    /// 从哪儿选到哪儿，后一个是光标。
+    pub fn ends(&self) -> Option<(Spot, Spot)> {
+        self.chosen.map(|c| c.ends())
+    }
+
+    /// 光标停到这儿；`more` 是连着选过来。
+    pub fn put(&mut self, to: Spot, more: bool) {
+        let from = self.chosen.filter(|_| more).map(|c| c.ends().0);
+        self.select(from.unwrap_or(to), to);
+    }
+
+    pub fn select(&mut self, from: Spot, to: Spot) {
+        self.chosen = Some(Chosen {
+            fixed: (from, from),
+            moving: (to, to),
+        });
+        self.due = None;
+    }
+
+    /// 点在这儿，光标就停在这儿。
+    pub fn touch(&mut self, seen: &[Placed], at: (f32, f32)) {
+        if let Some((to, ..)) = self.spot(seen, at).filter(|_| self.browsing) {
+            self.goal = None;
+            self.put(to, false);
+        }
+    }
+
+    /// 光标走一步，能走到的就停过去。
+    pub fn walk(&mut self, how: Walk, forward: bool, more: bool, pages: u32) -> Walked {
+        let Some(at) = self.caret() else {
+            return Walked::Wait;
+        };
+        let Some(t) = self.texts.got(at.page) else {
+            return Walked::Wait;
+        };
+        if how == Walk::Line {
+            let across = |b: Area, f| match f {
+                Flow::Down | Flow::Up => b[1],
+                _ => b[0],
+            };
+            let now = words::bar(&t, at.at).map(|b| across(b, words::flow(&t, at.at)));
+            self.goal = self.goal.or(now);
+        } else {
+            self.goal = None;
+        }
+        // 选到了页尾的，算在最后一个字后面。
+        let last = t.chars.len().saturating_sub(1);
+        if let Some(to) = words::walk(&t, at.at.min(last), how, forward, self.goal) {
+            self.put(Spot { at: to, ..at }, more);
+            return Walked::Here;
+        }
+        let page = if forward {
+            Some(at.page + 1).filter(|n| *n < pages)
+        } else {
+            at.page.checked_sub(1)
+        };
+        let Some(page) = page else {
+            return Walked::End;
+        };
+        let due = if forward {
+            Due::Head(page)
+        } else {
+            Due::Tail(page)
+        };
+        self.head_for(due, more);
+        match self.end_of(due, &[]) {
+            Some(to) => {
+                self.put(to, more);
+                Walked::Here
+            }
+            None => Walked::Wait,
+        }
+    }
+
+    /// 光标要去这儿；那一页的字取来了才停过去。
+    pub fn head_for(&mut self, due: Due, more: bool) {
+        if self.browsing {
+            self.due = Some((due, more));
+        }
+    }
+
+    /// 等着去的、停着的是哪一页。
+    pub fn caret_page(&self) -> Option<u32> {
+        match self.due {
+            Some((Due::Head(n) | Due::Down(n, _) | Due::Tail(n), _)) => Some(n),
+            Some((Due::Top, _)) => None,
+            None => self.caret().map(|c| c.page),
+        }
+    }
+
+    /// 等着去的地方在哪儿；那一页的字还没取来是 `None`。
+    fn end_of(&self, due: Due, seen: &[Placed]) -> Option<Spot> {
+        match due {
+            Due::Head(page) => {
+                self.texts.got(page)?;
+                Some(Spot { page, at: 0 })
+            }
+            Due::Down(page, y) => {
+                let at = words::first_from(&*self.texts.got(page)?, y).unwrap_or(0);
+                Some(Spot { page, at })
+            }
+            Due::Tail(page) => {
+                let t = self.texts.got(page)?;
+                let at = t.lines.last().map_or(0, |l| l.chars.end);
+                Some(Spot { page, at })
+            }
+            Due::Top => {
+                for p in seen {
+                    let t = self.texts.got(p.page)?;
+                    let top = -p.y / p.h - 0.002;
+                    if let Some(l) = t.lines.iter().find(|l| l.area[1] >= top) {
+                        return Some(Spot {
+                            page: p.page,
+                            at: l.chars.start,
+                        });
+                    }
+                }
+                Some(Spot {
+                    page: seen.first()?.page,
+                    at: 0,
+                })
+            }
+        }
+    }
+
+    /// 光标等着的那一页的字取来了，就停过去；要把那儿露出来才返回 `true`。
+    pub fn land(&mut self, seen: &[Placed]) -> bool {
+        if !self.browsing || self.hold.is_some() || self.finding.is_some() {
+            return false;
+        }
+        let none = self.chosen.is_none().then_some((Due::Top, false));
+        let Some((due, more)) = self.due.or(none) else {
+            return false;
+        };
+        let Some(to) = self.end_of(due, seen) else {
+            return false;
+        };
+        self.put(to, more);
+        due != Due::Top
+    }
+
+    /// 光标那儿的一块地方，露出来用。
+    pub fn caret_area(&self) -> Option<(u32, Area)> {
+        let at = self.caret()?;
+        let t = self.texts.got(at.page)?;
+        Some((at.page, words::bar(&t, at.at)?))
+    }
+
+    /// 光标那儿的字往哪边写。
+    pub fn caret_flow(&self) -> Flow {
+        let at = self.caret();
+        let t = at.and_then(|c| Some((c.at, self.texts.got(c.page)?)));
+        t.map_or(Flow::Right, |(at, t)| words::flow(&t, at))
+    }
+
+    /// 停着的那一处找到的：在哪一页，写着它的那一段。
+    pub fn found_in(&self) -> Option<(u32, String)> {
+        let (page, h) = self.finding.as_ref()?.stop()?;
+        let t = self.texts.got(page)?;
+        let r = words::paragraph(&t, h.range.start);
+        Some((page, words::copy(&t, &r)))
+    }
+
+    /// 光标在链接上：去哪儿。
+    pub fn caret_link(&self) -> Option<LinkTarget> {
+        let at = self.caret()?;
+        let t = self.texts.got(at.page)?;
+        let on = words::linked(&t);
+        on.into_iter()
+            .find(|(r, _)| r.contains(&at.at))
+            .map(|(_, to)| to)
     }
 
     /// 选中的字，或者正停着的那一处找到的字，取齐了交回来。
@@ -436,7 +668,7 @@ impl Words {
         }
         let from = match self.finding.take() {
             Some(f) => f.resume(),
-            None => match self.chosen.filter(|_| self.any()) {
+            None => match self.chosen.filter(|_| self.any() || self.browsing) {
                 Some(c) => c.span().0,
                 None => Spot { page, at: 0 },
             },
@@ -513,6 +745,13 @@ impl Words {
                 to.extend(h.areas.iter().map(|a| place(p, a)));
             }
         }
+        let bar = self.caret_area();
+        let bar = bar.filter(|_| self.browsing && !self.veiled);
+        let bar = bar.and_then(|(n, a)| {
+            let p = seen.iter().find(|p| p.page == n)?;
+            Some(place(p, &a))
+        });
+        sync(&self.bar, bar.into_iter().collect());
         sync(&self.marks, marks);
         sync(&self.found, found);
         sync(&self.now, now);

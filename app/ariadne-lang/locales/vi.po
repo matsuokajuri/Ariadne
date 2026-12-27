@@ -2455,6 +2455,18 @@ msgstr "Lỗi trình duyệt"
 msgid "没有内容"
 msgstr "Không có nội dung"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Hình ảnh, liên kết đến trang {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Hình ảnh, liên kết đến {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Hình ảnh"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Chú thích"
@@ -3248,6 +3260,62 @@ msgstr "Đang sao chép ảnh…"
 msgid "无法打开文件所在位置"
 msgstr "Không thể mở vị trí tệp"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "Tệp {n} trên {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "Trang này không có văn bản để đọc"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Đang đọc trang này…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Trang {page} trên {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Trống {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Biểu đồ"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Trang tính"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "Đã chọn từ {from} đến {to}"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Hộp văn bản"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Công thức"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Hình ảnh {n} trên {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "Chỉ có thể duyệt bằng con trỏ trong tài liệu"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "Đã bật duyệt bằng con trỏ"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "Đã tắt duyệt bằng con trỏ"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Đang đọc thư mục…"
@@ -3283,10 +3351,6 @@ msgstr "Chọn tệp phụ đề"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Phụ đề"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Hộp văn bản"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Bảng lớp, bè và các mục khác"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Menu lối tắt"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Cài đặt"
 
@@ -3676,6 +3744,10 @@ msgstr "Kết quả khớp tiếp theo"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Kết quả khớp trước"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "Duyệt bằng con trỏ"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "Khi bật, không thể sao chép văn bản từ các tệp PDF cấm sao chép"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Hiển thị con trỏ trên trang. Di chuyển bằng các phím mũi tên và giữ Shift để chọn văn bản"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "Khi sử dụng trình đọc màn hình"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Không bao giờ"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "Sách điện tử và tiểu thuyết"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Nhập văn bản để xem trước phông chữ này"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Chương hiện tại"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Thanh bên"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Tạm dừng trình chiếu"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Tiếp tục trình chiếu"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Thanh tiêu đề"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Đóng"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Tốc độ phát"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "Lặp A-B: đặt điểm bắt đầu"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Bản nhạc tiếp theo"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Tốc độ phát"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Sao chép khung hình hiện tại"
 
@@ -5863,6 +5959,10 @@ msgstr "Giảm cỡ chữ"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Cỡ chữ {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Đặt lại"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "Nội dung không đầy đủ: {why}"
 msgid "滚动"
 msgstr "Cuộn"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Đặt lại"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "Không thể hiển thị trang này"
@@ -5967,6 +6063,10 @@ msgstr "Không thể hiển thị trang này"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Nội dung cần tìm"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Các trang"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "Không tìm thấy cài đặt phù hợp"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Ô hiện tại"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Nội dung ô"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Thu gọn nội dung ô"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Mở rộng nội dung ô"

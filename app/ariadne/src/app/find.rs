@@ -4,6 +4,7 @@ use ariadne_read::Jump;
 use ariadne_read::words::{LinkTarget, PageLink, safe};
 
 use super::*;
+use crate::words::Due;
 use crate::{Cells, Find, frame};
 
 /// 双击以后再点一下是选整段；书上点了字，也等这么久，看是翻页还是要选词。
@@ -63,10 +64,16 @@ impl App {
             self.layout();
         }
         let Some(r) = &mut self.reader else { return };
-        if r.words.drop() {
+        let over = r.words.over(&seen, at);
+        let had = r.words.drop();
+        // 光标浏览开着时，点在字上是把光标放到那儿，不翻页。
+        if r.words.browsing && over {
+            r.words.touch(&seen, at);
             return self.layout();
         }
-        let over = r.words.over(&seen, at);
+        if had {
+            return self.layout();
+        }
         if self.desk() != Desk::Book {
             return;
         }
@@ -145,14 +152,23 @@ impl App {
                 r.leave_mark();
                 r.stop();
                 let n = (*n).min(r.strip.count().saturating_sub(1));
-                r.strip
-                    .go_to(n, down.map_or(0.0, |d| f32::from(d) / 1000.0));
+                let down = down.map_or(0.0, |d| f32::from(d) / 1000.0);
+                r.strip.go_to(n, down);
+                r.words.head_for(Due::Down(n, down), false);
                 let called = r.numbers.called(n);
                 self.layout();
                 self.toast_with(&tf!("第 {page} 页", page = called), t!("返回"));
                 self.offer_back.set(true);
             }
             LinkTarget::Web(a) => self.visit_web(a),
+        }
+    }
+
+    /// 用键盘、屏幕阅读器打开的链接，不用再按着 Ctrl。
+    pub(super) fn follow_plainly(&mut self, to: &LinkTarget) {
+        match to {
+            LinkTarget::Web(a) => self.browse(a),
+            LinkTarget::Page(..) => self.follow(to),
         }
     }
 
@@ -183,6 +199,7 @@ impl App {
         }
         let Some(r) = &mut self.reader else { return };
         if r.go_back() {
+            self.caret_follows();
             self.layout();
         } else {
             self.toast(t!("没有可返回的位置"));

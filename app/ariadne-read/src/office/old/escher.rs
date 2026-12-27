@@ -1388,14 +1388,16 @@ fn draw_deep(
     if host.object(s, at, out) {
         return;
     }
-    let name = s.props.text(896).map(|n| escape(&n)).unwrap_or_default();
+    let own = |n: u16| s.props.text(n).map(|n| escape(&n)).unwrap_or_default();
+    // 名字和替代文字。
+    let name = format!("name=\"{}\" descr=\"{}\"", own(896), own(897));
     let mark = host.mark(s);
     let (place, w, h) = xfrm(s, at);
     if let Some(g) = &s.group {
         let [l, t, r, b] = g.0.map(f64::from);
         let head = place.trim_end_matches("</xfrm>");
         out.push_str(&format!(
-            "<grpSp><nvGrpSpPr><cNvPr id=\"{}\" name=\"{name}\"/><cNvGrpSpPr/><nvPr>{mark}</nvPr></nvGrpSpPr><grpSpPr>{head}<chOff x=\"{l}\" y=\"{t}\"/><chExt cx=\"{}\" cy=\"{}\"/></xfrm></grpSpPr>",
+            "<grpSp><nvGrpSpPr><cNvPr id=\"{}\" {name}/><cNvGrpSpPr/><nvPr>{mark}</nvPr></nvGrpSpPr><grpSpPr>{head}<chOff x=\"{l}\" y=\"{t}\"/><chExt cx=\"{}\" cy=\"{}\"/></xfrm></grpSpPr>",
             s.id,
             (r - l).max(0.0),
             (b - t).max(0.0)
@@ -1468,7 +1470,7 @@ fn draw_deep(
             String::new()
         };
         out.push_str(&format!(
-            "<pic><nvPicPr><cNvPr id=\"{}\" name=\"{name}\"/><cNvPicPr/><nvPr>{mark}</nvPr></nvPicPr><blipFill><blip r:embed=\"{id}\">{change}</blip><srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/><stretch><fillRect/></stretch></blipFill><spPr>{place}{shape}{back}{edge}{}</spPr></pic>",
+            "<pic><nvPicPr><cNvPr id=\"{}\" {name}/><cNvPicPr/><nvPr>{mark}</nvPr></nvPicPr><blipFill><blip r:embed=\"{id}\">{change}</blip><srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/><stretch><fillRect/></stretch></blipFill><spPr>{place}{shape}{back}{edge}{}</spPr></pic>",
             s.id,
             cut(258),
             cut(256),
@@ -1497,7 +1499,7 @@ fn draw_deep(
         ("sp", "nvSpPr", "cNvSpPr")
     };
     out.push_str(&format!(
-        "<{0}><{1}><cNvPr id=\"{2}\" name=\"{name}\"/><{3}/><nvPr>{mark}</nvPr></{1}><spPr>{place}{shape}{paint}{edge}{4}</spPr>",
+        "<{0}><{1}><cNvPr id=\"{2}\" {name}/><{3}/><nvPr>{mark}</nvPr></{1}><spPr>{place}{shape}{paint}{edge}{4}</spPr>",
         tag.0,
         tag.1,
         s.id,

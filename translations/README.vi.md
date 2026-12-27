@@ -85,6 +85,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 - **Thao tác nhất quán**: phím tắt và vị trí của các nút dùng để chuyển tệp, xem toàn màn hình, thu phóng và xem thông tin đều giống nhau ở mọi loại tệp. Chỉ các công cụ ở giữa thay đổi theo loại tệp.
 - **Thông tin tệp**: nhấn <kbd>I</kbd> để xem thông tin chi tiết của tệp, chẳng hạn như thời gian, địa điểm và thiết bị chụp ảnh, tác giả của tài liệu hoặc định dạng mã hóa của video.
 - **Tìm và sao chép**: tìm, chọn và sao chép văn bản trong tài liệu, sách điện tử và bảng. Có thể mở liên kết rồi quay lại vị trí trước đó.
+- **Trình đọc màn hình**: giao diện và nội dung của tài liệu, sách điện tử và bảng được cung cấp qua giao diện trợ năng của Windows, bao gồm tiêu đề, liên kết và văn bản thay thế của hình ảnh. Nhấn <kbd>F7</kbd> để bật duyệt bằng con trỏ, sau đó dùng các phím mũi tên để di chuyển con trỏ và chọn văn bản trong tài liệu.
 - **Chú thích và thay đổi được theo dõi**: chú thích trong tài liệu PDF, Word và PowerPoint được liệt kê ở bên trái; bấm vào một chú thích để chuyển đến vị trí tương ứng. Tài liệu có thay đổi được theo dõi có thể được chuyển đổi giữa “Bản cuối cùng” và “Hiện thay đổi”.
 - **Tài liệu được bảo vệ bằng mật khẩu**: nhập mật khẩu để xem tài liệu PDF và Office đã mã hóa. Mật khẩu không được ghi vào ổ đĩa.
 - **Phụ đề**: hỗ trợ phụ đề SRT, ASS và phụ đề đồ họa Blu-ray, cả loại nhúng trong video lẫn tệp rời; bảng mã văn bản được nhận dạng tự động. Phụ đề ASS giữ nguyên vị trí, màu sắc và hiệu ứng động ban đầu.
@@ -146,6 +147,7 @@ Khi nội dung của tệp không thể được đọc đầy đủ (chẳng h�
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Tìm · kết quả tiếp theo; giữ <kbd>Shift</kbd> để chuyển đến kết quả trước |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Sao chép văn bản hoặc ô đã chọn, hoặc ảnh hiện tại · chọn tất cả |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Quay lại vị trí trước khi mở liên kết |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Duyệt bằng con trỏ · Menu lối tắt |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Mở tệp hiện tại bằng phần mềm chỉnh sửa |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Mở vị trí của tệp hiện tại |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Mở một hoặc nhiều tệp; cũng có thể kéo và thả tệp vào cửa sổ |

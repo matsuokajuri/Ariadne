@@ -340,9 +340,14 @@ impl PdfSession {
             .links(page, &|| cancel.is_cancelled())
             .unwrap_or_default();
         let boxes = content.pictures.iter();
-        text.pictures = boxes
-            .map(|a| [a[0] / w, a[1] / h, a[2] / w, a[3] / h])
-            .collect();
+        let part = |a: &[f32; 4]| [a[0] / w, a[1] / h, a[2] / w, a[3] / h];
+        text.pictures = boxes.map(part).collect();
+        for (tag, a) in &content.tags {
+            match tag {
+                specular_pdf::Tag::Shows(s) => text.told.push((part(a), s.as_str().into())),
+                specular_pdf::Tag::Heading(n) => text.heads.push((part(a), *n)),
+            }
+        }
         text.links = links
             .into_iter()
             .map(|l| PageLink {

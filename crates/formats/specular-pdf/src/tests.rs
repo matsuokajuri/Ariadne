@@ -729,3 +729,48 @@ mod eps {
         assert!(looks_like_postscript(b"%!PS-Adobe-3.0\n"));
     }
 }
+
+#[test]
+fn a_tagged_page_tells_its_headings_and_what_pictures_show() {
+    use crate::Tag;
+    let draw = "/H <</MCID 0>> BDC 0 0 100 20 re f EMC \
+                /Figure <</MCID 1>> BDC 50 100 40 40 re f 90 100 60 80 re f EMC \
+                /P <</MCID 2>> BDC 0 300 9 9 re f EMC \
+                /Figure <</MCID 3>> BDC 0 200 10 10 re f EMC 500 500 9 9 re f";
+    let doc = |parents: &str| {
+        crate::fixture::raw(&[
+            "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 5 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 600] /Contents 4 0 R \
+             /StructParents 7 >>"
+                .into(),
+            crate::fixture::stream("", draw),
+            "<< /Type /StructTreeRoot /K 6 0 R /ParentTree 11 0 R \
+             /RoleMap << /Kapitel /Ueber /Ueber /H2 >> >>"
+                .into(),
+            "<< /S /Document /P 5 0 R /K [7 0 R 8 0 R 9 0 R 10 0 R] >>".into(),
+            "<< /S /Kapitel /P 6 0 R /K 0 >>".into(),
+            "<< /S /Figure /P 6 0 R /K 1 /Alt (a \\n  lake) >>".into(),
+            "<< /S /P /P 6 0 R /K 2 >>".into(),
+            "<< /S /Figure /P 6 0 R /K 3 /Alt () >>".into(),
+            parents.into(),
+        ])
+    };
+    let read = |parents: &str| {
+        let d = open(doc(parents)).unwrap();
+        d.content(0, &|| false).unwrap().tags
+    };
+    let tree = "<< /Kids [<< /Limits [0 6] /Nums [3 [7 0 R]] >> \
+                << /Limits [7 9] /Nums [7 [7 0 R 8 0 R 9 0 R 10 0 R]] >>] >>";
+    assert_eq!(
+        read(tree),
+        [
+            (Tag::Heading(2), [0.0, 580.0, 100.0, 600.0]),
+            (Tag::Shows("a lake".into()), [50.0, 420.0, 150.0, 500.0]),
+            (Tag::Shows(String::new()), [0.0, 390.0, 10.0, 400.0]),
+        ]
+    );
+    // Without the tree, or with one that leads nowhere, nothing is said.
+    assert_eq!(read("<< /Kids [11 0 R] >>"), []);
+    assert_eq!(read("<< /Nums [7 [12 0 R 7]] >>"), []);
+}

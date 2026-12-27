@@ -1,7 +1,7 @@
 // 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
 
 import { T } from "words.slint";
-import { P, Icons, Icon, Label, Words, Scroller } from "parts.slint";
+import { P, Icons, Icon, Label, Words, Scroller, Stop } from "parts.slint";
 import { Leaf, Head, Cells, Side, Find } from "types.slint";
 
 component Pane inherits Rectangle {
@@ -45,6 +45,8 @@ component HeadCell inherits Rectangle {
     in property <bool> flat;
     background: root.head.on ? P.accent.with-alpha(22%) : transparent;
     Label {
+        // 每一格自己会说在哪一行哪一列
+        accessible-role: none;
         text: root.head.text;
         font-size: 11px;
         color: root.head.on ? P.ink : P.ink2;
@@ -219,9 +221,9 @@ export component SpotBar inherits Rectangle {
         height: 28px;
         border-radius: 6px;
         background: P.hover;
-        Label { text: Cells.spot; font-size: 12px; font-weight: 600; }
+        Label { accessible-description: T.t("当前单元格"); text: Cells.spot; font-size: 12px; font-weight: 600; }
     }
-    if Cells.formula != "": Label { x: 104px; y: 4px; height: 28px; text: "ƒ"; font-size: 15px; font-italic: true; color: P.ink3; }
+    if Cells.formula != "": Label { accessible-role: none; x: 104px; y: 4px; height: 28px; text: "ƒ"; font-size: 15px; font-italic: true; color: P.ink3; }
     // 换行多的内容按下箭头展开
     Rectangle {
         x: Cells.formula != "" ? 124px : 104px;
@@ -246,6 +248,13 @@ export component SpotBar inherits Rectangle {
         height: 28px;
         border-radius: 6px;
         background: more.pressed ? P.press : more.has-hover ? P.hover : transparent;
+        accessible-role: button;
+        accessible-label: Cells.tall ? T.t("收起单元格内容") : T.t("展开单元格内容");
+        accessible-expandable: true;
+        accessible-expanded: Cells.tall;
+        accessible-action-default => { Cells.tall = !Cells.tall; }
+        accessible-action-expand => { Cells.tall = true; }
+        Stop { round: 6px; press => { Cells.tall = !Cells.tall; } }
         Icon { size: 16px; commands: Cells.tall ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"; ink: P.ink2; }
         more := TouchArea { clicked => { Cells.tall = !Cells.tall; } }
     }

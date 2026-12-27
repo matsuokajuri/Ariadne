@@ -2455,6 +2455,18 @@ msgstr "Tarayıcı hatası"
 msgid "没有内容"
 msgstr "İçerik yok"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Resim, {page}. sayfaya bağlantı"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Resim, {address} bağlantısı"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Resim"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Açıklamalar"
@@ -3248,6 +3260,62 @@ msgstr "Resim kopyalanıyor…"
 msgid "无法打开文件所在位置"
 msgstr "Dosya konumu açılamadı"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "Dosya {n}/{all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "Bu sayfada okunacak metin yok"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Bu sayfa okunuyor…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Sayfa {page}/{all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Boş {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Grafik"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Sayfa"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from} - {to} seçildi"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Metin kutusu"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Formül"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Resim {n}/{all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "İmleçle gezinme yalnızca belgelerde kullanılabilir"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "İmleçle gezinme açık"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "İmleçle gezinme kapalı"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Klasör okunuyor…"
@@ -3283,10 +3351,6 @@ msgstr "Altyazı dosyası seç"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Altyazı"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Metin kutusu"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Katmanlar, partiler ve diğer paneller"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Kısayol menüsü"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Ayarlar"
 
@@ -3676,6 +3744,10 @@ msgstr "Sonraki eşleşme"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Önceki eşleşme"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "İmleçle gezinme"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "Açıkken, kopyalamaya izin vermeyen PDF'lerden metin kopyalanamaz"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Sayfada bir imleç gösterir. Ok tuşlarıyla taşınır; Shift basılıyken metin seçilir"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "Ekran okuyucu kullanılırken"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Hiçbir zaman"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "E-kitaplar ve romanlar"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Bu yazı tipini önizlemek için metin yazın"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Geçerli bölüm"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Kenar çubuğu"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Slayt gösterisini duraklat"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Slayt gösterisini sürdür"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Başlık çubuğu"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Kapat"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Oynatma hızı"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "A-B yineleme: başlangıcı ayarla"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Sonraki parça"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Oynatma hızı"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Geçerli görüntüyü kopyala"
 
@@ -5863,6 +5959,10 @@ msgstr "Yazı tipi boyutunu küçült"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Yazı tipi boyutu {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Sıfırla"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "İçerik tam değil: {why}"
 msgid "滚动"
 msgstr "Kaydır"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Sıfırla"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "Bu sayfa görüntülenemiyor"
@@ -5967,6 +6063,10 @@ msgstr "Bu sayfa görüntülenemiyor"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Aranacak metin"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Sayfalar"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "Eşleşen ayar bulunamadı"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Geçerli hücre"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Hücre içeriği"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Hücre içeriğini daralt"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Hücre içeriğini genişlet"

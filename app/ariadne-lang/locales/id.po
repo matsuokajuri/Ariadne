@@ -2455,6 +2455,18 @@ msgstr "Kesalahan browser"
 msgid "没有内容"
 msgstr "Tidak ada konten"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Gambar, tautan ke halaman {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Gambar, tautan ke {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Gambar"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Komentar"
@@ -3248,6 +3260,62 @@ msgstr "Menyalin gambar…"
 msgid "无法打开文件所在位置"
 msgstr "Lokasi file tidak dapat dibuka"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "File {n} dari {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "Halaman ini tidak memuat teks yang dapat dibacakan"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Membaca halaman ini…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Halaman {page} dari {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Kosong {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Bagan"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Lembar"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from} hingga {to} dipilih"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Kotak teks"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Rumus"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Gambar {n} dari {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "Penjelajahan dengan kursor hanya tersedia di dokumen"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "Penjelajahan dengan kursor aktif"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "Penjelajahan dengan kursor nonaktif"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Membaca folder…"
@@ -3283,10 +3351,6 @@ msgstr "Pilih file subtitel"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Subtitel"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Kotak teks"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Panel lapisan, bagian, dan lainnya"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Menu pintasan"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Pengaturan"
 
@@ -3676,6 +3744,10 @@ msgstr "Hasil berikutnya"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Hasil sebelumnya"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "Penjelajahan dengan kursor"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "Jika diaktifkan, teks tidak dapat disalin dari PDF yang tidak mengizinkannya"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Menampilkan kursor di halaman. Pindahkan dengan tombol panah, dan tahan Shift untuk memilih teks"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "Saat pembaca layar digunakan"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Tidak pernah"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "Buku elektronik dan novel"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Ketik teks untuk melihat pratinjau font ini"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Bab saat ini"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Bilah sisi"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Jeda peragaan slide"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Lanjutkan peragaan slide"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Bilah judul"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Tutup"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Kecepatan pemutaran"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "Pengulangan A-B: atur awal"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Trek berikutnya"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Kecepatan pemutaran"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Salin gambar saat ini"
 
@@ -5863,6 +5959,10 @@ msgstr "Perkecil ukuran font"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Ukuran font {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Reset"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "Konten tidak lengkap: {why}"
 msgid "滚动"
 msgstr "Gulir"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Reset"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "Halaman ini tidak dapat ditampilkan"
@@ -5967,6 +6063,10 @@ msgstr "Halaman ini tidak dapat ditampilkan"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Teks yang dicari"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Halaman"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "Tidak ditemukan pengaturan yang cocok"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Sel saat ini"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Isi sel"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Ciutkan isi sel"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Luaskan isi sel"

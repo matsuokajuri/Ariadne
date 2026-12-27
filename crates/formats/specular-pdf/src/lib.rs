@@ -29,6 +29,7 @@ mod links;
 pub mod measure;
 mod mend;
 mod remarks;
+mod tags;
 mod text;
 pub mod textdoc;
 mod words;
@@ -52,6 +53,7 @@ pub use hayro::hayro_interpret::font::{FallbackFontQuery, FontData};
 pub use hayro::hayro_interpret::hayro_cmap::CidFamily;
 pub use links::{Bookmark, Link, Place, Target};
 pub use remarks::{Mark, Remark, State};
+pub use tags::Tag;
 pub use text::{Info, decode_text_string};
 pub use words::{Content, Word};
 
@@ -380,7 +382,8 @@ impl Document {
         self.content(index, cancelled).map(|c| c.words)
     }
 
-    /// The text page `index` draws, in drawing order, and where its pictures are.
+    /// The text page `index` draws, in drawing order, where its pictures are, and what the
+    /// document says of its parts.
     pub fn content(
         &self,
         index: usize,

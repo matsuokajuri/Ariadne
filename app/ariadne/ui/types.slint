@@ -24,6 +24,8 @@ export enum Desk {
 export struct Choice {
     text: string,
     note: string,
+    // 屏幕阅读器念的，空着就念上面两样
+    said: string,
     on: bool,
     swatch: color,
 }
@@ -93,6 +95,7 @@ export struct Film {
     at: int,
     shown: bool,
     on: bool,
+    name: string,
 }
 
 export struct Fact {
@@ -149,6 +152,8 @@ export global Doc {
     in property <[Leaf]> chosen;
     in property <[Leaf]> found;
     in property <[Leaf]> found-now;
+    // 光标浏览的光标，没有就是空的
+    in property <[Leaf]> caret;
     // 鼠标下面是什么：0 纸，1 字，2 链接；链接去哪儿
     in property <int> pointer;
     in property <string> address;

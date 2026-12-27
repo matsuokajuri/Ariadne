@@ -776,6 +776,26 @@ wgpu, an application can have the window drawn into a floating-point texture and
 surface itself, for HDR output and display profiles, and an image can stand in for a floating-point
 texture.
 
+### i-slint-backend-winit
+
+i-slint-backend-winit 1.19.1 (GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR
+LicenseRef-Slint-Software-3.0, © SixtyFPS GmbH; used here under GPL-3.0-only) is vendored to
+`third_party/i-slint-backend-winit`, without its tests, and used through `[patch.crates-io]`, with
+changes by Ariadne to what the window tells screen readers, recorded in
+`third_party/i-slint-backend-winit/patches/ariadne-content-tree.patch`: an application can put a
+tree of its own, the text of a document, in the place of one of its elements; elements can have roles
+Slint has no name for, such as menus and headings; and pictures without a name, and texts that repeat
+the name of the control they are in, are left out.
+
+### accesskit_windows
+
+accesskit_windows 0.35.2 (MIT OR Apache-2.0, © The AccessKit Authors; parts derived from Chromium
+under a BSD licence; licence texts in the Rust crates section below) is vendored to
+`third_party/accesskit_windows` and used through `[patch.crates-io]`, with one change by Ariadne,
+recorded in `third_party/accesskit_windows/patches/ariadne-heading-level.patch`: headings report
+their level, as a property of the element and as the style of its text, so a screen reader can jump
+from one to the next.
+
 ## Decode host
 
 `specular-decode-host` is the sandboxed helper that ships next to the viewer and runs C/C++ file

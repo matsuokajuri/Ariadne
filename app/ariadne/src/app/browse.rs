@@ -359,6 +359,10 @@ impl App {
             r.strip.flow = flow;
             r.strip.set_fit(fit);
             r.strip.go(page);
+            // 放映时翻到了别的页，光标跟过来。
+            if r.words.caret_page() != Some(page) {
+                r.words.head_for(crate::words::Due::Head(page), false);
+            }
         }
         if self.full != show.full {
             self.set_full(show.full);

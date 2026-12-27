@@ -2455,6 +2455,18 @@ msgstr "브라우저 오류"
 msgid "没有内容"
 msgstr "내용 없음"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "이미지, {page}페이지로 연결되는 링크"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "이미지, {address}(으)로 연결되는 링크"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "이미지"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "메모"
@@ -3248,6 +3260,62 @@ msgstr "이미지 복사 중…"
 msgid "无法打开文件所在位置"
 msgstr "파일 위치를 열 수 없습니다"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "파일 {n}/{all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "이 페이지에는 읽을 수 있는 텍스트가 없습니다"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "이 페이지를 읽는 중…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "{page}/{all}페이지"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "빈 셀 {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "차트"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "시트"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from}에서 {to}까지 선택됨"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "텍스트 상자"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "수식"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "이미지 {n}/{all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "커서 탐색은 문서에서만 사용할 수 있습니다"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "커서 탐색 켜짐"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "커서 탐색 꺼짐"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "폴더를 읽는 중…"
@@ -3283,10 +3351,6 @@ msgstr "자막 파일 선택"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "자막"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "텍스트 상자"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "레이어, 파트 등의 패널"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "바로 가기 메뉴"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "설정"
 
@@ -3676,6 +3744,10 @@ msgstr "다음 일치 항목"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "이전 일치 항목"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "커서 탐색"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "켜면 복사가 금지된 PDF에서 텍스트를 복사할 수 없습니다"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "페이지에 커서를 표시합니다. 화살표 키로 이동하고 Shift 키를 누른 채 이동하면 텍스트가 선택됩니다"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "화면 읽기 프로그램을 사용할 때"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "사용 안 함"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "전자책 및 소설"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "이 글꼴을 미리 보려면 텍스트를 입력하세요"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "현재 장"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "사이드바"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "슬라이드 쇼 일시 중지"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "슬라이드 쇼 계속"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "제목 표시줄"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "닫기"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "재생 속도"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "A-B 반복: 시작 지점 설정"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "다음 트랙"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "재생 속도"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "현재 화면 복사"
 
@@ -5863,6 +5959,10 @@ msgstr "글꼴 크기 줄이기"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "글꼴 크기 {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "원래대로"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "내용이 완전하지 않음: {why}"
 msgid "滚动"
 msgstr "스크롤"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "원래대로"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "이 페이지를 표시할 수 없습니다"
@@ -5967,6 +6063,10 @@ msgstr "이 페이지를 표시할 수 없습니다"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "찾을 내용"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "페이지"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "일치하는 설정이 없습니다"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "현재 셀"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "셀 내용"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "셀 내용 접기"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "셀 내용 펼치기"

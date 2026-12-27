@@ -2,14 +2,14 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint } from "parts.slint";
+import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop } from "parts.slint";
 import { Choice, Coding, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
     in property <Fact> fact;
     height: root.fact.value == "" ? 40px : lines.preferred-height;
     // 只有名字的是一组的标题
-    if root.fact.value == "": Label { x: 16px; y: 14px; height: 20px; text: root.fact.label; font-weight: 600; }
+    if root.fact.value == "": Label { accessible-id: "role:heading"; x: 16px; y: 14px; height: 20px; text: root.fact.label; font-weight: 600; }
     lines := VerticalLayout {
         padding-left: 16px;
         padding-right: 16px;
@@ -17,7 +17,8 @@ component FactRow inherits Rectangle {
         padding-bottom: 5px;
         spacing: 1px;
         visible: root.fact.value != "";
-        Label { text: root.fact.label; font-size: 11px; color: P.ink3; }
+        // 下面那格的名字里已经有了
+        Label { accessible-role: none; text: root.fact.label; font-size: 11px; color: P.ink3; }
         // 能选中、能复制
         Words {
             single-line: false;
@@ -38,6 +39,8 @@ component WayRow inherits Rectangle {
     body := VerticalLayout {
         if root.way.text == "": MenuLine { }
         if root.way.text != "": MenuRow {
+            free: true;
+            toggles: root.layers;
             text: root.way.text;
             note: root.way.note;
             wraps: true;
@@ -60,7 +63,12 @@ export component CodingButton inherits Rectangle {
     background: ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
     accessible-role: button;
     accessible-label: T.t("文字编码");
+    accessible-value: Coding.name;
+    accessible-expandable: true;
+    accessible-expanded: root.on;
     accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { root.clicked(); }
+    Stop { round: 6px; press => { root.clicked(); } }
     name := Label { text: Coding.name == "" ? T.t("文字编码") : Coding.name; font-size: 12px; color: Coding.auto ? P.ink3 : P.accent; }
     ta := TouchArea { clicked => { root.clicked(); } }
     Hint {
@@ -79,8 +87,10 @@ export component Panel inherits Rectangle {
     in property <int> part-at;
     callback pick-way(int);
     callback pick-part(int);
+    accessible-role: complementary;
+    accessible-label: title.text;
     TouchArea { }
-    Label {
+    title := Label {
         x: 16px;
         y: 0;
         height: 44px;
@@ -113,14 +123,14 @@ export component Panel inherits Rectangle {
         y: 44px;
         height: parent.height - 48px;
         horizontal-scrollbar-policy: always-off;
-        for p[i] in root.parts: MenuRow { text: p.text; note: p.note; on: i == root.part-at; clicked => { root.pick-part(i); } }
+        for p[i] in root.parts: MenuRow { free: true; text: p.text; note: p.note; on: i == root.part-at; clicked => { root.pick-part(i); } }
     }
     if Side.panel == 4: VerticalLayout {
         x: 0;
         y: 44px;
         width: parent.width;
         alignment: start;
-        for w[i] in Side.windows: MenuRow { text: w.text; note: w.note; on: w.on; clicked => { Side.pick-window(i); } }
+        for w[i] in Side.windows: MenuRow { free: true; text: w.text; note: w.note; on: w.on; clicked => { Side.pick-window(i); } }
         MenuLine { }
         Rectangle {
             height: 104px;
@@ -138,9 +148,16 @@ component Tab inherits Rectangle {
     in property <bool> on;
     callback clicked();
     width: min(220px, name.preferred-width + 28px);
+    in property <int> index;
+    in property <int> count;
     accessible-role: tab;
     accessible-label: root.text;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.on;
     accessible-action-default => { root.clicked(); }
+    Stop { round: 6px; press => { root.clicked(); } }
     Rectangle {
         x: 2px;
         y: 4px;
@@ -178,7 +195,8 @@ export component Foot inherits Rectangle {
         content-height: self.height;
         tabs := HorizontalLayout {
             alignment: start;
-            for t[i] in Side.tabs: Tab { text: t; on: i == Side.tab-at; clicked => { Side.pick-tab(i); } }
+            accessible-role: tab-list;
+            for t[i] in Side.tabs: Tab { text: t; index: i; count: Side.tabs.length; on: i == Side.tab-at; clicked => { Side.pick-tab(i); } }
         }
     }
     words := Label {
@@ -202,6 +220,8 @@ export component Foot inherits Rectangle {
 export component Strip inherits Rectangle {
     height: 80px;
     clip: true;
+    accessible-role: list;
+    accessible-label: T.t("胶片条");
     TouchArea {
         scroll-event(e) => { Side.film-wheel(e.delta-y + e.delta-x); accept }
     }
@@ -216,6 +236,11 @@ export component Strip inherits Rectangle {
             width: 64px;
             height: 64px;
             visible: f.shown;
+            accessible-role: list-item;
+            accessible-label: f.name;
+            accessible-item-selectable: true;
+            accessible-item-selected: f.on;
+            accessible-action-default => { Side.pick-film(f.at); }
             Rectangle {
                 border-radius: 6px;
                 clip: true;
@@ -265,6 +290,7 @@ export component Notes inherits Rectangle {
             wrap: word-wrap;
             text: Doc.notes;
             color: P.ink2;
+            accessible-label: T.t("备注");
         }
     }
     if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: T.t("此幻灯片没有备注"); color: P.ink3; }
@@ -295,12 +321,19 @@ export component SliceBar inherits Rectangle {
     in property <int> count;
     in property <int> at;
     callback moved-to(float);
+    function go(to: int) { root.moved-to(max(0, min(1, to / max(1, root.count - 1)))); }
     property <length> room: root.height - 48px;
     property <float> value: root.count > 1 ? root.at / (root.count - 1) : 0;
     width: 40px;
     accessible-role: slider;
     accessible-label: T.t("当前层");
     accessible-value: root.at + 1;
+    accessible-value-minimum: 1;
+    accessible-value-maximum: root.count;
+    accessible-value-step: 1;
+    accessible-orientation: Orientation.vertical;
+    accessible-action-increment => { root.go(root.at + 1); }
+    accessible-action-decrement => { root.go(root.at - 1); }
     Rectangle { x: (parent.width - self.width) / 2; y: 24px; width: 3px; height: root.room; border-radius: 1.5px; background: #ffffff30; }
     Rectangle {
         x: (parent.width - self.width) / 2;
@@ -351,7 +384,7 @@ export component RulerLine inherits Rectangle {
         border-width: 1px;
         border-color: P.line2;
         background: P.raised;
-        said := Label { text: Side.ruler-text; font-size: 12px; font-weight: 600; }
+        said := Label { accessible-live-region: AccessibleLiveness.polite; text: Side.ruler-text; font-size: 12px; font-weight: 600; }
     }
 }
 
@@ -370,7 +403,13 @@ export component SpeedButton inherits Rectangle {
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
     accessible-label: T.t("倍速");
+    accessible-value: root.speed;
+    accessible-enabled: root.enabled;
+    accessible-expandable: true;
+    accessible-expanded: root.on;
     accessible-action-default => { root.clicked(); }
+    accessible-action-expand => { root.clicked(); }
+    Stop { on: root.enabled; over: root.over; press => { root.clicked(); } }
     // 不是正常速度时亮起来，免得忘了
     Label { text: root.speed; font-weight: 600; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink; }
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
@@ -403,6 +442,7 @@ export component Volume inherits HorizontalLayout {
     Slider {
         width: 72px;
         label: T.t("音量");
+        said: root.muted ? T.t("静音") : round(root.value * 100) + "%";
         value: root.value / Tune.most;
         // 100% 的地方做个记号
         from: Tune.most > 1 ? 1 / Tune.most : -1;

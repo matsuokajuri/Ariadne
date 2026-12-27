@@ -249,6 +249,7 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 &["C"],
             ),
             command("k_panel", key!("图层、声部等面板"), Act::Panel, all, &["L"]),
+            command("k_menu", key!("快捷菜单"), Act::Menu, all, &["Shift+F10"]),
             command("k_settings", key!("设置"), Act::Settings, all, &["Ctrl+,"]),
         ],
     ),
@@ -400,6 +401,13 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 Act::FindNext(false),
                 sheets,
                 &["Shift+F3"],
+            ),
+            command(
+                "k_caret",
+                key!("光标浏览"),
+                Act::Caret,
+                desk::reads,
+                &["F7"],
             ),
             command(
                 "k_return",

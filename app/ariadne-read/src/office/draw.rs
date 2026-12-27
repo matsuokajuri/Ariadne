@@ -828,7 +828,7 @@ impl Look<'_> {
             // 上下翻过来，离得越远越淡。
             let _ = write!(
                 out,
-                r#"<div class="s" style="left:0;top:{}pt;width:{}pt;height:{}pt;transform:scaleY(-1);mask-image:linear-gradient(to top,rgba(0,0,0,{}) {}%,rgba(0,0,0,{}) {}%)">{}</div>"#,
+                r#"<div class="s" aria-hidden="true" style="left:0;top:{}pt;width:{}pt;height:{}pt;transform:scaleY(-1);mask-image:linear-gradient(to top,rgba(0,0,0,{}) {}%,rgba(0,0,0,{}) {}%)">{}</div>"#,
                 r2(p.h + gap),
                 r2(p.w),
                 r2(p.h),

@@ -766,8 +766,9 @@ impl Maker<'_> {
                     s.flip.1 ^= mirror.contains("vertical");
                     let line = stroke(self, p, false);
                     return done(format!(
-                        "<pic><nvPicPr/><blipFill><blip r:embed=\"{id}\">{alpha}{gray}</blip>{crop}<stretch><fillRect/></stretch></blipFill>\
+                        "<pic><nvPicPr>{}</nvPicPr><blipFill><blip r:embed=\"{id}\">{alpha}{gray}</blip>{crop}<stretch><fillRect/></stretch></blipFill>\
                          <spPr>{}<prstGeom prst=\"rect\"/>{line}{}</spPr></pic>",
+                        said(e),
                         s.xml(from),
                         shadow(p)
                     ));
@@ -817,12 +818,13 @@ impl Maker<'_> {
         )
     }
 
-    /// 占位符的种类：标题要认出来，目录里用。
+    /// 替代文字，和占位符的种类：标题要认出来，目录里用。
     fn holder(&self, e: &El) -> String {
-        match e.at("class") {
-            Some("title") => "<nvSpPr><nvPr><ph type=\"title\"/></nvPr></nvSpPr>".into(),
-            _ => "<nvSpPr/>".into(),
-        }
+        let kind = match e.at("class") {
+            Some("title") => "<nvPr><ph type=\"title\"/></nvPr>",
+            _ => "",
+        };
+        format!("<nvSpPr>{}{kind}</nvSpPr>", said(e))
     }
 
     /// 形状里的字。`solid` 是形状（字默认离边一点），否则是文本框。
@@ -1312,6 +1314,16 @@ pub fn cast(s: &str) -> Option<(String, f64, f64)> {
     let mut v = s.split_whitespace();
     let c = ink(v.next()?)?;
     Some((c, length(v.next()?)?, length(v.next()?)?))
+}
+
+fn said(e: &El) -> String {
+    let own = ["desc", "title"].iter().find_map(|n| {
+        let s = e.kid(n)?.words();
+        Some(s.trim().to_owned()).filter(|s| !s.is_empty())
+    });
+    own.map_or(String::new(), |s| {
+        format!("<cNvPr descr=\"{}\"/>", escape(&s))
+    })
 }
 
 fn shadow(p: &Props) -> String {

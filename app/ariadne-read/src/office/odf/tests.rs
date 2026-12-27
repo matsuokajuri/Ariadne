@@ -189,7 +189,7 @@ fn slides_place_their_shapes() {
         <style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="19.05cm"/></style:page-layout>
         <style:style style:name="g1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#00aa00" draw:stroke="none"/></style:style>
         </office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles>"##,
-        r#"<draw:page draw:name="第一页" draw:master-page-name="M"><draw:custom-shape draw:style-name="g1" svg:x="2.54cm" svg:y="1in" svg:width="5.08cm" svg:height="72pt"><text:p>你好</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape></draw:page>
+        r#"<draw:page draw:name="第一页" draw:master-page-name="M"><draw:custom-shape draw:style-name="g1" svg:x="2.54cm" svg:y="1in" svg:width="5.08cm" svg:height="72pt"><svg:title>框</svg:title><svg:desc>绿色的“框”</svg:desc><text:p>你好</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape></draw:page>
         <draw:page draw:master-page-name="M"/>"#,
     );
     let show = p.text("ppt/presentation.xml").unwrap();
@@ -209,6 +209,7 @@ fn slides_place_their_shapes() {
         r#"<ext cx="1828800" cy="914400"/>"#,
         "00AA00",
         "你好",
+        r#"<cNvPr descr="绿色的“框”"/>"#,
     ] {
         assert!(s.contains(want), "{want}\n{s}");
     }

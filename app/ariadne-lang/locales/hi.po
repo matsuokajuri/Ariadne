@@ -2455,6 +2455,18 @@ msgstr "ब्राउज़र त्रुटि"
 msgid "没有内容"
 msgstr "कोई सामग्री नहीं"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "चित्र, पृष्ठ {page} का लिंक"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "चित्र, {address} का लिंक"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "चित्र"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "टिप्पणियाँ"
@@ -3248,6 +3260,62 @@ msgstr "चित्र कॉपी हो रहा है…"
 msgid "无法打开文件所在位置"
 msgstr "फ़ाइल का स्थान खोला नहीं जा सका"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "फ़ाइल {n}, कुल {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "इस पृष्ठ पर पढ़ने योग्य टेक्स्ट नहीं है"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "यह पृष्ठ पढ़ा जा रहा है…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "पृष्ठ {page}, कुल {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "रिक्त {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "चार्ट"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "शीट"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from} से {to} तक चयनित"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "टेक्स्ट बॉक्स"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "सूत्र"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "चित्र {n}, कुल {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "कर्सर ब्राउज़िंग केवल दस्तावेज़ों में उपलब्ध है"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "कर्सर ब्राउज़िंग चालू"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "कर्सर ब्राउज़िंग बंद"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "फ़ोल्डर पढ़ा जा रहा है…"
@@ -3283,10 +3351,6 @@ msgstr "सबटाइटल फ़ाइल चुनें"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "सबटाइटल"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "टेक्स्ट बॉक्स"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "लेयर, पार्ट आदि के पैनल"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "शॉर्टकट मेनू"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "सेटिंग्स"
 
@@ -3676,6 +3744,10 @@ msgstr "अगला मिलान"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "पिछला मिलान"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "कर्सर ब्राउज़िंग"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "चालू होने पर, उन PDF से टेक्स्ट कॉपी नहीं किया जा सकता जो इसकी अनुमति नहीं देते"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "पृष्ठ पर कर्सर दिखाता है। इसे तीर कुंजियों से ले जाएँ और टेक्स्ट चुनने के लिए Shift दबाए रखें"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "स्क्रीन रीडर का उपयोग करते समय"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "कभी नहीं"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "ई-पुस्तकें और उपन्यास"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "इस फ़ॉन्ट का पूर्वावलोकन करने के लिए टेक्स्ट टाइप करें"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "वर्तमान अध्याय"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "साइडबार"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "स्लाइड शो रोकें"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "स्लाइड शो जारी रखें"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "शीर्षक पट्टी"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "बंद करें"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "प्लेबैक गति"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "A-B दोहराव: प्रारंभ सेट करें"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "अगला ट्रैक"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "प्लेबैक गति"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "वर्तमान चित्र कॉपी करें"
 
@@ -5863,6 +5959,10 @@ msgstr "फ़ॉन्ट आकार घटाएँ"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "फ़ॉन्ट आकार {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "रीसेट करें"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "सामग्री अपूर्ण: {why}"
 msgid "滚动"
 msgstr "स्क्रॉल करें"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "रीसेट करें"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "यह पृष्ठ प्रदर्शित नहीं किया जा सकता"
@@ -5967,6 +6063,10 @@ msgstr "यह पृष्ठ प्रदर्शित नहीं कि�
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "टेक्स्ट ढूँढें"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "पृष्ठ"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "मेल खाने वाली कोई सेटिंग नहीं मिली"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "वर्तमान सेल"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "सेल की सामग्री"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "सेल की सामग्री संक्षिप्त करें"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "सेल की सामग्री विस्तृत करें"

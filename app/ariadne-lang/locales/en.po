@@ -2455,6 +2455,18 @@ msgstr "Browser error"
 msgid "没有内容"
 msgstr "No content"
 
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到第 {page} 页"
+msgstr "Image, link to page {page}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图片，链接到 {address}"
+msgstr "Image, link to {address}"
+
+#: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Image"
+
 #: ariadne/src/app/browse.rs
 msgid "批注"
 msgstr "Comments"
@@ -3248,6 +3260,62 @@ msgstr "Copying the picture…"
 msgid "无法打开文件所在位置"
 msgstr "The file location could not be opened"
 
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 个文件，共 {all} 个"
+msgstr "File {n} of {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "此页没有可以朗读的文字"
+msgstr "This page has no text to read"
+
+#: ariadne/src/app/spoken.rs
+msgid "正在读取此页…"
+msgstr "Reading this page…"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {page} 页，共 {all} 页"
+msgstr "Page {page} of {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "空白 {cell}"
+msgstr "Blank {cell}"
+
+#: ariadne/src/app/spoken.rs
+msgid "图表"
+msgstr "Chart"
+
+#: ariadne/src/app/spoken.rs
+msgid "工作表"
+msgstr "Sheet"
+
+#: ariadne/src/app/spoken.rs
+msgid "已选择 {from} 到 {to}"
+msgstr "{from} to {to} selected"
+
+#: ariadne/src/app/spoken.rs
+msgid "文本框"
+msgstr "Text box"
+
+#: ariadne/src/app/spoken.rs
+msgid "公式"
+msgstr "Formula"
+
+#: ariadne/src/app/spoken.rs
+msgid "第 {n} 张，共 {all} 张"
+msgstr "Image {n} of {all}"
+
+#: ariadne/src/app/spoken.rs
+msgid "仅支持在文档中使用光标浏览"
+msgstr "Caret browsing is only available in documents"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已启用"
+msgstr "Caret browsing on"
+
+#: ariadne/src/app/spoken.rs
+msgid "光标浏览已关闭"
+msgstr "Caret browsing off"
+
 #: ariadne/src/app.rs
 msgid "正在读取文件夹…"
 msgstr "Reading the folder…"
@@ -3283,10 +3351,6 @@ msgstr "Choose a subtitle file"
 #: ariadne/src/app.rs
 msgid "字幕"
 msgstr "Subtitles"
-
-#: ariadne/src/cells.rs
-msgid "文本框"
-msgstr "Text box"
 
 #: ariadne/src/cells.rs
 msgid "第 {row} 行"
@@ -3562,6 +3626,10 @@ msgid "图层、声部等面板"
 msgstr "Panels for layers, parts and more"
 
 #: ariadne/src/keys.rs
+msgid "快捷菜单"
+msgstr "Shortcut menu"
+
+#: ariadne/src/keys.rs
 msgid "设置"
 msgstr "Settings"
 
@@ -3676,6 +3744,10 @@ msgstr "Next match"
 #: ariadne/src/keys.rs
 msgid "上一个匹配项"
 msgstr "Previous match"
+
+#: ariadne/src/keys.rs
+msgid "光标浏览"
+msgstr "Caret browsing"
 
 #: ariadne/src/keys.rs
 msgid "返回跳转前的位置"
@@ -5268,6 +5340,18 @@ msgid "启用后，无法从禁止复制的 PDF 中复制文字"
 msgstr "When on, text cannot be copied from PDFs that do not permit it"
 
 #: ariadne/src/settings.rs
+msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
+msgstr "Shows a cursor on the page. Move it with the arrow keys, and hold Shift to select text"
+
+#: ariadne/src/settings.rs
+msgid "使用屏幕阅读器时"
+msgstr "When a screen reader is in use"
+
+#: ariadne/src/settings.rs
+msgid "从不"
+msgstr "Never"
+
+#: ariadne/src/settings.rs
 msgid "电子书和小说"
 msgstr "E-books and novels"
 
@@ -5636,12 +5720,24 @@ msgid "输入文字以预览此字体"
 msgstr "Type text to preview this font"
 
 #: ariadne/ui/app.slint
+msgid "当前章节"
+msgstr "Current chapter"
+
+#: ariadne/ui/app.slint
+msgid "侧栏"
+msgstr "Sidebar"
+
+#: ariadne/ui/app.slint
 msgid "暂停自动放映"
 msgstr "Pause slide show"
 
 #: ariadne/ui/app.slint
 msgid "继续自动放映"
 msgstr "Resume slide show"
+
+#: ariadne/ui/app.slint
+msgid "标题栏"
+msgstr "Title bar"
 
 #: ariadne/ui/app.slint
 msgid "逐层播放"
@@ -5737,6 +5833,10 @@ msgid "关闭"
 msgstr "Close"
 
 #: ariadne/ui/app.slint
+msgid "播放速度"
+msgstr "Playback speed"
+
+#: ariadne/ui/app.slint
 msgid "A-B 循环：设置起点"
 msgstr "A-B repeat: set start"
 
@@ -5809,10 +5909,6 @@ msgid "下一首"
 msgstr "Next track"
 
 #: ariadne/ui/app.slint
-msgid "播放速度"
-msgstr "Playback speed"
-
-#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Copy current picture"
 
@@ -5863,6 +5959,10 @@ msgstr "Decrease font size"
 #: ariadne/ui/app.slint
 msgid "字号 {n}"
 msgstr "Font size {n}"
+
+#: ariadne/ui/app.slint
+msgid "还原"
+msgstr "Reset"
 
 #: ariadne/ui/app.slint
 msgid "增大字号"
@@ -5956,10 +6056,6 @@ msgstr "Content incomplete: {why}"
 msgid "滚动"
 msgstr "Scroll"
 
-#: ariadne/ui/parts.slint
-msgid "还原"
-msgstr "Reset"
-
 #: ariadne/ui/reader.slint
 msgid "无法显示此页"
 msgstr "This page cannot be displayed"
@@ -5967,6 +6063,10 @@ msgstr "This page cannot be displayed"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Find text"
+
+#: ariadne/ui/reader.slint
+msgid "页面"
+msgstr "Pages"
 
 #: ariadne/ui/reader.slint
 msgid "最终版本"
@@ -6005,5 +6105,17 @@ msgid "未找到匹配的设置"
 msgstr "No matching settings found"
 
 #: ariadne/ui/table.slint
+msgid "当前单元格"
+msgstr "Current cell"
+
+#: ariadne/ui/table.slint
 msgid "单元格内容"
 msgstr "Cell content"
+
+#: ariadne/ui/table.slint
+msgid "收起单元格内容"
+msgstr "Collapse cell content"
+
+#: ariadne/ui/table.slint
+msgid "展开单元格内容"
+msgstr "Expand cell content"

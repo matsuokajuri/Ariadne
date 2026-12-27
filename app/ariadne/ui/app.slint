@@ -4,7 +4,7 @@
 
 import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
+import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop } from "parts.slint";
 import { Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
@@ -199,16 +199,19 @@ export component AppWindow inherits Window {
     callback pick-part(int);
     callback pick-way(int);
     callback wake();
+    // 有人在用：收起来的控件都出来
+    callback stirred();
 
-    // 盖在画面上的控件：鼠标不停的话留着；菜单开着也留着
-    property <bool> stirring: !root.idle || root.menu != 0;
+    // 盖在画面上的控件：鼠标不停的话留着；菜单开着、键盘停在上面也留着
+    property <bool> stirring: !root.idle || root.menu != 0 || Keys.held;
     property <bool> bar-shown: !root.show && (!root.full || root.stirring);
     property <bool> controls-shown: root.stirring || !root.playing;
     out property <bool> controls-up: root.controls-shown;
     // 字幕要给控件让地方
     changed controls-shown => { root.wake(); }
     // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色，8 右键点在内容上，12 编码
-    in-out property <int> menu;
+    in-out property <int> menu <=> Keys.menu;
+    changed menu => { Keys.turned(root.menu); }
     property <length> menu-middle;
     property <length> menu-x;
     property <length> menu-y;
@@ -270,11 +273,14 @@ export component AppWindow inherits Window {
     }
 
     keys := FocusScope {
+        focus-gained => { Keys.held = false; Keys.held-menu = false; Keys.list = 0; }
         key-pressed(e) => {
-            if (root.menu != 0 && e.text == Key.Escape) {
-                root.menu = 0;
-                return accept;
+            if (root.menu != 0) {
+                if (e.text == Key.Escape) { root.menu = 0; return accept; }
+                if (e.text == Key.DownArrow || e.text == Key.Tab) { Keys.walk(2); return accept; }
+                if (e.text == Key.UpArrow || e.text == Key.Backtab) { Keys.walk(-2); return accept; }
             }
+            if (e.text == Key.Tab || e.text == Key.Backtab) { root.stirred(); }
             root.key(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift) ? accept : reject
         }
     }
@@ -369,6 +375,7 @@ export component AppWindow inherits Window {
                 x: 34px;
                 y: k.y - self.height / 2;
                 width: 18px;
+                accessible-role: none;
                 text: k.name;
                 font-size: 9px;
                 color: #3a3e43;
@@ -421,6 +428,13 @@ export component AppWindow inherits Window {
                 else { root.wheel(e.delta-x, e.delta-y, self.mouse-x, self.mouse-y, e.modifiers.control); }
                 accept
             }
+        }
+
+        // 正文、画面在屏幕阅读器那里的位置：念什么由 src/aloud.rs 给
+        Rectangle {
+            visible: root.desk != Desk.empty;
+            accessible-role: region;
+            accessible-id: "content";
         }
 
         // 在拖动区上面：歌词要能点、能滚。别处没有自己的触摸区，照样落到下面
@@ -540,6 +554,8 @@ export component AppWindow inherits Window {
                 width: parent.width - 2 * parent.sides;
                 height: 28px;
                 label: T.t("进度");
+                said: root.time-now + " / " + root.time-total;
+                runs: true;
                 enabled: root.can-play;
                 value: root.progress;
                 from: Tune.from;
@@ -568,7 +584,7 @@ export component AppWindow inherits Window {
                 }
                 Volume { over: true; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
                 Rectangle { width: 8px; }
-                Label { text: root.time-now + " / " + root.time-total; font-size: 12px; color: P.ink-over; }
+                Label { accessible-role: none; text: root.time-now + " / " + root.time-total; font-size: 12px; color: P.ink-over; }
             }
             HorizontalLayout {
                 x: parent.width - self.width - parent.sides + 6px;
@@ -671,7 +687,7 @@ export component AppWindow inherits Window {
             border-width: 1px;
             border-color: P.line2;
             background: P.raised;
-            where := Label { x: 10px; width: parent.width - 20px; text: Doc.address; font-size: 12px; color: P.ink2; overflow: elide; }
+            where := Label { accessible-role: none;  x: 10px; width: parent.width - 20px; text: Doc.address; font-size: 12px; color: P.ink2; overflow: elide; }
         }
 
         // 停在一条批注上：说了什么
@@ -707,11 +723,11 @@ export component AppWindow inherits Window {
             width: root.page-w;
             alignment: center;
             padding: 40px;
-            Label { text: root.message; wrap: word-wrap; font-size: 15px; horizontal-alignment: center; color: P.ink2; }
+            Label { accessible-live-region: AccessibleLiveness.polite; text: root.message; wrap: word-wrap; font-size: 15px; horizontal-alignment: center; color: P.ink2; }
         }
         if root.show-over: Rectangle {
             background: black;
-            Label { text: T.t("放映结束，单击鼠标退出"); font-size: 15px; color: #a4a9b3; }
+            Label { accessible-live-region: AccessibleLiveness.polite; text: T.t("放映结束，单击鼠标退出"); font-size: 15px; color: #a4a9b3; }
             TouchArea { clicked => { root.act("show"); } }
         }
     }
@@ -768,10 +784,10 @@ export component AppWindow inherits Window {
                     reject
                 }
             }
-            if trial.text == "": Label { x: 12px; text: T.t("输入文字以预览此字体"); color: P.ink3; }
+            if trial.text == "": Label { accessible-role: none; x: 12px; text: T.t("输入文字以预览此字体"); color: P.ink3; }
             if trial.text != "": IconButton { x: parent.width - 30px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Doc.trial = ""; keys.focus(); } }
         }
-        Label { x: parent.width - 188px; text: T.t("大小"); font-size: 12px; color: P.ink2; }
+        Label { accessible-role: none; x: parent.width - 188px; text: T.t("大小"); font-size: 12px; color: P.ink2; }
         Slider { x: parent.width - 152px; y: 8px; width: 132px; height: 28px; label: T.t("大小"); value: Doc.trial-size; dragged(v) => { Doc.trial-size = v; Doc.try-out(); } }
         Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
     }
@@ -799,7 +815,7 @@ export component AppWindow inherits Window {
         y: root.height - self.height;
         width: stage.width;
         height: 32px;
-        Label { x: 20px; width: parent.width - (Coding.shown ? 240px : 140px); text: Doc.chapter; font-size: 12px; color: P.ink3; overflow: elide; }
+        Label { accessible-description: T.t("当前章节"); x: 20px; width: parent.width - (Coding.shown ? 240px : 140px); text: Doc.chapter; font-size: 12px; color: P.ink3; overflow: elide; }
         if Coding.shown: CodingButton {
             x: parent.width - self.width - 72px;
             on: root.menu == 12;
@@ -821,12 +837,14 @@ export component AppWindow inherits Window {
                 alignment: center;
                 IconButton { filled: true; icon-size: 24px; tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; enabled: root.can-play; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
             }
-            Label { text: root.time-now; font-size: 12px; min-width: 32px; horizontal-alignment: right; }
+            Label { accessible-role: none; text: root.time-now; font-size: 12px; min-width: 32px; horizontal-alignment: right; }
             Slider {
                 horizontal-stretch: 1;
                 from: Tune.from;
                 to: Tune.to;
                 label: T.t("进度");
+                said: root.time-now + " / " + root.time-total;
+                runs: true;
                 enabled: root.can-play;
                 value: root.progress;
                 hover-text: root.time-hover;
@@ -834,7 +852,7 @@ export component AppWindow inherits Window {
                 dragged(f) => { root.scrub(f); }
                 released(f) => { root.seek(f); }
             }
-            Label { text: root.time-total; font-size: 12px; min-width: 32px; color: P.ink3; }
+            Label { accessible-role: none; text: root.time-total; font-size: 12px; min-width: 32px; color: P.ink3; }
             VerticalLayout {
                 alignment: center;
                 SpeedButton { speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
@@ -863,6 +881,8 @@ export component AppWindow inherits Window {
         height: root.height - title-bar.height;
         visible: self.width > 0px;
         clip: true;
+        accessible-role: navigation;
+        accessible-label: T.t("侧栏");
         slides: root.desk == Desk.slides;
         chapters: root.chapters;
         chapter-at: root.chapter-at;
@@ -926,7 +946,7 @@ export component AppWindow inherits Window {
             padding-left: 16px;
             padding-right: root.toast-button == "" ? 16px : 4px;
             spacing: 12px;
-            Label { text: pill.last; }
+            Label { accessible-live-region: AccessibleLiveness.polite; text: pill.last; }
             if root.toast-button != "": VerticalLayout {
                 alignment: center;
                 Rectangle {
@@ -934,6 +954,10 @@ export component AppWindow inherits Window {
                     height: 28px;
                     border-radius: 14px;
                     background: again-ta.pressed ? P.press : P.hover;
+                    accessible-role: button;
+                    accessible-label: root.toast-button;
+                    accessible-action-default => { root.act("restart"); }
+                    Stop { round: 14px; press => { root.act("restart"); } }
                     again := Label { text: root.toast-button; color: P.accent; }
                     again-ta := TouchArea { clicked => { root.act("restart"); } }
                 }
@@ -962,6 +986,8 @@ export component AppWindow inherits Window {
         width: root.width;
         height: 44px;
         visible: root.bar-shown;
+        accessible-role: banner;
+        accessible-label: T.t("标题栏");
         WindowMoveArea {
             enabled: !root.full;
             TouchArea {
@@ -997,7 +1023,7 @@ export component AppWindow inherits Window {
                         : root.desk == Desk.midi ? Icons.keys : root.desk == Desk.video ? Icons.movie : Icons.document;
                 }
             }
-            Label { text: Options.open ? T.t("设置") : root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
+            Label { accessible-id: "role:heading"; text: Options.open ? T.t("设置") : root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
             if root.lacks != "" && !Options.open: VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
             if root.name != "" && !root.tight && !Options.open: Label { text: (root.has-files ? root.place + "    " : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
             Rectangle { horizontal-stretch: root.tight || Options.open ? 1 : 0; }
@@ -1035,6 +1061,7 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.paper: Tool { tip: T.t("翻页方式和页面颜色"); icon: Doc.flow == 0 ? Icons.pages-flow : Doc.flow == 1 ? Icons.page-one : Icons.page-two; on: root.menu == 6; clicked => { root.open-menu(6, self.middle); } }
 
                 if root.zoom != "" && root.desk != Desk.book && root.desk != Desk.music && root.desk != Desk.video && root.desk != Desk.empty: Stepper {
+                    label: T.t("缩放");
                     text: root.zoom;
                     framed: false;
                     below: true;
@@ -1107,7 +1134,13 @@ export component AppWindow inherits Window {
         max(title-bar.height + 4px, (root.desk == Desk.music ? stage.y + stage.height - 4px - 64px : root.desk == Desk.midi ? root.height - 52px : root.height - 56px) - height)
     }
 
+    // 菜单里的单子多高：放不下时露出半行，看得出下面还有
+    pure function list-tall(rows: int, room: length) -> length {
+        rows * 32px <= max(96px, room) ? rows * 32px : (floor(max(96px, room) / 32px - 0.5) + 0.5) * 32px
+    }
+
     if root.menu == 1: Menu {
+        label: T.t("播放速度");
         middle: root.menu-left(self.width);
         width: max(216px, speed-rows.preferred-width);
         height: speed-rows.preferred-height;
@@ -1133,6 +1166,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 2: Menu {
+        label: T.t("字幕");
         middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(sub-rows.preferred-width, sub-names.preferred-width))));
         height: sub-rows.preferred-height;
@@ -1153,7 +1187,7 @@ export component AppWindow inherits Window {
             }
             if root.subs.length > 0: MenuLine { }
             if root.subs.length > 0: ListView {
-                height: min(root.subs.length * 32px, max(96px, root.height - 260px));
+                height: root.list-tall(root.subs.length, root.height - 260px);
                 horizontal-scrollbar-policy: always-off;
                 for s[i] in root.subs: MenuRow {
                     text: s.text;
@@ -1183,6 +1217,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 3: Menu {
+        label: T.t("音轨");
         middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(voice-rows.preferred-width, voice-names.preferred-width))));
         height: voice-rows.preferred-height;
@@ -1195,7 +1230,7 @@ export component AppWindow inherits Window {
             padding-top: 4px;
             padding-bottom: 4px;
             ListView {
-                height: min(root.voices.length * 32px, max(96px, root.height - 220px));
+                height: root.list-tall(root.voices.length, root.height - 220px);
                 horizontal-scrollbar-policy: always-off;
                 for v[i] in root.voices: MenuRow {
                     text: v.text;
@@ -1215,6 +1250,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 8: Menu {
+        label: T.t("快捷菜单");
         middle: min(root.menu-x + self.width / 2, root.width - self.width / 2);
         y: min(root.menu-y, root.height - self.height - 8px);
         width: max(232px, min(420px, page-rows.preferred-width));
@@ -1236,6 +1272,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 11: Menu {
+        label: T.t("快捷菜单");
         middle: min(root.menu-x + self.width / 2, root.width - self.width / 2);
         y: max(8px, min(root.menu-y, root.height - self.height - 8px));
         width: max(232px, min(420px, media-rows.preferred-width));
@@ -1273,6 +1310,7 @@ export component AppWindow inherits Window {
     }
     // 按什么编码读
     if root.menu == 12: Menu {
+        label: T.t("文字编码");
         middle: root.menu-left(self.width);
         width: 300px;
         height: coding-rows.preferred-height;
@@ -1283,7 +1321,7 @@ export component AppWindow inherits Window {
             MenuRow { text: T.t("自动检测"); note: Coding.auto ? Coding.name : ""; on: Coding.auto; clicked => { root.menu = 0; Coding.pick(-1); } }
             MenuLine { }
             ListView {
-                height: min(Coding.ways.length * 32px, max(96px, min(480px, root.height - 200px)));
+                height: root.list-tall(Coding.ways.length, min(480px, root.height - 200px));
                 horizontal-scrollbar-policy: always-off;
                 for w[i] in Coding.ways: MenuRow {
                     text: w.text;
@@ -1296,6 +1334,7 @@ export component AppWindow inherits Window {
     }
     // 窗口窄的时候，标题栏里放不下的
     if root.menu == 10: Menu {
+        label: T.t("更多");
         middle: root.menu-middle;
         y: title-bar.height + 4px;
         width: max(232px, min(420px, more-rows.preferred-width));
@@ -1314,6 +1353,7 @@ export component AppWindow inherits Window {
     }
     // 用什么编辑
     if root.menu == 9: Menu {
+        label: T.t("选择编辑软件");
         middle: root.menu-middle;
         y: title-bar.height + 4px;
         width: 300px;
@@ -1337,7 +1377,7 @@ export component AppWindow inherits Window {
                 }
             }
             if Edit.names.length > 0: ListView {
-                height: min(Edit.names.length * 32px, max(96px, root.height - 260px));
+                height: root.list-tall(Edit.names.length, root.height - 260px);
                 horizontal-scrollbar-policy: always-off;
                 for s[i] in Edit.names: MenuRow {
                     text: s;
@@ -1353,6 +1393,7 @@ export component AppWindow inherits Window {
     }
     // 文档怎么翻
     if root.menu == 6: Menu {
+        label: T.t("翻页方式和页面颜色");
         middle: root.menu-middle;
         y: title-bar.height + 4px;
         width: max(232px, flow-rows.preferred-width);
@@ -1370,7 +1411,7 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 padding-left: 8px;
                 padding-right: 8px;
-                Segments { names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
+                Segments { menu: true; label: T.t("页面颜色"); names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
             }
             if Coding.shown: Rectangle { height: 8px; }
             if Coding.shown: MenuLine { }
@@ -1379,6 +1420,7 @@ export component AppWindow inherits Window {
     }
     // 书和文字：字号、纸色
     if root.menu == 7: Menu {
+        label: root.desk == Desk.book ? T.t("字号、页面颜色和版式") : T.t("字号和背景颜色");
         middle: root.menu-middle;
         y: title-bar.height + 4px;
         width: max(264px, letter-rows.preferred-width);
@@ -1389,18 +1431,23 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 height: 36px;
                 alignment: space-between;
-                IconButton { tip: T.t("减小字号"); icon: Icons.minus; clicked => { Doc.set-letters(-1); } }
+                IconButton { menu: true; tip: T.t("减小字号"); icon: Icons.minus; clicked => { Doc.set-letters(-1); } }
                 Rectangle {
                     width: 96px;
                     border-radius: 8px;
                     background: same.has-hover ? P.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: T.f("字号 {n}", Doc.letters);
+                    accessible-description: T.t("还原");
+                    accessible-action-default => { Doc.set-letters(0); }
+                    Stop { menu: true; press => { Doc.set-letters(0); } }
                     Label { text: T.f("字号 {n}", Doc.letters); }
                     same := TouchArea { clicked => { Doc.set-letters(0); } }
                 }
-                IconButton { tip: T.t("增大字号"); icon: Icons.plus; clicked => { Doc.set-letters(1); } }
+                IconButton { menu: true; tip: T.t("增大字号"); icon: Icons.plus; clicked => { Doc.set-letters(1); } }
             }
-            Segments { names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
-            if root.desk == Desk.book: Segments { names: [T.t("连续"), T.t("单页"), T.t("双页")]; at: Doc.flow; picked(i) => { Doc.set-flow(i); } }
+            Segments { menu: true; label: T.t("页面颜色"); names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
+            if root.desk == Desk.book: Segments { menu: true; label: T.t("翻页方式"); names: [T.t("连续"), T.t("单页"), T.t("双页")]; at: Doc.flow; picked(i) => { Doc.set-flow(i); } }
             if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
         }
     }

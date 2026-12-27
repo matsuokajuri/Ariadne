@@ -152,6 +152,8 @@ pub struct Settings {
     /// 有修订的文档：0 看改好的，1 标出改了什么。
     pub changes: u8,
     pub obey_pdf: bool,
+    /// 光标浏览：0 开着屏幕阅读器的时候用，1 用，2 不用。
+    pub caret: u8,
     pub book_font: String,
     pub book_line: u8,
     pub book_margin: u8,
@@ -247,6 +249,7 @@ impl Default for Settings {
             links: 0,
             changes: 0,
             obey_pdf: false,
+            caret: 0,
             book_font: String::new(),
             book_line: 1,
             book_margin: 1,
@@ -1428,6 +1431,15 @@ pub const TABS: &[Tab] = &[
                         key!("遵守 PDF 的复制限制"),
                         key!("启用后，无法从禁止复制的 PDF 中复制文字"),
                         Switch(Own(|s| &mut s.obey_pdf)),
+                    ),
+                    row(
+                        "caret",
+                        key!("光标浏览"),
+                        key!("在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"),
+                        Pick(
+                            &[key!("使用屏幕阅读器时"), key!("始终"), key!("从不")],
+                            Own(|s| &mut s.caret),
+                        ),
                     ),
                 ],
             },

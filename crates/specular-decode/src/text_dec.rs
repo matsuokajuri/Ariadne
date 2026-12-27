@@ -406,7 +406,9 @@ pub fn markdown_page(source: &Arc<Source>, text: &str, how: Formulas) -> Result<
         let bytes = std::fs::read(&p).ok()?;
         picture_for_book(bytes, &p, source)
     };
-    let r = specular_textdoc::markdown::convert(text, &load, how, &mut Tex::default());
+    let mut r = specular_textdoc::markdown::convert(text, &load, how, &mut Tex::default());
+    let own = &mut r.section;
+    own.body = specular_textdoc::markdown::lead_home(&own.body, &own.headings);
     Ok(Page {
         doc: HtmlDoc {
             title: r.title.unwrap_or_else(|| file_title(source)),

@@ -1670,6 +1670,9 @@ impl Word {
         } else {
             shapes::tree(data, None, look, kit, self)
         };
+        if !inner.contains(r#"role="img""#) {
+            inner = shapes::tell(inner, d.kid("docPr").and_then(|p| shapes::said(p)));
+        }
         if let Some(to) = to {
             inner.push_str(&link::cover(&to));
         }
@@ -1875,13 +1878,15 @@ impl Word {
                         })
                     })
                     .unwrap_or_default();
+                let alt = e.at("alt").map(str::trim).filter(|s| !s.is_empty());
+                let alt = alt.map_or(String::new(), |s| format!(r#" alt="{}""#, escape(s)));
                 let (iw, ih) = (
                     w / (1.0 - crop[0] - crop[2]).max(0.01),
                     h / (1.0 - crop[1] - crop[3]).max(0.01),
                 );
                 let _ = write!(
                     inner,
-                    r#"<span class="s" style="left:0;top:0;width:{}pt;height:{}pt;overflow:hidden"><img data-p="{p}" style="position:absolute;left:{}pt;top:{}pt;width:{}pt;height:{}pt"></span>"#,
+                    r#"<span class="s" style="left:0;top:0;width:{}pt;height:{}pt;overflow:hidden"><img data-p="{p}"{alt} style="position:absolute;left:{}pt;top:{}pt;width:{}pt;height:{}pt"></span>"#,
                     r2(w),
                     r2(h),
                     r2(-iw * crop[0]),

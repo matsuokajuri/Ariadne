@@ -1,0 +1,73 @@
+diff --git a/src/node.rs b/src/node.rs
+--- a/src/node.rs
++++ b/src/node.rs
+@@ -699,6 +699,12 @@
+             .and_then(|level| level.try_into().ok())
+     }
+ 
++    fn heading_level(&self) -> i32 {
++        let level = self.level().filter(|_| self.node.role() == Role::Heading);
++        // HeadingLevel_None, HeadingLevel1 to HeadingLevel9.
++        80050 + level.map_or(0, |l| l.clamp(1, 9))
++    }
++
+     fn is_selection_pattern_supported(&self) -> bool {
+         self.node.is_container_with_selectable_children()
+     }
+@@ -1323,6 +1329,7 @@
+     (UIA_IsRequiredForFormPropertyId, is_required),
+     (UIA_IsPasswordPropertyId, is_password),
+     (UIA_LevelPropertyId, level),
++    (UIA_HeadingLevelPropertyId, heading_level),
+     (UIA_PositionInSetPropertyId, position_in_set),
+     (UIA_SizeOfSetPropertyId, size_of_set),
+     (UIA_AriaPropertiesPropertyId, aria_properties),
+diff --git a/src/text.rs b/src/text.rs
+--- a/src/text.rs
++++ b/src/text.rs
+@@ -5,7 +5,7 @@
+ 
+ #![allow(non_upper_case_globals)]
+ 
+-use accesskit::{Action, ActionData, ActionRequest, ScrollHint, VerticalOffset};
++use accesskit::{Action, ActionData, ActionRequest, Role, ScrollHint, VerticalOffset};
+ use accesskit_consumer::{
+     NodeRef, TextPosition as Position, TextRange as Range, Tree, TreeState,
+     WeakTextRange as WeakRange,
+@@ -204,6 +204,20 @@
+         moved = -moved;
+     }
+     Ok((pos, moved))
++}
++
++/// The style of the paragraph around `pos`: StyleId_Heading1 to StyleId_Heading9, or
++/// StyleId_Normal.
++fn style_of(range: &Range, pos: &Position) -> i32 {
++    let mut node = Some(*pos.inner_node());
++    while let Some(n) = node.filter(|n| n.id() != range.node().id()) {
++        if n.role() == Role::Heading {
++            let level = n.level().map_or(1, |l| l.saturating_add(1).min(9));
++            return 70000 + level as i32;
++        }
++        node = n.parent();
++    }
++    70012
+ }
+ 
+ #[implement(ITextRangeProvider)]
+@@ -483,6 +497,15 @@
+                     .map(|o| o == VerticalOffset::Superscript),
+             )
+             .into()),
++            UIA_StyleIdAttributeId => {
++                let from = style_of(&range, &range.start());
++                let end = range.end().biased_to_end();
++                if range.is_degenerate() || style_of(&range, &end) == from {
++                    return Ok(from.into());
++                }
++                let value = unsafe { UiaGetReservedMixedAttributeValue() }.unwrap();
++                Ok(value.into())
++            }
+             // TODO: implement more attributes
+             _ => {
+                 let value = unsafe { UiaGetReservedNotSupportedValue() }.unwrap();

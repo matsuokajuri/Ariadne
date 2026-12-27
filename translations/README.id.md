@@ -85,6 +85,7 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 - **Pengoperasian yang konsisten**: pintasan dan posisi tombol untuk berpindah file, layar penuh, zoom, dan melihat informasi sama untuk semua jenis file. Hanya alat di bagian tengah yang berubah sesuai dengan jenis file.
 - **Informasi file**: tekan <kbd>I</kbd> untuk melihat detail file, seperti waktu, lokasi, dan perangkat pengambilan foto, penulis dokumen, atau pengodean video.
 - **Cari dan salin**: cari, pilih, dan salin teks dalam dokumen, buku elektronik, dan tabel. Tautan dapat dibuka, dan Anda dapat kembali ke posisi sebelumnya.
+- **Pembaca layar**: antarmuka serta isi dokumen, buku elektronik, dan tabel tersedia melalui antarmuka aksesibilitas Windows, termasuk judul, tautan, dan teks alternatif gambar. Tekan <kbd>F7</kbd> untuk mengaktifkan penjelajahan dengan kursor, lalu gunakan tombol panah untuk memindahkan kursor dan memilih teks di dokumen.
 - **Komentar dan perubahan terlacak**: komentar dalam dokumen PDF, Word, dan PowerPoint tercantum di sebelah kiri; klik salah satu komentar untuk menuju ke posisinya. Tampilan dokumen dengan perubahan terlacak dapat dialihkan antara “Versi akhir” dan “Tampilkan perubahan”.
 - **Dokumen yang dilindungi kata sandi**: masukkan kata sandi untuk melihat dokumen PDF dan Office yang terenkripsi. Kata sandi tidak ditulis ke disk.
 - **Subtitel**: mendukung subtitel SRT, ASS, dan subtitel grafis Blu-ray, baik yang disematkan maupun dalam file terpisah, dengan deteksi pengodean teks otomatis. Subtitel ASS mempertahankan posisi, warna, dan animasi aslinya.
@@ -146,6 +147,7 @@ Jika isi file tidak dapat dibaca secara lengkap (misalnya, hanya pratinjau yang 
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Cari · hasil berikutnya; tahan <kbd>Shift</kbd> untuk hasil sebelumnya |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Salin teks atau sel yang dipilih, atau gambar saat ini · pilih semua |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Kembali ke posisi sebelum membuka tautan |
+| <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Penjelajahan dengan kursor · Menu pintasan |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Buka file saat ini di program pengeditan |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Buka lokasi file saat ini |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Buka satu atau beberapa file; file juga dapat diseret dan dilepaskan ke jendela |

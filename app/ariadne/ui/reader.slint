@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow } from "parts.slint";
+import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop } from "parts.slint";
 import { Leaf, Fault, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
 
 component Sheet inherits Rectangle {
@@ -99,6 +99,19 @@ export component Reader inherits Rectangle {
     for m in Doc.chosen: Rectangle { x: m.x; y: m.y; width: m.w; height: m.h; background: P.accent.with-alpha(32%); }
     for m in Doc.found: Rectangle { x: m.x - 1px; y: m.y; width: m.w + 2px; height: m.h; border-radius: 2px; background: #ffc62e70; }
     for m in Doc.found-now: Rectangle { x: m.x - 2px; y: m.y - 1px; width: m.w + 4px; height: m.h + 2px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
+    // 光标：一会儿亮一会儿灭，刚挪过的时候一直亮着
+    for m in Doc.caret: Rectangle {
+        property <bool> flat: m.h == 0px;
+        property <bool> lit: true;
+        property <length> moved: m.x + m.y * 7;
+        changed moved => { self.lit = true; blink.running = false; blink.running = true; }
+        x: m.x - (self.flat ? 0px : 1px);
+        y: m.y - (self.flat ? 1px : 0px);
+        width: self.flat ? m.w : 2px;
+        height: self.flat ? 2px : m.h;
+        background: self.lit ? P.accent : transparent;
+        blink := Timer { interval: 530ms; running: true; triggered => { parent.lit = !parent.lit; } }
+    }
     // 摊开的书，中间一道浅浅的缝
     if root.joined && root.spread: Rectangle {
         x: parent.width / 2;
@@ -117,10 +130,12 @@ export component FindBar inherits Rectangle {
     border-width: 1px;
     border-color: P.line2;
     background: P.raised;
+    accessible-role: search;
+    accessible-label: T.t("查找");
     public function take() { input.focus(); input.select-all(); }
     TouchArea { }
     Icon { x: 12px; size: 18px; commands: Icons.search; ink: P.ink3; }
-    if input.text == "" && input.preedit-text == "": Label { x: 38px; text: T.t("查找内容"); color: P.ink3; }
+    if input.text == "" && input.preedit-text == "": Label { accessible-role: none; x: 38px; text: T.t("查找内容"); color: P.ink3; }
     input := TextInput {
         x: 38px;
         width: count.x - self.x - 8px;
@@ -131,7 +146,7 @@ export component FindBar inherits Rectangle {
         single-line: true;
         selection-background-color: P.accent.with-alpha(40%);
         text <=> Find.text;
-        accessible-label: T.t("查找");
+        accessible-label: T.t("查找内容");
         edited => { Find.typed(self.text); }
         key-pressed(e) => {
             if (e.text == Key.Escape) { Find.close(); return accept; }
@@ -146,6 +161,7 @@ export component FindBar inherits Rectangle {
     count := Label {
         x: buttons.x - self.width - 6px;
         text: Find.count;
+        accessible-live-region: AccessibleLiveness.polite;
         font-size: 12px;
         color: Find.found ? P.ink2 : P.ink3;
     }
@@ -167,10 +183,20 @@ component ThumbCell inherits Rectangle {
     in property <bool> slides;
     in property <length> box-w;
     in property <length> box-h;
+    in property <int> index;
+    in property <int> count;
+    // 键盘停的那一行
+    in property <bool> aimed;
     callback picked();
+    callback move(int);
     property <float> k: min(root.box-w / 1px / max(0.01, root.thumb.aspect), root.box-h / 1px);
     accessible-role: list-item;
     accessible-label: T.f("第 {page} 页", root.thumb.number);
+    accessible-description: root.thumb.broken ? T.t("无法显示此页") : "";
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
     accessible-action-default => { root.picked(); }
     Rectangle {
         x: root.slides ? 34px : (parent.width - self.width) / 2;
@@ -204,15 +230,25 @@ component ThumbCell inherits Rectangle {
         color: root.current ? P.ink : P.ink3;
     }
     ta := TouchArea { clicked => { root.picked(); } }
+    RowStop { list: 1; aimed: root.aimed; move(by) => { root.move(by); } press => { root.picked(); } }
 }
 
 component ContentsRow inherits Rectangle {
     in property <Choice> entry;
     in property <bool> current;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> aimed;
     callback picked();
+    callback move(int);
     height: 32px;
     accessible-role: list-item;
-    accessible-label: root.entry.text;
+    accessible-label: root.entry.said != "" ? root.entry.said : root.entry.text;
+    accessible-description: root.entry.said != "" ? "" : root.entry.note;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
     accessible-action-default => { root.picked(); }
     Rectangle {
         x: 6px;
@@ -228,6 +264,7 @@ component ContentsRow inherits Rectangle {
             Label { text: root.entry.note; font-size: 12px; color: P.ink3; }
         }
         ta := TouchArea { clicked => { root.picked(); } }
+        RowStop { list: 2; aimed: root.aimed; move(by) => { root.move(by); } press => { root.picked(); } }
     }
 }
 
@@ -239,11 +276,20 @@ export component NoteCard inherits Rectangle {
     in property <bool> still;
     // 上面的一条和它是一起的
     property <length> indent: root.note.depth * 14px;
+    in property <int> index;
+    in property <int> count;
+    in property <bool> aimed;
     callback picked();
     callback copied();
+    callback move(int);
     height: lines.preferred-height;
     accessible-role: list-item;
-    accessible-label: root.note.who + " " + root.note.kind + " " + root.note.text;
+    accessible-label: (root.note.who == "" ? T.t("批注") : root.note.who) + " " + root.note.kind + (root.note.quote == "" ? "" : " \"" + root.note.quote + "\"") + " " + root.note.text;
+    accessible-description: root.note.when + " " + root.note.page + " " + root.note.verdict;
+    accessible-item-index: root.index;
+    accessible-item-count: root.count;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.current;
     accessible-action-default => { root.picked(); }
     Rectangle {
         x: root.still ? 0px : 6px;
@@ -278,6 +324,7 @@ export component NoteCard inherits Rectangle {
             clicked => { root.picked(); }
             pointer-event(e) => { if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.copied(); } }
         }
+        if !root.still: RowStop { list: 3; aimed: root.aimed; move(by) => { root.move(by); } press => { root.picked(); } }
     }
 }
 
@@ -333,6 +380,7 @@ export component Rail inherits Rectangle {
         x: 8px;
         y: 8px;
         width: parent.width - 16px;
+        label: T.t("侧栏");
         names: Side.rail-names;
         at: Side.rail-at;
         picked(i) => { Side.pick-rail(i); }
@@ -343,6 +391,19 @@ export component Rail inherits Rectangle {
         width: parent.width;
         height: parent.height - root.top;
         visible: Side.has-thumbs && Side.rail-tab == 0;
+        accessible-role: list;
+        accessible-label: T.t("页面");
+        // 键盘停在第几行；-1 是停在正看的那一行
+        property <int> cursor: -1;
+        property <int> now: Doc.thumb-at;
+        changed now => { self.cursor = -1; }
+        property <int> aimed: self.cursor >= 0 ? self.cursor : max(0, self.now);
+        function go(to: int) {
+            if (to >= 0 && to < Doc.thumbs.length) {
+                self.cursor = to;
+                self.ensure-row-visible(to, ScrollBehavior.instant);
+            }
+        }
         horizontal-scrollbar-policy: always-off;
         for t[i] in Doc.thumbs: ThumbCell {
             height: root.row-h;
@@ -351,6 +412,10 @@ export component Rail inherits Rectangle {
             slides: root.slides;
             box-w: root.box-w;
             box-h: root.box-h;
+            index: i;
+            count: Doc.thumbs.length;
+            aimed: i == thumbs.aimed;
+            move(by) => { thumbs.go(i + by); }
             picked => { Doc.go-page(i); }
         }
     }
@@ -360,10 +425,27 @@ export component Rail inherits Rectangle {
         width: parent.width;
         height: parent.height - root.top;
         visible: root.chapters.length > 0 && Side.rail-tab == 1;
+        accessible-role: list;
+        accessible-label: T.t("目录");
+        // 键盘停在第几行；-1 是停在正看的那一行
+        property <int> cursor: -1;
+        property <int> now: root.chapter-at;
+        changed now => { self.cursor = -1; }
+        property <int> aimed: self.cursor >= 0 ? self.cursor : max(0, self.now);
+        function go(to: int) {
+            if (to >= 0 && to < root.chapters.length) {
+                self.cursor = to;
+                self.ensure-row-visible(to, ScrollBehavior.instant);
+            }
+        }
         horizontal-scrollbar-policy: always-off;
         for c[i] in root.chapters: ContentsRow {
             entry: c;
             current: i == root.chapter-at;
+            index: i;
+            count: root.chapters.length;
+            aimed: i == contents.aimed;
+            move(by) => { contents.go(i + by); }
             picked => { root.pick-chapter(i); }
         }
     }
@@ -371,6 +453,7 @@ export component Rail inherits Rectangle {
         x: 8px;
         y: root.top + 4px;
         width: parent.width - 16px;
+        label: T.t("修订");
         names: [T.t("最终版本"), T.t("显示修订")];
         at: Remarks.changes - 1;
         picked(i) => { Remarks.show-changes(i == 1); }
@@ -381,10 +464,27 @@ export component Rail inherits Rectangle {
         width: parent.width;
         height: parent.height - self.y;
         visible: Side.rail-tab == 2;
+        accessible-role: list;
+        accessible-label: T.t("批注");
+        // 键盘停在第几行；-1 是停在正看的那一行
+        property <int> cursor: -1;
+        property <int> now: Remarks.at;
+        changed now => { self.cursor = -1; }
+        property <int> aimed: self.cursor >= 0 ? self.cursor : max(0, self.now);
+        function go(to: int) {
+            if (to >= 0 && to < Remarks.rows.length) {
+                self.cursor = to;
+                self.ensure-row-visible(to, ScrollBehavior.instant);
+            }
+        }
         horizontal-scrollbar-policy: always-off;
         for n[i] in Remarks.rows: NoteCard {
             note: n;
             current: i == Remarks.at;
+            index: i;
+            count: Remarks.rows.length;
+            aimed: i == notes.aimed;
+            move(by) => { notes.go(i + by); }
             picked => { Remarks.pick(i); }
             copied => { Remarks.copy(i); }
         }
