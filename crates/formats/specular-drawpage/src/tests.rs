@@ -155,6 +155,49 @@ fn text_wraps_and_aligns() {
 }
 
 #[test]
+fn vertical_text_runs_down_from_the_right() {
+    let mut t = TextBlock::new(Affine::translate((10.0, 10.0)), 40.0, 30.0);
+    t.vertical = true;
+    t.paragraphs.push(Paragraph {
+        runs: vec![Run::new("一二三四，A", "SimSun", 10.0)],
+        ..Paragraph::default()
+    });
+    let mut p = Page::new("p", (100.0, 100.0));
+    p.ops.push(Op::Text(Box::new(t.clone())));
+    let l = letters(&p);
+    // Three to a column; the second column stands to the left of the first. The comma does
+    // not begin a line of its own.
+    let [a, b, c, d, ..] = l.as_slice() else {
+        panic!("{l:?}")
+    };
+    let middle = |l: &Letter| {
+        (
+            l.at[0] + (l.along[0] + l.up[0]) / 2.0,
+            l.at[1] + (l.along[1] + l.up[1]) / 2.0,
+        )
+    };
+    assert!(middle(a).0 > 35.0 && middle(a).0 < 50.0, "{a:?}");
+    assert!((middle(a).0 - middle(b).0).abs() < 0.1 && middle(b).1 > middle(a).1 + 9.0);
+    assert!((middle(a).0 - middle(c).0).abs() < 0.1 && middle(d).0 < middle(a).0 - 9.0);
+    // Ideographs stand upright, letters lie on their side.
+    assert!(a.along[0] > 9.0 && a.along[1].abs() < 0.01 && a.up[1] < -9.0);
+    let last = l.last().unwrap();
+    assert!(last.c == 'A' && last.along[1] > 1.0 && last.along[0].abs() < 0.01);
+    // The comma is still a comma to who searches for it.
+    assert_eq!(l[4].c, '，');
+    // Its room is in the box, on the right.
+    let r = t.extent().unwrap();
+    assert!(
+        r.x1 > 39.9 && r.x0 > 5.0 && r.y0.abs() < 0.01 && r.y1 <= 30.01,
+        "{r:?}"
+    );
+    // And ink falls there.
+    let b = render(&p, req(100, 100, 1.0), &|| false).unwrap();
+    let (lo, hi) = ink_columns(&b, 100, 100);
+    assert!(lo > 15 && (40..=50).contains(&hi), "{lo}..{hi}");
+}
+
+#[test]
 fn hex_colours() {
     assert_eq!(hex_color("#fff"), Some([255, 255, 255, 255]));
     assert_eq!(hex_color("#102030"), Some([16, 32, 48, 255]));

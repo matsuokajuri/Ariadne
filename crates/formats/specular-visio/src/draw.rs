@@ -93,6 +93,8 @@ pub(crate) struct PageEnv<'a> {
     /// Drawing inches in an inch of paper (50 at a scale of 1:50). Shapes are measured in
     /// the drawing's inches; line weights, type sizes and text margins in the paper's.
     pub unit: f64,
+    /// How far the page's shadows fall to the right and up, in the drawing's inches.
+    pub shadow: (f64, f64),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -969,9 +971,15 @@ fn dashes(pattern: i64, w: f64) -> Vec<f64> {
 }
 
 fn geometry(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>) {
-    let gs = geoms(ctx, ch);
+    let mut gs = geoms(ctx, ch);
     if gs.is_empty() {
         return;
+    }
+    let round = ctx.numd(ch, "Rounding", 0.0);
+    if round > 0.0 {
+        for g in &mut gs {
+            g.path = crate::ends::rounded(&g.path, round);
+        }
     }
     // Fill.
     let pattern = if ctx.themed(ch, "FillPattern") {
@@ -989,19 +997,68 @@ fn geometry(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<
             fill.push(*el);
         }
     }
-    if pattern != 0 && !fill.elements().is_empty() {
-        let local_bb = fill.bounding_box();
-        if let Some(paint) = fill_paint(ctx, env, ch, pattern, local_bb, mt) {
-            let mut path = fill.clone();
-            path.apply_affine(mt);
-            ops.push(Op::Fill {
-                path,
-                even_odd: true,
-                paint,
-            });
-        }
+    let filled = (pattern != 0 && !fill.elements().is_empty()).then(|| {
+        let mut path = fill.clone();
+        path.apply_affine(mt);
+        path
+    });
+    let line = line_of(ctx, env, ch, mt);
+    shadow(ctx, env, ch, mt, filled.as_ref(), line.as_ref(), &gs, ops);
+    if let Some(path) = filled {
+        fill_shape(ctx, env, ch, pattern, (path, fill.bounding_box()), mt, ops);
     }
-    // Lines.
+    let Some(Line {
+        color,
+        width: w_pt,
+        stroke,
+    }) = line
+    else {
+        return;
+    };
+    // The first and the last line drawn may end in arrowheads.
+    let mut lines: Vec<BezPath> = gs
+        .iter()
+        .filter(|g| g.line)
+        .map(|g| {
+            let mut path = g.path.clone();
+            path.apply_affine(mt);
+            path
+        })
+        .collect();
+    let mut heads = Vec::new();
+    if let Some(path) = lines.first_mut() {
+        let mut head = |arrow: &str, size: &str, end: bool| {
+            let kind = ctx.num(ch, arrow).map_or(0, |v| v as i64);
+            let at = (kind > 0).then(|| crate::ends::tip(path, end)).flatten();
+            at.map_or(0.0, |at| {
+                let size = ctx.numd(ch, size, 2.0);
+                crate::ends::draw(&mut heads, at, kind, size, w_pt, color)
+            })
+        };
+        let begin = head("BeginArrow", "BeginArrowSize", false);
+        let end = head("EndArrow", "EndArrowSize", true);
+        *path = crate::ends::shorten(path, begin, end);
+    }
+    for path in lines {
+        ops.push(Op::Stroke {
+            path,
+            stroke: stroke.clone(),
+            paint: Paint::Solid(color),
+        });
+    }
+    ops.extend(heads);
+}
+
+/// How a shape's lines are drawn.
+struct Line {
+    color: Rgba,
+    /// Points.
+    width: f64,
+    stroke: Stroke,
+}
+
+/// The shape's line; `None` for none or an invisible one.
+fn line_of(ctx: &Ctx, env: &PageEnv, ch: &Chain, mt: Affine) -> Option<Line> {
     let lp = if ctx.themed(ch, "LinePattern") {
         let m = ctx.quick(ch, "QuickStyleLineMatrix", 100);
         let i = ctx.theme.matrix(m, env.var_style, |v| v.line);
@@ -1023,13 +1080,11 @@ fn geometry(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<
         ctx.num(ch, "LinePattern").map_or(1, |v| v as i64)
     };
     if lp == 0 {
-        return;
+        return None;
     }
-    let Some(color) = ctx.color(ch, env, "LineColor", Themed::Line) else {
-        return;
-    };
+    let color = ctx.color(ch, env, "LineColor", Themed::Line)?;
     if color[3] == 0 {
-        return;
+        return None;
     }
     let weight_in = if ctx.themed(ch, "LineWeight") {
         let m = ctx.quick(ch, "QuickStyleLineMatrix", 100);
@@ -1054,35 +1109,118 @@ fn geometry(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<
     if !d.is_empty() {
         stroke = stroke.with_dashes(0.0, d);
     }
-    let mut first_last: Option<(BezPath, bool)> = None;
-    for g in gs.iter().filter(|g| g.line) {
-        let mut path = g.path.clone();
-        path.apply_affine(mt);
-        if first_last.is_none() {
-            first_last = Some((path.clone(), true));
-        }
-        ops.push(Op::Stroke {
-            path,
-            stroke: stroke.clone(),
-            paint: Paint::Solid(color),
-        });
+    Some(Line {
+        color,
+        width: w_pt,
+        stroke,
+    })
+}
+
+/// The shape's shadow: its fill and lines in one colour, moved aside.
+#[allow(clippy::too_many_arguments)]
+fn shadow(
+    ctx: &Ctx,
+    env: &PageEnv,
+    ch: &Chain,
+    mt: Affine,
+    filled: Option<&BezPath>,
+    line: Option<&Line>,
+    gs: &[Geom],
+    ops: &mut Vec<Op>,
+) {
+    if ctx.num(ch, "ShdwPattern").is_none_or(|p| p == 0.0) {
+        return;
     }
-    // Arrowheads on the first stroked section's ends.
-    if let Some((path, _)) = first_last {
-        let begin = ctx.num(ch, "BeginArrow").map_or(0, |v| v as i64);
-        let end = ctx.num(ch, "EndArrow").map_or(0, |v| v as i64);
-        let bsize = ctx.numd(ch, "BeginArrowSize", 2.0);
-        let esize = ctx.numd(ch, "EndArrowSize", 2.0);
-        if begin > 0
-            && let Some((tip, dir)) = path_end(&path, false)
-        {
-            arrow(ops, tip, dir, begin, bsize, w_pt, color);
+    let color = if ctx.themed(ch, "ShdwForegnd") {
+        [0, 0, 0, 90]
+    } else {
+        ctx.color(ch, env, "ShdwForegnd", Themed::Line)
+            .unwrap_or([128, 128, 128, 255])
+    };
+    if color[3] == 0 {
+        return;
+    }
+    // The shape's own offset counts once it says what kind of shadow it has.
+    let (x, y) = if ctx.numd(ch, "ShapeShdwType", 0.0) > 0.0 {
+        (
+            ctx.numd(ch, "ShapeShdwOffsetX", env.shadow.0),
+            ctx.numd(ch, "ShapeShdwOffsetY", env.shadow.1),
+        )
+    } else {
+        env.shadow
+    };
+    let scale = mt.determinant().abs().sqrt();
+    let aside = Affine::translate((x * scale, -y * scale));
+    let blur = (ctx.numd(ch, "ShapeShdwBlur", 0.0) * scale).clamp(0.0, 100.0);
+    let mut shapes: Vec<(BezPath, Option<Stroke>)> = Vec::new();
+    if let Some(p) = filled {
+        shapes.push((aside * p.clone(), None));
+    }
+    if let Some(l) = line {
+        for g in gs.iter().filter(|g| g.line) {
+            shapes.push((aside * (mt * g.path.clone()), Some(l.stroke.clone())));
         }
-        if end > 0
-            && let Some((tip, dir)) = path_end(&path, true)
-        {
-            arrow(ops, tip, dir, end, esize, w_pt, color);
+    }
+    // A soft edge is a pile of ever wider ones that add up to the shadow's strength.
+    let layers = if blur > 0.5 { 6 } else { 1 };
+    let strength = f64::from(color[3]) / 255.0;
+    let each = 1.0 - (1.0 - strength).max(0.02).powf(1.0 / f64::from(layers));
+    let paint = Paint::Solid([color[0], color[1], color[2], 255]);
+    for i in 0..layers {
+        let wider = blur * (1.0 - f64::from(i) / f64::from(layers));
+        let opacity = if layers == 1 { strength } else { each };
+        ops.push(Op::PushOpacity(opacity as f32));
+        for (path, stroke) in &shapes {
+            if stroke.is_none() {
+                ops.push(Op::Fill {
+                    path: path.clone(),
+                    even_odd: true,
+                    paint: paint.clone(),
+                });
+            }
+            if stroke.is_some() || layers > 1 {
+                let mut stroke = stroke.clone().unwrap_or_else(|| Stroke::new(0.0));
+                if layers > 1 {
+                    stroke = Stroke::new(stroke.width + wider).with_join(kurbo::Join::Round);
+                }
+                ops.push(Op::Stroke {
+                    path: path.clone(),
+                    stroke,
+                    paint: paint.clone(),
+                });
+            }
         }
+        ops.push(Op::Pop);
+    }
+}
+
+/// Fills a shape: `path` on the page, `bb` its box in the shape's own space, which `mt` maps
+/// to the page.
+fn fill_shape(
+    ctx: &Ctx,
+    env: &PageEnv,
+    ch: &Chain,
+    pattern: i64,
+    (path, bb): (BezPath, Rect),
+    mt: Affine,
+    ops: &mut Vec<Op>,
+) {
+    let gradient = ctx.numd(ch, "FillGradientEnabled", 0.0) != 0.0;
+    if !gradient && (2..=40).contains(&pattern) {
+        let color = |name, themed| ctx.color(ch, env, name, themed).unwrap_or([255; 4]);
+        let fg = color("FillForegnd", Themed::Fill);
+        let bg = color("FillBkgnd", Themed::FillBack);
+        if pattern < 25 {
+            crate::fills::pattern(ops, &path, pattern, fg, bg);
+        } else {
+            crate::fills::gradient(ops, &path, pattern, (fg, bg), bb, mt);
+        }
+    } else if let Some(paint) = fill_paint(ctx, env, ch, pattern, bb, mt) {
+        ops.push(Op::Fill {
+            path,
+            even_odd: true,
+            paint,
+        });
     }
 }
 
@@ -1096,9 +1234,6 @@ fn fill_paint(
 ) -> Option<Paint> {
     let fg = ctx
         .color(ch, env, "FillForegnd", Themed::Fill)
-        .unwrap_or([255, 255, 255, 255]);
-    let bg = ctx
-        .color(ch, env, "FillBkgnd", Themed::FillBack)
         .unwrap_or([255, 255, 255, 255]);
     // Visio 2013 gradients.
     if ctx.num(ch, "FillGradientEnabled").unwrap_or(0.0) != 0.0 {
@@ -1147,35 +1282,6 @@ fn fill_paint(
             solid(fg)
         }
         1 => solid(fg),
-        2..=24 => {
-            let mix = |a: u8, b: u8| ((u16::from(a) + u16::from(b)) / 2) as u8;
-            solid([
-                mix(fg[0], bg[0]),
-                mix(fg[1], bg[1]),
-                mix(fg[2], bg[2]),
-                fg[3].max(bg[3]),
-            ])
-        }
-        25..=40 => {
-            let stops = vec![
-                Stop {
-                    offset: 0.0,
-                    color: fg,
-                },
-                Stop {
-                    offset: 1.0,
-                    color: bg,
-                },
-            ];
-            let (angle, radial) = match pattern {
-                25 => (0.0, false),
-                26 | 27 => (PI, false),
-                28 => (-PI / 2.0, false),
-                29 | 30 => (PI / 2.0, false),
-                _ => (0.0, true),
-            };
-            Some(gradient(stops, bb, mt, angle, radial))
-        }
         _ => solid(fg),
     }
 }
@@ -1183,62 +1289,10 @@ fn fill_paint(
 /// A gradient over the local box `bb`, at `angle` (radians, local y-up space), mapped to
 /// the page by `mt`.
 fn gradient(stops: Vec<Stop>, bb: Rect, mt: Affine, angle: f64, radial: bool) -> Paint {
-    let c = bb.center();
     if radial {
-        let r = (bb.width().hypot(bb.height()) / 2.0).max(1e-9);
-        return Paint::Radial {
-            transform: mt * Affine::translate(c.to_vec2()) * Affine::scale(r),
-            stops,
-        };
-    }
-    let dir = Vec2::new(angle.cos(), angle.sin());
-    let half = (bb.width() * dir.x.abs() + bb.height() * dir.y.abs()) / 2.0;
-    Paint::Linear {
-        start: mt * (c - dir * half),
-        end: mt * (c + dir * half),
-        stops,
-    }
-}
-
-/// An end of a path's first subpath (or the last subpath's end) and the direction into it.
-fn path_end(p: &BezPath, end: bool) -> Option<(Point, Vec2)> {
-    let segs: Vec<kurbo::PathSeg> = p.segments().collect();
-    let s = if end { segs.last()? } else { segs.first()? };
-    let (tip, from) = match (*s, end) {
-        (kurbo::PathSeg::Line(l), true) => (l.p1, l.p0),
-        (kurbo::PathSeg::Line(l), false) => (l.p0, l.p1),
-        (kurbo::PathSeg::Quad(q), true) => (q.p2, q.p1),
-        (kurbo::PathSeg::Quad(q), false) => (q.p0, q.p1),
-        (kurbo::PathSeg::Cubic(c), true) => (c.p3, if c.p2 == c.p3 { c.p1 } else { c.p2 }),
-        (kurbo::PathSeg::Cubic(c), false) => (c.p0, if c.p1 == c.p0 { c.p2 } else { c.p1 }),
-    };
-    let d = tip - from;
-    let len = d.hypot();
-    (len > 1e-9).then(|| (tip, d / len))
-}
-
-fn arrow(ops: &mut Vec<Op>, tip: Point, dir: Vec2, kind: i64, size: f64, w: f64, c: Rgba) {
-    let len = (4.0 + 2.0 * size.clamp(0.0, 6.0)) + w * 2.0;
-    let half = len * 0.4;
-    let n = Vec2::new(-dir.y, dir.x);
-    let base = tip - dir * len;
-    let mut p = BezPath::new();
-    p.move_to(base + n * half);
-    p.line_to(tip);
-    p.line_to(base - n * half);
-    if kind == 1 {
-        ops.push(Op::Stroke {
-            path: p,
-            stroke: Stroke::new(w.max(0.5)).with_join(kurbo::Join::Miter),
-            paint: Paint::Solid(c),
-        });
+        crate::fills::radial(stops, bb, mt, bb.center())
     } else {
-        p.close_path();
-        ops.push(Op::Fill {
-            path: p,
-            even_odd: false,
-            paint: Paint::Solid(c),
-        });
+        crate::fills::linear(stops, bb, mt, angle)
     }
 }
 
@@ -1412,8 +1466,22 @@ fn text(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>)
         run.underline = style & 4 != 0 || num("DoubleUnderline").unwrap_or(0.0) != 0.0;
         run.strike = num("Strikethru").unwrap_or(0.0) != 0.0;
         run.color = color;
-        if style & 8 != 0 {
-            run.text = run.text.to_uppercase();
+        run.letter_spacing = num("Letterspace").unwrap_or(0.0) * PT;
+        match num("Case").unwrap_or(0.0) as i64 {
+            1 => run.text = run.text.to_uppercase(),
+            2 => run.text = capitals(&run.text),
+            _ if style & 8 != 0 => run.text = run.text.to_uppercase(),
+            _ => {}
+        }
+        // Raised and lowered text.
+        let up = match num("Pos").unwrap_or(0.0) as i64 {
+            1 => 0.33,
+            2 => -0.14,
+            _ => 0.0,
+        };
+        if up != 0.0 {
+            run.rise = size * up;
+            run.size = size * 0.6;
         }
         run
     };
@@ -1533,7 +1601,8 @@ fn text(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>)
     }
     let mut block = TextBlock::new(m, bw, bh);
     block.valign = valign;
-    block.wrap = bw > 1.0;
+    block.vertical = ctx.numd(ch, "TextDirection", 0.0) == 1.0;
+    block.wrap = if block.vertical { bh } else { bw } > 1.0;
     block.paragraphs = paragraphs;
     if block.is_empty() {
         return;
@@ -1552,8 +1621,10 @@ fn text(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>)
             if let Some(t) = ctx.num(ch, "TextBkgndTrans") {
                 col[3] = ((1.0 - t.clamp(0.0, 1.0)) * 255.0).round() as u8;
             }
-            if col[3] > 0 {
-                let mut path = text_extent(&block).to_path(1e-6);
+            if col[3] > 0
+                && let Some(extent) = block.extent()
+            {
+                let mut path = extent.to_path(1e-6);
                 path.apply_affine(m);
                 ops.push(Op::Fill {
                     path,
@@ -1566,53 +1637,16 @@ fn text(ctx: &mut Ctx, env: &PageEnv, ch: &Chain, mt: Affine, ops: &mut Vec<Op>)
     ops.push(Op::Text(Box::new(block)));
 }
 
-/// An estimate of the laid-out text's box (box space, points): natural line widths from the
-/// fonts' advances, wrapped at the box width, placed as the alignment says.
-fn text_extent(b: &TextBlock) -> Rect {
-    use specular_vector::fonts::Fonts;
-    let fonts = Fonts::shared();
-    let spec = specular_vector::scene::FontSpec::default();
-    let mut lines: Vec<(f64, f64, HAlign)> = Vec::new();
-    for p in &b.paragraphs {
-        let mut w = 0.0;
-        let mut size: f64 = 0.0;
-        for r in &p.runs {
-            let face = fonts.resolve(&spec, Some(&r.family), r.bold, r.italic).face;
-            let k = r.size / f64::from(face.units_per_em.max(1.0));
-            size = size.max(r.size);
-            for c in r.text.chars() {
-                w += face
-                    .glyph(c)
-                    .map_or(f64::from(face.units_per_em) * 0.5, |g| f64::from(g.advance))
-                    * k;
-            }
-        }
-        let lh = size
-            * if p.line_spacing > 0.0 {
-                p.line_spacing
-            } else {
-                1.2
-            };
-        let avail = b.width.max(1.0);
-        let n = if b.wrap {
-            (w / avail).ceil().max(1.0)
-        } else {
-            1.0
-        };
-        lines.push((w.min(avail), lh * n, p.align));
-    }
-    let total: f64 = lines.iter().map(|l| l.1).sum();
-    let width = lines.iter().map(|l| l.0).fold(0.0, f64::max);
-    let align = lines.first().map_or(HAlign::Centre, |l| l.2);
-    let x0 = match align {
-        HAlign::Left | HAlign::Justify => 0.0,
-        HAlign::Centre => (b.width - width) / 2.0,
-        HAlign::Right => b.width - width,
-    };
-    let y0 = match b.valign {
-        VAlign::Top => 0.0,
-        VAlign::Middle => (b.height - total) / 2.0,
-        VAlign::Bottom => b.height - total,
-    };
-    Rect::new(x0, y0, x0 + width, y0 + total)
+/// The first letter of each word in upper case.
+fn capitals(s: &str) -> String {
+    let mut start = true;
+    s.chars()
+        .flat_map(|c| {
+            let up = start && c.is_lowercase();
+            start = !(c.is_alphanumeric() || c == '\'');
+            let upper = up.then(|| c.to_uppercase());
+            let plain = (!up).then_some(c);
+            upper.into_iter().flatten().chain(plain)
+        })
+        .collect()
 }

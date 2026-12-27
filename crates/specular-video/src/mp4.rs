@@ -14,6 +14,7 @@
 //! Every count and offset is checked against the bytes present before it is used, and the
 //! sample table is capped, so a malformed file is an error, never a panic or a huge allocation.
 
+use crate::dolby::Dolby;
 use std::borrow::Cow;
 use std::fmt;
 
@@ -217,7 +218,12 @@ impl Codec {
                 b"vp08" => "VP8".into(),
                 b"vp09" => "VP9".into(),
                 b"jpeg" | b"mjpa" | b"mjpb" | b"AVDJ" => "Motion JPEG".into(),
-                b"dvh1" | b"dvhe" => "Dolby Vision".into(),
+                b"vvc1" => "VVC (H.266)".into(),
+                b"mvc1" => "H.264 MVC".into(),
+                b"avs1" => "AVS".into(),
+                b"avs2" => "AVS2".into(),
+                b"avs3" => "AVS3".into(),
+                b"av1t" => "AV1 (MPEG-TS)".into(),
                 b"mp2v" | b"xdvc" | b"xd5c" => "MPEG-2".into(),
                 b"mp1v" => "MPEG-1".into(),
                 b"theo" => "Theora".into(),
@@ -498,6 +504,8 @@ pub struct VideoTrack {
     /// The sample table, in decode order (empty unless parsed with samples).
     pub samples: Vec<Sample>,
     pub colour: Option<Colour>,
+    /// Dolby Vision, over the coding above.
+    pub dolby: Option<Dolby>,
     /// Pixel aspect ratio (`pasp`: horizontal and vertical spacing), when not square.
     pub pixel_aspect: Option<(u32, u32)>,
     /// QuickTime `fiel` says the frames are interlaced (two fields).
@@ -1210,8 +1218,10 @@ fn sample_entry(stsd: &[u8], v: &mut VideoTrack) -> Result<()> {
         // QuickTime AVC-Intra entries (`ai5p`, `ai1q`, `aivx`...): H.264 when they carry an
         // `avcC`; Panasonic's leave the parameter sets out.
         k if k.starts_with(b"ai") => (Codec::H264, b"avcC"),
-        b"hvc1" | b"hev1" => (Codec::Hevc, b"hvcC"),
-        b"av01" => (Codec::Av1, b"av1C"),
+        // Dolby Vision's entries hold the same streams.
+        b"hvc1" | b"hev1" | b"dvh1" | b"dvhe" => (Codec::Hevc, b"hvcC"),
+        b"dvav" | b"dva1" => (Codec::H264, b"avcC"),
+        b"av01" | b"dav1" => (Codec::Av1, b"av1C"),
         b"vp08" => (Codec::Vp8, b"vpcC"),
         b"vp09" => (Codec::Vp9, b"vpcC"),
         b"jxsm" => (Codec::JpegXs, b"jxpl"),
@@ -1286,6 +1296,8 @@ fn sample_entry(stsd: &[u8], v: &mut VideoTrack) -> Result<()> {
                     full_range: kind == b"nclx" && r.u8(10).is_ok_and(|f| f & 0x80 != 0),
                 });
             }
+        } else if matches!(&b.kind, b"dvcC" | b"dvvC" | b"dvwC") {
+            v.dolby = Dolby::read(b.body);
         } else if &b.kind == b"pasp" && b.body.len() >= 8 {
             let r = Rd(b.body);
             let (h, vs) = (r.u32(0)?, r.u32(4)?);

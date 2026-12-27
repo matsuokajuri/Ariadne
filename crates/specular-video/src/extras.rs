@@ -200,6 +200,8 @@ pub struct Extras {
     pub audio: Vec<TrackInfo>,
     pub subtitles: Vec<SubStream>,
     pub chapters: Vec<Chapter>,
+    /// The cue sheet a sound file's tags hold (its tracks are the chapters too).
+    pub sheet: Option<crate::cue::Sheet>,
     /// The first frame's time on the presentation timeline (the player's time 0).
     pub picture_start_us: i64,
 }
@@ -268,6 +270,10 @@ pub fn read(data: &[u8]) -> Extras {
     let movie = crate::parse_movie(data, true).ok();
     if x.chapters.is_empty() {
         x.chapters = crate::sound_tags::chapters(data);
+    }
+    if x.chapters.is_empty() {
+        x.sheet = crate::sound_tags::sheet(data);
+        x.chapters = x.sheet.as_ref().map_or_else(Vec::new, |s| s.chapters());
     }
     x.picture_start_us = movie.as_ref().map_or(0, |m| picture_start(data, m));
     for t in x.audio.iter_mut() {

@@ -594,6 +594,7 @@ fn read_track(
     let err = |e: specular_subs::Error| match e {
         specular_subs::Error::Unsupported(s) => DecodeError::Unsupported(s),
         specular_subs::Error::Malformed(s) => DecodeError::Malformed(s),
+        e @ specular_subs::Error::NoIndex => DecodeError::Unsupported(e.to_string()),
         specular_subs::Error::Io(s) => DecodeError::Malformed(s),
     };
     let data = source.bytes();

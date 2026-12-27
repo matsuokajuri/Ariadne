@@ -292,7 +292,7 @@ erf rwl x3f ",
         " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods csv tsv ",
         SHEET,
     ),
-    craft(" csv tsv m3u m3u8 pls xspf ", CODE),
+    craft(" csv tsv m3u m3u8 pls xspf cue ", CODE),
     craft(
         " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
         SLIDES,

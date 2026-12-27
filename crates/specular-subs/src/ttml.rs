@@ -2,7 +2,8 @@
 //! are the cues, timed by `begin`, `end` or `dur` (clock times `01:02:03.5`, frames
 //! `01:02:03:12`, or offsets `12.5s`, `300ms`, `90f`, `1000t`), relative to their parents'
 //! `begin`. `<br/>` breaks lines; `<span>` and referenced `<style>`s give italic, bold,
-//! underline and colour. Regions, animation and the rest of the styling are left out
+//! underline, colour and size. A `region` places the cue; the usual one (centred, at the
+//! bottom) leaves that to the player. Animation and the rest of the styling are left out
 //! quietly: the words still show, plainly.
 //!
 //! Attributes are matched by their local names, so the 2006 DFXP namespaces read as well as
@@ -115,10 +116,68 @@ struct Style {
     italic: bool,
     underline: bool,
     colour: Option<Rgba>,
+    scale: Option<f32>,
 }
 
+/// How the document measures lengths.
+#[derive(Clone, Copy)]
+struct Measure {
+    /// The root's size in pixels, when it gives one.
+    root: Option<(f32, f32)>,
+    /// Columns and rows of cells.
+    cells: (f32, f32),
+}
+
+impl Measure {
+    /// A length as a fraction of the picture's width or height.
+    fn of(&self, s: &str, tall: bool) -> Option<f32> {
+        let end = s.find(|c: char| c.is_ascii_alphabetic() || c == '%')?;
+        let (n, unit) = s.split_at(end);
+        let n: f32 = n.trim().parse().ok()?;
+        let side = |(w, h): (f32, f32)| if tall { h } else { w };
+        match unit {
+            "%" => Some(n / 100.0),
+            "c" => Some(n / side(self.cells).max(1.0)),
+            "px" => Some(n / side(self.root?).max(1.0)),
+            "rw" | "vw" if !tall => Some(n / 100.0),
+            "rh" | "vh" if tall => Some(n / 100.0),
+            _ => None,
+        }
+    }
+
+    /// Two lengths: across, then down.
+    fn pair(&self, s: &str) -> Option<(f32, f32)> {
+        let mut v = s.split_whitespace();
+        Some((self.of(v.next()?, false)?, self.of(v.next()?, true)?))
+    }
+
+    /// `fontSize` against the usual size, which is a cell of 15 rows.
+    fn font(&self, s: &str, base: f32) -> Option<f32> {
+        // Given twice, the second is the height.
+        let s = s.split_whitespace().next_back()?;
+        let k = match s.strip_suffix('%') {
+            Some(n) => base * n.trim().parse::<f32>().ok()? / 100.0,
+            None => self.of(s, true)? * 15.0,
+        };
+        (k.is_finite() && k > 0.0).then_some(k.clamp(0.3, 5.0))
+    }
+}
+
+/// Where a region puts its text.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Place {
+    align: u8,
+    pos: Option<(f32, f32)>,
+}
+
+/// The usual place: centred at the bottom.
+const USUAL: Place = Place {
+    align: 2,
+    pos: None,
+};
+
 /// A TTML colour: `#rrggbb`, `#rrggbbaa`, `rgb(…)`, `rgba(…)` or a few names.
-fn colour(s: &str) -> Option<Rgba> {
+pub(crate) fn colour(s: &str) -> Option<Rgba> {
     let s = s.trim();
     if let Some(h) = s.strip_prefix('#') {
         let v = u32::from_str_radix(h, 16).ok()?;
@@ -158,7 +217,7 @@ fn colour(s: &str) -> Option<Rgba> {
 }
 
 /// The style attributes on `n` over `base`.
-fn own_style(n: roxmltree::Node, base: Style) -> Style {
+fn own_style(n: roxmltree::Node, base: Style, measure: Measure) -> Style {
     let mut s = base;
     for a in n.attributes() {
         match a.name() {
@@ -170,6 +229,11 @@ fn own_style(n: roxmltree::Node, base: Style) -> Style {
                     s.colour = Some(c);
                 }
             }
+            "fontSize" => {
+                s.scale = measure
+                    .font(a.value(), base.scale.unwrap_or(1.0))
+                    .or(s.scale)
+            }
             _ => {}
         }
     }
@@ -178,7 +242,9 @@ fn own_style(n: roxmltree::Node, base: Style) -> Style {
 
 struct Reader<'s> {
     timing: Timing,
+    measure: Measure,
     styles: HashMap<&'s str, roxmltree::Node<'s, 's>>,
+    regions: HashMap<&'s str, roxmltree::Node<'s, 's>>,
     cues: Vec<Cue>,
 }
 
@@ -195,7 +261,73 @@ impl<'s> Reader<'s> {
                 }
             }
         }
-        own_style(n, s)
+        own_style(n, s, self.measure)
+    }
+
+    /// The styling attribute `name` of `n`: its own, a `<style>`'s inside it (regions), or a
+    /// referenced one's.
+    fn styled(&self, n: roxmltree::Node<'s, 's>, name: &str, depth: usize) -> Option<&'s str> {
+        if let Some(v) = attr(n, name) {
+            return Some(v);
+        }
+        let inside = n
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().name() == "style");
+        let refs = attr(n, "style").unwrap_or("").split_whitespace();
+        inside
+            .chain(refs.filter_map(|r| self.styles.get(r).copied()))
+            .filter(|_| depth < 8)
+            .find_map(|s| self.styled(s, name, depth + 1))
+    }
+
+    /// Where the paragraph `p` goes: in its region, or its parents'.
+    fn place(&self, p: roxmltree::Node<'s, 's>) -> Place {
+        let mut chain = p.ancestors().filter(|n| n.is_element());
+        let region = chain.find_map(|n| self.regions.get(attr(n, "region")?).copied());
+        let own = |name| {
+            let mut chain = p.ancestors().filter(|n| n.is_element());
+            chain.find_map(|n| self.styled(n, name, 0))
+        };
+        // An origin and extent on the paragraph itself make a region of it.
+        let from = |name| {
+            region
+                .and_then(|r| self.styled(r, name, 0))
+                .or_else(|| self.styled(p, name, 0))
+        };
+        let origin = from("origin").and_then(|v| self.measure.pair(v));
+        let extent = from("extent").and_then(|v| self.measure.pair(v));
+        let col = match own("textAlign")
+            .or_else(|| region.and_then(|r| self.styled(r, "textAlign", 0)))
+        {
+            Some("left" | "start") => 0u8,
+            Some("right" | "end") => 2,
+            _ => 1,
+        };
+        if region.is_none() && origin.is_none() {
+            return Place {
+                align: 1 + col,
+                pos: None,
+            };
+        }
+        let row = match from("displayAlign") {
+            Some("center") => 1u8,
+            Some("after") => 0,
+            _ => 2,
+        };
+        let (x, y) = origin.unwrap_or((0.0, 0.0));
+        let (w, h) = extent.unwrap_or((1.0 - x, 1.0 - y));
+        let at = (
+            (x + w * f32::from(col) / 2.0).clamp(0.0, 1.0),
+            (y + h * f32::from(2 - row) / 2.0).clamp(0.0, 1.0),
+        );
+        // Near the middle of the bottom or the top: where the player puts them anyway.
+        let centred = col == 1 && (at.0 - 0.5).abs() < 0.06;
+        if centred && at.1 > 0.72 {
+            return USUAL;
+        }
+        let align = 1 + col + 3 * row;
+        let pos = (!(centred && row == 2 && at.1 < 0.12)).then_some(at);
+        Place { align, pos }
     }
 
     /// The (begin, end) of `n` from its attributes, given its parent's interval.
@@ -236,7 +368,12 @@ impl<'s> Reader<'s> {
     }
 
     /// A `<p>`: its spans and breaks as one cue (spans timed apart are left in it).
-    fn paragraph(&mut self, p: roxmltree::Node, (begin, end): (i64, Option<i64>), style: Style) {
+    fn paragraph(
+        &mut self,
+        p: roxmltree::Node<'s, 's>,
+        (begin, end): (i64, Option<i64>),
+        style: Style,
+    ) {
         let Some(end) = end else { return };
         let mut lines: Vec<Vec<Span>> = vec![Vec::new()];
         self.inline(p, style, &mut lines, 0);
@@ -250,10 +387,11 @@ impl<'s> Reader<'s> {
             }
             l.retain(|s| !s.text.is_empty());
         }
+        let place = self.place(p);
         let cue = TextCue {
             lines,
-            align: 2,
-            pos: None,
+            align: place.align,
+            pos: place.pos,
             margin_v: None,
         };
         if !cue.is_empty() {
@@ -289,7 +427,7 @@ impl<'s> Reader<'s> {
                     underline: style.underline,
                     colour: style.colour,
                     outline: None,
-                    scale: 1.0,
+                    scale: style.scale.unwrap_or(1.0),
                 };
                 if let Some(l) = lines.last_mut() {
                     l.push(span);
@@ -349,21 +487,37 @@ pub fn parse(text: &str) -> Result<Track> {
             } else {
                 1.0
             });
-    let mut styles = HashMap::new();
-    for s in doc
-        .descendants()
-        .filter(|n| n.is_element() && n.tag_name().name() == "style")
-    {
-        if let Some(id) = attr(s, "id") {
-            styles.insert(id, s);
+    let (mut styles, mut regions) = (HashMap::new(), HashMap::new());
+    for n in doc.descendants().filter(|n| n.is_element()) {
+        let into = match n.tag_name().name() {
+            "style" => &mut styles,
+            "region" => &mut regions,
+            _ => continue,
+        };
+        if let Some(id) = attr(n, "id") {
+            into.insert(id, n);
         }
     }
+    let two = |s: &str, unit: &str| {
+        let mut v = s
+            .split_whitespace()
+            .map(|p| p.trim_end_matches(unit).parse::<f32>().ok());
+        Some((v.next()??, v.next()??))
+    };
+    let measure = Measure {
+        root: attr(root, "extent").and_then(|v| two(v, "px")),
+        cells: attr(root, "cellResolution")
+            .and_then(|v| two(v, "c"))
+            .unwrap_or((32.0, 15.0)),
+    };
     let mut r = Reader {
         timing: Timing {
             frame_rate,
             tick_rate,
         },
+        measure,
         styles,
+        regions,
         cues: Vec::new(),
     };
     r.walk(root, (0, None), Style::default());
@@ -410,6 +564,40 @@ mod tests {
         let c = t.cues[2].text().unwrap();
         assert_eq!(c.plain_text(), "Ticks too");
         assert!(c.lines[0][0].bold && !c.lines[0][1].bold);
+    }
+
+    #[test]
+    fn regions_place_the_cues() {
+        let d = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling"
+            tts:extent="1280px 720px"><head><styling><style xml:id="big" tts:fontSize="150%"/></styling>
+            <layout>
+            <region xml:id="tl" tts:origin="10% 5%" tts:extent="80% 20%" tts:textAlign="left"/>
+            <region xml:id="top"><style tts:origin="128px 36px"/><style tts:extent="1024px 144px"/>
+              <style tts:displayAlign="before"/></region>
+            <region xml:id="low" tts:origin="10% 75%" tts:extent="80% 20%" tts:displayAlign="after"/>
+            <region xml:id="mid" tts:origin="50% 40%" tts:extent="50% 20%" tts:displayAlign="center"/>
+            </layout></head><body><div>
+            <p begin="0s" end="1s" region="tl" style="big">a</p>
+            <p begin="1s" end="2s" region="top">b</p>
+            <p begin="2s" end="3s" region="low">c</p>
+            <p begin="3s" end="4s" region="mid" tts:textAlign="end">d</p>
+            <p begin="4s" end="5s">e</p></div></body></tt>"#;
+        let t = parse(d).unwrap();
+        let at = |i: usize| {
+            let c = t.cues[i].text().unwrap();
+            (
+                c.align,
+                c.pos
+                    .map(|(x, y)| ((x * 100.0).round(), (y * 100.0).round())),
+            )
+        };
+        assert_eq!(at(0), (7, Some((10.0, 5.0))));
+        assert_eq!(at(1), (8, None));
+        assert_eq!(at(2), (2, None));
+        assert_eq!(at(3), (6, Some((100.0, 50.0))));
+        assert_eq!(at(4), (2, None));
+        assert_eq!(t.cues[0].text().unwrap().lines[0][0].scale, 1.5);
+        assert_eq!(t.cues[1].text().unwrap().lines[0][0].scale, 1.0);
     }
 
     #[test]

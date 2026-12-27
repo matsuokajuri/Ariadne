@@ -1,9 +1,104 @@
 //! WebVTT (`.vtt`, Matroska `S_TEXT/WEBVTT`, MP4 `wvtt`): a `WEBVTT` header, then blocks of
-//! an optional identifier, a time line with cue settings, and the cue text. `NOTE`, `STYLE`
-//! and `REGION` blocks are skipped. Of the settings, `line` (top or bottom), `align` and
-//! `position` place the cue; vertical text is shown horizontally.
+//! an optional identifier, a time line with cue settings, and the cue text. `STYLE` gives
+//! colours, bold, italic and underline; `REGION` where its cues go. Of the settings, `line`
+//! (top or bottom), `align` and `position` place the cue; vertical text is shown horizontally.
 
+use crate::markup::{Look, Placement, Sheet, Style, Tags};
 use crate::{Body, Cue, Error, Result, TextCue, Track, markup};
+
+/// What the blocks before the cues say.
+#[derive(Default)]
+struct Head {
+    sheet: Sheet,
+    regions: Vec<Region>,
+}
+
+/// Where a region's bottom (or top) line is, as fractions of the picture.
+struct Region {
+    id: String,
+    /// The numpad place of the anchor within the region.
+    align: u8,
+    at: (f32, f32),
+}
+
+/// `40%,90%` as fractions.
+fn percents(v: &str) -> Option<(f32, f32)> {
+    let mut v = v.split(',').map(|p| {
+        let p: f32 = p.trim().strip_suffix('%')?.parse().ok()?;
+        Some((p / 100.0).clamp(0.0, 1.0))
+    });
+    Some((v.next()??, v.next()??))
+}
+
+impl Region {
+    /// `id:fred width:40% lines:3 regionanchor:0%,100% viewportanchor:10%,90%`, on one line or
+    /// several.
+    fn parse(block: &[&str]) -> Region {
+        let (mut own, mut there) = ((0.0, 1.0), (0.0, 1.0));
+        let mut id = String::new();
+        for (k, v) in block
+            .iter()
+            .flat_map(|l| l.split_whitespace())
+            .filter_map(|s| s.split_once([':', '=']))
+        {
+            match k {
+                "id" => id = v.to_owned(),
+                "regionanchor" => own = percents(v).unwrap_or(own),
+                "viewportanchor" => there = percents(v).unwrap_or(there),
+                _ => {}
+            }
+        }
+        let third = |v: f32| {
+            if v < 0.34 {
+                0u8
+            } else {
+                1 + u8::from(v > 0.66)
+            }
+        };
+        Region {
+            id,
+            align: 1 + third(own.0) + 3 * (2 - third(own.1)),
+            at: there,
+        }
+    }
+}
+
+/// The `::cue` rules of a `STYLE` block.
+fn rules(css: &str, sheet: &mut Sheet) {
+    let mut rest = css;
+    while let Some(open) = rest.find('{') {
+        let selectors = &rest[..open];
+        let body = &rest[open + 1..];
+        let end = body.find('}').unwrap_or(body.len());
+        let mut look = Look::default();
+        for (k, v) in body[..end].split(';').filter_map(|d| d.split_once(':')) {
+            let v = v.trim().trim_end_matches("!important").trim();
+            match k.trim().to_ascii_lowercase().as_str() {
+                "color" => look.colour = crate::ttml::colour(v).or_else(|| markup::colour(v)),
+                "font-weight" => {
+                    let heavy = v.parse::<u32>().map_or(v.starts_with("bold"), |n| n >= 600);
+                    look.bold = Some(heavy);
+                }
+                "font-style" => look.italic = Some(v == "italic" || v.starts_with("oblique")),
+                "text-decoration" => look.underline = Some(v.contains("underline")),
+                _ => {}
+            }
+        }
+        for s in selectors.split(',') {
+            let s = s.trim();
+            let Some(of) = s.find("::cue").map(|i| &s[i + 5..]) else {
+                continue;
+            };
+            let of = of.trim_start_matches('(').trim_end_matches(')').trim();
+            // `c.yellow` and `.yellow` alike.
+            let of = of
+                .strip_prefix("c.")
+                .map_or(of.to_owned(), |c| format!(".{c}"));
+            sheet.0.push((of, look.clone()));
+        }
+        rest = body.get(end + 1..).unwrap_or("");
+    }
+}
 
 /// A WebVTT timestamp: `mm:ss.ttt` or `hh:mm:ss.ttt`.
 pub(crate) fn time(s: &str) -> Option<i64> {
@@ -64,8 +159,26 @@ pub fn apply_settings(cue: &mut TextCue, settings: &str) {
 
 /// Cue text and settings to a cue.
 pub fn cue_text(payload: &str, settings: &str) -> TextCue {
-    let mut c = markup::parse(payload);
+    cue(payload, settings, &Head::default())
+}
+
+fn cue(payload: &str, settings: &str, head: &Head) -> TextCue {
+    let mut base = Style::default();
+    head.sheet.apply("", &mut base);
+    let mut place = Placement::default();
+    let mut c = TextCue {
+        lines: markup::parse_into(payload, base, &mut place, Tags::Vtt(&head.sheet)),
+        align: place.align.unwrap_or(2),
+        pos: place.pos,
+        margin_v: None,
+    };
     apply_settings(&mut c, settings);
+    let region = settings
+        .split_whitespace()
+        .find_map(|s| s.strip_prefix("region:"));
+    if let Some(r) = region.and_then(|id| head.regions.iter().find(|r| r.id == id)) {
+        (c.align, c.pos) = (r.align, Some(r.at));
+    }
     c
 }
 
@@ -76,6 +189,7 @@ pub fn parse(text: &str) -> Result<Track> {
         Some(l) if l.starts_with("WEBVTT") => {}
         _ => return Err(Error::Malformed("no WEBVTT header".into())),
     }
+    let mut head = Head::default();
     let mut cues = Vec::new();
     let mut block: Vec<&str> = Vec::new();
     let mut flush = |block: &mut Vec<&str>| {
@@ -84,8 +198,14 @@ pub fn parse(text: &str) -> Result<Track> {
             return;
         }
         let first = b[0].trim_start();
-        if first.starts_with("NOTE") || first.starts_with("STYLE") || first.starts_with("REGION") {
+        if first.starts_with("NOTE") {
             return;
+        }
+        if first.starts_with("STYLE") {
+            return rules(&b[1..].join("\n"), &mut head.sheet);
+        }
+        if first.starts_with("REGION") {
+            return head.regions.push(Region::parse(&b[1..]));
         }
         let Some(ti) = b.iter().position(|l| l.contains("-->")) else {
             return;
@@ -98,7 +218,7 @@ pub fn parse(text: &str) -> Result<Track> {
         let (Some(start), Some(end)) = (time(a), time(b_time)) else {
             return;
         };
-        let c = cue_text(&b[ti + 1..].join("\n"), settings);
+        let c = cue(&b[ti + 1..].join("\n"), settings, &head);
         if !c.is_empty() {
             cues.push(Cue {
                 start_us: start,

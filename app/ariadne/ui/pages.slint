@@ -157,6 +157,50 @@ export component Captions inherits Rectangle {
     }
 }
 
+// 钢琴卷帘上的歌词：正唱的一句，底下是接着的一句
+export component Sung inherits VerticalLayout {
+    in property <[Lyric]> lines;
+    in property <int> at;
+    property <Lyric> now: root.lines[root.at];
+    property <Lyric> next: root.lines[root.at + 1];
+    alignment: end;
+    spacing: 6px;
+    Text {
+        text: root.at >= 0 ? root.now.text : "";
+        font-family: root.now.font;
+        font-size: 26px * Look.lyrics;
+        font-weight: 600;
+        color: white;
+        stroke: #000000b0;
+        stroke-width: 3px;
+        stroke-style: outside;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.at >= 0 && root.now.more != "" && Look.translate: Text {
+        text: root.now.more;
+        font-family: root.now.more-font;
+        font-size: 17px * Look.lyrics;
+        color: white;
+        stroke: #000000b0;
+        stroke-width: 3px;
+        stroke-style: outside;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    Text {
+        text: root.at + 1 < root.lines.length ? root.next.text : "";
+        font-family: root.next.font;
+        font-size: 17px * Look.lyrics;
+        color: #c4c9ce;
+        stroke: #000000b0;
+        stroke-width: 3px;
+        stroke-style: outside;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
 component LyricLine inherits Rectangle {
     in property <Lyric> line;
     in property <float> scale: 1;
@@ -295,6 +339,8 @@ export component Song inherits Rectangle {
     in property <bool> playing;
     in property <bool> can-play;
     in property <bool> many;
+    // 一个文件里有好几首
+    in property <bool> pieces;
     in property <float> progress;
     in property <string> time-now;
     in property <string> time-total;
@@ -398,7 +444,7 @@ export component Song inherits Rectangle {
                     }
                     VerticalLayout {
                         alignment: center;
-                        IconButton { side: 44px; icon-size: 24px; tip: T.t("上一首"); keys: ""; enabled: root.many; icon: Icons.prev; clicked => { root.act("song-prev"); } }
+                        IconButton { side: 44px; icon-size: 24px; tip: T.t("上一首"); keys: ""; enabled: root.many || root.pieces; icon: Icons.prev; clicked => { root.act("song-prev"); } }
                     }
                     Rectangle {
                         width: 52px;
@@ -416,7 +462,7 @@ export component Song inherits Rectangle {
                     }
                     VerticalLayout {
                         alignment: center;
-                        IconButton { side: 44px; icon-size: 24px; tip: T.t("下一首"); keys: ""; enabled: root.many; icon: Icons.next; clicked => { root.act("song-next"); } }
+                        IconButton { side: 44px; icon-size: 24px; tip: T.t("下一首"); keys: ""; enabled: root.many || root.pieces; icon: Icons.next; clicked => { root.act("song-next"); } }
                     }
                     VerticalLayout {
                         alignment: center;

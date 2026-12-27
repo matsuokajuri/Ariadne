@@ -156,7 +156,12 @@ pub fn properties(
     };
     let flag = |bit: u32, on: bool| 1 << (bit + 16) | u32::from(on) << bit;
     let empty = matches!(kind, 20 | 32..=40 | 75) || matches!(&*e.name, "line");
-    p.put(447, flag(4, on("fill", "filled", true) && !empty), &[]);
+    let turns = kid("fill", "rotate").is_some_and(truth);
+    p.put(
+        447,
+        flag(4, on("fill", "filled", true) && !empty) | flag(5, turns),
+        &[],
+    );
     if let Some(c) = get("fillcolor")
         .or_else(|| kid("fill", "color"))
         .and_then(paint)
@@ -190,10 +195,14 @@ pub fn properties(
             });
             p.put(384, if center { 6 } else { 5 }, &[]);
             if let Some(f) = kid("fill", "focusposition") {
-                let v: Vec<f64> = f.split(',').map(|v| part(v).unwrap_or(0.0)).collect();
-                let (x, y) = (v.first().copied(), v.get(1).copied());
-                for (id, v) in [(397, x), (398, y), (399, x), (400, y)] {
-                    p.put(id, fixed(v.unwrap_or(0.0)), &[]);
+                let pair = |f: &str| {
+                    let mut v = f.split(',').map(|v| part(v.trim()).unwrap_or(0.0));
+                    (v.next().unwrap_or(0.0), v.next().unwrap_or(0.0))
+                };
+                let (x, y) = pair(f);
+                let (w, h) = kid("fill", "focussize").map_or((0.0, 0.0), pair);
+                for (id, v) in [(397, x), (398, y), (399, x + w), (400, y + h)] {
+                    p.put(id, fixed(v), &[]);
                 }
             }
         }
@@ -307,6 +316,53 @@ pub fn properties(
         }
     }
 
+    // 立体。
+    let solid = e.kid("extrusion").or_else(|| base?.kid("extrusion"));
+    if let Some(s) = solid.filter(|s| s.at("on").is_some_and(truth)) {
+        let own = s.at("color").and_then(paint);
+        let own = own.filter(|_| s.at("colormode") != Some("auto"));
+        p.put(703, flag(3, true) | flag(1, own.is_some()), &[]);
+        if let Some(c) = own {
+            p.put(647, c, &[]);
+        }
+        p.put(767, flag(2, s.at("type") != Some("perspective")), &[]);
+        let emu = |v: f64| (v * draw::EMU) as i32 as u32;
+        let near = |v: &str| {
+            let v = v.trim();
+            length(v).or_else(|| number(v).map(|v| v / draw::EMU))
+        };
+        for (n, id) in [("foredepth", 644), ("backdepth", 645)] {
+            if let Some(v) = s.at(n).and_then(near) {
+                p.put(id, emu(v), &[]);
+            }
+        }
+        // 角度可以写成 `1310720f`（65536 分之一度）。
+        let turn = |v: &str| {
+            let v = v.trim();
+            v.strip_suffix("fd")
+                .or(v.strip_suffix('f'))
+                .map_or_else(|| number(v), |v| number(v).map(|v| v / 65536.0))
+        };
+        let mut some = |n: &str, ids: &[u16], f: &dyn Fn(&str) -> Option<u32>| {
+            for (v, id) in s.at(n).unwrap_or("").split(',').zip(ids) {
+                if let Some(v) = f(v) {
+                    p.put(*id, v, &[]);
+                }
+            }
+        };
+        some("rotationangle", &[705, 704], &|v| turn(v).map(fixed));
+        some("skewangle", &[720], &|v| turn(v).map(fixed));
+        some("skewamt", &[721], &|v| {
+            let v = v.trim();
+            let v = v.strip_suffix('%').map_or_else(|| number(v), number);
+            v.map(|v| v as i32 as u32)
+        });
+        some("viewpoint", &[715, 716, 717], &|v| near(v).map(emu));
+        some("viewpointorigin", &[718, 719], &|v| {
+            part(v.trim()).map(fixed)
+        });
+    }
+
     // 轮廓。
     let shape = if let Some(list) = line {
         Some(joined(list, e.is("curve"), (w, h)))
@@ -348,7 +404,7 @@ pub fn properties(
     let (fill, edge, shadow) = (
         escher::fill(&p, &mut host),
         escher::line(&p, true, &host),
-        escher::shadow(&p, &host),
+        escher::effects(&p, (w * draw::EMU, h * draw::EMU), &host),
     );
     parse(&format!(
         "<spPr xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">{shape}{fill}{edge}{shadow}</spPr>"
@@ -726,6 +782,36 @@ mod tests {
         let e = parse(x).unwrap();
         let b = base.map(|b| parse(b).unwrap());
         properties(&e, b.as_ref(), (100.0, 50.0), None).unwrap()
+    }
+
+    /// 辐射渐变的中心、跟不跟着转，和立体的写法。
+    #[test]
+    fn fills_and_solids() {
+        let s = look(
+            r##"<rect fillcolor="white"><fill type="gradientRadial" color2="#7c7c7c" focus="100%" focussize="-13107f" focusposition="13107f,.5" rotate="t"/></rect>"##,
+            None,
+        );
+        let g = s.kid("gradFill").unwrap();
+        assert_eq!(g.flag("rotWithShape"), Some(true));
+        let r = g.down("path/fillToRect").unwrap();
+        let side = |n: &str| (r.num(n).unwrap() / 1000.0).round();
+        assert_eq!(
+            [side("l"), side("t"), side("r"), side("b")],
+            [20.0, 50.0, 100.0, 50.0]
+        );
+        let s = look(
+            r##"<rect><fill type="gradient" color2="red"/><extrusion on="t" type="perspective" rotationangle="20,-1966080f" backdepth="36pt" color="#c00000" colormode="custom"/></rect>"##,
+            None,
+        );
+        assert_eq!(s.kid("gradFill").unwrap().flag("rotWithShape"), Some(false));
+        assert_eq!(s.kid("sp3d").unwrap().num("extrusionH"), Some(457_200.0));
+        let c = s.down("scene3d/camera").unwrap();
+        assert!(c.at("eye").is_some());
+        let r = c.kid("rot").unwrap();
+        assert_eq!(
+            (r.num("lat"), r.num("lon")),
+            (Some(20_400_000.0), Some(19_800_000.0))
+        );
     }
 
     #[test]

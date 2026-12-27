@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 use specular_core::{CancelToken, Source};
 use specular_video::sound_tags::{self, Tags};
 
+use crate::cue;
 use crate::files;
-use crate::text::readable;
+use crate::text::Tongue;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Named {
@@ -33,7 +34,12 @@ impl Named {
         if files::is_midi(path) {
             return n;
         }
-        let get = |k| tags.get(k).map(readable).filter(|v| !v.trim().is_empty());
+        let own = ["title", "artist", "album-artist", "album"];
+        let tongue = Tongue::of(own.iter().filter_map(|k| tags.get(k)));
+        let get = |k| {
+            let v = tags.get(k).map(|v| tongue.read(v));
+            v.filter(|v| !v.trim().is_empty())
+        };
         if let Some(t) = get("title") {
             n.title = t;
         }
@@ -46,13 +52,17 @@ impl Named {
 }
 
 /// 在后台逐个读标签，从 `from` 开始往后再绕回来，攒一小批就交一次。
+/// `cue`：这些是跟着它打开的，没有标签的照它写的叫。
 pub fn read(
     paths: Vec<PathBuf>,
     from: usize,
+    cue: Option<PathBuf>,
     cancel: CancelToken,
     send: impl Fn(Vec<(usize, Named)>) + Send + 'static,
 ) {
     let r = specular_thread::builder("ariadne-tags").spawn(move || {
+        let written = cue.map(|c| cue::names(&c, &paths));
+        let mut written = written.unwrap_or_default();
         let mut batch = Vec::new();
         let mut last = Instant::now();
         for k in 0..paths.len() {
@@ -70,7 +80,9 @@ pub fn read(
                 Some(Named::of(path, &sound_tags::read(s.bytes())))
             });
             if let Ok(Some(n)) = named {
-                batch.push((i, n));
+                let bare = n == Named::of_file(path);
+                let other = written.get_mut(i).and_then(Option::take);
+                batch.push((i, other.filter(|_| bare).unwrap_or(n)));
             }
             if last.elapsed() > Duration::from_millis(80) && !batch.is_empty() {
                 send(std::mem::take(&mut batch));

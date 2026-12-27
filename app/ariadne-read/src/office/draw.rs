@@ -624,9 +624,26 @@ impl Look<'_> {
 
     /// 形状的填充：自己写的，或者样式里引用的。
     pub fn shape_fill(&self, props: &El, style: Option<&El>, kit: &mut Kit) -> Fill {
-        self.fill(props, kit)
+        let mut fill = self
+            .fill(props, kit)
             .or_else(|| self.style_fill(style?.kid("fillRef")?, kit))
-            .unwrap_or(Fill::None)
+            .unwrap_or(Fill::None);
+        // 不跟着形状转的渐变，先往回转，转完正好。
+        if let Fill::Gradient { angle, .. } = &mut fill
+            && let Some(g) = props.kid("gradFill")
+            && g.flag("rotWithShape") == Some(false)
+            && let Some(x) = props.kid("xfrm")
+        {
+            let on = |n: &str| x.flag(n) == Some(true);
+            *angle -= x.num("rot").unwrap_or(0.0) / 60000.0;
+            if on("flipH") {
+                *angle = 180.0 - *angle;
+            }
+            if on("flipV") {
+                *angle = -*angle;
+            }
+        }
+        fill
     }
 
     pub fn style_fill(&self, r: &El, kit: &mut Kit) -> Option<Fill> {
@@ -710,9 +727,8 @@ impl Look<'_> {
         })
     }
 
-    /// 外阴影：颜色、模糊、偏移。
     /// 名叫 `name` 的效果；自己没写效果的，用主题里的。
-    fn effect(&self, name: &str, props: &El, style: Option<&El>) -> Option<(El, Self)> {
+    pub fn effect(&self, name: &str, props: &El, style: Option<&El>) -> Option<(El, Self)> {
         let own = props.kid("effectLst");
         let r = style.and_then(|s| s.kid("effectRef"));
         let base = r.and_then(|r| {
@@ -724,6 +740,16 @@ impl Look<'_> {
             Some(e) => (e.kid(name)?.clone(), self.clone()),
             None => (base?.kid(name)?.clone(), self.with_ph_of(r)),
         })
+    }
+
+    /// 形状自己写的三维格式，没有的用主题里的。
+    pub fn themed(&self, name: &str, props: &El, style: Option<&El>) -> Option<(El, Self)> {
+        if let Some(e) = props.kid(name) {
+            return Some((e.clone(), self.clone()));
+        }
+        let r = style.and_then(|s| s.kid("effectRef"))?;
+        let base = self.theme.effect_style(r.num("idx")? as usize)?;
+        Some((base.kid(name)?.clone(), self.with_ph_of(Some(r))))
     }
 
     pub fn shadow(&self, props: &El, style: Option<&El>) -> Option<Shadow> {
@@ -738,20 +764,36 @@ impl Look<'_> {
                 warp: String::new(),
             });
         }
-        let (s, look) = self.effect("outerShdw", props, style)?;
+        let (s, look) = self
+            .effect("outerShdw", props, style)
+            .or_else(|| self.effect("prstShdw", props, style))?;
         let (d, a) = (
             s.num("dist").unwrap_or(0.0) / EMU,
             (s.num("dir").unwrap_or(0.0) / 60000.0).to_radians(),
         );
         // 压扁、斜过去的影子，从哪一点开始缩。
-        let (sx, sy) = (
+        let (mut sx, mut sy) = (
             s.num("sx").unwrap_or(100_000.0) / 100_000.0,
             s.num("sy").unwrap_or(100_000.0) / 100_000.0,
         );
-        let (kx, ky) = (
+        let (mut kx, ky) = (
             s.num("kx").unwrap_or(0.0) / 60000.0,
             s.num("ky").unwrap_or(0.0) / 60000.0,
         );
+        // 老版本留下的预设影子，倒在身后或身前的几种要压扁、斜过去。
+        match s.at("prst") {
+            Some("shdw3") => (sy, kx) = (0.5, 40.0),
+            Some("shdw4") => (sy, kx) = (0.5, -40.0),
+            Some("shdw7") => (sy, kx) = (-0.5, 40.0),
+            Some("shdw8") => (sy, kx) = (-0.5, -40.0),
+            Some("shdw11") => (sy, kx) = (0.8, 50.0),
+            Some("shdw12") => (sy, kx) = (0.8, -50.0),
+            Some("shdw15") => (sy, kx) = (-0.8, 50.0),
+            Some("shdw16") => (sy, kx) = (-0.8, -50.0),
+            Some("shdw19") => (sx, sy) = (1.0, 0.5),
+            Some("shdw20") => (sx, sy) = (1.0, -0.5),
+            _ => {}
+        }
         let mut warp = String::new();
         if (sx, sy, kx, ky) != (1.0, 1.0, 0.0, 0.0) {
             let at = s.at("algn").unwrap_or("b");
@@ -770,10 +812,10 @@ impl Look<'_> {
                 "50%"
             };
             warp = format!(
-                "transform-origin:{x} {y};transform:skew({}deg,{}deg) scale({},{})",
-                r2(kx),
-                r2(ky),
+                "transform-origin:{x} {y};transform:matrix({},{:.3},{:.3},{},0,0)",
                 r2(sx),
+                ky.to_radians().tan(),
+                kx.to_radians().tan(),
                 r2(sy)
             );
         }
@@ -806,8 +848,10 @@ impl Look<'_> {
             / EMU;
         if soft > 0.0
             && let Some(at) = out.rfind(r#"<svg class="g""#)
-            && let (Some(open), Some(close)) =
-                (out[at..].find('>').map(|i| at + i + 1), out.rfind("</svg>"))
+            && let (Some(open), Some(close)) = (
+                out[at..].find('>').map(|i| at + i + 1),
+                out[at..].find("</svg>").map(|i| at + i),
+            )
         {
             let id = kit.id();
             let d: String = o
@@ -828,22 +872,38 @@ impl Look<'_> {
         if let Some((e, _)) = self.effect("reflection", props, style) {
             let part = |n: &str, d: f64| e.num(n).map_or(d, |v| v / 100_000.0);
             let gap = e.num("dist").unwrap_or(0.0) / EMU;
+            let fade = fade([
+                part("stA", 1.0),
+                part("stPos", 0.0) * 100.0,
+                part("endA", 0.0),
+                part("endPos", 1.0) * 100.0,
+            ]);
             // 上下翻过来，离得越远越淡。
             let _ = write!(
                 out,
-                r#"<div class="s" aria-hidden="true" style="left:0;top:{}pt;width:{}pt;height:{}pt;transform:scaleY(-1);mask-image:linear-gradient(to top,rgba(0,0,0,{}) {}%,rgba(0,0,0,{}) {}%)">{}</div>"#,
+                r#"<div class="s" aria-hidden="true" style="left:0;top:{}pt;width:{}pt;height:{}pt;transform:scaleY(-1);{fade}">{}</div>"#,
                 r2(p.h + gap),
                 r2(p.w),
                 r2(p.h),
-                r2(part("stA", 1.0)),
-                r2(part("stPos", 0.0) * 100.0),
-                r2(part("endA", 0.0)),
-                r2(part("endPos", 1.0) * 100.0),
                 out.clone()
             );
         }
         out
     }
+}
+
+/// 倒影越远越淡：从多浓、从哪儿起，到多淡、到哪儿止（百分比，倒过来以后从下往上）。
+pub fn fade([a, from, b, to]: [f64; 4]) -> String {
+    // 淡没了的那一截整个裁掉，不然印成 PDF 时边上留一条细线。
+    let cut = if b < 0.005 { 100.0 - to } else { 0.0 };
+    format!(
+        "-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,{}) {}%,rgba(0,0,0,{}) {}%);clip-path:inset({}% -50% 0);",
+        r2(a),
+        r2(from),
+        r2(b),
+        r2(to),
+        r2(cut)
+    )
 }
 
 pub fn dashes(name: &str) -> Vec<f64> {
@@ -907,8 +967,8 @@ pub enum Fill {
     },
 }
 
-/// 字用渐变来填，写成样式。
-pub fn ink(fill: &Fill) -> Option<String> {
+/// 渐变写成 CSS。
+fn ramp(fill: &Fill) -> Option<String> {
     let Fill::Gradient {
         stops,
         angle,
@@ -922,18 +982,117 @@ pub fn ink(fill: &Fill) -> Option<String> {
         .map(|(at, c)| format!("{} {}%", c.css(), r2(at * 100.0)))
         .collect();
     let list = list.join(",");
-    let kind = match round {
+    Some(match round {
         Some((x, y, _)) => format!(
             "radial-gradient(at {}% {}%,{list})",
             r2(x * 100.0),
             r2(y * 100.0)
         ),
         None => format!("linear-gradient({}deg,{list})", r2(angle + 90.0)),
+    })
+}
+
+/// 写在 CSS 里的一小张 SVG。
+pub fn inline_svg(svg: &str) -> String {
+    format!(
+        "url(\"data:image/svg+xml,{}\")",
+        svg.replace('%', "%25")
+            .replace('#', "%23")
+            .replace('<', "%3C")
+            .replace('>', "%3E")
+            .replace('"', "'")
+    )
+}
+
+/// 字不是一种颜色填的（渐变、图案、图片），写成样式。
+pub fn ink(fill: &Fill) -> Option<String> {
+    let paint = match fill {
+        // 底不铺到边：印成 PDF 时，框的边上会留下一圈淡淡的线。
+        Fill::Gradient { .. } => format!(
+            "{} center/calc(100% - 1.5px) calc(100% - 1.5px) no-repeat",
+            ramp(fill)?
+        ),
+        Fill::Pattern { fore, back, name } => {
+            let bits = bits(name)?;
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0H8V8H0Z" fill="{}"/><path d="{}" fill="{}"/></svg>"#,
+                back.css(),
+                dots(bits),
+                fore.css()
+            );
+            format!("{} 0 0/6pt 6pt", inline_svg(&svg))
+        }
+        // 网址要等网页里的脚本来填；图片解不开的，脚本换成字自己的颜色。
+        Fill::Picture {
+            index, crop, tile, ..
+        } => match tile {
+            Some(_) => format!("var(--p{index}) 0 0/auto"),
+            None => format!("var(--p{index}) {}", window(crop)),
+        },
+        _ => return None,
     };
     Some(format!(
-        // 底不铺到边：印成 PDF 时，框的边上会留下一圈淡淡的线。
-        "background:{kind} center/calc(100% - 1.5px) calc(100% - 1.5px) no-repeat;-webkit-background-clip:text;-webkit-text-fill-color:transparent;"
+        "background:{paint};-webkit-background-clip:text;-webkit-text-fill-color:transparent;"
     ))
+}
+
+/// 图片裁掉几边以后铺满整个框，写成 `background` 里的位置和大小。
+fn window([l, t, r, b]: &[f64; 4]) -> String {
+    let one = |near: f64, far: f64| {
+        let all = near + far;
+        let at = if all.abs() < 1e-6 { 0.0 } else { near / all };
+        (r2(at * 100.0), r2(100.0 / (1.0 - all).max(1e-3)))
+    };
+    let ((x, w), (y, h)) = (one(*l, *r), one(*t, *b));
+    format!("{x}% {y}%/{w}% {h}% no-repeat")
+}
+
+/// 单元格的底：样式，和垫在字下面的东西。
+pub fn cell_back(fill: &Fill, kit: &mut Kit) -> (String, String) {
+    let (css, html) = match fill {
+        Fill::None => return Default::default(),
+        Fill::Solid(c) => return (format!("background:{};", c.css()), String::new()),
+        Fill::Gradient { .. } => {
+            return (
+                format!("background:{};", ramp(fill).unwrap_or_default()),
+                String::new(),
+            );
+        }
+        Fill::Picture {
+            index,
+            crop,
+            into,
+            tile: None,
+            alpha,
+        } => (
+            String::new(),
+            format!(
+                r#"<div class="cf" style="left:{}%;top:{}%;width:{}%;height:{}%"><img data-p="{index}" style="position:absolute;left:{}%;top:{}%;width:{}%;height:{}%;opacity:{}"></div>"#,
+                r2(into[0] * 100.0),
+                r2(into[1] * 100.0),
+                r2((1.0 - into[0] - into[2]) * 100.0),
+                r2((1.0 - into[1] - into[3]) * 100.0),
+                r2(-100.0 * crop[0] / (1.0 - crop[0] - crop[2]).max(1e-3)),
+                r2(-100.0 * crop[1] / (1.0 - crop[1] - crop[3]).max(1e-3)),
+                r2(100.0 / (1.0 - crop[0] - crop[2]).max(1e-3)),
+                r2(100.0 / (1.0 - crop[1] - crop[3]).max(1e-3)),
+                r2(*alpha)
+            ),
+        ),
+        // 平铺的：格子多大都一样，不用知道单元格的大小。
+        _ => {
+            let (mut defs, mut body) = (String::new(), String::new());
+            let empty = Outline::default();
+            let ink = fill_attrs(fill, 0.0, 0.0, &mut defs, &mut body, &empty, kit);
+            (
+                String::new(),
+                format!(
+                    r#"<svg class="cf"><defs>{defs}</defs><rect width="100%" height="100%"{ink}/></svg>"#
+                ),
+            )
+        }
+    };
+    (format!("{css}position:relative;z-index:0;"), html)
 }
 
 #[derive(Clone, Debug)]
@@ -1944,24 +2103,16 @@ fn fill_attrs(
         }
         Fill::Pattern { fore, back, name } => {
             let id = kit.id();
-            let (size, d, stroke) = pattern(name);
-            let ink = if stroke {
-                format!(
-                    r#"stroke="{}" stroke-width="{}" fill="none""#,
-                    fore.css(),
-                    if name.starts_with("dk") || name.starts_with("wd") {
-                        2
-                    } else {
-                        1
-                    }
-                )
-            } else {
-                format!(r#"fill="{}""#, fore.css())
+            let Some(bits) = bits(name) else {
+                hatch(defs, id, name, *fore, *back, kit);
+                return format!(r#" fill="url(#u{id})""#);
             };
             let _ = write!(
                 defs,
-                r#"<pattern id="u{id}" width="{size}" height="{size}" patternUnits="userSpaceOnUse" patternTransform="scale(.75)"><path d="M0 0H{size}V{size}H0Z" fill="{}"/><path d="{d}" {ink}/></pattern>"#,
-                back.css()
+                r#"<pattern id="u{id}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="scale(.75)"><path d="M0 0H8V8H0Z" fill="{}"/><path d="{}" fill="{}"/></pattern>"#,
+                back.css(),
+                dots(bits),
+                fore.css()
             );
             format!(r#" fill="url(#u{id})""#)
         }
@@ -2021,28 +2172,121 @@ fn fill_attrs(
     }
 }
 
-/// 图案填充：格子大小、画什么、是线条还是实心。
-fn pattern(name: &str) -> (u32, &'static str, bool) {
-    match name {
-        "horz" | "ltHorz" | "narHorz" | "dkHorz" | "dashHorz" => (4, "M0 2H4", true),
-        "vert" | "ltVert" | "narVert" | "dkVert" | "dashVert" => (4, "M2 0V4", true),
-        "smGrid" | "cross" | "lgGrid" | "dotGrid" => (6, "M0 3H6M3 0V6", true),
-        "upDiag" | "ltUpDiag" | "dkUpDiag" | "wdUpDiag" | "dashUpDiag" => {
-            (6, "M-1 1L1 -1M0 6L6 0M5 7L7 5", true)
+/// 图案填充：Windows 自带的 8 × 8 点阵，一行一个字节，高位在左。不认识的名字返回 `None`。
+fn bits(name: &str) -> Option<u64> {
+    Some(match name {
+        "pct5" => 0x8000_0000_0800_0000,
+        "pct10" => 0x8000_0800_8000_0800,
+        "pct20" => 0x8800_2200_8800_2200,
+        "pct25" => 0x8822_8822_8822_8822,
+        "pct30" => 0xAA44_AA11_AA44_AA11,
+        "pct40" => 0xAA55_AA51_AA55_AA15,
+        "pct50" => 0xAA55_AA55_AA55_AA55,
+        "pct60" => 0xEE55_BB55_EE55_BB55,
+        "pct70" => 0x77DD_77DD_77DD_77DD,
+        "pct75" => 0x77FF_DDFF_77FF_DDFF,
+        "pct80" => 0xEFFF_FEFF_EFFF_FEFF,
+        "pct90" => 0xFFFF_FFF7_FFFF_FF7F,
+        "horz" => 0xFF00_0000_0000_0000,
+        "vert" => 0x8080_8080_8080_8080,
+        "ltHorz" => 0xFF00_0000_FF00_0000,
+        "ltVert" => 0x8888_8888_8888_8888,
+        "dkHorz" => 0xFFFF_0000_FFFF_0000,
+        "dkVert" => 0xCCCC_CCCC_CCCC_CCCC,
+        "narHorz" => 0xFF00_FF00_FF00_FF00,
+        "narVert" => 0x5555_5555_5555_5555,
+        "dashHorz" => 0xF000_0000_0F00_0000,
+        "dashVert" => 0x8080_8080_0808_0808,
+        "cross" => 0xFF80_8080_8080_8080,
+        "dnDiag" => 0x8040_2010_0804_0201,
+        "upDiag" => 0x0102_0408_1020_4080,
+        "ltDnDiag" => 0x8844_2211_8844_2211,
+        "ltUpDiag" => 0x1122_4488_1122_4488,
+        "dkDnDiag" => 0xCC66_3399_CC66_3399,
+        "dkUpDiag" => 0x3366_CC99_3366_CC99,
+        "wdDnDiag" => 0xC1E0_7038_1C0E_0783,
+        "wdUpDiag" => 0x8307_0E1C_3870_E0C1,
+        "dashDnDiag" => 0x0000_8844_2211_0000,
+        "dashUpDiag" => 0x0000_1122_4488_0000,
+        "diagCross" => 0x8142_2418_1824_4281,
+        "smCheck" => 0x9966_6699_9966_6699,
+        "lgCheck" => 0xF0F0_F0F0_0F0F_0F0F,
+        "smGrid" => 0xFF88_8888_FF88_8888,
+        "lgGrid" => 0xFF80_8080_8080_8080,
+        "dotGrid" => 0xAA00_8000_8000_8000,
+        "smConfetti" => 0x8008_4002_1001_2004,
+        "lgConfetti" => 0xB130_031B_D8C0_0C8D,
+        "horzBrick" => 0xFF80_8080_FF08_0808,
+        "diagBrick" => 0x0102_0408_1824_4281,
+        "solidDmnd" => 0x1038_7CFE_7C38_1000,
+        "openDmnd" => 0x8244_2810_2844_8201,
+        "dotDmnd" => 0x8000_2200_0800_2200,
+        "plaid" => 0xAA55_AA55_F0F0_F0F0,
+        "sphere" => 0x7789_8F8F_7798_F8F8,
+        "weave" => 0x8854_2245_8814_2251,
+        "divot" => 0x0010_0810_0080_0180,
+        "shingle" => 0x0384_4830_0C02_0101,
+        "wave" => 0x0018_25C0_0018_25C0,
+        "trellis" => 0xFF66_FF99_FF66_FF99,
+        "zigZag" => 0x8142_2418_8142_2418,
+        _ if name.starts_with("hatch:") => return None,
+        _ => 0xAA55_AA55_AA55_AA55,
+    })
+}
+
+/// 点阵写成路径：相邻的几行一样的合成一块，拼缝处才不会漏出底色。
+fn dots(bits: u64) -> String {
+    let rows = bits.to_be_bytes();
+    let mut out = String::new();
+    let mut y = 0;
+    while y < 8 {
+        let mut h = 1;
+        while y + h < 8 && rows[y + h] == rows[y] {
+            h += 1;
         }
-        "dnDiag" | "ltDnDiag" | "dkDnDiag" | "wdDnDiag" | "dashDnDiag" => {
-            (6, "M-1 5L1 7M0 0L6 6M5 -1L7 1", true)
+        let mut x = 0;
+        while x < 8 {
+            let from = x;
+            while x < 8 && rows[y] & (0x80 >> x) != 0 {
+                x += 1;
+            }
+            if x > from {
+                let w = x - from;
+                let _ = write!(out, "M{from} {y}h{w}v{h}h-{w}z");
+            }
+            x += 1;
         }
-        "diagCross" | "openDmnd" | "solidDmnd" | "dotDmnd" | "trellis" => {
-            (6, "M0 0L6 6M6 0L0 6", true)
-        }
-        "pct5" | "pct10" => (8, "M0 0h1v1h-1zM4 4h1v1h-1z", false),
-        "pct20" | "pct25" | "pct30" => (4, "M0 0h1v1h-1zM2 2h1v1h-1z", false),
-        "pct60" | "pct70" | "pct75" | "pct80" | "pct90" => (4, "M0 0h3v2h-3zM1 2h3v2h-3z", false),
-        "smCheck" | "lgCheck" => (4, "M0 0h2v2h-2zM2 2h2v2h-2z", false),
-        "horzBrick" | "diagBrick" => (8, "M0 0H8M0 4H8M0 0V4M4 4V8", true),
-        _ => (2, "M0 0h1v1h-1zM1 1h1v1h-1z", false),
+        y += h;
     }
+    out
+}
+
+/// 开放文档的阴影线：`hatch:间距:角度:几重`，间距是磅，角度逆时针。每个方向一组平行线。
+fn hatch(defs: &mut String, id: usize, name: &str, fore: Color, back: Color, kit: &mut Kit) {
+    let mut n = name.split(':').skip(1).map(|v| number(v).unwrap_or(0.0));
+    let (gap, angle, fold) = (
+        n.next().unwrap_or(3.0).clamp(0.5, 200.0),
+        n.next().unwrap_or(0.0),
+        n.next().unwrap_or(1.0) as usize,
+    );
+    let mut lines = String::new();
+    let mut faces = String::new();
+    for turn in [0.0, 90.0, 45.0].iter().take(fold.clamp(1, 3)) {
+        let k = kit.id();
+        let _ = write!(
+            lines,
+            r#"<pattern id="u{k}" width="{0}" height="{0}" patternUnits="userSpaceOnUse" patternTransform="rotate({1})"><path d="M0 0H{0}" stroke="{2}" stroke-width=".7"/></pattern>"#,
+            r2(gap),
+            r2(-angle - turn),
+            fore.css()
+        );
+        let _ = write!(faces, r#"<path d="M0 0H4000V4000H0Z" fill="url(#u{k})"/>"#);
+    }
+    let _ = write!(
+        defs,
+        r#"{lines}<pattern id="u{id}" width="4000" height="4000" patternUnits="userSpaceOnUse"><path d="M0 0H4000V4000H0Z" fill="{}"/>{faces}</pattern>"#,
+        back.css()
+    );
 }
 
 /// CSS 的字体列表；这台电脑上多半没有的，后面跟一个长得像的。
@@ -2219,6 +2463,49 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(c.css(), "#b4c7e7");
+    }
+
+    /// 预设的图案都认得；百分比越大，墨越多。
+    #[test]
+    fn patterns_get_denser() {
+        let ink: Vec<u32> = [5, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90]
+            .iter()
+            .map(|n| bits(&format!("pct{n}")).unwrap().count_ones())
+            .collect();
+        assert!(ink.is_sorted(), "{ink:?}");
+        assert_eq!(ink[6], 32);
+        assert!(bits("hatch:3:45:1").is_none());
+        // 每一格只画一次。
+        let b = bits("ltUpDiag").unwrap();
+        assert!(!dots(b).is_empty() && dots(0).is_empty());
+    }
+
+    /// 写着“不跟着形状转”的渐变，转过、翻过以后方向照旧。
+    #[test]
+    fn gradients_may_stay_put() {
+        let (theme, map, rels) = Default::default();
+        let look = Look {
+            theme: &theme,
+            map: &map,
+            rels: &rels,
+            ph: None,
+            group: None,
+        };
+        let angle = |xfrm: &str, with: &str| {
+            let e = super::super::xml::parse(&format!(
+                r#"<spPr><xfrm {xfrm}/><gradFill{with}><gsLst><gs pos="0"><srgbClr val="FF0000"/></gs><gs pos="100000"><srgbClr val="0000FF"/></gs></gsLst><lin ang="1800000"/></gradFill></spPr>"#
+            ))
+            .unwrap();
+            match look.shape_fill(&e, None, &mut Kit::new(None)) {
+                Fill::Gradient { angle, .. } => angle.rem_euclid(360.0).round(),
+                _ => panic!(),
+            }
+        };
+        let still = r#" rotWithShape="0""#;
+        assert_eq!(angle(r#"rot="5400000""#, ""), 30.0);
+        assert_eq!(angle(r#"rot="5400000""#, still), 300.0);
+        assert_eq!(angle(r#"flipH="1""#, still), 150.0);
+        assert_eq!(angle(r#"flipV="1""#, still), 330.0);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! LRC lyrics (`.lrc`): `[mm:ss.xx]words` lines, a line showing until the next one starts.
 //! A line may carry several times (a repeated chorus); `[offset:+250]` shifts every time
 //! by milliseconds (positive: earlier); tags like `[ti:…]`, `[ar:…]`, `[al:…]` name the
-//! song. Enhanced LRC's word times (`<mm:ss.xx>`) are dropped, the words kept.
+//! song. Word times inside a line (`<mm:ss.xx>`, `[mm:ss.xx]`) are dropped, the words kept.
 
 use crate::{Body, Cue, Error, Result, Span, TextCue, Track};
 
@@ -60,17 +60,18 @@ fn leading(mut l: &str) -> (Vec<i64>, &str) {
     (times, l)
 }
 
-/// Removes enhanced LRC word times (`<00:12.34>`).
+/// Removes word times (`<00:12.34>`, `[00:12.34]`).
 fn strip_word_times(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    while let Some(i) = rest.find('<') {
+    while let Some(i) = rest.find(['<', '[']) {
         out.push_str(&rest[..i]);
-        match rest[i + 1..].split_once('>') {
+        let (open, inside) = rest[i..].split_at(1);
+        match inside.split_once(if open == "<" { '>' } else { ']' }) {
             Some((tag, after)) if time(tag).is_some() => rest = after,
             _ => {
-                out.push('<');
-                rest = &rest[i + 1..];
+                out.push_str(open);
+                rest = inside;
             }
         }
     }

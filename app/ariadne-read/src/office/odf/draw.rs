@@ -6,6 +6,8 @@ use std::fmt::Write;
 use specular_drawpage::kurbo::{Affine, BezPath, Ellipse, PathEl, Point, Rect, Shape, Vec2};
 use specular_odf::geometry::{self, Eval, Part};
 
+use super::super::depth::Extrusion;
+use super::super::draw::EMU;
 use super::super::link;
 use super::super::xml::{El, escape, number};
 use super::{CM, Kind, Maker, Props, emu, ink, length, percent};
@@ -434,8 +436,13 @@ impl Maker<'_> {
             return Some(self.measure(e, &chain, &p, from));
         }
         if let Some(g) = e.kid("enhanced-geometry") {
-            spot.flip.0 ^= g.at("mirror-horizontal") == Some("true");
-            spot.flip.1 ^= g.at("mirror-vertical") == Some("true");
+            let mirror = ["mirror-horizontal", "mirror-vertical"].map(|n| g.at(n) == Some("true"));
+            spot.flip.0 ^= mirror[0];
+            spot.flip.1 ^= mirror[1];
+            // 先转再翻：只往一个方向翻过的，看上去是往回转。
+            if mirror[0] != mirror[1] {
+                spot.turn = -spot.turn;
+            }
         }
         self.mirror = spot.flip;
         let line = matches!(&*e.name, "line" | "connector" | "measure" | "polyline");
@@ -468,11 +475,13 @@ impl Maker<'_> {
             return Some(self.told_line(e, &chain, &p, spot, from));
         }
         let xml = format!(
-            "<sp>{}<spPr>{}{geometry}{fill}{}{}</spPr>{}</sp>",
+            "<sp>{}<spPr>{}{geometry}{fill}{}{}{}</spPr>{}</sp>",
             self.holder(e),
             spot.xml(from),
             stroke(self, &p, true),
             shadow(&p),
+            e.kid("enhanced-geometry")
+                .map_or(String::new(), |g| extrusion(g, &p, (spot.w, spot.h))),
             self.words(e, e, &chain, &p, spot, true)
         );
         Some(Drawn { spot, xml })
@@ -1128,10 +1137,7 @@ impl Maker<'_> {
         if v.len() != 4 || v.iter().all(|v| v.abs() < 0.01) {
             return String::new();
         }
-        let bytes = image
-            .at("href")
-            .and_then(|h| self.o.pkg.as_ref()?.read(h.trim_start_matches("./")));
-        let Some((w, h)) = bytes.as_deref().and_then(natural) else {
+        let Some((w, h)) = self.natural(image) else {
             return String::new();
         };
         let k = |v: f64, all: f64| (v / all * 100_000.0).round();
@@ -1379,7 +1385,12 @@ impl Maker<'_> {
                 } else {
                     "<tile/>"
                 };
-                format!("<blipFill><blip r:embed=\"{id}\"/>{how}</blipFill>")
+                let fade = if plain < 1.0 {
+                    format!("<alphaModFix amt=\"{}\"/>", (plain * 100_000.0).round())
+                } else {
+                    String::new()
+                };
+                format!("<blipFill><blip r:embed=\"{id}\">{fade}</blip>{how}</blipFill>")
             }
             Some("hatch") => {
                 let h = named("hatch", "fill-hatch-name").unwrap_or_default();
@@ -1389,13 +1400,11 @@ impl Maker<'_> {
                         number(a).map_or_else(|| degrees(a).unwrap_or(0.0), |v| v / 10.0)
                     })
                     .rem_euclid(180.0);
-                let name = match (h.at("style").unwrap_or("single"), a) {
-                    ("single", a) if !(22.5..157.5).contains(&a) => "horz",
-                    ("single", a) if a < 67.5 => "upDiag",
-                    ("single", a) if a < 112.5 => "vert",
-                    ("single", _) => "dnDiag",
-                    (_, a) if (a % 90.0 - 45.0).abs() < 22.5 => "diagCross",
-                    _ => "cross",
+                let gap = h.at("distance").and_then(length).unwrap_or(3.0);
+                let fold = match h.at("style") {
+                    Some("double") => 2,
+                    Some("triple") => 3,
+                    _ => 1,
                 };
                 let solid = p.at("fill-hatch-solid") == Some("true");
                 let back = if solid {
@@ -1404,7 +1413,7 @@ impl Maker<'_> {
                     "<srgbClr val=\"FFFFFF\"><alpha val=\"0\"/></srgbClr>".into()
                 };
                 format!(
-                    "<pattFill prst=\"{name}\"><fgClr>{}</fgClr><bgClr>{back}</bgClr></pattFill>",
+                    "<pattFill prst=\"hatch:{gap:.2}:{a:.1}:{fold}\"><fgClr>{}</fgClr><bgClr>{back}</bgClr></pattFill>",
                     color(h.at("color").unwrap_or("#000000"), 1.0, None)
                 )
             }
@@ -1502,8 +1511,6 @@ impl<T: Clone> Ramp<T> {
                 number(a).map_or_else(|| degrees(a).unwrap_or(0.0), |v| v / 10.0)
             });
             let a = 90.0 - a;
-            let a = if mirror.0 { 180.0 - a } else { a };
-            let a = if mirror.1 { -a } else { a };
             format!(
                 "<lin ang=\"{}\" scaled=\"0\"/>",
                 (a.rem_euclid(360.0) * 60000.0).round()
@@ -1541,12 +1548,13 @@ impl Ramp<f64> {
     }
 }
 
+/// 形状怎么转、怎么翻，线性渐变的方向都不变。
 fn gradient(stops: &[(f64, String)], way: &str) -> String {
     let list: String = stops
         .iter()
         .map(|(o, c)| format!("<gs pos=\"{}\">{c}</gs>", (o * 100_000.0).round()))
         .collect();
-    format!("<gradFill><gsLst>{list}</gsLst>{way}</gradFill>")
+    format!("<gradFill rotWithShape=\"0\"><gsLst>{list}</gsLst>{way}</gradFill>")
 }
 
 pub fn stroke(m: &Maker<'_>, p: &Props, solid: bool) -> String {
@@ -1669,32 +1677,86 @@ fn said(e: &El) -> String {
     })
 }
 
+/// 影子、发光、柔化的边缘。
 fn shadow(p: &Props) -> String {
-    if let Some((c, x, y)) = p.at("shadow").and_then(cast) {
-        return format!(
-            "<effectLst><outerShdw blurRad=\"0\" dist=\"{}\" dir=\"{}\"><srgbClr val=\"{c}\"/></outerShdw></effectLst>",
+    let hue = |n: &str| p.at(n).and_then(ink).unwrap_or_else(|| "808080".into());
+    let part = |n: &str| p.at(n).and_then(percent);
+    let drop = |c: &str, a: f64, blur: f64, (x, y): (f64, f64)| {
+        format!(
+            "<outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{}\"><srgbClr val=\"{c}\"><alpha val=\"{}\"/></srgbClr></outerShdw>",
+            emu(blur),
             emu(x.hypot(y)),
-            (y.atan2(x).to_degrees().rem_euclid(360.0) * 60000.0).round()
+            (y.atan2(x).to_degrees().rem_euclid(360.0) * 60000.0).round(),
+            (a * 100_000.0).round()
+        )
+    };
+    let long = |n: &str| p.len(n).unwrap_or(0.0);
+    let mut out = String::new();
+    if let Some((c, x, y)) = p.at("shadow").and_then(cast) {
+        out = drop(&c, 1.0, 0.0, (x, y));
+    } else if p.at("shadow") == Some("visible") {
+        out = drop(
+            &hue("shadow-color"),
+            part("shadow-opacity").unwrap_or(1.0),
+            long("shadow-blur"),
+            (long("shadow-offset-x"), long("shadow-offset-y")),
         );
     }
-    if p.at("shadow") != Some("visible") {
+    let glow = long("glow-radius");
+    if glow > 0.0 {
+        out.push_str(&format!(
+            "<glow rad=\"{}\"><srgbClr val=\"{}\"><alpha val=\"{}\"/></srgbClr></glow>",
+            emu(glow),
+            hue("glow-color"),
+            ((1.0 - part("glow-transparency").unwrap_or(0.0)) * 100_000.0).round()
+        ));
+    }
+    let soft = long("softedge-radius");
+    if soft > 0.0 {
+        out.push_str(&format!("<softEdge rad=\"{}\"/>", emu(soft)));
+    }
+    if out.is_empty() {
+        return out;
+    }
+    format!("<effectLst>{out}</effectLst>")
+}
+
+/// 自选图形的立体样式。
+fn extrusion(g: &El, p: &Props, size: (f64, f64)) -> String {
+    if g.at("extrusion") != Some("true") {
         return String::new();
     }
-    let (x, y) = (
-        p.len("shadow-offset-x").unwrap_or(0.0),
-        p.len("shadow-offset-y").unwrap_or(0.0),
-    );
-    let a = p.at("shadow-opacity").and_then(percent).unwrap_or(1.0);
-    format!(
-        "<effectLst><outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{}\"><srgbClr val=\"{}\"><alpha val=\"{}\"/></srgbClr></outerShdw></effectLst>",
-        emu(p.len("shadow-blur").unwrap_or(0.0) * 2.0),
-        emu(x.hypot(y)),
-        (y.atan2(x).to_degrees().rem_euclid(360.0) * 60000.0).round(),
-        p.at("shadow-color")
-            .and_then(ink)
-            .unwrap_or_else(|| "808080".into()),
-        (a * 100_000.0).round()
-    )
+    let usual = Extrusion::default();
+    let list = |n: &str| -> Vec<&str> {
+        let s = g.at(n).unwrap_or("").trim_matches(['(', ')']);
+        s.split_whitespace().collect()
+    };
+    let pair = |n: &str, d: (f64, f64)| match list(n)[..] {
+        [a, b, ..] => (number(a).unwrap_or(d.0), number(b).unwrap_or(d.1)),
+        _ => d,
+    };
+    let skew = pair("extrusion-skew", (50.0, usual.skew.1));
+    let eye = list("extrusion-viewpoint");
+    let at = |i: usize| {
+        let v = eye.get(i).and_then(|v| length(v));
+        v.map_or(usual.eye[i], |v| v * EMU)
+    };
+    Extrusion {
+        depth: list("extrusion-depth")
+            .first()
+            .and_then(|v| length(v))
+            .map_or(usual.depth, |v| v * EMU),
+        turn: pair("extrusion-rotation-angle", usual.turn),
+        parallel: g.at("projection") != Some("perspective"),
+        skew: (skew.0 / 100.0, skew.1),
+        eye: [at(0), at(1), at(2)],
+        origin: pair("extrusion-origin", usual.origin),
+        color: p
+            .at("secondary-fill-color")
+            .filter(|_| g.at("extrusion-color") == Some("true"))
+            .and_then(ink),
+    }
+    .xml((size.0 * EMU, size.1 * EMU))
 }
 
 /// 图片原来有多大（点），按里面写的分辨率。

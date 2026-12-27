@@ -1,6 +1,7 @@
 //! Subtitles: own decoders for the text and picture formats movies carry or sit beside.
 //!
-//! - Text: SubRip (`.srt`), WebVTT (`.vtt`), ASS/SSA (`.ass`, `.ssa`), MicroDVD (`.sub`),
+//! - Text: SubRip (`.srt`), WebVTT (`.vtt`), ASS/SSA (`.ass`, `.ssa`), MicroDVD and
+//!   SubViewer (`.sub`), SAMI (`.smi`), YouTube's `.sbv`, MPL2 and TMPlayer (`.mpl`, `.txt`),
 //!   LRC lyrics (`.lrc`), TTML/DFXP (`.ttml`, `.dfxp`), Scenarist closed captions (`.scc`),
 //!   Matroska's
 //!   `S_TEXT/UTF8`, `S_TEXT/ASS|SSA` and `S_TEXT/WEBVTT`, MP4 timed text (`tx3g`) and MP4
@@ -29,12 +30,14 @@ pub mod cea608;
 pub mod cea708;
 pub mod charset;
 pub mod dvb;
+pub mod lines;
 pub mod lrc;
 pub mod markup;
 pub mod microdvd;
 pub mod mp4text;
 pub mod pgs;
 pub mod scc;
+pub mod smi;
 pub mod srt;
 pub mod teletext;
 pub mod ttml;
@@ -190,6 +193,8 @@ pub enum Error {
     Unsupported(String),
     /// Damaged or not what it says it is.
     Malformed(String),
+    /// A VobSub `.sub` without the `.idx` that says when its pictures show.
+    NoIndex,
     Io(String),
 }
 
@@ -198,6 +203,7 @@ impl std::fmt::Display for Error {
         match self {
             Error::Unsupported(s) => write!(f, "unsupported: {s}"),
             Error::Malformed(s) => write!(f, "malformed: {s}"),
+            Error::NoIndex => write!(f, "a VobSub .sub needs the .idx file beside it"),
             Error::Io(s) => write!(f, "{s}"),
         }
     }
@@ -218,8 +224,11 @@ pub enum FileKind {
     Sup,
     /// VobSub: the `.idx` beside its `.sub`.
     Idx,
-    /// `.sub`: MicroDVD text, or the pictures of a VobSub pair (MPEG program stream).
+    /// `.sub`: MicroDVD or SubViewer text, or the pictures of a VobSub pair (MPEG program
+    /// stream). Also `.mpl`, `.sbv` and `.txt`: told apart by what is in them.
     Sub,
+    /// SAMI, with a language or several.
+    Smi,
     /// LRC lyrics.
     Lrc,
     /// TTML or DFXP.
@@ -242,8 +251,30 @@ impl FileKind {
             "lrc" => FileKind::Lrc,
             "ttml" | "dfxp" => FileKind::Ttml,
             "scc" => FileKind::Scc,
+            "smi" | "sami" => FileKind::Smi,
+            "sbv" | "mpl" | "mpl2" => FileKind::Sub,
             _ => return None,
         })
+    }
+
+    /// Like [`FileKind::of`], and a `.txt` whose first lines are timed subtitles (MicroDVD,
+    /// MPL2, TMPlayer) is one too; reads its first few KiB.
+    pub fn of_file(path: &Path) -> Option<FileKind> {
+        let ext = path.extension()?.to_str()?;
+        if !ext.eq_ignore_ascii_case("txt") {
+            return FileKind::of(path);
+        }
+        let mut head = Vec::new();
+        let file = std::fs::File::open(path).ok()?;
+        std::io::Read::read_to_end(&mut std::io::Read::take(file, 4096), &mut head).ok()?;
+        let whole = head.len() < 4096;
+        let (mut text, _) = charset::decode(&head, None, None);
+        // The last line may be cut short.
+        if !whole && let Some(end) = text.rfind('\n') {
+            text.truncate(end);
+        }
+        let timed = microdvd::sniff(&text) || lines::is_mpl2(&text) || lines::is_tmplayer(&text);
+        timed.then_some(FileKind::Sub)
     }
 
     pub fn is_text(self) -> bool {
@@ -256,6 +287,7 @@ impl FileKind {
                 | FileKind::Lrc
                 | FileKind::Ttml
                 | FileKind::Scc
+                | FileKind::Smi
         )
     }
 }
@@ -280,15 +312,54 @@ pub struct Read {
     pub encoding: &'static encoding_rs::Encoding,
 }
 
-/// Reads a subtitle file. `encoding` forces a character set for text files; `hint` is a
-/// language code (the UI's or the file name's) that breaks ties in detection.
+/// One of the languages in a subtitle file that holds several.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Language {
+    /// `ko-KR`, `en`.
+    pub code: Option<String>,
+    pub name: Option<String>,
+}
+
+/// The languages in a subtitle file (a VobSub `.idx`, a SAMI file), in its order; empty for
+/// one or none.
+pub fn languages(path: &Path) -> Vec<Language> {
+    let kind = FileKind::of(path);
+    if !matches!(kind, Some(FileKind::Idx | FileKind::Smi)) {
+        return Vec::new();
+    }
+    let Ok(bytes) = std::fs::read(path) else {
+        return Vec::new();
+    };
+    let (text, _) = charset::decode(&bytes, None, None);
+    let mut all = match kind {
+        Some(FileKind::Idx) => vobsub::languages(&text),
+        _ => smi::languages(&text),
+    };
+    if all.len() < 2 {
+        all.clear();
+    }
+    all
+}
+
+/// Reads a subtitle file, its first language: [`read_language`].
 pub fn read_file(
     path: &Path,
     encoding: Option<&'static encoding_rs::Encoding>,
     hint: Option<&str>,
 ) -> Result<(Track, Option<Read>)> {
+    read_language(path, 0, encoding, hint)
+}
+
+/// Reads the `which`-th of the [`languages`] in a subtitle file. `encoding` forces a character set for text files; `hint` is a
+/// language code (the UI's or the file name's) that breaks ties in detection.
+pub fn read_language(
+    path: &Path,
+    which: usize,
+    encoding: Option<&'static encoding_rs::Encoding>,
+    hint: Option<&str>,
+) -> Result<(Track, Option<Read>)> {
     let kind =
-        FileKind::of(path).ok_or_else(|| Error::Unsupported("not a subtitle file".into()))?;
+        FileKind::of_file(path).ok_or_else(|| Error::Unsupported("not a subtitle file".into()))?;
     let bytes = std::fs::read(path).map_err(|e| Error::Io(e.to_string()))?;
     if kind == FileKind::Idx {
         let sub = path.with_extension("sub");
@@ -300,21 +371,22 @@ pub fn read_file(
         let data = std::fs::read(&sub).map_err(|e| Error::Io(e.to_string()))?;
         let (text, enc) = charset::decode(&bytes, None, None);
         let _ = enc;
-        return vobsub::from_files(&text, &data).map(|t| (t, None));
+        return vobsub::language(&text, &data, which).map(|t| (t, None));
     }
     if kind == FileKind::Sup {
         return pgs::from_sup(&bytes).map(|t| (t, None));
     }
     if kind == FileKind::Sub && is_vobsub_data(&bytes) {
-        let idx = idx_of(path).ok_or_else(|| {
-            Error::Unsupported("a VobSub .sub needs the .idx file beside it".into())
-        })?;
+        let idx = idx_of(path).ok_or(Error::NoIndex)?;
         let idx = std::fs::read(idx).map_err(|e| Error::Io(e.to_string()))?;
         let (text, _) = charset::decode(&idx, None, None);
         return vobsub::from_files(&text, &bytes).map(|t| (t, None));
     }
     let (text, enc) = charset::decode(&bytes, encoding, hint);
-    let track = parse_text(kind, &text)?;
+    let track = match kind {
+        FileKind::Smi => smi::parse(&text, which)?,
+        _ => parse_text(kind, &text)?,
+    };
     Ok((track, Some(Read { encoding: enc })))
 }
 
@@ -327,6 +399,8 @@ pub fn parse_text(kind: FileKind, text: &str) -> Result<Track> {
                 vtt::parse(text)
             } else if text.trim_start().starts_with("[Script Info]") {
                 ass::parse(text)
+            } else if smi::sniff(text) {
+                smi::parse(text, 0)
             } else {
                 srt::parse(text)
             }
@@ -336,15 +410,22 @@ pub fn parse_text(kind: FileKind, text: &str) -> Result<Track> {
         FileKind::Sub => {
             if microdvd::sniff(text) {
                 microdvd::parse(text, None)
-            } else if text.trim_start().starts_with("[INFORMATION]") {
-                Err(Error::Unsupported("SubViewer .sub files".into()))
+            } else if lines::is_mpl2(text) {
+                lines::mpl2(text)
+            } else if lines::is_timed(text) {
+                lines::timed(text)
+            } else if lines::is_tmplayer(text) {
+                lines::tmplayer(text)
+            } else if text.contains("-->") {
+                srt::parse(text)
             } else {
-                Err(Error::Malformed("not a MicroDVD .sub file".into()))
+                Err(Error::Malformed("no subtitles in the file".into()))
             }
         }
         FileKind::Lrc => lrc::parse(text).map(|(t, _)| t),
         FileKind::Ttml => ttml::parse(text),
         FileKind::Scc => scc::parse(text, 1),
+        FileKind::Smi => smi::parse(text, 0),
         FileKind::Sup | FileKind::Idx => Err(Error::Unsupported("not a text subtitle".into())),
     }
 }
@@ -570,14 +651,16 @@ pub fn beside(movie: &Path) -> Vec<std::path::PathBuf> {
     let mut out: Vec<std::path::PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| FileKind::of(p).is_some())
-        // A VobSub pair is found through its `.idx`.
-        .filter(|p| FileKind::of(p) != Some(FileKind::Sub) || idx_of(p).is_none())
         .filter(|p| {
             let Some(s) = p.file_stem().and_then(|s| s.to_str()) else {
                 return false;
             };
             s == stem || s.strip_prefix(stem).is_some_and(|r| r.starts_with('.'))
+        })
+        .filter(|p| match FileKind::of_file(p) {
+            // A VobSub pair is found through its `.idx`.
+            Some(FileKind::Sub) => idx_of(p).is_none(),
+            kind => kind.is_some(),
         })
         .collect();
     out.sort();

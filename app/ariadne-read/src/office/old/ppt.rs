@@ -458,6 +458,8 @@ struct Show<'a> {
     fonts: HashMap<u16, String>,
     blips: Vec<Option<Blip>>,
     stored: HashMap<u32, Option<String>>,
+    /// 写在属性里的图片有几张。
+    inline: usize,
     parts: Parts,
     part: String,
     /// 没有母版管着的文字：文本框和形状里的。
@@ -582,6 +584,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         fonts: HashMap::new(),
         blips: Vec::new(),
         stored: HashMap::new(),
+        inline: 0,
         parts: Parts::default(),
         part: String::new(),
         other: HashMap::new(),
@@ -1144,11 +1147,12 @@ impl<'a> Show<'a> {
                 }
                 own.push_str(&escher::fill(p, self));
                 out.push_str(&format!(
-                    "<tc gridSpan=\"{cs}\" rowSpan=\"{rs}\"><txBody><bodyPr/>{text}</txBody><tcPr marL=\"{}\" marT=\"{}\" marR=\"{}\" marB=\"{}\" anchor=\"{anchor}\">{own}</tcPr></tc>",
+                    "<tc gridSpan=\"{cs}\" rowSpan=\"{rs}\"><txBody><bodyPr/>{text}</txBody><tcPr marL=\"{}\" marT=\"{}\" marR=\"{}\" marB=\"{}\" anchor=\"{anchor}\"{}>{own}</tcPr></tc>",
                     side(129, 91440),
                     side(130, 45720),
                     side(131, 91440),
-                    side(132, 45720)
+                    side(132, 45720),
+                    escher::upright(p)
                 ));
             }
             out.push_str("</tr>");
@@ -1433,11 +1437,31 @@ impl<'a> Show<'a> {
             let mut words = String::new();
             let mut held: Vec<u16> = Vec::new();
             let start = at;
+            let put = |words: &mut String, out: &mut String| {
+                if !words.is_empty() {
+                    out.push_str(&format!(
+                        "<r><rPr{}{}</rPr><t>{}</t></r>",
+                        self.props(r, link.is_some()),
+                        link.map(|l| self.click(l)).unwrap_or_default(),
+                        escape(words)
+                    ));
+                    words.clear();
+                }
+            };
             while at < to && linked(at) == link && t.text[at] != 11 {
                 if let Some(s) = star(at) {
                     words.push_str(&String::from_utf16_lossy(&std::mem::take(&mut held)));
                     match s {
-                        Star::Number => words.push_str(&self.number.to_string()),
+                        // 母版上的页码每页不一样，写成字段，画的时候再填。
+                        Star::Number => {
+                            put(&mut words, out);
+                            out.push_str(&format!(
+                                "<fld type=\"slidenum\"><rPr{}{}</rPr><t>{}</t></fld>",
+                                self.props(r, link.is_some()),
+                                link.map(|l| self.click(l)).unwrap_or_default(),
+                                self.number
+                            ));
+                        }
                         Star::Date => words.push_str(self.footers[0].as_deref().unwrap_or("")),
                         Star::Header => words.push_str(self.footers[1].as_deref().unwrap_or("")),
                         Star::Footer => words.push_str(self.footers[2].as_deref().unwrap_or("")),
@@ -1448,14 +1472,7 @@ impl<'a> Show<'a> {
                 at += 1;
             }
             words.push_str(&String::from_utf16_lossy(&held));
-            if !words.is_empty() {
-                out.push_str(&format!(
-                    "<r><rPr{}{}</rPr><t>{}</t></r>",
-                    self.props(r, link.is_some()),
-                    link.map(|l| self.click(l)).unwrap_or_default(),
-                    escape(&words)
-                ));
-            }
+            put(&mut words, out);
             if at < to && t.text[at] == 11 {
                 out.push_str(&format!("<br><rPr{}</rPr></br>", self.props(r, false)));
                 at += 1;
@@ -1518,6 +1535,13 @@ impl Host for Show<'_> {
                 p
             }
         }?;
+        Some(self.parts.link(&self.part, "image", &path))
+    }
+
+    fn embed(&mut self, b: escher::Blip) -> Option<String> {
+        self.inline += 1;
+        let path = format!("ppt/media/inline{}.{}", self.inline, b.ext);
+        self.parts.put(&path, b.bytes);
         Some(self.parts.link(&self.part, "image", &path))
     }
 

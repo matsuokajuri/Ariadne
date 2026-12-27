@@ -58,7 +58,7 @@ impl App {
         let (_, next, previous) = known.unwrap_or_else(|| {
             let song = self.sings();
             let next = match song {
-                true => self.tracks.len() > 1,
+                true => self.tracks.len() > 1 || self.album.is_some(),
                 false => self.film_beside(true).is_some(),
             };
             // 歌总能回到开头。
@@ -103,7 +103,7 @@ impl App {
     }
 
     /// 正看着的是歌，放得了放不了都算。
-    fn sings(&self) -> bool {
+    pub(super) fn sings(&self) -> bool {
         self.song().is_some()
             || self.item.is_none() && self.path().is_some_and(|p| files::is_sound(p))
     }
@@ -128,7 +128,7 @@ impl App {
         let song = self.song();
         let film = !self.sings();
         let named = match (song, self.path()) {
-            (Some(s), _) => s.named.clone(),
+            (Some(s), _) => self.piece().unwrap_or(&s.named).clone(),
             (None, Some(p)) => Named::of_file(p),
             _ => Named::default(),
         };

@@ -1174,6 +1174,7 @@ fn video_track(
         duration: n as u64 * u64::from(dur),
         sample_count: n as u32,
         samples: Vec::new(),
+        dolby: None,
         colour: colour(&d),
         pixel_aspect: None,
         interlaced: matches!(d.frame_layout, Some(1 | 3)),

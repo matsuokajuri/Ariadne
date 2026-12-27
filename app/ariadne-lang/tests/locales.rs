@@ -54,10 +54,16 @@ const KEPT: &[(&str, &[&str])] = &[
         "ariadne-read/src/office/docx.rs",
         &["标题", "標題", "見出し", "（", "）"],
     ),
+    // 猜编码用的常用字。
+    ("ariadne/src/text.rs", &["凉涼的一是"]),
     // 存下来的按键名，显示时才翻译。
     ("ariadne/src/keys.rs", &["空格", "Shift+空格"]),
     // 要比对的文件夹名和文件名。
     ("ariadne/src/signs.rs", &["字体"]),
+    (
+        "ariadne/src/sleeve.rs",
+        &["封面", "正面", "表紙", "专辑", "專輯"],
+    ),
     ("ariadne/src/subs.rs", &["简", "繁"]),
 ];
 

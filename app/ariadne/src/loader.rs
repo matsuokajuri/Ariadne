@@ -21,6 +21,7 @@ use crate::roll::Roll;
 use crate::scene::{self, Scene};
 use crate::sharp::Sheet;
 use crate::shine;
+use crate::sleeve;
 use crate::tracks::Named;
 use crate::{Desk, desk};
 
@@ -268,7 +269,7 @@ fn note(path: &Path, l: &Loaded) -> String {
         .map(|v| &v.codec)
         .filter(|c| l.song.is_none() && !c.is_empty())
     {
-        v.push(c.clone());
+        v.push(c.split(", raw stream").next().unwrap_or(c).to_owned());
     }
     let changes = l.remarks.iter().filter(|r| r.mark.is_change()).count();
     let notes = l.remarks.iter().filter(|r| r.depth == 0).count() - changes;
@@ -324,20 +325,25 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
     }
     let (w, h) = session.info().display_size();
     if let Some(s) = as_sound(&*session) {
+        let (roll, sung) = Roll::read(session.source().bytes()).unzip();
         let cover = s.cover().map(|(w, h, data)| pixels::Rgba {
             w,
             h,
             data: data.to_vec(),
         });
-        let roll = Roll::read(session.source().bytes());
+        // 卷帘占满了画面，没有地方放封面。
+        let cover = cover.or_else(|| roll.is_none().then(|| sleeve::beside(path, cancel))?);
         let song = Song {
             named: Named::of(path, s.tags()),
             haze: cover.as_ref().map(|c| {
                 let h = pixels::haze(c);
                 SharedPixelBuffer::clone_from_slice(&h.data, h.w, h.h)
             }),
-            // 卷帘占满了画面，没有地方放歌词。
-            words: roll.is_none().then(|| Words::of(path, s.tags())).flatten(),
+            words: match sung {
+                // 卷帘上只显示正唱的那句，没有时间的显示不了。
+                Some(own) => Words::beside(path).filter(|w| w.timed).or(own),
+                None => Words::of(path, s.tags()),
+            },
             roll,
         };
         let levels = cover.map_or_else(Vec::new, |c| halved(pixels::within_limit(c)));

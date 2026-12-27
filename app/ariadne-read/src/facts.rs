@@ -439,13 +439,26 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
                 None => format!("{w} × {h}"),
             },
         );
-        g.add(t!("编码"), v.codec.as_str());
+        // 没有封装的裸流，后面跟着一句按多少帧显示。
+        let (codec, bare) = v.codec.split_once(", raw stream").unwrap_or((&v.codec, ""));
+        g.add(t!("编码"), codec);
         g.maybe(t!("规格"), v.profile.clone());
         g.maybe(
             t!("帧率"),
-            v.frame_rate.map(|r| tf!("{n} 帧/秒", n = trim(r, 3))),
+            v.frame_rate.map(|r| {
+                if bare.contains("without timing") {
+                    tf!("文件未记录帧率，按 {n} 帧/秒播放", n = trim(r, 3))
+                } else {
+                    tf!("{n} 帧/秒", n = trim(r, 3))
+                }
+            }),
         );
-        g.maybe("HDR", v.hdr);
+        let dolby = v.dolby.map(|(p, _)| tf!("杜比视界（配置文件 {n}）", n = p));
+        let kinds: Vec<String> = v.hdr.map(str::to_owned).into_iter().chain(dolby).collect();
+        g.maybe(
+            "HDR",
+            (!kinds.is_empty()).then(|| ariadne_lang::some(&kinds)),
+        );
         if v.interlaced {
             g.add(t!("扫描方式"), t!("隔行（播放时已反交错）"));
         }

@@ -265,6 +265,67 @@ fn slides_place_their_shapes() {
     }
 }
 
+/// 形状先转再翻；渐变不跟着转；发光、柔边、立体、阴影线、半透明的图片都带过去。
+#[test]
+fn slides_keep_turns_and_effects() {
+    let style = |n: &str, p: &str| {
+        format!(
+            r#"<style:style style:name="{n}" style:family="graphic"><style:graphic-properties {p}/></style:style>"#
+        )
+    };
+    let styles = format!(
+        r##"<office:styles><draw:gradient draw:name="G" draw:style="linear" draw:start-color="#ffffff" draw:end-color="#00b050" draw:angle="0deg"/><draw:hatch draw:name="H" draw:style="double" draw:color="#ff0000" draw:distance="0.1cm" draw:rotation="450"/></office:styles><office:automatic-styles>{}{}{}</office:automatic-styles>"##,
+        style("g1", r#"draw:fill="gradient" draw:fill-gradient-name="G""#),
+        style(
+            "g2",
+            r##"draw:fill="hatch" draw:fill-hatch-name="H" loext:glow-radius="0.1in" loext:glow-color="#70ad47" loext:glow-transparency="40%" loext:softedge-radius="0.1in" draw:shadow="visible" draw:shadow-offset-x="1in" draw:shadow-offset-y="0in" loext:shadow-blur="0.1in""##
+        ),
+        style(
+            "g3",
+            r##"draw:fill="solid" draw:fill-color="#ed7d31" draw:secondary-fill-color="#aa0000""##
+        ),
+    );
+    let shape = |style: &str, turn: &str, geometry: &str| {
+        format!(
+            r#"<draw:custom-shape draw:style-name="{style}" svg:width="4cm" svg:height="2cm" draw:transform="{turn} translate (5cm 5cm)"><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N" {geometry}/></draw:custom-shape>"#
+        )
+    };
+    let p = made(
+        "presentation",
+        &styles,
+        &format!(
+            "<draw:page>{}{}{}</draw:page>",
+            shape(
+                "g1",
+                "rotate (-0.5235987756)",
+                r#"draw:mirror-horizontal="true""#
+            ),
+            shape("g2", "rotate (-0.5235987756)", ""),
+            shape(
+                "g3",
+                "",
+                r#"draw:extrusion="true" draw:extrusion-depth="1in 0" draw:extrusion-color="true" draw:extrusion-rotation-angle="-18 -26" draw:extrusion-skew="0 0""#
+            ),
+        ),
+    );
+    let s = p.text("ppt/slides/slide1.xml").unwrap();
+    for want in [
+        // 只往一边翻过的，看上去往回转。
+        r#"rot="19800000" flipH="1""#,
+        r#"rot="1800000""#,
+        r#"<gradFill rotWithShape="0">"#,
+        r#"<lin ang="5400000" scaled="0"/>"#,
+        r#"<glow rad="91440"><srgbClr val="70AD47"><alpha val="60000"/>"#,
+        r#"<softEdge rad="91440"/>"#,
+        r#"<outerShdw blurRad="91440" dist="914400""#,
+        "hatch:2.8",
+        r#"<rot lat="1080000" lon="20040000" rev="0"/>"#,
+        r#"<sp3d extrusionH="914400"><extrusionClr><srgbClr val="AA0000"/>"#,
+    ] {
+        assert!(s.contains(want), "{want}\n{s}");
+    }
+}
+
 /// 绘图：每页有自己的大小；藏起来的图层不画；尺寸线写出长度；标注有引线；沿路径写的字留着路径。
 #[test]
 fn drawings_keep_their_pages_and_marks() {

@@ -396,6 +396,7 @@ impl Clip {
                 next_sample: 0,
                 hard_flushed: false,
                 k: 0,
+                held: None,
                 buffered: Vec::new(),
                 shape,
                 av1_cosited: siting.0,
@@ -909,6 +910,8 @@ pub struct VideoFrames {
     hard_flushed: bool,
     /// Next frame to hand out (presentation order).
     k: usize,
+    /// The frame that also stands in for those before it no picture came for, and its number.
+    held: Option<(usize, Raster)>,
     /// Decoded pictures waiting for their turn (at most the stream's reorder depth).
     buffered: Vec<(i64, VideoFrame)>,
     /// Slot timing (H.264): the times of the samples fed whose slot no picture took yet.
@@ -1532,14 +1535,20 @@ impl VideoFrames {
 }
 
 impl Frames for VideoFrames {
+    /// A picture lost to damage keeps its place: the next one that decodes is shown for it
+    /// too, so that what follows stays in time with the sound.
     fn next_frame(&mut self, cancel: &CancelToken) -> Option<Result<Frame, DecodeError>> {
+        if let Some(f) = self.stand_in() {
+            return Some(Ok(f));
+        }
+        let from = self.k;
         while self.k < self.order.len() {
             let (k, cts) = (self.k, self.order[self.k]);
             self.k += 1;
             if let Err(e) = self.fill(cts, cancel) {
                 if matches!(e, DecodeError::Cancelled) {
                     // Stopped between two samples: the next call goes on to this frame.
-                    self.k = k;
+                    self.k = if k > from { from } else { k };
                 }
                 return Some(Err(e));
             }
@@ -1561,10 +1570,18 @@ impl Frames for VideoFrames {
                 Some(a) if matches!(self.shape, Shape::Plain) => self.alpha_raster(f, a),
                 _ => self.to_raster(f),
             };
-            return Some(raster.map(|raster| Frame {
-                index: k as u32,
-                raster,
-                delay: self.delays[k],
+            return Some(raster.map(|raster| {
+                debug_assert!(k >= from);
+                if k > from {
+                    debug!(target: specular_log::DECODE, "video: no picture for frames {from}..{k}");
+                    self.k = from + 1;
+                    self.held = Some((k, raster.clone()));
+                }
+                Frame {
+                    index: from as u32,
+                    raster,
+                    delay: self.delays[from],
+                }
             }));
         }
         None
@@ -1573,6 +1590,7 @@ impl Frames for VideoFrames {
     fn rewind(&mut self) -> Result<(), DecodeError> {
         self.restart(0)?;
         self.k = 0;
+        self.held = None;
         Ok(())
     }
 
@@ -1582,6 +1600,15 @@ impl Frames for VideoFrames {
     /// open GOP are not lost) and discards the pictures before it.
     fn seek(&mut self, index: u32) -> Result<bool, DecodeError> {
         let k = index as usize;
+        if self
+            .held
+            .as_ref()
+            .is_some_and(|h| (self.k..=h.0).contains(&k))
+        {
+            self.k = k;
+            return Ok(true);
+        }
+        self.held = None;
         let Some(&cts) = self.order.get(k) else {
             self.k = self.order.len();
             return Ok(true);
@@ -1646,6 +1673,22 @@ impl Frames for VideoFrames {
 }
 
 impl VideoFrames {
+    /// The next frame, when a picture already decoded stands in for it.
+    fn stand_in(&mut self) -> Option<Frame> {
+        let k = self.k;
+        let raster = if self.held.as_ref()?.0 == k {
+            self.held.take()?.1
+        } else {
+            self.held.as_ref()?.1.clone()
+        };
+        self.k += 1;
+        Some(Frame {
+            index: k as u32,
+            raster,
+            delay: self.delays[k],
+        })
+    }
+
     /// H.264 in a container that marks only IDR pictures as sync samples (as ISO/IEC 14496-15
     /// has it): the latest open-GOP recovery point after the sync sample `key` and no later
     /// than the target (sample `i`, presented at `cts`), found from the samples' SEI, so the

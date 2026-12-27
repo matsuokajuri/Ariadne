@@ -23,6 +23,7 @@
 //! through [`Layout::Mkv`], which undoes it per frame (see [`coding`]); LZO and encrypted
 //! tracks are refused by name. A file cut short keeps the frames before the cut.
 
+use crate::dolby::Dolby;
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Colour, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
     VideoTrack,
@@ -99,6 +100,10 @@ const PIXEL_HEIGHT: u32 = 0xBA;
 const DISPLAY_WIDTH: u32 = 0x54B0;
 const DISPLAY_HEIGHT: u32 = 0x54BA;
 const FLAG_INTERLACED: u32 = 0x9A;
+/// `BlockAdditionMapping` with its type and data: Dolby Vision's record is one.
+const ADDITION: u32 = 0x41E4;
+const ADDITION_TYPE: u32 = 0x41E7;
+const ADDITION_DATA: u32 = 0x41ED;
 const COLOUR: u32 = 0x55B0;
 const MATRIX: u32 = 0x55B1;
 const RANGE: u32 = 0x55B9;
@@ -315,6 +320,7 @@ struct Entry {
     display: Option<(u64, u64)>,
     interlaced: bool,
     colour: Option<Colour>,
+    dolby: Option<Dolby>,
     roll: Option<f64>,
     /// `ProjectionPoseYaw` is ±180 (a rectangular picture mirrored left to right, before
     /// the roll).
@@ -348,6 +354,15 @@ fn track_entry(data: &[u8], e: &El) -> Entry {
             CODEC_DELAY => t.codec_delay_ns = uint(data, &c).unwrap_or(0),
             CONTENT_ENCODINGS => t.coding = Coding::read(data, &c),
             VIDEO => video_settings(data, &c, &mut t),
+            ADDITION => {
+                let part = |id: u32| children(data, c.body, c.end).find(|a| a.id == id);
+                let kind = part(ADDITION_TYPE).and_then(|a| uint(data, &a));
+                let known = [b"dvcC", b"dvvC", b"dvwC"].map(|k| u64::from(u32::from_be_bytes(*k)));
+                if kind.is_some_and(|k| known.contains(&k)) {
+                    let record = part(ADDITION_DATA).and_then(|a| data.get(a.body..a.end));
+                    t.dolby = record.and_then(Dolby::read);
+                }
+            }
             AUDIO => {
                 for a in children(data, c.body, c.end) {
                     match a.id {
@@ -1292,6 +1307,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
             mirror: t.mirror,
             timescale: 1_000_000,
             colour: t.colour,
+            dolby: t.dolby,
             pixel_aspect,
             interlaced: t.interlaced,
             layout: layout(&t.coding),

@@ -109,7 +109,7 @@ impl App {
         side.set_rail_tab(tab);
         side.set_rail_at(tabs.iter().position(|t| *t == tab).unwrap_or(0) as i32);
         self.tabs = tabs;
-        let own = matches!(desk, Desk::Slides | Desk::Paper);
+        let own = matches!(desk, Desk::Slides | Desk::Paper) || self.album.is_some();
         side.set_rail(self.memory.rail(desk::name(desk)).unwrap_or(own));
     }
 
@@ -386,6 +386,11 @@ impl App {
                 return self.leave_show();
             }
             show.over = false;
+        } else if r.has_hidden() {
+            match r.next_shown(forward) {
+                Some(to) => r.strip.go(to),
+                None => show.over = forward,
+            }
         } else if !r.strip.turn(forward) {
             show.over = forward;
         }
@@ -454,7 +459,11 @@ impl App {
                     s.over = false;
                 }
                 self.ui().set_show_over(false);
-                if self.reader.is_some() {
+                if let Some(r) = self.reader.as_mut().filter(|r| r.has_hidden()) {
+                    let to = r.edge_shown(a == Act::Start);
+                    r.strip.go(to);
+                    self.layout();
+                } else if self.reader.is_some() {
                     self.go_edge(a == Act::Start);
                 } else {
                     self.edge_photo(a == Act::Start);

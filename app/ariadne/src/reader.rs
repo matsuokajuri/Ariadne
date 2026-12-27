@@ -393,6 +393,8 @@ struct Thumbs {
     have: RefCell<HashMap<u32, (u8, Image)>>,
     /// 画不出来的。
     broken: RefCell<HashSet<u32>>,
+    /// 隐藏的幻灯片。
+    hidden: Vec<u32>,
     /// 最近露过面的，先画最后要的。
     asked: RefCell<VecDeque<u32>>,
     tone: Cell<u8>,
@@ -428,6 +430,7 @@ impl Model for Thumbs {
             number: self.numbers.called(n).into(),
             name: slint::SharedString::default(),
             broken: self.broken.borrow().contains(&n),
+            hidden: self.hidden.contains(&n),
             aspect: w / h.max(1.0),
         })
     }
@@ -613,6 +616,7 @@ impl Reader {
             sizes: RefCell::new(sizes),
             have: RefCell::default(),
             broken: RefCell::default(),
+            hidden: ariadne_read::office::hidden(&*doc).to_vec(),
             asked: RefCell::default(),
             tone: Cell::new(tone),
             numbers: numbers.clone(),
@@ -653,6 +657,21 @@ impl Reader {
         };
         r.show_tone(ui);
         r
+    }
+
+    /// 放映时从现在这一张往前、往后，跳过隐藏的；没有了是 `None`。
+    pub fn next_shown(&self, forward: bool) -> Option<u32> {
+        let (here, n) = (self.strip.page(), self.strip.count());
+        next_shown(&self.thumbs.hidden, here, n, forward)
+    }
+
+    /// 放映的第一张、最后一张。
+    pub fn edge_shown(&self, start: bool) -> u32 {
+        edge_shown(&self.thumbs.hidden, self.strip.count(), start)
+    }
+
+    pub fn has_hidden(&self) -> bool {
+        !self.thumbs.hidden.is_empty()
     }
 
     fn show_tone(&mut self, ui: &AppWindow) {
@@ -1091,9 +1110,47 @@ impl Reader {
     }
 }
 
+fn next_shown(hidden: &[u32], here: u32, n: u32, forward: bool) -> Option<u32> {
+    let shown = |p: &u32| !hidden.contains(p);
+    if forward {
+        (here + 1..n).find(shown)
+    } else {
+        (0..here).rev().find(shown)
+    }
+}
+
+/// 全都隐藏了就还是头尾。
+fn edge_shown(hidden: &[u32], n: u32, start: bool) -> u32 {
+    let shown = |p: &u32| !hidden.contains(p);
+    if start {
+        (0..n).find(shown).unwrap_or(0)
+    } else {
+        (0..n).rev().find(shown).unwrap_or(n.saturating_sub(1))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_show_leaves_out_hidden_slides() {
+        let hidden = [0, 2, 3, 5];
+        assert_eq!(
+            (edge_shown(&hidden, 6, true), edge_shown(&hidden, 6, false)),
+            (1, 4)
+        );
+        assert_eq!(next_shown(&hidden, 1, 6, true), Some(4));
+        assert_eq!(next_shown(&hidden, 4, 6, false), Some(1));
+        assert_eq!(next_shown(&hidden, 4, 6, true), None);
+        assert_eq!(next_shown(&hidden, 1, 6, false), None);
+        // 从隐藏的那张开始放的。
+        assert_eq!(next_shown(&hidden, 2, 6, true), Some(4));
+        assert_eq!(
+            (edge_shown(&[0, 1], 2, true), edge_shown(&[0, 1], 2, false)),
+            (0, 1)
+        );
+    }
 
     #[test]
     fn see_through_pages_lie_on_white() {

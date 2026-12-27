@@ -401,6 +401,9 @@ pub(crate) fn facts(
             .filter(|&(h, w)| h > 0 && w > 0 && h != w),
         hdr,
         interlaced,
+        dolby: v
+            .and_then(|v| v.dolby)
+            .map(|d| (d.profile, d.own_colours())),
         profile: None,
         unplayable,
         silent_reason,

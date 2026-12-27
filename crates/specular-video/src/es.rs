@@ -232,7 +232,7 @@ impl Bits<'_> {
 
 /// What H.264 order counts need from a sequence parameter set.
 #[derive(Clone, Copy, Debug, Default)]
-struct AvcSps {
+pub(crate) struct AvcSps {
     log2_frame_num: u32,
     poc_type: u32,
     log2_poc_lsb: u32,
@@ -240,7 +240,7 @@ struct AvcSps {
     separate_planes: bool,
 }
 
-fn avc_sps(nal: &[u8]) -> Option<(u32, AvcSps)> {
+pub(crate) fn avc_sps(nal: &[u8]) -> Option<(u32, AvcSps)> {
     let rbsp = unescape(nal.get(1..)?);
     let mut b = Bits { b: &rbsp, p: 0 };
     let profile = b.u(8)?;
@@ -298,7 +298,7 @@ fn avc_sps(nal: &[u8]) -> Option<(u32, AvcSps)> {
 }
 
 /// (pps id, sps id, bottom_field_pic_order_in_frame_present).
-fn avc_pps(nal: &[u8]) -> Option<(u32, u32, bool)> {
+pub(crate) fn avc_pps(nal: &[u8]) -> Option<(u32, u32, bool)> {
     let rbsp = unescape(nal.get(1..)?);
     let mut b = Bits { b: &rbsp, p: 0 };
     let (pps, sps) = (b.ue()?, b.ue()?);
@@ -306,14 +306,16 @@ fn avc_pps(nal: &[u8]) -> Option<(u32, u32, bool)> {
     Some((pps, sps, b.u(1)? == 1))
 }
 
-/// A slice's start: (first_mb_in_slice, frame_num, field, bottom, poc lsb).
-struct AvcSlice {
+/// A slice's start.
+pub(crate) struct AvcSlice {
     first_mb: u32,
-    frame_num: u32,
+    pub(crate) frame_num: u32,
+    /// A field's: whether it is the bottom one.
+    pub(crate) bottom: Option<bool>,
     poc_lsb: u32,
 }
 
-fn avc_slice(
+pub(crate) fn avc_slice(
     nal: &[u8],
     sps: &HashMap<u32, AvcSps>,
     pps: &HashMap<u32, (u32, bool)>,
@@ -329,8 +331,9 @@ fn avc_slice(
         b.u(2)?;
     }
     let frame_num = b.u(s.log2_frame_num)?;
+    let mut bottom = None;
     if !s.frame_mbs_only && b.u(1)? == 1 {
-        b.u(1)?;
+        bottom = Some(b.u(1)? == 1);
     }
     if idr {
         b.ue()?;
@@ -344,6 +347,7 @@ fn avc_slice(
         AvcSlice {
             first_mb,
             frame_num,
+            bottom,
             poc_lsb,
         },
         s,

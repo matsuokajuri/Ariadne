@@ -5,6 +5,7 @@ use std::io::Read;
 
 use super::{hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
 use crate::office::bend;
+use crate::office::depth::Extrusion;
 use crate::office::xml::escape;
 
 /// 1 点是多少 EMU。
@@ -408,6 +409,10 @@ pub trait Host {
     fn color(&self, index: u32) -> [u8; 3];
     /// 第几张图片（从 1 起）的引用编号。
     fn picture(&mut self, index: u32) -> Option<String>;
+    /// 直接写在属性里、没进图片库的图片。
+    fn embed(&mut self, _b: Blip) -> Option<String> {
+        None
+    }
     /// 形状里的文字：`<bodyPr>` 之后的部分。
     fn text(&mut self, s: &Shape<'_>) -> Option<String>;
     /// 图表、表格之类自己处理的；写了就返回 `true`。
@@ -482,6 +487,12 @@ fn solid(c: [u8; 3], alpha: Option<f64>) -> String {
 }
 
 pub fn fill(p: &Props<'_>, host: &mut dyn Host) -> String {
+    let picture = |host: &mut dyn Host| {
+        if let Some(b) = p.data(390).and_then(|d| records(d).first().and_then(blip)) {
+            return host.embed(b);
+        }
+        p.get(390).and_then(|i| host.picture(i))
+    };
     if !p.flag(447, 4).unwrap_or(true) {
         return "<noFill/>".into();
     }
@@ -491,12 +502,20 @@ pub fn fill(p: &Props<'_>, host: &mut dyn Host) -> String {
     let (oa, ob) = (p.fixed(386), p.fixed(388));
     match p.get(384).unwrap_or(0) {
         1 => {
-            // 图案是一小块两色位图，换不成名字，取两种颜色的中间。
-            let m = |i: usize| (u16::from(a[i]) / 2 + u16::from(b[i]) / 2) as u8;
-            solid([m(0), m(1), m(2)], oa)
+            // 图案是一小块黑白位图：黑的换成前景色，白的换成背景色，一格格铺开。
+            let Some(id) = picture(host) else {
+                let m = |i: usize| (u16::from(a[i]) / 2 + u16::from(b[i]) / 2) as u8;
+                return solid([m(0), m(1), m(2)], oa);
+            };
+            let ink = |c| format!("<srgbClr val=\"{}\"/>", hex(c));
+            format!(
+                "<blipFill><blip r:embed=\"{id}\"><duotone>{}{}</duotone></blip><tile sx=\"100000\" sy=\"100000\"/></blipFill>",
+                ink(a),
+                ink(b)
+            )
         }
         t @ (2 | 3) => {
-            let Some(id) = p.get(390).and_then(|i| host.picture(i)) else {
+            let Some(id) = picture(host) else {
                 return solid(a, oa);
             };
             let how = if t == 2 {
@@ -530,8 +549,11 @@ pub fn fill(p: &Props<'_>, host: &mut dyn Host) -> String {
             if list.len() < 2 {
                 list = vec![(0.0, a, oa), (1.0, b, ob)];
             }
-            // 焦点是渐变结束的位置；在中间的，走到头再折回来。
-            if focus < 0.0 {
+            let round = matches!(t, 5 | 6);
+            let turn = p.fixed(395).unwrap_or(0.0);
+            // 焦点是渐变结束的位置；在中间的，走到头再折回来。焦点是 0 的，第二种颜色
+            // 在开头，-100% 也一样；角度是负的，再反一次。
+            if (focus <= 0.0) != (turn < 0.0 && !round) {
                 list = list
                     .into_iter()
                     .rev()
@@ -546,20 +568,27 @@ pub fn fill(p: &Props<'_>, host: &mut dyn Host) -> String {
                     .rev()
                     .map(|(at, c, o)| (1.0 - at * (1.0 - f), *c, *o));
                 list = there.chain(and_back).collect();
-            } else if f < 0.01 && t != 7 && t != 4 {
-                // 从中间往外的，次序不用变。
             }
-            let mut s = String::from("<gradFill rotWithShape=\"1\"><gsLst>");
-            if matches!(t, 5 | 6) {
-                // 从角上或中间散开。
+            // 跟不跟着形状转，不说就是不跟。
+            let mut s = format!(
+                "<gradFill rotWithShape=\"{}\"><gsLst>",
+                u8::from(p.flag(447, 5) == Some(true))
+            );
+            for (at, c, o) in &list {
+                s.push_str(&stop(*at, *c, *o));
+            }
+            if round {
+                // 从角上或中间散开。中心落在形状外面的，是新软件里画的圆形渐变。
                 let e = |i: u16| p.fixed(i).unwrap_or(0.0);
                 let (l, u, r, d) = (e(397), e(398), e(399), e(400));
-                for (at, c, o) in list.iter().rev() {
-                    s.push_str(&stop(1.0 - at, *c, *o));
-                }
-                let k = |v: f64| (v.clamp(0.0, 1.0) * 1e5) as i64;
+                let way = if [l, u, r, d].iter().all(|v| (-0.001..=1.001).contains(v)) {
+                    "rect"
+                } else {
+                    "circle"
+                };
+                let k = |v: f64| (v.clamp(-10.0, 10.0) * 1e5) as i64;
                 s.push_str(&format!(
-                    "</gsLst><path path=\"rect\"><fillToRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/></path></gradFill>",
+                    "</gsLst><path path=\"{way}\"><fillToRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/></path></gradFill>",
                     k(l),
                     k(u),
                     k(1.0 - r),
@@ -567,14 +596,8 @@ pub fn fill(p: &Props<'_>, host: &mut dyn Host) -> String {
                 ));
                 return s;
             }
-            for (at, c, o) in &list {
-                s.push_str(&stop(*at, *c, *o));
-            }
-            // 老格式的角度是从下往上、逆时针数的。
-            let turn = p.fixed(395).unwrap_or(0.0);
+            // 老格式的角度从正下方起、逆时针数。
             let angle = (90.0 - turn).rem_euclid(360.0);
-            // 0 度时第一种颜色在上面。
-            let angle = if turn.abs() < 0.01 { 90.0 } else { angle };
             s.push_str(&format!(
                 "</gsLst><lin ang=\"{}\" scaled=\"0\"/></gradFill>",
                 (angle * 60000.0) as i64
@@ -667,6 +690,43 @@ pub fn shadow(p: &Props<'_>, host: &dyn Host) -> String {
         hex(c),
         (p.fixed(516).unwrap_or(1.0).clamp(0.0, 1.0) * 1e5) as u32
     )
+}
+
+/// 立体的样式，写成三维格式；`size` 是形状的大小。
+fn extrusion(p: &Props<'_>, size: (f64, f64), host: &dyn Host) -> String {
+    if p.flag(703, 3) != Some(true) {
+        return String::new();
+    }
+    let usual = Extrusion::default();
+    let long = |id: u16, d: f64| p.get(id).map_or(d, |v| f64::from(v as i32));
+    Extrusion {
+        depth: long(644, 0.0) + long(645, usual.depth),
+        turn: (p.fixed(705).unwrap_or(0.0), p.fixed(704).unwrap_or(0.0)),
+        parallel: p.flag(767, 2).unwrap_or(true),
+        skew: (
+            long(721, 50.0) / 100.0,
+            p.fixed(720).unwrap_or(usual.skew.1),
+        ),
+        eye: [
+            long(715, usual.eye[0]),
+            long(716, usual.eye[1]),
+            long(717, usual.eye[2]),
+        ],
+        origin: (
+            p.fixed(718).unwrap_or(usual.origin.0),
+            p.fixed(719).unwrap_or(usual.origin.1),
+        ),
+        color: (p.flag(703, 1) == Some(true)).then(|| {
+            let fill = p.get(385).unwrap_or(0xFF_FFFF);
+            hex(color(p.get(647).unwrap_or(fill), fill, host))
+        }),
+    }
+    .xml(size)
+}
+
+/// 影子和立体。
+pub fn effects(p: &Props<'_>, size: (f64, f64), host: &dyn Host) -> String {
+    format!("{}{}", shadow(p, host), extrusion(p, size, host))
 }
 
 /// 老的形状编号和新名字。
@@ -1337,6 +1397,8 @@ fn freeform(p: &Props<'_>, room: (f64, f64)) -> Option<String> {
 }
 
 /// 放在哪、转多少、翻不翻。竖着转了 90 度左右的，写的是转完以后的框。
+///
+/// 老格式是先转再翻，新的写法是先翻再转：只往一个方向翻过的，角度要反过来。
 pub fn xfrm(s: &Shape<'_>, [x, y, w, h]: [f64; 4]) -> (String, f64, f64) {
     let turn = s.turn();
     let on_side = (45.0..135.0).contains(&turn) || (225.0..315.0).contains(&turn);
@@ -1344,6 +1406,12 @@ pub fn xfrm(s: &Shape<'_>, [x, y, w, h]: [f64; 4]) -> (String, f64, f64) {
         (x + (w - h) / 2.0, y + (h - w) / 2.0, h, w)
     } else {
         (x, y, w, h)
+    };
+    let once = (s.flags & 0x40 != 0) != (s.flags & 0x80 != 0);
+    let turn = if once {
+        (-turn).rem_euclid(360.0)
+    } else {
+        turn
     };
     let mut a = String::new();
     if turn != 0.0 {
@@ -1365,6 +1433,16 @@ pub fn xfrm(s: &Shape<'_>, [x, y, w, h]: [f64; 4]) -> (String, f64, f64) {
     (t, w, h)
 }
 
+/// 文字竖着排的写法。
+pub fn upright(p: &Props<'_>) -> &'static str {
+    match p.get(136).unwrap_or(0) {
+        1 | 5 => " vert=\"eaVert\"",
+        2 => " vert=\"vert270\"",
+        3 => " vert=\"vert\"",
+        _ => "",
+    }
+}
+
 fn body(p: &Props<'_>) -> String {
     let side = |id: u16, d: u32| p.get(id).unwrap_or(d) as i32;
     let anchor = match p.get(135).unwrap_or(0) {
@@ -1375,12 +1453,7 @@ fn body(p: &Props<'_>) -> String {
         5 | 7 => "b\" anchorCtr=\"1",
         _ => "t\" anchorCtr=\"0",
     };
-    let vert = match p.get(136).unwrap_or(0) {
-        1 | 5 => " vert=\"eaVert\"",
-        2 => " vert=\"vert270\"",
-        3 => " vert=\"vert\"",
-        _ => "",
-    };
+    let vert = upright(p);
     format!(
         "<bodyPr lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\" wrap=\"{}\"{vert}>{}</bodyPr>",
         side(129, 91440),
@@ -1567,7 +1640,7 @@ fn draw_deep(
         tag.1,
         s.id,
         tag.2,
-        shadow(&p, host)
+        effects(&p, (w, h), host)
     ));
     if let Some(t) = words {
         let b = if art { String::new() } else { body(&p) };
@@ -1626,6 +1699,90 @@ mod tests {
             "{out}"
         );
         assert!(crate::office::xml::parse(&out).is_some());
+    }
+
+    /// 渐变的起止颜色和方向。
+    #[test]
+    fn gradients_run_the_right_way() {
+        let of = |kind: u32, angle: i32, focus: i32| {
+            let mut p = Props::default();
+            p.put(384, kind, &[]);
+            p.put(385, 0x00_00FF, &[]);
+            p.put(387, 0xFF_0000, &[]);
+            p.put(395, (angle * 65536) as u32, &[]);
+            p.put(396, focus as u32, &[]);
+            let x = crate::office::xml::parse(&fill(&p, &mut Plain)).unwrap();
+            let list: String = x
+                .kid("gsLst")
+                .unwrap()
+                .all("gs")
+                .map(|g| match g.kid("srgbClr").and_then(|c| c.at("val")) {
+                    Some("FF0000") => 'a',
+                    _ => 'b',
+                })
+                .collect();
+            let way = x.kid("lin").and_then(|l| l.num("ang"));
+            (list, way.map(|a| a / 60000.0))
+        };
+        // 焦点是 0，第二种颜色在上面；是 100，第一种在上面。
+        assert_eq!(of(7, 0, 0), ("ba".into(), Some(90.0)));
+        assert_eq!(of(7, 0, 100), ("ab".into(), Some(90.0)));
+        // 负的角度：第一种颜色在左边（从右往左数）。
+        assert_eq!(of(7, -90, 100), ("ba".into(), Some(180.0)));
+        assert_eq!(of(7, 90, 0), ("ba".into(), Some(0.0)));
+        // 焦点在中间，走到头再折回来。
+        assert_eq!(of(7, 0, 50).0, "abba");
+        assert_eq!(of(7, -90, 50).0, "baab");
+        // 从中心散开的，第一站是中心，和角度无关。
+        assert_eq!(of(6, 0, 0), ("ba".into(), None));
+        assert_eq!(of(6, -90, 100), ("ab".into(), None));
+    }
+
+    /// 图片直接写在属性里的，也用得上；画立体的，写成三维格式。
+    #[test]
+    fn fills_and_solids_are_carried_over() {
+        struct Keeps(Vec<Blip>);
+        impl Host for Keeps {
+            fn color(&self, _: u32) -> [u8; 3] {
+                [0; 3]
+            }
+            fn picture(&mut self, _: u32) -> Option<String> {
+                None
+            }
+            fn embed(&mut self, b: Blip) -> Option<String> {
+                self.0.push(b);
+                Some("own".into())
+            }
+            fn text(&mut self, _: &Shape<'_>) -> Option<String> {
+                None
+            }
+        }
+        let mut png = vec![0x00, 0x6E, 0x1E, 0xF0, 20, 0, 0, 0];
+        png.extend([7; 17]);
+        png.extend([1, 2, 3]);
+        let mut p = Props::default();
+        p.put(384, 3, &[]);
+        p.put(390, png.len() as u32, &png);
+        let mut host = Keeps(Vec::new());
+        let s = fill(&p, &mut host);
+        assert!(
+            s.contains("r:embed=\"own\"") && s.contains("<stretch>"),
+            "{s}"
+        );
+        assert_eq!(
+            (host.0[0].ext, &host.0[0].bytes[..]),
+            ("png", &[1, 2, 3][..])
+        );
+
+        assert_eq!(effects(&p, (1.0, 1.0), &Plain), "");
+        p.put(703, 0xA_000A, &[]);
+        p.put(647, 0x00_00C0, &[]);
+        p.put(645, 25400, &[]);
+        let s = effects(&p, (1.0, 1.0), &Plain);
+        assert!(
+            s.contains("extrusionH=\"25400\"") && s.contains("C00000"),
+            "{s}"
+        );
     }
 
     #[test]

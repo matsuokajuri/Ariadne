@@ -27,7 +27,7 @@
 //! JPEG, JPEG 2000, JPEG XS, FFV1 ([`ffv1`]), uncompressed video ([`rawvid`]), and the old
 //! codecs QuickTime Animation, Cinepak, Microsoft Video 1, Microsoft RLE, Apple SMC and
 //! Apple Video, Flash Screen Video 1 and 2 ([`oldvid`]), CineForm, HAP and VC-2 / Dirac
-//! ([`newvid`]). Refused by name: DNxHD/DNxHR, VVC, Dolby Vision, ProRes RAW, WMV 7/8,
+//! ([`newvid`]). Refused by name: DNxHD/DNxHR, VVC, ProRes RAW, WMV 7/8,
 //! Microsoft MPEG-4, RealVideo, VP6, Indeo, AVC-Intra without parameter sets and the rest the
 //! Info panel names.
 
@@ -41,8 +41,10 @@ pub mod audio;
 pub mod avi;
 pub mod captions;
 mod cdg;
+pub mod cue;
 pub mod deint;
 pub mod dialogue;
+pub mod dolby;
 mod dsd_files;
 mod dshow;
 pub mod dsp;

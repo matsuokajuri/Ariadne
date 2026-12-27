@@ -73,6 +73,9 @@ struct TextStyle {
     underline: bool,
     strike: bool,
     letter_spacing: f64,
+    /// Raised or lowered, and how much smaller: parts of the size.
+    rise: f64,
+    shrink: f64,
 }
 
 impl Default for TextStyle {
@@ -86,6 +89,8 @@ impl Default for TextStyle {
             underline: false,
             strike: false,
             letter_spacing: 0.0,
+            rise: 0.0,
+            shrink: 1.0,
         }
     }
 }
@@ -137,6 +142,20 @@ fn apply_text(t: &mut TextStyle, p: &Props, styles: &Styles) {
     }
     if let Some(l) = p.get("letter-spacing") {
         t.letter_spacing = length(l).unwrap_or(0.0);
+    }
+    if let Some(v) = p.get("text-position") {
+        let mut v = v.split_whitespace();
+        t.rise = match v.next() {
+            Some("super") => 0.33,
+            Some("sub") => -0.14,
+            Some(k) => percent(k).unwrap_or(0.0),
+            None => 0.0,
+        };
+        t.shrink = v
+            .next()
+            .and_then(percent)
+            .filter(|s| (0.01..=4.0).contains(s))
+            .unwrap_or(if t.rise == 0.0 { 1.0 } else { 0.58 });
     }
 }
 
@@ -1556,6 +1575,30 @@ impl<'a> Ctx<'a> {
             r.height().max(0.0),
         );
         t.valign = valign;
+        // Set down the page, the box's sides change places: the first line is at the right,
+        // and lines begin at the top.
+        t.vertical = style
+            .paragraph
+            .get("writing-mode")
+            .map(String::as_str)
+            .or(style.g("writing-mode"))
+            .is_some_and(|m| m.starts_with("tb"));
+        if t.vertical {
+            t.valign = match style.g("textarea-horizontal-align") {
+                Some("center") => VAlign::Middle,
+                Some("left") => VAlign::Bottom,
+                Some("right") => VAlign::Top,
+                _ if frame => VAlign::Top,
+                _ => VAlign::Middle,
+            };
+            for q in &mut paras {
+                match (q.align, valign) {
+                    (HAlign::Left, VAlign::Middle) => q.align = HAlign::Centre,
+                    (HAlign::Left, VAlign::Bottom) => q.align = HAlign::Right,
+                    _ => {}
+                }
+            }
+        }
         // Word wrap is a custom-shape setting; other text grows sideways only when asked.
         t.wrap = if shape.tag_name().name() == "custom-shape" {
             style.g("wrap-option") != Some("no-wrap")
@@ -1564,7 +1607,7 @@ impl<'a> Ctx<'a> {
         };
         t.paragraphs = paras;
         let fit = style.g("fit-to-size").unwrap_or("false");
-        if matches!(fit, "true" | "all") {
+        if matches!(fit, "true" | "all") && !t.vertical {
             // Fit to frame: the text, unwrapped, stretched to fill the box.
             let (w, h) = natural_size(&t.paragraphs, None);
             if w > 0.0 && h > 0.0 {
@@ -1579,12 +1622,17 @@ impl<'a> Ctx<'a> {
             || style.g("shrink-to-fit") == Some("true")
         {
             // Shrink on overflow: the largest scale (down to 1/10) whose wrapped text fits.
-            let need = |k: f64| natural_size(&t.paragraphs, Some((t.width, k))).1 * k;
-            if need(1.0) > t.height {
+            let (across, along) = if t.vertical {
+                (t.height, t.width)
+            } else {
+                (t.width, t.height)
+            };
+            let need = |k: f64| natural_size(&t.paragraphs, Some((across, k))).1 * k;
+            if need(1.0) > along {
                 let (mut lo, mut hi) = (0.1, 1.0);
                 for _ in 0..12 {
                     let mid = (lo + hi) / 2.0;
-                    if need(mid) > t.height {
+                    if need(mid) > along {
                         hi = mid;
                     } else {
                         lo = mid;
@@ -1599,6 +1647,7 @@ impl<'a> Ctx<'a> {
                     for r in &mut p.runs {
                         r.size *= lo;
                         r.letter_spacing *= lo;
+                        r.rise *= lo;
                     }
                 }
             }
@@ -1608,7 +1657,7 @@ impl<'a> Ctx<'a> {
             .and_then(|c| c.parse::<usize>().ok())
             .unwrap_or(1)
             .clamp(1, 16);
-        if cols > 1 && t.wrap && t.height > 1.0 {
+        if cols > 1 && t.wrap && t.height > 1.0 && !t.vertical {
             // Columns: the text flows down one column-wide strip; column k shows its k-th
             // box-high slice.
             let gap = style
@@ -1991,12 +2040,12 @@ fn run_of(text: &str, ts: &TextStyle) -> Run {
         family: ts.family.clone(),
         bold: ts.bold,
         italic: ts.italic,
-        size: ts.size,
+        size: ts.size * ts.shrink,
         color: ts.color,
         underline: ts.underline,
         strike: ts.strike,
         letter_spacing: ts.letter_spacing,
-        rise: 0.0,
+        rise: ts.size * ts.rise,
     }
 }
 

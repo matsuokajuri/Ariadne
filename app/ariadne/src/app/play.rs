@@ -6,6 +6,7 @@ use specular_core::{PixelLayout, YuvMatrix};
 use super::*;
 use crate::Picture;
 use crate::faces::Faces;
+use crate::text::Tongue;
 
 /// 放完一首以后（记在 `Memory` 里的数）：1 整张循环，2 单曲循环，3 随机。
 const LOOP: u8 = 1;
@@ -47,7 +48,8 @@ impl App {
         } else {
             self.tracks.clone()
         };
-        let order = if list.contains(&self.at) {
+        // 循环和随机是音乐页上选的，几集视频一集接一集放。
+        let order = if list.contains(&self.at) && self.sings() {
             self.memory.order()
         } else {
             0
@@ -92,8 +94,11 @@ impl App {
         }
     }
 
-    /// 音乐页上的上一首、下一首：只在曲目里走。
+    /// 音乐页上的上一首、下一首：只在曲目里走；整轨唱片先在它里面走。
     pub(super) fn step_track(&mut self, forward: bool) {
+        if self.step_piece(forward) {
+            return;
+        }
         if forward {
             if !self.next_track(false) {
                 self.toast(t!("已经是最后一首"));
@@ -134,6 +139,108 @@ impl App {
     pub(super) fn set_order(&mut self, o: u8) {
         self.memory.set_order(o);
         self.ui().set_order(o.into());
+        self.go_round_piece();
+    }
+
+    // --- 整轨唱片 ---
+
+    /// 正放着整轨唱片里的哪一首。
+    pub(super) fn piece(&self) -> Option<&Named> {
+        Some(&self.album.as_ref()?.0.get(self.piece?)?.1)
+    }
+
+    /// 知道了每一首从哪里开始：列在左边，歌名跟着放到的地方换。
+    pub(super) fn show_album(&mut self, mut a: cue::Album) {
+        let total = self.playing.as_ref().and_then(Playing::duration);
+        let total = total.unwrap_or_default();
+        // 单子和文件对不上的，后面几首不在里面。
+        a.0.retain(|s| s.0 < total.as_secs_f64());
+        let ui = self.ui();
+        if a.0.len() < 2 {
+            // 一首一个文件的：标签里没有名字才用单子上的。
+            let bare = self.song().zip(self.path());
+            let bare = bare.is_some_and(|(s, p)| s.named == Named::of_file(p));
+            if bare && let Some((_, n)) = a.0.pop() {
+                if let Some(s) = self.item.as_mut().and_then(|i| i.song.as_mut()) {
+                    s.named = n;
+                }
+                self.name_song();
+            }
+            return;
+        }
+        self.marks = a.0.iter().map(|s| s.0).collect();
+        // 每一首的歌手都一样，就不用一首一首地写。
+        let alike = a.0.windows(2).all(|w| w[0].1.artist == w[1].1.artist);
+        ui.set_chapters(choices(a.0.iter().map(|(t, n)| Choice {
+            text: match alike || n.artist.is_empty() {
+                true => n.title.as_str().into(),
+                false => ariadne_lang::row(&[&n.title, &n.artist], " · ").into(),
+            },
+            note: clock(Duration::from_secs_f64(*t), total).into(),
+            ..Choice::default()
+        })));
+        self.album = Some(a);
+        self.piece = None;
+        ui.set_pieces(true);
+        self.show_rail(false);
+        self.follow_album(Instant::now());
+    }
+
+    fn name_song(&mut self) {
+        let Some(s) = self.song() else { return };
+        let n = self.piece().unwrap_or(&s.named);
+        let ui = self.ui();
+        ui.set_song_title(n.title.as_str().into());
+        ui.set_song_artist(either(&n.artist, &s.named.artist).into());
+        ui.set_song_album(either(&n.album, &s.named.album).into());
+        // 系统的媒体控件上也换。
+        self.recount_controls();
+    }
+
+    /// 放到了另一首。
+    fn follow_album(&mut self, now: Instant) {
+        let (Some(a), Some(p)) = (&self.album, &self.playing) else {
+            return;
+        };
+        let at = a.at(p.time(now).as_secs_f64());
+        if at != self.piece {
+            self.piece = at;
+            self.name_song();
+            self.go_round_piece();
+        }
+    }
+
+    /// 单曲循环时反复放的是这一首，不是整张。
+    fn go_round_piece(&mut self) {
+        let one = self.memory.order() == ONE;
+        let Some(p) = &mut self.playing else { return };
+        let end = p.duration().unwrap_or_default().as_secs_f64();
+        let span = self.album.as_ref().zip(self.piece.filter(|_| one));
+        let span = span.and_then(|(a, i)| a.span(i, end));
+        let time = Duration::from_secs_f64;
+        p.set_piece(span.map(|(a, b)| (time(a), time(b))));
+    }
+
+    /// 在整轨唱片里往前、往后一首；没有就是 `false`。
+    fn step_piece(&mut self, forward: bool) -> bool {
+        let (Some(a), Some(p)) = (&self.album, &mut self.playing) else {
+            return false;
+        };
+        let t = p.time(Instant::now()).as_secs_f64();
+        let i = a.at(t).unwrap_or(0);
+        let to = match forward {
+            true => i + 1,
+            // 放了一会儿的，先回到这一首的开头。
+            false if t - a.0[i].0 > 3.0 => i,
+            false => match i.checked_sub(1) {
+                Some(i) => i,
+                None => return false,
+            },
+        };
+        let Some(s) = a.0.get(to) else { return false };
+        p.seek(Duration::from_secs_f64(s.0));
+        self.tick();
+        true
     }
 
     /// 放完了。
@@ -161,6 +268,9 @@ impl App {
         self.save_later();
         self.mark = None;
         self.marks.clear();
+        self.album = None;
+        self.piece = None;
+        self.ui().set_pieces(false);
         self.subs = None;
         self.voices = Voices::default();
         self.searching = false;
@@ -210,7 +320,15 @@ impl App {
             left.position = None;
         }
         let reel = self.item.as_mut().and_then(|i| i.reel.take());
-        match Playing::new(&session, true, reel, left.voice, sound, self.waker()) {
+        match Playing::new(
+            &session,
+            true,
+            self.auto,
+            reel,
+            left.voice,
+            sound,
+            self.waker(),
+        ) {
             Ok(p) => self.playing = p,
             Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
         }
@@ -338,6 +456,7 @@ impl App {
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
+            let own = self.cue.clone();
             specular_thread::spawn("ariadne-extras", move || {
                 // 旁边的字幕文件很快就能找到，先说。
                 if let Some(search) = search {
@@ -348,6 +467,11 @@ impl App {
                 let x = specular_video::extras::read_source(&source);
                 let _ = tx.send(Reply::Extras(seq, Box::new(x)));
                 wake();
+                // 旁边的 .cue 比标签里的先算。
+                if !video && let Some(a) = cue::beside(&path, own.as_deref()) {
+                    let _ = tx.send(Reply::Album(seq, a));
+                    wake();
+                }
             });
         }
     }
@@ -429,6 +553,7 @@ impl App {
             tracks::read(
                 self.listed.clone(),
                 at,
+                self.cue.clone(),
                 self.list_cancel.clone(),
                 move |names| {
                     let _ = tx.send(Reply::Names(seq, names));
@@ -534,6 +659,7 @@ impl App {
             self.toast(&broken(&e));
         }
         self.show_transport(now);
+        self.follow_album(now);
         self.tell_controls();
         if let Some(at) = r.next_deadline {
             self.after(
@@ -626,11 +752,13 @@ impl App {
             .iter()
             .map(|c| (c.start_us - from).max(0) as f64 / 1e6)
             .collect();
+        let own = ariadne_lang::current().tag;
+        let tongue = Tongue::of(x.chapters.iter().filter_map(|c| c.name(own)));
         let rows = x.chapters.iter().zip(&self.marks).enumerate();
         self.ui().set_chapters(choices(rows.map(|(i, (c, t))| {
             let name = c
-                .name(ariadne_lang::current().tag)
-                .map(|n| crate::text::readable(n.trim()))
+                .name(own)
+                .map(|n| tongue.read(n.trim()))
                 .filter(|n| !n.is_empty());
             Choice {
                 text: name.unwrap_or_else(|| tf!("第 {n} 章", n = i + 1)).into(),
@@ -1140,6 +1268,9 @@ impl App {
         let Some(words) = Words::read(file) else {
             return self.toast(t!("无法读取此歌词文件"));
         };
+        if !words.timed && self.roll().is_some() {
+            return self.toast(t!("此歌词文件没有时间信息，无法随 MIDI 乐曲显示"));
+        }
         if let Some(s) = self.item.as_mut().and_then(|i| i.song.as_mut()) {
             s.words = Some(words);
         }
@@ -1372,6 +1503,10 @@ fn broken(why: &str) -> String {
     } else {
         t!("播放中断：后续画面已损坏").into()
     }
+}
+
+fn either<'a>(a: &'a str, b: &'a str) -> &'a str {
+    if a.is_empty() { b } else { a }
 }
 
 #[cfg(test)]

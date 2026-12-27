@@ -7,6 +7,7 @@
 //! comment), and karaoke lyrics (`.kar`: text events with `/` and `\` line breaks, `@`
 //! lines naming the song).
 
+use crate::sung::Syllable;
 use crate::{Result, bad};
 
 /// A channel event's kind.
@@ -140,7 +141,7 @@ pub fn parse(d: &[u8]) -> Result<Song> {
         ..Song::default()
     };
     let mut texts: Vec<(u64, u16, String)> = Vec::new();
-    let mut lyric_events: Vec<(u64, u16, u32, String)> = Vec::new();
+    let mut syllables: Vec<Syllable> = Vec::new();
     let mut kar = false;
     let mut offset_tick = 0u64; // format 2: tracks follow each other
     let mut track = 0u16;
@@ -172,8 +173,9 @@ pub fn parse(d: &[u8]) -> Result<Song> {
             }
             let s = if first & 0x80 != 0 { first } else { status };
             match s {
+                // Running status should end here and at system exclusive messages, but there
+                // are files that go on with it, and no other reading of such bytes.
                 0xFF => {
-                    status = 0;
                     let Some(&kind) = t.get(p) else { break };
                     p += 1;
                     let Some(n) = vlq(t, &mut p) else { break };
@@ -200,8 +202,12 @@ pub fn parse(d: &[u8]) -> Result<Song> {
                                 kar = true;
                             }
                             if kind == 0x05 || kind == 0x01 {
-                                lyric_events.push((tick, track, seq, s.clone()));
-                                seq += 1;
+                                syllables.push(Syllable {
+                                    tick,
+                                    track,
+                                    lyric: kind == 0x05,
+                                    bytes: data.to_vec(),
+                                });
                             }
                             texts.push((tick, u16::from(kind) | (track << 8), s));
                         }
@@ -209,7 +215,6 @@ pub fn parse(d: &[u8]) -> Result<Song> {
                     }
                 }
                 0xF0 | 0xF7 => {
-                    status = 0;
                     let Some(n) = vlq(t, &mut p) else { break };
                     let n = n as usize;
                     let Some(data) = t.get(p..p + n) else { break };
@@ -360,12 +365,17 @@ pub fn parse(d: &[u8]) -> Result<Song> {
         .map(|(_, _, s)| s.clone())
         .or_else(|| first(0x03));
     // Karaoke files name the song in "@T" lines.
-    let kar_title = texts
+    let mut named = texts
         .iter()
-        .find(|(_, k, s)| k & 0xFF == 1 && s.starts_with("@T"))
-        .map(|(_, _, s)| s[2..].trim().to_owned());
-    if let Some(t) = kar_title.or(title) {
+        .filter(|(_, k, _)| k & 0xFF == 1)
+        .filter_map(|(_, _, s)| Some(s.strip_prefix("@T")?.trim().to_owned()))
+        .filter(|s| !s.is_empty());
+    if let Some(t) = named.next().or(title) {
         song.info.push(("title", t));
+    }
+    // The second such line is who sings it.
+    if let Some(a) = named.next() {
+        song.info.push(("artist", a));
     }
     if let Some(c) = first(0x02) {
         song.info.push(("copyright", c));
@@ -373,47 +383,7 @@ pub fn parse(d: &[u8]) -> Result<Song> {
     if !kar && let Some(c) = first(0x01) {
         song.info.push(("comment", c));
     }
-    // Lyrics: karaoke text events (or lyric meta events), joined into lines at '/' and '\'.
-    lyric_events.sort_by_key(|e| (e.0, e.1, e.2));
-    let has_lyric_meta = texts.iter().any(|(_, k, _)| k & 0xFF == 5);
-    let mut line = String::new();
-    let mut line_start = None;
-    for (tick, track, _, s) in &lyric_events {
-        let is_meta5 = texts
-            .iter()
-            .any(|(t, k, x)| t == tick && *k == (5 | (track << 8)) && x == s);
-        if kar {
-            if s.starts_with('@') || is_meta5 {
-                continue;
-            }
-        } else if !(has_lyric_meta && is_meta5) {
-            continue;
-        }
-        let us = time_of(*tick);
-        let (brk, rest) = match s.chars().next() {
-            Some('/') | Some('\\') => (true, &s[1..]),
-            _ => (false, s.as_str()),
-        };
-        if (brk || s.ends_with('\n') || s.ends_with('\r')) && !line.trim().is_empty() {
-            if let Some(t) = line_start {
-                song.lyrics.push((t, line.trim().to_owned()));
-            }
-            line.clear();
-            line_start = None;
-        }
-        if line_start.is_none() {
-            line_start = Some(us);
-        }
-        line.push_str(rest.trim_end_matches(['\r', '\n']));
-        if song.lyrics.len() > 10_000 {
-            break;
-        }
-    }
-    if let Some(t) = line_start
-        && !line.trim().is_empty()
-    {
-        song.lyrics.push((t, line.trim().to_owned()));
-    }
+    song.lyrics = crate::sung::lines(&syllables, kar, time_of);
     Ok(song)
 }
 

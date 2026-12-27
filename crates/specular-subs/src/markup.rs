@@ -1,7 +1,8 @@
 //! The light markup of SubRip, Matroska text and WebVTT cue text: `<b>`, `<i>`, `<u>`,
-//! `<font color=…>`, WebVTT's `<c>`, `<v>`, `<lang>` and `<ruby>` (kept as plain text), and
-//! the ASS override blocks some SubRip files carry (`{\an8}`, `{\i1}`). Unknown tags are
-//! dropped, their text kept.
+//! `<font color=… size=…>`, WebVTT's `<c>`, `<v>`, `<lang>` (kept as plain text) and `<ruby>`
+//! (the reading in brackets), and the ASS override blocks some SubRip files carry (`{\an8}`,
+//! `{\i1}`, `{\pos(…)}`). In WebVTT every tag is markup; elsewhere `<…>` that is no tag is what
+//! somebody says (`<<红楼梦>>`, `1 < 2`) and stays.
 
 use crate::{Rgba, Span, TextCue};
 
@@ -170,27 +171,87 @@ pub(crate) fn entity(name: &str) -> Option<char> {
 #[derive(Default)]
 pub(crate) struct Placement {
     pub align: Option<u8>,
+    pub pos: Option<(f32, f32)>,
+}
+
+/// What reads the tags.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tags<'a> {
+    /// The HTML ones people use in SubRip.
+    Html,
+    /// WebVTT's: anything in angle brackets; its style sheet.
+    Vtt(&'a Sheet),
+}
+
+/// WebVTT's `::cue(…)` rules: a selector (`.class`, `b`, `` for all) and what it sets.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sheet(pub Vec<(String, Look)>);
+
+/// What a `::cue` rule sets.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Look {
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<bool>,
+    pub colour: Option<Rgba>,
+}
+
+impl Sheet {
+    /// Applies the rules for `selector`.
+    pub(crate) fn apply(&self, selector: &str, s: &mut Style) {
+        for (_, look) in self.0.iter().filter(|(n, _)| n == selector) {
+            s.bold = look.bold.unwrap_or(s.bold);
+            s.italic = look.italic.unwrap_or(s.italic);
+            s.underline = look.underline.unwrap_or(s.underline);
+            s.colour = look.colour.or(s.colour);
+        }
+    }
+}
+
+/// The height a SubRip's font sizes and positions are measured against (as players that turn
+/// it into ASS do).
+const SCREEN: (f32, f32) = (384.0, 288.0);
+/// The size that is the usual one there.
+const FONT: f32 = 16.0;
+
+/// Whether what is between `<` and `>` is an HTML tag, or a time.
+fn is_tag(inside: &str) -> bool {
+    let s = inside.trim_start_matches('/');
+    let end = s
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(s.len());
+    let known = [
+        "b", "i", "u", "s", "em", "strong", "strike", "del", "ins", "font", "br", "p", "span",
+        "div", "center", "small", "big", "sub", "sup", "ruby", "rt", "rp", "rb", "c", "v", "lang",
+        "html", "body",
+    ];
+    let name = s[..end].to_ascii_lowercase();
+    let after = s[end..].chars().next();
+    let ends = after.is_none_or(|c| c.is_whitespace() || matches!(c, '/' | '.' | '='));
+    // Karaoke times have a fraction; `<12:30>` is something somebody says.
+    let timed = s.contains(':') && s.contains(['.', ',']) && crate::srt::time(s).is_some();
+    ends && known.contains(&name.as_str()) || timed
 }
 
 /// Parses SubRip-style cue text into a cue at the default bottom-centre place.
 pub fn parse(text: &str) -> TextCue {
     let mut place = Placement::default();
-    let lines = parse_into(text, Style::default(), &mut place, true);
+    let lines = parse_into(text, Style::default(), &mut place, Tags::Html);
     TextCue {
         lines,
         align: place.align.unwrap_or(2),
-        pos: None,
+        pos: place.pos,
         margin_v: None,
     }
 }
 
-/// Parses into lines; `entities`: `&amp;` and friends are decoded (WebVTT, and SubRip as
-/// players treat it).
+/// Parses into lines; `&amp;` and friends are decoded (WebVTT, and SubRip as players treat
+/// it).
 pub(crate) fn parse_into(
     text: &str,
     base: Style,
     place: &mut Placement,
-    entities: bool,
+    tags: Tags,
 ) -> Vec<Vec<Span>> {
     let mut out = Lines::with_style(base.clone());
     let mut stack: Vec<(String, Style)> = Vec::new();
@@ -204,9 +265,11 @@ pub(crate) fn parse_into(
             '<' => {
                 if let Some(end) = chars[i + 1..].iter().position(|&c| c == '>') {
                     let tag: String = chars[i + 1..i + 1 + end].iter().collect();
-                    apply_tag(&tag, &mut out, &mut stack);
-                    i += end + 2;
-                    continue;
+                    if tags != Tags::Html || is_tag(&tag) {
+                        apply_tag(&tag, &mut out, &mut stack, tags);
+                        i += end + 2;
+                        continue;
+                    }
                 }
                 out.push_char(c);
             }
@@ -219,7 +282,7 @@ pub(crate) fn parse_into(
                 }
                 out.push_char(c);
             }
-            '&' if entities => {
+            '&' => {
                 let rest: String = chars[i + 1..chars.len().min(i + 12)].iter().collect();
                 if let Some(semi) = rest.find(';')
                     && let Some(ch) = entity(&rest[..semi])
@@ -243,7 +306,7 @@ pub(crate) fn parse_into(
     out.finish()
 }
 
-fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>) {
+fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>, tags: Tags) {
     let tag = tag.trim();
     if let Some(close) = tag.strip_prefix('/') {
         let name = close
@@ -252,7 +315,11 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>) {
             .next()
             .unwrap_or("")
             .to_ascii_lowercase();
+        // `</rt>` may be left out before `</ruby>`.
         if let Some(at) = stack.iter().rposition(|(n, _)| *n == name) {
+            if stack[at..].iter().any(|(n, _)| n == "rt") {
+                out.push_char(')');
+            }
             let (_, saved) = stack[at].clone();
             stack.truncate(at);
             *out.style_mut() = saved;
@@ -261,18 +328,25 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>) {
     }
     // WebVTT timestamps inside a cue (`<00:00:01.500>`) and anything unnamed.
     let name_end = tag
-        .find(|c: char| c == '.' || c.is_whitespace())
+        .find(|c: char| matches!(c, '.' | '/') || c.is_whitespace())
         .unwrap_or(tag.len());
     let name = tag[..name_end].to_ascii_lowercase();
     if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
         return;
     }
+    if name == "br" {
+        out.newline();
+        return;
+    }
     let before = out.style().clone();
     let mut s = before.clone();
     match name.as_str() {
-        "b" => s.bold = true,
-        "i" => s.italic = true,
-        "u" => s.underline = true,
+        "b" | "strong" => s.bold = true,
+        "i" | "em" => s.italic = true,
+        "u" | "ins" => s.underline = true,
+        "rt" => out.push_char('('),
+        // The brackets that `rt` gets here anyway.
+        "rp" => {}
         "font" => {
             let lower = tag.to_ascii_lowercase();
             if let Some(at) = lower.find("color") {
@@ -290,6 +364,19 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>) {
                     s.colour = Some(c);
                 }
             }
+            if let Some(at) = lower.find("size") {
+                let v = tag[at + 4..].trim_start_matches(|c: char| {
+                    c == '=' || c == '"' || c == '\'' || c.is_whitespace()
+                });
+                let v: String = v.chars().take_while(char::is_ascii_digit).collect();
+                // Up to 7 it is one of HTML's steps, 3 the usual one.
+                let scale = match v.parse::<f32>() {
+                    Ok(n) if n >= 8.0 => Some(n / FONT),
+                    Ok(n) if n >= 1.0 => Some(1.0 + (n - 3.0) * 0.2),
+                    _ => None,
+                };
+                s.scale = scale.map(|k| k.clamp(0.5, 4.0)).or(s.scale);
+            }
         }
         "c" => {
             // WebVTT classes: the default colour classes.
@@ -301,6 +388,13 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>) {
         }
         // Voice, language, ruby: text kept as is.
         _ => {}
+    }
+    if let Tags::Vtt(sheet) = tags {
+        sheet.apply(&name, &mut s);
+        let classes = tag[name_end..].split(char::is_whitespace).next();
+        for class in classes.unwrap_or("").split('.').skip(1) {
+            sheet.apply(&format!(".{class}"), &mut s);
+        }
     }
     stack.push((name, before));
     if s != *out.style() {
@@ -333,6 +427,18 @@ fn srt_override(block: &str, out: &mut Lines, place: &mut Placement) {
             && let Some(c) = crate::ass::colour(v)
         {
             out.style_mut().colour = Some(c);
+        } else if let Some(v) = t.strip_prefix("fs") {
+            if let Ok(n) = v.trim().parse::<f32>()
+                && n > 0.0
+            {
+                out.style_mut().scale = Some((n / FONT).clamp(0.5, 4.0));
+            }
+        } else if let Some(v) = t.strip_prefix("pos(") {
+            let mut v = v.trim_end_matches(')').split(',').map(|n| n.trim().parse());
+            if let (Some(Ok::<f32, _>(x)), Some(Ok::<f32, _>(y))) = (v.next(), v.next()) {
+                let at = |v: f32, of: f32| (v / of).clamp(0.0, 1.0);
+                place.pos = Some((at(x, SCREEN.0), at(y, SCREEN.1)));
+            }
         }
     }
 }
@@ -361,6 +467,30 @@ mod tests {
         assert!(c.lines[0][0].italic);
         assert!(!c.lines[0][1].italic);
         assert_eq!(c.plain_text(), "Top line");
+    }
+
+    #[test]
+    fn what_is_no_tag_stays() {
+        for s in [
+            "<<红楼梦>>第一回",
+            "1 < 2 而 3 > 2",
+            "<注：旁白>他走了",
+            "<12:30>",
+            "<bang> <3",
+        ] {
+            assert_eq!(parse(s).plain_text(), s);
+        }
+        assert_eq!(parse("<B>a</B><br/>b<BR>c").plain_text(), "a\nb\nc");
+        assert_eq!(parse("<00:00:01.500>x</c>").plain_text(), "x");
+    }
+
+    #[test]
+    fn sizes_and_places() {
+        let c = parse("{\\pos(192,72)}<font size=\"32\" color=red>Big</font>{\\fs8}small");
+        assert_eq!(c.pos, Some((0.5, 0.25)));
+        assert_eq!((c.lines[0][0].scale, c.lines[0][1].scale), (2.0, 0.5));
+        assert_eq!(c.lines[0][0].colour, Some([255, 0, 0, 255]));
+        assert_eq!(parse("<font size=3>x</font>").lines[0][0].scale, 1.0);
     }
 
     #[test]

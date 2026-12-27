@@ -96,6 +96,9 @@ pub struct TextBlock {
     pub wrap: bool,
     pub valign: VAlign,
     pub paragraphs: Vec<Paragraph>,
+    /// Text set down the page, lines from right to left: ideographs stand upright, other
+    /// letters lie on their side.
+    pub vertical: bool,
 }
 
 impl TextBlock {
@@ -107,6 +110,7 @@ impl TextBlock {
             wrap: true,
             valign: VAlign::Top,
             paragraphs: Vec::new(),
+            vertical: false,
         }
     }
 
@@ -121,6 +125,10 @@ impl TextBlock {
     pub fn extent(&self) -> Option<Rect> {
         if self.is_empty() {
             return None;
+        }
+        if self.vertical {
+            let r = lay(&along(self)).2?;
+            return Some(Rect::new(self.width - r.y1, r.x0, self.width - r.y0, r.x1));
         }
         lay(self).2
     }
@@ -185,7 +193,9 @@ fn resolve(fonts: &Fonts, family: &str, bold: bool, italic: bool) -> Arc<Face> {
 /// One glyph placed in box space.
 pub(crate) struct Placed {
     pub face: Arc<Face>,
+    /// The text's character, and the one whose shape is drawn for it.
     pub c: char,
+    pub shape: char,
     /// Baseline origin, box space.
     pub x: f64,
     pub y: f64,
@@ -195,6 +205,8 @@ pub(crate) struct Placed {
     /// How far the pen moves on, and the em size: points.
     pub advance: f64,
     pub size: f64,
+    /// Turned a quarter counter-clockwise about its origin: upright in a column.
+    pub turned: bool,
 }
 
 /// A decoration line (underline, strike-through), box space.
@@ -308,10 +320,104 @@ fn is_cjk(c: char) -> bool {
     matches!(c as u32, 0x3000..=0x9fff | 0xac00..=0xd7af | 0xf900..=0xfaff | 0xff00..=0xffef)
 }
 
+/// Punctuation standing upright in a column has its own form.
+fn standing(c: char) -> char {
+    match c {
+        '，' => '\u{FE10}',
+        '、' => '\u{FE11}',
+        '。' => '\u{FE12}',
+        '：' => '\u{FE13}',
+        '；' => '\u{FE14}',
+        '！' => '\u{FE15}',
+        '？' => '\u{FE16}',
+        '…' => '\u{FE19}',
+        '—' => '\u{FE31}',
+        '–' => '\u{FE32}',
+        '（' => '\u{FE35}',
+        '）' => '\u{FE36}',
+        '｛' => '\u{FE37}',
+        '｝' => '\u{FE38}',
+        '〔' => '\u{FE39}',
+        '〕' => '\u{FE3A}',
+        '【' => '\u{FE3B}',
+        '】' => '\u{FE3C}',
+        '《' => '\u{FE3D}',
+        '》' => '\u{FE3E}',
+        '〈' => '\u{FE3F}',
+        '〉' => '\u{FE40}',
+        '「' => '\u{FE41}',
+        '」' => '\u{FE42}',
+        '『' => '\u{FE43}',
+        '』' => '\u{FE44}',
+        c => c,
+    }
+}
+
 /// Lays `t` out: glyphs and decoration lines in box space.
+///
+/// A vertical block is laid out as lines of its height, then turned a quarter clockwise:
+/// use [`frame`] for the space its glyphs are in.
 pub(crate) fn layout(t: &TextBlock) -> (Vec<Placed>, Vec<Line>) {
-    let (glyphs, lines, _) = lay(t);
+    if !t.vertical {
+        let (glyphs, lines, _) = lay(t);
+        return (glyphs, lines);
+    }
+    let (mut glyphs, lines, _) = lay(&along(t));
+    let fonts = Fonts::shared();
+    for g in &mut glyphs {
+        let v = standing(g.c);
+        if v != g.c {
+            let f = if g.face.has(v) {
+                Some(g.face.clone())
+            } else {
+                fonts.fallback_styled(&g.face, v, false, false)
+            };
+            match f {
+                Some(f) => {
+                    g.scale = g.size / f64::from(f.units_per_em.max(1.0));
+                    g.face = f;
+                    g.shape = v;
+                }
+                // Brackets and dashes whose upright form no font has lie down with the
+                // letters.
+                None if !is_cjk(g.c) || matches!(v, '\u{FE35}'..='\u{FE44}') => continue,
+                None => {}
+            }
+        } else if !is_cjk(g.c) || matches!(g.c, 'ー' | '～' | '〜') {
+            continue;
+        }
+        // The cell's middle, its em box a little under the baseline as ideographs sit.
+        let (cx, cy) = (g.x + g.advance / 2.0, g.y - g.size * 0.38);
+        let w = g
+            .face
+            .glyph(g.shape)
+            .map_or(g.size, |f| f64::from(f.advance) * g.scale);
+        // Turned a quarter counter-clockwise, its right is up and its up is left.
+        g.x = cx + g.size * 0.38;
+        g.y = cy + w / 2.0;
+        g.turned = true;
+    }
     (glyphs, lines)
+}
+
+/// The block a vertical one is laid out as: lines as long as it is high.
+fn along(t: &TextBlock) -> TextBlock {
+    TextBlock {
+        width: t.height,
+        height: t.width,
+        vertical: false,
+        ..t.clone()
+    }
+}
+
+/// Where the laid-out glyphs of `t` lie: the box's space, turned for vertical text.
+pub(crate) fn frame(t: &TextBlock) -> Affine {
+    if t.vertical {
+        // The first line runs down the right side.
+        t.transform * Affine::new([0.0, 1.0, -1.0, 0.0, t.width, 0.0])
+    } else {
+        t.transform
+    }
 }
 
 /// As [`layout`], with the room the lines take.
@@ -489,12 +595,14 @@ fn lay(t: &TextBlock) -> (Vec<Placed>, Vec<Line>, Option<Rect>) {
                 placed.push(Placed {
                     face: g.face.clone(),
                     c: g.c,
+                    shape: g.c,
                     x,
                     y: base,
                     scale: g.scale,
                     color: g.color,
                     advance: adv,
                     size: g.size,
+                    turned: false,
                 });
             }
             x += adv;

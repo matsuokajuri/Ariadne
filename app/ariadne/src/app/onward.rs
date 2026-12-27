@@ -32,7 +32,7 @@ impl App {
             return;
         }
         // 正反复放一段的，不往下走。
-        let round = matches!(p.span(), Some((_, Some(_))));
+        let round = p.round().is_some();
         let next = (!round).then(|| self.after_this()).flatten();
         let own = next == Some(self.at);
         let next = next.filter(|&i| files::is_sound(&self.files[i]));

@@ -36,6 +36,7 @@ use specular_core::{CancelToken, Orientation};
 use specular_video::extras::Extras;
 
 use crate::cells::Grid;
+use crate::cue;
 use crate::desk;
 use crate::files;
 use crate::films::Films;
@@ -82,8 +83,10 @@ enum Reply {
     Names(u64, Vec<(usize, Named)>),
     /// 片子里带的字幕、音轨、章节。
     Extras(u64, Box<Extras>),
+    /// 整轨唱片旁边的 .cue 里写着的。
+    Album(u64, cue::Album),
     /// 片子旁边的字幕文件，和上次选的那个（还在的话）。
-    Near(u64, Vec<PathBuf>, Option<PathBuf>),
+    Near(u64, Vec<subs::Found>, Option<subs::Found>),
     /// 选中的字幕读好了。
     Cues(u64, String, Result<Cues, String>),
     /// 放大后重画好了。
@@ -277,6 +280,11 @@ pub struct App {
     voice_late: i64,
     /// 片子的每一章从第几秒开始。
     marks: Vec<f64>,
+    /// 整轨唱片：一个文件里的每一首；正放着第几首。
+    album: Option<cue::Album>,
+    piece: Option<usize>,
+    /// 用户打开的 .cue，音乐文件是跟着它打开的。
+    cue: Option<PathBuf>,
     /// 曲目列表的每一行是 `files` 里的第几个。
     tracks: Vec<usize>,
     /// 列表里此刻是哪些文件；没变就不重读歌名。
@@ -436,6 +444,9 @@ impl App {
                 searching: false,
                 voice_late: 0,
                 marks: Vec::new(),
+                album: None,
+                piece: None,
+                cue: None,
                 tracks: Vec::new(),
                 listed: Vec::new(),
                 list_seq: 0,
@@ -821,6 +832,7 @@ impl App {
                     }
                 }
                 Reply::Extras(seq, _)
+                | Reply::Album(seq, _)
                 | Reply::Cues(seq, ..)
                 | Reply::Near(seq, ..)
                 | Reply::Next(seq, ..)
@@ -839,11 +851,15 @@ impl App {
                     }
                     self.show_voices();
                     self.show_marks(&x);
+                    if let Some(a) = x.sheet.as_ref().and_then(cue::within) {
+                        self.show_album(a);
+                    }
                     if let Some(s) = &mut self.subs {
                         s.found(*x);
                         self.read_sub();
                     }
                 }
+                Reply::Album(_, a) => self.show_album(a),
                 Reply::Cues(_, key, r) => self.sub_ready(key, r),
                 Reply::Sharp(seq, _) if seq != self.sharp_seq => {}
                 Reply::Sharp(_, got) => self.sharpened(got),

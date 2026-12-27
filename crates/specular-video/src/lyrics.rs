@@ -195,7 +195,11 @@ pub fn parse_lrc(text: &str, from: From) -> Option<Lyrics> {
             }
             continue;
         }
-        let (text, words) = words_of(rest);
+        let (text, words) = words_of(rest, stamps[0]);
+        // Words with times are sung once.
+        if !words.is_empty() {
+            stamps.truncate(1);
+        }
         for &at in &stamps {
             timed.push(Line {
                 at: Some(at),
@@ -222,22 +226,30 @@ pub fn parse_lrc(text: &str, from: From) -> Option<Lyrics> {
     })
 }
 
-/// A line's text without its word stamps, and its timed words (enhanced LRC).
-fn words_of(s: &str) -> (String, Vec<Word>) {
+/// A line's text without its word stamps, and its timed words: enhanced LRC's `<mm:ss.xx>`,
+/// or `[mm:ss.xx]` between the words, the first one starting with the line, at `start`.
+fn words_of(s: &str, start: f64) -> (String, Vec<Word>) {
     let mut text = String::new();
     let mut words: Vec<Word> = Vec::new();
     let mut rest = s;
     loop {
-        let Some(open) = rest.find('<') else {
+        let Some(open) = rest.find(['<', '[']) else {
             push_text(&mut text, &mut words, rest);
             break;
         };
-        let Some(len) = rest[open..].find('>') else {
+        let square = rest[open..].starts_with('[');
+        let Some(len) = rest[open..].find(if square { ']' } else { '>' }) else {
             push_text(&mut text, &mut words, rest);
             break;
         };
         match stamp(&rest[open + 1..open + len]) {
             Some(t) => {
+                if square && words.is_empty() && !rest[..open].trim().is_empty() {
+                    words.push(Word {
+                        at: start,
+                        text: String::new(),
+                    });
+                }
                 push_text(&mut text, &mut words, &rest[..open]);
                 words.push(Word {
                     at: t,

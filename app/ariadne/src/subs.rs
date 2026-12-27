@@ -9,7 +9,7 @@ use ariadne_read::ass::{Ass, Script, View};
 use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use specular_anim::Waker;
 use specular_core::Source as File;
-use specular_subs::{Bitmap, Body, Cue, FileKind, Span, TextCue, Track};
+use specular_subs::{Bitmap, Body, Cue, FileKind, Language, Span, TextCue, Track};
 use specular_video::extras::{Extras, iso639_2, lang_matches};
 
 use crate::faces::Faces;
@@ -24,7 +24,39 @@ const LINE: f32 = 0.048;
 enum Origin {
     /// 片子里的第几条。
     Inside(usize),
-    File(PathBuf),
+    /// 文件，和里面的第几种语言。
+    File(PathBuf, usize),
+}
+
+/// 一个字幕文件；`inside` 是里面的各种语言，只有一种就空着（DVD 的 `.idx`、韩国的 `.smi`
+/// 里可能有好几种）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    path: PathBuf,
+    inside: Vec<Language>,
+}
+
+impl Found {
+    pub fn of(path: &Path) -> Found {
+        Found {
+            inside: specular_subs::languages(path),
+            path: path.to_path_buf(),
+        }
+    }
+}
+
+/// 记住选了哪个文件里的第几种语言；文件名里不会有竖线。
+fn file_key(path: &Path, which: usize) -> String {
+    match which {
+        0 => format!("file:{}", path.display()),
+        n => format!("file:{}|{n}", path.display()),
+    }
+}
+
+/// `file_key` 里的文件。
+fn key_file(key: &str) -> Option<&str> {
+    let file = key.strip_prefix("file:")?;
+    Some(file.split_once('|').map_or(file, |(f, _)| f))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +107,7 @@ impl Source {
         let named = (!rest.is_empty() && code.as_deref() != Some(&rest)).then_some(rest);
         let (chinese, foreign) = language(code.as_deref(), named.as_deref());
         Source {
-            key: format!("file:{}", path.display()),
+            key: file_key(path, 0),
             label: label(code.as_deref(), chinese, named.as_deref())
                 .unwrap_or_else(|| t!("同名字幕文件").into()),
             note: tf!("{kind} 文件", kind = ext),
@@ -86,8 +118,30 @@ impl Source {
             forced: flags.forced,
             sdh: flags.sdh,
             caption: false,
-            origin: Origin::File(path.to_path_buf()),
+            origin: Origin::File(path.to_path_buf(), 0),
         }
+    }
+
+    /// 一个文件里的各种语言，每种一条。
+    fn files(movie: &Path, f: &Found) -> Vec<Source> {
+        let whole = Source::file(movie, &f.path);
+        if f.inside.is_empty() {
+            return vec![whole];
+        }
+        let each = f.inside.iter().enumerate().map(|(i, l)| {
+            let (code, name) = (l.code.as_deref(), l.name.as_deref());
+            let (chinese, foreign) = language(code, name);
+            Source {
+                origin: Origin::File(f.path.clone(), i),
+                key: file_key(&f.path, i),
+                label: label(code, chinese, name).unwrap_or_else(|| tf!("字幕 {n}", n = i + 1)),
+                chinese,
+                code: l.code.clone(),
+                foreign,
+                ..whole.clone()
+            }
+        });
+        each.collect()
     }
 
     /// 自动选字幕时的先后，越小越先；`None` 不自动选。`want` 是设置里说先看哪种
@@ -118,14 +172,14 @@ impl Source {
     fn other_rank(&self) -> Option<u8> {
         match self.origin {
             // 专门放在片子旁边、又没写语言的，多半就是想看的。
-            Origin::File(_) if !self.foreign && self.chinese.is_none() => Some(1),
-            Origin::File(_) => Some(3),
+            Origin::File(..) if !self.foreign && self.chinese.is_none() => Some(1),
+            Origin::File(..) => Some(3),
             _ => self.default.then_some(2),
         }
     }
 
     fn chinese_rank(&self) -> Option<u8> {
-        let file = matches!(self.origin, Origin::File(_));
+        let file = matches!(self.origin, Origin::File(..));
         match self.chinese {
             Some(Chinese::Simplified) => Some(0),
             Some(Chinese::Unknown) => Some(1),
@@ -247,7 +301,7 @@ pub fn language_name(code: &str) -> String {
 
 /// 拖进来的是不是字幕文件。
 pub fn is_subtitle(p: &Path) -> bool {
-    FileKind::of(p).is_some()
+    FileKind::of_file(p).is_some()
 }
 
 /// 读好的一条字幕。
@@ -272,9 +326,9 @@ pub struct Subs {
     extras: Option<Arc<Extras>>,
     pub sources: Vec<Source>,
     /// 片子旁边同名的文件。
-    beside: Vec<PathBuf>,
+    beside: Vec<Found>,
     /// 用户另外指定的文件。
-    added: Vec<PathBuf>,
+    added: Vec<Found>,
     /// 读不了的，不再列出来。
     broken: Vec<String>,
     /// 选中的那条的 `key`。
@@ -329,19 +383,20 @@ impl Subs {
     }
 
     /// 找片子旁边的字幕文件，和上次选的那个；网络盘上要等一阵子，在后台做。
-    pub fn search(&self) -> impl FnOnce() -> (Vec<PathBuf>, Option<PathBuf>) + Send + use<> {
+    pub fn search(&self) -> impl FnOnce() -> (Vec<Found>, Option<Found>) + Send + use<> {
         let movie = self.movie.clone();
         let chosen = self.chosen.as_deref();
-        let chosen = chosen.and_then(|k| k.strip_prefix("file:"));
-        let chosen = chosen.map(PathBuf::from);
+        let chosen = chosen.and_then(key_file).map(PathBuf::from);
         move || {
             let near = specular_subs::beside(&movie);
-            (near, chosen.filter(|f| f.is_file()))
+            let near = near.iter().map(|f| Found::of(f)).collect();
+            let chosen = chosen.filter(|f| f.is_file());
+            (near, chosen.map(|f| Found::of(&f)))
         }
     }
 
     /// 找到了。
-    pub fn near(&mut self, files: Vec<PathBuf>, chosen: Option<PathBuf>) {
+    pub fn near(&mut self, files: Vec<Found>, chosen: Option<Found>) {
         self.beside = files;
         // 一起拖进来的可能就是它。
         let new = chosen.filter(|f| !self.added.contains(f));
@@ -379,7 +434,7 @@ impl Subs {
         }
         let found = self.beside.iter().filter(|f| !self.added.contains(f));
         for f in found.chain(&self.added) {
-            self.sources.push(Source::file(&self.movie, f));
+            self.sources.extend(Source::files(&self.movie, f));
         }
         self.sources.retain(|s| !self.broken.contains(&s.key));
         if !self.by_hand || self.current().is_none() && self.extras.is_some() {
@@ -412,14 +467,25 @@ impl Subs {
 
     /// 加上并选中一个字幕文件。
     pub fn add(&mut self, file: &Path) {
-        let key = format!("file:{}", file.display());
-        self.broken.retain(|k| *k != key);
-        if !self.sources.iter().any(|s| s.key == key) {
-            self.added.push(file.to_path_buf());
+        let own = |k: &str| key_file(k) == Some(&*file.to_string_lossy());
+        self.broken.retain(|k| !own(k));
+        if !self.sources.iter().any(|s| own(&s.key)) {
+            self.added.push(Found::of(file));
         }
-        self.chosen = Some(key);
+        self.chosen = Some(file_key(file, 0));
         self.by_hand = true;
         self.list();
+        // 里面有好几种语言的，先看设置里说的那种。
+        let mine: Vec<Source> = self
+            .sources
+            .iter()
+            .filter(|s| own(&s.key))
+            .cloned()
+            .collect();
+        let set = settings::now();
+        if let Some(i) = pick(&mine, set.sub_lang(), settings::own_words()) {
+            self.chosen = Some(mine[i].key.clone());
+        }
     }
 
     /// 用户亲自选过的才值得记住。
@@ -470,7 +536,7 @@ impl Subs {
                 Arc::new(Ass::new(s, signs::fonts(movie.as_ref(), beside)))
             };
             let r = match &s.origin {
-                Origin::File(p) => {
+                Origin::File(p, which) => {
                     let hint = s.chinese.map(|c| match c {
                         Chinese::Traditional => "zh-TW",
                         _ => "zh-CN",
@@ -484,7 +550,8 @@ impl Subs {
                     if let Some(script) = script.filter(|_| !simple) {
                         return (key, Ok(Words::Drawn(draw(script, p))));
                     }
-                    let t = specular_subs::read_file(p, None, hint).map(|(t, _)| t);
+                    let t = specular_subs::read_language(p, *which, None, hint);
+                    let t = t.map(|(t, _)| t);
                     t.map(|t| if styled { bare(t) } else { t })
                 }
                 Origin::Inside(i) => {
@@ -558,7 +625,7 @@ impl Subs {
     /// 这条读不了：退回原来那条；原来没有就另选一条。
     pub fn failed(&mut self, key: String) {
         self.added
-            .retain(|f| key != format!("file:{}", f.display()));
+            .retain(|f| !f.inside.is_empty() || key != file_key(&f.path, 0));
         self.broken.push(key);
         self.chosen = self.track.as_ref().map(|(k, _)| k.clone());
         self.list();
@@ -636,7 +703,7 @@ fn pictured(t: &Track) -> bool {
 
 /// 文件里是不是带特效的字幕（不管扩展名是什么），是就读出来。
 fn script(p: &Path, hint: Option<&str>) -> Option<Script> {
-    let kind = FileKind::of(p)?;
+    let kind = FileKind::of_file(p)?;
     if matches!(kind, FileKind::Idx | FileKind::Sup) {
         return None;
     }
@@ -656,7 +723,7 @@ fn pick(sources: &[Source], want: &str, own: &str) -> Option<usize> {
         .iter()
         .enumerate()
         .filter_map(|(i, s)| {
-            let file = matches!(s.origin, Origin::File(_));
+            let file = matches!(s.origin, Origin::File(..));
             Some(((s.rank(want, own)?, s.sdh, !file, i), i))
         })
         .min()
@@ -664,10 +731,11 @@ fn pick(sources: &[Source], want: &str, own: &str) -> Option<usize> {
 }
 
 fn explain(e: specular_subs::Error) -> String {
-    use specular_subs::Error::{Io, Malformed, Unsupported};
+    use specular_subs::Error::{Io, Malformed, NoIndex, Unsupported};
     match e {
         Unsupported(what) => tf!("不支持此字幕格式：{what}", what),
         Malformed(_) => t!("无法读取字幕：文件已损坏，或内容与扩展名不符").into(),
+        NoIndex => t!("无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件").into(),
         Io(why) => tf!("无法读取字幕：{why}", why),
     }
 }
@@ -859,7 +927,8 @@ fn keep_edges(s: &str) -> String {
 
 /// 选字幕文件的对话框里列出的类型。
 pub const TYPES: &[&str] = &[
-    "srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "ttml", "dfxp", "lrc",
+    "srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "ttml", "dfxp", "lrc", "smi", "sami", "sbv",
+    "mpl", "scc",
 ];
 
 #[cfg(test)]
@@ -935,6 +1004,38 @@ mod tests {
         assert_eq!(file("电影.en.srt").label, "英语");
         assert_eq!(file("电影.eng.srt").label, "英语");
         assert_eq!(file("电影.ass").note, "ASS 文件");
+    }
+
+    /// 一个文件里有好几种语言，每种一条，各记各的；自动选里面想看的那种。
+    #[test]
+    fn many_languages_in_one_file() {
+        let movie = Path::new("D:/片/电影.mkv");
+        let l = |code: Option<&str>, name: Option<&str>| Language {
+            code: code.map(str::to_owned),
+            name: name.map(str::to_owned),
+        };
+        let path = PathBuf::from("D:/片/电影.idx");
+        let f = Found {
+            inside: vec![l(Some("en"), None), l(Some("zh"), None), l(None, None)],
+            path: path.clone(),
+        };
+        let v = Source::files(movie, &f);
+        let labels: Vec<&str> = v.iter().map(|s| &*s.label).collect();
+        assert_eq!(labels, ["英语", "中文", "字幕 3"]);
+        assert_eq!(v[1].origin, Origin::File(path, 1));
+        assert_eq!(v[1].key, "file:D:/片/电影.idx|1");
+        assert_eq!(key_file(&v[0].key), Some("D:/片/电影.idx"));
+        assert_eq!(key_file(&v[1].key), Some("D:/片/电影.idx"));
+        assert_eq!(key_file("track:2"), None);
+        assert_eq!(pick(&v, "hans", "hans"), Some(1));
+        assert_eq!(pick(&v, "en", "hans"), Some(0));
+        // 只有一种的，照文件名说。
+        let f = Found {
+            inside: Vec::new(),
+            path: "D:/片/电影.en.srt".into(),
+        };
+        let v = Source::files(movie, &f);
+        assert_eq!((v.len(), &*v[0].label), (1, "英语"));
     }
 
     #[test]

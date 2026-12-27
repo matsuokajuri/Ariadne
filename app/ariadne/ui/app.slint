@@ -6,7 +6,7 @@ import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop } from "parts.slint";
 import { Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
-import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
+import { Track, Lyric, Caption, Picture, Piece, Captions, Song, Sung, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
@@ -93,6 +93,8 @@ export component AppWindow inherits Window {
     in property <int> page-count: 1;
     in property <[Choice]> chapters;
     in property <int> chapter-at: -1;
+    // 正放着的一个文件里有好几首
+    in property <bool> pieces;
     // 图里的几个部分：图层、图标的几个尺寸
     in property <[Choice]> parts;
     // 换个样子看：角度、线框……或者图层。没有字的一行是分隔线
@@ -383,6 +385,22 @@ export component AppWindow inherits Window {
             }
         }
 
+        if root.desk == Desk.midi && root.lyrics.length > 0: Rectangle {
+            x: 0;
+            y: parent.height - self.height;
+            width: root.page-w;
+            height: sung.preferred-height + 64px;
+            background: @linear-gradient(0deg, #000000c8 0%, #00000090 60%, #00000000 100%);
+            sung := Sung {
+                x: 72px;
+                y: parent.height - self.height - 16px;
+                width: parent.width - 96px;
+                height: self.preferred-height;
+                lines: root.lyrics;
+                at: root.lyric-at;
+            }
+        }
+
         hand := TouchArea {
             property <length> last-x;
             property <length> last-y;
@@ -460,6 +478,7 @@ export component AppWindow inherits Window {
             playing: root.playing;
             can-play: root.can-play;
             many: root.tracks.length > 1;
+            pieces: root.pieces;
             progress: root.progress;
             time-now: root.time-now;
             time-total: root.time-total;
@@ -1290,8 +1309,8 @@ export component AppWindow inherits Window {
                 on: root.desk == Desk.model && Side.spinning;
                 clicked => { root.menu = 0; root.act("play"); }
             }
-            if root.desk == Desk.music && root.tracks.length > 1: MenuRow { text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
-            if root.desk == Desk.music && root.tracks.length > 1: MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
+            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
+            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
             if tuned && root.can-play: MenuLine { }
             if tuned && root.can-play: MenuRow { text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
             if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }

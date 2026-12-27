@@ -367,6 +367,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
                 name: tf!("无法读取第 {n} 张幻灯片", n = n + 1),
                 level: 0,
                 notes: String::new(),
+                hidden: false,
             });
             let _ = write!(
                 html,
@@ -573,13 +574,15 @@ pub fn convert(pkg: Package) -> Option<Made> {
             .as_ref()
             .and_then(|pkg| speech(pkg, &slide))
             .unwrap_or_default();
-        if slide.e.flag("show") == Some(false) {
+        let hidden = slide.e.flag("show") == Some(false);
+        if hidden {
             name = tf!("（隐藏）{name}", name);
         }
         pages.push(Page {
             name,
             level: 0,
             notes,
+            hidden,
         });
     }
     if pages.is_empty() {
@@ -595,4 +598,86 @@ pub fn convert(pkg: Package) -> Option<Made> {
         open: show.at("open") == Some("1"),
         review,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn deck(slides: &[&str]) -> Made {
+        const NS: &str = r#"xmlns:a="a" xmlns:p="p" xmlns:r="x/relationships""#;
+        let mut parts = HashMap::new();
+        let mut put = |n: &str, s: String| parts.insert(n.to_owned(), s.into_bytes());
+        let (mut list, mut rels) = (String::new(), String::new());
+        for (i, s) in slides.iter().enumerate() {
+            list.push_str(&format!(r#"<p:sldId id="{}" r:id="r{i}"/>"#, 256 + i));
+            rels.push_str(&format!(
+                r#"<Relationship Id="r{i}" Type="x/slide" Target="slides/slide{i}.xml"/>"#
+            ));
+            put(
+                &format!("ppt/slides/slide{i}.xml"),
+                s.replacen("<p:sld", &format!("<p:sld {NS}"), 1),
+            );
+        }
+        put(
+            "ppt/presentation.xml",
+            format!(
+                r#"<p:presentation {NS}><p:sldIdLst>{list}</p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>"#
+            ),
+        );
+        put(
+            "ppt/_rels/presentation.xml.rels",
+            format!("<Relationships>{rels}</Relationships>"),
+        );
+        convert(Package::made(parts)).unwrap()
+    }
+
+    /// 隐藏的幻灯片照样在，只是记下来。
+    #[test]
+    fn hidden_slides_are_marked() {
+        let page = "<p:cSld><p:spTree/></p:cSld></p:sld>";
+        let made = deck(&[
+            &format!("<p:sld>{page}"),
+            &format!(r#"<p:sld show="0">{page}"#),
+            &format!(r#"<p:sld show="1">{page}"#),
+        ]);
+        let hidden: Vec<bool> = made.pages.iter().map(|p| p.hidden).collect();
+        assert_eq!(hidden, [false, true, false]);
+    }
+
+    /// 单元格：渐变、斜线画得出来；字的影子和倒影另画一份，读屏和查找只认一份。
+    #[test]
+    fn cells_and_letters_have_their_effects() {
+        let run = |props: &str, t: &str| {
+            format!(r#"<a:r><a:rPr sz="2400">{props}</a:rPr><a:t>{t}</a:t></a:r>"#)
+        };
+        let ramp = r#"<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="00FF00"/></a:gs></a:gsLst><a:lin ang="0"/></a:gradFill>"#;
+        let cast = r#"<a:effectLst><a:outerShdw dist="25400" dir="0"><a:srgbClr val="808080"/></a:outerShdw><a:reflection stA="50000" endPos="60000"/></a:effectLst>"#;
+        let letters = format!(
+            r#"<p:sp><p:nvSpPr/><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="1000000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p>{}{}</a:p></p:txBody></p:sp>"#,
+            run(&format!("{ramp}{cast}"), "倒着"),
+            run(
+                r#"<a:uFill><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:uFill>"#,
+                "平常"
+            )
+            .replace("sz=", r#"u="sng" sz="#),
+        );
+        let table = format!(
+            r#"<p:graphicFrame><p:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="1000000"/></p:xfrm><a:graphic><a:graphicData><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="2000000"/></a:tblGrid><a:tr h="500000"><a:tc><a:txBody><a:bodyPr/><a:p/></a:txBody><a:tcPr><a:lnTlToBr w="12700"><a:solidFill><a:srgbClr val="123456"/></a:solidFill></a:lnTlToBr>{ramp}</a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#
+        );
+        let made = deck(&[&format!(
+            "<p:sld><p:cSld><p:spTree>{letters}{table}</p:spTree></p:cSld></p:sld>"
+        )]);
+        let html = format!("<style>{}</style>{}", made.kit.css(), made.html);
+        assert_eq!(html.matches("倒着").count(), 3, "{html}");
+        assert_eq!(html.matches(r#"aria-hidden="true""#).count(), 2, "{html}");
+        for want in [
+            "linear-gradient(90deg,#ff0000 0%,#00ff00 100%)",
+            "text-decoration-color:#ff0000",
+            r#"<svg class="cf""#,
+            "#123456",
+        ] {
+            assert!(html.contains(want), "{want}\n{html}");
+        }
+    }
 }

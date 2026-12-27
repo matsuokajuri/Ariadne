@@ -141,7 +141,7 @@ impl App {
 
     /// 只拖了字幕或歌词：加给正在放的。
     fn add_extra(&mut self, path: &Path) {
-        if files::is_lyrics(path) && self.song().is_some_and(|s| s.roll.is_none()) {
+        if files::is_lyrics(path) && self.song().is_some() {
             self.add_lyrics(path);
         } else if !subs::is_subtitle(path) {
             self.open(path);

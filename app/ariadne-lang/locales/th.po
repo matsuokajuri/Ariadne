@@ -372,8 +372,16 @@ msgid "帧率"
 msgstr "อัตราเฟรม"
 
 #: ariadne-read/src/facts.rs
+msgid "文件未记录帧率，按 {n} 帧/秒播放"
+msgstr "ไฟล์ไม่ได้ระบุอัตราเฟรม กำลังเล่นที่ {n} เฟรม/วินาที"
+
+#: ariadne-read/src/facts.rs
 msgid "{n} 帧/秒"
 msgstr "{n} เฟรม/วินาที"
+
+#: ariadne-read/src/facts.rs
+msgid "杜比视界（配置文件 {n}）"
+msgstr "Dolby Vision (โปรไฟล์ {n})"
 
 #: ariadne-read/src/facts.rs
 msgid "扫描方式"
@@ -1300,6 +1308,10 @@ msgid "文件为空"
 msgstr "ไฟล์ว่างเปล่า"
 
 #: ariadne-read/src/lib.rs
+msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
+msgstr "วิดีโอนี้ใช้ได้กับอุปกรณ์ Dolby Vision เท่านั้น จึงแสดงสีได้ไม่ถูกต้อง"
+
+#: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "รูปภาพ {n} รูปไม่ได้แสดง"
 
@@ -1579,6 +1591,10 @@ msgstr "ไฟล์ไม่มีวิดีโอหรือเสียง
 #: ariadne-read/src/lib.rs
 msgid "当前显卡不支持解码此视频"
 msgstr "การ์ดแสดงผลไม่สามารถถอดรหัสวิดีโอนี้ได้"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此视频编码"
+msgstr "ไม่รองรับตัวแปลงสัญญาณวิดีโอนี้"
 
 #: ariadne-read/src/lib.rs
 msgid "不支持 {codec} 视频编码"
@@ -2704,6 +2720,10 @@ msgid "此文件夹中没有支持的文件"
 msgstr "โฟลเดอร์นี้ไม่มีไฟล์ที่รองรับ"
 
 #: ariadne/src/app/listing.rs
+msgid "找不到 CUE 文件所指的音频文件：{name}"
+msgstr "ไม่พบไฟล์เสียงที่ระบุในไฟล์ CUE: {name}"
+
+#: ariadne/src/app/listing.rs
 msgid "无法读取此播放列表"
 msgstr "ไม่สามารถอ่านเพลย์ลิสต์นี้ได้"
 
@@ -3225,6 +3245,10 @@ msgid "无法读取此歌词文件"
 msgstr "ไม่สามารถอ่านไฟล์เนื้อเพลงนี้ได้"
 
 #: ariadne/src/app/play.rs
+msgid "此歌词文件没有时间信息，无法随 MIDI 乐曲显示"
+msgstr "ไฟล์เนื้อเพลงนี้ไม่มีข้อมูลเวลา จึงแสดงพร้อมเพลง MIDI ไม่ได้"
+
+#: ariadne/src/app/play.rs
 msgid "已载入歌词"
 msgstr "โหลดเนื้อเพลงแล้ว"
 
@@ -3479,6 +3503,10 @@ msgstr "Ariadne พบปัญหาและหยุดทำงานแล�
 #: ariadne/src/crash.rs
 msgid "崩溃记录已保存在本机：\n{place}"
 msgstr "บันทึกข้อขัดข้องถูกจัดเก็บไว้ในคอมพิวเตอร์เครื่องนี้:\n{place}"
+
+#: ariadne/src/cue.rs
+msgid "第 {n} 首"
+msgstr "แทร็ก {n}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -5600,6 +5628,10 @@ msgid "{kind} 文件"
 msgstr "ไฟล์ {kind}"
 
 #: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "คำบรรยาย {n}"
+
+#: ariadne/src/subs.rs
 msgid "英语"
 msgstr "อังกฤษ"
 
@@ -5716,10 +5748,6 @@ msgid "孟加拉语"
 msgstr "เบงกาลี"
 
 #: ariadne/src/subs.rs
-msgid "字幕 {n}"
-msgstr "คำบรรยาย {n}"
-
-#: ariadne/src/subs.rs
 msgid "仅外语部分"
 msgstr "เฉพาะส่วนภาษาต่างประเทศ"
 
@@ -5738,6 +5766,10 @@ msgstr "ไม่รองรับรูปแบบคำบรรยายน
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
 msgstr "ไม่สามารถอ่านคำบรรยายได้: ไฟล์เสียหาย หรือเนื้อหาไม่ตรงกับนามสกุลไฟล์"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件"
+msgstr "อ่านคำบรรยายไม่ได้: ไม่มีไฟล์ .idx ชื่อเดียวกันอยู่ข้างไฟล์ .sub"
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：{why}"
@@ -6143,6 +6175,10 @@ msgstr "ไม่สามารถแสดงหน้านี้ได้"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "ข้อความที่จะค้นหา"
+
+#: ariadne/ui/reader.slint
+msgid "已隐藏，放映时跳过"
+msgstr "ซ่อนอยู่ ข้ามเมื่อฉายสไลด์"
 
 #: ariadne/ui/reader.slint
 msgid "页面"

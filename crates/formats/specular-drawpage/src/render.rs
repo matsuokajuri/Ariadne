@@ -273,7 +273,7 @@ fn draw_text(ctx: &mut RenderContext, base: Affine, t: &crate::TextBlock) {
         return;
     }
     let (glyphs, lines) = layout(t);
-    let m = base * t.transform;
+    let m = base * crate::text::frame(t);
     ctx.set_fill_rule(Fill::NonZero);
     ctx.reset_paint_transform();
     for l in &lines {
@@ -287,7 +287,7 @@ fn draw_text(ctx: &mut RenderContext, base: Affine, t: &crate::TextBlock) {
         ));
     }
     for g in &glyphs {
-        let Some(glyph) = g.face.glyph(g.c) else {
+        let Some(glyph) = g.face.glyph(g.shape) else {
             continue;
         };
         if glyph.path.elements().is_empty() {
@@ -295,7 +295,11 @@ fn draw_text(ctx: &mut RenderContext, base: Affine, t: &crate::TextBlock) {
         }
         // Font units (y up) → box space at the glyph's baseline origin.
         let slant = if g.face.fake_italic { FAKE_ITALIC } else { 0.0 };
-        let gm = m * Affine::new([g.scale, 0.0, slant * g.scale, -g.scale, g.x, g.y]);
+        let gm = if g.turned {
+            m * Affine::new([0.0, -g.scale, -g.scale, -slant * g.scale, g.x, g.y])
+        } else {
+            m * Affine::new([g.scale, 0.0, slant * g.scale, -g.scale, g.x, g.y])
+        };
         if !gm.determinant().is_finite() || gm.determinant() == 0.0 {
             continue;
         }

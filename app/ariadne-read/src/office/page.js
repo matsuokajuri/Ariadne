@@ -20,6 +20,9 @@ async function pictures() {
         i.src = u;
         return i.decode().catch(() => { if (!i.naturalWidth) broken.add(n); });
     }));
+    // 字里填的图片在样式里用变量引用；解不开的换成字自己的颜色。
+    urls.forEach((u, n) => document.documentElement.style.setProperty(
+        "--p" + n, broken.has(n) ? "linear-gradient(currentcolor,currentcolor)" : `url("${u}")`));
     const waits = [];
     for (const r of roots()) {
         for (const e of all("[data-p]", r)) {

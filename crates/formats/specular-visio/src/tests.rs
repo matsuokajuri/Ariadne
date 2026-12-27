@@ -427,3 +427,95 @@ fn corpus_opens() {
     }
     assert!(n > 0);
 }
+
+/// One shape of 2 × 1 inches in the middle of a 4 × 3 inch page.
+fn one_shape(cells: &str, rows: &str) -> Page {
+    let page = format!(
+        "<?xml version='1.0'?><PageContents {NS}><Shapes><Shape ID='1'>\
+         <Cell N='PinX' V='2'/><Cell N='PinY' V='1.5'/><Cell N='Width' V='2'/>\
+         <Cell N='Height' V='1'/><Cell N='LocPinX' V='1'/><Cell N='LocPinY' V='0.5'/>\
+         {cells}{}{rows}</Shape></Shapes></PageContents>",
+        rect_geometry(2.0, 1.0)
+    );
+    let pages = format!(
+        "<?xml version='1.0'?><Pages {NS}><Page ID='0' NameU='p'><PageSheet>\
+         <Cell N='PageWidth' V='4'/><Cell N='PageHeight' V='3'/></PageSheet>\
+         <Rel r:id='rId1'/></Page></Pages>"
+    );
+    let doc = format!("<?xml version='1.0'?><VisioDocument {NS}/>");
+    let d = zip(&[
+        (
+            "_rels/.rels",
+            rels(&[("rId1", "document", "visio/document.xml")]).as_bytes(),
+        ),
+        ("visio/document.xml", doc.as_bytes()),
+        (
+            "visio/_rels/document.xml.rels",
+            rels(&[("rId1", "pages", "pages/pages.xml")]).as_bytes(),
+        ),
+        ("visio/pages/pages.xml", pages.as_bytes()),
+        (
+            "visio/pages/_rels/pages.xml.rels",
+            rels(&[("rId1", "page", "page1.xml")]).as_bytes(),
+        ),
+        ("visio/pages/page1.xml", page.as_bytes()),
+    ]);
+    open_vsdx(&d, None).unwrap().pages.remove(0)
+}
+
+#[test]
+fn shadows_and_round_corners() {
+    let fill = "<Cell N='FillForegnd' V='#ff0000'/><Cell N='FillPattern' V='1'/>\
+                <Cell N='LinePattern' V='0'/>";
+    let p = one_shape(
+        &format!(
+            "{fill}<Cell N='Rounding' V='0.25'/><Cell N='ShdwPattern' V='1'/>\
+             <Cell N='ShdwForegnd' V='#00ff00'/><Cell N='ShapeShdwType' V='1'/>\
+             <Cell N='ShapeShdwOffsetX' V='0.2'/><Cell N='ShapeShdwOffsetY' V='-0.2'/>"
+        ),
+        "",
+    );
+    let (w, _, b) = draw(&p, 100.0);
+    // The shape fills 1…3 by 1…2 inches; its shadow falls to the right and down.
+    assert_eq!(px(&b, w, 200, 150), [255, 0, 0]);
+    assert_eq!(px(&b, w, 310, 160), [0, 255, 0]);
+    assert_eq!(px(&b, w, 200, 210), [0, 255, 0]);
+    assert_eq!(px(&b, w, 200, 90), [255, 255, 255]);
+    // Its corners are cut.
+    assert_eq!(px(&b, w, 103, 103), [255, 255, 255]);
+    // Without a kind of its own the page says where it falls.
+    let p = one_shape(
+        &format!(
+            "{fill}<Cell N='ShdwPattern' V='1'/><Cell N='ShdwForegnd' V='#00ff00'/>\
+             <Cell N='ShapeShdwOffsetX' V='0.5'/>"
+        ),
+        "",
+    );
+    let (w, _, b) = draw(&p, 100.0);
+    assert_eq!(px(&b, w, 306, 160), [0, 255, 0]);
+    assert_eq!(px(&b, w, 330, 160), [255, 255, 255]);
+}
+
+#[test]
+fn raised_and_vertical_text() {
+    let p = one_shape(
+        "<Cell N='TextDirection' V='1'/>",
+        "<Section N='Character'><Row IX='0'><Cell N='Size' V='0.2'/></Row>\
+         <Row IX='1'><Cell N='Size' V='0.2'/><Cell N='Pos' V='1'/></Row>\
+         <Row IX='2'><Cell N='Size' V='0.2'/><Cell N='Pos' V='2'/><Cell N='Case' V='1'/></Row>\
+         </Section><Text><cp IX='0'/>x<cp IX='1'/>2<cp IX='2'/>ab</Text>",
+    );
+    let t = p
+        .ops
+        .iter()
+        .find_map(|o| match o {
+            Op::Text(t) => Some(t),
+            _ => None,
+        })
+        .unwrap();
+    assert!(t.vertical);
+    let r = &t.paragraphs[0].runs;
+    assert_eq!((r[0].size, r[0].rise), (14.4, 0.0));
+    assert!(r[1].size < 9.0 && r[1].rise > 4.0);
+    assert!(r[2].size < 9.0 && r[2].rise < -1.0 && r[2].text == "AB");
+}

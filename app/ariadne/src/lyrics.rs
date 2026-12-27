@@ -5,7 +5,7 @@ use std::path::Path;
 use specular_video::lyrics::{From, Lyrics, MAX_BYTES, decode_text, sidecar_path};
 use specular_video::sound_tags::Tags;
 
-use crate::text::readable;
+use crate::text::{Tongue, readable};
 
 /// 早一点亮起下一句，眼睛才跟得上。
 const EARLY: f64 = 0.15;
@@ -26,9 +26,14 @@ pub struct Words {
 }
 
 impl Words {
+    /// 歌旁边专门放的歌词文件。
+    pub fn beside(song: &Path) -> Option<Words> {
+        sidecar_path(song).and_then(|p| Words::read(&p))
+    }
+
     /// 旁边的文件优先，那是专门放的。
     pub fn of(song: &Path, tags: &Tags) -> Option<Words> {
-        if let Some(w) = sidecar_path(song).and_then(|p| Words::read(&p)) {
+        if let Some(w) = Words::beside(song) {
             return Some(w);
         }
         let mut fixed = Tags::default();
@@ -45,6 +50,18 @@ impl Words {
             &readable(&decode_text(&b)),
             From::Sidecar,
         )?)
+    }
+
+    /// MIDI 曲子里存的歌词：每一句，和从第几微秒开始唱。
+    pub fn sung(lines: &[(u64, String)]) -> Option<Words> {
+        let tongue = Tongue::of(lines.iter().map(|l| l.1.as_str()));
+        let lines = lines.iter().map(|(us, s)| Line {
+            at: *us as f64 / 1e6,
+            text: tongue.read(s),
+            more: String::new(),
+        });
+        let lines: Vec<Line> = lines.collect();
+        (!lines.is_empty()).then_some(Words { lines, timed: true })
     }
 
     /// 空行去掉；同一时间的两行合成一行。
@@ -121,6 +138,21 @@ mod tests {
             .map(|l| (l.text.as_str(), l.more.as_str()))
             .collect();
         assert_eq!(v, [("Hello", "你好"), ("World", "世界")]);
+    }
+
+    #[test]
+    fn midi_words_in_gbk() {
+        let raw = |s: &str| -> String {
+            let (b, ..) = encoding_rs::GB18030.encode(s);
+            b.iter().map(|&b| char::from(b)).collect()
+        };
+        let lines = [(0, raw("第一句")), (1_500_000, raw("月亮代表我的心"))];
+        let w = Words::sung(&lines).unwrap();
+        assert_eq!(
+            (w.lines[1].text.as_str(), w.start(1)),
+            ("月亮代表我的心", Some(1.5))
+        );
+        assert_eq!(Words::sung(&[]), None);
     }
 
     #[test]

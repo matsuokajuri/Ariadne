@@ -58,18 +58,34 @@ impl Header {
     }
 }
 
-/// `timestamp: 00:00:01:101, filepos: 000000000` lines of the first stream (`id:` … `index:
-/// 0`), in microseconds and byte offsets.
-fn entries(idx: &str) -> Vec<(i64, usize)> {
-    let mut out = Vec::new();
-    let mut streams = 0;
+/// A stream of the `.idx`: `id: en, index: 0` and its `timestamp: 00:00:01:101, filepos:
+/// 000000000` lines, in microseconds and byte offsets.
+#[derive(Default)]
+struct Stream {
+    language: crate::Language,
+    entries: Vec<(i64, usize)>,
+}
+
+/// The streams with anything in them.
+fn streams(idx: &str) -> Vec<Stream> {
+    let mut out = vec![Stream::default()];
     let mut delay_us = 0i64;
     for line in idx.lines() {
         let l = line.trim();
-        if l.starts_with("id:") {
-            streams += 1;
-            if streams > 1 {
-                break;
+        if let Some(v) = l.strip_prefix("id:") {
+            let code = v.split(',').next().unwrap_or("").trim();
+            delay_us = 0;
+            out.push(Stream::default());
+            if let Some(s) = out.last_mut().filter(|_| {
+                code.len() >= 2 && code.bytes().all(|c| c.is_ascii_alphabetic() || c == b'-')
+            }) {
+                s.language.code = (code != "--").then(|| code.to_ascii_lowercase());
+            }
+            continue;
+        }
+        if let Some(v) = l.strip_prefix("alt:") {
+            if let Some(s) = out.last_mut() {
+                s.language.name = Some(v.trim().to_owned()).filter(|n| !n.is_empty());
             }
             continue;
         }
@@ -85,11 +101,17 @@ fn entries(idx: &str) -> Vec<(i64, usize)> {
         };
         let Some(t) = time(t.trim()) else { continue };
         let pos = pos.trim().trim_start_matches("filepos:").trim();
-        if let Ok(p) = usize::from_str_radix(pos, 16) {
-            out.push((t + delay_us, p));
+        if let (Ok(p), Some(s)) = (usize::from_str_radix(pos, 16), out.last_mut()) {
+            s.entries.push((t + delay_us, p));
         }
     }
+    out.retain(|s| !s.entries.is_empty());
     out
+}
+
+/// The languages in an `.idx`, in its order.
+pub fn languages(idx: &str) -> Vec<crate::Language> {
+    streams(idx).into_iter().map(|s| s.language).collect()
 }
 
 /// `hh:mm:ss:mmm` (also with a leading `-` for delays).
@@ -374,13 +396,19 @@ pub fn cue(spu: &[u8], h: &Header, pts_us: i64, next_us: Option<i64>) -> Option<
     })
 }
 
-/// An `.idx` and its `.sub`.
+/// An `.idx` and its `.sub`: the first language.
 pub fn from_files(idx: &str, sub: &[u8]) -> Result<Track> {
+    language(idx, sub, 0)
+}
+
+/// The `which`-th of an `.idx`'s [`languages`].
+pub fn language(idx: &str, sub: &[u8], which: usize) -> Result<Track> {
     let h = Header::parse(idx);
-    let list = entries(idx);
-    if list.is_empty() {
+    let mut all = streams(idx);
+    if which >= all.len() {
         return Err(Error::Malformed("no timestamps in the .idx".into()));
     }
+    let list = all.swap_remove(which).entries;
     let mut cues = Vec::new();
     for (i, &(t, pos)) in list.iter().enumerate() {
         let next = list.get(i + 1).map(|e| e.0);
@@ -495,6 +523,31 @@ mod tests {
         assert!(bm.rgba.chunks_exact(4).all(|p| p == [255, 255, 255, 255]));
         // No stop: until 5 s later (the last one).
         assert_eq!(t.cues[1].end_us, 4_500_000 + 5_000_000);
+    }
+
+    #[test]
+    fn languages_apart() {
+        let a = fixture::spu(100, 400, 40, 6, 176);
+        let b = fixture::spu(10, 20, 8, 2, 176);
+        let (sub, at) = fixture::sub(&[a, b]);
+        let idx = format!(
+            "size: 720x576\nlangidx: 0\n# English\nid: en, index: 0\ntimestamp: 00:00:01:000, filepos: {:09x}\n\
+             id: de, index: 1\n\nid: zh, index: 2\nalt: 简体\ndelay: 00:00:01:000\ntimestamp: 00:00:02:000, filepos: {:09x}\n",
+            at[0], at[1]
+        );
+        let l = languages(&idx);
+        assert_eq!(l.len(), 2, "one without subtitles is not listed");
+        assert_eq!(l[0].code.as_deref(), Some("en"));
+        assert_eq!(l[1].code.as_deref(), Some("zh"));
+        assert_eq!(l[1].name.as_deref(), Some("简体"));
+        let t = language(&idx, &sub, 1).unwrap();
+        assert_eq!(t.cues.len(), 1);
+        assert_eq!(t.cues[0].start_us, 3_000_000);
+        let Body::Bitmap(bm) = &t.cues[0].body else {
+            panic!()
+        };
+        assert_eq!((bm.x, bm.y), (10, 20));
+        assert!(language(&idx, &sub, 2).is_err());
     }
 
     #[test]

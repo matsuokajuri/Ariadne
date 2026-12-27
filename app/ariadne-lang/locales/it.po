@@ -372,8 +372,16 @@ msgid "帧率"
 msgstr "Frequenza fotogrammi"
 
 #: ariadne-read/src/facts.rs
+msgid "文件未记录帧率，按 {n} 帧/秒播放"
+msgstr "Il file non indica la frequenza dei fotogrammi; riproduzione a {n} fps"
+
+#: ariadne-read/src/facts.rs
 msgid "{n} 帧/秒"
 msgstr "{n} fotogrammi/s"
+
+#: ariadne-read/src/facts.rs
+msgid "杜比视界（配置文件 {n}）"
+msgstr "Dolby Vision (profilo {n})"
 
 #: ariadne-read/src/facts.rs
 msgid "扫描方式"
@@ -1300,6 +1308,10 @@ msgid "文件为空"
 msgstr "Il file è vuoto"
 
 #: ariadne-read/src/lib.rs
+msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
+msgstr "Questo video è destinato solo ai dispositivi Dolby Vision; i colori non possono essere visualizzati correttamente"
+
+#: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n|1 immagine non è visualizzata|# immagini non sono visualizzate}"
 
@@ -1579,6 +1591,10 @@ msgstr "Il file non contiene né video né audio"
 #: ariadne-read/src/lib.rs
 msgid "当前显卡不支持解码此视频"
 msgstr "La scheda video non è in grado di decodificare questo video"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此视频编码"
+msgstr "Questo codec video non è supportato"
 
 #: ariadne-read/src/lib.rs
 msgid "不支持 {codec} 视频编码"
@@ -2704,6 +2720,10 @@ msgid "此文件夹中没有支持的文件"
 msgstr "Questa cartella non contiene file supportati"
 
 #: ariadne/src/app/listing.rs
+msgid "找不到 CUE 文件所指的音频文件：{name}"
+msgstr "Il file audio indicato nel file CUE non è stato trovato: {name}"
+
+#: ariadne/src/app/listing.rs
 msgid "无法读取此播放列表"
 msgstr "Impossibile leggere questa playlist"
 
@@ -3225,6 +3245,10 @@ msgid "无法读取此歌词文件"
 msgstr "Impossibile leggere questo file di testo del brano"
 
 #: ariadne/src/app/play.rs
+msgid "此歌词文件没有时间信息，无法随 MIDI 乐曲显示"
+msgstr "Questo file di testo non contiene informazioni temporali e non può essere visualizzato insieme al brano MIDI"
+
+#: ariadne/src/app/play.rs
 msgid "已载入歌词"
 msgstr "Testo del brano caricato"
 
@@ -3479,6 +3503,10 @@ msgstr "Si è verificato un problema e Ariadne è stato chiuso."
 #: ariadne/src/crash.rs
 msgid "崩溃记录已保存在本机：\n{place}"
 msgstr "Un rapporto di arresto anomalo è stato salvato in questo computer:\n{place}"
+
+#: ariadne/src/cue.rs
+msgid "第 {n} 首"
+msgstr "Brano {n}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -5600,6 +5628,10 @@ msgid "{kind} 文件"
 msgstr "File {kind}"
 
 #: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "Sottotitoli {n}"
+
+#: ariadne/src/subs.rs
 msgid "英语"
 msgstr "Inglese"
 
@@ -5716,10 +5748,6 @@ msgid "孟加拉语"
 msgstr "Bengalese"
 
 #: ariadne/src/subs.rs
-msgid "字幕 {n}"
-msgstr "Sottotitoli {n}"
-
-#: ariadne/src/subs.rs
 msgid "仅外语部分"
 msgstr "solo dialoghi in lingua straniera"
 
@@ -5738,6 +5766,10 @@ msgstr "Questo formato di sottotitoli non è supportato: {what}"
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
 msgstr "Impossibile leggere i sottotitoli: il file è danneggiato o il contenuto non corrisponde all’estensione"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件"
+msgstr "Impossibile leggere i sottotitoli: accanto al file .sub manca il file .idx con lo stesso nome"
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：{why}"
@@ -6143,6 +6175,10 @@ msgstr "Questa pagina non può essere visualizzata"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "Testo da cercare"
+
+#: ariadne/ui/reader.slint
+msgid "已隐藏，放映时跳过"
+msgstr "Nascosta, saltata durante la presentazione"
 
 #: ariadne/ui/reader.slint
 msgid "页面"

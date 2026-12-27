@@ -47,6 +47,9 @@ pub struct VideoFacts {
     pub pixel_aspect: Option<(u32, u32)>,
     /// HDR transfer ("HLG", "PQ") when the video is HDR.
     pub hdr: Option<&'static str>,
+    /// Dolby Vision's profile, and whether the picture without Dolby's processing has the
+    /// wrong colours.
+    pub dolby: Option<(u8, bool)>,
     /// The video is interlaced (shown deinterlaced).
     pub interlaced: bool,
     /// The coding's profile and level when the stream names them ("Main Profile @ High

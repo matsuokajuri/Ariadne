@@ -11,6 +11,8 @@ pub(super) const WAIT: Duration = Duration::from_millis(40);
 
 /// 后台说的。
 enum Step {
+    /// 要打开的是 .cue，它写的这个音乐文件找不到；接着当文字打开它。
+    Lost(String),
     /// 要打开的就是一个文件；它旁边还有哪些，接着说。
     File,
     Beside(Folder),
@@ -42,6 +44,8 @@ pub(super) struct Listing {
     extras: Vec<PathBuf>,
     /// 列着的时候又变了，列完再列一遍。
     again: bool,
+    /// 打开的 .cue 所指的音乐文件，没有找到。
+    lost: Option<String>,
 }
 
 /// 检查用：装作列得很慢，毫秒。
@@ -66,7 +70,7 @@ fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     let mut skipped = 0;
     let (groups, loose): (Vec<PathBuf>, Vec<PathBuf>) = mains
         .into_iter()
-        .partition(|p| p.is_dir() || specular_playlist::Kind::of_path(p).is_some());
+        .partition(|p| p.is_dir() || cue::is(p) || specular_playlist::Kind::of_path(p).is_some());
     let (fit, unfit): (Vec<_>, Vec<_>) = loose
         .into_iter()
         .partition(|p| files::is_media(p) || files::is_text(p));
@@ -75,6 +79,7 @@ fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     for p in groups {
         let inside = match p.is_dir() {
             true => list(&p, None).shown().cloned().collect(),
+            false if cue::is(&p) => cue::opened(&p).map_or_else(Vec::new, |o| o.found),
             false => playlist(&p).map_or_else(Vec::new, |l| l.found),
         };
         skipped += usize::from(inside.is_empty());
@@ -103,6 +108,18 @@ impl App {
             } else if specular_playlist::Kind::of_path(&own).is_some() {
                 say(Step::List(playlist(&own)));
             } else {
+                let o = cue::is(&own).then(|| cue::opened(&own)).flatten();
+                if let Some(o) = o.as_ref().filter(|o| !o.found.is_empty()) {
+                    return say(Step::List(Some(Playlist {
+                        all: o.found.len() + o.lost.len(),
+                        online: 0,
+                        lost: o.lost.len(),
+                        found: o.found.clone(),
+                    })));
+                }
+                if let Some(n) = o.and_then(|o| o.lost.into_iter().next()) {
+                    say(Step::Lost(n));
+                }
                 say(Step::File);
                 say(Step::Beside(around(&own)));
             }
@@ -170,6 +187,7 @@ impl App {
             seen,
             extras,
             again: false,
+            lost: None,
         });
         let end = Instant::now() + wait;
         let mut file = false;
@@ -179,6 +197,7 @@ impl App {
                 .recv_timeout(end.saturating_duration_since(Instant::now()))
             {
                 Ok(Step::File) => file = true,
+                Ok(s @ Step::Lost(_)) => self.looked(s),
                 Ok(s) => return self.looked(s),
                 Err(_) => break,
             }
@@ -216,8 +235,16 @@ impl App {
             };
             l.seen = true;
             let (path, extras) = (l.path.clone(), std::mem::take(&mut l.extras));
+            let lost = l.lost.take();
             self.open_among(vec![path], 0);
+            self.tell_lost(lost);
             return self.bring(extras, false);
+        }
+        if let Step::Lost(name) = s {
+            if let Some(l) = &mut self.listing {
+                l.lost = Some(name);
+            }
+            return;
         }
         let Some(l) = self.listing.take() else { return };
         if !l.seen {
@@ -228,11 +255,12 @@ impl App {
         }
         let mut many = false;
         match s {
-            Step::File => {}
+            Step::File | Step::Lost(_) => {}
             Step::Beside(all) if l.seen => self.placed(&all),
             Step::Beside(all) => {
                 let (v, at) = all.beside(&l.path);
                 self.open_among(v, at);
+                self.tell_lost(l.lost);
             }
             // 打开文件夹：从第一个文件开始。
             Step::Dir(all) => match all.shown().next() {
@@ -260,9 +288,17 @@ impl App {
         self.bring(l.extras, many);
     }
 
+    fn tell_lost(&mut self, name: Option<String>) {
+        if let Some(name) = name {
+            self.toast(&tf!("找不到 CUE 文件所指的音频文件：{name}", name));
+            self.hide_toast(Duration::from_secs(6));
+        }
+    }
+
     /// 打开文件夹里的一个；`v` 是能换着看的。
     fn open_among(&mut self, v: Vec<PathBuf>, at: usize) {
         self.queue = false;
+        self.cue = None;
         self.drops.began = v.get(at).cloned();
         self.files = v;
         self.tracks.clear();
@@ -367,7 +403,7 @@ impl App {
                 },
             );
         }
-        self.open_queue(found);
+        self.open_queue(found, cue::is(path).then(|| path.to_path_buf()));
         let mut skipped = Vec::new();
         if lost > 0 {
             skipped.push(tf!("{n} 个不存在的文件", n = lost));
@@ -403,7 +439,7 @@ impl App {
                 self.regrouped();
             }
             None if moved => return false,
-            _ => self.open_queue(all),
+            _ => self.open_queue(all, None),
         }
         let opened = tf!("已打开 {n} 个文件", n);
         self.toast(&match skipped {
@@ -418,9 +454,10 @@ impl App {
         true
     }
 
-    /// 只在这几个文件里换，从第一个开始。
-    fn open_queue(&mut self, list: Vec<PathBuf>) {
+    /// 只在这几个文件里换，从第一个开始。`cue`：它们是这个 .cue 所指的。
+    fn open_queue(&mut self, list: Vec<PathBuf>, cue: Option<PathBuf>) {
         self.queue = true;
+        self.cue = cue;
         self.drops.began = list.first().cloned();
         self.files = list;
         self.tracks.clear();

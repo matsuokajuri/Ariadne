@@ -647,6 +647,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         parts,
         g: &g,
         blips: HashMap::new(),
+        inline: 0,
         charts: 0,
     };
     let (mut dxfs, mut dxf_count, looks) = table_styles(globals.iter().map(|r| (r.id, r.d)));
@@ -1196,6 +1197,8 @@ struct Drawings<'g, 'a> {
     g: &'g Globals<'a>,
     /// 第几张图片存成了什么零件。
     blips: HashMap<u32, Option<String>>,
+    /// 写在属性里的图片有几张。
+    inline: usize,
     charts: u32,
 }
 
@@ -1396,6 +1399,13 @@ impl Host for Drawer<'_, '_, '_, '_, '_> {
                 p
             }
         }?;
+        Some(self.art.parts.link(&self.part, "image", &path))
+    }
+
+    fn embed(&mut self, b: escher::Blip) -> Option<String> {
+        self.art.inline += 1;
+        let path = format!("xl/media/inline{}.{}", self.art.inline, b.ext);
+        self.art.parts.put(&path, b.bytes);
         Some(self.art.parts.link(&self.part, "image", &path))
     }
 

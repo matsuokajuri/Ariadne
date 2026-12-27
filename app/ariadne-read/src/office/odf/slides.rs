@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use super::super::old::NS;
-use super::super::xml::{El, Package, escape};
+use super::super::xml::{El, Package, escape, number};
 use super::draw::Spot;
 use super::text::count_name;
 use super::{
@@ -749,6 +749,16 @@ impl Maker<'_> {
             {
                 Some("middle") => " anchor=\"ctr\"",
                 Some("bottom") => " anchor=\"b\"",
+                _ => "",
+            },
+        );
+        let way = edges.at("writing-mode").unwrap_or("");
+        o.push_str(
+            match p.at("rotation-angle").and_then(number).unwrap_or(0.0) as i32 {
+                90 => " vert=\"vert270\"",
+                270 => " vert=\"vert\"",
+                _ if way.starts_with("tb") => " vert=\"eaVert\"",
+                _ if way.starts_with("bt") => " vert=\"vert270\"",
                 _ => "",
             },
         );

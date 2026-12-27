@@ -31,6 +31,8 @@
 //! panic or loop (master and background-page cycles are cut).
 
 mod draw;
+mod ends;
+mod fills;
 mod opc;
 mod sheet;
 mod theme;
@@ -538,6 +540,10 @@ fn env_of<'a>(
         layers,
         rels,
         unit: drawing_unit(ps, styles),
+        shadow: (
+            page_cell(ps, styles, "ShdwOffsetX").unwrap_or(0.125),
+            page_cell(ps, styles, "ShdwOffsetY").unwrap_or(-0.125),
+        ),
     }
 }
 

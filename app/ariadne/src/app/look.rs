@@ -33,7 +33,7 @@ impl App {
         let ui = self.ui();
         // 会动的图片。
         if item.desk == Desk::Picture && item.session.animation().is_some() {
-            match Playing::new(&item.session, false, None, None, None, self.waker()) {
+            match Playing::new(&item.session, false, false, None, None, None, self.waker()) {
                 Ok(p) => self.playing = p,
                 Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
             }

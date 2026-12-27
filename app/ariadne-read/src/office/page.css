@@ -71,6 +71,14 @@ img{display:inline-block}
 .drop{float:left}
 .turn{display:flex;flex-direction:column}
 .turn>*{flex:none}
+.cf{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;overflow:hidden}
+p:has(>.echo){position:relative;isolation:isolate}
+.echo{position:absolute;display:block;left:0;right:0;padding:inherit;filter:opacity(1)}
+.echo .t,.echo .mk{visibility:hidden}
+.echo.under{top:0;z-index:-1}
+.under .t.sh{visibility:visible;background:none!important;-webkit-text-stroke:0!important;-webkit-text-fill-color:transparent!important;text-shadow:var(--sh)!important}
+.echo.back{top:100%;transform:scaleY(-1)}
+.back .t.rf{visibility:visible}
 .p[data-c]{text-indent:0!important;margin-block-start:0!important}
 .p[data-j]{border-block-end:0!important;padding-block-end:0!important}
 .sep{border-left:.5pt solid #000}

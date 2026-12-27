@@ -65,6 +65,46 @@ fn theora_and_ivf_pictures_match_ffmpeg() {
     all_frames_exact("ivf-av1.ivf", Format::Ivf, 10);
 }
 
+/// A damaged picture keeps its place: the next one is shown for it, and those after it stay
+/// in time.
+#[test]
+fn lost_pictures_leave_the_times_alone() {
+    let name = "theora-vorbis.ogv";
+    let mut file = std::fs::read(data(name)).unwrap();
+    let whole = Source::from_vec(name, file.clone());
+    let movie = specular_video::parse_source(&Arc::new(whole), true, None).unwrap();
+    let track = movie.video.unwrap();
+    // The first bit of a frame says that it is one.
+    for lost in [3, 4, 9] {
+        let b = track.sample_data(&file, &track.samples[lost]).unwrap();
+        let head = b[..b.len().min(24)].to_vec();
+        let at = file.windows(head.len()).position(|w| w == head).unwrap();
+        file[at] |= 0x80;
+    }
+    let want = std::fs::read(data("theora-vorbis.yuv")).unwrap();
+    let size = want.len() / 10;
+    let s = session::open(Arc::new(Source::from_vec(name, file)), Format::Ogg).unwrap();
+    let mut it = s.video_frames().unwrap();
+    let cancel = CancelToken::new();
+    let mut seen = Vec::new();
+    while let Some(f) = it.next_frame(&cancel) {
+        let f = f.unwrap();
+        assert_eq!(f.index as usize, seen.len());
+        seen.push(planes(&f.raster));
+    }
+    assert_eq!(seen.len(), 9);
+    assert_eq!(seen[2], want[2 * size..3 * size]);
+    assert_eq!((&seen[3], &seen[4]), (&seen[5], &seen[5]));
+    assert!(seen[5] != seen[6] && seen[5] != seen[2]);
+    // Straight to one of them, back, and on.
+    for k in [4u32, 3, 4, 5, 6, 0, 3] {
+        it.seek(k).unwrap();
+        let f = it.next_frame(&cancel).unwrap().unwrap();
+        assert_eq!(f.index, k);
+        assert!(planes(&f.raster) == seen[k as usize], "{k}");
+    }
+}
+
 /// A Theora decoder whose buffers the memory budget refuses is a memory refusal (retried
 /// once memory is free, worded "needs N of free RAM"), not an unsupported video.
 #[test]

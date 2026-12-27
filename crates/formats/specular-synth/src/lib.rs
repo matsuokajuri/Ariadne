@@ -26,6 +26,7 @@ pub mod rules;
 pub mod sf2;
 pub mod sfz;
 pub mod smf;
+mod sung;
 pub mod synth;
 pub mod xi;
 

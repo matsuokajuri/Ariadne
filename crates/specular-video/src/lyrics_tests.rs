@@ -44,6 +44,22 @@ fn lrc_lines_tags_and_offsets() {
 }
 
 #[test]
+fn words_timed_in_square_brackets() {
+    let l = lrc(
+        "[00:01.00]逐[00:01.50]字[00:02.00]在[00:03.00]\n[00:04.00][00:09.00]副歌\n[00:05.00]没有 [Verse] 标记",
+    );
+    assert_eq!(l.lines[0].text, "逐字在");
+    let words = |i: usize| -> Vec<(f64, &str)> {
+        let words = l.lines[i].words.iter();
+        words.map(|w| (w.at, w.text.as_str())).collect()
+    };
+    assert_eq!(words(0), [(1.0, "逐"), (1.5, "字"), (2.0, "在")]);
+    assert_eq!(l.lines.len(), 4, "a chorus is there twice");
+    assert_eq!(l.lines[2].text, "没有 [Verse] 标记");
+    assert!(words(1).is_empty());
+}
+
+#[test]
 fn enhanced_lrc_words() {
     let l = lrc(
         "[00:10.00]<00:10.00> Hello <00:10.50> big <00:11.00> world <00:12.00>\n\

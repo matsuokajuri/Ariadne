@@ -183,11 +183,11 @@ pub const TEXT: &[Part] = &[
 pub const LISTS: &[Part] = &[part(
     key!("播放列表"),
     key!("播放列表"),
-    " m3u m3u8 pls xspf ",
+    " m3u m3u8 pls xspf cue ",
 )];
 
 /// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
-const WITH: &str = "webvtt scc sts srv smi \
+const WITH: &str = "webvtt sts srv mpl2 \
 shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr";
 
 /// 一个扩展名在上面哪几类里，一类一位。

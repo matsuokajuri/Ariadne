@@ -3,11 +3,12 @@
 use std::fmt::Write;
 
 use super::bend::{self, Guides, Row, Span};
+use super::depth::Depth;
 use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, Shadow, r2};
 use super::geometry;
 use super::link;
 use super::numbers::slide_count;
-use super::xml::{El, Rels, escape};
+use super::xml::{El, Rels, escape, number};
 
 /// 文字的样式来源，越靠前越优先；每个都是装着 `lvl1pPr`… 的元素。
 #[derive(Clone, Default)]
@@ -133,8 +134,15 @@ fn run_css(
     };
     let color = color.or_else(|| look.scheme("tx1")).unwrap_or(Color::BLACK);
     let _ = write!(css, "color:{};", color.css());
-    if let Some(s) = fill.as_ref().filter(|_| !link).and_then(draw::ink) {
-        css.push_str(&s);
+    let art = fill.as_ref().filter(|_| !link).and_then(draw::ink);
+    if let Some(s) = &art {
+        css.push_str(s);
+    }
+    let shades = shades(c, look);
+    if !shades.is_empty() {
+        // 渐变、图案是垫在底下透出来的，影子会盖在它上面；这时影子另写一份，画在下面一层。
+        let to = if art.is_some() { "--sh" } else { "text-shadow" };
+        let _ = write!(css, "{to}:{};", shades.join(","));
     }
     let mut deco = Vec::new();
     let u = c.at("u").unwrap_or(if link { "sng" } else { "none" });
@@ -149,6 +157,9 @@ fn run_css(
         };
         if !style.is_empty() {
             let _ = write!(css, "text-decoration-style:{style};");
+        }
+        if let Some(Fill::Solid(c)) = c.kid("uFill").and_then(|f| look.fill(f, kit)) {
+            let _ = write!(css, "text-decoration-color:{};", c.css());
         }
     }
     if c.at("strike").is_some_and(|s| s != "noStrike") {
@@ -180,6 +191,88 @@ fn run_css(
         );
     }
     (css, full)
+}
+
+/// 字的发光和影子，写成 `text-shadow` 的几项。
+fn shades(c: &Chain<'_>, look: &Look<'_>) -> Vec<String> {
+    let Some(all) = c.kid("effectLst") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    if let Some(s) = all.kid("outerShdw").or_else(|| all.kid("prstShdw"))
+        && let Some(c) = look.color_in(s)
+    {
+        let d = s.num("dist").unwrap_or(0.0) / EMU;
+        let a = (s.num("dir").unwrap_or(0.0) / 60000.0).to_radians();
+        out.push(format!(
+            "{}pt {}pt {}pt {}",
+            r2(d * a.cos()),
+            r2(d * a.sin()),
+            r2(s.num("blurRad").unwrap_or(0.0) / EMU),
+            c.css()
+        ));
+    }
+    if let Some(g) = all.kid("glow")
+        && let Some(c) = look.color_in(g)
+    {
+        let r = g.num("rad").unwrap_or(0.0) / EMU;
+        // 一层太淡，叠几层才像。
+        for k in [0.4, 0.8, 1.0] {
+            out.push(format!("0 0 {}pt {}", r2(r * k), c.css()));
+        }
+    }
+    out
+}
+
+/// 字的倒影：开头多浓、到哪儿淡完、离开多远。
+fn mirrored(c: &Chain<'_>) -> Option<String> {
+    let r = c.kid("effectLst")?.kid("reflection")?;
+    let part = |n: &str, d: f64| r.num(n).map_or(d, |v| v / 100_000.0);
+    Some(format!(
+        "{} {} {} {} {}",
+        r2(part("stA", 1.0)),
+        r2(part("stPos", 0.0) * 100.0),
+        r2(part("endA", 0.0)),
+        r2(part("endPos", 1.0) * 100.0),
+        r2(r.num("dist").unwrap_or(0.0) / EMU)
+    ))
+}
+
+/// 一段字要另外画一份的（垫在下面的影子、倒影），在标签上记下来。
+fn marks(css: &str, c: &Chain<'_>) -> String {
+    let sh = if css.contains("--sh:") { " sh" } else { "" };
+    match mirrored(c) {
+        Some(m) => format!(r#"{sh} rf" data-rf="{m}"#),
+        None => sh.to_owned(),
+    }
+}
+
+/// 倒影、垫在渐变下面的影子：把这一段再放一份，只露出要的那几个字。读屏和查找只认原来的那份。
+fn echoes(inner: &str, size: f64) -> String {
+    let mut out = String::new();
+    let copy = |kind: &str, css: &str| {
+        format!(r#"<span class="echo {kind}" aria-hidden="true"{css}>{inner}</span>"#)
+    };
+    if inner.contains(r#" sh""#) || inner.contains(r#" sh rf""#) {
+        out.push_str(&copy("under", ""));
+    }
+    let data = inner
+        .split_once("data-rf=\"")
+        .and_then(|(_, r)| r.split_once('"'));
+    if let Some((d, _)) = data
+        && let [a, from, b, to, gap] = d.split(' ').collect::<Vec<_>>()[..]
+    {
+        // 倒过来以后，原来的下沿在上面；行里字的下面还空着一点，往上收。
+        out.push_str(&copy(
+            "back",
+            &format!(
+                r#" style="margin-top:{}pt;{}""#,
+                r2(number(gap).unwrap_or(0.0) - size * 0.08),
+                draw::fade([a, from, b, to].map(|v| number(v).unwrap_or(0.0)))
+            ),
+        ));
+    }
+    out
 }
 
 /// 文本框里的段落。
@@ -409,7 +502,7 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                         let c = Chain(own.iter().chain(c.0.iter().copied()).collect());
                         for (east, s) in draw::split_scripts(part, hint) {
                             let css = run_css(&c, east, setup, look, kit, scale, link).0;
-                            let class = kit.class(&css);
+                            let class = kit.class(&css) + &marks(&css, &c);
                             let _ = write!(html, r#"<span class="t {class}">{}</span>"#, tabs(&s));
                         }
                     }
@@ -498,7 +591,7 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                 r2(default)
             );
         }
-        let _ = write!(out, ">{html}</p>");
+        let _ = write!(out, ">{html}{}</p>", echoes(&html, size));
     }
     out
 }
@@ -542,26 +635,44 @@ fn symbol(s: &str) -> String {
     escape(s)
 }
 
-/// 文本框：放在 `w` × `h` 的形状里，四边再让出 `room`。
+/// 文本框：放在 `w` × `h` 的形状里，四边再让出 `room`。形状转了 `turned` 度；`flipped` 是上下翻过。
 pub fn text_box(
     inner: &str,
     w: f64,
     h: f64,
     room: [f64; 4],
     body: &[El],
-    flipped: bool,
+    (turned, flipped): (f64, bool),
     columns: bool,
 ) -> String {
     let c = Chain(body.iter().collect());
+    // 不跟着形状转的：正着写。
+    let upright = c.on("upright");
+    let flipped = flipped && !upright;
     let inset = |n: &str, d: f64| c.num(n).map_or(d, |v| v / EMU);
-    let (l, t) = (room[0] + inset("lIns", 7.2), room[1] + inset("tIns", 3.6));
-    let (r, b) = (room[2] + inset("rIns", 7.2), room[3] + inset("bIns", 3.6));
+    let mut pad = [
+        inset("lIns", 7.2),
+        inset("tIns", 3.6),
+        inset("rIns", 7.2),
+        inset("bIns", 3.6),
+    ];
+    if flipped {
+        pad.rotate_left(2);
+    }
+    let (mut l, mut t) = (room[0] + pad[0], room[1] + pad[1]);
+    let (r, b) = (room[2] + pad[2], room[3] + pad[3]);
+    let (mut bw, mut bh) = ((w - l - r).max(1.0), (h - t - b).max(1.0));
+    if upright && (turned.rem_euclid(180.0) - 90.0).abs() < 45.0 {
+        // 形状横过来了，框的宽和高跟着换。
+        (l, t) = (l + (bw - bh) / 2.0, t + (bh - bw) / 2.0);
+        std::mem::swap(&mut bw, &mut bh);
+    }
     let mut css = format!(
         "left:{}pt;top:{}pt;width:{}pt;height:{}pt;",
         r2(l),
         r2(t),
-        r2((w - l - r).max(1.0)),
-        r2((h - t - b).max(1.0))
+        r2(bw),
+        r2(bh)
     );
     css.push_str(match c.at("anchor").unwrap_or("t") {
         "ctr" => "justify-content:center;",
@@ -577,7 +688,9 @@ pub fn text_box(
         }
         _ => {}
     }
-    let turn = c.num("rot").unwrap_or(0.0) / 60000.0 + if flipped { 180.0 } else { 0.0 };
+    let turn = c.num("rot").unwrap_or(0.0) / 60000.0
+        + if flipped { 180.0 } else { 0.0 }
+        + if upright { -turned } else { 0.0 };
     if turn != 0.0 {
         let _ = write!(css, "transform:rotate({}deg);", r2(turn));
     }
@@ -780,6 +893,8 @@ pub fn shape(
     let filled = from(&|x| x.kids.iter().any(|k| k.name.ends_with("Fill")));
     let lined = from(&|x| x.kid("ln").is_some());
     let shadowed = from(&|x| x.kid("effectLst").is_some());
+    let solid = from(&|x| x.kid("scene3d").is_some() || x.kid("sp3d").is_some());
+    let depth = Depth::read(look, solid, shadowed, style);
     let mut o = draw::outline(shaped, p.w, p.h);
     let fill = if e.is("pic") {
         e.kid("blipFill")
@@ -826,7 +941,11 @@ pub fn shape(
     let own = e.kids.iter().find(|k| k.name.starts_with("nv"));
     let own = own.and_then(|n| n.kid("cNvPr")).or_else(|| e.kid("cNvPr"));
     out = tell(out, own.and_then(|p| said(p)));
+    if !out.is_empty() {
+        out.push_str(&depth.relief(&o, &p, kit));
+    }
     out = look.finish(out, &o, &p, shadowed, style, kit);
+    let sides = depth.sides(&o, &p, &fill, line.as_ref());
     if e.is("pic") && matches!(fill, Fill::None) && names_picture(e) {
         out.push_str(&no_picture(p.w, p.h));
     }
@@ -859,17 +978,28 @@ pub fn shape(
         if p.flip_h {
             o.text.swap(0, 2);
         }
+        if p.flip_v {
+            o.text.swap(1, 3);
+        }
         if let Some(at) = e.kid("txXfrm").and_then(Place::read) {
             // SmartArt 的文字框另有位置，自己转多少是在形状转过之后再加的。
             let mut q = placed(at, within);
             q.turn += p.turn;
-            beside = format!(
-                r#"<div class="s" style="{}">{}</div>"#,
-                q.css(),
-                text_box(&t, q.w, q.h, [0.0; 4], &setup.body, false, true)
-            );
+            let text = text_box(&t, q.w, q.h, [0.0; 4], &setup.body, (q.turn, false), true);
+            beside = match depth.frame(&p) {
+                // 形状斜过去了，字绕着同一个中心一起斜。
+                Some(frame) => {
+                    (q.x, q.y) = (q.x - p.x, q.y - p.y);
+                    format!(
+                        r#"<div class="s" style="{frame}"><div class="s" style="{}">{text}</div></div>"#,
+                        q.css()
+                    )
+                }
+                None => format!(r#"<div class="s" style="{}">{text}</div>"#, q.css()),
+            };
         } else {
-            out.push_str(&text_box(&t, p.w, p.h, o.text, &setup.body, p.flip_v, true));
+            let pose = (p.turn, p.flip_v);
+            out.push_str(&text_box(&t, p.w, p.h, o.text, &setup.body, pose, true));
         }
     }
     if let Some(to) = link::shape(e, look.rels) {
@@ -878,7 +1008,8 @@ pub fn shape(
     if out.is_empty() {
         return beside;
     }
-    format!(r#"<div class="s" style="{}">{out}</div>{beside}"#, p.css())
+    let pose = depth.pose(&p).unwrap_or_else(|| p.css());
+    format!(r#"{sides}<div class="s" style="{pose}">{out}</div>{beside}"#)
 }
 
 /// 艺术字：框里的字照 `prstTxWarp` 弯。没有变形的返回 `None`。
@@ -1289,14 +1420,23 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
                         .or_else(|| look.style_fill(s.kid("fillRef")?, kit))
                 })
             });
-            match fill {
-                Some(Fill::Solid(c)) => {
-                    let _ = write!(css, "background:{};", c.css());
+            let (back, mut under) = draw::cell_back(&fill.unwrap_or(Fill::None), kit);
+            css.push_str(&back);
+            // 斜线表头。
+            for (name, d) in [("lnTlToBr", "0 0L1 1"), ("lnBlToTr", "0 1L1 0")] {
+                let line = own.and_then(|p| p.kid(name));
+                if let Some(mut l) = line.and_then(|l| look.line(Some((l, look)), None, kit)) {
+                    // 描边不跟着拉伸，单位是像素。
+                    l.width /= 0.75;
+                    let _ = write!(
+                        under,
+                        r#"<svg class="cf" viewBox="0 0 1 1" preserveAspectRatio="none"><path d="M{d}"{} vector-effect="non-scaling-stroke"/></svg>"#,
+                        l.attrs()
+                    );
                 }
-                Some(Fill::Gradient { stops, .. }) => {
-                    let _ = write!(css, "background:{};", stops[stops.len() / 2].1.css());
-                }
-                _ => {}
+            }
+            if !under.is_empty() && !css.contains("z-index:0") {
+                css.push_str("position:relative;z-index:0;");
             }
             let edges = [
                 ("left", "lnL", if c == 0 { "left" } else { "insideV" }),
@@ -1400,7 +1540,7 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
             };
             let _ = write!(
                 out,
-                r#"<td class="{class}"{}{}>{text}</td>"#,
+                r#"<td class="{class}"{}{}>{under}{text}</td>"#,
                 span("colspan", cs),
                 span("rowspan", rs)
             );
@@ -1518,5 +1658,33 @@ mod tests {
         );
         assert_eq!(tell(shadowed.into(), None), shadowed);
         assert_eq!(tell("<p>字</p>".into(), Some("湖")), "<p>字</p>");
+    }
+
+    /// 上下翻过的形状，字转半圈、留白跟着换边；写着“保持正立”的，把形状转的转回来。
+    #[test]
+    fn text_turns_with_its_shape_unless_told_not_to() {
+        let of = |body: &str, pose| {
+            let b = crate::office::xml::parse(body).unwrap();
+            text_box("字", 100.0, 50.0, [0.0; 4], &[b], pose, true)
+        };
+        let plain = r#"<bodyPr lIns="127000" tIns="0" rIns="0" bIns="0"/>"#;
+        let up = r#"<bodyPr upright="1" lIns="0" tIns="0" rIns="0" bIns="0"/>"#;
+        let s = of(plain, (30.0, false));
+        assert!(s.contains("left:10pt;") && !s.contains("rotate"), "{s}");
+        let s = of(plain, (0.0, true));
+        assert!(
+            s.contains("left:0pt;") && s.contains("rotate(180deg)"),
+            "{s}"
+        );
+        let s = of(up, (30.0, true));
+        assert!(
+            s.contains("width:100pt") && s.contains("rotate(-30deg)"),
+            "{s}"
+        );
+        let s = of(up, (90.0, false));
+        assert!(
+            s.contains("left:25pt;top:-25pt;width:50pt;height:100pt"),
+            "{s}"
+        );
     }
 }

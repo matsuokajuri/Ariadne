@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
+use super::depth::Depth;
 use super::draw::{self, Color, ColorMap, EMU, Kit, Look, Theme, r2};
 use super::numbers;
 use super::review::{self, Mark, Review};
@@ -2290,6 +2291,9 @@ impl Word {
             .kid("textpath")
             .and_then(|t| t.at("string"))
             .filter(|s| !s.is_empty());
+        let turn = get("rotation")
+            .and_then(|r| number(r.trim_end_matches("fd")))
+            .map_or(0.0, |r| if r.abs() > 720.0 { r / 65536.0 } else { r });
         let mut inner = String::new();
         // 文字离框多远，看形状。
         let mut room = [0.0; 4];
@@ -2312,8 +2316,17 @@ impl Word {
                 .and_then(|t| self.kinds.get(t.trim_start_matches('#')))
                 .cloned();
             let props = vml::properties(e, base.as_ref(), (w, h), points.as_deref());
-            let props = props.unwrap_or_default();
-            let fill = look.fill(&props, kit).unwrap_or(draw::Fill::None);
+            let mut props = (*props.unwrap_or_default()).clone();
+            let flip = get("flip").unwrap_or("");
+            let flip = (flip.contains('x'), flip.contains('y'));
+            props.kids.extend(super::xml::parse(&format!(
+                "<xfrm rot=\"{:.0}\" flipH=\"{}\" flipV=\"{}\"/>",
+                turn * 60000.0,
+                flip.0,
+                flip.1
+            )));
+            let props = El::from(props);
+            let fill = look.shape_fill(&props, None, kit);
             let data = e.kid("imagedata");
             if let Some(p) = image.as_ref().and_then(|p| kit.tinted(p, data)) {
                 let crop = e
@@ -2382,26 +2395,28 @@ impl Word {
             } else {
                 let outline = draw::outline(&props, w, h);
                 room = outline.text;
-                let flip = get("flip").unwrap_or("");
                 let q = draw::Place {
                     w,
                     h,
-                    flip_h: flip.contains('x'),
-                    flip_v: flip.contains('y'),
+                    flip_h: flip.0,
+                    flip_v: flip.1,
                     ..draw::Place::default()
                 };
                 let line = look.shape_line(&props, None, kit);
                 let shadow = look.shadow(&props, None);
                 // 没有图片可画的图片框，不要露出一个白方块。
                 if kind != 75 || named.is_some() {
-                    inner.push_str(&draw::paint(
-                        &outline,
-                        &q,
-                        &fill,
-                        line.as_ref(),
-                        shadow.as_ref(),
-                        kit,
-                    ));
+                    let depth = Depth::read(look, &props, &props, None);
+                    let front =
+                        draw::paint(&outline, &q, &fill, line.as_ref(), shadow.as_ref(), kit);
+                    inner.push_str(&depth.sides(&outline, &q, &fill, line.as_ref()));
+                    // 立体的形状转过去，里面的字不跟着转。
+                    match depth.pose(&q) {
+                        Some(p) => {
+                            let _ = write!(inner, r#"<span class="s" style="{p}">{front}</span>"#);
+                        }
+                        None => inner.push_str(&front),
+                    }
                 }
             }
             if let Some(c) = e.down("textbox/txbxContent") {
@@ -2445,13 +2460,11 @@ impl Word {
         if inner.is_empty() {
             return inner;
         }
-        let turn = get("rotation")
-            .and_then(|r| number(r.trim_end_matches("fd")))
-            .map(|r| if r.abs() > 720.0 { r / 65536.0 } else { r });
-        let turn = turn
-            .filter(|r| *r != 0.0)
-            .map(|r| format!(";transform:rotate({}deg)", r2(r)))
-            .unwrap_or_default();
+        let turn = if turn == 0.0 {
+            String::new()
+        } else {
+            format!(";transform:rotate({}deg)", r2(turn))
+        };
         if within.is_some() {
             return format!(
                 r#"<span class="s" style="left:{}pt;top:{}pt;width:{}pt;height:{}pt{turn}">{inner}</span>"#,
@@ -2898,11 +2911,8 @@ impl Word {
                             r2(w.unwrap_or(0.5) / 0.75)
                         );
                         slant.push(format!(
-                            "url(\"data:image/svg+xml,{}\") 0 0/100% 100% no-repeat",
-                            line.replace('%', "%25")
-                                .replace('#', "%23")
-                                .replace('<', "%3C")
-                                .replace('>', "%3E")
+                            "{} 0 0/100% 100% no-repeat",
+                            draw::inline_svg(&line)
                         ));
                     }
                 }
@@ -3283,7 +3293,9 @@ fn effects(r: &Run, look: &Look<'_>) -> String {
             shades.push(format!("0 0 {}pt {}", r2(w * k), c.css()));
         }
     }
+    // 渐变是垫在底下透出来的，影子会盖在它上面；这时不画影子。
     if let Some(s) = r.kid("w14:shadow").map(modern)
+        && !matches!(fill, Some(draw::Fill::Gradient { .. }))
         && let Some(c) = look.color_in(&s)
     {
         let d = s.num("dist").unwrap_or(0.0) / EMU;

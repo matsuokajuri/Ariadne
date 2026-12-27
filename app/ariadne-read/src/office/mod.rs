@@ -8,6 +8,7 @@ mod bend;
 mod chart;
 mod crypt;
 pub(crate) mod csv;
+mod depth;
 mod docx;
 mod draw;
 mod field;
@@ -51,6 +52,8 @@ struct Page {
     level: u8,
     /// 演讲者备注。
     notes: String,
+    /// 放映时跳过。
+    hidden: bool,
 }
 
 /// 换好的网页。
@@ -388,6 +391,11 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let book = Arc::new(Book {
         slides: !made.flow && !made.drawing,
         notes: made.pages.iter().map(|p| p.notes.clone()).collect(),
+        hidden: (0..)
+            .zip(&made.pages)
+            .filter(|(_, p)| p.hidden)
+            .map(|(n, _)| n)
+            .collect(),
         names,
         contents: (contents.len() > 1).then(|| contents.into()),
         markup: made.review.changed.then_some(made.review.markup),
@@ -404,6 +412,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
 struct Book {
     slides: bool,
     notes: Vec<String>,
+    /// 设成隐藏的幻灯片。
+    hidden: Vec<u32>,
     names: Vec<Arc<str>>,
     contents: Option<Arc<[ContentsEntry]>>,
     /// 有没定下来的改动的，现在是不是标出来了。
@@ -508,6 +518,11 @@ pub fn shows_changes(s: &dyn Session) -> Option<bool> {
 /// 批注、改动只在 [`Session::remarks`] 里说，页面上没有画（PDF 自己画着）。
 pub fn bare(s: &dyn Session) -> bool {
     leaf(s).is_some()
+}
+
+/// 放映时跳过的幻灯片，第几张（从 0 数）。
+pub fn hidden(s: &dyn Session) -> &[u32] {
+    leaf(s).map_or(&[], |l| &l.book.hidden)
 }
 
 pub fn has_notes(s: &dyn Session) -> bool {

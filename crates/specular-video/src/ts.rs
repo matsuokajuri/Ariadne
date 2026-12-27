@@ -25,6 +25,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use crate::dolby::Dolby;
 use crate::extras::{Packet, SubStream, TrackInfo};
 use crate::mp4::{
     AudioCodec, AudioTrack, Codec, Edit, Error, Layout, MAX_SAMPLES, Movie, Result, Sample,
@@ -271,6 +272,7 @@ struct Stream {
     /// Who the sound is for, from the ISO 639 descriptor's `audio_type` or DVB's
     /// supplementary audio descriptor.
     purpose: AudioPurpose,
+    dolby: Option<Dolby>,
 }
 
 /// Who a sound stream is for (ISO/IEC 13818-1 `audio_type`; ETSI EN 300 468
@@ -316,7 +318,7 @@ fn pmt(section: &[u8]) -> Option<Vec<Stream>> {
         let d = section
             .get(p + 5..(p + 5 + es_len).min(end))
             .unwrap_or_default();
-        let mut hint = None;
+        let (mut hint, mut dolby) = (None, None);
         let (mut lang, mut purpose) = (None, AudioPurpose::Main);
         let mut q = 0;
         while q + 2 <= d.len() {
@@ -340,6 +342,9 @@ fn pmt(section: &[u8]) -> Option<Vec<Stream>> {
                     _ => {}
                 }
             }
+            if tag == 0xB0 {
+                dolby = Dolby::read(body);
+            }
             hint = hint.or(match tag {
                 0x05 if body.len() >= 4 => body[..4].try_into().ok(),
                 0x6A => Some(*b"AC-3"),
@@ -356,6 +361,7 @@ fn pmt(section: &[u8]) -> Option<Vec<Stream>> {
             hint,
             lang,
             purpose,
+            dolby,
         });
         p += 5 + es_len;
     }
@@ -470,7 +476,17 @@ fn video_codec(s: &Stream) -> Option<Codec> {
         0xEA => Codec::Vc1,
         0x20 => Codec::Other(*b"mvc1"),
         0x33 => Codec::Other(*b"vvc1"),
-        0x06 if s.hint == Some(*b"VC-1") => Codec::Vc1,
+        0x42 => Codec::Other(*b"avs1"),
+        0xD2 => Codec::Other(*b"avs2"),
+        0xD4 => Codec::Other(*b"avs3"),
+        0x06 => match &s.hint? {
+            b"VC-1" => Codec::Vc1,
+            // Dolby Vision without a base layer others can show.
+            b"DOVI" => Codec::Hevc,
+            b"AV01" => Codec::Other(*b"av1t"),
+            b"AVSV" => Codec::Other(*b"avs2"),
+            _ => return None,
+        },
         _ => return None,
     })
 }
@@ -973,6 +989,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         VideoTrack {
             codec,
             timescale: 90_000,
+            dolby: s.dolby,
             layout: Layout::Ts(TsLayout {
                 stride: stride16,
                 pid: s.pid,

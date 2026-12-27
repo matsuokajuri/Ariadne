@@ -3180,7 +3180,7 @@ impl Lvl {
 }
 
 /// 图形属性的名字和编号；后一列是开关在那组里的第几位。
-const PROPS: [(&str, u16, Option<u32>); 73] = [
+const PROPS: [(&str, u16, Option<u32>); 92] = [
     ("rotation", 4, None),
     ("dxTextLeft", 129, None),
     ("dyTextTop", 130, None),
@@ -3227,6 +3227,10 @@ const PROPS: [(&str, u16, Option<u32>); 73] = [
     ("fillBlip", 390, None),
     ("fillAngle", 395, None),
     ("fillFocus", 396, None),
+    ("fillToLeft", 397, None),
+    ("fillToTop", 398, None),
+    ("fillToRight", 399, None),
+    ("fillToBottom", 400, None),
     ("fillShadeColors", 407, None),
     ("fFilled", 447, Some(4)),
     ("lineColor", 448, None),
@@ -3248,6 +3252,21 @@ const PROPS: [(&str, u16, Option<u32>); 73] = [
     ("shadowOffsetX", 517, None),
     ("shadowOffsetY", 518, None),
     ("fShadow", 575, Some(1)),
+    ("c3DExtrudeForward", 644, None),
+    ("c3DExtrudeBackward", 645, None),
+    ("c3DExtrusionColor", 647, None),
+    ("fc3DUseExtrusionColor", 703, Some(1)),
+    ("f3D", 703, Some(3)),
+    ("c3DYRotationAngle", 704, None),
+    ("c3DXRotationAngle", 705, None),
+    ("c3DXViewpoint", 715, None),
+    ("c3DYViewpoint", 716, None),
+    ("c3DZViewpoint", 717, None),
+    ("c3DOriginX", 718, None),
+    ("c3DOriginY", 719, None),
+    ("c3DSkewAngle", 720, None),
+    ("c3DSkewAmount", 721, None),
+    ("fc3DParallel", 767, Some(2)),
     ("posh", 911, None),
     ("posrelh", 912, None),
     ("posv", 913, None),

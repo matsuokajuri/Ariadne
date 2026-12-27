@@ -42,6 +42,8 @@ pub struct Playing {
     late: i64,
     /// 反复放的一段；只有头，就是还没定尾。
     span: Option<(Duration, Option<Duration>)>,
+    /// 没有定过的时候反复放的一段：整轨唱片里单曲循环的那一首。
+    piece: Option<(Duration, Duration)>,
     /// 上次更新时放到哪儿，看是不是刚好越过那一段的尾。
     last: Duration,
     /// 接在后面放的文件；换了设备还要再交代一遍。
@@ -228,9 +230,11 @@ enum Going {
 impl Playing {
     /// 不会动的内容给 `None`。`reel` 是准备好的视频，没有就现在准备。
     /// `track` 是要听的音轨，不指定就用文件默认的。`carried` 是接着上一首、已经在放它的声音。
+    /// `go_on`：上一个放完了自己接着来的，设置成打开时先停着也照样放。
     pub fn new(
         session: &Arc<dyn Session>,
         movie: bool,
+        go_on: bool,
         reel: Option<Result<Reel, String>>,
         track: Option<u64>,
         carried: Option<Carried>,
@@ -274,7 +278,7 @@ impl Playing {
         let set = settings::now();
         // 先停着的，等人按播放。
         let wait = if movie {
-            video && !set.autoplay
+            video && !set.autoplay && !go_on
         } else {
             set.gif == 2
         };
@@ -308,6 +312,7 @@ impl Playing {
             clock_set: false,
             late: 0,
             span: None,
+            piece: None,
             last: Duration::ZERO,
             next: None,
             carried: has_sound,
@@ -352,7 +357,13 @@ impl Playing {
         self.passed |= self.sound.as_ref().is_some_and(|s| s.take_advanced() > 0);
         // 一幅画面可能停很久，进度条和字幕照样往前走。
         if self.movie && self.is_playing() {
-            let soon = now + Duration::from_millis(100);
+            let mut soon = now + Duration::from_millis(100);
+            // 快到那一段的尾了：到了就回头，不多放出后面的。
+            if let Some((_, b)) = self.round()
+                && let Some(left) = b.checked_sub(self.time(now))
+            {
+                soon = soon.min(now + left.max(Duration::from_millis(1)));
+            }
             r.next_deadline = Some(r.next_deadline.map_or(soon, |t| t.min(soon)));
         }
         #[cfg(feature = "script")]
@@ -440,7 +451,7 @@ impl Playing {
             (_, true) => Going::On,
             _ => Going::Held,
         };
-        if let Some((a, Some(b))) = self.span
+        if let Some((a, b)) = self.round()
             && turns_back(before, t, b, self.is_tail(b), going)
         {
             self.seek(a);
@@ -476,6 +487,21 @@ impl Playing {
 
     pub fn span(&self) -> Option<(Duration, Option<Duration>)> {
         self.span
+    }
+
+    /// 正反复放的那一段。
+    pub fn round(&self) -> Option<(Duration, Duration)> {
+        match self.span {
+            Some((a, b)) => Some((a, b?)),
+            None => self.piece,
+        }
+    }
+
+    pub fn set_piece(&mut self, piece: Option<(Duration, Duration)>) {
+        if self.piece != piece {
+            self.piece = piece;
+            self.last = Duration::ZERO;
+        }
     }
 
     /// 停住，往前或往后走一帧。到头了就是 `false`。

@@ -12,6 +12,7 @@
 //! Format metadata chapter, the Matroska specification's tagging and attachment pages,
 //! Microsoft's RIFF and Apple's AIFF-C documents.
 
+use crate::cue::Sheet;
 use crate::extras::Chapter;
 
 /// The keys of [`Tags::fields`], in the order they are shown.
@@ -374,29 +375,20 @@ fn before_trailers(d: &[u8]) -> usize {
     end
 }
 
-/// An APEv2 (or APEv1) tag at the end of `d`: its 32-byte footer, then its items.
-fn ape(d: &[u8], t: &mut Tags) {
+/// Each item of an APEv2 (or APEv1) tag at the end of `d`: its key in capitals, its flags and
+/// its value. The tag's version, when there is one.
+fn ape_items(d: &[u8], mut each: impl FnMut(&str, usize, &[u8])) -> Option<usize> {
     let end = before_trailers(d);
-    let Some(foot) = end.checked_sub(32).map(|i| &d[i..end]) else {
-        return;
-    };
+    let foot = end.checked_sub(32).map(|i| &d[i..end])?;
     if &foot[..8] != b"APETAGEX" {
-        return;
+        return None;
     }
-    let (Some(version), Some(size), Some(count)) = (le32(foot, 8), le32(foot, 12), le32(foot, 16))
-    else {
-        return;
-    };
+    let (version, size, count) = (le32(foot, 8)?, le32(foot, 12)?, le32(foot, 16)?);
     // The size counts the items and the footer (not a header).
-    let Some(items) = end
+    let items = end
         .checked_sub(size)
         .filter(|_| size >= 32)
-        .and_then(|from| d.get(from..end - 32))
-    else {
-        return;
-    };
-    let v2 = version >= 2000;
-    t.kind(if v2 { "APEv2" } else { "APEv1" });
+        .and_then(|from| d.get(from..end - 32))?;
     let mut at = 0;
     for _ in 0..count.min(10_000) {
         let (Some(len), Some(flags)) = (le32(items, at), le32(items, at + 4)) else {
@@ -414,31 +406,39 @@ fn ape(d: &[u8], t: &mut Tags) {
             break;
         };
         at = from + len;
-        match (flags >> 1) & 3 {
-            // Text (UTF-8; APEv1's is ASCII); a list's values are NUL-separated.
-            0 => {
-                let v = String::from_utf8_lossy(value);
-                t.gain_field(&key, &v);
-                if key == "LYRICS" || key == "UNSYNCED LYRICS" {
-                    t.set_lyrics(&v);
-                }
-                if let Some(k) = ape_key(&key) {
-                    let v = if k == "date" {
-                        v.split('\0').next().unwrap_or_default().to_owned()
-                    } else {
-                        v.into_owned()
-                    };
-                    t.set(k, &v);
-                }
+        each(&key, flags, value);
+    }
+    Some(version)
+}
+
+fn ape(d: &[u8], t: &mut Tags) {
+    let version = ape_items(d, |key, flags, value| match (flags >> 1) & 3 {
+        // Text (UTF-8; APEv1's is ASCII); a list's values are NUL-separated.
+        0 => {
+            let v = String::from_utf8_lossy(value);
+            t.gain_field(key, &v);
+            if key == "LYRICS" || key == "UNSYNCED LYRICS" {
+                t.set_lyrics(&v);
             }
-            // Binary: a cover is its file name, a NUL, then the picture.
-            1 if key.starts_with("COVER ART") => {
-                if let Some(z) = value.iter().position(|&b| b == 0) {
-                    t.picture("", &value[z + 1..], key == "COVER ART (FRONT)");
-                }
+            if let Some(k) = ape_key(key) {
+                let v = if k == "date" {
+                    v.split('\0').next().unwrap_or_default().to_owned()
+                } else {
+                    v.into_owned()
+                };
+                t.set(k, &v);
             }
-            _ => {}
         }
+        // Binary: a cover is its file name, a NUL, then the picture.
+        1 if key.starts_with("COVER ART") => {
+            if let Some(z) = value.iter().position(|&b| b == 0) {
+                t.picture("", &value[z + 1..], key == "COVER ART (FRONT)");
+            }
+        }
+        _ => {}
+    });
+    if let Some(v) = version {
+        t.kind(if v >= 2000 { "APEv2" } else { "APEv1" });
     }
 }
 
@@ -869,15 +869,11 @@ fn id3_chapters(d: &[u8]) -> Vec<Chapter> {
 }
 
 /// The chapters written as Vorbis comments: `CHAPTER001=00:01:30.500` and
-/// `CHAPTER001NAME=…`, or a whole cue sheet in `CUESHEET`.
+/// `CHAPTER001NAME=…`.
 fn comment_chapters(d: &[u8]) -> Vec<Chapter> {
     let mut out: Vec<(u32, Chapter)> = Vec::new();
-    let mut sheet = Vec::new();
     comments(d, |key, value| {
         let value = || String::from_utf8_lossy(value).trim().to_owned();
-        if key == "CUESHEET" {
-            sheet = cue_chapters(&value());
-        }
         let Some(rest) = key.strip_prefix("CHAPTER") else {
             return;
         };
@@ -909,7 +905,7 @@ fn comment_chapters(d: &[u8]) -> Vec<Chapter> {
     let mut all: Vec<Chapter> = out.into_iter().map(|c| c.1).collect();
     all.retain(|c| c.start_us >= 0);
     all.sort_by_key(|c| c.start_us);
-    if all.is_empty() { sheet } else { all }
+    all
 }
 
 /// `1:02:03.500` in microseconds; the hours may be missing.
@@ -919,50 +915,6 @@ fn clock_us(s: &str) -> Option<i64> {
         us = us * 60.0 + part.trim().parse::<f64>().ok().filter(|v| *v >= 0.0)?;
     }
     Some((us * 1e6).round() as i64).filter(|t| *t < i64::MAX / 4)
-}
-
-/// The tracks of a cue sheet for the file it is in.
-fn cue_chapters(s: &str) -> Vec<Chapter> {
-    let mut out: Vec<Chapter> = Vec::new();
-    let mut open = false;
-    for l in s.lines().map(str::trim) {
-        let (word, rest) = l.split_once([' ', '\t']).unwrap_or((l, ""));
-        let rest = rest.trim();
-        match word.to_ascii_uppercase().as_str() {
-            "TRACK" => {
-                out.push(Chapter {
-                    start_us: -1,
-                    ..Chapter::default()
-                });
-                open = true;
-            }
-            "TITLE" if open => {
-                if let Some(c) = out.last_mut() {
-                    c.names = vec![(String::new(), rest.trim_matches('"').to_owned())];
-                }
-            }
-            // Minutes, seconds and frames, 75 a second. (00 is the pause before.)
-            "INDEX" => {
-                let (Some(c), Some(at)) = (out.last_mut(), rest.strip_prefix("01")) else {
-                    continue;
-                };
-                let n: Vec<i64> = at
-                    .trim()
-                    .split(':')
-                    .filter_map(|n| n.parse().ok().filter(|n| (0..1_000_000_000).contains(n)))
-                    .collect();
-                if let [m, s, f] = n[..] {
-                    c.start_us = (m * 60 + s) * 1_000_000 + f * 1_000_000 / 75;
-                }
-            }
-            _ => {}
-        }
-        if out.len() > 10_000 {
-            break;
-        }
-    }
-    out.retain(|c| c.start_us >= 0);
-    out
 }
 
 /// Each comment of a Vorbis comment block: its key in capitals, its value.
@@ -982,6 +934,50 @@ pub(crate) fn comments(d: &[u8], mut each: impl FnMut(&str, &[u8])) {
             each(&key, &c[eq + 1..]);
         }
     }
+}
+
+/// The cue sheet a sound file holds: a `CUESHEET` comment or APE item, else FLAC's own.
+pub(crate) fn sheet(d: &[u8]) -> Option<Sheet> {
+    let mut found = None;
+    let mut note = |key: &str, value: &[u8]| {
+        if key == "CUESHEET" && found.is_none() {
+            let s = Sheet::parse(&String::from_utf8_lossy(value));
+            found = Some(s).filter(|s| !s.tracks.is_empty());
+        }
+    };
+    let past = match d.starts_with(b"ID3") {
+        true => id3v2_frames(d, &mut |_, _| {}).map_or(0, |t| t.1),
+        false => 0,
+    };
+    let body = &d[past..];
+    let mut table = None;
+    if body.starts_with(b"fLaC") {
+        let (mut at, mut rate) = (4, 0);
+        while let Some(h) = be32(body, at) {
+            let len = h & 0xFF_FFFF;
+            let b = body.get(at + 4..at + 4 + len).unwrap_or_default();
+            match h >> 24 & 0x7F {
+                0 => rate = be32(b, 10).unwrap_or(0) as u32 >> 12,
+                4 => comments(b, &mut note),
+                5 => table = Sheet::flac(b, rate),
+                _ => {}
+            }
+            if h >> 31 != 0 {
+                break;
+            }
+            at += 4 + len;
+        }
+    } else if crate::ogg::sniff(body)
+        && let Some(b) = crate::ogg::sound_comments(body)
+    {
+        comments(&b, &mut note);
+    }
+    ape_items(d, |key, flags, value| {
+        if (flags >> 1) & 3 == 0 {
+            note(key, value);
+        }
+    });
+    found.or(table).filter(|s| !s.tracks.is_empty())
 }
 
 /// The chapters a sound file's tags hold.
@@ -2200,11 +2196,13 @@ mod tests {
         );
         let cue = "CUESHEET=TITLE \"唱片\"\nFILE \"a.flac\" WAVE\n  TRACK 01 AUDIO\n    \
                    TITLE \"一\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"二\"\n    \
-                   INDEX 00 03:58:00\n    INDEX 01 04:00:15\n  TRACK 03 AUDIO\n    \
-                   INDEX 01 99999999999999999:00:00";
+                   INDEX 01 04:00:15";
+        let s = sheet(&flac(&[cue])).unwrap();
+        assert_eq!(s.title, "唱片");
         assert_eq!(
-            times(&chapters(&flac(&[cue]))),
+            times(&s.chapters()),
             [(0, Some("一")), (240_200, Some("二"))]
         );
+        assert!(sheet(&flac(&["TITLE=书"])).is_none());
     }
 }

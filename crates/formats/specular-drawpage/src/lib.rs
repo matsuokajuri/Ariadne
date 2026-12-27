@@ -301,11 +301,16 @@ pub fn letters(page: &Page) -> Vec<Letter> {
         if let Op::Text(t) = op
             && !t.is_empty()
         {
-            out.extend(
-                text::layout(t).0.iter().map(|g| {
-                    Letter::new(g.c, t.transform, Point::new(g.x, g.y), g.advance, -g.size)
-                }),
-            );
+            let m = text::frame(t);
+            out.extend(text::layout(t).0.iter().map(|g| {
+                if g.turned {
+                    // Upright in its column: the letter's cell in the block's own space.
+                    let turn = m * Affine::new([0.0, -1.0, 1.0, 0.0, g.x, g.y]);
+                    Letter::new(g.c, turn, Point::ZERO, g.advance, -g.size)
+                } else {
+                    Letter::new(g.c, m, Point::new(g.x, g.y), g.advance, -g.size)
+                }
+            }));
         }
     }
     out

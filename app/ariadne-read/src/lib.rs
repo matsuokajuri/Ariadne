@@ -203,7 +203,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "swf" => other(source, Guess::Film),
         e if office::is_office(e) => office_named(source, e),
         // 字幕和歌词单独打开，就是一份文字。
-        "srt" | "vtt" | "ass" | "ssa" | "lrc" => as_text(source),
+        "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" => as_text(source),
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
         "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
         "log" if !specular_decode::sniff::is_skyscan_log(path) => {
@@ -309,6 +309,14 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 }
 
 /// 笔记、Markdown 里引用了、但没显示出来的图片。
+/// 只有杜比视界的设备才认得颜色的视频。
+fn dolby(s: &dyn Session) -> Option<String> {
+    let v = s.video()?;
+    v.dolby
+        .is_some_and(|d| d.1 && v.unplayable.is_none())
+        .then(|| t!("此视频仅支持杜比视界设备，颜色无法正确显示").to_owned())
+}
+
 fn left_out(s: &dyn Session) -> Option<String> {
     let all = &s.header()?.summary;
     let (_, n) = all.iter().find(|(k, _)| *k == "pictures-not-shown")?;
@@ -435,6 +443,7 @@ fn lacking(s: &dyn Session) -> Vec<String> {
         }
         return partial::of_coding(s)
             .into_iter()
+            .chain(dolby(s))
             .chain(slices::missing(s))
             .chain(left_out(s))
             .chain(unshown(s))
@@ -725,6 +734,8 @@ fn unsupported(what: &str) -> Why {
         Play(t!("文件不包含视频或音频").into())
     } else if has(&["no hardware video decoder"]) {
         Play(t!("当前显卡不支持解码此视频").into())
+    } else if what == "unknown video" {
+        Play(t!("不支持此视频编码").into())
     } else if let Some(codec) = what.strip_suffix(" video") {
         Play(tf!("不支持 {codec} 视频编码", codec))
     } else if let Some(name) = what.strip_suffix(" compression") {

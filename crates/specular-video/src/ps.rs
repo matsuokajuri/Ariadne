@@ -2,6 +2,9 @@
 //! `.mpeg`, `.vob`, `.mod`, `.tod`, `.vro`, `.m2p`) and bare MPEG-1/2 video elementary streams
 //! (`.m1v`, `.m2v`, `.mpv`) into the same [`Movie`] the MP4 demuxer gives.
 //!
+//! Recorders of surveillance cameras write H.264 and HEVC into them ([`nal`]), with
+//! telephone sound the programme stream map names.
+//!
 //! - Pack headers of either version, system headers, padding and DVD navigation packs are
 //!   walked by their lengths; the first video stream (0xE0–0xEF) and one sound stream are
 //!   taken: AC-3 in private stream 1 first (a DVD's first audio stream), else MPEG audio
@@ -19,6 +22,8 @@
 //! bytes); [`PsLayout::read`] gathers its bytes from that packet on.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+mod nal;
 
 use crate::extras::{Packet as SubPacket, SubStream, TrackInfo};
 use crate::mp4::{
@@ -45,13 +50,28 @@ pub struct PsLayout {
     pub stream: u8,
     /// Private stream 1 substream (0 for none).
     pub sub: u8,
+    /// H.264 or HEVC, read as length-prefixed units.
+    pub nal: bool,
+}
+
+impl PsLayout {
+    fn new(stream: u8, sub: u8) -> PsLayout {
+        PsLayout {
+            stream,
+            sub,
+            nal: false,
+        }
+    }
 }
 
 /// Whether `head` starts a programme stream (a pack header) or a bare MPEG-1/2 video
 /// stream (a sequence header).
 pub fn sniff(head: &[u8]) -> bool {
-    head.starts_with(&[0, 0, 1, PACK]) && head.len() > 4 && matches!(head[4] >> 4, 2 | 4..=7)
-        || sniff_es(head)
+    let pack = |head: &[u8]| {
+        head.starts_with(&[0, 0, 1, PACK]) && head.len() > 4 && matches!(head[4] >> 4, 2 | 4..=7)
+    };
+    // Hikvision's recorders put 40 bytes of their own ahead.
+    pack(head) || head.starts_with(b"IMKH") && head.get(40..).is_some_and(pack) || sniff_es(head)
 }
 
 /// A bare MPEG-1/2 video stream: a sequence header with a plausible size first. Zero bytes
@@ -219,7 +239,12 @@ impl PsLayout {
     }
 
     pub fn read(&self, data: &[u8], s: &Sample) -> Option<Vec<u8>> {
-        self.gather(data, s.offset, s.size as usize)
+        let b = self.gather(data, s.offset, s.size as usize)?;
+        Some(if self.nal {
+            crate::ts::length_prefixed(&b)
+        } else {
+            b
+        })
     }
 }
 
@@ -448,7 +473,7 @@ pub fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
         .iter()
         .filter_map(|(&(stream, sub), pieces)| {
             let (_, codec) = audio_rank(stream, sub)?;
-            let layout = PsLayout { stream, sub };
+            let layout = PsLayout::new(stream, sub);
             let t = audio_track(data, layout, codec, pieces, 0, true);
             let mut movie = Movie {
                 audio: Some(t),
@@ -586,7 +611,20 @@ fn demux(data: &[u8], samples: bool, wanted: Option<u64>) -> Result<(Movie, Runs
     let asked = wanted.map(|id| ((id >> 8) as u8, id as u8));
     let audio = asked
         .or_else(|| main_sound(sounds.iter().copied()))
-        .and_then(|(stream, sub)| Some((stream, sub, audio_rank(stream, sub)?.1)));
+        .and_then(|(stream, sub)| Some((stream, sub, audio_rank(stream, sub)?.1)))
+        .map(|(stream, sub, codec)| {
+            // Recorders of cameras: telephone sound where MPEG audio usually is.
+            let named = match stream {
+                0xC0..=0xDF => nal::stream_types(data).into_iter().find(|t| t.0 == stream),
+                _ => None,
+            };
+            let codec = match named.map(|t| t.1) {
+                Some(0x90) => AudioCodec::G711 { alaw: true },
+                Some(0x91) => AudioCodec::G711 { alaw: false },
+                _ => codec,
+            };
+            (stream, sub, codec)
+        });
     if video_id.is_none() && audio.is_none() {
         return Err(Error::Unsupported("no video or sound in the stream".into()));
     }
@@ -620,7 +658,7 @@ fn demux(data: &[u8], samples: bool, wanted: Option<u64>) -> Result<(Movie, Runs
         ..Movie::default()
     };
     if let Some(id) = video_id {
-        let layout = PsLayout { stream: id, sub: 0 };
+        let layout = PsLayout::new(id, 0);
         let (mut v, later) = video_track(data, layout, &vpieces, origin, true)?;
         // Pictures without times of their own can reach into the next stretch.
         if later.iter().any(|&t| t > 0) {
@@ -650,7 +688,7 @@ fn demux(data: &[u8], samples: bool, wanted: Option<u64>) -> Result<(Movie, Runs
     if let Some((stream, sub, codec)) = audio {
         movie.audio = Some(audio_track(
             data,
-            PsLayout { stream, sub },
+            PsLayout::new(stream, sub),
             codec,
             &apieces,
             origin,
@@ -755,6 +793,11 @@ fn video_track(
         }
     }
     codes.sort_by_key(|c| c.2);
+    if let Some(codec) = nal::codec(&es) {
+        let mut movie = Movie::default();
+        let v = nal::track(&es, &codes, codec, layout, origin, total, &mut movie)?;
+        return Ok((v, Vec::new()));
+    }
     // Cut into pictures: a sample starts at its sequence or GOP header, else at its picture
     // header; a second field stays with its first.
     let mut pics: Vec<Pic> = Vec::new();
@@ -1063,6 +1106,10 @@ fn audio_track(
                 codec = AudioCodec::Other(*b"DVDL", b as u8);
             }
         }
+        AudioCodec::G711 { .. } => {
+            (channels, sample_rate) = (1, 8000);
+            byte_ticks = Some(90_000.0 / 8000.0);
+        }
         _ => {}
     }
     let mut list: Vec<Sample> = Vec::with_capacity(pieces.len());
@@ -1126,7 +1173,7 @@ fn parse_es(data: &[u8], samples: bool) -> Result<Movie> {
             run: 0,
         })
         .collect();
-    let (mut v, _) = video_track(data, PsLayout { stream: 0, sub: 0 }, &pieces, 0, true)?;
+    let (mut v, _) = video_track(data, PsLayout::new(0, 0), &pieces, 0, true)?;
     // Contiguous bytes: the samples are plain ranges.
     v.layout = Layout::Contiguous;
     for s in &mut v.samples {

@@ -2769,10 +2769,7 @@ impl Host for Doc<'_> {
         let at = index.checked_sub(1)? as usize;
         if let Some(own) = &self.own {
             let b = own.get(at).or_else(|| own.first())?.clone()?;
-            self.pictures += 1;
-            let p = format!("word/media/inline{}.{}", self.pictures, b.ext);
-            self.parts.put(&p, b.bytes);
-            return Some(self.parts.link(&self.part, "image", &p));
+            return self.embed(b);
         }
         let path = match self.stored.get(&index) {
             Some(p) => p.clone(),
@@ -2787,6 +2784,13 @@ impl Host for Doc<'_> {
             }
         }?;
         Some(self.parts.link(&self.part, "image", &path))
+    }
+
+    fn embed(&mut self, b: escher::Blip) -> Option<String> {
+        self.pictures += 1;
+        let p = format!("word/media/inline{}.{}", self.pictures, b.ext);
+        self.parts.put(&p, b.bytes);
+        Some(self.parts.link(&self.part, "image", &p))
     }
 
     fn text(&mut self, s: &Shape<'_>) -> Option<String> {

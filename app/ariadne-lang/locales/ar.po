@@ -372,8 +372,16 @@ msgid "帧率"
 msgstr "معدل الإطارات"
 
 #: ariadne-read/src/facts.rs
+msgid "文件未记录帧率，按 {n} 帧/秒播放"
+msgstr "لا يذكر الملف معدل الإطارات؛ يُشغَّل بمعدل {n} إطارًا في الثانية"
+
+#: ariadne-read/src/facts.rs
 msgid "{n} 帧/秒"
 msgstr "{n} إطار/ث"
+
+#: ariadne-read/src/facts.rs
+msgid "杜比视界（配置文件 {n}）"
+msgstr "Dolby Vision (ملف التعريف {n})"
 
 #: ariadne-read/src/facts.rs
 msgid "扫描方式"
@@ -1300,6 +1308,10 @@ msgid "文件为空"
 msgstr "الملف فارغ"
 
 #: ariadne-read/src/lib.rs
+msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
+msgstr "هذا الفيديو مخصّص لأجهزة Dolby Vision فقط، ولا يمكن عرض الألوان بشكل صحيح"
+
+#: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n|صورة واحدة غير معروضة|صورتان غير معروضتين|# صور غير معروضة|# صورة غير معروضة|# صورة غير معروضة}"
 
@@ -1579,6 +1591,10 @@ msgstr "لا يحتوي الملف على فيديو أو صوت"
 #: ariadne-read/src/lib.rs
 msgid "当前显卡不支持解码此视频"
 msgstr "لا تستطيع بطاقة الرسومات فك ترميز هذا الفيديو"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此视频编码"
+msgstr "ترميز الفيديو هذا غير مدعوم"
 
 #: ariadne-read/src/lib.rs
 msgid "不支持 {codec} 视频编码"
@@ -2704,6 +2720,10 @@ msgid "此文件夹中没有支持的文件"
 msgstr "لا يحتوي هذا المجلد على ملفات مدعومة"
 
 #: ariadne/src/app/listing.rs
+msgid "找不到 CUE 文件所指的音频文件：{name}"
+msgstr "تعذّر العثور على الملف الصوتي الذي يشير إليه ملف CUE: {name}"
+
+#: ariadne/src/app/listing.rs
 msgid "无法读取此播放列表"
 msgstr "تعذّرت قراءة قائمة التشغيل هذه"
 
@@ -3225,6 +3245,10 @@ msgid "无法读取此歌词文件"
 msgstr "تعذّرت قراءة ملف كلمات الأغاني هذا"
 
 #: ariadne/src/app/play.rs
+msgid "此歌词文件没有时间信息，无法随 MIDI 乐曲显示"
+msgstr "لا يحتوي ملف كلمات الأغنية هذا على معلومات زمنية، لذا لا يمكن عرضه مع مقطوعة MIDI"
+
+#: ariadne/src/app/play.rs
 msgid "已载入歌词"
 msgstr "تم تحميل كلمات الأغنية"
 
@@ -3479,6 +3503,10 @@ msgstr "واجه Ariadne مشكلة وتوقّف عن العمل."
 #: ariadne/src/crash.rs
 msgid "崩溃记录已保存在本机：\n{place}"
 msgstr "حُفظ سجل العطل على هذا الكمبيوتر:\n{place}"
+
+#: ariadne/src/cue.rs
+msgid "第 {n} 首"
+msgstr "المقطوعة {n}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -5600,6 +5628,10 @@ msgid "{kind} 文件"
 msgstr "ملف {kind}"
 
 #: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "الترجمة {n}"
+
+#: ariadne/src/subs.rs
 msgid "英语"
 msgstr "الإنجليزية"
 
@@ -5716,10 +5748,6 @@ msgid "孟加拉语"
 msgstr "البنغالية"
 
 #: ariadne/src/subs.rs
-msgid "字幕 {n}"
-msgstr "الترجمة {n}"
-
-#: ariadne/src/subs.rs
 msgid "仅外语部分"
 msgstr "الحوار الأجنبي فقط"
 
@@ -5738,6 +5766,10 @@ msgstr "تنسيق الترجمة هذا غير مدعوم: {what}"
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
 msgstr "تتعذّر قراءة الترجمة: الملف تالف، أو لا يتطابق محتواه مع امتداده"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件"
+msgstr "تتعذّر قراءة الترجمة: لا يوجد ملف ‎.idx بالاسم نفسه بجانب ملف ‎.sub"
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：{why}"
@@ -6143,6 +6175,10 @@ msgstr "يتعذّر عرض هذه الصفحة"
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "نص البحث"
+
+#: ariadne/ui/reader.slint
+msgid "已隐藏，放映时跳过"
+msgstr "مخفية، ويتم تخطيها أثناء العرض"
 
 #: ariadne/ui/reader.slint
 msgid "页面"

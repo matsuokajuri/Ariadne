@@ -6,6 +6,8 @@ use std::collections::VecDeque;
 use ariadne_lang::Key;
 use specular_synth::smf::{self, Kind, Song};
 
+use crate::lyrics::Words;
+
 /// 鼓的通道。它的“音高”其实是不同的鼓，画成灰色，也不点亮琴键。
 const DRUMS: u8 = 9;
 /// 100% 时一秒有多宽（逻辑像素）。
@@ -251,12 +253,13 @@ fn is_black(key: u8) -> bool {
 }
 
 impl Roll {
-    /// 不是 MIDI、或者一个音都没有时给 `None`。
-    pub fn read(file: &[u8]) -> Option<Roll> {
+    /// 音符，和存在曲子里的歌词；不是 MIDI、或者一个音都没有时给 `None`。
+    pub fn read(file: &[u8]) -> Option<(Roll, Option<Words>)> {
         if !smf::is_midi(file) {
             return None;
         }
-        Roll::new(&smf::parse(file).ok()?)
+        let song = smf::parse(file).ok()?;
+        Some((Roll::new(&song)?, Words::sung(&song.lyrics)))
     }
 
     fn new(song: &Song) -> Option<Roll> {
@@ -564,7 +567,8 @@ mod tests {
     #[test]
     fn a_real_file_reads() {
         let f = smf::build("x", 0, &[(60, 0, 480), (64, 480, 480)]);
-        let r = Roll::read(&f).unwrap();
+        let (r, words) = Roll::read(&f).unwrap();
+        assert_eq!(words, None);
         assert_eq!(spans(&r), [(0, 500_000), (500_000, 1_000_000)]);
         assert!(Roll::read(b"not midi").is_none());
         // 只有名字、没有音符。

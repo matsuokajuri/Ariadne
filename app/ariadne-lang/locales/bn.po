@@ -372,8 +372,16 @@ msgid "帧率"
 msgstr "ফ্রেম রেট"
 
 #: ariadne-read/src/facts.rs
+msgid "文件未记录帧率，按 {n} 帧/秒播放"
+msgstr "ফাইলে ফ্রেম রেট উল্লেখ নেই; প্রতি সেকেন্ডে {n} ফ্রেমে চালানো হচ্ছে"
+
+#: ariadne-read/src/facts.rs
 msgid "{n} 帧/秒"
 msgstr "{n} ফ্রেম/সেকেন্ড"
+
+#: ariadne-read/src/facts.rs
+msgid "杜比视界（配置文件 {n}）"
+msgstr "Dolby Vision (প্রোফাইল {n})"
 
 #: ariadne-read/src/facts.rs
 msgid "扫描方式"
@@ -1300,6 +1308,10 @@ msgid "文件为空"
 msgstr "ফাইলটি খালি"
 
 #: ariadne-read/src/lib.rs
+msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
+msgstr "এই ভিডিওটি শুধু Dolby Vision ডিভাইসের জন্য; রঙ সঠিকভাবে দেখানো যাবে না"
+
+#: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n}টি ছবি দেখানো হয়নি"
 
@@ -1579,6 +1591,10 @@ msgstr "ফাইলে কোনো ভিডিও বা অডিও নে�
 #: ariadne-read/src/lib.rs
 msgid "当前显卡不支持解码此视频"
 msgstr "গ্রাফিক্স কার্ড এই ভিডিও ডিকোড করতে পারে না"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此视频编码"
+msgstr "এই ভিডিও কোডেক সমর্থিত নয়"
 
 #: ariadne-read/src/lib.rs
 msgid "不支持 {codec} 视频编码"
@@ -2704,6 +2720,10 @@ msgid "此文件夹中没有支持的文件"
 msgstr "এই ফোল্ডারে কোনো সমর্থিত ফাইল নেই"
 
 #: ariadne/src/app/listing.rs
+msgid "找不到 CUE 文件所指的音频文件：{name}"
+msgstr "CUE ফাইলে উল্লেখিত অডিও ফাইলটি পাওয়া যায়নি: {name}"
+
+#: ariadne/src/app/listing.rs
 msgid "无法读取此播放列表"
 msgstr "এই প্লেলিস্টটি পড়া যায়নি"
 
@@ -3225,6 +3245,10 @@ msgid "无法读取此歌词文件"
 msgstr "গানের কথার এই ফাইলটি পড়া যায়নি"
 
 #: ariadne/src/app/play.rs
+msgid "此歌词文件没有时间信息，无法随 MIDI 乐曲显示"
+msgstr "এই গানের কথার ফাইলে সময়ের তথ্য নেই, তাই MIDI সুরের সঙ্গে দেখানো যাবে না"
+
+#: ariadne/src/app/play.rs
 msgid "已载入歌词"
 msgstr "গানের কথা লোড করা হয়েছে"
 
@@ -3479,6 +3503,10 @@ msgstr "Ariadne-তে একটি সমস্যা হয়েছে এব
 #: ariadne/src/crash.rs
 msgid "崩溃记录已保存在本机：\n{place}"
 msgstr "ক্র্যাশের রেকর্ড এই কম্পিউটারে সংরক্ষণ করা হয়েছে:\n{place}"
+
+#: ariadne/src/cue.rs
+msgid "第 {n} 首"
+msgstr "ট্র্যাক {n}"
 
 #: ariadne/src/editors.rs
 msgid "视频和音频"
@@ -5600,6 +5628,10 @@ msgid "{kind} 文件"
 msgstr "{kind} ফাইল"
 
 #: ariadne/src/subs.rs
+msgid "字幕 {n}"
+msgstr "সাবটাইটেল {n}"
+
+#: ariadne/src/subs.rs
 msgid "英语"
 msgstr "ইংরেজি"
 
@@ -5716,10 +5748,6 @@ msgid "孟加拉语"
 msgstr "বাংলা"
 
 #: ariadne/src/subs.rs
-msgid "字幕 {n}"
-msgstr "সাবটাইটেল {n}"
-
-#: ariadne/src/subs.rs
 msgid "仅外语部分"
 msgstr "শুধু বিদেশি ভাষার সংলাপ"
 
@@ -5738,6 +5766,10 @@ msgstr "এই সাবটাইটেল ফরম্যাট সমর্থ
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：文件已损坏，或内容与扩展名不符"
 msgstr "সাবটাইটেল পড়া যাচ্ছে না: ফাইলটি ক্ষতিগ্রস্ত, অথবা এর বিষয়বস্তু এক্সটেনশনের সঙ্গে মেলে না"
+
+#: ariadne/src/subs.rs
+msgid "无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件"
+msgstr "সাবটাইটেল পড়া যায়নি: .sub ফাইলের পাশে একই নামের .idx ফাইল নেই"
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：{why}"
@@ -6143,6 +6175,10 @@ msgstr "এই পৃষ্ঠা প্রদর্শন করা যাচ�
 #: ariadne/ui/reader.slint
 msgid "查找内容"
 msgstr "টেক্সট খুঁজুন"
+
+#: ariadne/ui/reader.slint
+msgid "已隐藏，放映时跳过"
+msgstr "লুকানো, স্লাইড শোতে বাদ যায়"
 
 #: ariadne/ui/reader.slint
 msgid "页面"
