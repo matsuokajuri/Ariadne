@@ -1,5 +1,5 @@
 /*
- * 把 ffmpeg 的拆包器和解码器包成几个简单的函数，给 src/ffmpeg.rs 用。
+ * 把 ffmpeg 的拆包器和解码器包成几个简单的函数，给 src/ffmpeg.rs 用。只在单独的解码进程里运行。
  *
  * 文件整个在内存里（映射进来的），拆包器只读这一段；没有编进任何联网或打开别的文件的部分。
  * 解码器进出的数据都拷贝一份，两边不互相留指针。
@@ -22,7 +22,7 @@ enum {
     N_RANGE, N_PRIMARIES, N_TRANSFER, N_MATRIX, N_CHROMA,
     N_CHANNELS, N_MASK, N_RATE, N_BLOCK, N_BITS, N_RAW_BITS, N_FRAME,
     N_BITRATE, N_BASE_NUM, N_BASE_DEN, N_FPS_NUM, N_FPS_DEN,
-    N_START, N_LENGTH, N_ROTATION, N_KNOWN, N_ID, N_INTRA, N_DELAY, N_COUNT
+    N_START, N_LENGTH, N_ROTATION, N_KNOWN, N_ID, N_INTRA, N_DELAY, N_GROUP, N_COUNT
 };
 
 /* 跟着一包来的附加数据写在它前面：八个字节的记号、长度、内容。 */
@@ -53,6 +53,14 @@ typedef struct Movie {
     const uint8_t *data;
     int64_t size, at;
 } Movie;
+
+/* 拆包有没有在往前走：读了多少、拆了几包。只增不减，别的线程来看它变没变。 */
+static volatile int64_t moved;
+
+int64_t ariadne_ff_moved(void)
+{
+    return moved;
+}
 
 typedef struct Packet {
     int32_t stream, key, size;
@@ -405,6 +413,7 @@ static int pull(void *o, uint8_t *to, int want)
         want = (int)left;
     memcpy(to, m->data + m->at, want);
     m->at += want;
+    moved += want;
     return want;
 }
 
@@ -604,6 +613,7 @@ int32_t ariadne_ff_next(Movie *m, Packet *p)
     av_packet_unref(m->packet);
     if (av_read_frame(m->f, m->packet) < 0)
         return 0;
+    moved++;
     p->stream = m->packet->stream_index;
     p->key = !!(m->packet->flags & AV_PKT_FLAG_KEY);
     p->size = m->packet->size;

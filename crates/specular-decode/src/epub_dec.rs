@@ -596,6 +596,10 @@ impl Session for EpubSession {
                 },
             })
             .collect();
+        let headings = self.shared.pages.headings(page).into_iter();
+        out.heads = headings
+            .map(|(a, level)| ([a[0] / w, a[1] / h, a[2] / w, a[3] / h], level))
+            .collect();
         for (a, alt) in self.shared.pages.pictures(page) {
             let a = [a[0] / w, a[1] / h, a[2] / w, a[3] / h];
             out.pictures.push(a);

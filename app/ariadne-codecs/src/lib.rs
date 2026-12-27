@@ -4,19 +4,37 @@
 //! - Dolby TrueHD 和 MLP：用 `truehd` 库自己解；
 //! - RealVideo、RealAudio 和 DNxHD：用编进来的 ffmpeg 解码器，RealMedia 文件自己拆；
 //! - 其余谁都放不了的编码、谁都不认识的容器：整个交给 ffmpeg（[`any`]）。
+//!
+//! ffmpeg 不在主程序里运行，而在一个碰不到文件和网络的进程里（[`helper`]）；`main` 开头要叫 [`host`]。
 
 #[cfg(windows)]
 pub mod any;
 #[cfg(windows)]
+mod far;
+#[cfg(windows)]
 mod ffmpeg;
+#[cfg(windows)]
+pub mod helper;
 mod real;
+#[cfg(windows)]
+mod share;
 mod truehd;
 #[cfg(windows)]
+pub mod wire;
+#[cfg(windows)]
 mod wmf;
+#[cfg(windows)]
+mod works;
 
 use ariadne_ffmpeg as _;
 use specular_video::foreign::{Decoders, OWN, Opened, Pictures};
 use specular_video::mp4::{AudioCodec, AudioTrack, Codec, VideoTrack};
+
+/// 要放在 `main` 的开头，见 [`helper::host`]。
+pub fn host() {
+    #[cfg(windows)]
+    helper::host();
+}
 
 /// 装进播放引擎，程序开头调用一次。
 pub fn install() {
@@ -43,7 +61,7 @@ pub fn install() {
 
 #[cfg(windows)]
 fn shows(c: [u8; 4]) -> bool {
-    matches!(&c, b"WMV1" | b"WMV2" | b"MP43" | b"MP42" | b"MPG4" | &OWN) || ffmpeg::shows(c)
+    matches!(&c, b"WMV1" | b"WMV2" | b"MP43" | b"MP42" | b"MPG4" | &OWN) || far::shows(c)
 }
 
 #[cfg(not(windows))]
@@ -54,11 +72,11 @@ fn shows(_: [u8; 4]) -> bool {
 #[cfg(windows)]
 fn pictures(t: &VideoTrack) -> Result<Box<dyn Pictures>, String> {
     match t.codec {
-        Some(Codec::Other(c)) if c == OWN || ffmpeg::shows(c) => ffmpeg::pictures(t),
+        Some(Codec::Other(c)) if c == OWN || far::shows(c) => far::pictures(t),
         // 精简过的系统里没有这几个解码器，就用 ffmpeg 的。
         _ => match wmf::Video::new(t) {
             Ok(v) => Ok(Box::new(v)),
-            Err(e) => ffmpeg::pictures(t).map_err(|_| e),
+            Err(e) => far::pictures(t).map_err(|_| e),
         },
     }
 }
@@ -76,7 +94,7 @@ fn sounds(t: &AudioTrack, data: &[u8], multi: bool) -> Option<Result<Opened, Str
         #[cfg(windows)]
         AudioCodec::Other(OWN, _) => any::sounds(t, data),
         #[cfg(windows)]
-        AudioCodec::Other(c, _) => ffmpeg::sounds(*c, t),
+        AudioCodec::Other(c, _) => far::sounds(*c, t),
         _ => None,
     }
 }

@@ -8,6 +8,9 @@ decoders or command line tools; nothing in it opens a file or a connection.
 Ariadne only turns to it for what its own readers can't do, except for RealVideo, RealAudio and
 Avid DNxHD / DNxHR, which always go through it.
 
+It never runs in Ariadne's main process: a helper process without access to files, the network or
+other programs does the work (`app/ariadne-codecs/src/helper.rs`).
+
 - Source: <https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>,
   SHA-256 `1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`.
 - Licence: LGPL-2.1-or-later ([COPYING.LGPLv2.1](COPYING.LGPLv2.1)). Nothing here needs FFmpeg's

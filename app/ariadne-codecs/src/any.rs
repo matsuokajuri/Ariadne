@@ -18,14 +18,9 @@ use specular_video::mp4::{
     VideoTrack,
 };
 
-use crate::ffmpeg::{self, File, N, NO_TIME, Packet, Stream};
-
-/// 位置的最高位：数据在自己存的副本里，不在文件里。
-const KEPT: u64 = 1 << 63;
-/// 副本最多存多少，防着一个文件吃光内存。
-const MOST: usize = 1 << 30;
-/// 样本数量的上限，防着坏文件。
-const MANY: usize = 20_000_000;
+use crate::far::{self, File};
+use crate::ffmpeg::{self, N, NO_TIME, Stream};
+use crate::works::{Entry, KEPT, Table};
 
 /// 拆包时存下的副本。
 struct Kept(Vec<u8>);
@@ -66,85 +61,22 @@ fn keyed(name: &str, layout: Layout) -> Layout {
     }
 }
 
-struct Entry {
-    offset: u64,
-    size: u32,
-    pts: i64,
-    dts: i64,
-    length: i64,
-    key: bool,
-}
-
-/// 一路流的样本，还没换算时间。
-#[derive(Default)]
-struct Table {
-    list: Vec<Entry>,
-    kept: Vec<u8>,
-    /// 上一包的末尾：裸流是一包挨一包的。
-    end: usize,
-    side: Vec<u8>,
-}
-
-impl Table {
-    /// 记下一包；太多了返回假。
-    fn add(&mut self, data: &[u8], p: &Packet) -> bool {
-        let n = p.data.len();
-        let same = |at: usize| data.get(at..at.saturating_add(n)) == Some(p.data);
-        let found = if !p.side.is_empty() {
-            None
-        } else if same(self.end) {
-            Some(self.end)
-        } else {
-            // 位置有时指着这一块的头，数据在后面一点。
-            usize::try_from(p.pos)
-                .ok()
-                .and_then(|at| (at..at.saturating_add(65)).find(|&k| same(k)))
-        };
-        let (offset, size) = match found {
-            Some(at) => {
-                self.end = at + n;
-                (at as u64, n)
-            }
-            None => {
-                let at = self.kept.len() as u64 | KEPT;
-                self.kept.extend_from_slice(&p.side);
-                self.kept.extend_from_slice(p.data);
-                (at, p.side.len() + n)
-            }
-        };
-        if self.list.is_empty() {
-            self.side.clone_from(&p.side);
-        }
-        self.list.push(Entry {
-            offset,
-            size: u32::try_from(size).unwrap_or(0),
-            pts: p.pts,
-            dts: p.dts,
-            length: p.length,
-            key: p.key,
-        });
-        self.kept.len() <= MOST && self.list.len() <= MANY
-    }
-
-    fn layout(&mut self) -> Layout {
-        if self.kept.is_empty() {
-            Layout::Contiguous
-        } else {
-            Layout::Foreign(Gathered(Arc::new(Kept(std::mem::take(&mut self.kept)))))
-        }
-    }
-
-    /// 第一个有时间的，微秒。
-    fn first(&self, c: &Clock) -> Option<i64> {
-        let at = self.list.iter().take(64).filter_map(Entry::shown).min()?;
-        Some(c.us(at))
+fn layout(t: &mut Table) -> Layout {
+    if t.kept.is_empty() {
+        Layout::Contiguous
+    } else {
+        Layout::Foreign(Gathered(Arc::new(Kept(std::mem::take(&mut t.kept)))))
     }
 }
 
-impl Entry {
-    fn shown(&self) -> Option<i64> {
-        [self.pts, self.dts].into_iter().find(|t| *t != NO_TIME)
-    }
+/// 第一个有时间的，微秒。
+fn first(t: &Table, c: &Clock) -> Option<i64> {
+    let at = t.list.iter().take(64).filter_map(shown).min()?;
+    Some(c.us(at))
+}
+
+fn shown(e: &Entry) -> Option<i64> {
+    [e.pts, e.dts].into_iter().find(|t| *t != NO_TIME)
 }
 
 /// 一路流的时间单位：每秒 `scale` 格，流里的 1 是 `num` 格。
@@ -193,7 +125,7 @@ impl Clock {
         let (mut next, mut last, mut end) = (0, 0u64, 0);
         for e in list {
             let at = |t: i64| t.saturating_mul(self.num).saturating_sub(zero);
-            let shown = e.shown().map_or(next, at);
+            let shown = shown(e).map_or(next, at);
             let length = if e.length > 0 { e.length } else { self.step };
             let length = length.saturating_mul(self.num);
             next = shown.saturating_add(length);
@@ -240,7 +172,7 @@ fn picture(s: &Stream, t: &mut Table, data: &[u8], from: i64) -> VideoTrack {
     let (mut samples, duration) = c.samples(&t.list, from);
     // 整个流没写时间、又有 B 帧：次序由解码器排，它晚几帧给，时间就提前几帧，末尾补几个空的（见 `Video::decode`）。
     let blind = s.get(N::Delay) > 0 && t.list.iter().all(|e| e.pts == NO_TIME);
-    let layout = t.layout();
+    let layout = layout(t);
     let own = |k: N| u32::try_from(s.get(k)).unwrap_or(0);
     let (codec, config) = match s.name.as_str() {
         "h264" => (Codec::H264, s.extra.clone()),
@@ -258,7 +190,7 @@ fn picture(s: &Stream, t: &mut Table, data: &[u8], from: i64) -> VideoTrack {
             s.side = std::mem::take(&mut t.side);
             if blind {
                 let first = samples.iter().map_while(|x| layout.read(data, x));
-                let late = ffmpeg::late(&s, first.take(40)) as i64;
+                let late = far::late(&s, first.take(40)) as i64;
                 let step = c.step.saturating_mul(c.num);
                 samples
                     .iter_mut()
@@ -310,10 +242,49 @@ fn colour(s: &Stream) -> Option<Colour> {
     said.then_some(c)
 }
 
+/// 有的声音一包只有不到一毫秒，一首歌几十万包，一包一包送去解太慢：挨着的几包并成一个样本。
+/// 返回每包多少字节；没有并是 0。
+fn group(t: &mut Table, c: &Clock) -> i64 {
+    /// 并到这么长，微秒。
+    const LONG: i64 = 20_000;
+    let Some((a, z)) = t.list.first().zip(t.list.last()) else {
+        return 0;
+    };
+    let (size, length) = (a.size, a.length);
+    let many = LONG / c.us(length).max(1);
+    // 大小都一样才拆得回来；末尾的一包可以短。
+    let even = t.list[..t.list.len() - 1].iter().all(|e| e.size == size);
+    if many < 2 || length <= 0 || size == 0 || !even || z.size > size || !t.side.is_empty() {
+        return 0;
+    }
+    let mut out: Vec<Entry> = Vec::new();
+    for e in t.list.drain(..) {
+        if let Some(o) = out.last_mut() {
+            let after = |t: i64| match t {
+                NO_TIME => Some(t),
+                t => t.checked_add(o.length),
+            };
+            let on_time = (after(o.pts), after(o.dts)) == (Some(e.pts), Some(e.dts));
+            let beside = o.offset.checked_add(o.size.into()) == Some(e.offset);
+            let room = o.size.is_multiple_of(size) && o.length < length * many;
+            if on_time && beside && room {
+                o.size += e.size;
+                o.length += e.length;
+                continue;
+            }
+        }
+        out.push(e);
+    }
+    t.list = out;
+    size.into()
+}
+
 fn sound(s: &Stream, t: &mut Table, from: i64) -> AudioTrack {
     let c = Clock::new(s);
+    let group = group(t, &c);
     let (samples, duration) = c.samples(&t.list, from);
     let mut s = s.clone();
+    s.set(N::Group, group);
     s.side = std::mem::take(&mut t.side);
     AudioTrack {
         codec: AudioCodec::Other(OWN, 0),
@@ -325,7 +296,7 @@ fn sound(s: &Stream, t: &mut Table, from: i64) -> AudioTrack {
         sample_count: samples.len() as u32,
         samples,
         edit: Edit::default(),
-        layout: t.layout(),
+        layout: layout(t),
         extra: SoundExtra {
             head: s.pack(),
             ..SoundExtra::default()
@@ -333,30 +304,15 @@ fn sound(s: &Stream, t: &mut Table, from: i64) -> AudioTrack {
     }
 }
 
-/// 把想要的几路从头到尾拆一遍；太大了返回 `None`。
-fn read(f: &mut File, data: &[u8], want: &[usize]) -> Option<Vec<Table>> {
-    f.only(want);
-    let mut all: Vec<Table> = want.iter().map(|_| Table::default()).collect();
-    while let Some(p) = f.next() {
-        let Some(k) = want.iter().position(|w| *w == p.stream) else {
-            continue;
-        };
-        if !all[k].add(data, &p) {
-            return None;
-        }
-    }
-    Some(all)
-}
-
 /// 播放引擎拆开了但放不了的：补上 ffmpeg 的参数，让它来解。
 pub fn rescue(source: &Source, m: &mut Movie, what: Trouble) {
     let (data, name) = (source.bytes(), extension(source));
     // 文件头里往往就有全部参数；没有的（TS 这类）再先解几帧看看。
     for deep in [false, true] {
-        let Some(mut f) = File::open(data, &name, deep) else {
+        let Ok(Some(mut f)) = File::open(source, &name, deep) else {
             return;
         };
-        let streams = f.streams();
+        let streams = std::mem::take(&mut f.streams);
         let find = |ask: bool, kind: fn(&Stream) -> bool, id: Option<u64>| {
             let fits = |s: &Stream| ask && kind(s) && known(s);
             let named = |s: &Stream| fits(s) && id.is_some_and(|id| s.get(N::Id) == id as i64);
@@ -375,7 +331,8 @@ pub fn rescue(source: &Source, m: &mut Movie, what: Trouble) {
         if want.is_empty() {
             return;
         }
-        let first = heads(&mut f, &want);
+        let first = f.heads(&want).unwrap_or_default();
+        drop(f);
         let same = |i: Option<usize>, layout: Option<&Layout>, samples: Option<&[Sample]>| {
             let (Some(i), Some(l), Some(s)) = (i, layout, samples) else {
                 return false;
@@ -421,42 +378,23 @@ pub fn rescue(source: &Source, m: &mut Movie, what: Trouble) {
             .chain(a.filter(|_| !keep_a))
             .collect();
         if !redo.is_empty() {
-            again(data, &name, deep, &redo, m);
+            again(source, &name, deep, &redo, m);
         }
         return;
     }
-}
-
-/// 头几包：是哪一路、附加数据、内容。
-fn heads(f: &mut File, want: &[usize]) -> Vec<(usize, Vec<u8>, Vec<u8>)> {
-    f.only(want);
-    let mut out: Vec<(usize, Vec<u8>, Vec<u8>)> = Vec::new();
-    for _ in 0..2000 {
-        let Some(p) = f.next() else { break };
-        if out.iter().filter(|o| o.0 == p.stream).count() < 3 {
-            out.push((p.stream, p.side.clone(), p.data.to_vec()));
-        }
-        if want
-            .iter()
-            .all(|w| out.iter().filter(|o| o.0 == *w).count() == 3)
-        {
-            break;
-        }
-    }
-    out
 }
 
 /// 这几路的样本表用 ffmpeg 重新拆。
-fn again(data: &[u8], name: &str, deep: bool, want: &[usize], m: &mut Movie) {
-    let Some(mut f) = File::open(data, name, deep) else {
+fn again(source: &Source, name: &str, deep: bool, want: &[usize], m: &mut Movie) {
+    let data = source.bytes();
+    let Ok(Some(mut f)) = File::open(source, name, deep) else {
         return;
     };
-    let streams = f.streams();
-    let (.., start) = f.whole();
+    let Ok(Some(all)) = f.read(want) else {
+        return;
+    };
+    let (streams, start) = (&f.streams, f.start);
     let from = if start == NO_TIME { 0 } else { start };
-    let Some(all) = read(&mut f, data, want) else {
-        return;
-    };
     for (i, mut t) in want.iter().zip(all).filter(|(_, t)| !t.list.is_empty()) {
         let s = &streams[*i];
         if is_picture(s) {
@@ -494,22 +432,31 @@ pub fn last(source: &Source, samples: bool) -> Option<Result<Movie>> {
     Some(r)
 }
 
-/// 像不像 ffmpeg 认识的文件；`sure`：内容就像，不只是扩展名对。
+/// 像不像 ffmpeg 认识的文件；`sure`：内容就像，不只是扩展名对。解码进程起不来的时候说不准，
+/// 算有点像：接着打开它，才说得出是怎么回事。
 pub fn recognises(source: &Source, sure: bool) -> bool {
-    ffmpeg::probe(source.bytes(), &extension(source))
-        .is_some_and(|(_, score)| if sure { score > 50 } else { score > 25 })
+    match far::probe(source.bytes(), &extension(source)) {
+        Ok(points) => points > if sure { 50 } else { 25 },
+        Err(_) => !sure,
+    }
 }
 
 /// 里面有没有放得了的画面。
 pub fn has_picture(source: &Source) -> bool {
-    File::open(source.bytes(), &extension(source), true)
-        .is_some_and(|f| f.streams().iter().any(|s| is_picture(s) && known(s)))
+    File::open(source, &extension(source), true)
+        .is_ok_and(|f| f.is_some_and(|f| f.streams.iter().any(|s| is_picture(s) && known(s))))
 }
 
-/// 当影片或者歌曲打开；打不开是 `None`。
-pub fn open(source: &Arc<Source>) -> Option<Arc<dyn specular_decode::Session>> {
+/// 当影片或者歌曲打开；打不开是 `None`，解码进程出了毛病的说出来。
+pub fn open(
+    source: &Arc<Source>,
+) -> Option<specular_decode::Result<Arc<dyn specular_decode::Session>>> {
+    use specular_decode::DecodeError::Unsupported;
     let format = specular_decode::Format::VideoStream;
-    specular_video::session::open_any(Arc::clone(source), format).ok()
+    match specular_video::session::open_any(Arc::clone(source), format) {
+        Err(Unsupported(why)) if why.contains("FFmpeg process") => Some(Err(Unsupported(why))),
+        r => r.ok().map(Ok),
+    }
 }
 
 fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
@@ -517,15 +464,18 @@ fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
     if !recognises(source, false) {
         return None;
     }
-    let mut f = File::open(data, &name, true)?;
-    let streams = f.streams();
+    let mut f = match File::open(source, &name, true) {
+        Ok(f) => f?,
+        Err(why) => return Some(Err(Error::Unsupported(why))),
+    };
+    let streams = std::mem::take(&mut f.streams);
     let find = |kind: fn(&Stream) -> bool| {
         let fits = |s: &&Stream| kind(s);
         let good = streams.iter().position(|s| kind(s) && known(s));
         good.or_else(|| streams.iter().position(|s| fits(&s)))
     };
     let (v, a) = (find(is_picture), find(is_sound));
-    let (format, length, start) = f.whole();
+    let (format, length, start) = (std::mem::take(&mut f.format), f.length, f.start);
     if v.is_none() && a.is_none() {
         return None;
     }
@@ -533,19 +483,17 @@ fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
         brand: *b"any ",
         timescale: 1_000_000,
         duration_us: u64::try_from(length).ok().filter(|d| *d > 0),
-        tags: f.tags(),
+        tags: std::mem::take(&mut f.tags),
         ..Movie::default()
     };
     specular_log::debug!(target: specular_log::DECODE, "video: read as {format}");
     let want: Vec<usize> = v.into_iter().chain(a).collect();
     let all = if samples {
-        match read(&mut f, data, &want) {
-            Some(all) => all,
-            None => {
-                return Some(Err(Error::Unsupported(format!(
-                    "too large a {format} file"
-                ))));
-            }
+        match f.read(&want) {
+            Ok(Some(all)) => all,
+            Err(why) => return Some(Err(Error::Unsupported(why))),
+            // 太大了。
+            Ok(None) => return None,
         }
     } else {
         want.iter().map(|_| Table::default()).collect()
@@ -553,7 +501,7 @@ fn whole(source: &Source, samples: bool) -> Option<Result<Movie>> {
     let from = want
         .iter()
         .zip(&all)
-        .filter_map(|(i, t)| t.first(&Clock::new(&streams[*i])))
+        .filter_map(|(i, t)| first(t, &Clock::new(&streams[*i])))
         .min()
         .unwrap_or(if start == NO_TIME { 0 } else { start });
     for (i, mut t) in want.into_iter().zip(all) {
@@ -595,7 +543,7 @@ pub fn sounds(t: &AudioTrack, data: &[u8]) -> Option<std::result::Result<Opened,
         .take(if data.is_empty() { 0 } else { 12 })
         .filter_map(|x| t.sample_data(data, x).map(Cow::into_owned))
         .collect();
-    Some(ffmpeg::any_sound(&s, each, &first))
+    Some(far::any_sound(&s, each, &first))
 }
 
 /// 编码的名字，给人看的。
@@ -660,7 +608,7 @@ mod tests {
             let (s, m) = read(name, file(name)).expect(name);
             let t = m.video.expect(name);
             assert_eq!(super::name(&t.config).as_deref(), Some(codec), "{name}");
-            let mut d = ffmpeg::pictures(&t).unwrap();
+            let mut d = far::pictures(&t).unwrap();
             let mut all: Vec<_> = t
                 .samples
                 .iter()
@@ -708,6 +656,43 @@ mod tests {
         let t = m.video.unwrap();
         assert_eq!((t.codec, t.samples.len()), (Some(Codec::Mpeg4), 10));
         assert!(t.samples.iter().any(|s| s.cts != s.dts as i64));
+    }
+
+    /// 一包不到一毫秒的声音并起来送；并不并，解出来都一样。
+    #[test]
+    fn tiny_packets_travel_together() {
+        let (s, m) = read("a.adx", file("a.adx")).unwrap();
+        let t = m.audio.unwrap();
+        let how = Stream::unpack(&t.extra.head).unwrap();
+        assert_eq!(how.get(N::Group), 36);
+        // 19200 个采样，一包 32 个，30 包并成一个。
+        assert_eq!((t.samples.len(), t.samples[0].size), (20, 1080));
+        assert_eq!(t.samples[1].dts * 48_000 / u64::from(t.timescale), 960);
+        let all = |t: &AudioTrack| {
+            let (mut d, ..) = sounds(t, s.bytes()).unwrap().unwrap();
+            let mut out = Vec::new();
+            for x in &t.samples {
+                d.decode(&t.sample_data(s.bytes(), x).unwrap(), &mut out)
+                    .unwrap();
+            }
+            out
+        };
+        let mut one = t.clone();
+        let mut how = how;
+        how.set(N::Group, 0);
+        one.extra.head = how.pack();
+        one.samples = t
+            .samples
+            .iter()
+            .flat_map(|x| (0..x.size / 36).map(move |k| (x, k)))
+            .map(|(x, k)| Sample {
+                offset: x.offset + u64::from(k) * 36,
+                size: 36,
+                ..*x
+            })
+            .collect();
+        assert_eq!(one.samples.len(), 600);
+        assert!(all(&t) == all(&one));
     }
 
     #[test]
@@ -759,7 +744,7 @@ mod tests {
                     continue;
                 };
                 if let Some(t) = &m.video
-                    && let Ok(mut d) = ffmpeg::pictures(t)
+                    && let Ok(mut d) = far::pictures(t)
                 {
                     for x in t.samples.iter().take(40) {
                         if let Some(b) = t.sample_data(s.bytes(), x) {

@@ -62,6 +62,8 @@ pub struct Spoken {
     across: bool,
     last: Option<Instant>,
     timer: Timer,
+    /// 过一会儿再看一眼。
+    later: Timer,
     /// 有屏幕阅读器开着。
     heard: bool,
     /// 文件里写着的说明。
@@ -84,6 +86,7 @@ impl Spoken {
             across: true,
             last: None,
             timer: Timer::default(),
+            later: Timer::default(),
             heard: false,
             told: Vec::new(),
             asked: false,
@@ -180,6 +183,14 @@ impl App {
             }
             return;
         }
+        if self.spoken.last.is_none() {
+            // 屏幕阅读器刚启动的时候，先来读，过一会儿才留下记号。
+            self.after(
+                &self.spoken.later,
+                Duration::from_secs(2),
+                App::look_for_reader,
+            );
+        }
         let early = self.spoken.last.map(|t| t.elapsed()).filter(|t| *t < PACE);
         match early {
             Some(_) if self.spoken.timer.running() => {}
@@ -194,6 +205,9 @@ impl App {
             return;
         }
         self.spoken.last = Some(Instant::now());
+        if !self.spoken.heard {
+            self.look_for_reader();
+        }
         if self.item.is_some() && !std::mem::replace(&mut self.spoken.asked, true) {
             self.ask_told();
         }
@@ -208,7 +222,11 @@ impl App {
 
     /// 它要做的事。
     pub(super) fn take_asked(&mut self) {
-        for q in self.spoken.aloud.take() {
+        let asks = self.spoken.aloud.take();
+        if !asks.is_empty() && !self.spoken.heard {
+            self.look_for_reader();
+        }
+        for q in asks {
             self.asked_to(q);
         }
     }
@@ -740,8 +758,29 @@ impl App {
 
     // --- 光标浏览 ---
 
-    /// 电脑上刚刚有、刚刚没有屏幕阅读器：回到这个窗口、打开文件时看一眼。
+    /// 电脑上刚刚有、刚刚没有屏幕阅读器：回到这个窗口、有谁来读内容的时候看一眼。
     pub fn look_for_reader(&mut self) {
+        self.note_reader();
+        self.add_tags();
+    }
+
+    /// 先打开了文档，后来才启动屏幕阅读器：排版的时候没有写上哪里是标题、图片上是什么，
+    /// 重新排一次，还停在原来那儿。
+    pub(super) fn add_tags(&mut self) {
+        if !self.spoken.heard {
+            return;
+        }
+        if self.loading {
+            let wait = Duration::from_millis(200);
+            return self.after(&self.spoken.later, wait, App::add_tags);
+        }
+        let item = self.item.as_ref();
+        if item.is_some_and(|i| ariadne_read::untagged(&*i.session)) {
+            self.reload(false);
+        }
+    }
+
+    pub(super) fn note_reader(&mut self) {
         let heard = who::listens();
         ariadne_read::set_heard(heard);
         if std::mem::replace(&mut self.spoken.heard, heard) != heard {

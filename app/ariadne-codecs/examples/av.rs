@@ -5,6 +5,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // `ARIADNE_HERE=1`：不另开进程，好比较两种做法。
+    if std::env::var_os("ARIADNE_HERE").is_none() {
+        ariadne_codecs::host();
+    }
     specular_video::install();
     ariadne_codecs::install();
     let args: Vec<String> = std::env::args().skip(1).collect();

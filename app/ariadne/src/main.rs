@@ -95,11 +95,7 @@ fn other(
         Guess::Maybe => any::recognises(source, false),
         Guess::Film => any::has_picture(source),
     };
-    if fits {
-        any::open(source).map(Ok)
-    } else {
-        None
-    }
+    if fits { any::open(source) } else { None }
 }
 
 /// 没改过的窗口多大，和 `app.slint` 里的一致。
@@ -165,6 +161,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let set = settings::now();
     // 解码的子进程到这里就不再往下走；它出错由这边善后，不算程序出错。
     ariadne_read::host();
+    ariadne_codecs::host();
     let given = given();
     if gate::pass(&given, set.single == 1) {
         return Ok(());

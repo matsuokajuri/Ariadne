@@ -22,7 +22,15 @@ specular-video = { path = "../../crates/specular-video" }
 truehd = "0.9.0"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant"] }
+# 不带解 RAR 的部分：它的许可证和 GPL 不相容。
+specular-decode-host = { path = "../../crates/specular-decode-host", default-features = false }
+specular-sandbox = { path = "../../crates/specular-sandbox" }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_System_Com", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant"] }
+
+# 自己就是自己的解码进程，所以不用测试框架的 `main`。
+[[test]]
+name = "apart"
+harness = false
 
 [lints]
 workspace = true

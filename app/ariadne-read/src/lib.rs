@@ -65,7 +65,7 @@ use specular_decode::remark::Unshown;
 use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
 pub use typeset::families;
-pub use web::set_heard;
+pub use web::{set_heard, untagged};
 
 static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
 
@@ -707,6 +707,10 @@ fn unsupported(what: &str) -> Why {
     let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
     if has(&["encrypted", "copy-protected", "drm"]) {
         Open(t!("文件受版权保护").into())
+    } else if has(&["ffmpeg process cannot"]) {
+        Play(t!("无法启动 FFmpeg 解码进程，可能被安全软件阻止").into())
+    } else if has(&["ffmpeg process"]) {
+        Play(t!("FFmpeg 解码进程意外停止，文件可能已损坏").into())
     } else if has(&["no video or sound"]) {
         Play(t!("文件不包含视频或音频").into())
     } else if has(&["no hardware video decoder"]) {
@@ -810,6 +814,10 @@ mod tests {
         assert!(!reason("PAR/REC version 3: only versions 4 to 4.2 are read").contains("不包含"));
         // 自己写的整句不再套一层。
         assert_eq!(reason(&told("表格为空").to_string()), "无法打开：表格为空");
+        let gone = "the FFmpeg process cannot be started: access is denied";
+        assert!(reason(gone).starts_with("无法播放：无法启动 FFmpeg"));
+        let gone = "the FFmpeg process keeps failing: the pipe is closed";
+        assert!(reason(gone).starts_with("无法播放：FFmpeg 解码进程意外停止"));
     }
 
     /// 老字体外面的包装：解开以后还是同一个字体。

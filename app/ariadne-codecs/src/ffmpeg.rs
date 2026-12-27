@@ -1,20 +1,15 @@
 //! 借 ffmpeg 拆包和解码。和 C 那边的往来都在这里，都经过 `ffmpeg.c` 里的几个函数。
 //!
-//! RealVideo、RealAudio 和 DNxHD 直接点名用它的解码器；别的编码由 [`crate::any`] 兜底时用。
+//! 这里的东西只在单独的解码进程里用（[`crate::works`] 照吩咐叫它们）；主程序那边是 [`crate::far`]。
 
-use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char};
-use std::marker::PhantomData;
 use std::ptr::{NonNull, null};
 use std::sync::Once;
 
-use specular_decode::DecodeError;
 use specular_hwdec::video::{Chroma, Signal, VideoFrame};
-use specular_video::foreign::{Opened, Pictures, Sounds};
-use specular_video::mp4::{AudioTrack, Codec, VideoTrack};
 
-use crate::real::Header;
+use crate::share::Shared;
 
 /// 一路流的参数，都是数；顺序和 `ffmpeg.c` 开头的 `N_…` 一致。
 #[derive(Clone, Copy)]
@@ -58,9 +53,12 @@ pub enum N {
     Intra,
     /// 解码器要攒几帧才能按显示次序给；拆包时已经知道次序的是 0。
     Delay,
+    /// 声音的一个样本里有好几包，每包这么多字节（最后一包可以短）；0：一个样本就是一包。
+    /// 这个数是 [`crate::any`] 定的，C 那边不看。
+    Group,
 }
 
-const COUNT: usize = N::Delay as usize + 1;
+const COUNT: usize = N::Group as usize + 1;
 
 /// 写在一包前面，说它是关键帧（和 `ffmpeg.c` 的 `MARK_KEY` 一样，后面是长度 0）。
 pub const KEY: &[u8; 12] = b"\0ARIkey\xFF\0\0\0\0";
@@ -68,12 +66,14 @@ pub const KEY: &[u8; 12] = b"\0ARIkey\xFF\0\0\0\0";
 /// ffmpeg 说“不知道”的时间。
 pub const NO_TIME: i64 = i64::MIN;
 
+/// 一帧画面的样子。
 #[repr(C)]
-#[derive(Default)]
-struct Picture {
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Picture {
     width: i32,
     height: i32,
     depth: i32,
+    /// 色度平面横竖各缩小多少（2 的几次方）。
     across: i32,
     down: i32,
     rgb: i32,
@@ -81,6 +81,123 @@ struct Picture {
     primaries: i32,
     transfer: i32,
     matrix: i32,
+}
+
+/// 一帧最多多大，防着坏文件。
+const FRAME: usize = 2 << 30;
+
+impl Picture {
+    pub fn numbers(&self) -> [i32; 10] {
+        [
+            self.width,
+            self.height,
+            self.depth,
+            self.across,
+            self.down,
+            self.rgb,
+            self.full,
+            self.primaries,
+            self.transfer,
+            self.matrix,
+        ]
+    }
+
+    pub fn of(n: [i32; 10]) -> Picture {
+        let [
+            width,
+            height,
+            depth,
+            across,
+            down,
+            rgb,
+            full,
+            primaries,
+            transfer,
+            matrix,
+        ] = n;
+        Picture {
+            width,
+            height,
+            depth,
+            across,
+            down,
+            rgb,
+            full,
+            primaries,
+            transfer,
+            matrix,
+        }
+    }
+
+    fn chroma(&self) -> Option<Chroma> {
+        Some(match (self.across, self.down) {
+            (1, 1) => Chroma::Yuv420,
+            (1, 0) => Chroma::Yuv422,
+            (0, 0) => Chroma::Yuv444,
+            (0, 1) => Chroma::Yuv440,
+            (2, 0) => Chroma::Yuv411,
+            _ => return None,
+        })
+    }
+
+    /// 三个平面各自一行几个字节、有几行；这种样子给不了的是 `None`。
+    pub fn planes(&self) -> Option<[(usize, usize); 3]> {
+        self.chroma()?;
+        let side = |v: i32| {
+            usize::try_from(v)
+                .ok()
+                .filter(|v| (1..=1 << 17).contains(v))
+        };
+        let (w, h) = (side(self.width)?, side(self.height)?);
+        let deep = match self.depth {
+            8 => 1,
+            9..=16 => 2,
+            _ => return None,
+        };
+        let colour = (
+            w.div_ceil(1 << self.across) * deep,
+            h.div_ceil(1 << self.down),
+        );
+        let all = [(w * deep, h), colour, colour];
+        (all.iter().map(|(w, h)| w * h).sum::<usize>() <= FRAME).then_some(all)
+    }
+
+    /// 配上三个平面，就是播放引擎要的一帧；`full`：文件说颜色用满整个范围。
+    pub fn frame(&self, planes: [Vec<u8>; 3], full: bool) -> Option<VideoFrame> {
+        // 2 是“没说”。
+        let said = |v: i32| u8::try_from(v).ok().filter(|v| *v != 2);
+        Some(VideoFrame {
+            width: u32::try_from(self.width).ok()?,
+            height: u32::try_from(self.height).ok()?,
+            bit_depth: u8::try_from(self.depth).ok()?,
+            chroma: self.chroma()?,
+            planes,
+            signal: Some(Signal {
+                full_range: full || self.full != 0 || self.rgb != 0,
+                primaries: said(self.primaries),
+                transfer: said(self.transfer),
+                matrix: if self.rgb != 0 {
+                    Some(0)
+                } else {
+                    said(self.matrix)
+                },
+            }),
+        })
+    }
+}
+
+/// 解出来的东西放哪儿：要多大给多大，给不了是 `None`。
+pub trait Room {
+    fn take(&mut self, n: usize) -> Option<&mut [u8]>;
+}
+
+impl Room for Vec<u8> {
+    fn take(&mut self, n: usize) -> Option<&mut [u8]> {
+        self.clear();
+        self.try_reserve_exact(n).ok()?;
+        self.resize(n, 0);
+        Some(self)
+    }
 }
 
 #[repr(C)]
@@ -113,6 +230,7 @@ struct RawMovie {
 unsafe extern "C" {
     safe fn ariadne_ff_quiet();
     safe fn ariadne_ff_tagged(tag: u32) -> i32;
+    safe fn ariadne_ff_moved() -> i64;
     fn ariadne_ff_open(
         name: *const c_char,
         n: *const i64,
@@ -177,6 +295,16 @@ unsafe extern "C" {
 fn quiet() {
     static QUIET: Once = Once::new();
     QUIET.call_once(|| ariadne_ff_quiet());
+}
+
+/// AVI 里的四个字母是哪种编码；0：没有这一种的解码器。只查表，不碰文件里的东西。
+pub fn tagged(c: [u8; 4]) -> i32 {
+    ariadne_ff_tagged(u32::from_le_bytes(c))
+}
+
+/// 拆包走了多远；变了就是还在往前走。
+pub fn moved() -> i64 {
+    ariadne_ff_moved()
 }
 
 fn int(n: impl TryInto<i32>) -> i32 {
@@ -265,11 +393,30 @@ impl Stream {
     }
 }
 
-/// 一个打开了的文件。数据要比它活得长。
-pub struct File<'a> {
-    raw: NonNull<RawMovie>,
-    _data: PhantomData<&'a [u8]>,
+/// 文件的内容。
+pub enum Data {
+    Kept(Vec<u8>),
+    Shared(Shared),
 }
+
+impl Data {
+    pub fn bytes(&self) -> &[u8] {
+        match self {
+            Data::Kept(b) => b,
+            Data::Shared(s) => s.bytes(),
+        }
+    }
+}
+
+/// 一个打开了的文件，连同它的内容；先关文件，再放内容。
+pub struct File {
+    raw: NonNull<RawMovie>,
+    data: Data,
+}
+
+// SAFETY: 指针只归这一个 `File`，ffmpeg 的拆包器不挑线程，只要不同时用。
+#[allow(unsafe_code)]
+unsafe impl Send for File {}
 
 /// 拆出来的一包。
 pub struct Packet<'f> {
@@ -284,7 +431,7 @@ pub struct Packet<'f> {
     pub side: Vec<u8>,
 }
 
-impl Drop for File<'_> {
+impl Drop for File {
     fn drop(&mut self) {
         // SAFETY: 指针来自 `open`，只在这里关一次。
         #[allow(unsafe_code)]
@@ -294,8 +441,8 @@ impl Drop for File<'_> {
     }
 }
 
-/// 像哪种文件、有几分把握（满分 100，只有扩展名对是 50）。
-pub fn probe(data: &[u8], name: &str) -> Option<(String, i32)> {
+/// 有几分像认识的文件（满分 100，只有扩展名对是 50）。
+pub fn probe(data: &[u8], name: &str) -> Option<i32> {
     quiet();
     let url = CString::new(name).ok()?;
     let mut found = null();
@@ -303,21 +450,20 @@ pub fn probe(data: &[u8], name: &str) -> Option<(String, i32)> {
     #[allow(unsafe_code)]
     let score =
         unsafe { ariadne_ff_probe(data.as_ptr(), data.len(), url.as_ptr(), &raw mut found) };
-    (score > 0).then(|| (words(found), score))
+    (score > 0).then_some(score)
 }
 
-impl<'a> File<'a> {
+impl File {
     /// `deep`：先读一段、解几帧，补上文件头没写的参数。
-    pub fn open(data: &'a [u8], name: &str, deep: bool) -> Option<File<'a>> {
+    pub fn open(data: Data, name: &str, deep: bool) -> Option<File> {
         quiet();
         let url = CString::new(name).ok()?;
-        // SAFETY: 数据活得比 `File` 长（`'a`），C 那边只读；名字只在调用期间用。
+        let b = data.bytes();
+        // SAFETY: 内容和 `File` 放在一起，关了文件才放掉，`Data` 挪动时字节不动；C 那边只读。
+        // 名字只在调用期间用。
         #[allow(unsafe_code)]
-        let m = unsafe { ariadne_ff_movie(data.as_ptr(), data.len(), url.as_ptr(), deep.into()) };
-        NonNull::new(m).map(|raw| File {
-            raw,
-            _data: PhantomData,
-        })
+        let m = unsafe { ariadne_ff_movie(b.as_ptr(), b.len(), url.as_ptr(), deep.into()) };
+        NonNull::new(m).map(|raw| File { raw, data })
     }
 
     /// 格式的名字；多长、从哪里开始，微秒。
@@ -391,7 +537,8 @@ impl<'a> File<'a> {
         }
     }
 
-    pub fn next(&mut self) -> Option<Packet<'_>> {
+    /// 下一包，和文件的全部内容。
+    pub fn next(&mut self) -> Option<(Packet<'_>, &[u8])> {
         let mut p = RawPacket {
             stream: 0,
             key: 0,
@@ -427,7 +574,7 @@ impl<'a> File<'a> {
                 std::slice::from_raw_parts(p.data, size)
             }
         };
-        Some(Packet {
+        let p = Packet {
             stream: usize::try_from(p.stream).ok()?,
             key: p.key != 0,
             pts: p.pts,
@@ -436,7 +583,8 @@ impl<'a> File<'a> {
             pos: p.pos,
             data,
             side,
-        })
+        };
+        Some((p, self.data.bytes()))
     }
 }
 
@@ -459,7 +607,7 @@ impl Drop for Ff {
 
 impl Ff {
     /// 点名用哪个解码器；不点名就按参数里的编号找。
-    fn open(name: Option<&'static CStr>, s: &Stream) -> Result<Ff, String> {
+    fn open(name: Option<&CStr>, s: &Stream) -> Result<Ff, String> {
         quiet();
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
         // SAFETY: 名字、参数和设置在调用期间都在；C 那边只读，并且自己拷贝一份。
@@ -516,42 +664,30 @@ impl Ff {
         }
     }
 
-    /// 手上这帧画面。
-    fn picture(&mut self, full: bool) -> Option<VideoFrame> {
+    /// 手上这帧画面的样子；放不了的是 `None`。
+    fn look(&mut self) -> Option<Picture> {
         let mut p = Picture::default();
         // SAFETY: `p` 是这边的，C 那边只往里填。
         #[allow(unsafe_code)]
         let known = unsafe { ariadne_ff_picture(self.0.as_ptr(), &raw mut p) };
-        let chroma = match (p.across, p.down) {
-            (1, 1) => Chroma::Yuv420,
-            (1, 0) => Chroma::Yuv422,
-            (0, 0) => Chroma::Yuv444,
-            (0, 1) => Chroma::Yuv440,
-            (2, 0) => Chroma::Yuv411,
-            _ => return None,
-        };
-        let (width, height) = (u32::try_from(p.width).ok()?, u32::try_from(p.height).ok()?);
-        if known == 0 || width == 0 || height == 0 {
-            return None;
-        }
-        let deep = if p.depth > 8 { 2 } else { 1 };
-        let mut planes: [Vec<u8>; 3] = Default::default();
-        for (n, plane) in planes.iter_mut().enumerate() {
-            let (w, h) = if n == 0 {
-                (width, height)
-            } else {
-                (width.div_ceil(1 << p.across), height.div_ceil(1 << p.down))
-            };
-            let row = w * deep;
-            *plane = vec![0; row as usize * h as usize];
-            // SAFETY: C 那边写之前先比过 `row * h` 不超过给的长度。
+        (known != 0 && p.planes().is_some()).then_some(p)
+    }
+
+    /// 手上这帧的三个平面一个挨一个拷进 `room`。
+    fn copy(&self, p: &Picture, room: &mut dyn Room) -> Option<()> {
+        let planes = p.planes()?;
+        let mut out = room.take(planes.iter().map(|(w, h)| w * h).sum())?;
+        for (n, (row, rows)) in planes.into_iter().enumerate() {
+            let (plane, rest) = out.split_at_mut_checked(row * rows)?;
+            out = rest;
+            // SAFETY: C 那边写之前先比过 `row * rows` 不超过给的长度。
             #[allow(unsafe_code)]
             let done = unsafe {
                 ariadne_ff_plane(
                     self.0.as_ptr(),
                     int(n),
                     int(row),
-                    int(h),
+                    int(rows),
                     plane.as_mut_ptr(),
                     plane.len(),
                 )
@@ -560,21 +696,7 @@ impl Ff {
                 return None;
             }
         }
-        // 2 是“没说”。
-        let said = |v: i32| u8::try_from(v).ok().filter(|v| *v != 2);
-        Some(VideoFrame {
-            width,
-            height,
-            bit_depth: u8::try_from(p.depth).ok()?,
-            chroma,
-            planes,
-            signal: Some(Signal {
-                full_range: full || p.full != 0 || p.rgb != 0,
-                primaries: said(p.primaries),
-                transfer: said(p.transfer),
-                matrix: if p.rgb != 0 { Some(0) } else { said(p.matrix) },
-            }),
-        })
+        Some(())
     }
 
     /// 手上这帧声音的声道数、采样率、每个声道几个采样。
@@ -631,31 +753,14 @@ impl Ff {
     }
 }
 
-/// 视频用哪个解码器。
-fn picture_decoder(c: [u8; 4]) -> Option<&'static CStr> {
-    Some(match &c {
-        b"AVdn" | b"AVdh" => c"dnxhd",
-        b"RV10" | b"RV13" => c"rv10",
-        b"RV20" | b"RVTR" => c"rv20",
-        b"RV30" => c"rv30",
-        b"RV40" => c"rv40",
-        b"RV60" => c"rv60",
-        _ => return None,
-    })
-}
-
-pub fn shows(c: [u8; 4]) -> bool {
-    picture_decoder(c).is_some()
-}
-
 /// 由解码器排次序时，送进去几包才出第一帧（往后就是送一包出一帧）。
-pub fn late<'a>(s: &Stream, first: impl Iterator<Item = Cow<'a, [u8]>>) -> usize {
+pub fn late<'a>(s: &Stream, first: impl Iterator<Item = &'a [u8]>) -> usize {
     let Ok(mut d) = Ff::open(None, s) else {
         return 0;
     };
     let mut n = 0;
     for b in first {
-        d.send(&b);
+        d.send(b);
         if d.receive() {
             break;
         }
@@ -664,88 +769,65 @@ pub fn late<'a>(s: &Stream, first: impl Iterator<Item = Cow<'a, [u8]>>) -> usize
     n
 }
 
-struct Video {
+/// 画面的解码器。
+pub struct Video {
     dec: Ff,
-    /// 文件说颜色用满整个范围（DNxHD 的流里自己不写）。
-    full: bool,
     /// 调色板之类跟着第一包走的；从中间开始放时补给解码器。
     side: Vec<u8>,
     fresh: bool,
     /// 由解码器排次序时，攒着还没给出去的；空的一包是“到头了，把剩下的交出来”。
-    queue: Option<VecDeque<VideoFrame>>,
+    queue: Option<VecDeque<(Picture, Vec<u8>)>>,
     ended: bool,
 }
 
-pub fn pictures(t: &VideoTrack) -> Result<Box<dyn Pictures>, String> {
-    let Some(Codec::Other(c)) = t.codec else {
-        return Err("not one of these".into());
-    };
-    let full = t.colour.is_some_and(|c| c.full_range);
-    let own = Stream::unpack(&t.config);
-    let name = picture_decoder(c).filter(|_| own.is_none());
-    let mut s = own.unwrap_or_default();
-    if s.name.is_empty() {
-        s.set(N::Width, t.width.into());
-        s.set(N::Height, t.height.into());
-        s.set(N::Tag, u32::from_le_bytes(c).into());
-        s.set(N::Bits, 16);
-        s.set(N::Format, -1);
-        s.extra = match name {
-            Some(n) if n == c"dnxhd" => Vec::new(),
-            Some(_) => crate::real::video_setup(&t.config).to_vec(),
-            None => t.config.clone(),
-        };
-        if name.is_none() {
-            let id = ariadne_ff_tagged(u32::from_le_bytes(c));
-            if id == 0 {
-                return Err("not one of these".into());
-            }
-            s.set(N::Codec, id.into());
-        }
+impl Video {
+    pub fn open(name: Option<&CStr>, s: Stream) -> Result<Video, String> {
+        Ok(Video {
+            dec: Ff::open(name, &s)?,
+            queue: (s.get(N::Delay) > 0).then(VecDeque::new),
+            side: s.side,
+            fresh: true,
+            ended: false,
+        })
     }
-    Ok(Box::new(Video {
-        dec: Ff::open(name, &s)?,
-        full,
-        queue: (s.get(N::Delay) > 0).then(VecDeque::new),
-        side: s.side,
-        fresh: true,
-        ended: false,
-    }))
-}
 
-impl Pictures for Video {
-    fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, DecodeError> {
+    /// 送一包进去；出来一帧的话，平面写进 `room`。
+    pub fn decode(&mut self, data: &[u8], room: &mut dyn Room) -> Option<Picture> {
         let last = data.is_empty() && self.queue.is_some();
         if last && !self.ended {
             self.dec.end();
             self.ended = true;
         }
-        let sent = if last {
-            true
+        if last {
         } else if self.fresh && !self.side.is_empty() && !data.starts_with(&self.side[..8]) {
-            self.dec.send(&[&self.side[..], data].concat())
+            self.dec.send(&[&self.side[..], data].concat());
         } else {
-            self.dec.send(data)
-        };
-        self.fresh = false;
-        if !sent {
-            specular_log::debug!(target: specular_log::DECODE, "video: damaged frame");
+            self.dec.send(data);
         }
+        self.fresh = false;
         let mut got = None;
         while self.dec.receive() {
-            let p = self.dec.picture(self.full);
+            let Some(p) = self.dec.look() else { continue };
             match &mut self.queue {
-                Some(q) => q.extend(p),
-                None => got = p.or(got),
+                Some(q) => {
+                    let mut b = Vec::new();
+                    if self.dec.copy(&p, &mut b).is_some() {
+                        q.push_back((p, b));
+                    }
+                }
+                None => got = self.dec.copy(&p, room).map(|()| p),
             }
         }
-        if let Some(q) = &mut self.queue {
-            got = q.pop_front();
+        if let Some(q) = &mut self.queue
+            && let Some((p, b)) = q.pop_front()
+        {
+            room.take(b.len())?.copy_from_slice(&b);
+            got = Some(p);
         }
-        Ok(got)
+        got
     }
 
-    fn reset(&mut self) {
+    pub fn reset(&mut self) {
         self.dec.flush();
         self.fresh = true;
         self.ended = false;
@@ -755,75 +837,91 @@ impl Pictures for Video {
     }
 }
 
-/// 声音用哪个解码器，每次喂多少字节（0：整个样本一起），跳转后要先解几块才稳。
-fn sound_decoder(c: [u8; 4], h: Option<&Header>) -> Option<(&'static CStr, usize, usize)> {
-    let block = h.map_or(0, |h| h.block);
-    Some(match &c {
-        b"cook" => (c"cook", block, 3),
-        b"atrc" => (c"atrac3", block, 2),
-        // 下面三种语音编码靠前面的声音预测后面的。
-        b"sipr" => (c"sipr", block, 10),
-        b"28_8" => (c"real_288", block, 40),
-        b"lpcJ" => (c"real_144", 20, 10),
-        b"LSD:" => (c"ralf", 0, 2),
-        _ => return None,
-    })
+/// 声音的解码器。
+pub enum Voice {
+    /// 点名用的（RealAudio 那几种）。
+    Named(Sound),
+    /// 照拆包时记下的参数打开的。
+    Any(Box<Any>),
 }
 
-struct Sound {
+impl Voice {
+    pub fn decode(&mut self, data: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
+        match self {
+            Voice::Named(s) => {
+                s.decode(data, out);
+                Ok(())
+            }
+            Voice::Any(a) => {
+                for b in each(&a.how, data) {
+                    a.dec.send(b);
+                    a.take(out)?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    pub fn flush(&mut self, out: &mut Vec<f32>) {
+        if let Voice::Any(a) = self {
+            a.dec.end();
+            let _ = a.take(out);
+        }
+    }
+
+    pub fn reset(&mut self) {
+        match self {
+            Voice::Named(s) => {
+                s.dec.flush();
+                s.owed = 0;
+            }
+            Voice::Any(a) => match Ff::open(None, &a.how) {
+                Ok(d) => a.dec = d,
+                Err(_) => a.dec.flush(),
+            },
+        }
+    }
+}
+
+pub struct Sound {
     dec: Ff,
     channels: u16,
+    /// 每次喂多少字节；0：整个样本一起。
     block: usize,
-    preroll: usize,
     /// 上一块有多长；出不来声音的块按它补静音，后面的才不会提前。
     length: usize,
     owed: usize,
 }
 
-pub fn sounds(c: [u8; 4], t: &AudioTrack) -> Option<Result<Opened, String>> {
-    let h = Header::read(&t.extra.head);
-    let (name, block, settle) = sound_decoder(c, h.as_ref())?;
-    let whole = block == 0;
-    if whole && &c != b"LSD:" {
-        return Some(Err("RealAudio without its header".into()));
-    }
-    let extra = match &h {
-        Some(h) => &t.extra.head[h.extra.clone()],
-        // 无损的那种，整个头都归解码器。
-        None if whole => &t.extra.head[..],
-        None => &[],
-    };
-    let mut s = Stream {
-        extra: extra.to_vec(),
-        ..Stream::default()
-    };
-    s.set(N::Channels, t.channels.max(1).into());
-    s.set(N::Rate, t.sample_rate.into());
-    s.set(N::Block, int(block).into());
-    s.set(N::Bits, 16);
-    let dec = match Ff::open(Some(name), &s) {
-        Ok(d) => d,
-        Err(e) => return Some(Err(e)),
-    };
+/// 打开点名的声音解码器；连同声道数和采样率。
+pub fn named_sound(name: &CStr, s: &Stream, block: usize) -> Result<(Voice, u16, u32), String> {
+    let dec = Ff::open(Some(name), s)?;
     let (channels, rate) = (dec.channels(), dec.rate());
     if channels == 0 || rate == 0 {
-        return Some(Err("RealAudio without channels or a rate".into()));
+        return Err("RealAudio without channels or a rate".into());
     }
-    // 一个样本里有几块：交错存放的一次就是几十块。
-    let each = t.samples.first().map_or(1, |s| s.size as usize) / block.max(1);
-    let preroll = settle.div_ceil(if whole { 1 } else { each.max(1) });
     let s = Sound {
         dec,
         channels,
         block,
-        preroll,
         length: 0,
         owed: 0,
     };
-    Some(Ok((Box::new(s), channels, rate)))
+    Ok((Voice::Named(s), channels, rate))
 }
 
 impl Sound {
+    fn decode(&mut self, data: &[u8], out: &mut Vec<f32>) {
+        if data.is_empty() {
+        } else if self.block == 0 {
+            self.give(data, out);
+        } else {
+            for b in data.chunks_exact(self.block) {
+                self.give(b, out);
+            }
+        }
+    }
+
     fn give(&mut self, data: &[u8], out: &mut Vec<f32>) {
         self.dec.send(data);
         let mut silent = true;
@@ -850,50 +948,31 @@ impl Sound {
     }
 }
 
-impl Sounds for Sound {
-    fn decode(&mut self, data: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
-        if data.is_empty() {
-            return Ok(());
-        }
-        if self.block == 0 {
-            self.give(data, out);
-        } else {
-            for b in data.chunks_exact(self.block) {
-                self.give(b, out);
-            }
-        }
-        Ok(())
-    }
-
-    fn flush(&mut self, _out: &mut Vec<f32>) {}
-
-    fn reset(&mut self) {
-        self.dec.flush();
-        self.owed = 0;
-    }
-
-    fn preroll(&self) -> usize {
-        self.preroll
-    }
-}
-
 /// 兜底的那些声音：一包一包解，参数都是拆包时记下的。
-struct Any {
+pub struct Any {
     dec: Ff,
     /// 重开解码器用：很多声音解码器的状态清不掉，跳转后只能换个新的。
     how: Stream,
     channels: u16,
     rate: u32,
-    preroll: usize,
 }
 
-/// `each`：一包大概多长，秒。
-pub fn any_sound(s: &Stream, each: f64, first: &[Vec<u8>]) -> Result<Opened, String> {
+/// 一个样本里的一包一包。
+fn each<'a>(s: &Stream, data: &'a [u8]) -> impl Iterator<Item = &'a [u8]> + use<'a> {
+    let n = usize::try_from(s.get(N::Group)).unwrap_or(0);
+    data.chunks(if n > 0 { n } else { data.len().max(1) })
+}
+
+/// `first`：头几个样本，有的编码要解出来才知道几个声道、每秒多少。
+pub fn any_sound<'a>(
+    s: &Stream,
+    first: impl Iterator<Item = &'a [u8]>,
+) -> Result<(Voice, u16, u32), String> {
     let mut dec = Ff::open(None, s)?;
     let (mut channels, mut rate) = (dec.channels(), dec.rate());
-    // 有的编码要解出来才知道几个声道、每秒多少。
-    let mut heard = false;
-    for b in first {
+    let (mut heard, mut used) = (false, false);
+    for b in first.flat_map(|b| each(s, b)) {
+        used = true;
         dec.send(b);
         while !heard && dec.receive() {
             let (c, r, _) = dec.heard();
@@ -903,31 +982,19 @@ pub fn any_sound(s: &Stream, each: f64, first: &[Vec<u8>]) -> Result<Opened, Str
             break;
         }
     }
-    if !first.is_empty() {
+    if used {
         dec = Ff::open(None, s)?;
     }
     if channels == 0 || rate == 0 {
         return Err("no channels or rate".into());
     }
-    let preroll = if s.name.starts_with("pcm_") {
-        0
-    } else if s.name.ends_with("_dpcm") || s.name == "dfpwm" {
-        // 每个采样都是在前一个上加减，只能从头算起。
-        usize::MAX
-    } else {
-        ((0.25 / each.max(1e-4)).ceil() as usize).clamp(1, 500)
-    };
-    Ok((
-        Box::new(Any {
-            dec,
-            how: s.clone(),
-            channels,
-            rate,
-            preroll,
-        }),
+    let a = Any {
+        dec,
+        how: s.clone(),
         channels,
         rate,
-    ))
+    };
+    Ok((Voice::Any(Box::new(a)), channels, rate))
 }
 
 impl Any {
@@ -940,30 +1007,5 @@ impl Any {
             self.dec.sound(self.channels, out);
         }
         Ok(())
-    }
-}
-
-impl Sounds for Any {
-    fn decode(&mut self, data: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
-        if !data.is_empty() && !self.dec.send(data) {
-            specular_log::debug!(target: specular_log::DECODE, "sound: damaged block");
-        }
-        self.take(out)
-    }
-
-    fn flush(&mut self, out: &mut Vec<f32>) {
-        self.dec.end();
-        let _ = self.take(out);
-    }
-
-    fn reset(&mut self) {
-        match Ff::open(None, &self.how) {
-            Ok(d) => self.dec = d,
-            Err(_) => self.dec.flush(),
-        }
-    }
-
-    fn preroll(&self) -> usize {
-        self.preroll
     }
 }

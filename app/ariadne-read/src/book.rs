@@ -282,6 +282,7 @@ struct Print<'a> {
     leaf: Leaf,
     taste: Taste,
     lang: String,
+    tagged: bool,
     torn: usize,
     /// 书里没有的图片。
     lost: Mutex<HashSet<String>>,
@@ -338,6 +339,7 @@ impl<'a> Print<'a> {
             at,
             leaf: leaf(),
             taste: taste(),
+            tagged: web::tagged(),
             torn,
             lost: Mutex::default(),
         }
@@ -513,6 +515,7 @@ impl<'a> Print<'a> {
                 .unwrap_or_else(PoisonError::into_inner)
                 .is_empty(),
         });
+        web::printed(source, self.tagged);
         Bound::page(&bound, 0)
     }
 }
@@ -619,7 +622,7 @@ impl Batch for Print<'_> {
         let inch = |px: f64| px.clamp(48.0, 9600.0) / 96.0;
         let mut p = json!({
             "printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
-            "generateTaggedPDF": web::tagged(),
+            "generateTaggedPDF": self.tagged,
         });
         if let (Some(w), Some(h)) = (own(0), own(1)) {
             p["paperWidth"] = json!(inch(w));

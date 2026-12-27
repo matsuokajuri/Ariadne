@@ -346,10 +346,12 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     }
     // 边写网页边启动浏览器。
     let setter = crate::web::typesetter();
+    let tagged = crate::web::tagged();
     let made = make(source)?;
     let (pdf, seen) = setter
         .ok_or_else(|| crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到")))?
-        .typeset(&made.document())?;
+        .typeset(&made.document(), tagged)?;
+    crate::web::printed(source, tagged);
     let name = source.path().with_extension("pdf");
     let inner = crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)?;
     let mut names: Vec<Arc<str>> = Vec::new();

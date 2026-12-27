@@ -1553,6 +1553,14 @@ msgid "文件受版权保护"
 msgstr "O arquivo é protegido contra cópia"
 
 #: ariadne-read/src/lib.rs
+msgid "无法启动 FFmpeg 解码进程，可能被安全软件阻止"
+msgstr "Não foi possível iniciar o processo de decodificação do FFmpeg. Um software de segurança pode estar bloqueando-o"
+
+#: ariadne-read/src/lib.rs
+msgid "FFmpeg 解码进程意外停止，文件可能已损坏"
+msgstr "O processo de decodificação do FFmpeg parou inesperadamente. O arquivo pode estar danificado"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不包含视频或音频"
 msgstr "O arquivo não contém vídeo nem áudio"
 
@@ -2456,16 +2464,16 @@ msgid "没有内容"
 msgstr "Sem conteúdo"
 
 #: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Imagem"
+
+#: ariadne/src/aloud/page.rs
 msgid "图片，链接到第 {page} 页"
 msgstr "Imagem, link para a página {page}"
 
 #: ariadne/src/aloud/page.rs
 msgid "图片，链接到 {address}"
 msgstr "Imagem, link para {address}"
-
-#: ariadne/src/aloud/page.rs
-msgid "图像"
-msgstr "Imagem"
 
 #: ariadne/src/app/browse.rs
 msgid "批注"

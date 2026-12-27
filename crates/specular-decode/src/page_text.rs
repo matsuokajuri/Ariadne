@@ -93,7 +93,13 @@ impl PageText {
             self.areas.push(a);
             area = Some(area.map_or(a, |b| union(a, b)));
         }
-        let Some(area) = area else { return };
+        let Some(area) = area else {
+            // Nothing to say, such as a picture alone, but the paragraph ends here.
+            if let Some(end @ &mut WRAP) = self.chars.last_mut().filter(|_| !wraps) {
+                *end = BREAK;
+            }
+            return;
+        };
         self.lines.push(TextLine {
             chars: start..self.chars.len(),
             area,
@@ -870,6 +876,21 @@ fn wrapping(rows: &[Row], width: f32) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_alone_on_the_last_line_ends_the_paragraph() {
+        let mut t = PageText::default();
+        let row = |t: &mut PageText, y: f32, s: &str, wraps| {
+            let cells = s.chars().map(|c| (c, 0.0, 1.0));
+            t.push_row(false, wraps, (y, y + 1.0), cells, (10.0, 10.0));
+        };
+        row(&mut t, 0.0, "a", true);
+        row(&mut t, 1.0, "", true);
+        assert_eq!(t.chars, ['a', WRAP]);
+        row(&mut t, 2.0, "", false);
+        row(&mut t, 3.0, "b", false);
+        assert_eq!(t.chars, ['a', BREAK, 'b', BREAK]);
+    }
 
     /// Glyphs half an em wide (an em for ideographs) from `x` on.
     fn word(s: &str, x: f32, y: f32, em: f32) -> Vec<PlacedGlyph> {

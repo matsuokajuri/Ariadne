@@ -13,6 +13,12 @@ const RUN: usize = 250;
 /// 比页面的这么多分之一还小的图，是装饰。
 const TINY: f32 = 0.0015;
 
+/// 一张图片，和文件里写的替代文字。
+type Picture = (Area, Option<Arc<str>>);
+
+/// 正写着的一个链接：是第几个，编号，里面有哪些，占着哪一块。
+type Open = (usize, NodeId, Vec<NodeId>, Area);
+
 /// 这一页的一节标题：写着什么，第几层（从 0 数起）。
 pub type Title = (String, usize);
 
@@ -53,6 +59,78 @@ fn union(a: Area, b: Area) -> Area {
 fn middle_in(a: Area, all: &Area) -> bool {
     let (x, y) = ((a[0] + a[2]) / 2.0, (a[1] + a[3]) / 2.0);
     (all[0]..=all[2]).contains(&x) && (all[1]..=all[3]).contains(&y)
+}
+
+/// 一块在行里占的一段，和行的厚薄那一段。
+fn split(flow: Flow, a: Area) -> ((f32, f32), (f32, f32)) {
+    let (x, y) = ((a[0], a[2]), (a[1], a[3]));
+    match flow {
+        Flow::Right | Flow::Left => (x, y),
+        Flow::Down | Flow::Up => (y, x),
+    }
+}
+
+/// 两段重着多长。
+fn shared(a: (f32, f32), b: (f32, f32)) -> f32 {
+    (a.1.min(b.1) - a.0.max(b.0)).max(0.0)
+}
+
+/// 重着的够不够短的那一段的 `part`。
+fn meets(a: (f32, f32), b: (f32, f32), part: f32) -> bool {
+    shared(a, b) > (a.1 - a.0).min(b.1 - b.0) * part
+}
+
+/// 图片夹在一段字的中间时，排在页上的第几个字前面，是不是自己占一行；不在这一段里是 `None`。
+fn inside(t: &PageText, lines: &Range<usize>, picture: Area) -> Option<(usize, bool)> {
+    let of = t.lines.get(lines.clone())?;
+    let flow = of.first()?.flow;
+    let (wide, tall) = split(flow, picture);
+    // 图片挨着的是哪几行：同一行可能断成了几截。
+    let row = |l: &words::TextLine| split(l.flow, l.area).1;
+    let own = |l: &words::TextLine| l.flow == flow && meets(row(l), tall, 0.5);
+    let Some(a) = of.iter().position(own) else {
+        // 自己占一行，上一行、下一行都是这一段的。
+        let mid = |a: (f32, f32)| f32::midpoint(a.0, a.1);
+        let whole = of.iter().map(|l| l.area).reduce(union)?;
+        let next = of.windows(2).position(|w| {
+            let (a, b) = (mid(row(&w[0])), mid(row(&w[1])));
+            (a.min(b)..a.max(b)).contains(&mid(tall))
+        })?;
+        let over = shared(split(flow, whole).0, wide) > 0.0;
+        return over.then(|| (of[next + 1].chars.start, true));
+    };
+    let b = of.iter().rposition(own)?;
+    let here = &of[a..=b];
+    if !here.iter().all(|l| meets(row(l), row(&here[0]), 0.5)) {
+        // 旁边有好几行：是字绕着它排的插图。
+        return None;
+    }
+    let all = here.iter().flat_map(|l| l.chars.clone());
+    let all = all.filter(|c| !t.chars[*c].is_whitespace());
+    let cells: Vec<(usize, (f32, f32))> = all.map(|c| (c, split(flow, t.areas[c]).0)).collect();
+    // 垫在字下面的不算；离得远的，是旁边另一栏的。
+    if cells.iter().any(|(_, c)| meets(*c, wide, 0.3)) {
+        return None;
+    }
+    let gap = |c: (f32, f32)| (c.0 - wide.1).max(wide.0 - c.1);
+    let near = cells.iter().map(|(_, c)| gap(*c)).reduce(f32::min)?;
+    let size = cells.iter().map(|(_, c)| c.1 - c.0).fold(0.0, f32::max);
+    if near > size * 1.5 {
+        return None;
+    }
+    let past = |c: (f32, f32)| match flow {
+        Flow::Right | Flow::Down => c.0 + c.1 > wide.0 + wide.1,
+        Flow::Left | Flow::Up => c.0 + c.1 < wide.0 + wide.1,
+    };
+    // 图片占着的地方，有的文件里算一个空格：排在它前面，图片才挨着前面的字。
+    let mut all = here.iter().flat_map(|l| l.chars.clone());
+    let after = all.find(|c| {
+        let cell = split(flow, t.areas[*c]).0;
+        past(cell) || t.chars[*c].is_whitespace() && meets(cell, wide, 0.3)
+    });
+    // 在一行的末尾：排在行尾的空格、换行后面。
+    let at = after.or(here.last().map(|l| l.chars.end + 1))?;
+    Some((at, false))
 }
 
 /// 两块差多少。
@@ -172,10 +250,12 @@ impl Maker<'_> {
         id
     }
 
-    /// 一段：`lines` 是哪几行，`links` 是全页的链接，`titles` 是这一页上还没对上的标题。
+    /// 一段：`lines` 是哪几行，`within` 是夹在里面的图片、排在第几个字前面，`links` 是全页的
+    /// 链接，`titles` 是这一页上还没对上的标题。
     fn paragraph(
         &mut self,
         lines: Range<usize>,
+        within: Vec<(usize, Picture)>,
         links: &[(Range<usize>, LinkTarget)],
         titles: &mut Vec<Title>,
     ) {
@@ -188,7 +268,8 @@ impl Maker<'_> {
         let starts = words::starts(t, &whole);
         // 折行的链接是一个节点，所以先收着这一段的孩子。
         let mut kids: Vec<NodeId> = Vec::new();
-        let mut open: Option<(usize, NodeId, Vec<NodeId>, Area)> = None;
+        let mut open: Option<Open> = None;
+        let mut within = within.into_iter().peekable();
         for l in of {
             let letters = self.letters(l);
             let mut before: Option<NodeId> = None;
@@ -196,8 +277,16 @@ impl Maker<'_> {
             let mut from = 0;
             while from < letters.len() {
                 let link = on(&letters[from]);
+                while let Some((_, p)) = within.next_if(|(at, _)| *at <= letters[from].from) {
+                    kids.extend(self.picture_within(p, link, &mut open, links));
+                }
+                let end = within.peek().map_or(usize::MAX, |(at, _)| *at);
                 let mut to = from + 1;
-                while to < letters.len() && to - from < RUN && on(&letters[to]) == link {
+                while to < letters.len()
+                    && to - from < RUN
+                    && letters[to].from < end
+                    && on(&letters[to]) == link
+                {
                     to += 1;
                 }
                 let id = self.run(&letters[from..to], l.flow, &starts);
@@ -231,6 +320,9 @@ impl Maker<'_> {
                 from = to;
             }
         }
+        for (_, p) in within {
+            kids.extend(self.picture_within(p, None, &mut open, links));
+        }
         self.close(open.take(), links);
         if kids.is_empty() {
             return;
@@ -240,23 +332,19 @@ impl Maker<'_> {
         let title = titles
             .iter()
             .position(|(s, _)| !text.is_empty() && bare(s) == text);
-        let mut n = match title {
-            Some(i) => {
-                let (name, level) = titles.remove(i);
+        let title = title.map(|i| titles.remove(i));
+        // 正文里自己写着第几层的，照它的：和目录里没有的小标题才接得上。
+        let own = self.head(area).filter(|_| !text.is_empty());
+        let mut n = match (title, own) {
+            (None, None) => Node::new(Role::Label),
+            (title, own) => {
+                let (name, level) =
+                    title.unwrap_or_else(|| (words::copy(t, &whole).trim().to_owned(), 0));
                 let mut n = Node::new(Role::Heading);
                 n.set_label(name);
-                n.set_level(level);
+                n.set_level(own.unwrap_or(level));
                 n
             }
-            None => match self.head(area).filter(|_| !text.is_empty()) {
-                Some(level) => {
-                    let mut n = Node::new(Role::Heading);
-                    n.set_label(words::copy(t, &whole).trim());
-                    n.set_level(level);
-                    n
-                }
-                None => Node::new(Role::Label),
-            },
         };
         n.set_children(kids);
         n.set_bounds(rect(area));
@@ -272,16 +360,13 @@ impl Maker<'_> {
         Some(usize::from(*level).saturating_sub(1))
     }
 
-    fn close(
-        &mut self,
-        link: Option<(usize, NodeId, Vec<NodeId>, Area)>,
-        links: &[(Range<usize>, LinkTarget)],
-    ) {
+    fn close(&mut self, link: Option<Open>, links: &[(Range<usize>, LinkTarget)]) {
         let Some((n, id, own, area)) = link else {
             return;
         };
         let (r, to) = &links[n];
-        self.link(id, words::copy(self.t, r), to, area, own);
+        let name = words::copy(self.t, r).trim().to_owned();
+        self.link(id, name, to, area, own);
     }
 
     fn link(&mut self, id: NodeId, name: String, to: &LinkTarget, area: Area, own: Vec<NodeId>) {
@@ -299,18 +384,62 @@ impl Maker<'_> {
         self.leaf.links.push((id, to.clone()));
     }
 
-    /// 一张图片；`shows` 是文件里写的替代文字。
-    fn picture(&mut self, (area, shows): (Area, Option<Arc<str>>)) {
-        // 盖着图片的链接。
+    /// 盖着图片的链接。
+    fn over(&self, area: Area) -> Option<LinkTarget> {
         let over = self.t.links.iter();
         let over = over.filter(|l| l.areas.iter().any(|a| middle_in(*a, &area)));
         let over = over.min_by(|a, b| {
             let far = |l: &PageLink| l.areas.iter().map(|a| off(a, &area)).fold(9.0, f32::min);
             far(a).total_cmp(&far(b))
         });
-        let to = over.map(|l| l.to.clone());
+        over.map(|l| l.to.clone())
+    }
+
+    fn image(&mut self, id: NodeId, (area, shows): Picture) {
+        let mut n = Node::new(Role::Image);
+        n.set_label(shows.as_deref().unwrap_or(t!("图像")));
+        n.set_bounds(rect(area));
+        self.leaf.nodes.push((id, n));
+    }
+
+    /// 夹在一段里的图片；`next` 是它后面的字属于哪个链接。返回直接放在这一段下面的。
+    fn picture_within(
+        &mut self,
+        picture: Picture,
+        next: Option<usize>,
+        open: &mut Option<Open>,
+        links: &[(Range<usize>, LinkTarget)],
+    ) -> Option<NodeId> {
+        let area = picture.0;
+        let to = self.over(area);
+        let same = |n: usize| to.as_ref().is_none_or(|t| links[n].1 == *t);
+        // 和前面的字是同一个链接，或者夹在一个链接的字中间。
+        if let Some((n, _, own, all)) = open
+            && same(*n)
+            && (to.is_some() || next == Some(*n))
+        {
+            let id = self.id();
+            own.push(id);
+            *all = union(*all, area);
+            self.image(id, picture);
+            return None;
+        }
+        self.close(open.take(), links);
         let id = self.id();
-        match to {
+        // 和后面的字是同一个链接。
+        if let Some(n) = next.filter(|n| to.is_some() && same(*n)) {
+            let own = self.id();
+            self.image(own, picture);
+            *open = Some((n, id, vec![own], area));
+        } else {
+            self.picture(id, picture);
+        }
+        Some(id)
+    }
+
+    /// 一张图片；`shows` 是文件里写的替代文字。
+    fn picture(&mut self, id: NodeId, (area, shows): Picture) {
+        match self.over(area) {
             Some(to) => {
                 let name = match &to {
                     _ if shows.is_some() => shows.as_deref().unwrap_or_default().to_owned(),
@@ -319,13 +448,14 @@ impl Maker<'_> {
                 };
                 self.link(id, name, &to, area, Vec::new());
             }
-            None => {
-                let mut n = Node::new(Role::Image);
-                n.set_label(shows.as_deref().unwrap_or(t!("图像")));
-                n.set_bounds(rect(area));
-                self.leaf.nodes.push((id, n));
-            }
+            None => self.image(id, (area, shows)),
         }
+    }
+
+    /// 单独放着的一张图片。
+    fn alone(&mut self, picture: Picture) {
+        let id = self.id();
+        self.picture(id, picture);
         self.leaf.children.push(id);
     }
 }
@@ -338,13 +468,14 @@ impl Leaf {
             base,
             leaf: Leaf::default(),
         };
-        let links = words::linked(t);
+        let mut links = words::linked(t);
+        links.retain(|(r, _)| !t.chars[r.clone()].iter().all(|c| c.is_whitespace()));
         // 有替代文字的一张不漏；替代文字是空的，是说它只为了好看。
         let bare = t.pictures.iter();
         let bare = bare.filter(|a| (a[2] - a[0]) * (a[3] - a[1]) > TINY);
         let bare = bare.filter(|a| !t.told.iter().any(|(all, _)| middle_in(**a, all)));
         let told = t.told.iter().filter(|(_, s)| !s.is_empty());
-        let mut pictures: Vec<(Area, Option<Arc<str>>)> = told
+        let mut pictures: Vec<Picture> = told
             .map(|(a, s)| (*a, Some(Arc::clone(s))))
             .chain(bare.map(|a| (*a, None)))
             .collect();
@@ -355,6 +486,17 @@ impl Leaf {
             while to < t.lines.len() && t.chars.get(t.lines[to - 1].chars.end) != Some(&BREAK) {
                 to += 1;
             }
+            // 夹在这一段里的，读到那儿再说。
+            let of = from..to;
+            let own = pictures.extract_if(.., |(p, _)| inside(t, &of, *p).is_some());
+            let own = own.filter_map(|p| Some((inside(t, &of, p.0)?, p)));
+            let mut own: Vec<((usize, bool), Picture)> = own.collect();
+            let flow = t.lines[from].flow;
+            let start = |p: Area| match split(flow, p).0.0 {
+                v if matches!(flow, Flow::Left | Flow::Up) => -v,
+                v => v,
+            };
+            own.sort_by(|(a, (p, _)), (b, (q, _))| a.cmp(b).then(start(*p).total_cmp(&start(*q))));
             // 图排在同一栏里它下面的那一段前面。
             let first = t.lines[from].area;
             let above = pictures.extract_if(.., |(p, _)| {
@@ -362,13 +504,14 @@ impl Leaf {
                 beside && middle < first[1]
             });
             for p in above {
-                m.picture(p);
+                m.alone(p);
             }
-            m.paragraph(from..to, &links, &mut titles);
+            let own = own.into_iter().map(|((at, _), p)| (at, p)).collect();
+            m.paragraph(of, own, &links, &mut titles);
             from = to;
         }
         for p in pictures {
-            m.picture(p);
+            m.alone(p);
         }
         m.leaf
     }
@@ -545,6 +688,115 @@ mod tests {
         assert!(doc.supports_text_ranges());
         let all = doc.document_range().text();
         assert_eq!(all, "Intro\nsee the docs international\nbye\n");
+    }
+
+    /// 夹在一段里的图片，读到那儿就说，不在这一段的前面或后面。
+    #[test]
+    fn a_picture_in_a_line_is_read_in_its_place() {
+        let read = |t: &PageText| {
+            let l = Leaf::of(t, 100, Vec::new());
+            let tree = tree(&l, None);
+            let mut out = Vec::new();
+            fn walk(n: &NodeRef, out: &mut Vec<String>) {
+                for c in n.children() {
+                    match c.role() {
+                        Role::TextRun => out.push(c.value().unwrap_or_default()),
+                        Role::Image => out.push(format!("[{}]", c.label().unwrap_or_default())),
+                        r => {
+                            out.push(format!("{r:?}("));
+                            walk(&c, out);
+                            out.push(")".into());
+                        }
+                    }
+                }
+            }
+            walk(&tree.state().root(), &mut out);
+            (out.concat(), tree.state().root().document_range().text())
+        };
+        // 第二行的“ab”后面空出两格放图片，图片比字高得多。
+        let row = |t: &mut PageText, y: f32, from: usize, s: &str, wraps: bool| {
+            let cell = |(i, c)| {
+                let x = (from + i) as f32 * 0.05;
+                (c, [x, y, x + 0.05, y + 0.05])
+            };
+            t.push_line(Flow::Right, wraps, s.chars().enumerate().map(cell));
+        };
+        let page = |split: bool, wraps: bool| {
+            let mut t = PageText::default();
+            row(&mut t, 0.0, 0, "head", false);
+            row(&mut t, 0.3, 0, "ab ", true);
+            if split {
+                row(&mut t, 0.3, 5, " cd", wraps);
+            } else {
+                let n = t.lines.len() - 1;
+                t.chars.truncate(t.lines[n].chars.start);
+                t.areas.truncate(t.lines[n].chars.start);
+                t.lines.pop();
+                let own = "ab ".chars().enumerate().chain((5..).zip(" cd".chars()));
+                let cell = |(i, c): (usize, char)| {
+                    let x = i as f32 * 0.05;
+                    (c, [x, 0.3, x + 0.05, 0.35])
+                };
+                t.push_line(Flow::Right, wraps, own.map(cell));
+            }
+            row(&mut t, 0.4, 0, "ef", false);
+            t.told.push(([0.15, 0.12, 0.25, 0.34], "猫".into()));
+            t
+        };
+        for split in [false, true] {
+            let (seen, all) = read(&page(split, true));
+            let gap = if split { "ab  " } else { "ab " };
+            assert!(
+                seen.starts_with(&format!("Label(head\n)Label({}", gap.trim_end())),
+                "{seen}"
+            );
+            assert!(seen.contains("[猫]") && seen.find("ab") < seen.find("[猫]"));
+            assert!(seen.find("[猫]") < seen.find("cd"), "{seen}");
+            assert!(all.contains("cd ef"), "{all}");
+        }
+        // 一行的开头、末尾，自己占一行。
+        let mut t = PageText::default();
+        row(&mut t, 0.1, 2, "ab", true);
+        row(&mut t, 0.2, 0, "cd", true);
+        row(&mut t, 0.5, 0, "ef", false);
+        row(&mut t, 0.6, 0, "gh", false);
+        for (area, name) in [
+            ([0.0, 0.0, 0.1, 0.14], "一"),
+            ([0.1, 0.18, 0.15, 0.24], "二"),
+            ([0.0, 0.26, 0.5, 0.49], "三"),
+            ([0.0, 0.7, 0.5, 0.9], "四"),
+        ] {
+            t.told.push((area, name.into()));
+        }
+        assert_eq!(read(&t).0, "Label([一]ab cd [二][三]ef\n)Label(gh\n)[四]");
+        // 旁边有好几行字的插图、垫在字下面的底图，照旧。
+        let mut t = PageText::default();
+        row(&mut t, 0.1, 0, "ab", true);
+        row(&mut t, 0.2, 0, "cd", false);
+        t.told.push(([0.1, 0.08, 0.5, 0.3], "旁".into()));
+        t.told.push(([0.0, 0.1, 0.5, 0.15], "底".into()));
+        assert_eq!(read(&t).0, "Label(ab cd\n)[旁][底]");
+    }
+
+    /// 文字后面带的小图标和文字是同一个链接，读作一个。
+    #[test]
+    fn a_picture_in_a_link_belongs_to_it() {
+        let mut t = page(&["ab  cd"]);
+        let icon = [0.1, 0.0, 0.2, 0.1];
+        t.told.push((icon, "外部".into()));
+        for a in [[0.0, 0.0, 0.1, 0.1], icon] {
+            t.links.push(PageLink {
+                areas: vec![a],
+                to: LinkTarget::Web("https://a.b/".into()),
+            });
+        }
+        let l = Leaf::of(&t, 100, Vec::new());
+        assert_eq!(l.links.len(), 1, "{:?}", l.links);
+        let link = l.nodes.iter().find(|n| n.1.role() == Role::Link).unwrap();
+        assert_eq!(link.1.label(), Some("ab"));
+        let kids = link.1.children();
+        let last = l.nodes.iter().find(|n| Some(&n.0) == kids.last()).unwrap();
+        assert_eq!(last.1.label(), Some("外部"));
     }
 
     #[test]

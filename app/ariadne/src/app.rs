@@ -932,7 +932,7 @@ impl App {
         }
         self.join_series(&*l.session);
         self.spoken.renew();
-        self.look_for_reader();
+        self.note_reader();
         let again = self.again.take();
         let stay = self.staying.take();
         let desk = l.desk;
@@ -1012,6 +1012,7 @@ impl App {
         self.stirred();
         self.layout();
         self.tell_controls();
+        self.add_tags();
         self.tick();
     }
 

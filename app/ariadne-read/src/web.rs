@@ -9,9 +9,9 @@ use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -426,8 +426,8 @@ pub fn typesetter() -> Option<Typesetter> {
 
 impl Typesetter {
     /// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
-    /// 返回 PDF 和 `lay()` 的结果。
-    pub fn typeset(self, html: &str) -> Result<(Vec<u8>, Value)> {
+    /// 返回 PDF 和 `lay()` 的结果。`tagged`：写上哪里是标题、图片的替代文字。
+    pub fn typeset(self, html: &str, tagged: bool) -> Result<(Vec<u8>, Value)> {
         let mut b = self.0.join().map_err(|_| failed(t!("无法启动浏览器")))??;
         b.until = Instant::now() + PATIENCE * 3;
         let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
@@ -451,7 +451,7 @@ impl Typesetter {
             json!({
                 "printBackground": true, "preferCSSPageSize": true,
                 "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
-                "generateTaggedPDF": tagged(),
+                "generateTaggedPDF": tagged,
             }),
         )?;
         Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
@@ -469,6 +469,25 @@ pub fn set_heard(on: bool) {
 
 pub fn tagged() -> bool {
     TAGGED.load(Ordering::Relaxed)
+}
+
+/// 印的时候没有写的是哪几份内容。
+static UNTAGGED: Mutex<Vec<Weak<Source>>> = Mutex::new(Vec::new());
+
+/// 记下 `source` 印好了，写没写。
+pub fn printed(source: &Arc<Source>, tagged: bool) {
+    let mut all = UNTAGGED.lock().unwrap_or_else(PoisonError::into_inner);
+    let own = Arc::as_ptr(source);
+    all.retain(|w| w.strong_count() > 0 && w.as_ptr() != own);
+    if !tagged {
+        all.push(Arc::downgrade(source));
+    }
+}
+
+/// 这份内容重新打开一次，屏幕阅读器就能知道哪里是标题、图片上是什么。
+pub fn untagged(s: &dyn Session) -> bool {
+    let all = UNTAGGED.lock().unwrap_or_else(PoisonError::into_inner);
+    all.iter().any(|w| w.as_ptr() == Arc::as_ptr(s.source()))
 }
 
 /// 一批网页，一份份印：电子书的每一章。

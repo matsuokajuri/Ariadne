@@ -1553,6 +1553,14 @@ msgid "文件受版权保护"
 msgstr "फ़ाइल कॉपी-सुरक्षित है"
 
 #: ariadne-read/src/lib.rs
+msgid "无法启动 FFmpeg 解码进程，可能被安全软件阻止"
+msgstr "FFmpeg डिकोडिंग प्रक्रिया प्रारंभ नहीं की जा सकी। हो सकता है कि सुरक्षा सॉफ़्टवेयर इसे रोक रहा हो"
+
+#: ariadne-read/src/lib.rs
+msgid "FFmpeg 解码进程意外停止，文件可能已损坏"
+msgstr "FFmpeg डिकोडिंग प्रक्रिया अनपेक्षित रूप से रुक गई। फ़ाइल क्षतिग्रस्त हो सकती है"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不包含视频或音频"
 msgstr "फ़ाइल में कोई वीडियो या ऑडियो नहीं है"
 
@@ -2456,16 +2464,16 @@ msgid "没有内容"
 msgstr "कोई सामग्री नहीं"
 
 #: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "चित्र"
+
+#: ariadne/src/aloud/page.rs
 msgid "图片，链接到第 {page} 页"
 msgstr "चित्र, पृष्ठ {page} का लिंक"
 
 #: ariadne/src/aloud/page.rs
 msgid "图片，链接到 {address}"
 msgstr "चित्र, {address} का लिंक"
-
-#: ariadne/src/aloud/page.rs
-msgid "图像"
-msgstr "चित्र"
 
 #: ariadne/src/app/browse.rs
 msgid "批注"

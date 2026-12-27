@@ -106,6 +106,8 @@ pub struct TextLine {
     /// Whether its paragraph goes on in the next line.
     pub wraps: bool,
     pub rtl: bool,
+    /// The level of the heading it is part of, from 1; 0 for other text.
+    pub head: u8,
 }
 
 /// Where a link of a book leads.
@@ -240,6 +242,31 @@ impl Pages {
                 Item::Text(t) => Some(t),
                 _ => None,
             })
+    }
+
+    /// The headings of page `i`: left, top, right and bottom (CSS px), and the level from 1.
+    pub fn headings(&self, i: usize) -> Vec<([f32; 4], u8)> {
+        let mut out: Vec<([f32; 4], u8)> = Vec::new();
+        let mut goes_on = false;
+        for l in self.text(i) {
+            let goes_on = std::mem::replace(&mut goes_on, l.wraps);
+            if l.head == 0 || l.chars.is_empty() {
+                continue;
+            }
+            let own = l.chars.iter().map(|c| [c.1, l.top, c.2, l.bottom]);
+            let one = |a: [f32; 4], b: [f32; 4]| {
+                let [l, t, r, m] = a;
+                [l.min(b[0]), t.min(b[1]), r.max(b[2]), m.max(b[3])]
+            };
+            let Some(own) = own.reduce(one) else {
+                continue;
+            };
+            match out.last_mut() {
+                Some((a, level)) if goes_on && *level == l.head => *a = one(*a, own),
+                _ => out.push((own, l.head)),
+            }
+        }
+        out
     }
 
     /// The pictures of page `i`: left, top, right and bottom (CSS px), and what the book says
@@ -387,6 +414,8 @@ struct Flow {
     pending_anchors: Vec<String>,
     marker: Option<(String, Style)>,
     keep: bool,
+    /// The level of the heading being laid out; 0 outside one.
+    head: u8,
     max_w: f32,
 }
 
@@ -403,6 +432,7 @@ impl Flow {
             pending_anchors: Vec::new(),
             marker: None,
             keep: false,
+            head: 0,
             max_w: 0.0,
         }
     }
@@ -739,6 +769,7 @@ fn letters(line: &parley::Line<'_, Ink>, text: &str, top: f32) -> TextLine {
             BreakReason::Regular | BreakReason::Emergency
         ),
         rtl,
+        head: 0,
     }
 }
 
@@ -978,6 +1009,9 @@ fn flush(ctx: &mut Ctx, f: &mut Flow) {
     for (i, (h, baseline, mut items, range)) in lines.into_iter().enumerate() {
         for it in &mut items {
             it.shift(f.left, 0.0);
+            if let Item::Text(t) = it {
+                t.head = f.head;
+            }
         }
         let mut here = Vec::new();
         while let Some((at, _)) = anchors.peek() {
@@ -1405,13 +1439,31 @@ fn marker_text(doc: &Doc, li: NodeId, list: ListType) -> Option<String> {
     })
 }
 
+/// The level of the heading element `n` is, from 1.
+fn heading(doc: &Doc, n: NodeId) -> Option<u8> {
+    let own = match doc.local(n)?.as_bytes() {
+        [b'h', l @ b'1'..=b'6'] => Some(l - b'0'),
+        _ => None,
+    };
+    match doc.attr(n, "role").map(str::trim) {
+        Some("heading") => {
+            let said = doc
+                .attr(n, "aria-level")
+                .and_then(|l| l.trim().parse().ok());
+            Some(said.or(own).unwrap_or(2).clamp(1, 9))
+        }
+        None | Some("") => own,
+        Some(role) => own.filter(|_| !matches!(role, "none" | "presentation")),
+    }
+}
+
 fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     flush(ctx, f);
     if s.break_before && f.atoms.iter().any(|a| matches!(a, Atom::Box { .. })) {
         f.atoms.push(Atom::Break);
     }
     f.space(s.margin[0]);
-    let saved = (f.left, f.width, f.block.clone(), f.keep);
+    let saved = (f.left, f.width, f.block.clone(), f.keep, f.head);
     let dl = s.margin[3] + s.bar.map_or(0.0, |b| b.0) + s.padding[3];
     let dw = dl + s.margin[1] + s.padding[1];
     let fits = f.width - dw >= 40.0;
@@ -1430,11 +1482,9 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     }
     f.space(s.padding[0]);
     f.block = s.clone();
-    if d.doc
-        .local(n)
-        .is_some_and(|t| t.len() == 2 && t.starts_with('h') && t.as_bytes()[1].is_ascii_digit())
-    {
+    if let Some(level) = heading(d.doc, n) {
         f.keep = true;
+        f.head = level;
     }
     if s.display == Display::ListItem {
         f.marker = marker_text(d.doc, n, s.list).map(|t| (t, s.clone()));
@@ -1446,7 +1496,7 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     if bar.is_some() {
         f.atoms.push(Atom::BarEnd);
     }
-    (f.left, f.width, f.block, f.keep) = saved;
+    (f.left, f.width, f.block, f.keep, f.head) = saved;
     f.space(s.margin[2]);
     if s.break_after {
         f.atoms.push(Atom::Break);

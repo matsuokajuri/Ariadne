@@ -105,7 +105,8 @@ pub fn install(d: Decoders) {
     let _ = DECODERS.set(d);
 }
 
-pub(crate) fn get() -> Option<&'static Decoders> {
+/// The decoders installed, if any.
+pub fn get() -> Option<&'static Decoders> {
     DECODERS.get()
 }
 
@@ -175,6 +176,8 @@ pub(crate) fn last(source: &Source, samples: bool, why: mp4::Error) -> mp4::Resu
     }
     match get().and_then(|d| (d.last)(source, samples)) {
         Some(Ok(m)) => Ok(m),
+        // Not a file this crate knows, and the app says what went wrong with it.
+        Some(Err(e)) if matches!(why, mp4::Error::Malformed(_)) => Err(e),
         _ => Err(why),
     }
 }

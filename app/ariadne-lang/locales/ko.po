@@ -1553,6 +1553,14 @@ msgid "文件受版权保护"
 msgstr "복사 방지가 적용된 파일입니다"
 
 #: ariadne-read/src/lib.rs
+msgid "无法启动 FFmpeg 解码进程，可能被安全软件阻止"
+msgstr "FFmpeg 디코딩 프로세스를 시작할 수 없습니다. 보안 소프트웨어가 차단했을 수 있습니다"
+
+#: ariadne-read/src/lib.rs
+msgid "FFmpeg 解码进程意外停止，文件可能已损坏"
+msgstr "FFmpeg 디코딩 프로세스가 예기치 않게 중지되었습니다. 파일이 손상되었을 수 있습니다"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不包含视频或音频"
 msgstr "파일에 비디오 또는 오디오가 없습니다"
 
@@ -2456,16 +2464,16 @@ msgid "没有内容"
 msgstr "내용 없음"
 
 #: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "이미지"
+
+#: ariadne/src/aloud/page.rs
 msgid "图片，链接到第 {page} 页"
 msgstr "이미지, {page}페이지로 연결되는 링크"
 
 #: ariadne/src/aloud/page.rs
 msgid "图片，链接到 {address}"
 msgstr "이미지, {address}(으)로 연결되는 링크"
-
-#: ariadne/src/aloud/page.rs
-msgid "图像"
-msgstr "이미지"
 
 #: ariadne/src/app/browse.rs
 msgid "批注"

@@ -26,7 +26,8 @@ mod heif;
 mod occt;
 #[cfg(all(any(unix, windows), feature = "rar"))]
 mod rar;
-mod sandbox;
+/// The confinement a host applies to itself; an app's own hosts use it too.
+pub mod sandbox;
 #[cfg(any(unix, windows))]
 mod serve;
 #[cfg(any(unix, windows))]

@@ -1553,6 +1553,14 @@ msgid "文件受版权保护"
 msgstr "Tệp được bảo vệ chống sao chép"
 
 #: ariadne-read/src/lib.rs
+msgid "无法启动 FFmpeg 解码进程，可能被安全软件阻止"
+msgstr "Không thể khởi động tiến trình giải mã FFmpeg. Có thể phần mềm bảo mật đang chặn tiến trình này"
+
+#: ariadne-read/src/lib.rs
+msgid "FFmpeg 解码进程意外停止，文件可能已损坏"
+msgstr "Tiến trình giải mã FFmpeg đã dừng đột ngột. Tệp có thể bị hỏng"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不包含视频或音频"
 msgstr "Tệp không chứa video hoặc âm thanh"
 
@@ -2456,16 +2464,16 @@ msgid "没有内容"
 msgstr "Không có nội dung"
 
 #: ariadne/src/aloud/page.rs
+msgid "图像"
+msgstr "Hình ảnh"
+
+#: ariadne/src/aloud/page.rs
 msgid "图片，链接到第 {page} 页"
 msgstr "Hình ảnh, liên kết đến trang {page}"
 
 #: ariadne/src/aloud/page.rs
 msgid "图片，链接到 {address}"
 msgstr "Hình ảnh, liên kết đến {address}"
-
-#: ariadne/src/aloud/page.rs
-msgid "图像"
-msgstr "Hình ảnh"
 
 #: ariadne/src/app/browse.rs
 msgid "批注"

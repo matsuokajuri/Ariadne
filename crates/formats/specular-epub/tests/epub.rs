@@ -395,6 +395,31 @@ fn deep_nesting_fits_a_small_stack() {
 }
 
 #[test]
+fn headings_keep_their_level() {
+    let long = "word ".repeat(60);
+    let body = format!(
+        "<h1>One</h1><p>text</p><h3>{long}</h3><div role=\"heading\" aria-level=\"4\">Four</div>\
+         <h2 role=\"presentation\">none</h2><h5>a<br/>b</h5><hr/><p>text</p>"
+    );
+    let doc = specular_epub::HtmlDoc {
+        sections: vec![specular_epub::HtmlSection {
+            body,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let p = paginate(&Book::open_html(&doc, &Options::default()).unwrap());
+    let all = p.headings(0);
+    let levels: Vec<u8> = all.iter().map(|h| h.1).collect();
+    // The long one is one heading over several lines; a line broken on purpose is its own.
+    assert_eq!(levels, [1, 3, 4, 5, 5]);
+    let tall = |i: usize| all[i].0[3] - all[i].0[1];
+    assert!(tall(1) > tall(2) * 1.8, "{all:?}");
+    let lines: Vec<_> = p.text(0).filter(|l| l.head == 0).collect();
+    assert_eq!(lines.len(), 3);
+}
+
+#[test]
 fn pictures_say_what_they_show_and_where_they_lead() {
     let svg = |id: &str| {
         format!(
