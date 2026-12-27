@@ -306,6 +306,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Find.on_close, |a| a.close_find());
     on!(Find.on_picked, |a, what| a.page_does(&what));
     on!(Lock.on_go, |a, text| a.unlock(&text));
+    on!(Coding.on_pick, |a, i| a.pick_coding(i));
     on!(Edit.on_pick, |a, i| a.pick_editor(i));
     on!(Edit.on_other, |a| a.other_editor());
     on!(Edit.on_usual, |a| a.usual_editor());

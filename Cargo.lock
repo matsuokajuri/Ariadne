@@ -488,6 +488,7 @@ dependencies = [
  "specular-pdf",
  "specular-png",
  "specular-sandbox",
+ "specular-subs",
  "specular-textdoc",
  "specular-thread",
  "specular-video",
@@ -9055,6 +9056,7 @@ name = "specular-pdf"
 version = "0.1.7"
 dependencies = [
  "hayro",
+ "memchr",
  "specular-brotli",
  "specular-thread",
  "thiserror 2.0.21",

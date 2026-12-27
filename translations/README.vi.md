@@ -65,7 +65,7 @@ Có thể bật hoặc tắt từng lớp và đo khoảng cách giữa hai đi�
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Giao diện nhạc: ảnh bìa và các nút phát ở bên trái, lời bài hát đồng bộ ở giữa, danh sách bản nhạc ở bên phải"></picture>
 <h3>Nhạc</h3>
-Ảnh bìa, lời bài hát và các bản nhạc trong cùng thư mục được hiển thị đồng thời. Lời bài hát cuộn theo tiến trình phát; bấm vào một dòng để chuyển đến vị trí tương ứng.
+Ảnh bìa, lời bài hát và các bản nhạc trong cùng thư mục được hiển thị đồng thời. Lời bài hát cuộn theo tiến trình phát; bấm vào một dòng để chuyển đến vị trí tương ứng. Các bản nhạc liên tiếp được phát liền mạch.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="Giao diện MIDI: bàn phím đàn piano ở bên trái, các nốt nhạc được tô màu theo bè ở giữa, danh sách bè ở bên phải"></picture>
@@ -88,6 +88,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 - **Chú thích và thay đổi được theo dõi**: chú thích trong tài liệu PDF, Word và PowerPoint được liệt kê ở bên trái; bấm vào một chú thích để chuyển đến vị trí tương ứng. Tài liệu có thay đổi được theo dõi có thể được chuyển đổi giữa “Bản cuối cùng” và “Hiện thay đổi”.
 - **Tài liệu được bảo vệ bằng mật khẩu**: nhập mật khẩu để xem tài liệu PDF và Office đã mã hóa. Mật khẩu không được ghi vào ổ đĩa.
 - **Phụ đề**: hỗ trợ phụ đề SRT, ASS và phụ đề đồ họa Blu-ray, cả loại nhúng trong video lẫn tệp rời; bảng mã văn bản được nhận dạng tự động. Phụ đề ASS giữ nguyên vị trí, màu sắc và hiệu ứng động ban đầu.
+- **Mã hóa văn bản**: mã hóa của tệp văn bản, bảng và trang web được nhận dạng tự động và cũng có thể đặt thủ công. Lựa chọn được ghi nhớ cho từng tệp.
 - **Rãnh âm thanh và tốc độ phát**: hình ảnh không bị gián đoạn khi chuyển rãnh âm thanh. Tốc độ phát có thể được điều chỉnh từ 0,5 đến 3 lần mà cao độ âm thanh không thay đổi.
 - **Tiếp tục từ vị trí trước**: vị trí trong video dài, sách nói, tài liệu và sách điện tử được ghi nhớ, cùng với phụ đề và rãnh âm thanh đã chọn.
 - **Giải mã bằng phần cứng**: H.264, HEVC, AV1 và VP9 được giải mã bằng card đồ họa; nếu card đồ họa không hỗ trợ, chương trình tự động chuyển sang giải mã bằng phần mềm.
@@ -114,9 +115,10 @@ Chức năng giải mã do các thư viện của [Specular](https://github.com/
 | **Phông chữ** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Word, PowerPoint, RTF, ODT, ODP và trang web được dàn trang trong nền bằng trình duyệt Edge có sẵn trong Windows. Quá trình dàn trang không truy cập mạng, vì vậy hình ảnh bên ngoài trong trang web không được hiển thị.
+- Word, PowerPoint, RTF, ODT, ODP và trang web được dàn trang trong nền bằng trình duyệt Edge có sẵn trong Windows. Quá trình dàn trang không truy cập mạng, vì vậy hình ảnh bên ngoài trong trang web không được hiển thị. Công thức trong tệp Markdown và Jupyter cũng do Edge dàn trang; công thức có lệnh không được hỗ trợ được hiển thị dưới dạng văn bản gốc.
 - WMV và WMA sử dụng bộ giải mã có sẵn trong Windows. Trên các phiên bản Windows N, trước tiên cần cài đặt Gói Tính năng Phương tiện (Media Feature Pack) của Microsoft.
 - Phông chữ không được nhúng trong tệp PDF hoặc EPS sẽ được thay thế bằng phông chữ đã cài đặt trên hệ thống: ưu tiên phông chữ cùng tên, nếu không có thì chọn phông chữ tương tự dựa trên hệ chữ viết và kiểu dáng. Quy tắc này cũng áp dụng cho văn bản dọc.
+- Nếu tệp PDF không đầy đủ, chẳng hạn do quá trình tải xuống bị gián đoạn, các trang có trong tệp vẫn được hiển thị kèm thông báo về phần còn thiếu. Nếu phần hiện có không chứa thông tin trang thì không thể mở tệp.
 - Tệp EPS, PS và AI phiên bản cũ được kết xuất trong nền bằng [Ghostscript](https://www.ghostscript.com). Chương trình này không thể truy cập các tệp khác của bạn và [cần được biên dịch riêng](#biên-dịch).
 - Khối đặc 3D trong tệp DWG được hiển thị dưới dạng khung dây. Công thức Excel hiển thị kết quả đã lưu trong tệp.
 

@@ -7,8 +7,10 @@ use std::sync::Arc;
 
 use specular_core::Source;
 use specular_decode::DecodeError;
+use specular_textdoc::Charset;
 
 use super::{Datum, Made, Records};
+use crate::coding;
 
 struct Field {
     kind: u8,
@@ -117,7 +119,16 @@ pub fn open(source: &Arc<Source>, name: String) -> Made {
         .map(|i| i as u32)
         .collect();
     let gone = count - live.len();
-    let page = page(source, &fields, start, wide, count);
+    let page = match coding::picked(source) {
+        Some(Charset::Legacy(e)) => Page::Known(e),
+        Some(Charset::Utf8) => Page::Known(encoding_rs::UTF_8),
+        _ => page(source, &fields, start, wide, count),
+    };
+    let charset = match page {
+        Page::Known(e) => Charset::of(e).name(),
+        Page::System(_) => "",
+    };
+    coding::note(source, source, charset);
     let memo = fields
         .iter()
         .any(|f| matches!(f.kind, b'M' | b'G' | b'B' | b'P' | b'W'))

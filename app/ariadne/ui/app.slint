@@ -5,15 +5,15 @@
 import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments } from "parts.slint";
-import { Desk, Choice, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
+import { Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
-import { Panel, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
+import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
 
 export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T }
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -207,13 +207,13 @@ export component AppWindow inherits Window {
     out property <bool> controls-up: root.controls-shown;
     // 字幕要给控件让地方
     changed controls-shown => { root.wake(); }
-    // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色，8 右键点在内容上
+    // 0 没有菜单，1 倍速，2 字幕，3 音轨，6 怎么翻页，7 字号和纸色，8 右键点在内容上，12 编码
     in-out property <int> menu;
     property <length> menu-middle;
     property <length> menu-x;
     property <length> menu-y;
-    // 从上面标题栏里弹出来的
-    property <bool> menu-drops: root.menu >= 6;
+    // 编码的菜单是从底下一行弹上来的，不是标题栏里的
+    property <bool> coding-up;
     property <color> faint: root.full ? P.ink : P.ink3;
 
     out property <bool> dark-ui: Palette.color-scheme != ColorScheme.light;
@@ -252,6 +252,12 @@ export component AppWindow inherits Window {
         root.menu = 11;
     }
     function deeper(which: int) { root.at-point = true; root.menu = which; }
+    // 从标题栏的菜单里点进编码
+    function drop-coding() { root.coding-up = false; root.menu = 12; }
+    function lift-coding(middle: length) {
+        root.open-menu(12, middle);
+        root.coding-up = true;
+    }
     function menu-left(wide: length) -> length { root.at-point ? min(root.menu-x + wide / 2, root.width - wide / 2) : root.menu-middle }
     function menu-top(high: length) -> length { root.at-point ? max(8px, min(root.menu-y, root.height - high - 8px)) : root.above(high) }
     // 编辑菜单对着标题栏里的按钮弹出
@@ -783,6 +789,8 @@ export component AppWindow inherits Window {
         y: root.height - self.height;
         width: root.width - root.panel-w;
         note: root.desk == Desk.table ? (Cells.address != "" ? Cells.address : Cells.tally) : Side.readout;
+        coding-on: root.menu == 12;
+        pick-coding(middle) => { root.lift-coding(middle); }
     }
     if root.foot-h > 0px && root.desk == Desk.slides: Notes { x: root.rail-w; y: root.height - self.height; width: stage.width; }
     if root.foot-h > 0px && root.desk == Desk.picture: Strip { x: 0; y: root.height - self.height; width: stage.width; }
@@ -791,7 +799,12 @@ export component AppWindow inherits Window {
         y: root.height - self.height;
         width: stage.width;
         height: 32px;
-        Label { x: 20px; width: parent.width - 140px; text: Doc.chapter; font-size: 12px; color: P.ink3; overflow: elide; }
+        Label { x: 20px; width: parent.width - (Coding.shown ? 240px : 140px); text: Doc.chapter; font-size: 12px; color: P.ink3; overflow: elide; }
+        if Coding.shown: CodingButton {
+            x: parent.width - self.width - 72px;
+            on: root.menu == 12;
+            clicked => { root.lift-coding(self.middle); }
+        }
         Label { x: parent.width - self.width - 20px; text: Doc.percent; font-size: 12px; color: P.ink3; }
     }
     if root.foot-h > 0px && root.desk == Desk.midi: Rectangle {
@@ -1216,6 +1229,7 @@ export component AppWindow inherits Window {
             MenuRow { text: T.t("全选"); keys: "Ctrl+A"; clicked => { root.menu = 0; Find.picked("all"); } }
             MenuLine { }
             MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
+            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.deeper(12); } }
             MenuLine { }
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
             MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
@@ -1255,6 +1269,29 @@ export component AppWindow inherits Window {
             MenuLine { }
             MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
             MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
+        }
+    }
+    // 按什么编码读
+    if root.menu == 12: Menu {
+        middle: root.menu-left(self.width);
+        width: 300px;
+        height: coding-rows.preferred-height;
+        y: root.at-point ? root.menu-top(self.height) : root.coding-up ? max(title-bar.height + 4px, root.height - root.foot-h - 4px - self.height) : title-bar.height + 4px;
+        coding-rows := VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            MenuRow { text: T.t("自动检测"); note: Coding.auto ? Coding.name : ""; on: Coding.auto; clicked => { root.menu = 0; Coding.pick(-1); } }
+            MenuLine { }
+            ListView {
+                height: min(Coding.ways.length * 32px, max(96px, min(480px, root.height - 200px)));
+                horizontal-scrollbar-policy: always-off;
+                for w[i] in Coding.ways: MenuRow {
+                    text: w.text;
+                    note: w.note;
+                    on: w.on;
+                    clicked => { root.menu = 0; Coding.pick(i); }
+                }
+            }
         }
     }
     // 窗口窄的时候，标题栏里放不下的
@@ -1335,6 +1372,9 @@ export component AppWindow inherits Window {
                 padding-right: 8px;
                 Segments { names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
             }
+            if Coding.shown: Rectangle { height: 8px; }
+            if Coding.shown: MenuLine { }
+            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
         }
     }
     // 书和文字：字号、纸色
@@ -1361,6 +1401,7 @@ export component AppWindow inherits Window {
             }
             Segments { names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
             if root.desk == Desk.book: Segments { names: [T.t("连续"), T.t("单页"), T.t("双页")]; at: Doc.flow; picked(i) => { Doc.set-flow(i); } }
+            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
         }
     }
 }

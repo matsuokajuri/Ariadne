@@ -288,6 +288,56 @@ impl App {
         Some(from + ((to - from) as f32 * part).round() as u32)
     }
 
+    // --- 文字编码 ---
+
+    /// 上次给这个文件选过什么。
+    pub(super) fn recall_coding(&mut self, path: &Path) {
+        let key = settings::now()
+            .remember
+            .then(|| memory::key(path))
+            .flatten();
+        self.coding = key.and_then(|k| self.memory.get(&k).coding);
+        ariadne_read::read_as(path, self.coding.as_deref());
+    }
+
+    /// 正看的文件按什么编码读的，写在下面和菜单里。
+    pub(super) fn show_coding(&self) {
+        let ui = self.ui();
+        let c = ui.global::<crate::Coding>();
+        let now = self.item.as_ref();
+        let now = now.and_then(|i| ariadne_read::coding(&*i.session));
+        c.set_shown(now.is_some());
+        let Some(now) = now else { return };
+        c.set_name(now.name.into());
+        c.set_auto(now.picked.is_none());
+        c.set_ways(choices(ariadne_read::ways().iter().map(|w| Choice {
+            text: w.region.map_or(w.name, |r| r.text()).into(),
+            note: w.region.map_or("", |_| w.name).into(),
+            on: now.picked == Some(w.id),
+            ..Choice::default()
+        })));
+    }
+
+    /// 换一种编码重新读，还停在原来的地方；-1 是自己认。
+    pub fn pick_coding(&mut self, i: i32) {
+        let Some(path) = self.path().cloned() else {
+            return;
+        };
+        let way = usize::try_from(i).ok();
+        let way = way.and_then(|i| ariadne_read::ways().get(i));
+        self.coding = way.map(|w| w.id.to_owned());
+        ariadne_read::read_as(&path, self.coding.as_deref());
+        if settings::now().remember
+            && let Some(key) = memory::key(&path)
+        {
+            let mut left = self.memory.get(&key);
+            left.coding.clone_from(&self.coding);
+            self.memory.put(&key, left);
+            self.save_later();
+        }
+        self.reload(false);
+    }
+
     // --- 批注和修订 ---
 
     /// 有批注的文档，左边多一页。

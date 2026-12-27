@@ -40,6 +40,70 @@ msgstr "تعذّر استخدام Microsoft Edge للتخطيط، وقد لا ت
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "بيانات هذه الصفحة تالفة، وجزء من المحتوى مفقود"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "الصينية المبسّطة"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "الصينية التقليدية"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "اليابانية"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "الكورية"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "أوروبا الغربية"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "أوروبا الوسطى"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "السيريلية"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "الروسية"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "اليونانية"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "التركية"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "العبرية"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "العربية"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "لغات البلطيق"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "الفيتنامية"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "التايلاندية"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "أحرف DOS"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "هذا الإصدار من DWG غير مدعوم"
@@ -59,6 +123,14 @@ msgstr "الاسم"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "المجلد"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "محدد يدويًا"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "ترميز النص"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "المعالم"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "ترميز النص"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "الصينية"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "الصينية التقليدية"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "اللاتينية"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "أوروبا الغربية"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "أوروبا الوسطى"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "الفيتنامية"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "اليابانية"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "الكورية"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "الروسية"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "اليونانية"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "العربية"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "العبرية"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "التايلاندية"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "الأبجدية الصوتية الدولية"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "الحروف المعدِّلة والعلامات المركّبة"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "السيريلية"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "تم تخطي {n|جزء تالف واحد|جزأين تالفين|# أجزاء تالفة|# جزءًا تالفًا|# جزء تالف}"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "الصفحات التي يمكن عرضها: {n} من {all}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "الصفحات ذات المحتوى غير المكتمل: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "الملف غير مكتمل. البيانات مفقودة في نهايته"
 
@@ -1591,6 +1619,14 @@ msgstr "لا يحتوي الملف على محتوى قابل للعرض"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "غير مدعوم حاليًا: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "الصيغ التي تحتوي على أوامر غير مدعومة وتُعرض كنص أصلي: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "يتعذّر استخدام Microsoft Edge للتنسيق، لذلك تُعرض الصيغ كنص أصلي"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "استخدام إعداد النظام"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "مثل لغة الواجهة"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "الصينية المبسّطة"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "نسخ الصورة الحالية"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "نسخ الصورة"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "اكتشاف تلقائي"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

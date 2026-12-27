@@ -119,6 +119,37 @@ fn gapless_splice_is_seamless() {
     assert!(t.abs_diff(want) < Duration::from_millis(1), "{t:?}");
 }
 
+/// The next file asked for once the first has been decoded to its end, then one that can't
+/// be opened, then another: the sound goes on into the one that can, and no request is lost.
+#[test]
+fn a_next_file_asked_for_late_still_follows() {
+    let rate = 48_000;
+    let (n1, n2) = (4_800, 9_600);
+    let a = sine(rate, 441.0, 0.5, 0, n1);
+    let b = sine(rate, 441.0, 0.5, n1, n2);
+    let out = FakeOutput::new(rate, 2);
+    let first = src("a.wav", wav(rate, 2, &a));
+    let p = open(&first, &out, &SoundSettings::default());
+    p.play(Duration::ZERO);
+    // All of it is decoded: under what is kept ahead.
+    assert!(p.wait_queued(n1));
+    assert!(!p.wait_queued(n1 + 1), "nothing follows");
+    p.set_next(Some(src("bad.wav", b"RIFF".to_vec())));
+    assert!(!p.wait_queued(n1 + 1), "nothing it could play follows");
+    assert!(!p.has_next());
+    p.set_next(Some(src("b.wav", wav(rate, 2, &b))));
+    assert!(p.has_next());
+    assert_eq!(play_out(&p, &out, n1 + 4_800), 1);
+    let played = out.played.lock().clone();
+    let want = a.iter().chain(&b).map(|&s| f32::from(q(s)) / 32768.0);
+    assert!(
+        played
+            .iter()
+            .zip(want)
+            .all(|(x, y)| x.to_bits() == y.to_bits())
+    );
+}
+
 #[test]
 fn gapless_through_the_resampler() {
     // The next file is at 44.1 kHz on a 48 kHz device: no silence, no jump at the join.

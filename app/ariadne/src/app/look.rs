@@ -33,7 +33,7 @@ impl App {
         let ui = self.ui();
         // 会动的图片。
         if item.desk == Desk::Picture && item.session.animation().is_some() {
-            match Playing::new(&item.session, false, None, None, self.waker()) {
+            match Playing::new(&item.session, false, None, None, None, self.waker()) {
                 Ok(p) => self.playing = p,
                 Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
             }
@@ -1055,21 +1055,45 @@ fn spot(s: &dyn Session, at: (f64, f64)) -> Option<String> {
             None => format!("{}  {}", trim(mx, 3), trim(my, 3)),
         });
     }
-    let scale = s.drawing_scale()?;
+    let Some(scale) = s.drawing_scale() else {
+        // 没写单位的图纸，只报数。
+        let at = |x| s.drawing()?.coordinates(None, x, y);
+        let ((x0, y0), (x1, y1)) = (at(x)?, at(x + 1.0)?);
+        return Some(place(x0, y0, digits((x1 - x0).hypot(y1 - y0)), ""));
+    };
     let r = scale.regions.get(scale.region_at(x, y)?)?;
-    // 从左下角量起，和图纸的习惯一样。
-    let [x0, _, _, y1] = r
-        .bounds
-        .unwrap_or([0.0, 0.0, 0.0, f64::from(s.info().height)]);
     let side = |a: P, b: P| r.cal.distance(a, b);
-    let across = side(P::new(x0, y), P::new(x, y));
-    let up = side(P::new(x, y1), P::new(x, y));
-    let mut t = format!("{} × {} {}", neat(across), neat(up), r.cal.unit.symbol());
+    // 图纸自己的坐标，和在 CAD 软件里看到的一样；没有的（PDF 图纸）从左下角量起。
+    let own = s.drawing().and_then(|d| d.coordinates(r.viewport, x, y));
+    let (across, up) = own.unwrap_or_else(|| {
+        let [x0, _, _, y1] = r
+            .bounds
+            .unwrap_or([0.0, 0.0, 0.0, f64::from(s.info().height)]);
+        let across = side(P::new(x0, y), P::new(x, y));
+        (across, side(P::new(x, y1), P::new(x, y)))
+    });
+    let fine = digits(side(P::new(x, y), P::new(x + 1.0, y)));
+    let mut t = place(across, up, fine, r.cal.unit.symbol());
     if let Some(ratio) = &r.ratio {
         t += "  ";
         t += &tf!("比例 {ratio}", ratio);
     }
     Some(t)
+}
+
+/// 写成坐标，不要写成“宽 × 高”，那像是在说有多大。
+fn place(x: f64, y: f64, digits: usize, unit: &str) -> String {
+    let n = |v: f64| match trim(v, digits) {
+        zero if zero == "-0" => "0".to_owned(),
+        n => n,
+    };
+    let t = format!("X {}  Y {} {unit}", n(x), n(y));
+    t.trim_end().to_owned()
+}
+
+/// 存着的画面的一个像素是 `per` 这么长时，坐标留几位小数：比它再细一位。
+fn digits(per: f64) -> usize {
+    (1.0 - per.log10().floor()).clamp(0.0, 6.0) as usize
 }
 
 /// 地面上的距离。
@@ -1143,6 +1167,15 @@ mod tests {
         let d = sphere((116.40, 39.90), (121.47, 31.23)) / 1000.0;
         assert!((1060.0..1075.0).contains(&d), "{d}");
         assert_eq!(sphere((10.0, 10.0), (10.0, 10.0)), 0.0);
+    }
+
+    #[test]
+    fn a_place_is_not_a_size() {
+        // 差一点点到零的，不写成“-0”。
+        assert_eq!(place(7438.24, -0.004, 1, "mm"), "X 7438.2  Y 0 mm");
+        assert_eq!(place(1.5, -20.25, 3, ""), "X 1.5  Y -20.25");
+        let fine = [2.4, 0.02, 130.0, 1e-9].map(digits);
+        assert_eq!(fine, [1, 3, 0, 6]);
     }
 
     #[test]

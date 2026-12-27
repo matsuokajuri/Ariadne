@@ -458,9 +458,10 @@ fn png(b: &[u8]) -> Option<bool> {
 }
 
 fn pdf(b: &[u8]) -> Option<bool> {
-    let near = |part: &[u8], w: &[u8]| memchr::memmem::find(part, w).is_some();
     let end = &b[b.len().saturating_sub(1 << 16)..];
-    if !near(end, b"startxref") {
+    // 改过以后接在后面的一段，自己也要有结尾。
+    let last = memchr::memmem::rfind(end, b"startxref");
+    if last.is_none_or(|i| memchr::memmem::find(&end[i..], b" obj").is_some()) {
         return Some(true);
     }
     // 为网上边下边看排过的，开头写着总共多长；后来又改过的只会更长。

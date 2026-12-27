@@ -65,7 +65,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="音樂介面：左側為封面和播放按鈕，中間為同步歌詞，右側為曲目清單"></picture>
 <h3>音樂</h3>
-同時顯示封面、歌詞和同一資料夾中的曲目。歌詞會隨播放進度同步捲動，按一下歌詞即可跳到對應的位置。
+同時顯示封面、歌詞和同一資料夾中的曲目。歌詞會隨播放進度同步捲動，按一下歌詞即可跳到對應的位置。連續曲目之間無縫銜接。
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="MIDI 介面：左側為鋼琴鍵盤，中間為依聲部著色的音符，右側為聲部清單"></picture>
@@ -88,6 +88,7 @@
 - **註解和追蹤修訂**：PDF、Word 和 PowerPoint 文件中的註解會列在左側，按一下即可前往該處。含有追蹤修訂的文件可在「最終版本」和「顯示修訂」之間切換。
 - **受密碼保護的文件**：輸入密碼即可檢視加密的 PDF 和 Office 文件，密碼不會寫入磁碟。
 - **字幕**：支援內嵌和外掛的 SRT、ASS 和藍光圖形字幕，並自動偵測文字編碼。ASS 字幕會依原有的位置、色彩和動畫顯示。
+- **文字編碼**：自動偵測文字檔、表格和網頁的文字編碼，也可手動指定，並記住每個檔案的選擇。
 - **音軌和播放速度**：切換音軌時畫面不會中斷。播放速度可設為 0.5 至 3 倍，音高維持不變。
 - **還原播放和閱讀位置**：儲存長影片、有聲書、文件和電子書的位置，以及所選的字幕和音軌。
 - **硬體解碼**：使用顯示卡解碼 H.264、HEVC、AV1 和 VP9，顯示卡不支援時會自動切換為軟體解碼。
@@ -114,9 +115,10 @@
 | **字型** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
 | **醫學和科學** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
-- Word、PowerPoint、RTF、ODT、ODP 和網頁由 Windows 內建的 Edge 在背景排版。排版過程不會存取網路，因此不會顯示網頁中的外部圖片。
+- Word、PowerPoint、RTF、ODT、ODP 和網頁由 Windows 內建的 Edge 在背景排版。排版過程不會存取網路，因此不會顯示網頁中的外部圖片。Markdown 和 Jupyter 中的公式同樣由 Edge 排版，包含不支援命令的公式依原文顯示。
 - WMV 和 WMA 使用 Windows 內建的解碼器；Windows N 版本必須先安裝 Microsoft 的「媒體功能套件」。
 - PDF 和 EPS 未內嵌字型時，會以系統中已安裝的字型取代：優先使用同名字型，其次依文字種類和字型外觀選擇相近的字型，直排文字也適用。
+- PDF 檔案不完整時（例如下載中斷），會顯示已包含的頁面，並註明缺少的內容。如果現有部分不含頁面資訊，則無法開啟。
 - EPS、PS 和舊版 AI 由 [Ghostscript](https://www.ghostscript.com) 在背景算繪，該程式無法存取使用者的其他檔案，且[需要另外編譯](#編譯)。
 - DWG 中的 3D 實體會顯示為線框；Excel 公式顯示檔案中儲存的計算結果。
 

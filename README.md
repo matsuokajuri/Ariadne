@@ -65,7 +65,7 @@
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/music-dark.webp"><img src=".github/assets/ariadne/music-light.webp" alt="音乐界面：左侧为封面和播放按钮，中间为同步歌词，右侧为曲目列表"></picture>
 <h3>音乐</h3>
-同时显示封面、歌词和同一文件夹中的曲目。歌词随播放同步滚动，单击歌词可跳转到对应位置。
+同时显示封面、歌词和同一文件夹中的曲目。歌词随播放同步滚动，单击歌词可跳转到对应位置。连续曲目之间无缝衔接。
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/midi-dark.webp"><img src=".github/assets/ariadne/midi-light.webp" alt="MIDI 界面：左侧为钢琴键盘，中间为按声部着色的音符，右侧为声部列表"></picture>
@@ -88,6 +88,7 @@
 - **批注和修订**：在左侧列出 PDF、Word 和 PowerPoint 文档中的批注，单击即可定位。含修订的文档可在“最终版本”和“显示修订”之间切换。
 - **受密码保护的文档**：输入密码即可查看加密的 PDF 和 Office 文档，密码不会写入磁盘。
 - **字幕**：支持内嵌和外挂的 SRT、ASS 和蓝光图形字幕，自动识别文字编码。ASS 字幕按原有的位置、颜色和动画显示。
+- **文字编码**：自动识别文本、表格和网页的文字编码，也可手动指定，并记住每个文件的选择。
 - **音轨和倍速**：切换音轨时画面不中断。支持 0.5 至 3 倍速播放，音调保持不变。
 - **恢复播放和阅读位置**：保存长视频、有声书、文档和电子书的位置，以及所选的字幕和音轨。
 - **硬件解码**：使用显卡解码 H.264、HEVC、AV1 和 VP9，显卡不支持时自动切换为软件解码。
@@ -114,9 +115,10 @@
 | **字体** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
 | **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
-- Word、PowerPoint、RTF、ODT、ODP 和网页由 Windows 自带的 Edge 在后台排版。排版过程不访问网络，因此不显示网页中的外部图片。
+- Word、PowerPoint、RTF、ODT、ODP 和网页由 Windows 自带的 Edge 在后台排版。排版过程不访问网络，因此不显示网页中的外部图片。Markdown 和 Jupyter 中的公式同样由 Edge 排版，包含不支持命令的公式按原文显示。
 - WMV 和 WMA 使用 Windows 自带的解码器；Windows N 版需要先安装 Microsoft 的“媒体功能包”。
 - PDF 和 EPS 未嵌入字体时，使用系统中已安装的字体替代：优先使用同名字体，其次根据文字种类和字形选择相近字体，竖排文字同样适用。
+- PDF 文件不完整时（例如下载中断），显示已包含的页面，并注明缺少的内容。如果现有部分不含页面信息，则无法打开。
 - EPS、PS 和旧版 AI 由 [Ghostscript](https://www.ghostscript.com) 在后台渲染，该程序无法访问用户的其他文件，[需要单独编译](#编译)。
 - DWG 中的三维实体显示为线框；Excel 公式显示文件中保存的计算结果。
 

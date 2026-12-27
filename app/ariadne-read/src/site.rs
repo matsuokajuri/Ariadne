@@ -12,6 +12,9 @@ use std::sync::Arc;
 use base64::Engine;
 use serde_json::{Value, json};
 use specular_core::Source;
+use specular_textdoc::Charset;
+
+use crate::coding;
 
 /// `.invalid` 是保留的，任何网络上都不会有这个名字。
 const HOME: &str = "https://page.invalid/";
@@ -43,6 +46,8 @@ pub struct Site {
     kind: Kind,
     /// 网页自己的路径，照网址的写法：`C:/a/b.html`、`/主机/共享/b.html`。
     own: String,
+    /// 不让浏览器自己认编码的，换好的文字。
+    decoded: Option<(String, Charset)>,
     /// 要过、没给成的图片和样式。
     lost: RefCell<HashSet<String>>,
 }
@@ -55,8 +60,17 @@ impl Site {
             page: Arc::clone(page),
             kind,
             own: slashed(&path),
+            decoded: coding::decoded(page)
+                .filter(|_| kind != Kind::Packed)
+                .map(|(t, c)| (t.into_owned(), c)),
             lost: RefCell::default(),
         }
+    }
+
+    /// 网页按什么编码读：空的是浏览器自己认，`None` 是写在文件里、不用问的。
+    pub fn told(&self) -> Option<&str> {
+        let own = self.decoded.as_ref().map_or("", |d| d.1.name());
+        (self.kind != Kind::Packed).then_some(own)
     }
 
     /// 有几个图片和样式没加载。
@@ -123,7 +137,10 @@ impl Site {
         let asked = plain(asked)?;
         let mut headers = vec![("X-Content-Type-Options", "nosniff".to_owned())];
         let (body, kind) = if asked == self.own {
-            let body = self.page.bytes().to_vec();
+            let body = match &self.decoded {
+                Some((text, _)) => text.clone().into_bytes(),
+                None => self.page.bytes().to_vec(),
+            };
             let kind = match self.kind {
                 Kind::Xhtml => "application/xhtml+xml",
                 _ => "text/html",
@@ -150,7 +167,8 @@ impl Site {
         let kind = match kind {
             "text/html" | "application/xhtml+xml" => {
                 let body = local(&body);
-                let kind = if unnamed_utf8(&body) {
+                let told = asked == self.own && self.decoded.is_some();
+                let kind = if told || unnamed_utf8(&body) {
                     format!("{kind}; charset=utf-8")
                 } else {
                     kind.to_owned()

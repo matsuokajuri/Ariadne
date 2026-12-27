@@ -65,7 +65,7 @@ Les calques peuvent être activés ou désactivés séparément, et la distance 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Musique : pochette et boutons de lecture à gauche, paroles synchronisées au centre, liste des morceaux à droite"></picture>
 <h3>Musique</h3>
-La pochette, les paroles et les morceaux du même dossier s’affichent ensemble. Les paroles défilent au rythme de la lecture ; cliquez sur une ligne pour accéder au passage correspondant.
+La pochette, les paroles et les morceaux du même dossier s’affichent ensemble. Les paroles défilent au rythme de la lecture ; cliquez sur une ligne pour accéder au passage correspondant. Les morceaux consécutifs s’enchaînent sans interruption.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="MIDI : clavier de piano à gauche, notes colorées selon la partie au centre, liste des parties à droite"></picture>
@@ -88,6 +88,7 @@ En outre, les commandes vidéo s’affichent sur l’image et se masquent lorsqu
 - **Commentaires et suivi des modifications** : les commentaires des documents PDF, Word et PowerPoint sont répertoriés à gauche ; cliquez sur l’un d’eux pour y accéder. Pour les documents comportant des modifications suivies, vous pouvez basculer entre « Version finale » et « Afficher les modifications ».
 - **Documents protégés par mot de passe** : saisissez le mot de passe pour afficher les documents PDF et Office chiffrés. Les mots de passe ne sont pas écrits sur le disque.
 - **Sous-titres** : les sous-titres SRT, ASS et graphiques Blu-ray, intégrés ou externes, sont pris en charge, et l’encodage du texte est détecté automatiquement. Les sous-titres ASS conservent leur position, leurs couleurs et leur animation d’origine.
+- **Encodage du texte** : l’encodage des fichiers texte, des tableaux et des pages web est détecté automatiquement et peut également être défini manuellement. Le choix est conservé pour chaque fichier.
 - **Pistes audio et vitesse** : le changement de piste audio n’interrompt pas l’image. La vitesse de lecture est réglable de 0,5× à 3×, sans modification de la hauteur du son.
 - **Reprise** : la position dans les vidéos longues, les livres audio, les documents et les livres numériques est mémorisée, de même que les sous-titres et la piste audio sélectionnés.
 - **Décodage matériel** : les formats H.264, HEVC, AV1 et VP9 sont décodés par la carte graphique, avec passage automatique au décodage logiciel si celle-ci ne les prend pas en charge.
@@ -114,9 +115,10 @@ Le décodage est assuré par les bibliothèques de [Specular](https://github.com
 | **Polices** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Médecine et sciences** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Les documents Word, PowerPoint, RTF, ODT et ODP ainsi que les pages web sont mis en page en arrière-plan par le navigateur Edge inclus dans Windows. Cette opération n’accède pas au réseau ; les images externes des pages web ne sont donc pas affichées.
+- Les documents Word, PowerPoint, RTF, ODT et ODP ainsi que les pages web sont mis en page en arrière-plan par le navigateur Edge inclus dans Windows. Cette opération n’accède pas au réseau ; les images externes des pages web ne sont donc pas affichées. Les formules des fichiers Markdown et Jupyter sont également mises en page par Edge ; celles qui contiennent des commandes non prises en charge sont affichées sous forme de texte source.
 - WMV et WMA utilisent les décodeurs inclus dans Windows. Sur les éditions N de Windows, le Media Feature Pack de Microsoft doit d’abord être installé.
 - Les polices non incorporées dans un fichier PDF ou EPS sont remplacées par des polices installées sur le système : une police du même nom en priorité, sinon une police similaire choisie selon le système d’écriture et la forme des caractères. Cela s’applique également au texte vertical.
+- Si un fichier PDF est incomplet, par exemple après un téléchargement interrompu, les pages qu’il contient sont affichées avec une indication des éléments manquants. Si la partie disponible ne contient aucune information de page, le fichier ne peut pas être ouvert.
 - Les fichiers EPS et PS ainsi que les anciens fichiers AI sont rendus en arrière-plan par [Ghostscript](https://www.ghostscript.com), qui n’a pas accès à vos autres fichiers et [doit être compilé séparément](#compilation).
 - Les solides 3D des fichiers DWG sont affichés en mode filaire. Pour les formules Excel, les résultats enregistrés dans le fichier sont affichés.
 

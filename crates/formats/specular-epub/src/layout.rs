@@ -302,6 +302,10 @@ enum Atom {
     Space(f32),
     /// A forced page break.
     Break,
+    /// From here on a line runs down the left of what follows...
+    Bar(Bar),
+    /// ... to here, the one that began last first.
+    BarEnd,
     Box {
         h: f32,
         items: Vec<Item>,
@@ -309,6 +313,29 @@ enum Atom {
         /// Keep with the next box (headings; first and penultimate lines).
         keep: bool,
     },
+}
+
+/// The line down the left side of a block.
+struct Bar {
+    x: f32,
+    w: f32,
+    color: [u8; 4],
+    /// Where it begins on the page: at the first box, not in the space before it.
+    from: Option<f32>,
+}
+
+impl Bar {
+    /// The line down to `to`; on the next page it begins anew.
+    fn drawn(&mut self, to: f32) -> Option<Item> {
+        let y = self.from.take()?;
+        Some(Item::Rect {
+            x: self.x,
+            y,
+            w: self.w,
+            h: to - y,
+            color: self.color,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1341,9 +1368,19 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     }
     f.space(s.margin[0]);
     let saved = (f.left, f.width, f.block.clone(), f.keep);
-    let dl = s.margin[3] + s.padding[3];
+    let dl = s.margin[3] + s.bar.map_or(0.0, |b| b.0) + s.padding[3];
     let dw = dl + s.margin[1] + s.padding[1];
-    if f.width - dw >= 40.0 {
+    let fits = f.width - dw >= 40.0;
+    let bar = s.bar.filter(|_| fits);
+    if let Some((w, color)) = bar {
+        f.atoms.push(Atom::Bar(Bar {
+            x: f.left + s.margin[3],
+            w,
+            color,
+            from: None,
+        }));
+    }
+    if fits {
         f.left += dl;
         f.width -= dw;
     }
@@ -1362,6 +1399,9 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     flush(ctx, f);
     f.marker = None;
     f.space(s.padding[2]);
+    if bar.is_some() {
+        f.atoms.push(Atom::BarEnd);
+    }
     (f.left, f.width, f.block, f.keep) = saved;
     f.space(s.margin[2]);
     if s.break_after {
@@ -1376,8 +1416,11 @@ fn flatten(atoms: Vec<Atom>) -> (Vec<Item>, f32, Vec<String>) {
     let mut y = 0.0;
     let mut pend = 0.0f32;
     let mut started = false;
+    let mut bars: Vec<Bar> = Vec::new();
     for a in atoms {
         match a {
+            Atom::Bar(b) => bars.push(b),
+            Atom::BarEnd => out.extend(bars.pop().and_then(|mut b| b.drawn(y))),
             Atom::Space(h) => {
                 if started {
                     pend = pend.max(h);
@@ -1392,6 +1435,9 @@ fn flatten(atoms: Vec<Atom>) -> (Vec<Item>, f32, Vec<String>) {
             } => {
                 y += pend;
                 pend = 0.0;
+                for b in &mut bars {
+                    b.from.get_or_insert(y);
+                }
                 for mut it in items {
                     it.shift(0.0, y);
                     out.push(it);
@@ -1689,6 +1735,7 @@ struct Paginator<'a> {
     spine: Option<usize>,
     anchors: &'a mut HashMap<(usize, String), usize>,
     started: bool,
+    bars: Vec<Bar>,
 }
 
 impl Paginator<'_> {
@@ -1696,6 +1743,8 @@ impl Paginator<'_> {
         if !self.started {
             return;
         }
+        let bars = self.bars.iter_mut();
+        self.cur.extend(bars.filter_map(|b| b.drawn(self.y)));
         self.pages.push(PageData {
             size: self.size,
             spine: self.spine,
@@ -1715,6 +1764,7 @@ impl Paginator<'_> {
                 Atom::Box { h, keep, .. } => (*h, *keep),
                 Atom::Space(h) => (*h, true),
                 Atom::Break => (0.0, false),
+                Atom::Bar(_) | Atom::BarEnd => (0.0, true),
             })
             .collect();
         let mut prev_keep = false;
@@ -1726,6 +1776,11 @@ impl Paginator<'_> {
                     }
                 }
                 Atom::Break => self.new_page(),
+                Atom::Bar(b) => self.bars.push(b),
+                Atom::BarEnd => {
+                    let bar = self.bars.pop();
+                    self.cur.extend(bar.and_then(|mut b| b.drawn(self.y)));
+                }
                 Atom::Box {
                     h,
                     items,
@@ -1754,6 +1809,9 @@ impl Paginator<'_> {
                         self.y += self.pend;
                     }
                     self.pend = 0.0;
+                    for b in &mut self.bars {
+                        b.from.get_or_insert(self.y);
+                    }
                     for mut it in items {
                         it.shift(0.0, self.y);
                         self.cur.push(it);
@@ -2008,6 +2066,7 @@ pub(crate) fn paginate(
                     spine: Some(si),
                     anchors: &mut anchors,
                     started: false,
+                    bars: Vec::new(),
                 };
                 let base_page = pages.len();
                 pg.place(f.atoms);
@@ -2157,5 +2216,60 @@ mod tests {
                 vec![(Some(4), 0, 1), (None, 1, 1), (Some(5), 2, 1)],
             ]
         );
+    }
+
+    #[test]
+    fn a_line_down_the_side_goes_on_on_the_next_page() {
+        let line = |h| Atom::Box {
+            h,
+            items: Vec::new(),
+            anchors: Vec::new(),
+            keep: false,
+        };
+        let atoms = || {
+            let bar = Bar {
+                x: 7.0,
+                w: 2.0,
+                color: [0, 0, 0, 255],
+                from: None,
+            };
+            vec![
+                line(10.0),
+                Atom::Space(5.0),
+                Atom::Bar(bar),
+                line(10.0),
+                Atom::Space(4.0),
+                line(10.0),
+                Atom::Space(4.0),
+                Atom::BarEnd,
+                Atom::Space(6.0),
+                line(10.0),
+            ]
+        };
+        let lines = |items: &[Item]| -> Vec<[f32; 4]> {
+            let rect = |i: &Item| match i {
+                Item::Rect { x, y, w, h, .. } => Some([*x, *y, *w, *h]),
+                _ => None,
+            };
+            items.iter().filter_map(rect).collect()
+        };
+        assert_eq!(lines(&flatten(atoms()).0), [[7.0, 15.0, 2.0, 24.0]]);
+        let mut pg = Paginator {
+            pages: Vec::new(),
+            cur: Vec::new(),
+            y: 1.0,
+            pend: 0.0,
+            top: 1.0,
+            bottom: 30.0,
+            size: (100.0, 31.0),
+            spine: None,
+            anchors: &mut HashMap::new(),
+            started: false,
+            bars: Vec::new(),
+        };
+        pg.place(atoms());
+        pg.new_page();
+        let pages: Vec<_> = pg.pages.iter().map(|p| lines(&p.items)).collect();
+        assert_eq!(pages, [[[7.0, 16.0, 2.0, 10.0]], [[7.0, 1.0, 2.0, 10.0]]]);
     }
 }

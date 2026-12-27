@@ -39,6 +39,7 @@ const DATA: [&str; 14] = [
 const KEPT: &[(&str, &[&str])] = &[
     // 写进日志的。
     ("ariadne-read/src/book.rs", &["电子书改用"]),
+    ("ariadne-read/src/markdown.rs", &["公式改按原文显示"]),
     // 数据来源的名字。
     ("ariadne-read/src/facts.rs", &["GeoNames"]),
     // 字体的示例文字。

@@ -11,6 +11,7 @@ pub mod ass;
 mod book;
 mod chm;
 mod code;
+mod coding;
 pub mod colour;
 mod cut;
 mod dwg;
@@ -21,6 +22,7 @@ mod fonts;
 mod home;
 mod keys;
 mod lzx;
+mod markdown;
 mod metafile;
 mod names;
 pub mod office;
@@ -46,6 +48,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 pub use book::{Side, Spread, spread};
+pub use coding::{Read, Way, coding, read_as, ways};
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use keys::{forget, is_locked, remember};
@@ -210,6 +213,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
+        "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
+        "ipynb" => markdown::open_notebook(source),
         "epub" | "mobi" | "azw" | "azw3" | "prc" | "fb2" => book::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
@@ -330,10 +335,23 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         Unshown::Damaged(n) if *n > 0 => Some(tf!("已跳过 {n} 处损坏的数据", n)),
         _ => None,
     });
+    let (whole, lacking) = all
+        .iter()
+        .find_map(|u| match u {
+            Unshown::Pages { all, lacking } => Some((*all, *lacking)),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let n = s.page_count();
+    let pages = whole.map(|all| tf!("共 {all} 页，仅 {n} 页可以显示", all, n));
+    let lacking = (lacking > 0).then(|| tf!("{n} 页的内容不完整", n = lacking));
     let pictures = all
         .contains(&Unshown::Pictures)
         .then(|| no_pictures().to_owned());
-    form.into_iter()
+    pages
+        .into_iter()
+        .chain(lacking)
+        .chain(form)
         .chain(files)
         .chain(lost)
         .chain(pictures)

@@ -40,6 +40,70 @@ msgstr "Sayfa düzeni için Microsoft Edge kullanılamadı; bazı biçimlendirme
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Bu sayfanın verileri bozuk. İçeriğin bir kısmı eksik"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "Basitleştirilmiş Çince"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "Geleneksel Çince"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "Japonca"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "Korece"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "Batı Avrupa"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "Orta Avrupa"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "Kiril"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "Rusça"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "Yunanca"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "Türkçe"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "İbranice"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "Arapça"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "Baltık dilleri"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "Vietnamca"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "Tayca"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "DOS karakterleri"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Bu DWG sürümü desteklenmiyor"
@@ -59,6 +123,14 @@ msgstr "Ad"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "Klasör"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "El ile ayarlandı"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Metin kodlaması"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "Coğrafi öğeler"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "Metin kodlaması"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "Çince"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "Geleneksel Çince"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "Latin"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "Batı Avrupa"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "Orta Avrupa"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "Vietnamca"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "Japonca"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "Korece"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "Rusça"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "Yunanca"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "Arapça"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "İbranice"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "Tayca"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "Uluslararası Fonetik Alfabe"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "Değiştirici harfler ve birleşen işaretler"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "Kiril"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n} bozuk bölüm atlandı"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "Gösterilebilen sayfalar: {n} / {all}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "İçeriği eksik olan sayfa sayısı: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "Dosya tam değil. Sondaki veriler eksik"
 
@@ -1591,6 +1619,14 @@ msgstr "Dosya görüntülenebilir içerik barındırmıyor"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "Henüz desteklenmiyor: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "Desteklenmeyen komut içeren ve kaynak metin olarak gösterilen formül sayısı: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "Düzen için Microsoft Edge kullanılamıyor. Formüller kaynak metin olarak gösteriliyor"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "Sistem ayarını kullan"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "Arabirim diliyle aynı"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "Basitleştirilmiş Çince"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "Geçerli görüntüyü kopyala"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "Resmi kopyala"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "Otomatik algıla"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

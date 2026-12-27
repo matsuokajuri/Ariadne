@@ -65,7 +65,7 @@ Las capas se pueden activar y desactivar por separado, y es posible medir la dis
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Música: portada y botones de reproducción a la izquierda, letra sincronizada en el centro y lista de pistas a la derecha"></picture>
 <h3>Música</h3>
-La portada, la letra y las pistas de la misma carpeta se muestran al mismo tiempo. La letra avanza de forma sincronizada con la reproducción; haga clic en una línea para ir a ese punto.
+La portada, la letra y las pistas de la misma carpeta se muestran al mismo tiempo. La letra avanza de forma sincronizada con la reproducción; haga clic en una línea para ir a ese punto. Las pistas consecutivas se reproducen sin pausas.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="MIDI: teclado de piano a la izquierda, notas coloreadas según la parte en el centro y lista de partes a la derecha"></picture>
@@ -88,6 +88,7 @@ Además, los controles de video aparecen sobre la imagen y se ocultan cuando el 
 - **Comentarios y control de cambios**: los comentarios de los documentos PDF, Word y PowerPoint se enumeran a la izquierda; haga clic en uno para ir a él. En los documentos con control de cambios se puede alternar entre “Versión final” y “Mostrar cambios”.
 - **Documentos protegidos con contraseña**: escriba la contraseña para ver documentos PDF y Office cifrados. Las contraseñas no se guardan en el disco.
 - **Subtítulos**: se admiten subtítulos SRT, ASS y gráficos de Blu-ray, tanto incrustados como externos, y la codificación del texto se detecta automáticamente. Los subtítulos ASS conservan su posición, sus colores y su animación originales.
+- **Codificación de texto**: la codificación de archivos de texto, tablas y páginas web se detecta automáticamente y también se puede establecer manualmente. La elección se recuerda para cada archivo.
 - **Pistas de audio y velocidad**: el cambio de pista de audio no interrumpe la imagen. La velocidad de reproducción se puede ajustar entre 0,5× y 3×, sin que varíe el tono.
 - **Reanudación**: se guarda la posición en los videos largos, los audiolibros, los documentos y los libros electrónicos, así como los subtítulos y la pista de audio seleccionados.
 - **Decodificación por hardware**: la tarjeta gráfica decodifica H.264, HEVC, AV1 y VP9; si no admite alguno de estos formatos, se cambia automáticamente a la decodificación por software.
@@ -114,9 +115,10 @@ Las bibliotecas de [Specular](https://github.com/amazynk/specular) se encargan d
 | **Fuentes** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medicina y ciencia** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- El navegador Edge incluido en Windows compone en segundo plano los documentos de Word, PowerPoint, RTF, ODT y ODP, así como las páginas web. Durante este proceso no se accede a la red, por lo que no se muestran las imágenes externas de las páginas web.
+- El navegador Edge incluido en Windows compone en segundo plano los documentos de Word, PowerPoint, RTF, ODT y ODP, así como las páginas web. Durante este proceso no se accede a la red, por lo que no se muestran las imágenes externas de las páginas web. Edge también compone las fórmulas de los archivos Markdown y Jupyter; las que contienen comandos no admitidos se muestran como texto original.
 - WMV y WMA usan los decodificadores incluidos en Windows. En las ediciones N de Windows es necesario instalar antes el Media Feature Pack de Microsoft.
 - Las fuentes que no están incrustadas en un archivo PDF o EPS se sustituyen por fuentes instaladas en el sistema: preferentemente, una con el mismo nombre; si no la hay, una similar elegida según el sistema de escritura y la forma de los caracteres. Esto también se aplica al texto vertical.
+- Si un archivo PDF está incompleto, por ejemplo tras una descarga interrumpida, se muestran las páginas que contiene y se indica lo que falta. Si la parte disponible no incluye información de páginas, el archivo no se puede abrir.
 - Los archivos EPS, PS y AI antiguos se procesan en segundo plano con [Ghostscript](https://www.ghostscript.com), que no tiene acceso a los demás archivos del usuario y [debe compilarse por separado](#compilación).
 - Los sólidos 3D de los archivos DWG se muestran como estructura alámbrica. En las fórmulas de Excel se muestran los resultados guardados en el archivo.
 

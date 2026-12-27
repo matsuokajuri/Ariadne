@@ -80,6 +80,9 @@ pub enum Unshown {
     LiveForm,
     /// This many parts of the file are damaged and left out.
     Damaged(usize),
+    /// Pages of a file that stops early: how many it had, where it says so, and how many of
+    /// those there are miss some of what is on them.
+    Pages { all: Option<usize>, lacking: usize },
     /// Some of the pictures on the pages drawn so far couldn't be decoded.
     Pictures,
 }

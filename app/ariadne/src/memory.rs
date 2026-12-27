@@ -39,6 +39,9 @@ pub struct Left {
     /// 亲自选过的音轨。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<u64>,
+    /// 亲自选过的文字编码。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coding: Option<String>,
     /// 上次放是什么时候（1970 年起的秒数），由 [`Memory::put`] 填。
     pub used: u64,
 }

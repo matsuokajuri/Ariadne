@@ -65,7 +65,7 @@ Turn individual layers on or off, measure the distance between two points, and r
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/en/music-dark.webp"><img src=".github/assets/ariadne/en/music-light.webp" alt="Music interface: the cover and playback buttons on the left, synchronized lyrics in the middle, the track list on the right"></picture>
 <h3>Music</h3>
-The cover, the lyrics and the tracks in the same folder are shown together. Lyrics scroll in time with playback; click a line to jump to it.
+The cover, the lyrics and the tracks in the same folder are shown together. Lyrics scroll in time with playback; click a line to jump to it. Consecutive tracks play without gaps.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/ariadne/en/midi-dark.webp"><img src=".github/assets/ariadne/en/midi-light.webp" alt="MIDI interface: a piano keyboard on the left, notes colored by part in the middle, the list of parts on the right"></picture>
@@ -88,6 +88,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 - **Comments and tracked changes**: the comments in PDF, Word and PowerPoint documents are listed on the left; click one to go to it. Documents with tracked changes can be switched between “Final version” and “Show changes”.
 - **Password-protected documents**: enter the password to view encrypted PDF and Office documents. Passwords are not written to disk.
 - **Subtitles**: embedded and external SRT, ASS and Blu-ray graphical subtitles are supported, and the text encoding is detected automatically. ASS subtitles keep their original position, colors and animation.
+- **Text encoding**: the encoding of text files, tables and web pages is detected automatically and can also be set manually. The choice is remembered for each file.
 - **Audio tracks and speed**: switching audio tracks does not interrupt the picture. The playback speed ranges from 0.5× to 3×, with the pitch unchanged.
 - **Resuming**: the position in long videos, audiobooks, documents and e-books is remembered, together with the selected subtitles and audio track.
 - **Hardware decoding**: H.264, HEVC, AV1 and VP9 are decoded by the graphics card, with an automatic switch to software decoding when the card does not support them.
@@ -114,9 +115,10 @@ Decoding is provided by the libraries of [Specular](https://github.com/amazynk/s
 | **Fonts** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medical and scientific** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Word, PowerPoint, RTF, ODT, ODP and web pages are laid out in the background by the Edge browser included with Windows. The network is not accessed during layout, so external images in web pages are not shown.
+- Word, PowerPoint, RTF, ODT, ODP and web pages are laid out in the background by the Edge browser included with Windows. The network is not accessed during layout, so external images in web pages are not shown. Formulas in Markdown and Jupyter files are also laid out by Edge; formulas with unsupported commands are shown as source text.
 - WMV and WMA use the decoders included with Windows. On Windows N editions, Microsoft's Media Feature Pack must be installed first.
 - Fonts that are not embedded in a PDF or EPS file are replaced by fonts installed on the system: a font of the same name if there is one, otherwise a similar font chosen by script and appearance. This also applies to vertical text.
+- If a PDF file is incomplete, for example after an interrupted download, the pages it contains are shown together with a note on what is missing. The file cannot be opened if the part that is there does not describe any pages.
 - EPS, PS and older AI files are rendered in the background by [Ghostscript](https://www.ghostscript.com), which has no access to your other files and [must be built separately](#building).
 - 3D solids in DWG files are shown as wireframes. Excel formulas show the results saved in the file.
 

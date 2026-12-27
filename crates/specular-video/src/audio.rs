@@ -841,8 +841,13 @@ struct Feed {
     next_req: Option<Option<Arc<Source>>>,
     /// The next file asked for is the next piece of one stream ([`AudioPlayer::set_next_piece`]).
     next_piece: bool,
-    /// The decoder holds a next file (opened and primed).
+    /// The decoder holds a next file (opened and primed), or it is being opened.
     has_next: bool,
+    /// The next file is being opened on a thread of its own; its request's number, and what
+    /// came of it (not taken by the decoder yet).
+    opening: bool,
+    next_id: u64,
+    opened: Option<Option<Segment>>,
     /// Media seconds per second heard.
     speed: f64,
     /// The time-stretcher (made once the device's format is known), and whether it is
@@ -872,8 +877,9 @@ struct Feed {
     /// The decoder has passed the end of the sound (for this generation).
     ended: bool,
     quit: bool,
-    /// The decoder panicked (its brief), not said yet.
+    /// The decoder panicked (its brief), not said yet; and that it did, for good.
     failed: Option<String>,
+    dead: bool,
     /// The heard file's decoded channels and rate, and whether it is downmixed.
     source: (u16, u32, bool),
     /// A fade under way, and a fade in armed for the next start.
@@ -1095,6 +1101,11 @@ impl Segment {
         self.cur.sample >= self.track.samples.len() && self.cur.lead == 0
     }
 
+    /// Only the last sample is left, or nothing: how it ends depends on what follows.
+    fn at_last(&self) -> bool {
+        self.cur.sample + 1 >= self.track.samples.len() && self.cur.lead == 0
+    }
+
     /// Moves to `target_ns` from the first video frame.
     fn seek(&mut self, target_ns: i64, device_rate: u32) {
         self.cur = self.locate(target_ns);
@@ -1268,6 +1279,9 @@ impl AudioPlayer {
                 next_req: None,
                 next_piece: false,
                 has_next: false,
+                opening: false,
+                next_id: 0,
+                opened: None,
                 speed: 1.0,
                 stretch: None,
                 stretching: false,
@@ -1285,6 +1299,7 @@ impl AudioPlayer {
                 anchor: None,
                 ended: false,
                 failed: None,
+                dead: false,
                 quit: false,
                 source: (first.ch as u16, first.rate, false),
                 fade: None,
@@ -1350,6 +1365,7 @@ impl AudioPlayer {
                 if let Err(p) = specular_core::isolate::run("movie sound", || worker.run()) {
                     let mut f = sh.feed.lock();
                     f.failed = Some(p.brief());
+                    f.dead = true;
                     f.ended = true;
                     drop(f);
                     sh.wake.notify_all();
@@ -1481,7 +1497,11 @@ impl AudioPlayer {
                 .min(f.queue.len());
             f.queue.truncate(keep);
         }
-        f.next_req = Some(next);
+        if !f.dead {
+            // What was the end goes on, if the next file can be played.
+            f.ended &= next.is_none();
+            f.next_req = Some(next);
+        }
         drop(f);
         self.shared.wake.notify_all();
     }
@@ -1491,7 +1511,9 @@ impl AudioPlayer {
         let f = self.shared.feed.lock();
         // A next file heard but not yet taken ([`AudioPlayer::take_advanced`]) counts: the
         // app has not moved on to it yet.
-        f.has_next && f.next_req.is_none() || f.advanced > 0 || matches!(f.next_req, Some(Some(_)))
+        f.advanced > 0
+            || !f.dead
+                && (f.has_next && f.next_req.is_none() || matches!(f.next_req, Some(Some(_))))
     }
 
     /// How many next files have started to be heard since last asked (the app moves on to
@@ -1810,6 +1832,14 @@ struct Decoding {
     at: usize,
 }
 
+/// What the decoder is told of the next file.
+enum Next {
+    /// The one asked for (or none), to be opened.
+    Asked(Option<Arc<Source>>),
+    /// It is open (or can't be), and whether it is the next piece of one stream.
+    Opened(Option<Box<Segment>>, bool),
+}
+
 /// What the decoder makes of one step, before it goes in the queue.
 struct Step {
     out: Vec<f32>,
@@ -1851,7 +1881,11 @@ impl Decoding {
                     if let Some(req) = f.next_req.take() {
                         // Until it is opened (or turns out not to), it counts as there.
                         f.has_next = req.is_some();
-                        break (f.generation, f.sound.clone(), Some((req, f.next_piece)));
+                        break (f.generation, f.sound.clone(), Some(Next::Asked(req)));
+                    }
+                    if let Some(seg) = f.opened.take() {
+                        let next = Next::Opened(seg.map(Box::new), f.next_piece);
+                        break (f.generation, f.sound.clone(), Some(next));
                     }
                     if f.generation != seen {
                         seen = f.generation;
@@ -1863,19 +1897,34 @@ impl Decoding {
                         for s in self.segs.iter_mut().skip(1) {
                             s.seek(0, rate);
                         }
-                        if self.segs[0].at_end() && self.segs.len() == 1 {
+                        if self.segs[0].at_end() && self.segs.len() == 1 && !f.opening {
                             f.ended = true;
                         }
                     }
-                    if !f.ended && f.queue.len() < ahead(f.speed) {
+                    // The end waits for the next file: whether there is one (and for a piece of
+                    // one stream, whether the decoder goes on into it) is known once it is open.
+                    let hold = f.opening
+                        && if f.next_piece {
+                            self.segs[0].at_last()
+                        } else {
+                            self.segs[0].at_end()
+                        };
+                    if !f.ended && !hold && f.queue.len() < ahead(f.speed) {
                         break (f.generation, f.sound.clone(), None);
                     }
                     self.shared.wake.wait(&mut f);
                 }
             };
-            if let Some((req, piece)) = req {
-                self.take_next(req, piece, &mut carry);
-                continue;
+            match req {
+                Some(Next::Asked(next)) => {
+                    self.open_next(next, &mut carry);
+                    continue;
+                }
+                Some(Next::Opened(next, piece)) => {
+                    self.take_next(next.map(|n| *n), piece);
+                    continue;
+                }
+                None => {}
             }
             let step = self.step(&sound, &mut scratch, &mut carry);
             let mut f = self.shared.feed.lock();
@@ -1895,8 +1944,9 @@ impl Decoding {
                 f.splice = Some((at, drc));
             }
             f.queue.extend(out.iter().copied());
-            f.ended = step.end;
-            f.has_next = self.segs.len().saturating_sub(f.retired as usize) > 1;
+            // Not while a next file may still come.
+            f.ended = step.end && !f.opening && !matches!(f.next_req, Some(Some(_)));
+            f.has_next = f.opening || self.segs.len().saturating_sub(f.retired as usize) > 1;
             f.applied = self.segs[0].applied;
             f.source = self.segs[0].heard_as();
             f.boosted = self.segs.iter().any(|s| s.gain > 1.0);
@@ -1906,8 +1956,9 @@ impl Decoding {
         }
     }
 
-    /// Takes a new next file (or none): opened and primed here, off the device's thread.
-    fn take_next(&mut self, req: Option<Arc<Source>>, piece: bool, carry: &mut Vec<f32>) {
+    /// Lets the old next file go and opens the new one (or none) on a thread of its own: a
+    /// long file, or one on a slow disk, takes longer than the sound kept ahead lasts.
+    fn open_next(&mut self, req: Option<Arc<Source>>, carry: &mut Vec<f32>) {
         // The decoder may have moved into the old next file; it comes back to the end of
         // the heard one (the queue was cut at the splice).
         self.segs.truncate(1);
@@ -1919,12 +1970,39 @@ impl Decoding {
             s.cur.sample = s.track.samples.len();
             s.cur.lead = 0;
         }
-        let next = req.and_then(|src| match crate::session::sound_movie(&src) {
-            Ok((movie, first)) => {
-                Segment::for_device(src, &movie, first, self.format, self.order).ok()
+        let mut f = self.shared.feed.lock();
+        f.next_id += 1;
+        f.opened = None;
+        f.opening = req.is_some();
+        let id = f.next_id;
+        drop(f);
+        let Some(src) = req else {
+            return self.take_next(None, false);
+        };
+        let (shared, format, order) = (Arc::clone(&self.shared), self.format, self.order);
+        let open = move || {
+            let (movie, first) = crate::session::sound_movie(&src).ok()?;
+            Segment::for_device(src, &movie, first, format, order).ok()
+        };
+        let started = specular_thread::builder("anim-next").spawn(move || {
+            let seg = specular_core::isolate::run("next sound", open).unwrap_or(None);
+            let mut f = shared.feed.lock();
+            // Another next file may have been asked for meanwhile.
+            if f.next_id == id {
+                f.opening = false;
+                f.opened = Some(seg);
             }
-            Err(_) => None,
+            drop(f);
+            shared.wake.notify_all();
         });
+        if started.is_err() {
+            self.shared.feed.lock().opening = false;
+            self.take_next(None, false);
+        }
+    }
+
+    /// Takes the next file, opened (or `None`: there is none, or it can't be played).
+    fn take_next(&mut self, next: Option<Segment>, piece: bool) {
         if let Some(n) = &next {
             self.segs[0].continues = piece && continuable(&self.segs[0], n);
         }

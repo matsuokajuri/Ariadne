@@ -476,7 +476,13 @@ impl Session for PdfSession {
         let told = self.shared.unshown.get_or_init(|| {
             let files = doc.attachments().into_iter();
             let form = doc.is_live_form().then_some(Unshown::LiveForm);
+            let missing = doc.mended().and_then(|m| {
+                let all = m.all.filter(|&n| n > doc.page_count());
+                let lacking = m.lacking;
+                (all.is_some() || lacking > 0).then_some(Unshown::Pages { all, lacking })
+            });
             form.into_iter()
+                .chain(missing)
                 .chain(files.map(|f| Unshown::Attachment(f.into())))
                 .collect()
         });

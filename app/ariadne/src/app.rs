@@ -12,6 +12,7 @@ mod edit;
 mod find;
 mod listing;
 mod look;
+mod onward;
 mod options;
 mod outlet;
 mod play;
@@ -100,6 +101,8 @@ enum Reply {
     Editors(Vec<(String, crate::editors::Found)>),
     /// 交给编辑软件了：叫什么，文件是不是太大，成没成。
     Handed(String, bool, Result<(), String>),
+    /// 接着要放的那一首打开了，和能不能直接接在后面。
+    Next(u64, PathBuf, Box<Loaded>, bool),
     /// 正看的文件，别的软件存了新的内容。
     Changed(u64),
     /// 它的文件夹里多了、少了文件。
@@ -277,8 +280,14 @@ pub struct App {
     auto: bool,
     /// 自己接着放时没放成的，不再去试。
     missed: std::collections::HashSet<PathBuf>,
+    /// 给正看的文件选过的文字编码。
+    coding: Option<String>,
     /// 放完了，该做的已经做过。
     done: bool,
+    /// 接在后面放的那一首。
+    coming: Option<onward::Coming>,
+    /// 接着上一首、已经在放的声音，等它的文件打开。
+    carried: Option<(PathBuf, crate::playing::Carried)>,
     /// 正看着的文件已经从文件夹里删掉、移走了；换了别的就不再列着它。
     gone: Option<PathBuf>,
     roll_zoom: f32,
@@ -417,7 +426,10 @@ impl App {
                 rows: Rc::default(),
                 auto: false,
                 missed: std::collections::HashSet::new(),
+                coding: None,
                 done: false,
+                coming: None,
+                carried: None,
                 gone: None,
                 roll_zoom: 1.0,
                 faded: 0,
@@ -560,15 +572,26 @@ impl App {
             self.stop_looking();
         }
         self.forget_gone();
+        let ready = self.take_ready(&path);
         self.depart();
         crate::crash::viewing(&path);
+        self.recall_coding(&path);
         if !auto {
             self.missed.clear();
         }
         let ui = self.ui();
         self.fit_book(&ui);
         self.watch_file();
-        self.start(self.job(path.clone()));
+        match ready {
+            // 早就在后台打开了。
+            Some(l) => {
+                self.seq += 1;
+                self.loading = true;
+                let _ = self.tx.send(Reply::Opened(self.seq, Ok(l)));
+                self.waker()();
+            }
+            None => self.start(self.job(path.clone())),
+        }
         self.seek_editors();
         ui.set_name(files::name(&path).into());
         if !ui.get_message().is_empty() {
@@ -598,6 +621,8 @@ impl App {
         self.staying = None;
         self.retaste = false;
         self.done = false;
+        self.coming = None;
+        crate::playing::hush(self.carried.take().map(|(_, s)| s));
         self.visit += 1;
         self.visiting.cancel();
         self.visiting = CancelToken::new();
@@ -637,6 +662,7 @@ impl App {
 
     /// 没能打开，说出为什么。
     fn fail(&mut self, why: &str) {
+        crate::playing::hush(self.carried.take().map(|(_, s)| s));
         // 上面已经写着“无法打开此文件”，这里只说原因。
         let whole = tf!("无法打开：{why}", why = "\u{1}");
         let (before, after) = whole.split_once('\u{1}').unwrap_or_default();
@@ -671,6 +697,7 @@ impl App {
         ui.set_ways(ModelRc::default());
         ui.set_parts(ModelRc::default());
         ui.set_chapters(ModelRc::default());
+        ui.global::<crate::Coding>().set_shown(false);
         let side = ui.global::<Side>();
         side.set_tabs(ModelRc::default());
         side.set_panel(0);
@@ -776,8 +803,12 @@ impl App {
                         self.keep_showing();
                     }
                 }
-                Reply::Extras(seq, _) | Reply::Cues(seq, ..) | Reply::Near(seq, ..)
+                Reply::Extras(seq, _)
+                | Reply::Cues(seq, ..)
+                | Reply::Near(seq, ..)
+                | Reply::Next(seq, ..)
                     if seq != self.seq => {}
+                Reply::Next(_, path, l, whole) => self.next_ready(&path, l, whole),
                 Reply::Near(_, files, chosen) => {
                     if let Some(s) = &mut self.subs {
                         s.near(files, chosen);
@@ -944,6 +975,7 @@ impl App {
         self.show_page();
         self.show_ways();
         self.open_notes();
+        self.show_coding();
         self.show_rail(same);
         self.show_panel();
         if desk::reads(desk) {
@@ -1744,6 +1776,9 @@ impl App {
             ui.window().size().width as f32 / ui.window().scale_factor(),
             ui.window().size().height as f32 / ui.window().scale_factor(),
         );
+        if self.song().is_some() {
+            s += &format!(" | {}", self.describe_next());
+        }
         let lacks = ui.get_lacks();
         if !lacks.is_empty() {
             s += &format!(" | 没读全「{}」", lacks.replace('\n', "；"));

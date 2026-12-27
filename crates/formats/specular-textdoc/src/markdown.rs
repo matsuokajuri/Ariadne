@@ -1,7 +1,8 @@
 //! Markdown to XHTML: the CommonMark blocks (ATX and setext headings, paragraphs, block
 //! quotes, ordered and bullet lists, fenced and indented code, thematic breaks) and inlines
 //! (emphasis, strong, code spans, links, images, autolinks, hard breaks, backslash escapes,
-//! entities), with GitHub's tables, strikethrough and task lists.
+//! entities), with GitHub's tables, strikethrough, task lists, footnotes and alerts, and
+//! formulas (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`, ```` ```math ````; [`crate::tex`]).
 //!
 //! Links are shown, never followed: their text is underlined. Images load only from local
 //! paths relative to the file, through the caller; anything on the network shows its
@@ -13,9 +14,19 @@ use specular_epub::{HtmlSection, html_escape as esc, unescape};
 
 pub use crate::html::base64;
 use crate::html::{Raw, Role, Tag, Until, block_start, end_of, raw_at, role};
+use crate::tex::Tex;
 
 /// Pictures a document may load.
 pub const MAX_PICTURES: usize = 256;
+
+/// How formulas are written into the document.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Formulas {
+    /// As they are in the file, for a layout that cannot set them.
+    #[default]
+    Source,
+    MathMl,
+}
 
 /// The XHTML of a Markdown document.
 #[derive(Clone, Debug, Default)]
@@ -27,6 +38,10 @@ pub struct Rendered {
     pub title: Option<String>,
     /// Pictures left out: on the network, missing or not a picture.
     pub missing_pictures: usize,
+    /// Formulas, and those of them with something in it that is not known: shown as they
+    /// are in the file.
+    pub formulas: usize,
+    pub unset_formulas: usize,
 }
 
 /// The style sheet for rendered Markdown.
@@ -40,6 +55,19 @@ td,th{border:1px solid #bbb;padding:0.2em 0.5em}\n\
 u.link{color:#1a5fb4}\n\
 a.link{color:#1a5fb4;text-decoration:underline}\n\
 summary{font-weight:600}\n\
+.tex{display:block;margin:0.8em 0;text-align:center}\n\
+sup.fn{font-size:75%;line-height:1}\n\
+div.fn{font-size:90%}\n\
+div.alert{margin:1em 0;padding:0.1em 0 0.1em 0.9em;border-left:4px solid #0969da}\n\
+div.tip{border-left-color:#1a7f37}\n\
+div.important{border-left-color:#8250df}\n\
+div.warning{border-left-color:#bf8700}\n\
+div.caution{border-left-color:#cf222e}\n\
+p.alert{font-weight:600;color:#0969da}\n\
+p.tip{color:#1a7f37}\n\
+p.important{color:#8250df}\n\
+p.warning{color:#9a6700}\n\
+p.caution{color:#cf222e}\n\
 p.missing,span.missing{color:#777;font-style:italic}\n";
 
 /// Loads a picture by the path the document gives (relative to it); `None` when it cannot.
@@ -53,10 +81,37 @@ struct Ctx<'a> {
     missing: usize,
     /// Bytes still to be searched for end tags that are not there.
     budget: usize,
+    notes: HashMap<String, Note<'a>>,
+    /// The footnotes in the order they are first referred to.
+    order: Vec<String>,
+    how: Formulas,
+    tex: &'a mut Tex,
+    formulas: usize,
+    unset: usize,
+}
+
+/// A footnote.
+struct Note<'a> {
+    lines: Vec<&'a str>,
+    number: usize,
+    calls: usize,
+}
+
+/// Whether there may be a formula in `text`. (Where there is none, how they are written
+/// makes no difference.)
+pub fn may_have_formulas(text: &str) -> bool {
+    ["$", "\\(", "\\[", "```math", "~~~math", "<math"]
+        .iter()
+        .any(|m| text.contains(m))
 }
 
 /// Converts `text` to XHTML; `load` reads pictures by their (relative) paths.
 pub fn to_xhtml(text: &str, load: PictureLoader) -> Rendered {
+    convert(text, load, Formulas::Source, &mut Tex::default())
+}
+
+/// [`to_xhtml`] with the formulas written as `how` says; `tex` holds the macros they share.
+pub fn convert(text: &str, load: PictureLoader, how: Formulas, tex: &mut Tex) -> Rendered {
     let lines: Vec<&str> = text
         .trim_start_matches('\u{feff}')
         .split('\n')
@@ -69,27 +124,99 @@ pub fn to_xhtml(text: &str, load: PictureLoader) -> Rendered {
         by_src: HashMap::new(),
         missing: 0,
         budget: 64 << 20,
+        notes: HashMap::new(),
+        order: Vec::new(),
+        how,
+        tex,
+        formulas: 0,
+        unset: 0,
     };
-    let lines = collect_refs(&lines, &mut ctx.refs);
+    let lines = collect_refs(&lines, &mut ctx.refs, &mut ctx.notes);
     let mut body = String::with_capacity(text.len() * 5 / 4);
     blocks(&lines, &mut ctx, &mut body, 0);
+    footnotes(&mut ctx, &mut body);
     let (body, headings) = number_headings(&body);
     Rendered {
         title: headings.first().map(|h| h.0.clone()),
         section: HtmlSection { body, headings },
         pictures: ctx.pictures,
         missing_pictures: ctx.missing,
+        formulas: ctx.formulas,
+        unset_formulas: ctx.unset,
     }
 }
 
-/// Link reference definitions (`[id]: url "title"`) taken out of the lines.
+/// Writes the footnotes under a line; the ones nothing refers to come last.
+fn footnotes(ctx: &mut Ctx, out: &mut String) {
+    if ctx.notes.is_empty() {
+        return;
+    }
+    let mut left: Vec<String> = Vec::new();
+    let mut i = 0;
+    out.push_str("<hr/>\n<div class=\"fn\"><ol>\n");
+    loop {
+        // A note may refer to more of them.
+        if i == ctx.order.len() {
+            if left.is_empty() {
+                left = ctx
+                    .notes
+                    .iter()
+                    .filter(|n| n.1.number == 0)
+                    .map(|n| n.0.clone())
+                    .collect();
+                left.sort();
+                left.reverse();
+            }
+            let Some(id) = left.pop() else { break };
+            if ctx.notes.get(&id).is_some_and(|n| n.number == 0) {
+                ctx.refer(&id);
+            } else {
+                continue;
+            }
+        }
+        let id = ctx.order[i].clone();
+        i += 1;
+        let Some(note) = ctx.notes.get(&id) else {
+            continue;
+        };
+        let (lines, n, called) = (note.lines.clone(), note.number, note.calls > 0);
+        out.push_str(&format!("<li id=\"fn-{n}\">"));
+        blocks(&lines, ctx, out, 1);
+        if called {
+            // On the last line of the note, if that is one of text.
+            let back = format!(" <a class=\"link\" href=\"#fnref-{n}\">↩</a>");
+            let at = out.strip_suffix("</p>\n").map_or(out.len(), str::len);
+            out.insert_str(at, &back);
+        }
+        out.push_str("</li>\n");
+    }
+    out.push_str("</ol></div>\n");
+}
+
+/// What a footnote's definition starts with: its name and the rest of the line.
+fn note_start(l: &str) -> Option<(&str, &str)> {
+    let rest = l
+        .trim_start()
+        .strip_prefix("[^")
+        .filter(|_| indent(l) < 4)?;
+    let (id, text) = rest.split_once("]:")?;
+    let fine =
+        !id.is_empty() && !id.contains(|c: char| c.is_whitespace() || matches!(c, '[' | ']'));
+    fine.then_some((id, text))
+}
+
+/// Link reference definitions (`[id]: url "title"`) and footnotes (`[^id]: text`) taken
+/// out of the lines.
 fn collect_refs<'a>(
     lines: &[&'a str],
     refs: &mut HashMap<String, (String, Option<String>)>,
+    notes: &mut HashMap<String, Note<'a>>,
 ) -> Vec<&'a str> {
     let mut out = Vec::with_capacity(lines.len());
     let mut fence: Option<(char, usize)> = None;
-    for &l in lines {
+    let mut next = 0;
+    while let Some(&l) = lines.get(next) {
+        next += 1;
         if let Some(f) = fence_open(l) {
             fence = match fence {
                 Some((c, n)) if f.0 == c && f.1 >= n && f.2.trim().is_empty() => None,
@@ -97,6 +224,43 @@ fn collect_refs<'a>(
                 other => other,
             };
             out.push(l);
+            continue;
+        }
+        if fence.is_none()
+            && let Some((id, text)) = note_start(l)
+        {
+            let mut own = vec![text.trim_start()];
+            // The rest of its paragraph, and what is indented under it.
+            while let Some(&l) = lines.get(next) {
+                if l.trim().is_empty() {
+                    let blanks = lines[next..]
+                        .iter()
+                        .take_while(|l| l.trim().is_empty())
+                        .count();
+                    let after = lines.get(next + blanks);
+                    if after.is_none_or(|l| indent(l) < 2) {
+                        break;
+                    }
+                    own.push("");
+                    next += blanks;
+                    continue;
+                }
+                if indent(l) < 2
+                    && (own.last().is_none_or(|l| l.trim().is_empty())
+                        || starts_block(l)
+                        || note_start(l).is_some())
+                {
+                    break;
+                }
+                own.push(dedent(l, 4));
+                next += 1;
+            }
+            let note = Note {
+                lines: own,
+                number: 0,
+                calls: 0,
+            };
+            notes.entry(id.to_lowercase()).or_insert(note);
             continue;
         }
         if fence.is_none()
@@ -284,8 +448,120 @@ fn table_cells(l: &str) -> Vec<String> {
     cells
 }
 
+/// Whether a line opens a formula that has the lines to itself.
+fn opens_formula(l: &str) -> bool {
+    let t = l.trim();
+    indent(l) < 4
+        && t.strip_prefix("$$")
+            .is_some_and(|r| !r.contains("$$") || r.len() > 2 && r.ends_with("$$"))
+}
+
+/// The formula that starts at the first of `lines`, and how many lines it takes.
+fn formula_block(lines: &[&str]) -> Option<(String, usize)> {
+    let first = lines.first().filter(|l| opens_formula(l))?;
+    let first = first.trim().strip_prefix("$$")?;
+    if let Some(all) = first.strip_suffix("$$") {
+        return (!all.trim().is_empty()).then(|| (all.to_owned(), 1));
+    }
+    let mut out = first.to_owned();
+    for (i, l) in lines.iter().enumerate().skip(1) {
+        out.push('\n');
+        if let Some((end, after)) = l.split_once("$$") {
+            out.push_str(end);
+            // Its number, or more words: not a block of its own.
+            return after.trim().is_empty().then_some((out, i + 1));
+        }
+        out.push_str(l);
+        if out.len() > 128 << 10 {
+            break;
+        }
+    }
+    None
+}
+
+/// A formula at the start of `s` (which follows `before`): what is in it, whether it goes
+/// on a line of its own, and its length with the signs around it.
+fn formula_at(s: &str, before: Option<char>) -> Option<(&str, bool, usize)> {
+    // As far as the end is looked for.
+    let near = |r: &'_ str, end: &str| {
+        let mut to = r.len().min(16 << 10);
+        while !r.is_char_boundary(to) {
+            to -= 1;
+        }
+        r[..to].find(end)
+    };
+    if let Some(r) = s.strip_prefix("$$") {
+        let e = near(r, "$$").filter(|&e| !r[..e].trim().is_empty())?;
+        return Some((&r[..e], true, e + 4));
+    }
+    if let Some(r) = s.strip_prefix("$`") {
+        let e = near(r, "`$").filter(|&e| e > 0)?;
+        return Some((&r[..e], false, e + 4));
+    }
+    if let Some(r) = s.strip_prefix('$') {
+        // Not a price or a variable: no space inside, no letter or digit outside.
+        if before.is_some_and(|c| c.is_ascii_alphanumeric()) || r.starts_with(char::is_whitespace) {
+            return None;
+        }
+        let mut from = 0;
+        let e = loop {
+            let e = from + near(&r[from..], "$")?;
+            // `\$` is a sign in it.
+            let slashes = r[..e].bytes().rev().take_while(|&b| b == b'\\').count();
+            if slashes % 2 == 0 {
+                break e;
+            }
+            from = e + 1;
+        };
+        let fine = !r[..e].ends_with(char::is_whitespace)
+            && e > 0
+            && !r[e + 1..].starts_with(|c: char| c.is_ascii_alphanumeric());
+        return fine.then_some((&r[..e], false, e + 2));
+    }
+    // Brackets may also just be escaped: only with something of a formula inside.
+    let (r, end, own_line) = match s.strip_prefix("\\[") {
+        Some(r) => (r, "\\]", true),
+        None => (s.strip_prefix("\\(")?, "\\)", false),
+    };
+    let e = near(r, end)?;
+    is_tex(&r[..e]).then_some((&r[..e], own_line, e + 4))
+}
+
+/// Whether `s` has something that only a formula would.
+fn is_tex(s: &str) -> bool {
+    s.contains(['^', '_', '=', '{'])
+        || s.split('\\')
+            .skip(1)
+            .any(|c| c.starts_with(|c: char| c.is_ascii_alphabetic()))
+}
+
+/// The kind of an alert (GitHub's `[!NOTE]`, and Obsidian's with a title of its own) from
+/// the first line of a block quote: the style it gets and its title.
+fn alert(l: &str) -> Option<(&'static str, String)> {
+    let (kind, rest) = l.trim().strip_prefix("[!")?.split_once(']')?;
+    if kind.is_empty() || !kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    let kind = kind.to_ascii_lowercase();
+    let style = match kind.as_str() {
+        "tip" | "hint" | "success" | "check" | "done" => "tip",
+        "important" | "example" => "important",
+        "warning" | "attention" | "question" | "help" | "faq" => "warning",
+        "caution" | "danger" | "error" | "bug" | "failure" | "fail" | "missing" => "caution",
+        _ => "note",
+    };
+    let own = rest.trim_start_matches(['+', '-']).trim();
+    let title = if own.is_empty() {
+        kind[..1].to_ascii_uppercase() + &kind[1..]
+    } else {
+        own.to_owned()
+    };
+    Some((style, title))
+}
+
 fn starts_block(l: &str) -> bool {
     atx(l).is_some()
+        || opens_formula(l)
         || thematic(l)
         || fence_open(l).is_some()
         || (indent(l) < 4 && (l.trim_start().starts_with('>') || block_start(l, false).is_some()))
@@ -327,6 +603,10 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
                 i += 1;
             }
             let lang = info.split_whitespace().next().unwrap_or("");
+            if lang == "math" {
+                ctx.formula(&code.join("\n"), true, out);
+                continue;
+            }
             out.push_str("<pre>");
             if !lang.is_empty() {
                 out.push_str(&format!("<code class=\"language-{}\">", esc(lang)));
@@ -350,6 +630,11 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
             out.push_str("<pre><code>");
             out.push_str(&esc(&code.join("\n")));
             out.push_str("</code></pre>\n");
+            continue;
+        }
+        if let Some((tex, n)) = formula_block(&lines[i..]) {
+            ctx.formula(&tex, true, out);
+            i += n;
             continue;
         }
         if let Some((level, text)) = atx(l) {
@@ -392,6 +677,16 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
                     break;
                 }
                 i += 1;
+            }
+            if let Some((style, title)) = inner.first().and_then(|l| alert(l)) {
+                out.push_str(&format!(
+                    "<div class=\"alert {style}\"><p class=\"alert {style}\">"
+                ));
+                inline(&title, ctx, out);
+                out.push_str("</p>\n");
+                blocks(&inner[1..], ctx, out, depth + 1);
+                out.push_str("</div>\n");
+                continue;
             }
             out.push_str("<blockquote>");
             blocks(&inner, ctx, out, depth + 1);
@@ -517,6 +812,25 @@ fn number_headings(body: &str) -> (String, Vec<(String, String, u32)>) {
 
 /// What a heading says; one made of pictures goes by their descriptions.
 fn heading_text(h: &str) -> String {
+    // Formulas by what was written, notes not at all.
+    let mut plain = String::new();
+    let mut rest = h;
+    while let Some(i) = rest
+        .find("<span data-tex=\"")
+        .or_else(|| rest.find("<sup class=\"fn\""))
+    {
+        let (tag, after) = rest[i..].split_at(5);
+        plain.push_str(&rest[..i]);
+        let (own, end) = if tag == "<span" {
+            (after.split('"').nth(1).unwrap_or(""), "</span>")
+        } else {
+            ("", "</sup>")
+        };
+        plain.push_str(own);
+        rest = after.split_once(end).map_or("", |a| a.1);
+    }
+    plain.push_str(rest);
+    let h = plain.as_str();
     let plain = strip_tags(&h.replace("<br/>", " "));
     let text = if plain.is_empty() {
         let alts = h
@@ -666,6 +980,49 @@ fn is_remote(src: &str) -> bool {
 }
 
 impl Ctx<'_> {
+    /// Counts a reference to footnote `id`: its number, and how many there were before.
+    fn refer(&mut self, id: &str) -> Option<(usize, usize)> {
+        let note = self.notes.get_mut(id)?;
+        if note.number == 0 {
+            self.order.push(id.to_owned());
+            note.number = self.order.len();
+        }
+        Some((note.number, note.calls))
+    }
+
+    /// Writes a formula; one that cannot be set as it is in the file.
+    fn formula(&mut self, tex: &str, display: bool, out: &mut String) {
+        let made = self.tex.convert(tex, display);
+        if made.as_deref() == Some("") {
+            return;
+        }
+        self.formulas += 1;
+        self.unset += usize::from(made.is_none());
+        match made.filter(|_| self.how == Formulas::MathMl) {
+            Some(m) => {
+                let source = esc(&tex.split_whitespace().collect::<Vec<_>>().join(" "));
+                let class = if display { " class=\"tex\"" } else { "" };
+                out.push_str(&format!("<span data-tex=\"{source}\"{class}>{m}</span>"));
+            }
+            None if display => {
+                out.push_str(&format!("<pre><code>{}</code></pre>\n", esc(tex.trim())));
+            }
+            None => out.push_str(&format!("<code>${}$</code>", esc(tex))),
+        }
+    }
+
+    /// Writes the formula at the start of `s`, if there is one; returns its length.
+    fn formula_in(&mut self, s: &str, before: Option<char>, out: &mut String) -> Option<usize> {
+        let (tex, display, used) = formula_at(s, before)?;
+        // Words between two signs that are no formula after all.
+        if (s.starts_with('\\') || !is_tex(tex)) && self.tex.convert(tex, display).is_none() {
+            return None;
+        }
+        // A paragraph goes on after one on a line of its own.
+        self.formula(tex, display, out);
+        Some(used)
+    }
+
     /// The `images/` name of the picture at `src`, loading it once.
     fn picture(&mut self, src: &str) -> Option<String> {
         if let Some(n) = self.by_src.get(src) {
@@ -830,6 +1187,7 @@ impl Ctx<'_> {
                 // Drawings and formulas: the layout reads them itself.
                 _ => {
                     if let Some((_, end)) = whole() {
+                        self.formulas += usize::from(name == "math");
                         out.push_str(&s[..end]);
                         return Some(end);
                     }
@@ -994,6 +1352,20 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
     };
     while i < b.len() {
         let c = b[i];
+        if c == b'$' || c == b'\\' {
+            let mut made = String::new();
+            if let Some(used) = ctx.formula_in(&s[i..], s[..i].chars().next_back(), &mut made) {
+                flush(&mut text, out);
+                out.push_str(&made);
+                i += used;
+                continue;
+            }
+            if s[i..].starts_with("$$") {
+                text.push_str("$$");
+                i += 2;
+                continue;
+            }
+        }
         match c {
             b'\\' if i + 1 < b.len() => {
                 let n = b[i + 1];
@@ -1064,6 +1436,18 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
                     i += 1;
                 }
             },
+            b'[' if let Some((n, before, used)) = note_at(&s[i..], ctx) => {
+                flush(&mut text, out);
+                let again = if before > 0 {
+                    format!("-{}", before + 1)
+                } else {
+                    String::new()
+                };
+                out.push_str(&format!(
+                    "<sup class=\"fn\"><a class=\"link\" id=\"fnref-{n}{again}\" href=\"#fn-{n}\">{n}</a></sup>"
+                ));
+                i += used;
+            }
             b'[' => match link_at(&s[i..], ctx) {
                 Some((label, _dest, used)) => {
                     flush(&mut text, out);
@@ -1170,6 +1554,22 @@ fn inline_depth(s: &str, ctx: &mut Ctx, out: &mut String, depth: usize) {
     flush(&mut text, out);
 }
 
+/// A reference to a footnote (`[^id]`) at the start of `s`: its number, how many there were
+/// before it, and its length.
+fn note_at(s: &str, ctx: &mut Ctx) -> Option<(usize, usize, usize)> {
+    let rest = s.strip_prefix("[^")?;
+    let end = rest.find([']', '[', '\n', ' '])?;
+    if !rest[end..].starts_with(']') {
+        return None;
+    }
+    let id = rest[..end].to_lowercase();
+    let (n, before) = ctx.refer(&id)?;
+    if let Some(note) = ctx.notes.get_mut(&id) {
+        note.calls += 1;
+    }
+    Some((n, before, end + 3))
+}
+
 /// Where the closing `marker` of an emphasis run is in `s` (not after whitespace, not part
 /// of a longer run unless it is the run's end).
 fn find_closer(s: &str, marker: &str, c: u8) -> Option<usize> {
@@ -1186,6 +1586,7 @@ fn find_closer(s: &str, marker: &str, c: u8) -> Option<usize> {
                     None => i += n,
                 }
             }
+            b'$' => i += formula_at(&s[i..], s[..i].chars().next_back()).map_or(1, |f| f.2),
             // Nor are there any in a tag.
             b'<' => i += raw_at(&s[i..]).map_or(1, |(_, used)| used),
             x if x == c => {
@@ -1272,6 +1673,95 @@ mod tests {
         assert!(h.contains("☐ todo") && h.contains("☑ done"), "{h}");
         assert!(h.contains("<u class=\"link\">ref link</u>"), "{h}");
         assert!(!h.contains("[r]:"), "{h}");
+    }
+
+    fn set(md: &str) -> Rendered {
+        convert(md, &|_| None, Formulas::MathMl, &mut Tex::default())
+    }
+
+    #[test]
+    fn formulas_are_set_or_shown_as_written() {
+        let r =
+            set("质能方程 $E=mc^2$，见\n\n$$\na\n=\nb\n$$\n\n```math\nx_1\n```\n以及 \\(y^2\\)");
+        let b = &r.section.body;
+        assert_eq!((r.formulas, r.unset_formulas), (4, 0), "{b}");
+        assert_eq!(b.matches("display=\"block\"").count(), 2, "{b}");
+        assert!(b.contains("<msup><mi>c</mi><mn>2</mn></msup>"), "{b}");
+        assert!(!b.contains('$') && !b.contains("<h1"), "{b}");
+        // Left as they are where the layout cannot set them, and if they cannot be read.
+        let h = html("$a_1*b*c_2$ 和 *x $a*b$ y*");
+        assert!(h.contains("<code>$a_1*b*c_2$</code>"), "{h}");
+        assert!(h.contains("<em>x <code>$a*b$</code> y</em>"), "{h}");
+        let r = set("$\\foo{x}$ 和 $x$");
+        assert_eq!((r.formulas, r.unset_formulas), (2, 1));
+        assert!(r.section.body.contains("<code>$\\foo{x}$</code>"));
+        // Definitions show nothing, and hold from there on.
+        let r = set("$$\\newcommand{\\R}{\\mathbb{R}}$$\n\n# 在 $\\R^n$ 里");
+        assert_eq!(r.formulas, 1);
+        assert_eq!(r.section.headings[0].0, "在 \\R^n 里");
+    }
+
+    #[test]
+    fn prices_and_brackets_are_no_formulas() {
+        for s in [
+            "It costs $5 and $6.",
+            "From $10-$20",
+            "`$x$` and $HOME/$USER",
+            "a $ b $ c",
+            "\\$x\\$",
+            "US$5, HK$6",
+            "$",
+            "$$",
+            "$$$$",
+            "\\[not a link\\]",
+            "\\(see below\\)",
+        ] {
+            let r = set(s);
+            assert_eq!(r.formulas, 0, "{s}: {}", r.section.body);
+        }
+        assert!(html("\\[x\\](y)").contains("[x](y)"));
+        assert!(html("$$").contains("<p>$$</p>"));
+        // Many signs without an end take no longer.
+        set(&"$` ".repeat(30_000));
+        set(&"\\(".repeat(30_000));
+    }
+
+    #[test]
+    fn footnotes_are_numbered_and_come_last() {
+        let h = html(
+            "Text[^b] and[^a] again[^b], [^none].\n\n[^a]: First\n    more\n\n    second\n[^b]: See [^c].\n[^c]: Third\n\nEnd\n\n[^d]: Alone",
+        );
+        assert!(
+            h.contains("id=\"fnref-1\" href=\"#fn-1\">1</a></sup> and<sup"),
+            "{h}"
+        );
+        assert!(h.contains("id=\"fnref-1-2\" href=\"#fn-1\""), "{h}");
+        assert!(h.contains("[^none]"), "{h}");
+        let notes = h.split("<hr/>").nth(1).unwrap();
+        assert!(notes.contains("<li id=\"fn-1\"><p>See <sup"), "{h}");
+        assert!(
+            notes.contains("<p>second <a class=\"link\" href=\"#fnref-2\">↩</a></p>"),
+            "{h}"
+        );
+        let at = |s: &str| h.find(s).unwrap();
+        assert!(at("End") < at("First") && at("First") < at("Third") && at("Third") < at("Alone"));
+        assert!(!html("no notes").contains("<hr/>"));
+        let r = to_xhtml("# T[^1]\n\n[^1]: n", &|_| None);
+        assert_eq!(r.section.headings[0].0, "T");
+        // Notes that refer to themselves end.
+        assert!(html("a[^1]\n\n[^1]: b[^1]").contains("fnref-1-2"));
+    }
+
+    #[test]
+    fn alerts_have_titles() {
+        let h =
+            html("> [!WARNING]\n> Mind *this*\n\n> [!info]- My title\n> text\n\n> [![b](c)](d)\n");
+        assert!(
+            h.contains("<div class=\"alert warning\"><p class=\"alert warning\">Warning</p>\n<p>Mind <em>this</em></p>"),
+            "{h}"
+        );
+        assert!(h.contains("<p class=\"alert note\">My title</p>"), "{h}");
+        assert_eq!(h.matches("<blockquote>").count(), 1);
     }
 
     #[test]

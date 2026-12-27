@@ -40,6 +40,70 @@ msgstr "ไม่สามารถใช้ Microsoft Edge จัดหน้�
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "ข้อมูลของหน้านี้เสียหาย เนื้อหาบางส่วนขาดหาย"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "จีนตัวย่อ"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "จีนตัวเต็ม"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "ญี่ปุ่น"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "เกาหลี"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "ยุโรปตะวันตก"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "ยุโรปกลาง"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "ซีริลลิก"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "รัสเซีย"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "กรีก"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "ภาษาตุรกี"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "ฮีบรู"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "อาหรับ"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "กลุ่มภาษาบอลติก"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "เวียดนาม"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "ไทย"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "อักขระ DOS"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "ไม่รองรับ DWG เวอร์ชันนี้"
@@ -59,6 +123,14 @@ msgstr "ชื่อ"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "โฟลเดอร์"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "กำหนดเอง"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "การเข้ารหัสข้อความ"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "ฟีเจอร์"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "การเข้ารหัสข้อความ"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "จีน"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "จีนตัวเต็ม"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "ละติน"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "ยุโรปตะวันตก"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "ยุโรปกลาง"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "เวียดนาม"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "ญี่ปุ่น"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "เกาหลี"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "รัสเซีย"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "กรีก"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "อาหรับ"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "ฮีบรู"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "ไทย"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "สัทอักษรสากล"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "ตัวอักษรดัดแปลงและเครื่องหมายผสม"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "ซีริลลิก"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "ข้ามข้อมูลที่เสียหาย {n} ส่วนแล้ว"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "แสดงได้ {n} หน้า จากทั้งหมด {all} หน้า"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "จำนวนหน้าที่เนื้อหาไม่สมบูรณ์: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "ไฟล์ไม่สมบูรณ์ ข้อมูลส่วนท้ายขาดหาย"
 
@@ -1591,6 +1619,14 @@ msgstr "ไฟล์ไม่มีเนื้อหาที่แสดงไ
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "ยังไม่รองรับ: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "สูตรที่มีคำสั่งที่ไม่รองรับ แสดงเป็นข้อความต้นฉบับ: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "ไม่สามารถใช้ Microsoft Edge จัดหน้าได้ สูตรจึงแสดงเป็นข้อความต้นฉบับ"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "ตามการตั้งค่าระบบ"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "ตามภาษาของอินเทอร์เฟซ"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "จีนตัวย่อ"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "คัดลอกภาพปัจจุบัน"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "คัดลอกรูปภาพ"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "ตรวจหาโดยอัตโนมัติ"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

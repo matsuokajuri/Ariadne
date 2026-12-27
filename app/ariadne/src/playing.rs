@@ -44,6 +44,12 @@ pub struct Playing {
     span: Option<(Duration, Option<Duration>)>,
     /// 上次更新时放到哪儿，看是不是刚好越过那一段的尾。
     last: Duration,
+    /// 接在后面放的文件；换了设备还要再交代一遍。
+    next: Option<Arc<Source>>,
+    /// 声音是接着上一首来的，已经在放：画面跟上以前别去动它。
+    carried: bool,
+    /// 声音已经走到后面那个文件里去了。
+    passed: bool,
     /// 为什么没有声音，只说一次。
     silence: Option<Silence>,
     pub dropped: u64,
@@ -55,7 +61,18 @@ pub struct Playing {
 }
 
 /// 声音在后台打开以后交回来的。
-type Heard = Result<(AudioPlayer, Arc<Pulse>), Silence>;
+type Heard = Result<Carried, Silence>;
+
+/// 正放着的声音，可以交给下一首的画面。
+pub type Carried = (AudioPlayer, Arc<Pulse>);
+
+/// 不要的声音：马上静下来。关声音设备要等一下，别让界面等。
+pub fn hush(old: Option<Carried>) {
+    if let Some(old) = old {
+        old.0.pause();
+        specular_thread::spawn("ariadne-drop", move || drop(old));
+    }
+}
 
 /// 声音此刻在哪儿放。
 #[derive(Clone, Debug, PartialEq)]
@@ -86,8 +103,14 @@ fn open_sound(source: Arc<Source>, track: Option<u64>, wake: Waker) -> mpsc::Rec
         let _ = tx.send(got.map(|s| (s, pulse)));
         wake();
     });
+    #[cfg(feature = "script")]
+    OPENED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     rx
 }
+
+/// 一共开过几次声音（检查一首接一首时有没有重开）。
+#[cfg(feature = "script")]
+pub static OPENED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// 放着的时候每秒更新十次以上；隔了这么久，不是界面卡住了，就是电脑睡着了。
 const GAP: Duration = Duration::from_secs(2);
@@ -204,12 +227,13 @@ enum Going {
 
 impl Playing {
     /// 不会动的内容给 `None`。`reel` 是准备好的视频，没有就现在准备。
-    /// `track` 是要听的音轨，不指定就用文件默认的。
+    /// `track` 是要听的音轨，不指定就用文件默认的。`carried` 是接着上一首、已经在放它的声音。
     pub fn new(
         session: &Arc<dyn Session>,
         movie: bool,
         reel: Option<Result<Reel, String>>,
         track: Option<u64>,
+        carried: Option<Carried>,
         wake: Waker,
     ) -> Result<Option<Playing>, String> {
         let cfg = if movie {
@@ -258,12 +282,20 @@ impl Playing {
             player.pause(now);
         }
         let source = Arc::clone(session.source());
-        let opening = movie.then(|| open_sound(Arc::clone(&source), track, Arc::clone(&wake)));
+        let has_sound = carried.is_some();
+        let opening = match carried {
+            Some(s) => {
+                let (tx, rx) = mpsc::channel();
+                let _ = tx.send(Ok(s));
+                Some(rx)
+            }
+            None => movie.then(|| open_sound(Arc::clone(&source), track, Arc::clone(&wake))),
+        };
         Ok(Some(Playing {
             player,
             movie,
             strip: video.then(|| Arc::clone(session)),
-            start_at: None,
+            start_at: has_sound.then_some(Duration::ZERO),
             warming: (video && !wait).then_some(now),
             source,
             wake,
@@ -277,6 +309,9 @@ impl Playing {
             late: 0,
             span: None,
             last: Duration::ZERO,
+            next: None,
+            carried: has_sound,
+            passed: false,
             silence: None,
             dropped: 0,
             #[cfg(feature = "script")]
@@ -295,7 +330,11 @@ impl Playing {
                 r.show = None;
                 return r;
             }
-            self.seek(t);
+            if self.carried {
+                self.catch_up(now);
+            } else {
+                self.seek(t);
+            }
             r = self.player.tick(now);
         }
         self.dropped += r.dropped;
@@ -310,6 +349,7 @@ impl Playing {
         }
         self.go_round(now);
         self.follow(now);
+        self.passed |= self.sound.as_ref().is_some_and(|s| s.take_advanced() > 0);
         // 一幅画面可能停很久，进度条和字幕照样往前走。
         if self.movie && self.is_playing() {
             let soon = now + Duration::from_millis(100);
@@ -323,6 +363,53 @@ impl Playing {
         }
         self.ticked = now;
         r
+    }
+
+    /// 画面直接到声音所在的地方，声音照常走。
+    fn catch_up(&mut self, now: Instant) {
+        self.start_at = None;
+        let heard = self.sound.as_ref().and_then(|s| s.clock()(now));
+        self.last = heard.unwrap_or_default();
+        self.player.seek_time(self.last);
+    }
+
+    /// 接在后面放哪个文件：声音放到头就走进去，中间不停；`None` 是没有。
+    pub fn set_next(&mut self, next: Option<Arc<Source>>) {
+        if let Some(s) = self.sound.as_ref().filter(|_| {
+            // 本来就没有的，不用再说一遍。
+            next.is_some() || self.next.is_some()
+        }) {
+            s.set_next(next.clone());
+        }
+        self.next = next;
+    }
+
+    /// 声音已经在放后面那个文件了。
+    pub fn passed(&self) -> bool {
+        self.passed
+    }
+
+    /// 接在后面的还是这个文件：画面也回到开头。
+    pub fn again(&mut self, now: Instant) {
+        self.passed = false;
+        self.next = None;
+        self.carried = true;
+        self.start_at = Some(Duration::ZERO);
+        self.player.play(now);
+    }
+
+    /// 把正放着的声音交出去，给后面那个文件的画面。
+    pub fn hand_over(&mut self) -> Option<Carried> {
+        self.player.set_clock(None);
+        self.clock_set = false;
+        self.sound.take().zip(self.pulse.take())
+    }
+
+    /// 画面到头了，声音正要接着走到后面的文件里去。
+    fn crossing(&self) -> bool {
+        let p = self.player.position();
+        let next = |s: &AudioPlayer| s.has_next();
+        p.finished && !p.scrubbing && p.pending.is_none() && self.sound.as_ref().is_some_and(next)
     }
 
     /// 电脑睡着的那段时间不算放过：醒来从睡着的地方接着放。
@@ -445,12 +532,8 @@ impl Playing {
     }
 
     fn change_sound(&mut self, track: Option<u64>) {
-        if let Some(old) = self.sound.take() {
-            old.pause();
-            self.player.set_clock(None);
-            self.clock_set = false;
-            // 关声音设备要等一下，别让界面等。
-            specular_thread::spawn("ariadne-drop", move || drop(old));
+        if self.sound.is_some() {
+            hush(self.hand_over());
         }
         self.silence = None;
         self.pulse = None;
@@ -472,6 +555,9 @@ impl Playing {
                 s.set_sound(&settings::now().sound());
                 // 倍速时音调不变，它的时钟也按倍速走。
                 s.set_speed(self.player.speed());
+                if self.next.is_some() {
+                    s.set_next(self.next.clone());
+                }
                 self.settled = Some(s.output().device);
                 self.pulse = Some(pulse);
                 self.sound = Some(s);
@@ -498,7 +584,16 @@ impl Playing {
             self.clock_set = true;
         }
         let p = self.player.position();
-        if !p.playing || p.finished || p.pending.is_some() || p.scrubbing {
+        if self.carried {
+            if p.pending.is_some() || p.index.is_none() {
+                return;
+            }
+            self.carried = false;
+            self.lap = p.lap;
+        }
+        // 后面接着放的，到了头也不停。
+        let on = p.playing && !p.finished || p.finished && s.has_next();
+        if !on || p.pending.is_some() || p.scrubbing {
             if s.is_playing() {
                 s.pause();
             }
@@ -587,17 +682,17 @@ impl Playing {
 
     pub fn is_playing(&self) -> bool {
         let p = self.player.position();
-        (p.playing || self.warming.is_some()) && !p.finished
+        (p.playing || self.warming.is_some()) && !p.finished || self.crossing()
     }
 
     pub fn finished(&self) -> bool {
-        self.player.position().finished
+        self.passed || self.player.position().finished
     }
 
-    /// 自己放完的，不是正拖着进度条停在末尾。
+    /// 自己放完的，不是正拖着进度条停在末尾，后面也没有接着放的。
     pub fn ended(&self) -> bool {
         let p = self.player.position();
-        p.finished && !p.scrubbing && p.pending.is_none()
+        p.finished && !p.scrubbing && p.pending.is_none() && !self.passed && !self.crossing()
     }
 
     pub fn time(&self, now: Instant) -> Duration {
@@ -630,6 +725,7 @@ impl Playing {
 
     pub fn seek(&mut self, t: Duration) {
         self.start_at = None;
+        self.carried = false;
         self.last = t;
         let end = self.duration().unwrap_or(t);
         if self.player.seek_time(t.min(end)) {
@@ -656,6 +752,7 @@ impl Playing {
     pub fn scrub(&mut self, t: Duration) {
         self.prepare_scrub();
         self.start_at = None;
+        self.carried = false;
         if self.player.scrub_time(t) {
             self.jumped();
         }

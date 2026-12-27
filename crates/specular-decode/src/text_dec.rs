@@ -13,6 +13,8 @@ use std::sync::Arc;
 use specular_core::{CancelToken, Raster, Source};
 use specular_epub::{Book, HtmlDoc, HtmlSection, html_escape as esc};
 use specular_subs::{Body, FileKind, Track};
+use specular_textdoc::markdown::Formulas;
+use specular_textdoc::tex::Tex;
 use specular_textdoc::{TableFile, TextFile};
 
 use crate::{
@@ -335,17 +337,63 @@ const MAX_DOCUMENT: usize = 64 << 20;
 const MAX_PICTURE_FILE: u64 = 64 << 20;
 
 fn open_markdown(source: Arc<Source>) -> Result<Arc<dyn Session>> {
+    let file = TextFile::open(Arc::new(SourceBytes(source.clone())), false, &|| false)
+        .map_err(map_text_err)?;
+    open_markdown_text(source, file)
+}
+
+/// Opens `source`, a Markdown file whose text was read already (in the character set the
+/// caller chose).
+pub fn open_markdown_text(source: Arc<Source>, file: TextFile) -> Result<Arc<dyn Session>> {
+    let text = file.head_text(usize::MAX);
+    let r = markdown_page(&source, &text, Formulas::Source)?;
+    let lines = file.index.len();
+    let mut summary = vec![
+        ("encoding", file.charset.name().to_owned()),
+        ("lines", count(lines)),
+    ];
+    if !r.doc.pictures.is_empty() {
+        summary.push(("pictures", count(r.doc.pictures.len() as u64)));
+    }
+    if r.not_shown > 0 {
+        summary.push(("pictures-not-shown", count(r.not_shown as u64)));
+    }
+    let coding = format!("Markdown, {} text", file.charset.name());
+    let search = Some(file.head_text(SEARCH_BYTES));
+    pages(
+        source,
+        Format::Markdown,
+        &r.doc,
+        Some(TextModel::Markdown(Arc::new(file))),
+        coding,
+        HeaderFacts {
+            summary,
+            fields: Vec::new(),
+        },
+        search,
+    )
+}
+
+/// A document as XHTML, for a layout of the caller's own.
+pub struct Page {
+    pub doc: HtmlDoc,
+    /// Pictures (and saved outputs of a notebook) that are not in it.
+    pub not_shown: usize,
+    /// Formulas, and those of them shown as they are in the file.
+    pub formulas: usize,
+    pub unset_formulas: usize,
+}
+
+/// The XHTML of `text`, the text of the Markdown file `source`.
+pub fn markdown_page(source: &Arc<Source>, text: &str, how: Formulas) -> Result<Page> {
     if source.len() > MAX_DOCUMENT {
         return Err(DecodeError::Unsupported(format!(
             "Markdown files over {} MB are not laid out",
             MAX_DOCUMENT >> 20
         )));
     }
-    let file = TextFile::open(Arc::new(SourceBytes(source.clone())), false, &|| false)
-        .map_err(map_text_err)?;
-    let text = file.head_text(usize::MAX);
     // Pictures next to the file, by relative path; never from the network.
-    let dir = crate::geo::on_disk(&source)
+    let dir = crate::geo::on_disk(source)
         .then(|| source.path().parent().map(std::path::Path::to_path_buf))
         .flatten();
     let load = |rel: &str| -> Option<Vec<u8>> {
@@ -356,42 +404,21 @@ fn open_markdown(source: Arc<Source>) -> Result<Arc<dyn Session>> {
             return None;
         }
         let bytes = std::fs::read(&p).ok()?;
-        picture_for_book(bytes, &p, &source)
+        picture_for_book(bytes, &p, source)
     };
-    let r = specular_textdoc::markdown::to_xhtml(&text, &load);
-    let lines = file.index.len();
-    let title = r.title.clone().unwrap_or_else(|| file_title(&source));
-    let doc = HtmlDoc {
-        title: title.clone(),
-        css: specular_textdoc::markdown::CSS.to_owned(),
-        sections: vec![r.section],
-        pictures: r.pictures.clone(),
-        ..HtmlDoc::default()
-    };
-    let mut summary = vec![
-        ("encoding", file.charset.name().to_owned()),
-        ("lines", count(lines)),
-    ];
-    if !r.pictures.is_empty() {
-        summary.push(("pictures", count(r.pictures.len() as u64)));
-    }
-    if r.missing_pictures > 0 {
-        summary.push(("pictures-not-shown", count(r.missing_pictures as u64)));
-    }
-    let coding = format!("Markdown, {} text", file.charset.name());
-    let search = Some(file.head_text(SEARCH_BYTES));
-    pages(
-        source,
-        Format::Markdown,
-        &doc,
-        Some(TextModel::Markdown(Arc::new(file))),
-        coding,
-        HeaderFacts {
-            summary,
-            fields: Vec::new(),
+    let r = specular_textdoc::markdown::convert(text, &load, how, &mut Tex::default());
+    Ok(Page {
+        doc: HtmlDoc {
+            title: r.title.unwrap_or_else(|| file_title(source)),
+            css: specular_textdoc::markdown::CSS.to_owned(),
+            sections: vec![r.section],
+            pictures: r.pictures,
+            ..HtmlDoc::default()
         },
-        search,
-    )
+        not_shown: r.missing_pictures,
+        formulas: r.formulas,
+        unset_formulas: r.unset_formulas,
+    })
 }
 
 /// A picture as the EPUB renderer reads it (PNG, JPEG, GIF, BMP, WebP, SVG); other formats

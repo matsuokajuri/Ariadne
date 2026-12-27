@@ -17,6 +17,7 @@ pub mod preview;
 pub mod rtf;
 pub mod scan;
 pub mod table;
+pub mod tex;
 
 pub use encoding::Charset;
 pub use lines::LineIndex;
@@ -107,6 +108,24 @@ impl TextFile {
         let raw = (*data).as_ref();
         let d = encoding::detect(&raw[..raw.len().min(encoding::SAMPLE)], dos, None)
             .ok_or(Error::Binary)?;
+        TextFile::read(data, d, cancel)
+    }
+
+    /// Opens `data` as text in `charset`, whatever it looks like.
+    pub fn open_as(
+        data: Bytes,
+        charset: Charset,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TextFile, Error> {
+        let bom = charset.mark((*data).as_ref());
+        TextFile::read(data, encoding::Detected { charset, bom }, cancel)
+    }
+
+    fn read(
+        data: Bytes,
+        d: encoding::Detected,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TextFile, Error> {
         let (data, start, decode) = prepare(data, d)?;
         let index = LineIndex::build((*data).as_ref(), start, cancel).ok_or(Error::Cancelled)?;
         Ok(TextFile {
@@ -176,6 +195,27 @@ impl TableFile {
         let raw = (*data).as_ref();
         let d = encoding::detect(&raw[..raw.len().min(encoding::SAMPLE)], false, None)
             .ok_or(Error::Binary)?;
+        TableFile::read(data, d, delimiter, cancel)
+    }
+
+    /// Opens `data` as a table in `charset`, whatever it looks like.
+    pub fn open_as(
+        data: Bytes,
+        charset: Charset,
+        delimiter: Option<u8>,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TableFile, Error> {
+        let bom = charset.mark((*data).as_ref());
+        let d = encoding::Detected { charset, bom };
+        TableFile::read(data, d, delimiter, cancel)
+    }
+
+    fn read(
+        data: Bytes,
+        d: encoding::Detected,
+        delimiter: Option<u8>,
+        cancel: &dyn Fn() -> bool,
+    ) -> Result<TableFile, Error> {
         let (data, start, decode) = prepare(data, d)?;
         let table =
             Table::build((*data).as_ref(), start, delimiter, cancel).ok_or(Error::Cancelled)?;

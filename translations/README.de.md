@@ -65,7 +65,7 @@ Ebenen lassen sich einzeln ein- und ausschalten, und der Abstand zwischen zwei P
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Musik: links Cover und Wiedergabeschaltflächen, in der Mitte der synchronisierte Liedtext, rechts die Titelliste"></picture>
 <h3>Musik</h3>
-Cover, Liedtext und die Titel aus demselben Ordner werden gleichzeitig angezeigt. Der Liedtext läuft synchron zur Wiedergabe mit; ein Klick auf eine Zeile führt zur entsprechenden Stelle.
+Cover, Liedtext und die Titel aus demselben Ordner werden gleichzeitig angezeigt. Der Liedtext läuft synchron zur Wiedergabe mit; ein Klick auf eine Zeile führt zur entsprechenden Stelle. Aufeinanderfolgende Titel werden lückenlos wiedergegeben.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="MIDI: links eine Klaviertastatur, in der Mitte nach Stimmen eingefärbte Noten, rechts die Liste der Stimmen"></picture>
@@ -88,6 +88,7 @@ Darüber hinaus werden bei Videos die Bedienelemente über dem Bild eingeblendet
 - **Kommentare und nachverfolgte Änderungen**: Kommentare aus PDF-, Word- und PowerPoint-Dokumenten werden links aufgelistet; ein Klick führt zur jeweiligen Stelle. Bei Dokumenten mit nachverfolgten Änderungen können Sie zwischen „Endgültige Version“ und „Änderungen anzeigen“ wechseln.
 - **Kennwortgeschützte Dokumente**: Verschlüsselte PDF- und Office-Dokumente können nach Eingabe des Kennworts angezeigt werden. Kennwörter werden nicht auf den Datenträger geschrieben.
 - **Untertitel**: Eingebettete und externe SRT-, ASS- und grafische Blu-ray-Untertitel werden unterstützt; die Textcodierung wird automatisch erkannt. ASS-Untertitel behalten ihre ursprüngliche Position, Farbe und Animation.
+- **Textcodierung**: Die Codierung von Textdateien, Tabellen und Webseiten wird automatisch erkannt und kann auch manuell festgelegt werden. Die Auswahl wird für jede Datei gespeichert.
 - **Audiospuren und Geschwindigkeit**: Beim Wechsel der Audiospur wird das Bild nicht unterbrochen. Die Wiedergabe ist mit 0,5- bis 3-facher Geschwindigkeit möglich; die Tonhöhe bleibt dabei unverändert.
 - **Fortsetzen an der letzten Position**: Bei langen Videos, Hörbüchern, Dokumenten und E-Books wird die Position gespeichert, ebenso die Auswahl von Untertiteln und Audiospur.
 - **Hardwaredecodierung**: H.264, HEVC, AV1 und VP9 werden von der Grafikkarte decodiert. Wenn die Grafikkarte ein Format nicht unterstützt, wird automatisch auf Softwaredecodierung umgeschaltet.
@@ -114,9 +115,10 @@ Die Decodierung übernehmen die Bibliotheken von [Specular](https://github.com/a
 | **Schriftarten** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medizin und Wissenschaft** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Das Layout von Word-, PowerPoint-, RTF-, ODT- und ODP-Dokumenten sowie von Webseiten erstellt der in Windows enthaltene Browser Edge im Hintergrund. Dabei wird nicht auf das Netzwerk zugegriffen; externe Bilder in Webseiten werden daher nicht angezeigt.
+- Das Layout von Word-, PowerPoint-, RTF-, ODT- und ODP-Dokumenten sowie von Webseiten erstellt der in Windows enthaltene Browser Edge im Hintergrund. Dabei wird nicht auf das Netzwerk zugegriffen; externe Bilder in Webseiten werden daher nicht angezeigt. Auch Formeln in Markdown- und Jupyter-Dateien werden von Edge gesetzt; Formeln mit nicht unterstützten Befehlen werden als Quelltext angezeigt.
 - Für WMV und WMA werden die in Windows enthaltenen Decoder verwendet. Unter Windows N muss zuerst das Media Feature Pack von Microsoft installiert werden.
 - Schriftarten, die in PDF- oder EPS-Dateien nicht eingebettet sind, werden durch auf dem System installierte Schriftarten ersetzt: vorrangig durch eine Schriftart gleichen Namens, andernfalls durch eine ähnliche, die nach Schriftsystem und Schriftbild ausgewählt wird. Dies gilt auch für vertikalen Text.
+- Ist eine PDF-Datei unvollständig, etwa nach einem abgebrochenen Download, werden die enthaltenen Seiten mit einem Hinweis auf die fehlenden Inhalte angezeigt. Enthält der vorhandene Teil keine Seiteninformationen, kann die Datei nicht geöffnet werden.
 - EPS-, PS- und ältere AI-Dateien werden im Hintergrund von [Ghostscript](https://www.ghostscript.com) gerendert. Dieses Programm hat keinen Zugriff auf Ihre übrigen Dateien und [muss separat kompiliert werden](#kompilieren).
 - 3D-Volumenkörper in DWG-Dateien werden als Drahtmodelle dargestellt. Bei Excel-Formeln werden die in der Datei gespeicherten Ergebnisse angezeigt.
 

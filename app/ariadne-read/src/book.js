@@ -72,6 +72,15 @@
     }
     head.append(make('style', o.last));
     b.append(marks);
+    // 比纸还宽的公式缩小到放得下。纸比现在的窗口窄，外面缩进了多少是一样的。
+    for (const m of b.querySelectorAll('math')) {
+        const own = m.getAttribute('style');
+        m.style.display = 'inline math';
+        const w = m.getBoundingClientRect().width, box = m.parentElement.closest('p,div,li,blockquote,body');
+        const room = m.closest('table') ? o.wide : o.wide - b.clientWidth + box.clientWidth;
+        own == null ? m.removeAttribute('style') : m.setAttribute('style', own);
+        if (w > room && room > 0) m.style.fontSize = Math.max(room / w * .98, .35) + 'em';
+    }
     await d.fonts.ready;
     return { down: getComputedStyle(b).writingMode.startsWith('vertical') ? 1 : 0 };
 })

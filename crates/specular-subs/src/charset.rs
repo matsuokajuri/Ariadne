@@ -1,5 +1,5 @@
 //! The character set of a subtitle file: a byte-order mark says it (UTF-8, UTF-16 LE/BE);
-//! valid UTF-8 is UTF-8; anything else is guessed among the legacy code pages subtitles are
+//! UTF-16 without one is known by its shape; valid UTF-8 is UTF-8; anything else is guessed among the legacy code pages subtitles are
 //! still shared in (Windows-125x, ISO-8859-x, KOI8-R, Shift_JIS, GBK, Big5, EUC-KR).
 //!
 //! The guess scores each decoding by how plausible its words are: words whose letters are
@@ -103,11 +103,11 @@ pub fn decode(
 
 /// Guesses the character set of text without a BOM.
 pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
+    if let Some(e) = utf16_unmarked(bytes) {
+        return e;
+    }
     if std::str::from_utf8(bytes).is_ok() {
         return encoding_rs::UTF_8;
-    }
-    if let Some(e) = utf16_without_bom(bytes) {
-        return e;
     }
     // Multi-byte sets: no errors, and most non-ASCII characters are CJK or kana/hangul.
     let mut best_multi: Option<(&'static Encoding, f64)> = None;
@@ -198,21 +198,71 @@ fn core_share(bytes: &[u8]) -> f64 {
     }
 }
 
-/// UTF-16 without a BOM: every other byte zero in mostly-ASCII text.
-fn utf16_without_bom(bytes: &[u8]) -> Option<&'static Encoding> {
-    if bytes.len() < 8 || !bytes.len().is_multiple_of(2) {
+/// A control code that text has no use for: layout (tab, line ends, form feed), backspace,
+/// escape (terminal colours in logs) and DOS's end-of-file mark are not.
+pub fn is_stray(b: u8) -> bool {
+    b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r' | 0x0C | 0x08 | 0x1B | 0x1A)
+}
+
+/// UTF-16 without a byte-order mark, in any script. Text in every other character set has
+/// neither NULs nor stray control codes; UTF-16 has them as halves of its line ends, spaces
+/// and CJK punctuation. Read in the right order such a file is all letters and marks of
+/// living scripts, with some spaces, line ends or stops among them, which 16-bit data is not.
+pub fn utf16_unmarked(bytes: &[u8]) -> Option<&'static Encoding> {
+    let b = &bytes[..bytes.len().min(64 << 10)];
+    if b.len() < 4 || !b.iter().any(|&b| is_stray(b)) {
         return None;
     }
-    let n = bytes.len() / 2;
-    let even_zero = bytes.iter().step_by(2).filter(|&&b| b == 0).count();
-    let odd_zero = bytes.iter().skip(1).step_by(2).filter(|&&b| b == 0).count();
-    if odd_zero * 10 > n * 7 && even_zero * 10 < n {
-        Some(encoding_rs::UTF_16LE)
-    } else if even_zero * 10 > n * 7 && odd_zero * 10 < n {
-        Some(encoding_rs::UTF_16BE)
-    } else {
-        None
+    let little = utf16_likeness(b, u16::from_le_bytes);
+    let big = utf16_likeness(b, u16::from_be_bytes);
+    match (little, big) {
+        (None, None) => None,
+        (l, b) if l >= b => Some(encoding_rs::UTF_16LE),
+        _ => Some(encoding_rs::UTF_16BE),
     }
+}
+
+/// How much `b` is like UTF-16 text in this byte order; `None`: it is not.
+fn utf16_likeness(b: &[u8], order: fn([u8; 2]) -> u16) -> Option<usize> {
+    let (units, _) = b.as_chunks::<2>();
+    // Half a surrogate pair may be cut off at the end.
+    let mut all = 0usize;
+    let (mut marks, mut ascii, mut near, mut east, mut other, mut stray) = (0, 0, 0, 0, 0, 0);
+    let mut chars = char::decode_utf16(units.iter().map(|u| order(*u))).peekable();
+    while let Some(c) = chars.next() {
+        let Ok(c) = c else {
+            if chars.peek().is_none() && all > 0 {
+                break;
+            }
+            return None;
+        };
+        all += 1;
+        match u32::from(c) {
+            0x0A | 0x0D | 0x20 | 0x3000..=0x3002 | 0x300C..=0x300F => marks += 1,
+            0xFF01 | 0xFF0C | 0xFF1A | 0xFF1B | 0xFF1F => marks += 1,
+            0x09 | 0x0C | 0x2000..=0x2BFF | 0xF900..=0xFAFF | 0xFEFF => {}
+            0x1F000..=0x1FFFF => {}
+            0x00..=0x1F | 0x7F..=0x9F => stray += 1,
+            0xFFF0..=0xFFFF => return None,
+            0x21..=0x7E => ascii += 1,
+            0xA0..=0x1FFF if c.is_alphanumeric() => near += 1,
+            0xA0..=0xBF => {}
+            0x3003..=0x30FF | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3 | 0xFF00..=0xFFEF => east += 1,
+            _ => other += 1,
+        }
+    }
+    let text = other * 8 <= all
+        && stray * 50 <= all
+        && (marks + ascii) * 100 >= all
+        && marks + ascii > 0
+        // An alphabet's words have spaces between them.
+        && (near * 4 <= all || marks * 25 >= all);
+    // Two ASCII letters together are a CJK character, so strings with NULs between them can
+    // look like Chinese; but few of their bytes are NULs.
+    let read = std::str::from_utf8(&b[..b.len().saturating_sub(3)]).is_err()
+        || east * 2 <= all
+        || marks > 0 && b.iter().filter(|&&b| is_stray(b)).count() * 8 >= b.len();
+    (text && read).then_some((all - other - stray) + 4 * (marks + ascii))
 }
 
 /// The legacy code page usual for a language code.

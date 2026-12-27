@@ -40,6 +40,70 @@ msgstr "Microsoft Edge をレイアウトに使用できないため、一部の
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "このページのデータは破損しています。一部の内容がありません"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "中国語（簡体字）"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "中国語（繁体字）"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "日本語"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "韓国語"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "西ヨーロッパ言語"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "中央ヨーロッパ言語"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "キリル文字"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "ロシア語"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "ギリシャ文字"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "トルコ語"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "ヘブライ文字"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "アラビア文字"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "バルト諸語"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "ベトナム語"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "タイ文字"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "DOS 文字"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "このバージョンの DWG には対応していません"
@@ -59,6 +123,14 @@ msgstr "名前"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "フォルダー"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "手動で指定"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "文字コード"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "地物"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "文字コード"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n} 個"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "中国語"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "中国語（繁体字）"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "ラテン文字"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "西ヨーロッパ言語"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "中央ヨーロッパ言語"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "ベトナム語"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "日本語"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "韓国語"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "ロシア語"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "ギリシャ文字"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "アラビア文字"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "ヘブライ文字"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "タイ文字"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "国際音声記号"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "修飾文字と結合記号"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "キリル文字"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "破損したデータを {n} か所スキップしました"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "全 {all} ページのうち {n} ページのみ表示できます"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "内容が不完全なページ：{n} ページ"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "ファイルが不完全です。末尾のデータがありません"
 
@@ -1591,6 +1619,14 @@ msgstr "ファイルに表示できる内容がありません"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "未対応：{what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "未対応のコマンドを含む数式を原文のまま表示しています：{n} 個"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "Microsoft Edge によるレイアウトを利用できないため、数式を原文のまま表示しています"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "システムの設定に従う"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "表示言語と同じ"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "中国語（簡体字）"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "現在の映像をコピー"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "画像をコピー"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "自動判別"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

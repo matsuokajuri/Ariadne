@@ -88,6 +88,8 @@ pub struct Style {
     pub width: Len,
     pub height: Len,
     pub border: bool,
+    /// The line down the left side of a block (`border-left`): its width (px) and colour.
+    pub bar: Option<(f32, [u8; 4])>,
     pub small_caps: bool,
     /// The link it is part of.
     pub link: Option<u32>,
@@ -122,6 +124,7 @@ impl Style {
             width: Len::Auto,
             height: Len::Auto,
             border: false,
+            bar: None,
             small_caps: false,
             link: None,
         }
@@ -138,7 +141,7 @@ impl Style {
             width: Len::Auto,
             height: Len::Auto,
             border: false,
-            shift: 0.0,
+            bar: None,
             ..self.clone()
         }
     }
@@ -393,11 +396,11 @@ fn defaults(tag: &str, s: &mut Style, parent: &Style, cw: f32) {
         "s" | "strike" | "del" => s.strike = true,
         "sup" => {
             s.size = parent.size * 0.83;
-            s.shift = -parent.size * 0.38;
+            s.shift = parent.shift - parent.size * 0.38;
         }
         "sub" => {
             s.size = parent.size * 0.83;
-            s.shift = parent.size * 0.22;
+            s.shift = parent.shift + parent.size * 0.22;
         }
         "small" => s.size = parent.size * 0.83,
         "big" => s.size = parent.size * 1.17,
@@ -614,9 +617,9 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
         "white-space" => s.pre = lower.starts_with("pre") && lower != "pre-line",
         "direction" => s.rtl = Some(lower == "rtl"),
         "vertical-align" => match lower.as_str() {
-            "super" => s.shift = -parent.size * 0.38,
-            "sub" => s.shift = parent.size * 0.22,
-            "baseline" => s.shift = 0.0,
+            "super" => s.shift = parent.shift - parent.size * 0.38,
+            "sub" => s.shift = parent.shift + parent.size * 0.22,
+            "baseline" => s.shift = parent.shift,
             _ => {}
         },
         "list-style-type" | "list-style" => {
@@ -660,6 +663,17 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
         "border" | "border-top" | "border-bottom" | "border-width" | "border-style" => {
             s.border =
                 !(lower.contains("none") || lower.starts_with('0') || lower.contains("hidden"));
+        }
+        "border-left" => s.bar = bar(s, &lower),
+        "border-left-style" if matches!(lower.as_str(), "none" | "hidden") => s.bar = None,
+        "border-left-width" => {
+            let width = len_of(s, v).filter(|w| *w > 0.0);
+            s.bar = s.bar.zip(width).map(|((_, c), w)| (w, c));
+        }
+        "border-left-color" => {
+            if let (Some(b), Some(c)) = (&mut s.bar, parse_color(v)) {
+                b.1 = c;
+            }
         }
         name => {
             let (is_margin, rest) = if let Some(r) = name.strip_prefix("margin") {
@@ -728,6 +742,36 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
     };
 }
 
+/// `border-left`: nothing without a style, medium and in the colour of the text otherwise.
+fn bar(s: &Style, v: &str) -> Option<(f32, [u8; 4])> {
+    let (mut line, mut width, mut color) = (false, 3.0f32, s.color);
+    // `rgb(1, 2, 3)` is one word.
+    let v = v.replace(", ", ",");
+    for w in v.split_whitespace() {
+        match w {
+            "none" | "hidden" => return None,
+            "solid" | "double" | "dashed" | "dotted" | "groove" | "ridge" | "inset" | "outset" => {
+                line = true;
+            }
+            "thin" => width = 1.0,
+            "medium" => width = 3.0,
+            "thick" => width = 5.0,
+            _ => {
+                if let Some(c) = parse_color(w) {
+                    color = c;
+                } else {
+                    width = match parse_len(w) {
+                        Some(Len::Px(px)) => px,
+                        Some(Len::Em(em)) => em * s.size,
+                        _ => width,
+                    };
+                }
+            }
+        }
+    }
+    (line && width > 0.0 && width.is_finite()).then(|| (width.min(40.0), color))
+}
+
 fn font_shorthand(s: &mut Style, v: &str, parent: &Style, root: f32) {
     // [style] [variant] [weight] size[/line-height] family
     let mut words = v.split_whitespace().peekable();
@@ -785,5 +829,40 @@ mod tests {
         assert_eq!(s.size, 12.0);
         assert_eq!(s.families, ["my font", "serif"]);
         assert_eq!(s.margin, [12.0, 2.0, 12.0, 2.0]);
+    }
+
+    #[test]
+    fn left_borders() {
+        let bar = |css: &str| {
+            let d = crate::css::parse_decls(css);
+            compute("p", &[], &d, &Style::root(10.0), 600.0, 16.0).bar
+        };
+        let red = [255, 0, 0, 255];
+        assert_eq!(bar("border-left: 4px solid #f00"), Some((4.0, red)));
+        assert_eq!(
+            bar("border-left: solid rgb(255, 0, 0) .5em"),
+            Some((5.0, red))
+        );
+        assert_eq!(
+            bar("border-left: solid; border-left-color: red"),
+            Some((3.0, red))
+        );
+        for none in [
+            "border-left: 4px #f00",
+            "border-left: none",
+            "border-left: 0 solid red",
+        ] {
+            assert_eq!(bar(none), None, "{none}");
+        }
+    }
+
+    #[test]
+    fn what_is_in_a_superscript_is_raised_with_it() {
+        let root = Style::root(10.0);
+        let sup = compute("sup", &[], &[], &root, 600.0, 16.0);
+        let link = compute("a", &[], &[], &sup, 600.0, 16.0);
+        assert!(sup.shift < 0.0);
+        assert_eq!(link.shift, sup.shift);
+        assert!(compute("sup", &[], &[], &sup, 600.0, 16.0).shift < sup.shift);
     }
 }

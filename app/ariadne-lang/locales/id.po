@@ -40,6 +40,70 @@ msgstr "Microsoft Edge tidak dapat digunakan untuk tata letak; sebagian pemforma
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Data halaman ini rusak. Sebagian konten tidak ada"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "Tionghoa Sederhana"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "Tionghoa Tradisional"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "Jepang"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "Korea"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "Eropa Barat"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "Eropa Tengah"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "Sirilik"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "Rusia"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "Yunani"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "Turki"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "Ibrani"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "Arab"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "Baltik"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "Vietnam"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "Thai"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "Karakter DOS"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Versi DWG ini tidak didukung"
@@ -59,6 +123,14 @@ msgstr "Nama"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "Folder"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "Ditetapkan secara manual"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Pengodean teks"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "Fitur"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "Pengodean teks"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "Tionghoa"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "Tionghoa Tradisional"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "Latin"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "Eropa Barat"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "Eropa Tengah"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "Vietnam"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "Jepang"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "Korea"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "Rusia"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "Yunani"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "Arab"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "Ibrani"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "Thai"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "Alfabet Fonetik Internasional"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "Huruf pengubah dan tanda gabung"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "Sirilik"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n} bagian data yang rusak dilewati"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "Halaman yang dapat ditampilkan: {n} dari {all}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "Halaman dengan isi tidak lengkap: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "File tidak lengkap. Data di bagian akhir tidak ada"
 
@@ -1591,6 +1619,14 @@ msgstr "File tidak berisi konten yang dapat ditampilkan"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "Belum didukung: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "Rumus dengan perintah yang tidak didukung, ditampilkan sebagai teks sumber: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "Microsoft Edge tidak tersedia untuk tata letak. Rumus ditampilkan sebagai teks sumber"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "Ikuti sistem"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "Ikuti bahasa antarmuka"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "Tionghoa Sederhana"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "Salin gambar saat ini"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "Salin gambar"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "Deteksi otomatis"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

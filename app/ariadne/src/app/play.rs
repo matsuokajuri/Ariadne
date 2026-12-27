@@ -32,6 +32,16 @@ impl App {
 
     /// 按放完以后的规矩换到下一首；没有下一首就停在这里。`auto` 是自己放完的，不是用户按的。
     pub(super) fn next_track(&mut self, auto: bool) -> bool {
+        let next = self.following(auto);
+        if let Some(at) = next {
+            self.at = at;
+            self.load(auto);
+        }
+        next.is_some()
+    }
+
+    /// 照放完以后的规矩，接下来是 `files` 里的第几个。
+    pub(super) fn following(&self, auto: bool) -> Option<usize> {
         let list: Vec<usize> = if self.queue {
             (0..self.files.len()).collect()
         } else {
@@ -48,16 +58,24 @@ impl App {
             .into_iter()
             .filter(|&i| i != self.at && !bad(i))
             .collect();
+        // 随机挑的，备好了就是它。
+        let picked = || others.iter().find(|&&i| self.lined_up(&self.files[i]));
         let next = match order {
-            SHUFFLE => others.get(dice(others.len() as u64) as usize),
+            SHUFFLE => picked().or_else(|| others.get(dice(others.len() as u64) as usize)),
             _ => others.iter().find(|&&i| i > self.at),
         };
-        let next = next.or_else(|| others.first().filter(|_| order == LOOP));
-        if let Some(&at) = next {
-            self.at = at;
-            self.load(auto);
+        next.or_else(|| others.first().filter(|_| order == LOOP))
+            .copied()
+    }
+
+    /// 自己放完以后接哪一首：单曲循环，或者整张里能放的只有这一首，就还是它。
+    pub(super) fn after_this(&self) -> Option<usize> {
+        let order = self.memory.order();
+        let own = Some(self.at);
+        if order == ONE {
+            return own;
         }
-        next.is_some()
+        self.following(true).or(own.filter(|_| order == LOOP))
     }
 
     /// 自己接着放的这一个没放成：记下来，去放下一个。都没放成就是 `false`。
@@ -119,17 +137,22 @@ impl App {
     }
 
     /// 放完了。
-    fn ended(&mut self) {
-        let order = self.memory.order();
-        // 整张循环，能放的只有这一首，也接着放它。
-        if order == ONE || !self.next_track(true) && order == LOOP {
-            if let Some(p) = &mut self.playing {
-                p.seek(Duration::ZERO);
-                if !p.is_playing() {
-                    p.toggle(Instant::now());
+    pub(super) fn ended(&mut self) {
+        match self.after_this() {
+            Some(at) if at == self.at => {
+                if let Some(p) = &mut self.playing {
+                    p.seek(Duration::ZERO);
+                    if !p.is_playing() {
+                        p.toggle(Instant::now());
+                    }
                 }
+                self.tick();
             }
-            self.tick();
+            Some(at) => {
+                self.at = at;
+                self.load(true);
+            }
+            None => {}
         }
     }
 
@@ -157,6 +180,8 @@ impl App {
     /// 刚打开的音视频：换上歌名、封面、歌词，接着上次的地方放。
     /// `stay`：同一个文件改过以后重新读的。
     pub(super) fn open_player(&mut self, stay: Option<&edit::Stay>) {
+        self.coming = None;
+        let sound = self.take_carried();
         let Some(item) = &self.item else { return };
         let ui = self.ui();
         let session = Arc::clone(&item.session);
@@ -184,7 +209,7 @@ impl App {
             left.position = None;
         }
         let reel = self.item.as_mut().and_then(|i| i.reel.take());
-        match Playing::new(&session, true, reel, left.voice, self.waker()) {
+        match Playing::new(&session, true, reel, left.voice, sound, self.waker()) {
             Ok(p) => self.playing = p,
             Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
         }
@@ -326,6 +351,7 @@ impl App {
             Left {
                 // 在开头或者已经看完，就不用记。
                 place: (!r.strip.at_end() && r.page() > 0).then(|| r.strip.place()),
+                coding: self.coding.clone(),
                 ..Left::default()
             }
         } else if let Some(p) = &self.playing {
@@ -459,6 +485,9 @@ impl App {
         let now = Instant::now();
         let Some(p) = &mut self.playing else { return };
         let r = p.tick(now, self.volume, self.muted || self.silent);
+        if p.passed() {
+            return self.go_along();
+        }
         let silence = p.take_silence();
         let error = p.error();
         // 放完了只管一次：停在末尾的时候改了顺序、换了设置，不再自己放起来。
@@ -471,6 +500,7 @@ impl App {
         }
         self.follow_subs(now, r.next_deadline);
         self.follow_device(now);
+        self.line_up(now);
         if self.saved_at.elapsed() > SAVE_EVERY
             && self.playing.as_ref().is_some_and(Playing::is_playing)
         {

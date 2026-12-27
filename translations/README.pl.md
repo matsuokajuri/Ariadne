@@ -65,7 +65,7 @@ Można włączać i wyłączać poszczególne warstwy oraz mierzyć odległość
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Interfejs muzyki: po lewej stronie okładka i przyciski odtwarzania, pośrodku zsynchronizowany tekst utworu, po prawej lista utworów"></picture>
 <h3>Muzyka</h3>
-Okładka, tekst utworu i utwory z tego samego folderu są widoczne jednocześnie. Tekst przewija się synchronicznie z odtwarzaniem, a kliknięcie wersu powoduje przejście do odpowiedniego miejsca.
+Okładka, tekst utworu i utwory z tego samego folderu są widoczne jednocześnie. Tekst przewija się synchronicznie z odtwarzaniem, a kliknięcie wersu powoduje przejście do odpowiedniego miejsca. Kolejne utwory są odtwarzane bez przerw.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="Interfejs MIDI: po lewej stronie klawiatura fortepianu, pośrodku nuty w kolorach poszczególnych partii, po prawej lista partii"></picture>
@@ -88,6 +88,7 @@ Ponadto elementy sterujące wideo są wyświetlane na obrazie i znikają, gdy my
 - **Komentarze i prześledzone zmiany**: komentarze z dokumentów PDF, Word i PowerPoint są wymienione po lewej stronie, a kliknięcie komentarza powoduje przejście do odpowiedniego miejsca. W dokumentach z prześledzonymi zmianami można przełączać się między widokami „Wersja końcowa” i „Pokaż zmiany”.
 - **Dokumenty chronione hasłem**: zaszyfrowane dokumenty PDF i Office można wyświetlić po wprowadzeniu hasła. Hasła nie są zapisywane na dysku.
 - **Napisy**: obsługiwane są osadzone i zewnętrzne napisy SRT i ASS oraz graficzne napisy Blu-ray, a kodowanie tekstu jest wykrywane automatycznie. Napisy ASS zachowują oryginalne położenie, kolory i animacje.
+- **Kodowanie tekstu**: kodowanie plików tekstowych, tabel i stron internetowych jest wykrywane automatycznie, można je też ustawić ręcznie. Wybór jest zapamiętywany dla każdego pliku.
 - **Ścieżki dźwiękowe i szybkość**: przełączanie ścieżek dźwiękowych nie przerywa wyświetlania obrazu. Szybkość odtwarzania można ustawić w zakresie od 0,5× do 3×, bez zmiany wysokości dźwięku.
 - **Wznawianie od ostatniej pozycji**: program zapamiętuje pozycję w długich plikach wideo, audiobookach, dokumentach i książkach elektronicznych, a także wybrane napisy i ścieżkę dźwiękową.
 - **Dekodowanie sprzętowe**: formaty H.264, HEVC, AV1 i VP9 są dekodowane przez kartę graficzną, a jeśli karta ich nie obsługuje, program automatycznie przełącza się na dekodowanie programowe.
@@ -114,9 +115,10 @@ Za dekodowanie odpowiadają biblioteki programu [Specular](https://github.com/am
 | **Czcionki** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medycyna i nauka** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Układ dokumentów Word, PowerPoint, RTF, ODT i ODP oraz stron internetowych jest tworzony w tle przez przeglądarkę Edge dostarczaną z systemem Windows. Program nie korzysta przy tym z sieci, dlatego zewnętrzne obrazy na stronach internetowych nie są wyświetlane.
+- Układ dokumentów Word, PowerPoint, RTF, ODT i ODP oraz stron internetowych jest tworzony w tle przez przeglądarkę Edge dostarczaną z systemem Windows. Program nie korzysta przy tym z sieci, dlatego zewnętrzne obrazy na stronach internetowych nie są wyświetlane. Wzory w plikach Markdown i Jupyter również składa Edge; wzory z nieobsługiwanymi poleceniami są wyświetlane jako tekst źródłowy.
 - W przypadku formatów WMV i WMA używane są dekodery dostarczane z systemem Windows. W wersjach N systemu Windows należy najpierw zainstalować pakiet Media Feature Pack firmy Microsoft.
 - Czcionki, które nie są osadzone w pliku PDF lub EPS, są zastępowane czcionkami zainstalowanymi w systemie: czcionką o tej samej nazwie, a jeśli jej brak, podobną czcionką wybraną na podstawie systemu pisma i wyglądu. Dotyczy to także tekstu pionowego.
+- Jeśli plik PDF jest niekompletny, na przykład po przerwanym pobieraniu, wyświetlane są zawarte w nim strony wraz z informacją o brakach. Jeśli dostępna część nie zawiera informacji o stronach, pliku nie można otworzyć.
 - Pliki EPS, PS i starsze pliki AI są renderowane w tle przez program [Ghostscript](https://www.ghostscript.com), który nie ma dostępu do innych plików użytkownika i [wymaga oddzielnej kompilacji](#kompilacja).
 - Bryły 3D w plikach DWG są wyświetlane jako modele krawędziowe. W przypadku formuł programu Excel wyświetlane są wyniki zapisane w pliku.
 

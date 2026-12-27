@@ -85,6 +85,7 @@ pub fn facts(path: &Path, s: &dyn Session) -> Vec<Facts> {
     let mut out = Vec::new();
     let r = report(path, s);
     file(path, &r, &size(path, s), &mut out);
+    written(s, &mut out);
     office(path, s, &mut out);
     book(s, &mut out);
     font(s, &mut out);
@@ -257,6 +258,20 @@ fn file(path: &Path, r: &MetadataReport, size: &str, out: &mut Vec<Facts>) {
     g.done(out);
 }
 
+/// 文字按什么编码读的，接在文件的后面。
+fn written(s: &dyn Session, out: &mut [Facts]) {
+    let Some(c) = crate::coding(s).filter(|c| !c.name.is_empty()) else {
+        return;
+    };
+    let name = match c.picked {
+        Some(_) => ariadne_lang::aside(&c.name, t!("手动指定")),
+        None => c.name,
+    };
+    if let Some(g) = out.first_mut() {
+        g.rows.push((t!("文字编码").into(), name));
+    }
+}
+
 /// 文件有多大。网页这样先换个样子再显示的，说的也是原来的文件。
 pub fn size(path: &Path, s: &dyn Session) -> String {
     let disk = std::fs::metadata(path).ok().filter(|m| m.is_file());
@@ -335,7 +350,14 @@ fn office(path: &Path, s: &dyn Session, out: &mut Vec<Facts>) {
 }
 
 fn book(s: &dyn Session, out: &mut Vec<Facts>) {
-    let Some(b) = s.book() else { return };
+    // 笔记只是借了书的排法。
+    let note = matches!(
+        s.info().format,
+        specular_decode::Format::Markdown | specular_decode::Format::Notebook
+    );
+    let Some(b) = s.book().filter(|_| !note) else {
+        return;
+    };
     let mut g = Group::new(t!("书"));
     g.maybe(t!("书名"), b.title.clone());
     g.add(t!("作者"), ariadne_lang::list(&b.authors));

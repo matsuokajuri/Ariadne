@@ -27,6 +27,7 @@ pub mod geo;
 mod guard;
 mod links;
 pub mod measure;
+mod mend;
 mod remarks;
 mod text;
 pub mod textdoc;
@@ -143,6 +144,8 @@ pub struct Document {
     overlays: Arc<Overlays>,
     /// A picture on a page rendered so far couldn't be decoded.
     lost_pictures: Arc<AtomicBool>,
+    /// The file stops early or is damaged at its end.
+    mended: Option<Mended>,
 }
 
 /// The looks that pages leave out, drawn on first use.
@@ -203,6 +206,34 @@ impl Document {
                 .next()
                 .ok_or(LoadPdfError::Decryption(DecryptionError::PasswordProtected));
         }
+        // What is left of a file that stops early.
+        let (whole, pages) = match &pdf {
+            Ok(p) => (!mend::is_cut((*data).as_ref()), p.pages().len()),
+            Err(LoadPdfError::Invalid) => (false, 0),
+            Err(_) => (true, 0),
+        };
+        let mut mended = None;
+        if !whole || pages == 0 {
+            let better = mend::mend((*data).as_ref(), &Self::open_copy)
+                .and_then(|(copy, m)| Some((Self::open_copy(copy)?, m)))
+                // Without its key, for one, nothing on them can be read.
+                .filter(|(p, _)| p.pages().iter().any(Self::has_content));
+            // The library takes anything with `/Contents` for a page, also a comment, and those
+            // whose content did not arrive.
+            let own = pdf.as_ref().map_or(0, |p| {
+                let pages = p.pages().iter();
+                pages.filter(|p| Self::has_content(p)).count()
+            });
+            match better {
+                Some((p, m)) if p.pages().len() >= own => {
+                    pdf = Ok(p);
+                    mended = Some(m);
+                }
+                _ if own > 0 => mended = Some(Mended::default()),
+                _ if pages > 0 => return Err(OpenError::NoPages),
+                _ => {}
+            }
+        }
         let pdf = pdf.map_err(|e| match e {
             LoadPdfError::Decryption(DecryptionError::PasswordProtected) => OpenError::Protected,
             LoadPdfError::Decryption(_) => OpenError::UnsupportedEncryption,
@@ -218,7 +249,29 @@ impl Document {
             places: Arc::default(),
             overlays: Arc::default(),
             lost_pictures: Arc::default(),
+            mended,
         })
+    }
+
+    fn has_content(page: &hayro::hayro_syntax::page::Page<'_>) -> bool {
+        page.page_stream().is_some_and(|s| !s.is_empty())
+    }
+
+    fn open_copy(data: Vec<u8>) -> Option<Pdf> {
+        let data = Arc::new(data);
+        if let Ok(p) = Pdf::new(Arc::clone(&data)) {
+            return Some(p);
+        }
+        let passwords = PASSWORDS.get()?();
+        let mut open = passwords
+            .into_iter()
+            .filter_map(|p| Pdf::new_with_password(Arc::clone(&data), &p).ok());
+        open.next()
+    }
+
+    /// What is missing of a file that stops early, or is damaged at its end.
+    pub fn mended(&self) -> Option<Mended> {
+        self.mended
     }
 
     /// Number of pages (at least one).
@@ -626,3 +679,5 @@ fn render_page(
 
 #[cfg(test)]
 mod tests;
+
+pub use mend::Mended;

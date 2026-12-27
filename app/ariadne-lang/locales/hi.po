@@ -40,6 +40,70 @@ msgstr "लेआउट के लिए Microsoft Edge का उपयोग �
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "इस पृष्ठ का डेटा क्षतिग्रस्त है। कुछ सामग्री अनुपलब्ध है"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "सरलीकृत चीनी"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "पारंपरिक चीनी"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "जापानी"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "कोरियाई"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "पश्चिमी यूरोपीय"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "मध्य यूरोपीय"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "सिरिलिक"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "रूसी"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "यूनानी"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "तुर्की"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "हिब्रू"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "अरबी"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "बाल्टिक"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "वियतनामी"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "थाई"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "DOS वर्ण"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "DWG का यह संस्करण समर्थित नहीं है"
@@ -59,6 +123,14 @@ msgstr "नाम"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "फ़ोल्डर"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "मैन्युअल रूप से निर्धारित"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "टेक्स्ट एन्कोडिंग"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "फ़ीचर"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "टेक्स्ट एन्कोडिंग"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "चीनी"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "पारंपरिक चीनी"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "लैटिन"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "पश्चिमी यूरोपीय"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "मध्य यूरोपीय"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "वियतनामी"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "जापानी"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "कोरियाई"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "रूसी"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "यूनानी"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "अरबी"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "हिब्रू"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "थाई"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "अंतर्राष्ट्रीय ध्वन्यात्�
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "संशोधक अक्षर और संयोजी चिह्न"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "सिरिलिक"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|क्षतिग्रस्त डेटा का # भाग छोड़ दिया गया|क्षतिग्रस्त डेटा के # भाग छोड़ दिए गए}"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "दिखाए जा सकने वाले पृष्ठ: {all} में से {n}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "अपूर्ण सामग्री वाले पृष्ठ: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "फ़ाइल अपूर्ण है। अंत का डेटा अनुपलब्ध है"
 
@@ -1591,6 +1619,14 @@ msgstr "फ़ाइल में दिखाने योग्य कोई �
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "अभी समर्थित नहीं: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "असमर्थित कमांड वाले सूत्र, जो मूल पाठ के रूप में दिखाए गए हैं: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "लेआउट के लिए Microsoft Edge उपलब्ध नहीं है। सूत्र मूल पाठ के रूप में दिखाए गए हैं"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "सिस्टम सेटिंग का उपयोग करे�
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "इंटरफ़ेस भाषा के समान"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "सरलीकृत चीनी"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "वर्तमान चित्र कॉपी करें"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "चित्र कॉपी करें"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "अपने आप पहचानें"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

@@ -1,5 +1,5 @@
-//! The character set of a text file: a byte-order mark says it; valid UTF-8 is UTF-8; DOS
-//! art (`.nfo`, `.diz`) that is not UTF-8 is code page 437; anything else is guessed among
+//! The character set of a text file: a byte-order mark says it; UTF-16 without one is known
+//! by its shape; valid UTF-8 is UTF-8; DOS art (`.nfo`, `.diz`) that is not UTF-8 is code page 437; anything else is guessed among
 //! the legacy code pages (`specular_subs::charset`). Bytes that are not text (NULs outside
 //! UTF-16, many control characters) are refused as binary.
 
@@ -25,6 +25,32 @@ pub enum Charset {
 }
 
 impl Charset {
+    /// The set `encoding_rs` calls `e`.
+    pub fn of(e: &'static Encoding) -> Charset {
+        if e == encoding_rs::UTF_8 {
+            Charset::Utf8
+        } else if e == encoding_rs::UTF_16LE {
+            Charset::Utf16Le
+        } else if e == encoding_rs::UTF_16BE {
+            Charset::Utf16Be
+        } else {
+            Charset::Legacy(e)
+        }
+    }
+
+    /// The length of this set's own byte-order mark at the start of `b`.
+    pub fn mark(self, b: &[u8]) -> usize {
+        let mark: &[u8] = match self {
+            Charset::Utf8 => b"\xEF\xBB\xBF",
+            Charset::Utf16Le => b"\xFF\xFE",
+            Charset::Utf16Be => b"\xFE\xFF",
+            Charset::Utf32Le => b"\xFF\xFE\0\0",
+            Charset::Utf32Be => b"\0\0\xFE\xFF",
+            Charset::Cp437 | Charset::Legacy(_) => b"",
+        };
+        if b.starts_with(mark) { mark.len() } else { 0 }
+    }
+
     /// Its name as the info panel shows it.
     pub fn name(self) -> &'static str {
         match self {
@@ -135,36 +161,16 @@ pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> 
         };
         return Some(Detected { charset, bom });
     }
-    let nuls = sample.iter().filter(|&&b| b == 0).count();
-    if nuls > 0 {
-        // UTF-16 without a mark: one byte of most pairs is zero.
-        let even = sample.iter().step_by(2).filter(|&&b| b == 0).count();
-        let odd = sample
-            .iter()
-            .skip(1)
-            .step_by(2)
-            .filter(|&&b| b == 0)
-            .count();
-        let pairs = sample.len() / 2;
-        return if pairs > 0 && odd * 10 >= pairs * 7 && even * 20 < pairs {
-            Some(Detected {
-                charset: Charset::Utf16Le,
-                bom: 0,
-            })
-        } else if pairs > 0 && even * 10 >= pairs * 7 && odd * 20 < pairs {
-            Some(Detected {
-                charset: Charset::Utf16Be,
-                bom: 0,
-            })
-        } else {
-            None
-        };
+    if let Some(e) = specular_subs::charset::utf16_unmarked(sample) {
+        let charset = Charset::of(e);
+        return Some(Detected { charset, bom: 0 });
     }
-    // Control characters other than layout (tab, newlines, form feed), backspace, escape
-    // (terminal colours in logs) and DOS's end-of-file mark.
+    if sample.contains(&0) {
+        return None;
+    }
     let controls = sample
         .iter()
-        .filter(|&&b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r' | 0x0C | 0x08 | 0x1B | 0x1A))
+        .filter(|&&b| specular_subs::charset::is_stray(b))
         .count();
     if !dos && controls * 20 > sample.len().max(1) {
         return None;
@@ -180,15 +186,7 @@ pub fn detect(sample: &[u8], dos: bool, hint: Option<&str>) -> Option<Detected> 
             .rposition(|&b| b == b'\n')
             .map_or(sample.len(), |i| i + 1);
         let e = specular_subs::charset::detect(&sample[..cut], hint);
-        if e == encoding_rs::UTF_8 {
-            Charset::Utf8
-        } else if e == encoding_rs::UTF_16LE {
-            Charset::Utf16Le
-        } else if e == encoding_rs::UTF_16BE {
-            Charset::Utf16Be
-        } else {
-            Charset::Legacy(e)
-        }
+        Charset::of(e)
     };
     Some(Detected { charset, bom: 0 })
 }
@@ -220,6 +218,41 @@ mod tests {
         assert_eq!(
             d("\0h\0e\0l\0l\0o".as_bytes(), false),
             Some((Charset::Utf16Be, 0))
+        );
+        // UTF-16 in other scripts, as Windows programs save it without saying so.
+        for text in [
+            "第一章　离别\r\n\r\n　　他说：“我们走吧。”\r\n",
+            "没有换行的一行字，只有标点。",
+            "你好世界\r\n",
+            "吾輩は猫である。名前はまだ無い。\r\nどこで生れたかとんと見当がつかぬ。\r\n",
+            "죽는 날까지 하늘을 우러러 한 점 부끄럼이 없기를\r\n",
+            "Все счастливые семьи похожи друг на друга.\r\n",
+            "כל המשפחות המאושרות דומות זו לזו\r\n",
+            "Bush hid the facts",
+        ] {
+            let le: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            let be: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+            assert_eq!(d(&le, false), Some((Charset::Utf16Le, 0)), "{text}");
+            assert_eq!(d(&be, false), Some((Charset::Utf16Be, 0)), "{text}");
+            assert_eq!(d(text.as_bytes(), false), Some((Charset::Utf8, 0)));
+            let (gbk, _, lossy) = encoding_rs::GB18030.encode(text);
+            let utf16 = [Some(Charset::Utf16Le), Some(Charset::Utf16Be)];
+            assert!(lossy || !utf16.contains(&d(&gbk, false).map(|d| d.0)));
+            let (sjis, _, lossy) = encoding_rs::SHIFT_JIS.encode(text);
+            assert!(lossy || !utf16.contains(&d(&sjis, false).map(|d| d.0)));
+        }
+        // 16-bit samples, strings with NULs between them and executables are not text.
+        let ramp = |from: u16, step: u16| -> Vec<u8> {
+            (0..4000u16)
+                .flat_map(|i| (from + i % 900 * step).to_le_bytes())
+                .collect()
+        };
+        for (from, step) in [(0, 1), (0x410, 1), (20_000, 7), (30_000, 1), (0x3000, 1)] {
+            assert_eq!(d(&ramp(from, step), false), None, "{from}");
+        }
+        assert_eq!(
+            d(b"PATH=/bin\0HOME=/root\0USER=me\0TERM=xterm\0", false),
+            None
         );
         assert_eq!(
             d("plain ascii\n".as_bytes(), false),

@@ -15,7 +15,7 @@ use specular_decode::{
     Result, Session,
 };
 pub use specular_epub::Side;
-use specular_epub::{Book, Direction, decode_text, resolve};
+use specular_epub::{Book, Direction, HtmlDoc, PageSetup, decode_text, resolve};
 
 use crate::plain::{Leaf, Taste, leaf, taste};
 use crate::remarks;
@@ -74,6 +74,33 @@ fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Sess
     }
     remarks::put(source, told);
     specular_decode::open_book(book, Arc::clone(source), format)
+}
+
+/// 请 Edge 排好一份转成网页的文档，纸张和内置引擎排的一样；`lost`：有图片没找到。
+pub fn print(
+    doc: &HtmlDoc,
+    source: &Arc<Source>,
+    format: Format,
+    lost: bool,
+) -> Result<Arc<dyn Session>> {
+    let failed = |e: String| DecodeError::Malformed(e);
+    let book = Book::open_html(doc, &Default::default()).map_err(|e| failed(e.to_string()))?;
+    let setter = typesetter().ok_or_else(|| failed("no browser".into()))?;
+    let texts = Texts::read(&book);
+    if texts.docs.iter().map(|d| d.1.len()).sum::<usize>() > MOST_TEXT {
+        return Err(failed("too long".into()));
+    }
+    let mut print = Print::new(&book, texts);
+    let usual = PageSetup::default();
+    print.leaf = Leaf {
+        size: (usual.width, usual.height),
+        margin: usual.margin,
+        letters: 1.0,
+    };
+    if lost {
+        print.lost = Mutex::new(HashSet::from([String::new()]));
+    }
+    print.run(setter, source, format)
 }
 
 /// 书里的文字部分：正文各章和样式表。
@@ -328,6 +355,7 @@ impl<'a> Print<'a> {
         };
         format!(
             "html{{font-family:Georgia,{east},serif;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}}\
+             pre,code,kbd,samp,tt{{font-family:Consolas,{east},monospace}}pre,:not(pre)>code,kbd,samp,tt{{font-size:.9em}}\
              body{{margin:0}}img,svg,video{{max-width:100%;max-height:100vh;object-fit:contain}}\
              pre{{white-space:pre-wrap;overflow-wrap:anywhere}}h1,h2,h3,h4,h5,h6{{break-after:avoid;line-height:1.3}}\
              p{{orphans:2;widows:2}}tr,img,svg,figure{{break-inside:avoid}}"
@@ -574,6 +602,7 @@ impl Batch for Print<'_> {
             "host": HOST, "lang": self.lang, "base": self.base(), "last": self.last(),
             "line": self.taste.line,
             "marks": self.marks[i], "size": [w, h],
+            "wide": self.shrunk().size.0 - 2.0 * self.shrunk().margin,
             "fixed": self.spine_of(i).is_some_and(|s| self.book.is_fixed(s)),
         });
         format!("{SCRIPT}({o})")

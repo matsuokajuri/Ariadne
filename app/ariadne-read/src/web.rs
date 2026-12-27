@@ -21,6 +21,7 @@ use specular_decode::{DecodeError, Format, Result, Session};
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
 use crate::accents;
+use crate::coding;
 use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
 use crate::site::{Kind, Site};
@@ -69,6 +70,8 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 /// 印好的网页。
 struct Printed {
     pdf: Vec<u8>,
+    /// 网页是什么编码；不归用户指定的（单文件网页）没有。
+    coding: Option<String>,
     /// 有几个图片和样式没加载。
     lost: usize,
 }
@@ -84,6 +87,9 @@ impl Printed {
             )
         });
         remarks::put(&pdf, lost.into_iter().collect());
+        if let Some(name) = self.coding {
+            coding::note(&pdf, source, &name);
+        }
         crate::registry().open_as(pdf, Format::Pdf)
     }
 }
@@ -662,6 +668,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
         b.ask("Emulation.setScriptExecutionDisabled", off)?;
     }
     let page = site.address();
+    let told = site.told().map(str::to_owned);
     b.site = Some(site);
     b.ask(
         "Fetch.enable",
@@ -695,6 +702,14 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
             break;
         }
     }
+    let coding = match told {
+        Some(t) if t.is_empty() => {
+            let ask = json!({ "expression": "document.characterSet", "returnByValue": true });
+            let r = b.ask("Runtime.evaluate", ask)?;
+            r["result"]["value"].as_str().map(str::to_owned)
+        }
+        t => t,
+    };
     b.mend()?;
     let seen = &seen["result"]["value"];
     let wide = seen[0].as_f64().unwrap_or(WIDTH).clamp(WIDTH, WIDEST);
@@ -720,6 +735,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     )?;
     Ok(Printed {
         pdf: bytes_of(&pdf)?,
+        coding,
         lost: b.site.as_ref().map_or(0, Site::lost),
     })
 }

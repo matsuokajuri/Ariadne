@@ -231,6 +231,19 @@ export global Find {
     callback picked(string);
 }
 
+// 文字文件的编码
+export global Coding {
+    // 这个文件的编码可以指定
+    in property <bool> shown;
+    // 现在按什么读的；不知道的是空的
+    in property <string> name;
+    in property <[Choice]> ways;
+    // 自动检测
+    in property <bool> auto: true;
+    // -1 是自动检测
+    callback pick(int);
+}
+
 // 交给编辑软件
 export global Edit {
     // 会用哪个程序；不知道用什么是空的

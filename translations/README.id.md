@@ -65,7 +65,7 @@ Setiap lapisan dapat ditampilkan atau disembunyikan, jarak antara dua titik dapa
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Antarmuka musik: sampul dan tombol pemutaran di sebelah kiri, lirik yang tersinkron di tengah, daftar trek di sebelah kanan"></picture>
 <h3>Musik</h3>
-Sampul, lirik, dan trek dalam folder yang sama ditampilkan bersamaan. Lirik bergulir mengikuti pemutaran; klik salah satu baris untuk melompat ke posisi tersebut.
+Sampul, lirik, dan trek dalam folder yang sama ditampilkan bersamaan. Lirik bergulir mengikuti pemutaran; klik salah satu baris untuk melompat ke posisi tersebut. Trek yang berurutan diputar tanpa jeda.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="Antarmuka MIDI: papan tuts piano di sebelah kiri, not yang diwarnai menurut bagian di tengah, daftar bagian di sebelah kanan"></picture>
@@ -88,6 +88,7 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 - **Komentar dan perubahan terlacak**: komentar dalam dokumen PDF, Word, dan PowerPoint tercantum di sebelah kiri; klik salah satu komentar untuk menuju ke posisinya. Tampilan dokumen dengan perubahan terlacak dapat dialihkan antara “Versi akhir” dan “Tampilkan perubahan”.
 - **Dokumen yang dilindungi kata sandi**: masukkan kata sandi untuk melihat dokumen PDF dan Office yang terenkripsi. Kata sandi tidak ditulis ke disk.
 - **Subtitel**: mendukung subtitel SRT, ASS, dan subtitel grafis Blu-ray, baik yang disematkan maupun dalam file terpisah, dengan deteksi pengodean teks otomatis. Subtitel ASS mempertahankan posisi, warna, dan animasi aslinya.
+- **Pengodean teks**: pengodean file teks, tabel, dan halaman web dideteksi secara otomatis dan juga dapat ditetapkan secara manual. Pilihan diingat untuk setiap file.
 - **Trek audio dan kecepatan**: gambar tidak terputus saat trek audio diganti. Kecepatan pemutaran dapat diatur dari 0,5 hingga 3 kali tanpa mengubah tinggi nada.
 - **Melanjutkan dari posisi terakhir**: posisi dalam video panjang, buku audio, dokumen, dan buku elektronik disimpan, beserta subtitel dan trek audio yang dipilih.
 - **Pendekodean perangkat keras**: H.264, HEVC, AV1, dan VP9 didekode oleh kartu grafis; jika kartu grafis tidak mendukungnya, program otomatis beralih ke pendekodean perangkat lunak.
@@ -114,9 +115,10 @@ Pendekodean disediakan oleh pustaka [Specular](https://github.com/amazynk/specul
 | **Font** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medis dan ilmiah** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Tata letak dokumen Word, PowerPoint, RTF, ODT, ODP, dan halaman web diproses di latar belakang oleh browser Edge bawaan Windows. Jaringan tidak diakses selama proses ini sehingga gambar eksternal di halaman web tidak ditampilkan.
+- Tata letak dokumen Word, PowerPoint, RTF, ODT, ODP, dan halaman web diproses di latar belakang oleh browser Edge bawaan Windows. Jaringan tidak diakses selama proses ini sehingga gambar eksternal di halaman web tidak ditampilkan. Rumus dalam file Markdown dan Jupyter juga ditata oleh Edge; rumus dengan perintah yang tidak didukung ditampilkan sebagai teks sumber.
 - WMV dan WMA menggunakan dekoder bawaan Windows. Pada edisi Windows N, Paket Fitur Media (Media Feature Pack) dari Microsoft harus diinstal terlebih dahulu.
 - Font yang tidak disematkan dalam file PDF atau EPS diganti dengan font yang terinstal di sistem: font dengan nama yang sama jika tersedia, atau font serupa yang dipilih berdasarkan jenis aksara dan bentuk hurufnya. Hal ini juga berlaku untuk teks vertikal.
+- Jika file PDF tidak lengkap, misalnya karena unduhan terputus, halaman yang ada ditampilkan beserta keterangan tentang bagian yang tidak ada. Jika bagian yang tersedia tidak memuat informasi halaman, file tidak dapat dibuka.
 - File EPS, PS, dan AI versi lama dirender di latar belakang oleh [Ghostscript](https://www.ghostscript.com), yang tidak memiliki akses ke file Anda yang lain dan [harus dikompilasi secara terpisah](#kompilasi).
 - Objek padat 3D dalam file DWG ditampilkan sebagai rangka kawat. Rumus Excel menampilkan hasil perhitungan yang tersimpan dalam file.
 

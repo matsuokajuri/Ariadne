@@ -10,6 +10,7 @@ use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
 use specular_textdoc::{Charset, TextFile};
 
 use crate::code::Paint;
+use crate::coding;
 use crate::page::{Mark, Pages, Rgba, Sheet, session};
 use crate::typeset::{Line, Look, Setting, is_east, setter, shared};
 
@@ -644,22 +645,21 @@ pub fn bytes(source: &Arc<Source>) -> specular_textdoc::Bytes {
     Arc::new(Bytes(Arc::clone(source)))
 }
 
+/// 当不了文字、表格的原因。
+pub fn refused(e: specular_textdoc::Error) -> DecodeError {
+    match e {
+        specular_textdoc::Error::Binary => {
+            DecodeError::Unsupported("the file holds binary data, not text".into())
+        }
+        e => DecodeError::Unsupported(e.to_string()),
+    }
+}
+
 pub fn text_file(bytes: specular_textdoc::Bytes, dos: bool) -> Result<TextFile> {
-    let open = |b| {
-        TextFile::open(b, dos, &|| false).map_err(|e| match e {
-            specular_textdoc::Error::Binary => {
-                DecodeError::Unsupported("the file holds binary data, not text".into())
-            }
-            e => DecodeError::Unsupported(e.to_string()),
-        })
-    };
-    let file = open(bytes)?;
+    let file = TextFile::open(Arc::clone(&bytes), dos, &|| false).map_err(refused)?;
     if chinese_first(file.charset, file.body()) {
-        let text = encoding_rs::GBK
-            .decode_without_bom_handling(file.body())
-            .0
-            .into_owned();
-        return open(Arc::new(text));
+        let gbk = Charset::Legacy(encoding_rs::GBK);
+        return TextFile::open_as(bytes, gbk, &|| false).map_err(refused);
     }
     Ok(file)
 }
@@ -698,8 +698,14 @@ pub fn chinese_first(guess: Charset, body: &[u8]) -> bool {
     common >= 2 && common * 100 >= all * 85 && !korean
 }
 
+/// 用户指定过编码的，照指定的读。
 pub fn source_file(source: &Arc<Source>, dos: bool) -> Result<TextFile> {
-    text_file(bytes(source), dos)
+    let file = match coding::picked(source) {
+        Some(c) => TextFile::open_as(bytes(source), c, &|| false).map_err(refused)?,
+        None => text_file(bytes(source), dos)?,
+    };
+    coding::note(source, source, file.charset.name());
+    Ok(file)
 }
 
 pub fn open(source: Arc<Source>, kind: Kind, format: Format) -> Result<Arc<dyn Session>> {

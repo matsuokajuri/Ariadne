@@ -159,6 +159,9 @@ fn dxf_model_space_in_millimetres() {
     };
     let len = r.cal.distance(p(0.0, 0.0), p(5000.0, 0.0));
     assert!(near(len, 5000.0, 1e-9), "{len}");
+    let at = p(1234.5, -20.0);
+    let (x, y) = s.drawing().unwrap().coordinates(None, at.x, at.y).unwrap();
+    assert!(near(x, 1234.5, 1e-9) && near(y, -20.0, 1e-9), "{x} {y}");
     assert_eq!(format_chain(len, &r.distance).unwrap(), "5000.0 mm");
     // Without a dimension scale model space prints at 1:1.
     assert_eq!(ds.ratio, 1.0);
@@ -203,6 +206,10 @@ fn dxf_imperial_by_measurement_in_architectural_style() {
 fn dxf_unitless_has_no_scale() {
     let s = open("none.dxf", dxf(&[], &line(0.0, 0.0, 10.0, 0.0, false)));
     assert!(s.drawing_scale().is_none());
+    // But it has coordinates.
+    let at = to_stored(s.as_ref()) * Point::new(7.0, 3.0);
+    let (x, y) = s.drawing().unwrap().coordinates(None, at.x, at.y).unwrap();
+    assert!(near(x, 7.0, 1e-9) && near(y, 3.0, 1e-9), "{x} {y}");
 }
 
 #[test]
@@ -250,6 +257,8 @@ fn dxf_layout_viewports_measure_model_space() {
         );
         let len = r.cal.distance(P::new(a.x, a.y), P::new(b.x, b.y));
         assert!(near(len, 4.0, 1e-9), "viewport {}: {len}", vi + 1);
+        let (x, y) = sheet.coordinates(r.viewport, b.x, b.y).unwrap();
+        assert!(near(x, 4.0, 1e-9) && near(y, 0.0, 1e-9), "{x} {y}");
         // A 2 × 1 m rectangle is 2 m².
         let (p, q) = (
             t * (vp.transform * Point::new(1.0, 0.0)),

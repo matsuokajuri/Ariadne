@@ -40,6 +40,70 @@ msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page ; certains �
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Les données de cette page sont endommagées. Une partie du contenu manque"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "Chinois simplifié"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "Chinois traditionnel"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "Japonais"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "Coréen"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "Europe occidentale"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "Europe centrale"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "Cyrillique"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "Russe"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "Grec"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "Turc"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "Hébreu"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "Arabe"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "Balte"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "Vietnamien"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "Thaï"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "Caractères DOS"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Cette version de DWG n’est pas prise en charge"
@@ -59,6 +123,14 @@ msgstr "Nom"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "Dossier"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "Défini manuellement"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Encodage du texte"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "Entités"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "Encodage du texte"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "Chinois"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "Chinois traditionnel"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "Latin"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "Europe occidentale"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "Europe centrale"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "Vietnamien"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "Japonais"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "Coréen"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "Russe"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "Grec"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "Arabe"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "Hébreu"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "Thaï"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "Alphabet phonétique international"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "Lettres modificatives et diacritiques"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "Cyrillique"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|# section endommagée a été ignorée|# sections endommagées ont été ignorées}"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "Pages pouvant être affichées : {n} sur {all}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "Pages au contenu incomplet : {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "Le fichier est incomplet. Des données manquent à la fin"
 
@@ -1591,6 +1619,14 @@ msgstr "Le fichier ne contient aucun contenu affichable"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "Pas encore pris en charge : {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "Formules contenant des commandes non prises en charge, affichées sous forme de texte source : {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "Microsoft Edge n’est pas disponible pour la mise en page. Les formules sont affichées sous forme de texte source"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "Comme le système"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "Comme l’interface"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "Chinois simplifié"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "Copier l’image actuelle"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "Copier l’image"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "Détection automatique"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

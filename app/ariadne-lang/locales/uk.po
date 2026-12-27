@@ -40,6 +40,70 @@ msgstr "Не вдалося використати Microsoft Edge для вер�
 msgid "此页数据已损坏，部分内容缺失"
 msgstr "Дані цієї сторінки пошкоджено, частина вмісту відсутня"
 
+#: ariadne-read/src/coding.rs
+msgid "简体中文"
+msgstr "Китайська (спрощена)"
+
+#: ariadne-read/src/coding.rs
+msgid "繁体中文"
+msgstr "Китайська (традиційна)"
+
+#: ariadne-read/src/coding.rs
+msgid "日文"
+msgstr "Японська"
+
+#: ariadne-read/src/coding.rs
+msgid "韩文"
+msgstr "Корейська"
+
+#: ariadne-read/src/coding.rs
+msgid "西欧"
+msgstr "Західноєвропейська"
+
+#: ariadne-read/src/coding.rs
+msgid "中欧"
+msgstr "Центральноєвропейська"
+
+#: ariadne-read/src/coding.rs
+msgid "西里尔文"
+msgstr "Кирилиця"
+
+#: ariadne-read/src/coding.rs
+msgid "俄文"
+msgstr "Російська"
+
+#: ariadne-read/src/coding.rs
+msgid "希腊文"
+msgstr "Грецька"
+
+#: ariadne-read/src/coding.rs
+msgid "土耳其文"
+msgstr "Турецька"
+
+#: ariadne-read/src/coding.rs
+msgid "希伯来文"
+msgstr "Іврит"
+
+#: ariadne-read/src/coding.rs
+msgid "阿拉伯文"
+msgstr "Арабська"
+
+#: ariadne-read/src/coding.rs
+msgid "波罗的海文字"
+msgstr "Балтійська"
+
+#: ariadne-read/src/coding.rs
+msgid "越南文"
+msgstr "В'єтнамська"
+
+#: ariadne-read/src/coding.rs
+msgid "泰文"
+msgstr "Тайська"
+
+#: ariadne-read/src/coding.rs
+msgid "DOS 字符"
+msgstr "Символи DOS"
+
 #: ariadne-read/src/dwg/mod.rs
 msgid "不支持此版本的 DWG"
 msgstr "Ця версія DWG не підтримується"
@@ -59,6 +123,14 @@ msgstr "Ім'я"
 #: ariadne-read/src/facts.rs
 msgid "文件夹"
 msgstr "Папка"
+
+#: ariadne-read/src/facts.rs
+msgid "手动指定"
+msgstr "Задано вручну"
+
+#: ariadne-read/src/facts.rs
+msgid "文字编码"
+msgstr "Кодування тексту"
 
 #: ariadne-read/src/facts.rs
 msgid "文档"
@@ -552,10 +624,6 @@ msgid "要素"
 msgstr "Об'єкти"
 
 #: ariadne-read/src/facts.rs
-msgid "文字编码"
-msgstr "Кодування тексту"
-
-#: ariadne-read/src/facts.rs
 msgid "{n} 个"
 msgstr "{n}"
 
@@ -680,52 +748,8 @@ msgid "中文"
 msgstr "Китайська"
 
 #: ariadne-read/src/fonts.rs
-msgid "繁体中文"
-msgstr "Китайська (традиційна)"
-
-#: ariadne-read/src/fonts.rs
 msgid "拉丁文"
 msgstr "Латиниця"
-
-#: ariadne-read/src/fonts.rs
-msgid "西欧"
-msgstr "Західноєвропейська"
-
-#: ariadne-read/src/fonts.rs
-msgid "中欧"
-msgstr "Центральноєвропейська"
-
-#: ariadne-read/src/fonts.rs
-msgid "越南文"
-msgstr "В'єтнамська"
-
-#: ariadne-read/src/fonts.rs
-msgid "日文"
-msgstr "Японська"
-
-#: ariadne-read/src/fonts.rs
-msgid "韩文"
-msgstr "Корейська"
-
-#: ariadne-read/src/fonts.rs
-msgid "俄文"
-msgstr "Російська"
-
-#: ariadne-read/src/fonts.rs
-msgid "希腊文"
-msgstr "Грецька"
-
-#: ariadne-read/src/fonts.rs
-msgid "阿拉伯文"
-msgstr "Арабська"
-
-#: ariadne-read/src/fonts.rs
-msgid "希伯来文"
-msgstr "Іврит"
-
-#: ariadne-read/src/fonts.rs
-msgid "泰文"
-msgstr "Тайська"
 
 #: ariadne-read/src/fonts.rs
 msgid "天城文"
@@ -822,10 +846,6 @@ msgstr "Міжнародний фонетичний алфавіт"
 #: ariadne-read/src/fonts.rs
 msgid "修饰符号和附加符号"
 msgstr "Модифікатори та комбіновані знаки"
-
-#: ariadne-read/src/fonts.rs
-msgid "西里尔文"
-msgstr "Кирилиця"
 
 #: ariadne-read/src/fonts.rs
 msgid "叙利亚文"
@@ -1292,6 +1312,14 @@ msgid "已跳过 {n} 处损坏的数据"
 msgstr "{n|Пропущено # пошкоджений фрагмент даних|Пропущено # пошкоджені фрагменти даних|Пропущено # пошкоджених фрагментів даних}"
 
 #: ariadne-read/src/lib.rs
+msgid "共 {all} 页，仅 {n} 页可以显示"
+msgstr "Доступно сторінок: {n} з {all}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 页的内容不完整"
+msgstr "Сторінки з неповним вмістом: {n}"
+
+#: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
 msgstr "Файл неповний, відсутні дані в кінці"
 
@@ -1591,6 +1619,14 @@ msgstr "Файл не містить даних для відображення"
 #: ariadne-read/src/lib.rs
 msgid "暂不支持：{what}"
 msgstr "Поки що не підтримується: {what}"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个公式包含不支持的命令，按原文显示"
+msgstr "Формули з непідтримуваними командами, показані вихідним текстом: {n}"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
+msgstr "Верстання за допомогою Microsoft Edge недоступне. Формули показано вихідним текстом"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -2770,10 +2806,6 @@ msgstr "Як у системі"
 #: ariadne/src/app/options.rs
 msgid "跟随界面语言"
 msgstr "Як мова інтерфейсу"
-
-#: ariadne/src/app/options.rs
-msgid "简体中文"
-msgstr "Китайська (спрощена)"
 
 #: ariadne/src/app/options.rs
 msgid "{name}（未连接）"
@@ -5787,6 +5819,10 @@ msgstr "Копіювати поточний кадр"
 #: ariadne/ui/app.slint
 msgid "复制图片"
 msgstr "Копіювати зображення"
+
+#: ariadne/ui/app.slint
+msgid "自动检测"
+msgstr "Визначати автоматично"
 
 #: ariadne/ui/app.slint
 msgid "选择编辑软件…"

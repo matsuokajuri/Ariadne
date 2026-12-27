@@ -65,7 +65,7 @@ La rotellina del mouse regola lo zoom, il trascinamento sposta l’immagine. La 
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Interfaccia per la musica: a sinistra la copertina e i pulsanti di riproduzione, al centro il testo sincronizzato del brano, a destra l’elenco dei brani"></picture>
 <h3>Musica</h3>
-La copertina, il testo del brano e gli altri brani della stessa cartella sono visualizzati insieme. Il testo scorre in sincronia con la riproduzione; facendo clic su un verso si passa al punto corrispondente.
+La copertina, il testo del brano e gli altri brani della stessa cartella sono visualizzati insieme. Il testo scorre in sincronia con la riproduzione; facendo clic su un verso si passa al punto corrispondente. I brani consecutivi vengono riprodotti senza interruzioni.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="Interfaccia MIDI: a sinistra una tastiera di pianoforte, al centro le note colorate in base alla parte, a destra l’elenco delle parti"></picture>
@@ -88,6 +88,7 @@ Inoltre, i controlli video sono visualizzati sull’immagine e scompaiono quando
 - **Commenti e revisioni**: i commenti dei documenti PDF, Word e PowerPoint sono elencati a sinistra; facendo clic su un commento si passa al punto corrispondente. Nei documenti con revisioni è possibile alternare “Versione finale” e “Mostra revisioni”.
 - **Documenti protetti da password**: i documenti PDF e Office crittografati vengono visualizzati dopo l’immissione della password. Le password non vengono scritte su disco.
 - **Sottotitoli**: sono supportati i sottotitoli SRT, ASS e grafici Blu-ray, incorporati o esterni; la codifica del testo viene rilevata automaticamente. I sottotitoli ASS mantengono la posizione, i colori e le animazioni originali.
+- **Codifica del testo**: la codifica di file di testo, tabelle e pagine Web viene rilevata automaticamente e può anche essere impostata manualmente. La scelta viene memorizzata per ogni file.
 - **Tracce audio e velocità**: il cambio di traccia audio non interrompe l’immagine. La velocità di riproduzione va da 0,5× a 3×, senza variazioni di tonalità.
 - **Ripresa dall’ultima posizione**: vengono memorizzati la posizione nei video lunghi, negli audiolibri, nei documenti e negli e-book, nonché i sottotitoli e la traccia audio selezionati.
 - **Decodifica hardware**: H.264, HEVC, AV1 e VP9 vengono decodificati dalla scheda video; se la scheda non li supporta, si passa automaticamente alla decodifica software.
@@ -114,9 +115,10 @@ La decodifica è affidata alle librerie di [Specular](https://github.com/amazynk
 | **Tipi di carattere** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medicina e scienza** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- L’impaginazione dei file Word, PowerPoint, RTF, ODT e ODP e delle pagine Web viene eseguita in background dal browser Edge incluso in Windows. Durante questa operazione non viene effettuato alcun accesso alla rete, pertanto le immagini esterne delle pagine Web non vengono visualizzate.
+- L’impaginazione dei file Word, PowerPoint, RTF, ODT e ODP e delle pagine Web viene eseguita in background dal browser Edge incluso in Windows. Durante questa operazione non viene effettuato alcun accesso alla rete, pertanto le immagini esterne delle pagine Web non vengono visualizzate. Anche le formule nei file Markdown e Jupyter vengono impaginate da Edge; quelle con comandi non supportati vengono visualizzate come testo originale.
 - Per WMV e WMA vengono usati i decodificatori inclusi in Windows. Nelle edizioni N di Windows è necessario installare prima il Media Feature Pack di Microsoft.
 - I tipi di carattere non incorporati nei file PDF ed EPS vengono sostituiti con quelli installati nel sistema: se disponibile, viene usato un tipo di carattere con lo stesso nome; altrimenti ne viene scelto uno simile in base al sistema di scrittura e all’aspetto. Ciò vale anche per il testo verticale.
+- Se un file PDF è incompleto, ad esempio dopo un download interrotto, vengono visualizzate le pagine presenti con l’indicazione di ciò che manca. Se la parte disponibile non contiene informazioni sulle pagine, il file non può essere aperto.
 - Il rendering dei file EPS e PS e dei file AI meno recenti viene eseguito in background da [Ghostscript](https://www.ghostscript.com), che non ha accesso agli altri file dell’utente e [deve essere compilato separatamente](#compilazione).
 - I solidi 3D nei file DWG sono visualizzati in wireframe. Per le formule di Excel vengono mostrati i risultati salvati nel file.
 

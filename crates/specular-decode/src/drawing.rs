@@ -88,6 +88,28 @@ impl DrawingPage {
         self.prepared.sheets.get(self.sheet)
     }
 
+    /// Where stored point `(x, y)` is in the drawing's own coordinates, in the unit the
+    /// region of [`Self::drawing_scale`] with this viewport number (none: the sheet) measures
+    /// in. CAD sheets only; one that does not say its unit has coordinates all the same.
+    pub fn coordinates(&self, viewport: Option<usize>, x: f64, y: f64) -> Option<(f64, f64)> {
+        let sheet = self.prepared.scene.sheets.get(self.sheet)?;
+        let su = sheet.units?;
+        let (code, to) = match viewport {
+            Some(n) => {
+                let vp = sheet.viewports.get(n.checked_sub(1)?)?;
+                (su.model, self.to_stored * vp.transform)
+            }
+            None => (su.code, self.to_stored),
+        };
+        let k = unit_of_code(code).map_or(1.0, |u| u.1);
+        let det = to.determinant();
+        if !det.is_finite() || det == 0.0 {
+            return None;
+        }
+        let p = to.inverse() * specular_vector::kurbo::Point::new(x, y);
+        (p.x.is_finite() && p.y.is_finite()).then_some((p.x * k, p.y * k))
+    }
+
     /// A CAD sheet's scale: model space in its own units; a layout's viewports in model units
     /// at their scale, and the paper outside them in paper units.
     pub fn drawing_scale(&self) -> Option<DrawingScale> {

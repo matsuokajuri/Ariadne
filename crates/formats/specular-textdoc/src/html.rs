@@ -275,7 +275,7 @@ fn style(css: &str) -> String {
 }
 
 /// Whether a colour is too light to read on white paper.
-fn pale(c: &str) -> bool {
+pub(crate) fn pale(c: &str) -> bool {
     let rgb: Vec<f32> = if let Some(h) = c.strip_prefix('#').filter(|h| h.is_ascii()) {
         let n = if h.len() < 6 { 1 } else { 2 };
         (0..3)

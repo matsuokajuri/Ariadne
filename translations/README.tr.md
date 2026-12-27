@@ -65,7 +65,7 @@ Katmanlar tek tek açılıp kapatılabilir ve iki nokta arasındaki uzaklık öl
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/music-dark.webp"><img src="../.github/assets/ariadne/en/music-light.webp" alt="Müzik arabirimi: solda kapak ve oynatma düğmeleri, ortada eşzamanlı şarkı sözleri, sağda parça listesi"></picture>
 <h3>Müzik</h3>
-Kapak, şarkı sözleri ve aynı klasördeki parçalar birlikte gösterilir. Sözler oynatmayla eşzamanlı olarak kayar; bir satıra tıkladığınızda o konuma geçilir.
+Kapak, şarkı sözleri ve aynı klasördeki parçalar birlikte gösterilir. Sözler oynatmayla eşzamanlı olarak kayar; bir satıra tıkladığınızda o konuma geçilir. Art arda gelen parçalar kesintisiz çalınır.
 </td>
 <td width="50%" valign="top">
 <picture><source media="(prefers-color-scheme: dark)" srcset="../.github/assets/ariadne/en/midi-dark.webp"><img src="../.github/assets/ariadne/en/midi-light.webp" alt="MIDI arabirimi: solda piyano klavyesi, ortada partilere göre renklendirilmiş notalar, sağda parti listesi"></picture>
@@ -88,6 +88,7 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 - **Açıklamalar ve izlenen değişiklikler**: PDF, Word ve PowerPoint belgelerindeki açıklamalar solda listelenir; ilgili konuma gitmek için açıklamaya tıklayın. İzlenen değişiklik içeren belgelerde “Nihai sürüm” ve “Değişiklikleri göster” arasında geçiş yapılabilir.
 - **Parola korumalı belgeler**: şifrelenmiş PDF ve Office belgelerini görüntülemek için parolayı girin. Parolalar diske yazılmaz.
 - **Altyazı**: SRT, ASS ve Blu-ray grafik altyazıları hem gömülü hem de harici olarak desteklenir, metin kodlaması otomatik olarak algılanır. ASS altyazıları özgün konumları, renkleri ve animasyonlarıyla gösterilir.
+- **Metin kodlaması**: Metin dosyalarının, tabloların ve web sayfalarının kodlaması otomatik olarak algılanır, el ile de ayarlanabilir. Seçim her dosya için hatırlanır.
 - **Ses parçaları ve hız**: ses parçası değiştirilirken görüntü kesilmez. Oynatma hızı, ses perdesi değişmeden 0,5 ile 3 kat arasında ayarlanabilir.
 - **Kalınan yerden devam etme**: uzun videolarda, sesli kitaplarda, belgelerde ve e-kitaplarda kalınan konum ile seçilen altyazı ve ses parçası hatırlanır.
 - **Donanımla kod çözme**: H.264, HEVC, AV1 ve VP9 videolarının kodu ekran kartıyla çözülür. Ekran kartı ilgili biçimi desteklemiyorsa otomatik olarak yazılımla kod çözmeye geçilir.
@@ -114,9 +115,10 @@ Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tara
 | **Yazı tipleri** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
-- Word, PowerPoint, RTF, ODT ve ODP belgeleri ile web sayfalarının düzeni, Windows ile birlikte gelen Edge tarafından arka planda oluşturulur. Bu sırada ağa erişilmez; bu nedenle web sayfalarındaki dış resimler gösterilmez.
+- Word, PowerPoint, RTF, ODT ve ODP belgeleri ile web sayfalarının düzeni, Windows ile birlikte gelen Edge tarafından arka planda oluşturulur. Bu sırada ağa erişilmez; bu nedenle web sayfalarındaki dış resimler gösterilmez. Markdown ve Jupyter dosyalarındaki formüllerin düzeni de Edge tarafından oluşturulur; desteklenmeyen komut içeren formüller kaynak metin olarak gösterilir.
 - WMV ve WMA için Windows ile birlikte gelen kod çözücüler kullanılır. Windows N sürümlerinde önce Microsoft'un Media Feature Pack paketi yüklenmelidir.
 - PDF veya EPS dosyasına katıştırılmamış yazı tiplerinin yerine sistemde yüklü yazı tipleri kullanılır: varsa aynı adlı yazı tipi, yoksa yazı sistemine ve görünüme göre seçilen benzer bir yazı tipi. Bu, dikey metinler için de geçerlidir.
+- PDF dosyası tam değilse (örneğin indirme yarıda kaldıysa) içerdiği sayfalar, eksik içerik belirtilerek gösterilir. Mevcut bölümde sayfa bilgisi yoksa dosya açılamaz.
 - EPS, PS ve eski sürüm AI dosyaları, diğer dosyalarınıza erişimi olmayan [Ghostscript](https://www.ghostscript.com) tarafından arka planda işlenir. Bu programın [ayrıca derlenmesi gerekir](#derleme).
 - DWG dosyalarındaki 3B katılar tel kafes olarak gösterilir. Excel formüllerinde dosyaya kaydedilmiş sonuçlar gösterilir.
 

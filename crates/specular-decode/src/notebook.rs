@@ -13,7 +13,8 @@ use std::sync::Arc;
 use serde_json::Value;
 use specular_core::Source;
 use specular_epub::{HtmlDoc, HtmlSection, html_escape as esc};
-use specular_textdoc::markdown::base64;
+use specular_textdoc::markdown::{Formulas, base64};
+use specular_textdoc::tex::Tex;
 
 use crate::{DecodeError, Decoder, Format, HeaderFacts, Result, Session};
 
@@ -335,15 +336,47 @@ pub struct Rendered {
     pub pictures: usize,
     pub missing: usize,
     pub not_shown: usize,
+    pub formulas: usize,
+    pub unset_formulas: usize,
+}
+
+/// The XHTML of the notebook `source`, for a layout of the caller's own.
+pub fn notebook_page(source: &Source, how: Formulas) -> Result<crate::text_dec::Page> {
+    let nb = read_checked(source)?;
+    let r = render(&nb, &name_of(source), how);
+    Ok(crate::text_dec::Page {
+        doc: r.doc,
+        not_shown: r.missing + r.not_shown,
+        formulas: r.formulas,
+        unset_formulas: r.unset_formulas,
+    })
+}
+
+fn read_checked(source: &Source) -> Result<Notebook> {
+    if source.len() > MAX_NOTEBOOK {
+        return Err(DecodeError::Unsupported(format!(
+            "notebooks over {} MB are not laid out",
+            MAX_NOTEBOOK >> 20
+        )));
+    }
+    read(source.bytes()).map_err(DecodeError::Malformed)
+}
+
+fn name_of(source: &Source) -> String {
+    let name = source.path().file_name();
+    name.map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Lays a notebook out as XHTML.
-pub fn render(nb: &Notebook, title: &str) -> Rendered {
+pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
     let mut body = String::new();
     let mut headings = Vec::new();
     let mut pictures: Vec<(String, Vec<u8>)> = Vec::new();
     let mut missing = 0;
     let mut not_shown = 0;
+    let (mut formulas, mut unset_formulas) = (0, 0);
+    let mut tex = Tex::default();
     let add_picture = |bytes: Vec<u8>, pictures: &mut Vec<(String, Vec<u8>)>| -> Option<String> {
         if pictures.len() >= MAX_PICTURES {
             return None;
@@ -372,9 +405,16 @@ pub fn render(nb: &Notebook, title: &str) -> Rendered {
                     let name = rel.strip_prefix("attachment:")?;
                     att.iter().find(|(n, _)| n == name).map(|(_, b)| b.clone())
                 };
-                let r = specular_textdoc::markdown::to_xhtml(&c.source, &load);
+                let r = specular_textdoc::markdown::convert(&c.source, &load, how, &mut tex);
                 let mut cell = r.section.body;
                 missing += r.missing_pictures;
+                formulas += r.formulas;
+                unset_formulas += r.unset_formulas;
+                // Nor are its footnotes those of another.
+                for mark in ["id=\"fn", "href=\"#fn"] {
+                    let (attr, _) = mark.split_at(mark.len() - 2);
+                    cell = cell.replace(mark, &format!("{attr}c{i}-fn"));
+                }
                 // Each cell's pictures renamed apart from the other cells'.
                 for (k, (name, bytes)) in r.pictures.into_iter().enumerate().rev() {
                     let new = format!("m{i}_{k}");
@@ -441,6 +481,12 @@ pub fn render(nb: &Notebook, title: &str) -> Rendered {
                                     }
                                     None => not_shown += 1,
                                 }
+                            } else if let Some(m) = get("text/latex")
+                                .filter(|_| how == Formulas::MathMl)
+                                .and_then(|t| tex.convert(t.trim().trim_matches('$'), true))
+                            {
+                                formulas += 1;
+                                body += &format!("<div class=\"tex\">{m}</div>\n");
                             } else if let Some(t) = get("text/plain") {
                                 body +=
                                     &format!("<pre class=\"out\">{}</pre>\n", esc(t.trim_end()));
@@ -475,7 +521,7 @@ pub fn render(nb: &Notebook, title: &str) -> Rendered {
         doc: HtmlDoc {
             title: title.to_owned(),
             css: format!(
-                "{}p.prompt{{color:#3050a0;font-family:monospace;margin:0.6em 0 0.1em}}\n\
+                "{}p.prompt{{color:#3050a0;font-family:Consolas,monospace;margin:0.6em 0 0.1em}}\n\
 pre.code{{border-left:3px solid #8aa0d0}}\n\
 pre.out{{background:none}}\n\
 pre.err{{background:#fdecec;color:#900}}\n\
@@ -490,6 +536,8 @@ p.pic img{{max-width:100%}}\n",
         pictures: n,
         missing,
         not_shown,
+        formulas,
+        unset_formulas,
     }
 }
 
@@ -509,19 +557,8 @@ impl Decoder for NotebookDecoder {
         &["ipynb"]
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
-        if source.len() > MAX_NOTEBOOK {
-            return Err(DecodeError::Unsupported(format!(
-                "notebooks over {} MB are not laid out",
-                MAX_NOTEBOOK >> 20
-            )));
-        }
-        let nb = read(source.bytes()).map_err(DecodeError::Malformed)?;
-        let title = source
-            .path()
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let r = render(&nb, &title);
+        let nb = read_checked(&source)?;
+        let r = render(&nb, &name_of(&source), Formulas::Source);
         let count = |k: &str| nb.cells.iter().filter(|c| c.kind == k).count();
         let mut summary = Vec::new();
         if r.pictures > 0 {
@@ -606,7 +643,7 @@ mod tests {
             Output::Error { traceback, .. } => assert_eq!(traceback, "Boom"),
             o => panic!("{o:?}"),
         }
-        let r = render(&nb, "t");
+        let r = render(&nb, "t", Formulas::Source);
         let body = &r.doc.sections[0].body;
         assert!(body.contains("In [3]:"));
         assert!(body.contains("print(1)"));
@@ -626,7 +663,7 @@ mod tests {
              "metadata":{},"nbformat":4,"nbformat_minor":5}"###,
         )
         .unwrap();
-        let r = render(&nb, "t");
+        let r = render(&nb, "t", Formulas::Source);
         assert_eq!((r.pictures, r.missing), (1, 0));
         let body = &r.doc.sections[0].body;
         assert!(
