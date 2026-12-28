@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "फ़ाइल हेडर"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "प्रदर्शन सीमा"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "स्वचालित"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} घं {minutes} मि"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "फ़ाइल खाली है"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "{format} ड्रॉइंग अभी नहीं दिखाई जा सकतीं; फ़ाइल का सोर्स कोड दिखाया जा रहा है"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "यह वीडियो केवल Dolby Vision उपकरणों के लिए है; रंग सही ढंग से नहीं दिखाए जा सकते"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "फ़ाइल में दिखाने योग्य कोई सामग्री नहीं है"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "अभी समर्थित नहीं: {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (तकनीकी जानकारी: {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "इस फ़ाइल के फ़ॉर्मेट का संस्करण समर्थित नहीं है"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "फ़ाइल की सामग्री समर्थित सीमा से अधिक है"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "फ़ाइल का कुछ डेटा अन्य फ़ाइलों में है और पढ़ा नहीं जा सकता"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "इस फ़ाइल में चैनलों की संख्या या व्यवस्था समर्थित नहीं है"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "इस फ़ाइल का कम्प्रेशन या एन्कोडिंग समर्थित नहीं है"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "इस फ़ाइल का रंग मोड समर्थित नहीं है"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "इस फ़ाइल का डेटा प्रकार या बिट डेप्थ समर्थित नहीं है"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "फ़ाइल ऐसी फ़ॉर्मेट सुविधा का उपयोग करती है जो अभी समर्थित नहीं है"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "एम्बेड किया गया HTML पाठ केवल मूल शैली में दिखाया गया है"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "एम्बेड की गई स्क्रिप्ट नहीं चलाई गईं"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "फ़ाइल क्षतिग्रस्त है; केवल पढ़ा जा सकने वाला भाग दिखाया गया है"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "एम्बेड की गई कुछ HTML सामग्री नहीं दिखाई गई है"
 
@@ -2272,6 +2324,10 @@ msgstr "बाहरी छवियों का केवल फ़्रे�
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "कुछ व्यूपोर्ट नहीं दिखाए गए हैं"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "कुछ आयाम नहीं दिखाए गए हैं"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "सामग्री अपूर्ण"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "ग्राफ़िक्स ड्राइवर रीसेट हुआ; विंडो फिर से खोली गई"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "पहले कोई वीडियो खोलें, फिर सबटाइटल फ़ाइल खींचकर छोड़ें"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "फ़ाइल डिफ़ॉल्ट"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "स्वचालित"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "पूर्ण रेंज"
 
@@ -2834,6 +2890,10 @@ msgstr "विंडो में फ़िट करें"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "चौड़ाई फ़िट करें"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "दूरी मापने के लिए खींचें, रंग और मान देखने के लिए पॉइंटर घुमाएँ"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "प्रारंभ से चलाएँ"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "फ़ाइल कॉपी-सुरक्षित है और चलाई नहीं जा सकती"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "चलाया नहीं जा सकता: {codec} ऑडियो समर्थित नहीं है"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "{codec} ऑडियो समर्थित नहीं है। इस पर स्विच किया गया: {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "केवल चित्र चलाया जा रहा है: ऑडियो कॉपी-सुरक्षित है"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "केवल वीडियो चलाया जा रहा है: {codec} ऑडियो समर्थित नहीं है"
 
@@ -3303,6 +3371,10 @@ msgstr "इस टिप्पणी में स्थान की जान�
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "कुल {n} पृष्ठ"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "कुल {n} पंक्तियाँ"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "केवल सॉफ़्टवेयर द्वारा अनु
 msgid "无法初始化显卡：{why}"
 msgstr "ग्राफ़िक्स कार्ड प्रारंभ नहीं किया जा सका: {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "{n} वीडियो खंड अनुपलब्ध हैं"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "अलग से सहेजा गया ऑडियो अनुपलब्ध है"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "वीडियो खंड एन्क्रिप्टेड हैं और उनकी कुंजी इस कंप्यूटर पर नहीं है"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "अस्थायी फ़ाइल लिखने के लिए डिस्क में पर्याप्त स्थान नहीं है"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "सामान्य"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "एक स्क्रीन ऊपर स्क्रॉल करें"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "पृष्ठ या पंक्ति पर जाएँ"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "ढूँढें"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n|# छवि|# छवियाँ}"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "मोशन फ़ोटो"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n|# टिप्पणी|# टिप्पणियाँ}"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n} परिवर्तन"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "ग्राफ़िक्स ड्राइवर ने प्रतिक्रिया देना बंद कर दिया"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "स्लाइस क्रम से चलाएँ"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "मोशन फ़ोटो चलाएँ"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "प्लेबैक जारी रखें"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "अगला ट्रैक"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "रंग का मान कॉपी करें"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "वर्तमान चित्र कॉपी करें"
 
@@ -6087,6 +6195,10 @@ msgstr "निरंतर"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "प्रदर्शन शैली"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "हिस्टोग्राम"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "टेक्स्ट ढूँढें"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "केस मिलाएँ"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "पूरा शब्द मिलाएँ"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "छिपी हुई, स्लाइड शो में छोड़ दी जाती है"
 
@@ -6191,6 +6311,10 @@ msgstr "अंतिम संस्करण"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "परिवर्तन दिखाएँ"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "पंक्ति संख्या"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

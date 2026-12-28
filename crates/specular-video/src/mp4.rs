@@ -236,7 +236,7 @@ impl Codec {
                 b"WMV1" => "Windows Media Video 7".into(),
                 b"WMV2" => "Windows Media Video 8".into(),
                 b"raw " => "uncompressed".into(),
-                b"encr" => "encrypted".into(),
+                b"encr" | b"encv" | b"drmi" => "encrypted".into(),
                 b"cmpr" => "compressed Matroska".into(),
                 b"cLZO" => "LZO-compressed Matroska".into(),
                 b"????" => "unknown".into(),
@@ -434,7 +434,7 @@ impl AudioCodec {
                 (b"sipr", _) => "RealAudio Voice (Sipro)".into(),
                 (b"atrc", _) => "RealAudio 8 (ATRAC3)".into(),
                 (b"LSD:", _) => "RealAudio Lossless".into(),
-                (b"encr", _) => "encrypted".into(),
+                (b"encr" | b"enca" | b"drms", _) => "encrypted".into(),
                 (b"cmpr", _) => "compressed Matroska".into(),
                 (b"cLZO", _) => "LZO-compressed Matroska".into(),
                 (b"mxfa", _) => "compressed MXF".into(),
@@ -515,6 +515,12 @@ pub struct VideoTrack {
     /// The samples' times are slots, not presentation times (AVI, Matroska VFW): a codec
     /// with B-frames shows its pictures in display order in them.
     pub slot_timing: bool,
+    /// VP8 and VP9 in WebM: where each sample's transparency is, coded as a picture of its
+    /// own (its offset and size; no size, none). Empty when the video has none.
+    pub alpha: Vec<(u64, u32)>,
+    /// How much earlier than the first picture the sound starts, when that is long enough to
+    /// be missed: the picture stands from there on (see [`crate::play::begins_us`]).
+    pub lead_us: i64,
     pub edit: Edit,
     /// Where the samples' bytes are.
     pub layout: Layout,
@@ -601,6 +607,12 @@ pub struct SoundExtra {
     pub head: Vec<u8>,
     /// The SoundFont a MIDI song plays through (found beside it or installed).
     pub bank: Option<External>,
+    /// Streams joined end to end (Ogg chains, as recorded radio is): the first sample of
+    /// every one but the first, its own headers and its channels. Their rate is the same
+    /// (their channels too, or they are mono and stereo), and their samples last as long as
+    /// they are heard: what a decoder gives beyond that is dropped at the front of a stream's
+    /// first samples and at the end of its last.
+    pub chain: Vec<(usize, AudioCodec, u16)>,
 }
 
 impl AudioTrack {

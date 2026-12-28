@@ -100,6 +100,7 @@ mod tests {
                 align: 2,
                 pos: None,
                 margin_v: None,
+                flow: Default::default(),
             }),
         }
     }

@@ -7,6 +7,7 @@
 
 mod aci;
 mod build;
+mod dim;
 mod doc;
 mod emit;
 mod geom;
@@ -189,7 +190,7 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
     let dec = if header.version.is_empty() && std::str::from_utf8(bytes).is_ok() {
         Decoder::utf8()
     } else {
-        Decoder::new(&header.version, header.codepage.as_deref())
+        Decoder::new(&header.version, header.codepage.as_deref(), bytes)
     };
 
     let mut b = Builder::new(limits, &header, dec);
@@ -209,6 +210,8 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
     b.layer_table(&lays);
     let styles: Vec<Ent<'_>> = table("STYLE").map(clone_ent).collect();
     b.style_table(&styles);
+    let dims: Vec<Ent<'_>> = table("DIMSTYLE").map(clone_ent).collect();
+    b.dim_table(&dims);
     let mut record_names: HashMap<u64, String> = HashMap::new();
     for e in table("BLOCK_RECORD") {
         if e.has(5) {

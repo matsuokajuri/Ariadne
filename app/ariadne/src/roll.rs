@@ -8,8 +8,6 @@ use specular_synth::smf::{self, Kind, Song};
 
 use crate::lyrics::Words;
 
-/// 鼓的通道。它的“音高”其实是不同的鼓，画成灰色，也不点亮琴键。
-const DRUMS: u8 = 9;
 /// 100% 时一秒有多宽（逻辑像素）。
 const SECOND: f32 = 110.0;
 /// 左边琴键的宽度（逻辑像素）。
@@ -215,6 +213,8 @@ pub struct Roll {
     reach: Vec<u64>,
     low: u8,
     high: u8,
+    /// 哪些通道是鼓（一位一个）。鼓的“音高”其实是不同的鼓，不点亮琴键。
+    drums: u16,
 }
 
 /// 画多大、放大多少。
@@ -322,7 +322,7 @@ impl Roll {
                 let c = usize::from(channel);
                 Some(Voice {
                     channel,
-                    name: if channel == DRUMS {
+                    name: if song.drums >> channel & 1 == 1 {
                         t!("鼓")
                     } else {
                         INSTRUMENTS[usize::from(first[c]?)].text()
@@ -339,6 +339,7 @@ impl Roll {
             reach,
             low,
             high,
+            drums: song.drums,
         })
     }
 
@@ -391,7 +392,7 @@ impl Roll {
         let mut lit = [None; 128];
         for drums in [true, false] {
             for n in self.within(us(keys), us(w)) {
-                if (n.channel == DRUMS) != drums {
+                if (self.drums >> n.channel & 1 == 1) != drums {
                     continue;
                 }
                 let (y0, y1) = self.row(n.key, h);
@@ -513,11 +514,14 @@ mod tests {
         }
     }
 
+    const DRUMS: u8 = 9;
+
     fn roll(events: Vec<Event>) -> Roll {
         let length_us = events.last().map_or(0, |e| e.us);
         Roll::new(&Song {
             events,
             length_us,
+            drums: 1 << DRUMS,
             ..Song::default()
         })
         .unwrap()

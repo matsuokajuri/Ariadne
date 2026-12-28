@@ -1,8 +1,9 @@
 //! 同一文件夹里能看能放的文件，按资源管理器那样的自然顺序排。
 
 use std::cmp::{Ordering, Reverse};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::Metadata;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::SystemTime;
@@ -10,6 +11,7 @@ use std::time::SystemTime;
 use ariadne_lang::Key;
 
 use crate::settings;
+use crate::shell::{self, Place};
 
 /// 一小组扩展名：在设置里叫什么，资源管理器的“类型”里叫什么（“MP4 视频”），有哪些。
 pub struct Part {
@@ -277,21 +279,39 @@ fn kind(p: &Path) -> u8 {
     }
 }
 
-/// Windows 自己放在文件夹里、资源管理器也不显示的，比如 `desktop.ini`。
+/// 隐藏的（系统自己放在文件夹里的 `desktop.ini` 也是），资源管理器不显示，这里也不列；
+/// 资源管理器里设成显示的，只有系统自己的不列。
 #[cfg(windows)]
-fn is_private(e: &std::fs::DirEntry) -> bool {
+fn is_hidden(e: &std::fs::DirEntry, shown: bool) -> bool {
     use std::os::windows::fs::MetadataExt;
-    e.metadata()
-        .is_ok_and(|m| m.file_attributes() & PRIVATE == PRIVATE)
+    e.metadata().is_ok_and(|m| {
+        let a = m.file_attributes();
+        a & PRIVATE == PRIVATE || !shown && a & HIDDEN != 0
+    })
 }
 
+#[cfg(windows)]
+const HIDDEN: u32 = 0x2;
 /// 既隐藏，又属于系统。
 #[cfg(windows)]
-const PRIVATE: u32 = 0x2 | 0x4;
+const PRIVATE: u32 = HIDDEN | 0x4;
 
 #[cfg(not(windows))]
-fn is_private(_: &std::fs::DirEntry) -> bool {
-    false
+fn is_hidden(e: &std::fs::DirEntry, _: bool) -> bool {
+    e.file_name().as_encoded_bytes().starts_with(b".")
+}
+
+/// macOS 往 U 盘、网络盘里拷“照片.jpg”时，旁边还会放一个“._照片.jpg”，里面只有图标和标记，
+/// 名字像图片，却打不开。
+fn is_fork(dir: &Path, name: &str, names: &HashSet<String>) -> bool {
+    let Some(of) = name.strip_prefix("._") else {
+        return false;
+    };
+    names.contains(of) || {
+        let mut b = [0; 4];
+        let f = std::fs::File::open(dir.join(name));
+        f.and_then(|mut f| f.read_exact(&mut b)).is_ok() && b == [0, 5, 0x16, 7]
+    }
 }
 
 /// 一个文件夹里能打开的文件，照设置里说的排好了。列一次就够：换着看里面的哪一个，都从这里取。
@@ -305,13 +325,17 @@ impl Folder {
     /// 列出 `dir`；`own` 是正要看的那个，什么类型都算。会很慢（网络盘、几万个文件），
     /// 不要在界面的线程上做。
     pub fn read(dir: &Path, own: Option<&Path>) -> Folder {
+        Folder::list(dir, own, shell::shows_hidden())
+    }
+
+    fn list(dir: &Path, own: Option<&Path>, hidden: bool) -> Folder {
         let by = settings::now().sort;
         let list = std::fs::read_dir(dir).into_iter().flatten().flatten();
         let mut v: Vec<Entry> = list
             .filter_map(|e| {
                 let path = e.path();
                 let wanted = Some(&*path) == own;
-                if !wanted && !is_media(&path) && (!is_text(&path) || is_private(&e)) {
+                if !wanted && (!is_media(&path) && !is_text(&path) || is_hidden(&e, hidden)) {
                     return None;
                 }
                 // 列的时候已经知道是不是文件、多大、什么时候改的，只有链接要再问一次。
@@ -330,6 +354,10 @@ impl Folder {
                 (wanted || file).then(|| Entry::new(path, about.as_ref()))
             })
             .collect();
+        if v.iter().any(|e| name(&e.path).starts_with("._")) {
+            let names: HashSet<String> = v.iter().map(|e| name(&e.path)).collect();
+            v.retain(|e| Some(&*e.path) == own || !is_fork(dir, &name(&e.path), &names));
+        }
         let lost = own.filter(|own| !v.iter().any(|e| e.path == *own));
         if let Some(own) = lost {
             v.push(Entry::read(own.to_path_buf(), by));
@@ -409,28 +437,12 @@ impl Entry {
 
 /// 0 名字，1 新的在前，2 大的在前，3 类型；一样的再按名字。
 fn sort(v: &mut [Entry], by: u8) {
-    v.sort_by_cached_key(|e| Natural(name(&e.path)));
+    v.sort_by_cached_key(|e| Place::of(&name(&e.path)));
     match by {
         1 => v.sort_by_key(|e| Reverse(e.time)),
         2 => v.sort_by_key(|e| Reverse(e.size)),
         3 => v.sort_by_cached_key(|e| extension(&e.path).unwrap_or_default()),
         _ => {}
-    }
-}
-
-/// 照 [`natural`] 比的名字。
-#[derive(PartialEq, Eq)]
-struct Natural(String);
-
-impl Ord for Natural {
-    fn cmp(&self, other: &Self) -> Ordering {
-        natural(&self.0, &other.0)
-    }
-}
-
-impl PartialOrd for Natural {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
@@ -440,8 +452,13 @@ pub fn name(p: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// 数字按大小比：第 2 集排在第 10 集前面。
+/// 资源管理器里谁在前面：数字按大小比，文字照系统的语言（中文按拼音）。
 pub fn natural(a: &str, b: &str) -> Ordering {
+    Place::of(a).cmp(&Place::of(b))
+}
+
+/// 数字按大小比：第 2 集排在第 10 集前面。问不到系统时用。
+pub fn by_digits(a: &str, b: &str) -> Ordering {
     // 开头那一串数字（前面的零不算），和剩下的。
     fn number(s: &str) -> (&str, &str) {
         let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
@@ -485,14 +502,20 @@ mod tests {
             ["a01.png", "A1b.png", "第1集.mkv", "第2集.mkv", "第10集.mkv"]
         );
         let less = |a, b| {
-            assert_eq!(natural(a, b), Ordering::Less, "{a} {b}");
-            assert_eq!(natural(b, a), Ordering::Greater, "{b} {a}");
+            for order in [natural, by_digits] {
+                assert_eq!(order(a, b), Ordering::Less, "{a} {b}");
+                assert_eq!(order(b, a), Ordering::Greater, "{b} {a}");
+            }
         };
-        less("7", "007a");
+        // 数一样大，写法差着前面的零：资源管理器让零多的在前，不看后面是什么。
+        for (a, b) in [("7", "007a"), ("E1 b", "E01 c")] {
+            assert_eq!(by_digits(a, b), Ordering::Less);
+            #[cfg(windows)]
+            assert_eq!(natural(a, b), Ordering::Greater);
+        }
         less("a2", "a010");
         less("x01", "x1");
         less("a", "a0");
-        less("E1 b", "E01 c");
         less("9", "123456789012345678901234567890");
     }
 
@@ -548,6 +571,42 @@ mod tests {
             let (v, at) = all.beside(&own);
             assert_eq!((v.len(), &v[at]), (4, &own));
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn what_explorer_hides_stays_out() {
+        let dir = std::env::temp_dir().join(format!("ariadne-hidden-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (n, b) in [
+            ("a.jpg", &b"x"[..]),
+            ("._a.jpg", b"x"),
+            ("._孤.jpg", &[0, 5, 0x16, 7, 0, 2]),
+            ("._自己起的.jpg", b"\xff\xd8\xff"),
+        ] {
+            std::fs::write(dir.join(n), b).unwrap();
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let mut o = std::fs::OpenOptions::new();
+            o.write(true).create(true).attributes(HIDDEN);
+            o.open(dir.join("b.jpg")).unwrap();
+        }
+        let names = |own: Option<&str>, hidden| {
+            let own = own.map(|n| dir.join(n));
+            let all = Folder::list(&dir, own.as_deref(), hidden).all;
+            let mut all: Vec<String> = all.iter().map(|p| name(p)).collect();
+            all.sort();
+            all.join(" ")
+        };
+        let windows = cfg!(windows);
+        if windows {
+            assert_eq!(names(None, false), "._自己起的.jpg a.jpg");
+            assert_eq!(names(None, true), "._自己起的.jpg a.jpg b.jpg");
+        }
+        // 就是要看它的，什么样都算。
+        assert!(names(Some("._a.jpg"), false).starts_with("._a.jpg"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

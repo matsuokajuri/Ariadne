@@ -146,7 +146,9 @@ Khi nội dung của tệp không thể được đọc đầy đủ (chẳng h�
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Mục lục và hình thu nhỏ (dải phim ở phía dưới đối với ảnh) · lớp, bè và góc nhìn · thông tin tệp |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Tìm · kết quả tiếp theo; giữ <kbd>Shift</kbd> để chuyển đến kết quả trước |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Sao chép văn bản hoặc ô đã chọn, hoặc ảnh hiện tại · chọn tất cả |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Đi tới trang chỉ định, hoặc dòng chỉ định trong tệp văn bản |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Quay lại vị trí trước khi mở liên kết |
+| Nút bên của chuột | Quay lại vị trí trước khi mở liên kết, nếu không có thì tệp trước · tệp tiếp theo |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Duyệt bằng con trỏ · Menu lối tắt |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Mở tệp hiện tại bằng phần mềm chỉnh sửa |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Mở vị trí của tệp hiện tại |
@@ -166,7 +168,7 @@ Các phím còn lại dùng để di chuyển trong tệp và có chức năng k
 
 - Video và nhạc: <kbd>M</kbd> tắt tiếng; <kbd>[</kbd> <kbd>]</kbd> giảm, tăng tốc độ phát; <kbd>V</kbd> hiện hoặc ẩn phụ đề; <kbd>Z</kbd> <kbd>X</kbd> hiển thị phụ đề sớm hơn, muộn hơn; <kbd>A</kbd> chuyển rãnh âm thanh; <kbd>B</kbd> lần lượt đặt điểm đầu và điểm cuối của vòng lặp A-B, nhấn lần thứ ba để hủy; <kbd>,</kbd> <kbd>.</kbd> chuyển đến khung hình trước, khung hình tiếp theo.
 - Phím phương tiện: khi đang mở nhạc hoặc video, các phím phát/tạm dừng, trước và tiếp theo trên bàn phím vẫn hoạt động ngay cả khi Ariadne chạy trong nền. Bảng phương tiện của hệ thống và màn hình khóa hiển thị nội dung đang phát. Có thể tắt tính năng này trong phần cài đặt.
-- Ảnh: <kbd>R</kbd> xoay 90 độ. Bản vẽ và bản đồ: <kbd>M</kbd> đo khoảng cách. Bảng và bản vẽ: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> chuyển giữa các tab ở phía dưới. Bảng: giữ <kbd>Shift</kbd> trong khi di chuyển để mở rộng vùng chọn.
+- Ảnh, video và PDF: <kbd>R</kbd> xoay 90 độ. Ảnh, bản vẽ và bản đồ: <kbd>D</kbd> đo khoảng cách; với ảnh còn hiển thị màu tại vị trí con trỏ. Bảng và bản vẽ: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> chuyển giữa các tab ở phía dưới. Bảng: giữ <kbd>Shift</kbd> trong khi di chuyển để mở rộng vùng chọn.
 - Ảnh dài: con lăn chuột, <kbd>↑</kbd> <kbd>↓</kbd> và <kbd>PgUp</kbd> <kbd>PgDn</kbd> dùng để cuộn. <kbd>1</kbd> vừa chiều rộng, <kbd>0</kbd> hiển thị toàn bộ ảnh.
 - Con lăn chuột dùng để thu phóng mô hình 3D, bản vẽ và bản đồ; đối với ảnh chụp CT và các loại ảnh chụp cắt lớp khác, con lăn chuột và các phím mũi tên dùng để chuyển qua từng lát cắt. Thao tác lăn chuột trong khi giữ <kbd>Ctrl</kbd> luôn là thu phóng.
 

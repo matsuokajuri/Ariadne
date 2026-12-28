@@ -5,7 +5,7 @@
 use rayon::prelude::*;
 
 use crate::builder::{cross, srgb_to_linear, sub};
-use crate::{Mesh, Up};
+use crate::{Cover, Material, Mesh, Up};
 
 /// A decoded base-colour texture: sRGB RGBA, row-major.
 #[derive(Clone, Debug)]
@@ -95,12 +95,31 @@ pub fn render(mesh: &Mesh, textures: &[Option<Texture>], width: u32, height: u32
         let n = canonical(n, mesh.up);
         [dot(n, right), dot(n, down), dot(n, fwd)]
     };
-    let mats: Vec<[f32; 4]> = mesh.materials.iter().map(|m| m.base_color).collect();
-    let tri_material: Vec<(u32, u32, Option<u32>)> = mesh
+    let alphas = mesh.color_alpha();
+    let plain = Material {
+        base_color: [0.8, 0.8, 0.8, 1.0],
+        ..Material::default()
+    };
+    let runs: Vec<(u32, u32, &Material, Cover)> = mesh
         .parts
         .iter()
-        .map(|p| (p.first, p.first + p.count, p.material))
+        .map(|p| {
+            let m = p.material.and_then(|m| mesh.materials.get(m as usize));
+            let m = m.unwrap_or(&plain);
+            (p.first, p.first + p.count, m, m.cover(alphas))
+        })
         .collect();
+    let glass = runs.iter().any(|r| matches!(r.3, Cover::Blend { .. }));
+    let (near, far) = screen
+        .par_iter()
+        .fold(
+            || (f32::INFINITY, f32::NEG_INFINITY),
+            |(a, b), p| (a.min(p[2]), b.max(p[2])),
+        )
+        .reduce(
+            || (f32::INFINITY, f32::NEG_INFINITY),
+            |a, b| (a.0.min(b.0), a.1.max(b.1)),
+        );
     let band_rows = 16usize;
     let bands: Vec<(Vec<f32>, Vec<[f32; 4]>)> = (0..sh.div_ceil(band_rows))
         .into_par_iter()
@@ -110,14 +129,23 @@ pub fn render(mesh: &Mesh, textures: &[Option<Texture>], width: u32, height: u32
             let rows = y1 - y0;
             let mut depth = vec![f32::INFINITY; rows * sw];
             let mut color = vec![[0f32; 4]; rows * sw];
-            for &(first, end, mat) in &tri_material {
-                let base = mat
-                    .and_then(|m| mats.get(m as usize))
-                    .copied()
-                    .unwrap_or([0.8, 0.8, 0.8, 1.0]);
-                let tex = mat
-                    .and_then(|m| mesh.materials.get(m as usize))
-                    .and_then(|m| m.texture)
+            // What is see-through, as in the 3-D view: weighted colours, their weight, and
+            // how much of what lies behind is left.
+            let some = if glass { rows * sw } else { 0 };
+            let mut layers = vec![([0f32; 4], 1f32); some];
+            // Everything opaque first.
+            let rounds = [false, true].into_iter().take(1 + usize::from(glass));
+            let all = rounds.flat_map(|b| runs.iter().map(move |r| (b, r)));
+            for (blending, &(first, end, look, cover)) in all {
+                let (from, texture_alpha, front) = match cover {
+                    Cover::Blend { texture, front } => (0.99, texture, front && blending),
+                    _ if blending => continue,
+                    Cover::Mask(at) => (at, true, false),
+                    Cover::Opaque => (0.0, false, false),
+                };
+                let base = look.base_color;
+                let tex = look
+                    .texture
                     .and_then(|t| textures.get(t as usize))
                     .and_then(Option::as_ref);
                 for t in first..end {
@@ -145,6 +173,9 @@ pub fn render(mesh: &Mesh, textures: &[Option<Texture>], width: u32, height: u32
                         let p = ix.map(|v| mesh.positions[v]);
                         view_normal(cross(sub(p[1], p[0]), sub(p[2], p[0])))
                     };
+                    if front && flat_n[2] > 0.0 {
+                        continue;
+                    }
                     let normals = ix.map(|v| view_normal(mesh.normals[v]));
                     let cols = mesh.colors.as_ref().map(|c| {
                         ix.map(|v| {
@@ -176,7 +207,29 @@ pub fn render(mesh: &Mesh, textures: &[Option<Texture>], width: u32, height: u32
                             if z >= depth[k] {
                                 continue;
                             }
-                            depth[k] = z;
+                            let mut col = base;
+                            if let Some(cs) = &cols {
+                                for (ch, out) in col.iter_mut().enumerate() {
+                                    *out *= w0 * cs[0][ch] + w1 * cs[1][ch] + w2 * cs[2][ch];
+                                }
+                            }
+                            if let (Some(tx), Some(uv)) = (tex, &uvs) {
+                                let u = w0 * uv[0][0] + w1 * uv[1][0] + w2 * uv[2][0];
+                                let v = w0 * uv[0][1] + w1 * uv[1][1] + w2 * uv[2][1];
+                                let mut s = sample(tx, u, v);
+                                if !texture_alpha {
+                                    s[3] = 1.0;
+                                }
+                                for (ch, out) in col.iter_mut().enumerate() {
+                                    *out *= s[ch];
+                                }
+                            }
+                            if (col[3] < from) != blending {
+                                continue;
+                            }
+                            if !blending {
+                                depth[k] = z;
+                            }
                             let mut n = if mesh.flat {
                                 flat_n
                             } else {
@@ -192,24 +245,37 @@ pub fn render(mesh: &Mesh, textures: &[Option<Texture>], width: u32, height: u32
                                 n = n.map(|v| -v);
                             }
                             let lambert = (-dot(n, light)).max(0.0);
-                            let shade = 0.22 + 0.78 * lambert;
-                            let mut col = base;
-                            if let Some(cs) = &cols {
-                                for (ch, out) in col.iter_mut().enumerate() {
-                                    *out *= w0 * cs[0][ch] + w1 * cs[1][ch] + w2 * cs[2][ch];
-                                }
+                            let shade = match look.unlit {
+                                true => 1.0,
+                                false => 0.22 + 0.78 * lambert,
+                            };
+                            let col = [col[0] * shade, col[1] * shade, col[2] * shade, col[3]];
+                            if !blending {
+                                color[k] = [col[0], col[1], col[2], 1.0];
+                                continue;
                             }
-                            if let (Some(tx), Some(uv)) = (tex, &uvs) {
-                                let u = w0 * uv[0][0] + w1 * uv[1][0] + w2 * uv[2][0];
-                                let v = w0 * uv[0][1] + w1 * uv[1][1] + w2 * uv[2][1];
-                                let s = sample(tx, u, v);
-                                for (ch, out) in col.iter_mut().enumerate() {
-                                    *out *= s[ch];
-                                }
+                            let a = col[3].clamp(0.0, 1.0);
+                            let near = 1.0 - (z - near) / (far - near).max(1e-20);
+                            let w = a * (1e2 * near.powi(3)).clamp(1e-2, 1e2);
+                            let (sum, left) = &mut layers[k];
+                            for ch in 0..3 {
+                                sum[ch] += col[ch] * w;
                             }
-                            color[k] = [col[0] * shade, col[1] * shade, col[2] * shade, 1.0];
+                            sum[3] += w;
+                            *left *= 1.0 - a;
                         }
                     }
+                }
+            }
+            for (c, (sum, left)) in color.iter_mut().zip(&layers) {
+                if *left < 1.0 && sum[3] > 0.0 {
+                    let over = 1.0 - left;
+                    let alpha = over + c[3] * left;
+                    for ch in 0..3 {
+                        let own = sum[ch] / sum[3] * over;
+                        c[ch] = (own + c[ch] * c[3] * left) / alpha;
+                    }
+                    c[3] = alpha;
                 }
             }
             (depth, color)

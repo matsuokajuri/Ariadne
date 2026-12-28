@@ -10,7 +10,7 @@
 use serde_json::Value;
 
 use crate::builder::{Affine, Builder, apply3, linear_to_srgb8};
-use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
+use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
 const JSON_CHUNK: u32 = 0x4E4F_534A;
 const BIN_CHUNK: u32 = 0x004E_4942;
@@ -169,6 +169,7 @@ fn read_doc(
     let mut b = Builder::new(limits);
     b.unit = Unit::Metre;
     b.up = Up::Y;
+    b.near.fixed = points.is_some();
     b.generator = doc
         .pointer("/asset/generator")
         .and_then(Value::as_str)
@@ -180,7 +181,11 @@ fn read_doc(
                 return Err(Error::Unsupported(format!("{e} (compressed geometry)")));
             }
             "EXT_meshopt_compression" | "KHR_meshopt_compression" => {}
-            "KHR_mesh_quantization" | "KHR_texture_transform" | "KHR_materials_unlit" => {}
+            "KHR_mesh_quantization"
+            | "KHR_texture_transform"
+            | "KHR_materials_unlit"
+            | "KHR_materials_pbrSpecularGlossiness"
+            | "KHR_materials_emissive_strength" => {}
             _ => b.note(format!("required extension {e} not applied")),
         }
     }
@@ -313,6 +318,10 @@ fn read_doc(
     }
     if !root.is_identity() {
         b.up = Up::Z;
+    }
+    let moves = |a: &Value| !arr(a, "channels").is_empty();
+    if arr(&doc, "animations").iter().any(moves) {
+        b.note(crate::STILL);
     }
     if state.skipped_modes {
         b.note("points and lines are not shown");
@@ -504,7 +513,11 @@ fn primitive(
         Some(i) => Some(accessor(d, i, 3)?).filter(|a| a.count == n),
         None => None,
     };
-    let uvs = match idx(attrs, "TEXCOORD_0") {
+    let look = idx(prim, "material").and_then(|mi| arr(d.json, "materials").get(mi));
+    let place = look.and_then(colour_source).map(|s| Place::of(s.info));
+    let place = place.unwrap_or_default();
+    let set = format!("TEXCOORD_{}", place.set);
+    let uvs = match idx(attrs, &set) {
         Some(i) => Some(accessor(d, i, 2)?).filter(|a| a.count == n),
         None => None,
     };
@@ -529,7 +542,8 @@ fn primitive(
     let base = b.vertex_count();
     for i in 0..n {
         let p = [pos.data[i * 3], pos.data[i * 3 + 1], pos.data[i * 3 + 2]];
-        let p = if identity { p } else { xf.point(p) };
+        let p = xf.exact(p.map(f64::from));
+        let p = b.near.place(p);
         let nrm = normals.as_ref().map(|a| {
             let v = [a.data[i * 3], a.data[i * 3 + 1], a.data[i * 3 + 2]];
             if identity { v } else { apply3(nm, v) }
@@ -544,7 +558,8 @@ fn primitive(
             };
             [ch(0), ch(1), ch(2), alpha]
         });
-        let t = uvs.as_ref().map(|a| [a.data[i * 2], a.data[i * 2 + 1]]);
+        let t = uvs.as_ref();
+        let t = t.map(|a| place.put([a.data[i * 2], a.data[i * 2 + 1]]));
         b.vertex(p, nrm, c, t)?;
     }
     b.material(material);
@@ -591,22 +606,34 @@ fn material(
         return Some(*m);
     }
     let mat = arr(d.json, "materials").get(mi)?;
-    let pbr = mat.get("pbrMetallicRoughness");
+    let number = |p: &str| mat.pointer(p).and_then(Value::as_f64);
     let mut base_color = [1.0f32; 4];
-    if let Some(f) = pbr
-        .and_then(|p| p.get("baseColorFactor"))
-        .and_then(Value::as_array)
-        && f.len() == 4
-    {
+    let factors = [
+        "/pbrMetallicRoughness/baseColorFactor",
+        "/extensions/KHR_materials_pbrSpecularGlossiness/diffuseFactor",
+    ];
+    let factor = factors.iter().find_map(|p| mat.pointer(p)?.as_array());
+    if let Some(f) = factor.filter(|f| f.len() == 4) {
         for (o, v) in base_color.iter_mut().zip(f) {
             *o = v.as_f64().unwrap_or(1.0).clamp(0.0, 1.0) as f32;
         }
     }
+    let source = colour_source(mat);
+    let glows = source.as_ref().is_some_and(|s| s.glow) || {
+        // Black that shines in one colour.
+        let own = base_color[..3].iter().all(|c| *c < 0.01) && source.is_none();
+        let light = emission(mat).filter(|_| own);
+        if let Some(light) = light {
+            base_color[..3].copy_from_slice(&light);
+        }
+        light.is_some()
+    };
     let mut texture = None;
-    if let Some(info) = pbr.and_then(|p| p.get("baseColorTexture")) {
-        if idx(info, "texCoord").unwrap_or(0) != 0 {
-            b.note_once("base-colour textures on a second texture coordinate set are not shown");
-        } else if let Some(tex) = idx(info, "index").and_then(|t| arr(d.json, "textures").get(t)) {
+    if let Some(s) = &source {
+        if s.glow {
+            base_color[..3].copy_from_slice(&emission(mat).unwrap_or([1.0; 3]));
+        }
+        if let Some(tex) = idx(s.info, "index").and_then(|t| arr(d.json, "textures").get(t)) {
             // `source`, or an extension's (WebP, KTX2) when the plain one is absent.
             let src = idx(tex, "source").or_else(|| {
                 tex.get("extensions")?
@@ -619,6 +646,13 @@ fn material(
             }
         }
     }
+    let alpha = match mat.get("alphaMode").and_then(Value::as_str) {
+        Some("MASK") => Alpha::Mask(number("/alphaCutoff").unwrap_or(0.5) as f32),
+        Some("BLEND") => Alpha::Blend {
+            front: mat.get("doubleSided").and_then(Value::as_bool) != Some(true),
+        },
+        _ => Alpha::Opaque,
+    };
     let m = b.add_material(Material {
         name: mat
             .get("name")
@@ -627,11 +661,102 @@ fn material(
             .to_owned(),
         base_color,
         texture,
+        alpha,
+        unlit: glows || mat.pointer("/extensions/KHR_materials_unlit").is_some(),
     });
     if let Some(slot) = st.materials.get_mut(mi) {
         *slot = Some(m);
     }
     Some(m)
+}
+
+/// Where a surface's colour comes from.
+struct Source<'a> {
+    /// The `textureInfo`.
+    info: &'a Value,
+    /// It is the light the surface gives off, which is all there is of it.
+    glow: bool,
+}
+
+fn colour_source(mat: &Value) -> Option<Source<'_>> {
+    let at = |p: &str| mat.pointer(p);
+    let own = at("/pbrMetallicRoughness/baseColorTexture")
+        .or_else(|| at("/extensions/KHR_materials_pbrSpecularGlossiness/diffuseTexture"));
+    if let Some(info) = own {
+        return Some(Source { info, glow: false });
+    }
+    // Screens, skies and baked light: no colour but the light.
+    let black = [
+        "/pbrMetallicRoughness/baseColorFactor",
+        "/extensions/KHR_materials_pbrSpecularGlossiness/diffuseFactor",
+    ]
+    .iter()
+    .find_map(|p| at(p)?.as_array())
+    .is_some_and(|f| f.iter().take(3).all(|v| v.as_f64().unwrap_or(1.0) < 0.01));
+    let info = at("/emissiveTexture").filter(|_| black && emission(mat).is_some())?;
+    Some(Source { info, glow: true })
+}
+
+/// The light a surface gives off by itself; `None`: none.
+fn emission(mat: &Value) -> Option<[f32; 3]> {
+    let f = mat.get("emissiveFactor")?.as_array()?;
+    let strength = mat.pointer("/extensions/KHR_materials_emissive_strength/emissiveStrength");
+    let strength = strength.and_then(Value::as_f64).unwrap_or(1.0);
+    let c = [0, 1, 2].map(|i| f.get(i).and_then(Value::as_f64).unwrap_or(0.0));
+    let c = c.map(|c| (c * strength).clamp(0.0, 1.0) as f32);
+    c.iter().any(|c| *c > 0.01).then_some(c)
+}
+
+/// Which texture coordinates a texture takes, and where on it they come to lie
+/// (`KHR_texture_transform`).
+#[derive(Clone, Copy)]
+struct Place {
+    set: usize,
+    offset: [f32; 2],
+    scale: [f32; 2],
+    /// Sine and cosine.
+    turn: (f32, f32),
+}
+
+impl Default for Place {
+    fn default() -> Self {
+        Place {
+            set: 0,
+            offset: [0.0; 2],
+            scale: [1.0; 2],
+            turn: (0.0, 1.0),
+        }
+    }
+}
+
+impl Place {
+    fn of(info: &Value) -> Place {
+        let ext = info.pointer("/extensions/KHR_texture_transform");
+        let two = |k: &str, or: f32| {
+            let v = ext.and_then(|e| e.get(k)).and_then(Value::as_array);
+            [0, 1].map(|i| {
+                let v = v.and_then(|v| v.get(i)).and_then(Value::as_f64);
+                v.map_or(or, |v| v as f32)
+            })
+        };
+        let turn = ext.and_then(|e| e.get("rotation")).and_then(Value::as_f64);
+        let set = ext.and_then(|e| idx(e, "texCoord"));
+        Place {
+            set: set.or_else(|| idx(info, "texCoord")).unwrap_or(0),
+            offset: two("offset", 0.0),
+            scale: two("scale", 1.0),
+            turn: (turn.unwrap_or(0.0) as f32).sin_cos(),
+        }
+    }
+
+    fn put(&self, [u, v]: [f32; 2]) -> [f32; 2] {
+        let (u, v) = (u * self.scale[0], v * self.scale[1]);
+        let (sin, cos) = self.turn;
+        [
+            cos * u + sin * v + self.offset[0],
+            cos * v - sin * u + self.offset[1],
+        ]
+    }
 }
 
 fn image(

@@ -146,7 +146,9 @@ When the contents of a file could not be read completely (for example, only a pr
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Contents and thumbnails (filmstrip at the bottom for pictures) · layers, parts and views · file information |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Find · next match; hold <kbd>Shift</kbd> for the previous one |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copy the selected text or cells, or the current picture · select all |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Go to a page, or to a line in text files |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Return to the position before opening a link |
+| Mouse side buttons | Back to where you opened a link, otherwise previous file · next file |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Caret browsing · Shortcut menu |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Open the current file in an editor |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Open the location of the current file |
@@ -166,7 +168,7 @@ The remaining keys are used to navigate within a file, and their function depend
 
 - Video and music: <kbd>M</kbd> mutes, <kbd>[</kbd> <kbd>]</kbd> slow down and speed up playback, <kbd>V</kbd> shows or hides subtitles, <kbd>Z</kbd> <kbd>X</kbd> show subtitles earlier or later, <kbd>A</kbd> switches the audio track, <kbd>B</kbd> sets the start and then the end of an A-B loop and cancels it on the third press, <kbd>,</kbd> <kbd>.</kbd> go to the previous or next frame.
 - Media keys: while music or a video is open, the play/pause, previous and next media keys on the keyboard work even when Ariadne is in the background. The system media panel and the lock screen show what is playing. This can be turned off in the settings.
-- Pictures: <kbd>R</kbd> rotates by 90 degrees. Drawings and maps: <kbd>M</kbd> measures. Tables and drawings: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switch between the tabs at the bottom. Tables: hold <kbd>Shift</kbd> while moving to extend the selection.
+- Pictures, videos and PDFs: <kbd>R</kbd> rotates by 90 degrees. Pictures, drawings and maps: <kbd>D</kbd> measures; pictures also show the color under the pointer. Tables and drawings: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switch between the tabs at the bottom. Tables: hold <kbd>Shift</kbd> while moving to extend the selection.
 - Tall pictures: the mouse wheel, <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>PgUp</kbd> <kbd>PgDn</kbd> scroll. <kbd>1</kbd> fits the width, and <kbd>0</kbd> shows the whole picture.
 - The mouse wheel zooms 3D models, drawings and maps, and moves through CT and other tomographic scans slice by slice, as do the arrow keys. Scrolling with <kbd>Ctrl</kbd> held always zooms.
 

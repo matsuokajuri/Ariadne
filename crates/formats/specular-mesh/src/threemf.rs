@@ -478,6 +478,7 @@ fn emit_mesh(
                         f32::from(c[3]) / 255.0,
                     ],
                     texture: None,
+                    ..Material::default()
                 })
             });
             return Look::Material(m);
@@ -496,7 +497,8 @@ fn emit_mesh(
         b.reserve_vertices(mesh.verts.len())?;
         let base = b.vertex_count();
         for &v in &mesh.verts {
-            b.vertex(xf.point(v), None, None, None)?;
+            let p = b.near.place(xf.exact(v.map(f64::from)));
+            b.vertex(p, None, None, None)?;
         }
         b.reserve_triangles(mesh.tris.len())?;
         for (i, t) in mesh.tris.iter().enumerate() {
@@ -530,7 +532,9 @@ fn emit_mesh(
             for (k, &v) in o.iter().enumerate() {
                 let corner = t.iter().position(|&x| x == v).unwrap_or(k);
                 let c = cols.map(|c| c[corner]);
-                ids[k] = b.vertex(xf.point(mesh.verts[v as usize]), None, c, None)?;
+                let p = xf.exact(mesh.verts[v as usize].map(f64::from));
+                let p = b.near.place(p);
+                ids[k] = b.vertex(p, None, c, None)?;
             }
             b.triangle(ids[0], ids[1], ids[2])?;
         }

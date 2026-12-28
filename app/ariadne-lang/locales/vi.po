@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "Phần đầu tệp"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "Phạm vi hiển thị"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "Tự động"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} giờ {minutes} phút"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "Tệp trống"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "Chưa thể hiển thị bản vẽ {format}; đang hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "Video này chỉ dành cho thiết bị Dolby Vision; màu sắc không thể hiển thị đúng"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "Tệp không chứa nội dung nào có thể hiển thị"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "Chưa hỗ trợ: {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (thông tin kỹ thuật: {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "Không hỗ trợ phiên bản định dạng của tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "Nội dung tệp vượt quá giới hạn được hỗ trợ"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "Một phần dữ liệu nằm trong tệp khác và không thể đọc được"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "Không hỗ trợ số lượng hoặc cách bố trí kênh của tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "Không hỗ trợ phương thức nén hoặc mã hóa của tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "Không hỗ trợ chế độ màu của tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "Không hỗ trợ kiểu dữ liệu hoặc độ sâu bit của tệp này"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "Tệp dùng một tính năng định dạng chưa được hỗ trợ"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "Văn bản HTML nhúng chỉ được hiển thị với kiểu cơ bản"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "Các tập lệnh được nhúng không được chạy"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "Tệp bị hỏng; chỉ hiển thị phần đọc được"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "Một phần nội dung HTML nhúng không được hiển thị"
 
@@ -2272,6 +2324,10 @@ msgstr "Chỉ hiển thị khung của hình ảnh bên ngoài"
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "Một số khung nhìn không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "Một số kích thước không được hiển thị"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "Nội dung không đầy đủ"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "Trình điều khiển đồ họa đã được đặt lại; cửa sổ đã được mở lại"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "Hãy mở video trước, sau đó kéo tệp phụ đề vào"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "Mặc định của tệp"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "Tự động"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "Toàn dải"
 
@@ -2834,6 +2890,10 @@ msgstr "Vừa với cửa sổ"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "Vừa chiều rộng"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "Kéo để đo khoảng cách, di chuyển con trỏ để xem màu và giá trị"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "Phát từ đầu"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "Tệp được bảo vệ bản quyền và không thể phát"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "Không thể phát: không hỗ trợ âm thanh {codec}"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "Không hỗ trợ âm thanh {codec}, đã chuyển sang: {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "Chỉ phát hình: âm thanh được bảo vệ bản quyền"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "Chỉ phát hình ảnh: không hỗ trợ âm thanh {codec}"
 
@@ -3303,6 +3371,10 @@ msgstr "Chú thích này không có thông tin vị trí"
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "Tổng cộng {n} trang"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "Tổng cộng {n} dòng"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "Chỉ có card đồ họa mô phỏng bằng phần mềm"
 msgid "无法初始化显卡：{why}"
 msgstr "Không thể khởi tạo card đồ họa: {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "Thiếu {n} phân đoạn video"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "Thiếu âm thanh được lưu riêng"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "Các phân đoạn video đã được mã hóa và khóa của chúng không có trên máy tính này"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "Không đủ dung lượng đĩa để ghi tệp tạm thời"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "Chung"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "Cuộn lên một màn hình"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "Đi tới trang hoặc dòng"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "Tìm"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n} ảnh"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "Ảnh động"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n} chú thích"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n} thay đổi"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "Trình điều khiển đồ họa đã ngừng phản hồi"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "Phát lần lượt từng lát cắt"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "Phát ảnh động"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "Tiếp tục phát"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "Bản nhạc tiếp theo"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "Sao chép giá trị màu"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Sao chép khung hình hiện tại"
 
@@ -6087,6 +6195,10 @@ msgstr "Liên tục"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Kiểu hiển thị"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "Biểu đồ tần suất"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "Nội dung cần tìm"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "Phân biệt chữ hoa chữ thường"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "Khớp toàn bộ từ"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "Bị ẩn, được bỏ qua khi trình chiếu"
 
@@ -6191,6 +6311,10 @@ msgstr "Bản cuối cùng"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "Hiện thay đổi"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "Số dòng"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

@@ -1,4 +1,4 @@
-//! KiCad boards (`.kicad_pcb`, KiCad 6 and later) as a vector scene: one sheet, one layer per
+//! KiCad boards (`.kicad_pcb`, KiCad 4 and later) as a vector scene: one sheet, one layer per
 //! KiCad layer in use in KiCad's default colours, drawn bottom to top (back layers, inner
 //! copper, front layers, then vias, drill holes and the board outline). Shapes with a width
 //! are filled outlines, so they keep their true width at any zoom.
@@ -41,9 +41,6 @@ pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
         return Err(Error::NotThisFormat);
     }
     let version = root.value_num("version").unwrap_or(0.0) as u64;
-    if version < BOARD_V6_DEV {
-        return Err(Error::Unsupported(LEGACY_BOARD.into()));
-    }
     let mut b = Board::new(&root, *limits);
     b.read(&root);
     Ok(b.finish(&root, version))
@@ -208,6 +205,19 @@ pub fn layer_role(name: &str) -> String {
     }
 }
 
+/// KiCad's own name of the copper layer that a board of KiCad 5 or older numbers `n`.
+fn old_copper(version: u64, n: u32) -> Option<String> {
+    // Version 3 counts from the bottom, 0 to 15.
+    let (front, back) = if version <= 3 { (15, 0) } else { (0, 31) };
+    let name = match n {
+        _ if n == front => "F.Cu".into(),
+        _ if n == back => "B.Cu".into(),
+        1..=30 => format!("In{}.Cu", n.abs_diff(front)),
+        _ => return None,
+    };
+    (n <= front.max(back)).then_some(name)
+}
+
 struct Slot {
     name: String,
     items: Vec<Item>,
@@ -246,6 +256,14 @@ struct Board {
     bounds: Option<Rect>,
     /// Only pads and vias are read ([`pad_copper`]).
     pads_only: bool,
+    /// Written by KiCad 5 or older.
+    old: bool,
+    /// Where copper layers go by the user's names, KiCad's own for them.
+    known: HashMap<String, String>,
+    /// The drill of vias that do not say theirs.
+    via_drill: Option<f64>,
+    /// Filled zones are drawn with an outline of their smallest width.
+    wide_zones: bool,
 }
 
 fn union(a: Option<Rect>, b: Rect) -> Option<Rect> {
@@ -280,12 +298,23 @@ fn filled(n: &Node<'_>) -> bool {
 
 impl Board {
     fn new(root: &Node<'_>, limits: Limits) -> Board {
+        let version = root.value_num("version").unwrap_or(0.0) as u64;
+        let old = version < BOARD_V6_DEV;
+        let mut known = HashMap::new();
         let mut copper = Vec::new();
         let mut shown = HashMap::new();
         if let Some(layers) = root.child("layers") {
             for l in layers.lists() {
                 // (0 "F.Cu" signal ["user name"])
                 let Some(name) = l.arg(0) else { continue };
+                let number = l.head().and_then(|n| n.parse::<u32>().ok());
+                let own = number.filter(|_| old).and_then(|n| old_copper(version, n));
+                if let Some(own) = own.filter(|own| own != name) {
+                    copper.push(own.clone());
+                    shown.insert(own.clone(), name.to_owned());
+                    known.insert(name.to_owned(), own);
+                    continue;
+                }
                 if name.ends_with(".Cu") {
                     copper.push(name.to_owned());
                 }
@@ -313,12 +342,20 @@ impl Board {
             edge: None,
             bounds: None,
             pads_only: false,
+            old,
+            known,
+            via_drill: root
+                .children("net_class")
+                .find_map(|c| c.value_num("via_drill"))
+                .filter(|_| old),
+            wide_zones: version < 20_220_131,
         }
     }
 
     /// The layers a name stands for: `*.Cu` every copper layer, `F&B.Cu` both outer ones,
     /// `*.Mask` both masks.
     fn expand(&self, name: &str) -> Vec<String> {
+        let name = self.known.get(name).map_or(name, String::as_str);
         if name == "*.Cu" {
             return self.copper.clone();
         }
@@ -336,6 +373,8 @@ impl Board {
             self.truncated = true;
             return;
         }
+        let known = self.known.get(layer).cloned();
+        let layer = known.as_deref().unwrap_or(layer);
         let b = match &shape {
             Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.bounding_box(),
             Shape::Text(t) => {
@@ -453,10 +492,8 @@ impl Board {
                 Some("zone") => self.zone(n),
                 Some("dimension") => self.dimension(n, Affine::IDENTITY),
                 Some(h) if h.starts_with("gr_") => self.graphic(n, Affine::IDENTITY, None),
-                Some("image" | "target") => warn(
-                    &mut self.warnings,
-                    "Images and targets on the board are not drawn",
-                ),
+                Some("target") => self.target(n),
+                Some("image") => warn(&mut self.warnings, "Images on the board are not drawn"),
                 _ => {}
             }
         }
@@ -469,11 +506,36 @@ impl Board {
         if size > 0.0 {
             self.fill(VIAS, Circle::new(p, size / 2.0).to_path(TOLERANCE));
         }
-        if let Some(d) = n.value_num("drill")
+        if let Some(d) = n.value_num("drill").or(self.via_drill)
             && d > 0.0
         {
             self.hole(p, 0.0, d, d);
         }
+    }
+
+    /// A layer alignment target: a cross (`plus`) or a slanted one (`x`) in a circle.
+    fn target(&mut self, n: &Node<'_>) {
+        let (Some(layer), size) = (n.value("layer"), n.value_num("size").unwrap_or(0.0)) else {
+            return;
+        };
+        self.counts.graphics += 1;
+        let (p, _) = at(n);
+        let w = n.value_num("width").unwrap_or(0.0);
+        let half = size / 2.0;
+        let slanted = n.has_flag("x");
+        let (r, arm) = match slanted {
+            true => (half, pt(half, half)),
+            false => (size / 3.0, pt(half, 0.0)),
+        };
+        for d in [arm.to_vec2(), pt(arm.y, -arm.x).to_vec2()] {
+            let d = if slanted || d.x != 0.0 {
+                d
+            } else {
+                pt(0.0, half).to_vec2()
+            };
+            self.line(layer, p - d, p + d, w);
+        }
+        self.draw(layer, Circle::new(p, r).to_path(TOLERANCE), w, false);
     }
 
     /// A drill hole `w` × `h` (an oval when they differ) at `p`, turned `deg`.
@@ -503,9 +565,36 @@ impl Board {
             None => n.value("layer").map(|l| self.expand(l)).unwrap_or_default(),
         };
         let mut any = false;
+        // The width that filled areas are drawn with on top of their outline.
+        let wide = n.value_num("min_thickness").unwrap_or(0.0);
+        let wide = if self.wide_zones && n.value("filled_areas_thickness") != Some("no") {
+            wide
+        } else {
+            0.0
+        };
+        // KiCad 5 could fill zones with strokes.
+        for pts in n.children("fill_segments").flat_map(|s| s.children("pts")) {
+            let ends: Vec<Point> = pts.children("xy").filter_map(geom::xy).collect();
+            if let [a, b] = ends[..] {
+                for l in &layers {
+                    self.line(l, a, b, wide);
+                }
+                any = true;
+            }
+        }
         for fp in n.children("filled_polygon") {
             let Some(pts) = fp.child("pts") else { continue };
             let path = pts_path(pts, true);
+            if wide > 0.0 {
+                match fp.value("layer") {
+                    Some(l) => self.fill(l, outline(&path, wide)),
+                    None => {
+                        for l in &layers {
+                            self.fill(l, outline(&path, wide));
+                        }
+                    }
+                }
+            }
             match fp.value("layer") {
                 Some(l) => self.fill(l, path),
                 None => {
@@ -526,12 +615,6 @@ impl Board {
     }
 
     fn footprint(&mut self, n: &Node<'_>) {
-        if n.is("module") {
-            warn(
-                &mut self.warnings,
-                "KiCad 5 footprints (module) in the board are drawn as KiCad 6 ones",
-            );
-        }
         self.counts.footprints += 1;
         let (p, a) = at(n);
         let xf = place(p, a);
@@ -602,8 +685,16 @@ impl Board {
         let mut s = value.to_owned();
         for (k, v) in fields {
             s = s.replace(&format!("${{{k}}}"), v);
+            match k.as_str() {
+                "REFERENCE" if self.old => s = s.replace("%R", v),
+                "VALUE" if self.old => s = s.replace("%V", v),
+                _ => {}
+            }
         }
-        let s = geom::plain(&s);
+        let s = match self.old {
+            true => geom::plain_old(&s),
+            false => geom::plain(&s),
+        };
         if s.trim().is_empty() {
             return;
         }
@@ -732,7 +823,19 @@ impl Board {
         let w = n
             .child("style")
             .and_then(|s| s.value_num("thickness"))
+            .or_else(|| n.value_num("width"))
             .unwrap_or(0.0);
+        // KiCad 5 and older hold the lines themselves.
+        for part in [
+            "feature1", "feature2", "crossbar", "arrow1a", "arrow1b", "arrow2a", "arrow2b",
+        ] {
+            if let Some(pts) = n.child(part).and_then(|p| p.child("pts")) {
+                let ends: Vec<Point> = pts.children("xy").filter_map(geom::xy).collect();
+                if let [a, b] = ends[..] {
+                    self.line(&layer, xf * a, xf * b, w);
+                }
+            }
+        }
         if let Some(pts) = n.child("pts") {
             let ps: Vec<Point> = pts.children("xy").filter_map(geom::xy).collect();
             if ps.len() >= 2 {

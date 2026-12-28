@@ -200,6 +200,7 @@ impl Window {
             align,
             pos: Some((0.1 + 0.8 * x.clamp(0.0, 1.0), 0.1 + 0.8 * y.clamp(0.0, 1.0))),
             margin_v: None,
+            flow: Default::default(),
         })
     }
 }

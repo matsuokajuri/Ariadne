@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rayon::prelude::*;
 use specular_core::nd::{Limits, Stretch};
 use specular_core::{CancelToken, PixelLayout, Raster, Source};
-use specular_decode::science::{NdPlane, ScienceSummary, seismic_lut};
+use specular_decode::science::{NdAxis, NdPlane, ScienceSummary, seismic_lut};
 use specular_decode::{
     ContentsEntry, DecodeError, DecodeRequest, Format, ImageInfo, MedicalSummary, ModalityFrame,
     PageLabel, Result, Session,
@@ -97,6 +97,101 @@ pub fn windowed(s: &dyn Session, w: Window, cancel: &CancelToken) -> Option<Resu
             .map(picture)
             .map_err(|e| DecodeError::Malformed(e.to_string())),
     )
+}
+
+/// 一层上的原始数值，指到哪里读到哪里。
+pub enum Values {
+    Scan(Arc<ModalityFrame>),
+    /// 一起画出来的几个通道，和各自的单位。
+    Planes(Vec<(Arc<NdPlane>, String)>),
+}
+
+/// 没有数值的（普通图片）返回 `None`。
+pub fn values(s: &dyn Session, cancel: &CancelToken) -> Option<Values> {
+    if let Some(f) = s.modality_frame(cancel) {
+        return f.ok().map(Values::Scan);
+    }
+    let slide = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
+    let own = slide.and_then(|d| match (&d.deck.what, &d.plane) {
+        (What::Grid { parts, .. }, Some((i, index, one))) => {
+            let p = parts.get(*i)?;
+            Some((&**p.session.as_ref()?, index.clone(), p.colors, *one))
+        }
+        _ => None,
+    });
+    let (s, index, colors, one) = match (own, slide) {
+        (Some(own), _) => own,
+        // 只有这一层。
+        (None, Some(d)) => return values(&**d.whole.as_ref()?, cancel),
+        (None, None) => {
+            let c = s.science()?;
+            (s, vec![0; c.axes.len()], c.channel_axis, None)
+        }
+    };
+    let c = s.science()?;
+    let shown = match (colors, one) {
+        (Some(a), None) => (0..c.axes[a].len.min(4)).map(|k| (a, k)).collect(),
+        (Some(a), Some(k)) => vec![(a, k)],
+        (None, _) => Vec::new(),
+    };
+    let plane = |index: &[u32]| {
+        let p = s.nd_plane(index, cancel)?.ok()?;
+        let alike = (p.width, p.height) == (s.info().width, s.info().height);
+        alike.then(|| (p, c.unit_at(index).unwrap_or_default().to_owned()))
+    };
+    let planes: Option<Vec<_>> = if shown.is_empty() {
+        plane(&index).map(|p| vec![p])
+    } else {
+        let one = |&(a, k): &(usize, u32)| {
+            let mut i = index.clone();
+            i[a] = k;
+            plane(&i)
+        };
+        shown.iter().map(one).collect()
+    };
+    planes.map(Values::Planes)
+}
+
+impl Values {
+    /// 这一点的数值，带单位；这里没有数据的是 `None`。
+    pub fn at(&self, x: u32, y: u32) -> Option<String> {
+        match self {
+            Values::Scan(f) => Some(with_unit(f.value_at(x, y)?, f.unit().unwrap_or_default())),
+            Values::Planes(v) => {
+                let one = |(p, unit): &(Arc<NdPlane>, String)| {
+                    let v = p.value(x, y).filter(|v| v.is_finite());
+                    v.map(|v| with_unit(f64::from(v), unit))
+                };
+                let all: Vec<String> = v.iter().filter_map(one).collect();
+                (!all.is_empty()).then(|| all.join("  "))
+            }
+        }
+    }
+
+    /// 两点（像素）之间实际有多远：数、单位，和是不是只能估计。没写实际大小的是 `None`。
+    pub fn distance(&self, a: (f64, f64), b: (f64, f64)) -> Option<(f64, &'static str, bool)> {
+        use specular_decode::drawing::specular_measure::P;
+        let Values::Scan(f) = self else {
+            return None;
+        };
+        let (a, b) = (P::new(a.0, a.1), P::new(b.0, b.1));
+        let c = f.calibration().measure(&[a, b]).ok()?;
+        Some((c.distance(a, b), c.unit.symbol(), c.source.is_approximate()))
+    }
+}
+
+/// 位数按大小定：几千的不要小数，零点几的多留几位。
+fn with_unit(v: f64, unit: &str) -> String {
+    let digits = match v.abs() {
+        _ if v.fract() == 0.0 => 0,
+        a if a >= 1000.0 => 1,
+        a if a >= 1.0 => 3,
+        a if a >= 1e-4 => 6,
+        _ => return format!("{v:.3e} {unit}").trim_end().to_owned(),
+    };
+    format!("{} {unit}", crate::trim(v, digits))
+        .trim_end()
+        .to_owned()
 }
 
 struct Deck {
@@ -503,14 +598,16 @@ impl Slide {
         let s = p.session.as_ref().ok_or_else(none)?;
         let c = s.science().ok_or_else(none)?;
         let read = |index: &[u32]| s.nd_plane(index, cancel).unwrap_or_else(|| Err(none()));
-        // 一组（同一通道、同一时刻……）共用一套明暗，翻层时才不会忽明忽暗。
+        // 一组（同一通道、同一时刻……）共用一套明暗，翻层时才不会忽明忽暗。几种不同的量
+        // （数值和它的误差、高度和亮度）差着好几个数量级，各用各的。
         let range = |index: &[u32], plane: &NdPlane| -> Option<(f32, f32)> {
             let channel = c.channel_axis.map_or(0, |a| index[a] as usize);
             if let Some(&(lo, hi)) = c.display_ranges.get(channel).or(c.display_ranges.first()) {
                 return Some((lo as f32, hi as f32));
             }
             let mut key = index.to_vec();
-            let fastest = p.axes.last().copied();
+            let alike = |a: &usize| !own(&c.axes[*a]);
+            let fastest = p.axes.last().copied().filter(alike);
             if let Some(a) = fastest {
                 key[a] = u32::MAX;
             }
@@ -604,6 +701,13 @@ impl Slide {
             .collect();
         Ok(raster(data, (0, 0), (w, h), 1))
     }
+}
+
+/// 沿着这条轴换的是另一种量，不是同一种量的另一层。
+fn own(a: &NdAxis) -> bool {
+    use specular_decode::science::AxisKind;
+    let kinds = [AxisKind::Extension, AxisKind::Field, AxisKind::Part];
+    kinds.contains(&a.kind) || a.kind == AxisKind::Channel && !a.labels.is_empty()
 }
 
 /// 数值变成明暗；没有数值的地方是黑的。

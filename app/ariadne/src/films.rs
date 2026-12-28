@@ -56,6 +56,10 @@ impl Films {
         };
         let work = move |i: usize, cancel: &CancelToken| {
             let read = || {
+                // 还在网盘上的，不为了一张小图就下载下来。
+                if crate::shell::is_away(&list[i]) {
+                    return None;
+                }
                 let s = ariadne_read::open(Arc::new(Source::open(&list[i]).ok()?)).ok()?;
                 let r = loader::small(&*s, side, cancel)?;
                 Some(SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h))
@@ -126,7 +130,7 @@ impl Films {
             any = true;
             // 读不出来的留个空格子，不反复去读。
             self.have
-                .insert(i, p.map(Image::from_rgba8).unwrap_or_default());
+                .insert(i, p.map(crate::loader::image).unwrap_or_default());
         }
         any
     }

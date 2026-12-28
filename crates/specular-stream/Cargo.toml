@@ -6,13 +6,24 @@ license.workspace = true
 publish = false
 description = "Network streams for the player: HTTP files by ranges, HLS and DASH playlists, internet radio (ICY), fetched into cache files the existing demuxers read"
 
+[features]
+default = ["net"]
+# Fetching streams. Without it only playlists saved on this computer are read (`local`).
+net = [
+    "dep:specular-core",
+    "dep:specular-log",
+    "dep:specular-remote",
+    "dep:specular-thread",
+    "dep:parking_lot",
+]
+
 [dependencies]
-specular-core = { path = "../specular-core" }
-specular-log = { path = "../specular-log" }
+specular-core = { path = "../specular-core", optional = true }
+specular-log = { path = "../specular-log", optional = true }
 specular-playlist = { path = "../specular-playlist" }
-specular-remote = { path = "../specular-remote" }
-specular-thread = { path = "../specular-thread" }
-parking_lot = "0.12"
+specular-remote = { path = "../specular-remote", optional = true }
+specular-thread = { path = "../specular-thread", optional = true }
+parking_lot = { version = "0.12", optional = true }
 # AES-128 for HLS segments (RustCrypto; CBC itself is the few lines in `aes128`).
 aes = "0.9"
 roxmltree = "0.21"

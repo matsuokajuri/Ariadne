@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hayro::hayro_interpret::TransformExt;
 use hayro::hayro_syntax::Pdf;
 use hayro::hayro_syntax::object::{
     Array, Dict, MaybeRef, Name, Object, ObjectIdentifier, String as PdfString,
@@ -51,6 +50,8 @@ pub(crate) struct Places {
     pages: HashMap<ObjectIdentifier, usize>,
     /// Named destinations: the page and the height on it (user space).
     names: HashMap<Vec<u8>, Place>,
+    /// Quarters the pages are turned.
+    turn: u8,
 }
 
 fn catalog(pdf: &Pdf) -> Option<Dict<'_>> {
@@ -59,7 +60,7 @@ fn catalog(pdf: &Pdf) -> Option<Dict<'_>> {
 }
 
 impl Places {
-    pub(crate) fn new(pdf: &Pdf) -> Places {
+    pub(crate) fn new(pdf: &Pdf, turn: u8) -> Places {
         let mut p = Places {
             pages: pdf
                 .pages()
@@ -68,6 +69,7 @@ impl Places {
                 .filter_map(|(i, p)| Some((p.raw().obj_id()?, i)))
                 .collect(),
             names: HashMap::new(),
+            turn,
         };
         let Some(root) = catalog(pdf) else { return p };
         if let Some(old) = root.get::<Dict<'_>>(b"Dests") {
@@ -150,13 +152,13 @@ impl Places {
             Object::Name(n) => *self.names.get(n.as_ref())?,
             o => self.place(o)?,
         };
-        let (page, top) = below(pdf, place)?;
+        let (page, top) = below(pdf, place, self.turn)?;
         Some(Target::Page { page, top })
     }
 
     pub(crate) fn named(&self, pdf: &Pdf) -> HashMap<Vec<u8>, Place> {
         let all = self.names.iter();
-        all.filter_map(|(n, p)| Some((n.clone(), below(pdf, *p)?)))
+        all.filter_map(|(n, p)| Some((n.clone(), below(pdf, *p, self.turn)?)))
             .collect()
     }
 
@@ -231,18 +233,19 @@ fn beside(path: &str) -> String {
 }
 
 /// A height in user space as points below the page's upper edge.
-fn below(pdf: &Pdf, (page, top): Place) -> Option<Place> {
+fn below(pdf: &Pdf, (page, top): Place, turn: u8) -> Option<Place> {
     let p = pdf.pages().get(page)?;
-    let top = top.map(|y| {
-        let at = p.initial_transform(true).to_kurbo() * Point::new(0.0, f64::from(y));
+    // Lying on its side, a page is shown from its top.
+    let top = top.filter(|_| turn.is_multiple_of(2)).map(|y| {
+        let at = crate::placed(p, turn) * Point::new(0.0, f64::from(y));
         at.y as f32
     });
     Some((page, top))
 }
 
-pub(crate) fn links(pdf: &Pdf, places: &Places, index: usize) -> Option<Vec<Link>> {
+pub(crate) fn links(pdf: &Pdf, places: &Places, (index, turn): (usize, u8)) -> Option<Vec<Link>> {
     let page = pdf.pages().get(index)?;
-    let to_page = page.initial_transform(true).to_kurbo();
+    let to_page = crate::placed(page, turn);
     let boxed = |x: &[f64]| -> [f32; 4] {
         let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for p in x.chunks_exact(2) {

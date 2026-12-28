@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "Заголовок файлу"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "Діапазон відображення"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "Автоматично"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} год {minutes} хв"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "Файл порожній"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "Креслення {format} поки що не відображаються; показано вихідний текст файлу"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "Це відео призначене лише для пристроїв із Dolby Vision; кольори неможливо показати правильно"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "Файл не містить даних для відображення"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "Поки що не підтримується: {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (технічна інформація: {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "Версія формату цього файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "Вміст файлу перевищує допустимі межі"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "Частина даних зберігається в інших файлах, прочитати її неможливо"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "Кількість або розташування каналів цього файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "Спосіб стиснення або кодування цього файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "Колірний режим цього файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "Тип даних або розрядність цього файлу не підтримується"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "У файлі використано можливість формату, яка поки що не підтримується"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "Вбудований текст HTML показано лише з базовим оформленням"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "Вбудовані сценарії не виконувалися"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "Файл пошкоджено; показано лише придатну для читання частину"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "Частина вбудованого вмісту HTML не відображається"
 
@@ -2272,6 +2324,10 @@ msgstr "Для зовнішніх зображень показано лише �
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "Деякі видові екрани не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "Деякі розміри не відображаються"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "Неповний вміст"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "Драйвер відеокарти було скинуто; вікно відкрито знову"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "Спочатку відкрийте відео, а потім перетягніть файл субтитрів"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "Як у файлі"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "Автоматично"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "Увесь діапазон"
 
@@ -2834,6 +2890,10 @@ msgstr "За розміром вікна"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "За шириною"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "Перетягніть вказівник, щоб виміряти відстань; наведіть його, щоб побачити кольори та значення"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "Відтворити з початку"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "Файл захищено від копіювання, відтворити його неможливо"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "Не вдається відтворити: аудіо {codec} не підтримується"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "Аудіо {codec} не підтримується. Вибрано доріжку: {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "Відтворюється лише зображення: звук захищено від копіювання"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "Відтворюється лише відео: аудіо {codec} не підтримується"
 
@@ -3303,6 +3371,10 @@ msgstr "Для цієї примітки не вказано місце в до�
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "Усього {n|# сторінка|# сторінки|# сторінок}"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "Усього рядків: {n}"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "Доступна лише програмно емульована від
 msgid "无法初始化显卡：{why}"
 msgstr "Не вдалося ініціалізувати відеокарту: {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "Відсутні відеосегменти: {n}"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "Відсутній звук, збережений окремо"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "Відеосегменти зашифровано, а ключа до них на цьому комп’ютері немає"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "Недостатньо місця на диску для запису тимчасового файлу"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "Загальні"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "Прокрутити на екран угору"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "Перейти до сторінки або рядка"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "Знайти"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n|# зображення|# зображення|# зображень}"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "Рухоме фото"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n|# примітка|# примітки|# приміток}"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n|# виправлення|# виправлення|# виправлень}"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "Драйвер відеокарти перестав відповідати"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "Відтворити за зрізами"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "Відтворити рухоме фото"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "Продовжити відтворення"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "Наступна композиція"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "Копіювати значення кольору"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Копіювати поточний кадр"
 
@@ -6087,6 +6195,10 @@ msgstr "Безперервно"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Стиль відображення"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "Гістограма"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "Знайти текст"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "Враховувати регістр"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "Ціле слово"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "Приховано, пропускається під час показу"
 
@@ -6191,6 +6311,10 @@ msgstr "Остаточна версія"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "Показати виправлення"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "Номер рядка"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

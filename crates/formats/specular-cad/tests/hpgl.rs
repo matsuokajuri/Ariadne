@@ -95,6 +95,7 @@ fn rect(e: Option<Rect>) -> String {
 fn color(c: Color) -> String {
     match c {
         Color::Rgb(r, g, b) => format!("#{r:02x}{g:02x}{b:02x}"),
+        Color::Rgba(r, g, b, a) => format!("#{r:02x}{g:02x}{b:02x}{a:02x}"),
         Color::Foreground => "fg".into(),
         Color::Background => "bg".into(),
         Color::Clear => "clear".into(),

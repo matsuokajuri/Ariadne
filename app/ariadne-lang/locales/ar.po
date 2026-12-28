@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "رأس الملف"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "نطاق العرض"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "تلقائي"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} س {minutes} د"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "الملف فارغ"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "لا يمكن بعد عرض رسومات {format}؛ يُعرض النص المصدري للملف"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "هذا الفيديو مخصّص لأجهزة Dolby Vision فقط، ولا يمكن عرض الألوان بشكل صحيح"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "لا يحتوي الملف على محتوى قابل للعرض"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "غير مدعوم حاليًا: {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (معلومات تقنية: {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "إصدار التنسيق المستخدم في هذا الملف غير مدعوم"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "محتوى الملف يتجاوز الحدود التي يمكن معالجتها"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "بعض بيانات الملف محفوظة في ملفات أخرى ولا يمكن قراءتها"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "عدد القنوات أو ترتيبها في هذا الملف غير مدعوم"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "طريقة الضغط أو الترميز في هذا الملف غير مدعومة"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "نمط الألوان في هذا الملف غير مدعوم"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "نوع البيانات أو عمق البت في هذا الملف غير مدعوم"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "يستخدم الملف ميزة تنسيق غير مدعومة حاليًا"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "يُعرض نص HTML المضمّن بالأنماط الأساسية فقط"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "لم تُشغَّل البرامج النصية المضمّنة"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "الملف تالف؛ يُعرض الجزء القابل للقراءة فقط"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "بعض محتوى HTML المضمّن غير معروض"
 
@@ -2272,6 +2324,10 @@ msgstr "تُعرض إطارات الصور الخارجية فقط"
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "بعض منافذ العرض غير معروضة"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "بعض الأبعاد غير معروضة"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "المحتوى غير مكتمل"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "أُعيد تعيين برنامج تشغيل بطاقة الرسومات؛ أُعيد فتح النافذة"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "افتح فيديو أولًا، ثم أفلت ملف الترجمة"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "الإعداد الافتراضي للملف"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "تلقائي"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "النطاق الكامل"
 
@@ -2834,6 +2890,10 @@ msgstr "ملاءمة النافذة"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "ملاءمة العرض"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "اسحب لقياس مسافة، وحرّك المؤشر لعرض الألوان والقيم"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "التشغيل من البداية"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "الملف محمي بحقوق النشر ولا يمكن تشغيله"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "يتعذّر التشغيل: صوت {codec} غير مدعوم"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "صوت {codec} غير مدعوم. تم التبديل إلى: {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "يتم تشغيل الصورة فقط: الصوت محمي بحقوق النشر"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "تشغيل الصورة فقط: صوت {codec} غير مدعوم"
 
@@ -3303,6 +3371,10 @@ msgstr "لا يتضمن هذا التعليق موقعًا"
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "الإجمالي: {n|صفحة واحدة|صفحتان|# صفحات|# صفحة|# صفحة}"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "عدد الأسطر الإجمالي: {n}"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "لا تتوفر سوى بطاقة رسومات بمحاكاة برمجي
 msgid "无法初始化显卡：{why}"
 msgstr "تعذّرت تهيئة بطاقة الرسومات: {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "{n} من مقاطع الفيديو مفقود"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "الصوت المحفوظ في ملف منفصل مفقود"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "مقاطع الفيديو مشفّرة ولا يوجد مفتاحها على هذا الجهاز"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "مساحة القرص غير كافية لكتابة ملف مؤقت"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "عام"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "تمرير لأعلى بمقدار شاشة"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "الانتقال إلى صفحة أو سطر"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "بحث"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n|صورة واحدة|صورتان|# صور|# صورة|# صورة}"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "صورة متحركة"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n|تعليق واحد|تعليقان|# تعليقات|# تعليقًا|# تعليق}"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n|تغيير واحد|تغييران|# تغييرات|# تغييرًا|# تغيير}"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "توقف برنامج تشغيل بطاقة الرسومات عن الاستجابة"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "تشغيل المقاطع بالتتابع"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "تشغيل الصورة المتحركة"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "استئناف"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "المقطوعة التالية"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "نسخ قيمة اللون"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "نسخ الصورة الحالية"
 
@@ -6087,6 +6195,10 @@ msgstr "متواصل"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "طريقة العرض"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "المدرّج التكراري"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "نص البحث"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "مطابقة حالة الأحرف"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "مطابقة الكلمة بأكملها"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "مخفية، ويتم تخطيها أثناء العرض"
 
@@ -6191,6 +6311,10 @@ msgstr "النسخة النهائية"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "إظهار التغييرات"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "رقم السطر"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

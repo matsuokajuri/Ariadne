@@ -10,6 +10,7 @@ use specular_vector::{
     TextBlock, VAlign,
 };
 
+use crate::dim::{self, DimStyle};
 use crate::doc::{Ent, Header};
 use crate::geom::{self, M3, Spline, V3};
 use crate::hatch::{self, PatternLine};
@@ -94,7 +95,7 @@ impl Plane {
         let wcs = |z: f64| Plane { n: V3::Z, elev: z };
         match ty {
             "LINE" | "POINT" | "3DFACE" | "IMAGE" | "WIPEOUT" | "MESH" | "LEADER" | "MLEADER"
-            | "MULTILEADER" => wcs(e.f(30, 0.0)),
+            | "MULTILEADER" | "DIMENSION" => wcs(e.f(30, 0.0)),
             "ELLIPSE" | "SPLINE" | "MTEXT" => {
                 let n = e.extrusion().norm().unwrap_or(V3::Z);
                 let p = e.p3(10);
@@ -137,6 +138,7 @@ pub(crate) struct Builder<'a> {
     lt_map: HashMap<String, u32>,
     pub fonts: Vec<FontSpec>,
     font_map: HashMap<String, u32>,
+    dims: HashMap<String, DimStyle>,
     /// Block name (lower case) → index, and each block's base point.
     pub block_map: HashMap<String, usize>,
     pub block_bases: Vec<V3>,
@@ -169,6 +171,7 @@ impl<'a> Builder<'a> {
             lt_map: HashMap::new(),
             fonts: Vec::new(),
             font_map: HashMap::new(),
+            dims: HashMap::new(),
             block_map: HashMap::new(),
             block_bases: Vec::new(),
             counts: HashMap::new(),
@@ -556,8 +559,19 @@ impl<'a> Builder<'a> {
                 self.draw(e, vec![Shape::Text(Box::new(t))])
             }
             "INSERT" => self.insert(e, space),
-            "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
+            "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" if self.pictured(e) => {
                 self.block_ref(e, e.s(2), vec![M3::ocs(e.extrusion(), 0.0)], "DIMENSION")
+            }
+            "DIMENSION" => {
+                let shapes = self.dimension(e);
+                if shapes.is_none() {
+                    self.warn("a dimension was not drawn: the file has no picture of it");
+                }
+                self.draw(e, shapes?)
+            }
+            "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
+                self.warn("a dimension was not drawn: the file has no picture of it");
+                None
             }
             "ACAD_TABLE" => {
                 // The table's look is its anonymous *T block, placed like an INSERT.
@@ -878,6 +892,34 @@ impl<'a> Builder<'a> {
     }
 
     // -------------------------------------------------------------------------- text
+
+    /// The dimension styles, each on top of the header's variables.
+    pub fn dim_table(&mut self, ents: &[Ent<'a>]) {
+        for e in ents.iter().filter(|e| e.is("DIMSTYLE")) {
+            let mut s = self.header.dims.clone();
+            for g in e.g {
+                s.set(g.code, g);
+            }
+            self.dims.insert(lower(&self.dec.decode(e.s(2))), s);
+        }
+    }
+
+    /// Whether the file holds the picture of a dimension.
+    fn pictured(&self, e: &Ent<'a>) -> bool {
+        self.block_map
+            .contains_key(&lower(&self.dec.decode(e.s(2))))
+    }
+
+    fn dimension(&mut self, e: &Ent<'a>) -> Option<Vec<Shape>> {
+        let name = lower(&self.dec.decode(e.s(3)));
+        let style = self.dims.get(&name).unwrap_or(&self.header.dims).clone();
+        let mut font = self.style_span(e, 1.0);
+        // Its 41 and 51 are something else.
+        let f = self.fonts.get(font.font as usize);
+        font.width_factor = f.map_or(1.0, |f| f.width_factor);
+        font.oblique = f.map_or(0.0, |f| f.oblique);
+        dim::shapes(e, &style, font, |b| self.dec.decode(b))
+    }
 
     fn style_span(&mut self, e: &Ent<'a>, height: f64) -> Span {
         let font = self.font_of(e.s(7));
@@ -1594,7 +1636,7 @@ fn ccw_sweep(a0: f64, a1: f64) -> f64 {
 }
 
 /// A filled arrowhead with its tip at `tip`, pointing away from `toward`.
-fn arrow(tip: Point, toward: Point, size: f64) -> Option<Shape> {
+pub(crate) fn arrow(tip: Point, toward: Point, size: f64) -> Option<Shape> {
     let d = toward - tip;
     let len = d.hypot();
     if !(size > 0.0 && len > size) {

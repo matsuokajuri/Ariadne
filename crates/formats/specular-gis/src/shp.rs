@@ -8,6 +8,7 @@
 
 use crate::model::{Dataset, Geometry, Layer, MAX_FEATURES, MAX_VERTICES, Pt, Value};
 use crate::wkt;
+use specular_subs::charset;
 
 /// The files of one shapefile; only `.shp` is required.
 #[derive(Clone, Copy, Debug, Default)]
@@ -401,12 +402,13 @@ impl<'a> Dbf<'a> {
         let header = u16::from_le_bytes([data[8], data[9]]) as usize;
         let record_len = u16::from_le_bytes([data[10], data[11]]) as usize;
         let mut fields = Vec::new();
+        let mut names = Vec::new();
         let mut o = 32;
         let mut off = 1;
         while o + 32 <= data.len() && data[o] != 0x0D && o + 32 <= header.max(33) {
             let d = &data[o..o + 32];
             let name_end = d[..11].iter().position(|&c| c == 0).unwrap_or(11);
-            let name = String::from_utf8_lossy(&d[..name_end]).trim().to_string();
+            names.push(d[..name_end].trim_ascii());
             let len = usize::from(d[16]);
             // Character fields longer than 255 keep the high byte in the decimal count.
             let (len, decimals) = if d[11] == b'C' {
@@ -415,7 +417,7 @@ impl<'a> Dbf<'a> {
                 (len, d[17])
             };
             fields.push(DbfField {
-                name,
+                name: String::new(),
                 kind: d[11],
                 len,
                 decimals,
@@ -431,19 +433,29 @@ impl<'a> Dbf<'a> {
         // Records that the file length cannot hold are not there.
         let avail = data.len().saturating_sub(header) / record_len.max(1);
         let records = records.min(avail);
-        let ldid = data[29];
-        let encoding = cpg
-            .and_then(encoding_from_cpg)
-            .or_else(|| encoding_from_ldid(ldid))
-            .unwrap_or_else(|| {
-                // No code page named: UTF-8 when the text is valid UTF-8, else Windows Latin.
-                let body = data.get(header..).unwrap_or(&[]);
-                if std::str::from_utf8(&body[..body.len().min(1 << 20)]).is_ok() {
-                    encoding_rs::UTF_8
-                } else {
-                    encoding_rs::WINDOWS_1252
+        let said = encoding_from_ldid(data[29]);
+        let encoding = match cpg.and_then(encoding_from_cpg) {
+            Some(e) => e,
+            None => {
+                let text = words(data, &fields, &names, header, record_len, records);
+                match said {
+                    // GDAL writes this one whatever the text is in: only European files mean it.
+                    Some(e) if e == encoding_rs::WINDOWS_1252 => match charset::names(&text) {
+                        g if charset::is_multibyte(g) => g,
+                        _ => e,
+                    },
+                    Some(e) => e,
+                    None => charset::names(&text),
                 }
-            });
+            }
+        };
+        for (f, n) in fields.iter_mut().zip(&names) {
+            let (s, _, _) = encoding.decode(n);
+            // Ten bytes at most: the last character may be cut.
+            s.trim_end_matches('\u{fffd}')
+                .trim()
+                .clone_into(&mut f.name);
+        }
         Ok(Dbf {
             data,
             fields,
@@ -546,6 +558,38 @@ impl<'a> Dbf<'a> {
             _ => Value::Text(self.text(b)),
         }
     }
+}
+
+/// What there is to know a table's character set by: its field names and the text of its rows,
+/// those beyond ASCII, up to 64 KB of them.
+fn words(
+    data: &[u8],
+    fields: &[DbfField],
+    names: &[&[u8]],
+    header: usize,
+    record_len: usize,
+    records: usize,
+) -> Vec<u8> {
+    const MOST: usize = 64 << 10;
+    let mut all = Vec::new();
+    let mut add = |b: &[u8]| {
+        if !b.is_ascii() {
+            all.extend_from_slice(b.trim_ascii());
+            all.push(b'\n');
+        }
+        all.len() < MOST
+    };
+    let texts: Vec<_> = fields
+        .iter()
+        .filter(|f| matches!(f.kind, b'C' | b'V' | b'W'))
+        .map(|f| f.offset..f.offset + f.len)
+        .collect();
+    let cells = (0..records).flat_map(|i| {
+        let row = data.get(header + i * record_len..).unwrap_or(&[]);
+        texts.iter().filter_map(move |t| row.get(t.clone()))
+    });
+    let _ = names.iter().copied().chain(cells).all(&mut add);
+    all
 }
 
 /// Julian day number to (year, month, day), proleptic Gregorian.
@@ -755,6 +799,25 @@ pub(crate) mod tests {
         assert_eq!(l.features[1].id.as_deref(), Some("2"));
         assert_eq!(l.features[1].geometry, None);
         assert_eq!(l.features[1].values[1], Value::Null);
+    }
+
+    /// A table that says nothing about its encoding, or names the wrong one, with Chinese in
+    /// its fields' names as well.
+    #[test]
+    fn tables_in_gbk_without_a_word_about_it() {
+        let gbk = |s: &str| encoding_rs::GBK.encode(s).0.into_owned();
+        let names = ["乌鲁木齐市天山区", "喀什地区疏附县", "中国石油大学"].map(gbk);
+        let rows: Vec<_> = names.iter().map(|n| (false, vec![&n[..], b"7"])).collect();
+        for ldid in [0u8, 0x03] {
+            let mut dbf = build_dbf(&[("XXXX", b'C', 30, 0), ("CODE", b'N', 4, 0)], &rows);
+            dbf[29] = ldid;
+            dbf[32..43].fill(0);
+            dbf[32..36].copy_from_slice(&gbk("名称"));
+            let d = Dbf::open(&dbf, None).unwrap();
+            assert_eq!(d.fields[0].name, "名称", "{ldid}");
+            let v = d.row(0).unwrap();
+            assert_eq!(v[0], Value::Text("乌鲁木齐市天山区".into()), "{ldid}");
+        }
     }
 
     #[test]

@@ -170,9 +170,18 @@ pub(crate) fn flatten(text: &mut Text, cache: &mut Cache) -> Option<(Group, NonZ
             } else {
                 let outline = cache.fontdb_outline(glyph.font, glyph.id, &variations);
 
-                if let Some(outline) = outline.and_then(|p| p.transform(glyph.outline_transform()))
-                {
-                    span_builder.push_path(&outline);
+                let ts = glyph.outline_transform();
+                if let Some(path) = outline.as_ref().and_then(|p| p.clone().transform(ts)) {
+                    span_builder.push_path(&path);
+                }
+                // An outline of the text would show the seams.
+                if glyph.synthesis.bold && span.stroke.is_none() {
+                    let scale = ts.get_scale().1;
+                    let extra = fake_bold(glyph.font_size()) / scale.max(f32::MIN_POSITIVE);
+                    let rim = outline.as_ref().and_then(|p| rim(p, extra));
+                    if let Some(path) = rim.and_then(|p| p.transform(ts)) {
+                        span_builder.push_path(&path);
+                    }
                 }
             }
         }
@@ -204,6 +213,45 @@ pub(crate) fn flatten(text: &mut Text, cache: &mut Cache) -> Option<(Group, NonZ
     group.calculate_bounding_boxes();
     let stroke_bbox = group.stroke_bounding_box().to_non_zero_rect()?;
     Some((group, stroke_bbox))
+}
+
+/// By how much Skia, and with it browsers, thickens the glyphs of a font without a bold face.
+fn fake_bold(font_size: f32) -> f32 {
+    let t = ((font_size - 9.0) / (36.0 - 9.0)).clamp(0.0, 1.0);
+    font_size * (1.0 / 24.0 + (1.0 / 32.0 - 1.0 / 24.0) * t)
+}
+
+/// The rim of a glyph, `width` wide, running the same way as its outline: with the `nonzero`
+/// rule, both together are the glyph with a bit more all around.
+fn rim(outline: &tiny_skia_path::Path, width: f32) -> Option<tiny_skia_path::Path> {
+    use tiny_skia_path::PathSegment::*;
+
+    // Twice the area that the outline goes around; negative when it runs the other way.
+    let (mut area, mut start, mut last) = (0.0f32, (0.0, 0.0), (0.0, 0.0));
+    for seg in outline.segments() {
+        let to = match seg {
+            MoveTo(p) => {
+                start = (p.x, p.y);
+                last = start;
+                continue;
+            }
+            LineTo(p) | QuadTo(_, p) | CubicTo(_, _, p) => (p.x, p.y),
+            Close => start,
+        };
+        area += last.0 * to.1 - to.0 * last.1;
+        last = to;
+    }
+    // The stroker's rings run the way of outlines with a positive area.
+    let ts = Transform::from_scale(if area < 0.0 { -1.0 } else { 1.0 }, 1.0);
+    let stroke = tiny_skia_path::Stroke {
+        width,
+        ..Default::default()
+    };
+    outline
+        .clone()
+        .transform(ts)?
+        .stroke(&stroke, 1.0)?
+        .transform(ts)
 }
 
 #[derive(Default)]

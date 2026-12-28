@@ -477,8 +477,25 @@ impl App {
         }
     }
 
+    /// 去页码框（文本文件是行号框）里写。
+    pub(super) fn ask_page(&mut self) {
+        if self.reader.is_none() {
+            return;
+        }
+        if self.full {
+            self.set_full(false);
+        }
+        let ui = self.ui();
+        ui.set_menu(0);
+        let d = ui.global::<Doc>();
+        d.set_asked(d.get_asked().wrapping_add(1));
+    }
+
     /// 在页码框里写的。
     pub fn go_typed(&mut self, text: &str) {
+        if self.go_line(text) {
+            return;
+        }
         let Some(r) = &self.reader else { return };
         match r.numbers.find(text, r.strip.count()) {
             Some(n) => {
@@ -498,6 +515,30 @@ impl App {
                 d.set_page_no(now.into());
             }
         }
+    }
+
+    /// 文本文件写的是第几行；不按行看的返回 false。
+    fn go_line(&mut self, text: &str) -> bool {
+        let Some(r) = &mut self.reader else {
+            return false;
+        };
+        let Some(all) = r.lines() else { return false };
+        let n = text.trim().parse::<u64>().ok();
+        if let Some(n) = n.and_then(|n| n.checked_sub(1)).filter(|n| *n < all) {
+            r.leave_mark();
+            r.stop();
+            r.go_line(n);
+            self.caret_follows();
+            self.layout();
+        } else {
+            self.toast(&tf!("共 {n} 行", n = all));
+            let ui = self.ui();
+            let d = ui.global::<Doc>();
+            let now = d.get_page_no();
+            d.set_page_no(slint::SharedString::default());
+            d.set_page_no(now);
+        }
+        true
     }
 
     pub fn go_thumb(&mut self, n: i32) {

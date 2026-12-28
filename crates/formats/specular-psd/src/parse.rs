@@ -212,7 +212,12 @@ pub(crate) fn parse(data: &[u8]) -> Result<Psd> {
         palette,
         transparent_index,
     };
+    let inks = resources.inks.clone();
+    let spots = inks.map_or_else(Vec::new, |(at, old)| {
+        crate::spot::read(&info, &data[at], old)
+    });
     let mut psd = Psd {
+        spots,
         info,
         resources,
         layers,
@@ -311,6 +316,8 @@ fn handle_resource(
                 });
             }
         }
+        1077 => out.inks = Some((body, false)),
+        1007 if out.inks.is_none() => out.inks = Some((body, true)),
         1006 | 1045 if !b.is_empty() => *alpha_names = true,
         1028 => out.iptc = Some(body),
         1033 | 1036 if b.len() >= 28 => {

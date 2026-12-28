@@ -24,7 +24,7 @@ use std::sync::Arc;
 pub use kurbo;
 pub use kurbo::{Affine, BezPath, Cap, Join, Point, Rect, Shape, Stroke};
 pub use specular_vector::Letter;
-pub use text::{HAlign, Paragraph, Run, TextBlock, VAlign, face};
+pub use text::{HAlign, Paragraph, Run, TextBlock, VAlign, face, standing};
 
 /// The largest side of a single render (vello_cpu's pixmaps are `u16` wide).
 pub const MAX_RENDER_SIDE: u32 = u16::MAX as u32;

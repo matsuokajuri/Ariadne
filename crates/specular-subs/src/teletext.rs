@@ -363,6 +363,7 @@ fn words(p: &Page, set: Set) -> Option<TextCue> {
         align: if top? < 10 { 8 } else { 2 },
         pos: None,
         margin_v: None,
+        flow: Default::default(),
     })
 }
 

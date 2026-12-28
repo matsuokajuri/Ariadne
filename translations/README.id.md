@@ -146,7 +146,9 @@ Jika isi file tidak dapat dibaca secara lengkap (misalnya, hanya pratinjau yang 
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Daftar isi dan gambar mini (untuk gambar: strip film di bagian bawah) · lapisan, bagian, dan sudut pandang · informasi file |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Cari · hasil berikutnya; tahan <kbd>Shift</kbd> untuk hasil sebelumnya |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Salin teks atau sel yang dipilih, atau gambar saat ini · pilih semua |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Buka halaman tertentu, atau baris tertentu pada file teks |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Kembali ke posisi sebelum membuka tautan |
+| Tombol samping mouse | Kembali ke posisi sebelum tautan dibuka, atau file sebelumnya · file berikutnya |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Penjelajahan dengan kursor · Menu pintasan |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Buka file saat ini di program pengeditan |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Buka lokasi file saat ini |
@@ -166,7 +168,7 @@ Tombol lainnya digunakan untuk navigasi di dalam file, dan fungsinya bergantung 
 
 - Video dan musik: <kbd>M</kbd> membisukan suara; <kbd>[</kbd> <kbd>]</kbd> memperlambat, mempercepat pemutaran; <kbd>V</kbd> menampilkan atau menyembunyikan subtitel; <kbd>Z</kbd> <kbd>X</kbd> menampilkan subtitel lebih awal, lebih lambat; <kbd>A</kbd> mengganti trek audio; <kbd>B</kbd> menetapkan titik awal, lalu titik akhir pengulangan A-B, dan membatalkannya pada penekanan ketiga; <kbd>,</kbd> <kbd>.</kbd> berpindah ke bingkai sebelumnya, berikutnya.
 - Tombol media: selama musik atau video dibuka, tombol media putar/jeda, sebelumnya, dan berikutnya pada keyboard tetap berfungsi meskipun Ariadne berjalan di latar belakang. Panel media sistem dan layar kunci menampilkan konten yang sedang diputar. Fitur ini dapat dinonaktifkan di pengaturan.
-- Gambar: <kbd>R</kbd> merotasi 90 derajat. Gambar teknik dan peta: <kbd>M</kbd> mengukur jarak. Tabel dan gambar teknik: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> berpindah antartab di bagian bawah. Tabel: tahan <kbd>Shift</kbd> saat berpindah untuk memperluas pilihan.
+- Gambar, video, dan PDF: <kbd>R</kbd> merotasi 90 derajat. Gambar, gambar teknik, dan peta: <kbd>D</kbd> mengukur jarak; pada gambar, warna di bawah penunjuk juga ditampilkan. Tabel dan gambar teknik: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> berpindah antartab di bagian bawah. Tabel: tahan <kbd>Shift</kbd> saat berpindah untuk memperluas pilihan.
 - Gambar panjang: roda mouse, <kbd>↑</kbd> <kbd>↓</kbd>, dan <kbd>PgUp</kbd> <kbd>PgDn</kbd> untuk menggulir. <kbd>1</kbd> menyesuaikan dengan lebar, <kbd>0</kbd> menampilkan seluruh gambar.
 - Roda mouse berfungsi sebagai zoom pada model 3D, gambar teknik, dan peta; pada CT dan pemindaian tomografi lainnya, roda mouse dan tombol panah digunakan untuk berpindah irisan demi irisan. Menggulir sambil menahan <kbd>Ctrl</kbd> selalu berfungsi sebagai zoom.
 

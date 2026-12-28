@@ -260,8 +260,10 @@ impl Clip {
         // Pictures timed by slots have to come out in presentation order; the hardware gives
         // them in the order they are decoded.
         let slots = self.codec == Codec::H264 && self.track.slot_timing;
+        // Transparency is put to the pictures as they come out of the software decoder.
+        let veiled = !self.track.alpha.is_empty();
         let hard = match self.hw_codec() {
-            Some(c) if video_supported(c) && !hevc_fields && !slots => {
+            Some(c) if video_supported(c) && !hevc_fields && !slots && !veiled => {
                 VideoDecoder::new(c, &self.track.config)
             }
             _ => Err(specular_hwdec::Error::Unavailable),
@@ -295,6 +297,10 @@ impl Clip {
                 Backend::Mpeg4(Box::new(Mpeg4Dec::new(&self.track)?))
             }
             Err(e) => return Err(e.into()),
+        };
+        let veil = match veiled {
+            true => Vpx::for_track(&self.track).ok().map(Box::new),
+            false => None,
         };
         let samples = &self.track.samples;
         // (The software decoder says it with each picture.)
@@ -364,10 +370,13 @@ impl Clip {
             Shape::Plain => Duration::MAX,
             _ => Duration::from_secs(10),
         };
-        let delays = frame_times(&order, end, self.track.timescale)
+        let mut delays: Vec<Duration> = frame_times(&order, end, self.track.timescale)
             .into_iter()
             .map(|d| d.min(longest))
             .collect();
+        if let Some(d) = delays.first_mut().filter(|_| matches!(shape, Shape::Plain)) {
+            *d += Duration::from_micros(self.track.lead_us.max(0).unsigned_abs());
+        }
         let info = AnimationInfo {
             frame_count: Some(order.len() as u32),
             loop_count: 0,
@@ -404,6 +413,7 @@ impl Clip {
                 deinterlace: interlaced && matches!(shape, Shape::Plain),
                 woven: None,
                 alpha: HashMap::new(),
+                veil,
                 cache: SeekCache::new(),
                 run_from: i64::MIN,
                 out_max: i64::MIN,
@@ -478,6 +488,40 @@ fn chroma_loc(track: &VideoTrack) -> Option<u8> {
 pub fn presented_at_us(t: &VideoTrack, cts: i64) -> i64 {
     let delay = i64::try_from(t.edit.delay_us).unwrap_or(i64::MAX / 2);
     delay.saturating_add(t.us(cts.saturating_sub(t.edit.start)))
+}
+
+/// Where the player's time 0 lies on the movie's timeline: when the picture `first` of the
+/// timeline is presented, or the sound before it.
+pub fn begins_us(t: &VideoTrack, first: i64) -> i64 {
+    presented_at_us(t, first).saturating_sub(t.lead_us)
+}
+
+/// Sound that starts this much before the picture belongs to the movie; less is how tracks
+/// are cut.
+const LEAD_US: i64 = 100_000;
+
+/// How much earlier than the first picture the sound `a` starts ([`VideoTrack::lead_us`]).
+pub(crate) fn lead_us(v: &VideoTrack, a: &mp4::AudioTrack) -> i64 {
+    let Some(sound) = a.samples.first() else {
+        return 0;
+    };
+    let delay = i64::try_from(a.edit.delay_us).unwrap_or(i64::MAX / 2);
+    let skipped = a.us(sound.cts.saturating_sub(a.edit.start)).max(0);
+    let shown = first_shown_us(v);
+    let lead = shown.saturating_sub(delay.saturating_add(skipped));
+    if lead > LEAD_US { lead } else { 0 }
+}
+
+/// When the first picture is presented (fields taken for frames).
+fn first_shown_us(v: &VideoTrack) -> i64 {
+    let times = || v.samples.iter().map(|s| s.cts);
+    let first = times().filter(|&c| c <= v.edit.start).max();
+    first.or(times().min()).map_or(0, |c| presented_at_us(v, c))
+}
+
+/// Whether sound might start before the picture: there is time before it.
+pub(crate) fn starts_late(v: &VideoTrack) -> bool {
+    first_shown_us(v) > LEAD_US
 }
 
 /// Composition times of a progressive movie's frames in presentation order within its edit,
@@ -929,6 +973,8 @@ pub struct VideoFrames {
     woven: Option<VideoFrame>,
     /// Alpha planes of buffered pictures (ProRes 4444), by composition time.
     alpha: HashMap<i64, Vec<u8>>,
+    /// The decoder of the transparency coded beside VP8 and VP9 pictures.
+    veil: Option<Box<Vpx>>,
     /// Software HEVC, H.264 and MPEG-1/2: decoder snapshots near recent seek targets.
     cache: SeekCache,
     /// A snapshot taken now serves only targets presented from this time on. Since decoding
@@ -1295,9 +1341,27 @@ impl VideoFrames {
                     let Some((bytes, at)) = sample else {
                         break;
                     };
+                    let beside = self.clip.track.alpha.get(self.next_sample);
                     self.next_sample += 1;
+                    let veil = self
+                        .veil
+                        .as_mut()
+                        .zip(beside)
+                        .and_then(|(d, &(from, len))| {
+                            let from = usize::try_from(from).ok()?;
+                            let b = self.clip.data.get(from..from + len as usize)?;
+                            d.decode(b).ok()?
+                        });
                     if let Some(f) = dec.decode(bytes)? {
-                        if let Some(a) = dec.take_alpha() {
+                        // Another size or depth than the picture's: no use.
+                        let fits = |v: &VideoFrame| {
+                            (v.width, v.height, v.bit_depth) == (f.width, f.height, f.bit_depth)
+                        };
+                        let veil = veil.filter(fits).map(|v| {
+                            let [y, ..] = v.planes;
+                            y
+                        });
+                        if let Some(a) = dec.take_alpha().or(veil) {
                             self.alpha.insert(at, a);
                         }
                         let from = self.buffered.len();
@@ -1798,6 +1862,9 @@ impl VideoFrames {
         }
         self.woven = None;
         self.alpha.clear();
+        if let Some(d) = self.veil.as_mut() {
+            d.reset();
+        }
         self.cache.last_at = from;
         self.out_max = i64::MIN;
     }
@@ -1825,9 +1892,17 @@ impl VideoFrames {
                             .is_some_and(|b| !idr_sample(&b, &self.clip.track.config))
                     });
                 match self.clip.hw_codec().filter(|_| fresh) {
-                    Some(c) => {
-                        **dec = VideoDecoder::new(c, &self.clip.track.config).map_err(hw_err)?;
-                    }
+                    Some(c) => match VideoDecoder::new(c, &self.clip.track.config) {
+                        Ok(d) => **dec = d,
+                        // Hardware decoding was switched off meanwhile, or the device is gone.
+                        Err(e) => {
+                            debug!(target: specular_log::DECODE, "video: no hardware decoder ({e}), on in software");
+                            let soft =
+                                SwH264::with_order(&self.clip.track.config, self.slots.is_some())
+                                    .map_err(|e| DecodeError::Unsupported(e.to_string()))?;
+                            self.dec = Backend::H264(Box::new(soft));
+                        }
+                    },
                     None => dec.reset(),
                 }
             }
@@ -2208,6 +2283,55 @@ mod tests {
 #[cfg(test)]
 mod time_tests {
     use super::*;
+
+    #[test]
+    fn sound_before_the_picture_belongs_to_the_movie() {
+        let samples = |from: i64| {
+            let at = |k: i64| mp4::Sample {
+                offset: 0,
+                size: 1,
+                dts: 0,
+                cts: from + k * 40,
+                duration: 40,
+                sync: true,
+            };
+            (0..5).map(at).collect::<Vec<_>>()
+        };
+        let mut v = VideoTrack {
+            timescale: 1000,
+            samples: samples(800),
+            ..Default::default()
+        };
+        let sound = |from: i64, start: i64, delay_us: u64| mp4::AudioTrack {
+            codec: mp4::AudioCodec::Ac3,
+            channels: 2,
+            sample_rate: 48_000,
+            timescale: 1000,
+            duration: 0,
+            sample_count: 5,
+            samples: samples(from),
+            edit: mp4::Edit {
+                start,
+                delay_us,
+                length_us: None,
+            },
+            layout: Default::default(),
+            extra: Default::default(),
+        };
+        assert!(starts_late(&v));
+        assert_eq!(lead_us(&v, &sound(0, 0, 0)), 800_000);
+        // What the edit leaves out isn't heard; what it delays starts later.
+        assert_eq!(lead_us(&v, &sound(0, 21, 0)), 800_000);
+        assert_eq!(lead_us(&v, &sound(0, 0, 300_000)), 500_000);
+        assert_eq!(
+            lead_us(&v, &sound(750, 0, 0)),
+            0,
+            "a little is how tracks are cut"
+        );
+        assert_eq!(lead_us(&v, &sound(900, 0, 0)), 0);
+        v.edit.start = 840;
+        assert_eq!(lead_us(&v, &sound(0, 0, 0)), 0, "shown from the start");
+    }
 
     #[test]
     fn frame_times_do_not_drift() {

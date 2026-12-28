@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Instant;
 
-use ariadne_read::words::Needle;
+use ariadne_read::words::{How, Needle};
 use ariadne_read::{Jump, Lines, Plan, Table, Tally};
 use slint::{Color, ComponentHandle, Image, ModelRc, SharedPixelBuffer, VecModel};
 use specular_anim::Waker;
@@ -27,7 +27,7 @@ const PART: u64 = 4000;
 /// 列号不会比这大；一格排在一张表的第几个，就是行号乘它加列号。
 const WIDE: usize = 1 << 15;
 /// 找到的格子要避开右上角的查找框，它这么大（逻辑像素）。
-const FIND_BAR: (f64, f64) = (400.0, 56.0);
+const FIND_BAR: (f64, f64) = (468.0, 56.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Tile {
@@ -918,6 +918,15 @@ impl Grid {
         self.scroll(ui, dx, dy);
     }
 
+    /// 手指松开时走得这么快（一秒多少逻辑像素），接着滑一段。
+    pub fn fling(&mut self, speed: f32) {
+        self.glide.fling(speed);
+    }
+
+    pub fn stop(&mut self) {
+        self.glide.stop();
+    }
+
     pub fn glide(&mut self, ui: &AppWindow, now: Instant) -> bool {
         if !self.glide.moving() {
             return false;
@@ -1487,8 +1496,9 @@ impl Grid {
     }
 
     /// 换了要找的字：整个文件一起找，从光标那格往后停。
-    pub fn find(&mut self, text: &str) {
-        if self.finding.as_ref().is_some_and(|f| f.text == text) {
+    pub fn find(&mut self, text: &str, how: How) {
+        let same = |f: &Finding<Found>| f.text == text && f.how == how;
+        if self.finding.as_ref().is_some_and(same) {
             return;
         }
         let (row, column) = self.stands[self.tab].cursor;
@@ -1509,7 +1519,7 @@ impl Grid {
             Some((hits.collect(), letters))
         };
         let parts = self.starts.last().copied().unwrap_or(0);
-        self.finding = Finding::start(text, from, parts, &self.wake, seek);
+        self.finding = Finding::start(text, how, from, parts, &self.wake, seek);
     }
 
     pub fn stop_finding(&mut self) {
@@ -1541,7 +1551,10 @@ impl Grid {
         }
         self.choose((c.row, c.column), false);
         // 字在文本框里的，框住整个文本框。
-        let what = self.finding.as_ref().and_then(|f| Needle::new(&f.text));
+        let what = self
+            .finding
+            .as_ref()
+            .and_then(|f| Needle::with(&f.text, f.how));
         let cell = self.table.spot(tab, c.row, c.column).text;
         if let Some(what) = what.filter(|w| !w.within(&cell)) {
             let label = self

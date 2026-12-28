@@ -385,12 +385,14 @@ pub fn coloured(old: &Side, new: &Side, changes: &[Change], selected: Option<usi
             1.0,
         ],
         texture: None,
+        ..Material::default()
     });
     let sel = mesh.materials.len() as u32;
     mesh.materials.push(Material {
         name: "selected".into(),
         base_color: apply::SELECTED,
         texture: None,
+        ..Material::default()
     });
     let elements = old.elements;
     let mut by_el: HashMap<usize, bool> = removed.iter().copied().collect();

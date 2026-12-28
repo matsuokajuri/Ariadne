@@ -1,6 +1,8 @@
 //! 曲目的名字：音乐页的标题和旁边的曲目列表都从这里取。
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use specular_core::{CancelToken, Source};
@@ -52,11 +54,12 @@ impl Named {
 }
 
 /// 在后台逐个读标签，从 `from` 开始往后再绕回来，攒一小批就交一次。
-/// `cue`：这些是跟着它打开的，没有标签的照它写的叫。
+/// `cue`：这些是跟着它打开的，没有标签的照它写的叫；`titles`：播放列表里写的名字。
 pub fn read(
     paths: Vec<PathBuf>,
     from: usize,
     cue: Option<PathBuf>,
+    titles: Arc<HashMap<PathBuf, Named>>,
     cancel: CancelToken,
     send: impl Fn(Vec<(usize, Named)>) + Send + 'static,
 ) {
@@ -71,7 +74,8 @@ pub fn read(
             }
             let i = (from + k) % paths.len();
             let path = &paths[i];
-            if files::is_midi(path) {
+            // 还在网盘上的，为了一个歌名就要整首下载。
+            if files::is_midi(path) || crate::shell::is_away(path) {
                 continue;
             }
             // 损坏的文件最多是没有歌名，不能带倒整个列表。
@@ -82,6 +86,7 @@ pub fn read(
             if let Ok(Some(n)) = named {
                 let bare = n == Named::of_file(path);
                 let other = written.get_mut(i).and_then(Option::take);
+                let other = other.or_else(|| titles.get(path).cloned());
                 batch.push((i, other.filter(|_| bare).unwrap_or(n)));
             }
             if last.elapsed() > Duration::from_millis(80) && !batch.is_empty() {

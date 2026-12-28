@@ -19,7 +19,7 @@ pub(crate) enum Kind {
     /// Numbers as stored (rationals as decimals), blobs by size.
     Plain,
     /// Text, whatever the field type (ASCII, BYTE, UNDEFINED or EXIF 3.0 UTF-8): UTF-8 with a
-    /// Latin-1 fallback.
+    /// fallback to the set it looks to be in.
     Text,
     /// Windows Explorer XP* properties: UTF-16LE text in a BYTE field.
     Utf16,
@@ -340,15 +340,12 @@ pub(crate) static EXTRA: &[Extra] = extras! {
 };
 
 /// Text in a field of any type: UTF-8 (EXIF 3.0 type 129, or BYTE/UNDEFINED/ASCII in
-/// practice) with a Latin-1 fallback, cut at the first NUL after any leading ones (the rest is
+/// practice), else the set it looks to be in, cut at the first NUL after any leading ones (the rest is
 /// what was left in the writer's buffer) and trimmed of spaces.
 pub(crate) fn text(b: &[u8]) -> String {
     let start = b.iter().position(|&c| c != 0).unwrap_or(b.len());
     let b = b[start..].split(|&c| c == 0).next().unwrap_or_default();
-    let s = match std::str::from_utf8(b) {
-        Ok(s) => s.to_owned(),
-        Err(_) => b.iter().map(|&c| c as char).collect(),
-    };
+    let s = specular_subs::charset::name(b);
     s.trim_matches(|c: char| c == '\0' || c.is_whitespace())
         .to_owned()
 }

@@ -4,7 +4,7 @@
 //!
 //! A dataset is a 0x1C tag marker, record and dataset numbers, and a big-endian length (an
 //! extended length when its top bit is set). Text is UTF-8 when record 1 says so (coded
-//! character set ESC % G), and is read as UTF-8 when valid, else as Latin-1.
+//! character set ESC % G), and is read as UTF-8 when valid, else as what it looks to be.
 
 use crate::TagFacts;
 
@@ -108,13 +108,13 @@ pub(crate) fn parse(b: &[u8]) -> Option<TagFacts> {
     (!out.fields.is_empty()).then_some(out)
 }
 
-/// The text of a dataset: UTF-8 when declared or valid, else Latin-1; trailing NULs and
+/// The text of a dataset: UTF-8 when declared or valid, else the set it looks to be in; trailing NULs and
 /// spaces dropped.
 pub(crate) fn text(v: &[u8], utf8: bool) -> String {
     let s = match std::str::from_utf8(v) {
         Ok(s) => s.to_owned(),
         Err(_) if utf8 => String::from_utf8_lossy(v).into_owned(),
-        Err(_) => v.iter().map(|&c| char::from(c)).collect(),
+        Err(_) => specular_subs::charset::name(v),
     };
     s.trim_end_matches(['\0', ' ']).trim().to_owned()
 }

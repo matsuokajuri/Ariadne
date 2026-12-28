@@ -819,3 +819,52 @@ fn links_beyond_the_page() {
     );
     assert_eq!(d.media(), (false, true));
 }
+
+/// Turning the pages takes the drawing, its text and its links along.
+#[test]
+fn pages_can_be_turned() {
+    let draw = "0 0 1 rg 0 0 50 75 re f BT /F1 10 Tf 20 80 Td (A) Tj ET";
+    let d = open(crate::fixture::raw(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R \
+         /Resources << /Font << /F1 5 0 R >> >> \
+         /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 50 75] \
+         /A << /S /URI /URI (www.example.com) >> >>] >>"
+            .into(),
+        crate::fixture::stream("", draw),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+    ]))
+    .unwrap()
+    .turned(1);
+    assert_eq!(d.page_size(0), Some((100.0, 200.0)));
+    let a = d.render(full(0, 100, 200, 1.0), &never).unwrap();
+    // The square of the lower left corner is now in the upper left one.
+    for (x, y, blue) in [
+        (5, 5, true),
+        (70, 45, true),
+        (80, 45, false),
+        (5, 55, false),
+        (5, 195, false),
+    ] {
+        let want = if blue { [0, 0, 255, 255] } else { [255; 4] };
+        assert_eq!(px(&a, 100, x, y), want, "{x},{y}");
+    }
+    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 0.01 && (a[1] - b[1]).abs() < 0.01;
+    let w = d.words(0, &never).unwrap();
+    assert_eq!(w.len(), 1);
+    assert!(
+        near(w[0].at, [80.0, 20.0]) && near(w[0].up, [10.0, 0.0]),
+        "{w:?}"
+    );
+    assert!(w[0].along[1] > 5.0 && w[0].along[0].abs() < 0.01);
+    let l = d.links(0, &never).unwrap();
+    assert_eq!(l.len(), 1);
+    let r = l[0].areas[0];
+    assert!(
+        near([r[0], r[1]], [0.0, 0.0]) && near([r[2], r[3]], [75.0, 50.0]),
+        "{r:?}"
+    );
+    // Four quarters are none.
+    assert_eq!(d.turned(4).page_size(0), Some((200.0, 100.0)));
+}

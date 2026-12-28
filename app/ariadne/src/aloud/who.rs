@@ -26,11 +26,10 @@ fn found() -> bool {
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn found() -> bool {
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows::Win32::UI::WindowsAndMessaging::{
         SPI_GETSCREENREADER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
     };
-    use windows::core::{BOOL, w};
+    use windows::core::BOOL;
 
     let mut on = BOOL::default();
     let how = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default();
@@ -40,18 +39,6 @@ fn found() -> bool {
     if asked.is_ok() && on.as_bool() {
         return true;
     }
-    let (mut running, mut size) = (0u32, size_of::<u32>() as u32);
-    // SAFETY: 两个名字都以零结尾；只要四个字节的数，写进 `running`，`size` 说的就是它的大小。
-    let r = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            w!(r"Software\Microsoft\Narrator\NoRoam"),
-            w!("RunningState"),
-            RRF_RT_REG_DWORD,
-            None,
-            Some((&raw mut running).cast()),
-            Some(&raw mut size),
-        )
-    };
-    r.is_ok() && running == 1
+    let at = r"Software\Microsoft\Narrator\NoRoam";
+    crate::shell::number(at, "RunningState") == Some(1)
 }

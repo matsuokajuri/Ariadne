@@ -1,7 +1,7 @@
 //! ASS and SSA (`.ass`, `.ssa`, Matroska `S_TEXT/ASS` and `S_TEXT/SSA`): the script's play
 //! resolution and styles, and its dialogue lines with override blocks.
 //!
-//! Kept: bold, italic, underline, fill and outline colour, size, alignment (`\an`, SSA's
+//! Kept: bold, italic, underline, strike-out, fill and outline colour, size, alignment (`\an`, SSA's
 //! `\a`), position (`\pos`, and `\move` at its start), `\r` resets and `\N` breaks. Left out
 //! quietly (the track says it was simplified): animation (`\t`), fades, karaoke, clipping,
 //! rotation, blur, drawings (`\p`, whose shapes are not text and are dropped) and the
@@ -42,6 +42,7 @@ struct AssStyle {
     bold: bool,
     italic: bool,
     underline: bool,
+    strike: bool,
     align: u8,
     margin_v: f32,
 }
@@ -55,6 +56,7 @@ impl Default for AssStyle {
             bold: false,
             italic: false,
             underline: false,
+            strike: false,
             align: 2,
             margin_v: 20.0,
         }
@@ -166,6 +168,7 @@ impl Script {
                         st.bold = get("bold").is_some_and(bool_field);
                         st.italic = get("italic").is_some_and(bool_field);
                         st.underline = get("underline").is_some_and(bool_field);
+                        st.strike = get("strikeout").is_some_and(bool_field);
                         if let Some(a) = get("alignment").and_then(|a| a.parse::<u8>().ok()) {
                             st.align = if s.ssa {
                                 legacy_align(a)
@@ -222,6 +225,7 @@ impl Script {
             bold: st.bold,
             italic: st.italic,
             underline: st.underline,
+            strike: st.strike,
             colour: st.primary,
             outline: st.outline,
             scale: Some(self.scale(st.size)),
@@ -283,6 +287,7 @@ impl Script {
             align,
             pos,
             margin_v: Some((margin_v / self.play_y).clamp(0.0, 0.5)),
+            flow: Default::default(),
         }
     }
 
@@ -377,6 +382,8 @@ impl Script {
                 if let Some(n) = num("u") {
                     out.style_mut().underline = n != 0.0;
                 }
+            } else if let Some(n) = num("s") {
+                out.style_mut().strike = n != 0.0;
             } else if let Some(name) = t.strip_prefix('r') {
                 *out.style_mut() = if name.trim().is_empty() {
                     base.clone()
@@ -386,6 +393,7 @@ impl Script {
                         bold: st.bold,
                         italic: st.italic,
                         underline: st.underline,
+                        strike: st.strike,
                         colour: st.primary,
                         outline: st.outline,
                         scale: Some(self.scale(st.size)),

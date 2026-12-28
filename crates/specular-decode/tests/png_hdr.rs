@@ -148,3 +148,20 @@ fn sdr_cicp_and_plain_pngs_stay_sdr() {
         assert!(!r.layout.is_wide(), "{cicp:?}: {:?}", r.layout);
     }
 }
+
+/// Display P3 and BT.2020 by code point come with a profile, and win over an embedded one;
+/// sRGB needs none.
+#[test]
+fn sdr_cicp_names_its_colours() {
+    let profile = |cicp: [u8; 4]| {
+        let source = Source::from_vec("a.png", png(4, 4, 8, Some(cicp), |_, _| [100; 3]));
+        let s = Registry::default().open(Arc::new(source)).expect("opens");
+        s.info().icc_profile.clone()
+    };
+    assert!(profile([1, 13, 0, 1]).is_none());
+    let space = |cicp| specular_decode::icc_space(&profile(cicp).expect("a profile"));
+    assert_eq!(space([12, 13, 0, 1]).as_deref(), Some("p3"));
+    assert_eq!(space([9, 1, 0, 1]).as_deref(), Some("rec2020"));
+    // Narrow range is not allowed in PNG, and 2 says nothing.
+    assert!(profile([2, 2, 0, 1]).is_none());
+}

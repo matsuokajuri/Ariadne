@@ -94,6 +94,7 @@ pub fn facts(path: &Path, s: &dyn Session) -> Vec<Facts> {
     drawing(s, &mut out);
     map(s, &mut out);
     science(s, &mut out);
+    range(s, &mut out);
     out.extend(r.summary.iter().filter(|g| g.key != "file").map(|g| {
         Facts {
             title: strip_isolates(&g.title),
@@ -746,6 +747,20 @@ fn science(s: &dyn Session, out: &mut Vec<Facts>) {
         );
     }
     g.done(out);
+}
+
+/// 数值没有占满的（12 位的相机存成 16 位），原样画出来几乎全黑，所以拉开了再画；说一声是从多少到多少。
+fn range(s: &dyn Session, out: &mut [Facts]) {
+    let Some((lo, hi)) = s.shown_range(&specular_core::CancelToken::new()) else {
+        return;
+    };
+    let data = t!("数据");
+    let i = out.iter().position(|g| g.title == data).unwrap_or(0);
+    if let Some(g) = out.get_mut(i) {
+        let v = format!("{} – {}", trim(lo, 4), trim(hi, 4));
+        g.rows
+            .push((t!("显示范围").into(), ariadne_lang::aside(&v, t!("自动"))));
+    }
 }
 
 /// `2024-05-01T08:30:00Z` 写成 `2024-05-01 08:30:00`。

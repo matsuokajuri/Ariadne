@@ -224,6 +224,7 @@ fn collect_text_chunks_impl(
         }
 
         let anchor = parent.find_attribute(AId::TextAnchor).unwrap_or_default();
+        let rtl = parent.find_attribute::<&str>(AId::Direction) == Some("rtl");
 
         // TODO: what to do when <= 0? UB?
         let font_size = super::units::resolve_font_size(parent, state);
@@ -330,6 +331,7 @@ fn collect_text_chunks_impl(
                     x: pos_list[iter_state.chars_count].x,
                     y: pos_list[iter_state.chars_count].y,
                     anchor,
+                    rtl,
                     spans: vec![span2],
                     text_flow: iter_state.text_flow.clone(),
                     text: c.to_string(),

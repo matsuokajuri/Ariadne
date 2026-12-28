@@ -434,10 +434,12 @@ impl Decoder for KicadDecoder {
     fn format(&self) -> Format {
         self.0
     }
+    /// Files of before KiCad 6 that are not read are recognised too, to be refused by name.
     fn probe(&self, head: &[u8]) -> bool {
+        let old = |what: &str| specular_kicad::legacy_kind(head).is_some_and(|k| k.ends_with(what));
         match self.0 {
-            Format::KicadSch => specular_kicad::is_kicad_sch(head),
-            _ => specular_kicad::is_kicad_pcb(head),
+            Format::KicadSch => specular_kicad::is_kicad_sch(head) || old(" schematic"),
+            _ => specular_kicad::is_kicad_pcb(head) || old(" board"),
         }
     }
     /// Text formats: their signs may come after comments or a long prolog.

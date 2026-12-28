@@ -146,7 +146,9 @@ Quando non è stato possibile leggere tutto il contenuto di un file (ad esempio 
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Sommario e miniature (per le immagini, sequenza immagini in basso) · livelli, parti e angoli di visualizzazione · informazioni sul file |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Ricerca · risultato successivo; con <kbd>Shift</kbd> premuto, risultato precedente |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copia del testo o delle celle selezionate oppure dell’immagine corrente · selezione di tutto il contenuto |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Vai a una pagina o, nei file di testo, a una riga |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Ritorno alla posizione precedente all’apertura di un collegamento |
+| Pulsanti laterali del mouse | Torna alla posizione precedente all’apertura di un link, altrimenti file precedente · file successivo |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Navigazione con cursore · Menu di scelta rapida |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Apertura del file corrente in un programma di modifica |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Apertura del percorso del file corrente |
@@ -166,7 +168,7 @@ Gli altri tasti servono per spostarsi all’interno di un file e la loro funzion
 
 - Video e musica: <kbd>M</kbd> disattiva l’audio; <kbd>[</kbd> <kbd>]</kbd> rallentano e accelerano la riproduzione; <kbd>V</kbd> mostra o nasconde i sottotitoli; <kbd>Z</kbd> <kbd>X</kbd> anticipano e ritardano i sottotitoli; <kbd>A</kbd> cambia la traccia audio; <kbd>B</kbd> imposta prima l’inizio e poi la fine della ripetizione A-B e la disattiva alla terza pressione; <kbd>,</kbd> <kbd>.</kbd> passano al fotogramma precedente e successivo.
 - Tasti multimediali: quando è aperto un brano o un video, i tasti multimediali riproduci/pausa, precedente e successivo della tastiera funzionano anche con Ariadne in background. Il pannello multimediale del sistema e la schermata di blocco mostrano il contenuto in riproduzione. La funzione può essere disattivata nelle impostazioni.
-- Immagini: <kbd>R</kbd> ruota di 90 gradi. Disegni e mappe: <kbd>M</kbd> misura le distanze. Tabelle e disegni: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passano da una scheda all’altra tra quelle in basso. Tabelle: spostandosi con <kbd>Shift</kbd> premuto si estende la selezione.
+- Immagini, video e PDF: <kbd>R</kbd> ruota di 90 gradi. Immagini, disegni e mappe: <kbd>D</kbd> misura le distanze; nelle immagini mostra anche il colore sotto il puntatore. Tabelle e disegni: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passano da una scheda all’altra tra quelle in basso. Tabelle: spostandosi con <kbd>Shift</kbd> premuto si estende la selezione.
 - Immagini lunghe: la rotellina, <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>PgUp</kbd> <kbd>PgDn</kbd> fanno scorrere l’immagine. <kbd>1</kbd> la adatta alla larghezza, <kbd>0</kbd> la mostra per intero.
 - Nei modelli 3D, nei disegni e nelle mappe la rotellina del mouse regola lo zoom; nelle scansioni TC e nelle altre tomografie la rotellina e i tasti di direzione passano da uno strato all’altro. Lo scorrimento con <kbd>Ctrl</kbd> premuto regola sempre lo zoom.
 

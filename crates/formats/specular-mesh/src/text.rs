@@ -19,11 +19,20 @@ pub(crate) fn trim(line: &[u8]) -> &[u8] {
 }
 
 pub(crate) fn f32_of(tok: &[u8]) -> Option<f32> {
+    number(tok)
+}
+
+/// A coordinate, which may need more than single precision.
+pub(crate) fn far_of(tok: &[u8]) -> Option<f64> {
+    number(tok)
+}
+
+fn number<T: std::str::FromStr + From<f32>>(tok: &[u8]) -> Option<T> {
     let s = std::str::from_utf8(tok).ok()?;
-    s.parse::<f32>().ok().or_else(|| {
+    s.parse::<T>().ok().or_else(|| {
         // Some exporters write `1.#QNAN` or `-1.#IND`; read them as not-a-number so the
         // triangles that use them are dropped rather than the file refused.
-        (s.contains('#')).then_some(f32::NAN)
+        (s.contains('#')).then_some(T::from(f32::NAN))
     })
 }
 
@@ -47,5 +56,5 @@ pub(crate) fn rest_after_keyword(line: &[u8]) -> &[u8] {
 
 /// Lossy UTF-8 for names.
 pub(crate) fn string(tok: &[u8]) -> String {
-    String::from_utf8_lossy(tok).into_owned()
+    specular_subs::charset::name(tok)
 }

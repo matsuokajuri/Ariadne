@@ -287,6 +287,7 @@ impl Screen {
             align: if low { 2 } else { 8 },
             pos: None,
             margin_v: None,
+            flow: Default::default(),
         }
     }
 }

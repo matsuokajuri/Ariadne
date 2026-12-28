@@ -170,6 +170,7 @@ pub(crate) fn read_ms3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
             name,
             base_color: diffuse.map(|v| v.clamp(0.0, 1.0)),
             texture: None,
+            ..Material::default()
         });
     }
     b.reserve_vertices(3 * nt)?;

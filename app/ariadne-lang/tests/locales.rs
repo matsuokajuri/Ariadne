@@ -58,6 +58,8 @@ const KEPT: &[(&str, &[&str])] = &[
     ("ariadne/src/text.rs", &["凉涼的一是"]),
     // 存下来的按键名，显示时才翻译。
     ("ariadne/src/keys.rs", &["空格", "Shift+空格"]),
+    // 长得一样的部首和字，查找时要对上。
+    ("ariadne-read/src/words.rs", &["⺟母"]),
     // 要比对的文件夹名和文件名。
     ("ariadne/src/signs.rs", &["字体"]),
     (

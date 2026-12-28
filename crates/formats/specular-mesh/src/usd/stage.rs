@@ -17,7 +17,7 @@ use std::rc::Rc;
 use super::value::{Layer, V, child_path, parent_path};
 use crate::builder::{Affine, Builder, linear_to_srgb8};
 use crate::poly::{Attr, Poly, emit};
-use crate::{Error, ImageData, Material, Result, Unit, Up};
+use crate::{Alpha, Error, ImageData, Material, Result, Unit, Up};
 
 /// Where layers and textures come from.
 pub(crate) trait Files {
@@ -50,6 +50,8 @@ pub(crate) struct Stage<'a> {
     images: HashMap<String, Option<u32>>,
     skipped: HashMap<String, usize>,
     visited: usize,
+    /// Something drawn has a value that changes over time.
+    moves: std::cell::Cell<bool>,
 }
 
 const MAX_PRIMS: usize = 2_000_000;
@@ -235,6 +237,7 @@ impl<'a> Stage<'a> {
             materials: HashMap::new(),
             images: HashMap::new(),
             skipped: HashMap::new(),
+            moves: std::cell::Cell::new(false),
             visited: 0,
         };
         st.by_id.insert(root_id.to_owned(), Some(0));
@@ -520,6 +523,9 @@ impl<'a> Stage<'a> {
             };
             // At the earliest time: a spec's samples win over its default.
             if let Some(v) = s.get("timeSamples") {
+                if matches!(v, V::Samples(s) if s.windows(2).any(|w| w[0].1 != w[1].1)) {
+                    self.moves.set(true);
+                }
                 let v = v.first_sample();
                 if *v != V::None {
                     return Some((v.clone(), k));
@@ -682,6 +688,9 @@ impl<'a> Stage<'a> {
                 )));
             }
             b.note(format!("not shown: {}", list.join(", ")));
+        }
+        if self.moves.get() {
+            b.note(crate::STILL);
         }
         Ok(())
     }
@@ -852,6 +861,18 @@ impl<'a> Stage<'a> {
                 {
                     mat.base_color[3] = o.clamp(0.0, 1.0) as f32;
                 }
+                let holes = matches!(self.input(&sn, "inputs:opacity", 0), Some(Input::Shader(_)));
+                let cut = match self.input(&sn, "inputs:opacityThreshold", 0) {
+                    Some(Input::Value(v)) => v.as_f64().filter(|c| *c > 0.0),
+                    _ => None,
+                };
+                match cut {
+                    Some(c) => mat.alpha = Alpha::Mask(c as f32),
+                    None if holes && mat.texture.is_some() => {
+                        mat.alpha = Alpha::Blend { front: false };
+                    }
+                    None => {}
+                }
             }
         }
         let i = b.add_material(mat);
@@ -1013,6 +1034,7 @@ impl<'a> Stage<'a> {
                         name: String::new(),
                         base_color: [v[0][0], v[0][1], v[0][2], a],
                         texture: None,
+                        ..Material::default()
                     };
                     mat = Some(b.add_material(m));
                 }
@@ -1130,6 +1152,7 @@ impl<'a> Stage<'a> {
                 name: String::new(),
                 base_color: [c[0] as f32, c[1] as f32, c[2] as f32, 1.0],
                 texture: None,
+                ..Material::default()
             }));
         }
         let mut p = Poly::new(&pos, &counts, &idx);

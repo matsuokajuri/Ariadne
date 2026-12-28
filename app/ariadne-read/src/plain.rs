@@ -332,7 +332,7 @@ impl Plain {
             .map(|b| {
                 let mut rows = 0;
                 let mut titles = Vec::new();
-                for l in p.lines(b * BLOCK, BLOCK) {
+                for l in p.some(b * BLOCK, BLOCK) {
                     if chapters && is_chapter(&l) {
                         titles.push((rows, l.trim().to_owned()));
                     }
@@ -363,7 +363,7 @@ impl Plain {
             .min(4000.0)
     }
 
-    fn lines(&self, first: u64, n: u64) -> Vec<String> {
+    fn some(&self, first: u64, n: u64) -> Vec<String> {
         raw_lines(&self.file, first, n, self.shape.tab)
     }
 
@@ -386,7 +386,7 @@ impl Plain {
             if cancel.is_cancelled() {
                 return Err(DecodeError::Cancelled);
             }
-            for (i, l) in self.lines(at, BLOCK).iter().enumerate() {
+            for (i, l) in self.some(at, BLOCK).iter().enumerate() {
                 let parts = self.wrapped(l);
                 let k = parts.len();
                 if row + k as u64 <= first {
@@ -512,7 +512,7 @@ impl Pages for Plain {
                 colors = self
                     .paint
                     .as_ref()
-                    .map(|p| p.line(line, |a, n| self.lines(a, n)));
+                    .map(|p| p.line(line, |a, n| self.some(a, n)));
             }
             let start = text.len();
             let whole = &l[r.clone()];
@@ -600,6 +600,30 @@ impl Pages for Plain {
         })
         .ok()?;
         Some(text)
+    }
+
+    fn lines(&self) -> Option<u64> {
+        (self.shape.top == 0.0).then(|| self.file.index.len())
+    }
+
+    fn rows(&self, n: u32) -> Vec<u64> {
+        let mut rows = Vec::new();
+        if self.shape.top == 0.0 {
+            let _ = self.walk(n, &CancelToken::new(), |line, _, _, _, _| rows.push(line));
+        }
+        rows
+    }
+
+    fn line(&self, n: u64) -> Option<(u32, f32, f32)> {
+        let n = n.min(self.file.index.len().checked_sub(1)?);
+        let first = n - n % BLOCK;
+        let before = self.some(first, n - first);
+        let before: u64 = before.iter().map(|l| self.wrapped(l).len() as u64).sum();
+        let row = self.starts.get((n / BLOCK) as usize)? + before;
+        let page = u32::try_from(row / self.shape.rows).ok()?;
+        let at = (row % self.shape.rows) as f32 * self.shape.step + self.shape.top;
+        let tall = self.size(page).1.max(1.0);
+        Some((page, at / tall, (at + self.shape.step) / tall))
     }
 
     fn shape(&self) -> crate::Shape {
@@ -852,13 +876,13 @@ mod tests {
         let text = format!("a\tb\n{}\n", "x".repeat(400));
         let page = |t: &Taste| plain(&text, Shape::code(t));
         let p = page(&Taste::USUAL);
-        assert_eq!((p.lines(0, 1)[0].as_str(), p.total > 2), ("a   b", true));
+        assert_eq!((p.some(0, 1)[0].as_str(), p.total > 2), ("a   b", true));
         let p = page(&Taste {
             wrap: false,
             tab: 2,
             ..Taste::USUAL
         });
-        assert_eq!((p.lines(0, 1)[0].as_str(), p.total), ("a b", 2));
+        assert_eq!((p.some(0, 1)[0].as_str(), p.total), ("a b", 2));
         // 再长也有个头，过了头的还是看得到。
         let long = "x".repeat(20_000);
         let p = plain(
@@ -878,7 +902,7 @@ mod tests {
             .collect();
         let p = plain(&text, Shape::prose(&Taste::USUAL));
         let rows: u64 = p
-            .lines(0, 5000)
+            .some(0, 5000)
             .iter()
             .map(|l| p.wrapped(l).len() as u64)
             .sum();
@@ -894,6 +918,32 @@ mod tests {
                 .count()
         };
         assert!(glyphs(&mid) >= p.shape.rows as usize);
+    }
+
+    #[test]
+    fn a_line_is_found_on_its_page() {
+        let text: String = (0..9000)
+            .map(|i| format!("{i} {}\n", "x".repeat(i % 7 * 60)))
+            .collect();
+        let p = plain(&text, Shape::code(&Taste::USUAL));
+        assert_eq!(Pages::lines(&p), Some(9000));
+        for n in [0, 1, 200, 4097, 8999, 20_000] {
+            let (page, top, bottom) = p.line(n).unwrap();
+            let mut at = None;
+            let mut row = 0;
+            p.walk(page, &CancelToken::new(), |line, _, _, first, _| {
+                if line == n.min(8999) && first {
+                    at = Some(row);
+                }
+                row += 1;
+            })
+            .unwrap();
+            assert_eq!(p.rows(page)[at.unwrap() as usize], n.min(8999));
+            let tall = p.size(page).1;
+            let row = (top * tall - p.shape.top) / p.shape.step;
+            assert_eq!(at, Some(row.round() as i32), "{n}");
+            assert!((bottom - top - p.shape.step / tall).abs() < 1e-4);
+        }
     }
 
     #[test]

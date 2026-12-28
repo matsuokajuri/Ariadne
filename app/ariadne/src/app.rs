@@ -10,12 +10,14 @@ mod controls;
 mod drops;
 mod edit;
 mod find;
+mod fingers;
 mod listing;
 mod look;
 mod onward;
 mod options;
 mod outlet;
 mod play;
+mod probe;
 mod read;
 mod share;
 mod spoken;
@@ -95,6 +97,8 @@ enum Reply {
     Parts(u64, Vec<(String, String)>),
     /// 信息面板。
     Facts(u64, Vec<Facts>),
+    /// 这一幅的原始数值，给指着的地方报数用。
+    Values(u64, Arc<dyn specular_decode::Session>, ariadne_read::Values),
     /// 文件里自己写着的标题和说明，念给用屏幕阅读器的人听。
     Told(u64, Vec<String>),
     /// 批注说的是原文里的哪些字。
@@ -236,7 +240,9 @@ pub struct App {
     ruler: Option<[(f64, f64); 2]>,
     /// 正拖着量尺：从窗口里哪儿开始，走了多远。
     ruling: Option<((f32, f32), (f32, f32))>,
+    probe: probe::Probe,
     pressed: (f32, f32),
+    hand: fingers::Hand,
     /// 按下时按着 Shift：接着原来的选。
     more: bool,
     /// 刚双击选了一个词：什么时候，在哪儿。
@@ -285,6 +291,8 @@ pub struct App {
     piece: Option<usize>,
     /// 用户打开的 .cue，音乐文件是跟着它打开的。
     cue: Option<PathBuf>,
+    /// 用户打开的播放列表给文件起的名字。
+    titles: Arc<listing::Titles>,
     /// 曲目列表的每一行是 `files` 里的第几个。
     tracks: Vec<usize>,
     /// 列表里此刻是哪些文件；没变就不重读歌名。
@@ -335,6 +343,10 @@ pub struct App {
     staying: Option<edit::Stay>,
     pub gpu: Option<Gpu>,
     tick_timer: Timer,
+    /// 进度条上的小图还没解出来，等会儿再看。
+    peek_timer: Timer,
+    /// 进度条上正显示的小图。
+    peeked: Option<FrameRef>,
     toast_timer: Timer,
     idle_timer: Timer,
     slow_timer: Timer,
@@ -359,6 +371,13 @@ pub struct App {
     retaste: bool,
     /// 该重新列文件夹了。
     relist_timer: Timer,
+}
+
+/// 一条提示要留多久才读得完。一个汉字算两个字母。
+fn reading(text: &str) -> Duration {
+    let wide = |c: char| if c >= '\u{2E80}' { 2 } else { 1 };
+    let n: u64 = text.chars().map(wide).sum();
+    Duration::from_millis((400 + 60 * n).clamp(1100, 7000))
 }
 
 fn waker(ui: Weak<AppWindow>) -> Waker {
@@ -420,7 +439,9 @@ impl App {
                 spinning: None,
                 ruler: None,
                 ruling: None,
+                probe: probe::Probe::default(),
                 pressed: (0.0, 0.0),
+                hand: fingers::Hand::default(),
                 more: false,
                 doubled: None,
                 followed: None,
@@ -447,6 +468,7 @@ impl App {
                 album: None,
                 piece: None,
                 cue: None,
+                titles: Arc::default(),
                 tracks: Vec::new(),
                 listed: Vec::new(),
                 list_seq: 0,
@@ -481,6 +503,8 @@ impl App {
                 staying: None,
                 gpu: None,
                 tick_timer: Timer::default(),
+                peek_timer: Timer::default(),
+                peeked: None,
                 toast_timer: Timer::default(),
                 idle_timer: Timer::default(),
                 slow_timer: Timer::default(),
@@ -601,7 +625,9 @@ impl App {
         let ready = self.take_ready(&path);
         self.depart();
         crate::crash::viewing(&path);
+        crate::anew::viewing(&path);
         self.recall_coding(&path);
+        ariadne_read::turn(&path, 0);
         if !auto {
             self.missed.clear();
         }
@@ -777,6 +803,9 @@ impl App {
         } else if self.item.as_ref().is_some_and(|i| !i.glow.is_empty()) {
             self.level = None;
             self.layout();
+        } else if shine::room().is_some() && self.item.as_ref().is_some_and(|i| i.dimmed) {
+            // 打开的时候还没开 HDR，高光没有留下来。
+            self.reload(false);
         }
     }
 
@@ -792,8 +821,8 @@ impl App {
         side.set_spinning(false);
         side.set_ruler(false);
         side.set_ruler_shown(false);
-        side.set_readout(slint::SharedString::default());
         side.set_scale_w(0.0);
+        self.drop_probe();
     }
 
     fn finish_jobs(&mut self) {
@@ -888,12 +917,14 @@ impl App {
                 Reply::Around(_) => self.relist(Duration::ZERO),
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
+                | Reply::Values(v, ..)
                 | Reply::Told(v, _)
                 | Reply::Trial(v, _)
                 | Reply::Quotes(v, _)
                     if v != self.visit => {}
                 Reply::Parts(_, names) => self.parts_named(names),
                 Reply::Facts(_, f) => self.show_facts(&f),
+                Reply::Values(_, of, v) => self.values_read(&of, v),
                 Reply::Told(_, t) => self.told(t),
                 Reply::Quotes(_, q) => {
                     if let Some(n) = &mut self.notes {
@@ -990,6 +1021,10 @@ impl App {
         };
         self.level = None;
         ui.set_turns(0);
+        ui.set_turnable(match desk {
+            Desk::Picture | Desk::Video => true,
+            _ => desk::reads(desk) && ariadne_read::can_turn(&*l.session),
+        });
         if self.show.is_some() && desk != Desk::Picture && !desk::reads(desk) {
             self.leave_show();
         }
@@ -1000,6 +1035,7 @@ impl App {
         ui.set_parts(ModelRc::default());
         ui.set_backdrop(l.alpha);
         ui.set_can_play(false);
+        ui.set_has_clip(l.clip.is_some());
         self.stale = stay.is_some() && l.sheet.is_some();
         // 照片、模型的旧画面留到新的画出来；别的类别有自己的地方。
         if desk != Desk::Picture {
@@ -1161,7 +1197,7 @@ impl App {
         self.offer_back.set(false);
         self.ui().set_toast(text.into());
         self.ui().set_toast_button(slint::SharedString::default());
-        self.hide_toast(Duration::from_millis(1100));
+        self.hide_toast(reading(text));
     }
 
     /// 带一个按钮的提示，多留一会儿。
@@ -1247,6 +1283,8 @@ impl App {
                     self.close_find();
                 } else if self.reader.as_mut().is_some_and(|r| r.words.drop()) {
                     self.layout();
+                } else if self.item.as_ref().is_some_and(|i| i.of_photo) {
+                    self.load(false);
                 } else if self.full {
                     self.set_full(false);
                 } else if self.ui().global::<Side>().get_rail_over() {
@@ -1266,6 +1304,7 @@ impl App {
             Act::Copy => self.copy(),
             Act::All => self.choose_all(),
             Act::Find => self.open_find(),
+            Act::GoTo => self.ask_page(),
             Act::FindNext(forward) => self.find_step(forward),
             Act::Back => self.go_back(),
             Act::Menu => self.open_menu(),
@@ -1284,6 +1323,9 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.toggle(Instant::now());
             return self.tick();
+        }
+        if self.play_clip() {
+            return;
         }
         match self.desk() {
             Desk::Model => self.toggle_spin(),
@@ -1315,6 +1357,11 @@ impl App {
             "rotate" => self.act(Act::Rotate),
             "strip" => self.act(Act::Rail),
             "ruler" => self.act(Act::Ruler),
+            "copy-color" => {
+                let text = self.ui().global::<Side>().get_swatch_text().to_string();
+                let said = text.clone();
+                self.put(text, &said);
+            }
             "sub-file" => self.ask_sub(),
             "frame-back" => self.act(Act::Frame(false)),
             "frame-next" => self.act(Act::Frame(true)),
@@ -1353,6 +1400,7 @@ impl App {
     }
 
     pub fn key(&mut self, text: &str, ctrl: bool, alt: bool, shift: bool) -> bool {
+        let text = &*input::plain(text);
         let show = self.show.is_some();
         let press = keys::Press::new(text, ctrl, alt, shift);
         if self.options.open {
@@ -1489,11 +1537,15 @@ impl App {
     /// 按下了，还不知道是点是拖。
     pub fn press(&mut self, x: f32, y: f32, right: bool, more: bool) {
         self.pressed = (x, y);
+        self.hand_down(false);
         self.press_page((x, y), right, more);
     }
 
     /// `slide`：按着右键或 Shift 拖。能转的内容，左键是转，这样是挪。
     pub fn drag(&mut self, dx: f32, dy: f32, slide: bool) {
+        if self.hand_drag(dx, dy) {
+            return;
+        }
         if self.song().is_some() {
             return self.drag_roll(dx);
         }
@@ -1507,6 +1559,7 @@ impl App {
     }
 
     pub fn release(&mut self) {
+        self.hand_up();
         self.ruling = None;
         if let Some(r) = &mut self.reader {
             return r.words.release();
@@ -1520,6 +1573,9 @@ impl App {
 
     /// 单击画面：视频播放或暂停；放映时往前往后；文档里点链接，书点两边翻页。
     pub fn click(&mut self, x: f32, y: f32, right: bool) {
+        if self.hand_was_busy() {
+            return;
+        }
         if self.show.is_some() {
             if right || !self.follow_at((x, y)) {
                 self.step_show(!right);

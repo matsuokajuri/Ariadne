@@ -236,6 +236,13 @@ fn complete(data: &[u8], movie: &mut mp4::Movie) {
     if let Some(a) = movie.audio.as_mut() {
         audio::complete_sound(data, a);
     }
+    // (A stream cut anywhere starts with sound whose picture isn't there: only files whose
+    // tracks were put together say they start apart.)
+    if let (Some(v), Some(a)) = (movie.video.as_mut(), movie.audio.as_ref())
+        && (movie.brand == *b"mkv " || extras::looks_mp4(data))
+    {
+        v.lead_us = play::lead_us(v, a);
+    }
 }
 
 pub use session::install;

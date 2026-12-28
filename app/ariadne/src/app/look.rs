@@ -40,6 +40,8 @@ impl App {
             ui.set_can_play(self.playing.is_some());
         } else if item.desk == Desk::Scan {
             ui.set_can_play(item.pages > 1);
+        } else if item.clip.is_some() {
+            ui.set_can_play(true);
         }
         self.show_windows();
         let set = settings::now();
@@ -435,11 +437,20 @@ impl App {
 
     /// 转个直角看，只是显示，文件不动。
     pub(super) fn rotate(&mut self) {
-        if self.item.is_none() {
+        let Some(item) = &self.item else { return };
+        if desk::reads(item.desk) {
+            // PDF 整份转过来重新排，还停在这一页。
+            if ariadne_read::can_turn(&*item.session)
+                && let Some(path) = self.path().cloned()
+            {
+                ariadne_read::turn(&path, ariadne_read::turns(&path) + 1);
+                self.reflow();
+            }
             return;
         }
         self.turns = (self.turns + 1) % 4;
         self.ui().set_turns(self.turns.into());
+        self.ruler = None;
         self.drop_detail();
         self.level = None;
         self.view.set_fit();
@@ -528,7 +539,7 @@ impl App {
             let lit = self.lit.as_ref().map(|l| Image::try_from(l.texture()));
             ui.set_picture(match lit {
                 Some(Ok(i)) => i,
-                _ => Image::from_rgba8(item.levels[level].clone()),
+                _ => loader::image(item.levels[level].clone()),
             });
             ui.set_has_picture(true);
         }
@@ -681,7 +692,7 @@ impl App {
         match got.detail {
             Some((part, pixels)) => {
                 let ui = self.ui();
-                ui.set_detail(Image::from_rgba8(pixels));
+                ui.set_detail(loader::image(pixels));
                 ui.set_has_detail(true);
                 self.detail = Some(part);
             }
@@ -894,7 +905,7 @@ impl App {
     // --- 量和坐标 ---
 
     pub(super) fn toggle_ruler(&mut self) {
-        if !matches!(self.desk(), Desk::Drawing | Desk::Map) {
+        if !self.measures() {
             return;
         }
         let ui = self.ui();
@@ -903,14 +914,22 @@ impl App {
         side.set_ruler(on);
         self.ruler = None;
         self.show_ruler();
-        self.toast(if on {
+        if self.probes() {
+            self.drop_probe();
+            if on {
+                self.ask_values();
+            }
+        }
+        self.toast(if on && self.probes() {
+            t!("拖动以测量距离，移动指针以查看颜色和数值")
+        } else if on {
             t!("拖动以测量距离")
         } else {
             t!("已退出测量")
         });
     }
 
-    fn show_ruler(&self) {
+    pub(super) fn show_ruler(&self) {
         let ui = self.ui();
         let side = ui.global::<Side>();
         let Some([a, b]) = self.ruler else {
@@ -932,6 +951,9 @@ impl App {
 
     /// 两点（按画面的几分之几）之间有多远。
     fn distance(&self, a: (f64, f64), b: (f64, f64)) -> String {
+        if self.probes() {
+            return self.apart(a, b).unwrap_or_default();
+        }
         let Some(s) = self.item.as_ref().map(|i| &i.session) else {
             return String::new();
         };
@@ -963,18 +985,21 @@ impl App {
         if self.reader.is_some() {
             return self.hover_page((x, y));
         }
-        let Some(item) = self
-            .item
-            .as_ref()
-            .filter(|i| matches!(i.desk, Desk::Drawing | Desk::Map))
-        else {
+        if !self.measures() {
             return;
-        };
+        }
         let r = self.view.rect(self.space());
         let at = (
             f64::from((x - r.x) / r.w.max(1.0)),
             f64::from((y - r.y) / r.h.max(1.0)),
         );
+        if self.probes() {
+            if self.ui().global::<Side>().get_ruler() {
+                self.probe_at(at);
+            }
+            return;
+        }
+        let Some(item) = &self.item else { return };
         let inside = (0.0..=1.0).contains(&at.0) && (0.0..=1.0).contains(&at.1);
         let text = inside.then(|| spot(&*item.session, at)).flatten();
         self.ui()
@@ -1125,7 +1150,7 @@ fn metric(m: f64) -> String {
 }
 
 /// 大数不带小数，小数留够用的几位。
-fn neat(v: f64) -> String {
+pub(super) fn neat(v: f64) -> String {
     let digits = match v.abs() {
         a if a >= 1000.0 => 0,
         a if a >= 100.0 => 1,

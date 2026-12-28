@@ -89,6 +89,7 @@ fn barred(rest: &str) -> TextCue {
         align: 2,
         pos: None,
         margin_v: None,
+        flow: Default::default(),
     }
 }
 

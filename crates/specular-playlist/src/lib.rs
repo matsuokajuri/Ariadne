@@ -17,7 +17,7 @@ mod uri;
 mod xspf;
 
 pub use queue::{Queue, Repeat};
-pub use uri::{file_uri, path_from_file_uri};
+pub use uri::{file_uri, path_from_file_uri, unescaped};
 
 /// The largest playlist file read (a playlist of 100 000 tracks is about 10 MB).
 pub const MAX_BYTES: usize = 32 << 20;

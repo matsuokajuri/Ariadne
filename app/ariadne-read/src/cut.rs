@@ -27,6 +27,9 @@ fn check(b: &[u8]) -> Option<bool> {
     let len = b.len() as u64;
     let head = b.get(..12)?;
     let past = |size: u64, extra: u64| Some(size.checked_add(extra)? > len);
+    if is_words(b) {
+        return None;
+    }
     match head {
         [b'R', b'I', b'F', b'F', ..] => riff(b),
         [b'R', b'F', b'6', b'4', ..] => past(u64le(b, 20)?, 8),
@@ -97,6 +100,36 @@ fn check(b: &[u8]) -> Option<bool> {
         _ if boxes_start(b) => boxes(b),
         _ => packets(b, 0, 188).or_else(|| packets(b, 4, 192)),
     }
+}
+
+/// 一份文字，开头碰巧和某种格式的记号一样（“MAC 地址”“FORM 1099”）。那些格式的记号后面
+/// 紧跟着长度，不会一直是字。
+fn is_words(b: &[u8]) -> bool {
+    const MARKS: [&[u8]; 21] = [
+        b"RIFF",
+        b"RF64",
+        b"FORM",
+        b"AT&TFORM",
+        b"FRM8",
+        b"DSD ",
+        b"glTF",
+        b".snd",
+        b"MThd",
+        b"OggS",
+        b"FLV",
+        b"GIF8",
+        b"ITSF",
+        b"caff",
+        b"TTA1",
+        b"OTTO",
+        b"MAC ",
+        b"DKIF",
+        b"IMPM",
+        b"ID3",
+        b"PK",
+    ];
+    let word = |c: &u8| matches!(c, b'\t' | b'\n' | b'\r' | 0x20..=0x7E | 0x80..);
+    MARKS.iter().any(|m| b.starts_with(m)) && b[..b.len().min(32)].iter().all(word)
 }
 
 /// 老的 Office 文档：分成一格一格的，开头记着哪些格子里是目录。
@@ -703,6 +736,15 @@ mod tests {
         assert!(!short(b"<?xml version='1.0'?><!-- <b> --><a x='1'/>"));
         assert!(!short(b"<?xml version='1.0'?><html><body><p>abc"));
         both(b"{\\rtf1\\ansi abc {\\b d}}\r\n", &[4, 8]);
+    }
+
+    /// 名字和开头像某种格式，其实是一段话的，不说它不完整。
+    #[test]
+    fn words_that_begin_like_a_format() {
+        assert!(is_words(b"MThd is how a MIDI file starts.\nThe rest is"));
+        assert!(is_words("RIFF 文件由若干块组成，每一块".as_bytes()));
+        assert!(!is_words(b"MThd\0\0\0\x06\0\x01\0\x02\0\x60MTrk\0\0\0\x10"));
+        assert!(!is_words(b"RIFF\x24\x08\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0"));
     }
 
     #[test]

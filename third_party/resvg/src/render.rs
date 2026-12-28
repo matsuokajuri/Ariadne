@@ -3,8 +3,33 @@
 
 use crate::OptionLog;
 
+/// Specular: the limit used to be a rectangle at the canvas, which layers in layers, each with
+/// an origin of its own, moved away from.
 pub struct Context {
-    pub max_bbox: tiny_skia::IntRect,
+    /// How far a filter may look beyond the pixmap, each way.
+    pub reach: (i32, i32),
+}
+
+impl Context {
+    pub fn of(width: u32, height: u32) -> Self {
+        let twice = |n: u32| i32::try_from(n).unwrap_or(i32::MAX).min(i32::MAX / 8) * 2;
+        Self {
+            reach: (twice(width), twice(height)),
+        }
+    }
+
+    /// The pixmap and what is that far around it.
+    fn around(&self, pixmap: &tiny_skia::PixmapMut) -> tiny_skia::IntRect {
+        let (x, y) = self.reach;
+        let end = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+        tiny_skia::IntRect::from_ltrb(
+            -x.max(1),
+            -y.max(1),
+            end(pixmap.width()).saturating_add(x).min(i32::MAX / 2),
+            end(pixmap.height()).saturating_add(y).min(i32::MAX / 2),
+        )
+        .unwrap()
+    }
 }
 
 pub fn render_nodes(
@@ -79,16 +104,17 @@ fn render_group(
             bbox.width().ceil().max(1.0) as u32,
             bbox.height().ceil().max(1.0) as u32,
         )?;
-        // Make sure our filter region is not bigger than 4x the canvas size.
-        // This is required mainly to prevent huge filter regions that would tank the performance.
-        // It should not affect the final result in any way.
-        crate::geom::fit_to_rect(bbox, ctx.max_bbox)?
+        // Make sure our filter region does not reach further than 2x the canvas size around
+        // the pixmap. This is required mainly to prevent huge filter regions that would tank
+        // the performance. It should not affect the final result in any way.
+        crate::geom::fit_to_rect(bbox, ctx.around(pixmap))?
     };
 
-    // Make sure our layer is not bigger than 4x the canvas size.
-    // This is required to prevent huge layers.
+    // Specular: only what lands on the pixmap is drawn. A filter looks at what is around it,
+    // and then the pixmap is that much larger.
     if group.filters().is_empty() {
-        ibbox = crate::geom::fit_to_rect(ibbox, ctx.max_bbox)?;
+        let seen = tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height())?;
+        ibbox = crate::geom::fit_to_rect(ibbox, seen)?;
     }
 
     let shift_ts = {
@@ -165,6 +191,45 @@ pub fn convert_blend_mode(mode: usvg::BlendMode) -> tiny_skia::BlendMode {
 
 #[cfg(test)]
 mod tests {
+
+    // A mask far larger than the drawing, in groups that are clipped.
+    #[test]
+    fn layers_in_layers_stay_where_they_are() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+            <clipPath id="a"><path d="M0 0H20V20H0Z"/></clipPath>
+            <clipPath id="b"><path d="M-300 -300H300V300H-300Z"/></clipPath>
+            <mask id="m" maskUnits="userSpaceOnUse" x="-900" y="-900" width="1800" height="1800">
+                <path d="M-900 -900H900V900H-900Z" fill="white"/></mask>
+            <g clip-path="url(#a)"><g clip-path="url(#b)"><g opacity="0.999"><g mask="url(#m)">
+                <path d="M-900 -900H900V900H-900Z" fill="red"/></g></g></g></g></svg>"##;
+        let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap();
+        let mut pixmap = tiny_skia::Pixmap::new(20, 20).unwrap();
+        crate::render(
+            &tree,
+            tiny_skia::Transform::identity(),
+            &mut pixmap.as_mut(),
+        );
+        let p = pixmap.pixel(10, 10).unwrap();
+        assert!(p.red() > 250 && p.alpha() > 250, "{p:?}");
+    }
+
+    #[test]
+    fn a_blur_sees_what_is_beside_the_canvas() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+            <filter id="f" filterUnits="userSpaceOnUse" x="-40" y="-40" width="100" height="100">
+                <feGaussianBlur stdDeviation="8"/></filter>
+            <g opacity="0.999"><g filter="url(#f)"><g opacity="0.999">
+                <path d="M-40 -40H0V60H-40Z"/></g></g></g></svg>"##;
+        let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap();
+        let mut pixmap = tiny_skia::Pixmap::new(20, 20).unwrap();
+        crate::render(
+            &tree,
+            tiny_skia::Transform::identity(),
+            &mut pixmap.as_mut(),
+        );
+        let p = pixmap.pixel(1, 10).unwrap();
+        assert!((90..130).contains(&p.alpha()), "{p:?}");
+    }
 
     // Derived from https://github.com/servo/servo/issues/42258.
     #[test]

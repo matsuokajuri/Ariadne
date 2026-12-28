@@ -4,7 +4,7 @@ use hayro::hayro_interpret::font::{Glyph, GlyphRun};
 use hayro::hayro_interpret::hayro_cmap::{BfString, WritingMode};
 use hayro::hayro_interpret::{
     BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
-    InterpreterCache, SoftMask, TransformExt, interpret_page,
+    InterpreterCache, SoftMask, interpret_page,
 };
 use hayro::hayro_syntax::Pdf;
 use hayro::hayro_syntax::object::{Dict, Object, String as PdfString};
@@ -203,13 +203,17 @@ fn replace(out: &mut Vec<Word>, from: usize, text: &str) {
 }
 
 /// `overlay`: the page's looks that the document leaves out.
-pub(crate) fn read(pdf: &Pdf, index: usize, overlay: Option<&Pdf>) -> Option<Content> {
+pub(crate) fn read(
+    pdf: &Pdf,
+    (index, turn): (usize, u8),
+    overlay: Option<&Pdf>,
+) -> Option<Content> {
     let mut reader = Reader::default();
-    walk(pdf, index, &mut reader)?;
+    walk(pdf, (index, turn), &mut reader)?;
     reader.marks.clear();
     let tags = crate::tags::read(pdf, index, &reader.pieces);
     if let Some(over) = overlay {
-        walk(over, 0, &mut reader)?;
+        walk(over, (0, turn), &mut reader)?;
     }
     Some(Content {
         words: reader.out,
@@ -218,10 +222,10 @@ pub(crate) fn read(pdf: &Pdf, index: usize, overlay: Option<&Pdf>) -> Option<Con
     })
 }
 
-fn walk(pdf: &Pdf, index: usize, reader: &mut Reader) -> Option<()> {
+fn walk(pdf: &Pdf, (index, turn): (usize, u8), reader: &mut Reader) -> Option<()> {
     let page = pdf.pages().get(index)?;
-    let transform = page.initial_transform(true).to_kurbo();
-    let (w, h) = page.render_dimensions();
+    let transform = crate::placed(page, turn);
+    let (w, h) = crate::size(page, turn);
     let cache = InterpreterCache::new();
     let mut context = Context::new(
         transform,

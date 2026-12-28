@@ -384,6 +384,7 @@ fn to_track(cues: &[cues::Cue]) -> Track {
                     align: 2,
                     pos: None,
                     margin_v: None,
+                    flow: Default::default(),
                 }),
             })
             .collect(),

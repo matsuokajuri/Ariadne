@@ -375,6 +375,19 @@ pub struct Glow {
     pub most: f32,
 }
 
+fn is_bright(r: &Raster) -> bool {
+    match r.layout {
+        PixelLayout::Rgba16(e) | PixelLayout::Yuv(YuvEncoding { colour: e, .. }) => e.is_hdr(),
+        PixelLayout::Rgba16F(_) => hdr::float_exposure(r).1 > 1.0,
+        _ => false,
+    }
+}
+
+/// 换一台开着 HDR 的显示器，画面会更亮。
+pub fn may_glow(s: &dyn Session, r: &Raster) -> bool {
+    s.has_gain_map() || is_bright(r)
+}
+
 /// `room`：屏幕最亮能到普通的白的几倍，1 是没开 HDR 但颜色比 sRGB 宽的显示器。
 /// `None` 是这幅画面普通屏幕就放得下，用不着。
 pub fn glow(s: &dyn Session, r: &Raster, room: f32) -> Option<Glow> {
@@ -385,11 +398,7 @@ pub fn glow(s: &dyn Session, r: &Raster, room: f32) -> Option<Glow> {
         .flatten()
         .filter(|g| g.map.layout == PixelLayout::Rgba);
     let icc = info.icc_profile.as_ref().and_then(|p| Ink::profile(p));
-    let bright = match r.layout {
-        PixelLayout::Rgba16(e) | PixelLayout::Yuv(YuvEncoding { colour: e, .. }) => e.is_hdr(),
-        PixelLayout::Rgba16F(_) => hdr::float_exposure(r).1 > 1.0,
-        _ => false,
-    } || map.is_some();
+    let bright = is_bright(r) || map.is_some();
     let wide = match r.layout {
         PixelLayout::Rgba16(e) | PixelLayout::Yuv(YuvEncoding { colour: e, .. })
             if e != HdrEncoding::SRGB =>
@@ -542,10 +551,13 @@ impl Glow {
                 for (x, px) in row.chunks_exact_mut(4).enumerate() {
                     let four =
                         [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| at(2 * x + dx, 2 * y + dy));
-                    for (c, p) in px.iter_mut().enumerate() {
-                        let sum: f32 = four.iter().map(|i| hdr::f16_to_f32(self.data[i + c])).sum();
-                        *p = hdr::f32_to_f16(sum / 4.0);
+                    let of = |i: usize, c: usize| hdr::f16_to_f32(self.data[i + c]);
+                    let solid: f32 = four.iter().map(|&i| of(i, 3)).sum();
+                    for (c, p) in px[..3].iter_mut().enumerate() {
+                        let sum: f32 = four.iter().map(|&i| of(i, c) * of(i, 3)).sum();
+                        *p = hdr::f32_to_f16(if solid > 0.0 { sum / solid } else { 0.0 });
                     }
+                    px[3] = hdr::f32_to_f16(solid / 4.0);
                 }
             });
         Glow {
@@ -591,7 +603,7 @@ pub fn haze(r: &Rgba) -> Rgba {
     s
 }
 
-/// 缩小到 1/`k`，每块取平均。
+/// 缩小到 1/`k`，每块取平均。越透明的点颜色占得越少：全透明的点记着什么颜色都不该混进边缘。
 pub fn shrink(r: &Rgba, k: usize) -> Rgba {
     let (w, h) = ((r.w as usize / k).max(1), (r.h as usize / k).max(1));
     let mut data = vec![0u8; w * h * 4];
@@ -599,20 +611,23 @@ pub fn shrink(r: &Rgba, k: usize) -> Rgba {
         .enumerate()
         .for_each(|(y, row)| {
             for (x, px) in row.chunks_exact_mut(4).enumerate() {
-                let mut sum = [0u32; 4];
-                let mut n = 0;
+                let mut sum = [0u64; 3];
+                let (mut solid, mut n) = (0u64, 0u64);
                 for sy in (y * k..(y + 1) * k).take_while(|&v| v < r.h as usize) {
                     for sx in (x * k..(x + 1) * k).take_while(|&v| v < r.w as usize) {
                         let i = (sy * r.w as usize + sx) * 4;
-                        for (s, &v) in sum.iter_mut().zip(&r.data[i..i + 4]) {
-                            *s += u32::from(v);
+                        let a = u64::from(r.data[i + 3]);
+                        for (s, &v) in sum.iter_mut().zip(&r.data[i..i + 3]) {
+                            *s += u64::from(v) * a;
                         }
+                        solid += a;
                         n += 1;
                     }
                 }
                 for (p, s) in px.iter_mut().zip(sum) {
-                    *p = (s / n.max(1)) as u8;
+                    *p = ((s + solid / 2) / solid.max(1)) as u8;
                 }
+                px[3] = ((solid + n / 2) / n.max(1)) as u8;
             }
         });
     Rgba {
@@ -648,6 +663,26 @@ mod tests {
         // 6：顺时针转 90 度，原来的左边到了上面；8 相反。
         assert_eq!(red_at(6), (1, 2, 0));
         assert_eq!(red_at(8), (1, 2, 1));
+    }
+
+    /// 透明的地方记着的颜色不混进边缘。
+    #[test]
+    fn what_is_clear_does_not_colour_the_edge() {
+        let r = Rgba {
+            w: 2,
+            h: 2,
+            data: [[200, 100, 50, 255], [0; 4], [200, 100, 50, 255], [0; 4]].concat(),
+        };
+        assert_eq!(shrink(&r, 2).data, [200, 100, 50, 128]);
+        let one = |v: f32| hdr::f32_to_f16(v);
+        let solid = [one(2.0), one(1.0), one(0.5), one(1.0)];
+        let g = Glow {
+            w: 2,
+            h: 2,
+            data: [solid, [0; 4], solid, [0; 4]].concat(),
+            most: 2.0,
+        };
+        assert_eq!(g.half().data, [one(2.0), one(1.0), one(0.5), one(0.5)]);
     }
 
     /// 要看得见的一块：在存着的画面里找对地方，取出来、转正以后正好是那一块。

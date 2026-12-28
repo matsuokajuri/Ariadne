@@ -492,6 +492,7 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
                             c[3],
                         ],
                         texture: None,
+                        ..Material::default()
                     })
                 });
                 p.material = Some(m);

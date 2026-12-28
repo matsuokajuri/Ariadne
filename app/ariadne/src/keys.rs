@@ -169,6 +169,11 @@ fn film(d: Desk) -> bool {
     d == Desk::Video
 }
 
+/// 可能有好几条音轨的。
+fn hears(d: Desk) -> bool {
+    matches!(d, Desk::Video | Desk::Music)
+}
+
 fn sees(d: Desk) -> bool {
     matches!(
         d,
@@ -176,12 +181,12 @@ fn sees(d: Desk) -> bool {
     )
 }
 
-fn draws(d: Desk) -> bool {
-    matches!(d, Desk::Drawing | Desk::Map)
+fn measures(d: Desk) -> bool {
+    matches!(d, Desk::Drawing | Desk::Map | Desk::Picture | Desk::Scan)
 }
 
-fn photo(d: Desk) -> bool {
-    d == Desk::Picture
+fn turns(d: Desk) -> bool {
+    matches!(d, Desk::Picture | Desk::Video | Desk::Paper | Desk::Slides)
 }
 
 fn sheets(d: Desk) -> bool {
@@ -331,7 +336,7 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 film,
                 &["Z"],
             ),
-            command("k_voice", key!("切换音轨"), Act::NextVoice, film, &["A"]),
+            command("k_voice", key!("切换音轨"), Act::NextVoice, hears, &["A"]),
         ],
     ),
     (
@@ -358,8 +363,8 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 sees,
                 &["空格"],
             ),
-            command("k_rotate", key!("旋转 90 度"), Act::Rotate, photo, &["R"]),
-            command("k_ruler", key!("测量"), Act::Ruler, draws, &["M"]),
+            command("k_rotate", key!("旋转 90 度"), Act::Rotate, turns, &["R"]),
+            command("k_ruler", key!("测量"), Act::Ruler, measures, &["D"]),
         ],
     ),
     (
@@ -386,6 +391,13 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 Act::ScreenUp,
                 sheets,
                 &["Shift+空格", "PageUp"],
+            ),
+            command(
+                "k_goto",
+                key!("转到指定的页或行"),
+                Act::GoTo,
+                desk::reads,
+                &["Ctrl+G"],
             ),
             command("k_find", key!("查找"), Act::Find, sheets, &["Ctrl+F"]),
             command(
@@ -639,8 +651,8 @@ mod tests {
         assert_eq!(on(Desk::Video, "M"), Said::Usual);
         // 只在图纸里换的，不影响听歌。
         let own = Own::from([("k_ruler".to_owned(), "K".to_owned())]);
-        assert_eq!(said(&own, Desk::Map, &press("M")), Said::Gone);
-        assert_eq!(said(&own, Desk::Music, &press("M")), Said::Usual);
+        assert_eq!(said(&own, Desk::Map, &press("D")), Said::Gone);
+        assert_eq!(said(&own, Desk::Music, &press("D")), Said::Usual);
         assert_eq!(said(&own, Desk::Music, &press("K")), Said::Usual);
     }
 

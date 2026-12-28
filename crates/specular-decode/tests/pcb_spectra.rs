@@ -176,7 +176,11 @@ fn kicad_boards_and_schematics_with_sheets_open_and_old_ones_are_refused() {
         s.page_label(),
         Some(PageLabel::Sheet { model: false, .. })
     ));
-    match open(&data("specular-kicad", "kicad5.kicad_pcb")) {
+    match open(&data("specular-kicad", "pcbnew4.brd")) {
+        Err(DecodeError::Unsupported(m)) => assert!(m.contains("KiCad 4"), "{m}"),
+        r => panic!("{:?}", r.map(|s| s.info().format)),
+    }
+    match open(&data("specular-kicad", "legacy.sch")) {
         Err(DecodeError::Unsupported(m)) => assert!(m.contains("KiCad 5"), "{m}"),
         r => panic!("{:?}", r.map(|s| s.info().format)),
     }

@@ -7,6 +7,7 @@
 //! - [`fmp4`]: fragmented MP4 segments rewritten as a plain MP4.
 //! - [`tsmux`]: an HLS sound rendition added to MPEG-TS pieces.
 //! - [`icy`]: internet radio's in-band titles; [`frames`] cuts its sound into pieces.
+//! - [`local`]: an HLS playlist saved on this computer, joined into one file.
 //! - [`ytdlp`]: a user-installed yt-dlp, asked for a page's media address.
 //! - [`stream`]: the worker: a file fetched whole, or pieces of a few seconds each (radio,
 //!   HLS, DASH) which the player plays one after another without a gap.
@@ -22,8 +23,12 @@ pub mod fmp4;
 pub mod frames;
 pub mod hls;
 pub mod icy;
+pub mod local;
+#[cfg(feature = "net")]
 pub mod stream;
 pub mod tsmux;
+#[cfg(feature = "net")]
 pub mod ytdlp;
 
+#[cfg(feature = "net")]
 pub use stream::{Chunk, Failure, Options, Status, Stream, StreamKind};

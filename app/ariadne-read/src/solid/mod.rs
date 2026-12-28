@@ -256,6 +256,7 @@ fn build(mut m: Model) -> Result<Mesh> {
                 name,
                 base_color: linear(k.map(f32::from_bits)),
                 texture: None,
+                ..Material::default()
             });
             out.materials.len() as u32 - 1
         });

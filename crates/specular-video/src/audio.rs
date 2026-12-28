@@ -360,10 +360,197 @@ fn decoder_for(
 ) -> Result<(Box<dyn SoundDecoder>, u16, u32), Silence> {
     let (dec, ch, rate) = any_decoder_for(t, data, multi)?;
     plausible(ch, rate)?;
+    if !t.extra.chain.is_empty() {
+        return Ok((Box::new(Chained::new(t, dec, ch, multi)), ch, rate));
+    }
     if !t.extra.companions.is_empty() {
         return Merged::wrap(t, dec, ch, rate);
     }
     Ok((dec, ch, rate))
+}
+
+/// Streams joined end to end ([`crate::mp4::SoundExtra::chain`]): each has its own headers,
+/// so each is decoded by a decoder of its own. Streams with the same headers share one.
+struct Chained {
+    decoders: Vec<(AudioCodec, Box<dyn SoundDecoder>)>,
+    /// Each stream's first sample and its decoder.
+    links: Vec<(usize, usize)>,
+    /// How long each sample is heard.
+    durations: Vec<u32>,
+    ch: usize,
+    /// The stream being decoded.
+    now: usize,
+}
+
+/// This many samples at the start of a stream may be shorter than what they decode to.
+const LEAD_IN: usize = 16;
+
+impl Chained {
+    fn new(t: &AudioTrack, main: Box<dyn SoundDecoder>, ch: u16, multi: bool) -> Chained {
+        let mut c = Chained {
+            decoders: vec![(t.codec.clone(), main)],
+            links: vec![(0, 0)],
+            durations: t.samples.iter().map(|s| s.duration).collect(),
+            ch: usize::from(ch.max(1)),
+            now: 0,
+        };
+        for (from, codec, channels) in &t.extra.chain {
+            let known = c.decoders.iter().position(|(k, _)| k == codec);
+            let at = known.or_else(|| {
+                let alone = AudioTrack {
+                    codec: codec.clone(),
+                    channels: *channels,
+                    sample_rate: t.sample_rate,
+                    timescale: t.timescale,
+                    duration: 0,
+                    sample_count: 0,
+                    samples: Vec::new(),
+                    edit: Default::default(),
+                    layout: t.layout.clone(),
+                    extra: Default::default(),
+                };
+                let (d, own, _) = any_decoder_for(&alone, &[], multi).ok()?;
+                let d = match (own, ch) {
+                    _ if own == ch => d,
+                    (1, 2) | (2, 1) => Box::new(Widened {
+                        inner: d,
+                        up: ch == 2,
+                    }),
+                    _ => return None,
+                };
+                c.decoders.push((codec.clone(), d));
+                Some(c.decoders.len() - 1)
+            });
+            // Headers nobody can read: the samples go to the first decoder, which makes
+            // silence of them.
+            c.links.push((*from, at.unwrap_or(0)));
+        }
+        c
+    }
+
+    fn enter(&mut self, index: usize) -> &mut dyn SoundDecoder {
+        let link = self.links.partition_point(|l| l.0 <= index).max(1) - 1;
+        let k = self.links[link].1;
+        if link != self.now {
+            self.now = link;
+            self.decoders[k].1.reset();
+        }
+        &mut *self.decoders[k].1
+    }
+
+    /// Cuts what sample `index` put into `out` from `at` on down to how long it is heard.
+    fn trim(&self, index: usize, at: usize, out: &mut Vec<f32>) {
+        let Some(&heard) = self.durations.get(index) else {
+            return;
+        };
+        let heard = heard as usize * self.ch;
+        let extra = (out.len() - at).saturating_sub(heard);
+        let from = self.links[self.now].0;
+        let next = self.links.get(self.now + 1).map(|l| l.0);
+        if extra == 0 {
+        } else if next == Some(index + 1) {
+            out.truncate(at + heard);
+        } else if self.now > 0 && index < from + LEAD_IN {
+            out.drain(at..at + extra);
+        }
+    }
+}
+
+/// Mono as stereo (`up`), or stereo as mono.
+struct Widened {
+    inner: Box<dyn SoundDecoder>,
+    up: bool,
+}
+
+impl Widened {
+    fn fold(&self, at: usize, out: &mut Vec<f32>) {
+        let own = out.split_off(at);
+        if self.up {
+            out.extend(own.iter().flat_map(|v| [*v; 2]));
+        } else {
+            out.extend(own.chunks_exact(2).map(|p| (p[0] + p[1]) / 2.0));
+        }
+    }
+}
+
+impl SoundDecoder for Widened {
+    fn decode(&mut self, sample: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
+        let at = out.len();
+        let done = self.inner.decode(sample, out);
+        self.fold(at, out);
+        done
+    }
+    fn decode_at(&mut self, index: usize, sample: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
+        let at = out.len();
+        let done = self.inner.decode_at(index, sample, out);
+        self.fold(at, out);
+        done
+    }
+    fn decode_lost(
+        &mut self,
+        index: usize,
+        next: Option<&[u8]>,
+        out: &mut Vec<f32>,
+    ) -> Option<Result<(), String>> {
+        let at = out.len();
+        let done = self.inner.decode_lost(index, next, out);
+        self.fold(at, out);
+        done
+    }
+    fn reset(&mut self) {
+        self.inner.reset();
+    }
+    fn flush(&mut self, out: &mut Vec<f32>) {
+        let at = out.len();
+        self.inner.flush(out);
+        self.fold(at, out);
+    }
+    fn preroll(&self) -> usize {
+        self.inner.preroll()
+    }
+    fn lag(&self) -> u64 {
+        self.inner.lag()
+    }
+}
+
+impl SoundDecoder for Chained {
+    fn decode(&mut self, sample: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
+        let k = self.links[self.now].1;
+        self.decoders[k].1.decode(sample, out)
+    }
+    fn decode_at(&mut self, index: usize, sample: &[u8], out: &mut Vec<f32>) -> Result<(), String> {
+        let at = out.len();
+        self.enter(index).decode_at(index, sample, out)?;
+        self.trim(index, at, out);
+        Ok(())
+    }
+    fn decode_lost(
+        &mut self,
+        index: usize,
+        next: Option<&[u8]>,
+        out: &mut Vec<f32>,
+    ) -> Option<Result<(), String>> {
+        self.enter(index).decode_lost(index, next, out)
+    }
+    fn reset(&mut self) {
+        for d in &mut self.decoders {
+            d.1.reset();
+        }
+    }
+    fn flush(&mut self, out: &mut Vec<f32>) {
+        let k = self.links[self.now].1;
+        self.decoders[k].1.flush(out);
+    }
+    fn preroll(&self) -> usize {
+        self.decoders
+            .iter()
+            .map(|d| d.1.preroll())
+            .max()
+            .unwrap_or(0)
+    }
+    fn lag(&self) -> u64 {
+        self.decoders[0].1.lag()
+    }
 }
 
 /// A track and its companions (MXF: one mono track per channel) played as one: sample `k`

@@ -2,8 +2,8 @@
 //! files, WAVE and AIFF chunks), APEv2 and APEv1 at the end (MP3, AAC; Monkey's Audio,
 //! Musepack and WavPack write them too), ID3v1 at the end, Vorbis comments (FLAC, Ogg
 //! Vorbis, Opus and FLAC), FLAC picture blocks, iTunes-style MP4 items
-//! (`moov/udta/meta/ilst`), Matroska tags and cover attachments (MKA), RIFF `LIST/INFO` and
-//! AIFF text chunks.
+//! (`moov/udta/meta/ilst`), Matroska tags and cover attachments (MKA), RIFF `LIST/INFO`,
+//! AIFF text chunks, the `info` chunk of Core Audio files and the annotation of AU files.
 //!
 //! Fields come out under stable keys in display order ([`KEYS`]); the first source to give
 //! a field wins (ID3v2, then the container's, then APE, then ID3v1). Written from the
@@ -224,6 +224,10 @@ pub fn read(d: &[u8]) -> Tags {
         riff(s, &mut t);
     } else if s.len() >= 12 && &s[..4] == b"FORM" && matches!(&s[8..12], b"AIFF" | b"AIFC") {
         aiff(s, &mut t);
+    } else if s.starts_with(b"caff") {
+        caf(s, &mut t);
+    } else if s.starts_with(b".snd") {
+        au(s, &mut t);
     } else if s.starts_with(b"fLaC") {
         flac_blocks(&s[4..], &mut t);
     } else if s.starts_with(b"OggS") {
@@ -1564,6 +1568,63 @@ fn riff(d: &[u8], t: &mut Tags) {
     }
 }
 
+/// Core Audio's `info` chunk: a count, then pairs of strings, each ending in a NUL.
+fn caf(d: &[u8], t: &mut Tags) {
+    let mut at = 8;
+    while let (Some(id), Some(size)) = (d.get(at..at + 4), d.get(at + 4..at + 12)) {
+        let size = i64::from_be_bytes(size.try_into().unwrap_or_default());
+        // The sound may be the last chunk, its size unknown (-1).
+        let Ok(size) = usize::try_from(size) else {
+            break;
+        };
+        let end = (at + 12).saturating_add(size);
+        if id == b"info" {
+            let body = d.get(at + 16..end.min(d.len())).unwrap_or_default();
+            let mut texts = body.split(|b| *b == 0).map(String::from_utf8_lossy);
+            t.kind("CAF information");
+            while let (Some(k), Some(v)) = (texts.next(), texts.next()) {
+                pair(&k, &v, t);
+            }
+        }
+        at = end;
+    }
+}
+
+/// An AU file's annotation: free text; ffmpeg and others write `Title=…` lines.
+fn au(d: &[u8], t: &mut Tags) {
+    let to = be32(d, 4).unwrap_or(0).min(d.len());
+    let note = String::from_utf8_lossy(d.get(24..to).unwrap_or_default());
+    let note = note.trim_matches(['\0', ' ', '\n', '\r']);
+    if note.is_empty() {
+        return;
+    }
+    t.kind("AU annotation");
+    if note.lines().all(|l| l.contains('=')) {
+        for (k, v) in note.lines().filter_map(|l| l.split_once('=')) {
+            pair(k, v, t);
+        }
+    } else {
+        t.set("comment", note);
+    }
+}
+
+/// A field under its plain English name.
+fn pair(key: &str, value: &str, t: &mut Tags) {
+    let key = key.trim().to_ascii_lowercase();
+    let key = match key.as_str() {
+        "track" | "track number" => "track",
+        "year" | "recorded date" => "date",
+        "comments" => "comment",
+        "encoding application" => "encoder",
+        "album artist" | "album_artist" => "album-artist",
+        k => match KEYS.iter().find(|x| **x == k) {
+            Some(k) => k,
+            None => return,
+        },
+    };
+    t.set(key, value);
+}
+
 fn aiff(d: &[u8], t: &mut Tags) {
     let mut at = 12;
     while at + 8 <= d.len() {
@@ -1594,6 +1655,38 @@ fn aiff(d: &[u8], t: &mut Tags) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caf_and_au_say_their_names() {
+        let info = "\0\0\0\x03title\0标题一\0artist\0歌手甲\0track\x003/12\0";
+        let mut d = b"caff\0\x01\0\0desc\0\0\0\0\0\0\0\x20".to_vec();
+        d.extend_from_slice(&[0; 32]);
+        d.extend_from_slice(b"info");
+        d.extend_from_slice(&(info.len() as u64).to_be_bytes());
+        d.extend_from_slice(info.as_bytes());
+        d.extend_from_slice(b"data\xff\xff\xff\xff\xff\xff\xff\xff\0\0\0\0");
+        let t = read(&d);
+        assert_eq!(t.get("title"), Some("标题一"));
+        assert_eq!(
+            (t.get("artist"), t.get("track")),
+            (Some("歌手甲"), Some("3/12"))
+        );
+
+        let au = |note: &str| {
+            let mut d = b".snd".to_vec();
+            d.extend_from_slice(&(24 + note.len() as u32).to_be_bytes());
+            d.extend_from_slice(&[0; 16]);
+            d.extend_from_slice(note.as_bytes());
+            read(&d)
+        };
+        let t = au("Title=标题一\nArtist=歌手甲\n\0\0\0\0");
+        assert_eq!(
+            (t.get("title"), t.get("artist")),
+            (Some("标题一"), Some("歌手甲"))
+        );
+        assert_eq!(au("made with x\0").get("comment"), Some("made with x"));
+        assert!(au("\0\0\0\0").fields.is_empty());
+    }
 
     fn frame(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let mut v = id.to_vec();

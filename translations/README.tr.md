@@ -146,7 +146,9 @@ Bir dosyanın içeriği tam olarak okunamadığında (örneğin yalnızca önizl
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | İçindekiler ve küçük resimler (resimlerde alttaki film şeridi) · katmanlar, partiler ve görünümler · dosya bilgileri |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Bulma · sonraki eşleşme (<kbd>Shift</kbd> basılıyken önceki eşleşme) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Seçili metni, hücreleri veya geçerli resmi kopyalama · tümünü seçme |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Bir sayfaya, metin dosyalarında bir satıra git |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Bağlantı açılmadan önceki konuma dönme |
+| Farenin yan düğmeleri | Bağlantı açılmadan önceki konuma dön, yoksa önceki dosya · sonraki dosya |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | İmleçle gezinme · Kısayol menüsü |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Geçerli dosyayı düzenleyicide açma |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Geçerli dosyanın konumunu açma |
@@ -166,7 +168,7 @@ Diğer tuşlar dosya içinde gezinmek için kullanılır ve işlevleri dosya tü
 
 - Video ve müzik: <kbd>M</kbd> sesi kapatır, <kbd>[</kbd> <kbd>]</kbd> oynatmayı yavaşlatır ve hızlandırır, <kbd>V</kbd> altyazıyı gösterir veya gizler, <kbd>Z</kbd> <kbd>X</kbd> altyazıyı öne alır veya geciktirir, <kbd>A</kbd> ses parçasını değiştirir, <kbd>B</kbd> sırayla A-B döngüsünün başlangıcını ve sonunu belirler, üçüncü basışta döngüyü iptal eder, <kbd>,</kbd> <kbd>.</kbd> önceki veya sonraki kareye geçer.
 - Medya tuşları: Bir müzik veya video açıkken klavyedeki oynat/duraklat, önceki ve sonraki medya tuşları, Ariadne arka plandayken bile çalışır. Sistem medya paneli ve kilit ekranı oynatılan içeriği gösterir. Bu özellik ayarlardan kapatılabilir.
-- Resimler: <kbd>R</kbd> 90 derece döndürür. Çizimler ve haritalar: <kbd>M</kbd> ölçüm yapar. Tablolar ve çizimler: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alttaki sekmeler arasında geçiş yapar. Tablolar: <kbd>Shift</kbd> basılıyken hareket etmek seçimi genişletir.
+- Resimler, videolar ve PDF dosyaları: <kbd>R</kbd> 90 derece döndürür. Resimler, çizimler ve haritalar: <kbd>D</kbd> ölçüm yapar; resimlerde işaretçinin altındaki renk de gösterilir. Tablolar ve çizimler: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alttaki sekmeler arasında geçiş yapar. Tablolar: <kbd>Shift</kbd> basılıyken hareket etmek seçimi genişletir.
 - Uzun resimler: fare tekerleği, <kbd>↑</kbd> <kbd>↓</kbd> ve <kbd>PgUp</kbd> <kbd>PgDn</kbd> resmi kaydırır. <kbd>1</kbd> genişliğe sığdırır, <kbd>0</kbd> resmin tamamını gösterir.
 - Fare tekerleği 3B modellerde, çizimlerde ve haritalarda yakınlaştırma yapar. BT ve diğer kesitsel taramalarda kesitler arasında fare tekerleği ve ok tuşlarıyla geçiş yapılır. <kbd>Ctrl</kbd> basılıyken kaydırma her zaman yakınlaştırma yapar.
 

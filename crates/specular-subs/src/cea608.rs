@@ -116,6 +116,7 @@ impl Screen {
                 align: 7,
                 pos: Some(grid_pos(r, first)),
                 margin_v: None,
+                flow: Default::default(),
             });
         }
         out

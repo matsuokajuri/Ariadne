@@ -56,6 +56,8 @@ struct Page {
     body: usize,
     end: usize,
     nsegs: usize,
+    /// The first page of a logical stream.
+    first: bool,
 }
 
 fn page(data: &[u8], at: usize) -> Option<Page> {
@@ -80,6 +82,7 @@ fn page(data: &[u8], at: usize) -> Option<Page> {
         body,
         end,
         nsegs,
+        first: h[5] & 2 != 0,
     })
 }
 
@@ -94,8 +97,8 @@ fn next_page(data: &[u8], mut at: usize) -> Option<Page> {
     }
 }
 
-/// Where a logical stream's packets lie: the stream's serial number. A sample's offset is
-/// the page where its packet starts with the bytes to skip into that page's payload.
+/// Where a logical stream's packets lie: the stream's serial number (that of the first one
+/// when several are joined end to end). A sample's offset is the page where its packet starts with the bytes to skip into that page's payload.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OggLayout {
     pub serial: u32,
@@ -116,7 +119,7 @@ impl OggLayout {
         while out.len() < size {
             let p = next_page(data, at)?;
             at = p.end;
-            if p.serial != self.serial {
+            if p.serial != first.serial {
                 continue;
             }
             let pl = data.get(p.body + skip.min(p.end - p.body)..p.end)?;
@@ -149,8 +152,8 @@ struct Stream {
     kind: Kind,
     /// The last page's sequence number.
     seq: Option<u32>,
-    /// Began before any other had given more than its headers.
-    early: bool,
+    /// Which of the files joined end to end it belongs to: 0 for all of an ordinary file.
+    link: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -219,13 +222,20 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
     let mut streams: Vec<Stream> = Vec::new();
     let mut at = 0;
     let mut total = 0usize;
-    // A stream of the first group has got past its headers.
-    let mut flowing = false;
+    // The file joined to the others being read, and whether one of its streams has got past
+    // its headers: a stream beginning after that belongs to the next file.
+    let (mut link, mut flowing) = (0, false);
     while let Some(p) = next_page(data, at) {
         at = p.end;
-        let idx = match streams.iter().position(|s| s.serial == p.serial) {
-            Some(i) => i,
-            None => {
+        // A copy of a file joined to it has the same serial numbers.
+        let known = streams.iter().rposition(|s| s.serial == p.serial);
+        let again = p.first && known.is_some_and(|i| streams[i].seq.is_some_and(|q| q != p.seq));
+        let idx = match known {
+            Some(i) if !again => i,
+            _ => {
+                if std::mem::take(&mut flowing) {
+                    link += 1;
+                }
                 streams.push(Stream {
                     serial: p.serial,
                     packets: Vec::new(),
@@ -233,7 +243,7 @@ fn walk(data: &[u8]) -> Result<Vec<Stream>> {
                     headers: Vec::new(),
                     kind: Kind::Skip,
                     seq: None,
-                    early: !flowing,
+                    link,
                 });
                 streams.len() - 1
             }
@@ -811,6 +821,95 @@ fn audio_track(data: &[u8], s: &Stream, samples: bool) -> Option<AudioTrack> {
     })
 }
 
+/// How long the last page of a stream says it is, in samples from its first one.
+fn heard(s: &Stream, t: &AudioTrack) -> Option<i64> {
+    let end = s.packets.last()?.granule.filter(|&g| g > 0)?;
+    // The first page with a time tells where the stream's clock begins.
+    let nheaders = header_count(s.kind, s.headers.first()?).min(s.packets.len());
+    let mut at = 0;
+    for (p, d) in s.packets[nheaders..].iter().zip(&t.samples) {
+        at += i64::from(d.duration);
+        if let Some(g) = p.granule.filter(|&g| g >= 0) {
+            return Some(end - (g - at).max(0));
+        }
+    }
+    None
+}
+
+/// `first` with the streams joined after it in the file, as long as they are of the same
+/// kind and rate, with as many channels (or mono and stereo).
+fn joined<'a>(
+    data: &[u8],
+    mut first: AudioTrack,
+    main: &Stream,
+    more: impl Iterator<Item = &'a Stream>,
+    samples: bool,
+) -> AudioTrack {
+    for s in more {
+        // (A stream's end is only needed when another follows.)
+        let Some(t) = audio_track(data, s, true) else {
+            break;
+        };
+        let same = s.kind == main.kind
+            && t.sample_rate == first.sample_rate
+            && (t.channels == first.channels || t.channels.max(first.channels) <= 2);
+        if !same || first.sample_count as usize + t.samples.len() > MAX_SAMPLES {
+            break;
+        }
+        if first.samples.is_empty() {
+            let Some(t) = audio_track(data, main, true) else {
+                break;
+            };
+            first = t;
+        }
+        if first.extra.chain.is_empty()
+            && let Some(end) = heard(main, &first)
+        {
+            cut_end(&mut first, end);
+        }
+        let (mut list, mut t) = (Vec::new(), t);
+        if let Some(end) = heard(s, &t) {
+            cut_end(&mut t, end);
+        }
+        // What is not to be heard at the start of this stream (Opus's pre-skip).
+        let mut skip = t.edit.start.max(0) as u32;
+        for mut p in t.samples {
+            let cut = skip.min(p.duration);
+            skip -= cut;
+            p.duration -= cut;
+            p.dts = first.duration;
+            p.cts = first.duration as i64;
+            first.duration += u64::from(p.duration);
+            list.push(p);
+        }
+        // The comments (every song of a radio station has its own) are not for the decoder.
+        let codec = match (t.codec, &s.headers[..]) {
+            (AudioCodec::Vorbis(_), [ident, _, setup]) => {
+                AudioCodec::Vorbis(xiph_lace(&[ident.clone(), Vec::new(), setup.clone()]))
+            }
+            (c, _) => c,
+        };
+        let from = first.samples.len();
+        first.extra.chain.push((from, codec, t.channels));
+        first.sample_count += list.len() as u32;
+        first.samples.extend(list);
+    }
+    if !samples {
+        first.samples = Vec::new();
+        first.extra.chain = Vec::new();
+    }
+    first
+}
+
+/// Takes away what follows sample `end`, from the last packet only: more is damage.
+fn cut_end(t: &mut AudioTrack, end: i64) {
+    if let Some(p) = t.samples.last_mut() {
+        let over = (t.duration as i64 - end).clamp(0, i64::from(p.duration));
+        p.duration -= over as u32;
+        t.duration -= over as u64;
+    }
+}
+
 /// Opus packets lost with their pages: a page's granule position `gap` samples past the end
 /// of its packets means packets are missing before `from` (the page's first). Empty samples
 /// of the packet length before them stand in for those (the player rebuilds them from the
@@ -912,7 +1011,7 @@ pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
     let sounds = streams
         .iter()
         .enumerate()
-        .filter(|(_, s)| is_sound(s) && s.early);
+        .filter(|(_, s)| is_sound(s) && s.link == 0);
     let out: Vec<TrackInfo> = sounds
         .filter_map(|(i, s)| {
             let a = audio_track(data, s, false)?;
@@ -998,7 +1097,21 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         Some(s) => ogm_track(data, s, samples),
         None => None,
     };
-    let audio = audio_stream.and_then(|s| audio_track(data, s, samples));
+    let audio = audio_stream.and_then(|s| {
+        let first = audio_track(data, s, samples)?;
+        if video_stream.is_some() || s.link > 0 {
+            return Some(first);
+        }
+        // Which of its file's sounds it is; the files joined after it give the same one.
+        let nth = streams.iter().filter(|o| o.link == 0 && is_sound(o));
+        let nth = nth.take_while(|o| !std::ptr::eq(*o, s)).count();
+        let last = streams.last().map_or(0, |s| s.link);
+        let more = (1..=last).filter_map(|k| {
+            let mut sounds = streams.iter().filter(|o| o.link == k && is_sound(o));
+            sounds.nth(nth)
+        });
+        Some(joined(data, first, s, more, samples))
+    });
     if video.is_none() && audio.is_none() {
         return Err(Error::Unsupported(
             "an Ogg file without video or sound".into(),
@@ -1085,6 +1198,47 @@ mod tests {
         assert_eq!(pk.granule, Some(77));
         assert_eq!(read_packet(&d, 1, &pk).unwrap(), big);
         assert_eq!(read_packet(&d, 2, &streams[1].packets[1]).unwrap(), b"x");
+    }
+
+    /// Recorded radio: a stream after another, each with its headers.
+    #[test]
+    fn streams_end_to_end_play_on() {
+        let head = |skip: u16, channels: u8| {
+            let mut h = b"OpusHead\x01".to_vec();
+            h.push(channels);
+            h.extend_from_slice(&skip.to_le_bytes());
+            h.extend_from_slice(&[0x80, 0xBB, 0, 0, 0, 0, 0]);
+            h
+        };
+        // Three packets of 20 ms (CELT, one frame); the last one is heard for 500 samples.
+        let file = |(serial, channels): (u32, u8)| {
+            let end = 312 + 2 * 960 + 500 - 312;
+            [
+                page_bytes(serial, 0, 0, true, &[&head(312, channels)]),
+                page_bytes(serial, 1, 0, false, &[b"OpusTags\0\0\0\0\0\0\0\0"]),
+                page_bytes(serial, 2, 960, false, &[&[0xF8, 1, 2]]),
+                page_bytes(serial, 3, end, false, &[&[0xF8, 3], &[0xF8, 4, 5]]),
+            ]
+            .concat()
+        };
+        for serials in [[7, 7], [7, 8]] {
+            // (The second one is mono.)
+            let data = [file((serials[0], 2)), file((serials[1], 1))].concat();
+            let m = parse(&data, true).unwrap();
+            let a = m.audio.unwrap();
+            assert_eq!(a.extra.chain.len(), 1);
+            assert_eq!((a.extra.chain[0].0, a.extra.chain[0].2), (3, 1));
+            let d: Vec<u32> = a.samples.iter().map(|s| s.duration).collect();
+            assert_eq!(d, [960, 960, 500, 960 - 312, 960, 500]);
+            assert_eq!(a.duration, d.iter().map(|d| u64::from(*d)).sum::<u64>());
+            let bytes = |i: usize| a.sample_data(&data, &a.samples[i]).unwrap().into_owned();
+            assert_eq!(bytes(1), [0xF8, 3]);
+            assert_eq!(bytes(5), [0xF8, 4, 5]);
+            // Without the samples it says the same.
+            let short = parse(&data, false).unwrap().audio.unwrap();
+            assert_eq!((short.duration, short.sample_count), (a.duration, 6));
+            assert!(audio_tracks(&data).is_empty());
+        }
     }
 
     #[test]

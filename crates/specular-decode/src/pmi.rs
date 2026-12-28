@@ -941,6 +941,7 @@ pub fn highlighted(mesh: &Mesh, ranges: &[(u32, u32)], colour: [f32; 4]) -> Mesh
             name: "PMI".into(),
             base_color: colour,
             texture: None,
+            ..specular_mesh::Material::default()
         });
         out.parts.push(specular_mesh::Part {
             first,

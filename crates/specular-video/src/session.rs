@@ -730,11 +730,20 @@ fn sound_movie_track(
     source: &Arc<Source>,
     track: Option<u64>,
 ) -> std::result::Result<(mp4::Movie, i64), crate::audio::Silence> {
-    let movie =
-        crate::parse_source(source, true, track).map_err(|_| crate::audio::Silence::NoTrack)?;
+    let parse = |track| {
+        crate::parse_source(source, true, track).map_err(|_| crate::audio::Silence::NoTrack)
+    };
+    let mut movie = parse(track)?;
+    // Where the movie begins goes by its first sound track, whichever is heard.
+    if let Some(v) = movie.video.as_mut()
+        && track.is_some()
+        && play::starts_late(v)
+    {
+        v.lead_us = parse(None)?.video.map_or(0, |v| v.lead_us);
+    }
     let first = movie.video.as_ref().map_or(0, |v| {
         let order = play::plain_timeline_in(source.bytes(), v);
-        play::presented_at_us(v, order.first().copied().unwrap_or(0))
+        play::begins_us(v, order.first().copied().unwrap_or(0))
     });
     Ok((movie, first))
 }

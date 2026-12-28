@@ -321,6 +321,12 @@ pub fn plain(text: &str) -> String {
     out
 }
 
+/// `text` as KiCad 5 and older mark it: a tilde starts or ends an overbar, two are one tilde.
+pub fn plain_old(text: &str) -> String {
+    let parts: Vec<String> = text.split("~~").map(|p| p.replace('~', "")).collect();
+    parts.join("~")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

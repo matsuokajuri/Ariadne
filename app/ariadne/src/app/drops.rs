@@ -68,6 +68,9 @@ impl App {
             .map(|p| std::path::absolute(&p).unwrap_or(p));
         self.drops.fresh = files.collect();
         self.drops.handed = true;
+        if crate::anew::again() {
+            self.toast(t!("显卡驱动程序已重置，已重新打开窗口"));
+        }
         // 窗口还没画出来的时候，一起启动的多半都已经交过来了。
         for h in crate::gate::handed() {
             self.drops.fresh.extend(h.files);
@@ -97,7 +100,9 @@ impl App {
     }
 
     fn take_drops(&mut self) {
-        let mut all = std::mem::take(&mut self.drops.fresh);
+        let all = std::mem::take(&mut self.drops.fresh);
+        // 给的是快捷方式，看的是它指着的。
+        let mut all: Vec<PathBuf> = all.into_iter().map(crate::shell::target).collect();
         if !self.drops.handed {
             if all.iter().all(|p| is_extra(p)) {
                 all.sort_by(|a, b| files::natural(&files::name(a), &files::name(b)));

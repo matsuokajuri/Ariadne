@@ -178,7 +178,9 @@ fn sidecar(path: &std::path::Path, width: u32) -> Option<ts::Instrument> {
 }
 
 /// Whether a page's samples are measurements rather than a picture: one band of 16 or more
-/// bits or floats with no colour profile, or bands a colour model does not use.
+/// bits or floats with no colour profile, or bands without a colour model. Samples beyond
+/// red, green and blue are what TIFF says they are, extra (Photoshop's saved selections): the
+/// picture is the first three.
 fn measured(ifd: &tf::Ifd) -> bool {
     use tf::Photometric as P;
     if ifd.compression.is_jpeg() || ifd.alpha.is_some() {
@@ -189,7 +191,6 @@ fn measured(ifd: &tf::Ifd) -> bool {
             ifd.icc.is_none() && (ifd.sample_format == tf::SampleFormat::Float || ifd.bits >= 16)
         }
         P::MinIsBlack => ifd.samples >= 2,
-        P::Rgb => ifd.samples > 4 && ifd.bits >= 8,
         _ => false,
     }
 }
@@ -775,13 +776,8 @@ fn layout(source: &Source, tiff: &tf::Tiff, page: usize, tags: &Tags) -> Option<
         // (keeping its pyramid, tiles and stored samples).
         plain = true;
     } else {
-        let mut a = axis("", u32::from(ifd.samples), AxisKind::Channel);
-        if ifd.photometric == tf::Photometric::Rgb {
-            a.labels = ["R", "G", "B"].map(String::from).to_vec();
-            a.labels.extend((4..=ifd.samples).map(|i| i.to_string()));
-            summary.channel_axis = Some(0);
-        }
-        summary.axes.push(a);
+        let bands = axis("", u32::from(ifd.samples), AxisKind::Channel);
+        summary.axes.push(bands);
         steps.push(Step::Band);
     }
 
@@ -883,6 +879,20 @@ pub(crate) fn open(source: &Arc<Source>, tiff: &tf::Tiff, page: usize) -> Result
             raster_facts(tiff, page, &tags).map(Box::new),
         )),
     }
+}
+
+/// How much taller than wide a page's pixels are, from its two resolutions (a fax line is
+/// twice as tall as its dots are wide). 1 where they say nothing likely.
+pub(crate) fn pixel_shape(source: &Source, page: usize) -> f32 {
+    let data = source.bytes();
+    let of = || {
+        let dirs = tf::Directories::read_limited(data, page.saturating_mul(2) + 2).ok()?;
+        ts::Resolution::read(&dirs, data, page_dir(&dirs, page)?)
+    };
+    let k = of().map_or(1.0, |r| r.x / r.y);
+    // 72 one way and 1 or 300 the other is a program's slip.
+    let likely = (0.24..=4.2).contains(&k) && (k - 1.0).abs() > 0.01;
+    if likely { k as f32 } else { 1.0 }
 }
 
 pub(crate) enum Opened {

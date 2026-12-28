@@ -192,7 +192,8 @@ pub struct MeshRenderer {
     pub(crate) mol_layout: wgpu::BindGroupLayout,
     /// Made on the first molecule drawn.
     mol_pipes: Option<molecule::MolPipes>,
-    /// Translucent sticks and their composite, made on the first translucent frame.
+    /// Translucent sticks and surfaces and their composite, made on the first translucent
+    /// frame.
     oit_pipes: Option<OitPipes>,
     /// The revealage target's format (one channel where it multisamples, else as HDR).
     reveal_format: wgpu::TextureFormat,
@@ -200,6 +201,7 @@ pub struct MeshRenderer {
 
 struct OitPipes {
     sticks: wgpu::RenderPipeline,
+    mesh: wgpu::RenderPipeline,
     composite: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
 }
@@ -561,53 +563,70 @@ impl MeshRenderer {
         }
         let d = &gpu.device;
         let module = shader(d, "molecule", &molecule_source());
-        let layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("translucent sticks"),
-            bind_group_layouts: &[Some(&self.frame_layout), Some(&self.mol_layout)],
-            immediate_size: 0,
-        });
-        let sticks = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("translucent sticks"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_stick"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: self.samples,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_stick_oit"),
-                compilation_options: Default::default(),
-                targets: &[
-                    Some(wgpu::ColorTargetState {
-                        format: ACCUM,
-                        blend: Some(ACCUM_BLEND),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    }),
-                    Some(wgpu::ColorTargetState {
-                        format: self.reveal_format,
-                        blend: Some(REVEAL_BLEND),
-                        write_mask: wgpu::ColorWrites::RED,
-                    }),
-                ],
-            }),
-            multiview_mask: None,
-            cache: gpu.cache(),
-        });
+        let mesh_module = shader(d, "mesh", &mesh_source());
+        let pipe = |label, module: &wgpu::ShaderModule, group: &wgpu::BindGroupLayout, vs, fs| {
+            let layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: &[Some(&self.frame_layout), Some(group)],
+                immediate_size: 0,
+            });
+            d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module,
+                    entry_point: Some(vs),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: wgpu::StencilState::default(),
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: self.samples,
+                    mask: !0,
+                    alpha_to_coverage_enabled: false,
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: &[
+                        Some(wgpu::ColorTargetState {
+                            format: ACCUM,
+                            blend: Some(ACCUM_BLEND),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        }),
+                        Some(wgpu::ColorTargetState {
+                            format: self.reveal_format,
+                            blend: Some(REVEAL_BLEND),
+                            write_mask: wgpu::ColorWrites::RED,
+                        }),
+                    ],
+                }),
+                multiview_mask: None,
+                cache: gpu.cache(),
+            })
+        };
+        let sticks = pipe(
+            "translucent sticks",
+            &module,
+            &self.mol_layout,
+            "vs_stick",
+            "fs_stick_oit",
+        );
+        let mesh = pipe(
+            "translucent mesh",
+            &mesh_module,
+            &self.chunk_layout,
+            "vs_mesh",
+            "fs_shaded_oit",
+        );
         let fs = wgpu::ShaderStages::FRAGMENT;
         let tex = wgpu::BindingType::Texture {
             sample_type: wgpu::TextureSampleType::Float { filterable: false },
@@ -630,6 +649,7 @@ impl MeshRenderer {
         );
         self.oit_pipes = Some(OitPipes {
             sticks,
+            mesh,
             composite,
             layout: comp_layout,
         });
@@ -892,10 +912,14 @@ impl MeshRenderer {
         if let Some(m) = translucent {
             frame.params[3] = m.opacity.max(0.0);
         }
+        // And the see-through parts of the mesh, where surfaces are drawn at all.
+        let filled = matches!(view.shading, Shading::Shaded | Shading::Edges);
+        let glass = mesh.filter(|m| filled && m.chunks.iter().any(|c| c.blend));
+        let blended = translucent.is_some() || glass.is_some();
         if mol.is_some() {
             self.mol_pipes(gpu);
         }
-        if translucent.is_some() {
+        if blended {
             self.oit_pipes(gpu);
         }
         frame.clip = self.clip.0;
@@ -914,7 +938,7 @@ impl MeshRenderer {
         gpu.queue
             .write_buffer(&self.present_buf, 0, bytemuck::cast_slice(&rect));
         self.targets(gpu, (w, h));
-        if translucent.is_some() {
+        if blended {
             self.oit_targets(gpu);
         }
         let t = self.targets.as_ref().expect("made above");
@@ -969,7 +993,7 @@ impl MeshRenderer {
                     Shading::Wireframe => &self.wire,
                     Shading::XRay => &self.xray,
                 });
-                for c in &mesh.chunks {
+                for c in mesh.chunks.iter().filter(|c| c.solid || !filled) {
                     pass.set_bind_group(1, &c.group, &[]);
                     pass.draw(0..c.vertices, 0..1);
                 }
@@ -990,8 +1014,8 @@ impl MeshRenderer {
                 pass.draw(0..6, 0..1);
             }
         }
-        if let (Some(m), Some(p), Some(o)) = (translucent, &self.oit_pipes, &t.oit) {
-            draw_translucent(enc, &self.frame_group, t, o, p, m);
+        if let (true, Some(p), Some(o)) = (blended, &self.oit_pipes, &t.oit) {
+            draw_translucent(enc, &self.frame_group, t, o, p, translucent, glass);
         }
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("mesh present"),
@@ -1013,7 +1037,7 @@ impl MeshRenderer {
     }
 }
 
-/// The translucent pass (sticks into accumulation and revealage, against the opaque
+/// The translucent pass (sticks and surfaces into accumulation and revealage, against the opaque
 /// depth) and its composite over the resolved view.
 fn draw_translucent(
     enc: &mut wgpu::CommandEncoder,
@@ -1021,7 +1045,8 @@ fn draw_translucent(
     t: &Targets,
     o: &OitTargets,
     p: &OitPipes,
-    m: &MoleculeGpu,
+    mol: Option<&MoleculeGpu>,
+    mesh: Option<&MeshGpu>,
 ) {
     fn attach<'a>(
         msaa: &'a Option<wgpu::TextureView>,
@@ -1048,7 +1073,7 @@ fn draw_translucent(
     }
     {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("translucent sticks"),
+            label: Some("translucent"),
             color_attachments: &[
                 attach(&o.accum_msaa, &o.accum, wgpu::Color::TRANSPARENT),
                 attach(&o.reveal_msaa, &o.reveal, wgpu::Color::WHITE),
@@ -1057,18 +1082,26 @@ fn draw_translucent(
                 view: &t.depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Discard,
+                    // Points drawn after test against it.
+                    store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
             }),
             ..Default::default()
         });
         pass.set_bind_group(0, frame, &[]);
-        pass.set_pipeline(&p.sticks);
-        for c in &m.chunks {
-            if c.sticks > 0 {
+        if let Some(m) = mol {
+            pass.set_pipeline(&p.sticks);
+            for c in m.chunks.iter().filter(|c| c.sticks > 0) {
                 pass.set_bind_group(1, &c.group, &[]);
                 pass.draw(0..36, 0..c.sticks);
+            }
+        }
+        if let Some(m) = mesh {
+            pass.set_pipeline(&p.mesh);
+            for c in m.chunks.iter().filter(|c| c.blend) {
+                pass.set_bind_group(1, &c.group, &[]);
+                pass.draw(0..c.vertices, 0..1);
             }
         }
     }
@@ -1202,7 +1235,7 @@ pub fn edl_source() -> String {
     format!("{FULLSCREEN_WGSL}\n{}", include_str!("shaders/edl.wgsl"))
 }
 
-/// The shader that composites translucent sticks.
+/// The shader that composites what is translucent.
 pub fn oit_source() -> String {
     format!("{FULLSCREEN_WGSL}\n{}", include_str!("shaders/oit.wgsl"))
 }

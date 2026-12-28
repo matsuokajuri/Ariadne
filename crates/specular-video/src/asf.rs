@@ -866,6 +866,13 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         .find(|o| o.0 == DATA)
         .ok_or_else(|| bad("no ASF data object"))?;
     let first_packet = data_from + 26;
+    // A recorded live stream: how long it is was not known when its header was written, and
+    // the packets run to the end of the file.
+    let data_to = if data_to <= first_packet {
+        data.len()
+    } else {
+        data_to
+    };
     let video = streams.iter().find(|s| s.video);
     let audio = streams
         .iter()
@@ -1077,7 +1084,9 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     }
     let play_us = (duration_100ns / 10).saturating_sub(preroll * 1000);
     let vd = movie.video.as_ref().and_then(|t| t.duration_us());
-    movie.duration_us = vd.or((play_us > 0).then_some(play_us));
+    let sound_us = movie.audio.as_ref().map(|t| t.duration * 1000);
+    let sound_us = sound_us.filter(|&d| d > 0);
+    movie.duration_us = vd.or((play_us > 0).then_some(play_us)).or(sound_us);
     Ok(movie)
 }
 
@@ -1161,5 +1170,39 @@ mod tests {
             ..s
         };
         assert_eq!(&*lay.read(&data, &s2).unwrap(), b"xyz");
+    }
+
+    /// A recorded live stream says its data ends where it starts.
+    #[test]
+    fn recorded_streams_run_to_the_end_of_the_file() {
+        let object = |id: [u8; 16], body: &[u8]| {
+            let size = (24 + body.len() as u64).to_le_bytes();
+            [&id[..], &size, body].concat()
+        };
+        let mut about = vec![0; 80];
+        about[64] = 3;
+        about[68] = 64;
+        about[72] = 64;
+        let mut sound = vec![0; 54 + 18];
+        sound[..16].copy_from_slice(&AUDIO_MEDIA);
+        (sound[40], sound[48]) = (18, 1);
+        // PCM, mono, 8000 Hz, 16 bits.
+        sound[54..68].copy_from_slice(&[1, 0, 1, 0, 0x40, 0x1F, 0, 0, 0x80, 0x3E, 0, 0, 2, 0]);
+        sound[68] = 16;
+        let inside = [
+            object(FILE_PROPERTIES, &about),
+            object(STREAM_PROPERTIES, &sound),
+        ]
+        .concat();
+        let head = object(HEADER, &[&[2, 0, 0, 0, 1, 2][..], &inside].concat());
+        let packets = [
+            pk(64, &[(1, true, 0, 0, 4, 0, b"abcd")]),
+            pk(64, &[(1, true, 1, 0, 4, 500, b"efgh")]),
+        ];
+        let file = [head, object(DATA, &[0; 26]), packets.concat()].concat();
+        let movie = parse(&file, true).unwrap();
+        let sound = movie.audio.unwrap();
+        assert_eq!((sound.sample_count, sound.sample_rate), (2, 8000));
+        assert_eq!(movie.duration_us, Some(1_000_000));
     }
 }

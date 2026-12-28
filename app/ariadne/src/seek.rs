@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 
-use ariadne_read::words::Needle;
+use ariadne_read::words::{How, Needle};
 use specular_anim::Waker;
 use specular_core::CancelToken;
 
@@ -35,6 +35,7 @@ struct Page<H> {
 
 pub struct Finding<H> {
     pub text: String,
+    pub how: How,
     cancel: CancelToken,
     hits: BTreeMap<u32, Vec<H>>,
     count: usize,
@@ -56,14 +57,16 @@ impl<H: Hit> Finding<H> {
     /// 开始找。`seek` 找一段：找到的几处，段里有没有字；半路取消的是 `None`。
     pub fn start(
         text: &str,
+        how: How,
         from: Spot,
         pages: u32,
         wake: &Waker,
         seek: impl Fn(u32, &Needle, &CancelToken) -> Option<(Vec<H>, bool)> + Send + Sync + 'static,
     ) -> Option<Finding<H>> {
-        let needle = Needle::new(text)?;
+        let needle = Needle::with(text, how)?;
         let (tx, rx) = mpsc::channel();
-        let f = Finding::new(text, from, pages, rx);
+        let mut f = Finding::new(text, from, pages, rx);
+        f.how = how;
         let seek = Arc::new(seek);
         let next = Arc::new(AtomicU32::new(0));
         let found = Arc::new(AtomicUsize::new(0));
@@ -116,6 +119,7 @@ impl<H: Hit> Finding<H> {
     fn new(text: &str, from: Spot, pages: u32, rx: mpsc::Receiver<Page<H>>) -> Finding<H> {
         Finding {
             text: text.to_owned(),
+            how: How::default(),
             cancel: CancelToken::new(),
             hits: BTreeMap::new(),
             count: 0,
@@ -325,7 +329,15 @@ mod tests {
     fn finds_every_part_in_the_background() {
         let wake: Waker = Arc::new(|| {});
         let look = |p: u32, _: &Needle, _: &CancelToken| Some((vec![p as usize; 2], true));
-        let mut f = Finding::start("a", Spot { page: 5, at: 0 }, 200, &wake, look).unwrap();
+        let mut f = Finding::start(
+            "a",
+            How::default(),
+            Spot { page: 5, at: 0 },
+            200,
+            &wake,
+            look,
+        )
+        .unwrap();
         while f.left > 0 {
             f.take();
             std::thread::yield_now();
@@ -333,6 +345,9 @@ mod tests {
         assert_eq!(f.now, Some((5, 0)));
         assert_eq!(f.said(), "11 / 400");
         assert_eq!(f.on(3).len(), 2);
-        assert!(Finding::<usize>::start("", Spot { page: 0, at: 0 }, 1, &wake, look).is_none());
+        assert!(
+            Finding::<usize>::start("", How::default(), Spot { page: 0, at: 0 }, 1, &wake, look)
+                .is_none()
+        );
     }
 }

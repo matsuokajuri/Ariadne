@@ -219,6 +219,7 @@ pub fn restyle(mesh: &Mesh, elements: &[Element], looks: &[ElementLook]) -> Mesh
                         name: "selected".into(),
                         base_color: SELECTED,
                         texture: None,
+                        ..Material::default()
                     });
                     (materials.len() - 1) as u32
                 }))
@@ -234,6 +235,7 @@ pub fn restyle(mesh: &Mesh, elements: &[Element], looks: &[ElementLook]) -> Mesh
                                 f32::from(c[3]) / 255.0,
                             ],
                             texture: None,
+                            ..Material::default()
                         });
                         (materials.len() - 1) as u32
                     })

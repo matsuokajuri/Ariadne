@@ -7,6 +7,8 @@ publish = false
 description = "Own DXF reader for Specular (ASCII and binary): header, layers, linetypes, text styles, blocks with nested and arrayed inserts and attributes, entities, layouts and viewports, into a specular-vector scene"
 
 [dependencies]
+# Names in files that do not say their character set.
+specular-subs = { path = "../../specular-subs" }
 specular-vector = { path = "../../specular-vector" }
 kurbo = "0.13"
 # Pre-2007 files store text in the drawing's ANSI code page ($DWGCODEPAGE).

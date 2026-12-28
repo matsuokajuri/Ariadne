@@ -9,7 +9,7 @@ use ariadne_read::ass::{Ass, Script, View};
 use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use specular_anim::Waker;
 use specular_core::Source as File;
-use specular_subs::{Bitmap, Body, Cue, FileKind, Language, Span, TextCue, Track};
+use specular_subs::{Bitmap, Body, Cue, FileKind, Flow, Language, Span, TextCue, Track};
 use specular_video::extras::{Extras, iso639_2, lang_matches};
 
 use crate::faces::Faces;
@@ -829,6 +829,31 @@ fn color(c: Option<[u8; 4]>, or: Color) -> Color {
         .map_or(or, |[r, g, b, a]| Color::from_argb_u8(a.max(64), r, g, b))
 }
 
+/// 竖着写的：一列一段，每个字一行，从左往右数。
+fn columns(t: &TextCue) -> Vec<SharedString> {
+    let upright = |s: &str| {
+        let standing = |c| match c {
+            'ー' => '\u{FE31}',
+            '〜' | '～' => '\u{FE34}',
+            c => ariadne_read::standing(c),
+        };
+        let mut v = String::new();
+        for c in s.chars() {
+            if !v.is_empty() {
+                v.push('\n');
+            }
+            v.push(standing(c));
+        }
+        v.into()
+    };
+    let line = |l: &Vec<Span>| l.iter().map(|s| s.text.as_str()).collect::<String>();
+    let mut v: Vec<SharedString> = t.lines.iter().map(|l| upright(&line(l))).collect();
+    if t.flow == Flow::Leftwards {
+        v.reverse();
+    }
+    v
+}
+
 fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
     let set = settings::now();
     let (white, black) = (
@@ -843,7 +868,9 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
     };
     let first = spans().next();
     let style = |s: &Span| (s.colour, s.bold, s.italic);
-    let mixed = spans().any(|s| Some(style(s)) != first.map(style));
+    let lined = |s: &Span| s.underline || s.strike || s.over.is_some();
+    let mixed = spans().any(|s| Some(style(s)) != first.map(style) || lined(s));
+    let upright = t.flow != Flow::Across;
     let scale = spans().map(|s| s.scale).fold(0.0, f32::max);
     let scale = if scale > 0.0 { scale } else { 1.0 } * size;
     // 混着几种样式的行不会自动换行，放不下就整段用同一种样式。
@@ -851,7 +878,7 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
         let w: f32 = l.iter().flat_map(|s| s.text.chars()).map(em).sum();
         w * scale * LINE <= 0.9 * aspect
     });
-    let mixed = mixed && fits;
+    let mixed = mixed && fits && !upright;
     let most = |f: fn(&Span) -> bool| {
         let n = |on: bool| {
             spans()
@@ -863,13 +890,22 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
     };
     let lines = if mixed { &t.lines[..] } else { &[] };
     let pieces = lines.iter().map(|l| {
+        let tall = l.iter().any(|s| s.over.is_some());
         ModelRc::new(VecModel::from_iter(l.iter().map(|s| Piece {
             text: keep_edges(&s.text).into(),
+            over: s.over.as_deref().unwrap_or_default().into(),
+            tall,
             color: color(s.colour, white),
             bold: s.bold,
             italic: s.italic,
+            underline: s.underline,
+            strike: s.strike,
         })))
     });
+    let columns = match upright {
+        true => columns(t),
+        false => Vec::new(),
+    };
     let row = (t.align.clamp(1, 9) - 1) / 3;
     let (x, y) = t.pos.unwrap_or((
         [0.05, 0.5, 0.95][usize::from((t.align.clamp(1, 9) - 1) % 3)],
@@ -880,6 +916,7 @@ fn caption(t: &TextCue, aspect: f32, size: f32) -> Caption {
         font: SharedString::default(),
         mixed,
         lines: ModelRc::new(VecModel::from_iter(pieces)),
+        columns: ModelRc::new(VecModel::from(columns)),
         color: color(first.and_then(|s| s.colour), white),
         outline: color(spans().find_map(|s| s.outline), black),
         bold: most(|s| s.bold),
@@ -905,6 +942,7 @@ pub fn sample(size: f32) -> Caption {
         align: 2,
         pos: None,
         margin_v: None,
+        flow: Default::default(),
     };
     caption(&t, 16.0 / 9.0, size)
 }
@@ -1091,6 +1129,28 @@ mod tests {
         // 太长：放弃逐段上色，好让它换行。
         let long = format!("<i>斜</i>{}", "很长".repeat(30));
         assert!(!caption(&specular_subs::markup::parse(&long), 16.0 / 9.0, 1.0).mixed);
+    }
+
+    #[test]
+    fn columns_run_from_right_to_left() {
+        use slint::Model;
+        let t = specular_subs::vtt::cue_text("你好，\n世ー", "vertical:rl line:0");
+        let c = caption(&t, 1.8, 1.0);
+        let v: Vec<_> = c.columns.iter().collect();
+        assert_eq!(v, ["世\n\u{FE31}", "你\n好\n\u{FE10}"]);
+        assert_eq!((c.col, c.row, c.mixed), (2, 1, false));
+        let t = specular_subs::vtt::cue_text("<ruby>漢<rt>かん</rt></ruby>を", "");
+        let c = caption(&t, 1.8, 1.0);
+        assert!(c.mixed && c.columns.iter().len() == 0);
+        let l = c.lines.row_data(0).unwrap();
+        let v: Vec<_> = l.iter().map(|p| (p.text, p.over, p.tall)).collect();
+        assert_eq!(
+            v,
+            [
+                ("漢".into(), "かん".into(), true),
+                ("を".into(), "".into(), true)
+            ]
+        );
     }
 
     #[test]

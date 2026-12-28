@@ -2355,6 +2355,12 @@ pub trait Session: Send + Sync {
     fn remarks(&self, _cancel: &CancelToken) -> Arc<[remark::Remark]> {
         Arc::default()
     }
+    /// The document with every page turned `quarters` quarters clockwise, to be looked at;
+    /// `None` where pages have no such thing.
+    fn turned(&self, quarters: u8) -> Option<Result<Arc<dyn Session>>> {
+        let _ = quarters;
+        None
+    }
     /// What the document has that its pages don't show.
     fn unshown(&self) -> Vec<remark::Unshown> {
         Vec::new()
@@ -2382,6 +2388,15 @@ pub trait Session: Send + Sync {
     /// The medical summary for the info panel (DICOM): modality, body part, descriptions,
     /// spacing, transfer syntax. Never holds patient-identifying attributes.
     fn medical(&self) -> Option<&MedicalSummary> {
+        None
+    }
+    /// How much taller than wide the pixels are; 1 for square ones.
+    fn pixel_shape(&self) -> f32 {
+        1.0
+    }
+    /// The stored values drawn black and white when they are not the least and greatest the
+    /// samples can hold (a 12-bit camera's picture in 16 bits, which would be all but black).
+    fn shown_range(&self, _cancel: &CancelToken) -> Option<(f64, f64)> {
         None
     }
     /// The shown frame's stored and modality-rescaled values (HU for CT), with its windows

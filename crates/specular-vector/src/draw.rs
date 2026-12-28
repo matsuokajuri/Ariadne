@@ -5,7 +5,7 @@
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 
 use crate::prep::{CLOSE, Geometry, Instance, Kind, LINE, MOVE, PathRef, PreparedSheet};
-use crate::scene::{Color, Lineweight};
+use crate::scene::{Color, LW_SCREEN, Lineweight};
 
 /// What a backend draws. Transforms map the given coordinates to pixels.
 pub trait Sink {
@@ -104,7 +104,7 @@ pub fn lineweight_px(w: Lineweight, dpi_scale: f64) -> f64 {
 
 fn rgba(c: Color, view: &View<'_>) -> [u8; 4] {
     let [r, g, b] = c.on(view.dark, view.background);
-    [r, g, b, 255]
+    [r, g, b, c.alpha()]
 }
 
 /// Draws the sheet's passes in order.
@@ -307,6 +307,10 @@ impl<S: Sink> Walk<'_, '_, S> {
                 Kind::Stroke => {
                     let px = match style.and_then(|s| s.line_px) {
                         Some(w) => (w * view.dpi_scale).max(0.5),
+                        None if it.weight >= LW_SCREEN => {
+                            let px = f64::from(it.weight - LW_SCREEN) / 100.0;
+                            (px * view.dpi_scale).max(0.5)
+                        }
                         None if view.lineweights => lineweight_px(it.weight, view.dpi_scale),
                         None => view.dpi_scale,
                     };

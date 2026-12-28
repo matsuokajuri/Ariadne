@@ -1,10 +1,10 @@
 //! WebVTT (`.vtt`, Matroska `S_TEXT/WEBVTT`, MP4 `wvtt`): a `WEBVTT` header, then blocks of
 //! an optional identifier, a time line with cue settings, and the cue text. `STYLE` gives
 //! colours, bold, italic and underline; `REGION` where its cues go. Of the settings, `line`
-//! (top or bottom), `align` and `position` place the cue; vertical text is shown horizontally.
+//! (top or bottom), `align` and `position` place the cue; `vertical` sets it in columns.
 
 use crate::markup::{Look, Placement, Sheet, Style, Tags};
-use crate::{Body, Cue, Error, Result, TextCue, Track, markup};
+use crate::{Body, Cue, Error, Flow, Result, TextCue, Track, markup};
 
 /// What the blocks before the cues say.
 #[derive(Default)]
@@ -80,7 +80,10 @@ fn rules(css: &str, sheet: &mut Sheet) {
                     look.bold = Some(heavy);
                 }
                 "font-style" => look.italic = Some(v == "italic" || v.starts_with("oblique")),
-                "text-decoration" => look.underline = Some(v.contains("underline")),
+                "text-decoration" => {
+                    look.underline = Some(v.contains("underline"));
+                    look.strike = Some(v.contains("line-through"));
+                }
                 _ => {}
             }
         }
@@ -107,6 +110,17 @@ pub(crate) fn time(s: &str) -> Option<i64> {
 
 /// Applies cue settings (`line:10% align:start position:20%`) to `cue`.
 pub fn apply_settings(cue: &mut TextCue, settings: &str) {
+    let flow = settings
+        .split_whitespace()
+        .find_map(|s| match s.strip_prefix("vertical:")? {
+            "rl" => Some(Flow::Leftwards),
+            "lr" => Some(Flow::Rightwards),
+            _ => None,
+        });
+    if let Some(flow) = flow {
+        cue.flow = flow;
+        return columns(cue, settings);
+    }
     let mut h = 2u8; // 1 start, 2 centre, 3 end (the numpad column)
     let mut top = false;
     let mut x = None;
@@ -157,6 +171,53 @@ pub fn apply_settings(cue: &mut TextCue, settings: &str) {
     }
 }
 
+/// How wide a column is, of the picture's width, and how far the outermost ones are from its
+/// edges.
+const COLUMN: f32 = 0.04;
+const EDGE: f32 = 0.05;
+
+/// Cue settings of a cue in columns: `line` counts them (or measures) across the picture,
+/// `position` and `align` say where on the way down they are.
+fn columns(cue: &mut TextCue, settings: &str) {
+    let first_right = cue.flow == Flow::Leftwards;
+    // Without a line the cue is at the far side: where later columns go.
+    let (mut x, mut right) = (if first_right { EDGE } else { 1.0 - EDGE }, !first_right);
+    let (mut row, mut y) = (1u8, None); // rows of the numpad, from below
+    for (k, v) in settings
+        .split_whitespace()
+        .filter_map(|s| s.split_once(':'))
+    {
+        let v = v.split(',').next().unwrap_or(v);
+        let share =
+            |v: &str| Some((v.strip_suffix('%')?.parse::<f32>().ok()? / 100.0).clamp(0.0, 1.0));
+        match k {
+            "line" => {
+                if let Some(p) = share(v) {
+                    (x, right) = (p, p > 0.5);
+                } else if let Ok(n) = v.parse::<i32>() {
+                    let off = |n: i32| (EDGE + n.clamp(0, 20) as f32 * COLUMN).min(1.0);
+                    let near = n >= 0;
+                    right = near == first_right;
+                    let at = off(if near { n } else { -1 - n });
+                    x = if right { 1.0 - at } else { at };
+                }
+            }
+            "align" => {
+                row = match v {
+                    "start" | "left" => 2,
+                    "end" | "right" => 0,
+                    _ => 1,
+                }
+            }
+            "position" => y = share(v),
+            _ => {}
+        }
+    }
+    let y = y.unwrap_or([1.0 - EDGE, 0.5, EDGE][usize::from(row)]);
+    cue.align = 3 * row + if right { 3 } else { 1 };
+    cue.pos = Some((x, y));
+}
+
 /// Cue text and settings to a cue.
 pub fn cue_text(payload: &str, settings: &str) -> TextCue {
     cue(payload, settings, &Head::default())
@@ -171,6 +232,7 @@ fn cue(payload: &str, settings: &str, head: &Head) -> TextCue {
         align: place.align.unwrap_or(2),
         pos: place.pos,
         margin_v: None,
+        flow: Default::default(),
     };
     apply_settings(&mut c, settings);
     let region = settings
@@ -259,6 +321,30 @@ mod tests {
         let b = t.cues[1].text().unwrap();
         assert_eq!(b.align, 7);
         assert_eq!(b.plain_text(), "Top \u{200e}left");
+    }
+
+    #[test]
+    fn columns_have_their_places() {
+        let place = |s: &str| {
+            let c = cue_text("竖排", s);
+            (c.flow, c.align, c.pos.unwrap())
+        };
+        let near = |a: (f32, f32), b: (f32, f32)| {
+            assert!(
+                (a.0 - b.0).abs() < 1e-4 && (a.1 - b.1).abs() < 1e-4,
+                "{a:?} {b:?}"
+            );
+        };
+        let (flow, align, at) = place("vertical:rl line:0");
+        assert_eq!((flow, align), (Flow::Leftwards, 6));
+        near(at, (0.95, 0.5));
+        let (_, align, at) = place("vertical:rl align:start");
+        assert_eq!(align, 7);
+        near(at, (0.05, 0.05));
+        let (flow, align, at) = place("vertical:lr line:1 align:end position:80%");
+        assert_eq!((flow, align), (Flow::Rightwards, 1));
+        near(at, (0.09, 0.8));
+        assert_eq!(cue_text("a", "line:0").flow, Flow::Across);
     }
 
     #[test]

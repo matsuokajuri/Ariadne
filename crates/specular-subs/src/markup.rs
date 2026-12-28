@@ -1,7 +1,7 @@
 //! The light markup of SubRip, Matroska text and WebVTT cue text: `<b>`, `<i>`, `<u>`,
-//! `<font color=… size=…>`, WebVTT's `<c>`, `<v>`, `<lang>` (kept as plain text) and `<ruby>`
-//! (the reading in brackets), and the ASS override blocks some SubRip files carry (`{\an8}`,
-//! `{\i1}`, `{\pos(…)}`). In WebVTT every tag is markup; elsewhere `<…>` that is no tag is what
+//! `<s>`, `<font color=… size=…>`, WebVTT's `<c>`, `<v>`, `<lang>` (kept as plain text) and
+//! `<ruby>` (the reading goes with the run before it), and the ASS override blocks some SubRip
+//! files carry (`{\an8}`, `{\i1}`, `{\pos(…)}`). In WebVTT every tag is markup; elsewhere `<…>` that is no tag is what
 //! somebody says (`<<红楼梦>>`, `1 < 2`) and stays.
 
 use crate::{Rgba, Span, TextCue};
@@ -12,6 +12,7 @@ pub(crate) struct Style {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    pub strike: bool,
     pub colour: Option<Rgba>,
     pub outline: Option<Rgba>,
     pub scale: Option<f32>,
@@ -27,6 +28,8 @@ impl Style {
             colour: self.colour,
             outline: self.outline,
             scale: self.scale.unwrap_or(1.0),
+            strike: self.strike,
+            over: None,
         }
     }
 }
@@ -37,6 +40,12 @@ pub(crate) struct Lines {
     pub lines: Vec<Vec<Span>>,
     cur: String,
     style: Style,
+    /// What follows starts a run of its own, even in the same style.
+    apart: bool,
+    /// Reading `<rt>`: what comes is no text of the line, but the reading of the last run.
+    reading: bool,
+    /// Inside `<rp>`: brackets for those who can't show a reading.
+    muted: bool,
 }
 
 impl Lines {
@@ -45,14 +54,36 @@ impl Lines {
             lines: vec![Vec::new()],
             cur: String::new(),
             style,
+            ..Lines::default()
         }
+    }
+
+    /// From here on a run of its own.
+    fn apart(&mut self) {
+        self.flush();
+        self.apart = true;
+    }
+
+    /// Begins or ends the reading of the run before.
+    fn read(&mut self, on: bool) {
+        self.flush();
+        self.reading = on;
+        self.apart = true;
     }
 
     pub(crate) fn push_char(&mut self, c: char) {
         self.cur.push(c);
     }
 
+    fn mute(&mut self, on: bool) {
+        self.flush();
+        self.muted = on;
+    }
+
     fn flush(&mut self) {
+        if self.muted {
+            self.cur.clear();
+        }
         if !self.cur.is_empty() {
             let t = std::mem::take(&mut self.cur);
             let span = self.style.span(t);
@@ -60,8 +91,18 @@ impl Lines {
                 self.lines.push(Vec::new());
             }
             let line = self.lines.last_mut().expect("a line");
+            if self.reading {
+                let read = span.text.trim();
+                match line.last_mut().filter(|s| !s.text.trim().is_empty()) {
+                    _ if read.is_empty() => {}
+                    Some(last) => last.over.get_or_insert_default().push_str(read),
+                    None => line.push(span),
+                }
+                return;
+            }
             // Runs of the same style merge.
             if let Some(last) = line.last_mut()
+                && !std::mem::take(&mut self.apart)
                 && same_style(last, &span)
             {
                 last.text.push_str(&span.text);
@@ -99,8 +140,8 @@ impl Lines {
 }
 
 fn same_style(a: &Span, b: &Span) -> bool {
-    (a.bold, a.italic, a.underline, a.colour, a.outline)
-        == (b.bold, b.italic, b.underline, b.colour, b.outline)
+    (a.bold, a.italic, a.underline, a.strike, a.colour, a.outline)
+        == (b.bold, b.italic, b.underline, b.strike, b.colour, b.outline)
         && a.scale == b.scale
 }
 
@@ -193,6 +234,7 @@ pub(crate) struct Look {
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub underline: Option<bool>,
+    pub strike: Option<bool>,
     pub colour: Option<Rgba>,
 }
 
@@ -203,6 +245,7 @@ impl Sheet {
             s.bold = look.bold.unwrap_or(s.bold);
             s.italic = look.italic.unwrap_or(s.italic);
             s.underline = look.underline.unwrap_or(s.underline);
+            s.strike = look.strike.unwrap_or(s.strike);
             s.colour = look.colour.or(s.colour);
         }
     }
@@ -242,6 +285,7 @@ pub fn parse(text: &str) -> TextCue {
         align: place.align.unwrap_or(2),
         pos: place.pos,
         margin_v: None,
+        flow: Default::default(),
     }
 }
 
@@ -318,7 +362,12 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>, tags:
         // `</rt>` may be left out before `</ruby>`.
         if let Some(at) = stack.iter().rposition(|(n, _)| *n == name) {
             if stack[at..].iter().any(|(n, _)| n == "rt") {
-                out.push_char(')');
+                out.read(false);
+            } else if name == "ruby" {
+                out.apart();
+            }
+            if stack[at..].iter().any(|(n, _)| n == "rp") {
+                out.mute(false);
             }
             let (_, saved) = stack[at].clone();
             stack.truncate(at);
@@ -344,9 +393,10 @@ fn apply_tag(tag: &str, out: &mut Lines, stack: &mut Vec<(String, Style)>, tags:
         "b" | "strong" => s.bold = true,
         "i" | "em" => s.italic = true,
         "u" | "ins" => s.underline = true,
-        "rt" => out.push_char('('),
-        // The brackets that `rt` gets here anyway.
-        "rp" => {}
+        "s" | "strike" | "del" => s.strike = true,
+        "ruby" => out.apart(),
+        "rt" => out.read(true),
+        "rp" => out.mute(true),
         "font" => {
             let lower = tag.to_ascii_lowercase();
             if let Some(at) = lower.find("color") {
@@ -423,6 +473,8 @@ fn srt_override(block: &str, out: &mut Lines, place: &mut Placement) {
             if let Ok(n) = v.trim().parse::<u32>() {
                 out.style_mut().underline = n != 0;
             }
+        } else if let Some(v) = t.strip_prefix('s').filter(|v| v.parse::<u32>().is_ok()) {
+            out.style_mut().strike = v != "0";
         } else if let Some(v) = t.strip_prefix("1c").or_else(|| t.strip_prefix('c'))
             && let Some(c) = crate::ass::colour(v)
         {
@@ -458,6 +510,42 @@ mod tests {
         assert_eq!(c.lines[1][0].colour, Some([255, 0, 0, 255]));
         assert_eq!(c.lines[1][1].text, " & done");
         assert_eq!(c.align, 2);
+    }
+
+    #[test]
+    fn readings_go_with_their_words() {
+        let c = parse(
+            "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>を<ruby>読<rt>よ</ruby>む",
+        );
+        let runs: Vec<_> = c.lines[0]
+            .iter()
+            .map(|s| (s.text.as_str(), s.over.as_deref()))
+            .collect();
+        assert_eq!(
+            runs,
+            [
+                ("漢字", Some("かんじ")),
+                ("を", None),
+                ("読", Some("よ")),
+                ("む", None)
+            ]
+        );
+        assert_eq!(c.plain_text(), "漢字(かんじ)を読(よ)む");
+        let c = parse("a <s>b</s> {\\s1}c{\\s0}d");
+        let struck: Vec<_> = c.lines[0]
+            .iter()
+            .map(|s| (s.text.as_str(), s.strike))
+            .collect();
+        assert_eq!(
+            struck,
+            [
+                ("a ", false),
+                ("b", true),
+                (" ", false),
+                ("c", true),
+                ("d", false)
+            ]
+        );
     }
 
     #[test]

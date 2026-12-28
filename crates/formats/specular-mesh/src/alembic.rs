@@ -173,6 +173,8 @@ struct Property {
     name: String,
     pod: Option<Pod>,
     samples: u32,
+    /// Its samples are not all alike.
+    moves: bool,
     raw: u64,
 }
 
@@ -312,6 +314,7 @@ impl<'a> Reader<'a> {
                 name,
                 pod,
                 samples,
+                moves: samples > 1 && info & 0x800 == 0,
                 raw: kids[out.len()],
             });
         }
@@ -415,6 +418,14 @@ pub fn archive(bytes: &[u8]) -> Result<Archive> {
 }
 
 /// An `.xform` compound's local transform (sample 0) and whether it inherits its parent's.
+/// Whether a property of the transform changes over time.
+fn turns(r: &Reader, props: &[Property]) -> bool {
+    let x = props.iter().find(|p| p.name == ".xform");
+    let x = x.filter(|p| p.kind == Kind::Compound);
+    let own = x.and_then(|x| r.properties(Ogawa::group(x.raw).ok()?).ok());
+    own.is_some_and(|own| own.iter().any(|p| p.moves))
+}
+
 fn xform(r: &Reader, props: &[Property]) -> Result<(Affine, bool)> {
     let Some(x) = props
         .iter()
@@ -513,6 +524,8 @@ pub struct RawMesh {
     pub indices: Vec<u32>,
     /// Object to archive transform: `out[r] = Σ m[r][c]·in[c] + m[r][3]`.
     pub transform: [[f64; 4]; 3],
+    /// Its points or its place change over time.
+    pub moves: bool,
 }
 
 /// The polygon meshes and subdivision surfaces (sample 0) of an archive, the schemas of
@@ -521,9 +534,9 @@ pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
     let (r, top, meta) = Reader::open(bytes)?;
     let mut out = Vec::new();
     let mut skipped: Vec<String> = Vec::new();
-    let mut stack = vec![(top, Affine::IDENTITY, String::new(), 0usize)];
+    let mut stack = vec![(top, Affine::IDENTITY, String::new(), 0usize, false)];
     let mut visited = 0usize;
-    while let Some((g, parent, path, depth)) = stack.pop() {
+    while let Some((g, parent, path, depth, moved)) = stack.pop() {
         if depth > MAX_DEPTH {
             continue;
         }
@@ -544,6 +557,7 @@ pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
                 _ => Vec::new(),
             };
             let mut world = parent;
+            let mut moves = moved;
             if schema.starts_with("AbcGeom_Xform") {
                 let (local, inherits) = xform(&r, &props)?;
                 world = if inherits {
@@ -551,6 +565,7 @@ pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
                 } else {
                     local
                 };
+                moves |= turns(&r, &props);
             } else if schema.starts_with("AbcGeom_PolyMesh") || schema.starts_with("AbcGeom_SubD") {
                 if let Some(geom) = props.iter().find(|p| p.name == ".geom") {
                     let gp = r.properties(Ogawa::group(geom.raw)?)?;
@@ -570,13 +585,14 @@ pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
                             counts: to_u32(r.ints(fc)?),
                             indices: to_u32(r.ints(fi)?),
                             transform: world.0,
+                            moves: moves || pp.moves,
                         });
                     }
                 }
             } else if !schema.is_empty() && !skipped.contains(&schema) {
                 skipped.push(schema.clone());
             }
-            stack.push((cg, world, path, depth + 1));
+            stack.push((cg, world, path, depth + 1, moves));
         }
     }
     Ok((out, skipped, meta))
@@ -604,6 +620,9 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
     }
     for s in skipped {
         b.note(format!("{s} objects are not drawn"));
+    }
+    if meshes.iter().any(|m| m.moves) {
+        b.note(crate::STILL);
     }
     let mut m = b.finish()?;
     m.up = Up::Y;

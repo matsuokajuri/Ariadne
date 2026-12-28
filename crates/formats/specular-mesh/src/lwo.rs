@@ -355,6 +355,7 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
                 1.0 - s.transparency.clamp(0.0, 1.0),
             ],
             texture,
+            ..Material::default()
         });
         by_tag.insert(i as u16, (m, s.clone()));
     }
@@ -533,6 +534,7 @@ fn read_lwob(body: &[u8], limits: &Limits) -> Result<Mesh> {
                 name: n.clone(),
                 base_color: [c[0], c[1], c[2], 1.0].map(crate::builder::srgb_to_linear),
                 texture: None,
+                ..Material::default()
             })
         })
         .collect();

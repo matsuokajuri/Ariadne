@@ -150,6 +150,6 @@ impl Document {
     /// (a, b, c, d, e, f): x' = a x + c y + e, y' = b x + d y + f.
     pub fn user_to_page(&self, index: usize) -> Option<[f64; 6]> {
         let page = self.pdf.pages().get(index)?;
-        Some(page.initial_transform(true).as_coeffs())
+        Some(crate::placed(page, self.turn).as_coeffs())
     }
 }

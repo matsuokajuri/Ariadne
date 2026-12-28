@@ -103,6 +103,7 @@ async fn open(
         })
         .await
         .map_err(|e| tf!("无法初始化显卡：{why}", why = e))?;
+    crate::anew::watch(&device);
     crate::scene::install(
         instance.clone(),
         adapter.clone(),

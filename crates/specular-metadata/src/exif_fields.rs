@@ -69,7 +69,7 @@ fn cut_at_nul(f: &ExifField) -> Cow<'_, ExifField> {
     }
 }
 
-/// EXIF ASCII is often UTF-8 in practice; fall back to Latin-1.
+/// EXIF ASCII is often UTF-8 in practice, or what the camera or program of its country uses.
 fn decode_text(b: &[u8]) -> String {
     exif_tags::text(b)
 }
@@ -355,6 +355,8 @@ impl ExifData {
                 return strings::bytes_blob(l, b.len());
             }
             Value::Unknown(..) => return raw_value(l, &f.value),
+            // `kamadak-exif` writes anything beyond ASCII as `\xe6`.
+            Value::Ascii(p) if p.iter().any(|p| !p.is_ascii()) => return raw_value(l, &f.value),
             _ => {}
         }
         // Plain-language overrides for tags the summary also decodes. They read `f` itself, not

@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 
-use hayro::hayro_interpret::TransformExt;
 use hayro::hayro_syntax::Pdf;
 use hayro::hayro_syntax::object::{
     Array, Dict, Name, Object, ObjectIdentifier, Stream, String as PdfString,
@@ -259,11 +258,11 @@ fn read(a: &Dict<'_>, page: usize, to_page: Affine) -> Option<Read> {
 }
 
 /// The remarks of page `index`, each followed by its answers, down the page.
-fn of_page(pdf: &Pdf, index: usize, most: usize) -> Vec<Remark> {
+fn of_page(pdf: &Pdf, (index, turn): (usize, u8), most: usize) -> Vec<Remark> {
     let Some(page) = pdf.pages().get(index) else {
         return Vec::new();
     };
-    let to_page = page.initial_transform(true).to_kurbo();
+    let to_page = crate::placed(page, turn);
     let annotations = page.raw().get::<Array<'_>>(b"Annots");
     let mut all: Vec<Read> = Vec::new();
     let mut ids: HashMap<ObjectIdentifier, usize> = HashMap::new();
@@ -346,13 +345,13 @@ fn of_page(pdf: &Pdf, index: usize, most: usize) -> Vec<Remark> {
     out
 }
 
-pub(crate) fn all(pdf: &Pdf) -> Vec<Remark> {
+pub(crate) fn all(pdf: &Pdf, turn: u8) -> Vec<Remark> {
     let mut out = Vec::new();
     for i in 0..pdf.pages().len() {
         if out.len() >= MAX_REMARKS {
             break;
         }
-        out.append(&mut of_page(pdf, i, MAX_REMARKS - out.len()));
+        out.append(&mut of_page(pdf, (i, turn), MAX_REMARKS - out.len()));
     }
     out
 }

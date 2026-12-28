@@ -34,11 +34,11 @@ msgstr "{name} ({note})"
 
 #: ariadne-read/src/book.rs
 msgid "无法使用 Microsoft Edge 排版，部分版式可能无法正确显示"
-msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page ; certains éléments de mise en forme peuvent ne pas s’afficher correctement"
+msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page ; certains éléments de mise en forme peuvent ne pas s’afficher correctement"
 
 #: ariadne-read/src/book.rs
 msgid "书籍篇幅过长，未使用 Microsoft Edge 排版，部分版式可能无法正确显示"
-msgstr "Le livre est trop long pour être mis en page avec Microsoft Edge ; certaines mises en forme peuvent ne pas s’afficher correctement"
+msgstr "Le livre est trop long pour être mis en page avec Microsoft Edge ; certaines mises en forme peuvent ne pas s’afficher correctement"
 
 #: ariadne-read/src/chm.rs
 msgid "此页数据已损坏，部分内容缺失"
@@ -373,7 +373,7 @@ msgstr "Fréquence d’images"
 
 #: ariadne-read/src/facts.rs
 msgid "文件未记录帧率，按 {n} 帧/秒播放"
-msgstr "Le fichier n’indique pas de fréquence d’images ; lecture à {n} i/s"
+msgstr "Le fichier n’indique pas de fréquence d’images ; lecture à {n} i/s"
 
 #: ariadne-read/src/facts.rs
 msgid "{n} 帧/秒"
@@ -718,6 +718,14 @@ msgstr "Grossissement"
 #: ariadne-read/src/facts.rs
 msgid "文件头"
 msgstr "En-tête du fichier"
+
+#: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "Plage d’affichage"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "Automatique"
 
 #: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
@@ -1308,8 +1316,12 @@ msgid "文件为空"
 msgstr "Le fichier est vide"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "Les dessins {format} ne peuvent pas encore être affichés ; le code source du fichier est affiché"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
-msgstr "Cette vidéo est réservée aux appareils Dolby Vision ; les couleurs ne peuvent pas être affichées correctement"
+msgstr "Cette vidéo est réservée aux appareils Dolby Vision ; les couleurs ne peuvent pas être affichées correctement"
 
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
@@ -1337,11 +1349,11 @@ msgstr "Les modèles 3D des documents ne peuvent pas être affichés"
 
 #: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
-msgstr "Pages pouvant être affichées : {n} sur {all}"
+msgstr "Pages pouvant être affichées : {n} sur {all}"
 
 #: ariadne-read/src/lib.rs
 msgid "{n} 页的内容不完整"
-msgstr "Pages au contenu incomplet : {n}"
+msgstr "Pages au contenu incomplet : {n}"
 
 #: ariadne-read/src/lib.rs
 msgid "文件不完整，末尾数据缺失"
@@ -1365,7 +1377,7 @@ msgstr "Éléments non affichés : {kinds}"
 
 #: ariadne-read/src/lib.rs
 msgid "未加载外部参照：{files}"
-msgstr "Références externes non chargées : {files}"
+msgstr "Références externes non chargées : {files}"
 
 #: ariadne-read/src/lib.rs
 msgid "缺少字体：{fonts}"
@@ -1653,12 +1665,44 @@ msgid "文件不包含可显示的内容"
 msgstr "Le fichier ne contient aucun contenu affichable"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "Pas encore pris en charge : {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (informations techniques : {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "La version du format de ce fichier n’est pas prise en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "Le contenu du fichier dépasse les limites prises en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "Une partie des données se trouve dans d’autres fichiers et ne peut pas être lue"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "Le nombre ou la disposition des canaux de ce fichier n’est pas pris en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "La compression ou l’encodage de ce fichier n’est pas pris en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "Le mode colorimétrique de ce fichier n’est pas pris en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "Le type de données ou la profondeur de bits de ce fichier n’est pas pris en charge"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "Le fichier utilise une fonctionnalité du format qui n’est pas encore prise en charge"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
-msgstr "Formules contenant des commandes non prises en charge, affichées sous forme de texte source : {n}"
+msgstr "Formules contenant des commandes non prises en charge, affichées sous forme de texte source : {n}"
 
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
@@ -1806,7 +1850,7 @@ msgstr "[Image]"
 
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
-msgstr "Images externes liées non affichées : {n}"
+msgstr "Images externes liées non affichées : {n}"
 
 #: ariadne-read/src/office/mod.rs
 msgid "缺少存放表格内容的 {name}，请将同名文件夹与此文件放在同一位置"
@@ -1922,11 +1966,11 @@ msgstr "{n|# vue|# vues}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法读取的虚拟表：{names}"
-msgstr "Tables virtuelles illisibles : {names}"
+msgstr "Tables virtuelles illisibles : {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "无法读取的视图：{names}"
-msgstr "Vues illisibles : {names}"
+msgstr "Vues illisibles : {names}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "行数为估计值"
@@ -2051,7 +2095,7 @@ msgstr "Certains objets incorporés ne sont pas affichés"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "工作表“{name}”已损坏，内容可能缺失或有误"
-msgstr "La feuille « {name} » est endommagée. Son contenu peut être manquant ou incorrect"
+msgstr "La feuille « {name} » est endommagée. Son contenu peut être manquant ou incorrect"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "无法读取此工作表"
@@ -2059,7 +2103,7 @@ msgstr "Impossible de lire cette feuille"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "隐藏的工作表：{names}"
-msgstr "Feuilles masquées : {names}"
+msgstr "Feuilles masquées : {names}"
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "文字内容已损坏，部分单元格无法显示"
@@ -2067,7 +2111,7 @@ msgstr "Les données textuelles sont endommagées. Certaines cellules ne peuvent
 
 #: ariadne-read/src/office/xlsx.rs
 msgid "格式信息缺失或已损坏，数字、颜色和边框可能显示有误"
-msgstr "Les informations de mise en forme sont absentes ou endommagées ; les nombres, les couleurs et les bordures peuvent être mal affichés"
+msgstr "Les informations de mise en forme sont absentes ou endommagées ; les nombres, les couleurs et les bordures peuvent être mal affichés"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图形未显示"
@@ -2087,7 +2131,7 @@ msgstr "{n|# élément graphique est représenté par un simple cadre|# élémen
 
 #: ariadne-read/src/partial.rs
 msgid "内容过多，仅显示一部分"
-msgstr "Le contenu est trop volumineux ; seule une partie est affichée"
+msgstr "Le contenu est trop volumineux ; seule une partie est affichée"
 
 #: ariadne-read/src/partial.rs
 msgid "内嵌的 PostScript 内容未显示"
@@ -2128,6 +2172,14 @@ msgstr "Le texte n’est pas affiché"
 #: ariadne-read/src/partial.rs
 msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "Le texte HTML incorporé est affiché avec une mise en forme de base uniquement"
+
+#: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "Les scripts intégrés n’ont pas été exécutés"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "Le fichier est endommagé ; seule la partie lisible est affichée"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
@@ -2274,8 +2326,12 @@ msgid "部分视口未显示"
 msgstr "Certaines fenêtres ne sont pas affichées"
 
 #: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "Certaines cotes ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
-msgstr "Les blocs sont imbriqués trop profondément ; une partie du contenu n’est pas affichée"
+msgstr "Les blocs sont imbriqués trop profondément ; une partie du contenu n’est pas affichée"
 
 #: ariadne-read/src/partial.rs
 msgid "部分图块缺少定义，未显示"
@@ -2291,7 +2347,7 @@ msgstr "Certains motifs de hachures sont affichés en couleur unie"
 
 #: ariadne-read/src/partial.rs
 msgid "图形过多，缩小时以方块表示"
-msgstr "Les formes sont trop nombreuses ; elles sont représentées par des carrés en zoom arrière"
+msgstr "Les formes sont trop nombreuses ; elles sont représentées par des carrés en zoom arrière"
 
 #: ariadne-read/src/partial.rs
 msgid "已跳过无法识别的指令"
@@ -2299,7 +2355,7 @@ msgstr "Des instructions non reconnues ont été ignorées"
 
 #: ariadne-read/src/partial.rs
 msgid "此文件为海图更新，仅包含变更部分；完整海图请打开同名的 .000 文件"
-msgstr "Ce fichier est une mise à jour de carte marine et ne contient que les modifications ; pour la carte complète, ouvrez le fichier .000 du même nom"
+msgstr "Ce fichier est une mise à jour de carte marine et ne contient que les modifications ; pour la carte complète, ouvrez le fichier .000 du même nom"
 
 #: ariadne-read/src/partial.rs
 msgid "网络链接中的内容未加载"
@@ -2315,7 +2371,7 @@ msgstr "Certains types de formes ne sont pas pris en charge et ne sont pas affic
 
 #: ariadne-read/src/partial.rs
 msgid "部分图层使用其他坐标系，位置可能不准确"
-msgstr "Certains calques utilisent un autre système de coordonnées ; leur position peut ne pas être exacte"
+msgstr "Certains calques utilisent un autre système de coordonnées ; leur position peut ne pas être exacte"
 
 #: ariadne-read/src/partial.rs
 msgid "属性表已损坏，无法读取"
@@ -2339,7 +2395,7 @@ msgstr "Certains calques n’ont pas pu être lus et ne sont pas affichés"
 
 #: ariadne-read/src/partial.rs
 msgid "文件校验不一致，数据可能已损坏"
-msgstr "La somme de contrôle ne correspond pas ; les données sont peut-être endommagées"
+msgstr "La somme de contrôle ne correspond pas ; les données sont peut-être endommagées"
 
 #: ariadne-read/src/partial.rs
 msgid "仅显示相机内嵌的预览图，暂不支持此 RAW 格式"
@@ -2427,15 +2483,15 @@ msgstr "Le programme contenu dans le fichier a provoqué une erreur ({why}, empl
 
 #: ariadne-read/src/slices.rs
 msgid "扫描不连续，约缺少 {n} 层"
-msgstr "L’acquisition n’est pas continue ; nombre approximatif de coupes manquantes : {n}"
+msgstr "L’acquisition n’est pas continue ; nombre approximatif de coupes manquantes : {n}"
 
 #: ariadne-read/src/slices.rs
 msgid "文件夹中的文件过多，仅读取了前 {n} 个"
-msgstr "Le dossier contient trop de fichiers ; nombre de fichiers lus : {n}"
+msgstr "Le dossier contient trop de fichiers ; nombre de fichiers lus : {n}"
 
 #: ariadne-read/src/slices.rs
 msgid "{n} 份数据无法读取，未显示"
-msgstr "Fichiers de données illisibles et non affichés : {n}"
+msgstr "Fichiers de données illisibles et non affichés : {n}"
 
 #: ariadne-read/src/slices.rs
 msgid "第 {volume} 卷，第 {layer} 层"
@@ -2485,11 +2541,11 @@ msgstr "Le fichier ne contient aucune face affichable, uniquement des lignes, de
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
-msgstr "Images ou fichiers de style non chargés : {n} (les fichiers n’existent pas ou nécessitent une connexion réseau)"
+msgstr "Images ou fichiers de style non chargés : {n} (les fichiers n’existent pas ou nécessitent une connexion réseau)"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失"
-msgstr "{n} scripts, pages intégrées ou fichiers de données n’ont pas été chargés ; du contenu peut manquer"
+msgstr "{n} scripts, pages intégrées ou fichiers de données n’ont pas été chargés ; du contenu peut manquer"
 
 #: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
@@ -2560,16 +2616,20 @@ msgid "内容不完整"
 msgstr "Contenu incomplet"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "Le pilote graphique a été réinitialisé ; la fenêtre a été rouverte"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "Ouvrez d’abord une vidéo, puis déposez le fichier de sous-titres"
 
 #: ariadne/src/app/drops.rs
 msgid "未找到与“{name}”对应的视频或音乐"
-msgstr "Aucune vidéo ni musique correspondant à « {name} » n’a été trouvée"
+msgstr "Aucune vidéo ni musique correspondant à « {name} » n’a été trouvée"
 
 #: ariadne/src/app/edit.rs
 msgid "已切换到其他文件，请重新选择"
-msgstr "Un autre fichier est maintenant ouvert ; veuillez choisir à nouveau"
+msgstr "Un autre fichier est maintenant ouvert ; veuillez choisir à nouveau"
 
 #: ariadne/src/app/edit.rs
 msgid "请先打开文件"
@@ -2637,23 +2697,23 @@ msgstr "L’emplacement visé par le lien est introuvable"
 
 #: ariadne/src/app/find.rs
 msgid "已打开“{name}”"
-msgstr "« {name} » a été ouvert"
+msgstr "« {name} » a été ouvert"
 
 #: ariadne/src/app/find.rs
 msgid "不支持运行程序：{to}"
-msgstr "Les programmes ne peuvent pas être exécutés : {to}"
+msgstr "Les programmes ne peuvent pas être exécutés : {to}"
 
 #: ariadne/src/app/find.rs
 msgid "未找到文件：{to}"
-msgstr "Fichier introuvable : {to}"
+msgstr "Fichier introuvable : {to}"
 
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
-msgstr "Pour des raisons de sécurité, les fichiers situés sur d’autres ordinateurs ne sont pas ouverts : {to}"
+msgstr "Pour des raisons de sécurité, les fichiers situés sur d’autres ordinateurs ne sont pas ouverts : {to}"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
-msgstr "Les liens de ce type ne peuvent pas être ouverts : {to}"
+msgstr "Les liens de ce type ne peuvent pas être ouverts : {to}"
 
 #: ariadne/src/app/find.rs
 msgid "没有可返回的位置"
@@ -2721,7 +2781,7 @@ msgstr "Ce dossier ne contient aucun fichier pris en charge"
 
 #: ariadne/src/app/listing.rs
 msgid "找不到 CUE 文件所指的音频文件：{name}"
-msgstr "Le fichier audio indiqué dans le fichier CUE est introuvable : {name}"
+msgstr "Le fichier audio indiqué dans le fichier CUE est introuvable : {name}"
 
 #: ariadne/src/app/listing.rs
 msgid "无法读取此播放列表"
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "Selon le fichier"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "Automatique"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "Plage complète"
 
@@ -2834,6 +2890,10 @@ msgstr "Ajuster à la fenêtre"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "Largeur de page"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "Faites glisser pour mesurer une distance, déplacez le pointeur pour voir les couleurs et les valeurs"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3090,11 +3150,11 @@ msgstr "Impossible de supprimer complètement les associations de fichiers"
 
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
-msgstr "« {old} » a été déconnecté. La sortie audio utilise maintenant « {new} »"
+msgstr "« {old} » a été déconnecté. La sortie audio utilise maintenant « {new} »"
 
 #: ariadne/src/app/outlet.rs
 msgid "音频输出已切换到“{name}”"
-msgstr "La sortie audio utilise maintenant « {name} »"
+msgstr "La sortie audio utilise maintenant « {name} »"
 
 #: ariadne/src/app/outlet.rs
 msgid "没有可用的音频输出设备"
@@ -3135,6 +3195,10 @@ msgstr "Reprise à {time}"
 #: ariadne/src/app/play.rs
 msgid "从头播放"
 msgstr "Lire depuis le début"
+
+#: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "Le fichier est protégé contre la copie et ne peut pas être lu"
 
 #: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "L’audio {codec} n’est pas pris en charge. Passage à : {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "Lecture de l’image seule : l’audio est protégé contre la copie"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "Lecture de la vidéo seule : l’audio {codec} n’est pas pris en charge"
 
@@ -3303,6 +3371,10 @@ msgstr "Ce commentaire n’a pas d’emplacement"
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "{n|# page|# pages} au total"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "{n} lignes au total"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3502,7 +3574,7 @@ msgstr "Ariadne a rencontré un problème et s’est arrêté."
 
 #: ariadne/src/crash.rs
 msgid "崩溃记录已保存在本机：\n{place}"
-msgstr "Un rapport d’incident a été enregistré sur cet ordinateur :\n{place}"
+msgstr "Un rapport d’incident a été enregistré sur cet ordinateur :\n{place}"
 
 #: ariadne/src/cue.rs
 msgid "第 {n} 首"
@@ -3677,6 +3749,22 @@ msgstr "Seule une carte graphique émulée par logiciel est disponible"
 msgid "无法初始化显卡：{why}"
 msgstr "Impossible d’initialiser la carte graphique : {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "{n} segments vidéo manquants"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "L’audio enregistré séparément est manquant"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "Les segments vidéo sont chiffrés et leur clé n’est pas sur cet ordinateur"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "Espace disque insuffisant pour écrire un fichier temporaire"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "Général"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "Faire défiler d’un écran vers le haut"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "Atteindre une page ou une ligne"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "Rechercher"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n|# image|# images}"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "Photo animée"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n|# commentaire|# commentaires}"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n|# modification|# modifications}"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "Le pilote graphique a cessé de répondre"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5449,7 +5549,7 @@ msgstr "Si cette option est activée, le texte ne peut pas être copié à parti
 
 #: ariadne/src/settings.rs
 msgid "在页面中显示光标，使用方向键移动，按住 Shift 键选择文字"
-msgstr "Affiche un curseur dans la page. Les touches de direction le déplacent ; maintenez Maj enfoncée pour sélectionner du texte"
+msgstr "Affiche un curseur dans la page. Les touches de direction le déplacent ; maintenez Maj enfoncée pour sélectionner du texte"
 
 #: ariadne/src/settings.rs
 msgid "使用屏幕阅读器时"
@@ -5769,7 +5869,7 @@ msgstr "Impossible de lire les sous-titres : le fichier est endommagé, ou son 
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：.sub 文件旁边缺少同名的 .idx 文件"
-msgstr "Impossible de lire les sous-titres : aucun fichier .idx du même nom à côté du fichier .sub"
+msgstr "Impossible de lire les sous-titres : aucun fichier .idx du même nom à côté du fichier .sub"
 
 #: ariadne/src/subs.rs
 msgid "无法读取字幕：{why}"
@@ -5854,6 +5954,10 @@ msgstr "Barre de titre"
 #: ariadne/ui/app.slint
 msgid "逐层播放"
 msgstr "Faire défiler les coupes"
+
+#: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "Lire la photo animée"
 
 #: ariadne/ui/app.slint
 msgid "继续播放"
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "Morceau suivant"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "Copier la valeur de la couleur"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Copier l’image actuelle"
 
@@ -6087,6 +6195,10 @@ msgstr "Continu"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Style d’affichage"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "Histogramme"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "Texte à rechercher"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "Respecter la casse"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "Mot entier"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "Masquée, ignorée pendant le diaporama"
 
@@ -6191,6 +6311,10 @@ msgstr "Version finale"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "Afficher les modifications"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "Numéro de ligne"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

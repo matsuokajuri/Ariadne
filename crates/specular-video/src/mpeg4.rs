@@ -228,13 +228,17 @@ fn vol(track: &VideoTrack, data: &[u8]) -> Option<m4::Vol> {
     })
 }
 
-/// The video object layer's pixel aspect where the container gives none (AVI has no field
-/// for it; FFmpeg and DivX write it in the layer only).
+/// The video object layer's pixel aspect and interlacing where the container gives neither
+/// (AVI has no field for them; FFmpeg and DivX write them in the layer only).
 pub fn complete_track(data: &[u8], track: &mut VideoTrack) {
-    if track.pixel_aspect.is_some() || track.codec != Some(Codec::Mpeg4) {
+    if track.codec != Some(Codec::Mpeg4) || track.pixel_aspect.is_some() && track.interlaced {
         return;
     }
-    if let Some(par) = vol(track, data).and_then(|v| v.pixel_aspect) {
+    let Some(v) = vol(track, data) else {
+        return;
+    };
+    track.interlaced |= v.interlaced;
+    if let Some(par) = v.pixel_aspect.filter(|_| track.pixel_aspect.is_none()) {
         track.pixel_aspect = Some(par);
         track.display = track.shown_size();
     }

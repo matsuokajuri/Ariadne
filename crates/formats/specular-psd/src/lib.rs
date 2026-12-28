@@ -67,9 +67,11 @@ mod layer;
 mod legacy;
 mod parse;
 mod rle;
+mod spot;
 mod vector;
 
 pub use convert::{lab_to_srgb8, linear_to_srgb8};
+pub use spot::Spot;
 
 use std::ops::Range;
 
@@ -270,6 +272,9 @@ pub struct Resources {
     pub global_angle: Option<i32>,
     /// Global light altitude in degrees (resource 1049).
     pub global_altitude: Option<i32>,
+    /// What the channels beyond the colours are: resource 1077, or 1007 in its older form
+    /// (`true`).
+    pub(crate) inks: Option<(Range<usize>, bool)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -602,6 +607,8 @@ pub struct Psd {
     image_data: Range<usize>,
     /// Pattern records (`Patt`, `Pat2`, `Pat3` blocks) that pattern fills name.
     patterns: Vec<Range<usize>>,
+    /// The merged image's spot inks.
+    spots: Vec<Spot>,
 }
 
 /// Cheap signature check (needs 6 bytes).
@@ -617,6 +624,11 @@ pub fn parse(data: &[u8]) -> Result<Psd> {
 impl Psd {
     pub fn info(&self) -> &Info {
         &self.info
+    }
+
+    /// The spot inks printed over the merged image.
+    pub fn spots(&self) -> &[Spot] {
+        &self.spots
     }
 
     pub fn resources(&self) -> &Resources {
@@ -692,7 +704,9 @@ impl Psd {
         if self.composites_layers() {
             return compose::composite(self, data, opts, None);
         }
-        decode::planes(self, data, opts)
+        let mut p = decode::planes(self, data, opts)?;
+        spot::print(self, data, opts, &mut p)?;
+        Ok(p)
     }
 
     /// The file has no merged image and its composite is built from the layers instead:
@@ -781,6 +795,9 @@ impl Psd {
     pub fn decode_rgba8(&self, data: &[u8], opts: &Options) -> Result<Image> {
         if self.composites_layers() {
             return Ok(compose::composite(self, data, opts, None)?.to_rgba8());
+        }
+        if !self.spots.is_empty() {
+            return Ok(self.decode_planes(data, opts)?.to_rgba8());
         }
         decode::rgba8(self, data, opts)
     }

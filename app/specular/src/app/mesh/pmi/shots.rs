@@ -69,6 +69,7 @@ fn part() -> (MeshModel, Pmi) {
             name: "Steel".into(),
             base_color: [0.55, 0.57, 0.6, 1.0],
             texture: None,
+            ..Material::default()
         }],
         unit: Unit::Millimetre,
         bounds,

@@ -146,7 +146,13 @@ pub struct Player {
     /// How far into the pending frame playback goes on (ns): a frame may stand for minutes.
     aim: u64,
     strip: Option<Strip>,
+    /// The frame the pointer rests on over the seek bar, and since when
+    /// ([`Player::peek_time`]).
+    peek: Option<(u32, Instant)>,
 }
+
+/// How long the strip looks after the place the pointer rested on.
+const PEEK: Duration = Duration::from_secs(3);
 
 impl Player {
     /// Start playing `frames`. The worker thread starts decoding immediately; frame 0 shows on
@@ -204,6 +210,7 @@ impl Player {
             landing: false,
             aim: 0,
             strip: None,
+            peek: None,
         }
     }
 
@@ -239,6 +246,18 @@ impl Player {
     pub fn strip_frame(&self, index: u32, within: u32) -> Option<FrameRef> {
         let f = self.strip.as_ref()?.shared.nearest(index)?;
         (f.index.abs_diff(index) <= within).then_some(f)
+    }
+
+    /// The strip frame nearest the time `t` into the loop, if it is within `most` of it: what
+    /// the seek bar shows where the pointer rests. The strip goes on there first.
+    pub fn peek_time(&mut self, t: Duration, most: Duration) -> Option<FrameRef> {
+        let i = self.index_at(t)?;
+        self.peek = Some((i, Instant::now()));
+        self.steer_strip();
+        let f = self.strip.as_ref()?.shared.nearest(i)?;
+        let start = |i: u32| self.tl.start_of(self.tl.pos_of(i));
+        let far = start(f.index)?.abs_diff(start(i)?);
+        (far <= dur_ns(most)).then_some(f)
     }
 
     /// Blocks until the strip has nothing to do now (complete, stopped, or held); false on
@@ -670,6 +689,12 @@ impl Player {
             .or_else(|| self.shared.state.lock().error.clone())
     }
 
+    /// Why the movie ends before its last frame, once playback has come to one that can't be
+    /// decoded.
+    pub fn cut(&self) -> Option<String> {
+        self.shared.state.lock().cut.clone()
+    }
+
     /// How much free RAM a frame needed when that is why playback stopped.
     pub fn needs_memory(&self) -> Option<specular_core::NeedsMemory> {
         self.shared.state.lock().memory
@@ -922,10 +947,14 @@ impl Player {
         let Some(strip) = &self.strip else {
             return;
         };
-        let focus = self
-            .pending
-            .or(self.shown_seq())
-            .map_or(0, |s| self.tl.idx(s));
+        let at = self.pending.or(self.shown_seq());
+        let peek = self
+            .peek
+            .filter(|p| !self.scrubbing && p.1.elapsed() < PEEK);
+        let focus = match peek {
+            Some((i, _)) => i,
+            None => at.map_or(0, |s| self.tl.idx(s)),
+        };
         let go = self.shown.is_some();
         let hold =
             go && (self.pending.is_some() && !self.scrubbing || self.playing && self.stalled);

@@ -100,6 +100,7 @@ const PIXEL_HEIGHT: u32 = 0xBA;
 const DISPLAY_WIDTH: u32 = 0x54B0;
 const DISPLAY_HEIGHT: u32 = 0x54BA;
 const FLAG_INTERLACED: u32 = 0x9A;
+const ALPHA_MODE: u32 = 0x53C0;
 /// `BlockAdditionMapping` with its type and data: Dolby Vision's record is one.
 const ADDITION: u32 = 0x41E4;
 const ADDITION_TYPE: u32 = 0x41E7;
@@ -125,6 +126,10 @@ const BLOCK_GROUP: u32 = 0xA0;
 const BLOCK: u32 = 0xA1;
 const BLOCK_DURATION: u32 = 0x9B;
 const REFERENCE_BLOCK: u32 = 0xFB;
+const BLOCK_ADDITIONS: u32 = 0x75A1;
+const BLOCK_MORE: u32 = 0xA6;
+const BLOCK_ADD_ID: u32 = 0xEE;
+const BLOCK_ADDITIONAL: u32 = 0xA5;
 const CUES: u32 = 0x1C53_BB6B;
 const CUE_POINT: u32 = 0xBB;
 const CUE_TIME: u32 = 0xB3;
@@ -319,6 +324,8 @@ struct Entry {
     height: u32,
     display: Option<(u64, u64)>,
     interlaced: bool,
+    /// `AlphaMode`: the blocks carry the pictures' transparency beside them.
+    alpha: bool,
     colour: Option<Colour>,
     dolby: Option<Dolby>,
     roll: Option<f64>,
@@ -401,6 +408,7 @@ fn video_settings(data: &[u8], v: &El, t: &mut Entry) {
             DISPLAY_WIDTH => dw = uint(data, &c).filter(|&x| x > 0),
             DISPLAY_HEIGHT => dh = uint(data, &c).filter(|&x| x > 0),
             FLAG_INTERLACED => t.interlaced = uint(data, &c) == Some(1),
+            ALPHA_MODE => t.alpha = uint(data, &c) == Some(1),
             COLOUR_SPACE => {
                 t.colour_space = data.get(c.body..c.end).and_then(|b| b.try_into().ok());
             }
@@ -1422,6 +1430,13 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
                 .collect();
             v.samples = video_samples(&f, t, scale_ns, &keys, &us)?;
             v.sample_count = v.samples.len() as u32;
+            if t.alpha && matches!(v.codec, Some(Codec::Vp8 | Codec::Vp9)) {
+                let of = |f| alpha_of(data, f).unwrap_or_default();
+                v.alpha = f.iter().map(of).collect();
+                if v.alpha.iter().all(|a| a.1 == 0) {
+                    v.alpha.clear();
+                }
+            }
             v.duration = v
                 .samples
                 .iter()
@@ -1557,6 +1572,19 @@ fn last_cluster_end(data: &[u8], from: usize, to: usize, want: &[u64]) -> Option
         return Some(last.ticks.saturating_add(d));
     }
     None
+}
+
+/// Where the picture that is a frame's transparency lies: the first addition of its block.
+fn alpha_of(data: &[u8], f: &Frame) -> Option<(u64, u32)> {
+    let from = f.offset + f.size;
+    let of = |e: El, id: u32| children(data, e.body, e.end).find(|c| c.id == id);
+    let group = children(data, from, from + f.around.1 as usize);
+    let additions = group.into_iter().find(|c| c.id == BLOCK_ADDITIONS)?;
+    let first = |m: &El| of(*m, BLOCK_ADD_ID).is_none_or(|i| uint(data, &i) == Some(1));
+    let more =
+        children(data, additions.body, additions.end).find(|c| c.id == BLOCK_MORE && first(c))?;
+    let b = of(more, BLOCK_ADDITIONAL).filter(|b| b.end <= data.len())?;
+    Some((b.body as u64, u32::try_from(b.end - b.body).ok()?))
 }
 
 /// The video track's samples in decode order (the block order), with presentation times.

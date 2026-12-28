@@ -413,6 +413,7 @@ impl Emit<'_, '_> {
             name: name.to_owned(),
             base_color: [lin(c[0]), lin(c[1]), lin(c[2]), f32::from(c[3]) / 255.0],
             texture: None,
+            ..Material::default()
         });
         self.materials.insert(c, m);
         Some(m)
@@ -514,7 +515,8 @@ impl Emit<'_, '_> {
         for (k, &p) in m.v.iter().enumerate() {
             let n = m.n.as_ref().map(|n| apply3(&nm, n[k]));
             let c = m.c.as_ref().map(|c| c[k]);
-            self.b.vertex(xf.point(p), n, c, None)?;
+            let p = self.b.near.place(xf.exact(p.map(f64::from)));
+            self.b.vertex(p, n, c, None)?;
         }
         let ok = |i: u32| (i as usize) < nv;
         for f in &m.f {

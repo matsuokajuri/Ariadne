@@ -6,8 +6,12 @@
 struct Material {
     // Linear base colour.
     color: vec4<f32>,
-    // x: vertex colours; y: a texture; z: flat (normals from the screen derivatives).
+    // x: vertex colours; y: a texture; z: flat (normals from the screen derivatives);
+    // w: hatched.
     flags: vec4<u32>,
+    // x: nothing is drawn where alpha is below this; y: the texture's alpha counts;
+    // z: not shaded; w: backs don't show.
+    look: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> mat: Material;
@@ -94,9 +98,25 @@ fn facing_normal(in: MOut, v: vec3<f32>) -> vec3<f32> {
 fn base_color(in: MOut) -> vec4<f32> {
     let t = textureSample(tex, smp, in.uv);
     if mat.flags.y != 0u {
-        return in.color * t;
+        return in.color * vec4<f32>(t.rgb, select(1.0, t.a, mat.look.y > 0.5));
     }
     return in.color;
+}
+
+// A surface's colour with the light on it and its edges.
+fn shaded(in: MOut, base: vec3<f32>) -> vec3<f32> {
+    let v = towards_eye(in.world);
+    let n = facing_normal(in, v);
+    let e = edge(in.bary) * fr.params.y;
+    let l = fr.light.xyz;
+    let diffuse = max(dot(n, l), 0.0);
+    let h = normalize(l + v);
+    let spec = pow(max(dot(n, h), 0.0), 48.0) * 0.15;
+    var lit = base * (fr.light.w + (1.0 - fr.light.w) * diffuse) + vec3<f32>(spec);
+    if mat.look.z > 0.5 {
+        lit = base;
+    }
+    return mix(lit, vec3<f32>(0.015, 0.017, 0.02), e * 0.85);
 }
 
 // 1 on a triangle's edge, falling to 0 over the edge width.
@@ -123,16 +143,39 @@ fn fs_shaded(in: MOut) -> @location(0) vec4<f32> {
     if mat.flags.w != 0u {
         return vec4<f32>(hatched(in, in.color.rgb), 1.0);
     }
-    let v = towards_eye(in.world);
-    let n = facing_normal(in, v);
     let base = base_color(in);
-    let e = edge(in.bary) * fr.params.y;
-    let l = fr.light.xyz;
-    let diffuse = max(dot(n, l), 0.0);
-    let h = normalize(l + v);
-    let spec = pow(max(dot(n, h), 0.0), 48.0) * 0.15;
-    let lit = base.rgb * (fr.light.w + (1.0 - fr.light.w) * diffuse) + vec3<f32>(spec);
-    return vec4<f32>(mix(lit, vec3<f32>(0.015, 0.017, 0.02), e * 0.85), 1.0);
+    if base.a < mat.look.x {
+        discard;
+    }
+    return vec4<f32>(shaded(in, base.rgb), 1.0);
+}
+
+// As in molecule.wgsl.
+struct MeshOit {
+    @location(0) accum: vec4<f32>,
+    @location(1) reveal: vec4<f32>,
+};
+
+// The see-through parts of a surface, blended order-independently over what is opaque.
+@fragment
+fn fs_shaded_oit(in: MOut, @builtin(front_facing) front: bool) -> MeshOit {
+    let base = base_color(in);
+    if clipped(in.world) || (mat.look.w > 0.5 && !front) {
+        discard;
+    }
+    // Opaque texels were drawn with everything opaque.
+    let a = clamp(base.a, 0.0, 1.0);
+    if a >= mat.look.x || a < 0.004 {
+        discard;
+    }
+    let rad = max(fr.bounds.w, 1e-6);
+    let zn = clamp((dot(in.world - fr.bounds.xyz, fr.forward.xyz) + rad) / (2.0 * rad), 0.0, 1.0);
+    let k = 1.0 - zn;
+    let w = a * clamp(1e2 * k * k * k, 1e-2, 1e2);
+    var o: MeshOit;
+    o.accum = vec4<f32>(shaded(in, base.rgb) * w, w);
+    o.reveal = vec4<f32>(a);
+    return o;
 }
 
 @fragment

@@ -11,7 +11,7 @@ use std::io::{Cursor, Read};
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit};
 use crate::xml::{Node, parse};
-use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
+use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
 const MAX_NODES: usize = 20_000_000;
 
@@ -155,7 +155,8 @@ impl<'a> Doc<'a> {
                 if let Some(c) = d.child("color") {
                     let v = floats(c.text_trim());
                     if v.len() >= 3 && v.iter().all(|x| x.is_finite()) {
-                        out.base_color = [v[0], v[1], v[2], v.get(3).copied().unwrap_or(1.0)];
+                        // Its fourth number says nothing; `transparent` does.
+                        out.base_color = [v[0], v[1], v[2], 1.0];
                     }
                 } else if let Some(t) = d.child("texture").and_then(|t| t.attr("texture")) {
                     // texture → sampler2D newparam → its source surface → init_from image
@@ -184,10 +185,44 @@ impl<'a> Doc<'a> {
                     }
                 }
             }
+            if let Some(s) = shading {
+                see_through(s, &mut out);
+            }
         }
         let i = b.add_material(out);
         self.materials.insert(url.to_owned(), Some(i));
         Some(i)
+    }
+}
+
+/// `transparent` and `transparency`: how much of what lies behind an effect shows.
+fn see_through(shading: &Node, out: &mut Material) {
+    let how = shading.child("transparency").and_then(|t| t.child("float"));
+    let how = how.and_then(|f| floats(f.text_trim()).first().copied());
+    let Some(t) = shading.child("transparent") else {
+        // Without a colour that says for what, exporters mean opacity.
+        out.base_color[3] = how.unwrap_or(1.0).clamp(0.0, 1.0);
+        return;
+    };
+    if t.child("texture").is_some() {
+        if out.texture.is_some() {
+            out.alpha = Alpha::Blend { front: false };
+        }
+        return;
+    }
+    let how = how.unwrap_or(1.0);
+    let c = t.child("color").map(|c| floats(c.text_trim()));
+    let c = c.filter(|c| c.len() >= 3);
+    let at = |i: usize| c.as_ref().and_then(|c| c.get(i)).copied().unwrap_or(1.0);
+    let light = at(0) * 0.2126 + at(1) * 0.7152 + at(2) * 0.0722;
+    let alpha = match t.attr("opaque").unwrap_or("A_ONE") {
+        "RGB_ZERO" => 1.0 - light * how,
+        "RGB_ONE" => light * how,
+        "A_ZERO" => 1.0 - at(3) * how,
+        _ => at(3) * how,
+    };
+    if alpha.is_finite() {
+        out.base_color[3] = alpha.clamp(0.0, 1.0);
     }
 }
 
@@ -625,6 +660,10 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                 }
             }
         }
+    }
+    let moves = root.child("library_animations");
+    if moves.is_some_and(|l| l.child("animation").is_some()) {
+        b.note(crate::STILL);
     }
     b.finish()
 }

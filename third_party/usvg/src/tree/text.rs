@@ -157,6 +157,14 @@ impl Font {
         &self.families
     }
 
+    /// The same in one other family.
+    pub fn in_family(&self, family: FontFamily) -> Font {
+        Font {
+            families: vec![family],
+            ..self.clone()
+        }
+    }
+
     /// A font style.
     pub fn style(&self) -> FontStyle {
         self.style
@@ -524,6 +532,8 @@ pub struct TextChunk {
     pub(crate) x: Option<f32>,
     pub(crate) y: Option<f32>,
     pub(crate) anchor: TextAnchor,
+    /// Whether the text runs from right to left as a whole (`direction`).
+    pub(crate) rtl: bool,
     pub(crate) spans: Vec<TextSpan>,
     pub(crate) text_flow: TextFlow,
     pub(crate) text: String,

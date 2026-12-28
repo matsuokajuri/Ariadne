@@ -59,6 +59,8 @@ export component AppWindow inherits Window {
     in property <length> pic-h;
     // 看图时转了几个直角，只是显示
     in property <int> turns;
+    // 能转着看：图片、视频、PDF
+    in property <bool> turnable;
     // 放大以后，看得见的那一块另画一张清楚的叠在上面
     in property <image> detail;
     in property <bool> has-detail;
@@ -81,12 +83,15 @@ export component AppWindow inherits Window {
     // 提示后面跟着的按钮，按下就是 act("restart")
     in property <string> toast-button;
     in property <bool> can-play;
+    /// 正看着的照片带着一段短片。
+    in property <bool> has-clip;
     in property <bool> playing;
     in property <bool> has-files;
     in property <float> progress;
     in property <string> time-now;
     in property <string> time-total;
     in property <string> time-hover;
+    in property <image> time-peek;
     // 这一页的名字：切片位置、数据的名字
     in property <string> page-name;
     in property <int> page-at;
@@ -145,6 +150,8 @@ export component AppWindow inherits Window {
     property <bool> bare: root.full || root.show;
     property <bool> reads: root.desk == Desk.slides || root.desk == Desk.paper || root.desk == Desk.book || root.desk == Desk.text || root.desk == Desk.font;
     property <bool> draws: root.desk == Desk.drawing || root.desk == Desk.map;
+    // 能测量：图纸和地图，还有图片和扫描片
+    property <bool> measures: root.draws || ((root.desk == Desk.picture || root.desk == Desk.scan) && root.has-picture);
     property <bool> plays: root.desk == Desk.video || root.desk == Desk.music || root.desk == Desk.midi;
     // 窗口窄的时候，标题栏里少放几个
     property <bool> tight: root.width < 940px;
@@ -183,6 +190,8 @@ export component AppWindow inherits Window {
     // 右键；接着原来的选
     callback press(length, length, bool, bool);
     callback release();
+    // 两根手指：张开多少倍，中间挪了多远，中间在哪里
+    callback pinch(float, length, length, length, length);
     callback play-track(int);
     // 右键点的
     callback click(length, length, bool);
@@ -408,7 +417,7 @@ export component AppWindow inherits Window {
             property <bool> held;
             property <bool> slides;
             property <bool> right;
-            mouse-cursor: root.bare && root.idle ? none : root.draws && Side.ruler ? crosshair
+            mouse-cursor: root.bare && root.idle ? none : root.measures && Side.ruler ? crosshair
                 : root.reads && Doc.pointer == 2 ? pointer : root.reads && Doc.pointer == 1 ? text : default;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.move) {
@@ -506,6 +515,26 @@ export component AppWindow inherits Window {
             touched => { keys.focus(); }
         }
 
+        // 触摸屏上两根手指张开、合拢；别的都让给下面
+        ScaleRotateGestureHandler {
+            property <float> scale-was: 1;
+            property <length> x-was;
+            property <length> y-was;
+            width: stage.width;
+            height: stage.height;
+            started => {
+                self.scale-was = 1;
+                self.x-was = self.center.x;
+                self.y-was = self.center.y;
+            }
+            updated => {
+                root.pinch(self.scale / self.scale-was, self.center.x - self.x-was, self.center.y - self.y-was, self.center.x, self.center.y);
+                self.scale-was = self.scale;
+                self.x-was = self.center.x;
+                self.y-was = self.center.y;
+            }
+        }
+
         // 字体试写：写了字就盖住样张
         if root.desk == Desk.font && Doc.trial != "": Rectangle {
             background: Doc.paper;
@@ -583,6 +612,7 @@ export component AppWindow inherits Window {
                 from: Tune.from;
                 to: Tune.to;
                 hover-text: root.time-hover;
+                peek: root.time-peek;
                 hovered(f) => { root.hover-time(f); }
                 dragged(f) => { root.scrub(f); }
                 released(f) => { root.seek(f); }
@@ -665,7 +695,7 @@ export component AppWindow inherits Window {
             }
         }
 
-        if root.draws: RulerLine { width: parent.width; height: parent.height; }
+        if root.measures: RulerLine { width: parent.width; height: parent.height; reads: !root.draws; }
         // 地图的比例尺
         if root.desk == Desk.map && Side.scale-w > 0px: Rectangle {
             x: 16px;
@@ -1061,9 +1091,9 @@ export component AppWindow inherits Window {
                 padding-right: 2px;
                 spacing: 2px;
 
-                if (root.desk == Desk.picture || root.desk == Desk.scan) && root.can-play: Tool { tip: root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : T.t("继续播放"); keys: "空格"; filled: true; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
+                if (root.desk == Desk.picture || root.desk == Desk.scan) && root.can-play: Tool { tip: root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放"); keys: "空格"; filled: true; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
                 if root.desk == Desk.picture: Tool { tip: T.t("放映此文件夹中的图片"); keys: "F5"; enabled: Side.has-strip; icon: Icons.present; clicked => { root.act("show"); } }
-                if root.desk == Desk.picture: Tool { tip: T.t("旋转 90 度"); keys: "R"; icon: Icons.rotate; clicked => { root.act("rotate"); } }
+                if root.turnable && root.desk != Desk.video: Tool { tip: T.t("旋转 90 度"); keys: "R"; icon: Icons.rotate; clicked => { root.act("rotate"); } }
                 if root.desk == Desk.picture && Side.has-strip && !root.full: Tool { tip: T.t("胶片条"); keys: "C"; icon: Icons.film; lit: Side.strip; clicked => { root.act("strip"); } }
                 if root.desk == Desk.picture && root.parts.length > 1 && !root.full: Tool { tip: T.t("图层和尺寸"); keys: "L"; icon: Icons.layers; lit: Side.panel == 3; clicked => { Side.toggle-panel(3); } }
 
@@ -1072,13 +1102,13 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.model: Tool { tip: T.t("自动旋转"); keys: "空格"; icon: Icons.spin; lit: Side.spinning; clicked => { root.act("play"); } }
                 if root.desk == Desk.model && root.ways.length > 0 && !root.full: Tool { tip: T.t("视角和显示方式"); keys: "L"; icon: Icons.cube; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
-                if root.draws: Tool { tip: T.t("测量"); keys: "M"; icon: Icons.ruler; lit: Side.ruler; clicked => { root.act("ruler"); } }
+                if root.measures: Tool { tip: T.t("测量"); keys: "D"; icon: Icons.ruler; lit: Side.ruler; clicked => { root.act("ruler"); } }
                 if root.draws && root.ways.length > 0 && !root.full: Tool { tip: T.t("图层"); keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
                 if root.desk == Desk.midi && root.ways.length > 0 && !root.full: Tool { tip: T.t("声部"); keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
                 if (root.reads && root.desk != Desk.font) || root.desk == Desk.table: Tool { tip: T.t("查找"); keys: "Ctrl+F"; icon: Icons.search; lit: Find.open; clicked => { root.act("find"); } }
-                if root.reads && root.desk != Desk.text: PageField { left => { keys.focus(); } }
+                if root.reads: PageField { left => { keys.focus(); } }
                 if root.desk == Desk.book || root.desk == Desk.text: Tool { tip: root.desk == Desk.book ? T.t("字号、页面颜色和版式") : T.t("字号和背景颜色"); icon: Icons.letters; on: root.menu == 7; clicked => { root.open-menu(7, self.middle); } }
                 if root.desk == Desk.paper: Tool { tip: T.t("翻页方式和页面颜色"); icon: Doc.flow == 0 ? Icons.pages-flow : Doc.flow == 1 ? Icons.page-one : Icons.page-two; on: root.menu == 6; clicked => { root.open-menu(6, self.middle); } }
 
@@ -1304,7 +1334,7 @@ export component AppWindow inherits Window {
             padding-top: 4px;
             padding-bottom: 4px;
             if root.can-play || root.desk == Desk.model: MenuRow {
-                text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned ? T.t("播放") : T.t("继续播放");
+                text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned ? T.t("播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放");
                 keys: "空格";
                 on: root.desk == Desk.model && Side.spinning;
                 clicked => { root.menu = 0; root.act("play"); }
@@ -1316,11 +1346,12 @@ export component AppWindow inherits Window {
             if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
             if root.desk == Desk.video: MenuRow { text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
             if tuned: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
-            if root.desk == Desk.picture: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
+            if root.turnable: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
             if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
             if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: root.goes-wide ? T.t("适合宽度") : T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
             if root.desk == Desk.picture && Side.has-strip: MenuRow { text: T.t("放映此文件夹中的图片"); keys: "F5"; clicked => { root.menu = 0; root.act("show"); } }
-            if root.draws: MenuRow { text: T.t("测量"); keys: "M"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
+            if root.measures: MenuRow { text: T.t("测量"); keys: "D"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
+            if root.measures && Side.ruler && Side.swatch-text != "": MenuRow { text: T.t("复制颜色值"); note: Side.swatch-text; clicked => { root.menu = 0; root.act("copy-color"); } }
             MenuLine { }
             if root.copies && root.has-picture: MenuRow { text: root.desk == Desk.video ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
             if !root.full: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }

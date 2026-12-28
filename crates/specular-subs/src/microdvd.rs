@@ -157,6 +157,8 @@ pub fn parse(text: &str, fps: Option<f64>) -> Result<Track> {
                 colour: st.colour,
                 outline: None,
                 scale: st.scale.unwrap_or(1.0),
+                strike: false,
+                over: None,
             };
             lines.push(vec![span]);
         }
@@ -165,6 +167,7 @@ pub fn parse(text: &str, fps: Option<f64>) -> Result<Track> {
             align: 2,
             pos: None,
             margin_v: None,
+            flow: Default::default(),
         };
         if !cue.is_empty() {
             cues.push(Cue {

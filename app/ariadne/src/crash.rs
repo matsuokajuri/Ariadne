@@ -35,7 +35,9 @@ fn folder() -> Option<PathBuf> {
 pub fn guarded(run: impl FnOnce() -> Result<(), Box<dyn std::error::Error>>) -> ExitCode {
     match catch_unwind(AssertUnwindSafe(run)) {
         Ok(Ok(())) => return ExitCode::SUCCESS,
+        Ok(Err(e)) if crate::anew::lost() => tell(&e.to_string()),
         Ok(Err(e)) => tell(&tf!("Ariadne 无法启动。\n\n{why}", why = e)),
+        Err(_) if crate::anew::lost() && crate::anew::start() => return ExitCode::SUCCESS,
         Err(_) => tell(&closed()),
     }
     ExitCode::FAILURE
@@ -76,8 +78,11 @@ pub fn watch() {
     fault::watch();
 }
 
-/// 别的线程出错只丢掉那一件事，程序照常用，不记；收不了场的除外。
+/// 别的线程出错只丢掉那一件事，程序照常用，不记；收不了场的除外。显卡设备没了引出来的不算。
 fn ends(info: &PanicHookInfo, ui: ThreadId) -> bool {
+    if crate::anew::lost() {
+        return false;
+    }
     std::thread::current().id() == ui || message(info.payload()).contains("cannot unwind")
 }
 

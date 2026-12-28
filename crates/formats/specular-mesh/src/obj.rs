@@ -1,13 +1,14 @@
 //! Wavefront OBJ with MTL materials: `v` (with optional `r g b`), `vt`, `vn`, `f` with
 //! `v`, `v/vt`, `v//vn` and `v/vt/vn` corners (negative indices count back), polygons as
-//! fans, `usemtl` and `mtllib`; MTL `newmtl`, `Kd`, `d`, `Tr` and `map_Kd`. Lines, points,
+//! fans, `usemtl` and `mtllib`; MTL `newmtl`, `Kd`, `d`, `Tr`, `map_Kd` and whether there
+//! is a `map_d`. Lines, points,
 //! curves and the rest are skipped. Lines ending in a backslash continue on the next.
 
 use std::collections::HashMap;
 
 use crate::builder::{Builder, srgb_to_linear};
-use crate::text::{f32_of, i64_of, lines, rest_after_keyword, string, tokens, trim};
-use crate::{ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
+use crate::text::{f32_of, far_of, i64_of, lines, rest_after_keyword, string, tokens, trim};
+use crate::{Alpha, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     let joined = join_continuations(bytes);
@@ -37,13 +38,14 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         let Some(kw) = t.next() else { continue };
         match kw {
             b"v" => {
+                let mut far = || t.next().and_then(far_of).unwrap_or(f64::NAN);
+                let p = b.near.place([far(), far(), far()]);
                 let mut f = || t.next().and_then(f32_of);
-                let p = [f(), f(), f()];
                 let c = [f(), f(), f()];
                 if v.len() >= limits.max_vertices {
                     return Err(crate::Error::TooLarge("too many vertices".into()));
                 }
-                v.push(p.map(|x| x.unwrap_or(f32::NAN)));
+                v.push(p);
                 let colour = match c {
                     [Some(r), Some(g), Some(bl)] => {
                         any_vc = true;
@@ -153,10 +155,16 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                             }),
                             None => None,
                         };
+                        let holes = texture.is_some() && mat.is_some_and(|m| m.map_d);
                         let m = b.add_material(Material {
+                            alpha: match holes {
+                                true => Alpha::Blend { front: false },
+                                false => Alpha::Auto,
+                            },
                             name: name.clone(),
                             base_color: mat.map_or([1.0; 4], |m| m.color),
                             texture,
+                            ..Material::default()
                         });
                         used.insert(name, m);
                         Some(m)
@@ -257,6 +265,8 @@ fn resolve_index(i: i64, n: usize) -> Option<u32> {
 struct MtlMaterial {
     color: [f32; 4],
     map_kd: Option<String>,
+    /// Has an opacity map: the texture's own alpha as good as always.
+    map_d: bool,
 }
 
 fn parse_mtl(bytes: &[u8], out: &mut HashMap<String, MtlMaterial>) {
@@ -271,6 +281,7 @@ fn parse_mtl(bytes: &[u8], out: &mut HashMap<String, MtlMaterial>) {
                 MtlMaterial {
                     color: [1.0; 4],
                     map_kd: None,
+                    map_d: false,
                 },
             );
             cur = Some(name);
@@ -300,6 +311,7 @@ fn parse_mtl(bytes: &[u8], out: &mut HashMap<String, MtlMaterial>) {
                     m.color[3] = (1.0 - a).clamp(0.0, 1.0);
                 }
             }
+            b"map_d" => m.map_d = true,
             b"map_Kd" => {
                 if let Some(file) = map_file(rest_after_keyword(line)) {
                     m.map_kd = Some(file);

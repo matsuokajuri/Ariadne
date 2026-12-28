@@ -196,6 +196,10 @@ fn open_parsed(source: Arc<Source>, tiff: tf::Tiff, page: usize) -> Result<Arc<d
             ..Default::default()
         })
     });
+    let shape = match geo.is_none() && science.is_none() {
+        true => crate::scitiff_dec::pixel_shape(&source, page),
+        false => 1.0,
+    };
     let info = ImageInfo {
         // GeoKeys make it a GeoTIFF (a sidecar georeference does not).
         format: if ifd
@@ -241,6 +245,8 @@ fn open_parsed(source: Arc<Source>, tiff: tf::Tiff, page: usize) -> Result<Arc<d
             stretched: values,
         }),
         facts,
+        shape,
+        dark: Mutex::new(None),
     }))
 }
 
@@ -302,6 +308,36 @@ struct TiffSession {
     values: Option<Values>,
     /// A calibrated picture's pixel size and instrument facts (an 8-bit SEM image).
     facts: Option<ScienceSummary>,
+    /// [`Session::pixel_shape`].
+    shape: f32,
+    /// A colour page's levels when its samples fill only the lowest part of 16 bits, once
+    /// looked at.
+    dark: Mutex<Option<Option<Levels>>>,
+}
+
+/// The 16-bit samples of red, green and blue drawn black and white.
+type Levels = [(f32, f32); 3];
+
+/// Samples no greater than this are 12-bit ones in 16: a picture meant to be seen that way
+/// would be all but black.
+const DARK_COLOUR: f32 = 4095.0;
+/// The share of what the samples can hold that a grey page of measurements has to reach to be
+/// drawn as it is.
+const DARK_GREY: f32 = 0.25;
+
+/// [`Levels`] put to a decoded page.
+fn lighten(r: &mut Raster, levels: &Levels) {
+    if !matches!(r.layout, PixelLayout::Rgba16(_)) {
+        return;
+    }
+    let scale = levels.map(|(lo, hi)| (lo, 65535.0 / (hi - lo).max(1.0)));
+    for px in r.planes[0].data.chunks_exact_mut(8) {
+        for (c, (lo, k)) in px.chunks_exact_mut(2).zip(scale) {
+            let v = f32::from(u16::from_ne_bytes([c[0], c[1]]));
+            let v = ((v - lo) * k).clamp(0.0, 65535.0) as u16;
+            c.copy_from_slice(&v.to_ne_bytes());
+        }
+    }
 }
 
 /// Values the display limits are taken from at least (zscale samples 1000).
@@ -390,6 +426,107 @@ impl TiffSession {
         Ok(to_raster(d, scale))
     }
 
+    /// [`TiffSession::direct`], lightened where the page needs it.
+    fn picture(
+        &self,
+        scale: u32,
+        region: Option<Rect>,
+        parallel: bool,
+        cancel: &CancelToken,
+    ) -> Result<Raster> {
+        let levels = self.colour_levels(cancel)?;
+        let mut r = self.direct(scale, region, parallel, cancel)?;
+        if let Some(l) = &levels {
+            lighten(&mut r, l);
+        }
+        Ok(r)
+    }
+
+    /// The reduction to judge a page by: small, and still enough of it.
+    fn glance(&self) -> u32 {
+        let (w, h) = (u64::from(self.info.width), u64::from(self.info.height));
+        let mut scale = 8u32;
+        while scale > 1 && (w / u64::from(scale)) * (h / u64::from(scale)) < LIMIT_SAMPLES {
+            scale /= 2;
+        }
+        scale
+    }
+
+    /// Levels for a colour page of 16-bit samples that only holds low ones. The bands of a
+    /// satellite's picture each get their own, a camera's the same.
+    fn colour_levels(&self, cancel: &CancelToken) -> Result<Option<Levels>> {
+        let page = self.tiff.pages().get(self.page);
+        let deep = page.is_some_and(|p| {
+            let i = p.ifd();
+            i.photometric == tf::Photometric::Rgb
+                && i.sample_format == tf::SampleFormat::Uint
+                && i.stored_bits() == 16
+                && i.icc.is_none()
+        });
+        if !deep {
+            return Ok(None);
+        }
+        if let Some(l) = *self.dark.lock() {
+            return Ok(l);
+        }
+        let r = self.direct(self.glance(), None, true, cancel)?;
+        let mut bands: [Vec<f32>; 3] = Default::default();
+        if matches!(r.layout, PixelLayout::Rgba16(_)) {
+            for px in r.planes[0].data.chunks_exact(8) {
+                let at = |c: usize| u16::from_ne_bytes([px[c * 2], px[c * 2 + 1]]);
+                // Where nothing was taken: the corners of a satellite's scene.
+                if at(3) == 0 || (0..3).all(|c| at(c) == 0) {
+                    continue;
+                }
+                for (c, b) in bands.iter_mut().enumerate() {
+                    b.push(f32::from(at(c)));
+                }
+            }
+        }
+        let most = bands.iter().flatten().fold(0f32, |m, v| m.max(*v));
+        let levels = (0.0 < most && most <= DARK_COLOUR)
+            .then(|| {
+                let cut = Limits::Percentile(if self.geo.is_some() { 98.0 } else { 99.8 });
+                let of = bands.each_ref().map(|b| cut.compute(b, 1));
+                let of: Levels = [of[0]?, of[1]?, of[2]?];
+                if self.geo.is_some() {
+                    return Some(of);
+                }
+                let low = of.iter().fold(f32::MAX, |m, l| m.min(l.0));
+                let high = of.iter().fold(0f32, |m, l| m.max(l.1));
+                Some([(low, high); 3])
+            })
+            .flatten();
+        *self.dark.lock() = Some(levels);
+        Ok(levels)
+    }
+
+    /// Whether a page of measurements is drawn from its own least value to its greatest: one
+    /// with a place on the map always, another when it would be all but one shade.
+    fn stretches(&self, v: &Values, cancel: &CancelToken) -> Result<bool> {
+        if v.stretched {
+            return Ok(true);
+        }
+        let Some((lo, hi)) = self.value_limits(v, cancel)? else {
+            return Ok(false);
+        };
+        let Some(page) = self.tiff.pages().get(self.page) else {
+            return Ok(false);
+        };
+        let ifd = page.ifd();
+        let bits = i32::from(ifd.stored_bits().min(32));
+        let least = match ifd.sample_format {
+            tf::SampleFormat::Float => return Ok(hi > lo && (lo < -0.05 || hi > 4.0)),
+            tf::SampleFormat::Int => -(2f32.powi(bits - 1)),
+            tf::SampleFormat::Uint => 0.0,
+        };
+        let whole = 2f32.powi(bits);
+        // What it would look like as it is: all of it dark, or all of it one grey.
+        let dark = least == 0.0 && hi < whole * DARK_GREY;
+        let flat = least < 0.0 && hi - lo < whole * DARK_GREY;
+        Ok(hi > lo && (dark || flat))
+    }
+
     /// Values of band 1 at `scale` (a region of the scaled image, or all of it), physical
     /// (GDAL scale and offset applied), no-data as NaN.
     fn values(
@@ -430,13 +567,13 @@ impl TiffSession {
         if let Some(l) = *v.limits.lock() {
             return Ok(l);
         }
-        let (w, h) = (u64::from(self.info.width), u64::from(self.info.height));
-        let mut scale = 8u32;
-        while scale > 1 && (w / u64::from(scale)) * (h / u64::from(scale)) < LIMIT_SAMPLES {
-            scale /= 2;
-        }
-        let (d, vals) = self.values(v, scale, None, true, cancel)?;
-        let l = Limits::ZScale.compute(&vals, d.width as usize);
+        let (d, vals) = self.values(v, self.glance(), None, true, cancel)?;
+        let how = match v.stretched {
+            true => Limits::ZScale,
+            // A picture, if a dark one: nearly all of it is to be seen.
+            false => Limits::Percentile(99.8),
+        };
+        let l = how.compute(&vals, d.width as usize);
         *v.limits.lock() = Some(l);
         Ok(l)
     }
@@ -451,7 +588,11 @@ impl TiffSession {
         let scale = req.scale.max(1);
         let (lo, hi) = self.value_limits(v, cancel)?.unwrap_or((0.0, 1.0));
         let (d, vals) = self.values(v, scale, req.region, req.parallel, cancel)?;
-        let k = if hi > lo { 255.0 / (hi - lo) } else { 0.0 };
+        let page = self.tiff.pages().get(self.page);
+        let negative = !v.stretched
+            && page.is_some_and(|p| p.ifd().photometric == tf::Photometric::MinIsWhite);
+        let (lo, hi) = if negative { (hi, lo) } else { (lo, hi) };
+        let k = if hi != lo { 255.0 / (hi - lo) } else { 0.0 };
         let mut rgba = vec![0u8; vals.len() * 4];
         for (px, &x) in rgba.chunks_exact_mut(4).zip(&vals) {
             if x.is_finite() {
@@ -507,7 +648,9 @@ impl Session for TiffSession {
     }
 
     fn decode(&self, req: &DecodeRequest, cancel: &CancelToken) -> Result<Raster> {
-        if let Some(v) = self.values.as_ref().filter(|v| v.stretched) {
+        if let Some(v) = &self.values
+            && self.stretches(v, cancel)?
+        {
             return self.decode_values_grey(v, req, cancel);
         }
         let scale = req.scale.max(1);
@@ -515,14 +658,14 @@ impl Session for TiffSession {
             || req.region.is_none()
             || self.level_bytes(scale) > LEVEL_CACHE_MAX
         {
-            return self.direct(scale, req.region, req.parallel, cancel);
+            return self.picture(scale, req.region, req.parallel, cancel);
         }
         if let Some(l) = self.levels.lock().iter().find(|l| l.scale == scale) {
             return Ok(req
                 .region
                 .map_or_else(|| (**l).clone(), |r| crate::jpeg::crop(l, r)));
         }
-        let level = Arc::new(self.direct(scale, None, req.parallel, cancel)?);
+        let level = Arc::new(self.picture(scale, None, req.parallel, cancel)?);
         {
             let mut ls = self.levels.lock();
             if !ls.iter().any(|l| l.scale == scale) {
@@ -565,6 +708,24 @@ impl Session for TiffSession {
 
     fn geo(&self) -> Option<Arc<GeoRef>> {
         self.geo.clone()
+    }
+
+    fn pixel_shape(&self) -> f32 {
+        self.shape
+    }
+
+    fn shown_range(&self, cancel: &CancelToken) -> Option<(f64, f64)> {
+        let wide = |(lo, hi): (f32, f32)| (f64::from(lo), f64::from(hi));
+        if let Some(v) = &self.values {
+            return match self.stretches(v, cancel) {
+                Ok(true) => self.value_limits(v, cancel).ok()?.map(wide),
+                _ => None,
+            };
+        }
+        let levels = self.colour_levels(cancel).ok()??;
+        let low = levels.iter().fold(f32::MAX, |m, l| m.min(l.0));
+        let high = levels.iter().fold(0f32, |m, l| m.max(l.1));
+        Some(wide((low, high)))
     }
 
     fn science(&self) -> Option<&ScienceSummary> {

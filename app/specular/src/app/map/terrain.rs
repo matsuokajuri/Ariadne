@@ -532,6 +532,7 @@ pub(super) fn surface(
             name: t!("map-terrain-drape"),
             base_color: [1.0; 4],
             texture: Some(0),
+            ..Material::default()
         }],
         images: vec![ImageData::Missing {
             name: t!("map-terrain-drape"),

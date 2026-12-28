@@ -401,6 +401,7 @@ dependencies = [
  "specular-platform",
  "specular-playlist",
  "specular-render-3d",
+ "specular-stream",
  "specular-subs",
  "specular-synth",
  "specular-thread",
@@ -457,6 +458,7 @@ dependencies = [
  "flate2",
  "fontique 0.11.1",
  "harfrust",
+ "icu_normalizer",
  "icu_segmenter",
  "md-5",
  "memchr",
@@ -499,6 +501,7 @@ dependencies = [
  "syntect",
  "two-face",
  "unicode-bidi",
+ "unicode-script",
  "windows",
  "zip",
 ]
@@ -7716,6 +7719,7 @@ version = "0.1.7"
 dependencies = [
  "encoding_rs",
  "kurbo",
+ "specular-subs",
  "specular-vector",
 ]
 
@@ -7861,6 +7865,7 @@ dependencies = [
 name = "specular-decode"
 version = "0.1.7"
 dependencies = [
+ "encoding_rs",
  "flate2",
  "jpeg-encoder",
  "memchr",
@@ -7968,6 +7973,7 @@ dependencies = [
  "specular-spm",
  "specular-subs",
  "specular-surf",
+ "specular-svgstyle",
  "specular-swf",
  "specular-tdms",
  "specular-textdoc",
@@ -8367,6 +8373,7 @@ dependencies = [
  "specular-brotli",
  "specular-limits",
  "specular-sandbox",
+ "specular-subs",
  "specular-thread",
  "specular-tiff",
  "specular-vector",
@@ -8854,6 +8861,7 @@ dependencies = [
  "serde_json",
  "specular-core",
  "specular-png",
+ "specular-subs",
  "specular-thread",
  "thiserror 2.0.21",
  "zip",
@@ -8878,6 +8886,7 @@ dependencies = [
  "quick-xml",
  "reverse_geocoder",
  "specular-decode",
+ "specular-subs",
  "specular-thread",
  "thiserror 2.0.21",
  "unic-langid",
@@ -9547,6 +9556,14 @@ dependencies = [
  "specular-ora",
  "specular-png",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "specular-svgstyle"
+version = "0.1.7"
+dependencies = [
+ "roxmltree 0.21.2",
+ "svgtypes",
 ]
 
 [[package]]

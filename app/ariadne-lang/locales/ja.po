@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "ファイル ヘッダー"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "表示範囲"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "自動"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} 時間 {minutes} 分"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "ファイルが空です"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "{format} の図面はまだ表示できないため、ファイルのソース コードを表示しています"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "この動画は Dolby Vision 対応機器専用のため、色を正しく表示できません"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "ファイルに表示できる内容がありません"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "未対応：{what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason}（技術情報: {what}）"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "このファイルの形式バージョンには対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "ファイルの内容が処理できる範囲を超えています"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "データの一部が別のファイルに保存されているため、読み取れません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "このファイルのチャンネル数または配置には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "このファイルの圧縮方式または符号化方式には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "このファイルのカラーモードには対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "このファイルのデータ型またはビット深度には対応していません"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "ファイルがまだ対応していない形式機能を使用しています"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "埋め込まれた HTML テキストは基本的なスタイルのみで表示されています"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "埋め込まれたスクリプトは実行されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "ファイルが破損しているため、読み取れる部分のみを表示しています"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "埋め込まれた HTML コンテンツの一部は表示されていません"
 
@@ -2272,6 +2324,10 @@ msgstr "外部画像は枠のみ表示されています"
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "一部のビューポートは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "一部の寸法は表示されていません"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "内容が不完全です"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "グラフィックス ドライバーがリセットされたため、ウィンドウを開き直しました"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "先に動画を開いてから、字幕ファイルをドロップしてください"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "ファイルの既定値"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "自動"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "全範囲"
 
@@ -2834,6 +2890,10 @@ msgstr "ウィンドウに合わせる"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "幅に合わせる"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "ドラッグすると距離を測定、ポインターを動かすと色と値を表示します"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "最初から再生"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "ファイルは著作権保護されているため、再生できません"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "再生できません：{codec} 音声には対応していません"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "{codec} 音声には対応していないため、切り替えました：{name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "映像のみを再生します: 音声は著作権保護されています"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "映像のみを再生しています：{codec} 音声には対応していません"
 
@@ -3303,6 +3371,10 @@ msgstr "このコメントには位置情報がありません"
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "全 {n} ページ"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "全 {n} 行"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "ソフトウェアでエミュレートされたグラフィックス �
 msgid "无法初始化显卡：{why}"
 msgstr "グラフィックス カードを初期化できませんでした：{why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "{n} 個の動画セグメントがありません"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "別に保存された音声がありません"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "動画セグメントは暗号化されており、キーがこのコンピューターにありません"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "ディスクの空き容量が不足しているため、一時ファイルを書き込めません"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "全般"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "1 画面上にスクロール"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "指定したページまたは行へ移動"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "検索"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n} 枚の画像"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "モーションフォト"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n} 件のコメント"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n} 件の変更"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "グラフィックス ドライバーが応答を停止しました"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "スライスを順に再生"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "モーションフォトを再生"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "再生を再開"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "次の曲"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "色の値をコピー"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "現在の映像をコピー"
 
@@ -6087,6 +6195,10 @@ msgstr "連続"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "表示スタイル"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "ヒストグラム"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "検索する文字列"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "大文字と小文字を区別する"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "単語単位"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "非表示（スライド ショーではスキップ）"
 
@@ -6191,6 +6311,10 @@ msgstr "最終版"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "変更箇所を表示"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "行番号"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

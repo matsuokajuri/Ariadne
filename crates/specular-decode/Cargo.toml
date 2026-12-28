@@ -8,6 +8,8 @@ license.workspace = true
 
 [dependencies]
 specular-thread = { path = "../specular-thread" }
+specular-svgstyle = { path = "../formats/specular-svgstyle" }  # CSS and animation of SVG
+encoding_rs = "0.8"  # SVG in other encodings than UTF-8
 specular-limits = { path = "../specular-limits" }
 specular-log = { path = "../specular-log" }
 specular-core = { path = "../specular-core" }

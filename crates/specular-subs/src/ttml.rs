@@ -115,6 +115,7 @@ struct Style {
     bold: bool,
     italic: bool,
     underline: bool,
+    strike: bool,
     colour: Option<Rgba>,
     scale: Option<f32>,
 }
@@ -223,7 +224,10 @@ fn own_style(n: roxmltree::Node, base: Style, measure: Measure) -> Style {
         match a.name() {
             "fontStyle" => s.italic = a.value().contains("italic") || a.value() == "oblique",
             "fontWeight" => s.bold = a.value() == "bold",
-            "textDecoration" => s.underline = a.value().contains("underline"),
+            "textDecoration" => {
+                s.underline = a.value().contains("underline");
+                s.strike = a.value().contains("lineThrough");
+            }
             "color" => {
                 if let Some(c) = colour(a.value()) {
                     s.colour = Some(c);
@@ -393,6 +397,7 @@ impl<'s> Reader<'s> {
             align: place.align,
             pos: place.pos,
             margin_v: None,
+            flow: Default::default(),
         };
         if !cue.is_empty() {
             self.cues.push(Cue {
@@ -428,6 +433,8 @@ impl<'s> Reader<'s> {
                     colour: style.colour,
                     outline: None,
                     scale: style.scale.unwrap_or(1.0),
+                    strike: style.strike,
+                    over: None,
                 };
                 if let Some(l) = lines.last_mut() {
                     l.push(span);

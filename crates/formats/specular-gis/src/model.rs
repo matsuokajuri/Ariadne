@@ -141,6 +141,8 @@ pub struct Layer {
     pub features: Vec<Feature>,
     /// The geometry type the layer declares (Shapefile, GeoPackage), if any.
     pub declared_type: Option<String>,
+    /// Not shown at first, says the file (KML's `visibility`).
+    pub hidden: bool,
     /// `fields` by name, for [`Layer::field`] (a scan per lookup was quadratic in the fields).
     index: FieldIndex,
 }
@@ -342,6 +344,8 @@ pub struct Dataset {
     pub warnings: Vec<String>,
     /// KML ground overlays: images placed on the map.
     pub overlays: Vec<GroundOverlay>,
+    /// Looks the file gives apart from the attributes (KML), by feature id.
+    pub styles: std::collections::HashMap<String, crate::style::FeatureStyle>,
 }
 
 /// A KML GroundOverlay: an image laid over a longitude/latitude box (rotated

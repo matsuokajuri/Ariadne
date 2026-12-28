@@ -141,7 +141,12 @@ impl AsRef<[u8]> for SourceBytes {
 }
 
 pub(crate) fn open_pdf(source: Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
+    open_turned(source, format, 0)
+}
+
+fn open_turned(source: Arc<Source>, format: Format, turn: u8) -> Result<Arc<dyn Session>> {
     let doc = Document::open(Arc::new(SourceBytes(source.clone()))).map_err(open_error)?;
+    let doc = doc.turned(turn);
     let doc = Arc::new(Shared {
         doc,
         source,
@@ -499,6 +504,10 @@ impl Session for PdfSession {
     }
     fn embedded_xmp(&self) -> Option<Vec<u8>> {
         self.shared.doc.xmp()
+    }
+    fn turned(&self, quarters: u8) -> Option<Result<Arc<dyn Session>>> {
+        let source = Arc::clone(&self.shared.source);
+        Some(open_turned(source, self.shared.format, quarters))
     }
     fn page_points(&self) -> Option<(f32, f32)> {
         Some(self.points)

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit};
-use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
+use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
 const MAGIC: &[u8] = b"Kaydara FBX Binary  \0";
 
@@ -730,6 +730,16 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
                                 })
                                 .map(|(t, _)| *t)
                         });
+                        // Leaves, hair, fences: the same picture again for what is see-through.
+                        let holes = children.get(&c).is_some_and(|ch| {
+                            ch.iter().any(|(t, p)| {
+                                by_id.get(t).is_some_and(|n| n.name == "Texture")
+                                    && p.as_deref().is_some_and(|p| p.starts_with("Transp"))
+                            })
+                        });
+                        if holes && tex.is_some() {
+                            mat.alpha = Alpha::Blend { front: false };
+                        }
                         if let Some(t) = tex {
                             // The connected texture takes the property's place.
                             mat.base_color[..3].fill(1.0);
@@ -775,6 +785,13 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
     }
     if emitted == 0 {
         return Err(Error::Empty);
+    }
+    let moves = |c: &Node| {
+        let keys = c.floats("KeyValueFloat").unwrap_or_default();
+        keys.windows(2).any(|k| (k[0] - k[1]).abs() > 1e-6)
+    };
+    if objects.all("AnimationCurve").any(moves) {
+        b.note(crate::STILL);
     }
     b.finish()
 }

@@ -164,7 +164,7 @@ fn merge(base: FeatureStyle, over: FeatureStyle) -> FeatureStyle {
 /// gives them (the placemark's `id`, else its number among the placemarks). Placemarks
 /// without a style are left out. Only styles in the file itself are used (never fetched).
 pub fn kml_styles(data: &[u8]) -> HashMap<String, FeatureStyle> {
-    let mut out = HashMap::new();
+    let out = HashMap::new();
     let Ok(src) = std::str::from_utf8(data.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(data)) else {
         return out;
     };
@@ -175,9 +175,15 @@ pub fn kml_styles(data: &[u8]) -> HashMap<String, FeatureStyle> {
     if !specular_limits::xml_within_depth(src.as_bytes(), specular_limits::MAX_XML_DEPTH) {
         return out;
     }
-    let Ok(doc) = roxmltree::Document::parse_with_options(src, opts) else {
-        return out;
-    };
+    match roxmltree::Document::parse_with_options(src, opts) {
+        Ok(doc) => document_styles(&doc),
+        Err(_) => out,
+    }
+}
+
+/// [`kml_styles`] of a parsed document.
+pub(crate) fn document_styles(doc: &roxmltree::Document<'_>) -> HashMap<String, FeatureStyle> {
+    let mut out = HashMap::new();
     let is = |n: &Node<'_, '_>, name: &str| n.is_element() && n.tag_name().name() == name;
     let mut styles: HashMap<&str, FeatureStyle> = HashMap::new();
     for st in doc.descendants().filter(|n| is(n, "Style")) {

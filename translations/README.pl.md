@@ -146,7 +146,9 @@ Jeśli nie udało się odczytać całej zawartości pliku (na przykład dostępn
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Spis treści i miniatury (w przypadku obrazów pasek miniatur na dole) · warstwy, partie i widoki · informacje o pliku |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Wyszukiwanie · następny wynik; z naciśniętym klawiszem <kbd>Shift</kbd> poprzedni wynik |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Kopiowanie zaznaczonego tekstu, zaznaczonych komórek lub bieżącego obrazu · zaznaczenie wszystkiego |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Przejdź do strony, a w plikach tekstowych do wiersza |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Powrót do miejsca sprzed otwarcia linku |
+| Boczne przyciski myszy | Powrót do miejsca sprzed otwarcia łącza, a jeśli go nie ma – poprzedni plik · następny plik |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Przeglądanie z kursorem · Menu skrótów |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Otwarcie bieżącego pliku w programie do edycji |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Otwarcie lokalizacji bieżącego pliku |
@@ -166,7 +168,7 @@ Pozostałe klawisze służą do nawigacji w obrębie pliku, a ich działanie zal
 
 - Wideo i muzyka: <kbd>M</kbd> wycisza dźwięk; <kbd>[</kbd> <kbd>]</kbd> zmniejszają i zwiększają szybkość odtwarzania; <kbd>V</kbd> pokazuje lub ukrywa napisy; <kbd>Z</kbd> <kbd>X</kbd> przyspieszają i opóźniają napisy; <kbd>A</kbd> przełącza ścieżkę dźwiękową; <kbd>B</kbd> ustawia kolejno początek i koniec powtarzania A-B, a trzecie naciśnięcie je wyłącza; <kbd>,</kbd> <kbd>.</kbd> powodują przejście do poprzedniej i następnej klatki.
 - Klawisze multimedialne: gdy otwarta jest muzyka lub film, klawisze odtwarzania/pauzy oraz poprzedniego i następnego utworu na klawiaturze działają nawet wtedy, gdy program Ariadne pracuje w tle. Systemowy panel multimediów i ekran blokady pokazują odtwarzaną zawartość. Funkcję można wyłączyć w ustawieniach.
-- Obrazy: <kbd>R</kbd> obraca o 90 stopni. Rysunki i mapy: <kbd>M</kbd> służy do pomiaru odległości. Tabele i rysunki: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> przełączają karty na dole. Tabele: poruszanie się z naciśniętym klawiszem <kbd>Shift</kbd> rozszerza zaznaczenie.
+- Obrazy, filmy i pliki PDF: <kbd>R</kbd> obraca o 90 stopni. Obrazy, rysunki i mapy: <kbd>D</kbd> służy do pomiaru odległości; na obrazach widać też kolor pod wskaźnikiem. Tabele i rysunki: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> przełączają karty na dole. Tabele: poruszanie się z naciśniętym klawiszem <kbd>Shift</kbd> rozszerza zaznaczenie.
 - Długie obrazy: kółko myszy, <kbd>↑</kbd> <kbd>↓</kbd> oraz <kbd>PgUp</kbd> <kbd>PgDn</kbd> przewijają obraz. <kbd>1</kbd> dopasowuje go do szerokości, a <kbd>0</kbd> pokazuje cały obraz.
 - Kółko myszy zmienia powiększenie modeli 3D, rysunków i map. W badaniach TK i innych skanach tomograficznych kółko myszy i klawisze strzałek przełączają kolejne przekroje. Przewijanie z naciśniętym klawiszem <kbd>Ctrl</kbd> zawsze zmienia powiększenie.
 

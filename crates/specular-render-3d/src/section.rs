@@ -338,6 +338,7 @@ fn cap_mesh(
                     .map_or_else(String::new, |mm| mm.name.clone()),
                 base_color: [base[0], base[1], base[2], 1.0],
                 texture: None,
+                ..Material::default()
             });
             (materials.len() - 1) as u32
         });

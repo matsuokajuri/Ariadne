@@ -2181,6 +2181,7 @@ fn material(srgb: [f32; 4], name: &str) -> Material {
             srgb[3],
         ],
         texture: None,
+        ..Material::default()
     }
 }
 

@@ -132,6 +132,7 @@ pub fn parse(text: &str) -> Result<(Track, Tags)> {
                 align: 2,
                 pos: None,
                 margin_v: None,
+                flow: Default::default(),
             }),
         });
     }

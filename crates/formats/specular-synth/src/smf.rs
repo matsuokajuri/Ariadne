@@ -31,6 +31,8 @@ pub enum Kind {
     Pressure(u8),
     /// A General MIDI, GS or XG reset (system exclusive).
     Reset,
+    /// Whether the channel plays drums from here on (GS and XG system exclusive).
+    Drums(bool),
 }
 
 /// A timed event.
@@ -57,6 +59,53 @@ pub struct Song {
     pub notes: usize,
     /// Channels that play notes.
     pub channels_used: u16,
+    /// Channels that play drums.
+    pub drums: u16,
+}
+
+/// Which of the sixteen channels play drums now: the tenth, those that chose a bank General
+/// MIDI 2 or XG keep for drum kits, and those a GS or XG message made a drum part.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Parts {
+    told: [Option<bool>; 16],
+    bank: [u8; 16],
+}
+
+impl Parts {
+    /// Takes note of an event that says so (others change nothing).
+    pub fn event(&mut self, e: &Event) {
+        let c = usize::from(e.channel & 15);
+        match e.kind {
+            Kind::Reset => *self = Parts::default(),
+            Kind::Drums(on) => self.told[c] = Some(on),
+            Kind::Control { cc: 0, value } => self.bank[c] = value,
+            _ => {}
+        }
+    }
+
+    pub fn drums(&self, channel: u8) -> bool {
+        let c = usize::from(channel & 15);
+        self.told[c].unwrap_or(c == 9 || matches!(self.bank[c], 120 | 126 | 127))
+    }
+}
+
+/// A system exclusive message that makes a part play drums or not: the part's channel and
+/// which.
+fn part_mode(data: &[u8]) -> Option<(u8, bool)> {
+    match data {
+        // GS "use for rhythm part": part block 0 is channel 10, 1 to 9 the first nine.
+        [0x41, _, 0x42, 0x12, 0x40, block @ 0x10..=0x1F, 0x15, v, ..] => {
+            let channel = match block & 15 {
+                0 => 9,
+                b @ 1..=9 => b - 1,
+                b => b,
+            };
+            Some((channel, *v != 0))
+        }
+        // XG "part mode": part n receives channel n.
+        [0x43, 0x10..=0x1F, 0x4C, 0x08, part @ 0..=15, 0x07, v, ..] => Some((*part, *v != 0)),
+        _ => None,
+    }
 }
 
 /// Whether `d` is a Standard MIDI File or a RIFF MIDI file.
@@ -227,13 +276,15 @@ pub fn parse(d: &[u8]) -> Result<Song> {
                             && data.get(2..8) == Some(&[0x42, 0x12, 0x40, 0x00, 0x7F, 0x00]))
                         || (data.first() == Some(&0x43)
                             && data.get(2..7) == Some(&[0x4C, 0x00, 0x00, 0x7E, 0x00]));
-                    if reset {
+                    let said = reset.then_some((0, Kind::Reset));
+                    let said = said.or(part_mode(data).map(|(c, on)| (c, Kind::Drums(on))));
+                    if let Some((channel, kind)) = said {
                         raw.push(Raw {
                             tick,
                             track,
                             seq,
-                            channel: 0,
-                            kind: Some(Kind::Reset),
+                            channel,
+                            kind: Some(kind),
                             tempo: 0,
                         });
                         seq += 1;
@@ -340,6 +391,13 @@ pub fn parse(d: &[u8]) -> Result<Song> {
             });
         }
     }
+    let mut parts = Parts::default();
+    for e in &events {
+        parts.event(e);
+        if matches!(e.kind, Kind::NoteOn { .. }) && parts.drums(e.channel) {
+            song.drums |= 1 << (e.channel & 15);
+        }
+    }
     let time_of = |tick: u64| -> u64 {
         let i = map.partition_point(|m| m.0 <= tick).saturating_sub(1);
         let (t0, u0, tp) = map[i];
@@ -444,6 +502,31 @@ mod tests {
             .map(|e| e.us)
             .collect();
         assert_eq!(on, vec![0, 500_000, 1_000_000]);
+    }
+
+    #[test]
+    fn other_channels_can_play_drums() {
+        let song = |sysex: &[u8]| {
+            let mut t = vec![0, 0xF0, sysex.len() as u8];
+            t.extend_from_slice(sysex);
+            for c in [0u8, 9, 10] {
+                t.extend_from_slice(&[0, 0x90 | c, 60, 100, 10, 0x80 | c, 60, 0]);
+            }
+            t.extend_from_slice(&[0, 0xFF, 0x2F, 0]);
+            let mut d = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk".to_vec();
+            d.extend_from_slice(&(t.len() as u32).to_be_bytes());
+            d.extend_from_slice(&t);
+            parse(&d).unwrap().drums
+        };
+        let gs = |block, v| [0x41, 0x10, 0x42, 0x12, 0x40, block, 0x15, v, 0, 0xF7];
+        assert_eq!(song(&gs(0x1A, 2)), 1 << 9 | 1 << 10);
+        assert_eq!(song(&gs(0x11, 1)), 1 << 9 | 1);
+        assert_eq!(song(&gs(0x10, 0)), 0);
+        assert_eq!(
+            song(&[0x43, 0x10, 0x4C, 0x08, 10, 0x07, 2, 0xF7]),
+            1 << 9 | 1 << 10
+        );
+        assert_eq!(song(&[0x7E, 0x7F, 0x09, 0x01, 0xF7]), 1 << 9);
     }
 
     #[test]

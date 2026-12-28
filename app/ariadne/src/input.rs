@@ -8,6 +8,7 @@
 //! - 空格：继续——播放、往下看一屏、放映下一张。
 
 use slint::platform::Key as K;
+use slint::winit_030::winit::keyboard::{KeyCode, PhysicalKey};
 
 use crate::Desk;
 use crate::desk;
@@ -23,6 +24,8 @@ pub enum Act {
     /// 底下的标签：工作表、图纸的几张图。
     NextTab,
     PrevTab,
+    /// 去指定的页；文本文件是指定的行。
+    GoTo,
     /// 往下看一屏。
     ScreenDown,
     ScreenUp,
@@ -97,6 +100,90 @@ pub enum Act {
     Menu,
 }
 
+thread_local! {
+    /// 刚按下的键，在美式键盘上是哪个字。
+    static STRUCK: std::cell::Cell<Option<char>> = const { std::cell::Cell::new(None) };
+}
+
+/// 按下了键盘上的一个键（在它变成字交过来以前）。
+pub fn struck(k: PhysicalKey) {
+    STRUCK.set(match k {
+        PhysicalKey::Code(c) => on_us_board(c),
+        PhysicalKey::Unidentified(_) => None,
+    });
+}
+
+/// 俄文、希腊文、阿拉伯文这些键盘上打不出英文字母，快捷键就看按的是哪个位置的键。
+pub fn plain(text: &str) -> String {
+    let mut chars = text.chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else {
+        return text.to_owned();
+    };
+    // 方向键这些，界面用的是私人使用区的字。
+    if c.is_ascii() || c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c) {
+        return text.to_owned();
+    }
+    match STRUCK.get() {
+        Some(k) if c.is_uppercase() => k.to_ascii_uppercase().to_string(),
+        Some(k) => k.to_string(),
+        None => text.to_owned(),
+    }
+}
+
+fn on_us_board(c: KeyCode) -> Option<char> {
+    use KeyCode as C;
+    const LETTERS: [KeyCode; 26] = [
+        C::KeyA,
+        C::KeyB,
+        C::KeyC,
+        C::KeyD,
+        C::KeyE,
+        C::KeyF,
+        C::KeyG,
+        C::KeyH,
+        C::KeyI,
+        C::KeyJ,
+        C::KeyK,
+        C::KeyL,
+        C::KeyM,
+        C::KeyN,
+        C::KeyO,
+        C::KeyP,
+        C::KeyQ,
+        C::KeyR,
+        C::KeyS,
+        C::KeyT,
+        C::KeyU,
+        C::KeyV,
+        C::KeyW,
+        C::KeyX,
+        C::KeyY,
+        C::KeyZ,
+    ];
+    const REST: [(KeyCode, char); 16] = [
+        (C::Digit0, '0'),
+        (C::Digit1, '1'),
+        (C::Digit2, '2'),
+        (C::Digit3, '3'),
+        (C::Digit4, '4'),
+        (C::Digit5, '5'),
+        (C::Digit6, '6'),
+        (C::Digit7, '7'),
+        (C::Digit8, '8'),
+        (C::Digit9, '9'),
+        (C::BracketLeft, '['),
+        (C::BracketRight, ']'),
+        (C::Comma, ','),
+        (C::Period, '.'),
+        (C::Minus, '-'),
+        (C::Equal, '='),
+    ];
+    let letter = LETTERS.iter().position(|k| *k == c);
+    letter
+        .map(|i| char::from(b'a' + i as u8))
+        .or_else(|| REST.iter().find(|(k, _)| *k == c).map(|(_, c)| *c))
+}
+
 /// 按键对应的动作；`None` 表示不处理。`show` 是正在放映。
 pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) -> Option<Act> {
     let mut chars = text.chars();
@@ -117,6 +204,7 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
             'c' => Some(Act::Copy),
             'a' => Some(Act::All),
             'f' => Some(Act::Find),
+            'g' if desk::reads(d) => Some(Act::GoTo),
             '0' => Some(Act::Fit),
             '+' | '=' => Some(Act::ZoomIn),
             '-' => Some(Act::ZoomOut),
@@ -156,11 +244,11 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
         return same;
     }
     if desk::plays(d) {
-        return playing(c);
+        return playing(d, c);
     }
     match (low, d) {
-        ('r', Desk::Picture) => return Some(Act::Rotate),
-        ('m', Desk::Drawing | Desk::Map) => return Some(Act::Ruler),
+        ('r', Desk::Picture | Desk::Paper | Desk::Slides) => return Some(Act::Rotate),
+        ('d', Desk::Drawing | Desk::Map | Desk::Picture | Desk::Scan) => return Some(Act::Ruler),
         _ => {}
     }
     let pick = |yes: Act, no: Act, first: bool| Some(if first { yes } else { no });
@@ -264,7 +352,7 @@ pub fn in_show(text: &str, ctrl: bool, alt: bool) -> Option<Act> {
     }
 }
 
-fn playing(c: char) -> Option<Act> {
+fn playing(d: Desk, c: char) -> Option<Act> {
     let is = |k: K| c == char::from(k);
     Some(match c.to_ascii_lowercase() {
         _ if is(K::RightArrow) => Act::SeekForward,
@@ -277,6 +365,7 @@ fn playing(c: char) -> Option<Act> {
         _ if is(K::End) => Act::LastFile,
         ' ' => Act::PlayPause,
         'm' => Act::Mute,
+        'r' if d == Desk::Video => Act::Rotate,
         '[' => Act::Slower,
         ']' => Act::Faster,
         'b' => Act::Repeat,
@@ -338,6 +427,25 @@ mod tests {
     }
 
     /// 和内容无关的键，在哪儿都是同一个动作。
+    /// 俄文键盘上“ш”的位置就是 I；英文和方向键照旧。
+    #[test]
+    fn letters_of_other_boards_count_by_their_place() {
+        struck(PhysicalKey::Code(KeyCode::KeyI));
+        assert_eq!(plain("ш"), "i");
+        assert_eq!(plain("Ш"), "I");
+        assert_eq!(plain("c"), "c");
+        let left = slint::SharedString::from(K::LeftArrow);
+        assert_eq!(plain(&left), left.as_str());
+        struck(PhysicalKey::Code(KeyCode::BracketLeft));
+        assert_eq!(plain("х"), "[");
+        struck(PhysicalKey::Code(KeyCode::F5));
+        assert_eq!(plain("я"), "я");
+        let shown = Desk::Picture;
+        struck(PhysicalKey::Code(KeyCode::KeyI));
+        let act = key(shown, false, &plain("ι"), false, false, false);
+        assert_eq!(act, Some(Act::Info));
+    }
+
     #[test]
     fn one_key_one_meaning() {
         let keys = [K::F5, K::F11, K::Escape]

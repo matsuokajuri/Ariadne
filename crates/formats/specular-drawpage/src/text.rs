@@ -321,7 +321,7 @@ fn is_cjk(c: char) -> bool {
 }
 
 /// Punctuation standing upright in a column has its own form.
-fn standing(c: char) -> char {
+pub fn standing(c: char) -> char {
     match c {
         '，' => '\u{FE10}',
         '、' => '\u{FE11}',

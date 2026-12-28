@@ -485,3 +485,45 @@ fn caps_and_garbage() {
     f[18..22].copy_from_slice(&40_000u32.to_be_bytes()); // 1.6 GP > MAX_PIXELS
     assert_eq!(parse(&f).unwrap_err(), Error::TooLarge);
 }
+
+/// A spot ink is printed over the merged image, in its own colour.
+#[test]
+fn spot_channels_are_shown() {
+    // White paper; the ink full on the left half, half on the right.
+    let paper = vec![255u8; 8];
+    let spot = [0u8, 0, 128, 128].repeat(2);
+    let ink = |space: u16, v: [u16; 4], solid: u16, kind: u8| {
+        let mut b = 1u32.to_be_bytes().to_vec();
+        for v in [space].into_iter().chain(v).chain([solid]) {
+            b.extend(v.to_be_bytes());
+        }
+        b.push(kind);
+        b
+    };
+    let file = |mode: u16, under: Vec<Vec<u8>>, ink: Vec<u8>| {
+        let mut planes = under;
+        planes.push(spot.clone());
+        let mut s = Spec::new(4, 2, 8, mode, planes);
+        s.resources = vec![(1006, b"\x04Gold".to_vec()), (1077, ink)];
+        write(&s)
+    };
+    let red = [65535, 0, 0, 0];
+    let (psd, img) = decode_both(&file(3, vec![paper.clone(); 3], ink(0, red, 0, 2)));
+    assert_eq!(psd.spots().len(), 1);
+    assert_eq!(&img.data[..4], [255, 0, 0, 255]);
+    assert_eq!(&img.data[8..12], [255, 128, 128, 255]);
+    // An alpha channel is no ink.
+    let (psd, img) = decode_both(&file(3, vec![paper.clone(); 3], ink(0, red, 50, 0)));
+    assert!(psd.spots().is_empty());
+    assert_eq!(&img.data[..4], [255; 4]);
+    // Over black, only what the ink hides shows it.
+    let black = vec![vec![0u8; 8]; 3];
+    let (_, img) = decode_both(&file(3, black.clone(), ink(0, red, 0, 2)));
+    assert_eq!(&img.data[..4], [0, 0, 0, 255]);
+    let (_, img) = decode_both(&file(3, black, ink(0, red, 100, 2)));
+    assert_eq!(&img.data[..4], [255, 0, 0, 255]);
+    // Yellow ink in a CMYK document.
+    let yellow = [65535, 65535, 0, 65535];
+    let (_, img) = decode_both(&file(4, vec![paper.clone(); 4], ink(2, yellow, 0, 2)));
+    assert_eq!(&img.data[..4], [255, 255, 0, 255]);
+}

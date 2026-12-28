@@ -351,6 +351,7 @@ impl Walk<'_> {
                 name: name.unwrap_or_default(),
                 base_color: c,
                 texture,
+                ..Material::default()
             }))
         } else {
             None

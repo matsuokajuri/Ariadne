@@ -91,6 +91,7 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                         1.0 - trans.clamp(0.0, 1.0),
                     ],
                     texture: None,
+                    ..Material::default()
                 });
                 materials += 1;
             }
@@ -212,7 +213,8 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                     let mut idx = Vec::with_capacity(refs.len());
                     for (i, uv) in refs {
                         let Some(p) = o.verts.get(*i) else { continue };
-                        idx.push(b.vertex(m.point(*p), None, None, Some([uv[0], 1.0 - uv[1]]))?);
+                        let p = b.near.place(m.exact(p.map(f64::from)));
+                        idx.push(b.vertex(p, None, None, Some([uv[0], 1.0 - uv[1]]))?);
                     }
                     for k in 1..idx.len().saturating_sub(1) {
                         b.triangle(idx[0], idx[k], idx[k + 1])?;
@@ -438,6 +440,7 @@ fn x_mesh(n: &XNode, m: &Affine, b: &mut Builder, mats: &mut Vec<Material>) -> R
                             c.get(3).copied().unwrap_or(1.0),
                         ],
                         texture: None,
+                        ..Material::default()
                     });
                 }
             }
@@ -448,7 +451,8 @@ fn x_mesh(n: &XNode, m: &Affine, b: &mut Builder, mats: &mut Vec<Material>) -> R
     let mut index = Vec::with_capacity(pos.len());
     for (i, p) in pos.iter().enumerate() {
         let uv = uvs.as_ref().and_then(|u| u.get(i)).copied();
-        index.push(b.vertex(m.point(*p), None, None, uv)?);
+        let p = b.near.place(m.exact(p.map(f64::from)));
+        index.push(b.vertex(p, None, None, uv)?);
     }
     // Direct3D winds clockwise (left-handed): reverse for counter-clockwise.
     for (fi, face) in faces.iter().enumerate() {

@@ -462,6 +462,11 @@ fn mpa(d: &[u8]) -> Result<AudioTrack> {
             }
         }
         first_frame = false;
+        // Files joined end to end: the next one's own Xing frame holds no sound.
+        if h.layer == 3 && !samples.is_empty() && vbr_frame(&d[at..at + len], &h).is_some() {
+            at += len;
+            continue;
+        }
         samples.push(sample(at, len, t, spf));
         t += spf;
         at += len;
@@ -480,7 +485,9 @@ fn mpa(d: &[u8]) -> Result<AudioTrack> {
         let played = total.saturating_sub(u64::from(delay) + u64::from(padding));
         if skip < total && played > 0 {
             edit.start = skip as i64;
-            edit.length_us = Some(played * 1_000_000 / u64::from(rate.max(1)));
+            // More frames than the first one counts: another file follows it.
+            let joined = t > total + spf;
+            edit.length_us = (!joined).then(|| played * 1_000_000 / u64::from(rate.max(1)));
         }
     }
     let mut tr = track(
@@ -561,18 +568,24 @@ fn flac(d: &[u8]) -> Result<AudioTrack> {
         }
     }
     let info = info.ok_or_else(|| bad("FLAC without STREAMINFO"))?;
-    let frames_at = start + at;
-    let body = &d[frames_at..];
+    let mut frames_at = start + at;
     let mut samples = Vec::new();
     let mut t = 0u64;
-    for f in specular_flac::frames(body) {
-        if samples.len() >= MAX_SAMPLES {
-            break;
+    let mut joined = false;
+    loop {
+        let next = flac_after(d, frames_at, &info);
+        let body = &d[frames_at..next.map_or(d.len(), |n| n.0)];
+        for f in specular_flac::frames(body) {
+            if samples.len() >= MAX_SAMPLES {
+                break;
+            }
+            let off = f.as_ptr() as usize - body.as_ptr() as usize + frames_at;
+            let n = specular_flac::frame_block_size(f).unwrap_or(info.max_block.into()) as u64;
+            samples.push(sample(off, f.len(), t, n));
+            t += n;
         }
-        let off = f.as_ptr() as usize - body.as_ptr() as usize + frames_at;
-        let n = specular_flac::frame_block_size(f).unwrap_or(usize::from(info.max_block)) as u64;
-        samples.push(sample(off, f.len(), t, n));
-        t += n;
+        let Some((_, frames)) = next else { break };
+        (frames_at, joined) = (frames, true);
     }
     let mut tr = track(
         AudioCodec::Flac(config),
@@ -580,10 +593,30 @@ fn flac(d: &[u8]) -> Result<AudioTrack> {
         info.sample_rate,
         samples,
     );
-    if info.total_samples > 0 {
+    if info.total_samples > 0 && !joined {
         tr.duration = info.total_samples;
     }
     Ok(tr)
+}
+
+/// The FLAC file joined to the end of the one whose frames start at `from`, if its sound is
+/// of the same kind: where it starts and where its frames do.
+fn flac_after(d: &[u8], from: usize, info: &specular_flac::StreamInfo) -> Option<(usize, usize)> {
+    // The mark, and the header of the STREAMINFO block that must come first.
+    let head = |w: &[u8]| w.starts_with(b"fLaC") && w[4] & 0x7F == 0 && w[5..] == [0, 0, 34];
+    let start = from + d.get(from..)?.windows(8).position(head)?;
+    let own = specular_flac::StreamInfo::parse(d.get(start + 8..start + 42)?).ok()?;
+    if (own.channels, own.sample_rate, own.bits) != (info.channels, info.sample_rate, info.bits) {
+        return None;
+    }
+    let mut at = start + 4;
+    loop {
+        let h = d.get(at..at + 4)?;
+        at += 4 + u32::from_be_bytes([0, h[1], h[2], h[3]]) as usize;
+        if h[0] & 0x80 != 0 {
+            return (at < d.len()).then_some((start, at));
+        }
+    }
 }
 
 /// Runs of `PCM_FRAMES` frames (or whole blocks) over `data`.
@@ -1019,6 +1052,24 @@ mod tests {
         d.extend_from_slice(b"3DI\x04\x00\x10\x00\x00\x00\x02");
         d.extend_from_slice(b"ID3\x03\x00\x00\x00\x00\x00\x00");
         assert_eq!(skip_id3v2(&d), 32);
+    }
+
+    /// Two FLAC files joined end to end play on, each frame at its own place.
+    #[test]
+    fn flac_files_joined() {
+        let one = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/data/snd-flac.flac"
+        ))
+        .unwrap();
+        let alone = flac(&one).unwrap();
+        let both = flac(&[&one[..], &one[..]].concat()).unwrap();
+        assert_eq!(both.samples.len(), alone.samples.len() * 2);
+        let last = alone.samples.last().unwrap();
+        let second = &both.samples[alone.samples.len()];
+        assert_eq!(second.offset, one.len() as u64 + alone.samples[0].offset);
+        assert_eq!(second.dts, last.dts + u64::from(last.duration));
+        assert_eq!((alone.duration, both.duration), (second.dts, 0));
     }
 
     #[test]

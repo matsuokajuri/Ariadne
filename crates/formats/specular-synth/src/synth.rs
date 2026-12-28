@@ -8,13 +8,14 @@
 //! (11), sustain pedal (64), all sound / notes off, reset all controllers, pitch bend with
 //! its range (RPN 0), and GM / GS / XG resets; a SoundFont's modulators also hear the
 //! modulation wheel (1), the sends (91, 93), channel pressure and whatever else they name.
-//! Channel 10 plays drums (bank 128), as do the banks General MIDI 2 and XG keep for them.
+//! Channel 10 plays drums (bank 128), as do the banks General MIDI 2 and XG keep for them,
+//! and the parts a GS or XG message says so of ([`Parts`]).
 
 use std::sync::Arc;
 
 use crate::room::Room;
 use crate::rules::{Controls, Ramp, Rules, Values, g, hertz, seconds, triangle};
-use crate::smf::{Event, Kind, Song};
+use crate::smf::{Event, Kind, Parts, Song};
 use crate::{Bank, LoopMode, Sample, Zone};
 
 /// Voices sounding at once (the quietest released one is stolen beyond).
@@ -468,6 +469,7 @@ pub struct Synth {
     bank: Option<Arc<Bank>>,
     rate: u32,
     channels: [Channel; 16],
+    parts: Parts,
     voices: Vec<Voice>,
     next: usize,
     /// Frames rendered.
@@ -484,6 +486,7 @@ impl Synth {
             bank,
             rate: rate.max(8000),
             channels: std::array::from_fn(|_| Channel::new()),
+            parts: Parts::default(),
             voices: Vec::with_capacity(POLYPHONY),
             next: 0,
             frame: 0,
@@ -514,6 +517,7 @@ impl Synth {
             song: Arc::clone(&self.song),
             bank: self.bank.clone(),
             channels: self.channels.clone(),
+            parts: self.parts,
             voices: self.voices.clone(),
             room: None,
             ..*self
@@ -633,7 +637,9 @@ impl Synth {
 
     fn event(&mut self, e: &Event) {
         let c = usize::from(e.channel & 15);
+        self.parts.event(e);
         match e.kind {
+            Kind::Drums(_) => {}
             Kind::NoteOn { key, vel } => self.note_on(c, key, vel),
             Kind::NoteOff { key } => {
                 let sustain = self.channels[c].sustain;
@@ -736,7 +742,7 @@ impl Synth {
 
     fn note_on(&mut self, c: usize, key: u8, vel: u8) {
         let ch = &self.channels[c];
-        let drum = c == 9 || matches!(ch.bank_msb, 120 | 126 | 127);
+        let drum = self.parts.drums(c as u8);
         let rate = self.rate as f32;
         // Velocity: a square law, as the default modulator's concave curve roughly is.
         let velg = (f32::from(vel) / 127.0).powi(2);

@@ -6,7 +6,7 @@
 use rayon::prelude::*;
 
 use crate::builder::{Builder, weld};
-use crate::text::{f32_of, lines, tokens, trim};
+use crate::text::{far_of, lines, tokens, trim};
 use crate::{Limits, Mesh, Result, Up, bad};
 
 pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
@@ -137,13 +137,13 @@ fn ascii(bytes: &[u8], b: &mut Builder) -> Result<()> {
         let Some(kw) = t.next() else { continue };
         match kw {
             b"vertex" => {
-                let mut v = || t.next().and_then(f32_of);
+                let mut v = || t.next().and_then(far_of);
                 match (v(), v(), v()) {
                     (Some(x), Some(y), Some(z)) => {
                         if corners.len() >= b.limits.max_vertices {
                             return Err(crate::Error::TooLarge("too many vertices".into()));
                         }
-                        corners.push([x, y, z]);
+                        corners.push(b.near.place([x, y, z]));
                     }
                     _ => skipped += 1,
                 }

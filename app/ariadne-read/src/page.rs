@@ -349,6 +349,18 @@ pub trait Pages: Send + Sync {
     fn raw(&self, _: u32) -> Option<String> {
         None
     }
+    /// 一共几行；不按行看的没有。
+    fn lines(&self) -> Option<u64> {
+        None
+    }
+    /// 第 `n` 页从上到下各是第几行；折行的一行有好几个。
+    fn rows(&self, _n: u32) -> Vec<u64> {
+        Vec::new()
+    }
+    /// 第 `n` 行（从 0 起）在哪一页，占这一页从上到下的哪一截（0 到 1）。
+    fn line(&self, _n: u64) -> Option<(u32, f32, f32)> {
+        None
+    }
     /// 这一页自己的名字，写在页码旁边。
     fn name(&self, _: u32) -> Option<String> {
         None
@@ -448,6 +460,18 @@ impl PageSession {
 
     pub fn shape(&self) -> Shape {
         self.shared.pages.shape()
+    }
+
+    pub fn lines(&self) -> Option<u64> {
+        self.shared.pages.lines()
+    }
+
+    pub fn rows(&self) -> Vec<u64> {
+        self.shared.pages.rows(self.n)
+    }
+
+    pub fn line(&self, n: u64) -> Option<(u32, f32, f32)> {
+        self.shared.pages.line(n)
     }
 
     pub fn raw(&self) -> Option<String> {

@@ -389,6 +389,7 @@ fn to_mesh(model: CadModel, header: &[(String, String)]) -> Result<Mesh> {
                 name,
                 base_color: rgba,
                 texture: None,
+                ..Material::default()
             });
             (materials.len() - 1) as u32
         });

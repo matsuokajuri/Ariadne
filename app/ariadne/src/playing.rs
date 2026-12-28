@@ -5,7 +5,9 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use ariadne_read::fields::Fields;
-use specular_anim::{DelayPolicy, LoopMode, Player, PlayerConfig, StripConfig, TickResult, Waker};
+use specular_anim::{
+    DelayPolicy, FrameRef, LoopMode, Player, PlayerConfig, StripConfig, TickResult, Waker,
+};
 use specular_core::Source;
 use specular_decode::{AnimationInfo, Frames, Session};
 use specular_video::audio::{AudioPlayer, OutputDevice, Silence};
@@ -52,6 +54,8 @@ pub struct Playing {
     carried: bool,
     /// 声音已经走到后面那个文件里去了。
     passed: bool,
+    /// 放不下去的原因已经说过了。
+    told: bool,
     /// 为什么没有声音，只说一次。
     silence: Option<Silence>,
     pub dropped: u64,
@@ -227,6 +231,9 @@ enum Going {
     Held,
 }
 
+/// 小图离指着的地方最远能差多久；再远就不是那里的画面了。
+const PEEK: Duration = Duration::from_secs(8);
+
 impl Playing {
     /// 不会动的内容给 `None`。`reel` 是准备好的视频，没有就现在准备。
     /// `track` 是要听的音轨，不指定就用文件默认的。`carried` 是接着上一首、已经在放它的声音。
@@ -317,6 +324,7 @@ impl Playing {
             next: None,
             carried: has_sound,
             passed: false,
+            told: false,
             silence: None,
             dropped: 0,
             #[cfg(feature = "script")]
@@ -796,8 +804,20 @@ impl Playing {
         failed.map(Silence::Failed).or_else(|| self.silence.take())
     }
 
-    pub fn error(&self) -> Option<String> {
-        self.player.error()
+    /// 放不下去的原因，只说一次。中途解不出来的，放到那里才说。
+    pub fn take_error(&mut self) -> Option<String> {
+        if self.told {
+            return None;
+        }
+        let cut = || self.player.cut().filter(|_| self.movie && self.ended());
+        let e = self.player.error().or_else(cut);
+        self.told = e.is_some();
+        e
+    }
+
+    /// 指着进度条时，那附近的小图；还没解出来就没有。
+    pub fn peek(&mut self, t: Duration) -> Option<FrameRef> {
+        self.player.peek_time(t, PEEK)
     }
 }
 

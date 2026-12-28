@@ -7,6 +7,7 @@ publish = false
 license.workspace = true
 
 [dependencies]
+specular-subs = { path = "../specular-subs" }
 specular-thread = { path = "../specular-thread" }
 kamadak-exif = "0.6"
 reverse_geocoder = "4.1.1"

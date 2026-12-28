@@ -2,11 +2,15 @@
 
 use ariadne_read::ass::{self, Film};
 use specular_core::{PixelLayout, YuvMatrix};
+use specular_video::sound_view::DRM;
 
 use super::*;
 use crate::Picture;
 use crate::faces::Faces;
 use crate::text::Tongue;
+
+/// 加密的声音，编码的位置上写着这个。
+const ENCRYPTED: &str = "encrypted";
 
 /// 放完一首以后（记在 `Memory` 里的数）：1 整张循环，2 单曲循环，3 随机。
 const LOOP: u8 = 1;
@@ -243,8 +247,24 @@ impl App {
         true
     }
 
+    /// 正看着的照片带着短片的，放那段短片；放完、按 Esc 回到照片。
+    pub(super) fn play_clip(&mut self) -> bool {
+        let clip = self.item.as_ref().and_then(|i| i.clip.clone());
+        let (Some(clip), Some(path)) = (clip, self.path().cloned()) else {
+            return false;
+        };
+        if !self.loading {
+            self.depart();
+            self.start(Job::Clip(path, clip));
+        }
+        true
+    }
+
     /// 放完了。
     pub(super) fn ended(&mut self) {
+        if self.item.as_ref().is_some_and(|i| i.of_photo) {
+            return self.load(false);
+        }
         match self.after_this() {
             Some(at) if at == self.at => {
                 if let Some(p) = &mut self.playing {
@@ -293,6 +313,14 @@ impl App {
     pub(super) fn open_player(&mut self, stay: Option<&edit::Stay>) {
         self.coming = None;
         let sound = self.take_carried();
+        let written = self.path().and_then(|p| Some((p, self.titles.get(p)?)));
+        let written = written.map(|(p, n)| (Named::of_file(p), n.clone()));
+        let song = self.item.as_mut().and_then(|i| i.song.as_mut());
+        if let Some((s, (bare, n))) = song.zip(written)
+            && s.named == bare
+        {
+            s.named = n;
+        }
         let Some(item) = &self.item else { return };
         let ui = self.ui();
         let session = Arc::clone(&item.session);
@@ -320,10 +348,12 @@ impl App {
             left.position = None;
         }
         let reel = self.item.as_mut().and_then(|i| i.reel.take());
+        // 短片是用户要放才打开的。
+        let asked = self.item.as_ref().is_some_and(|i| i.of_photo);
         match Playing::new(
             &session,
             true,
-            self.auto,
+            self.auto || asked,
             reel,
             left.voice,
             sound,
@@ -333,6 +363,7 @@ impl App {
             Err(e) => self.toast(&ariadne_read::reason(&e.to_string())),
         }
         ui.set_can_play(self.playing.is_some());
+        self.show_peek(None);
         self.resume(video, left);
         if let Some(s) = stay {
             self.settle_time(s);
@@ -363,7 +394,7 @@ impl App {
             && let Some(l) = item.levels.get(level)
         {
             self.level = Some(level);
-            ui.set_cover(Image::from_rgba8(l.clone()));
+            ui.set_cover(loader::image(l.clone()));
         }
     }
 
@@ -542,7 +573,13 @@ impl App {
             self.rows.set_vec(
                 listed
                     .iter()
-                    .map(|p| row(&Named::of_file(p)))
+                    .map(|p| {
+                        row(&self
+                            .titles
+                            .get(p)
+                            .cloned()
+                            .unwrap_or_else(|| Named::of_file(p)))
+                    })
                     .collect::<Vec<_>>(),
             );
             self.listed = listed;
@@ -554,6 +591,7 @@ impl App {
                 self.listed.clone(),
                 at,
                 self.cue.clone(),
+                Arc::clone(&self.titles),
                 self.list_cancel.clone(),
                 move |names| {
                     let _ = tx.send(Reply::Names(seq, names));
@@ -622,7 +660,7 @@ impl App {
             return self.go_along();
         }
         let silence = p.take_silence();
-        let error = p.error();
+        let error = p.take_error();
         // 放完了只管一次：停在末尾的时候改了顺序、换了设置，不再自己放起来。
         let ended = p.ended();
         let ended = ended && !std::mem::replace(&mut self.done, ended);
@@ -645,9 +683,16 @@ impl App {
             match why {
                 S::NoTrack => {}
                 S::Unsupported(c) if song => {
-                    self.toast(&tf!("无法播放：不支持 {codec} 音频", codec = c));
+                    self.toast(&match c.as_str() {
+                        ENCRYPTED | DRM => t!("文件受版权保护，无法播放").to_owned(),
+                        _ => tf!("无法播放：不支持 {codec} 音频", codec = c),
+                    });
                     if self.auto && self.skip_missed() {
                         return;
+                    }
+                    // 没有声音，进度条就别往前走了。
+                    if let Some(p) = self.playing.as_mut().filter(|p| p.is_playing()) {
+                        p.toggle(now);
                     }
                 }
                 S::Unsupported(c) => self.voice_failed(&c),
@@ -794,7 +839,43 @@ impl App {
                 .and_then(Playing::duration)
                 .unwrap_or_default();
             self.ui().set_time_hover(clock(t, d).into());
+            self.peek_at(t, 0);
         }
+    }
+
+    /// 指着进度条时，时间上面放一张那里的小图。还没解出来的，过一会儿再看，看几次就算了。
+    fn peek_at(&mut self, t: Duration, tries: u32) {
+        if self.desk() != Desk::Video {
+            return;
+        }
+        let f = self.playing.as_mut().and_then(|p| p.peek(t));
+        if f.is_none() && tries < 20 {
+            self.after(&self.peek_timer, Duration::from_millis(250), move |a| {
+                a.peek_at(t, tries + 1);
+            });
+        } else {
+            self.peek_timer.stop();
+        }
+        self.show_peek(f);
+    }
+
+    fn show_peek(&mut self, f: Option<FrameRef>) {
+        let same = match (&self.peeked, &f) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return;
+        }
+        let session = self.item.as_ref().map(|i| &i.session);
+        let image = f.as_ref().zip(session).and_then(|(f, s)| {
+            let r = pixels::shown(&**s, f.raster.clone()).ok()?;
+            let px = slint::SharedPixelBuffer::clone_from_slice(&r.data, r.w, r.h);
+            Some(Image::from_rgba8(px))
+        });
+        self.ui().set_time_peek(image.unwrap_or_default());
+        self.peeked = f;
     }
 
     pub fn scrub(&mut self, f: f32) {
@@ -1241,6 +1322,7 @@ impl App {
         let name = self.voices.current().map(|v| v.label.clone());
         self.toast(&match (next, name) {
             (Some(_), Some(n)) => tf!("不支持 {codec} 音频，已切换到：{name}", codec, name = n),
+            _ if matches!(codec, ENCRYPTED | DRM) => t!("仅播放画面：音频受版权保护").to_owned(),
             _ => tf!("仅播放画面：不支持 {codec} 音频", codec),
         });
         if let Some(id) = next {

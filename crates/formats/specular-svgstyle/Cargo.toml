@@ -1,0 +1,16 @@
+[package]
+name = "specular-svgstyle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The CSS and the animation of an SVG document written out as plain attributes, for one moment, for renderers that know neither"
+
+[dependencies]
+# The document's elements and where they are in its text.
+roxmltree = "0.21"
+# Path data and colour names.
+svgtypes = "0.16"
+
+[lints]
+workspace = true

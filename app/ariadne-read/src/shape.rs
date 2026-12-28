@@ -84,6 +84,21 @@ pub fn raw(s: &dyn Session) -> Option<String> {
     own(s)?.raw()
 }
 
+/// 文本文件一共几行；当成书看的没有。
+pub fn lines(s: &dyn Session) -> Option<u64> {
+    own(s)?.lines()
+}
+
+/// 文本文件的这一页从上到下各是第几行（从 0 起）；折行的一行有好几个。
+pub fn rows(s: &dyn Session) -> Vec<u64> {
+    own(s).map(PageSession::rows).unwrap_or_default()
+}
+
+/// 文本文件的第 `n` 行（从 0 起）在哪一页，占这一页从上到下的哪一截（0 到 1）。
+pub fn line(s: &dyn Session, n: u64) -> Option<(u32, f32, f32)> {
+    own(s)?.line(n)
+}
+
 /// 当表格看：不分页，要哪一块画哪一块。
 pub fn table(s: &Arc<dyn Session>) -> Option<Arc<dyn Table>> {
     own(&**s)?.table()

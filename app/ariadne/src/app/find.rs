@@ -2,7 +2,7 @@
 
 use ariadne_read::Jump;
 use ariadne_read::links::{self, Goes};
-use ariadne_read::words::{LinkTarget, PageLink, safe};
+use ariadne_read::words::{How, LinkTarget, PageLink, safe};
 
 use super::*;
 use crate::words::Due;
@@ -20,7 +20,8 @@ impl App {
     pub(super) fn press_page(&mut self, at: (f32, f32), right: bool, more: bool) {
         self.more = more;
         self.turn_timer.stop();
-        let quiet = right || self.show.is_some();
+        // 手指是来拖着纸走的，不选字。
+        let quiet = right || self.show.is_some() || self.hand.on;
         let Some(r) = &mut self.reader else { return };
         r.stop();
         if !quiet && r.words.press(&r.strip.seen(), at, more) && more {
@@ -221,20 +222,45 @@ impl App {
     }
 
     pub(super) fn go_back(&mut self) {
+        let has = self.grid.is_some() || self.reader.is_some();
+        if !self.went_back() && has {
+            self.toast(t!("没有可返回的位置"));
+        }
+    }
+
+    /// 回到跟着链接走之前的地方；没有就返回 false。
+    fn went_back(&mut self) -> bool {
         let ui = self.ui();
         if let Some(g) = &mut self.grid {
             if g.go_back(&ui) {
-                return g.layout(&ui);
+                g.layout(&ui);
+                return true;
             }
         } else if let Some(r) = &mut self.reader
             && r.go_back()
         {
             self.caret_follows();
-            return self.layout();
+            self.layout();
+            return true;
         }
-        let has = self.grid.is_some() || self.reader.is_some();
-        if !self.back_to_file() && has {
-            self.toast(t!("没有可返回的位置"));
+        self.back_to_file()
+    }
+
+    /// 鼠标的侧键：靠后的那个先回到跟着链接走之前的地方，没有就是上一个文件；靠前的是下一个文件。
+    /// 放映时是前后一张。
+    pub fn side_button(&mut self, back: bool) {
+        let ui = self.ui();
+        ui.set_menu(0);
+        if self.options.open {
+            if back {
+                self.back_options();
+            }
+        } else if self.show.is_some() {
+            self.act(if back { Act::PrevPage } else { Act::NextPage });
+        } else if !back {
+            self.act(Act::NextFile);
+        } else if !self.went_back() {
+            self.act(Act::PrevFile);
         }
     }
 
@@ -243,15 +269,31 @@ impl App {
     pub fn press_cell(&mut self, at: (f32, f32), more: bool) {
         self.pressed = at;
         self.more = more;
+        self.hand_down(true);
+        if self.hand.on {
+            return self.on_table(|g, _| g.stop());
+        }
         self.on_table(|g, ui| g.press(ui, at.0, at.1, more));
+    }
+
+    /// 按着拖：鼠标是连着选，手指是滚动。
+    pub fn stretch_cells(&mut self, at: (f32, f32)) {
+        if !self.hand_drag_cells(at) {
+            self.on_table(|g, ui| g.stretch(ui, at.0, at.1));
+        }
     }
 
     /// 松开了：没有拖着选，就是点了一下。
     pub fn release_cell(&mut self, at: (f32, f32)) {
+        self.hand_up();
+        if self.hand_was_busy() {
+            return;
+        }
         let from = self.pressed;
         if self.more || (from.0 - at.0).hypot(from.1 - at.1) >= CLICK {
             return;
         }
+        self.hand_tap_cell(at);
         let ui = self.ui();
         let to = self.grid.as_ref().and_then(|g| g.jump(&ui, at.0, at.1));
         let Some(to) = to.filter(|_| self.first_click()) else {
@@ -442,11 +484,17 @@ impl App {
     }
 
     pub fn find_typed(&mut self, text: &str) {
+        let ui = self.ui();
+        let f = ui.global::<Find>();
+        let how = How {
+            cased: f.get_cased(),
+            whole: f.get_whole(),
+        };
         if let Some(r) = &mut self.reader {
             let (page, pages) = (r.page(), r.strip.count());
-            r.words.find(text, page, pages);
+            r.words.find(text, how, page, pages);
         } else if let Some(g) = &mut self.grid {
-            g.find(text);
+            g.find(text, how);
         }
         self.show_found();
         self.layout();

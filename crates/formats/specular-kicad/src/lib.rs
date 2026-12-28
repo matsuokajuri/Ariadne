@@ -52,9 +52,9 @@ impl Default for Limits {
     }
 }
 
-/// Refusal of a KiCad 4 or 5 board.
+/// Refusal of a board in the format before S-expressions.
 pub const LEGACY_BOARD: &str =
-    "KiCad 5 and older boards are not supported: open the board in KiCad 6 or later and save it.";
+    "Boards of 2012 and older are not supported: open the board in KiCad and save it.";
 /// Refusal of a KiCad 4 or 5 schematic.
 pub const LEGACY_SCHEMATIC: &str = "KiCad 5 and older schematics are not supported: open the schematic in KiCad 6 or later and save it.";
 
@@ -96,9 +96,8 @@ pub fn head_version(head: &[u8]) -> Option<u64> {
     std::str::from_utf8(&digits).ok()?.parse().ok()
 }
 
-/// What a KiCad 4/5 legacy file is ("KiCad 5 board", "KiCad 5 schematic"), so the decoder
-/// can refuse it by name: `PCBNEW-BOARD` boards, S-expression boards older than KiCad 6
-/// (version before 2020) and `EESchema Schematic File` schematics.
+/// What a legacy file that is not read is ("KiCad 5 schematic"), so the decoder can refuse
+/// it by name: `PCBNEW-BOARD` boards and `EESchema Schematic File` schematics.
 pub fn legacy_kind(head: &[u8]) -> Option<&'static str> {
     let s = skip_ws(head);
     if s.starts_with(b"PCBNEW-BOARD") {
@@ -110,9 +109,6 @@ pub fn legacy_kind(head: &[u8]) -> Option<&'static str> {
     if s.starts_with(b"EESchema-LIBRARY") {
         return Some("KiCad 5 symbol library");
     }
-    if is_kicad_pcb(s) && head_version(s).is_some_and(|v| v < BOARD_V6_DEV) {
-        return Some("KiCad 5 board");
-    }
     None
 }
 
@@ -121,6 +117,13 @@ pub const BOARD_V6_DEV: u64 = 20_200_000;
 
 /// The oldest KiCad release that opens a board of `version`.
 pub fn board_release(version: u64) -> &'static str {
+    if version < BOARD_V6_DEV {
+        return if version < 20_160_000 {
+            "KiCad 4"
+        } else {
+            "KiCad 5"
+        };
+    }
     release(version, [20211014, 20221018, 20240108, 20241229])
 }
 
@@ -170,9 +173,8 @@ mod tests {
         );
         assert_eq!(
             legacy_kind(b"(kicad_pcb (version 20171130) (host pcbnew 5)"),
-            Some("KiCad 5 board")
+            None
         );
-        assert_eq!(legacy_kind(b"(kicad_pcb (version 20211014)"), None);
         assert_eq!(
             legacy_kind(b"EESchema Schematic File Version 4\n"),
             Some("KiCad 5 schematic")
@@ -183,6 +185,8 @@ mod tests {
         );
         assert_eq!(board_release(20240108), "KiCad 8");
         assert_eq!(board_release(20210722), "KiCad 6");
+        assert_eq!(board_release(20171130), "KiCad 5");
+        assert_eq!(board_release(4), "KiCad 4");
         assert_eq!(schematic_release(20230819), "KiCad 8");
         assert_eq!(schematic_release(20250610), "KiCad 10");
     }

@@ -34,8 +34,37 @@ pub(crate) struct Builder {
     any_normal: bool,
     /// Set when any vertex was given none.
     missing_normal: bool,
+    pub near: Near,
     /// The memory budget's share of the arrays above, grown as they grow.
     res: specular_core::Reservation,
+}
+
+/// Where a model is put when it lies far from zero, as a survey's does (metres in the
+/// millions): at a point near its first vertex. Single precision keeps a quarter of a metre
+/// there, which would turn every surface into steps.
+#[derive(Default)]
+pub(crate) struct Near {
+    at: Option<[f64; 3]>,
+    /// Something else is placed by the same coordinates.
+    pub fixed: bool,
+}
+
+impl Near {
+    /// Coordinates smaller than this keep a thousandth.
+    const FAR: f64 = 10_000.0;
+
+    pub fn place(&mut self, p: [f64; 3]) -> [f32; 3] {
+        if self.fixed || !p.iter().all(|c| c.is_finite()) {
+            return p.map(|c| c as f32);
+        }
+        let at = *self.at.get_or_insert_with(|| {
+            p.map(|c| match c.abs() < Self::FAR {
+                true => 0.0,
+                false => (c / 1000.0).round() * 1000.0,
+            })
+        });
+        [0, 1, 2].map(|i| (p[i] - at[i]) as f32)
+    }
 }
 
 /// Bytes per vertex across positions, normals, colours, texture coordinates and the normal key.
@@ -62,6 +91,7 @@ impl Builder {
             generator: None,
             any_normal: false,
             missing_normal: false,
+            near: Near::default(),
             res: specular_core::Reservation::none(),
         }
     }
@@ -225,6 +255,7 @@ impl Builder {
         if self.indices.is_empty() {
             return Err(Error::Empty);
         }
+        self.bring_near();
         // Regrouping copies the indices; normals take a pass of their own.
         self.account(self.indices.len() * 4 + self.positions.len() * 12)?;
         let parts = self.group_parts();
@@ -251,6 +282,24 @@ impl Builder {
             title: self.title,
             generator: self.generator,
         })
+    }
+
+    /// Moves a model that lies many times its own size from zero there: what is drawn is
+    /// worked out in single precision as well.
+    fn bring_near(&mut self) {
+        let b = bounds_of(&self.positions, &self.indices);
+        if self.near.fixed || b.is_empty() {
+            return;
+        }
+        let size = b.size().into_iter().fold(0.0, f32::max);
+        let by = [0, 1, 2].map(|i| {
+            let mid = f32::midpoint(b.min[i], b.max[i]);
+            let far = mid.abs() >= Near::FAR as f32 && mid.abs() > 16.0 * size;
+            if far { mid } else { 0.0 }
+        });
+        if by != [0.0; 3] {
+            self.positions.par_iter_mut().for_each(|p| *p = sub(*p, by));
+        }
     }
 
     /// A colour of (nearly) black under a texture that is not there would hide the shape:
@@ -489,9 +538,12 @@ impl Affine {
     }
 
     pub fn point(&self, p: [f32; 3]) -> [f32; 3] {
+        self.exact(p.map(f64::from)).map(|c| c as f32)
+    }
+
+    pub fn exact(&self, p: [f64; 3]) -> [f64; 3] {
         let m = &self.0;
-        let p = p.map(f64::from);
-        [0, 1, 2].map(|r| (m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3]) as f32)
+        [0, 1, 2].map(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3])
     }
 
     pub fn det(&self) -> f64 {

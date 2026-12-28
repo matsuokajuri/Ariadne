@@ -146,7 +146,9 @@ Wenn der Inhalt einer Datei nicht vollständig gelesen werden konnte (zum Beispi
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Inhalt und Miniaturansichten (bei Bildern der Filmstreifen am unteren Rand) · Ebenen, Stimmen und Ansichten · Dateiinformationen |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Suchen · nächster Treffer; mit gedrückter <kbd>Shift</kbd>-Taste vorheriger Treffer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Markierten Text, markierte Zellen oder das aktuelle Bild kopieren · alles markieren |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Gehe zu Seite, in Textdateien zu Zeile |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Zur Position vor dem Öffnen eines Links zurückkehren |
+| Seitentasten der Maus | Zurück zur Stelle vor dem Öffnen eines Links, sonst vorherige Datei · nächste Datei |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Textcursor-Navigation · Kontextmenü |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Aktuelle Datei im Bearbeitungsprogramm öffnen |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Ordner der aktuellen Datei öffnen |
@@ -166,7 +168,7 @@ Die übrigen Tasten dienen der Navigation innerhalb einer Datei; ihre Funktion r
 
 - Video und Musik: <kbd>M</kbd> schaltet den Ton stumm, <kbd>[</kbd> <kbd>]</kbd> verlangsamen und beschleunigen die Wiedergabe, <kbd>V</kbd> blendet Untertitel ein oder aus, <kbd>Z</kbd> <kbd>X</kbd> zeigen Untertitel früher oder später an, <kbd>A</kbd> wechselt die Audiospur, <kbd>B</kbd> legt nacheinander Anfang und Ende einer Wiederholung A-B fest und hebt sie beim dritten Drücken auf, <kbd>,</kbd> <kbd>.</kbd> wechseln zum vorherigen oder nächsten Einzelbild.
 - Medientasten: Solange Musik oder ein Video geöffnet ist, funktionieren die Medientasten der Tastatur für Wiedergabe/Pause, vorherigen und nächsten Titel auch dann, wenn Ariadne im Hintergrund läuft. Der Medienbereich des Systems und der Sperrbildschirm zeigen die aktuelle Wiedergabe an. Dies lässt sich in den Einstellungen deaktivieren.
-- Bilder: <kbd>R</kbd> dreht um 90 Grad. Zeichnungen und Karten: <kbd>M</kbd> dient zum Messen. Tabellen und Zeichnungen: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> wechseln zwischen den Registerkarten am unteren Rand. Tabellen: Halten Sie beim Navigieren <kbd>Shift</kbd> gedrückt, um die Markierung zu erweitern.
+- Bilder, Videos und PDFs: <kbd>R</kbd> dreht um 90 Grad. Bilder, Zeichnungen und Karten: <kbd>D</kbd> dient zum Messen; bei Bildern wird auch die Farbe unter dem Mauszeiger angezeigt. Tabellen und Zeichnungen: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> wechseln zwischen den Registerkarten am unteren Rand. Tabellen: Halten Sie beim Navigieren <kbd>Shift</kbd> gedrückt, um die Markierung zu erweitern.
 - Hohe Bilder: Mausrad, <kbd>↑</kbd> <kbd>↓</kbd> und <kbd>PgUp</kbd> <kbd>PgDn</kbd> scrollen. <kbd>1</kbd> passt das Bild an die Breite an, <kbd>0</kbd> zeigt das ganze Bild.
 - Bei 3D-Modellen, Zeichnungen und Karten dient das Mausrad zum Zoomen; bei CT- und anderen Schichtaufnahmen wechseln Mausrad und Pfeiltasten von Schicht zu Schicht. Mit gedrückter <kbd>Ctrl</kbd>-Taste wird mit dem Mausrad immer gezoomt.
 

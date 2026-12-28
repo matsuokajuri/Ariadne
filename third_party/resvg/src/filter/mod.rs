@@ -365,7 +365,7 @@ fn apply_inner(
         .map(|r| r.to_int_rect())
         .ok_or(Error::InvalidRegion)?;
 
-    // The source pixmap is clamped to `max_bbox` in `render_group`, so the filter
+    // The source pixmap is clamped in `render_group`, so the filter
     // region (derived directly from the unclamped filter rect) can be larger than
     // the buffer we actually render into.
     let source_rect =
@@ -877,7 +877,7 @@ fn apply_image(
     );
 
     let ctx = crate::render::Context {
-        max_bbox: tiny_skia::IntRect::from_xywh(0, 0, region.width(), region.height()).unwrap(),
+        reach: (0, 0),
     };
 
     crate::render::render_nodes(fe.root(), &ctx, transform, &mut pixmap.as_mut());

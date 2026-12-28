@@ -7,6 +7,8 @@ publish = false
 description = "3D meshes for Specular: own STL (ASCII and binary), OBJ with MTL, PLY (ASCII, binary little- and big-endian), glTF 2.0 / GLB and 3MF readers into one indexed triangle model with normals, colours, UVs, materials, units and bounds; size caps, no panics on malformed input, side files only from the model's own folder; a CPU preview renderer for thumbnails"
 
 [dependencies]
+# Names in files that do not say their character set.
+specular-subs = { path = "../../specular-subs" }
 # The memory budget large arrays and unpacked parts reserve from.
 specular-core = { path = "../../specular-core" }
 thiserror = "2"

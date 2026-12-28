@@ -7,6 +7,8 @@ publish = false
 description = "Geospatial data for Specular: coordinate reference systems (a small EPSG table, WKT1/WKT2/PROJJSON names and parameters, exact in-tree inverses of Transverse Mercator/UTM, Mercator, Web Mercator, Lambert conformal conic and Albers), GeoTIFF GeoKeys and GDAL tags, sidecar georeferencing (world files, .prj, GDAL .aux.xml), own Esri ASCII grid, DTED, ENVI, ESRI .hdr raw band and ERDAS IMAGINE readers, and own GeoJSON, Shapefile (with DBF, PRJ, CPG), KML/KMZ, GPX and GeoPackage readers into a feature model and a specular-vector scene with a hit-test index; the EPSG dataset with Helmert datum shifts to WGS 84; MBTiles, PMTiles v3 and Mapbox Vector Tiles"
 
 [dependencies]
+# Names in files that do not say their character set.
+specular-subs = { path = "../../specular-subs" }
 specular-limits = { path = "../../specular-limits" }
 specular-vector = { path = "../../specular-vector" }
 kurbo = "0.13"

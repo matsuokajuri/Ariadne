@@ -51,6 +51,8 @@ pub(crate) struct State {
     /// Every frame is in the ring; the worker has ended.
     pub complete: bool,
     pub error: Option<String>,
+    /// Why the movie ends before its last frame: the one after the end can't be decoded.
+    pub cut: Option<String>,
     /// A frame needed more free RAM than there is: playback stops (with `error`) rather than
     /// looping the frames before it.
     pub memory: Option<specular_core::NeedsMemory>,
@@ -103,6 +105,7 @@ impl Shared {
                 waiting: false,
                 complete: false,
                 error: None,
+                cut: None,
                 memory: None,
                 exited: false,
                 idle: false,
@@ -549,6 +552,7 @@ impl Worker {
                     self.cursor = self.cursor.div_ceil(u64::from(n)) * u64::from(n);
                 }
                 st.end_at(n);
+                st.cut = Some(e.to_string());
                 self.dec_idx = 0;
                 self.need_rewind = true;
             }

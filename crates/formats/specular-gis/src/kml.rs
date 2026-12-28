@@ -139,8 +139,14 @@ pub fn read(data: &[u8], layer_name: &str) -> Result<Dataset, String> {
         ds.warn("content after the end of the KML document was ignored");
     }
     let mut layers: Vec<Layer> = Vec::new();
-    // The container node of each layer: folders of the same name stay apart.
-    let mut containers: Vec<Option<roxmltree::NodeId>> = Vec::new();
+    // The container node of each layer: folders of the same name stay apart, and what is
+    // hidden from what is not.
+    let mut containers: Vec<(Option<roxmltree::NodeId>, bool)> = Vec::new();
+    ds.styles = crate::style::document_styles(&doc);
+    let unseen =
+        |n: Node<'_, '_>| child_text(n, "visibility").is_some_and(|v| v == "0" || v == "false");
+    // Folders already asked: finding out that one says nothing takes all its children.
+    let mut folders: std::collections::HashMap<roxmltree::NodeId, bool> = Default::default();
     // Placemarks inside a geometry (broken files) are not features of their own.
     let placemarks = doc.descendants().filter(|n| {
         n.has_tag_name_local("Placemark")
@@ -158,7 +164,12 @@ pub fn read(data: &[u8], layer_name: &str) -> Result<Dataset, String> {
             .ancestors()
             .skip(1)
             .find(|a| a.has_tag_name_local("Folder") || a.has_tag_name_local("Document"));
-        let key = container.map(|c| c.id());
+        let hidden = unseen(pm)
+            || pm
+                .ancestors()
+                .skip(1)
+                .any(|a| *folders.entry(a.id()).or_insert_with(|| unseen(a)));
+        let key = (container.map(|c| c.id()), hidden);
         let li = match containers.iter().position(|&k| k == key) {
             Some(i) => i,
             None => {
@@ -175,6 +186,7 @@ pub fn read(data: &[u8], layer_name: &str) -> Result<Dataset, String> {
                 let mut l = Layer::new(lname);
                 l.field("Name");
                 l.field("Description");
+                l.hidden = hidden;
                 layers.push(l);
                 layers.len() - 1
             }
@@ -255,6 +267,10 @@ pub fn read(data: &[u8], layer_name: &str) -> Result<Dataset, String> {
     }
     if layers.is_empty() {
         layers.push(Layer::new(layer_name));
+    }
+    // A file with nothing to show at first is opened to be seen all the same.
+    if layers.iter().all(|l| l.hidden) {
+        layers.iter_mut().for_each(|l| l.hidden = false);
     }
     if doc
         .descendants()
@@ -541,6 +557,27 @@ mod tests {
                 .unwrap_err()
                 .starts_with("not valid XML")
         );
+    }
+
+    /// Colours, line widths and what is switched off at first are the file's.
+    #[test]
+    fn styles_and_visibility() {
+        let kml = r##"<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <Style id="s"><LineStyle><color>7f0000ff</color><width>4</width></LineStyle>
+    <PolyStyle><color>ff00ff00</color></PolyStyle></Style>
+  <Folder><name>On</name><Placemark id="a"><styleUrl>#s</styleUrl>
+    <LineString><coordinates>0,0 1,1</coordinates></LineString></Placemark></Folder>
+  <Folder><name>Off</name><visibility>0</visibility><Placemark id="b"><visibility>0</visibility>
+    <Point><coordinates>2,2</coordinates></Point></Placemark></Folder>
+</Document></kml>"##;
+        let d = read(kml.as_bytes(), "x").unwrap();
+        let hidden: Vec<bool> = d.layers.iter().map(|l| l.hidden).collect();
+        assert_eq!(hidden, [false, true]);
+        let of = |id: &str| d.styles.get(id).copied();
+        let line = of("a").or_else(|| of("p0")).expect("a style");
+        assert_eq!(line.stroke, Some([255, 0, 0, 127]));
+        assert_eq!(line.width_px, Some(4.0));
+        assert_eq!(line.fill, Some([0, 255, 0, 255]));
     }
 
     #[test]

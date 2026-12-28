@@ -11,6 +11,126 @@ fn open(xml: &str, set: FontSet) -> Arc<dyn Session> {
     .unwrap()
 }
 
+fn open_bytes(data: Vec<u8>) -> Arc<dyn Session> {
+    open_svg(
+        Arc::new(Source::from_vec("t.svg", data)),
+        FontSet::BundledOnly,
+    )
+    .unwrap()
+}
+
+/// SVGs in the encodings editors leave behind, declared or not.
+#[test]
+fn older_encodings() {
+    let doc = |head: &str| {
+        format!(
+            r##"{head}<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><title>国标编码的说明文字</title><rect id="矩形" width="8" height="8" fill="#0a0"/></svg>"##
+        )
+    };
+    let declared = doc(r#"<?xml version="1.0" encoding="GB2312"?>"#);
+    let wide = doc(r#"<?xml version="1.0" encoding="UTF-16"?>"#);
+    let mut utf16 = vec![0xff, 0xfe];
+    utf16.extend(wide.encode_utf16().flat_map(u16::to_le_bytes));
+    for data in [
+        encoding_rs::GBK.encode(&declared).0.into_owned(),
+        encoding_rs::GBK.encode(&doc("")).0.into_owned(),
+        utf16,
+    ] {
+        let s = open_bytes(data);
+        assert_eq!(px(&render(s.as_ref(), 1), 4, 4), [0, 170, 0, 255]);
+    }
+}
+
+/// What moves is played, and its still picture is the one after everything has come in.
+#[test]
+fn animations_play() {
+    let doc = |body: &str| {
+        let xml = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10">{body}</svg>"#
+        );
+        open(&xml, FontSet::BundledOnly)
+    };
+    let s = doc("<rect width='20' height='10' fill='red'/><script>go()</script>");
+    assert!(s.animation().is_none());
+    assert!(s.info().coding.contains("script not run"));
+    let s = doc(
+        "<style>@keyframes in { from { opacity: 0 } to { opacity: 1 } }
+         rect { animation: in 1s linear }</style><rect width='20' height='10' fill='red'/>",
+    );
+    assert!(s.animation().is_some());
+    assert_eq!(px(&render(s.as_ref(), 1), 5, 5), [255, 0, 0, 255]);
+    let mut frames = s.frames(1).unwrap();
+    let mut seen = Vec::new();
+    let mut length = Duration::ZERO;
+    while let Some(f) = frames.next_frame(&CancelToken::new()) {
+        let f = f.unwrap();
+        length += f.delay;
+        seen.push(px(&f.raster, 5, 5)[3]);
+    }
+    assert_eq!((seen[0], seen.last()), (0, Some(&255)));
+    assert!(seen.is_sorted(), "{seen:?}");
+    let ms = length.as_millis();
+    assert!((1000..=1100).contains(&ms), "{ms} ms");
+}
+
+/// A stroke that keeps its width whatever the scale, also when stretched one way only.
+#[test]
+fn strokes_that_do_not_scale() {
+    let s = open(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 10 100" preserveAspectRatio="none">
+        <path d="M5 0V60" stroke="red" stroke-width="4" vector-effect="non-scaling-stroke"/>
+        <path d="M0 80H10" stroke="red" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>"#,
+        FontSet::BundledOnly,
+    );
+    let r = render(s.as_ref(), 1);
+    // Drawings are drawn larger than they say.
+    let k = r.width / 100;
+    let red = |x, y| px(&r, x, y)[3] == 255;
+    let across = (0..r.width).filter(|x| red(*x, 30 * k)).count();
+    let down = (70 * k..90 * k).filter(|y| red(20 * k, *y)).count();
+    assert_eq!((across as u32, down as u32), (4 * k, 4 * k));
+}
+
+/// Bold and slanted text in a font that has neither (one that comes with Windows, as the
+/// bundled ones have every weight), and text that runs from the right.
+#[test]
+fn made_up_faces_and_direction() {
+    let draw = |set: FontSet, family: &str, attrs: &str| {
+        let s = open(
+            &format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="30"><text x="40" y="24" font-size="24" font-family="{family}" {attrs}>lH</text></svg>"#
+            ),
+            set,
+        );
+        let r = render(s.as_ref(), 1);
+        let k = r.width / 80;
+        let dark = |x: u32, y: u32| u32::from(px(&r, x * k, y * k)[3]);
+        let sum = |top: u32| -> u32 {
+            let all = (top..top + 10).flat_map(|y| (0..80).map(move |x| (x, y)));
+            all.map(|(x, y)| dark(x, y) * x).sum::<u32>()
+        };
+        let ink: u32 = (0..30).flat_map(|y| (0..80).map(move |x| dark(x, y))).sum();
+        let left = (0..80).find(|x| (0..30).any(|y| dark(*x, y) > 60)).unwrap();
+        // How far right the upper half is of the lower one.
+        (ink, left, i64::from(sum(5)) - i64::from(sum(15)))
+    };
+    let own = specular_theme::fonts::UI_FAMILY;
+    assert!(draw(FontSet::BundledOnly, own, "").1 >= 40);
+    assert!(draw(FontSet::BundledOnly, own, "direction='rtl'").1 < 20);
+    let name = "Segoe UI Symbol";
+    let there = fonts(FontSet::System)
+        .db
+        .faces()
+        .any(|f| f.families[0].0 == name);
+    if there {
+        let plain = draw(FontSet::System, name, "");
+        let heavy = draw(FontSet::System, name, "font-weight='700'");
+        let slanted = draw(FontSet::System, name, "font-style='italic'");
+        assert!(heavy.0 > plain.0 * 11 / 10, "{plain:?} {heavy:?}");
+        assert!(slanted.2 > plain.2, "{plain:?} {slanted:?}");
+    }
+}
+
 fn render(s: &dyn Session, scale: u32) -> Raster {
     s.decode(&DecodeRequest::full(scale), &CancelToken::new())
         .unwrap()
@@ -178,7 +298,10 @@ fn timings() {
         let _ = render(s.as_ref(), 4);
     });
     let scan = best(&mut || {
-        assert!(!needs_fonts(plain.as_bytes()) && svg_css::resolve_vars(&plain).is_none());
+        assert!(
+            !needs_fonts(plain.as_bytes())
+                && specular_svgstyle::Document::read(&plain, &[]).is_none()
+        );
     });
     eprintln!(
         "text-less SVG ({} KB, 4000 paths), open + render 400×300: old path {old:.2} ms, new {new:.2} ms (pre-scans {scan:.3} ms)",

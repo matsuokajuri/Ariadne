@@ -141,6 +141,10 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             crate::aloud::who::pretend(rest == "on");
             app.borrow_mut().look_for_reader();
         }
+        // 当作显卡驱动重置了。
+        "reset" => crate::anew::lose(),
+        // 之后的 down、move、up 当作手指（on）还是鼠标。
+        "finger" => crate::touch::pretend(rest == "on"),
         "key" => press(key(rest)),
         "ctrl" | "shift" | "alt" => {
             let held = match cmd {

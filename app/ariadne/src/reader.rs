@@ -97,6 +97,8 @@ enum Got {
         tone: u8,
         print: Result<Print, String>,
         notes: String,
+        /// 文本文件的这一页从上到下各是第几行。
+        rows: Vec<u64>,
         /// 文档里有图片解不开。
         lost: bool,
         /// 这一页的画面缺了一截。
@@ -211,6 +213,7 @@ impl Studio {
                 tone,
                 print: Err(t!("解码时出错，文件可能已损坏").to_owned()),
                 notes: String::new(),
+                rows: Vec::new(),
                 lost: false,
                 torn: false,
             },
@@ -261,6 +264,10 @@ impl Studio {
                         .as_ref()
                         .is_some_and(|s| ariadne_read::lost_pictures(&**s)),
                     torn: cut,
+                    rows: leaf
+                        .as_ref()
+                        .map(|s| ariadne_read::rows(&**s))
+                        .unwrap_or_default(),
                     notes: leaf
                         .and_then(|s| ariadne_read::notes(&*s).map(str::to_owned))
                         .unwrap_or_default(),
@@ -458,6 +465,10 @@ pub struct Reader {
     /// 画过的页有的缺了一截。
     pub torn: bool,
     notes: HashMap<u32, String>,
+    /// 文本文件一共几行，近处几页从上到下各是第几行。
+    lines: Option<u64>,
+    rows: HashMap<u32, Vec<u64>>,
+    doc: Arc<dyn Session>,
     /// 还没量过大小的从哪一页起；`None` 是都量过了。
     unmeasured: Option<u32>,
     slots: Slots<u32>,
@@ -612,6 +623,8 @@ impl Reader {
         d.set_faults(ModelRc::from(Rc::clone(&faults)));
         d.set_thumb_aspect(size.1 / size.0.max(1.0));
         let numbers = Numbers::of(&*doc);
+        let lines = ariadne_read::lines(&*doc).filter(|_| desk == Desk::Text);
+        d.set_by_line(lines.is_some());
         let thumbs = Rc::new(Thumbs {
             sizes: RefCell::new(sizes),
             have: RefCell::default(),
@@ -641,6 +654,9 @@ impl Reader {
             lost: false,
             torn: false,
             notes: HashMap::new(),
+            lines,
+            rows: HashMap::new(),
+            doc: Arc::clone(&doc),
             unmeasured: (!same && pages > 1).then_some(0),
             slots,
             details,
@@ -703,12 +719,14 @@ impl Reader {
                     tone,
                     print,
                     notes,
+                    rows,
                     lost,
                     torn,
                 } => {
                     self.lost |= lost;
                     self.torn |= torn;
                     self.notes.insert(n, notes);
+                    self.rows.insert(n, rows);
                     match print {
                         Ok(p) => {
                             self.broken.remove(&n);
@@ -719,7 +737,7 @@ impl Reader {
                                     tone,
                                     whole: p.whole,
                                     version,
-                                    image: Image::from_rgba8(p.pixels),
+                                    image: loader::image(p.pixels),
                                 },
                             );
                         }
@@ -735,7 +753,7 @@ impl Reader {
                     pixels,
                 } => match pixels {
                     Some(p) => {
-                        let image = Image::from_rgba8(p);
+                        let image = loader::image(p);
                         self.parts.insert(n, (part, tone, version, image));
                     }
                     None => {
@@ -753,7 +771,7 @@ impl Reader {
                     if pixels.is_none() {
                         self.thumbs.broken.borrow_mut().insert(n);
                     }
-                    let image = pixels.map(Image::from_rgba8).unwrap_or_default();
+                    let image = pixels.map(loader::image).unwrap_or_default();
                     have.insert(n, (tone, image));
                     drop(have);
                     self.thumbs.notify.row_changed(n as usize);
@@ -902,6 +920,7 @@ impl Reader {
         self.pages.retain(|p, _| near.contains(p));
         self.parts.retain(|p, _| near.contains(p));
         self.notes.retain(|p, _| near.contains(p));
+        self.rows.retain(|p, _| near.contains(p));
     }
 
     fn show(&mut self, ui: &AppWindow, seen: &[Placed]) {
@@ -974,13 +993,24 @@ impl Reader {
         let fresh = page != self.page;
         self.page = page;
         if fresh {
-            d.set_page_no(self.numbers.called(page).into());
+            if self.lines.is_none() {
+                d.set_page_no(self.numbers.called(page).into());
+            }
             let real = self.numbers.printed(page).map(|_| page + 1);
             d.set_page_real(real.map(|n| n.to_string()).unwrap_or_default().into());
             d.set_thumb_at(page as i32);
             ui.invoke_reveal_page();
         }
-        d.set_pages(format!("{n}").into());
+        match self.lines {
+            // 文本文件说第几行，不说第几页。
+            Some(all) => {
+                if let Some(line) = self.top_line(seen) {
+                    d.set_page_no((line + 1).to_string().into());
+                }
+                d.set_pages(all.to_string().into());
+            }
+            None => d.set_pages(n.to_string().into()),
+        }
         d.set_percent(format!("{:.0}%", self.strip.place_end() * 100.0).into());
         // 正看的那页的备注；还没读到时先留着上一页的，画面不跳。
         if let Some(t) = self.notes.get(&page) {
@@ -1002,6 +1032,28 @@ impl Reader {
             Fit::Page => 1,
             Fit::Free(_) => 2,
         });
+    }
+
+    /// 窗口最上面的是第几行。
+    fn top_line(&self, seen: &[Placed]) -> Option<u64> {
+        let p = seen.iter().find(|p| p.y + p.h > 1.0)?;
+        let rows = self.rows.get(&p.page)?;
+        let step = p.h / rows.len().max(1) as f32;
+        // 露出不到一半的那行不算。
+        let at = ((-p.y).max(0.0) / step + 0.5) as usize;
+        rows.get(at.min(rows.len().checked_sub(1)?)).copied()
+    }
+
+    /// 文本文件一共几行；不按行看的没有。
+    pub fn lines(&self) -> Option<u64> {
+        self.lines
+    }
+
+    /// 让第 `n` 行（从 0 起）到最上面。
+    pub fn go_line(&mut self, n: u64) {
+        if let Some((page, top, _)) = ariadne_read::line(&*self.doc, n) {
+            self.strip.go_to(page, top);
+        }
     }
 
     pub fn page(&self) -> u32 {
@@ -1038,6 +1090,11 @@ impl Reader {
 
     pub fn stop(&mut self) {
         self.glide.stop();
+    }
+
+    /// 手指松开时走得这么快（一秒多少逻辑像素），接着滑一段。
+    pub fn fling(&mut self, speed: f32) {
+        self.glide.fling(speed);
     }
 
     /// 选着字拖出了窗口的上边或下边：纸往那边走，离得越远走得越快。

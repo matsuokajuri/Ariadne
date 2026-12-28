@@ -4,12 +4,14 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use fontique::Blob;
-use harfrust::{ShapeOptions, ShaperData, ShaperInstance, UnicodeBuffer};
+use harfrust::{Direction, ShapeOptions, ShaperData, ShaperInstance, UnicodeBuffer};
 use parley::FontData;
 use skrifa::raw::types::F2Dot14;
 use specular_core::{CancelToken, Source};
 use specular_decode::{ContentsEntry, DecodeError, Format, Result, Session};
 use specular_font::{Container, Face, FontFile, Limits, OutlineKind};
+use unicode_bidi::BidiInfo;
+use unicode_script::{Script, UnicodeScript};
 
 use crate::page::{Glyphs, Mark, Pages, Rgba, Sheet, session, shifted};
 use crate::typeset::{Look, setter};
@@ -291,6 +293,49 @@ fn covers(face: &Face, text: &str) -> bool {
         .all(|c| c.is_whitespace() || face.glyph_index(c).is_some_and(|g| g != 0))
 }
 
+/// 一行分成几段，从左到右排着；每段只有一种文字、一个方向（真：从右往左）。
+fn runs(text: &str) -> Vec<(std::ops::Range<usize>, bool)> {
+    let bidi = BidiInfo::new(text, None);
+    let mut out = Vec::new();
+    for p in &bidi.paragraphs {
+        let (levels, parts) = bidi.visual_runs(p, p.range.clone());
+        for part in parts {
+            let rtl = levels[part.start].is_rtl();
+            let from = out.len();
+            let (mut start, mut now) = (part.start, None);
+            for (i, c) in text[part.clone()].char_indices() {
+                // 空格、标点跟着前面的文字；假名和汉字算一种。
+                let s = match c.script() {
+                    Script::Common | Script::Inherited | Script::Unknown => continue,
+                    Script::Hiragana | Script::Katakana => Script::Han,
+                    s => s,
+                };
+                if now.is_some_and(|n| n != s) {
+                    out.push((start..part.start + i, rtl));
+                    start = part.start + i;
+                }
+                now = Some(s);
+            }
+            out.push((start..part.end, rtl));
+            if rtl {
+                out[from..].reverse();
+            }
+        }
+    }
+    out
+}
+
+fn buffer(text: &str, rtl: bool) -> UnicodeBuffer {
+    let mut b = UnicodeBuffer::new();
+    b.push_str(text);
+    b.guess_segment_properties();
+    b.set_direction(match rtl {
+        true => Direction::RightToLeft,
+        false => Direction::LeftToRight,
+    });
+    b
+}
+
 /// 用字体本身排一行字，返回它的宽度；超出 `room` 的不画。
 struct Setter<'a> {
     font: skrifa::FontRef<'a>,
@@ -317,16 +362,15 @@ impl<'a> Setter<'a> {
     /// 一行放得下几个字节，尽量在空格处断开。至少一个字。
     fn fits(&self, text: &str, size: f32, room: f32) -> usize {
         let shaper = self.shaper.shaper(&self.font).build();
-        let mut buffer = UnicodeBuffer::new();
-        buffer.push_str(text);
-        buffer.guess_segment_properties();
-        let out = shaper.shape(buffer, ShapeOptions::new());
-        let mut steps: Vec<(usize, f32)> = out
-            .glyph_infos()
-            .iter()
-            .zip(out.glyph_positions())
-            .map(|(g, p)| (g.cluster as usize, p.x_advance as f32 * size / self.em))
-            .collect();
+        let mut steps: Vec<(usize, f32)> = Vec::new();
+        for (run, rtl) in runs(text) {
+            let out = shaper.shape(buffer(&text[run.clone()], rtl), ShapeOptions::new());
+            let all = out.glyph_infos().iter().zip(out.glyph_positions());
+            steps.extend(all.map(|(g, p)| {
+                let step = p.x_advance as f32 * size / self.em;
+                (run.start + g.cluster as usize, step)
+            }));
+        }
         // 从右往左的文字，次序是反的。
         steps.sort_by_key(|s| s.0);
         let mut pen = 0.0;
@@ -362,10 +406,6 @@ impl<'a> Setter<'a> {
             .shaper(&self.font)
             .instance(instance.as_ref())
             .build();
-        let mut buffer = UnicodeBuffer::new();
-        buffer.push_str(text);
-        buffer.guess_segment_properties();
-        let out = shaper.shape(buffer, ShapeOptions::new());
         let k = size / self.em;
         let coords: Arc<[i16]> = instance
             .iter()
@@ -374,17 +414,20 @@ impl<'a> Setter<'a> {
             .collect();
         let mut at = Vec::new();
         let mut pen = 0.0;
-        for (g, p) in out.glyph_infos().iter().zip(out.glyph_positions()) {
-            let step = p.x_advance as f32 * k;
-            if pen + step > room {
-                break;
+        'line: for (run, rtl) in runs(text) {
+            let out = shaper.shape(buffer(&text[run], rtl), ShapeOptions::new());
+            for (g, p) in out.glyph_infos().iter().zip(out.glyph_positions()) {
+                let step = p.x_advance as f32 * k;
+                if pen + step > room {
+                    break 'line;
+                }
+                at.push((
+                    g.glyph_id,
+                    x + pen + p.x_offset as f32 * k,
+                    y - p.y_offset as f32 * k,
+                ));
+                pen += step;
             }
-            at.push((
-                g.glyph_id,
-                x + pen + p.x_offset as f32 * k,
-                y - p.y_offset as f32 * k,
-            ));
-            pen += step;
         }
         self.glyphs(size, coords, at);
         pen
@@ -1018,6 +1061,26 @@ const BLOCKS: &[(u32, u32, ariadne_lang::Key)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lines_in_two_directions() {
+        let of = |t: &str| {
+            let all = runs(t).into_iter();
+            all.map(|(r, rtl)| (t[r].to_owned(), rtl))
+                .collect::<Vec<_>>()
+        };
+        let run = |t: &str, rtl| (t.to_owned(), rtl);
+        assert_eq!(of("Aa 123"), [run("Aa 123", false)]);
+        assert_eq!(of("かな漢字"), [run("かな漢字", false)]);
+        // 从右往左的一段在它原来的位置上，自己反着走。
+        assert_eq!(
+            of("Aa אבג 永"),
+            [run("Aa ", false), run("אבג", true), run(" 永", false)]
+        );
+        // 开头是从右往左的：整行从右边开始。
+        assert_eq!(of("אב Aa"), [run("Aa", false), run("אב ", true)]);
+        assert_eq!(of("Aa हि"), [run("Aa ", false), run("हि", false)]);
+    }
 
     #[test]
     fn blocks_are_in_order() {

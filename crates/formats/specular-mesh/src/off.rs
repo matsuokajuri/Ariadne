@@ -7,8 +7,8 @@
 //!
 //! Refused by name: binary OFF and `nOFF` (any dimension).
 
-use crate::builder::Builder;
-use crate::text::{f32_of, i64_of, lines, tokens};
+use crate::builder::{Builder, Near};
+use crate::text::{f32_of, far_of, i64_of, lines, tokens};
 use crate::{Limits, Mesh, Result, bad};
 
 /// Geomview's default face colour (when some faces have one and others not).
@@ -116,19 +116,25 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         )));
     }
     let mut pos: Vec<[f32; 3]> = Vec::with_capacity(nv.min(1 << 20));
+    let mut near = Near::default();
     let mut norms: Vec<Option<[f32; 3]>> = Vec::new();
     let mut vcols: Vec<Option<[u8; 4]>> = Vec::new();
     for _ in 0..nv {
         let Some(l) = ls.next() else {
             return bad("OFF file ends inside its vertices");
         };
-        let v: Vec<f32> = tokens(l).filter_map(f32_of).collect();
+        let far: Vec<f64> = tokens(l).filter_map(far_of).collect();
+        let v: Vec<f32> = far.iter().map(|c| *c as f32).collect();
         let dim = if kw.four { 4 } else { 3 };
         if v.len() < dim {
             return bad("OFF vertex with too few coordinates");
         }
-        let w = if kw.four && v[3] != 0.0 { v[3] } else { 1.0 };
-        pos.push([v[0] / w, v[1] / w, v[2] / w]);
+        let w = if kw.four && far[3] != 0.0 {
+            far[3]
+        } else {
+            1.0
+        };
+        pos.push(near.place([far[0] / w, far[1] / w, far[2] / w]));
         let mut at = dim;
         norms.push(if kw.n && v.len() >= at + 3 {
             let n = [v[at], v[at + 1], v[at + 2]];

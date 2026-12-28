@@ -146,7 +146,9 @@ RealVideo 8–10 和 HD（大多數 RMVB 使用這類編碼）沒有可公開取
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 目錄和縮圖（圖片為底部的底片列） · 圖層、聲部和視角 · 檔案資訊 |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 尋找 · 下一個相符項目，同時按住 <kbd>Shift</kbd> 則為上一個 |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 複製選取的文字、儲存格或目前的圖片 · 全選 |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | 移至指定的頁面，文字檔則為指定的行 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | 返回開啟連結前的位置 |
+| 滑鼠側鍵 | 返回開啟連結前的位置，沒有時切換到上一個檔案 · 下一個檔案 |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | 游標瀏覽 · 快顯功能表 |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | 使用編輯軟體開啟目前的檔案 |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | 開啟目前檔案的所在位置 |
@@ -166,7 +168,7 @@ RealVideo 8–10 和 HD（大多數 RMVB 使用這類編碼）沒有可公開取
 
 - 影片和音樂：<kbd>M</kbd> 靜音，<kbd>[</kbd> <kbd>]</kbd> 減慢、加快播放，<kbd>V</kbd> 顯示或關閉字幕，<kbd>Z</kbd> <kbd>X</kbd> 字幕提前、延後，<kbd>A</kbd> 切換音軌，<kbd>B</kbd> 依序設定 A-B 重複播放的起點和終點，第三次按下時取消，<kbd>,</kbd> <kbd>.</kbd> 上一個、下一個影格。
 - 媒體鍵：播放音樂或影片時，即使 Ariadne 位於背景，鍵盤上的播放/暫停、上一個和下一個媒體鍵同樣有效；系統媒體面板和鎖定畫面上會顯示正在播放的內容。可在設定中關閉。
-- 圖片：<kbd>R</kbd> 旋轉 90 度。圖面和地圖：<kbd>M</kbd> 測量。表格和圖面：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切換底部的索引標籤。表格：按住 <kbd>Shift</kbd> 並移動可擴大選取範圍。
+- 圖片、影片和 PDF：<kbd>R</kbd> 旋轉 90 度。圖片、圖面和地圖：<kbd>D</kbd> 測量；圖片也會顯示指標處的色彩。表格和圖面：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切換底部的索引標籤。表格：按住 <kbd>Shift</kbd> 並移動可擴大選取範圍。
 - 長圖：使用滾輪、<kbd>↑</kbd> <kbd>↓</kbd> 和 <kbd>PgUp</kbd> <kbd>PgDn</kbd> 捲動，<kbd>1</kbd> 符合頁寬，<kbd>0</kbd> 顯示整張圖片。
 - 3D 模型、圖面和地圖使用滑鼠滾輪縮放；CT 等斷層掃描影像使用滑鼠滾輪和方向鍵逐層切換。按住 <kbd>Ctrl</kbd> 並捲動滾輪時一律為縮放。
 

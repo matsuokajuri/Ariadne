@@ -886,3 +886,163 @@ fn threemf_parts_reserve_their_unpacked_size() {
         r.err()
     );
 }
+
+/// A triangle with this material, and texture coordinates.
+fn gltf_painted(material: &str, more: &str) -> Vec<u8> {
+    let mut bin = Vec::new();
+    for v in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bin.extend(v.to_le_bytes());
+    }
+    for v in [0.0f32, 0.0, 1.0, 0.0, 0.0, 1.0] {
+        bin.extend(v.to_le_bytes());
+    }
+    let uri = fixtures::base64(&bin);
+    format!(
+        r#"{{"asset":{{"version":"2.0"}},"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+        "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"material":0}}]}}],
+        "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}},
+        {{"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"}}],
+        "bufferViews":[{{"buffer":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":24}}],
+        "buffers":[{{"byteLength":60,"uri":"data:application/octet-stream;base64,{uri}"}}],
+        "materials":[{material}]{more}}}"#
+    )
+    .into_bytes()
+}
+
+#[test]
+fn gltf_alpha_modes() {
+    let of = |m: &str| {
+        let m = read_ok(MeshFormat::Gltf, &gltf_painted(m, ""), &NoResolver);
+        m.materials[0].cover(None)
+    };
+    let color = r#""pbrMetallicRoughness":{"baseColorFactor":[1,0,0,0.4]}"#;
+    assert_eq!(
+        of(&format!("{{{color}}}")),
+        Cover::Opaque,
+        "alpha is to be ignored"
+    );
+    assert_eq!(
+        of(&format!(
+            r#"{{{color},"alphaMode":"MASK","alphaCutoff":0.25}}"#
+        )),
+        Cover::Mask(0.25)
+    );
+    let blend = |front| Cover::Blend {
+        texture: true,
+        front,
+    };
+    assert_eq!(
+        of(&format!(r#"{{{color},"alphaMode":"BLEND"}}"#)),
+        blend(true)
+    );
+    let both = format!(r#"{{{color},"alphaMode":"BLEND","doubleSided":true}}"#);
+    assert_eq!(of(&both), blend(false));
+}
+
+#[test]
+fn gltf_surfaces_that_are_only_light() {
+    let of = |m: &str| {
+        let m = read_ok(MeshFormat::Gltf, &gltf_painted(m, ""), &NoResolver);
+        (m.materials[0].base_color, m.materials[0].unlit)
+    };
+    let black = r#""pbrMetallicRoughness":{"baseColorFactor":[0,0,0,1]}"#;
+    let (c, unlit) = of(&format!(r#"{{{black},"emissiveFactor":[0,0.5,1]}}"#));
+    assert!(unlit && c == [0.0, 0.5, 1.0, 1.0], "{c:?}");
+    let (c, unlit) = of(&format!("{{{black}}}"));
+    assert!(!unlit && c == [0.0, 0.0, 0.0, 1.0]);
+    let old = r#"{"extensions":{"KHR_materials_pbrSpecularGlossiness":{"diffuseFactor":[0.2,0.4,0.6,1]}}}"#;
+    assert_eq!(of(old).0, [0.2, 0.4, 0.6, 1.0]);
+    assert!(of(r#"{"extensions":{"KHR_materials_unlit":{}}}"#).1);
+}
+
+#[test]
+fn gltf_texture_transform_moves_the_coordinates() {
+    let more = r#","textures":[{"source":0}],"images":[{"uri":"a.png"}]"#;
+    let of = |ext: &str| {
+        let m = format!(r#"{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0{ext}}}}}}}"#);
+        let r = map(&[("a.png", b"\x89PNG\r\n\x1a\n".to_vec())]);
+        let m = read_ok(MeshFormat::Gltf, &gltf_painted(&m, more), &r);
+        m.uvs.expect("coordinates")
+    };
+    let plain = of("");
+    let moved =
+        of(r#","extensions":{"KHR_texture_transform":{"offset":[0.5,0.25],"scale":[2,4]}}"#);
+    for (a, b) in plain.iter().zip(&moved) {
+        assert!((a[0] * 2.0 + 0.5 - b[0]).abs() < 1e-5, "{a:?} {b:?}");
+        assert!((a[1] * 4.0 + 0.25 - b[1]).abs() < 1e-5, "{a:?} {b:?}");
+    }
+}
+
+/// Without a mode of its own, a surface is as see-through as its colour says; a texture's
+/// alpha counts for nothing, and a number that would hide everything is a mistake.
+#[test]
+fn alpha_without_a_mode() {
+    let of = |a: f32| Material {
+        base_color: [1.0, 1.0, 1.0, a],
+        ..Material::default()
+    };
+    let glass = Cover::Blend {
+        texture: false,
+        front: false,
+    };
+    assert_eq!(of(0.5).cover(None), glass);
+    assert_eq!(of(1.0).cover(None), Cover::Opaque);
+    assert_eq!(of(0.0).cover(None), Cover::Opaque);
+    assert_eq!(of(1.0).cover(Some((100, 255))), glass);
+    assert_eq!(of(1.0).cover(Some((0, 0))), Cover::Opaque);
+}
+
+/// Metres in the millions, as a survey writes them: nothing of the shape is lost, and the
+/// model lies near zero.
+#[test]
+fn models_far_from_zero_keep_their_detail() {
+    let at = |x: f64, y: f64| format!("{:.3} {:.3} 12.5", 512_345.0 + x, 4_678_901.0 + y);
+    let corners = [at(0.0, 0.0), at(0.125, 0.0), at(0.0, 0.375)];
+    let obj = format!(
+        "v {}\nv {}\nv {}\nf 1 2 3\n",
+        corners[0], corners[1], corners[2]
+    );
+    let stl = format!(
+        "solid a\nfacet normal 0 0 1\nouter loop\nvertex {}\nvertex {}\nvertex {}\nendloop\nendfacet\nendsolid\n",
+        corners[0], corners[1], corners[2]
+    );
+    let ply = format!(
+        "ply\nformat ascii 1.0\nelement vertex 3\nproperty double x\nproperty double y\nproperty double z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n{}\n{}\n{}\n3 0 1 2\n",
+        corners[0], corners[1], corners[2]
+    );
+    let all = [
+        (MeshFormat::Obj, obj),
+        (MeshFormat::Stl, stl),
+        (MeshFormat::Ply, ply),
+    ];
+    for (f, text) in all {
+        let m = read_ok(f, text.as_bytes(), &NoResolver);
+        let size = m.bounds.size();
+        assert!((size[0] - 0.125).abs() < 1e-6, "{f:?} {size:?}");
+        assert!((size[1] - 0.375).abs() < 1e-6, "{f:?} {size:?}");
+        assert!(m.bounds.max.iter().all(|c| c.abs() < 1000.0), "{f:?}");
+    }
+    // Moved there by the scene, or stored that far away.
+    let far = gltf_painted("{}", "");
+    let far = String::from_utf8(far).unwrap();
+    let far = far.replace(
+        r#"{"mesh":0}"#,
+        r#"{"mesh":0,"translation":[512345,4678901,0]}"#,
+    );
+    let m = read_ok(MeshFormat::Gltf, far.as_bytes(), &NoResolver);
+    assert_eq!(m.bounds.size(), [1.0, 1.0, 0.0]);
+    assert!(m.bounds.max[1].abs() < 1000.0);
+}
+
+#[test]
+fn a_model_that_moves_says_so() {
+    let still = |more: &str| {
+        let m = read_ok(MeshFormat::Gltf, &gltf_painted("{}", more), &NoResolver);
+        m.notes.iter().any(|n| n == STILL)
+    };
+    assert!(!still(""));
+    assert!(!still(r#","animations":[{"channels":[],"samplers":[]}]"#));
+    assert!(still(
+        r#","animations":[{"channels":[{"sampler":0,"target":{"node":0,"path":"rotation"}}],"samplers":[{}]}]"#
+    ));
+}

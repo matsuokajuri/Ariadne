@@ -306,6 +306,7 @@ fn textures_and_y_up() {
             name: "checker".into(),
             base_color: [1.0; 4],
             texture: Some(0),
+            ..Material::default()
         }],
         up: Up::Y,
         bounds: Bounds {
@@ -1461,4 +1462,50 @@ fn points_behind_a_mesh_are_hidden() {
             }
         }
     }
+}
+
+/// Through half of a red pane in front of it the wall still shows; the other half is cut out
+/// by its mask, and there is nothing but the wall.
+#[test]
+fn see_through_surfaces() {
+    use specular_mesh::{Alpha, Material};
+    let Some(mut h) = Harness::new() else { return };
+    let mut m = wall();
+    let paint = |c: [f32; 4], alpha| Material {
+        base_color: c,
+        alpha,
+        unlit: true,
+        ..Material::default()
+    };
+    m.materials = vec![
+        paint([0.0, 0.0, 1.0, 1.0], Alpha::Opaque),
+        paint([1.0, 0.0, 0.0, 0.5], Alpha::Blend { front: false }),
+        paint([1.0, 0.0, 0.0, 0.2], Alpha::Mask(0.5)),
+    ];
+    m.parts[0].material = Some(0);
+    for (n, (from, to)) in [(-2.0, 0.0), (0.0, 2.0)].into_iter().enumerate() {
+        let first = m.positions.len() as u32;
+        for (x, z) in [(from, 0.0), (to, 0.0), (to, 2.0), (from, 2.0)] {
+            m.positions.push([x, -0.5, z]);
+            m.normals.push([0.0, -1.0, 0.0]);
+        }
+        m.indices.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
+        m.parts.push(Part {
+            first: 2 + 2 * n as u32,
+            count: 2,
+            material: Some(1 + n as u32),
+        });
+    }
+    m.bounds.min[1] = -0.5;
+    let mut v = view(&m, Shading::Shaded, Projection::Orthographic);
+    v.grid = false;
+    let b = canonical_bounds(&m);
+    let (w, hh) = (f64::from(SIZE.0), f64::from(SIZE.1));
+    v.camera.look(StandardView::Front, &b, w, hh);
+    let s = shot(&mut h, &m, &[], v);
+    let (y, x) = (SIZE.1 / 2, SIZE.0 / 2);
+    let through = px(&s, x - SIZE.0 / 8, y);
+    let open = px(&s, x + SIZE.0 / 8, y);
+    assert!(through[0] > 60 && through[2] > 60, "both show: {through:?}");
+    assert!(open[0] < 40 && open[2] > 200, "only the wall: {open:?}");
 }

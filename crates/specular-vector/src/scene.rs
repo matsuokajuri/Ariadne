@@ -365,6 +365,8 @@ impl Units {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Color {
     Rgb(u8, u8, u8),
+    /// See-through: straight alpha.
+    Rgba(u8, u8, u8, u8),
     /// ACI 7: white on a dark background, black on a light one.
     Foreground,
     /// The background colour (wipeouts).
@@ -378,12 +380,28 @@ impl Color {
     /// The colour on a background: `dark` true for a dark one.
     pub fn on(self, dark: bool, background: [u8; 3]) -> [u8; 3] {
         match self {
-            Color::Rgb(r, g, b) => [r, g, b],
+            Color::Rgb(r, g, b) | Color::Rgba(r, g, b, _) => [r, g, b],
             Color::Foreground if dark => [255, 255, 255],
             Color::Foreground => [0, 0, 0],
             Color::Background | Color::Clear => background,
         }
     }
+
+    pub fn alpha(self) -> u8 {
+        match self {
+            Color::Rgba(_, _, _, a) => a,
+            _ => 255,
+        }
+    }
+}
+
+/// Lineweights from here on are widths on the screen whatever the zoom, in hundredths of a
+/// CSS pixel ([`screen_weight`]).
+pub const LW_SCREEN: Lineweight = 10_000;
+
+/// The lineweight of a line always `px` CSS pixels wide (200 at most).
+pub fn screen_weight(px: f32) -> Lineweight {
+    LW_SCREEN + (px.clamp(0.0, 200.0) * 100.0).round() as Lineweight
 }
 
 /// A lineweight in hundredths of a millimetre; [`LW_DEFAULT`] when the drawing uses the
@@ -849,6 +867,9 @@ impl TextBlock {
                 s.push('\n');
             }
             for sp in &p.spans {
+                if matches!(sp.stack, Stack::Lower { .. }) {
+                    s.push('/');
+                }
                 s.push_str(&sp.text);
             }
         }
@@ -861,6 +882,17 @@ pub struct Paragraph {
     pub spans: Vec<Span>,
     /// Paragraph alignment (MTEXT `\pq`); the block's otherwise.
     pub align: Option<HAlign>,
+}
+
+/// Whether a run stands above or below another (MTEXT `\S`: fractions, tolerances).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Stack {
+    #[default]
+    No,
+    /// The next run goes below this one.
+    Upper,
+    /// Below the run before. `bar`: a fraction, with a line between and both centred.
+    Lower { bar: bool },
 }
 
 /// A run of text in one style.
@@ -883,6 +915,9 @@ pub struct Span {
     pub strike: bool,
     /// A font family named inline (MTEXT `\f`), overriding the style's font.
     pub family: Option<String>,
+    /// How far its baseline is above the line's, in drawing units.
+    pub rise: f64,
+    pub stack: Stack,
 }
 
 impl Span {
@@ -900,6 +935,8 @@ impl Span {
             overline: false,
             strike: false,
             family: None,
+            rise: 0.0,
+            stack: Stack::No,
         }
     }
 }

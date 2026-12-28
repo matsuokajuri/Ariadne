@@ -413,7 +413,7 @@ fn vertices(el: &Element, body: &mut Body, b: &mut Builder) -> Result<()> {
     let (mut v, mut l, mut a) = (Vec::new(), Vec::new(), Vec::new());
     for _ in 0..el.count {
         record(el, body, &mut v, &mut l, &mut a)?;
-        let p = [v[x], v[y], v[z]].map(|c| c as f32);
+        let p = b.near.place([v[x], v[y], v[z]]);
         let n = nrm.map(|[a, bb, c]| [v[a], v[bb], v[c]].map(|c| c as f32));
         let c = rgb.map(|[r, g, bl]| {
             let q = |i: usize| ((v[i] / scale(i)).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;

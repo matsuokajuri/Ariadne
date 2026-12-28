@@ -282,6 +282,9 @@ impl MeshFormat {
     }
 }
 
+/// The note on a model that moves.
+pub(crate) const STILL: &str = "animations are not played: shown at rest";
+
 /// Length unit of the coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Unit {
@@ -405,6 +408,21 @@ pub enum ImageData {
     Missing { name: String, reason: String },
 }
 
+/// What a surface's alpha means.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Alpha {
+    /// The format says nothing about it: see-through as far as the base colour or the vertex
+    /// colours are, whatever a texture's own alpha holds.
+    #[default]
+    Auto,
+    /// Alpha is to be ignored.
+    Opaque,
+    /// Cut out where alpha, the texture's included, is below this.
+    Mask(f32),
+    /// Blended by alpha, the texture's included. `front`: only the front of the surface shows.
+    Blend { front: bool },
+}
+
 /// A surface's look.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Material {
@@ -414,6 +432,51 @@ pub struct Material {
     /// Index into [`Mesh::images`] of the base-colour texture (sRGB), sampled with
     /// [`Mesh::uvs`].
     pub texture: Option<u32>,
+    pub alpha: Alpha,
+    /// The colour is the surface's light already: no shading.
+    pub unlit: bool,
+}
+
+/// How a run of triangles is put on the picture, from its material and vertex colours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cover {
+    Opaque,
+    /// Nothing where alpha is below this.
+    Mask(f32),
+    /// `texture`: the texture's alpha counts; `front`: backs don't show.
+    Blend {
+        texture: bool,
+        front: bool,
+    },
+}
+
+impl Material {
+    /// Alpha below this in a file that only has it as a number is a mistake, not a surface
+    /// nobody can see.
+    const NOTHING: f32 = 0.02;
+
+    /// `colors`: the least and greatest alpha of the vertex colours.
+    pub fn cover(&self, colors: Option<(u8, u8)>) -> Cover {
+        match self.alpha {
+            Alpha::Opaque => Cover::Opaque,
+            Alpha::Mask(at) => Cover::Mask(at),
+            Alpha::Blend { front } => Cover::Blend {
+                texture: true,
+                front,
+            },
+            Alpha::Auto => {
+                let own = (Self::NOTHING..0.99).contains(&self.base_color[3]);
+                let vertices = colors.is_some_and(|(low, high)| low < 250 && high > 5);
+                match own || vertices {
+                    true => Cover::Blend {
+                        texture: false,
+                        front: false,
+                    },
+                    false => Cover::Opaque,
+                }
+            }
+        }
+    }
 }
 
 impl Default for Material {
@@ -422,6 +485,8 @@ impl Default for Material {
             name: String::new(),
             base_color: [1.0; 4],
             texture: None,
+            alpha: Alpha::Auto,
+            unlit: false,
         }
     }
 }
@@ -434,6 +499,17 @@ pub struct Part {
     pub count: u32,
     /// Index into [`Mesh::materials`]; `None`: the default look.
     pub material: Option<u32>,
+}
+
+impl Mesh {
+    /// The least and greatest alpha of the vertex colours.
+    pub fn color_alpha(&self) -> Option<(u8, u8)> {
+        let all = self.colors.as_ref()?;
+        let (low, high) = all
+            .iter()
+            .fold((255, 0), |(low, high), c| (c[3].min(low), c[3].max(high)));
+        (low <= high).then_some((low, high))
+    }
 }
 
 /// One indexed triangle mesh: the whole file, with node and build transforms applied.

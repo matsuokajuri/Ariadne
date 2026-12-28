@@ -134,6 +134,10 @@ export global Doc {
     in property <string> page-no;
     in property <string> page-real;
     in property <string> pages;
+    // 上面两个数的是文本文件的行，不是页
+    in property <bool> by-line;
+    // 每加一，键盘就去页码框
+    in-out property <int> asked;
     // 0 连续，1 单页，2 对开
     in property <int> flow;
     // 眼前是两页并排（封面、跨页的大图自己占一屏）
@@ -227,6 +231,9 @@ export global Find {
     in-out property <bool> ctrl-held;
     in-out property <bool> open;
     in-out property <string> text;
+    // 区分大小写、全字匹配
+    in-out property <bool> cased;
+    in-out property <bool> whole;
     // “3 / 17”“没有找到”
     in property <string> count;
     in property <bool> found;
@@ -373,6 +380,11 @@ export global Side {
     in property <int> tab-at;
     // 右下角的一行小字：坐标
     in property <string> readout;
+    // 量尺开着时，指着的地方的颜色
+    in property <color> swatch;
+    in property <string> swatch-text;
+    // 信息面板里的直方图
+    in property <image> histogram;
     in property <bool> strip;
     // 文件夹里不止这一张图
     in property <bool> has-strip;

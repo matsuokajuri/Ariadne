@@ -6,6 +6,8 @@
 use std::ops::Range;
 use std::sync::LazyLock;
 
+use icu_normalizer::ComposingNormalizerBorrowed;
+use icu_normalizer::properties::CanonicalCombiningClassMapBorrowed;
 use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed, options::WordBreakInvariantOptions};
 pub use specular_decode::page_text::{
     Area, BREAK, Flow, LinkTarget, PageLink, PageText, TextLine, WRAP, is_rtl, is_wide,
@@ -375,42 +377,114 @@ pub fn under(t: &PageText, areas: &[Area], most: usize) -> String {
     out
 }
 
-/// 一个字怎么比：不分大小写、全角半角。
-fn fold(c: char) -> impl Iterator<Item = char> {
-    let c = match u32::from(c) {
-        // 全角的字母、数字、标点。
-        v @ 0xFF01..=0xFF5E => char::from_u32(v - 0xFEE0).unwrap_or(c),
-        0x2018 | 0x2019 => '\'',
-        0x201C | 0x201D => '"',
-        0x2010 | 0x2011 | 0x2212 => '-',
-        _ => c,
+/// 照着部首编的字，和平常的字长得一样；有些 PDF 复制出来的是它们。标准里没有说等于哪个字的，
+/// 一对一对列在这里。（康熙部首标准里说了，不用列。）
+const RADICALS: &str = "⺟母⺠民⺜日⺝月⺬示⺮竹⺶羊⺼肉⺽臼⻄西⻅见⻆角⻉贝⻋车⻑長⻓长⻔门⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻫斉⻬齐⻭歯⻮齿⻯竜⻰龙⻱龜⻲亀⻳龟";
+
+static COMPOSE: ComposingNormalizerBorrowed<'static> = ComposingNormalizerBorrowed::new_nfkc();
+static CLASSES: CanonicalCombiningClassMapBorrowed<'static> =
+    CanonicalCombiningClassMapBorrowed::new();
+
+/// 要和前面的字合成一个：é 的那一撇、分开写的谚文、半角片假名的浊点。
+fn joins(c: char) -> bool {
+    match c {
+        '\0'..='\u{2ff}' | '\u{4e00}'..='\u{9fff}' => false,
+        '\u{1160}'..='\u{11ff}' | '\u{ff9e}' | '\u{ff9f}' => true,
+        _ => CLASSES.get_u8(c) != 0,
+    }
+}
+
+/// 一个字（连同跟着它的那些记号）怎么比：不分全角半角（`cased` 以外也不分大小写），写法不同的
+/// 同一个字算一样的。
+fn fold(cluster: &str, cased: bool, mut put: impl FnMut(char)) {
+    let mut lower = |c: char| {
+        let c = match c {
+            '\u{2018}' | '\u{2019}' => '\'',
+            '\u{201c}' | '\u{201d}' => '"',
+            '\u{2010}' | '\u{2011}' | '\u{2212}' => '-',
+            '\u{2e80}'..='\u{2eff}' => {
+                let mut pairs = RADICALS.chars();
+                match pairs.by_ref().step_by(2).position(|r| r == c) {
+                    Some(i) => RADICALS.chars().nth(i * 2 + 1).unwrap_or(c),
+                    None => c,
+                }
+            }
+            c => c,
+        };
+        if cased {
+            put(c);
+        } else {
+            c.to_lowercase().for_each(&mut put);
+        }
     };
-    c.to_lowercase()
+    let mut all = cluster.chars();
+    match (all.next(), all.next()) {
+        // 平常的字母、汉字、假名、谚文，不会变。
+        (
+            Some(
+                c @ ('\0'..='\u{9f}'
+                | '\u{3041}'..='\u{3096}'
+                | '\u{30a1}'..='\u{30fc}'
+                | '\u{4e00}'..='\u{9fff}'
+                | '\u{ac00}'..='\u{d7a3}'),
+            ),
+            None,
+        ) => lower(c),
+        _ => COMPOSE.normalize(cluster).chars().for_each(lower),
+    }
+}
+
+/// 怎样才算找到。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct How {
+    /// 区分大小写。
+    pub cased: bool,
+    /// 要是一整个词。
+    pub whole: bool,
 }
 
 /// 要找的字，已经换成好比的样子。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Needle(Vec<char>);
+pub struct Needle {
+    chars: Vec<char>,
+    how: How,
+}
+
+/// 挨在一起算一个词的。中文、日文没有空格，每个字都可以是词的边上。
+fn spells(c: char) -> bool {
+    (c.is_alphanumeric() || c == '_') && !is_wide(c)
+}
 
 impl Needle {
     /// 什么都没写就是 `None`。
     pub fn new(text: &str) -> Option<Needle> {
-        let mut f = Folded::default();
+        Needle::with(text, How::default())
+    }
+
+    pub fn with(text: &str, how: How) -> Option<Needle> {
+        let mut f = Folded::new(how.cased);
         for (i, c) in text.trim().chars().enumerate() {
             f.push(c, i);
         }
         f.close();
-        (!f.chars.is_empty()).then_some(Needle(f.chars))
+        (!f.chars.is_empty()).then_some(Needle {
+            chars: f.chars,
+            how,
+        })
     }
 
     fn at(&self, hay: &[char], from: usize) -> Option<usize> {
-        let first = self.0[0];
-        let last = hay.len().checked_sub(self.0.len())?;
-        (from..=last).find(|&i| hay[i] == first && hay[i..i + self.0.len()] == self.0[..])
+        let what = &self.chars[..];
+        let last = hay.len().checked_sub(what.len())?;
+        let edge = |i: usize| i == 0 || i == hay.len() || !(spells(hay[i - 1]) && spells(hay[i]));
+        (from..=last).find(|&i| {
+            let end = i + what.len();
+            hay[i] == what[0] && hay[i..end] == *what && (!self.how.whole || edge(i) && edge(end))
+        })
     }
 
     pub fn within(&self, text: &str) -> bool {
-        let mut f = Folded::default();
+        let mut f = Folded::new(self.how.cased);
         for c in text.chars() {
             f.push(c, 0);
         }
@@ -419,18 +493,30 @@ impl Needle {
     }
 }
 
-/// 换成好比的样子的一串字，每个都记着原来在第几个。
+/// 换成好比的样子的一串字，每个都记着原来从第几个到第几个。
 #[derive(Default)]
 struct Folded {
     chars: Vec<char>,
-    from: Vec<usize>,
+    from: Vec<Range<usize>>,
     /// 欠着一个空格：后面还有字才写上。
     space: Option<usize>,
+    /// 等着看后面还有没有要和它合成一个的。
+    waiting: String,
+    held: Range<usize>,
+    cased: bool,
 }
 
 impl Folded {
+    fn new(cased: bool) -> Folded {
+        Folded {
+            cased,
+            ..Folded::default()
+        }
+    }
+
     fn push(&mut self, c: char, at: usize) {
         if c.is_whitespace() {
+            self.settle();
             self.space = self.space.or(Some(at));
             return;
         }
@@ -438,47 +524,71 @@ impl Folded {
         if matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{feff}') {
             return;
         }
+        if !self.waiting.is_empty() && self.space.is_none() && joins(c) {
+            self.waiting.push(c);
+            self.held.end = at + 1;
+            return;
+        }
+        self.settle();
         if let Some(s) = self.space.take()
             && let Some(&last) = self.chars.last()
             // 汉字之间的空格只是排版。
             && !(is_wide(last) && is_wide(c))
         {
             self.chars.push(' ');
-            self.from.push(s);
+            self.from.push(s..s + 1);
         }
-        for f in fold(c) {
-            self.chars.push(f);
-            self.from.push(at);
+        self.waiting.push(c);
+        self.held = at..at + 1;
+    }
+
+    /// 等着的那个字齐了。
+    fn settle(&mut self) {
+        let (chars, from, held) = (&mut self.chars, &mut self.from, &self.held);
+        if !self.waiting.is_empty() {
+            fold(&self.waiting, self.cased, |c| {
+                chars.push(c);
+                from.push(held.clone());
+            });
+            self.waiting.clear();
         }
     }
 
+    /// 行末断词的连字符不算。
+    fn drop_last(&mut self) {
+        self.settle();
+        self.chars.pop();
+        self.from.pop();
+    }
+
     fn close(&mut self) {
+        self.settle();
         self.space = None;
     }
 }
 
 /// 要找的字在这一页的哪几处。
 pub fn find(t: &PageText, what: &Needle) -> Vec<Range<usize>> {
-    let mut f = Folded::default();
+    let mut f = Folded::new(what.how.cased);
     for (i, &c) in t.chars.iter().enumerate() {
         if c != WRAP {
             f.push(c, i);
             continue;
         }
         match joint(t, i) {
-            (_, true) => {
-                f.chars.pop();
-                f.from.pop();
-            }
+            // 看不见的连字符本来就没有放进来。
+            (_, true) if t.chars[i - 1] == '\u{ad}' => {}
+            (_, true) => f.drop_last(),
             (" ", _) => f.push(' ', i),
             _ => {}
         }
     }
+    f.close();
     let mut out = Vec::new();
     let mut from = 0;
     while let Some(i) = what.at(&f.chars, from) {
-        let end = i + what.0.len();
-        out.push(f.from[i]..f.from[end - 1] + 1);
+        let end = i + what.chars.len();
+        out.push(f.from[i].start..f.from[end - 1].end);
         from = end;
     }
     out
@@ -914,6 +1024,51 @@ mod tests {
         assert_eq!(copy(&t, &(0..4)), "one");
     }
 
+    /// 写法不同的同一个字找得到，圈出来的是原文里的那几个。
+    #[test]
+    fn finds_other_ways_to_write_a_letter() {
+        let on = |line: &str, what: &str| {
+            let t = page(&[line]);
+            let r = find(&t, &Needle::new(what).unwrap());
+            let got = r
+                .first()
+                .map(|r| t.chars[r.clone()].iter().collect::<String>());
+            got.unwrap_or_default()
+        };
+        // 康熙部首、部首补充。
+        assert_eq!(on("一⼈民⺠主", "人民"), "⼈民");
+        assert_eq!(on("一人民⺠主", "民主"), "⺠主");
+        assert_eq!(on("⻓江⻩河", "长江黄河"), "⻓江⻩河");
+        assert_eq!(on("长江黄河", "⻓江"), "长江");
+        // 半角片假名，浊点是单独一个字。
+        assert_eq!(on("あｶﾞｲﾄﾞい", "ガイド"), "ｶﾞｲﾄﾞ");
+        assert_eq!(on("ガイド", "ｶﾞｲﾄﾞ"), "ガイド");
+        // 字母和音调分开写的，连着写的。
+        assert_eq!(on("un cafe\u{301} noir", "café"), "cafe\u{301}");
+        assert_eq!(on("un café noir", "cafe\u{301} n"), "café n");
+        assert_eq!(on("un café noir", "cafe"), "", "音调不一样的是两个字母");
+        assert_eq!(
+            on("\u{1112}\u{1161}\u{11ab}글", "한글"),
+            "\u{1112}\u{1161}\u{11ab}글"
+        );
+        // 连成一个的字母。
+        assert_eq!(on("the oﬃce ﬁle", "office fi"), "oﬃce ﬁ");
+        assert_eq!(on("共５０％", "50%"), "５０％");
+        // 换行处看不见的连字符。
+        let t = page(&["inter\u{ad}↩", "national"]);
+        assert_eq!(find(&t, &Needle::new("international").unwrap()).len(), 1);
+    }
+
+    #[test]
+    fn every_radical_has_its_letter() {
+        let all: Vec<char> = RADICALS.chars().collect();
+        assert_eq!(all.len() % 2, 0);
+        for p in all.chunks(2) {
+            assert!(('\u{2e80}'..='\u{2ef3}').contains(&p[0]), "{p:?}");
+            assert!(('\u{4e00}'..='\u{9fff}').contains(&p[1]), "{p:?}");
+        }
+    }
+
     #[test]
     fn finds_across_lines_case_and_width() {
         let t = page(&["The Quick↩", "Brown inter-↩", "national", "ＡＢＣ１２３"]);
@@ -931,6 +1086,21 @@ mod tests {
         let t = page(&["中 文 排 开↩", "的字"]);
         let r = find(&t, &Needle::new("排开的").unwrap());
         assert_eq!(r.len(), 1);
+    }
+
+    #[test]
+    fn finds_by_case_and_by_word() {
+        let t = page(&["Cat concat cat's", "一只Cat和 cat_2"]);
+        let n = |s: &str, cased, whole| {
+            let what = Needle::with(s, How { cased, whole }).unwrap();
+            find(&t, &what).len()
+        };
+        assert_eq!(n("cat", false, false), 5);
+        assert_eq!(n("Cat", true, false), 2);
+        // “只”和“和”不是同一个词里的字。
+        assert_eq!(n("cat", false, true), 3);
+        assert_eq!(n("Cat", true, true), 2);
+        assert_eq!(n("一只", true, true), 1);
     }
 
     #[test]

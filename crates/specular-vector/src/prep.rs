@@ -13,8 +13,8 @@ use kurbo::{Affine, BezPath, PathEl, Point, Rect, Vec2};
 
 use crate::fonts::{Fonts, Glyph};
 use crate::scene::{
-    CellRef, Color, FontSpec, HAlign, Item, Lineweight, Shape, Sheet, SheetKind, TextBlock, VAlign,
-    VectorScene,
+    CellRef, Color, FontSpec, HAlign, Item, Lineweight, Shape, Sheet, SheetKind, Stack, TextBlock,
+    VAlign, VectorScene,
 };
 
 /// How an item is drawn.
@@ -956,6 +956,7 @@ struct Run {
     skew: f64,
     color: Option<Color>,
     height: f64,
+    rise: f64,
     deco: [bool; 3],
 }
 
@@ -973,6 +974,8 @@ struct Line {
     align: Option<HAlign>,
     /// Decoration spans: run, x0, x1.
     decos: Vec<(usize, f64, f64)>,
+    /// Lines of fractions: the run below, x0, x1, and the first of their glyphs.
+    bars: Vec<(usize, f64, f64, usize)>,
 }
 
 /// Lays out a text block with the fonts its styles resolve to.
@@ -992,6 +995,8 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
         };
         // Position after the last break opportunity: (glyph index, x at that point).
         let mut brk: Option<(usize, f64)> = None;
+        // Where the run above began: its first glyph and x.
+        let mut above = (0, 0.0);
         for sp in &para.spans {
             if !(sp.height.is_finite() && sp.height > 0.0) {
                 continue;
@@ -1020,8 +1025,20 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
                 skew: oblique.clamp(-85.0, 85.0).to_radians().tan(),
                 color: sp.color,
                 height: sp.height,
+                rise: if sp.rise.is_finite() { sp.rise } else { 0.0 },
                 deco: [sp.underline, sp.overline, sp.strike],
             });
+            let below = (line.glyphs.len(), line.width);
+            match sp.stack {
+                Stack::No => {}
+                Stack::Upper => above = below,
+                Stack::Lower { .. } => line.width = above.1,
+            }
+            // Fractions stay whole.
+            let wrap = match sp.stack {
+                Stack::No => wrap,
+                _ => f64::INFINITY,
+            };
             let deco_start = line.width;
             for c in sp.text.chars() {
                 if c == '\n' {
@@ -1059,6 +1076,15 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
                         lines.push(std::mem::take(&mut line));
                         line.align = para.align;
                         line.cap = cap;
+                        if let Some(done) = lines.last_mut() {
+                            let gone = done.bars.iter().position(|b| b.3 >= gi);
+                            let gone = done.bars.split_off(gone.unwrap_or(done.bars.len()));
+                            let gone = gone.into_iter().map(|(run, a, b, first)| {
+                                let first = first.saturating_sub(gi + shift);
+                                (run, a - x0, b - x0, first)
+                            });
+                            line.bars.extend(gone);
+                        }
                         for mut g in tail {
                             g.x -= x0;
                             line.width = g.x + glyph_adv(&g, &runs);
@@ -1076,6 +1102,7 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
                         skew: run_ref.skew,
                         color: run_ref.color,
                         height: run_ref.height,
+                        rise: run_ref.rise,
                         deco: [false; 3],
                     });
                     let fr = runs.len() - 1;
@@ -1095,6 +1122,21 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
                 line.cap = line.cap.max(sp.height);
             }
             finish_deco(&mut line, run, deco_start, &runs);
+            if let Stack::Lower { bar } = sp.stack {
+                let (over, under) = (below.1 - above.1, line.width - above.1);
+                let long = over.max(under);
+                if bar {
+                    let (up, down) = line.glyphs.split_at_mut(below.0);
+                    for g in &mut up[above.0.min(below.0)..] {
+                        g.x += (long - over) / 2.0;
+                    }
+                    for g in down {
+                        g.x += (long - under) / 2.0;
+                    }
+                    line.bars.push((run, above.1, above.1 + long, above.0));
+                }
+                line.width = above.1 + long;
+            }
         }
         lines.push(line);
     }
@@ -1171,7 +1213,7 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
         for g in &l.glyphs {
             let r = &runs[g.run];
             let m = line_xf
-                * Affine::translate((g.x, 0.0))
+                * Affine::translate((g.x, r.rise))
                 * Affine::new([1.0, 0.0, r.skew, 1.0, 0.0, 0.0])
                 * Affine::scale_non_uniform(r.scale * r.width, r.scale);
             out.glyphs.push(PlacedGlyph {
@@ -1179,6 +1221,15 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
                 place: m,
                 color: r.color,
             });
+        }
+        for &(run, x0, x1, _) in &l.bars {
+            let r = &runs[run];
+            // Halfway between what is above and below: see `specular-cad`'s `stacked`.
+            let y = r.rise + r.height * 1.2;
+            let mut p = BezPath::new();
+            p.move_to((x0, y));
+            p.line_to((x1, y));
+            out.lines.push((line_xf * p, r.color));
         }
         for &(run, x0, x1) in &l.decos {
             let r = &runs[run];
@@ -1189,8 +1240,8 @@ pub fn layout(t: &TextBlock, styles: &[FontSpec], fonts: &Fonts) -> Laid {
             {
                 if *on {
                     let mut p = BezPath::new();
-                    p.move_to((x0, yy));
-                    p.line_to((x1, yy));
+                    p.move_to((x0, yy + r.rise));
+                    p.line_to((x1, yy + r.rise));
                     out.lines.push((line_xf * p, r.color));
                 }
             }

@@ -3,6 +3,7 @@
 
 use kurbo::{Point, Rect};
 
+use crate::dim::DimStyle;
 use crate::geom::V3;
 use crate::tokens::Group;
 
@@ -166,6 +167,8 @@ pub(crate) struct Header {
     pub pdsize: f64,
     pub dimasz: f64,
     pub dimscale: f64,
+    /// The dimension variables, which styles start from.
+    pub dims: DimStyle,
     /// `$MEASUREMENT`: 0 imperial, 1 metric (`None` when not stated).
     pub measurement: Option<i16>,
     /// `$LUNITS` and `$LUPREC`.
@@ -188,6 +191,7 @@ impl Default for Header {
             pdsize: 0.0,
             dimasz: 2.5,
             dimscale: 1.0,
+            dims: DimStyle::default(),
             measurement: None,
             lunits: 2,
             luprec: 4,
@@ -228,6 +232,9 @@ pub(crate) fn header(gs: &[Group<'_>]) -> Header {
         let first = vals.first();
         let num = || first.map_or(0.0, |g| g.f64());
         let int = || first.map_or(0, |g| g.i64());
+        if let (Some(code), Some(g)) = (DimStyle::code(name), first) {
+            h.dims.set(code, g);
+        }
         match name {
             b"$ACADVER" => {
                 h.version = String::from_utf8_lossy(first.map_or(&b""[..], |g| g.tbytes())).into()

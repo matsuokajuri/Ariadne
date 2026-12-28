@@ -107,9 +107,22 @@ export component Panel inherits Rectangle {
         below: true;
         clicked => { Side.toggle-panel(Side.panel); }
     }
+    if Side.panel == 1 && Side.histogram.width > 0: Rectangle {
+        x: 16px;
+        y: 48px;
+        width: parent.width - 32px;
+        height: 76px;
+        border-radius: 8px;
+        background: P.surface;
+        clip: true;
+        accessible-role: image;
+        accessible-label: T.t("直方图");
+        Image { y: 4px; width: 100%; height: parent.height - 4px; source: Side.histogram; image-fit: ImageFit.fill; image-rendering: smooth; }
+    }
     if Side.panel == 1: ListView {
-        y: 44px;
-        height: parent.height - 48px;
+        property <length> top: Side.histogram.width > 0 ? 88px : 0px;
+        y: 44px + self.top;
+        height: parent.height - 48px - self.top;
         horizontal-scrollbar-policy: always-off;
         for f in Side.facts: FactRow { fact: f; }
     }
@@ -363,6 +376,28 @@ export component SliceBar inherits Rectangle {
 
 // 量尺
 export component RulerLine inherits Rectangle {
+    // 坐标和颜色写在画面的左下角；图纸的写在底边上
+    in property <bool> reads;
+    if root.reads && Side.ruler && Side.readout != "": Rectangle {
+        x: 12px;
+        y: root.height - self.height - 12px;
+        width: at.preferred-width + (Side.swatch-text != "" ? 44px : 20px);
+        height: 28px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        if Side.swatch-text != "": Rectangle {
+            x: 8px;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: P.line2;
+            background: Side.swatch;
+        }
+        at := Label { x: Side.swatch-text != "" ? 32px : 10px; text: Side.readout; font-size: 12px; }
+    }
     if Side.ruler-shown: Path {
         width: 100%;
         height: 100%;

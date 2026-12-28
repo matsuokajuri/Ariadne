@@ -65,6 +65,7 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
         let (color, fill) = layer_colors(li);
         // S-57 charts in chart colours by object class.
         let chart = ds.format == "S-57";
+        let json = matches!(ds.format, "GeoJSON" | "TopoJSON");
         let mut n = 0u64;
         for f in &l.features {
             let Some(g) = &f.geometry else { continue };
@@ -72,16 +73,34 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
             let st = chart
                 .then(|| crate::s57::style(&l.name, l.fields(), &f.values))
                 .flatten()
+                .or_else(|| ds.styles.get(f.id.as_ref()?).copied())
+                .or_else(|| {
+                    json.then(|| crate::style::simplestyle(l.fields(), &f.values))
+                        .flatten()
+                })
                 .unwrap_or_default();
-            let rgb = |c: [u8; 4]| Color::Rgb(c[0], c[1], c[2]);
+            let rgb = |c: [u8; 4]| match c[3] {
+                255 => Color::Rgb(c[0], c[1], c[2]),
+                a => Color::Rgba(c[0], c[1], c[2], a),
+            };
+            let seen = |c: [u8; 4]| (c[3] > 0).then(|| rgb(c));
             let ink = Ink {
-                stroke: st.stroke.map_or(color, rgb),
-                fill: match st.fill {
-                    Some(c) if c[3] == 0 => None,
-                    Some(c) => Some(rgb(c)),
-                    None => Some(fill),
+                stroke: match (st.stroke, st.fill) {
+                    (Some(c), _) => seen(c),
+                    // An outline of the same colour as what it is around.
+                    (None, Some([r, g, b, a])) if a > 0 && !chart => Some(Color::Rgb(r, g, b)),
+                    (None, _) => Some(color),
                 },
-                point: st.marker.map_or(color, rgb),
+                fill: match (st.fill, st.stroke) {
+                    (Some(c), _) => seen(c),
+                    (None, Some([r, g, b, a])) if a > 0 && !chart => Some(Color::Rgba(r, g, b, 70)),
+                    (None, _) => Some(fill),
+                },
+                point: match st.marker {
+                    Some(c) => seen(c).unwrap_or(color),
+                    None => color,
+                },
+                width: st.width_px.map(specular_vector::screen_weight),
             };
             n += emit(g, li as u32, ink, &mut passes);
         }
@@ -92,7 +111,7 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
             color,
             linetype: None,
             lineweight: LINE_WEIGHT,
-            on: true,
+            on: !l.hidden,
             frozen: false,
             plot: true,
             items: n,
@@ -142,12 +161,14 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
     }
 }
 
-/// A feature's colours: lines and outlines, polygon fill (none: outline only), points.
+/// A feature's colours: lines and outlines, polygon fill (none: not drawn), points; and the
+/// lines' width, when the file gives one.
 #[derive(Clone, Copy)]
 struct Ink {
-    stroke: Color,
+    stroke: Option<Color>,
     fill: Option<Color>,
     point: Color,
+    width: Option<specular_vector::Lineweight>,
 }
 
 fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 {
@@ -160,7 +181,7 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
     };
     let stroke = |path, weight| Shape::Stroke {
         path,
-        weight,
+        weight: ink.width.unwrap_or(weight),
         dash: None,
     };
     let polygon = |rings: &[Vec<Pt>], passes: &mut [Vec<Item>; 3]| {
@@ -168,7 +189,7 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
         if p.elements().is_empty() {
             return 0;
         }
-        let mut n = 1;
+        let mut n = 0;
         if let Some(fill) = fill {
             passes[0].push(item(
                 fill,
@@ -179,7 +200,10 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
             ));
             n += 1;
         }
-        passes[0].push(item(color, stroke(p, OUTLINE_WEIGHT)));
+        if let Some(color) = color {
+            passes[0].push(item(color, stroke(p, OUTLINE_WEIGHT)));
+            n += 1;
+        }
         n
     };
     match g {
@@ -195,13 +219,17 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
         }
         Geometry::LineString(l) => {
             let p = path_of(std::slice::from_ref(l), false);
-            passes[1].push(item(color, stroke(p, LINE_WEIGHT)));
-            1
+            let drawn = color.map(|c| item(c, stroke(p, LINE_WEIGHT)));
+            let n = u64::from(drawn.is_some());
+            passes[1].extend(drawn);
+            n
         }
         Geometry::MultiLineString(ls) => {
             let p = path_of(ls, false);
-            passes[1].push(item(color, stroke(p, LINE_WEIGHT)));
-            1
+            let drawn = color.map(|c| item(c, stroke(p, LINE_WEIGHT)));
+            let n = u64::from(drawn.is_some());
+            passes[1].extend(drawn);
+            n
         }
         Geometry::Polygon(r) => polygon(r, passes),
         Geometry::MultiPolygon(ps) => {

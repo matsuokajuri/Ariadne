@@ -71,6 +71,7 @@ fn cues() -> TextModel {
             align: 2,
             pos: None,
             margin_v: None,
+            flow: Default::default(),
         }),
     };
     // A picture cue: white letters' stand-in on transparency.

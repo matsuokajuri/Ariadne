@@ -124,7 +124,7 @@ export component Reader inherits Rectangle {
 
 // 查找框：浮在内容右上角，不挤动内容
 export component FindBar inherits Rectangle {
-    width: 372px;
+    width: 440px;
     height: 44px;
     border-radius: 12px;
     border-width: 1px;
@@ -133,6 +133,8 @@ export component FindBar inherits Rectangle {
     accessible-role: search;
     accessible-label: T.t("查找");
     public function take() { input.focus(); input.select-all(); }
+    function turn-cased() { Find.cased = !Find.cased; Find.typed(Find.text); }
+    function turn-whole() { Find.whole = !Find.whole; Find.typed(Find.text); }
     TouchArea { }
     Icon { x: 12px; size: 18px; commands: Icons.search; ink: P.ink3; }
     if input.text == "" && input.preedit-text == "": Label { accessible-role: none; x: 38px; text: T.t("查找内容"); color: P.ink3; }
@@ -154,6 +156,8 @@ export component FindBar inherits Rectangle {
             if (e.text == Key.F3) { Find.step(!e.modifiers.shift); return accept; }
             if (e.text == Key.DownArrow) { Find.step(true); return accept; }
             if (e.text == Key.UpArrow) { Find.step(false); return accept; }
+            if (e.modifiers.alt && (e.text == "c" || e.text == "C")) { root.turn-cased(); return accept; }
+            if (e.modifiers.alt && (e.text == "w" || e.text == "W")) { root.turn-whole(); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F")) { self.select-all(); return accept; }
             reject
         }
@@ -170,6 +174,8 @@ export component FindBar inherits Rectangle {
         y: 6px;
         width: self.preferred-width;
         height: 32px;
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("区分大小写"); keys: "Alt+C"; exact: true; lit: Find.cased; icon: Icons.cased; clicked => { root.turn-cased(); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("全字匹配"); keys: "Alt+W"; exact: true; lit: Find.whole; icon: Icons.whole; clicked => { root.turn-whole(); } }
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("上一个匹配项"); keys: "Shift+Enter"; enabled: Find.found; icon: Icons.up; clicked => { Find.step(false); } }
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("下一个匹配项"); keys: "Enter"; enabled: Find.found; icon: Icons.down; clicked => { Find.step(true); } }
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("关闭"); keys: "Esc"; icon: Icons.cross; clicked => { Find.close(); } }
@@ -521,7 +527,7 @@ export component PageField inherits Rectangle {
             vertical-alignment: center;
             horizontal-alignment: right;
             single-line: true;
-            accessible-label: T.t("页码");
+            accessible-label: Doc.by-line ? T.t("行号") : T.t("页码");
             accepted => { Doc.go(self.text); root.left(); }
             key-pressed(e) => {
                 if (e.text == Key.Escape) { root.left(); return accept; }
@@ -539,6 +545,8 @@ export component PageField inherits Rectangle {
         mouse-cursor: text;
         clicked => { input.focus(); }
     }
+    property <int> asked: Doc.asked;
+    changed asked => { input.focus(); }
     property <string> now: Doc.page-no;
     changed now => { if (!input.has-focus) { input.text = root.now; } }
 }

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use rayon::prelude::*;
 use specular_gfx::{Gpu, wgpu};
 use specular_mesh::preview::{Texture, canonical};
-use specular_mesh::{Bounds, Mesh};
+use specular_mesh::{Bounds, Cover, Material, Mesh};
 
 use crate::MeshRenderer;
 
@@ -34,6 +34,10 @@ pub struct MeshGpu {
 pub(crate) struct Chunk {
     pub group: wgpu::BindGroup,
     pub vertices: u32,
+    /// Some of it is see-through.
+    pub blend: bool,
+    /// Some of it is not.
+    pub solid: bool,
 }
 
 #[repr(C)]
@@ -41,7 +45,11 @@ pub(crate) struct Chunk {
 struct MaterialU {
     color: [f32; 4],
     flags: [u32; 4],
+    look: [f32; 4],
 }
+
+/// From this alpha on, a surface hides what is behind it.
+const SOLID: f32 = 0.99;
 
 /// What the vertices carry.
 #[derive(Clone, Copy)]
@@ -325,6 +333,7 @@ impl MeshRenderer {
             colors: mesh.colors.is_some(),
             uvs: any_texture && mesh.uvs.is_some(),
         };
+        let alphas = mesh.color_alpha();
         // Positions and UVs, 8 bytes a vertex, are the largest.
         let largest = mesh.positions.len() as u64 * 8;
         let shared_fits = largest <= gpu.limits.max_storage_buffer_binding_size
@@ -370,8 +379,26 @@ impl MeshRenderer {
                 None if mesh.colors.is_some() => [1.0; 4],
                 None => CLAY,
             };
+            let cover = match (material, hatch) {
+                (Some(m), false) => m.cover(alphas),
+                (None, false) => Material::default().cover(alphas),
+                (_, true) => Cover::Opaque,
+            };
+            let (from, texture_alpha, front) = match cover {
+                Cover::Opaque => (0.0, false, false),
+                Cover::Mask(at) => (at, true, false),
+                Cover::Blend { texture, front } => (SOLID, texture, front),
+            };
+            let blend = matches!(cover, Cover::Blend { .. });
+            let varies = verts.col.is_some() || textured && texture_alpha;
             let mu = MaterialU {
                 color,
+                look: [
+                    from,
+                    f32::from(u8::from(texture_alpha)),
+                    f32::from(u8::from(material.is_some_and(|m| m.unlit))),
+                    f32::from(u8::from(front)),
+                ],
                 flags: [
                     u32::from(verts.col.is_some()),
                     u32::from(textured),
@@ -412,6 +439,8 @@ impl MeshRenderer {
             chunks.push(Chunk {
                 group,
                 vertices: (count * 3) as u32,
+                blend,
+                solid: !blend || varies || color[3] >= SOLID,
             });
         }
         MeshGpu {

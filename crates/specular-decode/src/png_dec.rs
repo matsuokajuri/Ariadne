@@ -13,7 +13,7 @@ use crate::{
 };
 use parking_lot::{Condvar, Mutex};
 use specular_color::math::{D65_XY, rgb_to_pcs};
-use specular_color::profiles::matrix_shaper_icc;
+use specular_color::profiles::{matrix_shaper_icc, matrix_srgb_curve_icc};
 use specular_core::paths::{Choice, Engine, Request, Task, Trust, selector};
 use specular_core::{
     CancelToken, HdrEncoding, Orientation, PixelLayout, Primaries, Raster, RasterPlane, Source,
@@ -88,10 +88,11 @@ impl Decoder for PngDecoder {
             icc_profile: if hdr.is_some() {
                 None
             } else {
-                png.icc_profile
-                    .clone()
-                    .or_else(|| gama_chrm_profile(&png))
-                    .map(Arc::new)
+                match cicp_profile(&png) {
+                    Some(own) => own,
+                    None => png.icc_profile.clone().or_else(|| gama_chrm_profile(&png)),
+                }
+                .map(Arc::new)
             },
             has_alpha: png.has_alpha(),
             bit_depth: png.bit_depth,
@@ -185,6 +186,31 @@ fn gama_chrm_profile(p: &PngInfo) -> Option<Vec<u8>> {
     let m = rgb_to_pcs(prim.0, prim.1, prim.2, prim.3);
     m.inverse()?;
     Some(matrix_shaper_icc(&m, gamma, "PNG gAMA/cHRM"))
+}
+
+/// The colours a cICP names, when they are not HDR: `Some(None)` for sRGB, `None` when there
+/// is none or it says nothing usable. BT.709's camera curve is read as sRGB's, as browsers do.
+fn cicp_profile(p: &PngInfo) -> Option<Option<Vec<u8>>> {
+    let c = p.cicp.filter(|c| c.full_range)?;
+    let (r, g, b, w) = match c.color_primaries {
+        1 => ([0.64, 0.33], [0.30, 0.60], [0.15, 0.06], D65_XY),
+        5 => ([0.64, 0.33], [0.29, 0.60], [0.15, 0.06], D65_XY),
+        6 | 7 => ([0.63, 0.34], [0.31, 0.595], [0.155, 0.07], D65_XY),
+        9 => ([0.708, 0.292], [0.170, 0.797], [0.131, 0.046], D65_XY),
+        11 => ([0.68, 0.32], [0.265, 0.69], [0.15, 0.06], [0.314, 0.351]),
+        12 => ([0.68, 0.32], [0.265, 0.69], [0.15, 0.06], D65_XY),
+        _ => return None,
+    };
+    let m = rgb_to_pcs(r, g, b, w);
+    let gamma = match c.transfer_function {
+        4 => 2.2,
+        5 => 2.8,
+        8 => 1.0,
+        16 | 18 => return None,
+        _ if c.color_primaries == 1 => return Some(None),
+        _ => return Some(Some(matrix_srgb_curve_icc(&m, "PNG cICP"))),
+    };
+    Some(Some(matrix_shaper_icc(&m, gamma, "PNG cICP")))
 }
 
 /// PNG 3rd edition cICP with a PQ (16) or HLG (18) transfer: decoded to 16 bits and

@@ -146,7 +146,9 @@ Cuando el contenido de un archivo no se ha podido leer por completo (por ejemplo
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | Índice y miniaturas (en las imágenes, la tira de imágenes inferior) · capas, partes y vistas · información del archivo |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | Buscar · coincidencia siguiente; con <kbd>Shift</kbd> presionada, la anterior |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | Copiar el texto o las celdas seleccionados, o la imagen actual · seleccionar todo |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Ir a una página o, en archivos de texto, a una línea |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Volver a la posición previa a la apertura de un vínculo |
+| Botones laterales del ratón | Volver a la posición anterior al abrir un enlace o, si no la hay, archivo anterior · archivo siguiente |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | Navegación con cursor · Menú contextual |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Abrir el archivo actual en un editor |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Abrir la ubicación del archivo actual |
@@ -166,7 +168,7 @@ Las demás teclas sirven para desplazarse dentro de un archivo; su función depe
 
 - Video y música: <kbd>M</kbd> silencia el sonido, <kbd>[</kbd> <kbd>]</kbd> reducen y aumentan la velocidad de reproducción, <kbd>V</kbd> muestra u oculta los subtítulos, <kbd>Z</kbd> <kbd>X</kbd> adelantan y retrasan los subtítulos, <kbd>A</kbd> cambia la pista de audio, <kbd>B</kbd> establece primero el inicio y después el final de una repetición A-B y la cancela al presionarla por tercera vez, <kbd>,</kbd> <kbd>.</kbd> pasan al fotograma anterior y al siguiente.
 - Teclas multimedia: mientras haya música o un vídeo abierto, las teclas multimedia de reproducir/pausar, anterior y siguiente del teclado funcionan incluso con Ariadne en segundo plano. El panel multimedia del sistema y la pantalla de bloqueo muestran el contenido en reproducción. Esta función se puede desactivar en la configuración.
-- Imágenes: <kbd>R</kbd> gira 90 grados. Planos y mapas: <kbd>M</kbd> sirve para medir. Tablas y planos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> cambian entre las pestañas de la parte inferior. Tablas: mantenga presionada la tecla <kbd>Shift</kbd> mientras se desplaza para ampliar la selección.
+- Imágenes, vídeos y PDF: <kbd>R</kbd> gira 90 grados. Imágenes, planos y mapas: <kbd>D</kbd> sirve para medir; en las imágenes también se muestra el color situado bajo el puntero. Tablas y planos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> cambian entre las pestañas de la parte inferior. Tablas: mantenga presionada la tecla <kbd>Shift</kbd> mientras se desplaza para ampliar la selección.
 - Imágenes largas: la rueda del mouse, <kbd>↑</kbd> <kbd>↓</kbd> y <kbd>PgUp</kbd> <kbd>PgDn</kbd> desplazan la imagen. <kbd>1</kbd> la ajusta al ancho y <kbd>0</kbd> la muestra entera.
 - En los modelos 3D, los planos y los mapas, la rueda del mouse aplica zoom; en las TC y otros estudios por cortes, la rueda y las teclas de dirección pasan de un corte a otro. Con la tecla <kbd>Ctrl</kbd> presionada, la rueda siempre aplica zoom.
 

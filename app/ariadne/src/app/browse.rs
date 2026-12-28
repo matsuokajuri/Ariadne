@@ -219,6 +219,7 @@ impl App {
     }
 
     pub(super) fn show_facts(&self, all: &[Facts]) {
+        self.show_histogram();
         let title = |t: &str| Fact {
             label: t.into(),
             value: slint::SharedString::default(),

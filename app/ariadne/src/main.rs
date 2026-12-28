@@ -6,6 +6,7 @@
 extern crate ariadne_lang;
 
 mod aloud;
+mod anew;
 mod app;
 mod cells;
 mod crash;
@@ -20,12 +21,14 @@ mod frame;
 mod gate;
 mod glide;
 mod gpu;
+mod hls;
 mod input;
 mod keys;
 mod loader;
 mod lyrics;
 mod media;
 mod memory;
+mod motion;
 mod notes;
 mod numbers;
 mod opens;
@@ -39,6 +42,7 @@ mod script;
 mod seek;
 mod settings;
 mod sharp;
+mod shell;
 mod shine;
 mod signs;
 mod sleeve;
@@ -48,6 +52,7 @@ mod strip;
 mod subs;
 mod text;
 mod tone;
+mod touch;
 mod tracks;
 mod view;
 mod voices;
@@ -58,7 +63,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use slint::winit_030::winit::{event::WindowEvent, window::Theme};
+use slint::winit_030::winit::event::{MouseButton, WindowEvent};
+use slint::winit_030::winit::window::Theme;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, GraphicsAPI, RenderingState};
 
@@ -204,8 +210,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // 解码的子进程到这里就不再往下走；它出错由这边善后，不算程序出错。
     ariadne_read::host();
     ariadne_codecs::host();
+    anew::begin();
     let given = given();
-    if gate::pass(&given, set.single == 1) {
+    // 显卡驱动重置后重新启动的，原来的那个正在退出，不交给它。
+    if !anew::again() && gate::pass(&given, set.single == 1) {
         return Ok(());
     }
     skip_second_probe();
@@ -331,6 +339,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_press, |a, x, y, right, more| a.press(x, y, right, more));
     on!(on_drag, |a, dx, dy, slide| a.drag(dx, dy, slide));
     on!(on_release, |a| a.release());
+    on!(on_pinch, |a, by, dx, dy, x, y| a.pinch(by, dx, dy, (x, y)));
     on!(on_click, |a, x, y, right| a.click(x, y, right));
     on!(on_double_click, |a| a.double_click());
     on!(on_resized, |a| a.resized());
@@ -372,8 +381,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Cells.on_release, |a, x, y| a.release_cell((x, y)));
     on!(Cells.on_hover, |a, x, y| a.hover_cell((x, y)));
     on!(Cells.on_menu, |a, x, y| a.cell_menu((x, y)));
-    on!(Cells.on_stretch, |a, x, y| a
-        .on_table(|g, ui| g.stretch(ui, x, y)));
+    on!(Cells.on_stretch, |a, x, y| a.stretch_cells((x, y)));
     on!(Cells.on_edge_hover, |a, x| a
         .on_table(|g, ui| g.edge_hover(ui, x)));
     on!(Cells.on_edge_press, |a, x, more| a
@@ -496,8 +504,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     a.look_for_reader();
                 }
             }
-            WindowEvent::MouseInput { .. } | WindowEvent::Touch(_) => focus::pointed(),
+            WindowEvent::MouseInput { state, button, .. } => {
+                touch::mouse();
+                focus::pointed();
+                let side = matches!(button, MouseButton::Back | MouseButton::Forward);
+                if side
+                    && state.is_pressed()
+                    && let Ok(mut a) = hook.try_borrow_mut()
+                {
+                    a.side_button(*button == MouseButton::Back);
+                }
+            }
+            WindowEvent::Touch(t) => {
+                touch::finger(t);
+                focus::pointed();
+            }
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                input::struck(event.physical_key);
                 if let Some(ui) = weak.upgrade() {
                     focus::keep(&ui);
                     focus::check_soon(&ui);
@@ -518,9 +541,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let done = ui.run();
     gate::close();
     shine::uninstall();
-    done?;
+    // 用着用着画不出来了，也是显卡设备的事。
+    let lost = anew::lost() || done.is_err() && app.borrow().gpu.is_some();
+    if !lost {
+        done?;
+    }
     app.borrow_mut().quit();
     ariadne_read::tidy();
+    if lost && !anew::start() {
+        return Err(crash::no_screen(t!("显卡驱动程序已停止响应")));
+    }
     Ok(())
 }
 

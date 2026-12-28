@@ -162,12 +162,20 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
         // Japanese has kana throughout, Korean is nearly all hangul.
         if (e == encoding_rs::SHIFT_JIS || e == encoding_rs::EUC_JP) && kana * 10 >= good {
             score += 0.2;
+        } else if e == encoding_rs::EUC_JP && kana == 0 {
+            // Labels in Chinese read just as well as this; and it is rare outside Unix.
+            score -= 0.05;
         }
         if e == encoding_rs::EUC_KR {
             if hangul * 10 < good * 8 {
                 continue;
             }
             score += 0.2;
+        }
+        // Either of the Chinese sets reads the other's bytes without an error, but as rare
+        // characters.
+        if e == encoding_rs::GBK || e == encoding_rs::BIG5 {
+            score -= 0.1 * (1.0 - common_share(e, bytes));
         }
         if e == encoding_rs::GBK && hint.is_some_and(|h| h.starts_with("zh")) {
             score += 0.05;
@@ -197,6 +205,38 @@ fn single(bytes: &[u8], hint: Option<&str>) -> (&'static Encoding, f64) {
         }
     }
     best
+}
+
+/// Has the last word on a guess, for the program may know where files come from: given the
+/// guess and the bytes, says which set it is.
+pub type Judge = fn(&'static Encoding, &[u8]) -> &'static Encoding;
+
+static JUDGE: std::sync::OnceLock<Judge> = std::sync::OnceLock::new();
+
+/// Sets the [`Judge`] of [`names`]; the first one stays.
+pub fn use_judge(j: Judge) {
+    let _ = JUDGE.set(j);
+}
+
+/// The set of the names and labels in a file that does not say it: few and short, so that
+/// there is little to guess by. ASCII and UTF-8 are UTF-8.
+pub fn names(bytes: &[u8]) -> &'static Encoding {
+    if std::str::from_utf8(bytes).is_ok() {
+        return encoding_rs::UTF_8;
+    }
+    let guess = detect(bytes, None);
+    JUDGE.get().map_or(guess, |j| j(guess, bytes))
+}
+
+/// A name in a file that does not say its set, see [`names`].
+pub fn name(bytes: &[u8]) -> String {
+    let (s, _) = names(bytes).decode_without_bom_handling(bytes);
+    s.into_owned()
+}
+
+/// Whether `e` is one of the sets of East Asia.
+pub fn is_multibyte(e: &'static Encoding) -> bool {
+    MULTI.contains(&e)
 }
 
 /// The legacy set `bytes`, some lines of a file in UTF-8, are written in; `None` when they
@@ -269,7 +309,11 @@ fn everyday(e: &'static Encoding, bytes: &[u8], kana: usize, good: usize) -> boo
     if e == encoding_rs::SHIFT_JIS || e == encoding_rs::EUC_JP {
         return kana * 5 >= good;
     }
-    // The rows of the common characters.
+    common_share(e, bytes) >= 0.85
+}
+
+/// The share of the characters (punctuation aside) in the rows of the common ones.
+fn common_share(e: &'static Encoding, bytes: &[u8]) -> f64 {
     let rows = if e == encoding_rs::GBK {
         0xB0..=0xD7
     } else if e == encoding_rs::BIG5 {
@@ -286,7 +330,11 @@ fn everyday(e: &'static Encoding, bytes: &[u8], kana: usize, good: usize) -> boo
             common += usize::from(rows.contains(&lead));
         }
     }
-    common * 100 >= all * 85
+    if all == 0 {
+        1.0
+    } else {
+        common as f64 / all as f64
+    }
 }
 
 /// The share of two-byte pairs whose bytes are both 0xA1 or more.

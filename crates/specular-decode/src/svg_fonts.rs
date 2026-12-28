@@ -15,8 +15,17 @@ use skrifa::raw::TableProvider;
 const MAX_FACES: usize = 32;
 const MAX_BYTES: usize = 64 << 20;
 
-/// (family name, font bytes) of each usable `@font-face` rule.
-pub(crate) fn faces(xml: &[u8], dir: Option<&Path>) -> Vec<(String, Vec<u8>)> {
+/// A usable `@font-face` rule.
+pub(crate) struct Face {
+    family: String,
+    /// The weights it is for, from lightest to heaviest.
+    weight: (u16, u16),
+    italic: bool,
+    data: Vec<u8>,
+}
+
+/// The usable `@font-face` rules of a document.
+pub(crate) fn faces(xml: &[u8], dir: Option<&Path>) -> Vec<Face> {
     let mut out = Vec::new();
     let mut total = 0usize;
     for at in memchr::memmem::find_iter(xml, b"@font-face") {
@@ -44,12 +53,31 @@ pub(crate) fn faces(xml: &[u8], dir: Option<&Path>) -> Vec<(String, Vec<u8>)> {
                 && let Some(sfnt) = sfnt(&bytes)
             {
                 total += sfnt.len();
-                out.push((family.clone(), sfnt));
+                out.push(Face {
+                    family: family.clone(),
+                    weight: weights(property(&block, "font-weight").as_deref()),
+                    italic: property(&block, "font-style").is_some_and(|s| {
+                        let s = s.to_ascii_lowercase();
+                        s.starts_with("italic") || s.starts_with("oblique")
+                    }),
+                    data: sfnt,
+                });
                 break;
             }
         }
     }
     out
+}
+
+/// The weights that a `font-weight` in `@font-face` covers.
+fn weights(v: Option<&str>) -> (u16, u16) {
+    let mut all = v.unwrap_or("").split_whitespace().filter_map(|w| match w {
+        "bold" => Some(700),
+        "normal" => Some(400),
+        w => w.parse().ok(),
+    });
+    let low = all.next().unwrap_or(400);
+    (low, all.next().unwrap_or(low).max(low))
 }
 
 /// The value of `name: value;` in a declaration block (the last one wins, as in CSS).
@@ -159,35 +187,105 @@ fn sfnt(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(face.sfnt().as_ref().clone())
 }
 
-/// A font database with the document's faces added, and the face to use per family name
-/// (lower case).
+/// The document's own faces by family name (lower case).
+pub(crate) type Own = HashMap<String, Vec<(fontdb::ID, (u16, u16), bool)>>;
+
+/// A font database with the document's faces added, and which they are.
 pub(crate) fn database(
     base: &Arc<fontdb::Database>,
-    faces: Vec<(String, Vec<u8>)>,
-) -> (Arc<fontdb::Database>, HashMap<String, fontdb::ID>) {
+    faces: Vec<Face>,
+) -> (Arc<fontdb::Database>, Own) {
     let mut db = (**base).clone();
-    let mut names = HashMap::new();
-    for (family, data) in faces {
-        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data)));
+    let mut own = Own::new();
+    for f in faces {
+        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(f.data)));
         if let Some(&id) = ids.first() {
-            names.entry(family.to_lowercase()).or_insert(id);
+            let same = own.entry(f.family.to_lowercase()).or_default();
+            same.push((id, f.weight, f.italic));
         }
     }
-    (Arc::new(db), names)
+    (Arc::new(db), own)
 }
 
-/// usvg's font selection, trying the document's `@font-face` families first.
-pub(crate) fn selector(names: HashMap<String, fontdb::ID>) -> usvg::FontSelectionFn<'static> {
+/// usvg's font selection with the document's `@font-face` families, names in any case, the
+/// PostScript names that Illustrator writes (`MyriadPro-Bold`), and the fonts that stand for
+/// missing ones everywhere (Arial for Helvetica).
+pub(crate) fn selector(own: Own) -> usvg::FontSelectionFn<'static> {
+    enum Known {
+        /// A family, by its exact name.
+        Family(String),
+        Face(fontdb::ID),
+        None,
+    }
     let default = usvg::FontResolver::default_font_selector();
+    let known: Mutex<HashMap<String, Arc<Known>>> = Mutex::default();
+    let look = move |name: &str, db: &fontdb::Database| {
+        let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+        let made = known.entry(name.to_owned()).or_insert_with(|| {
+            let family = |name: &str| {
+                let mut all = db.faces().flat_map(|f| f.families.iter());
+                let same = all.find(|(n, _)| n.to_lowercase() == name);
+                same.map(|(n, _)| Known::Family(n.clone()))
+            };
+            let face = || {
+                let mut all = db.faces();
+                let same = all.find(|f| f.post_script_name.to_lowercase() == name);
+                same.map(|f| Known::Face(f.id))
+            };
+            let other = || family(&stand_in(name)?.to_lowercase());
+            let found = family(name).or_else(face).or_else(other);
+            Arc::new(found.unwrap_or(Known::None))
+        });
+        made.clone()
+    };
     Box::new(move |font, db| {
+        let heavy = font.weight();
+        let slanted = font.style() != usvg::FontStyle::Normal;
         for f in font.families() {
-            if let usvg::FontFamily::Named(n) = f
-                && let Some(&id) = names.get(&n.to_lowercase())
-            {
-                return Some(id);
-            }
+            let family = if let usvg::FontFamily::Named(n) = f {
+                let name = n.to_lowercase();
+                if let Some(faces) = own.get(&name) {
+                    let far = |f: &&(fontdb::ID, (u16, u16), bool)| {
+                        let (low, high) = f.1;
+                        let near = heavy.clamp(low, high);
+                        // Lighter ones for light text, heavier ones for bold text.
+                        let wrong = (near > heavy) != (heavy > 500);
+                        (f.2 != slanted, near.abs_diff(heavy) * 2 + u16::from(wrong))
+                    };
+                    return faces.iter().min_by_key(far).map(|f| f.0);
+                }
+                match &*look(&name, db) {
+                    Known::Family(n) => usvg::FontFamily::Named(n.clone()),
+                    Known::Face(id) => return Some(*id),
+                    Known::None => continue,
+                }
+            } else {
+                f.clone()
+            };
+            return default(&font.in_family(family), db);
         }
         default(font, db)
+    })
+}
+
+/// The font that stands in for a missing one: made to have the same widths, or what browsers
+/// take on Windows.
+fn stand_in(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "helvetica" | "helvetica neue" | "helveticaneue" | "liberation sans" | "arimo"
+        | "nimbus sans" | "nimbus sans l" => "Arial",
+        "times" | "liberation serif" | "tinos" | "nimbus roman" => "Times New Roman",
+        "courier" | "liberation mono" | "cousine" | "nimbus mono" => "Courier New",
+        "carlito" => "Calibri",
+        "caladea" => "Cambria",
+        "system-ui" | "ui-sans-serif" | "-apple-system" | "blinkmacsystemfont" => "Segoe UI",
+        "ui-monospace" | "menlo" | "monaco" => "Consolas",
+        "pingfang sc" | "hiragino sans gb" => "Microsoft YaHei",
+        "pingfang tc" => "Microsoft JhengHei",
+        "hiragino sans" | "hiragino kaku gothic pron" => "Yu Gothic",
+        "songti sc" | "stsong" => "SimSun",
+        "kaiti sc" | "stkaiti" => "KaiTi",
+        _ => return None,
     })
 }
 
@@ -298,6 +396,10 @@ mod tests {
             let open = rest.find('{').unwrap();
             let close = rest.find('}').unwrap();
             let block = &rest[open + 1..close];
+            assert_eq!(
+                weights(property(block, "font-weight").as_deref()),
+                (400, 400)
+            );
             found.push((
                 property(block, "font-family"),
                 urls(&property(block, "src").unwrap()),
@@ -306,6 +408,8 @@ mod tests {
         assert_eq!(found[0].0.as_deref(), Some("\"My Face\""));
         assert_eq!(found[0].1, vec!["data:font/ttf;base64,AAEC".to_owned()]);
         assert_eq!(found[1].1, vec!["../up.ttf".to_owned()]);
+        assert_eq!(weights(Some("bold")), (700, 700));
+        assert_eq!(weights(Some("100 900")), (100, 900));
         assert_eq!(base64("AAEC").unwrap(), vec![0, 1, 2]);
         // Not fonts, or not reachable: nothing.
         assert!(faces(css, None).is_empty());

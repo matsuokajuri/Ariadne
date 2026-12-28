@@ -720,6 +720,14 @@ msgid "文件头"
 msgstr "Encabezado del archivo"
 
 #: ariadne-read/src/facts.rs
+msgid "显示范围"
+msgstr "Intervalo de visualización"
+
+#: ariadne-read/src/facts.rs
+msgid "自动"
+msgstr "Automático"
+
+#: ariadne-read/src/facts.rs
 msgid "{hours} 小时 {minutes} 分"
 msgstr "{hours} h {minutes} min"
 
@@ -1308,6 +1316,10 @@ msgid "文件为空"
 msgstr "El archivo está vacío"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
+msgstr "Los dibujos de {format} aún no se pueden mostrar; se muestra el código fuente del archivo"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "Este vídeo es solo para dispositivos Dolby Vision; los colores no se pueden mostrar correctamente"
 
@@ -1653,8 +1665,40 @@ msgid "文件不包含可显示的内容"
 msgstr "El archivo no tiene contenido que se pueda mostrar"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持：{what}"
-msgstr "Aún no se admite: {what}"
+msgid "{reason}（技术信息：{what}）"
+msgstr "{reason} (información técnica: {what})"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件所用的格式版本"
+msgstr "No se admite la versión del formato de este archivo"
+
+#: ariadne-read/src/lib.rs
+msgid "文件内容超出可以处理的范围"
+msgstr "El contenido del archivo supera los límites admitidos"
+
+#: ariadne-read/src/lib.rs
+msgid "文件的部分数据保存在其他文件中，无法读取"
+msgstr "Parte de los datos está en otros archivos y no se puede leer"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的通道数量或排列方式"
+msgstr "No se admite el número o la disposición de los canales de este archivo"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的压缩或编码方式"
+msgstr "No se admite la compresión o codificación de este archivo"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的色彩模式"
+msgstr "No se admite el modo de color de este archivo"
+
+#: ariadne-read/src/lib.rs
+msgid "不支持此文件的数据类型或位深"
+msgstr "No se admite el tipo de datos o la profundidad de bits de este archivo"
+
+#: ariadne-read/src/lib.rs
+msgid "文件使用了暂不支持的格式特性"
+msgstr "El archivo usa una característica del formato que aún no se admite"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -2130,6 +2174,14 @@ msgid "内嵌的 HTML 文字仅显示基本样式"
 msgstr "El texto HTML incrustado solo se muestra con estilos básicos"
 
 #: ariadne-read/src/partial.rs
+msgid "内嵌的脚本未运行"
+msgstr "No se ejecutaron los scripts incrustados"
+
+#: ariadne-read/src/partial.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "El archivo está dañado; solo se muestra la parte legible"
+
+#: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
 msgstr "Parte del contenido HTML incrustado no se muestra"
 
@@ -2272,6 +2324,10 @@ msgstr "De las imágenes externas solo se muestra el marco"
 #: ariadne-read/src/partial.rs
 msgid "部分视口未显示"
 msgstr "Algunas ventanas gráficas no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分尺寸标注未显示"
+msgstr "Algunas cotas no se muestran"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"
@@ -2560,6 +2616,10 @@ msgid "内容不完整"
 msgstr "Contenido incompleto"
 
 #: ariadne/src/app/drops.rs
+msgid "显卡驱动程序已重置，已重新打开窗口"
+msgstr "El controlador de gráficos se restableció; se volvió a abrir la ventana"
+
+#: ariadne/src/app/drops.rs
 msgid "请先打开视频，再拖入字幕文件"
 msgstr "Abre primero un video y luego arrastra el archivo de subtítulos"
 
@@ -2792,10 +2852,6 @@ msgid "文件默认"
 msgstr "Según el archivo"
 
 #: ariadne/src/app/look.rs
-msgid "自动"
-msgstr "Automático"
-
-#: ariadne/src/app/look.rs
 msgid "全部范围"
 msgstr "Rango completo"
 
@@ -2834,6 +2890,10 @@ msgstr "Ajustar a la ventana"
 #: ariadne/src/app/look.rs
 msgid "适合宽度"
 msgstr "Ancho de página"
+
+#: ariadne/src/app/look.rs
+msgid "拖动以测量距离，移动指针以查看颜色和数值"
+msgstr "Arrastra para medir una distancia; mueve el puntero para ver colores y valores"
 
 #: ariadne/src/app/look.rs
 msgid "拖动以测量距离"
@@ -3137,6 +3197,10 @@ msgid "从头播放"
 msgstr "Reproducir desde el principio"
 
 #: ariadne/src/app/play.rs
+msgid "文件受版权保护，无法播放"
+msgstr "El archivo está protegido contra copia y no se puede reproducir"
+
+#: ariadne/src/app/play.rs
 msgid "无法播放：不支持 {codec} 音频"
 msgstr "No se puede reproducir: no se admite el audio {codec}"
 
@@ -3237,6 +3301,10 @@ msgid "不支持 {codec} 音频，已切换到：{name}"
 msgstr "No se admite el audio {codec}. Se cambió a: {name}"
 
 #: ariadne/src/app/play.rs
+msgid "仅播放画面：音频受版权保护"
+msgstr "Solo se reproduce la imagen: el audio está protegido contra copia"
+
+#: ariadne/src/app/play.rs
 msgid "仅播放画面：不支持 {codec} 音频"
 msgstr "Solo se reproduce el video: no se admite el audio {codec}"
 
@@ -3303,6 +3371,10 @@ msgstr "Este comentario no tiene ubicación"
 #: ariadne/src/app/read.rs
 msgid "共 {n} 页"
 msgstr "{n|1 página|# páginas} en total"
+
+#: ariadne/src/app/read.rs
+msgid "共 {n} 行"
+msgstr "{n} líneas en total"
 
 #: ariadne/src/app/read.rs
 msgid "已经是最后一页"
@@ -3677,6 +3749,22 @@ msgstr "Solo hay disponible una tarjeta gráfica emulada por software"
 msgid "无法初始化显卡：{why}"
 msgstr "No se pudo inicializar la tarjeta gráfica: {why}"
 
+#: ariadne/src/hls.rs
+msgid "缺少 {n} 个视频分段"
+msgstr "Faltan {n} segmentos de vídeo"
+
+#: ariadne/src/hls.rs
+msgid "缺少单独保存的音频"
+msgstr "Falta el audio guardado por separado"
+
+#: ariadne/src/hls.rs
+msgid "视频分段已加密，且本地没有对应的密钥"
+msgstr "Los segmentos de vídeo están cifrados y su clave no está en este equipo"
+
+#: ariadne/src/hls.rs
+msgid "磁盘空间不足，无法写入临时文件"
+msgstr "No hay espacio suficiente en el disco para escribir un archivo temporal"
+
 #: ariadne/src/keys.rs
 msgid "通用"
 msgstr "General"
@@ -3842,6 +3930,10 @@ msgid "向上滚动一屏"
 msgstr "Desplazar una pantalla hacia arriba"
 
 #: ariadne/src/keys.rs
+msgid "转到指定的页或行"
+msgstr "Ir a una página o línea"
+
+#: ariadne/src/keys.rs
 msgid "查找"
 msgstr "Buscar"
 
@@ -3911,12 +4003,20 @@ msgid "{n} 幅"
 msgstr "{n|1 imagen|# imágenes}"
 
 #: ariadne/src/loader.rs
+msgid "动态照片"
+msgstr "Foto en movimiento"
+
+#: ariadne/src/loader.rs
 msgid "{n} 条批注"
 msgstr "{n|1 comentario|# comentarios}"
 
 #: ariadne/src/loader.rs
 msgid "{n} 处修订"
 msgstr "{n|1 cambio|# cambios}"
+
+#: ariadne/src/main.rs
+msgid "显卡驱动程序已停止响应"
+msgstr "El controlador de gráficos dejó de responder"
 
 #: ariadne/src/notes.rs
 msgid "“{quote}”"
@@ -5856,6 +5956,10 @@ msgid "逐层播放"
 msgstr "Reproducir los cortes en secuencia"
 
 #: ariadne/ui/app.slint
+msgid "播放动态照片"
+msgstr "Reproducir foto en movimiento"
+
+#: ariadne/ui/app.slint
 msgid "继续播放"
 msgstr "Reanudar"
 
@@ -6021,6 +6125,10 @@ msgid "下一首"
 msgstr "Pista siguiente"
 
 #: ariadne/ui/app.slint
+msgid "复制颜色值"
+msgstr "Copiar valor del color"
+
+#: ariadne/ui/app.slint
 msgid "复制当前画面"
 msgstr "Copiar la imagen actual"
 
@@ -6087,6 +6195,10 @@ msgstr "Continuo"
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Estilo de visualización"
+
+#: ariadne/ui/desks.slint
+msgid "直方图"
+msgstr "Histograma"
 
 #: ariadne/ui/desks.slint
 msgid "窗位（亮度中心）"
@@ -6177,6 +6289,14 @@ msgid "查找内容"
 msgstr "Texto de búsqueda"
 
 #: ariadne/ui/reader.slint
+msgid "区分大小写"
+msgstr "Distinguir mayúsculas y minúsculas"
+
+#: ariadne/ui/reader.slint
+msgid "全字匹配"
+msgstr "Palabra completa"
+
+#: ariadne/ui/reader.slint
 msgid "已隐藏，放映时跳过"
 msgstr "Oculta, se omite en la presentación"
 
@@ -6191,6 +6311,10 @@ msgstr "Versión final"
 #: ariadne/ui/reader.slint
 msgid "显示修订"
 msgstr "Mostrar cambios"
+
+#: ariadne/ui/reader.slint
+msgid "行号"
+msgstr "Número de línea"
 
 #: ariadne/ui/reader.slint
 msgid "页码"

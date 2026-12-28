@@ -48,6 +48,39 @@ pub struct PositionedGlyph {
     /// The ID of the font the glyph should be taken from. Can be used with the
     /// [font database of the tree](crate::Tree::fontdb) this glyph is part of.
     pub font: ID,
+    /// What the font lacks of the style that was asked for.
+    pub(crate) synthesis: Synthesis,
+}
+
+/// What a font lacks of the style that was asked for, and is made up from its upright and
+/// regular glyphs, as browsers do.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Synthesis {
+    pub(crate) slanted: bool,
+    pub(crate) bold: bool,
+}
+
+impl Synthesis {
+    fn new(font: &crate::Font, id: ID, db: &fontdb::Database) -> Self {
+        let Some(face) = db.face(id) else {
+            return Self::default();
+        };
+        let has_axis = |tags: &[&[u8; 4]]| {
+            db.with_face_data(id, |data, index| {
+                let font = skrifa::FontRef::from_index(data, index).ok()?;
+                let mut tags = tags.iter();
+                Some(tags.any(|t| font.axes().get_by_tag(Tag::from_be_bytes(**t)).is_some()))
+            })
+            .flatten()
+            .unwrap_or(false)
+        };
+        Synthesis {
+            slanted: font.style != crate::FontStyle::Normal
+                && face.style == fontdb::Style::Normal
+                && !has_axis(&[b"ital", b"slnt"]),
+            bold: font.weight >= 600 && face.weight.0 < 600 && !has_axis(&[b"wght"]),
+        }
+    }
 }
 
 impl PositionedGlyph {
@@ -70,8 +103,15 @@ impl PositionedGlyph {
     /// glyph is being used (i.e. from the `glyf` or `CFF/CFF2` table).
     pub fn outline_transform(&self) -> Transform {
         // Outlines are mirrored by default.
-        self.transform()
-            .pre_concat(Transform::from_scale(1.0, -1.0))
+        let ts = self
+            .transform()
+            .pre_concat(Transform::from_scale(1.0, -1.0));
+        if self.synthesis.slanted {
+            // As far as browsers slant a font without italics.
+            ts.pre_concat(Transform::from_row(1.0, 0.0, SLANT, 1.0, 0.0, 0.0))
+        } else {
+            ts
+        }
     }
 
     /// Returns the transform for the glyph, assuming that a CBTD-based raster glyph
@@ -142,6 +182,9 @@ impl PositionedGlyph {
         self.outline_transform()
     }
 }
+
+/// How far to the right a slanted glyph goes for each unit up: 14 degrees.
+const SLANT: f32 = 0.25;
 
 /// A span contains a number of layouted glyphs that share the same fill, stroke, paint order and
 /// visibility.
@@ -218,6 +261,7 @@ pub(crate) fn layout_text(
         }
     }
 
+    let mut synthesis: HashMap<(crate::Font, ID), Synthesis> = HashMap::new();
     let mut spans = vec![];
     let mut char_offset = 0;
     let mut last_x = 0.0;
@@ -343,6 +387,9 @@ pub(crate) fn layout_text(
                     .flat_map(|mut gc| {
                         let cluster_ts = gc.transform();
                         gc.glyphs.iter_mut().for_each(|pg| {
+                            pg.synthesis = *synthesis
+                                .entry((span.font.clone(), pg.font))
+                                .or_insert_with(|| Synthesis::new(&span.font, pg.font, fontdb));
                             pg.cluster_ts = cluster_ts;
                             pg.span_ts = span_ts;
                         });
@@ -552,7 +599,7 @@ fn resolve_clusters_positions_horizontal(
     writing_mode: WritingMode,
     clusters: &mut [GlyphCluster],
 ) -> (f32, f32) {
-    let mut x = process_anchor(chunk.anchor, clusters_length(clusters));
+    let mut x = process_anchor(chunk.anchor, chunk.rtl, clusters_length(clusters));
     let mut y = 0.0;
 
     for cluster in clusters {
@@ -648,7 +695,7 @@ fn resolve_clusters_positions_path(
     };
 
     let start_offset =
-        chunk_offset + path.start_offset + process_anchor(chunk.anchor, clusters_length(clusters));
+        chunk_offset + path.start_offset + process_anchor(chunk.anchor, chunk.rtl, clusters_length(clusters));
 
     let normals = collect_normals(text, chunk, clusters, &path.path, char_offset, start_offset);
     for (cluster, normal) in clusters.iter_mut().zip(normals) {
@@ -710,11 +757,12 @@ fn resolve_clusters_positions_path(
     (last_x, last_y)
 }
 
-pub(crate) fn process_anchor(a: TextAnchor, text_width: f32) -> f32 {
-    match a {
-        TextAnchor::Start => 0.0, // Nothing.
-        TextAnchor::Middle => -text_width / 2.0,
-        TextAnchor::End => -text_width,
+pub(crate) fn process_anchor(a: TextAnchor, rtl: bool, text_width: f32) -> f32 {
+    match (a, rtl) {
+        (TextAnchor::Start, false) | (TextAnchor::End, true) => 0.0, // Nothing.
+        (TextAnchor::Middle, _) => -text_width / 2.0,
+        // Text from right to left starts on the right.
+        (TextAnchor::End, false) | (TextAnchor::Start, true) => -text_width,
     }
 }
 
@@ -916,6 +964,7 @@ fn process_chunk(
             &span.font.variations,
             span.font_size.get(),
             span.font_optical_sizing,
+            chunk.rtl,
             resolver,
             fontdb,
         );
@@ -1175,6 +1224,8 @@ fn form_glyph_clusters(glyphs: &[Glyph], text: &str, font_size: f32) -> GlyphClu
             font: glyph.font.id,
             text: glyph.text.clone(),
             id: glyph.id,
+            // Will be set later.
+            synthesis: Synthesis::default(),
         });
 
         x += glyph.width as f32;
@@ -1327,6 +1378,7 @@ pub(crate) fn shape_text(
     variations: &[crate::FontVariation],
     font_size: f32,
     font_optical_sizing: crate::FontOpticalSizing,
+    rtl: bool,
     resolver: &FontResolver,
     fontdb: &mut Arc<fontdb::Database>,
 ) -> Vec<Glyph> {
@@ -1339,6 +1391,7 @@ pub(crate) fn shape_text(
             variations,
             font_size,
             font_optical_sizing,
+            rtl,
             fontdb,
         )
         .unwrap_or_default()
@@ -1464,6 +1517,7 @@ fn shape_text_with_font(
     variations: &[crate::FontVariation],
     font_size: f32,
     font_optical_sizing: crate::FontOpticalSizing,
+    rtl: bool,
     fontdb: &fontdb::Database,
 ) -> Option<Vec<Glyph>> {
     fontdb.with_face_data(font.id, |font_data, face_index| -> Option<Vec<Glyph>> {
@@ -1495,7 +1549,12 @@ fn shape_text_with_font(
             }
         }
 
-        let bidi_info = unicode_bidi::BidiInfo::new(text, Some(unicode_bidi::Level::ltr()));
+        let base = if rtl {
+            unicode_bidi::Level::rtl()
+        } else {
+            unicode_bidi::Level::ltr()
+        };
+        let bidi_info = unicode_bidi::BidiInfo::new(text, Some(base));
         let paragraph = &bidi_info.paragraphs[0];
         let line = paragraph.range.clone();
 

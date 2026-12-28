@@ -5,7 +5,7 @@
 //!   LRC lyrics (`.lrc`), TTML/DFXP (`.ttml`, `.dfxp`), Scenarist closed captions (`.scc`),
 //!   Matroska's
 //!   `S_TEXT/UTF8`, `S_TEXT/ASS|SSA` and `S_TEXT/WEBVTT`, MP4 timed text (`tx3g`) and MP4
-//!   WebVTT (`wvtt`).
+//!   WebVTT (`wvtt`) and TTML (`stpp`).
 //! - Pictures: Blu-ray PGS (`.sup`, `S_HDMV/PGS`), DVD VobSub (`.idx` + `.sub`,
 //!   `S_VOBSUB`) and DivX's XSUB (`DXSB`, `DXSA`).
 //! - Broadcasts: DVB picture subtitles ([`dvb`]), teletext pages ([`teletext`]) and
@@ -62,6 +62,9 @@ pub struct Span {
     pub outline: Option<Rgba>,
     /// Size relative to the default (1.0).
     pub scale: f32,
+    pub strike: bool,
+    /// How it is read, in small letters above it (or beside, in a column): `<ruby>`.
+    pub over: Option<String>,
 }
 
 impl Span {
@@ -74,8 +77,40 @@ impl Span {
             colour: None,
             outline: None,
             scale: 1.0,
+            strike: false,
+            over: None,
         }
     }
+}
+
+/// The cues of a TTML document that is one sample of a track, shown only while it lasts. Its
+/// times are the track's, or count from the sample's start (fragments made by Microsoft's
+/// tools): the sample tells which.
+fn within(cues: Vec<Cue>, start: i64, end: i64) -> Vec<Cue> {
+    let inside = |by: i64| {
+        let seen = |c: &&Cue| c.start_us + by < end && c.end_us + by > start;
+        cues.iter().filter(seen).count()
+    };
+    let by = if inside(start) > inside(0) { start } else { 0 };
+    let mut out = cues;
+    for c in &mut out {
+        c.start_us = (c.start_us + by).max(start);
+        c.end_us = (c.end_us + by).min(end);
+    }
+    out.retain(|c| c.start_us < c.end_us);
+    out
+}
+
+/// Which way a cue's text runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Flow {
+    /// In lines from left to right (or right to left, as its letters go).
+    #[default]
+    Across,
+    /// In columns, the first one rightmost (Chinese, Japanese).
+    Leftwards,
+    /// In columns, the first one leftmost (Mongolian).
+    Rightwards,
 }
 
 /// A text cue: lines of styled runs, placed by alignment (numpad: 1 bottom left, 2 bottom
@@ -88,14 +123,19 @@ pub struct TextCue {
     pub pos: Option<(f32, f32)>,
     /// Vertical margin as a fraction of the picture's height, when the cue gives one.
     pub margin_v: Option<f32>,
+    pub flow: Flow,
 }
 
 impl TextCue {
-    /// The cue's words without styling, lines joined by `\n`.
+    /// The cue's words without styling, lines joined by `\n`, readings in brackets.
     pub fn plain_text(&self) -> String {
+        let words = |s: &Span| match &s.over {
+            Some(o) => format!("{}({o})", s.text),
+            None => s.text.clone(),
+        };
         self.lines
             .iter()
-            .map(|l| l.iter().map(|s| s.text.as_str()).collect::<String>())
+            .map(|l| l.iter().map(words).collect::<String>())
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -509,6 +549,15 @@ pub fn decode_stream<'a>(
         }
         "tx3g" | "text" => Ok(text(&|d, _| mp4text::tx3g(d).into_iter().collect())),
         "wvtt" => Ok(text(&|d, _| mp4text::wvtt(d))),
+        "stpp" => {
+            let mut cues = Vec::new();
+            for (i, &(start, dur, data)) in packets.iter().enumerate() {
+                let end = end_of(i, start, dur);
+                let doc = ttml::parse(&String::from_utf8_lossy(data));
+                cues.extend(within(doc.map(|t| t.cues).unwrap_or_default(), start, end));
+            }
+            Ok(Track::new(cues))
+        }
         "S_HDMV/PGS" => {
             let mut dec = pgs::Decoder::new();
             for &(start, _, data) in &packets {
@@ -698,6 +747,7 @@ mod tests {
                 align: 2,
                 pos: None,
                 margin_v: None,
+                flow: Default::default(),
             }),
         }
     }
@@ -776,6 +826,28 @@ mod tests {
             decode_stream("S_HDMV/TEXTST", &[], []),
             Err(Error::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn ttml_in_samples() {
+        let doc = |a: &str, b: &str| {
+            format!(
+                "<tt xmlns=\"http://www.w3.org/ns/ttml\"><body><div>\
+                 <p begin=\"{a}\" end=\"{b}\">x</p></div></body></tt>"
+            )
+        };
+        let cues = |docs: &[(i64, String)]| {
+            let packets = docs.iter();
+            let packets = packets.map(|(at, d)| (at * 1_000_000, Some(10_000_000), d.as_bytes()));
+            let t = decode_stream("stpp", b"", packets).unwrap();
+            let cue = |c: &Cue| (c.start_us / 1_000_000, c.end_us / 1_000_000);
+            t.cues.iter().map(cue).collect::<Vec<_>>()
+        };
+        // Times of the track, cut at the sample's ends.
+        let whole = [(0, doc("2s", "4s")), (10, doc("8s", "13s"))];
+        assert_eq!(cues(&whole), [(2, 4), (10, 13)]);
+        // Times from the sample's start.
+        assert_eq!(cues(&[(30, doc("1s", "4s"))]), [(31, 34)]);
     }
 
     #[test]

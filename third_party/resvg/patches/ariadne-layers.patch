@@ -1,0 +1,211 @@
+Ariadne patch to resvg 0.48.1: layers no larger than what is drawn. Applies after
+specular-morphology.patch and specular-raster-hook.patch.
+
+What it changes
+  The layer of a group, mask or clip path was as large as its content, up to twice the canvas
+  on each side; a large drawing with nested masks failed to allocate it, was left out, or took
+  seconds. Layers without a filter are now cut to the pixmap they are drawn to. Filters still
+  see what lies around it, as far as twice the canvas.
+
+diff --git a/src/clip.rs b/src/clip.rs
+index 879434d6..69ba9c0c 100644
+--- a/src/clip.rs
++++ b/src/clip.rs
+@@ -42,7 +42,7 @@ fn draw_children(
+ 
+                 // We could use any values here. They will not be used anyway.
+                 let ctx = Context {
+-                    max_bbox: tiny_skia::IntRect::from_xywh(0, 0, 1, 1).unwrap(),
++                    reach: (0, 0),
+                 };
+ 
+                 crate::path::fill_path(path, mode, &ctx, transform, pixmap);
+diff --git a/src/filter/mod.rs b/src/filter/mod.rs
+index 30f8680c..a09a949c 100644
+--- a/src/filter/mod.rs
++++ b/src/filter/mod.rs
+@@ -365,7 +365,7 @@ fn apply_inner(
+         .map(|r| r.to_int_rect())
+         .ok_or(Error::InvalidRegion)?;
+ 
+-    // The source pixmap is clamped to `max_bbox` in `render_group`, so the filter
++    // The source pixmap is clamped in `render_group`, so the filter
+     // region (derived directly from the unclamped filter rect) can be larger than
+     // the buffer we actually render into.
+     let source_rect =
+@@ -877,7 +877,7 @@ fn apply_image(
+     );
+ 
+     let ctx = crate::render::Context {
+-        max_bbox: tiny_skia::IntRect::from_xywh(0, 0, region.width(), region.height()).unwrap(),
++        reach: (0, 0),
+     };
+ 
+     crate::render::render_nodes(fe.root(), &ctx, transform, &mut pixmap.as_mut());
+diff --git a/src/lib.rs b/src/lib.rs
+index bde96340..4e37a18f 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -39,9 +39,7 @@ pub fn render(
+     transform: tiny_skia::Transform,
+     pixmap: &mut tiny_skia::PixmapMut,
+ ) {
+-    let max_bbox = max_filter_bbox(pixmap.width(), pixmap.height());
+-
+-    let ctx = render::Context { max_bbox };
++    let ctx = render::Context::of(pixmap.width(), pixmap.height());
+     render::render_nodes(tree.root(), &ctx, transform, pixmap);
+ }
+ 
+@@ -62,11 +60,9 @@ pub fn render_node(
+ ) -> Option<()> {
+     let bbox = node.abs_layer_bounding_box()?;
+ 
+-    let max_bbox = max_filter_bbox(pixmap.width(), pixmap.height());
+-
+     transform = transform.pre_translate(-bbox.x(), -bbox.y());
+ 
+-    let ctx = render::Context { max_bbox };
++    let ctx = render::Context::of(pixmap.width(), pixmap.height());
+     render::render_node(node, &ctx, transform, pixmap);
+ 
+     Some(())
+@@ -85,28 +81,3 @@ impl<T> OptionLog for Option<T> {
+         })
+     }
+ }
+-
+-fn max_filter_bbox(width: u32, height: u32) -> tiny_skia::IntRect {
+-    tiny_skia::IntRect::from_xywh(
+-        i32::try_from(width).unwrap_or(i32::MAX).saturating_mul(-2),
+-        i32::try_from(height).unwrap_or(i32::MAX).saturating_mul(-2),
+-        width.saturating_mul(5),
+-        height.saturating_mul(5),
+-    )
+-    .unwrap_or_else(|| {
+-        tiny_skia::IntRect::from_ltrb(i32::MIN / 2, i32::MIN / 2, i32::MAX / 2, i32::MAX / 2)
+-            .unwrap()
+-    })
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    #[test]
+-    fn max_filter_bbox_is_clamped() {
+-        let bbox = super::max_filter_bbox(u32::MAX, u32::MAX);
+-        assert_eq!(bbox.left(), i32::MIN / 2);
+-        assert_eq!(bbox.top(), i32::MIN / 2);
+-        assert_eq!(bbox.right(), i32::MAX / 2);
+-        assert_eq!(bbox.bottom(), i32::MAX / 2);
+-    }
+-}
+diff --git a/src/render.rs b/src/render.rs
+index 686e48c1..9f9cf049 100644
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -3,8 +3,33 @@
+ 
+ use crate::OptionLog;
+ 
++/// Specular: the limit used to be a rectangle at the canvas, which layers in layers, each with
++/// an origin of its own, moved away from.
+ pub struct Context {
+-    pub max_bbox: tiny_skia::IntRect,
++    /// How far a filter may look beyond the pixmap, each way.
++    pub reach: (i32, i32),
++}
++
++impl Context {
++    pub fn of(width: u32, height: u32) -> Self {
++        let twice = |n: u32| i32::try_from(n).unwrap_or(i32::MAX).min(i32::MAX / 8) * 2;
++        Self {
++            reach: (twice(width), twice(height)),
++        }
++    }
++
++    /// The pixmap and what is that far around it.
++    fn around(&self, pixmap: &tiny_skia::PixmapMut) -> tiny_skia::IntRect {
++        let (x, y) = self.reach;
++        let end = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
++        tiny_skia::IntRect::from_ltrb(
++            -x.max(1),
++            -y.max(1),
++            end(pixmap.width()).saturating_add(x).min(i32::MAX / 2),
++            end(pixmap.height()).saturating_add(y).min(i32::MAX / 2),
++        )
++        .unwrap()
++    }
+ }
+ 
+ pub fn render_nodes(
+@@ -79,16 +104,17 @@ fn render_group(
+             bbox.width().ceil().max(1.0) as u32,
+             bbox.height().ceil().max(1.0) as u32,
+         )?;
+-        // Make sure our filter region is not bigger than 4x the canvas size.
+-        // This is required mainly to prevent huge filter regions that would tank the performance.
+-        // It should not affect the final result in any way.
+-        crate::geom::fit_to_rect(bbox, ctx.max_bbox)?
++        // Make sure our filter region does not reach further than 2x the canvas size around
++        // the pixmap. This is required mainly to prevent huge filter regions that would tank
++        // the performance. It should not affect the final result in any way.
++        crate::geom::fit_to_rect(bbox, ctx.around(pixmap))?
+     };
+ 
+-    // Make sure our layer is not bigger than 4x the canvas size.
+-    // This is required to prevent huge layers.
++    // Specular: only what lands on the pixmap is drawn. A filter looks at what is around it,
++    // and then the pixmap is that much larger.
+     if group.filters().is_empty() {
+-        ibbox = crate::geom::fit_to_rect(ibbox, ctx.max_bbox)?;
++        let seen = tiny_skia::IntRect::from_xywh(0, 0, pixmap.width(), pixmap.height())?;
++        ibbox = crate::geom::fit_to_rect(ibbox, seen)?;
+     }
+ 
+     let shift_ts = {
+@@ -166,6 +192,45 @@ pub fn convert_blend_mode(mode: usvg::BlendMode) -> tiny_skia::BlendMode {
+ #[cfg(test)]
+ mod tests {
+ 
++    // A mask far larger than the drawing, in groups that are clipped.
++    #[test]
++    fn layers_in_layers_stay_where_they_are() {
++        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
++            <clipPath id="a"><path d="M0 0H20V20H0Z"/></clipPath>
++            <clipPath id="b"><path d="M-300 -300H300V300H-300Z"/></clipPath>
++            <mask id="m" maskUnits="userSpaceOnUse" x="-900" y="-900" width="1800" height="1800">
++                <path d="M-900 -900H900V900H-900Z" fill="white"/></mask>
++            <g clip-path="url(#a)"><g clip-path="url(#b)"><g opacity="0.999"><g mask="url(#m)">
++                <path d="M-900 -900H900V900H-900Z" fill="red"/></g></g></g></g></svg>"##;
++        let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap();
++        let mut pixmap = tiny_skia::Pixmap::new(20, 20).unwrap();
++        crate::render(
++            &tree,
++            tiny_skia::Transform::identity(),
++            &mut pixmap.as_mut(),
++        );
++        let p = pixmap.pixel(10, 10).unwrap();
++        assert!(p.red() > 250 && p.alpha() > 250, "{p:?}");
++    }
++
++    #[test]
++    fn a_blur_sees_what_is_beside_the_canvas() {
++        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
++            <filter id="f" filterUnits="userSpaceOnUse" x="-40" y="-40" width="100" height="100">
++                <feGaussianBlur stdDeviation="8"/></filter>
++            <g opacity="0.999"><g filter="url(#f)"><g opacity="0.999">
++                <path d="M-40 -40H0V60H-40Z"/></g></g></g></svg>"##;
++        let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap();
++        let mut pixmap = tiny_skia::Pixmap::new(20, 20).unwrap();
++        crate::render(
++            &tree,
++            tiny_skia::Transform::identity(),
++            &mut pixmap.as_mut(),
++        );
++        let p = pixmap.pixel(1, 10).unwrap();
++        assert!((90..130).contains(&p.alpha()), "{p:?}");
++    }
++
+     // Derived from https://github.com/servo/servo/issues/42258.
+     #[test]
+     fn filter_bbox_outside_int_rect() {

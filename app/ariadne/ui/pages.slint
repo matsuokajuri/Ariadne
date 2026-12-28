@@ -23,9 +23,14 @@ export struct Lyric {
 // 字幕里样式相同的一小段
 export struct Piece {
     text: string,
+    // 注音，写在字的上面；这一行里有注音，没有的也要把位置空出来
+    over: string,
+    tall: bool,
     color: color,
     bold: bool,
     italic: bool,
+    underline: bool,
+    strike: bool,
 }
 
 export struct Caption {
@@ -35,6 +40,8 @@ export struct Caption {
     // 混着几种样式：逐行逐段画；否则整段一起排，能自动换行
     mixed: bool,
     lines: [[Piece]],
+    // 竖着写的，从左到右一列一段；横着写的没有
+    columns: [string],
     color: color,
     outline: color,
     bold: bool,
@@ -80,11 +87,64 @@ component Backed inherits Rectangle {
     }
 }
 
+// 混着样式的一行里的一段
+component Run inherits VerticalLayout {
+    in property <Piece> p;
+    in property <Caption> c;
+    in property <length> size;
+    if root.p.tall: Outlined {
+        text: root.p.over;
+        own: root.c.font;
+        font-size: root.size * 0.5;
+        color: root.p.color;
+        outline: root.c.outline;
+        horizontal-alignment: center;
+    }
+    Rectangle {
+        HorizontalLayout {
+            alignment: center;
+            Outlined {
+                text: root.p.text;
+                own: root.c.font;
+                font-size: root.size;
+                font-weight: root.p.bold ? 700 : Look.sub-weight;
+                font-italic: root.p.italic;
+                color: root.p.color;
+                outline: root.c.outline;
+            }
+        }
+        if root.p.underline: Rectangle {
+            y: parent.height * 0.9;
+            height: max(1px, root.size * 0.06);
+            background: root.p.color;
+        }
+        if root.p.strike: Rectangle {
+            y: parent.height * 0.54;
+            height: max(1px, root.size * 0.06);
+            background: root.p.color;
+        }
+    }
+}
+
 component CaptionText inherits VerticalLayout {
     in property <Caption> c;
     in property <length> line;
     property <length> size: max(11px, min(120px, root.line * root.c.scale));
-    if !root.c.mixed: HorizontalLayout {
+    if root.c.columns.length > 0: HorizontalLayout {
+        alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
+        spacing: root.size * 0.2;
+        for t in root.c.columns: Outlined {
+            text: t;
+            own: root.c.font;
+            font-size: root.size;
+            font-weight: root.c.bold ? 700 : Look.sub-weight;
+            color: root.c.color;
+            outline: root.c.outline;
+            horizontal-alignment: center;
+            vertical-alignment: root.c.row == 0 ? bottom : root.c.row == 2 ? top : center;
+        }
+    }
+    if !root.c.mixed && root.c.columns.length == 0: HorizontalLayout {
         alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
         Backed {
             size: root.size;
@@ -106,15 +166,7 @@ component CaptionText inherits VerticalLayout {
             alignment: root.c.col == 0 ? start : root.c.col == 2 ? end : center;
             Backed {
                 size: root.size;
-                for p in pieces: Outlined {
-                    text: p.text;
-                    own: root.c.font;
-                    font-size: root.size;
-                    font-weight: p.bold ? 700 : Look.sub-weight;
-                    font-italic: p.italic;
-                    color: p.color;
-                    outline: root.c.outline;
-                }
+                for p in pieces: Run { p: p; c: root.c; size: root.size; }
             }
         }
     }

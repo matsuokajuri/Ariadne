@@ -1,8 +1,8 @@
 //! Side files: an OBJ's MTL and textures, a glTF's buffers and images, a PLY's texture.
 //!
-//! Only relative names are followed, and only to files inside the model's own folder tree:
-//! no absolute paths, no drive letters, no URLs of any scheme, no `..` that climbs out, no
-//! symbolic link that leads out. Scene formats built as asset libraries (USD, COLLADA) may
+//! Only files inside the model's own folder tree are read: no URLs of any scheme, no `..` that
+//! climbs out, no symbolic link that leads out. Absolute paths, which are those of whoever
+//! made the file, stand for a file of that name here. Scene formats built as asset libraries (USD, COLLADA) may
 //! climb a few folders above the model's ([`DirResolver::climbing`]); the same rules hold
 //! below that folder. Only regular files are read. Nothing here touches the network.
 
@@ -59,8 +59,54 @@ impl DirResolver {
 
 impl Resolver for DirResolver {
     fn read(&self, name: &str, max: usize) -> std::result::Result<Vec<u8>, String> {
-        let (up, rel) = relative_climbing(name, self.climb)
-            .ok_or("not a relative path inside the model's folder")?;
+        let first = match relative_climbing(name, self.climb) {
+            Some((up, rel)) => match self.within(up, &rel, max) {
+                Err(e) if e == NOT_FOUND => Err(e),
+                done => return done,
+            },
+            None => Err("not a relative path inside the model's folder".into()),
+        };
+        // The path of whoever made the file: what it ends in is often here.
+        let tails = tails(name);
+        let mut found = tails.iter().map(|t| self.within(0, t, max));
+        match found.find(|r| !r.as_ref().is_err_and(|e| e == NOT_FOUND)) {
+            Some(done) => done,
+            None => first,
+        }
+    }
+}
+
+const NOT_FOUND: &str = "not found";
+
+/// The last parts of a path on another computer (`C:\\Users\\me\\textures\\wood.png`), longest
+/// first: `me/textures/wood.png`, `textures/wood.png`, `wood.png`. None of a URL.
+fn tails(name: &str) -> Vec<PathBuf> {
+    let name = name.trim();
+    let name = match name.get(..5) {
+        Some(s) if s.eq_ignore_ascii_case("file:") => &name[5..],
+        _ => name,
+    };
+    if name.contains("://") || name.contains('\0') {
+        return Vec::new();
+    }
+    let parts: Vec<&str> = name
+        .split(['/', '\\'])
+        .filter(|p| !p.is_empty() && *p != "." && !p.contains(':'))
+        .collect();
+    let parts = match parts.iter().rposition(|p| *p == "..") {
+        Some(i) => &parts[i + 1..],
+        None => &parts[..],
+    };
+    let longest = parts.len().min(3);
+    (1..=longest)
+        .rev()
+        .map(|n| parts[parts.len() - n..].iter().collect())
+        .collect()
+}
+
+impl DirResolver {
+    /// `rel` in the folder `up` levels above the model's.
+    fn within(&self, up: usize, rel: &Path, max: usize) -> std::result::Result<Vec<u8>, String> {
         let mut root = self.dir.canonicalize().map_err(|e| e.to_string())?;
         for _ in 0..up {
             root = root
@@ -68,9 +114,9 @@ impl Resolver for DirResolver {
                 .ok_or("outside the model's folder")?
                 .to_path_buf();
         }
-        let full = root.join(&rel);
+        let full = root.join(rel);
         // Symbolic links: the real file must still be under the real folder.
-        let real = full.canonicalize().map_err(|_| "not found".to_string())?;
+        let real = full.canonicalize().map_err(|_| NOT_FOUND.to_string())?;
         if !real.starts_with(&root) {
             return Err("outside the model's folder".into());
         }

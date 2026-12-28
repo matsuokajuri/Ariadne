@@ -1,10 +1,13 @@
 //! 在后台列文件夹、读播放列表。网络盘、刚醒过来的硬盘、几万个文件的文件夹都要等一阵子，
 //! 不能让界面跟着等：先把要看的那个文件打开，它旁边有哪些，列完了再补上。
 
+use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::*;
 use crate::files::Folder;
+use crate::hls;
+use crate::tracks::Named;
 
 /// 界面最多等这么久。平常的文件夹早就列完了，一打开就知道有几个文件，不会先空着再补。
 pub(super) const WAIT: Duration = Duration::from_millis(40);
@@ -80,6 +83,7 @@ fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
         let inside = match p.is_dir() {
             true => list(&p, None).shown().cloned().collect(),
             false if cue::is(&p) => cue::opened(&p).map_or_else(Vec::new, |o| o.found),
+            false if hls::is(&p) => vec![p],
             false => playlist(&p).map_or_else(Vec::new, |l| l.found),
         };
         skipped += usize::from(inside.is_empty());
@@ -105,7 +109,7 @@ impl App {
         self.look(path, false, extras, WAIT, move |say| {
             if own.is_dir() {
                 say(Step::Dir(list(&own, None)));
-            } else if specular_playlist::Kind::of_path(&own).is_some() {
+            } else if specular_playlist::Kind::of_path(&own).is_some() && !hls::is(&own) {
                 say(Step::List(playlist(&own)));
             } else {
                 let o = cue::is(&own).then(|| cue::opened(&own)).flatten();
@@ -115,6 +119,7 @@ impl App {
                         online: 0,
                         lost: o.lost.len(),
                         found: o.found.clone(),
+                        titles: Titles::new(),
                     })));
                 }
                 if let Some(n) = o.and_then(|o| o.lost.into_iter().next()) {
@@ -299,6 +304,7 @@ impl App {
     fn open_among(&mut self, v: Vec<PathBuf>, at: usize) {
         self.queue = false;
         self.cue = None;
+        self.titles = Arc::default();
         self.drops.began = v.get(at).cloned();
         self.files = v;
         self.tracks.clear();
@@ -389,6 +395,7 @@ impl App {
             online,
             lost,
             found,
+            titles,
         }) = list
         else {
             return refuse(self, t!("无法读取此播放列表"));
@@ -403,7 +410,7 @@ impl App {
                 },
             );
         }
-        self.open_queue(found, cue::is(path).then(|| path.to_path_buf()));
+        self.open_queue(found, cue::is(path).then(|| path.to_path_buf()), titles);
         let mut skipped = Vec::new();
         if lost > 0 {
             skipped.push(tf!("{n} 个不存在的文件", n = lost));
@@ -439,7 +446,7 @@ impl App {
                 self.regrouped();
             }
             None if moved => return false,
-            _ => self.open_queue(all, None),
+            _ => self.open_queue(all, None, Titles::new()),
         }
         let opened = tf!("已打开 {n} 个文件", n);
         self.toast(&match skipped {
@@ -454,10 +461,11 @@ impl App {
         true
     }
 
-    /// 只在这几个文件里换，从第一个开始。`cue`：它们是这个 .cue 所指的。
-    fn open_queue(&mut self, list: Vec<PathBuf>, cue: Option<PathBuf>) {
+    /// 只在这几个文件里换，从第一个开始。`cue`：它们是这个 .cue 所指的；`titles`：播放列表里写的名字。
+    fn open_queue(&mut self, list: Vec<PathBuf>, cue: Option<PathBuf>, titles: Titles) {
         self.queue = true;
         self.cue = cue;
+        self.titles = Arc::new(titles);
         self.drops.began = list.first().cloned();
         self.files = list;
         self.tracks.clear();
@@ -467,27 +475,124 @@ impl App {
 }
 
 /// 播放列表里的文件；`all` 条里有 `online` 条是网络地址，`lost` 个文件已经不在了。
+#[derive(Default)]
 struct Playlist {
     all: usize,
     online: usize,
     lost: usize,
     found: Vec<PathBuf>,
+    titles: Titles,
 }
+
+/// 播放列表给文件起的名字，文件自己的标签里没有才用。
+pub(super) type Titles = HashMap<PathBuf, Named>;
+
+/// 列表里还可以套着列表，最多往里看这么多层。
+const DEEPEST: usize = 8;
+/// 一共最多这么多个文件。
+const MOST: usize = 100_000;
 
 fn playlist(path: &Path) -> Option<Playlist> {
     #[cfg(feature = "script")]
     drag("ARIADNE_SLOW_FOLDER");
-    let text = ariadne_read::text_of(std::fs::read(path).ok()?)?;
-    let kind = specular_playlist::Kind::of_path(path)?;
-    let list = specular_playlist::read(text.as_bytes(), kind, path.parent()?).ok()?;
-    let all = list.entries.len();
-    let known = list.entries.iter().filter_map(|e| e.location.path());
-    let known: Vec<PathBuf> = known.map(Path::to_path_buf).collect();
-    let found: Vec<PathBuf> = known.iter().filter(|p| p.is_file()).cloned().collect();
-    Some(Playlist {
-        all,
-        online: all - known.len(),
-        lost: known.len() - found.len(),
-        found,
-    })
+    let mut out = Playlist::default();
+    let mut within = Vec::new();
+    unroll(path, &mut within, &mut out).then_some(out)
+}
+
+/// 把列表 `path` 里的都加进来。`within`：它套在哪些列表里面。读不出来返回 `false`。
+fn unroll(path: &Path, within: &mut Vec<PathBuf>, out: &mut Playlist) -> bool {
+    let Some(kind) = specular_playlist::Kind::of_path(path) else {
+        return false;
+    };
+    let text = std::fs::read(path).ok().and_then(ariadne_read::text_of);
+    let list = text
+        .zip(path.parent())
+        .and_then(|(text, base)| specular_playlist::read(text.as_bytes(), kind, base).ok());
+    let Some(list) = list else {
+        return false;
+    };
+    within.push(path.to_path_buf());
+    for e in list.entries {
+        if out.all >= MOST {
+            break;
+        }
+        let Some(p) = e.location.path() else {
+            out.all += 1;
+            out.online += 1;
+            continue;
+        };
+        let real = [Some(p.to_path_buf()), specular_playlist::unescaped(p)];
+        let Some(p) = real.into_iter().flatten().find(|p| p.is_file()) else {
+            out.all += 1;
+            out.lost += 1;
+            continue;
+        };
+        if specular_playlist::Kind::of_path(&p).is_some() && !hls::is(&p) {
+            // 套着自己的，已经在里面了。
+            if within.contains(&p) {
+                continue;
+            }
+            if within.len() < DEEPEST && unroll(&p, within, out) {
+                continue;
+            }
+        }
+        out.all += 1;
+        if let Some(t) = e.title.filter(|t| !t.trim().is_empty()) {
+            out.titles.entry(p.clone()).or_insert_with(|| titled(&t));
+        }
+        out.found.push(p);
+    }
+    within.pop();
+    true
+}
+
+/// 播放列表里习惯写成“歌手 - 歌名”。
+fn titled(t: &str) -> Named {
+    let (artist, title) = t.split_once(" - ").unwrap_or(("", t));
+    let (artist, title) = (artist.trim(), title.trim());
+    match artist.is_empty() || title.is_empty() {
+        true => Named {
+            title: t.trim().to_owned(),
+            ..Named::default()
+        },
+        false => Named {
+            title: title.to_owned(),
+            artist: artist.to_owned(),
+            ..Named::default()
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn playlists_within_playlists() {
+        let dir = std::env::temp_dir().join(format!("ariadne-lists-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("里")).unwrap();
+        let put = |n: &str, s: &str| std::fs::write(dir.join(n), s).unwrap();
+        for n in ["甲.mp3", "乙 1.mp3", "里/丙.mp3"] {
+            put(n, "x");
+        }
+        put(
+            "外.m3u8",
+            "#EXTM3U\n#EXTINF:5,歌手 - 甲标题\n甲.mp3\n%E4%B9%99%201.mp3\n里/内.m3u8\n没有.mp3\nhttps://h.example/a.mp3\n",
+        );
+        put("里/内.m3u8", "#EXTINF:3,丙标题\n丙.mp3\n../外.m3u8\n");
+        let l = playlist(&dir.join("外.m3u8")).unwrap();
+        assert_eq!((l.all, l.online, l.lost), (5, 1, 1));
+        let found: Vec<_> = l.found.iter().map(|p| crate::files::name(p)).collect();
+        assert_eq!(found, ["甲.mp3", "乙 1.mp3", "丙.mp3"]);
+        let named = |i: usize| l.titles.get(&l.found[i]).cloned().unwrap_or_default();
+        assert_eq!(
+            (named(0).title, named(0).artist),
+            ("甲标题".into(), "歌手".into())
+        );
+        assert_eq!(named(1), Named::default());
+        assert_eq!(named(2).title, "丙标题");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

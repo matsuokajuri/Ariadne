@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
-use ariadne_read::words::{self, Area, Flow, LinkTarget, Needle, PageLink, PageText, Walk};
+use ariadne_read::words::{self, Area, Flow, How, LinkTarget, Needle, PageLink, PageText, Walk};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use specular_anim::Waker;
 use specular_core::CancelToken;
@@ -662,8 +662,9 @@ impl Words {
     // --- 查找 ---
 
     /// 换了要找的字。从停着的那一处（没有就从 `page` 页）往后找，找着找着还停在原处。
-    pub fn find(&mut self, text: &str, page: u32, pages: u32) {
-        if self.finding.as_ref().is_some_and(|f| f.text == text) {
+    pub fn find(&mut self, text: &str, how: How, page: u32, pages: u32) {
+        let same = |f: &Finding<Hit>| f.text == text && f.how == how;
+        if self.finding.as_ref().is_some_and(same) {
             return;
         }
         let from = match self.finding.take() {
@@ -676,7 +677,7 @@ impl Words {
         self.chosen = None;
         let texts = Arc::clone(&self.texts);
         let seek = move |page, what: &Needle, cancel: &CancelToken| texts.seek(page, what, cancel);
-        self.finding = Finding::start(text, from, pages, &self.wake, seek);
+        self.finding = Finding::start(text, how, from, pages, &self.wake, seek);
     }
 
     /// 不找了；停着的那一处留作选中的。

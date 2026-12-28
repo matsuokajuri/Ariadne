@@ -90,7 +90,8 @@ fn kicad6_board() {
     assert_eq!(s.layer_opacity.len(), s.layers.len());
     // The thru-hole pads are on both copper layers; the hidden value is not drawn, the user
     // text took the reference.
-    assert_eq!(layer_items(&s, "B.Cu").len(), 2 + 1 + 1 + 1);
+    // The filled zone and its outline: KiCad 6 says `filled_areas_thickness no` without one.
+    assert_eq!(layer_items(&s, "B.Cu").len(), 2 + 1 + 1 + 2);
     let t = texts(&s, 0);
     assert!(t.contains(&"U1".to_string()), "{t:?}");
     assert_eq!(t.iter().filter(|x| *x == "U1").count(), 2, "{t:?}");
@@ -299,11 +300,9 @@ fn a_sheet_that_contains_itself_is_shown_once() {
 #[test]
 fn legacy_and_broken_files() {
     let l = Limits::default();
-    for name in ["kicad5.kicad_pcb", "pcbnew4.brd"] {
-        match pcb::scene(&data(name), &l) {
-            Err(Error::Unsupported(m)) => assert!(m.contains("KiCad 5"), "{m}"),
-            r => panic!("{name}: {:?}", r.map(|s| s.format)),
-        }
+    match pcb::scene(&data("pcbnew4.brd"), &l) {
+        Err(Error::Unsupported(m)) => assert!(m.contains("2012"), "{m}"),
+        r => panic!("{:?}", r.map(|s| s.format)),
     }
     let none = |_: &str| None;
     match sch::scene(&data("legacy.sch"), &none, &l) {
@@ -340,4 +339,68 @@ fn legacy_and_broken_files() {
     let s = pcb::scene(&data("board6.kicad_pcb"), &small).unwrap();
     assert_eq!(s.sheets[0].items.len(), 5);
     assert!(s.warnings.iter().any(|w| w.contains("left out")));
+}
+
+/// What KiCad 5 and older write otherwise: layers by the user's names, zones drawn with a
+/// pen, dimensions as lines, vias of the default drill, `%R` and `~` in text.
+#[test]
+fn boards_of_kicad_5() {
+    let board = r#"(kicad_pcb (version 20171130) (host pcbnew 5.1.10)
+      (general (thickness 1.6))
+      (layers (0 Top signal) (1 In1.Cu power) (31 Bottom signal) (36 B.SilkS user)
+        (37 F.SilkS user) (44 Edge.Cuts user) (49 F.Fab user))
+      (net 0 "") (net 1 GND)
+      (net_class Default "" (clearance 0.2) (trace_width 0.25) (via_dia 0.8) (via_drill 0.4))
+      (module R_0805 (layer Top) (tedit 0) (at 100 100 90)
+        (fp_text reference R1 (at 0 -1.65 90) (layer F.SilkS)
+          (effects (font (size 1 1) (thickness 0.15))))
+        (fp_text user "%R ~CS~ 5~~9" (at 0 0 90) (layer F.Fab)
+          (effects (font (size 0.5 0.5) (thickness 0.08))))
+        (fp_arc (start 0 0) (end 1 0) (angle 90) (layer F.SilkS) (width 0.12))
+        (pad 1 smd rect (at -1 0 90) (size 1 1.45) (layers Top F.Paste F.Mask) (net 1 GND))
+        (pad 2 thru_hole circle (at 1 0 90) (size 2 2) (drill 1) (layers *.Cu *.Mask)))
+      (gr_line (start 90 90) (end 110 90) (layer Edge.Cuts) (width 0.1))
+      (target plus (at 95 95) (size 3) (width 0.15) (layer Edge.Cuts))
+      (dimension 20 (width 0.3) (layer F.Fab)
+        (gr_text "20 mm" (at 100 80) (layer F.Fab) (effects (font (size 1 1) (thickness 0.15))))
+        (feature1 (pts (xy 110 90) (xy 110 80)))
+        (feature2 (pts (xy 90 90) (xy 90 80)))
+        (crossbar (pts (xy 90 80) (xy 110 80))))
+      (segment (start 100 100) (end 105 100) (width 0.25) (layer Bottom) (net 1))
+      (via (at 105 100) (size 0.8) (layers Top Bottom) (net 1))
+      (zone (net 1) (net_name GND) (layer Top) (hatch edge 0.508) (min_thickness 1)
+        (fill yes (arc_segments 16))
+        (polygon (pts (xy 90 105) (xy 95 105) (xy 95 110) (xy 90 110)))
+        (filled_polygon (pts (xy 90 105) (xy 95 105) (xy 95 110) (xy 90 110)))))"#;
+    let s = pcb::scene(board.as_bytes(), &Limits::default()).expect("reads");
+    assert_eq!(s.release.as_deref(), Some("KiCad 5"));
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    let info = s.pcb.as_ref().expect("facts");
+    assert_eq!(
+        (info.copper_layers, info.holes, info.drill_sizes),
+        (3, 2, 2)
+    );
+    let of = |name: &str| {
+        let i = s.layers.iter().position(|l| l.name == name).expect(name);
+        let items = s.sheets[0].items.iter();
+        items.filter(move |t| t.layer == i as u32).map(|t| &t.shape)
+    };
+    // The user's names, in KiCad's colours: the pads and the zone with its pen.
+    let top = s.layers.iter().find(|l| l.name == "Top").expect("top");
+    assert_eq!(top.color, Color::Rgb(200, 52, 52));
+    let zone = of("Top").filter_map(|s| match s {
+        Shape::Fill { path, .. } => Some(path.bounding_box()),
+        _ => None,
+    });
+    let x0 = zone.map(|b| b.x0).fold(f64::MAX, f64::min);
+    assert!((x0 - 89.5).abs() < 0.05, "{x0}");
+    assert!(of("Bottom").count() >= 2 && of("In1.Cu").count() == 1);
+    let texts: Vec<String> = of("F.Fab")
+        .filter_map(|s| match s {
+            Shape::Text(t) => Some(t.plain()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts, ["R1 CS 5~9", "20 mm"]);
+    assert_eq!(of("F.Fab").count(), 5);
 }

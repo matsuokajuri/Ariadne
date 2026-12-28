@@ -48,6 +48,14 @@ pub fn path_from_file_uri(s: &str) -> Option<PathBuf> {
     Some(path_from_bytes(bytes))
 }
 
+/// `path` with the `%xx` sequences in it taken as the characters they stand for (playlists
+/// often percent-encode relative paths too); `None` when there are none.
+pub fn unescaped(path: &Path) -> Option<PathBuf> {
+    let s = path.to_str().filter(|s| s.contains('%'))?;
+    let d = String::from_utf8(percent_decode(s)).ok()?;
+    (d != s && !d.contains('\0')).then(|| PathBuf::from(d))
+}
+
 /// `path` as a `file://` address, percent-encoded.
 pub fn file_uri(path: &Path) -> String {
     let bytes = path_bytes(path);

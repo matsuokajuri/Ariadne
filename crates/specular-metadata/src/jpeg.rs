@@ -110,12 +110,9 @@ const XMP_SIG: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
 const ICC_SIG: &[u8] = b"ICC_PROFILE\0";
 const PHOTOSHOP_SIG: &[u8] = b"Photoshop 3.0\0";
 
-/// A COM segment's text: UTF-8 when valid, else Latin-1; NULs and blank ends dropped.
+/// A COM segment's text: UTF-8 when valid, else the set it looks to be in; NULs and blank ends dropped.
 fn comment_text(seg: &[u8]) -> String {
-    let s = match std::str::from_utf8(seg) {
-        Ok(s) => s.to_owned(),
-        Err(_) => seg.iter().map(|&c| char::from(c)).collect(),
-    };
+    let s = specular_subs::charset::name(seg);
     s.replace('\0', "").trim().to_owned()
 }
 

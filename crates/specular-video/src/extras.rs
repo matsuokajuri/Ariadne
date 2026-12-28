@@ -7,7 +7,7 @@
 //!   their stored coding undone by [`mkv::Coding`]), every block of the
 //!   subtitle tracks, and `Chapters` (the default edition's top-level atoms with their names
 //!   by language; hidden or disabled ones left out).
-//! - MP4/MOV: `soun` tracks; `sbtl`/`subt`/`text` tracks with `tx3g`, `text` or `wvtt`
+//! - MP4/MOV: `soun` tracks; `sbtl`/`subt`/`text` tracks with `tx3g`, `text`, `wvtt` or TTML
 //!   samples; chapters from a `chap` track reference (QuickTime text or tx3g samples), else
 //!   Nero's `chpl`. Accessibility flags from the track's `udta` (`kind` roles, Apple's
 //!   `tagc` characteristics) and tx3g's "all samples forced".
@@ -298,7 +298,7 @@ pub fn read(data: &[u8]) -> Extras {
     x
 }
 
-fn looks_mp4(data: &[u8]) -> bool {
+pub(crate) fn looks_mp4(data: &[u8]) -> bool {
     data.get(4..8)
         .is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"wide" | b"free" | b"skip"))
 }
@@ -307,7 +307,7 @@ fn looks_mp4(data: &[u8]) -> bool {
 fn picture_start(data: &[u8], movie: &crate::mp4::Movie) -> i64 {
     movie.video.as_ref().map_or(0, |v| {
         let order = crate::play::plain_timeline_in(data, v);
-        crate::play::presented_at_us(v, order.first().copied().unwrap_or(0))
+        crate::play::begins_us(v, order.first().copied().unwrap_or(0))
     })
 }
 
@@ -832,7 +832,7 @@ fn read_mp4(data: &[u8]) -> (Extras, Option<Vec<crate::captions::Frame>>) {
             continue;
         }
         let text = matches!(&t.handler, b"sbtl" | b"subt" | b"text")
-            && matches!(&t.entry, b"tx3g" | b"text" | b"wvtt");
+            && matches!(&t.entry, b"tx3g" | b"text" | b"wvtt" | b"stpp" | b"dfxp");
         if !text {
             continue;
         }
@@ -853,7 +853,11 @@ fn read_mp4(data: &[u8]) -> (Extras, Option<Vec<crate::captions::Frame>>) {
             }
             continue;
         }
-        let codec = if &t.entry == b"wvtt" { "wvtt" } else { "tx3g" };
+        let codec = match &t.entry {
+            b"wvtt" => "wvtt",
+            b"stpp" | b"dfxp" => "stpp",
+            _ => "tx3g",
+        };
         x.subtitles.push(SubStream {
             info: TrackInfo {
                 id: u64::from(t.id),

@@ -5,16 +5,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use slint::{Rgba8Pixel, SharedPixelBuffer};
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Raster, Source};
 use specular_decode::remark::Remark;
 use specular_decode::{ContentsEntry, DecodeError, DecodeRequest, Format, Session};
 use specular_video::sound_view::SoundSession;
 
+use ariadne_read::scratch::Scratch;
 use ariadne_read::{Window, explain};
 
 use crate::files;
+use crate::hls;
 use crate::lyrics::Words;
+use crate::motion::{self, Clip};
 use crate::pixels;
 use crate::playing::Reel;
 use crate::roll::Roll;
@@ -52,6 +55,8 @@ pub struct Loaded {
     pub levels: Levels,
     /// 比普通屏幕更亮、更艳的画面，大小和 `levels` 一级对一级；普通的画面没有。
     pub glow: Vec<pixels::Glow>,
+    /// 画面本来更亮或更艳，打开时显示器显示不了。
+    pub dimmed: bool,
     /// 只有声音、没有画面的文件。
     pub song: Option<Song>,
     /// 视频的解码器，准备好了就能放；建不出来就是为什么。
@@ -74,6 +79,12 @@ pub struct Loaded {
     pub torn: bool,
     /// 文件还占着，别的软件不能覆盖它。
     pub held: bool,
+    /// 动态照片带着的短片。
+    pub clip: Option<Clip>,
+    /// 这就是照片带着的短片，不是文件本身。
+    pub of_photo: bool,
+    /// 看着的是接起来的临时文件，看完就删。
+    pub keep: Option<Scratch>,
 }
 
 impl Loaded {
@@ -101,6 +112,8 @@ pub enum Job {
     Open(PathBuf),
     /// 打开正交给别的软件编辑的文件：整个读进内存，不占着它，人家才存得了。
     Loose(PathBuf),
+    /// 照片（第一个）带着的短片。
+    Clip(PathBuf, Clip),
     /// 哪一页；扫描还可以换个明暗窗口。
     Page(Arc<dyn Session>, u32, Option<Window>),
 }
@@ -170,6 +183,7 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
         let r = catch_unwind(AssertUnwindSafe(|| match job {
             Job::Open(p) => open(&p, light, &cancel),
             Job::Loose(p) => open(&p, loose, &cancel),
+            Job::Clip(p, c) => open_clip(&p, &c, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
         }));
         reply(r.unwrap_or_else(|_| Err(t!("解码时出错，文件可能已损坏").into())));
@@ -204,7 +218,33 @@ fn light(path: &Path) -> std::io::Result<Source> {
 type Way = fn(&Path) -> std::io::Result<Source>;
 
 fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
-    let source = Arc::new(way(path).map_err(|e| explain(&e.into()))?);
+    if let Some(j) = hls::open(path, cancel) {
+        let j = j?;
+        let mut l = open_from(path, j.source, cancel)?;
+        l.lacks.splice(0..0, j.lacks);
+        // 占着的是临时文件，不是用户的。
+        l.held = false;
+        l.keep = j.keep;
+        return Ok(l);
+    }
+    let source = way(path).map_err(|e| explain(&e.into()))?;
+    open_from(path, source, cancel)
+}
+
+/// 照片带着的短片，当影片打开。
+fn open_clip(photo: &Path, clip: &Clip, cancel: &CancelToken) -> Opened {
+    let whole = light(clip.file(photo)).map_err(|e| explain(&e.into()))?;
+    let source = clip.part(whole).ok_or_else(|| gone().to_owned())?;
+    let path = source.path().to_path_buf();
+    let l = open_from(&path, source, cancel)?;
+    Ok(Loaded {
+        of_photo: true,
+        ..l
+    })
+}
+
+fn open_from(path: &Path, source: Source, cancel: &CancelToken) -> Opened {
+    let source = Arc::new(source);
     let l = read(path, &source, cancel);
     if source.lost() {
         return Err(gone().into());
@@ -261,6 +301,9 @@ fn note(path: &Path, l: &Loaded) -> String {
         v.push(format!("{w} × {h}"));
         if l.pages > 1 {
             v.push(tf!("{n} 幅", n = l.pages));
+        }
+        if l.clip.is_some() || l.of_photo {
+            v.push(t!("动态照片").to_owned());
         }
     }
     if let Some(c) = l
@@ -388,6 +431,9 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
         }
     } else {
         l.show(None, cancel)?;
+        if l.desk == Desk::Picture {
+            l.clip = motion::clip(&*l.session);
+        }
     }
     Ok(l)
 }
@@ -452,6 +498,7 @@ impl Loaded {
             grow: false,
             levels: Vec::new(),
             glow: Vec::new(),
+            dimmed: false,
             song: None,
             reel: None,
             scene: None,
@@ -463,6 +510,9 @@ impl Loaded {
             lacks: Vec::new(),
             held: false,
             torn: false,
+            clip: None,
+            of_photo: false,
+            keep: None,
         }
     }
 
@@ -516,6 +566,8 @@ impl Loaded {
                         .map(halved_glow)
                         .unwrap_or_default();
                 }
+                self.dimmed =
+                    whole && self.glow.is_empty() && pixels::may_glow(&*self.session, &raster);
                 halved(pixels::within_limit(pixels::shown(&*self.session, raster)?))
             }
         };
@@ -596,6 +648,25 @@ pub fn small(s: &dyn Session, side: u32, cancel: &CancelToken) -> Option<pixels:
         })?;
     let k = (r.w.max(r.h) / side.max(1)) as usize;
     Some(if k > 1 { pixels::shrink(&r, k) } else { r })
+}
+
+/// 交给界面的画面。有透明的先乘上不透明度：放大缩小时相邻的点会混在一起，
+/// 不乘的话全透明的点记着的颜色会混进边缘。
+pub fn image(p: SharedPixelBuffer<Rgba8Pixel>) -> Image {
+    if p.as_slice().iter().all(|p| p.a == 255) {
+        return Image::from_rgba8(p);
+    }
+    let mut p = p;
+    for px in p.make_mut_slice() {
+        let by = |c: u8| ((u32::from(c) * u32::from(px.a) + 127) / 255) as u8;
+        *px = Rgba8Pixel {
+            r: by(px.r),
+            g: by(px.g),
+            b: by(px.b),
+            a: px.a,
+        };
+    }
+    Image::from_rgba8_premultiplied(p)
 }
 
 /// 和 [`halved`] 分一样多级。

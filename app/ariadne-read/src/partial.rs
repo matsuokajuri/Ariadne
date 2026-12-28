@@ -112,6 +112,12 @@ const IN_CODING: &[(&str, Key, Key)] = &[
         key!("内嵌的 HTML 文字仅显示基本样式"),
         NONE,
     ),
+    ("script not run", key!("内嵌的脚本未运行"), NONE),
+    (
+        "rest of the file unreadable",
+        key!("文件已损坏，仅显示可读取的部分"),
+        NONE,
+    ),
     (
         "HTML content not shown",
         key!("部分内嵌的 HTML 内容未显示"),
@@ -152,6 +158,11 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
         NONE,
     ),
     ("bind pose", key!("动态模型，显示为初始姿态"), NONE),
+    (
+        "animations are not played",
+        key!("动态模型，显示为初始姿态"),
+        NONE,
+    ),
     ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
     ("points and lines", key!("点和线未显示"), NONE),
     ("points, lines and curves", key!("点和线未显示"), NONE),
@@ -243,6 +254,11 @@ const IN_DRAWINGS: &[(&str, Key, Key)] = &[
         NONE,
     ),
     ("viewports are not shown", key!("部分视口未显示"), NONE),
+    (
+        "a dimension was not drawn",
+        key!("部分尺寸标注未显示"),
+        NONE,
+    ),
     ("contains itself", NONE, NONE),
     ("reference cycle", NONE, NONE),
     (

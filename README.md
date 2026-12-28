@@ -146,7 +146,9 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 | <kbd>C</kbd> · <kbd>L</kbd> · <kbd>I</kbd> | 目录和缩略图（图片为底部胶片条） · 图层、声部和视角 · 文件信息 |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> · <kbd>F3</kbd> | 查找 · 下一个匹配项，同时按住 <kbd>Shift</kbd> 为上一个 |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>A</kbd> | 复制所选文字、单元格或当前图片 · 全选 |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | 转到指定的页，文本文件为指定的行 |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | 返回打开链接前的位置 |
+| 鼠标侧键 | 返回打开链接前的位置，没有时切换到上一个文件 · 下一个文件 |
 | <kbd>F7</kbd> · <kbd>Shift</kbd>+<kbd>F10</kbd> | 光标浏览 · 快捷菜单 |
 | <kbd>Ctrl</kbd>+<kbd>E</kbd> | 使用编辑软件打开当前文件 |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | 打开当前文件所在位置 |
@@ -166,7 +168,7 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 
 - 视频和音乐：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 减慢、加快播放，<kbd>V</kbd> 显示或关闭字幕，<kbd>Z</kbd> <kbd>X</kbd> 字幕提前、延后，<kbd>A</kbd> 切换音轨，<kbd>B</kbd> 依次设置 A-B 循环的起点和终点，第三次按下时取消，<kbd>,</kbd> <kbd>.</kbd> 上一帧、下一帧。
 - 媒体键：播放音乐或视频时，即使 Ariadne 位于后台，键盘上的播放/暂停、上一个和下一个媒体键同样有效；系统媒体面板和锁定屏幕上显示正在播放的内容。可在设置中关闭。
-- 图片：<kbd>R</kbd> 旋转 90 度。图纸和地图：<kbd>M</kbd> 测量。表格和图纸：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切换底部标签。表格：按住 <kbd>Shift</kbd> 移动可扩展选区。
+- 图片、视频和 PDF：<kbd>R</kbd> 旋转 90 度。图片、图纸和地图：<kbd>D</kbd> 测量；图片还会显示指针处的颜色。表格和图纸：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切换底部标签。表格：按住 <kbd>Shift</kbd> 移动可扩展选区。
 - 长图：滚轮、<kbd>↑</kbd> <kbd>↓</kbd> 和 <kbd>PgUp</kbd> <kbd>PgDn</kbd> 用于滚动，<kbd>1</kbd> 适合宽度，<kbd>0</kbd> 显示整张图片。
 - 三维模型、图纸和地图使用滚轮缩放；CT 等断层扫描使用滚轮和方向键逐层切换。按住 <kbd>Ctrl</kbd> 滚动始终为缩放。
 

@@ -99,7 +99,8 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
     let mut smooth_slots: std::collections::HashMap<u32, u32> = Default::default();
     let mut next_slot = key_base + n as u32;
     let mut vertex_of = |b: &mut Builder, v: usize, corner: usize, face: usize| -> Result<u32> {
-        let pos = xf.point(p.positions[v]);
+        let pos = xf.exact(p.positions[v].map(f64::from));
+        let pos = b.near.place(pos);
         let normal = p.normals.get(v, corner, face).map(|q| apply3(&nm, q));
         let uv = p.uvs.get(v, corner, face);
         let colour = p.colors.get(v, corner, face);

@@ -2,6 +2,7 @@
 //! `%%` codes, and MTEXT inline formatting into paragraphs and spans.
 
 use encoding_rs::Encoding;
+use specular_vector::scene::Stack;
 use specular_vector::{HAlign, Paragraph, Span};
 
 use crate::aci;
@@ -18,8 +19,9 @@ impl Decoder {
         Decoder { enc: None }
     }
 
-    /// From `$ACADVER` and `$DWGCODEPAGE`.
-    pub fn new(version: &str, codepage: Option<&str>) -> Decoder {
+    /// From `$ACADVER` and `$DWGCODEPAGE`, which old files often do without: then from what the
+    /// file holds.
+    pub fn new(version: &str, codepage: Option<&str>, file: &[u8]) -> Decoder {
         let modern = version
             .strip_prefix("AC")
             .and_then(|v| v.parse::<u32>().ok())
@@ -27,9 +29,7 @@ impl Decoder {
         if modern {
             return Decoder::utf8();
         }
-        let enc = codepage
-            .map(codepage_encoding)
-            .unwrap_or(encoding_rs::WINDOWS_1252);
+        let enc = codepage.map_or_else(|| guessed(file), codepage_encoding);
         Decoder { enc: Some(enc) }
     }
 
@@ -52,6 +52,20 @@ impl Decoder {
             s
         }
     }
+}
+
+/// The encoding of a file that does not say it, from its lines beyond ASCII.
+fn guessed(file: &[u8]) -> &'static Encoding {
+    const MOST: usize = 64 << 10;
+    let mut all = Vec::new();
+    for l in file.split(|b| *b == b'\n').filter(|l| !l.is_ascii()) {
+        all.extend_from_slice(l.trim_ascii());
+        all.push(b'\n');
+        if all.len() >= MOST {
+            break;
+        }
+    }
+    specular_subs::charset::names(&all)
 }
 
 /// The encoding of a `$DWGCODEPAGE` name ("ANSI_1252"); DOS and unknown pages fall back to
@@ -329,23 +343,14 @@ pub(crate) fn mtext(s: &str, base: &Span) -> Vec<Paragraph> {
                         apply_code(k, &a, &mut st.span, base, &mut paras);
                     }
                     'S' => {
-                        // Stacked text "a^b", "a/b", "a#b": shown inline as a/b.
+                        flush(&mut cur, &mut paras, &st);
                         let a = arg(&chars, &mut i);
-                        let mut t = String::new();
-                        let mut esc = false;
-                        for ch in a.chars() {
-                            if esc {
-                                t.push(ch);
-                                esc = false;
-                            } else if ch == '\\' {
-                                esc = true;
-                            } else if ch == '^' || ch == '#' {
-                                t.push('/');
-                            } else {
-                                t.push(ch);
-                            }
+                        let last = paras.last_mut();
+                        let beside = last.as_ref().and_then(|p| p.spans.last());
+                        let beside = beside.map(|s| s.height);
+                        if let Some(p) = last {
+                            p.spans.extend(stacked(&a, &st.span, beside));
                         }
-                        cur.push_str(t.trim_start_matches(' '));
                     }
                     _ => {
                         // Unknown code: keep the character, as AutoCAD does.
@@ -412,6 +417,64 @@ pub(crate) fn mtext(s: &str, base: &Span) -> Vec<Paragraph> {
     }
     flush(&mut cur, &mut paras, &st);
     paras
+}
+
+/// `\S`'s text, "a^b" (one above the other: tolerances, superscripts), "a/b" (a fraction)
+/// or "a#b" (one with a slanted line), beside text `beside` high.
+fn stacked(a: &str, style: &Span, beside: Option<f64>) -> Vec<Span> {
+    let mut parts = [String::new(), String::new()];
+    let mut how = None;
+    let mut chars = a.chars().peekable();
+    while let Some(c) = chars.next() {
+        let part = &mut parts[usize::from(how.is_some())];
+        match c {
+            '\\' => part.extend(chars.next()),
+            '^' | '/' | '#' if how.is_none() => how = Some(c),
+            '%' if chars.peek() == Some(&'%') => {
+                chars.next();
+                match chars.next() {
+                    Some(k) => match percent(k) {
+                        Some(r) => part.push(r),
+                        None => part.extend(['%', '%', k]),
+                    },
+                    None => part.push_str("%%"),
+                }
+            }
+            _ => part.push(c),
+        }
+    }
+    let [upper, lower] = parts.map(|p| p.trim().to_owned());
+    let h = style.height;
+    // Around the middle of the text beside it, a gap of 0.4 between the two.
+    let middle = beside.unwrap_or(h) / 2.0;
+    let span = |text: &str, rise: f64, stack: Stack| Span {
+        text: text.to_owned(),
+        rise,
+        stack,
+        ..style.clone()
+    };
+    let (up, down) = (middle + 0.2 * h, middle - 1.2 * h);
+    if how == Some('#') {
+        let slash = span("/", middle - 0.5 * h, Stack::No);
+        return vec![
+            span(&upper, middle - 0.1 * h, Stack::No),
+            slash,
+            span(&lower, middle - 0.9 * h, Stack::No),
+        ];
+    }
+    match (upper.is_empty(), lower.is_empty()) {
+        (true, true) => Vec::new(),
+        (false, true) if how.is_none() => vec![span(&upper, 0.0, Stack::No)],
+        (false, true) => vec![span(&upper, up, Stack::No)],
+        (true, false) => vec![span(&lower, down, Stack::No)],
+        (false, false) => {
+            let bar = how == Some('/');
+            vec![
+                span(&upper, up, Stack::Upper),
+                span(&lower, down, Stack::Lower { bar }),
+            ]
+        }
+    }
 }
 
 fn apply_code(k: char, a: &str, sp: &mut Span, base: &Span, paras: &mut [Paragraph]) {
@@ -517,6 +580,40 @@ mod tests {
             .collect()
     }
 
+    /// Old drawings need not say what their text is in.
+    #[test]
+    fn text_without_a_code_page() {
+        let text = "0\nTEXT\n1\n一层平面图\n0\nTEXT\n1\n主卧室\n0\nEOF\n";
+        let (file, ..) = encoding_rs::GBK.encode(text);
+        let d = Decoder::new("AC1009", None, &file);
+        let (one, ..) = encoding_rs::GBK.encode("主卧室");
+        assert_eq!(d.decode(&one), "主卧室");
+        // A named one is believed.
+        let d = Decoder::new("AC1015", Some("ANSI_1252"), b"0\nEOF\n");
+        assert_eq!(d.decode(b"\xe9t\xe9"), "été");
+    }
+
+    /// Fractions and tolerances stand one above the other.
+    #[test]
+    fn stacked_text() {
+        let of = |s: &str| {
+            let p = mtext(s, &base());
+            let all = p[0].spans.iter().filter(|s| s.stack != Stack::No);
+            all.map(|s| (s.text.clone(), s.stack)).collect::<Vec<_>>()
+        };
+        let pair = |a: &str, b: &str, bar| {
+            vec![
+                (a.to_owned(), Stack::Upper),
+                (b.to_owned(), Stack::Lower { bar }),
+            ]
+        };
+        assert_eq!(of("\\S3/4;"), pair("3", "4", true));
+        assert_eq!(of("50\\S+0.02^-0.01;"), pair("+0.02", "-0.01", false));
+        let p = mtext("m\\S2^ ;", &base());
+        let up = p[0].spans.last().unwrap();
+        assert!(up.text.trim() == "2" && up.rise > 0.0, "{up:?}");
+    }
+
     #[test]
     fn unicode_escapes() {
         assert_eq!(unescape_unicode("a\\U+00B0b"), "a°b");
@@ -540,7 +637,10 @@ mod tests {
             "{\\fArial|b1|i0;Bold}\\Pline\\~two\\\\x\\{y\\}{\\H2x;big}{\\C1;red}\\S1/2;\\pqc;\\Lu\\l",
             &base(),
         );
-        assert_eq!(plain(&p), vec!["Bold", "line\u{a0}two\\x{y}bigred1/2u"]);
+        assert_eq!(plain(&p), vec!["Bold", "line\u{a0}two\\x{y}bigred12u"]);
+        let half: Vec<_> = p[1].spans.iter().map(|s| (s.stack, s.rise > 0.0)).collect();
+        let below = Stack::Lower { bar: true };
+        assert!(half.contains(&(Stack::Upper, true)) && half.contains(&(below, false)));
         assert!(p[0].spans[0].bold);
         assert_eq!(p[0].spans[0].family.as_deref(), Some("Arial"));
         let big = p[1].spans.iter().find(|s| s.text == "big").unwrap();

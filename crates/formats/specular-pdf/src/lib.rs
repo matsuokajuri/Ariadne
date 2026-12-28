@@ -43,6 +43,7 @@ use std::time::{Duration, Instant};
 use hayro::hayro_interpret::font::FontQuery;
 use hayro::hayro_interpret::{InterpreterSettings, InterpreterWarning, TransformExt};
 use hayro::hayro_syntax::object::{Dict, Stream};
+use hayro::hayro_syntax::page::Page;
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf, PdfVersion};
 use hayro::kurbo::Affine;
 use hayro::vello_cpu::{self, PixmapMut, RasterizerSettings, RenderContext, TargetInit};
@@ -148,6 +149,8 @@ pub struct Document {
     lost_pictures: Arc<AtomicBool>,
     /// The file stops early or is damaged at its end.
     mended: Option<Mended>,
+    /// Quarters every page is turned clockwise, beyond its own rotation.
+    turn: u8,
 }
 
 /// The looks that pages leave out, drawn on first use.
@@ -252,10 +255,18 @@ impl Document {
             overlays: Arc::default(),
             lost_pictures: Arc::default(),
             mended,
+            turn: 0,
         })
     }
 
-    fn has_content(page: &hayro::hayro_syntax::page::Page<'_>) -> bool {
+    /// The document with every page turned `quarters` more quarters clockwise.
+    #[must_use]
+    pub fn turned(mut self, quarters: u8) -> Self {
+        self.turn = quarters % 4;
+        self
+    }
+
+    fn has_content(page: &Page<'_>) -> bool {
         page.page_stream().is_some_and(|s| !s.is_empty())
     }
 
@@ -284,7 +295,8 @@ impl Document {
     /// Size of page `index` in points (1/72 inch), with the page's rotation applied; `None` for
     /// a missing page. Degenerate boxes come back as hayro reports them; callers clamp.
     pub fn page_size(&self, index: usize) -> Option<(f32, f32)> {
-        self.pdf.pages().get(index).map(|p| p.render_dimensions())
+        let p = self.pdf.pages().get(index)?;
+        Some(size(p, self.turn))
     }
 
     /// The PDF version, e.g. `"1.7"`.
@@ -362,8 +374,10 @@ impl Document {
         }
         let overlays = Arc::clone(&self.overlays);
         let lost = Arc::clone(&self.lost_pictures);
+        let turn = self.turn;
         self.drawing(req.page, cancelled, timeout, move |pdf| {
-            render_page(pdf, req, overlays.get(pdf, req.page).as_deref(), &lost)
+            let over = overlays.get(pdf, req.page);
+            render_page(pdf, (req, turn), over.as_deref(), &lost)
         })
     }
 
@@ -393,8 +407,9 @@ impl Document {
             return Err(RenderError::NoSuchPage(index));
         }
         let overlays = Arc::clone(&self.overlays);
+        let turn = self.turn;
         self.drawing(index, cancelled, RENDER_TIMEOUT, move |pdf| {
-            words::read(pdf, index, overlays.get(pdf, index).as_deref())
+            words::read(pdf, (index, turn), overlays.get(pdf, index).as_deref())
         })
     }
 
@@ -404,10 +419,10 @@ impl Document {
         index: usize,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Vec<Link>, RenderError> {
-        let places = Arc::clone(&self.places);
+        let (places, turn) = (Arc::clone(&self.places), self.turn);
         self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
-            let places = places.get_or_init(|| links::Places::new(pdf));
-            links::links(pdf, places, index).ok_or(RenderError::NoSuchPage(index))
+            let places = places.get_or_init(|| links::Places::new(pdf, turn));
+            links::links(pdf, places, (index, turn)).ok_or(RenderError::NoSuchPage(index))
         })
     }
 
@@ -416,18 +431,18 @@ impl Document {
         &self,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<HashMap<Vec<u8>, Place>, RenderError> {
-        let places = Arc::clone(&self.places);
+        let (places, turn) = (Arc::clone(&self.places), self.turn);
         self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
-            let places = places.get_or_init(|| links::Places::new(pdf));
+            let places = places.get_or_init(|| links::Places::new(pdf, turn));
             Ok(places.named(pdf))
         })
     }
 
     /// The document's outline, in order; empty without one.
     pub fn outline(&self, cancelled: &dyn Fn() -> bool) -> Result<Vec<Bookmark>, RenderError> {
-        let places = Arc::clone(&self.places);
+        let (places, turn) = (Arc::clone(&self.places), self.turn);
         self.apart(cancelled, RENDER_TIMEOUT, move |pdf| {
-            let places = places.get_or_init(|| links::Places::new(pdf));
+            let places = places.get_or_init(|| links::Places::new(pdf, turn));
             Ok(links::outline(pdf, places))
         })
     }
@@ -435,7 +450,9 @@ impl Document {
     /// What readers wrote on the pages, page by page and down each, every remark followed by its
     /// answers.
     pub fn remarks(&self, cancelled: &dyn Fn() -> bool) -> Result<Vec<Remark>, RenderError> {
-        self.apart(cancelled, RENDER_TIMEOUT, |pdf| Ok(remarks::all(pdf)))
+        let turn = self.turn;
+        let all = move |pdf: &Pdf| Ok(remarks::all(pdf, turn));
+        self.apart(cancelled, RENDER_TIMEOUT, all)
     }
 
     /// What the pages are numbered and which way the book opens.
@@ -623,9 +640,28 @@ fn settings() -> InterpreterSettings {
     settings
 }
 
+/// The size of a page in points, turned `turn` quarters clockwise beyond its own rotation.
+fn size(page: &Page<'_>, turn: u8) -> (f32, f32) {
+    let (w, h) = page.render_dimensions();
+    if turn % 2 == 1 { (h, w) } else { (w, h) }
+}
+
+/// From a page's user space (y up) to where it is shown (points, y down), turned likewise.
+fn placed(page: &Page<'_>, turn: u8) -> Affine {
+    let (w, h) = page.render_dimensions();
+    let (w, h) = (f64::from(w), f64::from(h));
+    let turned = match turn {
+        0 => Affine::IDENTITY,
+        1 => Affine::new([0.0, 1.0, -1.0, 0.0, h, 0.0]),
+        2 => Affine::new([-1.0, 0.0, 0.0, -1.0, w, h]),
+        _ => Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, w]),
+    };
+    turned * page.initial_transform(true).to_kurbo()
+}
+
 fn render_page(
     pdf: &Pdf,
-    req: RenderRequest,
+    (req, turn): (RenderRequest, u8),
     overlay: Option<&Pdf>,
     lost: &Arc<AtomicBool>,
 ) -> Option<Vec<u8>> {
@@ -636,7 +672,7 @@ fn render_page(
     );
     let transform = Affine::translate((-f64::from(req.x), -f64::from(req.y)))
         * Affine::scale_non_uniform(req.scale_x, req.scale_y)
-        * page.initial_transform(true).to_kurbo();
+        * placed(page, turn);
 
     let len = usize::from(w) * usize::from(h) * 4;
     let mut buf = Vec::new();

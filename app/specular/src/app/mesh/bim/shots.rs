@@ -76,6 +76,7 @@ fn building() -> MeshModel {
         name: name.into(),
         base_color: c,
         texture: None,
+        ..Material::default()
     };
     let mesh = Mesh {
         positions: pos,

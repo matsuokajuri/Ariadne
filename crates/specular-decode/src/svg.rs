@@ -16,12 +16,14 @@
 //! raster hook (`third_party/resvg`), once per session. Network URLs, `file:` URLs, absolute
 //! paths and references that leave the folder (`..`, symlinks) are refused.
 //!
-//! **CSS** that usvg does not handle is rewritten first (`svg_css`): custom properties
-//! (`var(--x)`) and Tailwind's `fill-current` / `stroke-current`.
+//! **CSS and animation** are `specular-svgstyle`'s: the document's rules are worked out and
+//! written as attributes before usvg sees it, and an animated one is drawn frame by frame, each
+//! from the document as it is at that moment. Its still picture is the one it comes to once
+//! everything has faded in.
 
 use crate::{
-    DecodeError, DecodeRequest, Decoder, Format, ImageInfo, Rect, Registry, Result, Session,
-    svg_css,
+    AnimationInfo, DecodeError, DecodeRequest, Decoder, Format, Frame, Frames, ImageInfo, Rect,
+    Registry, Result, Session, svg_css,
 };
 use parking_lot::Mutex;
 use resvg::usvg::fontdb;
@@ -33,6 +35,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 pub const MIN_LONG_SIDE: f32 = 1024.0;
 pub const MAX_SIDE: f32 = 16384.0;
@@ -44,6 +47,11 @@ const MAX_SVGZ: usize = 512 << 20;
 const MAX_IMAGE_FILE: u64 = 256 << 20;
 /// Largest embedded raster, in pixels.
 const MAX_IMAGE_PIXELS: u64 = 64_000_000;
+/// Largest style sheet beside the SVG.
+const MAX_SHEET: u64 = 4 << 20;
+/// Frames of an animation in a second: as many as a screen shows if they are quick to draw.
+const QUICK: f64 = 60.0;
+const SLOW: f64 = 30.0;
 
 pub struct SvgDecoder;
 
@@ -51,6 +59,59 @@ fn skip_ws(head: &[u8]) -> &[u8] {
     let head = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(head);
     let n = head.iter().take_while(|b| b.is_ascii_whitespace()).count();
     &head[n..]
+}
+
+/// The document's text: UTF-8, UTF-16 with its mark, or what its first line says.
+fn as_text(xml: &[u8]) -> Cow<'_, str> {
+    if let Some((e, _)) = encoding_rs::Encoding::for_bom(xml) {
+        return e.decode(xml).0;
+    }
+    let head = &xml[..xml.len().min(200)];
+    let named = String::from_utf8_lossy(head).into_owned();
+    let named = named.split_once("?>").map_or("", |(h, _)| h);
+    let named = named.split_once("encoding").and_then(|(_, n)| {
+        let n = n.trim_start_matches(['=', ' ', '\t', '\r', '\n']);
+        n.get(1..)?.split(['"', '\'']).next()
+    });
+    if let Ok(s) = std::str::from_utf8(xml) {
+        return Cow::Borrowed(s);
+    }
+    let named = named.and_then(|n| encoding_rs::Encoding::for_label(n.as_bytes()));
+    if let Some(e) = named.filter(|e| *e != encoding_rs::UTF_8) {
+        return e.decode(xml).0;
+    }
+    // It says nothing, or something wrong.
+    let (s, _, bad) = encoding_rs::GB18030.decode(xml);
+    match bad {
+        false => s,
+        true => String::from_utf8_lossy(xml),
+    }
+}
+
+/// The text without what it says about its encoding, which it no longer has.
+fn undeclared(s: Cow<'_, str>) -> Cow<'_, str> {
+    let body = s.trim_start_matches('\u{feff}');
+    match body.starts_with("<?xml") && matches!(s, Cow::Owned(_)) {
+        true => Cow::Owned(body.split_once("?>").map_or("", |(_, b)| b).to_owned()),
+        false => s,
+    }
+}
+
+/// Style sheets `<?xml-stylesheet?>` names in the SVG's own folder.
+fn sheets(text: &str, dir: Option<&Path>) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in text.split("<?xml-stylesheet").skip(1).take(16) {
+        let head = part.split("?>").next().unwrap_or_default();
+        let Some((_, name)) = head.split_once("href=") else {
+            continue;
+        };
+        let name = name.get(1..).and_then(|n| n.split(['"', '\'']).next());
+        let file = name.and_then(|n| beside(n, dir, MAX_SHEET).ok());
+        if let Some(css) = file.and_then(|f| std::fs::read(f).ok()) {
+            out.push(as_text(&css).into_owned());
+        }
+    }
+    out
 }
 
 fn is_gzip(data: &[u8]) -> bool {
@@ -272,6 +333,7 @@ pub(crate) fn render_canvas(svg: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
         let f = fonts(FontSet::System);
         opt.fontdb = f.db.clone();
         opt.font_family = f.serif.clone();
+        opt.font_resolver.select_font = crate::svg_fonts::selector(crate::svg_fonts::Own::new());
         opt.font_resolver.select_fallback = crate::svg_fonts::fallback();
     }
     opt.image_href_resolver = usvg::ImageHrefResolver {
@@ -298,25 +360,47 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
             .map_err(|e| DecodeError::Malformed(format!("SVGZ: {e}")))?;
         xml = Cow::Owned(data);
     }
-    let mut notes = Vec::new();
-    if memchr::memmem::find(&xml, b"var(").is_some()
-        && let Some(css) = std::str::from_utf8(&xml)
-            .ok()
-            .and_then(svg_css::resolve_vars)
-    {
-        xml = Cow::Owned(css.into_bytes());
-        notes.push("CSS variables");
-    }
-
     // roxmltree (usvg's parser) recurses once per element level, with no limit of its own.
     if !specular_limits::xml_within_depth(&xml, specular_limits::MAX_XML_DEPTH) {
         return Err(DecodeError::Malformed("elements nested too deeply".into()));
     }
-    let html = std::str::from_utf8(&xml)
-        .ok()
-        .and_then(crate::svg_html::rewrite);
-    if let Some((with_text, found)) = html {
-        xml = Cow::Owned(with_text.into_bytes());
+    let dir = source
+        .path()
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf);
+    let text = undeclared(as_text(&xml));
+    let draw = |text: &str, cut| open_text(Arc::clone(&source), font_set, text, dir.clone(), cut);
+    match draw(&text, false) {
+        // Not XML, or not all of it: what of it can be read.
+        Err(DecodeError::Malformed(why)) => match specular_svgstyle::mend(&text) {
+            Some(m) => draw(&m.text, m.cut),
+            None => Err(DecodeError::Malformed(why)),
+        },
+        r => r,
+    }
+}
+
+/// `cut`: the file goes on, but cannot be read.
+fn open_text(
+    source: Arc<Source>,
+    font_set: FontSet,
+    text: &str,
+    dir: Option<PathBuf>,
+    cut: bool,
+) -> Result<Arc<dyn Session>> {
+    let styled = specular_svgstyle::Document::read(text, &sheets(text, dir.as_deref()));
+    let time = styled.as_ref().and_then(|d| d.time);
+    let still = match &styled {
+        Some(d) => Cow::Owned(d.plain()),
+        None => Cow::Borrowed(text),
+    };
+    let mut notes = Vec::new();
+    if cut {
+        notes.push("rest of the file unreadable");
+    }
+    let html = crate::svg_html::rewrite(&still);
+    if let Some((_, found)) = &html {
         if found.text > 0 {
             notes.push("HTML text simplified");
         }
@@ -324,25 +408,26 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
             notes.push("HTML content not shown");
         }
     }
+    if has_script(text) {
+        notes.push("script not run");
+    }
+    let has_html = html.is_some();
+    let first = html.map_or(still, |(s, _)| Cow::Owned(s));
     let mut opt = usvg::Options::default();
-    if needs_fonts(&xml) {
+    if needs_fonts(first.as_bytes()) {
         let f = fonts(font_set);
         opt.fontdb = f.db.clone();
         opt.font_family = f.serif.clone();
+        opt.font_resolver.select_font = crate::svg_fonts::selector(crate::svg_fonts::Own::new());
         opt.font_resolver.select_fallback = crate::svg_fonts::fallback();
         notes.push("text");
     }
-    if svg_css::uses_utilities(&xml) {
+    if svg_css::uses_utilities(text.as_bytes()) {
         opt.style_sheet = Some(svg_css::UTILITY_SHEET.to_owned());
     }
-    let dir = source
-        .path()
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .map(Path::to_path_buf);
     // `@font-face` fonts (data: URLs or files beside the SVG), which usvg ignores.
     if notes.contains(&"text") {
-        let faces = crate::svg_fonts::faces(&xml, dir.as_deref());
+        let faces = crate::svg_fonts::faces(text.as_bytes(), dir.as_deref());
         if !faces.is_empty() {
             let (db, names) = crate::svg_fonts::database(&opt.fontdb, faces);
             opt.fontdb = db;
@@ -374,9 +459,8 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
             found
         }),
     };
-    let tree =
-        usvg::Tree::from_data(&xml, &opt).map_err(|e| DecodeError::Malformed(e.to_string()))?;
-    drop(opt);
+    let read = |s: &str| usvg::Tree::from_data(s.as_bytes(), &opt);
+    let tree = read(&first).map_err(|e| DecodeError::Malformed(e.to_string()))?;
     let size = tree.size();
     let (iw, ih) = (size.width(), size.height());
     if !(iw > 0.0 && ih > 0.0 && iw.is_finite() && ih.is_finite()) {
@@ -398,6 +482,31 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
     if lost > 0 {
         notes += &format!(", {lost} pictures not shown");
     }
+    let moving = styled.zip(time).map(|(doc, time)| {
+        let heavy = text.len() > 256 << 10 || w as u64 * h as u64 > 4_000_000;
+        let fps = if heavy { SLOW } else { QUICK };
+        let step = match time.endless {
+            // As many whole frames as fit: the last goes over into the first.
+            true => time.length / (time.length * fps).round().max(1.0),
+            false => 1.0 / fps,
+        };
+        let count = (time.length / step).round().max(1.0) as u32 + u32::from(!time.endless);
+        notes += &format!(", animated, {:.1} s", time.length);
+        Arc::new(Moving {
+            doc,
+            opt,
+            html: has_html,
+            start: time.start,
+            step,
+            info: AnimationInfo {
+                frame_count: Some(count),
+                loop_count: u32::from(!time.endless),
+            },
+            count,
+            rasters: Arc::default(),
+            size: (iw, ih),
+        })
+    });
     let info = ImageInfo {
         format: Format::Svg,
         width: w,
@@ -417,7 +526,17 @@ fn open_svg(source: Arc<Source>, font_set: FontSet) -> Result<Arc<dyn Session>> 
         info,
         tree,
         rasters: Arc::default(),
+        moving,
     }))
+}
+
+/// Whether there is a script that does something.
+fn has_script(text: &str) -> bool {
+    text.split("<script").skip(1).any(|s| {
+        let (tag, body) = s.split_once('>').unwrap_or((s, ""));
+        let body = body.split("</script").next().unwrap_or_default();
+        tag.contains("href") || !tag.ends_with('/') && !body.trim().is_empty()
+    })
 }
 
 /// A `data:` URI's content.
@@ -481,10 +600,28 @@ fn nested_svg(data: &[u8], opts: &usvg::Options) -> Option<usvg::ImageKind> {
     }
     NESTED_SVG.with(|d| d.set(depth + 1));
     let _leave = Leave;
+    let text = undeclared(as_text(&xml));
+    let plain = specular_svgstyle::Document::read(&text, &[]).map(|d| d.plain());
     // External files are not read from nested SVGs (usvg's rule): no escape through them.
-    usvg::Tree::from_data_nested(&xml, opts)
+    usvg::Tree::from_data_nested(plain.as_deref().unwrap_or(&text).as_bytes(), opts)
         .ok()
         .map(usvg::ImageKind::SVG)
+}
+
+/// The file `href` names in the SVG's folder, or why there is none.
+fn beside(href: &str, dir: Option<&Path>, most: u64) -> std::result::Result<PathBuf, &'static str> {
+    let rel = local_reference(href).ok_or("not a relative path inside the SVG's folder")?;
+    let dir = dir.and_then(|d| d.canonicalize().ok());
+    let dir = dir.ok_or("the SVG has no folder")?;
+    let path = dir.join(&rel).canonicalize();
+    let path = path.map_err(|_| "no such file")?;
+    if !path.starts_with(&dir) {
+        return Err("outside the SVG's folder");
+    }
+    match std::fs::metadata(&path) {
+        Ok(m) if m.is_file() && m.len() <= most => Ok(path),
+        _ => Err("not a regular file, or too large"),
+    }
 }
 
 /// A non-`data:` reference: a file in the SVG's folder, or nothing.
@@ -493,22 +630,10 @@ fn resolve_file(href: &str, dir: Option<&Path>, opts: &usvg::Options) -> Option<
         specular_log::debug!(target: specular_log::DECODE, "SVG image {href:?} not loaded: {why}");
         None
     };
-    let Some(rel) = local_reference(href) else {
-        return refuse("not a relative path inside the SVG's folder");
+    let path = match beside(href, dir, MAX_IMAGE_FILE) {
+        Ok(p) => p,
+        Err(why) => return refuse(why),
     };
-    let Some(dir) = dir.and_then(|d| d.canonicalize().ok()) else {
-        return refuse("the SVG has no folder");
-    };
-    let Ok(path) = dir.join(&rel).canonicalize() else {
-        return refuse("no such file");
-    };
-    if !path.starts_with(&dir) {
-        return refuse("outside the SVG's folder");
-    }
-    match std::fs::metadata(&path) {
-        Ok(m) if m.is_file() && m.len() <= MAX_IMAGE_FILE => {}
-        _ => return refuse("not a regular file, or too large"),
-    }
     let Ok(data) = std::fs::read(&path) else {
         return refuse("unreadable");
     };
@@ -637,11 +762,17 @@ pub(crate) fn to_rgba8(r: Raster) -> Option<(u32, u32, Vec<u8>)> {
     Some((r.width, r.height, out))
 }
 
-/// Decoded embedded rasters of one session, keyed by the address of their (immutable,
-/// tree-owned) encoded bytes.
+/// Decoded embedded rasters of one session, keyed by what their encoded bytes are (each
+/// frame of an animation has them in another place).
 #[derive(Default)]
 struct RasterCache {
-    entries: Mutex<HashMap<usize, Arc<RasterSlot>>>,
+    entries: Mutex<HashMap<(usize, u64), Arc<RasterSlot>>>,
+}
+
+fn raster_key(data: &[u8]) -> (usize, u64) {
+    let mut h = DefaultHasher::new();
+    h.write(data);
+    (data.len(), h.finish())
 }
 
 /// One embedded raster: decoded by the first render that needs it (`None`: undecodable).
@@ -683,7 +814,7 @@ fn decode_raster(kind: &usvg::ImageKind) -> Option<Arc<tiny_skia::Pixmap>> {
     let cell = cache
         .entries
         .lock()
-        .entry(Arc::as_ptr(data) as usize)
+        .entry(raster_key(data))
         .or_default()
         .clone();
     cell.get_or_init(|| decode_pixmap(data)).clone()
@@ -707,6 +838,94 @@ struct SvgSession {
     info: ImageInfo,
     tree: usvg::Tree,
     rasters: Arc<RasterCache>,
+    moving: Option<Arc<Moving>>,
+}
+
+/// An animated document and what is needed to read it again for each frame.
+struct Moving {
+    doc: specular_svgstyle::Document,
+    opt: usvg::Options<'static>,
+    /// It has HTML to rewrite.
+    html: bool,
+    /// The moment of the first frame, and the time from one to the next, in seconds.
+    start: f64,
+    step: f64,
+    count: u32,
+    info: AnimationInfo,
+    rasters: Arc<RasterCache>,
+    size: (f32, f32),
+}
+
+impl Moving {
+    fn tree(&self, index: u32) -> Result<usvg::Tree> {
+        let mut xml = self.doc.at(self.start + f64::from(index) * self.step);
+        if self.html
+            && let Some((s, _)) = crate::svg_html::rewrite(&xml)
+        {
+            xml = s;
+        }
+        let tree = usvg::Tree::from_data(xml.as_bytes(), &self.opt);
+        tree.map_err(|e| DecodeError::Malformed(e.to_string()))
+    }
+}
+
+/// The part `region` of the drawing `size` large, drawn `full` pixels large.
+fn paint(
+    tree: &usvg::Tree,
+    rasters: &Arc<RasterCache>,
+    size: (f32, f32),
+    full: (f32, f32),
+    region: Rect,
+    scale: u32,
+    cancel: &CancelToken,
+) -> Result<Raster> {
+    let Rect { x, y, w, h } = region;
+    if w == 0 || h == 0 {
+        return Err(DecodeError::Unsupported("empty region".into()));
+    }
+    let mut pm = tiny_skia::Pixmap::new(w, h).ok_or(DecodeError::TooLarge)?;
+    let (fx, fy) = (full.0 / size.0, full.1 / size.1);
+    let mut t = tiny_skia::Transform::from_row(fx, 0.0, 0.0, fy, -(x as f32), -(y as f32));
+    let own = tree.size();
+    if (own.width(), own.height()) != size {
+        // The part that is seen moves: as large as fits, in the middle.
+        let k = (size.0 / own.width()).min(size.1 / own.height());
+        let (dx, dy) = (size.0 - own.width() * k, size.1 - own.height() * k);
+        t = t.pre_translate(dx / 2.0, dy / 2.0).pre_scale(k, k);
+    }
+    {
+        let _rendering = Rendering::enter(rasters);
+        resvg::render(tree, t, &mut pm.as_mut());
+    }
+    if cancel.is_cancelled() {
+        return Err(DecodeError::Cancelled);
+    }
+    let mut data = pm.take();
+    // Premultiplied → straight alpha.
+    for p in data.chunks_exact_mut(4) {
+        let a = p[3] as u32;
+        if a != 0 && a != 255 {
+            for c in &mut p[..3] {
+                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    Ok(Raster {
+        width: w,
+        height: h,
+        origin: (x, y),
+        scale,
+        layout: PixelLayout::Rgba,
+        planes: vec![RasterPlane {
+            width: w,
+            height: h,
+            stride: w as usize * 4,
+            data,
+            h_div: 1,
+            v_div: 1,
+        }],
+        truncated: false,
+    })
 }
 
 impl SvgSession {
@@ -718,47 +937,59 @@ impl SvgSession {
         scale: u32,
         cancel: &CancelToken,
     ) -> Result<Raster> {
-        let Rect { x, y, w, h } = region;
-        if w == 0 || h == 0 {
-            return Err(DecodeError::Unsupported("empty region".into()));
-        }
-        let mut pm = tiny_skia::Pixmap::new(w, h).ok_or(DecodeError::TooLarge)?;
         let size = self.tree.size();
-        let (fx, fy) = (full.0 / size.width(), full.1 / size.height());
-        let t = tiny_skia::Transform::from_row(fx, 0.0, 0.0, fy, -(x as f32), -(y as f32));
-        {
-            let _rendering = Rendering::enter(&self.rasters);
-            resvg::render(&self.tree, t, &mut pm.as_mut());
+        let size = (size.width(), size.height());
+        paint(&self.tree, &self.rasters, size, full, region, scale, cancel)
+    }
+}
+
+struct SvgFrames {
+    moving: Arc<Moving>,
+    /// The size of a frame.
+    size: (u32, u32),
+    scale: u32,
+    next: u32,
+}
+
+impl Frames for SvgFrames {
+    fn next_frame(&mut self, cancel: &CancelToken) -> Option<Result<Frame>> {
+        let m = &self.moving;
+        if self.next >= m.count {
+            return None;
         }
         if cancel.is_cancelled() {
-            return Err(DecodeError::Cancelled);
+            return Some(Err(DecodeError::Cancelled));
         }
-        let mut data = pm.take();
-        // Premultiplied → straight alpha.
-        for p in data.chunks_exact_mut(4) {
-            let a = p[3] as u32;
-            if a != 0 && a != 255 {
-                for c in &mut p[..3] {
-                    *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-                }
-            }
-        }
-        Ok(Raster {
-            width: w,
-            height: h,
-            origin: (x, y),
-            scale,
-            layout: PixelLayout::Rgba,
-            planes: vec![RasterPlane {
-                width: w,
-                height: h,
-                stride: w as usize * 4,
-                data,
-                h_div: 1,
-                v_div: 1,
-            }],
-            truncated: false,
-        })
+        let index = self.next;
+        self.next += 1;
+        let (w, h) = self.size;
+        let all = Rect { x: 0, y: 0, w, h };
+        let full = (w as f32, h as f32);
+        let raster = m.tree(index).and_then(|t| {
+            let scale = self.scale;
+            paint(&t, &m.rasters, m.size, full, all, scale, cancel)
+        });
+        Some(raster.map(|raster| Frame {
+            index,
+            raster,
+            delay: Duration::from_secs_f64(m.step),
+        }))
+    }
+    fn rewind(&mut self) -> Result<()> {
+        self.next = 0;
+        Ok(())
+    }
+    /// Every frame stands alone: any one is drawn directly.
+    fn seek(&mut self, index: u32) -> Result<bool> {
+        self.next = index.min(self.moving.count);
+        Ok(true)
+    }
+    fn delays(&self) -> Option<Vec<Duration>> {
+        let one = Duration::from_secs_f64(self.moving.step);
+        Some(vec![one; self.moving.count as usize])
+    }
+    fn sync_frames(&self) -> Option<Vec<u32>> {
+        Some((0..self.moving.count).collect())
     }
 }
 
@@ -801,9 +1032,32 @@ impl Session for SvgSession {
         region: Rect,
         cancel: &CancelToken,
     ) -> Option<Result<Raster>> {
+        // The still picture is not the one on the screen.
+        if self.moving.is_some() {
+            return None;
+        }
         let k = zoom as f32;
         let full = (self.info.width as f32 * k, self.info.height as f32 * k);
         Some(self.render(full, region, 1, cancel))
+    }
+    fn animation(&self) -> Option<&AnimationInfo> {
+        self.moving.as_ref().map(|m| &m.info)
+    }
+    fn frames(&self, scale: u32) -> Result<Box<dyn Frames>> {
+        let Some(moving) = &self.moving else {
+            return Err(DecodeError::Unsupported("not animated".into()));
+        };
+        let scale = scale.clamp(1, 8);
+        let size = (
+            self.info.width.div_ceil(scale),
+            self.info.height.div_ceil(scale),
+        );
+        Ok(Box::new(SvgFrames {
+            moving: Arc::clone(moving),
+            size,
+            scale,
+            next: 0,
+        }))
     }
     fn decode_memory(&self, req: &DecodeRequest) -> u64 {
         let s = req.scale.clamp(1, 8);

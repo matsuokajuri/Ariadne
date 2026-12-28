@@ -1,9 +1,10 @@
 //! 把文件的某几页画成 PNG，检查排版用：`page 文件 输出前缀 [页码…]`（从 1 数，默认第 1 页）。
+//! 会动的图片用 `@毫秒` 画打开后那一刻的样子。
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use specular_core::{CancelToken, Source};
+use specular_core::{CancelToken, Raster, Source};
 use specular_decode::{DecodeRequest, Session};
 
 fn main() {
@@ -13,7 +14,9 @@ fn main() {
         eprintln!("page 文件 输出前缀 [页码…]");
         return;
     };
-    let mut pages: Vec<u32> = args.filter_map(|a| a.parse().ok()).collect();
+    let args: Vec<String> = args.collect();
+    let moment = args.iter().find_map(|a| a.strip_prefix('@')?.parse().ok());
+    let mut pages: Vec<u32> = args.iter().filter_map(|a| a.parse().ok()).collect();
     if pages.is_empty() {
         pages.push(1);
     }
@@ -51,9 +54,13 @@ fn main() {
         while page.info().width.max(page.info().height) / scale > 1700 {
             scale *= 2;
         }
-        let r = page
-            .decode(&DecodeRequest::full(scale), &CancelToken::new())
-            .expect("画不出来");
+        let moving = moment.filter(|_| page.animation().is_some());
+        let r = match moving {
+            Some(ms) => frame_at(&*page, scale, ms),
+            None => page
+                .decode(&DecodeRequest::full(scale), &CancelToken::new())
+                .expect("画不出来"),
+        };
         let ms = t.elapsed().as_millis();
         let (w, h) = (r.width, r.height);
         let p = &r.planes[0];
@@ -66,6 +73,8 @@ fn main() {
                     [_, a] => rgba.extend([a, a, a, 255]),
                     [a, b, c] => rgba.extend([a, b, c, 255]),
                     [a, b, c, d] => rgba.extend([a, b, c, d]),
+                    // 每样十六位的，只看高八位。
+                    [_, a, _, b, _, c, _, d] => rgba.extend([a, b, c, d]),
                     _ => rgba.extend([255, 0, 255, 255]),
                 }
             }
@@ -80,4 +89,20 @@ fn main() {
         println!("  第 {n} 页 {label} {ms} 毫秒 {w} × {h}");
     }
     ariadne_read::tidy();
+}
+
+/// 放到第 `ms` 毫秒时的那一帧；放完了就是最后一帧。
+fn frame_at(s: &dyn Session, scale: u32, ms: u64) -> Raster {
+    let mut frames = s.frames(scale).expect("取不出帧");
+    let mut end = Duration::ZERO;
+    let mut last = None;
+    while let Some(f) = frames.next_frame(&CancelToken::new()) {
+        let f = f.expect("画不出来");
+        end += f.delay;
+        last = Some(f.raster);
+        if end > Duration::from_millis(ms) {
+            break;
+        }
+    }
+    last.expect("一帧也没有")
 }

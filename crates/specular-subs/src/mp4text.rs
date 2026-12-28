@@ -104,6 +104,7 @@ pub fn tx3g(sample: &[u8]) -> Option<TextCue> {
         align: 2,
         pos: None,
         margin_v: None,
+        flow: Default::default(),
     })
 }
 

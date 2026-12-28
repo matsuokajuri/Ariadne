@@ -35,12 +35,13 @@ pub mod pixels;
 mod plain;
 mod postscript;
 mod remarks;
-mod scratch;
+pub mod scratch;
 mod shape;
 mod site;
 mod slices;
 pub mod solid;
 mod substitute;
+mod turn;
 mod typeset;
 mod web;
 pub mod words;
@@ -59,13 +60,15 @@ pub use office::review;
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use permit::forbids_copying;
 pub use plain::{Leaf, Taste, set_leaf, set_taste};
-pub use shape::{Shape, has_notes, notes, raw, shape, table, write_with};
-pub use slices::{Window, members, window, windowed};
+pub use shape::{Shape, has_notes, line, lines, notes, raw, rows, shape, table, write_with};
+pub use slices::{Values, Window, members, values, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
 use specular_decode::remark::Unshown;
 use specular_decode::specular_mesh::ImageData;
 use specular_decode::{DecodeError, Format, PageLabel, Registry, Result, Session, SlideImage};
+pub use specular_drawpage::standing;
+pub use turn::{can_turn, turn, turns};
 pub use typeset::families;
 pub use web::{set_heard, untagged};
 
@@ -103,6 +106,7 @@ pub fn install() {
     host();
     specular_pdf::use_platform_fonts(substitute::find);
     specular_pdf::use_passwords(keys::used);
+    specular_subs::charset::use_judge(plain::second);
     dress();
 }
 
@@ -141,18 +145,65 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
     }
     match registry().open(Arc::clone(&source)) {
         Ok(s) => {
+            let s = turn::applied(s)?;
             let book = s
                 .font()
                 .and_then(|f| fonts::open(&f.file, source, s.info().format));
             book.unwrap_or_else(|| Ok(slices::spread(s)))
         }
+        // 自己认识的图片，坏了就说坏了：交给别人也打不开，还要等上半天。
+        Err(e) if is_still(&source) => Err(e),
         // 数据库和数据表：里面是地图的上游已经开了，剩下的当表格看。
         Err(e) => office::records::open(&source)
             .or_else(|| other(&source, Guess::Sure))
-            .or_else(|| as_text(&source))
+            .or_else(|| {
+                remarks::put(&source, only_source(&e).into_iter().collect());
+                as_text(&source)
+            })
             .or_else(|| other(&source, Guess::Maybe))
             .unwrap_or(Err(e)),
     }
+}
+
+/// 认得出是图纸，但是画不了，只好显示源代码的：说明原因。
+fn only_source(e: &DecodeError) -> Option<String> {
+    let DecodeError::Unsupported(what) = e else {
+        return None;
+    };
+    let version = what.strip_prefix("KiCad ")?.split(' ').next()?;
+    Some(tf!(
+        "暂不支持显示 {format} 图纸，当前显示文件源代码",
+        format = format!("KiCad {version}")
+    ))
+}
+
+/// 开头写明了是哪种图片，而且那种图片自己就读得了。
+fn is_still(source: &Source) -> bool {
+    if source.is_folder() {
+        return false;
+    }
+    let b = source.bytes();
+    let has = |at: usize, all: &[&[u8]]| {
+        let b = b.get(at..).unwrap_or_default();
+        all.iter().any(|m| b.starts_with(m))
+    };
+    let marks: [&[u8]; 10] = [
+        b"\x89PNG",
+        b"\xFF\xD8\xFF",
+        b"GIF87a",
+        b"GIF89a",
+        b"v/1\x01",
+        b"II*\0",
+        b"MM\0*",
+        b"\0\0\0\x0CJXL ",
+        b"\0\0\0\x0CjP  ",
+        b"\xFF\x4F\xFF\x51",
+    ];
+    has(0, &marks)
+        || has(0, &[b"RIFF"]) && has(8, &[b"WEBP"])
+        || has(4, &[b"ftyp"]) && has(8, &[b"avif", b"avis", b"heic", b"heix", b"mif1"])
+        // 只有两个字的，再对一下头有多长。
+        || has(0, &[b"BM"]) && matches!(b.get(14..18), Some([12 | 40 | 52 | 56 | 64 | 108 | 124, 0, 0, 0]))
 }
 
 /// 问“别的读法”时有多少把握。
@@ -550,10 +601,16 @@ pub fn paper(s: &dyn Session) -> Option<(f32, f32)> {
 
 /// 像素不是方的时，高度要乘多少。
 pub fn stretch(s: &dyn Session) -> f32 {
+    let shape = f64::from(s.pixel_shape());
+    // 转了直角显示的，宽和高已经对调。
+    let shape = match s.info().orientation.swaps_axes() {
+        true => 1.0 / shape,
+        false => shape,
+    };
     let k = s
         .medical()
         .and_then(|m| m.pixel_spacing)
-        .map_or(1.0, |(row, column)| row / column);
+        .map_or(shape, |(row, column)| row / column);
     if k.is_finite() && k > 0.05 && k < 20.0 {
         k as f32
     } else {
@@ -776,7 +833,53 @@ fn unsupported(what: &str) -> Why {
     {
         Open(t!("文件不包含可显示的内容").into())
     } else {
-        Whole(tf!("暂不支持：{what}", what))
+        let reason = kind_of(&low);
+        Whole(tf!("{reason}（技术信息：{what}）", reason, what))
+    }
+}
+
+/// 解码器的话太专门，没有一句句换成给用户看的：先说是哪一类，原话放在后面。
+fn kind_of(low: &str) -> &'static str {
+    let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
+    if has(&["version", " release", "newer", "older"]) {
+        t!("不支持此文件所用的格式版本")
+    } else if has(&[
+        "more than",
+        "too many",
+        "larger than",
+        "too large",
+        "too big",
+        "too long",
+    ]) {
+        t!("文件内容超出可以处理的范围")
+    } else if has(&[
+        "external",
+        "another file",
+        "several files",
+        "separate files",
+    ]) {
+        t!("文件的部分数据保存在其他文件中，无法读取")
+    } else if has(&[" channel", "channels"]) {
+        t!("不支持此文件的通道数量或排列方式")
+    } else if has(&[
+        "compress", "codec", "packed", "packing", "encoding", "coding",
+    ]) {
+        t!("不支持此文件的压缩或编码方式")
+    } else if has(&["colour", "color", "palette"]) {
+        t!("不支持此文件的色彩模式")
+    } else if has(&[
+        "-bit",
+        "bits per",
+        "bit depth",
+        " bits",
+        "data type",
+        "sample",
+        "pixel type",
+        "pixel format",
+    ]) {
+        t!("不支持此文件的数据类型或位深")
+    } else {
+        t!("文件使用了暂不支持的格式特性")
     }
 }
 
@@ -821,6 +924,19 @@ mod tests {
         }
     }
 
+    /// 坏了的图片马上说坏了；只是开头像、其实是别的，还要给别的读法试。
+    #[test]
+    fn pictures_we_know_are_ours() {
+        let still = |b: &[u8]| is_still(&Source::from_vec("x", b.to_vec()));
+        assert!(still(b"\x89PNG\r\n\x1a\n") && still(b"\xFF\xD8\xFF\xE0"));
+        assert!(still(b"RIFF\x10\0\0\0WEBPVP8 ") && !still(b"RIFF\x10\0\0\0WAVEfmt "));
+        assert!(still(b"\0\0\0\x18ftypheic") && !still(b"\0\0\0\x18ftypisom"));
+        let mut bmp = b"BM\x46\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0".to_vec();
+        assert!(still(&bmp));
+        bmp[14] = 0x99;
+        assert!(!still(&bmp) && !still(b"BMW 3 series\nprice list"));
+    }
+
     /// 做不到的要说清楚缺什么，不能拿别的东西顶替。
     #[test]
     fn refusals_name_what_is_missing() {
@@ -833,6 +949,10 @@ mod tests {
         );
         assert!(reason("no image dataset in the HDF5 file").contains("不包含可显示"));
         assert!(!reason("PAR/REC version 3: only versions 4 to 4.2 are read").contains("不包含"));
+        let old = reason("PAR/REC version 3: only versions 4 to 4.2 are read");
+        assert!(old.starts_with("不支持此文件所用的格式版本（技术信息：PAR/REC"));
+        assert!(reason("12-bit samples").starts_with("不支持此文件的数据类型或位深"));
+        assert!(reason("G4 masks").starts_with("文件使用了暂不支持的格式特性"));
         // 自己写的整句不再套一层。
         assert_eq!(reason(&told("表格为空").to_string()), "无法打开：表格为空");
         let gone = "the FFmpeg process cannot be started: access is denied";
