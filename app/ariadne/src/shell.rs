@@ -285,7 +285,9 @@ mod tests {
         drop((l, p));
         // SAFETY: 和上面的初始化成对，用过的都放掉了。
         unsafe { CoUninitialize() };
-        assert_eq!(target(link), file);
+        // 临时文件夹给的可能是短名，读出来的是长名，比的是不是同一个文件。
+        let whole = |p: PathBuf| p.canonicalize().unwrap();
+        assert_eq!(whole(target(link)), whole(file.clone()));
         assert_eq!(target(file.clone()), file);
         // 坏的快捷方式原样还回来。
         let bad = dir.join("坏.lnk");
