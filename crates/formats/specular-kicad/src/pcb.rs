@@ -248,6 +248,8 @@ struct Board {
     shown: HashMap<String, String>,
     items: usize,
     truncated: bool,
+    /// Pictures that can not be read.
+    pictures: usize,
     warnings: Vec<String>,
     counts: Counts,
     /// Drill diameters in µm (oval holes by their smaller side).
@@ -337,6 +339,7 @@ impl Board {
             shown,
             items: 0,
             truncated: false,
+            pictures: 0,
             warnings: Vec::new(),
             counts: Counts::default(),
             drills: BTreeSet::new(),
@@ -377,7 +380,9 @@ impl Board {
         let known = self.known.get(layer).cloned();
         let layer = known.as_deref().unwrap_or(layer);
         let b = match &shape {
-            Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.bounding_box(),
+            Shape::Fill { path, .. } | Shape::Stroke { path, .. } | Shape::Picture { path, .. } => {
+                path.bounding_box()
+            }
             Shape::Text(t) => {
                 let p = t.transform * Point::ORIGIN;
                 Rect::from_points(p, p)
@@ -457,6 +462,22 @@ impl Board {
     }
 
     fn read(&mut self, root: &Node<'_>) {
+        let version = root.value_num("version").unwrap_or(0.0) as u64;
+        // Under what else is on their layer.
+        let pads_only = self.pads_only;
+        for n in root.children("image").filter(|_| !pads_only) {
+            let layer = n.value("layer").unwrap_or("Dwgs.User");
+            match geom::image(n, version) {
+                Some(mut shape) => {
+                    // The board shows through them, as in KiCad.
+                    if let Shape::Picture { opacity, .. } = &mut shape {
+                        *opacity = 153;
+                    }
+                    self.put(layer, None, shape);
+                }
+                None => self.pictures += 1,
+            }
+        }
         for n in root.lists() {
             if self.truncated {
                 break;
@@ -494,7 +515,6 @@ impl Board {
                 Some("dimension") => self.dimension(n, Affine::IDENTITY),
                 Some(h) if h.starts_with("gr_") => self.graphic(n, Affine::IDENTITY, None),
                 Some("target") => self.target(n),
-                Some("image") => warn(&mut self.warnings, "Images on the board are not drawn"),
                 _ => {}
             }
         }
@@ -910,6 +930,10 @@ impl Board {
     }
 
     fn finish(mut self, root: &Node<'_>, version: u64) -> VectorScene {
+        if self.pictures > 0 {
+            let n = self.pictures;
+            warn(&mut self.warnings, format!("{n} pictures not shown"));
+        }
         if self.truncated {
             warn(
                 &mut self.warnings,

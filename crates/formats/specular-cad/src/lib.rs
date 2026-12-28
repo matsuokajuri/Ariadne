@@ -219,6 +219,8 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
         }
     }
 
+    b.pictures = doc::pictures(sec("OBJECTS"), &|s| dec.decode(s));
+
     // Blocks: names first (references can point forward), then contents.
     let blocks = doc::blocks(sec("BLOCKS"), &|s| dec.decode(s));
     for (i, bd) in blocks.iter().enumerate() {

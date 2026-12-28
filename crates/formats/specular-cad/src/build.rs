@@ -3,11 +3,12 @@
 //! a block can be instantiated under different references.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use specular_vector::{
-    Color, FontSpec, HAlign, LW_DEFAULT, Layer, Linetype, Lineweight, Paragraph, Shape, Span,
-    TextBlock, VAlign,
+    Color, FontSpec, HAlign, LW_DEFAULT, Layer, Linetype, Lineweight, Paragraph, Picture, Shape,
+    Span, TextBlock, VAlign,
 };
 
 use crate::dim::{self, DimStyle};
@@ -144,6 +145,8 @@ pub(crate) struct Builder<'a> {
     pub block_bases: Vec<V3>,
     pub counts: HashMap<String, u64>,
     pub warnings: Vec<String>,
+    /// The pictures' files, by the handle of their definition.
+    pub pictures: HashMap<u64, Arc<Picture>>,
     /// Hatch segments generated so far ([`hatch::MAX_TOTAL`]).
     hatched: usize,
     /// INSERT array cells so far ([`MAX_ARRAY_CELLS`]).
@@ -176,6 +179,7 @@ impl<'a> Builder<'a> {
             block_bases: Vec::new(),
             counts: HashMap::new(),
             warnings: Vec::new(),
+            pictures: HashMap::new(),
             hatched: 0,
             array_cells: 0,
         }
@@ -668,10 +672,27 @@ impl<'a> Builder<'a> {
                 })
             }
             "IMAGE" => {
-                // The picture lives in another file; its frame is drawn where it goes.
-                self.warn("images are drawn as their frames".to_string());
-                let p = Self::image_frame(e)?;
-                self.draw(e, vec![Self::stroke(p)])
+                // The picture lives in another file.
+                let path = Self::image_frame(e)?;
+                // Switched off in the drawing: its frame only.
+                if e.i(70, 1) & 1 == 0 {
+                    return self.draw(e, vec![Self::stroke(path)]);
+                }
+                let known = e.get(340).and_then(|g| self.pictures.get(&g.handle()));
+                let picture = known.cloned().unwrap_or_default();
+                let (ins, size) = (e.p2(10), e.p2(13));
+                let (u, v) = (e.p3(11).xy() * size.x, e.p3(12).xy() * size.y);
+                let corner = ins + v;
+                let fade = e.f(283, 0.0).clamp(0.0, 100.0);
+                self.draw(
+                    e,
+                    vec![Shape::Picture {
+                        path,
+                        picture,
+                        to: Affine::new([u.x, u.y, -v.x, -v.y, corner.x, corner.y]),
+                        opacity: (255.0 - fade * 2.55).round() as u8,
+                    }],
+                )
             }
             "MESH" => {
                 let p = Self::mesh(e)?;

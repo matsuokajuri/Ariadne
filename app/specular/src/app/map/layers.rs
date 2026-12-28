@@ -379,7 +379,7 @@ pub(super) fn build_scene(layers: &[MapLayer], geo: &dyn GeoTransform) -> Vector
                     specular_decode::drawing::specular_vector::kurbo::Shape::bounding_box(path)
                 }
                 Shape::Point(p) => KRect::from_points(*p, *p),
-                Shape::Text(_) => continue,
+                Shape::Text(_) | Shape::Picture { .. } => continue,
             };
             bounds = Some(bounds.map_or(b, |a| a.union(b)));
         }

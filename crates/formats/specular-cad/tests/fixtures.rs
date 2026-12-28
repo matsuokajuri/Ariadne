@@ -14,7 +14,9 @@ fn scene(bytes: &[u8]) -> VectorScene {
 
 fn bounds(it: &Item) -> Rect {
     match &it.shape {
-        Shape::Stroke { path, .. } | Shape::Fill { path, .. } => path.bounding_box(),
+        Shape::Stroke { path, .. } | Shape::Fill { path, .. } | Shape::Picture { path, .. } => {
+            path.bounding_box()
+        }
         Shape::Point(p) => Rect::from_points(*p, *p),
         Shape::Text(t) => {
             let o = t.transform * Point::ZERO;
@@ -44,6 +46,36 @@ fn sniffing() {
         Err(CadError::NotDxf)
     ));
     assert!(parse(b"", &Limits::default()).is_err());
+}
+
+/// A picture in a block placed twice as large: where its corners go and which file it is.
+#[test]
+fn pictures() {
+    let dxf = "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n10\n0\n20\n0\n0\nIMAGE\n8\n0\n10\n1\n20\n2\n\
+               11\n0.5\n21\n0\n12\n0\n22\n0.5\n13\n40\n23\n20\n340\nAF\n283\n20\n0\nENDBLK\n0\nENDSEC\n\
+               0\nSECTION\n2\nENTITIES\n0\nINSERT\n8\n0\n2\nB\n10\n0\n20\n0\n41\n2\n42\n2\n0\nENDSEC\n\
+               0\nSECTION\n2\nOBJECTS\n0\nIMAGEDEF\n5\nAF\n1\nC:\\plans\\site.png\n0\nENDSEC\n0\nEOF\n";
+    let s = scene(dxf.as_bytes());
+    let Shape::Picture {
+        picture,
+        to,
+        opacity,
+        ..
+    } = &s.sheets[0].items[0].shape
+    else {
+        panic!("{:?}", s.sheets[0].items);
+    };
+    assert_eq!(
+        (picture.name.as_str(), *opacity),
+        ("C:\\plans\\site.png", 204)
+    );
+    assert!(near(
+        bounds(&s.sheets[0].items[0]),
+        Rect::new(2.0, 4.0, 42.0, 24.0)
+    ));
+    // The first pixel is at the top left.
+    assert_eq!(*to * Point::ZERO, Point::new(2.0, 24.0));
+    assert_eq!(*to * Point::new(1.0, 1.0), Point::new(42.0, 4.0));
 }
 
 #[test]

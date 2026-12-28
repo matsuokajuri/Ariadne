@@ -39,6 +39,122 @@ pub fn at(n: &Node<'_>) -> (Point, f64) {
     }
 }
 
+/// `(image (at x y) (scale k) (data "…" …))` of a file of `version`: the picture around its
+/// point. `None` when its bytes are not a picture.
+pub fn image(n: &Node<'_>, version: u64) -> Option<specular_vector::Shape> {
+    let mut data = Vec::new();
+    for a in n.child("data")?.args() {
+        data.extend(a.atom()?.bytes().filter(|b| !b.is_ascii_whitespace()));
+    }
+    let data = base64(&data)?;
+    let (w, h, ppi) = png_size(&data).or_else(|| jpeg_size(&data))?;
+    // Until 2023 every picture was taken to have 300 pixels an inch.
+    let ppi = if version > 20_230_121 { ppi } else { 300.0 };
+    let k = n.value_num("scale").filter(|k| *k > 0.0).unwrap_or(1.0) * 25.4 / ppi;
+    let size = Vec2::new(f64::from(w) * k, f64::from(h) * k);
+    let area = kurbo::Rect::from_center_size(at(n).0, size.to_size());
+    Some(specular_vector::Shape::Picture {
+        path: area.to_path(TOLERANCE),
+        to: Affine::new([size.x, 0.0, 0.0, -size.y, area.x0, area.y1]),
+        picture: std::sync::Arc::new(specular_vector::Picture::embedded(data)),
+        opacity: 255,
+    })
+}
+
+pub fn to_base64(data: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let v = c.iter().fold(0u32, |v, b| v << 8 | u32::from(*b)) << (8 * (3 - c.len()));
+        for i in 0..=c.len() {
+            out.push(char::from(LETTERS[(v >> (18 - 6 * i)) as usize & 63]));
+        }
+    }
+    out
+}
+
+fn base64(text: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut bits, mut n) = (0u32, 0);
+    for &c in text.iter().take_while(|c| **c != b'=') {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = bits << 6 | u32::from(v);
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            out.push((bits >> n) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// The pixels an inch KiCad takes for `d` pixels a centimetre or an inch: 300 when the file
+/// does not say.
+fn ppi(d: f64) -> f64 {
+    if d > 1.0 { d.round() } else { 300.0 }
+}
+
+/// Width, height and pixels an inch.
+fn png_size(b: &[u8]) -> Option<(u32, u32, f64)> {
+    let int = |at: usize| Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?));
+    if !b.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return None;
+    }
+    let (w, h) = (int(16)?, int(20)?);
+    let mut density = 0.0;
+    let mut i = 8;
+    while let (Some(len), Some(kind)) = (int(i), b.get(i + 4..i + 8)) {
+        if kind == b"IDAT" {
+            break;
+        }
+        if kind == b"pHYs" && b.get(i + 16) == Some(&1) {
+            // Kept as whole pixels a centimetre.
+            density = f64::from(int(i + 8)? / 100) * 2.54;
+        }
+        i = i.checked_add(len as usize)?.checked_add(12)?;
+    }
+    (w > 0 && h > 0).then_some((w, h, ppi(density)))
+}
+
+fn jpeg_size(b: &[u8]) -> Option<(u32, u32, f64)> {
+    if !b.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
+    let int = |at: usize| {
+        Some(u32::from(u16::from_be_bytes(
+            b.get(at..at + 2)?.try_into().ok()?,
+        )))
+    };
+    let mut density = 0.0;
+    let mut i = 2;
+    loop {
+        let (mark, len) = (*b.get(i + 1)?, int(i + 2)?);
+        match mark {
+            0xE0 if b.get(i + 4..i + 9) == Some(b"JFIF\0") => {
+                let d = f64::from(int(i + 12)?);
+                density = match b.get(i + 11)? {
+                    1 => d,
+                    2 => d * 2.54,
+                    _ => 0.0,
+                };
+            }
+            0xC0..=0xCF if !matches!(mark, 0xC4 | 0xC8 | 0xCC) => {
+                let (h, w) = (int(i + 5)?, int(i + 7)?);
+                return (w > 0 && h > 0).then_some((w, h, ppi(density)));
+            }
+            _ => {}
+        }
+        i = i.checked_add(len as usize)?.checked_add(2)?;
+    }
+}
+
 /// A placement: translate to `p`, rotate by `deg` counter-clockwise.
 pub fn place(p: Point, deg: f64) -> Affine {
     Affine::translate(p.to_vec2()) * Affine::rotate(deg.to_radians())

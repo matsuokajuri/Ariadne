@@ -1,7 +1,11 @@
 //! The file's structure: sections, header variables, table entries, block definitions,
 //! entity records (with their VERTEX / ATTRIB followers) and objects.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use kurbo::{Point, Rect};
+use specular_vector::Picture;
 
 use crate::dim::DimStyle;
 use crate::geom::V3;
@@ -396,6 +400,18 @@ fn plot_scales() {
     assert_eq!(plot_scale(16, 0, 1.0, 1.0, 50.0), None);
     assert_eq!(plot_scale(0, 0, 0.0, 1.0, 1.0), None);
     assert_eq!(plot_scale(0, 0, 0.0, 1.0, 0.0), None);
+}
+
+/// The files the pictures live in, by the handle of their definition.
+pub(crate) fn pictures(
+    gs: &[Group<'_>],
+    decode: &dyn Fn(&[u8]) -> String,
+) -> HashMap<u64, Arc<Picture>> {
+    records(gs)
+        .iter()
+        .filter(|r| r.is("IMAGEDEF"))
+        .map(|r| (r.handle(), Arc::new(Picture::named(decode(r.s(1))))))
+        .collect()
 }
 
 pub(crate) fn layouts(gs: &[Group<'_>], decode: &dyn Fn(&[u8]) -> String) -> Vec<LayoutDef> {

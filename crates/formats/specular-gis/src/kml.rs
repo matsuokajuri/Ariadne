@@ -285,16 +285,12 @@ pub fn read(data: &[u8], layer_name: &str) -> Result<Dataset, String> {
         if ds.overlays.len() >= 4096 {
             break;
         }
-        if let Some(o) = ground_overlay(go) {
-            ds.overlays.push(o);
+        match ground_overlay(go) {
+            Some(o) => ds.overlays.push(o),
+            None => ds.warn("ground overlays are not shown"),
         }
     }
-    if doc
-        .descendants()
-        .any(|n| n.has_tag_name_local("GroundOverlay"))
-    {
-        ds.warn("ground overlays are not shown");
-    }
+    ds.overlays.sort_by_key(|o| o.order);
     ds.layers = layers;
     Ok(ds)
 }
@@ -339,6 +335,13 @@ fn ground_overlay(n: Node<'_, '_>) -> Option<GroundOverlay> {
         west,
         rotation,
         quad,
+        order: child_text(n, "drawOrder")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0),
+        // aabbggrr: the first two digits.
+        opacity: child_text(n, "color")
+            .and_then(|s| u8::from_str_radix(s.trim_start_matches('#').get(..2)?, 16).ok())
+            .unwrap_or(255),
     })
 }
 
@@ -649,6 +652,8 @@ mod tests {
             Some([[1.0, 1.0], [3.0, 1.0], [3.0, 4.0], [1.0, 3.0]])
         );
         assert_eq!((q.north, q.south, q.east, q.west), (4.0, 1.0, 3.0, 1.0));
+        // The third has no image.
+        assert_eq!(d.warnings, ["ground overlays are not shown"]);
     }
 
     #[test]

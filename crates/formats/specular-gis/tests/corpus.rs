@@ -50,7 +50,7 @@ const LAYER_SKIP: &[(&str, &str)] = &[
     ("track_points", "GPX: GDAL's per-point copy of the tracks"),
     (
         "Ground Overlays",
-        "KML: ground overlays are images, not drawn",
+        "KML: ground overlays are images, not features",
     ),
 ];
 

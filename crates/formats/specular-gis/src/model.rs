@@ -362,6 +362,24 @@ pub struct GroundOverlay {
     pub rotation: f64,
     /// gx:LatLonQuad corners (lon, lat), counter-clockwise from the lower left.
     pub quad: Option<[Pt; 4]>,
+    /// Overlays of a higher number lie on those of a lower one.
+    pub order: i32,
+    pub opacity: u8,
+}
+
+impl GroundOverlay {
+    /// The corners on the map, counter-clockwise from the image's lower left.
+    pub fn corners(&self) -> [Pt; 4] {
+        if let Some(q) = self.quad {
+            return q;
+        }
+        // A box over the 180th meridian ends west of where it starts.
+        let east = self.east + if self.east < self.west { 360.0 } else { 0.0 };
+        let (cx, cy) = ((east + self.west) / 2.0, (self.north + self.south) / 2.0);
+        let (w, h) = ((east - self.west) / 2.0, (self.north - self.south) / 2.0);
+        let (s, c) = self.rotation.to_radians().sin_cos();
+        [[-w, -h], [w, -h], [w, h], [-w, h]].map(|[x, y]| [cx + c * x - s * y, cy + s * x + c * y])
+    }
 }
 
 impl Dataset {
@@ -388,6 +406,16 @@ impl Dataset {
                     ],
                 });
             }
+        }
+        b
+    }
+
+    /// The box around the features and the overlays.
+    pub fn extent(&self) -> Option<[f64; 4]> {
+        let mut b = self.bounds();
+        for [x, y] in self.overlays.iter().flat_map(|o| o.corners()) {
+            let a = b.unwrap_or([x, y, x, y]);
+            b = Some([a[0].min(x), a[1].min(y), a[2].max(x), a[3].max(y)]);
         }
         b
     }

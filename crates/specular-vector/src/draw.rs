@@ -5,13 +5,22 @@
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 
 use crate::prep::{CLOSE, Geometry, Instance, Kind, LINE, MOVE, PathRef, PreparedSheet};
-use crate::scene::{Color, LW_SCREEN, Lineweight};
+use crate::scene::{Color, LW_SCREEN, Lineweight, Pixels};
 
 /// What a backend draws. Transforms map the given coordinates to pixels.
 pub trait Sink {
     /// Strokes `path` `width` units wide (in the path's own coordinates).
     fn stroke(&mut self, path: PathRef<'_>, transform: Affine, width: f64, color: [u8; 4]);
     fn fill(&mut self, path: PathRef<'_>, transform: Affine, even_odd: bool, color: [u8; 4]);
+    /// Fills `path` with a picture; `to` maps its pixels (y down) to the view's.
+    fn picture(
+        &mut self,
+        path: PathRef<'_>,
+        transform: Affine,
+        pixels: &Pixels,
+        to: Affine,
+        opacity: u8,
+    );
     fn glyph(&mut self, path: &BezPath, transform: Affine, color: [u8; 4]);
     /// A round dot, centre and radius in pixels.
     fn dot(&mut self, center: Point, radius: f64, color: [u8; 4]);
@@ -341,6 +350,26 @@ impl<S: Sink> Walk<'_, '_, S> {
                         self.sink.stroke(g.path(it), xf, hair, color);
                     }
                 }
+                Kind::Picture => {
+                    if small {
+                        continue;
+                    }
+                    let Some((picture, to, opacity)) = g.picture(it) else {
+                        continue;
+                    };
+                    let to = xf * to;
+                    let [a, b, c, d, ..] = to.as_coeffs();
+                    let Some(px) = picture.at(a.hypot(b), c.hypot(d)) else {
+                        continue;
+                    };
+                    let to = to
+                        * Affine::scale_non_uniform(
+                            1.0 / f64::from(px.width),
+                            1.0 / f64::from(px.height),
+                        );
+                    let opacity = style.map_or(opacity, |s| s.alpha(opacity));
+                    self.sink.picture(g.path(it), xf, px, to, opacity);
+                }
                 Kind::Glyph => {
                     if small || bw.max(bh) < label_min {
                         continue;
@@ -574,6 +603,9 @@ mod style_tests {
         }
         fn fill(&mut self, _: PathRef<'_>, _: Affine, _: bool, c: [u8; 4]) {
             self.0.push(("fill", 0.0, c));
+        }
+        fn picture(&mut self, _: PathRef<'_>, _: Affine, p: &Pixels, _: Affine, o: u8) {
+            self.0.push(("picture", f64::from(p.width), [o; 4]));
         }
         fn glyph(&mut self, _: &BezPath, _: Affine, _: [u8; 4]) {}
         fn dot(&mut self, _: Point, r: f64, c: [u8; 4]) {

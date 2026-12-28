@@ -1093,6 +1093,69 @@ mod tests {
     }
 
     #[test]
+    fn an_svg_file_is_a_page() {
+        use std::io::Write;
+        let Some(_) = typesetter() else { return };
+        for (layout, size, drawing) in [
+            (
+                "pre-paginated",
+                (300.0, 225.0),
+                "width=\"400\" height=\"300\"",
+            ),
+            ("pre-paginated", (300.0, 225.0), "viewBox=\"0 0 400 300\""),
+            ("reflowable", (420.0, 595.6), "width=\"400\" height=\"300\""),
+        ] {
+            let opf = format!(
+                "<package version=\"3.0\" unique-identifier=\"i\"><metadata>\
+                 <dc:identifier id=\"i\">x</dc:identifier><dc:title>T</dc:title>\
+                 <meta property=\"rendition:layout\">{layout}</meta></metadata><manifest>\
+                 <item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/>\
+                 <item id=\"b\" href=\"b.svg\" media-type=\"image/svg+xml\"/></manifest>\
+                 <spine><itemref idref=\"a\"/><itemref idref=\"b\"/></spine></package>"
+            );
+            let first = "<html><head><meta name=\"viewport\" content=\"width=400, height=300\"/>\
+                         </head><body><p><ruby>字<rt>zi</rt></ruby></p></body></html>";
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" {drawing}>\
+                 <rect width=\"400\" height=\"300\" fill=\"#c03000\"/></svg>"
+            );
+            let container = "<container><rootfiles><rootfile full-path=\"c.opf\" \
+                media-type=\"application/oebps-package+xml\"/></rootfiles></container>";
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (name, text) in [
+                ("mimetype", "application/epub+zip"),
+                ("META-INF/container.xml", container),
+                ("c.opf", &opf),
+                ("a.xhtml", first),
+                ("b.svg", &svg),
+            ] {
+                z.start_file(name, zip::write::SimpleFileOptions::default())
+                    .unwrap();
+                z.write_all(text.as_bytes()).unwrap();
+            }
+            let book = z.finish().unwrap().into_inner();
+            let s = open(&Arc::new(Source::from_vec("a.epub", book)))
+                .unwrap()
+                .unwrap();
+            assert_eq!(s.page_count(), 2, "{layout} {drawing}");
+            let page = s.open_page(1).unwrap();
+            let (w, h) = page.page_points().unwrap();
+            assert!(
+                (w - size.0).abs() < 1.0 && (h - size.1).abs() < 1.0,
+                "{layout} {drawing}：{w}×{h}"
+            );
+            let r = page.decode(&DecodeRequest::full(4), &CancelToken::new());
+            let r = r.unwrap();
+            let at = r.width as usize * 2 + r.planes[0].stride * (r.height as usize / 2);
+            assert_eq!(
+                r.planes[0].data[at..at + 3],
+                [0xC0, 0x30, 0],
+                "{layout} {drawing}"
+            );
+        }
+    }
+
+    #[test]
     fn small_chapters_go_together() {
         let doc = |n: u32, body: &str| {
             let head = format!("<html><head><title>第{n}章</title></head><body class=\"a\">");

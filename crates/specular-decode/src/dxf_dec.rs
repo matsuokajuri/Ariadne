@@ -60,6 +60,7 @@ pub(crate) fn session(
         .as_deref()
         .map(specular_cad::codepage_encoding);
     specular_vector::fonts::attach_shx(&mut scene, source.path().parent(), enc);
+    attach_pictures(&mut scene, &source);
     let prepared = Arc::new(prepare(
         Arc::new(scene),
         &Fonts::shared(),
@@ -84,6 +85,69 @@ pub(crate) fn session(
         0,
         parse_ms + prep_ms,
     )))
+}
+
+/// Pixels a drawing's pictures may have in all.
+const MAX_PICTURE_PIXELS: u64 = 96_000_000;
+/// A picture's file may be this large.
+const MAX_PICTURE_BYTES: u64 = 256 << 20;
+
+/// Reads the pictures a drawing shows: those in it, and those whose file is in the drawing's
+/// folder.
+fn attach_pictures(scene: &mut specular_vector::VectorScene, source: &Source) {
+    let dir = source
+        .path()
+        .parent()
+        .filter(|_| crate::geo::on_disk(source));
+    if fill_pictures(scene, &|name| read_beside(dir?, name)) > 0 {
+        let said = "images are drawn as their frames";
+        scene.warnings.push(said.to_owned());
+    }
+}
+
+/// Decodes the pictures of `scene`, `file` giving the bytes of one that is in a file. How many
+/// there are to show nothing for.
+pub(crate) fn fill_pictures(
+    scene: &specular_vector::VectorScene,
+    file: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> usize {
+    let (mut left, mut lost) = (MAX_PICTURE_PIXELS, 0);
+    for item in scene.sheets.iter().flat_map(|s| &s.items) {
+        let specular_vector::Shape::Picture { picture, .. } = &item.shape else {
+            continue;
+        };
+        if !picture.looked_for() {
+            let pixels = if picture.data.is_empty() {
+                file(&picture.name).and_then(|d| crate::svg::decode_rgba(&d))
+            } else {
+                crate::svg::decode_rgba(&picture.data)
+            };
+            let size = |p: &(u32, u32, Vec<u8>)| u64::from(p.0) * u64::from(p.1);
+            let pixels = pixels.filter(|p| size(p) <= left);
+            left -= pixels.as_ref().map_or(0, size);
+            picture.fill(pixels);
+        }
+        lost += usize::from(picture.at(0.0, 0.0).is_none());
+    }
+    lost
+}
+
+/// The file a drawing names, where it says relative to its folder, or by its name alone in the
+/// folder: drawings mostly store the path it had on another computer.
+fn read_beside(dir: &std::path::Path, name: &str) -> Option<Vec<u8>> {
+    let name = name.replace('\\', "/");
+    let alone = name.rsplit('/').next()?;
+    let within = !name.starts_with('/') && !name.contains(':') && !name.contains("..");
+    [name.as_str(), alone]
+        .into_iter()
+        .filter(|n| !n.is_empty() && (within || *n == alone) && !n.contains(':'))
+        .find_map(|n| {
+            let path = dir.join(n);
+            let m = std::fs::metadata(&path).ok()?;
+            (m.is_file() && m.len() <= MAX_PICTURE_BYTES)
+                .then(|| std::fs::read(&path).ok())
+                .flatten()
+        })
 }
 
 /// HP-GL and HP-GL/2 plot files, PCL 5 jobs that carry HP-GL/2 among them.
@@ -334,6 +398,57 @@ mod tests {
         let px = &r.planes[0].data;
         let ink = px.chunks(4).filter(|p| p[0] < 128).count();
         assert!(ink > 100, "{ink}");
+    }
+
+    /// A picture whose file is beside the drawing, whatever folder it was in; one that is gone.
+    #[test]
+    fn pictures_come_from_the_drawing_s_folder() {
+        // Two pixels red over two blue.
+        const PNG: &[u8] = &[
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2,
+            8, 2, 0, 0, 0, 253, 212, 154, 115, 0, 0, 0, 9, 112, 72, 89, 115, 0, 0, 30, 194, 0, 0,
+            30, 194, 1, 110, 208, 117, 62, 0, 0, 0, 17, 73, 68, 65, 84, 120, 218, 99, 56, 193, 192,
+            0, 68, 12, 96, 242, 4, 0, 21, 238, 3, 33, 162, 31, 132, 186, 0, 0, 0, 0, 73, 69, 78,
+            68, 174, 66, 96, 130,
+        ];
+        let dir = std::env::temp_dir().join(format!("specular-dxf-{}", std::process::id()));
+        let above = dir.clone();
+        let dir = dir.join("in");
+        std::fs::create_dir_all(&dir).expect("a folder");
+        std::fs::write(above.join("above.png"), PNG).expect("written");
+        std::fs::write(dir.join("site.png"), PNG).expect("written");
+        let open = |file: &str| {
+            let dxf = LINE.replace(
+                "0\nENDSEC\n0\nEOF",
+                &format!(
+                    "0\nIMAGE\n8\n0\n10\n0\n20\n0\n11\n50\n21\n0\n12\n0\n22\n25\n13\n2\n23\n2\n340\nAF\n\
+                     0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n0\nIMAGEDEF\n5\nAF\n1\n{file}\n0\nENDSEC\n0\nEOF"
+                ),
+            );
+            let path = dir.join("a.dxf");
+            std::fs::write(&path, dxf).expect("written");
+            let src = Source::open(&path).expect("opens");
+            crate::Registry::default()
+                .open(Arc::new(src))
+                .expect("a drawing")
+        };
+        let s = open("D:\\plans\\old\\SITE.png");
+        assert!(s.drawing().unwrap().prepared.scene.warnings.is_empty());
+        let r = s
+            .decode(&DecodeRequest::full(8), &CancelToken::new())
+            .unwrap();
+        let at = |down: u32| {
+            let i = (r.height * down / 4 * r.width + r.width / 4) as usize * 4;
+            r.planes[0].data[i..i + 3].to_vec()
+        };
+        assert_eq!((at(1), at(3)), (vec![200, 0, 0], vec![0, 0, 200]));
+        for gone in ["gone.png", "\\\\server\\share\\gone.png", "..\\above.png"] {
+            let s = open(gone);
+            let warnings = &s.drawing().unwrap().prepared.scene.warnings;
+            assert_eq!(warnings, &["images are drawn as their frames"], "{gone}");
+        }
+        drop(s);
+        std::fs::remove_dir_all(above).expect("removed");
     }
 
     #[test]

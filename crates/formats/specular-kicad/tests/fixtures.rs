@@ -57,6 +57,68 @@ fn texts(s: &VectorScene, sheet: usize) -> Vec<String> {
         .collect()
 }
 
+/// Two pixels red over two blue, 200 pixels an inch.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAB7CAAAewgFu0HU+AAAAEUlEQVR42mM4wcAARAxg8gQAFe4DIaIfhLoAAAAASUVORK5CYII=";
+
+/// Pictures of schematics (before and since they have their own resolution, and of KiCad 5) and
+/// of boards.
+#[test]
+fn pictures() {
+    let sch = |version: u32, data: &str| {
+        let text = format!(
+            "(kicad_sch (version {version}) (paper \"A4\") (wire (pts (xy 0 0) (xy 90 0)))
+             (image (at 50 40) (scale 10) (uuid \"x\") (data {data})))"
+        );
+        sch::scene(text.as_bytes(), &|_| None, &Limits::default()).expect("schematic")
+    };
+    let boxes = |s: &VectorScene| -> Vec<_> {
+        let all = s.sheets[0].items.iter().filter_map(|i| match &i.shape {
+            Shape::Picture { path, picture, .. } => Some((path.bounding_box(), &picture.data)),
+            _ => None,
+        });
+        all.map(|(b, d)| ((b.width() * 1e3).round(), b.center(), d.len()))
+            .collect()
+    };
+    let (a, b) = PNG.split_at(40);
+    let len = PNG_BYTES.len();
+    let want = |w: f64| [(w, Point::new(50.0, -40.0), len)];
+    // 20 pixels at 300 and at 198 an inch (78 a centimetre: KiCad drops the fraction); the
+    // bytes bare over two lines, and quoted.
+    let old = sch(20211123, &format!("{a}\n      {b}"));
+    assert_eq!(boxes(&old), want(1693.0));
+    let new = sch(20250114, &format!("\"{a}\"\n \"{b}\""));
+    assert_eq!(boxes(&new), want(2566.0));
+    assert!(new.warnings.is_empty(), "{:?}", new.warnings);
+    assert_eq!(sch(20250114, "\"AAAA\"").warnings, ["1 pictures not shown"]);
+
+    let bytes: String = PNG_BYTES.iter().map(|b| format!("{b:02X} ")).collect();
+    let five = format!(
+        "EESchema Schematic File Version 4\nEELAYER 30 0\nEELAYER END\n$Descr A4 11693 8268\n$EndDescr\n\
+         $Bitmap\nPos 1000 2000\nScale 10.0\nData\n{}\n{}\nEndData\n$EndBitmap\n$EndSCHEMATC\n",
+        &bytes[..60],
+        &bytes[60..]
+    );
+    let five = sch::scene(five.as_bytes(), &|_| None, &Limits::default()).expect("schematic");
+    assert_eq!(
+        boxes(&five),
+        [(1693.0, Point::new(25.4, -50.8), PNG_BYTES.len())]
+    );
+
+    let board = format!(
+        "(kicad_pcb (version 20240108) (layers (0 \"F.Cu\" signal) (40 \"Dwgs.User\" user))
+         (image (at 50 40) (layer \"Dwgs.User\") (scale 10) (data \"{PNG}\")))"
+    );
+    let board = pcb::scene(board.as_bytes(), &Limits::default()).expect("board");
+    assert_eq!(boxes(&board), want(2566.0));
+}
+
+const PNG_BYTES: &[u8] = &[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0,
+    0, 0, 253, 212, 154, 115, 0, 0, 0, 9, 112, 72, 89, 115, 0, 0, 30, 194, 0, 0, 30, 194, 1, 110,
+    208, 117, 62, 0, 0, 0, 17, 73, 68, 65, 84, 120, 218, 99, 56, 193, 192, 0, 68, 12, 96, 242, 4,
+    0, 21, 238, 3, 33, 162, 31, 132, 186, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
 fn count(s: &VectorScene, what: &str) -> u64 {
     s.counts.iter().find(|c| c.0 == what).map_or(0, |c| c.1)
 }

@@ -919,6 +919,7 @@ fn kind_of(low: &str) -> &'static str {
     if has(&["version", " release", "newer", "older"]) {
         t!("不支持此文件所用的格式版本")
     } else if has(&[
+        "files over",
         "more than",
         "too many",
         "larger than",

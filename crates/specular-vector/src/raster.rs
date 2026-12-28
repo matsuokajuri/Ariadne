@@ -2,10 +2,14 @@
 //! is ready, and machines without one.
 
 use kurbo::{Affine, BezPath, PathEl, Point};
-use tiny_skia::{FillRule, LineCap, LineJoin, Mask, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use tiny_skia::{
+    FillRule, FilterQuality, LineCap, LineJoin, Mask, Paint, PathBuilder, Pattern, Pixmap,
+    PixmapRef, SpreadMode, Stroke, Transform,
+};
 
 use crate::draw::{self, Sink, Stats, View};
 use crate::prep::{PathRef, PreparedSheet};
+use crate::scene::Pixels;
 
 /// Renders a view into RGBA8 (opaque, the view's background).
 pub fn render(sheet: &PreparedSheet, view: &View<'_>) -> Option<(Vec<u8>, Stats)> {
@@ -109,6 +113,41 @@ impl Sink for Raster {
             .fill_path(&p, &self.paint, rule, ts(transform), self.mask.as_ref());
     }
 
+    fn picture(
+        &mut self,
+        path: PathRef<'_>,
+        transform: Affine,
+        pixels: &Pixels,
+        to: Affine,
+        opacity: u8,
+    ) {
+        let picture = PixmapRef::from_bytes(&pixels.data, pixels.width, pixels.height);
+        let path = to_path(path.iter().map(|el| transform * el));
+        let (Some(picture), Some(path)) = (picture, path) else {
+            return;
+        };
+        let paint = Paint {
+            shader: Pattern::new(
+                picture,
+                SpreadMode::Pad,
+                FilterQuality::Bilinear,
+                f32::from(opacity) / 255.0,
+                ts(to),
+            ),
+            // Tiles side by side would let the paper through at their edges.
+            anti_alias: to.as_coeffs()[1] != 0.0 || to.as_coeffs()[2] != 0.0,
+            blend_mode: self.paint.blend_mode,
+            ..Default::default()
+        };
+        self.pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            self.mask.as_ref(),
+        );
+    }
+
     fn glyph(&mut self, path: &BezPath, transform: Affine, color: [u8; 4]) {
         let Some(p) = to_path(path.elements().iter().copied()) else {
             return;
@@ -193,6 +232,69 @@ mod tests {
     use crate::fonts::Fonts;
     use crate::prep::{PrepLimits, prepare};
     use crate::scene::*;
+
+    #[test]
+    fn draws_a_picture_upright_and_clipped() {
+        let mut s = VectorScene::default();
+        let mut sheet = Sheet::new("Model", SheetKind::Model);
+        // Red, green; blue, half transparent white.
+        let rgba = [
+            [255, 0, 0, 255],
+            [0, 255, 0, 255],
+            [0, 0, 255, 255],
+            [255, 255, 255, 128],
+        ];
+        let picture = Picture::default();
+        assert!(!picture.looked_for());
+        picture.fill(Some((2, 2, rgba.concat())));
+        let area = Rect::new(0.0, 0.0, 100.0, 100.0);
+        sheet.items.push(Item {
+            layer: 0,
+            outer: 0,
+            color: Color::Foreground,
+            shape: Shape::Picture {
+                path: kurbo::Shape::to_path(&area.with_size((100.0, 80.0)), 0.1),
+                picture: Arc::new(picture),
+                to: Affine::new([100.0, 0.0, 0.0, -100.0, 0.0, 100.0]),
+                opacity: 255,
+            },
+        });
+        s.sheets.push(sheet);
+        let p = prepare(Arc::new(s), &Fonts::shared(), PrepLimits::default());
+        let (px, stats) = render(
+            &p.sheets[0],
+            &View {
+                transform: Affine::new([1.0, 0.0, 0.0, -1.0, 0.0, 100.0]),
+                size: (100, 100),
+                dark: true,
+                background: [0, 0, 0],
+                lineweights: false,
+                dpi_scale: 1.0,
+                layers: &[],
+            },
+        )
+        .unwrap();
+        assert_eq!(stats.drawn, 1);
+        let at = |x: usize, y: usize| <[u8; 3]>::try_from(&px[(y * 100 + x) * 4..][..3]).unwrap();
+        // The top fifth is outside the path.
+        assert_eq!(at(10, 10), [0, 0, 0]);
+        assert_eq!((at(10, 22), at(90, 22)), ([255, 0, 0], [0, 255, 0]));
+        assert_eq!((at(10, 90), at(90, 90)), ([0, 0, 255], [128, 128, 128]));
+    }
+
+    #[test]
+    fn smaller_pictures_for_smaller_views() {
+        let p = Picture::default();
+        p.fill(Some((300, 100, [10, 20, 30, 255].repeat(30_000))));
+        let size = |w: f64, h: f64| p.at(w, h).map(|l| (l.width, l.height));
+        assert_eq!(size(400.0, 10.0), Some((300, 100)));
+        assert_eq!(size(150.0, 50.0), Some((150, 50)));
+        assert_eq!(size(20.0, 10.0), Some((38, 13)));
+        assert!(p.at(1.0, 1.0).unwrap().data.starts_with(&[10, 20, 30, 255]));
+        let broken = Picture::default();
+        broken.fill(None);
+        assert!(broken.looked_for() && broken.at(1.0, 1.0).is_none());
+    }
 
     #[test]
     fn draws_a_line_and_hides_its_layer() {

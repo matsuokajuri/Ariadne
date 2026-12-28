@@ -2,6 +2,8 @@
 //! resolved, layer-0 entities moved onto the reference's layer, and infinite lines clipped
 //! to what the rest of the sheet covers.
 
+use std::sync::Arc;
+
 use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use specular_vector::{
     Color, Dash, HAlign, LW_DEFAULT, Layer, Lineweight, Shape, TextBlock, VAlign, Viewport,
@@ -125,7 +127,8 @@ impl<'n> Emitter<'n> {
         self.total += 1;
         self.elements += match &shape {
             specular_vector::Shape::Stroke { path, .. }
-            | specular_vector::Shape::Fill { path, .. } => path.elements().len(),
+            | specular_vector::Shape::Fill { path, .. }
+            | specular_vector::Shape::Picture { path, .. } => path.elements().len(),
             _ => 1,
         };
         if self.total > self.max_items || self.elements > MAX_ELEMENTS {
@@ -313,6 +316,17 @@ fn transform(s: &Shape, xf: Affine, r: &Resolved) -> Shape {
                 even_odd: *even_odd,
             }
         }
+        Shape::Picture {
+            path,
+            picture,
+            to,
+            opacity,
+        } => Shape::Picture {
+            path: xf * path,
+            picture: Arc::clone(picture),
+            to: xf * *to,
+            opacity: *opacity,
+        },
         Shape::Text(t) => {
             let mut t = t.clone();
             t.transform = xf * t.transform;
@@ -343,7 +357,7 @@ fn clip_line(o: Point, d: Vec2, ray: bool, r: Rect) -> Option<(Point, Point)> {
 /// Bounds of one item (text by an estimate of its box: 0.6 × height per character).
 pub(crate) fn item_bounds(s: &Shape) -> Option<Rect> {
     let b = match s {
-        Shape::Stroke { path, .. } | Shape::Fill { path, .. } => {
+        Shape::Stroke { path, .. } | Shape::Fill { path, .. } | Shape::Picture { path, .. } => {
             if path.elements().is_empty() {
                 return None;
             }

@@ -649,7 +649,7 @@ fn resolve_file(href: &str, dir: Option<&Path>, opts: &usvg::Options) -> Option<
 
 /// The relative path an `href` names, when it is one that cannot leave the folder: no URL
 /// scheme, not absolute, no `..`.
-fn local_reference(href: &str) -> Option<PathBuf> {
+pub(crate) fn local_reference(href: &str) -> Option<PathBuf> {
     let h = href.trim();
     if let Some(colon) = h.find(':') {
         let scheme = &h[..colon];

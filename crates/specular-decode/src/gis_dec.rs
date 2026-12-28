@@ -21,7 +21,7 @@ use specular_gis::model::{Dataset, TileSet};
 use specular_gis::scene::FeatureIndex;
 use specular_vector::draw::View;
 use specular_vector::fonts::Fonts;
-use specular_vector::kurbo::Affine;
+use specular_vector::kurbo::{Affine, Rect};
 use specular_vector::prep::{PrepLimits, prepare};
 
 use crate::drawing::{DrawingPage, paper_colour};
@@ -137,20 +137,13 @@ impl Decoder for GisDecoder {
         {
             return TileSession::open(source, db, &ds, t.clone(), format_of(self.0));
         }
-        // A KML or KMZ of ground overlays only: the first overlay's image on the map.
+        // A KML or KMZ of one ground overlay only: its image on the map.
         if ds.bounds().is_none()
-            && matches!(self.0, VectorKind::Kml | VectorKind::Kmz)
-            && let Some(o) = ds.overlays.first()
+            && let [o] = &ds.overlays[..]
         {
-            return overlay_session(
-                &source,
-                &ds,
-                o,
-                format_of(self.0),
-                self.0 == VectorKind::Kmz,
-            );
+            return overlay_session(&source, o, format_of(self.0));
         }
-        if ds.bounds().is_none() {
+        if ds.extent().is_none() {
             return Err(DecodeError::Malformed(if ds.feature_count() == 0 {
                 // Why a layer was left out (a view not read for safety), when one was.
                 match ds.warnings.first() {
@@ -218,14 +211,28 @@ fn overlay_georef(o: &specular_gis::model::GroundOverlay, w: u32, h: u32) -> Opt
     })
 }
 
-/// A ground overlay's image (from the KMZ, or beside the KML; never from a server) shown
-/// on the map.
+/// The bytes of a ground overlay's image: from the KMZ, or from the KML's folder; never from a
+/// server.
+fn overlay_image(source: &Source, format: Format, href: &str) -> Option<Vec<u8>> {
+    let bytes = if format == Format::Kmz {
+        specular_gis::kml::kmz_member(source.bytes(), href)?
+    } else {
+        let dir = source.path().parent()?;
+        let path = dir.join(crate::svg::local_reference(href)?);
+        let there = crate::geo::on_disk(source)
+            && std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= MAX_OVERLAY);
+        there.then(|| std::fs::read(path).ok()).flatten()?
+    };
+    // Another map as the image could hold itself without end.
+    let map = specular_gis::sniff(&bytes[..bytes.len().min(SNIFF)]).is_some();
+    (!map).then_some(bytes)
+}
+
+/// A ground overlay's image shown on the map.
 fn overlay_session(
     source: &Arc<Source>,
-    ds: &Dataset,
     o: &specular_gis::model::GroundOverlay,
     format: Format,
-    kmz: bool,
 ) -> Result<Arc<dyn Session>> {
     let href = o.href.trim();
     let lower = href.to_ascii_lowercase();
@@ -234,18 +241,7 @@ fn overlay_session(
             "the ground overlay's image is on a server; it is not downloaded".into(),
         ));
     }
-    let bytes = if kmz {
-        specular_gis::kml::kmz_member(source.bytes(), href)
-    } else if crate::geo::on_disk(source) {
-        let p =
-            source.path().parent().map(|d| d.join(href)).filter(|p| {
-                std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_OVERLAY)
-            });
-        p.and_then(|p| std::fs::read(p).ok())
-    } else {
-        None
-    }
-    .ok_or_else(|| {
+    let bytes = overlay_image(source, format, href).ok_or_else(|| {
         DecodeError::Malformed(format!("the ground overlay's image {href} is missing"))
     })?;
     let inner = Registry::default().open(Arc::new(Source::from_vec(href, bytes)))?;
@@ -254,15 +250,7 @@ fn overlay_session(
         .ok_or_else(|| DecodeError::Malformed("the ground overlay has no usable box".into()))?;
     let mut info = inner.info().clone();
     info.format = format;
-    info.coding = if ds.overlays.len() > 1 {
-        format!(
-            "ground overlay 1 of {}, {}",
-            ds.overlays.len(),
-            inner.info().coding
-        )
-    } else {
-        format!("ground overlay, {}", inner.info().coding)
-    };
+    info.coding = format!("ground overlay, {}", inner.info().coding);
     Ok(Arc::new(OverlaySession {
         source: source.clone(),
         inner,
@@ -314,14 +302,38 @@ impl Session for OverlaySession {
 /// `tile_meta` for vector tile sets.
 pub(crate) fn map_session(
     source: Arc<Source>,
-    ds: Dataset,
+    mut ds: Dataset,
     format: Format,
     read_ms: f64,
     tile_meta: Option<specular_gis::tiles::TileMeta>,
 ) -> Result<Arc<dyn Session>> {
     {
         let t1 = std::time::Instant::now();
-        let scene = specular_gis::scene::to_scene(&ds);
+        let mut scene = specular_gis::scene::to_scene(&ds);
+        let image = |href: &str| overlay_image(&source, format, href);
+        let lost = crate::dxf_dec::fill_pictures(&scene, &image);
+        if lost > 0 {
+            // With nothing else to show, why.
+            if lost == ds.overlays.len() && ds.bounds().is_none() {
+                return overlay_session(&source, &ds.overlays[0], format);
+            }
+            // Where they would be could be the whole world: the rest decides what is seen.
+            let sheet = &mut scene.sheets[0];
+            let mut there = Vec::new();
+            sheet.items.retain(|i| {
+                let specular_vector::Shape::Picture { picture, .. } = &i.shape else {
+                    return true;
+                };
+                there.push(picture.at(0.0, 0.0).is_some());
+                there.last() == Some(&true)
+            });
+            let mut there = there.into_iter();
+            ds.overlays.retain(|_| there.next() == Some(true));
+            let around = |b: [f64; 4]| Rect::new(b[0], b[1], b[2], b[3]);
+            sheet.extents = ds.extent().map(around);
+            ds.warn("ground overlays are not shown");
+            scene.warnings.clone_from(&ds.warnings);
+        }
         let prepared = Arc::new(prepare(
             Arc::new(scene),
             &Fonts::shared(),
@@ -364,7 +376,7 @@ pub(crate) fn map_session(
             crs: ds.crs.clone(),
             crs_note: ds.crs_note.clone(),
             to_map: crate::geo::from_kurbo_inverse(page.to_stored),
-            bounds: ds.bounds().unwrap_or_default(),
+            bounds: ds.extent().unwrap_or_default(),
             features: Some(index),
             facts: GeoFacts::Vector(crate::geo::VectorGeo {
                 tile_meta,

@@ -8,6 +8,16 @@
         if (text) n.textContent = text;
         return n;
     };
+    // 直接拿一张 SVG 当一页：固定版式的按它自己的大小，别的铺满一页。
+    if (e.localName == 'svg') {
+        const box = e.viewBox.baseVal, own = l => l.unitType != 2 && l.value > 0 ? l.value : 0;
+        let w = own(e.width.baseVal), h = own(e.height.baseVal);
+        if (!(w && h)) [w, h] = box?.width > 0 && box.height > 0 ? [box.width, box.height] : o.size;
+        if (!e.hasAttribute('viewBox')) e.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        for (const side of ['width', 'height']) e.setAttribute(side, '100%'), e.style.setProperty(side, '100%', 'important');
+        await d.fonts.ready;
+        return o.fixed ? { size: [w, h] } : { full: 1 };
+    }
     let head = d.head;
     if (!head) e.insertBefore(head = make('head'), e.firstChild);
     const b = d.body;
@@ -48,7 +58,6 @@
         const m = [...d.querySelectorAll('meta')].find(m => m.name == 'viewport');
         const num = k => parseFloat((m?.content || '').match(new RegExp('(?:^|[\\s,;])' + k + '\\s*=\\s*([\\d.]+)'))?.[1]);
         let w = num('width'), h = num('height');
-        if (!(w > 0 && h > 0) && e.localName == 'svg') [w, h] = [e.viewBox.baseVal.width, e.viewBox.baseVal.height];
         if (!(w > 0 && h > 0)) [w, h] = o.size;
         head.append(make('style', `@page{margin:0!important}html{width:${w}px;height:${h}px;overflow:hidden}body{margin:0;min-height:100%}`));
         b.append(marks);

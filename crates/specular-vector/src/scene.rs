@@ -9,6 +9,8 @@
 //! ACI 7 stays symbolic ([`Color::Foreground`]) so the background can be swapped. Text
 //! stays text ([`TextBlock`]) until it is laid out with fonts ([`crate::prep`]).
 
+use std::sync::{Arc, OnceLock};
+
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 
 /// One drawing.
@@ -801,10 +803,128 @@ pub enum Shape {
     },
     /// The inside of a closed path.
     Fill { path: BezPath, even_odd: bool },
+    /// A picture: the inside of `path` filled with it. Its frame while it has no pixels.
+    Picture {
+        path: BezPath,
+        picture: Arc<Picture>,
+        /// The picture's unit square (y down) → drawing.
+        to: Affine,
+        /// 255 opaque.
+        opacity: u8,
+    },
     /// Text, laid out with fonts when drawn.
     Text(Box<TextBlock>),
     /// A point entity, drawn as a dot of fixed screen size.
     Point(Point),
+}
+
+/// A picture a drawing shows. The reader says where it is; whoever opens the drawing decodes
+/// it ([`Picture::fill`]).
+#[derive(Debug, Default)]
+pub struct Picture {
+    /// The file it lives in, as the drawing names it; empty for one in the drawing itself.
+    pub name: String,
+    /// The file's bytes, for one in the drawing itself.
+    pub data: Vec<u8>,
+    levels: OnceLock<Vec<Pixels>>,
+}
+
+/// Premultiplied RGBA8 rows without padding.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pixels {
+    pub width: u32,
+    pub height: u32,
+    pub data: Vec<u8>,
+}
+
+impl Picture {
+    pub fn named(name: impl Into<String>) -> Picture {
+        Picture {
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    pub fn embedded(data: Vec<u8>) -> Picture {
+        Picture {
+            data,
+            ..Default::default()
+        }
+    }
+
+    /// Gives it its pixels, straight alpha; `None` when it can not be read. The first call
+    /// counts.
+    pub fn fill(&self, pixels: Option<(u32, u32, Vec<u8>)>) {
+        self.levels.get_or_init(|| {
+            let Some((width, height, mut data)) = pixels else {
+                return Vec::new();
+            };
+            if width == 0 || height == 0 || data.len() != width as usize * height as usize * 4 {
+                return Vec::new();
+            }
+            for p in data.chunks_exact_mut(4).filter(|p| p[3] < 255) {
+                let a = u16::from(p[3]);
+                for c in &mut p[..3] {
+                    *c = ((u16::from(*c) * a + 127) / 255) as u8;
+                }
+            }
+            let mut all = vec![Pixels {
+                width,
+                height,
+                data,
+            }];
+            while let Some(last) = all.last().filter(|l| l.width.max(l.height) > 64) {
+                all.push(last.half());
+            }
+            all
+        });
+    }
+
+    /// Whether [`Picture::fill`] was called.
+    pub fn looked_for(&self) -> bool {
+        self.levels.get().is_some()
+    }
+
+    /// Its pixels at a size near `width` × `height` on the screen, not smaller when it has
+    /// more.
+    pub fn at(&self, width: f64, height: f64) -> Option<&Pixels> {
+        let all = self.levels.get()?;
+        let enough = |l: &&Pixels| f64::from(l.width) >= width && f64::from(l.height) >= height;
+        all.iter().rev().find(enough).or(all.first())
+    }
+
+    /// Bytes held.
+    pub fn heap_bytes(&self) -> usize {
+        let all = self.levels.get().into_iter().flatten();
+        self.data.len() + all.map(|l| l.data.len()).sum::<usize>()
+    }
+}
+
+impl Pixels {
+    /// Half as large, every four pixels averaged.
+    fn half(&self) -> Pixels {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let (nw, nh) = (w.div_ceil(2), h.div_ceil(2));
+        let mut data = Vec::with_capacity(nw * nh * 4);
+        for y in 0..nh {
+            let rows = [y * 2, (y * 2 + 1).min(h - 1)].map(|y| &self.data[y * w * 4..][..w * 4]);
+            for x in 0..nw {
+                let xs = [x * 2, (x * 2 + 1).min(w - 1)];
+                for c in 0..4 {
+                    let sum: u16 = rows
+                        .iter()
+                        .flat_map(|r| xs.iter().map(|x| u16::from(r[x * 4 + c])))
+                        .sum();
+                    data.push(((sum + 2) / 4) as u8);
+                }
+            }
+        }
+        Pixels {
+            width: nw as u32,
+            height: nh as u32,
+            data,
+        }
+    }
 }
 
 /// A linetype pattern on a stroke.

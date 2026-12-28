@@ -11,6 +11,7 @@
 use std::time::Instant;
 
 use specular_gfx::{FULLSCREEN_WGSL, Gpu, HDR, fullscreen_pipeline, shader, wgpu};
+use specular_vector::Pixels;
 use specular_vector::draw::{self, LayerStyle, Sink, Stats, View};
 use specular_vector::kurbo::{self, Affine, BezPath, PathEl, Point, Rect};
 use specular_vector::prep::{PathRef, PreparedSheet};
@@ -340,6 +341,34 @@ impl Sink for VelloSink<'_> {
             Affine::IDENTITY,
             color(c),
             None,
+            &Mapped {
+                path,
+                xf: transform,
+            },
+        );
+    }
+
+    fn picture(
+        &mut self,
+        path: PathRef<'_>,
+        transform: Affine,
+        pixels: &Pixels,
+        to: Affine,
+        opacity: u8,
+    ) {
+        let image = peniko::ImageBrush::new(peniko::ImageData {
+            data: peniko::Blob::new(std::sync::Arc::new(pixels.data.clone())),
+            format: peniko::ImageFormat::Rgba8,
+            alpha_type: peniko::ImageAlphaType::AlphaPremultiplied,
+            width: pixels.width,
+            height: pixels.height,
+        })
+        .with_alpha(f32::from(opacity) / 255.0);
+        self.scene.fill(
+            Fill::NonZero,
+            Affine::IDENTITY,
+            &image,
+            Some(to),
             &Mapped {
                 path,
                 xf: transform,

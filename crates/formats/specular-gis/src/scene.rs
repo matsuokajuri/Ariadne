@@ -6,11 +6,11 @@
 //! the points, so nothing small hides under an area.
 
 use crate::crs::CrsKind;
-use crate::model::{Dataset, GeomClass, Geometry, Pt};
+use crate::model::{Dataset, GeomClass, Geometry, GroundOverlay, Pt};
 use crate::shp::ring_contains;
-use kurbo::{BezPath, Point, Rect};
+use kurbo::{Affine, BezPath, Point, Rect};
 use specular_vector::{
-    Color, Generated, Item, Layer as VLayer, Shape, Sheet, SheetKind, Units, VectorScene,
+    Color, Generated, Item, Layer as VLayer, Picture, Shape, Sheet, SheetKind, Units, VectorScene,
 };
 use std::sync::Arc;
 
@@ -119,10 +119,34 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
     }
     let mut sheet = Sheet::generated(Generated::Map, SheetKind::Model);
     let [polys, lines, points] = passes;
-    sheet.items = polys;
+    // Overlays are under the features, each a layer after theirs.
+    for o in &ds.overlays {
+        let at = layers.len();
+        let (color, _) = layer_colors(at);
+        let named = o.name.clone().filter(|n| !n.trim().is_empty());
+        let generated = named.is_none().then_some(Generated::Layer(at as u32 + 1));
+        sheet.items.push(Item {
+            layer: at as u32,
+            outer: at as u32,
+            color,
+            shape: overlay(o),
+        });
+        layers.push(VLayer {
+            name: named.unwrap_or_else(|| Generated::Layer(at as u32 + 1).english()),
+            generated,
+            color,
+            linetype: None,
+            lineweight: LINE_WEIGHT,
+            on: true,
+            frozen: false,
+            plot: true,
+            items: 1,
+        });
+    }
+    sheet.items.extend(polys);
     sheet.items.extend(lines);
     sheet.items.extend(points);
-    sheet.extents = ds.bounds().map(|b| Rect::new(b[0], b[1], b[2], b[3]));
+    sheet.extents = ds.extent().map(|b| Rect::new(b[0], b[1], b[2], b[3]));
     let units = match &ds.crs {
         Some(c) if c.kind == CrsKind::Projected => {
             match c.unit.as_ref().map_or(0.0, |u| u.metres) {
@@ -158,6 +182,29 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
         dot_radius: DOT_RADIUS,
         plot: None,
         layout: None,
+    }
+}
+
+/// An overlay's image over its place; the image itself is still to be read.
+fn overlay(o: &GroundOverlay) -> Shape {
+    let c = o.corners();
+    let (ll, lr, ur, ul) = (c[0], c[1], c[2], c[3]);
+    // The parallelogram nearest to a quadrilateral.
+    let across = [0, 1].map(|i| (ur[i] - ul[i] + lr[i] - ll[i]) / 2.0);
+    let down = [0, 1].map(|i| (ll[i] - ul[i] + lr[i] - ur[i]) / 2.0);
+    let middle = [0, 1].map(|i| (ll[i] + lr[i] + ur[i] + ul[i]) / 4.0);
+    Shape::Picture {
+        path: path_of(&[c.to_vec()], true),
+        picture: Arc::new(Picture::named(o.href.trim().to_string())),
+        to: Affine::new([
+            across[0],
+            across[1],
+            down[0],
+            down[1],
+            middle[0] - (across[0] + down[0]) / 2.0,
+            middle[1] - (across[1] + down[1]) / 2.0,
+        ]),
+        opacity: o.opacity,
     }
 }
 

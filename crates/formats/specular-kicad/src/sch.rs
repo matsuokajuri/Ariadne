@@ -92,6 +92,7 @@ pub fn scene(
         items: 0,
         truncated: false,
         warnings: Vec::new(),
+        pictures: 0,
         counts: Counts::default(),
         instances6: HashMap::new(),
         pages6: HashMap::new(),
@@ -208,6 +209,8 @@ struct Walker<'r> {
     items: usize,
     truncated: bool,
     warnings: Vec<String>,
+    /// Pictures that can not be read.
+    pictures: usize,
     counts: Counts,
     instances6: HashMap<String, (String, u32)>,
     /// KiCad 6 page numbers by sheet path, from the root.
@@ -369,6 +372,14 @@ impl Walker<'_> {
         let mut page = Page { items: Vec::new() };
         let (pw, ph) = paper_size(n.child("paper"));
         self.frame(&mut page, n, &ctx, pw, ph);
+        let version = n.value_num("version").unwrap_or(0.0) as u64;
+        // Under everything else.
+        for c in n.children("image") {
+            match geom::image(c, version) {
+                Some(shape) => self.put(&mut page, GRAPHICS, colour::NOTE, shape),
+                None => self.pictures += 1,
+            }
+        }
         let libs: HashMap<&str, &Node<'_>> = n
             .child("lib_symbols")
             .map(|l| {
@@ -475,7 +486,6 @@ impl Walker<'_> {
                         false,
                     );
                 }
-                Some("image") => warn(&mut self.warnings, "Images in schematics are not drawn"),
                 Some("symbol") => self.symbol(&mut page, c, &libs, &ctx),
                 Some("sheet") => {
                     self.counts.sheets += 1;
@@ -1235,6 +1245,10 @@ impl Walker<'_> {
     }
 
     fn finish(mut self, root: &Node<'_>, version: u64, title: Option<String>) -> VectorScene {
+        if self.pictures > 0 {
+            let n = self.pictures;
+            warn(&mut self.warnings, format!("{n} pictures not shown"));
+        }
         if self.truncated {
             warn(
                 &mut self.warnings,
@@ -1504,7 +1518,9 @@ fn bounds(items: &[Item]) -> Option<Rect> {
     let mut r: Option<Rect> = None;
     for it in items {
         let b = match &it.shape {
-            Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.bounding_box(),
+            Shape::Fill { path, .. } | Shape::Stroke { path, .. } | Shape::Picture { path, .. } => {
+                path.bounding_box()
+            }
             Shape::Text(t) => {
                 let p = t.transform * Point::ORIGIN;
                 Rect::from_points(p, p)

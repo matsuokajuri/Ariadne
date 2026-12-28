@@ -99,6 +99,72 @@ fn kml_ground_overlay_opens_georeferenced() {
     assert_eq!(g.map_at(40.0, 20.0), (9.0, 46.0));
 }
 
+/// Overlays under a map's features, the higher over the lower; two overlays and nothing else;
+/// one whose image is not there.
+#[test]
+fn kml_ground_overlays_lie_under_the_features() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("gis-formats-overlays");
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, c) in [("a b.png", [200, 0, 0]), ("b.png", [0, 0, 200])] {
+        let png = specular_decode::geo::specular_gis::fixtures::png_rgb(8, 8, |_, _| c);
+        std::fs::write(dir.join(name), png).unwrap();
+    }
+    let overlay = |name: &str, order: u8, west: u8, east: u8| {
+        format!(
+            "<GroundOverlay><drawOrder>{order}</drawOrder><Icon><href>{name}</href></Icon><LatLonBox>\
+             <north>8</north><south>0</south><east>{east}</east><west>{west}</west></LatLonBox></GroundOverlay>"
+        )
+    };
+    let open = |parts: &[String]| {
+        let kml = dir.join("map.kml");
+        let text = format!(
+            "<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document>{}</Document></kml>",
+            parts.concat()
+        );
+        std::fs::write(&kml, text).unwrap();
+        Registry::default().open_path(&kml)
+    };
+    let colour = |s: &Arc<dyn Session>, lon: f64, lat: f64| {
+        let r = s
+            .decode(&DecodeRequest::full(1), &CancelToken::new())
+            .expect("drawn");
+        let to = s.geo().expect("a map").to_map.inverse().expect("a place");
+        let (x, y) = to.apply(lon, lat);
+        let i = (y as usize * r.width as usize + x as usize) * 4;
+        r.planes[0].data[i..i + 3].to_vec()
+    };
+    let (red, blue) = (vec![200, 0, 0], vec![0, 0, 200]);
+    // The one named first has the higher number.
+    let two = [overlay("b.png", 2, 4, 12), overlay("a%20b.png", 1, 0, 8)];
+    let s = open(&two).expect("opens");
+    assert_eq!(s.geo().unwrap().bounds, [0.0, 0.0, 12.0, 8.0]);
+    assert_eq!(
+        (colour(&s, 2.0, 4.0), colour(&s, 6.0, 4.0)),
+        (red.clone(), blue)
+    );
+    let square = "<Placemark><Style><PolyStyle><color>ff00ff00</color></PolyStyle></Style><Polygon>\
+         <outerBoundaryIs><LinearRing><coordinates>1,1 3,1 3,3 1,3 1,1</coordinates></LinearRing>\
+         </outerBoundaryIs></Polygon></Placemark>";
+    let gone = overlay("gone.png", 1, 8, 9);
+    let s = open(&[
+        square.to_owned(),
+        overlay("a%20b.png", 1, 0, 8),
+        gone.clone(),
+    ])
+    .expect("opens");
+    assert_ne!(colour(&s, 2.0, 2.0), red);
+    assert_eq!(colour(&s, 5.0, 5.0), red);
+    // The one that is not there takes no room.
+    assert_eq!(s.geo().unwrap().bounds, [0.0, 0.0, 8.0, 8.0]);
+    let warnings = &s.drawing().unwrap().prepared.scene.warnings;
+    assert_eq!(warnings, &["ground overlays are not shown"]);
+    // Nothing to show at all.
+    assert!(open(&[gone.clone(), gone]).is_err());
+    // Nor from another folder.
+    let above = overlay("../gis-formats-overlays/b.png", 1, 0, 8);
+    assert!(open(&[above]).is_err());
+}
+
 fn corpus() -> Option<PathBuf> {
     let dir = std::env::var_os("SPECULAR_GIS_FORMATS_CORPUS")
         .map(PathBuf::from)

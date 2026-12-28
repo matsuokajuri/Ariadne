@@ -174,6 +174,7 @@ fn dump(s: &VectorScene) -> String {
                 Shape::Fill { path: p, even_odd } => {
                     writeln!(o, "fill eo{}{}", u8::from(*even_odd), path(p)).unwrap();
                 }
+                Shape::Picture { .. } => writeln!(o, "picture").unwrap(),
                 Shape::Text(t) => {
                     let c = t.transform.as_coeffs();
                     let sp = &t.paragraphs[0].spans[0];

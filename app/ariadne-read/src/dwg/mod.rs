@@ -286,6 +286,37 @@ mod tests {
         }
     }
 
+    /// 插在图纸里的图片，在另一个文件里。
+    #[test]
+    fn pictures_keep_their_file() {
+        use acadrust::objects::{ImageDefinition, ObjectType};
+        let mut d = CadDocument::new();
+        d.version = DxfVersion::AC1032;
+        let mut file = ImageDefinition::with_dimensions("D:\\图\\底图.png", 40, 20);
+        file.handle = d.allocate_handle();
+        let mut image = acadrust::entities::RasterImage::new(
+            "D:\\图\\底图.png",
+            Vector3::new(1.0, 2.0, 0.0),
+            40.0,
+            20.0,
+        );
+        image.definition_handle = Some(file.handle);
+        d.objects
+            .insert(file.handle, ObjectType::ImageDefinition(file));
+        d.add_entity(EntityType::RasterImage(image)).unwrap();
+        let scene = read(&DwgWriter::write_to_vec(&d).unwrap()).unwrap();
+        let name = scene.sheets[0].items.iter().find_map(|i| match &i.shape {
+            Shape::Picture { picture, .. } => Some(picture.name.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            name.as_deref(),
+            Some("D:\\图\\底图.png"),
+            "{:?}",
+            scene.warnings
+        );
+    }
+
     /// 天正的墙：对象不认识，但文件里存了样子。
     #[test]
     fn custom_objects_show_their_saved_look() {

@@ -13,8 +13,8 @@ use kurbo::{Affine, BezPath, PathEl, Point, Rect, Vec2};
 
 use crate::fonts::{Fonts, Glyph};
 use crate::scene::{
-    CellRef, Color, FontSpec, HAlign, Item, Lineweight, Shape, Sheet, SheetKind, Stack, TextBlock,
-    VAlign, VectorScene,
+    CellRef, Color, FontSpec, HAlign, Item, LW_DEFAULT, Lineweight, Picture, Shape, Sheet,
+    SheetKind, Stack, TextBlock, VAlign, VectorScene,
 };
 
 /// How an item is drawn.
@@ -23,6 +23,8 @@ pub enum Kind {
     Stroke,
     Fill,
     FillEvenOdd,
+    /// A path filled with a picture.
+    Picture,
     /// A glyph outline placed with a transform (non-zero fill).
     Glyph,
     /// A dot of fixed screen size (a point entity in display mode 0).
@@ -35,6 +37,7 @@ pub struct DrawItem {
     pub kind: Kind,
     pub color: Color,
     /// Strokes: the lineweight. Dots: the radius in hundredths of a CSS pixel (0 for 1 px).
+    /// Pictures: which one.
     pub weight: Lineweight,
     pub layer: u32,
     pub outer: u32,
@@ -75,6 +78,8 @@ pub struct Geometry {
     pts: Vec<[f32; 2]>,
     glyphs: Vec<Arc<Glyph>>,
     placements: Vec<(u32, [f32; 6])>,
+    /// The pictures, their unit square → item coordinates, and their opacity.
+    pictures: Vec<(Arc<Picture>, Affine, u8)>,
     pub items: Vec<DrawItem>,
     /// Bounds of everything (instances included), sheet coordinates (cell coordinates for
     /// a layout cell).
@@ -132,6 +137,12 @@ impl Geometry {
         Some((&glyph.path, Affine::new(m.map(f64::from))))
     }
 
+    /// The picture of a picture item, its unit square → item coordinates, and its opacity.
+    pub fn picture(&self, it: &DrawItem) -> Option<(&Picture, Affine, u8)> {
+        let (p, to, opacity) = self.pictures.get(usize::try_from(it.weight).ok()?)?;
+        Some((p, *to, *opacity))
+    }
+
     /// The position of a dot item, relative to the origin.
     pub fn dot(&self, it: &DrawItem) -> Point {
         let p = self.pts.get(it.pts as usize).copied().unwrap_or([0.0; 2]);
@@ -145,6 +156,11 @@ impl Geometry {
             + self.placements.len() * 28
             + self.items.len() * std::mem::size_of::<DrawItem>()
             + self.instances.len() * std::mem::size_of::<Instance>()
+            + self
+                .pictures
+                .iter()
+                .map(|p| p.0.heap_bytes())
+                .sum::<usize>()
             + self
                 .glyphs
                 .iter()
@@ -633,6 +649,23 @@ impl Builder<'_> {
                 };
                 self.push_path(k, it, it.color, 0, path.elements().iter().copied());
             }
+            Shape::Picture {
+                path,
+                picture,
+                to,
+                opacity,
+            } => {
+                let els = path.elements().iter().copied();
+                let n = Lineweight::try_from(self.g.pictures.len());
+                match n.ok().filter(|_| picture.at(0.0, 0.0).is_some()) {
+                    Some(n) => {
+                        let to = Affine::translate(-self.g.origin.to_vec2()) * *to;
+                        self.g.pictures.push((Arc::clone(picture), to, *opacity));
+                        self.push_path(Kind::Picture, it, it.color, n, els);
+                    }
+                    None => self.push_path(Kind::Stroke, it, it.color, LW_DEFAULT, els),
+                }
+            }
             Shape::Text(t) => self.text(it, t),
             Shape::Point(p) => self.point(it, *p),
         }
@@ -868,7 +901,7 @@ fn bounds_of_items(items: &[Item]) -> Option<Rect> {
     let mut r: Option<Rect> = None;
     for it in items {
         let b = match &it.shape {
-            Shape::Stroke { path, .. } | Shape::Fill { path, .. } => {
+            Shape::Stroke { path, .. } | Shape::Fill { path, .. } | Shape::Picture { path, .. } => {
                 kurbo::Shape::bounding_box(path)
             }
             Shape::Text(t) => {

@@ -515,12 +515,7 @@ pub fn schematic(text: &str, lib: &Library) -> String {
             "$Comp" => component(&mut lines, lib, &mut used, &mut out),
             "$Sheet" => sheet(&mut lines, &mut out),
             "$Bitmap" => {
-                for l in lines.by_ref() {
-                    if l.starts_with("$EndBitmap") {
-                        break;
-                    }
-                }
-                out.push_str(" (image)");
+                picture(&mut lines, &mut out);
             }
             "Wire" | "Entry" => {
                 let Some(v) = lines.next().and_then(|l| numbers(l, 4)) else {
@@ -550,6 +545,32 @@ pub fn schematic(text: &str, lib: &Library) -> String {
         }
     }
     format!("(kicad_sch (version {version}) (uuid root) (lib_symbols{libs}){out})")
+}
+
+/// The lines of a `$Bitmap`: where it is, its scale and its bytes in hexadecimal.
+fn picture(lines: &mut std::str::Lines<'_>, out: &mut String) {
+    let (mut at, mut scale, mut data, mut inside) = ((0.0, 0.0), 1.0, Vec::new(), false);
+    for l in lines {
+        let f = fields(l);
+        match f.first().map_or("", String::as_str) {
+            "$EndBitmap" => break,
+            "Pos" => at = (mm(num(&f, 1)), mm(num(&f, 2))),
+            "Scale" => scale = num(&f, 1),
+            "Data" => inside = true,
+            "EndData" => inside = false,
+            _ if inside => {
+                data.extend(f.iter().filter_map(|h| u8::from_str_radix(h, 16).ok()));
+            }
+            _ => {}
+        }
+    }
+    let _ = write!(
+        out,
+        " (image (at {} {}) (scale {scale}) (data {}))",
+        at.0,
+        at.1,
+        crate::geom::to_base64(&data)
+    );
 }
 
 /// `$Descr A4 11693 8268 [portrait]` and the title block's lines.
