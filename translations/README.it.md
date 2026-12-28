@@ -111,8 +111,8 @@ La decodifica è affidata alle librerie di [Specular](https://github.com/amazynk
 | **Documenti Office** | Word, Excel, PowerPoint (tutti i formati dalla versione 97 in poi, compresi XLSB e i formati XML del 2003), RTF, CSV, ODT, ODS, ODP | Formati proprietari di WPS Office |
 | **Tabelle di dati** | SQLite, DBF, Parquet, Arrow | |
 | **Pagine Web e codice** | HTML, MHTML, Jupyter, JSON, linguaggi di programmazione comuni | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting | DAE |
-| **Disegni e mappe** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | |
+| **Disegni e mappe** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Tipi di carattere** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medicina e scienza** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Per RealVideo 8–10 e HD, le codifiche usate dalla maggior parte dei file RMVB,
 - Delle animazioni Flash viene visualizzato solo il primo fotogramma (i video contenuti nei file SWF vengono invece riprodotti). Per i moduli PDF dinamici (XFA) viene mostrato solo un avviso, senza il contenuto.
 - CZI di Zeiss, BRAW di Blackmagic, R3D di RED e mappe ECW e MrSID: mancano file di esempio per i test oppure le condizioni di licenza non ne consentono il supporto.
 - Video codificati con EVC, AVS2 o AVS3.
+- E-book in formato Kindle KFX. I diagrammi Mermaid in Markdown sono visualizzati come testo sorgente.
 
 Quando non è stato possibile leggere tutto il contenuto di un file (ad esempio perché è disponibile solo un’anteprima, mancano tipi di carattere o alcune forme non sono visualizzate), accanto al nome del file compare l’indicazione “Contenuto incompleto”; posizionandovi sopra il puntatore del mouse viene visualizzato il motivo. Il supporto degli archivi compressi non è previsto.
 
@@ -167,6 +168,7 @@ Gli altri tasti servono per spostarsi all’interno di un file e la loro funzion
 | Rotellina del mouse | Volume | Scorrimento | Scorrimento | Zoom |
 
 - Video e musica: <kbd>M</kbd> disattiva l’audio; <kbd>[</kbd> <kbd>]</kbd> rallentano e accelerano la riproduzione; <kbd>V</kbd> mostra o nasconde i sottotitoli; <kbd>Z</kbd> <kbd>X</kbd> anticipano e ritardano i sottotitoli; <kbd>A</kbd> cambia la traccia audio; <kbd>B</kbd> imposta prima l’inizio e poi la fine della ripetizione A-B e la disattiva alla terza pressione; <kbd>,</kbd> <kbd>.</kbd> passano al fotogramma precedente e successivo.
+- Presentazione: digita un numero e premi <kbd>Enter</kbd> per passare a quella diapositiva, <kbd>B</kbd> mostra uno schermo nero, <kbd>W</kbd> uno schermo bianco.
 - Tasti multimediali: quando è aperto un brano o un video, i tasti multimediali riproduci/pausa, precedente e successivo della tastiera funzionano anche con Ariadne in background. Il pannello multimediale del sistema e la schermata di blocco mostrano il contenuto in riproduzione. La funzione può essere disattivata nelle impostazioni.
 - Immagini, video e PDF: <kbd>R</kbd> ruota di 90 gradi. Immagini, disegni e mappe: <kbd>D</kbd> misura le distanze; nelle immagini mostra anche il colore sotto il puntatore. Tabelle e disegni: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passano da una scheda all’altra tra quelle in basso. Tabelle: spostandosi con <kbd>Shift</kbd> premuto si estende la selezione.
 - Immagini lunghe: la rotellina, <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>PgUp</kbd> <kbd>PgDn</kbd> fanno scorrere l’immagine. <kbd>1</kbd> la adatta alla larghezza, <kbd>0</kbd> la mostra per intero.

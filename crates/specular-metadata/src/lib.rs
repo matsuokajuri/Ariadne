@@ -183,8 +183,8 @@ pub struct HeaderFacts {
     /// "frame", "film", "transfer", "colorimetric", "window", "resolution", "compression",
     /// "profile", "level", "decomposition", "colour-transform", "artboards", "not-drawn",
     /// "approximated", and for text files "encoding", "lines", "line-ends", "words", "pages",
-    /// "pictures", "pictures-not-shown", "tables", "rows", "columns", "delimiter",
-    /// "column-names", "cues", "cue-span"; others are skipped.
+    /// "pictures", "pictures-not-shown", "outputs-not-shown", "tables", "rows", "columns",
+    /// "delimiter", "column-names", "cues", "cue-span"; others are skipped.
     pub summary: Vec<(&'static str, String)>,
     /// Every header field as (name, value), in file order.
     pub fields: Vec<(String, String)>,
@@ -1644,6 +1644,7 @@ const HEADER_KEYS: &[&str] = &[
     "pages",
     "pictures",
     "pictures-not-shown",
+    "outputs-not-shown",
     "tables",
     "rows",
     "columns",

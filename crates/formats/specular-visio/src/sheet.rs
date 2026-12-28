@@ -216,7 +216,7 @@ pub(crate) fn parse_sheet(n: Node, count: &mut usize, depth: usize) -> Sheet {
     s
 }
 
-fn parse_text(n: Node) -> Vec<Piece> {
+pub(crate) fn parse_text(n: Node) -> Vec<Piece> {
     let mut out = Vec::new();
     for c in n.children() {
         if c.is_text() {

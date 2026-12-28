@@ -1,8 +1,8 @@
 //! The character set of a subtitle file: a byte-order mark says it (UTF-8, UTF-16 LE/BE);
 //! UTF-16 without one is known by its shape; UTF-8, whole or with a few damaged bytes, is
 //! UTF-8; anything else is guessed among the legacy code pages subtitles are still shared in
-//! (Windows-125x, ISO-8859-x, KOI8-R, Shift_JIS, GBK, Big5, EUC-KR), of which a few damaged
-//! bytes do not rule out one either.
+//! (Windows-125x, ISO-8859-x, KOI8-R, code page 866, Shift_JIS, GBK, Big5, EUC-KR), of which
+//! a few damaged bytes do not rule out one either.
 //!
 //! The guess scores each decoding by how plausible its words are: words whose letters are
 //! all in one script, and the share of that script's most common letters. A language hint
@@ -18,6 +18,7 @@ pub const CHOICES: &[&Encoding] = &[
     encoding_rs::WINDOWS_1250,
     encoding_rs::WINDOWS_1251,
     encoding_rs::KOI8_R,
+    encoding_rs::IBM866,
     encoding_rs::WINDOWS_1253,
     encoding_rs::WINDOWS_1254,
     encoding_rs::WINDOWS_1255,
@@ -38,6 +39,7 @@ const SINGLE: &[&Encoding] = &[
     encoding_rs::WINDOWS_1250,
     encoding_rs::WINDOWS_1251,
     encoding_rs::KOI8_R,
+    encoding_rs::IBM866,
     encoding_rs::WINDOWS_1253,
     encoding_rs::WINDOWS_1254,
     encoding_rs::WINDOWS_1255,
@@ -113,6 +115,9 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
     }
     let telling = telling(bytes);
     let bytes = &*telling;
+    if reads_as_thai(bytes) {
+        return encoding_rs::WINDOWS_874;
+    }
     // Multi-byte sets: (hardly) any errors, and most non-ASCII characters are CJK or
     // kana/hangul.
     let mut best_multi: Option<(&'static Encoding, f64)> = None;
@@ -190,7 +195,39 @@ pub fn detect(bytes: &[u8], hint: Option<&str>) -> &'static Encoding {
     single(bytes, hint).0
 }
 
-/// The most plausible single-byte set, and how plausible it is.
+/// Whether this is Thai: nearly every byte is where Thai has it (the vowels and tones written
+/// over and under a letter after one, the vowels written before a letter before one), and
+/// there are as many vowels as Thai has. Two bytes of a Chinese or Korean character seldom
+/// manage that for long.
+fn reads_as_thai(b: &[u8]) -> bool {
+    let letter = |b: Option<&u8>| matches!(b, Some(0xA1 | 0xA2 | 0xA4 | 0xA6..=0xCE));
+    let over = |b: Option<&u8>| matches!(b, Some(0xD1 | 0xD4..=0xD9 | 0xE7..=0xED));
+    let (mut all, mut odd, mut vowels) = (0usize, 0usize, 0usize);
+    for (i, &c) in b.iter().enumerate().filter(|(_, c)| !c.is_ascii()) {
+        all += 1;
+        let (before, after) = (i.checked_sub(1).and_then(|i| b.get(i)), b.get(i + 1));
+        // The second byte of many a character in Big5 is one of these.
+        if matches!(after, Some(b'@'..=b'Z' | b']'..=b'z' | b'|' | b'~') | Some(b'[')) {
+            odd += 1;
+            continue;
+        }
+        vowels += usize::from(matches!(c, 0xD0..=0xDA | 0xE0..=0xE4 | 0xE7..=0xED));
+        let fits = match c {
+            0x85 | 0x91..=0x97 => true,
+            // Hardly ever written, or no characters at all.
+            0..=0xA0 | 0xA3 | 0xA5 | 0xCF | 0xDA..=0xDF | 0xE5 | 0xEE | 0xEF | 0xFA.. => false,
+            // Figures stand by themselves.
+            0xF0..=0xF9 => before.is_none_or(|b| matches!(b, 0..=0x7F | 0xF0..=0xF9)),
+            0xE0..=0xE4 => letter(after),
+            _ => !over(Some(&c)) || letter(before) || over(before),
+        };
+        odd += usize::from(!fits);
+    }
+    let plain = || common_share(encoding_rs::GBK, b) >= 1.0;
+    all >= 24 && odd * 40 <= all && vowels * 10 >= all * 3 && (all >= 64 || !plain())
+}
+
+/// The most plausible single-byte set, and how plausible it is./// The most plausible single-byte set, and how plausible it is.
 fn single(bytes: &[u8], hint: Option<&str>) -> (&'static Encoding, f64) {
     let hinted = hint.and_then(lang_encoding);
     let mut best = (encoding_rs::WINDOWS_1252, f64::MIN);
@@ -762,6 +799,19 @@ mod tests {
             (
                 encoding_rs::WINDOWS_1251,
                 "Привет, как у тебя дела сегодня? У меня всё хорошо, спасибо.\n",
+            ),
+            (
+                encoding_rs::KOI8_R,
+                "Привет, как у тебя дела сегодня? У меня всё хорошо, спасибо.\n",
+            ),
+            (
+                encoding_rs::IBM866,
+                "Привет, как у тебя дела сегодня? У меня всё хорошо, спасибо.\n",
+            ),
+            (encoding_rs::IBM866, "Вторая строка: ошибка базы данных.\n"),
+            (
+                encoding_rs::WINDOWS_874,
+                "สวัสดีครับ วันนี้อากาศดีมาก เราไปเดินเล่นที่สวนสาธารณะ\n",
             ),
             (
                 encoding_rs::WINDOWS_1252,

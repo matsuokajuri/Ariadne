@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use super::*;
 use crate::fixture::{Page, build, encrypted, fill};
 
@@ -867,4 +869,121 @@ fn pages_can_be_turned() {
     );
     // Four quarters are none.
     assert_eq!(d.turned(4).page_size(0), Some((200.0, 100.0)));
+}
+
+/// A page of 100 × 100 points with `more` in its dictionary and `after` as objects from 5 on.
+fn plain_page(root: &str, more: &str, draw: &str, after: &[String]) -> Document {
+    let mut all = vec![
+        format!("<< /Type /Catalog /Pages 2 0 R {root} >>"),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R {more} >>"),
+        crate::fixture::stream("", draw),
+    ];
+    all.extend_from_slice(after);
+    open(crate::fixture::raw(&all)).unwrap()
+}
+
+/// Layers meant only for print stay hidden, and expressions of layers are worked out.
+#[test]
+fn layers_as_seen_on_screen() {
+    let names = ["A", "B", "C", "D", "E", "F"];
+    let mut draw = String::new();
+    let mut resources = String::from("/Resources << /Properties << ");
+    for (i, n) in names.iter().enumerate() {
+        let _ = write!(draw, "/OC /{n} BDC {} 0 10 100 re f EMC ", i * 10);
+        let _ = write!(resources, "/{n} {} 0 R ", 5 + i);
+    }
+    resources += ">> >>";
+    let layer = |usage: &str| format!("<< /Type /OCG /Name (x) {usage} >>");
+    let view = |s: &str| layer(&format!("/Usage << /View << /ViewState /{s} >> >>"));
+    let d = plain_page(
+        "/OCProperties << /OCGs [5 0 R 6 0 R 7 0 R 8 0 R] /D << /OFF [7 0 R 8 0 R] \
+         /AS [<< /Event /View /Category [/View] /OCGs [7 0 R] >>] >> >>",
+        &resources,
+        &draw,
+        &[
+            layer(""),
+            view("OFF"),
+            // Off to begin with, and turned on by its usage only where that is asked for.
+            view("ON"),
+            view("ON"),
+            "<< /Type /OCMD /OCGs 6 0 R /VE [/And 5 0 R [/Not 6 0 R]] >>".into(),
+            "<< /Type /OCMD /OCGs 5 0 R /VE [/Or 6 0 R [/And 5 0 R 8 0 R]] >>".into(),
+        ],
+    );
+    let a = d.render(full(0, 100, 100, 1.0), &never).unwrap();
+    let seen: Vec<bool> = (0..6)
+        .map(|i| px(&a, 100, 5 + i * 10, 50)[0] == 0)
+        .collect();
+    assert_eq!(seen, [true, false, true, false, true, false]);
+}
+
+/// `UserUnit` makes a page larger along with all that is on it.
+#[test]
+fn units_of_a_page() {
+    let link = "/UserUnit 2.5 /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 50 50] \
+                /Border [0 0 4] /C [1 0 0] /A << /S /URI /URI (www.example.com) >> >>]";
+    let d = plain_page("", link, "0 0 1 rg 50 50 50 50 re f", &[]);
+    assert_eq!(d.page_size(0), Some((250.0, 250.0)));
+    assert_eq!(
+        d.links(0, &never).unwrap()[0].areas,
+        [[0.0, 125.0, 125.0, 250.0]]
+    );
+    let a = d.render(full(0, 250, 250, 1.0), &never).unwrap();
+    assert_eq!(px(&a, 250, 130, 120), [0, 0, 255, 255]);
+    assert_eq!(px(&a, 250, 120, 120), [255; 4]);
+    // The link's border, ten pixels wide, and what it encloses.
+    assert_eq!(px(&a, 250, 60, 130), [255, 0, 0, 255]);
+    assert_eq!(px(&a, 250, 60, 140), [255; 4]);
+}
+
+/// A font that stands in for another and lacks `ffi` draws its letters.
+#[test]
+fn ligatures_out_of_letters() {
+    let ink = |code: &str| {
+        let d = plain_page(
+            "",
+            "/Resources << /Font << /F1 5 0 R >> >>",
+            &format!("BT /F1 40 Tf 10 40 Td <{code}> Tj ET"),
+            &[
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding \
+              << /Type /Encoding /Differences [1 /ffi /fl] >> >>"
+                    .into(),
+            ],
+        );
+        let a = d.render(full(0, 100, 100, 1.0), &never).unwrap();
+        let columns = (0..100).filter(|x| (0..100).any(|y| px(&a, 100, *x, y)[0] < 128));
+        (columns.clone().count(), columns.max())
+    };
+    let (some, last) = ink("01");
+    // As wide as its letters written one after the other.
+    let (letters, end) = ink("666669");
+    assert!(some > 25, "{some}");
+    assert_eq!((some, last), (letters, end));
+    assert!(ink("02").0 > 10);
+}
+
+/// In vertical writing, a glyph is as wide as it is drawn.
+#[test]
+fn widths_of_vertical_writing() {
+    let d = plain_page(
+        "",
+        "/Resources << /Font << /F1 5 0 R >> >>",
+        "BT /F1 20 Tf 50 80 Td <0001> Tj ET",
+        &[
+            "<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /Identity-V \
+             /DescendantFonts [6 0 R] >>"
+                .into(),
+            "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /X /DW 1000 /W [1 [500]] \
+             /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
+             /FontDescriptor << /Type /FontDescriptor /FontName /X /Flags 4 >> >>"
+                .into(),
+        ],
+    );
+    let w = d.words(0, &never).unwrap();
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(
+        w[0].vertical && (w[0].along[0] - 10.0).abs() < 0.01,
+        "{w:?}"
+    );
 }

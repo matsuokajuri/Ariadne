@@ -13,7 +13,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use specular_core::Source;
 use specular_epub::{HtmlDoc, HtmlSection, html_escape as esc};
-use specular_textdoc::markdown::{Formulas, base64};
+use specular_textdoc::markdown::{Formulas, base64, painted};
 use specular_textdoc::tex::Tex;
 
 use crate::{DecodeError, Decoder, Format, HeaderFacts, Result, Session};
@@ -195,7 +195,7 @@ pub fn read(d: &[u8]) -> std::result::Result<Notebook, String> {
                         .and_then(Value::as_str)
                         .unwrap_or("stdout")
                         .to_owned(),
-                    text: text(o.get("text")),
+                    text: strip_ansi(&text(o.get("text"))),
                 }),
                 "error" | "pyerr" => outputs.push(Output::Error {
                     name: o
@@ -399,7 +399,9 @@ impl Pieces {
         }
         for (t, id, depth) in r.section.headings {
             let new = format!("c{key}-{id}");
-            cell = cell.replace(&format!("id=\"{id}\""), &format!("id=\"{new}\""));
+            for attr in ["id=\"", "href=\"#"] {
+                cell = cell.replace(&format!("{attr}{id}\""), &format!("{attr}{new}\""));
+            }
             self.headings.push((t, new, depth));
         }
         self.body += "<div class=\"md\">";
@@ -429,9 +431,11 @@ impl Pieces {
             self.add(convert(t, &|_| None, how, tex), key);
             return true;
         }
-        let picture = ["image/png", "image/jpeg", "image/gif"]
+        let picture = ["image/png", "image/jpeg", "image/gif", "image/webp"]
             .iter()
             .find_map(|m| get(m).and_then(|v| base64(v)))
+            // Less than a signature is no picture.
+            .filter(|b| b.len() >= 8)
             .or_else(|| get("image/svg+xml").map(|v| v.clone().into_bytes()));
         if let Some(bytes) = picture {
             if self.pictures.len() >= MAX_PICTURES {
@@ -467,12 +471,26 @@ impl Pieces {
             .map(|(k, _)| k.as_str())
             .filter(|k| *k != "text/plain" || bundle.len() == 1)
             .collect();
-        self.body += &format!(
-            "<p class=\"missing\">Output not shown ({}).</p>\n",
-            esc(&kinds.join(", "))
-        );
+        self.body += &not_shown(&kinds.join(", "));
         false
     }
+}
+
+/// Says that an output of some kind is not shown, in the language of the program.
+pub type Voice = fn(&str) -> String;
+
+static VOICE: std::sync::OnceLock<Voice> = std::sync::OnceLock::new();
+
+/// Sets the [`Voice`]; the first one stays.
+pub fn use_voice(v: Voice) {
+    let _ = VOICE.set(v);
+}
+
+fn not_shown(kind: &str) -> String {
+    let said = VOICE
+        .get()
+        .map_or_else(|| format!("Output not shown ({kind})."), |v| v(kind));
+    format!("<p class=\"missing\">{}</p>\n", esc(&said))
 }
 
 /// Whether a laid out piece of HTML has anything to see.
@@ -523,7 +541,7 @@ pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
                 all.body += &format!(
                     "<p class=\"prompt\">In [{}]:</p>\n<pre class=\"code\">{}</pre>\n",
                     esc(&prompt),
-                    esc(c.source.trim_end())
+                    painted(nb.language.as_deref().unwrap_or(""), c.source.trim_end())
                 );
                 for (j, o) in c.outputs.iter().enumerate() {
                     match o {
@@ -547,10 +565,7 @@ pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
                         }
                         Output::Other(t) => {
                             not_shown += 1;
-                            all.body += &format!(
-                                "<p class=\"missing\">Output not shown ({}).</p>\n",
-                                esc(t)
-                            );
+                            all.body += &self::not_shown(t);
                         }
                         Output::Data { count, bundle } => {
                             if let Some(n) = count {
@@ -620,8 +635,13 @@ impl Decoder for NotebookDecoder {
         if r.pictures > 0 {
             summary.push(("pictures", r.pictures.to_string()));
         }
-        if r.missing + r.not_shown > 0 {
-            summary.push(("pictures-not-shown", (r.missing + r.not_shown).to_string()));
+        for (key, n) in [
+            ("pictures-not-shown", r.missing),
+            ("outputs-not-shown", r.not_shown),
+        ] {
+            if n > 0 {
+                summary.push((key, n.to_string()));
+            }
         }
         let mut fields = vec![
             (

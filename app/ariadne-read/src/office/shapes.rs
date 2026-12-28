@@ -24,6 +24,7 @@ pub struct TextSetup {
     pub color: Option<Color>,
     pub major: bool,
     pub bold: bool,
+    pub italic: bool,
     pub page: Option<u32>,
 }
 
@@ -113,7 +114,7 @@ fn run_css(
     if c.at("b").map_or(setup.bold, super::xml::truth) {
         css.push_str("font-weight:700;");
     }
-    if c.on("i") {
+    if c.at("i").map_or(setup.italic, super::xml::truth) {
         css.push_str("font-style:italic;");
     }
     let fill = c.0.iter().find_map(|e| look.fill(e, kit));
@@ -127,14 +128,21 @@ fn run_css(
         }),
         _ => setup.color,
     };
-    let color = if link {
+    // 链接一律用主题里链接的颜色，除非写明了照文字自己的。
+    let own = c.kid("hlinkClick").and_then(|h| h.kid("extLst"));
+    let own = own.is_some_and(|l| {
+        l.all("ext")
+            .filter_map(|e| e.kid("hlinkClr"))
+            .any(|c| c.at("val") == Some("tx"))
+    });
+    let color = if link && !own {
         look.scheme("hlink").or(color)
     } else {
         color
     };
     let color = color.or_else(|| look.scheme("tx1")).unwrap_or(Color::BLACK);
     let _ = write!(css, "color:{};", color.css());
-    let art = fill.as_ref().filter(|_| !link).and_then(draw::ink);
+    let art = fill.as_ref().filter(|_| !link || own).and_then(draw::ink);
     if let Some(s) = &art {
         css.push_str(s);
     }
@@ -419,7 +427,11 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                 "buAutoNum" => {
                     let kind = b.at("type").unwrap_or("arabicPeriod");
                     let start = b.num("startAt").unwrap_or(1.0) as i64;
-                    if counts[level] == 0 || kinds[level] != kind {
+                    // 别的格式里，前后两个编号一样的列表各数各的。
+                    let anew = direct
+                        .and_then(|d| d.kid("buAutoNum")?.flag("anew"))
+                        .unwrap_or(false);
+                    if counts[level] == 0 || kinds[level] != kind || anew {
                         counts[level] = start - 1;
                         kind.clone_into(&mut kinds[level]);
                     }
@@ -597,7 +609,7 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
 }
 
 /// 百分数有两种写法：`90000` 和 `90%`。
-fn percent(v: &str) -> Option<f64> {
+pub fn percent(v: &str) -> Option<f64> {
     match v.strip_suffix('%') {
         Some(p) => super::xml::number(p).map(|p| p / 100.0),
         None => super::xml::number(v).map(|v| v / 100_000.0),
@@ -681,9 +693,14 @@ pub fn text_box(
     });
     match c.at("vert").unwrap_or("horz") {
         "vert" => css.push_str("writing-mode:vertical-rl;text-orientation:sideways;"),
-        "eaVert" | "mongolianVert" => css.push_str("writing-mode:vertical-rl;"),
+        "eaVert" => css.push_str("writing-mode:vertical-rl;"),
+        // 蒙古文一列列从左往右排，堆起来的字也是；`Rtl` 才从右往左。
+        "mongolianVert" => css.push_str("writing-mode:vertical-lr;"),
         "vert270" => css.push_str("writing-mode:sideways-lr;"),
-        "wordArtVert" | "wordArtVertRtl" => {
+        "wordArtVert" => {
+            css.push_str("writing-mode:vertical-lr;text-orientation:upright;--wa:.75em;")
+        }
+        "wordArtVertRtl" => {
             css.push_str("writing-mode:vertical-rl;text-orientation:upright;--wa:.75em;")
         }
         _ => {}
@@ -693,6 +710,19 @@ pub fn text_box(
         + if upright { -turned } else { 0.0 };
     if turn != 0.0 {
         let _ = write!(css, "transform:rotate({}deg);", r2(turn));
+    }
+    // 装不下就裁掉的，裁到形状的边；自己会跟着文字变大的框不用裁。
+    let cut = |n: &str| matches!(c.at(n), Some("clip" | "ellipsis"));
+    if cut("vertOverflow") && !body.iter().any(|b| b.kid("spAutoFit").is_some()) {
+        let side = |v: f64| if cut("horzOverflow") { v } else { 9999.0 };
+        let _ = write!(
+            css,
+            "clip-path:inset({}pt {}pt {}pt {}pt);",
+            r2(-pad[1]),
+            r2(-side(pad[2])),
+            r2(-pad[3]),
+            r2(-side(pad[0]))
+        );
     }
     let mut own = String::new();
     if c.at("wrap") == Some("none") {
@@ -719,8 +749,19 @@ pub fn text_box(
             .iter()
             .find(|k| k.name.ends_with("utofit") || k.is("spAutoFit"))
     });
-    let fit = fit.is_some_and(|f| f.is("normAutofit") && f.at("fontScale").is_none());
-    let fit = if fit { " fit" } else { "" };
+    let fit = match fit {
+        Some(f) if f.is("normAutofit") && f.at("fontScale").is_none() => " fit",
+        // 高度跟着文字走的，横着排、没有转过来的才按量出来的加高。
+        Some(f)
+            if f.is("spAutoFit")
+                && turned == 0.0
+                && turn == 0.0
+                && c.at("vert").is_none_or(|v| v == "horz") =>
+        {
+            " grow"
+        }
+        _ => "",
+    };
     format!(
         r#"<div class="tx{fit}" style="{css}"><div class="in" style="{own}">{inner}</div></div>"#
     )
@@ -825,6 +866,12 @@ pub fn group(
     if let Some(f) = props.and_then(|p| look.fill(p, kit)) {
         look.group = Some(f);
     }
+    // 组合的影子：里面的形状一个个画；压扁、斜过去的要照整个组合来，画不了。
+    if let Some(s) = props.and_then(|p| look.shadow(p, None))
+        && s.warp.is_empty()
+    {
+        look.cast = Some(s);
+    }
     let Some(whole) = whole.filter(|w| w.w > 0.0 || w.h > 0.0) else {
         return tree(e, within, &look, kit, host);
     };
@@ -911,7 +958,13 @@ pub fn shape(
         kit.lack(t!("不支持播放文档中的视频和音频"));
     }
     let line = look.shape_line(lined, style, kit);
-    let shadow = look.shadow(shadowed, style);
+    let shadow = look.shadow(shadowed, style).or_else(|| {
+        // 组合的影子朝哪边，不跟着里面的形状转。
+        let mut s = look.cast.clone()?;
+        let (sin, cos) = (-p.turn).to_radians().sin_cos();
+        s.at = (s.at.0 * cos - s.at.1 * sin, s.at.0 * sin + s.at.1 * cos);
+        Some(s)
+    });
     let mut out = match &line {
         // 图片的边框画在图片外面，不压住图片。
         Some(l) if e.is("pic") => {
@@ -1257,7 +1310,15 @@ pub fn graphic(
     if data.find("oleObj").is_some() {
         return note(t!("嵌入对象，不支持显示"), w, h);
     }
-    String::new()
+    if data.kid("chart").is_some() {
+        return note(t!("图表（缺少数据）"), w, h);
+    }
+    // 不认识的内容：不能什么都不说。
+    if data.kids.is_empty() {
+        return String::new();
+    }
+    kit.lack(t!("文档中的部分内容不受支持，未显示"));
+    note(t!("暂不支持显示此内容"), w, h)
 }
 
 fn place_of(pic: &El) -> String {
@@ -1356,6 +1417,18 @@ impl<'a> TableStyle<'a> {
         if first_row && r == 0 {
             v.push("firstRow");
         }
+        let (top, bottom) = (first_row && r == 0, last_row && r + 1 == self.rows);
+        let (left, right) = (first_col && c == 0, last_col && c + 1 == self.columns);
+        for (name, on) in [
+            ("nwCell", top && left),
+            ("neCell", top && right),
+            ("swCell", bottom && left),
+            ("seCell", bottom && right),
+        ] {
+            if on {
+                v.push(name);
+            }
+        }
         v.into_iter().filter_map(|n| s.kid(n)).collect()
     }
 }
@@ -1387,8 +1460,19 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
         rows: rows.len(),
         columns: widths.len(),
     };
+    // 整张表的底：自己写的，或者样式里的。
+    let back = props.and_then(|p| look.fill(p, kit)).or_else(|| {
+        let b = style.as_ref()?.kid("tblBg")?;
+        b.kid("fill")
+            .and_then(|f| look.fill(f, kit))
+            .or_else(|| look.style_fill(b.kid("fillRef")?, kit))
+    });
+    let back = back.map_or_else(String::new, |f| draw::cell_back(&f, kit).0);
+    // 从右往左的表，第一列在最右边。
+    let rtl = flag("rtl");
     let mut out = format!(
-        r#"<table style="width:{}pt"><colgroup>"#,
+        r#"<table{} style="width:{}pt;{back}"><colgroup>"#,
+        if rtl { r#" dir="rtl""# } else { "" },
         r2(widths.iter().sum())
     );
     for w in &widths {
@@ -1412,6 +1496,9 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
             let parts = ts.parts(r, c);
             let own = cell.kid("tcPr");
             let mut css = String::new();
+            if rtl {
+                css.push_str("direction:ltr;");
+            }
             let fill = own.and_then(|p| look.fill(p, kit)).or_else(|| {
                 parts.iter().rev().find_map(|p| {
                     let s = p.kid("tcStyle")?;
@@ -1438,17 +1525,11 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
             if !under.is_empty() && !css.contains("z-index:0") {
                 css.push_str("position:relative;z-index:0;");
             }
+            let (first, last) = (c == 0, c + cs >= widths.len());
+            let (at_left, at_right) = if rtl { (last, first) } else { (first, last) };
             let edges = [
-                ("left", "lnL", if c == 0 { "left" } else { "insideV" }),
-                (
-                    "right",
-                    "lnR",
-                    if c + cs >= widths.len() {
-                        "right"
-                    } else {
-                        "insideV"
-                    },
-                ),
+                ("left", "lnL", if at_left { "left" } else { "insideV" }),
+                ("right", "lnR", if at_right { "right" } else { "insideV" }),
                 ("top", "lnT", if r == 0 { "top" } else { "insideH" }),
                 (
                     "bottom",
@@ -1510,16 +1591,27 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
             css.push_str(match own.and_then(|p| p.at("vert")) {
                 Some("vert") => "writing-mode:vertical-rl;text-orientation:sideways;",
                 Some("eaVert") => "writing-mode:vertical-rl;",
+                Some("mongolianVert") => "writing-mode:vertical-lr;",
                 Some("vert270") => "writing-mode:sideways-lr;",
+                Some("wordArtVert") => {
+                    "writing-mode:vertical-lr;text-orientation:upright;--wa:.75em;"
+                }
+                Some("wordArtVertRtl") => {
+                    "writing-mode:vertical-rl;text-orientation:upright;--wa:.75em;"
+                }
                 _ => "",
             });
             let mut setup = TextSetup {
                 levels: host.cells(),
                 ..TextSetup::default()
             };
+            let says = |n: &str| {
+                let mut up = parts.iter().rev();
+                up.find_map(|p| p.kid("tcTxStyle")?.at(n)) == Some("on")
+            };
+            (setup.bold, setup.italic) = (says("b"), says("i"));
             for p in parts.iter().rev() {
                 if let Some(s) = p.kid("tcTxStyle") {
-                    setup.bold |= s.at("b") == Some("on");
                     setup.color = setup
                         .color
                         .or_else(|| look.color_in(s))
@@ -1552,7 +1644,9 @@ fn table(t: &El, look: &Look<'_>, kit: &mut Kit, host: &dyn Host) -> String {
 }
 
 pub fn border(l: &Line) -> String {
-    let style = if l.dash.is_empty() {
+    let style = if l.strands != draw::Strands::One {
+        "double"
+    } else if l.dash.is_empty() {
         "solid"
     } else if l.dash[0] <= 1.0 {
         "dotted"
@@ -1570,7 +1664,7 @@ pub fn default_levels() -> Levels {
     )
 }
 
-/// 表格样式：文件里有就用文件里的，没有的认几种内置的。
+/// 表格样式：文件里有就用文件里的，没有的认内置的。
 fn table_style(id: &str, kit: &Kit) -> Option<El> {
     if let Some(s) = kit
         .pkg
@@ -1584,59 +1678,7 @@ fn table_style(id: &str, kit: &Kit) -> Option<El> {
     {
         return Some(s);
     }
-    let accent = match id {
-        "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}" => "accent1",
-        "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}" => "accent2",
-        "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}" => "accent3",
-        "{00A15C55-8517-42AA-B614-E9B94910E393}" => "accent4",
-        "{7DF18680-E054-41AD-8BC1-D1AEF772440D}" => "accent5",
-        "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}" => "accent6",
-        "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}" => "dk1",
-        "{5940675A-B579-460E-94D1-54222C63F5DA}" => "",
-        _ => return None,
-    };
-    let edge = |n: &str, w: u32, c: &str| {
-        format!(r#"<{n}><ln w="{w}"><solidFill><schemeClr val="{c}"/></solidFill></ln></{n}>"#)
-    };
-    let all = |c: &str| {
-        ["left", "right", "top", "bottom", "insideH", "insideV"]
-            .map(|n| edge(n, 12700, c))
-            .concat()
-    };
-    let text = if accent.is_empty() {
-        format!(
-            "<s><wholeTbl><tcStyle><tcBdr>{}</tcBdr></tcStyle></wholeTbl></s>",
-            all("tx1")
-        )
-    } else {
-        let tint = |n: u32| {
-            format!(
-                r#"<fill><solidFill><schemeClr val="{accent}"><tint val="{n}"/></schemeClr></solidFill></fill>"#
-            )
-        };
-        let strong = |name: &str, side: &str| {
-            let line = if side.is_empty() {
-                String::new()
-            } else {
-                edge(side, 38100, "lt1")
-            };
-            format!(
-                r#"<{name}><tcTxStyle b="on"><schemeClr val="lt1"/></tcTxStyle><tcStyle><tcBdr>{line}</tcBdr><fill><solidFill><schemeClr val="{accent}"/></solidFill></fill></tcStyle></{name}>"#
-            )
-        };
-        format!(
-            r#"<s><wholeTbl><tcTxStyle><schemeClr val="dk1"/></tcTxStyle><tcStyle><tcBdr>{}</tcBdr>{}</tcStyle></wholeTbl><band1H><tcStyle>{}</tcStyle></band1H><band1V><tcStyle>{}</tcStyle></band1V>{}{}{}{}</s>"#,
-            all("lt1"),
-            tint(20000),
-            tint(40000),
-            tint(40000),
-            strong("lastCol", ""),
-            strong("firstCol", ""),
-            strong("lastRow", "top"),
-            strong("firstRow", "bottom"),
-        )
-    };
-    super::xml::parse(&text)
+    super::tablestyles::built_in(id)
 }
 
 #[cfg(test)]

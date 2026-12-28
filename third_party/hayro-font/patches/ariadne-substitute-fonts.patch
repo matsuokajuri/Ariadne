@@ -1,7 +1,7 @@
 diff --git a/src/cid.rs b/src/cid.rs
 --- a/src/cid.rs
 +++ b/src/cid.rs
-@@ -4,7 +4,7 @@ use crate::FontLoader;
+@@ -4,7 +4,7 @@
  use crate::GlyphId;
  use crate::generated::glyph_names;
  use crate::program::{FontProgram, ProgramKind};
@@ -10,7 +10,7 @@ diff --git a/src/cid.rs b/src/cid.rs
  use crate::{
      FallbackFontQuery, FontFlags, FontQuery, read_to_unicode, stretch_factor, strip_subset_prefix,
  };
-@@ -60,8 +60,15 @@ impl Type0Font {
+@@ -60,8 +60,15 @@
              .or_else(|| read_cid_system_info(&descendant_font));
  
          let (program, fallback, _is_standard_fallback) =
@@ -28,7 +28,7 @@ diff --git a/src/cid.rs b/src/cid.rs
                  None => {
                      let is_cjk = character_collection.as_ref().is_some_and(|cc| {
                          matches!(
-@@ -85,7 +92,15 @@ impl Type0Font {
+@@ -85,7 +92,15 @@
                          (FontQuery::Fallback(query), false)
                      };
  
@@ -45,7 +45,7 @@ diff --git a/src/cid.rs b/src/cid.rs
                  }
              };
  
-@@ -150,16 +165,15 @@ impl Type0Font {
+@@ -150,16 +165,15 @@
              return GlyphId::NOTDEF;
          };
  
@@ -70,7 +70,7 @@ diff --git a/src/cid.rs b/src/cid.rs
          }
  
          match self.program.kind() {
-@@ -180,6 +194,38 @@ impl Type0Font {
+@@ -180,6 +194,38 @@
          }
      }
  
@@ -109,7 +109,40 @@ diff --git a/src/cid.rs b/src/cid.rs
      fn map_via_unicode(&self, key: u32) -> Option<GlyphId> {
          let to_unicode = self.to_unicode.as_ref()?;
  
-@@ -315,7 +361,14 @@ impl Type0Font {
+@@ -196,9 +242,19 @@
+         })?;
+ 
+         let string = match unicode {
+-            BfString::Char(c) => return self.char_glyph(c),
++            BfString::Char(c) => {
++                return self
++                    .char_glyph(c)
++                    .or_else(|| self.program.ligature(&BfString::Char(c), |_| None));
++            }
+             BfString::String(s) => s,
+         };
++        if let Some(glyph) = self
++            .program
++            .ligature(&BfString::String(string.clone()), |_| None)
++        {
++            return Some(glyph);
++        }
+ 
+         if !self.to_unicode_is_cid_indexed || self.program.kind() != ProgramKind::Sfnt {
+             return None;
+@@ -296,6 +352,11 @@
+         }
+     }
+ 
++    /// The width of the glyph of a character code, across the line in vertical writing.
++    pub(crate) fn glyph_width(&self, code: CharCode) -> f32 {
++        self.horizontal_width(self.code_to_cid(code).unwrap_or(0))
++    }
++
+     fn horizontal_width(&self, cid: u32) -> f32 {
+         self.widths.get(cid).unwrap_or(self.dw)
+     }
+@@ -315,7 +376,14 @@
              }
          }
  
@@ -125,7 +158,7 @@ diff --git a/src/cid.rs b/src/cid.rs
      }
  
      pub(crate) fn origin_displacement(&self, code: CharCode) -> Vec2 {
-@@ -551,6 +604,22 @@ fn read_encoding(object: &Object<'_>, cmap_resolver: &CMapResolverFn, depth: u32
+@@ -551,6 +619,22 @@
      }
  }
  
@@ -148,7 +181,7 @@ diff --git a/src/cid.rs b/src/cid.rs
  fn is_variation_selector(c: char) -> bool {
      matches!(u32::from(c), 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
  }
-@@ -559,6 +628,7 @@ fn is_variation_selector(c: char) -> bool {
+@@ -559,6 +643,7 @@
  mod tests {
      use crate::standard_font::StandardFont;
      use crate::{CMapResolverFn, FontCache, FontQuery, FontResolverFn};
@@ -156,7 +189,7 @@ diff --git a/src/cid.rs b/src/cid.rs
      use hayro_syntax::object::{Dict, FromBytes};
      use std::sync::{Arc, Mutex};
  
-@@ -574,7 +644,10 @@ mod tests {
+@@ -574,7 +659,10 @@
          let font_resolver: FontResolverFn = Arc::new(move |query| {
              recorded.lock().unwrap().push(match query {
                  FontQuery::Standard(s) => format!("{s:?}"),
@@ -168,7 +201,7 @@ diff --git a/src/cid.rs b/src/cid.rs
              });
              Some(StandardFont::Helvetica.get_font_data())
          });
-@@ -588,8 +661,10 @@ mod tests {
+@@ -588,8 +676,10 @@
      fn non_embedded_cjk_fonts() {
          assert_eq!(query_for("NotoSansKR-Regular", "Korea1"), "AdobeKorea1");
          assert_eq!(query_for("SourceHanSerifSC", "GB1"), "AdobeGB1");
@@ -184,7 +217,7 @@ diff --git a/src/cid.rs b/src/cid.rs
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -405,14 +405,16 @@ impl GlyphIdentifier {
+@@ -405,14 +405,16 @@
  pub enum FontQuery {
      /// A query for one of the 14 PDF standard fonts.
      Standard(StandardFont),
@@ -203,7 +236,7 @@ diff --git a/src/lib.rs b/src/lib.rs
      pub post_script_name: Option<String>,
      /// The name of the font.
      pub font_name: Option<String>,
-@@ -438,9 +440,16 @@ pub struct FallbackFontQuery {
+@@ -438,9 +440,16 @@
  
  impl FallbackFontQuery {
      pub(crate) fn new(dict: &Dict<'_>, descriptor: &Dict<'_>) -> Self {
@@ -223,7 +256,7 @@ diff --git a/src/lib.rs b/src/lib.rs
          let flags = descriptor
              .get::<u32>(FLAGS)
              .map(FontFlags::from_bits_truncate)
-@@ -449,12 +458,8 @@ impl FallbackFontQuery {
+@@ -449,12 +458,8 @@
              style_from_name_and_descriptor(post_script_name.as_deref().unwrap_or(""), descriptor);
  
          Self {
@@ -238,7 +271,7 @@ diff --git a/src/lib.rs b/src/lib.rs
              font_stretch: descriptor
                  .get::<Name<'_>>(FONT_STRETCH)
                  .map(|n| FontStretch::from_string(n.as_str()))
-@@ -464,6 +469,7 @@ impl FallbackFontQuery {
+@@ -464,6 +469,7 @@
              is_italic: is_italic || flags.contains(FontFlags::ITALIC),
              is_bold,
              is_small_cap: flags.contains(FontFlags::SMALL_CAP),
@@ -246,7 +279,7 @@ diff --git a/src/lib.rs b/src/lib.rs
              post_script_name,
              ..Default::default()
          }
-@@ -586,7 +592,7 @@ impl ProgramLoader<'_> {
+@@ -586,7 +592,7 @@
  
          self.get_or_insert_with(key, || {
              let (data, index) = (self.font_resolver)(query)?;
@@ -255,14 +288,27 @@ diff --git a/src/lib.rs b/src/lib.rs
          })
      }
  
+diff --git a/src/outline.rs b/src/outline.rs
+--- a/src/outline.rs
++++ b/src/outline.rs
+@@ -62,7 +62,7 @@
+         match self {
+             Self::Type1(t) => t.glyph_width(char_code.value as u8),
+             Self::TrueType(t) => Some(t.glyph_width(char_code.value as u8)),
+-            Self::Type0(t) => Some(t.code_advance(char_code).x as f32),
++            Self::Type0(t) => Some(t.glyph_width(char_code)),
+         }
+     }
+ 
 diff --git a/src/program/mod.rs b/src/program/mod.rs
 --- a/src/program/mod.rs
 +++ b/src/program/mod.rs
-@@ -1,12 +1,13 @@
+@@ -1,12 +1,14 @@
  use crate::FontData;
  use crate::GlyphId;
 -use crate::{HintingCache, UNITS_PER_EM};
 +use crate::{HintingCache, UNITS_PER_EM, hash128};
++use hayro_cmap::BfString;
  use kurbo::{Affine, BezPath};
  use siphasher::sip128::{Hasher128, SipHasher13};
  use skrifa::font::Kind;
@@ -273,7 +319,25 @@ diff --git a/src/program/mod.rs b/src/program/mod.rs
  use skrifa::raw::{FontRef, TableProvider};
  use skrifa::{
      DrawMemory, Font, GlyphSource, GlyphSourceOrder, HintOptions, OutlineSource, RasterTarget,
-@@ -26,6 +27,26 @@ pub(crate) struct FontProgram(Arc<Inner>);
+@@ -21,11 +23,44 @@
+ 
+ use pen::OutlinePath;
+ 
++/// Ligatures that fonts standing in for others may lack, though not their letters.
++const LIGATURES: [(char, &str); 5] = [
++    ('\u{fb00}', "ff"),
++    ('\u{fb01}', "fi"),
++    ('\u{fb02}', "fl"),
++    ('\u{fb03}', "ffi"),
++    ('\u{fb04}', "ffl"),
++];
++
++/// IDs from here on are ligatures put together from their letters: three bits for which one,
++/// 12 for the width of the `f`, which places the letters after it, and 16 for the whole width.
++const PUT_TOGETHER: u32 = 1 << 31;
++
+ #[derive(Clone)]
+ pub(crate) struct FontProgram(Arc<Inner>);
  
  impl FontProgram {
      pub(crate) fn new(data: FontData, index: u32) -> Option<Self> {
@@ -300,7 +364,7 @@ diff --git a/src/program/mod.rs b/src/program/mod.rs
          let mut font = Font::new(data.clone(), index)?;
  
          // Some embedded OpenType fonts lack `maxp`, so skrifa finds no glyphs.
-@@ -51,7 +72,7 @@ impl FontProgram {
+@@ -51,7 +86,7 @@
          let scaler = ScalerFont::unhinted(font.clone(), Some(UNITS_PER_EM));
  
          Some(Self(Arc::new(Inner {
@@ -309,7 +373,7 @@ diff --git a/src/program/mod.rs b/src/program/mod.rs
              data,
              font,
              scaler,
-@@ -136,6 +157,51 @@ impl FontProgram {
+@@ -136,6 +171,51 @@
              .map(GlyphId::from_skrifa)
      }
  
@@ -361,6 +425,95 @@ diff --git a/src/program/mod.rs b/src/program/mod.rs
      pub(crate) fn cmap_subtables(&self) -> Vec<CmapSubtable<'_>> {
          let charmap = self.font().charmap();
          charmap
+@@ -157,7 +237,61 @@
+             .collect()
+     }
+ 
++    /// The glyph for a character by its name or its code point.
++    fn letter(&self, c: char) -> Option<GlyphId> {
++        self.cmap_glyph(c)
++            .or_else(|| self.glyph_by_name(c.encode_utf8(&mut [0; 4])))
++    }
++
++    /// The glyph of a ligature that the font has or that can be put together from its letters.
++    /// `width` gives the width of a letter that the font itself doesn't tell.
++    pub(crate) fn ligature(
++        &self,
++        unicode: &BfString,
++        width: impl Fn(&str) -> Option<f32>,
++    ) -> Option<GlyphId> {
++        let index = LIGATURES.iter().position(|(c, letters)| match unicode {
++            BfString::Char(u) => c == u,
++            BfString::String(s) => letters == s,
++        })?;
++        let (whole, letters) = LIGATURES[index];
++
++        if let Some(glyph) = self.cmap_glyph(whole) {
++            return Some(glyph);
++        }
++
++        let widths = letters
++            .chars()
++            .map(|c| {
++                let glyph = self.letter(c)?;
++                self.advance_width(glyph)
++                    .or_else(|| width(c.encode_utf8(&mut [0; 4])))
++            })
++            .collect::<Option<Vec<_>>>()?;
++        let first = widths[0].round();
++        let all = widths.iter().sum::<f32>().round();
++
++        ((1.0..4096.0).contains(&first) && all < 65536.0).then(|| {
++            GlyphId::new(PUT_TOGETHER | (index as u32) << 28 | (first as u32) << 16 | all as u32)
++        })
++    }
++
++    /// The letters of a ligature put together, the distance between them and the whole width.
++    fn parts(glyph: GlyphId) -> Option<(&'static str, f32, f32)> {
++        let id = glyph.to_u32();
++        if id & PUT_TOGETHER == 0 {
++            return None;
++        }
++
++        let (_, letters) = LIGATURES.get((id >> 28 & 7) as usize)?;
++        Some((letters, (id >> 16 & 0xFFF) as f32, (id & 0xFFFF) as f32))
++    }
++
+     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {
++        if let Some((_, _, whole)) = Self::parts(glyph) {
++            return Some(whole);
++        }
++
+         let font = self.sfnt()?;
+         let advance = font.glyph_metrics().h_advance(glyph.to_skrifa());
+ 
+@@ -187,7 +321,7 @@
+         cache: &HintingCache,
+     ) -> Option<BezPath> {
+         // Fonts that need their instructions are drawn by `outline`, which runs them.
+-        if self.font().is_hint_reliant() {
++        if self.font().is_hint_reliant() || Self::parts(glyph).is_some() {
+             return None;
+         }
+ 
+@@ -216,6 +350,17 @@
+     }
+ 
+     pub(crate) fn outline(&self, glyph: GlyphId) -> BezPath {
++        if let Some((letters, step, _)) = Self::parts(glyph) {
++            let mut path = BezPath::new();
++            for (i, c) in letters.chars().enumerate() {
++                if let Some(letter) = self.letter(c) {
++                    let shift = Affine::translate((i as f64 * f64::from(step), 0.0));
++                    path.extend(shift * self.outline(letter));
++                }
++            }
++            return path;
++        }
++
+         let mut path = OutlinePath::new();
+         if let Some(outline) = self.0.scaler.outline(glyph.to_skrifa()) {
+             let _ = outline.draw(DrawMemory::Scratch, &mut path);
 diff --git a/src/standard_font.rs b/src/standard_font.rs
 --- a/src/standard_font.rs
 +++ b/src/standard_font.rs
@@ -379,7 +532,7 @@ diff --git a/src/standard_font.rs b/src/standard_font.rs
  };
  use hayro_cmap::BfString;
  use hayro_syntax::object::Dict;
-@@ -175,6 +175,8 @@ pub(crate) struct StandardKind {
+@@ -175,6 +175,8 @@
      widths: Vec<Width>,
      missing_width: f32,
      fallback: bool,
@@ -388,7 +541,7 @@ diff --git a/src/standard_font.rs b/src/standard_font.rs
      code_to_glyph: Box<[GlyphId; 256]>,
      encodings: FxHashMap<u8, String>,
  }
-@@ -202,7 +204,24 @@ impl StandardKind {
+@@ -202,7 +204,24 @@
              encoding = Encoding::BuiltIn;
          }
  
@@ -414,7 +567,7 @@ diff --git a/src/standard_font.rs b/src/standard_font.rs
  
          let mut kind = Self {
              base_font,
-@@ -211,10 +230,18 @@ impl StandardKind {
+@@ -211,10 +230,18 @@
              missing_width,
              encodings: encoding_map,
              code_to_glyph: Box::new([GlyphId::NOTDEF; 256]),
@@ -435,15 +588,38 @@ diff --git a/src/standard_font.rs b/src/standard_font.rs
  
          Some(kind)
      }
-@@ -280,6 +307,7 @@ impl StandardKind {
+@@ -246,6 +273,11 @@
+                             .and_then(|c| self.program.cmap_glyph(c))
+                     })
+                     .or_else(|| self.program.glyph_by_name(normalized_glyph_name(c)))
++                    .or_else(|| {
++                        let unicode = glyph_name_to_unicode(c, false)?;
++                        self.program
++                            .ligature(&unicode, |letter| self.base_font.get_width(letter))
++                    })
+             })
+             .unwrap_or(GlyphId::NOTDEF)
+     }
+@@ -280,9 +312,17 @@
          match self.widths.get(code as usize).copied() {
              Some(Width::Value(w)) => Some(w),
              Some(Width::Missing) => Some(self.missing_width),
 +            None if self.substitute => self.program.advance_width(self.map_code(code)),
              None => self
                  .code_to_ps_name(code)
-                 .and_then(|c| self.base_font.get_width(c)),
-@@ -316,6 +344,29 @@ pub(crate) enum StandardMatch {
+-                .and_then(|c| self.base_font.get_width(c)),
++                .and_then(|c| self.base_font.get_width(c))
++                // A glyph that the standard font lacks, but the one in its place has.
++                .or_else(|| {
++                    let glyph = self.map_code(code);
++                    (glyph != GlyphId::NOTDEF)
++                        .then(|| self.program.advance_width(glyph))
++                        .flatten()
++                }),
+         }
+     }
+ 
+@@ -316,6 +356,29 @@
      Generic,
  }
  

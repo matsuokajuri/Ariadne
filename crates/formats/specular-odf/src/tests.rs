@@ -197,7 +197,8 @@ fn custom_shape_and_text() {
         .collect();
     assert_eq!(s, "Hi there\u{a0}\u{a0}x");
     assert_eq!(texts[0].paragraphs[0].runs[0].size, 12.0);
-    assert_eq!(texts[0].valign, specular_drawpage::VAlign::Middle);
+    // Like LibreOffice, text without a style of its own starts at the top.
+    assert_eq!(texts[0].valign, specular_drawpage::VAlign::Top);
     assert_eq!(texts[1].valign, specular_drawpage::VAlign::Top);
     assert_eq!(texts[1].paragraphs.len(), 2);
     // The list label leads the item's runs, its tail spaced out to the label width.

@@ -1,6 +1,6 @@
 //! 纯文本、日志、代码：先量出每行折成几行、一共多少页，翻到哪页才排哪页。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -12,6 +12,7 @@ use specular_textdoc::{Charset, TextFile};
 use crate::code::Paint;
 use crate::coding;
 use crate::page::{Mark, Pages, Rgba, Sheet, session};
+use crate::terminal::{self, Pen};
 use crate::typeset::{Line, Look, Setting, is_east, setter, shared};
 
 /// 每多少行记一次位置。
@@ -217,6 +218,26 @@ fn no_end(c: char) -> bool {
     "（《「『【〈〔“‘([{<".contains(c)
 }
 
+/// 折出来的一行：在原文里的范围，和是不是到此为止（不是，就在下一行接着写）。
+type Row = (Range<usize>, bool);
+
+/// `s` 在 `width` 宽里折行，至少一行；里面的 `\n` 一定要换行。
+fn rows(s: &str, meter: &Meter, width: f32) -> Vec<Row> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    for part in s.split('\n') {
+        let all = wrap(part, meter, width);
+        let n = all.len();
+        out.extend(
+            all.into_iter()
+                .enumerate()
+                .map(|(i, r)| (r.start + at..r.end + at, i + 1 == n)),
+        );
+        at += part.len() + 1;
+    }
+    out
+}
+
 /// `s` 在 `width` 宽里折行，返回每行的范围；至少一行。
 fn wrap(s: &str, meter: &Meter, width: f32) -> Vec<Range<usize>> {
     let mut out = Vec::new();
@@ -247,31 +268,38 @@ fn wrap(s: &str, meter: &Meter, width: f32) -> Vec<Range<usize>> {
 
 /// 展开制表符，去掉终端颜色和别的控制符。
 fn clean(s: &str, tab: usize) -> String {
-    if !s.chars().any(char::is_control) {
+    if terminal::is_simple(s) {
         return s.to_owned();
     }
-    let mut out = String::with_capacity(s.len() + 16);
-    let mut col = 0;
-    let mut it = s.chars().peekable();
-    while let Some(c) = it.next() {
-        match c {
-            '\t' => {
-                let n = tab - col % tab;
-                out.extend(std::iter::repeat_n(' ', n));
-                col += n;
-            }
-            '\u{1b}' if it.next_if_eq(&'[').is_some() => {
-                // 颜色之类的指令，到一个字母为止。
-                while it.next().is_some_and(|c| !c.is_ascii_alphabetic()) {}
-            }
-            c if c.is_control() => {}
-            c => {
-                out.push(c);
-                col += if is_east(c) { 2 } else { 1 };
-            }
+    terminal::read(s, tab, &mut Pen::default()).0
+}
+
+/// 一行里的哪几段用什么笔写。
+type Tint = Vec<(Range<usize>, Pen)>;
+
+/// 连着的几行，和每行折成的样子。
+type Block = Vec<(String, Vec<Row>)>;
+
+/// 排好的几块留着：一页一页往下读，或者一页一页地找，用的都是同一块。整个文件只有一行的，
+/// 每一页都要从头折一遍，几兆字要等上十几秒。
+#[derive(Default)]
+struct Kept(Mutex<VecDeque<(u64, Arc<Block>)>>);
+
+impl Kept {
+    /// 几个线程可能在看不同的地方。
+    const MOST: usize = 8;
+
+    fn get(&self, n: u64, make: impl FnOnce() -> Block) -> Arc<Block> {
+        let lock = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, b)) = lock().iter().find(|b| b.0 == n) {
+            return Arc::clone(b);
         }
+        let new = Arc::new(make());
+        let mut all = lock();
+        all.push_front((n, Arc::clone(&new)));
+        all.truncate(Kept::MOST);
+        new
     }
-    out
 }
 
 /// 折出来的一行怎样结尾。
@@ -292,6 +320,9 @@ struct Plain {
     starts: Vec<u64>,
     total: u64,
     paint: Option<Paint>,
+    /// 里面有终端的颜色时，每一块开头用的笔；没有时是空的。
+    pens: Vec<Pen>,
+    kept: Kept,
     contents: Vec<ContentsEntry>,
 }
 
@@ -325,23 +356,35 @@ impl Plain {
             starts: Vec::new(),
             total: 0,
             paint,
+            pens: Vec::new(),
+            kept: Kept::default(),
             contents: Vec::new(),
         };
-        let blocks: Vec<(u64, Vec<(u64, String)>)> = (0..count.div_ceil(BLOCK))
+        let tinted = memchr::memchr(0x1b, p.file.bytes()).is_some();
+        let blocks: Vec<(u64, Vec<_>, Pen)> = (0..count.div_ceil(BLOCK))
             .into_par_iter()
             .map(|b| {
                 let mut rows = 0;
                 let mut titles = Vec::new();
-                for l in p.some(b * BLOCK, BLOCK) {
-                    if chapters && is_chapter(&l) {
+                for (l, r) in p.block(b).iter() {
+                    if chapters && is_chapter(l) {
                         titles.push((rows, l.trim().to_owned()));
                     }
-                    rows += p.wrapped(&l).len() as u64;
+                    rows += r.len() as u64;
                 }
-                (rows, titles)
+                let mut pen = Pen::default();
+                if tinted {
+                    p.tints(b * BLOCK, BLOCK, &mut pen);
+                }
+                (rows, titles, pen)
             })
             .collect();
-        for (rows, titles) in blocks {
+        let mut pen = Pen::default();
+        for (rows, titles, next) in blocks {
+            if tinted {
+                p.pens.push(pen);
+                pen = pen.then(next);
+            }
             for (at, title) in titles {
                 p.contents.push(ContentsEntry {
                     title: title.into(),
@@ -367,7 +410,29 @@ impl Plain {
         raw_lines(&self.file, first, n, self.shape.tab)
     }
 
-    /// 第 `n` 页上的每一行（折过的），交给 `f`：第几行、原文、折出来的这一段、是不是开头、是不是末尾。
+    /// 第 `n` 块，折好的。
+    fn block(&self, n: u64) -> Arc<Block> {
+        self.kept.get(n, || {
+            let all = self.some(n * BLOCK, BLOCK).into_iter();
+            all.map(|l| {
+                let r = rows(&l, &self.meter, self.shape.width());
+                (l, r)
+            })
+            .collect()
+        })
+    }
+
+    /// 从 `first` 起的 `n` 行，每行的哪几段用什么笔写；`pen` 是开头的那支，读完换成末尾的。
+    fn tints(&self, first: u64, n: u64, pen: &mut Pen) -> Vec<Tint> {
+        let lines = self.file.index.lines(self.file.bytes(), first, n as usize);
+        lines
+            .into_iter()
+            .map(|b| terminal::read(&self.file.text(b), self.shape.tab, pen).1)
+            .collect()
+    }
+
+    /// 第 `n` 页上的每一行（折过的），交给 `f`：第几行、原文、折出来的这一段、是不是开头、
+    /// 是不是末尾。
     fn walk(
         &self,
         n: u32,
@@ -386,31 +451,25 @@ impl Plain {
             if cancel.is_cancelled() {
                 return Err(DecodeError::Cancelled);
             }
-            for (i, l) in self.some(at, BLOCK).iter().enumerate() {
-                let parts = self.wrapped(l);
-                let k = parts.len();
-                if row + k as u64 <= first {
-                    row += k as u64;
+            for (i, (l, parts)) in self.block(at / BLOCK).iter().enumerate() {
+                let k = parts.len() as u64;
+                if row + k <= first {
+                    row += k;
                     continue;
                 }
-                for (j, r) in parts.into_iter().enumerate() {
+                let skip = first.saturating_sub(row);
+                row += skip;
+                for (j, (r, last)) in parts.iter().enumerate().skip(skip as usize) {
                     if row >= first + rows {
                         return Ok(());
                     }
-                    if row >= first {
-                        f(at + i as u64, l, r, j == 0, j + 1 == k);
-                    }
+                    f(at + i as u64, l, r.clone(), j == 0, *last);
                     row += 1;
                 }
             }
             at += BLOCK;
         }
         Ok(())
-    }
-
-    /// 不折行的，长过了整张纸也还是要折，不然看不到后面。
-    fn wrapped(&self, s: &str) -> Vec<Range<usize>> {
-        wrap(s, &self.meter, self.shape.width())
     }
 }
 
@@ -506,6 +565,8 @@ impl Pages for Plain {
         let mut ends: Vec<End> = Vec::new();
         let mut colors = None;
         let mut painted = None;
+        // 终端的颜色：这一块里每行的，从块的开头读起。
+        let mut tints: Option<(u64, Vec<Tint>)> = None;
         self.walk(n, cancel, |line, l, r, first, last| {
             if painted != Some(line) {
                 painted = Some(line);
@@ -514,11 +575,41 @@ impl Pages for Plain {
                     .as_ref()
                     .map(|p| p.line(line, |a, n| self.some(a, n)));
             }
+            let block = line / BLOCK;
+            if let Some(pen) = self.pens.get(block as usize)
+                && tints.as_ref().is_none_or(|t| t.0 != block)
+            {
+                let mut pen = *pen;
+                let all = self.tints(block * BLOCK, BLOCK, &mut pen);
+                tints = Some((block, all));
+            }
+            let tint = tints
+                .as_ref()
+                .and_then(|t| t.1.get((line % BLOCK) as usize))
+                .filter(|t| !t.is_empty());
             let start = text.len();
             let whole = &l[r.clone()];
             text.push_str(whole.trim_end());
             let len = text.len() - start;
             match &colors {
+                _ if tint.is_some() => {
+                    let end = r.start + len;
+                    let mut at = r.start;
+                    let shift = |a: usize, b: usize| a - r.start + start..b - r.start + start;
+                    for (s, pen) in tint.into_iter().flatten() {
+                        let (a, b) = (s.start.clamp(at, end), s.end.clamp(at, end));
+                        if at < a {
+                            spans.push((shift(at, a), shape.look.clone()));
+                        }
+                        if a < b {
+                            spans.push((shift(a, b), pen.dress(&shape.look)));
+                        }
+                        at = b.max(at);
+                    }
+                    if at < end {
+                        spans.push((shift(at, end), shape.look.clone()));
+                    }
+                }
                 Some(c) => {
                     for (s, color, italic, bold) in c {
                         let a = s.start.clamp(r.start, r.start + len) - r.start + start;
@@ -616,9 +707,9 @@ impl Pages for Plain {
 
     fn line(&self, n: u64) -> Option<(u32, f32, f32)> {
         let n = n.min(self.file.index.len().checked_sub(1)?);
-        let first = n - n % BLOCK;
-        let before = self.some(first, n - first);
-        let before: u64 = before.iter().map(|l| self.wrapped(l).len() as u64).sum();
+        let block = self.block(n / BLOCK);
+        let before = block.iter().take((n % BLOCK) as usize);
+        let before: u64 = before.map(|l| l.1.len() as u64).sum();
         let row = self.starts.get((n / BLOCK) as usize)? + before;
         let page = u32::try_from(row / self.shape.rows).ok()?;
         let at = (row % self.shape.rows) as f32 * self.shape.step + self.shape.top;
@@ -904,7 +995,7 @@ mod tests {
         let rows: u64 = p
             .some(0, 5000)
             .iter()
-            .map(|l| p.wrapped(l).len() as u64)
+            .map(|l| super::rows(l, &p.meter, p.shape.width()).len() as u64)
             .sum();
         assert_eq!(p.total, rows);
         assert_eq!(u64::from(p.count()), rows.div_ceil(p.shape.rows));
@@ -960,5 +1051,46 @@ mod tests {
     fn cleans_controls() {
         assert_eq!(clean("a\tb\u{1b}[31mred\u{1b}[0m", 4), "a   bred");
         assert_eq!(clean("汉\tx", 4), "汉  x");
+        assert_eq!(clean("一\r二", 4), "一\n二");
+    }
+
+    /// 带颜色的日志：颜色接着往下用，进度条每次刷新的各占一行。
+    #[test]
+    fn a_log_from_a_terminal() {
+        let mut text = "\u{1b}[31m红\n".to_owned();
+        text += &"还是红\n".repeat(300);
+        text += "\u{1b}[0m好了 10%\r好了 100%\n";
+        let p = plain(&text, Shape::code(&Taste::USUAL));
+        assert_eq!((p.file.index.len(), p.total), (302, 303));
+        let colour = |n: u64| {
+            let (page, top, _) = p.line(n).unwrap();
+            let sheet = p.draw(page, &CancelToken::new()).unwrap();
+            let y = top * p.size(page).1 + p.shape.step * 0.5;
+            let near = |g: &&crate::page::Glyphs| {
+                g.at.first()
+                    .is_some_and(|a| (a.2 - y).abs() < p.shape.step * 0.5)
+            };
+            let all = sheet.marks.iter().filter_map(|m| match m {
+                Mark::Glyphs(g) => Some(g),
+                _ => None,
+            });
+            all.filter(near).map(|g| g.color).next().unwrap()
+        };
+        assert_eq!(colour(0), colour(299));
+        assert_ne!(colour(0), colour(301));
+        let last = p.raw(p.count() - 1).unwrap();
+        assert!(last.ends_with("好了 10%\n好了 100%\n"), "{last}");
+    }
+
+    /// 几兆字都在一行里，翻页也要快。
+    #[test]
+    fn one_very_long_line() {
+        let p = plain(&"word ".repeat(200_000), Shape::code(&Taste::USUAL));
+        let from = std::time::Instant::now();
+        let n = p.count();
+        let all: usize = (0..n).map(|i| p.raw(i).unwrap().trim_end().len()).sum();
+        assert!(n > 100 && all > 900_000, "{n} {all}");
+        // 每一页都从头折的话，要好几十秒。
+        assert!(from.elapsed().as_secs() < 10);
     }
 }

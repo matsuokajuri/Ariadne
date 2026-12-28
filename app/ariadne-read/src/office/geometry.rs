@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use specular_drawpage::kurbo::{Affine, BezPath, PathEl};
 
+use super::draw::r2;
 use super::xml::{El, number};
 
 mod figures;
@@ -1766,9 +1767,9 @@ fn cubic(op: char, v: &[f64], from: Point) -> Option<[Point; 4]> {
     })
 }
 
-/// 一条不封口的线，从两头各剪掉一截，给箭头让出地方；封口的、分成几条的、太短的不剪。
-pub fn trim(d: &str, start: f64, end: f64) -> Option<String> {
-    let mut parts: Vec<[Point; 4]> = Vec::new();
+/// 一条不封口的线，拆成一段段曲线，连着原来的画法；封口的、分成几条的返回 `None`。
+fn steps(d: &str) -> Option<Vec<(char, [Point; 4])>> {
+    let mut parts: Vec<(char, [Point; 4])> = Vec::new();
     let mut at = (0.0, 0.0);
     let mut rest = d;
     while let Some(op) = rest.chars().next() {
@@ -1786,15 +1787,59 @@ pub fn trim(d: &str, start: f64, end: f64) -> Option<String> {
         }
         let c = cubic(op, &v, at)?;
         at = c[3];
-        parts.push(c);
+        parts.push((op, c));
     }
-    let point = |c: &[Point; 4], t: f64| {
-        let s = 1.0 - t;
-        let k = [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t];
-        c.iter()
-            .zip(k)
-            .fold((0.0, 0.0), |p, (q, k)| (p.0 + q.0 * k, p.1 + q.1 * k))
-    };
+    Some(parts)
+}
+
+/// 曲线上的一点。
+fn point(c: &[Point; 4], t: f64) -> Point {
+    let s = 1.0 - t;
+    let k = [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t];
+    c.iter()
+        .zip(k)
+        .fold((0.0, 0.0), |p, (q, k)| (p.0 + q.0 * k, p.1 + q.1 * k))
+}
+
+/// 一条不封口的线往旁边挪 `by`：正的往前进方向的右边。
+pub fn aside(d: &str, by: f64) -> Option<String> {
+    let parts = steps(d)?;
+    let mut line = vec![parts.first()?.1[0]];
+    for (op, c) in &parts {
+        let n = if *op == 'L' { 1 } else { 16 };
+        line.extend((1..=n).map(|i| point(c, f64::from(i) / f64::from(n))));
+    }
+    line.dedup_by(|a, b| (a.0 - b.0).hypot(a.1 - b.1) < 1e-6);
+    let sides: Vec<Point> = line
+        .windows(2)
+        .map(|w| {
+            let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let l = dx.hypot(dy);
+            (-dy / l, dx / l)
+        })
+        .collect();
+    let mut out = String::new();
+    for (i, p) in line.iter().enumerate() {
+        let (a, b) = (
+            *sides.get(i.wrapping_sub(1)).or(sides.first())?,
+            *sides.get(i).or(sides.last())?,
+        );
+        // 拐角处挪到两条平行线的交点；折回来的角不往外伸。
+        let k = by / (1.0 + a.0 * b.0 + a.1 * b.1).max(0.3);
+        let _ = write!(
+            out,
+            "{}{} {}",
+            if i == 0 { 'M' } else { 'L' },
+            r2(p.0 + (a.0 + b.0) * k),
+            r2(p.1 + (a.1 + b.1) * k)
+        );
+    }
+    Some(out)
+}
+
+/// 一条不封口的线，从两头各剪掉一截，给箭头让出地方；封口的、分成几条的、太短的不剪。
+pub fn trim(d: &str, start: f64, end: f64) -> Option<String> {
+    let mut parts: Vec<[Point; 4]> = steps(d)?.into_iter().map(|s| s.1).collect();
     const STEPS: u32 = 48;
     let long = |c: &[Point; 4]| -> f64 {
         (1..=STEPS)

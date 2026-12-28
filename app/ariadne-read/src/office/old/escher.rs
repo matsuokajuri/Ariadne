@@ -1588,7 +1588,9 @@ fn draw_deep(
                 (c * 1e5) as i64
             );
         }
-        if p.flag(319, 2).unwrap_or(false) {
+        if p.flag(319, 1) == Some(true) {
+            change.push_str("<biLevel thresh=\"50000\"/>");
+        } else if p.flag(319, 2) == Some(true) {
             change.push_str("<grayscl/>");
         }
         if let Some(c) = p.get(263).filter(|c| c >> 24 == 0) {

@@ -68,6 +68,7 @@ img{display:inline-block}
 .fl{display:block;inline-size:0}
 .layer{isolation:isolate}
 .il{display:inline-block;position:relative}
+.ho{display:inline-block;text-indent:0;white-space:nowrap}
 .drop{float:left}
 .turn{display:flex;flex-direction:column}
 .turn>*{flex:none}

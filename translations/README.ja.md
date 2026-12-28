@@ -111,8 +111,8 @@ Rust で開発された Windows 用のマルチメディア プレーヤー兼�
 | **Office ドキュメント** | Word、Excel、PowerPoint（97 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、RTF、CSV、ODT、ODS、ODP | WPS Office の独自形式 |
 | **データ テーブル** | SQLite、DBF、Parquet、Arrow | |
 | **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語 | |
-| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング | DAE |
-| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles | Visio |
+| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE | |
+| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
 | **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
 | **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
@@ -132,6 +132,7 @@ RealVideo 8–10 および HD（RMVB の多くで使用されている形式）�
 - Flash アニメーションは、最初のフレームのみが表示されます（SWF 内の動画は再生できます）。PDF の動的フォーム（XFA）は、その旨のメッセージのみが表示され、内容は表示されません。
 - Zeiss の CZI、Blackmagic の BRAW、RED の R3D、ECW と MrSID の地図：テスト用のサンプルがないか、ライセンスによる制限があります。
 - EVC、AVS2、AVS3 でエンコードされた動画。
+- Kindle の KFX 形式の電子書籍。Markdown 内の Mermaid 図は元のテキストで表示します。
 
 ファイルの内容を完全に読み取れなかった場合（プレビュー画像しかない、フォントが不足している、一部の図形が表示されていないなど）は、ファイル名の横に「内容が不完全です」というマークが表示されます。マウス ポインターを合わせると、具体的な理由が表示されます。圧縮ファイルへの対応は予定していません。
 
@@ -167,6 +168,7 @@ RealVideo 8–10 および HD（RMVB の多くで使用されている形式）�
 | マウス ホイール | 音量 | スクロール | スクロール | 拡大/縮小 |
 
 - 動画と音楽：<kbd>M</kbd> でミュート、<kbd>[</kbd> <kbd>]</kbd> で再生の減速/加速、<kbd>V</kbd> で字幕の表示/非表示、<kbd>Z</kbd> <kbd>X</kbd> で字幕の表示タイミングの調整（早める/遅らせる）、<kbd>A</kbd> で音声トラックの切り替え、<kbd>B</kbd> で A-B リピートの始点、終点の順の設定（3 回目で解除）、<kbd>,</kbd> <kbd>.</kbd> で前/次のフレームへの移動を行います。
+- スライドショー：数字を入力して <kbd>Enter</kbd> を押すとそのスライドに移動し、<kbd>B</kbd> で黒い画面、<kbd>W</kbd> で白い画面を表示します。
 - メディア キー：音楽または動画を開いている間は、Ariadne がバックグラウンドにある場合でも、キーボードの再生/一時停止、前へ、次へのメディア キーを使用できます。システムのメディア パネルとロック画面には再生中のコンテンツが表示されます。設定で無効にできます。
 - 画像、動画、PDF：<kbd>R</kbd> で 90 度回転します。画像、図面、地図：<kbd>D</kbd> で測定します。画像ではポインターの位置の色も表示されます。表と図面：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> で下部のタブを切り替えます。表：<kbd>Shift</kbd> を押しながら移動すると、選択範囲を拡張できます。
 - 縦長の画像：ホイール、<kbd>↑</kbd> <kbd>↓</kbd>、<kbd>PgUp</kbd> <kbd>PgDn</kbd> でスクロールします。<kbd>1</kbd> で幅に合わせ、<kbd>0</kbd> で画像全体を表示します。

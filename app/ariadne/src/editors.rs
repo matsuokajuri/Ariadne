@@ -313,7 +313,7 @@ erf rwl x3f ",
     craft(" dwg dxf ", PLAN),
     craft(" gds ", &["klayout"]),
     craft(" kicad_pcb kicad_sch ", &["kicad", "pcbnew", "eeschema"]),
-    craft(" vsd vsdx ", &["visio"]),
+    craft(" vsd vsdx vdx ", &["visio"]),
     craft(" drawio ", &["draw.io"]),
     craft(" kml kmz gpx shp geojson topojson osm pbf fgb gml ", MAP),
     craft(

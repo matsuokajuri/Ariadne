@@ -275,6 +275,8 @@ impl App {
             over: false,
             full: self.full,
             deck: self.deck(),
+            blank: 0,
+            typed: String::new(),
         });
         self.ui().set_show(true);
         self.view.set_fit();
@@ -354,6 +356,7 @@ impl App {
         self.step_timer.stop();
         let ui = self.ui();
         ui.set_show(false);
+        ui.set_show_blank(0);
         ui.set_show_over(false);
         ui.set_playing(self.playing.as_ref().is_some_and(Playing::is_playing));
         if let (Some((flow, fit, frame)), Some(r)) = (show.kept, &mut self.reader) {
@@ -448,9 +451,58 @@ impl App {
         }
     }
 
+    /// 黑屏、白屏；再来一次，或者按别的键，接着看。
+    fn blank(&mut self, how: i32) {
+        let Some(s) = &mut self.show else { return };
+        s.blank = if s.blank == how { 0 } else { how };
+        let blank = s.blank;
+        self.ui().set_show_blank(blank);
+    }
+
+    pub(super) fn unblank(&mut self) {
+        let blank = self.show.as_ref().map_or(0, |s| s.blank);
+        if blank != 0 {
+            self.blank(blank);
+        }
+    }
+
+    /// 放映时按数字：记下来，按 Enter 键去那一张。`true` 表示这个键用掉了。
+    pub(super) fn type_in_show(&mut self, text: &str) -> bool {
+        let digit = text.chars().next().filter(char::is_ascii_digit);
+        let (Some(show), true) = (&mut self.show, self.reader.is_some()) else {
+            return false;
+        };
+        if let Some(c) = digit.filter(|_| text.len() == 1) {
+            if show.typed.len() < 6 {
+                show.typed.push(c);
+            }
+            let page = show.typed.clone();
+            self.toast(&tf!("第 {page} 页", page));
+            return true;
+        }
+        let typed = std::mem::take(&mut show.typed);
+        if typed.is_empty() || text != char::from(Key::Return).to_string() {
+            return false;
+        }
+        if let (Some(r), Ok(n)) = (&self.reader, typed.parse::<u32>()) {
+            let last = r.strip.count().max(1);
+            show.over = false;
+            self.ui().set_show_over(false);
+            self.go_page(n.clamp(1, last) - 1);
+        }
+        true
+    }
+
     /// 放映时按键的意思；没管的照平常处理。
     pub(super) fn act_in_show(&mut self, a: Act) -> bool {
+        // 黑着、白着的时候，别的键只是接着看。
+        let on = !matches!(a, Act::Blank(_) | Act::Leave | Act::Show | Act::Fullscreen);
+        if on && self.show.as_ref().is_some_and(|s| s.blank != 0) {
+            self.unblank();
+            return true;
+        }
         match a {
+            Act::Blank(white) => self.blank(if white { 2 } else { 1 }),
             Act::NextPage | Act::ScreenDown => self.step_show(true),
             Act::PrevPage | Act::ScreenUp => self.step_show(false),
             Act::Leave | Act::Show | Act::Fullscreen => self.leave_show(),

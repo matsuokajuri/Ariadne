@@ -88,6 +88,8 @@ struct Word {
     base_p: Option<El>,
     nums: HashMap<String, Num>,
     counts: HashMap<String, [Option<i64>; 9]>,
+    /// 正在写的段落是几级标题，正文是 `None`；`AUTONUM` 这些域按它编号。
+    outline: Option<usize>,
     grid: Option<f64>,
     char_space: f64,
     lang: String,
@@ -610,6 +612,7 @@ impl Word {
                 "comma" => ("sesame", "over"),
                 "circle" => ("open", "over"),
                 "underDot" => ("dot", "under"),
+                "overDot" => ("dot", "over"),
                 _ => (
                     "dot",
                     if self.lang.starts_with("zh") {
@@ -1091,7 +1094,8 @@ impl Word {
         let borders = props.kid("pBdr");
         let side = |n: &str| {
             borders
-                .and_then(|b| b.kid(n))
+                // 单独的竖线也在段落的左边。
+                .and_then(|b| b.kid(n).or_else(|| b.kid("bar").filter(|_| n == "left")))
                 .and_then(|e| Some((edge(Some(e), look, false)?, e.num("space").unwrap_or(0.0))))
                 .filter(|e| !e.0.is_empty())
         };
@@ -1147,6 +1151,19 @@ impl Word {
             }
         }
         let framed = !edges.is_empty();
+        // 框的影子。
+        if let Some((c, x, y)) = borders
+            .and_then(|b| b.kid("cast"))
+            .and_then(|c| Some((c.at("color")?, c.num("x")?, c.num("y")?)))
+        {
+            let _ = write!(
+                frame,
+                "box-shadow:{}pt {}pt 0 #{};",
+                r2(x),
+                r2(y),
+                escape(c)
+            );
+        }
         let tops = [side("top"), side("bottom"), side("between")];
         let key = if tops.iter().any(Option::is_some) || framed || shade.is_some() {
             format!("{frame}{edges}{tops:?}{}{}", r2(left), r2(right))
@@ -1250,6 +1267,8 @@ impl Word {
         let marks = link::marks(&link::bookmarks(p, &mut self.marks));
         // 制表位，靠前的来源可以取消靠后的。
         let mut stops: Vec<(f64, String, String)> = Vec::new();
+        // 竖线制表位不管字停在哪儿，只在那个地方画一条竖线。
+        let mut bars: Vec<f64> = Vec::new();
         for t in props
             .0
             .iter()
@@ -1259,8 +1278,11 @@ impl Word {
         {
             let at = twips(t.num("pos"));
             stops.retain(|s| (s.0 - at).abs() > 0.3);
+            bars.retain(|b| (b - at).abs() > 0.3);
             let kind = t.at("val").unwrap_or("left");
-            if kind != "clear" {
+            if kind == "bar" {
+                bars.push(at);
+            } else if kind != "clear" {
                 stops.push((at, kind.to_owned(), t.at("leader").unwrap_or("").to_owned()));
             }
         }
@@ -1269,6 +1291,26 @@ impl Word {
             .iter()
             .map(|(a, k, l)| format!("[{},\"{k}\",\"{l}\"]", r2(*a)))
             .collect();
+        if !bars.is_empty() && !rtl {
+            // 这一段的框从哪儿起，制表位却是从版心的边量的。
+            let from = match side("left") {
+                Some((_, s)) => left - if self.open { 0.0 } else { s },
+                None if !framed && (shade.is_some() || tops[..2].iter().any(Option::is_some)) => {
+                    left
+                }
+                None => 0.0,
+            };
+            let each = |f: &dyn Fn(f64) -> String| {
+                let v: Vec<String> = bars.iter().map(|b| f(b - from)).collect();
+                v.join(",")
+            };
+            let _ = write!(
+                open,
+                r#" style="background-image:{};background-position:{};background-size:.6pt 100%;background-repeat:no-repeat""#,
+                each(&|_| "linear-gradient(#000,#000)".into()),
+                each(&|x| format!("{}pt 0", r2(x)))
+            );
+        }
         let place = &Place {
             dark: shade.map_or(place.dark, |c| c.light() < 0.35),
             ..place.clone()
@@ -1296,6 +1338,11 @@ impl Word {
             html.push_str(h);
         }
         let mut parts = vec![html];
+        self.outline = props
+            .kid("outlineLvl")
+            .and_then(|o| o.num("val"))
+            .filter(|v| *v < 9.0)
+            .map(|v| v as usize);
         self.runs(p, &base, place, look, kit, &mut parts);
         self.review.settle(&mut parts);
         let outline = props
@@ -1524,11 +1571,27 @@ impl Word {
                         .all(|f| f.shown && !f.hide);
                 if !hidden {
                     let class = kit.class(&self.run_css(run, false, place, look));
+                    // 写明了用哪种数字的，不跟着这一节的页码格式走。
+                    let kind = code
+                        .split("\\*")
+                        .skip(1)
+                        .find_map(|s| numbers::switch(s.split_whitespace().next()?));
+                    let names = kind.map_or(String::new(), |k| {
+                        let most = if k == "decimal" { 0 } else { 400 };
+                        let v: Vec<String> =
+                            (1..=most).map(|i| json(&numbers::count(i, k))).collect();
+                        format!(" data-n='[{}]'", attr(&v.join(",")))
+                    });
                     let _ = write!(
                         out,
-                        r#"<span class="t {class}"><span class="pg" data-f="{name}">0</span></span>"#
+                        r#"<span class="t {class}"><span class="pg" data-f="{name}"{names}>0</span></span>"#
                     );
                 }
+            }
+            "AUTONUM" | "AUTONUMLGL" | "AUTONUMOUT" | "LISTNUM" => {
+                f.hide = true;
+                let text = self.auto(&name, &code);
+                self.put(&text, run, place, look, kit, out);
             }
             "MACROBUTTON" => {
                 f.hide = true;
@@ -1577,6 +1640,80 @@ impl Word {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// 自己数数的域写成什么：文件里不存结果，打开时才算。
+    fn auto(&mut self, name: &str, code: &str) -> String {
+        const OUTLINE: [(&str, &str, &str); 9] = [
+            ("", "upperRoman", "."),
+            ("", "upperLetter", "."),
+            ("", "decimal", "."),
+            ("", "lowerLetter", ")"),
+            ("(", "decimal", ")"),
+            ("(", "lowerLetter", ")"),
+            ("(", "lowerRoman", ")"),
+            ("(", "lowerLetter", ")"),
+            ("(", "lowerRoman", ")"),
+        ];
+        const LIST: [(&str, &str, &str); 9] = [
+            ("", "decimal", ")"),
+            ("", "lowerLetter", ")"),
+            ("", "lowerRoman", ")"),
+            ("(", "decimal", ")"),
+            ("(", "lowerLetter", ")"),
+            ("(", "lowerRoman", ")"),
+            ("", "decimal", "."),
+            ("", "lowerLetter", "."),
+            ("", "lowerRoman", "."),
+        ];
+        let switch = |k: char| {
+            let mut parts = code.split('\\').skip(1);
+            let s = parts.find(|s| s.starts_with(k))?;
+            Some(s[k.len_utf8()..].trim().trim_matches('"').to_owned())
+        };
+        let list = name == "LISTNUM";
+        let set = if list {
+            let own = code.split('\\').next().unwrap_or("");
+            let own = own.split_whitespace().nth(1).unwrap_or("NumberDefault");
+            own.trim_matches('"').to_lowercase()
+        } else {
+            String::new()
+        };
+        let level = if list {
+            let l = switch('l').and_then(|l| number(&l)).unwrap_or(1.0);
+            (l.max(1.0) as usize - 1).min(8)
+        } else {
+            self.outline.map_or(8, |l| l.min(8))
+        };
+        let counts = self.counts.entry(format!("{name} {set}")).or_default();
+        let start = list.then(|| switch('s').and_then(|s| number(&s))).flatten();
+        let n = start.map_or(counts[level].unwrap_or(0) + 1, |s| s as i64);
+        counts[level] = Some(n);
+        counts[level + 1..].fill(None);
+        let one = |(a, kind, b): (&str, &str, &str)| format!("{a}{}{b}", numbers::count(n, kind));
+        if name == "AUTONUMLGL" || set == "legaldefault" {
+            // 正文里的只写自己的数，标题连着上面几级。
+            let from = if !list && self.outline.is_none() {
+                8
+            } else {
+                0
+            };
+            let v: Vec<String> = counts[from..=level]
+                .iter()
+                .map(|c| c.unwrap_or(1).to_string())
+                .collect();
+            let mark = switch('s').filter(|s| !list && !s.is_empty());
+            let end = if code.contains("\\e") { "" } else { "." };
+            v.join(mark.as_deref().unwrap_or(".")) + end
+        } else if name == "AUTONUMOUT" || set == "outlinedefault" {
+            let body = !list && self.outline.is_none();
+            one(OUTLINE[if body { 0 } else { level }])
+        } else if list {
+            one(LIST[level])
+        } else {
+            let mark = switch('s').filter(|s| !s.is_empty());
+            format!("{n}{}", mark.as_deref().unwrap_or("."))
         }
     }
 
@@ -2083,6 +2220,9 @@ impl Word {
         } else {
             shapes::tree(data, None, look, kit, self)
         };
+        if inner.is_empty() && !data.kids.is_empty() && !own {
+            inner = shapes::graphic(data, w, h, look, kit, self);
+        }
         if !inner.contains(r#"role="img""#) {
             inner = shapes::tell(inner, d.kid("docPr").and_then(|p| shapes::said(p)));
         }
@@ -2153,10 +2293,28 @@ impl Word {
     /// 老的 VML 图形：图片、文本框、艺术字（水印）。
     fn picture(&mut self, e: &El, look: &Look<'_>, kit: &mut Kit) -> String {
         let mut out = String::new();
+        // 嵌入的对象画出来的是它的预览图；没有图的，占着原来的大小写一句。
+        let blank = e.is("object")
+            && e.find("imagedata").is_none()
+            && e.kid("drawing").is_none()
+            && (e.find("OLEObject").is_some() || e.find("objectEmbed").is_some());
         for k in &e.kids {
-            if vml::is_shape(&k.name) {
+            if vml::is_shape(&k.name) && !blank {
                 out.push_str(&self.vml(k, None, look, kit));
+            } else if k.is("drawing") {
+                out.push_str(&self.drawing(k, look, kit));
             }
+        }
+        if blank {
+            let side = |n: &str, d: f64| e.num(n).map_or(d, |v| v / 20.0).clamp(12.0, 1000.0);
+            let (w, h) = (side("dxaOrig", 160.0), side("dyaOrig", 40.0));
+            let _ = write!(
+                out,
+                r#"<span class="il" style="width:{}pt;height:{}pt">{}</span>"#,
+                r2(w),
+                r2(h),
+                shapes::note(t!("嵌入对象，不支持显示"), w, h)
+            );
         }
         out
     }
@@ -2809,6 +2967,25 @@ impl Word {
                 let _ = write!(html, r#" style="block-size:{}pt""#, r2(h));
             }
             html.push('>');
+            // 这一行自己的边框和边距；前后几行写的一样，就当作一张小表。
+            let except = |i: usize| rows.get(i).and_then(|r| r.0.kid("tblPrEx"));
+            let own_edges = except(r).and_then(|e| e.kid("tblBorders"));
+            let apart = |i: Option<usize>| {
+                let other = i.and_then(except).and_then(|e| e.kid("tblBorders"));
+                // 比内容：同样的几行各有各的一份。
+                format!("{other:?}") != format!("{own_edges:?}")
+            };
+            let own_pad = except(r).and_then(|e| e.kid("tblCellMar"));
+            // Word 里一行的上边距是一样的，取最大的那个。
+            let head = cells
+                .iter()
+                .map(|c| {
+                    let own = c.e.down("tcPr/tcMar");
+                    margin(own, "top", "top")
+                        .or(margin(own_pad, "top", "top"))
+                        .unwrap_or(pad[0])
+                })
+                .fold(0.0, f64::max);
             let mut at = 0;
             for c in cells {
                 if c.col > at {
@@ -2871,6 +3048,18 @@ impl Word {
                             return edge(k, look, false);
                         }
                     }
+                    let whole = match name {
+                        "top" => outer || apart(r.checked_sub(1)),
+                        "bottom" => outer || apart(Some(r + down)),
+                        _ => outer,
+                    };
+                    let here = own_edges.and_then(|b| {
+                        b.kid(if whole { name } else { inside })
+                            .or_else(|| b.kid(alt).filter(|_| whole))
+                    });
+                    if here.is_some() {
+                        return edge(here, look, false);
+                    }
                     let b = tables.iter().chain(&base).find_map(of);
                     edge(b.as_ref(), look, false)
                 };
@@ -2923,11 +3112,14 @@ impl Word {
                     ("bottom", "bottom"),
                     ("left", "start"),
                 ];
-                let pads: Vec<f64> = pads
+                let mut pads: Vec<f64> = pads
                     .iter()
                     .zip(pad)
-                    .map(|((n, a), d)| margin(mar, n, a).unwrap_or(d))
+                    .map(|((n, a), d)| margin(mar, n, a).or(margin(own_pad, n, a)).unwrap_or(d))
                     .collect();
+                if !self.open {
+                    pads[0] = head;
+                }
                 let _ = write!(
                     css,
                     "padding-block:{}pt {}pt;padding-inline:{}pt {}pt;",
@@ -2944,6 +3136,20 @@ impl Word {
                             .iter()
                             .find_map(|s| shading(s.down("tcPr/shd"), look))
                     });
+                // 开放文档的单元格底图：铺满、平铺，或者只放一张。
+                if let Some(i) = own.and_then(|o| o.kid("cellImage"))
+                    && let Some(path) = i.at("r:embed").and_then(|id| look.rels.target(id))
+                    && let Some(n) = kit.picture(path)
+                {
+                    slant.push(match i.at("how") {
+                        Some("stretch") => format!("var(--p{n}) 0 0/100% 100% no-repeat"),
+                        Some("no-repeat") => format!(
+                            "var(--p{n}) {} no-repeat",
+                            escape(i.at("at").unwrap_or("center"))
+                        ),
+                        _ => format!("var(--p{n})"),
+                    });
+                }
                 if let Some(c) = shade {
                     slant.push(c.css());
                 }
@@ -3211,8 +3417,14 @@ impl Word {
                 }
             }
         }
+        // 只围首页，或者除了首页都围。
+        let only = match s.kid("pgBorders").and_then(|b| b.at("display")) {
+            Some("firstPage") => 1,
+            Some("notFirstPage") => 2,
+            _ => 0,
+        };
         format!(
-            r#""w":{},"h":{},"mt":{},"mr":{},"mb":{},"ml":{},"hd":{},"ft":{},"cols":[{}],"edges":{},"tb":{}"#,
+            r#""w":{},"h":{},"mt":{},"mr":{},"mb":{},"ml":{},"hd":{},"ft":{},"cols":[{}],"edges":{},"only":{only},"tb":{}"#,
             r2(w),
             r2(h),
             r2(mar("top", 1440.0)),
@@ -3591,6 +3803,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         base_p: sheet.down("docDefaults/pPrDefault/pPr").cloned(),
         nums: numbering(part("numbering").as_ref(), &number_rels),
         counts: HashMap::new(),
+        outline: None,
         grid: None,
         char_space: 0.0,
         lang,
@@ -3680,6 +3893,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
         rels,
         ph: None,
         group: None,
+        cast: None,
     };
     let room = |s: &El| {
         let get = |a: &str, b: &str, d: f64| s.kid(a).and_then(|e| e.num(b)).unwrap_or(d) / 20.0;
@@ -4008,6 +4222,52 @@ mod tests {
         );
         assert!(h.contains('☒') && h.contains('☐'), "{h}");
         assert!(h.contains(">乙<") && !h.contains('甲'), "{h}");
+    }
+
+    #[test]
+    fn numbers_the_file_does_not_keep() {
+        let f = |code: &str| {
+            format!(
+                r#"<r><fldChar fldCharType="begin"/></r><r><instrText> {code} </instrText></r><r><fldChar fldCharType="end"/></r>"#
+            )
+        };
+        let h = page(
+            &format!(
+                r#"<p>{}{}{}</p><p>{}{}</p><p>{}</p>"#,
+                f("AUTONUM"),
+                f("LISTNUM"),
+                f("LISTNUM \\l 2"),
+                f("AUTONUM"),
+                f("LISTNUM LegalDefault \\l 2"),
+                f("PAGE \\* ROMAN"),
+            ),
+            "",
+        );
+        for w in [
+            ">1.<",
+            ">1)<",
+            ">a)<",
+            ">2.<",
+            ">1.1.<",
+            r#"data-n='["I","II""#,
+        ] {
+            assert!(h.contains(w), "{w}: {h}");
+        }
+    }
+
+    #[test]
+    fn bars_and_rows_that_differ() {
+        let h = page(
+            r#"<p><pPr><pBdr><bar val="single" sz="24" space="0" color="FF0000"/></pBdr><tabs><tab val="bar" pos="2000"/></tabs></pPr><r><t>字</t></r></p>
+            <tbl><tblPr><tblBorders><top val="single" sz="4"/><insideV val="single" sz="4"/></tblBorders></tblPr><tblGrid><gridCol w="2000"/><gridCol w="2000"/></tblGrid>
+            <tr><tblPrEx><tblBorders><top val="single" sz="16" color="00FF00"/><insideV val="nil"/></tblBorders></tblPrEx><tc><tcPr><tcMar><top w="200"/></tcMar></tcPr><p/></tc><tc><p/></tc></tr>
+            <tr><tc><p/></tc><tc><p/></tc></tr></tbl>"#,
+            "",
+        );
+        assert!(h.contains("border-inline-start:3pt solid #ff0000"), "{h}");
+        assert!(h.contains("background-position:100pt 0"), "{h}");
+        assert!(h.contains("2pt solid #00ff00"), "{h}");
+        assert_eq!(h.matches("padding-block:10pt 0pt").count(), 1, "{h}");
     }
 
     #[test]

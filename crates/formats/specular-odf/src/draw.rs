@@ -545,7 +545,11 @@ impl<'a> Ctx<'a> {
                             len_attr(c, "y2").unwrap_or(0.0),
                         );
                         path.move_to(p0);
-                        path.line_to(p1);
+                        if name == "connector" {
+                            route(c, p0, p1, &mut path);
+                        } else {
+                            path.line_to(p1);
+                        }
                     }
                     let t = attr(c, "transform").map_or(Affine::IDENTITY, parse_transform);
                     let p = Placed {
@@ -1566,8 +1570,7 @@ impl<'a> Ctx<'a> {
             Some("middle") => VAlign::Middle,
             Some("bottom") => VAlign::Bottom,
             Some("top") | Some("justify") => VAlign::Top,
-            _ if frame => VAlign::Top,
-            _ => VAlign::Middle,
+            _ => VAlign::Top,
         };
         let mut t = TextBlock::new(
             p.xf * Affine::translate((r.x0, r.y0)),
@@ -2122,6 +2125,47 @@ fn regular_polygon(n: Node, w: f64, h: f64) -> BezPath {
     p
 }
 
+/// A connector without its stored path, from `p0` (already moved to) to `p1`: straight, or
+/// leaving and arriving squarely by the sides its glue points name (0 top, 1 right, 2 bottom,
+/// 3 left), else along the longer way.
+fn route(n: Node, p0: Point, p1: Point, path: &mut BezPath) {
+    let long = (p1.x - p0.x).abs() >= (p1.y - p0.y).abs();
+    let across = |k: &str| match attr(n, k) {
+        Some("0" | "2") => false,
+        Some("1" | "3") => true,
+        _ => long,
+    };
+    let (out, back) = (across("start-glue-point"), across("end-glue-point"));
+    let mid = p0.midpoint(p1);
+    match attr(n, "type") {
+        Some("line") => {}
+        Some("curve") => {
+            let pull = |p: Point, across: bool| {
+                if across {
+                    Point::new(mid.x, p.y)
+                } else {
+                    Point::new(p.x, mid.y)
+                }
+            };
+            path.curve_to(pull(p0, out), pull(p1, back), p1);
+            return;
+        }
+        _ => match (out, back) {
+            (true, true) => {
+                path.line_to((mid.x, p0.y));
+                path.line_to((mid.x, p1.y));
+            }
+            (false, false) => {
+                path.line_to((p0.x, mid.y));
+                path.line_to((p1.x, mid.y));
+            }
+            (true, false) => path.line_to((p1.x, p0.y)),
+            (false, true) => path.line_to((p0.x, p1.y)),
+        },
+    }
+    path.line_to(p1);
+}
+
 /// A gradient angle: degrees, with a bare number in tenths of a degree (ODF 1.2).
 fn gradient_angle(s: &str) -> f64 {
     let t = s.trim();
@@ -2142,6 +2186,54 @@ fn intensity(c: [u8; 4], k: f64) -> [u8; 4] {
         (f64::from(c[2]) * k).round() as u8,
         c[3],
     ]
+}
+
+/// Pixels a side of a gradient drawn as an image.
+const GRADIENT_SIDE: u32 = 384;
+
+/// A gradient in nested rectangles round `centre`, `across`/`down` from it to where the start
+/// colour begins, turned by `angle`: no paint has that form, so it is an image over `bbox`.
+fn nested(
+    bbox: Rect,
+    centre: Point,
+    (across, down): (f64, f64),
+    angle: f64,
+    stops: &[Stop],
+    xf: Affine,
+) -> Option<Paint> {
+    let n = GRADIENT_SIDE;
+    let step = Affine::translate((bbox.x0, bbox.y0))
+        * Affine::scale_non_uniform(bbox.width() / f64::from(n), bbox.height() / f64::from(n));
+    let back = Affine::rotate(angle) * Affine::translate(-centre.to_vec2()) * step;
+    let mut data = Vec::with_capacity((n * n * 4) as usize);
+    for y in 0..n {
+        for x in 0..n {
+            let p = back * Point::new(f64::from(x) + 0.5, f64::from(y) + 0.5);
+            let t = (p.x.abs() / across.max(1e-6)).max(p.y.abs() / down.max(1e-6)) as f32;
+            data.extend(at_offset(stops, t));
+        }
+    }
+    Some(Paint::Image {
+        image: Arc::new(Image::from_rgba(n, n, data)?),
+        transform: xf * step,
+        repeat: false,
+    })
+}
+
+/// The colour of `stops` (in order) at `t`.
+fn at_offset(stops: &[Stop], t: f32) -> [u8; 4] {
+    let next = stops.iter().position(|s| s.offset >= t);
+    let (a, b) = match next {
+        Some(0) => (&stops[0], &stops[0]),
+        Some(i) => (&stops[i - 1], &stops[i]),
+        None => return stops.last().map_or([0; 4], |s| s.color),
+    };
+    let k = (t - a.offset) / (b.offset - a.offset).max(1e-6);
+    let k = k.clamp(0.0, 1.0);
+    std::array::from_fn(|i| {
+        let (a, b) = (f32::from(a.color[i]), f32::from(b.color[i]));
+        (a + (b - a) * k).round() as u8
+    })
 }
 
 /// A `draw:gradient` over `bbox` (box space), as a drawpage paint in page space.
@@ -2225,7 +2317,26 @@ fn gradient(a: &Props, stops: &[(f64, String)], xf: Affine, bbox: Rect) -> Paint
                     h / 2.0 * std::f64::consts::SQRT_2,
                 ),
             };
-            let s = vec![st(0.0, end), st(1.0 - border, start), st(1.0, start)];
+            let s = if multi.len() >= 2 {
+                // From the outside in, as they are written.
+                let place = |s: &Stop| st((1.0 - s.offset) * (1.0 - border), s.color);
+                multi.iter().rev().map(place).collect()
+            } else {
+                vec![st(0.0, end), st(1.0 - border, start), st(1.0, start)]
+            };
+            if matches!(style, "square" | "rectangular") {
+                let (w, h) = if style == "square" {
+                    (w.max(h), w.max(h))
+                } else {
+                    (w, h)
+                };
+                // Turned, it still reaches the corners.
+                let (sin, cos) = (angle.sin().abs(), angle.cos().abs());
+                let half = ((w * cos + h * sin) / 2.0, (h * cos + w * sin) / 2.0);
+                if let Some(p) = nested(bbox, centre, half, angle, &s, xf) {
+                    return p;
+                }
+            }
             Paint::Radial {
                 transform: xf
                     * Affine::translate(centre.to_vec2())

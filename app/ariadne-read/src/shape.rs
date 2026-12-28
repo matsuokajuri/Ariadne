@@ -44,6 +44,10 @@ pub fn shape(s: &dyn Session) -> Shape {
     if paper(s).is_some() {
         return Shape::Paper;
     }
+    // 扫描成的文档，只有一页也是文档：可以查找、选字。
+    if format == Format::Djvu {
+        return Shape::Paper;
+    }
     if s.page_count() < 2 {
         return Shape::Whole;
     }
@@ -59,8 +63,8 @@ pub fn shape(s: &dyn Session) -> Shape {
         return Shape::Scan;
     }
     match format {
-        // 扫描的文件多半存成这两种。
-        Format::Tiff | Format::Djvu => Shape::Paper,
+        // 扫描的文件也常存成这种。
+        Format::Tiff => Shape::Paper,
         _ => Shape::Parts,
     }
 }

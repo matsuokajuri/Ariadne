@@ -1,7 +1,9 @@
 //! Markdown to XHTML: the CommonMark blocks (ATX and setext headings, paragraphs, block
 //! quotes, ordered and bullet lists, fenced and indented code, thematic breaks) and inlines
 //! (emphasis, strong, code spans, links, images, autolinks, hard breaks, backslash escapes,
-//! entities), with GitHub's tables, strikethrough, task lists, footnotes and alerts, and
+//! entities), with GitHub's tables, strikethrough, task lists, footnotes, alerts and
+//! `:emoji:`, what other writers added to it (`==mark==`, `++inserted++`, `H~2~O`, `x^2^`,
+//! `[TOC]`, definition lists, `[[links]]` to pages), and
 //! formulas (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`, ```` ```math ````; [`crate::tex`]).
 //!
 //! Links are shown, never followed: their text is underlined. Images load only from local
@@ -10,6 +12,7 @@
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
+use std::sync::{LazyLock, OnceLock};
 
 use specular_epub::{HtmlSection, html_escape as esc, unescape};
 
@@ -53,6 +56,8 @@ code{background:#f3f3f3}\n\
 blockquote{margin-left:1em;padding-left:0.8em;border-left:3px solid #ccc;color:#555}\n\
 table{margin:0.8em 0;border-collapse:collapse}\n\
 td,th{border:1px solid #bbb;padding:0.2em 0.5em}\n\
+dt{margin-top:0.6em}\n\
+p.toc{margin:0.15em 0}\n\
 u.link{color:#1a5fb4}\n\
 a.link{color:#1a5fb4;text-decoration:underline}\n\
 summary{font-weight:600}\n\
@@ -70,6 +75,40 @@ p.important{color:#8250df}\n\
 p.warning{color:#9a6700}\n\
 p.caution{color:#cf222e}\n\
 p.missing,span.missing{color:#777;font-style:italic}\n";
+
+/// Colours code: its XHTML, given the language a block of it names; `None` where that is not
+/// known.
+pub type Painter = fn(&str, &str) -> Option<String>;
+
+static PAINTER: OnceLock<Painter> = OnceLock::new();
+
+/// Sets the [`Painter`] of code; the first one stays.
+pub fn use_painter(p: Painter) {
+    let _ = PAINTER.set(p);
+}
+
+/// The XHTML of `code` in the language `lang`: coloured, where that can be done.
+pub fn painted(lang: &str, code: &str) -> String {
+    // `{.python}`, `js{1,3}`, `rust,ignore`, `py title=x`.
+    let name = lang.trim_start_matches(['{', '.', ' ']);
+    let name = name.split([' ', '{', '}', ',', ':']).next().unwrap_or("");
+    let paint = PAINTER.get().filter(|_| !name.is_empty());
+    paint
+        .and_then(|p| p(name, code))
+        .unwrap_or_else(|| esc(code))
+}
+
+/// The emoji of a name between colons.
+fn emoji(name: &str) -> Option<&'static str> {
+    static ALL: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+        let lines = include_str!("emoji.txt").lines();
+        lines
+            .filter_map(|l| l.split_once(' '))
+            .flat_map(|(e, names)| names.split(' ').map(move |n| (n, e)))
+            .collect()
+    });
+    ALL.get(name).copied()
+}
 
 /// Loads a picture by the path the document gives (relative to it); `None` when it cannot.
 pub type PictureLoader<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
@@ -716,7 +755,7 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
             } else {
                 out.push_str("<code>");
             }
-            out.push_str(&esc(&code.join("\n")));
+            out.push_str(&painted(info, &code.join("\n")));
             out.push_str("</code></pre>\n");
             continue;
         }
@@ -827,6 +866,15 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
             out.push_str("</table>\n");
             continue;
         }
+        if is_toc(l) && lines.get(i + 1).is_none_or(|l| l.trim().is_empty()) {
+            out.push_str(TOC);
+            i += 1;
+            continue;
+        }
+        if let Some(end) = definitions(lines, i, ctx, out, depth) {
+            i = end;
+            continue;
+        }
         // A paragraph, or a setext heading.
         let mut para = vec![l.trim_start()];
         i += 1;
@@ -860,6 +908,118 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
                 out.push_str("</p>\n");
             }
         }
+    }
+}
+
+/// Where the list of the headings goes; no document writes this itself.
+const TOC: &str = "<div class=\"toc\"></div>\n";
+
+fn is_toc(l: &str) -> bool {
+    let l = l.trim();
+    ["[toc]", "[[toc]]", "[[_toc_]]"]
+        .iter()
+        .any(|t| l.eq_ignore_ascii_case(t))
+}
+
+/// The list of the headings, each a link to its own.
+fn contents(headings: &[(String, String, u32)]) -> String {
+    let least = headings.iter().map(|h| h.2).min().unwrap_or(0);
+    let mut out = String::new();
+    for (text, id, depth) in headings {
+        out.push_str(&format!(
+            "<p class=\"toc\" style=\"margin-left:{}em\"><a class=\"link\" href=\"#{id}\">{}</a></p>\n",
+            (depth - least) * 2,
+            esc(text)
+        ));
+    }
+    out
+}
+
+/// What a line that says what the one before it means begins with (`: `), taken off, and how
+/// far in its text begins.
+fn defines(l: &str) -> Option<(&str, usize)> {
+    let rest = l.trim_start().strip_prefix(':').filter(|_| indent(l) < 4)?;
+    let gap = indent(rest);
+    (gap > 0 && !rest.trim().is_empty()).then(|| (rest.trim_start(), indent(l) + 1 + gap.min(4)))
+}
+
+/// Terms with what they mean, from line `i` on; the line after them.
+fn definitions(
+    lines: &[&str],
+    mut i: usize,
+    ctx: &mut Ctx,
+    out: &mut String,
+    depth: usize,
+) -> Option<usize> {
+    // The line of the first meaning, right after the term or with a blank one between.
+    let after = |i: usize| {
+        let term = lines.get(i)?;
+        if term.trim().is_empty() || starts_block(term) || defines(term).is_some() {
+            return None;
+        }
+        let at = i + 1 + usize::from(lines.get(i + 1)?.trim().is_empty());
+        defines(lines.get(at)?).map(|_| at)
+    };
+    let mut at = after(i)?;
+    out.push_str("<dl>");
+    loop {
+        out.push_str("<dt>");
+        inline(lines[i].trim(), ctx, out);
+        out.push_str("</dt>\n");
+        i = at;
+        while let Some((first, col)) = lines.get(i).and_then(|l| defines(l)) {
+            let mut own = vec![first];
+            i += 1;
+            while let Some(l) = lines.get(i) {
+                let blank = l.trim().is_empty();
+                let goes_on = if blank {
+                    lines
+                        .get(i + 1)
+                        .is_some_and(|l| indent(l) >= 2 && !l.trim().is_empty())
+                } else {
+                    indent(l) >= 2
+                        || !own.last().is_none_or(|l| l.trim().is_empty())
+                            && defines(l).is_none()
+                            && !starts_block(l)
+                };
+                if !goes_on {
+                    break;
+                }
+                own.push(if blank { "" } else { dedent(l, col) });
+                i += 1;
+            }
+            let mut body = String::new();
+            blocks(&own, ctx, &mut body, depth + 1);
+            out.push_str("<dd>");
+            out.push_str(&tight(&body));
+            out.push_str("</dd>\n");
+            // Another meaning may stand apart.
+            if lines.get(i).is_some_and(|l| l.trim().is_empty())
+                && lines.get(i + 1).is_some_and(|l| defines(l).is_some())
+            {
+                i += 1;
+            }
+        }
+        let mut next = i;
+        while lines.get(next).is_some_and(|l| l.trim().is_empty()) {
+            next += 1;
+        }
+        let Some(first) = after(next) else { break };
+        (i, at) = (next, first);
+    }
+    out.push_str("</dl>\n");
+    Some(i)
+}
+
+/// `body` with what its first paragraph says standing by itself, as in a list whose items
+/// have no blank lines between them.
+fn tight(body: &str) -> String {
+    let parts = body
+        .strip_prefix("<p>")
+        .and_then(|b| b.split_once("</p>\n"));
+    match parts {
+        Some((first, rest)) => format!("{first}{rest}"),
+        None => body.to_owned(),
     }
 }
 
@@ -1114,18 +1274,27 @@ fn list(
     for item in items {
         out.push_str("<li>");
         let (check, item) = task(item);
-        if let Some(done) = check {
-            out.push_str(if done { "☑ " } else { "☐ " });
-        }
+        let mark = check.map_or("", |done| if done { "☑ " } else { "☐ " });
         let simple = !loose
             && item
                 .iter()
                 .all(|l| !l.trim().is_empty() && !starts_block(l) && indent(l) < 4)
             && (0..item.len()).all(|i| table_start(&item[i..]).is_none());
         if simple {
+            out.push_str(mark);
             inline(item.join("\n").trim(), ctx, out);
         } else {
-            blocks(&item, ctx, out, depth + 1);
+            let mut body = String::new();
+            blocks(&item, ctx, &mut body, depth + 1);
+            if !loose {
+                body = tight(&body);
+            }
+            // The box stands in the line of the words.
+            let words = body.strip_prefix("<p>").filter(|_| !mark.is_empty());
+            match words {
+                Some(rest) => out.push_str(&format!("<p>{mark}{rest}")),
+                None => out.push_str(&format!("{mark}{body}")),
+            }
         }
         out.push_str("</li>\n");
     }
@@ -1203,7 +1372,10 @@ impl<'a> Ctx<'a> {
 
     /// The document whose body was written.
     fn rendered(self, body: &str) -> Rendered {
-        let (body, headings) = number_headings(body);
+        let (mut body, headings) = number_headings(body);
+        if body.contains(TOC) {
+            body = body.replace(TOC, &contents(&headings));
+        }
         Rendered {
             title: headings.first().map(|h| h.0.clone()),
             section: HtmlSection { body, headings },
@@ -1583,7 +1755,47 @@ fn inline(s: &str, ctx: &mut Ctx, out: &mut String) {
     inline_depth(s, ctx, out, 0);
 }
 
-/// A run of `*`, `_` or `~` that may start or end emphasis.
+/// A page of the same folder named between double brackets at the start of `s`
+/// (`[[Page#Heading|its name here]]`): where that is, what to show for it, and the length.
+fn wiki_at(s: &str) -> Option<(&str, &str, usize)> {
+    let rest = s.strip_prefix("[[")?;
+    let end = rest.find("]]")?;
+    let own = &rest[..end];
+    let spaced = own.starts_with(char::is_whitespace) || own.ends_with(char::is_whitespace);
+    if spaced || own.contains(['[', ']', '\n']) || !own.contains(char::is_alphabetic) {
+        return None;
+    }
+    let (to, shown) = own.split_once('|').unwrap_or((own, own));
+    Some((to.trim(), shown.trim(), end + 4))
+}
+
+/// The address of the page `to`: names without an extension are those of notes.
+fn wiki_page(to: &str) -> String {
+    let (page, place) = to.split_once('#').map_or((to, None), |(p, h)| (p, Some(h)));
+    let last = page.rsplit(['/', '\\']).next().unwrap_or(page);
+    let ext = last.rsplit_once('.').map_or("", |e| e.1);
+    let named = page.is_empty()
+        || (1..=5).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric());
+    let place = place.map_or_else(String::new, |h| format!("#{h}"));
+    format!("{page}{}{place}", if named { "" } else { ".md" })
+}
+
+/// Letters between two single marks `c` at the start of `s`, few and without a space: how
+/// `x^2^` and `H~2~O` are written.
+fn raised(s: &str, before: Option<char>, c: char) -> Option<&str> {
+    before.filter(|b| b.is_alphanumeric() || matches!(b, ')' | '\'' | '′'))?;
+    let rest = s.strip_prefix(c)?;
+    let end = rest.find(c)?;
+    let own = &rest[..end];
+    let fine = |c: char| c.is_alphanumeric() || "+-−,.()*/=".contains(c);
+    (!own.is_empty()
+        && own.chars().count() <= 20
+        && own.chars().all(fine)
+        && !rest[end + 1..].starts_with(c))
+    .then_some(own)
+}
+
+/// A run of `*`, `_`, `~`, `=` or `+` that may start or end emphasis.
 struct Run {
     /// Where it is in the markup written.
     at: usize,
@@ -1652,6 +1864,8 @@ fn emphasize(runs: &mut [Run]) {
         let n = runs[o].left.min(runs[i].left).min(2);
         let tag = match (runs[i].c, n) {
             (b'~', _) => "del",
+            (b'=', _) => "mark",
+            (b'+', _) => "ins",
             (_, 1) => "em",
             _ => "strong",
         };
@@ -1813,18 +2027,38 @@ fn inline_depth(s: &str, ctx: &mut Ctx, end: &mut String, depth: usize) {
                     }
                 }
             }
-            b'!' if b.get(i + 1) == Some(&b'[') => match link_at(&s[i + 1..], ctx) {
-                Some((alt, dest, used)) => {
-                    flush(&mut text, out);
-                    let alt_plain = alt.replace(['*', '_', '`'], "");
-                    ctx.image(&dest, &alt_plain, "", out);
-                    i += 1 + used;
+            b'!' if b.get(i + 1) == Some(&b'[') => {
+                match (link_at(&s[i + 1..], ctx), wiki_at(&s[i + 1..])) {
+                    (Some((alt, dest, used)), _) => {
+                        flush(&mut text, out);
+                        let alt_plain = alt.replace(['*', '_', '`'], "");
+                        ctx.image(&dest, &alt_plain, "", out);
+                        i += 1 + used;
+                    }
+                    (None, Some((to, shown, used))) => {
+                        flush(&mut text, out);
+                        let page = wiki_page(to);
+                        let kind = page.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+                        if PICTURES.contains(&kind.as_str()) {
+                            // `![[a.png|300]]` is how wide it is.
+                            let wide = shown.split('x').next().and_then(|w| w.parse::<u32>().ok());
+                            let wide = wide.filter(|_| shown != to);
+                            let wide = wide.map_or_else(String::new, |w| format!(" width=\"{w}\""));
+                            let alt = if wide.is_empty() { shown } else { to };
+                            ctx.image(&page, alt, &wide, out);
+                        } else {
+                            let end = open_link(&page, out);
+                            out.push_str(&esc(shown));
+                            out.push_str(end);
+                        }
+                        i += 1 + used;
+                    }
+                    (None, None) => {
+                        text.push('!');
+                        i += 1;
+                    }
                 }
-                None => {
-                    text.push('!');
-                    i += 1;
-                }
-            },
+            }
             b'[' if let Some((n, before, used)) = note_at(&s[i..], ctx) => {
                 flush(&mut text, out);
                 let again = if before > 0 {
@@ -1845,11 +2079,24 @@ fn inline_depth(s: &str, ctx: &mut Ctx, end: &mut String, depth: usize) {
                     out.push_str(end);
                     i += used;
                 }
-                None => {
-                    text.push('[');
-                    i += 1;
-                }
+                None => match wiki_at(&s[i..]) {
+                    Some((to, shown, used)) => {
+                        flush(&mut text, out);
+                        let end = open_link(&wiki_page(to), out);
+                        out.push_str(&esc(shown));
+                        out.push_str(end);
+                        i += used;
+                    }
+                    None => {
+                        text.push('[');
+                        i += 1;
+                    }
+                },
             },
+            b':' if let Some((e, used)) = emoji_at(&s[i..], s[..i].chars().next_back()) => {
+                text.push_str(e);
+                i += used;
+            }
             b'<' => {
                 // An autolink `<https://…>` or `<a@b.c>`.
                 let rest = &s[i + 1..];
@@ -1892,11 +2139,29 @@ fn inline_depth(s: &str, ctx: &mut Ctx, end: &mut String, depth: usize) {
                     i += 1;
                 }
             },
-            b'*' | b'_' | b'~' => {
+            b'^' if let Some(own) = raised(&s[i..], s[..i].chars().next_back(), '^') => {
+                flush(&mut text, out);
+                out.push_str(&format!("<sup>{}</sup>", esc(own)));
+                i += own.len() + 2;
+            }
+            b'~' if let Some((tag, own)) = single(&s[i..], s[..i].chars().next_back()) => {
+                flush(&mut text, out);
+                out.push_str(&format!("<{tag}>"));
+                inline_depth(own, ctx, out, depth + 1);
+                out.push_str(&format!("</{tag}>"));
+                i += own.len() + 2;
+            }
+            b'*' | b'_' | b'~' | b'=' | b'+' => {
                 let n = s[i..].bytes().take_while(|&x| x == c).count();
                 let (before, after) = (s[..i].chars().next_back(), s[i + n..].chars().next());
-                let (opens, closes) = flanks(c, before, after);
-                if (opens || closes) && (c != b'~' || n == 2) {
+                let (mut opens, mut closes) = flanks(c, before, after);
+                if matches!(c, b'=' | b'+') {
+                    // `a==b`, `i++`.
+                    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+                    opens &= !word(before);
+                    closes &= !word(after);
+                }
+                if (opens || closes) && (matches!(c, b'*' | b'_') || n == 2) {
                     flush(&mut text, out);
                     runs.push(Run {
                         at: out.len(),
@@ -1958,6 +2223,40 @@ fn inline_depth(s: &str, ctx: &mut Ctx, end: &mut String, depth: usize) {
     end.push_str(&made[from..]);
 }
 
+/// The extensions of pictures.
+const PICTURES: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "svg", "webp", "bmp", "avif", "jfif", "tif", "tiff", "ico",
+];
+
+/// An emoji by its name (`:smile:`) at the start of `s`, and the length of that.
+fn emoji_at(s: &str, before: Option<char>) -> Option<(&'static str, usize)> {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+    let rest = s.strip_prefix(':').filter(|_| !word(before))?;
+    let inside = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "_+-".contains(c);
+    let end = rest.find(|c| !inside(c)).filter(|e| (1..=40).contains(e))?;
+    let after = rest[end..].strip_prefix(':')?;
+    let found = emoji(&rest[..end]).filter(|_| !word(after.chars().next()))?;
+    Some((found, end + 2))
+}
+
+/// What stands between two single `~` at the start of `s`, and which element that is: a few
+/// letters right after another are written low (`H~2~O`), words by themselves struck out.
+fn single(s: &str, before: Option<char>) -> Option<(&'static str, &str)> {
+    let rest = s.strip_prefix('~').filter(|r| !r.starts_with('~'))?;
+    if before.is_some_and(|c| c.is_ascii_alphabetic() || c == ')') {
+        return Some(("sub", raised(s, before, '~')?));
+    }
+    let apart = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && c != '~');
+    let end = rest.find('~')?;
+    let own = &rest[..end];
+    let fine = apart(before)
+        && apart(rest[end + 1..].chars().next())
+        && !own.starts_with(char::is_whitespace)
+        && !own.ends_with(char::is_whitespace)
+        && !own.contains('\n');
+    (fine && !own.is_empty()).then_some(("del", own))
+}
+
 /// A reference to a footnote (`[^id]`) at the start of `s`: its number, how many there were
 /// before it, and its length.
 fn note_at(s: &str, ctx: &mut Ctx) -> Option<(usize, usize, usize)> {
@@ -1980,6 +2279,81 @@ mod tests {
 
     fn html(md: &str) -> String {
         to_xhtml(md, &|_| None).section.body
+    }
+
+    #[test]
+    fn what_other_writers_added() {
+        let one = |md: &str| {
+            let h = html(md);
+            let h = h.strip_prefix("<p>").unwrap_or(&h);
+            h.strip_suffix("</p>\n").unwrap_or(h).to_owned()
+        };
+        for (md, want) in [
+            (
+                "==高亮== H~2~O x^2^",
+                "<mark>高亮</mark> H<sub>2</sub>O x<sup>2</sup>",
+            ),
+            ("~单波浪~，++下划++", "<del>单波浪</del>，<ins>下划</ins>"),
+            (":smile: :+1: :tada:", "😄 👍 🎉"),
+            // What only looks like them.
+            ("约 10~20，30~40；~5 到 ~6", "约 10~20，30~40；~5 到 ~6"),
+            (
+                "a==b || c==d, i++, C++ 和 C++",
+                "a==b || c==d, i++, C++ 和 C++",
+            ),
+            ("a^b, ^_^ 10:100:5 :nothing:", "a^b, ^_^ 10:100:5 :nothing:"),
+            (
+                "[[ -f x ]] [[1]] [[1,2],[3,4]]",
+                "[[ -f x ]] [[1]] [[1,2],[3,4]]",
+            ),
+        ] {
+            assert_eq!(one(md), want);
+        }
+        assert_eq!(
+            one("[[笔记]] [[a/b.txt|文件]] [[笔记#第二节]]"),
+            "<a class=\"link\" href=\"beside:笔记.md\">笔记</a> \
+             <a class=\"link\" href=\"beside:a/b.txt\">文件</a> \
+             <a class=\"link\" href=\"beside:笔记.md#第二节\">笔记#第二节</a>"
+        );
+        let r = to_xhtml("![[图.png|40]] ![[无.png]]", &|p| {
+            (p == "图.png").then(|| vec![1])
+        });
+        assert!(
+            r.section
+                .body
+                .contains("<img src=\"images/p0\" alt=\"图.png\" width=\"40\"/>"),
+            "{}",
+            r.section.body
+        );
+        assert_eq!((r.pictures.len(), r.missing_pictures), (1, 1));
+    }
+
+    #[test]
+    fn terms_and_contents() {
+        let h = html("甲\n: 一\n: 二\n  接着\n\n乙\n\n: 三\n\n    又\n\n正文：\n下一行\n");
+        assert_eq!(
+            h,
+            "<dl><dt>甲</dt>\n<dd>一</dd>\n<dd>二 接着</dd>\n<dt>乙</dt>\n<dd>三<p>又</p>\n</dd>\n</dl>\n\
+             <p>正文： 下一行</p>\n"
+        );
+        let h = html("[TOC]\n\n## 一\n\n### 二 & 三\n");
+        assert!(
+            h.starts_with(
+                "<p class=\"toc\" style=\"margin-left:0em\"><a class=\"link\" href=\"#h0\">一</a></p>\n\
+                 <p class=\"toc\" style=\"margin-left:2em\"><a class=\"link\" href=\"#h1\">二 &amp; 三</a></p>\n"
+            ),
+            "{h}"
+        );
+    }
+
+    #[test]
+    fn boxes_stand_in_the_line_of_their_words() {
+        assert_eq!(
+            html("- [x] 完成\n  - 嵌套\n- [ ] 未完成\n"),
+            "<ul><li>☑ 完成<ul><li>嵌套</li>\n</ul>\n</li>\n<li>☐ 未完成</li>\n</ul>\n"
+        );
+        let h = html("- [x] 甲\n\n  乙\n");
+        assert_eq!(h, "<ul><li><p>☑ 甲</p>\n<p>乙</p>\n</li>\n</ul>\n");
     }
 
     #[test]

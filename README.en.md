@@ -111,8 +111,8 @@ Decoding is provided by the libraries of [Specular](https://github.com/amazynk/s
 | **Office documents** | Word, Excel, PowerPoint (all formats since version 97, including XLSB and the 2003 XML formats), RTF, CSV, ODT, ODS, ODP | Proprietary WPS Office formats |
 | **Data tables** | SQLite, DBF, Parquet, Arrow | |
 | **Web pages and code** | HTML, MHTML, Jupyter, JSON, common programming languages | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splats | DAE |
-| **Drawings and maps** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splats, DAE | |
+| **Drawings and maps** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Fonts** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medical and scientific** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ No real films in RealVideo 8–10 or HD, the encodings used by most RMVB files, 
 - Flash animations show only the first frame (video in SWF files plays). Dynamic PDF forms (XFA) are reported, but their contents are not shown.
 - Zeiss CZI, Blackmagic BRAW, RED R3D, and ECW and MrSID maps: test samples are missing, or the license terms do not permit it.
 - Video encoded with EVC, AVS2 or AVS3.
+- E-books in the Kindle KFX format. Mermaid diagrams in Markdown are shown as source text.
 
 When the contents of a file could not be read completely (for example, only a preview is available, fonts are missing or some shapes are not shown), a “Content incomplete” mark appears next to the file name; hover over it to see the reason. Support for archives is not planned.
 
@@ -167,6 +168,7 @@ The remaining keys are used to navigate within a file, and their function depend
 | Mouse wheel | Volume | Scroll | Scroll | Zoom |
 
 - Video and music: <kbd>M</kbd> mutes, <kbd>[</kbd> <kbd>]</kbd> slow down and speed up playback, <kbd>V</kbd> shows or hides subtitles, <kbd>Z</kbd> <kbd>X</kbd> show subtitles earlier or later, <kbd>A</kbd> switches the audio track, <kbd>B</kbd> sets the start and then the end of an A-B loop and cancels it on the third press, <kbd>,</kbd> <kbd>.</kbd> go to the previous or next frame.
+- Slide show: type a number and press <kbd>Enter</kbd> to go to that slide, <kbd>B</kbd> shows a black screen, <kbd>W</kbd> a white one.
 - Media keys: while music or a video is open, the play/pause, previous and next media keys on the keyboard work even when Ariadne is in the background. The system media panel and the lock screen show what is playing. This can be turned off in the settings.
 - Pictures, videos and PDFs: <kbd>R</kbd> rotates by 90 degrees. Pictures, drawings and maps: <kbd>D</kbd> measures; pictures also show the color under the pointer. Tables and drawings: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> switch between the tabs at the bottom. Tables: hold <kbd>Shift</kbd> while moving to extend the selection.
 - Tall pictures: the mouse wheel, <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>PgUp</kbd> <kbd>PgDn</kbd> scroll. <kbd>1</kbd> fits the width, and <kbd>0</kbd> shows the whole picture.

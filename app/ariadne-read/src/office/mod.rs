@@ -31,6 +31,7 @@ mod rules;
 mod shapes;
 mod smart;
 pub mod table;
+mod tablestyles;
 mod vml;
 mod xlsx;
 mod xml;

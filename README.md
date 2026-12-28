@@ -111,8 +111,8 @@
 | **办公文档** | Word、Excel、PowerPoint（97 至今的新旧格式，以及 XLSB 和 2003 版 XML）、RTF、CSV、ODT、ODS、ODP | WPS 专有格式 |
 | **数据表** | SQLite、DBF、Parquet、Arrow | |
 | **网页和代码** | HTML、MHTML、Jupyter、JSON、常见的编程语言 | |
-| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯泼溅 | DAE |
-| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles | Visio |
+| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯泼溅、DAE | |
+| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
 | **字体** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
 | **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
 
@@ -132,6 +132,7 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 - Flash 动画仅显示第一帧（SWF 中的视频可以播放）；PDF 动态表单（XFA）仅给出提示，不显示内容。
 - 蔡司的 CZI、Blackmagic 的 BRAW、RED 的 R3D，以及 ECW、MrSID 地图：缺少测试样本或受许可证限制。
 - 使用 EVC、AVS2 和 AVS3 编码的视频。
+- Kindle KFX 格式的电子书；Markdown 中的 Mermaid 图表按原文显示。
 
 文件内容未能完整读取时（例如仅有预览图、缺少字体或部分图形未显示），文件名旁会显示“内容不完整”标记，鼠标悬停时显示具体原因。不计划支持压缩包。
 
@@ -167,6 +168,7 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 | 滚轮 | 音量 | 滚动 | 滚动 | 缩放 |
 
 - 视频和音乐：<kbd>M</kbd> 静音，<kbd>[</kbd> <kbd>]</kbd> 减慢、加快播放，<kbd>V</kbd> 显示或关闭字幕，<kbd>Z</kbd> <kbd>X</kbd> 字幕提前、延后，<kbd>A</kbd> 切换音轨，<kbd>B</kbd> 依次设置 A-B 循环的起点和终点，第三次按下时取消，<kbd>,</kbd> <kbd>.</kbd> 上一帧、下一帧。
+- 放映：输入数字后按 <kbd>Enter</kbd> 转到对应的幻灯片，<kbd>B</kbd> 黑屏，<kbd>W</kbd> 白屏。
 - 媒体键：播放音乐或视频时，即使 Ariadne 位于后台，键盘上的播放/暂停、上一个和下一个媒体键同样有效；系统媒体面板和锁定屏幕上显示正在播放的内容。可在设置中关闭。
 - 图片、视频和 PDF：<kbd>R</kbd> 旋转 90 度。图片、图纸和地图：<kbd>D</kbd> 测量；图片还会显示指针处的颜色。表格和图纸：<kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> 切换底部标签。表格：按住 <kbd>Shift</kbd> 移动可扩展选区。
 - 长图：滚轮、<kbd>↑</kbd> <kbd>↓</kbd> 和 <kbd>PgUp</kbd> <kbd>PgDn</kbd> 用于滚动，<kbd>1</kbd> 适合宽度，<kbd>0</kbd> 显示整张图片。

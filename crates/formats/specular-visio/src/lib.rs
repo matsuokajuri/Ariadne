@@ -22,6 +22,9 @@
 //! as patterns, metafile images (counted in [`Facts::images_not_drawn`]), infinite lines
 //! (counted), formulas (the stored values are used, as Visio writes them).
 //!
+//! **VDX** (and VTX, VSX), the XML drawings of Visio 2003 to 2010, hold the same ShapeSheet in
+//! one plain XML document: [`open_vdx`].
+//!
 //! **VSD** (binary, Visio 5 to 2016) is shown by the preview it stores for file browsers:
 //! [`vsd_preview`] returns that WMF, EMF or DIB for the caller to draw.
 //!
@@ -36,6 +39,7 @@ mod fills;
 mod opc;
 mod sheet;
 mod theme;
+mod vdx;
 mod vsd;
 
 use std::collections::{HashMap, HashSet};
@@ -62,7 +66,7 @@ pub enum Error {
 pub struct Facts {
     /// "drawing", "template" or "stencil".
     pub kind: &'static str,
-    /// "VSDX", "VSTX", "VSSX", "VSDM", "VSTM" or "VSSM".
+    /// "VSDX", "VSTX", "VSSX", "VSDM", "VSTM", "VSSM" or "VDX".
     pub extension: &'static str,
     /// Names of the pages shown, in order.
     pub page_names: Vec<String>,
@@ -199,6 +203,31 @@ fn read_shapes(pkg: &opc::Package, part: &str) -> Result<Vec<Sheet>, Error> {
     Ok(sheet::parse_shapes(doc.root_element(), &mut count))
 }
 
+/// An XML drawing of Visio 2003 to 2010 (VDX, VTX, VSX).
+pub fn probe_vdx(head: &[u8]) -> bool {
+    vdx::probe(head)
+}
+
+/// Reads a VDX/VTX/VSX document into pages.
+pub fn open_vdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, Error> {
+    let (parts, images) = vdx::read(data)?;
+    parts.draw(&|name| images.get(name).cloned(), decode.as_ref())
+}
+
+/// Everything read from a drawing before it is drawn, however it was stored.
+#[derive(Default)]
+struct Parts {
+    facts: Facts,
+    faces: HashMap<u32, String>,
+    palette: Vec<[u8; 3]>,
+    styles: HashMap<u32, Sheet>,
+    theme: theme::Theme,
+    masters: HashMap<u32, Master>,
+    /// The masters a stencil shows: id, name and page sheet.
+    master_order: Vec<(u32, String, Sheet)>,
+    pages: Vec<PageInfo>,
+}
+
 struct PageInfo {
     id: u32,
     name: String,
@@ -222,15 +251,6 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
         }
         return Err(Error::NotVisio);
     }
-    if data.starts_with(b"<?xml") || data.starts_with(b"\xef\xbb\xbf<?xml") {
-        let head = String::from_utf8_lossy(&data[..data.len().min(4096)]);
-        if head.contains("VisioDocument") {
-            return Err(Error::Unsupported(
-                "Visio XML drawing (VDX, Visio 2003–2010): not supported; save it as VSDX".into(),
-            ));
-        }
-        return Err(Error::NotVisio);
-    }
     let pkg = opc::Package::open(data)?;
     // The document part: the package's office document relationship, else the usual name.
     let doc_part = pkg
@@ -243,11 +263,9 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
     if !pkg.has(&doc_part) {
         return Err(Error::NotVisio);
     }
-    let mut facts = Facts {
-        kind: "drawing",
-        extension: "VSDX",
-        ..Facts::default()
-    };
+    let mut parts = Parts::default();
+    let facts = &mut parts.facts;
+    (facts.kind, facts.extension) = ("drawing", "VSDX");
     if let Some(ct) = pkg.text("[Content_Types].xml") {
         let (kind, ext) = if ct.contains("visio.stencil.macroEnabled") {
             ("stencil", "VSSM")
@@ -265,14 +283,13 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
         facts.kind = kind;
         facts.extension = ext;
     }
-    read_props(&pkg, &mut facts);
+    read_props(&pkg, facts);
 
     // document.xml: fonts, colours, style sheets.
     let doc_text = pkg
         .text(&doc_part)
         .ok_or_else(|| Error::Malformed("the document part cannot be read".into()))?;
     let doc = xml::parse(&doc_text).map_err(|e| Error::Malformed(format!("document: {e}")))?;
-    let mut faces = HashMap::new();
     if let Some(f) = element(&doc, "FaceNames") {
         for (i, n) in f.children().filter(Node::is_element).enumerate() {
             let name = n
@@ -280,24 +297,16 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
                 .or_else(|| n.attribute("Name"))
                 .unwrap_or("")
                 .to_string();
-            faces.insert(attr_u32(n, "ID").unwrap_or(i as u32), name);
+            parts
+                .faces
+                .insert(attr_u32(n, "ID").unwrap_or(i as u32), name);
         }
     }
-    let mut palette: Vec<[u8; 3]> = Vec::new();
     if let Some(c) = element(&doc, "Colors") {
         for n in c.children().filter(Node::is_element) {
-            let ix = attr_u32(n, "IX").unwrap_or(palette.len() as u32) as usize;
-            if let Some(rgb) = n.attribute("RGB").and_then(specular_drawpage::hex_color)
-                && ix < 4096
-            {
-                if palette.len() <= ix {
-                    palette.resize(ix + 1, [0, 0, 0]);
-                }
-                palette[ix] = [rgb[0], rgb[1], rgb[2]];
-            }
+            parts.color(attr_u32(n, "IX"), n.attribute("RGB"));
         }
     }
-    let mut styles = HashMap::new();
     if let Some(ss) = element(&doc, "StyleSheets") {
         let mut count = 0;
         for n in ss
@@ -305,7 +314,7 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
             .filter(|c| c.is_element() && c.tag_name().name() == "StyleSheet")
         {
             let s = sheet::parse_sheet(n, &mut count, 1);
-            styles.insert(s.id, s);
+            parts.styles.insert(s.id, s);
         }
     }
     drop(doc);
@@ -317,14 +326,12 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
             .find(|(ty, _)| opc::rel_kind(ty) == kind)
             .map(|(_, t)| t.clone())
     };
-    let theme = rel_target("theme")
+    parts.theme = rel_target("theme")
         .and_then(|p| pkg.text(&p))
         .and_then(|t| xml::parse(&t).ok().map(|d| theme::Theme::parse(&d)))
         .unwrap_or_default();
 
     // Masters.
-    let mut masters: HashMap<u32, Master> = HashMap::new();
-    let mut master_order: Vec<(u32, String, Sheet)> = Vec::new();
     if let Some(mp) = rel_target("masters")
         && let Some(t) = pkg.text(&mp)
     {
@@ -355,15 +362,13 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
                 .map(|p| sheet::parse_sheet(p, &mut count, 1))
                 .unwrap_or_default();
             if m.attribute("Hidden") != Some("1") {
-                master_order.push((id, name, ps));
+                parts.master_order.push((id, name, ps));
             }
-            masters.insert(id, Master { shapes, rels });
+            parts.masters.insert(id, Master { shapes, rels });
         }
     }
-    facts.masters = masters.len();
 
     // Pages.
-    let mut pages_info: Vec<PageInfo> = Vec::new();
     if let Some(pp) = rel_target("pages")
         && let Some(t) = pkg.text(&pp)
     {
@@ -385,8 +390,8 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
                 Some(part) => (read_shapes(&pkg, part)?, simple_rels(&pkg.rels(part))),
                 None => (Vec::new(), HashMap::new()),
             };
-            pages_info.push(PageInfo {
-                id: attr_u32(p, "ID").unwrap_or(pages_info.len() as u32),
+            parts.pages.push(PageInfo {
+                id: attr_u32(p, "ID").unwrap_or(parts.pages.len() as u32),
                 name: p
                     .attribute("Name")
                     .or_else(|| p.attribute("NameU"))
@@ -401,84 +406,118 @@ pub fn open_vsdx(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, 
         }
     }
 
-    let media = |part: &str| pkg.media(part);
-    let mut ctx = Ctx {
-        styles: &styles,
-        masters: &masters,
-        theme: &theme,
-        faces: &faces,
-        palette: &palette,
-        media: &media,
-        decode: decode.as_ref(),
-        images: HashMap::new(),
-        image_pixels: 0,
-        skipped: draw::Skipped::default(),
-        shapes: 0,
-        ops: 0,
-    };
-    let mut pages = Vec::new();
-    let foreground: Vec<&PageInfo> = pages_info.iter().filter(|p| !p.background).collect();
-    facts.background_pages = pages_info.len() - foreground.len();
-    let shown: Vec<&PageInfo> = if foreground.is_empty() {
-        pages_info.iter().collect()
-    } else {
-        foreground
-    };
-    for p in shown {
-        let (w, h) = page_size(&p.sheet, &styles);
-        let mut page = Page::new(p.name.clone(), (w * 72.0, h * 72.0));
-        // Background pages, deepest first.
-        let mut backs = Vec::new();
-        let mut seen = HashSet::from([p.id]);
-        let mut cur = p.back_page;
-        while let Some(b) = cur {
-            if !seen.insert(b) || backs.len() > 16 {
-                break;
+    parts.draw(&|part| pkg.media(part), decode.as_ref())
+}
+
+impl Parts {
+    /// A colour of the drawing's own table.
+    fn color(&mut self, ix: Option<u32>, rgb: Option<&str>) {
+        let ix = ix.unwrap_or(self.palette.len() as u32) as usize;
+        if let Some(rgb) = rgb.and_then(specular_drawpage::hex_color)
+            && ix < 4096
+        {
+            if self.palette.len() <= ix {
+                self.palette.resize(ix + 1, [0, 0, 0]);
             }
-            let Some(bp) = pages_info.iter().find(|x| x.id == b) else {
-                break;
-            };
-            backs.push(bp);
-            cur = bp.back_page;
+            self.palette[ix] = [rgb[0], rgb[1], rgb[2]];
         }
-        for bp in backs.iter().rev().chain(std::iter::once(&p)) {
-            let env = env_of(&bp.sheet, &styles, &bp.rels);
-            let k = 72.0 / env.unit;
-            let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
-            draw::draw_shapes(&mut ctx, &env, &bp.shapes, to_page, &mut page.ops);
-        }
-        facts.page_names.push(p.name.clone());
-        pages.push(page);
     }
-    // A stencil: its masters as pages.
-    if pages.is_empty() {
-        for (id, name, ps) in &master_order {
-            let Some(m) = masters.get(id) else { continue };
-            let (mut w, mut h) = page_size(ps, &styles);
-            if !(w > 0.0 && h > 0.0) {
-                (w, h) = (2.0, 2.0);
+
+    /// The pages drawn; `media` gives the bytes of an image by the name its page knows it by.
+    fn draw(
+        self,
+        media: &dyn Fn(&str) -> Option<Vec<u8>>,
+        decode: Option<&ImageDecoder>,
+    ) -> Result<Document, Error> {
+        let Parts {
+            mut facts,
+            faces,
+            palette,
+            styles,
+            theme,
+            masters,
+            master_order,
+            pages: pages_info,
+        } = self;
+        facts.masters = masters.len();
+        let mut ctx = Ctx {
+            styles: &styles,
+            masters: &masters,
+            theme: &theme,
+            faces: &faces,
+            palette: &palette,
+            media,
+            decode,
+            images: HashMap::new(),
+            image_pixels: 0,
+            skipped: draw::Skipped::default(),
+            shapes: 0,
+            ops: 0,
+        };
+        let mut pages = Vec::new();
+        let foreground: Vec<&PageInfo> = pages_info.iter().filter(|p| !p.background).collect();
+        facts.background_pages = pages_info.len() - foreground.len();
+        let shown: Vec<&PageInfo> = if foreground.is_empty() {
+            pages_info.iter().collect()
+        } else {
+            foreground
+        };
+        for p in shown {
+            let (w, h) = page_size(&p.sheet, &styles);
+            let mut page = Page::new(p.name.clone(), (w * 72.0, h * 72.0));
+            // Background pages, deepest first.
+            let mut backs = Vec::new();
+            let mut seen = HashSet::from([p.id]);
+            let mut cur = p.back_page;
+            while let Some(b) = cur {
+                if !seen.insert(b) || backs.len() > 16 {
+                    break;
+                }
+                let Some(bp) = pages_info.iter().find(|x| x.id == b) else {
+                    break;
+                };
+                backs.push(bp);
+                cur = bp.back_page;
             }
-            let mut page = Page::new(name.clone(), (w * 72.0, h * 72.0));
-            let env = env_of(ps, &styles, &m.rels);
-            let k = 72.0 / env.unit;
-            let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
-            draw::draw_shapes(&mut ctx, &env, &m.shapes, to_page, &mut page.ops);
-            facts.page_names.push(name.clone());
+            for bp in backs.iter().rev().chain(std::iter::once(&p)) {
+                let env = env_of(&bp.sheet, &styles, &bp.rels);
+                let k = 72.0 / env.unit;
+                let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
+                draw::draw_shapes(&mut ctx, &env, &bp.shapes, to_page, &mut page.ops);
+            }
+            facts.page_names.push(p.name.clone());
             pages.push(page);
-            if pages.len() >= 1000 {
-                break;
-            }
         }
-        facts.masters_as_pages = !pages.is_empty();
+        // A stencil: its masters as pages.
+        if pages.is_empty() {
+            for (id, name, ps) in &master_order {
+                let Some(m) = masters.get(id) else { continue };
+                let (mut w, mut h) = page_size(ps, &styles);
+                if !(w > 0.0 && h > 0.0) {
+                    (w, h) = (2.0, 2.0);
+                }
+                let mut page = Page::new(name.clone(), (w * 72.0, h * 72.0));
+                let env = env_of(ps, &styles, &m.rels);
+                let k = 72.0 / env.unit;
+                let to_page = Affine::new([k, 0.0, 0.0, -k, 0.0, h * 72.0]);
+                draw::draw_shapes(&mut ctx, &env, &m.shapes, to_page, &mut page.ops);
+                facts.page_names.push(name.clone());
+                pages.push(page);
+                if pages.len() >= 1000 {
+                    break;
+                }
+            }
+            facts.masters_as_pages = !pages.is_empty();
+        }
+        if pages.is_empty() {
+            return Err(Error::Malformed("Visio drawing without pages".into()));
+        }
+        facts.shapes = ctx.shapes;
+        facts.images_not_drawn = ctx.skipped.images;
+        facts.geometry_not_drawn = ctx.skipped.geometry;
+        facts.limited = ctx.skipped.limited;
+        Ok(Document { pages, facts })
     }
-    if pages.is_empty() {
-        return Err(Error::Malformed("Visio drawing without pages".into()));
-    }
-    facts.shapes = ctx.shapes;
-    facts.images_not_drawn = ctx.skipped.images;
-    facts.geometry_not_drawn = ctx.skipped.geometry;
-    facts.limited = ctx.skipped.limited;
-    Ok(Document { pages, facts })
 }
 
 /// A page-sheet cell, through the page's styles.

@@ -144,6 +144,8 @@ struct Odf {
     kind: Kind,
     /// 微软的 Office 存的：有几处写法和 LibreOffice 的意思不一样。
     microsoft: bool,
+    /// 不带单位的角度是十分之一度，不是度。
+    tenths: bool,
     body: El,
     common: Table,
     auto: [Table; 2],
@@ -187,10 +189,16 @@ impl Odf {
             .xml("settings.xml")
             .and_then(|s| s.kid("settings").cloned())
             .unwrap_or_default();
-        o.microsoft = pkg
-            .xml("meta.xml")
-            .and_then(|m| m.find("generator").map(|g| g.words()))
-            .is_some_and(|g| g.contains("Microsoft"));
+        let by = pkg.xml("meta.xml").or_else(|| root.kid("meta").cloned());
+        let by = by.and_then(|m| m.find("generator").map(|g| g.words()));
+        let by = by.unwrap_or_default();
+        o.microsoft = by.contains("Microsoft");
+        // LibreOffice 7 以前和 OpenOffice.org 把角度写成十分之一度，又不带单位。
+        let old = by.split_once("LibreOffice/").map_or_else(
+            || by.contains("OpenOffice.org") || by.contains("StarOffice"),
+            |(_, v)| v.starts_with(['3', '4', '5', '6']),
+        );
+        o.tenths = old;
         o.pkg = Some(pkg);
         o.sorted(&root).ok_or_else(broken)
     }
@@ -719,6 +727,8 @@ impl Odf {
                         (_, _, true) => "comma",
                         (_, true, _) => "circle",
                         (true, ..) => "underDot",
+                        // 写明了在上面的，不按语言猜。
+                        _ if m.contains("above") => "overDot",
                         _ => "dot",
                     }
                 }),

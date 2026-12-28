@@ -337,6 +337,7 @@ function pinch(n, i, name = "hw", count = 1) {
 }
 
 // 比字高的东西（图片、公式、注音）所在的行：文档有网格时，行高也凑成网格的整数倍，东西居中。
+// 没有网格的，公式也不能只占笔画那么高：上下留一点空，至少有文字的一行高，不然会压到邻行。
 // 单独一行的公式太宽，就在等号、加减号前面断开。
 function roomy(list) {
     if (SLIDES) return;
@@ -363,30 +364,32 @@ function roomy(list) {
     }
     const grown = [];
     for (const r of list) for (const p of (r.matches("[data-l]") ? [r] : []).concat(all("[data-l]", r))) {
-        const m = /^([ma])([\d.]+)g([\d.]+)/.exec(p.dataset.l);
+        const m = /^([ma])([\d.]+)(?:g([\d.]+))?/.exec(p.dataset.l);
         if (!m) continue;
-        const things = own(".il,img,math,ruby", p).filter(e => !e.closest(".nb") && !e.parentElement.closest(".il,.an,math,ruby"));
+        const grid = m[3] ? m[3] * PX : 0, least = m[1] == "a" ? m[2] * PX : 0;
+        const things = own(grid ? ".il,img,math,ruby" : "math", p).filter(e => !e.closest(".nb") && !e.parentElement.closest(".il,.an,math,ruby"));
         if (!things.length) continue;
         const t = own(".t", p).find(t => t.textContent.trim() && !t.querySelector(".il,img,math,ruby")) || own(".t", p)[0];
         const f = t && natural.get(t.className);
-        const size = f ? parseFloat(f.size) : 14, h = f ? f.h : 18;
+        const size = f ? parseFloat(f.size) : t && parseFloat(getComputedStyle(t).fontSize) || 14, h = f ? f.h : size * 1.29;
         const bare = !leaves(p).some(n => n.nodeType == 3 && /[^\s\u200B]/.test(n.data));
         for (const e of things) {
             const k = m[1] == "m" ? +m[2] : 1;
-            if (e.getAttribute("display") == "block") { grown.push({ e, block: true, grid: m[3] * PX, k }); continue; }
+            if (e.getAttribute("display") == "block") { grown.push({ e, block: true, size, h, grid, least, k }); continue; }
             const box = document.createElement("span"), s = document.createElement("span");
             box.className = "nb";
             s.className = "su";
             e.replaceWith(box);
             box.append(s, e);
-            grown.push({ e, s, p, size, h, bare: bare && e.localName != "math" && e.localName != "ruby", grid: m[3] * PX, k });
+            grown.push({ e, s, p, size, h, bare: bare && e.localName != "math" && e.localName != "ruby", grid, least, k });
         }
     }
     let line = null;
     for (const g of grown) {
         if (g.block) {
             const n = g.e.getBoundingClientRect().height;
-            g.more = Math.max(Math.ceil(n / g.grid - .005) * g.grid, g.grid * g.k) - n;
+            g.more = (g.grid ? Math.max(Math.ceil(n / g.grid - .005) * g.grid, g.grid * g.k)
+                : Math.max((n + g.size * .24) * g.k, g.h * g.k, g.least)) - n;
             continue;
         }
         const base = g.s.getBoundingClientRect().bottom, q = g.e.getBoundingClientRect();
@@ -399,6 +402,11 @@ function roomy(list) {
             low = down;
         } else if (!g.bare) {
             const down = g.size * .141 + (g.h - g.size) / 2;
+            if (!g.grid) {
+                top += g.size * .12;
+                low += g.size * .12;
+                g.one = top <= g.h - down + .5 && low <= down + .5;
+            }
             top = Math.max(top, g.h - down);
             low = Math.max(low, down);
         }
@@ -408,7 +416,13 @@ function roomy(list) {
         line.low = Math.max(line.low, low);
     }
     for (const g of grown) if (!g.block) {
-        const { top, low } = g.of, n = top + low, H = Math.max(Math.ceil(n / g.grid - .005), 1) * g.grid;
+        const { top, low } = g.of, n = top + low;
+        if (!g.grid) {
+            g.H = Math.max(n * g.k, g.least);
+            g.low = low + (g.H - n) / 2;
+            continue;
+        }
+        const H = Math.max(Math.ceil(n / g.grid - .005), 1) * g.grid;
         g.H = Math.max(H, g.grid * g.k);
         g.low = low + (g.H - n) / 2;
         g.one = H <= g.grid * 1.01;
@@ -607,6 +621,36 @@ function stand(root) {
     });
 }
 
+// 跟着文字变高的框：存下来的高放不下，就按量出来的加高，形状一起拉长。
+function grow(root) {
+    const jobs = [];
+    for (const t of all(".tx.grow", root)) {
+        const s = t.parentElement, box = s.parentElement;
+        // 组合里的不动，动了和别的对不上。
+        if (!box || !/\b(il|an)\b/.test(box.className) || box.children.length > 1) continue;
+        const more = t.firstElementChild.offsetHeight - t.offsetHeight;
+        if (more > 1) jobs.push([t, s, box, more]);
+    }
+    for (const [t, s, box, more] of jobs) {
+        t.classList.remove("grow");
+        const g = s.querySelector(":scope > .g"), high = parseFloat(s.style.height) * PX;
+        const to = (e, h) => { e.style.height = h + "px"; };
+        to(box, parseFloat(box.style.height) * PX + more);
+        to(t, parseFloat(t.style.height) * PX + more);
+        to(s, high + more);
+        if (!g || !(high > 0)) continue;
+        const k = (high + more) / high, view = g.getAttribute("viewBox").split(" ");
+        view[3] *= k;
+        g.setAttribute("viewBox", view.join(" "));
+        g.setAttribute("height", (high + more) / PX + "pt");
+        for (const e of [...g.children]) {
+            if (e.localName == "defs") continue;
+            e.setAttribute("transform", `scale(1 ${k}) ` + (e.getAttribute("transform") || ""));
+            for (const p of [e, ...e.querySelectorAll("*")]) if (p.hasAttribute("stroke")) p.setAttribute("vector-effect", "non-scaling-stroke");
+        }
+    }
+}
+
 // “溢出时缩小文字”，但文件里没写缩了多少。
 function fit() {
     for (const b of all(".fit")) {
@@ -791,6 +835,7 @@ class Feed {
         this.el.append(f);
         for (const e of some) if (e.isConnected) { squeeze(e); stand(e); }
         tabs(some);
+        for (const e of some) if (e.isConnected) grow(e);
         roomy(some);
         if (this.wide) trim(some);
         return true;
@@ -1157,6 +1202,7 @@ async function flow() {
             squeeze(d);
             stand(d);
             tabs([d]);
+            grow(d);
             trim([d]);
             notes.set(key, { h: d.getBoundingClientRect().height, least: least(d), d });
             d.remove();
@@ -1210,6 +1256,7 @@ async function flow() {
             squeeze(d);
             stand(d);
             tabs([d]);
+            grow(d);
             const h = d.getBoundingClientRect().height;
             const top = which == "head" ? s.hd : s.h - s.ft - h;
             d.style.top = top + "px";
@@ -1310,7 +1357,7 @@ async function flow() {
         el.append(back, body, front);
         if (paper) for (const c of paper.content.children) { const n = c.cloneNode(true); n.classList.add("whole"); back.append(n); }
         for (const x of [h, f]) if (x) back.append(x.float.cloneNode(true), x.d.cloneNode(true));
-        if (s.edges) back.append(div("edge", s.edges));
+        if (s.edges && (!s.only || (s.only == 1) == !!first)) back.append(div("edge", s.edges));
         const top = s.mt >= 0 ? Math.max(s.mt, h ? s.hd + h.h : 0) : -s.mt;
         const bottom = s.h - (s.mb >= 0 ? Math.max(s.mb, f ? s.ft + f.h : 0) : -s.mb);
         Object.assign(s, { top, bot: bottom });
@@ -1390,9 +1437,114 @@ async function flow() {
         page.cols.push(col);
     }
 
+    // 两边都放字的图：碰到它的每一行切成两截，左边一截装进定宽的框里，右边一截接在图的后面。
+    const heal = p => {
+        for (const h of all(".ho", p)) h.replaceWith(...h.childNodes);
+        p.normalize();
+    };
+    const PIECE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+    const parts = (t, i) => {
+        if (i <= 0) return true;
+        const [a, b] = [t[i - 1], t[i]];
+        if (/\s/.test(a)) return !/\s/.test(b);
+        if (/[,.;:!?)\]}%，。、；：！？）］｝〉》」』】〕”’…—～·ー々]/.test(b) || /[([{（［｛〈《「『【〔“‘]/.test(a)) return false;
+        return PIECE.test(a) || PIECE.test(b) || a == "-";
+    };
+    // 从 `n` 的第 `i` 个字起，把 `p` 切开，返回后一半在 `p` 里的第一个孩子。
+    const rift = (p, n, i) => {
+        if (n.nodeType == 3 && i > 0) n = n.splitText(i);
+        while (n.parentNode != p) {
+            const up = n.parentNode;
+            if (up.firstChild == n) { n = up; continue; }
+            const c = up.cloneNode(false);
+            for (let q = n; q;) { const next = q.nextSibling; c.append(q); q = next; }
+            up.after(c);
+            n = c;
+        }
+        return n;
+    };
+    function pierce(p, holes, x, y, top0) {
+        const cs = getComputedStyle(p), high = parseFloat(cs.lineHeight) || 16;
+        if (cs.direction == "rtl") return false;
+        const box = p.getBoundingClientRect(), dx = x - top0.left, dy = y - top0.top;
+        if (!holes.some(h => box.bottom + dy > h.t && box.top + dy < h.b)) return false;
+        const edge = box.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+        const plain = /^(start|left|justify|-webkit-auto)$/.test(cs.textAlign);
+        const r = document.createRange();
+        const char = (n, i) => {
+            r.setStart(n, i);
+            r.setEnd(n, i + 1);
+            const v = r.getClientRects();
+            return v.length ? v[v.length - 1] : null;
+        };
+        let from = -Infinity, any = false;
+        for (let round = 0; round < 400; round++) {
+            // 下一行：左右两头，和行里的一截截。
+            let line = null;
+            for (const n of leaves(p)) {
+                let rects;
+                if (n.nodeType == 1) rects = [n.getBoundingClientRect()];
+                else { r.selectNodeContents(n); rects = [...r.getClientRects()]; }
+                for (const q of rects) {
+                    if (!q.height || !q.width || q.bottom < from + high * .6) continue;
+                    if (line && q.bottom > line.bottom + high * .6) break;
+                    line ||= { top: q.top, bottom: q.bottom, list: [] };
+                    line.top = Math.min(line.top, q.top);
+                    line.bottom = Math.max(line.bottom, q.bottom);
+                    line.list.push([n, q]);
+                }
+            }
+            if (!line || !holes.some(h => line.top + dy < h.b)) break;
+            from = line.bottom;
+            const h = holes.find(h => line.bottom + dy > h.t && line.top + dy < h.b);
+            const base = line.list[0][1].left, end = Math.max(...line.list.map(l => l[1].right));
+            const start = plain ? base : edge;
+            if (!h || plain && end + dx <= h.x0 || start + dx >= h.x1) continue;
+            const room = Math.max(0, h.x0 - start - dx);
+            // 这一行从哪个字起、到哪个字放不下。
+            const first = (n, q) => {
+                if (n.nodeType == 1) return 0;
+                let [a, b] = [0, n.length - 1];
+                while (a < b) {
+                    const m = a + b >> 1, c = char(n, m) || char(n, Math.max(0, m - 1));
+                    if (c && c.bottom > q.bottom - high * .6) b = m; else a = m + 1;
+                }
+                return a;
+            };
+            const [n0, q0] = line.list[0], i0 = first(n0, q0);
+            let stop = null;
+            for (const [n, q] of line.list) {
+                if (q.right - base <= room + .5) continue;
+                if (n.nodeType == 1) { stop = [n, 0]; break; }
+                const a = first(n, q);
+                let i = a;
+                for (; i < n.length; i++) {
+                    const c = char(n, i);
+                    if (c && (c.right - base > room + .5 || c.bottom > q.bottom + high * .6)) break;
+                }
+                while (i > a && !parts(n.data, i)) i--;
+                if (i < n.length) { stop = [n, i]; break; }
+            }
+            // 先切后面，再切前面，前面的位置才不会变。
+            const tail = stop && rift(p, ...stop);
+            const same = stop && stop[0] == n0 && stop[1] == i0;
+            const lead = same ? tail : rift(p, n0, i0);
+            const ho = document.createElement("span");
+            ho.className = "ho";
+            lead.before(ho);
+            if (!same) for (let q = lead; q && q != tail;) { const next = q.nextSibling; ho.append(q); q = next; }
+            const last = plain ? tail && cs.textAlign == "justify" ? "justify" : "start" : cs.textAlign;
+            ho.style.cssText = `inline-size:${room}px;margin-inline-end:${h.x1 - h.x0}px;text-align:${last};text-align-last:${last}`;
+            any = true;
+            const now = ho.getBoundingClientRect();
+            from = Math.max(from, now.bottom);
+        }
+        return any;
+    }
+
     // 文字要绕开的东西：在段落里垫上空的浮动块，把地方占住。东西本身不动，翻到这页时再摆。
-    function wrapAround(p, x, y, w, top0, s) {
-        const jobs = new Map();
+    function wrapAround(p, x, y, w, top0, s, holes) {
+        const jobs = new Map(), ahead = [];
         for (const a of all(".an:not([data-ok])", p)) {
             a.dataset.ok = "";
             if (a.parentElement.closest(".an")) continue;
@@ -1438,6 +1590,13 @@ async function flow() {
             const cs = getComputedStyle(to);
             const rtl = cs.direction == "rtl";
             const pad = k => { const n = "Inline" + (k == "Left" != rtl ? "Start" : "End"); return parseFloat(cs["padding" + n]) + parseFloat(cs["margin" + n]); };
+            const [x0, x1] = [ax - gl, ax + aw + gr];
+            const both = /^both/.test(d.side) && d.wrap != "topAndBottom" && !V && !rtl && !a.closest("td");
+            if (both && Math.min(L - gl - pad("Left"), R - gr - pad("Right")) >= 96) {
+                holes.push({ x0, x1, t: ay - gt, b: ay + ah + gb });
+                for (let q = to; q && q != p; q = q.nextElementSibling) if (q.classList.contains("p")) ahead.push(q);
+                continue;
+            }
             // 两边都不到一英寸，Word 就不往旁边放字了。
             const whole = d.wrap == "topAndBottom" || Math.max(L - gl, R - gr) < 96;
             const left = d.side == "right" || d.side != "left" && L <= R;
@@ -1478,6 +1637,11 @@ async function flow() {
             host.prepend(f);
         }
         if (jobs.size) trim([...jobs.keys()]);
+        // 图按页面定位，占到了前面几段的地方。
+        for (const q of new Set(ahead)) {
+            heal(q);
+            if (pierce(q, holes, x, y, top0)) (p.holed ||= []).push(q);
+        }
         return false;
     }
     const unwrap = p => {
@@ -1487,6 +1651,8 @@ async function flow() {
             for (const f of e.far || []) f.remove();
             delete e.far;
         }
+        for (const q of p.holed || []) heal(q);
+        delete p.holed;
         trim([p]);
     };
 
@@ -1501,7 +1667,7 @@ async function flow() {
         if (auto && lead) lead.style.marginBlockStart = "0";
         if (auto && lead && lead.classList.contains("gap")) lead.remove();
         const top0 = b.getBoundingClientRect();
-        const refs = [];
+        const refs = [], holes = [], seen = new Set();
         const cost = f => f.length ? noteHeight(f, shelf.w) + (shelf.list.length ? 0 : 12) : 0;
         const done = (i, why) => {
             const nodes = [...b.children].slice(0, i);
@@ -1541,7 +1707,17 @@ async function flow() {
                 if (kind == "before" && i == 0 && fresh) continue;
                 return done(i, kind == "column" ? "column" : "page");
             }
-            if (c.querySelector(".an:not([data-ok])") && wrapAround(c, x, y, w, top0, s)) continue;
+            if (c.querySelector(".an:not([data-ok])") && wrapAround(c, x, y, w, top0, s, holes)) continue;
+            if (!seen.has(c)) {
+                seen.add(c);
+                if (c.querySelector(".ho")) heal(c);
+                if (holes.length && c.classList.contains("p")) pierce(c, holes, x, y, top0);
+                else if (holes.length && !c.classList.contains("gap")) {
+                    // 表格不切开，排到图的下面去。
+                    const q = c.getBoundingClientRect(), low = Math.max(...holes.map(h => q.top + y - top0.top < h.b && q.bottom + y - top0.top > h.t ? h.b : 0));
+                    if (low) c.style.marginBlockStart = low - (q.top + y - top0.top) + (parseFloat(getComputedStyle(c).marginBlockStart) || 0) + "px";
+                }
+            }
             const f = noteRefs(c);
             const fits = (py, more) => {
                 const all = refs.concat(more), at = py - top0.top;
@@ -1707,8 +1883,9 @@ async function flow() {
         }
         turn(false);
         for (const e of all(".pg", p.el)) {
-            const n = e.dataset.f == "NUMPAGES" ? total : e.dataset.f == "SECTIONPAGES" ? each.get(s.content) : s.names ? s.names[p.number - 1] || p.number : p.number;
-            e.textContent = n;
+            const n = e.dataset.f == "NUMPAGES" ? total : e.dataset.f == "SECTIONPAGES" ? each.get(s.content) : p.number;
+            const names = e.dataset.n ? JSON.parse(e.dataset.n) : e.dataset.f == "PAGE" ? s.names : null;
+            e.textContent = names && names[n - 1] || n;
             const t = e.closest("[data-t]");
             if (t && !late.includes(t)) late.push(t);
         }

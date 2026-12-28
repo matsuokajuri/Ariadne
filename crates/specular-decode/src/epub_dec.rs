@@ -163,8 +163,28 @@ impl specular_epub::ImageDecoder for Pictures {
                 Source::from_vec(picture_name(media_type), bytes.to_vec()).within(&self.0),
             ))
             .ok()?;
-        Some(session.info().display_size())
+        // A small drawing is read enlarged; on the page it is as large as it says.
+        natural(bytes, &session.info().coding).or_else(|| Some(session.info().display_size()))
     }
+}
+
+/// The size an SVG gives itself in both directions; one that names none fills the width.
+fn natural(bytes: &[u8], coding: &str) -> Option<(u32, u32)> {
+    let (w, h) = coding
+        .strip_prefix("vector ")?
+        .split_once(',')?
+        .0
+        .split_once('×')?;
+    let from = bytes.windows(4).position(|w| w == b"<svg")?;
+    let tag = &bytes[from..];
+    let tag = &tag[..tag.iter().position(|b| *b == b'>')?];
+    let tag = String::from_utf8_lossy(tag);
+    let says = |n: &str| {
+        let value = tag.split(n).nth(1)?.trim_start_matches(['"', '\'']);
+        value.split(['"', '\'']).next().filter(|v| !v.contains('%'))
+    };
+    says(" width=").and(says(" height="))?;
+    Some((w.parse().ok()?, h.parse().ok()?)).filter(|(w, h)| *w > 0 && *h > 0)
 }
 
 pub struct EpubDecoder;

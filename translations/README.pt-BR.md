@@ -111,8 +111,8 @@ A decodificação é feita pelas bibliotecas do [Specular](https://github.com/am
 | **Documentos do Office** | Word, Excel, PowerPoint (todos os formatos desde a versão 97, incluindo XLSB e os formatos XML de 2003), RTF, CSV, ODT, ODS, ODP | Formatos proprietários do WPS Office |
 | **Tabelas de dados** | SQLite, DBF, Parquet, Arrow | |
 | **Páginas da Web e código** | HTML, MHTML, Jupyter, JSON, linguagens de programação comuns | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting | DAE |
-| **Desenhos e mapas** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | |
+| **Desenhos e mapas** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Fontes** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medicina e ciência** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Não há filmes reais disponíveis publicamente para teste em RealVideo 8–10 o
 - As animações Flash mostram apenas o primeiro quadro (os vídeos em arquivos SWF são reproduzidos). Para formulários PDF dinâmicos (XFA), é exibido apenas um aviso, sem o conteúdo.
 - CZI da Zeiss, BRAW da Blackmagic, R3D da RED e mapas ECW e MrSID: faltam amostras para teste ou os termos de licença não permitem o suporte.
 - Vídeos codificados com EVC, AVS2 ou AVS3.
+- E-books no formato Kindle KFX. Diagramas Mermaid em Markdown são exibidos como texto original.
 
 Quando não é possível ler todo o conteúdo de um arquivo (por exemplo, se há apenas uma imagem de visualização, faltam fontes ou algumas formas não são exibidas), a indicação “Conteúdo incompleto” aparece ao lado do nome do arquivo; passe o mouse sobre ela para ver o motivo. Não há planos de oferecer suporte a arquivos compactados.
 
@@ -167,6 +168,7 @@ As demais teclas são usadas para navegar dentro do arquivo, e sua função depe
 | Roda do mouse | Volume | Rolar | Rolar | Zoom |
 
 - Vídeo e música: <kbd>M</kbd> desativa o som; <kbd>[</kbd> <kbd>]</kbd> diminuem e aumentam a velocidade de reprodução; <kbd>V</kbd> mostra ou oculta as legendas; <kbd>Z</kbd> <kbd>X</kbd> adiantam e atrasam as legendas; <kbd>A</kbd> alterna a faixa de áudio; <kbd>B</kbd> define primeiro o início e depois o fim da repetição A-B e a desativa quando pressionada pela terceira vez; <kbd>,</kbd> <kbd>.</kbd> vão para o quadro anterior e para o próximo.
+- Apresentação de slides: digite um número e pressione <kbd>Enter</kbd> para ir ao slide, <kbd>B</kbd> mostra uma tela preta e <kbd>W</kbd>, uma tela branca.
 - Teclas de mídia: enquanto houver uma música ou um vídeo aberto, as teclas de mídia reproduzir/pausar, anterior e próximo do teclado funcionam mesmo com o Ariadne em segundo plano. O painel de mídia do sistema e a tela de bloqueio mostram o conteúdo em reprodução. É possível desativar esse recurso nas configurações.
 - Imagens, vídeos e PDFs: <kbd>R</kbd> gira 90 graus. Imagens, desenhos e mapas: <kbd>D</kbd> mede distâncias; nas imagens, a cor sob o ponteiro também é exibida. Tabelas e desenhos: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alternam entre as guias na parte inferior. Tabelas: mantenha <kbd>Shift</kbd> pressionado ao se mover para estender a seleção.
 - Imagens longas: a roda do mouse, <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>PgUp</kbd> <kbd>PgDn</kbd> rolam a imagem. <kbd>1</kbd> ajusta à largura e <kbd>0</kbd> mostra a imagem inteira.

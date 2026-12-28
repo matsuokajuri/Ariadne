@@ -22,9 +22,16 @@ pub enum Goes {
     Missing(String),
     /// 在别的计算机上。
     Away(String),
+    /// 动作按钮：结束放映、回到刚才看的那一张。
+    Stop,
+    LastSeen,
     /// 别的协议，或者写得不对。
     Unknown,
 }
+
+/// 幻灯片上的动作按钮：结束放映，回到刚才看的那一张。
+pub const STOP: &str = "https://page.invalid/?show=stop";
+pub const LAST_SEEN: &str = "https://page.invalid/?show=back";
 
 /// 只能运行、没有内容可看的。
 const PROGRAMS: &[&str] = &[
@@ -49,6 +56,11 @@ const PLACES: &[&str] = &[
 /// `from`：链接写在哪个文件里。
 pub fn goes(address: &str, from: &Path) -> Goes {
     let a = address.trim();
+    match a {
+        STOP => return Goes::Stop,
+        LAST_SEEN => return Goes::LastSeen,
+        _ => {}
+    }
     let own = after(a, HOME).is_some();
     if let Some(web) = safe(a).filter(|_| !own) {
         return Goes::Web(web.to_owned());
@@ -92,6 +104,11 @@ pub fn goes(address: &str, from: &Path) -> Goes {
 /// 给人看的写法：编出来的网址换回文件的路径。
 pub fn shown(address: &str) -> Cow<'_, str> {
     let a = address.trim();
+    match a {
+        STOP => return Cow::Borrowed(t!("结束放映")),
+        LAST_SEEN => return Cow::Borrowed(t!("上次查看的幻灯片")),
+        _ => {}
+    }
     if after(a, HOME).is_none() && after(a, BESIDE).is_none() && after(a, "file:").is_none() {
         return Cow::Borrowed(address);
     }

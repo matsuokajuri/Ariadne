@@ -111,6 +111,8 @@ export component AppWindow inherits Window {
     // 正在放映
     in property <bool> show;
     in property <bool> show-over;
+    // 放映时的黑屏（1）、白屏（2）
+    in property <int> show-blank;
     in property <bool> fills-screen;
     // 别的窗口盖不住
     in property <bool> top;
@@ -781,6 +783,10 @@ export component AppWindow inherits Window {
             background: black;
             Label { accessible-live-region: AccessibleLiveness.polite; text: T.t("放映结束，单击鼠标退出"); font-size: 15px; color: #a4a9b3; }
             TouchArea { clicked => { root.act("show"); } }
+        }
+        if root.show && root.show-blank != 0: Rectangle {
+            background: root.show-blank == 1 ? black : white;
+            TouchArea { mouse-cursor: root.idle ? none : default; clicked => { root.act("show-blank"); } }
         }
     }
 

@@ -103,6 +103,8 @@ pub struct Style {
     pub border: bool,
     /// The line down the left side of a block (`border-left`): its width (px) and colour.
     pub bar: Option<(f32, [u8; 4])>,
+    /// The colour behind it: a block's own, or that of the inline elements it is in.
+    pub back: Option<[u8; 4]>,
     pub small_caps: bool,
     /// The link it is part of.
     pub link: Option<u32>,
@@ -138,6 +140,7 @@ impl Style {
             height: Len::Auto,
             border: false,
             bar: None,
+            back: None,
             small_caps: false,
             link: None,
         }
@@ -155,6 +158,7 @@ impl Style {
             height: Len::Auto,
             border: false,
             bar: None,
+            back: self.back.filter(|_| self.display == Display::Inline),
             ..self.clone()
         }
     }
@@ -410,6 +414,7 @@ fn defaults(tag: &str, s: &mut Style, parent: &Style, cw: f32) {
         "i" | "em" | "cite" | "var" | "dfn" | "address" => s.italic = true,
         "u" | "ins" => s.underline = true,
         "s" | "strike" | "del" => s.strike = true,
+        "mark" => s.back = Some([255, 236, 140, 255]),
         "sup" => {
             s.size = parent.size * 0.83;
             s.shift = parent.shift - parent.size * 0.38;
@@ -538,7 +543,7 @@ pub fn compute(
         s.border = true;
     }
     for d in decls {
-        apply(&mut s, d, parent, cw, root);
+        apply(&mut s, d, parent, cw, root, matches!(tag, "html" | "body"));
     }
     if s.pre || matches!(tag, "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
         s.line_scale = 1.0;
@@ -546,7 +551,8 @@ pub fn compute(
     s
 }
 
-fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
+/// `paper`: the element is the page itself.
+fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32, paper: bool) {
     let v = d.value.trim();
     let lower = v.to_ascii_lowercase();
     let len_of = |s: &Style, v: &str| -> Option<f32> {
@@ -709,6 +715,20 @@ fn apply(s: &mut Style, d: &Decl, parent: &Style, cw: f32, root: f32) {
         "border" | "border-top" | "border-bottom" | "border-width" | "border-style" => {
             s.border =
                 !(lower.contains("none") || lower.starts_with('0') || lower.contains("hidden"));
+        }
+        "background" | "background-color" => {
+            // Pictures and gradients are not drawn, but the colour under them is. Behind the
+            // whole page there is paper.
+            let named = v.split_whitespace().find_map(parse_color);
+            let clear = matches!(
+                lower.as_str(),
+                "none" | "transparent" | "inherit" | "initial"
+            );
+            if let Some(c) = parse_color(v).or(named).filter(|c| c[3] > 0) {
+                s.back = (!paper).then_some(c);
+            } else if clear {
+                s.back = None;
+            }
         }
         "border-left" => s.bar = bar(s, &lower),
         "border-left-style" if matches!(lower.as_str(), "none" | "hidden") => s.bar = None,

@@ -111,8 +111,8 @@ Za dekodowanie odpowiadają biblioteki programu [Specular](https://github.com/am
 | **Dokumenty biurowe** | Word, Excel, PowerPoint (wszystkie formaty od wersji 97, w tym XLSB i formaty XML z wersji 2003), RTF, CSV, ODT, ODS, ODP | Zastrzeżone formaty pakietu WPS Office |
 | **Tabele danych** | SQLite, DBF, Parquet, Arrow | |
 | **Strony internetowe i kod** | HTML, MHTML, Jupyter, JSON, popularne języki programowania | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splaty gaussowskie | DAE |
-| **Rysunki i mapy** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splaty gaussowskie, DAE | |
+| **Rysunki i mapy** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Czcionki** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medycyna i nauka** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Brakuje publicznie dostępnych prawdziwych filmów w formatach RealVideo 8–10 
 - W przypadku animacji Flash wyświetlana jest tylko pierwsza klatka (wideo w plikach SWF jest odtwarzane). W przypadku dynamicznych formularzy PDF (XFA) wyświetlany jest tylko komunikat, bez zawartości formularza.
 - Formaty CZI firmy Zeiss, BRAW firmy Blackmagic i R3D firmy RED oraz mapy ECW i MrSID: brakuje plików testowych lub warunki licencji nie pozwalają na ich obsługę.
 - Wideo zakodowane w formacie EVC, AVS2 lub AVS3.
+- E-booki w formacie Kindle KFX. Diagramy Mermaid w plikach Markdown są wyświetlane jako tekst źródłowy.
 
 Jeśli nie udało się odczytać całej zawartości pliku (na przykład dostępny jest tylko podgląd, brakuje czcionek lub niektóre kształty nie są wyświetlane), obok nazwy pliku pojawia się oznaczenie „Zawartość niekompletna”. Po wskazaniu go myszą wyświetlana jest przyczyna. Obsługa skompresowanych archiwów nie jest planowana.
 
@@ -167,6 +168,7 @@ Pozostałe klawisze służą do nawigacji w obrębie pliku, a ich działanie zal
 | Kółko myszy | Głośność | Przewijanie | Przewijanie | Powiększenie |
 
 - Wideo i muzyka: <kbd>M</kbd> wycisza dźwięk; <kbd>[</kbd> <kbd>]</kbd> zmniejszają i zwiększają szybkość odtwarzania; <kbd>V</kbd> pokazuje lub ukrywa napisy; <kbd>Z</kbd> <kbd>X</kbd> przyspieszają i opóźniają napisy; <kbd>A</kbd> przełącza ścieżkę dźwiękową; <kbd>B</kbd> ustawia kolejno początek i koniec powtarzania A-B, a trzecie naciśnięcie je wyłącza; <kbd>,</kbd> <kbd>.</kbd> powodują przejście do poprzedniej i następnej klatki.
+- Pokaz slajdów: wpisz numer i naciśnij <kbd>Enter</kbd>, aby przejść do tego slajdu, <kbd>B</kbd> pokazuje czarny ekran, a <kbd>W</kbd> biały.
 - Klawisze multimedialne: gdy otwarta jest muzyka lub film, klawisze odtwarzania/pauzy oraz poprzedniego i następnego utworu na klawiaturze działają nawet wtedy, gdy program Ariadne pracuje w tle. Systemowy panel multimediów i ekran blokady pokazują odtwarzaną zawartość. Funkcję można wyłączyć w ustawieniach.
 - Obrazy, filmy i pliki PDF: <kbd>R</kbd> obraca o 90 stopni. Obrazy, rysunki i mapy: <kbd>D</kbd> służy do pomiaru odległości; na obrazach widać też kolor pod wskaźnikiem. Tabele i rysunki: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> przełączają karty na dole. Tabele: poruszanie się z naciśniętym klawiszem <kbd>Shift</kbd> rozszerza zaznaczenie.
 - Długie obrazy: kółko myszy, <kbd>↑</kbd> <kbd>↓</kbd> oraz <kbd>PgUp</kbd> <kbd>PgDn</kbd> przewijają obraz. <kbd>1</kbd> dopasowuje go do szerokości, a <kbd>0</kbd> pokazuje cały obraz.

@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "CJK Extension H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "Output not shown ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "The file is empty"
 
@@ -1326,6 +1330,10 @@ msgstr "This video is made only for Dolby Vision devices; its colors cannot be s
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n|1 image is not shown|# images are not shown}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n|1 output is not shown|# outputs are not shown}"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Internal error in Ariadne"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "E-books in the Kindle KFX format are not supported yet"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "The file is copy-protected"
 
@@ -1699,6 +1711,18 @@ msgstr "The data type or bit depth of this file is not supported"
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "The file uses a format feature that is not yet supported"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "End slide show"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "Last slide viewed"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n|1 Mermaid diagram is not supported yet and is shown as source text|# Mermaid diagrams are not supported yet and are shown as source text}"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "Formatting changed"
 msgid "［图］"
 msgstr "[Image]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Embedded object, not supported"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "Linked external images not shown: {n}"
@@ -1859,10 +1887,6 @@ msgstr "{name}, which contains the sheet contents, is missing. Place the folder 
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Layout requires Microsoft Edge, which was not found on this computer"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "Embedded object, not supported"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "Page break before"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "{name} removed"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Some content in the document is not supported and is not shown"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "Showing this content is not supported yet"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "{n} scripts, embedded pages or data files were not loaded; some content may be missing"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "{n|1 part of the web page is hidden (such as a tab that is not selected) and is not shown|# parts of the web page are hidden (such as tabs that are not selected) and are not shown}"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Web page layout failed ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "Note"
 msgid "内容不完整"
 msgstr "Content incomplete"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "Page {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "The graphics driver was reset; the window has been reopened"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "The updated content is shown"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "Page {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "Back"
 
@@ -2710,6 +2746,14 @@ msgstr "File not found: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "For security reasons, files on other computers are not opened: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "This button ends the slide show"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "No other slide has been viewed yet"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "After the last picture"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "Start again"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "End slide show"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

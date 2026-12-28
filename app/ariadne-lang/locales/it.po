@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "Estensione CJK H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "Output non visualizzato ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "Il file è vuoto"
 
@@ -1326,6 +1330,10 @@ msgstr "Questo video è destinato solo ai dispositivi Dolby Vision; i colori non
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n|1 immagine non è visualizzata|# immagini non sono visualizzate}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n|1 output non è visualizzato|# output non sono visualizzati}"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Errore interno di Ariadne"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "Gli e-book in formato Kindle KFX non sono ancora supportati"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "Il file è protetto da copia"
 
@@ -1699,6 +1711,18 @@ msgstr "Il tipo di dati o la profondità di bit di questo file non è supportata
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "Il file usa una caratteristica del formato non ancora supportata"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "Termina presentazione"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "Ultima diapositiva visualizzata"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n|1 diagramma Mermaid non è ancora supportato ed è visualizzato come testo sorgente|# diagrammi Mermaid non sono ancora supportati e sono visualizzati come testo sorgente}"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "Formattazione modificata"
 msgid "［图］"
 msgstr "[Immagine]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Oggetto incorporato, non supportato"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "Immagini esterne collegate non visualizzate: {n}"
@@ -1859,10 +1887,6 @@ msgstr "Manca {name}, con il contenuto dei fogli. La cartella con lo stesso nome
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "L’impaginazione richiede Microsoft Edge, che non è stato trovato in questo computer"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "Oggetto incorporato, non supportato"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "Anteponi interruzione"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "Rimosso: {name}"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Alcuni contenuti del documento non sono supportati e non vengono visualizzati"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "La visualizzazione di questo contenuto non è ancora supportata"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "{n} script, pagine incorporate o file di dati non sono stati caricati; alcuni contenuti potrebbero mancare"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "{n|1 parte della pagina web è nascosta (ad esempio una scheda non selezionata) e non viene visualizzata|# parti della pagina web sono nascoste (ad esempio schede non selezionate) e non vengono visualizzate}"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Impaginazione della pagina Web non riuscita ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "Nota"
 msgid "内容不完整"
 msgstr "Contenuto incompleto"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "Pagina {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Il driver grafico è stato reimpostato; la finestra è stata riaperta"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "È visualizzato il contenuto aggiornato"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "Pagina {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "Indietro"
 
@@ -2710,6 +2746,14 @@ msgstr "File non trovato: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "Per motivi di sicurezza, i file su altri computer non vengono aperti: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "Questo pulsante termina la presentazione"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "Non è stata ancora visualizzata nessun’altra diapositiva"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "Dopo l’ultima immagine"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "Ricomincia"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "Termina presentazione"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

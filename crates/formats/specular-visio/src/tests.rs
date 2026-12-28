@@ -256,8 +256,9 @@ fn pages_masters_groups_text() {
 fn refusals_are_plain() {
     assert!(open_vsdx(b"hello", None).is_err());
     let vdx = b"<?xml version='1.0'?><VisioDocument xmlns='http://schemas.microsoft.com/visio/2003/core'/>";
-    let e = open_vsdx(vdx, None).unwrap_err();
-    assert!(e.to_string().contains("VDX"), "{e}");
+    assert!(probe_vdx(vdx) && !probe_vdx(b"<svg/>"));
+    let e = open_vdx(vdx, None).unwrap_err();
+    assert!(e.to_string().contains("without pages"), "{e}");
     let empty = zip(&[("visio/document.xml", b"<VisioDocument/>")]);
     let e = open_vsdx(&empty, None).unwrap_err();
     assert_eq!(
@@ -266,6 +267,60 @@ fn refusals_are_plain() {
     );
     assert!(vsd_preview(b"not a compound file").is_err());
     assert!(!probe_vsdx(b"PK\x03\x04"));
+}
+
+/// The same shapes as a VSDX, in the spelling of Visio 2003: a style, a master, a page over a
+/// background page, a rotated group, text and an image.
+#[test]
+fn xml_drawings_of_visio_2003_are_read() {
+    let red = "iVBORw0KGgo="; // not a real image: the decoder below ignores it
+    let vdx = format!(
+        r##"<?xml version='1.0' encoding='utf-8'?>
+<VisioDocument xmlns='http://schemas.microsoft.com/visio/2003/core'>
+<DocumentProperties><Title>Plan</Title><Creator>Somebody</Creator></DocumentProperties>
+<Colors><ColorEntry IX='0' RGB='#000000'/><ColorEntry IX='30' RGB='#123456'/></Colors>
+<FaceNames><FaceName ID='3' Name='Arial'/></FaceNames>
+<StyleSheets><StyleSheet ID='0' NameU='No Style'>
+  <Line><LineWeight>0.01</LineWeight><LineColor>0</LineColor><LinePattern>1</LinePattern></Line>
+  <Fill><FillForegnd>1</FillForegnd><FillPattern>1</FillPattern></Fill>
+  <Char IX='0'><Font>3</Font><Color>0</Color><Size>0.25</Size></Char>
+</StyleSheet></StyleSheets>
+<Masters><Master ID='4' NameU='Box'><PageSheet><PageProps><PageWidth>1</PageWidth><PageHeight>1</PageHeight></PageProps></PageSheet>
+ <Shapes><Shape ID='5' Type='Shape' LineStyle='0' FillStyle='0' TextStyle='0'>
+  <XForm><PinX>0.5</PinX><PinY>0.5</PinY><Width>1</Width><Height>1</Height><LocPinX F='Width*0.5'>0.5</LocPinX><LocPinY>0.5</LocPinY><Angle>0</Angle></XForm>
+  <Geom IX='0'><NoFill>0</NoFill><NoLine>0</NoLine>
+   <MoveTo IX='1'><X F='Width*0'>0</X><Y>0</Y></MoveTo><LineTo IX='2'><X>2</X><Y>0</Y></LineTo><LineTo IX='3'><X>2</X><Y>1</Y></LineTo><LineTo IX='4'><X>0</X><Y>1</Y></LineTo><LineTo IX='5'><X>0</X><Y>0</Y></LineTo>
+  </Geom></Shape></Shapes></Master></Masters>
+<Pages>
+ <Page ID='0' NameU='Page-1' Name='第一页' BackPage='7'>
+  <PageSheet><PageProps><PageWidth>4</PageWidth><PageHeight>4</PageHeight></PageProps><Layer IX='0'><Name>off</Name><Visible>0</Visible></Layer></PageSheet>
+  <Shapes>
+   <Shape ID='1' Type='Shape' Master='4' MasterShape='5'><XForm><PinX>1</PinX><PinY>3</PinY><Width F='Inh'>2</Width><Height>1</Height><LocPinX>1</LocPinX><LocPinY>0.5</LocPinY></XForm>
+    <Fill><FillForegnd>30</FillForegnd></Fill><Text><cp IX='0'/>Hello
+</Text></Shape>
+   <Shape ID='2' Type='Shape' Master='4' MasterShape='5'><XForm><PinX>3</PinX><PinY>3</PinY><Width>2</Width><Height>1</Height><LocPinX>1</LocPinX><LocPinY>0.5</LocPinY></XForm>
+    <Fill><FillForegnd>2</FillForegnd></Fill><LayerMem><LayerMember>0</LayerMember></LayerMem></Shape>
+   <Shape ID='3' Type='Foreign' LineStyle='0' FillStyle='0' TextStyle='0'><XForm><PinX>1</PinX><PinY>1</PinY><Width>1</Width><Height>1</Height><LocPinX>0.5</LocPinX><LocPinY>0.5</LocPinY></XForm>
+    <Foreign><ImgOffsetX>0</ImgOffsetX><ImgOffsetY>0</ImgOffsetY><ImgWidth>1</ImgWidth><ImgHeight>1</ImgHeight></Foreign>
+    <ForeignData ForeignType='Bitmap' CompressionType='PNG'>{red}</ForeignData></Shape>
+  </Shapes></Page>
+ <Page ID='7' NameU='Back' Background='1'><PageSheet><PageProps><PageWidth>4</PageWidth><PageHeight>4</PageHeight></PageProps></PageSheet>
+  <Shapes><Shape ID='9' Type='Shape' Master='4' MasterShape='5'><XForm><PinX>3</PinX><PinY>1</PinY><Width>2</Width><Height>1</Height><LocPinX>1</LocPinX><LocPinY>0.5</LocPinY></XForm><Fill><FillForegnd>#00ff00</FillForegnd></Fill></Shape></Shapes></Page>
+</Pages></VisioDocument>"##
+    );
+    let decode: ImageDecoder = std::sync::Arc::new(|_: &[u8]| Some((1, 1, vec![255, 0, 0, 255])));
+    let doc = open_vdx(vdx.as_bytes(), Some(decode)).unwrap();
+    assert_eq!(doc.facts.title.as_deref(), Some("Plan"));
+    assert_eq!(doc.describe(0), "Visio drawing (VDX), page \"第一页\"");
+    assert_eq!((doc.pages.len(), doc.facts.background_pages), (1, 1));
+    let (w, _, b) = draw(&doc.pages[0], 10.0);
+    // A colour of the drawing's own table, by its number.
+    assert_eq!(px(&b, w, 3, 6), [0x12, 0x34, 0x56]);
+    // The hidden layer.
+    assert_eq!(px(&b, w, 30, 10), [255, 255, 255]);
+    // The image, and the background page.
+    assert_eq!(px(&b, w, 10, 30), [255, 0, 0]);
+    assert_eq!(px(&b, w, 30, 30), [0, 255, 0]);
 }
 
 #[test]

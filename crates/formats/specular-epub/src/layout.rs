@@ -45,6 +45,8 @@ pub(crate) struct Ink {
     shift: f32,
     /// The link the run is part of.
     link: Option<u32>,
+    /// The colour behind it.
+    back: Option<[u8; 4]>,
 }
 
 pub(crate) struct FontEntry {
@@ -341,7 +343,7 @@ enum Atom {
     Space(f32),
     /// A forced page break.
     Break,
-    /// From here on a line runs down the left of what follows...
+    /// From here on a line runs down the left of what follows, or a colour lies under it...
     Bar(Bar),
     /// ... to here, the one that began last first.
     BarEnd,
@@ -354,26 +356,36 @@ enum Atom {
     },
 }
 
-/// The line down the left side of a block.
+/// The line down the left side of a block, or the colour behind it.
 struct Bar {
     x: f32,
     w: f32,
     color: [u8; 4],
-    /// Where it begins on the page: at the first box, not in the space before it.
-    from: Option<f32>,
+    /// Where it begins on the page: at the first box, not in the space before it; and how
+    /// many items there were, for it lies under those that follow.
+    from: Option<(f32, usize)>,
+    /// How far it reaches over the first box and under the last.
+    pad: (f32, f32),
 }
 
 impl Bar {
-    /// The line down to `to`; on the next page it begins anew.
-    fn drawn(&mut self, to: f32) -> Option<Item> {
-        let y = self.from.take()?;
-        Some(Item::Rect {
+    fn begin(&mut self, y: f32, items: usize) {
+        self.from.get_or_insert((y, items));
+    }
+
+    /// Puts it into `items`, down to `to`; on the next page it begins anew.
+    fn draw(&mut self, to: f32, items: &mut Vec<Item>) {
+        let Some((y, at)) = self.from.take() else {
+            return;
+        };
+        let item = Item::Rect {
             x: self.x,
-            y,
+            y: y - self.pad.0,
             w: self.w,
-            h: to - y,
+            h: to - y + self.pad.0 + self.pad.1,
             color: self.color,
-        })
+        };
+        items.insert(at.min(items.len()), item);
     }
 }
 
@@ -424,6 +436,9 @@ struct Flow {
     /// The level of the heading being laid out; 0 outside one.
     head: u8,
     max_w: f32,
+    /// The colour under the last block reaches this far down, if nothing came after the
+    /// atoms so many.
+    under: Option<(usize, f32)>,
 }
 
 impl Flow {
@@ -441,6 +456,7 @@ impl Flow {
             keep: false,
             head: 0,
             max_w: 0.0,
+            under: None,
         }
     }
 
@@ -602,11 +618,7 @@ impl Ctx<'_> {
 }
 
 fn media_of(inner: &Inner, path: &str) -> String {
-    let p = &inner.pkg;
-    p.item_by_path(path)
-        .map(|i| p.manifest[i].media_type.clone())
-        .filter(|m| !m.is_empty())
-        .unwrap_or_else(|| crate::media_type_from_name(path).to_owned())
+    crate::media_type_in(&inner.pkg, path)
 }
 
 /// A document being laid out.
@@ -650,6 +662,7 @@ fn span_style(ctx: &Ctx, s: &Style) -> SpanStyle {
             color: if s.hidden { [0, 0, 0, 0] } else { s.color },
             shift: s.shift,
             link: s.link,
+            back: s.back.filter(|_| s.display == Display::Inline && !s.hidden),
         },
         underline: s.underline,
         strike: s.strike,
@@ -900,6 +913,15 @@ fn shape(
                     let x0 = gr.offset();
                     let w = gr.advance();
                     let base_y = gr.baseline() + dy;
+                    if let Some(color) = ink.back {
+                        items.push(Item::Rect {
+                            x: x0,
+                            y: base_y - rm.ascent,
+                            w,
+                            h: rm.ascent + rm.descent,
+                            color,
+                        });
+                    }
                     if let Some(id) = ink.link {
                         items.push(Item::Link {
                             id,
@@ -1592,19 +1614,37 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     if s.break_before && f.atoms.iter().any(|a| matches!(a, Atom::Box { .. })) {
         f.atoms.push(Atom::Break);
     }
-    f.space(s.margin[0]);
+    let back = s.back.filter(|_| s.display != Display::Inline);
+    // Margins collapse into each other, the coloured padding does not.
+    let above = f.under.take().filter(|(n, _)| {
+        let since = f.atoms.get(*n..).unwrap_or_default();
+        since.iter().all(|a| matches!(a, Atom::Space(_)))
+    });
+    let own = |n: usize| back.map_or(0.0, |_| s.padding[n].max(0.0));
+    f.space(s.margin[0] + own(0) + above.map_or(0.0, |a| a.1));
     let saved = (f.left, f.width, f.block.clone(), f.keep, f.head);
     let dl = s.margin[3] + s.bar.map_or(0.0, |b| b.0) + s.padding[3];
     let dw = dl + s.margin[1] + s.padding[1];
     let fits = f.width - dw >= 40.0;
-    let bar = s.bar.filter(|_| fits);
-    if let Some((w, color)) = bar {
-        f.atoms.push(Atom::Bar(Bar {
-            x: f.left + s.margin[3],
-            w,
-            color,
-            from: None,
-        }));
+    let inset = if fits { s.margin[1] + s.margin[3] } else { 0.0 };
+    let under = back.map(|color| Bar {
+        x: f.left + if fits { s.margin[3] } else { 0.0 },
+        w: f.width - inset,
+        color,
+        from: None,
+        pad: (s.padding[0].max(0.0), s.padding[2].max(0.0)),
+    });
+    let bar = s.bar.filter(|_| fits).map(|(w, color)| Bar {
+        x: f.left + s.margin[3],
+        w,
+        color,
+        from: None,
+        pad: (0.0, 0.0),
+    });
+    let mut bars = 0;
+    for b in under.into_iter().chain(bar) {
+        f.atoms.push(Atom::Bar(b));
+        bars += 1;
     }
     if fits {
         f.left += dl;
@@ -1623,11 +1663,12 @@ fn block(ctx: &mut Ctx, f: &mut Flow, d: &DocCtx, n: NodeId, s: &Style) {
     flush(ctx, f);
     f.marker = None;
     f.space(s.padding[2]);
-    if bar.is_some() {
+    for _ in 0..bars {
         f.atoms.push(Atom::BarEnd);
     }
     (f.left, f.width, f.block, f.keep, f.head) = saved;
-    f.space(s.margin[2]);
+    f.space(s.margin[2] + own(2));
+    f.under = back.map(|_| (f.atoms.len(), own(2)));
     if s.break_after {
         f.atoms.push(Atom::Break);
     }
@@ -1644,7 +1685,11 @@ fn flatten(atoms: Vec<Atom>) -> (Vec<Item>, f32, Vec<String>) {
     for a in atoms {
         match a {
             Atom::Bar(b) => bars.push(b),
-            Atom::BarEnd => out.extend(bars.pop().and_then(|mut b| b.drawn(y))),
+            Atom::BarEnd => {
+                if let Some(mut b) = bars.pop() {
+                    b.draw(y, &mut out);
+                }
+            }
             Atom::Space(h) => {
                 if started {
                     pend = pend.max(h);
@@ -1660,7 +1705,7 @@ fn flatten(atoms: Vec<Atom>) -> (Vec<Item>, f32, Vec<String>) {
                 y += pend;
                 pend = 0.0;
                 for b in &mut bars {
-                    b.from.get_or_insert(y);
+                    b.begin(y, out.len());
                 }
                 for mut it in items {
                     it.shift(0.0, y);
@@ -1967,8 +2012,10 @@ impl Paginator<'_> {
         if !self.started {
             return;
         }
-        let bars = self.bars.iter_mut();
-        self.cur.extend(bars.filter_map(|b| b.drawn(self.y)));
+        // The last one lies on top: it goes in first, and those before it keep their places.
+        for b in self.bars.iter_mut().rev() {
+            b.draw(self.y, &mut self.cur);
+        }
         self.pages.push(PageData {
             size: self.size,
             spine: self.spine,
@@ -2002,8 +2049,9 @@ impl Paginator<'_> {
                 Atom::Break => self.new_page(),
                 Atom::Bar(b) => self.bars.push(b),
                 Atom::BarEnd => {
-                    let bar = self.bars.pop();
-                    self.cur.extend(bar.and_then(|mut b| b.drawn(self.y)));
+                    if let Some(mut b) = self.bars.pop() {
+                        b.draw(self.y, &mut self.cur);
+                    }
                 }
                 Atom::Box {
                     h,
@@ -2034,7 +2082,7 @@ impl Paginator<'_> {
                     }
                     self.pend = 0.0;
                     for b in &mut self.bars {
-                        b.from.get_or_insert(self.y);
+                        b.begin(self.y, self.cur.len());
                     }
                     for mut it in items {
                         it.shift(0.0, self.y);
@@ -2462,6 +2510,7 @@ mod tests {
                 w: 2.0,
                 color: [0, 0, 0, 255],
                 from: None,
+                pad: (0.0, 0.0),
             };
             vec![
                 line(10.0),

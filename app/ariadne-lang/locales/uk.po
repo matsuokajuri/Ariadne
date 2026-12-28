@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "Ієрогліфи ККЯ, розширення H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "Вивід не відображається ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "Файл порожній"
 
@@ -1326,6 +1330,10 @@ msgstr "Це відео призначене лише для пристроїв 
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n|Не відображається # зображення|Не відображаються # зображення|Не відображається # зображень}"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n|Не відображається # вивід|Не відображаються # виводи|Не відображаються # виводів}"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Внутрішня помилка Ariadne"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "Електронні книги у форматі Kindle KFX поки не підтримуються"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "Файл захищено від копіювання"
 
@@ -1699,6 +1711,18 @@ msgstr "Тип даних або розрядність цього файлу н
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "У файлі використано можливість формату, яка поки що не підтримується"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "Завершити показ слайдів"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "Останній переглянутий слайд"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n|# діаграма Mermaid поки не підтримується й показана вихідним текстом|# діаграми Mermaid поки не підтримуються й показані вихідним текстом|# діаграм Mermaid поки не підтримуються й показані вихідним текстом}"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "Змінення формату"
 msgid "［图］"
 msgstr "[Зображення]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Вбудований об'єкт, відображення не підтримується"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "Пов’язаних зовнішніх зображень не показано: {n}"
@@ -1859,10 +1887,6 @@ msgstr "Відсутній елемент {name} із вмістом аркуш�
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Для верстки потрібен браузер Microsoft Edge, але його не знайдено на цьому комп'ютері"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "Вбудований об'єкт, відображення не підтримується"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "З нової сторінки"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "{name}: скасовано"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Частина вмісту документа не підтримується й не відображається"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "Відображення цього вмісту поки не підтримується"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "Не завантажено сценаріїв, вбудованих сторінок або файлів даних: {n}; частина вмісту може бути відсутня"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "{n|Приховано й не відображається # фрагмент вебсторінки (наприклад, невибрана вкладка)|Приховано й не відображаються # фрагменти вебсторінки (наприклад, невибрані вкладки)|Приховано й не відображається # фрагментів вебсторінки (наприклад, невибрані вкладки)}"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Не вдалося виконати верстку веб-сторінки ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "Увага"
 msgid "内容不完整"
 msgstr "Неповний вміст"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "Сторінка {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Драйвер відеокарти було скинуто; вікно відкрито знову"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "Показано оновлений вміст"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "Сторінка {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "Назад"
 
@@ -2710,6 +2746,14 @@ msgstr "Файл не знайдено: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "З міркувань безпеки файли на інших комп’ютерах не відкриваються: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "Ця кнопка завершує показ слайдів"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "Інші слайди ще не переглядалися"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "Після останнього зображення"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "Почати спочатку"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "Завершити показ слайдів"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

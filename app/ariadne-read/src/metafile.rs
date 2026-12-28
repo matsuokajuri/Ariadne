@@ -39,7 +39,7 @@ impl Pages for Drawing {
 
 /// 不是图元文件、或者 Windows 画不出来时返回 `None`，交给别处。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
-    let b = unpack(source.bytes())?;
+    let b = mend(unpack(source.bytes())?);
     let format = if b.starts_with(&[1, 0, 0, 0]) {
         Format::Emf
     } else {
@@ -77,6 +77,47 @@ pub fn unpack(b: &[u8]) -> Option<Vec<u8>> {
         return Some(out);
     }
     is_metafile(b).then(|| b.to_vec())
+}
+
+/// 断在半路的图元文件，Windows 一条也不画：留下完整的那些条，补上结尾，把长度改对。
+fn mend(mut b: Vec<u8>) -> Vec<u8> {
+    if !crate::cut_short(&b) {
+        return b;
+    }
+    let word = |b: &[u8], i: usize| {
+        let v = b.get(i..i + 4)?.try_into().ok()?;
+        Some(u32::from_le_bytes(v) as usize)
+    };
+    let put = |b: &mut Vec<u8>, at: usize, v: usize| {
+        if let Some(s) = b.get_mut(at..at + 4) {
+            s.copy_from_slice(&(v as u32).to_le_bytes());
+        }
+    };
+    if b.get(40..44) == Some(b" EMF") {
+        let (mut at, mut count) = (0, 0);
+        while let Some(size) = word(&b, at + 4).filter(|s| *s >= 8 && at + s <= b.len()) {
+            at += size;
+            count += 1;
+        }
+        b.truncate(at);
+        for v in [14u32, 20, 0, 16, 20] {
+            b.extend(v.to_le_bytes());
+        }
+        let len = b.len();
+        put(&mut b, 48, len);
+        put(&mut b, 52, count + 1);
+    } else {
+        let start = if b[0] == 0xD7 { 22 } else { 0 };
+        let mut at = start + 18;
+        while let Some(size) = word(&b, at).filter(|s| *s >= 3 && at + s * 2 <= b.len()) {
+            at += size * 2;
+        }
+        b.truncate(at);
+        b.extend([3, 0, 0, 0, 0, 0]);
+        let len = (b.len() - start) / 2;
+        put(&mut b, start + 6, len);
+    }
+    b
 }
 
 fn is_metafile(b: &[u8]) -> bool {

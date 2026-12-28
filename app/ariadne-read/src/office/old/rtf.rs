@@ -2639,10 +2639,12 @@ impl Rtf {
         }
         let n = |k: &str| o.nums.get(k).copied();
         let rgb = |k: &str| {
-            let c = |s: &str| n(&format!("{k}{s}")).map(|v| v.clamp(0, 255));
+            // 填充写作 `dpfillfgcr`，线条写作 `dplinecor`。
+            let co = if k == "dpline" { "co" } else { "c" };
+            let c = |s: &str| n(&format!("{k}{co}{s}")).map(|v| v.clamp(0, 255));
             // 灰度的只有一个数。
             let gray = n(&format!("{k}gray"));
-            match (c("cr"), c("cg"), c("cb"), gray) {
+            match (c("r"), c("g"), c("b"), gray) {
                 (Some(r), Some(g), Some(b), _) => Some(r | g << 8 | b << 16),
                 (.., Some(g)) => Some(g.clamp(0, 255) * 0x01_01_01),
                 _ => None,
@@ -2684,7 +2686,7 @@ impl Rtf {
         raw.set("fillColor", &fill.unwrap_or(0xFF_FF_FF).to_string());
         let line = n("dplinehollow").is_none();
         raw.set("fLine", if line { "1" } else { "0" });
-        raw.set("lineColor", &rgb("dplineco").unwrap_or(0).to_string());
+        raw.set("lineColor", &rgb("dpline").unwrap_or(0).to_string());
         raw.set(
             "lineWidth",
             &(n("dplinew").unwrap_or(15).max(1) * 635).to_string(),

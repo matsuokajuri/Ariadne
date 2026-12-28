@@ -156,6 +156,10 @@ struct Show {
     full: bool,
     /// 放照片的顺序。
     deck: Vec<PathBuf>,
+    /// 0 照常，1 黑屏，2 白屏。
+    blank: i32,
+    /// 按了几个数字，等着按 Enter 键去那一张。
+    typed: String,
 }
 
 pub struct App {
@@ -1028,6 +1032,10 @@ impl App {
         if self.show.is_some() && desk != Desk::Picture && !desk::reads(desk) {
             self.leave_show();
         }
+        // 黑着屏打开了别的文件，是要看它。
+        if desk != Desk::Picture {
+            self.unblank();
+        }
         let side = ui.global::<Side>();
         side.set_tabs(ModelRc::default());
         side.set_tab_inks(ModelRc::default());
@@ -1272,6 +1280,8 @@ impl App {
                 self.apply_volume();
             }
             Act::Show => self.start_show(),
+            // 只在放映时有。
+            Act::Blank(_) => {}
             Act::Rail => self.toggle_rail(),
             Act::Panel => self.toggle_panel(desk::panel(self.desk())),
             Act::Info => self.toggle_panel(1),
@@ -1352,6 +1362,9 @@ impl App {
             "reveal" => self.act(Act::Reveal),
             "show" => self.toggle_show(),
             "show-back" => self.step_show(false),
+            "show-blank" => {
+                self.act_in_show(Act::NextPage);
+            }
             "show-next" => self.step_show(true),
             "show-hold" => self.hold_show(),
             "rotate" => self.act(Act::Rotate),
@@ -1405,6 +1418,9 @@ impl App {
         let press = keys::Press::new(text, ctrl, alt, shift);
         if self.options.open {
             return self.option_key(press.as_ref(), text, shift);
+        }
+        if show && !ctrl && !alt && self.type_in_show(text) {
+            return true;
         }
         // 放映时翻页的键是固定的，换过别的键也照样管用。
         let fixed = show.then(|| input::in_show(text, ctrl, alt)).flatten();

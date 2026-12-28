@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "CJK সম্প্রসারণ H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "আউটপুট দেখানো হয়নি ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "ফাইলটি খালি"
 
@@ -1326,6 +1330,10 @@ msgstr "এই ভিডিওটি শুধু Dolby Vision ডিভাই�
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n}টি ছবি দেখানো হয়নি"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n}টি আউটপুট দেখানো হয়নি"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Ariadne-এ অভ্যন্তরীণ ত্রুটি"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "Kindle KFX ফরম্যাটের ই-বই এখনও সমর্থিত নয়"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "ফাইলটি কপি-সুরক্ষিত"
 
@@ -1699,6 +1711,18 @@ msgstr "এই ফাইলের ডেটার ধরন বা বিট ড
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "ফাইলটি এমন একটি ফরম্যাট বৈশিষ্ট্য ব্যবহার করে যা এখনও সমর্থিত নয়"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "স্লাইড শো শেষ করুন"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "সর্বশেষ দেখা স্লাইড"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n}টি Mermaid চিত্র এখনও সমর্থিত নয়, মূল পাঠ্য দেখানো হয়েছে"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "ফরম্যাটিং পরিবর্তিত"
 msgid "［图］"
 msgstr "[ছবি]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "এমবেড করা অবজেক্ট, সমর্থিত নয়"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "দেখানো হয়নি এমন লিঙ্ক করা বাহ্যিক ছবি: {n}"
@@ -1859,10 +1887,6 @@ msgstr "সারণির বিষয়বস্তু ধারণকার�
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "লেআউটের জন্য Microsoft Edge প্রয়োজন, যা এই কম্পিউটারে পাওয়া যায়নি"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "এমবেড করা অবজেক্ট, সমর্থিত নয়"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "আগে পৃষ্ঠা বিরতি"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "{name}: সরানো হয়েছে"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "নথির কিছু বিষয়বস্তু সমর্থিত নয় এবং দেখানো হয়নি"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "এই বিষয়বস্তু দেখানো এখনও সমর্থিত নয়"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "{n}টি স্ক্রিপ্ট, এমবেড করা পৃষ্ঠা বা ডেটা ফাইল লোড হয়নি; কিছু বিষয়বস্তু অনুপস্থিত থাকতে পারে"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "ওয়েব পৃষ্ঠার {n}টি অংশ লুকানো আছে (যেমন নির্বাচিত নয় এমন ট্যাব) এবং দেখানো হয়নি"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "ওয়েব পেজের লেআউট ব্যর্থ হয়েছে ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "দ্রষ্টব্য"
 msgid "内容不完整"
 msgstr "বিষয়বস্তু অসম্পূর্ণ"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "পৃষ্ঠা {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "গ্রাফিক্স ড্রাইভার রিসেট হয়েছে; উইন্ডোটি আবার খোলা হয়েছে"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "হালনাগাদ বিষয়বস্তু দেখানো হয়েছে"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "পৃষ্ঠা {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "ফিরে যান"
 
@@ -2710,6 +2746,14 @@ msgstr "ফাইল পাওয়া যায়নি: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "নিরাপত্তার কারণে অন্য কম্পিউটারের ফাইল খোলা হয় না: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "এই বোতামটি স্লাইড শো শেষ করে"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "এখনও অন্য কোনো স্লাইড দেখা হয়নি"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "শেষ ছবির পরে"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "আবার শুরু করুন"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "স্লাইড শো শেষ করুন"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

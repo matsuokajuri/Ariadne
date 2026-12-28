@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "CJK 통합 한자 확장 H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "출력이 표시되지 않음({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "빈 파일입니다"
 
@@ -1326,6 +1330,10 @@ msgstr "이 동영상은 Dolby Vision 기기 전용이므로 색을 올바르게
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "이미지 {n}개가 표시되지 않습니다"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "출력 {n}개가 표시되지 않습니다"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Ariadne 내부 오류"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "Kindle KFX 형식의 전자책은 아직 지원되지 않습니다"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "복사 방지가 적용된 파일입니다"
 
@@ -1699,6 +1711,18 @@ msgstr "이 파일의 데이터 형식 또는 비트 심도는 지원되지 않�
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "파일이 아직 지원되지 않는 형식 기능을 사용합니다"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "슬라이드 쇼 끝내기"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "마지막으로 본 슬라이드"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "Mermaid 다이어그램 {n}개는 아직 지원되지 않아 원문으로 표시됩니다"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "서식 변경"
 msgid "［图］"
 msgstr "[이미지]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "포함된 개체(지원되지 않음)"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "연결된 외부 이미지 {n}개가 표시되지 않음"
@@ -1859,10 +1887,6 @@ msgstr "시트 내용이 저장된 {name}이(가) 없습니다. 이름이 같은
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "레이아웃을 구성하려면 Microsoft Edge가 필요하지만 이 컴퓨터에서 찾을 수 없습니다"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "포함된 개체(지원되지 않음)"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "단락 앞에서 페이지 나누기"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "{name} 해제"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "문서의 지원되지 않는 일부 내용이 표시되지 않음"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "이 내용의 표시는 아직 지원되지 않습니다"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "스크립트, 포함된 페이지 또는 데이터 파일 {n}개를 불러오지 못했습니다. 일부 내용이 누락될 수 있습니다"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "웹페이지에서 숨겨진 내용 {n}곳(선택되지 않은 탭 등)이 표시되지 않습니다"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "웹 페이지 레이아웃을 구성하지 못했습니다({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "주의"
 msgid "内容不完整"
 msgstr "내용이 완전하지 않음"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "{page}페이지"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "그래픽 드라이버가 초기화되어 창을 다시 열었습니다"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "변경된 내용이 표시됩니다"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "{page}페이지"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "뒤로"
 
@@ -2710,6 +2746,14 @@ msgstr "파일을 찾을 수 없습니다: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "보안상의 이유로 다른 컴퓨터에 있는 파일은 열지 않습니다: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "이 단추는 슬라이드 쇼를 끝냅니다"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "아직 다른 슬라이드를 보지 않았습니다"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "마지막 이미지 이후"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "다시 시작"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "슬라이드 쇼 끝내기"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "Chữ Hán CJK mở rộng H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "Kết quả không được hiển thị ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "Tệp trống"
 
@@ -1326,6 +1330,10 @@ msgstr "Video này chỉ dành cho thiết bị Dolby Vision; màu sắc không 
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n} ảnh không được hiển thị"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n} kết quả không được hiển thị"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Lỗi nội bộ của Ariadne"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "Chưa hỗ trợ sách điện tử định dạng Kindle KFX"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "Tệp được bảo vệ chống sao chép"
 
@@ -1699,6 +1711,18 @@ msgstr "Không hỗ trợ kiểu dữ liệu hoặc độ sâu bit của tệp n
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "Tệp dùng một tính năng định dạng chưa được hỗ trợ"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "Kết thúc trình chiếu"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "Trang chiếu đã xem gần nhất"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n} biểu đồ Mermaid chưa được hỗ trợ và được hiển thị dưới dạng văn bản gốc"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "Thay đổi định dạng"
 msgid "［图］"
 msgstr "[Hình ảnh]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Đối tượng nhúng, không được hỗ trợ"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "Số hình ảnh liên kết bên ngoài không được hiển thị: {n}"
@@ -1859,10 +1887,6 @@ msgstr "Thiếu {name}, nơi lưu nội dung trang tính. Hãy đặt thư mục
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Cần có Microsoft Edge để dàn trang, nhưng không tìm thấy trên máy tính này"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "Đối tượng nhúng, không được hỗ trợ"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "Ngắt trang trước đoạn"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "Bỏ {name}"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Một số nội dung trong tài liệu không được hỗ trợ và không được hiển thị"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "Chưa hỗ trợ hiển thị nội dung này"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "{n} tập lệnh, trang nhúng hoặc tệp dữ liệu chưa được tải; một số nội dung có thể bị thiếu"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "{n} phần nội dung đang bị ẩn trong trang web (chẳng hạn thẻ chưa được chọn) và không được hiển thị"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Không thể dàn trang web ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "Lưu ý"
 msgid "内容不完整"
 msgstr "Nội dung không đầy đủ"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "Trang {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Trình điều khiển đồ họa đã được đặt lại; cửa sổ đã được mở lại"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "Đã hiển thị nội dung mới"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "Trang {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "Quay lại"
 
@@ -2710,6 +2746,14 @@ msgstr "Không tìm thấy tệp: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "Vì lý do bảo mật, tệp trên máy tính khác sẽ không được mở: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "Nút này kết thúc trình chiếu"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "Chưa xem trang chiếu nào khác"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "Sau ảnh cuối cùng"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "Bắt đầu lại"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "Kết thúc trình chiếu"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

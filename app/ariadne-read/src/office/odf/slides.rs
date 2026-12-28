@@ -19,6 +19,9 @@ pub struct State {
     fields: HashMap<&'static str, String>,
     page: usize,
     pages: usize,
+    /// 下一个编号要重新数起；列表项自己写的号码。
+    anew: bool,
+    start: Option<f64>,
     faces: HashMap<(usize, String, bool, bool), (String, Face)>,
     /// 页面的底是不是深色；正在写的字底下是不是。没定颜色的字在深色上用白的。
     dark: bool,
@@ -260,12 +263,17 @@ impl Maker<'_> {
                     let style = own
                         .or_else(|| item.map(|i| i.0.clone()))
                         .unwrap_or_default();
+                    // 没写明接着前面数的，从头数起。
+                    let goes_on = k.at("continue-numbering") == Some("true")
+                        || k.at("continue-list").is_some();
+                    self.slides.anew = level == 1 && !goes_on;
                     for i in k
                         .kids
                         .iter()
                         .filter(|k| k.is("list-item") || k.is("list-header"))
                     {
                         let mut label = i.is("list-item");
+                        self.slides.start = i.num("start-value");
                         for x in &i.kids {
                             let is_text = x.is("p") || x.is("h");
                             self.lines(
@@ -489,29 +497,21 @@ impl Maker<'_> {
         if f.is_empty() {
             return "<buNone/>".into();
         }
-        let base = match count_name(f) {
-            "lowerLetter" => "alphaLc",
-            "upperLetter" => "alphaUc",
-            "lowerRoman" => "romanLc",
-            "upperRoman" => "romanUc",
-            "decimalEnclosedCircle" => "circleNumDb",
-            "chineseCounting" => "ea1Chs",
-            _ => "arabic",
-        };
-        let dress = match (
-            l.at("num-prefix").unwrap_or("").trim(),
-            l.at("num-suffix").unwrap_or("").trim(),
-        ) {
-            (_, _) if base == "circleNumDb" => "Plain",
-            ("(" | "（", ")" | "）") => "ParenBoth",
-            (_, ")" | "）") => "ParenR",
-            (_, "." | "、" | "．") => "Period",
-            _ => "Plain",
-        };
+        let own = |n: &str| l.at(n).unwrap_or("").to_owned();
+        let kind = format!(
+            "={}|{}|{}",
+            count_name(f),
+            own("num-prefix"),
+            own("num-suffix").trim_end()
+        );
+        let start = self.slides.start.take();
+        let anew = std::mem::take(&mut self.slides.anew) || start.is_some();
+        let start = start.or(l.num("start-value")).unwrap_or(1.0).max(1.0);
         let _ = write!(
             o,
-            "<buAutoNum type=\"{base}{dress}\" startAt=\"{}\"/>",
-            l.num("start-value").unwrap_or(1.0).max(1.0)
+            "<buAutoNum type=\"{}\" startAt=\"{start}\" anew=\"{}\"/>",
+            escape(&kind),
+            u8::from(anew)
         );
         o
     }
@@ -770,10 +770,16 @@ impl Maker<'_> {
             ("bottom", "lnB"),
         ] {
             match edges.side("border", n).and_then(border) {
-                Some((w, _, c)) => {
+                Some((w, style, c)) => {
+                    let (kind, dash) = match style {
+                        "dashed" => ("sng", "dash"),
+                        "dotted" => ("sng", "sysDot"),
+                        "double" => ("dbl", "solid"),
+                        _ => ("sng", "solid"),
+                    };
                     let _ = write!(
                         o,
-                        "<{tag} w=\"{}\"><solidFill><srgbClr val=\"{c}\"/></solidFill></{tag}>",
+                        "<{tag} w=\"{}\" cmpd=\"{kind}\"><solidFill><srgbClr val=\"{c}\"/></solidFill><prstDash val=\"{dash}\"/></{tag}>",
                         emu(w)
                     );
                 }

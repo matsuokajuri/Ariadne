@@ -56,6 +56,8 @@ pub enum Act {
     RowEdge(bool, bool),
     /// 放映。
     Show,
+    /// 放映时先不让人看画面：黑屏，或者白屏（`true`）。
+    Blank(bool),
     /// 左边一栏：缩略图、目录、胶片条。
     Rail,
     /// 右边这一类内容自己的面板。
@@ -348,7 +350,11 @@ pub fn in_show(text: &str, ctrl: bool, alt: bool) -> Option<Act> {
     } else if any(&[K::End]) {
         Some(Act::End)
     } else {
-        None
+        match c.to_ascii_lowercase() {
+            'b' | '.' => Some(Act::Blank(false)),
+            'w' | ',' => Some(Act::Blank(true)),
+            _ => None,
+        }
     }
 }
 
@@ -547,6 +553,9 @@ mod tests {
         let right = char::from(K::RightArrow).to_string();
         assert_eq!(in_show(&right, true, false), None);
         assert_eq!(in_show("g", false, false), None);
+        assert_eq!(in_show("B", false, false), Some(Act::Blank(false)));
+        assert_eq!(in_show("w", false, false), Some(Act::Blank(true)));
+        assert_eq!(in_show("b", true, false), None);
     }
 
     #[test]

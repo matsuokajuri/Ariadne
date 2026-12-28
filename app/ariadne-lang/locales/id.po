@@ -1312,6 +1312,10 @@ msgid "汉字扩展 H"
 msgstr "Ideograf CJK ekstensi H"
 
 #: ariadne-read/src/lib.rs
+msgid "输出内容未显示（{kind}）"
+msgstr "Keluaran tidak ditampilkan ({kind})"
+
+#: ariadne-read/src/lib.rs
 msgid "文件为空"
 msgstr "File kosong"
 
@@ -1326,6 +1330,10 @@ msgstr "Video ini hanya untuk perangkat Dolby Vision; warnanya tidak dapat ditam
 #: ariadne-read/src/lib.rs
 msgid "{n} 张图片未显示"
 msgstr "{n} gambar tidak ditampilkan"
+
+#: ariadne-read/src/lib.rs
+msgid "{n} 项输出内容未显示"
+msgstr "{n} keluaran tidak ditampilkan"
 
 #: ariadne-read/src/lib.rs
 msgid "包含未显示的附件：{files}"
@@ -1585,6 +1593,10 @@ msgid "Ariadne 内部错误"
 msgstr "Kesalahan internal Ariadne"
 
 #: ariadne-read/src/lib.rs
+msgid "暂不支持 Kindle KFX 格式的电子书"
+msgstr "E-book dalam format Kindle KFX belum didukung"
+
+#: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
 msgstr "File dilindungi hak cipta"
 
@@ -1699,6 +1711,18 @@ msgstr "Tipe data atau kedalaman bit file ini tidak didukung"
 #: ariadne-read/src/lib.rs
 msgid "文件使用了暂不支持的格式特性"
 msgstr "File ini memakai fitur format yang belum didukung"
+
+#: ariadne-read/src/links.rs
+msgid "结束放映"
+msgstr "Akhiri peragaan slide"
+
+#: ariadne-read/src/links.rs
+msgid "上次查看的幻灯片"
+msgstr "Slide yang terakhir dilihat"
+
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
+msgstr "{n} diagram Mermaid belum didukung dan ditampilkan sebagai teks sumber"
 
 #: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
@@ -1848,6 +1872,10 @@ msgstr "Pemformatan diubah"
 msgid "［图］"
 msgstr "[Gambar]"
 
+#: ariadne-read/src/office/docx.rs
+msgid "嵌入对象，不支持显示"
+msgstr "Objek yang disematkan, tidak didukung"
+
 #: ariadne-read/src/office/draw.rs
 msgid "{n} 张链接的外部图片未显示"
 msgstr "Gambar eksternal tertaut yang tidak ditampilkan: {n}"
@@ -1859,10 +1887,6 @@ msgstr "{name}, yang memuat isi lembar, tidak ditemukan. Letakkan folder dengan 
 #: ariadne-read/src/office/mod.rs
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Tata letak memerlukan Microsoft Edge, yang tidak ditemukan di komputer ini"
-
-#: ariadne-read/src/office/odf/draw.rs
-msgid "嵌入对象，不支持显示"
-msgstr "Objek yang disematkan, tidak didukung"
 
 #: ariadne-read/src/office/old/doc.rs
 msgid "不支持 Word 95 及更早版本的格式"
@@ -2072,6 +2096,14 @@ msgstr "Hentian halaman sebelum"
 #: ariadne-read/src/office/review.rs
 msgid "取消{name}"
 msgstr "{name}: dihapus"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Sebagian isi dokumen tidak didukung dan tidak ditampilkan"
+
+#: ariadne-read/src/office/shapes.rs
+msgid "暂不支持显示此内容"
+msgstr "Menampilkan konten ini belum didukung"
 
 #: ariadne-read/src/office/smart.rs
 msgid "SmartArt 图形（缺少数据）"
@@ -2548,6 +2580,10 @@ msgid "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能
 msgstr "{n} skrip, halaman tersemat, atau file data tidak dimuat; sebagian konten mungkin tidak ada"
 
 #: ariadne-read/src/web.rs
+msgid "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"
+msgstr "{n} bagian halaman web tersembunyi (misalnya tab yang tidak dipilih) dan tidak ditampilkan"
+
+#: ariadne-read/src/web.rs
 msgid "网页排版失败（{why}）"
 msgstr "Tata letak halaman web gagal dibuat ({why})"
 
@@ -2615,6 +2651,10 @@ msgstr "Perhatian"
 msgid "内容不完整"
 msgstr "Konten tidak lengkap"
 
+#: ariadne/src/app/browse.rs
+msgid "第 {page} 页"
+msgstr "Halaman {page}"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Driver grafis diatur ulang; jendela telah dibuka kembali"
@@ -2672,10 +2712,6 @@ msgid "已显示更改后的内容"
 msgstr "Konten yang diperbarui ditampilkan"
 
 #: ariadne/src/app/find.rs
-msgid "第 {page} 页"
-msgstr "Halaman {page}"
-
-#: ariadne/src/app/find.rs
 msgid "返回"
 msgstr "Kembali"
 
@@ -2710,6 +2746,14 @@ msgstr "File tidak ditemukan: {to}"
 #: ariadne/src/app/find.rs
 msgid "出于安全考虑，不打开其他计算机上的文件：{to}"
 msgstr "Demi keamanan, file di komputer lain tidak dibuka: {to}"
+
+#: ariadne/src/app/find.rs
+msgid "此按钮用于结束放映"
+msgstr "Tombol ini mengakhiri peragaan slide"
+
+#: ariadne/src/app/find.rs
+msgid "还没有查看过其他幻灯片"
+msgstr "Belum ada slide lain yang dilihat"
 
 #: ariadne/src/app/find.rs
 msgid "不支持打开此类链接：{to}"
@@ -5506,10 +5550,6 @@ msgstr "Setelah gambar terakhir"
 #: ariadne/src/settings.rs
 msgid "重新开始"
 msgstr "Mulai lagi"
-
-#: ariadne/src/settings.rs
-msgid "结束放映"
-msgstr "Akhiri peragaan slide"
 
 #: ariadne/src/settings.rs
 msgid "打开后自动旋转"

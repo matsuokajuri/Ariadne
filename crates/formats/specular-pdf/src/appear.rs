@@ -358,9 +358,18 @@ fn border(a: &Dict<'_>) -> f64 {
 }
 
 fn dashes(a: &Dict<'_>) -> Option<Vec<f64>> {
-    let b = a.get::<Dict<'_>>(b"BS")?;
-    (b.get::<Name<'_>>(b"S")?.as_str() == "D").then(|| {
-        let d = b.get::<Vec<f64>>(b"D").unwrap_or_default();
+    let (dashed, d) = match a.get::<Dict<'_>>(b"BS") {
+        Some(b) => (
+            b.get::<Name<'_>>(b"S")?.as_str() == "D",
+            b.get::<Vec<f64>>(b"D"),
+        ),
+        None => match a.get::<Array<'_>>(b"Border")?.iter::<Object<'_>>().nth(3) {
+            Some(Object::Array(d)) => (true, Some(d.iter::<f64>().collect())),
+            _ => return None,
+        },
+    };
+    dashed.then(|| {
+        let d = d.unwrap_or_default();
         let good = !d.is_empty() && d.len() <= 8 && d.iter().all(|v| *v > 0.0);
         if good { d } else { vec![3.0] }
     })
@@ -670,6 +679,36 @@ impl Painter {
                     let x = f64::midpoint(b[0], b[2]) - f.line(&word) / 2.0;
                     ink.write(&word, x, f64::midpoint(b[1], b[3]) - size * 0.36, f);
                 }
+            }
+            // Only when it says so: the border a link has by default is never drawn.
+            "Link" if a.contains_key(b"BS") || a.contains_key(b"Border") => {
+                let b = rect(a)?;
+                let w = border(a);
+                let see_through = a
+                    .get::<Array<'a>>(b"C")
+                    .is_some_and(|c| c.raw_iter().next().is_none());
+                if w <= 0.0 || see_through {
+                    return None;
+                }
+                let line = a
+                    .get::<Dict<'a>>(b"BS")
+                    .and_then(|b| b.get::<Name<'a>>(b"S"))
+                    .is_some_and(|s| s.as_str() == "U");
+                ink.state(opacity, false);
+                ink.line_color(c.unwrap_or([0; 3]));
+                ink.set(&[w], "w");
+                if let Some(d) = dashes(a) {
+                    let d: Vec<String> = d.into_iter().map(num).collect();
+                    let _ = writeln!(ink.out, "[{}] 0 d", d.join(" "));
+                }
+                let h = w / 2.0;
+                if line {
+                    let y = b[1] + h;
+                    ink.path(&[Point::new(b[0], y), Point::new(b[2], y)], false);
+                } else {
+                    ink.boxed([b[0] + h, b[1] + h, b[2] - h, b[3] - h]);
+                }
+                ink.out.push_str("S\n");
             }
             "Redact" => {
                 let q = quads(a);
@@ -1128,10 +1167,11 @@ fn sheet(page: &Page<'_>, ink: &Ink) -> Vec<u8> {
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox {} /CropBox {} /Rotate {turn} \
+            "<< /Type /Page /Parent 2 0 R /MediaBox {} /CropBox {} /Rotate {turn} /UserUnit {} \
              /Contents 4 0 R /Resources << /Font << {fonts}>> /ExtGState << {states}>> >> >>",
             boxed(page.media_box()),
             boxed(page.crop_box()),
+            crate::unit(page),
         ),
         crate::fixture::stream("", &ink.out),
     ];

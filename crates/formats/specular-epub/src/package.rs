@@ -149,11 +149,14 @@ pub fn resolve(base: &str, href: &str) -> Option<(String, Option<String>)> {
 pub trait Reader {
     fn read(&self, path: &str) -> Option<crate::Part>;
     fn exists(&self, path: &str) -> bool;
+    /// The package file of a book without a container that names it.
+    fn stray_package(&self) -> Option<String>;
 }
 
 pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
-    let container = r.read("META-INF/container.xml").ok_or(Error::NotEpub)?;
-    let cdoc = Doc::parse_xml(&container);
+    let container = r.read("META-INF/container.xml");
+    let named = container.is_some();
+    let cdoc = Doc::parse_xml(container.as_deref().unwrap_or_default());
     let opf_path = cdoc
         .descendants(0, "rootfile")
         .into_iter()
@@ -168,7 +171,11 @@ pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
         .max_by_key(|(good, _)| *good)
         .map(|(_, p)| p)
         .and_then(|p| resolve("", &p).map(|r| r.0))
-        .ok_or_else(|| Error::Damaged("the container names no package file".into()))?;
+        .or_else(|| r.stray_package())
+        .ok_or_else(|| match named {
+            true => Error::Damaged("the container names no package file".into()),
+            false => Error::NotEpub,
+        })?;
     // Locked books first: their package may be readable, their pages are not.
     check_drm(r)?;
     let opf = r

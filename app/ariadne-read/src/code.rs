@@ -125,13 +125,7 @@ impl Paint {
                     return Vec::new();
                 };
                 let lines = read(at * STEP, STEP);
-                let spans = lines
-                    .iter()
-                    .map(|l| match &mut mark {
-                        Mark::Known(m) => highlight(l, &mut m.0, &mut m.1),
-                        Mark::Own(lang, state) => own_colours(l, lang, state),
-                    })
-                    .collect();
+                let spans = lines.iter().map(|l| mark.line(l)).collect();
                 if s.marks.len() as u64 == at + 1 {
                     s.marks.push(mark);
                 }
@@ -147,6 +141,71 @@ impl Paint {
             .and_then(|(first, v)| v.get((n - first) as usize))
             .cloned()
             .unwrap_or_default()
+    }
+}
+
+/// 文档里的一段代码换成带颜色的网页；`lang` 是文档写的语言名，不认识的返回空。
+pub fn html(lang: &str, code: &str) -> Option<String> {
+    /// 太长的不分析。
+    const MOST: usize = 1 << 20;
+    if !crate::plain::taste().color || code.len() > MOST {
+        return None;
+    }
+    let low = lang.to_ascii_lowercase();
+    let name = match low.as_str() {
+        "python3" | "ipython" | "ipython3" | "pycon" => "py",
+        "shell" | "console" | "zsh" | "shell-session" | "sh-session" => "sh",
+        "golang" => "go",
+        "c++" | "arduino" => "cpp",
+        "c#" | "csharp" => "cs",
+        "f#" | "fsharp" => "fs",
+        "objective-c" | "objc" => "m",
+        "vb" | "vbnet" | "vb.net" => "vb",
+        "pwsh" | "ps" => "ps1",
+        "docker" => "dockerfile",
+        "yml" => "yaml",
+        "tex" => "latex",
+        n => n,
+    };
+    let known = by_name(name).or_else(|| SYNTAXES.find_syntax_by_token(name));
+    let mut mark = match (known.filter(|s| s.name != "Plain Text"), own(name)) {
+        (Some(s), _) => {
+            let state = HighlightState::new(&Highlighter::new(&THEME), ScopeStack::new());
+            Mark::Known(Box::new((ParseState::new(s), state)))
+        }
+        (None, Some(l)) => Mark::Own(l, lexer::State::default()),
+        (None, None) => return None,
+    };
+    let plain = ink(THEME.settings.foreground);
+    let mut out = String::with_capacity(code.len() * 3);
+    for (i, line) in code.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        for (r, color, italic, bold) in mark.line(line) {
+            let text = specular_epub::html_escape(line.get(r).unwrap_or_default());
+            if (color, italic, bold) == (plain, false, false) {
+                out.push_str(&text);
+                continue;
+            }
+            let [r, g, b, _] = color;
+            let italic = if italic { ";font-style:italic" } else { "" };
+            let bold = if bold { ";font-weight:700" } else { "" };
+            out.push_str(&format!(
+                "<span style=\"color:#{r:02x}{g:02x}{b:02x}{italic}{bold}\">{text}</span>"
+            ));
+        }
+    }
+    Some(out)
+}
+
+impl Mark {
+    /// 接着分析一行。
+    fn line(&mut self, l: &str) -> Vec<Span> {
+        match self {
+            Mark::Known(m) => highlight(l, &mut m.0, &mut m.1),
+            Mark::Own(lang, state) => own_colours(l, lang, state),
+        }
     }
 }
 

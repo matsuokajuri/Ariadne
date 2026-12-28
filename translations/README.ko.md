@@ -111,8 +111,8 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 | **Office 문서** | Word, Excel, PowerPoint(97 이후의 모든 형식, XLSB 및 2003 XML 형식 포함), RTF, CSV, ODT, ODS, ODP | WPS Office 고유 형식 |
 | **데이터 테이블** | SQLite, DBF, Parquet, Arrow | |
 | **웹 페이지 및 코드** | HTML, MHTML, Jupyter, JSON, 주요 프로그래밍 언어 | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, 가우시안 스플랫 | DAE |
-| **도면 및 지도** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, 가우시안 스플랫, DAE | |
+| **도면 및 지도** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **글꼴** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **의학 및 과학** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 - Flash 애니메이션은 첫 번째 프레임만 표시됩니다(SWF에 포함된 비디오는 재생 가능). PDF 동적 양식(XFA)은 안내만 표시되고 내용은 표시되지 않습니다.
 - Zeiss의 CZI, Blackmagic의 BRAW, RED의 R3D, ECW 및 MrSID 지도: 테스트 샘플이 없거나 라이선스 제한이 있습니다.
 - EVC, AVS2, AVS3로 인코딩된 비디오.
+- Kindle KFX 형식의 전자책. Markdown의 Mermaid 다이어그램은 원문으로 표시됩니다.
 
 파일 내용을 완전히 읽지 못한 경우(예: 미리 보기 이미지만 있거나, 글꼴이 없거나, 일부 도형이 표시되지 않는 경우) 파일 이름 옆에 “내용이 완전하지 않음” 표시가 나타납니다. 마우스 포인터를 표시 위에 놓으면 구체적인 이유를 볼 수 있습니다. 압축 파일은 지원할 계획이 없습니다.
 
@@ -167,6 +168,7 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 | 마우스 휠 | 볼륨 | 스크롤 | 스크롤 | 확대/축소 |
 
 - 비디오 및 음악: <kbd>M</kbd>은 음소거, <kbd>[</kbd> <kbd>]</kbd>는 재생 속도 낮추기/높이기, <kbd>V</kbd>는 자막 표시/숨기기, <kbd>Z</kbd> <kbd>X</kbd>는 자막 앞당기기/늦추기, <kbd>A</kbd>는 오디오 트랙 전환, <kbd>B</kbd>는 A-B 반복의 시작점과 끝점을 차례로 설정(세 번째로 누르면 해제), <kbd>,</kbd> <kbd>.</kbd>는 이전/다음 프레임 이동에 사용합니다.
+- 슬라이드 쇼: 번호를 입력하고 <kbd>Enter</kbd> 키를 누르면 해당 슬라이드로 이동하고, <kbd>B</kbd>는 검은 화면, <kbd>W</kbd>는 흰 화면을 표시합니다.
 - 미디어 키: 음악이나 동영상을 열어 두면 Ariadne가 백그라운드에 있어도 키보드의 재생/일시 중지, 이전, 다음 미디어 키를 사용할 수 있습니다. 시스템 미디어 패널과 잠금 화면에는 재생 중인 콘텐츠가 표시됩니다. 설정에서 끌 수 있습니다.
 - 이미지, 동영상, PDF: <kbd>R</kbd>로 90도 회전합니다. 이미지, 도면 및 지도: <kbd>D</kbd>로 측정합니다. 이미지에서는 포인터 위치의 색도 표시됩니다. 표 및 도면: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd>으로 아래쪽 탭을 전환합니다. 표: <kbd>Shift</kbd>를 누른 채 이동하면 선택 영역이 확장됩니다.
 - 세로로 긴 이미지: 마우스 휠, <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd>으로 스크롤합니다. <kbd>1</kbd>은 너비에 맞추고, <kbd>0</kbd>은 이미지 전체를 표시합니다.

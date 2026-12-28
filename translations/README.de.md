@@ -111,8 +111,8 @@ Die Decodierung übernehmen die Bibliotheken von [Specular](https://github.com/a
 | **Office-Dokumente** | Word, Excel, PowerPoint (alle Formate seit Version 97, einschließlich XLSB und der XML-Formate von 2003), RTF, CSV, ODT, ODS, ODP | Proprietäre Formate von WPS Office |
 | **Datentabellen** | SQLite, DBF, Parquet, Arrow | |
 | **Webseiten und Code** | HTML, MHTML, Jupyter, JSON, gängige Programmiersprachen | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian Splats | DAE |
-| **Zeichnungen und Karten** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian Splats, DAE | |
+| **Zeichnungen und Karten** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Schriftarten** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medizin und Wissenschaft** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Für RealVideo 8–10 und HD, die von den meisten RMVB-Dateien verwendeten Codie
 - Von Flash-Animationen wird nur das erste Bild angezeigt (Videos in SWF-Dateien können wiedergegeben werden). Bei dynamischen PDF-Formularen (XFA) erscheint nur ein Hinweis, der Inhalt wird nicht angezeigt.
 - CZI von Zeiss, BRAW von Blackmagic, R3D von RED sowie ECW- und MrSID-Karten: Es fehlen Testdateien, oder die Lizenzbedingungen lassen die Unterstützung nicht zu.
 - Mit EVC, AVS2 oder AVS3 codierte Videos.
+- E-Books im Kindle-Format KFX. Mermaid-Diagramme in Markdown werden als Quelltext angezeigt.
 
 Wenn der Inhalt einer Datei nicht vollständig gelesen werden konnte (zum Beispiel, weil nur eine Vorschau vorhanden ist, Schriftarten fehlen oder einige Formen nicht angezeigt werden), erscheint neben dem Dateinamen die Kennzeichnung „Inhalt unvollständig“. Zeigen Sie mit der Maus darauf, um den Grund anzuzeigen. Die Unterstützung von Archivdateien ist nicht geplant.
 
@@ -167,6 +168,7 @@ Die übrigen Tasten dienen der Navigation innerhalb einer Datei; ihre Funktion r
 | Mausrad | Lautstärke | Scrollen | Scrollen | Zoom |
 
 - Video und Musik: <kbd>M</kbd> schaltet den Ton stumm, <kbd>[</kbd> <kbd>]</kbd> verlangsamen und beschleunigen die Wiedergabe, <kbd>V</kbd> blendet Untertitel ein oder aus, <kbd>Z</kbd> <kbd>X</kbd> zeigen Untertitel früher oder später an, <kbd>A</kbd> wechselt die Audiospur, <kbd>B</kbd> legt nacheinander Anfang und Ende einer Wiederholung A-B fest und hebt sie beim dritten Drücken auf, <kbd>,</kbd> <kbd>.</kbd> wechseln zum vorherigen oder nächsten Einzelbild.
+- Diashow: Nummer eingeben und <kbd>Enter</kbd> drücken, um zu dieser Folie zu wechseln, <kbd>B</kbd> zeigt einen schwarzen, <kbd>W</kbd> einen weißen Bildschirm.
 - Medientasten: Solange Musik oder ein Video geöffnet ist, funktionieren die Medientasten der Tastatur für Wiedergabe/Pause, vorherigen und nächsten Titel auch dann, wenn Ariadne im Hintergrund läuft. Der Medienbereich des Systems und der Sperrbildschirm zeigen die aktuelle Wiedergabe an. Dies lässt sich in den Einstellungen deaktivieren.
 - Bilder, Videos und PDFs: <kbd>R</kbd> dreht um 90 Grad. Bilder, Zeichnungen und Karten: <kbd>D</kbd> dient zum Messen; bei Bildern wird auch die Farbe unter dem Mauszeiger angezeigt. Tabellen und Zeichnungen: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> wechseln zwischen den Registerkarten am unteren Rand. Tabellen: Halten Sie beim Navigieren <kbd>Shift</kbd> gedrückt, um die Markierung zu erweitern.
 - Hohe Bilder: Mausrad, <kbd>↑</kbd> <kbd>↓</kbd> und <kbd>PgUp</kbd> <kbd>PgDn</kbd> scrollen. <kbd>1</kbd> passt das Bild an die Breite an, <kbd>0</kbd> zeigt das ganze Bild.

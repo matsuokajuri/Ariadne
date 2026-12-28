@@ -41,6 +41,7 @@ mod site;
 mod slices;
 pub mod solid;
 mod substitute;
+mod terminal;
 mod turn;
 mod typeset;
 mod web;
@@ -107,6 +108,8 @@ pub fn install() {
     specular_pdf::use_platform_fonts(substitute::find);
     specular_pdf::use_passwords(keys::used);
     specular_subs::charset::use_judge(plain::second);
+    specular_textdoc::markdown::use_painter(code::html);
+    specular_decode::notebook::use_voice(|kind| tf!("输出内容未显示（{kind}）", kind));
     dress();
 }
 
@@ -153,6 +156,8 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
         }
         // 自己认识的图片，坏了就说坏了：交给别人也打不开，还要等上半天。
         Err(e) if is_still(&source) => Err(e),
+        // 要密码的，别拿它的源代码给人看。
+        Err(e) if keys::is_locked(&e) => Err(e),
         // 数据库和数据表：里面是地图的上游已经开了，剩下的当表格看。
         Err(e) => office::records::open(&source)
             .or_else(|| other(&source, Guess::Sure))
@@ -263,6 +268,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dxf" => dwg::open_dxf(source),
         // 写坏了的，就照样显示成代码。
         "xml" if office::is_flat(source.bytes()) => office::open(source, "").ok().map(Ok),
+        // 名叫 svg 的不一定是图片：说明了是 SVG 的才是，浏览器也这么认。
+        "xml" if is_named_svg(source.bytes()) => as_text(source),
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
@@ -274,6 +281,13 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,
     }
+}
+
+/// 最外面一层叫 `svg`，却没说是 SVG 图片的 XML。
+fn is_named_svg(b: &[u8]) -> bool {
+    let head = &b[..b.len().min(64 << 10)];
+    let has = |w: &[u8]| memchr::memmem::find(head, w).is_some();
+    has(b"<svg") && !has(b"http://www.w3.org/2000/svg")
 }
 
 /// STEP、IGES 零件自己读；同样写法的建筑模型（IFC）交给上游。
@@ -304,6 +318,10 @@ fn office_named(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Sessio
     }
     web::open_disguised(source).or_else(|| {
         let text = plain::source_file(source, false).ok()?.head_text(4096);
+        // .pot 既是 PowerPoint 的模板，也是翻译用的模板。
+        if ext == "pot" && text.lines().any(|l| l.starts_with("msgid ")) {
+            return as_text(source);
+        }
         Some(if office::is_sheet(ext) {
             office::csv::open(
                 Arc::clone(source),
@@ -359,7 +377,6 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     show(file)
 }
 
-/// 笔记、Markdown 里引用了、但没显示出来的图片。
 /// 只有杜比视界的设备才认得颜色的视频。
 fn dolby(s: &dyn Session) -> Option<String> {
     let v = s.video()?;
@@ -368,10 +385,13 @@ fn dolby(s: &dyn Session) -> Option<String> {
         .then(|| t!("此视频仅支持杜比视界设备，颜色无法正确显示").to_owned())
 }
 
-fn left_out(s: &dyn Session) -> Option<String> {
-    let all = &s.header()?.summary;
-    let (_, n) = all.iter().find(|(k, _)| *k == "pictures-not-shown")?;
-    Some(tf!("{n} 张图片未显示", n))
+/// 笔记、Markdown 里引用了、但没显示出来的图片；笔记里显示不了的输出。
+fn left_out(s: &dyn Session) -> Vec<String> {
+    let all = s.header().map(|h| &h.summary[..]).unwrap_or_default();
+    let count = |key| all.iter().find(|(k, _)| *k == key).map(|(_, n)| n);
+    let pictures = count("pictures-not-shown").map(|n| tf!("{n} 张图片未显示", n));
+    let outputs = count("outputs-not-shown").map(|n| tf!("{n} 项输出内容未显示", n));
+    pictures.into_iter().chain(outputs).collect()
 }
 
 /// 图纸查看器说“这种对象没画”时的写法，前面是对象的名字。
@@ -781,7 +801,11 @@ fn unsupported(what: &str) -> Why {
     }
     let low = what.to_ascii_lowercase();
     let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
-    if has(&["encrypted", "copy-protected", "drm"]) {
+    if has(&["kindle kfx"]) {
+        Open(t!("暂不支持 Kindle KFX 格式的电子书").into())
+    } else if has(&["not an epub"]) {
+        Open(t!("文件已损坏，或内容与扩展名不符").into())
+    } else if has(&["encrypted", "copy-protected", "drm"]) {
         Open(t!("文件受版权保护").into())
     } else if has(&["ffmpeg process cannot"]) {
         Play(t!("无法启动 FFmpeg 解码进程，可能被安全软件阻止").into())
@@ -937,12 +961,33 @@ mod tests {
         assert!(!still(&bmp) && !still(b"BMW 3 series\nprice list"));
     }
 
+    /// 只有扩展名像的，按内容来。
+    #[test]
+    fn names_are_not_all() {
+        let code = |name: &str, b: &[u8]| {
+            let s = open(Arc::new(Source::from_vec(name, b.to_vec()))).unwrap();
+            shape(&*s) == Shape::Text
+        };
+        assert!(code("a.xml", b"<svg><rect id=\"1\"/></svg>\n"));
+        let own = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>";
+        assert!(!code("a.xml", own));
+        assert!(code(
+            "a.pot",
+            b"# x\nmsgid \"\"\nmsgstr \"\"\n\nmsgid \"Open\"\nmsgstr \"\"\n"
+        ));
+    }
+
     /// 做不到的要说清楚缺什么，不能拿别的东西顶替。
     #[test]
     fn refusals_name_what_is_missing() {
         assert!(refused("a.eps", b"%!PS-Adobe-3.0 EPSF-3.0\nfoo\n").starts_with("无法打开"));
         assert!(explain(&DecodeError::Unsupported("encrypted MXF".into())).contains("版权保护"));
         assert!(!explain(&DecodeError::TooLarge).is_ascii());
+        assert_eq!(
+            reason("this is not an EPUB book"),
+            "无法打开：文件已损坏，或内容与扩展名不符"
+        );
+        assert!(reason("Kindle KFX books can't be opened").contains("KFX"));
         assert_eq!(
             reason("DjVu document part \"shared_anno.iff\" is missing"),
             "无法打开：缺少配套文件 shared_anno.iff"

@@ -1064,7 +1064,7 @@ impl Maker<'_> {
                             None => continue,
                         },
                     };
-                    let crop = self.crop(k, p);
+                    let crop = self.crop(k, p, (spot.w, spot.h));
                     let alpha = p
                         .at("image-opacity")
                         .or_else(|| p.at("opacity"))
@@ -1124,7 +1124,7 @@ impl Maker<'_> {
     }
 
     /// 图片裁掉的边：写的是按图片原来的大小量的长度。
-    fn crop(&self, image: &El, p: &Props) -> String {
+    fn crop(&self, image: &El, p: &Props, frame: (f64, f64)) -> String {
         let Some(c) = p.at("clip").and_then(|c| c.trim().strip_prefix("rect(")) else {
             return String::new();
         };
@@ -1140,6 +1140,8 @@ impl Maker<'_> {
         let Some((w, h)) = self.natural(image) else {
             return String::new();
         };
+        let size = scale_said(&v, (w, h), frame);
+        let (w, h) = (w * size, h * size);
         let k = |v: f64, all: f64| (v / all * 100_000.0).round();
         format!(
             "<srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>",
@@ -1218,6 +1220,28 @@ impl Maker<'_> {
                 _ => " anchor=\"t\"",
             },
         );
+        if self.kind != Kind::Text {
+            // 文字比框窄时，整块居中。
+            if p.at("textarea-horizontal-align") == Some("center") {
+                b.push_str(" anchorCtr=\"1\"");
+            }
+            if p.at("overflow-behavior") == Some("clip") {
+                b.push_str(" vertOverflow=\"clip\"");
+            }
+            let turn = e
+                .kid("enhanced-geometry")
+                .and_then(|g| g.at("text-rotate-angle"))
+                .and_then(|a| number(a).or_else(|| degrees(a)))
+                .filter(|a| *a != 0.0);
+            if let Some(a) = turn {
+                let _ = write!(b, " rot=\"{}\"", (-a * 60_000.0).round());
+            }
+            if let Some(c) = p.kid("columns") {
+                let n = c.num("column-count").unwrap_or(1.0);
+                let gap = c.at("column-gap").and_then(length).unwrap_or(0.0);
+                let _ = write!(b, " numCol=\"{n}\" spcCol=\"{}\"", emu(gap));
+            }
+        }
         // 默认样式里也写着横排，所以找的是哪一层说了竖排。
         let para = Props::of(chain, "paragraph-properties");
         let way =
@@ -1245,6 +1269,17 @@ impl Maker<'_> {
                 .map(|v| format!(" fontScale=\"{}\"", (v * 100_000.0).round()))
                 .unwrap_or_default();
             let _ = write!(b, "<normAutofit{k}/>");
+        } else if self.kind == Kind::Text
+            && link.is_none()
+            && if solid {
+                p.at("auto-grow-height") == Some("true")
+            } else {
+                e.at("min-height").is_some()
+                    || e.kid("text-box")
+                        .is_some_and(|t| t.at("min-height").is_some())
+            }
+        {
+            b.push_str("<spAutoFit/>");
         }
         b.push_str("</bodyPr>");
         if self.kind == Kind::Text {
@@ -1270,7 +1305,7 @@ impl Maker<'_> {
         let veil = veil.map(|v| {
             Ramp::of(
                 &v,
-                self.mirror,
+                (self.mirror, self.o.tenths),
                 |s| {
                     s.at("stop-opacity")
                         .and_then(|o| percent(o).or_else(|| number(o)))
@@ -1327,7 +1362,7 @@ impl Maker<'_> {
                 };
                 let ramp = Ramp::of(
                     &g,
-                    self.mirror,
+                    (self.mirror, self.o.tenths),
                     |s| {
                         Some((
                             s.at("color-value")
@@ -1380,10 +1415,9 @@ impl Maker<'_> {
                 else {
                     return "<noFill/>".into();
                 };
-                let how = if p.at("repeat") == Some("stretch") {
-                    "<stretch><fillRect/></stretch>"
-                } else {
-                    "<tile/>"
+                let how = match p.at("repeat") {
+                    Some("stretch") => "<stretch><fillRect/></stretch>".to_owned(),
+                    r => tile(p, r == Some("no-repeat")),
                 };
                 let fade = if plain < 1.0 {
                     format!("<alphaModFix amt=\"{}\"/>", (plain * 100_000.0).round())
@@ -1443,6 +1477,28 @@ impl Maker<'_> {
     }
 }
 
+/// 图片怎么铺：一格多大、从形状的哪里铺起；`once` 是只放一张。
+fn tile(p: &Props, once: bool) -> String {
+    let long = |n: &str| p.len(n).filter(|v| *v > 0.0);
+    let size = long("fill-image-width").zip(long("fill-image-height"));
+    let size = size.map_or_else(String::new, |(w, h)| {
+        format!(" w=\"{}\" h=\"{}\"", emu(w), emu(h))
+    });
+    let at = match p.at("fill-image-ref-point").unwrap_or("center") {
+        "top-left" => "tl",
+        "top" => "t",
+        "top-right" => "tr",
+        "left" => "l",
+        "right" => "r",
+        "bottom-left" => "bl",
+        "bottom" => "b",
+        "bottom-right" => "br",
+        _ => "ctr",
+    };
+    let once = if once { " once=\"1\"" } else { "" };
+    format!("<tile algn=\"{at}\"{size}{once}/>")
+}
+
 /// 一条渐变：各处的值，和怎么铺（写好的 `lin` 或 `path`）。颜色和透明度都用它。
 struct Ramp<T> {
     stops: Vec<(f64, T)>,
@@ -1453,7 +1509,7 @@ impl<T: Clone> Ramp<T> {
     /// `stop` 读一个中间的点，`end` 读老写法的头和尾。
     fn of(
         g: &El,
-        mirror: (bool, bool),
+        (mirror, tenths): ((bool, bool), bool),
         stop: impl Fn(&El) -> Option<T>,
         end: impl Fn(&El, bool) -> T,
     ) -> Self {
@@ -1477,9 +1533,10 @@ impl<T: Clone> Ramp<T> {
         let style = g.at("style").unwrap_or("linear");
         let round = !matches!(style, "linear" | "axial");
         if style == "axial" {
-            // 从两边往中间。
-            let mut all: Vec<_> = stops.iter().map(|(o, c)| (o / 2.0, c.clone())).collect();
-            all.extend(stops.iter().rev().map(|(o, c)| (1.0 - o / 2.0, c.clone())));
+            // 从中间往两边。
+            let half = stops.iter().rev();
+            let mut all: Vec<_> = half.map(|(o, c)| (0.5 - o / 2.0, c.clone())).collect();
+            all.extend(stops.iter().map(|(o, c)| (0.5 + o / 2.0, c.clone())));
             stops = all;
         } else if round {
             // 这里从外往里数，Office 从里往外数。
@@ -1506,9 +1563,11 @@ impl<T: Clone> Ramp<T> {
                 100_000.0 - y
             )
         } else {
-            // 不带单位的是十分之一度。
             let a = g.at("angle").map_or(0.0, |a| {
-                number(a).map_or_else(|| degrees(a).unwrap_or(0.0), |v| v / 10.0)
+                number(a).map_or_else(
+                    || degrees(a).unwrap_or(0.0),
+                    |v| if tenths || v > 360.0 { v / 10.0 } else { v },
+                )
             });
             let a = 90.0 - a;
             format!(
@@ -1611,19 +1670,25 @@ pub fn stroke(m: &Maker<'_>, p: &Props, solid: bool) -> String {
                 .and_then(|v| percent(v).or_else(|| length(v).map(|l| l / width.max(0.75))))
                 .unwrap_or(0.0)
         };
-        let two = d.num("dots2").unwrap_or(0.0) > 0.0;
-        let name = match (long("dots1-length"), two) {
-            (a, false) if a <= 1.5 => "sysDot",
-            (a, false) if a >= 6.0 => "lgDash",
-            (_, false) => "dash",
-            (_, true)
-                if d.num("dots2").unwrap_or(0.0) > 1.0 || d.num("dots1").unwrap_or(0.0) > 1.0 =>
-            {
-                "lgDashDotDot"
-            }
-            _ => "dashDot",
-        };
-        let _ = write!(o, "<prstDash val=\"{name}\"/>");
+        // 没写多长的，是一个点。
+        let one = |n: &str| Some(long(n)).filter(|v| *v > 0.0).unwrap_or(1.0);
+        let gap = one("distance");
+        let mut list = String::new();
+        for i in ["1", "2"] {
+            let many = d.num(&format!("dots{i}")).unwrap_or(0.0).clamp(0.0, 8.0) as usize;
+            let v = one(&format!("dots{i}-length"));
+            let ds = format!(
+                "<ds d=\"{}\" sp=\"{}\"/>",
+                (v * 100_000.0).round(),
+                (gap * 100_000.0).round()
+            );
+            list += &ds.repeat(many);
+        }
+        o.push_str(&if list.is_empty() {
+            "<prstDash val=\"dash\"/>".to_owned()
+        } else {
+            format!("<custDash>{list}</custDash>")
+        });
     }
     o.push_str(if p.at("stroke-linejoin") == Some("miter") {
         "<miter/>"
@@ -1675,6 +1740,19 @@ fn said(e: &El) -> String {
     own.map_or(String::new(), |s| {
         format!("<cNvPr descr=\"{}\"/>", escape(&s))
     })
+}
+
+/// 图片没写分辨率的，LibreOffice 按写文件那台电脑的屏幕算大小：屏幕放大到 150% 的，
+/// 图只有三分之二大。剩下的部分和框一样形状的那个倍数，就是当时的。
+pub fn scale_said(cut: &[f64], (w, h): (f64, f64), frame: (f64, f64)) -> f64 {
+    let ratio = frame.0 / frame.1.max(0.01);
+    let k = (cut[1] + cut[3] - ratio * (cut[0] + cut[2])) / (w - ratio * h);
+    let near = |k: f64, to: f64| (k / to - 1.0).abs() < 0.02;
+    [1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+        .into_iter()
+        .map(|z| 1.0 / z)
+        .find(|z| near(k, *z))
+        .unwrap_or(1.0)
 }
 
 /// 影子、发光、柔化的边缘。

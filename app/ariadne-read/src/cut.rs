@@ -30,6 +30,9 @@ fn check(b: &[u8]) -> Option<bool> {
     if is_words(b) {
         return None;
     }
+    if let Some(cut) = metafile(b) {
+        return Some(cut);
+    }
     match head {
         [b'R', b'I', b'F', b'F', ..] => riff(b),
         [b'R', b'F', b'6', b'4', ..] => past(u64le(b, 20)?, 8),
@@ -100,6 +103,22 @@ fn check(b: &[u8]) -> Option<bool> {
         _ if boxes_start(b) => boxes(b),
         _ => packets(b, 0, 188).or_else(|| packets(b, 4, 192)),
     }
+}
+
+/// 图元文件：写明的长度比实际的长，末尾也没有“到此为止”那一条。
+fn metafile(b: &[u8]) -> Option<bool> {
+    let len = b.len() as u64;
+    if b.starts_with(&[1, 0, 0, 0]) && b.get(40..44) == Some(b" EMF") {
+        let end = b.get(b.len().checked_sub(20)?..)?;
+        return Some(u32le(b, 48)? > len && end.get(..4) != Some(&[14, 0, 0, 0]));
+    }
+    let at = match b.get(..6)? {
+        [0xD7, 0xCD, 0xC6, 0x9A, ..] => 22,
+        [1 | 2, 0, 9, 0, 0, 1 | 3] => 0,
+        _ => return None,
+    };
+    let size = u32le(b, at + 6)? * 2 + at as u64;
+    Some(size > len && !b.ends_with(&[3, 0, 0, 0, 0, 0]))
 }
 
 /// 一份文字，开头碰巧和某种格式的记号一样（“MAC 地址”“FORM 1099”）。那些格式的记号后面

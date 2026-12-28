@@ -640,9 +640,19 @@ fn settings() -> InterpreterSettings {
     settings
 }
 
+/// How many points one unit of a page is (`UserUnit`): large sheets are drawn smaller.
+fn unit(page: &Page<'_>) -> f32 {
+    page.raw()
+        .get::<f32>(b"UserUnit")
+        .filter(|u| (0.01..=75_000.0).contains(u))
+        .unwrap_or(1.0)
+}
+
 /// The size of a page in points, turned `turn` quarters clockwise beyond its own rotation.
 fn size(page: &Page<'_>, turn: u8) -> (f32, f32) {
+    let unit = unit(page);
     let (w, h) = page.render_dimensions();
+    let (w, h) = (w * unit, h * unit);
     if turn % 2 == 1 { (h, w) } else { (w, h) }
 }
 
@@ -656,7 +666,7 @@ fn placed(page: &Page<'_>, turn: u8) -> Affine {
         2 => Affine::new([-1.0, 0.0, 0.0, -1.0, w, h]),
         _ => Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, w]),
     };
-    turned * page.initial_transform(true).to_kurbo()
+    Affine::scale(unit(page).into()) * turned * page.initial_transform(true).to_kurbo()
 }
 
 fn render_page(

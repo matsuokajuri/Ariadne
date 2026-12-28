@@ -56,6 +56,7 @@ pub fn action(e: &El) -> Option<String> {
         "previous-page" => "-1",
         "first-page" => "first",
         "last-page" => "last",
+        "stop" => links::STOP,
         "show" => return odf(l.at("href")?),
         _ => return None,
     };
@@ -181,6 +182,8 @@ pub fn click(h: &El, rels: &Rels) -> Option<String> {
             "previousslide" => "-1",
             "firstslide" => "first",
             "lastslide" => "last",
+            "lastslideviewed" => links::LAST_SEEN,
+            "endshow" => links::STOP,
             _ => return None,
         };
         return Some(to.to_owned());

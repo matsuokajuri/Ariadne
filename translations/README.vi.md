@@ -111,8 +111,8 @@ Chức năng giải mã do các thư viện của [Specular](https://github.com/
 | **Tài liệu văn phòng** | Word, Excel, PowerPoint (mọi định dạng từ phiên bản 97 đến nay, bao gồm XLSB và các định dạng XML của phiên bản 2003), RTF, CSV, ODT, ODS, ODP | Định dạng riêng của WPS Office |
 | **Bảng dữ liệu** | SQLite, DBF, Parquet, Arrow | |
 | **Trang web và mã nguồn** | HTML, MHTML, Jupyter, JSON, các ngôn ngữ lập trình phổ biến | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat | DAE |
-| **Bản vẽ và bản đồ** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
+| **Bản vẽ và bản đồ** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Phông chữ** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Hầu hết các tệp RMVB sử dụng RealVideo 8–10 và HD, nhưng hiện k
 - Hoạt ảnh Flash chỉ hiển thị khung hình đầu tiên (video trong tệp SWF vẫn phát được). Đối với biểu mẫu PDF động (XFA), chương trình chỉ hiển thị thông báo, không hiển thị nội dung.
 - CZI của Zeiss, BRAW của Blackmagic, R3D của RED, bản đồ ECW và MrSID: thiếu tệp mẫu để kiểm thử hoặc điều khoản giấy phép không cho phép.
 - Video được mã hóa bằng EVC, AVS2 hoặc AVS3.
+- Sách điện tử định dạng Kindle KFX. Biểu đồ Mermaid trong Markdown được hiển thị dưới dạng văn bản gốc.
 
 Khi nội dung của tệp không thể được đọc đầy đủ (chẳng hạn chỉ có ảnh xem trước, thiếu phông chữ hoặc một số hình không hiển thị), dấu “Nội dung không đầy đủ” xuất hiện bên cạnh tên tệp; di chuột lên dấu này để xem lý do. Chương trình không có kế hoạch hỗ trợ tệp nén.
 
@@ -167,6 +168,7 @@ Các phím còn lại dùng để di chuyển trong tệp và có chức năng k
 | Con lăn chuột | Âm lượng | Cuộn | Cuộn | Thu phóng |
 
 - Video và nhạc: <kbd>M</kbd> tắt tiếng; <kbd>[</kbd> <kbd>]</kbd> giảm, tăng tốc độ phát; <kbd>V</kbd> hiện hoặc ẩn phụ đề; <kbd>Z</kbd> <kbd>X</kbd> hiển thị phụ đề sớm hơn, muộn hơn; <kbd>A</kbd> chuyển rãnh âm thanh; <kbd>B</kbd> lần lượt đặt điểm đầu và điểm cuối của vòng lặp A-B, nhấn lần thứ ba để hủy; <kbd>,</kbd> <kbd>.</kbd> chuyển đến khung hình trước, khung hình tiếp theo.
+- Trình chiếu: nhập số rồi nhấn <kbd>Enter</kbd> để chuyển đến trang chiếu đó, <kbd>B</kbd> hiển thị màn hình đen, <kbd>W</kbd> hiển thị màn hình trắng.
 - Phím phương tiện: khi đang mở nhạc hoặc video, các phím phát/tạm dừng, trước và tiếp theo trên bàn phím vẫn hoạt động ngay cả khi Ariadne chạy trong nền. Bảng phương tiện của hệ thống và màn hình khóa hiển thị nội dung đang phát. Có thể tắt tính năng này trong phần cài đặt.
 - Ảnh, video và PDF: <kbd>R</kbd> xoay 90 độ. Ảnh, bản vẽ và bản đồ: <kbd>D</kbd> đo khoảng cách; với ảnh còn hiển thị màu tại vị trí con trỏ. Bảng và bản vẽ: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> chuyển giữa các tab ở phía dưới. Bảng: giữ <kbd>Shift</kbd> trong khi di chuyển để mở rộng vùng chọn.
 - Ảnh dài: con lăn chuột, <kbd>↑</kbd> <kbd>↓</kbd> và <kbd>PgUp</kbd> <kbd>PgDn</kbd> dùng để cuộn. <kbd>1</kbd> vừa chiều rộng, <kbd>0</kbd> hiển thị toàn bộ ảnh.

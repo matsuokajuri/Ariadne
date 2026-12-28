@@ -103,6 +103,19 @@ fn level_of(style: Option<&El>, level: usize) -> Option<&El> {
         .find(|l| l.num("level") == Some(level as f64))
 }
 
+/// 没有样式的列表照样有圆点，一级比一级缩进去；LibreOffice 就是这么写的。
+fn plain_list() -> El {
+    let levels: String = (1..=10)
+        .map(|n| {
+            format!(
+                "<list-level-style-bullet level=\"{n}\" bullet-char=\"•\"><list-level-properties list-level-position-and-space-mode=\"label-alignment\"><list-level-label-alignment label-followed-by=\"listtab\" text-indent=\"-0.635cm\" margin-left=\"{}cm\"/></list-level-properties></list-level-style-bullet>",
+                0.635 * f64::from(n + 1)
+            )
+        })
+        .collect();
+    super::super::xml::parse(&format!("<list-style>{levels}</list-style>")).unwrap_or_default()
+}
+
 /// 编号的写法。
 pub fn count_name(f: &str) -> &'static str {
     match f {
@@ -114,14 +127,31 @@ pub fn count_name(f: &str) -> &'static str {
         "1st" => "ordinal",
         f => match f.chars().next().unwrap_or('1') {
             '一' => "chineseCounting",
-            '壹' | '壱' => "chineseLegalSimplified",
+            '壹' if f.contains('貳') => "ideographLegalTraditional",
+            '壹' => "chineseLegalSimplified",
+            '壱' => "japaneseLegal",
             '甲' => "ideographTraditional",
             '子' => "ideographZodiac",
             '①' => "decimalEnclosedCircle",
             '１' => "decimalFullWidth",
             'ア' | 'ｱ' => "aiueo",
             'イ' | 'ｲ' => "iroha",
-            '가' | 'ㄱ' => "ganada",
+            '가' => "ganada",
+            'ㄱ' => "chosung",
+            '일' => "koreanCounting",
+            'א' if f.contains('ק') => "hebrew1",
+            'א' => "hebrew2",
+            'أ' | 'ا' if f.contains('ج') => "arabicAbjad",
+            'أ' | 'ا' => "arabicAlpha",
+            '١' => "arabicNumbers",
+            'ก' => "thaiLetters",
+            '๑' => "thaiNumbers",
+            'क' => "hindiVowels",
+            '१' => "hindiNumbers",
+            'А' => "russianUpper",
+            'а' => "russianLower",
+            'Α' => "greekUpper",
+            'α' => "greekLower",
             _ => "decimal",
         },
     }
@@ -764,7 +794,28 @@ impl Maker<'_> {
                 }
                 "index-body" | "table-of-content" | "illustration-index" | "table-index"
                 | "object-index" | "user-index" | "alphabetical-index" | "bibliography"
-                | "index-title" | "numbered-paragraph" => self.blocks(&k.kids, None, out),
+                | "index-title" => self.blocks(&k.kids, None, out),
+                // 单独一段的列表项，靠编号认出是不是同一个列表。
+                "numbered-paragraph" => {
+                    let style = k
+                        .at("style-name")
+                        .and_then(|n| self.o.style(self.scope, "list", n))
+                        .cloned()
+                        .or_else(|| Some(plain_list()));
+                    let id = k.at("list-id").map(|i| format!("numbered {i}"));
+                    let known = id.as_ref().and_then(|i| self.text.by_id.get(i)).copied();
+                    let list = known.unwrap_or_else(|| self.new_list(style.as_ref(), None));
+                    if let Some(i) = id {
+                        self.text.by_id.insert(i, list);
+                    }
+                    let item = Item {
+                        list,
+                        style,
+                        level: k.num("level").unwrap_or(1.0).clamp(1.0, 10.0) as usize,
+                        label: true,
+                    };
+                    self.blocks(&k.kids, Some(&item), out);
+                }
                 "a" => self.blocks(&k.kids, None, out),
                 "frame" | "g" => self.text.flow.pending.push(k.clone()),
                 n if draw::is_shape(n) => self.text.flow.pending.push(k.clone()),
@@ -811,14 +862,6 @@ impl Maker<'_> {
         let mut o = format!("<abstractNum abstractNumId=\"{n}\">");
         for level in 1..=10 {
             let Some(l) = level_of(style, level) else {
-                // 没有样式的列表，照样有圆点。
-                if style.is_none() {
-                    let _ = write!(
-                        o,
-                        "<lvl ilvl=\"{}\"><start val=\"1\"/><numFmt val=\"bullet\"/><lvlText val=\"•\"/></lvl>",
-                        level - 1
-                    );
-                }
                 continue;
             };
             let from = start
@@ -965,6 +1008,7 @@ impl Maker<'_> {
             Some(n) => self.o.style(self.scope, "list", n).cloned(),
             None => outer.and_then(|o| o.style.clone()),
         };
+        let style = style.or_else(|| Some(plain_list()));
         let level = outer.map_or(1, |o| o.level + 1);
         let is_outline = style.as_ref().is_some_and(|s| s.is("outline-style"));
         let same = |a: &Option<El>, b: &Option<El>| {
@@ -1274,6 +1318,11 @@ impl Maker<'_> {
                 )
             })
             .collect();
+        let cast = p
+            .at("shadow")
+            .and_then(draw::cast)
+            .map(|(c, x, y)| format!("<cast color=\"{c}\" x=\"{x}\" y=\"{y}\"/>"));
+        let edges = edges + &cast.unwrap_or_default();
         if !edges.is_empty() {
             let _ = write!(pr, "<pBdr>{edges}</pBdr>");
         }
@@ -1576,6 +1625,29 @@ impl Maker<'_> {
             .or_else(|| back.map(str::to_owned))
         {
             let _ = write!(out, "<shd val=\"clear\" fill=\"{c}\"/>");
+        }
+        let image = p.kid("background-image").filter(|i| {
+            i.at("href").is_some_and(|h| !h.is_empty()) || i.kid("binary-data").is_some()
+        });
+        if let Some(i) = image.cloned()
+            && let Some(id) = self.picture(&i)
+        {
+            let at: Vec<&str> = i
+                .at("position")
+                .unwrap_or("center")
+                .split_whitespace()
+                .filter(|w| ["left", "right", "top", "bottom", "center"].contains(w))
+                .collect();
+            let _ = write!(
+                out,
+                "<cellImage r:embed=\"{id}\" how=\"{}\" at=\"{}\"/>",
+                match i.at("repeat") {
+                    Some("stretch") => "stretch",
+                    Some("no-repeat") => "no-repeat",
+                    _ => "repeat",
+                },
+                at.join(" ")
+            );
         }
         match p.at("vertical-align") {
             Some("middle") => out.push_str("<vAlign val=\"center\"/>"),

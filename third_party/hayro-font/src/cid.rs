@@ -242,9 +242,19 @@ impl Type0Font {
         })?;
 
         let string = match unicode {
-            BfString::Char(c) => return self.char_glyph(c),
+            BfString::Char(c) => {
+                return self
+                    .char_glyph(c)
+                    .or_else(|| self.program.ligature(&BfString::Char(c), |_| None));
+            }
             BfString::String(s) => s,
         };
+        if let Some(glyph) = self
+            .program
+            .ligature(&BfString::String(string.clone()), |_| None)
+        {
+            return Some(glyph);
+        }
 
         if !self.to_unicode_is_cid_indexed || self.program.kind() != ProgramKind::Sfnt {
             return None;
@@ -340,6 +350,11 @@ impl Type0Font {
         } else {
             Vec2::new(0.0, self.dw2.1 as f64)
         }
+    }
+
+    /// The width of the glyph of a character code, across the line in vertical writing.
+    pub(crate) fn glyph_width(&self, code: CharCode) -> f32 {
+        self.horizontal_width(self.code_to_cid(code).unwrap_or(0))
     }
 
     fn horizontal_width(&self, cid: u32) -> f32 {

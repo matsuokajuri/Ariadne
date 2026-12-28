@@ -15,13 +15,35 @@ use crate::{book, plain, registry, remarks, web};
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let file = plain::source_file(source, false).ok()?;
     let text = file.head_text(usize::MAX);
-    if may_have_formulas(&text)
-        && let Ok(page) = markdown_page(source, &text, Formulas::MathMl)
-        && let Some(s) = set(page, source, Format::Markdown)
-    {
-        return Some(Ok(s));
+    remarks::put(source, Vec::new());
+    let charts = charts(&text);
+    let made = may_have_formulas(&text)
+        .then(|| markdown_page(source, &text, Formulas::MathMl).ok())
+        .flatten()
+        .and_then(|page| set(page, source, Format::Markdown));
+    let made = made.map_or_else(|| open_markdown_text(Arc::clone(source), file), Ok);
+    if let Some(s) = made.as_ref().ok().filter(|_| charts > 0) {
+        let mut told = remarks::of(&**s);
+        told.push(tf!(
+            "{n} 个 Mermaid 图表暂不支持显示，按原文显示",
+            n = charts
+        ));
+        remarks::put(source, told);
     }
-    Some(open_markdown_text(Arc::clone(source), file))
+    Some(made)
+}
+
+/// 用文字写成的图有几处。
+fn charts(text: &str) -> usize {
+    let starts = |l: &str| {
+        let l = l.trim_start_matches([' ', '>', '\t']);
+        let info = l.strip_prefix("```").or_else(|| l.strip_prefix("~~~"));
+        info.is_some_and(|i| {
+            i.trim_start_matches(['`', '~', ' ', '{', '.'])
+                .starts_with("mermaid")
+        })
+    };
+    text.lines().filter(|l| starts(l)).count()
 }
 
 pub fn open_notebook(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
@@ -94,6 +116,14 @@ mod tests {
             assert!(t.contains("sum_{i=1}^n i"), "{t}");
             assert_eq!(told, ["无法使用 Microsoft Edge 排版，公式按原文显示"]);
         }
+        // 画不了的图，说一声。
+        let chart = b"```mermaid\ngraph TD; A-->B\n```\n\n```rust\nfn x() {}\n```\n".to_vec();
+        let s = crate::open(Arc::new(Source::from_vec("图.md", chart))).unwrap();
+        assert!(text(&*s).contains("A-->B"));
+        assert_eq!(
+            crate::missing(&*s, false),
+            ["1 个 Mermaid 图表暂不支持显示，按原文显示"]
+        );
         // 没有公式的还是内置引擎排，也不留下上一次的话。
         let plain = Arc::new(Source::from_vec("甲.md", b"# A\n\n$5".to_vec()));
         let s = crate::open(plain).unwrap();

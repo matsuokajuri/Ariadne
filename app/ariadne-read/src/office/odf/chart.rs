@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use super::super::grid::Area;
 use super::super::xml::{El, escape, number};
-use super::{BODY, Kind, MASTER, Maker, Odf, Props, draw, formula, length, sheet};
+use super::{BODY, Kind, MASTER, Maker, Odf, Props, draw, formula, length, percent, sheet};
 
 /// 图表自己带的那张数据表。
 #[derive(Default)]
@@ -448,13 +448,97 @@ impl Chart<'_> {
             }
             for c in s.all("regression-curve") {
                 let look = self.look(c);
-                if Props::of(&look, "chart-properties").at("regression-type") == Some("linear") {
-                    let line = draw::stroke(&self.m, &Props::of(&look, "graphic-properties"), true);
-                    let _ = write!(
-                        o,
-                        "<trendline><spPr>{line}</spPr><trendlineType val=\"linear\"/></trendline>"
-                    );
+                let q = Props::of(&look, "chart-properties");
+                let kind = match q.at("regression-type") {
+                    Some("linear") => "linear",
+                    Some("logarithmic") => "log",
+                    Some("exponential") => "exp",
+                    Some("power") => "power",
+                    Some("polynomial") => "poly",
+                    Some("moving-average") => "movingAvg",
+                    _ => continue,
+                };
+                let line = draw::stroke(&self.m, &Props::of(&look, "graphic-properties"), true);
+                let _ = write!(
+                    o,
+                    "<trendline><spPr>{line}</spPr><trendlineType val=\"{kind}\"/>"
+                );
+                for (name, tag) in [
+                    ("regression-max-degree", "order"),
+                    ("regression-period", "period"),
+                    ("regression-extrapolate-forward", "forward"),
+                    ("regression-extrapolate-backward", "backward"),
+                ] {
+                    if let Some(v) = q.at(name).and_then(number) {
+                        let _ = write!(o, "<{tag} val=\"{v}\"/>");
+                    }
                 }
+                if q.on("regression-force-intercept") {
+                    let v = q.at("regression-intercept-value").and_then(number);
+                    let _ = write!(o, "<intercept val=\"{}\"/>", v.unwrap_or(0.0));
+                }
+                if let Some(e) = c.kid("equation") {
+                    for (name, tag) in [
+                        ("display-equation", "dispEq"),
+                        ("display-r-square", "dispRSqr"),
+                    ] {
+                        let on = u8::from(e.at(name) == Some("true"));
+                        let _ = write!(o, "<{tag} val=\"{on}\"/>");
+                    }
+                }
+                o.push_str("</trendline>");
+            }
+            for e in s.all("error-indicator") {
+                let look = self.look(e);
+                let q = Props::of(&look, "chart-properties");
+                let (up, down) = (q.on("error-upper-indicator"), q.on("error-lower-indicator"));
+                let get = |n: &str| q.at(n).and_then(number).unwrap_or(0.0);
+                let kind = match q.at("error-category") {
+                    Some("percentage") => {
+                        let v = q.at("error-percentage");
+                        let v = v.and_then(|v| percent(v).map(|p| p * 100.0).or(number(v)));
+                        format!("percentage|<val val=\"{}\"/>", v.unwrap_or(0.0))
+                    }
+                    Some("error-margin") => {
+                        format!("percentage|<val val=\"{}\"/>", get("error-margin"))
+                    }
+                    Some("constant") => {
+                        let one =
+                            |v: f64| format!("<numLit><pt idx=\"0\"><v>{v}</v></pt></numLit>");
+                        let (u, d) = (get("error-upper-limit"), get("error-lower-limit"));
+                        if (u - d).abs() < 1e-12 || !up || !down {
+                            let v = if up { u } else { d };
+                            format!("fixedVal|<val val=\"{v}\"/>")
+                        } else {
+                            format!("cust|<plus>{}</plus><minus>{}</minus>", one(u), one(d))
+                        }
+                    }
+                    Some("standard-deviation") => "stdDev|<val val=\"1\"/>".into(),
+                    Some("standard-error") => "stdErr|".into(),
+                    Some("cell-range") => format!(
+                        "cust|<plus>{}</plus><minus>{}</minus>",
+                        self.refer(q.at("error-upper-range").unwrap_or(""), true),
+                        self.refer(q.at("error-lower-range").unwrap_or(""), true)
+                    ),
+                    _ => continue,
+                };
+                let ends = match (up, down) {
+                    (true, true) => "both",
+                    (true, _) => "plus",
+                    (_, true) => "minus",
+                    _ => continue,
+                };
+                let (kind, how) = kind.split_once('|').unwrap_or((&kind, ""));
+                let line = draw::stroke(&self.m, &Props::of(&look, "graphic-properties"), true);
+                let _ = write!(
+                    o,
+                    "<errBars><errDir val=\"{}\"/><errBarType val=\"{ends}\"/><errValType val=\"{kind}\"/>{how}<spPr>{line}</spPr></errBars>",
+                    if e.at("dimension") == Some("x") {
+                        "x"
+                    } else {
+                        "y"
+                    }
+                );
             }
             let own = domains(s);
             let own = if own.is_empty() { &shared } else { &own };

@@ -111,8 +111,8 @@ Le décodage est assuré par les bibliothèques de [Specular](https://github.com
 | **Documents bureautiques** | Word, Excel, PowerPoint (tous les formats depuis la version 97, y compris XLSB et les formats XML de 2003), RTF, CSV, ODT, ODS, ODP | Formats propriétaires de WPS Office |
 | **Tables de données** | SQLite, DBF, Parquet, Arrow | |
 | **Pages web et code** | HTML, MHTML, Jupyter, JSON, langages de programmation courants | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splats gaussiens | DAE |
-| **Plans et cartes** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splats gaussiens, DAE | |
+| **Plans et cartes** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Polices** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Médecine et sciences** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Aucun film réel en RealVideo 8–10 ou HD, les encodages utilisés par la plupa
 - Seule la première image des animations Flash est affichée (les vidéos des fichiers SWF peuvent être lues). Les formulaires PDF dynamiques (XFA) sont signalés, mais leur contenu n’est pas affiché.
 - CZI de Zeiss, BRAW de Blackmagic, R3D de RED, ainsi que cartes ECW et MrSID : les échantillons de test manquent ou les conditions de licence ne le permettent pas.
 - Vidéos encodées en EVC, AVS2 ou AVS3.
+- Les livres numériques au format Kindle KFX. Les diagrammes Mermaid dans Markdown sont affichés sous forme de texte source.
 
 Lorsque le contenu d’un fichier n’a pas pu être lu intégralement (par exemple si seul un aperçu est disponible, si des polices manquent ou si certaines formes ne sont pas affichées), la mention « Contenu incomplet » apparaît à côté du nom du fichier ; placez le pointeur dessus pour en connaître la raison. La prise en charge des archives n’est pas prévue.
 
@@ -167,6 +168,7 @@ Les autres touches servent à naviguer dans un fichier ; leur fonction dépend 
 | Molette de la souris | Volume | Défiler | Défiler | Zoom |
 
 - Vidéo et musique : <kbd>M</kbd> coupe le son, <kbd>[</kbd> <kbd>]</kbd> ralentissent et accélèrent la lecture, <kbd>V</kbd> affiche ou masque les sous-titres, <kbd>Z</kbd> <kbd>X</kbd> avancent et retardent les sous-titres, <kbd>A</kbd> change de piste audio, <kbd>B</kbd> définit le début puis la fin d’une boucle A-B et l’annule au troisième appui, <kbd>,</kbd> <kbd>.</kbd> passent à l’image précédente et à l’image suivante.
+- Diaporama : saisissez un numéro puis appuyez sur <kbd>Enter</kbd> pour atteindre la diapositive, <kbd>B</kbd> affiche un écran noir et <kbd>W</kbd> un écran blanc.
 - Touches multimédias : lorsqu’une musique ou une vidéo est ouverte, les touches multimédias lecture/pause, précédent et suivant du clavier fonctionnent même si Ariadne est en arrière-plan. Le panneau multimédia du système et l’écran de verrouillage affichent le contenu en cours de lecture. Cette fonction peut être désactivée dans les paramètres.
 - Images, vidéos et PDF : <kbd>R</kbd> fait pivoter de 90 degrés. Images, plans et cartes : <kbd>D</kbd> permet de mesurer ; pour les images, la couleur sous le pointeur s’affiche aussi. Tableaux et plans : <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> passent d’un onglet à l’autre en bas. Tableaux : maintenez <kbd>Shift</kbd> enfoncée pendant le déplacement pour étendre la sélection.
 - Images longues : la molette, <kbd>↑</kbd> <kbd>↓</kbd> et <kbd>PgUp</kbd> <kbd>PgDn</kbd> font défiler l’image. <kbd>1</kbd> l’ajuste à la largeur et <kbd>0</kbd> l’affiche en entier.

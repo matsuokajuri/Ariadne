@@ -1961,6 +1961,7 @@ fn drawn(
         rels,
         ph: None,
         group: None,
+        cast: None,
     };
     // 单纯的图片直接画，不绕一圈。
     if e.is("pic")

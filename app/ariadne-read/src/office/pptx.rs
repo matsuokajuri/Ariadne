@@ -449,6 +449,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
             rels,
             ph: None,
             group: None,
+            cast: None,
         };
         let here = look(&slide.rels, map);
 

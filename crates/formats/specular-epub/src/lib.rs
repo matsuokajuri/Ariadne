@@ -267,6 +267,8 @@ pub fn is_epub(bytes: &[u8]) -> bool {
 
 pub(crate) struct Inner {
     archive: Archive,
+    /// The folder the whole book lies in, with its `/`: some are zipped along with it.
+    root: String,
     pkg: package::Package,
     charset: Option<&'static encoding_rs::Encoding>,
     /// The set a book rewritten as EPUB was in ([`Book::charset`]).
@@ -354,7 +356,7 @@ fn recoded(mut part: Part, path: &str, charset: Option<&'static encoding_rs::Enc
 impl Inner {
     /// An entry's bytes, de-obfuscated when it is an obfuscated font.
     pub(crate) fn read(&self, path: &str, max: u64) -> Option<Part> {
-        let i = self.archive.find(path)?;
+        let i = find(&self.archive, &self.root, path)?;
         let mut d = read_part(&self.archive, i, max)?;
         if let Some(o) = self.pkg.obfuscated.get(path) {
             o.undo(&mut d.bytes);
@@ -363,16 +365,55 @@ impl Inner {
     }
 }
 
-struct ArchiveReader<'a>(&'a Archive, Option<&'static encoding_rs::Encoding>);
+/// Where a file of the book that lies in `root` is.
+fn find(archive: &Archive, root: &str, path: &str) -> Option<usize> {
+    if root.is_empty() {
+        return archive.find(path);
+    }
+    archive.find(&format!("{root}{path}"))
+}
+
+/// The folder in which the archive's book lies.
+fn root_of(archive: &Archive) -> String {
+    const CONTAINER: &str = "META-INF/container.xml";
+    if archive.find(CONTAINER).is_some() {
+        return String::new();
+    }
+    let all = archive.entries().iter().filter_map(|e| {
+        let root = e.name.get(..e.name.len().checked_sub(CONTAINER.len())?)?;
+        let rest = &e.name[root.len()..];
+        (root.ends_with('/') && rest.eq_ignore_ascii_case(CONTAINER)).then_some(root)
+    });
+    all.min_by_key(|r| r.len()).unwrap_or_default().to_owned()
+}
+
+struct ArchiveReader<'a> {
+    archive: &'a Archive,
+    root: &'a str,
+    charset: Option<&'static encoding_rs::Encoding>,
+}
 
 impl package::Reader for ArchiveReader<'_> {
     fn read(&self, path: &str) -> Option<Part> {
-        let part = read_part(self.0, self.0.find(path)?, MAX_TEXT_PART)?;
-        Some(recoded(part, path, self.1))
+        let i = find(self.archive, self.root, path)?;
+        let part = read_part(self.archive, i, MAX_TEXT_PART)?;
+        Some(recoded(part, path, self.charset))
     }
 
     fn exists(&self, path: &str) -> bool {
-        self.0.find(path).is_some()
+        find(self.archive, self.root, path).is_some()
+    }
+
+    fn stray_package(&self) -> Option<String> {
+        let names = self.archive.entries().iter().map(|e| e.name.as_str());
+        names
+            .filter(|n| {
+                n.rsplit_once('.')
+                    .is_some_and(|(_, e)| e.eq_ignore_ascii_case("opf"))
+            })
+            .filter_map(|n| n.strip_prefix(self.root))
+            .min_by_key(|n| n.len())
+            .map(str::to_owned)
     }
 }
 
@@ -434,13 +475,19 @@ impl Book {
         if archive.format() != specular_archive::Format::Zip {
             return Err(Error::NotEpub);
         }
-        let pkg = package::read_package(&ArchiveReader(&archive, opts.charset))?;
+        let root = root_of(&archive);
+        let pkg = package::read_package(&ArchiveReader {
+            archive: &archive,
+            root: &root,
+            charset: opts.charset,
+        })?;
         if pkg.spine.is_empty() {
             return Err(Error::NoPages);
         }
         Ok(Book {
             inner: Arc::new(Inner {
                 archive,
+                root,
                 pkg,
                 charset: opts.charset,
                 was_in,
@@ -569,13 +616,7 @@ impl Book {
 
     /// The media type the manifest gives `path`, else one guessed from its extension.
     pub fn media_type_of(&self, path: &str) -> String {
-        let p = &self.inner.pkg;
-        if let Some(i) = p.item_by_path(path)
-            && !p.manifest[i].media_type.is_empty()
-        {
-            return p.manifest[i].media_type.clone();
-        }
-        media_type_from_name(path).to_owned()
+        media_type_in(&self.inner.pkg, path)
     }
 
     /// The character set a Mobipocket or FictionBook book was read in, where one may doubt it
@@ -594,6 +635,14 @@ impl Book {
     ) -> Result<Pages, Error> {
         layout::paginate(self.inner.clone(), setup, images, cancel)
     }
+}
+
+/// The media type a package gives a file; its name says more than "some bytes" does.
+pub(crate) fn media_type_in(p: &package::Package, path: &str) -> String {
+    p.item_by_path(path)
+        .map(|i| p.manifest[i].media_type.clone())
+        .filter(|m| !m.is_empty() && m != "application/octet-stream")
+        .unwrap_or_else(|| media_type_from_name(path).to_owned())
 }
 
 pub(crate) fn media_type_from_name(path: &str) -> &'static str {

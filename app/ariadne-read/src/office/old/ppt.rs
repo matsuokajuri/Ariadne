@@ -1360,6 +1360,8 @@ impl<'a> Show<'a> {
             2 => Some("-1"),
             3 => Some("first"),
             4 => Some("last"),
+            5 => Some(crate::links::LAST_SEEN),
+            6 => Some(crate::links::STOP),
             _ => self.urls.get(&id).map(String::as_str),
         };
         to.map(|t| format!("<hlinkClick href=\"{}\"/>", escape(t)))

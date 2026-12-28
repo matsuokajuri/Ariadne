@@ -273,6 +273,11 @@ impl StandardKind {
                             .and_then(|c| self.program.cmap_glyph(c))
                     })
                     .or_else(|| self.program.glyph_by_name(normalized_glyph_name(c)))
+                    .or_else(|| {
+                        let unicode = glyph_name_to_unicode(c, false)?;
+                        self.program
+                            .ligature(&unicode, |letter| self.base_font.get_width(letter))
+                    })
             })
             .unwrap_or(GlyphId::NOTDEF)
     }
@@ -310,7 +315,14 @@ impl StandardKind {
             None if self.substitute => self.program.advance_width(self.map_code(code)),
             None => self
                 .code_to_ps_name(code)
-                .and_then(|c| self.base_font.get_width(c)),
+                .and_then(|c| self.base_font.get_width(c))
+                // A glyph that the standard font lacks, but the one in its place has.
+                .or_else(|| {
+                    let glyph = self.map_code(code);
+                    (glyph != GlyphId::NOTDEF)
+                        .then(|| self.program.advance_width(glyph))
+                        .flatten()
+                }),
         }
     }
 

@@ -107,6 +107,28 @@ fn lost_pictures_leave_the_times_alone() {
 
 /// A Theora decoder whose buffers the memory budget refuses is a memory refusal (retried
 /// once memory is free, worded "needs N of free RAM"), not an unsupported video.
+/// The tracks of tests/data/three-tracks.*, made by gen_fixtures_three_tracks.sh there.
+#[test]
+fn every_sound_track_is_listed() {
+    let list = |ext: &str| {
+        let file = Source::open(data(&format!("three-tracks.{ext}"))).unwrap();
+        let tracks = specular_video::extras::read_source(&file).audio;
+        let ids: std::collections::HashSet<u64> = tracks.iter().map(|t| t.id).collect();
+        assert_eq!(ids.len(), 3, "{ext}: {tracks:?}");
+        tracks
+            .iter()
+            .map(|t| {
+                let or = |s: &Option<String>| s.clone().unwrap_or_else(|| "-".into());
+                format!("{} {} {}", t.channels, or(&t.lang), or(&t.name))
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(list("avi"), ["1 - First", "2 - Second", "1 - Third"]);
+    assert_eq!(list("wmv"), ["1 en -", "2 ja -", "1 zh -"]);
+    assert_eq!(list("ogv"), ["1 eng First", "2 jpn Second", "1 chi Third"]);
+    assert_eq!(list("mxf"), ["1 - -", "2 - -", "1 - -"]);
+}
+
 #[test]
 fn theora_refused_for_memory_says_so() {
     let s = open("theora-vorbis.ogv", Format::Ogg);

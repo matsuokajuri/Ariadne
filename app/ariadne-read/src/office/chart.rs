@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use super::draw::{self, Color, Fill, Kit, Line, Look, label, r2};
+use super::draw::{self, Color, ColorMap, Fill, Kit, Line, Look, Theme, label, r2};
 use super::format;
 use super::xml::{El, number};
 
@@ -526,8 +526,19 @@ pub fn from_part(path: &str, w: f64, h: f64, look: &Look<'_>, kit: &mut Kit) -> 
     else {
         return super::shapes::note(t!("图表（缺少数据）"), w, h);
     };
+    // 从别的文件粘贴来、保留了原来样子的图表，带着自己的主题。
+    let theme = rels
+        .of("themeOverride")
+        .and_then(|p| kit.pkg.as_ref()?.xml(p))
+        .map(|e| Theme::new(Some(&e)).over(look.theme));
+    let map: Option<ColorMap> = x.kid("clrMapOvr").filter(|_| theme.is_some()).map(|m| {
+        let pairs = m.attrs.iter();
+        pairs.map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    });
     let look = Look {
         rels: &rels,
+        theme: theme.as_ref().unwrap_or(look.theme),
+        map: map.as_ref().unwrap_or(look.map),
         ..look.clone()
     };
     let x = kit

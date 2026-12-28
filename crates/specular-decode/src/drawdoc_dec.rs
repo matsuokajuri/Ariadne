@@ -12,7 +12,12 @@ use std::sync::Arc;
 
 /// Embedded images of drawings, through the registry.
 fn image_decoder() -> specular_drawpage::ImageDecoder {
-    Arc::new(|d: &[u8]| crate::svg::decode_rgba(d))
+    Arc::new(|d: &[u8]| {
+        // A bitmap as Windows keeps it in memory, without its file header.
+        let bare = matches!(d.first_chunk::<4>(), Some([40 | 108 | 124, 0, 0, 0]));
+        let whole = if bare { dib_to_bmp(d) } else { None };
+        crate::svg::decode_rgba(whole.as_deref().unwrap_or(d))
+    })
 }
 
 /// A BMP file around a packed DIB (header, colour table, pixels).
@@ -73,9 +78,10 @@ impl Decoder for VisioDecoder {
     fn format(&self) -> Format {
         Format::Visio
     }
-    /// A ZIP or compound file like any other from its first bytes: the directory decides.
-    fn probe(&self, _head: &[u8]) -> bool {
-        false
+    /// A ZIP or compound file like any other from its first bytes: the directory decides. The
+    /// XML drawings say it at once.
+    fn probe(&self, head: &[u8]) -> bool {
+        specular_visio::probe_vdx(head)
     }
     fn probe_file(&self, data: &[u8]) -> bool {
         specular_visio::probe_vsdx(data) || specular_visio::probe_vsd_file(data)
@@ -87,9 +93,14 @@ impl Decoder for VisioDecoder {
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let data = source.bytes();
-        if data.starts_with(b"PK") {
-            let mut doc =
-                specular_visio::open_vsdx(data, Some(image_decoder())).map_err(visio_error)?;
+        let vdx = specular_visio::probe_vdx(data);
+        if vdx || data.starts_with(b"PK") {
+            let open = if vdx {
+                specular_visio::open_vdx
+            } else {
+                specular_visio::open_vsdx
+            };
+            let mut doc = open(data, Some(image_decoder())).map_err(visio_error)?;
             let f = doc.facts.clone();
             let xmp = doc_xmp(
                 f.title.clone(),
@@ -132,11 +143,6 @@ impl Decoder for VisioDecoder {
                 "binary Visio drawing in an old or unknown container (not a compound file): \
                  not supported"
                     .into(),
-            ));
-        }
-        if data.trim_ascii_start().starts_with(b"<") {
-            return Err(DecodeError::Unsupported(
-                "Visio XML drawing (VDX, Visio 2003–2010): not supported; save it as VSDX".into(),
             ));
         }
         Err(DecodeError::Malformed("not a Visio drawing".into()))

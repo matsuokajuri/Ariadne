@@ -1,6 +1,7 @@
 use crate::FontData;
 use crate::GlyphId;
 use crate::{HintingCache, UNITS_PER_EM, hash128};
+use hayro_cmap::BfString;
 use kurbo::{Affine, BezPath};
 use siphasher::sip128::{Hasher128, SipHasher13};
 use skrifa::font::Kind;
@@ -21,6 +22,19 @@ use std::sync::Arc;
 mod pen;
 
 use pen::OutlinePath;
+
+/// Ligatures that fonts standing in for others may lack, though not their letters.
+const LIGATURES: [(char, &str); 5] = [
+    ('\u{fb00}', "ff"),
+    ('\u{fb01}', "fi"),
+    ('\u{fb02}', "fl"),
+    ('\u{fb03}', "ffi"),
+    ('\u{fb04}', "ffl"),
+];
+
+/// IDs from here on are ligatures put together from their letters: three bits for which one,
+/// 12 for the width of the `f`, which places the letters after it, and 16 for the whole width.
+const PUT_TOGETHER: u32 = 1 << 31;
 
 #[derive(Clone)]
 pub(crate) struct FontProgram(Arc<Inner>);
@@ -223,7 +237,61 @@ impl FontProgram {
             .collect()
     }
 
+    /// The glyph for a character by its name or its code point.
+    fn letter(&self, c: char) -> Option<GlyphId> {
+        self.cmap_glyph(c)
+            .or_else(|| self.glyph_by_name(c.encode_utf8(&mut [0; 4])))
+    }
+
+    /// The glyph of a ligature that the font has or that can be put together from its letters.
+    /// `width` gives the width of a letter that the font itself doesn't tell.
+    pub(crate) fn ligature(
+        &self,
+        unicode: &BfString,
+        width: impl Fn(&str) -> Option<f32>,
+    ) -> Option<GlyphId> {
+        let index = LIGATURES.iter().position(|(c, letters)| match unicode {
+            BfString::Char(u) => c == u,
+            BfString::String(s) => letters == s,
+        })?;
+        let (whole, letters) = LIGATURES[index];
+
+        if let Some(glyph) = self.cmap_glyph(whole) {
+            return Some(glyph);
+        }
+
+        let widths = letters
+            .chars()
+            .map(|c| {
+                let glyph = self.letter(c)?;
+                self.advance_width(glyph)
+                    .or_else(|| width(c.encode_utf8(&mut [0; 4])))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let first = widths[0].round();
+        let all = widths.iter().sum::<f32>().round();
+
+        ((1.0..4096.0).contains(&first) && all < 65536.0).then(|| {
+            GlyphId::new(PUT_TOGETHER | (index as u32) << 28 | (first as u32) << 16 | all as u32)
+        })
+    }
+
+    /// The letters of a ligature put together, the distance between them and the whole width.
+    fn parts(glyph: GlyphId) -> Option<(&'static str, f32, f32)> {
+        let id = glyph.to_u32();
+        if id & PUT_TOGETHER == 0 {
+            return None;
+        }
+
+        let (_, letters) = LIGATURES.get((id >> 28 & 7) as usize)?;
+        Some((letters, (id >> 16 & 0xFFF) as f32, (id & 0xFFFF) as f32))
+    }
+
     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {
+        if let Some((_, _, whole)) = Self::parts(glyph) {
+            return Some(whole);
+        }
+
         let font = self.sfnt()?;
         let advance = font.glyph_metrics().h_advance(glyph.to_skrifa());
 
@@ -253,7 +321,7 @@ impl FontProgram {
         cache: &HintingCache,
     ) -> Option<BezPath> {
         // Fonts that need their instructions are drawn by `outline`, which runs them.
-        if self.font().is_hint_reliant() {
+        if self.font().is_hint_reliant() || Self::parts(glyph).is_some() {
             return None;
         }
 
@@ -282,6 +350,17 @@ impl FontProgram {
     }
 
     pub(crate) fn outline(&self, glyph: GlyphId) -> BezPath {
+        if let Some((letters, step, _)) = Self::parts(glyph) {
+            let mut path = BezPath::new();
+            for (i, c) in letters.chars().enumerate() {
+                if let Some(letter) = self.letter(c) {
+                    let shift = Affine::translate((i as f64 * f64::from(step), 0.0));
+                    path.extend(shift * self.outline(letter));
+                }
+            }
+            return path;
+        }
+
         let mut path = OutlinePath::new();
         if let Some(outline) = self.0.scaler.outline(glyph.to_skrifa()) {
             let _ = outline.draw(DrawMemory::Scratch, &mut path);

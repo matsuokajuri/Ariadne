@@ -142,7 +142,7 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf gds gbr gerber kicad_pcb kicad_sch vsd vsdx drawio excalidraw ",
+        " dwg dxf gds gbr gerber kicad_pcb kicad_sch vsd vsdx vdx drawio excalidraw ",
     ),
     part(
         key!("地图和轨迹"),

@@ -203,7 +203,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("cdr", Some("application/vnd.corel-draw")),
     // Clip Studio Paint: not in shared-MIME-info.
     ("clip", Some("application/x-clip-studio")),
-    // Visio (shared-MIME-info names); `.vst` is a Targa extension here, `.vdx` is refused.
+    // Visio (shared-MIME-info names); `.vst` is a Targa extension here.
     ("vsdx", Some("application/vnd.ms-visio.drawing.main+xml")),
     (
         "vsdm",
@@ -221,7 +221,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ),
     ("vsd", Some("application/vnd.visio")),
     ("vss", Some("application/vnd.visio")),
-    ("vdx", None),
+    ("vdx", Some("application/vnd.visio")),
     // WordPerfect Graphics
     ("wpg", Some("application/x-wpg")),
     // Sketch and Figma: not in shared-MIME-info.

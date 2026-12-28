@@ -89,6 +89,8 @@ struct Printed {
     lost: Lost,
     /// 网页里有几段音频、视频。
     media: u64,
+    /// 有几处要点一下才显示：没选中的标签页、轮播。
+    folded: u64,
     /// 各级标题：在 PDF 里叫什么、第几级、写的是什么。
     heads: Vec<(String, u32, String)>,
     /// 写没写哪里是标题、图片的替代文字。
@@ -114,6 +116,12 @@ impl Printed {
         }
         if self.media > 0 {
             told.push(t!("不支持播放文档中的视频和音频").to_owned());
+        }
+        if self.folded > 0 {
+            told.push(tf!(
+                "{n} 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示",
+                n = self.folded
+            ));
         }
         remarks::put(&pdf, told);
         if let Some(name) = self.coding {
@@ -896,6 +904,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
         coding,
         lost: b.site.as_ref().map_or_else(Lost::default, Site::lost),
         media: inside["media"].as_u64().unwrap_or(0),
+        folded: inside["folded"].as_u64().unwrap_or(0),
         heads,
         tagged,
     })
@@ -1043,6 +1052,19 @@ let n = 0;
         );
         let text = pages(&s).concat();
         assert!(text.contains("BEFORE") && text.contains("AFTER"), "{text}");
+        assert!(remarks::of(&*s).is_empty());
+        // 没选中的标签页看不到，要说一声；藏起来的菜单、一样的内容不算。
+        let s = show(
+            "d.html",
+            "<div class='tab on'>ONE</div><div class='tab' style='display:none'>TWO</div>\
+             <nav><div class=m>A</div><div class=m style='display:none'>B</div></nav>\
+             <div class='x wide'>SAME</div><div class='x narrow' hidden>SAME</div>",
+        );
+        assert!(!pages(&s).concat().contains("TWO"));
+        assert_eq!(
+            remarks::of(&*s),
+            ["1 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"]
+        );
     }
 
     fn file_url(path: &Path) -> String {

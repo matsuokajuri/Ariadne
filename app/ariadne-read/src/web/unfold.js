@@ -2,7 +2,7 @@
 (() => {
   const root = document.documentElement;
   const body = document.body;
-  if (!body) return { media: 0, heads: [] };
+  if (!body) return { media: 0, folded: 0, heads: [] };
   const tall = window.innerHeight;
   const set = (e, name, value) => e.style.setProperty(name, value, 'important');
   // 网页给打印机定的纸张和页边不用。
@@ -22,8 +22,10 @@
   const fixed = [];
   const down = [];
   const across = [];
+  const hidden = [];
   for (const e of [root, body, ...all]) {
     const s = getComputedStyle(e);
+    if (s.display == 'none') hidden.push(e);
     if (s.display == 'none' || s.display == 'inline') continue;
     if (s.position == 'fixed' && s.visibility != 'hidden') fixed.push([e, e.getBoundingClientRect()]);
     if (e == root || e == body) continue;
@@ -33,6 +35,18 @@
     if (rolls(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth
       && (e.tagName == 'PRE' || e.querySelector('table,pre'))) across.push(e);
   }
+
+  // 没选中的标签页、轮播里别的几张：和看得见的那一份并排放着，类名也一样，只是不显示。
+  const said = e => e.textContent.trim() || (e.querySelector('img,svg,canvas,video') ? '图' : '');
+  const aside = e => {
+    if (!/^(DIV|SECTION|ARTICLE|FIGURE|PRE|P|TABLE)$/.test(e.tagName) || !said(e)) return false;
+    if (!e.parentElement?.getClientRects().length || e.closest('nav,header,footer,[role=menu],[role=dialog]')) return false;
+    if (e.getAttribute('role') == 'tabpanel') return true;
+    return [...e.parentElement.children].slice(0, 200).some(o => o != e && o.tagName == e.tagName
+      && [...e.classList].some(c => o.classList.contains(c)) && o.getClientRects().length
+      && said(o) && said(o) != said(e));
+  };
+  const folded = hidden.slice(0, 5000).filter(aside).length;
 
   // 一层层往外放开，直到整页。
   const release = (e, own) => {
@@ -104,5 +118,5 @@
     heads.push([h.id, +h.localName[1], text.slice(0, 300)]);
   }
   if (heads.length) body.append(marks);
-  return { media: document.querySelectorAll('video,audio').length, heads };
+  return { media: document.querySelectorAll('video,audio').length, folded, heads };
 })()

@@ -242,6 +242,149 @@ impl Color {
     }
 }
 
+/// 网页上通用的一百四十个颜色名，Office 用的也是它们。
+const COLORS: [(&str, u32); 139] = [
+    ("aliceblue", 0xF0_F8FF),
+    ("antiquewhite", 0xFA_EBD7),
+    ("aqua", 0x00_FFFF),
+    ("aquamarine", 0x7F_FFD4),
+    ("azure", 0xF0_FFFF),
+    ("beige", 0xF5_F5DC),
+    ("bisque", 0xFF_E4C4),
+    ("black", 0x00_0000),
+    ("blanchedalmond", 0xFF_EBCD),
+    ("blue", 0x00_00FF),
+    ("blueviolet", 0x8A_2BE2),
+    ("brown", 0xA5_2A2A),
+    ("burlywood", 0xDE_B887),
+    ("cadetblue", 0x5F_9EA0),
+    ("chartreuse", 0x7F_FF00),
+    ("chocolate", 0xD2_691E),
+    ("coral", 0xFF_7F50),
+    ("cornflowerblue", 0x64_95ED),
+    ("cornsilk", 0xFF_F8DC),
+    ("crimson", 0xDC_143C),
+    ("cyan", 0x00_FFFF),
+    ("darkcyan", 0x00_8B8B),
+    ("darkgoldenrod", 0xB8_860B),
+    ("darkgray", 0xA9_A9A9),
+    ("darkgreen", 0x00_6400),
+    ("darkkhaki", 0xBD_B76B),
+    ("darkmagenta", 0x8B_008B),
+    ("darkolivegreen", 0x55_6B2F),
+    ("darkorange", 0xFF_8C00),
+    ("darkorchid", 0x99_32CC),
+    ("darkred", 0x8B_0000),
+    ("darksalmon", 0xE9_967A),
+    ("darkseagreen", 0x8F_BC8F),
+    ("darkslateblue", 0x48_3D8B),
+    ("darkslategray", 0x2F_4F4F),
+    ("darkturquoise", 0x00_CED1),
+    ("darkviolet", 0x94_00D3),
+    ("deeppink", 0xFF_1493),
+    ("deepskyblue", 0x00_BFFF),
+    ("dimgray", 0x69_6969),
+    ("dodgerblue", 0x1E_90FF),
+    ("firebrick", 0xB2_2222),
+    ("floralwhite", 0xFF_FAF0),
+    ("forestgreen", 0x22_8B22),
+    ("fuchsia", 0xFF_00FF),
+    ("gainsboro", 0xDC_DCDC),
+    ("ghostwhite", 0xF8_F8FF),
+    ("gold", 0xFF_D700),
+    ("goldenrod", 0xDA_A520),
+    ("gray", 0x80_8080),
+    ("green", 0x00_8000),
+    ("greenyellow", 0xAD_FF2F),
+    ("honeydew", 0xF0_FFF0),
+    ("hotpink", 0xFF_69B4),
+    ("indianred", 0xCD_5C5C),
+    ("indigo", 0x4B_0082),
+    ("ivory", 0xFF_FFF0),
+    ("khaki", 0xF0_E68C),
+    ("lavender", 0xE6_E6FA),
+    ("lavenderblush", 0xFF_F0F5),
+    ("lawngreen", 0x7C_FC00),
+    ("lemonchiffon", 0xFF_FACD),
+    ("lightblue", 0xAD_D8E6),
+    ("lightcoral", 0xF0_8080),
+    ("lightcyan", 0xE0_FFFF),
+    ("lightgoldenrodyellow", 0xFA_FAD2),
+    ("lightgray", 0xD3_D3D3),
+    ("lightgreen", 0x90_EE90),
+    ("lightpink", 0xFF_B6C1),
+    ("lightsalmon", 0xFF_A07A),
+    ("lightseagreen", 0x20_B2AA),
+    ("lightskyblue", 0x87_CEFA),
+    ("lightslategray", 0x77_8899),
+    ("lightsteelblue", 0xB0_C4DE),
+    ("lightyellow", 0xFF_FFE0),
+    ("lime", 0x00_FF00),
+    ("limegreen", 0x32_CD32),
+    ("linen", 0xFA_F0E6),
+    ("magenta", 0xFF_00FF),
+    ("maroon", 0x80_0000),
+    ("mediumaquamarine", 0x66_CDAA),
+    ("mediumblue", 0x00_00CD),
+    ("mediumorchid", 0xBA_55D3),
+    ("mediumpurple", 0x93_70DB),
+    ("mediumseagreen", 0x3C_B371),
+    ("mediumslateblue", 0x7B_68EE),
+    ("mediumspringgreen", 0x00_FA9A),
+    ("mediumturquoise", 0x48_D1CC),
+    ("mediumvioletred", 0xC7_1585),
+    ("midnightblue", 0x19_1970),
+    ("mintcream", 0xF5_FFFA),
+    ("mistyrose", 0xFF_E4E1),
+    ("moccasin", 0xFF_E4B5),
+    ("navajowhite", 0xFF_DEAD),
+    ("navy", 0x00_0080),
+    ("oldlace", 0xFD_F5E6),
+    ("olive", 0x80_8000),
+    ("olivedrab", 0x6B_8E23),
+    ("orange", 0xFF_A500),
+    ("orangered", 0xFF_4500),
+    ("orchid", 0xDA_70D6),
+    ("palegoldenrod", 0xEE_E8AA),
+    ("palegreen", 0x98_FB98),
+    ("paleturquoise", 0xAF_EEEE),
+    ("palevioletred", 0xDB_7093),
+    ("papayawhip", 0xFF_EFD5),
+    ("peachpuff", 0xFF_DAB9),
+    ("peru", 0xCD_853F),
+    ("pink", 0xFF_C0CB),
+    ("plum", 0xDD_A0DD),
+    ("powderblue", 0xB0_E0E6),
+    ("purple", 0x80_0080),
+    ("red", 0xFF_0000),
+    ("rosybrown", 0xBC_8F8F),
+    ("royalblue", 0x41_69E1),
+    ("saddlebrown", 0x8B_4513),
+    ("salmon", 0xFA_8072),
+    ("sandybrown", 0xF4_A460),
+    ("seagreen", 0x2E_8B57),
+    ("seashell", 0xFF_F5EE),
+    ("sienna", 0xA0_522D),
+    ("silver", 0xC0_C0C0),
+    ("skyblue", 0x87_CEEB),
+    ("slateblue", 0x6A_5ACD),
+    ("slategray", 0x70_8090),
+    ("snow", 0xFF_FAFA),
+    ("springgreen", 0x00_FF7F),
+    ("steelblue", 0x46_82B4),
+    ("tan", 0xD2_B48C),
+    ("teal", 0x00_8080),
+    ("thistle", 0xD8_BFD8),
+    ("tomato", 0xFF_6347),
+    ("turquoise", 0x40_E0D0),
+    ("violet", 0xEE_82EE),
+    ("wheat", 0xF5_DEB3),
+    ("white", 0xFF_FFFF),
+    ("whitesmoke", 0xF5_F5F5),
+    ("yellow", 0xFF_FF00),
+    ("yellowgreen", 0x9A_CD32),
+];
+
 /// 预定名字的颜色。
 pub fn named(name: &str) -> Option<Color> {
     let long;
@@ -257,68 +400,16 @@ pub fn named(name: &str) -> Option<Color> {
     } else {
         name
     };
-    let v = match name.to_ascii_lowercase().as_str() {
-        "black" => 0x00_0000,
-        "white" => 0xFF_FFFF,
-        "red" => 0xFF_0000,
-        "green" => 0x00_8000,
-        "lime" | "brightgreen" => 0x00_FF00,
-        "blue" => 0x00_00FF,
-        "yellow" => 0xFF_FF00,
-        "cyan" | "aqua" | "turquoise" => 0x00_FFFF,
-        "magenta" | "fuchsia" => 0xFF_00FF,
-        "pink" => 0xFF_C0CB,
-        "gray" | "grey" => 0x80_8080,
-        "darkgray" => 0xA9_A9A9,
-        "lightgray" => 0xD3_D3D3,
-        "silver" => 0xC0_C0C0,
-        "darkblue" | "navy" => 0x00_008B,
-        "darkred" => 0x8B_0000,
-        "darkgreen" => 0x00_6400,
-        "darkcyan" => 0x00_8B8B,
-        "darkmagenta" => 0x8B_008B,
-        "darkyellow" | "olive" => 0x80_8000,
-        "darkorange" => 0xFF_8C00,
-        "maroon" => 0x80_0000,
-        "purple" => 0x80_0080,
-        "violet" => 0xEE_82EE,
-        "indigo" => 0x4B_0082,
-        "teal" => 0x00_8080,
-        "orange" => 0xFF_A500,
-        "orangered" => 0xFF_4500,
-        "gold" => 0xFF_D700,
-        "brown" => 0xA5_2A2A,
-        "chocolate" => 0xD2_691E,
-        "tan" => 0xD2_B48C,
-        "beige" => 0xF5_F5DC,
-        "ivory" => 0xFF_FFF0,
-        "khaki" => 0xF0_E68C,
-        "coral" => 0xFF_7F50,
-        "crimson" => 0xDC_143C,
-        "salmon" => 0xFA_8072,
-        "tomato" => 0xFF_6347,
-        "skyblue" => 0x87_CEEB,
-        "deepskyblue" => 0x00_BFFF,
-        "dodgerblue" => 0x1E_90FF,
-        "steelblue" => 0x46_82B4,
-        "royalblue" => 0x41_69E1,
-        "cornflowerblue" => 0x64_95ED,
-        "slategray" => 0x70_8090,
-        "darkslategray" => 0x2F_4F4F,
-        "dimgray" => 0x69_6969,
-        "whitesmoke" => 0xF5_F5F5,
-        "gainsboro" => 0xDC_DCDC,
-        "lightblue" => 0xAD_D8E6,
-        "lightgreen" => 0x90_EE90,
-        "lightyellow" => 0xFF_FFE0,
-        "forestgreen" => 0x22_8B22,
-        "seagreen" => 0x2E_8B57,
-        "limegreen" => 0x32_CD32,
-        "yellowgreen" => 0x9A_CD32,
-        "plum" => 0xDD_A0DD,
-        "orchid" => 0xDA_70D6,
-        "lavender" => 0xE6_E6FA,
-        _ => return None,
+    let name = name.to_ascii_lowercase();
+    // Word 高亮、旧式绘图里的几个，和网页的叫法不同。
+    let v = match name.as_str() {
+        "brightgreen" => 0x00_FF00,
+        "darkblue" => 0x00_008B,
+        "darkyellow" => 0x80_8000,
+        n => {
+            let n = n.replace("grey", "gray");
+            COLORS.iter().find(|c| c.0 == n)?.1
+        }
     };
     Some(Color::bytes([(v >> 16) as u8, (v >> 8) as u8, v as u8]))
 }
@@ -392,6 +483,22 @@ impl Theme {
         t.minor = fonts("minorFont");
         t.styles = e.kid("fmtScheme").cloned().unwrap_or_default();
         t.filled()
+    }
+
+    /// 没有自己的字体、样式的，跟着 `base`。
+    pub fn over(mut self, base: &Theme) -> Theme {
+        if self.styles.kids.is_empty() {
+            self.styles = base.styles.clone();
+        }
+        for (own, base) in [
+            (&mut self.major, &base.major),
+            (&mut self.minor, &base.minor),
+        ] {
+            if own.latin.is_empty() {
+                *own = base.clone();
+            }
+        }
+        self
     }
 
     /// 缺了的颜色用 Office 的默认值。
@@ -491,6 +598,8 @@ pub struct Look<'a> {
     pub ph: Option<Color>,
     /// 组合的填充，给里面写着“跟组合一样”的形状。
     pub group: Option<Fill>,
+    /// 组合的影子，由里面的形状各画各的。
+    pub cast: Option<Shadow>,
 }
 
 impl Look<'_> {
@@ -586,12 +695,28 @@ impl Look<'_> {
                 };
                 let tile = k.kid("tile").map(|t| {
                     let f = |n: &str, d: f64| t.num(n).unwrap_or(d);
-                    [
-                        f("tx", 0.0) / EMU,
-                        f("ty", 0.0) / EMU,
-                        f("sx", 100_000.0) / 100_000.0,
-                        f("sy", 100_000.0) / 100_000.0,
-                    ]
+                    let (flip, at) = (t.at("flip").unwrap_or(""), t.at("algn").unwrap_or("tl"));
+                    let near = |a: char, b: char| {
+                        if at != "ctr" && at.contains(a) {
+                            0.0
+                        } else if at != "ctr" && at.contains(b) {
+                            1.0
+                        } else {
+                            0.5
+                        }
+                    };
+                    let size = t.num("w").zip(t.num("h"));
+                    Tile {
+                        at: (f("tx", 0.0) / EMU, f("ty", 0.0) / EMU),
+                        scale: (
+                            f("sx", 100_000.0) / 100_000.0,
+                            f("sy", 100_000.0) / 100_000.0,
+                        ),
+                        size: size.map(|(w, h)| (w / EMU, h / EMU)),
+                        flip: (flip.contains('x'), flip.contains('y')),
+                        near: (near('l', 'r'), near('t', 'b')),
+                        once: t.flag("once") == Some(true),
+                    }
                 });
                 let alpha = k
                     .down("blip/alphaModFix")
@@ -679,13 +804,15 @@ impl Look<'_> {
                 break;
             }
         }
-        let color = match fill? {
+        let fill = fill?;
+        let color = match &fill {
             Fill::None => return None,
-            Fill::Solid(c) => c,
+            Fill::Solid(c) => *c,
             Fill::Gradient { stops, .. } => stops[stops.len() / 2].1,
-            Fill::Pattern { fore, .. } => fore,
+            Fill::Pattern { fore, .. } => *fore,
             Fill::Picture { .. } => Color::BLACK,
         };
+        let paint = matches!(fill, Fill::Gradient { .. } | Fill::Pattern { .. });
         let get = |k: &str| both.iter().flatten().find_map(|(e, _)| e.kid(k));
         let at = |k: &str| both.iter().flatten().find_map(|(e, _)| e.at(k));
         let width = at("w").and_then(super::xml::number).unwrap_or(9525.0) / EMU;
@@ -707,10 +834,9 @@ impl Look<'_> {
         Some(Line {
             color,
             width: if width <= 0.0 { 0.5 } else { width },
-            dash: if get("custDash").is_some() {
-                vec![3.0, 2.0]
-            } else {
-                dash
+            dash: match get("custDash") {
+                Some(d) => own_dashes(d),
+                None => dash,
             },
             cap: match at("cap") {
                 Some("rnd") => "round",
@@ -724,6 +850,14 @@ impl Look<'_> {
             },
             head: end("headEnd"),
             tail: end("tailEnd"),
+            strands: match at("cmpd") {
+                Some("dbl") => Strands::Double,
+                Some("tri") => Strands::Triple,
+                Some("thickThin") => Strands::ThickThin,
+                Some("thinThick") => Strands::ThinThick,
+                _ => Strands::One,
+            },
+            paint: paint.then(|| Box::new(fill)),
         })
     }
 
@@ -753,17 +887,23 @@ impl Look<'_> {
     }
 
     pub fn shadow(&self, props: &El, style: Option<&El>) -> Option<Shadow> {
+        let under = self.cast_shadow(props, style);
         // 发光就是四面都有的影子。
-        if let Some((g, look)) = self.effect("glow", props, style) {
+        let glow = self.effect("glow", props, style).and_then(|(g, look)| {
             let r = g.num("rad").unwrap_or(0.0) / EMU;
-            return Some(Shadow {
+            Some(Shadow {
                 color: look.color_in(&g)?,
                 blur: r / 2.5,
                 at: (0.0, 0.0),
                 grow: r,
                 warp: String::new(),
-            });
-        }
+                under: under.clone().map(Box::new),
+            })
+        });
+        glow.or(under)
+    }
+
+    fn cast_shadow(&self, props: &El, style: Option<&El>) -> Option<Shadow> {
         let (s, look) = self
             .effect("outerShdw", props, style)
             .or_else(|| self.effect("prstShdw", props, style))?;
@@ -825,6 +965,7 @@ impl Look<'_> {
             at: (d * a.cos(), d * a.sin()),
             grow: 0.0,
             warp,
+            under: None,
         })
     }
 
@@ -922,6 +1063,35 @@ pub fn dashes(name: &str) -> Vec<f64> {
     }
 }
 
+/// 自己定的虚线：一对对的实、空，都是线宽的百分之几。
+fn own_dashes(d: &El) -> Vec<f64> {
+    let v: Vec<f64> = d
+        .all("ds")
+        .flat_map(|s| ["d", "sp"].map(|n| s.at(n).and_then(super::shapes::percent).unwrap_or(0.0)))
+        .collect();
+    if v.iter().sum::<f64>() > 0.0 {
+        v
+    } else {
+        Vec::new()
+    }
+}
+
+/// 图片怎么一格格地铺。
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tile {
+    /// 从对齐的地方再挪多少，磅。
+    pub at: (f64, f64),
+    pub scale: (f64, f64),
+    /// 一格多大，磅；没说的照图片自己的大小。
+    pub size: Option<(f64, f64)>,
+    /// 横着、竖着相邻的两格互为镜像。
+    pub flip: (bool, bool),
+    /// 从形状的哪里铺起：0 是左上，1 是右下。
+    pub near: (f64, f64),
+    /// 只放一张，不重复。
+    pub once: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Shadow {
     pub color: Color,
@@ -931,6 +1101,8 @@ pub struct Shadow {
     pub grow: f64,
     /// 变形，写成 CSS。
     pub warp: String,
+    /// 垫在它下面的另一层：又发光又有影子的。
+    pub under: Option<Box<Shadow>>,
 }
 
 /// 从中心往外的渐变是什么样的圈。
@@ -957,7 +1129,7 @@ pub enum Fill {
         index: usize,
         crop: [f64; 4],
         into: [f64; 4],
-        tile: Option<[f64; 4]>,
+        tile: Option<Tile>,
         alpha: f64,
     },
     Pattern {
@@ -1104,6 +1276,20 @@ pub struct Line {
     pub join: &'static str,
     pub head: Option<(String, f64, f64)>,
     pub tail: Option<(String, f64, f64)>,
+    pub strands: Strands,
+    /// 不是一种颜色的线。
+    pub paint: Option<Box<Fill>>,
+}
+
+/// 一条线由几股合成；粗细不同的，先说外侧（左侧）的。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Strands {
+    #[default]
+    One,
+    Double,
+    ThickThin,
+    ThinThick,
+    Triple,
 }
 
 impl Line {
@@ -1116,14 +1302,75 @@ impl Line {
             join: "miter",
             head: None,
             tail: None,
+            strands: Strands::One,
+            paint: None,
         }
+    }
+
+    /// 几股之间空着的地方写成蒙版，返回用它的属性。
+    fn gaps(&self, d: &str, (w, h): (f64, f64), defs: &mut String, kit: &mut Kit) -> String {
+        let room = self.width * 2.0 + 20.0;
+        let stroke = |d: &str, k: f64, c: &str| {
+            format!(
+                r#"<path d="{d}" fill="none" stroke="{c}" stroke-width="{}" stroke-linejoin="{}"/>"#,
+                r2(self.width * k),
+                self.join
+            )
+        };
+        let double = || stroke(d, 1.0 / 3.0, "#000");
+        let thin_first = self.strands == Strands::ThinThick;
+        let holes = match self.strands {
+            Strands::One => return String::new(),
+            Strands::Double => double(),
+            Strands::Triple => stroke(d, 2.0 / 3.0, "#000") + &stroke(d, 1.0 / 3.0, "#fff"),
+            // 空隙偏在一边：粗的在外，就在轮廓里侧。
+            _ if d.contains('Z') => {
+                let id = kit.id();
+                let outside = if thin_first {
+                    format!(
+                        "M{0} {0}H{1}V{2}H{0}Z",
+                        r2(-room),
+                        r2(w + room),
+                        r2(h + room)
+                    )
+                } else {
+                    String::new()
+                };
+                let _ = write!(
+                    defs,
+                    r#"<clipPath id="u{id}"><path d="{outside}{d}" clip-rule="evenodd"/></clipPath>"#
+                );
+                format!(
+                    r#"<g clip-path="url(#u{id})">{}{}</g>"#,
+                    stroke(d, 0.6, "#000"),
+                    stroke(d, 0.2, "#fff")
+                )
+            }
+            _ => {
+                let by = self.width * if thin_first { -0.2 } else { 0.2 };
+                geometry::aside(d, by).map_or_else(double, |d| stroke(&d, 0.2, "#000"))
+            }
+        };
+        let id = kit.id();
+        let _ = write!(
+            defs,
+            r##"<mask id="u{id}" maskUnits="userSpaceOnUse" x="{0}" y="{0}" width="{1}" height="{2}"><path d="M{0} {0}h{1}v{2}H{0}Z" fill="#fff"/>{holes}</mask>"##,
+            r2(-room),
+            r2(w + room * 2.0),
+            r2(h + room * 2.0)
+        );
+        format!(r#" mask="url(#u{id})""#)
     }
 
     /// SVG 里描边的属性。
     pub fn attrs(&self) -> String {
+        self.attrs_in(&self.color.css())
+    }
+
+    /// 用 `ink` 描边。
+    fn attrs_in(&self, ink: &str) -> String {
         let mut s = format!(
-            r#" stroke="{}" stroke-width="{}" stroke-linejoin="{}""#,
-            self.color.css(),
+            r#" stroke="{ink}" stroke-width="{}" stroke-linejoin="{}""#,
             r2(self.width),
             self.join
         );
@@ -1776,6 +2023,15 @@ pub fn paint(
         }
         _ => None,
     };
+    // 渐变、图案画的线；横线竖线的框是扁的，至少按线宽铺。
+    let ink = line.map(|l| match &l.paint {
+        Some(f) => {
+            let (w, h) = (w.max(l.width), h.max(l.width));
+            let f = fill_attrs(f, w, h, &mut defs, &mut String::new(), o, kit);
+            f.split('"').nth(1).unwrap_or("none").to_owned()
+        }
+        None => l.color.css(),
+    });
     // 线头：写进描边的属性里；线本身要剪短多少，箭尖才露得出来。
     let mut ends = String::new();
     let mut cuts = [0.0; 2];
@@ -1801,7 +2057,8 @@ pub fn paint(
         let open = !ends.is_empty() && !piece.d.contains('Z');
         let s = line
             .filter(|_| piece.stroke)
-            .map(|l| l.attrs() + if open { &ends } else { "" })
+            .zip(ink.as_deref())
+            .map(|(l, ink)| l.attrs_in(ink) + if open { &ends } else { "" })
             .unwrap_or_default();
         if s.is_empty() && f.contains("\"none\"") {
             continue;
@@ -1810,7 +2067,19 @@ pub fn paint(
             .then(|| geometry::trim(&piece.d, cuts[0], cuts[1]))
             .flatten();
         let d = short.as_deref().unwrap_or(&piece.d);
-        let _ = write!(body, r#"<path d="{d}"{f}{s} fill-rule="evenodd"/>"#);
+        match line.filter(|l| l.strands != Strands::One && !s.is_empty()) {
+            // 几股的线，中间透出下面的填充，所以两样分开画。
+            Some(l) => {
+                if !f.contains("\"none\"") {
+                    let _ = write!(body, r#"<path d="{d}"{f} fill-rule="evenodd"/>"#);
+                }
+                let gaps = l.gaps(d, (w, h), &mut defs, kit);
+                let _ = write!(body, r#"<path d="{d}" fill="none"{s}{gaps}/>"#);
+            }
+            None => {
+                let _ = write!(body, r#"<path d="{d}"{f}{s} fill-rule="evenodd"/>"#);
+            }
+        }
         // 明暗不同的面，在图案、渐变上盖一层半透明的黑或白。
         if let (Tone::Shade(k), Fill::Gradient { .. } | Fill::Picture { .. }) = (piece.tone, fill) {
             let c = if k > 0.0 { "#fff" } else { "#000" };
@@ -1838,7 +2107,8 @@ pub fn paint(
         r2(h.max(1.0))
     );
     let mut out = String::new();
-    if let Some(s) = shadow {
+    let below = shadow.and_then(|s| s.under.as_deref());
+    for s in below.filter(|_| cast.is_none()).into_iter().chain(shadow) {
         let empty = matches!(fill, Fill::None);
         let _ = write!(
             out,
@@ -2104,7 +2374,7 @@ fn fill_attrs(
         Fill::Pattern { fore, back, name } => {
             let id = kit.id();
             let Some(bits) = bits(name) else {
-                hatch(defs, id, name, *fore, *back, kit);
+                hatch(defs, id, name, *fore, *back);
                 return format!(r#" fill="url(#u{id})""#);
             };
             let _ = write!(
@@ -2128,15 +2398,45 @@ fn fill_attrs(
             } else {
                 String::new()
             };
-            if let Some([tx, ty, sx, sy]) = tile {
+            if let Some(t) = tile {
                 let id = kit.id();
                 let (pw, ph) = kit.pics.list.get(*index).map_or((96.0, 96.0), |p| p.1);
-                let (pw, ph) = (r2(pw.max(1.0) * 0.75 * sx), r2(ph.max(1.0) * 0.75 * sy));
+                let (pw, ph) = t.size.unwrap_or((
+                    pw.max(1.0) * 0.75 * t.scale.0,
+                    ph.max(1.0) * 0.75 * t.scale.1,
+                ));
+                let (x, y) = (t.at.0 + (w - pw) * t.near.0, t.at.1 + (h - ph) * t.near.1);
+                let (pw, ph) = (r2(pw.max(0.1)), r2(ph.max(0.1)));
+                let one = format!(
+                    r#"<image data-p="{index}" width="{pw}" height="{ph}" preserveAspectRatio="none"{fade}"#
+                );
+                // 镜像的，两格（四格）凑成一格来铺。
+                let mut cell = format!("{one}/>");
+                let turned = [
+                    (t.flip.0, "-1 0 0 1", pw * 2.0, 0.0),
+                    (t.flip.1, "1 0 0 -1", 0.0, ph * 2.0),
+                    (t.flip.0 && t.flip.1, "-1 0 0 -1", pw * 2.0, ph * 2.0),
+                ];
+                for (_, m, x, y) in turned.iter().filter(|t| t.0) {
+                    let _ = write!(
+                        cell,
+                        r#"{one} transform="matrix({m} {} {})"/>"#,
+                        r2(*x),
+                        r2(*y)
+                    );
+                }
+                let many = |on: bool| match (t.once, on) {
+                    (true, _) => 1000.0,
+                    (_, true) => 2.0,
+                    _ => 1.0,
+                };
                 let _ = write!(
                     defs,
-                    r#"<pattern id="u{id}" x="{}" y="{}" width="{pw}" height="{ph}" patternUnits="userSpaceOnUse"><image data-p="{index}" width="{pw}" height="{ph}" preserveAspectRatio="none"{fade}/></pattern>"#,
-                    r2(*tx),
-                    r2(*ty)
+                    r#"<pattern id="u{id}" x="{}" y="{}" width="{}" height="{}" patternUnits="userSpaceOnUse">{cell}</pattern>"#,
+                    r2(x),
+                    r2(y),
+                    r2(pw * many(t.flip.0)),
+                    r2(ph * many(t.flip.1))
                 );
                 return format!(r#" fill="url(#u{id})""#);
             }
@@ -2262,30 +2562,39 @@ fn dots(bits: u64) -> String {
 }
 
 /// 开放文档的阴影线：`hatch:间距:角度:几重`，间距是磅，角度逆时针。每个方向一组平行线。
-fn hatch(defs: &mut String, id: usize, name: &str, fore: Color, back: Color, kit: &mut Kit) {
+fn hatch(defs: &mut String, id: usize, name: &str, fore: Color, back: Color) {
     let mut n = name.split(':').skip(1).map(|v| number(v).unwrap_or(0.0));
     let (gap, angle, fold) = (
         n.next().unwrap_or(3.0).clamp(0.5, 200.0),
         n.next().unwrap_or(0.0),
         n.next().unwrap_or(1.0) as usize,
     );
-    let mut lines = String::new();
-    let mut faces = String::new();
-    for turn in [0.0, 90.0, 45.0].iter().take(fold.clamp(1, 3)) {
-        let k = kit.id();
-        let _ = write!(
-            lines,
-            r#"<pattern id="u{k}" width="{0}" height="{0}" patternUnits="userSpaceOnUse" patternTransform="rotate({1})"><path d="M0 0H{0}" stroke="{2}" stroke-width=".7"/></pattern>"#,
-            r2(gap),
-            r2(-angle - turn),
-            fore.css()
-        );
-        let _ = write!(faces, r#"<path d="M0 0H4000V4000H0Z" fill="url(#u{k})"/>"#);
+    // 线画在一格的中间：贴着边的，有一半会被裁掉。
+    let (side, mut lines) = match fold {
+        // 斜着的线和横竖的线间距一样时，七格里正好放得下五条，差百分之一。
+        3.. => (gap * 7.0, String::new()),
+        _ => (gap, String::new()),
+    };
+    for i in 0..if fold >= 3 { 7 } else { 1 } {
+        let v = r2(gap * (f64::from(i) + 0.5));
+        let _ = write!(lines, "M0 {v}H{0}", r2(side));
+        if fold >= 2 {
+            let _ = write!(lines, "M{v} 0V{0}", r2(side));
+        }
+    }
+    if fold >= 3 {
+        for i in 0..10 {
+            let v = r2(side / 5.0 * (f64::from(i) + 0.5));
+            let _ = write!(lines, "M{v} 0L0 {v}");
+        }
     }
     let _ = write!(
         defs,
-        r#"{lines}<pattern id="u{id}" width="4000" height="4000" patternUnits="userSpaceOnUse"><path d="M0 0H4000V4000H0Z" fill="{}"/>{faces}</pattern>"#,
-        back.css()
+        r#"<pattern id="u{id}" width="{0}" height="{0}" patternUnits="userSpaceOnUse" patternTransform="rotate({1})"><path d="M0 0H{0}V{0}H0Z" fill="{2}"/><path d="{lines}" fill="none" stroke="{3}" stroke-width=".75"/></pattern>"#,
+        r2(side),
+        r2(-angle),
+        back.css(),
+        fore.css()
     );
 }
 
@@ -2490,6 +2799,7 @@ mod tests {
             rels: &rels,
             ph: None,
             group: None,
+            cast: None,
         };
         let angle = |xfrm: &str, with: &str| {
             let e = super::super::xml::parse(&format!(
@@ -2506,6 +2816,63 @@ mod tests {
         assert_eq!(angle(r#"rot="5400000""#, still), 300.0);
         assert_eq!(angle(r#"flipH="1""#, still), 150.0);
         assert_eq!(angle(r#"flipV="1""#, still), 330.0);
+    }
+
+    /// 双线、三线中间空着，填充照样在；自己定的虚线照写的来。
+    #[test]
+    fn lines_of_several_strands() {
+        let (theme, map, rels) = Default::default();
+        let look = Look {
+            theme: &theme,
+            map: &map,
+            rels: &rels,
+            ph: None,
+            group: None,
+            cast: None,
+        };
+        let ln = |s: &str| {
+            let e = super::super::xml::parse(&format!(r#"<ln w="76200"{s}</ln>"#)).unwrap();
+            look.line(Some((&e, &look)), None, &mut Kit::new(None))
+                .unwrap()
+        };
+        let red = r#"<solidFill><srgbClr val="FF0000"/></solidFill>"#;
+        let l = ln(&format!(
+            r#" cmpd="thickThin">{red}<custDash><ds d="300000" sp="100000"/></custDash>"#
+        ));
+        assert_eq!(l.strands, Strands::ThickThin);
+        assert_eq!(l.dash, [3.0, 1.0]);
+        let p = Place {
+            w: 40.0,
+            h: 20.0,
+            ..Place::default()
+        };
+        let draw = |shape: &str, l: &Line| {
+            let e =
+                super::super::xml::parse(&format!(r#"<spPr><prstGeom prst="{shape}"/></spPr>"#))
+                    .unwrap();
+            let (o, blue) = (
+                outline(&e, 40.0, 20.0),
+                Fill::Solid(Color::bytes([0, 0, 255])),
+            );
+            paint(&o, &p, &blue, Some(l), None, &mut Kit::new(None))
+        };
+        let s = draw("rect", &l);
+        assert!(s.contains("<mask ") && s.contains("<clipPath "), "{s}");
+        assert!(s.contains(r##"fill="#0000ff" fill-rule"##), "{s}");
+        let s = draw("line", &ln(&format!(r#" cmpd="thinThick">{red}"#)));
+        assert!(s.contains("<mask ") && !s.contains("<clipPath "), "{s}");
+        // 渐变的线。
+        let s = draw(
+            "rect",
+            &ln(
+                r#"><gradFill><gsLst><gs pos="0"><srgbClr val="FF0000"/></gs><gs pos="100000"><srgbClr val="0000FF"/></gs></gsLst><lin ang="0"/></gradFill>"#,
+            ),
+        );
+        assert!(s.contains(r#"stroke="url(#u"#), "{s}");
+        assert_eq!(
+            geometry::aside("M0 0L10 0L10 10", 2.0).unwrap(),
+            "M0 2L8 2L8 10"
+        );
     }
 
     #[test]

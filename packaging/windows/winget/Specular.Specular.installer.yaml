@@ -313,6 +313,7 @@ FileExtensions:
   - vssm
   - vsd
   - vss
+  - vdx
   - wpg
   - sketch
   - fig
@@ -522,7 +523,6 @@ FileExtensions:
   - tp
   - mpg
   - mpeg
-  - mpe
 Commands:
   - specular
 Installers:

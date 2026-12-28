@@ -376,6 +376,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".vsd" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.vss\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".vss" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.vdx\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".vdx" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.wpg\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".wpg" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.sketch\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
@@ -1206,6 +1208,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".rmi" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.sf2\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".sf2" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.sf3\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".sf3" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.dls\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".dls" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.xi\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

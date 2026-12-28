@@ -111,8 +111,8 @@ Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tara
 | **Ofis belgeleri** | Word, Excel, PowerPoint (XLSB ve 2003 XML biçimleri dâhil, 97 sürümünden itibaren tüm biçimler), RTF, CSV, ODT, ODS, ODP | WPS Office'e özel biçimler |
 | **Veri tabloları** | SQLite, DBF, Parquet, Arrow | |
 | **Web sayfaları ve kod** | HTML, MHTML, Jupyter, JSON, yaygın programlama dilleri | |
-| **3B** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting | DAE |
-| **Çizimler ve haritalar** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3B** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | |
+| **Çizimler ve haritalar** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Yazı tipleri** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tara
 - Flash animasyonlarının yalnızca ilk karesi gösterilir (SWF dosyalarındaki videolar oynatılabilir). Dinamik PDF formları (XFA) için yalnızca bildirim verilir, içerikleri gösterilmez.
 - Zeiss CZI, Blackmagic BRAW, RED R3D ile ECW ve MrSID haritaları: test örneği yoktur veya lisans koşulları izin vermemektedir.
 - EVC, AVS2 ve AVS3 ile kodlanmış videolar.
+- Kindle KFX biçimindeki e-kitaplar. Markdown içindeki Mermaid diyagramları kaynak metin olarak gösterilir.
 
 Bir dosyanın içeriği tam olarak okunamadığında (örneğin yalnızca önizleme varsa, yazı tipleri eksikse veya bazı şekiller gösterilmiyorsa) dosya adının yanında “İçerik tam değil” işareti görünür. Nedenini görmek için fare işaretçisini bu işaretin üzerine getirin. Sıkıştırılmış arşivler için destek planlanmamaktadır.
 
@@ -167,6 +168,7 @@ Diğer tuşlar dosya içinde gezinmek için kullanılır ve işlevleri dosya tü
 | Fare tekerleği | Ses düzeyi | Kaydırma | Kaydırma | Yakınlaştırma |
 
 - Video ve müzik: <kbd>M</kbd> sesi kapatır, <kbd>[</kbd> <kbd>]</kbd> oynatmayı yavaşlatır ve hızlandırır, <kbd>V</kbd> altyazıyı gösterir veya gizler, <kbd>Z</kbd> <kbd>X</kbd> altyazıyı öne alır veya geciktirir, <kbd>A</kbd> ses parçasını değiştirir, <kbd>B</kbd> sırayla A-B döngüsünün başlangıcını ve sonunu belirler, üçüncü basışta döngüyü iptal eder, <kbd>,</kbd> <kbd>.</kbd> önceki veya sonraki kareye geçer.
+- Slayt gösterisi: bir sayı yazıp <kbd>Enter</kbd> tuşuna basmak o slayta götürür, <kbd>B</kbd> siyah ekran, <kbd>W</kbd> beyaz ekran gösterir.
 - Medya tuşları: Bir müzik veya video açıkken klavyedeki oynat/duraklat, önceki ve sonraki medya tuşları, Ariadne arka plandayken bile çalışır. Sistem medya paneli ve kilit ekranı oynatılan içeriği gösterir. Bu özellik ayarlardan kapatılabilir.
 - Resimler, videolar ve PDF dosyaları: <kbd>R</kbd> 90 derece döndürür. Resimler, çizimler ve haritalar: <kbd>D</kbd> ölçüm yapar; resimlerde işaretçinin altındaki renk de gösterilir. Tablolar ve çizimler: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> alttaki sekmeler arasında geçiş yapar. Tablolar: <kbd>Shift</kbd> basılıyken hareket etmek seçimi genişletir.
 - Uzun resimler: fare tekerleği, <kbd>↑</kbd> <kbd>↓</kbd> ve <kbd>PgUp</kbd> <kbd>PgDn</kbd> resmi kaydırır. <kbd>1</kbd> genişliğe sığdırır, <kbd>0</kbd> resmin tamamını gösterir.

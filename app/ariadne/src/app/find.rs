@@ -205,6 +205,15 @@ impl App {
             Goes::Away(to) => {
                 self.toast(&tf!("出于安全考虑，不打开其他计算机上的文件：{to}", to));
             }
+            // 不在放映的时候没有可结束的。
+            Goes::Stop => match self.show {
+                Some(_) => self.leave_show(),
+                None => self.toast(t!("此按钮用于结束放映")),
+            },
+            Goes::LastSeen => match self.reader.as_ref().and_then(|r| r.before) {
+                Some(n) => self.go_page(n),
+                None => self.toast(t!("还没有查看过其他幻灯片")),
+            },
             Goes::Unknown => self.toast(&tf!("不支持打开此类链接：{to}", to)),
         }
     }

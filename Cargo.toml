@@ -309,9 +309,14 @@ jpegxl-src = { path = "third_party/jpegxl-src" }
 # hayro's cmaps and fonts with fixes for PDFs, mostly for CJK text (third_party/hayro-cmap/patches,
 # third_party/hayro-font/patches): overlapping ranges, as every vertical cmap has them, the length
 # of codes without a CID, and the application is asked for each font that isn't embedded, with
-# the glyphs for vertical writing taken from it.
+# the glyphs for vertical writing and their widths taken from it, and ligatures it lacks put
+# together from their letters.
 hayro-cmap = { path = "third_party/hayro-cmap" }
 hayro-font = { path = "third_party/hayro-font" }
+# hayro's interpreter with the layers of a PDF shown as on screen
+# (third_party/hayro-interpret/patches): those only meant for print stay hidden, and visibility
+# expressions are evaluated.
+hayro-interpret = { path = "third_party/hayro-interpret" }
 # wgpu-hal with two switches for a quicker start on DirectX 12 (third_party/wgpu-hal/patches): only
 # the adapter that will be used is opened, and compiled shaders are kept between runs.
 wgpu-hal = { path = "third_party/wgpu-hal" }

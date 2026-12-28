@@ -23,6 +23,50 @@ fn sheet(p: &Package) -> String {
 }
 
 #[test]
+fn lists_without_a_style_and_cells_with_pictures() {
+    let p = made(
+        "text",
+        "<office:automatic-styles><style:style style:name=\"c\" style:family=\"table-cell\"><style:table-cell-properties><style:background-image style:repeat=\"stretch\"><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</office:binary-data></style:background-image></style:table-cell-properties></style:style>\
+         <style:style style:name=\"p\" style:family=\"paragraph\"><style:paragraph-properties style:shadow=\"#808080 0.2cm 0.2cm\"/><style:text-properties style:text-emphasize=\"dot above\"/></style:style></office:automatic-styles>",
+        "<text:list><text:list-item><text:p>甲</text:p><text:list><text:list-item><text:p>乙</text:p></text:list-item></text:list></text:list-item></text:list>\
+         <text:numbered-paragraph text:list-id=\"n\"><text:p>丙</text:p></text:numbered-paragraph>\
+         <text:h text:outline-level=\"1\">丁</text:h><text:p text:style-name=\"p\">戊</text:p>\
+         <table:table><table:table-column/><table:table-row><table:table-cell table:style-name=\"c\"><text:p>己</text:p></table:table-cell></table:table-row></table:table>",
+    );
+    let d = document(&p);
+    let left = |w: &str| {
+        let head = &d[..d.find(&format!(">{w}<")).unwrap()];
+        head[head.rfind("<ind ").unwrap()..]
+            .split('"')
+            .nth(1)
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        (left("甲"), left("乙"), left("丙")),
+        ("720".into(), "1080".into(), "720".into()),
+        "{d}"
+    );
+    // 没有编号样式的标题不带圆点。
+    assert_eq!(d.matches("<numPr>").count(), 3, "{d}");
+    assert!(
+        d.contains("<cast color=\"808080\"") && d.contains("overDot"),
+        "{d}"
+    );
+    assert!(d.contains("how=\"stretch\""), "{d}");
+}
+
+#[test]
+fn crops_measured_on_an_enlarged_screen() {
+    let k = |cut: [f64; 4], frame| draw::scale_said(&cut, (150.0, 112.5), frame);
+    assert!((k([0.0, 50.0, 0.0, 0.0], (50.0, 75.0)) - 1.0 / 1.5).abs() < 1e-9);
+    // 照 96 dpi 量的，和拉变了形的，都照原来的大小。
+    assert_eq!(k([0.0, 75.0, 0.0, 0.0], (75.0, 112.5)), 1.0);
+    assert_eq!(k([0.0, 50.0, 0.0, 0.0], (100.0, 10.0)), 1.0);
+    assert_eq!(k([10.0, 10.0, 10.0, 10.0], (150.0, 112.5)), 1.0);
+}
+
+#[test]
 fn formulas_become_excel() {
     let f = formula::convert;
     assert_eq!(f("of:=SUM([.A1:.B3];2)"), "SUM(A1:B3,2)");

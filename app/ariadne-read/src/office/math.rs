@@ -28,6 +28,17 @@ pub fn to_html(e: &El) -> String {
                 )
             })
             .unwrap_or_default(),
+        None if lines(m, cx).len() > 1 => {
+            let v = lines(m, cx);
+            if block {
+                stacked(&v)
+            } else {
+                let one = |(v, _): &(Vec<String>, _)| {
+                    format!("<math><mrow>{}</mrow></math>", v.concat())
+                };
+                v.iter().map(one).collect::<Vec<_>>().join("<br>")
+            }
+        }
         // 一块一个，行末放不下的时候好断开；单独一行的放得下就不断，由脚本来看。
         None => {
             let v = pieces(m, cx);
@@ -43,6 +54,58 @@ pub fn to_html(e: &El) -> String {
     }
     };
     all.iter().map(whole).collect()
+}
+
+/// 公式里手动换了行的，一行一份：可以断开的几块，写明和第一行第几个符号对齐的带着它。
+fn lines(m: &El, cx: Cx) -> Vec<(Vec<String>, Option<usize>)> {
+    let mut all: Vec<(Vec<El>, Option<usize>)> = vec![(Vec::new(), None)];
+    for k in &m.kids {
+        let brk = k
+            .is("r")
+            .then(|| k.all("rPr").find_map(|p| p.kid("brk")))
+            .flatten();
+        if let Some(b) = brk {
+            all.push((Vec::new(), b.num("alnAt").map(|n| n as usize)));
+        }
+        if let Some(l) = all.last_mut() {
+            l.0.push(k.clone());
+        }
+        if k.is("r") && k.kid("br").is_some() {
+            all.push((Vec::new(), None));
+        }
+    }
+    all.into_iter()
+        .map(|(kids, at)| {
+            let e = super::xml::Node {
+                name: "e".into(),
+                kids,
+                ..Default::default()
+            };
+            (pieces(&e.into(), cx), at)
+        })
+        .filter(|l| l.0.iter().any(|p| !p.is_empty()))
+        .collect()
+}
+
+/// 换了行的公式：整体居中，各行靠左；要对齐的垫上看不见的第一行的开头。
+fn stacked(lines: &[(Vec<String>, Option<usize>)]) -> String {
+    let rows: Vec<Vec<(String, String)>> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, (v, at))| {
+            let n = at.filter(|_| i > 0).unwrap_or(0).min(lines[0].0.len() - 1);
+            let mut s = v.concat();
+            if n > 0 {
+                s = format!(
+                    "<mphantom><mrow>{}</mrow></mphantom>{s}",
+                    lines[0].0[..n].concat()
+                );
+            }
+            vec![("left".to_owned(), format!("<mrow>{s}</mrow>"))]
+        })
+        .collect();
+    let t = table(&rows, 0.0).replacen("<mtable>", r#"<mtable displaystyle="true">"#, 1);
+    format!(r#"<math display="block">{t}</math>"#)
 }
 
 /// 一行公式末尾的编号：`#` 前面是公式，后面是编号。
@@ -984,6 +1047,18 @@ mod tests {
         );
         assert_eq!(s.matches("<mtd").count(), 4, "{s}");
         assert!(!s.contains("&amp;"), "{s}");
+    }
+
+    #[test]
+    fn lines_broken_by_hand() {
+        let s = html(
+            "<oMathPara><oMath><r><t>a=b</t></r><r><rPr><brk alnAt=\"1\"/></rPr><t>=c</t></r><r><br/></r></oMath></oMathPara>",
+        );
+        assert_eq!(s.matches("<mtr>").count(), 2, "{s}");
+        // 第二行的等号和第一行的对齐。
+        assert!(s.contains("<mphantom><mrow><mi>a</mi>"), "{s}");
+        let s = html("<oMath><r><t>a</t></r><r><br/></r><r><t>b</t></r></oMath>");
+        assert_eq!(s.matches("<br>").count(), 1, "{s}");
     }
 
     #[test]

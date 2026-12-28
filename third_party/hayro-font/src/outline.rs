@@ -62,7 +62,7 @@ impl OutlineFont {
         match self {
             Self::Type1(t) => t.glyph_width(char_code.value as u8),
             Self::TrueType(t) => Some(t.glyph_width(char_code.value as u8)),
-            Self::Type0(t) => Some(t.code_advance(char_code).x as f32),
+            Self::Type0(t) => Some(t.glyph_width(char_code)),
         }
     }
 

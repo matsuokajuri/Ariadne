@@ -111,8 +111,8 @@ Pendekodean disediakan oleh pustaka [Specular](https://github.com/amazynk/specul
 | **Dokumen perkantoran** | Word, Excel, PowerPoint (semua format sejak versi 97, termasuk XLSB dan format XML versi 2003), RTF, CSV, ODT, ODS, ODP | Format khusus WPS Office |
 | **Tabel data** | SQLite, DBF, Parquet, Arrow | |
 | **Halaman web dan kode** | HTML, MHTML, Jupyter, JSON, bahasa pemrograman yang umum | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat | DAE |
-| **Gambar teknik dan peta** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles | Visio |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
+| **Gambar teknik dan peta** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Font** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
 | **Medis dan ilmiah** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
 
@@ -132,6 +132,7 @@ Sebagian besar file RMVB menggunakan RealVideo 8–10 dan HD, tetapi tidak ada f
 - Animasi Flash hanya menampilkan bingkai pertama (video dalam file SWF dapat diputar). Untuk formulir PDF dinamis (XFA), hanya pemberitahuan yang ditampilkan, sedangkan isinya tidak.
 - CZI dari Zeiss, BRAW dari Blackmagic, R3D dari RED, serta peta ECW dan MrSID: sampel untuk pengujian belum tersedia atau ketentuan lisensinya tidak mengizinkan.
 - Video dengan pengodean EVC, AVS2, atau AVS3.
+- E-book dalam format Kindle KFX. Diagram Mermaid di Markdown ditampilkan sebagai teks sumber.
 
 Jika isi file tidak dapat dibaca secara lengkap (misalnya, hanya pratinjau yang tersedia, ada font yang tidak ditemukan, atau sebagian bentuk tidak ditampilkan), tanda “Konten tidak lengkap” muncul di samping nama file; arahkan mouse ke tanda tersebut untuk melihat alasannya. Dukungan untuk file arsip tidak direncanakan.
 
@@ -167,6 +168,7 @@ Tombol lainnya digunakan untuk navigasi di dalam file, dan fungsinya bergantung 
 | Roda mouse | Volume | Gulir | Gulir | Zoom |
 
 - Video dan musik: <kbd>M</kbd> membisukan suara; <kbd>[</kbd> <kbd>]</kbd> memperlambat, mempercepat pemutaran; <kbd>V</kbd> menampilkan atau menyembunyikan subtitel; <kbd>Z</kbd> <kbd>X</kbd> menampilkan subtitel lebih awal, lebih lambat; <kbd>A</kbd> mengganti trek audio; <kbd>B</kbd> menetapkan titik awal, lalu titik akhir pengulangan A-B, dan membatalkannya pada penekanan ketiga; <kbd>,</kbd> <kbd>.</kbd> berpindah ke bingkai sebelumnya, berikutnya.
+- Peragaan slide: ketik nomor lalu tekan <kbd>Enter</kbd> untuk membuka slide tersebut, <kbd>B</kbd> menampilkan layar hitam, <kbd>W</kbd> layar putih.
 - Tombol media: selama musik atau video dibuka, tombol media putar/jeda, sebelumnya, dan berikutnya pada keyboard tetap berfungsi meskipun Ariadne berjalan di latar belakang. Panel media sistem dan layar kunci menampilkan konten yang sedang diputar. Fitur ini dapat dinonaktifkan di pengaturan.
 - Gambar, video, dan PDF: <kbd>R</kbd> merotasi 90 derajat. Gambar, gambar teknik, dan peta: <kbd>D</kbd> mengukur jarak; pada gambar, warna di bawah penunjuk juga ditampilkan. Tabel dan gambar teknik: <kbd>Ctrl</kbd>+<kbd>PgUp</kbd> <kbd>PgDn</kbd> berpindah antartab di bagian bawah. Tabel: tahan <kbd>Shift</kbd> saat berpindah untuk memperluas pilihan.
 - Gambar panjang: roda mouse, <kbd>↑</kbd> <kbd>↓</kbd>, dan <kbd>PgUp</kbd> <kbd>PgDn</kbd> untuk menggulir. <kbd>1</kbd> menyesuaikan dengan lebar, <kbd>0</kbd> menampilkan seluruh gambar.

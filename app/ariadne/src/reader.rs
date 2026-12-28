@@ -488,6 +488,8 @@ pub struct Reader {
     /// 点链接、跳到别处以前看的地方，回去用。
     trail: Vec<f64>,
     page: u32,
+    /// 翻到这一页以前看的是哪一页。
+    pub before: Option<u32>,
 }
 
 /// 每一类的默认样子。
@@ -670,6 +672,7 @@ impl Reader {
             pulled: None,
             trail: Vec::new(),
             page: u32::MAX,
+            before: None,
         };
         r.show_tone(ui);
         r
@@ -991,6 +994,9 @@ impl Reader {
         d.set_value(value);
         d.set_portion(portion);
         let fresh = page != self.page;
+        if fresh && self.page < n {
+            self.before = Some(self.page);
+        }
         self.page = page;
         if fresh {
             if self.lines.is_none() {
