@@ -130,7 +130,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 pub mpp mpt ",
+        " one onetoc2 pub mpp mpt mpx ",
     ),
     part(key!("绘图和公式"), key!("文档"), " odg otg fodg odf "),
 ];
@@ -148,7 +148,7 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf gds gbr gerber kicad_pcb kicad_sch sch vsd vsdx vdx drawio excalidraw \
+        " dwg dxf gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
 mmd mermaid ",
     ),
     part(

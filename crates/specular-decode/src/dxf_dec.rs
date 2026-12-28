@@ -30,16 +30,17 @@ impl Decoder for DxfDecoder {
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let t0 = std::time::Instant::now();
-        let scene =
-            specular_cad::parse(source.bytes(), &specular_cad::Limits::default()).map_err(|e| {
-                match e {
-                    specular_cad::CadError::NotDxf | specular_cad::CadError::NotHpgl => {
-                        DecodeError::UnsupportedFormat
-                    }
-                    specular_cad::CadError::TooLarge => DecodeError::TooLarge,
-                    specular_cad::CadError::Malformed(m) => DecodeError::Malformed(m),
-                }
-            })?;
+        let limits = specular_cad::Limits::default();
+        let scene = crate::beside::with_outside(&source, |outside| {
+            specular_cad::parse_with(source.bytes(), &limits, outside)
+        })
+        .map_err(|e| match e {
+            specular_cad::CadError::NotDxf | specular_cad::CadError::NotHpgl => {
+                DecodeError::UnsupportedFormat
+            }
+            specular_cad::CadError::TooLarge => DecodeError::TooLarge,
+            specular_cad::CadError::Malformed(m) => DecodeError::Malformed(m),
+        })?;
         let parse_ms = t0.elapsed().as_secs_f64() * 1e3;
         session(source, scene, Format::Dxf, parse_ms)
     }
@@ -60,7 +61,7 @@ pub(crate) fn session(
         .as_deref()
         .map(specular_cad::codepage_encoding);
     specular_vector::fonts::attach_shx(&mut scene, source.path().parent(), enc);
-    attach_pictures(&mut scene, &source);
+    crate::beside::attach_pictures(&mut scene, &source);
     let prepared = Arc::new(prepare(
         Arc::new(scene),
         &Fonts::shared(),
@@ -85,69 +86,6 @@ pub(crate) fn session(
         0,
         parse_ms + prep_ms,
     )))
-}
-
-/// Pixels a drawing's pictures may have in all.
-const MAX_PICTURE_PIXELS: u64 = 96_000_000;
-/// A picture's file may be this large.
-const MAX_PICTURE_BYTES: u64 = 256 << 20;
-
-/// Reads the pictures a drawing shows: those in it, and those whose file is in the drawing's
-/// folder.
-fn attach_pictures(scene: &mut specular_vector::VectorScene, source: &Source) {
-    let dir = source
-        .path()
-        .parent()
-        .filter(|_| crate::geo::on_disk(source));
-    if fill_pictures(scene, &|name| read_beside(dir?, name)) > 0 {
-        let said = "images are drawn as their frames";
-        scene.warnings.push(said.to_owned());
-    }
-}
-
-/// Decodes the pictures of `scene`, `file` giving the bytes of one that is in a file. How many
-/// there are to show nothing for.
-pub(crate) fn fill_pictures(
-    scene: &specular_vector::VectorScene,
-    file: &dyn Fn(&str) -> Option<Vec<u8>>,
-) -> usize {
-    let (mut left, mut lost) = (MAX_PICTURE_PIXELS, 0);
-    for item in scene.sheets.iter().flat_map(|s| &s.items) {
-        let specular_vector::Shape::Picture { picture, .. } = &item.shape else {
-            continue;
-        };
-        if !picture.looked_for() {
-            let pixels = if picture.data.is_empty() {
-                file(&picture.name).and_then(|d| crate::svg::decode_rgba(&d))
-            } else {
-                crate::svg::decode_rgba(&picture.data)
-            };
-            let size = |p: &(u32, u32, Vec<u8>)| u64::from(p.0) * u64::from(p.1);
-            let pixels = pixels.filter(|p| size(p) <= left);
-            left -= pixels.as_ref().map_or(0, size);
-            picture.fill(pixels);
-        }
-        lost += usize::from(picture.at(0.0, 0.0).is_none());
-    }
-    lost
-}
-
-/// The file a drawing names, where it says relative to its folder, or by its name alone in the
-/// folder: drawings mostly store the path it had on another computer.
-fn read_beside(dir: &std::path::Path, name: &str) -> Option<Vec<u8>> {
-    let name = name.replace('\\', "/");
-    let alone = name.rsplit('/').next()?;
-    let within = !name.starts_with('/') && !name.contains(':') && !name.contains("..");
-    [name.as_str(), alone]
-        .into_iter()
-        .filter(|n| !n.is_empty() && (within || *n == alone) && !n.contains(':'))
-        .find_map(|n| {
-            let path = dir.join(n);
-            let m = std::fs::metadata(&path).ok()?;
-            (m.is_file() && m.len() <= MAX_PICTURE_BYTES)
-                .then(|| std::fs::read(&path).ok())
-                .flatten()
-        })
 }
 
 /// HP-GL and HP-GL/2 plot files, PCL 5 jobs that carry HP-GL/2 among them.

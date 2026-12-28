@@ -576,6 +576,9 @@ mod tests {
         let d = read(kml.as_bytes(), "x").unwrap();
         let hidden: Vec<bool> = d.layers.iter().map(|l| l.hidden).collect();
         assert_eq!(hidden, [false, true]);
+        // What is not shown makes no room for itself.
+        assert_eq!(d.extent(), Some([0.0, 0.0, 1.0, 1.0]));
+        assert_eq!(d.bounds(), Some([0.0, 0.0, 2.0, 2.0]));
         let of = |id: &str| d.styles.get(id).copied();
         let line = of("a").or_else(|| of("p0")).expect("a style");
         assert_eq!(line.stroke, Some([255, 0, 0, 127]));

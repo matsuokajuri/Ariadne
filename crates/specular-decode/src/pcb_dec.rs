@@ -461,7 +461,6 @@ impl Decoder for KicadDecoder {
     fn format(&self) -> Format {
         self.0
     }
-    /// Files of before KiCad 6 that are not read are recognised too, to be refused by name.
     fn probe(&self, head: &[u8]) -> bool {
         let old = |what: &str| specular_kicad::legacy_kind(head).is_some_and(|k| k.ends_with(what));
         match self.0 {
@@ -476,18 +475,13 @@ impl Decoder for KicadDecoder {
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
             Format::KicadSch => &["kicad_sch", "sch"],
-            _ => &["kicad_pcb"],
+            _ => &["kicad_pcb", "brd"],
         }
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let t0 = std::time::Instant::now();
         let data = source.bytes();
         let head = &data[..data.len().min(64 << 10)];
-        if let Some(kind) = specular_kicad::legacy_kind(head)
-            && self.0 != Format::KicadSch
-        {
-            return Err(DecodeError::Unsupported(kind.to_owned()));
-        }
         if !self.probe(head) {
             return Err(DecodeError::UnsupportedFormat);
         }

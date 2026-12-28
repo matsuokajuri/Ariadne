@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "빈 파일입니다"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "{format} 도면은 아직 표시할 수 없어 파일의 소스 코드를 표시합니다"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "파일을 해당 형식으로 표시할 수 없어 파일의 소스 코드를 표시합니다"
 
@@ -1759,6 +1755,10 @@ msgstr "Microsoft Edge를 사용할 수 없어 수식을 원문으로 표시합�
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "레이아웃에 Microsoft Edge를 사용할 수 없습니다. Mermaid 다이어그램은 원본 텍스트로 표시됩니다"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "파일이 너무 커서 일반 텍스트로 표시합니다"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/월"
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "자원"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/년"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

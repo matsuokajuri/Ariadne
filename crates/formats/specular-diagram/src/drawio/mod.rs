@@ -1029,6 +1029,9 @@ impl Draw<'_> {
             let paint = Paint::Solid(ink);
             match st.shape() {
                 "flexArrow" | "arrow" => ops.extend(thick(st, &pts, width, inside, &paint)),
+                shape if shape.starts_with("mxgraph.arrows2.wedgeArrow") => {
+                    ops.extend(wedge(st, &pts, width, inside, &paint));
+                }
                 shape => {
                     let tube = matches!(shape, "link" | "pipe" | "filledEdge");
                     line(&mut ops, st, &pts, width, tube.then_some(inside), &paint);
@@ -1190,6 +1193,54 @@ fn line(
         });
     }
     ops.append(&mut ends);
+}
+
+/// A bond that points out of the page, a filled wedge, or into it, a wedge of strokes.
+fn wedge(st: &Style, pts: &[Point], width: f64, inside: Option<Rgba>, paint: &Paint) -> Vec<Op> {
+    let (from, to) = (pts[0], pts[pts.len() - 1]);
+    let along = to - from;
+    let long = along.hypot();
+    let wide = st.num("startWidth", 20.0).max(0.0);
+    if long < 1e-6 {
+        return Vec::new();
+    }
+    let side = Vec2::new(along.y, -along.x) * (wide / long);
+    let mut path = BezPath::new();
+    let mut ops = Vec::new();
+    if st.shape() == "mxgraph.arrows2.wedgeArrow" {
+        path.move_to(from + side);
+        path.line_to(from - side);
+        path.line_to(to);
+        path.close_path();
+        ops.extend(inside.map(|c| Op::Fill {
+            path: path.clone(),
+            paint: Paint::Solid(c),
+            even_odd: false,
+        }));
+    } else {
+        let n = if st.shape().ends_with('2') {
+            (long / st.num("stepSize", 10.0).max(0.1))
+                .floor()
+                .clamp(1.0, 1000.0)
+        } else {
+            8.0
+        };
+        for i in 0..=n as u32 {
+            let t = f64::from(i) / n;
+            // The last one would be a point.
+            let half = side * if t < 1.0 { 1.0 - t } else { 0.02 };
+            path.move_to(from + along * t + half);
+            path.line_to(from + along * t - half);
+        }
+    }
+    if width > 0.0 {
+        ops.push(Op::Stroke {
+            path,
+            stroke: dashed(Stroke::new(width), st, width),
+            paint: paint.clone(),
+        });
+    }
+    ops
 }
 
 /// A thick arrow: its outline around the line.

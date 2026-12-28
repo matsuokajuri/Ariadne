@@ -91,6 +91,27 @@ impl M3 {
         ])
     }
 
+    /// The world as seen from direction `n`: x to the right, y up, z towards the viewer.
+    pub fn facing(n: V3) -> M3 {
+        let (x, y) = ocs_axes(n);
+        M3([x, y, n].map(|v| [v.x, v.y, v.z, 0.0]))
+    }
+
+    pub fn point(&self, p: V3) -> V3 {
+        let [x, y, z] = self.0.map(|r| r[0] * p.x + r[1] * p.y + r[2] * p.z + r[3]);
+        V3::new(x, y, z)
+    }
+
+    pub fn vector(&self, v: V3) -> V3 {
+        let [x, y, z] = self.0.map(|r| r[0] * v.x + r[1] * v.y + r[2] * v.z);
+        V3::new(x, y, z)
+    }
+
+    pub fn near(&self, o: &M3) -> bool {
+        let pairs = self.0.iter().flatten().zip(o.0.iter().flatten());
+        pairs.into_iter().all(|(a, b)| (a - b).abs() < 1e-9)
+    }
+
     /// The plan view of the z = 0 plane under this map.
     pub fn plan(&self) -> Affine {
         let m = &self.0;

@@ -6,12 +6,13 @@ use std::collections::{BTreeMap, HashSet};
 
 use specular_cfb::Cfb;
 
+use crate::repeat::Repeat;
 use crate::tables::{Fields, Lengths, Map, Place, Props, Room, Rows, Values};
 use crate::tables::{i16_at, i32_at, stream, u16_at, u32_at, utf16};
-use crate::time::{self, Time};
+use crate::time::Time;
 use crate::{Assignment, Calendar, Constraint, Currency, Custom, Error, Kind, Link};
 use crate::{
-    LinkKind, Missing, Project, Resource, ResourceKind, Result, Task, Unit, Value, Version,
+    LinkKind, Lost, Missing, Project, Resource, ResourceKind, Result, Task, Unit, Value, Version,
 };
 
 /// The streams of one table.
@@ -302,7 +303,7 @@ pub fn read(file: &Cfb<'_>, version: Version) -> Result<Project> {
     let links = read_links(&table("Cons"), version, &lengths, &known, &mut missing);
     let resources = {
         let map = map(key::RESOURCES, 0x0C40, &usual_resource(version));
-        read_resources(&table("Rsc"), &map, version, &mut missing)
+        read_resources(&table("Rsc"), &map, version, &lengths, &mut missing)
     };
     let staff: HashSet<i32> = resources.iter().map(|r| r.uid).collect();
     let assignments = {
@@ -526,6 +527,21 @@ fn custom(f: &Fields<'_>, lengths: &Lengths) -> Vec<Custom> {
     all
 }
 
+/// Which custom field has the number `id`.
+pub fn names_of(id: u16) -> Option<(Kind, u8)> {
+    let of = |ids: &[u16]| ids.iter().position(|&n| n == id).map(|i| i as u8 + 1);
+    let kinds: [(Kind, &[u16]); 7] = [
+        (Kind::Text, &task::TEXT),
+        (Kind::Number, &task::NUMBERS),
+        (Kind::Date, &task::DATES),
+        (Kind::Start, &task::STARTS),
+        (Kind::Finish, &task::FINISHES),
+        (Kind::Cost, &task::COSTS),
+        (Kind::Duration, &task::DURATIONS),
+    ];
+    kinds.iter().find_map(|k| Some((k.0, of(k.1)?)))
+}
+
 /// The names given to custom fields: the number of a field and where its name lies.
 fn names(b: &[u8], version: Version, missing: &mut Missing) -> Vec<(Kind, u8, String)> {
     // Project 2000 to 2003 kept them in another way, of which there is no sample.
@@ -538,17 +554,7 @@ fn names(b: &[u8], version: Version, missing: &mut Missing) -> Vec<(Kind, u8, St
     let one = |e: &[u8]| {
         let (field, at) = (u32_at(e, 0)?, u32_at(e, 4)? as usize);
         let id = (field >> 16 == 0x0B40).then_some(field as u16)?;
-        let of = |ids: &[u16]| ids.iter().position(|&n| n == id).map(|i| i as u8 + 1);
-        let kinds: [(Kind, &[u16]); 7] = [
-            (Kind::Text, &task::TEXT),
-            (Kind::Number, &task::NUMBERS),
-            (Kind::Date, &task::DATES),
-            (Kind::Start, &task::STARTS),
-            (Kind::Finish, &task::FINISHES),
-            (Kind::Cost, &task::COSTS),
-            (Kind::Duration, &task::DURATIONS),
-        ];
-        let (kind, index) = kinds.iter().find_map(|k| Some((k.0, of(k.1)?)))?;
+        let (kind, index) = names_of(id)?;
         let name = b.get(at.checked_add(4)?..)?;
         let long = name.as_chunks::<2>().0.iter().position(|u| *u == [0, 0]);
         if !room.take(long.map_or(name.len(), |n| n * 2)) {
@@ -624,6 +630,7 @@ fn read_resources(
     table: &Table<'_>,
     map: &Map,
     version: Version,
+    lengths: &Lengths,
     missing: &mut Missing,
 ) -> Vec<Resource> {
     let Some(rows) = table.rows(37, &mut missing.resources) else {
@@ -663,6 +670,7 @@ fn read_resources(
             (_, true) => ResourceKind::Cost,
             _ => ResourceKind::Material,
         };
+        let rate_unit = rate_unit(f.short(resource::RATE_UNIT).unwrap_or(-1));
         let r = Resource {
             uid,
             id: f.int(resource::ID).unwrap_or(0),
@@ -674,8 +682,8 @@ fn read_resources(
             email: f.text(resource::EMAIL),
             label: f.text(resource::LABEL),
             max_units: f.number(resource::MAX_UNITS).unwrap_or(0.0) / 10_000.0,
-            rate: f.number(resource::RATE).unwrap_or(0.0),
-            rate_unit: rate_unit(f.short(resource::RATE_UNIT).unwrap_or(-1)),
+            rate: lengths.rate(f.number(resource::RATE).unwrap_or(0.0), rate_unit),
+            rate_unit,
             work: f.number(resource::WORK).unwrap_or(0.0) / HOUR,
             cost: f.number(resource::COST).unwrap_or(0.0) / 100.0,
             notes: f.bytes(resource::NOTES).to_vec(),
@@ -688,12 +696,13 @@ fn read_resources(
     all
 }
 
-fn rate_unit(code: i16) -> Option<Unit> {
+pub fn rate_unit(code: i16) -> Option<Unit> {
     Some(match code {
         1 => Unit::Minutes,
         3 => Unit::Days,
         4 => Unit::Weeks,
         5 => Unit::Months,
+        7 => Unit::Years,
         8 => return None,
         _ => Unit::Hours,
     })
@@ -750,8 +759,6 @@ fn read_assignments(
 
 const DAY: usize = 60;
 const EXCEPTION: usize = 92;
-/// Single days that repeated exceptions stand for. Project makes at most 999 of each.
-const MAX_DAYS: usize = 1 << 16;
 
 /// Which days of the week are worked; `None` for those that are as usual.
 fn week(b: &[u8]) -> [Option<bool>; 7] {
@@ -834,16 +841,13 @@ fn exceptions(b: &[u8], missing: &mut Missing) -> Vec<(i32, i32, bool)> {
         let half = |i| i32::from(u16_at(r, i).unwrap_or(0));
         let (from, to, works) = (half(0), half(2), half(14) > 0);
         if from > 0 && to >= from && to < 0xFFFF {
-            if !matches!(half(72), 2..=6) && (half(72) != 7 || half(76) < 2) {
-                all.push((from, to, works));
-            } else if let Some(days) = repeated(r, from, to) {
-                if all.len() + days.len() > MAX_DAYS {
+            match repeat(r).add((from, to, works), &mut all) {
+                Ok(()) => {}
+                Err(Lost::One) => missing.values += 1,
+                Err(Lost::Rest) => {
                     missing.values += count - i;
                     break;
                 }
-                all.extend(days.into_iter().map(|d| (d, d, works)));
-            } else {
-                missing.values += 1;
             }
         }
         let name = u32_at(r, 88).unwrap_or(0) as usize;
@@ -852,71 +856,30 @@ fn exceptions(b: &[u8], missing: &mut Missing) -> Vec<(i32, i32, bool)> {
     all
 }
 
-/// The days that an exception repeats on; `None` when that can't be told.
-fn repeated(r: &[u8], from: i32, to: i32) -> Option<Vec<i32>> {
+/// How the exception in `r` repeats.
+fn repeat(r: &[u8]) -> Repeat {
     let half = |i| i32::from(u16_at(r, i).unwrap_or(0));
-    let (first, last) = (time::date(from), time::date(to));
-    let years = first.0..=last.0;
-    let (month, day) = (u32::from(r[76]) + 1, u32::from(r[77]));
-    let months = || {
-        let number = |(y, m, _): (i32, u32, u32)| y * 12 + m.cast_signed() - 1;
-        let all = number(first)..=number(last);
-        let all = all.step_by(half(78).max(1) as usize);
-        all.map(|n| (n.div_euclid(12), n.rem_euclid(12).cast_unsigned() + 1))
+    let byte = |i: usize| r.get(i).copied().unwrap_or(0);
+    let kind = half(72);
+    let (nth, weekday) = match kind {
+        3 => (byte(77), byte(78)),
+        _ => (byte(76), byte(77)),
     };
-    let mut days: Vec<i32> = match half(72) {
-        // Every year on the same date.
-        2 => {
-            time::day(2000, month, day)?;
-            years.filter_map(|y| time::day(y, month, day)).collect()
-        }
-        // Every year, such as on the fourth Thursday of November.
-        3 => {
-            let (nth, weekday) = place(r[77], r[78])?;
-            time::day(2000, month, 1)?;
-            let day = |y| nth_weekday(y, month, nth, weekday);
-            years.filter_map(day).collect()
-        }
-        // On a date of some months; the last one of those that are too short.
-        4 => {
-            let day = Some(u32::from(r[76])).filter(|d| (1..=31).contains(d))?;
-            let day = |(y, m)| (0..4).find_map(|less| time::day(y, m, day - less));
-            months().filter_map(day).collect()
-        }
-        5 => {
-            let (nth, weekday) = place(r[76], r[77])?;
-            let day = |(y, m)| nth_weekday(y, m, nth, weekday);
-            months().filter_map(day).collect()
-        }
-        6 if r[76] & 0x7F == 0 => Vec::new(),
-        6 => {
-            let on = |d: &i32| r[76] >> time::weekday(*d) & 1 != 0;
-            let weeks = (from..=to).step_by(7 * half(78).max(1) as usize);
-            weeks.flat_map(|d| d..d + 7).filter(on).collect()
-        }
-        // Every so many days.
-        _ => (from..=to).step_by(half(76).max(1) as usize).collect(),
-    };
-    days.retain(|d| (from..=to).contains(d));
-    Some(days)
-}
-
-/// Which one in the month, from 0, and which day of the week, as they are stored.
-fn place(nth: u8, weekday: u8) -> Option<(u8, u8)> {
-    (nth < 5 && (3..10).contains(&weekday)).then(|| (nth, weekday - 3))
-}
-
-/// A day of a month by its day of the week. The fifth is the last one.
-fn nth_weekday(y: i32, m: u32, nth: u8, weekday: u8) -> Option<i32> {
-    let first = time::day(y, m, 1)?;
-    let ahead = (i32::from(weekday) - time::weekday(first) as i32).rem_euclid(7);
-    let day = first + ahead + 7 * i32::from(nth);
-    Some(if time::date(day).1 == m { day } else { day - 7 })
+    Repeat {
+        kind,
+        month: u32::from(byte(76)) + 1,
+        day: u32::from(byte(if kind == 2 { 77 } else { 76 })),
+        nth: i32::from(nth),
+        weekday: i32::from(weekday),
+        week: byte(76),
+        every: half(if kind == 7 { 76 } else { 78 }),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::time;
 
     /// An exception for these days, which repeats as the last three say: how, and the four bytes
     /// that tell more.

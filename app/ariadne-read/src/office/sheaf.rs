@@ -7,7 +7,7 @@ use specular_decode::{ContentsEntry, Result, Session};
 
 use super::draw::{Pictures, r2};
 use super::{Book, Leaf};
-use crate::web::Typesetter;
+use crate::web::{Parts, Typesetter};
 
 const SCRIPT: &str = include_str!("sheaf.js");
 
@@ -124,7 +124,7 @@ impl Press {
 
 fn session(
     source: &Arc<Source>,
-    pdf: Vec<Vec<u8>>,
+    pdf: Parts,
     sheets: &[Sheet],
     torn: Vec<String>,
 ) -> Result<Arc<dyn Session>> {

@@ -96,7 +96,11 @@ impl DrawingPage {
         let su = sheet.units?;
         let (code, to) = match viewport {
             Some(n) => {
+                // Seen from the side, a place on the paper is many in the model.
                 let vp = sheet.viewports.get(n.checked_sub(1)?)?;
+                if vp.view.is_some() {
+                    return None;
+                }
                 (su.model, self.to_stored * vp.transform)
             }
             None => (su.code, self.to_stored),

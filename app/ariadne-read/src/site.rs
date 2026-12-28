@@ -43,7 +43,7 @@ impl Kind {
     }
 }
 
-type Headers = Vec<(&'static str, String)>;
+pub(crate) type Headers = Vec<(&'static str, String)>;
 
 pub struct Site {
     page: Arc<Source>,
@@ -234,6 +234,12 @@ impl Site {
         }
     }
 
+    /// 这些没加载也不缺什么。
+    pub fn forget(&self, idle: impl Fn(&str) -> bool) {
+        self.lost.borrow_mut().retain(|url| !idle(url));
+        self.others.borrow_mut().retain(|url| !idle(url));
+    }
+
     pub fn address(&self) -> String {
         if self.kind == Kind::Packed {
             return file_address(self.page.path());
@@ -307,6 +313,9 @@ impl Site {
             what,
             "Document" | "Stylesheet" | "Image" | "Font" | "Script" | "Media" | "TextTrack"
         );
+        if what == "Script" && !url.starts_with(HOME) {
+            return crate::mermaid::program(url);
+        }
         let asked = url.strip_prefix(HOME).filter(|_| shown)?;
         let asked = asked.split(['?', '#']).next().unwrap_or("");
         let asked = plain(asked)?;

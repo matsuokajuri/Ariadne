@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kurbo::{Point, Rect};
-use specular_vector::Picture;
+use specular_vector::{Picture, PictureKind};
 
 use crate::dim::DimStyle;
 use crate::geom::V3;
@@ -313,6 +313,8 @@ pub(crate) fn tables<'a>(gs: &'a [Group<'a>]) -> Vec<(&'a [u8], Vec<Ent<'a>>)> {
 /// A block definition.
 pub(crate) struct BlockDef<'a> {
     pub name: String,
+    /// The drawing an external reference is in.
+    pub path: String,
     pub base: V3,
     pub flags: i64,
     pub ents: Vec<Ent<'a>>,
@@ -334,6 +336,7 @@ pub(crate) fn blocks<'a>(
             cur = Some((
                 BlockDef {
                     name: decode(name),
+                    path: decode(r.s(1)),
                     base: r.p3(10),
                     flags: r.i(70, 0),
                     ents: Vec::new(),
@@ -409,8 +412,14 @@ pub(crate) fn pictures(
 ) -> HashMap<u64, Arc<Picture>> {
     records(gs)
         .iter()
-        .filter(|r| r.is("IMAGEDEF"))
-        .map(|r| (r.handle(), Arc::new(Picture::named(decode(r.s(1))))))
+        .filter(|r| r.is("IMAGEDEF") || r.is("PDFDEFINITION"))
+        .map(|r| {
+            let mut p = Picture::named(decode(r.s(1)));
+            if r.is("PDFDEFINITION") {
+                p.kind = PictureKind::Page(u32::try_from(r.i(2, 1)).unwrap_or(1).max(1));
+            }
+            (r.handle(), Arc::new(p))
+        })
         .collect()
 }
 

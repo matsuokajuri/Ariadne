@@ -79,7 +79,13 @@ pub use turn::{can_turn, turn, turns};
 pub use typeset::families;
 pub use web::{set_heard, untagged};
 
-static REGISTRY: LazyLock<Registry> = LazyLock::new(Registry::default);
+static REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
+    specular_decode::set_readers(specular_decode::Readers {
+        drawing: dwg::outside,
+        picture: |b| pixels::decode_rgba("picture", b).map(|p| (p.w, p.h, p.data)),
+    });
+    Registry::default()
+});
 
 pub(crate) fn registry() -> &'static Registry {
     &REGISTRY
@@ -151,10 +157,11 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
     if !source.is_folder() && source.bytes().is_empty() {
         return Err(told(t!("文件为空")));
     }
+    let registry = registry();
     if let Some(r) = own(&source) {
         return r;
     }
-    match registry().open(Arc::clone(&source)) {
+    match registry.open(Arc::clone(&source)) {
         Ok(s) => {
             if let Some(r) = xfa::open(&source, s.as_ref()) {
                 return r;
@@ -191,15 +198,6 @@ fn only_source(e: &DecodeError, path: &Path) -> Option<String> {
     /// 用文字写的图形、模型、地图和书。别的扩展名也可能就是源代码，不能说它坏了。
     const DRAWN: &str = " svg eps ps dxf stl ply step stp iges igs gltf geojson topojson kml gpx \
                          wrl x3d dae amf off 3dxml fb2 drawio kicad_sch kicad_pcb ";
-    if let DecodeError::Unsupported(what) = e
-        && let Some(what) = what.strip_prefix("KiCad ")
-    {
-        let version = what.split(' ').next()?;
-        return Some(tf!(
-            "暂不支持显示 {format} 图纸，当前显示文件源代码",
-            format = format!("KiCad {version}")
-        ));
-    }
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     (!matches!(e, DecodeError::Cancelled) && DRAWN.contains(&format!(" {ext} ")))
         .then(|| t!("文件无法按其格式显示，当前显示文件源代码").into())
@@ -296,6 +294,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dxf" => dwg::open_dxf(source),
         // 写坏了的，就照样显示成代码。
         "xml" if office::is_flat(source.bytes()) => office::open(source, "").ok().map(Ok),
+        "xml" if office::project::is_xml(source.bytes()) => office::project::open(source),
         // 名叫 svg 的不一定是图片：说明了是 SVG 的才是，浏览器也这么认。
         "xml" if is_named_svg(source.bytes()) => as_text(source),
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
@@ -307,7 +306,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "mmd" | "mermaid" => mermaid::open(source),
         "one" | "onetoc2" => office::onenote::open(source),
         "pub" => office::publisher::open(source),
-        "mpp" | "mpt" => office::project::open(source),
+        "mpp" | "mpt" | "mpx" => office::project::open(source),
         "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" => book::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
@@ -578,7 +577,8 @@ fn lacking(s: &dyn Session) -> Vec<String> {
         .filter_map(|w| w.strip_suffix(NOT_DRAWN))
         .map(entity)
         .collect();
-    kinds.dedup();
+    let mut seen = HashSet::new();
+    kinds.retain(|k| seen.insert(*k));
     let lost = some(kinds);
     // `external reference 名字 is not loaded`
     let outside = |w: &str| {

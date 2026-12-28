@@ -448,6 +448,20 @@ fn hollow_ends_and_curves() {
     // Thick arrows are one outline.
     let d = edge("shape=flexArrow;endArrow=classic;fillColor=#ff0000;");
     assert_eq!(fills(&d), 1);
+    // Bonds: a wedge, and one of nine strokes.
+    let wedge = |more: &str| {
+        edge(&format!(
+            "shape=mxgraph.arrows2.wedgeArrow{more};fillColor=#ff0000;"
+        ))
+    };
+    assert_eq!(fills(&wedge("")), 1);
+    let d = wedge("Dashed");
+    assert_eq!(fills(&d), 0);
+    let bars = d.pages[0].ops.iter().rev().find_map(|o| match o {
+        Op::Stroke { path, .. } => Some(path.elements().len()),
+        _ => None,
+    });
+    assert_eq!(bars, Some(18));
 }
 
 /// Damaged or circular files end, and draw what they can.

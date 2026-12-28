@@ -1,13 +1,17 @@
 //! 图片太多、一次印不出来的文档，分成几份 PDF 印，这里再首尾接起来，看着还是一份。
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use specular_core::{CancelToken, Raster, Source};
-use specular_decode::page_text::{LinkTarget, PageText};
+use specular_decode::page_text::{LinkTarget, PageLink, PageText};
 use specular_decode::{DecodeError, DecodeRequest, Format, ImageInfo, Rect, Result, Session};
 
+use crate::web::Parts;
+
 /// 打开印好的一份或者几份；`source` 是原来的文件。
-pub fn open(source: &Source, mut pdfs: Vec<Vec<u8>>) -> Result<Arc<dyn Session>> {
+pub fn open(source: &Source, made: Parts) -> Result<Arc<dyn Session>> {
+    let Parts { mut pdfs, links } = made;
     let one = |pdf: Vec<u8>| {
         let name = source.path().with_extension("pdf");
         crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
@@ -22,17 +26,39 @@ pub fn open(source: &Source, mut pdfs: Vec<Vec<u8>>) -> Result<Arc<dyn Session>>
         parts.push((pages, Arc::clone(&first)));
         pages += first.page_count();
     }
-    page(&Arc::new(Whole { parts, pages }), 0)
+    let mut whole = Whole {
+        parts,
+        pages,
+        links: HashMap::new(),
+    };
+    for (from, area, to, down) in links {
+        if to < pages && whole.part(from) != whole.part(to) {
+            whole.links.entry(from).or_default().push(PageLink {
+                areas: vec![area],
+                to: LinkTarget::Page(to, Some(down)),
+            });
+        }
+    }
+    page(&Arc::new(whole), 0)
 }
 
 struct Whole {
     /// 从第几页开始，那一份的第一页。
     parts: Vec<(u32, Arc<dyn Session>)>,
     pages: u32,
+    /// 每一页上指到别的一份里的链接。
+    links: HashMap<u32, Vec<PageLink>>,
+}
+
+impl Whole {
+    /// 第 `n` 页在第几份里，从 1 数起。
+    fn part(&self, n: u32) -> usize {
+        self.parts.partition_point(|p| p.0 <= n)
+    }
 }
 
 fn page(whole: &Arc<Whole>, n: u32) -> Result<Arc<dyn Session>> {
-    let k = whole.parts.partition_point(|p| p.0 <= n);
+    let k = whole.part(n);
     let part = k.checked_sub(1).map(|k| &whole.parts[k]);
     let (start, first) = part
         .filter(|_| n < whole.pages)
@@ -95,8 +121,9 @@ impl Session for Link {
         page(&self.whole, n)
     }
     fn page_text(&self, cancel: &CancelToken) -> Option<Result<Arc<PageText>>> {
+        let more = self.whole.links.get(&self.page_index());
         let text = match self.inner.page_text(cancel)? {
-            Ok(t) if self.start > 0 && !t.links.is_empty() => t,
+            Ok(t) if more.is_some() || self.start > 0 && !t.links.is_empty() => t,
             other => return Some(other),
         };
         let mut text = PageText::clone(&text);
@@ -105,6 +132,7 @@ impl Session for Link {
                 *n += self.start;
             }
         }
+        text.links.extend(more.into_iter().flatten().cloned());
         Some(Ok(Arc::new(text)))
     }
     fn page_points(&self) -> Option<(f32, f32)> {

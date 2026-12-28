@@ -486,8 +486,12 @@ impl Book {
 
     /// Opens a FictionBook 2 book (FB2, or one zipped alone), rewritten as EPUB.
     pub fn open_fb2(data: &[u8], opts: &Options) -> Result<Book, Error> {
-        let (epub, was_in) = convert::fb2::to_epub(data, opts.charset)?;
-        Book::package(epub, opts, was_in, Unshown::default())
+        let (epub, was_in, truncated) = convert::fb2::to_epub(data, opts.charset)?;
+        let unshown = Unshown {
+            truncated,
+            ..Unshown::default()
+        };
+        Book::package(epub, opts, was_in, unshown)
     }
 
     /// Opens a document another reader wrote as XHTML (Markdown, RTF), packaged as EPUB.

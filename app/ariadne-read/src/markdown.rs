@@ -12,11 +12,23 @@ use specular_textdoc::markdown::{Formulas, may_have_formulas};
 
 use crate::{book, mermaid, plain, registry, remarks, web};
 
+/// 再大的不排版：排出来有几万页。
+const MOST: usize = 64 << 20;
+
 /// 不是文字的返回 `None`，让上游说原因。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let file = plain::source_file(source, false).ok()?;
-    let text = file.head_text(usize::MAX);
     remarks::put(source, Vec::new());
+    if source.len() > MOST {
+        let name = source.path().file_name()?.to_string_lossy().into_owned();
+        let kind = plain::Kind::Prose;
+        let shown = plain::show(file, &name, kind, Arc::clone(source), Format::Markdown);
+        if shown.is_ok() {
+            remarks::put(source, vec![t!("文件过大，按纯文本显示").into()]);
+        }
+        return Some(shown);
+    }
+    let text = file.head_text(usize::MAX);
     let made = (may_have_formulas(&text) || text.contains("mermaid"))
         .then(|| markdown_page(source, &text, Formulas::MathMl).ok())
         .flatten()
@@ -122,6 +134,15 @@ mod tests {
                 ["无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"]
             );
         }
+        // 太大的当纯文本看，说一声。
+        let mut big = "# 日志\n\n".to_owned();
+        while big.len() <= MOST {
+            big.push_str(&"一行很长的日志。".repeat(800));
+            big.push_str("\n\n");
+        }
+        let s = crate::open(Arc::new(Source::from_vec("大.md", big.into()))).unwrap();
+        assert!(text(&*s).starts_with("# 日志"));
+        assert_eq!(crate::missing(&*s, false), ["文件过大，按纯文本显示"]);
         // 没有公式的还是内置引擎排，也不留下上一次的话。
         let plain = Arc::new(Source::from_vec("甲.md", b"# A\n\n$5".to_vec()));
         let s = crate::open(plain).unwrap();

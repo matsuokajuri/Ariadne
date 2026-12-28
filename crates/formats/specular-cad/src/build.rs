@@ -3,16 +3,18 @@
 //! a block can be instantiated under different references.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use specular_vector::{
-    Color, FontSpec, HAlign, LW_DEFAULT, Layer, Linetype, Lineweight, Paragraph, Picture, Shape,
-    Span, TextBlock, VAlign,
+    Color, FontSpec, HAlign, LW_DEFAULT, Layer, Linetype, Lineweight, Paragraph, Picture,
+    PictureKind, Shape, Span, TextBlock, VAlign, VectorScene,
 };
 
 use crate::dim::{self, DimStyle};
-use crate::doc::{Ent, Header};
+use crate::doc::{BlockDef, Ent, Header};
+use crate::emit;
 use crate::geom::{self, M3, Spline, V3};
 use crate::hatch::{self, PatternLine};
 use crate::text::{self, Decoder};
@@ -56,22 +58,21 @@ pub(crate) struct Props {
 pub(crate) struct VpDef {
     pub paper: Rect,
     pub transform: Affine,
-    pub frozen: Vec<u64>,
+    pub frozen: Vec<u32>,
+    /// Index into [`Builder::views`]; `None` looks straight down.
+    pub view: Option<u32>,
     pub clip: Option<u64>,
 }
 
 pub(crate) enum Node {
     Draw {
         props: Props,
-        /// The plane the shapes lie in, for block references that tilt it; the shapes
-        /// are already its plan view.
-        plane: Plane,
         shapes: Vec<Shape>,
     },
     Insert {
         props: Props,
         block: usize,
-        xfs: Vec<M3>,
+        xfs: Vec<Affine>,
         attribs: Vec<Node>,
     },
     /// XLINE (both ways) or RAY: clipped to the sheet's extents once they are known.
@@ -82,40 +83,6 @@ pub(crate) enum Node {
         ray: bool,
     },
     Viewport(Box<VpDef>),
-}
-
-/// An entity's plane: extrusion and elevation along it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Plane {
-    pub n: V3,
-    pub elev: f64,
-}
-
-impl Plane {
-    fn of(ty: &str, e: &Ent<'_>) -> Plane {
-        let wcs = |z: f64| Plane { n: V3::Z, elev: z };
-        match ty {
-            "LINE" | "POINT" | "3DFACE" | "IMAGE" | "WIPEOUT" | "MESH" | "LEADER" | "MLEADER"
-            | "MULTILEADER" | "DIMENSION" => wcs(e.f(30, 0.0)),
-            "ELLIPSE" | "SPLINE" | "MTEXT" => {
-                let n = e.extrusion().norm().unwrap_or(V3::Z);
-                let p = e.p3(10);
-                Plane {
-                    n,
-                    elev: n.x * p.x + n.y * p.y + n.z * p.z,
-                }
-            }
-            "LWPOLYLINE" => Plane {
-                n: e.extrusion(),
-                elev: e.f(38, 0.0),
-            },
-            "POLYLINE" if e.i(70, 0) & (8 | 16 | 64) != 0 => wcs(0.0),
-            _ => Plane {
-                n: e.extrusion(),
-                elev: e.f(30, 0.0),
-            },
-        }
-    }
 }
 
 /// Where the entities being converted live.
@@ -134,7 +101,7 @@ pub(crate) struct Builder<'a> {
     pub layers: Vec<Layer>,
     layer_map: HashMap<String, u32>,
     layer_cache: HashMap<&'a [u8], u32>,
-    pub layer_handles: HashMap<u64, u32>,
+    layer_handles: HashMap<u64, u32>,
     pub linetypes: Vec<Linetype>,
     lt_map: HashMap<String, u32>,
     pub fonts: Vec<FontSpec>,
@@ -147,6 +114,18 @@ pub(crate) struct Builder<'a> {
     pub warnings: Vec<String>,
     /// The pictures' files, by the handle of their definition.
     pub pictures: HashMap<u64, Arc<Picture>>,
+    /// The blocks, each converted when it was read, and after them the copies in references
+    /// that are turned out of the plan view.
+    pub templates: Vec<Vec<Node>>,
+    pub blocks: Rc<Vec<BlockDef<'a>>>,
+    /// The directions viewports look from, other than straight down.
+    pub views: Vec<M3>,
+    /// What turns the coordinates being read out of the plan view: such a reference, or such
+    /// a view.
+    pub at: Option<M3>,
+    /// The blocks it is inside of, and the entities converted there so far.
+    inside: Vec<usize>,
+    turned: usize,
     /// Hatch segments generated so far ([`hatch::MAX_TOTAL`]).
     hatched: usize,
     /// INSERT array cells so far ([`MAX_ARRAY_CELLS`]).
@@ -155,6 +134,10 @@ pub(crate) struct Builder<'a> {
 
 /// INSERT array cells a file may declare in all (each is a transform kept per insert).
 const MAX_ARRAY_CELLS: u64 = 1_000_000;
+/// The block flag of an external reference.
+pub(crate) const XREF: i64 = 4;
+/// Letters of a text along an arc.
+const MAX_ARC_TEXT: usize = 2000;
 
 fn lower(s: &str) -> String {
     s.to_lowercase()
@@ -180,6 +163,12 @@ impl<'a> Builder<'a> {
             counts: HashMap::new(),
             warnings: Vec::new(),
             pictures: HashMap::new(),
+            templates: Vec::new(),
+            blocks: Rc::default(),
+            views: Vec::new(),
+            at: None,
+            inside: Vec::new(),
+            turned: 0,
             hatched: 0,
             array_cells: 0,
         }
@@ -429,10 +418,12 @@ impl<'a> Builder<'a> {
     pub fn convert_all(&mut self, ents: &[Ent<'a>], space: Space) -> Vec<Node> {
         let mut out = Vec::new();
         for e in ents {
-            self.count(e.ty);
-            for s in &e.subs {
-                if !(e.is("POLYLINE") && s.is("VERTEX") || e.is("INSERT") && s.is("ATTRIB")) {
-                    self.count(s.ty);
+            if self.at.is_none() {
+                self.count(e.ty);
+                for s in &e.subs {
+                    if !(e.is("POLYLINE") && s.is("VERTEX") || e.is("INSERT") && s.is("ATTRIB")) {
+                        self.count(s.ty);
+                    }
                 }
             }
             if e.i(60, 0) == 1 {
@@ -449,12 +440,28 @@ impl<'a> Builder<'a> {
         if shapes.is_empty() {
             return None;
         }
-        let ty = String::from_utf8_lossy(e.ty).to_ascii_uppercase();
         Some(Node::Draw {
             props: self.props(e),
-            plane: Plane::of(&ty, e),
             shapes,
         })
+    }
+
+    /// A point in the plan view.
+    fn seen(&self, p: V3) -> Point {
+        self.at.map_or(p, |m| m.point(p)).xy().to_point()
+    }
+
+    /// A direction in the plan view.
+    fn along(&self, v: V3) -> Vec2 {
+        self.at.map_or(v, |m| m.vector(v)).xy()
+    }
+
+    /// The plane of extrusion `n` raised by `elev`, in the plan view.
+    fn plane(&self, n: V3, elev: f64) -> Affine {
+        match self.at {
+            Some(m) => (m * M3::ocs(n, elev)).plan(),
+            None => geom::ocs(n, elev),
+        }
     }
 
     fn stroke(path: BezPath) -> Shape {
@@ -470,17 +477,17 @@ impl<'a> Builder<'a> {
         match ty.as_str() {
             "LINE" => {
                 let mut p = BezPath::new();
-                p.move_to(e.p2(10));
-                p.line_to(e.p2(11));
+                p.move_to(self.seen(e.p3(10)));
+                p.line_to(self.seen(e.p3(11)));
                 self.draw(e, vec![Self::stroke(p)])
             }
-            "POINT" => self.draw(e, vec![Shape::Point(e.p2(10))]),
+            "POINT" => self.draw(e, vec![Shape::Point(self.seen(e.p3(10)))]),
             "CIRCLE" => {
                 let r = e.f(40, 0.0);
                 if r <= 0.0 {
                     return None;
                 }
-                let o = geom::ocs(e.extrusion(), e.f(30, 0.0));
+                let o = self.plane(e.extrusion(), e.f(30, 0.0));
                 let mut p = geom::ellipse(e.p2(10), Vec2::new(r, 0.0), Vec2::new(0.0, r));
                 p.apply_affine(o);
                 self.draw(e, vec![Self::stroke(p)])
@@ -502,21 +509,20 @@ impl<'a> Builder<'a> {
                     sweep,
                     true,
                 );
-                p.apply_affine(geom::ocs(e.extrusion(), e.f(30, 0.0)));
+                p.apply_affine(self.plane(e.extrusion(), e.f(30, 0.0)));
                 self.draw(e, vec![Self::stroke(p)])
             }
             "ELLIPSE" => {
-                let c = e.p2(10);
+                let c = self.seen(e.p3(10));
                 let m = e.p3(11);
                 let n = e.extrusion().norm().unwrap_or(V3::Z);
-                let ratio = e.f(40, 1.0);
-                let mi = n.cross(m);
-                let minor = Vec2::new(mi.x, mi.y) * ratio;
+                let minor = self.along(n.cross(m)) * e.f(40, 1.0);
+                let major = self.along(m);
                 let s = e.f(41, 0.0);
                 let en = e.f(42, std::f64::consts::TAU);
                 let sweep = ccw_sweep(s, en);
                 let mut p = BezPath::new();
-                geom::ellipse_arc(&mut p, c, m.xy(), minor, s, sweep, true);
+                geom::ellipse_arc(&mut p, c, major, minor, s, sweep, true);
                 if (sweep - std::f64::consts::TAU).abs() < 1e-9 {
                     p.close_path();
                 }
@@ -571,7 +577,9 @@ impl<'a> Builder<'a> {
                 if shapes.is_none() {
                     self.warn("a dimension was not drawn: the file has no picture of it");
                 }
-                self.draw(e, shapes?)
+                let place = self.plane(V3::Z, 0.0);
+                let on = |s: &Shape| emit::moved(s, place);
+                self.draw(e, shapes?.iter().map(on).collect())
             }
             "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => {
                 self.warn("a dimension was not drawn: the file has no picture of it");
@@ -592,7 +600,7 @@ impl<'a> Builder<'a> {
                 self.insert(&head, space)
             }
             "SOLID" | "TRACE" => {
-                let o = geom::ocs(e.extrusion(), e.f(30, 0.0));
+                let o = self.plane(e.extrusion(), e.f(30, 0.0));
                 let (a, b, c) = (e.p2(10), e.p2(11), e.p2(12));
                 let d = if e.has(13) { e.p2(13) } else { c };
                 let mut p = BezPath::new();
@@ -611,7 +619,7 @@ impl<'a> Builder<'a> {
                 )
             }
             "3DFACE" => {
-                let pts = [e.p2(10), e.p2(11), e.p2(12), e.p2(13)];
+                let pts = [10, 11, 12, 13].map(|c| self.seen(e.p3(c)));
                 let hidden = e.i(70, 0);
                 let mut p = BezPath::new();
                 for i in 0..4 {
@@ -660,28 +668,29 @@ impl<'a> Builder<'a> {
                 Some(node)
             }
             "XLINE" | "RAY" => {
-                let dir = e.p3(11).xy();
+                let dir = self.along(e.p3(11));
                 if dir.hypot() < 1e-12 {
                     return None;
                 }
                 Some(Node::Infinite {
                     props: self.props(e),
-                    origin: e.p2(10),
+                    origin: self.seen(e.p3(10)),
                     dir,
                     ray: ty == "RAY",
                 })
             }
             "IMAGE" => {
                 // The picture lives in another file.
-                let path = Self::image_frame(e)?;
+                let path = self.image_frame(e)?;
                 // Switched off in the drawing: its frame only.
                 if e.i(70, 1) & 1 == 0 {
                     return self.draw(e, vec![Self::stroke(path)]);
                 }
                 let known = e.get(340).and_then(|g| self.pictures.get(&g.handle()));
                 let picture = known.cloned().unwrap_or_default();
-                let (ins, size) = (e.p2(10), e.p2(13));
-                let (u, v) = (e.p3(11).xy() * size.x, e.p3(12).xy() * size.y);
+                let (ins, size) = (self.seen(e.p3(10)), e.p2(13));
+                let u = self.along(e.p3(11)) * size.x;
+                let v = self.along(e.p3(12)) * size.y;
                 let corner = ins + v;
                 let fade = e.f(283, 0.0).clamp(0.0, 100.0);
                 self.draw(
@@ -694,9 +703,85 @@ impl<'a> Builder<'a> {
                     }],
                 )
             }
+            "PDFUNDERLAY" => {
+                const ON: i64 = 2;
+                const CLIP_INSIDE: i64 = 16;
+                let flags = e.i(280, ON);
+                if flags & ON == 0 {
+                    return None;
+                }
+                let to = self.plane(e.extrusion(), e.f(30, 0.0))
+                    * Affine::translate(e.p2(10).to_vec2())
+                    * Affine::rotate(e.f(50, 0.0).to_radians())
+                    * Affine::scale_non_uniform(e.f(41, 1.0), e.f(42, 1.0));
+                let mut clip: Vec<Point> = Self::points(e, 11)
+                    .iter()
+                    .map(|p| p.xy().to_point())
+                    .collect();
+                if let [a, b] = clip[..] {
+                    clip = vec![a, Point::new(b.x, a.y), b, Point::new(a.x, b.y)];
+                }
+                let mut path = BezPath::new();
+                if clip.len() > 2 && flags & CLIP_INSIDE == 0 {
+                    path.move_to(clip[0]);
+                    clip[1..].iter().for_each(|p| path.line_to(*p));
+                    path.close_path();
+                    path.apply_affine(to);
+                }
+                let known = e.get(340).and_then(|g| self.pictures.get(&g.handle()));
+                let Some(picture) = known.cloned() else {
+                    self.warn("PDFUNDERLAY entities are not drawn");
+                    return None;
+                };
+                let fade = e.f(282, 0.0).clamp(0.0, 100.0);
+                self.draw(
+                    e,
+                    vec![Shape::Picture {
+                        path,
+                        picture,
+                        to,
+                        opacity: (255.0 - fade * 2.55).round() as u8,
+                    }],
+                )
+            }
+            "OLE2FRAME" => {
+                let area = Rect::from_points(e.p2(10), e.p2(11));
+                let data = Self::chunks(e);
+                if area.area() <= 0.0 || data.is_empty() {
+                    self.warn("OLE2FRAME entities are not drawn");
+                    return None;
+                }
+                let mut picture = Picture::embedded(data);
+                picture.kind = PictureKind::Object;
+                let place = self.plane(V3::Z, e.f(30, 0.0));
+                self.draw(
+                    e,
+                    vec![Shape::Picture {
+                        path: place * area.to_path(0.1),
+                        picture: Arc::new(picture),
+                        to: place
+                            * Affine::translate((area.x0, area.y1))
+                            * Affine::scale_non_uniform(area.width(), -area.height()),
+                        opacity: 255,
+                    }],
+                )
+            }
             "MESH" => {
-                let p = Self::mesh(e)?;
+                let p = self.mesh(e)?;
                 self.draw(e, vec![Self::stroke(p)])
+            }
+            "ARCALIGNEDTEXT" => {
+                let shapes = self.arc_text(e);
+                self.draw(e, shapes)
+            }
+            // Its text, unless that is a file's name (flag 1 not set) or a DIESEL expression.
+            "RTEXT" => {
+                if e.i(70, 0) & 1 == 0 || e.s(1).windows(2).any(|w| w == b"$(") {
+                    self.warn("RTEXT entities are not drawn");
+                    return None;
+                }
+                let t = self.text(e, TextKind::Text, None)?;
+                self.draw(e, vec![Shape::Text(Box::new(t))])
             }
             "VIEWPORT" => self.viewport(e),
             "SEQEND" | "VERTEX" | "ENDBLK" => None,
@@ -745,7 +830,7 @@ impl<'a> Builder<'a> {
             self.warn("a polyline was cut at the point limit");
         }
         let closed = e.i(70, 0) & 1 != 0;
-        let o = geom::ocs(e.extrusion(), e.f(38, 0.0));
+        let o = self.plane(e.extrusion(), e.f(38, 0.0));
         poly_shapes(&verts, closed, o)
     }
 
@@ -758,7 +843,7 @@ impl<'a> Builder<'a> {
             let pos: Vec<Point> = vs
                 .iter()
                 .filter(|v| v.i(70, 0) & 64 != 0)
-                .map(|v| v.p2(10))
+                .map(|v| self.seen(v.p3(10)))
                 .collect();
             let mut p = BezPath::new();
             for f in vs.iter().filter(|v| v.i(70, 0) & 192 == 128) {
@@ -787,7 +872,7 @@ impl<'a> Builder<'a> {
             // Polygon mesh: M rows of N vertices.
             let m = e.i(71, 0).max(0) as usize;
             let n = e.i(72, 0).max(0) as usize;
-            let pts: Vec<Point> = vs.iter().map(|v| v.p2(10)).collect();
+            let pts: Vec<Point> = vs.iter().map(|v| self.seen(v.p3(10))).collect();
             if m == 0 || n == 0 || m.saturating_mul(n) > pts.len() {
                 return vec![];
             }
@@ -822,7 +907,7 @@ impl<'a> Builder<'a> {
             .take(self.limits.max_points)
             .map(|v| {
                 (
-                    v.p2(10),
+                    if is3d { self.seen(v.p3(10)) } else { v.p2(10) },
                     v.f(40, dw0),
                     v.f(41, dw1),
                     if is3d { 0.0 } else { v.f(42, 0.0) },
@@ -832,7 +917,7 @@ impl<'a> Builder<'a> {
         let o = if is3d {
             Affine::IDENTITY
         } else {
-            geom::ocs(e.extrusion(), e.f(30, 0.0))
+            self.plane(e.extrusion(), e.f(30, 0.0))
         };
         poly_shapes(&verts, flags & 1 != 0, o)
     }
@@ -844,9 +929,7 @@ impl<'a> Builder<'a> {
         let mut weights = Vec::new();
         let mut ctrl = Vec::new();
         let mut fit = Vec::new();
-        let (mut cx, mut fx) = (None, None);
-        let (mut t0, mut t1) = (None, None);
-        let mut tx = (0.0, 0.0);
+        let mut ends = [None::<V3>; 2];
         let mut seen = false;
         for g in e.g {
             match g.code {
@@ -854,22 +937,14 @@ impl<'a> Builder<'a> {
                 100 if seen && !g.is("AcDbEntity") => break,
                 40 => knots.push(g.f64()),
                 41 => weights.push(g.f64()),
-                10 => cx = Some(g.f64()),
-                20 => {
-                    if let Some(x) = cx.take() {
-                        ctrl.push(Point::new(x, g.f64()));
+                10 | 20 | 30 => gather(&mut ctrl, g),
+                11 | 21 | 31 => gather(&mut fit, g),
+                12 | 13 => ends[g.code as usize - 12] = Some(V3::new(g.f64(), 0.0, 0.0)),
+                22 | 23 | 32 | 33 => {
+                    if let Some(t) = &mut ends[(g.code % 10) as usize - 2] {
+                        *(if g.code < 30 { &mut t.y } else { &mut t.z }) = g.f64();
                     }
                 }
-                11 => fx = Some(g.f64()),
-                21 => {
-                    if let Some(x) = fx.take() {
-                        fit.push(Point::new(x, g.f64()));
-                    }
-                }
-                12 => tx.0 = g.f64(),
-                22 => t0 = Some(Vec2::new(tx.0, g.f64())),
-                13 => tx.1 = g.f64(),
-                23 => t1 = Some(Vec2::new(tx.1, g.f64())),
                 _ => {}
             }
             if ctrl.len() > self.limits.max_points || knots.len() > self.limits.max_points {
@@ -877,6 +952,9 @@ impl<'a> Builder<'a> {
                 return None;
             }
         }
+        let ctrl: Vec<Point> = ctrl.into_iter().map(|p| self.seen(p)).collect();
+        let fit: Vec<Point> = fit.into_iter().map(|p| self.seen(p)).collect();
+        let [t0, t1] = ends.map(|t| t.map(|t| self.along(t)));
         let degree = e.i(71, 3).clamp(1, 32) as usize;
         if !ctrl.is_empty() {
             let s = Spline {
@@ -993,7 +1071,7 @@ impl<'a> Builder<'a> {
         let mirror = e.i(71, 0);
         let mx = if mirror & 2 != 0 { -1.0 } else { 1.0 };
         let my = if mirror & 4 != 0 { -1.0 } else { 1.0 };
-        let transform = geom::ocs(e.extrusion(), e.f(30, 0.0))
+        let transform = self.plane(e.extrusion(), e.f(30, 0.0))
             * Affine::translate(anchor.to_vec2())
             * Affine::rotate(rot)
             * Affine::scale_non_uniform(mx, my);
@@ -1010,6 +1088,101 @@ impl<'a> Builder<'a> {
             line_spacing: 1.0,
             paragraphs: vec![Paragraph { spans, align: None }],
         })
+    }
+
+    /// ARCALIGNEDTEXT (Express Tools): letter by letter along an arc, as wide as such letters
+    /// mostly are, for the font is not known here.
+    fn arc_text(&mut self, e: &Ent<'a>) -> Vec<Shape> {
+        let s = self.dec.decode(e.s(1));
+        let (radius, height) = (e.f(40, 0.0), e.f(42, 0.0));
+        let mut letters: Vec<char> = s.chars().take(MAX_ARC_TEXT).collect();
+        if !(radius > 0.0 && height > 0.0) || s.trim().is_empty() {
+            return Vec::new();
+        }
+        if e.i(70, 0) == 1 {
+            letters.reverse();
+        }
+        let factor = e.f(41, 1.0);
+        let factor = if factor > 0.0 { factor } else { 1.0 };
+        let mut span = self.style_span(e, height);
+        span.width_factor = factor;
+        span.oblique = 0.0;
+        span.bold = e.i(74, 0) == 1;
+        span.italic = e.i(75, 0) == 1;
+        span.underline = e.i(76, 0) == 1;
+        span.family = (e.i(79, 0) == 0)
+            .then(|| self.dec.decode(e.s(2)))
+            .filter(|f| !f.is_empty());
+        let advance = |c: &char| {
+            let em = match c {
+                'i' | 'j' | 'l' | 'I' | '.' | ',' | ':' | ';' | '\'' | '|' | '!' => 0.4,
+                'm' | 'w' | 'M' | 'W' | '@' => 1.2,
+                c if *c >= '\u{2E80}' => 1.4,
+                _ => 0.8,
+            };
+            em * height * factor
+        };
+        let widths: Vec<f64> = letters.iter().map(advance).collect();
+        // The text is on the arc's outer side (73: 1), feet towards the centre (71: 2), or not.
+        let outer = e.i(73, 1) != 2;
+        let feet_in = e.i(71, 2) != 1;
+        let off = e.f(44, 0.0);
+        let foot = match (outer, feet_in) {
+            (true, true) => radius + off,
+            (true, false) => radius + off + height,
+            (false, true) => radius - off - height,
+            (false, false) => radius - off,
+        };
+        if foot.abs() < 1e-9 {
+            return Vec::new();
+        }
+        // Angles run against the reading direction when the feet are at the centre's side.
+        let turn = if feet_in { -1.0 } else { 1.0 };
+        let (from, to) = (e.f(50, 0.0).to_radians(), e.f(51, 0.0).to_radians());
+        let sweep = ccw_sweep(from, to);
+        let (left, right) = (e.f(46, 0.0) / foot, e.f(45, 0.0) / foot);
+        let start = if feet_in { from + sweep } else { from };
+        let room = sweep - left - right;
+        let count = widths.len();
+        let spacing = e.f(43, 0.0);
+        let total = (widths.iter().sum::<f64>() + spacing * (count - 1) as f64) / foot;
+        let (mut at, gap) = match e.i(72, 1) {
+            2 => (left, spacing / foot),
+            3 => (sweep - right - total, spacing / foot),
+            4 => (left + (room - total) / 2.0, spacing / foot),
+            _ if count > 1 => {
+                let bare = widths.iter().sum::<f64>() / foot;
+                (left, (room - bare) / (count - 1) as f64)
+            }
+            _ => (left + (room - total) / 2.0, 0.0),
+        };
+        let place = self.plane(e.extrusion(), e.f(30, 0.0)) * Affine::translate(e.p2(10).to_vec2());
+        let mut out = Vec::new();
+        for (c, w) in letters.iter().zip(widths) {
+            let mid = start + turn * (at + w / foot / 2.0);
+            at += w / foot + gap;
+            if c.is_whitespace() {
+                continue;
+            }
+            let mut span = span.clone();
+            span.text = c.to_string();
+            let upright = std::f64::consts::FRAC_PI_2 * if feet_in { -1.0 } else { 1.0 };
+            out.push(Shape::Text(Box::new(TextBlock {
+                transform: place
+                    * Affine::translate(Vec2::from_angle(mid) * foot)
+                    * Affine::rotate(mid + upright),
+                halign: HAlign::Center,
+                valign: VAlign::Baseline,
+                wrap: 0.0,
+                fit: None,
+                line_spacing: 1.0,
+                paragraphs: vec![Paragraph {
+                    spans: vec![span],
+                    align: None,
+                }],
+            })));
+        }
+        out
     }
 
     fn mtext(&mut self, e: &Ent<'a>) -> Option<TextBlock> {
@@ -1059,7 +1232,7 @@ impl<'a> Builder<'a> {
             )
         });
         let y = n.cross(x).norm().unwrap_or(V3::new(-x.y, x.x, 0.0));
-        let ins = e.p2(10);
+        let (x, y, ins) = (self.along(x), self.along(y), self.seen(e.p3(10)));
         let spacing = e.f(44, 1.0);
         Some(TextBlock {
             transform: Affine::new([x.x, x.y, y.x, y.y, ins.x, ins.y]),
@@ -1121,12 +1294,52 @@ impl<'a> Builder<'a> {
                 .filter_map(|s| self.convert(s, space))
                 .collect()
         };
-        Some(Node::Insert {
-            props: self.props(e),
-            block,
-            xfs,
+        Some(self.placed(e, block, xfs, attribs))
+    }
+
+    /// A block at `xfs`. Where these turn it out of the plan view, its entities are read again
+    /// for each, as what they look like from there depends on their heights.
+    fn placed(&mut self, e: &Ent<'a>, block: usize, xfs: Vec<M3>, attribs: Vec<Node>) -> Node {
+        let props = self.props(e);
+        let blocks = Rc::clone(&self.blocks);
+        // Of a drawing referred to only the plan view is known.
+        let plan = blocks[block].flags & XREF != 0;
+        if plan || self.at.is_none() && xfs.iter().all(M3::is_flat) {
+            let at = self.at.unwrap_or(M3::IDENTITY);
+            return Node::Insert {
+                props,
+                block,
+                xfs: xfs.into_iter().map(|x| (at * x).plan()).collect(),
+                attribs,
+            };
+        }
+        let mut nodes = Vec::new();
+        if self.inside.contains(&block) {
+            self.warn("a block that contains itself was drawn once");
+        } else if self.inside.len() as u32 >= self.limits.max_depth {
+            self.warn("blocks nested too deeply were not drawn");
+        } else {
+            self.inside.push(block);
+            let before = self.at;
+            for x in xfs {
+                self.turned += blocks[block].ents.len() + 1;
+                if self.turned > self.limits.max_items {
+                    self.warn("too many turned blocks: only some are drawn");
+                    break;
+                }
+                self.at = Some(before.map_or(x, |m| m * x));
+                nodes.extend(self.convert_all(&blocks[block].ents, Space::Block));
+            }
+            self.at = before;
+            self.inside.pop();
+        }
+        self.templates.push(nodes);
+        Node::Insert {
+            props,
+            block: self.templates.len() - 1,
+            xfs: vec![Affine::IDENTITY],
             attribs,
-        })
+        }
     }
 
     fn block_ref(&mut self, e: &Ent<'a>, name: &[u8], xfs: Vec<M3>, what: &str) -> Option<Node> {
@@ -1138,12 +1351,7 @@ impl<'a> Builder<'a> {
             self.warn(format!("{what} block {key} is not defined"));
             return None;
         };
-        Some(Node::Insert {
-            props: self.props(e),
-            block,
-            xfs,
-            attribs: Vec::new(),
-        })
+        Some(self.placed(e, block, xfs, Vec::new()))
     }
 
     // ------------------------------------------------------------------------ hatch
@@ -1245,7 +1453,7 @@ impl<'a> Builder<'a> {
         if paths.is_empty() {
             return (Vec::new(), None);
         }
-        let o = geom::ocs(e.extrusion(), elevation);
+        let o = self.plane(e.extrusion(), elevation);
         if solid || gradient || lines.is_empty() {
             if !solid && !gradient {
                 // A pattern without line data: nothing to draw.
@@ -1296,19 +1504,10 @@ impl<'a> Builder<'a> {
     }
 
     fn leader(&mut self, e: &Ent<'a>) -> Vec<Shape> {
-        let mut pts = Vec::new();
-        let mut x = None;
-        for g in e.g {
-            match g.code {
-                10 => x = Some(g.f64()),
-                20 => {
-                    if let Some(x) = x.take() {
-                        pts.push(Point::new(x, g.f64()));
-                    }
-                }
-                _ => {}
-            }
-        }
+        let pts: Vec<Point> = Self::points(e, 10)
+            .into_iter()
+            .map(|p| self.seen(p))
+            .collect();
         if pts.len() < 2 {
             return vec![];
         }
@@ -1329,26 +1528,25 @@ impl<'a> Builder<'a> {
     fn mleader(&mut self, e: &Ent<'a>) -> Vec<Shape> {
         let mut out = Vec::new();
         let mut depth = 0; // 1 context, 2 leader, 3 leader line
-        let mut line: Vec<Point> = Vec::new();
-        let mut landing: Option<Point> = None;
-        let mut dogleg = (Vec2::ZERO, 0.0);
-        let mut x = None;
+        let mut line: Vec<V3> = Vec::new();
+        let mut landing: Option<V3> = None;
+        let mut dogleg = (ZERO, 0.0);
         let mut arrow_size = self.arrow_size();
         let mut text_h = 0.0;
-        let mut text_at = None;
-        let mut text_dir = Vec2::new(1.0, 0.0);
+        let mut text_at: Option<V3> = None;
+        let mut text_dir = V3::new(1.0, 0.0, 0.0);
         let mut content: Option<&[u8]> = None;
         // Per leader: its vertices, the landing point, and the dogleg (direction, length).
-        type Leader = (Vec<Point>, Option<Point>, (Vec2, f64));
+        type Leader = (Vec<V3>, Option<V3>, (V3, f64));
         let mut leaders: Vec<Leader> = Vec::new();
-        let mut lines_of_leader: Vec<Vec<Point>> = Vec::new();
+        let mut lines_of_leader: Vec<Vec<V3>> = Vec::new();
         for g in e.all {
             match (g.code, depth) {
                 (300, _) => depth = 1,
                 (302, _) => {
                     depth = 2;
                     landing = None;
-                    dogleg = (Vec2::ZERO, 0.0);
+                    dogleg = (ZERO, 0.0);
                     lines_of_leader.clear();
                 }
                 (304, d) if g.is("LEADER_LINE{") && d >= 2 => {
@@ -1366,19 +1564,16 @@ impl<'a> Builder<'a> {
                     depth = 1;
                 }
                 (301, _) => depth = 0,
-                (10, 2 | 3) => x = Some(g.f64()),
-                (20, 3) => {
-                    if let Some(x) = x.take() {
-                        line.push(Point::new(x, g.f64()));
-                    }
-                }
-                (20, 2) => {
-                    if let Some(x) = x.take() {
-                        landing = Some(Point::new(x, g.f64()));
+                (10 | 20 | 30, 3) => gather(&mut line, g),
+                (10, 2) => landing = Some(V3::new(g.f64(), 0.0, 0.0)),
+                (20 | 30, 2) => {
+                    if let Some(p) = &mut landing {
+                        *(if g.code == 20 { &mut p.y } else { &mut p.z }) = g.f64();
                     }
                 }
                 (11, 2) => dogleg.0.x = g.f64(),
                 (21, 2) => dogleg.0.y = g.f64(),
+                (31, 2) => dogleg.0.z = g.f64(),
                 (40, 2) => dogleg.1 = g.f64(),
                 (140, 1) => {
                     if g.f64() > 0.0 {
@@ -1386,14 +1581,15 @@ impl<'a> Builder<'a> {
                     }
                 }
                 (41, 1) => text_h = g.f64(),
-                (12, 1) => text_at = Some(Point::new(g.f64(), 0.0)),
-                (22, 1) => {
-                    if let Some(p) = text_at.as_mut() {
-                        p.y = g.f64();
+                (12, 1) => text_at = Some(V3::new(g.f64(), 0.0, 0.0)),
+                (22 | 32, 1) => {
+                    if let Some(p) = &mut text_at {
+                        *(if g.code == 22 { &mut p.y } else { &mut p.z }) = g.f64();
                     }
                 }
                 (13, 1) => text_dir.x = g.f64(),
                 (23, 1) => text_dir.y = g.f64(),
+                (33, 1) => text_dir.z = g.f64(),
                 (304, 1) => content = Some(g.bytes()),
                 _ => {}
             }
@@ -1402,11 +1598,11 @@ impl<'a> Builder<'a> {
             }
         }
         for (pts, landing, (dir, len)) in leaders {
-            let mut all = pts.clone();
+            let mut all: Vec<Point> = pts.into_iter().map(|p| self.seen(p)).collect();
             if let Some(l) = landing {
-                all.push(l);
-                if len > 0.0 && dir.hypot() > 1e-12 {
-                    all.push(l + dir.normalize() * len);
+                all.push(self.seen(l));
+                if let Some(d) = dir.norm().filter(|_| len > 0.0) {
+                    all.push(self.seen(l) + self.along(d) * len);
                 }
             }
             if all.len() < 2 {
@@ -1427,9 +1623,11 @@ impl<'a> Builder<'a> {
             if !s.trim().is_empty() {
                 let h = if text_h > 0.0 { text_h } else { 2.5 };
                 let base = self.style_span(e, h);
-                let rot = text_dir.y.atan2(text_dir.x);
+                let x = text_dir.norm().unwrap_or(V3::new(1.0, 0.0, 0.0));
+                let (x, y) = (self.along(x), self.along(V3::Z.cross(x)));
+                let at = self.seen(at);
                 out.push(Shape::Text(Box::new(TextBlock {
-                    transform: Affine::translate(at.to_vec2()) * Affine::rotate(rot),
+                    transform: Affine::new([x.x, x.y, y.x, y.y, at.x, at.y]),
                     halign: HAlign::Left,
                     valign: VAlign::Top,
                     wrap: 0.0,
@@ -1443,9 +1641,9 @@ impl<'a> Builder<'a> {
     }
 
     fn wipeout(&mut self, e: &Ent<'a>) -> Option<BezPath> {
-        let ins = e.p2(10);
-        let u = e.p3(11).xy();
-        let v = e.p3(12).xy();
+        let ins = self.seen(e.p3(10));
+        let u = self.along(e.p3(11));
+        let v = self.along(e.p3(12));
         let size = e.p2(13);
         let (w, h) = (size.x.max(1e-12), size.y.max(1e-12));
         let mut clip = Vec::new();
@@ -1491,10 +1689,10 @@ impl<'a> Builder<'a> {
 
     /// An IMAGE's frame: its clip boundary when clipping is on, else the whole picture.
     /// Boundary vertices are pixel coordinates from the top-left corner.
-    fn image_frame(e: &Ent<'a>) -> Option<BezPath> {
-        let ins = e.p2(10);
-        let u = e.p3(11).xy();
-        let v = e.p3(12).xy();
+    fn image_frame(&self, e: &Ent<'a>) -> Option<BezPath> {
+        let ins = self.seen(e.p3(10));
+        let u = self.along(e.p3(11));
+        let v = self.along(e.p3(12));
         let size = e.p2(13);
         let (w, h) = (size.x, size.y);
         if !(w > 0.0 && h > 0.0) || u.hypot() * v.hypot() < 1e-300 {
@@ -1540,22 +1738,139 @@ impl<'a> Builder<'a> {
         Some(p)
     }
 
+    /// The points of the repeated groups `x`, `x + 10` and `x + 20`.
+    fn points(e: &Ent<'a>, x: i32) -> Vec<V3> {
+        let mut out = Vec::new();
+        for g in e.g.iter().filter(|g| [x, x + 10, x + 20].contains(&g.code)) {
+            gather(&mut out, g);
+        }
+        out
+    }
+
+    /// The bytes after an entity's last length (group 90), in groups 310.
+    fn chunks(e: &Ent<'a>) -> Vec<u8> {
+        let from = e.g.iter().rposition(|g| g.code == 90).unwrap_or(0);
+        let digit = |c: u8| char::from(c).to_digit(16).map(|d| d as u8);
+        let mut out = Vec::new();
+        for g in e.g[from..].iter().filter(|g| g.code == 310) {
+            for h in g.tbytes().chunks_exact(2) {
+                let Some((a, b)) = digit(h[0]).zip(digit(h[1])) else {
+                    return Vec::new();
+                };
+                out.push(a << 4 | b);
+            }
+        }
+        out
+    }
+
+    /// Another drawing's model space as this one's nodes, its layers named after the
+    /// reference as AutoCAD names them (`plan|WALLS`); layer 0 stays layer 0.
+    pub fn adopt(&mut self, name: &str, other: VectorScene) -> Vec<Node> {
+        let VectorScene {
+            layers,
+            linetypes,
+            fonts,
+            sheets,
+            warnings,
+            ..
+        } = other;
+        for w in warnings {
+            self.warn(w);
+        }
+        let fonts: Vec<u32> = fonts
+            .into_iter()
+            .map(|f| {
+                let there = self.fonts.iter().position(|g| *g == f);
+                there.unwrap_or_else(|| {
+                    self.fonts.push(f);
+                    self.fonts.len() - 1
+                }) as u32
+            })
+            .collect();
+        let first = self.linetypes.len() as u32;
+        self.linetypes.extend(linetypes);
+        let map: Vec<u32> = layers
+            .iter()
+            .map(|l| {
+                if l.name == "0" {
+                    return self.layer0();
+                }
+                let own = l.name.contains('|');
+                let full = if own {
+                    l.name.clone()
+                } else {
+                    format!("{name}|{}", l.name)
+                };
+                *self.layer_map.entry(lower(&full)).or_insert_with(|| {
+                    self.layers.push(Layer {
+                        name: full,
+                        linetype: l.linetype.map(|t| t + first),
+                        items: 0,
+                        ..l.clone()
+                    });
+                    self.layers.len() as u32 - 1
+                })
+            })
+            .collect();
+        let scale = if self.header.ltscale > 0.0 {
+            self.header.ltscale
+        } else {
+            1.0
+        };
+        let model = sheets.into_iter().next();
+        let items = model.map(|s| s.items).unwrap_or_default();
+        items
+            .into_iter()
+            .filter_map(|mut it| {
+                let was = layers.get(it.layer as usize)?;
+                let mut props = Props {
+                    layer: map[it.layer as usize],
+                    // What it has from its layer follows this drawing's settings for it.
+                    color: if it.color == was.color {
+                        ColorSpec::ByLayer
+                    } else {
+                        ColorSpec::Is(it.color)
+                    },
+                    lw: LwSpec::ByLayer,
+                    lt: LtSpec::Continuous,
+                    lt_scale: 1.0,
+                    handle: 0,
+                };
+                match &mut it.shape {
+                    Shape::Stroke { weight, dash, .. } => {
+                        if *weight != was.lineweight {
+                            props.lw = LwSpec::Is(*weight);
+                        }
+                        if let Some(d) = dash {
+                            props.lt = LtSpec::Is(d.linetype + first);
+                            props.lt_scale = d.scale / scale;
+                        }
+                    }
+                    Shape::Text(t) => {
+                        for s in t.paragraphs.iter_mut().flat_map(|p| &mut p.spans) {
+                            s.font = fonts.get(s.font as usize).copied().unwrap_or(0);
+                        }
+                    }
+                    _ => {}
+                }
+                Some(Node::Draw {
+                    props,
+                    shapes: vec![it.shape],
+                })
+            })
+            .collect()
+    }
+
     /// A MESH's control cage as a wireframe, each shared edge once (subdivision is not
     /// applied).
-    fn mesh(e: &Ent<'a>) -> Option<BezPath> {
+    fn mesh(&self, e: &Ent<'a>) -> Option<BezPath> {
         let mut verts = Vec::new();
         let mut list = Vec::new();
-        let mut x = None;
         let mut in_faces = false;
         let mut left = 0usize;
         for g in e.g {
             match g.code {
-                10 => x = Some(g.f64()),
-                20 => {
-                    if let Some(x) = x.take() {
-                        verts.push(Point::new(x, g.f64()));
-                    }
-                }
+                10 | 20 | 30 => gather(&mut verts, g),
                 93 => {
                     in_faces = true;
                     left = g.i64().max(0) as usize;
@@ -1568,6 +1883,7 @@ impl<'a> Builder<'a> {
                 _ => {}
             }
         }
+        let verts: Vec<Point> = verts.into_iter().map(|p| self.seen(p)).collect();
         let mut seen = std::collections::HashSet::new();
         let mut p = BezPath::new();
         let mut i = 0;
@@ -1599,7 +1915,49 @@ impl<'a> Builder<'a> {
         if e.i(69, 0) == 1 || e.i(68, 1) == 0 {
             return None;
         }
-        let vh = e.f(45, 0.0);
+        // R12 keeps the view in extended data: `MVIEW`, 16, target, direction, twist, height,
+        // centre and more, then the names of the frozen layers.
+        let mut old =
+            e.all[e.g.len().min(e.all.len())..].split(|g| g.code == 1000 && g.is("MVIEW"));
+        let old = (!e.has(45))
+            .then(|| old.next_back())
+            .flatten()
+            .unwrap_or(&[]);
+        let point = |n: usize| {
+            let of = |code| old.iter().filter(move |g| g.code == code).nth(n);
+            let [x, y, z] = [1010, 1020, 1030].map(|c| of(c).map_or(0.0, |g| g.f64()));
+            V3::new(x, y, z)
+        };
+        let real = |n: usize| {
+            old.iter()
+                .filter(|g| g.code == 1040)
+                .nth(n)
+                .map(|g| g.f64())
+        };
+        let (twist, vh, centre, target, from) = match (real(0), real(1), real(2), real(3)) {
+            (Some(twist), Some(vh), Some(x), Some(y)) => {
+                (twist, vh, Vec2::new(x, y), point(0), point(1))
+            }
+            _ => (
+                e.f(51, 0.0),
+                e.f(45, 0.0),
+                e.p2(12).to_vec2(),
+                e.p3(17),
+                e.p3(16),
+            ),
+        };
+        // From anywhere but straight above, model space is seen turned.
+        let from = from.norm().unwrap_or(V3::Z);
+        let turned = from.x.hypot(from.y) > 1e-6 || from.z < 0.0;
+        let turn = turned.then(|| M3::facing(from));
+        let view = centre + turn.map_or(target, |m| m.point(target)).xy();
+        let turn = turn.map(|m| {
+            let known = self.views.iter().position(|v| v.near(&m));
+            known.unwrap_or_else(|| {
+                self.views.push(m);
+                self.views.len() - 1
+            }) as u32
+        });
         let (w, h) = (e.f(40, 0.0), e.f(41, 0.0));
         if !(vh > 0.0 && w > 0.0 && h > 0.0) {
             if !e.has(45) {
@@ -1609,16 +1967,18 @@ impl<'a> Builder<'a> {
         }
         let c = e.p2(10);
         let s = h / vh;
-        let view = e.p2(12).to_vec2() + e.p3(17).xy();
         let transform = Affine::translate(c.to_vec2())
-            * Affine::rotate(e.f(51, 0.0).to_radians())
+            * Affine::rotate(twist.to_radians())
             * Affine::scale(s)
             * Affine::translate(-view);
-        let frozen =
+        let mut frozen: Vec<u32> =
             e.g.iter()
                 .filter(|g| g.code == 341)
-                .map(|g| g.handle())
+                .filter_map(|g| self.layer_handles.get(&g.handle()).copied())
                 .collect();
+        for g in old.iter().filter(|g| g.code == 1003) {
+            frozen.push(self.layer_of(g.bytes()));
+        }
         let clip = (e.i(90, 0) & 0x10000 != 0)
             .then(|| e.get(340).map(|g| g.handle()))
             .flatten();
@@ -1627,6 +1987,7 @@ impl<'a> Builder<'a> {
             transform,
             frozen,
             clip,
+            view: turn,
         })))
     }
 }
@@ -1635,6 +1996,22 @@ impl<'a> Builder<'a> {
 enum TextKind {
     Text,
     Attrib,
+}
+
+const ZERO: V3 = V3 {
+    x: 0.0,
+    y: 0.0,
+    z: 0.0,
+};
+
+/// Adds a coordinate to the last of `points`; an x starts another.
+fn gather(points: &mut Vec<V3>, g: &Group<'_>) {
+    match (g.code / 10, points.last_mut()) {
+        (1, _) => points.push(V3::new(g.f64(), 0.0, 0.0)),
+        (2, Some(p)) => p.y = g.f64(),
+        (3, Some(p)) => p.z = g.f64(),
+        _ => {}
+    }
 }
 
 fn valign_of(v: i64) -> VAlign {

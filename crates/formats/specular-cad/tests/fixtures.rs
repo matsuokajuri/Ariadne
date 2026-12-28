@@ -326,3 +326,108 @@ fn dimensions_without_a_picture() {
     assert_eq!(said, "90°");
     assert!(all.x0 > -1.0 && all.y0 > -1.0, "{all:?}");
 }
+
+/// The view of an R12 viewport is in its extended data.
+#[test]
+fn viewports_of_r12() {
+    let dxf = "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nDIMS\n70\n0\n62\n3\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n\
+        0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nDIMS\n10\n0\n20\n0\n11\n10\n21\n10\n\
+        0\nVIEWPORT\n8\n0\n67\n1\n10\n100\n20\n50\n40\n40\n41\n20\n68\n2\n69\n2\n\
+        1001\nACAD\n1000\nMVIEW\n1002\n{\n1070\n16\n1010\n1\n1020\n2\n1030\n0\n1010\n0\n1020\n0\n1030\n1\n\
+        1040\n90\n1040\n10\n1040\n4\n1040\n3\n1040\n50\n1070\n0\n1002\n{\n1003\nDIMS\n1002\n}\n1002\n}\n\
+        0\nENDSEC\n0\nEOF\n";
+    let s = scene(dxf.as_bytes());
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    let vp = &s.sheets[1].viewports[0];
+    assert_eq!(s.layers[vp.frozen_layers[0] as usize].name, "DIMS");
+    // The middle of the view, and ten units of its height right of it, turned up.
+    let at = |x, y| vp.transform * kurbo::Point::new(x, y);
+    assert!(at(5.0, 5.0).distance(kurbo::Point::new(100.0, 50.0)) < 1e-9);
+    assert!(at(10.0, 5.0).distance(kurbo::Point::new(100.0, 60.0)) < 1e-9);
+}
+
+/// Letters along an arc: over it with their feet to the centre, and under it the other way.
+#[test]
+fn text_along_an_arc() {
+    let entity = |more: &str| {
+        format!(
+            "0\nSECTION\n2\nENTITIES\n0\nARCALIGNEDTEXT\n8\n0\n1\nAB C\n2\nArial\n7\nStandard\n10\n5\n20\n0\n\
+             40\n10\n41\n1\n42\n1\n43\n0\n44\n0.5\n45\n0\n46\n0\n50\n0\n51\n180\n70\n0\n{more}0\nENDSEC\n0\nEOF\n"
+        )
+    };
+    let letters = |more: &str| -> Vec<(String, f64, f64)> {
+        let s = scene(entity(more).as_bytes());
+        assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+        let of = |i: &Item| match &i.shape {
+            Shape::Text(t) => {
+                let at = t.transform * kurbo::Point::ORIGIN - kurbo::Point::new(5.0, 0.0);
+                (
+                    t.paragraphs[0].spans[0].text.clone(),
+                    at.atan2().to_degrees(),
+                    at.hypot(),
+                )
+            }
+            other => panic!("{other:?}"),
+        };
+        s.sheets[0].items.iter().map(of).collect()
+    };
+    let over = letters("71\n2\n72\n4\n73\n1\n");
+    assert_eq!(over.iter().map(|l| l.0.as_str()).collect::<String>(), "ABC");
+    assert!(over.iter().all(|l| (l.2 - 10.5).abs() < 1e-9), "{over:?}");
+    // From the left to the right about the top, and evenly.
+    assert!(
+        over[0].1 > 90.0 && over[1].1 < over[0].1 && over[2].1 < 90.0,
+        "{over:?}"
+    );
+    assert!((over[0].1 + over[2].1 - 180.0).abs() < 1e-9, "{over:?}");
+    let under = letters("71\n1\n72\n2\n73\n2\n");
+    assert!(under.iter().all(|l| (l.2 - 9.5).abs() < 1e-9), "{under:?}");
+    assert!(under[0].1 < under[1].1 && under[0].1 < 5.0, "{under:?}");
+    // Fitted: the outer edges of the first and last letters are the arc's ends.
+    let fit = letters("71\n2\n72\n1\n73\n1\n");
+    let half = (0.4f64 / 10.5).to_degrees();
+    assert!(
+        (fit[0].1 - (180.0 - half)).abs() < 1e-9 && (fit[2].1 - half).abs() < 1e-9,
+        "{fit:?}"
+    );
+}
+
+/// What looks at model space from the side shows it from the side, and a block turned out of
+/// the plan view keeps its heights.
+#[test]
+fn views_from_the_side() {
+    let line = "0\nLINE\n8\n0\n10\n0\n20\n5\n30\n0\n11\n10\n21\n7\n31\n20\n";
+    let block = "0\nBLOCK\n2\nB\n70\n0\n10\n0\n20\n0\n30\n0\n\
+                 0\nLINE\n8\n0\n10\n0\n20\n0\n30\n0\n11\n1\n21\n2\n31\n3\n0\nENDBLK\n";
+    let insert = "0\nINSERT\n8\n0\n2\nB\n10\n0\n20\n0\n30\n0\n210\n1\n220\n0\n230\n0\n";
+    let viewport = |n: i32, from: &str| {
+        format!(
+            "0\nVIEWPORT\n8\n0\n67\n1\n10\n100\n20\n50\n40\n60\n41\n40\n68\n{n}\n69\n{n}\n12\n5\n22\n10\n\
+             {from}17\n0\n27\n0\n37\n0\n45\n40\n"
+        )
+    };
+    let front = viewport(2, "16\n0\n26\n-3\n36\n0\n");
+    let dxf = format!(
+        "0\nSECTION\n2\nBLOCKS\n{block}0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{line}{insert}{front}{}{front}\
+         0\nENDSEC\n0\nEOF\n",
+        viewport(3, "16\n0\n26\n0\n36\n1\n")
+    );
+    let s = scene(dxf.as_bytes());
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    let boxes = |items: &[Item]| items.iter().map(bounds).collect::<Vec<_>>();
+    // Heights upwards along the block's own y, which is up there.
+    let plan = boxes(&s.sheets[0].items);
+    assert!(near(plan[0], Rect::new(0.0, 5.0, 10.0, 7.0)), "{plan:?}");
+    assert!(near(plan[1], Rect::new(0.0, 0.0, 3.0, 1.0)), "{plan:?}");
+    assert_eq!(s.sheets[0].views.len(), 1);
+    let side = boxes(&s.sheets[0].views[0]);
+    assert!(near(side[0], Rect::new(0.0, 0.0, 10.0, 20.0)), "{side:?}");
+    assert!(near(side[1], Rect::new(0.0, 0.0, 3.0, 2.0)), "{side:?}");
+    let views: Vec<_> = s.sheets[1].viewports.iter().map(|v| v.view).collect();
+    assert_eq!(views, [Some(0), None, Some(0)]);
+    let at = s.sheets[1].viewports[0].transform * Point::new(5.0, 10.0);
+    assert!(at.distance(Point::new(100.0, 50.0)) < 1e-9, "{at:?}");
+    // Counted once: two lines, whatever looks at them.
+    assert_eq!(s.layers[0].items, 2);
+    assert_eq!(count(&s, "LINE"), 2);
+}

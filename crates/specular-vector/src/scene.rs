@@ -578,6 +578,8 @@ pub struct Sheet {
     pub items: Vec<Item>,
     /// Model-space views shown through the layout (none for model space).
     pub viewports: Vec<Viewport>,
+    /// Model space as seen from other directions, for the viewports that look from there.
+    pub views: Vec<Vec<Item>>,
     /// The sheet of paper, in paper units (layouts with a page setup).
     pub paper: Option<Rect>,
     /// Bounds of what is drawn, computed from the geometry (text by its insertion box).
@@ -735,6 +737,7 @@ impl Sheet {
             kind,
             items: Vec::new(),
             viewports: Vec::new(),
+            views: Vec::new(),
             paper: None,
             extents: None,
             file_extents: None,
@@ -778,6 +781,8 @@ pub struct Viewport {
     pub frozen_layers: Vec<u32>,
     /// A non-rectangular clip boundary on the paper, when set.
     pub clip: Option<BezPath>,
+    /// Index into the model sheet's [`Sheet::views`], for one that does not look straight down.
+    pub view: Option<u32>,
 }
 
 /// One drawn thing.
@@ -826,7 +831,20 @@ pub struct Picture {
     pub name: String,
     /// The file's bytes, for one in the drawing itself.
     pub data: Vec<u8>,
+    pub kind: PictureKind,
     levels: OnceLock<Vec<Pixels>>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PictureKind {
+    #[default]
+    Image,
+    /// A page (from 1) of a document. How large it is only the document says: until that was
+    /// read, `to` maps the document's units, from the page's lower left upwards, and an empty
+    /// path stands for the whole page.
+    Page(u32),
+    /// An OLE object: `data` is its compound file, with the look it saved.
+    Object,
 }
 
 /// Premultiplied RGBA8 rows without padding.

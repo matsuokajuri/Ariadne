@@ -19,7 +19,9 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use serde_json::{Value, json};
 use specular_core::Source;
+use specular_decode::page_text::Area;
 use specular_decode::{DecodeError, Result, Session};
+use specular_textdoc::tex::Tex;
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
 use crate::accents;
@@ -42,6 +44,8 @@ const AHEAD: &str = include_str!("web/ahead.js");
 const STILL: &str = include_str!("web/still.js");
 /// 把页内滚动的、折叠的摊开，数一数标题和音视频。
 const UNFOLD: &str = include_str!("web/unfold.js");
+/// 找出要靠网上的程序来排的公式，换成排好的。
+const FORMULAS: &str = include_str!("web/formulas.js");
 /// 量一量网页：宽、是不是有底色、内容到哪儿为止。
 const LOOK: &str = r"(() => {
     const e = document.documentElement, b = document.body || e;
@@ -92,6 +96,8 @@ struct Printed {
     /// 网页是什么编码；不归用户指定的（单文件网页）没有。
     coding: Option<String>,
     lost: Lost,
+    /// 几个公式排不了。
+    unset: usize,
     /// 网页里有几段音频、视频。
     media: u64,
     /// 有几处要点一下才显示：没选中的标签页、轮播。
@@ -117,6 +123,12 @@ impl Printed {
             told.push(tf!(
                 "{n} 个脚本、内嵌网页或数据文件未加载，部分内容可能缺失",
                 n = self.lost.others
+            ));
+        }
+        if self.unset > 0 {
+            told.push(tf!(
+                "{n} 个公式包含不支持的命令，按原文显示",
+                n = self.unset
             ));
         }
         if self.media > 0 {
@@ -622,17 +634,32 @@ impl Typesetter {
     }
 
     /// 同上，图片太多、一次印不出来的分几份印。网页里一页是一个 `.page` 或者 `.sheet`。
-    pub fn typeset_all(self, html: &str, tagged: bool) -> Result<(Vec<Vec<u8>>, Value)> {
+    pub fn typeset_all(self, html: &str, tagged: bool) -> Result<(Parts, Value)> {
+        self.typeset_by(html, tagged, AT_ONCE)
+    }
+
+    fn typeset_by(self, html: &str, tagged: bool, at_once: usize) -> Result<(Parts, Value)> {
         let (mut b, seen) = self.laid(html)?;
-        if html.len() <= AT_ONCE {
+        if html.len() <= at_once {
             let whole = b.sheets(tagged, None);
             if whole.is_ok() || html.len() <= PART {
-                return Ok((vec![whole?], seen));
+                let pdfs = vec![whole?];
+                return Ok((
+                    Parts {
+                        pdfs,
+                        ..Parts::default()
+                    },
+                    seen,
+                ));
             }
         }
         let count = "document.querySelectorAll('.page,.sheet').length";
         let pages = b.run(count)?.as_u64().unwrap_or(0) as usize;
-        let many = html.len().div_ceil(AT_ONCE / 2).max(2);
+        // 指到别的一份里的，印出来就断了。
+        let links = b.run(LINKS).unwrap_or_default();
+        let links = links.as_array().into_iter().flatten().filter_map(cross);
+        let links = links.collect();
+        let many = html.len().div_ceil(at_once / 2).max(2);
         let step = pages.div_ceil(many).max(1);
         // 倒着放，先拿到的是最前面的。
         let mut left: Vec<_> = (0..pages)
@@ -654,7 +681,7 @@ impl Typesetter {
         if out.is_empty() {
             return Err(failed(t!("没有内容")));
         }
-        Ok((out, seen))
+        Ok((Parts { pdfs: out, links }, seen))
     }
 
     /// 只要 `lay()` 的结果，不印。
@@ -694,6 +721,24 @@ impl Typesetter {
         let seen = seen["result"]["value"].clone();
         Ok((b, seen))
     }
+}
+
+/// 印好的一份或者几份。
+#[derive(Default)]
+pub struct Parts {
+    pub pdfs: Vec<Vec<u8>>,
+    /// 几份的时候才有：文档里指到自己别处的链接，从哪一页的哪一块，到哪一页的哪个高度
+    /// （千分之几）。页数从头数起。
+    pub links: Vec<(u32, Area, u32, u16)>,
+}
+
+const LINKS: &str = include_str!("web/links.js");
+
+fn cross(l: &Value) -> Option<(u32, Area, u32, u16)> {
+    let n = |i: usize| l[i].as_f64();
+    let area = [n(1)?, n(2)?, n(3)?, n(4)?].map(|v| v.clamp(0.0, 1.0) as f32);
+    let down = (n(6)?.clamp(0.0, 1.0) * 1000.0) as u16;
+    Some((l[0].as_u64()? as u32, area, l[5].as_u64()? as u32, down))
 }
 
 /// 印的时候要不要写上哪里是标题、图片的替代文字。只有屏幕阅读器用得着，而几百页的文档里
@@ -938,6 +983,34 @@ fn bytes_of(pdf: &Value) -> Result<Vec<u8>> {
         .map_err(failed)
 }
 
+/// 要从网上拿 MathJax、KaTeX 来排的公式，自己排好放进去。返回有几个排不了，按原文留着。
+fn formulas(b: &mut Browser) -> Result<usize> {
+    b.run(&format!("{FORMULAS}0"))?;
+    let all = b.run("formulas()")?;
+    let all = all.as_array().map_or(&[][..], Vec::as_slice);
+    let mut tex = Tex::default();
+    let set = |f: &Value| tex.convert(f[0].as_str()?, f[1] == json!(true));
+    let done: Vec<Option<String>> = all.iter().map(set).collect();
+    let unset = done.iter().filter(|d| d.is_none()).count();
+    if unset < done.len() {
+        let done = json!(done).to_string();
+        // 几兆的公式没有见过；真有，照原文显示。
+        if done.len() > MOST {
+            return Ok(all.len());
+        }
+        b.run(&format!("formulas({done})"))?;
+    }
+    if unset == 0
+        && let Some(site) = &b.site
+    {
+        site.forget(|url| {
+            let url = url.to_ascii_lowercase();
+            url.contains("mathjax") || url.contains("katex")
+        });
+    }
+    Ok(unset)
+}
+
 /// `scripts`：网页里的脚本跑不跑。
 fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     /// 等两帧，让网页看到窗口变了。
@@ -997,6 +1070,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     };
     // 从这里起跑的都是自己的，慢也要等它做完。
     b.guard = None;
+    let unset = formulas(&mut b)?;
     b.mend()?;
     let inside = b.run(UNFOLD)?;
     let heads = inside["heads"].as_array().into_iter().flatten();
@@ -1041,6 +1115,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
         pdf: pdf?,
         coding,
         lost: b.site.as_ref().map_or_else(Lost::default, Site::lost),
+        unset,
         media: inside["media"].as_u64().unwrap_or(0),
         folded: inside["folded"].as_u64().unwrap_or(0),
         heads,
@@ -1064,6 +1139,56 @@ mod tests {
     }
 
     /// 一句话装不下的网页，分几段交过去。
+    #[test]
+    fn links_lead_from_part_to_part() {
+        use specular_decode::page_text::LinkTarget;
+        let Some(setter) = typesetter() else {
+            return;
+        };
+        let page = |n: usize, body: &str| {
+            format!(
+                "<div class=page style='width:200pt;height:100pt'><p id=p{n}>{n}</p>{body}</div>"
+            )
+        };
+        let html = format!(
+            "<!DOCTYPE html><style>@page{{size:200pt 100pt;margin:0}}*{{margin:0}}\
+             .page{{break-after:page;position:relative;overflow:hidden}}\
+             a{{position:absolute;left:50pt;top:25pt;width:50pt;height:25pt;background:red}}</style>\
+             <script>function lay(){{return 1}}</script>{}{}{}{}",
+            page(1, "<a href='#p2'>2</a>"),
+            page(2, "<a href='#p4'>4</a>"),
+            page(3, "<b id='mid' style='position:absolute;top:50pt'>x</b>"),
+            page(4, "<a href='#mid'>3</a>"),
+        );
+        let (made, _) = setter.typeset_by(&html, false, html.len() - 1).unwrap();
+        assert!(made.pdfs.len() > 1, "{}", made.pdfs.len());
+        let s = crate::chain::open(&Source::from_vec("a.html", Vec::new()), made).unwrap();
+        assert_eq!(s.page_count(), 4);
+        let links = |n: u32| {
+            let s = s.open_page(n).unwrap();
+            let text = s.page_text(&specular_core::CancelToken::new()).unwrap();
+            let links = text.unwrap().links.clone();
+            let own = links.into_iter().map(|l| {
+                let LinkTarget::Page(to, down) = l.to else {
+                    panic!("{l:?}")
+                };
+                (l.areas[0], to, down.unwrap_or(0))
+            });
+            own.collect::<Vec<_>>()
+        };
+        for (from, to, down) in [(0, 1, 0), (1, 3, 0), (3, 2, 500)] {
+            let found = links(from);
+            assert_eq!(found.len(), 1, "{from}: {found:?}");
+            let (a, t, d) = found[0];
+            assert_eq!(t, to, "{from}");
+            assert!(
+                (a[0] - 0.25).abs() < 0.02 && (a[1] - 0.25).abs() < 0.02,
+                "{a:?}"
+            );
+            assert!(d.abs_diff(down) < 60, "{from}: {d}");
+        }
+    }
+
     #[test]
     fn long_pages_arrive_whole() {
         let Some(setter) = typesetter() else {
@@ -1237,6 +1362,61 @@ let n = 0;
             remarks::of(&*s),
             ["1 处内容在网页中处于隐藏状态（例如未选中的标签页），未显示"]
         );
+    }
+
+    /// 要从网上拿程序来排的公式、来画的图表。
+    #[test]
+    fn formulas_and_charts_need_no_network() {
+        if find().is_none() {
+            return;
+        }
+        let dir = Scratch::new().unwrap();
+        let show = |html: &str| {
+            let to = dir.dir.join("a.html");
+            std::fs::write(&to, format!("<!doctype html><meta charset=utf-8>{html}")).unwrap();
+            let s = open(&Arc::new(Source::open(&to).unwrap()))
+                .unwrap()
+                .unwrap();
+            (pages(&s).concat(), remarks::of(&*s))
+        };
+        let (text, told) = show(
+            r#"<script>window.MathJax = {tex: {inlineMath: [['$', '$'], ['\\(', '\\)']]}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<p>A \(x_1+\alpha\) B $\beta^2$ C \$5 and \$6 D</p><p>\[\frac{p}{q}\]</p>
+<p>\begin{align}u&=v\\w&=z\end{align}</p><pre>\(kept\)</pre>
+<span class="MathJax_Preview">GONE</span><script type="math/tex; mode=display">\gamma</script>"#,
+        );
+        for there in ["𝛼", "𝛽", "𝛾", "𝑝", "𝑞", r"\(kept\)", "$5 and"] {
+            assert!(text.contains(there), "没有 {there}：{text}");
+        }
+        for gone in [r"\alpha", r"\beta", r"\frac", r"\begin", "GONE"] {
+            assert!(!text.contains(gone), "{gone}：{text}");
+        }
+        assert!(told.is_empty(), "{told:?}");
+        // 价钱不是公式；Pandoc 给 KaTeX 的不写记号；排不了的留着原文。
+        let (text, told) = show(
+            r#"<link rel=stylesheet href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script>
+<p>costs $5 to $6 <span class="math inline">\delta</span> \(\nosuchthing{1}\)</p>"#,
+        );
+        assert!(text.contains("$5 to $6") && text.contains("𝛿"), "{text}");
+        assert!(text.contains(r"\nosuchthing"), "{text}");
+        assert_eq!(told.last().unwrap(), "1 个公式包含不支持的命令，按原文显示");
+        // 没有用到它们的网页，写的是什么就是什么。
+        assert!(show(r"<p>\(x\) and $$y$$").0.contains(r"\(x\) and $$y$$"));
+        for load in [
+            r#"<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+               <script>mermaid.initialize({startOnLoad: true});</script>"#,
+            r#"<script type=module>
+               import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+               mermaid.initialize({startOnLoad: true});</script>"#,
+        ] {
+            let chart = "<pre class=mermaid>graph LR; A[ONE] --> B[TWO]</pre>";
+            let (text, told) = show(&format!("{chart}{load}"));
+            assert!(text.contains("ONE") && text.contains("TWO"), "{text}");
+            assert!(!text.contains("graph"), "{text}");
+            assert!(told.is_empty(), "{told:?}");
+        }
     }
 
     fn file_url(path: &Path) -> String {

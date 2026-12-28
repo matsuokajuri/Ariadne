@@ -388,10 +388,15 @@ impl Dataset {
     }
 
     pub fn bounds(&self) -> Option<[f64; 4]> {
+        self.bounds_of(|_| true)
+    }
+
+    fn bounds_of(&self, of: impl Fn(&Layer) -> bool) -> Option<[f64; 4]> {
         let mut b: Option<[f64; 4]> = None;
         for g in self
             .layers
             .iter()
+            .filter(|l| of(l))
             .flat_map(|l| &l.features)
             .filter_map(|f| f.geometry.as_ref())
         {
@@ -410,9 +415,13 @@ impl Dataset {
         b
     }
 
-    /// The box around the features and the overlays.
+    /// The box around the features and the overlays, leaving out layers that are not shown at
+    /// first unless there is nothing else.
     pub fn extent(&self) -> Option<[f64; 4]> {
-        let mut b = self.bounds();
+        let mut b = self.bounds_of(|l| !l.hidden);
+        if b.is_none() && self.overlays.is_empty() {
+            b = self.bounds();
+        }
         for [x, y] in self.overlays.iter().flat_map(|o| o.corners()) {
             let a = b.unwrap_or([x, y, x, y]);
             b = Some([a[0].min(x), a[1].min(y), a[2].max(x), a[3].max(y)]);

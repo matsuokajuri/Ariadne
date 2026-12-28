@@ -165,7 +165,7 @@ fn single_gerber_and_drill_files_open_alone_by_content() {
 }
 
 #[test]
-fn kicad_boards_and_schematics_with_sheets_open_and_old_ones_are_refused() {
+fn kicad_boards_and_schematics_with_sheets_open() {
     let b = open(&data("specular-kicad", "board8.kicad_pcb")).expect("board");
     assert_eq!(b.info().format, Format::KicadPcb);
     assert!(ink(b.as_ref()) > 100);
@@ -176,10 +176,9 @@ fn kicad_boards_and_schematics_with_sheets_open_and_old_ones_are_refused() {
         s.page_label(),
         Some(PageLabel::Sheet { model: false, .. })
     ));
-    match open(&data("specular-kicad", "pcbnew4.brd")) {
-        Err(DecodeError::Unsupported(m)) => assert!(m.contains("KiCad 4"), "{m}"),
-        r => panic!("{:?}", r.map(|s| s.info().format)),
-    }
+    let b = open(&data("specular-kicad", "old.brd")).expect("a board of 2011");
+    assert_eq!(b.info().format, Format::KicadPcb);
+    assert!(ink(b.as_ref()) > 100);
     // KiCad 5: the sheets and the symbols are files beside it.
     let s = open(&data("specular-kicad", "old.sch")).expect("KiCad 5");
     assert_eq!(s.info().format, Format::KicadSch);

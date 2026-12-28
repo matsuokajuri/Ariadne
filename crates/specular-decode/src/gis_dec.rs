@@ -311,7 +311,7 @@ pub(crate) fn map_session(
         let t1 = std::time::Instant::now();
         let mut scene = specular_gis::scene::to_scene(&ds);
         let image = |href: &str| overlay_image(&source, format, href);
-        let lost = crate::dxf_dec::fill_pictures(&scene, &image);
+        let lost = crate::beside::fill_pictures(&mut scene, &image);
         if lost > 0 {
             // With nothing else to show, why.
             if lost == ds.overlays.len() && ds.bounds().is_none() {

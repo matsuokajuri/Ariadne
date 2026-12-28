@@ -458,13 +458,69 @@ fn kicad5_schematic_with_its_library_and_sheets() {
     );
 }
 
+/// A board of 2011: lengths in tenths of mils, layers from the back to the front.
+#[test]
+fn board_of_before_kicad4() {
+    let s = board("old.brd");
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    let info = s.pcb.as_ref().unwrap();
+    assert_eq!(
+        info.generator.as_deref(),
+        Some("Pcbnew(2011-05-30 BZR 2946)-stable")
+    );
+    assert_eq!(
+        (info.project.as_deref(), info.revision.as_deref()),
+        (Some("Timer"), Some("B"))
+    );
+    assert_eq!(
+        (info.copper_layers, info.nets, info.vias, info.tracks),
+        (4, 1, 1, 2)
+    );
+    assert!((info.thickness_mm.unwrap() - 1.6002).abs() < 1e-9);
+    let bounds = |layer: &str, n: usize| match layer_items(&s, layer)[n] {
+        Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.bounding_box(),
+        other => panic!("{other:?}"),
+    };
+    let middle = |layer: &str, n: usize| {
+        let c = bounds(layer, n).center();
+        // In the file's units, y down as there.
+        ((c.x / 0.00254).round(), (-c.y / 0.00254).round())
+    };
+    // The part is turned a quarter: its pads are above each other, the first below.
+    assert_eq!(
+        (middle("F.Cu", 0), middle("F.Cu", 1)),
+        ((5000.0, 6500.0), (5000.0, 3500.0))
+    );
+    let pad = bounds("F.Cu", 1);
+    assert!((pad.width() - 400.0 * 0.00254).abs() < 1e-6, "{pad:?}");
+    assert!((pad.height() - 800.0 * 0.00254).abs() < 1e-6, "{pad:?}");
+    // A pad through the board is on each of its four layers; the names of its own stay.
+    for layer in ["B.Cu", "Inner", "GND_plane", "F.Mask", "B.Mask"] {
+        assert_eq!(middle(layer, 0), (5000.0, 6500.0), "{layer}");
+    }
+    assert_eq!(middle("Inner", 1), (9000.0, 4250.0));
+    // The hole of a via that does not say its drill is the class's.
+    let holes = [bounds("Holes", 0).width(), bounds("Holes", 1).width()];
+    assert!((holes[0] - 320.0 * 0.00254).abs() < 1e-3, "{holes:?}");
+    assert!((holes[1] - 250.0 * 0.00254).abs() < 1e-3, "{holes:?}");
+    // Filled with its smallest width around.
+    let zone = layer_items(&s, "B.Cu");
+    assert!(zone.len() >= 3, "{}", zone.len());
+    assert_eq!(texts(&s, 0), ["R1", "TIMER\n2011", "2.0000"]);
+    assert_eq!(count(&s, "dimension"), 1);
+    let (w, h) = info.size_mm.unwrap();
+    assert!(
+        (w - 50.8).abs() < 0.4 && (h - 25.4).abs() < 0.4,
+        "{w} × {h}"
+    );
+}
+
 #[test]
 fn legacy_and_broken_files() {
     let l = Limits::default();
-    match pcb::scene(&data("pcbnew4.brd"), &l) {
-        Err(Error::Unsupported(m)) => assert!(m.contains("2012"), "{m}"),
-        r => panic!("{:?}", r.map(|s| s.format)),
-    }
+    let nothing = board("pcbnew4.brd");
+    assert_eq!(nothing.release.as_deref(), Some("KiCad 2013"));
+    assert_eq!(nothing.item_count(), 0);
     let none = |_: &str| None;
     let empty = sch::scene(&data("legacy.sch"), &none, &l).expect("an empty sheet");
     assert_eq!(empty.release.as_deref(), Some("KiCad 5"));
@@ -488,7 +544,7 @@ fn legacy_and_broken_files() {
     for cut in (0..old.len()).step_by(41) {
         let _ = sch::scene(&old[..cut], &old_project, &l);
     }
-    for name in ["board6.kicad_pcb", "sch6.kicad_sch"] {
+    for name in ["board6.kicad_pcb", "sch6.kicad_sch", "old.brd"] {
         let d = data(name);
         for cut in (0..d.len()).step_by(97) {
             let _ = pcb::scene(&d[..cut], &l);

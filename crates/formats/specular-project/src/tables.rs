@@ -363,6 +363,20 @@ impl Lengths {
         }
     }
 
+    /// What a rate per hour is in another unit. Rates are stored per hour, whatever unit they
+    /// are shown in.
+    pub fn rate(&self, hourly: f64, unit: Option<Unit>) -> f64 {
+        let tenths = match unit {
+            Some(Unit::Minutes) => 10.0,
+            Some(Unit::Days) => self.day,
+            Some(Unit::Weeks) => self.week,
+            Some(Unit::Months) => self.month,
+            Some(Unit::Years) => self.week * 52.0,
+            Some(Unit::Hours | Unit::Percent) | None => 600.0,
+        };
+        hourly * tenths / 600.0
+    }
+
     /// `raw` in tenths of a minute, `code` its unit; -1 is no duration.
     pub fn duration(&self, raw: i32, code: i16) -> Duration {
         let mut low = code & 0x1f;

@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "الملف فارغ"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "لا يمكن بعد عرض رسومات {format}؛ يُعرض النص المصدري للملف"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "تعذّر عرض الملف وفق تنسيقه؛ يُعرض النص المصدري للملف"
 
@@ -1759,6 +1755,10 @@ msgstr "يتعذّر استخدام Microsoft Edge للتنسيق، لذلك ت�
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "يتعذر استخدام Microsoft Edge للتخطيط. تُعرض مخططات Mermaid كنص أصلي"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "الملف كبير جدًا، لذا يُعرض كنص عادي"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/شهر"
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "الموارد"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/سنة"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

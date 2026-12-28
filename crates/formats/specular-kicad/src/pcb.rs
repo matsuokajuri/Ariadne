@@ -1,4 +1,4 @@
-//! KiCad boards (`.kicad_pcb`, KiCad 4 and later) as a vector scene: one sheet, one layer per
+//! KiCad boards (`.kicad_pcb`, and the `.brd` of before KiCad 4) as a vector scene: one sheet, one layer per
 //! KiCad layer in use in KiCad's default colours, drawn bottom to top (back layers, inner
 //! copper, front layers, then vias, drill holes and the board outline). Shapes with a width
 //! are filled outlines, so they keep their true width at any zoom.
@@ -7,6 +7,7 @@
 //! angles are stored absolute, as KiCad writes them. Back-side footprints are already
 //! flipped in the file; their text carries `justify mirror`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
 use specular_vector::kurbo::{Affine, BezPath, Circle, Point, Rect, Shape as _};
@@ -20,7 +21,7 @@ use crate::geom::{
 };
 use crate::legacy::markup;
 use crate::sexpr::{self, Node};
-use crate::{BOARD_V6_DEV, Error, LEGACY_BOARD, Limits, board_release, legacy_kind, warn};
+use crate::{BOARD_V6_DEV, Error, Limits, board_release, legacy_board, legacy_kind, warn};
 
 /// The drill holes' pseudo-layer.
 pub const HOLES: &str = "Holes";
@@ -29,14 +30,15 @@ pub const VIAS: &str = "Vias";
 
 /// Reads a board.
 pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
+    let mut text = crate::text_of(bytes);
+    let mut old = false;
     if let Some(kind) = legacy_kind(bytes) {
-        return Err(if kind.contains("board") {
-            Error::Unsupported(LEGACY_BOARD.into())
-        } else {
-            Error::NotThisFormat
-        });
+        if !kind.contains("board") {
+            return Err(Error::NotThisFormat);
+        }
+        old = true;
+        text = Cow::Owned(legacy_board::board(&text));
     }
-    let text = crate::text_of(bytes);
     let root = sexpr::parse_with_depth(&text, limits.depth)?;
     if !root.is("kicad_pcb") {
         return Err(Error::NotThisFormat);
@@ -44,7 +46,20 @@ pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
     let version = root.value_num("version").unwrap_or(0.0) as u64;
     let mut b = Board::new(&root, *limits);
     b.read(&root);
-    Ok(b.finish(&root, version))
+    let mut scene = b.finish(&root, version);
+    if old {
+        // Its own format, last written then.
+        scene.release = Some("KiCad 2013".into());
+        scene.version = String::new();
+        let tail = &bytes[bytes.len().saturating_sub(256)..];
+        if !legacy_board::ends(&String::from_utf8_lossy(tail)) {
+            warn(
+                &mut scene.warnings,
+                "The file is truncated: its last part is missing",
+            );
+        }
+    }
+    Ok(scene)
 }
 
 /// The copper of every pad and via, by layer name ("F.Cu", "Vias"), without anything else:

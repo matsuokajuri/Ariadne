@@ -1,4 +1,5 @@
-//! Reads the plans of Microsoft Project (`.mpp`, `.mpt`): the tasks, how they depend on each
+//! Reads the plans of Microsoft Project (`.mpp`, `.mpt`, and what it exchanges with other
+//! programs: XML and `.mpx`): the tasks, how they depend on each
 //! other, who works on them, and the days off.
 //!
 //! A plan is a compound file. Since Project 2000 every kind of thing has a table of its own: one
@@ -10,17 +11,24 @@
 //! known about the format, and checked against files of Project 98, 2000, 2007 and 2010.
 
 mod modern;
+mod mpx;
 mod old;
+mod repeat;
 mod tables;
 mod time;
+mod xml;
 
+use std::collections::HashSet;
+
+pub use mpx::read as read_mpx;
 use specular_cfb::Cfb;
 pub use time::{Time, date, weekday};
+pub use xml::{read as read_xml, sniff as sniff_xml};
 
 /// Which program wrote the plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Version {
-    /// Project 98.
+    /// Project 98 and older.
     V8,
     /// Project 2000, 2002 and 2003.
     V9,
@@ -59,6 +67,8 @@ pub enum Unit {
     Days,
     Weeks,
     Months,
+    /// Of rates only.
+    Years,
     Percent,
 }
 
@@ -259,6 +269,14 @@ pub struct Missing {
     pub assignments: u32,
     /// Texts and other values.
     pub values: u32,
+    /// The file ends too early.
+    pub end: bool,
+}
+
+/// An exception that can't be told; with `Rest`, all that follow are left out, too.
+enum Lost {
+    One,
+    Rest,
 }
 
 #[derive(Clone, Debug)]
@@ -345,6 +363,18 @@ pub fn open(data: &[u8]) -> Result<Project> {
     };
     outline(&mut plan.tasks);
     Ok(plan)
+}
+
+/// What the files that are read as text have in common: links and work of tasks that are not
+/// there are left out.
+fn settle(p: &mut Project) {
+    let known: HashSet<i32> = p.tasks.iter().filter(|t| !t.blank).map(|t| t.uid).collect();
+    let staff: HashSet<i32> = p.resources.iter().map(|r| r.uid).collect();
+    p.links
+        .retain(|l| l.from != l.to && known.contains(&l.from) && known.contains(&l.to));
+    p.assignments
+        .retain(|a| known.contains(&a.task) && staff.contains(&a.resource));
+    outline(&mut p.tasks);
 }
 
 /// Rows in order, and which of them have others under them.

@@ -240,12 +240,12 @@ fn text_of(doc: &Doc, n: NodeId, local: &str) -> Option<String> {
 }
 
 /// Converts the FB2 document in `data` (or the one FB2 inside a ZIP) to an EPUB package.
-/// Also the character set it was read in, where one may doubt it; `charset` is the one the
-/// reader chose.
+/// Also the character set it was read in, where one may doubt it, and whether the document
+/// ends too early; `charset` is the one the reader chose.
 pub fn to_epub(
     data: &[u8],
     charset: Option<&'static encoding_rs::Encoding>,
-) -> Result<(Vec<u8>, Option<&'static encoding_rs::Encoding>), Error> {
+) -> Result<(Vec<u8>, Option<&'static encoding_rs::Encoding>, bool), Error> {
     let owned;
     let data = if data.starts_with(b"PK\x03\x04") {
         owned = unzip_fb2(data)?;
@@ -261,6 +261,11 @@ pub fn to_epub(
         Some(e) => (e.decode(data).0.into_owned(), Some(e)),
         None => decode_named(data),
     };
+    // What is open where a document was cut off is closed there.
+    let cut = !text.trim_end().ends_with('>')
+        || text
+            .rfind("</")
+            .is_none_or(|i| !text[i..].contains("FictionBook"));
     let doc = Doc::of(&text);
     let root = doc
         .find(0, "FictionBook".to_ascii_lowercase().as_str())
@@ -349,9 +354,17 @@ pub fn to_epub(
         .and_then(|id| images.get(&id).cloned());
     // Pages: the cover, then a page per top-level section of the first body, then the other
     // bodies (notes) a page each.
-    let bodies: Vec<NodeId> = doc.elements(root, "body").collect();
+    let mut bodies: Vec<NodeId> = doc.elements(root, "body").collect();
     if bodies.is_empty() {
-        return Err(Error::NoPages);
+        // Cut off before the book began: what is said about it.
+        let about = doc
+            .first(root, "description")
+            .and_then(|d| doc.first(d, "title-info"))
+            .and_then(|t| doc.first(t, "annotation"));
+        match about.filter(|_| cut) {
+            Some(n) => bodies.push(n),
+            None => return Err(Error::NoPages),
+        }
     }
     let mut pages: Vec<(String, Vec<NodeId>, Option<NodeId>)> = Vec::new();
     let main = bodies[0];
@@ -460,7 +473,7 @@ pub fn to_epub(
             ..t
         })
         .collect();
-    Ok((b.finish(), was_in))
+    Ok((b.finish(), was_in, cut))
 }
 
 /// The FB2 inside a `.fb2.zip`.
@@ -539,5 +552,17 @@ mod tests {
         let p0 = String::from_utf8(book.read("OEBPS/text/p0.xhtml").unwrap().into_vec()).unwrap();
         assert!(p0.contains("<em>world</em>"), "{p0}");
         assert!(p0.contains("href=\"p2.xhtml#n1\""), "{p0}");
+        // Cut off: what came is shown, and that it is not all.
+        let open = |s: &str| crate::Book::open_fb2(s.as_bytes(), &Default::default());
+        assert!(!open(&fb2).unwrap().unshown().truncated);
+        let book = open(&fb2[..fb2.find("<p>Bye").unwrap() + 5]).unwrap();
+        assert!(book.unshown().truncated);
+        assert_eq!(book.spine().len(), 2);
+        let p1 = String::from_utf8(book.read("OEBPS/text/p1.xhtml").unwrap().into_vec()).unwrap();
+        assert!(p1.contains("Two") && p1.contains("<p>By</p>"), "{p1}");
+        assert!(open(&fb2[..fb2.find("<body>").unwrap()]).is_err());
+        let about = fb2.replace("<lang>", "<annotation><p>All of it</p></annotation><lang>");
+        let book = open(&about[..about.find("<body>").unwrap()]).unwrap();
+        assert!(book.unshown().truncated && book.spine().len() == 1);
     }
 }

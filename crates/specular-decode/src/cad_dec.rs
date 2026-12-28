@@ -180,14 +180,17 @@ impl Decoder for DwgDecoder {
         };
         let t0 = Instant::now();
         let dxf = convert(&program, &cfg.cache, source.bytes())?;
-        let scene =
-            specular_cad::parse(&dxf, &specular_cad::Limits::default()).map_err(|e| match e {
-                specular_cad::CadError::TooLarge => DecodeError::TooLarge,
-                specular_cad::CadError::Malformed(m) => {
-                    DecodeError::Malformed(format!("converted DXF: {m}"))
-                }
-                _ => DecodeError::Malformed("the converter wrote no DXF".into()),
-            })?;
+        let limits = specular_cad::Limits::default();
+        let scene = crate::beside::with_outside(&source, |outside| {
+            specular_cad::parse_with(&dxf, &limits, outside)
+        })
+        .map_err(|e| match e {
+            specular_cad::CadError::TooLarge => DecodeError::TooLarge,
+            specular_cad::CadError::Malformed(m) => {
+                DecodeError::Malformed(format!("converted DXF: {m}"))
+            }
+            _ => DecodeError::Malformed("the converter wrote no DXF".into()),
+        })?;
         let ms = t0.elapsed().as_secs_f64() * 1e3;
         crate::dxf_dec::session(source, scene, Format::Dwg, ms)
     }

@@ -308,13 +308,23 @@ impl Default for PrepLimits {
 pub fn prepare(scene: Arc<VectorScene>, fonts: &Fonts, limits: PrepLimits) -> Prepared {
     let mut sheets: Vec<Arc<PreparedSheet>> = Vec::with_capacity(scene.sheets.len());
     let mut model: Option<Arc<Geometry>> = None;
+    let mut views: Vec<Arc<Geometry>> = Vec::new();
     let cells = build_cells(&scene, fonts, limits);
     for sheet in &scene.sheets {
         let geo = Arc::new(build(&scene, sheet, fonts, limits, &cells));
         if sheet.kind == SheetKind::Model && model.is_none() {
             model = Some(geo.clone());
+            for items in &sheet.views {
+                let at = items.first().and_then(|i| match &i.shape {
+                    Shape::Stroke { path, .. } => path.elements().first()?.end_point(),
+                    _ => None,
+                });
+                let origin = at.unwrap_or(Point::ORIGIN);
+                let geo = build_items(&scene, items, &[], origin, fonts, limits, &cells);
+                views.push(Arc::new(geo));
+            }
         }
-        sheets.push(Arc::new(sheet_passes(sheet, geo, model.as_ref())));
+        sheets.push(Arc::new(sheet_passes(sheet, geo, model.as_ref(), &views)));
     }
     let missing_fonts = crate::fonts::missing_fonts(fonts, &used_fonts(&scene));
     Prepared {
@@ -353,7 +363,12 @@ fn used_fonts(scene: &VectorScene) -> Vec<FontSpec> {
         .collect()
 }
 
-fn sheet_passes(sheet: &Sheet, own: Arc<Geometry>, model: Option<&Arc<Geometry>>) -> PreparedSheet {
+fn sheet_passes(
+    sheet: &Sheet,
+    own: Arc<Geometry>,
+    model: Option<&Arc<Geometry>>,
+    views: &[Arc<Geometry>],
+) -> PreparedSheet {
     let mut passes = Vec::new();
     if sheet.kind == SheetKind::Layout
         && let Some(model) = model
@@ -367,6 +382,10 @@ fn sheet_passes(sheet: &Sheet, own: Arc<Geometry>, model: Option<&Arc<Geometry>>
             if clip_rect.width() <= 0.0 || clip_rect.height() <= 0.0 {
                 continue;
             }
+            let model = vp.view.map_or(Some(model), |v| views.get(v as usize));
+            let Some(model) = model else {
+                continue;
+            };
             passes.push(Pass {
                 geometry: model.clone(),
                 transform: vp.transform * Affine::translate(model.origin.to_vec2()),

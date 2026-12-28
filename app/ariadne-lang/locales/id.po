@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "File kosong"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "Gambar {format} belum dapat ditampilkan; yang ditampilkan adalah kode sumber file"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "File tidak dapat ditampilkan sesuai formatnya; yang ditampilkan adalah kode sumber file"
 
@@ -1759,6 +1755,10 @@ msgstr "Microsoft Edge tidak tersedia untuk tata letak. Rumus ditampilkan sebaga
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "Microsoft Edge tidak dapat digunakan untuk tata letak. Diagram Mermaid ditampilkan sebagai teks sumber"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "File terlalu besar dan ditampilkan sebagai teks biasa"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/bulan"
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "Sumber daya"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/tahun"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

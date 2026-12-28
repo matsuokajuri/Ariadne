@@ -18,6 +18,7 @@ mod tokens;
 
 use std::collections::HashMap;
 use std::fmt;
+use std::rc::Rc;
 
 use kurbo::{BezPath, Rect};
 use specular_vector::{Shape, Sheet, SheetKind, SheetUnits, Units, VectorScene};
@@ -170,8 +171,33 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// Directions viewports may look from, in all.
+const MAX_VIEWS: usize = 16;
+
+/// The drawings a drawing refers to.
+pub struct Outside<'r> {
+    /// Reads one, by the path the drawing gives.
+    pub read: &'r dyn Fn(&str) -> Option<VectorScene>,
+    /// Whether the drawing itself is read for another one, which does not show what it only
+    /// overlays.
+    pub nested: bool,
+}
+
 /// Parses a whole drawing.
 pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
+    let none = Outside {
+        read: &|_| None,
+        nested: false,
+    };
+    parse_with(bytes, limits, &none)
+}
+
+/// [`parse`], with the drawings it refers to.
+pub fn parse_with(
+    bytes: &[u8],
+    limits: &Limits,
+    outside: &Outside<'_>,
+) -> Result<VectorScene, CadError> {
     if !is_dxf(&bytes[..bytes.len().min(4096)]) {
         return Err(CadError::NotDxf);
     }
@@ -222,24 +248,32 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
     b.pictures = doc::pictures(sec("OBJECTS"), &|s| dec.decode(s));
 
     // Blocks: names first (references can point forward), then contents.
-    let blocks = doc::blocks(sec("BLOCKS"), &|s| dec.decode(s));
+    let blocks = Rc::new(doc::blocks(sec("BLOCKS"), &|s| dec.decode(s)));
+    b.blocks = Rc::clone(&blocks);
     for (i, bd) in blocks.iter().enumerate() {
         b.block_map.entry(bd.name.to_lowercase()).or_insert(i);
         b.block_bases.push(bd.base);
     }
-    let mut templates: Vec<Vec<Node>> = Vec::with_capacity(blocks.len());
-    for bd in &blocks {
+    b.templates.resize_with(blocks.len(), Vec::new);
+    for (i, bd) in blocks.iter().enumerate() {
         let n = bd.name.to_ascii_lowercase();
         let space = if n.starts_with("*model_space") || n.starts_with("*paper_space") {
             Space::Top
         } else {
             Space::Block
         };
-        // External references (flag 4) have no contents here.
-        if bd.flags & 4 != 0 {
+        // External references (flag 4; 8: overlaid) have no contents here.
+        if bd.flags & build::XREF != 0 {
+            if bd.flags & 8 != 0 && outside.nested {
+                continue;
+            }
+            if let Some(other) = (outside.read)(&bd.path) {
+                b.templates[i] = b.adopt(&bd.name, other);
+                continue;
+            }
             b.warn(format!("external reference {} is not loaded", bd.name));
         }
-        templates.push(b.convert_all(&bd.ents, space));
+        b.templates[i] = b.convert_all(&bd.ents, space);
     }
 
     // Entities: model space, and the active layout's paper space (67 = 1).
@@ -249,6 +283,13 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
     let model_nodes = b.convert_all(&model_ents, Space::Top);
     let paper_nodes = b.convert_all(&paper_ents, Space::Top);
     let layouts = doc::layouts(sec("OBJECTS"), &|s| dec.decode(s));
+    // Model space again for each direction a viewport looks from.
+    let mut views = Vec::new();
+    for turn in b.views.clone().into_iter().take(MAX_VIEWS) {
+        b.at = Some(turn);
+        views.push(b.convert_all(&model_ents, Space::Top));
+    }
+    b.at = None;
 
     let layer0 = b.layer0();
     let mut counts: Vec<(String, u64)> = b.counts.drain().collect();
@@ -257,9 +298,9 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
         mut layers,
         linetypes,
         fonts,
-        layer_handles,
         block_map,
         warnings: bwarn,
+        templates,
         ..
     } = b;
 
@@ -394,11 +435,7 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
                 _ => None,
             })
         };
-        s.viewports = emit::viewports(
-            std::mem::take(&mut out.viewports),
-            &|h| layer_handles.get(&h).copied(),
-            &clip_of,
-        );
+        s.viewports = emit::viewports(std::mem::take(&mut out.viewports), &clip_of);
         s.items = out.items;
         s.extents = extents;
         s.paper = paper;
@@ -416,6 +453,29 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<VectorScene, CadError> {
             None => sheet_units(code),
         });
         sheets.push(s);
+    }
+
+    // Its items are counted for the plan view alone.
+    let counted: Vec<u64> = em.layers.iter().map(|l| l.items).collect();
+    let mut shown = 0;
+    for nodes in &views {
+        let mut out = emit::Out::default();
+        if em.sheet(nodes, &mut out).is_err() || em.finish(&mut out).is_err() {
+            break;
+        }
+        sheets[0].views.push(out.items);
+        shown += 1;
+    }
+    for (l, n) in em.layers.iter_mut().zip(counted) {
+        l.items = n;
+    }
+    let (_, layouts) = sheets.split_at_mut(1);
+    for vps in layouts.iter_mut().map(|s| &mut s.viewports) {
+        let all = vps.len();
+        vps.retain(|v| v.view.is_none_or(|v| v < shown));
+        if vps.len() < all {
+            em.warnings.push("some viewports are not shown".into());
+        }
     }
 
     let mut all_warnings = bwarn;

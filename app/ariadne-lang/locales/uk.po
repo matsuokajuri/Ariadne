@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "Файл порожній"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "Креслення {format} поки що не відображаються; показано вихідний текст файлу"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "Файл не вдається показати відповідно до його формату; показано вихідний текст файлу"
 
@@ -1759,6 +1755,10 @@ msgstr "Верстання за допомогою Microsoft Edge недосту
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "Не вдається використати Microsoft Edge для верстки. Діаграми Mermaid показано як вихідний текст"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "Файл завеликий, тому показаний як звичайний текст"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/міс."
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "Ресурси"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/рік"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

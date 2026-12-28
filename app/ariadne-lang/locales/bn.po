@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "ফাইলটি খালি"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "{format} ড্রয়িং এখনও দেখানো যায় না; ফাইলের সোর্স কোড দেখানো হচ্ছে"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "ফাইলটি এর ফরম্যাট অনুযায়ী দেখানো যায়নি; ফাইলের সোর্স কোড দেখানো হচ্ছে"
 
@@ -1759,6 +1755,10 @@ msgstr "বিন্যাসের জন্য Microsoft Edge পাওয়�
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "লেআউটের জন্য Microsoft Edge ব্যবহার করা যাচ্ছে না। Mermaid চিত্রগুলো মূল পাঠ্য হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "ফাইলটি অনেক বড়, তাই সাধারণ পাঠ্য হিসেবে দেখানো হচ্ছে"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/মাস"
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "রিসোর্স"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/বছর"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

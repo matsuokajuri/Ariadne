@@ -313,7 +313,7 @@ erf rwl x3f ",
     craft(" dwg dxf ", PLAN),
     craft(" gds ", &["klayout"]),
     craft(
-        " kicad_pcb kicad_sch sch ",
+        " kicad_pcb brd kicad_sch sch ",
         &["kicad", "pcbnew", "eeschema"],
     ),
     craft(" vsd vsdx vdx ", &["visio"]),

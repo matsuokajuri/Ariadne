@@ -1336,10 +1336,6 @@ msgid "文件为空"
 msgstr "Le fichier est vide"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
-msgstr "Les dessins {format} ne peuvent pas encore être affichés ; le code source du fichier est affiché"
-
-#: ariadne-read/src/lib.rs
 msgid "文件无法按其格式显示，当前显示文件源代码"
 msgstr "Le fichier ne peut pas être affiché selon son format ; le code source du fichier est affiché"
 
@@ -1759,6 +1755,10 @@ msgstr "Microsoft Edge n’est pas disponible pour la mise en page. Les formules
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
 msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page. Les diagrammes Mermaid sont affichés sous forme de texte source"
+
+#: ariadne-read/src/markdown.rs
+msgid "文件过大，按纯文本显示"
+msgstr "Le fichier est trop volumineux ; il est affiché en texte brut"
 
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
@@ -2291,6 +2291,10 @@ msgstr "{rate}/mois"
 #: ariadne-read/src/office/project.rs
 msgid "资源"
 msgstr "Ressources"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/年"
+msgstr "{rate}/an"
 
 #: ariadne-read/src/office/publisher.rs
 msgid "{n} 个文本框的内容无法读取"

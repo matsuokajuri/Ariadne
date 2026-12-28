@@ -7,11 +7,11 @@
 //!   from the embedded symbol library, and hierarchical sheets, each sheet a page.
 //!
 //! KiCad 5 and older schematics are rewritten the way KiCad 6 stores them and read as those
-//! ([`legacy`]). Boards of before S-expressions are recognised and refused by name
-//! ([`legacy_kind`]).
+//! ([`legacy`]), and so are the boards of before S-expressions ([`legacy_board`]).
 
 pub mod geom;
 pub mod legacy;
+pub mod legacy_board;
 pub mod pcb;
 pub mod sch;
 pub mod sexpr;
@@ -54,10 +54,6 @@ impl Default for Limits {
     }
 }
 
-/// Refusal of a board in the format before S-expressions.
-pub const LEGACY_BOARD: &str =
-    "Boards of 2012 and older are not supported: open the board in KiCad and save it.";
-
 fn skip_ws(head: &[u8]) -> &[u8] {
     let head = head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head);
     let n = head
@@ -97,12 +93,12 @@ pub fn head_version(head: &[u8]) -> Option<u64> {
     std::str::from_utf8(&digits).ok()?.parse().ok()
 }
 
-/// What a file of before S-expressions is: `EESchema Schematic File` schematics, which are
-/// read, and `PCBNEW-BOARD` boards and symbol libraries, which are not.
+/// What a file of before S-expressions is: `EESchema Schematic File` schematics and
+/// `PCBNEW-BOARD` boards, which are read, and symbol libraries, which are not.
 pub fn legacy_kind(head: &[u8]) -> Option<&'static str> {
     let s = skip_ws(head);
     if s.starts_with(b"PCBNEW-BOARD") {
-        return Some("KiCad 4 board");
+        return Some("KiCad 2013 board");
     }
     if s.starts_with(b"EESchema Schematic File") {
         return Some("KiCad 5 schematic");
@@ -188,7 +184,7 @@ mod tests {
         );
         assert_eq!(
             legacy_kind(b"PCBNEW-BOARD Version 1"),
-            Some("KiCad 4 board")
+            Some("KiCad 2013 board")
         );
         assert_eq!(board_release(20240108), "KiCad 8");
         assert_eq!(board_release(20210722), "KiCad 6");

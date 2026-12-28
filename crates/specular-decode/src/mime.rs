@@ -746,6 +746,8 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("drd", Some("application/x-excellon")),
     ("exc", None),
     ("kicad_pcb", Some("application/x-kicad-pcb")),
+    // Of 2013 and before (Eagle and Allegro name theirs so too).
+    ("brd", None),
     ("kicad_sch", Some("application/x-kicad-schematic")),
     // KiCad 5 and before (Eagle and gEDA name theirs so too, which the content tells apart).
     ("sch", Some("application/x-kicad-schematic")),

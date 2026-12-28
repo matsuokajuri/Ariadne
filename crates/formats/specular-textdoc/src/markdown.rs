@@ -468,6 +468,12 @@ fn fence_open(l: &str) -> Option<(char, usize, &str)> {
     Some((c, n, info.trim()))
 }
 
+/// What follows the three colons or more of a line that starts with them.
+fn colons(l: &str) -> Option<&str> {
+    let t = l.trim_start();
+    (indent(l) < 4 && t.starts_with(":::")).then(|| t.trim_start_matches(':').trim())
+}
+
 fn atx(l: &str) -> Option<(u32, &str)> {
     if indent(l) >= 4 {
         return None;
@@ -706,6 +712,7 @@ fn starts_block(l: &str) -> bool {
         || opens_formula(l)
         || thematic(l)
         || fence_open(l).is_some()
+        || colons(l) == Some("mermaid")
         || (indent(l) < 4 && (l.trim_start().starts_with('>') || block_start(l, false).is_some()))
         || list_marker(l)
             .is_some_and(|(n, _, _, rest)| !rest.trim().is_empty() && n.is_none_or(|n| n == 1))
@@ -757,6 +764,17 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
             }
             out.push_str(&painted(info, &code.join("\n")));
             out.push_str("</code></pre>\n");
+            continue;
+        }
+        // A chart between colons, as the wikis of Azure DevOps have it.
+        if colons(l) == Some("mermaid") {
+            let inside = &lines[i + 1..];
+            let n = inside.iter().position(|l| colons(l) == Some(""));
+            let n = n.unwrap_or(inside.len());
+            out.push_str("<pre><code class=\"language-mermaid\">");
+            out.push_str(&esc(&inside[..n].join("\n")));
+            out.push_str("</code></pre>\n");
+            i += n + 2;
             continue;
         }
         // Indented code.
@@ -2382,6 +2400,19 @@ mod tests {
         );
         assert!(h.contains("<pre><code>indented</code></pre>"), "{h}");
         assert!(h.contains("<hr/>"), "{h}");
+    }
+
+    #[test]
+    fn charts_between_colons() {
+        let chart = "<pre><code class=\"language-mermaid\">a --&gt; b\n\nc</code></pre>";
+        let out = html("text\n::: mermaid\na --> b\n\nc\n:::\nafter");
+        assert!(out.contains(chart), "{out}");
+        assert!(
+            out.contains("<p>text</p>") && out.contains("<p>after</p>"),
+            "{out}"
+        );
+        assert!(html(":::mermaid\nx").contains("language-mermaid"));
+        assert!(html("::: note\nx\n:::").contains("::: note"));
     }
 
     #[test]

@@ -8,6 +8,7 @@
 mod array_dec;
 mod asdf_dec;
 mod avif_dec;
+mod beside;
 mod bitmap;
 mod bpg_dec;
 mod braw_dec;
@@ -197,6 +198,7 @@ pub fn drawing_session(
 ) -> Result<Arc<dyn Session>> {
     dxf_dec::session(source, scene, format, parse_ms)
 }
+pub use beside::{Readers, Rgba8, set_readers, with_outside};
 pub use meta_locate::{Embedded, embedded_metadata};
 pub use occt_dec::{OcctConfig, occt_bridge, set_occt};
 pub use omero_dec::{OMERO_MAGIC, OmeroChannel, OmeroFacts, OmeroOpener, set_omero_opener};

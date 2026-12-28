@@ -11,14 +11,11 @@ use specular_vector::{
 };
 
 use crate::CadError;
-use crate::build::{ColorSpec, LtSpec, LwSpec, Node, Props};
-use crate::geom::M3;
+use crate::build::{ColorSpec, LtSpec, LwSpec, Node, Props, VpDef};
 
 /// What a block reference passes down to its contents.
 #[derive(Clone, Copy)]
 struct Ctx {
-    xf3: M3,
-    /// The plan view of `xf3`.
     xf: Affine,
     /// sqrt(|det|) of `xf`: how much the linetype pattern grows.
     scale: f64,
@@ -34,7 +31,6 @@ struct Ctx {
 impl Ctx {
     fn top() -> Ctx {
         Ctx {
-            xf3: M3::IDENTITY,
             xf: Affine::IDENTITY,
             scale: 1.0,
             layer: None,
@@ -80,7 +76,7 @@ pub(crate) const MAX_ELEMENTS: usize = 32_000_000;
 #[derive(Default)]
 pub(crate) struct Out {
     pub items: Vec<specular_vector::Item>,
-    pub viewports: Vec<(Rect, Affine, Vec<u64>, Option<u64>)>,
+    pub viewports: Vec<VpDef>,
     infinite: Vec<(Resolved, Point, Vec2, bool)>,
 }
 
@@ -161,27 +157,10 @@ impl<'n> Emitter<'n> {
     ) -> Result<(), CadError> {
         for n in nodes {
             match n {
-                Node::Draw {
-                    props,
-                    plane,
-                    shapes,
-                } => {
+                Node::Draw { props, shapes } => {
                     let r = self.resolve(props, ctx);
-                    let xf = if ctx.xf3.is_flat() {
-                        ctx.xf
-                    } else {
-                        // A tilted reference: back from the plan view to the entity's
-                        // plane, then through the reference in 3D.
-                        let p = M3::ocs(plane.n, plane.elev);
-                        let flat = p.plan();
-                        if flat.determinant().abs() > 1e-12 {
-                            (ctx.xf3 * p).plan() * flat.inverse()
-                        } else {
-                            ctx.xf
-                        }
-                    };
                     for s in shapes {
-                        let shape = transform(s, xf, &r);
+                        let shape = transform(s, ctx.xf, &r);
                         self.push(out, &r, shape)?;
                     }
                 }
@@ -204,10 +183,8 @@ impl<'n> Emitter<'n> {
                                 stack.pop();
                                 return Err(CadError::TooLarge);
                             }
-                            let xf3 = ctx.xf3 * *x;
-                            let xf = xf3.plan();
+                            let xf = ctx.xf * *x;
                             let inner = Ctx {
-                                xf3,
                                 xf,
                                 scale: xf.determinant().abs().sqrt(),
                                 layer: Some(r.layer),
@@ -245,8 +222,7 @@ impl<'n> Emitter<'n> {
                 }
                 Node::Viewport(v) => {
                     if stack.is_empty() {
-                        out.viewports
-                            .push((v.paper, v.transform, v.frozen.clone(), v.clip));
+                        out.viewports.push((**v).clone());
                     }
                 }
             }
@@ -290,20 +266,29 @@ impl<'n> Emitter<'n> {
 }
 
 fn transform(s: &Shape, xf: Affine, r: &Resolved) -> Shape {
+    let mut out = moved(s, xf);
+    if let Shape::Stroke { weight, dash, .. } = &mut out {
+        *weight = r.lw;
+        *dash = r.lt.map(|linetype| Dash {
+            linetype,
+            scale: r.lt_scale,
+        });
+    }
+    out
+}
+
+pub(crate) fn moved(s: &Shape, xf: Affine) -> Shape {
     let id = xf == Affine::IDENTITY;
     match s {
-        Shape::Stroke { path, .. } => {
+        Shape::Stroke { path, weight, dash } => {
             let mut path = path.clone();
             if !id {
                 path.apply_affine(xf);
             }
             Shape::Stroke {
                 path,
-                weight: r.lw,
-                dash: r.lt.map(|linetype| Dash {
-                    linetype,
-                    scale: r.lt_scale,
-                }),
+                weight: *weight,
+                dash: *dash,
             }
         }
         Shape::Fill { path, even_odd } => {
@@ -423,19 +408,18 @@ fn text_bounds(t: &TextBlock) -> Option<Rect> {
     bounds_of(corners.iter().map(|&c| t.transform * c))
 }
 
-/// A sheet's viewports with frozen-layer handles mapped to layer indices and the clip
-/// entity looked up among the sheet's own items.
+/// A sheet's viewports with the clip entity looked up among the sheet's own items.
 pub(crate) fn viewports(
-    raw: Vec<(Rect, Affine, Vec<u64>, Option<u64>)>,
-    layer_of_handle: &dyn Fn(u64) -> Option<u32>,
+    raw: Vec<VpDef>,
     clip_of_handle: &dyn Fn(u64) -> Option<BezPath>,
 ) -> Vec<Viewport> {
     raw.into_iter()
-        .map(|(paper, transform, frozen, clip)| Viewport {
-            paper,
-            transform,
-            frozen_layers: frozen.into_iter().filter_map(layer_of_handle).collect(),
-            clip: clip.and_then(clip_of_handle),
+        .map(|v| Viewport {
+            paper: v.paper,
+            transform: v.transform,
+            frozen_layers: v.frozen,
+            clip: v.clip.and_then(clip_of_handle),
+            view: v.view,
         })
         .collect()
 }

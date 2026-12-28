@@ -7,11 +7,12 @@ use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::sync::Arc;
 
-use acadrust::entities::{EntityType, Line, LwPolyline, LwVertex};
+use acadrust::entities::{EntityType, ExtendedEntityData, Line, Polyline3D};
 use acadrust::io::dwg::{DwgReadOptions, DwgReader};
 use acadrust::types::DxfVersion;
 use acadrust::types::Vector3;
 use acadrust::{CadDocument, DxfReader, DxfWriter};
+use specular_cad::Outside;
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::VectorScene;
 use specular_decode::{DecodeError, Format, Result, Session};
@@ -45,7 +46,7 @@ pub fn is_dwg(b: &[u8]) -> bool {
 
 pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     let t = std::time::Instant::now();
-    let scene = read(source.bytes())?;
+    let scene = specular_decode::with_outside(source, |o| read(source.bytes(), o))?;
     specular_decode::drawing_session(
         Arc::clone(source),
         scene,
@@ -54,9 +55,28 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     )
 }
 
+/// 别的图纸引用的图纸；普通的 DXF 不用管。
+pub fn outside(b: &[u8], outside: &Outside<'_>) -> Option<VectorScene> {
+    if is_dwg(b) {
+        read(b, outside).ok()
+    } else {
+        read_dxf(b, outside)
+    }
+}
+
 /// DXF 里有上游不画的对象（插件的、三维实体），也走这条路；没有就返回 `None`。
 pub fn open_dxf(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
-    let (b, t) = (source.bytes(), std::time::Instant::now());
+    let t = std::time::Instant::now();
+    let scene = specular_decode::with_outside(source, |o| read_dxf(source.bytes(), o))?;
+    Some(specular_decode::drawing_session(
+        Arc::clone(source),
+        scene,
+        Format::Dxf,
+        t.elapsed().as_secs_f64() * 1e3,
+    ))
+}
+
+fn read_dxf(b: &[u8], outside: &Outside<'_>) -> Option<VectorScene> {
     let names: [&[u8]; 7] = [
         b"ACAD_PROXY_ENTITY",
         b"\nTCH_",
@@ -75,18 +95,13 @@ pub fn open_dxf(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         .read()
         .ok()?;
     let version = specular_cad::parse_header_only(b).ok()?.version;
-    let mut scene = scene(doc).ok()?;
+    let mut scene = scene(doc, outside).ok()?;
     scene.release = specular_cad::release_name(&version).map(Into::into);
     scene.version = version;
-    Some(specular_decode::drawing_session(
-        Arc::clone(source),
-        scene,
-        Format::Dxf,
-        t.elapsed().as_secs_f64() * 1e3,
-    ))
+    Some(scene)
 }
 
-fn read(b: &[u8]) -> Result<VectorScene> {
+fn read(b: &[u8], outside: &Outside<'_>) -> Result<VectorScene> {
     let name = version(b).ok_or_else(|| crate::told(t!("不支持此版本的 DWG")))?;
     let bad = |e: String| DecodeError::Malformed(format!("AutoCAD {name} DWG: {e}"));
     let options = DwgReadOptions::failsafe().without_roundtrip_data();
@@ -94,7 +109,7 @@ fn read(b: &[u8]) -> Result<VectorScene> {
         .read()
         .map_err(|e| bad(e.to_string()))?;
     let damaged = damaged(&doc);
-    let mut scene = scene(doc).map_err(bad)?;
+    let mut scene = scene(doc, outside).map_err(bad)?;
     scene.warnings.extend(damaged);
     scene.format = "DWG".into();
     scene.version = String::from_utf8_lossy(&b[..6]).into_owned();
@@ -118,7 +133,7 @@ fn damaged(doc: &CadDocument) -> Option<String> {
 }
 
 /// 补上没有的，在内存里写成 DXF，再读成要画的东西。
-fn scene(mut doc: CadDocument) -> std::result::Result<VectorScene, String> {
+fn scene(mut doc: CadDocument, outside: &Outside<'_>) -> std::result::Result<VectorScene, String> {
     // 老版本用别的名字称呼同样的代码页；找 SHX 大字体时要靠它。
     let same = match doc.header.code_page.to_ascii_uppercase().as_str() {
         "GB2312" => "ANSI_936",
@@ -140,8 +155,8 @@ fn scene(mut doc: CadDocument) -> std::result::Result<VectorScene, String> {
     if let Some(p) = std::env::var_os("ARIADNE_DXF") {
         let _ = std::fs::write(p, &dxf);
     }
-    let mut scene =
-        specular_cad::parse(&dxf, &specular_cad::Limits::default()).map_err(|e| e.to_string())?;
+    let mut scene = specular_cad::parse_with(&dxf, &specular_cad::Limits::default(), outside)
+        .map_err(|e| e.to_string())?;
     scene.warnings.extend(lost);
     Ok(scene)
 }
@@ -170,6 +185,16 @@ fn plain(doc: &mut CadDocument) -> Vec<String> {
                     proxy::parts(&u.common, look.as_deref(), &style, enc),
                     u.dxf_name.clone(),
                 )
+            }
+            // 沿弧文字和 RTEXT，没存样子的由查看器照内容画。
+            EntityType::Extended(x)
+                if x.common.graphic_data.is_none()
+                    && matches!(
+                        x.data,
+                        ExtendedEntityData::ArcAlignedText(_) | ExtendedEntityData::RemoteText(_)
+                    ) =>
+            {
+                continue;
             }
             EntityType::Extended(x) => (
                 proxy::parts(&x.common, x.common.graphic_data.as_deref(), &style, enc),
@@ -225,13 +250,11 @@ fn solid(e: &EntityType, d: Option<acadrust::entities::acis::SatDocument>) -> Ve
                 ..Default::default()
             });
         }
-        EntityType::LwPolyline(LwPolyline {
+        // 高度也要：布局里可能有从侧面看的视口。
+        let points = l.iter().map(|p| Vector3::new(p[0], p[1], p[2])).collect();
+        EntityType::Polyline3D(Polyline3D {
             common: common(),
-            vertices: l
-                .iter()
-                .map(|p| LwVertex::from_coords(p[0], p[1]))
-                .collect(),
-            ..Default::default()
+            ..Polyline3D::from_points(points)
         })
     };
     acis::edges(&d).into_iter().map(line).collect()
@@ -245,6 +268,59 @@ mod tests {
     use specular_decode::drawing::specular_vector::Shape;
 
     use super::*;
+
+    /// 不看旁边的文件。
+    fn alone(b: &[u8]) -> VectorScene {
+        let none = Outside {
+            read: &|_| None,
+            nested: false,
+        };
+        read(b, &none).unwrap()
+    }
+
+    /// 外部参照的图纸在另一个文件里，存的是别处的路径。
+    #[test]
+    fn drawings_referred_to_are_beside_it() {
+        use acadrust::entities::Insert;
+        use acadrust::tables::BlockRecord;
+        let dir = std::env::temp_dir().join(format!("ariadne-xref-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let line = |to: f64| {
+            EntityType::Line(Line {
+                end: Vector3::new(to, to, 0.0),
+                ..Default::default()
+            })
+        };
+        let mut axes = CadDocument::new();
+        axes.version = DxfVersion::AC1032;
+        axes.add_entity(line(30.0)).unwrap();
+        std::fs::write(
+            dir.join("轴网.dwg"),
+            DwgWriter::write_to_vec(&axes).unwrap(),
+        )
+        .unwrap();
+        let mut plan = CadDocument::new();
+        plan.version = DxfVersion::AC1032;
+        let mut block = BlockRecord::new("轴网");
+        block.flags.is_xref = true;
+        block.xref_path = "..\\公共\\轴网.dwg".into();
+        block.handle = plan.allocate_handle();
+        block.block_entity_handle = plan.allocate_handle();
+        block.block_end_handle = plan.allocate_handle();
+        plan.block_records.add(block).unwrap();
+        plan.add_entity(line(10.0)).unwrap();
+        let at = Vector3::new(100.0, 0.0, 0.0);
+        plan.add_entity(EntityType::Insert(Insert::new("轴网", at)))
+            .unwrap();
+        let path = dir.join("平面.dwg");
+        std::fs::write(&path, DwgWriter::write_to_vec(&plan).unwrap()).unwrap();
+        let session = crate::open(Arc::new(Source::open(&path).unwrap())).unwrap();
+        let scene = &session.drawing().unwrap().prepared.scene;
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(scene.warnings.is_empty(), "{:?}", scene.warnings);
+        assert_eq!(scene.sheets[0].items.len(), 2);
+        assert_eq!(scene.sheets[0].extents.unwrap().x1, 130.0);
+    }
 
     /// 汉字、实体，各个版本写一遍再读回来。
     #[test]
@@ -265,7 +341,7 @@ mod tests {
             d.add_entity(EntityType::Solid3D(s)).unwrap();
             let b = DwgWriter::write_to_vec(&d).unwrap();
             assert!(is_dwg(&b), "{v:?}");
-            let scene = read(&b).unwrap();
+            let scene = alone(&b);
             let items = &scene.sheets[0].items;
             let text = items.iter().any(
                 |i| matches!(&i.shape, Shape::Text(t) if format!("{t:?}").contains("一层平面图")),
@@ -304,7 +380,7 @@ mod tests {
         d.objects
             .insert(file.handle, ObjectType::ImageDefinition(file));
         d.add_entity(EntityType::RasterImage(image)).unwrap();
-        let scene = read(&DwgWriter::write_to_vec(&d).unwrap()).unwrap();
+        let scene = alone(&DwgWriter::write_to_vec(&d).unwrap());
         let name = scene.sheets[0].items.iter().find_map(|i| match &i.shape {
             Shape::Picture { picture, .. } => Some(picture.name.clone()),
             _ => None,

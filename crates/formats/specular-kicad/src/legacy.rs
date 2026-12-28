@@ -23,7 +23,7 @@ fn mm(v: f64) -> f64 {
 }
 
 /// The fields of a line: blank separated, or in double quotes (with `\"`).
-fn fields(line: &str) -> Vec<String> {
+pub(crate) fn fields(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut it = line.chars().peekable();
     while let Some(c) = it.next() {
@@ -54,7 +54,7 @@ fn fields(line: &str) -> Vec<String> {
     out
 }
 
-fn num(f: &[String], i: usize) -> f64 {
+pub(crate) fn num(f: &[String], i: usize) -> f64 {
     f.get(i)
         .and_then(|s| s.parse::<f64>().ok())
         .filter(|v| v.is_finite())
@@ -71,7 +71,7 @@ fn numbers(line: &str, n: usize) -> Option<Vec<f64>> {
 }
 
 /// `s` as a quoted string of an S-expression.
-fn quote(s: &str) -> String {
+pub(crate) fn quote(s: &str) -> String {
     let mut q = String::with_capacity(s.len() + 2);
     q.push('"');
     for c in s.chars() {
@@ -136,7 +136,7 @@ fn effects(size: f64, bold: bool, italic: bool, justify: &str, hide: bool) -> St
 }
 
 /// `L`/`R` and `T`/`B` as a justification.
-fn justify(h: Option<char>, v: Option<char>) -> String {
+pub(crate) fn justify(h: Option<char>, v: Option<char>) -> String {
     let h = match h {
         Some('L') => "left",
         Some('R') => "right",

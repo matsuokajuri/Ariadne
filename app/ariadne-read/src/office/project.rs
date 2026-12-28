@@ -1,4 +1,4 @@
-//! Microsoft Project 的计划：任务表和甘特图，另有任务的其他信息、资源各一份表。
+//! Microsoft Project 的计划（`.mpp`，和拿来交换的 XML、MPX）：任务表和甘特图，另有任务的其他信息、资源各一份表。
 
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -8,12 +8,13 @@ use ariadne_lang::Key;
 use specular_core::Source;
 use specular_decode::{DecodeError, Result, Session};
 use specular_project::{Constraint, Duration, Error, Kind, LinkKind, Project, ResourceKind};
-use specular_project::{Task, Time, Unit, Value, sniff};
+use specular_project::{Task, Time, Unit, Value, read_mpx, read_xml, sniff, sniff_xml};
 
 use super::draw::r2;
-use super::old::rtf;
+use super::old::{rtf, xml_text};
 use super::sheaf::{Lacks, Press, Sheaf, Sheet};
 use super::xml::{El, Package, escape};
+use crate::plain;
 
 /// 甘特图一行多高、表头多高，磅。
 const ROW: f64 = 17.0;
@@ -26,11 +27,32 @@ const TITLE: f64 = 40.0;
 /// 所有页上一共画多少条连线；一条线经过几页就算几条。
 const LINES: usize = 300_000;
 
+/// Project 写给别的软件看的 XML。
+pub fn is_xml(b: &[u8]) -> bool {
+    b.iter().take(64).any(|c| *c == b'<') && sniff_xml(&xml_text(&b[..b.len().min(8192)]))
+}
+
+/// 照文件的写法读：平常的 `.mpp`，和拿来交换的 XML、MPX。
+fn read(source: &Arc<Source>) -> Option<specular_project::Result<Project>> {
+    let b = source.bytes();
+    if sniff(b) {
+        Some(specular_project::open(b))
+    } else if is_xml(b) {
+        Some(read_xml(&xml_text(b)))
+    } else if b.starts_with(b"MPX") {
+        let text = plain::source_file(source, false).ok()?;
+        Some(read_mpx(&text.head_text(usize::MAX)))
+    } else {
+        None
+    }
+}
+
 /// 不是 Project 的文件返回 `None`。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
-    sniff(source.bytes()).then(|| {
-        let press = Press::start();
-        let plan = specular_project::open(source.bytes()).map_err(why)?;
+    let plan = read(source)?;
+    let press = Press::start();
+    let show = || {
+        let plan = plan.map_err(why)?;
         let (sheets, crowded) = sheets(&plan);
         let sheaf = Sheaf {
             sheets,
@@ -39,7 +61,8 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             ..Sheaf::default()
         };
         press.bind(source, sheaf, lacks(&plan, crowded))
-    })
+    };
+    Some(show())
 }
 
 fn why(e: Error) -> DecodeError {
@@ -54,6 +77,9 @@ fn why(e: Error) -> DecodeError {
 fn lacks(p: &Project, crowded: bool) -> Lacks {
     let m = &p.missing;
     let mut told = Vec::new();
+    if m.end {
+        told.push(t!("文件不完整，末尾数据缺失").into());
+    }
     if m.tasks > 0 {
         told.push(tf!("{n} 个任务的数据损坏，未显示", n = m.tasks));
     }
@@ -99,6 +125,7 @@ fn long(d: Duration) -> String {
         Unit::Days => tf!("{n} 天", n),
         Unit::Weeks => tf!("{n} 周", n),
         Unit::Months => tf!("{n} 个月", n),
+        Unit::Years => tf!("{n} 个月", n = plain(d.value * 12.0)),
         Unit::Percent => format!("{n}%"),
     };
     if d.elapsed {
@@ -941,6 +968,7 @@ fn resources(p: &Project) -> Vec<Sheet> {
                 Some(Unit::Days) => tf!("{rate}/天", rate = v),
                 Some(Unit::Weeks) => tf!("{rate}/周", rate = v),
                 Some(Unit::Months) => tf!("{rate}/月", rate = v),
+                Some(Unit::Years) => tf!("{rate}/年", rate = v),
                 Some(Unit::Percent) | None => v,
             }
         });
@@ -1037,6 +1065,69 @@ mod tests {
             names: Vec::new(),
             missing: specular_project::Missing::default(),
         }
+    }
+
+    /// 拿来交换的两种写法，断在半路的也说明白。
+    #[test]
+    fn plans_for_other_programs_open() {
+        let task = |id: i32, name: &str| {
+            format!(
+                "<Task><UID>{id}</UID><ID>{id}</ID><Name>{name}</Name><OutlineLevel>1</OutlineLevel>\
+                 <Start>2026-09-14T08:00:00</Start><Finish>2026-09-15T17:00:00</Finish>\
+                 <Duration>PT16H0M0S</Duration><DurationFormat>7</DurationFormat></Task>"
+            )
+        };
+        let xml = format!(
+            "<?xml version=\"1.0\"?><Project xmlns=\"http://schemas.microsoft.com/project\">\
+             <Title>盖房子</Title><Tasks>{}{}</Tasks></Project>",
+            task(1, "打地基"),
+            task(2, "砌墙")
+        );
+        let text = |s: &dyn Session| -> String {
+            let page = s.page_text(&specular_core::CancelToken::new()).unwrap();
+            page.unwrap().chars.iter().collect()
+        };
+        let open = |name: &str, b: &[u8]| crate::open(Arc::new(Source::from_vec(name, b.to_vec())));
+        let wide: Vec<u8> = "\u{FEFF}"
+            .chars()
+            .chain(xml.chars())
+            .flat_map(|c| (c as u16).to_le_bytes())
+            .collect();
+        let mpx = encoding_rs::GBK.encode(
+            "MPX,Microsoft Project for Windows,4.0,ANSI\r\n12,2,1,480,-,:,,,20,0\r\n\
+             30,盖房子,某某建筑公司,,,2026-09-14 08:00,2026-09-15 17:00\r\n\
+             61,90,1,3,40,50,51\r\n\
+             70,1,打地基,1,2d,2026-09-14 08:00,2026-09-15 17:00\r\n\
+             70,2,砌墙,1,2d,2026-09-14 08:00,2026-09-15 17:00\r\n",
+        );
+        let cut = xml.find("</Name><OutlineLevel>1</OutlineLevel>").unwrap();
+        let cut = &xml[..cut + xml[cut..].find("<Task>").unwrap()];
+        if !crate::web::ready() {
+            return;
+        }
+        for (name, b, count, told) in [
+            ("计划.xml", xml.as_bytes(), 2, None),
+            ("计划.xml", &wide, 2, None),
+            ("计划.mpx", &mpx.0, 2, None),
+            (
+                "计划.xml",
+                cut.as_bytes(),
+                1,
+                Some("文件不完整，末尾数据缺失"),
+            ),
+        ] {
+            let s = open(name, b).unwrap();
+            let all = text(&*s);
+            for want in ["盖房子", "打地基", "砌墙"].iter().take(count + 1) {
+                assert!(all.contains(want), "{name}: {want}: {all}");
+            }
+            assert!(all.contains("2026-09-15 17:00"), "{all}");
+            let missing = crate::missing(&*s, false);
+            assert_eq!(missing.first().map(String::as_str), told, "{name}");
+        }
+        // 别的 XML 还是照样显示源代码。
+        let build = br#"<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"/>"#;
+        assert!(!is_xml(build));
     }
 
     #[test]
