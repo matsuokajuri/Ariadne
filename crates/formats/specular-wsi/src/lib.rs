@@ -27,8 +27,8 @@
 //!   joints, [`bif`]), 3DHISTECH MIRAX (`.mrxs` with `Slidedat.ini`, `Index.dat` and data
 //!   files, [`mrxs`]) and Olympus/Evident VSI (the `.vsi` and its `.ets` frame files,
 //!   [`vsi`]).
-//! - External readers ([`external`]): Zeiss CZI, whose regions libCZI reads in Specular's
-//!   sandboxed decode host; this crate gives them levels, compositing and the slide model.
+//! - External readers ([`external`]): Zeiss CZI, whose regions `specular_micro::czi` reads;
+//!   this crate gives them levels, compositing and the slide model.
 //!
 //! Multi-channel images (fluorescence) are composited in their channels' colours with each
 //! channel's display window (from the file, else from its coarsest level's histogram).
@@ -154,7 +154,7 @@ pub enum Vendor {
     Mirax,
     /// Olympus/Evident cellSens VSI.
     Olympus,
-    /// Zeiss CZI (ZEN, Axioscan), through libCZI.
+    /// Zeiss CZI (ZEN, Axioscan).
     Zeiss,
 }
 

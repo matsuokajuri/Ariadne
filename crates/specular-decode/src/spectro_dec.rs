@@ -31,6 +31,7 @@ fn err(e: specular_micro::Error) -> DecodeError {
         E::TooLarge => DecodeError::TooLarge,
         E::NeedsMemory(n) => DecodeError::NeedsMemory(n),
         E::NoImage => DecodeError::Unsupported("no frames in the file".into()),
+        E::Cancelled => DecodeError::Cancelled,
     }
 }
 

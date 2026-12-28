@@ -186,6 +186,7 @@ export component AppWindow inherits Window {
 
     callback act(string);
     callback key(string, bool, bool, bool) -> bool;
+    callback key-up(string);
     callback wheel(length, length, length, length, bool) -> bool;
     // 最后一个：按着右键或 Shift
     callback drag(length, length, bool);
@@ -296,6 +297,7 @@ export component AppWindow inherits Window {
             if (e.text == Key.Tab || e.text == Key.Backtab) { root.stirred(); }
             root.key(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift) ? accept : reject
         }
+        key-released(e) => { root.key-up(e.text); reject }
     }
     forward-focus: keys;
     init => { P.window-width = root.width; }
@@ -420,7 +422,7 @@ export component AppWindow inherits Window {
             property <bool> slides;
             property <bool> right;
             mouse-cursor: root.bare && root.idle ? none : root.measures && Side.ruler ? crosshair
-                : root.reads && Doc.pointer == 2 ? pointer : root.reads && Doc.pointer == 1 ? text : default;
+                : (root.desk == Desk.flash && Side.pointing) || (root.reads && Doc.pointer == 2) ? pointer : root.reads && Doc.pointer == 1 ? text : default;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.move) {
                     Side.hovered(self.mouse-x, self.mouse-y);
@@ -1078,7 +1080,7 @@ export component AppWindow inherits Window {
                         : root.desk == Desk.font ? Icons.letters : root.desk == Desk.model ? Icons.cube
                         : root.desk == Desk.drawing ? Icons.plan : root.desk == Desk.map ? Icons.map
                         : root.desk == Desk.scan ? Icons.scan : root.desk == Desk.music ? Icons.note
-                        : root.desk == Desk.midi ? Icons.keys : root.desk == Desk.video ? Icons.movie : Icons.document;
+                        : root.desk == Desk.midi ? Icons.keys : root.desk == Desk.video || root.desk == Desk.flash ? Icons.movie : Icons.document;
                 }
             }
             Label { accessible-id: "role:heading"; text: Options.open ? T.t("设置") : root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
@@ -1104,6 +1106,16 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.picture && root.parts.length > 1 && !root.full: Tool { tip: T.t("图层和尺寸"); keys: "L"; icon: Icons.layers; lit: Side.panel == 3; clicked => { Side.toggle-panel(3); } }
 
                 if root.desk == Desk.scan && Side.has-window && !root.full: Tool { tip: T.t("窗宽和窗位"); keys: "L"; icon: Icons.contrast; lit: Side.panel == 4; clicked => { Side.toggle-panel(4); } }
+
+                if root.desk == Desk.flash: HorizontalLayout {
+                    spacing: 2px;
+                    Tool { tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; filled: true; enabled: root.can-play; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
+                    Tool { tip: T.t("从头播放"); keys: "Home"; enabled: root.can-play; icon: Icons.prev; clicked => { root.act("again"); } }
+                    Tool { tip: T.t("键盘操作动画"); keys: "K"; enabled: root.can-play; icon: Icons.keyboard; lit: Side.keyed; clicked => { root.act("keyed"); } }
+                    if root.cramped: Tool { tip: root.muted ? T.t("取消静音") : T.t("静音"); keys: "M"; icon: root.muted || root.volume == 0 ? Icons.muted : Icons.sound; clicked => { root.act("mute"); } }
+                    if !root.cramped: Volume { value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
+                    Rectangle { width: 6px; }
+                }
 
                 if root.desk == Desk.model: Tool { tip: T.t("自动旋转"); keys: "空格"; icon: Icons.spin; lit: Side.spinning; clicked => { root.act("play"); } }
                 if root.desk == Desk.model && root.ways.length > 0 && !root.full: Tool { tip: T.t("视角和显示方式"); keys: "L"; icon: Icons.cube; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
@@ -1340,18 +1352,23 @@ export component AppWindow inherits Window {
             padding-top: 4px;
             padding-bottom: 4px;
             if root.can-play || root.desk == Desk.model: MenuRow {
-                text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned ? T.t("播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放");
+                text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned || root.desk == Desk.flash ? T.t("播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放");
                 keys: "空格";
                 on: root.desk == Desk.model && Side.spinning;
                 clicked => { root.menu = 0; root.act("play"); }
             }
+            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("从头播放"); keys: "Home"; clicked => { root.menu = 0; root.act("again"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("上一帧"); keys: ","; clicked => { root.menu = 0; root.act("frame-back"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("下一帧"); keys: "."; clicked => { root.menu = 0; root.act("frame-next"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("键盘操作动画"); keys: "K"; on: Side.keyed; clicked => { root.menu = 0; root.act("keyed"); } }
+            if root.desk == Desk.flash && root.can-play: MenuLine { }
             if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
             if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
             if tuned && root.can-play: MenuLine { }
             if tuned && root.can-play: MenuRow { text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
             if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
             if root.desk == Desk.video: MenuRow { text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
-            if tuned: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
+            if tuned || root.desk == Desk.flash: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
             if root.turnable: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
             if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
             if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: root.goes-wide ? T.t("适合宽度") : T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
@@ -1359,7 +1376,7 @@ export component AppWindow inherits Window {
             if root.measures: MenuRow { text: T.t("测量"); keys: "D"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
             if root.measures && Side.ruler && Side.swatch-text != "": MenuRow { text: T.t("复制颜色值"); note: Side.swatch-text; clicked => { root.menu = 0; root.act("copy-color"); } }
             MenuLine { }
-            if root.copies && root.has-picture: MenuRow { text: root.desk == Desk.video ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
+            if root.copies && root.has-picture: MenuRow { text: root.desk == Desk.video || root.desk == Desk.flash ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
             if !root.full: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
             MenuRow { text: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
             MenuLine { }

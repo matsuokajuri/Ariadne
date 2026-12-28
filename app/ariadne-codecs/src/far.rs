@@ -203,6 +203,9 @@ struct Video {
     held: Held,
     /// 文件说颜色用满整个范围（DNxHD 的流里自己不写）。
     full: bool,
+    /// 几帧一起解的解码器，除了要画面的那一包还可以先送几包；已经送了、还没取的有几包。
+    ahead: usize,
+    started: usize,
 }
 
 pub fn pictures(t: &VideoTrack) -> Result<Box<dyn Pictures>, String> {
@@ -235,8 +238,14 @@ pub fn pictures(t: &VideoTrack) -> Result<Box<dyn Pictures>, String> {
     let how = Out::ask(Op::Pictures)
         .text(name.unwrap_or_default())
         .bytes(&s.pack());
-    let (held, _) = Held::open(how, Vec::new())?;
-    Ok(Box::new(Video { held, full }))
+    let (held, b) = Held::open(how, Vec::new())?;
+    let ahead = In(&b).size().unwrap_or(0).min(16);
+    Ok(Box::new(Video {
+        held,
+        full,
+        ahead,
+        started: 0,
+    }))
 }
 
 impl Video {
@@ -263,6 +272,10 @@ impl Pictures for Video {
     fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, DecodeError> {
         let r = self.held.ask(Op::Picture, &[data]);
         let b = r.map_err(DecodeError::Unsupported)?;
+        if b.is_none() {
+            // 停了，另开了一个：先送过去的都没了。
+            self.started = 0;
+        }
         let p = b.and_then(|b| self.frame(&b));
         if p.is_none() {
             specular_log::debug!(target: specular_log::DECODE, "video: no picture from this packet");
@@ -270,7 +283,39 @@ impl Pictures for Video {
         Ok(p)
     }
 
+    fn decode_with<'a>(
+        &mut self,
+        data: &[u8],
+        next: &dyn Fn(usize) -> Option<Cow<'a, [u8]>>,
+    ) -> Result<Option<VideoFrame>, DecodeError> {
+        // 空的一包没有画面，也送不进去；前面的到这里都取完了。
+        if self.ahead == 0 || data.is_empty() {
+            return self.decode(data);
+        }
+        // 从手上这一包起，补到够数；手上这一包往往上次就送过了。
+        while self.started <= self.ahead {
+            let later = if self.started == 0 {
+                Some(Cow::Borrowed(data))
+            } else {
+                next(self.started)
+            };
+            let Some(b) = later.filter(|b| !b.is_empty()) else {
+                break;
+            };
+            let r = self.held.ask(Op::Ahead, &[&b]);
+            if r.map_err(DecodeError::Unsupported)?.is_none() {
+                // 停了，另开了一个：送过的都没了。
+                self.started = 0;
+                return Ok(None);
+            }
+            self.started += 1;
+        }
+        self.started -= 1;
+        self.decode(&[])
+    }
+
     fn reset(&mut self) {
+        self.started = 0;
         let _ = self.held.ask(Op::Reset, &[]);
     }
 }

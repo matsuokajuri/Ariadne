@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
@@ -100,7 +99,7 @@ impl Texts {
             let s = loader::leaf(&self.doc, n).ok()?;
             s.page_text(cancel)?.ok()
         };
-        let t = catch_unwind(AssertUnwindSafe(read)).ok().flatten();
+        let t = crate::room::within(read).ok().flatten();
         if t.is_none() && cancel.is_cancelled() {
             return None;
         }

@@ -8,6 +8,8 @@ use specular_core::{CancelToken, Raster, Source};
 use specular_decode::{DecodeRequest, Session};
 
 fn main() {
+    // 环境变量 SPECULAR_LOG 说记到多细。
+    specular_log::init(None);
     ariadne_read::install();
     let mut args = std::env::args().skip(1);
     let (Some(file), Some(out)) = (args.next(), args.next()) else {

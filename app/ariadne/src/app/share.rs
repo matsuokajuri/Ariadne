@@ -108,7 +108,7 @@ impl App {
     /// 正看着的能不能当成一张图片复制。
     pub(super) fn is_photo(&self) -> bool {
         self.item.as_ref().is_some_and(|i| match i.desk {
-            Desk::Picture | Desk::Scan | Desk::Video => true,
+            Desk::Picture | Desk::Scan | Desk::Video | Desk::Flash => true,
             Desk::Map => i.sheet.is_none(),
             _ => false,
         })
@@ -120,13 +120,14 @@ impl App {
             return;
         };
         let frame = self.frame.clone().filter(|_| self.playing.is_some());
+        let live = self.flash.as_ref().and_then(|f| f.last.clone());
         // 画面还没有出来。
         if self.loading || (i.levels.is_empty() && frame.is_none()) {
             return;
         }
         let shot = Shot {
             session: Arc::clone(&i.session),
-            whole: i.levels.first().filter(|_| !self.reduced()).cloned(),
+            whole: live.or_else(|| i.levels.first().filter(|_| !self.reduced()).cloned()),
             frame,
             ratio: i.size.0 / i.size.1.max(1.0),
             turns: self.turns,

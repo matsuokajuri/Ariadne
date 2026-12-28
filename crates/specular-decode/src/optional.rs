@@ -42,9 +42,8 @@ pub enum OptionalId {
     /// runs it registers itself with [`set_occt_bridge`]; without one the page lists it as
     /// not available yet.
     OpenCascade,
-    /// Zeiss CZI microscopy files through libCZI (LGPL-3.0, the user's own install), loaded
-    /// by the sandboxed decode host through Specular's bridge. Found by its library on disk
-    /// ([`crate::find_czi`]).
+    /// Zeiss CZI microscopy files through libCZI (LGPL-3.0, the user's own install). No longer
+    /// used: `specular-micro` reads them.
     Czi,
     /// ECW aerial images. Not possible: Hexagon's ECW/JP2 SDK licences let only the
     /// licensee's own applications use the SDK. The Desktop Read-Only Redistributable
@@ -173,8 +172,8 @@ impl OptionalId {
     pub fn usable(self) -> bool {
         match self {
             OptionalId::Braw | OptionalId::Dwg => true,
-            // Only where this build has the libCZI bridge (Linux and macOS builds made with
-            // libCZI's headers); without it the file says so.
+            // Nothing needs it any more: CZI files are read by `specular-micro`. It stays for
+            // the settings that name it.
             OptionalId::Czi => true,
             OptionalId::OpenCascade => OCCT.read().is_some(),
             OptionalId::R3d | OptionalId::Ecw | OptionalId::MrSid | OptionalId::DjiThermal => false,

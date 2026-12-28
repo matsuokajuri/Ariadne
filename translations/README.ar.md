@@ -105,36 +105,36 @@
 | | تم اختباره | لم يُختبر على حدة |
 |---|---|---|
 | **الصور** | JPEG، PNG، GIF، WebP، AVIF، HEIC، JPEG XL، JPEG 2000، BMP، TIFF، TGA، QOI، PPM، EXR، HDR، SVG، EPS، PS، ICO، ICNS، PCX، PSD، DDS، JPEG XR، WMF، EMF | XCF، KRA، ملفات AI القديمة، ملفات RAW من الكاميرات |
-| **الفيديو** | H.264، HEVC، AV1، VP9، VP8، MPEG-2، MPEG-4، WMV 7–9، VC-1، DivX 3، ProRes، DNxHD، DNxHR، RealVideo 1 وG2، Theora، VVC، H.261، H.263، Dirac، HuffYUV، UT Video، MagicYUV، FFV1، Cinepak، Sorenson، وغيرها، أكثر من ستين ترميزًا في المجموع<br>MP4، MKV، WebM، MOV، AVI، WMV، RM، TS، M2TS، MPG، VOB، MXF، FLV، OGV، 3GP، NUT، GXF، WTV، IVF، الفيديو المضمّن في ملفات SWF | RealVideo 8–10 وHD (معظم ملفات RMVB)، الترجمة في تسجيلات التلفزيون |
+| **الفيديو** | H.264، HEVC، AV1، VP9، VP8، MPEG-2، MPEG-4، WMV 7–9، VC-1، DivX 3، ProRes، DNxHD، DNxHR، RealVideo 1 وG2، Theora، VVC، EVC، AVS2، AVS3، H.261، H.263، Dirac، HuffYUV، UT Video، MagicYUV، FFV1، Cinepak، Sorenson، وغيرها، أكثر من ستين ترميزًا في المجموع<br>MP4، MKV، WebM، MOV، AVI، WMV، RM، TS، M2TS، MPG، VOB، MXF، FLV، OGV، 3GP، NUT، GXF، WTV، IVF، SWF (Flash) | RealVideo 8–10 وHD (معظم ملفات RMVB)، الترجمة في تسجيلات التلفزيون |
 | **الصوت** | MP3، FLAC، WAV، AAC، ALAC، WMA، Vorbis، Opus، APE، WavPack، TTA، AIFF، AC-3، DTS، Dolby TrueHD، DSD، AMR، RealAudio، ADX، aptX، SBC، G.72x، iLBC، SMPTE 302M، MOD، XM، S3M، IT | RealAudio Lossless |
 | **MIDI** | MID، KAR، RMI | |
 | **قوائم التشغيل** | M3U، M3U8، PLS، XSPF (الملفات المحلية فقط، ويجري تخطي عناوين الشبكة) | |
-| **المستندات** | PDF، EPUB، MOBI، AZW3، FB2، CHM، DjVu، XPS، TXT، Markdown | |
-| **المستندات المكتبية** | Word، Excel، PowerPoint (جميع التنسيقات القديمة والحديثة منذ الإصدار 97، بما فيها XLSB وتنسيقات XML لإصدار 2003)، RTF، CSV، ODT، ODS، ODP | التنسيقات الخاصة ببرنامج WPS Office |
-| **البيانات الجدولية** | SQLite، DBF، Parquet، Arrow | |
+| **المستندات** | PDF، EPUB، MOBI، AZW3، KFX، FB2، CHM، DjVu، XPS، TXT، Markdown، Mermaid | |
+| **المستندات المكتبية** | Word، Excel، PowerPoint (جميع التنسيقات القديمة والحديثة منذ Word 2.0 وExcel 97 وPowerPoint 95، بما فيها XLSB وتنسيقات XML لإصدار 2003)، OneNote، Publisher، Project، RTF، CSV، ODT، ODS، ODP | PowerPoint 4.0، التنسيقات الخاصة ببرنامج WPS Office |
+| **البيانات الجدولية** | SQLite، Access، DBF، Parquet، Arrow | |
 | **صفحات الويب والتعليمات البرمجية** | HTML، MHTML، Jupyter، JSON، لغات البرمجة الشائعة | |
 | **النماذج ثلاثية الأبعاد** | STL، OBJ، PLY، OFF، 3MF، glTF، GLB، STEP، IGES، FBX، USD، نماذج Gaussian Splatting، DAE | |
 | **الرسوم الهندسية والخرائط** | DWG، DXF، Gerber، GDSII، KiCad، draw.io، Excalidraw، GeoJSON، KML، GPX، Shapefile، GeoPackage، MBTiles، Visio (VSDX، VDX)، ODG | Visio (VSD) |
 | **الخطوط** | TTF، OTF، TTC، WOFF، WOFF2، EOT، PFB | |
-| **الملفات الطبية والعلمية** | DICOM، NIfTI، NRRD، MRC، FITS، VTK، HDF5 | |
+| **الملفات الطبية والعلمية** | DICOM، NIfTI، NRRD، MRC، FITS، VTK، HDF5، CZI | |
 
 - يتولى متصفح Edge المضمّن في Windows تنسيق ملفات Word وPowerPoint وRTF وODT وODP وصفحات الويب في الخلفية. ولا يُستخدم الاتصال بالشبكة أثناء ذلك، ولذلك لا تظهر الصور الخارجية في صفحات الويب. ويتولى Edge أيضًا تنسيق الصيغ في ملفات Markdown وJupyter، وتُعرض الصيغ التي تحتوي على أوامر غير مدعومة كنص أصلي.
+- تُعرض رسوم Flash المتحركة ومخططات Mermaid ونماذج PDF الديناميكية (XFA) بواسطة Ruffle وMermaid وPDF.js المرفقة مع البرنامج، وهي تعمل داخل Edge في الخلفية من دون اتصال بالشبكة أيضًا. وتُعرض النماذج الديناميكية ببياناتها المحفوظة، ولا تُشغَّل البرامج النصية الموجودة فيها.
 - تُستخدم برامج فك الترميز المضمّنة في Windows لملفات WMV وWMA. وفي إصدارات Windows N، يجب أولًا تثبيت «حزمة ميزات الوسائط» (Media Feature Pack) من Microsoft.
 - إذا لم تكن الخطوط مضمّنة في ملف PDF أو EPS، تُستخدم بدلًا منها الخطوط المثبّتة على النظام: الخط الذي يحمل الاسم نفسه أولًا، وإن لم يوجد فخط مشابه يُختار حسب نظام الكتابة وشكل الحروف. وينطبق ذلك أيضًا على النص العمودي.
-- إذا كان ملف PDF غير مكتمل، كأن ينقطع تنزيله، تُعرض الصفحات الموجودة فيه مع الإشارة إلى المحتوى المفقود. ولا يمكن فتح الملف إذا كان الجزء المتوفر لا يتضمن معلومات الصفحات.
+- إذا كان ملف PDF أو EPUB أو MOBI أو AZW3 أو WebP أو Office غير مكتمل، كأن ينقطع تنزيله، يُعرض المحتوى الموجود فيه مع الإشارة إلى الأجزاء المفقودة. ولا يمكن فتح الملف إذا كان الجزء المتوفر لا يكفي لعرض أي محتوى.
+- لفتح ملف PDF مشفّر بشهادة، يجب أن تكون الشهادة المطابقة موجودة في مخزن شهادات Windows، وأن يكون استخدام مفتاحها الخاص ممكنًا من دون إدخال رمز PIN.
 - يعالج [Ghostscript](https://www.ghostscript.com) ملفات EPS وPS وملفات AI القديمة في الخلفية لعرضها. ولا يمكن لهذا البرنامج الوصول إلى ملفاتك الأخرى، و[يجب بناؤه على حدة](#البناء-من-المصدر).
 - تُعرض المجسّمات ثلاثية الأبعاد في ملفات DWG كإطارات سلكية. وتظهر لصيغ Excel النتائج المحفوظة في الملف.
 
-معظم ملفات RMVB مرمّزة بترميز RealVideo 8–10 أو HD، ولا تتوفر للعموم أفلام حقيقية بهذه الترميزات يمكن استخدامها في الاختبار. ولذلك اقتصر الاختبار حتى الآن على مقارنة النتائج مع FFmpeg إطارًا بإطار باستخدام بيانات اصطناعية، وكانت النتائج متطابقة تمامًا. إذا تعذّر تشغيل ملف ما، فيُرجى [الإبلاغ عن المشكلة](https://github.com/matsuokajuri/Ariadne/issues).
+معظم ملفات RMVB مرمّزة بترميز RealVideo 8–10 أو HD، ولا تتوفر للعموم أفلام حقيقية بهذه الترميزات يمكن استخدامها في الاختبار. ولذلك اقتصر الاختبار حتى الآن على مقارنة النتائج مع FFmpeg إطارًا بإطار باستخدام بيانات اصطناعية، وكانت النتائج متطابقة تمامًا. ولا تتوفر للعموم أيضًا أفلام حقيقية بتقنية Dolby Vision Profile 5. إذا تعذّر تشغيل ملف ما، فيُرجى [الإبلاغ عن المشكلة](https://github.com/matsuokajuri/Ariadne/issues).
 
 **غير مدعوم حاليًا**:
 
-- مستندات Word 95 وPowerPoint 95 والإصدارات الأقدم، وملفات OneNote وPublisher وProject وAccess.
-- الملفات المحمية بحقوق النشر (DRM)، ومستندات Office المحمية بإدارة الحقوق من Microsoft، وملفات PDF المشفّرة بشهادة.
-- لا يظهر من رسوم Flash المتحركة سوى الإطار الأول (أما الفيديو المضمّن في ملفات SWF فيمكن تشغيله). وعند فتح نماذج PDF الديناميكية (XFA)، يظهر تنبيه فقط من دون عرض محتواها.
-- تنسيق CZI من Zeiss وBRAW من Blackmagic وR3D من RED، وخرائط ECW وMrSID: لا تتوفر عينات للاختبار، أو لا تسمح شروط الترخيص بذلك.
-- الفيديو المرمّز بترميز EVC أو AVS2 أو AVS3.
-- الكتب الإلكترونية بتنسيق Kindle KFX. وتُعرض مخططات Mermaid في Markdown كنص أصلي.
+- الملفات المحمية بحقوق النشر (DRM)، ومستندات Office المحمية بإدارة الحقوق من Microsoft.
+- تنسيق BRAW من Blackmagic وR3D من RED، وخرائط ECW وMrSID: لا تسمح شروط الترخيص بذلك.
+- النماذج والتقارير ووحدات الماكرو والوحدات النمطية في قواعد بيانات Access، والمخططات الخرائطية في مستندات Office.
+- فيديو AVS2 المرمّز بالحقول، وفيديو المرحلة الثانية من AVS3.
 
 إذا تعذّرت قراءة محتوى الملف كاملًا (كأن تتوفر صورة معاينة فقط، أو تكون الخطوط مفقودة، أو لا تظهر بعض الأشكال)، تظهر علامة «المحتوى غير مكتمل» بجوار اسم الملف، ويظهر السبب عند تمرير مؤشر الماوس فوقها. ولا يُخطَّط لدعم الملفات المضغوطة.
 

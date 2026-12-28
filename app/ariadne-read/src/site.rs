@@ -18,6 +18,10 @@ use crate::coding;
 
 /// `.invalid` 是保留的，任何网络上都不会有这个名字。
 pub const HOME: &str = "https://page.invalid/";
+/// 和浏览器之间一句话最多一百兆上下，大的分成这么大的几段给。
+pub const PART: usize = 32 << 20;
+/// 要第几段，写在网址最后的记号。
+pub const WHICH: &str = "?~part=";
 /// 网页旁边的东西，太大的不要（录像之类，印出来也看不到）。
 const BIG: u64 = 64 << 20;
 
@@ -48,6 +52,10 @@ pub struct Site {
     own: String,
     /// 不让浏览器自己认编码的，换好的文字。
     decoded: Option<(String, Charset)>,
+    /// 太大、一次给不完的网页。
+    large: Option<Large>,
+    /// 网页里的脚本不跑。
+    quiet: bool,
     /// 整个窗口那一格叫什么，别的都是网页里的分框。
     frame: String,
     /// 要过、没给成的图片和样式。
@@ -91,21 +99,114 @@ const IDLE: &[&str] = &[
     "/beacon",
 ];
 
+/// 太大的网页换成文字，先给一页小的，由它把下文一段段要来接在自己后面。
+struct Large {
+    text: String,
+    /// 最前面声明文档类型的那一句到哪儿为止。
+    start: usize,
+    /// 换成文字以前是什么编码。
+    coding: String,
+}
+
+impl Large {
+    fn new(b: &[u8], decoded: Option<&(String, Charset)>) -> Large {
+        let (text, coding) = match decoded {
+            Some((text, c)) => (local(text.as_bytes()), c.name().to_owned()),
+            None => {
+                let e = declared(b);
+                (local(e.decode(b).0.as_bytes()), e.name().to_owned())
+            }
+        };
+        let text = String::from_utf8(text)
+            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+        let lead = text.len() - text.trim_start().len();
+        let kind = text.get(lead..lead + 9);
+        let start = kind
+            .filter(|k| k.eq_ignore_ascii_case("<!doctype"))
+            .and_then(|_| text[lead..].find('>'))
+            .map_or(0, |i| lead + i + 1);
+        Large {
+            text,
+            start,
+            coding,
+        }
+    }
+
+    /// 先全部要来再写：网页可以自己写明不许再要东西。
+    fn first(&self) -> String {
+        format!(
+            "{}<script nonce=\"own\">{{const s=[];for(let i=0;i<{};i++){{const \
+             x=new XMLHttpRequest;x.open(\"GET\",\"{WHICH}\"+i,false);x.send();\
+             s.push(x.responseText)}}document.currentScript.remove();\
+             for(const t of s)document.write(t)}}</script>",
+            &self.text[..self.start],
+            parts(&self.text[self.start..]).count(),
+        )
+    }
+}
+
+/// 把很长的一段字分成几段。
+pub fn parts(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        let (part, rest) = text.split_at(text.floor_char_boundary(PART));
+        text = rest;
+        (!part.is_empty()).then_some(part)
+    })
+}
+
+/// 网页写着是什么编码；没写的，内容是 UTF-8 就是 UTF-8，不然照浏览器的习惯。
+fn declared(b: &[u8]) -> &'static encoding_rs::Encoding {
+    if let Some((e, _)) = encoding_rs::Encoding::for_bom(b) {
+        return e;
+    }
+    let head = b[..b.len().min(4096)].to_ascii_lowercase();
+    let named = memchr::memmem::find(&head, b"charset=").and_then(|i| {
+        let rest = head[i + 8..].trim_ascii_start();
+        let rest = rest.strip_prefix(b"\"").unwrap_or(rest);
+        let end = rest
+            .iter()
+            .position(|c| !c.is_ascii_alphanumeric() && !b"-_:".contains(c));
+        encoding_rs::Encoding::for_label(&rest[..end.unwrap_or(rest.len())])
+    });
+    match named {
+        // 能读出这句话来，就不会是 UTF-16。
+        Some(e) if e.is_ascii_compatible() => e,
+        Some(_) => encoding_rs::UTF_8,
+        None if std::str::from_utf8(b).is_ok() => encoding_rs::UTF_8,
+        None => encoding_rs::WINDOWS_1252,
+    }
+}
+
 impl Site {
     pub fn new(page: &Arc<Source>, kind: Kind) -> Site {
-        let path = page.path();
-        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        let decoded = coding::decoded(page)
+            .filter(|_| kind != Kind::Packed)
+            .map(|(t, c)| (t.into_owned(), c));
+        let large = kind != Kind::Packed && page.bytes().len() > PART;
         Site {
             page: Arc::clone(page),
             kind,
-            own: slashed(&path),
-            decoded: coding::decoded(page)
-                .filter(|_| kind != Kind::Packed)
-                .map(|(t, c)| (t.into_owned(), c)),
+            own: slashed_path(page.path()),
+            large: large.then(|| Large::new(page.bytes(), decoded.as_ref())),
+            quiet: false,
+            decoded,
             frame: String::new(),
             lost: RefCell::default(),
             others: RefCell::default(),
         }
+    }
+
+    /// 网页里的脚本不跑。平常由浏览器管；太大的网页要靠一段脚本接起来，不能都关掉。
+    pub fn quiet(self) -> Site {
+        Site {
+            quiet: true,
+            ..self
+        }
+    }
+
+    /// 网页太大，要分几段给。
+    pub fn large(&self) -> bool {
+        self.large.is_some()
     }
 
     /// 网页要开在哪一格里。
@@ -118,6 +219,9 @@ impl Site {
 
     /// 网页按什么编码读：空的是浏览器自己认，`None` 是写在文件里、不用问的。
     pub fn told(&self) -> Option<&str> {
+        if let Some(large) = &self.large {
+            return Some(&large.coding);
+        }
         let own = self.decoded.as_ref().map_or("", |d| d.1.name());
         (self.kind != Kind::Packed).then_some(own)
     }
@@ -191,6 +295,14 @@ impl Site {
     }
 
     fn serve(&self, what: &str, url: &str) -> Option<(Vec<u8>, Headers)> {
+        if let (Some(large), Some((page, n))) = (&self.large, url.rsplit_once(WHICH)) {
+            let own = plain(page.strip_prefix(HOME)?)? == self.own;
+            let part = parts(&large.text[large.start..]).nth(n.parse().ok()?);
+            let kind = ("Content-Type", "text/plain; charset=utf-8".to_owned());
+            return part
+                .filter(|_| own)
+                .map(|p| (p.as_bytes().to_vec(), vec![kind]));
+        }
         let shown = matches!(
             what,
             "Document" | "Stylesheet" | "Image" | "Font" | "Script" | "Media" | "TextTrack"
@@ -199,6 +311,17 @@ impl Site {
         let asked = asked.split(['?', '#']).next().unwrap_or("");
         let asked = plain(asked)?;
         let mut headers = vec![("X-Content-Type-Options", "nosniff".to_owned())];
+        if let Some(large) = self.large.as_ref().filter(|_| asked == self.own) {
+            // 先给的那一小段只有英文字母；旁边没写编码的样式表跟着网页的编码读。
+            let wide = large.coding.to_ascii_lowercase().starts_with("utf-16");
+            let name = if wide { "utf-8" } else { &large.coding };
+            headers.push(("Content-Type", format!("text/html; charset={name}")));
+            if self.quiet {
+                let rule = "script-src 'nonce-own'";
+                headers.push(("Content-Security-Policy", rule.to_owned()));
+            }
+            return Some((large.first().into_bytes(), headers));
+        }
         let (body, kind) = if asked == self.own {
             let body = match &self.decoded {
                 Some((text, _)) => text.clone().into_bytes(),
@@ -210,7 +333,7 @@ impl Site {
             };
             (body, kind)
         } else {
-            let path = self.beside(&asked)?;
+            let path = beside(&self.own, &asked)?;
             let kind = media(&path);
             if what == "Document" {
                 // 分框里的网页各算各的，别的网页里的脚本看不到它的内容。
@@ -248,36 +371,35 @@ impl Site {
         headers.push(("Content-Type", kind.to_owned()));
         Some((body, headers))
     }
-
-    /// 网页里写的路径指的是哪个文件：只认和网页同一个盘、同一个共享文件夹里的。
-    fn beside(&self, asked: &str) -> Option<PathBuf> {
-        let root = root(&self.own)?;
-        let mut rest = match asked.get(..root.len()) {
-            Some(r) if r.eq_ignore_ascii_case(root) => &asked[root.len()..],
-            // 从 `/` 写起的，算从盘的根目录数起。
-            _ if !asked.contains(':') && !root.starts_with('/') => asked,
-            _ => return None,
-        };
-        rest = rest.trim_start_matches('/');
-        let fine = |part: &str| {
-            !matches!(part, "" | "." | "..")
-                && !part.contains(['\\', ':', '\0', '*', '?', '"', '<', '>', '|'])
-                && !device(part)
-        };
-        if !rest.split('/').all(fine) {
-            return None;
-        }
-        let root = if root.starts_with('/') {
-            format!("/{root}")
-        } else {
-            root.to_owned()
-        };
-        Some(PathBuf::from(
-            format!("{root}{rest}").replace('/', std::path::MAIN_SEPARATOR_STR),
-        ))
-    }
 }
 
+/// `own` 里写的路径 `asked` 指的是哪个文件：只认和网页同一个盘、同一个共享文件夹里的。
+pub fn beside(own: &str, asked: &str) -> Option<PathBuf> {
+    let root = root(own)?;
+    let mut rest = match asked.get(..root.len()) {
+        Some(r) if r.eq_ignore_ascii_case(root) => &asked[root.len()..],
+        // 从 `/` 写起的，算从盘的根目录数起。
+        _ if !asked.contains(':') && !root.starts_with('/') => asked,
+        _ => return None,
+    };
+    rest = rest.trim_start_matches('/');
+    let fine = |part: &str| {
+        !matches!(part, "" | "." | "..")
+            && !part.contains(['\\', ':', '\0', '*', '?', '"', '<', '>', '|'])
+            && !device(part)
+    };
+    if !rest.split('/').all(fine) {
+        return None;
+    }
+    let root = if root.starts_with('/') {
+        format!("/{root}")
+    } else {
+        root.to_owned()
+    };
+    Some(PathBuf::from(
+        format!("{root}{rest}").replace('/', std::path::MAIN_SEPARATOR_STR),
+    ))
+}
 /// 盘或者共享文件夹那一截：`C:/`、`/主机/共享/`。
 fn root(own: &str) -> Option<&str> {
     let end = match own.strip_prefix('/') {
@@ -301,6 +423,11 @@ pub fn device(name: &str) -> bool {
         .strip_prefix("COM")
         .or_else(|| stem.strip_prefix("LPT"))
         .is_some_and(|n| n.chars().count() == 1)
+}
+
+/// 不管写的是不是全的，都照网址的写法给全。
+pub fn slashed_path(path: &Path) -> String {
+    slashed(&std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()))
 }
 
 /// 路径照网址的写法：`C:/a/b.html`、`/主机/共享/b.html`。
@@ -370,7 +497,7 @@ fn file_address(path: &Path) -> String {
     format!("{head}{}", escaped(&p))
 }
 
-fn escaped(path: &str) -> String {
+pub fn escaped(path: &str) -> String {
     let mut s = String::with_capacity(path.len() * 2);
     for b in path.bytes() {
         match b {
@@ -515,9 +642,28 @@ mod tests {
     }
 
     #[test]
+    fn large_pages_come_in_parts() {
+        let all = "é".repeat(PART / 2 + 3);
+        let cut: Vec<_> = parts(&all).map(str::len).collect();
+        assert_eq!(cut, [PART, 6]);
+        assert_eq!(parts(&all[..PART]).count(), 1);
+        assert_eq!(parts("").count(), 0);
+        let name = |b: &[u8]| declared(b).name();
+        assert_eq!(name(b"<meta charset=\"GB2312\">\xD6\xD0"), "GBK");
+        assert_eq!(name(b"<meta content='text/html; charset=big5'>"), "Big5");
+        assert_eq!(name(b"<meta charset=utf-16>"), "UTF-8");
+        assert_eq!(name("<p>中".as_bytes()), "UTF-8");
+        assert_eq!(name(b"<p>\xE9"), "windows-1252");
+        let page = |b: &[u8]| Large::new(b, None);
+        let first = page(b" <!doctype html>\n<p>x").first();
+        assert!(first.starts_with(" <!doctype html><script "), "{first}");
+        assert!(page(b"<p>x").first().starts_with("<script "));
+    }
+
+    #[test]
     fn only_files_beside_the_page() {
         let s = site(r"C:\a\b.html");
-        let path = |p: &str| s.beside(p).map(|p| p.to_string_lossy().into_owned());
+        let path = |p: &str| beside(&s.own, p).map(|p| p.to_string_lossy().into_owned());
         assert_eq!(path("C:/a/x.png").as_deref(), Some(r"C:\a\x.png"));
         assert_eq!(path("c:/x/y.css").as_deref(), Some(r"C:\x\y.css"));
         assert_eq!(path("img/x.png").as_deref(), Some(r"C:\img\x.png"));
@@ -534,7 +680,7 @@ mod tests {
             assert_eq!(path(bad), None, "{bad}");
         }
         let s = site(r"\\nas\share\a\b.html");
-        let path = |p: &str| s.beside(p).map(|p| p.to_string_lossy().into_owned());
+        let path = |p: &str| beside(&s.own, p).map(|p| p.to_string_lossy().into_owned());
         let own = path("/nas/share/a/x.png");
         assert_eq!(own.as_deref(), Some(r"\\nas\share\a\x.png"));
         for bad in ["/evil/share/x.png", "/nas/pipe/x", "x.png", "C:/x.png"] {

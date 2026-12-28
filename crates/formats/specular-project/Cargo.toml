@@ -1,0 +1,14 @@
+[package]
+name = "specular-project"
+version.workspace = true
+edition.workspace = true
+license = "LGPL-3.0-or-later"
+publish = false
+description = "Read-only Microsoft Project plans for Specular: .mpp and .mpt of Project 98 to 2021; tasks with their dates, progress and custom fields, links between them, resources, assignments and the working days of the project calendar"
+
+[dependencies]
+specular-cfb = { path = "../specular-cfb" }
+thiserror = "2"
+
+[lints]
+workspace = true

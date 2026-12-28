@@ -1,6 +1,7 @@
-//! 数据文件：SQLite、DBF、Parquet、Arrow。一张表一张工作表，第一行是列名，和电子表格一样翻看、
+//! 数据文件：SQLite、Access、DBF、Parquet、Arrow。一张表一张工作表，第一行是列名，和电子表格一样翻看、
 //! 查找、复制。翻到哪儿读哪儿，几千万行也马上能看。
 
+mod access;
 mod columns;
 mod dbf;
 mod sqlite;
@@ -145,6 +146,8 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         .unwrap_or_default();
     let made = if bytes.starts_with(sqlite::MAGIC) {
         sqlite::open(source)
+    } else if access::sniff(bytes) {
+        access::open(source)
     } else if columns::is_parquet(bytes) {
         columns::parquet(source, stem)
     } else if columns::is_arrow(bytes) {

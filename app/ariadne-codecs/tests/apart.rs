@@ -56,14 +56,17 @@ mod apart {
         println!("test result: ok. {} passed; 0 failed", tests.len() + 1);
     }
 
-    const FILES: [&str; 19] = [
+    const FILES: [&str; 22] = [
         "any-a.adx",
         "any-a.aptx",
         "any-b.m4v",
         "any-flash.swf",
         "any-huff.avi",
         "any-plus.avi",
+        "any-evc.mp4",
         "any-png.mov",
+        "any-raw.avs2",
+        "any-raw.evc",
         "any-raw.vvc",
         "any-snow.nut",
         "any-vvc.mkv",

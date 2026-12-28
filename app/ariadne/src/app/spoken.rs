@@ -658,7 +658,7 @@ impl App {
     // --- 图片、影音、模型这些 ---
 
     fn tell_other(&mut self, ui: &AppWindow) -> Scene {
-        let role = if desk::plays(self.desk()) {
+        let role = if desk::moves(self.desk()) {
             Role::Group
         } else {
             Role::Image

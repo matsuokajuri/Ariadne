@@ -9,6 +9,7 @@ extern crate ariadne_lang;
 mod accents;
 pub mod ass;
 mod book;
+mod chain;
 mod chm;
 mod code;
 mod coding;
@@ -16,8 +17,11 @@ pub mod colour;
 mod cut;
 mod dwg;
 mod emoji;
+#[cfg(windows)]
+mod envelope;
 mod facts;
 pub mod fields;
+pub mod flash;
 mod fonts;
 mod home;
 mod keys;
@@ -25,6 +29,7 @@ mod lexer;
 pub mod links;
 mod lzx;
 mod markdown;
+mod mermaid;
 mod metafile;
 mod names;
 pub mod office;
@@ -46,6 +51,7 @@ mod turn;
 mod typeset;
 mod web;
 pub mod words;
+mod xfa;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -83,7 +89,7 @@ pub(crate) fn registry() -> &'static Registry {
 pub fn knows(path: &Path) -> bool {
     static ALL: LazyLock<HashSet<&str>> = LazyLock::new(|| {
         let mut all: HashSet<_> = registry().extension_claims().into_keys().collect();
-        for e in ["czi", "braw", "ecw", "sid", "zarrurl"] {
+        for e in ["braw", "ecw", "sid", "zarrurl"] {
             all.remove(e);
         }
         all
@@ -107,6 +113,8 @@ pub fn install() {
     host();
     specular_pdf::use_platform_fonts(substitute::find);
     specular_pdf::use_passwords(keys::used);
+    #[cfg(windows)]
+    specular_pdf::use_certificates(envelope::open);
     specular_subs::charset::use_judge(plain::second);
     specular_textdoc::markdown::use_painter(code::html);
     specular_decode::notebook::use_voice(|kind| tf!("输出内容未显示（{kind}）", kind));
@@ -148,6 +156,9 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
     }
     match registry().open(Arc::clone(&source)) {
         Ok(s) => {
+            if let Some(r) = xfa::open(&source, s.as_ref()) {
+                return r;
+            }
             let s = turn::applied(s)?;
             let book = s
                 .font()
@@ -158,11 +169,16 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
         Err(e) if is_still(&source) => Err(e),
         // 要密码的，别拿它的源代码给人看。
         Err(e) if keys::is_locked(&e) => Err(e),
+        // PDF 的源代码也没法看。
+        Err(e) if source.bytes().starts_with(b"%PDF-") => Err(e),
         // 数据库和数据表：里面是地图的上游已经开了，剩下的当表格看。
         Err(e) => office::records::open(&source)
             .or_else(|| other(&source, Guess::Sure))
             .or_else(|| {
-                remarks::put(&source, only_source(&e).into_iter().collect());
+                remarks::put(
+                    &source,
+                    only_source(&e, source.path()).into_iter().collect(),
+                );
                 as_text(&source)
             })
             .or_else(|| other(&source, Guess::Maybe))
@@ -171,15 +187,22 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
 }
 
 /// 认得出是图纸，但是画不了，只好显示源代码的：说明原因。
-fn only_source(e: &DecodeError) -> Option<String> {
-    let DecodeError::Unsupported(what) = e else {
-        return None;
-    };
-    let version = what.strip_prefix("KiCad ")?.split(' ').next()?;
-    Some(tf!(
-        "暂不支持显示 {format} 图纸，当前显示文件源代码",
-        format = format!("KiCad {version}")
-    ))
+fn only_source(e: &DecodeError, path: &Path) -> Option<String> {
+    /// 用文字写的图形、模型、地图和书。别的扩展名也可能就是源代码，不能说它坏了。
+    const DRAWN: &str = " svg eps ps dxf stl ply step stp iges igs gltf geojson topojson kml gpx \
+                         wrl x3d dae amf off 3dxml fb2 drawio kicad_sch kicad_pcb ";
+    if let DecodeError::Unsupported(what) = e
+        && let Some(what) = what.strip_prefix("KiCad ")
+    {
+        let version = what.split(' ').next()?;
+        return Some(tf!(
+            "暂不支持显示 {format} 图纸，当前显示文件源代码",
+            format = format!("KiCad {version}")
+        ));
+    }
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    (!matches!(e, DecodeError::Cancelled) && DRAWN.contains(&format!(" {ext} ")))
+        .then(|| t!("文件无法按其格式显示，当前显示文件源代码").into())
 }
 
 /// 开头写明了是哪种图片，而且那种图片自己就读得了。
@@ -256,7 +279,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             .or_else(|| web::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
-        "swf" => other(source, Guess::Film),
+        "swf" if flash::is_video(source.bytes()) => {
+            other(source, Guess::Film).or_else(|| flash::open(source))
+        }
+        // 没有 Edge 的，里面的视频还能放。
+        "swf" => flash::open(source).or_else(|| other(source, Guess::Film)),
         e if office::is_office(e) => office_named(source, e),
         // 字幕和歌词单独打开，就是一份文字。
         "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" => as_text(source),
@@ -277,7 +304,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
         "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
         "ipynb" => markdown::open_notebook(source),
-        "epub" | "mobi" | "azw" | "azw3" | "prc" | "fb2" => book::open(source),
+        "mmd" | "mermaid" => mermaid::open(source),
+        "one" | "onetoc2" => office::onenote::open(source),
+        "pub" => office::publisher::open(source),
+        "mpp" | "mpt" => office::project::open(source),
+        "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" => book::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,
@@ -431,14 +462,30 @@ fn unshown(s: &dyn Session) -> Vec<String> {
             _ => None,
         })
         .unwrap_or_default();
+    // 数不出缺几页的：电子书断在半路。
+    let short = all.contains(&Unshown::Pages {
+        all: None,
+        lacking: 0,
+    });
+    let short = short.then(|| t!("文件不完整，末尾数据缺失").to_owned());
     let n = s.page_count();
     let pages = whole.map(|all| tf!("共 {all} 页，仅 {n} 页可以显示", all, n));
     let lacking = (lacking > 0).then(|| tf!("{n} 页的内容不完整", n = lacking));
     let pictures = all
         .contains(&Unshown::Pictures)
         .then(|| no_pictures().to_owned());
+    let channels = all.iter().find_map(|u| match u {
+        Unshown::Channels(n) => Some(tf!("{n} 个通道未显示", n)),
+        _ => None,
+    });
+    let positions = all
+        .contains(&Unshown::Positions)
+        .then(|| t!("图像包含多个焦平面、时间点或位置，仅显示第一个").to_owned());
     pages
         .into_iter()
+        .chain(channels)
+        .chain(positions)
+        .chain(short)
         .chain(lacking)
         .chain(form)
         .chain(files)
@@ -802,10 +849,13 @@ fn unsupported(what: &str) -> Why {
     }
     let low = what.to_ascii_lowercase();
     let has = |list: &[&str]| list.iter().any(|w| low.contains(w));
-    if has(&["kindle kfx"]) {
-        Open(t!("暂不支持 Kindle KFX 格式的电子书").into())
-    } else if has(&["not an epub"]) {
+    if has(&["not an epub"]) {
         Open(t!("文件已损坏，或内容与扩展名不符").into())
+    } else if has(&["encrypted for certificates"]) {
+        Open(
+            t!("文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用")
+                .into(),
+        )
     } else if has(&["encrypted", "copy-protected", "drm"]) {
         Open(t!("文件受版权保护").into())
     } else if has(&["ffmpeg process cannot"]) {

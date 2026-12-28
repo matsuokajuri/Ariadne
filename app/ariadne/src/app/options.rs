@@ -444,7 +444,7 @@ impl App {
             Some(Act::Back) if self.options.inside.is_some() => self.back_options(),
             Some(Act::Find) => ui.invoke_search_options(),
             Some(a @ (Act::OpenDialog | Act::Mute)) => self.act(a),
-            Some(a @ Act::PlayPause) if desk::plays(self.desk()) => self.act(a),
+            Some(a @ Act::PlayPause) if desk::moves(self.desk()) => self.act(a),
             // 表格和空窗口里没有 Ctrl+F，这里也要能找。
             _ if p.to_string() == "Ctrl+F" => ui.invoke_search_options(),
             _ => return false,
@@ -1371,6 +1371,7 @@ impl App {
                 if let Some(p) = &self.playing {
                     p.set_volume(self.volume, self.muted || self.silent);
                 }
+                self.loud_flash();
                 self.show_volume();
             }
             "balance" | "mono" | "level" | "measure" | "speech" | "eq" | "preset" | "bands" => {
@@ -1502,6 +1503,16 @@ impl App {
 
     /// 最小化时停住视频，回来接着放。
     fn hidden(&mut self, away: bool) {
+        if settings::now().pause_hidden
+            && let Some(f) = &self.flash
+        {
+            if away && f.playing() {
+                self.play_flash(false);
+                self.flash.iter_mut().for_each(|f| f.away = true);
+            } else if !away && f.away {
+                self.play_flash(true);
+            }
+        }
         let on = settings::now().pause_hidden && self.desk() == Desk::Video;
         let Some(p) = &mut self.playing else { return };
         if away && on && p.is_playing() {
@@ -1518,8 +1529,8 @@ impl App {
     /// 总在最前面、不熄屏：随着是不是在放变。
     pub(super) fn watch(&mut self) {
         let set = settings::now();
-        let playing = self.playing.as_ref().is_some_and(Playing::is_playing);
-        let film = self.desk() == Desk::Video;
+        let playing = self.playing.as_ref().is_some_and(Playing::is_playing) || self.flash_plays();
+        let film = matches!(self.desk(), Desk::Video | Desk::Flash);
         let top = set.top == 2 || set.top == 1 && film && playing;
         let ui = self.ui();
         if ui.get_top() != top {

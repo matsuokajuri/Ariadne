@@ -767,6 +767,18 @@ msgstr "স্টেরিও"
 msgid "{n} 声道"
 msgstr "{n}টি চ্যানেল"
 
+#: ariadne-read/src/flash.rs
+msgid "Microsoft Edge 已意外退出"
+msgstr "Microsoft Edge অপ্রত্যাশিতভাবে বন্ধ হয়ে গেছে"
+
+#: ariadne-read/src/flash.rs
+msgid "动画已意外终止"
+msgstr "অ্যানিমেশনটি অপ্রত্যাশিতভাবে বন্ধ হয়ে গেছে"
+
+#: ariadne-read/src/flash.rs
+msgid "动画无法播放（{why}）"
+msgstr "অ্যানিমেশনটি চালানো যাচ্ছে না ({why})"
+
 #: ariadne-read/src/fonts.rs
 msgid "中文"
 msgstr "চীনা"
@@ -1328,6 +1340,10 @@ msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
 msgstr "{format} ড্রয়িং এখনও দেখানো যায় না; ফাইলের সোর্স কোড দেখানো হচ্ছে"
 
 #: ariadne-read/src/lib.rs
+msgid "文件无法按其格式显示，当前显示文件源代码"
+msgstr "ফাইলটি এর ফরম্যাট অনুযায়ী দেখানো যায়নি; ফাইলের সোর্স কোড দেখানো হচ্ছে"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "এই ভিডিওটি শুধু Dolby Vision ডিভাইসের জন্য; রঙ সঠিকভাবে দেখানো যাবে না"
 
@@ -1360,6 +1376,10 @@ msgid "不支持显示文档中的三维模型"
 msgstr "নথির ত্রিমাত্রিক মডেল দেখানো যায় না"
 
 #: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "ফাইলটি অসম্পূর্ণ। শেষের ডেটা অনুপস্থিত"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "দেখানো সম্ভব এমন পৃষ্ঠা: {all}টির মধ্যে {n}টি"
 
@@ -1368,8 +1388,12 @@ msgid "{n} 页的内容不完整"
 msgstr "অসম্পূর্ণ বিষয়বস্তুর পৃষ্ঠা: {n}টি"
 
 #: ariadne-read/src/lib.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "ফাইলটি অসম্পূর্ণ। শেষের ডেটা অনুপস্থিত"
+msgid "{n} 个通道未显示"
+msgstr "{n}টি চ্যানেল দেখানো হয়নি"
+
+#: ariadne-read/src/lib.rs
+msgid "图像包含多个焦平面、时间点或位置，仅显示第一个"
+msgstr "ছবিতে একাধিক ফোকাল প্লেন, সময়বিন্দু বা অবস্থান আছে; শুধু প্রথমটি দেখানো হয়েছে"
 
 #: ariadne-read/src/lib.rs
 msgid "部分图片未显示"
@@ -1597,8 +1621,8 @@ msgid "Ariadne 内部错误"
 msgstr "Ariadne-এ অভ্যন্তরীণ ত্রুটি"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持 Kindle KFX 格式的电子书"
-msgstr "Kindle KFX ফরম্যাটের ই-বই এখনও সমর্থিত নয়"
+msgid "文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用"
+msgstr "ফাইলটি সার্টিফিকেট দিয়ে এনক্রিপ্ট করা। Windows সার্টিফিকেট স্টোরে সংশ্লিষ্ট সার্টিফিকেটটি নেই, অথবা এর প্রাইভেট কী ব্যবহার করতে পিন লাগে"
 
 #: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
@@ -1725,16 +1749,36 @@ msgid "上次查看的幻灯片"
 msgstr "সর্বশেষ দেখা স্লাইড"
 
 #: ariadne-read/src/markdown.rs
-msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
-msgstr "{n}টি Mermaid চিত্র এখনও সমর্থিত নয়, মূল পাঠ্য দেখানো হয়েছে"
-
-#: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
 msgstr "অসমর্থিত কমান্ডসহ সূত্র, যা মূল পাঠ্য হিসেবে দেখানো হয়েছে: {n}"
 
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
 msgstr "বিন্যাসের জন্য Microsoft Edge পাওয়া যাচ্ছে না। সূত্রগুলো মূল পাঠ্য হিসেবে দেখানো হয়েছে"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
+msgstr "লেআউটের জন্য Microsoft Edge ব্যবহার করা যাচ্ছে না। Mermaid চিত্রগুলো মূল পাঠ্য হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/mermaid.rs
+msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
+msgstr "চিত্রটি আঁকতে Microsoft Edge ব্যবহার করা যাচ্ছে না। এখানে ফাইলের সোর্স দেখানো হয়েছে"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表过于复杂，无法绘制，当前显示文件源代码"
+msgstr "চিত্রটি এত জটিল যে আঁকা যাচ্ছে না। এখানে ফাইলের সোর্স দেখানো হয়েছে"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表的第 {n} 行存在语法错误，当前显示文件源代码"
+msgstr "চিত্রের {n} নম্বর লাইনে সিনট্যাক্স ত্রুটি আছে। এখানে ফাইলের সোর্স দেখানো হয়েছে"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表无法绘制，当前显示文件源代码"
+msgstr "চিত্রটি আঁকা যাচ্ছে না। এখানে ফাইলের সোর্স দেখানো হয়েছে"
+
+#: ariadne-read/src/mermaid.rs
+msgid "{n} 个 Mermaid 图表无法绘制，按原文显示"
+msgstr "{n}টি Mermaid চিত্র আঁকা যাচ্ছে না, মূল পাঠ্য দেখানো হচ্ছে"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -1892,13 +1936,97 @@ msgstr "সারণির বিষয়বস্তু ধারণকার�
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "লেআউটের জন্য Microsoft Edge প্রয়োজন, যা এই কম্পিউটারে পাওয়া যায়নি"
 
-#: ariadne-read/src/office/old/doc.rs
-msgid "不支持 Word 95 及更早版本的格式"
-msgstr "Word 95 ও তার আগের সংস্করণের ফরম্যাট সমর্থিত নয়"
+#: ariadne-read/src/office/old/ppt.rs
+msgid "不支持 Mac 版 PowerPoint 4.0 及更早版本的格式"
+msgstr "Mac-এর PowerPoint 4.0 ও তার আগের সংস্করণের ফরম্যাট সমর্থিত নয়"
 
-#: ariadne-read/src/office/old/mod.rs
-msgid "不支持 PowerPoint 95 及更早版本的格式"
-msgstr "PowerPoint 95 ও তার আগের সংস্করণের ফরম্যাট সমর্থিত নয়"
+#: ariadne-read/src/office/old/ppt4.rs
+msgid "PowerPoint 4.0 演示文稿的背景填充效果不受支持，未显示"
+msgstr "PowerPoint 4.0 উপস্থাপনার পটভূমির ফিল ইফেক্ট সমর্থিত নয়, দেখানো হয়নি"
+
+#: ariadne-read/src/office/old/ppt95.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "নথির কিছু বিষয়বস্তু সমর্থিত নয় এবং দেখানো হয়নি"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for DOS 和 Write 的格式"
+msgstr "Word for DOS ও Write-এর ফরম্যাট সমর্থিত নয়"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for Windows 1.x 的格式"
+msgstr "Word for Windows 1.x-এর ফরম্যাট সমর্থিত নয়"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "分区受密码保护，不支持显示"
+msgstr "বিভাগটি পাসওয়ার্ড দ্বারা সুরক্ষিত, এটি দেখানো সমর্থিত নয়"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "不支持 OneNote 2003 及更早版本的文件"
+msgstr "OneNote 2003 ও তার আগের সংস্করণের ফাইল সমর্থিত নয়"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本不包含任何页面"
+msgstr "নোটবুকে কোনো পৃষ্ঠা নেই"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "无标题页"
+msgstr "শিরোনামহীন পৃষ্ঠা"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区不完整，末尾数据缺失：{names}"
+msgstr "নিচের বিভাগগুলো অসম্পূর্ণ, শেষের ডেটা অনুপস্থিত: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "未找到以下分区：{names}"
+msgstr "নিচের বিভাগগুলো পাওয়া যায়নি: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区受密码保护，未显示：{names}"
+msgstr "পাসওয়ার্ড দ্বারা সুরক্ষিত, দেখানো হয়নি এমন বিভাগ: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区无法读取：{names}"
+msgstr "নিচের বিভাগগুলো পড়া যাচ্ছে না: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本过大，{n} 个分区未显示"
+msgstr "নোটবুকটি অনেক বড়, {n}টি বিভাগ দেখানো হয়নি"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下页面的数据缺失：{names}"
+msgstr "নিচের পৃষ্ঠাগুলোর ডেটা অনুপস্থিত: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个页面的数据缺失"
+msgstr "{n}টি পৃষ্ঠার ডেটা অনুপস্থিত"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "回收站中的 {n} 个页面未显示"
+msgstr "রিসাইকেল বিনে থাকা {n}টি পৃষ্ঠা দেখানো হয়নি"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个冲突页面未显示"
+msgstr "{n}টি বিরোধপূর্ণ পৃষ্ঠা দেখানো হয়নি"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个附件仅显示名称"
+msgstr "{n}টি সংযুক্তির শুধু নাম দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 段录音或录像仅显示名称"
+msgstr "{n}টি অডিও বা ভিডিও রেকর্ডিংয়ের শুধু নাম দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个嵌入的在线内容未加载"
+msgstr "{n}টি এম্বেড করা অনলাইন বিষয়বস্তু লোড করা হয়নি"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个存放在其他文件中的对象未显示"
+msgstr "অন্য ফাইলে থাকা {n}টি বস্তু দেখানো হয়নি"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 种对象不支持显示"
+msgstr "{n} ধরনের বস্তু দেখানো সমর্থিত নয়"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取第 {n} 张幻灯片"
@@ -1915,6 +2043,342 @@ msgstr "কিছু নিয়ন্ত্রণ দেখানো হয়
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
 msgstr "(লুকানো) {name}"
+
+#: ariadne-read/src/office/project.rs
+msgid "文件受密码保护，不支持显示"
+msgstr "ফাইলটি পাসওয়ার্ড দ্বারা সুরক্ষিত, এটি দেখানো সমর্থিত নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "不支持 Project 98 之前的文件"
+msgstr "Project 98-এর আগের সংস্করণের ফাইল সমর্থিত নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个任务的数据损坏，未显示"
+msgstr "{n}টি কাজের ডেটা ক্ষতিগ্রস্ত, দেখানো হয়নি"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务关联过多，部分连线未显示"
+msgstr "কাজের সংযোগ অনেক বেশি; কিছু সংযোগরেখা দেখানো হয়নি"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个链接的子项目未加载"
+msgstr "{n}টি সংযুক্ত উপ-প্রকল্প লোড করা হয়নি"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 小时"
+msgstr "{n} ঘণ্টা"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 天"
+msgstr "{n} দিন"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 周"
+msgstr "{n} সপ্তাহ"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个月"
+msgstr "{n} মাস"
+
+#: ariadne-read/src/office/project.rs
+msgid "{duration}（连续）"
+msgstr "{duration} (অবিরাম)"
+
+#: ariadne-read/src/office/project.rs
+msgid "标识号"
+msgstr "আইডি"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务名称"
+msgstr "কাজের নাম"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期"
+msgstr "সময়কাল"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间"
+msgstr "শুরু"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间"
+msgstr "শেষ"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成百分比"
+msgstr "সম্পন্ন (%)"
+
+#: ariadne-read/src/office/project.rs
+msgid "前置任务"
+msgstr "পূর্ববর্তী কাজ"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源名称"
+msgstr "রিসোর্সের নাম"
+
+#: ariadne-read/src/office/project.rs
+msgid "甘特图"
+msgstr "গ্যান্ট চার্ট"
+
+#: ariadne-read/src/office/project.rs
+msgid "越晚越好"
+msgstr "যত দেরিতে সম্ভব"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须开始于 {date}"
+msgstr "অবশ্যই {date} তারিখে শুরু হতে হবে"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须完成于 {date}"
+msgstr "অবশ্যই {date} তারিখে শেষ হতে হবে"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 开始"
+msgstr "{date}-এর আগে শুরু নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 开始"
+msgstr "{date}-এর পরে শুরু নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 完成"
+msgstr "{date}-এর আগে শেষ নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 完成"
+msgstr "{date}-এর পরে শেষ নয়"
+
+#: ariadne-read/src/office/project.rs
+msgid "限制"
+msgstr "সীমাবদ্ধতা"
+
+#: ariadne-read/src/office/project.rs
+msgid "最后期限"
+msgstr "শেষ সময়সীমা"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际开始时间"
+msgstr "প্রকৃত শুরু"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际完成时间"
+msgstr "প্রকৃত শেষ"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线开始时间"
+msgstr "বেসলাইন শুরু"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线完成时间"
+msgstr "বেসলাইন শেষ"
+
+#: ariadne-read/src/office/project.rs
+msgid "优先级"
+msgstr "অগ্রাধিকার"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时"
+msgstr "কর্মঘণ্টা"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本"
+msgstr "খরচ"
+
+#: ariadne-read/src/office/project.rs
+msgid "子项目"
+msgstr "উপ-প্রকল্প"
+
+#: ariadne-read/src/office/project.rs
+msgid "文本 {n}"
+msgstr "পাঠ্য {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "数字 {n}"
+msgstr "সংখ্যা {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "日期 {n}"
+msgstr "তারিখ {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间 {n}"
+msgstr "শুরু {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间 {n}"
+msgstr "শেষ {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本 {n}"
+msgstr "খরচ {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期 {n}"
+msgstr "সময়কাল {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务的其他信息"
+msgstr "কাজের অন্যান্য তথ্য"
+
+#: ariadne-read/src/office/project.rs
+msgid "类型"
+msgstr "ধরন"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料单位"
+msgstr "উপকরণের একক"
+
+#: ariadne-read/src/office/project.rs
+msgid "缩写"
+msgstr "আদ্যক্ষর"
+
+#: ariadne-read/src/office/project.rs
+msgid "组"
+msgstr "গোষ্ঠী"
+
+#: ariadne-read/src/office/project.rs
+msgid "最大单位"
+msgstr "সর্বোচ্চ একক"
+
+#: ariadne-read/src/office/project.rs
+msgid "标准费率"
+msgstr "আদর্শ হার"
+
+#: ariadne-read/src/office/project.rs
+msgid "代码"
+msgstr "কোড"
+
+#: ariadne-read/src/office/project.rs
+msgid "电子邮件"
+msgstr "ইমেইল"
+
+#: ariadne-read/src/office/project.rs
+msgid "分配的任务"
+msgstr "বরাদ্দ করা কাজ"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时资源"
+msgstr "কর্মী"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料资源"
+msgstr "উপকরণ"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本资源"
+msgstr "খরচ"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/分钟"
+msgstr "{rate}/মিনিট"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/小时"
+msgstr "{rate}/ঘণ্টা"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/天"
+msgstr "{rate}/দিন"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/周"
+msgstr "{rate}/সপ্তাহ"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/月"
+msgstr "{rate}/মাস"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源"
+msgstr "রিসোর্স"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个文本框的内容无法读取"
+msgstr "{n}টি টেক্সট বক্সের বিষয়বস্তু পড়া যাচ্ছে না"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个嵌入对象未显示"
+msgstr "{n}টি এম্বেড করা বস্তু দেখানো হয়নি"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 处格式以近似效果显示"
+msgstr "{n}টি ফরম্যাটিং আনুমানিকভাবে দেখানো হয়েছে"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 种嵌入字体未使用，以系统字体代替"
+msgstr "{n}টি এম্বেড করা ফন্ট ব্যবহার করা হয়নি, বদলে সিস্টেম ফন্ট ব্যবহৃত হয়েছে"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 篇文字超出文本框，超出部分未显示"
+msgstr "{n}টি লেখা টেক্সট বক্স ছাড়িয়ে গেছে, বাড়তি অংশ দেখানো হয়নি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "Access 数据库"
+msgstr "Access ডেটাবেস"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张表"
+msgstr "{n}টি সারণি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个查询"
+msgstr "{n}টি কোয়েরি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[无法读取]"
+msgstr "[পড়া যাচ্ছে না]"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "查询"
+msgstr "কোয়েরি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张链接表"
+msgstr "{n}টি সংযুক্ত সারণি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源文件"
+msgstr "উৎস ফাইল"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源表"
+msgstr "উৎস সারণি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "连接信息"
+msgstr "সংযোগের তথ্য"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "链接表"
+msgstr "সংযুক্ত সারণি"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "隐藏的表：{names}"
+msgstr "লুকানো সারণি: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "数据库不包含任何表"
+msgstr "ডেটাবেসে কোনো সারণি নেই"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "无法读取的表：{names}"
+msgstr "পড়া যাচ্ছে না এমন সারণি: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "以下表可能缺少部分记录：{names}"
+msgstr "এই টেবিলগুলোতে কিছু রেকর্ড অনুপস্থিত থাকতে পারে: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "ফাইলটি ক্ষতিগ্রস্ত; শুধু পড়া যায় এমন অংশ দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个窗体、报表、宏或模块不支持显示"
+msgstr "{n}টি ফর্ম, প্রতিবেদন, ম্যাক্রো বা মডিউল দেখানো সমর্থিত নয়"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[后续内容无法读取]"
+msgstr "[বাকি অংশ পড়া যাচ্ছে না]"
 
 #: ariadne-read/src/office/records/columns.rs
 msgid "由 {app} 写出"
@@ -1977,16 +2441,8 @@ msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
 msgstr "ডেটাবেসে শুধু এমন ভার্চুয়াল সারণি (যেমন পূর্ণ-টেক্সট সূচি) আছে যা পড়া যায় না"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "数据库不包含任何表"
-msgstr "ডেটাবেসে কোনো সারণি নেই"
-
-#: ariadne-read/src/office/records/sqlite.rs
 msgid "SQLite 数据库"
 msgstr "SQLite ডেটাবেস"
-
-#: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 张表"
-msgstr "{n}টি সারণি"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "{n} 个视图"
@@ -2102,10 +2558,6 @@ msgid "取消{name}"
 msgstr "{name}: সরানো হয়েছে"
 
 #: ariadne-read/src/office/shapes.rs
-msgid "文档中的部分内容不受支持，未显示"
-msgstr "নথির কিছু বিষয়বস্তু সমর্থিত নয় এবং দেখানো হয়নি"
-
-#: ariadne-read/src/office/shapes.rs
 msgid "暂不支持显示此内容"
 msgstr "এই বিষয়বস্তু দেখানো এখনও সমর্থিত নয়"
 
@@ -2212,10 +2664,6 @@ msgstr "এম্বেড করা HTML পাঠ্য শুধু মৌল
 #: ariadne-read/src/partial.rs
 msgid "内嵌的脚本未运行"
 msgstr "এম্বেড করা স্ক্রিপ্ট চালানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "文件已损坏，仅显示可读取的部分"
-msgstr "ফাইলটি ক্ষতিগ্রস্ত; শুধু পড়া যায় এমন অংশ দেখানো হচ্ছে"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
@@ -2454,8 +2902,8 @@ msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
 msgstr "শুধু ফাইলে এমবেড করা প্রাকদর্শন দেখানো হয়েছে। এর বিষয়বস্তু পড়া এখনও সমর্থিত নয়"
 
 #: ariadne-read/src/partial.rs
-msgid "不支持播放 Flash 动画，仅显示第一帧"
-msgstr "Flash অ্যানিমেশন চালানো সমর্থিত নয়। শুধু প্রথম ফ্রেম দেখানো হয়েছে"
+msgid "无法使用 Microsoft Edge 播放 Flash 动画，当前仅显示第一帧"
+msgstr "Flash অ্যানিমেশন চালাতে Microsoft Edge ব্যবহার করা যাচ্ছে না। এখানে শুধু প্রথম ফ্রেমটি দেখানো হয়েছে"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内容未显示"
@@ -2604,16 +3052,16 @@ msgid "网页排版失败（{why}）"
 msgstr "ওয়েব পেজের লেআউট ব্যর্থ হয়েছে ({why})"
 
 #: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "ব্রাউজার চালু করা যায়নি"
+
+#: ariadne-read/src/web.rs
 msgid "等待浏览器响应超时（{what}）"
 msgstr "ব্রাউজার সময়মতো সাড়া দেয়নি ({what})"
 
 #: ariadne-read/src/web.rs
 msgid "无法新建页面"
 msgstr "নতুন পেজ তৈরি করা যায়নি"
-
-#: ariadne-read/src/web.rs
-msgid "无法启动浏览器"
-msgstr "ব্রাউজার চালু করা যায়নি"
 
 #: ariadne-read/src/web.rs
 msgid "脚本出错"
@@ -2630,6 +3078,10 @@ msgstr "ব্রাউজার ত্রুটি"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "কোনো বিষয়বস্তু নেই"
+
+#: ariadne-read/src/xfa.rs
+msgid "动态表单按已保存的数据显示，不运行其中的脚本"
+msgstr "ডায়নামিক ফর্মটি সংরক্ষিত ডেটা অনুযায়ী দেখানো হয়েছে; এর স্ক্রিপ্ট চালানো হয় না"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -2830,6 +3282,30 @@ msgstr "শেষে পৌঁছেছে। শুরু থেকে অন�
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "শুরুতে পৌঁছেছে। শেষ থেকে অনুসন্ধান চলছে"
+
+#: ariadne/src/app/flash.rs
+msgid "动画请求的文件不可用"
+msgstr "অ্যানিমেশনের চাওয়া ফাইল পাওয়া যায়নি"
+
+#: ariadne/src/app/flash.rs
+msgid "{n} 个文件"
+msgstr "{n}টি ফাইল"
+
+#: ariadne/src/app/flash.rs
+msgid "无法继续后退"
+msgstr "আর পেছনে যাওয়া যাবে না"
+
+#: ariadne/src/app/flash.rs
+msgid "从头播放"
+msgstr "শুরু থেকে চালান"
+
+#: ariadne/src/app/flash.rs
+msgid "键盘已用于操作动画，按 Esc 恢复快捷键"
+msgstr "কিবোর্ড এখন অ্যানিমেশন নিয়ন্ত্রণ করছে। শর্টকাট ফিরিয়ে আনতে Esc চাপুন"
+
+#: ariadne/src/app/flash.rs
+msgid "已恢复快捷键"
+msgstr "শর্টকাট ফিরিয়ে আনা হয়েছে"
 
 #: ariadne/src/app/listing.rs
 msgid "正在打开…"
@@ -3251,10 +3727,6 @@ msgstr "এই ফাইলের অডিও সমর্থিত নয়"
 #: ariadne/src/app/play.rs
 msgid "从 {time} 继续播放"
 msgstr "{time} থেকে প্লেব্যাক অব্যাহত"
-
-#: ariadne/src/app/play.rs
-msgid "从头播放"
-msgstr "শুরু থেকে চালান"
 
 #: ariadne/src/app/play.rs
 msgid "文件受版权保护，无法播放"
@@ -3685,6 +4157,10 @@ msgid "电子书"
 msgstr "ই-বই"
 
 #: ariadne/src/editors.rs
+msgid "笔记、出版物和项目"
+msgstr "নোট, প্রকাশনা ও প্রকল্প"
+
+#: ariadne/src/editors.rs
 msgid "其他文档"
 msgstr "অন্যান্য নথি"
 
@@ -3711,6 +4187,10 @@ msgstr "ডেটাবেস ও ডেটা সারণি"
 #: ariadne/src/editors.rs
 msgid "专业文件"
 msgstr "বিশেষায়িত ফাইল"
+
+#: ariadne/src/editors.rs
+msgid "Flash 动画"
+msgstr "Flash অ্যানিমেশন"
 
 #: ariadne/src/editors.rs
 msgid "点云"
@@ -3926,6 +4406,10 @@ msgid "A-B 循环"
 msgstr "A-B পুনরাবৃত্তি"
 
 #: ariadne/src/keys.rs
+msgid "键盘操作动画"
+msgstr "কিবোর্ড দিয়ে অ্যানিমেশন নিয়ন্ত্রণ"
+
+#: ariadne/src/keys.rs
 msgid "下一帧"
 msgstr "পরবর্তী ফ্রেম"
 
@@ -4033,6 +4517,10 @@ msgstr "অন্য একটি ক্রিয়া"
 msgctxt "按键"
 msgid "空格"
 msgstr "স্পেস"
+
+#: ariadne/src/loader.rs
+msgid "内存不足，无法打开此文件；文件可能过大或已损坏"
+msgstr "এই ফাইলটি খোলার মতো পর্যাপ্ত মেমরি নেই; ফাইলটি খুব বড় বা ক্ষতিগ্রস্ত হতে পারে"
 
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
@@ -4926,10 +5414,6 @@ msgstr "পরিবর্তনের তারিখ (নতুনতম আ�
 #: ariadne/src/settings.rs
 msgid "大小（从大到小）"
 msgstr "আকার (বৃহত্তম আগে)"
-
-#: ariadne/src/settings.rs
-msgid "类型"
-msgstr "ধরন"
 
 #: ariadne/src/settings.rs
 msgid "切换范围"
@@ -6036,6 +6520,10 @@ msgid "窗宽和窗位"
 msgstr "উইন্ডোর প্রস্থ ও কেন্দ্র"
 
 #: ariadne/ui/app.slint
+msgid "取消静音"
+msgstr "আনমিউট করুন"
+
+#: ariadne/ui/app.slint
 msgid "自动旋转"
 msgstr "স্বয়ংক্রিয়ভাবে ঘোরান"
 
@@ -6283,10 +6771,6 @@ msgstr "বর্তমান স্লাইস"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "প্লেব্যাকের গতি"
-
-#: ariadne/ui/desks.slint
-msgid "取消静音"
-msgstr "আনমিউট করুন"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"

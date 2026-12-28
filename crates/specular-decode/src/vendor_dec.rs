@@ -21,7 +21,7 @@
 //!   storage order with their origins, scales and units; complex samples get a part axis.
 //!   gzip and compress data are decompressed once, on the first plane.
 //!
-//! Zeiss CZI is read by libCZI in the decode host ([`crate::czi_dec`]).
+//! Zeiss CZI has a session of its own ([`crate::czi_dec`]).
 //!
 //! The default view composites every channel (up to [`MAX_COMPOSITE`]) in its colour, each
 //! through its own zscale limits, as the science view's automatic look does.
@@ -43,11 +43,12 @@ use crate::{DecodeError, DecodeRequest, Decoder, Format, ImageInfo, PageLabel, R
 /// Channels the default view composites (the science view's own limit).
 pub(crate) const MAX_COMPOSITE: usize = 16;
 
-fn micro_err(e: specular_micro::Error) -> DecodeError {
+pub(crate) fn micro_err(e: specular_micro::Error) -> DecodeError {
     use specular_micro::Error as E;
     match e {
         E::NotLif | E::NotNd2 => DecodeError::UnsupportedFormat,
         E::NoImage => DecodeError::Unsupported("no image in the file".into()),
+        E::Cancelled => DecodeError::Cancelled,
         E::Truncated(s) => DecodeError::Truncated(s.into()),
         E::Malformed(s) => DecodeError::Malformed(s),
         E::Unsupported(s) => DecodeError::Unsupported(s),

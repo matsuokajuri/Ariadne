@@ -25,12 +25,16 @@ mod math;
 mod numbers;
 mod odf;
 pub mod old;
+pub mod onenote;
 mod places;
 mod pptx;
+pub mod project;
+pub mod publisher;
 pub mod records;
 pub mod review;
 mod rules;
 mod shapes;
+mod sheaf;
 mod smart;
 pub mod table;
 mod tablestyles;
@@ -98,13 +102,10 @@ impl Made {
         });
         s.push_str("\">");
         s.push_str(&self.html);
-        s.push_str("<script>const P=[");
-        for (data, _) in &self.kit.pics.list {
-            s.push('"');
-            s.push_str(data);
-            s.push_str("\",");
-        }
-        s.push_str("],H={");
+        let pictures = &self.kit.pics.list;
+        s.reserve(pictures.iter().map(|p| p.0.len() + 32).sum());
+        draw::Pictures::write(pictures.iter().map(|p| p.0.as_str()), &mut s);
+        s.push_str("<script>const H={");
         for (i, k) in self.kit.tall.iter().filter(|_| !self.open) {
             s.push_str(&format!("y{i}:{k:.3},"));
         }
@@ -167,7 +168,7 @@ fn package(source: &Source) -> Result<xml::Package> {
 }
 
 fn make(source: &Source) -> Result<Made> {
-    if specular_cfb::sniff(source.bytes()) || old::rtf::sniff(source.bytes()) {
+    if specular_cfb::sniff(source.bytes()) || old::sniff(source.bytes()) {
         let pkg = old::convert(source.bytes())?;
         return if pkg.has("ppt/presentation.xml") {
             pptx::convert(pkg)
@@ -222,11 +223,7 @@ fn holds_sheet(source: &Source) -> Option<bool> {
 
 /// 是不是 Office 自己的格式；有些软件把网页、文本也叫作 .xls、.doc。
 pub fn is_genuine(b: &[u8]) -> bool {
-    specular_cfb::sniff(b)
-        || b.starts_with(b"PK")
-        || old::rtf::sniff(b)
-        || odf::sniff(b)
-        || is_flat(b)
+    specular_cfb::sniff(b) || b.starts_with(b"PK") || old::sniff(b) || odf::sniff(b) || is_flat(b)
 }
 
 /// 整份写在一个 XML 里的 Office 文档。
@@ -365,10 +362,9 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let made = make(source)?;
     let (pdf, seen) = setter
         .ok_or_else(|| crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到")))?
-        .typeset(&made.document(), tagged)?;
+        .typeset_all(&made.document(), tagged)?;
     crate::web::printed(source, tagged);
-    let name = source.path().with_extension("pdf");
-    let inner = crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)?;
+    let inner = crate::chain::open(source, pdf)?;
     let mut names: Vec<Arc<str>> = Vec::new();
     let mut contents = Vec::new();
     if made.flow {

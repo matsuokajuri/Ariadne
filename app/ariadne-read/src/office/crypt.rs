@@ -23,7 +23,7 @@ const MOST_SPINS: u32 = 10_000_000;
 
 type Result<T> = std::result::Result<T, DecodeError>;
 
-fn unknown() -> DecodeError {
+pub(super) fn unknown() -> DecodeError {
     crate::told(t!("不支持此文件的加密方式"))
 }
 
@@ -431,6 +431,16 @@ impl Xor {
         }
         Xor(out)
     }
+
+    /// Word 的一条流，开头的 `bare` 个字节不加密；0 和会变成 0 的都不动。
+    fn word(&self, d: &mut [u8], bare: usize) {
+        for (i, b) in d.iter_mut().enumerate().skip(bare) {
+            let v = *b ^ self.0[i % 16];
+            if *b != 0 && v != 0 {
+                *b = v;
+            }
+        }
+    }
 }
 
 /// 一个字一个字节，最多十五个。
@@ -509,15 +519,23 @@ impl<'a> Streams<'a> {
     fn word(&mut self) -> Result<()> {
         /// 开头这些不加密。
         const BARE: usize = 68;
+        const BARE_OLD: usize = 52;
         let Ok(main) = self.file.read("WordDocument") else {
             return Ok(());
         };
         let flags = u16_at(&main, 0x0A).unwrap_or(0);
-        // Word 95 和更早的反正读不了。
-        if flags & 0x100 == 0 || u16_at(&main, 2).unwrap_or(0) < 0xC1 || main.len() < BARE {
+        if flags & 0x100 == 0 || main.len() < BARE {
             return Ok(());
         }
         let lock = u32_at(&main, 0x0E).unwrap_or(0);
+        if u16_at(&main, 0) != Some(0xA5EC) {
+            // Word 6.0 和 95：只有一条流，办法只有一种。
+            let x = Xor::open((lock >> 16) as u16, lock as u16, 7)?;
+            let mut main = main.into_owned();
+            x.word(&mut main, BARE_OLD);
+            self.open.insert("WordDocument", main);
+            return Ok(());
+        }
         let table = if flags & 0x200 != 0 {
             "1Table"
         } else {
@@ -532,12 +550,7 @@ impl<'a> Streams<'a> {
         if flags & 0x8000 != 0 {
             let x = Xor::open((lock >> 16) as u16, lock as u16, 7)?;
             for (_, bare, d) in &mut all {
-                for (i, b) in d.iter_mut().enumerate().skip(*bare) {
-                    let v = *b ^ x.0[i % 16];
-                    if *b != 0 && v != 0 {
-                        *b = v;
-                    }
-                }
+                x.word(d, *bare);
             }
         } else {
             all[1].1 = lock as usize;
@@ -922,6 +935,23 @@ mod tests {
         assert_eq!(xor_check(b"test"), 0xCBEB);
         assert_eq!((xor_key(b"test"), xor_key(b"hello")), (0x1FC6, 0xD26E));
         assert_eq!(narrow("ab中"), [b'a', b'b', 0x2D]);
+    }
+
+    /// Word 6.0 的：开头 52 个字节以外都加密。
+    #[test]
+    fn an_xor_document() {
+        use super::super::old;
+        let mut d = old::word6::tests::sample();
+        d[0x0B] |= 1;
+        let lock = u32::from(xor_key(b"word six")) << 16 | u32::from(xor_check(b"word six"));
+        d[0x0E..0x12].copy_from_slice(&lock.to_le_bytes());
+        Xor::new(b"word six", 7).word(&mut d, 52);
+        let d = old::compound("WordDocument", &d);
+        assert!(old::convert(&d).is_err_and(|e| keys::is_locked(&e)));
+        keys::remember("word six");
+        let doc = old::convert(&d).unwrap().text("word/document.xml").unwrap();
+        keys::forget("word six");
+        assert!(doc.contains(">in the box<"), "{doc}");
     }
 
     /// 用同一个办法倒着做一份，再解开。

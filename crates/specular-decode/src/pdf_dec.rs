@@ -117,7 +117,7 @@ impl Decoder for EpsDecoder {
 
 fn open_error(e: OpenError) -> DecodeError {
     match e {
-        OpenError::Protected | OpenError::UnsupportedEncryption => {
+        OpenError::Protected | OpenError::NoCertificate | OpenError::UnsupportedEncryption => {
             DecodeError::Unsupported(e.to_string())
         }
         OpenError::Invalid | OpenError::NoPages => DecodeError::Malformed(e.to_string()),

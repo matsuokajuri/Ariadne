@@ -103,36 +103,36 @@ Decoding is provided by the libraries of [Specular](https://github.com/amazynk/s
 | | Tested | Not individually tested |
 |---|---|---|
 | **Pictures** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, older AI files, camera RAW |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 and G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson and others, more than sixty in total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, video in SWF | RealVideo 8–10 and HD (most RMVB files), subtitles in TV recordings |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 and G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson and others, more than sixty in total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 and HD (most RMVB files), subtitles in TV recordings |
 | **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **Playlists** | M3U, M3U8, PLS, XSPF (local files only; network addresses are skipped) | |
-| **Documents** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Office documents** | Word, Excel, PowerPoint (all formats since version 97, including XLSB and the 2003 XML formats), RTF, CSV, ODT, ODS, ODP | Proprietary WPS Office formats |
-| **Data tables** | SQLite, DBF, Parquet, Arrow | |
+| **Documents** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Office documents** | Word, Excel, PowerPoint (all formats since Word 2.0, Excel 97 and PowerPoint 95, including XLSB and the 2003 XML formats), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Proprietary WPS Office formats |
+| **Data tables** | SQLite, Access, DBF, Parquet, Arrow | |
 | **Web pages and code** | HTML, MHTML, Jupyter, JSON, common programming languages | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splats, DAE | |
 | **Drawings and maps** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Fonts** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Medical and scientific** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **Medical and scientific** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP and web pages are laid out in the background by the Edge browser included with Windows. The network is not accessed during layout, so external images in web pages are not shown. Formulas in Markdown and Jupyter files are also laid out by Edge; formulas with unsupported commands are shown as source text.
+- Flash animations, Mermaid diagrams and dynamic PDF forms (XFA) are shown by the bundled Ruffle, Mermaid and PDF.js, which run in Edge in the background, also without network access. Dynamic forms are shown with their saved data; their scripts are not run.
 - WMV and WMA use the decoders included with Windows. On Windows N editions, Microsoft's Media Feature Pack must be installed first.
 - Fonts that are not embedded in a PDF or EPS file are replaced by fonts installed on the system: a font of the same name if there is one, otherwise a similar font chosen by script and appearance. This also applies to vertical text.
-- If a PDF file is incomplete, for example after an interrupted download, the pages it contains are shown together with a note on what is missing. The file cannot be opened if the part that is there does not describe any pages.
+- If a PDF, EPUB, MOBI, AZW3, WebP or Office file is incomplete, for example after an interrupted download, the contents that are there are shown together with a note on what is missing. The file cannot be opened if the part that is there is not enough to show anything.
+- To open a PDF encrypted with a certificate, the matching certificate must be in the Windows certificate store, and its private key must be usable without entering a PIN.
 - EPS, PS and older AI files are rendered in the background by [Ghostscript](https://www.ghostscript.com), which has no access to your other files and [must be built separately](#building).
 - 3D solids in DWG files are shown as wireframes. Excel formulas show the results saved in the file.
 
-No real films in RealVideo 8–10 or HD, the encodings used by most RMVB files, are publicly available for testing. So far they have only been compared with FFmpeg frame by frame using synthetic data, with identical results. If a file does not play, please [open an issue](https://github.com/matsuokajuri/Ariadne/issues).
+No real films in RealVideo 8–10 or HD, the encodings used by most RMVB files, are publicly available for testing. So far they have only been compared with FFmpeg frame by frame using synthetic data, with identical results. No real films in Dolby Vision Profile 5 are publicly available for testing either. If a file does not play, please [open an issue](https://github.com/matsuokajuri/Ariadne/issues).
 
 **Not supported yet**:
 
-- Documents from Word 95, PowerPoint 95 and earlier, and OneNote, Publisher, Project and Access files.
-- Files with copy protection (DRM), Office documents protected by Microsoft rights management, and PDFs encrypted with a certificate.
-- Flash animations show only the first frame (video in SWF files plays). Dynamic PDF forms (XFA) are reported, but their contents are not shown.
-- Zeiss CZI, Blackmagic BRAW, RED R3D, and ECW and MrSID maps: test samples are missing, or the license terms do not permit it.
-- Video encoded with EVC, AVS2 or AVS3.
-- E-books in the Kindle KFX format. Mermaid diagrams in Markdown are shown as source text.
+- Files with copy protection (DRM) and Office documents protected by Microsoft rights management.
+- Blackmagic BRAW, RED R3D, and ECW and MrSID maps: the license terms do not permit it.
+- Forms, reports, macros and modules in Access databases, and map charts in Office documents.
+- Field-coded AVS2 video and AVS3 phase 2 video.
 
 When the contents of a file could not be read completely (for example, only a preview is available, fonts are missing or some shapes are not shown), a “Content incomplete” mark appears next to the file name; hover over it to see the reason. Support for archives is not planned.
 

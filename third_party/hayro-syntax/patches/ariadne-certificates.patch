@@ -1,0 +1,269 @@
+diff --git a/src/crypto/mod.rs b/src/crypto/mod.rs
+--- a/src/crypto/mod.rs
++++ b/src/crypto/mod.rs
+@@ -5,7 +5,7 @@ use crate::crypto::aes::{AES128Cipher, AES256Cipher};
+ use crate::crypto::rc4::Rc4;
+ use crate::object;
+ use crate::object::dict::keys::{
+-    CF, CFM, ENCRYPT_META_DATA, FILTER, IDENTITY, LENGTH, O, OE, P, R, STM_F, STR_F, U, UE, V,
++    CF, CFM, ENCRYPT_META_DATA, FILTER, IDENTITY, LENGTH, O, OE, P, R, STM_F, STR_F, SUB_FILTER, U, UE, V,
+ };
+ use crate::object::{Dict, Name, ObjectIdentifier};
+ use crate::sync::HashMap;
+@@ -15,15 +15,22 @@ use core::ops::{Deref, RangeInclusive};
+ mod aes;
+ mod md5;
+ mod rc4;
++mod recipients;
++mod sha1;
+ mod sha256;
+ mod sha384;
+ mod sha512;
+ 
++#[cfg(feature = "std")]
++pub use recipients::{OpenEnvelope, use_certificates};
++
+ /// An error that occurred during decryption.
+ #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+ pub enum DecryptionError {
+     /// No password or a wrong one was provided.
+     PasswordProtected,
++    /// The PDF is encrypted for certificates, and none of them is at hand.
++    NoCertificate,
+     /// The PDF has invalid encryption.
+     InvalidEncryption,
+     /// The PDF uses an unsupported encryption algorithm.
+@@ -34,6 +41,7 @@ impl core::fmt::Display for DecryptionError {
+     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+         match self {
+             Self::PasswordProtected => write!(f, "missing or incorrect password"),
++            Self::NoCertificate => write!(f, "no certificate to decrypt with"),
+             Self::InvalidEncryption => write!(f, "invalid encryption"),
+             Self::UnsupportedAlgorithm => write!(f, "unsupported encryption algorithm"),
+         }
+@@ -108,6 +116,15 @@ impl Decryptor {
+     fn with_password(dict: &Dict<'_>, id: &[u8], password: &[u8]) -> Result<Self, DecryptionError> {
+         let filter = dict.get::<Name<'_>>(FILTER).ok_or(InvalidEncryption)?;
+ 
++        // Other handlers name the way the envelopes are kept, and may be called anything.
++        let envelopes = dict
++            .get::<Name<'_>>(SUB_FILTER)
++            .is_some_and(|name| name.starts_with(b"adbe.pkcs7.s"));
++
++        if filter.deref() != b"Standard" && envelopes {
++            return recipients::decryptor(dict);
++        }
++
+         if filter.deref() != b"Standard" {
+             return Err(UnsupportedAlgorithm);
+         }
+diff --git b/src/crypto/recipients.rs b/src/crypto/recipients.rs
+new file mode 100644
+--- /dev/null
++++ b/src/crypto/recipients.rs
+@@ -0,0 +1,106 @@
++//! The public-key security handler: the key is in envelopes (PKCS #7) that only the holders of
++//! certain certificates can open.
++
++use super::DecryptionError::{self, InvalidEncryption, NoCertificate, UnsupportedAlgorithm};
++use super::{CryptFilters, Decryptor, sha1, sha256};
++use crate::object::dict::keys::{CF, ENCRYPT_META_DATA, LENGTH, RECIPIENTS, STM_F, STR_F, V};
++use crate::object::{self, Array, Dict, Name};
++use alloc::vec::Vec;
++use core::ops::Deref;
++
++/// Opens the first envelope it can, with the certificates of whoever reads the document.
++pub type OpenEnvelope = fn(&[&[u8]]) -> Option<Vec<u8>>;
++
++#[cfg(feature = "std")]
++static OPEN: std::sync::OnceLock<OpenEnvelope> = std::sync::OnceLock::new();
++
++/// Reads documents encrypted for certificates from now on, asking `open` for what is in the
++/// envelopes they carry. Takes effect once.
++#[cfg(feature = "std")]
++pub fn use_certificates(open: OpenEnvelope) {
++    let _ = OPEN.set(open);
++}
++
++fn opener() -> Option<OpenEnvelope> {
++    #[cfg(feature = "std")]
++    return OPEN.get().copied();
++    #[cfg(not(feature = "std"))]
++    None
++}
++
++pub(super) fn decryptor(dict: &Dict<'_>) -> Result<Decryptor, DecryptionError> {
++    let open = opener().ok_or(UnsupportedAlgorithm)?;
++    let version = dict.get::<u8>(V).ok_or(InvalidEncryption)?;
++    let filters = match version {
++        1 | 2 => CryptFilters::rc4(),
++        4 | 5 => CryptFilters::from_dict(dict)?,
++        _ => return Err(UnsupportedAlgorithm),
++    };
++    // Since version 4 the envelopes are with the crypt filter that streams, or else strings, use.
++    let filter = [STM_F, STR_F].into_iter().find_map(|key| {
++        let name = dict.get::<Name<'_>>(key)?;
++        dict.get::<Dict<'_>>(CF)?.get::<Dict<'_>>(name.deref())
++    });
++    let holder = filter
++        .filter(|f| version >= 4 && f.contains_key(RECIPIENTS))
++        .unwrap_or_else(|| dict.clone());
++    let envelopes: Vec<Vec<u8>> = match holder.get::<Array<'_>>(RECIPIENTS) {
++        Some(all) => all
++            .iter::<object::String<'_>>()
++            .map(|s| s.to_vec())
++            .collect(),
++        None => holder
++            .get::<object::String<'_>>(RECIPIENTS)
++            .into_iter()
++            .map(|s| s.to_vec())
++            .collect(),
++    };
++
++    if envelopes.is_empty() {
++        return Err(InvalidEncryption);
++    }
++
++    // Twenty random bytes, the same in each, and what its holders are permitted to do.
++    let sealed: Vec<&[u8]> = envelopes.iter().map(Vec::as_slice).collect();
++    let seed = open(&sealed).ok_or(NoCertificate)?;
++    let mut input = seed.get(..20).ok_or(InvalidEncryption)?.to_vec();
++
++    for envelope in &envelopes {
++        input.extend(envelope);
++    }
++
++    let encrypt_metadata = holder
++        .get::<bool>(ENCRYPT_META_DATA)
++        .or_else(|| dict.get::<bool>(ENCRYPT_META_DATA))
++        .unwrap_or(true);
++
++    if version >= 4 && !encrypt_metadata {
++        input.extend([0xff; 4]);
++    }
++
++    let key = match version {
++        5 => sha256::calculate(&input).to_vec(),
++        4 => sha1::calculate(&input)[..16].to_vec(),
++        _ => {
++            let bits = dict.get::<u16>(LENGTH).unwrap_or(40);
++            let length = if version == 1 {
++                5
++            } else {
++                usize::from(bits / 8)
++            };
++            sha1::calculate(&input)
++                .get(..length.max(5))
++                .ok_or(InvalidEncryption)?
++                .to_vec()
++        }
++    };
++
++    Ok(Decryptor {
++        key,
++        strings: filters.strings,
++        streams: filters.streams,
++        crypt_filters: filters.named,
++        plain_metadata: version >= 4 && !encrypt_metadata,
++        metadata_id: None,
++    })
++}
+diff --git b/src/crypto/sha1.rs b/src/crypto/sha1.rs
+new file mode 100644
+--- /dev/null
++++ b/src/crypto/sha1.rs
+@@ -0,0 +1,82 @@
++//! SHA-1, which the public-key security handler derives its keys with.
++
++use alloc::vec::Vec;
++
++pub(crate) fn calculate(data: &[u8]) -> [u8; 20] {
++    let mut state = [
++        0x67452301_u32,
++        0xefcdab89,
++        0x98badcfe,
++        0x10325476,
++        0xc3d2e1f0,
++    ];
++
++    let mut message = data.to_vec();
++    message.push(0x80);
++
++    while message.len() % 64 != 56 {
++        message.push(0);
++    }
++
++    message.extend((data.len() as u64 * 8).to_be_bytes());
++
++    for chunk in message.as_chunks::<64>().0 {
++        let words = chunk.as_chunks::<4>().0.iter();
++        let mut words: Vec<u32> = words.map(|b| u32::from_be_bytes(*b)).collect();
++
++        for i in 16..80 {
++            let word = words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16];
++            words.push(word.rotate_left(1));
++        }
++
++        let [mut a, mut b, mut c, mut d, mut e] = state;
++
++        for (i, word) in words.iter().enumerate() {
++            let (f, constant) = match i {
++                0..=19 => ((b & c) | (!b & d), 0x5a827999),
++                20..=39 => (b ^ c ^ d, 0x6ed9eba1),
++                40..=59 => ((b & c) | (b & d) | (c & d), 0x8f1bbcdc),
++                _ => (b ^ c ^ d, 0xca62c1d6),
++            };
++            let next = a
++                .rotate_left(5)
++                .wrapping_add(f)
++                .wrapping_add(e)
++                .wrapping_add(constant)
++                .wrapping_add(*word);
++            (e, d, c, b, a) = (d, c, b.rotate_left(30), a, next);
++        }
++
++        for (value, add) in state.iter_mut().zip([a, b, c, d, e]) {
++            *value = value.wrapping_add(add);
++        }
++    }
++
++    let mut hash = [0; 20];
++
++    for (bytes, value) in hash.as_chunks_mut::<4>().0.iter_mut().zip(state) {
++        *bytes = value.to_be_bytes();
++    }
++
++    hash
++}
++
++#[cfg(test)]
++mod tests {
++    use super::calculate;
++
++    fn hex(data: &[u8]) -> alloc::string::String {
++        let hash = calculate(data);
++        hash.iter().map(|b| alloc::format!("{b:02x}")).collect()
++    }
++
++    #[test]
++    fn known_hashes() {
++        assert_eq!(hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
++        assert_eq!(hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
++        assert_eq!(
++            hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
++            "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
++        );
++    }
++}
+diff --git a/src/pdf.rs b/src/pdf.rs
+--- a/src/pdf.rs
++++ b/src/pdf.rs
+@@ -7,6 +7,8 @@ use crate::sync::Arc;
+ use crate::xref::{XRef, XRefError, fallback, root_xref};
+ 
+ pub use crate::crypto::DecryptionError;
++#[cfg(feature = "std")]
++pub use crate::crypto::{OpenEnvelope, use_certificates};
+ use crate::metadata::Metadata;
+ 
+ /// A PDF file.

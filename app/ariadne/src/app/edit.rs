@@ -48,6 +48,8 @@ pub struct Stay {
     page: u32,
     /// 放到哪儿，在放着没有。
     at: Option<(Duration, bool)>,
+    /// 动画在放着没有。
+    pub flash: Option<(bool, bool)>,
 }
 
 /// 文件此刻的样子：什么时候改的，多大。不在了是 `None`。
@@ -269,6 +271,9 @@ impl App {
             return;
         };
         self.leave_full();
+        if self.flash_plays() {
+            self.play_flash(false);
+        }
         if desk::plays(self.desk())
             && let Some(playing) = self.playing.as_mut().filter(|p| p.is_playing())
         {
@@ -387,6 +392,7 @@ impl App {
             shade: self.shade,
             page: self.item.as_ref().map_or(0, |i| i.page),
             at: self.playing.as_ref().map(|p| (p.time(now), p.is_playing())),
+            flash: self.flash.as_ref().map(flash::Flash::going),
         });
         if self.reader.is_some() {
             return self.reflow();

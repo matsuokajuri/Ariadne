@@ -21,6 +21,9 @@ pub struct Package {
     bad: RefCell<HashSet<String>>,
     /// 文件断在半路，后面的零件没了。
     torn: bool,
+    /// 旧格式里没能换过来、要告诉用户的，和坏了、跳过去的有几处。
+    pub lacks: Vec<String>,
+    pub skipped: usize,
     /// 断在哪个零件里：这个零件只有前面一截。
     partial: Option<String>,
     /// “严格”格式：长度写成 `12pt`、`2cm`，百分数带 `%`，读的时候换成平常的单位。
@@ -50,6 +53,8 @@ impl Package {
             names,
             parts: HashMap::new(),
             bad: RefCell::default(),
+            lacks: Vec::new(),
+            skipped: 0,
             torn,
             partial,
             strict: Cell::new(false),
@@ -66,6 +71,8 @@ impl Package {
             names,
             parts,
             bad: RefCell::default(),
+            lacks: Vec::new(),
+            skipped: 0,
             torn: false,
             partial: None,
             strict: Cell::new(false),
@@ -86,7 +93,7 @@ impl Package {
 
     /// 有多少零件坏了、没读出来。
     pub fn damaged(&self) -> usize {
-        self.bad.borrow().len()
+        self.bad.borrow().len() + self.skipped
     }
 
     /// 从 `old` 换过来的，坏了的也接着算。

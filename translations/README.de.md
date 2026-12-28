@@ -103,36 +103,36 @@ Die Decodierung übernehmen die Bibliotheken von [Specular](https://github.com/a
 | | Getestet | Nicht einzeln getestet |
 |---|---|---|
 | **Bilder** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, ältere AI-Dateien, RAW-Dateien von Kameras |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 und G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson und weitere, insgesamt mehr als sechzig<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, Video in SWF | RealVideo 8–10 und HD (die meisten RMVB-Dateien), Untertitel in TV-Aufzeichnungen |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 und G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson und weitere, insgesamt mehr als sechzig<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 und HD (die meisten RMVB-Dateien), Untertitel in TV-Aufzeichnungen |
 | **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **Wiedergabelisten** | M3U, M3U8, PLS, XSPF (nur lokale Dateien; Netzwerkadressen werden übersprungen) | |
-| **Dokumente** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Office-Dokumente** | Word, Excel, PowerPoint (alle Formate seit Version 97, einschließlich XLSB und der XML-Formate von 2003), RTF, CSV, ODT, ODS, ODP | Proprietäre Formate von WPS Office |
-| **Datentabellen** | SQLite, DBF, Parquet, Arrow | |
+| **Dokumente** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Office-Dokumente** | Word, Excel, PowerPoint (alle Formate seit Word 2.0, Excel 97 und PowerPoint 95, einschließlich XLSB und der XML-Formate von 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Proprietäre Formate von WPS Office |
+| **Datentabellen** | SQLite, Access, DBF, Parquet, Arrow | |
 | **Webseiten und Code** | HTML, MHTML, Jupyter, JSON, gängige Programmiersprachen | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian Splats, DAE | |
 | **Zeichnungen und Karten** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Schriftarten** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Medizin und Wissenschaft** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **Medizin und Wissenschaft** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Das Layout von Word-, PowerPoint-, RTF-, ODT- und ODP-Dokumenten sowie von Webseiten erstellt der in Windows enthaltene Browser Edge im Hintergrund. Dabei wird nicht auf das Netzwerk zugegriffen; externe Bilder in Webseiten werden daher nicht angezeigt. Auch Formeln in Markdown- und Jupyter-Dateien werden von Edge gesetzt; Formeln mit nicht unterstützten Befehlen werden als Quelltext angezeigt.
+- Flash-Animationen, Mermaid-Diagramme und dynamische PDF-Formulare (XFA) werden mit den mitgelieferten Programmen Ruffle, Mermaid und PDF.js im Hintergrund in Edge dargestellt, ebenfalls ohne Netzwerkzugriff. Dynamische Formulare werden mit ihren gespeicherten Daten angezeigt; ihre Skripte werden nicht ausgeführt.
 - Für WMV und WMA werden die in Windows enthaltenen Decoder verwendet. Unter Windows N muss zuerst das Media Feature Pack von Microsoft installiert werden.
 - Schriftarten, die in PDF- oder EPS-Dateien nicht eingebettet sind, werden durch auf dem System installierte Schriftarten ersetzt: vorrangig durch eine Schriftart gleichen Namens, andernfalls durch eine ähnliche, die nach Schriftsystem und Schriftbild ausgewählt wird. Dies gilt auch für vertikalen Text.
-- Ist eine PDF-Datei unvollständig, etwa nach einem abgebrochenen Download, werden die enthaltenen Seiten mit einem Hinweis auf die fehlenden Inhalte angezeigt. Enthält der vorhandene Teil keine Seiteninformationen, kann die Datei nicht geöffnet werden.
+- Ist eine PDF-, EPUB-, MOBI-, AZW3-, WebP- oder Office-Datei unvollständig, etwa nach einem abgebrochenen Download, werden die vorhandenen Inhalte mit einem Hinweis auf die fehlenden Teile angezeigt. Reicht der vorhandene Teil für eine Anzeige nicht aus, kann die Datei nicht geöffnet werden.
+- Mit einem Zertifikat verschlüsselte PDF-Dateien lassen sich öffnen, wenn sich das passende Zertifikat im Windows-Zertifikatspeicher befindet und sein privater Schlüssel ohne PIN-Eingabe verwendet werden kann.
 - EPS-, PS- und ältere AI-Dateien werden im Hintergrund von [Ghostscript](https://www.ghostscript.com) gerendert. Dieses Programm hat keinen Zugriff auf Ihre übrigen Dateien und [muss separat kompiliert werden](#kompilieren).
 - 3D-Volumenkörper in DWG-Dateien werden als Drahtmodelle dargestellt. Bei Excel-Formeln werden die in der Datei gespeicherten Ergebnisse angezeigt.
 
-Für RealVideo 8–10 und HD, die von den meisten RMVB-Dateien verwendeten Codierungen, sind keine echten Filme öffentlich verfügbar. Bisher wurde die Decodierung nur anhand synthetischer Daten Bild für Bild mit FFmpeg verglichen; die Ergebnisse waren identisch. Wenn sich eine Datei nicht wiedergeben lässt, [melden Sie dies bitte](https://github.com/matsuokajuri/Ariadne/issues).
+Für RealVideo 8–10 und HD, die von den meisten RMVB-Dateien verwendeten Codierungen, sind keine echten Filme öffentlich verfügbar. Bisher wurde die Decodierung nur anhand synthetischer Daten Bild für Bild mit FFmpeg verglichen; die Ergebnisse waren identisch. Auch für Dolby Vision Profile 5 sind keine echten Filme öffentlich verfügbar. Wenn sich eine Datei nicht wiedergeben lässt, [melden Sie dies bitte](https://github.com/matsuokajuri/Ariadne/issues).
 
 **Noch nicht unterstützt**:
 
-- Dokumente aus Word 95, PowerPoint 95 und früheren Versionen sowie OneNote-, Publisher-, Project- und Access-Dateien.
-- Dateien mit Kopierschutz (DRM), durch die Microsoft-Rechteverwaltung geschützte Office-Dokumente sowie mit einem Zertifikat verschlüsselte PDF-Dateien.
-- Von Flash-Animationen wird nur das erste Bild angezeigt (Videos in SWF-Dateien können wiedergegeben werden). Bei dynamischen PDF-Formularen (XFA) erscheint nur ein Hinweis, der Inhalt wird nicht angezeigt.
-- CZI von Zeiss, BRAW von Blackmagic, R3D von RED sowie ECW- und MrSID-Karten: Es fehlen Testdateien, oder die Lizenzbedingungen lassen die Unterstützung nicht zu.
-- Mit EVC, AVS2 oder AVS3 codierte Videos.
-- E-Books im Kindle-Format KFX. Mermaid-Diagramme in Markdown werden als Quelltext angezeigt.
+- Dateien mit Kopierschutz (DRM) sowie durch die Microsoft-Rechteverwaltung geschützte Office-Dokumente.
+- BRAW von Blackmagic, R3D von RED sowie ECW- und MrSID-Karten: Die Lizenzbedingungen lassen die Unterstützung nicht zu.
+- Formulare, Berichte, Makros und Module in Access-Datenbanken sowie Kartendiagramme in Office-Dokumenten.
+- AVS2-Videos mit Halbbildcodierung und AVS3-Videos der Phase 2.
 
 Wenn der Inhalt einer Datei nicht vollständig gelesen werden konnte (zum Beispiel, weil nur eine Vorschau vorhanden ist, Schriftarten fehlen oder einige Formen nicht angezeigt werden), erscheint neben dem Dateinamen die Kennzeichnung „Inhalt unvollständig“. Zeigen Sie mit der Maus darauf, um den Grund anzuzeigen. Die Unterstützung von Archivdateien ist nicht geplant.
 

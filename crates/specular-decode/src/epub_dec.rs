@@ -213,8 +213,9 @@ fn map_err(e: specular_epub::Error) -> DecodeError {
     use specular_epub::Error as E;
     match e {
         E::Drm(_) | E::NotEpub | E::Unsupported(_) => DecodeError::Unsupported(e.to_string()),
-        E::TooLarge(_) => DecodeError::TooLarge,
         E::Cancelled => DecodeError::Cancelled,
+        // `TooLarge` too: only a file made to blow up has more in it than the limits allow
+        // (`DecodeError::TooLarge` is about pictures).
         e => DecodeError::Malformed(e.to_string()),
     }
 }
@@ -229,14 +230,15 @@ fn zipped_fb2(d: &[u8]) -> bool {
         .is_some_and(|name| name.to_ascii_lowercase().ends_with(b".fb2"))
 }
 
-/// Mobipocket, Kindle and FictionBook books: rewritten as EPUB (`specular-epub`), then shown
-/// like one.
+/// Mobipocket, Kindle (KFX too) and FictionBook books: rewritten as EPUB (`specular-epub`),
+/// then shown like one.
 pub struct EbookDecoder(pub Format);
 
 impl EbookDecoder {
     fn book(&self, data: &[u8]) -> std::result::Result<Book, specular_epub::Error> {
         match self.0 {
             Format::Fb2 => Book::open_fb2(data, &Default::default()),
+            _ if specular_epub::is_kfx(data) => Book::open_kfx(data, &Default::default()),
             _ => Book::open_mobi(data, &Default::default()),
         }
     }
@@ -259,7 +261,7 @@ impl Decoder for EbookDecoder {
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
             Format::Fb2 => &["fb2", "fb2.zip"],
-            _ => &["mobi", "prc", "azw", "azw3"],
+            _ => &["mobi", "prc", "azw", "azw3", "kfx"],
         }
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
@@ -272,7 +274,7 @@ impl Decoder for EbookDecoder {
 /// [`open_cover`] does for EPUB.
 pub(crate) fn ebook_cover(source: &Arc<Source>) -> Option<Arc<dyn Session>> {
     let d = source.bytes();
-    let format = if specular_epub::is_mobi(d) {
+    let format = if specular_epub::is_mobi(d) || specular_epub::is_kfx(d) {
         Format::Mobi
     } else if specular_epub::is_fb2(d) || zipped_fb2(d) {
         Format::Fb2
@@ -380,7 +382,7 @@ struct Shared {
     contents: Arc<[ContentsEntry]>,
     model: BookModel,
     source: Arc<Source>,
-    /// EPUB, or the format rewritten as EPUB (MOBI, FB2).
+    /// EPUB, or the format rewritten as EPUB (MOBI, KFX, FB2).
     format: Format,
     /// The chapter title of every page (from the contents), made once.
     chapters: OnceLock<Vec<Option<Arc<str>>>>,
@@ -453,7 +455,7 @@ impl EpubSession {
                 "{}, {layout}, {:.0}×{:.0} px page, rendered at {:.0} dpi",
                 match shared.format {
                     Format::Epub => format!("EPUB {}", m.version),
-                    f => f.name().to_owned(),
+                    f => named(f, &shared.source).to_owned(),
                 },
                 css.0,
                 css.1,
@@ -517,9 +519,16 @@ impl Session for EpubSession {
             let picture = kind.starts_with("image/") && kind != "image/svg+xml";
             !picture && book.read(p).is_none()
         };
+        let rewritten = book.unshown();
         let mut out = vec![Unshown::Damaged(
-            book.spine().iter().filter(|p| lost(p)).count(),
+            book.spine().iter().filter(|p| lost(p)).count() + rewritten.parts,
         )];
+        if rewritten.truncated {
+            out.push(Unshown::Pages {
+                all: None,
+                lacking: 0,
+            });
+        }
         if self.shared.pages.lost_images() > 0 {
             out.push(Unshown::Pictures);
         }
@@ -674,13 +683,23 @@ fn cover_session(source: &Arc<Source>, book: &Book, format: Format) -> Option<Ar
     info.format = format;
     info.coding = match format {
         Format::Epub => format!("EPUB {}, cover", book.metadata().version),
-        f => format!("{}, cover", f.name()),
+        f => format!("{}, cover", named(f, source)),
     };
     Some(Arc::new(CoverSession {
         inner,
         info,
         source: source.clone(),
     }))
+}
+
+/// What the format of a rewritten book is called: KFX books open as Kindle books of the older
+/// kind do, and are not MOBI files.
+fn named(format: Format, source: &Source) -> &'static str {
+    if format == Format::Mobi && specular_epub::is_kfx(source.bytes()) {
+        "KFX"
+    } else {
+        format.name()
+    }
 }
 
 struct CoverSession {

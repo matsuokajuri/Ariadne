@@ -1,6 +1,7 @@
 //! Ariadne，聚合播放器，后端用 Specular 的解码和播放引擎。
 // 自动检查要在命令行里打印结果，平时不带黑窗口。
 #![cfg_attr(not(feature = "script"), windows_subsystem = "windows")]
+#![feature(alloc_error_hook)]
 
 #[macro_use]
 extern crate ariadne_lang;
@@ -36,6 +37,7 @@ mod playing;
 mod press;
 mod reader;
 mod roll;
+mod room;
 mod scene;
 #[cfg(feature = "script")]
 mod script;
@@ -218,6 +220,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     skip_second_probe();
     crash::watch();
+    room::watch();
     specular_video::install();
     ariadne_read::install();
     ariadne_codecs::install();
@@ -308,6 +311,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_act, |a, name| a.button(&name));
     on!(on_key, |a, text, ctrl, alt, shift| a
         .key(&text, ctrl, alt, shift));
+    on!(on_key_up, |a, text| a.key_up(&text));
     on!(Keys.on_pressed, |a, text, ctrl, alt, shift| a
         .key(&text, ctrl, alt, shift));
     let weak = ui.as_weak();
@@ -499,6 +503,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 pointer = (position.x, position.y);
                 hook.borrow().stirred();
             }
+            WindowEvent::ModifiersChanged(m) => {
+                let m = m.state();
+                input::hold(m.control_key(), m.alt_key(), m.shift_key());
+            }
+            WindowEvent::Focused(false) => {
+                if let Ok(mut a) = hook.try_borrow_mut() {
+                    a.let_flash_go();
+                }
+            }
             WindowEvent::Focused(true) => {
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.look_for_reader();
@@ -519,9 +532,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 touch::finger(t);
                 focus::pointed();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
-                input::struck(event.physical_key);
-                if let Some(ui) = weak.upgrade() {
+            WindowEvent::KeyboardInput { event, .. } => {
+                let down = event.state.is_pressed();
+                input::struck(event.physical_key, down);
+                if let Some(ui) = weak.upgrade().filter(|_| down) {
                     focus::keep(&ui);
                     focus::check_soon(&ui);
                 }

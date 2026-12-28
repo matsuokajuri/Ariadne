@@ -1,12 +1,15 @@
 //! 打开的是哪一类内容，就用哪一类的版式和工具。
 
 use ariadne_read::Shape;
-use specular_decode::Session;
+use specular_decode::{Format, Session};
 
 use crate::Desk;
 
 /// 静止的内容按“该怎么看”分；三维、图纸、音视频在打开时另外认。
 pub fn of(s: &dyn Session) -> Desk {
+    if s.info().format == Format::Swf && ariadne_read::flash::ready() {
+        return Desk::Flash;
+    }
     match ariadne_read::shape(s) {
         Shape::Slides => Desk::Slides,
         Shape::Paper => Desk::Paper,
@@ -35,6 +38,11 @@ pub fn plays(d: Desk) -> bool {
     matches!(d, Desk::Video | Desk::Music | Desk::Midi)
 }
 
+/// 放得起来的：有时间轴的，还有 Flash 动画。
+pub fn moves(d: Desk) -> bool {
+    plays(d) || d == Desk::Flash
+}
+
 /// 记在 `state.json` 里的名字，不能改。
 pub fn name(d: Desk) -> &'static str {
     match d {
@@ -53,6 +61,7 @@ pub fn name(d: Desk) -> &'static str {
         Desk::Video => "video",
         Desk::Music => "music",
         Desk::Midi => "midi",
+        Desk::Flash => "flash",
     }
 }
 

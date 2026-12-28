@@ -19,6 +19,7 @@ export enum Desk {
     video,
     music,
     midi,
+    flash,
 }
 
 export struct Choice {
@@ -405,6 +406,9 @@ export global Side {
     in property <length> scale-w;
     in property <string> scale-text;
     in property <bool> spinning;
+    // Flash 动画：键盘交给它了；指着的地方能点
+    in property <bool> keyed;
+    in property <bool> pointing;
 
     callback toggle-rail();
     callback pick-rail(int);

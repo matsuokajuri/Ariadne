@@ -34,12 +34,11 @@ Untick it in Settings › Optional decoders to stop using it. Its files then don
 - **DWG**: the ODA File Converter, from the Open Design Alliance.
 - **RED R3D**: not possible. RED’s licence lets only programs built with its SDK, under RED’s own terms, read these files.
 - **STEP and IGES**: OpenCASCADE, from Open Cascade. Specular reads the models in its sandboxed helper.
-- **Zeiss CZI** (.czi): libCZI, from ZEISS. Specular reads the slides and stacks in its sandboxed helper. Not on Windows yet.
 - **ECW** (.ecw): not possible. Hexagon’s licence lets only programs that ship its SDK use it. JPEG 2000 files made with it open, map position included.
 - **MrSID** (.sid): not possible. The MrSID SDK’s licence lets only programs that ship the SDK use it.
 - **DJI thermal photos** (R-JPEG): temperatures not possible. DJI’s SDK licence covers only programs you build yourself. The photo and its metadata open.
 
 ## Safety {#safety}
-Blackmagic RAW clips and Zeiss CZI files are read in Specular’s sandboxed helper. It can read only the file you open.
+Blackmagic RAW clips are read in Specular’s sandboxed helper. It can read only the file you open.
 
 DWG drawings are converted from a copy in a private folder, which is deleted afterwards.

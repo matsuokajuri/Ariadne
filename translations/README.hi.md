@@ -103,36 +103,36 @@ Windows के लिए Rust में लिखा गया मल्टी�
 | | परीक्षित | अलग-अलग परीक्षित नहीं |
 |---|---|---|
 | **चित्र** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, पुरानी AI फ़ाइलें, कैमरा RAW |
-| **वीडियो** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 और G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson आदि, कुल साठ से अधिक<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF में मौजूद वीडियो | RealVideo 8–10 और HD (अधिकांश RMVB फ़ाइलें), टीवी रिकॉर्डिंग के सबटाइटल |
+| **वीडियो** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 और G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson आदि, कुल साठ से अधिक<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 और HD (अधिकांश RMVB फ़ाइलें), टीवी रिकॉर्डिंग के सबटाइटल |
 | **ऑडियो** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **प्लेलिस्ट** | M3U, M3U8, PLS, XSPF (केवल स्थानीय फ़ाइलें; नेटवर्क पते छोड़ दिए जाते हैं) | |
-| **दस्तावेज़** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **ऑफ़िस दस्तावेज़** | Word, Excel, PowerPoint (संस्करण 97 से अब तक के सभी पुराने और नए फ़ॉर्मैट, XLSB और 2003 के XML फ़ॉर्मैट सहित), RTF, CSV, ODT, ODS, ODP | WPS Office के अपने फ़ॉर्मैट |
-| **डेटा तालिकाएँ** | SQLite, DBF, Parquet, Arrow | |
+| **दस्तावेज़** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **ऑफ़िस दस्तावेज़** | Word, Excel, PowerPoint (Word 2.0, Excel 97 और PowerPoint 95 से अब तक के सभी पुराने और नए फ़ॉर्मैट, XLSB और 2003 के XML फ़ॉर्मैट सहित), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office के अपने फ़ॉर्मैट |
+| **डेटा तालिकाएँ** | SQLite, Access, DBF, Parquet, Arrow | |
 | **वेब पृष्ठ और कोड** | HTML, MHTML, Jupyter, JSON, प्रचलित प्रोग्रामिंग भाषाएँ | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, गाउसियन स्प्लैट, DAE | |
 | **ड्रॉइंग और मानचित्र** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **फ़ॉन्ट** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **चिकित्सा और विज्ञान** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **चिकित्सा और विज्ञान** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP और वेब पृष्ठों का लेआउट Windows में शामिल Edge ब्राउज़र पृष्ठभूमि में तैयार करता है। इस दौरान नेटवर्क का उपयोग नहीं होता, इसलिए वेब पृष्ठों के बाहरी चित्र दिखाई नहीं देते। Markdown और Jupyter फ़ाइलों के सूत्रों का लेआउट भी Edge तैयार करता है; असमर्थित कमांड वाले सूत्र मूल पाठ के रूप में दिखाए जाते हैं।
+- Flash एनिमेशन, Mermaid आरेख और PDF के डायनेमिक फ़ॉर्म (XFA) साथ में दिए गए Ruffle, Mermaid और PDF.js से पृष्ठभूमि में Edge में दिखाए जाते हैं; इसमें भी नेटवर्क का उपयोग नहीं होता। डायनेमिक फ़ॉर्म सहेजे गए डेटा के साथ दिखाए जाते हैं, उनकी स्क्रिप्ट नहीं चलाई जातीं।
 - WMV और WMA के लिए Windows में शामिल डिकोडर का उपयोग होता है। Windows N संस्करणों में पहले Microsoft का “Media Feature Pack” इंस्टॉल करना आवश्यक है।
 - यदि PDF या EPS फ़ाइल में फ़ॉन्ट एम्बेड नहीं किए गए हैं, तो सिस्टम में इंस्टॉल फ़ॉन्ट का उपयोग होता है: पहले उसी नाम का फ़ॉन्ट, और उसके न होने पर लिपि और अक्षरों की आकृति के आधार पर चुना गया मिलता-जुलता फ़ॉन्ट। यह ऊर्ध्वाधर पाठ पर भी लागू होता है।
-- यदि PDF फ़ाइल अपूर्ण है, जैसे डाउनलोड बीच में रुकने पर, तो उसमें मौजूद पृष्ठ दिखाए जाते हैं और यह बताया जाता है कि क्या अनुपलब्ध है। यदि उपलब्ध भाग में पृष्ठों की जानकारी नहीं है, तो फ़ाइल नहीं खोली जा सकती।
+- यदि PDF, EPUB, MOBI, AZW3, WebP या Office फ़ाइल अपूर्ण है, जैसे डाउनलोड बीच में रुकने पर, तो उसमें मौजूद सामग्री दिखाई जाती है और यह बताया जाता है कि क्या अनुपलब्ध है। यदि उपलब्ध भाग कुछ दिखाने के लिए पर्याप्त नहीं है, तो फ़ाइल नहीं खोली जा सकती।
+- प्रमाणपत्र से एन्क्रिप्ट की गई PDF खोलने के लिए संबंधित प्रमाणपत्र Windows प्रमाणपत्र स्टोर में होना चाहिए और उसकी निजी कुंजी PIN डाले बिना उपयोग योग्य होनी चाहिए।
 - EPS, PS और पुरानी AI फ़ाइलों को [Ghostscript](https://www.ghostscript.com) पृष्ठभूमि में रेंडर करता है। यह प्रोग्राम आपकी अन्य फ़ाइलों तक नहीं पहुँच सकता और [इसे अलग से बिल्ड करना होता है](#सोर्स-कोड-से-बिल्ड-करना)।
 - DWG फ़ाइलों के 3D ठोस वायरफ़्रेम के रूप में दिखाए जाते हैं। Excel सूत्रों के लिए फ़ाइल में सहेजे गए परिणाम दिखाए जाते हैं।
 
-अधिकांश RMVB फ़ाइलों में प्रयुक्त RealVideo 8–10 और HD एन्कोडिंग की कोई वास्तविक फ़िल्म परीक्षण के लिए सार्वजनिक रूप से उपलब्ध नहीं है। अभी तक केवल कृत्रिम डेटा के साथ FFmpeg से फ़्रेम-दर-फ़्रेम तुलना की गई है, जिसमें परिणाम पूरी तरह समान रहे। यदि कोई फ़ाइल न चले, तो कृपया [समस्या दर्ज करें](https://github.com/matsuokajuri/Ariadne/issues)।
+अधिकांश RMVB फ़ाइलों में प्रयुक्त RealVideo 8–10 और HD एन्कोडिंग की कोई वास्तविक फ़िल्म परीक्षण के लिए सार्वजनिक रूप से उपलब्ध नहीं है। अभी तक केवल कृत्रिम डेटा के साथ FFmpeg से फ़्रेम-दर-फ़्रेम तुलना की गई है, जिसमें परिणाम पूरी तरह समान रहे। Dolby Vision Profile 5 की भी कोई वास्तविक फ़िल्म सार्वजनिक रूप से उपलब्ध नहीं है। यदि कोई फ़ाइल न चले, तो कृपया [समस्या दर्ज करें](https://github.com/matsuokajuri/Ariadne/issues)।
 
 **अभी समर्थित नहीं**:
 
-- Word 95, PowerPoint 95 और उनसे पुराने संस्करणों के दस्तावेज़, तथा OneNote, Publisher, Project और Access की फ़ाइलें।
-- कॉपीराइट सुरक्षा (DRM) वाली फ़ाइलें, Microsoft के अधिकार प्रबंधन से सुरक्षित Office दस्तावेज़ और प्रमाणपत्र से एन्क्रिप्ट की गई PDF फ़ाइलें।
-- Flash एनिमेशन का केवल पहला फ़्रेम दिखाया जाता है (SWF में मौजूद वीडियो चलाए जा सकते हैं)। PDF के डायनेमिक फ़ॉर्म (XFA) के लिए केवल एक सूचना दिखाई देती है, उनकी सामग्री नहीं।
-- Zeiss का CZI, Blackmagic का BRAW, RED का R3D, तथा ECW और MrSID मानचित्र: परीक्षण के नमूने उपलब्ध नहीं हैं या लाइसेंस की शर्तें इसकी अनुमति नहीं देतीं।
-- EVC, AVS2 और AVS3 में एन्कोड किए गए वीडियो।
-- Kindle KFX फ़ॉर्मेट की ई-पुस्तकें। Markdown के Mermaid आरेख मूल पाठ के रूप में दिखाए जाते हैं।
+- कॉपीराइट सुरक्षा (DRM) वाली फ़ाइलें और Microsoft के अधिकार प्रबंधन से सुरक्षित Office दस्तावेज़।
+- Blackmagic का BRAW, RED का R3D, तथा ECW और MrSID मानचित्र: लाइसेंस की शर्तें इसकी अनुमति नहीं देतीं।
+- Access के फ़ॉर्म, रिपोर्ट, मैक्रो और मॉड्यूल, तथा Office के मानचित्र चार्ट।
+- फ़ील्ड-कोडित AVS2 वीडियो और AVS3 के दूसरे चरण के वीडियो।
 
 यदि किसी फ़ाइल की सामग्री पूरी तरह नहीं पढ़ी जा सकी (उदाहरण के लिए, केवल पूर्वावलोकन चित्र उपलब्ध है, फ़ॉन्ट नहीं मिले या कुछ आकृतियाँ नहीं दिखाई गईं), तो फ़ाइल के नाम के पास “सामग्री अपूर्ण” चिह्न दिखाई देता है। उस पर माउस ले जाने से कारण दिखाई देता है। संपीड़ित आर्काइव के समर्थन की कोई योजना नहीं है।
 

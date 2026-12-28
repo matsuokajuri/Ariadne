@@ -48,7 +48,11 @@ pub fn members(s: &dyn Session) -> Vec<PathBuf> {
 /// 这一套里缺了什么。
 pub fn missing(s: &dyn Session) -> Vec<String> {
     let own = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
-    own.map_or_else(Vec::new, |s| s.deck.lacks.clone())
+    own.map_or_else(Vec::new, |s| {
+        let mut all = s.deck.lacks.clone();
+        all.extend(crate::unshown(&*s.deck.base));
+        all
+    })
 }
 
 /// 摊开成一层层的扫描。

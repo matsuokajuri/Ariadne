@@ -11,6 +11,7 @@ mod drops;
 mod edit;
 mod find;
 mod fingers;
+mod flash;
 mod listing;
 mod look;
 mod onward;
@@ -371,6 +372,11 @@ pub struct App {
     editor_timer: Timer,
     /// 文件改过了，等一下重新读。
     reload_timer: Timer,
+    flash: Option<flash::Flash>,
+    /// 停下来看了再放动画；窗口大小定了再换大小。
+    flash_timer: Timer,
+    /// 鼠标走得太快，过一会儿再告诉动画走到哪儿了。
+    move_timer: Timer,
     /// 换了字体、行距、代码的显示方式，正等着重新排。
     retaste: bool,
     /// 该重新列文件夹了。
@@ -522,6 +528,9 @@ impl App {
                 enrol_timer: Timer::default(),
                 editor_timer: Timer::default(),
                 reload_timer: Timer::default(),
+                flash: None,
+                flash_timer: Timer::default(),
+                move_timer: Timer::default(),
                 retaste: false,
                 relist_timer: Timer::default(),
             })
@@ -666,6 +675,7 @@ impl App {
     /// 不看原来的了：为它做的、等着做的都不要了。
     fn depart(&mut self) {
         self.stop_playing();
+        self.drop_flash();
         self.cancel.cancel();
         self.seq += 1;
         self.loading = false;
@@ -731,6 +741,7 @@ impl App {
 
     fn clear_picture(&mut self, message: &str) {
         self.item = None;
+        self.drop_flash();
         self.unlight();
         self.reader = None;
         self.grid = None;
@@ -1005,6 +1016,7 @@ impl App {
         let (old, same) = (self.reader.take(), again.is_some());
         let table = self.grid.take();
         self.drop_detail();
+        self.drop_flash();
         self.stop_moving();
         self.shade = None;
         self.drawn = None;
@@ -1051,7 +1063,7 @@ impl App {
         }
         ui.set_desk(desk);
         let contents = l.contents.clone();
-        self.plain = l.scene.is_some() || desk::plays(desk);
+        self.plain = l.scene.is_some() || desk::plays(desk) || desk == Desk::Flash;
         self.item = Some(l);
         self.show_contents(contents.as_deref().unwrap_or_default());
         self.unlight();
@@ -1069,6 +1081,9 @@ impl App {
             self.open_player(stay.as_ref());
         } else {
             self.open_picture(stay.is_none());
+        }
+        if desk == Desk::Flash {
+            self.open_flash(stay.as_ref().and_then(|s| s.flash));
         }
         if let Some(s) = &stay {
             self.settle_in(s, table);
@@ -1181,6 +1196,7 @@ impl App {
         self.take_pages();
         self.take_films();
         self.tick_playing();
+        self.take_flash();
         self.watch();
         self.take_handed();
         self.retell();
@@ -1259,6 +1275,7 @@ impl App {
             Act::ScreenUp => self.screen(false),
             Act::LineDown => self.line(true),
             Act::LineUp => self.line(false),
+            Act::Start if self.flash.is_some() => self.replay_flash(),
             Act::Start => self.go_edge(true),
             Act::End => self.go_edge(false),
             Act::Move(x, y, more) => self.move_cell(x, y, more),
@@ -1268,7 +1285,9 @@ impl App {
             Act::PlayPause => self.go_on(),
             Act::Slower => self.step_speed(false),
             Act::Faster => self.step_speed(true),
+            Act::Frame(forward) if self.flash.is_some() => self.step_flash(forward),
             Act::Frame(forward) => self.step_frame(forward),
+            Act::Keyed => self.toggle_keyed(),
             Act::Repeat => self.mark_span(),
             Act::Subtitles => self.toggle_subs(),
             Act::SubtitleLate(late) => self.shift_subs(if late { 1 } else { -1 }),
@@ -1330,6 +1349,9 @@ impl App {
 
     /// 空格：继续。在放的就停住、接着放；不会动的，模型转起来，别的看下一个。
     fn go_on(&mut self) {
+        if self.flash.is_some() {
+            return self.play_flash(!self.flash_plays());
+        }
         if let Some(p) = &mut self.playing {
             p.toggle(Instant::now());
             return self.tick();
@@ -1340,7 +1362,7 @@ impl App {
         match self.desk() {
             Desk::Model => self.toggle_spin(),
             Desk::Scan if self.item.as_ref().is_some_and(|i| i.pages > 1) => self.toggle_cine(),
-            Desk::Empty | Desk::Video | Desk::Music | Desk::Midi => {}
+            Desk::Empty | Desk::Video | Desk::Music | Desk::Midi | Desk::Flash => {}
             _ => self.step_file(true),
         }
     }
@@ -1376,6 +1398,8 @@ impl App {
                 self.put(text, &said);
             }
             "sub-file" => self.ask_sub(),
+            "again" => self.act(Act::Start),
+            "keyed" => self.act(Act::Keyed),
             "frame-back" => self.act(Act::Frame(false)),
             "frame-next" => self.act(Act::Frame(true)),
             "repeat" => self.act(Act::Repeat),
@@ -1413,11 +1437,15 @@ impl App {
     }
 
     pub fn key(&mut self, text: &str, ctrl: bool, alt: bool, shift: bool) -> bool {
+        let whole = text.to_owned();
         let text = &*input::plain(text);
         let show = self.show.is_some();
         let press = keys::Press::new(text, ctrl, alt, shift);
         if self.options.open {
             return self.option_key(press.as_ref(), text, shift);
+        }
+        if self.keyed() && self.key_flash(&whole) {
+            return true;
         }
         if show && !ctrl && !alt && self.type_in_show(text) {
             return true;
@@ -1510,6 +1538,9 @@ impl App {
 
     pub fn wheel(&mut self, dx: f32, dy: f32, at: (f32, f32), ctrl: bool) -> bool {
         let set = settings::now();
+        if self.keyed() && !ctrl && self.wheel_flash(at, dy) {
+            return true;
+        }
         let w = match input::wheel(self.desk(), self.show.is_some(), ctrl) {
             Wheel::Zoom if !ctrl && self.rolls() => {
                 if self.leaves_long(dy > 0.0) {
@@ -1554,12 +1585,15 @@ impl App {
     pub fn press(&mut self, x: f32, y: f32, right: bool, more: bool) {
         self.pressed = (x, y);
         self.hand_down(false);
+        if !right {
+            self.press_flash((x, y));
+        }
         self.press_page((x, y), right, more);
     }
 
     /// `slide`：按着右键或 Shift 拖。能转的内容，左键是转，这样是挪。
     pub fn drag(&mut self, dx: f32, dy: f32, slide: bool) {
-        if self.hand_drag(dx, dy) {
+        if self.hand_drag(dx, dy) || self.flash.is_some() && !slide {
             return;
         }
         if self.song().is_some() {
@@ -1576,6 +1610,7 @@ impl App {
 
     pub fn release(&mut self) {
         self.hand_up();
+        self.release_flash();
         self.ruling = None;
         if let Some(r) = &mut self.reader {
             return r.words.release();
@@ -1615,7 +1650,8 @@ impl App {
     }
 
     pub fn double_click(&mut self) {
-        if self.show.is_some() || self.pick_word() {
+        // 在动画上连着点，是点给动画的。
+        if self.show.is_some() || self.flash.is_some() || self.pick_word() {
             return;
         }
         match settings::now().double {
@@ -1779,6 +1815,7 @@ impl App {
         if self.playing.is_some() {
             s += &format!(" | {}", self.describe_outlet());
         }
+        s += &self.describe_flash();
         if self.shade != self.drawn {
             s += " | 明暗还没画上";
         }

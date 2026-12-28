@@ -4,19 +4,19 @@
 //! 格式存在另外的页里，按字在文件里的位置（fc）查。
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Shape};
-use super::{NS, Parts, hex, i16_at, i32_at, moment, u8_at, u16_at, u32_at, wide};
+use super::{NS, Parts, hex, i16_at, i32_at, moment, u8_at, u16_at, u32_at, wide, word6};
 use crate::office::xml::{Package, escape};
 
 /// 一条属性：编号和参数。
-type Sprm<'a> = (u16, &'a [u8]);
+pub(super) type Sprm<'a> = (u16, &'a [u8]);
 
 /// 拆开一串属性。
-fn sprms(d: &[u8]) -> Vec<Sprm<'_>> {
+pub(super) fn sprms(d: &[u8]) -> Vec<Sprm<'_>> {
     let mut out = Vec::new();
     let mut at = 0;
     while let Some(op) = u16_at(d, at) {
@@ -97,6 +97,8 @@ struct Doc<'a> {
     stored: HashMap<u32, Option<String>>,
     /// 嵌在文字里的图片自己带的内容。
     own: Option<Vec<Option<Blip>>>,
+    /// 那张图片不在文件里，在哪儿。
+    linked: Option<String>,
     pictures: u32,
     /// 文本框的文字在哪一段：正文的、页眉的。
     boxes: [Vec<(usize, usize)>; 2],
@@ -131,7 +133,7 @@ fn block<'a>(fib: &[u8], table: &'a [u8], n: usize) -> &'a [u8] {
 }
 
 /// 一串位置，后面跟着每段 `size` 个字节的数据。
-fn plc(d: &[u8], size: usize) -> (Vec<usize>, Vec<&[u8]>) {
+pub(super) fn plc(d: &[u8], size: usize) -> (Vec<usize>, Vec<&[u8]>) {
     let n = d.len().saturating_sub(4) / (4 + size);
     if d.len() < 4 {
         return Default::default();
@@ -157,8 +159,10 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     if !matches!(u16_at(main, 0), Some(0xA5EC | 0xA5DC)) {
         return Err(broken());
     }
-    if u16_at(main, 2).unwrap_or(0) < 0xC1 {
-        return Err(crate::told(t!("不支持 Word 95 及更早版本的格式")));
+    if u16_at(main, 0) == Some(0xA5DC) {
+        return older(main, &|id| {
+            word6::metafile(&file.read(&format!("ObjectPool/_{id}/\u{3}META"))?)
+        });
     }
     let table = file
         .read(if flags & 0x200 != 0 {
@@ -169,37 +173,56 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         .ok_or_else(broken)?;
     let table: &[u8] = &table;
     let data = file.read("Data").unwrap_or_default();
-    let data: &[u8] = &data;
-
-    let mut d = Doc {
-        main,
-        table,
-        data,
-        text: Vec::new(),
-        runs: Vec::new(),
-        paras: Vec::new(),
-        fonts: fonts(block(main, table, 15)),
-        styles: Vec::new(),
-        shapes: HashMap::new(),
-        spots: HashMap::new(),
-        blips: Vec::new(),
-        stored: HashMap::new(),
-        own: None,
-        pictures: 0,
-        boxes: Default::default(),
-        in_head: false,
-        notes: HashMap::new(),
-        marks: BTreeMap::new(),
-        sections: Vec::new(),
-        remarks: BTreeMap::new(),
-        people: names(block(main, table, 51)),
-        parts: Parts::default(),
-        part: DOC.into(),
-        deep: 0,
-        bullets: RefCell::default(),
-        fields: Vec::new(),
-    };
+    let mut d = Doc::new(main, table, &data);
     d.read_text().ok_or_else(broken)?;
+    Ok(build(d))
+}
+
+/// Word 95 和更早的：先换成 97 版的各种表。`object` 取嵌入对象的图像。
+pub(super) fn older(
+    main: &[u8],
+    object: &dyn Fn(u32) -> Option<Vec<u8>>,
+) -> Result<Package, DecodeError> {
+    let broken = || DecodeError::Malformed("not a Word document".into());
+    let mut old = word6::read(main, object).ok_or_else(broken)?;
+    let text = std::mem::take(&mut old.text);
+    let lacks = std::mem::take(&mut old.lacks);
+    let mut d = Doc::new(&old.main, &old.table, &old.data);
+    let spans = |list: &[word6::Piece]| {
+        let cut = |r: &std::ops::Range<usize>| old.props.get(r.clone()).unwrap_or(&[]);
+        list.iter()
+            .map(|p| Span {
+                from: p.from,
+                to: p.to,
+                style: p.style,
+                list: cut(&p.list),
+                more: cut(&p.more),
+            })
+            .collect()
+    };
+    d.text = text;
+    d.runs = spans(&old.runs);
+    d.paras = spans(&old.paras);
+    d.parts.lacks = lacks;
+    d.parts.skipped = old.skipped;
+    Ok(build(d))
+}
+
+/// 有上千条属性的是坏文件，几千处都用它就装不下了：同一种只留最后一条，再多的不要。
+fn few(mut list: Vec<Sprm<'_>>) -> Vec<Sprm<'_>> {
+    const MOST: usize = 1000;
+    if list.len() > MOST {
+        let mut seen = HashSet::new();
+        list.reverse();
+        list.retain(|s| seen.insert(s.0) && seen.len() <= MOST);
+        list.reverse();
+        list.shrink_to_fit();
+    }
+    list
+}
+
+fn build(mut d: Doc<'_>) -> Package {
+    let (main, table) = (d.main, d.table);
     let standard = d.read_styles();
     d.read_art();
 
@@ -228,13 +251,17 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
     }
     let (at, seds) = plc(block(main, table, 6), 12);
     for (i, s) in seds.iter().enumerate() {
+        // 正文以外的节没有内容。
+        if i > 0 && at.get(i).is_some_and(|from| *from >= body) {
+            break;
+        }
         let fc = u32_at(s, 2).unwrap_or(u32::MAX) as usize;
         let list = u16_at(main, fc)
             .and_then(|n| main.get(fc + 2..(fc + 2 + usize::from(n)).min(main.len())))
             .map(sprms);
         d.sections.push((
             at.get(i + 1).copied().unwrap_or(body).min(body),
-            list.unwrap_or_default(),
+            few(list.unwrap_or_default()),
         ));
     }
 
@@ -369,7 +396,7 @@ pub fn convert(file: &super::Streams<'_>) -> Result<Package, DecodeError> {
         format!("<settings {NS}>{set}</settings>"),
     );
     d.parts.link(DOC, "settings", "word/settings.xml");
-    Ok(d.parts.finish())
+    d.parts.finish()
 }
 
 const DOC: &str = "word/document.xml";
@@ -415,7 +442,7 @@ fn fonts(d: &[u8]) -> Vec<String> {
 }
 
 /// 16 种固定的颜色。
-const INKS: [[u8; 3]; 17] = [
+pub(super) const INKS: [[u8; 3]; 17] = [
     [0, 0, 0],
     [0, 0, 0],
     [0, 0, 255],
@@ -764,6 +791,11 @@ fn row<'a>(list: &[Sprm<'a>]) -> Row<'a> {
                     }
                 }
             }
+            0x7627 => {
+                for c in cells.get_mut(range(v, usize::MAX)).unwrap_or(&mut []) {
+                    c.shade = shade(v.get(2..).unwrap_or(&[]));
+                }
+            }
             0xD62B => {
                 if let Some(c) = cells.get_mut(usize::from(b(v))) {
                     c.flags = c.flags & !0x60 | u16::from(u8_at(v, 1).unwrap_or(0) & 3) << 5;
@@ -818,11 +850,43 @@ fn row<'a>(list: &[Sprm<'a>]) -> Row<'a> {
     }
 }
 
-fn last<'a>(list: &[Sprm<'a>], ids: &[u16]) -> Option<&'a [u8]> {
+pub(super) fn last<'a>(list: &[Sprm<'a>], ids: &[u16]) -> Option<&'a [u8]> {
     list.iter().rev().find(|s| ids.contains(&s.0)).map(|s| s.1)
 }
 
 impl<'a> Doc<'a> {
+    fn new(main: &'a [u8], table: &'a [u8], data: &'a [u8]) -> Doc<'a> {
+        Doc {
+            main,
+            table,
+            data,
+            text: Vec::new(),
+            runs: Vec::new(),
+            paras: Vec::new(),
+            fonts: fonts(block(main, table, 15)),
+            styles: Vec::new(),
+            shapes: HashMap::new(),
+            spots: HashMap::new(),
+            blips: Vec::new(),
+            stored: HashMap::new(),
+            own: None,
+            linked: None,
+            pictures: 0,
+            boxes: Default::default(),
+            in_head: false,
+            notes: HashMap::new(),
+            marks: BTreeMap::new(),
+            sections: Vec::new(),
+            remarks: BTreeMap::new(),
+            people: names(block(main, table, 51)),
+            parts: Parts::default(),
+            part: DOC.into(),
+            deep: 0,
+            bullets: RefCell::default(),
+            fields: Vec::new(),
+        }
+    }
+
     /// 文字，和每个字、每一段的属性。
     fn read_text(&mut self) -> Option<()> {
         let clx = block(self.main, self.table, 33);
@@ -838,7 +902,9 @@ impl<'a> Doc<'a> {
         let runs = self.pages(12, false);
         let paras = self.pages(13, true);
         for (k, p) in pcds.iter().enumerate() {
-            let (from, to) = (cps[k], cps[k + 1]);
+            // 字数是文件里写的，不能信：总共不会比文件长。
+            let (from, to) = (cps[k], cps[k + 1].min(self.main.len()));
+            self.parts.skipped += usize::from(to < cps[k + 1]);
             if to <= from || from != self.text.len() {
                 continue;
             }
@@ -904,7 +970,8 @@ impl<'a> Doc<'a> {
     fn pages(&self, n: usize, para: bool) -> Vec<(usize, usize, u16, &'a [u8])> {
         let (_, list) = plc(block(self.main, self.table, n), 4);
         let mut out = Vec::new();
-        for p in list {
+        // 每一页只用一次，不会比文件里的多。
+        for p in list.into_iter().take(self.main.len() / 512 + 1) {
             let at = (u32_at(p, 0).unwrap_or(0) & 0x3F_FFFF) as usize * 512;
             let Some(page) = self.main.get(at..at + 512) else {
                 continue;
@@ -941,6 +1008,13 @@ impl<'a> Doc<'a> {
             }
         }
         out.sort_by_key(|r| r.0);
+        // 一个字只归一条管；坏文件里才会叠着。
+        let mut end = 0;
+        out.retain_mut(|r| {
+            r.0 = r.0.max(end);
+            end = end.max(r.1);
+            r.0 < r.1
+        });
         out
     }
 
@@ -1397,12 +1471,19 @@ impl<'a> Doc<'a> {
     /// 这几个字分成几段不同的格式。
     fn runs_in(&self, from: usize, to: usize) -> Vec<(usize, usize, Vec<Sprm<'a>>)> {
         let mut out = Vec::new();
+        // 接连几段补的常是同一份。
+        let mut more: (&[u8], Vec<Sprm<'a>>) = Default::default();
         for s in &self.runs[self.runs.partition_point(|s| s.to <= from)..] {
             if s.from >= to {
                 break;
             }
+            if !std::ptr::eq(more.0, s.more) {
+                let mut list = sprms(s.more);
+                list.retain(|s| s.0 >> 10 & 7 == 2);
+                more = (s.more, few(list));
+            }
             let mut list = sprms(s.list);
-            list.extend(sprms(s.more).into_iter().filter(|s| s.0 >> 10 & 7 == 2));
+            list.extend_from_slice(&more.1);
             out.push((s.from.max(from), s.to.min(to), list));
         }
         out
@@ -2060,16 +2141,36 @@ impl<'a> Doc<'a> {
                 }
             })
             .collect();
-        if shape.is_none() && kind == 8 {
-            // 97 以前留下来的：直接是一张 WMF。
-            blips = vec![Some(Blip {
-                ext: "wmf",
-                bytes: escher::with_size(w / 635.0, h / 635.0, body),
-            })];
-            shape = Some(Shape {
+        if shape.is_none() {
+            // 97 以前留下来的：图片直接跟在后面。
+            let mut s = Shape {
                 kind: 75,
                 ..Shape::default()
-            });
+            };
+            s.props.put(260, 1, &[]);
+            // 四边裁掉多少，占原来大小的几分之几。
+            for (id, at, all) in [(258, 36, 28), (256, 38, 30), (259, 40, 28), (257, 42, 30)] {
+                let all = f64::from(u16_at(d, all)?).max(1.0);
+                let cut = f64::from(i16_at(d, at).unwrap_or(0)) / all;
+                s.props.put(id, (cut * 65536.0) as i32 as u32, &[]);
+            }
+            // 四边的边框是一样的，看上面那条。
+            let edge = if head == 58 {
+                word6::edge(u16_at(d, 46)?)
+            } else {
+                *d.get(46..50)?.first_chunk()?
+            };
+            if let ([width, kind @ 1..=7, ..], Some(c)) = (edge, INKS.get(usize::from(edge[2]))) {
+                s.props
+                    .put(448, u32::from_le_bytes([c[0], c[1], c[2], 0]), &[]);
+                s.props.put(459, u32::from(width) * 12700 / 8, &[]);
+                s.props.put(461, u32::from(kind == 3), &[]);
+                s.props.put(511, 0x8_0008, &[]);
+            }
+            let (own, link) = plain_picture(kind, d, body, (w / 635.0, h / 635.0));
+            blips = vec![own];
+            self.linked = link;
+            shape = Some(s);
         }
         let s = shape?;
         let cut = |i: u16| s.props.fixed(i).unwrap_or(0.0).clamp(-3.0, 0.98);
@@ -2082,6 +2183,7 @@ impl<'a> Doc<'a> {
         self.own = Some(blips);
         escher::draw(&s, [0.0, 0.0, w, h], self, &mut out);
         self.own = None;
+        self.linked = None;
         if out.is_empty() {
             return None;
         }
@@ -2371,6 +2473,43 @@ fn style(d: &[u8], base: usize) -> Option<Style<'_>> {
         para: sprms(p),
         run: sprms(r),
     })
+}
+
+/// 直接跟在头后面的图片：WMF、TIFF、位图；只写着文件名的，返回那个名字。
+/// 认不出来的照样交出去，画的时候会说明没有显示。
+fn plain_picture(
+    kind: u16,
+    head: &[u8],
+    body: &[u8],
+    (w, h): (f64, f64),
+) -> (Option<Blip>, Option<String>) {
+    let made = |ext, bytes| (Some(Blip { ext, bytes }), None);
+    let tiff = (0..body.len().min(300)).find(|i| {
+        matches!(
+            body[*i..],
+            [0x49, 0x49, 0x2A, 0, ..] | [0x4D, 0x4D, 0, 0x2A, ..]
+        )
+    });
+    match kind {
+        94 => {
+            let n = usize::from(u8_at(body, 0).unwrap_or(0));
+            let name = body.get(1..1 + n).unwrap_or(&[]);
+            let name = encoding_rs::WINDOWS_1252
+                .decode_without_bom_handling(name)
+                .0;
+            (None, Some(name.into_owned()))
+        }
+        98 if tiff.is_some() => made("tiff", body[tiff.unwrap_or(0)..].to_vec()),
+        99 => match escher::raster(head.get(14..).unwrap_or(&[]), body) {
+            Some(b) => made("bmp", b),
+            None => made("bin", body.to_vec()),
+        },
+        // Mac 版写的是 PICT。
+        _ if body.get(10..14) == Some(&[0, 0x11, 2, 0xFF]) => {
+            made("pict", escher::pict(body.to_vec()))
+        }
+        _ => made("wmf", escher::with_size(w, h, body)),
+    }
 }
 
 /// 图文框的位置和大小；没有框就是 `None`。
@@ -2767,6 +2906,9 @@ impl Host for Doc<'_> {
 
     fn picture(&mut self, index: u32) -> Option<String> {
         let at = index.checked_sub(1)? as usize;
+        if let Some(to) = &self.linked {
+            return Some(self.parts.external(&self.part, "image", to));
+        }
         if let Some(own) = &self.own {
             let b = own.get(at).or_else(|| own.first())?.clone()?;
             return self.embed(b);
@@ -2836,6 +2978,33 @@ mod tests {
         assert_eq!(v[2].1, [1, 0, 0, 100, 0]);
         let r = row(&v);
         assert_eq!((r.cells.len(), r.cells[0].right), (1, 100));
+    }
+
+    /// Word 95 和更早的图片，图元文件以外的几种。
+    #[test]
+    fn plain_pictures() {
+        let make = |kind, head: &[u8], body: &[u8]| {
+            let mut all = vec![0; 14];
+            all.extend(head);
+            all.resize(58, 0);
+            let (blip, link) = plain_picture(kind, &all, body, (1.0, 1.0));
+            (blip.map(|b| (b.ext, b.bytes)), link)
+        };
+        let (blip, link) = make(94, &[], b"\x0AC:\\A\\B.BMP rest");
+        assert_eq!((blip, link.as_deref()), (None, Some("C:\\A\\B.BMP")));
+        let (blip, _) = make(98, &[], b"name\x49\x49\x2A\0\x08");
+        assert_eq!(blip.unwrap(), ("tiff", b"\x49\x49\x2A\0\x08".to_vec()));
+        // 两行，每行两个字节，四层：第一点是 1，第二点是 8。
+        let head = [0u16, 2, 2, 2, 0x0104].map(u16::to_le_bytes).concat();
+        let row = [0x80, 0, 0, 0, 0, 0, 0x40, 0];
+        let (blip, _) = make(99, &head, &[&row[..], &[0; 8]].concat());
+        let (ext, d) = blip.unwrap();
+        assert_eq!(
+            (ext, &d[d.len() - 8..]),
+            ("bmp", &[0, 0, 0, 0, 0x18, 0, 0, 0][..])
+        );
+        // 点的数据不够的，照样留着，好让读的人知道少了一张。
+        assert_eq!(make(99, &head, &row).0.unwrap().0, "bin");
     }
 
     #[test]

@@ -20,8 +20,7 @@ fn corpus() -> Option<PathBuf> {
     d.join("expected.tsv").is_file().then_some(d)
 }
 
-/// A CZI header with nothing behind it: refused (libCZI's reason, why libCZI cannot run, or
-/// that it needs libCZI), never a crash.
+/// A CZI header with nothing behind it: refused, never a crash.
 #[test]
 fn broken_czi_is_refused() {
     let mut b = b"ZISRAWFILE".to_vec();

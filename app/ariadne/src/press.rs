@@ -3,7 +3,6 @@
 
 use std::collections::VecDeque;
 use std::hash::Hash;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use specular_core::CancelToken;
@@ -49,7 +48,7 @@ impl<K: Copy + Eq + Hash + Send + 'static> Press<K> {
             specular_thread::spawn(name, move || {
                 while let Some((k, cancel)) = shared.take(urgent) {
                     let (work, broke) = &*work;
-                    let r = catch_unwind(AssertUnwindSafe(|| work(k, &cancel)));
+                    let r = crate::room::within(|| work(k, &cancel));
                     if r.is_err() && !cancel.is_cancelled() {
                         broke(k);
                     }

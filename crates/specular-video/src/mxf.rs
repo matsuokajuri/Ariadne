@@ -1180,6 +1180,7 @@ fn video_track(
         interlaced: matches!(d.frame_layout, Some(1 | 3)),
         bottom_first: false,
         slot_timing,
+        settles: 0,
         alpha: Vec::new(),
         lead_us: 0,
         edit: Edit::default(),

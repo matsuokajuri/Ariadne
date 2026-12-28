@@ -313,6 +313,9 @@ jpegxl-src = { path = "third_party/jpegxl-src" }
 # together from their letters.
 hayro-cmap = { path = "third_party/hayro-cmap" }
 hayro-font = { path = "third_party/hayro-font" }
+# hayro's parser with documents encrypted for certificates (third_party/hayro-syntax/patches): the
+# application is asked for what is in their envelopes.
+hayro-syntax = { path = "third_party/hayro-syntax" }
 # hayro's interpreter with the layers of a PDF shown as on screen
 # (third_party/hayro-interpret/patches): those only meant for print stay hidden, and visibility
 # expressions are evaluated.

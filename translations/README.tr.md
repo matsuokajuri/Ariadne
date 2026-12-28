@@ -103,36 +103,36 @@ Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tara
 | | Test edildi | Tek tek test edilmedi |
 |---|---|---|
 | **Resimler** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, eski sürüm AI dosyaları, kamera RAW |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ve G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ve diğerleri (toplam altmıştan fazla)<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF içindeki videolar | RealVideo 8–10 ve HD (RMVB dosyalarının çoğu), TV kayıtlarındaki altyazılar |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ve G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ve diğerleri (toplam altmıştan fazla)<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ve HD (RMVB dosyalarının çoğu), TV kayıtlarındaki altyazılar |
 | **Ses** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **Çalma listeleri** | M3U, M3U8, PLS, XSPF (yalnızca yerel dosyalar; ağ adresleri atlanır) | |
-| **Belgeler** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Ofis belgeleri** | Word, Excel, PowerPoint (XLSB ve 2003 XML biçimleri dâhil, 97 sürümünden itibaren tüm biçimler), RTF, CSV, ODT, ODS, ODP | WPS Office'e özel biçimler |
-| **Veri tabloları** | SQLite, DBF, Parquet, Arrow | |
+| **Belgeler** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Ofis belgeleri** | Word, Excel, PowerPoint (XLSB ve 2003 XML biçimleri dâhil, Word 2.0, Excel 97 ve PowerPoint 95 sürümlerinden itibaren tüm biçimler), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office'e özel biçimler |
+| **Veri tabloları** | SQLite, Access, DBF, Parquet, Arrow | |
 | **Web sayfaları ve kod** | HTML, MHTML, Jupyter, JSON, yaygın programlama dilleri | |
 | **3B** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | |
 | **Çizimler ve haritalar** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Yazı tipleri** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT ve ODP belgeleri ile web sayfalarının düzeni, Windows ile birlikte gelen Edge tarafından arka planda oluşturulur. Bu sırada ağa erişilmez; bu nedenle web sayfalarındaki dış resimler gösterilmez. Markdown ve Jupyter dosyalarındaki formüllerin düzeni de Edge tarafından oluşturulur; desteklenmeyen komut içeren formüller kaynak metin olarak gösterilir.
+- Flash animasyonları, Mermaid diyagramları ve dinamik PDF formları (XFA), programla birlikte gelen Ruffle, Mermaid ve PDF.js ile arka planda Edge içinde gösterilir; bu sırada da ağa erişilmez. Dinamik formlar kaydedilmiş verileriyle gösterilir, içerdikleri betikler çalıştırılmaz.
 - WMV ve WMA için Windows ile birlikte gelen kod çözücüler kullanılır. Windows N sürümlerinde önce Microsoft'un Media Feature Pack paketi yüklenmelidir.
 - PDF veya EPS dosyasına katıştırılmamış yazı tiplerinin yerine sistemde yüklü yazı tipleri kullanılır: varsa aynı adlı yazı tipi, yoksa yazı sistemine ve görünüme göre seçilen benzer bir yazı tipi. Bu, dikey metinler için de geçerlidir.
-- PDF dosyası tam değilse (örneğin indirme yarıda kaldıysa) içerdiği sayfalar, eksik içerik belirtilerek gösterilir. Mevcut bölümde sayfa bilgisi yoksa dosya açılamaz.
+- PDF, EPUB, MOBI, AZW3, WebP veya Office dosyası tam değilse (örneğin indirme yarıda kaldıysa) içerdiği bölümler, eksik içerik belirtilerek gösterilir. Mevcut bölüm görüntülemeye yetmiyorsa dosya açılamaz.
+- Sertifikayla şifrelenmiş bir PDF'yi açmak için ilgili sertifikanın Windows sertifika deposunda bulunması ve özel anahtarının PIN girilmeden kullanılabilmesi gerekir.
 - EPS, PS ve eski sürüm AI dosyaları, diğer dosyalarınıza erişimi olmayan [Ghostscript](https://www.ghostscript.com) tarafından arka planda işlenir. Bu programın [ayrıca derlenmesi gerekir](#derleme).
 - DWG dosyalarındaki 3B katılar tel kafes olarak gösterilir. Excel formüllerinde dosyaya kaydedilmiş sonuçlar gösterilir.
 
-Çoğu RMVB dosyasında kullanılan RealVideo 8–10 ve HD biçimlerinde, test için herkese açık gerçek film bulunmamaktadır. Şimdiye kadar yalnızca yapay verilerle FFmpeg ile kare kare karşılaştırma yapılmış ve sonuçlar birebir aynı çıkmıştır. Oynatılamayan bir dosyayla karşılaşırsanız lütfen [sorun bildirin](https://github.com/matsuokajuri/Ariadne/issues).
+Çoğu RMVB dosyasında kullanılan RealVideo 8–10 ve HD biçimlerinde, test için herkese açık gerçek film bulunmamaktadır. Şimdiye kadar yalnızca yapay verilerle FFmpeg ile kare kare karşılaştırma yapılmış ve sonuçlar birebir aynı çıkmıştır. Dolby Vision Profile 5 için de herkese açık gerçek film bulunmamaktadır. Oynatılamayan bir dosyayla karşılaşırsanız lütfen [sorun bildirin](https://github.com/matsuokajuri/Ariadne/issues).
 
 **Henüz desteklenmeyenler**:
 
-- Word 95, PowerPoint 95 ve önceki sürümlerin belgeleri ile OneNote, Publisher, Project ve Access dosyaları.
-- Telif hakkı korumalı (DRM) dosyalar, Microsoft hak yönetimiyle korunan Office belgeleri ve sertifikayla şifrelenmiş PDF'ler.
-- Flash animasyonlarının yalnızca ilk karesi gösterilir (SWF dosyalarındaki videolar oynatılabilir). Dinamik PDF formları (XFA) için yalnızca bildirim verilir, içerikleri gösterilmez.
-- Zeiss CZI, Blackmagic BRAW, RED R3D ile ECW ve MrSID haritaları: test örneği yoktur veya lisans koşulları izin vermemektedir.
-- EVC, AVS2 ve AVS3 ile kodlanmış videolar.
-- Kindle KFX biçimindeki e-kitaplar. Markdown içindeki Mermaid diyagramları kaynak metin olarak gösterilir.
+- Telif hakkı korumalı (DRM) dosyalar ve Microsoft hak yönetimiyle korunan Office belgeleri.
+- Blackmagic BRAW, RED R3D ile ECW ve MrSID haritaları: lisans koşulları izin vermemektedir.
+- Access veritabanlarındaki formlar, raporlar, makrolar ve modüller ile Office belgelerindeki harita grafikleri.
+- Alan kodlamalı AVS2 videoları ve AVS3 2. aşama videoları.
 
 Bir dosyanın içeriği tam olarak okunamadığında (örneğin yalnızca önizleme varsa, yazı tipleri eksikse veya bazı şekiller gösterilmiyorsa) dosya adının yanında “İçerik tam değil” işareti görünür. Nedenini görmek için fare işaretçisini bu işaretin üzerine getirin. Sıkıştırılmış arşivler için destek planlanmamaktadır.
 

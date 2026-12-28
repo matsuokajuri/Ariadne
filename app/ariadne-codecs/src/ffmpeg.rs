@@ -164,8 +164,10 @@ impl Picture {
 
     /// 配上三个平面，就是播放引擎要的一帧；`full`：文件说颜色用满整个范围。
     pub fn frame(&self, planes: [Vec<u8>; 3], full: bool) -> Option<VideoFrame> {
-        // 2 是“没说”。
+        // 2 是“没说”；0 是保留的，有的编码器没填就是 0。矩阵的 0 是 RGB，只有 4:4:4 才可能是。
         let said = |v: i32| u8::try_from(v).ok().filter(|v| *v != 2);
+        let named = |v: i32| said(v).filter(|v| *v != 0);
+        let whole = self.across == 0 && self.down == 0;
         Some(VideoFrame {
             width: u32::try_from(self.width).ok()?,
             height: u32::try_from(self.height).ok()?,
@@ -174,12 +176,12 @@ impl Picture {
             planes,
             signal: Some(Signal {
                 full_range: full || self.full != 0 || self.rgb != 0,
-                primaries: said(self.primaries),
-                transfer: said(self.transfer),
+                primaries: named(self.primaries),
+                transfer: named(self.transfer),
                 matrix: if self.rgb != 0 {
                     Some(0)
                 } else {
-                    said(self.matrix)
+                    said(self.matrix).filter(|v| *v != 0 || whole)
                 },
             }),
         })
@@ -239,6 +241,7 @@ unsafe extern "C" {
         threads: i32,
     ) -> *mut Raw;
     fn ariadne_ff_close(d: *mut Raw);
+    fn ariadne_ff_hold(d: *mut Raw, packets: i32) -> i32;
     fn ariadne_ff_send(d: *mut Raw, data: *const u8, size: i32) -> i32;
     fn ariadne_ff_end(d: *mut Raw);
     fn ariadne_ff_receive(d: *mut Raw) -> i32;
@@ -613,7 +616,7 @@ impl Ff {
     /// 点名用哪个解码器；不点名就按参数里的编号找。
     fn open(name: Option<&CStr>, s: &Stream) -> Result<Ff, String> {
         quiet();
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+        let threads = threads();
         // SAFETY: 名字、参数和设置在调用期间都在；C 那边只读，并且自己拷贝一份。
         #[allow(unsafe_code)]
         let d = unsafe {
@@ -628,6 +631,14 @@ impl Ff {
         NonNull::new(d)
             .map(Ff)
             .ok_or_else(|| "this stream's setup is damaged or unknown".into())
+    }
+
+    /// 几帧一起解的解码器：送进去以后先不要画面的包数。`false`：这个解码器送一包就有一帧。
+    fn hold(&mut self, packets: usize) -> bool {
+        // SAFETY: 指针是活的，只改解码器自己的一个选项。
+        #[allow(unsafe_code)]
+        let r = unsafe { ariadne_ff_hold(self.0.as_ptr(), int(packets)) };
+        r != 0
     }
 
     /// 送一包进去。空包在 ffmpeg 里是“到头了”的意思，不能送。
@@ -757,11 +768,17 @@ impl Ff {
     }
 }
 
+/// 解一路画面用几个线程。
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
+}
+
 /// 由解码器排次序时，送进去几包才出第一帧（往后就是送一包出一帧）。
 pub fn late<'a>(s: &Stream, first: impl Iterator<Item = &'a [u8]>) -> usize {
     let Ok(mut d) = Ff::open(None, s) else {
         return 0;
     };
+    d.hold(threads());
     let mut n = 0;
     for b in first {
         d.send(b);
@@ -782,21 +799,62 @@ pub struct Video {
     /// 由解码器排次序时，攒着还没给出去的；空的一包是“到头了，把剩下的交出来”。
     queue: Option<VecDeque<(Picture, Vec<u8>)>>,
     ended: bool,
+    /// 几帧一起解的解码器，除了手上这一包还可以先送几包；已经送了、还没取的，和解码器收没收下。
+    ahead: usize,
+    started: VecDeque<bool>,
 }
 
 impl Video {
     pub fn open(name: Option<&CStr>, s: Stream) -> Result<Video, String> {
+        let mut dec = Ff::open(name, &s)?;
+        let queue = (s.get(N::Delay) > 0).then(VecDeque::new);
+        let many = if dec.hold(threads()) { threads() } else { 0 };
         Ok(Video {
-            dec: Ff::open(name, &s)?,
-            queue: (s.get(N::Delay) > 0).then(VecDeque::new),
+            dec,
+            // 由解码器排次序的，本来就晚几帧才给，不用另外先送。
+            ahead: if queue.is_some() { 0 } else { many },
+            started: VecDeque::new(),
+            queue,
             side: s.side,
             fresh: true,
             ended: false,
         })
     }
 
-    /// 送一包进去；出来一帧的话，平面写进 `room`。
+    /// 除了要画面的那一包，后面的可以先送几包（[`Video::start`]）；0：不用先送。
+    pub fn ahead(&self) -> usize {
+        self.ahead
+    }
+
+    /// 先送一包，画面以后再取。
+    pub fn start(&mut self, data: &[u8]) {
+        if self.started.len() <= self.ahead {
+            self.started.push_back(self.dec.send(data));
+        }
+    }
+
+    /// 取最早送的那一包的画面，等它解完。
+    fn take(&mut self, room: &mut dyn Room) -> Option<Picture> {
+        if !self.started.pop_front()? {
+            return None;
+        }
+        self.dec
+            .hold(self.started.iter().filter(|sent| **sent).count());
+        let p = self.dec.receive().then(|| self.dec.look()).flatten();
+        self.dec.hold(self.ahead);
+        self.dec.copy(&p?, room)?;
+        p
+    }
+
+    /// 送一包进去；出来一帧的话，平面写进 `room`。先送后取的（[`Video::ahead`] 不是 0），
+    /// 空的一包是取最早送的那一包的画面。
     pub fn decode(&mut self, data: &[u8], room: &mut dyn Room) -> Option<Picture> {
+        if self.ahead > 0 {
+            if !data.is_empty() {
+                self.start(data);
+            }
+            return self.take(room);
+        }
         let last = data.is_empty() && self.queue.is_some();
         if last && !self.ended {
             self.dec.end();
@@ -835,6 +893,7 @@ impl Video {
         self.dec.flush();
         self.fresh = true;
         self.ended = false;
+        self.started.clear();
         if let Some(q) = &mut self.queue {
             q.clear();
         }

@@ -1,0 +1,15 @@
+.plan{width:max-content;font:8.5pt/1.35 'Segoe UI','Microsoft YaHei',sans-serif;color:#1b1b1b;padding:18pt}
+.plan h1{font-size:12pt;font-weight:600;margin:0 0 2pt}
+.plan .about{color:#5c5c5c;height:12pt;margin:0 0 8pt;white-space:nowrap}
+.plan .both{display:flex;align-items:flex-start}
+.plan table{border-collapse:collapse;table-layout:fixed;flex:none}
+.plan th{background:#eef1f5;font-weight:600;text-align:left;vertical-align:bottom}
+.plan th,.plan td{border:.5pt solid #d5d9df;padding:0 4pt;box-sizing:border-box}
+.plan .rows th{height:32pt;padding-bottom:3pt}
+.plan .rows td{height:17pt;line-height:16pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan .r{text-align:right}
+.plan .sum{font-weight:600}
+.plan .off{color:#8a8a8a;text-decoration:line-through}
+.plan .list td,.plan .list th{padding:2.5pt 4pt;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}
+.plan svg{display:block;flex:none;margin-left:-.5pt}
+.plan svg text{font:7.5pt 'Segoe UI','Microsoft YaHei',sans-serif;fill:#3d3d3d}

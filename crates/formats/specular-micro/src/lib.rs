@@ -15,6 +15,9 @@
 //!   box file with a box map at its end) decodes each channel's codestream through
 //!   `specular-jp2`.
 //!
+//! * **[`czi`]: Zeiss CZI.** The segmented container with its sub-block directory: scenes,
+//!   mosaics, pyramids and every further dimension, read by region; JPEG, JPEG XR and zstd
+//!   tiles; attachments; documents of several files; files that lost their directory.
 //! * **[`oir`]: Olympus FluoView OIR.** XML documents (frame and image properties, colour
 //!   tables) between raw pixel blocks named by plane (λ, Z, T), channel and band.
 //! * **[`ics`]: Image Cytometry Standard 1.0 and 2.0.** The text header with its `.ids`
@@ -29,6 +32,7 @@
 //! anything is allocated.
 
 pub mod clx;
+pub mod czi;
 pub mod ics;
 pub mod lif;
 pub mod nd2;
@@ -57,6 +61,8 @@ pub enum Error {
     TooLarge,
     #[error("no image in the file")]
     NoImage,
+    #[error("cancelled")]
+    Cancelled,
     /// The memory budget cannot hold what the file declares.
     #[error("{0}")]
     NeedsMemory(#[from] specular_core::NeedsMemory),

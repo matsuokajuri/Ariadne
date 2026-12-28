@@ -15,7 +15,6 @@ const BOLD_PROSE: &[&str] = &[
     "darktable:",
     "Lightroom and Camera Raw:",
     // Formats and decoders, as the Optional decoders page groups them.
-    "Zeiss CZI",
     "RED R3D",
     "MrSID",
     "ECW",

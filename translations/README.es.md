@@ -103,36 +103,36 @@ Las bibliotecas de [Specular](https://github.com/amazynk/specular) se encargan d
 | | Probado | No probado individualmente |
 |---|---|---|
 | **Imágenes** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, AI antiguos, RAW de cámara |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 y G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson y otros, más de sesenta en total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, video en SWF | RealVideo 8–10 y HD (la mayoría de los archivos RMVB), subtítulos de grabaciones de televisión |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 y G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson y otros, más de sesenta en total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 y HD (la mayoría de los archivos RMVB), subtítulos de grabaciones de televisión |
 | **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **Listas de reproducción** | M3U, M3U8, PLS, XSPF (solo archivos locales; las direcciones de red se omiten) | |
-| **Documentos** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Documentos ofimáticos** | Word, Excel, PowerPoint (todos los formatos desde la versión 97, incluidos XLSB y los formatos XML de 2003), RTF, CSV, ODT, ODS, ODP | Formatos propietarios de WPS Office |
-| **Tablas de datos** | SQLite, DBF, Parquet, Arrow | |
+| **Documentos** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Documentos ofimáticos** | Word, Excel, PowerPoint (todos los formatos desde Word 2.0, Excel 97 y PowerPoint 95, incluidos XLSB y los formatos XML de 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Formatos propietarios de WPS Office |
+| **Tablas de datos** | SQLite, Access, DBF, Parquet, Arrow | |
 | **Páginas web y código** | HTML, MHTML, Jupyter, JSON, lenguajes de programación habituales | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splats gaussianos, DAE | |
 | **Planos y mapas** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Fuentes** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Medicina y ciencia** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **Medicina y ciencia** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - El navegador Edge incluido en Windows compone en segundo plano los documentos de Word, PowerPoint, RTF, ODT y ODP, así como las páginas web. Durante este proceso no se accede a la red, por lo que no se muestran las imágenes externas de las páginas web. Edge también compone las fórmulas de los archivos Markdown y Jupyter; las que contienen comandos no admitidos se muestran como texto original.
+- Las animaciones Flash, los diagramas Mermaid y los formularios PDF dinámicos (XFA) se muestran mediante Ruffle, Mermaid y PDF.js, incluidos en el programa, que se ejecutan en Edge en segundo plano, también sin acceder a la red. Los formularios dinámicos se muestran con los datos guardados; sus scripts no se ejecutan.
 - WMV y WMA usan los decodificadores incluidos en Windows. En las ediciones N de Windows es necesario instalar antes el Media Feature Pack de Microsoft.
 - Las fuentes que no están incrustadas en un archivo PDF o EPS se sustituyen por fuentes instaladas en el sistema: preferentemente, una con el mismo nombre; si no la hay, una similar elegida según el sistema de escritura y la forma de los caracteres. Esto también se aplica al texto vertical.
-- Si un archivo PDF está incompleto, por ejemplo tras una descarga interrumpida, se muestran las páginas que contiene y se indica lo que falta. Si la parte disponible no incluye información de páginas, el archivo no se puede abrir.
+- Si un archivo PDF, EPUB, MOBI, AZW3, WebP o de Office está incompleto, por ejemplo tras una descarga interrumpida, se muestra el contenido disponible y se indica lo que falta. Si la parte disponible no es suficiente para mostrar nada, el archivo no se puede abrir.
+- Para abrir un PDF cifrado con un certificado, el certificado correspondiente debe estar en el almacén de certificados de Windows y su clave privada debe poder usarse sin introducir un PIN.
 - Los archivos EPS, PS y AI antiguos se procesan en segundo plano con [Ghostscript](https://www.ghostscript.com), que no tiene acceso a los demás archivos del usuario y [debe compilarse por separado](#compilación).
 - Los sólidos 3D de los archivos DWG se muestran como estructura alámbrica. En las fórmulas de Excel se muestran los resultados guardados en el archivo.
 
-No hay películas reales disponibles públicamente para probar RealVideo 8–10 y HD, las codificaciones que usa la mayoría de los archivos RMVB. Hasta ahora, la decodificación solo se ha comparado con la de FFmpeg fotograma a fotograma mediante datos sintéticos, con resultados idénticos. Si un archivo no se reproduce, [notifique el problema](https://github.com/matsuokajuri/Ariadne/issues).
+No hay películas reales disponibles públicamente para probar RealVideo 8–10 y HD, las codificaciones que usa la mayoría de los archivos RMVB. Hasta ahora, la decodificación solo se ha comparado con la de FFmpeg fotograma a fotograma mediante datos sintéticos, con resultados idénticos. Tampoco hay películas reales en Dolby Vision Profile 5 disponibles públicamente. Si un archivo no se reproduce, [notifique el problema](https://github.com/matsuokajuri/Ariadne/issues).
 
 **No compatible por el momento**:
 
-- Documentos de Word 95, PowerPoint 95 y versiones anteriores, y archivos de OneNote, Publisher, Project y Access.
-- Archivos con protección contra copia (DRM), documentos de Office protegidos mediante la administración de derechos de Microsoft y archivos PDF cifrados con un certificado.
-- De las animaciones Flash solo se muestra el primer fotograma (los videos de archivos SWF sí se reproducen). En el caso de los formularios PDF dinámicos (XFA), solo aparece un aviso y no se muestra el contenido.
-- CZI de Zeiss, BRAW de Blackmagic, R3D de RED y mapas ECW y MrSID: faltan muestras de prueba o los términos de licencia no lo permiten.
-- Videos codificados con EVC, AVS2 o AVS3.
-- Libros electrónicos en formato Kindle KFX. Los diagramas Mermaid de Markdown se muestran como texto original.
+- Archivos con protección contra copia (DRM) y documentos de Office protegidos mediante la administración de derechos de Microsoft.
+- BRAW de Blackmagic, R3D de RED y mapas ECW y MrSID: los términos de licencia no lo permiten.
+- Formularios, informes, macros y módulos de bases de datos de Access, y gráficos de mapa de documentos de Office.
+- Videos AVS2 codificados por campos y videos AVS3 de la fase 2.
 
 Cuando el contenido de un archivo no se ha podido leer por completo (por ejemplo, si solo hay una vista previa, faltan fuentes o no se muestran algunas formas), junto al nombre del archivo aparece la indicación “Contenido incompleto”; coloque el puntero sobre ella para ver el motivo. No está previsto admitir archivos comprimidos.
 

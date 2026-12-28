@@ -555,6 +555,7 @@ impl App {
         if let Some(p) = &self.playing {
             p.set_volume(0.0, true);
         }
+        self.drop_flash();
     }
 
     /// 列出同一文件夹里的曲目，并标出正在放的这一首。
@@ -1409,6 +1410,7 @@ impl App {
         if let Some(p) = &self.playing {
             p.set_volume(self.volume, self.muted || self.silent);
         }
+        self.loud_flash();
         self.show_volume();
         self.toast(&if self.muted {
             t!("静音").to_owned()

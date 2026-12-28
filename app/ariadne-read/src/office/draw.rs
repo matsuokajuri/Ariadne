@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 
 use base64::Engine;
 
@@ -1627,6 +1628,7 @@ impl Kit {
         pictures
             .into_iter()
             .chain(linked)
+            .chain(self.pkg.iter().flat_map(|p| p.lacks.iter().cloned()))
             .chain(self.lacks.iter().cloned())
             .chain(others)
             .collect()
@@ -1827,6 +1829,8 @@ pub struct Pictures {
     /// 哪几张带透明的地方。
     clear: HashSet<usize>,
     known: HashMap<String, Option<usize>>,
+    /// 内容一样的只换算一次：长度和散列值。
+    same: HashMap<(usize, u64), Option<usize>>,
 }
 
 impl Pictures {
@@ -1839,7 +1843,33 @@ impl Pictures {
         self.known.insert(key, index);
     }
 
+    /// 在网页里把图片放进脚本的数组 `P`。一张一段脚本，跑完就拿掉：全写在一段里的，
+    /// 图片合起来几百兆时浏览器装不下那么长的字。
+    pub fn write<'a>(list: impl Iterator<Item = &'a str>, out: &mut String) {
+        out.push_str(
+            "<script>const P=[],put=d=>{P.push(d);document.currentScript.remove()}</script>",
+        );
+        for data in list {
+            out.push_str("<script>put(\"");
+            out.push_str(data);
+            out.push_str("\")</script>");
+        }
+    }
+
     pub fn add(&mut self, b: &[u8]) -> Option<usize> {
+        let key = (
+            b.len(),
+            BuildHasherDefault::<DefaultHasher>::new().hash_one(b),
+        );
+        if let Some(i) = self.same.get(&key) {
+            return *i;
+        }
+        let i = self.convert(b);
+        self.same.insert(key, i);
+        i
+    }
+
+    fn convert(&mut self, b: &[u8]) -> Option<usize> {
         let head = &b[..b.len().min(400)];
         let kind = if b.starts_with(b"\x89PNG") {
             "image/png"
@@ -2607,6 +2637,45 @@ fn hatch(defs: &mut String, id: usize, name: &str, fore: Color, back: Color) {
     );
 }
 
+/// Zapf Dingbats 和它的翻版 Monotype Sorts：新的 Windows 里没有，换成 Unicode 里同样的符号。
+pub fn dingbats(font: &str, s: &str) -> String {
+    // 名字里只有 Zapf 的（Zapf Chancery 之类）是普通的文字字体。
+    if !font.contains("Monotype Sorts") && !font.contains("Dingbats") {
+        return s.to_owned();
+    }
+    let one = |c: char| {
+        let n = match u32::from(c) {
+            n @ 0xF020..=0xF0FF => n - 0xF000,
+            n => n,
+        };
+        let to = match n {
+            0x25 => 0x260E,
+            0x2A => 0x261B,
+            0x2B => 0x261E,
+            0x48 => 0x2605,
+            0x6C => 0x25CF,
+            0x6E => 0x25A0,
+            0x73 => 0x25B2,
+            0x74 => 0x25BC,
+            0x75 => 0x25C6,
+            0x77 => 0x25D7,
+            0xA8 => 0x2663,
+            0xA9 => 0x2666,
+            0xAA => 0x2665,
+            0xAB => 0x2660,
+            0xAC..=0xB5 => 0x2460 + n - 0xAC,
+            0xD5 => 0x2192,
+            0xD6 => 0x2194,
+            0xD7 => 0x2195,
+            0x21..=0x7E => 0x26E0 + n,
+            0xA1..=0xFE => 0x26C0 + n,
+            _ => return c,
+        };
+        char::from_u32(to).unwrap_or(c)
+    };
+    s.chars().map(one).collect()
+}
+
 /// CSS 的字体列表；这台电脑上多半没有的，后面跟一个长得像的。
 pub fn family(names: &[&str]) -> String {
     let mut out: Vec<String> = Vec::new();
@@ -2781,6 +2850,17 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(c.css(), "#b4c7e7");
+    }
+
+    #[test]
+    fn dingbats_become_unicode() {
+        let sorts = "Monotype Sorts";
+        assert_eq!(dingbats(sorts, "n\u{F06E}l4"), "■■●✔");
+        assert_eq!(dingbats("ITC Zapf Dingbats", "\u{F0D4}\u{F0AC}"), "➔①");
+        // 不是符号字体的不动。
+        for font in ["Zapf Chancery", "Wingdings", ""] {
+            assert_eq!(dingbats(font, "n4"), "n4");
+        }
     }
 
     /// 预设的图案都认得；百分比越大，墨越多。

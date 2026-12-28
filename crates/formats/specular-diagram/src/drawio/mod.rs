@@ -4,8 +4,11 @@
 //! (`name;key=value;…`) and an `mxGeometry`; a child's geometry is relative to its parent:
 //! a vertex's corner, or a place along an edge.
 
+mod canvas;
 mod route;
+mod script;
 mod shapes;
+mod stencil;
 mod style;
 
 use std::collections::HashMap;
@@ -14,11 +17,12 @@ use std::sync::Arc;
 use specular_drawpage::kurbo::Vec2;
 use specular_drawpage::xml::{self, roxmltree::Node};
 use specular_drawpage::{
-    Affine, BezPath, Cap, HAlign, Image, ImageDecoder, Op, Paint, Point, Rect, Rgba, Shape, Stop,
-    Stroke, TextBlock, VAlign,
+    Affine, BezPath, Cap, HAlign, Image, ImageDecoder, Join, Op, Paint, Point, Rect, Rgba, Shape,
+    Stop, Stroke, TextBlock, VAlign,
 };
 
 use crate::{Diagram, EMPTY_BOUNDS, Error, MAX_ELEMENTS, colour, faded, grow, heads, page, rich};
+use canvas::{Canvas, Pen, Room};
 use route::{Border, Site, Way};
 use shapes::{Figure, figure};
 use style::Style;
@@ -221,6 +225,7 @@ pub fn open_drawio(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram, Er
         missing_pictures: 0,
         approximated: 0,
     };
+    let room = Room::new();
     let models = models(text)?;
     let count = models.len();
     for (k, (name, model)) in models.into_iter().enumerate() {
@@ -244,6 +249,7 @@ pub fn open_drawio(d: &[u8], images: Option<ImageDecoder>) -> Result<Diagram, Er
             ops: Vec::new(),
             bounds: EMPTY_BOUNDS,
             out: &mut out,
+            room: &room,
             cells: &cells,
         };
         draw.all();
@@ -286,6 +292,7 @@ struct Draw<'a> {
     ops: Vec<Op>,
     bounds: (f64, f64, f64, f64),
     out: &'a mut Diagram,
+    room: &'a Room,
 }
 
 impl Draw<'_> {
@@ -660,12 +667,18 @@ impl Draw<'_> {
             }
             s => s,
         };
+        let gradient = self.colour(i, "gradientColor", None).zip(fill);
+        let shadow = st.flag("shadow") && fill.is_some_and(|f| f[3] > 0);
+        if let Some((ops, missed)) = self.library(i, name, (w, h), into, shadow) {
+            self.ops.extend(ops);
+            self.out.approximated += usize::from(missed);
+            return [0.0; 4];
+        }
         let found = figure(name, st, w, h);
         let known = found.is_some();
         let f: Figure = found
             .or_else(|| figure("rect", st, w, h))
             .unwrap_or_default();
-        let gradient = self.colour(i, "gradientColor", None).zip(fill);
         let paint = match gradient {
             Some((to, from)) => Some(shaded(
                 r,
@@ -676,7 +689,6 @@ impl Draw<'_> {
             )),
             None => fill.map(Paint::Solid),
         };
-        let shadow = st.flag("shadow") && fill.is_some_and(|f| f[3] > 0);
         let dashes = dashed(Stroke::new(width), st, width);
         // The lane under a title.
         let lane = matches!(name, "swimlane" | "table")
@@ -727,6 +739,80 @@ impl Draw<'_> {
             }
         }
         margin
+    }
+
+    /// A shape of draw.io's libraries, or a stencil in the style itself, and whether a part of it
+    /// is missing. `None` if it is not known or there is no room left for it.
+    fn library(
+        &self,
+        i: usize,
+        name: &str,
+        (w, h): (f64, f64),
+        into: Affine,
+        shadow: bool,
+    ) -> Option<(Vec<Op>, bool)> {
+        let done = |c: Canvas<'_>| (!c.full).then_some((c.ops, c.missed));
+        let st = &self.styles[i];
+        let share = |k: &str| (st.num(k, 100.0) / 100.0).clamp(0.0, 1.0);
+        let pen = || Pen {
+            fill: self.colour(i, "fillColor", Some(WHITE)),
+            gradient: self.colour(i, "gradientColor", None).map(|to| {
+                (
+                    to,
+                    st.get("gradientDirection").unwrap_or("south").to_owned(),
+                )
+            }),
+            stroke: self.colour(i, "strokeColor", Some(BLACK)),
+            width: st.num("strokeWidth", 1.0).max(0.0),
+            dashed: st.flag("dashed"),
+            dashes: st.get("dashPattern").map_or_else(
+                || vec![3.0, 3.0],
+                |p| {
+                    p.split_whitespace()
+                        .filter_map(|v| v.parse().ok())
+                        .collect()
+                },
+            ),
+            fixed: st.flag("fixDash"),
+            join: Join::Miter,
+            cap: Cap::Butt,
+            miter: 10.0,
+            alpha: share("opacity"),
+            fill_alpha: share("fillOpacity"),
+            stroke_alpha: share("strokeOpacity"),
+            ink: self.colour(i, "fontColor", Some(BLACK)),
+            size: st.num("fontSize", 12.0),
+        };
+        let all = Rect::new(0.0, 0.0, w, h);
+        let packed = name
+            .strip_prefix("stencil(")
+            .and_then(|s| s.strip_suffix(')'));
+        if let Some(packed) = packed {
+            let mut c = Canvas::new(into, pen(), shadow, self.room);
+            stencil::brought(packed, self.room)?.draw(&mut c, all);
+            return done(c);
+        }
+        if !name.starts_with("mxgraph.") {
+            return None;
+        }
+        if let Some(s) = stencil::named(name) {
+            let mut c = Canvas::new(into, pen(), shadow, self.room);
+            s.draw(&mut c, all);
+            return done(c);
+        }
+        let script = stencil::script(name)?;
+        let hex = |k: &str, default| {
+            self.colour(i, k, default)
+                .map(|c| format!("#{:02x}{:02x}{:02x}{:02x}", c[0], c[1], c[2], c[3]))
+        };
+        let mut c = Canvas::new(into, pen(), shadow, self.room);
+        script.draw(&mut c, (w, h), &|k| match k {
+            "fillColor" => Some(hex(k, Some(WHITE)).unwrap_or_else(|| "none".into())),
+            "strokeColor" => Some(hex(k, Some(BLACK)).unwrap_or_else(|| "none".into())),
+            "gradientColor" => hex(k, None),
+            k => st.get(k).map(str::to_owned),
+        });
+        done(c)
     }
 
     /// The lines between a table's rows and columns.

@@ -13,8 +13,8 @@
 //!   paths;
 //! - the contents come from the NCX index.
 //!
-//! Locked books (Mobipocket or Kindle DRM) are refused; KFX (Kindle's newer container,
-//! undocumented) is refused by name.
+//! Locked books (Mobipocket or Kindle DRM) are refused. Kindle's newer KFX is another format:
+//! [`super::kfx`].
 
 use std::collections::BTreeMap;
 
@@ -38,11 +38,6 @@ fn bad(m: &str) -> Error {
 /// The kind of Palm database `head` is: a Mobipocket/Kindle book or a PalmDOC.
 pub fn is_mobi(head: &[u8]) -> bool {
     matches!(head.get(60..68), Some(b"BOOKMOBI" | b"TEXtREAd"))
-}
-
-/// Kindle's KFX container (or its DRM wrapper), refused by name.
-pub fn is_kfx(head: &[u8]) -> bool {
-    head.starts_with(b"CONT\x02\x00") || head.starts_with(b"\xeaDRMION\xee")
 }
 
 /// The records of a Palm database.
@@ -678,15 +673,6 @@ pub fn to_epub(
     data: &[u8],
     charset: Option<&'static Encoding>,
 ) -> Result<(Vec<u8>, Option<&'static Encoding>), Error> {
-    if is_kfx(data) {
-        return Err(if data.starts_with(b"\xeaDRMION\xee") {
-            Error::Drm(DrmScheme::Kindle)
-        } else {
-            Error::Unsupported(
-                "Kindle KFX books can't be opened: the format is not published".into(),
-            )
-        });
-    }
     if !is_mobi(data) {
         return Err(Error::NotEpub);
     }
@@ -1297,12 +1283,6 @@ mod tests {
 
     #[test]
     fn refusals() {
-        let e = to_epub(b"\xeaDRMION\xee rest", None).unwrap_err();
-        assert_eq!(e, Error::Drm(DrmScheme::Kindle));
-        assert!(matches!(
-            to_epub(b"CONT\x02\x00 rest", None),
-            Err(Error::Unsupported(_))
-        ));
         assert_eq!(to_epub(b"not a book", None).unwrap_err(), Error::NotEpub);
     }
 }

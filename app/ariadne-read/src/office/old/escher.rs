@@ -401,6 +401,135 @@ pub fn bitmap(d: &[u8]) -> Option<Vec<u8>> {
     Some(o)
 }
 
+/// Windows 的旧式位图：`d` 是宽、高、每行几个字节、几层、每个点几位，`bits` 从上往下存。
+pub fn raster(d: &[u8], bits: &[u8]) -> Option<Vec<u8>> {
+    let n = |at: usize| u16_at(d, at).map(usize::from);
+    let (w, h, step) = (n(2)?, n(4)?, n(6)?);
+    let (layers, depth) = (usize::from(*d.get(8)?), usize::from(*d.get(9)?));
+    let colors: Vec<u32> = match (layers, depth) {
+        (1, 1) => vec![0, 0xFF_FFFF],
+        (1, 4) | (4, 1) => vec![
+            0, 0x80_0000, 0x00_8000, 0x80_8000, 0x00_0080, 0x80_0080, 0x00_8080, 0xC0_C0C0,
+            0x80_8080, 0xFF_0000, 0x00_FF00, 0xFF_FF00, 0x00_00FF, 0xFF_00FF, 0x00_FFFF, 0xFF_FFFF,
+        ],
+        (1, 24) => Vec::new(),
+        _ => return None,
+    };
+    if w == 0 || h == 0 || step * layers * h > bits.len() || step * 8 < w * depth {
+        return None;
+    }
+    let depth = layers * depth;
+    let wide = (w * depth).div_ceil(32) * 4;
+    let mut o = 40u32.to_le_bytes().to_vec();
+    o.extend((w as u32).to_le_bytes());
+    o.extend((h as u32).to_le_bytes());
+    o.extend([1, 0, depth as u8, 0]);
+    o.extend([0; 24]);
+    o.extend(colors.iter().flat_map(|c| c.to_le_bytes()));
+    for row in bits.chunks_exact(step * layers).take(h).rev() {
+        let mut line = vec![0; wide];
+        if layers == 1 {
+            let n = wide.min(step);
+            line[..n].copy_from_slice(&row[..n]);
+        } else {
+            // 四层各存颜色编号的一位。
+            for x in 0..w {
+                let c = (0..4).fold(0, |c, k| {
+                    c | (row[k * step + x / 8] >> (7 - x % 8) & 1) << k
+                });
+                line[x / 2] |= if x % 2 == 0 { c << 4 } else { c };
+            }
+        }
+        o.extend(line);
+    }
+    bitmap(&o)
+}
+
+// ---- 写成记录 ----
+
+/// 一条 97 版的记录。`head` 是版本和实例。
+pub fn record(head: u16, kind: u16, body: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(body.len() + 8);
+    out.extend(head.to_le_bytes());
+    out.extend(kind.to_le_bytes());
+    out.extend((body.len() as u32).to_le_bytes());
+    out.extend(body);
+    out
+}
+
+/// 从更早的版本里读出来的一个形状，写成 97 版的记录。
+#[derive(Clone, Default)]
+pub struct Made {
+    pub kind: u16,
+    pub flags: u32,
+    pub props: Vec<(u16, u32)>,
+    /// 内容跟在表后面的属性。
+    pub extra: Vec<(u16, Vec<u8>)>,
+    /// 多边形的顶点。
+    pub points: Vec<[i32; 2]>,
+    /// 接在后面的记录：位置、文字。
+    pub more: Vec<u8>,
+}
+
+impl Made {
+    pub fn new(kind: u16) -> Made {
+        Made {
+            kind,
+            ..Made::default()
+        }
+    }
+
+    /// 写过的换掉。
+    pub fn set(&mut self, id: u16, v: i32) {
+        self.props.retain(|p| p.0 != id);
+        self.props.push((id, v as u32));
+    }
+
+    /// 画布正好装下多边形的顶点：左、上、右、下。
+    pub fn fit(&mut self) -> Option<[i32; 4]> {
+        let side = |i: usize| self.points.iter().map(move |p| p[i]);
+        let at = [
+            side(0).min()?,
+            side(1).min()?,
+            side(0).max()?,
+            side(1).max()?,
+        ];
+        self.kind = 0;
+        for (id, v) in (320..).zip(at) {
+            self.set(id, v);
+        }
+        Some(at)
+    }
+
+    pub fn write(mut self, id: u32) -> Vec<u8> {
+        if let [first, .., last] = &self.points[..] {
+            // 头尾相接的才闭合。
+            self.props.push((324, u32::from(first == last)));
+            let n = self.points.len() as u16;
+            let mut d = [n, n, 8].map(u16::to_le_bytes).concat();
+            let points = self.points.iter().take(usize::from(n)).flatten();
+            d.extend(points.flat_map(|v| v.to_le_bytes()));
+            self.extra.push((325, d));
+        }
+        let long = self.extra.iter();
+        self.props
+            .extend(long.map(|(id, d)| (id | 0x8000, d.len() as u32)));
+        self.props.sort_by_key(|p| p.0 & 0x3FFF);
+        self.extra.sort_by_key(|p| p.0);
+        let mut table = Vec::new();
+        for (id, v) in &self.props {
+            table.extend(id.to_le_bytes());
+            table.extend(v.to_le_bytes());
+        }
+        table.extend(self.extra.iter().flat_map(|e| &e.1));
+        let head = [id, self.flags].map(u32::to_le_bytes).concat();
+        let mut body = record(self.kind << 4 | 2, 0xF00A, &head);
+        body.extend(record((self.props.len() as u16) << 4 | 3, 0xF00B, &table));
+        body.extend(self.more);
+        record(15, 0xF004, &body)
+    }
+}
+
 // ---- 换成 DrawingML ----
 
 /// 每种文档自己的部分。
@@ -1307,9 +1436,10 @@ fn freeform(p: &Props<'_>, room: (f64, f64)) -> Option<String> {
     // 没说画布多大的，按点的范围来。
     let reach = |f: fn(&(i32, i32)) -> i32| points.iter().map(f).max().unwrap_or(0);
     let size = if r > l && b > t {
-        (r - l, b - t)
+        (r.saturating_sub(l), b.saturating_sub(t))
     } else {
-        ((reach(|p| p.0) - l).max(1), (reach(|p| p.1) - t).max(1))
+        let side = |to: i32, from: i32| to.saturating_sub(from).max(1);
+        (side(reach(|p| p.0), l), side(reach(|p| p.1), t))
     };
     let mut path = Pen::default();
     let mut it = points

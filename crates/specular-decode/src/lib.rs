@@ -553,7 +553,7 @@ pub enum Format {
     Spe,
     /// Andor SIF spectroscopy frames.
     Sif,
-    /// Zeiss CZI, read by libCZI in the decode host.
+    /// Zeiss CZI microscopy file (ZEN, Axioscan).
     Czi,
     /// DXF drawing (AutoCAD Drawing Exchange Format, ASCII and binary).
     Dxf,
@@ -1075,8 +1075,8 @@ pub enum Format {
     Dls,
     /// Standard MIDI Files and RIFF MIDI (`.mid`, `.midi`, `.kar`, `.rmi`).
     Midi,
-    /// Mobipocket and Kindle books (`.mobi`, `.prc`, `.azw`, `.azw3`) and PalmDOC: shown as
-    /// EPUB pages.
+    /// Mobipocket and Kindle books (`.mobi`, `.prc`, `.azw`, `.azw3`, `.kfx`) and PalmDOC:
+    /// shown as EPUB pages.
     Mobi,
     /// FictionBook 2 (`.fb2`, `.fb2.zip`): shown as EPUB pages.
     Fb2,
@@ -2844,9 +2844,9 @@ impl Default for Registry {
                 // A ZIP whose first member is `mimetype` = application/epub+zip, or whose
                 // container names an OPF package.
                 Box::new(epub_dec::EpubDecoder),
-                // Kindle and Mobipocket: `BOOKMOBI` / `TEXtREAd` at 60 (KFX by its container
-                // magic, refused); FB2: a `FictionBook` root, or a ZIP whose first member is
-                // an `.fb2`.
+                // Kindle and Mobipocket: `BOOKMOBI` / `TEXtREAd` at 60, KFX by its container's
+                // `CONT` and version (or `\xeaDRMION\xee`: locked, refused); FB2: a
+                // `FictionBook` root, or a ZIP whose first member is an `.fb2`.
                 Box::new(epub_dec::EbookDecoder(Format::Mobi)),
                 Box::new(epub_dec::EbookDecoder(Format::Fb2)),
                 // "OTTO", "ttcf", "wOFF", "wOF2"; 0x00010000 or "true" with a table count.
@@ -3047,8 +3047,8 @@ impl Default for Registry {
                 // Leica LIF / LOF: the 0x70 block magic with an XML header (or LOF's
                 // "LMS_Object_File"). ND2 comes ahead of JPEG 2000 (see there).
                 Box::new(vendor_dec::VendorDecoder(vendor_dec::Kind::Lif)),
-                // Olympus OIR ("OLYMPUSRAWFORMAT"); Zeiss CZI ("ZISRAWFILE", libCZI in the
-                // decode host); Andor SIF ("Andor Technology Multi-Channel File").
+                // Olympus OIR ("OLYMPUSRAWFORMAT"); Zeiss CZI ("ZISRAWFILE"); Andor SIF
+                // ("Andor Technology Multi-Channel File").
                 Box::new(vendor_dec::VendorDecoder(vendor_dec::Kind::Oir)),
                 // ICS: two separator bytes, then "ics_version" (an `.ids` by extension).
                 Box::new(vendor_dec::VendorDecoder(vendor_dec::Kind::Ics)),

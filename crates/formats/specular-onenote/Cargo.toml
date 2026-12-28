@@ -1,0 +1,13 @@
+[package]
+name = "specular-onenote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Own reader for Microsoft OneNote sections (.one: desktop revision store and the FSSHTTP package OneDrive hands out) and notebook tables of contents (.onetoc2): every page as a piece of HTML with its outlines, text runs, lists, tables, pictures, ink, tags, equations and attached files, for a browser to lay out"
+
+[dependencies]
+thiserror = "2"
+
+[lints]
+workspace = true

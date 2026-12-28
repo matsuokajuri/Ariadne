@@ -4,9 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Vendor microscopy and spectroscopy readers for Specular: Olympus FluoView OIR, Princeton Instruments SPE, Andor SIF, Leica LIF / LOF (the UTF-16 XML header, every image series, X/Y/Z/T/tile and wavelength dimensions, channel LUTs and calibration) and Nikon ND2 (the chunk-mapped layout with CLX Lite or XML metadata, zlib frames, and the legacy JPEG 2000 layout), planes as f32"
+description = "Vendor microscopy and spectroscopy readers for Specular: Olympus FluoView OIR, Princeton Instruments SPE, Andor SIF, Zeiss CZI (scenes, mosaics, pyramids, JPEG, JPEG XR and zstd tiles), Leica LIF / LOF (the UTF-16 XML header, every image series, X/Y/Z/T/tile and wavelength dimensions, channel LUTs and calibration) and Nikon ND2 (the chunk-mapped layout with CLX Lite or XML metadata, zlib frames, and the legacy JPEG 2000 layout), planes as f32"
 
 [dependencies]
+parking_lot = "0.12"
+rayon = "1.11"
+# Zstandard CZI tiles: pure Rust, as TIFF and HDF5 use it.
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 thiserror = "2"
 # Planes sized by the header reserve from the memory budget.
 specular-core = { path = "../../specular-core" }
@@ -16,10 +20,14 @@ specular-wsi = { path = "../specular-wsi" }
 specular-png = { path = "../specular-png" }
 # Own JPEG 2000 (legacy ND2 frames).
 specular-jp2 = { path = "../specular-jp2" }
+# Own JPEG and JPEG XR (CZI tiles).
+specular-jpeg = { path = "../specular-jpeg" }
+specular-jxr = { path = "../specular-jxr" }
 # Unix compress (LZW) for ICS data written that way.
 specular-xtal = { path = "../specular-xtal" }
 
 [dev-dependencies]
+jpeg-encoder = "0.7"
 serde_json = "1"
 
 [lints]

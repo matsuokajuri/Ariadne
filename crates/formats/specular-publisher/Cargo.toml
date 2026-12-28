@@ -1,0 +1,16 @@
+[package]
+name = "specular-publisher"
+version.workspace = true
+edition.workspace = true
+license = "MIT AND MPL-2.0"
+publish = false
+description = "Microsoft Publisher files (.pub of Publisher 97 to 2019) for Specular: every page as HTML and SVG with real text, drawings, tables and pictures"
+
+[dependencies]
+specular-cfb = { path = "../specular-cfb" }
+encoding_rs = "0.8"  # code pages of Publisher 97 text and of the summary
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }  # stored metafiles
+thiserror = "2"
+
+[lints]
+workspace = true

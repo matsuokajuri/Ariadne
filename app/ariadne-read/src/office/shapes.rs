@@ -450,7 +450,8 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                         format!(r#"<img data-p="{i}" style="height:{}pt">"#, r2(bsize * 0.8))
                     }),
                 _ => {
-                    if let Some(f) = props.kid("buFont").and_then(|f| f.at("typeface")) {
+                    let font = props.kid("buFont").and_then(|f| f.at("typeface"));
+                    if let Some(f) = font {
                         let _ = write!(
                             bcss,
                             "font-family:{};",
@@ -458,12 +459,11 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                         );
                     }
                     // 写了好几个字的，PowerPoint 只认第一个。
-                    symbol(
-                        &b.at("char")
-                            .and_then(|c| c.chars().next())
-                            .unwrap_or('•')
-                            .to_string(),
-                    )
+                    let mark = b.at("char").and_then(|c| c.chars().next());
+                    escape(&draw::dingbats(
+                        font.unwrap_or(""),
+                        &mark.unwrap_or('•').to_string(),
+                    ))
                 }
             };
             if !b.is("buAutoNum") {
@@ -516,6 +516,7 @@ pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) ->
                                 escape(f)
                             ))
                         });
+                        let part = &*draw::dingbats(sign.filter(|_| signs).unwrap_or(""), part);
                         let c = Chain(own.iter().chain(c.0.iter().copied()).collect());
                         for (east, s) in draw::split_scripts(part, hint) {
                             let css = run_css(&c, east, setup, look, kit, scale, link).0;
@@ -645,11 +646,6 @@ fn split_signs(s: &str) -> Vec<(bool, &str)> {
         out.push((l, &s[from..]));
     }
     out
-}
-
-/// 符号字体的私用区字符：Wingdings 这些字体按原样就能找到字。
-fn symbol(s: &str) -> String {
-    escape(s)
 }
 
 /// 文本框：放在 `w` × `h` 的形状里，四边再让出 `room`。形状转了 `turned` 度；`flipped` 是上下翻过。

@@ -37,9 +37,6 @@ const DATA: [&str; 14] = [
 
 /// 单独几处不翻译的：在哪个文件，开头是什么。
 const KEPT: &[(&str, &[&str])] = &[
-    // 写进日志的。
-    ("ariadne-read/src/book.rs", &["电子书改用"]),
-    ("ariadne-read/src/markdown.rs", &["公式改按原文显示"]),
     // 数据来源的名字。
     ("ariadne-read/src/facts.rs", &["GeoNames"]),
     // 字体的示例文字。
@@ -125,10 +122,14 @@ fn sources() -> Vec<Source> {
 
 /// 不算测试和自动检查用的部分；测试都写在文件最后。
 fn shipped(code: &str) -> String {
-    let end = ["#[cfg(test)]\nmod", "#[cfg(all(test, windows))]\nmod"]
-        .iter()
-        .filter_map(|m| code.find(m))
-        .min();
+    let end = [
+        "#[cfg(test)]\nmod",
+        "#[cfg(test)]\npub mod",
+        "#[cfg(all(test, windows))]\nmod",
+    ]
+    .iter()
+    .filter_map(|m| code.find(m))
+    .min();
     let mut rest = &code[..end.unwrap_or(code.len())];
     let mut out = String::with_capacity(rest.len());
     // 只在自动检查时才有的一段，到缩进一样的右括号为止；空行留着，行号才对得上。
@@ -162,7 +163,9 @@ const MARKS: [(&str, usize); 6] = [
 ];
 
 /// 字符串前面是这些的，用户看不到。
-const HIDDEN: [&str; 6] = [
+const HIDDEN: [&str; 7] = [
+    // 写进日志的。
+    "specular_log::DECODE,",
     "reason =",
     ".expect(",
     "println!(",

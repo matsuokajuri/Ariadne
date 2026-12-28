@@ -109,6 +109,8 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("prc", Some("application/x-mobipocket-ebook")),
     ("azw", Some("application/vnd.amazon.ebook")),
     ("azw3", Some("application/vnd.amazon.mobi8-ebook")),
+    // Kindle KFX (not in shared-MIME-info: our own name).
+    ("kfx", Some("application/x-kfx-ebook")),
     ("fb2", Some("application/x-fictionbook+xml")),
     ("fb2.zip", Some("application/x-zip-compressed-fb2")),
     // DICOM
@@ -664,8 +666,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("lif", Some("image/x-leica-lif")),
     ("lof", Some("image/x-leica-lif")),
     ("nd2", Some("image/x-nikon-nd2")),
-    // Olympus FluoView OIR ("OLYMPUSRAWFORMAT"); Zeiss CZI ("ZISRAWFILE", read by libCZI
-    // when it is installed).
+    // Olympus FluoView OIR ("OLYMPUSRAWFORMAT"); Zeiss CZI ("ZISRAWFILE").
     ("oir", Some("image/x-olympus-oir")),
     // ICS: `.ics` is iCalendar's too, so the header is registered by its magic only
     // (CONTENT_MIME); the `.ids` samples have none.

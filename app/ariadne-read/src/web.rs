@@ -5,12 +5,13 @@
 //! 网页旁边的图片和样式由 [`site`](crate::site) 递过去，网页读不到这台电脑上别的文件。
 
 use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Write, pipe};
+use std::ops::Range;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -25,7 +26,7 @@ use crate::accents;
 use crate::coding;
 use crate::remarks;
 use crate::scratch::{NO_WINDOW, Scratch, closing};
-use crate::site::{self, Kind, Lost, Site};
+use crate::site::{self, Kind, Lost, PART, Site};
 
 /// 整个过程最多等多久。
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -52,6 +53,10 @@ const LOOK: &str = r"(() => {
         s.backgroundImage != 'none' || !/^(rgba\(0, 0, 0, 0\)|rgb\(255, 255, 255\)|transparent)$/.test(s.backgroundColor));
     return [Math.max(e.scrollWidth, b.scrollWidth), back ? 1 : 0, end];
 })()";
+/// 给浏览器的一样东西最多多大：一句话超过一百兆，它就退出了。
+pub const MOST: usize = PART * 2;
+/// 网页（连同写在里面的图片）再长，印成一份 PDF 太费内存，浏览器常常印不出来。
+const AT_ONCE: usize = 300 << 20;
 /// 排版的宽度（CSS 像素）；网页自己更宽时照它的，但有个头。
 const WIDTH: f64 = 1100.0;
 const WIDEST: f64 = 2600.0;
@@ -218,7 +223,9 @@ fn failed(what: impl std::fmt::Display) -> DecodeError {
 
 pub struct Browser {
     to: PipeWriter,
+    /// 它说的话；空的（`null`）是它已经走了。
     from: Receiver<Value>,
+    door: Sender<Value>,
     next: u32,
     page: Option<String>,
     until: Instant,
@@ -232,6 +239,24 @@ pub struct Browser {
 
 impl Browser {
     fn start(exe: &Path) -> std::io::Result<Browser> {
+        Browser::start_with(exe, &["--mute-audio"])
+    }
+
+    /// 放动画用的：开着一页，能出声（`silent` 时不出）。
+    pub fn stage(silent: bool) -> Result<Browser> {
+        let exe = find().ok_or_else(|| failed(t!("无法启动浏览器")))?;
+        let sound = if silent {
+            "--mute-audio"
+        } else {
+            "--autoplay-policy=no-user-gesture-required"
+        };
+        let mut b =
+            Browser::start_with(&exe, &[sound, "--force_high_performance_gpu"]).map_err(failed)?;
+        b.blank()?;
+        Ok(b)
+    }
+
+    fn start_with(exe: &Path, more: &[&str]) -> std::io::Result<Browser> {
         if closing() {
             return Err(std::io::Error::other("closing"));
         }
@@ -270,9 +295,9 @@ impl Browser {
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--no-pings",
-                "--mute-audio",
                 "--hide-scrollbars",
             ])
+            .args(more)
             // 网页没写语言时用哪国的字形。
             .arg(format!("--lang={}", crate::home::home().tag))
             .arg(data)
@@ -287,9 +312,12 @@ impl Browser {
             .spawn()?;
         drop((theirs_in, theirs_out));
         dir.lodge(child, None);
+        let (door, told) = channel();
+        listen(from, door.clone());
         Ok(Browser {
             to,
-            from: listen(from),
+            from: told,
+            door,
             next: 0,
             page: None,
             until: Instant::now() + PATIENCE,
@@ -303,7 +331,7 @@ impl Browser {
     fn wait(&mut self, what: &str, take: impl Fn(&mut Value) -> Option<Value>) -> Result<Value> {
         loop {
             let left = self.until.saturating_duration_since(Instant::now());
-            let mut m = match self.from.recv_timeout(left.min(Duration::from_millis(100))) {
+            let mut m = match self.next(left.min(Duration::from_millis(100))) {
                 Ok(m) => m,
                 Err(RecvTimeoutError::Timeout) if !left.is_zero() && !closing() => {
                     self.unstick()?;
@@ -336,6 +364,19 @@ impl Browser {
                 self.past.push(e.to_owned());
             }
         }
+    }
+
+    /// 它说的下一句话。
+    pub fn next(&self, most: Duration) -> std::result::Result<Value, RecvTimeoutError> {
+        match self.from.recv_timeout(most) {
+            Ok(Value::Null) => Err(RecvTimeoutError::Disconnected),
+            m => m,
+        }
+    }
+
+    /// 从别的线程往 [`next`](Browser::next) 那里插话。
+    pub fn door(&self) -> Sender<Value> {
+        self.door.clone()
     }
 
     /// 太久没有回音：停掉网页里正在跑的脚本；停过还这样，网页的脚本就都不要了。
@@ -392,7 +433,7 @@ impl Browser {
             .map(drop)
     }
 
-    fn send(&mut self, method: &str, params: Value) -> Result<u32> {
+    pub fn send(&mut self, method: &str, params: Value) -> Result<u32> {
         self.next += 1;
         let mut m = json!({ "id": self.next, "method": method, "params": params });
         if let Some(p) = &self.page {
@@ -404,7 +445,7 @@ impl Browser {
         Ok(self.next)
     }
 
-    fn ask(&mut self, method: &str, params: Value) -> Result<Value> {
+    pub fn ask(&mut self, method: &str, params: Value) -> Result<Value> {
         let id = self.send(method, params)?;
         let r = self.wait(method, |m| (m["id"] == json!(id)).then(|| m.take()))?;
         match r.get("error") {
@@ -467,6 +508,43 @@ impl Browser {
         Ok(())
     }
 
+    /// 把排好的网页照它自己定的纸张印出来，`some` 是只印哪几页，从 0 数。
+    fn sheets(&mut self, tagged: bool, some: Option<&Range<usize>>) -> Result<Vec<u8>> {
+        self.until = Instant::now() + PRINTING;
+        let some = some.map_or(String::new(), |r| format!("{}-{}", r.start + 1, r.end));
+        self.paper(json!({
+            "printBackground": true, "preferCSSPageSize": true, "pageRanges": some,
+            "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
+            "generateTaggedPDF": tagged,
+        }))
+    }
+
+    /// 印成 PDF，分几段拿回来：图片多的有几百兆。
+    fn paper(&mut self, mut how: Value) -> Result<Vec<u8>> {
+        how["transferMode"] = json!("ReturnAsStream");
+        let made = self.ask("Page.printToPDF", how)?;
+        let handle = &made["stream"];
+        let mut out = Vec::new();
+        loop {
+            let r = self.ask("IO.read", json!({ "handle": handle, "size": PART / 2 }))?;
+            let data = r["data"].as_str().unwrap_or("");
+            if r["base64Encoded"] == json!(true) {
+                let data = base64::engine::general_purpose::STANDARD.decode(data);
+                out.extend(data.map_err(failed)?);
+            } else {
+                out.extend(data.bytes());
+            }
+            if r["eof"] == json!(true) {
+                break;
+            }
+        }
+        self.send("IO.close", json!({ "handle": handle }))?;
+        if out.is_empty() {
+            return Err(failed(t!("没有内容")));
+        }
+        Ok(out)
+    }
+
     fn event(&mut self, name: &str) -> Result<()> {
         if self.past.iter().any(|e| e == name) {
             return Ok(());
@@ -499,14 +577,14 @@ fn hand_down(pipe: &impl AsRawHandle) -> std::io::Result<()> {
     .map_err(std::io::Error::other)
 }
 
-fn listen(from: PipeReader) -> Receiver<Value> {
-    let (tx, rx) = channel();
+fn listen(from: PipeReader, tx: Sender<Value>) {
     specular_thread::spawn("ariadne-web", move || {
         let mut from = BufReader::with_capacity(1 << 16, from);
         let mut buf = Vec::new();
         loop {
             buf.clear();
             if !matches!(from.read_until(0, &mut buf), Ok(n) if n > 0) {
+                let _ = tx.send(Value::Null);
                 return;
             }
             buf.pop();
@@ -517,7 +595,6 @@ fn listen(from: PipeReader) -> Receiver<Value> {
             }
         }
     });
-    rx
 }
 
 /// 先启动着的浏览器。启动要三四百毫秒，这期间正好把网页写好。
@@ -540,13 +617,69 @@ impl Typesetter {
     /// 排好我们自己写的网页：脚本里的 `lay()` 先跑完，再照网页里定的纸张大小印。
     /// 返回 PDF 和 `lay()` 的结果。`tagged`：写上哪里是标题、图片的替代文字。
     pub fn typeset(self, html: &str, tagged: bool) -> Result<(Vec<u8>, Value)> {
+        let (mut b, seen) = self.laid(html)?;
+        Ok((b.sheets(tagged, None)?, seen))
+    }
+
+    /// 同上，图片太多、一次印不出来的分几份印。网页里一页是一个 `.page` 或者 `.sheet`。
+    pub fn typeset_all(self, html: &str, tagged: bool) -> Result<(Vec<Vec<u8>>, Value)> {
+        let (mut b, seen) = self.laid(html)?;
+        if html.len() <= AT_ONCE {
+            let whole = b.sheets(tagged, None);
+            if whole.is_ok() || html.len() <= PART {
+                return Ok((vec![whole?], seen));
+            }
+        }
+        let count = "document.querySelectorAll('.page,.sheet').length";
+        let pages = b.run(count)?.as_u64().unwrap_or(0) as usize;
+        let many = html.len().div_ceil(AT_ONCE / 2).max(2);
+        let step = pages.div_ceil(many).max(1);
+        // 倒着放，先拿到的是最前面的。
+        let mut left: Vec<_> = (0..pages)
+            .step_by(step)
+            .map(|from| from..(from + step).min(pages))
+            .rev()
+            .collect();
+        let mut out = Vec::new();
+        while let Some(some) = left.pop() {
+            match b.sheets(tagged, Some(&some)) {
+                Ok(pdf) => out.push(pdf),
+                Err(_) if some.len() > 1 && !closing() => {
+                    let middle = some.start + some.len() / 2;
+                    left.extend([middle..some.end, some.start..middle]);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        if out.is_empty() {
+            return Err(failed(t!("没有内容")));
+        }
+        Ok((out, seen))
+    }
+
+    /// 只要 `lay()` 的结果，不印。
+    pub fn reckon(self, html: &str) -> Result<Value> {
+        Ok(self.laid(html)?.1)
+    }
+
+    fn laid(self, html: &str) -> Result<(Browser, Value)> {
         let mut b = self.0.join().map_err(|_| failed(t!("无法启动浏览器")))??;
         b.until = Instant::now() + PATIENCE * 3;
-        let frame = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
-        b.ask(
-            "Page.setDocumentContent",
-            json!({ "frameId": frame, "html": html }),
-        )?;
+        if html.len() <= PART {
+            let tree = b.ask("Page.getFrameTree", json!({}))?;
+            let frame = &tree["frameTree"]["frame"]["id"];
+            b.ask(
+                "Page.setDocumentContent",
+                json!({ "frameId": frame, "html": html }),
+            )?;
+        } else {
+            let mut write = |js: String| b.ask("Runtime.evaluate", json!({ "expression": js }));
+            write("document.open()".into())?;
+            for part in site::parts(html) {
+                write(format!("document.write({})", json!(part)))?;
+            }
+            write("document.close()".into())?;
+        }
         // 换了字体的字母宽窄不同，要在排版以前换。
         b.mend()?;
         let ask = json!({ "expression": "lay()", "awaitPromise": true, "returnByValue": true });
@@ -558,15 +691,8 @@ impl Typesetter {
                     .unwrap_or(t!("脚本出错")),
             ));
         }
-        let pdf = b.ask(
-            "Page.printToPDF",
-            json!({
-                "printBackground": true, "preferCSSPageSize": true,
-                "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0,
-                "generateTaggedPDF": tagged,
-            }),
-        )?;
-        Ok((bytes_of(&pdf)?, seen["result"]["value"].clone()))
+        let seen = seen["result"]["value"].clone();
+        Ok((b, seen))
     }
 }
 
@@ -606,7 +732,7 @@ pub fn untagged(s: &dyn Session) -> bool {
 pub trait Batch {
     /// 第 `i` 份的网址；`again` 是照严格的写法读不通，换宽松的再来。
     fn address(&self, i: usize, again: bool) -> String;
-    /// 网址里是什么：内容和类型。`picture`：是当图片要的。
+    /// 网址里是什么：内容和类型，不能大过 [`MOST`]。`picture`：是当图片要的。
     fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)>;
     /// 装好以后跑的脚本。
     fn look(&self, i: usize) -> String;
@@ -819,7 +945,8 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
         new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))";
     let mut b = Browser::start(exe).map_err(failed)?;
     b.blank()?;
-    if scripts {
+    let site = if scripts { site } else { site.quiet() };
+    if scripts || site.large() {
         let ahead = json!({ "source": AHEAD });
         b.ask("Page.addScriptToEvaluateOnNewDocument", ahead)?;
     } else {
@@ -902,16 +1029,16 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     });
     b.until = Instant::now() + PRINTING;
     let mut tagged = tagged();
-    let mut pdf = b.ask("Page.printToPDF", how.clone());
+    let mut pdf = b.paper(how.clone());
     if tagged && pdf.is_err() {
         // 几万行的表格，写不下哪里是什么。
         tagged = false;
         how["generateTaggedPDF"] = json!(false);
         b.until = Instant::now() + PRINTING;
-        pdf = b.ask("Page.printToPDF", how);
+        pdf = b.paper(how);
     }
     Ok(Printed {
-        pdf: bytes_of(&pdf?)?,
+        pdf: pdf?,
         coding,
         lost: b.site.as_ref().map_or_else(Lost::default, Site::lost),
         media: inside["media"].as_u64().unwrap_or(0),
@@ -934,6 +1061,40 @@ mod tests {
         let page = open(&source).unwrap().unwrap();
         let text = page.page_text(&CancelToken::new()).unwrap().unwrap();
         text.chars.iter().collect()
+    }
+
+    /// 一句话装不下的网页，分几段交过去。
+    #[test]
+    fn long_pages_arrive_whole() {
+        let Some(setter) = typesetter() else {
+            return;
+        };
+        let long = "中a".repeat(PART / 4 + 1000);
+        let html = format!(
+            "<!DOCTYPE html><html><body><script>const A=\"{long}\"</script><p>尾</p><script>\
+             async function lay(){{return [A.length,A[0]+A.at(-1),document.compatMode,\
+             document.querySelector('p').textContent]}}</script></body></html>"
+        );
+        let (pdf, seen) = setter.typeset(&html, false).unwrap();
+        let n = PART / 2 + 2000;
+        assert_eq!(seen, json!([n, "中a", "CSS1Compat", "尾"]));
+        assert!(pdf.starts_with(b"%PDF"));
+        // 自己带着规矩不许再要东西的网页，写的是 GBK。
+        let dir = Scratch::new().unwrap();
+        let path = dir.dir.join("a.html");
+        let mut page = b"<!DOCTYPE html><html><head><meta charset=gbk><meta \
+            http-equiv=content-security-policy content=\"default-src 'none'; \
+            script-src 'unsafe-inline'\"></head><body><!--"
+            .to_vec();
+        page.resize(PART + 1000, b'x');
+        page.extend(
+            b"--><p>\xD6\xD0</p><script>document.write(document.compatMode, ' ', \
+            document.characterSet, document.scripts.length)</script>",
+        );
+        std::fs::write(&path, page).unwrap();
+        let text = read(&path, open);
+        assert!(text.contains("中"), "{text}");
+        assert!(text.contains("CSS1Compat GBK1"), "{text}");
     }
 
     #[test]

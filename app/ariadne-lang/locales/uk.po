@@ -767,6 +767,18 @@ msgstr "Стерео"
 msgid "{n} 声道"
 msgstr "{n|# канал|# канали|# каналів}"
 
+#: ariadne-read/src/flash.rs
+msgid "Microsoft Edge 已意外退出"
+msgstr "Роботу Microsoft Edge неочікувано завершено"
+
+#: ariadne-read/src/flash.rs
+msgid "动画已意外终止"
+msgstr "Анімація несподівано завершилася"
+
+#: ariadne-read/src/flash.rs
+msgid "动画无法播放（{why}）"
+msgstr "Не вдається відтворити анімацію ({why})"
+
 #: ariadne-read/src/fonts.rs
 msgid "中文"
 msgstr "Китайська"
@@ -1328,6 +1340,10 @@ msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
 msgstr "Креслення {format} поки що не відображаються; показано вихідний текст файлу"
 
 #: ariadne-read/src/lib.rs
+msgid "文件无法按其格式显示，当前显示文件源代码"
+msgstr "Файл не вдається показати відповідно до його формату; показано вихідний текст файлу"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "Це відео призначене лише для пристроїв із Dolby Vision; кольори неможливо показати правильно"
 
@@ -1360,6 +1376,10 @@ msgid "不支持显示文档中的三维模型"
 msgstr "Показ тривимірних моделей у документах не підтримується"
 
 #: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Файл неповний, відсутні дані в кінці"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "Доступно сторінок: {n} з {all}"
 
@@ -1368,8 +1388,12 @@ msgid "{n} 页的内容不完整"
 msgstr "Сторінки з неповним вмістом: {n}"
 
 #: ariadne-read/src/lib.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "Файл неповний, відсутні дані в кінці"
+msgid "{n} 个通道未显示"
+msgstr "{n|Не показано # канал|Не показано # канали|Не показано # каналів}"
+
+#: ariadne-read/src/lib.rs
+msgid "图像包含多个焦平面、时间点或位置，仅显示第一个"
+msgstr "Зображення містить кілька фокальних площин, моментів часу або позицій; показано лише першу"
 
 #: ariadne-read/src/lib.rs
 msgid "部分图片未显示"
@@ -1597,8 +1621,8 @@ msgid "Ariadne 内部错误"
 msgstr "Внутрішня помилка Ariadne"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持 Kindle KFX 格式的电子书"
-msgstr "Електронні книги у форматі Kindle KFX поки не підтримуються"
+msgid "文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用"
+msgstr "Файл зашифровано за допомогою сертифіката. Відповідного сертифіката немає у сховищі сертифікатів Windows, або для його закритого ключа потрібно ввести PIN-код"
 
 #: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
@@ -1725,16 +1749,36 @@ msgid "上次查看的幻灯片"
 msgstr "Останній переглянутий слайд"
 
 #: ariadne-read/src/markdown.rs
-msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
-msgstr "{n|# діаграма Mermaid поки не підтримується й показана вихідним текстом|# діаграми Mermaid поки не підтримуються й показані вихідним текстом|# діаграм Mermaid поки не підтримуються й показані вихідним текстом}"
-
-#: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
 msgstr "Формули з непідтримуваними командами, показані вихідним текстом: {n}"
 
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
 msgstr "Верстання за допомогою Microsoft Edge недоступне. Формули показано вихідним текстом"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
+msgstr "Не вдається використати Microsoft Edge для верстки. Діаграми Mermaid показано як вихідний текст"
+
+#: ariadne-read/src/mermaid.rs
+msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
+msgstr "Не вдається використати Microsoft Edge для побудови діаграми. Показано вихідний код файлу"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表过于复杂，无法绘制，当前显示文件源代码"
+msgstr "Діаграма надто складна, побудувати її не вдається. Показано вихідний код файлу"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表的第 {n} 行存在语法错误，当前显示文件源代码"
+msgstr "Рядок {n} діаграми містить синтаксичну помилку. Показано вихідний код файлу"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表无法绘制，当前显示文件源代码"
+msgstr "Не вдається побудувати діаграму. Показано вихідний код файлу"
+
+#: ariadne-read/src/mermaid.rs
+msgid "{n} 个 Mermaid 图表无法绘制，按原文显示"
+msgstr "{n|Не вдалося побудувати # діаграму Mermaid, її показано як вихідний текст|Не вдалося побудувати # діаграми Mermaid, їх показано як вихідний текст|Не вдалося побудувати # діаграм Mermaid, їх показано як вихідний текст}"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -1892,13 +1936,97 @@ msgstr "Відсутній елемент {name} із вмістом аркуш�
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Для верстки потрібен браузер Microsoft Edge, але його не знайдено на цьому комп'ютері"
 
-#: ariadne-read/src/office/old/doc.rs
-msgid "不支持 Word 95 及更早版本的格式"
-msgstr "Формат Word 95 і попередніх версій не підтримується"
+#: ariadne-read/src/office/old/ppt.rs
+msgid "不支持 Mac 版 PowerPoint 4.0 及更早版本的格式"
+msgstr "Формати PowerPoint 4.0 для Mac і попередніх версій не підтримуються"
 
-#: ariadne-read/src/office/old/mod.rs
-msgid "不支持 PowerPoint 95 及更早版本的格式"
-msgstr "Формат PowerPoint 95 і попередніх версій не підтримується"
+#: ariadne-read/src/office/old/ppt4.rs
+msgid "PowerPoint 4.0 演示文稿的背景填充效果不受支持，未显示"
+msgstr "Ефекти заливки тла презентацій PowerPoint 4.0 не підтримуються й не показані"
+
+#: ariadne-read/src/office/old/ppt95.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Частина вмісту документа не підтримується й не відображається"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for DOS 和 Write 的格式"
+msgstr "Формати Word для DOS і Write не підтримуються"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for Windows 1.x 的格式"
+msgstr "Формат Word для Windows 1.x не підтримується"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "分区受密码保护，不支持显示"
+msgstr "Розділ захищено паролем, його відображення не підтримується"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "不支持 OneNote 2003 及更早版本的文件"
+msgstr "Файли OneNote 2003 і попередніх версій не підтримуються"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本不包含任何页面"
+msgstr "Блокнот не містить сторінок"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "无标题页"
+msgstr "Сторінка без назви"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区不完整，末尾数据缺失：{names}"
+msgstr "Неповні розділи, у кінці яких відсутні дані: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "未找到以下分区：{names}"
+msgstr "Не знайдено розділи: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区受密码保护，未显示：{names}"
+msgstr "Не показано розділи, захищені паролем: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区无法读取：{names}"
+msgstr "Не вдалося прочитати розділи: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本过大，{n} 个分区未显示"
+msgstr "Блокнот завеликий; {n|не показано # розділ|не показано # розділи|не показано # розділів}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下页面的数据缺失：{names}"
+msgstr "Сторінки, на яких відсутні дані: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个页面的数据缺失"
+msgstr "{n|Відсутні дані # сторінки|Відсутні дані # сторінок|Відсутні дані # сторінок}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "回收站中的 {n} 个页面未显示"
+msgstr "{n|Не показано # сторінку з кошика|Не показано # сторінки з кошика|Не показано # сторінок із кошика}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个冲突页面未显示"
+msgstr "{n|Не показано # конфліктну сторінку|Не показано # конфліктні сторінки|Не показано # конфліктних сторінок}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个附件仅显示名称"
+msgstr "{n|Для # вкладення показано лише ім’я|Для # вкладень показано лише імена|Для # вкладень показано лише імена}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 段录音或录像仅显示名称"
+msgstr "{n|Для # аудіо- або відеозапису показано лише ім’я|Для # аудіо- або відеозаписів показано лише імена|Для # аудіо- або відеозаписів показано лише імена}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个嵌入的在线内容未加载"
+msgstr "{n|Не завантажено # вбудований онлайн-елемент|Не завантажено # вбудовані онлайн-елементи|Не завантажено # вбудованих онлайн-елементів}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个存放在其他文件中的对象未显示"
+msgstr "{n|Не показано # об’єкт, що зберігається в іншому файлі|Не показано # об’єкти, що зберігаються в інших файлах|Не показано # об’єктів, що зберігаються в інших файлах}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 种对象不支持显示"
+msgstr "{n|Не підтримується # тип об’єктів|Не підтримуються # типи об’єктів|Не підтримуються # типів об’єктів}"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取第 {n} 张幻灯片"
@@ -1915,6 +2043,342 @@ msgstr "Деякі елементи керування не відображаю
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
 msgstr "(Приховано) {name}"
+
+#: ariadne-read/src/office/project.rs
+msgid "文件受密码保护，不支持显示"
+msgstr "Файл захищено паролем, його відображення не підтримується"
+
+#: ariadne-read/src/office/project.rs
+msgid "不支持 Project 98 之前的文件"
+msgstr "Файли версій до Project 98 не підтримуються"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个任务的数据损坏，未显示"
+msgstr "{n|Не показано # завдання з пошкодженими даними|Не показано # завдання з пошкодженими даними|Не показано # завдань із пошкодженими даними}"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务关联过多，部分连线未显示"
+msgstr "Забагато зв’язків між завданнями; деякі лінії зв’язків не показано"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个链接的子项目未加载"
+msgstr "{n|Не завантажено # пов’язаний підпроєкт|Не завантажено # пов’язані підпроєкти|Не завантажено # пов’язаних підпроєктів}"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 小时"
+msgstr "{n} год"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 天"
+msgstr "{n} дн."
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 周"
+msgstr "{n} тиж."
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个月"
+msgstr "{n} міс."
+
+#: ariadne-read/src/office/project.rs
+msgid "{duration}（连续）"
+msgstr "{duration} (календ.)"
+
+#: ariadne-read/src/office/project.rs
+msgid "标识号"
+msgstr "Ід."
+
+#: ariadne-read/src/office/project.rs
+msgid "任务名称"
+msgstr "Назва завдання"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期"
+msgstr "Тривалість"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间"
+msgstr "Початок"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间"
+msgstr "Завершення"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成百分比"
+msgstr "% завершення"
+
+#: ariadne-read/src/office/project.rs
+msgid "前置任务"
+msgstr "Попередники"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源名称"
+msgstr "Назви ресурсів"
+
+#: ariadne-read/src/office/project.rs
+msgid "甘特图"
+msgstr "Діаграма Ганта"
+
+#: ariadne-read/src/office/project.rs
+msgid "越晚越好"
+msgstr "Якомога пізніше"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须开始于 {date}"
+msgstr "Фіксований початок: {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须完成于 {date}"
+msgstr "Фіксоване завершення: {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 开始"
+msgstr "Початок не раніше {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 开始"
+msgstr "Початок не пізніше {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 完成"
+msgstr "Завершення не раніше {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 完成"
+msgstr "Завершення не пізніше {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "限制"
+msgstr "Обмеження"
+
+#: ariadne-read/src/office/project.rs
+msgid "最后期限"
+msgstr "Крайній термін"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际开始时间"
+msgstr "Фактичний початок"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际完成时间"
+msgstr "Фактичне завершення"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线开始时间"
+msgstr "Базовий початок"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线完成时间"
+msgstr "Базове завершення"
+
+#: ariadne-read/src/office/project.rs
+msgid "优先级"
+msgstr "Пріоритет"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时"
+msgstr "Трудовитрати"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本"
+msgstr "Витрати"
+
+#: ariadne-read/src/office/project.rs
+msgid "子项目"
+msgstr "Підпроєкт"
+
+#: ariadne-read/src/office/project.rs
+msgid "文本 {n}"
+msgstr "Текст {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "数字 {n}"
+msgstr "Число {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "日期 {n}"
+msgstr "Дата {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间 {n}"
+msgstr "Початок {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间 {n}"
+msgstr "Завершення {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本 {n}"
+msgstr "Витрати {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期 {n}"
+msgstr "Тривалість {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务的其他信息"
+msgstr "Інші відомості про завдання"
+
+#: ariadne-read/src/office/project.rs
+msgid "类型"
+msgstr "Тип"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料单位"
+msgstr "Одиниця матеріалу"
+
+#: ariadne-read/src/office/project.rs
+msgid "缩写"
+msgstr "Ініціали"
+
+#: ariadne-read/src/office/project.rs
+msgid "组"
+msgstr "Група"
+
+#: ariadne-read/src/office/project.rs
+msgid "最大单位"
+msgstr "Макс. одиниць"
+
+#: ariadne-read/src/office/project.rs
+msgid "标准费率"
+msgstr "Стандартна ставка"
+
+#: ariadne-read/src/office/project.rs
+msgid "代码"
+msgstr "Код"
+
+#: ariadne-read/src/office/project.rs
+msgid "电子邮件"
+msgstr "Електронна пошта"
+
+#: ariadne-read/src/office/project.rs
+msgid "分配的任务"
+msgstr "Призначені завдання"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时资源"
+msgstr "Трудовий"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料资源"
+msgstr "Матеріальний"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本资源"
+msgstr "Витратний"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/分钟"
+msgstr "{rate}/хв"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/小时"
+msgstr "{rate}/год"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/天"
+msgstr "{rate}/день"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/周"
+msgstr "{rate}/тиж."
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/月"
+msgstr "{rate}/міс."
+
+#: ariadne-read/src/office/project.rs
+msgid "资源"
+msgstr "Ресурси"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个文本框的内容无法读取"
+msgstr "Не вдалося прочитати вміст {n|# текстового поля|# текстових полів|# текстових полів}"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个嵌入对象未显示"
+msgstr "{n|Не показано # вбудований об’єкт|Не показано # вбудовані об’єкти|Не показано # вбудованих об’єктів}"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 处格式以近似效果显示"
+msgstr "{n|# елемент оформлення показано приблизно|# елементи оформлення показано приблизно|# елементів оформлення показано приблизно}"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 种嵌入字体未使用，以系统字体代替"
+msgstr "{n|Не використовується # вбудований шрифт, його замінено системним|Не використовуються # вбудовані шрифти, їх замінено системними|Не використовуються # вбудованих шрифтів, їх замінено системними}"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 篇文字超出文本框，超出部分未显示"
+msgstr "{n|# текст не вміщується|# тексти не вміщуються|# текстів не вміщуються} в текстові поля; зайву частину не показано"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "Access 数据库"
+msgstr "База даних Access"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张表"
+msgstr "{n|# таблиця|# таблиці|# таблиць}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个查询"
+msgstr "{n|# запит|# запити|# запитів}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[无法读取]"
+msgstr "[Не вдалося прочитати]"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "查询"
+msgstr "Запити"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张链接表"
+msgstr "{n|# пов’язана таблиця|# пов’язані таблиці|# пов’язаних таблиць}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源文件"
+msgstr "Вихідний файл"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源表"
+msgstr "Вихідна таблиця"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "连接信息"
+msgstr "Відомості про підключення"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "链接表"
+msgstr "Пов’язані таблиці"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "隐藏的表：{names}"
+msgstr "Приховані таблиці: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "数据库不包含任何表"
+msgstr "База даних не містить таблиць"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "无法读取的表：{names}"
+msgstr "Не вдалося прочитати таблиці: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "以下表可能缺少部分记录：{names}"
+msgstr "У цих таблицях може бракувати деяких записів: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "Файл пошкоджено; показано лише придатну для читання частину"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个窗体、报表、宏或模块不支持显示"
+msgstr "Не підтримується відображення форм, звітів, макросів і модулів: {n}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[后续内容无法读取]"
+msgstr "[Решту не вдалося прочитати]"
 
 #: ariadne-read/src/office/records/columns.rs
 msgid "由 {app} 写出"
@@ -1977,16 +2441,8 @@ msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
 msgstr "База даних містить лише віртуальні таблиці, які неможливо прочитати (наприклад, повнотекстові індекси)"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "数据库不包含任何表"
-msgstr "База даних не містить таблиць"
-
-#: ariadne-read/src/office/records/sqlite.rs
 msgid "SQLite 数据库"
 msgstr "База даних SQLite"
-
-#: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 张表"
-msgstr "{n|# таблиця|# таблиці|# таблиць}"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "{n} 个视图"
@@ -2102,10 +2558,6 @@ msgid "取消{name}"
 msgstr "{name}: скасовано"
 
 #: ariadne-read/src/office/shapes.rs
-msgid "文档中的部分内容不受支持，未显示"
-msgstr "Частина вмісту документа не підтримується й не відображається"
-
-#: ariadne-read/src/office/shapes.rs
 msgid "暂不支持显示此内容"
 msgstr "Відображення цього вмісту поки не підтримується"
 
@@ -2212,10 +2664,6 @@ msgstr "Вбудований текст HTML показано лише з баз
 #: ariadne-read/src/partial.rs
 msgid "内嵌的脚本未运行"
 msgstr "Вбудовані сценарії не виконувалися"
-
-#: ariadne-read/src/partial.rs
-msgid "文件已损坏，仅显示可读取的部分"
-msgstr "Файл пошкоджено; показано лише придатну для читання частину"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
@@ -2454,8 +2902,8 @@ msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
 msgstr "Показано лише вбудоване у файл зображення для попереднього перегляду. Читання вмісту поки що не підтримується"
 
 #: ariadne-read/src/partial.rs
-msgid "不支持播放 Flash 动画，仅显示第一帧"
-msgstr "Відтворення анімації Flash не підтримується, показано лише перший кадр"
+msgid "无法使用 Microsoft Edge 播放 Flash 动画，当前仅显示第一帧"
+msgstr "Не вдається використати Microsoft Edge для відтворення Flash-анімації. Показано лише перший кадр"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内容未显示"
@@ -2604,16 +3052,16 @@ msgid "网页排版失败（{why}）"
 msgstr "Не вдалося виконати верстку веб-сторінки ({why})"
 
 #: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "Не вдалося запустити браузер"
+
+#: ariadne-read/src/web.rs
 msgid "等待浏览器响应超时（{what}）"
 msgstr "Браузер не відповів вчасно ({what})"
 
 #: ariadne-read/src/web.rs
 msgid "无法新建页面"
 msgstr "Не вдалося створити сторінку"
-
-#: ariadne-read/src/web.rs
-msgid "无法启动浏览器"
-msgstr "Не вдалося запустити браузер"
 
 #: ariadne-read/src/web.rs
 msgid "脚本出错"
@@ -2630,6 +3078,10 @@ msgstr "Помилка браузера"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Немає вмісту"
+
+#: ariadne-read/src/xfa.rs
+msgid "动态表单按已保存的数据显示，不运行其中的脚本"
+msgstr "Динамічну форму показано зі збереженими даними; її сценарії не виконуються"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -2830,6 +3282,30 @@ msgstr "Досягнуто кінця. Пошук продовжено з поч
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Досягнуто початку. Пошук продовжено з кінця"
+
+#: ariadne/src/app/flash.rs
+msgid "动画请求的文件不可用"
+msgstr "Файли, запитані анімацією, недоступні"
+
+#: ariadne/src/app/flash.rs
+msgid "{n} 个文件"
+msgstr "{n|# файл|# файли|# файлів}"
+
+#: ariadne/src/app/flash.rs
+msgid "无法继续后退"
+msgstr "Далі повернутися назад неможливо"
+
+#: ariadne/src/app/flash.rs
+msgid "从头播放"
+msgstr "Відтворити з початку"
+
+#: ariadne/src/app/flash.rs
+msgid "键盘已用于操作动画，按 Esc 恢复快捷键"
+msgstr "Клавіатура тепер керує анімацією. Натисніть Esc, щоб повернути сполучення клавіш"
+
+#: ariadne/src/app/flash.rs
+msgid "已恢复快捷键"
+msgstr "Сполучення клавіш відновлено"
 
 #: ariadne/src/app/listing.rs
 msgid "正在打开…"
@@ -3251,10 +3727,6 @@ msgstr "Звук цього файлу не підтримується"
 #: ariadne/src/app/play.rs
 msgid "从 {time} 继续播放"
 msgstr "Відтворення продовжено з {time}"
-
-#: ariadne/src/app/play.rs
-msgid "从头播放"
-msgstr "Відтворити з початку"
 
 #: ariadne/src/app/play.rs
 msgid "文件受版权保护，无法播放"
@@ -3685,6 +4157,10 @@ msgid "电子书"
 msgstr "Електронні книги"
 
 #: ariadne/src/editors.rs
+msgid "笔记、出版物和项目"
+msgstr "Нотатки, публікації та проєкти"
+
+#: ariadne/src/editors.rs
 msgid "其他文档"
 msgstr "Інші документи"
 
@@ -3711,6 +4187,10 @@ msgstr "Бази й таблиці даних"
 #: ariadne/src/editors.rs
 msgid "专业文件"
 msgstr "Спеціалізовані файли"
+
+#: ariadne/src/editors.rs
+msgid "Flash 动画"
+msgstr "Flash-анімація"
 
 #: ariadne/src/editors.rs
 msgid "点云"
@@ -3926,6 +4406,10 @@ msgid "A-B 循环"
 msgstr "Повтор A-B"
 
 #: ariadne/src/keys.rs
+msgid "键盘操作动画"
+msgstr "Керування анімацією з клавіатури"
+
+#: ariadne/src/keys.rs
 msgid "下一帧"
 msgstr "Наступний кадр"
 
@@ -4033,6 +4517,10 @@ msgstr "інша дія"
 msgctxt "按键"
 msgid "空格"
 msgstr "Пробіл"
+
+#: ariadne/src/loader.rs
+msgid "内存不足，无法打开此文件；文件可能过大或已损坏"
+msgstr "Недостатньо пам’яті, щоб відкрити цей файл; можливо, він завеликий або пошкоджений"
 
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
@@ -4926,10 +5414,6 @@ msgstr "Дата змінення (спочатку новіші)"
 #: ariadne/src/settings.rs
 msgid "大小（从大到小）"
 msgstr "Розмір (спочатку більші)"
-
-#: ariadne/src/settings.rs
-msgid "类型"
-msgstr "Тип"
 
 #: ariadne/src/settings.rs
 msgid "切换范围"
@@ -6036,6 +6520,10 @@ msgid "窗宽和窗位"
 msgstr "Ширина та рівень вікна"
 
 #: ariadne/ui/app.slint
+msgid "取消静音"
+msgstr "Увімкнути звук"
+
+#: ariadne/ui/app.slint
 msgid "自动旋转"
 msgstr "Автоматичне обертання"
 
@@ -6283,10 +6771,6 @@ msgstr "Поточний зріз"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Швидкість відтворення"
-
-#: ariadne/ui/desks.slint
-msgid "取消静音"
-msgstr "Увімкнути звук"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"

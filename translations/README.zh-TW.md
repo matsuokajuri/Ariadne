@@ -103,36 +103,36 @@
 | | 已測試 | 未逐項測試 |
 |---|---|---|
 | **圖片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、舊版 AI、相機 RAW |
-| **影片** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等 60 多種<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF 中的影片 | RealVideo 8–10 和 HD（大多數 RMVB）、電視錄影中的字幕 |
+| **影片** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等 60 多種<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 和 HD（大多數 RMVB）、電視錄影中的字幕 |
 | **音訊** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
 | **MIDI** | MID、KAR、RMI | |
 | **播放清單** | M3U、M3U8、PLS、XSPF（僅支援本機檔案，網路位址會略過） | |
-| **文件** | PDF、EPUB、MOBI、AZW3、FB2、CHM、DjVu、XPS、TXT、Markdown | |
-| **辦公文件** | Word、Excel、PowerPoint（97 版至今的新舊格式，包括 XLSB 和 2003 版 XML）、RTF、CSV、ODT、ODS、ODP | WPS Office 專有格式 |
-| **資料表** | SQLite、DBF、Parquet、Arrow | |
+| **文件** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | |
+| **辦公文件** | Word、Excel、PowerPoint（Word 2.0、Excel 97 和 PowerPoint 95 至今的新舊格式，包括 XLSB 和 2003 版 XML）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office 專有格式 |
+| **資料表** | SQLite、Access、DBF、Parquet、Arrow | |
 | **網頁和程式碼** | HTML、MHTML、Jupyter、JSON、常見的程式語言 | |
 | **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯潑濺、DAE | |
 | **圖面和地圖** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
 | **字型** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
-| **醫學和科學** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
+| **醫學和科學** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | |
 
 - Word、PowerPoint、RTF、ODT、ODP 和網頁由 Windows 內建的 Edge 在背景排版。排版過程不會存取網路，因此不會顯示網頁中的外部圖片。Markdown 和 Jupyter 中的公式同樣由 Edge 排版，包含不支援命令的公式依原文顯示。
+- Flash 動畫、Mermaid 圖表和 PDF 動態表單（XFA）由隨附的 Ruffle、Mermaid 和 PDF.js 在背景的 Edge 中顯示，同樣不會存取網路。動態表單依已儲存的資料顯示，不會執行其中的指令碼。
 - WMV 和 WMA 使用 Windows 內建的解碼器；Windows N 版本必須先安裝 Microsoft 的「媒體功能套件」。
 - PDF 和 EPS 未內嵌字型時，會以系統中已安裝的字型取代：優先使用同名字型，其次依文字種類和字型外觀選擇相近的字型，直排文字也適用。
-- PDF 檔案不完整時（例如下載中斷），會顯示已包含的頁面，並註明缺少的內容。如果現有部分不含頁面資訊，則無法開啟。
+- PDF、EPUB、MOBI、AZW3、WebP 和 Office 檔案不完整時（例如下載中斷），會顯示已包含的內容，並註明缺少的部分。如果現有部分不足以顯示，則無法開啟。
+- 使用憑證加密的 PDF，需要 Windows 憑證存放區中有對應的憑證，且使用其私密金鑰時不需輸入 PIN。
 - EPS、PS 和舊版 AI 由 [Ghostscript](https://www.ghostscript.com) 在背景算繪，該程式無法存取使用者的其他檔案，且[需要另外編譯](#編譯)。
 - DWG 中的 3D 實體會顯示為線框；Excel 公式顯示檔案中儲存的計算結果。
 
-RealVideo 8–10 和 HD（大多數 RMVB 使用這類編碼）沒有可公開取得的實際影片可供測試，目前僅以合成資料與 FFmpeg 逐影格比對，結果完全一致。如遇到無法播放的檔案，請[回報問題](https://github.com/matsuokajuri/Ariadne/issues)。
+RealVideo 8–10 和 HD（大多數 RMVB 使用這類編碼）沒有可公開取得的實際影片可供測試，目前僅以合成資料與 FFmpeg 逐影格比對，結果完全一致。杜比視界 Profile 5 同樣沒有可公開取得的實際影片。如遇到無法播放的檔案，請[回報問題](https://github.com/matsuokajuri/Ariadne/issues)。
 
 **尚未支援**：
 
-- Word 95、PowerPoint 95 和更早版本的文件，以及 OneNote、Publisher、Project 和 Access 檔案。
-- 受數位版權管理（DRM）保護的檔案、受 Microsoft 權限管理保護的 Office 文件，以及使用憑證加密的 PDF。
-- Flash 動畫僅顯示第一個影格（SWF 中的影片可以播放）；PDF 動態表單（XFA）僅顯示提示，不顯示內容。
-- 蔡司的 CZI、Blackmagic 的 BRAW、RED 的 R3D，以及 ECW、MrSID 地圖：缺少測試樣本，或受授權條款限制。
-- 使用 EVC、AVS2 和 AVS3 編碼的影片。
-- Kindle KFX 格式的電子書；Markdown 中的 Mermaid 圖表按原文顯示。
+- 受數位版權管理（DRM）保護的檔案，以及受 Microsoft 權限管理保護的 Office 文件。
+- Blackmagic 的 BRAW、RED 的 R3D，以及 ECW、MrSID 地圖：受授權條款限制。
+- Access 中的表單、報表、巨集和模組，以及 Office 的地圖圖表。
+- 場編碼的 AVS2 影片，以及 AVS3 第二階段的影片。
 
 檔案內容未能完整讀取時（例如僅有預覽圖、缺少字型或部分圖形未顯示），檔案名稱旁會顯示「內容不完整」標記，將滑鼠停留在標記上可查看具體原因。沒有支援壓縮檔的計畫。
 

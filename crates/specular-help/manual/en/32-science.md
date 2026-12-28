@@ -142,14 +142,12 @@ FCS files open as a density plot of two parameters, FSC against SSC first.
 The Info panel lists every keyword of the file.
 
 ## Zeiss CZI files {#czi}
-CZI files open with libCZI, if it is installed. Specular never downloads it.
+CZI files open like any other microscopy image; no other program is needed.
 
 - Each scene is a page, then the label, slide preview and thumbnail
 - Large slides load tile by tile as you zoom
 - Stacks: channels, Z and time are planes, with ZEN's channel names and colours
 - The scale bar uses the file's pixel size
-
-Turn it off, or locate libCZI, in [Settings › Optional decoders](settings).
 
 ## Astronomy tools {#astronomy}
 - [[key:load-regions]]: draws a DS9 region file (.reg) on the image. Dropping a .reg file works too.

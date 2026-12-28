@@ -52,7 +52,8 @@ impl App {
         self.hand.gone = (0.0, 0.0);
         self.hand.moved = false;
         self.hand.flick.start();
-        if self.hand.on {
+        // 动画里按住不动，可能是按着一个按钮。
+        if self.hand.on && self.flash.is_none() {
             self.after(&self.hand.timer, HOLD, move |a| a.hold(table));
         }
     }

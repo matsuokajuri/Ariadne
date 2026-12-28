@@ -13,6 +13,7 @@
 #include "libavutil/display.h"
 #include "libavutil/intfloat.h"
 #include "libavutil/mem.h"
+#include "libavutil/opt.h"
 #include "libavutil/pixdesc.h"
 
 /* 一路流的参数，全是数，顺序和 src/ffmpeg.rs 里的 `N` 一致。 */
@@ -150,6 +151,15 @@ Decoder *ariadne_ff_open(const char *name, const int64_t *n, const uint8_t *extr
 fail:
     ariadne_ff_close(d);
     return NULL;
+}
+
+/*
+ * AVS2 和 AVS3 的解码器几帧一起解：送进去以后先不要画面的包数（见 ariadne-ffmpeg 的 decoders.c）。
+ * 0：这个解码器没有这回事，送一包就有一帧。
+ */
+int32_t ariadne_ff_hold(Decoder *d, int32_t packets)
+{
+    return d->ctx->codec->priv_class && av_opt_set_int(d->ctx->priv_data, "held", packets, 0) >= 0;
 }
 
 /* 送一包进去。0：收下了；负数：这一包坏了。 */

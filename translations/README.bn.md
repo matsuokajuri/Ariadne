@@ -103,36 +103,36 @@ Windows-এর জন্য Rust-এ লেখা মাল্টিমিডি
 | | পরীক্ষিত | আলাদাভাবে পরীক্ষিত নয় |
 |---|---|---|
 | **ছবি** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, পুরোনো AI ফাইল, ক্যামেরা RAW |
-| **ভিডিও** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ও G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ইত্যাদি, মোট ষাটটির বেশি<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF ফাইলের ভিডিও | RealVideo 8–10 ও HD (অধিকাংশ RMVB ফাইল), টিভি রেকর্ডিংয়ের সাবটাইটেল |
+| **ভিডিও** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ও G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ইত্যাদি, মোট ষাটটির বেশি<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ও HD (অধিকাংশ RMVB ফাইল), টিভি রেকর্ডিংয়ের সাবটাইটেল |
 | **অডিও** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **প্লেলিস্ট** | M3U, M3U8, PLS, XSPF (কেবল স্থানীয় ফাইল; নেটওয়ার্ক ঠিকানা এড়িয়ে যাওয়া হয়) | |
-| **নথি** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **অফিস নথি** | Word, Excel, PowerPoint (সংস্করণ 97 থেকে এ পর্যন্ত সব পুরোনো ও নতুন ফরম্যাট, XLSB ও 2003-এর XML ফরম্যাটসহ), RTF, CSV, ODT, ODS, ODP | WPS Office-এর নিজস্ব ফরম্যাট |
-| **ডেটা সারণি** | SQLite, DBF, Parquet, Arrow | |
+| **নথি** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **অফিস নথি** | Word, Excel, PowerPoint (Word 2.0, Excel 97 ও PowerPoint 95 থেকে এ পর্যন্ত সব পুরোনো ও নতুন ফরম্যাট, XLSB ও 2003-এর XML ফরম্যাটসহ), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office-এর নিজস্ব ফরম্যাট |
+| **ডেটা সারণি** | SQLite, Access, DBF, Parquet, Arrow | |
 | **ওয়েব পৃষ্ঠা ও কোড** | HTML, MHTML, Jupyter, JSON, প্রচলিত প্রোগ্রামিং ভাষা | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, গাউসিয়ান স্প্ল্যাট, DAE | |
 | **ড্রয়িং ও মানচিত্র** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **ফন্ট** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **চিকিৎসা ও বিজ্ঞান** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **চিকিৎসা ও বিজ্ঞান** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP ও ওয়েব পৃষ্ঠার বিন্যাস Windows-এর অন্তর্ভুক্ত Edge ব্রাউজার পটভূমিতে তৈরি করে। এ সময় নেটওয়ার্ক ব্যবহার করা হয় না, তাই ওয়েব পৃষ্ঠার বাহ্যিক ছবি দেখানো হয় না। Markdown ও Jupyter ফাইলের সূত্রের বিন্যাসও Edge তৈরি করে; অসমর্থিত কমান্ডসহ সূত্র মূল পাঠ্য হিসেবে দেখানো হয়।
+- Flash অ্যানিমেশন, Mermaid চিত্র ও PDF-এর ডায়নামিক ফর্ম (XFA) সঙ্গে দেওয়া Ruffle, Mermaid ও PDF.js দিয়ে পটভূমিতে Edge-এ দেখানো হয়; এখানেও নেটওয়ার্ক ব্যবহার করা হয় না। ডায়নামিক ফর্ম সংরক্ষিত ডেটা অনুযায়ী দেখানো হয়, এর স্ক্রিপ্ট চালানো হয় না।
 - WMV ও WMA-এর জন্য Windows-এর অন্তর্ভুক্ত ডিকোডার ব্যবহৃত হয়। Windows N সংস্করণে আগে Microsoft-এর “Media Feature Pack” ইনস্টল করতে হবে।
 - PDF বা EPS ফাইলে ফন্ট এমবেড করা না থাকলে সিস্টেমে ইনস্টল করা ফন্ট ব্যবহার করা হয়: প্রথমে একই নামের ফন্ট, সেটি না থাকলে লিপি ও অক্ষরের আকৃতি অনুযায়ী বেছে নেওয়া কাছাকাছি ফন্ট। উল্লম্ব লেখার ক্ষেত্রেও এটি প্রযোজ্য।
-- PDF ফাইল অসম্পূর্ণ হলে, যেমন ডাউনলোড মাঝপথে থেমে গেলে, এতে থাকা পৃষ্ঠাগুলো দেখানো হয় এবং কী অনুপস্থিত তা জানানো হয়। বিদ্যমান অংশে পৃষ্ঠার তথ্য না থাকলে ফাইলটি খোলা যায় না।
+- PDF, EPUB, MOBI, AZW3, WebP বা Office ফাইল অসম্পূর্ণ হলে, যেমন ডাউনলোড মাঝপথে থেমে গেলে, এতে থাকা বিষয়বস্তু দেখানো হয় এবং কী অনুপস্থিত তা জানানো হয়। বিদ্যমান অংশ দেখানোর জন্য যথেষ্ট না হলে ফাইলটি খোলা যায় না।
+- সার্টিফিকেট দিয়ে এনক্রিপ্ট করা PDF খুলতে হলে সংশ্লিষ্ট সার্টিফিকেট Windows সার্টিফিকেট স্টোরে থাকতে হবে এবং এর প্রাইভেট কী PIN ছাড়াই ব্যবহারযোগ্য হতে হবে।
 - EPS, PS ও পুরোনো AI ফাইল [Ghostscript](https://www.ghostscript.com) দিয়ে পটভূমিতে রেন্ডার করা হয়। এই প্রোগ্রাম আপনার অন্যান্য ফাইলে প্রবেশ করতে পারে না এবং [এটি আলাদাভাবে বিল্ড করতে হয়](#সোর্স-কোড-থেকে-বিল্ড-করা)।
 - DWG ফাইলের 3D সলিড ওয়্যারফ্রেম হিসেবে দেখানো হয়। Excel সূত্রের ক্ষেত্রে ফাইলে সংরক্ষিত ফলাফল দেখানো হয়।
 
-অধিকাংশ RMVB ফাইলে ব্যবহৃত RealVideo 8–10 ও HD এনকোডিংয়ের কোনো প্রকৃত চলচ্চিত্র পরীক্ষার জন্য সর্বসাধারণের কাছে উপলব্ধ নেই। এ পর্যন্ত কেবল কৃত্রিম ডেটা দিয়ে FFmpeg-এর সঙ্গে প্রতিটি ফ্রেম তুলনা করা হয়েছে এবং ফলাফল সম্পূর্ণ অভিন্ন ছিল। কোনো ফাইল না চললে অনুগ্রহ করে [সমস্যাটি জানান](https://github.com/matsuokajuri/Ariadne/issues)।
+অধিকাংশ RMVB ফাইলে ব্যবহৃত RealVideo 8–10 ও HD এনকোডিংয়ের কোনো প্রকৃত চলচ্চিত্র পরীক্ষার জন্য সর্বসাধারণের কাছে উপলব্ধ নেই। এ পর্যন্ত কেবল কৃত্রিম ডেটা দিয়ে FFmpeg-এর সঙ্গে প্রতিটি ফ্রেম তুলনা করা হয়েছে এবং ফলাফল সম্পূর্ণ অভিন্ন ছিল। Dolby Vision Profile 5-এর কোনো প্রকৃত চলচ্চিত্রও সর্বসাধারণের কাছে উপলব্ধ নেই। কোনো ফাইল না চললে অনুগ্রহ করে [সমস্যাটি জানান](https://github.com/matsuokajuri/Ariadne/issues)।
 
 **এখনো সমর্থিত নয়**:
 
-- Word 95, PowerPoint 95 ও তার আগের সংস্করণের নথি এবং OneNote, Publisher, Project ও Access ফাইল।
-- কপিরাইট সুরক্ষাযুক্ত (DRM) ফাইল, Microsoft-এর অধিকার ব্যবস্থাপনা দিয়ে সুরক্ষিত Office নথি এবং সার্টিফিকেট দিয়ে এনক্রিপ্ট করা PDF।
-- Flash অ্যানিমেশনের কেবল প্রথম ফ্রেম দেখানো হয় (SWF ফাইলের ভিডিও চালানো যায়)। PDF-এর ডায়নামিক ফর্মের (XFA) ক্ষেত্রে কেবল একটি বার্তা দেখানো হয়, বিষয়বস্তু দেখানো হয় না।
-- Zeiss-এর CZI, Blackmagic-এর BRAW, RED-এর R3D এবং ECW ও MrSID মানচিত্র: পরীক্ষার নমুনা নেই অথবা লাইসেন্সের শর্তে এর অনুমতি নেই।
-- EVC, AVS2 ও AVS3 দিয়ে এনকোড করা ভিডিও।
-- Kindle KFX ফরম্যাটের ই-বই। Markdown-এর Mermaid চিত্র মূল পাঠ্য হিসেবে দেখানো হয়।
+- কপিরাইট সুরক্ষাযুক্ত (DRM) ফাইল এবং Microsoft-এর অধিকার ব্যবস্থাপনা দিয়ে সুরক্ষিত Office নথি।
+- Blackmagic-এর BRAW, RED-এর R3D এবং ECW ও MrSID মানচিত্র: লাইসেন্সের শর্তে এর অনুমতি নেই।
+- Access-এর ফর্ম, রিপোর্ট, ম্যাক্রো ও মডিউল এবং Office-এর মানচিত্র চার্ট।
+- ফিল্ড-এনকোড করা AVS2 ভিডিও এবং AVS3-এর দ্বিতীয় পর্যায়ের ভিডিও।
 
 কোনো ফাইলের বিষয়বস্তু সম্পূর্ণ পড়া না গেলে (যেমন কেবল প্রিভিউ ছবি থাকলে, ফন্ট না পাওয়া গেলে বা কিছু আকৃতি দেখানো না গেলে) ফাইলের নামের পাশে “বিষয়বস্তু অসম্পূর্ণ” চিহ্ন দেখানো হয়। চিহ্নটির উপর মাউস রাখলে কারণ দেখা যায়। সংকুচিত আর্কাইভ সমর্থনের কোনো পরিকল্পনা নেই।
 

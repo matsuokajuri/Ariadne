@@ -9,6 +9,8 @@
 //! its G, B, R planes under the identity matrix. JPEG XS in RGB, Bayer or greyscale is
 //! refused in words.
 
+use std::borrow::Cow;
+
 use specular_decode::DecodeError;
 use specular_hwdec::video::{Chroma, Signal, VideoFrame};
 use specular_vp9::ColorSpace;
@@ -191,6 +193,19 @@ impl Vpx {
                     Ok(None)
                 }
             },
+        }
+    }
+
+    /// [`Vpx::decode`], letting an app's decoder start on the samples that follow
+    /// ([`crate::foreign::Pictures::decode_with`]).
+    pub fn decode_with<'a>(
+        &mut self,
+        data: &[u8],
+        next: &dyn Fn(usize) -> Option<Cow<'a, [u8]>>,
+    ) -> Result<Option<VideoFrame>, DecodeError> {
+        match self {
+            Vpx::Foreign(d) => d.decode_with(data, next),
+            _ => self.decode(data),
         }
     }
 

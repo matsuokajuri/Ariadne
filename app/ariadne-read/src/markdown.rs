@@ -1,6 +1,7 @@
 //! Markdown 和 Jupyter 笔记本：转换交给上游，这里管编码，还有公式。
 //!
-//! 内置引擎不会排公式，有公式的请 Edge 来排；没有 Edge 就照原文写出来，并且说明白。
+//! 内置引擎不会排公式和 Mermaid 图表，有这些的请 Edge 来排；没有 Edge 就照原文写出来，
+//! 并且说明白。
 
 use std::sync::Arc;
 
@@ -9,41 +10,18 @@ use specular_decode::text_dec::{Page, markdown_page, open_markdown_text};
 use specular_decode::{Format, Result, Session, notebook};
 use specular_textdoc::markdown::{Formulas, may_have_formulas};
 
-use crate::{book, plain, registry, remarks, web};
+use crate::{book, mermaid, plain, registry, remarks, web};
 
 /// 不是文字的返回 `None`，让上游说原因。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let file = plain::source_file(source, false).ok()?;
     let text = file.head_text(usize::MAX);
     remarks::put(source, Vec::new());
-    let charts = charts(&text);
-    let made = may_have_formulas(&text)
+    let made = (may_have_formulas(&text) || text.contains("mermaid"))
         .then(|| markdown_page(source, &text, Formulas::MathMl).ok())
         .flatten()
         .and_then(|page| set(page, source, Format::Markdown));
-    let made = made.map_or_else(|| open_markdown_text(Arc::clone(source), file), Ok);
-    if let Some(s) = made.as_ref().ok().filter(|_| charts > 0) {
-        let mut told = remarks::of(&**s);
-        told.push(tf!(
-            "{n} 个 Mermaid 图表暂不支持显示，按原文显示",
-            n = charts
-        ));
-        remarks::put(source, told);
-    }
-    Some(made)
-}
-
-/// 用文字写成的图有几处。
-fn charts(text: &str) -> usize {
-    let starts = |l: &str| {
-        let l = l.trim_start_matches([' ', '>', '\t']);
-        let info = l.strip_prefix("```").or_else(|| l.strip_prefix("~~~"));
-        info.is_some_and(|i| {
-            i.trim_start_matches(['`', '~', ' ', '{', '.'])
-                .starts_with("mermaid")
-        })
-    };
-    text.lines().filter(|l| starts(l)).count()
+    Some(made.map_or_else(|| open_markdown_text(Arc::clone(source), file), Ok))
 }
 
 pub fn open_notebook(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
@@ -55,10 +33,11 @@ pub fn open_notebook(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     ))
 }
 
-/// 有公式的排好；没有公式、排不了的返回 `None`，由内置引擎来。
-fn set(page: Page, source: &Arc<Source>, format: Format) -> Option<Arc<dyn Session>> {
+/// 有公式、有图表的排好；都没有、排不了的返回 `None`，由内置引擎来。
+fn set(mut page: Page, source: &Arc<Source>, format: Format) -> Option<Arc<dyn Session>> {
     remarks::put(source, Vec::new());
-    if page.formulas == 0 {
+    let charts = mermaid::count(&page);
+    if page.formulas == 0 && charts == 0 {
         return None;
     }
     let mut told = Vec::new();
@@ -66,8 +45,12 @@ fn set(page: Page, source: &Arc<Source>, format: Format) -> Option<Arc<dyn Sessi
         let n = page.unset_formulas;
         told.push(tf!("{n} 个公式包含不支持的命令，按原文显示", n));
     }
+    let pictures = page.doc.pictures.len();
+    if charts > 0 && web::ready() {
+        told.extend(mermaid::fill(&mut page));
+    }
     // 一个也排不了的，用不着 Edge。
-    if page.unset_formulas < page.formulas {
+    if page.unset_formulas < page.formulas || page.doc.pictures.len() > pictures {
         let made = web::ready().then(|| book::print(&page.doc, source, format, page.not_shown > 0));
         match made {
             Some(Ok(s)) => {
@@ -79,7 +62,13 @@ fn set(page: Page, source: &Arc<Source>, format: Format) -> Option<Arc<dyn Sessi
             }
             None => {}
         }
-        told = vec![t!("无法使用 Microsoft Edge 排版，公式按原文显示").into()];
+        told.clear();
+        if page.formulas > 0 {
+            told.push(t!("无法使用 Microsoft Edge 排版，公式按原文显示").into());
+        }
+    }
+    if charts > 0 && told.is_empty() {
+        told.push(t!("无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示").into());
     }
     remarks::put(source, told);
     None
@@ -116,14 +105,23 @@ mod tests {
             assert!(t.contains("sum_{i=1}^n i"), "{t}");
             assert_eq!(told, ["无法使用 Microsoft Edge 排版，公式按原文显示"]);
         }
-        // 画不了的图，说一声。
-        let chart = b"```mermaid\ngraph TD; A-->B\n```\n\n```rust\nfn x() {}\n```\n".to_vec();
-        let s = crate::open(Arc::new(Source::from_vec("图.md", chart))).unwrap();
-        assert!(text(&*s).contains("A-->B"));
-        assert_eq!(
-            crate::missing(&*s, false),
-            ["1 个 Mermaid 图表暂不支持显示，按原文显示"]
-        );
+        // 画得了的图画出来，写错了的留着原文，说一声。
+        let chart = "- 一\n\n  ```mermaid\n  graph TD; A[\"甲 <b>\"]-->B\n  ```\n\n```mermaid\ngraph TD; A--[\n```\n\n```rust\nfn x() {}\n```\n";
+        let s = crate::open(Arc::new(Source::from_vec("图.md", chart.into()))).unwrap();
+        let seen = text(&*s);
+        if web::ready() {
+            assert!(!seen.contains("-->") && seen.contains("A--["), "{seen}");
+            assert_eq!(
+                crate::missing(&*s, false),
+                ["1 个 Mermaid 图表无法绘制，按原文显示"]
+            );
+        } else {
+            assert!(seen.contains("A--["));
+            assert_eq!(
+                crate::missing(&*s, false),
+                ["无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"]
+            );
+        }
         // 没有公式的还是内置引擎排，也不留下上一次的话。
         let plain = Arc::new(Source::from_vec("甲.md", b"# A\n\n$5".to_vec()));
         let s = crate::open(plain).unwrap();

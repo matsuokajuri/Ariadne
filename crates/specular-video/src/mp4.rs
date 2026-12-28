@@ -515,6 +515,10 @@ pub struct VideoTrack {
     /// The samples' times are slots, not presentation times (AVI, Matroska VFW): a codec
     /// with B-frames shows its pictures in display order in them.
     pub slot_timing: bool,
+    /// For an app's decoder that puts the pictures in order itself, because nothing says when
+    /// they are shown: decoding from a sync sample gives the right ones only this many samples
+    /// later.
+    pub settles: usize,
     /// VP8 and VP9 in WebM: where each sample's transparency is, coded as a picture of its
     /// own (its offset and size; no size, none). Empty when the video has none.
     pub alpha: Vec<(u64, u32)>,

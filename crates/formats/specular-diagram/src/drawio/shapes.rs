@@ -58,47 +58,10 @@ fn polygon(pts: &[(f64, f64)], r: f64) -> BezPath {
     p
 }
 
-/// The local name of a flow chart stencil with a shape of its own here.
-fn stencil(name: &str) -> &str {
-    let Some(n) = name.strip_prefix("mxgraph.flowchart.") else {
-        return name;
-    };
-    match n {
-        "annotation_1" | "annotation_2" => "annotation",
-        "card" => "card",
-        "collate" => "collate",
-        "data" => "parallelogram",
-        "database" | "direct_data" => "cylinder3",
-        "decision" => "rhombus",
-        "delay" => "delay",
-        "display" => "display",
-        "document" | "document2" => "document",
-        "extract_or_measurement" => "up",
-        "merge_or_storage" => "down",
-        "internal_storage" => "internalStorage",
-        "loop_limit" => "loopLimit",
-        "manual_input" => "manualInput",
-        "manual_operation" => "manualOperation",
-        "off-page_reference" => "offPageConnector",
-        "on-page_reference" | "start_1" | "start_2" | "sequential_data" => "ellipse",
-        "or" => "orEllipse",
-        "summing_function" => "sumEllipse",
-        "paper_tape" => "tape",
-        "predefined_process" => "process",
-        "preparation" => "hexagon",
-        "process" => "rect",
-        "sort" => "sortShape",
-        "stored_data" => "dataStorage",
-        "terminator" => "terminator",
-        _ => name,
-    }
-}
-
 /// The figure of the shape `name`; `None` for one not known here.
 #[allow(clippy::too_many_lines)]
 pub(super) fn figure(name: &str, st: &Style, w: f64, h: f64) -> Option<Figure> {
     let mut f = Figure::default();
-    let name = stencil(name);
     let round = if st.flag("rounded") {
         st.num("arcSize", 20.0) / 2.0
     } else {
@@ -757,10 +720,6 @@ mod tests {
         assert_eq!(
             xs(&of("parallelogram", "fixedSize=1;size=5")),
             [0.0, 5.0, 100.0, 95.0]
-        );
-        assert_eq!(
-            xs(&of("mxgraph.flowchart.data", "")),
-            [0.0, 20.0, 100.0, 80.0]
         );
     }
 

@@ -7,6 +7,17 @@
 [`third_party/ffmpeg`](../third_party/ffmpeg)；MIDI 音色库 MuseScore General（MIT）见
 [`app/ariadne/sounds`](ariadne/sounds)；Ghostscript 为独立程序，见[主页](../README.md#许可证)。
 
+不经 cargo 取得、另附说明的还有：
+
+- AVS2、AVS3 和 EVC 视频解码器 [davs2](../third_party/davs2)（GPL-2.0-or-later）、
+  [uavs3d](../third_party/uavs3d)（BSD-3-Clause）和 [xevd](../third_party/xevd)（BSD-3-Clause）；
+- Mermaid（MIT）、Ruffle（MIT 或 Apache-2.0）、PDF.js（Apache-2.0）和 Liberation Sans 字体
+  （GPL-2.0，附字体例外条款），见 [`app/ariadne-read/components`](ariadne-read/components)；
+- draw.io 的图形库（Apache-2.0、CC BY 4.0），见
+  [`library`](../crates/formats/specular-diagram/src/drawio/library)；
+- 参照其他项目写成的部分：Publisher 参照 libmspub（MPL-2.0），PowerPoint 95 和 4.0 参照 libmwaw
+  （MPL-2.0 或 LGPL-2.1-or-later），Project 参照 mpp-reader（LGPL-3.0-or-later），具体见各文件开头。
+
 ## 共 413 个
 
 | 名称 | 版本 | 许可证 |

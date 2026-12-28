@@ -89,4 +89,8 @@ pub enum Unshown {
     Models,
     /// Some of the pictures on the pages drawn so far couldn't be decoded.
     Pictures,
+    /// This many channels of an image: they can't be shown together with the others.
+    Channels(usize),
+    /// Only the first of several focal planes, times or other positions of an image is shown.
+    Positions,
 }

@@ -518,8 +518,12 @@ impl App {
             self.follow_subs(Instant::now(), None);
         }
         let Some(item) = &self.item else { return };
-        // 视频和动图由播放器给画面。
-        if item.levels.is_empty() || self.playing.is_some() {
+        // 视频和动图由播放器给画面，Flash 动画放起来以后也是。
+        if self.flash.is_some() {
+            self.fit_flash();
+        }
+        let live = self.flash.as_ref().is_some_and(|f| f.last.is_some());
+        if item.levels.is_empty() || self.playing.is_some() || live {
             return;
         }
         let need = self.across(r.w, r.h) * ui.window().scale_factor();
@@ -984,6 +988,9 @@ impl App {
     pub fn hovered(&mut self, x: f32, y: f32) {
         if self.reader.is_some() {
             return self.hover_page((x, y));
+        }
+        if self.flash.is_some() {
+            return self.point_flash((x, y));
         }
         if !self.measures() {
             return;

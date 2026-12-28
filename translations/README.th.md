@@ -103,36 +103,36 @@
 | | ทดสอบแล้ว | ยังไม่ได้ทดสอบทีละรายการ |
 |---|---|---|
 | **รูปภาพ** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, ไฟล์ AI รุ่นเก่า, ไฟล์ RAW ของกล้อง |
-| **วิดีโอ** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 และ G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson และอื่นๆ รวมกว่าหกสิบชนิด<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, วิดีโอใน SWF | RealVideo 8–10 และ HD (ไฟล์ RMVB ส่วนใหญ่), คำบรรยายในไฟล์บันทึกรายการโทรทัศน์ |
+| **วิดีโอ** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 และ G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson และอื่นๆ รวมกว่าหกสิบชนิด<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 และ HD (ไฟล์ RMVB ส่วนใหญ่), คำบรรยายในไฟล์บันทึกรายการโทรทัศน์ |
 | **เสียง** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **เพลย์ลิสต์** | M3U, M3U8, PLS, XSPF (รองรับเฉพาะไฟล์ในเครื่อง และจะข้ามที่อยู่เครือข่าย) | |
-| **เอกสาร** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **เอกสารสำนักงาน** | Word, Excel, PowerPoint (ทุกรูปแบบตั้งแต่เวอร์ชัน 97 เป็นต้นมา รวมถึง XLSB และรูปแบบ XML ของเวอร์ชัน 2003), RTF, CSV, ODT, ODS, ODP | รูปแบบเฉพาะของ WPS Office |
-| **ตารางข้อมูล** | SQLite, DBF, Parquet, Arrow | |
+| **เอกสาร** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **เอกสารสำนักงาน** | Word, Excel, PowerPoint (ทุกรูปแบบตั้งแต่ Word 2.0, Excel 97 และ PowerPoint 95 เป็นต้นมา รวมถึง XLSB และรูปแบบ XML ของเวอร์ชัน 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, รูปแบบเฉพาะของ WPS Office |
+| **ตารางข้อมูล** | SQLite, Access, DBF, Parquet, Arrow | |
 | **เว็บเพจและโค้ด** | HTML, MHTML, Jupyter, JSON, ภาษาโปรแกรมที่ใช้กันทั่วไป | |
 | **3 มิติ** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
 | **แบบแปลนและแผนที่** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **แบบอักษร** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **การแพทย์และวิทยาศาสตร์** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **การแพทย์และวิทยาศาสตร์** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP และเว็บเพจจะจัดหน้าในเบื้องหลังด้วยเบราว์เซอร์ Edge ที่มาพร้อมกับ Windows ระหว่างการจัดหน้าจะไม่มีการเข้าถึงเครือข่าย จึงไม่แสดงรูปภาพภายนอกในเว็บเพจ สูตรในไฟล์ Markdown และ Jupyter จัดหน้าด้วย Edge เช่นกัน สูตรที่มีคำสั่งที่ไม่รองรับจะแสดงเป็นข้อความต้นฉบับ
+- ภาพเคลื่อนไหว Flash แผนภาพ Mermaid และแบบฟอร์ม PDF แบบไดนามิก (XFA) แสดงผลด้วย Ruffle, Mermaid และ PDF.js ที่ให้มาพร้อมโปรแกรม ซึ่งทำงานใน Edge ในเบื้องหลังโดยไม่เข้าถึงเครือข่ายเช่นกัน แบบฟอร์มแบบไดนามิกจะแสดงตามข้อมูลที่บันทึกไว้ และไม่เรียกใช้สคริปต์ในแบบฟอร์ม
 - WMV และ WMA ใช้ตัวถอดรหัสที่มาพร้อมกับ Windows สำหรับ Windows รุ่น N ต้องติดตั้ง Media Feature Pack ของ Microsoft ก่อน
 - แบบอักษรที่ไม่ได้ฝังไว้ในไฟล์ PDF หรือ EPS จะใช้แบบอักษรที่ติดตั้งในระบบแทน โดยเลือกแบบอักษรชื่อเดียวกันก่อน หากไม่มี จะเลือกแบบอักษรที่ใกล้เคียงตามระบบการเขียนและรูปลักษณ์ของตัวอักษร ทั้งนี้รวมถึงข้อความแนวตั้งด้วย
-- หากไฟล์ PDF ไม่สมบูรณ์ เช่น การดาวน์โหลดหยุดกลางคัน จะแสดงหน้าที่มีอยู่พร้อมระบุส่วนที่ขาดหาย หากส่วนที่มีอยู่ไม่มีข้อมูลหน้า จะไม่สามารถเปิดไฟล์ได้
+- หากไฟล์ PDF, EPUB, MOBI, AZW3, WebP หรือ Office ไม่สมบูรณ์ เช่น การดาวน์โหลดหยุดกลางคัน จะแสดงเนื้อหาที่มีอยู่พร้อมระบุส่วนที่ขาดหาย หากส่วนที่มีอยู่ไม่เพียงพอสำหรับการแสดงผล จะไม่สามารถเปิดไฟล์ได้
+- การเปิดไฟล์ PDF ที่เข้ารหัสลับด้วยใบรับรอง ต้องมีใบรับรองที่ตรงกันในที่เก็บใบรับรองของ Windows และต้องใช้คีย์ส่วนตัวได้โดยไม่ต้องป้อน PIN
 - ไฟล์ EPS, PS และ AI รุ่นเก่าจะเรนเดอร์ในเบื้องหลังด้วย [Ghostscript](https://www.ghostscript.com) ซึ่งไม่สามารถเข้าถึงไฟล์อื่นของคุณได้ และ[ต้องคอมไพล์แยกต่างหาก](#การคอมไพล์)
 - โซลิด 3 มิติในไฟล์ DWG จะแสดงเป็นโครงลวด ส่วนสูตรของ Excel จะแสดงผลลัพธ์ที่บันทึกไว้ในไฟล์
 
-ไฟล์ RMVB ส่วนใหญ่ใช้การเข้ารหัส RealVideo 8–10 และ HD แต่ไม่มีภาพยนตร์จริงที่เผยแพร่ต่อสาธารณะให้ใช้ทดสอบ ขณะนี้จึงทำได้เพียงเปรียบเทียบกับ FFmpeg ทีละเฟรมโดยใช้ข้อมูลสังเคราะห์ ซึ่งได้ผลลัพธ์ตรงกันทุกประการ หากพบไฟล์ที่เล่นไม่ได้ โปรด[แจ้งปัญหา](https://github.com/matsuokajuri/Ariadne/issues)
+ไฟล์ RMVB ส่วนใหญ่ใช้การเข้ารหัส RealVideo 8–10 และ HD แต่ไม่มีภาพยนตร์จริงที่เผยแพร่ต่อสาธารณะให้ใช้ทดสอบ ขณะนี้จึงทำได้เพียงเปรียบเทียบกับ FFmpeg ทีละเฟรมโดยใช้ข้อมูลสังเคราะห์ ซึ่งได้ผลลัพธ์ตรงกันทุกประการ Dolby Vision Profile 5 ก็ไม่มีภาพยนตร์จริงที่เผยแพร่ต่อสาธารณะเช่นกัน หากพบไฟล์ที่เล่นไม่ได้ โปรด[แจ้งปัญหา](https://github.com/matsuokajuri/Ariadne/issues)
 
 **ยังไม่รองรับ**:
 
-- เอกสารของ Word 95, PowerPoint 95 และเวอร์ชันเก่ากว่า รวมถึงไฟล์ OneNote, Publisher, Project และ Access
-- ไฟล์ที่มีการป้องกันลิขสิทธิ์ (DRM) เอกสาร Office ที่ป้องกันด้วยการจัดการสิทธิ์ของ Microsoft และไฟล์ PDF ที่เข้ารหัสลับด้วยใบรับรอง
-- ภาพเคลื่อนไหว Flash จะแสดงเฉพาะเฟรมแรก (วิดีโอในไฟล์ SWF เล่นได้) ส่วนแบบฟอร์ม PDF แบบไดนามิก (XFA) จะมีเพียงข้อความแจ้งและไม่แสดงเนื้อหา
-- CZI ของ Zeiss, BRAW ของ Blackmagic, R3D ของ RED และแผนที่ ECW กับ MrSID: ไม่มีไฟล์ตัวอย่างสำหรับทดสอบ หรือมีข้อจำกัดด้านสัญญาอนุญาต
-- วิดีโอที่เข้ารหัสด้วย EVC, AVS2 หรือ AVS3
-- อีบุ๊กรูปแบบ Kindle KFX ส่วนแผนภาพ Mermaid ใน Markdown จะแสดงเป็นข้อความต้นฉบับ
+- ไฟล์ที่มีการป้องกันลิขสิทธิ์ (DRM) และเอกสาร Office ที่ป้องกันด้วยการจัดการสิทธิ์ของ Microsoft
+- BRAW ของ Blackmagic, R3D ของ RED และแผนที่ ECW กับ MrSID: มีข้อจำกัดด้านสัญญาอนุญาต
+- ฟอร์ม รายงาน แมโคร และโมดูลในฐานข้อมูล Access รวมถึงแผนภูมิแผนที่ในเอกสาร Office
+- วิดีโอ AVS2 ที่เข้ารหัสแบบฟิลด์ และวิดีโอ AVS3 เฟส 2
 
 หากอ่านเนื้อหาของไฟล์ได้ไม่ครบถ้วน (เช่น มีเพียงภาพตัวอย่าง ไม่พบแบบอักษร หรือรูปร่างบางส่วนไม่แสดง) เครื่องหมาย “เนื้อหาไม่สมบูรณ์” จะปรากฏข้างชื่อไฟล์ เมื่อวางเมาส์เหนือเครื่องหมายนี้จะแสดงสาเหตุ ทั้งนี้ไม่มีแผนรองรับไฟล์บีบอัด
 

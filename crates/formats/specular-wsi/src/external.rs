@@ -1,6 +1,6 @@
-//! Slides whose pixels come from elsewhere: a reader outside this crate (Zeiss CZI through
-//! libCZI in Specular's sandboxed decode host) supplies regions of channels or RGB, this
-//! backend gives them the slide's levels, compositing and caches.
+//! Slides whose pixels come from elsewhere: a reader outside this crate (Zeiss CZI:
+//! `specular_micro::czi`) supplies regions of channels or RGB, this backend gives them the
+//! slide's levels, compositing and caches.
 //!
 //! Fluorescence channels are composited in their colours through their display windows (the
 //! file's, else the coarsest level's histogram), as for the other slide formats.

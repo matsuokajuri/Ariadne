@@ -767,6 +767,18 @@ msgstr "立體聲"
 msgid "{n} 声道"
 msgstr "{n} 聲道"
 
+#: ariadne-read/src/flash.rs
+msgid "Microsoft Edge 已意外退出"
+msgstr "Microsoft Edge 意外結束"
+
+#: ariadne-read/src/flash.rs
+msgid "动画已意外终止"
+msgstr "動畫已意外終止"
+
+#: ariadne-read/src/flash.rs
+msgid "动画无法播放（{why}）"
+msgstr "無法播放動畫（{why}）"
+
 #: ariadne-read/src/fonts.rs
 msgid "中文"
 msgstr "中文"
@@ -1328,6 +1340,10 @@ msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
 msgstr "尚不支援顯示 {format} 圖紙，目前顯示檔案原始碼"
 
 #: ariadne-read/src/lib.rs
+msgid "文件无法按其格式显示，当前显示文件源代码"
+msgstr "檔案無法依其格式顯示，目前顯示檔案原始碼"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "此影片僅支援杜比視界裝置，色彩無法正確顯示"
 
@@ -1360,6 +1376,10 @@ msgid "不支持显示文档中的三维模型"
 msgstr "不支援顯示文件中的 3D 模型"
 
 #: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "檔案不完整，缺少結尾資料"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "共 {all} 頁，僅 {n} 頁可以顯示"
 
@@ -1368,8 +1388,12 @@ msgid "{n} 页的内容不完整"
 msgstr "{n} 頁的內容不完整"
 
 #: ariadne-read/src/lib.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "檔案不完整，缺少結尾資料"
+msgid "{n} 个通道未显示"
+msgstr "{n} 個通道未顯示"
+
+#: ariadne-read/src/lib.rs
+msgid "图像包含多个焦平面、时间点或位置，仅显示第一个"
+msgstr "影像包含多個焦平面、時間點或位置，僅顯示第一個"
 
 #: ariadne-read/src/lib.rs
 msgid "部分图片未显示"
@@ -1597,8 +1621,8 @@ msgid "Ariadne 内部错误"
 msgstr "Ariadne 內部錯誤"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持 Kindle KFX 格式的电子书"
-msgstr "暫不支援 Kindle KFX 格式的電子書"
+msgid "文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用"
+msgstr "檔案使用憑證加密，Windows 憑證存放區中沒有對應的憑證，或其私密金鑰需要輸入 PIN 才能使用"
 
 #: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
@@ -1725,16 +1749,36 @@ msgid "上次查看的幻灯片"
 msgstr "上次檢視的投影片"
 
 #: ariadne-read/src/markdown.rs
-msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
-msgstr "{n} 個 Mermaid 圖表暫不支援顯示，按原文顯示"
-
-#: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
 msgstr "{n} 個公式包含不支援的命令，依原文顯示"
 
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
 msgstr "無法使用 Microsoft Edge 排版，公式依原文顯示"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
+msgstr "無法使用 Microsoft Edge 編排版面，Mermaid 圖表以原文顯示"
+
+#: ariadne-read/src/mermaid.rs
+msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
+msgstr "無法使用 Microsoft Edge 繪製圖表，目前顯示檔案原始碼"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表过于复杂，无法绘制，当前显示文件源代码"
+msgstr "圖表過於複雜，無法繪製，目前顯示檔案原始碼"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表的第 {n} 行存在语法错误，当前显示文件源代码"
+msgstr "圖表的第 {n} 行有語法錯誤，目前顯示檔案原始碼"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表无法绘制，当前显示文件源代码"
+msgstr "無法繪製圖表，目前顯示檔案原始碼"
+
+#: ariadne-read/src/mermaid.rs
+msgid "{n} 个 Mermaid 图表无法绘制，按原文显示"
+msgstr "{n} 個 Mermaid 圖表無法繪製，以原文顯示"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -1892,13 +1936,97 @@ msgstr "缺少存放表格內容的 {name}，請將同名資料夾與此檔案�
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "版面編排需要 Microsoft Edge，但在此電腦上找不到"
 
-#: ariadne-read/src/office/old/doc.rs
-msgid "不支持 Word 95 及更早版本的格式"
-msgstr "不支援 Word 95 及更早版本的格式"
+#: ariadne-read/src/office/old/ppt.rs
+msgid "不支持 Mac 版 PowerPoint 4.0 及更早版本的格式"
+msgstr "不支援 Mac 版 PowerPoint 4.0 及更早版本的格式"
 
-#: ariadne-read/src/office/old/mod.rs
-msgid "不支持 PowerPoint 95 及更早版本的格式"
-msgstr "不支援 PowerPoint 95 及更早版本的格式"
+#: ariadne-read/src/office/old/ppt4.rs
+msgid "PowerPoint 4.0 演示文稿的背景填充效果不受支持，未显示"
+msgstr "PowerPoint 4.0 簡報的背景填滿效果不受支援，未顯示"
+
+#: ariadne-read/src/office/old/ppt95.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "文件中的部分內容不受支援，未顯示"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for DOS 和 Write 的格式"
+msgstr "不支援 Word for DOS 和 Write 的格式"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for Windows 1.x 的格式"
+msgstr "不支援 Word for Windows 1.x 的格式"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "分区受密码保护，不支持显示"
+msgstr "節受密碼保護，不支援顯示"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "不支持 OneNote 2003 及更早版本的文件"
+msgstr "不支援 OneNote 2003 及更早版本的檔案"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本不包含任何页面"
+msgstr "筆記本不包含任何頁面"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "无标题页"
+msgstr "無標題頁"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区不完整，末尾数据缺失：{names}"
+msgstr "以下節不完整，缺少結尾資料：{names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "未找到以下分区：{names}"
+msgstr "找不到以下節：{names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区受密码保护，未显示：{names}"
+msgstr "以下節受密碼保護，未顯示：{names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区无法读取：{names}"
+msgstr "無法讀取以下節：{names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本过大，{n} 个分区未显示"
+msgstr "筆記本過大，{n} 個節未顯示"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下页面的数据缺失：{names}"
+msgstr "以下頁面缺少資料：{names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个页面的数据缺失"
+msgstr "{n} 個頁面的資料遺失"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "回收站中的 {n} 个页面未显示"
+msgstr "資源回收筒中的 {n} 個頁面未顯示"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个冲突页面未显示"
+msgstr "{n} 個衝突頁面未顯示"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个附件仅显示名称"
+msgstr "{n} 個附件僅顯示名稱"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 段录音或录像仅显示名称"
+msgstr "{n} 段錄音或錄影僅顯示名稱"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个嵌入的在线内容未加载"
+msgstr "{n} 個內嵌的線上內容未載入"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个存放在其他文件中的对象未显示"
+msgstr "{n} 個存放在其他檔案中的物件未顯示"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 种对象不支持显示"
+msgstr "{n} 種物件不支援顯示"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取第 {n} 张幻灯片"
@@ -1915,6 +2043,342 @@ msgstr "部分控制項未顯示"
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
 msgstr "（隱藏）{name}"
+
+#: ariadne-read/src/office/project.rs
+msgid "文件受密码保护，不支持显示"
+msgstr "檔案受密碼保護，不支援顯示"
+
+#: ariadne-read/src/office/project.rs
+msgid "不支持 Project 98 之前的文件"
+msgstr "不支援 Project 98 之前版本的檔案"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个任务的数据损坏，未显示"
+msgstr "{n} 個工作的資料損毀，未顯示"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务关联过多，部分连线未显示"
+msgstr "任務關聯過多，部分連線未顯示"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个链接的子项目未加载"
+msgstr "{n} 個連結的子專案未載入"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 小时"
+msgstr "{n} 小時"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 天"
+msgstr "{n} 天"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 周"
+msgstr "{n} 週"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个月"
+msgstr "{n} 個月"
+
+#: ariadne-read/src/office/project.rs
+msgid "{duration}（连续）"
+msgstr "{duration}（連續）"
+
+#: ariadne-read/src/office/project.rs
+msgid "标识号"
+msgstr "識別碼"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务名称"
+msgstr "工作名稱"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期"
+msgstr "工期"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间"
+msgstr "開始時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间"
+msgstr "完成時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成百分比"
+msgstr "完成百分比"
+
+#: ariadne-read/src/office/project.rs
+msgid "前置任务"
+msgstr "前置任務"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源名称"
+msgstr "資源名稱"
+
+#: ariadne-read/src/office/project.rs
+msgid "甘特图"
+msgstr "甘特圖"
+
+#: ariadne-read/src/office/project.rs
+msgid "越晚越好"
+msgstr "愈晚愈好"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须开始于 {date}"
+msgstr "必須開始於 {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须完成于 {date}"
+msgstr "必須完成於 {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 开始"
+msgstr "不早於 {date} 開始"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 开始"
+msgstr "不晚於 {date} 開始"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 完成"
+msgstr "不早於 {date} 完成"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 完成"
+msgstr "不晚於 {date} 完成"
+
+#: ariadne-read/src/office/project.rs
+msgid "限制"
+msgstr "限制"
+
+#: ariadne-read/src/office/project.rs
+msgid "最后期限"
+msgstr "期限"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际开始时间"
+msgstr "實際開始時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际完成时间"
+msgstr "實際完成時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线开始时间"
+msgstr "比較基準開始時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线完成时间"
+msgstr "比較基準完成時間"
+
+#: ariadne-read/src/office/project.rs
+msgid "优先级"
+msgstr "優先順序"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时"
+msgstr "工時"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本"
+msgstr "成本"
+
+#: ariadne-read/src/office/project.rs
+msgid "子项目"
+msgstr "子專案"
+
+#: ariadne-read/src/office/project.rs
+msgid "文本 {n}"
+msgstr "文字 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "数字 {n}"
+msgstr "數字 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "日期 {n}"
+msgstr "日期 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间 {n}"
+msgstr "開始時間 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间 {n}"
+msgstr "完成時間 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本 {n}"
+msgstr "成本 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期 {n}"
+msgstr "工期 {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务的其他信息"
+msgstr "工作的其他資訊"
+
+#: ariadne-read/src/office/project.rs
+msgid "类型"
+msgstr "類型"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料单位"
+msgstr "材料單位"
+
+#: ariadne-read/src/office/project.rs
+msgid "缩写"
+msgstr "縮寫"
+
+#: ariadne-read/src/office/project.rs
+msgid "组"
+msgstr "群組"
+
+#: ariadne-read/src/office/project.rs
+msgid "最大单位"
+msgstr "最大單位"
+
+#: ariadne-read/src/office/project.rs
+msgid "标准费率"
+msgstr "標準費率"
+
+#: ariadne-read/src/office/project.rs
+msgid "代码"
+msgstr "代碼"
+
+#: ariadne-read/src/office/project.rs
+msgid "电子邮件"
+msgstr "電子郵件"
+
+#: ariadne-read/src/office/project.rs
+msgid "分配的任务"
+msgstr "指派的工作"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时资源"
+msgstr "工時"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料资源"
+msgstr "材料"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本资源"
+msgstr "成本"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/分钟"
+msgstr "{rate}/分鐘"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/小时"
+msgstr "{rate}/小時"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/天"
+msgstr "{rate}/天"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/周"
+msgstr "{rate}/週"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/月"
+msgstr "{rate}/月"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源"
+msgstr "資源"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个文本框的内容无法读取"
+msgstr "無法讀取 {n} 個文字方塊的內容"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个嵌入对象未显示"
+msgstr "{n} 個內嵌物件未顯示"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 处格式以近似效果显示"
+msgstr "{n} 處格式以近似效果顯示"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 种嵌入字体未使用，以系统字体代替"
+msgstr "{n} 種內嵌字型未使用，以系統字型代替"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 篇文字超出文本框，超出部分未显示"
+msgstr "{n} 篇文字超出文字方塊，超出部分未顯示"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "Access 数据库"
+msgstr "Access 資料庫"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张表"
+msgstr "{n} 個表格"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个查询"
+msgstr "{n} 個查詢"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[无法读取]"
+msgstr "[無法讀取]"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "查询"
+msgstr "查詢"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张链接表"
+msgstr "{n} 張連結資料表"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源文件"
+msgstr "來源檔案"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源表"
+msgstr "來源資料表"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "连接信息"
+msgstr "連線資訊"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "链接表"
+msgstr "連結資料表"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "隐藏的表：{names}"
+msgstr "隱藏的資料表：{names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "数据库不包含任何表"
+msgstr "資料庫不包含任何資料表"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "无法读取的表：{names}"
+msgstr "無法讀取的資料表：{names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "以下表可能缺少部分记录：{names}"
+msgstr "下列資料表可能缺少部分記錄：{names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "檔案已損毀，僅顯示可讀取的部分"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个窗体、报表、宏或模块不支持显示"
+msgstr "{n} 個表單、報表、巨集或模組不支援顯示"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[后续内容无法读取]"
+msgstr "[無法讀取後續內容]"
 
 #: ariadne-read/src/office/records/columns.rs
 msgid "由 {app} 写出"
@@ -1977,16 +2441,8 @@ msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
 msgstr "資料庫僅包含無法讀取的虛擬資料表（例如全文檢索索引）"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "数据库不包含任何表"
-msgstr "資料庫不包含任何資料表"
-
-#: ariadne-read/src/office/records/sqlite.rs
 msgid "SQLite 数据库"
 msgstr "SQLite 資料庫"
-
-#: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 张表"
-msgstr "{n} 個表格"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "{n} 个视图"
@@ -2102,10 +2558,6 @@ msgid "取消{name}"
 msgstr "取消{name}"
 
 #: ariadne-read/src/office/shapes.rs
-msgid "文档中的部分内容不受支持，未显示"
-msgstr "文件中的部分內容不受支援，未顯示"
-
-#: ariadne-read/src/office/shapes.rs
 msgid "暂不支持显示此内容"
 msgstr "暫不支援顯示此內容"
 
@@ -2212,10 +2664,6 @@ msgstr "內嵌的 HTML 文字僅顯示基本樣式"
 #: ariadne-read/src/partial.rs
 msgid "内嵌的脚本未运行"
 msgstr "內嵌的指令碼未執行"
-
-#: ariadne-read/src/partial.rs
-msgid "文件已损坏，仅显示可读取的部分"
-msgstr "檔案已損毀，僅顯示可讀取的部分"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
@@ -2454,8 +2902,8 @@ msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
 msgstr "僅顯示檔案內嵌的預覽圖，尚不支援讀取其內容"
 
 #: ariadne-read/src/partial.rs
-msgid "不支持播放 Flash 动画，仅显示第一帧"
-msgstr "不支援播放 Flash 動畫，僅顯示第一個影格"
+msgid "无法使用 Microsoft Edge 播放 Flash 动画，当前仅显示第一帧"
+msgstr "無法使用 Microsoft Edge 播放 Flash 動畫，目前僅顯示第一個畫面"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内容未显示"
@@ -2604,16 +3052,16 @@ msgid "网页排版失败（{why}）"
 msgstr "網頁版面編排失敗（{why}）"
 
 #: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "無法啟動瀏覽器"
+
+#: ariadne-read/src/web.rs
 msgid "等待浏览器响应超时（{what}）"
 msgstr "等待瀏覽器回應逾時（{what}）"
 
 #: ariadne-read/src/web.rs
 msgid "无法新建页面"
 msgstr "無法建立新頁面"
-
-#: ariadne-read/src/web.rs
-msgid "无法启动浏览器"
-msgstr "無法啟動瀏覽器"
 
 #: ariadne-read/src/web.rs
 msgid "脚本出错"
@@ -2630,6 +3078,10 @@ msgstr "瀏覽器發生錯誤"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "沒有內容"
+
+#: ariadne-read/src/xfa.rs
+msgid "动态表单按已保存的数据显示，不运行其中的脚本"
+msgstr "動態表單依已儲存的資料顯示，不執行其中的指令碼"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -2830,6 +3282,30 @@ msgstr "已到達結尾，從開頭繼續尋找"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "已到達開頭，從結尾繼續尋找"
+
+#: ariadne/src/app/flash.rs
+msgid "动画请求的文件不可用"
+msgstr "無法使用動畫要求的檔案"
+
+#: ariadne/src/app/flash.rs
+msgid "{n} 个文件"
+msgstr "{n} 個檔案"
+
+#: ariadne/src/app/flash.rs
+msgid "无法继续后退"
+msgstr "無法繼續後退"
+
+#: ariadne/src/app/flash.rs
+msgid "从头播放"
+msgstr "從頭播放"
+
+#: ariadne/src/app/flash.rs
+msgid "键盘已用于操作动画，按 Esc 恢复快捷键"
+msgstr "鍵盤目前用於操作動畫，按 Esc 可恢復快速鍵"
+
+#: ariadne/src/app/flash.rs
+msgid "已恢复快捷键"
+msgstr "已恢復快速鍵"
 
 #: ariadne/src/app/listing.rs
 msgid "正在打开…"
@@ -3251,10 +3727,6 @@ msgstr "不支援此檔案的音訊"
 #: ariadne/src/app/play.rs
 msgid "从 {time} 继续播放"
 msgstr "從 {time} 繼續播放"
-
-#: ariadne/src/app/play.rs
-msgid "从头播放"
-msgstr "從頭播放"
 
 #: ariadne/src/app/play.rs
 msgid "文件受版权保护，无法播放"
@@ -3685,6 +4157,10 @@ msgid "电子书"
 msgstr "電子書"
 
 #: ariadne/src/editors.rs
+msgid "笔记、出版物和项目"
+msgstr "筆記、出版物和專案"
+
+#: ariadne/src/editors.rs
 msgid "其他文档"
 msgstr "其他文件"
 
@@ -3711,6 +4187,10 @@ msgstr "資料庫和資料表"
 #: ariadne/src/editors.rs
 msgid "专业文件"
 msgstr "專業檔案"
+
+#: ariadne/src/editors.rs
+msgid "Flash 动画"
+msgstr "Flash 動畫"
 
 #: ariadne/src/editors.rs
 msgid "点云"
@@ -3926,6 +4406,10 @@ msgid "A-B 循环"
 msgstr "A-B 重複"
 
 #: ariadne/src/keys.rs
+msgid "键盘操作动画"
+msgstr "使用鍵盤操作動畫"
+
+#: ariadne/src/keys.rs
 msgid "下一帧"
 msgstr "下一個影格"
 
@@ -4033,6 +4517,10 @@ msgstr "其他操作"
 msgctxt "按键"
 msgid "空格"
 msgstr "空白鍵"
+
+#: ariadne/src/loader.rs
+msgid "内存不足，无法打开此文件；文件可能过大或已损坏"
+msgstr "記憶體不足，無法開啟此檔案；檔案可能過大或已損毀"
 
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
@@ -4926,10 +5414,6 @@ msgstr "修改日期（從新到舊）"
 #: ariadne/src/settings.rs
 msgid "大小（从大到小）"
 msgstr "大小（從大到小）"
-
-#: ariadne/src/settings.rs
-msgid "类型"
-msgstr "類型"
 
 #: ariadne/src/settings.rs
 msgid "切换范围"
@@ -6036,6 +6520,10 @@ msgid "窗宽和窗位"
 msgstr "窗寬和窗位"
 
 #: ariadne/ui/app.slint
+msgid "取消静音"
+msgstr "取消靜音"
+
+#: ariadne/ui/app.slint
 msgid "自动旋转"
 msgstr "自動旋轉"
 
@@ -6283,10 +6771,6 @@ msgstr "目前的層"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "播放速度"
-
-#: ariadne/ui/desks.slint
-msgid "取消静音"
-msgstr "取消靜音"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"

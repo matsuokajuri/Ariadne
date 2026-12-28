@@ -43,6 +43,6 @@ Fixed-layout books show each page as designed.
 
 Books locked with DRM do not open; the message names the lock. Fonts hidden by the publisher's font obfuscation are restored.
 
-Kindle (MOBI, AZW, AZW3), Mobipocket (PRC) and FictionBook (FB2, FB2.ZIP) books open the same way.
+Kindle (MOBI, AZW, AZW3, KFX), Mobipocket (PRC) and FictionBook (FB2, FB2.ZIP) books open the same way.
 
-Kindle books with DRM do not open. Kindle KFX books do not open: the format is not published.
+Kindle books with DRM do not open.

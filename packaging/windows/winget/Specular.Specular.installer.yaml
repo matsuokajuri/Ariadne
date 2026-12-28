@@ -355,6 +355,7 @@ FileExtensions:
   - prc
   - azw
   - azw3
+  - kfx
   - fb2
   - otf
   - ttc
@@ -522,7 +523,6 @@ FileExtensions:
   - trp
   - tp
   - mpg
-  - mpeg
 Commands:
   - specular
 Installers:

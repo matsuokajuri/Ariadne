@@ -1,6 +1,5 @@
 //! 在后台打开文件、解出画面，界面不等它。
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
@@ -21,6 +20,7 @@ use crate::motion::{self, Clip};
 use crate::pixels;
 use crate::playing::Reel;
 use crate::roll::Roll;
+use crate::room::{self, Broke};
 use crate::scene::{self, Scene};
 use crate::sharp::Sheet;
 use crate::shine;
@@ -180,13 +180,17 @@ pub fn run(job: Job, cancel: CancelToken, reply: impl FnOnce(Opened) + Send + 's
         if let Some(r) = begun.and_then(|b| b.recv().ok()) {
             return reply(r);
         }
-        let r = catch_unwind(AssertUnwindSafe(|| match job {
+        let r = room::within(|| match job {
             Job::Open(p) => open(&p, light, &cancel),
             Job::Loose(p) => open(&p, loose, &cancel),
             Job::Clip(p, c) => open_clip(&p, &c, &cancel),
             Job::Page(doc, n, w) => Ok(page(doc, n, w, &cancel)?),
-        }));
-        reply(r.unwrap_or_else(|_| Err(t!("解码时出错，文件可能已损坏").into())));
+        });
+        let why = |b| match b {
+            Broke::Room => t!("内存不足，无法打开此文件；文件可能过大或已损坏"),
+            Broke::Else => t!("解码时出错，文件可能已损坏"),
+        };
+        reply(r.unwrap_or_else(|b| Err(why(b).into())));
     });
     if let Err(e) = r {
         eprintln!("无法启动后台线程：{e}");
@@ -410,9 +414,9 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
     let timeline = session.video().is_some() && session.animation().is_some();
     let mut l = Loaded {
         size: (w as f32, h as f32 * ariadne_read::stretch(&*session)),
-        alpha: session.info().has_alpha,
+        alpha: session.info().has_alpha && desk != Desk::Flash,
         // 扫描的像素大小没有意义，铺满了看。
-        grow: timeline || session.info().format == Format::Svg,
+        grow: timeline || matches!(session.info().format, Format::Svg | Format::Swf),
         ..Loaded::new(if timeline { Desk::Video } else { desk }, session)
     };
     if timeline {

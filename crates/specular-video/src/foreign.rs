@@ -17,6 +17,16 @@ use crate::mp4::{self, AudioCodec, AudioTrack, Codec, Movie, Sample, VideoTrack}
 pub trait Pictures: Send {
     /// The picture sample `data` shows; `None` when it is damaged or shows nothing.
     fn decode(&mut self, data: &[u8]) -> Result<Option<VideoFrame>, DecodeError>;
+    /// [`Pictures::decode`] for a decoder that works on several pictures side by side: `next`
+    /// gives the samples that follow (1 is the one right after), which it may start on. Their
+    /// pictures are still given in turn, each when its own sample is decoded.
+    fn decode_with<'a>(
+        &mut self,
+        data: &[u8],
+        _next: &dyn Fn(usize) -> Option<Cow<'a, [u8]>>,
+    ) -> Result<Option<VideoFrame>, DecodeError> {
+        self.decode(data)
+    }
     /// Forgets everything (decoding goes on from a keyframe).
     fn reset(&mut self);
 }

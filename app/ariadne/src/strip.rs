@@ -446,20 +446,27 @@ impl Strip {
         }
     }
 
-    /// 正看的是哪一页：露出来最多的那一页，到底了就是最后一页。
+    /// 正看的是哪一页：露出了大半、或者占了大半个窗口的那一页，一样多的是前面那页。在最上面就是
+    /// 第一页，到底了就是最后一页。
     pub fn page(&self) -> u32 {
         let seen = self.seen();
         if self.flow != Flow::Scroll {
             return self.at;
         }
-        if self.at_end() && self.at > 0 {
+        if self.at == 0 && self.off <= 0.0 {
+            return 0;
+        }
+        if self.at_end() {
             return self.count() - 1;
         }
-        let shown = |p: &Placed| (p.y + p.h).min(self.win.1) - p.y.max(0.0);
+        let shown = |p: &Placed| {
+            let h = (p.y + p.h).min(self.win.1) - p.y.max(0.0);
+            (h / p.h.max(1.0)).max(h / self.win.1.max(1.0))
+        };
         let mut best = (self.at, 0.0);
         for p in &seen {
             let s = shown(p);
-            if s > best.1 + 1.0 {
+            if s > best.1 + 0.01 {
                 best = (p.page, s);
             }
         }
@@ -787,6 +794,28 @@ mod tests {
         assert!((p.y + 0.5 * p.h - 20.0).abs() < 2.0, "{p:?}");
         s.go_to(1, 0.0);
         assert_eq!(s.page(), 1);
+    }
+
+    #[test]
+    fn the_first_of_the_pages_that_are_wholly_seen() {
+        let page = |h| (600.0, h);
+        let mut s = Strip::new(
+            vec![page(200.0), page(400.0)],
+            Flow::Scroll,
+            Fit::Free(0.5),
+            FRAME,
+        );
+        s.resize((640.0, 500.0), 1.0);
+        // 两页都放得下，第二页高一些。
+        assert_eq!((s.page(), s.at_end()), (0, true));
+        let all = [100.0, 1600.0, 200.0, 400.0, 1600.0].map(page).to_vec();
+        let mut s = Strip::new(all, Flow::Scroll, Fit::Free(0.5), FRAME);
+        s.resize((640.0, 500.0), 1.0);
+        assert_eq!(s.page(), 0);
+        for next in 1..=4 {
+            assert!(s.turn(true));
+            assert_eq!(s.page(), next);
+        }
     }
 
     #[test]

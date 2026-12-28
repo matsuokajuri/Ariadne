@@ -460,6 +460,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".azw" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.azw3\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".azw3" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.kfx\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".kfx" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.fb2\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".fb2" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.otf\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

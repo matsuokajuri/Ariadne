@@ -430,9 +430,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ariadne-decoders"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "ariadne-ffmpeg"
 version = "0.1.0"
 dependencies = [
+ "ariadne-decoders",
  "cc",
  "libz-sys",
 ]
@@ -486,14 +494,18 @@ dependencies = [
  "specular-epub",
  "specular-font",
  "specular-gis",
+ "specular-jet",
  "specular-log",
  "specular-marks",
  "specular-mesh",
  "specular-metadata",
  "specular-odf",
  "specular-office",
+ "specular-onenote",
  "specular-pdf",
  "specular-png",
+ "specular-project",
+ "specular-publisher",
  "specular-sandbox",
  "specular-subs",
  "specular-textdoc",
@@ -3027,8 +3039,6 @@ checksum = "bc2d80da85f31c3fdc0366431f44cfd645a9da1e242ed1f4a61f213d9765660f"
 [[package]]
 name = "hayro-syntax"
 version = "0.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c55fe29b7de834c2dd0f248c06ac6f2d67e6943ddfecfc409bdba7d58fdc4f9e"
 dependencies = [
  "hayro-ccitt 0.6.0",
  "hayro-jbig2 0.5.0",
@@ -8197,6 +8207,7 @@ dependencies = [
  "specular-core",
  "specular-font",
  "specular-jpeg",
+ "specular-jxr",
  "specular-png",
  "specular-subs",
  "specular-theme",
@@ -8622,6 +8633,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "specular-jet"
+version = "0.1.7"
+dependencies = [
+ "aes",
+ "base64",
+ "encoding_rs",
+ "flate2",
+ "sha1",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "specular-jp2"
 version = "0.1.7"
 dependencies = [
@@ -8895,9 +8919,15 @@ dependencies = [
 name = "specular-micro"
 version = "0.1.7"
 dependencies = [
+ "jpeg-encoder",
+ "parking_lot",
+ "rayon",
+ "ruzstd",
  "serde_json",
  "specular-core",
  "specular-jp2",
+ "specular-jpeg",
+ "specular-jxr",
  "specular-png",
  "specular-wsi",
  "specular-xtal",
@@ -9027,6 +9057,13 @@ dependencies = [
  "specular-png",
  "specular-remote",
  "specular-thread",
+]
+
+[[package]]
+name = "specular-onenote"
+version = "0.1.7"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -9207,6 +9244,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "specular-project"
+version = "0.1.7"
+dependencies = [
+ "specular-cfb",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "specular-prores"
 version = "0.1.7"
 dependencies = [
@@ -9243,6 +9288,16 @@ name = "specular-ptp"
 version = "0.1.7"
 dependencies = [
  "nusb",
+]
+
+[[package]]
+name = "specular-publisher"
+version = "0.1.7"
+dependencies = [
+ "encoding_rs",
+ "flate2",
+ "specular-cfb",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -188,6 +188,7 @@ pub const IMAGE_TYPES: &[(&str, &[&str])] = &[
     ("application/x-mobipocket-ebook", &["mobi", "prc"]),
     ("application/vnd.amazon.ebook", &["azw"]),
     ("application/vnd.amazon.mobi8-ebook", &["azw3"]),
+    ("application/x-kfx-ebook", &["kfx"]),
     ("application/x-fictionbook+xml", &["fb2"]),
     ("application/x-zip-compressed-fb2", &["fb2.zip"]),
     ("font/otf", &["otf"]),

@@ -78,6 +78,9 @@ pub enum OpenError {
     /// The document needs a password to be read.
     #[error("password-protected PDF: not shown")]
     Protected,
+    /// The document is encrypted for certificates, and [`use_certificates`] has none of them.
+    #[error("PDF encrypted for certificates that are not here")]
+    NoCertificate,
     /// The document is encrypted in a way that cannot be read.
     #[error("encrypted PDF with an unsupported or damaged encryption")]
     UnsupportedEncryption,
@@ -241,6 +244,7 @@ impl Document {
         }
         let pdf = pdf.map_err(|e| match e {
             LoadPdfError::Decryption(DecryptionError::PasswordProtected) => OpenError::Protected,
+            LoadPdfError::Decryption(DecryptionError::NoCertificate) => OpenError::NoCertificate,
             LoadPdfError::Decryption(_) => OpenError::UnsupportedEncryption,
             LoadPdfError::Invalid => OpenError::Invalid,
         })?;
@@ -619,6 +623,12 @@ static PASSWORDS: OnceLock<fn() -> Vec<String>> = OnceLock::new();
 /// Tries the passwords `list` returns on documents that need one. Takes effect once.
 pub fn use_passwords(list: fn() -> Vec<String>) {
     let _ = PASSWORDS.set(list);
+}
+
+/// Reads documents encrypted for certificates: `open` gets the envelopes (PKCS #7) and returns
+/// what is in the first that one of the certificates at hand opens. Takes effect once.
+pub fn use_certificates(open: fn(&[&[u8]]) -> Option<Vec<u8>>) {
+    hayro::hayro_syntax::use_certificates(open);
 }
 
 /// Draws the fonts missing from a document with those `find` returns from now on; without an

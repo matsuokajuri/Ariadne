@@ -14,8 +14,10 @@ pub enum Op {
     Read,
     /// 打开画面的解码器。
     Pictures,
-    /// 解一包画面。
+    /// 解一包画面。先送后取的：取最早送的那一包的。
     Picture,
+    /// 先送一包，画面以后再取。
+    Ahead,
     /// 打开声音的解码器，点名用哪个。
     Sounds,
     /// 打开声音的解码器，照拆包时记下的参数。
@@ -33,13 +35,14 @@ pub enum Op {
 }
 
 impl Op {
-    const ALL: [Op; 13] = [
+    const ALL: [Op; 14] = [
         Op::Probe,
         Op::Movie,
         Op::Heads,
         Op::Read,
         Op::Pictures,
         Op::Picture,
+        Op::Ahead,
         Op::Sounds,
         Op::AnySounds,
         Op::Sound,

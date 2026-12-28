@@ -103,36 +103,36 @@ Rust で開発された Windows 用のマルチメディア プレーヤー兼�
 | | テスト済み | 個別には未テスト |
 |---|---|---|
 | **画像** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、旧バージョンの AI、カメラの RAW |
-| **動画** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 および G2、Theora、VVC、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson など 60 種類以上<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF 内の動画 | RealVideo 8–10 および HD（RMVB の多く）、テレビ録画の字幕 |
+| **動画** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 および G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson など 60 種類以上<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 および HD（RMVB の多く）、テレビ録画の字幕 |
 | **オーディオ** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
 | **MIDI** | MID、KAR、RMI | |
 | **プレイリスト** | M3U、M3U8、PLS、XSPF（ローカル ファイルのみ対応、ネットワーク アドレスはスキップ） | |
-| **ドキュメント** | PDF、EPUB、MOBI、AZW3、FB2、CHM、DjVu、XPS、TXT、Markdown | |
-| **Office ドキュメント** | Word、Excel、PowerPoint（97 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、RTF、CSV、ODT、ODS、ODP | WPS Office の独自形式 |
-| **データ テーブル** | SQLite、DBF、Parquet、Arrow | |
+| **ドキュメント** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | |
+| **Office ドキュメント** | Word、Excel、PowerPoint（Word 2.0、Excel 97、PowerPoint 95 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office の独自形式 |
+| **データ テーブル** | SQLite、Access、DBF、Parquet、Arrow | |
 | **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語 | |
 | **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE | |
 | **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
 | **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
-| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5 | |
+| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | |
 
 - Word、PowerPoint、RTF、ODT、ODP、Web ページは、Windows に付属の Edge によってバックグラウンドでレイアウトされます。レイアウト時にネットワークへのアクセスは行われないため、Web ページ内の外部画像は表示されません。Markdown と Jupyter の数式も Edge でレイアウトされ、未対応のコマンドを含む数式は原文のまま表示されます。
+- Flash アニメーション、Mermaid 図、PDF の動的フォーム（XFA）は、同梱の Ruffle、Mermaid、PDF.js をバックグラウンドの Edge で実行して表示します。この場合もネットワークへのアクセスは行われません。動的フォームは保存されているデータで表示され、フォーム内のスクリプトは実行されません。
 - WMV と WMA には、Windows に付属のデコーダーが使用されます。Windows N エディションでは、事前に Microsoft の「Media Feature Pack」をインストールする必要があります。
 - PDF や EPS にフォントが埋め込まれていない場合は、システムにインストールされているフォントで代替されます。同じ名前のフォントが優先され、ない場合は文字の種類と字形に基づいて類似のフォントが選択されます。縦書きの文字にも同様に適用されます。
-- PDF ファイルが不完全な場合（ダウンロードの中断など）は、含まれているページを表示し、不足している内容を示します。残っている部分にページ情報が含まれていないファイルは開けません。
+- PDF、EPUB、MOBI、AZW3、WebP、Office のファイルが不完全な場合（ダウンロードの中断など）は、含まれている内容を表示し、不足している部分を示します。残っている部分だけでは表示できないファイルは開けません。
+- 証明書で暗号化された PDF を開くには、対応する証明書が Windows の証明書ストアにあり、その秘密キーを PIN の入力なしで使用できる必要があります。
 - EPS、PS、旧バージョンの AI は、[Ghostscript](https://www.ghostscript.com) によってバックグラウンドでレンダリングされます。Ghostscript がユーザーのほかのファイルにアクセスすることはできません。使用するには、[別途ビルドする必要があります](#ビルド)。
 - DWG 内の 3D ソリッドは、ワイヤーフレームで表示されます。Excel の数式には、ファイルに保存されている計算結果が表示されます。
 
-RealVideo 8–10 および HD（RMVB の多くで使用されている形式）については、テストに使用できる実際の映像が公開されていません。現時点では合成データを用いた FFmpeg とのフレーム単位の比較のみを行っており、結果は完全に一致しています。再生できないファイルがある場合は、[問題を報告](https://github.com/matsuokajuri/Ariadne/issues)してください。
+RealVideo 8–10 および HD（RMVB の多くで使用されている形式）については、テストに使用できる実際の映像が公開されていません。現時点では合成データを用いた FFmpeg とのフレーム単位の比較のみを行っており、結果は完全に一致しています。Dolby Vision Profile 5 についても、公開されている実際の映像がありません。再生できないファイルがある場合は、[問題を報告](https://github.com/matsuokajuri/Ariadne/issues)してください。
 
 **現在対応していないもの**：
 
-- Word 95、PowerPoint 95 およびそれ以前のドキュメントと、OneNote、Publisher、Project、Access のファイル。
-- 著作権保護（DRM）が適用されたファイル、Microsoft の権限管理で保護された Office ドキュメント、証明書で暗号化された PDF。
-- Flash アニメーションは、最初のフレームのみが表示されます（SWF 内の動画は再生できます）。PDF の動的フォーム（XFA）は、その旨のメッセージのみが表示され、内容は表示されません。
-- Zeiss の CZI、Blackmagic の BRAW、RED の R3D、ECW と MrSID の地図：テスト用のサンプルがないか、ライセンスによる制限があります。
-- EVC、AVS2、AVS3 でエンコードされた動画。
-- Kindle の KFX 形式の電子書籍。Markdown 内の Mermaid 図は元のテキストで表示します。
+- 著作権保護（DRM）が適用されたファイルと、Microsoft の権限管理で保護された Office ドキュメント。
+- Blackmagic の BRAW、RED の R3D、ECW と MrSID の地図：ライセンスによる制限があります。
+- Access のフォーム、レポート、マクロ、モジュールと、Office のマップ グラフ。
+- フィールド符号化された AVS2 の動画と、AVS3 フェーズ 2 の動画。
 
 ファイルの内容を完全に読み取れなかった場合（プレビュー画像しかない、フォントが不足している、一部の図形が表示されていないなど）は、ファイル名の横に「内容が不完全です」というマークが表示されます。マウス ポインターを合わせると、具体的な理由が表示されます。圧縮ファイルへの対応は予定していません。
 

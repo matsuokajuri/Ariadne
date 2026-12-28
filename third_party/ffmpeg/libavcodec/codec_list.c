@@ -500,6 +500,10 @@ static const FFCodec * const codec_list[] = {
     &ff_xbin_decoder,
     &ff_idf_decoder,
     &ff_av1_decoder,
+    /* Changed for Ariadne, 2026-12-28: see app/ariadne-ffmpeg/src/decoders.c. */
+    &ff_libdavs2_decoder,
+    &ff_libuavs3d_decoder,
+    &ff_libxevd_decoder,
     &ff_vnull_decoder,
     &ff_anull_decoder,
     NULL };

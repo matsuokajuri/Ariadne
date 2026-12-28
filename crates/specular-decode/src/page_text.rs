@@ -217,9 +217,14 @@ impl Cell {
             dir = unit(g.along).unwrap_or([-up[1], up[0]]);
             from = dot(g.at, dir);
             to = dot(end, dir);
+            // At right angles to the line: the letters of a slanted font lean over.
+            let mut over = [dir[1], -dir[0]];
+            if dot(over, up) < 0.0 {
+                over = [-over[0], -over[1]];
+            }
             // Lines read downwards follow each other to the left, as in vertical writing.
             let down = dir[1] > 0.7;
-            across = if down { 1.0 } else { -1.0 } * dot(g.at, up);
+            across = if down { 1.0 } else { -1.0 } * dot(g.at, over);
         }
         let mut area = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         for (p, k) in [(g.at, -BELOW), (g.at, ABOVE), (end, -BELOW), (end, ABOVE)] {
@@ -925,6 +930,22 @@ mod tests {
         assert_eq!(t.lines[0].flow, Flow::Right);
         assert!((t.areas[0][0] - 0.05).abs() < 1e-5);
         assert!((t.areas[0][3] - 0.22).abs() < 1e-5);
+    }
+
+    #[test]
+    fn slanted_letters_stay_on_their_line() {
+        // Italics made by leaning an upright font over.
+        let lean = |mut g: Vec<PlacedGlyph>| {
+            for g in &mut g {
+                g.up[0] = -g.up[1] * 0.35;
+            }
+            g
+        };
+        let mut g = word("see", 300.0, 20.0, 10.0);
+        g.extend(lean(word("page", 318.0, 20.0, 10.0)));
+        g.extend(word("9", 341.0, 20.0, 10.0));
+        g.extend(lean(word("notes", 300.0, 35.0, 10.0)));
+        assert_eq!(text(&assemble(g, (400.0, 100.0))), "see page 9\nnotes\n");
     }
 
     #[test]

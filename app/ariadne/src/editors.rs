@@ -298,7 +298,7 @@ erf rwl x3f ",
         SLIDES,
     ),
     craft(" odg otg fodg odf ", DRAWN),
-    craft(" epub azw3 ", BOOK),
+    craft(" epub azw3 kfx ", BOOK),
     craft(" md markdown ", NOTES),
     craft(" tex bib ", TEX),
     craft(" html htm xhtml ", PAGES),
@@ -505,8 +505,13 @@ pub const SORTS: &[Sort] = {
         ),
         sort(
             key!("文档和电子书"),
+            key!("笔记、出版物和项目"),
+            [PAPER[5].list, "", ""],
+        ),
+        sort(
+            key!("文档和电子书"),
             key!("其他文档"),
-            [PAPER[5].list, " xps oxps djvu djv ", ""],
+            [PAPER[6].list, " xps oxps djvu djv ", ""],
         ),
         Sort {
             but: " csv tsv ",
@@ -528,31 +533,36 @@ pub const SORTS: &[Sort] = {
             key!("三维模型"),
             [SPECIAL[0].list, "", ""],
         ),
-        sort(key!("专业文件"), key!("点云"), [SPECIAL[1].list, "", ""]),
+        sort(
+            key!("专业文件"),
+            key!("Flash 动画"),
+            [SPECIAL[1].list, "", ""],
+        ),
+        sort(key!("专业文件"), key!("点云"), [SPECIAL[2].list, "", ""]),
         sort(
             key!("专业文件"),
             key!("分子和晶体"),
-            [SPECIAL[2].list, "", ""],
-        ),
-        sort(
-            key!("专业文件"),
-            key!("图纸和图表"),
             [SPECIAL[3].list, "", ""],
         ),
         sort(
             key!("专业文件"),
-            key!("地图和轨迹"),
+            key!("图纸和图表"),
             [SPECIAL[4].list, "", ""],
         ),
         sort(
             key!("专业文件"),
-            key!("文件类型", "字体"),
+            key!("地图和轨迹"),
             [SPECIAL[5].list, "", ""],
         ),
         sort(
             key!("专业文件"),
-            key!("医学、天文和显微镜数据"),
+            key!("文件类型", "字体"),
             [SPECIAL[6].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("医学、天文和显微镜数据"),
+            [SPECIAL[7].list, "", ""],
         ),
     ]
 };

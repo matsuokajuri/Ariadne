@@ -280,15 +280,18 @@ impl Works {
                 let s = Stream::unpack(i.bytes()?)?;
                 self.picture = None;
                 match Video::open(Some(&*name).filter(|n| !n.is_empty()), s) {
-                    Ok(v) => self.picture = Some(v),
+                    Ok(v) => done.size(self.picture.insert(v).ahead()),
                     Err(e) => return Some(Err(e)),
                 }
-                done
             }
             Op::Picture => match self.picture.as_mut()?.decode(data, room) {
                 Some(p) => p.numbers().iter().fold(done, |o, n| o.num((*n).into())),
                 None => done,
             },
+            Op::Ahead => {
+                self.picture.as_mut()?.start(data);
+                done
+            }
             Op::Sounds => {
                 let name = CString::new(i.text()?).ok()?;
                 let s = Stream::unpack(i.bytes()?)?;

@@ -173,6 +173,7 @@ fn picture(s: &Stream, t: &mut Table, data: &[u8], from: i64) -> VideoTrack {
     let (mut samples, duration) = c.samples(&t.list, from);
     // 整个流没写时间、又有 B 帧：次序由解码器排，它晚几帧给，时间就提前几帧，末尾补几个空的（见 `Video::decode`）。
     let blind = s.get(N::Delay) > 0 && t.list.iter().all(|e| e.pts == NO_TIME);
+    let mut settles = 0;
     let layout = layout(t);
     let own = |k: N| u32::try_from(s.get(k)).unwrap_or(0);
     let (codec, config) = match s.name.as_str() {
@@ -191,11 +192,13 @@ fn picture(s: &Stream, t: &mut Table, data: &[u8], from: i64) -> VideoTrack {
             s.side = std::mem::take(&mut t.side);
             if blind {
                 let first = samples.iter().map_while(|x| layout.read(data, x));
-                let late = far::late(&s, first.take(40)) as i64;
+                let late = far::late(&s, first.take(40));
+                // 从中间的关键帧开始放：先是晚几帧，再是显示在关键帧前面、解不出来的几帧（一组最多 32 帧）。
+                settles = late + 31;
                 let step = c.step.saturating_mul(c.num);
                 samples
                     .iter_mut()
-                    .for_each(|x| x.cts -= late.saturating_mul(step));
+                    .for_each(|x| x.cts -= step.saturating_mul(late as i64));
                 for _ in 0..late {
                     let Some(&(mut x)) = samples.last() else {
                         break;
@@ -225,6 +228,7 @@ fn picture(s: &Stream, t: &mut Table, data: &[u8], from: i64) -> VideoTrack {
         colour: colour(s),
         pixel_aspect: Some(aspect).filter(|(a, b)| *a > 0 && *b > 0 && a != b),
         layout: keyed(&s.name, layout),
+        settles,
         ..VideoTrack::default()
     };
     v.display = v.shown_size();
@@ -509,7 +513,12 @@ fn whole(source: &Source, samples: bool, track: Option<u64>) -> Option<Result<Mo
         Ok(f) => f?,
         Err(why) => return Some(Err(Error::Unsupported(why))),
     };
-    let streams = std::mem::take(&mut f.streams);
+    let mut streams = std::mem::take(&mut f.streams);
+    // 这几种裸流的先后次序只有解码器知道；ffmpeg 拆包时写的时间是按只晚一帧猜的。
+    let guessed = matches!(&*f.format, "avs2" | "avs3" | "evc");
+    if guessed {
+        streams.iter_mut().for_each(|s| s.set(N::Delay, 1));
+    }
     let find = |kind: fn(&Stream) -> bool| {
         let fits = |s: &&Stream| kind(s);
         let good = streams.iter().position(|s| kind(s) && known(s));
@@ -532,7 +541,7 @@ fn whole(source: &Source, samples: bool, track: Option<u64>) -> Option<Result<Mo
     };
     specular_log::debug!(target: specular_log::DECODE, "video: read as {format}");
     let want: Vec<usize> = v.into_iter().chain(a).collect();
-    let all = if samples {
+    let mut all = if samples {
         match f.read(&want) {
             Ok(Some(all)) => all,
             Err(why) => return Some(Err(Error::Unsupported(why))),
@@ -542,6 +551,10 @@ fn whole(source: &Source, samples: bool, track: Option<u64>) -> Option<Result<Mo
     } else {
         want.iter().map(|_| Table::default()).collect()
     };
+    if guessed {
+        let all = all.iter_mut().flat_map(|t| &mut t.list);
+        all.for_each(|e| (e.pts, e.dts) = (NO_TIME, NO_TIME));
+    }
     let from = want
         .iter()
         .zip(&all)

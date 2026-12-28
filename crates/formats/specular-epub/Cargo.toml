@@ -29,11 +29,13 @@ thiserror = "2"
 crc32fast = "1.5"
 # WOFF and WOFF2 book fonts, unwrapped to SFNT.
 specular-font = { path = "../specular-font" }
+# Kindle KFX books have JPEG XR pictures: browsers get them as PNG.
+specular-jxr = { path = "../specular-jxr" }
+specular-png = { path = "../specular-png" }
 
 [dev-dependencies]
 specular-thread = { path = "../../specular-thread" }
 # The epub-render example decodes PNG and JPEG pictures (the app uses its registry).
-specular-png = { path = "../specular-png" }
 specular-jpeg = { path = "../specular-jpeg" }
 
 [lints]

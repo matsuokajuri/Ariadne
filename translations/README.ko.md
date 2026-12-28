@@ -103,36 +103,36 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 | | 테스트 완료 | 개별 테스트 미완료 |
 |---|---|---|
 | **이미지** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, 이전 버전 AI, 카메라 RAW |
-| **비디오** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 및 G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson 등 60여 종<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF에 포함된 비디오 | RealVideo 8–10 및 HD(대부분의 RMVB), TV 녹화 파일의 자막 |
+| **비디오** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 및 G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson 등 60여 종<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 및 HD(대부분의 RMVB), TV 녹화 파일의 자막 |
 | **오디오** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **재생 목록** | M3U, M3U8, PLS, XSPF(로컬 파일만 지원, 네트워크 주소는 건너뜀) | |
-| **문서** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Office 문서** | Word, Excel, PowerPoint(97 이후의 모든 형식, XLSB 및 2003 XML 형식 포함), RTF, CSV, ODT, ODS, ODP | WPS Office 고유 형식 |
-| **데이터 테이블** | SQLite, DBF, Parquet, Arrow | |
+| **문서** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Office 문서** | Word, Excel, PowerPoint(Word 2.0, Excel 97, PowerPoint 95 이후의 모든 형식, XLSB 및 2003 XML 형식 포함), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office 고유 형식 |
+| **데이터 테이블** | SQLite, Access, DBF, Parquet, Arrow | |
 | **웹 페이지 및 코드** | HTML, MHTML, Jupyter, JSON, 주요 프로그래밍 언어 | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, 가우시안 스플랫, DAE | |
 | **도면 및 지도** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **글꼴** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **의학 및 과학** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **의학 및 과학** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP 및 웹 페이지의 레이아웃은 Windows에 포함된 Edge가 백그라운드에서 처리합니다. 이 과정에서 네트워크에 액세스하지 않으므로 웹 페이지의 외부 이미지는 표시되지 않습니다. Markdown 및 Jupyter의 수식도 Edge가 처리하며, 지원되지 않는 명령이 포함된 수식은 원문으로 표시됩니다.
+- Flash 애니메이션, Mermaid 다이어그램 및 PDF 동적 양식(XFA)은 함께 제공되는 Ruffle, Mermaid, PDF.js를 백그라운드의 Edge에서 실행하여 표시하며, 이때도 네트워크에 액세스하지 않습니다. 동적 양식은 저장된 데이터로 표시되며 양식의 스크립트는 실행되지 않습니다.
 - WMV와 WMA에는 Windows에 포함된 디코더를 사용합니다. Windows N 버전에서는 먼저 Microsoft의 “미디어 기능 팩”을 설치해야 합니다.
 - PDF 및 EPS에 글꼴이 포함되어 있지 않으면 시스템에 설치된 글꼴로 대체됩니다. 이름이 같은 글꼴을 우선 사용하고, 없으면 문자 종류와 글자 모양에 따라 비슷한 글꼴을 선택합니다. 세로쓰기 텍스트에도 동일하게 적용됩니다.
-- PDF 파일이 완전하지 않은 경우(예: 다운로드 중단) 포함된 페이지를 표시하고 누락된 내용을 안내합니다. 남아 있는 부분에 페이지 정보가 없는 파일은 열 수 없습니다.
+- PDF, EPUB, MOBI, AZW3, WebP 또는 Office 파일이 완전하지 않은 경우(예: 다운로드 중단) 포함된 내용을 표시하고 누락된 부분을 안내합니다. 남아 있는 부분만으로 표시할 수 없는 파일은 열 수 없습니다.
+- 인증서로 암호화된 PDF를 열려면 해당 인증서가 Windows 인증서 저장소에 있어야 하고 PIN을 입력하지 않고도 개인 키를 사용할 수 있어야 합니다.
 - EPS, PS 및 이전 버전 AI는 [Ghostscript](https://www.ghostscript.com)가 백그라운드에서 렌더링합니다. Ghostscript는 사용자의 다른 파일에 액세스할 수 없으며, [별도로 빌드해야 합니다](#빌드).
 - DWG의 3D 솔리드는 와이어프레임으로 표시됩니다. Excel 수식에는 파일에 저장된 계산 결과가 표시됩니다.
 
-대부분의 RMVB에 사용되는 RealVideo 8–10 및 HD는 테스트에 사용할 수 있도록 공개된 실제 영상이 없습니다. 현재까지는 합성 데이터를 사용하여 FFmpeg과 프레임 단위로 비교하는 방식으로만 확인했으며, 결과는 완전히 일치했습니다. 재생되지 않는 파일이 있으면 [문제를 보고해 주세요](https://github.com/matsuokajuri/Ariadne/issues).
+대부분의 RMVB에 사용되는 RealVideo 8–10 및 HD는 테스트에 사용할 수 있도록 공개된 실제 영상이 없습니다. 현재까지는 합성 데이터를 사용하여 FFmpeg과 프레임 단위로 비교하는 방식으로만 확인했으며, 결과는 완전히 일치했습니다. Dolby Vision Profile 5 역시 공개된 실제 영상이 없습니다. 재생되지 않는 파일이 있으면 [문제를 보고해 주세요](https://github.com/matsuokajuri/Ariadne/issues).
 
 **아직 지원되지 않는 항목**:
 
-- Word 95, PowerPoint 95 및 그 이전 버전의 문서와 OneNote, Publisher, Project, Access 파일.
-- 저작권 보호(DRM)가 적용된 파일, Microsoft 권한 관리로 보호된 Office 문서, 인증서로 암호화된 PDF.
-- Flash 애니메이션은 첫 번째 프레임만 표시됩니다(SWF에 포함된 비디오는 재생 가능). PDF 동적 양식(XFA)은 안내만 표시되고 내용은 표시되지 않습니다.
-- Zeiss의 CZI, Blackmagic의 BRAW, RED의 R3D, ECW 및 MrSID 지도: 테스트 샘플이 없거나 라이선스 제한이 있습니다.
-- EVC, AVS2, AVS3로 인코딩된 비디오.
-- Kindle KFX 형식의 전자책. Markdown의 Mermaid 다이어그램은 원문으로 표시됩니다.
+- 저작권 보호(DRM)가 적용된 파일과 Microsoft 권한 관리로 보호된 Office 문서.
+- Blackmagic의 BRAW, RED의 R3D, ECW 및 MrSID 지도: 라이선스 제한이 있습니다.
+- Access의 폼, 보고서, 매크로, 모듈과 Office의 지도 차트.
+- 필드 부호화된 AVS2 비디오와 AVS3 2단계 비디오.
 
 파일 내용을 완전히 읽지 못한 경우(예: 미리 보기 이미지만 있거나, 글꼴이 없거나, 일부 도형이 표시되지 않는 경우) 파일 이름 옆에 “내용이 완전하지 않음” 표시가 나타납니다. 마우스 포인터를 표시 위에 놓으면 구체적인 이유를 볼 수 있습니다. 압축 파일은 지원할 계획이 없습니다.
 

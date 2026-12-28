@@ -54,6 +54,8 @@ pub enum Act {
     Move(i8, i8, bool),
     /// 表格里走到这一行的头（`true`）或尾；后一个是连着选。
     RowEdge(bool, bool),
+    /// 键盘交给动画，或者收回来。
+    Keyed,
     /// 放映。
     Show,
     /// 放映时先不让人看画面：黑屏，或者白屏（`true`）。
@@ -105,14 +107,35 @@ pub enum Act {
 thread_local! {
     /// 刚按下的键，在美式键盘上是哪个字。
     static STRUCK: std::cell::Cell<Option<char>> = const { std::cell::Cell::new(None) };
+    /// 刚按下或者松开的键在哪个位置。
+    static AT: std::cell::Cell<Option<PhysicalKey>> = const { std::cell::Cell::new(None) };
+    static HELD: std::cell::Cell<(bool, bool, bool)> = const { std::cell::Cell::new((false, false, false)) };
 }
 
-/// 按下了键盘上的一个键（在它变成字交过来以前）。
-pub fn struck(k: PhysicalKey) {
-    STRUCK.set(match k {
-        PhysicalKey::Code(c) => on_us_board(c),
-        PhysicalKey::Unidentified(_) => None,
-    });
+/// 按下或者松开了键盘上的一个键（在它变成字交过来以前）。
+pub fn struck(k: PhysicalKey, down: bool) {
+    AT.set(Some(k));
+    if down {
+        STRUCK.set(match k {
+            PhysicalKey::Code(c) => on_us_board(c),
+            PhysicalKey::Unidentified(_) => None,
+        });
+    }
+}
+
+/// 正说着的这个键在键盘上的哪个位置；不是真从键盘上来的没有。
+pub fn at() -> Option<PhysicalKey> {
+    AT.get()
+}
+
+/// Ctrl、Alt、Shift 有变。
+pub fn hold(ctrl: bool, alt: bool, shift: bool) {
+    HELD.set((ctrl, alt, shift));
+}
+
+/// 此刻按着的 Ctrl、Alt、Shift。
+pub fn held() -> (bool, bool, bool) {
+    HELD.get()
 }
 
 /// 俄文、希腊文、阿拉伯文这些键盘上打不出英文字母，快捷键就看按的是哪个位置的键。
@@ -247,6 +270,22 @@ pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) 
     }
     if desk::plays(d) {
         return playing(d, c);
+    }
+    if d == Desk::Flash {
+        return Some(match low {
+            _ if is(K::UpArrow) => Act::VolumeUp,
+            _ if is(K::DownArrow) => Act::VolumeDown,
+            _ if is(K::RightArrow) => Act::NextPage,
+            _ if is(K::LeftArrow) => Act::PrevPage,
+            _ if is(K::PageDown) => Act::NextFile,
+            _ if is(K::PageUp) => Act::PrevFile,
+            _ if is(K::Home) => Act::Start,
+            _ if is(K::End) => Act::LastFile,
+            ' ' => Act::PlayPause,
+            'm' => Act::Mute,
+            'k' => Act::Keyed,
+            _ => return None,
+        });
     }
     match (low, d) {
         ('r', Desk::Picture | Desk::Paper | Desk::Slides) => return Some(Act::Rotate),
@@ -401,7 +440,7 @@ pub fn wheel(d: Desk, show: bool, ctrl: bool) -> Wheel {
         Desk::Scan => Wheel::Step,
         Desk::Table => Wheel::Scroll,
         _ if desk::reads(d) => Wheel::Scroll,
-        _ if desk::plays(d) => Wheel::Volume,
+        _ if desk::plays(d) || d == Desk::Flash => Wheel::Volume,
         _ => Wheel::Zoom,
     }
 }
@@ -410,7 +449,7 @@ pub fn wheel(d: Desk, show: bool, ctrl: bool) -> Wheel {
 mod tests {
     use super::*;
 
-    const DESKS: [Desk; 15] = [
+    const DESKS: [Desk; 16] = [
         Desk::Empty,
         Desk::Picture,
         Desk::Slides,
@@ -426,6 +465,7 @@ mod tests {
         Desk::Video,
         Desk::Music,
         Desk::Midi,
+        Desk::Flash,
     ];
 
     fn k(d: Desk, key: K) -> Option<Act> {
@@ -436,18 +476,20 @@ mod tests {
     /// 俄文键盘上“ш”的位置就是 I；英文和方向键照旧。
     #[test]
     fn letters_of_other_boards_count_by_their_place() {
-        struck(PhysicalKey::Code(KeyCode::KeyI));
+        struck(PhysicalKey::Code(KeyCode::KeyI), true);
         assert_eq!(plain("ш"), "i");
         assert_eq!(plain("Ш"), "I");
         assert_eq!(plain("c"), "c");
         let left = slint::SharedString::from(K::LeftArrow);
         assert_eq!(plain(&left), left.as_str());
-        struck(PhysicalKey::Code(KeyCode::BracketLeft));
+        struck(PhysicalKey::Code(KeyCode::BracketLeft), true);
         assert_eq!(plain("х"), "[");
-        struck(PhysicalKey::Code(KeyCode::F5));
+        struck(PhysicalKey::Code(KeyCode::F5), true);
+        // 松开别的键不影响。
+        struck(PhysicalKey::Code(KeyCode::KeyQ), false);
         assert_eq!(plain("я"), "я");
         let shown = Desk::Picture;
-        struck(PhysicalKey::Code(KeyCode::KeyI));
+        struck(PhysicalKey::Code(KeyCode::KeyI), true);
         let act = key(shown, false, &plain("ι"), false, false, false);
         assert_eq!(act, Some(Act::Info));
     }

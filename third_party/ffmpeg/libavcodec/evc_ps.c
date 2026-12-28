@@ -260,7 +260,8 @@ int ff_evc_parse_sps(GetBitContext *gb, EVCParamSets *ps)
         sps->max_num_tid0_ref_pics = get_ue_golomb_31(gb);
     else {
         sps->sps_max_dec_pic_buffering_minus1 = get_ue_golomb_long(gb);
-        if ((unsigned)sps->sps_max_dec_pic_buffering_minus1 > 16 - 1) {
+        /* Changed for Ariadne, 2026-12-28: 15 at most before; the encoder xeve writes 17 for its main profile. */
+        if ((unsigned)sps->sps_max_dec_pic_buffering_minus1 > EVC_MAX_NUM_REF_PICS) {
             ret = AVERROR_INVALIDDATA;
             goto fail;
         }

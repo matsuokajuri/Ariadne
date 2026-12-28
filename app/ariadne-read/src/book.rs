@@ -58,6 +58,8 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         (Format::Epub, Book::open(Arc::clone(source), &how))
     } else if specular_epub::is_mobi(b) {
         (Format::Mobi, Book::open_mobi(b, &how))
+    } else if specular_epub::is_kfx(b) {
+        (Format::Mobi, Book::open_kfx(b, &how))
     } else if specular_epub::is_fb2(b) {
         (Format::Fb2, Book::open_fb2(b, &how))
     } else {
@@ -686,7 +688,8 @@ impl<'a> Print<'a> {
             model: Some(model),
             source: Arc::clone(source),
             format,
-            torn: self.torn,
+            torn: self.torn + self.book.unshown().parts,
+            short: self.book.unshown().truncated,
             media: self.media.load(Ordering::Relaxed),
             lost: !self
                 .lost
@@ -733,6 +736,7 @@ pub fn titled(pdf: Arc<Source>, heads: &[(String, u32, String)]) -> Result<Arc<d
         torn: 0,
         media: false,
         lost: false,
+        short: false,
     });
     Bound::page(&bound, 0)
 }
@@ -807,7 +811,7 @@ impl Batch for Print<'_> {
     }
 
     fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)> {
-        let found = self.find(address);
+        let found = self.find(address).filter(|f| f.0.len() <= web::MOST);
         if picture && found.is_none() {
             let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
             lost.insert(address.to_owned());
@@ -893,6 +897,8 @@ struct Bound {
     media: bool,
     /// 有图片没显示出来。
     lost: bool,
+    /// 文件断在半路。
+    short: bool,
 }
 
 impl Bound {
@@ -932,6 +938,10 @@ impl Session for Sheet {
         let mut out = vec![Unshown::Damaged(self.book.torn)];
         out.extend(self.book.lost.then_some(Unshown::Pictures));
         out.extend(self.book.media.then_some(Unshown::Media));
+        out.extend(self.book.short.then_some(Unshown::Pages {
+            all: None,
+            lacking: 0,
+        }));
         out
     }
     fn info(&self) -> &ImageInfo {

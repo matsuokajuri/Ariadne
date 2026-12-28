@@ -767,6 +767,18 @@ msgstr "Stereo"
 msgid "{n} 声道"
 msgstr "{n} kênh"
 
+#: ariadne-read/src/flash.rs
+msgid "Microsoft Edge 已意外退出"
+msgstr "Microsoft Edge đã đóng đột ngột"
+
+#: ariadne-read/src/flash.rs
+msgid "动画已意外终止"
+msgstr "Hoạt ảnh đã kết thúc ngoài dự kiến"
+
+#: ariadne-read/src/flash.rs
+msgid "动画无法播放（{why}）"
+msgstr "Không thể phát hoạt ảnh ({why})"
+
 #: ariadne-read/src/fonts.rs
 msgid "中文"
 msgstr "Tiếng Trung"
@@ -1328,6 +1340,10 @@ msgid "暂不支持显示 {format} 图纸，当前显示文件源代码"
 msgstr "Chưa thể hiển thị bản vẽ {format}; đang hiển thị mã nguồn của tệp"
 
 #: ariadne-read/src/lib.rs
+msgid "文件无法按其格式显示，当前显示文件源代码"
+msgstr "Không thể hiển thị tệp theo định dạng của nó; đang hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/lib.rs
 msgid "此视频仅支持杜比视界设备，颜色无法正确显示"
 msgstr "Video này chỉ dành cho thiết bị Dolby Vision; màu sắc không thể hiển thị đúng"
 
@@ -1360,6 +1376,10 @@ msgid "不支持显示文档中的三维模型"
 msgstr "Không hỗ trợ hiển thị mô hình 3D trong tài liệu"
 
 #: ariadne-read/src/lib.rs
+msgid "文件不完整，末尾数据缺失"
+msgstr "Tệp không đầy đủ, thiếu dữ liệu ở phần cuối"
+
+#: ariadne-read/src/lib.rs
 msgid "共 {all} 页，仅 {n} 页可以显示"
 msgstr "Số trang có thể hiển thị: {n} trên tổng số {all}"
 
@@ -1368,8 +1388,12 @@ msgid "{n} 页的内容不完整"
 msgstr "Số trang có nội dung không đầy đủ: {n}"
 
 #: ariadne-read/src/lib.rs
-msgid "文件不完整，末尾数据缺失"
-msgstr "Tệp không đầy đủ, thiếu dữ liệu ở phần cuối"
+msgid "{n} 个通道未显示"
+msgstr "{n} kênh không được hiển thị"
+
+#: ariadne-read/src/lib.rs
+msgid "图像包含多个焦平面、时间点或位置，仅显示第一个"
+msgstr "Hình ảnh có nhiều mặt phẳng tiêu cự, thời điểm hoặc vị trí; chỉ hiển thị mục đầu tiên"
 
 #: ariadne-read/src/lib.rs
 msgid "部分图片未显示"
@@ -1597,8 +1621,8 @@ msgid "Ariadne 内部错误"
 msgstr "Lỗi nội bộ của Ariadne"
 
 #: ariadne-read/src/lib.rs
-msgid "暂不支持 Kindle KFX 格式的电子书"
-msgstr "Chưa hỗ trợ sách điện tử định dạng Kindle KFX"
+msgid "文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用"
+msgstr "Tệp được mã hóa bằng chứng chỉ. Kho chứng chỉ của Windows không có chứng chỉ tương ứng, hoặc khóa riêng của chứng chỉ yêu cầu nhập mã PIN"
 
 #: ariadne-read/src/lib.rs
 msgid "文件受版权保护"
@@ -1725,16 +1749,36 @@ msgid "上次查看的幻灯片"
 msgstr "Trang chiếu đã xem gần nhất"
 
 #: ariadne-read/src/markdown.rs
-msgid "{n} 个 Mermaid 图表暂不支持显示，按原文显示"
-msgstr "{n} biểu đồ Mermaid chưa được hỗ trợ và được hiển thị dưới dạng văn bản gốc"
-
-#: ariadne-read/src/markdown.rs
 msgid "{n} 个公式包含不支持的命令，按原文显示"
 msgstr "Số công thức có lệnh không được hỗ trợ, hiển thị dưới dạng văn bản gốc: {n}"
 
 #: ariadne-read/src/markdown.rs
 msgid "无法使用 Microsoft Edge 排版，公式按原文显示"
 msgstr "Không thể dàn trang bằng Microsoft Edge. Công thức được hiển thị dưới dạng văn bản gốc"
+
+#: ariadne-read/src/markdown.rs
+msgid "无法使用 Microsoft Edge 排版，Mermaid 图表按原文显示"
+msgstr "Không thể dùng Microsoft Edge để dàn trang. Biểu đồ Mermaid được hiển thị dưới dạng văn bản gốc"
+
+#: ariadne-read/src/mermaid.rs
+msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
+msgstr "Không thể dùng Microsoft Edge để vẽ biểu đồ. Hiện hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表过于复杂，无法绘制，当前显示文件源代码"
+msgstr "Biểu đồ quá phức tạp nên không thể vẽ. Hiện hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表的第 {n} 行存在语法错误，当前显示文件源代码"
+msgstr "Dòng {n} của biểu đồ có lỗi cú pháp. Hiện hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/mermaid.rs
+msgid "图表无法绘制，当前显示文件源代码"
+msgstr "Không thể vẽ biểu đồ. Hiện hiển thị mã nguồn của tệp"
+
+#: ariadne-read/src/mermaid.rs
+msgid "{n} 个 Mermaid 图表无法绘制，按原文显示"
+msgstr "Không thể vẽ {n} biểu đồ Mermaid, hiển thị dưới dạng văn bản gốc"
 
 #: ariadne-read/src/office/art.rs
 msgid "图片未显示"
@@ -1892,13 +1936,97 @@ msgstr "Thiếu {name}, nơi lưu nội dung trang tính. Hãy đặt thư mục
 msgid "排版需要 Microsoft Edge，但未在此计算机上找到"
 msgstr "Cần có Microsoft Edge để dàn trang, nhưng không tìm thấy trên máy tính này"
 
-#: ariadne-read/src/office/old/doc.rs
-msgid "不支持 Word 95 及更早版本的格式"
-msgstr "Không hỗ trợ định dạng của Word 95 trở về trước"
+#: ariadne-read/src/office/old/ppt.rs
+msgid "不支持 Mac 版 PowerPoint 4.0 及更早版本的格式"
+msgstr "Không hỗ trợ định dạng của PowerPoint 4.0 dành cho Mac và các phiên bản cũ hơn"
 
-#: ariadne-read/src/office/old/mod.rs
-msgid "不支持 PowerPoint 95 及更早版本的格式"
-msgstr "Không hỗ trợ định dạng của PowerPoint 95 trở về trước"
+#: ariadne-read/src/office/old/ppt4.rs
+msgid "PowerPoint 4.0 演示文稿的背景填充效果不受支持，未显示"
+msgstr "Không hỗ trợ hiệu ứng tô nền của bản trình bày PowerPoint 4.0, không hiển thị"
+
+#: ariadne-read/src/office/old/ppt95.rs
+msgid "文档中的部分内容不受支持，未显示"
+msgstr "Một số nội dung trong tài liệu không được hỗ trợ và không được hiển thị"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for DOS 和 Write 的格式"
+msgstr "Không hỗ trợ định dạng của Word for DOS và Write"
+
+#: ariadne-read/src/office/old/word6.rs
+msgid "不支持 Word for Windows 1.x 的格式"
+msgstr "Không hỗ trợ định dạng của Word for Windows 1.x"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "分区受密码保护，不支持显示"
+msgstr "Phần được bảo vệ bằng mật khẩu; không hỗ trợ hiển thị"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "不支持 OneNote 2003 及更早版本的文件"
+msgstr "Không hỗ trợ tệp của OneNote 2003 và các phiên bản cũ hơn"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本不包含任何页面"
+msgstr "Sổ tay không có trang nào"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "无标题页"
+msgstr "Trang không có tiêu đề"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区不完整，末尾数据缺失：{names}"
+msgstr "Các phần không đầy đủ, thiếu dữ liệu ở cuối: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "未找到以下分区：{names}"
+msgstr "Không tìm thấy các phần: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区受密码保护，未显示：{names}"
+msgstr "Các phần được bảo vệ bằng mật khẩu, không hiển thị: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下分区无法读取：{names}"
+msgstr "Không đọc được các phần: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "笔记本过大，{n} 个分区未显示"
+msgstr "Sổ tay quá lớn, {n} phần không được hiển thị"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "以下页面的数据缺失：{names}"
+msgstr "Các trang bị thiếu dữ liệu: {names}"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个页面的数据缺失"
+msgstr "Thiếu dữ liệu của {n} trang"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "回收站中的 {n} 个页面未显示"
+msgstr "{n} trang trong thùng rác không được hiển thị"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个冲突页面未显示"
+msgstr "{n} trang xung đột không được hiển thị"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个附件仅显示名称"
+msgstr "Chỉ hiển thị tên của {n} tệp đính kèm"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 段录音或录像仅显示名称"
+msgstr "Chỉ hiển thị tên của {n} bản ghi âm hoặc ghi hình"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个嵌入的在线内容未加载"
+msgstr "{n} nội dung trực tuyến được nhúng chưa được tải"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 个存放在其他文件中的对象未显示"
+msgstr "{n} đối tượng lưu trong tệp khác không được hiển thị"
+
+#: ariadne-read/src/office/onenote.rs
+msgid "{n} 种对象不支持显示"
+msgstr "Không hỗ trợ hiển thị {n} loại đối tượng"
 
 #: ariadne-read/src/office/pptx.rs
 msgid "无法读取第 {n} 张幻灯片"
@@ -1915,6 +2043,342 @@ msgstr "Một số điều khiển không được hiển thị"
 #: ariadne-read/src/office/pptx.rs
 msgid "（隐藏）{name}"
 msgstr "(Ẩn) {name}"
+
+#: ariadne-read/src/office/project.rs
+msgid "文件受密码保护，不支持显示"
+msgstr "Tệp được bảo vệ bằng mật khẩu; không hỗ trợ hiển thị"
+
+#: ariadne-read/src/office/project.rs
+msgid "不支持 Project 98 之前的文件"
+msgstr "Không hỗ trợ tệp của các phiên bản trước Project 98"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个任务的数据损坏，未显示"
+msgstr "{n} công việc có dữ liệu bị hỏng không được hiển thị"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务关联过多，部分连线未显示"
+msgstr "Có quá nhiều liên kết tác vụ; một số đường liên kết không được hiển thị"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个链接的子项目未加载"
+msgstr "{n} dự án con được liên kết chưa được tải"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 小时"
+msgstr "{n} giờ"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 天"
+msgstr "{n} ngày"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 周"
+msgstr "{n} tuần"
+
+#: ariadne-read/src/office/project.rs
+msgid "{n} 个月"
+msgstr "{n} tháng"
+
+#: ariadne-read/src/office/project.rs
+msgid "{duration}（连续）"
+msgstr "{duration} (liên tục)"
+
+#: ariadne-read/src/office/project.rs
+msgid "标识号"
+msgstr "ID"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务名称"
+msgstr "Tên công việc"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期"
+msgstr "Thời lượng"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间"
+msgstr "Bắt đầu"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间"
+msgstr "Kết thúc"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成百分比"
+msgstr "% hoàn thành"
+
+#: ariadne-read/src/office/project.rs
+msgid "前置任务"
+msgstr "Công việc tiền nhiệm"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源名称"
+msgstr "Tên tài nguyên"
+
+#: ariadne-read/src/office/project.rs
+msgid "甘特图"
+msgstr "Biểu đồ Gantt"
+
+#: ariadne-read/src/office/project.rs
+msgid "越晚越好"
+msgstr "Càng muộn càng tốt"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须开始于 {date}"
+msgstr "Phải bắt đầu vào {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "必须完成于 {date}"
+msgstr "Phải kết thúc vào {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 开始"
+msgstr "Bắt đầu không sớm hơn {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 开始"
+msgstr "Bắt đầu không muộn hơn {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得早于 {date} 完成"
+msgstr "Kết thúc không sớm hơn {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "不得晚于 {date} 完成"
+msgstr "Kết thúc không muộn hơn {date}"
+
+#: ariadne-read/src/office/project.rs
+msgid "限制"
+msgstr "Ràng buộc"
+
+#: ariadne-read/src/office/project.rs
+msgid "最后期限"
+msgstr "Hạn chót"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际开始时间"
+msgstr "Bắt đầu thực tế"
+
+#: ariadne-read/src/office/project.rs
+msgid "实际完成时间"
+msgstr "Kết thúc thực tế"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线开始时间"
+msgstr "Bắt đầu theo đường cơ sở"
+
+#: ariadne-read/src/office/project.rs
+msgid "基线完成时间"
+msgstr "Kết thúc theo đường cơ sở"
+
+#: ariadne-read/src/office/project.rs
+msgid "优先级"
+msgstr "Mức ưu tiên"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时"
+msgstr "Giờ công"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本"
+msgstr "Chi phí"
+
+#: ariadne-read/src/office/project.rs
+msgid "子项目"
+msgstr "Dự án con"
+
+#: ariadne-read/src/office/project.rs
+msgid "文本 {n}"
+msgstr "Văn bản {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "数字 {n}"
+msgstr "Số {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "日期 {n}"
+msgstr "Ngày {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "开始时间 {n}"
+msgstr "Bắt đầu {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "完成时间 {n}"
+msgstr "Kết thúc {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本 {n}"
+msgstr "Chi phí {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "工期 {n}"
+msgstr "Thời lượng {n}"
+
+#: ariadne-read/src/office/project.rs
+msgid "任务的其他信息"
+msgstr "Thông tin khác về công việc"
+
+#: ariadne-read/src/office/project.rs
+msgid "类型"
+msgstr "Loại"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料单位"
+msgstr "Đơn vị vật tư"
+
+#: ariadne-read/src/office/project.rs
+msgid "缩写"
+msgstr "Viết tắt"
+
+#: ariadne-read/src/office/project.rs
+msgid "组"
+msgstr "Nhóm"
+
+#: ariadne-read/src/office/project.rs
+msgid "最大单位"
+msgstr "Đơn vị tối đa"
+
+#: ariadne-read/src/office/project.rs
+msgid "标准费率"
+msgstr "Đơn giá chuẩn"
+
+#: ariadne-read/src/office/project.rs
+msgid "代码"
+msgstr "Mã"
+
+#: ariadne-read/src/office/project.rs
+msgid "电子邮件"
+msgstr "Email"
+
+#: ariadne-read/src/office/project.rs
+msgid "分配的任务"
+msgstr "Công việc được giao"
+
+#: ariadne-read/src/office/project.rs
+msgid "工时资源"
+msgstr "Nhân công"
+
+#: ariadne-read/src/office/project.rs
+msgid "材料资源"
+msgstr "Vật tư"
+
+#: ariadne-read/src/office/project.rs
+msgid "成本资源"
+msgstr "Chi phí"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/分钟"
+msgstr "{rate}/phút"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/小时"
+msgstr "{rate}/giờ"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/天"
+msgstr "{rate}/ngày"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/周"
+msgstr "{rate}/tuần"
+
+#: ariadne-read/src/office/project.rs
+msgid "{rate}/月"
+msgstr "{rate}/tháng"
+
+#: ariadne-read/src/office/project.rs
+msgid "资源"
+msgstr "Tài nguyên"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个文本框的内容无法读取"
+msgstr "Không đọc được nội dung của {n} hộp văn bản"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 个嵌入对象未显示"
+msgstr "{n} đối tượng nhúng không được hiển thị"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 处格式以近似效果显示"
+msgstr "{n} định dạng được hiển thị gần đúng"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 种嵌入字体未使用，以系统字体代替"
+msgstr "{n} phông chữ nhúng không được dùng, thay bằng phông chữ hệ thống"
+
+#: ariadne-read/src/office/publisher.rs
+msgid "{n} 篇文字超出文本框，超出部分未显示"
+msgstr "{n} văn bản vượt quá hộp văn bản, phần thừa không được hiển thị"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "Access 数据库"
+msgstr "Cơ sở dữ liệu Access"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张表"
+msgstr "{n} bảng"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个查询"
+msgstr "{n} truy vấn"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[无法读取]"
+msgstr "[Không đọc được]"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "查询"
+msgstr "Truy vấn"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 张链接表"
+msgstr "{n} bảng liên kết"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源文件"
+msgstr "Tệp nguồn"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "来源表"
+msgstr "Bảng nguồn"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "连接信息"
+msgstr "Thông tin kết nối"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "链接表"
+msgstr "Bảng liên kết"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "隐藏的表：{names}"
+msgstr "Bảng ẩn: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "数据库不包含任何表"
+msgstr "Cơ sở dữ liệu không chứa bảng nào"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "无法读取的表：{names}"
+msgstr "Bảng không đọc được: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "以下表可能缺少部分记录：{names}"
+msgstr "Các bảng sau có thể thiếu một số bản ghi: {names}"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "文件已损坏，仅显示可读取的部分"
+msgstr "Tệp bị hỏng; chỉ hiển thị phần đọc được"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "{n} 个窗体、报表、宏或模块不支持显示"
+msgstr "Không hỗ trợ hiển thị {n} biểu mẫu, báo cáo, macro hoặc mô-đun"
+
+#: ariadne-read/src/office/records/access.rs
+msgid "[后续内容无法读取]"
+msgstr "[Không đọc được phần còn lại]"
 
 #: ariadne-read/src/office/records/columns.rs
 msgid "由 {app} 写出"
@@ -1977,16 +2441,8 @@ msgid "数据库仅包含无法读取的虚拟表（如全文索引）"
 msgstr "Cơ sở dữ liệu chỉ chứa các bảng ảo không thể đọc (chẳng hạn như chỉ mục toàn văn)"
 
 #: ariadne-read/src/office/records/sqlite.rs
-msgid "数据库不包含任何表"
-msgstr "Cơ sở dữ liệu không chứa bảng nào"
-
-#: ariadne-read/src/office/records/sqlite.rs
 msgid "SQLite 数据库"
 msgstr "Cơ sở dữ liệu SQLite"
-
-#: ariadne-read/src/office/records/sqlite.rs
-msgid "{n} 张表"
-msgstr "{n} bảng"
 
 #: ariadne-read/src/office/records/sqlite.rs
 msgid "{n} 个视图"
@@ -2102,10 +2558,6 @@ msgid "取消{name}"
 msgstr "Bỏ {name}"
 
 #: ariadne-read/src/office/shapes.rs
-msgid "文档中的部分内容不受支持，未显示"
-msgstr "Một số nội dung trong tài liệu không được hỗ trợ và không được hiển thị"
-
-#: ariadne-read/src/office/shapes.rs
 msgid "暂不支持显示此内容"
 msgstr "Chưa hỗ trợ hiển thị nội dung này"
 
@@ -2212,10 +2664,6 @@ msgstr "Văn bản HTML nhúng chỉ được hiển thị với kiểu cơ bả
 #: ariadne-read/src/partial.rs
 msgid "内嵌的脚本未运行"
 msgstr "Các tập lệnh được nhúng không được chạy"
-
-#: ariadne-read/src/partial.rs
-msgid "文件已损坏，仅显示可读取的部分"
-msgstr "Tệp bị hỏng; chỉ hiển thị phần đọc được"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内嵌的 HTML 内容未显示"
@@ -2454,8 +2902,8 @@ msgid "仅显示文件内嵌的预览图，暂不支持读取其内容"
 msgstr "Chỉ hiển thị ảnh xem trước được nhúng trong tệp. Chưa hỗ trợ đọc nội dung tệp"
 
 #: ariadne-read/src/partial.rs
-msgid "不支持播放 Flash 动画，仅显示第一帧"
-msgstr "Không hỗ trợ phát hoạt hình Flash, chỉ hiển thị khung hình đầu tiên"
+msgid "无法使用 Microsoft Edge 播放 Flash 动画，当前仅显示第一帧"
+msgstr "Không thể dùng Microsoft Edge để phát hoạt ảnh Flash. Hiện chỉ hiển thị khung hình đầu tiên"
 
 #: ariadne-read/src/partial.rs
 msgid "部分内容未显示"
@@ -2604,16 +3052,16 @@ msgid "网页排版失败（{why}）"
 msgstr "Không thể dàn trang web ({why})"
 
 #: ariadne-read/src/web.rs
+msgid "无法启动浏览器"
+msgstr "Không thể khởi động trình duyệt"
+
+#: ariadne-read/src/web.rs
 msgid "等待浏览器响应超时（{what}）"
 msgstr "Trình duyệt không phản hồi kịp thời ({what})"
 
 #: ariadne-read/src/web.rs
 msgid "无法新建页面"
 msgstr "Không thể tạo trang mới"
-
-#: ariadne-read/src/web.rs
-msgid "无法启动浏览器"
-msgstr "Không thể khởi động trình duyệt"
 
 #: ariadne-read/src/web.rs
 msgid "脚本出错"
@@ -2630,6 +3078,10 @@ msgstr "Lỗi trình duyệt"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Không có nội dung"
+
+#: ariadne-read/src/xfa.rs
+msgid "动态表单按已保存的数据显示，不运行其中的脚本"
+msgstr "Biểu mẫu động được hiển thị theo dữ liệu đã lưu; các tập lệnh trong biểu mẫu không được chạy"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -2830,6 +3282,30 @@ msgstr "Đã đến cuối, tiếp tục tìm từ đầu"
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Đã đến đầu, tiếp tục tìm từ cuối"
+
+#: ariadne/src/app/flash.rs
+msgid "动画请求的文件不可用"
+msgstr "Không có các tệp mà hoạt ảnh yêu cầu"
+
+#: ariadne/src/app/flash.rs
+msgid "{n} 个文件"
+msgstr "{n} tệp"
+
+#: ariadne/src/app/flash.rs
+msgid "无法继续后退"
+msgstr "Không thể lùi thêm nữa"
+
+#: ariadne/src/app/flash.rs
+msgid "从头播放"
+msgstr "Phát từ đầu"
+
+#: ariadne/src/app/flash.rs
+msgid "键盘已用于操作动画，按 Esc 恢复快捷键"
+msgstr "Bàn phím hiện điều khiển hoạt ảnh. Nhấn Esc để khôi phục phím tắt"
+
+#: ariadne/src/app/flash.rs
+msgid "已恢复快捷键"
+msgstr "Đã khôi phục phím tắt"
 
 #: ariadne/src/app/listing.rs
 msgid "正在打开…"
@@ -3251,10 +3727,6 @@ msgstr "Không hỗ trợ âm thanh của tệp này"
 #: ariadne/src/app/play.rs
 msgid "从 {time} 继续播放"
 msgstr "Tiếp tục phát từ {time}"
-
-#: ariadne/src/app/play.rs
-msgid "从头播放"
-msgstr "Phát từ đầu"
 
 #: ariadne/src/app/play.rs
 msgid "文件受版权保护，无法播放"
@@ -3685,6 +4157,10 @@ msgid "电子书"
 msgstr "Sách điện tử"
 
 #: ariadne/src/editors.rs
+msgid "笔记、出版物和项目"
+msgstr "Ghi chú, ấn phẩm và dự án"
+
+#: ariadne/src/editors.rs
 msgid "其他文档"
 msgstr "Tài liệu khác"
 
@@ -3711,6 +4187,10 @@ msgstr "Cơ sở dữ liệu và bảng dữ liệu"
 #: ariadne/src/editors.rs
 msgid "专业文件"
 msgstr "Tệp chuyên ngành"
+
+#: ariadne/src/editors.rs
+msgid "Flash 动画"
+msgstr "Hoạt ảnh Flash"
 
 #: ariadne/src/editors.rs
 msgid "点云"
@@ -3926,6 +4406,10 @@ msgid "A-B 循环"
 msgstr "Lặp A-B"
 
 #: ariadne/src/keys.rs
+msgid "键盘操作动画"
+msgstr "Điều khiển hoạt ảnh bằng bàn phím"
+
+#: ariadne/src/keys.rs
 msgid "下一帧"
 msgstr "Khung hình tiếp theo"
 
@@ -4033,6 +4517,10 @@ msgstr "thao tác khác"
 msgctxt "按键"
 msgid "空格"
 msgstr "Dấu cách"
+
+#: ariadne/src/loader.rs
+msgid "内存不足，无法打开此文件；文件可能过大或已损坏"
+msgstr "Không đủ bộ nhớ để mở tệp này; tệp có thể quá lớn hoặc bị hỏng"
 
 #: ariadne/src/loader.rs
 msgid "解码时出错，文件可能已损坏"
@@ -4926,10 +5414,6 @@ msgstr "Ngày sửa đổi (mới nhất trước)"
 #: ariadne/src/settings.rs
 msgid "大小（从大到小）"
 msgstr "Kích thước (lớn nhất trước)"
-
-#: ariadne/src/settings.rs
-msgid "类型"
-msgstr "Loại"
 
 #: ariadne/src/settings.rs
 msgid "切换范围"
@@ -6036,6 +6520,10 @@ msgid "窗宽和窗位"
 msgstr "Độ rộng và mức cửa sổ"
 
 #: ariadne/ui/app.slint
+msgid "取消静音"
+msgstr "Bật tiếng"
+
+#: ariadne/ui/app.slint
 msgid "自动旋转"
 msgstr "Tự động xoay"
 
@@ -6283,10 +6771,6 @@ msgstr "Lát cắt hiện tại"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Tốc độ phát"
-
-#: ariadne/ui/desks.slint
-msgid "取消静音"
-msgstr "Bật tiếng"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"

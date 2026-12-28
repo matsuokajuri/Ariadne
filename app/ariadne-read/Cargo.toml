@@ -64,6 +64,14 @@ quick-xml = "0.41"
 resvg = { version = "0.48", default-features = false }
 png = "0.18"
 specular-cfb = { path = "../../crates/formats/specular-cfb" }
+# Access 数据库。
+specular-jet = { path = "../../crates/formats/specular-jet" }
+# Project 计划。
+specular-project = { path = "../../crates/formats/specular-project" }
+# Publisher 出版物。
+specular-publisher = { path = "../../crates/formats/specular-publisher" }
+# OneNote 笔记本。
+specular-onenote = { path = "../../crates/formats/specular-onenote" }
 # 开放文档：自己排版，形状的公式用它算；没有 Edge 时整个交给它。
 specular-odf = { path = "../../crates/formats/specular-odf" }
 encoding_rs = "0.8"
@@ -82,7 +90,7 @@ syntect = { version = "5.3", default-features = false, features = ["parsing", "r
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Time"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Time"] }
 
 [dev-dependencies]
 specular-video = { path = "../../crates/specular-video" }

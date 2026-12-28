@@ -162,7 +162,7 @@ fn label_places() {
 #[test]
 fn shapes_and_what_is_not_known() {
     let known = vertex("a", "", "shape=parallelogram;", [0, 0, 100, 50]);
-    let other = vertex("b", "", "shape=mxgraph.aws4.ec2;", [0, 100, 100, 50]);
+    let other = vertex("b", "", "shape=mxgraph.nowhere.box;", [0, 100, 100, 50]);
     assert_eq!(read(&known).approximated, 0);
     assert_eq!(read(&(known + &other)).approximated, 1);
     // A quarter turn: a triangle that points down.
@@ -185,6 +185,189 @@ fn shapes_and_what_is_not_known() {
         (tip.x - 120.0).abs() < 1e-6 && (tip.y - 180.0).abs() < 1e-6,
         "{tip:?}"
     );
+}
+
+#[test]
+fn library_shapes() {
+    let ops = |style: &str| {
+        let d = read(&vertex("a", "", style, [0, 0, 80, 80]));
+        assert_eq!(d.approximated, 0, "{style}");
+        // Without the frame.
+        let mut ops = d.pages.into_iter().next().unwrap().ops;
+        ops.remove(0);
+        ops
+    };
+    let fills = |ops: &[Op]| -> Vec<(Rgba, Rect)> {
+        ops.iter()
+            .filter_map(|o| match o {
+                Op::Fill {
+                    path,
+                    paint: Paint::Solid(c),
+                    ..
+                } => {
+                    let at = Vec2::new(-crate::MARGIN, -crate::MARGIN);
+                    Some((*c, path.bounding_box() + at))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let (orange, white) = ([0xED, 0x71, 0, 255], [255; 4]);
+    // An icon on its ground, in the colour of the lines.
+    let f = fills(&ops(
+        "shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ec2;fillColor=#ED7100;strokeColor=#ffffff;",
+    ));
+    assert_eq!((f.len(), f[0].0, f[1].0), (2, orange, white));
+    assert_eq!(f[0].1, Rect::new(0.0, 0.0, 80.0, 80.0));
+    assert!(f[1].1.x0 >= 8.0 - 1e-6 && f[1].1.y1 <= 72.0 + 1e-6 && f[1].1.width() > 40.0);
+    // A stencil by itself keeps its proportions.
+    let f = fills(&ops(
+        "shape=mxgraph.aws4.ec2_instance_contents;fillColor=#ED7100;strokeColor=none;",
+    ));
+    assert!(f.iter().all(|f| f.0 == orange) && !f.is_empty());
+    // One that has colours of its own over the style's.
+    let o = ops("shape=mxgraph.cisco.routers.router;fillColor=#036897;strokeColor=#ffffff;");
+    let f = fills(&o);
+    assert!(f.iter().any(|f| f.0 == [3, 0x68, 0x97, 255]) && f.iter().any(|f| f.0 == white));
+    assert!(o.iter().any(|o| matches!(o, Op::Stroke { .. })));
+    // A round ground for a router, a square one for a switch.
+    for (icon, round) in [("router", true), ("l2_switch", false)] {
+        let f = fills(&ops(&format!(
+            "shape=mxgraph.cisco19.rect;prIcon={icon};fillColor=#FAFAFA;strokeColor=#005073;"
+        )));
+        assert_eq!(f[0].0, [250, 250, 250, 255]);
+        assert!(f.iter().any(|f| f.0 == [0, 0x50, 0x73, 255]), "{icon}");
+        assert!((f[0].1.width() - 80.0).abs() < 0.1, "{icon} {round}");
+    }
+    // Sizes from the style, and from the shape where it has none.
+    let hole = |style: &str| {
+        let o = ops(style);
+        let Some(Op::Fill { path, .. }) = o.first() else {
+            panic!()
+        };
+        let own = path.elements().iter().filter_map(|e| e.end_point());
+        let ys: Vec<f64> = own.map(|p| p.y - crate::MARGIN).collect();
+        ys
+    };
+    assert!(hole("shape=mxgraph.basic.donut;dx=25;").contains(&25.0));
+    // A line pattern that never moves on ends all the same.
+    ops("shape=mxgraph.basic.patternFillRect;fillStyle=diag;step=0;");
+    ops("shape=mxgraph.basic.polygon;polyCoords=[[0,0],[1,0.5],[0,1]];");
+    // Turned to the left: the head of the arrow is on top.
+    let up = hole("shape=mxgraph.arrows2.arrow;dy=0.6;dx=40;direction=north;");
+    assert!(up.iter().any(|y| y.abs() < 1e-6));
+}
+
+#[test]
+fn a_stencil_in_the_file() {
+    let packed = "fVJRbsMgDD0Nn5EoLAeYuu4eLnVSVAqRoU220w9qtoZo6k/gPdsv9sNC7+MZJhRKerii0B9CqTD7/M3UzHgnJeMz475CiBOaxNwdyMLRIUdionDB2Z5SLVGF1weh90cwl5HCzZ8YU5FQcuG8qvzVoNdtfLJOvmylh0DYYOscd/ZXVSgTXKAsy+dDWig9DFLK5g8TlGnK7Rru+LrnWuKsXyX2babq16lAJodoaWKS2ly5dLDY2FFIkGzwTQMOaMQu63SDg7EJxRlxWtG7qrYx9t/GjAsR1zY/fSjuPa0MPkX7XeZ9HFV6LZVwSbwdHH3P4Ni0srHo7XfTnB3rsAZ9Qtq8/PalM8VrrQ8/";
+    let style = format!("shape=stencil({packed});fillColor=#00ff00;");
+    let d = read(&vertex("a", "", &style, [0, 0, 200, 100]));
+    assert_eq!(d.approximated, 0);
+    let ops = &d.pages[0].ops[1..];
+    let kinds: Vec<&str> = ops
+        .iter()
+        .map(|o| match o {
+            Op::Fill {
+                paint: Paint::Solid([0, 255, 0, 255]),
+                ..
+            } => "green",
+            Op::Fill {
+                paint: Paint::Solid([255, 0, 0, 255]),
+                ..
+            } => "red",
+            Op::Stroke { stroke, .. } if stroke.width == 4.0 => "line",
+            Op::Text(_) => "text",
+            _ => "?",
+        })
+        .collect();
+    assert_eq!(kinds, ["green", "line", "red", "text"]);
+    assert_eq!(texts(&d)[0].0, "A b");
+    // A damaged one is a box.
+    let d = read(&vertex("a", "", "shape=stencil(AAAA);", [0, 0, 20, 10]));
+    assert_eq!(d.approximated, 1);
+}
+
+/// A stencil of these steps, as a style has it: neither compressed nor short.
+fn packed(steps: &str) -> String {
+    let xml = format!(
+        r#"<shape w="100" h="100" aspect="variable"><foreground>{steps}</foreground></shape>"#
+    );
+    let mut raw = Vec::new();
+    let parts = xml.as_bytes().chunks(0xFFFF);
+    let last = parts.len() - 1;
+    for (i, part) in parts.enumerate() {
+        let n = part.len() as u16;
+        raw.push(u8::from(i == last));
+        raw.extend(n.to_le_bytes());
+        raw.extend((!n).to_le_bytes());
+        raw.extend(part);
+    }
+    let letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::from("shape=stencil(");
+    for three in raw.chunks(3) {
+        let v = (0..3).fold(0, |v, i| v << 8 | u32::from(*three.get(i).unwrap_or(&0)));
+        for i in 0..4 {
+            out.push(if i > three.len() {
+                '='
+            } else {
+                letters[(v >> (18 - 6 * i) & 63) as usize].into()
+            });
+        }
+    }
+    out + ");"
+}
+
+/// How many elements the paths of the first page have.
+fn elements(d: &Diagram) -> usize {
+    let ops = d.pages[0].ops.iter();
+    ops.map(|o| match o {
+        Op::Fill { path, .. } | Op::Stroke { path, .. } => path.elements().len(),
+        _ => 0,
+    })
+    .sum()
+}
+
+#[test]
+fn stencils_that_would_fill_the_memory() {
+    let draw = |steps: &str| read(&vertex("a", "", &packed(steps), [0, 0, 100, 100]));
+    let d = draw(r#"<rect x="0" y="0" w="100" h="100"/><fillstroke/>"#);
+    assert_eq!((d.approximated, d.pages[0].ops.len()), (0, 1 + 2));
+    // Sizes no drawing has: curves of them are made of ever more pieces.
+    for steps in [
+        r#"<ellipse x="0" y="0" w="1e36" h="1"/><stroke/>"#,
+        r#"<path><move x="0" y="0"/><arc rx="1e36" ry="100" x-axis-rotation="0" large-arc-flag="1" sweep-flag="1" x="0" y="100"/></path><stroke/>"#,
+        r#"<roundrect x="0" y="0" w="1e300" h="1e300" arcsize="50"/><stroke/>"#,
+        r#"<path><move x="1e300" y="-1e300"/><line x="1e308" y="0"/></path><stroke/>"#,
+    ] {
+        let d = draw(steps);
+        assert!(elements(&d) < 20_000, "{steps}: {}", elements(&d));
+        assert!(d.pages[0].size.0.is_finite() && d.pages[0].size.1.is_finite());
+    }
+    // A long path drawn again and again is left out, and counts.
+    let line = r#"<line x="9" y="9"/>"#.repeat(4000);
+    let d = draw(&format!(
+        r#"<path><move x="0" y="0"/>{line}</path>{}"#,
+        "<stroke/>".repeat(4000)
+    ));
+    assert_eq!(d.approximated, 1);
+    assert!(elements(&d) < 100);
+    // Closing what is closed adds nothing.
+    let d = draw(&format!(
+        r#"<path><move x="0" y="0"/><line x="9" y="9"/>{}</path><stroke/>"#,
+        "<close/>".repeat(1000)
+    ));
+    assert!(elements(&d) < 20);
+}
+
+#[test]
+fn an_icon_the_library_does_not_have() {
+    let draw = |icon: &str| {
+        let style = format!("shape=mxgraph.aws4.resourceIcon;resIcon={icon};fillColor=#ED7100;");
+        read(&vertex("a", "", &style, [0, 0, 78, 78])).approximated
+    };
+    assert_eq!(draw("mxgraph.aws4.lambda"), 0);
+    assert_eq!(draw("mxgraph.aws4.no_such_thing"), 1);
 }
 
 #[test]

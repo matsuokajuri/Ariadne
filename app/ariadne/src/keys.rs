@@ -169,6 +169,15 @@ fn film(d: Desk) -> bool {
     d == Desk::Video
 }
 
+/// 能一帧帧看的。
+fn frames(d: Desk) -> bool {
+    matches!(d, Desk::Video | Desk::Flash)
+}
+
+fn flash(d: Desk) -> bool {
+    d == Desk::Flash
+}
+
 /// 可能有好几条音轨的。
 fn hears(d: Desk) -> bool {
     matches!(d, Desk::Video | Desk::Music)
@@ -265,7 +274,7 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 "k_play",
                 key!("播放/暂停"),
                 Act::PlayPause,
-                desk::plays,
+                desk::moves,
                 &["空格"],
             ),
             command(
@@ -280,24 +289,24 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 "k_head",
                 key!("从头播放"),
                 Act::Start,
-                desk::plays,
+                desk::moves,
                 &["Home"],
             ),
             command(
                 "k_louder",
                 key!("增大音量"),
                 Act::VolumeUp,
-                desk::plays,
+                desk::moves,
                 &["↑"],
             ),
             command(
                 "k_softer",
                 key!("减小音量"),
                 Act::VolumeDown,
-                desk::plays,
+                desk::moves,
                 &["↓"],
             ),
-            command("k_mute", key!("静音"), Act::Mute, desk::plays, &["M"]),
+            command("k_mute", key!("静音"), Act::Mute, desk::moves, &["M"]),
             command(
                 "k_faster",
                 key!("加快播放"),
@@ -319,8 +328,15 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 desk::plays,
                 &["B"],
             ),
-            command("k_frame", key!("下一帧"), Act::Frame(true), film, &["."]),
-            command("k_unframe", key!("上一帧"), Act::Frame(false), film, &[","]),
+            command("k_keyed", key!("键盘操作动画"), Act::Keyed, flash, &["K"]),
+            command("k_frame", key!("下一帧"), Act::Frame(true), frames, &["."]),
+            command(
+                "k_unframe",
+                key!("上一帧"),
+                Act::Frame(false),
+                frames,
+                &[","],
+            ),
             command("k_subs", key!("字幕"), Act::Subtitles, film, &["V"]),
             command(
                 "k_late",
@@ -446,7 +462,7 @@ pub const GROUPS: &[(Key, &[Command])] = &[
     ),
 ];
 
-const DESKS: [Desk; 15] = [
+const DESKS: [Desk; 16] = [
     Desk::Empty,
     Desk::Picture,
     Desk::Slides,
@@ -462,6 +478,7 @@ const DESKS: [Desk; 15] = [
     Desk::Video,
     Desk::Music,
     Desk::Midi,
+    Desk::Flash,
 ];
 
 fn commands() -> impl Iterator<Item = &'static Command> {
@@ -666,7 +683,8 @@ mod tests {
         assert_eq!(want(&none, "k_page", "↓"), Some("其他操作".into()));
         // 不会同时用到的可以一样。
         assert_eq!(want(&none, "k_ruler", "V"), None);
-        assert_eq!(want(&none, "k_mute", "K"), None);
+        assert_eq!(want(&none, "k_mute", "K"), Some("键盘操作动画".into()));
+        assert_eq!(want(&none, "k_subs", "K"), None);
         // 让出来的键别人能用。
         let own = Own::from([("k_full".to_owned(), "G".to_owned())]);
         assert_eq!(want(&own, "k_mute", "F"), None);

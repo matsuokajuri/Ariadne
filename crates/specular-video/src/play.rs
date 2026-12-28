@@ -1354,6 +1354,11 @@ impl VideoFrames {
                         break;
                     };
                     let beside = self.clip.track.alpha.get(self.next_sample);
+                    let (clip, here) = (&self.clip, self.next_sample);
+                    let next = |n: usize| {
+                        let s = clip.track.samples.get(here.checked_add(n)?)?;
+                        clip.track.sample_data(&clip.data, s)
+                    };
                     self.next_sample += 1;
                     let veil = self
                         .veil
@@ -1364,7 +1369,7 @@ impl VideoFrames {
                             let b = self.clip.data.get(from..from + len as usize)?;
                             d.decode(b).ok()?
                         });
-                    if let Some(f) = dec.decode(bytes)? {
+                    if let Some(f) = dec.decode_with(bytes, &next)? {
                         // Another size or depth than the picture's: no use.
                         let fits = |v: &VideoFrame| {
                             (v.width, v.height, v.bit_depth) == (f.width, f.height, f.bit_depth)
@@ -1745,8 +1750,10 @@ impl Frames for VideoFrames {
             .track
             .samples
             .iter()
-            .filter(|s| s.sync)
-            .filter_map(|s| self.order.binary_search(&s.cts).ok())
+            .enumerate()
+            .filter(|(_, s)| s.sync)
+            .filter_map(|(j, _)| self.good_from(j))
+            .filter_map(|cts| self.order.binary_search(&cts).ok())
             .filter_map(|k| u32::try_from(k).ok())
             .collect();
         out.sort_unstable();
@@ -1863,9 +1870,17 @@ impl VideoFrames {
         let i = i.min(samples.len().saturating_sub(1));
         let key = (0..=i)
             .rev()
-            .find(|&j| samples[j].sync && samples[j].cts <= cts)
+            .find(|&j| samples[j].sync && self.good_from(j).is_some_and(|c| c <= cts))
             .unwrap_or(0);
         (self.recovery_key(key, i, cts), i)
+    }
+
+    /// The first composition time decoding from the sync sample `j` serves; the first sample
+    /// of all serves every one.
+    fn good_from(&self, j: usize) -> Option<i64> {
+        let track = &self.clip.track;
+        let late = if j == 0 { 0 } else { track.settles };
+        Some(track.samples.get(j.checked_add(late)?)?.cts)
     }
 
     /// The last frame stays for `more` longer (the sound goes on after it).

@@ -1510,6 +1510,9 @@ impl Word {
                 r2(r.size() * 0.8)
             );
         } else if !text.is_empty() {
+            if l.kind == "bullet" {
+                text = draw::dingbats(&self.font(&r, false, look)[0], &text);
+            }
             self.put(&text, &r, place, look, kit, &mut html);
         }
         html = html.replace("text-decoration", "x-text-decoration");
@@ -2061,16 +2064,13 @@ impl Word {
                         .and_then(char::from_u32);
                     if let Some(c) = c {
                         let mut css = self.run_css(&run, false, place, look);
-                        let _ = write!(
-                            css,
-                            "font-family:{};",
-                            draw::family(&[k.at("font").unwrap_or("Symbol")])
-                        );
+                        let font = k.at("font").unwrap_or("Symbol");
+                        let _ = write!(css, "font-family:{};", draw::family(&[font]));
                         let _ = write!(
                             s,
                             r#"<span class="t {}">{}</span>"#,
                             kit.class(&css),
-                            escape(&c.to_string())
+                            escape(&draw::dingbats(font, &c.to_string()))
                         );
                     }
                 }

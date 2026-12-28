@@ -1,4 +1,4 @@
-//! EPUB 2 and 3 books.
+//! EPUB 2 and 3 books, and others rewritten as such (Mobipocket, Kindle, FictionBook).
 //!
 //! [`Book::open`] reads the package only (container, OPF, table of contents, encryption):
 //! metadata, cover and contents come at once, and a book locked with DRM is refused with the
@@ -28,7 +28,8 @@ use specular_archive::{Archive, ByteSource};
 
 pub use convert::fb2::is_fb2;
 pub use convert::html::{HtmlDoc, HtmlSection, escape as html_escape};
-pub use convert::mobi::{is_kfx, is_mobi};
+pub use convert::kfx::is_kfx;
+pub use convert::mobi::is_mobi;
 pub use convert::{Builder, Toc};
 pub use fonts::{PlatformFonts, platform_fonts, use_platform_fonts};
 pub use layout::{LinkTo, Pages, TextLine};
@@ -241,6 +242,15 @@ impl Default for PageSetup {
     }
 }
 
+/// What a book has that did not get onto its pages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Unshown {
+    /// The file ends too early: what came is shown.
+    pub truncated: bool,
+    /// Parts that are missing, damaged or of a kind that isn't known.
+    pub parts: usize,
+}
+
 /// Whether `bytes` look like an EPUB: a ZIP whose first entry is `mimetype` holding
 /// `application/epub+zip`, or a ZIP whose directory names `META-INF/container.xml` and an
 /// `.opf` package.
@@ -273,6 +283,7 @@ pub(crate) struct Inner {
     charset: Option<&'static encoding_rs::Encoding>,
     /// The set a book rewritten as EPUB was in ([`Book::charset`]).
     was_in: Option<&'static encoding_rs::Encoding>,
+    unshown: Unshown,
 }
 
 /// An entry's bytes, with the memory budget's share of them: the reservation is held as
@@ -360,6 +371,13 @@ impl Inner {
         let mut d = read_part(&self.archive, i, max)?;
         if let Some(o) = self.pkg.obfuscated.get(path) {
             o.undo(&mut d.bytes);
+        }
+        // Kindle books have pictures in JPEG XR, which browsers can't show.
+        if convert::kfx::is_jxr(&d.bytes)
+            && let Some(png) = convert::kfx::jxr_to_png(&d.bytes)
+            && (d.held.grow(png.len().saturating_sub(d.bytes.len()) as u64)).is_ok()
+        {
+            d.bytes = png;
         }
         Some(recoded(d, path, self.charset))
     }
@@ -457,13 +475,19 @@ impl Book {
     /// Opens a Mobipocket, Kindle (MOBI, AZW, AZW3) or PalmDOC book, rewritten as EPUB.
     pub fn open_mobi(data: &[u8], opts: &Options) -> Result<Book, Error> {
         let (epub, was_in) = convert::mobi::to_epub(data, opts.charset)?;
-        Book::package(epub, opts, was_in)
+        Book::package(epub, opts, was_in, Unshown::default())
+    }
+
+    /// Opens a Kindle KFX book, rewritten as EPUB.
+    pub fn open_kfx(data: &[u8], opts: &Options) -> Result<Book, Error> {
+        let (epub, unshown) = convert::kfx::to_epub(data)?;
+        Book::package(epub, opts, None, unshown)
     }
 
     /// Opens a FictionBook 2 book (FB2, or one zipped alone), rewritten as EPUB.
     pub fn open_fb2(data: &[u8], opts: &Options) -> Result<Book, Error> {
         let (epub, was_in) = convert::fb2::to_epub(data, opts.charset)?;
-        Book::package(epub, opts, was_in)
+        Book::package(epub, opts, was_in, Unshown::default())
     }
 
     /// Opens a document another reader wrote as XHTML (Markdown, RTF), packaged as EPUB.
@@ -473,13 +497,14 @@ impl Book {
 
     /// Reads the package of the EPUB in `data` (no page is laid out).
     pub fn open(data: impl ByteSource, opts: &Options) -> Result<Book, Error> {
-        Book::package(data, opts, None)
+        Book::package(data, opts, None, Unshown::default())
     }
 
     fn package(
         data: impl ByteSource,
         opts: &Options,
         was_in: Option<&'static encoding_rs::Encoding>,
+        unshown: Unshown,
     ) -> Result<Book, Error> {
         let how = specular_archive::Options {
             limits: opts.archive.clone(),
@@ -518,6 +543,7 @@ impl Book {
                 pkg,
                 charset: opts.charset,
                 was_in,
+                unshown,
             }),
         })
     }
@@ -650,6 +676,12 @@ impl Book {
     /// ([`decode_named`]). An EPUB's documents may each be in their own.
     pub fn was_in(&self) -> Option<&'static encoding_rs::Encoding> {
         self.inner.was_in
+    }
+
+    /// What of a book in another format is not in the EPUB it was rewritten as. Pictures that
+    /// are missing are known when pages are drawn ([`Pages::lost_images`]).
+    pub fn unshown(&self) -> Unshown {
+        self.inner.unshown
     }
 
     /// Lays the book out into pages. Slow for long books (all of the text is shaped);

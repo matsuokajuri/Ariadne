@@ -103,36 +103,36 @@ Chức năng giải mã do các thư viện của [Specular](https://github.com/
 | | Đã kiểm thử | Chưa kiểm thử từng mục |
 |---|---|---|
 | **Ảnh** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, tệp AI phiên bản cũ, tệp RAW của máy ảnh |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 và G2, Theora, VVC, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson và các định dạng khác, tổng cộng hơn sáu mươi<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, video trong SWF | RealVideo 8–10 và HD (hầu hết các tệp RMVB), phụ đề trong bản ghi truyền hình |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 và G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson và các định dạng khác, tổng cộng hơn sáu mươi<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 và HD (hầu hết các tệp RMVB), phụ đề trong bản ghi truyền hình |
 | **Âm thanh** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
 | **MIDI** | MID, KAR, RMI | |
 | **Danh sách phát** | M3U, M3U8, PLS, XSPF (chỉ hỗ trợ tệp cục bộ; địa chỉ mạng bị bỏ qua) | |
-| **Tài liệu** | PDF, EPUB, MOBI, AZW3, FB2, CHM, DjVu, XPS, TXT, Markdown | |
-| **Tài liệu văn phòng** | Word, Excel, PowerPoint (mọi định dạng từ phiên bản 97 đến nay, bao gồm XLSB và các định dạng XML của phiên bản 2003), RTF, CSV, ODT, ODS, ODP | Định dạng riêng của WPS Office |
-| **Bảng dữ liệu** | SQLite, DBF, Parquet, Arrow | |
+| **Tài liệu** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
+| **Tài liệu văn phòng** | Word, Excel, PowerPoint (mọi định dạng từ Word 2.0, Excel 97 và PowerPoint 95 đến nay, bao gồm XLSB và các định dạng XML của phiên bản 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Định dạng riêng của WPS Office |
+| **Bảng dữ liệu** | SQLite, Access, DBF, Parquet, Arrow | |
 | **Trang web và mã nguồn** | HTML, MHTML, Jupyter, JSON, các ngôn ngữ lập trình phổ biến | |
 | **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
 | **Bản vẽ và bản đồ** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
 | **Phông chữ** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5 | |
+| **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
 
 - Word, PowerPoint, RTF, ODT, ODP và trang web được dàn trang trong nền bằng trình duyệt Edge có sẵn trong Windows. Quá trình dàn trang không truy cập mạng, vì vậy hình ảnh bên ngoài trong trang web không được hiển thị. Công thức trong tệp Markdown và Jupyter cũng do Edge dàn trang; công thức có lệnh không được hỗ trợ được hiển thị dưới dạng văn bản gốc.
+- Hoạt ảnh Flash, biểu đồ Mermaid và biểu mẫu PDF động (XFA) được hiển thị bằng Ruffle, Mermaid và PDF.js đi kèm chương trình, chạy trong nền bằng Edge và cũng không truy cập mạng. Biểu mẫu động được hiển thị theo dữ liệu đã lưu; tập lệnh trong biểu mẫu không được chạy.
 - WMV và WMA sử dụng bộ giải mã có sẵn trong Windows. Trên các phiên bản Windows N, trước tiên cần cài đặt Gói Tính năng Phương tiện (Media Feature Pack) của Microsoft.
 - Phông chữ không được nhúng trong tệp PDF hoặc EPS sẽ được thay thế bằng phông chữ đã cài đặt trên hệ thống: ưu tiên phông chữ cùng tên, nếu không có thì chọn phông chữ tương tự dựa trên hệ chữ viết và kiểu dáng. Quy tắc này cũng áp dụng cho văn bản dọc.
-- Nếu tệp PDF không đầy đủ, chẳng hạn do quá trình tải xuống bị gián đoạn, các trang có trong tệp vẫn được hiển thị kèm thông báo về phần còn thiếu. Nếu phần hiện có không chứa thông tin trang thì không thể mở tệp.
+- Nếu tệp PDF, EPUB, MOBI, AZW3, WebP hoặc Office không đầy đủ, chẳng hạn do quá trình tải xuống bị gián đoạn, nội dung có trong tệp vẫn được hiển thị kèm thông báo về phần còn thiếu. Nếu phần hiện có không đủ để hiển thị thì không thể mở tệp.
+- Để mở tệp PDF được mã hóa bằng chứng chỉ, chứng chỉ tương ứng phải có trong kho chứng chỉ của Windows và khóa riêng của chứng chỉ phải dùng được mà không cần nhập mã PIN.
 - Tệp EPS, PS và AI phiên bản cũ được kết xuất trong nền bằng [Ghostscript](https://www.ghostscript.com). Chương trình này không thể truy cập các tệp khác của bạn và [cần được biên dịch riêng](#biên-dịch).
 - Khối đặc 3D trong tệp DWG được hiển thị dưới dạng khung dây. Công thức Excel hiển thị kết quả đã lưu trong tệp.
 
-Hầu hết các tệp RMVB sử dụng RealVideo 8–10 và HD, nhưng hiện không có phim thực tế nào ở các định dạng này được cung cấp công khai để kiểm thử. Cho đến nay, việc giải mã mới chỉ được so sánh với FFmpeg theo từng khung hình bằng dữ liệu tổng hợp, và kết quả hoàn toàn trùng khớp. Nếu gặp tệp không phát được, vui lòng [báo cáo sự cố](https://github.com/matsuokajuri/Ariadne/issues).
+Hầu hết các tệp RMVB sử dụng RealVideo 8–10 và HD, nhưng hiện không có phim thực tế nào ở các định dạng này được cung cấp công khai để kiểm thử. Cho đến nay, việc giải mã mới chỉ được so sánh với FFmpeg theo từng khung hình bằng dữ liệu tổng hợp, và kết quả hoàn toàn trùng khớp. Dolby Vision Profile 5 cũng không có phim thực tế nào được cung cấp công khai. Nếu gặp tệp không phát được, vui lòng [báo cáo sự cố](https://github.com/matsuokajuri/Ariadne/issues).
 
 **Chưa hỗ trợ**:
 
-- Tài liệu của Word 95, PowerPoint 95 và các phiên bản cũ hơn; tệp OneNote, Publisher, Project và Access.
-- Tệp được bảo vệ bản quyền (DRM), tài liệu Office được bảo vệ bằng tính năng quản lý quyền của Microsoft và tệp PDF được mã hóa bằng chứng chỉ.
-- Hoạt ảnh Flash chỉ hiển thị khung hình đầu tiên (video trong tệp SWF vẫn phát được). Đối với biểu mẫu PDF động (XFA), chương trình chỉ hiển thị thông báo, không hiển thị nội dung.
-- CZI của Zeiss, BRAW của Blackmagic, R3D của RED, bản đồ ECW và MrSID: thiếu tệp mẫu để kiểm thử hoặc điều khoản giấy phép không cho phép.
-- Video được mã hóa bằng EVC, AVS2 hoặc AVS3.
-- Sách điện tử định dạng Kindle KFX. Biểu đồ Mermaid trong Markdown được hiển thị dưới dạng văn bản gốc.
+- Tệp được bảo vệ bản quyền (DRM) và tài liệu Office được bảo vệ bằng tính năng quản lý quyền của Microsoft.
+- BRAW của Blackmagic, R3D của RED, bản đồ ECW và MrSID: điều khoản giấy phép không cho phép.
+- Biểu mẫu, báo cáo, macro và mô-đun trong cơ sở dữ liệu Access, cùng biểu đồ bản đồ trong tài liệu Office.
+- Video AVS2 mã hóa theo trường và video AVS3 giai đoạn 2.
 
 Khi nội dung của tệp không thể được đọc đầy đủ (chẳng hạn chỉ có ảnh xem trước, thiếu phông chữ hoặc một số hình không hiển thị), dấu “Nội dung không đầy đủ” xuất hiện bên cạnh tên tệp; di chuột lên dấu này để xem lý do. Chương trình không có kế hoạch hỗ trợ tệp nén.
 

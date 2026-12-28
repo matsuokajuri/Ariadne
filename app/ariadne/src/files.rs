@@ -39,7 +39,7 @@ pub const VIDEO: &[Part] = &[
         key!("其他格式"),
         key!("视频"),
         " f4v mk3d divx asf trp tp m2t mpe m1v m2v ogv ogm 3g2 mxf dv wtv nut y4m ivf amv \
-h264 264 h265 hevc 265 ",
+h264 264 h265 hevc 265 vvc evc avs2 avs3 ",
     ),
 ];
 
@@ -110,7 +110,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("电子书"),
         key!("电子书"),
-        " epub mobi azw azw3 fb2 chm ",
+        " epub mobi azw azw3 prc kfx fb2 chm ",
     ),
     part(
         key!("文字文档"),
@@ -127,22 +127,29 @@ pub const PAPER: &[Part] = &[
         key!("幻灯片"),
         " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
     ),
+    part(
+        key!("笔记、出版物和项目"),
+        key!("文档"),
+        " one onetoc2 pub mpp mpt ",
+    ),
     part(key!("绘图和公式"), key!("文档"), " odg otg fodg odf "),
 ];
 
-/// 三维、图纸、地图、字体，和医学、天文、显微镜的数据。
+/// 三维、动画、图纸、地图、字体，和医学、天文、显微镜的数据。
 pub const SPECIAL: &[Part] = &[
     part(
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep splat spz ",
     ),
+    part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
     part(key!("分子和晶体"), key!("分子结构"), " pdb cif mol sdf "),
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf gds gbr gerber kicad_pcb kicad_sch sch vsd vsdx vdx drawio excalidraw ",
+        " dwg dxf gds gbr gerber kicad_pcb kicad_sch sch vsd vsdx vdx drawio excalidraw \
+mmd mermaid ",
     ),
     part(
         key!("地图和轨迹"),
@@ -157,7 +164,7 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi ",
     ),
 ];
 
@@ -177,7 +184,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("数据库和数据表"),
         key!("数据"),
-        " sqlite sqlite3 db3 dbf parquet feather arrow ",
+        " mdb accdb sqlite sqlite3 db3 dbf parquet feather arrow ",
     ),
 ];
 

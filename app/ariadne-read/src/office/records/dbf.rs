@@ -209,23 +209,35 @@ fn page(source: &Arc<Source>, fields: &[Field], start: usize, wide: usize, count
         if !sample.is_empty() && std::str::from_utf8(&sample).is_ok() {
             return Page::Known(encoding_rs::UTF_8);
         }
-        // 文件头写明了的，要有足够多的字才不听它的。
-        let enough = code == 0 || sample.iter().filter(|b| !b.is_ascii()).count() >= 24;
-        let guess = specular_textdoc::encoding::detect(&sample, false, None);
-        if let Some(d) = guess.filter(|_| !sample.is_empty() && enough) {
-            if crate::plain::chinese_first(d.charset, &sample) {
-                return Page::Known(encoding_rs::GBK);
-            }
-            if let specular_textdoc::Charset::Legacy(e) = d.charset
-                && (code == 0 || !e.name().starts_with("windows-"))
-            {
-                return Page::Known(e);
-            }
+        if let Some(e) = guess(&sample)
+            && (code == 0 || enough(&sample) && !e.name().starts_with("windows-"))
+        {
+            return Page::Known(e);
         }
     }
     match code {
         0 | 1252 => Page::Known(encoding_rs::WINDOWS_1252),
         n => Page::System(n),
+    }
+}
+
+/// 文件头写明了编码的，要有足够多的字才不听它的。
+pub(super) fn enough(sample: &[u8]) -> bool {
+    sample.iter().filter(|b| !b.is_ascii()).count() >= 24
+}
+
+/// 看字像是哪种编码。
+pub(super) fn guess(sample: &[u8]) -> Option<&'static encoding_rs::Encoding> {
+    if sample.is_empty() {
+        return None;
+    }
+    let d = specular_textdoc::encoding::detect(sample, false, None)?;
+    if crate::plain::chinese_first(d.charset, sample) {
+        return Some(encoding_rs::GBK);
+    }
+    match d.charset {
+        Charset::Legacy(e) => Some(e),
+        _ => None,
     }
 }
 

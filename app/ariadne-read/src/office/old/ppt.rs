@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use specular_decode::DecodeError;
 
 use super::escher::{self, Blip, Host, Props, Rec, Shape};
-use super::{NS, Parts, hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
+use super::{NS, Parts, hex, i16_at, i32_at, ppt4, ppt95, u8_at, u16_at, u32_at, wide};
 use crate::office::xml::{Package, escape};
 use crate::office::{crypt, link};
 
@@ -16,7 +16,7 @@ use crate::office::{crypt, link};
 const UNIT: f64 = 1587.5;
 
 /// 同时存成 95 和 97 两种格式的文件，97 的那份在这个文件夹里。
-pub const DUAL: &str = "PP97_DUALSTORAGE/";
+const DUAL: &str = "PP97_DUALSTORAGE/";
 
 const SHOW: &str = "ppt/presentation.xml";
 
@@ -549,16 +549,46 @@ fn directory(main: &[u8], start: usize) -> Option<Directory> {
     Some(d)
 }
 
+const SUMMARY: &str = "\u{5}SummaryInformation";
+
+/// 文件属性里写明的代码页。
+fn language(d: &[u8]) -> u16 {
+    let found = || {
+        let at = u32_at(d, 44)? as usize;
+        let list = d.get(at.checked_add(8)?..)?.chunks_exact(8).take(100);
+        let mut own = list.filter(|p| u32_at(p, 0) == Some(1));
+        u16_at(d, at.checked_add(u32_at(own.next()?, 4)? as usize + 4)?)
+    };
+    found().unwrap_or(1252)
+}
+
 pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
     let broken = || DecodeError::Malformed("not a PowerPoint document".into());
     let read = |name: &str| {
         file.read(&format!("{DUAL}{name}"))
             .or_else(|_| file.read(name))
     };
-    let mut main = read("PowerPoint Document").map_err(|_| broken())?;
+    let mut main = read("PowerPoint Document")
+        .or_else(|_| file.read("PP40"))
+        .map_err(|_| broken())?;
     let user = read("Current User").unwrap_or_default();
     let mut pictures = read("Pictures").unwrap_or_default();
-    let start = u32_at(&user, 16).unwrap_or(0) as usize;
+    let mut start = u32_at(&user, 16).unwrap_or(0) as usize;
+    let mut parts = Parts::default();
+    let four = main.starts_with(&[0xED, 0xDE, 0xAD, 0x0B]);
+    if main.starts_with(&[0x0B, 0xAD, 0xDE, 0xED]) {
+        return Err(crate::told(t!(
+            "不支持 Mac 版 PowerPoint 4.0 及更早版本的格式"
+        )));
+    }
+    if four || ppt95::sniff(&main) {
+        let page = language(&read(SUMMARY).unwrap_or_default());
+        let lift = if four { ppt4::lift } else { ppt95::lift };
+        let old = lift(&main, page).ok_or_else(broken)?;
+        (parts.lacks, parts.skipped) = (old.lacks, old.skipped);
+        start = old.start as usize;
+        main = old.main.into();
+    }
     let Directory {
         root,
         places,
@@ -585,7 +615,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         blips: Vec::new(),
         stored: HashMap::new(),
         inline: 0,
-        parts: Parts::default(),
+        parts,
         part: String::new(),
         other: HashMap::new(),
         basic: Default::default(),
@@ -671,6 +701,7 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
         }
         out
     };
+    let spoken: HashMap<u32, u32> = list(2).into_iter().map(|n| (n.1, n.0)).collect();
     let mut order = Vec::new();
     for (place, id, _) in list(1) {
         let Some(e) = get(place) else { continue };
@@ -789,6 +820,10 @@ pub fn convert(file: &specular_cfb::Cfb<'_>) -> Result<Package, DecodeError> {
             let part = format!("ppt/comments/comment{}.xml", n + 1);
             d.parts.put(&part, format!("<cmLst>{remarks}</cmLst>"));
             d.parts.link(&path, "comments", &part);
+        }
+        let notes = u32_at(atom, 16).filter(|_| !template);
+        if let Some(e) = notes.and_then(|n| get(*spoken.get(&n)?)) {
+            d.speech(&e, n + 1);
         }
         let (mut shapes, back) = drawing(&s.e);
         let own: Vec<u8> = shapes.iter().map(holder).collect();
@@ -979,6 +1014,29 @@ impl<'a> Show<'a> {
         }
         self.parts.link(&layout, "slideMaster", &master);
         layout
+    }
+
+    /// 演讲者备注。
+    fn speech(&mut self, page: &Rec<'a>, n: usize) {
+        let (shapes, _) = drawing(page);
+        let text = shapes
+            .iter()
+            .filter(|s| holder(s) == 0x0C)
+            .find_map(|s| self.words(s));
+        let Some(t) = text.filter(|t| t.text.iter().any(|c| *c > 32)) else {
+            return;
+        };
+        let part = format!("ppt/notesSlides/notesSlide{n}.xml");
+        let body = format!(
+            "<sp><nvSpPr><nvPr><ph type=\"body\"/></nvPr></nvSpPr><txBody>{}</txBody></sp>",
+            self.paragraphs(&t)
+        );
+        self.parts.put(
+            &part,
+            format!("<notes {NS}><cSld><spTree>{body}</spTree></cSld></notes>"),
+        );
+        let slide = self.part.clone();
+        self.parts.link(&slide, "notesSlide", &part);
     }
 
     fn background(&mut self, s: Shape<'a>) -> String {

@@ -440,11 +440,15 @@ fn coding(format: Format, text: &str) -> Vec<String> {
         };
         out.push(what.to_owned());
     }
+    // 有 Edge 就整个交给 Ruffle 放，上游读第一帧时没读懂的不算。
+    if format == Format::Swf && crate::flash::ready() {
+        return out;
+    }
     if format == Format::Swf {
         // “3 frames at 12 fps”：不止一帧的本来会动。
         let frames = text.find(" frames").map(|p| number(text, p));
         if frames.is_some_and(|n| n != "1" && !n.is_empty()) || text.contains("ActionScript") {
-            out.push(t!("不支持播放 Flash 动画，仅显示第一帧").into());
+            out.push(t!("无法使用 Microsoft Edge 播放 Flash 动画，当前仅显示第一帧").into());
         }
     }
     for (english, bare, counted) in IN_CODING {
