@@ -265,6 +265,8 @@ impl Browser {
                 "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion,IsolateSandboxedIframes",
                 // 视频通话那一套直接发数据包，不经过上面的代理。
                 "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+                // 几页同时排，看不见的那几页平常排在别的程序后头：电脑一忙，它们就再也轮不到了。
+                "--disable-renderer-backgrounding",
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--no-pings",
@@ -658,23 +660,32 @@ impl Typesetter {
         while pages.len() < many {
             pages.push(b.another()?);
         }
+        let mut asked = Vec::new();
+        for page in &pages {
+            for (what, how) in [
+                ("Page.enable", json!({})),
+                (
+                    "Emulation.setScriptExecutionDisabled",
+                    json!({ "value": true }),
+                ),
+                ("Emulation.setEmulatedMedia", json!({ "media": "screen" })),
+                (
+                    "Fetch.enable",
+                    json!({ "patterns": [{ "urlPattern": "*" }] }),
+                ),
+            ] {
+                asked.push(json!(b.tell(page, what, how)?));
+            }
+        }
+        // 都答应了再打开东西：电脑忙的时候，网页会赶在这之前装好，就收不到它装好的消息了。
+        while !asked.is_empty() {
+            let id = b.wait(t!("页面输出"), |m| m.get("id").cloned())?;
+            asked.retain(|a| *a != id);
+        }
         let mut done: Vec<Option<Vec<u8>>> = vec![None; n];
         let mut next = 0;
         let mut benches = Vec::new();
         for page in pages {
-            b.tell(&page, "Page.enable", json!({}))?;
-            b.tell(
-                &page,
-                "Emulation.setScriptExecutionDisabled",
-                json!({ "value": true }),
-            )?;
-            b.tell(
-                &page,
-                "Emulation.setEmulatedMedia",
-                json!({ "media": "screen" }),
-            )?;
-            let all = json!({ "patterns": [{ "urlPattern": "*" }] });
-            b.tell(&page, "Fetch.enable", all)?;
             let mut d = Bench {
                 page,
                 doc: next,
