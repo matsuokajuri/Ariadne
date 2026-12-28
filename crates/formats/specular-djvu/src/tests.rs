@@ -194,6 +194,45 @@ fn indirect_document_resolves_its_files() {
     assert!(matches!(e, Error::Missing(_)), "{e}");
 }
 
+/// One page file of an indirect document, opened on its own, finds the shared files it names.
+#[test]
+fn a_page_of_an_indirect_document_opens_alone() {
+    let dir = fixture("indirect");
+    let resolver: Resolver = Arc::new(move |name: &str| {
+        let p = dir.join(name);
+        std::fs::read(p).ok().map(|v| Arc::new(v) as Bytes)
+    });
+    let opts = Options {
+        resolver: Some(resolver),
+        ..Options::default()
+    };
+    let whole = Document::open(bytes("indirect/index.djvu"), opts.clone()).unwrap();
+    let mut shared = 0;
+    for name in ["text_txt", "photo", "gray", "text_refine"] {
+        let file = format!("indirect/{name}.djvu");
+        let doc = Document::open(bytes(&file), opts.clone()).unwrap();
+        assert_eq!(doc.page_count(), 1);
+        shared += doc.components.len() - 1;
+        let page = whole
+            .components
+            .iter()
+            .filter(|c| c.kind == ComponentKind::Page)
+            .position(|c| c.name == format!("{name}.djvu"))
+            .unwrap();
+        assert_eq!(
+            render_page(&doc, 0, 1).2,
+            render_page(&whole, page, 1).2,
+            "{name}"
+        );
+        // Without the shared file its name is given.
+        let e = Document::open(bytes(&file), Options::default())
+            .unwrap()
+            .page_info(0);
+        assert!(matches!(e, Err(Error::Missing(_))), "{name}: {e:?}");
+    }
+    assert!(shared > 0);
+}
+
 #[test]
 fn text_layer_words_and_rectangles() {
     let doc = open("text_txt.djvu");

@@ -34,6 +34,8 @@ pub const MAX_COMPONENTS: usize = 1 << 16;
 const MAX_BZZ: usize = 64 << 20;
 /// Largest page, in pixels.
 pub const MAX_PAGE_PIXELS: u64 = 1 << 31;
+/// Most shared files a page opened on its own may use.
+const MAX_SHARED: usize = 64;
 /// Deepest chain of included files.
 const MAX_INCLUDE_DEPTH: usize = 8;
 /// Pages whose decoded layers are kept.
@@ -259,6 +261,51 @@ fn be32(d: &[u8], p: usize) -> Option<u32> {
     ]))
 }
 
+/// The file `name` of an indirect document.
+fn fetch(resolver: Option<&Resolver>, name: &str) -> Option<Blob> {
+    let bytes = resolver?(name)?;
+    let d = (*bytes).as_ref();
+    if !d.starts_with(b"AT&TFORM") {
+        return None;
+    }
+    let top = iff::top_form(d, 0).ok()?;
+    let (start, end) = (top.offset, top.offset + 8 + top.data.len());
+    Some(Blob { bytes, start, end })
+}
+
+/// A page file of an indirect document opened on its own, with the shared files it includes
+/// (their names are all there is: the directory is in the index file).
+fn with_shared(page: Component, resolver: Option<&Resolver>) -> Vec<Component> {
+    let mut parts = vec![page];
+    let mut at = 0;
+    while at < parts.len() {
+        let mut names = Vec::new();
+        if let Some(Some(b)) = parts[at].blob.get()
+            && let Ok(top) = iff::top_form(b.data(), 0)
+            && let Some((_, body, base)) = top.form()
+        {
+            names.extend(
+                iff::chunks(body, base)
+                    .filter(|c| &c.id == b"INCL")
+                    .map(|c| String::from_utf8_lossy(c.data).trim().to_string()),
+            );
+        }
+        for name in names {
+            if parts.len() <= MAX_SHARED && !parts.iter().any(|p| p.name == name) {
+                parts.push(Component {
+                    blob: OnceLock::from(fetch(resolver, &name)),
+                    id: name.clone(),
+                    name,
+                    title: String::new(),
+                    kind: ComponentKind::Include,
+                });
+            }
+        }
+        at += 1;
+    }
+    parts
+}
+
 impl Document {
     /// Parses a DjVu file: a page, or a document's index (bundled or indirect).
     pub fn open(data: Bytes, opts: Options) -> Result<Document, Error> {
@@ -286,7 +333,8 @@ impl Document {
                 } else {
                     "IW44 image"
                 };
-                Ok(Document::build(opts, structure, vec![comp], Vec::new()))
+                let parts = with_shared(comp, opts.resolver.as_ref());
+                Ok(Document::build(opts, structure, parts, Vec::new()))
             }
             b"DJVM" => Document::open_djvm(data.clone(), &top, opts),
             b"DJVI" => Err(Error::Unsupported(
@@ -479,17 +527,9 @@ impl Document {
 
     fn blob(&self, ci: usize) -> Result<&Blob, Error> {
         let c = &self.components[ci];
-        let b = c.blob.get_or_init(|| {
-            let r = self.opts.resolver.as_ref()?;
-            let bytes = r(&c.name)?;
-            let d = (*bytes).as_ref();
-            if !d.starts_with(b"AT&TFORM") {
-                return None;
-            }
-            let top = iff::top_form(d, 0).ok()?;
-            let (start, end) = (top.offset, top.offset + 8 + top.data.len());
-            Some(Blob { bytes, start, end })
-        });
+        let b = c
+            .blob
+            .get_or_init(|| fetch(self.opts.resolver.as_ref(), &c.name));
         b.as_ref().ok_or_else(|| Error::Missing(c.name.clone()))
     }
 
