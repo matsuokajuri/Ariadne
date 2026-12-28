@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "शीर्ष"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "रेखाखंड"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "बिंदु"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "पुर्ज़े"
 
@@ -494,10 +502,6 @@ msgstr "टेक्सचर"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "आकार"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "बिंदु"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "कुछ व्यूपोर्ट नहीं दिखाए ग�
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "कुछ आयाम नहीं दिखाए गए हैं"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "प्रतीक लाइब्रेरी फ़ाइल (-cache.lib) उपलब्ध नहीं है; कुछ घटकों के प्रतीक बॉक्स के रूप में दिखाए गए हैं"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "कुछ घटकों के प्रतीकों की परिभाषा उपलब्ध नहीं है; वे बॉक्स के रूप में दिखाए गए हैं"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "कुछ उप-आरेख फ़ाइलें उपलब्ध नहीं हैं"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

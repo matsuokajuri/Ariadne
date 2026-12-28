@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "頂点"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "線分"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "点"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "部品"
 
@@ -494,10 +502,6 @@ msgstr "テクスチャ"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "サイズ"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "点"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "一部のビューポートは表示されていません"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "一部の寸法は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "シンボルライブラリファイル（-cache.lib）がないため、一部の部品記号は枠で表示されます"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "一部の部品記号は定義がないため、枠で表示されます"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "一部のサブシートのファイルがありません"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

@@ -1,12 +1,13 @@
 //! Wavefront OBJ with MTL materials: `v` (with optional `r g b`), `vt`, `vn`, `f` with
 //! `v`, `v/vt`, `v//vn` and `v/vt/vn` corners (negative indices count back), polygons as
-//! fans, `usemtl` and `mtllib`; MTL `newmtl`, `Kd`, `d`, `Tr`, `map_Kd` and whether there
-//! is a `map_d`. Lines, points,
-//! curves and the rest are skipped. Lines ending in a backslash continue on the next.
+//! fans, lines (`l`) and points (`p`), `usemtl` and `mtllib`; MTL `newmtl`, `Kd`, `d`, `Tr`,
+//! `map_Kd` and whether there is a `map_d`. Free-form curves and surfaces and the rest are
+//! skipped. Lines ending in a backslash continue on the next.
 
 use std::collections::HashMap;
 
 use crate::builder::{Builder, srgb_to_linear};
+use crate::strokes::PLAIN;
 use crate::text::{f32_of, far_of, i64_of, lines, rest_after_keyword, string, tokens, trim};
 use crate::{Alpha, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
@@ -196,7 +197,26 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             b"s" => {
                 smooth = !matches!(t.next(), Some(b"off" | b"0") | None);
             }
-            b"l" | b"p" | b"curv" | b"curv2" | b"surf" => other = true,
+            kw @ (b"l" | b"p") => {
+                let index = |c: &[u8]| {
+                    let p = c.split(|&x| x == b'/').next()?;
+                    resolve_index(i64_of(p)?, v.len()).map(|i| i as usize)
+                };
+                let run: Vec<usize> = t.filter_map(index).collect();
+                let at = run.iter().map(|&i| v[i]).collect();
+                let colors = run.iter().map(|&i| vc[i]).collect::<Option<Vec<_>>>();
+                let base = match b.current() {
+                    Some(m) => b.materials[m as usize].base_color,
+                    None if colors.is_some() => [1.0; 4],
+                    None => PLAIN,
+                };
+                let colors = colors.unwrap_or_default();
+                match kw {
+                    b"l" => b.strokes.line(at, colors, base),
+                    _ => b.strokes.dots(at, colors, base),
+                }
+            }
+            b"curv" | b"curv2" | b"surf" => other = true,
             b"o" if b.title.is_none() => {
                 let n = rest_after_keyword(line);
                 if !n.is_empty() {
@@ -206,7 +226,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             _ => {}
         }
     }
-    if b.triangle_count() == 0 {
+    if b.is_empty() {
         return bad("no faces");
     }
     if !any_vc {
@@ -216,7 +236,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         b.note(format!("{skipped_faces} unreadable faces skipped"));
     }
     if other {
-        b.note("points, lines and curves are not shown");
+        b.note("free-form curves and surfaces are not shown");
     }
     b.flat = !any_vn && !smooth;
     b.normal_key = Some(key);

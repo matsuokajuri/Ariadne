@@ -228,6 +228,7 @@ fn build(mut m: Model) -> Result<Mesh> {
         notes: m.notes,
         title: m.title,
         generator: m.system,
+        thin: Default::default(),
     };
     // 离原点很远的模型先挪近，单精度才不会抖。
     let far = centre(&by_colour);

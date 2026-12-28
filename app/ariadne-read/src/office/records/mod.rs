@@ -45,7 +45,7 @@ pub enum Kind {
 }
 
 /// 数据表有多大，给人看的。
-fn extent(kind: &str, rows: impl std::fmt::Display, columns: usize) -> String {
+pub(super) fn extent(kind: &str, rows: impl std::fmt::Display, columns: usize) -> String {
     tf!(
         "{kind} 数据表，{rows} 行 × {columns} 列",
         kind,

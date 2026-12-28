@@ -7,7 +7,7 @@
 //! * **Polygonal data and unstructured grids** come back as a [`MeshData`]: the points and
 //!   the triangles a viewer draws. Polygons are fan-triangulated, strips split, 3D cells
 //!   reduced to their boundary faces (faces no other cell shares); vertices and lines are
-//!   counted and skipped. Point and cell arrays are kept, with each triangle's cell.
+//!   kept as they are ([`Strand`]). Point and cell arrays are kept, with each triangle's cell.
 //! * **XML encodings:** `ascii`, inline `binary` (base64) and `appended` (raw or base64),
 //!   UInt32 or UInt64 block headers, either byte order, uncompressed, zlib or LZ4 blocks.
 //!   LZMA blocks and parallel (`.pvti`, `.pvtu`…) files are refused with a reason; string
@@ -174,11 +174,23 @@ pub struct MeshData {
     pub triangle_cell: Vec<u32>,
     /// Cells in the file, of every kind.
     pub cells: u64,
-    /// Vertex and line cells (not drawn).
+    /// Vertex and line cells.
     pub vertices: u64,
     pub lines: u64,
+    /// Those cells: the points each line runs through, or a vertex cell's points.
+    pub strands: Vec<Strand>,
     /// What was skipped (unknown cell types, invalid cells).
     pub notes: Vec<String>,
+}
+
+/// A line or vertex cell.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Strand {
+    pub line: bool,
+    /// Indices into [`MeshData::points`].
+    pub points: Vec<u32>,
+    /// Index into the cell arrays.
+    pub cell: u32,
 }
 
 /// What the first bytes say: a legacy file or the XML file type.

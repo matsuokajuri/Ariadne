@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock};
 
 use specular_drawpage::kurbo::{self, Affine, BezPath, ParamCurve, PathSeg, Point, Rect, Shape};
 
+use super::depth::Depth;
 use super::draw::{self, Fill, Kit, Line, Place, Shadow, r2};
 use super::geometry::{Adjust, Outline, Piece, Tone};
 use super::xml::escape;
@@ -13,6 +14,7 @@ use crate::ass::faces::{Face, Faces, Han, thick};
 static FACES: LazyLock<Faces> = LazyLock::new(|| Faces::new(Vec::new()));
 
 /// 一段样子相同的字。
+#[derive(Clone)]
 pub struct Span {
     pub text: String,
     /// 先用前面的，缺字才往后找。
@@ -23,6 +25,11 @@ pub struct Span {
     pub spacing: f64,
     pub fill: Fill,
     pub line: Option<Line>,
+    /// 字自己的影子；没有的用整个图形的。
+    pub shadow: Option<Shadow>,
+    /// 下划线、删除线。
+    pub under: bool,
+    pub strike: bool,
 }
 
 /// 一行字；`side` 是靠哪边：0 左，0.5 中，1 右。
@@ -30,6 +37,43 @@ pub struct Span {
 pub struct Row {
     pub spans: Vec<Span>,
     pub side: f64,
+    /// 不弯的字怎么排成段落。
+    pub flow: Flow,
+}
+
+/// 段落的缩进和间距（磅）。
+pub struct Flow {
+    pub left: f64,
+    pub right: f64,
+    /// 第一行再往里多少。
+    pub first: f64,
+    pub before: f64,
+    pub after: f64,
+    /// 行距：正数是几倍，负数是固定的磅数。
+    pub line: f64,
+    /// 空行多高。
+    pub blank: f64,
+}
+
+impl Default for Flow {
+    fn default() -> Self {
+        Flow {
+            left: 0.0,
+            right: 0.0,
+            first: 0.0,
+            before: 0.0,
+            after: 0.0,
+            line: 1.0,
+            blank: 0.0,
+        }
+    }
+}
+
+/// 立体的字：三维格式、形状在哪儿、字的框从形状的哪儿起。
+pub struct Solid<'a> {
+    pub depth: &'a Depth,
+    pub place: Place,
+    pub at: (f64, f64),
 }
 
 /// 字照着什么走。单数条的，每条线上写一行；双数条的，两条一对，夹着字的上下。
@@ -279,6 +323,7 @@ pub fn draw(
     guides: &Guides,
     (w, h): (f64, f64),
     shadow: Option<&Shadow>,
+    solid: Option<&Solid<'_>>,
     kit: &mut Kit,
 ) -> Option<String> {
     let rows: Vec<&Row> = rows
@@ -320,15 +365,43 @@ pub fn draw(
             between(now, &pair[0], &pair[1], &mut paths);
         }
     }
-    let place = Place {
-        w,
-        h,
-        ..Place::default()
-    };
-    let mut out = String::new();
-    for (s, d) in rows.iter().flat_map(|r| &r.spans).zip(paths) {
+    let step = h / rows.len() as f64;
+    let texts = rows.iter().enumerate().map(|(i, r)| {
+        let text = r.spans.iter().map(|s| s.text.as_str()).collect();
+        (text, [0.0, step * i as f64, w, step])
+    });
+    let spans: Vec<&Span> = rows.iter().flat_map(|r| &r.spans).collect();
+    show(&spans, paths, texts.collect(), (w, h), shadow, solid, kit)
+}
+
+/// 照轮廓把一段段字画出来；`texts` 是每行写着什么、占着哪一块（左、上、宽、高）。
+fn show(
+    spans: &[&Span],
+    paths: Vec<String>,
+    texts: Vec<(String, [f64; 4])>,
+    (w, h): (f64, f64),
+    shadow: Option<&Shadow>,
+    solid: Option<&Solid<'_>>,
+    kit: &mut Kit,
+) -> Option<String> {
+    let place = solid.map_or(
+        Place {
+            w,
+            h,
+            ..Place::default()
+        },
+        |s| s.place,
+    );
+    let at = solid.map_or((0.0, 0.0), |s| s.at);
+    let (mut sides, mut out) = (String::new(), String::new());
+    for (s, mut d) in spans.iter().zip(paths) {
         if d.is_empty() {
             continue;
+        }
+        if at != (0.0, 0.0)
+            && let Ok(p) = BezPath::from_svg(&d)
+        {
+            d = (Affine::translate(at) * p).to_svg();
         }
         let o = Outline {
             pieces: vec![Piece {
@@ -338,29 +411,224 @@ pub fn draw(
             }],
             text: [0.0; 4],
         };
+        let shadow = s.shadow.as_ref().or(shadow);
+        let fill = match solid {
+            Some(k) => {
+                sides.push_str(&k.depth.sides(&o, &place, &s.fill, s.line.as_ref()));
+                &k.depth.thin(s.fill.clone())
+            }
+            None => &s.fill,
+        };
         // 字的笔画会互相叠着，叠着的地方也是实心的。
         out.push_str(
-            &draw::paint(&o, &place, &s.fill, s.line.as_ref(), shadow, kit)
+            &draw::paint(&o, &place, fill, s.line.as_ref(), shadow, kit)
                 .replace(r#"fill-rule="evenodd""#, r#"fill-rule="nonzero""#),
         );
+        if let Some(k) = solid {
+            out.push_str(&k.depth.relief(&o, &place, &s.fill, kit));
+        }
     }
     if out.is_empty() {
         return None;
     }
     // 看不见的字盖在上面，才选得中、找得到、念得出来。
-    let step = h / rows.len() as f64;
-    for (i, r) in rows.iter().enumerate() {
-        let text: String = r.spans.iter().map(|s| s.text.as_str()).collect();
+    for (text, [x, y, w, h]) in texts {
+        let (w, h) = (r2(w.max(1.0)), r2(h.max(1.0)));
         let _ = write!(
             out,
-            r#"<svg class="g" style="top:{}pt" width="{1}pt" height="{2}pt" viewBox="0 0 {1} {2}"><text class="art" data-w="{1}" data-h="{2}" x="0" y="0" font-size="100" fill-opacity=".004">{3}</text></svg>"#,
-            r2(step * i as f64),
-            r2(w.max(1.0)),
-            r2(step.max(1.0)),
+            r#"<svg class="g" style="left:{}pt;top:{}pt" width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}"><text class="art" data-w="{w}" data-h="{h}" x="0" y="0" font-size="100" fill-opacity=".004">{}</text></svg>"#,
+            r2(x + at.0),
+            r2(y + at.1),
             escape(text.trim())
         );
     }
-    Some(out)
+    let Some(k) = solid else {
+        return Some(out);
+    };
+    let pose = k.depth.pose(&place).unwrap_or_else(|| place.css());
+    Some(format!(
+        r#"{sides}<div class="s" style="{pose}">{out}</div>"#
+    ))
+}
+
+/// 不弯的字，在 `w` × `h` 的框里排成段落：`wraps` 是到边换行，`anchor` 是上下靠哪边。
+/// 从右往左写、又要换行的排不了，返回 `None`。
+pub fn flat(
+    rows: &[Row],
+    (w, h): (f64, f64),
+    (wraps, anchor): (bool, f64),
+    shadow: Option<&Shadow>,
+    solid: &Solid<'_>,
+    kit: &mut Kit,
+) -> Option<String> {
+    struct Set1 {
+        set: Set,
+        text: String,
+        x: f64,
+        y: f64,
+    }
+    let spans: Vec<&Span> = rows.iter().flat_map(|r| &r.spans).collect();
+    let mut lines: Vec<Set1> = Vec::new();
+    let (mut y, mut from, mut gap) = (0.0, 0, 0.0);
+    for (i, row) in rows.iter().enumerate() {
+        let f = &row.flow;
+        if i > 0 {
+            y += f.before + gap;
+        }
+        gap = f.after;
+        let room = |first: bool| {
+            let left = f.left + if first { f.first } else { 0.0 };
+            (left, (w - left - f.right).max(1.0))
+        };
+        let whole = typeset(row, from);
+        let text = |row: &Row| {
+            row.spans
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<String>()
+        };
+        let all = if !wraps || whole.width <= room(true).1 + 0.5 {
+            vec![(whole, text(row))]
+        } else if text(row).chars().any(leftward) {
+            return None;
+        } else {
+            broken(row, from, &|n| room(n == 0).1)
+        };
+        for (n, (set, text)) in all.into_iter().enumerate() {
+            let (left, wide) = room(n == 0);
+            let tall = if set.letters.is_empty() {
+                f.blank
+            } else {
+                set.up + set.down
+            };
+            // 行距是从字的上面加出来、收进去的。
+            let step = if f.line < 0.0 { -f.line } else { tall * f.line };
+            y += step;
+            lines.push(Set1 {
+                x: left + (wide - set.width) * row.side,
+                y: y - set.down,
+                set,
+                text,
+            });
+        }
+        from += row.spans.len();
+    }
+    let top = (h - y) * anchor;
+    let mut paths = vec![String::new(); spans.len()];
+    let mut texts = Vec::new();
+    for l in lines {
+        let mut ends: Vec<Option<(f64, f64)>> = vec![None; spans.len()];
+        for g in &l.set.letters {
+            let at = Affine::translate((l.x + g.x, top + l.y));
+            paths[g.span].push_str(&(at * &g.path).to_svg());
+            let e = ends[g.span].get_or_insert((g.x, g.x));
+            e.1 = e.1.max(g.x + g.step);
+        }
+        for (i, (a, b)) in ends
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| Some((i, (*e)?)))
+        {
+            let s = spans[i];
+            for (_, up) in [(s.under, 0.1), (s.strike, -0.28)].iter().filter(|k| k.0) {
+                let y = top + l.y + s.size * up;
+                let r = Rect::new(l.x + a, y, l.x + b, y + s.size * 0.06);
+                paths[i].push_str(&r.to_path(0.1).to_svg());
+            }
+        }
+        if !l.text.trim().is_empty() {
+            let (up, down) = (l.set.up, l.set.down);
+            texts.push((l.text, [l.x, top + l.y - up, l.set.width, up + down]));
+        }
+    }
+    show(&spans, paths, texts, (w, h), shadow, Some(solid), kit)
+}
+
+/// 一段字排不下的，断成几行；`wide(n)` 是第 n 行有多宽。
+fn broken(row: &Row, from: usize, wide: &dyn Fn(usize) -> f64) -> Vec<(Set, String)> {
+    const HEAD: &str = "，。、；：？！）》」』】〕’”…—,.!?:;)]}%·～";
+    const TAIL: &str = "（《「『【〔‘“([{";
+    let chars: Vec<(usize, char)> = row
+        .spans
+        .iter()
+        .enumerate()
+        .flat_map(|(i, s)| s.text.chars().map(move |c| (i, c)))
+        .collect();
+    let wide_char = |c: char| draw::eastern(c) == Some(true);
+    // 能断开的一截截：空格自成一截，东亚文字一个字一截。
+    let mut parts: Vec<&[(usize, char)]> = Vec::new();
+    let mut start = 0;
+    for i in 1..=chars.len() {
+        let cut = i == chars.len() || {
+            let (a, b) = (chars[i - 1].1, chars[i].1);
+            (a == ' ') != (b == ' ')
+                || a != ' '
+                    && (wide_char(a) || wide_char(b) || a == '-')
+                    && !HEAD.contains(b)
+                    && !TAIL.contains(a)
+        };
+        if cut {
+            parts.push(&chars[start..i]);
+            start = i;
+        }
+    }
+    let set = |part: &[(usize, char)]| {
+        let first = part[0].0;
+        let last = part[part.len() - 1].0;
+        let spans = (first..=last).map(|n| Span {
+            text: part.iter().filter(|c| c.0 == n).map(|c| c.1).collect(),
+            ..row.spans[n].clone()
+        });
+        let row = Row {
+            spans: spans.collect(),
+            ..Row::default()
+        };
+        typeset(&row, from + first)
+    };
+    let empty = || {
+        let none = Row::default();
+        (typeset(&none, 0), String::new())
+    };
+    let mut out = vec![empty()];
+    // 行末的空格先记着，后面还有字才算进去。
+    let mut spaces: Option<(Set, String)> = None;
+    let join = |to: &mut (Set, String), (set, text): (Set, String)| {
+        for mut l in set.letters {
+            l.x += to.0.width;
+            to.0.letters.push(l);
+        }
+        to.0.width += set.width;
+        to.0.up = to.0.up.max(set.up);
+        to.0.down = to.0.down.max(set.down);
+        to.1.push_str(&text);
+    };
+    for part in parts {
+        let text: String = part.iter().map(|c| c.1).collect();
+        let next = (set(part), text);
+        if part[0].1 == ' ' {
+            spaces = Some(next);
+            continue;
+        }
+        let gap = spaces.take();
+        let n = out.len();
+        let line = &mut out[n - 1];
+        let more = gap.as_ref().map_or(0.0, |g| g.0.width) + next.0.width;
+        if !line.1.is_empty() && line.0.width + more > wide(n - 1) + 0.5 {
+            // 断开的地方留一个空格，抄出来的字才不会连在一起。
+            if gap.is_some() {
+                line.1.push(' ');
+            }
+            let mut fresh = empty();
+            join(&mut fresh, next);
+            out.push(fresh);
+        } else {
+            if let Some(g) = gap {
+                join(line, g);
+            }
+            join(line, next);
+        }
+    }
+    out
 }
 
 /// 椭圆上的一段：角度按看到的方向算，顺时针，0 在右边。
@@ -729,6 +997,9 @@ mod tests {
             spacing: 0.0,
             fill: Fill::Solid(draw::Color::BLACK),
             line: None,
+            shadow: None,
+            under: false,
+            strike: false,
         }
     }
 
@@ -736,6 +1007,7 @@ mod tests {
         Row {
             spans: vec![span(text)],
             side,
+            ..Row::default()
         }
     }
 
@@ -758,6 +1030,7 @@ mod tests {
             &[row(text, side)],
             &g,
             (300.0, 100.0),
+            None,
             None,
             &mut Kit::new(None),
         );
@@ -809,7 +1082,7 @@ mod tests {
         let rows = [row("AAAA", 0.5), row("I", 0.5)];
         let lines = preset("textPlain", &Adjust::new(), 100.0, 100.0).unwrap();
         let g = Guides { lines, full: false };
-        let html = draw(&rows, &g, (100.0, 100.0), None, &mut Kit::new(None)).unwrap();
+        let html = draw(&rows, &g, (100.0, 100.0), None, None, &mut Kit::new(None)).unwrap();
         let b: Vec<Rect> = html
             .split("<path d=\"")
             .skip(1)
@@ -819,6 +1092,45 @@ mod tests {
         assert!(b[1].width() < 20.0 && (b[1].center().x - 50.0).abs() < 2.0);
         // 藏着的字还找得到。
         assert!(html.contains(">AAAA</text>") && html.contains(">I</text>"));
+    }
+
+    /// 立体的字：轮廓之外还有侧面，段落照样换行、靠边，字找得到、念得出。
+    #[test]
+    fn solid_text_keeps_its_lines() {
+        let depth = Depth::sample(
+            r#"<scene3d><camera prst="obliqueTopRight"/><lightRig rig="threePt" dir="t"/></scene3d><sp3d extrusionH="127000"/>"#,
+        );
+        let show = |text: &str, side: f64, wraps: bool, anchor: f64| {
+            let solid = Solid {
+                depth: &depth,
+                place: Place {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 200.0,
+                    h: 100.0,
+                    turn: 0.0,
+                    flip_h: false,
+                    flip_v: false,
+                },
+                at: (0.0, 0.0),
+            };
+            let rows = [row(text, side)];
+            let kit = &mut Kit::new(None);
+            flat(&rows, (200.0, 100.0), (wraps, anchor), None, &solid, kit).unwrap()
+        };
+        // 侧面在前一段，正面在摆好的那一段里。
+        let face = |html: &str| ink(html.rsplit("<div class=\"s\"").next().unwrap());
+        let one = show("Solid", 0.0, true, 0.0);
+        assert!(one.matches("<path").count() > 2, "有侧面");
+        assert!(one.contains(">Solid</text>"));
+        assert!(face(&one).x0 < 5.0 && face(&one).y1 < 25.0);
+        let end = show("Solid", 1.0, true, 1.0);
+        assert!(face(&end).x1 > 195.0 && face(&end).y0 > 75.0);
+        // 一行放不下的换行；说了不换的，伸到框外面去。
+        let long = "Solid words wrap at the edge";
+        let (wrapped, straight) = (show(long, 0.0, true, 0.0), show(long, 0.0, false, 0.0));
+        assert!(face(&wrapped).x1 <= 201.0 && face(&wrapped).y1 > 25.0);
+        assert!(face(&straight).x1 > 210.0 && face(&straight).y1 < 25.0);
     }
 
     #[test]

@@ -11,6 +11,8 @@ specular-core = { path = "../specular-core" }
 specular-decode = { path = "../specular-decode" }
 specular-hwdec = { path = "../specular-hwdec" }
 specular-log = { path = "../specular-log" }
+# Dolby Vision's colours turned into ordinary ones, rows in parallel (dolby/paint.rs).
+rayon = "1.11"
 # YCbCr → RGBA of decoded pictures: the HEIC converter (H.273 matrix and range, rows in parallel).
 specular-heic = { path = "../formats/specular-heic" }
 # Software H.264 when the hardware decoder is absent or refuses the stream.

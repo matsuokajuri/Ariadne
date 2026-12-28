@@ -2,6 +2,14 @@
 //! 0xB0 descriptor in transport streams): which profile a stream is, and whether its base
 //! layer is a picture by itself.
 
+use crate::mp4::{Codec, VideoTrack};
+
+mod paint;
+mod rpu;
+
+pub(crate) use paint::{Painter, Sited};
+use rpu::{Rpu, Shape};
+
 /// A stream's profile and what its base layer is compatible with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dolby {
@@ -25,8 +33,44 @@ impl Dolby {
     }
 }
 
+/// How far back the curves a picture shares with an earlier one are looked for.
+const BACK: usize = 600;
+
+/// The metadata of a sample of `track`.
+fn metadata(track: &VideoTrack, data: &[u8], sample: usize) -> Option<Rpu> {
+    let s = track.sample_data(data, track.samples.get(sample)?)?;
+    match track.codec? {
+        Codec::Hevc => rpu::in_hevc(&s, usize::from(*track.config.get(21)? & 3) + 1),
+        Codec::Av1 => rpu::in_av1(&s),
+        _ => None,
+    }
+}
+
+/// Whether the stream's first pictures say how to get from Dolby's colours to ordinary ones.
+pub(crate) fn told(track: &VideoTrack, data: &[u8]) -> bool {
+    (0..track.samples.len().min(8))
+        .any(|i| metadata(track, data, i).is_some_and(|r| matches!(r.shape, Shape::Own(..))))
+}
+
+impl Painter {
+    /// Takes the metadata of the picture in a sample, shown next.
+    pub(crate) fn picture(&mut self, track: &VideoTrack, data: &[u8], sample: usize) {
+        self.take(metadata(track, data, sample), |id| {
+            (sample.saturating_sub(BACK)..sample).rev().find_map(|i| {
+                match metadata(track, data, i)?.shape {
+                    Shape::Own(n, curves) if n == id => Some(curves),
+                    _ => None,
+                }
+            })
+        });
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests;
+
+#[cfg(test)]
+mod records {
     use super::*;
 
     #[test]

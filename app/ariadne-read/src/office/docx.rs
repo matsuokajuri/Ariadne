@@ -367,6 +367,7 @@ impl Host for Word {
                     Some("right" | "end") => 1.0,
                     _ => 0.0,
                 },
+                ..bend::Row::default()
             };
             let mut runs = Vec::new();
             p.find_all("r", &mut runs);
@@ -391,6 +392,9 @@ impl Host for Word {
                         spacing: twips(run.num("spacing")),
                         fill: fill.clone(),
                         line: rim(&run, look),
+                        shadow: None,
+                        under: false,
+                        strike: false,
                     });
                 }
             }
@@ -2319,19 +2323,22 @@ impl Word {
         out
     }
 
-    /// 变了形的旧式艺术字；拉直撑满的那种返回 `None`。
+    /// 变了形的、立体的旧式艺术字；拉直撑满的那种返回 `None`。
     fn bent(
         &self,
         e: &El,
         text: &str,
         size: (f64, f64),
         fill: &draw::Fill,
+        depth: &Depth,
         kit: &mut Kit,
     ) -> Option<String> {
         let kind = vml::kind(e)?;
         let adjust: Vec<Option<f64>> = e.at("adj").unwrap_or("").split(',').map(number).collect();
         let (name, adjust) = bend::old(kind, &adjust)?;
-        if name == "textPlain" && matches!(fill, draw::Fill::Solid(_) | draw::Fill::None) {
+        let solid = depth.solid();
+        if name == "textPlain" && !solid && matches!(fill, draw::Fill::Solid(_) | draw::Fill::None)
+        {
             return None;
         }
         let adjust = adjust.into_iter().map(|(k, v)| (k, v as f64)).collect();
@@ -2365,11 +2372,25 @@ impl Word {
                 spacing: 0.0,
                 fill: fill.clone(),
                 line: edge.clone(),
+                shadow: None,
+                under: false,
+                strike: false,
             }],
             side: 0.5,
+            ..bend::Row::default()
         };
         let rows: Vec<bend::Row> = text.split(['\n', '\r']).map(row).collect();
-        bend::draw(&rows, &bend::Guides { lines, full: true }, size, None, kit)
+        let solid = solid.then(|| bend::Solid {
+            depth,
+            place: draw::Place {
+                w: size.0,
+                h: size.1,
+                ..draw::Place::default()
+            },
+            at: (0.0, 0.0),
+        });
+        let guides = bend::Guides { lines, full: true };
+        bend::draw(&rows, &guides, size, None, solid.as_ref(), kit)
     }
 
     fn vml(
@@ -2521,7 +2542,11 @@ impl Word {
                     kit.is_outside(look.rels, id);
                 }
                 inner.push_str(&shapes::no_picture(w, h));
-            } else if let Some(bent) = art.and_then(|t| self.bent(e, t, (w, h), &fill, kit)) {
+            } else if let Some(bent) = art.and_then(|t| {
+                let mut depth = Depth::read(look, &props, &props, None);
+                depth.glyphs = true;
+                self.bent(e, t, (w, h), &fill, &depth, kit)
+            }) {
                 inner.push_str(&bent);
             } else if let Some(t) = art {
                 // 艺术字撑满整个框，水印就是这么做的。

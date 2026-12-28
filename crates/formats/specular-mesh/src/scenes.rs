@@ -1,7 +1,7 @@
 //! Text scene formats, from their public descriptions:
 //!
 //! - AC3D (`.ac`, "AC3Db"): materials, then nested objects with a location, a rotation
-//!   matrix, vertices and surfaces (polygons fanned; lines skipped) naming a material.
+//!   matrix, vertices and surfaces (polygons fanned, lines) naming a material.
 //! - DirectX text (`.x`, "xof 0302txt"/"0303txt"): Frames with FrameTransformMatrix around
 //!   Meshes (vertices, faces, MeshNormals, MeshTextureCoords, MeshMaterialList with
 //!   Material colours). Binary and compressed `.x` files are refused by name.
@@ -9,6 +9,7 @@
 //!   thin box from its joint to the next; the motion is not played.
 
 use crate::builder::{Affine, Builder};
+use crate::strokes::PLAIN;
 use crate::{Limits, Material, Mesh, Result, Up, bad};
 
 pub(crate) fn is_ac3d(d: &[u8]) -> bool {
@@ -206,14 +207,31 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                 }
                 let m = parent.then_after(&own);
                 for (flags, mat, refs) in &o.surfs {
+                    let place = |b: &mut Builder, i: usize| {
+                        let p = o.verts.get(i)?;
+                        Some(b.near.place(m.exact(p.map(f64::from))))
+                    };
+                    if matches!(flags & 15, 1 | 2) {
+                        // An open line (2) or a closed one.
+                        let mut run: Vec<[f32; 3]> =
+                            refs.iter().filter_map(|r| place(&mut b, r.0)).collect();
+                        if flags & 15 == 1 {
+                            run.extend(run.first().copied());
+                        }
+                        let own = b.materials.get(*mat as usize);
+                        let base = own.map_or(PLAIN, |m| m.base_color);
+                        b.strokes.line(run, Vec::new(), base);
+                        continue;
+                    }
                     if flags & 15 != 0 || refs.len() < 3 {
                         continue;
                     }
                     b.material((*mat < materials).then_some(*mat));
                     let mut idx = Vec::with_capacity(refs.len());
                     for (i, uv) in refs {
-                        let Some(p) = o.verts.get(*i) else { continue };
-                        let p = b.near.place(m.exact(p.map(f64::from)));
+                        let Some(p) = place(&mut b, *i) else {
+                            continue;
+                        };
                         idx.push(b.vertex(p, None, None, Some([uv[0], 1.0 - uv[1]]))?);
                     }
                     for k in 1..idx.len().saturating_sub(1) {

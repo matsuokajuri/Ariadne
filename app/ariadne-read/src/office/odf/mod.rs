@@ -121,8 +121,9 @@ fn broken() -> DecodeError {
 
 type Table = HashMap<String, HashMap<String, El>>;
 
-/// 只装着样式的模板没有正文：当成空白的一份。
+/// 只装着样式的模板没有正文：当成空白的一份。文件断在正文前面的不算。
 fn empty(pkg: &Package) -> Option<String> {
+    (!pkg.torn()).then_some(())?;
     pkg.text("styles.xml")?;
     let kind = pkg.text("mimetype")?;
     let kind = if kind.contains("spreadsheet") {

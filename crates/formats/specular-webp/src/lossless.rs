@@ -67,6 +67,10 @@ pub(crate) struct LosslessDecoder<R> {
     transform_order: Vec<u8>,
     width: u16,
     height: u16,
+    /// Specular: the data may end early; the rows that are there are then decoded.
+    cut: bool,
+    /// Where the last block of pixels began.
+    reached: usize,
 }
 
 impl<R: BufRead> LosslessDecoder<R> {
@@ -78,10 +82,19 @@ impl<R: BufRead> LosslessDecoder<R> {
             transform_order: Vec::new(),
             width: 0,
             height: 0,
+            cut: false,
+            reached: 0,
         }
     }
 
-    /// Decodes a frame.
+    /// Specular: a decoder of data that ends early, if `cut`.
+    pub(crate) const fn cut(mut self, cut: bool) -> Self {
+        self.cut = cut;
+        self
+    }
+
+    /// Decodes a frame; the number of rows that are there (all of them, unless the data is
+    /// known to be cut short).
     ///
     /// In an alpha chunk the width and height are not included in the header, so they should be
     /// provided by setting the `implicit_dimensions` argument. Otherwise that argument should be
@@ -92,7 +105,7 @@ impl<R: BufRead> LosslessDecoder<R> {
         height: u32,
         implicit_dimensions: bool,
         buf: &mut [u8],
-    ) -> Result<(), DecodingError> {
+    ) -> Result<u32, DecodingError> {
         if implicit_dimensions {
             self.width = width as u16;
             self.height = height as u16;
@@ -116,13 +129,24 @@ impl<R: BufRead> LosslessDecoder<R> {
         }
 
         let transformed_width = self.read_transforms()?;
-        let transformed_size = usize::from(transformed_width) * usize::from(self.height) * 4;
-        self.decode_image_stream(
+        let mut transformed_size = usize::from(transformed_width) * usize::from(self.height) * 4;
+        self.reached = 0;
+        let read = self.decode_image_stream(
             transformed_width,
             self.height,
             true,
             &mut buf[..transformed_size],
-        )?;
+        );
+        if let Err(e) = read {
+            let rows = self.reached / usize::from(transformed_width).max(1);
+            if !self.cut || rows == 0 {
+                return Err(e);
+            }
+            // The whole rows are transformed; what follows is cleared.
+            self.height = rows as u16;
+            transformed_size = usize::from(transformed_width) * rows * 4;
+            buf[transformed_size..].fill(0);
+        }
 
         let mut image_size = transformed_size;
         let mut width = transformed_width;
@@ -160,7 +184,7 @@ impl<R: BufRead> LosslessDecoder<R> {
                     width = self.width;
                     image_size = usize::from(width) * usize::from(self.height) * 4;
                     apply_color_indexing_transform(
-                        buf,
+                        &mut buf[..image_size],
                         width,
                         self.height,
                         *table_size,
@@ -170,7 +194,7 @@ impl<R: BufRead> LosslessDecoder<R> {
             }
         }
 
-        Ok(())
+        Ok(u32::from(self.height))
     }
 
     /// Reads Image data from the bitstream
@@ -192,7 +216,12 @@ impl<R: BufRead> LosslessDecoder<R> {
         });
 
         let huffman_info = self.read_huffman_codes(is_argb_img, xsize, ysize, color_cache)?;
-        self.decode_image_data(xsize, ysize, huffman_info, data)
+        let read = self.decode_image_data(xsize, ysize, huffman_info, data);
+        if !is_argb_img {
+            // Of a transform or the code groups: not the picture's pixels.
+            self.reached = 0;
+        }
+        read
     }
 
     /// Reads transforms and their data from the bitstream
@@ -491,6 +520,7 @@ impl<R: BufRead> LosslessDecoder<R> {
             self.bit_reader.fill()?;
 
             if index >= next_block_start {
+                self.reached = index;
                 let x = index % usize::from(width);
                 let y = index / usize::from(width);
                 next_block_start = (x | usize::from(huffman_info.mask)).min(usize::from(width - 1))

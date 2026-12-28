@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Sommets"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Segments"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Points"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Pièces"
 
@@ -494,10 +502,6 @@ msgstr "Textures"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Taille"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Points"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Certaines fenêtres ne sont pas affichées"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Certaines cotes ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "Le fichier de la bibliothèque de symboles (-cache.lib) est absent ; certains symboles de composants sont affichés sous forme de cadres"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Certains symboles de composants ne sont pas définis et sont affichés sous forme de cadres"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Certains fichiers de sous-feuilles sont absents"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

@@ -4,7 +4,8 @@
 #![allow(dead_code)]
 
 mod build;
-pub use build::book;
+#[allow(unused_imports)]
+pub use build::{book, zip};
 
 use std::path::PathBuf;
 

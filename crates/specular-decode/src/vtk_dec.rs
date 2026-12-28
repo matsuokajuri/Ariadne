@@ -294,12 +294,10 @@ fn colour_array(arrays: &[DataArray]) -> Option<&DataArray> {
 }
 
 fn open_mesh(source: Arc<Source>, title: Option<String>, m: MeshData) -> Result<Arc<dyn Session>> {
-    if m.triangles.is_empty() {
-        return Err(DecodeError::Unsupported(if m.lines + m.vertices > 0 {
-            "this VTK file holds only points or lines, no surfaces to show".into()
-        } else {
-            "this VTK file holds no cells to show".into()
-        }));
+    if m.triangles.is_empty() && m.strands.is_empty() {
+        return Err(DecodeError::Unsupported(
+            "this VTK file holds no cells to show".into(),
+        ));
     }
     let limits = specular_mesh::Limits::default();
     let point_colours = colour_array(&m.point_data)
@@ -310,6 +308,21 @@ fn open_mesh(source: Arc<Source>, title: Option<String>, m: MeshData) -> Result<
     } else {
         None
     };
+    let strands = m.strands.iter().map(|s| {
+        let at = |i: &u32| m.points.get(*i as usize).copied().unwrap_or([0.0; 3]);
+        let own = |c: &[[u8; 4]], i: u32| c.get(i as usize).copied().unwrap_or([255; 4]);
+        specular_mesh::Strand {
+            joined: s.line,
+            at: s.points.iter().map(at).collect(),
+            colors: match (&point_colours, &cell_colours) {
+                (Some(c), _) => s.points.iter().map(|&i| own(c, i)).collect(),
+                (_, Some(c)) => vec![own(c, s.cell); s.points.len()],
+                _ => Vec::new(),
+            },
+            ..Default::default()
+        }
+    });
+    let strands = strands.collect();
     let mut mesh = match cell_colours {
         // Faces coloured by their cell: each triangle gets vertices of its own.
         Some(cc) if m.triangles.len() * 3 <= limits.max_vertices => {
@@ -323,12 +336,13 @@ fn open_mesh(source: Arc<Source>, title: Option<String>, m: MeshData) -> Result<
                 }
             }
             let idx: Vec<u32> = (0..pos.len() as u32).collect();
-            specular_mesh::from_triangles(pos, idx, Some(col), &limits)
+            specular_mesh::from_triangles_and_strands(pos, idx, Some(col), strands, &limits)
         }
-        _ => specular_mesh::from_triangles(
+        _ => specular_mesh::from_triangles_and_strands(
             m.points.clone(),
             m.triangles.iter().flatten().copied().collect(),
             point_colours,
+            strands,
             &limits,
         ),
     }
@@ -343,11 +357,5 @@ fn open_mesh(source: Arc<Source>, title: Option<String>, m: MeshData) -> Result<
     mesh.up = specular_mesh::Up::Y;
     mesh.title = title.filter(|t| !t.trim().is_empty());
     mesh.notes.extend(m.notes);
-    if m.vertices + m.lines > 0 {
-        mesh.notes.push(format!(
-            "{} vertex and {} line cells not drawn",
-            m.vertices, m.lines
-        ));
-    }
     Ok(crate::mesh_dec::session(source, Format::Vtk, mesh))
 }

@@ -5,7 +5,7 @@ use std::io::Read;
 
 use super::{hex, i16_at, i32_at, u8_at, u16_at, u32_at, wide};
 use crate::office::bend;
-use crate::office::depth::Extrusion;
+use crate::office::depth::{Extrusion, Lights};
 use crate::office::xml::escape;
 
 /// 1 点是多少 EMU。
@@ -720,6 +720,30 @@ fn extrusion(p: &Props<'_>, size: (f64, f64), host: &dyn Host) -> String {
             let fill = p.get(385).unwrap_or(0xFF_FFFF);
             hex(color(p.get(647).unwrap_or(fill), fill, host))
         }),
+        lights: {
+            let l = usual.lights;
+            let lamp = |id: u16, (at, level, hard): ([f64; 3], f64, bool), bit| {
+                (
+                    [long(id, at[0]), long(id + 1, at[1]), long(id + 2, at[2])],
+                    p.fixed(id + 3).unwrap_or(level),
+                    p.flag(767, bit).unwrap_or(hard),
+                )
+            };
+            let (key, fill) = (lamp(723, l.key, 1), lamp(727, l.fill, 0));
+            // LibreOffice 把两盏灯都放在原点，等于没有灯光：照平常的来。
+            let (around, key, fill) = if key.0 == [0.0; 3] && fill.0 == [0.0; 3] {
+                (l.around, l.key, l.fill)
+            } else {
+                (p.fixed(722).unwrap_or(l.around), key, fill)
+            };
+            Lights {
+                around,
+                key,
+                fill,
+                shine: p.fixed(640).unwrap_or(0.0) > 0.05,
+                metal: p.flag(703, 2) == Some(true),
+            }
+        },
     }
     .xml(size)
 }
@@ -1701,6 +1725,24 @@ mod tests {
             "{out}"
         );
         assert!(crate::office::xml::parse(&out).is_some());
+    }
+
+    /// 两盏灯都放在原点的，和没写灯光的一样；放在别处的照写的来。
+    #[test]
+    fn lamps_at_the_origin_are_none() {
+        let of = |at: Option<u32>| {
+            let mut p = Props::default();
+            p.put(703, 0x000F_000C, &[]);
+            if let Some(x) = at {
+                for id in [722, 723, 724, 725, 727, 728, 729] {
+                    p.put(id, if id == 723 { x } else { 0 }, &[]);
+                }
+            }
+            extrusion(&p, (100.0, 100.0), &Plain)
+        };
+        assert!(of(None).contains("levels="));
+        assert_eq!(of(None), of(Some(0)));
+        assert_ne!(of(None), of(Some(5000)));
     }
 
     /// 渐变的起止颜色和方向。

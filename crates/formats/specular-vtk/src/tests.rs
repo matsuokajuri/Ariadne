@@ -49,6 +49,35 @@ fn legacy_ascii_points_and_mesh() {
     assert_eq!(m.triangle_cell, [1, 1, 2]);
     assert_eq!(m.vertices, 1);
     assert_eq!(m.cells, 3);
+    assert_eq!(
+        m.strands,
+        [Strand {
+            line: false,
+            points: vec![4],
+            cell: 0
+        }]
+    );
+}
+
+#[test]
+fn lines_of_every_kind() {
+    let f = b"# vtk DataFile Version 3.0\nq\nASCII\nDATASET POLYDATA\nPOINTS 3 float\n0 0 0 1 0 0 1 1 0\nLINES 2 7\n3 0 1 2\n2 2 0\n";
+    let v = parse(f).unwrap();
+    let m = mesh(&v);
+    let runs: Vec<_> = m
+        .strands
+        .iter()
+        .map(|s| (s.line, &s.points[..], s.cell))
+        .collect();
+    assert_eq!(runs, [(true, &[0, 1, 2][..], 0), (true, &[2, 0], 1)]);
+    assert!(m.notes.is_empty());
+    // A curved edge names its ends before its middle; a line to nowhere is left out.
+    let f = b"# vtk DataFile Version 3.0\nq\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS 3 float\n0 0 0 1 0 0 1 1 0\nCELLS 3 10\n3 0 2 1\n2 0 1\n2 0 7\nCELL_TYPES 3\n21\n3\n3\n";
+    let v = parse(f).unwrap();
+    let m = mesh(&v);
+    let runs: Vec<_> = m.strands.iter().map(|s| (&s.points[..], s.cell)).collect();
+    assert_eq!(runs, [(&[0, 1, 2][..], 0), (&[0, 1], 1)]);
+    assert_eq!(m.notes.len(), 1);
 }
 
 #[test]

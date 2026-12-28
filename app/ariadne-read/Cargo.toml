@@ -56,6 +56,8 @@ rayon = "1"
 serde_json = "1"
 # Office 文档：压缩包、XML；文档里浏览器不认的图片转成 PNG 交给它。
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# 没下载完的文档，后面的目录没了：照前面的内容补一份。
+specular-archive = { path = "../../crates/specular-archive" }
 roxmltree = "0.21"
 quick-xml = "0.41"
 # 表格里的图表和形状：SVG 变成矢量的绘图指令。

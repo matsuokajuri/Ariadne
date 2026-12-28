@@ -7,7 +7,8 @@ use std::hash::{BuildHasherDefault, Hash, Hasher};
 
 use rayon::prelude::*;
 
-use crate::{Bounds, Error, ImageData, Limits, Material, Mesh, Part, Result, Unit, Up};
+use crate::strokes::Strokes;
+use crate::{Bounds, Error, ImageData, Limits, Material, Mesh, Part, Result, Thin, Unit, Up};
 
 pub(crate) struct Builder {
     pub limits: Limits,
@@ -35,6 +36,8 @@ pub(crate) struct Builder {
     /// Set when any vertex was given none.
     missing_normal: bool,
     pub near: Near,
+    /// Lines and points.
+    pub strokes: Strokes,
     /// The memory budget's share of the arrays above, grown as they grow.
     res: specular_core::Reservation,
 }
@@ -92,6 +95,7 @@ impl Builder {
             any_normal: false,
             missing_normal: false,
             near: Near::default(),
+            strokes: Strokes::default(),
             res: specular_core::Reservation::none(),
         }
     }
@@ -104,6 +108,7 @@ impl Builder {
             + self.uvs.as_ref().map_or(0, |c| c.capacity() * 8)
             + self.normal_key.as_ref().map_or(0, |c| c.capacity() * 4)
             + self.indices.capacity() * 4
+            + self.strokes.bytes()
     }
 
     /// Grows the reservation to the arrays' size plus `more` bytes about to be allocated.
@@ -205,6 +210,11 @@ impl Builder {
         }
     }
 
+    /// The material set last.
+    pub fn current(&self) -> Option<u32> {
+        self.runs.last().and_then(|r| r.1)
+    }
+
     pub fn add_material(&mut self, m: Material) -> u32 {
         self.materials.push(m);
         (self.materials.len() - 1) as u32
@@ -235,6 +245,11 @@ impl Builder {
         self.indices.len() / 3
     }
 
+    /// Neither a triangle nor a line nor a point.
+    pub fn is_empty(&self) -> bool {
+        self.indices.is_empty() && self.strokes.is_empty()
+    }
+
     pub fn note(&mut self, s: impl Into<String>) {
         self.notes.push(s.into());
     }
@@ -252,7 +267,7 @@ impl Builder {
             self.missing_normal = true;
         }
         self.drop_invalid();
-        if self.indices.is_empty() {
+        if self.is_empty() {
             return Err(Error::Empty);
         }
         self.bring_near();
@@ -263,7 +278,8 @@ impl Builder {
         self.fix_normals();
         self.light_up_missing();
         let bounds = bounds_of(&self.positions, &self.indices);
-        Ok(Mesh {
+        let held = self.bytes();
+        let mut m = Mesh {
             format: None,
             positions: self.positions,
             normals: self.normals,
@@ -281,13 +297,19 @@ impl Builder {
             notes: self.notes,
             title: self.title,
             generator: self.generator,
-        })
+            thin: Thin::default(),
+        };
+        let mut res = self.res;
+        self.strokes.add_to(&mut m, &self.limits, |more| {
+            Ok(res.grow_to(held.saturating_add(more) as u64)?)
+        })?;
+        Ok(m)
     }
 
     /// Moves a model that lies many times its own size from zero there: what is drawn is
     /// worked out in single precision as well.
     fn bring_near(&mut self) {
-        let b = bounds_of(&self.positions, &self.indices);
+        let b = bounds_of(&self.positions, &self.indices).union(&self.strokes.bounds());
         if self.near.fixed || b.is_empty() {
             return;
         }
@@ -299,6 +321,7 @@ impl Builder {
         });
         if by != [0.0; 3] {
             self.positions.par_iter_mut().for_each(|p| *p = sub(*p, by));
+            self.strokes.shift(by);
         }
     }
 

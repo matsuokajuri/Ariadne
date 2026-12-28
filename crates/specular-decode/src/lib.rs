@@ -577,7 +577,7 @@ pub enum Format {
     LandXml,
     /// KiCad 6–9 board (`.kicad_pcb`).
     KicadPcb,
-    /// KiCad 6–9 schematic (`.kicad_sch`): a page per sheet.
+    /// KiCad schematic (`.kicad_sch`, and `.sch` of KiCad 5 and before): a page per sheet.
     KicadSch,
     /// JCAMP-DX spectra (IR, UV-Vis, Raman, NMR, MS).
     Jcamp,
@@ -3228,7 +3228,7 @@ impl Default for Registry {
                 // refused with a message.
                 Box::new(gds_dec::GdsDecoder),
                 // Electronics: KiCad boards and schematics by their leading `(kicad_pcb` /
-                // `(kicad_sch` (KiCad 4/5 files recognised to be refused by name); Gerber by
+                // `(kicad_sch` / `EESchema Schematic File`; Gerber by
                 // its format statement, attributes or comments; Excellon by its M48 header
                 // or drill dialect; a ZIP of a board's Gerbers by its file names (folders:
                 // see `Registry::open`).

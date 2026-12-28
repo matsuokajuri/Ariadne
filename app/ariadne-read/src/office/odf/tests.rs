@@ -364,7 +364,7 @@ fn slides_keep_turns_and_effects() {
         r#"<outerShdw blurRad="91440" dist="914400""#,
         "hatch:2.8",
         r#"<rot lat="1080000" lon="20040000" rev="0"/>"#,
-        r#"<sp3d extrusionH="914400"><extrusionClr><srgbClr val="AA0000"/>"#,
+        r#"<sp3d extrusionH="914400" prstMaterial="legacyMatte"><extrusionClr><srgbClr val="AA0000"/>"#,
     ] {
         assert!(s.contains(want), "{want}\n{s}");
     }

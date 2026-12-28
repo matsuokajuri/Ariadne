@@ -1276,6 +1276,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".kicad_pcb" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.kicad_sch\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".kicad_sch" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.sch\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".sch" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.drl\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".drl" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.xln\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

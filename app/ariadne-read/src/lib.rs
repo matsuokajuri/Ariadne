@@ -262,6 +262,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" => as_text(source),
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
         "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
+        "dif" | "slk" | "sylk" => office::exchange::open(source),
         "log" if !specular_decode::sniff::is_skyscan_log(path) => {
             open(plain::Kind::Log, Format::PlainText)
         }
@@ -377,7 +378,7 @@ fn as_text(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     show(file)
 }
 
-/// 只有杜比视界的设备才认得颜色的视频。
+/// 颜色是杜比视界自己的，视频里又没有写怎么换成普通颜色的。
 fn dolby(s: &dyn Session) -> Option<String> {
     let v = s.video()?;
     v.dolby

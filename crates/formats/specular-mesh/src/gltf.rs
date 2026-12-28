@@ -2,15 +2,21 @@
 //! `.glb` (the binary container: a JSON chunk and a BIN chunk). The default scene's node
 //! tree is walked with its transforms; triangle primitives (lists, strips, fans) give
 //! positions, normals, `TEXCOORD_0` and `COLOR_0`; materials give `baseColorFactor` and the
-//! base-colour texture. Points and lines are skipped, morph targets and skins are shown in
-//! their rest pose. Meshopt-compressed buffer views (`EXT_meshopt_compression`,
-//! `KHR_meshopt_compression`, [`crate::meshopt`]) are decoded up front; Draco is refused with a
-//! clear reason.
+//! base-colour texture. Points and lines become thin solids ([`crate::strokes`]), morph
+//! targets and skins are shown in their rest pose. Meshopt-compressed buffer views
+//! (`EXT_meshopt_compression`, `KHR_meshopt_compression`, [`crate::meshopt`]) are decoded up
+//! front, Draco-compressed primitives ([`crate::draco`]) as they are met.
+
+use std::collections::HashMap;
+use std::rc::Rc;
 
 use serde_json::Value;
 
 use crate::builder::{Affine, Builder, apply3, linear_to_srgb8};
-use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
+use crate::strokes::PLAIN;
+use crate::{
+    Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad, draco,
+};
 
 const JSON_CHUNK: u32 = 0x4E4F_534A;
 const BIN_CHUNK: u32 = 0x004E_4942;
@@ -177,10 +183,9 @@ fn read_doc(
     for ext in arr(&doc, "extensionsRequired") {
         let e = ext.as_str().unwrap_or("");
         match e {
-            "KHR_draco_mesh_compression" => {
-                return Err(Error::Unsupported(format!("{e} (compressed geometry)")));
-            }
-            "EXT_meshopt_compression" | "KHR_meshopt_compression" => {}
+            "KHR_draco_mesh_compression"
+            | "EXT_meshopt_compression"
+            | "KHR_meshopt_compression" => {}
             "KHR_mesh_quantization"
             | "KHR_texture_transform"
             | "KHR_materials_unlit"
@@ -271,6 +276,8 @@ fn read_doc(
         any_normals: false,
         missing_normals: false,
         skipped_modes: false,
+        packed: HashMap::new(),
+        failed: None,
         points,
     };
     let mut drawn = false;
@@ -329,6 +336,12 @@ fn read_doc(
     if state.missing_normals && !state.any_normals {
         b.flat = true;
     }
+    if b.is_empty()
+        && state.points.is_none_or(|p| p.positions.is_empty())
+        && let Some(e) = state.failed
+    {
+        return Err(e);
+    }
     b.finish()
 }
 
@@ -342,6 +355,10 @@ struct State<'p> {
     any_normals: bool,
     missing_normals: bool,
     skipped_modes: bool,
+    /// Draco-compressed geometry by buffer view, decoded once however often it is placed.
+    packed: HashMap<usize, std::result::Result<Rc<draco::Model>, String>>,
+    /// Why the first primitive left out was: what to say when nothing is left.
+    failed: Option<Error>,
 }
 
 /// A node's own transform: `matrix` (column-major) or translation · rotation · scale.
@@ -417,27 +434,173 @@ fn mesh(
             }
             continue;
         }
-        if !matches!(mode, 4..=6) {
-            st.skipped_modes = true;
-            continue;
-        }
-        let position_view = prim
-            .pointer("/attributes/POSITION")
-            .and_then(Value::as_u64)
-            .and_then(|a| arr(d.json, "accessors").get(a as usize))
-            .and_then(|a| a.get("bufferView"));
-        if prim
-            .pointer("/extensions/KHR_draco_mesh_compression")
-            .is_some()
-            && position_view.is_none()
-        {
-            b.note_once("Draco-compressed primitives are not shown");
-            continue;
-        }
-        match primitive(d, b, st, resolver, prim, mode, xf, &nm, identity, flip) {
+        let drawn = match mode {
+            0..=3 if st.points.is_some() => {
+                st.skipped_modes = true;
+                continue;
+            }
+            0..=3 => strokes(d, b, st, resolver, prim, mode, xf),
+            4..=6 => primitive(d, b, st, resolver, prim, mode, xf, &nm, identity, flip),
+            _ => continue,
+        };
+        match drawn {
             Ok(()) => {}
             Err(Error::TooLarge(e)) => return Err(Error::TooLarge(e)),
-            Err(e) => b.note(format!("a primitive of mesh {m} skipped: {e}")),
+            Err(e) => {
+                b.note_once(&format!("a primitive of mesh {m} skipped: {e}"));
+                st.failed.get_or_insert(e);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A primitive's Draco data and which of its attributes is which of the primitive's.
+struct Packed<'a> {
+    model: Rc<draco::Model>,
+    ids: &'a Value,
+}
+
+/// `None`: the primitive is not compressed, or not in a way we read and there is a plain copy.
+fn packed<'a>(d: &Doc<'a>, st: &mut State, prim: &'a Value) -> Result<Option<Packed<'a>>> {
+    let Some(e) = prim.pointer("/extensions/KHR_draco_mesh_compression") else {
+        return Ok(None);
+    };
+    let ids = e.get("attributes").unwrap_or(&Value::Null);
+    let view = idx(e, "bufferView").ok_or_else(|| Error::Malformed("no Draco data".into()))?;
+    let model = match st.packed.get(&view) {
+        Some(m) => m.clone(),
+        None => {
+            let bytes = view_bytes(d, view).map_err(Error::Malformed);
+            let m = match bytes.and_then(|b| draco::decode(b, &d.limits)) {
+                Ok(m) => Ok(Rc::new(m)),
+                Err(Error::TooLarge(e)) => return Err(Error::TooLarge(e)),
+                Err(e) => Err(format!("Draco data: {e}")),
+            };
+            st.packed.insert(view, m.clone());
+            m
+        }
+    };
+    match model {
+        Ok(model) => Ok(Some(Packed { model, ids })),
+        Err(e) => {
+            let plain = prim
+                .pointer("/attributes/POSITION")
+                .and_then(Value::as_u64)
+                .and_then(|a| arr(d.json, "accessors").get(a as usize))
+                .is_some_and(|a| a.get("bufferView").is_some());
+            match plain {
+                true => Ok(None),
+                false => Err(Error::Malformed(e)),
+            }
+        }
+    }
+}
+
+/// The attribute `name` of a primitive, `None` when it has none. `want`: as for [`accessor`].
+fn attribute(
+    d: &Doc,
+    packed: Option<&Packed<'_>>,
+    attrs: &Value,
+    name: &str,
+    want: usize,
+) -> Result<Option<Accessor>> {
+    let Some(i) = idx(attrs, name) else {
+        return Ok(None);
+    };
+    let own = packed.and_then(|p| Some((p, idx(p.ids, name)?)));
+    let Some((p, id)) = own else {
+        return accessor(d, i, want).map(Some);
+    };
+    let a = p.model.attributes.iter().find(|a| a.id as usize == id);
+    let a = a.ok_or_else(|| Error::Malformed(format!("no Draco attribute {id}")))?;
+    if want != 0 && a.comps != want || want == 0 && a.comps < 3 {
+        return Err(Error::Malformed(format!(
+            "Draco attribute with {} components",
+            a.comps
+        )));
+    }
+    let info = arr(d.json, "accessors").get(i);
+    let normalized = info
+        .and_then(|a| a.get("normalized"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || want == 0;
+    let data = match a.most.filter(|_| normalized) {
+        Some(m) => a.values.iter().map(|v| (v / m).max(-1.0)).collect(),
+        None => a.values.clone(),
+    };
+    Ok(Some(Accessor {
+        count: p.model.points,
+        comps: a.comps,
+        data,
+    }))
+}
+
+/// Vertex colours as sRGB bytes.
+fn paint(a: &Accessor, i: usize) -> [u8; 4] {
+    let k = a.comps;
+    let ch = |j: usize| linear_to_srgb8(a.data[i * k + j]);
+    let alpha = if k == 4 {
+        (a.data[i * k + 3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8
+    } else {
+        255
+    };
+    [ch(0), ch(1), ch(2), alpha]
+}
+
+/// Points (mode 0) and lines (1: pairs, 2: a closed line, 3: a line).
+fn strokes(
+    d: &Doc,
+    b: &mut Builder,
+    st: &mut State,
+    resolver: &dyn Resolver,
+    prim: &Value,
+    mode: u64,
+    xf: &Affine,
+) -> Result<()> {
+    let attrs = prim
+        .get("attributes")
+        .ok_or_else(|| Error::Malformed("no attributes".into()))?;
+    let pos = attribute(d, None, attrs, "POSITION", 3)?;
+    let pos = pos.ok_or_else(|| Error::Malformed("no POSITION".into()))?;
+    let n = pos.count;
+    let colors = attribute(d, None, attrs, "COLOR_0", 0)?.filter(|a| a.count == n);
+    let indices: Vec<u32> = match idx(prim, "indices") {
+        Some(i) => index_accessor(d, i)?,
+        None => (0..n as u32).collect(),
+    };
+    let look = idx(prim, "material").and_then(|mi| material(d, b, st, resolver, mi));
+    let base = match look {
+        Some(m) => b.materials[m as usize].base_color,
+        None if colors.is_some() => [1.0; 4],
+        None => PLAIN,
+    };
+    let at: Vec<[f32; 3]> = pos
+        .data
+        .chunks_exact(3)
+        .map(|p| b.near.place(xf.exact([p[0], p[1], p[2]].map(f64::from))))
+        .collect();
+    let colors = colors.map(|a| (0..n).map(|i| paint(&a, i)).collect::<Vec<_>>());
+    match mode {
+        0 if idx(prim, "indices").is_none() => {
+            b.strokes.dots(at, colors.unwrap_or_default(), base);
+        }
+        0 => {
+            let ok = || indices.iter().map(|&i| i as usize).filter(|&i| i < n);
+            let c = colors.map_or(Vec::new(), |c| ok().map(|i| c[i]).collect());
+            b.strokes.dots(ok().map(|i| at[i]).collect(), c, base);
+        }
+        1 => {
+            let pairs = indices.chunks_exact(2).map(|p| [p[0], p[1]]);
+            b.strokes.pairs(pairs, &at, colors.as_deref(), base);
+        }
+        _ => {
+            let mut run = indices;
+            if mode == 2 {
+                run.extend(run.first().copied());
+            }
+            b.strokes.indexed(&run, &at, colors.as_deref(), base);
         }
     }
     Ok(())
@@ -474,16 +637,7 @@ fn point_primitive(d: &Doc, st: &mut State, prim: &Value, xf: &Affine) -> Result
     if let Some(a) = colors {
         let c = out.colors.get_or_insert_with(Vec::new);
         c.resize(before, [255; 4]);
-        let k = a.comps;
-        c.extend((0..n).map(|i| {
-            let ch = |j: usize| linear_to_srgb8(a.data[i * k + j]);
-            let alpha = if k == 4 {
-                (a.data[i * k + 3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8
-            } else {
-                255
-            };
-            [ch(0), ch(1), ch(2), alpha]
-        }));
+        c.extend((0..n).map(|i| paint(&a, i)));
     } else if let Some(c) = &mut out.colors {
         c.resize(out.positions.len(), [255; 4]);
     }
@@ -506,28 +660,21 @@ fn primitive(
     let attrs = prim
         .get("attributes")
         .ok_or_else(|| Error::Malformed("no attributes".into()))?;
-    let pos_i = idx(attrs, "POSITION").ok_or_else(|| Error::Malformed("no POSITION".into()))?;
-    let pos = accessor(d, pos_i, 3)?;
+    let packed = packed(d, st, prim)?;
+    let read = |name: &str, want| attribute(d, packed.as_ref(), attrs, name, want);
+    let pos = read("POSITION", 3)?.ok_or_else(|| Error::Malformed("no POSITION".into()))?;
     let n = pos.count;
-    let normals = match idx(attrs, "NORMAL") {
-        Some(i) => Some(accessor(d, i, 3)?).filter(|a| a.count == n),
-        None => None,
-    };
+    let normals = read("NORMAL", 3)?.filter(|a| a.count == n);
     let look = idx(prim, "material").and_then(|mi| arr(d.json, "materials").get(mi));
     let place = look.and_then(colour_source).map(|s| Place::of(s.info));
     let place = place.unwrap_or_default();
-    let set = format!("TEXCOORD_{}", place.set);
-    let uvs = match idx(attrs, &set) {
-        Some(i) => Some(accessor(d, i, 2)?).filter(|a| a.count == n),
-        None => None,
-    };
-    let colors = match idx(attrs, "COLOR_0") {
-        Some(i) => Some(accessor(d, i, 0)?).filter(|a| a.count == n && a.comps >= 3),
-        None => None,
-    };
-    let indices: Vec<u32> = match idx(prim, "indices") {
-        Some(i) => index_accessor(d, i)?,
-        None => (0..n as u32).collect(),
+    let uvs = read(&format!("TEXCOORD_{}", place.set), 2)?.filter(|a| a.count == n);
+    let colors = read("COLOR_0", 0)?.filter(|a| a.count == n);
+    let (indices, mode): (Vec<u32>, u64) = match (&packed, idx(prim, "indices")) {
+        // Strips come apart when they are compressed.
+        (Some(p), _) => (p.model.faces.iter().flatten().copied().collect(), 4),
+        (None, Some(i)) => (index_accessor(d, i)?, mode),
+        (None, None) => ((0..n as u32).collect(), mode),
     };
     if normals.is_some() {
         st.any_normals = true;
@@ -548,16 +695,7 @@ fn primitive(
             let v = [a.data[i * 3], a.data[i * 3 + 1], a.data[i * 3 + 2]];
             if identity { v } else { apply3(nm, v) }
         });
-        let c = colors.as_ref().map(|a| {
-            let k = a.comps;
-            let ch = |j: usize| linear_to_srgb8(a.data[i * k + j]);
-            let alpha = if k == 4 {
-                (a.data[i * k + 3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8
-            } else {
-                255
-            };
-            [ch(0), ch(1), ch(2), alpha]
-        });
+        let c = colors.as_ref().map(|a| paint(a, i));
         let t = uvs.as_ref();
         let t = t.map(|a| place.put([a.data[i * 2], a.data[i * 2 + 1]]));
         b.vertex(p, nrm, c, t)?;

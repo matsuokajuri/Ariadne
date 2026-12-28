@@ -49,14 +49,20 @@ pub fn is_kfx(head: &[u8]) -> bool {
 struct Pdb<'a> {
     data: &'a [u8],
     offsets: Vec<usize>,
+    /// The first record that isn't all there, of a file cut short.
+    cut: Option<usize>,
 }
 
 impl<'a> Pdb<'a> {
     fn parse(data: &'a [u8]) -> Result<Pdb<'a>, Error> {
         let n = usize::from(u16be(data, 76).ok_or_else(|| bad("Palm database header cut short"))?);
         let mut offsets = Vec::with_capacity(n + 1);
+        let mut cut = None;
         for i in 0..n {
             let o = u32be(data, 78 + 8 * i).ok_or_else(|| bad("record list cut short"))? as usize;
+            if o > data.len() && cut.is_none() {
+                cut = Some(i.saturating_sub(1));
+            }
             offsets.push(o.min(data.len()));
         }
         offsets.push(data.len());
@@ -66,11 +72,16 @@ impl<'a> Pdb<'a> {
                 offsets[i] = offsets[i + 1];
             }
         }
-        Ok(Pdb { data, offsets })
+        Ok(Pdb { data, offsets, cut })
     }
 
     fn len(&self) -> usize {
         self.offsets.len() - 1
+    }
+
+    /// Whether the file ends within record `i` or before it.
+    fn is_cut(&self, i: usize) -> bool {
+        self.cut.is_some_and(|c| i >= c)
     }
 
     fn record(&self, i: usize) -> &'a [u8] {
@@ -427,12 +438,23 @@ impl Header {
             let cdics: Vec<&[u8]> = (1..self.huff.1)
                 .map(|k| pdb.record(self.huff.0 + k))
                 .collect();
+            // They lie behind the text.
+            if (0..self.huff.1).any(|k| pdb.is_cut(self.huff.0 + k)) {
+                return Err(bad(
+                    "it is cut short, and the dictionary its text is packed with is missing",
+                ));
+            }
             Some(Huff::new(pdb.record(self.huff.0), &cdics)?)
         } else {
             None
         };
         for k in 1..=self.text_records {
-            let r = strip_trailing(pdb.record(self.base + k), self.extra_flags);
+            let r = pdb.record(self.base + k);
+            // What trails a record went with its end.
+            let r = match pdb.is_cut(self.base + k) {
+                true => r,
+                false => strip_trailing(r, self.extra_flags),
+            };
             match self.compression {
                 1 => out.extend_from_slice(r),
                 2 => palmdoc(r, &mut out),
@@ -680,6 +702,8 @@ pub fn to_epub(
     if let Some(b) = h
         .exth_u32(121)
         .filter(|&b| b != NONE && (b as usize) < pdb.len())
+        // Of a file cut short the first half has more.
+        .filter(|_| pdb.cut.is_none())
     {
         let k = Header::parse(&pdb, b as usize, true)?;
         if k.version >= 8 && k.encryption == 0 {
@@ -957,6 +981,89 @@ fn mobi6(
     Ok(())
 }
 
+/// The flows after the first: style sheets and SVG pictures. Their paths by number.
+fn add_flows(
+    h: &Header,
+    flows: &[&[u8]],
+    pics: &BTreeMap<usize, String>,
+    frags: &[(usize, usize, usize, usize)],
+    b: &mut Builder,
+) -> Result<BTreeMap<usize, String>, Error> {
+    let mut flow_paths = BTreeMap::new();
+    for (k, fl) in flows.iter().enumerate().skip(1) {
+        let t = h.text(fl);
+        let (path, mt) = if t.trim_start().starts_with("<svg") || t.contains("<svg") {
+            (format!("flows/{k}.svg"), "image/svg+xml")
+        } else {
+            (format!("flows/{k}.css"), "text/css")
+        };
+        b.add(
+            &path,
+            mt,
+            rewrite(&t, pics, &BTreeMap::new(), frags, "../").into_bytes(),
+            false,
+        )?;
+        flow_paths.insert(k, path);
+    }
+    Ok(flow_paths)
+}
+
+/// KF8 cut short before its indexes, which come after the text: the files are told apart by
+/// their beginnings, and what follows each skeleton goes into its body.
+fn loose(
+    pdb: &Pdb,
+    h: &Header,
+    flows: &[&[u8]],
+    pics: &BTreeMap<usize, String>,
+    b: &mut Builder,
+) -> Result<(), Error> {
+    let mut text = h.text(flows[0]);
+    let has_flows = !h.fdst.is_some_and(|i| pdb.is_cut(i));
+    if !has_flows && !pdb.is_cut(h.base + h.text_records) {
+        // All of the text, but where the style sheets behind it start is not known.
+        let lower = text.to_ascii_lowercase();
+        let ends = [
+            "</html>", "</p>", "</div>", "</h1>", "</h2>", "</h3>", "</table>",
+        ];
+        let last = ends.iter().filter_map(|e| Some(lower.rfind(e)? + e.len()));
+        text.truncate(last.max().unwrap_or(text.len()));
+    }
+    let mut starts: Vec<usize> = text.match_indices("<?xml").map(|m| m.0).collect();
+    if starts.is_empty() {
+        starts = text.match_indices("<html").map(|m| m.0).collect();
+    }
+    if starts.first() != Some(&0) {
+        starts.insert(0, 0);
+    }
+    let ends = starts.iter().skip(1).copied().chain([text.len()]);
+    let title = b.meta.title.clone();
+    let flow_paths = add_flows(h, flows, pics, &[], b)?;
+    let mut n = 0;
+    for (from, to) in starts.iter().copied().zip(ends) {
+        let file = &text[from..to];
+        let (head, body) = match file.split_once("</html>") {
+            Some((skeleton, rest)) => {
+                let at = skeleton.rfind("</body>").unwrap_or(skeleton.len());
+                (&skeleton[..at], rest)
+            }
+            None => (file, ""),
+        };
+        if head.trim().is_empty() && body.trim().is_empty() {
+            continue;
+        }
+        let x = format!("{head}{body}</body></html>");
+        let x = match head.contains("<body") {
+            true => x,
+            false => String::from_utf8_lossy(&xhtml(&title, None, file)).into_owned(),
+        };
+        let x = rewrite(&x, pics, &flow_paths, &[], "../");
+        let name = format!("text/part{n:04}.xhtml");
+        b.add(&name, "application/xhtml+xml", x.into_bytes(), true)?;
+        n += 1;
+    }
+    Ok(())
+}
+
 fn memfind(h: &[u8], n: &[u8]) -> Option<usize> {
     h.windows(n.len()).position(|w| w == n)
 }
@@ -997,6 +1104,10 @@ fn kf8(
         flows.push(raw);
     }
     let main = flows[0];
+    let cut = |i: Option<usize>| i.is_some_and(|i| pdb.is_cut(i));
+    if cut(h.skel) || cut(h.frag) {
+        return loose(pdb, h, &flows, pics, b);
+    }
     let skel = h
         .skel
         .and_then(|i| Index::read(pdb, i))
@@ -1059,27 +1170,15 @@ fn kf8(
         }
         files.push(s);
     }
-    // Style sheets and SVG flows.
-    let mut flow_paths = BTreeMap::new();
-    for (k, fl) in flows.iter().enumerate().skip(1) {
-        let t = h.text(fl);
-        let (path, mt) = if t.trim_start().starts_with("<svg") || t.contains("<svg") {
-            (format!("flows/{k}.svg"), "image/svg+xml")
-        } else {
-            (format!("flows/{k}.css"), "text/css")
-        };
-        b.add(
-            &path,
-            mt,
-            rewrite(&t, pics, &BTreeMap::new(), &frags, "../").into_bytes(),
-            false,
-        )?;
-        flow_paths.insert(k, path);
-    }
+    let flow_paths = add_flows(h, &flows, pics, &frags, b)?;
     let names: Vec<String> = (0..files.len())
         .map(|k| format!("text/part{k:04}.xhtml"))
         .collect();
     for (k, f) in files.iter().enumerate() {
+        // The text ends before it.
+        if f.is_empty() {
+            continue;
+        }
         let x = rewrite(&h.text(f), pics, &flow_paths, &frags, "../");
         b.add(&names[k], "application/xhtml+xml", x.into_bytes(), true)?;
     }

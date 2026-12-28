@@ -8,6 +8,7 @@ use super::scene::Scene;
 use crate::Result;
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit};
+use crate::strokes::PLAIN;
 
 /// A TextureTransform: `Tc' = −C × S × R × C × T × Tc`.
 #[derive(Clone, Copy, Debug)]
@@ -38,6 +39,8 @@ impl TexXf {
 pub(super) struct Look {
     pub material: Option<u32>,
     pub tex: Option<TexXf>,
+    /// The colour of lines and points.
+    pub line: Option<[f32; 4]>,
 }
 
 /// An attribute with its values owned.
@@ -227,9 +230,97 @@ pub(super) fn geometry(
         "ElevationGrid" => elevation_grid(sc, b, g, xf, look)?,
         "Extrusion" => extrusion(sc, b, g, xf, look)?,
         "Box" | "Sphere" | "Cylinder" | "Cone" => primitive(sc, b, g, xf, look)?,
+        "IndexedLineSet" | "LineSet" | "PointSet" | "Polyline2D" | "Polypoint2D" | "Arc2D"
+        | "Circle2D" => strokes(sc, b, g, xf, look),
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+/// Lines and points.
+fn strokes(sc: &Scene, b: &mut Builder, g: u32, xf: &Affine, look: &Look) {
+    let kind = sc.kind(g);
+    let flat = |field: &str| -> Vec<[f32; 3]> {
+        let v = sc.nums(g, field);
+        v.chunks_exact(2)
+            .map(|c| [c[0] as f32, c[1] as f32, 0.0])
+            .collect()
+    };
+    let at = match kind {
+        "Polyline2D" => flat("lineSegments"),
+        "Polypoint2D" => flat("point"),
+        "Arc2D" | "Circle2D" => {
+            let r = sc.num(g, "radius", 1.0);
+            let (from, mut to) = match kind {
+                "Arc2D" => (
+                    sc.num(g, "startAngle", 0.0),
+                    sc.num(g, "endAngle", std::f64::consts::FRAC_PI_2),
+                ),
+                _ => (0.0, 0.0),
+            };
+            while to <= from + 1e-9 {
+                to += std::f64::consts::TAU;
+            }
+            (0..=64)
+                .map(|k| {
+                    let (s, c) = (from + (to - from) * f64::from(k) / 64.0).sin_cos();
+                    [(r * c) as f32, (r * s) as f32, 0.0]
+                })
+                .collect()
+        }
+        _ => coords(sc, g),
+    };
+    let at: Vec<[f32; 3]> = at
+        .into_iter()
+        .map(|p| b.near.place(xf.exact(p.map(f64::from))))
+        .collect();
+    let colors = colors(sc, g);
+    let base = match (&colors, look.line) {
+        (Some(_), _) => [1.0; 4],
+        (None, Some(l)) => l,
+        (None, None) => PLAIN,
+    };
+    match kind {
+        "PointSet" | "Polypoint2D" => b.strokes.dots(at, colors.unwrap_or_default(), base),
+        "LineSet" => {
+            let mut start = 0usize;
+            for n in sc.ints(g, "vertexCount") {
+                let n = usize::try_from(n).unwrap_or(0);
+                let run = start..start.saturating_add(n).min(at.len());
+                let c = colors.as_ref().and_then(|c| c.get(run.clone()));
+                b.strokes
+                    .line(at[run.clone()].to_vec(), c.unwrap_or(&[]).to_vec(), base);
+                start = run.end;
+            }
+        }
+        "IndexedLineSet" => {
+            let index = sc.ints(g, "coordIndex");
+            let own = sc.ints(g, "colorIndex");
+            let each = sc.boolean(g, "colorPerVertex", true);
+            let mut first = 0usize;
+            for (nth, run) in index.split(|&i| i < 0).enumerate() {
+                let (mut line, mut paint) = (Vec::new(), Vec::new());
+                for (k, &i) in run.iter().enumerate() {
+                    let Some(p) = at.get(i as usize) else {
+                        continue;
+                    };
+                    line.push(*p);
+                    if let Some(c) = &colors {
+                        let which = match (each, own.is_empty()) {
+                            (true, true) => i,
+                            (true, false) => own.get(first + k).copied().unwrap_or(-1),
+                            (false, true) => nth as i64,
+                            (false, false) => own.get(nth).copied().unwrap_or(-1),
+                        };
+                        paint.push(pick(c, Some(which), [255; 4]));
+                    }
+                }
+                b.strokes.line(line, paint, base);
+                first += run.len() + 1;
+            }
+        }
+        _ => b.strokes.line(at, Vec::new(), base),
+    }
 }
 
 fn face_set(sc: &Scene, b: &mut Builder, g: u32, xf: &Affine, look: &Look) -> Result<()> {

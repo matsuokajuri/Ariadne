@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "정점"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "선분"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "점"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "부품"
 
@@ -494,10 +502,6 @@ msgstr "텍스처"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "크기"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "점"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "일부 뷰포트가 표시되지 않음"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "일부 치수가 표시되지 않습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "심벌 라이브러리 파일(-cache.lib)이 없어 일부 부품 기호가 상자로 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "일부 부품 기호의 정의가 없어 상자로 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "일부 하위 시트 파일이 없습니다"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

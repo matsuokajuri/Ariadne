@@ -4,7 +4,7 @@
 use crate::decoder::{DecodingError, LoopCount, WebPDecoder, WebPRiffChunk};
 use crate::extended::{FilteringMethod, read_alpha_chunk};
 use crate::lossless::LosslessDecoder;
-use crate::vp8::{Sink, Vp8Decoder};
+use crate::vp8::{MISSING, Sink, Vp8Decoder};
 use crate::yuv;
 use rayon::prelude::*;
 use std::io::Cursor;
@@ -40,6 +40,9 @@ pub struct Decoded {
     /// Downscale factor relative to the full image.
     pub scale: u32,
     pub pixels: Pixels,
+    /// The data ends early: the rows from here down (at full size) are grey, or clear where
+    /// the image can be. The height when the image is whole.
+    pub rows: u32,
 }
 
 impl Decoded {
@@ -87,6 +90,7 @@ pub struct WebpImage<D: AsRef<[u8]>> {
     vp8: Option<Range<u64>>,
     vp8l: Option<Range<u64>>,
     alph: Option<Range<u64>>,
+    cut: bool,
 }
 
 /// Errors are the forked decoder's.
@@ -127,6 +131,7 @@ impl<D: AsRef<[u8]>> WebpImage<D> {
         } else {
             Coding::Lossless
         };
+        let cut = dec.is_cut();
         let info = Info {
             width,
             height,
@@ -149,11 +154,17 @@ impl<D: AsRef<[u8]>> WebpImage<D> {
             vp8,
             vp8l,
             alph,
+            cut,
         })
     }
 
     pub fn info(&self) -> &Info {
         &self.info
+    }
+
+    /// The file ends within one of its chunks.
+    pub fn is_cut(&self) -> bool {
+        self.cut
     }
 
     pub fn data(&self) -> &[u8] {
@@ -194,49 +205,74 @@ impl<D: AsRef<[u8]>> WebpImage<D> {
             u64::from(self.info.width) * u64::from(self.info.height),
             STILL_BYTES,
         )?;
+        // The picture itself, not something after it.
+        let is_cut = |r: &Range<u64>| self.cut && r.end > data.len() as u64;
         match self.info.coding {
             Coding::Lossy => {
                 let r = self.vp8.as_ref().ok_or(Error::ChunkMissing)?;
+                let cut = is_cut(r);
                 if self.alph.is_none() && !self.info.has_alpha && scale == 1 {
                     // Straight into the output planes as rows finish.
-                    let (frame, sink) =
-                        Vp8Decoder::decode_pipelined(slice(data, r)?, parallel, |f| {
-                            Ok(PlanarSink::new(f))
+                    let (frame, sink, rows) =
+                        Vp8Decoder::decode_pipelined(slice(data, r)?, parallel, cut, |f| {
+                            Ok(PlanarSink::new(f, cut))
                         })?;
                     if u32::from(frame.width) != self.info.width
                         || u32::from(frame.height) != self.info.height
                     {
                         return Err(Error::InconsistentImageSizes);
                     }
-                    return Ok(sink.finish());
+                    return Ok(Decoded {
+                        rows,
+                        ..sink.finish()
+                    });
                 }
-                let frame = Vp8Decoder::decode_frame_fast(slice(data, r)?, parallel)?;
+                let (frame, rows) = Vp8Decoder::decode_frame_rows(slice(data, r)?, parallel, cut)?;
                 if u32::from(frame.width) != self.info.width
                     || u32::from(frame.height) != self.info.height
                 {
                     return Err(Error::InconsistentImageSizes);
                 }
-                match &self.alph {
-                    None if !self.info.has_alpha => Ok(yuv_planes(&frame, scale, parallel)),
+                let image = match &self.alph {
+                    None if !self.info.has_alpha => yuv_planes(&frame, scale, parallel),
                     alph => {
                         let mut rgba = frame_to_rgba(&frame, parallel);
                         if let Some(r) = alph {
                             apply_alpha(&mut rgba, slice(data, r)?)?;
                         }
-                        Ok(downscale_rgba(rgba, scale, parallel))
+                        blank(&mut rgba, rows, [0; 4]);
+                        downscale_rgba(rgba, scale, parallel)
                     }
-                }
+                };
+                Ok(Decoded { rows, ..image })
             }
             Coding::Lossless => {
                 let r = self.vp8l.as_ref().ok_or(Error::ChunkMissing)?;
                 let (w, h) = (self.info.width, self.info.height);
                 let mut buf = vec![0u8; w as usize * h as usize * 4];
-                let mut dec = LosslessDecoder::new(slice(data, r)?);
-                dec.decode_frame(w, h, false, &mut buf)?;
-                let img = rgba_image(w, h, buf);
-                Ok(downscale_rgba(img, scale, parallel))
+                let mut dec = LosslessDecoder::new(slice(data, r)?).cut(is_cut(r));
+                let rows = dec.decode_frame(w, h, false, &mut buf)?;
+                let mut img = rgba_image(w, h, buf);
+                if !self.info.has_alpha {
+                    blank(&mut img, rows, [128, 128, 128, 255]);
+                }
+                Ok(Decoded {
+                    rows,
+                    ..downscale_rgba(img, scale, parallel)
+                })
             }
         }
+    }
+}
+
+/// Paints the rows of an RGBA image from `from` down.
+fn blank(img: &mut Decoded, from: u32, with: [u8; 4]) {
+    if from < img.height
+        && let Pixels::Rgba(p) = &mut img.pixels
+        && let Some(rest) = p.data.get_mut(from as usize * p.stride..)
+    {
+        rest.chunks_exact_mut(4)
+            .for_each(|p| p.copy_from_slice(&with));
     }
 }
 
@@ -244,6 +280,7 @@ fn rgba_image(w: u32, h: u32, data: Vec<u8>) -> Decoded {
     Decoded {
         width: w,
         height: h,
+        rows: h,
         scale: 1,
         pixels: Pixels::Rgba(Plane {
             width: w,
@@ -353,7 +390,9 @@ struct PlanarSink {
 }
 
 impl PlanarSink {
-    fn new(f: &crate::vp8::Frame) -> PlanarSink {
+    fn new(f: &crate::vp8::Frame, cut: bool) -> PlanarSink {
+        // Rows that never come are grey.
+        let (luma, chroma) = if cut { MISSING } else { (0, 0) };
         let (w, h) = (usize::from(f.width), usize::from(f.height));
         let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
         let bw = usize::from(f.buffer_width());
@@ -364,9 +403,9 @@ impl PlanarSink {
             ch,
             luma_stride: bw,
             chroma_stride: bw / 2,
-            y: vec![0; w * h],
-            cb: vec![0; cw * ch],
-            cr: vec![0; cw * ch],
+            y: vec![luma; w * h],
+            cb: vec![chroma; cw * ch],
+            cr: vec![chroma; cw * ch],
         }
     }
 
@@ -380,6 +419,7 @@ impl PlanarSink {
         Decoded {
             width: self.w as u32,
             height: self.h as u32,
+            rows: self.h as u32,
             scale: 1,
             pixels: Pixels::YCbCr420 {
                 y: plane(self.y, self.w, self.h),
@@ -471,6 +511,7 @@ fn yuv_planes(frame: &crate::vp8::Frame, scale: u32, parallel: bool) -> Decoded 
     Decoded {
         width: y.width,
         height: y.height,
+        rows: h as u32,
         scale,
         pixels: Pixels::YCbCr420 { y, cb, cr },
     }
@@ -561,6 +602,7 @@ pub fn downscale_rgba(img: Decoded, f: u32, parallel: bool) -> Decoded {
     Decoded {
         width: w as u32,
         height: h as u32,
+        rows: img.rows,
         scale: img.scale * f as u32,
         pixels: Pixels::Rgba(Plane {
             width: w as u32,
@@ -653,7 +695,10 @@ impl<D: AsRef<[u8]>> Animation<D> {
                     o
                 };
                 Some(Ok(AnimFrame {
-                    image: rgba_image(w, h, rgba),
+                    image: Decoded {
+                        rows: self.dec.whole_rows(),
+                        ..rgba_image(w, h, rgba)
+                    },
                     duration_ms,
                 }))
             }

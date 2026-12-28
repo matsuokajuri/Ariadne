@@ -363,7 +363,11 @@ pub(crate) fn facts(
     let recorded = date.as_deref().and_then(wall_clock).or(m.created);
     // The container's `colr`, else the stream's own signalling (ffmpeg writes no `colr`).
     let transfer = v.and_then(|v| v.colour.map(|c| c.transfer).or_else(|| stream_transfer(v)));
+    // Dolby's own colours, shown as ordinary HDR when the pictures say how.
+    let own = v.filter(|v| v.dolby.is_some_and(|d| d.own_colours()));
+    let turned = own.is_some_and(|v| crate::dolby::told(v, data));
     let hdr = match transfer {
+        _ if turned => Some("PQ"),
         Some(16) => Some("PQ"),
         Some(18) => Some("HLG"),
         _ => None,
@@ -403,7 +407,7 @@ pub(crate) fn facts(
         interlaced,
         dolby: v
             .and_then(|v| v.dolby)
-            .map(|d| (d.profile, d.own_colours())),
+            .map(|d| (d.profile, own.is_some() && !turned)),
         profile: None,
         unplayable,
         silent_reason,

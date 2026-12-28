@@ -427,7 +427,7 @@ pub const IMAGE_TYPES: &[(&str, &[&str])] = &[
     ("application/vnd.hp-hpgl", &["plt", "hpgl", "hpg", "hp2", "hgl", "pen"]),
     ("application/vnd.gds", &["gds", "gds2", "gdsii"]),
     ("application/x-kicad-pcb", &["kicad_pcb"]),
-    ("application/x-kicad-schematic", &["kicad_sch"]),
+    ("application/x-kicad-schematic", &["kicad_sch", "sch"]),
     ("application/x-excellon", &["drl", "xln", "drd"]),
     ("application/x-ipc2581", &["cvg"]),
     ("chemical/x-jcamp-dx", &["jdx", "dx", "jcm", "jcamp"]),

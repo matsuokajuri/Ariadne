@@ -2,7 +2,7 @@
 """Writes the small synthetic KiCad fixtures under tests/data (deterministic; run with -I).
 
 They cover the format differences between KiCad 6, 7, 8 and 9 boards and schematics that
-the reader handles, the legacy files it refuses, and broken input.
+the reader handles, a KiCad 5 project, the legacy boards it refuses, and broken input.
 """
 import os
 
@@ -412,6 +412,185 @@ $EndDescr
 $EndSCHEMATC
 '''
 
+# KiCad 5: a sheet under the root, the symbols in the project's cache library.
+def comp(ref, value, sym, x, y, m=(1, 0, 0, -1), unit=1, stamp='5A000001', r=(70, 46), v=(70, -45),
+         just='L CNN', extra='', angle='H'):
+    # Fields stand where they would on the symbol as drawn, before it is turned.
+    hide = '0001' if ref.startswith('#') else '0000'
+    return f'''$Comp
+L {sym} {ref}
+U {unit} 1 {stamp}
+P {x} {y}
+{extra}F 0 "{ref}" {angle} {x + r[0]} {y + r[1]} 50  {hide} {just}
+F 1 "{value}" {angle} {x + v[0]} {y + v[1]} 50  0000 {just}
+F 2 "" H {x} {y} 50  0001 C CNN
+F 3 "~" H {x} {y} 50  0001 C CNN
+\t{unit}    {x} {y}
+\t{m[0]}    {m[1]}    {m[2]}    {m[3]}
+$EndComp
+'''
+
+
+def wire(x1, y1, x2, y2, kind='Wire', more=''):
+    return f'Wire {kind} Line{more}\n\t{x1} {y1} {x2} {y2}\n'
+
+
+OLD_SCH = (
+    '''EESchema Schematic File Version 4
+EELAYER 30 0
+EELAYER END
+$Descr A4 11693 8268
+encoding utf-8
+Sheet 1 2
+Title "Old amplifier"
+Date "2018-07-01"
+Rev "B"
+Comp "Ariadne"
+Comment1 "KiCad 5"
+Comment2 ""
+$EndDescr
+'''
+    + comp('R1', '10k', 'Device:R', 4000, 2000)
+    + comp('R2', '4k7', 'Device:R', 4500, 2500, (0, -1, -1, 0), stamp='5A000002', r=(-80, 0), v=(80, 0), just='C CNN',
+           angle='V')
+    + comp('C1', '100n', 'Device:C', 5200, 2700, (-1, 0, 0, 1), stamp='5A000003', r=(115, 46), v=(115, -45))
+    + comp('U1', 'LM358', 'Amplifier_Operational:LM358', 6500, 2500, stamp='5A000004', r=(0, 367), v=(0, 276), just='C CNN')
+    + comp('U1', 'LM358', 'Amplifier_Operational:LM358', 6500, 3800, (1, 0, 0, 1), 2, '5A000005', r=(0, 367), v=(0, 276), just='C CNN')
+    + comp('#PWR01', 'GND', 'power:GND', 5200, 3100, stamp='5A000006', r=(0, -250), v=(5, -173), just='C CNN')
+    + comp('#PWR02', '+5V', 'power:+5V', 4000, 1700, stamp='5A000007', r=(0, -150), v=(15, 173), just='C CNN')
+    + wire(4000, 1700, 4000, 1850)
+    + wire(4000, 2150, 4000, 2500)
+    + wire(4000, 2500, 4350, 2500)
+    + wire(4650, 2500, 5200, 2500)
+    + wire(5200, 2500, 5200, 2550)
+    + wire(5200, 2850, 5200, 3100)
+    + wire(5200, 2500, 6200, 2400)
+    + wire(6800, 2500, 8000, 2500)
+    + wire(4000, 5000, 6000, 5000, 'Bus')
+    + 'Entry Wire Line\n\t4500 5000 4600 4900\n'
+    + wire(4600, 4900, 4600, 4500)
+    + wire(3500, 1200, 7000, 1200, 'Notes')
+    + wire(3500, 1300, 7000, 1300, 'Notes', ' style solid width 20 rgb(0, 0, 255)')
+    + 'Connection ~ 5200 2500\n'
+    + 'NoConn ~ 6200 3700\n'
+    + 'Text Label 4700 2500 0    50   ~ 0\nIN\n'
+    + 'Text Label 4600 4800 1    50   ~ 0\nD0\n'
+    + 'Text GLabel 4000 2500 0    50   Input ~ 0\n~RESET~\n'
+    + 'Text GLabel 5500 4000 2    50   BiDi ~ 0\nDATA\n'
+    + 'Text Notes 3500 1100 0    100  Italic 20\nAmplifier\\nstage\n'
+    + '''$Sheet
+S 8000 2300 1500 700
+U 5A0000F1
+F0 "Output" 50
+F1 "old_sub.sch" 50
+F2 "IN" I L 8000 2500 50
+F3 "~OE" I L 8000 2700 50
+F4 "OUT" O R 9500 2500 50
+$EndSheet
+$EndSCHEMATC
+'''
+)
+
+OLD_SUB = (
+    '''EESchema Schematic File Version 4
+EELAYER 30 0
+EELAYER END
+$Descr A4 11693 8268
+encoding utf-8
+Sheet 2 2
+Title ""
+$EndDescr
+'''
+    + comp('R?', '1k', 'Device:R', 4000, 3000, (0, 1, 1, 0), stamp='5A000011', r=(80, 0), v=(-80, 0), just='C CNN', angle='V',
+           extra='AR Path="/5A000011" Ref="R?"  Part="1"\nAR Path="/5A0000F1/5A000011" Ref="R3"  Part="1"\n')
+    + wire(3500, 3000, 3850, 3000)
+    + wire(4150, 3000, 4600, 3000)
+    + 'Text HLabel 3500 3000 0    50   Input ~ 0\nIN\n'
+    + 'Text HLabel 4600 3000 2    50   Output ~ 0\nOUT\n'
+    + '$EndSCHEMATC\n'
+)
+
+OLD_LIB = '''EESchema-LIBRARY Version 2.4
+#encoding utf-8
+#
+# Amplifier_Operational_LM358
+#
+DEF Amplifier_Operational_LM358 U 0 5 Y Y 3 L N
+F0 "U" 0 200 50 H V L CNN
+F1 "Amplifier_Operational_LM358" 0 -200 50 H V L CNN
+F2 "" 0 0 50 H I C CNN
+F3 "" 0 0 50 H I C CNN
+ALIAS Amplifier_Operational_TL072
+$FPLIST
+ SOIC*3.9x4.9mm*P1.27mm*
+ DIP*W7.62mm*
+$ENDFPLIST
+DRAW
+P 4 1 1 10 -200 200 200 0 -200 -200 -200 200 f
+P 4 2 1 10 -200 200 200 0 -200 -200 -200 200 f
+X ~ 1 300 0 100 L 50 50 1 1 O
+X - 2 -300 -100 100 R 50 50 1 1 I
+X + 3 -300 100 100 R 50 50 1 1 I
+X + 5 -300 100 100 R 50 50 2 1 I
+X - 6 -300 -100 100 R 50 50 2 1 I
+X ~ 7 300 0 100 L 50 50 2 1 O
+X V- 4 -100 -300 150 U 50 50 3 1 W
+X V+ 8 -100 300 150 D 50 50 3 1 W
+ENDDRAW
+ENDDEF
+#
+# Device_C
+#
+DEF Device_C C 0 10 N Y 1 F N
+F0 "C" 25 100 50 H V L CNN
+F1 "Device_C" 25 -100 50 H V L CNN
+DRAW
+P 2 0 1 20 -80 -30 80 -30 N
+P 2 0 1 20 -80 30 80 30 N
+X ~ 1 0 150 110 D 50 50 1 1 P
+X ~ 2 0 -150 110 U 50 50 1 1 P
+ENDDRAW
+ENDDEF
+#
+# Device_R
+#
+DEF Device_R R 0 0 N Y 1 F N
+F0 "R" 80 0 50 V V C CNN
+F1 "Device_R" 0 0 50 V V C CNN
+DRAW
+S -40 -100 40 100 0 1 10 N
+X ~ 1 0 150 50 D 50 50 1 1 P
+X ~ 2 0 -150 50 U 50 50 1 1 P
+ENDDRAW
+ENDDEF
+#
+# power_+5V
+#
+DEF power_+5V #PWR 0 0 Y Y 1 F P
+F0 "#PWR" 0 -150 50 H I C CNN
+F1 "power_+5V" 0 140 50 H V C CNN
+DRAW
+P 2 0 1 0 -30 50 0 100 N
+P 2 0 1 0 0 0 0 100 N
+P 2 0 1 0 0 100 30 50 N
+X +5V 1 0 0 0 U 50 50 1 1 W N
+ENDDRAW
+ENDDEF
+#
+# power_GND
+#
+DEF ~power_GND #PWR 0 0 Y Y 1 F P
+F0 "#PWR" 0 -250 50 H I C CNN
+F1 "power_GND" 0 -150 50 H V C CNN
+DRAW
+P 6 0 1 0 0 0 0 -50 50 -50 0 -100 -50 -50 0 -50 N
+X GND 1 0 0 0 D 50 50 1 1 W N
+ENDDRAW
+ENDDEF
+#
+#End Library
+'''
+
 PCBNEW4 = '''PCBNEW-BOARD Version 1 date 1/1/2010
 # Created by Pcbnew
 $GENERAL
@@ -429,6 +608,9 @@ write('sub8.kicad_sch', SUB8)
 write('cycle.kicad_sch', CYCLE)
 write('kicad5.kicad_pcb', KICAD5)
 write('legacy.sch', LEGACY_SCH)
+write('old.sch', OLD_SCH)
+write('old_sub.sch', OLD_SUB)
+write('old-cache.lib', OLD_LIB)
 write('pcbnew4.brd', PCBNEW4)
 write('truncated.kicad_pcb', BOARD6[: len(BOARD6) * 2 // 3])
 write('not_kicad.kicad_pcb', '(kicad_wks (version 20220228) (generator pl_editor))\n')

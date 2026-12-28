@@ -6,7 +6,7 @@ use std::fmt::Write;
 use specular_drawpage::kurbo::{Affine, BezPath, Ellipse, PathEl, Point, Rect, Shape, Vec2};
 use specular_odf::geometry::{self, Eval, Part};
 
-use super::super::depth::Extrusion;
+use super::super::depth::{Extrusion, Lights};
 use super::super::draw::EMU;
 use super::super::link;
 use super::super::xml::{El, escape, number};
@@ -1833,6 +1833,35 @@ fn extrusion(g: &El, p: &Props, size: (f64, f64)) -> String {
             .at("secondary-fill-color")
             .filter(|_| g.at("extrusion-color") == Some("true"))
             .and_then(ink),
+        lights: {
+            let l = usual.lights;
+            let level = |n: &str, d: f64| {
+                let v = g.at(n).and_then(|v| number(v.trim_end_matches('%')));
+                v.map_or(d, |v| v / 100.0)
+            };
+            let hard = |n: &str, d: bool| g.at(n).map_or(d, |v| v == "true");
+            let way = |n: &str, d: [f64; 3]| match list(n)[..] {
+                [a, b, c, ..] => {
+                    [(a, d[0]), (b, d[1]), (c, d[2])].map(|(v, d)| number(v).map_or(d, |v| v * 1e4))
+                }
+                _ => d,
+            };
+            Lights {
+                around: level("extrusion-brightness", l.around),
+                key: (
+                    way("extrusion-first-light-direction", l.key.0),
+                    level("extrusion-first-light-level", l.key.1),
+                    hard("extrusion-first-light-harsh", l.key.2),
+                ),
+                fill: (
+                    way("extrusion-second-light-direction", l.fill.0),
+                    level("extrusion-second-light-level", l.fill.1),
+                    hard("extrusion-second-light-harsh", l.fill.2),
+                ),
+                shine: level("extrusion-specularity", 0.0) > 0.05,
+                metal: hard("extrusion-metal", false),
+            }
+        },
     }
     .xml((size.0 * EMU, size.1 * EMU))
 }

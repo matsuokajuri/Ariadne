@@ -1044,6 +1044,11 @@ fn unstructured(cx: &Ctx<'_>, kind: Kind, pieces: &[&Node]) -> Result<MeshData> 
             .extend(t.triangles.iter().map(|tr| tr.map(|i| i + b)));
         m.triangle_cell
             .extend(t.triangle_cell.iter().map(|&c| c + cbase));
+        m.strands.extend(t.strands.into_iter().map(|mut s| {
+            s.points.iter_mut().for_each(|i| *i += b);
+            s.cell += cbase;
+            s
+        }));
         m.cells += t.cells;
         m.vertices += t.vertices;
         m.lines += t.lines;
@@ -1076,7 +1081,8 @@ fn poly_order(m: &mut MeshData, kinds: &[[u64; 4]]) {
             seen[kind] += k[kind];
         }
     }
-    for c in &mut m.triangle_cell {
+    let strands = m.strands.iter_mut().map(|s| &mut s.cell);
+    for c in m.triangle_cell.iter_mut().chain(strands) {
         *c = map.get(*c as usize).copied().unwrap_or(*c);
     }
     for a in &mut m.cell_data {

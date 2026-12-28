@@ -297,6 +297,105 @@ fn a_sheet_that_contains_itself_is_shown_once() {
     );
 }
 
+/// The files beside `old.sch`.
+fn old_project(name: &str) -> Option<Vec<u8>> {
+    match name {
+        specular_kicad::legacy::CACHE => Some(data("old-cache.lib")),
+        "old_sub.sch" => Some(data(name)),
+        _ => None,
+    }
+}
+
+#[test]
+fn kicad5_schematic_with_its_library_and_sheets() {
+    let s = sch::scene(&data("old.sch"), &old_project, &Limits::default()).expect("schematic");
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    assert_eq!(s.release.as_deref(), Some("KiCad 5"));
+    let info = s.pcb.as_deref().expect("facts");
+    assert_eq!(info.project.as_deref(), Some("Old amplifier"));
+    assert_eq!(info.revision.as_deref(), Some("B"));
+    assert_eq!(count(&s, "symbol"), 6);
+    assert_eq!(count(&s, "power symbol"), 2);
+    assert_eq!(count(&s, "wire"), 11);
+    assert_eq!(count(&s, "bus"), 1);
+    assert_eq!(count(&s, "label"), 6);
+    assert_eq!(count(&s, "sheet"), 1);
+    assert_eq!(s.sheets.len(), 2);
+    assert_eq!(s.sheets[1].name, "/Output/");
+    let root = texts(&s, 0);
+    for t in [
+        "R1",
+        "10k",
+        "U1A",
+        "U1B",
+        "LM358",
+        "GND",
+        "+5V",
+        "RESET",
+        "DATA",
+        "IN",
+        "D0",
+        "OE",
+        "Amplifier\nstage",
+        "Output",
+        "KiCad 5",
+    ] {
+        assert!(root.iter().any(|x| x == t), "{t} is not in {root:?}");
+    }
+    // The hidden reference of a power symbol stays hidden.
+    assert!(!root.iter().any(|x| x.contains("PWR")), "{root:?}");
+    // The reference the sheet's own path gives, not the one of the sheet by itself.
+    assert!(texts(&s, 1).iter().any(|x| x == "R3"));
+    let find = |t: &str| {
+        s.sheets[0]
+            .items
+            .iter()
+            .find_map(|it| match &it.shape {
+                Shape::Text(x) if x.plain() == t => Some(x),
+                _ => None,
+            })
+            .expect("text")
+    };
+    let mm = |v: f64| v * 0.0254;
+    // Above the resistor and to its right, its value below.
+    let at = find("R1").transform * specular_vector::kurbo::Point::ORIGIN;
+    assert!(
+        (at.x - mm(4070.0)).abs() < 1e-6 && (at.y + mm(1954.0)).abs() < 1e-6,
+        "{at:?}"
+    );
+    // Turned by half: its fields are on the other side.
+    let at = find("C1").transform * specular_vector::kurbo::Point::ORIGIN;
+    assert!(
+        (at.x - mm(5085.0)).abs() < 1e-6 && (at.y + mm(2746.0)).abs() < 1e-6,
+        "{at:?}"
+    );
+    assert_eq!(find("C1").halign, specular_vector::HAlign::Right);
+    // The bar over an active-low name.
+    assert!(find("RESET").paragraphs[0].spans[0].overline);
+    assert!(!find("DATA").paragraphs[0].spans[0].overline);
+
+    // Without the library: said, and the wires are there.
+    let sub = |n: &str| (n == "old_sub.sch").then(|| data(n));
+    let s = sch::scene(&data("old.sch"), &sub, &Limits::default()).expect("schematic");
+    assert_eq!(count(&s, "wire"), 11);
+    assert!(
+        s.warnings
+            .iter()
+            .any(|w| w.contains("-cache.lib is not beside")),
+        "{:?}",
+        s.warnings
+    );
+    // Cut short: said.
+    let old = data("old.sch");
+    let s =
+        sch::scene(&old[..old.len() - 300], &old_project, &Limits::default()).expect("schematic");
+    assert!(
+        s.warnings.iter().any(|w| w.contains("truncated")),
+        "{:?}",
+        s.warnings
+    );
+}
+
 #[test]
 fn legacy_and_broken_files() {
     let l = Limits::default();
@@ -305,10 +404,9 @@ fn legacy_and_broken_files() {
         r => panic!("{:?}", r.map(|s| s.format)),
     }
     let none = |_: &str| None;
-    match sch::scene(&data("legacy.sch"), &none, &l) {
-        Err(Error::Unsupported(m)) => assert!(m.contains("KiCad 6 or later"), "{m}"),
-        r => panic!("{:?}", r.map(|s| s.format)),
-    }
+    let empty = sch::scene(&data("legacy.sch"), &none, &l).expect("an empty sheet");
+    assert_eq!(empty.release.as_deref(), Some("KiCad 5"));
+    assert!(empty.warnings.is_empty(), "{:?}", empty.warnings);
     assert!(matches!(
         pcb::scene(&data("truncated.kicad_pcb"), &l),
         Err(Error::Truncated(_))
@@ -324,6 +422,10 @@ fn legacy_and_broken_files() {
     assert!(is_kicad_pcb(&data("board8.kicad_pcb")));
     assert!(is_kicad_sch(&data("sch8.kicad_sch")));
     // Every prefix of a board and a schematic: an error or a scene, never a panic.
+    let old = data("old.sch");
+    for cut in (0..old.len()).step_by(41) {
+        let _ = sch::scene(&old[..cut], &old_project, &l);
+    }
     for name in ["board6.kicad_pcb", "sch6.kicad_sch"] {
         let d = data(name);
         for cut in (0..d.len()).step_by(97) {

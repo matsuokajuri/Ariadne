@@ -1,15 +1,16 @@
 //! COLLADA (`.dae`, and `.zae` packages): the visual scene's node tree with its transforms
 //! (`matrix`, `translate`, `rotate`, `scale`; `instance_node` too), geometries instanced in
-//! it (`triangles`, `polylist`, `polygons`, `trifans`, `tristrips`; positions, normals,
-//! texture coordinates and colours with their offsets and sets), materials bound per
+//! it (`triangles`, `polylist`, `polygons`, `trifans`, `tristrips`, `lines`, `linestrips`;
+//! positions, normals, texture coordinates and colours with their offsets and sets), materials bound per
 //! primitive (an effect's diffuse colour or texture, through samplers and surfaces to an
-//! image), the asset's up axis, unit, title and authoring tool. Lines are skipped.
+//! image), the asset's up axis, unit, title and authoring tool.
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit};
+use crate::strokes::PLAIN;
 use crate::xml::{Node, parse};
 use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
@@ -345,13 +346,17 @@ impl Doc<'_> {
             let kind = prim.name.as_str();
             if !matches!(
                 kind,
-                "triangles" | "polylist" | "polygons" | "trifans" | "tristrips"
+                "triangles"
+                    | "polylist"
+                    | "polygons"
+                    | "trifans"
+                    | "tristrips"
+                    | "lines"
+                    | "linestrips"
             ) {
-                if matches!(kind, "lines" | "linestrips") {
-                    b.note_once("COLLADA lines are not shown");
-                }
                 continue;
             }
+            let line = matches!(kind, "lines" | "linestrips");
             let ins = inputs(prim);
             let stride = ins.iter().map(|i| i.2 + 1).max().unwrap_or(1);
             let vertex_off = ins
@@ -368,13 +373,15 @@ impl Doc<'_> {
             let mut corner_rows: Vec<usize> = Vec::new(); // start of each corner's tuple in flat
             let mut flat: Vec<u32> = Vec::new();
             match kind {
-                "triangles" | "polylist" => {
+                "triangles" | "polylist" | "lines" => {
                     flat = ps.into_iter().flatten().collect();
                     let n = flat.len() / stride;
                     let vc: Vec<u32> = if kind == "polylist" {
                         prim.child("vcount")
                             .map(|v| nums(v.text_trim()))
                             .unwrap_or_default()
+                    } else if line {
+                        vec![2; n / 2]
                     } else {
                         vec![3; n / 3]
                     };
@@ -388,7 +395,7 @@ impl Doc<'_> {
                         at += c as usize;
                     }
                 }
-                "polygons" => {
+                "polygons" | "linestrips" => {
                     for p in ps {
                         let base = flat.len();
                         let n = p.len() / stride;
@@ -471,6 +478,28 @@ impl Doc<'_> {
                 .attr("material")
                 .and_then(|s| bind.get(s).cloned().or_else(|| Some(format!("#{s}"))))
                 .and_then(|u| self.material(&u, b));
+            if line {
+                let base = match material {
+                    Some(m) => b.materials[m as usize].base_color,
+                    None if colors.is_some() => [1.0; 4],
+                    None => PLAIN,
+                };
+                let mut start = 0;
+                for n in counts.iter().map(|&n| n as usize) {
+                    let run = start..start + n;
+                    start += n;
+                    let own = &indices[run.clone()];
+                    if own.iter().any(|&i| i as usize >= positions.len()) {
+                        continue;
+                    }
+                    let place =
+                        |&i: &u32| b.near.place(xf.exact(positions[i as usize].map(f64::from)));
+                    let at = own.iter().map(place).collect();
+                    let colors = colors.as_ref().map_or(Vec::new(), |c| c[run].to_vec());
+                    b.strokes.line(at, colors, base);
+                }
+                continue;
+            }
             let mut p = Poly::new(&positions, &counts, &indices);
             if let Some(n) = &normals {
                 p.normals = Attr::Corner(n);

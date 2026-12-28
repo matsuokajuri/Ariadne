@@ -2,10 +2,11 @@
 //! payloads (to other layers or within one), variant selections, and from it the scene:
 //! `Mesh` prims (points, faces, normals, texture coordinates and display colours with their
 //! interpolations and indices, left-handed winding, material subsets), the implicit shapes
-//! (`Cube`, `Sphere`, `Cylinder`, `Cone`, `Capsule`, `Plane`), `PointInstancer` instances,
+//! (`Cube`, `Sphere`, `Cylinder`, `Cone`, `Capsule`, `Plane`), `BasisCurves`, `NurbsCurves` and
+//! `Points` with their widths, `PointInstancer` instances,
 //! transforms from `xformOpOrder`, material bindings to `UsdPreviewSurface` base colours and
 //! `UsdUVTexture` files. Prims that are inactive, invisible, guides or proxies are left out;
-//! curves, points, NURBS and volumes are counted and named in a note.
+//! NURBS patches, tetrahedra and volumes are named in a note.
 //!
 //! Composition is simplified: arcs are expanded depth first per contributing spec (local,
 //! variants, references, payloads), stronger opinions first; inherits and specializes are not
@@ -16,8 +17,10 @@ use std::rc::Rc;
 
 use super::value::{Layer, V, child_path, parent_path};
 use crate::builder::{Affine, Builder, linear_to_srgb8};
+use crate::curve::{self, Basis, Wrap};
 use crate::poly::{Attr, Poly, emit};
-use crate::{Alpha, Error, ImageData, Material, Result, Unit, Up};
+use crate::strokes::PLAIN;
+use crate::{Alpha, Error, ImageData, Material, Result, Strand, Unit, Up};
 
 /// Where layers and textures come from.
 pub(crate) trait Files {
@@ -681,7 +684,7 @@ impl<'a> Stage<'a> {
         skipped.sort();
         if !skipped.is_empty() {
             let list: Vec<String> = skipped.iter().map(|(k, n)| format!("{n} {k}")).collect();
-            if b.triangle_count() == 0 {
+            if b.is_empty() {
                 return Err(Error::Unsupported(format!(
                     "USD geometry of kinds not shown ({})",
                     list.join(", ")
@@ -753,8 +756,10 @@ impl<'a> Stage<'a> {
                 self.implicit(&type_name, &nodes, &world, bound.as_deref(), b)?
             }
             "PointInstancer" => return self.instancer(&nodes, &world, bound, b, depth),
-            "BasisCurves" | "NurbsCurves" | "HermiteCurves" | "Points" | "NurbsPatch"
-            | "TetMesh" | "Volume" | "OpenVDBAsset" | "Field3DAsset" => {
+            "BasisCurves" | "NurbsCurves" | "HermiteCurves" | "Points" => {
+                self.strands(&type_name, &nodes, &world, bound.as_deref(), b)
+            }
+            "NurbsPatch" | "TetMesh" | "Volume" | "OpenVDBAsset" | "Field3DAsset" => {
                 *self.skipped.entry(type_name.clone()).or_default() += 1;
             }
             _ => {}
@@ -1106,6 +1111,137 @@ impl<'a> Stage<'a> {
             b.note_once("subdivision surfaces are shown as their control cage");
         }
         emit(b, &p, &affine(world))
+    }
+
+    /// Curves and points, as thick as the file says.
+    fn strands(
+        &mut self,
+        kind: &str,
+        nodes: &[Node],
+        world: &M4,
+        bound: Option<&str>,
+        b: &mut Builder,
+    ) {
+        let nums = |v: Option<V>| v.and_then(|v| v.nums().map(|n| n.into_owned()));
+        let own = |s: &Self, n: &str| nums(s.attr(nodes, n)).unwrap_or_default();
+        let word = |s: &Self, n: &str| {
+            let v = s.attr(nodes, n);
+            v.as_ref().and_then(V::as_str).map(str::to_owned)
+        };
+        let pts = own(self, "points");
+        let n = pts.len() / 3;
+        let counts: Vec<usize> = match kind {
+            "Points" => vec![n],
+            _ => own(self, "curveVertexCounts")
+                .iter()
+                .map(|&c| c.max(0.0) as usize)
+                .collect(),
+        };
+        let widths = match self
+            .primvar(nodes, "widths")
+            .and_then(|p| nums(Some(p.value)))
+        {
+            Some(w) => w,
+            None => own(self, "widths"),
+        };
+        let xf = affine(world);
+        let size = xf.det().abs().cbrt();
+        let material = bound.and_then(|m| self.material(m, b));
+        let colour = self.primvar(nodes, "displayColor");
+        let colour = colour.and_then(|p| expand3(&p, n, n, counts.len()));
+        let base = match (&colour, material) {
+            (_, Some(m)) => b.materials[m as usize].base_color,
+            (Some((Kind::Constant, v)), None) => [v[0][0], v[0][1], v[0][2], 1.0],
+            (Some(_), None) => [1.0; 4],
+            (None, None) => PLAIN,
+        };
+        let colour = colour.filter(|c| material.is_none() && c.0 != Kind::Constant);
+        let (mut start, mut knot) = (0usize, 0usize);
+        let (orders, knots) = (own(self, "order"), own(self, "knots"));
+        let weights = own(self, "pointWeights");
+        let straight = word(self, "type").as_deref() == Some("linear");
+        let basis = match word(self, "basis").as_deref() {
+            Some("bspline") => Basis::BSpline,
+            Some("catmullRom") => Basis::CatmullRom,
+            _ => Basis::Bezier,
+        };
+        let wrap = match word(self, "wrap").as_deref() {
+            Some("periodic") => Wrap::Closed,
+            Some("pinned") => Wrap::Pinned,
+            _ => Wrap::Open,
+        };
+        let steps = curve::steps(n);
+        for (nth, &count) in counts.iter().enumerate() {
+            let run = start..start.saturating_add(count);
+            if run.end > n {
+                break;
+            }
+            start = run.end;
+            let wide = |i: usize| match widths.len() {
+                0 => 0.0,
+                1 => widths[0],
+                w if w == n => widths[i],
+                w if w == counts.len() => widths[nth],
+                _ => widths[0],
+            };
+            // Position, colour, width: all run along the curve alike.
+            let ctrl: Vec<[f64; 7]> = run
+                .clone()
+                .map(|i| {
+                    let p = b
+                        .near
+                        .place(xf.exact([pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]));
+                    let c = colour.as_ref().map_or([0.0; 3], |(k, v)| match k {
+                        Kind::Face => v[nth],
+                        _ => v[i],
+                    });
+                    let mut out = [0.0; 7];
+                    for k in 0..3 {
+                        out[k] = f64::from(p[k]);
+                        out[k + 3] = f64::from(c[k]);
+                    }
+                    out[6] = wide(i) * size / 2.0;
+                    out
+                })
+                .collect();
+            let line = match kind {
+                "Points" => ctrl,
+                "NurbsCurves" => {
+                    let order = orders.get(nth).map_or(0, |o| o.max(0.0) as usize);
+                    let own = knots.get(knot..knot + count + order).unwrap_or(&[]);
+                    knot += count + order;
+                    let w = weights.get(run).unwrap_or(&[]);
+                    curve::nurbs(&ctrl, w, order, own, steps).unwrap_or(ctrl)
+                }
+                "BasisCurves" if !straight => curve::cubic(&ctrl, basis, wrap, steps),
+                _ => {
+                    let mut c = ctrl;
+                    if wrap == Wrap::Closed {
+                        c.extend(c.first().copied());
+                    }
+                    c
+                }
+            };
+            let paint = |p: &[f64; 7]| {
+                let c = [3, 4, 5].map(|k| linear_to_srgb8(p[k] as f32));
+                [c[0], c[1], c[2], 255]
+            };
+            b.strokes.add(Strand {
+                joined: kind != "Points",
+                at: line
+                    .iter()
+                    .map(|p| [0, 1, 2].map(|k| p[k] as f32))
+                    .collect(),
+                colors: colour
+                    .as_ref()
+                    .map_or(Vec::new(), |_| line.iter().map(paint).collect()),
+                radii: match widths.iter().any(|w| *w > 0.0) {
+                    true => line.iter().map(|p| p[6].max(0.0) as f32).collect(),
+                    false => Vec::new(),
+                },
+                base,
+            });
+        }
     }
 
     fn implicit(

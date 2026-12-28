@@ -26,14 +26,22 @@ fn render_to_ppm() {
         let path = Path::new(f);
         let bytes = std::fs::read(path).expect("file");
         let dir = path.parent().unwrap().to_owned();
-        let resolve = |n: &str| std::fs::read(dir.join(n)).ok();
+        let cache = path.with_file_name(format!(
+            "{}-cache.lib",
+            path.file_stem().unwrap().to_string_lossy()
+        ));
+        let resolve = |n: &str| match n {
+            specular_kicad::legacy::CACHE => std::fs::read(&cache).ok(),
+            n => std::fs::read(dir.join(n)).ok(),
+        };
         let t0 = std::time::Instant::now();
-        let scene = if f.ends_with(".kicad_sch") {
+        let scene = if f.ends_with("sch") {
             sch::scene(&bytes, &resolve, &Limits::default())
         } else {
             pcb::scene(&bytes, &Limits::default())
         }
         .expect("scene");
+        println!("{:?}", scene.warnings);
         let parse = t0.elapsed().as_secs_f64() * 1e3;
         let prepared = prepare(
             std::sync::Arc::new(scene),

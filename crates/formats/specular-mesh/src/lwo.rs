@@ -1,4 +1,5 @@
-//! LightWave objects: LWO2 (layers, points, `FACE` and sub-patch polygons, surface tags, UV
+//! LightWave objects: LWO2 (layers, points, `FACE` and sub-patch polygons, those of one or two
+//! points as points and lines, surface tags, UV
 //! and colour vertex maps per point and per polygon, surfaces with their colour and image
 //! texture through clips) and the older LWOB (points, polygons with surface numbers and
 //! detail polygons, surface colours). LightWave is left-handed, y up, with clockwise faces:
@@ -8,6 +9,7 @@ use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit};
+use crate::strokes::PLAIN;
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 /// UV maps kept per layer (each is as long as the layer's points); later names are ignored.
@@ -438,6 +440,23 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
             p.colors = Attr::Vertex(c);
         }
         emit(&mut b, &p, &xf)?;
+        // Polygons of one and two points are points and lines.
+        let mut at = 0;
+        for (&n, m) in l.counts.iter().zip(&face_mat) {
+            let own = l.indices.get(at..at + n as usize).unwrap_or(&[]);
+            at += n as usize;
+            let ok = |i: &&u32| (**i as usize) < l.points.len();
+            if !(1..=2).contains(&n) || own.iter().filter(ok).count() != own.len() {
+                continue;
+            }
+            let place = |i: &u32| b.near.place(xf.exact(l.points[*i as usize].map(f64::from)));
+            let run = own.iter().map(place).collect();
+            let base = m.map_or(PLAIN, |m| b.materials[m as usize].base_color);
+            match n {
+                1 => b.strokes.dots(run, Vec::new(), base),
+                _ => b.strokes.line(run, Vec::new(), base),
+            }
+        }
     }
     b.finish()
 }

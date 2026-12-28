@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use crate::fixtures;
 use crate::*;
 
+mod strokes;
+
 /// Side files from memory.
 struct MapResolver(HashMap<String, Vec<u8>>);
 
@@ -308,13 +310,66 @@ fn obj_line_continuation() {
     assert_eq!(m.triangle_count(), 2);
 }
 
+/// A glTF file of one Draco-compressed primitive (positions, normals and texture coordinates
+/// of the reference encoder's torus) placed twice; `plain`: with an uncompressed triangle for
+/// readers that do not know the extension.
+fn gltf_draco(data: &[u8], plain: bool) -> Vec<u8> {
+    let mut bin = data.to_vec();
+    bin.resize(bin.len().next_multiple_of(4), 0);
+    let at = bin.len();
+    for v in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bin.extend(v.to_le_bytes());
+    }
+    let ids = crate::draco::decode(
+        include_bytes!("../tests/data/draco/mid_nT8.drc"),
+        &Limits::default(),
+    )
+    .unwrap();
+    let id = |k| ids.attributes.iter().find(|a| a.kind == k).unwrap().id;
+    let view = if plain { r#""bufferView":1,"# } else { "" };
+    format!(
+        r#"{{"asset":{{"version":"2.0"}},"extensionsUsed":["KHR_draco_mesh_compression"],
+        "extensionsRequired":["KHR_draco_mesh_compression"],
+        "scenes":[{{"nodes":[0,1]}}],"nodes":[{{"mesh":0}},{{"mesh":0,"translation":[5,0,0]}}],
+        "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},
+        "extensions":{{"KHR_draco_mesh_compression":{{"bufferView":0,
+        "attributes":{{"POSITION":{},"NORMAL":{},"TEXCOORD_0":{}}}}}}}}}]}}],
+        "accessors":[{{{view}"componentType":5126,"count":3,"type":"VEC3"}},
+        {{{view}"componentType":5126,"count":3,"type":"VEC3"}},
+        {{{view}"componentType":5126,"count":3,"type":"VEC2"}}],
+        "bufferViews":[{{"buffer":0,"byteLength":{}}},
+        {{"buffer":0,"byteOffset":{at},"byteLength":36}}],
+        "buffers":[{{"byteLength":{},"uri":"data:application/octet-stream;base64,{}"}}]}}"#,
+        id(crate::draco::Kind::Position),
+        id(crate::draco::Kind::Normal),
+        id(crate::draco::Kind::TexCoord),
+        data.len(),
+        bin.len(),
+        fixtures::base64(&bin),
+    )
+    .into_bytes()
+}
+
 #[test]
-fn gltf_draco_required_is_refused() {
-    let j = br#"{"asset":{"version":"2.0"},"extensionsRequired":["KHR_draco_mesh_compression"]}"#;
-    assert!(matches!(
-        read(MeshFormat::Gltf, j, &NoResolver, &Limits::default()),
-        Err(Error::Unsupported(_))
-    ));
+fn gltf_draco_primitives() {
+    let data = include_bytes!("../tests/data/draco/mid_nT8.drc");
+    let m = read_ok(MeshFormat::Gltf, &gltf_draco(data, false), &NoResolver);
+    check_invariants(&m);
+    assert_eq!(m.triangle_count(), 2 * 1190);
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert!(m.file_normals && m.uvs.is_some());
+    assert!((m.bounds.min[0] + 1.4).abs() < 0.02 && (m.bounds.max[0] - 6.4).abs() < 0.02);
+    // Damaged: the plain copy where there is one, else what is wrong is said.
+    let cut = &data[..data.len() / 2];
+    let m = read_ok(MeshFormat::Gltf, &gltf_draco(cut, true), &NoResolver);
+    assert_eq!(m.triangle_count(), 2);
+    let e = read(
+        MeshFormat::Gltf,
+        &gltf_draco(cut, false),
+        &NoResolver,
+        &Limits::default(),
+    );
+    assert!(e.unwrap_err().to_string().contains("Draco"));
 }
 
 #[test]
@@ -576,10 +631,10 @@ fn scene_refusals_are_plain() {
     b[23..27].copy_from_slice(&6100u32.to_le_bytes());
     let e = read(MeshFormat::Fbx, &b, &NoResolver, &Limits::default());
     assert!(matches!(e, Err(Error::Unsupported(_))));
-    // A USD stage of curves only.
-    let curves = b"#usda 1.0\ndef BasisCurves \"C\" { }\n";
-    let e = read(MeshFormat::Usd, curves, &NoResolver, &Limits::default());
-    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("BasisCurves")));
+    // A USD stage of tetrahedra only.
+    let tets = b"#usda 1.0\ndef TetMesh \"C\" { }\n";
+    let e = read(MeshFormat::Usd, tets, &NoResolver, &Limits::default());
+    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("TetMesh")));
 }
 
 /// Every truncation and many byte flips of every fixture: errors are fine, panics are not.

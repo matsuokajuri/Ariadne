@@ -531,8 +531,16 @@ fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
     if let Some(m) = s.mesh() {
         let m = &m.mesh;
         g.maybe(t!("标题"), m.title.clone());
-        g.add(t!("三角形"), grouped(m.indices.len() as u64 / 3));
-        g.add(t!("顶点"), grouped(m.positions.len() as u64));
+        // 点和线是用细条画的，不算进三角形和顶点里。
+        let solid = m.indices.len() / 3 - m.thin.triangles;
+        if solid > 0 || m.thin.segments + m.thin.points == 0 {
+            g.add(t!("三角形"), grouped(solid as u64));
+            let corners = m.positions.len() - m.thin.vertices;
+            g.add(t!("顶点"), grouped(corners as u64));
+        }
+        for (name, n) in [(t!("线段"), m.thin.segments), (t!("点"), m.thin.points)] {
+            g.maybe(name, (n > 0).then(|| grouped(n as u64)));
+        }
         g.add(t!("零件"), grouped(m.parts.len() as u64));
         g.add(t!("材质"), grouped(m.materials.len() as u64));
         g.add(t!("贴图"), grouped(m.images.len() as u64));

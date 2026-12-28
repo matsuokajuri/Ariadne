@@ -447,6 +447,7 @@ fn to_mesh(model: CadModel, header: &[(String, String)]) -> Result<Mesh> {
         notes: model.notes.clone(),
         title,
         generator,
+        thin: Default::default(),
     })
 }
 

@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Eckpunkte"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Liniensegmente"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Punkte"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Bauteile"
 
@@ -494,10 +502,6 @@ msgstr "Texturen"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Größe"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Punkte"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Einige Ansichtsfenster werden nicht angezeigt"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Einige Bemaßungen werden nicht angezeigt"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "Die Symbolbibliothek (-cache.lib) fehlt; einige Bauteilsymbole werden als Rechtecke angezeigt"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Einige Bauteilsymbole sind nicht definiert und werden als Rechtecke angezeigt"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Einige Dateien untergeordneter Schaltpläne fehlen"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

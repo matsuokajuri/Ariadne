@@ -6,6 +6,7 @@
 //! units and body style a placement asks for, turned and mirrored as placed. The schematic's
 //! coordinates run y down and the symbol library's y up; the scene's run y up.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use specular_vector::kurbo::{Affine, BezPath, Circle, Point, Rect, Shape as _, Vec2};
@@ -15,8 +16,9 @@ use specular_vector::{
 };
 
 use crate::geom::{self, Effects, TOLERANCE, capsule, outline, pt, text_block};
+use crate::legacy::{self, CACHE, Library};
 use crate::sexpr::{self, Node};
-use crate::{Error, LEGACY_SCHEMATIC, Limits, legacy_kind, schematic_release, warn};
+use crate::{Error, Limits, legacy_kind, schematic_release, warn};
 
 /// The scene's layers, in drawing order.
 pub const LAYERS: [&str; 8] = [
@@ -72,14 +74,11 @@ pub fn scene(
     resolve: &dyn Fn(&str) -> Option<Vec<u8>>,
     limits: &Limits,
 ) -> Result<VectorScene, Error> {
-    if let Some(kind) = legacy_kind(bytes) {
-        return Err(if kind.contains("schematic") || kind.contains("library") {
-            Error::Unsupported(LEGACY_SCHEMATIC.into())
-        } else {
-            Error::NotThisFormat
-        });
-    }
-    let text = crate::text_of(bytes);
+    let mut library = Library::default();
+    let text = match sheet_text(bytes, &mut library, resolve) {
+        Some(t) => t,
+        None => return Err(Error::NotThisFormat),
+    };
     let root = sexpr::parse_with_depth(&text, limits.depth)?;
     if !root.is("kicad_sch") {
         return Err(Error::NotThisFormat);
@@ -88,6 +87,7 @@ pub fn scene(
     let mut w = Walker {
         limits: *limits,
         resolve,
+        library,
         pages: Vec::new(),
         items: 0,
         truncated: false,
@@ -119,6 +119,12 @@ pub fn scene(
         }
     }
     let root_uuid = root.value("uuid").unwrap_or("").to_owned();
+    if legacy_kind(bytes).is_some() && !legacy::ends(&text_end(bytes)) {
+        warn(
+            &mut w.warnings,
+            "The file is truncated: its last part is missing",
+        );
+    }
     let title = root
         .child("title_block")
         .and_then(|t| t.value("title"))
@@ -140,6 +146,29 @@ pub fn scene(
         &mut stack,
     );
     Ok(w.finish(&root, version, title))
+}
+
+/// The last lines of a file.
+fn text_end(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(256)..]).into_owned()
+}
+
+/// A sheet's S-expression text: as it is, or rewritten from KiCad 5's own format, the symbols
+/// it uses read into `library`.
+fn sheet_text<'a>(
+    bytes: &'a [u8],
+    library: &mut Library,
+    resolve: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Option<Cow<'a, str>> {
+    let text = crate::text_of(bytes);
+    match legacy_kind(bytes) {
+        None => Some(text),
+        Some(k) if k.ends_with("schematic") => {
+            library.fill(&text, resolve);
+            Some(Cow::Owned(legacy::schematic(&text, library)))
+        }
+        Some(_) => None,
+    }
 }
 
 /// Where a sheet sits in the hierarchy.
@@ -173,6 +202,8 @@ struct Counts {
 struct Walker<'r> {
     limits: Limits,
     resolve: &'r dyn Fn(&str) -> Option<Vec<u8>>,
+    /// The symbols of a KiCad 5 project.
+    library: Library,
     pages: Vec<Sheet>,
     items: usize,
     truncated: bool,
@@ -287,6 +318,25 @@ impl Walker<'_> {
         self.fill(page, layer, c, outline(p, w));
     }
 
+    /// [`Walker::path`] in the dashes `n`'s stroke asks for.
+    fn stroke(
+        &mut self,
+        page: &mut Page,
+        layer: u32,
+        c: [u8; 3],
+        p: &BezPath,
+        w: f64,
+        n: &Node<'_>,
+    ) {
+        let kind = n.child("stroke").and_then(|s| s.value("type"));
+        self.fill(
+            page,
+            layer,
+            c,
+            geom::outline_dashed(p, w, geom::dashes(kind)),
+        );
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn text(
         &mut self,
@@ -298,11 +348,10 @@ impl Walker<'_> {
         deg: f64,
         fx: &Effects,
     ) {
-        let s = geom::plain(s);
-        if s.trim().is_empty() {
+        if geom::plain(s).trim().is_empty() {
             return;
         }
-        let tb = text_block(&s, p, deg, fx);
+        let tb = text_block(s, p, deg, fx);
         self.put(page, layer, c, Shape::Text(Box::new(tb)));
     }
 
@@ -461,7 +510,7 @@ impl Walker<'_> {
                 );
                 continue;
             };
-            let text = crate::text_of(&bytes);
+            let text = sheet_text(&bytes, &mut self.library, self.resolve).unwrap_or_default();
             let Ok(sub) = sexpr::parse_with_depth(&text, self.limits.depth) else {
                 warn(
                     &mut self.warnings,
@@ -506,9 +555,7 @@ impl Walker<'_> {
             .child("pts")
             .map(|p| p.children("xy").filter_map(geom::xy).collect())
             .unwrap_or_default();
-        if pts.len() == 2 {
-            self.line(page, layer, c, pts[0], pts[1], w);
-        } else if pts.len() > 2 {
+        if pts.len() >= 2 {
             let mut p = BezPath::new();
             p.move_to(pts[0]);
             for q in &pts[1..] {
@@ -520,7 +567,7 @@ impl Walker<'_> {
                 closed.close_path();
                 self.fill(page, layer, f, closed);
             }
-            self.path(page, layer, c, &p, w);
+            self.stroke(page, layer, c, &p, w, n);
         }
     }
 
@@ -608,12 +655,11 @@ impl Walker<'_> {
             closed.close_path();
             self.fill(page, layer, f, closed);
         }
-        self.path(page, layer, col, &path, w);
+        self.stroke(page, layer, col, &path, w, n);
     }
 
     fn label(&mut self, page: &mut Page, n: &Node<'_>, kind: &str) {
         let Some(s) = n.arg(0) else { return };
-        let s = geom::plain(s);
         let fx = Effects::of(n);
         let (p, a) = geom::at(n);
         let h = fx.size.0;
@@ -640,12 +686,12 @@ impl Walker<'_> {
             Vec2::new(-1.0, 0.0)
         };
         let shape = n.value("shape").unwrap_or("passive");
-        let est = s.chars().count() as f64 * h * 0.75;
+        let est = geom::plain(s).chars().map(width).sum::<f64>() * h;
         match kind {
             "label" => {
                 tfx.valign = VAlign::Bottom;
                 let col = own_colour_fx(n).unwrap_or(colour::LABEL);
-                self.text(page, LABELS, col, &s, p + up * 0.2, text_deg, &tfx);
+                self.text(page, LABELS, col, s, p + up * 0.2, text_deg, &tfx);
             }
             "global_label" => {
                 let hh = h * 0.75;
@@ -657,7 +703,7 @@ impl Walker<'_> {
                 let path = geom::polygon(&poly);
                 self.path(page, LABELS, col, &path, LINE_W);
                 tfx.valign = VAlign::Middle;
-                self.text(page, LABELS, col, &s, p + dir * hh * 1.1, text_deg, &tfx);
+                self.text(page, LABELS, col, s, p + dir * hh * 1.1, text_deg, &tfx);
             }
             "hierarchical_label" => {
                 let hh = h / 2.0;
@@ -667,7 +713,7 @@ impl Walker<'_> {
                 let col = own_colour_fx(n).unwrap_or(colour::HIER);
                 self.path(page, LABELS, col, &geom::polygon(&poly), LINE_W);
                 tfx.valign = VAlign::Middle;
-                self.text(page, LABELS, col, &s, p + dir * h * 1.3, text_deg, &tfx);
+                self.text(page, LABELS, col, s, p + dir * h * 1.3, text_deg, &tfx);
             }
             _ => {
                 // Directive labels and net class flags: a stem and a dot, then their fields.
@@ -683,7 +729,7 @@ impl Walker<'_> {
                 );
                 if !s.is_empty() {
                     tfx.valign = VAlign::Middle;
-                    self.text(page, LABELS, col, &s, tip + dir * h * 0.6, text_deg, &tfx);
+                    self.text(page, LABELS, col, s, tip + dir * h * 0.6, text_deg, &tfx);
                 }
             }
         }
@@ -733,7 +779,7 @@ impl Walker<'_> {
             .is_none_or(|t| t != "none")
             && n.child("stroke").and_then(|s| s.value_num("width")) != Some(-1.0);
         if border {
-            self.path(page, GRAPHICS, col, &r.to_path(TOLERANCE), w);
+            self.stroke(page, GRAPHICS, col, &r.to_path(TOLERANCE), w, n);
         }
         let mut fx = Effects::of(n);
         if fx.hidden {
@@ -761,7 +807,7 @@ impl Walker<'_> {
             self.fill(page, SHEETS, f, r.to_path(TOLERANCE));
         }
         let (sw, col) = stroke_of(n, LINE_W, colour::SHEET);
-        self.path(page, SHEETS, col, &r.to_path(TOLERANCE), sw);
+        self.stroke(page, SHEETS, col, &r.to_path(TOLERANCE), sw, n);
         let mut name = String::new();
         let mut file = String::new();
         for f in n.children("property") {
@@ -878,11 +924,17 @@ impl Walker<'_> {
         let Some(lib) = lib else {
             warn(
                 &mut self.warnings,
-                "Some symbols are missing from the schematic's symbol library and are drawn as boxes",
+                if self.library.has_cache() {
+                    "Some symbols are missing from the schematic's symbol library and are drawn as boxes".to_owned()
+                } else {
+                    format!(
+                        "The symbol library {CACHE} is not beside the schematic: some symbols are drawn as boxes"
+                    )
+                },
             );
             let r = Rect::from_center_size(p, (2.54, 2.54));
             self.path(page, SYMBOLS, colour::BODY, &r.to_path(TOLERANCE), LINE_W);
-            self.fields(page, n, &reference, unit, 1, a);
+            self.fields(page, n, &reference, unit, 1, a, mir * rot);
             return;
         };
         let units = unit_count(lib);
@@ -935,6 +987,7 @@ impl Walker<'_> {
                         ta /= 10.0;
                     }
                     let vertical = is_vertical(ta) != turned(a);
+                    let fx = turned_text(fx, is_vertical(ta), mir * rot);
                     self.text(
                         page,
                         SYMBOLS,
@@ -952,10 +1005,11 @@ impl Walker<'_> {
         for pin in pins {
             self.pin(page, pin, xf, names_offset, names_hidden, numbers_hidden);
         }
-        self.fields(page, n, &reference, unit, units, a);
+        self.fields(page, n, &reference, unit, units, a, mir * rot);
     }
 
-    /// The placed symbol's shown fields.
+    /// The placed symbol's shown fields; `turn` is how the symbol is turned and mirrored.
+    #[allow(clippy::too_many_arguments)]
     fn fields(
         &mut self,
         page: &mut Page,
@@ -964,6 +1018,7 @@ impl Walker<'_> {
         unit: u32,
         units: u32,
         a: f64,
+        turn: Affine,
     ) {
         for f in n.children("property") {
             let (Some(k), Some(v)) = (f.arg(0), f.arg(1)) else {
@@ -987,6 +1042,7 @@ impl Walker<'_> {
             };
             // Field angles are the symbol's; text stays readable (0° or 90°).
             let vertical = is_vertical(fa) != turned(a);
+            let fx = turned_text(fx, is_vertical(fa), turn);
             self.text(
                 page,
                 SYMBOLS,
@@ -1289,6 +1345,38 @@ fn turned(a: f64) -> bool {
     is_vertical(a)
 }
 
+/// The alignment, as seen, of a text of a symbol placed by `turn`. The text is written with
+/// the symbol, but is always shown upright: when that reads the other way than the symbol's
+/// placement would have it, left is right and top is bottom.
+fn turned_text(mut fx: Effects, vertical: bool, turn: Affine) -> Effects {
+    let axes = |vertical: bool| {
+        if vertical {
+            (Vec2::new(0.0, 1.0), Vec2::new(-1.0, 0.0))
+        } else {
+            (Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0))
+        }
+    };
+    let on = |v: Vec2| (turn * v.to_point()).to_vec2();
+    let (along, up) = axes(vertical);
+    let (along, up) = (on(along), on(up));
+    let shown = axes(along.y.abs() > along.x.abs());
+    if along.dot(shown.0) < 0.0 {
+        fx.halign = match fx.halign {
+            HAlign::Left => HAlign::Right,
+            HAlign::Right => HAlign::Left,
+            h => h,
+        };
+    }
+    if up.dot(shown.1) < 0.0 {
+        fx.valign = match fx.valign {
+            VAlign::Top => VAlign::Bottom,
+            VAlign::Bottom => VAlign::Top,
+            v => v,
+        };
+    }
+    fx
+}
+
 /// A library symbol's parent when it `extends` one and has no drawing of its own.
 fn resolve_extends<'n, 'a>(lib: &'n Node<'a>, libs: &HashMap<&str, &'n Node<'a>>) -> &'n Node<'a> {
     let mut cur = lib;
@@ -1362,6 +1450,18 @@ fn fill_of(n: &Node<'_>) -> Fill {
     }
 }
 
+/// About how wide a character is, in text heights.
+fn width(c: char) -> f64 {
+    match c {
+        'i' | 'j' | 'l' | 'I' | '.' | ',' | ':' | ';' | '|' | '!' | '\'' | ' ' => 0.4,
+        '(' | ')' | '[' | ']' | 'f' | 't' | 'r' | '-' | '/' => 0.55,
+        'm' | 'w' | 'M' | 'W' | '@' | '%' => 1.25,
+        c if c.is_ascii_uppercase() => 0.95,
+        c if c.is_ascii() => 0.82,
+        _ => 1.35,
+    }
+}
+
 /// A global label's outline for a body `len` long and `2 hh` high, pointing along +x from
 /// the connection point at the origin.
 fn flag(shape: &str, len: f64, hh: f64, _global: bool) -> Vec<Point> {
@@ -1427,6 +1527,29 @@ mod tests {
         assert_eq!(unit_style("R_0_1"), Some((0, 1)));
         assert_eq!(unit_style("74xx_LS00_2_1"), Some((2, 1)));
         assert_eq!(unit_style("R"), None);
+    }
+
+    #[test]
+    fn mirrored_symbols_turn_their_texts_alignment() {
+        let left = Effects {
+            halign: HAlign::Left,
+            valign: VAlign::Top,
+            ..Effects::default()
+        };
+        let see = |m: Affine, vertical| {
+            let fx = turned_text(left, vertical, m);
+            (fx.halign, fx.valign)
+        };
+        let turn = |deg: f64| Affine::rotate(deg.to_radians());
+        assert_eq!(see(turn(0.0), false), (HAlign::Left, VAlign::Top));
+        assert_eq!(see(turn(90.0), false), (HAlign::Left, VAlign::Top));
+        assert_eq!(see(turn(180.0), false), (HAlign::Right, VAlign::Bottom));
+        assert_eq!(see(turn(270.0), false), (HAlign::Right, VAlign::Bottom));
+        assert_eq!(see(turn(90.0), true), (HAlign::Right, VAlign::Bottom));
+        let mirror = Affine::scale_non_uniform(-1.0, 1.0);
+        assert_eq!(see(mirror, false), (HAlign::Right, VAlign::Top));
+        let mirror = Affine::scale_non_uniform(1.0, -1.0);
+        assert_eq!(see(mirror, false), (HAlign::Left, VAlign::Bottom));
     }
 
     #[test]

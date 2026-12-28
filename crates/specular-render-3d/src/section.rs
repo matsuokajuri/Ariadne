@@ -376,6 +376,7 @@ fn cap_mesh(
         notes: Vec::new(),
         title: None,
         generator: None,
+        thin: Default::default(),
     }
 }
 

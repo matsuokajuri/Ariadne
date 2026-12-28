@@ -14,21 +14,21 @@ use crate::{Entry, Error, Limits, Loc, Method, Password, Result};
 const EOCD_SIG: u32 = 0x0605_4b50;
 const EOCD64_SIG: u32 = 0x0606_4b50;
 const LOCATOR64_SIG: u32 = 0x0706_4b50;
-const CDH_SIG: u32 = 0x0201_4b50;
-const LFH_SIG: u32 = 0x0403_4b50;
+pub(crate) const CDH_SIG: u32 = 0x0201_4b50;
+pub(crate) const LFH_SIG: u32 = 0x0403_4b50;
 const EOCD_LEN: usize = 22;
 const CDH_LEN: usize = 46;
-const LFH_LEN: usize = 30;
+pub(crate) const LFH_LEN: usize = 30;
 
-fn u16_at(b: &[u8], at: usize) -> Option<u16> {
+pub(crate) fn u16_at(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?))
 }
 
-fn u32_at(b: &[u8], at: usize) -> Option<u32> {
+pub(crate) fn u32_at(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
-fn u64_at(b: &[u8], at: usize) -> Option<u64> {
+pub(crate) fn u64_at(b: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?))
 }
 

@@ -20,7 +20,7 @@ use crate::yuv;
 use super::vp8_arithmetic_decoder::ArithmeticDecoder;
 
 mod fast;
-pub(crate) use fast::Sink;
+pub(crate) use fast::{MISSING, Sink};
 
 use super::{loop_filter, transform};
 
@@ -908,6 +908,8 @@ struct Segment {
 /// Only decodes keyframes
 pub struct Vp8Decoder<R> {
     r: R,
+    /// Specular: the data may end early; partitions are then taken as far as they go.
+    cut: bool,
     b: ArithmeticDecoder,
 
     mbwidth: u16,
@@ -928,6 +930,8 @@ pub struct Vp8Decoder<R> {
     num_partitions: u8,
     /// Raw token partitions, for the fast pipeline (`fast.rs`).
     raw_partitions: Vec<Vec<u8>>,
+    /// Those of them the data ends in (or before).
+    short: Vec<usize>,
     /// The raw first partition (frame header and macroblock modes), for the fast pipeline.
     raw_first: Vec<u8>,
 
@@ -966,6 +970,7 @@ impl<R: Read> Vp8Decoder<R> {
 
         Self {
             r,
+            cut: false,
             b: ArithmeticDecoder::new(),
 
             mbwidth: 0,
@@ -994,6 +999,7 @@ impl<R: Read> Vp8Decoder<R> {
 
             num_partitions: 1,
             raw_partitions: Vec::new(),
+            short: Vec::new(),
             raw_first: Vec::new(),
 
             segment_tree_nodes: SEGMENT_TREE_NODE_DEFAULTS,
@@ -1040,6 +1046,23 @@ impl<R: Read> Vp8Decoder<R> {
         if n > 1 {
             let mut sizes = vec![0; 3 * n - 3];
             self.r.read_exact(sizes.as_mut_slice())?;
+            if self.cut {
+                // The fast pipeline's only: it reads the raw partitions.
+                for s in sizes.chunks(3) {
+                    let size = u64::from({ s }.read_u24::<LittleEndian>()?);
+                    let mut part = Vec::new();
+                    (&mut self.r).take(size).read_to_end(&mut part)?;
+                    if (part.len() as u64) < size {
+                        self.short.push(self.raw_partitions.len());
+                    }
+                    self.raw_partitions.push(part);
+                }
+                let mut rest = Vec::new();
+                self.r.read_to_end(&mut rest)?;
+                self.short.push(self.raw_partitions.len());
+                self.raw_partitions.push(rest);
+                return Ok(());
+            }
 
             for (i, s) in sizes.chunks(3).enumerate() {
                 let size = { s }
@@ -1058,6 +1081,9 @@ impl<R: Read> Vp8Decoder<R> {
         let mut buf = Vec::new();
         self.r.read_to_end(&mut buf)?;
         let size = buf.len();
+        if self.cut {
+            self.short.push(self.raw_partitions.len());
+        }
         self.raw_partitions.push(buf.clone());
         let mut chunks = vec![[0; 4]; size.div_ceil(4)];
         chunks.as_mut_slice().as_flattened_mut()[..size].copy_from_slice(&buf);

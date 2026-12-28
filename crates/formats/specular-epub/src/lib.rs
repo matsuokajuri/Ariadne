@@ -391,6 +391,9 @@ struct ArchiveReader<'a> {
     archive: &'a Archive,
     root: &'a str,
     charset: Option<&'static encoding_rs::Encoding>,
+    /// The file was cut short ([`specular_archive::mend_zip`]), within this entry.
+    torn: bool,
+    partial: Option<String>,
 }
 
 impl package::Reader for ArchiveReader<'_> {
@@ -414,6 +417,24 @@ impl package::Reader for ArchiveReader<'_> {
             .filter_map(|n| n.strip_prefix(self.root))
             .min_by_key(|n| n.len())
             .map(str::to_owned)
+    }
+
+    fn torn(&self) -> bool {
+        self.torn
+    }
+
+    fn is_partial(&self, path: &str) -> bool {
+        let p = self.partial.as_deref();
+        p.and_then(|p| p.strip_prefix(self.root))
+            .is_some_and(|p| p.eq_ignore_ascii_case(path))
+    }
+
+    fn paths(&self) -> Vec<String> {
+        let names = self.archive.entries().iter().map(|e| e.name.as_str());
+        names
+            .filter_map(|n| n.strip_prefix(self.root))
+            .map(str::to_owned)
+            .collect()
     }
 }
 
@@ -460,14 +481,18 @@ impl Book {
         opts: &Options,
         was_in: Option<&'static encoding_rs::Encoding>,
     ) -> Result<Book, Error> {
-        let archive = Archive::from_bytes(
-            data,
-            specular_archive::Options {
-                limits: opts.archive.clone(),
-                ..Default::default()
-            },
-        )
-        .map_err(|e| match e {
+        let how = specular_archive::Options {
+            limits: opts.archive.clone(),
+            ..Default::default()
+        };
+        // Cut short: the chapters that came are shown.
+        let mended = specular_archive::mend_zip(data.bytes());
+        let torn = mended.is_some();
+        let (archive, partial) = match mended {
+            Some(m) => (Archive::from_bytes(m.bytes, how), m.partial),
+            None => (Archive::from_bytes(data, how), None),
+        };
+        let archive = archive.map_err(|e| match e {
             specular_archive::Error::NotAnArchive => Error::NotEpub,
             specular_archive::Error::Limit(m) => Error::TooLarge(m),
             e => Error::Damaged(e.to_string()),
@@ -480,6 +505,8 @@ impl Book {
             archive: &archive,
             root: &root,
             charset: opts.charset,
+            torn,
+            partial,
         })?;
         if pkg.spine.is_empty() {
             return Err(Error::NoPages);

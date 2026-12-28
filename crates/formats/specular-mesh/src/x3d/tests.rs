@@ -219,15 +219,10 @@ fn refusals() {
         .unwrap_err()
         .to_string();
     assert!(e.contains("VRML 1.0"), "{e}");
-    let e = vrml(
-        "#VRML V2.0 utf8\nShape { geometry IndexedLineSet { coord Coordinate { point [0 0 0, 1 1 1] } coordIndex [0 1] } }\nShape { geometry Text { string \"hi\" } }",
-    )
-    .unwrap_err()
-    .to_string();
-    assert!(
-        e.contains("no shapes to show") && e.contains("lines and points") && e.contains("text"),
-        "{e}"
-    );
+    let e = vrml("#VRML V2.0 utf8\nShape { geometry Text { string \"hi\" } }")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("no shapes to show") && e.contains("text"), "{e}");
     let e = vrml("#VRML V2.0 utf8\n").unwrap_err().to_string();
     assert!(e.contains("no shapes"), "{e}");
     let e = read_xml(b"<html/>", &NoResolver, &Limits::default())

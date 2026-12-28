@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "จุดยอด"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "ส่วนของเส้นตรง"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "จุด"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "ชิ้นส่วน"
 
@@ -494,10 +502,6 @@ msgstr "เท็กซ์เจอร์"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "ขนาด"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "จุด"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "วิวพอร์ตบางรายการไม่แสดง
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "เส้นบอกขนาดบางส่วนไม่ได้แสดง"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "ไม่พบไฟล์ไลบรารีสัญลักษณ์ (-cache.lib) สัญลักษณ์อุปกรณ์บางรายการจึงแสดงเป็นกรอบสี่เหลี่ยม"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "สัญลักษณ์อุปกรณ์บางรายการไม่มีคำจำกัดความ จึงแสดงเป็นกรอบสี่เหลี่ยม"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "ไม่พบไฟล์แผ่นย่อยบางไฟล์"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

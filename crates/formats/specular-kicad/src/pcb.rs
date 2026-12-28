@@ -18,6 +18,7 @@ use specular_vector::{
 use crate::geom::{
     self, Effects, TOLERANCE, at, capsule, child_xy, outline, place, pt, pts_path, text_block,
 };
+use crate::legacy::markup;
 use crate::sexpr::{self, Node};
 use crate::{BOARD_V6_DEV, Error, LEGACY_BOARD, Limits, board_release, legacy_kind, warn};
 
@@ -691,10 +692,7 @@ impl Board {
                 _ => {}
             }
         }
-        let s = match self.old {
-            true => geom::plain_old(&s),
-            false => geom::plain(&s),
-        };
+        let s = if self.old { markup(&s) } else { s };
         if s.trim().is_empty() {
             return;
         }
@@ -797,10 +795,9 @@ impl Board {
                 fx.halign = specular_vector::HAlign::Left;
                 fx.valign = specular_vector::VAlign::Top;
                 let m = fx.size.0 * 0.4;
-                let s = geom::plain(v);
                 self.counts.texts += 1;
                 let tb = text_block(
-                    &s,
+                    v,
                     xf * (first + specular_vector::kurbo::Vec2::new(m, -m)),
                     0.0,
                     &fx,

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::{Error, Result, bad};
+use crate::{Error, Result, Strand, bad};
 
 /// Cells as VTK stores them: `offsets` has one entry per cell plus a leading 0, each cell's
 /// point ids are `conn[offsets[i]..offsets[i + 1]]`.
@@ -112,6 +112,7 @@ pub(crate) struct Triangles {
     pub cells: u64,
     pub vertices: u64,
     pub lines: u64,
+    pub strands: Vec<Strand>,
     pub notes: Vec<String>,
 }
 
@@ -272,6 +273,16 @@ impl Builder {
         }
     }
 
+    fn strand(&mut self, line: bool, points: Option<Vec<u32>>, cell: u32) {
+        let Some(points) = points else {
+            self.invalid += 1;
+            return;
+        };
+        if points.len() > usize::from(line) {
+            self.out.strands.push(Strand { line, points, cell });
+        }
+    }
+
     fn face(&mut self, ids: &[u32], cell: u32) {
         if ids.len() < 3 {
             return;
@@ -309,12 +320,6 @@ impl Builder {
                 self.unknown
             ));
         }
-        if self.out.vertices > 0 || self.out.lines > 0 {
-            self.out.notes.push(format!(
-                "{} vertex and {} line cells not drawn",
-                self.out.vertices, self.out.lines
-            ));
-        }
         Ok(self.out)
     }
 }
@@ -340,7 +345,13 @@ pub(crate) fn triangulate(points: usize, cells: Cells<'_>) -> Result<Triangles> 
             let mut cell = 0u32;
             b.out.vertices = verts.len() as u64;
             b.out.lines = lines.len() as u64;
-            cell = cell.saturating_add((verts.len() + lines.len()) as u32);
+            for (arr, line) in [(verts, false), (lines, true)] {
+                for i in 0..arr.len() {
+                    let ids = b.ids(arr.cell(i).unwrap_or(&[]));
+                    b.strand(line, ids, cell);
+                    cell = cell.saturating_add(1);
+                }
+            }
             for (arr, is_strip) in [(polys, false), (strips, true)] {
                 for i in 0..arr.len() {
                     let c = arr.cell(i).unwrap_or(&[]);
@@ -368,8 +379,21 @@ pub(crate) fn triangulate(points: usize, cells: Cells<'_>) -> Result<Triangles> 
                 let c = cells.cell(i).unwrap_or(&[]);
                 match shape(ty) {
                     Shape::Skip => {}
-                    Shape::Vertex => b.out.vertices += 1,
-                    Shape::Line => b.out.lines += 1,
+                    Shape::Vertex => {
+                        b.out.vertices += 1;
+                        let ids = b.ids(c);
+                        b.strand(false, ids, cell);
+                    }
+                    Shape::Line => {
+                        b.out.lines += 1;
+                        let mut ids = b.ids(c);
+                        if let Some(ids) = ids.as_mut().filter(|i| ty > 4 && i.len() > 2) {
+                            // Curved cells name their ends first.
+                            let end = ids.remove(1);
+                            ids.push(end);
+                        }
+                        b.strand(true, ids, cell);
+                    }
                     Shape::Unknown => b.unknown += 1,
                     Shape::Polyhedron => {
                         if !polyhedron(&mut b, polyhedra, c, i, cell) {

@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "頂點"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "線段"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "點"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "零件"
 
@@ -494,10 +502,6 @@ msgstr "貼圖"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "大小"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "點"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "部分視埠未顯示"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "部分尺寸標註未顯示"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "缺少符號庫檔案（-cache.lib），部分元件符號顯示為方框"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "部分元件符號缺少定義，顯示為方框"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "缺少部分子圖檔案"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

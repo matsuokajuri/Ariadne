@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "শীর্ষবিন্দু"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "রেখাংশ"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "বিন্দু"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "যন্ত্রাংশ"
 
@@ -494,10 +502,6 @@ msgstr "টেক্সচার"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "আকার"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "বিন্দু"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "কিছু ভিউপোর্ট দেখানো হয়নি
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "কিছু পরিমাপ চিহ্ন দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "প্রতীক লাইব্রেরি ফাইল (-cache.lib) নেই; কিছু যন্ত্রাংশের প্রতীক আয়তক্ষেত্র হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "কিছু যন্ত্রাংশের প্রতীকের সংজ্ঞা নেই; সেগুলি আয়তক্ষেত্র হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "কিছু উপ-চিত্র ফাইল নেই"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

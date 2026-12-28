@@ -4,8 +4,8 @@
 //! Group, Collision, Switch by its choice, the first LOD level, Anchor, Billboard,
 //! StaticGroup, the CAD nodes), Shapes with their Appearance (Material, PhysicalMaterial,
 //! UnlitMaterial, TwoSidedMaterial; ImageTexture and PixelTexture with TextureTransform), DEF/USE, and
-//! Inline files from the model's own folder. Geometry is in [`geom`]. Lines, points, text,
-//! NURBS and PROTO instances are not drawn (noted). Y is up, units are metres.
+//! Inline files from the model's own folder. Geometry is in [`geom`]. Text, NURBS and
+//! PROTO instances are not drawn (noted). Y is up, units are metres.
 
 mod classic;
 mod geom;
@@ -14,7 +14,7 @@ mod xmlenc;
 
 use std::collections::HashMap;
 
-use crate::builder::{Affine, Builder};
+use crate::builder::{Affine, Builder, srgb_to_linear};
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up};
 use geom::{Look, TexXf, rotate};
 use scene::Scene;
@@ -98,7 +98,7 @@ fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> 
     for s in &skipped {
         b.note(s.clone());
     }
-    if b.triangle_count() == 0 {
+    if b.is_empty() {
         let what = if skipped.is_empty() {
             "no shapes".to_owned()
         } else {
@@ -278,8 +278,6 @@ impl Walk<'_> {
         };
         if !geom::geometry(&self.scene, &mut self.b, g, xf, &look)? {
             let what = match self.scene.kind(g) {
-                "PointSet" | "IndexedLineSet" | "LineSet" | "Polyline2D" | "Polypoint2D"
-                | "Arc2D" | "Circle2D" => "lines and points are not shown",
                 "Text" => "text is not shown",
                 k if k.starts_with("Nurbs") => "NURBS surfaces are not shown",
                 k if self.scene.protos.contains(k) => "PROTO instances are not shown",
@@ -297,6 +295,7 @@ impl Walk<'_> {
         }
         let sc = &self.scene;
         let mut base: Option<[f32; 4]> = None;
+        let mut line = None;
         let name = sc.nodes[a as usize].name.clone();
         if let Some(m) = sc.node(a, "material") {
             let alpha = (1.0 - sc.num(m, "transparency", 0.0)).clamp(0.0, 1.0);
@@ -315,6 +314,11 @@ impl Walk<'_> {
                 "UnlitMaterial" => sc.vec(m, "emissiveColor", [1.0; 3]),
                 _ => [0.8; 3],
             };
+            // Lines and points are never lit: they show what they give off.
+            let e = sc.vec(m, "emissiveColor", [0.0; 3]);
+            let own = if e.iter().any(|&v| v > 1e-3) { e } else { rgb };
+            let own = own.map(|c| srgb_to_linear(c as f32));
+            line = Some([own[0], own[1], own[2], alpha as f32]);
             base = Some([rgb[0] as f32, rgb[1] as f32, rgb[2] as f32, alpha as f32]);
         }
         let mut texture = None;
@@ -356,7 +360,11 @@ impl Walk<'_> {
         } else {
             None
         };
-        let look = Look { material, tex };
+        let look = Look {
+            material,
+            tex,
+            line,
+        };
         self.looks.insert(a, look);
         look
     }

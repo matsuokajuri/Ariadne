@@ -54,6 +54,10 @@ const KEPT: &[(&str, &[&str])] = &[
         "ariadne-read/src/office/docx.rs",
         &["标题", "標題", "見出し", "（", "）"],
     ),
+    // 不放在行首、行尾的标点。
+    ("ariadne-read/src/office/bend.rs", &["，。、", "（《「"]),
+    // SYLK 的特殊字符表。
+    ("ariadne-read/src/office/exchange.rs", &["¡¢£"]),
     // 猜编码用的常用字。
     ("ariadne/src/text.rs", &["凉涼的一是"]),
     // 存下来的按键名，显示时才翻译。

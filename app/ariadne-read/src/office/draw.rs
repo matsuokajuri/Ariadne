@@ -1830,6 +1830,15 @@ pub struct Pictures {
 }
 
 impl Pictures {
+    /// 照 `key` 画过的图片；外面一层是 `None` 的还没画过。
+    pub fn made(&self, key: &str) -> Option<Option<usize>> {
+        self.known.get(key).copied()
+    }
+
+    pub fn keep(&mut self, key: String, index: Option<usize>) {
+        self.known.insert(key, index);
+    }
+
     pub fn add(&mut self, b: &[u8]) -> Option<usize> {
         let head = &b[..b.len().min(400)];
         let kind = if b.starts_with(b"\x89PNG") {
@@ -1891,7 +1900,7 @@ pub fn measure(b: &[u8]) -> Option<(f64, f64)> {
     None
 }
 
-fn png(image: &crate::pixels::Rgba) -> Option<Vec<u8>> {
+pub fn png(image: &crate::pixels::Rgba) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut e = png::Encoder::new(&mut out, image.w, image.h);
     e.set_color(png::ColorType::Rgba);

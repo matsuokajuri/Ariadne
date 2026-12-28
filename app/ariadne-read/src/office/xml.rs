@@ -19,12 +19,21 @@ pub struct Package {
     names: HashMap<String, String>,
     /// 有，但是坏了、读不出来的零件。
     bad: RefCell<HashSet<String>>,
+    /// 文件断在半路，后面的零件没了。
+    torn: bool,
+    /// 断在哪个零件里：这个零件只有前面一截。
+    partial: Option<String>,
     /// “严格”格式：长度写成 `12pt`、`2cm`，百分数带 `%`，读的时候换成平常的单位。
     strict: Cell<bool>,
 }
 
 impl Package {
+    /// 断在半路、后面没有目录的，也把前面还在的零件拿出来。
     pub fn open(bytes: Vec<u8>) -> Option<Package> {
+        let (bytes, torn, partial) = match specular_archive::mend_zip(&bytes) {
+            Some(m) => (m.bytes, true, m.partial),
+            None => (bytes, false, None),
+        };
         let zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
         let names = zip
             .file_names()
@@ -41,6 +50,8 @@ impl Package {
             names,
             parts: HashMap::new(),
             bad: RefCell::default(),
+            torn,
+            partial,
             strict: Cell::new(false),
         })
     }
@@ -55,6 +66,8 @@ impl Package {
             names,
             parts,
             bad: RefCell::default(),
+            torn: false,
+            partial: None,
             strict: Cell::new(false),
         }
     }
@@ -125,7 +138,17 @@ impl Package {
     pub fn text(&self, path: &str) -> Option<String> {
         let b = self.read(path)?;
         let (enc, bom) = encoding_rs::Encoding::for_bom(&b).unwrap_or((encoding_rs::UTF_8, 0));
-        Some(enc.decode_without_bom_handling(&b[bom..]).0.into_owned())
+        let text = enc.decode_without_bom_handling(&b[bom..]).0.into_owned();
+        let cut = (self.partial.as_ref()).is_some_and(|p| p.eq_ignore_ascii_case(path));
+        Some(match completed(&text).filter(|_| cut) {
+            Some(whole) => whole,
+            None => text,
+        })
+    }
+
+    /// 文件断在半路，后面的零件没了。
+    pub fn torn(&self) -> bool {
+        self.torn
     }
 
     pub fn xml(&self, path: &str) -> Option<El> {
@@ -450,6 +473,64 @@ fn better(choice: &roxmltree::Node<'_, '_>, spare: Option<&roxmltree::Node<'_, '
         || has(choice, &["slicer"])
 }
 
+/// 断在半路的 XML：最后半个标签不要，没关的标签都关上。
+fn completed(text: &str) -> Option<String> {
+    let mut open: Vec<&str> = Vec::new();
+    let mut at = 0;
+    let mut end = 0;
+    while let Some(lt) = memchr::memchr(b'<', &text.as_bytes()[at..]).map(|i| at + i) {
+        let rest = &text[lt..];
+        // 说明、原样的字里也有尖括号。
+        let close = match rest {
+            r if r.starts_with("<!--") => "-->",
+            r if r.starts_with("<![CDATA[") => "]]>",
+            r if r.starts_with("<?") => "?>",
+            _ => ">",
+        };
+        end = lt;
+        // 属性的值里可以有 `>`。
+        let mut quote = None;
+        let ends = |c: char| {
+            match quote {
+                Some(q) if c == q => quote = None,
+                None if matches!(c, '"' | '\'') => quote = Some(c),
+                None => return c == '>',
+                _ => {}
+            }
+            false
+        };
+        let n = match close {
+            ">" => rest.find(ends),
+            c => rest.find(c),
+        };
+        let Some(n) = n else { break };
+        let tag = &rest[1..n];
+        if close == ">" && !tag.starts_with('!') {
+            if tag.starts_with('/') {
+                open.pop();
+            } else if !tag.ends_with('/') {
+                open.push(tag.split(|c: char| c.is_whitespace()).next()?);
+            }
+        }
+        at = lt + n + close.len();
+        end = text.len();
+    }
+    // 最后一个字也可能只有一半。
+    let mut out = text[..end].trim_end_matches('\u{FFFD}').to_owned();
+    // 字也可能断在 `&amp;` 中间。
+    if let Some(i) = out.rfind('&')
+        && !out[i..].contains([';', '>'])
+    {
+        out.truncate(i);
+    }
+    for name in open.iter().rev() {
+        out.push_str("</");
+        out.push_str(name);
+        out.push('>');
+    }
+    (!open.is_empty()).then_some(out)
+}
+
 pub fn parse(text: &str) -> Option<El> {
     // 老格式开头写着是哪种文档（`<!DOCTYPE …>`），要认；自己定义的“实体”没有哪种文档用，
     // 却能让几百字节展开成几个 GB，不认。
@@ -563,6 +644,52 @@ pub fn escape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 从哪儿断开都读得出来，读到的是原来的前一截。
+    #[test]
+    fn a_part_cut_anywhere_is_read_as_far_as_it_goes() {
+        let x = "<?xml version=\"1.0\"?><!-- <a> --><w:d xmlns:w=\"u\"><w:p a=\"1 > 2/\"><w:t>one &amp; two</w:t></w:p><w:br/><w:p><w:t><![CDATA[x<y]]>三</w:t></w:p></w:d>";
+        let root = x.find("<w:p ").unwrap();
+        let whole = parse(x).unwrap().words();
+        let mut last = 0;
+        for n in (root..x.len()).filter(|n| x.is_char_boundary(*n)) {
+            let c = completed(&x[..n]).unwrap();
+            let e = parse(&c).unwrap_or_else(|| panic!("{c}"));
+            let words = e.words();
+            assert!(whole.starts_with(words.trim_end()), "{words:?}");
+            assert!(words.len() + 4 >= last, "{words:?}");
+            last = words.len();
+        }
+        assert!(last > 10);
+        assert_eq!(completed("没有标签"), None);
+    }
+
+    /// 没下载完的文档：后面的零件没了，正在写的那个只有一截。
+    #[test]
+    fn a_document_cut_short_keeps_its_beginning() {
+        use std::io::Write;
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let how = zip::write::SimpleFileOptions::default();
+        let body: String = (0..5000)
+            .map(|i| format!("<p>第 {i} 段，{}</p>", i * i))
+            .collect();
+        for (name, text) in [
+            ("_rels/.rels", "<r/>".to_owned()),
+            ("word/document.xml", format!("<d>{body}</d>")),
+            ("word/styles.xml", "<s/>".to_owned()),
+        ] {
+            z.start_file(name, how).unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        }
+        let whole = z.finish().unwrap().into_inner();
+        let pkg = Package::open(whole[..whole.len() / 2].to_vec()).unwrap();
+        let d = pkg.xml("word/document.xml").unwrap();
+        let n = d.kids.len();
+        assert!((1000..5000).contains(&n), "{n}");
+        assert_eq!(d.kids[999].words(), "第 999 段，998001");
+        assert!(!pkg.has("word/styles.xml"));
+        assert_eq!(pkg.damaged(), 0);
+    }
 
     #[test]
     fn picks_what_it_understands() {

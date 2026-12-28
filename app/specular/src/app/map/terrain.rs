@@ -546,6 +546,7 @@ pub(super) fn surface(
         notes,
         title: Some(title),
         generator: None,
+        thin: Default::default(),
     };
     Some(specular_decode::MeshModel {
         mesh: Arc::new(mesh),

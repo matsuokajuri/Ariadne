@@ -1,6 +1,7 @@
 //! Alembic (`.abc`) archives in the Ogawa container: the object hierarchy with each object's
 //! schema, and the first sample of every polygon mesh (`AbcGeom_PolyMesh`, and subdivision
-//! surfaces drawn as their control cage) placed by its transforms (`AbcGeom_Xform` scale,
+//! surfaces drawn as their control cage), curve (`AbcGeom_Curve`) and set of points
+//! (`AbcGeom_Points`) placed by its transforms (`AbcGeom_Xform` scale,
 //! translate, rotate and matrix operations). Animation is not played: sample 0 is shown.
 //! Archives in the older HDF5 container are refused.
 //!
@@ -10,8 +11,10 @@
 //! Written from the Alembic file format documentation and by inspecting files.
 
 use crate::builder::{Affine, Builder};
+use crate::curve::{self, Basis, Wrap};
 use crate::poly::{Poly, emit};
-use crate::{Error, Limits, Mesh, Result, Up, bad};
+use crate::strokes::PLAIN;
+use crate::{Error, Limits, Mesh, Result, Strand, Up, bad};
 
 /// Most children of one group read.
 const MAX_CHILDREN: u64 = 1 << 24;
@@ -528,10 +531,114 @@ pub struct RawMesh {
     pub moves: bool,
 }
 
+/// One curve or set of points as stored (sample 0), in the archive's space.
+struct RawStrand {
+    joined: bool,
+    at: Vec<[f64; 4]>,
+    moves: bool,
+}
+
+/// Everything a walk through an archive finds.
+struct Found {
+    meshes: Vec<RawMesh>,
+    strands: Vec<RawStrand>,
+    skipped: Vec<String>,
+    meta: String,
+}
+
 /// The polygon meshes and subdivision surfaces (sample 0) of an archive, the schemas of
 /// the other objects it holds (transforms excluded), and the archive's metadata.
 pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
+    let f = find(bytes)?;
+    Ok((f.meshes, f.skipped, f.meta))
+}
+
+/// The curves of an `AbcGeom_Curve` or the points of an `AbcGeom_Points`: where they are and
+/// how thick.
+fn strands(
+    r: &Reader,
+    geom: &Property,
+    joined: bool,
+    xf: &Affine,
+    moves: bool,
+    out: &mut Vec<RawStrand>,
+) -> Result<()> {
+    let gp = r.properties(Ogawa::group(geom.raw)?)?;
+    let find = |n: &str| gp.iter().find(|p| p.name == n);
+    let plain = |n: &str| find(n).filter(|p| p.kind != Kind::Compound);
+    let Some(pp) = find("P") else {
+        return Ok(());
+    };
+    let flat = r.f32s(pp)?;
+    let widths = match plain(if joined { "width" } else { ".widths" }) {
+        Some(w) => r.f64s(w)?,
+        None => Vec::new(),
+    };
+    let size = xf.det().abs().cbrt() / 2.0;
+    let n = flat.len() / 3;
+    let points: Vec<[f64; 4]> = flat
+        .chunks_exact(3)
+        .enumerate()
+        .map(|(i, p)| {
+            let [x, y, z] = xf.exact([p[0], p[1], p[2]].map(f64::from));
+            let w = if widths.len() == n { widths[i] } else { 0.0 };
+            [x, y, z, w * size]
+        })
+        .collect();
+    let moves = moves || pp.moves;
+    if !joined {
+        out.push(RawStrand {
+            joined,
+            at: points,
+            moves,
+        });
+        return Ok(());
+    }
+    let ints = |n: &str| plain(n).map(|p| r.ints(p)).transpose();
+    let counts = ints("nVertices")?.unwrap_or_else(|| vec![n as i64]);
+    let kind = ints("curveBasisAndType")?.unwrap_or_default();
+    let kind = |i: usize| kind.get(i).copied().unwrap_or(0);
+    let wrap = if kind(1) == 1 {
+        Wrap::Closed
+    } else {
+        Wrap::Open
+    };
+    let basis = match kind(2) {
+        1 => Some(Basis::Bezier),
+        2 => Some(Basis::BSpline),
+        3 => Some(Basis::CatmullRom),
+        _ => None,
+    };
+    let orders = ints(".orders")?.unwrap_or_default();
+    let knots = plain(".knots").map(|p| r.f64s(p)).transpose()?;
+    let knots = knots.unwrap_or_default();
+    let steps = curve::steps(n);
+    let (mut start, mut knot) = (0usize, 0usize);
+    for (nth, c) in counts.into_iter().enumerate() {
+        let count = usize::try_from(c).unwrap_or(0);
+        let Some(own) = points.get(start..start.saturating_add(count)) else {
+            break;
+        };
+        start += count;
+        let order = orders.get(nth).map_or(4, |&o| usize::from(o as u8));
+        let own_knots = knots.get(knot..knot + count + order).unwrap_or(&[]);
+        knot += count + order;
+        let mut at = match (kind(0), basis) {
+            (0, Some(b)) => curve::cubic(own, b, wrap, steps),
+            (0 | 2, _) => curve::nurbs(own, &[], order, own_knots, steps).unwrap_or(own.to_vec()),
+            _ => own.to_vec(),
+        };
+        if kind(0) == 1 && wrap == Wrap::Closed {
+            at.extend(at.first().copied());
+        }
+        out.push(RawStrand { joined, at, moves });
+    }
+    Ok(())
+}
+
+fn find(bytes: &[u8]) -> Result<Found> {
     let (r, top, meta) = Reader::open(bytes)?;
+    let mut lines = Vec::new();
     let mut out = Vec::new();
     let mut skipped: Vec<String> = Vec::new();
     let mut stack = vec![(top, Affine::IDENTITY, String::new(), 0usize, false)];
@@ -589,24 +696,39 @@ pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
                         });
                     }
                 }
+            } else if let Some(geom) = props.iter().find(|p| p.name == ".geom")
+                && (schema.starts_with("AbcGeom_Curve") || schema.starts_with("AbcGeom_Points"))
+            {
+                let joined = schema.starts_with("AbcGeom_Curve");
+                strands(&r, geom, joined, &world, moves, &mut lines)?;
             } else if !schema.is_empty() && !skipped.contains(&schema) {
                 skipped.push(schema.clone());
             }
             stack.push((cg, world, path, depth + 1, moves));
         }
     }
-    Ok((out, skipped, meta))
+    Ok(Found {
+        meshes: out,
+        strands: lines,
+        skipped,
+        meta,
+    })
 }
 
 /// Reads sample 0 of every polygon mesh and subdivision surface, placed by its transforms.
 pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
-    let (meshes, skipped, meta) = meshes(bytes)?;
-    if meshes.is_empty() {
+    let Found {
+        meshes,
+        strands,
+        skipped,
+        meta,
+    } = find(bytes)?;
+    if meshes.is_empty() && strands.is_empty() {
         return Err(Error::Unsupported(if skipped.is_empty() {
-            "this Alembic archive holds no polygon meshes".into()
+            "this Alembic archive holds no geometry".into()
         } else {
             format!(
-                "this Alembic archive holds no polygon meshes, only {}",
+                "this Alembic archive holds no geometry to show, only {}",
                 skipped.join(", ")
             )
         }));
@@ -618,10 +740,27 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         poly.clockwise = true;
         emit(&mut b, &poly, &Affine(m.transform))?;
     }
+    for s in &strands {
+        let wide = s.at.iter().any(|p| p[3] > 0.0);
+        b.strokes.add(Strand {
+            joined: s.joined,
+            at: s
+                .at
+                .iter()
+                .map(|p| b.near.place([p[0], p[1], p[2]]))
+                .collect(),
+            colors: Vec::new(),
+            radii: match wide {
+                true => s.at.iter().map(|p| p[3].max(0.0) as f32).collect(),
+                false => Vec::new(),
+            },
+            base: PLAIN,
+        });
+    }
     for s in skipped {
         b.note(format!("{s} objects are not drawn"));
     }
-    if meshes.iter().any(|m| m.moves) {
+    if meshes.iter().any(|m| m.moves) || strands.iter().any(|s| s.moves) {
         b.note(crate::STILL);
     }
     let mut m = b.finish()?;
@@ -697,6 +836,17 @@ pub mod fixture {
             kids.push(self.data(&headers));
             self.group(&kids)
         }
+        /// The archive whose top object is `top`.
+        fn finish(mut self, top: u64) -> Vec<u8> {
+            let v = self.data(&1i32.to_le_bytes());
+            let lib = self.data(&10703i32.to_le_bytes());
+            let meta = self.data(b"_ai_Application=Specular test");
+            let ts = self.data(&[]);
+            let idx = self.data(&[]);
+            let root = self.group(&[v, lib, top, meta, ts, idx]);
+            self.d[8..16].copy_from_slice(&root.to_le_bytes());
+            self.d
+        }
         fn compound_header(name: &str) -> Vec<u8> {
             let mut h = 0u32.to_le_bytes().to_vec();
             h.push(name.len() as u8);
@@ -749,14 +899,36 @@ pub mod fixture {
         let top_props = w.compound(&[]);
         let top_headers = w.data(&object_header("xf", "AbcGeom_Xform_v3"));
         let top = w.group(&[top_props, xf, top_headers]);
-        let v = w.data(&1i32.to_le_bytes());
-        let lib = w.data(&10703i32.to_le_bytes());
-        let meta = w.data(b"_ai_Application=Specular test");
-        let ts = w.data(&[]);
-        let idx = w.data(&[]);
-        let root = w.group(&[v, lib, top, meta, ts, idx]);
-        w.d[8..16].copy_from_slice(&root.to_le_bytes());
-        w.d
+        w.finish(top)
+    }
+
+    /// An archive of a straight curve, a cubic one that is given as its four points only
+    /// (no basis or knots: its points are joined), and two points.
+    pub fn strand_archive() -> Vec<u8> {
+        let mut w = W {
+            d: b"Ogawa\xff\x00\x01\0\0\0\0\0\0\0\0".to_vec(),
+        };
+        let pts = [0f32, 0., 0., 1., 0., 0., 1., 1., 0., 0., 0., 5., 2., 0., 5.];
+        let p = w.prop(2, "P", 10, 3, &le(&pts, f32::to_le_bytes));
+        let n = w.prop(2, "nVertices", 6, 1, &le(&[3i32, 2], i32::to_le_bytes));
+        let kind = w.prop(1, "curveBasisAndType", 1, 4, &[1, 0, 0, 0]);
+        let geom = w.compound(&[p, n, kind]);
+        let props = w.compound(&[(geom, W::compound_header(".geom"))]);
+        let none = w.data(&[0u8; 32]);
+        let line = w.group(&[props, none]);
+        let p = w.prop(2, "P", 10, 3, &le(&pts[..6], f32::to_le_bytes));
+        let wide = w.prop(2, ".widths", 10, 1, &le(&[0.1f32, 0.05], f32::to_le_bytes));
+        let geom = w.compound(&[p, wide]);
+        let props = w.compound(&[(geom, W::compound_header(".geom"))]);
+        let none = w.data(&[0u8; 32]);
+        let dots = w.group(&[props, none]);
+        let props = w.compound(&[]);
+        let mut h = object_header("line", "AbcGeom_Curve_v2");
+        h.truncate(h.len() - 32);
+        h.extend(object_header("dots", "AbcGeom_Points_v1"));
+        let headers = w.data(&h);
+        let top = w.group(&[props, line, dots, headers]);
+        w.finish(top)
     }
 }
 

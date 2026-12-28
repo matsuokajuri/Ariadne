@@ -31,6 +31,7 @@ mod gz;
 mod inflate;
 mod iso;
 mod lzma2mt;
+mod mend;
 mod names;
 mod password;
 mod rar;
@@ -45,6 +46,7 @@ use std::sync::Arc;
 
 pub use comicinfo::{ComicInfo, ComicLookup, Manga, PageInfo, PageType};
 pub use error::Error;
+pub use mend::{Mended, mend_zip};
 pub use names::natural_path_cmp;
 pub use password::Password;
 pub use rar::rar_version;

@@ -587,6 +587,7 @@ fn finish(mut st: State, title: String, version: String, binary: bool) -> Result
                 cells: t.cells,
                 vertices: t.vertices,
                 lines: t.lines,
+                strands: t.strands,
                 notes: t.notes,
             })
         }

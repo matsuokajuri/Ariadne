@@ -6,7 +6,9 @@
 //!   recognised by its file names) open as one board: the layers stacked, then the top and
 //!   the bottom in board colours, each file a layer of the layers panel.
 //! * KiCad 6–9 boards (`.kicad_pcb`) and schematics (`.kicad_sch`, a page per sheet; the
-//!   sheets' files are read from beside it). KiCad 4 and 5 files are refused by name.
+//!   sheets' files are read from beside it), and the schematics of KiCad 5 and before
+//!   (`.sch`, with the symbols of the project's cache library beside them). Boards of 2012
+//!   and before are refused by name.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -424,6 +426,31 @@ impl Decoder for Ipc2581Decoder {
     }
 }
 
+/// `name` when it is a path from the schematic's folder: a sheet in another folder of the
+/// project is read, one on another drive or computer is not.
+fn relative(name: &str) -> Option<&Path> {
+    use std::path::Component as C;
+    let p = Path::new(name);
+    p.components()
+        .all(|c| matches!(c, C::Normal(_) | C::CurDir | C::ParentDir))
+        .then_some(p)
+}
+
+/// The library KiCad 5 keeps a project's symbols in: named after the schematic at the top of
+/// the project, so for the sheets under it the only one in the folder.
+fn cache_library(schematic: &Path, dir: &Path) -> Option<std::path::PathBuf> {
+    let stem = schematic.file_stem()?.to_str()?;
+    let own = dir.join(format!("{stem}-cache.lib"));
+    if own.is_file() {
+        return Some(own);
+    }
+    let mut all = std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| {
+        let name = e.file_name().to_str()?.to_ascii_lowercase();
+        name.ends_with("-cache.lib").then(|| e.path())
+    });
+    all.next().filter(|_| all.next().is_none())
+}
+
 /// KiCad boards (`Format::KicadPcb`) and schematics (`Format::KicadSch`).
 pub struct KicadDecoder(pub Format);
 
@@ -438,7 +465,7 @@ impl Decoder for KicadDecoder {
     fn probe(&self, head: &[u8]) -> bool {
         let old = |what: &str| specular_kicad::legacy_kind(head).is_some_and(|k| k.ends_with(what));
         match self.0 {
-            Format::KicadSch => specular_kicad::is_kicad_sch(head) || old(" schematic"),
+            Format::KicadSch => specular_kicad::is_kicad_sch(head),
             _ => specular_kicad::is_kicad_pcb(head) || old(" board"),
         }
     }
@@ -448,7 +475,7 @@ impl Decoder for KicadDecoder {
     }
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
-            Format::KicadSch => &["kicad_sch"],
+            Format::KicadSch => &["kicad_sch", "sch"],
             _ => &["kicad_pcb"],
         }
     }
@@ -456,7 +483,9 @@ impl Decoder for KicadDecoder {
         let t0 = std::time::Instant::now();
         let data = source.bytes();
         let head = &data[..data.len().min(64 << 10)];
-        if let Some(kind) = specular_kicad::legacy_kind(head) {
+        if let Some(kind) = specular_kicad::legacy_kind(head)
+            && self.0 != Format::KicadSch
+        {
             return Err(DecodeError::Unsupported(kind.to_owned()));
         }
         if !self.probe(head) {
@@ -469,7 +498,11 @@ impl Decoder for KicadDecoder {
                 let on_disk = crate::geo::on_disk(&source);
                 let resolve = |name: &str| -> Option<Vec<u8>> {
                     let dir = dir.as_ref().filter(|_| on_disk)?;
-                    let p = dir.join(name);
+                    let p = if name == specular_kicad::legacy::CACHE {
+                        cache_library(source.path(), dir)?
+                    } else {
+                        dir.join(relative(name)?)
+                    };
                     let m = std::fs::metadata(&p).ok()?;
                     (m.is_file() && m.len() <= MAX_SHEET_BYTES)
                         .then(|| std::fs::read(&p).ok())

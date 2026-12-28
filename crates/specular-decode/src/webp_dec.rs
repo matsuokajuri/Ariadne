@@ -127,7 +127,8 @@ pub(crate) const VP8_YUV: YuvEncoding = YuvEncoding {
     colour: HdrEncoding::SRGB,
 };
 
-fn to_raster(d: Decoded) -> Raster {
+fn to_raster(d: Decoded, full: u32) -> Raster {
+    let truncated = d.rows < full;
     let (layout, planes) = match d.pixels {
         Pixels::YCbCr420 { y, cb, cr } => (
             PixelLayout::Yuv(VP8_YUV),
@@ -142,7 +143,7 @@ fn to_raster(d: Decoded) -> Raster {
         scale: d.scale,
         layout,
         planes,
-        truncated: false,
+        truncated,
     }
 }
 
@@ -167,7 +168,7 @@ impl WebpSession {
         if cancel.is_cancelled() {
             return Err(DecodeError::Cancelled);
         }
-        let r = Arc::new(to_raster(d));
+        let r = Arc::new(to_raster(d, self.info.height));
         let mut g = self.levels.lock();
         if !g.iter().any(|l| l.scale == scale) {
             g.push(r.clone());
@@ -267,9 +268,11 @@ impl Frames for WebpFrames {
         let f = self.a.next_frame()?;
         Some(f.map_err(map_err).map(|f| Frame {
             index,
-            raster: to_raster(specular_webp::image::downscale_rgba(
-                f.image, self.scale, true,
-            )),
+            raster: {
+                let full = f.image.height;
+                let image = specular_webp::image::downscale_rgba(f.image, self.scale, true);
+                to_raster(image, full)
+            },
             delay: Duration::from_millis(u64::from(f.duration_ms)),
         }))
     }

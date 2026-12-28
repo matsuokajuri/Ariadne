@@ -34,6 +34,10 @@
 //! decoders, and its frame lasts both fields' durations. A clip ending on a first field without
 //! its pair shows that field line-doubled; when the hardware decoder leaves it out, the last
 //! pictures are decoded once in software for it.
+//!
+//! Dolby Vision whose base layer has Dolby's own colours (profile 5) comes out of either
+//! decoder in those; each picture is turned into BT.2020 PQ with the metadata of its sample
+//! ([`crate::dolby`]) before it is handed out.
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Deref;
@@ -57,6 +61,7 @@ use specular_log::debug;
 
 use specular_h264::{FieldScan, SampleFields};
 
+use crate::dolby::{Painter, Sited};
 use crate::hevc_fields::Weaver;
 use crate::mp4::{self, Codec, VideoTrack};
 use crate::mpeg::Mpeg2Dec;
@@ -388,6 +393,9 @@ impl Clip {
         let slots = (self.codec == Codec::H264 && self.track.slot_timing && fields.is_empty())
             .then(BTreeSet::new);
         let progressive_h264 = self.codec == Codec::H264 && !interlaced;
+        let dolby = (self.track.dolby)
+            .filter(|d| d.own_colours() && crate::dolby::told(&self.track, &self.data))
+            .map(|_| Painter::new());
         Ok((
             VideoFrames {
                 slots,
@@ -422,6 +430,7 @@ impl Clip {
                 recovery: HashMap::new(),
                 interrupt: None,
                 progressive_h264,
+                dolby,
             },
             info,
         ))
@@ -997,6 +1006,9 @@ pub struct VideoFrames {
     interrupt: Option<Arc<AtomicBool>>,
     /// Progressive H.264: unreferenced pictures before a seek target are not decoded.
     progressive_h264: bool,
+    /// Dolby Vision whose base layer has Dolby's own colours: pictures are turned into
+    /// ordinary HDR ones.
+    dolby: Option<Painter>,
 }
 
 /// Raises `max` to the latest composition time of `out`.
@@ -1630,6 +1642,18 @@ impl Frames for VideoFrames {
                 crate::deint::deinterlace(&mut f, self.woven.as_ref());
                 self.woven = Some(raw);
             }
+            if self.dolby.is_some() {
+                let e = self.encoding(&f);
+                let sample = self.pos.get(&cts).copied();
+                if let (Some(p), Some(sample)) = (&mut self.dolby, sample) {
+                    p.picture(&self.clip.track, &self.clip.data, sample);
+                    let at = Sited {
+                        left: e.cosited_x,
+                        top: e.cosited_y,
+                    };
+                    p.paint(&mut f, at);
+                }
+            }
             let raster = match alpha {
                 Some(a) if matches!(self.shape, Shape::Plain) => self.alpha_raster(f, a),
                 _ => self.to_raster(f),
@@ -2133,6 +2157,113 @@ fn full_chroma(mut f: VideoFrame, e: YuvEncoding) -> VideoFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The colours of a profile 5 picture, against what libplacebo makes of the same file.
+    #[test]
+    fn dolby_profile_5_colours() {
+        const PATCHES: [(usize, [f64; 3]); 16] = [
+            (0, [0.499, 0.325, 0.282]),
+            (1, [0.394, 0.522, 0.303]),
+            (2, [0.519, 0.527, 0.300]),
+            (3, [0.320, 0.298, 0.525]),
+            (4, [0.505, 0.333, 0.524]),
+            (5, [0.410, 0.525, 0.528]),
+            (6, [0.528, 0.530, 0.527]),
+            (7, [0.279, 0.283, 0.282]),
+            (8, [0.701, 0.556, 0.530]),
+            (9, [0.610, 0.726, 0.545]),
+            (10, [0.725, 0.732, 0.546]),
+            (11, [0.553, 0.541, 0.722]),
+            (12, [0.710, 0.564, 0.726]),
+            (13, [0.626, 0.729, 0.732]),
+            (14, [0.733, 0.735, 0.733]),
+            (15, [0.528, 0.530, 0.527]),
+        ];
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/dolby5.mp4");
+        let clip = Clip::from_bytes(std::fs::read(path).unwrap()).unwrap();
+        let (mut frames, _) = clip.plain_frames().unwrap();
+        let shown = frames.next_frame(&CancelToken::new()).unwrap().unwrap();
+        let planes = &shown.raster.planes;
+        let at = |p: usize, x: usize, y: usize| {
+            let i = y * planes[p].stride + x * 2;
+            let v = u16::from_le_bytes([planes[p].data[i], planes[p].data[i + 1]]);
+            f64::from(v) / 4095.0
+        };
+        for (i, want) in PATCHES {
+            let (x, y) = (i * 16 + 8, 112);
+            let luma = at(0, x, y);
+            let [cb, cr] = [1, 2].map(|p| at(p, x / 2, y / 2) - 2048.0 / 4095.0);
+            let (r, b) = (luma + 1.4746 * cr, luma + 1.8814 * cb);
+            let g = (luma - 0.2627 * r - 0.0593 * b) / 0.678;
+            for (have, want) in [r, g, b].iter().zip(want) {
+                assert!((have - want).abs() < 0.006, "{i}: {r} {g} {b}");
+            }
+        }
+    }
+
+    /// Dolby Vision's own colours: every picture is turned with the metadata of its own
+    /// sample, also after a seek, and what comes out is ordinary HDR.
+    #[test]
+    fn dolby_pictures_take_their_own_metadata() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/hlg10.mp4");
+        let mut data = std::fs::read(path).unwrap();
+        let plain = Clip::from_bytes(data.clone()).unwrap();
+        let samples: Vec<Vec<u8>> = (plain.track.samples.iter())
+            .map(|s| plain.track.sample_data(&data, s).unwrap().into_owned())
+            .collect();
+        let mut clip = Clip::from_bytes(data.clone()).unwrap();
+        let lift = |i: usize| i as f64 / 512.0;
+        for (i, (s, b)) in clip.track.samples.iter_mut().zip(samples).enumerate() {
+            s.offset = data.len() as _;
+            data.extend(b);
+            data.extend(crate::dolby::tests::nal(lift(i)));
+            s.size = (data.len() - s.offset as usize) as _;
+        }
+        clip.track.dolby = Some(crate::dolby::Dolby {
+            profile: 5,
+            base: Some(0),
+        });
+        clip.data = Clip::from_bytes(data).unwrap().data;
+        let cancel = CancelToken::new();
+        let (mut plain, info) = plain.plain_frames().unwrap();
+        let (mut own, _) = clip.plain_frames().unwrap();
+        assert!(own.dolby.is_some() && plain.dolby.is_none());
+        let n = info.frame_count.unwrap();
+        for k in (0..n).chain([n / 2, 1]) {
+            if k + 1 != n || n < 3 {
+                assert!(plain.seek(k).unwrap() && own.seek(k).unwrap());
+            }
+            let sample = own.pos[&own.order[k as usize]];
+            let a = plain.next_frame(&cancel).unwrap().unwrap().raster;
+            let b = own.next_frame(&cancel).unwrap().unwrap().raster;
+            let PixelLayout::Yuv(e) = b.layout else {
+                panic!("{:?}", b.layout)
+            };
+            assert_eq!((e.bits, e.full_range), (12, true));
+            assert_eq!(e.matrix, YuvMatrix::Bt2020);
+            assert_eq!(e.colour, yuv::h273_colour(Some(9), Some(16)));
+            let mut f = VideoFrame {
+                width: a.width,
+                height: a.height,
+                bit_depth: 10,
+                chroma: VChroma::Yuv420,
+                planes: [0, 1, 2].map(|p| a.planes[p].data.clone()),
+                signal: None,
+            };
+            let mut p = Painter::new();
+            p.picture(&own.clip.track, &own.clip.data, sample);
+            p.paint(
+                &mut f,
+                Sited {
+                    left: true,
+                    top: false,
+                },
+            );
+            for (p, want) in b.planes.iter().zip(&f.planes) {
+                assert!(p.data == *want, "picture {k}");
+            }
+        }
+    }
 
     /// A 3×2 image whose pixels are numbered 0..6 in the first byte.
     fn numbered() -> Vec<u8> {

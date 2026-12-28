@@ -321,11 +321,22 @@ pub fn properties(
     if let Some(s) = solid.filter(|s| s.at("on").is_some_and(truth)) {
         let own = s.at("color").and_then(paint);
         let own = own.filter(|_| s.at("colormode") != Some("auto"));
-        p.put(703, flag(3, true) | flag(1, own.is_some()), &[]);
+        let metal = s.at("metal").is_some_and(truth);
+        p.put(
+            703,
+            flag(3, true) | flag(1, own.is_some()) | flag(2, metal),
+            &[],
+        );
         if let Some(c) = own {
             p.put(647, c, &[]);
         }
-        p.put(767, flag(2, s.at("type") != Some("perspective")), &[]);
+        let mut how = flag(2, s.at("type") != Some("perspective"));
+        for (n, bit) in [("lightharsh", 1), ("lightharsh2", 0)] {
+            if let Some(v) = s.at(n) {
+                how |= flag(bit, truth(v));
+            }
+        }
+        p.put(767, how, &[]);
         let emu = |v: f64| (v * draw::EMU) as i32 as u32;
         let near = |v: &str| {
             let v = v.trim();
@@ -361,6 +372,19 @@ pub fn properties(
         some("viewpointorigin", &[718, 719], &|v| {
             part(v.trim()).map(fixed)
         });
+        // 灯在哪儿、多亮，有没有高光。
+        let whole = |v: &str| number(v.trim()).map(|v| v as i32 as u32);
+        some("lightposition", &[723, 724, 725], &whole);
+        some("lightposition2", &[727, 728, 729], &whole);
+        let share = |v: &str| part(v.trim()).map(fixed);
+        for (n, id) in [
+            ("brightness", 722),
+            ("lightlevel", 726),
+            ("lightlevel2", 730),
+            ("specularity", 640),
+        ] {
+            some(n, &[id], &share);
+        }
     }
 
     // 轮廓。

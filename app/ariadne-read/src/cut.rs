@@ -56,6 +56,15 @@ fn check(b: &[u8]) -> Option<bool> {
             past(u64le(b, at.checked_add(8)?)?.saturating_sub(16), 0)
         }
         [b'%', b'P', b'D', b'F', ..] => pdf(b),
+        // 表格搬家用的 DIF 和 SYLK，最后一条是 `EOD`、`E`。
+        [b'T', b'A', b'B', b'L', b'E', b'\r' | b'\n', ..] => {
+            let end = &b[b.len().saturating_sub(64)..];
+            Some(memchr::memmem::rfind(end, b"EOD").is_none())
+        }
+        [b'I', b'D', b';', ..] => {
+            let end = b.trim_ascii_end();
+            Some(!end.ends_with(b"\nE") && !end.ends_with(b"\rE") && !b.ends_with(b"\n"))
+        }
         [0x1A, 0x45, 0xDF, 0xA3, ..] => matroska(b),
         [0x30, 0x26, 0xB2, 0x75, ..] => asf(b),
         [b'P', b'K', 3, 4, ..] => {

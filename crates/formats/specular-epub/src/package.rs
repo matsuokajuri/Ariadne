@@ -151,6 +151,12 @@ pub trait Reader {
     fn exists(&self, path: &str) -> bool;
     /// The package file of a book without a container that names it.
     fn stray_package(&self) -> Option<String>;
+    /// Whether the file ends before the archive does: parts may be missing.
+    fn torn(&self) -> bool;
+    /// Whether that is within this part.
+    fn is_partial(&self, path: &str) -> bool;
+    /// Every part, in natural order.
+    fn paths(&self) -> Vec<String>;
 }
 
 pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
@@ -172,19 +178,31 @@ pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
         .map(|(_, p)| p)
         .and_then(|p| resolve("", &p).map(|r| r.0))
         .or_else(|| r.stray_package())
+        .or_else(|| r.torn().then(String::new))
         .ok_or_else(|| match named {
             true => Error::Damaged("the container names no package file".into()),
             false => Error::NotEpub,
         })?;
     // Locked books first: their package may be readable, their pages are not.
     check_drm(r)?;
-    let opf = r
-        .read(&opf_path)
-        .ok_or_else(|| Error::Damaged(format!("the package file {opf_path} is missing")))?;
-    let doc = Doc::parse_xml(&opf);
-    let pkg_el = doc
-        .find(0, "package")
-        .ok_or_else(|| Error::Damaged("the package file has no package element".into()))?;
+    let opf = r.read(&opf_path);
+    // Cut off, or never came: the documents that did stand for the reading order.
+    let lost = r.torn() && (opf.is_none() || r.is_partial(&opf_path));
+    if opf.is_none() && !lost {
+        return Err(Error::Damaged(format!(
+            "the package file {opf_path} is missing"
+        )));
+    }
+    let doc = Doc::parse_xml(opf.as_deref().unwrap_or_default());
+    let pkg_el = match doc.find(0, "package") {
+        Some(e) => e,
+        None if lost => 0,
+        None => {
+            return Err(Error::Damaged(
+                "the package file has no package element".into(),
+            ));
+        }
+    };
     let base = dir_of(&opf_path).to_owned();
     let mut p = Package {
         opf_path: opf_path.clone(),
@@ -272,6 +290,14 @@ pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
         p.spine.extend(aux);
     }
 
+    if r.torn() {
+        let manifest = &p.manifest;
+        p.spine.retain(|s| r.exists(&manifest[s.manifest].path));
+        if lost {
+            add_strays(r, &mut p);
+        }
+    }
+
     // Guide (EPUB 2): the cover page.
     if let Some(g) = doc.first(pkg_el, "guide") {
         for r in doc.elements(g, "reference") {
@@ -315,7 +341,69 @@ pub fn read_package(r: &dyn Reader) -> Result<Package, Error> {
             p.toc = read_ncx(&Doc::parse_xml(&bytes), &ncx, &p);
         }
     }
+    if r.torn() {
+        p.toc.retain(|t| t.href.is_empty() || t.spine.is_some());
+    }
     Ok(p)
+}
+
+/// Adds the documents the reading order lacks because the package file was cut off: in the
+/// order the table of contents has them, each of the others after the one its name follows.
+fn add_strays(r: &dyn Reader, p: &mut Package) {
+    let ext = |n: &str| n.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let paths = r.paths();
+    if !p
+        .manifest
+        .iter()
+        .any(|m| m.media_type == "application/x-dtbncx+xml")
+        && let Some(path) = paths.iter().find(|n| ext(n) == "ncx")
+    {
+        p.manifest.push(ManifestItem {
+            path: path.clone(),
+            media_type: "application/x-dtbncx+xml".into(),
+            properties: String::new(),
+        });
+    }
+    let ncx = (p.manifest.iter()).find(|m| m.media_type == "application/x-dtbncx+xml");
+    let told: Vec<String> = ncx
+        .and_then(|m| Some((r.read(&m.path)?, m.path.clone())))
+        .map(|(b, path)| read_ncx(&Doc::parse_xml(&b), &path, p))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| t.href)
+        .collect();
+    let rank = |n: &String| told.iter().position(|t| t == n);
+    let mut last = None;
+    let mut strays: Vec<(Option<usize>, &String)> = Vec::new();
+    for n in &paths {
+        let own = n.starts_with("META-INF/");
+        let is_nav = p
+            .manifest
+            .iter()
+            .any(|m| m.path == *n && m.properties.split_whitespace().any(|x| x == "nav"));
+        if own || is_nav || !matches!(ext(n).as_str(), "xhtml" | "html" | "htm" | "xht") {
+            continue;
+        }
+        last = rank(n).or(last);
+        if p.spine_of_path(n).is_none() {
+            strays.push((last, n));
+        }
+    }
+    strays.sort_by_key(|s| s.0);
+    for (_, n) in strays {
+        let manifest = p.item_by_path(n).unwrap_or_else(|| {
+            p.manifest.push(ManifestItem {
+                path: n.clone(),
+                media_type: "application/xhtml+xml".into(),
+                properties: String::new(),
+            });
+            p.manifest.len() - 1
+        });
+        p.spine.push(SpineItem {
+            manifest,
+            properties: String::new(),
+        });
+    }
 }
 
 fn read_metadata(doc: &Doc, md: NodeId, uid_ref: Option<&str>, p: &mut Package) {

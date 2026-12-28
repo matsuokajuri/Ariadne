@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Vertices"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Line segments"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Points"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Parts"
 
@@ -494,10 +502,6 @@ msgstr "Textures"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Size"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Points"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Some viewports are not shown"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Some dimensions are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "The symbol library file (-cache.lib) is missing; some component symbols are shown as boxes"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Some component symbols have no definition and are shown as boxes"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Some sub-sheet files are missing"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

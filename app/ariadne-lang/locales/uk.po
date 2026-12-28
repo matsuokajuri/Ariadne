@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Вершини"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Відрізки"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Точки"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Деталі"
 
@@ -494,10 +502,6 @@ msgstr "Текстури"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Розмір"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Точки"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Деякі видові екрани не відображаються"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Деякі розміри не відображаються"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "Відсутній файл бібліотеки символів (-cache.lib); деякі символи компонентів показано прямокутниками"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Деякі символи компонентів не мають визначення; їх показано прямокутниками"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Відсутні деякі файли вкладених аркушів"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

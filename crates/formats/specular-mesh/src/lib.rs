@@ -2,7 +2,8 @@
 //! and big-endian), glTF 2.0 (`.gltf` with embedded or side buffers, `.glb`) and 3MF, all into
 //! one model: an indexed triangle [`Mesh`] with per-vertex normals (computed when the file has
 //! none), optional colours and texture coordinates, materials (a base colour and an optional
-//! base-colour texture), the file's units where it says, and bounds.
+//! base-colour texture), the file's units where it says, and bounds. Lines and points become
+//! thin tubes and small balls after the surfaces ([`Mesh::thin`] tells how many).
 //!
 //! **Safety of input.** Every reader works on bytes that may be malformed or hostile: counts are
 //! checked against the bytes present before anything is allocated, every size is capped by
@@ -20,6 +21,8 @@ pub mod alembic;
 mod amf;
 mod builder;
 mod collada;
+mod curve;
+mod draco;
 mod fbx;
 #[doc(hidden)]
 pub mod fixtures;
@@ -37,6 +40,7 @@ mod resolve;
 pub mod rhino;
 mod scenes;
 mod stl;
+mod strokes;
 mod text;
 mod three_ds;
 mod threemf;
@@ -56,6 +60,7 @@ pub fn triangulate_polygon(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<[
 
 pub use gltf::{GltfPoints, GltfScene, read_scene as read_gltf_scene};
 pub use resolve::{DirResolver, NoResolver, Resolver, relative_climbing, safe_relative};
+pub use strokes::{Strand, Thin};
 
 /// What went wrong reading a mesh.
 #[derive(Debug, thiserror::Error)]
@@ -66,7 +71,7 @@ pub enum Error {
     Unsupported(String),
     #[error("too large: {0}")]
     TooLarge(String),
-    #[error("no triangles")]
+    #[error("nothing to show")]
     Empty,
 }
 
@@ -544,6 +549,8 @@ pub struct Mesh {
     /// The file's own name for the model or its generator, when it gives one.
     pub title: Option<String>,
     pub generator: Option<String>,
+    /// The lines and points among the triangles.
+    pub thin: Thin,
 }
 
 impl Mesh {
@@ -648,6 +655,15 @@ pub fn from_triangles(
     colors: Option<Vec<[u8; 4]>>,
     limits: &Limits,
 ) -> Result<Mesh> {
+    bare(positions, indices, colors, limits)?.finish()
+}
+
+fn bare(
+    positions: Vec<[f32; 3]>,
+    indices: Vec<u32>,
+    colors: Option<Vec<[u8; 4]>>,
+    limits: &Limits,
+) -> Result<builder::Builder> {
     if positions.len() > limits.max_vertices {
         return Err(Error::TooLarge(format!(
             "more than {} vertices",
@@ -667,6 +683,28 @@ pub fn from_triangles(
     b.positions = positions;
     b.indices = indices;
     b.colors = colors;
+    Ok(b)
+}
+
+/// As [`from_triangles`], with lines and points of their own beside the triangles (which may
+/// be none). A strand without colours that is all black and clear is drawn grey.
+pub fn from_triangles_and_strands(
+    positions: Vec<[f32; 3]>,
+    indices: Vec<u32>,
+    colors: Option<Vec<[u8; 4]>>,
+    strands: Vec<Strand>,
+    limits: &Limits,
+) -> Result<Mesh> {
+    let mut b = bare(positions, indices, colors, limits)?;
+    for mut s in strands {
+        if s.base == [0.0; 4] {
+            s.base = match s.colors.is_empty() {
+                true => strokes::PLAIN,
+                false => [1.0; 4],
+            };
+        }
+        b.strokes.add(s);
+    }
     b.finish()
 }
 

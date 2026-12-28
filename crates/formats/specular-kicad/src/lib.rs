@@ -6,10 +6,12 @@
 //! * [`sch`]: `.kicad_sch` schematics: wires, buses, junctions, labels, text, symbols drawn
 //!   from the embedded symbol library, and hierarchical sheets, each sheet a page.
 //!
-//! KiCad 5 and older files (the legacy formats) are recognised and refused by name
+//! KiCad 5 and older schematics are rewritten the way KiCad 6 stores them and read as those
+//! ([`legacy`]). Boards of before S-expressions are recognised and refused by name
 //! ([`legacy_kind`]).
 
 pub mod geom;
+pub mod legacy;
 pub mod pcb;
 pub mod sch;
 pub mod sexpr;
@@ -55,8 +57,6 @@ impl Default for Limits {
 /// Refusal of a board in the format before S-expressions.
 pub const LEGACY_BOARD: &str =
     "Boards of 2012 and older are not supported: open the board in KiCad and save it.";
-/// Refusal of a KiCad 4 or 5 schematic.
-pub const LEGACY_SCHEMATIC: &str = "KiCad 5 and older schematics are not supported: open the schematic in KiCad 6 or later and save it.";
 
 fn skip_ws(head: &[u8]) -> &[u8] {
     let head = head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head);
@@ -72,9 +72,10 @@ pub fn is_kicad_pcb(head: &[u8]) -> bool {
     starts_with_token(skip_ws(head), b"(kicad_pcb")
 }
 
-/// Whether `head` is a KiCad S-expression schematic.
+/// Whether `head` is a KiCad schematic, KiCad 5's own format included.
 pub fn is_kicad_sch(head: &[u8]) -> bool {
-    starts_with_token(skip_ws(head), b"(kicad_sch")
+    let s = skip_ws(head);
+    starts_with_token(s, b"(kicad_sch") || s.starts_with(b"EESchema Schematic File")
 }
 
 fn starts_with_token(s: &[u8], tok: &[u8]) -> bool {
@@ -96,8 +97,8 @@ pub fn head_version(head: &[u8]) -> Option<u64> {
     std::str::from_utf8(&digits).ok()?.parse().ok()
 }
 
-/// What a legacy file that is not read is ("KiCad 5 schematic"), so the decoder can refuse
-/// it by name: `PCBNEW-BOARD` boards and `EESchema Schematic File` schematics.
+/// What a file of before S-expressions is: `EESchema Schematic File` schematics, which are
+/// read, and `PCBNEW-BOARD` boards and symbol libraries, which are not.
 pub fn legacy_kind(head: &[u8]) -> Option<&'static str> {
     let s = skip_ws(head);
     if s.starts_with(b"PCBNEW-BOARD") {
@@ -129,6 +130,12 @@ pub fn board_release(version: u64) -> &'static str {
 
 /// The oldest KiCad release that opens a schematic of `version`.
 pub fn schematic_release(version: u64) -> &'static str {
+    match version {
+        // `EESchema Schematic File Version N`.
+        0..=2 => return "KiCad 4",
+        3..1000 => return "KiCad 5",
+        _ => {}
+    }
     release(version, [20211123, 20230121, 20231120, 20250114])
 }
 
@@ -187,6 +194,9 @@ mod tests {
         assert_eq!(board_release(20210722), "KiCad 6");
         assert_eq!(board_release(20171130), "KiCad 5");
         assert_eq!(board_release(4), "KiCad 4");
+        assert!(is_kicad_sch(b"EESchema Schematic File Version 4\n"));
+        assert_eq!(schematic_release(4), "KiCad 5");
+        assert_eq!(schematic_release(2), "KiCad 4");
         assert_eq!(schematic_release(20230819), "KiCad 8");
         assert_eq!(schematic_release(20250610), "KiCad 10");
     }

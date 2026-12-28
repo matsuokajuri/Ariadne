@@ -48,6 +48,9 @@ struct BoolReader<'a> {
     bits: i32,
     /// Zero bytes appended past the end of the buffer.
     overrun: u32,
+    /// How many of them are fine: one (as upstream and in libwebp), or none where the data is
+    /// known to go on.
+    spare: u32,
 }
 
 impl<'a> BoolReader<'a> {
@@ -59,6 +62,7 @@ impl<'a> BoolReader<'a> {
             range: 255 - 1,
             bits: -8,
             overrun: 0,
+            spare: 1,
         };
         br.load();
         br
@@ -75,6 +79,7 @@ impl<'a> BoolReader<'a> {
             range: range.checked_sub(1)?,
             bits,
             overrun,
+            spare: 1,
         })
     }
 
@@ -86,6 +91,7 @@ impl<'a> BoolReader<'a> {
             range: 254,
             bits: -8,
             overrun: 0,
+            spare: 1,
         }
     }
 
@@ -113,10 +119,9 @@ impl<'a> BoolReader<'a> {
         }
     }
 
-    /// Whether more than one zero byte past the end had to be read (the upstream decoder,
-    /// like libwebp, tolerates exactly one).
+    /// Whether more zero bytes past the end had to be read than are fine.
     fn past_eof(&self) -> bool {
-        self.overrun > 1
+        self.overrun > self.spare
     }
 
     #[inline(always)]
@@ -728,6 +733,18 @@ impl Filter {
         }
     }
 
+    /// The rows still waiting for the edge below them, when no row follows the `done` ones.
+    fn flush<S: Sink + ?Sized>(&mut self, done: usize, sink: &mut S) {
+        let lw = self.mbw * 16;
+        let cw = self.mbw * 8;
+        sink.rows(
+            done * 16 - LAG,
+            &self.y[..LAG * lw],
+            &self.u[..LAG / 2 * cw],
+            &self.v[..LAG / 2 * cw],
+        );
+    }
+
     /// The upstream `Vp8Decoder::loop_filter` on the sliding window (luma row 0 of the
     /// current macroblock row is window row `LAG`), 16 pixels at a time.
     fn filter_mb(&mut self, mbx: usize, mby: usize, info: &MbInfo) {
@@ -793,10 +810,24 @@ impl Sink for FrameSink {
     }
 }
 
+/// Mid-grey for rows that are not there: luma, and both chromas.
+pub(crate) const MISSING: (u8, u8) = (126, 128);
+
 impl<R: Read> Vp8Decoder<R> {
     /// [`Vp8Decoder::decode_frame`] through the pipeline (same output).
+    #[cfg(test)]
     pub(crate) fn decode_frame_fast(r: R, parallel: bool) -> Result<Frame, DecodingError> {
-        let (mut frame, sink) = Self::decode_pipelined(r, parallel, |f| {
+        Self::decode_frame_rows(r, parallel, false).map(|(f, _)| f)
+    }
+
+    /// The same, and how many rows are there: with `cut` the data may end early, and the rows
+    /// after that are grey.
+    pub(crate) fn decode_frame_rows(
+        r: R,
+        parallel: bool,
+        cut: bool,
+    ) -> Result<(Frame, u32), DecodingError> {
+        let (mut frame, sink, rows) = Self::decode_pipelined(r, parallel, cut, |f| {
             let mbw = usize::from(f.width.div_ceil(16));
             Ok(FrameSink {
                 y: std::mem::take(&mut f.ybuf),
@@ -809,18 +840,36 @@ impl<R: Read> Vp8Decoder<R> {
         frame.ybuf = sink.y;
         frame.ubuf = sink.u;
         frame.vbuf = sink.v;
-        Ok(frame)
+        if rows < u32::from(frame.height) {
+            // Of a frame cut short, whole macroblock rows.
+            let done = rows as usize;
+            let rest = |b: &mut [u8], from: usize, v: u8| {
+                if let Some(b) = b.get_mut(from..) {
+                    b.fill(v);
+                }
+            };
+            rest(&mut frame.ybuf, done * sink.luma_stride, MISSING.0);
+            rest(&mut frame.ubuf, done / 2 * sink.chroma_stride, MISSING.1);
+            rest(&mut frame.vbuf, done / 2 * sink.chroma_stride, MISSING.1);
+        }
+        Ok((frame, rows))
     }
 
     /// Decode a key frame through the pipeline. `make_sink` is called once the header is
     /// parsed, with the frame header (its planes are allocated but unused: a sink may take
     /// them). Rows reach the sink in order; on error the sink may have seen a prefix.
+    ///
+    /// The last value is the number of rows of the image that are there: all of them, unless
+    /// the data is `cut` short and ends within a row of macroblocks, which is then left out
+    /// with all that follow. Without a single row that is an error too.
     pub(crate) fn decode_pipelined<S: Sink>(
         r: R,
         parallel: bool,
+        cut: bool,
         make_sink: impl FnOnce(&mut Frame) -> Result<S, DecodingError>,
-    ) -> Result<(Frame, S), DecodingError> {
+    ) -> Result<(Frame, S, u32), DecodingError> {
         let mut d = Self::new(r);
+        d.cut = cut;
         d.read_frame_header()?;
         let mbw = usize::from(d.mbwidth);
         let mbh = usize::from(d.mbheight);
@@ -831,9 +880,11 @@ impl<R: Read> Vp8Decoder<R> {
         d.frame.vbuf = Vec::new();
         let frame = d.frame.clone();
         if mbw == 0 || mbh == 0 {
-            return Ok((frame, sink));
+            return Ok((frame, sink, 0));
         }
+        let height = u32::from(frame.height);
         let raw = std::mem::take(&mut d.raw_partitions);
+        let short = std::mem::take(&mut d.short);
         let first = std::mem::take(&mut d.raw_first);
         let modes = BoolReader::resume(&first, &d.b).ok_or(DecodingError::BitStreamError)?;
         let probs = position_probs(&d.token_probs);
@@ -854,7 +905,14 @@ impl<R: Read> Vp8Decoder<R> {
             probs,
             filter_params,
             modes,
-            readers: raw.iter().map(|b| BoolReader::new(b)).collect(),
+            readers: raw
+                .iter()
+                .enumerate()
+                .map(|(i, b)| BoolReader {
+                    spare: u32::from(!short.contains(&i)),
+                    ..BoolReader::new(b)
+                })
+                .collect(),
         };
         let mut recon = Recon::new(width, mbw);
         let mut filter = Filter::new(mbw, mbh, simple);
@@ -873,11 +931,17 @@ impl<R: Read> Vp8Decoder<R> {
             let mut row = new_row();
             let mut band = new_band();
             for mby in 0..mbh {
-                parser.parse_row(mby, &mut row)?;
+                match parser.parse_row(mby, &mut row) {
+                    Err(_) if cut && mby > 0 => {
+                        filter.flush(mby, &mut sink);
+                        return Ok((frame, sink, mby as u32 * 16));
+                    }
+                    r => r?,
+                }
                 recon.recon_row(&mut row, &mut band);
                 filter.filter_row(&row, &band, &mut sink);
             }
-            return Ok((frame, sink));
+            return Ok((frame, sink, height));
         }
 
         const DEPTH: usize = 4;
@@ -903,26 +967,34 @@ impl<R: Read> Vp8Decoder<R> {
             });
             let sink = &mut sink;
             specular_thread::spawn_scoped(s, "dec-vp8-filter", move || {
+                let mut done = 0;
                 for (row, band) in filter_rx {
                     filter.filter_row(&row, &band, sink);
+                    done = row.mby + 1;
                     // The receivers may be gone after an error; that is fine.
                     let _ = free_rows_tx.send(row);
                     let _ = free_bands_tx.send(band);
+                }
+                if done > 0 && done < mbh {
+                    filter.flush(done, sink);
                 }
             });
             for mby in 0..mbh {
                 let Ok(mut row) = free_rows.recv() else {
                     return Err(DecodingError::BitStreamError);
                 };
-                parser.parse_row(mby, &mut row)?;
+                match parser.parse_row(mby, &mut row) {
+                    Err(_) if cut && mby > 0 => return Ok(mby as u32 * 16),
+                    r => r?,
+                }
                 if to_recon.send(row).is_err() {
                     return Err(DecodingError::BitStreamError);
                 }
             }
             drop(to_recon);
-            Ok(())
+            Ok(height)
         });
-        result.map(|()| (frame, sink))
+        result.map(|rows| (frame, sink, rows))
     }
 }
 

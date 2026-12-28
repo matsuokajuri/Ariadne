@@ -180,10 +180,24 @@ fn kicad_boards_and_schematics_with_sheets_open_and_old_ones_are_refused() {
         Err(DecodeError::Unsupported(m)) => assert!(m.contains("KiCad 4"), "{m}"),
         r => panic!("{:?}", r.map(|s| s.info().format)),
     }
-    match open(&data("specular-kicad", "legacy.sch")) {
-        Err(DecodeError::Unsupported(m)) => assert!(m.contains("KiCad 5"), "{m}"),
-        r => panic!("{:?}", r.map(|s| s.info().format)),
-    }
+    // KiCad 5: the sheets and the symbols are files beside it.
+    let s = open(&data("specular-kicad", "old.sch")).expect("KiCad 5");
+    assert_eq!(s.info().format, Format::KicadSch);
+    assert_eq!(s.page_count(), 2);
+    let d = s.drawing().expect("a drawing");
+    assert!(
+        d.prepared.scene.warnings.is_empty(),
+        "{:?}",
+        d.prepared.scene.warnings
+    );
+    // A sheet by itself finds the project's library too.
+    let s = open(&data("specular-kicad", "old_sub.sch")).expect("KiCad 5 sheet");
+    let d = s.drawing().expect("a drawing");
+    assert!(
+        d.prepared.scene.warnings.is_empty(),
+        "{:?}",
+        d.prepared.scene.warnings
+    );
 }
 
 #[test]

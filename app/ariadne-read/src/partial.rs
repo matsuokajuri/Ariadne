@@ -166,8 +166,7 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
     ("points and lines", key!("点和线未显示"), NONE),
     ("points, lines and curves", key!("点和线未显示"), NONE),
-    ("line cells not drawn", key!("点和线未显示"), NONE),
-    ("COLLADA lines", key!("点和线未显示"), NONE),
+    ("free-form curves", key!("曲线未显示"), NONE),
     ("splines and convex meshes", key!("曲线未显示"), NONE),
     (
         "no saved render mesh",
@@ -259,6 +258,17 @@ const IN_DRAWINGS: &[(&str, Key, Key)] = &[
         key!("部分尺寸标注未显示"),
         NONE,
     ),
+    (
+        "-cache.lib is not beside",
+        key!("缺少符号库文件（-cache.lib），部分元件符号显示为方框"),
+        NONE,
+    ),
+    (
+        "Some symbols are missing",
+        key!("部分元件符号缺少定义，显示为方框"),
+        NONE,
+    ),
+    ("Sheet file ", key!("缺少部分子图文件"), NONE),
     ("contains itself", NONE, NONE),
     ("reference cycle", NONE, NONE),
     (
@@ -568,7 +578,7 @@ mod tests {
                 "7 surfaces or polysurfaces have no saved render mesh and are not shown",
                 "3 SubD objects are not shown yet",
                 "points and lines are not shown",
-                "2 vertex and 5 line cells not drawn",
+                "points, lines and curves are not shown",
                 "something strange was skipped",
                 &own("三维实体画成了线框"),
             ]),

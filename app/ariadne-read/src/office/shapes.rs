@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use super::bend::{self, Guides, Row, Span};
+use super::bend::{self, Flow, Guides, Row, Solid, Span};
 use super::depth::Depth;
 use super::draw::{self, Color, EMU, Fill, Kit, Line, Look, Place, Shadow, r2};
 use super::geometry;
@@ -283,18 +283,23 @@ fn echoes(inner: &str, size: f64) -> String {
     out
 }
 
-/// 文本框里的段落。
-pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) -> String {
+/// 装不下时缩小了多少：字缩到几成、行距收几成。
+fn fitted(setup: &TextSetup) -> (f64, f64) {
     let fit = setup.body.iter().find_map(|b| {
         b.kid("normAutofit")
             .or(b.kid("noAutofit"))
             .or(b.kid("spAutoFit"))
     });
     let pick = |n: &str| fit.and_then(|f| f.num(n)).map(|v| v / 100_000.0);
-    let (scale, tighter) = (
+    (
         pick("fontScale").unwrap_or(1.0),
         pick("lnSpcReduction").unwrap_or(0.0),
-    );
+    )
+}
+
+/// 文本框里的段落。
+pub fn paragraphs(tx: &El, setup: &TextSetup, look: &Look<'_>, kit: &mut Kit) -> String {
+    let (scale, tighter) = fitted(setup);
     let own = tx.kid("lstStyle").cloned();
     let sources: Vec<&El> = own.iter().chain(&setup.levels.0).collect();
     let mut out = String::new();
@@ -954,6 +959,7 @@ pub fn shape(
     } else {
         look.shape_fill(filled, style, kit)
     };
+    let fill = depth.thin(fill);
     if e.is("pic") && plays(e) {
         kit.lack(t!("不支持播放文档中的视频和音频"));
     }
@@ -995,7 +1001,7 @@ pub fn shape(
     let own = own.and_then(|n| n.kid("cNvPr")).or_else(|| e.kid("cNvPr"));
     out = tell(out, own.and_then(|p| said(p)));
     if !out.is_empty() {
-        out.push_str(&depth.relief(&o, &p, kit));
+        out.push_str(&depth.relief(&o, &p, &fill, kit));
     }
     out = look.finish(out, &o, &p, shadowed, style, kit);
     let sides = depth.sides(&o, &p, &fill, line.as_ref());
@@ -1016,17 +1022,23 @@ pub fn shape(
     let mut beside = String::new();
     // 形状自己什么也没画的，影子是给字的。
     let bare = matches!(fill, Fill::None) && line.is_none();
-    if let Some(art) = bent(
-        e,
-        &setup,
-        &p,
-        o.text,
-        shadow.as_ref().filter(|_| bare),
-        look,
-        kit,
-        host,
-    ) {
-        out.push_str(&art);
+    let words = Words {
+        setup: &setup,
+        p: &p,
+        room: o.text,
+        shadow: shadow.as_ref().filter(|_| bare),
+        shape: &depth,
+        depth: depth.of_text(&setup.body, look),
+    };
+    // 说好了留在外面、不跟着形状转的字。
+    let still = setup.body.iter().any(|b| b.kid("flatTx").is_some());
+    if let Some(art) = bent(e, &words, look, kit, host) {
+        match art {
+            Ok(solid) => beside = solid,
+            Err(art) => out.push_str(&art),
+        }
+    } else if let Some(art) = raised(e, &words, look, kit) {
+        beside = art;
     } else if let Some(t) = host.text(e, &setup, look, kit) {
         if p.flip_h {
             o.text.swap(0, 2);
@@ -1052,7 +1064,16 @@ pub fn shape(
             };
         } else {
             let pose = (p.turn, p.flip_v);
-            out.push_str(&text_box(&t, p.w, p.h, o.text, &setup.body, pose, true));
+            let text = text_box(&t, p.w, p.h, o.text, &setup.body, pose, true);
+            let own = words.depth.as_ref().and_then(|d| d.pose(&p));
+            if still && depth.pose(&p).is_some() {
+                beside = format!(r#"<div class="s" style="{}">{text}</div>"#, p.css());
+            } else if let Some(own) = own.filter(|_| depth.pose(&p).is_none()) {
+                // 形状没转，只有字转。
+                beside = format!(r#"<div class="s" style="{own}">{text}</div>"#);
+            } else {
+                out.push_str(&text);
+            }
         }
     }
     if let Some(to) = link::shape(e, look.rels) {
@@ -1065,18 +1086,77 @@ pub fn shape(
     format!(r#"{sides}<div class="s" style="{pose}">{out}</div>{beside}"#)
 }
 
-/// 艺术字：框里的字照 `prstTxWarp` 弯。没有变形的返回 `None`。
-#[expect(clippy::too_many_arguments, reason = "画一个图形的一步，只有一处用")]
+/// 照着轮廓画字要知道的。
+struct Words<'a> {
+    setup: &'a TextSetup,
+    /// 形状在哪儿；文字离它四边多远。
+    p: &'a Place,
+    room: [f64; 4],
+    shadow: Option<&'a Shadow>,
+    /// 形状的三维格式，和文字自己的。
+    shape: &'a Depth,
+    depth: Option<Depth>,
+}
+
+/// 立体的字：有厚度、棱台、包边的，照着字的轮廓画。排法太复杂的返回 `None`，照平常的画。
+fn raised(e: &El, words: &Words<'_>, look: &Look<'_>, kit: &mut Kit) -> Option<String> {
+    let depth = words.depth.as_ref().filter(|d| d.solid())?;
+    let (setup, p) = (words.setup, words.p);
+    let body = Chain(setup.body.iter().collect());
+    let tx = e.kid("txBody")?;
+    if body.at("vert").is_some_and(|v| v != "horz")
+        || body.num("rot").is_some_and(|r| r != 0.0)
+        || body.num("numCol").is_some_and(|n| n > 1.0)
+        || e.kid("txXfrm").is_some()
+    {
+        return None;
+    }
+    let inset = |n: &str, d: f64| body.num(n).map_or(d, |v| v / EMU);
+    let [l, t, r, b] =
+        [("lIns", 7.2), ("tIns", 3.6), ("rIns", 7.2), ("bIns", 3.6)].map(|(n, d)| inset(n, d));
+    let (mut at, mut far) = (
+        (words.room[0] + l, words.room[1] + t),
+        (words.room[2] + r, words.room[3] + b),
+    );
+    if p.flip_v {
+        std::mem::swap(&mut at, &mut far);
+    }
+    let size = ((p.w - at.0 - far.0).max(1.0), (p.h - at.1 - far.1).max(1.0));
+    let rows = rows(tx, setup, None, true, look, kit)?;
+    let long: usize = rows
+        .iter()
+        .flat_map(|r| &r.spans)
+        .map(|s| s.text.chars().count())
+        .sum();
+    if long == 0 || long > 600 {
+        return None;
+    }
+    let anchor = match body.at("anchor").unwrap_or("t") {
+        "ctr" => 0.5,
+        "b" => 1.0,
+        _ => 0.0,
+    };
+    let place = Place {
+        turn: p.turn + if p.flip_v { 180.0 } else { 0.0 },
+        flip_h: false,
+        flip_v: false,
+        ..*p
+    };
+    let how = (body.at("wrap") != Some("none"), anchor);
+    let solid = Solid { depth, place, at };
+    bend::flat(&rows, size, how, words.shadow, &solid, kit)
+}
+
+/// 艺术字：框里的字照 `prstTxWarp` 弯。没有变形的返回 `None`；
+/// 立体的（`Ok`）已经照镜头摆好，平的（`Err`）还要跟着形状转。
 fn bent(
     e: &El,
-    setup: &TextSetup,
-    p: &Place,
-    room: [f64; 4],
-    shadow: Option<&Shadow>,
+    words: &Words<'_>,
     look: &Look<'_>,
     kit: &mut Kit,
     host: &mut dyn Host,
-) -> Option<String> {
+) -> Option<Result<String, String>> {
+    let (setup, p, room, shadow) = (words.setup, words.p, words.room, words.shadow);
     let tx = e.kid("txBody");
     let warp = setup.body.iter().find_map(|b| b.kid("prstTxWarp"))?;
     let body = Chain(setup.body.iter().collect());
@@ -1109,27 +1189,51 @@ fn bent(
         (f, l.and_then(|l| look.line(Some((l, look)), None, kit)))
     });
     let rows = match tx {
-        Some(tx) => rows(tx, setup, over.as_ref(), look, kit),
+        Some(tx) => rows(tx, setup, over.as_ref(), false, look, kit)?,
         None => host.bends(e, look, kit)?,
     };
-    let art = bend::draw(&rows, &Guides { lines, full }, (w, h), shadow, kit)?;
-    Some(format!(
+    // 旧格式的艺术字，立体的样式写在形状上。
+    let own = if full {
+        let mut own = words.shape.clone();
+        own.glyphs = true;
+        Some(own)
+    } else {
+        words.depth.clone()
+    };
+    let guides = Guides { lines, full };
+    if let Some(depth) = own.filter(Depth::shows) {
+        let solid = Solid {
+            depth: &depth,
+            place: Place {
+                flip_h: false,
+                flip_v: false,
+                ..*p
+            },
+            at: (l, t),
+        };
+        return bend::draw(&rows, &guides, (w, h), shadow, Some(&solid), kit).map(Ok);
+    }
+    let art = bend::draw(&rows, &guides, (w, h), shadow, None, kit)?;
+    Some(Err(format!(
         r#"<div class="s" style="left:{}pt;top:{}pt;width:{}pt;height:{}pt">{art}</div>"#,
         r2(l),
         r2(t),
         r2(w),
         r2(h)
-    ))
+    )))
 }
 
-/// 要弯的字：一段段拆成样子相同的几截。
+/// 照轮廓画的字：一段段拆成样子相同的几截。`flat` 是不弯的，段落的缩进、间距也要；
+/// 里面有项目符号、公式、链接这些画不了的，返回 `None`。
 fn rows(
     tx: &El,
     setup: &TextSetup,
     over: Option<&(Fill, Option<Line>)>,
+    flat: bool,
     look: &Look<'_>,
     kit: &mut Kit,
-) -> Vec<Row> {
+) -> Option<Vec<Row>> {
+    let (scale, tighter) = if flat { fitted(setup) } else { (1.0, 0.0) };
     let own = tx.kid("lstStyle").cloned();
     let sources: Vec<&El> = own.iter().chain(&setup.levels.0).collect();
     let mut out = Vec::new();
@@ -1149,17 +1253,35 @@ fn rows(
             Some("r") => 1.0,
             _ => 0.0,
         };
-        let new = || Row {
+        let flow = if flat {
+            flow(p, &props, scale, tighter)?
+        } else {
+            Flow::default()
+        };
+        let mut row = Row {
             spans: Vec::new(),
             side,
+            flow,
         };
-        let mut row = new();
         for r in &p.kids {
             if r.is("br") {
-                out.push(std::mem::replace(&mut row, new()));
+                let next = Row {
+                    spans: Vec::new(),
+                    side,
+                    flow: Flow {
+                        before: 0.0,
+                        first: 0.0,
+                        ..row.flow
+                    },
+                };
+                row.flow.after = 0.0;
+                out.push(std::mem::replace(&mut row, next));
                 continue;
             }
             if !r.is("r") && !r.is("fld") {
+                if flat && !matches!(&*r.name, "pPr" | "endParaRPr") {
+                    return None;
+                }
                 continue;
             }
             let chain = Chain(
@@ -1177,7 +1299,19 @@ fn rows(
             if chain.at("cap") == Some("all") {
                 text = text.to_uppercase();
             }
+            let marked = |n: &str, none: &str| chain.at(n).is_some_and(|v| v != none);
+            if flat
+                && (marked("baseline", "0")
+                    || chain.at("cap") == Some("small")
+                    || chain.kid("highlight").is_some()
+                    || chain.kid("hlinkClick").is_some()
+                    || text.contains(['\t', '\u{b}', '\n']))
+            {
+                return None;
+            }
             let (latin, ea) = faces(&chain, setup, look);
+            let lit = chain.0.iter().find(|e| e.kid("effectLst").is_some());
+            let shadow = lit.and_then(|e| look.shadow(e, None));
             let (fill, line) = match over {
                 Some(o) => o.clone(),
                 None => {
@@ -1197,16 +1331,62 @@ fn rows(
                     families: families.map(str::to_owned).to_vec(),
                     bold: chain.at("b").map_or(setup.bold, super::xml::truth),
                     italic: chain.on("i"),
-                    size: chain.num("sz").unwrap_or(1800.0) / 100.0,
-                    spacing: chain.num("spc").unwrap_or(0.0) / 100.0,
+                    size: chain.num("sz").unwrap_or(1800.0) / 100.0 * scale,
+                    spacing: chain.num("spc").unwrap_or(0.0) / 100.0 * scale,
                     fill: fill.clone(),
                     line: line.clone(),
+                    shadow: shadow.clone(),
+                    under: marked("u", "none"),
+                    strike: marked("strike", "noStrike"),
                 });
             }
         }
         out.push(row);
     }
-    out
+    Some(out)
+}
+
+/// 段落的缩进和间距；有项目符号的、从右往左写的返回 `None`。
+fn flow(p: &El, props: &Chain<'_>, scale: f64, tighter: f64) -> Option<Flow> {
+    let mut signs = props.0.iter().flat_map(|e| &e.kids);
+    let sign = signs.find(|k| matches!(&*k.name, "buNone" | "buChar" | "buAutoNum" | "buBlip"));
+    if sign.is_some_and(|b| !b.is("buNone")) && p.kids.iter().any(|k| k.is("r") || k.is("fld"))
+        || props.on("rtl")
+        || matches!(
+            props.at("algn"),
+            Some("just" | "dist" | "justLow" | "thaiDist")
+        )
+    {
+        return None;
+    }
+    let first = p.kids.iter().find(|k| k.is("r") || k.is("fld"));
+    let lead = first.and_then(|r| r.kid("rPr")).or(p.kid("endParaRPr"));
+    let lead = Chain(
+        lead.into_iter()
+            .chain(props.0.iter().filter_map(|e| e.kid("defRPr")))
+            .collect(),
+    );
+    let size = lead.num("sz").unwrap_or(1800.0) / 100.0 * scale;
+    let points = |e: &El| Some(e.kid("spcPts")?.num("val")? / 100.0);
+    let share = |e: &El| percent(e.kid("spcPct")?.at("val")?);
+    let space = |n: &str| {
+        let Some(e) = props.kid(n) else { return 0.0 };
+        let fixed = points(e).map(|v| v * scale);
+        fixed.unwrap_or_else(|| size * 1.2 * share(e).unwrap_or(0.0))
+    };
+    let line = props.kid("lnSpc");
+    Some(Flow {
+        left: props.num("marL").unwrap_or(0.0) / EMU,
+        right: props.num("marR").unwrap_or(0.0) / EMU,
+        first: props.num("indent").unwrap_or(0.0) / EMU,
+        before: space("spcBef"),
+        after: space("spcAft"),
+        line: match line.and_then(points) {
+            Some(v) => -v.max(1.0),
+            None => (line.and_then(share).unwrap_or(1.0) - tighter).max(0.5),
+        },
+        blank: size * 1.2,
+    })
 }
 
 /// 这张图片其实是一段视频或声音的封面。

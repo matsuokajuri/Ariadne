@@ -66,9 +66,34 @@ pub fn capsule(a: Point, b: Point, width: f64) -> BezPath {
 
 /// The outline of `path` stroked `width` wide with round caps and joins.
 pub fn outline(path: &BezPath, width: f64) -> BezPath {
-    let style = Stroke::new(width.max(1e-6))
+    outline_dashed(path, width, None)
+}
+
+/// The lengths of the marks and gaps, in line widths, of a stroke of KiCad's `kind`.
+pub fn dashes(kind: Option<&str>) -> Option<&'static [f64]> {
+    match kind? {
+        "dash" => Some(&[11.0, 4.0]),
+        "dot" => Some(&[0.2, 4.0]),
+        "dash_dot" => Some(&[11.0, 4.0, 0.2, 4.0]),
+        "dash_dot_dot" => Some(&[11.0, 4.0, 0.2, 4.0, 0.2, 4.0]),
+        _ => None,
+    }
+}
+
+/// Dashes a stroke may have before it is drawn solid.
+const MAX_DASHES: f64 = 20_000.0;
+
+/// [`outline`] in the marks and gaps `dash` (line widths).
+pub fn outline_dashed(path: &BezPath, width: f64, dash: Option<&[f64]>) -> BezPath {
+    let width = width.max(1e-6);
+    let mut style = Stroke::new(width)
         .with_caps(Cap::Round)
         .with_join(Join::Round);
+    if let Some(d) = dash
+        && path.perimeter(0.1) < MAX_DASHES * 4.0 * width
+    {
+        style = style.with_dashes(0.0, d.iter().map(|l| l * width));
+    }
     kurbo::stroke(path.iter(), &style, &StrokeOpts::default(), TOLERANCE)
 }
 
@@ -270,7 +295,8 @@ impl Effects {
 }
 
 /// A text block for `text` at `p`, `deg` degrees counter-clockwise, in `fx`'s size and
-/// alignment (mirrored text read from the other side).
+/// alignment (mirrored text read from the other side). `text` is marked up as KiCad 6 does
+/// ([`marked`]).
 pub fn text_block(text: &str, p: Point, deg: f64, fx: &Effects) -> TextBlock {
     let (h, w) = fx.size;
     let h = h.abs().max(1e-3);
@@ -288,43 +314,114 @@ pub fn text_block(text: &str, p: Point, deg: f64, fx: &Effects) -> TextBlock {
         line_spacing: 1.0,
         paragraphs: text
             .split('\n')
-            .map(|line| {
-                let mut s = Span::new(line.trim_end_matches('\r'), 0, h);
-                s.width_factor = (w.abs() / h).clamp(0.1, 10.0);
-                s.bold = bold;
-                s.italic = fx.italic;
-                Paragraph {
-                    spans: vec![s],
-                    align: None,
-                }
+            .map(|line| Paragraph {
+                spans: marked(line.trim_end_matches('\r'))
+                    .into_iter()
+                    .map(|run| {
+                        // Raised and lowered text is four fifths as high.
+                        let k = if run.script == 0 { 1.0 } else { 0.8 };
+                        let mut s = Span::new(run.text, 0, h * k);
+                        s.width_factor = (w.abs() / h).clamp(0.1, 10.0);
+                        s.bold = bold;
+                        s.italic = fx.italic;
+                        s.overline = run.over;
+                        s.rise = match run.script {
+                            0 => 0.0,
+                            1.. => h * 0.35,
+                            _ => h * -0.15,
+                        };
+                        s
+                    })
+                    .collect(),
+                align: None,
             })
             .collect(),
     }
 }
 
-/// KiCad text markup made plain: `~{…}` overbars, `_{…}` and `^{…}` sub- and superscripts
-/// keep their text.
-pub fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    let mut depth = 0usize;
-    while let Some(c) = chars.next() {
-        match c {
-            '~' | '_' | '^' if chars.peek() == Some(&'{') => {
-                chars.next();
-                depth += 1;
-            }
-            '}' if depth > 0 => depth -= 1,
-            _ => out.push(c),
-        }
-    }
-    out
+/// A run of text under one markup.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    pub text: String,
+    /// Under a bar (`~{…}`).
+    pub over: bool,
+    /// Raised (`^{…}`, 1) or lowered (`_{…}`, -1).
+    pub script: i8,
 }
 
-/// `text` as KiCad 5 and older mark it: a tilde starts or ends an overbar, two are one tilde.
-pub fn plain_old(text: &str) -> String {
-    let parts: Vec<String> = text.split("~~").map(|p| p.replace('~', "")).collect();
-    parts.join("~")
+/// The characters KiCad writes by name in braces where they would mean something else.
+const NAMED: [(&str, &str); 14] = [
+    ("{dblquote}", "\""),
+    ("{quote}", "'"),
+    ("{lt}", "<"),
+    ("{gt}", ">"),
+    ("{backslash}", "\\"),
+    ("{slash}", "/"),
+    ("{bar}", "|"),
+    ("{comma}", ","),
+    ("{colon}", ":"),
+    ("{space}", " "),
+    ("{dollar}", "$"),
+    ("{tab}", " "),
+    ("{return}", " "),
+    ("{brace}", "{"),
+];
+
+/// KiCad 6 text markup: `~{…}` a bar over it, `_{…}` and `^{…}` sub- and superscripts, and
+/// characters written by name (`{slash}`).
+pub fn marked(text: &str) -> Vec<Run> {
+    let mut runs = vec![Run::default()];
+    // What was in force outside each open brace.
+    let mut open: Vec<(bool, i8)> = Vec::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let now = runs.last().map_or((false, 0), |r| (r.over, r.script));
+        let mut turn = |to: (bool, i8)| {
+            runs.push(Run {
+                text: String::new(),
+                over: to.0,
+                script: to.1,
+            });
+        };
+        if matches!(c, '~' | '_' | '^') && rest[1..].starts_with('{') {
+            open.push(now);
+            turn(match c {
+                '~' => (true, now.1),
+                '_' => (now.0, -1),
+                _ => (now.0, 1),
+            });
+            rest = &rest[2..];
+            continue;
+        }
+        if c == '}'
+            && let Some(before) = open.pop()
+        {
+            turn(before);
+            rest = &rest[1..];
+            continue;
+        }
+        let (put, len) = NAMED
+            .iter()
+            .find(|(name, _)| rest.starts_with(name))
+            .map_or((&rest[..c.len_utf8()], c.len_utf8()), |(name, is)| {
+                (*is, name.len())
+            });
+        if let Some(r) = runs.last_mut() {
+            r.text.push_str(put);
+        }
+        rest = &rest[len..];
+    }
+    let empty = runs.iter().all(|r| r.text.is_empty());
+    runs.retain(|r| !r.text.is_empty());
+    if empty {
+        runs.push(Run::default());
+    }
+    runs
+}
+
+/// The text of [`marked`] runs alone.
+pub fn plain(text: &str) -> String {
+    marked(text).into_iter().map(|r| r.text).collect()
 }
 
 #[cfg(test)]
@@ -362,5 +459,29 @@ mod tests {
         assert_eq!(plain("~{RESET}"), "RESET");
         assert_eq!(plain("V_{CC}"), "VCC");
         assert_eq!(plain("a~b"), "a~b");
+        assert_eq!(plain("A{slash}B{C}"), "A/B{C}");
+    }
+
+    #[test]
+    fn bars_and_scripts_are_kept() {
+        let run = |text: &str, over, script| Run {
+            text: text.into(),
+            over,
+            script,
+        };
+        assert_eq!(
+            marked("R/~{W} V_{CC}^{+}"),
+            [
+                run("R/", false, 0),
+                run("W", true, 0),
+                run(" V", false, 0),
+                run("CC", false, -1),
+                run("+", false, 1),
+            ]
+        );
+        assert_eq!(marked("~{A_{0}}")[1], run("0", true, -1));
+        assert_eq!(marked(""), [Run::default()]);
+        let t = text_block("~{CS}", Point::ORIGIN, 0.0, &Effects::default());
+        assert!(t.paragraphs[0].spans[0].overline);
     }
 }

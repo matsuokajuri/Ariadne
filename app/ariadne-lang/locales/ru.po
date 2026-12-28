@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Вершины"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Отрезки"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Точки"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Детали"
 
@@ -494,10 +502,6 @@ msgstr "Текстуры"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Размер"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Точки"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Некоторые видовые экраны не отображают
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Некоторые размеры не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "Отсутствует файл библиотеки символов (-cache.lib); некоторые символы компонентов показаны прямоугольниками"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Для некоторых символов компонентов нет определения; они показаны прямоугольниками"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Отсутствуют некоторые файлы вложенных листов"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

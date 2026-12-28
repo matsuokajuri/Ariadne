@@ -746,6 +746,8 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("exc", None),
     ("kicad_pcb", Some("application/x-kicad-pcb")),
     ("kicad_sch", Some("application/x-kicad-schematic")),
+    // KiCad 5 and before (Eagle and gEDA name theirs so too, which the content tells apart).
+    ("sch", Some("application/x-kicad-schematic")),
     // IPC-2581 (Cadence's `.cvg`; other tools write `.xml`, recognised by content). No
     // registered type; the package declares it with the root-element magic. ODB++ jobs are
     // folders or archives, recognised by their paths, not by a name of their own.

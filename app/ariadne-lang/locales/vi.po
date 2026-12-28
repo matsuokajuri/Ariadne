@@ -480,6 +480,14 @@ msgid "顶点"
 msgstr "Đỉnh"
 
 #: ariadne-read/src/facts.rs
+msgid "线段"
+msgstr "Đoạn thẳng"
+
+#: ariadne-read/src/facts.rs
+msgid "点"
+msgstr "Điểm"
+
+#: ariadne-read/src/facts.rs
 msgid "零件"
 msgstr "Bộ phận"
 
@@ -494,10 +502,6 @@ msgstr "Kết cấu"
 #: ariadne-read/src/facts.rs
 msgid "大小"
 msgstr "Kích thước"
-
-#: ariadne-read/src/facts.rs
-msgid "点"
-msgstr "Điểm"
 
 #: ariadne-read/src/facts.rs
 msgid "压缩"
@@ -2360,6 +2364,18 @@ msgstr "Một số khung nhìn không được hiển thị"
 #: ariadne-read/src/partial.rs
 msgid "部分尺寸标注未显示"
 msgstr "Một số kích thước không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少符号库文件（-cache.lib），部分元件符号显示为方框"
+msgstr "Thiếu tệp thư viện ký hiệu (-cache.lib); một số ký hiệu linh kiện được hiển thị dưới dạng khung"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件符号缺少定义，显示为方框"
+msgstr "Một số ký hiệu linh kiện không có định nghĩa và được hiển thị dưới dạng khung"
+
+#: ariadne-read/src/partial.rs
+msgid "缺少部分子图文件"
+msgstr "Thiếu một số tệp trang con"
 
 #: ariadne-read/src/partial.rs
 msgid "图块嵌套过深，部分内容未显示"

@@ -1,0 +1,138 @@
+EESchema Schematic File Version 4
+EELAYER 30 0
+EELAYER END
+$Descr A4 11693 8268
+encoding utf-8
+Sheet 1 2
+Title "Old amplifier"
+Date "2018-07-01"
+Rev "B"
+Comp "Ariadne"
+Comment1 "KiCad 5"
+Comment2 ""
+$EndDescr
+$Comp
+L Device:R R1
+U 1 1 5A000001
+P 4000 2000
+F 0 "R1" H 4070 2046 50  0000 L CNN
+F 1 "10k" H 4070 1955 50  0000 L CNN
+F 2 "" H 4000 2000 50  0001 C CNN
+F 3 "~" H 4000 2000 50  0001 C CNN
+	1    4000 2000
+	1    0    0    -1
+$EndComp
+$Comp
+L Device:R R2
+U 1 1 5A000002
+P 4500 2500
+F 0 "R2" V 4420 2500 50  0000 C CNN
+F 1 "4k7" V 4580 2500 50  0000 C CNN
+F 2 "" H 4500 2500 50  0001 C CNN
+F 3 "~" H 4500 2500 50  0001 C CNN
+	1    4500 2500
+	0    -1    -1    0
+$EndComp
+$Comp
+L Device:C C1
+U 1 1 5A000003
+P 5200 2700
+F 0 "C1" H 5315 2746 50  0000 L CNN
+F 1 "100n" H 5315 2655 50  0000 L CNN
+F 2 "" H 5200 2700 50  0001 C CNN
+F 3 "~" H 5200 2700 50  0001 C CNN
+	1    5200 2700
+	-1    0    0    1
+$EndComp
+$Comp
+L Amplifier_Operational:LM358 U1
+U 1 1 5A000004
+P 6500 2500
+F 0 "U1" H 6500 2867 50  0000 C CNN
+F 1 "LM358" H 6500 2776 50  0000 C CNN
+F 2 "" H 6500 2500 50  0001 C CNN
+F 3 "~" H 6500 2500 50  0001 C CNN
+	1    6500 2500
+	1    0    0    -1
+$EndComp
+$Comp
+L Amplifier_Operational:LM358 U1
+U 2 1 5A000005
+P 6500 3800
+F 0 "U1" H 6500 4167 50  0000 C CNN
+F 1 "LM358" H 6500 4076 50  0000 C CNN
+F 2 "" H 6500 3800 50  0001 C CNN
+F 3 "~" H 6500 3800 50  0001 C CNN
+	2    6500 3800
+	1    0    0    1
+$EndComp
+$Comp
+L power:GND #PWR01
+U 1 1 5A000006
+P 5200 3100
+F 0 "#PWR01" H 5200 2850 50  0001 C CNN
+F 1 "GND" H 5205 2927 50  0000 C CNN
+F 2 "" H 5200 3100 50  0001 C CNN
+F 3 "~" H 5200 3100 50  0001 C CNN
+	1    5200 3100
+	1    0    0    -1
+$EndComp
+$Comp
+L power:+5V #PWR02
+U 1 1 5A000007
+P 4000 1700
+F 0 "#PWR02" H 4000 1550 50  0001 C CNN
+F 1 "+5V" H 4015 1873 50  0000 C CNN
+F 2 "" H 4000 1700 50  0001 C CNN
+F 3 "~" H 4000 1700 50  0001 C CNN
+	1    4000 1700
+	1    0    0    -1
+$EndComp
+Wire Wire Line
+	4000 1700 4000 1850
+Wire Wire Line
+	4000 2150 4000 2500
+Wire Wire Line
+	4000 2500 4350 2500
+Wire Wire Line
+	4650 2500 5200 2500
+Wire Wire Line
+	5200 2500 5200 2550
+Wire Wire Line
+	5200 2850 5200 3100
+Wire Wire Line
+	5200 2500 6200 2400
+Wire Wire Line
+	6800 2500 8000 2500
+Wire Bus Line
+	4000 5000 6000 5000
+Entry Wire Line
+	4500 5000 4600 4900
+Wire Wire Line
+	4600 4900 4600 4500
+Wire Notes Line
+	3500 1200 7000 1200
+Wire Notes Line style solid width 20 rgb(0, 0, 255)
+	3500 1300 7000 1300
+Connection ~ 5200 2500
+NoConn ~ 6200 3700
+Text Label 4700 2500 0    50   ~ 0
+IN
+Text Label 4600 4800 1    50   ~ 0
+D0
+Text GLabel 4000 2500 0    50   Input ~ 0
+~RESET~
+Text GLabel 5500 4000 2    50   BiDi ~ 0
+DATA
+Text Notes 3500 1100 0    100  Italic 20
+Amplifier\nstage
+$Sheet
+S 8000 2300 1500 700
+U 5A0000F1
+F0 "Output" 50
+F1 "old_sub.sch" 50
+F2 "IN" I L 8000 2500 50
+F3 "~OE" I L 8000 2700 50
+F4 "OUT" O R 9500 2500 50
+$EndSheet
+$EndSCHEMATC
