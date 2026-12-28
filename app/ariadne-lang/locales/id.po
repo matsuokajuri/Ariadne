@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Kurva tidak ditampilkan"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Beberapa permukaan tidak memiliki mesh tampilan dan tidak ditampilkan"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n} permukaan tidak memiliki mesh tampilan dan tidak ditampilkan"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Beberapa kurva, titik, atau anotasi tidak ditampilkan"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n} kurva, titik, atau anotasi tidak ditampilkan"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Beberapa permukaan subdivisi tidak ditampilkan"
 
@@ -2913,6 +2897,14 @@ msgstr "Microsoft Edge tidak dapat digunakan untuk memutar animasi Flash. Hanya 
 msgid "部分内容未显示"
 msgstr "Beberapa konten tidak ditampilkan"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Beberapa anotasi atau arsiran tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n} anotasi atau arsiran tidak ditampilkan"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Data gambar tidak lengkap"
@@ -3082,10 +3074,6 @@ msgstr "Kesalahan browser"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Tidak ada konten"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Formulir dinamis ditampilkan dengan data yang tersimpan; skrip di dalamnya tidak dijalankan"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Ciutkan isi sel"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Luaskan isi sel"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Beberapa skrip formulir tidak dapat dijalankan; isinya mungkin berbeda dari Adobe Acrobat"

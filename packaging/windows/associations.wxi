@@ -738,6 +738,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".rgbe" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.pfm\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".pfm" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.phm\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".phm" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.gii\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".gii" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.trk\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
@@ -1340,6 +1342,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".x3dv" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.x3dvz\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".x3dvz" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.iv\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".iv" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.3dm\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".3dm" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.x3d\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
@@ -1362,6 +1366,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ac3d" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.x\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".x" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.drc\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".drc" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.bvh\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".bvh" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.abc\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
@@ -1719,6 +1725,7 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".hdr" Value="Specular.Image" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".rgbe" Value="Specular.Image" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".pfm" Value="Specular.Image" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".phm" Value="Specular.Image" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".fz" Value="Specular.Image" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".fits" Value="Specular.Image" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Specular\Capabilities\FileAssociations" Name=".fit" Value="Specular.Image" Type="string" />

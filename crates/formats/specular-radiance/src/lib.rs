@@ -11,7 +11,8 @@
 //!   XYZE files are returned as XYZ ([`ColorSpace::Xyz`]). [`RowIndex`] keeps the scanline
 //!   starts so row-major files can be read a window of rows and columns at a time (streamed
 //!   levels and regions; PFM needs no index).
-//! * **PFM.** `PF` (RGB), `Pf` (grey) and the common `PF4` (RGBA) extension, both endians
+//! * **PFM.** `PF` (RGB), `Pf` (grey) and the common `PF4` (RGBA) extension, and PHM, the same
+//!   in half precision (`PH`, `Ph`, `PH4`), both endians
 //!   (negative scale = little-endian), bottom-up rows flipped to top-down, parallel conversion.
 //! * **Output.** Interleaved `f32` RGB or RGBA, top-down, left-to-right ([`OutputChannels`]).
 //!   Grey PFM is replicated to RGB; missing alpha is `1.0`.
@@ -70,6 +71,9 @@ pub enum Encoding {
     F32Le,
     /// Big-endian `f32` samples (PFM).
     F32Be,
+    /// Samples of half the size (PHM).
+    F16Le,
+    F16Be,
 }
 
 /// Radiance scan order, i.e. the resolution string. `x_major` files store columns.

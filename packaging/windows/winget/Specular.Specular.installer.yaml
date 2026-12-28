@@ -214,6 +214,7 @@ FileExtensions:
   - hdr
   - rgbe
   - pfm
+  - phm
   - fz
   - fits
   - fit
@@ -522,7 +523,6 @@ FileExtensions:
   - tod
   - trp
   - tp
-  - mpg
 Commands:
   - specular
 Installers:

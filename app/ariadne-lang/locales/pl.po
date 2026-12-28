@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Krzywe nie są wyświetlane"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Niektóre powierzchnie nie mają siatki wyświetlania i nie są wyświetlane"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|1 powierzchnia nie ma siatki wyświetlania i nie jest wyświetlana|# powierzchnie nie mają siatki wyświetlania i nie są wyświetlane|# powierzchni nie ma siatki wyświetlania i nie jest wyświetlanych}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Niektóre krzywe, punkty lub adnotacje nie są wyświetlane"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|1 krzywa, punkt lub adnotacja nie jest wyświetlana|# krzywe, punkty lub adnotacje nie są wyświetlane|# krzywych, punktów lub adnotacji nie jest wyświetlanych}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Niektóre powierzchnie podziału nie są wyświetlane"
 
@@ -2913,6 +2897,14 @@ msgstr "Nie można użyć programu Microsoft Edge do odtworzenia animacji Flash.
 msgid "部分内容未显示"
 msgstr "Część zawartości nie jest wyświetlana"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Niektóre adnotacje lub kreskowania nie są wyświetlane"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|1 adnotacja lub kreskowanie nie jest wyświetlane|# adnotacje lub kreskowania nie są wyświetlane|# adnotacji lub kreskowań nie jest wyświetlanych}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dane obrazu są niekompletne"
@@ -3082,10 +3074,6 @@ msgstr "Błąd przeglądarki"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Brak zawartości"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Formularz dynamiczny jest wyświetlany z zapisanymi danymi; zawarte w nim skrypty nie są uruchamiane"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Zwiń zawartość komórki"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Rozwiń zawartość komórki"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Nie udało się uruchomić niektórych skryptów formularza; zawartość może się różnić od widocznej w programie Adobe Acrobat"

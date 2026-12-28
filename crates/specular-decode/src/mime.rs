@@ -494,6 +494,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     // tools use. The package adds it with the "PF"/"Pf" magic, so a printer font metrics file
     // that shares the extension keeps its own type.
     ("pfm", Some("image/x-portable-floatmap")),
+    ("phm", Some("image/x-portable-floatmap")),
     // Astronomy. shared-mime-info's FITS type (application/fits is its alias) also has magic
     // for "SIMPLE  =". fpack's tile-compressed `.fz` files are in no MIME database: ours is
     // image/x-fpack, a sub-class of image/fits (by name; the magic is FITS's). XISF is not
@@ -818,6 +819,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("x3dv", Some("model/x3d-vrml")),
     ("x3dvz", Some("model/x3d-vrml")),
     ("wrl", Some("model/vrml")),
+    ("iv", Some("model/x-inventor")),
     ("wrz", Some("model/vrml")),
     ("vrml", Some("model/vrml")),
     ("3dm", Some("model/x-3dm")),
@@ -1223,6 +1225,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("md2", Some("model/x-md2")),
     ("ms3d", Some("model/x-ms3d")),
     ("vox", Some("model/x-magicavoxel")),
+    ("drc", Some("model/x-draco")),
     ("ac", Some("model/x-ac3d")),
     ("ac3d", Some("model/x-ac3d")),
     ("x", Some("model/x-directx")),

@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Кривые не отображаются"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Некоторые поверхности не отображаются из-за отсутствия сетки"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|Не отображается # поверхность из-за отсутствия сетки|Не отображаются # поверхности из-за отсутствия сетки|Не отображается # поверхностей из-за отсутствия сетки}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Некоторые кривые, точки или аннотации не отображаются"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "Не отображаются кривые, точки или аннотации: {n}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Некоторые поверхности подразделения не отображаются"
 
@@ -2913,6 +2897,14 @@ msgstr "Не удаётся использовать Microsoft Edge для во�
 msgid "部分内容未显示"
 msgstr "Часть содержимого не отображается"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Некоторые аннотации или штриховки не отображаются"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "Не отображаются аннотации или штриховки: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Данные изображения неполные"
@@ -3082,10 +3074,6 @@ msgstr "Ошибка браузера"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Нет содержимого"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Динамическая форма показана с сохранёнными данными; её сценарии не выполняются"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Свернуть содержимое ячейки"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Развернуть содержимое ячейки"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Не удалось выполнить некоторые сценарии формы; содержимое может отличаться от отображаемого в Adobe Acrobat"

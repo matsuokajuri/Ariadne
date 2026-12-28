@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Les courbes ne sont pas affichées"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Certaines surfaces n’ont pas de maillage d’affichage et ne sont pas affichées"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|# surface n’a pas de maillage d’affichage et n’est pas affichée|# surfaces n’ont pas de maillage d’affichage et ne sont pas affichées}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Certaines courbes, certains points ou certaines annotations ne sont pas affichés"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|# courbe, point ou annotation n’est pas affiché|# courbes, points ou annotations ne sont pas affichés}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Certaines surfaces de subdivision ne sont pas affichées"
 
@@ -2913,6 +2897,14 @@ msgstr "Impossible d’utiliser Microsoft Edge pour lire l’animation Flash. Se
 msgid "部分内容未显示"
 msgstr "Une partie du contenu n’est pas affichée"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Certaines annotations ou hachures ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|# annotation ou hachure n’est pas affichée|# annotations ou hachures ne sont pas affichées}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Les données de l’image sont incomplètes"
@@ -3082,10 +3074,6 @@ msgstr "Erreur du navigateur"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Aucun contenu"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Le formulaire dynamique est affiché avec ses données enregistrées ; ses scripts ne sont pas exécutés"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Réduire le contenu de la cellule"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Développer le contenu de la cellule"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Certains scripts du formulaire n’ont pas pu être exécutés ; le contenu peut différer de celui affiché par Adobe Acrobat"

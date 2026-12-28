@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "曲線は表示されていません"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "一部のサーフェスは表示用メッシュがないため、表示されていません"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n} 個のサーフェスは表示用メッシュがないため、表示されていません"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "一部の曲線、点、注釈は表示されていません"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n} 個の曲線、点、注釈は表示されていません"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "一部のサブディビジョン サーフェスは表示されていません"
 
@@ -2913,6 +2897,14 @@ msgstr "Microsoft Edge で Flash アニメーションを再生できません�
 msgid "部分内容未显示"
 msgstr "一部の内容は表示されていません"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "一部の注釈またはハッチングは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n} 個の注釈またはハッチングは表示されていません"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "画像データが不完全です"
@@ -3082,10 +3074,6 @@ msgstr "ブラウザー エラー"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "内容がありません"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "動的フォームは保存済みのデータで表示しています。フォーム内のスクリプトは実行されません"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "セルの内容を折りたたむ"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "セルの内容を展開"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "フォームの一部のスクリプトを実行できないため、内容が Adobe Acrobat での表示と異なる場合があります"

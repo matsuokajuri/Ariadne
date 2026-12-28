@@ -18,7 +18,7 @@ use std::rc::Rc;
 use super::value::{Layer, V, child_path, parent_path};
 use crate::builder::{Affine, Builder, linear_to_srgb8};
 use crate::curve::{self, Basis, Wrap};
-use crate::poly::{Attr, Poly, emit};
+use crate::poly::{Attr, Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Alpha, Error, ImageData, Material, Result, Strand, Unit, Up};
 
@@ -1102,13 +1102,30 @@ impl<'a> Stage<'a> {
         p.material = mat;
         p.face_materials = face_mat.as_deref();
         p.clockwise = left;
-        if self
-            .attr(nodes, "subdivisionScheme")
-            .as_ref()
-            .and_then(V::as_str)
-            .is_some_and(|s| s != "none")
-        {
-            b.note_once("subdivision surfaces are shown as their control cage");
+        let scheme = self.attr(nodes, "subdivisionScheme");
+        match scheme.as_ref().and_then(V::as_str) {
+            Some("catmullClark") => {
+                let ints = |name: &str| -> Vec<u32> {
+                    let all = nums(self.attr(nodes, name)).unwrap_or_default();
+                    let int = |&v: &f64| if v < 0.0 { u32::MAX } else { v as u32 };
+                    all.iter().map(int).collect()
+                };
+                let edge = self.attr(nodes, "interpolateBoundary");
+                let creases = Creases {
+                    runs: ints("creaseIndices"),
+                    lengths: ints("creaseLengths"),
+                    sharpness: nums(self.attr(nodes, "creaseSharpnesses")).unwrap_or_default(),
+                    corners: ints("cornerIndices"),
+                    corner_sharpness: nums(self.attr(nodes, "cornerSharpnesses"))
+                        .unwrap_or_default(),
+                    holes: ints("holeIndices"),
+                    round: edge.as_ref().and_then(V::as_str) == Some("edgeOnly"),
+                };
+                return emit_smooth(b, &p, &creases, &affine(world));
+            }
+            // Bilinear: the mesh itself.
+            None | Some("none" | "bilinear") => {}
+            Some(_) => b.note_once("subdivision surfaces are shown as their control cage"),
         }
         emit(b, &p, &affine(world))
     }

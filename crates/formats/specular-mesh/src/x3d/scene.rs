@@ -1,8 +1,9 @@
 //! The scene graph both encodings parse into: nodes in an arena, fields by name, values
 //! either typed (classic encoding) or raw attribute text (XML encoding) read on demand.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
+use super::proto::Proto;
 use crate::{Error, Result};
 
 /// A field's value.
@@ -14,6 +15,8 @@ pub(crate) enum Val {
     Strs(Vec<String>),
     Bool(bool),
     Nodes(Vec<u32>),
+    /// In a prototype: what an instance gives for the field of this name.
+    Is(String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -30,10 +33,10 @@ pub(crate) const MAX_NODES: usize = 8_000_000;
 #[derive(Default)]
 pub(crate) struct Scene {
     pub nodes: Vec<SNode>,
-    /// Names of PROTO and EXTERNPROTO declarations: their instances are not drawn, unless
-    /// they name a node type read here (VRML 97 files declare X3D's CAD and triangle-set
-    /// nodes as EXTERNPROTOs).
-    pub protos: HashSet<String>,
+    /// PROTO and EXTERNPROTO declarations by name. Instances of what is in no file here are
+    /// not drawn, unless they name a node type read here (VRML 97 files declare X3D's CAD
+    /// and triangle-set nodes as EXTERNPROTOs).
+    pub protos: HashMap<String, Proto>,
     pub title: Option<String>,
     pub generator: Option<String>,
 }

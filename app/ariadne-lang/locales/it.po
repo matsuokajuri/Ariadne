@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Le curve non sono visualizzate"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Alcune superfici non hanno una mesh di visualizzazione e non sono visualizzate"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|1 superficie non ha una mesh di visualizzazione e non è visualizzata|# superfici non hanno una mesh di visualizzazione e non sono visualizzate}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Alcune curve, punti o annotazioni non sono visualizzati"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|1 curva, punto o annotazione non è visualizzato|# curve, punti o annotazioni non sono visualizzati}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Alcune superfici di suddivisione non sono visualizzate"
 
@@ -2913,6 +2897,14 @@ msgstr "Impossibile usare Microsoft Edge per riprodurre l’animazione Flash. Vi
 msgid "部分内容未显示"
 msgstr "Parte del contenuto non è visualizzata"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Alcune annotazioni o tratteggi non sono visualizzati"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|1 annotazione o tratteggio non è visualizzato|# annotazioni o tratteggi non sono visualizzati}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "I dati dell’immagine sono incompleti"
@@ -3082,10 +3074,6 @@ msgstr "Errore del browser"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Nessun contenuto"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Il modulo dinamico è mostrato con i dati salvati; i suoi script non vengono eseguiti"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Comprimi il contenuto della cella"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Espandi il contenuto della cella"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Non è stato possibile eseguire alcuni script del modulo; il contenuto può differire da Adobe Acrobat"

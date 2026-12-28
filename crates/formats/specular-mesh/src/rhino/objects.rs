@@ -171,14 +171,14 @@ fn mesh_object(c: &mut Cur, limits: &Limits) -> Result<Option<RMesh>> {
     }
 }
 
-/// The render meshes of an `ON_Brep`, one per face that has one (chunk version 3.1 and
-/// later keep them after the topology); empty when the file saved none. With `want` false
-/// at most one (empty) stands for "there are some".
-pub(crate) fn read_brep(c: &mut Cur, limits: &Limits, want: bool) -> Result<Vec<RMesh>> {
+/// The render meshes of an `ON_Brep`, for each face the one it has (chunk version 3.1 and
+/// later keep them after the topology). With `want` false at most one (empty) stands for
+/// "there are some".
+pub(crate) fn read_brep(c: &mut Cur, limits: &Limits, want: bool) -> Result<Vec<Option<RMesh>>> {
     let (major, minor) = c.version()?;
     if major != 3 {
         // Rhino 2's trimmed faces (2.x): no meshes kept.
-        return Ok(Vec::new());
+        return Ok(vec![None]);
     }
     // 2-D curves, 3-D curves, surfaces, vertices, edges, trims, loops: each a chunk.
     for _ in 0..7 {
@@ -201,17 +201,22 @@ pub(crate) fn read_brep(c: &mut Cur, limits: &Limits, want: bool) -> Result<Vec<
         let mut b = ch.body;
         for _ in 0..faces {
             if b.u8()? == 0 {
+                meshes.push(None);
                 continue;
             }
             if !want {
                 // Counting only: one is enough to know they are there.
-                meshes.push(RMesh::default());
+                meshes.push(Some(RMesh::default()));
                 break;
             }
-            if let Some(m) = mesh_object(&mut b, limits)? {
-                meshes.push(m);
-            }
+            meshes.push(mesh_object(&mut b, limits)?);
         }
+    }
+    if want && meshes.len() < faces {
+        if faces > c.end() {
+            return Err(Error::Malformed("B-rep face count".into()));
+        }
+        meshes.resize(faces, None);
     }
     Ok(meshes)
 }

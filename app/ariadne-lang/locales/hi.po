@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "वक्र नहीं दिखाए गए हैं"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "कुछ सतहों में प्रदर्शन मेश नहीं है, इसलिए वे नहीं दिखाई गई हैं"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|# सतह में प्रदर्शन मेश नहीं है, इसलिए वह नहीं दिखाई गई है|# सतहों में प्रदर्शन मेश नहीं है, इसलिए वे नहीं दिखाई गई हैं}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "कुछ वक्र, बिंदु या एनोटेशन नहीं दिखाए गए हैं"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|# वक्र, बिंदु या एनोटेशन नहीं दिखाया गया है|# वक्र, बिंदु या एनोटेशन नहीं दिखाए गए हैं}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "कुछ उपविभाजन सतहें नहीं दिखाई गई हैं"
 
@@ -2913,6 +2897,14 @@ msgstr "Flash एनिमेशन चलाने के लिए Microsoft E
 msgid "部分内容未显示"
 msgstr "कुछ सामग्री नहीं दिखाई गई है"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "कुछ एनोटेशन या हैच नहीं दिखाए गए हैं"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|# एनोटेशन या हैच नहीं दिखाया गया है|# एनोटेशन या हैच नहीं दिखाए गए हैं}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "छवि डेटा अपूर्ण है"
@@ -3082,10 +3074,6 @@ msgstr "ब्राउज़र त्रुटि"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "कोई सामग्री नहीं"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "डायनामिक फ़ॉर्म सहेजे गए डेटा के अनुसार दिखाया गया है; इसकी स्क्रिप्ट नहीं चलाई जातीं"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "सेल की सामग्री संक्षिप्त क�
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "सेल की सामग्री विस्तृत करें"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "फ़ॉर्म की कुछ स्क्रिप्ट नहीं चलाई जा सकीं; सामग्री Adobe Acrobat से अलग हो सकती है"

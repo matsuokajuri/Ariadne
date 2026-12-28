@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Las curvas no se muestran"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Algunas superficies no tienen malla de visualización y no se muestran"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|1 superficie no tiene malla de visualización y no se muestra|# superficies no tienen malla de visualización y no se muestran}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Algunas curvas, puntos o anotaciones no se muestran"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|1 curva, punto o anotación no se muestra|# curvas, puntos o anotaciones no se muestran}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Algunas superficies de subdivisión no se muestran"
 
@@ -2913,6 +2897,14 @@ msgstr "No se puede usar Microsoft Edge para reproducir la animación Flash. Sol
 msgid "部分内容未显示"
 msgstr "Parte del contenido no se muestra"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Algunas anotaciones o sombreados no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|1 anotación o sombreado no se muestra|# anotaciones o sombreados no se muestran}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Los datos de imagen están incompletos"
@@ -3082,10 +3074,6 @@ msgstr "Error del navegador"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Sin contenido"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "El formulario dinámico se muestra con los datos guardados; sus scripts no se ejecutan"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Contraer el contenido de la celda"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Expandir el contenido de la celda"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "No se han podido ejecutar algunos scripts del formulario; el contenido puede diferir del que muestra Adobe Acrobat"

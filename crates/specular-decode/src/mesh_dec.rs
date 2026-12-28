@@ -58,6 +58,7 @@ pub fn format_of(f: MeshFormat) -> Format {
         MeshFormat::Vox => Format::Vox,
         MeshFormat::Ac3d => Format::Ac3d,
         MeshFormat::DirectX => Format::DirectX,
+        MeshFormat::Draco => Format::Draco,
         MeshFormat::Bvh => Format::Bvh,
     }
 }
@@ -85,6 +86,7 @@ impl Decoder for MeshDecoder {
                 | MeshFormat::Vox
                 | MeshFormat::Ac3d
                 | MeshFormat::DirectX
+                | MeshFormat::Draco
                 | MeshFormat::Bvh
         ) && MeshFormat::sniff(head) == Some(self.0)
     }

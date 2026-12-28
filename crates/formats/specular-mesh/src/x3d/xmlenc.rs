@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use super::proto::Proto;
 use super::scene::{SNode, Scene, Val};
 use crate::Result;
 use crate::xml::Node;
@@ -49,7 +50,9 @@ fn default_container(kind: &str) -> &'static str {
         | "TriangleSet2D"
         | "NurbsPatchSurface"
         | "NurbsTrimmedSurface"
+        | "NurbsCurve"
         | "GeoElevationGrid" => "geometry",
+        "Contour2D" => "trimmingContour",
         _ => "children",
     }
 }
@@ -106,6 +109,50 @@ pub(crate) fn convert(root: &Node, scene: &mut Scene) -> Result<Vec<u32>> {
     Ok(roots)
 }
 
+/// A `field` or `fieldValue`: its name, and the value or nodes it has.
+fn given(
+    e: &Node,
+    scene: &mut Scene,
+    defs: &mut HashMap<String, u32>,
+) -> Result<Option<(String, Val)>> {
+    let Some(name) = e.attr("name") else {
+        return Ok(None);
+    };
+    let mut nodes = Vec::new();
+    for c in &e.children {
+        nodes.extend(element(c, scene, defs)?.map(|(_, n)| n));
+    }
+    let v = match e.attr("value") {
+        _ if !nodes.is_empty() => Val::Nodes(nodes),
+        Some(v) => Val::Raw(v.to_owned()),
+        None => return Ok(None),
+    };
+    Ok(Some((name.to_owned(), v)))
+}
+
+/// A `ProtoDeclare` or `ExternProtoDeclare`.
+fn declared(e: &Node, scene: &mut Scene) -> Result<Proto> {
+    let mut p = Proto {
+        urls: e
+            .attr("url")
+            .map(super::scene::raw_strings)
+            .unwrap_or_default(),
+        ..Proto::default()
+    };
+    let mut defs = HashMap::new();
+    for f in e.all("ProtoInterface").flat_map(|i| i.all("field")) {
+        p.defaults.extend(given(f, scene, &mut defs)?);
+    }
+    if let Some(b) = e.child("ProtoBody") {
+        let mut own = Vec::new();
+        for c in &b.children {
+            own.extend(element(c, scene, &mut defs)?.map(|(_, n)| n));
+        }
+        p.body = Some(own);
+    }
+    Ok(p)
+}
+
 /// One element as a node, with the field it goes into.
 fn element(
     e: &Node,
@@ -118,7 +165,8 @@ fn element(
     }
     if matches!(kind, "ProtoDeclare" | "ExternProtoDeclare") {
         if let Some(n) = e.attr("name") {
-            scene.protos.insert(n.to_owned());
+            let p = declared(e, scene)?;
+            scene.protos.insert(n.to_owned(), p);
         }
         return Ok(None);
     }
@@ -129,13 +177,22 @@ fn element(
     if let Some(u) = e.attr("USE") {
         return Ok(defs.get(u).map(|&n| (field, n)));
     }
+    let instance = kind == "ProtoInstance";
     let mut fields: Vec<(String, Val)> = e
         .attrs
         .iter()
-        .filter(|(k, _)| !SKIP_ATTRS.contains(&k.as_str()))
+        .filter(|(k, _)| !instance && !SKIP_ATTRS.contains(&k.as_str()))
         .map(|(k, v)| (k.clone(), Val::Raw(v.clone())))
         .collect();
     let mut children: Vec<(String, Vec<u32>)> = Vec::new();
+    for c in e.all("fieldValue").filter(|_| instance) {
+        fields.extend(given(c, scene, defs)?);
+    }
+    for c in e.all("IS").flat_map(|c| c.all("connect")) {
+        if let (Some(to), Some(from)) = (c.attr("nodeField"), c.attr("protoField")) {
+            fields.push((to.to_owned(), Val::Is(from.to_owned())));
+        }
+    }
     for c in &e.children {
         if let Some((f, n)) = element(c, scene, defs)? {
             match children.iter_mut().find(|(k, _)| *k == f) {
@@ -145,14 +202,14 @@ fn element(
         }
     }
     fields.extend(children.into_iter().map(|(k, v)| (k, Val::Nodes(v))));
-    let kind = if kind == "ProtoInstance" {
+    let kind = if instance {
         // Its declaration's name says which prototype.
         e.attr("name").unwrap_or("ProtoInstance").to_owned()
     } else {
         kind.to_owned()
     };
-    if e.name == "ProtoInstance" {
-        scene.protos.insert(kind.clone());
+    if instance {
+        scene.protos.entry(kind.clone()).or_default();
     }
     let name = e.attr("DEF").map(str::to_owned);
     let n = scene.add(SNode {

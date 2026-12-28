@@ -1,11 +1,13 @@
 //! The classic VRML encoding (VRML 97 and X3D's `.x3dv`): a streaming lexer and a parser
 //! that needs no node schema. A field's value is told by its first token: `[` a list, a
 //! number a run of numbers, a string one string, `TRUE`/`FALSE` a boolean, a node type
-//! followed by `{` (or `DEF`/`USE`) a node. PROTO and EXTERNPROTO declarations are skipped
-//! (their names kept so instances can be noted), ROUTEs and the X3D header statements too.
+//! followed by `{` (or `DEF`/`USE`) a node. PROTO and EXTERNPROTO declarations are kept with
+//! the scene; ROUTEs and the X3D header statements are skipped. In VRML 1.0 nodes stand in
+//! others without a field's name and words are values.
 
 use std::collections::{HashMap, VecDeque};
 
+use super::proto::Proto;
 use super::scene::{SNode, Scene, Val, number};
 use crate::{Error, Result};
 
@@ -118,10 +120,14 @@ struct Parser<'a, 's> {
     lx: Lexer<'a>,
     scene: &'s mut Scene,
     defs: HashMap<String, u32>,
+    /// VRML 1.0 or Open Inventor.
+    old: bool,
+    /// Prototypes in prototypes.
+    inner: usize,
 }
 
 /// Parses classic-encoded `bytes` into `scene`; the root nodes.
-pub(crate) fn parse(bytes: &[u8], scene: &mut Scene) -> Result<Vec<u32>> {
+pub(crate) fn parse(bytes: &[u8], scene: &mut Scene, old: bool) -> Result<Vec<u32>> {
     let mut p = Parser {
         lx: Lexer {
             b: bytes,
@@ -130,6 +136,8 @@ pub(crate) fn parse(bytes: &[u8], scene: &mut Scene) -> Result<Vec<u32>> {
         },
         scene,
         defs: HashMap::new(),
+        old,
+        inner: 0,
     };
     let mut roots = Vec::new();
     loop {
@@ -165,25 +173,26 @@ impl Parser<'_, '_> {
         match id {
             b"PROTO" => {
                 self.lx.next();
-                if let Tok::Id(name) = self.lx.next() {
-                    self.scene.protos.insert(text(name));
-                }
-                self.skip_balanced()?; // [ interface ]
-                self.skip_balanced()?; // { body }
+                self.proto()?;
             }
             b"EXTERNPROTO" => {
                 self.lx.next();
-                if let Tok::Id(name) = self.lx.next() {
-                    self.scene.protos.insert(text(name));
-                }
+                let name = self.lx.next();
                 self.skip_balanced()?;
                 // The URL: a string or a list of them.
-                match self.lx.peek(0) {
-                    Tok::Sym(b'[') => self.skip_balanced()?,
-                    Tok::Str(_) => {
-                        self.lx.next();
-                    }
-                    _ => {}
+                let urls = match self.lx.peek(0) {
+                    Tok::Sym(b'[') | Tok::Str(_) => self.value(0)?,
+                    _ => None,
+                };
+                if let Tok::Id(name) = name {
+                    let p = Proto {
+                        urls: match urls {
+                            Some(Val::Strs(u)) => u,
+                            _ => Vec::new(),
+                        },
+                        ..Proto::default()
+                    };
+                    self.scene.protos.insert(text(name), p);
                 }
             }
             b"ROUTE" => {
@@ -225,6 +234,80 @@ impl Parser<'_, '_> {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// A prototype, after its first word: `name [ interface ] { nodes }`.
+    fn proto(&mut self) -> Result<()> {
+        const UNCLOSED: &str = "VRML: unclosed PROTO";
+        self.inner += 1;
+        if self.inner > 32 {
+            return Err(Error::Malformed(
+                "VRML: prototypes nested too deeply".into(),
+            ));
+        }
+        let name = self.lx.next();
+        let mut p = Proto::default();
+        if *self.lx.peek(0) == Tok::Sym(b'[') {
+            self.lx.next();
+            loop {
+                match self.lx.next() {
+                    Tok::Sym(b']') => break,
+                    Tok::Eof => return Err(Error::Malformed(UNCLOSED.into())),
+                    Tok::Id(b"field" | b"exposedField" | b"initializeOnly" | b"inputOutput") => {
+                        self.lx.next();
+                        if let Tok::Id(field) = self.lx.next()
+                            && let Some(v) = self.value(0)?
+                        {
+                            p.defaults.push((text(field), v));
+                        }
+                    }
+                    // An event: a type and a name.
+                    Tok::Id(_) => {
+                        self.lx.next();
+                        self.lx.next();
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if *self.lx.peek(0) == Tok::Sym(b'{') {
+            self.lx.next();
+            let mine = std::mem::take(&mut self.defs);
+            let mut body = Vec::new();
+            loop {
+                match self.lx.peek(0) {
+                    Tok::Sym(b'}') => {
+                        self.lx.next();
+                        break;
+                    }
+                    Tok::Eof => return Err(Error::Malformed(UNCLOSED.into())),
+                    Tok::Id(_) => {
+                        if !self.statement()? {
+                            body.extend(self.node(0)?);
+                        }
+                    }
+                    _ => {
+                        self.lx.next();
+                    }
+                }
+            }
+            self.defs = mine;
+            p.body = Some(body);
+        }
+        if let Tok::Id(name) = name {
+            self.scene.protos.insert(text(name), p);
+        }
+        self.inner -= 1;
+        Ok(())
+    }
+
+    /// Whether a node comes next, not a field.
+    fn starts_node(&mut self) -> bool {
+        match *self.lx.peek(0) {
+            Tok::Id(b"DEF" | b"USE") => true,
+            Tok::Id(_) => matches!(self.lx.peek(1), Tok::Sym(b'{')),
+            _ => false,
+        }
     }
 
     /// Skips one `[…]` or `{…}` group (nothing when the next token opens neither).
@@ -288,13 +371,16 @@ impl Parser<'_, '_> {
             return Err(Error::Malformed(format!("VRML: {kind} without '{{'")));
         }
         let mut fields = Vec::new();
+        let mut kids = Vec::new();
         loop {
+            let inside = self.old && self.starts_node();
             match self.lx.peek(0) {
                 Tok::Sym(b'}') => {
                     self.lx.next();
                     break;
                 }
                 Tok::Eof => return Err(Error::Malformed(format!("VRML: unclosed {kind}"))),
+                Tok::Id(_) if inside => kids.extend(self.node(depth + 1)?),
                 Tok::Id(_) => {
                     if self.statement()? {
                         continue;
@@ -312,16 +398,14 @@ impl Parser<'_, '_> {
                 }
             }
         }
+        if self.old {
+            fields.push(("children".into(), Val::Nodes(kids)));
+        }
         self.scene.add(SNode { kind, name, fields })
     }
 
-    /// A field's value, `None` for `IS` and for a field written without one.
+    /// A field's value, `None` for a field written without one.
     fn value(&mut self, depth: usize) -> Result<Option<Val>> {
-        let starts_node = |p: &mut Self| match *p.lx.peek(0) {
-            Tok::Id(b"DEF" | b"USE") => true,
-            Tok::Id(_) => matches!(p.lx.peek(1), Tok::Sym(b'{')),
-            _ => false,
-        };
         match self.lx.peek(0).clone() {
             Tok::Sym(b'[') => {
                 self.lx.next();
@@ -352,7 +436,7 @@ impl Parser<'_, '_> {
                         Tok::Id(b"NULL") => {
                             self.lx.next();
                         }
-                        _ if starts_node(self) => {
+                        _ if self.starts_node() => {
                             if let Some(n) = self.node(depth + 1)? {
                                 nodes.push(n);
                             }
@@ -396,12 +480,29 @@ impl Parser<'_, '_> {
             }
             Tok::Id(b"IS") => {
                 self.lx.next();
-                self.lx.next();
-                Ok(None)
+                Ok(match self.lx.next() {
+                    Tok::Id(from) => Some(Val::Is(text(from))),
+                    _ => None,
+                })
             }
-            _ if starts_node(self) => Ok(Some(Val::Nodes(
+            _ if self.starts_node() => Ok(Some(Val::Nodes(
                 self.node(depth + 1)?.into_iter().collect(),
             ))),
+            // One of a field's words, or several: `(SIDES | TOP)`.
+            Tok::Id(first) if self.old => {
+                self.lx.next();
+                let mut all = vec![text(first)];
+                while all[0].starts_with('(')
+                    && !all.last().is_some_and(|w| w.ends_with(')'))
+                    && let Tok::Id(w) = *self.lx.peek(0)
+                {
+                    self.lx.next();
+                    all.push(text(w));
+                }
+                let all = all.iter().flat_map(|w| w.split(['(', '|', ')']));
+                let all = all.filter(|w| !w.is_empty()).map(str::to_owned);
+                Ok(Some(Val::Strs(all.collect())))
+            }
             _ => Ok(None),
         }
     }
@@ -427,7 +528,7 @@ ROUTE A.b TO C.d
 WorldInfo { title "Hello \"world\"" info [ "a" "b" ] }
 "#;
         let mut sc = Scene::default();
-        let roots = parse(src, &mut sc).unwrap();
+        let roots = parse(src, &mut sc, false).unwrap();
         assert_eq!(roots.len(), 2);
         let t = roots[0];
         assert_eq!(sc.kind(t), "Transform");
@@ -437,7 +538,8 @@ WorldInfo { title "Hello \"world\"" info [ "a" "b" ] }
         assert_eq!(kids.len(), 3);
         assert_eq!(kids[0], kids[1]);
         assert_eq!(sc.kind(kids[2]), "Thing");
-        assert!(sc.protos.contains("Thing"));
+        let p = &sc.protos["Thing"];
+        assert!(p.body.as_ref().is_some_and(|b| b.len() == 1) && p.defaults.len() == 1);
         let g = sc.node(kids[0], "geometry").unwrap();
         assert_eq!(sc.vec(g, "size", [0.0; 3]), [2.0; 3]);
         assert_eq!(
@@ -457,10 +559,11 @@ WorldInfo { title "Hello \"world\"" info [ "a" "b" ] }
             b"Shape { geometry IndexedFaceSet { coordIndex [ 0 1 2 -1 ",
         ] {
             let mut sc = Scene::default();
-            let _ = parse(src, &mut sc);
+            let _ = parse(src, &mut sc, false);
+            let _ = parse(src, &mut sc, true);
         }
         let deep = "Group { children [ ".repeat(1000);
         let mut sc = Scene::default();
-        assert!(parse(deep.as_bytes(), &mut sc).is_err());
+        assert!(parse(deep.as_bytes(), &mut sc, false).is_err());
     }
 }

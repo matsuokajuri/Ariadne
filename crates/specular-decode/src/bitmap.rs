@@ -54,6 +54,39 @@ fn map_err(e: bm::Error) -> DecodeError {
     }
 }
 
+/// Where the pixels of a DIB without a file header start; `None` when it is no such thing.
+fn pixels_at(d: &[u8]) -> Option<u32> {
+    let long = |i: usize| {
+        let b = d.get(i..i + 4)?;
+        Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let (head, wide, high) = (long(0)?, long(4)? as i32, long(8)? as i32);
+    let (planes, bits) = (long(12)? & 0xffff, long(12)? >> 16);
+    let (packing, used) = (long(16)?, long(32)?);
+    let fits = |v: i32| (1..=65_535).contains(&v.unsigned_abs());
+    if !matches!(head, 40 | 52 | 56 | 108 | 124)
+        || wide < 1
+        || !fits(wide)
+        || !fits(high)
+        || planes != 1
+        || !matches!(bits, 1 | 4 | 8 | 16 | 24 | 32)
+        || !matches!(packing, 0..=3 | 6)
+        || used > 256
+    {
+        return None;
+    }
+    let masks = match (head, packing) {
+        (40, 3) => 12,
+        (40, 6) => 16,
+        _ => 0,
+    };
+    let colours = match used {
+        0 if bits <= 8 => 1 << bits,
+        n => n,
+    };
+    Some(head + masks + 4 * colours)
+}
+
 impl Decoder for BitmapDecoder {
     fn format(&self) -> Format {
         match self.0 {
@@ -69,7 +102,7 @@ impl Decoder for BitmapDecoder {
     fn probe(&self, head: &[u8]) -> bool {
         match self.0 {
             Kind::Gif => bm::gif::probe(head),
-            Kind::Bmp => bm::bmp::probe(head),
+            Kind::Bmp => bm::bmp::probe(head) || pixels_at(head).is_some(),
             Kind::Ico => bm::ico::probe(head),
             Kind::Ani => bm::ani::probe(head),
             // TGA has no signature: it is opened by extension only (see `Registry::open`).
@@ -95,6 +128,25 @@ impl Decoder for BitmapDecoder {
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let data = source.bytes();
         let format = self.format();
+        // A DIB as programs keep it in memory, without the file header.
+        if matches!(self.0, Kind::Bmp)
+            && !data.starts_with(b"BM")
+            && let Some(at) = pixels_at(data)
+        {
+            let long = u32::try_from(data.len() + 14).unwrap_or(u32::MAX);
+            let mut whole = Vec::with_capacity(data.len() + 14);
+            whole.extend(b"BM");
+            whole.extend(long.to_le_bytes());
+            whole.extend([0; 4]);
+            whole.extend((at + 14).to_le_bytes());
+            whole.extend(data);
+            return crate::embedded_dec::open_embedded(
+                source.clone(),
+                Source::from_vec("embedded", whole).within(&source),
+                format,
+                "BMP without a file header",
+            );
+        }
         let (inner, anim, extra) = match self.0 {
             Kind::Gif => {
                 let g = Arc::new(bm::Gif::parse(data).map_err(map_err)?);

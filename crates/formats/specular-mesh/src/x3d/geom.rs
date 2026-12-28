@@ -41,6 +41,7 @@ pub(super) struct Look {
     pub tex: Option<TexXf>,
     /// The colour of lines and points.
     pub line: Option<[f32; 4]>,
+    pub textured: bool,
 }
 
 /// An attribute with its values owned.
@@ -232,9 +233,109 @@ pub(super) fn geometry(
         "Box" | "Sphere" | "Cylinder" | "Cone" => primitive(sc, b, g, xf, look)?,
         "IndexedLineSet" | "LineSet" | "PointSet" | "Polyline2D" | "Polypoint2D" | "Arc2D"
         | "Circle2D" => strokes(sc, b, g, xf, look),
-        _ => return Ok(false),
+        "ArcClose2D" | "Disk2D" | "Rectangle2D" | "TriangleSet2D" => {
+            flat(sc, b, g, xf, look)?;
+        }
+        "Text" => return super::words::text(sc, b, g, xf, look),
+        _ => {
+            return match super::nurbs::add_to(sc, b, g, xf, look) {
+                Some(done) => done.map(|()| true),
+                None => Ok(false),
+            };
+        }
     }
     Ok(true)
+}
+
+/// Surfaces in the plane z = 0.
+fn flat(sc: &Scene, b: &mut Builder, g: u32, xf: &Affine, look: &Look) -> Result<()> {
+    let mut at: Vec<[f64; 2]> = Vec::new();
+    let mut faces = Faces::default();
+    let round = |r: f64, a: f64| [r * a.cos(), r * a.sin()];
+    match sc.kind(g) {
+        "Rectangle2D" => {
+            let [w, h] = sc.vec(g, "size", [2.0; 2]).map(|v| v / 2.0);
+            at.extend([[-w, -h], [w, -h], [w, h], [-w, h]]);
+            faces.push(&[0, 1, 2, 3]);
+        }
+        "TriangleSet2D" => {
+            for t in sc.nums(g, "vertices").as_chunks::<6>().0 {
+                let i = at.len() as u32;
+                at.extend_from_slice(t.as_chunks::<2>().0);
+                faces.push(&[i, i + 1, i + 2]);
+            }
+        }
+        "Disk2D" => {
+            let outer = sc.num(g, "outerRadius", 1.0);
+            let inner = sc.num(g, "innerRadius", 0.0).min(outer);
+            for k in 0..64u32 {
+                let a = 2.0 * PI * f64::from(k) / 64.0;
+                at.extend([round(inner, a), round(outer, a)]);
+                let (i, j) = (2 * k, 2 * ((k + 1) % 64));
+                faces.push(&[i, i + 1, j + 1]);
+                if inner > 0.0 {
+                    faces.push(&[i, j + 1, j]);
+                }
+            }
+        }
+        _ => {
+            let r = sc.num(g, "radius", 1.0);
+            let from = sc.num(g, "startAngle", 0.0);
+            let mut to = sc.num(g, "endAngle", PI / 2.0);
+            while to <= from + 1e-9 {
+                to += 2.0 * PI;
+            }
+            let chord = sc.strings(g, "closureType").concat().contains("CHORD");
+            if !chord {
+                at.push([0.0; 2]);
+            }
+            at.extend((0..=64).map(|k| round(r, from + (to - from) * f64::from(k) / 64.0)));
+            for k in 1..at.len() as u32 - 1 {
+                faces.push(&[0, k, k + 1]);
+            }
+        }
+    }
+    let pos: Vec<[f32; 3]> = (at.iter())
+        .map(|p| [p[0] as f32, p[1] as f32, 0.0])
+        .collect();
+    let e = Emit {
+        uvs: spread(&pos, look),
+        pos: &pos,
+        faces: &faces,
+        normals: Own::None,
+        colors: Own::None,
+        ccw: true,
+        faceted: true,
+    };
+    finish(b, e, look, xf)
+}
+
+/// Texture coordinates for a shape without: along its two longest sides, the picture as wide
+/// as the longest.
+fn spread(pos: &[[f32; 3]], look: &Look) -> Own<[f32; 2]> {
+    if !look.textured {
+        return Own::None;
+    }
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for p in pos {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    let size = [0, 1, 2].map(|k| f64::from(hi[k]) - f64::from(lo[k]));
+    let mut order = [0, 1, 2];
+    order.sort_by(|a, b| size[*b].total_cmp(&size[*a]));
+    let [s, t, _] = order;
+    if size[s] <= 0.0 || !size[s].is_finite() {
+        return Own::None;
+    }
+    let of = |p: &[f32; 3], k: usize| (f64::from(p[k]) - f64::from(lo[k])) / size[s];
+    Own::Vertex(
+        pos.iter()
+            .map(|p| uv_of([of(p, s), of(p, t)], look.tex))
+            .collect(),
+    )
 }
 
 /// Lines and points.
@@ -404,9 +505,10 @@ fn face_set(sc: &Scene, b: &mut Builder, g: u32, xf: &Affine, look: &Look) -> Re
             [0.0; 3],
         )
     });
-    let uvs = uvs(sc, g, look.tex).map_or(Own::None, |t| {
-        bind(t, true, &sc.ints(g, "texCoordIndex"), &raw, nf, [0.0; 2])
-    });
+    let uvs = match uvs(sc, g, look.tex) {
+        Some(t) => bind(t, true, &sc.ints(g, "texCoordIndex"), &raw, nf, [0.0; 2]),
+        None => spread(&pos, look),
+    };
     let faceted = sc.num(g, "creaseAngle", 0.0) < 0.5;
     finish(
         b,
@@ -523,7 +625,7 @@ fn triangle_set(sc: &Scene, b: &mut Builder, g: u32, xf: &Affine, look: &Look) -
             )
         }
     });
-    let uvs = uvs(sc, g, look.tex).map_or(Own::None, Own::Vertex);
+    let uvs = uvs(sc, g, look.tex).map_or_else(|| spread(&pos, look), Own::Vertex);
     finish(
         b,
         Emit {

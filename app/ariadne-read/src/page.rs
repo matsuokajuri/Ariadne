@@ -233,6 +233,30 @@ impl OutlinePen for Pen<'_> {
 /// 一次填充里最多的字数：太多时分几次，画局部时可以整段跳过。
 const GLYPHS_PER_FILL: usize = 256;
 
+/// 每个字形一条轮廓；没有轮廓的（表情、小图）不算。
+pub(crate) fn outlines(g: &Glyphs) -> Vec<BezPath> {
+    let Ok(font) = skrifa::FontRef::from_index(g.font.data.data(), g.font.index) else {
+        return Vec::new();
+    };
+    let coords: Vec<NormalizedCoord> = (g.coords.iter())
+        .map(|&c| NormalizedCoord::from_bits(c))
+        .collect();
+    let all = font.outline_glyphs();
+    let of = |&(id, x, y): &(u32, f32, f32)| {
+        let mut path = BezPath::new();
+        let mut pen = Pen {
+            path: &mut path,
+            x: f64::from(x),
+            y: f64::from(y),
+            slant: f64::from(g.skew).to_radians().tan(),
+        };
+        let set = DrawSettings::unhinted(Size::new(g.size), LocationRef::new(&coords));
+        all.get(GlyphId::new(id))?.draw(set, &mut pen).ok()?;
+        Some(path)
+    };
+    g.at.iter().filter_map(of).collect()
+}
+
 fn outline(g: &Glyphs, ops: &mut Vec<Op>) {
     let Ok(font) = skrifa::FontRef::from_index(g.font.data.data(), g.font.index) else {
         return;

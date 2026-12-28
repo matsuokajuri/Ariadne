@@ -199,6 +199,7 @@ pub fn drawing_session(
     dxf_dec::session(source, scene, format, parse_ms)
 }
 pub use beside::{Readers, Rgba8, set_readers, with_outside};
+pub use ifc_dec::set_tessellator as set_ifc_tessellator;
 pub use meta_locate::{Embedded, embedded_metadata};
 pub use occt_dec::{OcctConfig, occt_bridge, set_occt};
 pub use omero_dec::{OMERO_MAGIC, OmeroChannel, OmeroFacts, OmeroOpener, set_omero_opener};
@@ -498,8 +499,10 @@ pub enum Format {
     Vox,
     /// AC3D (`.ac`).
     Ac3d,
-    /// DirectX text model (`.x`).
+    /// DirectX model (`.x`).
     DirectX,
+    /// Draco (`.drc`).
+    Draco,
     /// BioVision motion capture (`.bvh`): the skeleton in its rest pose.
     Bvh,
     /// EPUB 2 or 3 book, one laid-out page per session page.
@@ -1166,6 +1169,7 @@ impl Format {
                 | Format::Vox
                 | Format::Ac3d
                 | Format::DirectX
+                | Format::Draco
                 | Format::Bvh
                 | Format::Alembic
                 | Format::Step
@@ -1511,6 +1515,7 @@ impl Format {
             Format::Vox => "MagicaVoxel",
             Format::Ac3d => "AC3D",
             Format::DirectX => "DirectX",
+            Format::Draco => "Draco",
             Format::Bvh => "BVH",
             Format::UsgsDem => "USGS DEM",
             Format::Alembic => "Alembic",
@@ -3286,6 +3291,7 @@ impl Default for Registry {
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Vox)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Ac3d)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::DirectX)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Draco)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Bvh)),
                 // Alembic: "Ogawa" (HDF5-based archives are refused by extension).
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Alembic)),

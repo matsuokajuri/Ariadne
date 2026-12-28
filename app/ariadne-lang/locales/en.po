@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Curves are not shown"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Some surfaces have no display mesh and are not shown"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n|1 surface has no display mesh and is not shown|# surfaces have no display mesh and are not shown}"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Some curves, points or annotations are not shown"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n|1 curve, point or annotation is not shown|# curves, points or annotations are not shown}"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Some subdivision surfaces are not shown"
 
@@ -2913,6 +2897,14 @@ msgstr "Microsoft Edge can’t be used to play the Flash animation. Only the fir
 msgid "部分内容未显示"
 msgstr "Some content is not shown"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Some annotations or hatches are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n|1 annotation or hatch is not shown|# annotations or hatches are not shown}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "The image data is incomplete"
@@ -3082,10 +3074,6 @@ msgstr "Browser error"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "No content"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "The dynamic form is shown with its saved data; its scripts are not run"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Collapse cell content"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Expand cell content"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Some form scripts could not be run; the content may differ from Adobe Acrobat"

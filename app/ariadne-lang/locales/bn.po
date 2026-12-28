@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "বক্ররেখা দেখানো হয়নি"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "কিছু সারফেসে প্রদর্শন মেশ নেই, তাই সেগুলো দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n}টি সারফেসে প্রদর্শন মেশ নেই, তাই দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "কিছু বক্ররেখা, বিন্দু বা টীকা দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n}টি বক্ররেখা, বিন্দু বা টীকা দেখানো হয়নি"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "কিছু সাবডিভিশন সারফেস দেখানো হয়নি"
 
@@ -2913,6 +2897,14 @@ msgstr "Flash অ্যানিমেশন চালাতে Microsoft Edge �
 msgid "部分内容未显示"
 msgstr "কিছু বিষয়বস্তু দেখানো হয়নি"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "কিছু টীকা বা ভরাট নকশা দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n}টি টীকা বা ভরাট নকশা দেখানো হয়নি"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "ছবির ডেটা অসম্পূর্ণ"
@@ -3082,10 +3074,6 @@ msgstr "ব্রাউজার ত্রুটি"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "কোনো বিষয়বস্তু নেই"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "ডায়নামিক ফর্মটি সংরক্ষিত ডেটা অনুযায়ী দেখানো হয়েছে; এর স্ক্রিপ্ট চালানো হয় না"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "সেলের বিষয়বস্তু সংকুচিত ক
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "সেলের বিষয়বস্তু প্রসারিত করুন"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "ফর্মের কিছু স্ক্রিপ্ট চালানো যায়নি, তাই বিষয়বস্তু Adobe Acrobat-এর থেকে আলাদা হতে পারে"

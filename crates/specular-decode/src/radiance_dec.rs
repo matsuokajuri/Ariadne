@@ -62,7 +62,7 @@ impl Decoder for RadianceDecoder {
     }
     fn extensions(&self) -> &'static [&'static str] {
         if self.0 == Format::Pfm {
-            &["pfm"]
+            &["pfm", "phm"]
         } else {
             &["hdr", "pic", "rgbe"]
         }
@@ -116,13 +116,17 @@ fn coding(i: &rad::Info, converted: bool) -> String {
             rad::ColorSpace::Xyz => "Radiance XYZE".to_string(),
         },
         rad::Format::Pfm => format!(
-            "PFM {}, {}",
+            "{} {}, {}",
+            match i.encoding {
+                rad::Encoding::F16Le | rad::Encoding::F16Be => "PHM",
+                _ => "PFM",
+            },
             match i.channels {
                 1 => "grey",
                 4 => "RGBA",
                 _ => "RGB",
             },
-            if i.encoding == rad::Encoding::F32Le {
+            if matches!(i.encoding, rad::Encoding::F32Le | rad::Encoding::F16Le) {
                 "little-endian"
             } else {
                 "big-endian"

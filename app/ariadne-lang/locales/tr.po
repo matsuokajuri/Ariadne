@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Eğriler gösterilmiyor"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Görüntüleme ağı olmayan bazı yüzeyler gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "Görüntüleme ağı olmayan {n} yüzey gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Bazı eğriler, noktalar veya ek açıklamalar gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n} eğri, nokta veya ek açıklama gösterilmiyor"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Bazı alt bölümleme yüzeyleri gösterilmiyor"
 
@@ -2913,6 +2897,14 @@ msgstr "Flash animasyonunu oynatmak için Microsoft Edge kullanılamıyor. Şu a
 msgid "部分内容未显示"
 msgstr "İçeriğin bir bölümü gösterilmiyor"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Bazı ek açıklamalar veya taramalar gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n} ek açıklama veya tarama gösterilmiyor"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Görüntü verileri eksik"
@@ -3082,10 +3074,6 @@ msgstr "Tarayıcı hatası"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "İçerik yok"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Dinamik form, kaydedilmiş verileriyle gösteriliyor; içindeki betikler çalıştırılmıyor"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Hücre içeriğini daralt"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Hücre içeriğini genişlet"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Formdaki bazı betikler çalıştırılamadı; içerik Adobe Acrobat'takinden farklı olabilir"

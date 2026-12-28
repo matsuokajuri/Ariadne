@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "곡선이 표시되지 않습니다"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "일부 곡면은 표시용 메시가 없어 표시되지 않습니다"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "곡면 {n}개는 표시용 메시가 없어 표시되지 않습니다"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "일부 곡선, 점 또는 주석이 표시되지 않습니다"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "곡선, 점 또는 주석 {n}개가 표시되지 않습니다"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "일부 세분화 곡면이 표시되지 않습니다"
 
@@ -2913,6 +2897,14 @@ msgstr "Microsoft Edge로 Flash 애니메이션을 재생할 수 없습니다. �
 msgid "部分内容未显示"
 msgstr "일부 내용이 표시되지 않습니다"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "일부 주석 또는 해칭이 표시되지 않습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "주석 또는 해칭 {n}개가 표시되지 않습니다"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "이미지 데이터가 완전하지 않습니다"
@@ -3082,10 +3074,6 @@ msgstr "브라우저 오류"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "내용 없음"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "동적 양식은 저장된 데이터로 표시되며 포함된 스크립트는 실행되지 않습니다"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "셀 내용 접기"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "셀 내용 펼치기"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "양식의 일부 스크립트를 실행할 수 없어 내용이 Adobe Acrobat과 다를 수 있습니다"

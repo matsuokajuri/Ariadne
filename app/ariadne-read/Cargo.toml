@@ -32,7 +32,6 @@ specular-metadata = { path = "../../crates/specular-metadata" }
 specular-office = { path = "../../crates/formats/specular-office" }
 # STEP、IGES 的零件：三角形交给和别的模型一样的查看器。
 specular-mesh = { path = "../../crates/formats/specular-mesh" }
-spade = "2.15"
 # DWG 图纸：读进来换成 DXF，再交给已有的图纸查看器。
 acadrust = { version = "0.6.9", default-features = false }
 memchr = "2"

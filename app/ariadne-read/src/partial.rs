@@ -146,6 +146,7 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("after the last triangle ignored", NONE, NONE),
     ("PCX pictures beside the model", key!("未加载贴图"), NONE),
     ("textures are not loaded", key!("未加载贴图"), NONE),
+    ("movie textures", key!("未加载贴图"), NONE),
     ("animation frames", key!("动态模型，仅显示第一帧"), NONE),
     (
         "frames of motion not played",
@@ -167,16 +168,11 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("points and lines", key!("点和线未显示"), NONE),
     ("points, lines and curves", key!("点和线未显示"), NONE),
     ("free-form curves", key!("曲线未显示"), NONE),
-    ("splines and convex meshes", key!("曲线未显示"), NONE),
+    ("edges that make no sense", key!("部分曲面未显示"), NONE),
     (
-        "no saved render mesh",
-        key!("部分曲面缺少显示网格，未显示"),
-        key!("{n} 个曲面缺少显示网格，未显示"),
-    ),
-    (
-        "curves, points, annotations or lights",
-        key!("部分曲线、点或标注未显示"),
-        key!("{n} 个曲线、点或标注未显示"),
+        "annotations or hatches",
+        key!("部分标注或填充未显示"),
+        key!("{n} 个标注或填充未显示"),
     ),
     (
         "SubD objects",
@@ -196,22 +192,34 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
         key!("已跳过 {n} 处损坏的数据"),
     ),
     (
+        "layers not found or unreadable",
+        key!("缺少引用文件"),
+        key!("缺少 {n} 个引用文件"),
+    ),
+    (
+        "unreadable",
+        key!("已跳过损坏的数据"),
+        key!("已跳过 {n} 处损坏的数据"),
+    ),
+    (
+        "bad indices",
+        key!("已跳过损坏的数据"),
+        key!("已跳过 {n} 处损坏的数据"),
+    ),
+    ("fewer face indices", key!("已跳过损坏的数据"), NONE),
+    (
         "the package holds several",
         key!("包含多个模型，仅显示第一个"),
         NONE,
     ),
     ("material library", key!("缺少材质文件"), NONE),
     (
-        "layers not found or unreadable",
-        key!("缺少引用文件"),
-        key!("缺少 {n} 个引用文件"),
-    ),
-    (
         "model part that is missing",
         key!("引用的零件不在文件中"),
         NONE,
     ),
     ("does not exist", key!("引用的零件不在文件中"), NONE),
+    ("the file does not have", key!("引用的零件不在文件中"), NONE),
     (
         "definition the file lacks",
         key!("引用的零件不在文件中"),
@@ -579,7 +587,7 @@ mod tests {
         );
         assert_eq!(
             of(&[
-                "7 surfaces or polysurfaces have no saved render mesh and are not shown",
+                "7 annotations or hatches are not drawn",
                 "3 SubD objects are not shown yet",
                 "points and lines are not shown",
                 "points, lines and curves are not shown",
@@ -587,7 +595,7 @@ mod tests {
                 &own("三维实体画成了线框"),
             ]),
             [
-                "7 个曲面缺少显示网格，未显示",
+                "7 个标注或填充未显示",
                 "3 个细分曲面未显示",
                 "点和线未显示",
                 "部分内容未显示",

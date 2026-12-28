@@ -336,9 +336,503 @@ fn self_placing_blocks_end() {
     );
 }
 
+// ------------------------------------------------------------------------- exact shapes
+
+fn f64s(v: &[f64]) -> Vec<u8> {
+    v.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+fn i32s(v: &[i32]) -> Vec<u8> {
+    v.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+fn numbers(v: &[f64]) -> Vec<u8> {
+    [i32s(&[v.len() as i32]), f64s(v)].concat()
+}
+
+fn indices(v: &[i32]) -> Vec<u8> {
+    [i32s(&[v.len() as i32]), i32s(v)].concat()
+}
+
+const LINE_CURVE: Uuid = Uuid::parse("4ED7D4DB-E947-11d3-BFE5-0010830122F0");
+const ARC_CURVE: Uuid = Uuid::parse("CF33BE2A-09B4-11d4-BFFB-0010830122F0");
+const POLYLINE_CURVE: Uuid = Uuid::parse("4ED7D4E6-E947-11d3-BFE5-0010830122F0");
+const POLY_CURVE: Uuid = Uuid::parse("4ED7D4E0-E947-11d3-BFE5-0010830122F0");
+const NURBS_CURVE: Uuid = Uuid::parse("4ED7D4DD-E947-11d3-BFE5-0010830122F0");
+const NURBS_SURFACE: Uuid = Uuid::parse("4ED7D4DE-E947-11d3-BFE5-0010830122F0");
+const PLANE_SURFACE: Uuid = Uuid::parse("4ED7D4DF-E947-11d3-BFE5-0010830122F0");
+const REV_SURFACE: Uuid = Uuid::parse("A16220D3-163B-11d4-8000-0010830122F0");
+const SUM_SURFACE: Uuid = Uuid::parse("C4CD5359-446D-4690-9FF5-29059732472B");
+const POINT: Uuid = Uuid::parse("C3101A1D-F157-11d3-BFE7-0010830122F0");
+const POINT_CLOUD: Uuid = Uuid::parse("2488F347-F8FA-11d3-BFEC-0010830122F0");
+
+fn line(a: [f64; 3], b: [f64; 3]) -> Vec<u8> {
+    let d = [
+        vec![0x10],
+        f64s(&a),
+        f64s(&b),
+        f64s(&[0.0, 1.0]),
+        i32s(&[3]),
+    ];
+    object(LINE_CURVE, &d.concat())
+}
+
+/// The plane through `o` with these axes, and its equation.
+fn plane(o: [f64; 3], x: [f64; 3], y: [f64; 3]) -> Vec<u8> {
+    let z = crate::curved::geom::cross(x, y);
+    let d = -crate::curved::geom::dot(z, o);
+    [&o[..], &x, &y, &z, &z, &[d]]
+        .iter()
+        .flat_map(|v| f64s(v))
+        .collect()
+}
+
+/// A circle about z, by its angles.
+fn arc(centre: [f64; 3], r: f64, angles: [f64; 2]) -> Vec<u8> {
+    let d = [
+        vec![0x10],
+        plane(centre, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        f64s(&[r]),
+        f64s(&[0.0; 9]),
+        f64s(&angles),
+        f64s(&angles),
+        i32s(&[3]),
+    ];
+    object(ARC_CURVE, &d.concat())
+}
+
+/// Objects some of which may be missing, as an array of curves or surfaces.
+fn array(list: &[Option<Vec<u8>>]) -> Vec<u8> {
+    let mut d = vec![0x10];
+    d.extend(i32s(&[list.len() as i32]));
+    for o in list {
+        d.extend(i32s(&[i32::from(o.is_some())]));
+        d.extend(o.iter().flatten());
+    }
+    chunk(TCODE_ANONYMOUS_CHUNK, &d)
+}
+
+fn entries(list: &[Vec<u8>]) -> Vec<u8> {
+    let d = [vec![0x10], i32s(&[list.len() as i32]), list.concat()];
+    chunk(TCODE_ANONYMOUS_CHUNK, &d.concat())
+}
+
+/// A chunk of its own with a version in two numbers.
+fn versioned(minor: i32, body: &[u8]) -> Vec<u8> {
+    chunk(TCODE_ANONYMOUS_CHUNK, &[&i32s(&[1, minor]), body].concat())
+}
+
+/// A curve, the points it joins, and where its parameter ends.
+type Edge = (Vec<u8>, [i32; 2], f64);
+
+/// A B-rep of one face on `surface`: its loops, each of closed runs of edges along `edges`
+/// (which join `points`).
+fn brep(
+    surface: Vec<u8>,
+    points: &[[f64; 3]],
+    edges: &[Edge],
+    loops: &[&[i32]],
+    reversed: bool,
+) -> Vec<u8> {
+    let of = |i: usize| -> Vec<i32> {
+        let mut at = 0;
+        for l in &loops[..i] {
+            at += l.len() as i32;
+        }
+        (at..at + loops[i].len() as i32).collect()
+    };
+    let vertices: Vec<Vec<u8>> = (points.iter().enumerate())
+        .map(|(i, p)| [i32s(&[i as i32]), f64s(p), indices(&[]), f64s(&[0.0])].concat())
+        .collect();
+    let edge = |(i, (_, ends, to)): (usize, &Edge)| {
+        let part = f64s(&[0.0, *to]);
+        let head = i32s(&[i as i32, i as i32, 0]);
+        [
+            head,
+            part.clone(),
+            i32s(ends),
+            indices(&[]),
+            f64s(&[0.0]),
+            part,
+        ]
+        .concat()
+    };
+    let trims: Vec<Vec<u8>> = (loops.iter().flat_map(|l| l.iter()).enumerate())
+        .map(|(i, e)| {
+            [
+                i32s(&[i as i32, -1]),
+                f64s(&[0.0, 1.0]),
+                i32s(&[*e, 0, 0, 0, 1, 0, 0]),
+                f64s(&[0.0; 2 + 2 + 1 + 3 + 2]),
+            ]
+            .concat()
+        })
+        .collect();
+    let rings: Vec<Vec<u8>> = (0..loops.len())
+        .map(|i| {
+            let kind = if i == 0 { 1 } else { 2 };
+            [i32s(&[i as i32]), indices(&of(i)), i32s(&[kind, 0])].concat()
+        })
+        .collect();
+    let all: Vec<i32> = (0..loops.len() as i32).collect();
+    let face = [
+        i32s(&[0]),
+        indices(&all),
+        i32s(&[0, i32::from(reversed), 0]),
+    ]
+    .concat();
+    let curves: Vec<Option<Vec<u8>>> = edges.iter().map(|e| Some(e.0.clone())).collect();
+    [
+        vec![0x31],
+        array(&[]),
+        array(&curves),
+        array(&[Some(surface)]),
+        entries(&vertices),
+        entries(&edges.iter().enumerate().map(edge).collect::<Vec<_>>()),
+        entries(&trims),
+        entries(&rings),
+        entries(&[face]),
+        vec![0; 48],
+        chunk(TCODE_ANONYMOUS_CHUNK, &[0]),
+        chunk(TCODE_ANONYMOUS_CHUNK, &[0]),
+    ]
+    .concat()
+}
+
+fn one(kind: u32, class: Uuid, data: &[u8]) -> Vec<u8> {
+    let r = record(kind, class, data, &attributes(1, 0, None, 0));
+    archive(&[table(TCODE_OBJECT_TABLE, &[r])])
+}
+
+fn shown(kind: u32, class: Uuid, data: &[u8]) -> Mesh {
+    read(&one(kind, class, data), &Limits::default()).unwrap()
+}
+
+/// The area of the triangles, and the volume they enclose (positive when they face out).
+fn measure(m: &Mesh) -> (f64, f64) {
+    use crate::curved::geom::{cross, dot, sub};
+    let at = |i: u32| m.positions[i as usize].map(f64::from);
+    let mut sum = (0.0, 0.0);
+    for t in m.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(at);
+        let n = cross(sub(b, a), sub(c, a));
+        sum.0 += dot(n, n).sqrt() / 2.0;
+        sum.1 += dot(a, n) / 6.0;
+    }
+    sum
+}
+
+fn near(a: f64, b: f64, by: f64) {
+    assert!((a - b).abs() < by, "{a} is not near {b}");
+}
+
+const CORNERS: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+    [10.0, 10.0, 0.0],
+    [0.0, 10.0, 0.0],
+];
+
+fn sides(p: [[f64; 3]; 4], first: i32) -> Vec<Edge> {
+    (0..4)
+        .map(|i| {
+            let ends = [first + i, first + (i + 1) % 4];
+            (line(p[i as usize], p[(i as usize + 1) % 4]), ends, 1.0)
+        })
+        .collect()
+}
+
+fn flat() -> Vec<u8> {
+    let d = [
+        vec![0x11],
+        plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        f64s(&[0.0, 1.0, 0.0, 1.0]),
+        f64s(&[-5.0, 20.0, -5.0, 20.0]),
+    ];
+    object(PLANE_SURFACE, &d.concat())
+}
+
 #[test]
-fn nurbs_only_models_are_refused_with_the_reason() {
-    // A B-rep with no render meshes: eight empty arrays, a box, an empty mesh chunk.
+fn breps_without_meshes_are_divided() {
+    // A square with a square hole.
+    let hole = [
+        [2.0, 2.0, 0.0],
+        [2.0, 5.0, 0.0],
+        [5.0, 5.0, 0.0],
+        [5.0, 2.0, 0.0],
+    ];
+    let points = [CORNERS, hole].concat();
+    let edges = [sides(CORNERS, 0), sides(hole, 4)].concat();
+    for reversed in [false, true] {
+        let b = brep(
+            flat(),
+            &points,
+            &edges,
+            &[&[0, 1, 2, 3], &[4, 5, 6, 7]],
+            reversed,
+        );
+        let m = shown(0x10, super::objects::BREPS[0], &b);
+        near(measure(&m).0, 91.0, 1e-3);
+        let up = if reversed { -1.0 } else { 1.0 };
+        assert!(
+            m.normals.iter().all(|n| (n[2] - up).abs() < 1e-6),
+            "{:?}",
+            m.normals
+        );
+        assert!(m.notes.is_empty(), "{:?}", m.notes);
+    }
+    // Its edge round: a disc.
+    let turn = std::f64::consts::TAU;
+    let round = [(arc([0.0; 3], 2.0, [0.0, turn]), [0, 0], turn)];
+    let b = brep(flat(), &[[2.0, 0.0, 0.0]], &round, &[&[0]], false);
+    let m = shown(0x10, super::objects::BREPS[0], &b);
+    near(measure(&m).0, 4.0 * std::f64::consts::PI, 0.1);
+}
+
+/// The square of [`breps_without_meshes_are_divided`] as Rhino 2 and 1 wrote it.
+#[test]
+fn breps_of_old_versions() {
+    let hole = [
+        [2.0, 2.0, 0.0],
+        [2.0, 5.0, 0.0],
+        [5.0, 5.0, 0.0],
+        [5.0, 2.0, 0.0],
+    ];
+    let edges = [sides(CORNERS, 0), sides(hole, 4)].concat();
+    let chain = |own: &[u8]| {
+        let head = [i32s(&[1, 0, 0]), f64s(&[0.0; 6]), numbers(&[0.0, 1.0])].concat();
+        [vec![0x10], head, own.to_vec()].concat()
+    };
+    let sheet = {
+        let mut d = vec![0x10];
+        d.extend(i32s(&[3, 0, 2, 2, 2, 2, 0, 0]));
+        d.extend([0; 48]);
+        d.extend(numbers(&[0.0, 1.0]));
+        d.extend(numbers(&[0.0, 1.0]));
+        d.extend(i32s(&[4]));
+        for (x, y) in [(-5.0, -5.0), (-5.0, 20.0), (20.0, -5.0), (20.0, 20.0)] {
+            d.extend(f64s(&[x, y, 0.0]));
+        }
+        d
+    };
+    let mut old = vec![0x20];
+    old.extend(i32s(&[1, 8, 2, 8, 0]));
+    old.extend([0; 48]);
+    for e in edges.iter().chain(&edges) {
+        old.extend(chain(&e.0));
+    }
+    old.extend(&sheet);
+    old.extend(i32s(&[0, 0, 0, 0]));
+    old.extend([0; 48]);
+    old.extend(i32s(&[2]));
+    for l in 0..2 {
+        old.extend(i32s(&[l, l]));
+        old.extend([0; 32]);
+        old.extend(i32s(&[4]));
+        for k in 0..4 {
+            old.extend(i32s(&[4 * l + k, -1]));
+            old.push(0);
+            old.extend(i32s(&[4 * l + k, 0, 0, 0]));
+            old.extend([0; 16]);
+        }
+    }
+    let m = shown(0x10, super::objects::BREPS[0], &old);
+    near(measure(&m).0, 91.0, 1e-3);
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    for n in 0..old.len() {
+        let _ = read(
+            &one(0x10, super::objects::BREPS[0], &old[..n]),
+            &Limits::default(),
+        );
+    }
+}
+
+#[test]
+fn surfaces_are_divided() {
+    // A quarter of a cylinder of radius 1 and height 2, exact as a rational surface.
+    let w = std::f64::consts::FRAC_1_SQRT_2;
+    let mut d = vec![0x10];
+    d.extend(i32s(&[3, 1, 3, 2, 3, 2, 0, 0]));
+    d.extend([0; 48]);
+    d.extend(numbers(&[0.0, 0.0, 1.0, 1.0]));
+    d.extend(numbers(&[0.0, 2.0]));
+    d.extend(i32s(&[6]));
+    for (x, y, w) in [(1.0, 0.0, 1.0), (1.0, 1.0, w), (0.0, 1.0, 1.0)] {
+        for z in [0.0, 2.0] {
+            d.extend(f64s(&[x * w, y * w, z * w, w]));
+        }
+    }
+    let m = shown(8, NURBS_SURFACE, &d);
+    near(measure(&m).0, std::f64::consts::PI, 0.01);
+    for (p, n) in m.positions.iter().zip(&m.normals) {
+        near(f64::from(p[0].hypot(p[1])), 1.0, 1e-3);
+        near(f64::from(p[0] * n[0] + p[1] * n[1]), 1.0, 1e-3);
+    }
+    // A plane by its extents.
+    let m = shown(
+        8,
+        PLANE_SURFACE,
+        &[
+            vec![0x11],
+            plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+            f64s(&[0.0, 1.0, 0.0, 1.0]),
+            f64s(&[0.0, 4.0, 0.0, 3.0]),
+        ]
+        .concat(),
+    );
+    near(measure(&m).0, 12.0, 1e-4);
+    // A line turned about the z axis: a tube, or half of one.
+    for (turn, whole) in [(1.0, 4.0), (0.5, 2.0)] {
+        let angles = f64s(&[0.0, turn * std::f64::consts::TAU]);
+        let d = [
+            vec![0x20],
+            f64s(&[0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+            angles.clone(),
+            angles,
+            vec![0; 48],
+            i32s(&[0]),
+            vec![1],
+            line([2.0, 0.0, 0.0], [2.0, 0.0, 1.0]),
+        ];
+        let m = shown(8, REV_SURFACE, &d.concat());
+        near(measure(&m).0, whole * std::f64::consts::PI, 0.05);
+        for (p, n) in m.positions.iter().zip(&m.normals) {
+            near(f64::from(p[0] * n[0] + p[1] * n[1]), 2.0, 0.01);
+        }
+    }
+    // One line drawn along another.
+    let d = [
+        vec![0x10],
+        f64s(&[1.0, 1.0, 1.0]),
+        vec![0; 48],
+        line([0.0; 3], [3.0, 0.0, 0.0]),
+        line([0.0; 3], [0.0, 2.0, 0.0]),
+    ];
+    let m = shown(8, SUM_SURFACE, &d.concat());
+    near(measure(&m).0, 6.0, 1e-4);
+    assert_eq!((m.bounds.min, m.bounds.max), ([1.0; 3], [4.0, 3.0, 1.0]));
+}
+
+#[test]
+fn extrusions_without_meshes_are_divided() {
+    let extruded = |profile: Vec<u8>, profiles: i32| {
+        let d = [
+            profile,
+            f64s(&[0.0, 0.0, 0.0, 0.0, 0.0, 10.0]),
+            f64s(&[0.0, 0.5]),
+            f64s(&[0.0, 1.0, 0.0]),
+            vec![0, 0],
+            f64s(&[0.0, 0.0, 1.0, 0.0, 0.0, 1.0]),
+            f64s(&[0.0, 1.0]),
+            vec![0],
+            i32s(&[profiles]),
+            vec![1, 1],
+        ];
+        shown(
+            0x4000_0000,
+            super::objects::EXTRUSION,
+            &versioned(2, &d.concat()),
+        )
+    };
+    let ring = |p: &[[f64; 3]]| {
+        let closed: Vec<f64> = p.iter().chain(p.first()).flatten().copied().collect();
+        let t: Vec<f64> = (0..=p.len()).map(|i| i as f64).collect();
+        let n = i32s(&[p.len() as i32 + 1]);
+        let d = [vec![0x10], n, f64s(&closed), numbers(&t), i32s(&[2])];
+        object(POLYLINE_CURVE, &d.concat())
+    };
+    // Half of the path: five high.
+    let m = extruded(ring(&CORNERS), 1);
+    let (area, volume) = measure(&m);
+    near(area, 400.0, 1e-2);
+    near(volume, 500.0, 1e-2);
+    // With a hole through it, given as a curve of its own.
+    let hole = [
+        [2.0, 2.0, 0.0],
+        [2.0, 5.0, 0.0],
+        [5.0, 5.0, 0.0],
+        [5.0, 2.0, 0.0],
+    ];
+    let both = [
+        vec![0x10],
+        i32s(&[2, 0, 0]),
+        vec![0; 48],
+        numbers(&[0.0, 1.0, 2.0]),
+        ring(&CORNERS),
+        ring(&hole),
+    ];
+    let m = extruded(object(POLY_CURVE, &both.concat()), 2);
+    near(measure(&m).1, 91.0 * 5.0, 1e-2);
+    // A round one.
+    let m = extruded(arc([0.0; 3], 1.0, [0.0, std::f64::consts::TAU]), 1);
+    near(measure(&m).1, 5.0 * std::f64::consts::PI, 0.1);
+}
+
+#[test]
+fn curves_and_points_are_lines_and_dots() {
+    // A curve of two pieces: a parabola, and a line on from it.
+    let bent = [
+        vec![0x11],
+        i32s(&[3, 0, 3, 3, 0, 0]),
+        vec![0; 48],
+        numbers(&[0.0, 0.0, 1.0, 1.0]),
+        i32s(&[3]),
+        f64s(&[0.0, 0.0, 0.0, 1.0, 2.0, 0.0, 2.0, 0.0, 0.0]),
+    ];
+    let both = [
+        vec![0x10],
+        i32s(&[2, 0, 0]),
+        vec![0; 48],
+        numbers(&[0.0, 1.0, 2.0]),
+        object(NURBS_CURVE, &bent.concat()),
+        line([2.0, 0.0, 0.0], [5.0, 0.0, 0.0]),
+    ];
+    let m = shown(4, POLY_CURVE, &both.concat());
+    assert_eq!(m.triangle_count(), m.thin.triangles);
+    assert!(m.thin.segments > 8, "{}", m.thin.segments);
+    near(f64::from(m.bounds.max[0]), 5.0, 0.1);
+    near(f64::from(m.bounds.max[1]), 1.0, 0.1);
+    // A point, and a cloud with colours.
+    let m = shown(1, POINT, &[vec![0x10], f64s(&[1.0, 2.0, 3.0])].concat());
+    assert_eq!(m.thin.points, 1);
+    let cloud = [
+        vec![0x11],
+        i32s(&[2]),
+        f64s(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]),
+        plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        vec![0; 48],
+        i32s(&[0, 0, 2]),
+        vec![255, 0, 0, 0, 0, 255, 0, 0],
+    ];
+    let m = shown(2, POINT_CLOUD, &cloud.concat());
+    assert_eq!(m.thin.points, 2);
+    let colours = m.colors.unwrap();
+    assert!(colours.contains(&[255, 0, 0, 255]) && colours.contains(&[0, 255, 0, 255]));
+}
+
+/// Damage anywhere in a shape ends in an error or in less being shown.
+#[test]
+fn damaged_shapes_do_not_panic() {
+    let good = brep(
+        flat(),
+        &CORNERS,
+        &sides(CORNERS, 0),
+        &[&[0, 1, 2, 3]],
+        false,
+    );
+    let bytes = one(0x10, super::objects::BREPS[0], &good);
+    for i in (300..bytes.len()).step_by(3) {
+        for v in [0, 0x7f, 0xff] {
+            let mut b = bytes.clone();
+            b[i] = v;
+            let _ = read(&b, &Limits::default());
+        }
+    }
+}
+
+#[test]
+fn models_with_nothing_to_draw_are_refused_with_the_reason() {
+    // A B-rep whose lists are empty though a face is counted, and no render meshes.
     let mut brep = vec![0x31];
     for _ in 0..7 {
         brep.extend(chunk(TCODE_ANONYMOUS_CHUNK, &[0x10, 0, 0, 0, 0]));
@@ -450,8 +944,7 @@ fn corpus() -> Option<std::path::PathBuf> {
 }
 
 /// Every corpus file against rhino3dm: triangles (faces, quads split), vertices and bounds
-/// of what is drawn, within 1e-4 of the model's size; files rhino3dm draws nothing from are
-/// refused with a reason.
+/// of what is drawn, within 1e-4 of the model's size.
 #[test]
 fn corpus_matches_rhino3dm() {
     let Some(dir) = corpus() else { return };
@@ -480,7 +973,6 @@ fn corpus_matches_rhino3dm() {
         }
         // The reasons given for some refusals.
         let expect = match rel.as_str() {
-            "gen/nurbs_only_v8.3dm" | "opennurbs/v5_teapot.3dm" => Some(NO_RENDER_MESHES),
             "rhino3dm/subd.3dm" | "opennurbs/v7_rhino_logo_subd.3dm" => Some(SUBD_ONLY),
             _ => None,
         };
@@ -496,13 +988,9 @@ fn corpus_matches_rhino3dm() {
             }
             continue;
         }
+        // rhino3dm draws saved meshes only: where it has none, or curves are drawn too, there
+        // is nothing to compare with.
         if tris == 0 {
-            if let Ok(m) = &got {
-                mismatches.push(format!(
-                    "{rel}: rhino3dm draws nothing, we {}",
-                    m.triangle_count()
-                ));
-            }
             continue;
         }
         let m = match got {
@@ -512,6 +1000,9 @@ fn corpus_matches_rhino3dm() {
                 continue;
             }
         };
+        if m.thin.triangles > 0 || m.triangle_count() > tris {
+            continue;
+        }
         if m.triangle_count() != tris {
             mismatches.push(format!(
                 "{rel}: {} triangles, rhino3dm {tris}",

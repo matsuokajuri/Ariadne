@@ -1,12 +1,15 @@
 //! Wavefront OBJ with MTL materials: `v` (with optional `r g b`), `vt`, `vn`, `f` with
 //! `v`, `v/vt`, `v//vn` and `v/vt/vn` corners (negative indices count back), polygons as
 //! fans, lines (`l`) and points (`p`), `usemtl` and `mtllib`; MTL `newmtl`, `Kd`, `d`, `Tr`,
-//! `map_Kd` and whether there is a `map_d`. Free-form curves and surfaces and the rest are
-//! skipped. Lines ending in a backslash continue on the next.
+//! `map_Kd` and whether there is a `map_d`; free-form curves and surfaces ([`free`]). The
+//! rest is skipped. Lines ending in a backslash continue on the next.
+
+mod free;
 
 use std::collections::HashMap;
 
-use crate::builder::{Builder, srgb_to_linear};
+use crate::builder::{Affine, Builder, srgb_to_linear};
+use crate::curved::mesh::{Face, Patch};
 use crate::strokes::PLAIN;
 use crate::text::{f32_of, far_of, i64_of, lines, rest_after_keyword, string, tokens, trim};
 use crate::{Alpha, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
@@ -32,7 +35,10 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     let mut any_vn = false;
     let mut smooth = false;
     let mut skipped_faces = 0usize;
-    let mut other = false;
+    let mut form = free::Free::new();
+    let mut weights: HashMap<u32, f32> = HashMap::new();
+    let mut faces: Vec<(Option<u32>, Vec<Face>)> = Vec::new();
+    let mut lost = 0usize;
     let mut face: Vec<u32> = Vec::with_capacity(8);
     for line in lines(bytes) {
         let mut t = tokens(line);
@@ -43,6 +49,12 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                 let p = b.near.place([far(), far(), far()]);
                 let mut f = || t.next().and_then(f32_of);
                 let c = [f(), f(), f()];
+                // A fourth number alone is a weight, for rational curves and surfaces.
+                if let [Some(w), None, None] = c
+                    && w != 1.0
+                {
+                    weights.insert(v.len() as u32, w);
+                }
                 if v.len() >= limits.max_vertices {
                     return Err(crate::Error::TooLarge("too many vertices".into()));
                 }
@@ -216,7 +228,23 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                     _ => b.strokes.dots(at, colors, base),
                 }
             }
-            b"curv" | b"curv2" | b"surf" => other = true,
+            b"vp" | b"cstype" | b"deg" | b"curv" | b"curv2" | b"surf" | b"parm" | b"trim"
+            | b"hole" | b"end" => {
+                let vertices = free::Vertices {
+                    at: &v,
+                    weight: &weights,
+                };
+                match form.statement(kw, t, &vertices) {
+                    Some(free::Shape::Line(at)) => {
+                        let m = b.current().map(|m| b.materials[m as usize].base_color);
+                        let at = at.into_iter().map(|p| p.map(|c| c as f32)).collect();
+                        b.strokes.line(at, Vec::new(), m.unwrap_or(PLAIN));
+                    }
+                    Some(free::Shape::Faces(f)) => faces.push((b.current(), f)),
+                    Some(free::Shape::Lost) => lost += 1,
+                    None => {}
+                }
+            }
             b"o" if b.title.is_none() => {
                 let n = rest_after_keyword(line);
                 if !n.is_empty() {
@@ -226,7 +254,28 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             _ => {}
         }
     }
+    // The vertices they are made of are placed already.
+    let fixed = std::mem::replace(&mut b.near.fixed, true);
+    for (m, list) in faces {
+        let made = crate::curved::patches(&list);
+        lost += made.iter().filter(|p| p.is_none()).count();
+        let made: Vec<Patch> = made.into_iter().flatten().collect();
+        b.material(m);
+        for p in &made {
+            // Each keeps the normals it has.
+            let first = (v.len() + key.len()) as u32;
+            key.extend(first..first + p.at.len() as u32);
+            crate::curved::add(&mut b, p, &Affine::IDENTITY)?;
+            any_vn = true;
+        }
+    }
+    b.near.fixed = fixed;
     if b.is_empty() {
+        if lost > 0 {
+            return Err(crate::Error::Unsupported(
+                "free-form curves and surfaces of a kind not shown".into(),
+            ));
+        }
         return bad("no faces");
     }
     if !any_vc {
@@ -235,8 +284,8 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     if skipped_faces > 0 {
         b.note(format!("{skipped_faces} unreadable faces skipped"));
     }
-    if other {
-        b.note("free-form curves and surfaces are not shown");
+    if lost > 0 {
+        b.note(format!("{lost} free-form curves or surfaces are not shown"));
     }
     b.flat = !any_vn && !smooth;
     b.normal_key = Some(key);

@@ -1,5 +1,5 @@
 //! Draco-compressed triangle meshes (bitstream 2.2, what `KHR_draco_mesh_compression` asks
-//! for), written from the published bitstream specification: the sequential and the
+//! for; also files of their own, `.drc`) and points kept in order, written from the published bitstream specification: the sequential and the
 //! edgebreaker connectivity (standard and valence-coded), rANS symbols, and the prediction
 //! schemes with their transforms.
 //!
@@ -8,11 +8,12 @@
 
 use std::collections::HashMap;
 
-use crate::{Error, Limits, Result};
+use crate::builder::Builder;
+use crate::strokes::PLAIN;
+use crate::{Error, Limits, Result, Up};
 
 /// What an attribute is, from the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(dead_code)] // the names document the numbers; glTF goes by `id`
 pub(crate) enum Kind {
     Position,
     Normal,
@@ -25,7 +26,6 @@ pub(crate) enum Kind {
 pub(crate) struct Attribute {
     /// The file's own number for it (what glTF refers to).
     pub id: u32,
-    #[allow(dead_code)]
     pub kind: Kind,
     pub comps: usize,
     /// Integers as they are stored, unless the file says they are normalised.
@@ -53,22 +53,83 @@ pub(crate) fn decode(bytes: &[u8], limits: &Limits) -> Result<Model> {
     let (major, minor) = (r.u8()?, r.u8()?);
     let (shape, method) = (r.u8()?, r.u8()?);
     let flags = r.u16()?;
-    if (major, minor) != (2, 2) {
+    // Files of points count on their own.
+    if major != 2 || minor != 2 && !(shape == 0 && minor == 3) {
         return Err(Error::Unsupported(format!(
             "Draco bitstream version {major}.{minor}"
         )));
-    }
-    if shape != 1 {
-        return Err(Error::Unsupported("Draco point clouds".into()));
     }
     if flags & 0x8000 != 0 {
         skip_metadata(&mut r)?;
     }
     match method {
+        0 if shape == 0 => {
+            let n = usize::try_from(r.i32()?).map_err(|_| bad("a size out of range"))?;
+            if n > limits.max_vertices {
+                return Err(Error::TooLarge("Draco points".into()));
+            }
+            // A byte can stand for many, but not for so many.
+            if n / 4096 > r.left() {
+                return Err(bad("counts that do not fit together"));
+            }
+            plain(&mut r, n, Vec::new())
+        }
+        _ if shape != 1 => Err(Error::Unsupported("sorted Draco point clouds".into())),
         0 => sequential(&mut r, limits),
         1 => edgebreaker(&mut r, limits),
         m => Err(Error::Unsupported(format!("Draco encoding method {m}"))),
     }
+}
+
+pub(crate) fn is(head: &[u8]) -> bool {
+    head.starts_with(b"DRACO\x02")
+}
+
+/// A `.drc` file.
+pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<crate::Mesh> {
+    let m = decode(bytes, limits)?;
+    let mut b = Builder::new(limits);
+    b.up = Up::Y;
+    let of = |kind: Kind, least: usize| {
+        let mut own = m.attributes.iter();
+        own.find(|a| a.kind == kind && a.comps >= least)
+    };
+    let at = of(Kind::Position, 3).ok_or_else(|| bad("no positions"))?;
+    let three = |a: &Attribute, i: usize| [0, 1, 2].map(|k| a.values[i * a.comps + k]);
+    let normals = of(Kind::Normal, 3);
+    let uvs = of(Kind::TexCoord, 2);
+    let paint = of(Kind::Color, 3).map(|a| {
+        move |i: usize| {
+            let one = |k: usize| match k < a.comps {
+                true => a.values[i * a.comps + k] / a.most.unwrap_or(1.0),
+                false => 1.0,
+            };
+            [0, 1, 2, 3].map(|k| (one(k).clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+        }
+    });
+    if m.faces.is_empty() {
+        let own: Vec<[f32; 3]> = (0..m.points)
+            .map(|i| b.near.place(three(at, i).map(f64::from)))
+            .collect();
+        let colours = paint.map(|p| (0..m.points).map(p).collect::<Vec<_>>());
+        let base = match &colours {
+            Some(_) => [1.0; 4],
+            None => PLAIN,
+        };
+        b.strokes.dots(own, colours.unwrap_or_default(), base);
+        return b.finish();
+    }
+    b.reserve_vertices(m.points)?;
+    b.reserve_triangles(m.faces.len())?;
+    for i in 0..m.points {
+        let p = b.near.place(three(at, i).map(f64::from));
+        let uv = uvs.map(|a| [a.values[i * a.comps], 1.0 - a.values[i * a.comps + 1]]);
+        b.vertex(p, normals.map(|a| three(a, i)), paint.map(|p| p(i)), uv)?;
+    }
+    for f in &m.faces {
+        b.triangle(f[0], f[1], f[2])?;
+    }
+    b.finish()
 }
 
 // ---------------------------------------------------------------- reading
@@ -1286,6 +1347,12 @@ fn sequential(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
     if of.iter().any(|&p| p as usize >= points) {
         return Err(bad("a corner without a point"));
     }
+    let faces = of.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+    plain(r, points, faces)
+}
+
+/// The attributes of points that are kept in order.
+fn plain(r: &mut Reader<'_>, points: usize, faces: Vec<[u32; 3]>) -> Result<Model> {
     let groups = usize::from(r.u8()?);
     let mut specs = Vec::new();
     for _ in 0..groups {
@@ -1298,7 +1365,7 @@ fn sequential(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
     }
     Ok(Model {
         points,
-        faces: of.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
+        faces,
         attributes: out,
     })
 }

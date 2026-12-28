@@ -8,6 +8,7 @@
 
 use crate::Result;
 use crate::builder::{Affine, Builder, apply3};
+use crate::smooth::{Cage, smooth};
 
 /// How an attribute is given.
 #[derive(Clone, Copy, Debug)]
@@ -84,7 +85,7 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
         b.note_once("a mesh has fewer face indices than its face sizes need");
     }
     let flip = (xf.det() < 0.0) != p.clockwise;
-    let nm = xf.normal_matrix();
+    let nm = xf.normals();
     let shared = p.normals.per_vertex()
         && p.uvs.per_vertex()
         && p.colors.per_vertex()
@@ -168,6 +169,152 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// What a subdivision surface says besides its control mesh.
+#[derive(Clone, Debug, Default)]
+pub struct Creases {
+    /// Runs of points joined by sharp edges, one run after the other.
+    pub runs: Vec<u32>,
+    /// How many points each run has.
+    pub lengths: Vec<u32>,
+    /// One for each run, or one for each edge of all runs.
+    pub sharpness: Vec<f64>,
+    pub corners: Vec<u32>,
+    pub corner_sharpness: Vec<f64>,
+    /// Faces that are not there.
+    pub holes: Vec<u32>,
+    /// Points only one face has are not corners of the surface.
+    pub round: bool,
+}
+
+impl Creases {
+    /// Sharpness from here on counts as endless.
+    const ENDLESS: f64 = 10.0;
+
+    fn edges(&self) -> Vec<(u32, u32, f64)> {
+        let each = self.sharpness.len() != self.lengths.len();
+        let mut out = Vec::new();
+        let (mut at, mut edge) = (0usize, 0usize);
+        for (i, &n) in self.lengths.iter().enumerate() {
+            let Some(run) = self.runs.get(at..at.saturating_add(n as usize)) else {
+                break;
+            };
+            at += n as usize;
+            for w in run.windows(2) {
+                let s = self.sharpness.get(if each { edge } else { i });
+                out.push((w[0], w[1], Self::endless(s)));
+                edge += 1;
+            }
+        }
+        out
+    }
+
+    fn endless(s: Option<&f64>) -> f64 {
+        match s {
+            Some(&s) if s < Self::ENDLESS => s,
+            Some(s) if s.is_nan() => 0.0,
+            _ => f64::INFINITY,
+        }
+    }
+}
+
+/// Adds the smooth surface `p` is the control mesh of; the mesh itself, with a note, when it
+/// is too large to be smoothed.
+pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Affine) -> Result<()> {
+    let corners: usize = p.counts.iter().map(|&c| c as usize).sum();
+    let rgba = |c: Option<[u8; 4]>| c.map_or([1.0; 4], |c| c.map(|v| f64::from(v) / 255.0));
+    let cage = Cage {
+        points: (p.positions.iter().enumerate())
+            .map(|(i, q)| {
+                let c = match p.colors {
+                    Attr::Vertex(v) => rgba(v.get(i).copied()),
+                    _ => [0.0; 4],
+                };
+                let q = q.map(f64::from);
+                [q[0], q[1], q[2], c[0], c[1], c[2], c[3]]
+            })
+            .collect(),
+        corners: p.indices.get(..corners).unwrap_or_default().to_vec(),
+        faces: p.counts.to_vec(),
+        creases: creases.edges(),
+        fixed: (creases.corners.iter().enumerate())
+            .map(|(i, &v)| (v, Creases::endless(creases.corner_sharpness.get(i))))
+            .collect(),
+        uvs: match p.uvs {
+            Attr::None => Vec::new(),
+            _ => {
+                let mut out = Vec::with_capacity(corners);
+                let mut at = 0;
+                for (face, &n) in p.counts.iter().enumerate() {
+                    for corner in at..at + n as usize {
+                        let v = p.indices.get(corner).map_or(0, |v| *v as usize);
+                        out.push(p.uvs.get(v, corner, face).unwrap_or_default());
+                    }
+                    at += n as usize;
+                }
+                out
+            }
+        },
+        square: !creases.round,
+    };
+    // Colours of single corners have nothing to be smoothed along.
+    let made = match p.colors {
+        Attr::Corner(_) => None,
+        _ => smooth(cage),
+    };
+    let Some(mut s) = made else {
+        b.note_once("subdivision surfaces are shown as their control cage");
+        return emit(b, p, xf);
+    };
+    if !creases.holes.is_empty() {
+        let holes: std::collections::HashSet<u32> = creases.holes.iter().copied().collect();
+        let mut of = s.of.iter();
+        s.quads
+            .retain(|_| !of.next().is_some_and(|f| holes.contains(f)));
+        s.of.retain(|f| !holes.contains(f));
+    }
+    if p.clockwise {
+        for n in &mut s.normals {
+            *n = n.map(|c| -c);
+        }
+    }
+    let positions: Vec<[f32; 3]> = s
+        .points
+        .iter()
+        .map(|p| [p[0], p[1], p[2]].map(|c| c as f32))
+        .collect();
+    let counts = vec![4; s.quads.len()];
+    let colors: Vec<[u8; 4]> = match p.colors {
+        Attr::Vertex(_) => (s.points.iter())
+            .map(|p| [p[3], p[4], p[5], p[6]].map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8))
+            .collect(),
+        Attr::Face(c) => {
+            s.of.iter()
+                .map(|&f| c.get(f as usize).copied().unwrap_or([255; 4]))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    let materials: Option<Vec<Option<u32>>> = p.face_materials.map(|m| {
+        s.of.iter()
+            .map(|&f| m.get(f as usize).copied().flatten())
+            .collect()
+    });
+    let mut q = Poly::new(&positions, &counts, s.quads.as_flattened());
+    q.normals = Attr::Vertex(&s.normals);
+    if !s.uvs.is_empty() {
+        q.uvs = Attr::Vertex(&s.uvs);
+    }
+    q.colors = match p.colors {
+        Attr::Vertex(_) => Attr::Vertex(&colors),
+        Attr::Face(_) => Attr::Face(&colors),
+        other => other,
+    };
+    q.face_materials = materials.as_deref();
+    q.material = p.material;
+    q.clockwise = p.clockwise;
+    emit(b, &q, xf)
 }
 
 /// Triangles (as corner numbers) of the face whose corners are `ix`: a fan for triangles
@@ -313,5 +460,62 @@ mod tests {
         let m = b.finish().unwrap();
         // Computed normals face +z (counter-clockwise faces).
         assert!(m.normals.iter().all(|n| n[2] > 0.99));
+    }
+
+    #[test]
+    fn a_smooth_surface_keeps_what_its_faces_had() {
+        // Two squares side by side, seen from below, the second one a hole.
+        let pos = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [2.0, 1.0, 0.0],
+        ];
+        let (counts, ix) = ([4, 4], [0, 1, 4, 3, 1, 2, 5, 4]);
+        let mut b = Builder::new(&crate::Limits::default());
+        let grey = b.add_material(crate::Material::default());
+        let mut p = Poly::new(&pos, &counts, &ix);
+        let colors = [
+            [0, 0, 0, 255],
+            [0, 0, 0, 255],
+            [0; 4],
+            [255; 4],
+            [255; 4],
+            [0; 4],
+        ];
+        p.colors = Attr::Vertex(&colors);
+        p.clockwise = true;
+        let own = [Some(grey), None];
+        p.face_materials = Some(&own);
+        let creases = Creases {
+            holes: vec![1],
+            ..Creases::default()
+        };
+        emit_smooth(&mut b, &p, &creases, &Affine::IDENTITY).unwrap();
+        let m = b.finish().unwrap();
+        assert_eq!(m.triangle_count(), 256 * 2);
+        assert_eq!(m.parts.len(), 1);
+        assert_eq!(m.parts[0].material, Some(grey));
+        assert!(m.bounds.max[0] < 1.01 && m.bounds.max[1] == 1.0);
+        assert!(m.normals.iter().all(|n| n[2] < -0.99));
+        assert!(m.notes.is_empty(), "{:?}", m.notes);
+    }
+
+    #[test]
+    fn creases_are_read_by_run_or_by_edge() {
+        let mut c = Creases {
+            runs: vec![1, 2, 3, 7, 8],
+            lengths: vec![3, 2],
+            sharpness: vec![2.0, 10.0],
+            ..Creases::default()
+        };
+        let inf = f64::INFINITY;
+        assert_eq!(c.edges(), [(1, 2, 2.0), (2, 3, 2.0), (7, 8, inf)]);
+        c.sharpness = vec![1.0, 2.0, 3.0];
+        assert_eq!(c.edges(), [(1, 2, 1.0), (2, 3, 2.0), (7, 8, 3.0)]);
+        c.lengths = vec![9];
+        assert!(c.edges().is_empty());
     }
 }

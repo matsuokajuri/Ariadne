@@ -1,15 +1,20 @@
-//! X3D (XML encoding, `.x3d`, `.x3dz`) and VRML 97 / X3D classic encoding (`.wrl`, `.wrz`,
-//! `.x3dv`, `.x3dvz`), gzipped or not. Both parse into one scene graph ([`scene`]) that one
+//! X3D (XML encoding, `.x3d`, `.x3dz`), VRML 97 / X3D classic encoding (`.wrl`, `.wrz`,
+//! `.x3dv`, `.x3dvz`), VRML 1.0 and Open Inventor's text files (`.iv`, see [`old`]),
+//! gzipped or not. Both parse into one scene graph ([`scene`]) that one
 //! walker turns into the mesh: grouping nodes (Transform with centre and scale orientation,
 //! Group, Collision, Switch by its choice, the first LOD level, Anchor, Billboard,
-//! StaticGroup, the CAD nodes), Shapes with their Appearance (Material, PhysicalMaterial,
+//! StaticGroup, the CAD and humanoid nodes), Shapes with their Appearance (Material, PhysicalMaterial,
 //! UnlitMaterial, TwoSidedMaterial; ImageTexture and PixelTexture with TextureTransform), DEF/USE, and
-//! Inline files from the model's own folder. Geometry is in [`geom`]. Text, NURBS and
-//! PROTO instances are not drawn (noted). Y is up, units are metres.
+//! Inline files from the model's own folder, prototypes ([`proto`], those of other files from
+//! that folder too). Geometry is in [`geom`]. Y is up, units are metres.
 
 mod classic;
 mod geom;
+mod nurbs;
+mod old;
+mod proto;
 mod scene;
+mod words;
 mod xmlenc;
 
 use std::collections::HashMap;
@@ -47,10 +52,13 @@ fn parse_into(bytes: &[u8], scene: &mut Scene, limits: &Limits) -> Result<Vec<u3
     let text = unpack(bytes, limits)?;
     let t = text.strip_prefix(&[0xef, 0xbb, 0xbf][..]).unwrap_or(&text);
     let t = t.trim_ascii_start();
-    if t.starts_with(b"#VRML V1.") {
-        return Err(Error::Unsupported(
-            "VRML 1.0 files are not supported; VRML 97 (2.0) and X3D are".into(),
-        ));
+    if t.starts_with(b"#Inventor V") {
+        let line = t.split(|c| *c == b'\n').next().unwrap_or_default();
+        if line.windows(6).any(|w| w == b"binary") {
+            return Err(Error::Unsupported(
+                "binary Open Inventor files are not read (only text ones)".into(),
+            ));
+        }
     }
     if t.starts_with(b"<") || t.starts_with(&[0xff, 0xfe]) || t.starts_with(&[0xfe, 0xff]) {
         let max_nodes = scene::MAX_NODES.saturating_sub(scene.nodes.len());
@@ -63,13 +71,82 @@ fn parse_into(bytes: &[u8], scene: &mut Scene, limits: &Limits) -> Result<Vec<u3
         }
         xmlenc::convert(&root, scene)
     } else {
-        classic::parse(t, scene)
+        let old = t.starts_with(b"#VRML V1.") || t.starts_with(b"#Inventor V");
+        let roots = classic::parse(t, scene, old)?;
+        if !old {
+            return Ok(roots);
+        }
+        let all = scene::SNode {
+            kind: OLD.into(),
+            name: None,
+            fields: vec![("children".into(), scene::Val::Nodes(roots))],
+        };
+        Ok(vec![scene.add(all)?])
     }
+}
+
+/// What holds the nodes of a VRML 1.0 file.
+const OLD: &str = "#1.0";
+
+/// The name of a file in the model's own folder; `None` for one anywhere else.
+fn beside(url: &str) -> Option<&str> {
+    let name = url.split('#').next().unwrap_or(url);
+    let name = name.strip_prefix("./").unwrap_or(name);
+    (!name.is_empty() && !name.contains(['/', '\\', ':'])).then_some(name)
+}
+
+/// Puts what prototypes stand for in the place of their instances.
+fn settle(
+    scene: &mut Scene,
+    roots: &mut [u32],
+    resolver: &dyn Resolver,
+    limits: &Limits,
+) -> Result<()> {
+    if scene.protos.is_empty() {
+        return Ok(());
+    }
+    let mut files = 0;
+    let mut load = |scene: &mut Scene, name: &str, urls: &[String]| {
+        for u in urls {
+            let Some(file) = beside(u).filter(|_| files < MAX_INLINES) else {
+                continue;
+            };
+            let Ok(bytes) = resolver.read(file, limits.max_side_file) else {
+                continue;
+            };
+            files += 1;
+            let mine = std::mem::take(&mut scene.protos);
+            let read = parse_into(&bytes, scene, limits);
+            let theirs = std::mem::replace(&mut scene.protos, mine);
+            if read.is_err() {
+                continue;
+            }
+            let wanted = u.split_once('#').map_or(name, |u| u.1);
+            let only = (theirs.len() == 1)
+                .then(|| theirs.values().next())
+                .flatten();
+            let own = theirs.get(wanted).or(only).cloned();
+            // It may be made of others there.
+            for (k, p) in theirs {
+                scene.protos.entry(k).or_insert(p);
+            }
+            if own.as_ref().is_some_and(|p| p.body.is_some()) {
+                return own;
+            }
+        }
+        None
+    };
+    let mut s = proto::Settle::new(scene, &mut load);
+    for r in roots {
+        *r = s.node(*r, 0)?;
+    }
+    Ok(())
 }
 
 fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     let mut scene = Scene::default();
-    let roots = parse_into(bytes, &mut scene, limits)?;
+    let mut roots = parse_into(bytes, &mut scene, limits)?;
+    settle(&mut scene, &mut roots, resolver, limits)?;
     let mut b = Builder::new(limits);
     b.up = Up::Y;
     b.unit = Unit::Metre;
@@ -180,10 +257,14 @@ fn scaling(s: [f64; 3]) -> Affine {
 
 /// A Transform's matrix: `T × C × R × SR × S × −SR × −C`.
 fn transform_of(sc: &Scene, n: u32) -> Affine {
+    transform_with(sc, n, "scale")
+}
+
+fn transform_with(sc: &Scene, n: u32, scale: &str) -> Affine {
     let t = sc.vec(n, "translation", [0.0; 3]);
     let c = sc.vec(n, "center", [0.0; 3]);
     let r = sc.vec(n, "rotation", [0.0, 0.0, 1.0, 0.0]);
-    let s = sc.vec(n, "scale", [1.0; 3]);
+    let s = sc.vec(n, scale, [1.0; 3]);
     let so = sc.vec(n, "scaleOrientation", [0.0, 0.0, 1.0, 0.0]);
     let neg = |v: [f64; 3]| v.map(|x| -x);
     translate(t)
@@ -222,16 +303,34 @@ impl Walk<'_> {
         let sc = &self.scene;
         let kind = sc.kind(n).to_owned();
         match kind.as_str() {
-            "Transform" | "CADPart" => {
+            "Transform" | "CADPart" | "HAnimJoint" | "HAnimSite" | "EspduTransform" => {
                 let x = xf.then_after(&transform_of(sc, n));
                 let kids = sc.nodes(n, "children");
                 self.walk_all(kids, &x, depth)
             }
             "Group" | "StaticGroup" | "Collision" | "Anchor" | "Billboard" | "CADAssembly"
-            | "CADLayer" | "Scene" | "LayerSet" | "Layer" => {
+            | "CADLayer" | "Scene" | "LayerSet" | "Layer" | "LayoutLayer" | "LayoutGroup"
+            | "ScreenGroup" | "PickableGroup" | "Viewport" | "HAnimSegment" => {
                 let mut kids = sc.nodes(n, "children");
                 kids.extend(sc.nodes(n, "layers"));
                 self.walk_all(kids, xf, depth)
+            }
+            "HAnimHumanoid" => {
+                let x = xf.then_after(&transform_of(sc, n));
+                let mut kids = sc.nodes(n, "skeleton");
+                if kids.is_empty() {
+                    kids = sc.nodes(n, "humanoidBody");
+                }
+                kids.extend(sc.nodes(n, "skin"));
+                self.walk_all(kids, &x, depth)
+            }
+            OLD => {
+                let kids = sc.nodes(n, "children");
+                let mut st = old::State::new(xf);
+                for k in kids {
+                    self.old(k, &mut st, depth + 1)?;
+                }
+                Ok(())
             }
             "CADFace" => {
                 let kids = sc.nodes(n, "shape");
@@ -260,7 +359,7 @@ impl Walk<'_> {
             }
             "Shape" => self.shape(n, xf),
             "Inline" => self.inline(n, xf, depth),
-            _ if sc.protos.contains(&kind) => {
+            _ if sc.protos.contains_key(&kind) => {
                 self.skip("PROTO instances are not shown");
                 Ok(())
             }
@@ -280,7 +379,7 @@ impl Walk<'_> {
             let what = match self.scene.kind(g) {
                 "Text" => "text is not shown",
                 k if k.starts_with("Nurbs") => "NURBS surfaces are not shown",
-                k if self.scene.protos.contains(k) => "PROTO instances are not shown",
+                k if self.scene.protos.contains_key(k) => "PROTO instances are not shown",
                 _ => "some geometry types are not shown",
             };
             self.skip(what);
@@ -364,6 +463,7 @@ impl Walk<'_> {
             material,
             tex,
             line,
+            textured: texture.is_some(),
         };
         self.looks.insert(a, look);
         look
@@ -460,16 +560,11 @@ impl Walk<'_> {
         let urls = self.scene.strings(n, "url");
         let mut outside = false;
         for u in &urls {
-            let name = u.split('#').next().unwrap_or(u);
-            let name = name.strip_prefix("./").unwrap_or(name);
-            if name.is_empty() {
-                continue;
-            }
             // Same folder only: no folders, no URLs, no absolute paths.
-            if name.contains(['/', '\\', ':']) {
-                outside = true;
+            let Some(name) = beside(u) else {
+                outside |= !u.starts_with('#') && !u.is_empty();
                 continue;
-            }
+            };
             if self.inline_stack.iter().any(|s| s == name) {
                 self.skip("an Inline file includes itself");
                 return Ok(());
@@ -481,7 +576,12 @@ impl Walk<'_> {
                         continue;
                     };
                     self.inlines += 1;
-                    let roots = match parse_into(&bytes, &mut self.scene, &self.limits) {
+                    let roots = parse_into(&bytes, &mut self.scene, &self.limits);
+                    let roots = roots.and_then(|mut r| {
+                        settle(&mut self.scene, &mut r, self.resolver, &self.limits)?;
+                        Ok(r)
+                    });
+                    let roots = match roots {
                         Ok(r) => r,
                         Err(Error::TooLarge(m)) => return Err(Error::TooLarge(m)),
                         Err(_) => {

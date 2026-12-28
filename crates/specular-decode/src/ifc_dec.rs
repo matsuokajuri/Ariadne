@@ -1,19 +1,28 @@
 //! IFC building models (IFC2x3, IFC4, IFC4x3; `.ifc` and `.ifczip`) through Specular's own
 //! reader ([`specular_mesh::ifc`]), shown by the mesh viewer. Advanced B-reps (NURBS) are
 //! tessellated by OpenCASCADE in the sandboxed decode host when it is installed and on
-//! ([`crate::occt_dec`]); otherwise their plane faces are drawn and a note says so. The
+//! ([`crate::occt_dec`]), else by the tessellator the application set ([`set_tessellator`]);
+//! with neither, their plane faces are drawn and a note says so. The
 //! file's header, the model's facts and its spatial tree (site, building, storeys and what
 //! each holds) go to the info panel.
 //!
 //! The model is built on the loader thread (elements in parallel), never the window's; its
 //! memory is reserved from the decode budget for the time it takes.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use specular_core::Source;
 use specular_mesh::ifc::{BrepTessellator, Tessellation};
 
 use crate::{DecodeError, Format, HeaderFacts, Result, Session};
+
+static OWN: OnceLock<&'static dyn BrepTessellator> = OnceLock::new();
+
+/// Sets what divides advanced B-reps into triangles where OpenCASCADE is not there; the
+/// first one set stays.
+pub fn set_tessellator(t: &'static dyn BrepTessellator) {
+    let _ = OWN.set(t);
+}
 
 /// OpenCASCADE as the IFC reader's tessellator.
 struct Occt;
@@ -60,7 +69,7 @@ pub(crate) fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
     let tess: Option<&dyn BrepTessellator> = if crate::occt_dec::available() {
         Some(&occt)
     } else {
-        None
+        OWN.get().copied()
     };
     let model =
         specular_mesh::ifc::read(bytes, &specular_mesh::Limits::default(), tess).map_err(|e| {

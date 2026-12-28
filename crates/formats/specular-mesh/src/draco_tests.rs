@@ -135,6 +135,21 @@ fn a_sequential_file() {
 }
 
 #[test]
+fn files_of_their_own() {
+    let m = read(&by_hand(), &Limits::default()).unwrap();
+    assert_eq!(m.triangle_count(), 2);
+    let c = m.colors.as_ref().unwrap();
+    assert_eq!((c[0], c[3]), ([255, 0, 0, 255], [0, 0, 255, 255]));
+    let m = read(TORUS, &Limits::default()).unwrap();
+    assert!(m.uvs.is_some() && m.triangle_count() == open(TORUS).faces.len());
+    // The same points without the faces.
+    let mut cloud = b"DRACO\x02\x03\x00\x00\x00\x00\x04\x00\x00\x00".to_vec();
+    cloud.extend(&by_hand()[20..]);
+    let m = read(&cloud, &Limits::default()).unwrap();
+    assert_eq!((m.thin.points, m.thin.segments), (4, 0));
+}
+
+#[test]
 fn damaged_files_are_errors_not_panics() {
     let hand = by_hand();
     let limits = Limits {

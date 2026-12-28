@@ -312,7 +312,7 @@ impl<'a> Ctx<'a> {
                     let s = self.planar_advanced(id);
                     if s.as_ref().is_none_or(Shape::is_empty) {
                         self.note(
-                            "advanced B-reps (curved surfaces) not drawn: OpenCASCADE is needed",
+                            "advanced B-reps (curved surfaces) not drawn: a tessellator is needed",
                         );
                     }
                     one(s)
@@ -635,7 +635,7 @@ impl<'a> Ctx<'a> {
             s.append(&t);
         }
         if skipped {
-            self.note("curved faces of advanced B-reps not drawn: OpenCASCADE is needed");
+            self.note("curved faces of advanced B-reps not drawn: a tessellator is needed");
         }
         s.closed = solid::is_closed(&s);
         Some(s)
@@ -1573,7 +1573,7 @@ pub fn read(bytes: &[u8], limits: &Limits, tess: Option<&dyn BrepTessellator>) -
                     Ok(tes) => {
                         if tes.faces_unmeshed > 0 {
                             ctx.note(format!(
-                                "advanced B-rep faces OpenCASCADE could not mesh: {}",
+                                "advanced B-rep faces that could not be divided into triangles: {}",
                                 tes.faces_unmeshed
                             ));
                         }

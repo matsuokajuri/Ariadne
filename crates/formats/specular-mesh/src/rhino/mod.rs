@@ -4,14 +4,16 @@
 //! distinct colour; vertex colours where a mesh has them). The archive's preview image
 //! ([`preview_bmp`]) and its properties ([`facts`]) are read without the geometry.
 //!
-//! NURBS surfaces, polysurfaces and SubD objects without saved meshes are not tessellated:
-//! they are counted in the notes, and a model with nothing else is refused with the reason.
-//! Curves, points, annotations and lights are not drawn. Rhino 1 archives are refused.
+//! Surfaces, polysurfaces and extrusions without saved meshes are divided into triangles here
+//! ([`shapes`]); curves and points are drawn as lines and dots. SubD objects, annotations and
+//! hatches are not drawn: they are counted in the notes, and a model with nothing else is
+//! refused with the reason. Rhino 1 archives are refused.
 //! Z is up; the file's unit is kept (units the mesh model has no name for are scaled to one
 //! it has).
 
 mod archive;
 mod objects;
+mod shapes;
 #[cfg(test)]
 mod tests;
 
@@ -21,11 +23,14 @@ use archive::{Cur, Header, Uuid};
 use objects::{Attributes, Layer, Mat, Properties, RMesh};
 
 use crate::builder::{Affine, Builder, apply3, srgb_to_linear};
+use crate::curved::geom::P;
+use crate::curved::mesh::Patch;
+use crate::strokes::PLAIN;
 use crate::{Error, Limits, Material, Mesh, Result, Unit, Up};
 
-/// The refusal for a model whose surfaces have no saved meshes.
-pub const NO_RENDER_MESHES: &str = "this Rhino model has only NURBS surfaces without saved \
-     render meshes; save it in Rhino with render meshes (Save Small off) to view it";
+/// The refusal for a model whose surfaces have no saved meshes and could not be read.
+pub const NO_RENDER_MESHES: &str = "this Rhino model has no saved render meshes, and its \
+     surfaces have edges that make no sense";
 
 /// The refusal for a model of SubD objects only.
 pub const SUBD_ONLY: &str = "this Rhino model has only SubD objects, which are not shown yet; \
@@ -196,37 +201,63 @@ fn object_record(body: Cur<'_>, v5: bool) -> Result<Obj<'_>> {
 
 /// What an object draws.
 enum Geo {
-    Meshes(Vec<RMesh>),
+    /// Meshes as saved, triangles made here, and how many surfaces could not be made out.
+    Meshes(Vec<RMesh>, Vec<Patch>, usize),
+    Line(Vec<P>),
+    Dots(Vec<P>, Vec<[u8; 4]>),
     Instance(Uuid, [f64; 16]),
-    /// A surface or polysurface without a saved mesh.
-    Unmeshed,
     /// A SubD object (Rhino saves no mesh with it).
     Subd,
-    /// Curves, points, annotations…
+    /// Annotations, hatches…
     NotDrawn,
+    /// Lights, clipping planes, views on a layout: nothing to see.
+    Nothing,
 }
 
-fn geometry(o: &Obj, limits: &Limits) -> Result<Geo> {
+/// The faces divided into triangles, and those saved with meshes as these.
+fn made(ready: Vec<RMesh>, faces: Vec<Option<crate::curved::mesh::Face>>) -> Geo {
+    let whole: Vec<_> = faces.into_iter().collect();
+    let asked = whole.len();
+    let good: Vec<_> = whole.into_iter().flatten().collect();
+    let patches: Vec<Patch> = crate::curved::patches(&good)
+        .into_iter()
+        .flatten()
+        .collect();
+    let lost = asked - patches.len();
+    Geo::Meshes(ready, patches, lost)
+}
+
+fn geometry(o: &Obj, age: shapes::Age, limits: &Limits) -> Result<Geo> {
     let (Some(class), Some(data)) = (o.class, o.data) else {
         return Ok(Geo::NotDrawn);
     };
     let mut d = data;
     if class == objects::MESH {
-        return Ok(Geo::Meshes(vec![objects::read_mesh(&mut d, limits)?]));
+        let m = objects::read_mesh(&mut d, limits)?;
+        return Ok(Geo::Meshes(vec![m], Vec::new(), 0));
     }
     if objects::BREPS.contains(&class) {
-        let b = objects::read_brep(&mut d, limits, true)?;
-        return Ok(if b.is_empty() {
-            Geo::Unmeshed
-        } else {
-            Geo::Meshes(b)
-        });
+        let saved = objects::read_brep(&mut d, limits, true)?;
+        let lack: Vec<bool> = saved.iter().map(Option::is_none).collect();
+        let saved: Vec<RMesh> = saved.into_iter().flatten().collect();
+        // Only what has no mesh of its own.
+        let faces = match lack.contains(&true) {
+            true => match shapes::brep(&mut data.clone(), age) {
+                Ok(f) => (f.into_iter().zip(&lack))
+                    .filter_map(|(f, lack)| lack.then_some(f))
+                    .collect(),
+                Err(_) => lack.iter().filter(|l| **l).map(|_| None).collect(),
+            },
+            false => Vec::new(),
+        };
+        return Ok(made(saved, faces));
     }
     if class == objects::EXTRUSION {
-        return Ok(match objects::read_extrusion(&mut d, limits, true)? {
-            Some(m) => Geo::Meshes(vec![m]),
-            None => Geo::Unmeshed,
-        });
+        // One without a cache of meshes is as good as one with an empty one.
+        if let Ok(Some(m)) = objects::read_extrusion(&mut d, limits, true) {
+            return Ok(Geo::Meshes(vec![m], Vec::new(), 0));
+        }
+        return Ok(made(Vec::new(), shapes::extrusion(&mut data.clone())?));
     }
     if class == objects::INSTANCE_REF {
         let (id, x) = objects::read_instance_ref(&mut d)?;
@@ -235,10 +266,22 @@ fn geometry(o: &Obj, limits: &Limits) -> Result<Geo> {
     if class == objects::SUBD || o.kind == kind::SUBD {
         return Ok(Geo::Subd);
     }
-    if o.kind == kind::SURFACE {
-        return Ok(Geo::Unmeshed);
+    match o.kind {
+        kind::SURFACE => Ok(match shapes::surface_face(class, &mut d)? {
+            Some(f) => made(Vec::new(), vec![Some(f)]),
+            None => Geo::Meshes(Vec::new(), Vec::new(), 1),
+        }),
+        kind::CURVE => Ok(match shapes::curve(class, &mut d, 0)? {
+            Some(c) => Geo::Line(c.points()),
+            None => Geo::NotDrawn,
+        }),
+        kind::POINT | kind::POINTSET => {
+            let (at, colours) = shapes::dots(class, &mut d)?;
+            Ok(Geo::Dots(at, colours))
+        }
+        kind::LIGHT | kind::DETAIL | kind::CLIPPLANE => Ok(Geo::Nothing),
+        _ => Ok(Geo::NotDrawn),
     }
-    Ok(Geo::NotDrawn)
 }
 
 /// The unit, and the factor taking the file's coordinates to it.
@@ -427,15 +470,14 @@ impl Emit<'_, '_> {
         if let Some(g) = self.geo.get(&i) {
             return g.clone();
         }
-        let g = match geometry(&self.f.objects[i], &self.limits) {
+        let age = shapes::Age {
+            ranges: self.f.header.raw >= 3 && self.f.props.opennurbs >= 200_206_180,
+        };
+        let g = match geometry(&self.f.objects[i], age, &self.limits) {
             Ok(g) => g,
-            Err(Error::TooLarge(_)) => {
-                self.damaged += 1;
-                Geo::NotDrawn
-            }
             Err(_) => {
                 self.damaged += 1;
-                Geo::NotDrawn
+                Geo::Nothing
             }
         };
         let g = std::rc::Rc::new(g);
@@ -448,7 +490,8 @@ impl Emit<'_, '_> {
         let look = self.look(&a, parent);
         let geo = self.geometry(i);
         match &*geo {
-            Geo::Meshes(ms) => {
+            Geo::Meshes(ms, patches, lost) => {
+                self.unmeshed += lost;
                 let name = self
                     .material_name(&a)
                     .or_else(|| Some(a.name.trim().to_owned()).filter(|n| !n.is_empty()))
@@ -459,6 +502,21 @@ impl Emit<'_, '_> {
                 for mesh in ms {
                     self.mesh(mesh, xf)?;
                 }
+                for p in patches {
+                    crate::curved::add(&mut self.b, p, xf)?;
+                }
+            }
+            Geo::Line(at) => {
+                let at = at.iter().map(|p| self.b.near.place(xf.exact(*p))).collect();
+                self.b.strokes.line(at, Vec::new(), Self::ink(look));
+            }
+            Geo::Dots(at, colours) => {
+                let at = at.iter().map(|p| self.b.near.place(xf.exact(*p))).collect();
+                let base = match colours.is_empty() {
+                    true => Self::ink(look),
+                    false => [1.0; 4],
+                };
+                self.b.strokes.dots(at, colours.clone(), base);
             }
             Geo::Instance(idef, x) => {
                 // Too deep, a definition that holds itself, or too many placements in all
@@ -495,11 +553,19 @@ impl Emit<'_, '_> {
                 }
                 self.open_blocks.pop();
             }
-            Geo::Unmeshed => self.unmeshed += 1,
             Geo::Subd => self.subd += 1,
             Geo::NotDrawn => self.not_drawn += 1,
+            Geo::Nothing => {}
         }
         Ok(())
+    }
+
+    /// The colour of a line or point.
+    fn ink(look: Look) -> [f32; 4] {
+        let lin = |v: u8| srgb_to_linear(f32::from(v) / 255.0);
+        look.map_or(PLAIN, |[r, g, b, a]| {
+            [lin(r), lin(g), lin(b), f32::from(a) / 255.0]
+        })
     }
 
     fn mesh(&mut self, m: &RMesh, xf: &Affine) -> Result<()> {
@@ -509,7 +575,7 @@ impl Emit<'_, '_> {
         }
         self.b.reserve_vertices(nv)?;
         self.b.reserve_triangles(m.triangles())?;
-        let nm = xf.normal_matrix();
+        let nm = xf.normals();
         let flip = xf.det() < 0.0;
         let base = self.b.vertex_count();
         for (k, &p) in m.v.iter().enumerate() {
@@ -600,7 +666,7 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         deep,
         ..
     } = e;
-    if b.triangle_count() == 0 {
+    if b.triangle_count() == 0 && b.strokes.is_empty() {
         let reason = if unmeshed > 0 {
             NO_RENDER_MESHES.to_owned()
         } else if subd > 0 {
@@ -610,7 +676,7 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
                 "{damaged} damaged records and nothing to show"
             )));
         } else if not_drawn > 0 {
-            "this Rhino model has no surfaces or meshes, only curves, points or annotations"
+            "this Rhino model has no surfaces, meshes or curves, only annotations or hatches"
                 .to_owned()
         } else if hidden > 0 {
             "every object in this Rhino model is hidden".to_owned()
@@ -621,16 +687,14 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
     }
     if unmeshed > 0 {
         b.note(format!(
-            "{unmeshed} surfaces or polysurfaces have no saved render mesh and are not shown"
+            "{unmeshed} surfaces have edges that make no sense and are not shown"
         ));
     }
     if subd > 0 {
         b.note(format!("{subd} SubD objects are not shown yet"));
     }
     if not_drawn > 0 {
-        b.note(format!(
-            "{not_drawn} curves, points, annotations or lights are not drawn"
-        ));
+        b.note(format!("{not_drawn} annotations or hatches are not drawn"));
     }
     if hidden > 0 {
         b.note(format!("{hidden} hidden objects are not shown"));
@@ -800,7 +864,7 @@ pub fn facts(bytes: &[u8]) -> Vec<(String, String)> {
             continue;
         };
         let has = if objects::BREPS.contains(&class) {
-            objects::read_brep(&mut d, &limits, false).map(|b| !b.is_empty())
+            objects::read_brep(&mut d, &limits, false).map(|b| b.iter().any(Option::is_some))
         } else if class == objects::EXTRUSION {
             objects::read_extrusion(&mut d, &limits, false).map(|m| m.is_some())
         } else {

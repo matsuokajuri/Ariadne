@@ -11,29 +11,25 @@ use specular_core::Source;
 use specular_decode::{DecodeError, Format, HeaderFacts, Result, Session};
 use specular_mesh::{Bounds, Material, Mesh, Part, Unit, Up};
 
-pub(crate) mod geom;
 mod iges;
-mod mesh;
 mod p21;
 mod step;
+
+pub(crate) use specular_mesh::curved::geom;
+use specular_mesh::curved::{FINE, TURN, extent, mesh, patch};
 
 use geom::{P, Place, dist};
 use mesh::{Face, Patch};
 
 type Colour = [f32; 4];
 
-/// 弯的地方每一步最多拐多少（弧度），离真正的曲面最多差多少（和自己的大小比）。
-const TURN: f64 = 0.3;
-const FINE: f64 = 0.0015;
-/// 和整个模型比，再细就看不出来了。
-const FLOOR: f64 = 1e-5;
 const MOST_TRIANGLES: usize = 40_000_000;
 
 #[derive(Debug, Default)]
 struct Shape {
     faces: Vec<(Face, Option<Colour>)>,
     /// 文件里已经分好的三角形。
-    ready: Vec<(Patch, Option<Colour>)>,
+    ready: Painting,
     /// 单独的线。整个文件都没有面时才画。
     lines: Vec<(Vec<P>, Option<Colour>)>,
 }
@@ -61,7 +57,12 @@ pub struct Model {
     title: Option<String>,
     system: Option<String>,
     notes: Vec<String>,
+    /// 读不懂的面。
+    missed: usize,
 }
+
+/// 一个形状的三角形和颜色。
+type Painting = Vec<(Patch, Option<Colour>)>;
 
 pub fn is_solid(ext: &str) -> bool {
     matches!(ext, "stp" | "step" | "p21" | "igs" | "iges")
@@ -123,30 +124,43 @@ fn linear(c: Colour) -> Colour {
     [l(c[0]), l(c[1]), l(c[2]), c[3]]
 }
 
-fn build(mut m: Model) -> Result<Mesh> {
-    if m.shapes
-        .iter()
-        .all(|s| s.faces.is_empty() && s.ready.is_empty())
-    {
-        wires(&mut m);
+/// IFC 建筑模型里的精确曲面：解析库把它们改写成 STEP 交过来，这里读出来分成三角形。
+pub(crate) struct ForIfc;
+
+impl specular_mesh::ifc::BrepTessellator for ForIfc {
+    fn tessellate(
+        &self,
+        step: &[u8],
+    ) -> std::result::Result<specular_mesh::ifc::Tessellation, String> {
+        let mut m = step::read(step).ok_or("not a STEP file")?;
+        let (patches, lost) = triangles(&mut m);
+        let mut o = specular_mesh::ifc::Tessellation {
+            // 写进去的单位是米，读出来是毫米。
+            metres_per_unit: 0.001,
+            faces_unmeshed: (lost + m.missed) as u32,
+            ..Default::default()
+        };
+        for u in &m.uses {
+            let (mut at, mut tri) = (vec![], vec![]);
+            for (p, _) in &patches[u.shape] {
+                let base = at.len() as u32;
+                at.extend(p.at.iter().map(|q| u.place.at(*q).map(|v| v as f32)));
+                tri.extend(p.tri.iter().flatten().map(|i| base + i));
+            }
+            o.parts.push((u.name.clone().unwrap_or_default(), at, tri));
+        }
+        Ok(o)
     }
+}
+
+/// 每个形状的三角形，和理不顺的面有几个。
+fn triangles(m: &mut Model) -> (Vec<Painting>, usize) {
     let sizes: Vec<f64> = m
         .shapes
         .iter()
         .map(|s| {
-            let (mut a, mut b) = ([f64::MAX; 3], [f64::MIN; 3]);
-            let points = s
-                .faces
-                .iter()
-                .flat_map(|f| f.0.loops.iter().flatten())
-                .chain(s.ready.iter().flat_map(|p| &p.0.at));
-            for p in points {
-                for i in 0..3 {
-                    a[i] = a[i].min(p[i]);
-                    b[i] = b[i].max(p[i]);
-                }
-            }
-            if a[0] > b[0] { 1.0 } else { dist(a, b) }
+            let edges = s.faces.iter().flat_map(|f| f.0.loops.iter().flatten());
+            extent(edges.chain(s.ready.iter().flat_map(|p| &p.0.at)))
         })
         .collect();
     // 所有零件的面一起分，核都用上；大的面不会拖住别的。
@@ -158,19 +172,10 @@ fn build(mut m: Model) -> Result<Mesh> {
         .collect();
     let done: Vec<Option<Patch>> = jobs
         .par_iter()
-        .map(|&(i, j)| {
-            let f = &m.shapes[i].faces[j].0;
-            let own = f
-                .loops
-                .iter()
-                .flatten()
-                .fold(0.0, |d: f64, p| d.max(dist(*p, f.loops[0][0])));
-            let own = if own > 0.0 { own } else { f.surface.size() };
-            mesh::mesh(f, (own * FINE * 0.4).max(sizes[i] * FLOOR), TURN)
-        })
+        .map(|&(i, j)| patch(&m.shapes[i].faces[j].0, sizes[i]))
         .collect();
     let mut lost = 0;
-    let mut patches: Vec<Vec<(Patch, Option<Colour>)>> = m
+    let mut patches: Vec<Painting> = m
         .shapes
         .iter_mut()
         .map(|s| std::mem::take(&mut s.ready))
@@ -181,6 +186,17 @@ fn build(mut m: Model) -> Result<Mesh> {
             None => lost += 1,
         }
     }
+    (patches, lost)
+}
+
+fn build(mut m: Model) -> Result<Mesh> {
+    if m.shapes
+        .iter()
+        .all(|s| s.faces.is_empty() && s.ready.is_empty())
+    {
+        wires(&mut m);
+    }
+    let (patches, lost) = triangles(&mut m);
     if lost > 0 {
         let told = tf!("{n} 个面的边界无效，未显示", n = lost);
         m.notes.push(crate::partial::own(told));
@@ -342,3 +358,6 @@ fn centre(list: &[Painted<'_>]) -> P {
         [0.0; 3]
     }
 }
+
+#[cfg(test)]
+mod tests;

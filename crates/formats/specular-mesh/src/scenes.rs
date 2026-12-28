@@ -2,9 +2,6 @@
 //!
 //! - AC3D (`.ac`, "AC3Db"): materials, then nested objects with a location, a rotation
 //!   matrix, vertices and surfaces (polygons fanned, lines) naming a material.
-//! - DirectX text (`.x`, "xof 0302txt"/"0303txt"): Frames with FrameTransformMatrix around
-//!   Meshes (vertices, faces, MeshNormals, MeshTextureCoords, MeshMaterialList with
-//!   Material colours). Binary and compressed `.x` files are refused by name.
 //! - BioVision motion capture (`.bvh`): the skeleton in its rest pose, each bone drawn as a
 //!   thin box from its joint to the next; the motion is not played.
 
@@ -14,10 +11,6 @@ use crate::{Limits, Material, Mesh, Result, Up, bad};
 
 pub(crate) fn is_ac3d(d: &[u8]) -> bool {
     d.starts_with(b"AC3D")
-}
-
-pub(crate) fn is_x(d: &[u8]) -> bool {
-    d.starts_with(b"xof 03")
 }
 
 pub(crate) fn is_bvh(d: &[u8]) -> bool {
@@ -30,7 +23,7 @@ fn num(s: &str) -> f32 {
 }
 
 /// A 4×4 row-major matrix as the builder's affine (row vectors: p' = p M).
-fn affine_rows(m: &[f32; 16]) -> Affine {
+pub(crate) fn affine_rows(m: &[f32; 16]) -> Affine {
     let mut a = Affine::IDENTITY;
     for r in 0..3 {
         for c in 0..3 {
@@ -256,291 +249,6 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
     b.finish()
 }
 
-// ---------------------------------------------------------------- DirectX .x
-
-/// A node of a `.x` file: its template name, its own name and its data tokens.
-struct XNode {
-    kind: String,
-    data: Vec<String>,
-    kids: Vec<XNode>,
-}
-
-fn x_tokens(t: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut chars = t.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '#' => {
-                for c in chars.by_ref() {
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            }
-            '/' if chars.peek() == Some(&'/') => {
-                for c in chars.by_ref() {
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            }
-            '{' | '}' => {
-                if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                }
-                out.push(c.to_string());
-            }
-            ';' | ',' => {
-                if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                }
-            }
-            c if c.is_whitespace() => {
-                if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                }
-            }
-            '"' => {
-                cur.clear();
-                for c in chars.by_ref() {
-                    if c == '"' {
-                        break;
-                    }
-                    cur.push(c);
-                }
-                out.push(std::mem::take(&mut cur));
-            }
-            c => cur.push(c),
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
-/// Parses the top-level `kind [name] { data… children… }` nodes (templates skipped).
-fn x_nodes(toks: &[String], at: &mut usize, out: &mut Vec<XNode>) {
-    while *at < toks.len() {
-        let opens = toks.get(*at + 1).is_some_and(|t| t == "{")
-            || (toks.get(*at + 2).is_some_and(|t| t == "{") && toks[*at].parse::<f64>().is_err());
-        if !opens {
-            *at += 1;
-            continue;
-        }
-        if toks[*at] == "template" {
-            while toks.get(*at).is_some_and(|t| t != "{") {
-                *at += 1;
-            }
-            let mut level = 0;
-            while *at < toks.len() {
-                match toks[*at].as_str() {
-                    "{" => level += 1,
-                    "}" => level -= 1,
-                    _ => {}
-                }
-                *at += 1;
-                if level == 0 {
-                    break;
-                }
-            }
-            continue;
-        }
-        x_nodes_one(toks, at, 0, out);
-    }
-}
-
-/// Parses one node at `toks[*at]`.
-fn x_nodes_one(slice: &[String], at: &mut usize, depth: usize, out: &mut Vec<XNode>) {
-    let mut local = *at;
-    let brace = if slice.get(local + 1).is_some_and(|t| t == "{") {
-        local + 1
-    } else {
-        local + 2
-    };
-    let kind = slice[local].clone();
-    local = brace + 1;
-    let mut node = XNode {
-        kind,
-        data: Vec::new(),
-        kids: Vec::new(),
-    };
-    while let Some(t) = slice.get(local) {
-        if t == "}" {
-            local += 1;
-            break;
-        }
-        if slice.get(local + 1).is_some_and(|t| t == "{")
-            || (slice.get(local + 2).is_some_and(|t| t == "{") && t.parse::<f64>().is_err())
-        {
-            if depth < 64 {
-                x_nodes_one(slice, &mut local, depth + 1, &mut node.kids);
-            } else {
-                local += 1;
-            }
-            continue;
-        }
-        if t == "{" {
-            local += 1;
-            while slice.get(local).is_some_and(|t| t != "}") {
-                local += 1;
-            }
-            local += 1;
-            continue;
-        }
-        node.data.push(t.clone());
-        local += 1;
-    }
-    out.push(node);
-    *at = local;
-}
-
-fn x_mesh(n: &XNode, m: &Affine, b: &mut Builder, mats: &mut Vec<Material>) -> Result<()> {
-    let f = |s: &String| s.parse::<f32>().unwrap_or(0.0);
-    let d = &n.data;
-    let nv: usize = d.first().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let mut at = 1;
-    let mut pos = Vec::with_capacity(nv.min(1 << 20));
-    for _ in 0..nv {
-        let Some(v) = d.get(at..at + 3) else {
-            return bad(".x vertices");
-        };
-        pos.push([f(&v[0]), f(&v[1]), f(&v[2])]);
-        at += 3;
-    }
-    let nf: usize = d.get(at).and_then(|v| v.parse().ok()).unwrap_or(0);
-    at += 1;
-    let mut faces = Vec::with_capacity(nf.min(1 << 20));
-    for _ in 0..nf {
-        let k: usize = d.get(at).and_then(|v| v.parse().ok()).unwrap_or(0);
-        let Some(ix) = d.get(at + 1..at + 1 + k) else {
-            return bad(".x faces");
-        };
-        faces.push(
-            ix.iter()
-                .map(|v| v.parse::<usize>().unwrap_or(0))
-                .collect::<Vec<_>>(),
-        );
-        at += 1 + k;
-    }
-    let mut uvs: Option<Vec<[f32; 2]>> = None;
-    let mut face_mat: Vec<u32> = Vec::new();
-    let base = mats.len() as u32;
-    for k in &n.kids {
-        match k.kind.as_str() {
-            "MeshTextureCoords" => {
-                let c: usize = k.data.first().and_then(|v| v.parse().ok()).unwrap_or(0);
-                uvs = Some(
-                    (0..c)
-                        .map(|i| {
-                            [
-                                f(&k.data[1 + 2 * i.min((k.data.len() - 1) / 2)]),
-                                k.data.get(2 + 2 * i).map_or(0.0, f),
-                            ]
-                        })
-                        .collect(),
-                );
-            }
-            "MeshMaterialList" => {
-                let nfi: usize = k.data.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
-                face_mat = (0..nfi)
-                    .map(|i| k.data.get(2 + i).and_then(|v| v.parse().ok()).unwrap_or(0))
-                    .collect();
-                for mk in k.kids.iter().filter(|c| c.kind == "Material") {
-                    let c: Vec<f32> = mk.data.iter().take(4).map(f).collect();
-                    mats.push(Material {
-                        name: String::new(),
-                        base_color: [
-                            c.first().copied().unwrap_or(0.8),
-                            c.get(1).copied().unwrap_or(0.8),
-                            c.get(2).copied().unwrap_or(0.8),
-                            c.get(3).copied().unwrap_or(1.0),
-                        ],
-                        texture: None,
-                        ..Material::default()
-                    });
-                }
-            }
-            _ => {}
-        }
-    }
-    let nmats = mats.len() as u32;
-    let mut index = Vec::with_capacity(pos.len());
-    for (i, p) in pos.iter().enumerate() {
-        let uv = uvs.as_ref().and_then(|u| u.get(i)).copied();
-        let p = b.near.place(m.exact(p.map(f64::from)));
-        index.push(b.vertex(p, None, None, uv)?);
-    }
-    // Direct3D winds clockwise (left-handed): reverse for counter-clockwise.
-    for (fi, face) in faces.iter().enumerate() {
-        let mat = face_mat
-            .get(fi)
-            .or(face_mat.last())
-            .map(|&k| base + k)
-            .filter(|&k| k < nmats);
-        b.material(mat);
-        let idx: Vec<u32> = face.iter().filter_map(|&k| index.get(k).copied()).collect();
-        for k in 1..idx.len().saturating_sub(1) {
-            b.triangle(idx[0], idx[k + 1], idx[k])?;
-        }
-    }
-    Ok(())
-}
-
-fn x_walk(
-    nodes: &[XNode],
-    m: &Affine,
-    b: &mut Builder,
-    mats: &mut Vec<Material>,
-    depth: usize,
-) -> Result<()> {
-    for n in nodes {
-        match n.kind.as_str() {
-            "Frame" if depth < 64 => {
-                let own = n
-                    .kids
-                    .iter()
-                    .find(|k| k.kind == "FrameTransformMatrix")
-                    .and_then(|k| {
-                        let v: Vec<f32> = k.data.iter().filter_map(|s| s.parse().ok()).collect();
-                        (v.len() >= 16).then(|| {
-                            let mut a = [0f32; 16];
-                            a.copy_from_slice(&v[..16]);
-                            affine_rows(&a)
-                        })
-                    })
-                    .unwrap_or(Affine::IDENTITY);
-                let mm = m.then_after(&own);
-                x_walk(&n.kids, &mm, b, mats, depth + 1)?;
-            }
-            "Mesh" => x_mesh(n, m, b, mats)?,
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn read_x(d: &[u8], limits: &Limits) -> Result<Mesh> {
-    let format = d.get(8..12).unwrap_or_default();
-    if format != b"txt " {
-        return bad("binary and compressed DirectX .x files are not read (only text ones)");
-    }
-    let text = String::from_utf8_lossy(&d[16.min(d.len())..]);
-    let toks = x_tokens(&text);
-    let mut nodes = Vec::new();
-    let mut at = 0;
-    x_nodes(&toks, &mut at, &mut nodes);
-    let mut b = Builder::new(limits);
-    let mut mats = Vec::new();
-    x_walk(&nodes, &Affine::IDENTITY, &mut b, &mut mats, 0)?;
-    for m in mats {
-        b.add_material(m);
-    }
-    b.up = Up::Y;
-    b.finish()
-}
-
 // ---------------------------------------------------------------- BVH
 
 pub(crate) fn read_bvh(d: &[u8], limits: &Limits) -> Result<Mesh> {
@@ -661,19 +369,6 @@ pub(crate) fn read_bvh(d: &[u8], limits: &Limits) -> Result<Mesh> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn small_x_file() {
-        let x = b"xof 0302txt 0032\nFrame Root {\n FrameTransformMatrix { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,5,1;; }\n Mesh tri {\n  3;\n  0;0;0;, 1;0;0;, 0;1;0;;\n  1;\n  3;0,1,2;;\n }\n}\n";
-        assert!(is_x(x));
-        let m = read_x(x, &Limits::default()).unwrap();
-        assert_eq!(m.indices.len(), 3);
-        assert!(
-            m.positions.iter().all(|p| (p[2] - 5.0).abs() < 1e-6),
-            "{:?}",
-            m.positions
-        );
-    }
 
     #[test]
     fn small_ac3d() {

@@ -576,8 +576,8 @@ impl Affine {
             + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
     }
 
-    /// The matrix that carries normals: the inverse transpose of the linear part, up to
-    /// scale (the cofactor matrix), so it exists for singular transforms too.
+    /// The inverse transpose of the linear part, up to scale (the cofactor matrix), so it
+    /// exists for singular transforms too.
     pub fn normal_matrix(&self) -> [[f64; 3]; 3] {
         let m = &self.0;
         let c = |r0: usize, r1: usize, c0: usize, c1: usize| {
@@ -588,6 +588,16 @@ impl Affine {
             [-c(0, 2, 1, 2), c(0, 2, 0, 2), -c(0, 2, 0, 1)],
             [c(0, 1, 1, 2), -c(0, 1, 0, 2), c(0, 1, 0, 1)],
         ]
+    }
+
+    /// The matrix for the normals of a surface: turned round in a mirror image, where its
+    /// triangles are too.
+    pub fn normals(&self) -> [[f64; 3]; 3] {
+        let n = self.normal_matrix();
+        match self.det() < 0.0 {
+            true => n.map(|r| r.map(|v| -v)),
+            false => n,
+        }
     }
 
     pub fn is_identity(&self) -> bool {

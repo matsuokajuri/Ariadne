@@ -1,7 +1,9 @@
-//! 把一个带边界的曲面变成三角形。
+//! Triangles for a surface with edges.
 //!
-//! 边界先铺到曲面的参数平面上（绕了一圈的接缝、缩成一点的极点都在这一步理顺），
-//! 再按弯曲的程度把平面拉伸，使“一格”正好是允许的最大步子，最后在里面做三角剖分。
+//! The edges are laid out on the plane of the parameters first (seams that run once round and
+//! poles that shrink to a point are
+//! put right there), the plane is stretched by how much the surface bends, so that one cell is
+//! the largest step allowed, and divided into triangles.
 
 use std::sync::Arc;
 
@@ -14,9 +16,9 @@ type T = [f64; 2];
 #[derive(Clone, Debug)]
 pub struct Face {
     pub surface: Arc<Surface>,
-    /// 每圈边界的折线，首尾不重复。
+    /// The points of each closed edge; the first is not repeated.
     pub loops: Vec<Vec<P>>,
-    /// 外侧在曲面法线的反面。
+    /// Its outside is the other side of the surface's normal.
     pub flip: bool,
 }
 
@@ -27,16 +29,16 @@ pub struct Patch {
     pub tri: Vec<[u32; 3]>,
 }
 
-/// 参数平面上的一个点。
+/// A point on the plane of the parameters.
 #[derive(Clone, Copy, Debug)]
 struct Dot {
     t: T,
     at: P,
-    /// 到下一个点的线是补上去的，不是原来的边界。
+    /// The line to the next point is an added one, not an edge there was.
     made: bool,
 }
 
-/// 一圈边界，和它绕了参数的哪个方向几圈。
+/// A closed edge, and how often it runs round which parameter.
 struct Ring {
     dots: Vec<Dot>,
     wind: [i32; 2],
@@ -72,7 +74,7 @@ fn size_of(p: &[P]) -> f64 {
     if p.is_empty() { 0.0 } else { dist(a, b) }
 }
 
-/// 把一圈边界铺到参数平面上。
+/// Lays a closed edge out on the plane of the parameters.
 fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
     let poles = s.poles();
     let size = size_of(points);
@@ -80,7 +82,7 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
     let pole = |p: P| poles.iter().find(|q| dist(p, q.2) < near).copied();
     let first = points.iter().position(|p| pole(*p).is_none())?;
     let period = [s.period(0), s.period(1)];
-    // 挪整数圈，挪到离 `to` 最近。
+    // By whole turns, to where it is nearest to `to`.
     let beside = |mut t: T, to: T| {
         for a in 0..2 {
             if let Some(p) = period[a] {
@@ -113,7 +115,7 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
     for i in 0..points.len() {
         let p = points[(first + i) % points.len()];
         if let Some(q) = pole(p) {
-            // 点用边界自己的，和隔壁的面才对得严。
+            // The point is the edge's own, so that it meets the next face exactly.
             waiting = Some((q.0, q.1, p));
             continue;
         }
@@ -132,7 +134,7 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
         });
         last = Some(t);
     }
-    // 边界离曲面太远：参数没找对，画出来也是乱的。
+    // Too far from the surface: the parameters are wrong, and so would be the picture.
     if worst > (size * 0.05).max(tol * 4.0) {
         return None;
     }
@@ -144,7 +146,7 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
         cross(&mut dots, &mut jumps, q, end, back);
     }
     if let Some(j) = jumps.first().copied() {
-        // 过极点的时候可以随便转多少，正好把绕的圈数还掉。
+        // Passing a pole it may turn as much as it likes: just what undoes the turns.
         for a in 0..2 {
             if wind[a] != 0
                 && let Some(p) = period[a]
@@ -159,7 +161,8 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
         if area(&dots).abs() < 1e-6 * (b[0].1 - b[0].0).max(1e-9) * (b[1].1 - b[1].0).max(1e-9)
             || b.iter().any(|b| b.1 - b.0 < 1e-9)
         {
-            // 整个球面：边界只是同一条接缝走了一个来回，把回程挪开一圈。
+            // A whole sphere: its edge is one seam, there and back; the way back is moved by
+            // one turn.
             let a = usize::from(period[0].is_none());
             let p = period[a]?;
             let to = jumps.get(1).copied().unwrap_or(dots.len());
@@ -171,15 +174,16 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
     Some(Ring { dots, wind })
 }
 
-/// 绕了一圈的边界，按参数增大的方向排好，末尾多一个和开头隔一圈的点。
+/// An edge that runs once round, in the direction the parameter grows, with a point more at the
+/// end that is one turn from the first.
 struct Belt {
     dots: Vec<Dot>,
-    /// 实体在参数更大的那一边。
+    /// The solid is on the side of the larger parameter.
     up: bool,
     mean: f64,
 }
 
-/// 理顺以后的边界：几个互不相连的多边形，里外按奇偶算。
+/// The edges put right: polygons apart from each other, inside and outside by even and odd.
 fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
     let s = &*face.surface;
     let mut rings = Vec::with_capacity(face.loops.len());
@@ -236,7 +240,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
         }
         belts.sort_by(|x, y| x.mean.total_cmp(&y.mean));
         if let Some(q) = s.period(b) {
-            // 圆环：两圈之间有两条路，看实体在哪一边。
+            // A torus: two ways between two edges, by the side the solid is on.
             if belts.len() != 2 {
                 return None;
             }
@@ -248,7 +252,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
             }
             out.push(band(&belts[0], &belts[1], a, p));
         } else {
-            // 没有另一圈边界的那头：收到极点，或者到曲面自己的边为止。
+            // The end without another edge: to the pole, or to the surface's own end.
             let limit = |from: &Belt, up: bool| -> Option<Belt> {
                 let beyond = |v: &f64| if up { *v > from.mean } else { *v < from.mean };
                 let v = s
@@ -308,7 +312,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
         rings = rest;
     } else {
         rings.sort_by(|x, y| area(&y.dots).abs().total_cmp(&area(&x.dots).abs()));
-        // 封闭的曲面上只有洞、没有外圈：画的是洞以外的全部。
+        // Only holes and no outer edge on a closed surface: everything but the holes.
         let shut = (0..2)
             .all(|a| s.period(a).is_some() || s.poles().iter().filter(|p| p.0 == a).count() == 2);
         if shut && rings.iter().all(|r| (area(&r.dots) < 0.0) != face.flip) {
@@ -320,7 +324,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
             out.push(whole(from)?);
         }
     }
-    // 其余的圈挪到和最大的那块重叠的位置。
+    // The others are moved to where they lie over the largest one.
     for mut r in rings {
         if let Some(main) = out.first() {
             let b = bounds(main);
@@ -355,7 +359,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
     Some(out)
 }
 
-/// 上下两圈连成一个多边形，在两圈靠得最近的地方剪开。
+/// Two edges, above and below, made one polygon by a cut where they are nearest.
 fn band(low: &Belt, high: &Belt, a: usize, p: f64) -> Vec<Dot> {
     let turn = |x: f64| (x / p).round() * p;
     let (l, h) = (&low.dots, &high.dots);
@@ -385,7 +389,7 @@ fn band(low: &Belt, high: &Belt, a: usize, p: f64) -> Vec<Dot> {
     let mut top = around(h, j, m);
     let d = turn(o[0].t[a] - top[0].t[a]);
     top.iter_mut().for_each(|q| q.t[a] += d);
-    // 反过来走以后，“到下一个点的线”也要跟着换。
+    // Backwards, "the line to the next point" changes too.
     let made: Vec<bool> = top.iter().map(|q| q.made).collect();
     top.reverse();
     let k = top.len();
@@ -399,7 +403,8 @@ fn band(low: &Belt, high: &Belt, a: usize, p: f64) -> Vec<Dot> {
     o
 }
 
-/// 判断点在不在里面：边按高度分到一条条里，只看同一条里的。
+/// Whether a point is inside: the edges are sorted into rows by height, and only those of its
+/// row looked at.
 struct Fence {
     rows: Vec<Vec<(T, T)>>,
     from: f64,
@@ -454,7 +459,7 @@ impl HasPosition for Spot {
     }
 }
 
-/// 参数换成第几格。
+/// A parameter as the number of its cell.
 fn warp(stops: &[f64], x: f64) -> f64 {
     let n = stops.len();
     let i = stops.partition_point(|s| *s <= x).clamp(1, n - 1) - 1;
@@ -472,7 +477,7 @@ fn apart(p: T, a: T, b: T) -> f64 {
     (p[0] - a[0] - d[0] * k).hypot(p[1] - a[1] - d[1] * k)
 }
 
-/// 一个面的三角形；理不顺的面返回 `None`。
+/// The triangles of a face; `None` when its edges make no sense.
 pub fn mesh(face: &Face, tol: f64, turn: f64) -> Option<Patch> {
     let s = &*face.surface;
     let rings = regions(face, tol)?;
@@ -548,7 +553,7 @@ pub fn mesh(face: &Face, tol: f64, turn: f64) -> Option<Patch> {
         return None;
     }
     let fence = Fence::new(&edges);
-    // 里面的格点；离边界太近的不要，免得出细长的三角形。
+    // Points inside; not too near to an edge, which would make thin triangles.
     let (nu, nv) = (stops[0].len(), stops[1].len());
     if nu > 2 || nv > 2 {
         const CLOSE: f64 = 0.3;
@@ -569,7 +574,7 @@ pub fn mesh(face: &Face, tol: f64, turn: f64) -> Option<Patch> {
                 }
             }
         }
-        // 只有一个方向弯时，另一个方向不用加点。
+        // Bent in one direction only, the other needs no more points.
         let inner = |n: usize| if n > 2 { 1..n - 1 } else { 0..0 };
         for i in inner(nu) {
             for j in inner(nv) {
@@ -603,7 +608,7 @@ pub fn mesh(face: &Face, tol: f64, turn: f64) -> Option<Patch> {
     (!out.tri.is_empty()).then_some(out)
 }
 
-/// 两个方向各自都直、合起来却扭着的面（麻花一样的），把格子再分细。
+/// Straight in both directions and yet twisted, like a rope: smaller cells.
 fn untwist(s: &Surface, stops: &mut [Vec<f64>; 2], tol: f64) {
     if !matches!(
         s,
@@ -649,8 +654,11 @@ mod tests {
             .map(|t| {
                 let [a, b, c] = t.map(|i| p.at[i as usize]);
                 let n = cross(sub(b, a), sub(c, a));
-                // 三角形的朝向要和法线一致。
-                assert!(dot(n, p.normal[t[0] as usize]) > -1e-9, "朝向反了");
+                // Triangles face where the normals do.
+                assert!(
+                    dot(n, p.normal[t[0] as usize]) > -1e-9,
+                    "faces the wrong way"
+                );
                 dot(n, n).sqrt() * 0.5
             })
             .sum()
@@ -673,7 +681,7 @@ mod tests {
     }
 
     fn near(a: f64, b: f64) {
-        assert!((a - b).abs() < 0.01 * b, "{a} 应该是 {b}");
+        assert!((a - b).abs() < 0.01 * b, "{a} should be {b}");
     }
 
     #[test]
@@ -693,7 +701,7 @@ mod tests {
                 .unwrap(),
             )
         };
-        // 圆柱的侧面，只有上下两圈。
+        // The side of a cylinder, just two circles.
         near(
             go(
                 Surface::Cylinder(f, 2.0),
@@ -702,7 +710,7 @@ mod tests {
             ),
             TAU * 2.0 * 5.0,
         );
-        // 圆锥，收到顶点。
+        // A cone up to its tip.
         near(
             go(
                 Surface::Cone(f, 2.0, -0.5),
@@ -711,7 +719,7 @@ mod tests {
             ),
             PI * 2.0 * 20f64.sqrt(),
         );
-        // 球：整个、半个、去掉一小块。
+        // A sphere: whole, half, without a small piece.
         near(go(Surface::Sphere(f, 2.0), vec![], false), 16.0 * PI);
         near(
             go(
@@ -733,13 +741,13 @@ mod tests {
             go(Surface::Torus(f, 5.0, 1.0), vec![], true),
             4.0 * PI * PI * 5.0,
         );
-        // 圆环靠外的一半：两圈之间有两条路，看朝向。
+        // The outer half of a torus: two ways between two edges, by where it faces.
         let (up, down) = (circle(&f, 5.0, 1.0, true), circle(&f, 5.0, -1.0, false));
         near(
             go(Surface::Torus(f, 5.0, 1.0), vec![up, down], false),
             TAU * (5.0 * PI + 2.0),
         );
-        // 带方孔的平面。
+        // A plane with a square hole.
         let sq = |r: f64| {
             vec![
                 f.at(-r, -r, 0.0),

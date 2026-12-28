@@ -1,4 +1,4 @@
-//! 零件的几何：曲线和曲面，按参数求点，也能从一个点反求参数。
+//! Curves and surfaces: points by parameter, and the parameter a point has.
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::OnceLock;
@@ -38,7 +38,7 @@ pub fn unit(a: P) -> Option<P> {
     (l > 1e-300 && l.is_finite()).then(|| mul(a, 1.0 / l))
 }
 
-/// 一个直角坐标系。
+/// A right-angled frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
     pub o: P,
@@ -48,7 +48,8 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// `z` 是轴，`x` 只取和轴垂直的部分；没给或者没用时随便挑一个。
+    /// `z` is the axis; of `x` only what is square to it counts. Without one (or a useless one)
+    /// any will do.
     pub fn new(o: P, z: P, x: Option<P>) -> Option<Frame> {
         let z = unit(z)?;
         let flat =
@@ -78,10 +79,10 @@ impl Frame {
     }
 }
 
-/// 旋转、缩放加平移。
+/// Turning, scaling and moving.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
-    /// 三列：x、y、z 轴去了哪儿。
+    /// Three columns: where the x, y and z axes go.
     pub m: [P; 3],
     pub t: P,
 }
@@ -104,7 +105,7 @@ impl Place {
             t: f.o,
         }
     }
-    /// 坐标系的逆：从外面变回里面。
+    /// The reverse of a frame: from outside back into it.
     pub fn into(f: &Frame) -> Place {
         let row = |i: usize| [f.x[i], f.y[i], f.z[i]];
         let m = [row(0), row(1), row(2)];
@@ -123,7 +124,7 @@ impl Place {
     pub fn at(&self, p: P) -> P {
         add(self.turn(p), self.t)
     }
-    /// 先做 `first`，再做自己。
+    /// `first`, then this.
     pub fn after(&self, first: &Place) -> Place {
         Place {
             m: first.m.map(|c| self.turn(c)),
@@ -133,7 +134,7 @@ impl Place {
     pub fn flips(&self) -> bool {
         dot(cross(self.m[0], self.m[1]), self.m[2]) < 0.0
     }
-    /// 法线：正交的矩阵直接转，不等比缩放时用余子式。
+    /// A normal: turned by a square matrix, by the cofactors of an uneven one.
     pub fn turn_normal(&self, n: P) -> P {
         let [a, b, c] = self.m;
         let cof = Place {
@@ -150,12 +151,12 @@ impl Place {
 
 const MOST: usize = 26;
 
-/// 参数落在哪一段。
+/// The span a parameter falls in.
 fn span(k: &[f64], p: usize, n: usize, t: f64) -> usize {
     k[p..n].partition_point(|x| *x <= t).max(1) + p - 1
 }
 
-/// 这一段上的 `p + 1` 个基函数和它们的导数。
+/// The `p + 1` basis functions on this span and their derivatives.
 fn basis(k: &[f64], i: usize, p: usize, t: f64) -> ([f64; MOST], [f64; MOST]) {
     let (mut n, mut low, mut l, mut r) = ([0.0; MOST], [0.0; MOST], [0.0; MOST], [0.0; MOST]);
     n[0] = 1.0;
@@ -202,7 +203,7 @@ fn sound(k: &[f64], p: usize, n: usize) -> bool {
         && k.iter().all(|x| x.is_finite())
 }
 
-/// 不重复的节点，只留定义域以内的。
+/// The knots without repeats, only those of the domain.
 fn breaks(k: &[f64], p: usize, n: usize) -> Vec<f64> {
     let mut o = k[p..=n].to_vec();
     let least = (k[n] - k[p]) * 1e-9;
@@ -218,7 +219,7 @@ fn divide(a: [f64; 4]) -> P {
 pub struct Spline {
     p: usize,
     k: Vec<f64>,
-    /// 齐次坐标。
+    /// Homogeneous.
     c: Vec<[f64; 4]>,
     closed: bool,
 }
@@ -252,6 +253,10 @@ impl Spline {
         s.closed = dist(s.at(a), s.at(b)) < size * 1e-7;
         Some(s)
     }
+    /// Of degree one: lines from point to point.
+    pub fn straight(&self) -> bool {
+        self.p == 1
+    }
     fn range(&self) -> (f64, f64) {
         (self.k[self.p], self.k[self.c.len()])
     }
@@ -280,7 +285,7 @@ pub enum Curve {
         o: P,
         d: P,
     },
-    /// 圆和椭圆，参数是角度。
+    /// Circles and ellipses; the parameter is the angle.
     Round {
         f: Frame,
         a: f64,
@@ -297,7 +302,8 @@ pub enum Curve {
     },
     Spline(Spline),
     Poly(Vec<P>),
-    /// 首尾相接的几段，每段从哪个参数走到哪个参数；第 `n` 段占参数 `n..n+1`。
+    /// Pieces end to end, each from which parameter to which; piece `n` has the parameters
+    /// `n..n+1`.
     Chain(Vec<(Curve, f64, f64)>),
 }
 
@@ -323,7 +329,7 @@ impl Curve {
         }
     }
 
-    /// 大概有多大；没有头的线是零。
+    /// About how large it is; zero for endless lines.
     pub fn size(&self) -> f64 {
         let widest = |p: &mut dyn Iterator<Item = P>| {
             let first = p.next().unwrap_or_default();
@@ -343,7 +349,7 @@ impl Curve {
         }
     }
 
-    /// 参数的范围；直线那样没有头的返回 `None`。
+    /// The range of the parameter; `None` for what has no ends, like a line.
     pub fn range(&self) -> Option<(f64, f64)> {
         match self {
             Curve::Line { .. } | Curve::Parabola { .. } | Curve::Hyperbola { .. } => None,
@@ -362,7 +368,7 @@ impl Curve {
         }
     }
 
-    /// 撒一遍参数，密到不会漏掉弯。
+    /// Parameters spread so closely that no bend is missed.
     fn scatter(&self) -> Vec<f64> {
         let fill = |b: &[f64], n: usize| {
             let mut o: Vec<f64> = b
@@ -403,7 +409,7 @@ impl Curve {
         }
     }
 
-    /// 让 `far(点)` 最小的参数。直线不走这里。
+    /// The parameter where `far(point)` is least. Not for lines.
     pub fn least(&self, far: impl Fn(P) -> f64) -> f64 {
         let ts = self.scatter();
         let score = |t: f64| far(self.at(t));
@@ -419,7 +425,7 @@ impl Curve {
                 b = ts[best] + (ts[1] - ts[0]);
             }
         }
-        // 黄金分割。
+        // Golden section.
         const G: f64 = 0.618_033_988_749_895;
         let (mut c, mut d) = (b - G * (b - a), a + G * (b - a));
         let (mut fc, mut fd) = (score(c), score(d));
@@ -438,7 +444,7 @@ impl Curve {
             }
         }
         let t = f64::midpoint(a, b);
-        // 正好在端点或节点上时，用准确的那个。
+        // Where it is an end or a knot, that very one.
         if score(ts[best]) <= score(t) {
             ts[best]
         } else {
@@ -454,7 +460,7 @@ impl Curve {
                 if (a - b).abs() < 1e-9 * a.abs() {
                     return q[1].atan2(q[0]).rem_euclid(TAU);
                 }
-                // 椭圆：在缩成圆的平面里先估，再走几步。
+                // An ellipse: guessed in the plane that makes it a circle, then a few steps.
                 let mut t = (q[1] / b).atan2(q[0] / a);
                 for _ in 0..12 {
                     let (s, c) = t.sin_cos();
@@ -478,7 +484,8 @@ impl Curve {
         }
     }
 
-    /// 从 `a` 走到 `b` 要停的参数，连成折线后离曲线不超过 `tol`，拐弯不超过 `turn`。
+    /// The parameters to stop at from `a` to `b`, so that straight lines between them stay
+    /// within `tol` of the curve and turn no more than `turn`.
     pub fn walk(&self, a: f64, b: f64, tol: f64, turn: f64) -> Vec<f64> {
         let mut stops = vec![a];
         let inner =
@@ -533,7 +540,7 @@ impl Curve {
         out
     }
 
-    /// 从头到尾的折线。
+    /// The whole of it as a run of points.
     pub fn whole(&self) -> Option<Vec<P>> {
         let (a, b) = self.range()?;
         Some(
@@ -544,7 +551,8 @@ impl Curve {
         )
     }
 
-    /// 一条边：从点 `a` 沿曲线到点 `b`；两点重合时走一整圈。至少分成 `least` 段。
+    /// An edge: along the curve from point `a` to point `b`, all the way round when they are
+    /// the same; at least `least` pieces.
     pub fn edge(&self, a: P, b: P, forward: bool, tol: f64, turn: f64, least: usize) -> Vec<P> {
         let (mut s, mut e) = (self.find(a), self.find(b));
         let near = dist(a, b) <= tol * 1e-3;
@@ -581,7 +589,7 @@ impl Curve {
     }
 
     pub fn moved(&self, m: &Place) -> Option<Curve> {
-        // 等比缩放之外的变形很少见，圆也照圆处理。
+        // Anything but an even scale is rare; a circle is taken for a circle then too.
         let k = len(m.m[0]);
         Some(match self {
             Curve::Line { o, d } => Curve::Line {
@@ -590,7 +598,7 @@ impl Curve {
             },
             Curve::Round { f, a, b } => {
                 let g = m.frame(f)?;
-                // 镜像以后绕的方向反了，换成朝另一面的轴。
+                // Mirrored, it runs the other way round: an axis that points to the other side.
                 let g = if m.flips() {
                     Frame {
                         y: mul(g.y, -1.0),
@@ -663,7 +671,7 @@ fn refine(
     }
 }
 
-/// 中点 `q` 离弦太远，或者拐得太急。
+/// The middle `q` is too far from the chord, or it turns too sharply.
 fn bends(p: P, q: P, r: P, tol: f64, turn: f64) -> bool {
     let (d, e) = (sub(q, p), sub(r, q));
     let chord = sub(r, p);
@@ -673,7 +681,7 @@ fn bends(p: P, q: P, r: P, tol: f64, turn: f64) -> bool {
     } else {
         len(d)
     };
-    // 很小的弯不值得再分。
+    // A very small bend is not worth more points.
     off > tol || (off > tol * 0.02 && dot(d, e) < (turn * 0.5).cos() * len(d) * len(e))
 }
 
@@ -684,15 +692,15 @@ pub struct Sheet {
     n: [usize; 2],
     c: Vec<[f64; 4]>,
     closed: [bool; 2],
-    /// 缩成一个点的边：哪个参数固定、固定在哪儿、点在哪儿。
+    /// Sides that shrink to a point: which parameter is fixed, at what, and the point.
     poles: Vec<(usize, f64, P)>,
     size: f64,
-    /// 反求参数时的起点。
+    /// Where to start when looking for the parameters of a point.
     seeds: OnceLock<Vec<([f64; 2], P)>>,
 }
 
 impl Sheet {
-    /// 控制点先走 `v`，再走 `u`。
+    /// Control points along `v` first, then `u`.
     pub fn new(
         p: [usize; 2],
         k: [Vec<f64>; 2],
@@ -717,7 +725,7 @@ impl Sheet {
         Some(s)
     }
 
-    /// 哪边首尾相接、哪条边缩成了点。
+    /// Which sides meet and which shrink to a point.
     fn settle(&mut self) {
         let size = self
             .c
@@ -814,7 +822,7 @@ impl Sheet {
     }
 }
 
-/// 由两条曲线搭出来的面，`u` 沿曲线、`v` 从第一条到第二条。
+/// The surface between two curves: `u` along them, `v` from the first to the second.
 #[derive(Debug)]
 pub struct Bridge {
     pub a: (Curve, f64, f64),
@@ -832,25 +840,27 @@ impl Bridge {
 pub enum Surface {
     Plane(Frame),
     Cylinder(Frame, f64),
-    /// 底面半径，和半径随高度的变化。
+    /// The radius at the base, and how it changes with height.
     Cone(Frame, f64, f64),
     Sphere(Frame, f64),
     Torus(Frame, f64, f64),
     Sheet(Sheet),
-    /// 曲线沿一个方向拖出来的，`v` 是拖了多远。
+    /// A curve drawn along a direction; `v` is how far.
     Pull(Curve, P),
-    /// 曲线绕轴转出来的，`u` 是角度。
+    /// A curve turned about an axis; `u` is the angle.
     Spin(Curve, Frame),
     Bridge(Bridge),
-    /// 往法线方向挪开一段。
+    /// Two curves added, and a point: `u` along the first, `v` along the second.
+    Sum(Curve, Curve, P),
+    /// Moved along the normal.
     Offset(Box<Surface>, f64),
 }
 
-/// 哪一边、停在哪儿、缩成的点。
+/// Which side, where it is, and the point it shrinks to.
 pub type Pole = (usize, f64, P);
 
 impl Surface {
-    /// 拖出来的面；直线拖出来就是平面。
+    /// The surface of a curve drawn along a direction; a plane when it is a line.
     pub fn pull(c: Curve, d: P) -> Option<Surface> {
         if let Curve::Line { o, d: e } = &c {
             return Some(Surface::Plane(Frame::new(*o, cross(*e, d), Some(*e))?));
@@ -859,11 +869,12 @@ impl Surface {
         Some(Surface::Pull(c, d))
     }
 
-    /// 转出来的面；直线转出来是平面、圆柱或圆锥。第二个值：朝向和原来的定义是否相反。
+    /// The surface of a curve turned about an axis; a plane, cylinder or cone when it is a
+    /// line. The second value: it faces the other way than defined.
     pub fn spin(c: Curve, o: P, axis: P) -> Option<(Surface, bool)> {
         if let Curve::Line { o: a, d } = &c {
             let d = unit(*d)?;
-            // 找一个离轴远的点定 x 方向。
+            // A point far from the axis gives the direction of x.
             let f = Frame::new(o, axis, None)?;
             let (p, q) = (f.local(*a), f.local(add(*a, d)));
             let far = if p[0].hypot(p[1]) > q[0].hypot(q[1]) {
@@ -878,7 +889,7 @@ impl Surface {
                 let down = d[2] < 0.0;
                 return Some(if d[2].abs() < 1e-9 {
                     let o = f.at(0.0, 0.0, p[2]);
-                    // 往外走的直线转出来朝下。
+                    // A line that runs outward makes one that faces down.
                     let z = mul(f.z, if d[0] > 0.0 { -1.0 } else { 1.0 });
                     (Surface::Plane(Frame::new(o, z, Some(f.x))?), false)
                 } else if d[0].abs() < 1e-9 {
@@ -886,7 +897,7 @@ impl Surface {
                 } else {
                     let k = d[0] / d[2];
                     let r = p[0] - p[2] * k;
-                    // 圆锥的底放在半径为正的高度上。
+                    // The base of a cone is where its radius is positive.
                     let lift = if r > 0.0 { 0.0 } else { (1.0 - r) / k };
                     (
                         Surface::Cone(
@@ -931,11 +942,12 @@ impl Surface {
                 let (p, q) = b.ends(u);
                 lerp(p, q, v)
             }
+            Surface::Sum(a, b, o) => add(add(a.at(u), b.at(v)), *o),
             Surface::Offset(s, d) => add(s.at(u, v), mul(s.normal(u, v), *d)),
         }
     }
 
-    /// 参数的自然范围；无边无际的返回 `None`。
+    /// The natural range of a parameter; `None` without ends.
     pub fn range(&self, a: usize) -> Option<(f64, f64)> {
         match self {
             Surface::Plane(_) => None,
@@ -954,6 +966,8 @@ impl Surface {
             Surface::Pull(..) => None,
             Surface::Spin(c, _) => c.range(),
             Surface::Bridge(_) => Some((0.0, 1.0)),
+            Surface::Sum(c, _, _) if a == 0 => c.range(),
+            Surface::Sum(_, c, _) => c.range(),
             Surface::Offset(s, _) => s.range(a),
         }
     }
@@ -969,6 +983,8 @@ impl Surface {
             Surface::Sheet(s) if s.closed[a] => Some(s.range(a).1 - s.range(a).0),
             Surface::Pull(c, _) if a == 0 => c.period(),
             Surface::Spin(c, _) => c.period(),
+            Surface::Sum(c, _, _) if a == 0 => c.period(),
+            Surface::Sum(_, c, _) => c.period(),
             Surface::Offset(s, _) => s.period(a),
             _ => None,
         }
@@ -981,7 +997,7 @@ impl Surface {
                 (1, -FRAC_PI_2, f.at(0.0, 0.0, -r)),
                 (1, FRAC_PI_2, f.at(0.0, 0.0, *r)),
             ],
-            // 比洞还粗的圆环：在轴上收成两个点。
+            // A torus thicker than its hole: it shrinks to two points on the axis.
             Surface::Torus(f, a, b) if b >= a => {
                 let v = (-a / b).acos();
                 [v, TAU - v]
@@ -1027,7 +1043,8 @@ impl Surface {
             let (_, a, b) = s.all(u, v);
             return (a, b);
         }
-        // 其余的用差分；步子按参数的大小来，边上只往里走。
+        // Differences for the rest; the step goes by the size of the parameter, and inward at
+        // the rim.
         let step = |a: usize, t: f64| {
             let r = self.range(a);
             let h = r.map_or(1.0, |r| r.1 - r.0).min(1.0) * 1e-6;
@@ -1043,7 +1060,7 @@ impl Surface {
         )
     }
 
-    /// 单位法线，`u` 的方向叉乘 `v` 的方向。
+    /// The unit normal: the direction of `u` crossed with that of `v`.
     pub fn normal(&self, u: f64, v: f64) -> P {
         match self {
             Surface::Plane(f) => f.z,
@@ -1065,7 +1082,7 @@ impl Surface {
                     {
                         return n;
                     }
-                    // 缩成点的地方没有法线：往里挪一点再看。
+                    // Where it shrinks to a point there is no normal: look a little further in.
                     let k = 1e-4 * 8f64.powi(i);
                     let toward = |a: usize, t: f64| {
                         self.range(a)
@@ -1078,7 +1095,8 @@ impl Surface {
         }
     }
 
-    /// 离点最近的参数。`near` 是旁边那个点的参数，走得快，也不容易跳到别处去。
+    /// The parameters nearest to a point. `near` is what a point beside it has: quicker, and
+    /// less likely to jump elsewhere.
     pub fn find(&self, p: P, near: Option<[f64; 2]>) -> [f64; 2] {
         match self {
             Surface::Plane(f) => {
@@ -1091,7 +1109,7 @@ impl Surface {
             }
             Surface::Cone(f, r, k) => {
                 let q = f.local(p);
-                // 顶点另一边的那半个圆锥，角度差半圈。
+                // The half of a cone beyond its tip: half a turn away.
                 let s = if r + q[2] * k < 0.0 { -1.0 } else { 1.0 };
                 [(q[1] * s).atan2(q[0] * s), q[2]]
             }
@@ -1115,7 +1133,8 @@ impl Surface {
                 let q = f.local(p);
                 let r = q[0].hypot(q[1]);
                 let v = match c {
-                    // 斜着转的直线：在半径和高度的平面里找最近的。
+                    // A slanted line turned about: the nearest in the plane of radius and
+                    // height.
                     Curve::Line { .. } => {
                         let (a, b) = (f.local(c.at(0.0)), f.local(c.at(1.0)));
                         if (b[2] - a[2]).abs() > 1e-12 {
@@ -1155,6 +1174,21 @@ impl Surface {
                     .collect();
                 self.nearest(p, &seeds, near)
             }
+            Surface::Sum(a, b, _) => {
+                if let Some(n) = near {
+                    let (t, d) = self.close_in(p, n);
+                    if d < (a.size() + b.size()) * 1e-5 {
+                        return t;
+                    }
+                }
+                let (us, vs) = (a.scatter(), b.scatter());
+                let seeds: Vec<_> = us
+                    .iter()
+                    .flat_map(|u| vs.iter().map(move |v| [*u, *v]))
+                    .map(|t| (t, self.at(t[0], t[1])))
+                    .collect();
+                self.nearest(p, &seeds, near)
+            }
         }
     }
 
@@ -1176,7 +1210,7 @@ impl Surface {
         best.1
     }
 
-    /// 从 `t` 出发一步步靠近，返回停下的参数和还差多远。
+    /// Step by step closer from `t`: the parameters it stops at and how far that is.
     fn close_in(&self, p: P, t: [f64; 2]) -> ([f64; 2], f64) {
         let keep = |a: usize, x: f64| match (self.period(a), self.range(a)) {
             (None, Some((lo, hi))) => x.clamp(lo, hi),
@@ -1214,7 +1248,7 @@ impl Surface {
         (t, d)
     }
 
-    /// 在 `[a, b]` 里沿第 `axis` 个参数该停的地方；`cross` 是另一个参数的范围。
+    /// Where to stop in `[a, b]` of parameter `axis`; `cross` is the range of the other one.
     pub fn stops(
         &self,
         axis: usize,
@@ -1250,12 +1284,15 @@ impl Surface {
                     even(1)
                 };
             }
+            Surface::Sum(c, d, _) => {
+                return if axis == 0 { c } else { d }.walk(a, b, tol, turn);
+            }
             Surface::Offset(s, d) if matches!(**s, Surface::Plane(_)) && d.is_finite() => {
                 return even(1);
             }
             _ => {}
         }
-        // 沿几条平行的线一起看，哪一段在任何一条上弯了就分开。
+        // Several parallel lines together: a piece is divided when any of them bends there.
         const LINES: usize = 9;
         let at = |i: usize, t: f64| {
             let w = cross.0 + (cross.1 - cross.0) * i as f64 / (LINES - 1) as f64;
@@ -1308,11 +1345,11 @@ impl Surface {
                 }
             }
         }
-        // 一阶的面上，节点之间是直的，不必一个个都停。
+        // Of degree one it is straight between knots: no need to stop at each.
         out
     }
 
-    /// 整个面大概有多大；没有边的面是零。
+    /// About how large the whole surface is; zero for an endless one.
     pub fn size(&self) -> f64 {
         let (Some(u), Some(v)) = (self.range(0), self.range(1)) else {
             return 0.0;
@@ -1352,6 +1389,7 @@ impl Surface {
                 a: (b.a.0.moved(m)?, b.a.1, b.a.2),
                 b: (b.b.0.moved(m)?, b.b.1, b.b.2),
             }),
+            Surface::Sum(a, b, o) => Surface::Sum(a.moved(m)?, b.moved(m)?, sub(m.turn(*o), m.t)),
             Surface::Offset(s, d) => Surface::Offset(Box::new(s.moved(m)?), d * k),
         })
     }

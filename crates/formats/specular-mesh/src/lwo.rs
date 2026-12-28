@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder};
-use crate::poly::{Attr, Poly, emit};
+use crate::poly::{Attr, Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
@@ -383,9 +383,6 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
             [0.0, 1.0, 0.0, -py],
             [0.0, 0.0, -1.0, pz],
         ]);
-        if l.subpatch {
-            b.note_once("sub-patch surfaces are shown as their control cage");
-        }
         let face_mat: Vec<Option<u32>> = l
             .surf
             .iter()
@@ -439,7 +436,16 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
         if let Some(c) = &colors {
             p.colors = Attr::Vertex(c);
         }
-        emit(&mut b, &p, &xf)?;
+        if l.subpatch {
+            // A single patch is round.
+            let creases = Creases {
+                round: true,
+                ..Creases::default()
+            };
+            emit_smooth(&mut b, &p, &creases, &xf)?;
+        } else {
+            emit(&mut b, &p, &xf)?;
+        }
         // Polygons of one and two points are points and lines.
         let mut at = 0;
         for (&n, m) in l.counts.iter().zip(&face_mat) {

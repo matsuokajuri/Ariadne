@@ -1,6 +1,6 @@
 //! Alembic (`.abc`) archives in the Ogawa container: the object hierarchy with each object's
 //! schema, and the first sample of every polygon mesh (`AbcGeom_PolyMesh`, and subdivision
-//! surfaces drawn as their control cage), curve (`AbcGeom_Curve`) and set of points
+//! surfaces, smoothed), curve (`AbcGeom_Curve`) and set of points
 //! (`AbcGeom_Points`) placed by its transforms (`AbcGeom_Xform` scale,
 //! translate, rotate and matrix operations). Animation is not played: sample 0 is shown.
 //! Archives in the older HDF5 container are refused.
@@ -12,7 +12,7 @@
 
 use crate::builder::{Affine, Builder};
 use crate::curve::{self, Basis, Wrap};
-use crate::poly::{Poly, emit};
+use crate::poly::{Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Error, Limits, Mesh, Result, Strand, Up, bad};
 
@@ -529,6 +529,8 @@ pub struct RawMesh {
     pub transform: [[f64; 4]; 3],
     /// Its points or its place change over time.
     pub moves: bool,
+    /// A subdivision surface: its creases, corners and holes.
+    pub smooth: Option<Creases>,
 }
 
 /// One curve or set of points as stored (sample 0), in the archive's space.
@@ -686,6 +688,25 @@ fn find(bytes: &[u8]) -> Result<Found> {
                                 .map(|x| u32::try_from(x).unwrap_or(u32::MAX))
                                 .collect()
                         };
+                        let ints = |n: &str| -> Result<Vec<u32>> {
+                            find(n).map_or(Ok(Vec::new()), |p| Ok(to_u32(r.ints(p)?)))
+                        };
+                        let reals = |n: &str| find(n).map_or(Ok(Vec::new()), |p| r.f64s(p));
+                        let flat_scheme = find(".scheme")
+                            .and_then(|p| r.sample0(p).ok())
+                            .is_some_and(|s| s.starts_with(b"bilinear"));
+                        let smooth = match schema.starts_with("AbcGeom_SubD") && !flat_scheme {
+                            true => Some(Creases {
+                                runs: ints(".creaseIndices")?,
+                                lengths: ints(".creaseLengths")?,
+                                sharpness: reals(".creaseSharpnesses")?,
+                                corners: ints(".cornerIndices")?,
+                                corner_sharpness: reals(".cornerSharpnesses")?,
+                                holes: ints(".holes")?,
+                                round: ints(".interpolateBoundary")?.first() == Some(&2),
+                            }),
+                            false => None,
+                        };
                         out.push(RawMesh {
                             path: path.clone(),
                             positions: flat.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
@@ -693,6 +714,7 @@ fn find(bytes: &[u8]) -> Result<Found> {
                             indices: to_u32(r.ints(fi)?),
                             transform: world.0,
                             moves: moves || pp.moves,
+                            smooth,
                         });
                     }
                 }
@@ -738,7 +760,10 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         let mut poly = Poly::new(&m.positions, &m.counts, &m.indices);
         // Alembic faces wind clockwise.
         poly.clockwise = true;
-        emit(&mut b, &poly, &Affine(m.transform))?;
+        match &m.smooth {
+            Some(creases) => emit_smooth(&mut b, &poly, creases, &Affine(m.transform))?,
+            None => emit(&mut b, &poly, &Affine(m.transform))?,
+        }
     }
     for s in &strands {
         let wide = s.at.iter().any(|p| p[3] > 0.0);

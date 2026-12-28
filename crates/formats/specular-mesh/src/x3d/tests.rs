@@ -213,16 +213,222 @@ fn gzip_and_textures() {
     assert!(read_xml(&gz, &files, &Limits::default()).is_ok());
 }
 
+/// Places hold until their separator ends, colours for the faces that name them.
+#[test]
+fn vrml_1() {
+    let m = vrml(
+        "#VRML V1.0 ascii
+         Separator {
+           Material { diffuseColor [ 1 0 0, 0 1 0 ] transparency 0.5 }
+           DEF Two Separator {
+             Translation { translation 5 0 0 }
+             Scale { scaleFactor 2 2 2 }
+             Cube { width 1 height 1 depth 1 }
+           }
+           TransformSeparator { Transform { translation 0 9 0 scaleFactor 1 1 1 } }
+           MaterialBinding { value PER_FACE_INDEXED }
+           ShapeHints { vertexOrdering COUNTERCLOCKWISE }
+           Coordinate3 { point [ 0 0 0, 1 0 0, 1 1 0, 0 1 0 ] }
+           IndexedFaceSet { coordIndex [ 0, 1, 2, -1, 0, 2, 3, -1 ] materialIndex [ 1, 0 ] }
+         }
+         Cylinder { parts (SIDES | TOP) }
+         Switch { whichChild 1 Cube { } Sphere { radius 3 } }
+         USE Two",
+    )
+    .unwrap();
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    // Two boxes, two triangles, an open cylinder and a ball.
+    assert_eq!(
+        m.triangle_count(),
+        24 + 2 + (48 * 2 + 46) + (22 * 48 * 2 + 2 * 48)
+    );
+    assert!(close(m.bounds.max, [6.0, 3.0, 3.0]), "{:?}", m.bounds);
+    let colours = m.colors.as_ref().unwrap();
+    assert!(colours.contains(&[0, 255, 0, 128]) && colours.contains(&[255, 0, 0, 128]));
+    // The second box stands after the end of the red.
+    let own: Vec<[f32; 4]> = m.materials.iter().map(|m| m.base_color).collect();
+    assert!(own.contains(&[1.0, 0.0, 0.0, 0.5]) && own.contains(&[0.8, 0.8, 0.8, 1.0]));
+}
+
+#[test]
+fn inventor() {
+    let m = vrml(
+        "#Inventor V2.1 ascii
+         Separator {
+           QuadMesh {
+             vertexProperty VertexProperty {
+               vertex [ 0 0 0, 1 0 0, 2 0 0, 0 1 0, 1 1 0, 2 1 0 ]
+               orderedRGBA [ 0xff0000ff, 0x00ff00ff ] materialBinding PER_FACE
+             }
+             verticesPerColumn 2 verticesPerRow 3
+           }
+           RotationXYZ { axis Y angle 1.5707963 }
+           Coordinate3 { point [ 0 0 1, 0 1 1, 0 0 2, 0 1 2 ] }
+           TriangleStripSet { numVertices 4 }
+           LineSet { numVertices [ 2, -1 ] }
+         }",
+    )
+    .unwrap();
+    assert_eq!(m.triangle_count() - m.thin.triangles, 4 + 2);
+    assert_eq!(m.thin.segments, 2);
+    let colours = m.colors.as_ref().unwrap();
+    assert!(colours.contains(&[255, 0, 0, 255]) && colours.contains(&[0, 255, 0, 255]));
+    assert!((m.bounds.max[0] - 2.0).abs() < 0.1, "{:?}", m.bounds);
+}
+
+#[test]
+fn prototypes() {
+    let files = Files(HashMap::from([(
+        "parts.wrl",
+        b"#VRML V2.0 utf8
+          PROTO Other [ ] { Group { } }
+          PROTO Ball [ field SFFloat r 1 ] { Shape { geometry Sphere { radius IS r } } }"
+            .to_vec(),
+    )]));
+    let src = "#VRML V2.0 utf8
+         EXTERNPROTO Round [ field SFFloat r ] [ \"http://x/parts.wrl#Ball\" \"parts.wrl#Ball\" ]
+         PROTO Block [ exposedField SFVec3f size 1 1 1  field SFColor tint 0 0 1
+                       field SFVec3f at 0 0 0  eventIn SFBool go  field MFNode more [ ] ] {
+           PROTO Paint [ field SFColor c 1 1 1 ] { Material { diffuseColor IS c } }
+           Transform { translation IS at children [
+             Shape { geometry Box { size IS size }
+                     appearance Appearance { material Paint { c IS tint } } }
+             Group { children IS more } ] }
+         }
+         Block { size 2 2 2 }
+         DEF B Block { at 10 0 0 tint 1 0 0 more [ Round { r 4 } ] }
+         Transform { translation 0 20 0 children USE B }";
+    let m = read_classic(src.as_bytes(), &files, &Limits::default()).unwrap();
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    let ball = 22 * 48 * 2 + 2 * 48;
+    assert_eq!(m.triangle_count(), 3 * 12 + 2 * ball);
+    assert!(close(m.bounds.min, [-1.0, -4.0, -4.0]), "{:?}", m.bounds);
+    assert!(close(m.bounds.max, [14.0, 24.0, 4.0]), "{:?}", m.bounds);
+    let own: Vec<[f32; 4]> = m.materials.iter().map(|m| m.base_color).collect();
+    assert!(own.contains(&[1.0, 0.0, 0.0, 1.0]) && own.contains(&[0.0, 0.0, 1.0, 1.0]));
+
+    let xml = "<X3D><Scene>
+      <ProtoDeclare name='Block'><ProtoInterface>
+        <field name='size' type='SFVec3f' accessType='inputOutput' value='1 1 1'/>
+        <field name='what' type='MFNode' accessType='inputOutput'/>
+      </ProtoInterface><ProtoBody><Group>
+        <Shape><Box><IS><connect nodeField='size' protoField='size'/></IS></Box></Shape>
+        <Group><IS><connect nodeField='children' protoField='what'/></IS></Group>
+      </Group></ProtoBody></ProtoDeclare>
+      <ProtoInstance name='Block'><fieldValue name='size' value='4 2 2'/>
+        <fieldValue name='what'><Shape><Box size='1 8 1'/></Shape></fieldValue>
+      </ProtoInstance></Scene></X3D>";
+    let m = read_xml(xml.as_bytes(), &NoResolver, &Limits::default()).unwrap();
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert!(close(m.bounds.max, [2.0, 4.0, 1.0]), "{:?}", m.bounds);
+
+    // Ones made of themselves end.
+    let m = vrml(
+        "#VRML V2.0 utf8
+         PROTO A [ ] { Group { children [ Shape { geometry Box { } } B { } ] } }
+         PROTO B [ ] { Group { children [ A { } A { } ] } }
+         A { }",
+    );
+    assert!(m.is_ok());
+}
+
+#[test]
+fn letters_as_surfaces() {
+    // Every letter a square with a hole, as wide as it is high.
+    crate::letters::set_letters(|text, font| {
+        assert_eq!(font.family, "SANS");
+        let ring = |x: f64, a: f64, b: f64| vec![[x + a, a], [x + b, a], [x + b, b], [x + a, b]];
+        crate::letters::Line {
+            glyphs: (0..text.len())
+                .map(|i| vec![ring(i as f64, 0.0, 1.0), ring(i as f64, 0.25, 0.75)])
+                .collect(),
+            width: text.len() as f64,
+        }
+    });
+    let text = |rest: &str| {
+        let m = vrml(&format!(
+            "#VRML V2.0 utf8\nShape {{ geometry Text {{ string [ \"abcd\" \"ef\" ] \
+             fontStyle FontStyle {{ size 2 family \"SANS\" {rest} }} }} }}"
+        ))
+        .unwrap();
+        assert_eq!(m.triangle_count(), 6 * 8);
+        assert!(m.normals.iter().all(|n| close(*n, [0.0, 0.0, 1.0])));
+        [
+            m.bounds.min[0],
+            m.bounds.min[1],
+            m.bounds.max[0],
+            m.bounds.max[1],
+        ]
+    };
+    assert_eq!(text(""), [0.0, -2.0, 8.0, 2.0]);
+    assert_eq!(text("justify \"END\" spacing 2"), [-8.0, -4.0, 0.0, 2.0]);
+    let m = vrml(
+        "#VRML V1.0 ascii\nFontStyle { size 4 family SANS }
+         AsciiText { string \"ab\" justification CENTER }",
+    )
+    .unwrap();
+    assert!(close(m.bounds.min, [-4.0, 0.0, 0.0]), "{:?}", m.bounds);
+}
+
+#[test]
+fn nurbs_and_flat_shapes() {
+    let m = read_xml(
+        b"<X3D><Scene><Shape><NurbsPatchSurface uDimension='2' vDimension='3' uOrder='2'
+            vOrder='3' uKnot='0 0 1 1' vKnot='0 0 0 1 1 1'>
+            <Coordinate containerField='controlPoint' point='0 0 0 4 0 0 0 1 2 4 1 2 0 2 0 4 2 0'/>
+          </NurbsPatchSurface></Shape>
+          <Shape><NurbsTrimmedSurface uDimension='2' vDimension='2' uOrder='2' vOrder='2'
+            uKnot='0 0 1 1' vKnot='0 0 1 1'>
+            <Coordinate containerField='controlPoint' point='0 0 9 1 0 9 0 1 9 1 1 9'/>
+            <Contour2D><ContourPolyline2D controlPoint='0 0 1 0 1 1 0 1 0 0'/></Contour2D>
+            <Contour2D><ContourPolyline2D controlPoint='.2 .2 .2 .8 .8 .8 .8 .2 .2 .2'/></Contour2D>
+          </NurbsTrimmedSurface></Shape></Scene></X3D>",
+        &NoResolver,
+        &Limits::default(),
+    )
+    .unwrap();
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert!((m.bounds.max[0] - 4.0).abs() < 1e-5 && m.bounds.max[2] == 9.0);
+    let area = |keep: &dyn Fn([f32; 3]) -> bool| -> f64 {
+        m.indices
+            .chunks_exact(3)
+            .map(|t| [t[0], t[1], t[2]].map(|i| m.positions[i as usize]))
+            .filter(|t| t.iter().all(|p| keep(*p)))
+            .map(|[a, b, c]| {
+                let n = crate::builder::cross(crate::builder::sub(b, a), crate::builder::sub(c, a));
+                f64::from(n.iter().map(|v| v * v).sum::<f32>()).sqrt() / 2.0
+            })
+            .sum()
+    };
+    assert!((area(&|p| p[2] == 9.0) - 0.64).abs() < 1e-3);
+    // A parabola 2 wide and 1 high has a length of 2.9579, and is 4 deep.
+    assert!((area(&|p| p[2] < 5.0) - 4.0 * 2.9579).abs() < 0.05);
+
+    let m = vrml(
+        "#VRML V2.0 utf8
+         Shape { geometry NurbsCurve { order 2 controlPoint [ 0 0 0, 1 0 0, 1 1 0 ] } }
+         Shape { geometry Disk2D { innerRadius 1 outerRadius 2 } }
+         Shape { geometry Rectangle2D { size 1 1 } }
+         Shape { geometry TriangleSet2D { vertices [ 0 0, 1 0, 0 1 ] } }
+         Shape { geometry ArcClose2D { closureType \"CHORD\" } }",
+    )
+    .unwrap();
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert_eq!(m.thin.segments, 2);
+    assert_eq!(m.triangle_count() - m.thin.triangles, 128 + 2 + 1 + 63);
+}
+
 #[test]
 fn refusals() {
-    let e = vrml("#VRML V1.0 ascii\nSeparator { Cube { } }")
+    let e = vrml("#Inventor V2.1 binary\n\0\0").unwrap_err().to_string();
+    assert!(e.contains("binary"), "{e}");
+    let e = vrml("#VRML V2.0 utf8\nShape { geometry GeoElevationGrid { } }")
         .unwrap_err()
         .to_string();
-    assert!(e.contains("VRML 1.0"), "{e}");
-    let e = vrml("#VRML V2.0 utf8\nShape { geometry Text { string \"hi\" } }")
-        .unwrap_err()
-        .to_string();
-    assert!(e.contains("no shapes to show") && e.contains("text"), "{e}");
+    assert!(
+        e.contains("no shapes to show") && e.contains("types"),
+        "{e}"
+    );
     let e = vrml("#VRML V2.0 utf8\n").unwrap_err().to_string();
     assert!(e.contains("no shapes"), "{e}");
     let e = read_xml(b"<html/>", &NoResolver, &Limits::default())

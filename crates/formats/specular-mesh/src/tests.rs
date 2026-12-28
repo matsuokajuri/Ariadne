@@ -301,6 +301,77 @@ fn obj_missing_uv_and_normal_indices_drop_the_attribute() {
     assert!(m.uvs.is_none());
 }
 
+fn area(m: &Mesh) -> f32 {
+    let of = |t: &[u32; 3]| {
+        let [a, b, c] = t.map(|i| m.positions[i as usize]);
+        let (u, v) = (
+            [0, 1, 2].map(|i| b[i] - a[i]),
+            [0, 1, 2].map(|i| c[i] - a[i]),
+        );
+        let n =
+            [0, 1, 2].map(|i| u[(i + 1) % 3] * v[(i + 2) % 3] - u[(i + 2) % 3] * v[(i + 1) % 3]);
+        n.iter().map(|c| c * c).sum::<f32>().sqrt() / 2.0
+    };
+    m.indices.as_chunks::<3>().0.iter().map(of).sum()
+}
+
+#[test]
+fn obj_free_form_surfaces() {
+    let free = |text: &str| {
+        let m = read_ok(MeshFormat::Obj, text.as_bytes(), &NoResolver);
+        check_invariants(&m);
+        assert!(m.notes.is_empty(), "{:?}", m.notes);
+        m
+    };
+    let near = |got: f32, want: f32, by: f32| assert!((got - want).abs() < by, "{got} {want}");
+    // A quarter of a cylinder: rational across, straight along; u goes round it.
+    let w = std::f32::consts::FRAC_1_SQRT_2;
+    let quarter = format!(
+        "v 1 0 0\nv 1 1 0 {w}\nv 0 1 0\nv 1 0 2\nv 1 1 2 {w}\nv 0 1 2\n\
+         cstype rat bezier\ndeg 2 1\nsurf 0 1 0 1 1 2 3 4 5 6\nparm u 0 1\nparm v 0 1\nend\n"
+    );
+    let m = free(&quarter);
+    near(area(&m), std::f32::consts::PI, 0.01);
+    for (p, n) in m.positions.iter().zip(&m.normals) {
+        near(p[0].hypot(p[1]), 1.0, 1e-3);
+        near(p[0] * n[0] + p[1] * n[1], 1.0, 1e-3);
+    }
+    // Half of it, asked for by its range.
+    near(
+        area(&free(&quarter.replace("surf 0 1 0 1", "surf 0 1 0 0.5"))),
+        std::f32::consts::FRAC_PI_2,
+        0.01,
+    );
+    // A flat B-spline of ten by ten with an outline and a hole, and a plain face besides.
+    let trimmed = "v 0 0 0\nv 10 0 0\nv 0 10 0\nv 10 10 0\nf 1 2 4\n\
+         vp 0.1 0.1\nvp 0.9 0.1\nvp 0.9 0.9\nvp 0.1 0.9\n\
+         vp 0.4 0.4\nvp 0.4 0.6\nvp 0.6 0.6\nvp 0.6 0.4\n\
+         cstype bspline\ndeg 1\n\
+         curv2 1 2 3 4 1\nparm u 0 0 1 2 3 4 4\nend\n\
+         curv2 5 6 7 8 5\nparm u 0 0 1 2 3 4 4\nend\n\
+         deg 1 1\nsurf 0 1 0 1 1 2 3 4\nparm u 0 0 1 1\nparm v 0 0 1 1\n\
+         trim 0 4 1\nhole 0 4 2\nend\n";
+    near(area(&free(trimmed)), 50.0 + 64.0 - 4.0, 0.01);
+    let only_hole = trimmed.replace("trim 0 4 1\n", "");
+    near(area(&free(&only_hole)), 50.0 + 100.0 - 4.0, 0.01);
+}
+
+#[test]
+fn obj_free_form_curves() {
+    // A parabola, and a cardinal spline through the two middle ones of its points.
+    let text = "v 0 0 0\nv 1 2 0\nv 2 0 0\nv 3 0 0\ncstype bezier\ndeg 2\n\
+         curv 0 1 1 2 3\nparm u 0 1\nend\n\
+         cstype cardinal\ndeg 3\ncurv 0 1 1 2 3 4\nparm u 0 1\nend\n";
+    let m = read_ok(MeshFormat::Obj, text.as_bytes(), &NoResolver);
+    assert!(m.thin.segments > 8, "{}", m.thin.segments);
+    assert!((m.bounds.max[1] - 2.0).abs() < 0.1, "{:?}", m.bounds);
+    assert!(m.bounds.max[0] < 2.1, "{:?}", m.bounds);
+    // One given by a matrix of its own is counted.
+    let other = format!("{text}cstype bmatrix\ndeg 1\ncurv 0 1 1 2\nparm u 0 1\nend\n");
+    let m = read_ok(MeshFormat::Obj, other.as_bytes(), &NoResolver);
+    assert_eq!(m.notes, ["1 free-form curves or surfaces are not shown"]);
+}
+
 #[test]
 fn obj_line_continuation() {
     let obj = b"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\r\nf 1 2 \\\r\n3 \\\n4\nf 1 \\x 2 3\n";
@@ -616,6 +687,162 @@ fn scene_formats_read_their_fixtures() {
 }
 
 #[test]
+fn ply_faces_with_colours_and_pictures_of_their_own() {
+    let text = b"ply
+format ascii 1.0
+comment TextureFile a.png
+comment TextureFile b.png
+element vertex 5
+property float x
+property float y
+property float z
+element face 2
+property list uchar int vertex_indices
+property list uchar float texcoord
+property int texnumber
+property uchar red
+property uchar green
+property uchar blue
+element edge 2
+property int vertex1
+property int vertex2
+property uchar red
+property uchar green
+property uchar blue
+end_header
+0 0 0
+1 0 0
+1 1 0
+0 1 0
+3 3 0
+4 0 1 2 3 8 0 0 1 0 1 1 0 1 0 255 0 0
+3 0 1 2 6 0 0 0.5 0 1 1 1 0 0 255
+2 4 0 255 0
+9 4 0 255 0
+";
+    let files = map(&[("a.png", b"P".to_vec()), ("b.png", b"Q".to_vec())]);
+    let m = read_ok(MeshFormat::Ply, text, &files);
+    assert_eq!(m.triangle_count() - m.thin.triangles, 3);
+    assert_eq!((m.thin.segments, m.materials.len()), (1, 3));
+    let c = m.colors.as_ref().unwrap();
+    for own in [[255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]] {
+        assert!(c.contains(&own));
+    }
+    assert!(m.uvs.as_ref().unwrap().contains(&[0.5, 1.0]));
+    assert_eq!(m.parts[1].material, Some(1));
+    // Lines alone.
+    let text = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y
+property float z\nelement edge 2\nproperty int vertex1\nproperty int vertex2\nend_header
+0 0 0\n1 0 0\n1 1 0\n0 1\n1 2\n";
+    let m = read_ok(MeshFormat::Ply, text, &NoResolver);
+    assert_eq!(m.thin.segments, 2);
+}
+
+/// Version 6 names its objects, keeps the geometry in the model and puts pictures on it.
+#[test]
+fn fbx_6() {
+    let text = r#"; FBX 6.1.0 project file
+FBXHeaderExtension:  { FBXHeaderVersion: 1003  FBXVersion: 6100  Creator: "old writer" }
+Objects:  {
+ Model: "Model::Quad", "Mesh" {
+  Version: 232
+  Properties60:  {
+   Property: "Lcl Translation", "Lcl Translation", "A+",5.0,0.0,0.0
+   Property: "Lcl Scaling", "Lcl Scaling", "A+",-2.0,1.0,1.0
+  }
+  Vertices: 0,0,0,1,0,0,1,1,0,0,1,0,
+            2,0,0
+  PolygonVertexIndex: 0,1,2,-4,1,4,-3
+  LayerElementNormal: 0 {
+   MappingInformationType: "ByPolygon"
+   ReferenceInformationType: "Direct"
+   Normals: 0,0,1,0,0,1
+  }
+  LayerElementUV: 0 {
+   MappingInformationType: "ByPolygonVertex"
+   ReferenceInformationType: "IndexToDirect"
+   UV: 0,0,1,1
+   UVIndex: 0,1,0,1,0,1,0
+  }
+  LayerElementTexture: 0 {
+   MappingInformationType: "ByPolygon"
+   ReferenceInformationType: "IndexToDirect"
+   TextureId: 0,-1
+  }
+  LayerElementMaterial: 0 {
+   MappingInformationType: "AllSame"
+   ReferenceInformationType: "IndexToDirect"
+   Materials: 0
+  }
+ }
+ Material: "Material::Red", "" {
+  Properties60:  { Property: "DiffuseColor", "ColorRGB", "",1.0,0.0,0.0 }
+ }
+ Texture: "Texture::Bark", "TextureVideoClip" { FileName: "C:\old\bark.png" RelativeFilename: "bark.png" }
+ GlobalSettings:  {
+  Version: 1000
+  Properties60:  { Property: "UpAxis", "int", "",2  Property: "UnitScaleFactor", "double", "",100 }
+ }
+}
+Connections:  {
+ Connect: "OO", "Model::Quad", "Model::Scene"
+ Connect: "OO", "Material::Red", "Model::Quad"
+ Connect: "OO", "Texture::Bark", "Model::Quad"
+}
+"#;
+    let m = read_ok(
+        MeshFormat::Fbx,
+        text.as_bytes(),
+        &map(&[("bark.png", b"P".to_vec())]),
+    );
+    check_invariants(&m);
+    assert_eq!(m.triangle_count(), 3);
+    assert_eq!((m.up, m.unit), (Up::Z, Unit::Metre));
+    assert_eq!(m.generator.as_deref(), Some("old writer"));
+    assert_eq!(
+        (m.bounds.min, m.bounds.max),
+        ([1.0, 0.0, 0.0], [5.0, 1.0, 0.0])
+    );
+    // In the mirror it still faces where its normals say.
+    assert!(m.normals.iter().all(|n| n[2] == 1.0), "{:?}", m.normals);
+    let of = |p: &Part| m.materials[p.material.unwrap() as usize].texture.is_some();
+    let seen: Vec<(u32, bool)> = m.parts.iter().map(|p| (p.count, of(p))).collect();
+    assert_eq!(seen, [(2, true), (1, false)]);
+}
+
+#[test]
+fn fbx_curves_and_surfaces() {
+    let text = r#"; FBX 7.4.0 project file
+FBXHeaderExtension:  { FBXVersion: 7400 }
+Objects:  {
+ Geometry: 1, "Geometry::", "Line" {
+  Points: *9 { a: 0,0,0,1,0,0,1,1,0 }
+  PointsIndex: *3 { a: 0,1,-3 }
+ }
+ Geometry: 2, "Geometry::", "NurbsSurface" {
+  NurbsSurfaceOrder: 2,2
+  Dimensions: 2,2
+  Points: *16 { a: 0,0,5,1,3,0,5,1,0,2,5,1,3,2,5,1 }
+  KnotVectorU: *4 { a: 0,0,1,1 }
+  KnotVectorV: *4 { a: 0,0,1,1 }
+ }
+ Geometry: 3, "Geometry::", "NurbsCurve" {
+  Order: 3
+  Points: *12 { a: 0,0,0,1,1,2,0,1,2,0,0,1 }
+  KnotVector: *6 { a: 0,0,0,1,1,1 }
+ }
+}
+"#;
+    let m = read_ok(MeshFormat::Fbx, text.as_bytes(), &NoResolver);
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert!(m.thin.segments > 6, "{}", m.thin.segments);
+    let own = m.triangle_count() - m.thin.triangles;
+    let at = |i: &u32| m.positions[*i as usize];
+    assert!(m.indices[..own * 3].iter().all(|i| at(i)[2] == 5.0));
+    assert!(m.normals[m.indices[0] as usize][2] > 0.99);
+}
+
+#[test]
 fn scene_refusals_are_plain() {
     let e = read(
         MeshFormat::Lwo,
@@ -624,11 +851,11 @@ fn scene_refusals_are_plain() {
         &Limits::default(),
     );
     assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("Modo")));
-    let old = b"; FBX 6.1.0 project file\nFBXHeaderExtension:  {\n FBXVersion: 6100\n}\n";
+    let old = b"; FBX 5.0.0 project file\nFBXHeaderExtension:  {\n FBXVersion: 5000\n}\n";
     let e = read(MeshFormat::Fbx, old, &NoResolver, &Limits::default());
-    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("6.1")));
+    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("5.0")));
     let mut b = fixtures::fbx();
-    b[23..27].copy_from_slice(&6100u32.to_le_bytes());
+    b[23..27].copy_from_slice(&5000u32.to_le_bytes());
     let e = read(MeshFormat::Fbx, &b, &NoResolver, &Limits::default());
     assert!(matches!(e, Err(Error::Unsupported(_))));
     // A USD stage of tetrahedra only.
@@ -726,6 +953,67 @@ fn read_hostile(format: MeshFormat, bytes: &[u8]) -> Result<Mesh> {
     });
     assert!(t.elapsed().as_secs() < 60, "took {:?}", t.elapsed());
     r
+}
+
+#[test]
+fn collada_transforms_splines_and_convex_meshes() {
+    let dae = |geometry: &str, node: &str| {
+        let text = format!(
+            r##"<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+<asset><up_axis>Z_UP</up_axis></asset>
+<library_geometries><geometry id="g">{geometry}</geometry></library_geometries>
+<library_visual_scenes><visual_scene id="s"><node>{node}<instance_geometry url="#g"/></node>
+</visual_scene></library_visual_scenes>
+<scene><instance_visual_scene url="#s"/></scene></COLLADA>"##
+        );
+        let m = read_ok(MeshFormat::Dae, text.as_bytes(), &NoResolver);
+        assert!(m.notes.is_empty(), "{:?}", m.notes);
+        m
+    };
+    let source = |id: &str, n: &str| {
+        format!(
+            r##"<source id="{id}"><float_array id="{id}a" count="9">{n}</float_array>
+<technique_common><accessor source="#{id}a" stride="3"/></technique_common></source>"##
+        )
+    };
+    let triangle = format!(
+        r##"<mesh>{}<vertices id="v"><input semantic="POSITION" source="#p"/></vertices>
+<triangles count="1"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2</p></triangles></mesh>"##,
+        source("p", "0 0 0 1 0 0 0 0 1")
+    );
+    // Leaning along x with height, by 45 degrees.
+    let m = dae(&triangle, "<skew>45 0 0 1 1 0 0</skew>");
+    assert!(close(m.bounds.max, [1.0, 0.0, 1.0]), "{:?}", m.bounds);
+    assert!(
+        m.positions.iter().any(|p| close(*p, [1.0, 0.0, 1.0])),
+        "{:?}",
+        m.positions
+    );
+    // At (5, 0, 0), looking back at the origin: its z is x.
+    let m = dae(&triangle, "<lookat>5 0 0 0 0 0 0 0 1</lookat>");
+    assert!(close(m.bounds.max, [6.0, 1.0, 0.0]), "{:?}", m.bounds);
+    // The hull of a cube's corners.
+    let cube = "0 0 0 1 0 0 0 1 0 1 1 0 0 0 1 1 0 1 0 1 1 1 1 1";
+    let hull = format!(
+        r##"<convex_mesh>{}<vertices id="v"><input semantic="POSITION" source="#p"/></vertices></convex_mesh>"##,
+        source("p", cube)
+    );
+    let m = dae(&hull, "");
+    assert_eq!(m.triangle_count(), 12);
+    assert!((area(&m) - 6.0).abs() < 1e-5);
+    // Half a circle about, then straight on.
+    let spline = format!(
+        r##"<spline>{}{}{}<source id="k"><Name_array id="ka" count="3">BEZIER LINEAR LINEAR</Name_array></source>
+<control_vertices><input semantic="POSITION" source="#p"/><input semantic="IN_TANGENT" source="#i"/>
+<input semantic="OUT_TANGENT" source="#o"/><input semantic="INTERPOLATION" source="#k"/></control_vertices></spline>"##,
+        source("p", "0 0 0 2 0 0 5 0 0"),
+        source("i", "0 0 0 2 1.33333 0 5 0 0"),
+        source("o", "0 1.33333 0 2 0 0 5 0 0")
+    );
+    let m = dae(&spline, "");
+    assert_eq!(m.thin.segments, 13);
+    assert!((m.bounds.max[1] - 1.0).abs() < 0.05, "{:?}", m.bounds);
+    assert!((m.bounds.max[0] - 5.0).abs() < 0.05, "{:?}", m.bounds);
 }
 
 #[test]

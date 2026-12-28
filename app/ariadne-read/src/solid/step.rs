@@ -38,6 +38,7 @@ pub fn read(b: &[u8]) -> Option<Model> {
     };
     r.run();
     let mut m = r.m;
+    m.missed = r.missed;
     if r.missed > 0 {
         m.notes.push(crate::partial::own(tf!(
             "{n} 个面的类型不受支持，未显示",

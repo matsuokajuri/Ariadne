@@ -2,7 +2,8 @@
 //! the only file of a ZIP) of objects, each a mesh of vertices and volumes of triangles, with
 //! colours on objects, volumes, materials, vertices and triangles, and constellations that
 //! place objects (and other constellations). Read streaming. Curved triangles (`edge`
-//! tangents) are drawn flat; colour formulas are not evaluated.
+//! tangents and vertex normals) are divided along the Hermite curves of their edges; colour
+//! formulas are not evaluated.
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
@@ -14,6 +15,7 @@ use crate::poly::{Attr, Poly, emit};
 use crate::{Error, Limits, Material, Mesh, Result, Unit, Up, bad};
 
 type Rgba = [f32; 4];
+type V = [f64; 3];
 
 #[derive(Default)]
 struct Volume {
@@ -28,6 +30,10 @@ struct Volume {
 struct Object {
     verts: Vec<[f32; 3]>,
     vert_colors: Vec<Option<Rgba>>,
+    /// Those of the vertices that have one: the triangles around them are curved.
+    normals: HashMap<u32, V>,
+    /// Edges, lower vertex first, with the curve's direction at both ends.
+    edges: HashMap<[u32; 2], [V; 2]>,
     any_vert_color: bool,
     volumes: Vec<Volume>,
     color: Option<Rgba>,
@@ -48,7 +54,6 @@ struct Doc {
     materials: HashMap<String, Rgba>,
     constellations: HashMap<String, Vec<Instance>>,
     title: Option<String>,
-    curved: bool,
 }
 
 /// The XML of a plain or zipped AMF file, and whether the ZIP holds more than one.
@@ -114,6 +119,8 @@ fn parse(xml: &[u8], limits: &Limits) -> Result<Doc> {
     let mut vol: Option<Volume> = None;
     let mut vert = [0f32; 3];
     let mut vert_color: Option<Rgba> = None;
+    let mut normal = [f64::NAN; 3];
+    let mut edge = ([u32::MAX; 2], [[0.0; 3]; 2]);
     let mut tri = [u32::MAX; 3];
     let mut tri_color: Option<Rgba> = None;
     let mut mat: Option<(String, Option<Rgba>)> = None;
@@ -156,6 +163,7 @@ fn parse(xml: &[u8], limits: &Limits) -> Result<Doc> {
                 }
                 b"vertex" if obj.is_some() => {
                     vert = [0.0; 3];
+                    normal = [f64::NAN; 3];
                     vert_color = None;
                 }
                 b"volume" if obj.is_some() => {
@@ -168,7 +176,7 @@ fn parse(xml: &[u8], limits: &Limits) -> Result<Doc> {
                     tri = [u32::MAX; 3];
                     tri_color = None;
                 }
-                b"edge" => doc.curved = true,
+                b"edge" => edge = ([u32::MAX; 2], [[0.0; 3]; 2]),
                 b"material" => mat = Some((attr(&e, b"id").unwrap_or_default(), None)),
                 b"constellation" => {
                     cons = Some((attr(&e, b"id").unwrap_or_default(), Vec::new()));
@@ -225,9 +233,33 @@ fn parse(xml: &[u8], limits: &Limits) -> Result<Doc> {
                                     limits.max_vertices
                                 )));
                             }
+                            if let Some(n) = unit(normal) {
+                                o.normals.insert(o.verts.len() as u32, n);
+                            }
                             o.verts.push(vert);
                             o.any_vert_color |= vert_color.is_some();
                             o.vert_colors.push(vert_color);
+                        }
+                    }
+                    (b"nx" | b"ny" | b"nz", Some(b"normal")) => {
+                        normal[(name[1] - b'x') as usize] = num().unwrap_or(f64::NAN);
+                    }
+                    (b"v1" | b"v2", Some(b"edge")) => {
+                        let v = text.trim().parse::<u32>();
+                        edge.0[usize::from(name[1] - b'1')] = v.unwrap_or(u32::MAX);
+                    }
+                    ([b'd', c @ b'x'..=b'z', e @ b'1'..=b'2'], Some(b"edge")) => {
+                        let at = &mut edge.1[usize::from(e - b'1')];
+                        at[usize::from(c - b'x')] = num().unwrap_or(0.0);
+                    }
+                    (b"edge", _) => {
+                        let (mut v, mut t) = edge;
+                        if v[0] > v[1] {
+                            v.reverse();
+                            t = [t[1], t[0]].map(|t| t.map(|c| -c));
+                        }
+                        if let Some((_, o)) = obj.as_mut().filter(|_| v[0] != v[1]) {
+                            o.edges.insert(v, t);
                         }
                     }
                     (b"v1" | b"v2" | b"v3", Some(b"triangle")) => {
@@ -413,6 +445,181 @@ fn expand(
     Ok(())
 }
 
+fn sub(a: V, b: V) -> V {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot(a: V, b: V) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: V, b: V) -> V {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(a: V) -> Option<V> {
+    let l = dot(a, a).sqrt();
+    (l > 0.0 && l.is_finite()).then(|| a.map(|c| c / l))
+}
+
+/// The sum of points, each so many times.
+fn mix(of: &[(f64, V)]) -> V {
+    of.iter().fold([0.0; 3], |s, (w, p)| {
+        [s[0] + w * p[0], s[1] + w * p[1], s[2] + w * p[2]]
+    })
+}
+
+/// A volume's triangles, the curved ones divided.
+#[derive(Default)]
+struct Round {
+    verts: Vec<[f32; 3]>,
+    idx: Vec<u32>,
+    normals: Vec<[f32; 3]>,
+    /// The triangle each corner comes from and where in it.
+    from: Vec<(u32, [f32; 3])>,
+}
+
+impl Object {
+    fn at(&self, i: u32) -> Option<V> {
+        Some(self.verts.get(i as usize)?.map(f64::from))
+    }
+
+    /// The curve from `a` to `b`: its direction at both ends, as long as the edge where only
+    /// normals tell; whether it is one at all.
+    fn curve(&self, a: u32, b: u32, from: V, to: V) -> ([V; 2], bool) {
+        let d = sub(to, from);
+        if let Some(t) = self.edges.get(&[a.min(b), a.max(b)]) {
+            return match a < b {
+                true => (*t, true),
+                false => ([t[1], t[0]].map(|t| t.map(|c| -c)), true),
+            };
+        }
+        let along = |v: u32| {
+            let n = self.normals.get(&v)?;
+            let t = unit(cross(cross(*n, d), *n))?;
+            Some(t.map(|c| c * dot(d, d).sqrt()))
+        };
+        let t = [along(a), along(b)];
+        let any = t.iter().any(Option::is_some);
+        (t.map(|t| t.unwrap_or(d)), any)
+    }
+
+    /// The triangles with each side of the curved ones in `n` pieces.
+    fn round(&self, tris: &[[u32; 3]], n: usize) -> Round {
+        let mut out = Round::default();
+        for (t, tri) in tris.iter().enumerate() {
+            let [Some(a), Some(b), Some(c)] = tri.map(|i| self.at(i)) else {
+                // Counted as it is where all are.
+                out.idx.extend([u32::MAX; 3]);
+                out.normals.extend([[0.0; 3]; 3]);
+                out.from.extend([(t as u32, [0.0; 3]); 3]);
+                continue;
+            };
+            let v = [a, b, c];
+            let sides = [0, 1, 2].map(|k| {
+                let m = (k + 1) % 3;
+                self.curve(tri[k], tri[m], v[k], v[m])
+            });
+            let flat = unit(cross(sub(b, a), sub(c, a))).unwrap_or([0.0; 3]);
+            let n = if sides.iter().any(|s| s.1) { n } else { 1 };
+            // A cubic Bézier triangle: two points along each side, one in the middle.
+            let near: Vec<[V; 2]> = (0..3)
+                .map(|k| {
+                    let (t, m) = (sides[k].0, (k + 1) % 3);
+                    let third = 1.0 / 3.0;
+                    [
+                        mix(&[(1.0, v[k]), (third, t[0])]),
+                        mix(&[(1.0, v[m]), (-third, t[1])]),
+                    ]
+                })
+                .collect();
+            let mut middle: Vec<(f64, V)> = near.iter().flatten().map(|p| (0.25, *p)).collect();
+            middle.extend(v.map(|p| (-1.0 / 6.0, p)));
+            let middle = mix(&middle);
+            let place = |w: V| {
+                let [x, y, z] = w;
+                mix(&[
+                    (x * x * x, v[0]),
+                    (y * y * y, v[1]),
+                    (z * z * z, v[2]),
+                    (3.0 * x * x * y, near[0][0]),
+                    (3.0 * x * y * y, near[0][1]),
+                    (3.0 * y * y * z, near[1][0]),
+                    (3.0 * y * z * z, near[1][1]),
+                    (3.0 * z * z * x, near[2][0]),
+                    (3.0 * z * x * x, near[2][1]),
+                    (6.0 * x * y * z, middle),
+                ])
+            };
+            let own = tri.map(|i| self.normals.get(&i));
+            let normal = |w: V| {
+                if n == 1 {
+                    return flat;
+                }
+                if let [Some(a), Some(b), Some(c)] = own {
+                    return unit(mix(&[(w[0], *a), (w[1], *b), (w[2], *c)])).unwrap_or(flat);
+                }
+                // Across the surface by small steps, inwards from its rim.
+                let h = 1e-3;
+                let w = [0, 1, 2].map(|k| w[k] * (1.0 - 6.0 * h) + 2.0 * h);
+                let step = |k: usize, s: f64| {
+                    let mut w = w;
+                    w[0] -= s;
+                    w[k] += s;
+                    place(w)
+                };
+                let along = |k| sub(step(k, h), step(k, -h));
+                unit(cross(along(1), along(2))).unwrap_or(flat)
+            };
+            let weights = |i: usize, j: usize| {
+                let (y, z) = (i as f64 / n as f64, j as f64 / n as f64);
+                [1.0 - y - z, y, z]
+            };
+            let base = out.verts.len() as u32;
+            let mut rim = Vec::new();
+            for j in 0..=n {
+                for i in 0..=n - j {
+                    let w = weights(i, j);
+                    // The corners are the file's own numbers.
+                    let corner = w.iter().position(|w| *w == 1.0);
+                    let p = corner.map_or_else(|| place(w), |k| v[k]);
+                    out.verts.push(p.map(|c| c as f32));
+                    rim.push((w.map(|c| c as f32), normal(w).map(|c| c as f32)));
+                }
+            }
+            let row = |j: usize| (j * (2 * n + 3 - j) / 2) as u32;
+            for j in 0..n {
+                for i in 0..n - j {
+                    let (lo, hi) = (row(j) + i as u32, row(j + 1) + i as u32);
+                    let two = [[lo, lo + 1, hi], [lo + 1, hi + 1, hi]];
+                    for t3 in &two[..1 + usize::from(i + j + 1 < n)] {
+                        for k in t3 {
+                            let (w, normal) = rim[*k as usize];
+                            out.idx.push(base + k);
+                            out.normals.push(normal);
+                            out.from.push((t as u32, w));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// How many pieces a curved side is divided into: fewer the more there are.
+fn pieces(tris: usize, limits: &Limits) -> usize {
+    let most = limits.max_triangles.min(2_000_000);
+    [16, 8, 4, 2]
+        .into_iter()
+        .find(|n| tris.saturating_mul(n * n) <= most)
+        .unwrap_or(1)
+}
+
 pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
     let (xml, several) = document(bytes, limits)?;
     let doc = parse(&xml, limits)?;
@@ -449,6 +656,13 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
     let mut idx: Vec<u32> = Vec::new();
     let mut corner_colors: Vec<[u8; 4]> = Vec::new();
     let to8 = |c: Rgba| c.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+    let curved = |o: &Object| !o.edges.is_empty() || !o.normals.is_empty();
+    let total: usize = (placed.iter())
+        .filter_map(|(id, _)| doc.objects.get(id).filter(|o| curved(o)))
+        .flat_map(|o| &o.volumes)
+        .map(|v| v.tris.len())
+        .sum();
+    let n = pieces(total, limits);
     for (id, xf) in &placed {
         let Some(o) = doc.objects.get(id) else {
             b.note_once("a constellation places an object the file does not have");
@@ -464,20 +678,34 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
                         .copied()
                 })
                 .or(o.color);
-            counts.clear();
-            counts.resize(v.tris.len(), 3);
+            let round = (curved(o) && n > 1).then(|| o.round(&v.tris, n));
             idx.clear();
-            idx.extend(v.tris.iter().flatten());
-            let mut p = Poly::new(&o.verts, &counts, &idx);
+            match &round {
+                Some(r) => idx.extend(&r.idx),
+                None => idx.extend(v.tris.iter().flatten()),
+            }
+            counts.clear();
+            counts.resize(idx.len() / 3, 3);
+            let verts = round.as_ref().map_or(&o.verts, |r| &r.verts);
+            let mut p = Poly::new(verts, &counts, &idx);
+            if let Some(r) = &round {
+                p.normals = Attr::Corner(&r.normals);
+            }
             let per_corner = o.any_vert_color || !v.tri_colors.is_empty();
             if per_corner {
                 corner_colors.clear();
-                for (t, tri) in v.tris.iter().enumerate() {
+                let of = |t: usize, k: usize| {
                     let tc = v.tri_colors.get(t).copied().flatten();
-                    for &k in tri {
-                        let vc = o.vert_colors.get(k as usize).copied().flatten();
-                        corner_colors.push(to8(tc.or(vc).or(base).unwrap_or([1.0; 4])));
-                    }
+                    let vc = || o.vert_colors.get(v.tris[t][k] as usize).copied().flatten();
+                    tc.or_else(vc).or(base).unwrap_or([1.0; 4])
+                };
+                match &round {
+                    Some(r) => corner_colors.extend(r.from.iter().map(|(t, w)| {
+                        let c = [0, 1, 2].map(|k| of(*t as usize, k));
+                        to8([0, 1, 2, 3].map(|i| (0..3).map(|k| c[k][i] * w[k]).sum()))
+                    })),
+                    None => corner_colors
+                        .extend((0..v.tris.len()).flat_map(|t| [0, 1, 2].map(|k| to8(of(t, k))))),
                 }
                 p.colors = Attr::Corner(&corner_colors);
             } else if let Some(c) = base {
@@ -503,7 +731,7 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
     if several {
         b.note("the package holds several AMF files; the first is shown");
     }
-    if doc.curved {
+    if total > 0 && n < 2 {
         b.note("curved triangle edges are drawn flat");
     }
     b.finish()
@@ -590,15 +818,59 @@ mod tests {
         let c = m.colors.as_ref().unwrap();
         assert!(c.contains(&[0, 255, 0, 255]) && c.contains(&[255, 0, 0, 255]));
         assert!(
-            m.notes.iter().any(|n| n.contains("curved")),
-            "{:?}",
-            m.notes
-        );
-        assert!(
             m.notes.iter().any(|n| n.contains("bad indices")),
             "{:?}",
             m.notes
         );
+    }
+
+    /// An eighth of a ball, once by its normals and once by its edges.
+    #[test]
+    fn curved_triangles() {
+        let vertex = |p: [i32; 3], normal: bool| {
+            let [x, y, z] = p;
+            let n = format!("<normal><nx>{x}</nx><ny>{y}</ny><nz>{z}</nz></normal>");
+            let n = if normal { &n } else { "" };
+            format!("<vertex><coordinates><x>{x}</x><y>{y}</y><z>{z}</z></coordinates>{n}</vertex>")
+        };
+        let corners = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        // A quarter circle's tangents, as long as the best cubic wants them.
+        let long = 3.0 * 0.5523;
+        let edge = |a: usize, b: usize| {
+            let t = |k: usize, e: usize, s: f64| {
+                let p = corners[k].map(|c| f64::from(c) * long * s);
+                let [x, y, z] = p;
+                format!("<dx{e}>{x}</dx{e}><dy{e}>{y}</dy{e}><dz{e}>{z}</dz{e}>")
+            };
+            format!(
+                "<edge><v1>{a}</v1>{}<v2>{b}</v2>{}</edge>",
+                t(b, 1, 1.0),
+                t(a, 2, -1.0)
+            )
+        };
+        for by_normals in [true, false] {
+            let mut own: String = corners.map(|p| vertex(p, by_normals)).concat();
+            if !by_normals {
+                own += &[edge(0, 1), edge(2, 1), edge(0, 2)].concat();
+            }
+            let src = format!(
+                "<amf><object id=\"0\"><mesh><vertices>{own}</vertices><volume>\
+                 <triangle><v1>0</v1><v2>1</v2><v3>2</v3></triangle>\
+                 </volume></mesh></object></amf>"
+            );
+            let m = read(src.as_bytes(), &Limits::default()).unwrap();
+            assert_eq!(m.triangle_count(), 256);
+            assert!(m.notes.is_empty());
+            for (p, n) in m.positions.iter().zip(&m.normals) {
+                let r = p.iter().map(|c| c * c).sum::<f32>().sqrt();
+                // A cubic patch over an eighth of a ball is flattest in its middle, 0.8495 and
+                // 0.8961 from the centre.
+                let least = if by_normals { 0.849 } else { 0.896 };
+                assert!((least..1.03).contains(&r), "{p:?} {r}");
+                let out: f32 = (0..3).map(|k| p[k] / r * n[k]).sum();
+                assert!(out > 0.93, "{p:?} {n:?}");
+            }
+        }
     }
 
     #[test]

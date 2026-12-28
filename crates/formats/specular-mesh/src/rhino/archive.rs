@@ -123,6 +123,11 @@ impl<'a> Cur<'a> {
         self.end - self.p
     }
 
+    /// Where it ends in the file.
+    pub fn end(&self) -> usize {
+        self.end
+    }
+
     pub fn at_end(&self) -> bool {
         self.p >= self.end
     }

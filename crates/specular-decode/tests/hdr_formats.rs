@@ -437,6 +437,33 @@ fn pfm_grey_colour_both_byte_orders() {
     assert!(Registry::new().supports_extension(std::path::Path::new("a.pfm")));
 }
 
+/// The same with samples of half the size.
+#[test]
+fn phm_half_floats() {
+    for (magic, scale, big) in [("PH", "1.0", true), ("PH", "-1.0", false)] {
+        let mut f = format!("{magic}\n2 2\n{scale}\n").into_bytes();
+        // Bottom row first: 1 2 -0.5, 0 0 65504; then 0.25 and the least above nothing.
+        let rows = [
+            0x3C00u16, 0x4000, 0xB800, 0, 0, 0x7BFF, 0x3400, 0x3400, 0x3400, 1, 1, 1,
+        ];
+        for v in rows {
+            f.extend(if big {
+                v.to_be_bytes()
+            } else {
+                v.to_le_bytes()
+            });
+        }
+        let s = open("a.phm", f);
+        assert_eq!(s.info().format, Format::Pfm);
+        assert!(s.info().coding.starts_with("PHM"), "{}", s.info().coding);
+        let r = decode(&*s, 1);
+        assert_eq!(px(&r, 0, 1), [1.0, 2.0, -0.5, 1.0]);
+        assert_eq!(px(&r, 1, 1), [0.0, 0.0, 65504.0, 1.0]);
+        assert_eq!(px(&r, 0, 0), [0.25, 0.25, 0.25, 1.0]);
+        assert!(px(&r, 1, 0)[0] < 1e-6);
+    }
+}
+
 /// The corpus of `tools/corpus/fetch-raster-pfm.sh`: every PFM against its expected floats
 /// (ImageMagick's reading, or the generator's values where ImageMagick would clamp), and
 /// against ImageMagick's clamped reading where both exist. Half-float precision.

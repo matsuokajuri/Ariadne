@@ -601,6 +601,35 @@ fn pnm_images_are_pages() {
     assert_eq!(full(&*last).planes[0].data[0], (4095 % 256) as u8);
 }
 
+/// A DIB as programs hold it in memory: no file header.
+#[test]
+fn a_bitmap_without_its_file_header() {
+    // 3x2, two colours in a table, a bit each.
+    let mut v = 40u32.to_le_bytes().to_vec();
+    v.extend(3i32.to_le_bytes());
+    v.extend(2i32.to_le_bytes());
+    v.extend([1, 0, 1, 0]);
+    v.extend([0; 24]);
+    v.extend([0, 0, 255, 0, 255, 0, 0, 0]); // red, blue
+    v.extend([0b0100_0000, 0, 0, 0, 0b1010_0000, 0, 0, 0]);
+    for name in ["a.dib", "a.bmp"] {
+        let s = open(name, v.clone());
+        assert_eq!(s.info().format, Format::Bmp);
+        assert_eq!((s.info().width, s.info().height), (3, 2));
+        let r = s
+            .decode(&DecodeRequest::full(1), &CancelToken::new())
+            .unwrap();
+        let (red, blue) = ([255, 0, 0, 255], [0, 0, 255, 255]);
+        assert_eq!([px(&r, 0, 0), px(&r, 1, 0)], [blue, red]);
+        assert_eq!([px(&r, 0, 1), px(&r, 1, 1)], [red, blue]);
+    }
+    // Something else that starts with the same number.
+    let mut other = 40u32.to_le_bytes().to_vec();
+    other.extend([7; 60]);
+    let source = Arc::new(Source::from_vec("a.bin", other));
+    assert!(Registry::new().open(source).is_err());
+}
+
 /// From the fidelity corpus (BMP Suite's `q/rgb24jpeg.bmp`): BI_JPEG pixels are a whole JPEG file,
 /// shown through the JPEG decoder under the BMP's name.
 #[test]

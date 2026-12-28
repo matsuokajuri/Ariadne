@@ -1,20 +1,62 @@
-//! Portable Float Map: `PF` (RGB), `Pf` (grey), `PF4` (RGBA, a common extension).
+//! Portable Float Map: `PF` (RGB), `Pf` (grey), `PF4` (RGBA, a common extension), and the
+//! same with samples of half the size (`PH`, `Ph`, `PH4`).
 
 use crate::{ColorSpace, Encoding, Error, Format, Info, Orientation, Result, for_rows};
 
 fn magic_channels(data: &[u8]) -> Option<(u8, usize)> {
-    let (ch, n) = if data.starts_with(b"PF4") {
-        (4, 3)
-    } else if data.starts_with(b"PF") {
-        (3, 2)
-    } else if data.starts_with(b"Pf") {
-        (1, 2)
-    } else {
-        return None;
+    let (ch, n) = match data {
+        [b'P', b'F' | b'H', b'4', ..] => (4, 3),
+        [b'P', b'F' | b'H', ..] => (3, 2),
+        [b'P', b'f' | b'h', ..] => (1, 2),
+        _ => return None,
     };
     data.get(n)
         .is_some_and(|b| b.is_ascii_whitespace())
         .then_some((ch, n))
+}
+
+/// How one sample is read: its bytes and what they say.
+#[derive(Clone, Copy)]
+struct Samples {
+    size: usize,
+    le: bool,
+}
+
+impl Samples {
+    fn of(info: &Info) -> Samples {
+        let (size, le) = match info.encoding {
+            Encoding::F16Le => (2, true),
+            Encoding::F16Be => (2, false),
+            e => (4, e == Encoding::F32Le),
+        };
+        Samples { size, le }
+    }
+
+    fn read(self, b: &[u8]) -> f32 {
+        if self.size == 2 {
+            let b = [b[0], b[1]];
+            return half(match self.le {
+                true => u16::from_le_bytes(b),
+                false => u16::from_be_bytes(b),
+            });
+        }
+        let b = [b[0], b[1], b[2], b[3]];
+        match self.le {
+            true => f32::from_le_bytes(b),
+            false => f32::from_be_bytes(b),
+        }
+    }
+}
+
+fn half(v: u16) -> f32 {
+    let sign = if v & 0x8000 == 0 { 1.0 } else { -1.0 };
+    let (exp, low) = (i32::from(v >> 10 & 31), f32::from(v & 1023) / 1024.0);
+    sign * match exp {
+        0 => low * 2f32.powi(-14),
+        31 if low == 0.0 => f32::INFINITY,
+        31 => f32::NAN,
+        e => (1.0 + low) * 2f32.powi(e - 15),
+    }
 }
 
 pub(crate) fn probe(data: &[u8]) -> bool {
@@ -57,10 +99,11 @@ pub(crate) fn read_info(data: &[u8]) -> Result<Info> {
         width,
         height,
         channels,
-        encoding: if scale < 0.0 {
-            Encoding::F32Le
-        } else {
-            Encoding::F32Be
+        encoding: match (data[1].eq_ignore_ascii_case(&b'h'), scale < 0.0) {
+            (false, true) => Encoding::F32Le,
+            (false, false) => Encoding::F32Be,
+            (true, true) => Encoding::F16Le,
+            (true, false) => Encoding::F16Be,
         },
         color_space: ColorSpace::Rgb,
         exposure: 1.0,
@@ -84,33 +127,27 @@ pub(crate) fn read_row(
 ) {
     let (w, h) = (info.width as usize, info.height as usize);
     let src_ch = info.channels as usize;
-    let src_row = w * src_ch * 4;
+    let s = Samples::of(info);
+    let src_row = w * src_ch * s.size;
     for px in out.chunks_exact_mut(4) {
         px.copy_from_slice(&[0.0, 0.0, 0.0, 1.0]);
     }
     let pixels = data.get(info.data_offset..).unwrap_or(&[]);
-    let le = info.encoding == Encoding::F32Le;
-    let f = |b: &[u8]| {
-        let b = [b[0], b[1], b[2], b[3]];
-        if le {
-            f32::from_le_bytes(b)
-        } else {
-            f32::from_be_bytes(b)
-        }
-    };
+    let f = |b: &[u8]| s.read(b);
+    let one = src_ch * s.size;
     // File rows are bottom-up; a partial last row decodes as far as it goes.
     let r = h - 1 - y;
-    let Some(src) = pixels.get(r * src_row + cols.start * src_ch * 4..) else {
+    let Some(src) = pixels.get(r * src_row + cols.start * one..) else {
         return;
     };
-    let n = cols.len() * src_ch * 4;
+    let n = cols.len() * one;
     let src = &src[..src.len().min(n)];
-    for (o, s) in out.chunks_exact_mut(4).zip(src.chunks_exact(src_ch * 4)) {
+    for (o, p) in out.chunks_exact_mut(4).zip(src.chunks_exact(one)) {
         if src_ch == 1 {
-            o[..3].fill(f(s));
+            o[..3].fill(f(p));
         } else {
             for (c, oc) in o.iter_mut().enumerate().take(src_ch) {
-                *oc = f(&s[c * 4..]);
+                *oc = f(&p[c * s.size..]);
             }
         }
     }
@@ -126,12 +163,12 @@ pub(crate) fn decode_into(
 ) -> bool {
     let (w, h) = (info.width as usize, info.height as usize);
     let src_ch = info.channels as usize;
-    let src_row = w * src_ch * 4;
+    let s = Samples::of(info);
+    let src_row = w * src_ch * s.size;
     if w == 0 || h == 0 {
         return false;
     }
     let pixels = data.get(info.data_offset..).unwrap_or(&[]);
-    let le = info.encoding == Encoding::F32Le;
     let truncated = (pixels.len() as u64) < src_row as u64 * h as u64;
     for_rows(out, w * nch, parallel, |y, row| {
         if nch == 4 {
@@ -143,18 +180,12 @@ pub(crate) fn decode_into(
             return;
         };
         let src = &src[..src.len().min(src_row)];
-        let f = |b: &[u8]| {
-            let b = [b[0], b[1], b[2], b[3]];
-            if le {
-                f32::from_le_bytes(b)
-            } else {
-                f32::from_be_bytes(b)
-            }
-        };
+        let f = |b: &[u8]| s.read(b);
+        let one = s.size;
         match (src_ch, nch) {
             (1, _) => {
-                for (o, s) in row.chunks_exact_mut(nch).zip(src.chunks_exact(4)) {
-                    let v = f(s);
+                for (o, p) in row.chunks_exact_mut(nch).zip(src.chunks_exact(one)) {
+                    let v = f(p);
                     o[..3].fill(v);
                     if nch == 4 {
                         o[3] = 1.0;
@@ -162,14 +193,17 @@ pub(crate) fn decode_into(
                 }
             }
             (3, 3) | (4, 4) => {
-                for (o, s) in row.iter_mut().zip(src.chunks_exact(4)) {
-                    *o = f(s);
+                for (o, p) in row.iter_mut().zip(src.chunks_exact(one)) {
+                    *o = f(p);
                 }
             }
             _ => {
-                for (o, s) in row.chunks_exact_mut(nch).zip(src.chunks_exact(src_ch * 4)) {
+                for (o, p) in row
+                    .chunks_exact_mut(nch)
+                    .zip(src.chunks_exact(src_ch * one))
+                {
                     for (c, oc) in o.iter_mut().enumerate() {
-                        *oc = if c < src_ch { f(&s[c * 4..]) } else { 1.0 };
+                        *oc = if c < src_ch { f(&p[c * one..]) } else { 1.0 };
                     }
                 }
             }

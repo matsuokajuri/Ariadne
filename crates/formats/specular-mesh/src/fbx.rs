@@ -1,11 +1,12 @@
-//! FBX, binary, version 7 (7.0 to 7.7), geometry only: the node records (32- or 64-bit
+//! FBX, binary and ASCII, versions 6 and 7, geometry only: the node records (32- or 64-bit
 //! offsets, zlib arrays), `Geometry` meshes (vertices, polygon vertex indices with the
 //! negative end marker, normals, UVs and material slots by layer element with their mapping
-//! and reference types), `Model` transforms (local translation, rotation with its order,
-//! pre- and post-rotation, pivots and offsets, scaling, geometric transforms) through the
-//! connection graph, `Material` diffuse colours and textures (files or embedded `Video`
-//! content), and the global settings' up axis and unit. Animation, skinning, cameras and
-//! lights are not read. ASCII FBX and binary versions before 7 are refused.
+//! and reference types), lines and NURBS curves and surfaces, `Model` transforms (local
+//! translation, rotation with its order, pre- and post-rotation, pivots and offsets, scaling,
+//! geometric transforms) through the connection graph, `Material` diffuse colours and
+//! textures (files or embedded `Video` content), and the global settings' up axis and unit.
+//! Animation, skinning, cameras and lights are not read. Version 6 names its objects instead
+//! of numbering them and keeps the geometry in its model: it is made into the newer form.
 //!
 //! Autodesk's SDK is not used (its licence rules out shipping it); the format is read from
 //! its record structure as the open readers document it.
@@ -14,7 +15,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder};
+use crate::curved::geom::{P as Point, Sheet, Surface};
+use crate::curved::{full, run, spline, untrimmed};
 use crate::poly::{Attr, Poly, emit};
+use crate::strokes::PLAIN;
 use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
 const MAGIC: &[u8] = b"Kaydara FBX Binary  \0";
@@ -74,7 +78,8 @@ impl Node {
         match self.child(n)?.props.first()? {
             P::Floats(f) => Some(Cow::Borrowed(f)),
             P::Ints(i) => Some(Cow::Owned(i.iter().map(|&v| v as f64).collect())),
-            _ => None,
+            // One by one, before version 7.
+            _ => (self.child(n)?.props.iter().map(P::num)).collect(),
         }
     }
 
@@ -82,7 +87,7 @@ impl Node {
         match self.child(n)?.props.first()? {
             P::Ints(f) => Some(Cow::Borrowed(f)),
             P::Floats(f) => Some(Cow::Owned(f.iter().map(|&v| v as i64).collect())),
-            _ => None,
+            _ => (self.child(n)?.props.iter().map(P::int)).collect(),
         }
     }
 
@@ -447,13 +452,8 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             if version == 0 {
                 return bad("ASCII FBX without a version in its header");
             }
-            if !(7000..8000).contains(&version) {
-                return Err(Error::Unsupported(format!(
-                    "ASCII FBX version {}.{} (FBX 7 is read)",
-                    version / 1000,
-                    version % 1000 / 100
-                )));
-            }
+            supported(version)?;
+            let top = if version < 7000 { modern(top) } else { top };
             return scene(&top, resolver, limits);
         }
         return bad("not an FBX file");
@@ -462,13 +462,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         return bad("FBX header cut short");
     }
     let version = u32::from_le_bytes([bytes[23], bytes[24], bytes[25], bytes[26]]);
-    if !(7000..8000).contains(&version) {
-        return Err(Error::Unsupported(format!(
-            "FBX version {}.{} (binary FBX 7 is read)",
-            version / 1000,
-            version % 1000 / 100
-        )));
-    }
+    supported(i64::from(version))?;
     let mut r = Reader {
         b: bytes,
         wide: version >= 7500,
@@ -486,7 +480,180 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         }
         at = next;
     }
+    let top = if version < 7000 { modern(top) } else { top };
     scene(&top, resolver, limits)
+}
+
+fn supported(version: i64) -> Result<()> {
+    if (6000..8000).contains(&version) {
+        return Ok(());
+    }
+    Err(Error::Unsupported(format!(
+        "FBX version {}.{} (6 and 7 are read)",
+        version / 1000,
+        version % 1000 / 100
+    )))
+}
+
+/// A version 6 scene as version 7 has it: objects by number, their geometry apart.
+fn modern(top: Vec<Node>) -> Vec<Node> {
+    fn renamed(n: &mut Node) {
+        for c in &mut n.children {
+            if c.name != "Properties60" {
+                continue;
+            }
+            c.name = "Properties70".into();
+            for p in &mut c.children {
+                p.name = "P".into();
+                // One word less than now.
+                p.props.insert(p.props.len().min(2), P::S(String::new()));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let mut ids: HashMap<String, i64> = HashMap::new();
+    let mut objects = Node {
+        name: "Objects".into(),
+        ..Node::default()
+    };
+    let mut links = Node {
+        name: "Connections".into(),
+        ..Node::default()
+    };
+    let link = |kind: &str, child: i64, parent: i64, to: Option<P>| Node {
+        name: "C".into(),
+        props: [P::S(kind.into()), P::I(child), P::I(parent)]
+            .into_iter()
+            .chain(to)
+            .collect(),
+        children: Vec::new(),
+    };
+    let mut next = 0;
+    let (old, rest): (Vec<Node>, Vec<Node>) = top.into_iter().partition(|n| n.name == "Objects");
+    for mut n in old.into_iter().flat_map(|n| n.children) {
+        renamed(&mut n);
+        if n.name == "GlobalSettings" {
+            out.push(n);
+            continue;
+        }
+        let Some(name) = n.props.first().and_then(P::str).map(str::to_owned) else {
+            continue;
+        };
+        next += 1;
+        ids.entry(name).or_insert(next);
+        n.props.insert(0, P::I(next));
+        let own = next;
+        if n.name == "Model" && ["Vertices", "Points"].iter().any(|k| n.child(k).is_some()) {
+            next += 1;
+            let mut shape = Node {
+                name: "Geometry".into(),
+                props: n.props.clone(),
+                children: std::mem::take(&mut n.children),
+            };
+            shape.props[0] = P::I(next);
+            let at = shape.children.iter().position(|c| c.name == "Properties70");
+            n.children.extend(at.map(|at| shape.children.remove(at)));
+            objects.children.push(shape);
+            links.children.push(link("OO", next, own, None));
+        }
+        objects.children.push(n);
+    }
+    for n in rest {
+        if n.name != "Connections" {
+            out.push(n);
+            continue;
+        }
+        for c in n.children {
+            let mut words = c.props.iter().map(P::str);
+            let (Some(Some(kind)), Some(Some(child)), Some(Some(parent))) =
+                (words.next(), words.next(), words.next())
+            else {
+                continue;
+            };
+            if let Some(child) = ids.get(child) {
+                let parent = ids.get(parent).copied().unwrap_or(0);
+                let to = c.props.get(3).cloned();
+                links.children.push(link(kind, *child, parent, to));
+            }
+        }
+    }
+    out.extend([objects, links]);
+    out
+}
+
+/// A line, or a NURBS curve or surface.
+fn curved(geo: &Node, class: &str, xf: &Affine, ink: [f32; 4], b: &mut Builder) -> Option<()> {
+    let points = geo.floats("Points")?;
+    let place = |b: &mut Builder, p: &[Point]| -> Vec<[f32; 3]> {
+        p.iter().map(|p| b.near.place(xf.exact(*p))).collect()
+    };
+    if class == "Line" {
+        let at = points.as_chunks::<3>().0;
+        let mut line = Vec::new();
+        for &i in geo.ints("PointsIndex")?.iter() {
+            let end = i < 0;
+            line.extend(at.get(usize::try_from(if end { !i } else { i }).ok()?));
+            if end {
+                let at = place(b, &std::mem::take(&mut line));
+                b.strokes.line(at, Vec::new(), ink);
+            }
+        }
+        return Some(());
+    }
+    let own = points.as_chunks::<4>().0;
+    let at: Vec<Point> = own.iter().map(|p| [p[0], p[1], p[2]]).collect();
+    let weights: Vec<f64> = own.iter().map(|p| p[3]).collect();
+    if class == "NurbsCurve" {
+        let order = usize::try_from(*geo.ints("Order")?.first()?).ok()?;
+        let knots = geo.floats("KnotVector")?;
+        // A closed one goes on over its first points.
+        let n = knots.len().checked_sub(order).filter(|n| *n >= at.len())?;
+        if at.is_empty() || n > 2 * at.len() + order {
+            return None;
+        }
+        let around = |i: usize| i % at.len();
+        let all: Vec<Point> = (0..n).map(|i| at[around(i)]).collect();
+        let w: Vec<f64> = (0..n).map(|i| weights[around(i)]).collect();
+        let c = spline(order.checked_sub(1)?, &knots, &all, Some(&w))?;
+        let (from, to) = c.range()?;
+        let line = place(b, &run(&c, from, to, 1));
+        b.strokes.line(line, Vec::new(), ink);
+        return Some(());
+    }
+    let pair = |n: &str| -> Option<[usize; 2]> {
+        let v = geo.ints(n)?;
+        Some([
+            usize::try_from(*v.first()?).ok()?,
+            usize::try_from(*v.get(1)?).ok()?,
+        ])
+    };
+    let (order, count) = (pair("NurbsSurfaceOrder")?, pair("Dimensions")?);
+    if count[0].checked_mul(count[1])? != at.len() || at.is_empty() {
+        return None;
+    }
+    let knots = [geo.floats("KnotVectorU")?, geo.floats("KnotVectorV")?];
+    let mut n = [0; 2];
+    for a in 0..2 {
+        n[a] = knots[a].len().checked_sub(order[a])?;
+        if n[a] < count[a] || n[a] > 2 * count[a] + order[a] {
+            return None;
+        }
+    }
+    // Along u first in the file.
+    let index = |i: usize| (i % n[1] % count[1]) * count[0] + i / n[1] % count[0];
+    let all: Vec<Point> = (0..n[0] * n[1]).map(|i| at[index(i)]).collect();
+    let w: Vec<f64> = (0..n[0] * n[1]).map(|i| weights[index(i)]).collect();
+    let degree = [order[0].checked_sub(1)?, order[1].checked_sub(1)?];
+    let k = [
+        full(degree[0], &knots[0], n[0])?,
+        full(degree[1], &knots[1], n[1])?,
+    ];
+    let sheet = Sheet::new(degree, k, n, &all, Some(&w))?;
+    let face = untrimmed(Surface::Sheet(sheet), [None, None], false);
+    for p in crate::curved::patches(&[face]) {
+        crate::curved::add(b, &p?, xf).ok()?;
+    }
+    Some(())
 }
 
 /// The model of the parsed records.
@@ -591,14 +758,29 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
     }
     let mut materials: HashMap<i64, u32> = HashMap::new();
     let mut images: HashMap<i64, Option<u32>> = HashMap::new();
+    let mut skinned: HashMap<(Option<u32>, i64), u32> = HashMap::new();
     let mut emitted = 0;
+    let mut lost = 0;
     for geo in objects.all("Geometry") {
-        if class(geo) != "Mesh" {
-            continue;
-        }
         let Some(gid) = geo.props.first().and_then(P::int) else {
             continue;
         };
+        let kind = class(geo);
+        if kind != "Mesh" {
+            if !matches!(kind.as_str(), "Line" | "NurbsCurve" | "NurbsSurface") {
+                lost += usize::from(kind == "TrimNurbsSurface");
+                continue;
+            }
+            let model = parents.get(&gid).and_then(|p| p.first()).copied();
+            let world = world_of(model.unwrap_or(0), &by_id, &parents, &mut worlds, 0);
+            b.material(None);
+            let xf = Affine([world[0], world[1], world[2]]);
+            match curved(geo, &kind, &xf, PLAIN, &mut b) {
+                Some(()) => emitted += 1,
+                None => lost += 1,
+            }
+            continue;
+        }
         let (Some(verts), Some(pvi)) = (geo.floats("Vertices"), geo.ints("PolygonVertexIndex"))
         else {
             continue;
@@ -754,16 +936,60 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
                 };
                 slots.push(Some(idx));
             }
-            let face_mats: Option<Vec<Option<u32>>> = slot_mats.as_ref().map(|(mapping, ids)| {
-                (0..nf)
-                    .map(|f| {
-                        let k = if mapping == "AllSame" { 0 } else { f };
-                        ids.get(k)
-                            .and_then(|&s| usize::try_from(s).ok())
-                            .and_then(|s| slots.get(s).copied().flatten())
-                    })
-                    .collect()
-            });
+            let mut face_mats: Option<Vec<Option<u32>>> =
+                slot_mats.as_ref().map(|(mapping, ids)| {
+                    (0..nf)
+                        .map(|f| {
+                            let k = if mapping == "AllSame" { 0 } else { f };
+                            ids.get(k)
+                                .and_then(|&s| usize::try_from(s).ok())
+                                .and_then(|s| slots.get(s).copied().flatten())
+                        })
+                        .collect()
+                });
+            // Before version 7 pictures are put on the model as often as on a material.
+            let skins: Vec<i64> = (children.get(&model).into_iter().flatten())
+                .map(|c| c.0)
+                .filter(|c| by_id.get(c).is_some_and(|n| n.name == "Texture"))
+                .collect();
+            if !skins.is_empty() {
+                let layer = geo.child("LayerElementTexture");
+                let same =
+                    layer.and_then(|l| l.str_of("MappingInformationType")) != Some("ByPolygon");
+                let which = layer.and_then(|l| l.ints("TextureId")).unwrap_or_default();
+                let own = |f: usize| match &face_mats {
+                    Some(m) => m.get(f).copied().flatten(),
+                    None => slots.first().copied().flatten(),
+                };
+                let mut all = Vec::with_capacity(nf);
+                for f in 0..nf {
+                    let m = own(f);
+                    let k = which.get(if same { 0 } else { f }).copied().unwrap_or(0);
+                    let skin = usize::try_from(k).ok().and_then(|k| skins.get(k));
+                    let has = m.is_some_and(|m| b.materials[m as usize].texture.is_some());
+                    let Some(&t) = skin.filter(|_| !has) else {
+                        all.push(m);
+                        continue;
+                    };
+                    let with = match skinned.get(&(m, t)) {
+                        Some(i) => *i,
+                        None => {
+                            let mut mat = m.map_or_else(Material::default, |m| {
+                                b.materials[m as usize].clone()
+                            });
+                            mat.base_color[..3].fill(1.0);
+                            mat.texture = *images
+                                .entry(t)
+                                .or_insert_with(|| texture(t, &by_id, &children, resolver, &mut b));
+                            let i = b.add_material(mat);
+                            skinned.insert((m, t), i);
+                            i
+                        }
+                    };
+                    all.push(Some(with));
+                }
+                face_mats = Some(all);
+            }
             let mut p = Poly::new(&positions, &counts, &indices);
             p.normals = match &normal_v {
                 Some((k, v)) if k == "corner" => Attr::Corner(v),
@@ -784,7 +1010,13 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
         }
     }
     if emitted == 0 {
-        return Err(Error::Empty);
+        return Err(match lost {
+            0 => Error::Empty,
+            _ => Error::Unsupported("free-form curves and surfaces of a kind not shown".into()),
+        });
+    }
+    if lost > 0 {
+        b.note(format!("{lost} free-form curves or surfaces are not shown"));
     }
     let moves = |c: &Node| {
         let keys = c.floats("KeyValueFloat").unwrap_or_default();

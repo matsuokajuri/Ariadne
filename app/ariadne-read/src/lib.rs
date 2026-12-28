@@ -25,6 +25,7 @@ pub mod flash;
 mod fonts;
 mod home;
 mod keys;
+mod letters;
 mod lexer;
 pub mod links;
 mod lzx;
@@ -84,6 +85,8 @@ static REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
         drawing: dwg::outside,
         picture: |b| pixels::decode_rgba("picture", b).map(|p| (p.w, p.h, p.data)),
     });
+    specular_decode::set_ifc_tessellator(&solid::ForIfc);
+    specular_decode::specular_mesh::letters::set_letters(letters::line);
     Registry::default()
 });
 

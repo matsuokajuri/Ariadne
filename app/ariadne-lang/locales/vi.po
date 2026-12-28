@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "Đường cong không được hiển thị"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "Một số bề mặt không có lưới hiển thị nên không được hiển thị"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n} bề mặt không có lưới hiển thị nên không được hiển thị"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "Một số đường cong, điểm hoặc chú dẫn không được hiển thị"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n} đường cong, điểm hoặc chú dẫn không được hiển thị"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "Một số bề mặt chia nhỏ không được hiển thị"
 
@@ -2913,6 +2897,14 @@ msgstr "Không thể dùng Microsoft Edge để phát hoạt ảnh Flash. Hiện
 msgid "部分内容未显示"
 msgstr "Một số nội dung không được hiển thị"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "Một số chú dẫn hoặc mẫu tô không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n} chú dẫn hoặc mẫu tô không được hiển thị"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dữ liệu hình ảnh không đầy đủ"
@@ -3082,10 +3074,6 @@ msgstr "Lỗi trình duyệt"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "Không có nội dung"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "Biểu mẫu động được hiển thị theo dữ liệu đã lưu; các tập lệnh trong biểu mẫu không được chạy"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "Thu gọn nội dung ô"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "Mở rộng nội dung ô"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "Không thể chạy một số tập lệnh của biểu mẫu; nội dung có thể khác với trong Adobe Acrobat"

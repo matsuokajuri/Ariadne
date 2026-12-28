@@ -1,6 +1,7 @@
 //! COLLADA (`.dae`, and `.zae` packages): the visual scene's node tree with its transforms
-//! (`matrix`, `translate`, `rotate`, `scale`; `instance_node` too), geometries instanced in
-//! it (`triangles`, `polylist`, `polygons`, `trifans`, `tristrips`, `lines`, `linestrips`;
+//! (`matrix`, `translate`, `rotate`, `scale`, `skew`, `lookat`; `instance_node` too),
+//! geometries instanced in it (`triangles`, `polylist`, `polygons`, `trifans`, `tristrips`,
+//! `lines`, `linestrips`; convex meshes, those given only by their points too; splines;
 //! positions, normals, texture coordinates and colours with their offsets and sets), materials bound per
 //! primitive (an effect's diffuse colour or texture, through samplers and surfaces to an
 //! image), the asset's up axis, unit, title and authoring tool.
@@ -9,6 +10,8 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
 use crate::builder::{Affine, Builder};
+use crate::curve::{Basis, Wrap, cubic, steps};
+use crate::curved::geom::{P, add, cross, dot, mul as times, sub, unit};
 use crate::poly::{Attr, Poly, emit};
 use crate::strokes::PLAIN;
 use crate::xml::{Node, parse};
@@ -257,6 +260,11 @@ fn node_transform(n: &Node) -> [[f64; 4]; 4] {
                 t
             }
             "rotate" if v.len() >= 4 => axis_angle([v[0], v[1], v[2]], v[3]),
+            "skew" if v.len() >= 7 => skew(v[0], [v[1], v[2], v[3]], [v[4], v[5], v[6]]),
+            "lookat" if v.len() >= 9 => {
+                let at = |i: usize| [v[i], v[i + 1], v[i + 2]];
+                look_at(at(0), at(3), at(6))
+            }
             _ => continue,
         };
         m = mul(&m, &t);
@@ -279,6 +287,38 @@ fn mul(a: &[[f64; 4]; 4], b: &[[f64; 4]; 4]) -> [[f64; 4]; 4] {
         }
     }
     m
+}
+
+/// Points moved along `by`, the further the more they are along `of`, so that this leans
+/// by `deg` degrees.
+fn skew(deg: f64, of: P, by: P) -> [[f64; 4]; 4] {
+    let mut m = IDENT;
+    let Some(by) = unit(by) else {
+        return m;
+    };
+    let Some(of) = unit(sub(of, times(by, dot(of, by)))) else {
+        return m;
+    };
+    let t = deg.to_radians().tan();
+    if t.is_finite() {
+        for r in 0..3 {
+            for c in 0..3 {
+                m[r][c] += t * by[r] * of[c];
+            }
+        }
+    }
+    m
+}
+
+/// Placed at `eye` with its -z towards `to`.
+fn look_at(eye: P, to: P, up: P) -> [[f64; 4]; 4] {
+    let axes = unit(sub(eye, to)).and_then(|z| {
+        let x = unit(cross(up, z))?;
+        Some([x, cross(z, x), z])
+    });
+    let [x, y, z] = axes.unwrap_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+    let row = |i: usize| [x[i], y[i], z[i], eye[i]];
+    [row(0), row(1), row(2), IDENT[3]]
 }
 
 /// A rotation of `deg` degrees about `axis`.
@@ -322,12 +362,15 @@ impl Doc<'_> {
         bind: &HashMap<String, String>,
         b: &mut Builder,
     ) -> Result<()> {
-        let Some(mesh) = g.child("mesh") else {
-            if g.child("convex_mesh").is_some() || g.child("spline").is_some() {
-                b.note_once("COLLADA splines and convex meshes are not shown");
-            }
+        if let Some(s) = g.child("spline") {
+            self.spline(s, xf, b);
+        }
+        let Some(mesh) = g.child("mesh").or(g.child("convex_mesh")) else {
             return Ok(());
         };
+        let of = mesh.attr("convex_hull_of").and_then(|u| self.by_url(u));
+        let around = mesh;
+        let mesh = of.and_then(|g| g.child("mesh")).unwrap_or(mesh);
         // <vertices>: the POSITION source (and maybe NORMAL, TEXCOORD).
         let verts = mesh.child("vertices");
         let vid = verts.and_then(|v| v.attr("id")).unwrap_or("").to_owned();
@@ -342,6 +385,16 @@ impl Doc<'_> {
             .filter(|c| c.len() >= 3)
             .map(|c| [c[0], c[1], c[2]])
             .collect();
+        // Known only by the points it is around.
+        let kinds = ["triangles", "polylist", "polygons", "trifans", "tristrips"];
+        if around.name == "convex_mesh"
+            && !around.children.iter().any(|c| kinds.contains(&&*c.name))
+        {
+            let points: Vec<P> = positions.iter().map(|p| p.map(f64::from)).collect();
+            let sides = crate::hull::hull(&points);
+            let counts = vec![3; sides.len()];
+            return emit(b, &Poly::new(&positions, &counts, sides.as_flattened()), xf);
+        }
         for prim in &mesh.children {
             let kind = prim.name.as_str();
             if !matches!(
@@ -516,6 +569,76 @@ impl Doc<'_> {
         Ok(())
     }
 
+    /// A `<spline>` as a line. Each control point says how the curve goes on from it.
+    fn spline(&mut self, s: &Node, xf: &Affine, b: &mut Builder) {
+        let Some(v) = s.child("control_vertices") else {
+            return;
+        };
+        let ins = inputs(v);
+        let mut get = |what: &str| -> Vec<P> {
+            let url = ins.iter().find(|i| i.0 == what).map(|i| i.1.clone());
+            let Some(src) = url.and_then(|u| self.source(&u)) else {
+                return Vec::new();
+            };
+            let at = |c: &[f32], i: usize| f64::from(c.get(i).copied().unwrap_or(0.0));
+            let of = |c: &[f32]| [at(c, 0), at(c, 1), at(c, 2)];
+            src.0.chunks(src.1).map(of).collect()
+        };
+        let (at, into, out) = (get("POSITION"), get("IN_TANGENT"), get("OUT_TANGENT"));
+        let kinds: Vec<&str> = (ins.iter().find(|i| i.0 == "INTERPOLATION"))
+            .and_then(|i| self.by_url(&i.1))
+            .and_then(|n| n.child("Name_array").or(n.child("IDREF_array")))
+            .map(|n| n.text_trim().split_ascii_whitespace().collect())
+            .unwrap_or_default();
+        let n = at.len();
+        if n < 2 {
+            return;
+        }
+        let closed = matches!(s.attr("closed"), Some("true" | "1"));
+        let pieces = if closed { n } else { n - 1 };
+        let each = steps(pieces);
+        let near = |i: usize, by: isize| {
+            let i = i as isize + by;
+            match closed {
+                true => at[i.rem_euclid(n as isize) as usize],
+                false => at[i.clamp(0, n as isize - 1) as usize],
+            }
+        };
+        let mut line: Vec<P> = Vec::new();
+        for (i, p) in at.iter().copied().enumerate().take(pieces) {
+            let q = near(i, 1);
+            let j = (i + 1) % n;
+            let (leave, arrive) = (out.get(i).copied(), into.get(j).copied());
+            let four = match (kinds.get(i).copied(), leave, arrive) {
+                (Some("BEZIER"), Some(a), Some(b)) => Some(([p, a, b, q], Basis::Bezier)),
+                (Some("HERMITE"), Some(a), Some(b)) => {
+                    let third = 1.0 / 3.0;
+                    let four = [p, add(p, times(a, third)), sub(q, times(b, third)), q];
+                    Some((four, Basis::Bezier))
+                }
+                (Some(k @ ("CARDINAL" | "BSPLINE")), ..) => {
+                    let four = [near(i, -1), p, q, near(i, 2)];
+                    let basis = match k {
+                        "BSPLINE" => Basis::BSpline,
+                        _ => Basis::CatmullRom,
+                    };
+                    Some((four, basis))
+                }
+                _ => None,
+            };
+            line.pop();
+            match four {
+                Some((four, basis)) => line.extend(cubic(&four, basis, Wrap::Open, each)),
+                None => line.extend([p, q]),
+            }
+        }
+        let at = line
+            .into_iter()
+            .map(|p| b.near.place(xf.exact(p)))
+            .collect();
+        b.strokes.line(at, Vec::new(), PLAIN);
+    }
+
     fn node(
         &mut self,
         n: &Node,
@@ -534,12 +657,6 @@ impl Doc<'_> {
         }
         let m = mul(parent, &node_transform(n));
         let xf = Affine([m[0], m[1], m[2]]);
-        if n.children
-            .iter()
-            .any(|c| c.name == "lookat" || c.name == "skew")
-        {
-            b.note_once("COLLADA lookat and skew transforms are not applied");
-        }
         for c in &n.children {
             match c.name.as_str() {
                 "instance_geometry" => {

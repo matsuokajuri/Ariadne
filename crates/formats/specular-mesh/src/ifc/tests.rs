@@ -226,7 +226,7 @@ fn refusals_are_plain() {
     }
 }
 
-/// An advanced B-rep face on a flat B-spline surface is drawn without OpenCASCADE, like a
+/// An advanced B-rep face on a flat B-spline surface is drawn without a tessellator, like a
 /// plane's; a curved one is still left out with the note.
 #[test]
 fn flat_bspline_faces_need_no_tessellator() {
@@ -262,15 +262,15 @@ fn flat_bspline_faces_need_no_tessellator() {
 "
         )
     };
-    let curved_note = |m: &IfcModel| m.mesh.notes.iter().any(|n| n.contains("OpenCASCADE"));
+    let curved_note = |m: &IfcModel| m.mesh.notes.iter().any(|n| n.contains("tessellator"));
     let m = read(&wall_with("#500", &face(0.0)), &Limits::default(), None).unwrap();
     let wall = m.elements.iter().find(|e| e.kind == "IFCWALL").unwrap();
     assert_eq!(wall.triangles, 2);
     assert!(!curved_note(&m), "{:?}", m.mesh.notes);
-    // One corner lifted: a twisted (curved) surface, still left to OpenCASCADE (with
+    // One corner lifted: a twisted (curved) surface, left to a tessellator (with
     // nothing else to draw, the model is refused saying so).
     let e = read(&wall_with("#500", &face(300.0)), &Limits::default(), None).unwrap_err();
-    assert!(e.to_string().contains("OpenCASCADE is needed"), "{e}");
+    assert!(e.to_string().contains("a tessellator is needed"), "{e}");
 }
 
 // ------------------------------------------------------------------- hostile references
@@ -616,7 +616,7 @@ fn compare(
         }
         // Curved advanced B-reps need the optional OpenCASCADE tessellator (specular-decode,
         // in the decode host), which this test runs without: not comparable here.
-        let occt = |text: &str| text.contains("OpenCASCADE is needed");
+        let occt = |text: &str| text.contains("a tessellator is needed");
         let m = match read(&bytes, &Limits::default(), None) {
             Ok(m) if m.mesh.notes.iter().any(|n| occt(n)) => {
                 eprintln!("{rel}: not compared: curved faces need OpenCASCADE");

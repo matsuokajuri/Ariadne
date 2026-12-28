@@ -22,13 +22,17 @@ mod amf;
 mod builder;
 mod collada;
 mod curve;
+pub mod curved;
+mod directx;
 mod draco;
 mod fbx;
 #[doc(hidden)]
 pub mod fixtures;
 mod games;
 mod gltf;
+mod hull;
 pub mod ifc;
+pub mod letters;
 mod lwo;
 mod meshopt;
 mod obj;
@@ -39,6 +43,7 @@ pub mod preview;
 mod resolve;
 pub mod rhino;
 mod scenes;
+mod smooth;
 mod stl;
 mod strokes;
 mod text;
@@ -115,7 +120,8 @@ pub enum MeshFormat {
     Ifc,
     /// X3D, XML encoding (`.x3d`, gzipped `.x3dz`).
     X3d,
-    /// VRML 97 and X3D's classic VRML encoding (`.wrl`, `.x3dv`, gzipped `.wrz`, `.x3dvz`).
+    /// VRML and X3D's classic VRML encoding (`.wrl`, `.x3dv`, gzipped `.wrz`, `.x3dvz`), and
+    /// Open Inventor's text files (`.iv`).
     Vrml,
     /// Rhino 3D model (`.3dm`): its meshes and cached render meshes; see [`rhino`].
     Rhino,
@@ -133,14 +139,16 @@ pub enum MeshFormat {
     Vox,
     /// AC3D (`.ac`).
     Ac3d,
-    /// DirectX text model (`.x`).
+    /// DirectX model (`.x`).
     DirectX,
+    /// Draco (`.drc`).
+    Draco,
     /// BioVision motion capture (`.bvh`): the skeleton in its rest pose.
     Bvh,
 }
 
 impl MeshFormat {
-    pub const ALL: [MeshFormat; 26] = [
+    pub const ALL: [MeshFormat; 27] = [
         MeshFormat::Stl,
         MeshFormat::Obj,
         MeshFormat::Ply,
@@ -166,6 +174,7 @@ impl MeshFormat {
         MeshFormat::Vox,
         MeshFormat::Ac3d,
         MeshFormat::DirectX,
+        MeshFormat::Draco,
         MeshFormat::Bvh,
     ];
 
@@ -196,6 +205,7 @@ impl MeshFormat {
             MeshFormat::Vox => "MagicaVoxel",
             MeshFormat::Ac3d => "AC3D",
             MeshFormat::DirectX => "DirectX",
+            MeshFormat::Draco => "Draco",
             MeshFormat::Bvh => "BVH",
         }
     }
@@ -218,7 +228,7 @@ impl MeshFormat {
             MeshFormat::Fbx => &["fbx"],
             MeshFormat::Ifc => &["ifc", "ifczip"],
             MeshFormat::X3d => &["x3d", "x3dz"],
-            MeshFormat::Vrml => &["wrl", "wrz", "vrml", "x3dv", "x3dvz"],
+            MeshFormat::Vrml => &["wrl", "wrz", "vrml", "x3dv", "x3dvz", "iv"],
             MeshFormat::Rhino => &["3dm"],
             MeshFormat::Amf => &["amf"],
             MeshFormat::Off => &["off"],
@@ -228,6 +238,7 @@ impl MeshFormat {
             MeshFormat::Vox => &["vox"],
             MeshFormat::Ac3d => &["ac", "ac3d"],
             MeshFormat::DirectX => &["x"],
+            MeshFormat::Draco => &["drc"],
             MeshFormat::Bvh => &["bvh"],
         }
     }
@@ -261,7 +272,10 @@ impl MeshFormat {
             Some(MeshFormat::Fbx)
         } else if head.starts_with(b"#usda") || head.starts_with(b"PXR-USDC") {
             Some(MeshFormat::Usd)
-        } else if head.starts_with(b"#VRML ") || head.starts_with(b"#X3D V") {
+        } else if head.starts_with(b"#VRML ")
+            || head.starts_with(b"#X3D V")
+            || head.starts_with(b"#Inventor V")
+        {
             Some(MeshFormat::Vrml)
         } else if head.starts_with(b"3D Geometry File Format ") {
             Some(MeshFormat::Rhino)
@@ -277,8 +291,10 @@ impl MeshFormat {
             Some(MeshFormat::Vox)
         } else if scenes::is_ac3d(head) {
             Some(MeshFormat::Ac3d)
-        } else if scenes::is_x(head) {
+        } else if directx::is(head) {
             Some(MeshFormat::DirectX)
+        } else if draco::is(head) {
+            Some(MeshFormat::Draco)
         } else if scenes::is_bvh(head) {
             Some(MeshFormat::Bvh)
         } else {
@@ -635,7 +651,8 @@ pub fn read(
         MeshFormat::Ms3d => games::read_ms3d(bytes, limits)?,
         MeshFormat::Vox => games::read_vox(bytes, limits)?,
         MeshFormat::Ac3d => scenes::read_ac3d(bytes, limits)?,
-        MeshFormat::DirectX => scenes::read_x(bytes, limits)?,
+        MeshFormat::DirectX => directx::read(bytes, resolver, limits)?,
+        MeshFormat::Draco => draco::read(bytes, limits)?,
         MeshFormat::Bvh => scenes::read_bvh(bytes, limits)?,
     };
     m.format = Some(format);

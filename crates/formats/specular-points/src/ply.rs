@@ -162,7 +162,7 @@ pub(crate) fn is_points(b: &[u8]) -> bool {
         return false;
     };
     let has = |n: &str| els.iter().any(|e| e.name == n && e.count > 0);
-    has("vertex") && !has("face") && !has("tristrips")
+    has("vertex") && !["face", "tristrips", "edge"].iter().any(|n| has(n))
 }
 
 /// Column indices of what is read.

@@ -422,7 +422,7 @@ fn mesh(
         return Ok(());
     };
     let flip = xf.det() < 0.0;
-    let nm = xf.normal_matrix();
+    let nm = xf.normals();
     let identity = xf.is_identity();
     for prim in arr(mesh, "primitives") {
         let mode = prim.get("mode").and_then(Value::as_u64).unwrap_or(4);

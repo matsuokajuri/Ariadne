@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "เส้นโค้งไม่ได้แสดง"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "พื้นผิวบางส่วนไม่มีเมชสำหรับแสดงผล จึงไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "พื้นผิว {n} รายการไม่มีเมชสำหรับแสดงผล จึงไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "เส้นโค้ง จุด หรือคำอธิบายประกอบบางส่วนไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "เส้นโค้ง จุด หรือคำอธิบายประกอบ {n} รายการไม่ได้แสดง"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "พื้นผิวแบบแบ่งย่อยบางส่วนไม่ได้แสดง"
 
@@ -2913,6 +2897,14 @@ msgstr "ไม่สามารถใช้ Microsoft Edge เล่นแอ�
 msgid "部分内容未显示"
 msgstr "เนื้อหาบางส่วนไม่ได้แสดง"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "คำอธิบายประกอบหรือลายแรเงาบางส่วนไม่ได้แสดง"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "คำอธิบายประกอบหรือลายแรเงา {n} รายการไม่ได้แสดง"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "ข้อมูลภาพไม่สมบูรณ์"
@@ -3082,10 +3074,6 @@ msgstr "เบราว์เซอร์เกิดข้อผิดพลา
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "ไม่มีเนื้อหา"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "แสดงฟอร์มแบบไดนามิกตามข้อมูลที่บันทึกไว้ โดยไม่เรียกใช้สคริปต์ในฟอร์ม"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "ยุบเนื้อหาเซลล์"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "ขยายเนื้อหาเซลล์"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "ไม่สามารถเรียกใช้สคริปต์บางรายการของแบบฟอร์มได้ เนื้อหาอาจแตกต่างจากใน Adobe Acrobat"

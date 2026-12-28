@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use super::Ctx;
+use super::geom::{Mat, P3};
+use super::step::V;
 
 /// STEP name of an IFC entity, and whether it takes a leading name.
 fn step_name(ty: &str) -> Option<(&'static str, bool)> {
@@ -189,9 +191,184 @@ fn rewrite(text: &[u8], subst: &HashMap<u32, u32>, refs: &mut Vec<u32>) -> Optio
     Some(out)
 }
 
+/// A curve of a swept surface where the surface's own placement takes it: all it refers to
+/// written again under numbers of their own (IFC gives such a curve in the plane of the
+/// placement, STEP where it is).
+struct Placed<'c, 'a> {
+    ctx: &'c Ctx<'a>,
+    xf: Mat,
+    made: HashMap<u32, u32>,
+    next: &'c mut u32,
+    lines: Vec<String>,
+}
+
+/// Curves of curves followed.
+const DEEP: u32 = 16;
+
+impl Placed<'_, '_> {
+    fn number(&mut self) -> u32 {
+        *self.next += 1;
+        *self.next
+    }
+
+    fn put(&mut self, what: &str) -> u32 {
+        let id = self.number();
+        self.lines.push(format!("#{id}={what};"));
+        id
+    }
+
+    fn triple(&mut self, name: &str, p: P3) -> u32 {
+        self.put(&format!("{name}('',({:?},{:?},{:?}))", p[0], p[1], p[2]))
+    }
+
+    fn axes(&mut self, m: &Mat) -> u32 {
+        let o = self.triple("CARTESIAN_POINT", m.origin());
+        let z = self.triple("DIRECTION", m.vector([0.0, 0.0, 1.0]));
+        let x = self.triple("DIRECTION", m.vector([1.0, 0.0, 0.0]));
+        self.put(&format!("AXIS2_PLACEMENT_3D('',#{o},#{z},#{x})"))
+    }
+
+    fn copy(&mut self, id: u32, depth: u32) -> Option<u32> {
+        if let Some(n) = self.made.get(&id) {
+            return Some(*n);
+        }
+        if depth > DEEP || self.made.len() > 1_000_000 {
+            return None;
+        }
+        let ctx = self.ctx;
+        let n = match ctx.s.ty(id)? {
+            "IFCCARTESIANPOINT" => {
+                let p = self.xf.point(ctx.point(id)?);
+                self.triple("CARTESIAN_POINT", p)
+            }
+            "IFCDIRECTION" => {
+                let d = self.xf.vector(ctx.direction(id)?);
+                self.triple("DIRECTION", d)
+            }
+            "IFCAXIS2PLACEMENT2D" | "IFCAXIS2PLACEMENT3D" => {
+                let m = self.xf.mul(&ctx.placement_id(id));
+                self.axes(&m)
+            }
+            ty => {
+                let mut refs = Vec::new();
+                let args = args_text(ctx, id)?;
+                rewrite(args, &HashMap::new(), &mut refs)?;
+                let mut subst = HashMap::new();
+                for r in refs {
+                    subst.insert(r, self.copy(r, depth + 1)?);
+                }
+                let n = self.number();
+                let line = instance(ty, n, args, &subst, &mut Vec::new())?;
+                self.lines.push(line);
+                n
+            }
+        };
+        self.made.insert(id, n);
+        Some(n)
+    }
+}
+
+/// A curve drawn along a line or turned about an axis, as the surface of STEP.
+fn swept(ctx: &Ctx, id: u32, next: &mut u32) -> Option<Vec<String>> {
+    let a = ctx.s.args(id)?;
+    let profile = ctx.s.args(a.first()?.as_ref()?)?;
+    let curve = profile.get(2)?.as_ref()?;
+    let place = a.get(1).map_or(Mat::IDENTITY, |v| ctx.placement(v));
+    let mut p = Placed {
+        ctx,
+        xf: place,
+        made: HashMap::new(),
+        next,
+        lines: Vec::new(),
+    };
+    let c = p.copy(curve, 0)?;
+    let other = a.get(2).and_then(V::as_ref)?;
+    if ctx.s.ty(id) == Some("IFCSURFACEOFLINEAREXTRUSION") {
+        let d = p.copy(other, 0)?;
+        let v = p.put(&format!("VECTOR('',#{d},1.)"));
+        p.lines
+            .push(format!("#{id}=SURFACE_OF_LINEAR_EXTRUSION('',#{c},#{v});"));
+    } else {
+        // An `IfcAxis1Placement`: a point and the axis, z when there is none.
+        let axis = ctx.s.args(other)?;
+        let o = p.copy(axis.first()?.as_ref()?, 0)?;
+        let z = match axis.get(1).and_then(V::as_ref) {
+            Some(z) => p.copy(z, 0)?,
+            None => p.triple("DIRECTION", place.vector([0.0, 0.0, 1.0])),
+        };
+        let x = p.put(&format!("AXIS1_PLACEMENT('',#{o},#{z})"));
+        p.lines
+            .push(format!("#{id}=SURFACE_OF_REVOLUTION('',#{c},#{x});"));
+    }
+    Some(p.lines)
+}
+
+/// One entity as STEP writes it; `None` when STEP does not share it.
+fn instance(
+    ty: &str,
+    id: u32,
+    args: &[u8],
+    subst: &HashMap<u32, u32>,
+    refs: &mut Vec<u32>,
+) -> Option<String> {
+    Some(match ty {
+        "IFCRATIONALBSPLINESURFACEWITHKNOTS" => {
+            let p: Vec<String> = split(args)
+                .iter()
+                .map(|x| rewrite(x, subst, refs))
+                .collect::<Option<_>>()?;
+            if p.len() < 13 {
+                return None;
+            }
+            format!(
+                "#{id}=(BOUNDED_SURFACE()B_SPLINE_SURFACE({})B_SPLINE_SURFACE_WITH_KNOTS({})GEOMETRIC_REPRESENTATION_ITEM()RATIONAL_B_SPLINE_SURFACE({})REPRESENTATION_ITEM('')SURFACE());",
+                p[0..7].join(","),
+                p[7..12].join(","),
+                p[12]
+            )
+        }
+        "IFCRATIONALBSPLINECURVEWITHKNOTS" => {
+            let p: Vec<String> = split(args)
+                .iter()
+                .map(|x| rewrite(x, subst, refs))
+                .collect::<Option<_>>()?;
+            if p.len() < 9 {
+                return None;
+            }
+            format!(
+                "#{id}=(BOUNDED_CURVE()B_SPLINE_CURVE({})B_SPLINE_CURVE_WITH_KNOTS({})CURVE()GEOMETRIC_REPRESENTATION_ITEM()RATIONAL_B_SPLINE_CURVE({})REPRESENTATION_ITEM(''));",
+                p[0..5].join(","),
+                p[5..8].join(","),
+                p[8]
+            )
+        }
+        "IFCADVANCEDBREPWITHVOIDS" => {
+            // The outer shell only.
+            let parts = split(args);
+            let outer = rewrite(parts.first()?, subst, refs)?;
+            format!("#{id}=MANIFOLD_SOLID_BREP('',{outer});")
+        }
+        _ => {
+            let (name, named) = step_name(ty)?;
+            let body = rewrite(&args[1..args.len() - 1], subst, refs)?;
+            match (named, body.trim().is_empty()) {
+                (true, true) => format!("#{id}={name}('');"),
+                (true, false) => format!("#{id}={name}('',{body});"),
+                (false, _) => format!("#{id}={name}({body});"),
+            }
+        }
+    })
+}
+
 /// The STEP instances of one B-rep (all it references), or `None` when it uses entities
-/// STEP does not share.
-fn instances(ctx: &Ctx, brep: u32, done: &mut HashSet<u32>, out: &mut String) -> Option<()> {
+/// STEP does not share. `next` is the highest number used.
+fn instances(
+    ctx: &Ctx,
+    brep: u32,
+    done: &mut HashSet<u32>,
+    next: &mut u32,
+    out: &mut String,
+) -> Option<()> {
     let mut lines: Vec<String> = Vec::new();
     let mut stack = vec![brep];
     let mut local: HashSet<u32> = HashSet::new();
@@ -204,6 +381,10 @@ fn instances(ctx: &Ctx, brep: u32, done: &mut HashSet<u32>, out: &mut String) ->
         let args = args_text(ctx, id)?;
         let mut refs = Vec::new();
         let line = match ty {
+            "IFCSURFACEOFLINEAREXTRUSION" | "IFCSURFACEOFREVOLUTION" => {
+                lines.extend(swept(ctx, id, next)?);
+                continue;
+            }
             "IFCSURFACECURVE" | "IFCSEAMCURVE" | "IFCINTERSECTIONCURVE" => {
                 // The 3D curve stands in: written under this number.
                 let parts = split(args);
@@ -222,55 +403,7 @@ fn instances(ctx: &Ctx, brep: u32, done: &mut HashSet<u32>, out: &mut String) ->
                     format!("#{id}={name}({body});")
                 }
             }
-            "IFCRATIONALBSPLINESURFACEWITHKNOTS" => {
-                let p: Vec<String> = split(args)
-                    .iter()
-                    .map(|x| rewrite(x, &subst, &mut refs))
-                    .collect::<Option<_>>()?;
-                if p.len() < 13 {
-                    return None;
-                }
-                format!(
-                    "#{id}=(BOUNDED_SURFACE()B_SPLINE_SURFACE({})B_SPLINE_SURFACE_WITH_KNOTS({})GEOMETRIC_REPRESENTATION_ITEM()RATIONAL_B_SPLINE_SURFACE({})REPRESENTATION_ITEM('')SURFACE());",
-                    p[0..7].join(","),
-                    p[7..12].join(","),
-                    p[12]
-                )
-            }
-            "IFCRATIONALBSPLINECURVEWITHKNOTS" => {
-                let p: Vec<String> = split(args)
-                    .iter()
-                    .map(|x| rewrite(x, &subst, &mut refs))
-                    .collect::<Option<_>>()?;
-                if p.len() < 9 {
-                    return None;
-                }
-                format!(
-                    "#{id}=(BOUNDED_CURVE()B_SPLINE_CURVE({})B_SPLINE_CURVE_WITH_KNOTS({})CURVE()GEOMETRIC_REPRESENTATION_ITEM()RATIONAL_B_SPLINE_CURVE({})REPRESENTATION_ITEM(''));",
-                    p[0..5].join(","),
-                    p[5..8].join(","),
-                    p[8]
-                )
-            }
-            "IFCADVANCEDBREPWITHVOIDS" => {
-                // The outer shell only.
-                let parts = split(args);
-                let outer = rewrite(parts.first()?, &subst, &mut refs)?;
-                format!("#{id}=MANIFOLD_SOLID_BREP('',{outer});")
-            }
-            _ => {
-                let (name, named) = step_name(ty)?;
-                let body = rewrite(&args[1..args.len() - 1], &subst, &mut refs)?;
-                if named {
-                    if body.trim().is_empty() {
-                        format!("#{id}={name}('');")
-                    } else {
-                        format!("#{id}={name}('',{body});")
-                    }
-                } else {
-                    format!("#{id}={name}({body});")
-                }
-            }
+            _ => instance(ty, id, args, &subst, &mut refs)?,
         };
         lines.push(line);
         stack.extend(refs);
@@ -291,10 +424,11 @@ pub(crate) fn translate(ctx: &Ctx, items: &[u32]) -> Option<(Vec<u8>, usize)> {
     let mut done = HashSet::new();
     let mut ok = Vec::new();
     let mut skipped = 0;
+    let mut last = ctx.s.max_id.max(1);
     for &b in items {
         let mut text = String::new();
         let mut d = done.clone();
-        if instances(ctx, b, &mut d, &mut text).is_some() {
+        if instances(ctx, b, &mut d, &mut last, &mut text).is_some() {
             done = d;
             data.push_str(&text);
             ok.push(b);
@@ -305,7 +439,7 @@ pub(crate) fn translate(ctx: &Ctx, items: &[u32]) -> Option<(Vec<u8>, usize)> {
     if ok.is_empty() {
         return None;
     }
-    let mut n = ctx.s.max_id.max(1) as u64 + 1;
+    let mut n = u64::from(last) + 1;
     let mut id = || {
         let k = n;
         n += 1;

@@ -2718,22 +2718,6 @@ msgid "曲线未显示"
 msgstr "曲線未顯示"
 
 #: ariadne-read/src/partial.rs
-msgid "部分曲面缺少显示网格，未显示"
-msgstr "部分曲面缺少顯示網格，未顯示"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲面缺少显示网格，未显示"
-msgstr "{n} 個曲面缺少顯示網格，未顯示"
-
-#: ariadne-read/src/partial.rs
-msgid "部分曲线、点或标注未显示"
-msgstr "部分曲線、點或標註未顯示"
-
-#: ariadne-read/src/partial.rs
-msgid "{n} 个曲线、点或标注未显示"
-msgstr "{n} 個曲線、點或標註未顯示"
-
-#: ariadne-read/src/partial.rs
 msgid "部分细分曲面未显示"
 msgstr "部分細分曲面未顯示"
 
@@ -2913,6 +2897,14 @@ msgstr "無法使用 Microsoft Edge 播放 Flash 動畫，目前僅顯示第一�
 msgid "部分内容未显示"
 msgstr "部分內容未顯示"
 
+#: ariadne-read/src/partial.rs
+msgid "部分标注或填充未显示"
+msgstr "部分標註或填充未顯示"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个标注或填充未显示"
+msgstr "{n} 個標註或填充未顯示"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "影像資料不完整"
@@ -3082,10 +3074,6 @@ msgstr "瀏覽器發生錯誤"
 #: ariadne-read/src/web.rs
 msgid "没有内容"
 msgstr "沒有內容"
-
-#: ariadne-read/src/xfa.rs
-msgid "动态表单按已保存的数据显示，不运行其中的脚本"
-msgstr "動態表單依已儲存的資料顯示，不執行其中的指令碼"
 
 #: ariadne/src/aloud/page.rs
 msgid "图像"
@@ -6903,3 +6891,7 @@ msgstr "收合儲存格內容"
 #: ariadne/ui/table.slint
 msgid "展开单元格内容"
 msgstr "展開儲存格內容"
+
+#: ariadne-read/src/xfa.rs
+msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
+msgstr "部分表單指令碼無法執行，內容可能與 Adobe Acrobat 中不同"
