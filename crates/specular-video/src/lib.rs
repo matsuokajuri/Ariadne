@@ -43,6 +43,7 @@ pub mod captions;
 mod cdg;
 pub mod cue;
 pub mod deint;
+pub mod disc;
 pub mod dialogue;
 pub mod dolby;
 mod dsd_files;

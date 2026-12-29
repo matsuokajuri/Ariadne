@@ -4362,6 +4362,10 @@ msgstr "Lookup-Tabellen und Farbprofile"
 msgid "色彩配置文件"
 msgstr "Farbprofil"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Video-Disc"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Keine Grafikkarte verfügbar"
@@ -6568,6 +6572,10 @@ msgstr "Kantonesisch"
 msgid "普通话"
 msgstr "Mandarin"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Audiokommentar"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Wiedergabeposition"
@@ -7902,3 +7910,23 @@ msgstr "Nicht wirksam: Der Grafiktreiber verarbeitet Videos dieser Auflösung ni
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Nicht wirksam: Die Grafikkarte ist für dieses Video nicht schnell genug"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "Dieser Datenträger bzw. dieses Datenträgerabbild enthält kein abspielbares Video"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Dieser Datenträger ist kopiergeschützt und kann nicht wiedergegeben werden"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Die Verzeichnisdaten des Datenträgers sind unvollständig oder beschädigt; die Wiedergabe ist nicht möglich"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Titel {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Titel {n}, Blickwinkel {angle}"

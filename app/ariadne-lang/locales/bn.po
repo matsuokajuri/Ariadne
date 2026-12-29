@@ -4362,6 +4362,10 @@ msgstr "লুকআপ টেবিল ও রঙের প্রোফাই�
 msgid "色彩配置文件"
 msgstr "রঙের প্রোফাইল"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "ভিডিও ডিস্ক"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "কোনো গ্রাফিক্স কার্ড উপলভ্য নেই"
@@ -6568,6 +6572,10 @@ msgstr "ক্যান্টনিজ"
 msgid "普通话"
 msgstr "ম্যান্ডারিন"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "নির্মাতাদের মন্তব্য"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "প্লেব্যাকের অবস্থান"
@@ -7902,3 +7910,23 @@ msgstr "কার্যকর নয়: গ্রাফিক্স ড্র�
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "কার্যকর নয়: এই ভিডিওর জন্য গ্রাফিক্স কার্ড যথেষ্ট দ্রুত নয়"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "এই ডিস্ক বা ডিস্ক ইমেজে চালানোর মতো কোনও ভিডিও নেই"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "এই ডিস্কে অনুলিপি-সুরক্ষা আছে, তাই চালানো যাচ্ছে না"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "ডিস্কের সূচি-তথ্য অসম্পূর্ণ বা ক্ষতিগ্রস্ত, তাই চালানো যাচ্ছে না"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "শিরোনাম {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "শিরোনাম {n}, কোণ {angle}"

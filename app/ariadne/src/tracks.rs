@@ -9,6 +9,7 @@ use specular_core::{CancelToken, Source};
 use specular_video::sound_tags::{self, Tags};
 
 use crate::cue;
+use crate::disc;
 use crate::files;
 use crate::text::Tongue;
 
@@ -23,9 +24,12 @@ impl Named {
     /// 没有标签时用文件名。
     pub fn of_file(path: &Path) -> Named {
         Named {
-            title: path
-                .file_stem()
-                .map_or_else(|| files::name(path), |s| s.to_string_lossy().into_owned()),
+            title: match path.file_stem() {
+                Some(s) if disc::name(path).is_none() && !path.is_dir() => {
+                    s.to_string_lossy().into_owned()
+                }
+                _ => files::called(path),
+            },
             ..Named::default()
         }
     }

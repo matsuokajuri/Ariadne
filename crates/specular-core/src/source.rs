@@ -10,6 +10,11 @@ enum Bytes {
         parent: std::sync::Arc<Source>,
         range: std::ops::Range<usize>,
     },
+    /// Files one after another, and what watches each.
+    Joined(
+        Vec<specular_platform::lost_pages::Guard>,
+        specular_platform::joined::Joined,
+    ),
     /// A folder read by its decoder (an OME-Zarr store, a Relight image, a CASA image).
     Folder,
 }
@@ -423,7 +428,7 @@ impl Source {
     /// Whether this source keeps its file mapped, and other programs from replacing it.
     pub fn holds_file(&self) -> bool {
         match &self.bytes {
-            Bytes::Mapped(_) => true,
+            Bytes::Mapped(_) | Bytes::Joined(..) => true,
             Bytes::Slice { parent, .. } => parent.holds_file(),
             Bytes::Owned(_) | Bytes::Folder => false,
         }
@@ -440,6 +445,32 @@ impl Source {
             _reserved: None,
             _filling: None,
         }
+    }
+
+    /// `head` and then `files` as one source named `path`, each mapped with the bytes it has;
+    /// where they start: [`specular_platform::joined::places`].
+    pub fn joined(
+        path: impl Into<PathBuf>,
+        head: &[u8],
+        files: Vec<(File, u64)>,
+    ) -> io::Result<Source> {
+        let modified = files.first().and_then(|f| f.0.metadata().ok()?.modified().ok());
+        let all = specular_platform::joined::Joined::new(head, &files)?;
+        let bytes = all.bytes();
+        let guards = all
+            .files()
+            .into_iter()
+            .filter_map(|r| specular_platform::lost_pages::guard(&bytes[r]))
+            .collect();
+        Ok(Source {
+            path: path.into(),
+            bytes: Bytes::Joined(guards, all),
+            modified,
+            nesting: ambient_nesting(),
+            guard: None,
+            _reserved: None,
+            _filling: None,
+        })
     }
 
     /// A view of `part`, which must lie inside `parent.bytes()` (an archive entry stored
@@ -520,6 +551,7 @@ impl Source {
             Bytes::Mapped(m) => m,
             Bytes::Owned(v) => v,
             Bytes::Slice { parent, range } => &parent.bytes()[range.clone()],
+            Bytes::Joined(_, all) => all.bytes(),
             Bytes::Folder => &[],
         }
     }
@@ -530,6 +562,7 @@ impl Source {
     pub fn lost(&self) -> bool {
         match &self.bytes {
             Bytes::Slice { parent, .. } => parent.lost(),
+            Bytes::Joined(guards, _) => guards.iter().any(|g| g.lost()),
             _ => self.guard.as_ref().is_some_and(|g| g.lost()),
         }
     }

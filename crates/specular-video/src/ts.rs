@@ -25,6 +25,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use crate::disc;
 use crate::dolby::Dolby;
 use crate::extras::{Packet, SubStream, TrackInfo};
 use crate::mp4::{
@@ -122,6 +123,11 @@ fn packet(p: &[u8]) -> Option<TsPacket<'_>> {
 /// The packet stride and the offset of the first sync byte, when `data` looks like a
 /// transport stream (five sync bytes in a row at that stride).
 fn framing(data: &[u8]) -> Option<(usize, usize)> {
+    if let Some(s) = blu_ray(data) {
+        let first = s.stretches[0].start + 4;
+        let sync = (0..5).all(|k| data.get(first + k * 192) == Some(&SYNC));
+        return sync.then_some((192, first));
+    }
     for stride in [188usize, 192] {
         for first in 0..stride.min(data.len()) {
             if (0..5).all(|k| data.get(first + k * stride) == Some(&SYNC)) {
@@ -132,8 +138,18 @@ fn framing(data: &[u8]) -> Option<(usize, usize)> {
     None
 }
 
+/// What the sheet in front of a Blu-ray disc's film says ([`disc`]).
+fn blu_ray(data: &[u8]) -> Option<disc::Sheet> {
+    (disc::kind(data) == Some(disc::Kind::BluRay))
+        .then(|| disc::sheet(data))
+        .flatten()
+}
+
 /// Whether `head` is the start of a transport stream (188 or 192-byte packets).
 pub fn sniff(head: &[u8]) -> bool {
+    if disc::kind(head) == Some(disc::Kind::BluRay) {
+        return true;
+    }
     // The sync byte must come at once (BDAV: after the 4-byte timestamp); five in a row.
     [(188usize, 0usize), (192, 4)]
         .iter()
@@ -180,7 +196,16 @@ impl TsLayout {
         let mut out = Vec::with_capacity(limit.min(1 << 22));
         let mut at = offset;
         let mut first = true;
+        // A disc's film goes on where its next stretch starts.
+        let mut part = disc::after(data, offset);
         while out.len() < limit {
+            if let Some((end, next)) = part
+                && at >= end
+            {
+                let Some(next) = next else { break };
+                at = next + 4;
+                part = disc::after(data, at);
+            }
             let Some(p) = data.get(at..at + 188).and_then(packet) else {
                 // The file ends (or loses sync) inside the sample.
                 break;
@@ -667,11 +692,51 @@ impl Scan {
             streams,
             map,
         };
-        let packets = data.get(first..)?;
+        let Some(sheet) = blu_ray(data) else {
+            scan.pes = scan.pass(data, stride, first..data.len(), &slots, clock_pid);
+            // Without a PCR the times were unwrapped against themselves: make them run on.
+            for list in &mut scan.pes {
+                unwrap_list(list);
+            }
+            return Some(scan);
+        };
+        // Clips that play parts of the same bytes share the pass over them.
+        type Pass<'a> = (&'a [std::ops::Range<usize>], Vec<Vec<Pes>>);
+        let mut passes: Vec<Pass<'_>> = Vec::new();
+        for c in &sheet.clips {
+            let known = passes.iter().position(|p| p.0 == &c.stretches[..]);
+            let known = known.unwrap_or_else(|| {
+                let mut all = vec![Vec::new(); scan.streams.len()];
+                for r in &c.stretches {
+                    let part = scan.pass(data, stride, r.start + 4..r.end, &slots, clock_pid);
+                    all.iter_mut().zip(part).for_each(|(a, p)| a.extend(p));
+                }
+                passes.push((&c.stretches, all));
+                passes.len() - 1
+            });
+            for (to, list) in scan.pes.iter_mut().zip(&passes[known].1) {
+                to.extend(played(list, c));
+            }
+        }
+        Some(scan)
+    }
+
+    /// One pass over the packets in `range`: the PES packets of every stream, on one clock.
+    fn pass(
+        &self,
+        data: &[u8],
+        stride: usize,
+        range: std::ops::Range<usize>,
+        slots: &[u8],
+        clock_pid: Option<u16>,
+    ) -> Vec<Vec<Pes>> {
+        let mut pes: Vec<Vec<Pes>> = vec![Vec::new(); self.streams.len()];
+        let first = range.start;
+        let packets = data.get(range).unwrap_or_default();
         let size = BLOCK * stride;
         let blocks = packets.len().div_ceil(size);
         // By stream: whether its last packet still takes bytes.
-        let mut open = vec![false; scan.streams.len()];
+        let mut open = vec![false; self.streams.len()];
         let mut clock = Clock::default();
         // Some blocks at a time, which bounds what waits to be put in order.
         for group in 0..blocks.div_ceil(GROUP) {
@@ -679,12 +744,12 @@ impl Scan {
             let found = in_order(8, range, |b| {
                 let part = &packets[b * size..((b + 1) * size).min(packets.len())];
                 specular_core::will_need(part);
-                scan.block(part, stride, &slots, clock_pid)
+                self.block(part, stride, slots, clock_pid)
             });
             for (b, f) in found {
                 for (i, n) in f.lead.iter().enumerate() {
                     if open[i]
-                        && let Some(o) = scan.pes[i].last_mut()
+                        && let Some(o) = pes[i].last_mut()
                     {
                         o.size += n;
                     }
@@ -692,25 +757,21 @@ impl Scan {
                 for e in f.events {
                     match e {
                         Event::Pcr(pcr, jump) => clock.pcr(pcr, jump),
-                        Event::Start(slot, pes) => {
+                        Event::Start(slot, new) => {
                             let i = usize::from(slot);
-                            open[i] = pes.is_some() && scan.pes[i].len() <= 2 * MAX_SAMPLES;
-                            if let Some(mut p) = pes.filter(|_| open[i]) {
+                            open[i] = new.is_some() && pes[i].len() <= 2 * MAX_SAMPLES;
+                            if let Some(mut p) = new.filter(|_| open[i]) {
                                 p.offset += first + b * size;
                                 p.pts = p.pts.map(|t| clock.at(t));
                                 p.dts = p.dts.map(|t| clock.at(t));
-                                scan.pes[i].push(p);
+                                pes[i].push(p);
                             }
                         }
                     }
                 }
             }
         }
-        // Without a PCR the times were unwrapped against themselves: make them run on.
-        for list in &mut scan.pes {
-            unwrap_list(list);
-        }
-        Some(scan)
+        pes
     }
 
     /// The pass over `data`, or the last one when it was over the same bytes: the picture,
@@ -746,6 +807,31 @@ impl Scan {
         let i = self.streams.iter().position(|s| s.pid == pid);
         i.map_or(&[], |i| &self.pes[i])
     }
+}
+
+/// What a disc's clip plays of a stream's packets, on the film's timeline.
+fn played(list: &[Pes], c: &disc::Played) -> Vec<Pes> {
+    let time = |t: i64| unwrap(t, c.from);
+    let inside = |p: &Pes| p.pts.map(|t| (c.from..c.to).contains(&time(t)));
+    // Everything between the first and the last with a time inside: a packet without one
+    // belongs to the one before.
+    let Some(from) = list.iter().position(|p| inside(p) == Some(true)) else {
+        return Vec::new();
+    };
+    let last = list.iter().rposition(|p| inside(p) == Some(true));
+    let to = last.map_or(from, |l| {
+        let after = list[l + 1..].iter().take_while(|p| p.pts.is_none()).count();
+        l + 1 + after
+    });
+    let shift = |t: i64| time(t) - c.from + c.at;
+    list[from..to]
+        .iter()
+        .map(|p| Pes {
+            pts: p.pts.map(shift),
+            dts: p.dts.map(shift),
+            ..*p
+        })
+        .collect()
 }
 
 /// [`Scan`]: the PID is none of the program's.
@@ -951,6 +1037,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     let n_packets = (data.len() - first + stride - 188) / stride;
     let at = |k: usize| first + k * stride;
 
+    let sheet = blu_ray(data);
     // All of it, or both ends.
     let scan = if samples {
         Scan::of(data, stride, first)
@@ -1032,7 +1119,10 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         Vec::new()
     } else {
         let edge = (4usize << 20) / stride;
-        if n_packets <= 2 * edge {
+        if let Some(s) = &sheet {
+            // How long the film is, the disc says.
+            std::iter::once(0..edge.min(s.stretches[0].len() / stride)).collect()
+        } else if n_packets <= 2 * edge {
             std::iter::once(0..n_packets).collect()
         } else {
             vec![0..edge, n_packets - edge..n_packets]
@@ -1130,7 +1220,10 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         v.max(a)
     };
     let d = end(video.as_ref(), audio.as_ref());
-    movie.duration_us = (d > 0).then(|| d * 1_000_000 / 90_000);
+    movie.duration_us = match sheet.filter(|_| !samples) {
+        Some(s) => u64::try_from(s.length_us).ok(),
+        None => (d > 0).then(|| d * 1_000_000 / 90_000),
+    };
     movie.video = video;
     movie.audio = audio;
     Ok(movie)

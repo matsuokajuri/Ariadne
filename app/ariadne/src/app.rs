@@ -43,6 +43,7 @@ use specular_video::extras::Extras;
 use crate::cells::Grid;
 use crate::cue;
 use crate::desk;
+use crate::disc::{self, Titles};
 use crate::files;
 use crate::films::Films;
 use crate::glide::Glide;
@@ -301,6 +302,8 @@ pub struct App {
     voice_late: i64,
     /// 片子的每一章从第几秒开始。
     marks: Vec<f64>,
+    /// 目录里第一章前面有几行：影碟的别的影片。
+    lead: usize,
     /// 整轨唱片：一个文件里的每一首；正放着第几首。
     album: Option<cue::Album>,
     piece: Option<usize>,
@@ -488,6 +491,7 @@ impl App {
                 searching: false,
                 voice_late: 0,
                 marks: Vec::new(),
+            lead: 0,
                 album: None,
                 piece: None,
                 cue: None,
@@ -653,6 +657,7 @@ impl App {
         crate::crash::viewing(&path);
         crate::anew::viewing(&path);
         self.recall_coding(&path);
+        self.recall_title(&path);
         ariadne_read::turn(&path, 0);
         if !auto {
             self.missed.clear();
@@ -671,7 +676,7 @@ impl App {
             None => self.start(self.job(path.clone())),
         }
         self.seek_editors();
-        ui.set_name(files::name(&path).into());
+        ui.set_name(files::called(&path).into());
         if !ui.get_message().is_empty() {
             // 上一个没打开的原因不留给这一个；全空的话会闪一下欢迎页。
             ui.set_message(" ".into());

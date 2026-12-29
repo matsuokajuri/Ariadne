@@ -596,6 +596,26 @@ fn program_stream(head: &[u8]) -> bool {
     head.starts_with(&[0, 0, 1, 0xBA]) && head.get(4).is_some_and(|&b| b >> 4 == 2 || b >> 6 == 1)
 }
 
+/// A Video CD's film as whole CD sectors: a track cut out of the disc, or what Windows makes
+/// of it (`AVSEQ01.DAT`: the sectors behind a RIFF header). Empty sectors come first.
+pub fn cd_film(head: &[u8]) -> bool {
+    let base = if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"CDXA") {
+        44
+    } else if head.starts_with(&CD_SYNC) {
+        0
+    } else {
+        return false;
+    };
+    let pack = |k: usize| {
+        head.get(base + k * 2352 + 24..)
+            .is_some_and(program_stream)
+    };
+    (0..600).any(pack)
+}
+
+/// What every sector of a CD starts with.
+const CD_SYNC: [u8; 12] = [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0];
+
 /// A bare MPEG-1/2 video stream: a sequence header whose picture size isn't zero.
 fn mpeg_video(head: &[u8]) -> bool {
     head.len() >= 8
@@ -696,11 +716,10 @@ fn cdg_packets(head: &[u8]) -> bool {
 /// 2336-byte sectors (subheader twice) or 2048-byte ones, with an STR video header (0160h,
 /// 8001h) at the data of one of the first sectors.
 fn psx_str(head: &[u8]) -> bool {
-    const SYNC: [u8; 12] = [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0];
     const MAGIC: [u8; 4] = [0x60, 0x01, 0x01, 0x80];
     let (base, size, data) = if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"CDXA") {
         (44, 2352, 24)
-    } else if head.starts_with(&SYNC) {
+    } else if head.starts_with(&CD_SYNC) {
         (0, 2352, 24)
     } else if head.len() >= 8 && head[..4] == head[4..8] {
         (0, 2336, 8)
@@ -713,6 +732,15 @@ fn psx_str(head: &[u8]) -> bool {
     })
 }
 
+/// A film from a disc's files starts with these bytes, then 1 for a DVD (whose files are
+/// programme streams) or 2 for a Blu-ray disc (transport streams), then 0. The app puts them
+/// there; no file on a disk has them.
+pub const DISC_MAGIC: &[u8; 14] = b"\0specular disc";
+
+fn disc(head: &[u8]) -> Option<u8> {
+    head.strip_prefix(DISC_MAGIC)?.first().copied()
+}
+
 impl Decoder for VideoDecoder {
     fn format(&self) -> Format {
         self.0
@@ -721,8 +749,8 @@ impl Decoder for VideoDecoder {
         match self.0 {
             Format::Matroska => ebml_doc_type(head) == Some(b"matroska"),
             Format::WebM => ebml_doc_type(head) == Some(b"webm"),
-            Format::MpegTs => transport_stream(head),
-            Format::MpegPs => program_stream(head),
+            Format::MpegTs => transport_stream(head) || disc(head) == Some(2),
+            Format::MpegPs => program_stream(head) || disc(head) == Some(1) || cd_film(head),
             Format::MpegVideo => mpeg_video(head),
             Format::Avi => head.len() >= 12 && &head[..4] == b"RIFF" && &head[8..12] == b"AVI ",
             Format::Ogg => ogg_video(head),
@@ -762,6 +790,8 @@ impl Decoder for VideoDecoder {
             Format::PsxStr => {
                 psx_str(&data[..data.len().min(44 + 32 * 2352)]).then_some(Confidence::Certain)
             }
+            // As may a Video CD's with empty ones.
+            Format::MpegPs if cd_film(data) => Some(Confidence::Certain),
             _ => self.probe_file(data).then_some(Confidence::Certain),
         }
     }

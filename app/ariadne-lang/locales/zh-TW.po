@@ -4362,6 +4362,10 @@ msgstr "查找表和色彩描述檔"
 msgid "色彩配置文件"
 msgstr "色彩描述檔"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "影碟"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "沒有可用的顯示卡"
@@ -6568,6 +6572,10 @@ msgstr "粵語"
 msgid "普通话"
 msgstr "國語"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "創作者評論"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "播放進度"
@@ -7902,3 +7910,23 @@ msgstr "未生效：顯示卡驅動程式不處理此解析度的影片"
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "未生效：顯示卡來不及處理此影片"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "此光碟或光碟映像檔中沒有可播放的影片"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "此光碟具有防拷保護，無法播放"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "光碟的目錄資料不完整或已損毀，無法播放"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "標題 {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "標題 {n}，視角 {angle}"

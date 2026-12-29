@@ -288,6 +288,7 @@ impl App {
         self.save_later();
         self.mark = None;
         self.marks.clear();
+        self.lead = 0;
         self.album = None;
         self.piece = None;
         self.ui().set_pieces(false);
@@ -438,6 +439,15 @@ impl App {
         let remember = settings::now().remember;
         let path = self.files.get(self.at).filter(|_| remember);
         self.mark = path.and_then(|p| memory::key(p));
+        let titles = self.item.as_ref().and_then(|i| i.titles.as_ref());
+        if let (Some(k), Some(t)) = (&mut self.mark, titles) {
+            let own = Left {
+                title: Some(t.at),
+                ..Left::default()
+            };
+            self.memory.put(k, own);
+            k.push_str(&format!("-{}", t.at));
+        }
         self.mark
             .as_deref()
             .map(|k| self.memory.get(k))
@@ -483,6 +493,9 @@ impl App {
         });
         self.add_brought();
         self.read_sub();
+        if self.films_on_disc().is_some() {
+            self.show_marks(&Extras::default());
+        }
         self.searching = true;
         let source = self.item.as_ref().map(|i| Arc::clone(i.session.source()));
         if let Some(source) = source {
@@ -735,7 +748,12 @@ impl App {
     /// 片子放完了：播放列表里的接着放下一个，别的看设置。
     fn film_ended(&mut self) {
         let after = settings::now().after;
-        if self.queue {
+        // 影碟里的剧集，一集接一集。
+        let next = self.films_on_disc().and_then(|t| t.next);
+        if let (true, Some(n), Some(path)) = (self.queue || after == 1, next, self.path()) {
+            disc::pick(path, n);
+            self.load(true);
+        } else if self.queue {
             let _ = self.next_track(true);
         } else if after == 1 {
             let _ = self.next_film();
@@ -783,7 +801,7 @@ impl App {
         if !self.marks.is_empty() {
             // 时间落在刚好开头的那一帧上，也算进了这一章。
             let t = t.as_secs_f64() + 0.02;
-            let at = self.marks.partition_point(|m| *m <= t) as i32 - 1;
+            let at = (self.lead + self.marks.partition_point(|m| *m <= t)) as i32 - 1;
             if ui.get_chapter_at() != at {
                 ui.set_chapter_at(at);
                 ui.invoke_reveal_page();
@@ -791,7 +809,13 @@ impl App {
         }
     }
 
-    /// 片子里的章节，列在左边，点了就从那里放。
+    /// 影碟里不止一部影片时，有哪些。
+    pub(super) fn films_on_disc(&self) -> Option<&Titles> {
+        let t = self.item.as_ref()?.titles.as_ref()?;
+        (t.names.len() > 1).then_some(t)
+    }
+
+    /// 片子里的章节，列在左边，点了就从那里放；影碟里别的影片也列着。
     pub(super) fn show_marks(&mut self, x: &Extras) {
         let total = self
             .playing
@@ -807,7 +831,7 @@ impl App {
         let own = ariadne_lang::current().tag;
         let tongue = Tongue::of(x.chapters.iter().filter_map(|c| c.name(own)));
         let rows = x.chapters.iter().zip(&self.marks).enumerate();
-        self.ui().set_chapters(choices(rows.map(|(i, (c, t))| {
+        let rows = rows.map(|(i, (c, t))| {
             let name = c
                 .name(own)
                 .map(|n| tongue.read(n.trim()))
@@ -817,7 +841,30 @@ impl App {
                 note: clock(Duration::from_secs_f64(*t), total).into(),
                 ..Choice::default()
             }
-        })));
+        });
+        let mut rows: Vec<Choice> = rows.collect();
+        self.lead = 0;
+        if let Some(t) = self.films_on_disc() {
+            let own = std::mem::take(&mut rows);
+            for (name, length) in &t.names {
+                rows.push(Choice {
+                    text: name.into(),
+                    note: clock(*length, *length).into(),
+                    ..Choice::default()
+                });
+            }
+            let lead = t.at + 1;
+            let own = own.into_iter().map(|c| Choice {
+                text: format!("    {}", c.text).into(),
+                said: ariadne_lang::pair(&c.text, &c.note).into(),
+                ..c
+            });
+            rows.splice(lead..lead, own);
+            self.lead = lead;
+        }
+        let ui = self.ui();
+        ui.set_chapters(choices(rows.into_iter()));
+        ui.set_chapter_at(self.lead as i32 - 1);
         self.show_rail(false);
     }
 

@@ -10,6 +10,7 @@ use std::time::SystemTime;
 
 use ariadne_lang::Key;
 
+use crate::disc;
 use crate::settings;
 use crate::shell::{self, Place};
 
@@ -46,6 +47,7 @@ h264 264 h265 hevc 265 vvc evc avs2 avs3 ",
         key!("视频"),
         " mjpg mjpeg mj2 obu apv ismv nsv viv gxf cine ser dav kux ifv ivr ty mvi flm cdxl bik smk roq thp usm vqa moflex mods xmv cpk film hnm yop wve 4xm fli flc anm ",
     ),
+    part(key!("影碟"), key!("影碟"), " ifo mpls "),
 ];
 
 /// 音乐页的曲目列表里列出的类型。
@@ -254,8 +256,11 @@ pub const LISTS: &[Part] = &[part(
 )];
 
 /// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
-const WITH: &str = "webvtt sts srv mpl2 \
+const WITH: &str = "bup bdmv udf webvtt sts srv mpl2 \
 shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr";
+
+/// 光盘映像：里面有影片的才列出来，也不登记成默认打开的，双击时系统会把它当光盘装上。
+const IMAGE: &str = "iso";
 
 /// 一个扩展名在上面哪几类里，一类一位。
 const FILM: u8 = 1;
@@ -284,6 +289,7 @@ static CLASSES: LazyLock<HashMap<&str, u8>> = LazyLock::new(|| {
             put(e, bit);
         }
     }
+    put(IMAGE, FILM);
     for e in WITH
         .split_whitespace()
         .chain(crate::subs::TYPES.iter().copied())
@@ -298,8 +304,12 @@ fn extension(p: &Path) -> Option<String> {
 }
 
 fn classes(p: &Path) -> u8 {
-    let known = extension(p).and_then(|e| CLASSES.get(&*e).copied());
-    known.unwrap_or(0)
+    let Some(e) = extension(p) else { return 0 };
+    // VCD 上的影片，别的 .dat 不是。
+    if e == "dat" && name(p).to_ascii_uppercase().starts_with("AVSEQ") {
+        return FILM;
+    }
+    CLASSES.get(&*e).copied().unwrap_or(0)
 }
 
 pub fn is_media(p: &Path) -> bool {
@@ -330,7 +340,11 @@ pub fn is_lyrics(p: &Path) -> bool {
 
 /// 要不要当视频接着放：不是图，不是歌，也不是文档。
 pub fn is_video(p: &Path) -> bool {
-    classes(p) & FILM != 0
+    match classes(p) {
+        // 列出来的文件夹都是影碟。
+        0 => p.is_dir(),
+        c => c & FILM != 0,
+    }
 }
 
 /// 设置里说只走同一类时，哪些算一类。
@@ -393,14 +407,33 @@ impl Folder {
         Folder::list(dir, own, shell::shows_hidden())
     }
 
+    /// 只有它自己。
+    pub fn alone(own: &Path) -> Folder {
+        Folder {
+            all: vec![own.to_path_buf()],
+            real: own.exists(),
+        }
+    }
+
     fn list(dir: &Path, own: Option<&Path>, hidden: bool) -> Folder {
         let by = settings::now().sort;
+        // 正看着的是一张影碟的文件夹，旁边的影碟也算。
+        let discs = own.is_some_and(Path::is_dir);
         let list = std::fs::read_dir(dir).into_iter().flatten().flatten();
         let mut v: Vec<Entry> = list
             .filter_map(|e| {
                 let path = e.path();
+                let folder = discs && e.file_type().is_ok_and(|t| t.is_dir());
                 let wanted = Some(&*path) == own;
-                if !wanted && (!is_media(&path) && !is_text(&path) || is_hidden(&e, hidden)) {
+                let ours = match folder {
+                    true => disc::is_folder(&path),
+                    false => is_media(&path) || is_text(&path),
+                };
+                if !wanted && (!ours || is_hidden(&e, hidden)) {
+                    return None;
+                }
+                let image = extension(&path).is_some_and(|e| e == IMAGE);
+                if !wanted && (image && !disc::is_film(&path) || disc::is_index(&path)) {
                     return None;
                 }
                 // 列的时候已经知道是不是文件、多大、什么时候改的，只有链接要再问一次。
@@ -442,7 +475,7 @@ impl Folder {
             if own == 0 {
                 is_text(p)
             } else {
-                is_media(p) && (!near || kind(p) == own)
+                (is_media(p) || p.is_dir()) && (!near || kind(p) == own)
             }
         };
         let list = self.all.iter().filter(|p| *p == path || same(p));
@@ -515,6 +548,11 @@ pub fn name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// 显示出来的名字；影碟里面的文件夹没有意义，说影碟的。
+pub fn called(p: &Path) -> String {
+    disc::name(p).unwrap_or_else(|| name(p))
 }
 
 /// 资源管理器里谁在前面：数字按大小比，文字照系统的语言（中文按拼音）。

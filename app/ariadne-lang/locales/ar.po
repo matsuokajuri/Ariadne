@@ -4362,6 +4362,10 @@ msgstr "جداول البحث وملفات تعريف الألوان"
 msgid "色彩配置文件"
 msgstr "ملف تعريف الألوان"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "أقراص الأفلام"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "لا توجد بطاقة رسومات متاحة"
@@ -6568,6 +6572,10 @@ msgstr "الكانتونية"
 msgid "普通话"
 msgstr "الماندرين"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "تعليق صنّاع العمل"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "موضع التشغيل"
@@ -7902,3 +7910,23 @@ msgstr "غير سارٍ: لا يعالج برنامج تشغيل بطاقة ال
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "غير سارٍ: بطاقة الرسومات ليست سريعة بما يكفي لهذا الفيديو"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "لا يوجد فيديو قابل للتشغيل على هذا القرص أو في صورة القرص هذه"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "هذا القرص محمي ضد النسخ ولا يمكن تشغيله"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "بيانات فهرس القرص غير مكتملة أو تالفة، لذا يتعذر تشغيله"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "العنوان {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "العنوان {n}، الزاوية {angle}"

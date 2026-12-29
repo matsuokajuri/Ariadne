@@ -13,6 +13,7 @@ use specular_video::sound_view::SoundSession;
 use ariadne_read::scratch::Scratch;
 use ariadne_read::{Window, explain};
 
+use crate::disc::{self, Titles};
 use crate::files;
 use crate::hls;
 use crate::lyrics::Words;
@@ -86,6 +87,8 @@ pub struct Loaded {
     pub of_photo: bool,
     /// 看着的是接起来的临时文件，看完就删。
     pub keep: Option<Scratch>,
+    /// 影碟里的一部影片，还有哪几部。
+    pub titles: Option<Titles>,
 }
 
 impl Loaded {
@@ -151,7 +154,8 @@ static AHEAD: Mutex<Option<Ahead>> = Mutex::new(None);
 pub fn ahead(path: &Path) {
     let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     // 是文件夹也没关系，读不出来而已；先问一声的话，网络盘上又得等。
-    if specular_playlist::Kind::of_path(&path).is_some() {
+    // 影碟要先想起来上次看的是哪一部。
+    if specular_playlist::Kind::of_path(&path).is_some() || disc::maybe(&path) {
         return;
     }
     let (tx, done) = mpsc::channel();
@@ -232,6 +236,13 @@ fn open(path: &Path, way: Way, cancel: &CancelToken) -> Opened {
         l.keep = j.keep;
         return Ok(l);
     }
+    if let Some(d) = disc::open(path) {
+        let (source, titles) = d?;
+        let mut l = open_from(path, source, cancel)?;
+        l.titles = Some(titles);
+        l.note = note(path, &l);
+        return Ok(l);
+    }
     let source = way(path).map_err(|e| explain(&e.into()))?;
     open_from(path, source, cancel)
 }
@@ -278,7 +289,9 @@ fn note(path: &Path, l: &Loaded) -> String {
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("gz"));
     let inner = path.file_stem().map(Path::new).filter(|_| packed);
-    if let Some(e) = inner.and_then(|p| p.extension()).or(path.extension()) {
+    if let Some(t) = &l.titles {
+        v.push(t.kind.to_owned());
+    } else if let Some(e) = inner.and_then(|p| p.extension()).or(path.extension()) {
         v.push(e.to_string_lossy().to_uppercase());
     }
     if l.scene.is_some() {
@@ -518,6 +531,7 @@ impl Loaded {
             clip: None,
             of_photo: false,
             keep: None,
+            titles: None,
         }
     }
 

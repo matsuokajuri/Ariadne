@@ -4362,6 +4362,10 @@ msgstr "Tablice LUT i profile kolorów"
 msgid "色彩配置文件"
 msgstr "Profil kolorów"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Płyta wideo"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Brak dostępnej karty graficznej"
@@ -6568,6 +6572,10 @@ msgstr "Kantoński"
 msgid "普通话"
 msgstr "Mandaryński"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Komentarz twórców"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Pozycja odtwarzania"
@@ -7902,3 +7910,23 @@ msgstr "Nie działa: sterownik graficzny nie przetwarza wideo o tej rozdzielczo�
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Nie działa: karta graficzna jest zbyt wolna dla tego wideo"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "Ta płyta lub ten obraz płyty nie zawiera filmu, który można odtworzyć"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Ta płyta jest zabezpieczona przed kopiowaniem i nie można jej odtworzyć"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Dane indeksu płyty są niekompletne lub uszkodzone, więc nie można jej odtworzyć"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Tytuł {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Tytuł {n}, ujęcie {angle}"

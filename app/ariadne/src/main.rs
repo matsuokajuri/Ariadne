@@ -13,6 +13,7 @@ mod cells;
 mod crash;
 mod cue;
 mod desk;
+mod disc;
 mod editors;
 mod faces;
 mod files;

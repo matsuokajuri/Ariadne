@@ -36,6 +36,8 @@ pub use hdr::{GainMap, GainMapParams, HdrEncoding, Primaries, Transfer};
 pub use hw::{HardwareProfile, available_memory};
 pub use jobs::{CancelToken, JobHandle, JobPool, Priority};
 pub use raster::{Orientation, PixelLayout, Raster, RasterPlane};
+/// Where files put one after another start ([`Source::joined`]).
+pub use specular_platform::joined;
 pub use source::{
     GERBER_EXTENSIONS, MAX_NESTING, NestingGuard, Source, is_aig_folder, is_bruker_folder,
     is_casa_folder, is_casa_head, is_filegdb_folder, is_gerber_folder, is_image_folder,

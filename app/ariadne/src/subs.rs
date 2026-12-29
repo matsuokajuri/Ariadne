@@ -83,6 +83,8 @@ pub struct Source {
     default: bool,
     forced: bool,
     sdh: bool,
+    /// 说的是影片创作者的评论，不是片中的对白。
+    comments: bool,
     /// 藏在画面里的隐藏字幕（CC）。
     caption: bool,
 }
@@ -117,6 +119,7 @@ impl Source {
             default: false,
             forced: flags.forced,
             sdh: flags.sdh,
+            comments: false,
             caption: false,
             origin: Origin::File(path.to_path_buf(), 0),
         }
@@ -417,6 +420,9 @@ impl Subs {
                 if s.info.forced {
                     l = ariadne_lang::aside(l, t!("仅外语部分"));
                 }
+                if s.info.commentary && name.is_none() {
+                    l = ariadne_lang::aside(l, t!("创作者评论"));
+                }
                 self.sources.push(Source {
                     code: code.map(str::to_owned),
                     origin: Origin::Inside(i),
@@ -428,6 +434,7 @@ impl Subs {
                     default: s.info.default,
                     forced: s.info.forced,
                     sdh: s.info.hearing_impaired,
+                    comments: s.info.commentary,
                     caption,
                 });
             }
@@ -724,7 +731,7 @@ fn pick(sources: &[Source], want: &str, own: &str) -> Option<usize> {
         .enumerate()
         .filter_map(|(i, s)| {
             let file = matches!(s.origin, Origin::File(..));
-            Some(((s.rank(want, own)?, s.sdh, !file, i), i))
+            Some(((s.rank(want, own)?, s.comments, s.sdh, !file, i), i))
         })
         .min()
         .map(|(_, i)| i)

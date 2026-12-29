@@ -4362,6 +4362,10 @@ msgstr "Bảng tra cứu và cấu hình màu"
 msgid "色彩配置文件"
 msgstr "Cấu hình màu"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Đĩa video"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Không có card đồ họa nào khả dụng"
@@ -6568,6 +6572,10 @@ msgstr "Tiếng Quảng Đông"
 msgid "普通话"
 msgstr "Tiếng Phổ thông"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Bình luận của nhà làm phim"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Vị trí phát"
@@ -7902,3 +7910,23 @@ msgstr "Không có hiệu lực: trình điều khiển đồ họa không xử 
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Không có hiệu lực: card đồ họa không đủ nhanh cho video này"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "Đĩa hoặc ảnh đĩa này không có video nào phát được"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Đĩa này được bảo vệ chống sao chép nên không thể phát"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Dữ liệu mục lục của đĩa không đầy đủ hoặc bị hỏng nên không thể phát"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Tiêu đề {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Tiêu đề {n}, góc quay {angle}"

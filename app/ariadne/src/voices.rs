@@ -139,7 +139,9 @@ pub fn prefer(tracks: &[TrackInfo], lang: &str) -> Option<u64> {
             _ => lang_matches(code, lang),
         }
     };
-    let good = tracks.iter().filter(|t| !t.visual_impaired);
+    let good = tracks
+        .iter()
+        .filter(|t| !t.visual_impaired && !t.commentary);
     let mut good = good.filter(speaks).peekable();
     let first = good.peek().map(|t| t.id);
     good.find(|t| t.default).map(|t| t.id).or(first)
@@ -158,6 +160,9 @@ fn label(t: &TrackInfo, i: usize) -> String {
     };
     if t.visual_impaired {
         l = ariadne_lang::clauses(&[l.as_str(), t!("口述影像")]);
+    }
+    if t.commentary && name.is_none() {
+        l = ariadne_lang::clauses(&[l.as_str(), t!("创作者评论")]);
     }
     l
 }

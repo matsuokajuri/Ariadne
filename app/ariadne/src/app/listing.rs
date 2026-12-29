@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::*;
+use crate::disc;
 use crate::files::Folder;
 use crate::hls;
 use crate::tracks::Named;
@@ -65,6 +66,9 @@ fn list(path: &Path, own: Option<&Path>) -> Folder {
 }
 
 fn around(path: &Path) -> Folder {
+    if disc::is_inside(path) {
+        return Folder::alone(path);
+    }
     list(path.parent().unwrap_or(path), Some(path))
 }
 
@@ -81,7 +85,9 @@ fn gather(mains: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     let mut all = files::arrange(fit);
     for p in groups {
         let inside = match p.is_dir() {
+            true if disc::is_folder(&p) => vec![p],
             true => list(&p, None).shown().cloned().collect(),
+            false if disc::of_cue(&p).is_some() => vec![p],
             false if cue::is(&p) => cue::opened(&p).map_or_else(Vec::new, |o| o.found),
             false if hls::is(&p) => vec![p],
             false => playlist(&p).map_or_else(Vec::new, |l| l.found),
@@ -107,7 +113,10 @@ impl App {
         let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         let own = path.clone();
         self.look(path, false, extras, WAIT, move |say| {
-            if own.is_dir() {
+            if disc::is_folder(&own) || disc::is_index(&own) {
+                say(Step::File);
+                say(Step::Beside(around(&own)));
+            } else if own.is_dir() {
                 say(Step::Dir(list(&own, None)));
             } else if specular_playlist::Kind::of_path(&own).is_some() && !hls::is(&own) {
                 say(Step::List(playlist(&own)));
@@ -122,7 +131,9 @@ impl App {
                         titles: Titles::new(),
                     })));
                 }
-                if let Some(n) = o.and_then(|o| o.lost.into_iter().next()) {
+                // 视频光盘的映像，不是音乐。
+                let film = disc::of_cue(&own).is_some();
+                if let Some(n) = o.and_then(|o| o.lost.into_iter().next()).filter(|_| !film) {
                     say(Step::Lost(n));
                 }
                 say(Step::File);
@@ -386,7 +397,7 @@ impl App {
             a.gone = None;
             a.files = vec![path.to_path_buf()];
             a.at = 0;
-            a.ui().set_name(files::name(path).into());
+            a.ui().set_name(files::called(path).into());
             a.show_place();
             a.fail(why);
         };

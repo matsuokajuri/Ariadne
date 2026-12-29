@@ -439,6 +439,8 @@ const fn craft(list: &'static str, tools: &'static [&'static str]) -> Craft {
     Craft { list, tools }
 }
 
+const DISCS: &str = " iso udf ifo mpls ";
+
 /// 编辑这种格式的软件，在前的优先。`ext` 要小写。
 fn tools(ext: &str) -> Vec<&'static str> {
     let word = format!(" {ext} ");
@@ -453,6 +455,9 @@ fn tools(ext: &str) -> Vec<&'static str> {
         // 数据库这些不是文字，用文本编辑器改会改坏。
         if BINARY.contains(&word) { &[] } else { CODE }
     } else if !v.is_empty() {
+        &[]
+    } else if DISCS.contains(&word) {
+        // 影碟是一整张盘，剪辑软件打不开。
         &[]
     } else if files::is_picture(&p) {
         PHOTO
@@ -563,11 +568,10 @@ const fn sort(group: Key, name: Key, [a, b, c]: [&'static str; 3]) -> Sort {
 pub const SORTS: &[Sort] = {
     use files::{PAPER, PICTURE, SOUND, SPECIAL, TEXT, VIDEO};
     &[
-        sort(
-            key!("视频和音频"),
-            key!("视频"),
-            [VIDEO[0].list, VIDEO[1].list, VIDEO[2].list],
-        ),
+        Sort {
+            lists: [VIDEO[0].list, VIDEO[1].list, VIDEO[2].list, VIDEO[3].list],
+            ..sort(key!("视频和音频"), key!("视频"), [""; 3])
+        },
         Sort {
             lists: [SOUND[0].list, SOUND[2].list, SOUND[3].list, SOUND[4].list],
             ..sort(key!("视频和音频"), key!("音频"), [""; 3])

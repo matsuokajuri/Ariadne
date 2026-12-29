@@ -294,8 +294,14 @@ fn written(s: &dyn Session, out: &mut [Facts]) {
 
 /// 文件有多大。网页这样先换个样子再显示的，说的也是原来的文件。
 pub fn size(path: &Path, s: &dyn Session) -> String {
-    let disk = std::fs::metadata(path).ok().filter(|m| m.is_file());
-    bytes(disk.map_or_else(|| s.source().len() as u64, |m| m.len()))
+    let own = s.source().len() as u64;
+    // 从影碟的目录文件打开的，说的是影片。
+    let index = |m: &std::fs::Metadata| {
+        m.len() < own && specular_video::disc::kind(s.source().bytes()).is_some()
+    };
+    let disk = std::fs::metadata(path).ok();
+    let disk = disk.filter(|m| m.is_file() && !index(m));
+    bytes(disk.map_or(own, |m| m.len()))
 }
 
 /// 三位有效数字。

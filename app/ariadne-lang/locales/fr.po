@@ -4362,6 +4362,10 @@ msgstr "Tables de correspondance et profils de couleurs"
 msgid "色彩配置文件"
 msgstr "Profil de couleurs"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Disque vidéo"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Aucune carte graphique n’est disponible"
@@ -6568,6 +6572,10 @@ msgstr "Cantonais"
 msgid "普通话"
 msgstr "Mandarin"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Commentaires des créateurs"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Position de lecture"
@@ -7902,3 +7910,23 @@ msgstr "Inactive : le pilote graphique ne traite pas les vidéos de cette résol
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Inactive : la carte graphique n’est pas assez rapide pour cette vidéo"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "Ce disque ou cette image disque ne contient aucune vidéo lisible"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Ce disque est protégé contre la copie et ne peut pas être lu"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Les données d’index du disque sont incomplètes ou endommagées ; la lecture est impossible"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Titre {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Titre {n}, angle {angle}"

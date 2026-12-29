@@ -4362,6 +4362,10 @@ msgstr "Таблицы преобразования и цветовые проф
 msgid "色彩配置文件"
 msgstr "Цветовой профиль"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Видеодиск"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Нет доступной видеокарты"
@@ -6568,6 +6572,10 @@ msgstr "Кантонский"
 msgid "普通话"
 msgstr "Путунхуа"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Комментарии создателей"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Позиция воспроизведения"
@@ -7902,3 +7910,23 @@ msgstr "Не действует: драйвер видеокарты не обр
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Не действует: видеокарта не успевает обрабатывать это видео"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "На этом диске или в этом образе диска нет видео, которое можно воспроизвести"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Этот диск защищён от копирования, воспроизвести его невозможно"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Служебные данные диска неполны или повреждены, воспроизвести его невозможно"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Фильм {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Фильм {n}, ракурс {angle}"

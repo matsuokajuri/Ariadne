@@ -4362,6 +4362,10 @@ msgstr "Tabel pencarian dan profil warna"
 msgid "色彩配置文件"
 msgstr "Profil warna"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "Cakram video"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Tidak ada kartu grafis yang tersedia"
@@ -6568,6 +6572,10 @@ msgstr "Kanton"
 msgid "普通话"
 msgstr "Mandarin"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "Komentar pembuat"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "Posisi pemutaran"
@@ -7902,3 +7910,23 @@ msgstr "Tidak aktif: driver grafis tidak memproses video dengan resolusi ini"
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "Tidak aktif: kartu grafis tidak cukup cepat untuk video ini"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "Cakram atau citra cakram ini tidak berisi video yang dapat diputar"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "Cakram ini dilindungi dari penyalinan dan tidak dapat diputar"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "Data indeks cakram tidak lengkap atau rusak sehingga tidak dapat diputar"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "Judul {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "Judul {n}, sudut {angle}"

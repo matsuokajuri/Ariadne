@@ -4362,6 +4362,10 @@ msgstr "ตารางค้นหาและโปรไฟล์สี"
 msgid "色彩配置文件"
 msgstr "โปรไฟล์สี"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "แผ่นวิดีโอ"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "ไม่มีการ์ดแสดงผลที่ใช้ได้"
@@ -6568,6 +6572,10 @@ msgstr "กวางตุ้ง"
 msgid "普通话"
 msgstr "จีนกลาง"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "คำบรรยายของผู้สร้าง"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "ตำแหน่งการเล่น"
@@ -7902,3 +7910,23 @@ msgstr "ไม่มีผล: ไดรเวอร์กราฟิกไม�
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "ไม่มีผล: การ์ดแสดงผลประมวลผลวิดีโอนี้ไม่ทัน"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "แผ่นดิสก์หรืออิมเมจดิสก์นี้ไม่มีวิดีโอที่เล่นได้"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "แผ่นดิสก์นี้มีการป้องกันการคัดลอก จึงเล่นไม่ได้"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "ข้อมูลดัชนีของแผ่นดิสก์ไม่สมบูรณ์หรือเสียหาย จึงเล่นไม่ได้"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "ไทเทิล {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "ไทเทิล {n} มุมกล้อง {angle}"

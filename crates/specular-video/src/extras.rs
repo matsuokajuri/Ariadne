@@ -18,6 +18,7 @@
 //! Times are microseconds on the movie's presentation timeline; `picture_start_us` is where
 //! the player's time 0 (the first frame) lies on it.
 
+use crate::disc;
 use crate::mkv;
 use crate::mp4::{self, Rd};
 
@@ -41,6 +42,8 @@ pub struct TrackInfo {
     /// Audio description: sound that describes the picture for the blind and partially
     /// sighted.
     pub visual_impaired: bool,
+    /// Comments by the film's makers, not the film's own sound or words.
+    pub commentary: bool,
     pub channels: u16,
 }
 
@@ -95,6 +98,9 @@ impl TrackInfo {
         }
         if has("forced") {
             self.forced = true;
+        }
+        if has("commentary") {
+            self.commentary = true;
         }
     }
 }
@@ -226,6 +232,59 @@ pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
     }
 }
 
+/// What a disc's own tables say of its film: who speaks what, and the chapters.
+fn of_disc(x: &mut Extras, s: &disc::Sheet, movie: Option<&crate::mp4::Movie>) {
+    let all = x.audio.iter_mut().map(|t| (t, &s.sounds));
+    for (t, list) in all.chain(x.subtitles.iter_mut().map(|w| (&mut w.info, &s.words))) {
+        let Some(own) = list.iter().find(|w| w.id == t.id) else {
+            t.default = false;
+            continue;
+        };
+        t.lang = own.lang.clone().or(t.lang.take());
+        t.default = own.default;
+        match own.note {
+            disc::Note::None => {}
+            disc::Note::Described => t.visual_impaired = true,
+            disc::Note::Captions => t.hearing_impaired = true,
+            disc::Note::Forced => t.forced = true,
+            disc::Note::Commentary => t.commentary = true,
+        }
+    }
+    // The disc's order, not the streams'.
+    let place = |list: &[disc::Stream], id| {
+        let at = list.iter().position(|w| w.id == id);
+        at.unwrap_or(list.len())
+    };
+    x.audio.sort_by_key(|t| place(&s.sounds, t.id));
+    x.subtitles.sort_by_key(|w| place(&s.words, w.info.id));
+    let video = movie.and_then(|m| m.video.as_ref());
+    x.chapters = s
+        .chapters
+        .iter()
+        .map(|&(k, at, us)| {
+            // The first picture there says when, exactly.
+            let r = &s.stretches[k];
+            let first = video
+                .filter(|_| s.kind == disc::Kind::Dvd)
+                .and_then(|v| {
+                    let here = v.samples.iter().find(|x| {
+                        let from = crate::ps::packet_of(x);
+                        (r.start + at..r.end).contains(&from)
+                    })?;
+                    Some(v.us(here.cts))
+                });
+            Chapter {
+                start_us: first.unwrap_or(us),
+                ..Chapter::default()
+            }
+        })
+        .collect();
+    // One chapter is the film.
+    if x.chapters.len() < 2 {
+        x.chapters.clear();
+    }
+}
+
 /// [`read`] of a file; one only the app can read has its sound tracks listed by the app.
 pub fn read_source(source: &specular_core::Source) -> Extras {
     let mut x = read(source.bytes());
@@ -268,6 +327,9 @@ pub fn read(data: &[u8]) -> Extras {
         (x, None)
     };
     let movie = crate::parse_movie(data, true).ok();
+    if let Some(s) = disc::sheet(data) {
+        of_disc(&mut x, &s, movie.as_ref());
+    }
     if x.chapters.is_empty() {
         x.chapters = crate::sound_tags::chapters(data);
     }
@@ -325,6 +387,7 @@ const FLAG_DEFAULT: u32 = 0x88;
 const FLAG_FORCED: u32 = 0x55AA;
 const FLAG_HEARING_IMPAIRED: u32 = 0x55AB;
 const FLAG_VISUAL_IMPAIRED: u32 = 0x55AC;
+const FLAG_COMMENTARY: u32 = 0x55AF;
 const NAME: u32 = 0x536E;
 const LANGUAGE: u32 = 0x22B59C;
 const LANGUAGE_BCP47: u32 = 0x22B59D;
@@ -381,6 +444,7 @@ fn mkv_track(data: &[u8], e: &mkv::El) -> MkvTrack {
             FLAG_VISUAL_IMPAIRED => {
                 t.info.visual_impaired = mkv::uint(data, &c).is_some_and(|v| v != 0)
             }
+            FLAG_COMMENTARY => t.info.commentary = mkv::uint(data, &c).is_some_and(|v| v != 0),
             NAME => t.info.name = mkv::string(data, &c).filter(|s| !s.is_empty()),
             LANGUAGE => t.info.lang = mkv::string(data, &c),
             LANGUAGE_BCP47 => bcp47 = mkv::string(data, &c),

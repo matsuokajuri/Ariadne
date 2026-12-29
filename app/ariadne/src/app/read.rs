@@ -312,6 +312,16 @@ impl App {
         ariadne_read::read_as(path, self.coding.as_deref());
     }
 
+    /// 影碟上次看的是哪一部影片。
+    pub(super) fn recall_title(&mut self, path: &Path) {
+        if !settings::now().remember || !disc::maybe(path) || disc::picked(path).is_some() {
+            return;
+        }
+        if let Some(n) = memory::key(path).and_then(|k| self.memory.get(&k).title) {
+            disc::pick(path, n);
+        }
+    }
+
     /// 正看的文件按什么编码读的，写在下面和菜单里。
     pub(super) fn show_coding(&self) {
         let ui = self.ui();
@@ -462,7 +472,19 @@ impl App {
     }
 
     pub fn pick_chapter(&mut self, row: i32) {
-        let Ok(i) = usize::try_from(row) else { return };
+        let Ok(mut i) = usize::try_from(row) else {
+            return;
+        };
+        // 影碟：正放着的这部影片的章节列在它下面，前后是别的影片。
+        if self.films_on_disc().is_some() {
+            let n = self.marks.len();
+            if i < self.lead {
+                return self.pick_title(i);
+            } else if i >= self.lead + n {
+                return self.pick_title(i - n);
+            }
+            i -= self.lead;
+        }
         if let Some(t) = self.marks.get(i)
             && let Some(p) = &mut self.playing
         {
@@ -474,6 +496,20 @@ impl App {
                 r.leave_mark();
             }
             self.go_page(n);
+        }
+    }
+
+    /// 换影碟里的另一部影片；正放着的就从头放。
+    fn pick_title(&mut self, n: usize) {
+        if self.films_on_disc().is_some_and(|t| t.at == n) {
+            if let Some(p) = &mut self.playing {
+                p.seek(Duration::ZERO);
+            }
+            return self.tick();
+        }
+        if let Some(path) = self.path() {
+            disc::pick(path, n);
+            self.load(false);
         }
     }
 

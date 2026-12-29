@@ -4362,6 +4362,10 @@ msgstr "ルックアップテーブルとカラープロファイル"
 msgid "色彩配置文件"
 msgstr "カラープロファイル"
 
+#: ariadne/src/files.rs
+msgid "影碟"
+msgstr "ビデオディスク"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "使用できるグラフィックス カードがありません"
@@ -6568,6 +6572,10 @@ msgstr "広東語"
 msgid "普通话"
 msgstr "標準中国語"
 
+#: ariadne/src/voices.rs
+msgid "创作者评论"
+msgstr "制作者によるコメンタリー"
+
 #: ariadne/ui/app.slint
 msgid "进度"
 msgstr "再生位置"
@@ -7902,3 +7910,23 @@ msgstr "未適用：グラフィックス ドライバーはこの解像度の�
 #: ariadne/src/upscale.rs
 msgid "未生效：显卡来不及处理此视频"
 msgstr "未適用：この動画に対してグラフィックス カードの処理が間に合いません"
+
+#: ariadne/src/disc.rs
+msgid "此光盘或光盘映像中没有可播放的视频"
+msgstr "このディスクまたはディスクイメージには再生できるビデオがありません"
+
+#: ariadne/src/disc.rs
+msgid "此光盘带有防拷贝保护，无法播放"
+msgstr "このディスクはコピーガードで保護されているため、再生できません"
+
+#: ariadne/src/disc.rs
+msgid "光盘的目录数据不完整或已损坏，无法播放"
+msgstr "ディスクの管理情報が不完全か破損しているため、再生できません"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}"
+msgstr "タイトル {n}"
+
+#: ariadne/src/disc.rs
+msgid "标题 {n}，视角 {angle}"
+msgstr "タイトル {n}、アングル {angle}"

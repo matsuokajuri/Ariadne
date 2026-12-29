@@ -43,12 +43,22 @@ pub fn is(p: &Path) -> bool {
 }
 
 fn read(p: &Path) -> Option<Sheet> {
+    sheet(p).filter(|s| !s.tracks.is_empty())
+}
+
+fn sheet(p: &Path) -> Option<Sheet> {
     let m = p.metadata().ok()?;
     if !m.is_file() || m.len() > LARGEST {
         return None;
     }
     let text = ariadne_read::text_of(std::fs::read(p).ok()?)?;
-    Some(Sheet::parse(&text)).filter(|s| !s.tracks.is_empty())
+    Some(Sheet::parse(&text))
+}
+
+/// 它说明的光盘映像，和它在同一个文件夹里。
+pub fn image(p: &Path) -> Option<PathBuf> {
+    let name = sheet(p)?.files.into_iter().next()?;
+    Some(p.with_file_name(base(&name))).filter(|p| p.is_file())
 }
 
 /// 它写的文件名，不要前面的文件夹：多半是制作时那台电脑上的。
