@@ -46,8 +46,10 @@ pub enum Error {
     /// The section has a password.
     #[error("the section is encrypted")]
     Encrypted,
-    /// Written by OneNote 2003 or older, or a section where a table of contents was asked for
-    /// and the other way round.
+    /// A table of contents where a section was asked for; [`contents`] reads it.
+    #[error("a table of contents, not a section")]
+    Contents,
+    /// Written by OneNote 2003 or older, or a section where a table of contents was asked for.
     #[error("not a kind of OneNote file that is read here")]
     Unsupported,
     #[error("nothing in the file can be read")]
@@ -162,7 +164,7 @@ pub fn open(data: &[u8]) -> Result<Notes<'_>, Error> {
     let section = root.and_then(|p| store.space(p));
     let start = section.as_ref().and_then(|s| s.root(1));
     if start.is_some_and(|o| o.kind == kind::CONTENTS) {
-        return Err(Error::Unsupported);
+        return Err(Error::Contents);
     }
     let reader = Reader::new(data.len(), store.faults());
     let mut listed = Vec::new();
@@ -215,6 +217,7 @@ pub fn open(data: &[u8]) -> Result<Notes<'_>, Error> {
     let mut shared = Shared::new(data.len());
     let (mut pages, mut deleted) = (Vec::new(), Vec::new());
     let mut seen: HashSet<Place> = HashSet::new();
+    let mut unnamed = 0;
     for (place, title) in listed {
         let place = place.filter(|p| seen.insert(*p));
         let space = place.and_then(|p| store.space(p));
@@ -222,7 +225,9 @@ pub fn open(data: &[u8]) -> Result<Notes<'_>, Error> {
             return Err(Error::Encrypted);
         }
         let Some(space) = space else {
-            if !lost {
+            if title.is_empty() {
+                unnamed += u32::from(!lost);
+            } else if !lost {
                 shared.lost_page(&title);
             }
             continue;
@@ -259,6 +264,11 @@ pub fn open(data: &[u8]) -> Result<Notes<'_>, Error> {
     let faults = store.faults();
     if faults.encrypted.get() {
         return Err(Error::Encrypted);
+    }
+    // OneNote leaves the numbers of pages it has cleared away in the list, without a title.
+    // Only in a file that has lost something else too may they be pages that are gone.
+    if faults.damaged.get() > 0 || faults.truncated.get() {
+        (0..unnamed).for_each(|_| shared.lost_page(""));
     }
     if pages.is_empty() && lost {
         return Err(failed(&store));

@@ -221,9 +221,13 @@ fn marked(b: &[u8]) -> Option<Layout> {
     if vars == 0 || vars > b.len() {
         return None;
     }
-    // 每部分前面都有一个标记，跳过去。
+    // 每部分前面都有一个标记，跳过去。Stata 13 有时把变量说明的位置写成 0，就从前一部分往后找。
     let part = |i: usize, tag: &str| {
-        let from = map[i];
+        let mut from = map[i];
+        if from == 0 {
+            let before = map[i - 1];
+            from = before + memchr::memmem::find(b.get(before..)?, tag.as_bytes())?;
+        }
         b.get(from..)?.starts_with(tag.as_bytes()).then_some(())?;
         Some(at(from + tag.len()))
     };

@@ -292,6 +292,7 @@ pub fn meta_of(s: &dyn Session) -> Meta {
         | Format::Step
         | Format::Iges
         | Format::Brep
+        | Format::Acis
         | Format::FreeCad
         | Format::Dwg
         | Format::Nifti

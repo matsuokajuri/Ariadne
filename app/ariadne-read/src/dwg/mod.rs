@@ -1,6 +1,5 @@
 //! DWG 图纸：读进来，在内存里换成 DXF，再交给同一个图纸查看器。
 
-mod acis;
 mod proxy;
 
 use std::collections::BTreeSet;
@@ -257,7 +256,10 @@ fn solid(e: &EntityType, d: Option<acadrust::entities::acis::SatDocument>) -> Ve
             ..Polyline3D::from_points(points)
         })
     };
-    acis::edges(&d).into_iter().map(line).collect()
+    crate::solid::acis::edges(&d)
+        .into_iter()
+        .map(line)
+        .collect()
 }
 
 #[cfg(test)]

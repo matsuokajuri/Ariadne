@@ -4,16 +4,18 @@
 //! interpolations and indices, left-handed winding, material subsets), the implicit shapes
 //! (`Cube`, `Sphere`, `Cylinder`, `Cone`, `Capsule`, `Plane`), `BasisCurves`, `NurbsCurves` and
 //! `Points` with their widths, `PointInstancer` instances,
-//! transforms from `xformOpOrder`, material bindings to `UsdPreviewSurface` base colours and
-//! `UsdUVTexture` files. Prims that are inactive, invisible, guides or proxies are left out;
-//! NURBS patches, tetrahedra and volumes are named in a note.
+//! `NurbsPatch` with its trimming curves, the outsides of `TetMesh`, transforms from
+//! `xformOpOrder`, and materials (see [`shade`]). Prims that are inactive, invisible, guides
+//! or proxies are left out; volumes are named in a note.
 //!
 //! Composition is simplified: arcs are expanded depth first per contributing spec (local,
-//! variants, references, payloads), stronger opinions first; inherits and specializes are not
-//! followed. Values are taken at the earliest time: a spec's first sample, else its default.
+//! inherits, variants, references, payloads, specializes), stronger opinions first. Values are taken at the earliest time: a spec's first sample, else its default.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+
+mod shade;
+mod solids;
 
 use super::value::{Layer, V, child_path, parent_path};
 use crate::builder::{Affine, Builder, linear_to_srgb8};
@@ -49,7 +51,9 @@ pub(crate) struct Stage<'a> {
     root_stack: Rc<Vec<usize>>,
     prims: HashMap<String, Rc<Vec<Node>>>,
     missing_layers: HashSet<String>,
-    materials: HashMap<String, Option<u32>>,
+    looks: HashMap<String, Option<Rc<shade::Look>>>,
+    /// By path and the number of the picture, for those with many.
+    materials: HashMap<(String, u32), Option<u32>>,
     images: HashMap<String, Option<u32>>,
     skipped: HashMap<String, usize>,
     visited: usize,
@@ -237,6 +241,7 @@ impl<'a> Stage<'a> {
             root_stack: Rc::new(Vec::new()),
             prims: HashMap::new(),
             missing_layers: HashSet::new(),
+            looks: HashMap::new(),
             materials: HashMap::new(),
             images: HashMap::new(),
             skipped: HashMap::new(),
@@ -366,6 +371,8 @@ impl<'a> Stage<'a> {
             return;
         };
         out.push(n.clone());
+        let here = self.stage_path(&n);
+        self.classes(&n, &spec, "inheritPaths", &here, sel, out, depth);
         if let Some(V::Dict(d)) = spec.get("variantSelection") {
             for (k, v) in d {
                 if let Some(v) = v.as_str()
@@ -397,7 +404,6 @@ impl<'a> Stage<'a> {
                 );
             }
         }
-        let here = self.stage_path(&n);
         let mut arcs = Vec::new();
         for f in ["references", "payload"] {
             if let Some(V::Arcs(a)) = spec.get(f) {
@@ -446,6 +452,38 @@ impl<'a> Stage<'a> {
                         out,
                         depth + 1,
                     );
+                }
+            }
+        }
+        self.classes(&n, &spec, "specializes", &here, sel, out, depth);
+    }
+
+    /// What `n` takes from other prims of its own layers.
+    #[allow(clippy::too_many_arguments)]
+    fn classes(
+        &mut self,
+        n: &Node,
+        spec: &super::value::Spec,
+        field: &str,
+        here: &str,
+        sel: &mut Vec<(String, String)>,
+        out: &mut Vec<Node>,
+        depth: usize,
+    ) {
+        let from = spec.get(field).map(V::paths).unwrap_or_default();
+        if from.is_empty() {
+            return;
+        }
+        let stack = match self.root_stack.contains(&n.layer) {
+            true => self.root_stack.clone(),
+            false => self.stack(n.layer, 0),
+        };
+        for path in from {
+            for &layer in stack.iter() {
+                if self.layers[layer].specs.contains_key(&path) {
+                    let map = Some((path.clone(), here.to_owned()));
+                    let path = path.clone();
+                    self.expand(Node { layer, path, map }, sel, out, depth + 1);
                 }
             }
         }
@@ -759,7 +797,13 @@ impl<'a> Stage<'a> {
             "BasisCurves" | "NurbsCurves" | "HermiteCurves" | "Points" => {
                 self.strands(&type_name, &nodes, &world, bound.as_deref(), b)
             }
-            "NurbsPatch" | "TetMesh" | "Volume" | "OpenVDBAsset" | "Field3DAsset" => {
+            "NurbsPatch" => {
+                if self.patch(&nodes, &world, bound.as_deref(), b)?.is_none() {
+                    *self.skipped.entry(type_name.clone()).or_default() += 1;
+                }
+            }
+            "TetMesh" => self.tetrahedra(&nodes, &world, bound.as_deref(), b)?,
+            "Volume" | "OpenVDBAsset" | "Field3DAsset" => {
                 *self.skipped.entry(type_name.clone()).or_default() += 1;
             }
             _ => {}
@@ -818,149 +862,6 @@ impl<'a> Stage<'a> {
         Ok(())
     }
 
-    /// The material bound at `path` (stage path), added to the builder once.
-    fn material(&mut self, path: &str, b: &mut Builder) -> Option<u32> {
-        if let Some(m) = self.materials.get(path) {
-            return *m;
-        }
-        self.materials.insert(path.to_owned(), None);
-        let nodes = self.prim(path);
-        if nodes.is_empty() {
-            return None;
-        }
-        let name = path.rsplit('/').next().unwrap_or("").to_owned();
-        let mut mat = Material {
-            name,
-            ..Material::default()
-        };
-        let surface = self
-            .targets(&nodes, "outputs:surface", "connectionPaths")
-            .into_iter()
-            .next();
-        if let Some(out) = surface {
-            let shader = out.split('.').next().unwrap_or("").to_owned();
-            let sn = self.prim(&shader);
-            let id = self.attr(&sn, "info:id");
-            if id.as_ref().and_then(V::as_str) == Some("UsdPreviewSurface") {
-                match self.input(&sn, "inputs:diffuseColor", 0) {
-                    Some(Input::Value(v)) => {
-                        if let Some(d) = v.nums()
-                            && d.len() >= 3
-                        {
-                            mat.base_color[..3].copy_from_slice(&[
-                                d[0] as f32,
-                                d[1] as f32,
-                                d[2] as f32,
-                            ]);
-                        }
-                    }
-                    Some(Input::Shader(tex)) => {
-                        mat.texture = self.texture(&tex, b);
-                        // A texture's own fallback colour is not used: the image is there or
-                        // its absence is noted.
-                    }
-                    None => {}
-                }
-                if let Some(Input::Value(v)) = self.input(&sn, "inputs:opacity", 0)
-                    && let Some(o) = v.as_f64()
-                {
-                    mat.base_color[3] = o.clamp(0.0, 1.0) as f32;
-                }
-                let holes = matches!(self.input(&sn, "inputs:opacity", 0), Some(Input::Shader(_)));
-                let cut = match self.input(&sn, "inputs:opacityThreshold", 0) {
-                    Some(Input::Value(v)) => v.as_f64().filter(|c| *c > 0.0),
-                    _ => None,
-                };
-                match cut {
-                    Some(c) => mat.alpha = Alpha::Mask(c as f32),
-                    None if holes && mat.texture.is_some() => {
-                        mat.alpha = Alpha::Blend { front: false };
-                    }
-                    None => {}
-                }
-            }
-        }
-        let i = b.add_material(mat);
-        self.materials.insert(path.to_owned(), Some(i));
-        Some(i)
-    }
-
-    /// An input's value or the shader prim it is connected to, through material interface
-    /// inputs.
-    fn input(&mut self, nodes: &[Node], name: &str, depth: usize) -> Option<Input> {
-        if depth > 8 {
-            return None;
-        }
-        if let Some(t) = self
-            .targets(nodes, name, "connectionPaths")
-            .into_iter()
-            .next()
-        {
-            let (prim, prop) = t.split_once('.')?;
-            let pn = self.prim(prim);
-            if prop.starts_with("outputs:") {
-                return Some(Input::Shader(prim.to_owned()));
-            }
-            return self.input(&pn, prop, depth + 1);
-        }
-        self.attr(nodes, name).map(Input::Value)
-    }
-
-    /// The image of a `UsdUVTexture` shader at `path`.
-    fn texture(&mut self, path: &str, b: &mut Builder) -> Option<u32> {
-        let nodes = self.prim(path);
-        let (file, k) = self.attr_from(&nodes, "inputs:file")?;
-        let name = file.as_str()?.to_owned();
-        let layer = nodes[k].layer;
-        let id = join(&self.ids[layer], &name);
-        let key = id.clone().unwrap_or_else(|| name.clone());
-        if let Some(i) = self.images.get(&key) {
-            return *i;
-        }
-        let data = match id {
-            Some(id) => match self.files.read(&id, b.limits.max_side_file) {
-                Ok(bytes) => ImageData::Bytes {
-                    bytes,
-                    mime: mime_of(&id).map(str::to_owned),
-                },
-                Err(reason) => ImageData::Missing {
-                    name: name.clone(),
-                    reason,
-                },
-            },
-            None => ImageData::Missing {
-                name: name.clone(),
-                reason: "not a relative path inside the model's folder".into(),
-            },
-        };
-        let i = b.add_image(data);
-        self.images.insert(key, i);
-        i
-    }
-
-    /// The texture-coordinate primvar a material reads (its primvar reader's `varname`).
-    fn uv_name(&mut self, material: &str) -> Option<String> {
-        let nodes = self.prim(material);
-        let out = self
-            .targets(&nodes, "outputs:surface", "connectionPaths")
-            .into_iter()
-            .next()?;
-        let shader = out.split('.').next()?.to_owned();
-        let sn = self.prim(&shader);
-        let Some(Input::Shader(tex)) = self.input(&sn, "inputs:diffuseColor", 0) else {
-            return None;
-        };
-        let tn = self.prim(&tex);
-        let Some(Input::Shader(reader)) = self.input(&tn, "inputs:st", 0) else {
-            return None;
-        };
-        let rn = self.prim(&reader);
-        match self.input(&rn, "inputs:varname", 0) {
-            Some(Input::Value(v)) => v.as_str().map(str::to_owned),
-            _ => None,
-        }
-    }
-
     fn mesh(
         &mut self,
         path: &str,
@@ -993,8 +894,21 @@ impl<'a> Stage<'a> {
         let corners: usize = counts.iter().map(|&c| c as usize).sum();
         let faces = counts.len();
         let nv = positions.len();
-        let material = bound.and_then(|m| self.material(m, b));
-        let uv_name = bound.and_then(|m| self.uv_name(m));
+        // The material of the whole mesh, and those of parts of its faces.
+        let mut looks: Vec<(String, Option<Rc<shade::Look>>)> = Vec::new();
+        if let Some(m) = bound {
+            let look = self.look(m);
+            looks.push((m.to_owned(), look));
+        }
+        let (parts, whole) = self.parts(path, faces, &mut looks);
+        let material = match bound {
+            Some(m) if !looks[0].1.as_ref().is_some_and(|l| l.tiled()) => self.material(m, None, b),
+            _ => None,
+        };
+        let known = looks.iter().any(|l| l.1.is_some());
+        let uv_name = looks
+            .iter()
+            .find_map(|l| l.1.as_ref()?.picture.as_ref()?.coordinates.clone());
         let left =
             self.attr(nodes, "orientation").as_ref().and_then(V::as_str) == Some("leftHanded");
         // Normals: the primvar wins over the attribute.
@@ -1022,7 +936,34 @@ impl<'a> Stage<'a> {
         .into_iter()
         .flatten()
         .find_map(|n| self.primvar(nodes, n));
-        let uv_vals = uv.as_ref().and_then(|p| expand2(p, nv, corners, faces));
+        let mut uv_vals = uv.as_ref().and_then(|p| expand2(p, nv, corners, faces));
+        let changed = |l: &(String, Option<Rc<shade::Look>>)| {
+            let p = l.1.as_ref()?.picture.as_ref()?;
+            p.change
+        };
+        if looks.iter().any(|l| changed(l).is_some()) {
+            // Every corner has its own then: faces with different looks may share a point.
+            let mut own = Vec::with_capacity(corners);
+            let mut at = 0;
+            for (f, &n) in counts.iter().enumerate() {
+                let look = parts.as_ref().map_or(0, |p| p[f]);
+                let change = looks.get(look).and_then(changed);
+                for k in at..at + n as usize {
+                    let t = uv_vals.as_ref().map_or([0.0; 2], |v| match v.0 {
+                        Kind::Constant => v.1[0],
+                        Kind::Vertex => {
+                            let i = indices.get(k).map_or(0, |i| *i as usize);
+                            v.1.get(i).copied().unwrap_or_default()
+                        }
+                        Kind::Corner => v.1[k],
+                        Kind::Face => v.1[f],
+                    });
+                    own.push(change.map_or(t, |c| c.at(t)));
+                }
+                at += n as usize;
+            }
+            uv_vals = uv_vals.map(|_| (Kind::Corner, own));
+        }
         let colour = self.primvar(nodes, "displayColor");
         let opacity = self.primvar(nodes, "displayOpacity");
         let mut mat = material;
@@ -1030,7 +971,7 @@ impl<'a> Stage<'a> {
         if let Some(c) = &colour {
             let rgb = expand3(c, nv, corners, faces);
             match rgb {
-                Some((Kind::Constant, v)) if material.is_none() => {
+                Some((Kind::Constant, v)) if !known => {
                     let a = opacity
                         .as_ref()
                         .and_then(|o| o.value.nums().and_then(|d| d.first().copied()))
@@ -1043,7 +984,7 @@ impl<'a> Stage<'a> {
                     };
                     mat = Some(b.add_material(m));
                 }
-                Some((k, v)) if material.is_none() && k != Kind::Constant => {
+                Some((k, v)) if !known && k != Kind::Constant => {
                     colour_vals = Some((
                         k,
                         v.iter()
@@ -1061,37 +1002,44 @@ impl<'a> Stage<'a> {
                 _ => {}
             }
         }
-        // Material subsets.
+        // Which material each face has: that of a subset, and of a tiled one the picture its
+        // texture coordinates lie on.
+        let tiled = looks
+            .iter()
+            .any(|l| l.1.as_ref().is_some_and(|l| l.tiled()));
         let mut face_mat: Option<Vec<Option<u32>>> = None;
-        let mesh_nodes = self.prim(path);
-        for c in self.children(&mesh_nodes) {
-            let cp = child_path(path, &c);
-            let cn = self.prim(&cp);
-            if self.field(&cn, "typeName").and_then(V::as_str) != Some("GeomSubset") {
-                continue;
+        if parts.is_some() || tiled {
+            let mut all = Vec::with_capacity(faces);
+            let mut at = 0;
+            for (f, &n) in counts.iter().enumerate() {
+                let run = at..at + n as usize;
+                at = run.end;
+                let part = parts.as_ref().map_or(0, |p| p[f]);
+                let Some((name, look)) = looks.get(part).filter(|_| part > 0 || whole) else {
+                    all.push(mat);
+                    continue;
+                };
+                let tile = look.as_ref().filter(|l| l.tiled()).map(|_| {
+                    let mut mid = [0.0; 2];
+                    for k in run.clone() {
+                        let t = uv_vals.as_ref().map_or([0.0; 2], |v| match v.0 {
+                            Kind::Constant => v.1[0],
+                            Kind::Vertex => {
+                                let i = indices.get(k).map_or(0, |i| *i as usize);
+                                v.1.get(i).copied().unwrap_or_default()
+                            }
+                            Kind::Corner => v.1[k],
+                            Kind::Face => v.1[f],
+                        });
+                        mid = [mid[0] + t[0], mid[1] + t[1]];
+                    }
+                    let [u, v] = mid.map(|m| (m / n.max(1) as f32).floor().clamp(0.0, 99.0));
+                    1001 + (u as u32).min(9) + 10 * v as u32
+                });
+                let name = name.clone();
+                all.push(self.material(&name, tile, b).or(mat));
             }
-            let family = self.attr(&cn, "familyName");
-            if family
-                .as_ref()
-                .and_then(V::as_str)
-                .is_some_and(|f| f != "materialBind")
-            {
-                continue;
-            }
-            let Some(target) = self
-                .targets(&cn, "material:binding", "targetPaths")
-                .into_iter()
-                .next()
-            else {
-                continue;
-            };
-            let m = self.material(&target, b);
-            let fm = face_mat.get_or_insert_with(|| vec![None; faces]);
-            for f in nums(self.attr(&cn, "indices")).unwrap_or_default() {
-                if let Some(slot) = fm.get_mut(f as usize) {
-                    *slot = m;
-                }
-            }
+            face_mat = Some(all);
         }
         let flip_v: Option<(Kind, Vec<[f32; 2]>)> =
             uv_vals.map(|(k, v)| (k, v.into_iter().map(|t| [t[0], 1.0 - t[1]]).collect()));
@@ -1124,10 +1072,61 @@ impl<'a> Stage<'a> {
                 return emit_smooth(b, &p, &creases, &affine(world));
             }
             // Bilinear: the mesh itself.
-            None | Some("none" | "bilinear") => {}
+            None => {}
+            Some("none" | "bilinear") => {
+                // Said to be nothing but flat faces, unless there are normals.
+                if normal_vals.is_none() {
+                    let of = |(f, n): (usize, &u32)| vec![f as u32; *n as usize];
+                    let keys: Vec<u32> = counts.iter().enumerate().flat_map(of).collect();
+                    p.smooth_keys = Some(&keys);
+                    return emit(b, &p, &affine(world));
+                }
+            }
             Some(_) => b.note_once("subdivision surfaces are shown as their control cage"),
         }
         emit(b, &p, &affine(world))
+    }
+
+    /// The materials of parts of a mesh's faces join `looks`; which of them each face has,
+    /// and whether the first is that of the whole mesh.
+    fn parts(
+        &mut self,
+        path: &str,
+        faces: usize,
+        looks: &mut Vec<(String, Option<Rc<shade::Look>>)>,
+    ) -> (Option<Vec<usize>>, bool) {
+        let whole = !looks.is_empty();
+        let mut parts: Option<Vec<usize>> = None;
+        let nodes = self.prim(path);
+        for c in self.children(&nodes) {
+            let cn = self.prim(&child_path(path, &c));
+            if self.field(&cn, "typeName").and_then(V::as_str) != Some("GeomSubset") {
+                continue;
+            }
+            let family = self.attr(&cn, "familyName");
+            let family = family.as_ref().and_then(V::as_str);
+            if family.is_some_and(|f| f != "materialBind") {
+                continue;
+            }
+            let target = self.targets(&cn, "material:binding", "targetPaths");
+            let Some(target) = target.into_iter().next() else {
+                continue;
+            };
+            if !whole && looks.is_empty() {
+                // The first place is that of the whole mesh.
+                looks.push((String::new(), None));
+            }
+            let look = self.look(&target);
+            looks.push((target, look));
+            let own = parts.get_or_insert_with(|| vec![0; faces]);
+            let of = self.attr(&cn, "indices");
+            for f in of.as_ref().and_then(V::nums).iter().flat_map(|n| n.iter()) {
+                if let Some(slot) = own.get_mut(*f as usize) {
+                    *slot = looks.len() - 1;
+                }
+            }
+        }
+        (parts, whole)
     }
 
     /// Curves and points, as thick as the file says.
@@ -1163,7 +1162,7 @@ impl<'a> Stage<'a> {
         };
         let xf = affine(world);
         let size = xf.det().abs().cbrt();
-        let material = bound.and_then(|m| self.material(m, b));
+        let material = bound.and_then(|m| self.material(m, None, b));
         let colour = self.primvar(nodes, "displayColor");
         let colour = colour.and_then(|p| expand3(&p, n, n, counts.len()));
         let base = match (&colour, material) {
@@ -1294,7 +1293,7 @@ impl<'a> Stage<'a> {
             "Capsule" => shapes::capsule(num(self, "radius", 0.5), num(self, "height", 1.0), axis),
             _ => shapes::plane(num(self, "width", 2.0), num(self, "length", 2.0), axis),
         };
-        let mut mat = bound.and_then(|m| self.material(m, b));
+        let mut mat = bound.and_then(|m| self.material(m, None, b));
         if mat.is_none()
             && let Some(c) = self
                 .primvar(nodes, "displayColor")
@@ -1312,11 +1311,6 @@ impl<'a> Stage<'a> {
         p.material = mat;
         emit(b, &p, &affine(world))
     }
-}
-
-enum Input {
-    Value(V),
-    Shader(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

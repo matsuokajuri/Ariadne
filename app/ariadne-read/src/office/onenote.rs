@@ -40,9 +40,7 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let b = source.bytes();
     match specular_onenote::open(b) {
         Err(Error::NotOneNote) => None,
-        Err(Error::Unsupported) if crate::extension(source.path()) == "onetoc2" => {
-            Some(notebook(source))
-        }
+        Err(Error::Contents) => Some(notebook(source)),
         Err(e) => Some(Err(why(e))),
         Ok(notes) => {
             let press = Press::start();

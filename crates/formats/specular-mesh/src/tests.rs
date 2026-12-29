@@ -6,12 +6,12 @@ use crate::*;
 mod strokes;
 
 /// Side files from memory.
-struct MapResolver(HashMap<String, Vec<u8>>);
+pub(crate) struct MapResolver(pub HashMap<String, Vec<u8>>);
 
 impl Resolver for MapResolver {
     fn read(&self, name: &str, max: usize) -> std::result::Result<Vec<u8>, String> {
         let rel = safe_relative(name).ok_or("unsafe")?;
-        let key = rel.to_string_lossy().into_owned();
+        let key = rel.to_string_lossy().replace('\\', "/");
         match self.0.get(&key) {
             Some(b) if b.len() <= max => Ok(b.clone()),
             Some(_) => Err("too large".into()),
@@ -859,9 +859,9 @@ fn scene_refusals_are_plain() {
     let e = read(MeshFormat::Fbx, &b, &NoResolver, &Limits::default());
     assert!(matches!(e, Err(Error::Unsupported(_))));
     // A USD stage of tetrahedra only.
-    let tets = b"#usda 1.0\ndef TetMesh \"C\" { }\n";
+    let tets = b"#usda 1.0\ndef Volume \"C\" { }\n";
     let e = read(MeshFormat::Usd, tets, &NoResolver, &Limits::default());
-    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("TetMesh")));
+    assert!(matches!(e, Err(Error::Unsupported(m)) if m.contains("Volume")));
 }
 
 /// Every truncation and many byte flips of every fixture: errors are fine, panics are not.

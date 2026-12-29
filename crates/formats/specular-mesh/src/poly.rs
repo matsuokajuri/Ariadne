@@ -40,6 +40,7 @@ impl<T: Copy> Attr<'_, T> {
 }
 
 /// One polygon mesh.
+#[derive(Clone, Copy)]
 pub(crate) struct Poly<'a> {
     pub positions: &'a [[f32; 3]],
     /// Corners of each face.
@@ -91,14 +92,10 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
         && p.colors.per_vertex()
         && p.smooth_keys.is_none();
     // Smoothing keys continue after those already in the builder.
-    let key_base = b.normal_key.as_ref().map_or(b.vertex_count(), |k| {
-        k.iter().copied().max().map_or(0, |m| m + 1)
-    });
-    if b.normal_key.is_none() {
-        b.normal_key = Some((0..b.vertex_count()).collect());
-    }
+    let key_base = *b.keys().1;
     let mut smooth_slots: std::collections::HashMap<u32, u32> = Default::default();
     let mut next_slot = key_base + n as u32;
+    *b.keys().1 = next_slot;
     let mut vertex_of = |b: &mut Builder, v: usize, corner: usize, face: usize| -> Result<u32> {
         let pos = xf.exact(p.positions[v].map(f64::from));
         let pos = b.near.place(pos);
@@ -113,7 +110,12 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
             }),
             None => key_base + v as u32,
         };
-        b.normal_key.as_mut().expect("set above").push(key);
+        // The vertex just added got a key of its own.
+        let (keys, next) = b.keys();
+        *next = next_slot;
+        if let Some(k) = keys.last_mut() {
+            *k = key;
+        }
         Ok(i)
     };
     let mut first_shared: Option<u32> = None;
@@ -258,7 +260,23 @@ pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Aff
         },
         square: !creases.round,
     };
-    // Colours of single corners have nothing to be smoothed along.
+    // Colours of single corners have nothing to be smoothed along, unless all that meet at
+    // a point are the same.
+    if let Attr::Corner(all) = p.colors {
+        let mut own: Vec<Option<[u8; 4]>> = vec![None; p.positions.len()];
+        let same = p.indices.iter().zip(all).all(|(&i, c)| {
+            let Some(slot) = own.get_mut(i as usize) else {
+                return true;
+            };
+            *slot.get_or_insert(*c) == *c
+        });
+        if same && all.len() >= corners {
+            let own: Vec<[u8; 4]> = own.into_iter().map(|c| c.unwrap_or([255; 4])).collect();
+            let mut p = *p;
+            p.colors = Attr::Vertex(&own);
+            return emit_smooth(b, &p, creases, xf);
+        }
+    }
     let made = match p.colors {
         Attr::Corner(_) => None,
         _ => smooth(cage),

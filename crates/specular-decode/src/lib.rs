@@ -664,6 +664,8 @@ pub enum Format {
     Iges,
     /// OpenCASCADE's own shape file (`.brep`); no decoder here, the app reads it.
     Brep,
+    /// ACIS solids (`.sat`, `.sab`, `.smt`, `.smb`); no decoder here, the app reads them.
+    Acis,
     /// FreeCAD document (`.FCStd`); no decoder here, the app reads it.
     FreeCad,
     /// IFC building model (`.ifc`, `.ifczip`), read by Specular's own IFC reader.
@@ -1200,6 +1202,7 @@ impl Format {
                 | Format::Step
                 | Format::Iges
                 | Format::Brep
+                | Format::Acis
                 | Format::FreeCad
                 | Format::Ifc
                 | Format::Tiles3d
@@ -1562,6 +1565,7 @@ impl Format {
             Format::Step => "STEP",
             Format::Iges => "IGES",
             Format::Brep => "OpenCASCADE BREP",
+            Format::Acis => "ACIS",
             Format::FreeCad => "FreeCAD",
             Format::Ifc => "IFC",
             Format::Dwg => "DWG",

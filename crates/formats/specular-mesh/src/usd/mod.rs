@@ -141,3 +141,6 @@ fn compose(
     st.build(&mut b)?;
     b.finish()
 }
+
+#[cfg(test)]
+mod tests;

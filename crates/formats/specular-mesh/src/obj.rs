@@ -288,7 +288,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         b.note(format!("{lost} free-form curves or surfaces are not shown"));
     }
     b.flat = !any_vn && !smooth;
-    b.normal_key = Some(key);
+    b.set_keys(key);
     b.finish()
 }
 

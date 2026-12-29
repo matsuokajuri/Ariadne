@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use specular_core::Source;
 
-use super::{Model, Shape, freecad, geom, occt};
+use super::{Model, Shape, acis, freecad, geom, occt};
 
 /// 墙的外形是一块四分之一圆柱面：半径 1 米，高 1 米。`surface` 是编号 600 的曲面。
 fn quarter(surface: &str) -> Vec<u8> {
@@ -198,4 +198,71 @@ fn documents_of_freecad() {
         (7, 250.0, 200.0, 30.0)
     );
     assert_eq!(m.notes.len(), 1);
+}
+
+/// 体积看得出缺面、翻面。
+#[test]
+fn solids_of_acis() {
+    use acadrust::entities::acis::{SabWriter, primitives as made};
+    let pi = std::f64::consts::PI;
+    let all = [
+        (
+            made::build_box([1.0, 2.0, 3.0], 10.0, 20.0, 30.0),
+            6000.0,
+            6,
+        ),
+        (
+            made::build_cylinder([5.0, 0.0, 0.0], 4.0, 10.0),
+            pi * 160.0,
+            3,
+        ),
+        (made::build_cone([0.0; 3], 6.0, 9.0), pi * 108.0, 2),
+        (
+            made::build_sphere([0.0, 9.0, 0.0], 5.0),
+            pi * 500.0 / 3.0,
+            1,
+        ),
+        (made::build_torus([0.0; 3], 10.0, 3.0), pi * pi * 180.0, 1),
+        (made::build_pyramid([0.0; 3], 6.0, 9.0), 108.0, 5),
+    ];
+    for (i, (d, right, faces)) in all.into_iter().enumerate() {
+        // 写成文字和二进制的都一样。
+        for b in [d.to_sat_string().into_bytes(), SabWriter::write(&d)] {
+            assert!(acis::sniff(&b), "{i}");
+            let m = acis::read(&b).unwrap();
+            assert_eq!((m.uses.len(), m.missed), (1, 0), "{i}");
+            assert_eq!(m.shapes[0].faces.len(), faces, "{i}");
+            let v = volumes(&m)[0];
+            assert!((v - right).abs() < right * 0.01, "{i}: {v} {right}");
+        }
+    }
+    assert!(!acis::sniff(b"100 200 300\nabc body"));
+}
+
+#[test]
+fn a_whole_file_of_acis() {
+    let m = acis::read(include_bytes!("samples/parts.sat")).unwrap();
+    assert_eq!((m.uses.len(), m.missed), (5, 0));
+    let v = volumes(&m);
+    let pi = std::f64::consts::PI;
+    let right = [
+        30.0 * 20.0 * 12.0 - pi * 25.0 * 12.0,
+        pi * 18.0 * 8.0,
+        pi * 160.0,
+        // 椭圆的锥台：长半轴从 6 缩到 4。
+        pi * 0.5 * (216.0 - 64.0) / 0.75,
+    ];
+    for (i, (a, b)) in v.iter().zip(right).enumerate() {
+        assert!((a - b).abs() < b * 0.01, "{i}: {a} {b}");
+    }
+    // 名字、整个的颜色、一个面自己的颜色。
+    assert_eq!(m.uses[0].name.as_deref(), Some("Block"));
+    assert_eq!(m.uses[0].colour, Some([0.2, 0.4, 0.6, 1.0]));
+    let own: Vec<bool> = m.shapes[0].faces.iter().map(|f| f.1.is_some()).collect();
+    assert_eq!(own, [false, true, false, false, false, false, false]);
+    // 单位是英寸；转 45°、放大两倍、再挪开。
+    let at = m.uses[1].place.at([1.0, 0.0, 0.0]).map(|v| v / 25.4);
+    let s = 2.0_f64.sqrt();
+    assert!((at[0] - 50.0 - s).abs() < 1e-9 && (at[1] - s).abs() < 1e-9);
+    assert_eq!(m.shapes[4].lines.len(), 1);
 }

@@ -321,7 +321,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             .flatten()
             .or_else(|| web::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
-        "brep" | "brp" | "fcstd" | "fcstd1" => solid::open_shape(source),
+        "brep" | "brp" | "fcstd" | "fcstd1" | "sat" | "sab" | "smt" | "smb" => {
+            solid::open_shape(source)
+        }
         // 绣花机的 .tap 和刀路的同名。
         "tap" if source.bytes().starts_with(b"LA:") => stitch::open(source, "tap"),
         e if stitch::is_stitch(e) && e != "tap" => stitch::open(source, e),

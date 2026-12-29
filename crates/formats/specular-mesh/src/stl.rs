@@ -59,6 +59,11 @@ fn binary(bytes: &[u8], b: &mut Builder) -> Result<()> {
         b.title = Some(name);
     }
     let body = &bytes[84..84 + n * 50];
+    // Anything that isn't text gets here, a list of certificates of Windows for one. When
+    // the count doesn't fit either, the numbers have to look like places.
+    if declared != present && !plausible(body) {
+        return bad("not an STL file");
+    }
     let f = |r: &[u8], o: usize| f32::from_le_bytes([r[o], r[o + 1], r[o + 2], r[o + 3]]);
     // Colours: Materialise writes `COLOR=` in the header and marks a face coloured with bit
     // 15 clear (red in the low bits); VisCAM/SolidView mark it with bit 15 set (blue low).
@@ -116,6 +121,20 @@ fn binary(bytes: &[u8], b: &mut Builder) -> Result<()> {
 
 /// The header's text when it reads as a name (not binary noise, not the exporter's
 /// boilerplate).
+fn plausible(body: &[u8]) -> bool {
+    let first = body.len().min(50 * 64);
+    let mut odd = 0;
+    let mut all = 0;
+    for r in body[..first].chunks_exact(50) {
+        for c in r[12..48].chunks_exact(4) {
+            let v = f32::from_le_bytes([c[0], c[1], c[2], c[3]]).abs();
+            all += 1;
+            odd += u32::from(!(v == 0.0 || (1e-12..1e9).contains(&v)));
+        }
+    }
+    odd * 20 <= all
+}
+
 fn header_name(h: &[u8]) -> Option<String> {
     let end = h.iter().position(|&c| c == 0).unwrap_or(h.len());
     let s = std::str::from_utf8(&h[..end]).ok()?.trim();

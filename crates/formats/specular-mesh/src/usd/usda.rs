@@ -22,6 +22,8 @@ struct Lexer<'a> {
     s: &'a [u8],
     i: usize,
     peeked: Option<Tok>,
+    /// A line ended before the last token.
+    fresh: bool,
     /// Open values and prim bodies ([`MAX_NESTING`]).
     depth: usize,
 }
@@ -48,9 +50,11 @@ impl<'a> Lexer<'a> {
     }
 
     fn skip_space(&mut self) {
+        self.fresh = false;
         while self.i < self.s.len() {
             let c = self.s[self.i];
             if c.is_ascii_whitespace() {
+                self.fresh |= c == b'\n' || c == b'\r';
                 self.i += 1;
             } else if c == b'#' {
                 while self.i < self.s.len() && self.s[self.i] != b'\n' {
@@ -235,6 +239,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Layer> {
         s: bytes,
         i: 0,
         peeked: None,
+        fresh: false,
         depth: 0,
     };
     // Skip the header line.
@@ -383,6 +388,10 @@ fn property(lx: &mut Lexer, layer: &mut Layer, prim: &str, props: &mut Vec<Strin
     let mut words = Vec::new();
     let mut is_rel = false;
     while let Tok::Ident(w) = lx.peek()?.clone() {
+        // One without a value ends with its line.
+        if lx.fresh && !words.is_empty() {
+            break;
+        }
         lx.next()?;
         if w == "rel" {
             is_rel = true;
@@ -492,6 +501,7 @@ fn metadata(lx: &mut Lexer, spec: &mut Spec) -> Result<()> {
                 }
                 let field = match key.as_str() {
                     "variants" => "variantSelection",
+                    "inherits" => "inheritPaths",
                     "variantSets" => "variantSetNames",
                     "subLayers" => "subLayers",
                     "doc" => "documentation",
@@ -583,6 +593,9 @@ fn value_body(lx: &mut Lexer) -> Result<V> {
                     Tok::Punct(b',' | b';') => {}
                     // `type key = value` or `"key": value` (time-sample style).
                     Tok::Ident(t) => {
+                        if lx.eat(b'[')? {
+                            lx.expect(b']')?;
+                        }
                         let key = match lx.next()? {
                             Tok::Ident(k) | Tok::Str(k) => k,
                             o => return bad(format!("dictionary key after {t}, found {o:?}")),

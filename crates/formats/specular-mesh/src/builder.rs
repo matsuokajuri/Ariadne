@@ -28,7 +28,9 @@ pub(crate) struct Builder {
     pub flat: bool,
     /// Vertices sharing a key share a computed normal: an OBJ's split vertices (one position,
     /// several texture coordinates) stay smooth across texture seams.
-    pub normal_key: Option<Vec<u32>>,
+    normal_key: Option<Vec<u32>>,
+    /// The first key that none has.
+    next_key: u32,
     pub title: Option<String>,
     pub generator: Option<String>,
     /// Set when any vertex was given a normal.
@@ -90,6 +92,7 @@ impl Builder {
             up: Up::Z,
             flat: false,
             normal_key: None,
+            next_key: 0,
             title: None,
             generator: None,
             any_normal: false,
@@ -425,10 +428,28 @@ impl Builder {
         parts
     }
 
+    /// The keys of all vertices so far (those without get one of their own) and the first
+    /// free one.
+    pub fn keys(&mut self) -> (&mut Vec<u32>, &mut u32) {
+        let keys = self.normal_key.get_or_insert_default();
+        let left = self.positions.len().saturating_sub(keys.len()) as u32;
+        keys.extend(self.next_key..self.next_key + left);
+        self.next_key += left;
+        (keys, &mut self.next_key)
+    }
+
+    pub fn set_keys(&mut self, keys: Vec<u32>) {
+        self.next_key = keys.iter().max().map_or(0, |k| k + 1);
+        self.normal_key = Some(keys);
+    }
+
     /// Normalises file normals and computes the missing ones (area-weighted).
     fn fix_normals(&mut self) {
         let needs = self.missing_normal || self.normals.par_iter().any(|&n| degenerate(n));
         if needs {
+            if self.normal_key.is_some() {
+                self.keys();
+            }
             let key = self.normal_key.as_deref();
             let slots = key.map_or(self.positions.len(), |k| {
                 k.iter().map(|&k| k as usize + 1).max().unwrap_or(0)

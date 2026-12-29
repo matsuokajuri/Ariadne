@@ -1,6 +1,6 @@
-//! 工程零件：STEP、IGES、OpenCASCADE 的 BREP 和 FreeCAD。
+//! 工程零件：STEP、IGES、ACIS、OpenCASCADE 的 BREP 和 FreeCAD。
 //!
-//! 文件里存的是精确的曲面和边界，不是三角形；`step`、`iges`、`occt`、`freecad` 读出曲面和装配关系，
+//! 文件里存的是精确的曲面和边界，不是三角形；`step`、`iges`、`acis`、`occt`、`freecad` 读出曲面和装配关系，
 //! `mesh` 把每个面分成三角形，再交给和别的 3D 模型一样的查看器。
 //! 个别面理不顺时跳过它，把数目写进说明里，不假装是完整的。
 
@@ -11,6 +11,7 @@ use specular_core::Source;
 use specular_decode::{DecodeError, Format, HeaderFacts, Result, Session};
 use specular_mesh::{Bounds, Material, Mesh, Part, Unit, Up};
 
+pub(crate) mod acis;
 mod freecad;
 mod iges;
 mod occt;
@@ -89,7 +90,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     show(source, format, model, t)
 }
 
-/// OpenCASCADE 的形状，和 FreeCAD 的文档；`None`：不是。
+/// ACIS、OpenCASCADE 的形状，和 FreeCAD 的文档；`None`：不是。
 pub fn open_shape(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let t = std::time::Instant::now();
     let b = source.bytes();
@@ -97,6 +98,9 @@ pub fn open_shape(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let model = if b.starts_with(b"PK") {
         format = Format::FreeCad;
         freecad::read(b)?
+    } else if acis::sniff(b) {
+        format = Format::Acis;
+        acis::read(b)
     } else if occt::sniff(b) {
         occt::read(b)
     } else {

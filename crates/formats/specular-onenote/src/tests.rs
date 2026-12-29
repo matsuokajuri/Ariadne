@@ -621,6 +621,25 @@ fn a_lost_page_and_a_lost_list() {
 }
 
 #[test]
+fn numbers_of_cleared_pages_are_not_missing_pages() {
+    let mut s = Room::default();
+    let set = vec![(prop::CHILD_SPACES, V::Spaces(vec![1, 7, 8]))];
+    let series = s.add(PAGE_SERIES, set);
+    let node = s.add(
+        kind::SECTION,
+        vec![(prop::CHILDREN, V::Objects(vec![series]))],
+    );
+    s.roots = vec![(1, node)];
+    let mut file = desktop(&[s, simple("one", vec![])]);
+    let n = open(&file).unwrap();
+    assert_eq!((n.pages.len(), n.missing.pages.len()), (1, 0));
+    // Cut short, they may have been there.
+    file.truncate(file.len() - 1);
+    let n = open(&file).unwrap();
+    assert_eq!((n.truncated, n.missing.pages.len()), (true, 2));
+}
+
+#[test]
 fn objects_that_refer_to_each_other_end() {
     let mut p = Room::default();
     let t = paragraph(&mut p, "x", vec![], vec![]);
@@ -699,7 +718,7 @@ fn a_table_of_contents() {
     let rooms = [r];
     for file in [desktop(&rooms), package(&rooms)] {
         let file = toc(file);
-        assert_eq!(open(&file).err(), Some(Error::Unsupported));
+        assert_eq!(open(&file).err(), Some(Error::Contents));
         let toc = contents(&file).unwrap();
         let entry = |name: &str, is_section, colour| Entry {
             name: name.into(),
