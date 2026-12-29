@@ -16,7 +16,7 @@ use crate::pixels;
 
 /// 复合文件里的：零件、装配、图纸、建筑、场景。
 const BOXED: &str = " sldprt sldasm slddrw prtdot asmdot drwdot ipt iam idw ipn ide par psm asm dft pwd prt max \
-rvt rfa rte rft ";
+rvt rfa rte rft dgn ";
 /// 压缩包里的。
 const ZIPPED: &str = " xd f3d f3z scdoc curve vectornator pxd ";
 /// 开头写着 `V5_CFV2` 的。

@@ -1132,6 +1132,7 @@ impl Flow {
             edges,
             back: s.back,
             stand: ["top", "center", "bottom", "top"][usize::from(s.stand & 3)],
+            upright: false,
         });
     }
 

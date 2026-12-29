@@ -120,7 +120,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("电子书"),
         key!("电子书"),
-        " epub mobi azw azw3 prc kfx fb2 fb3 umd snb tcr chm hlp ",
+        " epub mobi azw azw3 azw4 prc kfx fb2 fb3 umd snb tcr chm hlp ",
     ),
     part(
         key!("文字文档"),
@@ -142,7 +142,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 pub indd indt mpp mpt mpx xer gan planner ",
+        " one onetoc2 enex pub indd indt idml idms icml mpp mpt mpx xer gan planner ",
     ),
     part(
         key!("绘图和公式"),
@@ -159,6 +159,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
         key!("思维导图"),
         " xmind mmap mmat mm km opml smmx itmz ",
     ),
+    part(key!("棋谱"), key!("棋谱"), " pgn sgf kif kifu csa "),
 ];
 
 /// 三维、动画、图纸、地图、字体，和医学、天文、显微镜的数据。
@@ -180,7 +181,7 @@ sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa ",
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
+        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
 mmd mermaid plt hpgl ",
     ),
     part(
@@ -208,6 +209,7 @@ mmd mermaid plt hpgl ",
         key!("绣花图案"),
         " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
     ),
+    part(key!("矢量动画"), key!("矢量动画"), " lottie tgs "),
 ];
 
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。

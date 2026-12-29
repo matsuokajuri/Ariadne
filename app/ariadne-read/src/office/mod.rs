@@ -20,6 +20,7 @@ pub mod glimpse;
 mod gnumeric;
 pub mod grid;
 mod hwp;
+pub mod idml;
 mod incell;
 mod light;
 mod link;

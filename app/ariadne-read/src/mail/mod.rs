@@ -1,4 +1,5 @@
-//! 邮件（.eml、.msg、.mbox……）和整个邮箱（.pst、.ost、.dbx、.olm）、日历（.ics）和名片（.vcf）。
+//! 邮件（.eml、.msg、.mbox……）和整个邮箱（.pst、.ost、.dbx、.olm）、日历（.ics）和名片（.vcf），
+//! 还有写法差不多的 Evernote 笔记（.enex）。
 //!
 //! 每封信换成一个网页，抬头是自己写的，正文是信里的网页或文字，在后台的 Edge 里排好印成 PDF。
 //! 脚本一概不跑；放在网络上的图片不去拿：拿了，发信的人就知道你看过。
@@ -7,11 +8,12 @@ mod boxes;
 mod calendar;
 mod mapi;
 mod mime;
+mod notes;
 mod pst;
 mod rtf;
 mod sealed;
 mod tnef;
-mod view;
+pub(crate) mod view;
 mod words;
 
 pub(crate) use words::base64;
@@ -192,6 +194,14 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
                 return None;
             }
             view::cards(&all, EACH)
+        }
+        "enex" => {
+            let root = crate::office::xml::parse(&words::whole(b))?;
+            let pages = notes::read(&root, &mut told)?;
+            if pages.is_empty() {
+                return Some(Err(crate::told(t!("文件不包含可显示的内容"))));
+            }
+            pages
         }
         _ if ext == "olm" || boxes::is_express(b) || pst::sniff(b) => {
             let folders = match mailbox(source)? {
@@ -444,7 +454,11 @@ impl Batch for Job<'_> {
     }
 }
 
-fn print(source: &Arc<Source>, pages: &[Page], mut told: Vec<String>) -> Result<Arc<dyn Session>> {
+pub fn print(
+    source: &Arc<Source>,
+    pages: &[Page],
+    mut told: Vec<String>,
+) -> Result<Arc<dyn Session>> {
     let setter = web::typesetter();
     let setter =
         setter.ok_or_else(|| crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到")))?;

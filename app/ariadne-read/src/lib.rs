@@ -8,6 +8,7 @@ extern crate ariadne_lang;
 
 mod accents;
 pub mod ass;
+mod board;
 mod book;
 mod caj;
 mod chain;
@@ -16,6 +17,7 @@ mod code;
 mod coding;
 pub mod colour;
 mod cut;
+mod dgn;
 mod dwf;
 mod dwg;
 mod emoji;
@@ -68,6 +70,7 @@ mod wpg;
 mod xfa;
 
 use std::collections::HashSet;
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
@@ -330,6 +333,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if path::is_path(e) => path::open(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
         "wpg" => wpg::open(source),
+        "dgn" if dgn::sniff(source.bytes()) => dgn::open(source),
         e if office::glimpse::is_glimpse(e) => office::glimpse::open(source, e),
         "icl" | "exe" | "dll" | "ocx" | "cpl" | "scr" | "mun" => icons::open(source),
         "swf" if flash::is_video(source.bytes()) => {
@@ -386,18 +390,25 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         }
         "pub" => office::publisher::open(source),
         "ofd" => office::ofd::open(source),
+        "idml" | "idms" | "icml" | "icma" | "icmt" => {
+            office::idml::open(source).or_else(|| as_text(source))
+        }
         e @ ("xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {
             mind::open(source, e)
         }
         e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
-        | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef") => mail::open(source, e),
+        | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef" | "enex") => {
+            mail::open(source, e)
+        }
         "p7m" => Some(mail::open_sealed(source)),
         _ if mail::is_packed(source.bytes()) => mail::open(source, "tnef"),
         "mpp" | "mpt" | "mpx" | "xer" | "gan" | "planner" | "mrproject" => {
             office::project::open(source)
         }
-        "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" | "umd" | "snb" | "fb3"
-        | "tcr" => book::open(source),
+        "epub" | "mobi" | "azw" | "azw3" | "azw4" | "kfx" | "prc" | "fb2" | "umd" | "snb"
+        | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
+        "tgs" => sticker(source),
+        e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa") => board::open(source, e),
         // 多半是蛋白质的结构，也可能是 Palm 上的书。
         "pdb" => book::open(source),
         "caj" => caj::open(source),
@@ -405,6 +416,15 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,
     }
+}
+
+/// Telegram 的动画贴纸：压缩过的 Lottie。
+fn sticker(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let mut text = Vec::new();
+    let mut all = flate2::read::GzDecoder::new(source.bytes()).take(64 << 20);
+    all.read_to_end(&mut text).ok()?;
+    let own = Source::from_vec(source.path().with_extension("json"), text);
+    Some(registry().open_as(Arc::new(own), Format::Lottie))
 }
 
 /// 图表：文件里写了怎么摆的画出来，只写了内容的照原文显示。
@@ -724,6 +744,13 @@ fn entity(name: &str) -> &str {
         "ACAD_TABLE" => t!("未显示的内容", "表格"),
         "RTEXT" | "ARCALIGNEDTEXT" => t!("特殊文字"),
         "POINTCLOUD" | "POINTCLOUDEX" => t!("未显示的内容", "点云"),
+        "DIMENSION" => t!("尺寸标注"),
+        "MLINE" => t!("多线"),
+        "SHAREDCELL" => t!("共享单元"),
+        "POINTSTRING" => t!("点串"),
+        "TAG" => t!("未显示的内容", "标签"),
+        "RASTER" => t!("光栅图像"),
+        "DAMAGED" => t!("已损坏的图元"),
         n => n,
     }
 }

@@ -141,3 +141,47 @@ fn torn_books() {
         }
     }
 }
+
+/// 三条正文记录，第二条压缩过也读得出来。
+#[test]
+fn print_replica() {
+    let pdf = format!(
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n\
+         2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n\
+         3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>endobj\n\
+         4 0 obj<</Length 1500>>stream\n{}\nendstream endobj\ntrailer<</Root 1 0 R>>",
+        " ".repeat(1500)
+    );
+    let pdf = pdf.into_bytes();
+    let mut text = b"%MOP\0\0\0\x01\0\0\0\x02".to_vec();
+    let end = 28 + pdf.len();
+    for n in [28, pdf.len(), end, 4] {
+        text.extend((n as u32).to_be_bytes());
+    }
+    text.extend(&pdf);
+    text.extend(b"more");
+    let parts: Vec<Vec<u8>> = text
+        .chunks(700)
+        .map(|c| [c, &[0][..], &[0x55, 0x82][..]].concat())
+        .collect();
+    let mut head = vec![0; 244];
+    head[1] = 1;
+    head[8..10].copy_from_slice(&(parts.len() as u16).to_be_bytes());
+    head[23] = 0xE4;
+    // 末尾添了一段（长两个字节，算上写长短的），还有多字节的一段。
+    head[243] = 3;
+    let all: Vec<Vec<u8>> = [vec![head], parts].concat();
+    let mut b = vec![0; 78 + 8 * all.len() + 2];
+    b[60..68].copy_from_slice(b"BOOKMOBI");
+    b[76..78].copy_from_slice(&(all.len() as u16).to_be_bytes());
+    for (i, r) in all.iter().enumerate() {
+        let at = (b.len() as u32).to_be_bytes();
+        b[78 + 8 * i..82 + 8 * i].copy_from_slice(&at);
+        b.extend(r);
+    }
+    let s = crate::open(Arc::new(Source::from_vec("a.azw4", b.clone()))).unwrap();
+    assert_eq!(s.page_count(), 1);
+    b[78 + 8 * all.len() + 2 + 13] = 2;
+    let s = crate::open(Arc::new(Source::from_vec("a.azw4", b)));
+    assert!(s.is_err());
+}

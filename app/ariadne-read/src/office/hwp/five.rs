@@ -1487,12 +1487,12 @@ fn object(d: &[u8]) -> Inner {
         return Inner::Chart(x[i..].to_vec());
     }
     (0..4)
-        .find_map(|i| look(&file.read(&format!("\u{2}OlePres{i:03}")).ok()?))
+        .find_map(|i| pictured(&file.read(&format!("\u{2}OlePres{i:03}")).ok()?))
         .map_or(Inner::Nothing, Inner::Picture)
 }
 
 /// 对象存着的样子：剪贴板格式的编号、目标设备，然后是图元文件。
-fn look(d: &[u8]) -> Option<Vec<u8>> {
+pub fn pictured(d: &[u8]) -> Option<Vec<u8>> {
     let mut c = Cur::new(d);
     let format = match c.i32() {
         -1 | -2 => c.u32(),

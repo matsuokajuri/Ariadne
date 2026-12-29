@@ -1104,6 +1104,7 @@ impl<'a, 'i> Reader<'a, 'i> {
                     Some(100) => "bottom",
                     _ => "top",
                 },
+                upright: false,
             };
             for (i, row) in places.iter_mut().enumerate().take(b).skip(t) {
                 let mut one = cell.clone();

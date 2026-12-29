@@ -1,9 +1,11 @@
-//! 别家的文字处理软件存的文档：Windows 的 Write、Word for DOS、AbiWord、WordPerfect。
+//! 别家的文字处理软件存的文档：Windows 的 Write、Word for DOS、AbiWord、WordPerfect、
+//! Works。
 //!
 //! 各自读出来以后，用同一套 [`Look`]、[`Layout`]、[`Sheet`] 拼成 Word 的零件，再交给
 //! Word 文档那边排版。
 
 pub mod abw;
+pub mod works;
 pub mod wp;
 pub mod wri;
 
@@ -24,7 +26,7 @@ pub type Rgb = [u8; 3];
 
 /// 是不是这几种。
 pub fn sniff(b: &[u8]) -> bool {
-    wri::sniff(b) || abw::sniff(b) || wp::sniff(b)
+    wri::sniff(b) || abw::sniff(b) || wp::sniff(b) || works::sniff(b)
 }
 
 /// 同上，还看名字：WordPerfect 4.2 的文件没有开头的标记。
@@ -39,6 +41,8 @@ pub fn convert(source: &Arc<Source>) -> Result<Package, DecodeError> {
     }
     if wri::sniff(b) {
         wri::convert(source)
+    } else if works::sniff(b) {
+        works::convert(source)
     } else {
         abw::convert(b)
     }
@@ -748,6 +752,8 @@ pub struct Cell {
     pub back: Option<Rgb>,
     /// `top`、`center`、`bottom`。
     pub stand: &'static str,
+    /// 竖排。
+    pub upright: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -817,6 +823,9 @@ pub fn table(widths: &[f64], rows: &[Row], align: &str, indent: f64, pad: [f64; 
             }
             if !c.stand.is_empty() {
                 let _ = write!(o, "<vAlign val=\"{}\"/>", c.stand);
+            }
+            if c.upright {
+                o.push_str("<textDirection val=\"tbRl\"/>");
             }
             o.push_str("</tcPr>");
             o.push_str(if c.body.is_empty() { "<p/>" } else { &c.body });

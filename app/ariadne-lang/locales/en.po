@@ -1740,6 +1740,35 @@ msgstr "The file uses a format feature that is not yet supported"
 msgid "音频内容已加密，需要游戏中的密钥，无法播放"
 msgstr "The audio is encrypted with a key kept in the game and cannot be played"
 
+#: ariadne-read/src/lib.rs
+msgid "尺寸标注"
+msgstr "dimensions"
+
+#: ariadne-read/src/lib.rs
+msgid "多线"
+msgstr "multilines"
+
+#: ariadne-read/src/lib.rs
+msgid "共享单元"
+msgstr "shared cells"
+
+#: ariadne-read/src/lib.rs
+msgid "点串"
+msgstr "point strings"
+
+#: ariadne-read/src/lib.rs
+msgid "光栅图像"
+msgstr "raster images"
+
+#: ariadne-read/src/lib.rs
+msgid "已损坏的图元"
+msgstr "damaged elements"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "标签"
+msgstr "tags"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "End slide show"
@@ -4304,6 +4333,14 @@ msgstr "Print and machining paths"
 #: ariadne/src/files.rs
 msgid "绣花图案"
 msgstr "Embroidery designs"
+
+#: ariadne/src/files.rs
+msgid "棋谱"
+msgstr "Game records"
+
+#: ariadne/src/files.rs
+msgid "矢量动画"
+msgstr "Vector animations"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7072,6 +7109,10 @@ msgctxt "日历"
 msgid "地点"
 msgstr "Location"
 
+#: ariadne-read/src/board/chess.rs
+msgid "地点"
+msgstr "Location"
+
 #: ariadne-read/src/mail/view.rs
 msgctxt "日历"
 msgid "组织者"
@@ -7480,3 +7521,103 @@ msgstr "{n|# object links to another file and is not shown|# objects link to oth
 #: ariadne-read/src/office/plans.rs
 msgid "超链接"
 msgstr "Hyperlink"
+
+#: ariadne-read/src/office/idml/mod.rs
+msgid "缺少链接的图片：{files}"
+msgstr "Missing linked images: {files}"
+
+#: ariadne-read/src/board/chess.rs
+msgid "比赛"
+msgstr "Event"
+
+#: ariadne-read/src/board/chess.rs
+msgid "轮次"
+msgstr "Round"
+
+#: ariadne-read/src/board/chess.rs
+msgid "结果"
+msgstr "Result"
+
+#: ariadne-read/src/board/chess.rs
+msgid "开局"
+msgstr "Opening"
+
+#: ariadne-read/src/board/chess.rs
+msgid "时限"
+msgstr "Time limit"
+
+#: ariadne-read/src/board/chess.rs
+msgid "评注者"
+msgstr "Annotator"
+
+#: ariadne-read/src/board/go.rs
+msgid "停一手"
+msgstr "Pass"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}"
+msgstr "Variation {n}"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}（第 {move} 手）"
+msgstr "Variation {n} (move {move})"
+
+#: ariadne-read/src/board/go.rs
+msgid "贴目"
+msgstr "Komi"
+
+#: ariadne-read/src/board/go.rs
+msgid "让子"
+msgstr "Handicap"
+
+#: ariadne-read/src/board/mod.rs
+msgid "仅显示前 {n} 局，共 {all} 局"
+msgstr "Only the first {n} of {all} games are shown"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 局棋谱中有无法识别的着法，其后的棋盘未显示"
+msgstr "{n|One game contains|# games contain} moves that could not be recognized; the boards after them are not shown"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 个变化未显示"
+msgstr "{n|One variation is|# variations are} not shown"
+
+#: ariadne-read/src/board/mod.rs
+msgid "第 {n} 局"
+msgstr "Game {n}"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "仅显示前 {n} 条笔记，共 {all} 条"
+msgstr "Only the first {n} of {all} notes are shown"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "加密的内容未显示"
+msgstr "Encrypted content is not shown"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "修改时间"
+msgstr "Modified"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "已加密"
+msgstr "Encrypted"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "（无标题）"
+msgstr "(Untitled)"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "无法读取文字格式，仅显示文字"
+msgstr "Text formatting could not be read; only the text is shown"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "Works 图表和表格的链接未显示"
+msgstr "Linked Works charts and tables are not shown"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "页面的背景和图案边框未显示"
+msgstr "Page backgrounds and decorative page borders are not shown"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "图案边框未显示"
+msgstr "Decorative borders are not shown"

@@ -337,6 +337,16 @@ erf rwl x3f ",
         " csv tsv m3u m3u8 pls xspf wpl zpl asx wax wvx wmx ram dpl mpcpl aimppl4 kpl b4s cue ",
         CODE,
     ),
+    craft(
+        " pgn ",
+        &["scid", "chessbase", "arena", "lucaschess", "en croissant"],
+    ),
+    craft(
+        " sgf ",
+        &["sabaki", "multigo", "drago", "lizzie", "katrain"],
+    ),
+    craft(" kif kifu csa ", &["shogigui", "shogidokoro", "kifuw"]),
+    craft(" pgn sgf kif kifu csa enex ", CODE),
     craft(" eml msg emlx oft ics vcs vcf vcard ", MAIL),
     craft(" xmind ", &["xmind"]),
     craft(" mmap mmat ", &["mindmanager"]),
@@ -366,7 +376,8 @@ erf rwl x3f ",
     craft(" catpart catproduct catdrawing ", &["cnext", "catia"]),
     craft(" max ", &["3dsmax"]),
     craft(" rvt rfa ", &["revit"]),
-    craft(" indd indt ", &["indesign"]),
+    craft(" indd indt idml idms ", &["indesign"]),
+    craft(" icml ", &["incopy", "indesign"]),
     craft(" xd ", &["adobe xd", "xd"]),
     craft(" icl ", &["icofx", "axialis", "greenfish"]),
     craft(
@@ -387,6 +398,7 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     craft(" las laz pcd xyz e57 ", CLOUD),
     craft(" dwg dxf dwt dws ", PLAN),
     craft(" dwf dwfx ", &["designreview"]),
+    craft(" dgn ", &["ustation", "microstation", "powerdraft"]),
     craft(" gds ", &["klayout"]),
     craft(
         " kicad_pcb brd kicad_sch sch ",
@@ -602,6 +614,7 @@ pub const SORTS: &[Sort] = {
             key!("思维导图"),
             [PAPER[8].list, "", ""],
         ),
+        sort(key!("文档和电子书"), key!("棋谱"), [PAPER[9].list, "", ""]),
         Sort {
             but: " csv tsv ",
             ..sort(
@@ -662,6 +675,11 @@ pub const SORTS: &[Sort] = {
             key!("专业文件"),
             key!("绣花图案"),
             [SPECIAL[9].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("矢量动画"),
+            [SPECIAL[10].list, "", ""],
         ),
     ]
 };

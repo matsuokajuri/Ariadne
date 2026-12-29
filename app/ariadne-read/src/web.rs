@@ -830,6 +830,8 @@ struct Bench {
     doc: usize,
     again: bool,
     step: Step,
+    /// 开的已经是这一份：在这以前说的装好了，是上一份或者空白页的。
+    here: bool,
     /// 正文都到了。
     ready: bool,
     /// 等哪一句的回答。
@@ -898,6 +900,7 @@ impl Typesetter {
                 doc: next,
                 again: false,
                 step: Step::Load,
+                here: false,
                 ready: false,
                 id: 0,
                 how: Value::Null,
@@ -956,10 +959,13 @@ impl Typesetter {
                         }
                     }
                 }
-                Some("Page.loadEventFired") if d.step == Step::Load => {
+                Some("Page.frameNavigated") if m["params"]["frame"]["parentId"].is_null() => {
+                    d.here = true;
+                }
+                Some("Page.loadEventFired") if d.step == Step::Load && d.here => {
                     d.run(&mut b, batch.look(d.doc), Step::Look)?;
                 }
-                Some("Page.domContentEventFired") => d.ready = true,
+                Some("Page.domContentEventFired") => d.ready = d.here,
                 Some("Inspector.targetCrashed") => return Err(failed(t!("浏览器出错"))),
                 Some(_) => {}
                 None if m["id"] == json!(d.id) => {
@@ -1020,6 +1026,7 @@ impl Bench {
         let to = json!({ "url": batch.address(self.doc, self.again) });
         b.tell(&self.page, "Page.navigate", to)?;
         self.step = Step::Load;
+        self.here = false;
         self.ready = false;
         self.id = 0;
         Ok(())

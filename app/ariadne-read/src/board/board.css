@@ -1,0 +1,23 @@
+body{margin:0;font:15px/1.6 "Segoe UI","Microsoft YaHei UI","Yu Gothic UI","Malgun Gothic",sans-serif;color:#222}
+main{columns:2;column-gap:26px;column-fill:balance;padding:0 0 16px}
+main.go{columns:auto}
+p{margin:0 0 8px;overflow-wrap:anywhere}
+i{font-style:normal;color:#666;font-size:13.5px}
+s{text-decoration:none;font-weight:400;font-size:11px;color:#777;margin-inline-end:2px}
+h3{font-size:14px;font-weight:600;margin:14px 0 6px;break-after:avoid}
+figure{margin:10px 0 14px;text-align:center;break-inside:avoid}
+figcaption{font-size:12.5px;color:#666;padding-top:2px}
+figcaption span{margin-inline-start:10px}
+.board{display:block;width:min(100%,300px);margin:0 auto}
+.go section{display:flow-root;margin-bottom:14px}
+.go figure{float:left;margin:2px 24px 8px 0}
+.go .full{width:470px}
+.go .part{width:calc(470px * .72);max-width:calc(var(--share) * 1.0)}
+.go .board{width:100%}
+.go .part{width:calc(var(--share) * 3.4)}
+text{text-anchor:middle;font-family:"Segoe UI Symbol","Segoe UI","Yu Gothic UI","Microsoft YaHei UI",sans-serif}
+.side{font-size:8.5px;fill:#8a7356}
+.man{font-size:27px;font-family:"Segoe UI Symbol"}
+.tile{font-size:19px;font-family:"Yu Mincho","MS Mincho","SimSun",serif;font-weight:600}
+.hand{font-size:15px;font-family:"Yu Mincho","MS Mincho","SimSun",serif}
+.num{font-family:"Segoe UI",sans-serif}

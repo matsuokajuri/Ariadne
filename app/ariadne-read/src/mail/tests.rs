@@ -663,3 +663,47 @@ fn a_signed_file_opens_as_what_is_inside() {
     let text: String = text.unwrap().unwrap().chars.iter().collect();
     assert!(text.contains("签名的文字文件"));
 }
+
+#[test]
+fn evernote_notes() {
+    let png = png();
+    let hash = {
+        use md5::Digest;
+        let d = md5::Md5::digest(&png);
+        d.iter().map(|b| format!("{b:02X}")).collect::<String>()
+    };
+    let text = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export4.dtd">
+<en-export export-date="20230405T102000Z" application="Evernote" version="10">
+<note><title>Shopping &amp; more</title><created>20230405T102000Z</created>
+<updated>20230406T000000Z</updated><tag>home</tag><tag>list</tag>
+<note-attributes><author>Ann</author><source-url>https://example.org/a</source-url></note-attributes>
+<content><![CDATA[<?xml version="1.0"?><!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">
+<en-note style="color:navy"><div><en-todo checked="true"/>Milk</div><div><en-todo/>Bread&nbsp;x2</div><div/>
+<en-media hash="{hash}" type="image/png" width="120px"/><en-crypt hint="a>b">AAAA</en-crypt>
+<en-media type="application/pdf" hash="00"/>after</en-note>]]></content>
+<resource><data encoding="base64">{}</data><mime>image/png</mime></resource>
+<resource><data encoding="base64">JVBERi0=</data><mime>application/pdf</mime>
+<resource-attributes><file-name>plan.pdf</file-name></resource-attributes></resource>
+</note><note><title>Second</title><content>&lt;en-note&gt;plain&lt;/en-note&gt;</content></note></en-export>"##,
+        coded(&png)
+    );
+    let mut told = Vec::new();
+    let root = crate::office::xml::parse(&text).unwrap();
+    let pages = notes::read(&root, &mut told).unwrap();
+    assert_eq!(pages.len(), 2);
+    let h = &pages[0].html;
+    assert!(h.contains("<input type=\"checkbox\" checked>Milk"));
+    assert!(h.contains("<input type=\"checkbox\">Bread&nbsp;x2</div><div></div>"));
+    assert!(h.contains("<img src=\"p0\" width=\"120\">"));
+    assert!(!h.contains("AAAA") && h.contains("after</div>"));
+    assert!(h.contains("home, list") && h.contains("https://example.org/a"));
+    assert_eq!(pages[0].files[0], png);
+    assert_eq!(told.len(), 2);
+    assert!(pages[1].html.contains(">plain</div>"));
+    if crate::web::typesetter().is_some() {
+        let s = crate::open(Arc::new(Source::from_vec("a.enex", text.into_bytes()))).unwrap();
+        assert_eq!(s.contents().unwrap().len(), 2);
+    }
+}

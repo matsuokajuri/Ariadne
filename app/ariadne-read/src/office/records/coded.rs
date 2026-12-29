@@ -9,7 +9,7 @@ use super::dbf::{guess, system};
 use crate::coding;
 
 #[derive(Clone, Copy)]
-pub(in crate::office) enum Charset {
+pub(crate) enum Charset {
     Known(&'static Encoding),
     /// DOS 时代的，交给系统换。
     System(u32),

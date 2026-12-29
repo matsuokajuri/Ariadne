@@ -5,7 +5,7 @@ use std::fmt::Write;
 use super::{Body, Card, Event, Field, File, Folder, Letter, Page, Person};
 use crate::office::{web_kind as known, xml::escape};
 
-const STYLE: &str = include_str!("mail.css");
+pub const STYLE: &str = include_str!("mail.css");
 
 fn people(all: &[Person]) -> String {
     let one = |(name, mail): &Person| match (name.as_str(), mail.as_str()) {
@@ -19,7 +19,7 @@ fn people(all: &[Person]) -> String {
 }
 
 /// `2023-04-05T10:20` 写成 `2023-04-05 10:20`。
-fn date(t: &str) -> String {
+pub fn date(t: &str) -> String {
     t.replacen('T', " ", 1)
 }
 
@@ -43,7 +43,7 @@ fn span(e: &Event) -> String {
     }
 }
 
-fn row(out: &mut String, label: &str, html: &str) {
+pub fn row(out: &mut String, label: &str, html: &str) {
     if !html.is_empty() {
         let _ = write!(
             out,
@@ -66,7 +66,7 @@ fn event(e: &Event, out: &mut String) {
 }
 
 /// 文字里的网址可以点。
-fn linked(t: &str) -> String {
+pub fn linked(t: &str) -> String {
     let mut out = String::new();
     let mut rest = t;
     let start = |t: &str| {
@@ -131,7 +131,7 @@ fn text(t: &str) -> String {
 }
 
 /// 关在自己的一块里：信里的样式管不到它，它的也管不到信。
-fn apart(html: &str, style: &str) -> String {
+pub fn apart(html: &str, style: &str) -> String {
     format!(
         "<div style=\"all:initial;display:block\"><template shadowrootmode=\"open\">\
          <style>{style}</style>{html}</template></div>"

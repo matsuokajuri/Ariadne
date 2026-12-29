@@ -51,6 +51,37 @@ pub fn decode_rgba(name: &str, bytes: &[u8]) -> Option<Rgba> {
     shown(&*s, r).ok()
 }
 
+/// 解出文档里夹着的一张图，宽、高（像素）比 `want` 细得多的顺手缩小。
+pub fn fitted(name: &str, bytes: &[u8], want: (f64, f64)) -> Option<Rgba> {
+    let fine = |w: u32, h: u32, k: u32| {
+        f64::from(w) / f64::from(k) >= want.0 && f64::from(h) / f64::from(k) >= want.1
+    };
+    let r = if crate::metafile::unpack(bytes).is_some() {
+        decode_rgba(name, bytes)?
+    } else {
+        let source = std::sync::Arc::new(Source::from_vec(name, bytes.to_vec()));
+        let s = crate::registry().open(source).ok()?;
+        let i = s.info();
+        let scale = (i.scales.iter().copied())
+            .filter(|k| *k == 1 || fine(i.width, i.height, *k))
+            .max()
+            .unwrap_or(1);
+        let k = u64::from(scale);
+        if u64::from(i.width) * u64::from(i.height) / (k * k) > MOST {
+            return None;
+        }
+        let r = s
+            .decode(&DecodeRequest::full(scale), &CancelToken::new())
+            .ok()?;
+        shown(&*s, r).ok()?
+    };
+    let k = (2..=64).take_while(|k| fine(r.w, r.h, *k)).last();
+    Some(match k {
+        Some(k) => shrink(&r, k as usize),
+        None => r,
+    })
+}
+
 #[derive(Clone)]
 pub struct Rgba {
     pub w: u32,

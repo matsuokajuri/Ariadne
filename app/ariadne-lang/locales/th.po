@@ -1740,6 +1740,35 @@ msgstr "ไฟล์ใช้คุณลักษณะของรูปแบ
 msgid "音频内容已加密，需要游戏中的密钥，无法播放"
 msgstr "เสียงถูกเข้ารหัสและต้องใช้คีย์จากเกม จึงไม่สามารถเล่นได้"
 
+#: ariadne-read/src/lib.rs
+msgid "尺寸标注"
+msgstr "ขนาด"
+
+#: ariadne-read/src/lib.rs
+msgid "多线"
+msgstr "เส้นหลายเส้น"
+
+#: ariadne-read/src/lib.rs
+msgid "共享单元"
+msgstr "เซลล์ที่ใช้ร่วมกัน"
+
+#: ariadne-read/src/lib.rs
+msgid "点串"
+msgstr "ชุดจุดต่อเนื่อง"
+
+#: ariadne-read/src/lib.rs
+msgid "光栅图像"
+msgstr "ภาพแรสเตอร์"
+
+#: ariadne-read/src/lib.rs
+msgid "已损坏的图元"
+msgstr "องค์ประกอบที่เสียหาย"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "标签"
+msgstr "แท็ก"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "จบสไลด์โชว์"
@@ -4304,6 +4333,14 @@ msgstr "เส้นทางการพิมพ์และการตัด
 #: ariadne/src/files.rs
 msgid "绣花图案"
 msgstr "ลายปัก"
+
+#: ariadne/src/files.rs
+msgid "棋谱"
+msgstr "บันทึกหมากกระดาน"
+
+#: ariadne/src/files.rs
+msgid "矢量动画"
+msgstr "แอนิเมชันเวกเตอร์"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7072,6 +7109,10 @@ msgctxt "日历"
 msgid "地点"
 msgstr "สถานที่"
 
+#: ariadne-read/src/board/chess.rs
+msgid "地点"
+msgstr "สถานที่"
+
 #: ariadne-read/src/mail/view.rs
 msgctxt "日历"
 msgid "组织者"
@@ -7480,3 +7521,103 @@ msgstr "วัตถุ {n} รายการลิงก์ไปยังไ�
 #: ariadne-read/src/office/plans.rs
 msgid "超链接"
 msgstr "ไฮเปอร์ลิงก์"
+
+#: ariadne-read/src/office/idml/mod.rs
+msgid "缺少链接的图片：{files}"
+msgstr "ไม่พบรูปภาพที่ลิงก์ไว้: {files}"
+
+#: ariadne-read/src/board/chess.rs
+msgid "比赛"
+msgstr "รายการแข่งขัน"
+
+#: ariadne-read/src/board/chess.rs
+msgid "轮次"
+msgstr "รอบ"
+
+#: ariadne-read/src/board/chess.rs
+msgid "结果"
+msgstr "ผล"
+
+#: ariadne-read/src/board/chess.rs
+msgid "开局"
+msgstr "การเปิดเกม"
+
+#: ariadne-read/src/board/chess.rs
+msgid "时限"
+msgstr "เวลาที่กำหนด"
+
+#: ariadne-read/src/board/chess.rs
+msgid "评注者"
+msgstr "ผู้วิจารณ์"
+
+#: ariadne-read/src/board/go.rs
+msgid "停一手"
+msgstr "ผ่าน"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}"
+msgstr "รูปแบบ {n}"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}（第 {move} 手）"
+msgstr "รูปแบบ {n} (ตาที่ {move})"
+
+#: ariadne-read/src/board/go.rs
+msgid "贴目"
+msgstr "โคมิ"
+
+#: ariadne-read/src/board/go.rs
+msgid "让子"
+msgstr "แฮนดิแคป"
+
+#: ariadne-read/src/board/mod.rs
+msgid "仅显示前 {n} 局，共 {all} 局"
+msgstr "แสดงเฉพาะ {n} เกมแรกจากทั้งหมด {all} เกม"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 局棋谱中有无法识别的着法，其后的棋盘未显示"
+msgstr "มี {n} เกมที่มีตาเดินที่ไม่รู้จัก จึงไม่แสดงกระดานหลังจากนั้น"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 个变化未显示"
+msgstr "ไม่แสดงรูปแบบ {n} รายการ"
+
+#: ariadne-read/src/board/mod.rs
+msgid "第 {n} 局"
+msgstr "เกมที่ {n}"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "仅显示前 {n} 条笔记，共 {all} 条"
+msgstr "แสดงเฉพาะ {n} โน้ตแรกจากทั้งหมด {all} โน้ต"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "加密的内容未显示"
+msgstr "เนื้อหาที่เข้ารหัสไม่แสดง"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "修改时间"
+msgstr "แก้ไขเมื่อ"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "已加密"
+msgstr "เข้ารหัสแล้ว"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "（无标题）"
+msgstr "(ไม่มีชื่อ)"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "无法读取文字格式，仅显示文字"
+msgstr "ไม่สามารถอ่านรูปแบบข้อความได้ แสดงเฉพาะข้อความ"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "Works 图表和表格的链接未显示"
+msgstr "ไม่แสดงแผนภูมิและตาราง Works ที่ลิงก์ไว้"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "页面的背景和图案边框未显示"
+msgstr "ไม่แสดงพื้นหลังและขอบตกแต่งของหน้า"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "图案边框未显示"
+msgstr "ไม่แสดงขอบตกแต่ง"

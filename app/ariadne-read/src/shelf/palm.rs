@@ -21,13 +21,24 @@ pub fn sniff(b: &[u8]) -> bool {
     b.starts_with(TCR) || matches!(b.get(60..68), Some(b"zTXTGPlm" | b"PNRdPPrs" | b"DataPlkr"))
 }
 
-fn u2(b: &[u8], at: usize) -> usize {
+pub fn u2(b: &[u8], at: usize) -> usize {
     b.get(at..at + 2)
         .map_or(0, |v| usize::from(u16::from_be_bytes([v[0], v[1]])))
 }
 
-fn u4(b: &[u8], at: usize) -> usize {
+pub fn u4(b: &[u8], at: usize) -> usize {
     u2(b, at) << 16 | u2(b, at + 2)
+}
+
+/// Palm 的数据库里一条条记录。
+pub fn records(b: &[u8]) -> Vec<&[u8]> {
+    let at: Vec<usize> = (0..u2(b, 76))
+        .map(|i| u4(b, 78 + 8 * i).min(b.len()))
+        .chain([b.len()])
+        .collect();
+    at.windows(2)
+        .map(|w| b.get(w[0]..w[1]).unwrap_or_default())
+        .collect()
 }
 
 pub fn read(source: &Arc<Source>) -> Result<Option<HtmlDoc>, Locked> {
@@ -35,15 +46,7 @@ pub fn read(source: &Arc<Source>) -> Result<Option<HtmlDoc>, Locked> {
     if b.starts_with(TCR) {
         return Ok(Some(whole(name(source), &decoded(source, &tcr(b)), &[])));
     }
-    let n = u2(b, 76);
-    let at: Vec<usize> = (0..n)
-        .map(|i| u4(b, 78 + 8 * i).min(b.len()))
-        .chain([b.len()])
-        .collect();
-    let list: Vec<&[u8]> = at
-        .windows(2)
-        .map(|w| b.get(w[0]..w[1]).unwrap_or_default())
-        .collect();
+    let list = records(b);
     let title = b[..32].split(|c| *c == 0).next().unwrap_or_default();
     let title = Charset::Legacy(encoding_rs::WINDOWS_1252)
         .decode(title)
@@ -146,7 +149,7 @@ fn ztxt(source: &Arc<Source>, list: &[&[u8]], title: String) -> Option<HtmlDoc> 
 }
 
 /// PalmDoc 的压缩：往回照抄，或者一个空格带一个字。
-fn doc(b: &[u8]) -> Vec<u8> {
+pub fn doc(b: &[u8]) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::with_capacity(4096);
     let mut it = b.iter().copied();
     while let Some(c) = it.next() {

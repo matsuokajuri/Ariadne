@@ -12,6 +12,8 @@ use specular_decode::DecodeError;
 
 use super::xml::Package;
 
+pub use five::pictured;
+
 type Rgb = [u8; 3];
 
 /// 一条线：种类用 Word 的叫法，空的是没有。

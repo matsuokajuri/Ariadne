@@ -6,8 +6,11 @@ mod bitmap;
 mod bzip;
 mod fb3;
 mod palm;
+mod replica;
 mod snb;
 mod umd;
+
+pub use replica::replica;
 
 use std::fmt::Write;
 use std::io::Read;

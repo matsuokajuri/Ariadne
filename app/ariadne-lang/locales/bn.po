@@ -1740,6 +1740,35 @@ msgstr "ফাইলটি এমন একটি ফরম্যাট বৈ�
 msgid "音频内容已加密，需要游戏中的密钥，无法播放"
 msgstr "অডিওটি এনক্রিপ্ট করা এবং গেমের কী প্রয়োজন, চালানো সম্ভব নয়"
 
+#: ariadne-read/src/lib.rs
+msgid "尺寸标注"
+msgstr "মাত্রা"
+
+#: ariadne-read/src/lib.rs
+msgid "多线"
+msgstr "মাল্টিলাইন"
+
+#: ariadne-read/src/lib.rs
+msgid "共享单元"
+msgstr "শেয়ার করা সেল"
+
+#: ariadne-read/src/lib.rs
+msgid "点串"
+msgstr "বিন্দুমালা"
+
+#: ariadne-read/src/lib.rs
+msgid "光栅图像"
+msgstr "রাস্টার ছবি"
+
+#: ariadne-read/src/lib.rs
+msgid "已损坏的图元"
+msgstr "ক্ষতিগ্রস্ত উপাদান"
+
+#: ariadne-read/src/lib.rs
+msgctxt "未显示的内容"
+msgid "标签"
+msgstr "ট্যাগ"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "স্লাইড শো শেষ করুন"
@@ -4304,6 +4333,14 @@ msgstr "প্রিন্ট ও মেশিনিং পথ"
 #: ariadne/src/files.rs
 msgid "绣花图案"
 msgstr "এমব্রয়ডারি নকশা"
+
+#: ariadne/src/files.rs
+msgid "棋谱"
+msgstr "খেলার নথি"
+
+#: ariadne/src/files.rs
+msgid "矢量动画"
+msgstr "ভেক্টর অ্যানিমেশন"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7072,6 +7109,10 @@ msgctxt "日历"
 msgid "地点"
 msgstr "স্থান"
 
+#: ariadne-read/src/board/chess.rs
+msgid "地点"
+msgstr "স্থান"
+
 #: ariadne-read/src/mail/view.rs
 msgctxt "日历"
 msgid "组织者"
@@ -7480,3 +7521,103 @@ msgstr "{n}টি অবজেক্ট অন্য ফাইলের সঙ�
 #: ariadne-read/src/office/plans.rs
 msgid "超链接"
 msgstr "হাইপারলিংক"
+
+#: ariadne-read/src/office/idml/mod.rs
+msgid "缺少链接的图片：{files}"
+msgstr "সংযুক্ত ছবি পাওয়া যায়নি: {files}"
+
+#: ariadne-read/src/board/chess.rs
+msgid "比赛"
+msgstr "প্রতিযোগিতা"
+
+#: ariadne-read/src/board/chess.rs
+msgid "轮次"
+msgstr "রাউন্ড"
+
+#: ariadne-read/src/board/chess.rs
+msgid "结果"
+msgstr "ফলাফল"
+
+#: ariadne-read/src/board/chess.rs
+msgid "开局"
+msgstr "সূচনা"
+
+#: ariadne-read/src/board/chess.rs
+msgid "时限"
+msgstr "সময়সীমা"
+
+#: ariadne-read/src/board/chess.rs
+msgid "评注者"
+msgstr "টীকাকার"
+
+#: ariadne-read/src/board/go.rs
+msgid "停一手"
+msgstr "পাস"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}"
+msgstr "ভিন্ন চাল {n}"
+
+#: ariadne-read/src/board/go.rs
+msgid "变化 {n}（第 {move} 手）"
+msgstr "ভিন্ন চাল {n} (চাল {move})"
+
+#: ariadne-read/src/board/go.rs
+msgid "贴目"
+msgstr "কোমি"
+
+#: ariadne-read/src/board/go.rs
+msgid "让子"
+msgstr "হ্যান্ডিক্যাপ"
+
+#: ariadne-read/src/board/mod.rs
+msgid "仅显示前 {n} 局，共 {all} 局"
+msgstr "মোট {all}টির মধ্যে কেবল প্রথম {n}টি খেলা দেখানো হয়েছে"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 局棋谱中有无法识别的着法，其后的棋盘未显示"
+msgstr "{n}টি খেলায় কিছু চাল শনাক্ত করা যায়নি; তার পরের বোর্ডগুলো দেখানো হয়নি"
+
+#: ariadne-read/src/board/mod.rs
+msgid "{n} 个变化未显示"
+msgstr "{n}টি ভিন্ন চাল দেখানো হয়নি"
+
+#: ariadne-read/src/board/mod.rs
+msgid "第 {n} 局"
+msgstr "খেলা {n}"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "仅显示前 {n} 条笔记，共 {all} 条"
+msgstr "মোট {all}টির মধ্যে কেবল প্রথম {n}টি নোট দেখানো হয়েছে"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "加密的内容未显示"
+msgstr "এনক্রিপ্ট করা বিষয়বস্তু দেখানো হয়নি"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "修改时间"
+msgstr "পরিবর্তনের সময়"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "已加密"
+msgstr "এনক্রিপ্ট করা"
+
+#: ariadne-read/src/mail/notes.rs
+msgid "（无标题）"
+msgstr "(শিরোনামহীন)"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "无法读取文字格式，仅显示文字"
+msgstr "লেখার বিন্যাস পড়া যায়নি; কেবল লেখা দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/prose/works/early.rs
+msgid "Works 图表和表格的链接未显示"
+msgstr "Works-এর সংযুক্ত চার্ট ও টেবিল দেখানো হয়নি"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "页面的背景和图案边框未显示"
+msgstr "পৃষ্ঠার পটভূমি ও নকশা করা সীমানা দেখানো হয়নি"
+
+#: ariadne-read/src/office/prose/works/later.rs
+msgid "图案边框未显示"
+msgstr "নকশা করা সীমানা দেখানো হয়নি"
