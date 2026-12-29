@@ -50,7 +50,11 @@ fn main() {
         .windows(2)
         .filter(|w| !(10_000..60_000).contains(&(w[1] - w[0])))
         .collect();
-    println!("from {} to {}, uneven: {gaps:?}", times[0], times[times.len() - 1]);
+    println!(
+        "from {} to {}, uneven: {gaps:?}",
+        times[0],
+        times[times.len() - 1]
+    );
     let x = specular_video::extras::read(source.bytes());
     for t in &x.audio {
         println!("sound {t:?}");

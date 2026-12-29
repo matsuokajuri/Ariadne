@@ -43,8 +43,8 @@ pub mod captions;
 mod cdg;
 pub mod cue;
 pub mod deint;
-pub mod disc;
 pub mod dialogue;
+pub mod disc;
 pub mod dolby;
 mod dsd_files;
 mod dshow;
@@ -64,6 +64,7 @@ pub mod ivf;
 pub mod jp2v;
 pub mod levelling;
 pub mod live_tap;
+pub mod long;
 mod lossless_sound;
 pub mod loudness;
 pub mod lyrics;
@@ -295,6 +296,10 @@ pub fn parse_source(
             }
         }
         None => {
+            // A film that takes long to read starts to play before it has been.
+            if samples && let Some(m) = long::begin(source, audio) {
+                return Ok(m);
+            }
             let mut m = match parse_movie_with(data, samples, audio) {
                 Ok(m) => m,
                 Err(e) => {

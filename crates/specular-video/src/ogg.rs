@@ -1057,7 +1057,7 @@ pub(crate) fn subtitles(data: &[u8]) -> Vec<SubStream> {
                 words.then_some(SubPacket {
                     start_us: us(d.granule?),
                     dur_us: Some(us(d.length?)),
-                    data: b,
+                    data: b.into(),
                 })
             })
             .collect();
@@ -1138,7 +1138,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         make: None,
         model: None,
         xmp: None,
-        tags: Vec::new(),
+        ..Movie::default()
     })
 }
 

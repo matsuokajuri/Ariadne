@@ -21,7 +21,9 @@ fn entries(b: &[u8]) -> Vec<(u64, u64)> {
     if !b.starts_with(b"ENTRY") {
         return Vec::new();
     }
-    let count = b.get(10..12).map_or(0, |n| usize::from(n[0]) << 8 | usize::from(n[1]));
+    let count = b
+        .get(10..12)
+        .map_or(0, |n| usize::from(n[0]) << 8 | usize::from(n[1]));
     let list = b.get(12..).unwrap_or_default().as_chunks::<4>().0;
     let list = list.iter().take(count.min(500));
     // Times on the disc, whose first two seconds come before its first sector.

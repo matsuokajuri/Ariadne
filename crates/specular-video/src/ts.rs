@@ -20,7 +20,7 @@
 //!
 //! Times are in 90 kHz ticks from the first picture or sound (whichever is earlier).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -35,7 +35,7 @@ use crate::mp4::{
 
 const SYNC: u8 = 0x47;
 /// The PTS wrap (33 bits).
-const WRAP: i64 = 1 << 33;
+pub(crate) const WRAP: i64 = 1 << 33;
 /// Bytes of an access unit read at parse time to find keyframes and parameter sets.
 const PEEK: usize = 4096;
 
@@ -591,7 +591,7 @@ impl Clock {
 }
 
 /// The 33-bit `raw` time nearest to `near` (unwrapped).
-fn unwrap(raw: i64, near: i64) -> i64 {
+pub(crate) fn unwrap(raw: i64, near: i64) -> i64 {
     let mut d = (raw - near).rem_euclid(WRAP);
     if d >= WRAP / 2 {
         d -= WRAP;
@@ -1027,6 +1027,18 @@ fn private_sound(data: &[u8], stride: usize, first: usize, pid: u16) -> Option<[
         })
 }
 
+/// When the first picture of `data` is shown, by the stream's own clock.
+pub(crate) fn first_time(data: &[u8]) -> Option<i64> {
+    let (stride, first) = framing(data)?;
+    // (Every kind of picture stream has one of these ids, or Blu-ray's for VC-1.)
+    let picture = |b: &[u8]| b.get(3).is_some_and(|&id| id >> 4 == 0xE || id == 0xFD);
+    data[first..]
+        .chunks(stride)
+        .filter_map(packet)
+        .filter(|p| p.start && picture(p.payload))
+        .find_map(|p| pes_header(p.payload)?.1)
+}
+
 /// [`parse`] with the sound stream `audio` (a PID, from [`audio_tracks`]) instead of the
 /// default one.
 pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movie> {
@@ -1201,6 +1213,7 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
         brand: if bdav { *b"bdav" } else { *b"mpts" },
         timescale: 90_000,
         has_audio: audio.is_some(),
+        origin,
         ..Movie::default()
     };
 
@@ -1229,16 +1242,35 @@ pub fn parse_with(data: &[u8], samples: bool, audio: Option<u64>) -> Result<Movi
     Ok(movie)
 }
 
-/// The first program's subtitles: Blu-ray PGS, DVB pictures, teletext pages and Japanese
-/// captions, their packets
-/// timed like the pictures ([`parse_with`]'s clock starts at the first picture or sound).
-pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
-    let Some((stride, first)) = framing(data) else {
-        return Vec::new();
-    };
-    let Some(scan) = Scan::of(data, stride, first) else {
-        return Vec::new();
-    };
+/// The first program's map.
+pub(crate) fn map(data: &[u8]) -> Option<Vec<u8>> {
+    let (stride, first) = framing(data)?;
+    Some(program(data, stride, first)?.map)
+}
+
+/// A subtitle packet of a stretch of a stream.
+pub(crate) struct Word {
+    /// Where in the stretch it starts.
+    pub at: usize,
+    /// When it is shown, from the stretch's 0 on; the same as the one before it when `None`.
+    pub time: Option<i64>,
+    pub data: Vec<u8>,
+}
+
+/// The subtitles in a stretch of a stream.
+pub(crate) struct Words {
+    /// The programme's map, which says what they are.
+    pub map: Vec<u8>,
+    /// The streams' own time at the stretch's 0.
+    pub origin: i64,
+    pub list: BTreeMap<u16, Vec<Word>>,
+}
+
+/// The packets of the first program's subtitles, timed like the pictures ([`parse_with`]'s
+/// clock starts at the first picture or sound).
+pub(crate) fn words(data: &[u8]) -> Option<Words> {
+    let (stride, first) = framing(data)?;
+    let scan = Scan::of(data, stride, first)?;
     let bdav = stride == 192;
     let sound: Vec<&Stream> = scan
         .streams
@@ -1257,12 +1289,9 @@ pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
         .filter_map(|p| p.pts)
         .min()
         .unwrap_or(0);
-    let mut out = Vec::new();
+    let mut list = BTreeMap::new();
     for (pid, kind, d) in entries(&scan.map).unwrap_or_default() {
-        let list = scan.list(pid);
-        let mut kinds = texts(kind, d);
-        let teletext = kind == 0x06 && descriptors(d).any(|(t, _)| matches!(t, 0x56 | 0x46));
-        if kinds.is_empty() && !teletext || list.is_empty() {
+        if texts(kind, d).is_empty() && !teletext(kind, d) {
             continue;
         }
         let layout = TsLayout {
@@ -1270,19 +1299,62 @@ pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
             pid,
             kind: EsKind::Raw,
         };
-        let mut packets = Vec::with_capacity(list.len());
+        let words = scan.list(pid).iter().filter_map(|p| {
+            Some(Word {
+                at: p.offset,
+                time: p.pts.map(|t| t - origin),
+                data: layout.gather(data, p.offset, p.size)?,
+            })
+        });
+        list.insert(pid, words.collect());
+    }
+    Some(Words {
+        map: scan.map.clone(),
+        origin,
+        list,
+    })
+}
+
+fn teletext(kind: u8, d: &[u8]) -> bool {
+    kind == 0x06 && descriptors(d).any(|(t, _)| matches!(t, 0x56 | 0x46))
+}
+
+/// The first program's subtitles: Blu-ray PGS, DVB pictures, teletext pages and Japanese
+/// captions.
+pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    let Some(w) = words(data) else {
+        return Vec::new();
+    };
+    let packets = |list: Vec<Word>| {
         let mut last = 0;
-        for p in list {
-            let Some(bytes) = layout.gather(data, p.offset, p.size) else {
-                continue;
-            };
+        let packets = list.into_iter().map(|w| {
             // A packet without a time belongs to the one before.
-            last = p.pts.unwrap_or(last);
-            packets.push(Packet {
-                start_us: (last - origin) * 100 / 9,
+            last = w.time.unwrap_or(last);
+            Packet {
+                start_us: last * 100 / 9,
                 dur_us: None,
-                data: bytes,
-            });
+                data: w.data.into(),
+            }
+        });
+        packets.collect()
+    };
+    let list = w.list.into_iter().map(|(pid, l)| (pid, packets(l)));
+    sub_streams(&w.map, &list.collect(), false)
+}
+
+/// The subtitle streams a programme's `map` says there are, with their packets; those
+/// without any too, when `all` of them are wanted.
+pub(crate) fn sub_streams(
+    map: &[u8],
+    list: &BTreeMap<u16, Vec<Packet>>,
+    all: bool,
+) -> Vec<SubStream> {
+    let mut out = Vec::new();
+    for (pid, kind, d) in entries(map).unwrap_or_default() {
+        let packets = list.get(&pid).map_or(&[][..], |l| l);
+        let mut kinds = texts(kind, d);
+        if kinds.is_empty() && !teletext(kind, d) || packets.is_empty() && !all {
+            continue;
         }
         // Japanese captions say in the stream which languages they come in.
         if let [t] = &kinds[..]
@@ -1333,7 +1405,7 @@ pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
                     ..TrackInfo::default()
                 },
                 private: t.private,
-                packets: packets.clone(),
+                packets: packets.to_vec(),
             });
         };
         kinds.into_iter().for_each(&mut add);
@@ -2737,7 +2809,7 @@ mod tests {
         for (s, body) in [(0, 0), (2, 1), (3, 2), (4, 3), (6, 4)] {
             let p = &found[s].packets;
             assert_eq!((p.len(), p[0].start_us), (1, 1_000_000));
-            assert_eq!(p[0].data, sent[body].1);
+            assert_eq!(&*p[0].data, sent[body].1);
         }
     }
 

@@ -156,12 +156,13 @@ impl<'a> Udf<'a> {
                     // The metadata file is in the partition around it, or its mirror is.
                     u.maps.push(Map::Plain(start));
                     let own = u.maps.len() as u16 - 1;
-                    let file = [40, 44].into_iter().find_map(|k| {
-                        match u.node(u32_at(m, k), own)? {
-                            Node::Out(_, e) if !e.is_empty() => Some(e),
-                            _ => None,
-                        }
-                    });
+                    let file =
+                        [40, 44]
+                            .into_iter()
+                            .find_map(|k| match u.node(u32_at(m, k), own)? {
+                                Node::Out(_, e) if !e.is_empty() => Some(e),
+                                _ => None,
+                            });
                     u.maps.pop();
                     Map::Meta(file?)
                 } else if m.get(5..28)?.starts_with(b"*UDF Virtual Partition") {

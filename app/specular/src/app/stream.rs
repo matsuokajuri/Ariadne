@@ -1088,7 +1088,7 @@ mod tests {
                     .map(|&(t, d)| Packet {
                         start_us: t,
                         dur_us: Some(3_000_000),
-                        data: d.as_bytes().to_vec(),
+                        data: d.as_bytes().into(),
                     })
                     .collect(),
                 ..SubStream::default()
@@ -1099,7 +1099,7 @@ mod tests {
             x.subtitles[0]
                 .packets
                 .iter()
-                .map(|p| (p.start_us, String::from_utf8(p.data.clone()).unwrap()))
+                .map(|p| (p.start_us, String::from_utf8(p.data.to_vec()).unwrap()))
                 .collect()
         };
         let mut s = PieceSubs::default();

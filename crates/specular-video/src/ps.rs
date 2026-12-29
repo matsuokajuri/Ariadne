@@ -253,9 +253,37 @@ impl PsLayout {
     }
 }
 
+/// Whether `head` starts a bare video stream, without packs.
+pub(crate) fn bare(head: &[u8]) -> bool {
+    sniff_es(head)
+}
+
+/// Where the first pack in `data` starts.
+pub(crate) fn first_pack(data: &[u8]) -> Option<usize> {
+    let mut at = resync(data, 0)?;
+    while data[at + 3] != PACK {
+        at = resync(data, at + 4)?;
+    }
+    Some(at)
+}
+
+/// Where the last pack that starts at or before the byte `at` does.
+pub(crate) fn pack_before(data: &[u8], at: usize) -> Option<usize> {
+    let from = at.saturating_sub(1 << 20);
+    let near = data.get(from..(at + 4).min(data.len()))?;
+    let start = near.windows(4).rposition(|w| w == [0, 0, 1, PACK])?;
+    Some(from + start)
+}
+
 /// Where in the file the packet a sample starts in is.
 pub(crate) fn packet_of(s: &Sample) -> usize {
     (s.offset & ((1 << SKIP_SHIFT) - 1)) as usize
+}
+
+/// The packet a sample starts in, and how far into its payload it does: what orders the
+/// samples as they are in the file.
+pub(crate) fn place_of(s: &Sample) -> u64 {
+    s.offset.rotate_right(SKIP_SHIFT)
 }
 
 /// A PES packet of a chosen stream, as listed.
@@ -304,6 +332,25 @@ pub(crate) fn clock_in(data: &[u8], last: bool) -> Option<i64> {
         at = resync(data, a + 4);
     }
     found
+}
+
+/// The first pack in `r` whose clock does not go on from the one before it.
+pub(crate) fn clock_jump(data: &[u8], r: std::ops::Range<usize>) -> Option<usize> {
+    let near = &data[..r.end.min(data.len())];
+    let mut last = None;
+    let mut at = resync(near, r.start);
+    while let Some(a) = at {
+        if near[a + 3] == PACK
+            && let Some(now) = pack_clock(near, a)
+        {
+            if last.is_some_and(|l| !Runs::goes_on(l, now)) {
+                return Some(a);
+            }
+            last = Some(now);
+        }
+        at = resync(near, a + 4);
+    }
+    None
 }
 
 /// The stretches of a stream between which its clock starts again.
@@ -651,70 +698,112 @@ fn main_sound(all: impl Iterator<Item = (u8, u8)>) -> Option<(u8, u8)> {
         .min()
         .map(|(_, stream, sub)| (stream, sub))
 }
+/// The sub-pictures in a stretch of a stream.
+pub(crate) struct Words {
+    /// The stream's own time at the stretch's 0.
+    pub origin: i64,
+    /// The size of the pictures they belong to.
+    pub size: (u32, u32),
+    /// By stream: where in the stretch each starts, when it is shown, and the whole of it.
+    pub list: BTreeMap<u8, Vec<(usize, i64, Vec<u8>)>>,
+}
 
-/// A DVD's sub-picture streams. Their colours and languages are in the disc's `.IFO`: there
-/// when the film was opened with it ([`disc`]).
-pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
+/// A DVD's sub-pictures (private stream 1, 0x20 and on), on the picture's timeline.
+pub(crate) fn words(data: &[u8]) -> Option<Words> {
     if sniff_es(data) || !sniff(data) {
-        return Vec::new();
+        return None;
     }
-    let mut list: BTreeMap<u8, Vec<Piece>> = BTreeMap::new();
+    let mut found: BTreeMap<u8, Vec<Piece>> = BTreeMap::new();
     let words = |stream, sub| stream == PRIVATE1 && (0x20..=0x3F).contains(&sub);
     if let Ok((all, _)) = walk(data, &stretches(data), true, words) {
         for (_, sub, p) in all {
-            list.entry(sub).or_default().push(p);
+            found.entry(sub).or_default().push(p);
         }
     }
-    if list.is_empty() {
-        return Vec::new();
+    if found.is_empty() {
+        return None;
     }
-    // On the picture's timeline.
-    let Ok((movie, runs, origin)) = demux(data, true, None) else {
+    let (movie, runs, origin) = demux(data, true, None).ok()?;
+    let v = movie.video.as_ref()?;
+    let mut list = BTreeMap::new();
+    for (sub, mut pieces) in found {
+        runs.apply(&mut pieces);
+        // A sub-picture says how long it is; it may take several packets.
+        let mut all = Vec::new();
+        let mut open: Option<(usize, i64, Vec<u8>)> = None;
+        for p in pieces {
+            let bytes = &data[p.payload_start..p.payload_start + p.len];
+            match (&mut open, p.pts) {
+                (o, Some(t)) => *o = Some((p.at, t - origin, bytes.to_vec())),
+                (Some(o), None) => o.2.extend_from_slice(bytes),
+                (None, None) => continue,
+            }
+            let whole = open.as_ref().is_some_and(|(_, _, b)| {
+                b.len() > 2 && b.len() >= usize::from(u16::from_be_bytes([b[0], b[1]]))
+            });
+            if whole {
+                all.extend(open.take());
+            }
+        }
+        list.insert(sub, all);
+    }
+    Some(Words {
+        origin,
+        size: (v.width.max(1), v.height.max(1)),
+        list,
+    })
+}
+
+/// A DVD's subtitle streams.
+pub fn subtitles(data: &[u8]) -> Vec<SubStream> {
+    let Some(w) = words(data) else {
         return Vec::new();
     };
-    let Some(v) = movie.video.as_ref() else {
-        return Vec::new();
+    let sheet = disc::sheet(data);
+    let packet = |(_, t, data): (usize, i64, Vec<u8>)| SubPacket {
+        start_us: t * 100 / 9,
+        dur_us: None,
+        data: data.into(),
     };
-    let mut size = format!("size: {}x{}\n", v.width.max(1), v.height.max(1));
-    if let Some(s) = disc::sheet(data).filter(|s| !s.palette.is_empty()) {
+    (w.list.into_iter())
+        .filter(|(_, l)| !l.is_empty())
+        .map(|(sub, l)| sub_stream(sub, w.size, sheet.as_ref(), l.into_iter().map(packet)))
+        .collect()
+}
+
+/// One of a DVD's subtitle streams.
+pub(crate) fn sub_stream(
+    sub: u8,
+    (w, h): (u32, u32),
+    sheet: Option<&disc::Sheet>,
+    packets: impl Iterator<Item = SubPacket>,
+) -> SubStream {
+    let mut size = format!("size: {w}x{h}\n");
+    if let Some(s) = sheet.filter(|s| !s.palette.is_empty()) {
         size.push_str(&format!("palette: {}\n", s.palette));
     }
-    list.into_iter()
-        .map(|(sub, mut pieces)| {
-            runs.apply(&mut pieces);
-            // A sub-picture says how long it is; it may take several packets.
-            let mut packets: Vec<SubPacket> = Vec::new();
-            let mut open: Option<(i64, Vec<u8>)> = None;
-            for p in pieces {
-                let bytes = &data[p.payload_start..p.payload_start + p.len];
-                match (&mut open, p.pts) {
-                    (o, Some(t)) => *o = Some((t - origin, bytes.to_vec())),
-                    (Some(o), None) => o.1.extend_from_slice(bytes),
-                    (None, None) => continue,
-                }
-                let whole = open.as_ref().is_some_and(|(_, b)| {
-                    b.len() > 2 && b.len() >= usize::from(u16::from_be_bytes([b[0], b[1]]))
-                });
-                if whole && let Some((t, b)) = open.take() {
-                    packets.push(SubPacket {
-                        start_us: t * 100 / 9,
-                        dur_us: None,
-                        data: b,
-                    });
-                }
-            }
-            SubStream {
-                info: TrackInfo {
-                    id: track_id(PRIVATE1, sub),
-                    codec: "S_VOBSUB".into(),
-                    ..TrackInfo::default()
-                },
-                private: size.clone().into_bytes(),
-                packets,
-            }
-        })
-        .filter(|s| !s.packets.is_empty())
-        .collect()
+    SubStream {
+        info: TrackInfo {
+            id: track_id(PRIVATE1, sub),
+            codec: "S_VOBSUB".into(),
+            ..TrackInfo::default()
+        },
+        private: size.into_bytes(),
+        packets: packets.collect(),
+    }
+}
+
+/// When the first picture in `data` that has a time is shown, by the stream's own clock.
+pub(crate) fn first_time(data: &[u8]) -> Option<i64> {
+    let mut at = resync(data, 0)?;
+    loop {
+        if (0xE0..=0xEF).contains(&data[at + 3])
+            && let Some(t) = packet(data, at).and_then(|p| pes(data, &p)?.pts)
+        {
+            return Some(t);
+        }
+        at = resync(data, at + 4)?;
+    }
 }
 
 /// Parses a programme stream or a bare MPEG video stream. With `samples`, every picture and
@@ -861,6 +950,7 @@ fn demux(data: &[u8], samples: bool, wanted: Option<u64>) -> Result<(Movie, Runs
             samples,
         ));
     }
+    movie.origin = origin;
     let d = movie
         .video
         .as_ref()
@@ -1062,6 +1152,8 @@ fn video_track(
                     false
                 };
                 if skip {
+                    // The packet's time is this picture's, not the next one's.
+                    used_pts[k] = true;
                     if let Some(prev) = pics.last_mut() {
                         prev.end.get_or_insert(spos);
                     }

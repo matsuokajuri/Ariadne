@@ -726,6 +726,12 @@ pub struct Movie {
     /// ("com.apple.quicktime.location.ISO6709"), item codes ("©nam", "©xyz"), Matroska
     /// simple tag names ("TITLE").
     pub tags: Vec<(String, String)>,
+    /// The streams' own clock at the movie's 0 (transport and programme streams).
+    pub origin: i64,
+    /// The sound stream asked for, when not the default one.
+    pub picked: Option<u64>,
+    /// The sample tables hold only the start of the movie; the rest is listed as it plays.
+    pub rest: Option<crate::long::Rest>,
 }
 
 impl Movie {

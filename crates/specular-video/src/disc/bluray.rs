@@ -227,9 +227,10 @@ pub fn titles(v: &Volume, only: Option<&str>) -> Result<Vec<Title>, Refusal> {
     let mut found = false;
     let same = |a: &Playlist, b: &Playlist| {
         a.items.len() == b.items.len()
-            && a.items.iter().zip(&b.items).all(|(a, b)| {
-                (&a.clips, a.from, a.to) == (&b.clips, b.from, b.to)
-            })
+            && a.items
+                .iter()
+                .zip(&b.items)
+                .all(|(a, b)| (&a.clips, a.from, a.to) == (&b.clips, b.from, b.to))
     };
     // One that shows the same clip over and over is a menu's background, or meant to mislead.
     let loops = |p: &Playlist| {
@@ -259,7 +260,11 @@ pub fn titles(v: &Volume, only: Option<&str>) -> Result<Vec<Title>, Refusal> {
         }
     }
     if out.is_empty() {
-        return Err(if found { Refusal::Damaged } else { Refusal::NoFilm });
+        return Err(if found {
+            Refusal::Damaged
+        } else {
+            Refusal::NoFilm
+        });
     }
     Ok(out)
 }

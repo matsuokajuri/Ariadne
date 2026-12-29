@@ -307,6 +307,9 @@ pub fn is_subtitle(p: &Path) -> bool {
     FileKind::of_file(p).is_some()
 }
 
+/// 哪一条字幕，和读它的结果。
+pub type Fetched = (String, Result<Words, String>);
+
 /// 读好的一条字幕。
 pub enum Words {
     Plain(Track),
@@ -342,6 +345,8 @@ pub struct Subs {
     /// 字放大多少。
     pub size: f32,
     track: Option<(String, Words)>,
+    /// 读它的时候片子里找到了多少条；边放边找，后来还会多。
+    heard: usize,
     faces: Faces,
     /// 画特效字幕的。
     painter: Option<Painter>,
@@ -377,6 +382,7 @@ impl Subs {
             size,
             chosen: remembered,
             track: None,
+            heard: 0,
             painter: None,
             view: View::default(),
             shown: Vec::new(),
@@ -444,7 +450,9 @@ impl Subs {
             self.sources.extend(Source::files(&self.movie, f));
         }
         self.sources.retain(|s| !self.broken.contains(&s.key));
-        if !self.by_hand || self.current().is_none() && self.extras.is_some() {
+        // 还在找的时候，上次选的那条可能等会儿才出来。
+        let all = self.extras.as_ref().is_some_and(|x| !x.more);
+        if !self.by_hand || self.current().is_none() && all {
             self.chosen = pick(
                 &self.sources,
                 settings::now().sub_lang(),
@@ -530,15 +538,22 @@ impl Subs {
     pub fn job(
         &self,
         movie: Option<Arc<File>>,
-    ) -> Option<impl FnOnce() -> (String, Result<Words, String>) + Send + use<>> {
+    ) -> Option<(usize, impl FnOnce() -> Fetched + Send + use<>)> {
         let s = self.current()?.clone();
-        if self.track.as_ref().is_some_and(|(k, _)| *k == s.key) {
+        let count = match s.origin {
+            Origin::Inside(i) => {
+                let x = self.extras.as_ref().and_then(|x| x.subtitles.get(i));
+                x.map_or(0, |x| x.packets.len())
+            }
+            Origin::File(..) => 0,
+        };
+        if self.track.as_ref().is_some_and(|(k, _)| *k == s.key) && count == self.heard {
             return None;
         }
         let simple = settings::now().sub_ass == 1;
         let extras = self.extras.clone();
         let (path, key) = (self.movie.clone(), s.key.clone());
-        Some(move || {
+        let job = move || {
             let draw = |s: Script, beside: &Path| {
                 Arc::new(Ass::new(s, signs::fonts(movie.as_ref(), beside)))
             };
@@ -565,6 +580,10 @@ impl Subs {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
                         return (key, Err(t!("未找到此字幕").into()));
                     };
+                    // 正看着的地方还没读到。
+                    if s.packets.is_empty() {
+                        return (key, Ok(Words::Plain(Track::default())));
+                    }
                     let styled =
                         ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
                     if styled && !simple {
@@ -581,26 +600,30 @@ impl Subs {
                     }
                     // 日本电视的字幕：每个字都有自己的位置，照着画。
                     if s.info.codec == specular_subs::ARIB {
-                        let packets = s.packets.iter().map(|p| (p.start_us, p.data.as_slice()));
+                        let packets = s.packets.iter().map(|p| (p.start_us, &*p.data));
                         let a = specular_subs::arib::script(&s.private, packets, "BIZ UDGothic");
                         let lines = a.events.iter();
                         let lines = lines.map(|(a, b, t)| (a / 1000, b / 1000, &**t));
                         let script = Script::packets(&a.header, lines);
                         return (key, Ok(Words::Drawn(draw(script, &path))));
                     }
-                    let packets = s
-                        .packets
-                        .iter()
-                        .map(|p| (p.start_us, p.dur_us, p.data.as_slice()));
+                    let packets = s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data));
                     let t = specular_subs::decode_stream(&s.info.codec, &s.private, packets);
                     t.map(|t| if styled { bare(t) } else { t })
                 }
             };
             (key, r.map(Words::Plain).map_err(explain))
-        })
+        };
+        Some((count, job))
     }
 
-    pub fn loaded(&mut self, key: String, words: Words, wake: Waker) {
+    /// `count`：读的时候片子里找到了多少条。
+    pub fn loaded(&mut self, key: String, count: usize, words: Words, wake: Waker) {
+        // 先读的后到，里面的少。
+        if self.track.as_ref().is_some_and(|(k, _)| *k == key) && count < self.heard {
+            return;
+        }
+        self.heard = count;
         self.painter = match &words {
             Words::Plain(_) => None,
             Words::Drawn(a) => Some(Painter::new(Arc::clone(a), wake)),
@@ -1207,7 +1230,7 @@ mod tests {
             cues: vec![cue],
             ..Track::default()
         };
-        s.loaded(key, Words::Plain(track), Arc::new(|| {}));
+        s.loaded(key, 0, Words::Plain(track), Arc::new(|| {}));
         let seen = |s: &mut Subs, seconds: f64| {
             s.refresh();
             let now = Now {
@@ -1251,6 +1274,7 @@ mod tests {
         // 另外加的读不了：退回正在用的那条。
         s.loaded(
             key("片.en.srt"),
+            0,
             Words::Plain(Track::default()),
             Arc::new(|| {}),
         );
@@ -1262,5 +1286,57 @@ mod tests {
         s.add(&dir.join("另外.srt"));
         assert_eq!(s.current().map(|c| c.key.clone()), Some(key("另外.srt")));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// 很长的录像边放边找字幕：找到一些先显示一些，后来的补进去，不退回去。
+    #[test]
+    fn words_found_bit_by_bit() {
+        use specular_video::extras::{Packet, SubStream, TrackInfo};
+        let extras = |count: i64, more: bool| Extras {
+            subtitles: vec![SubStream {
+                info: TrackInfo {
+                    id: 7,
+                    codec: "S_TEXT/UTF8".into(),
+                    ..TrackInfo::default()
+                },
+                packets: (0..count)
+                    .map(|k| Packet {
+                        start_us: k * 1_000_000,
+                        dur_us: Some(500_000),
+                        data: format!("第 {k} 句").into_bytes().into(),
+                    })
+                    .collect(),
+                ..SubStream::default()
+            }],
+            more,
+            ..Extras::default()
+        };
+        // 上次选的那条等会儿才出来，先不换成别的。
+        let last = Some("track:9".to_owned());
+        let mut s = Subs::new(Path::new("没有这个.ts"), last.clone(), 0, 1.0);
+        s.found(extras(0, true));
+        assert_eq!(s.chosen, last);
+        s.choose(0);
+        let read = |s: &Subs| {
+            let (count, job) = s.job(None)?;
+            let (key, r) = job();
+            Some((key, count, r.ok()?))
+        };
+        let lines = |s: &Subs| match &s.track {
+            Some((_, Words::Plain(t))) => t.cues.len(),
+            _ => 0,
+        };
+        let put = |s: &mut Subs, (key, count, w)| s.loaded(key, count, w, Arc::new(|| {}));
+        let empty = read(&s).unwrap();
+        put(&mut s, empty);
+        assert!(read(&s).is_none(), "没有新的，不重读");
+        s.found(extras(2, true));
+        let early = read(&s).unwrap();
+        s.found(extras(5, false));
+        let late = read(&s).unwrap();
+        put(&mut s, late);
+        put(&mut s, early);
+        assert_eq!(lines(&s), 5);
+        assert!(read(&s).is_none());
     }
 }

@@ -4,6 +4,8 @@ use ariadne_read::ass::{self, Film};
 use specular_core::{PixelLayout, YuvMatrix};
 use specular_video::sound_view::DRM;
 
+use std::sync::atomic::{AtomicI64, Ordering};
+
 use super::*;
 use crate::Picture;
 use crate::faces::Faces;
@@ -300,6 +302,7 @@ impl App {
         self.show_cues(Screen::default());
         self.tick_timer.stop();
         self.grab = None;
+        self.watched = None;
         let old = self.playing.take();
         self.show_span();
         if let Some(p) = old {
@@ -501,6 +504,11 @@ impl App {
         if let Some(source) = source {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             let own = self.cue.clone();
+            let watched = Arc::new(AtomicI64::new(
+                left.position.map_or(0, |s| (s * 1e6) as i64),
+            ));
+            let at = Arc::downgrade(&watched);
+            self.watched = Some(watched);
             specular_thread::spawn("ariadne-extras", move || {
                 // 旁边的字幕文件很快就能找到，先说。
                 if let Some(search) = search {
@@ -508,9 +516,12 @@ impl App {
                     let _ = tx.send(Reply::Near(seq, near, chosen));
                     wake();
                 }
-                let x = specular_video::extras::read_source(&source);
-                let _ = tx.send(Reply::Extras(seq, Box::new(x)));
-                wake();
+                // 很长的录像边放边找字幕，先找正看着的地方；关掉就不找了。
+                let watched = || Some(at.upgrade()?.load(Ordering::Relaxed));
+                specular_video::extras::read_along(&source, watched, |x| {
+                    let _ = tx.send(Reply::Extras(seq, Box::new(x)));
+                    wake();
+                });
                 // 旁边的 .cue 比标签里的先算。
                 if !video && let Some(a) = cue::beside(&path, own.as_deref()) {
                     let _ = tx.send(Reply::Album(seq, a));
@@ -681,6 +692,9 @@ impl App {
         }
         let silence = p.take_silence();
         let error = p.take_error();
+        if let Some(w) = &self.watched {
+            w.store(p.time(now).as_micros() as i64, Ordering::Relaxed);
+        }
         // 放完了只管一次：停在末尾的时候改了顺序、换了设置，不再自己放起来。
         let ended = p.ended();
         let ended = ended && !std::mem::replace(&mut self.done, ended);
@@ -1215,17 +1229,17 @@ impl App {
         let s = self.subs.as_ref().unwrap();
         let movie = self.item.as_ref();
         let movie = movie.map(|i| Arc::clone(i.session.source()));
-        if let Some(job) = s.job(movie).filter(|_| on) {
+        if let Some((count, job)) = s.job(movie).filter(|_| on) {
             let (tx, seq, wake) = (self.tx.clone(), self.seq, self.waker());
             specular_thread::spawn("ariadne-subs", move || {
                 let (key, r) = job();
-                let _ = tx.send(Reply::Cues(seq, key, r));
+                let _ = tx.send(Reply::Cues(seq, key, count, r));
                 wake();
             });
         }
     }
 
-    pub(super) fn sub_ready(&mut self, key: String, r: Result<Cues, String>) {
+    pub(super) fn sub_ready(&mut self, key: String, count: usize, r: Result<Cues, String>) {
         let wake = self.waker();
         let Some(s) = &mut self.subs else { return };
         if s.chosen.as_ref() != Some(&key) {
@@ -1233,7 +1247,7 @@ impl App {
         }
         match r {
             Ok(w) => {
-                s.loaded(key, w, wake);
+                s.loaded(key, count, w, wake);
                 self.show_tune();
             }
             Err(e) => {

@@ -84,7 +84,11 @@ fn dvd(path: &Path) {
     let d = Disc::open(path).unwrap();
     assert_eq!((d.kind, d.main), (Kind::Dvd, 0));
     // The third is the first again.
-    let list: Vec<_> = d.titles.iter().map(|t| (t.number, t.angle, t.angles)).collect();
+    let list: Vec<_> = d
+        .titles
+        .iter()
+        .map(|t| (t.number, t.angle, t.angles))
+        .collect();
     assert_eq!(list, [(1, 1, 1), (2, 1, 2), (2, 2, 2)]);
     let (s, m) = film(&d, 0);
     assert_eq!(pictures(&m), 180);
@@ -100,14 +104,24 @@ fn dvd(path: &Path) {
     let words: Vec<_> = x
         .subtitles
         .iter()
-        .map(|w| (w.info.lang.as_deref(), w.info.hearing_impaired, w.packets.len()))
+        .map(|w| {
+            (
+                w.info.lang.as_deref(),
+                w.info.hearing_impaired,
+                w.packets.len(),
+            )
+        })
         .collect();
     assert_eq!(words, [(en, true, 3), (Some("zh"), false, 3)]);
     // Told from the disc's own colours.
     let private = String::from_utf8_lossy(&x.subtitles[0].private);
     assert!(private.contains("palette: 000000, fe0000, 00c801, 2950ff"));
     // The second and third cell are shown the other way round.
-    let late: Vec<i64> = x.subtitles[0].packets.iter().map(|p| p.start_us / 100_000).collect();
+    let late: Vec<i64> = x.subtitles[0]
+        .packets
+        .iter()
+        .map(|p| p.start_us / 100_000)
+        .collect();
     assert!(late.is_sorted());
     assert!(late[1] < 38 && late[2] >= 38, "{late:?}");
     // The two angles: the same sounds with other pictures from the second chapter on.
@@ -115,7 +129,11 @@ fn dvd(path: &Path) {
         let (s, m) = film(&d, n);
         assert_eq!(pictures(&m), 142);
         let v = m.video.as_ref().unwrap();
-        let of = |k: usize| v.sample_data(s.bytes(), &v.samples[k]).unwrap().into_owned();
+        let of = |k: usize| {
+            v.sample_data(s.bytes(), &v.samples[k])
+                .unwrap()
+                .into_owned()
+        };
         (of(0), of(60))
     };
     let (one, two) = (bytes(1), bytes(2));
@@ -233,4 +251,17 @@ fn what_is_no_film() {
     std::fs::write(&other, vec![0; 1 << 20]).unwrap();
     assert!(matches!(Disc::open(&other), Err(Refusal::NoFilm)));
     assert!(!is_disc(&f.0) && !is_disc(&f.0.join("setup.exe")));
+}
+
+/// A disc's film starts to play before all of it has been read.
+#[test]
+fn a_film_is_listed_as_it_plays() {
+    let f = Folder::new("long");
+    for (name, gz) in [("dvd.iso", DVD), ("bd.iso", BLURAY)] {
+        let d = Disc::open(&f.image(name, gz)).unwrap();
+        for n in 0..d.titles.len() {
+            let s = std::sync::Arc::new(d.source(n, Path::new("film.vob")).unwrap());
+            crate::long::tests::compare(&format!("{name} {n}"), &s, 1000);
+        }
+    }
 }

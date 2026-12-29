@@ -124,9 +124,7 @@ fn captions_match_ffmpeg() {
         let t = specular_subs::decode_stream(
             &s.info.codec,
             &s.private,
-            s.packets
-                .iter()
-                .map(|p| (p.start_us, p.dur_us, p.data.as_slice())),
+            s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data)),
         )
         .unwrap();
         let ours = screens(&t);

@@ -18,6 +18,8 @@
 //! Times are microseconds on the movie's presentation timeline; `picture_start_us` is where
 //! the player's time 0 (the first frame) lies on it.
 
+use std::sync::Arc;
+
 use crate::disc;
 use crate::mkv;
 use crate::mp4::{self, Rd};
@@ -66,7 +68,7 @@ impl TrackInfo {
     }
 
     /// Sets the flags a track name spells out ("English SDH", "Audio Description").
-    fn flags_from_name(&mut self) {
+    pub(crate) fn flags_from_name(&mut self) {
         let Some(n) = self.name.as_deref() else {
             return;
         };
@@ -110,7 +112,7 @@ impl TrackInfo {
 pub struct Packet {
     pub start_us: i64,
     pub dur_us: Option<i64>,
-    pub data: Vec<u8>,
+    pub data: Arc<[u8]>,
 }
 
 /// A subtitle stream: its label, codec data and packets in time order.
@@ -201,7 +203,7 @@ pub fn iso639_2(code: &str) -> Option<&'static str> {
 }
 
 /// Everything [`read`] finds.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Extras {
     pub audio: Vec<TrackInfo>,
     pub subtitles: Vec<SubStream>,
@@ -210,6 +212,8 @@ pub struct Extras {
     pub sheet: Option<crate::cue::Sheet>,
     /// The first frame's time on the presentation timeline (the player's time 0).
     pub picture_start_us: i64,
+    /// More subtitles are being looked for ([`read_along`]).
+    pub more: bool,
 }
 
 /// The sound tracks of the containers whose chapters and subtitles are not read together
@@ -233,7 +237,12 @@ pub(crate) fn audio_tracks(data: &[u8]) -> Vec<TrackInfo> {
 }
 
 /// What a disc's own tables say of its film: who speaks what, and the chapters.
-fn of_disc(x: &mut Extras, s: &disc::Sheet, movie: Option<&crate::mp4::Movie>) {
+/// `exact` knows when the picture at a byte of a stretch is shown.
+pub(crate) fn of_disc(
+    x: &mut Extras,
+    s: &disc::Sheet,
+    exact: impl Fn(usize, usize) -> Option<i64>,
+) {
     let all = x.audio.iter_mut().map(|t| (t, &s.sounds));
     for (t, list) in all.chain(x.subtitles.iter_mut().map(|w| (&mut w.info, &s.words))) {
         let Some(own) = list.iter().find(|w| w.id == t.id) else {
@@ -257,26 +266,12 @@ fn of_disc(x: &mut Extras, s: &disc::Sheet, movie: Option<&crate::mp4::Movie>) {
     };
     x.audio.sort_by_key(|t| place(&s.sounds, t.id));
     x.subtitles.sort_by_key(|w| place(&s.words, w.info.id));
-    let video = movie.and_then(|m| m.video.as_ref());
     x.chapters = s
         .chapters
         .iter()
-        .map(|&(k, at, us)| {
-            // The first picture there says when, exactly.
-            let r = &s.stretches[k];
-            let first = video
-                .filter(|_| s.kind == disc::Kind::Dvd)
-                .and_then(|v| {
-                    let here = v.samples.iter().find(|x| {
-                        let from = crate::ps::packet_of(x);
-                        (r.start + at..r.end).contains(&from)
-                    })?;
-                    Some(v.us(here.cts))
-                });
-            Chapter {
-                start_us: first.unwrap_or(us),
-                ..Chapter::default()
-            }
+        .map(|&(k, at, us)| Chapter {
+            start_us: exact(k, at).unwrap_or(us),
+            ..Chapter::default()
         })
         .collect();
     // One chapter is the film.
@@ -295,6 +290,28 @@ pub fn read_source(source: &specular_core::Source) -> Extras {
         }
     }
     x
+}
+
+/// The sound tracks of a file, labelled; empty with fewer than two.
+pub fn voices(source: &Arc<specular_core::Source>) -> Vec<TrackInfo> {
+    match crate::long::of(source, Default::default()) {
+        Some(l) => crate::long::words::Along::new(l).extras().audio,
+        None => read_source(source).audio,
+    }
+}
+
+/// [`read_source`], bit by bit when reading all of the file would take long: `say` is told
+/// at once what there is, and then of the subtitles as they are found, those near what is
+/// `watched` first (µs from the player's 0; `None`: nobody watches any more).
+pub fn read_along(
+    source: &Arc<specular_core::Source>,
+    watched: impl Fn() -> Option<i64>,
+    mut say: impl FnMut(Extras),
+) {
+    match crate::long::of(source, Default::default()) {
+        Some(l) => crate::long::words::follow(l, watched, say),
+        None => say(read_source(source)),
+    }
 }
 
 /// Reads a movie's sound tracks, subtitle streams and chapters.
@@ -328,7 +345,17 @@ pub fn read(data: &[u8]) -> Extras {
     };
     let movie = crate::parse_movie(data, true).ok();
     if let Some(s) = disc::sheet(data) {
-        of_disc(&mut x, &s, movie.as_ref());
+        // The first picture of a chapter says when it is, exactly.
+        let video = movie.as_ref().and_then(|m| m.video.as_ref());
+        of_disc(&mut x, &s, |k, at| {
+            let v = video.filter(|_| s.kind == disc::Kind::Dvd)?;
+            let r = &s.stretches[k];
+            let here = v.samples.iter().find(|x| {
+                let from = crate::ps::packet_of(x);
+                (r.start + at..r.end).contains(&from)
+            })?;
+            Some(v.us(here.cts))
+        });
     }
     if x.chapters.is_empty() {
         x.chapters = crate::sound_tags::chapters(data);
@@ -580,7 +607,7 @@ fn read_mkv(data: &[u8]) -> Extras {
             s.packets.push(Packet {
                 start_us: us(f.ticks),
                 dur_us: f.duration.map(|d| us(d.min(i64::MAX as u64) as i64)),
-                data: bytes,
+                data: bytes.into(),
             });
         }
         s.packets.sort_by_key(|p| p.start_us);
@@ -939,7 +966,7 @@ fn read_mp4(data: &[u8]) -> (Extras, Option<Vec<crate::captions::Frame>>) {
                 .map(|(start, dur, b)| Packet {
                     start_us: start,
                     dur_us: Some(dur),
-                    data: b,
+                    data: b.into(),
                 })
                 .collect(),
         });

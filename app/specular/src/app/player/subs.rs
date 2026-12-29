@@ -351,7 +351,7 @@ pub(crate) fn decode(
                     &s.private,
                     s.packets
                         .iter()
-                        .map(|p| (p.start_us, p.dur_us, p.data.as_slice())),
+                        .map(|p| (p.start_us, p.dur_us, &*p.data)),
                 )
                 .map(|t| (t, None))
                 .map_err(|e| e.to_string()),

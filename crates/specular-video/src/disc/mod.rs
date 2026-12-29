@@ -230,7 +230,11 @@ impl Volume {
             Some((_, "CLPI")) => "CPI",
             _ => return p,
         };
-        if p.exists() { p } else { p.with_extension(short) }
+        if p.exists() {
+            p
+        } else {
+            p.with_extension(short)
+        }
     }
 
     fn len(&self, name: &str) -> Option<u64> {
@@ -552,7 +556,10 @@ impl Disc {
 /// the episodes of a series, and the first of them begins.
 fn main_title(all: &[Title]) -> usize {
     let first = all.iter().filter(|t| t.angle < 2);
-    let Some(long) = first.clone().max_by_key(|t| (t.length_us, u32::MAX - t.number)) else {
+    let Some(long) = first
+        .clone()
+        .max_by_key(|t| (t.length_us, u32::MAX - t.number))
+    else {
         return 0;
     };
     let like = |t: &Title| {

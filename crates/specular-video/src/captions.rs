@@ -52,6 +52,11 @@ const PROBE_SPOT_LEN: usize = 60;
 
 /// The caption streams of a movie's video track, with the languages `langs` gives.
 pub(crate) fn from_video(data: &[u8], movie: &Movie, langs: &[ServiceLang]) -> Vec<SubStream> {
+    streams(in_video(data, movie), langs)
+}
+
+/// The caption data in a movie's pictures.
+pub(crate) fn in_video(data: &[u8], movie: &Movie) -> Vec<Frame> {
     let Some(v) = movie.video.as_ref() else {
         return Vec::new();
     };
@@ -82,7 +87,7 @@ pub(crate) fn from_video(data: &[u8], movie: &Movie, langs: &[ServiceLang]) -> V
     for i in 0..n {
         sample_captions(data, v, i, len_size, &mut frames);
     }
-    streams(frames, langs)
+    frames
 }
 
 /// The caption data of sample `i`, appended to `out`.
@@ -417,7 +422,7 @@ fn stream(
             (!d.is_empty()).then_some(Packet {
                 start_us: *t,
                 dur_us: None,
-                data: d,
+                data: d.into(),
             })
         })
         .collect();
@@ -426,7 +431,7 @@ fn stream(
         packets.push(Packet {
             start_us: last_t,
             dur_us: None,
-            data: Vec::new(),
+            data: [].into(),
         });
     }
     SubStream {

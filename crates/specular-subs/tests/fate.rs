@@ -164,9 +164,7 @@ fn fate_samples_against_ffmpeg() {
             let t = match specular_subs::decode_stream(
                 &s.info.codec,
                 &s.private,
-                s.packets
-                    .iter()
-                    .map(|p| (p.start_us, p.dur_us, p.data.as_slice())),
+                s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data)),
             ) {
                 Ok(t) => t,
                 Err(e) => {

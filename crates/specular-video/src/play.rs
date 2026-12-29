@@ -63,6 +63,7 @@ use specular_h264::{FieldScan, SampleFields};
 
 use crate::dolby::{Painter, Sited};
 use crate::hevc_fields::Weaver;
+use crate::long::{Long, Reader, Rest};
 use crate::mp4::{self, Codec, VideoTrack};
 use crate::mpeg::Mpeg2Dec;
 use crate::mpeg4::Mpeg4Dec;
@@ -126,6 +127,8 @@ pub struct Clip {
     data: ClipData,
     track: VideoTrack,
     codec: Codec,
+    /// The track lists only the start of the film.
+    rest: Option<Rest>,
 }
 
 /// How frames are handed out.
@@ -175,6 +178,7 @@ impl Clip {
     }
 
     fn new(data: ClipData, movie: mp4::Movie) -> Result<Clip, PlayError> {
+        let rest = movie.rest;
         let track = movie
             .video
             .ok_or_else(|| PlayError::Malformed("no video track".into()))?;
@@ -213,7 +217,12 @@ impl Clip {
         if track.samples.is_empty() {
             return Err(PlayError::Malformed("no samples".into()));
         }
-        Ok(Clip { data, track, codec })
+        Ok(Clip {
+            data,
+            track,
+            codec,
+            rest,
+        })
     }
 
     pub fn track(&self) -> &VideoTrack {
@@ -316,74 +325,27 @@ impl Clip {
             })
             .flatten()
             .unwrap_or_default();
-        // A progressive movie of its own has a frame in every sample without reading every
-        // slice header; interlaced ones may hold a field per sample.
         let interlaced = self.interlaced();
-        let fields =
-            if self.codec == Codec::H264 && (matches!(shape, Shape::Still { .. }) || interlaced) {
-                field_scan(&self.data, &self.track)
-            } else if self.codec == Codec::Mpeg2 && interlaced {
-                crate::mpeg::field_scan(&self.data, &self.track)
-            } else if hevc_fields {
-                crate::hevc_fields::sample_fields(&self.track)
-            } else {
-                Vec::new()
-            };
-        let field = |i: usize| fields.get(i).copied().unwrap_or(ALL_FRAMES);
-        // The time each sample's finished frame comes out under: a second field's frame under
-        // the time of the sample with its first field.
-        let mut labels = Vec::with_capacity(samples.len());
-        let mut open = None;
-        for (i, s) in samples.iter().enumerate() {
-            let f = field(i);
-            labels.push(if f.completes_open {
-                open.unwrap_or(s.cts)
-            } else {
-                s.cts
-            });
-            open = f.leaves_open.then_some(s.cts);
-        }
-        let lone_tail = fields
-            .last()
-            .filter(|f| f.leaves_open && f.starts_frame)
-            .and_then(|_| samples.last())
-            .map(|s| s.cts);
-        let mut pos = HashMap::with_capacity(samples.len());
-        for (i, s) in samples.iter().enumerate() {
-            pos.entry(s.cts).or_insert(i);
-        }
-        // Presentation order: the composition times of the samples that start a frame, sorted;
-        // each frame lasts until the next (the last one until the end of the last sample).
-        let mut order: Vec<i64> = samples
-            .iter()
-            .enumerate()
-            .filter(|&(i, _)| field(i).starts_frame)
-            .map(|(_, s)| s.cts)
-            .collect();
-        order.sort_unstable();
-        order.dedup();
-        let mut end = samples
-            .iter()
-            .map(|s| s.cts.saturating_add(s.duration as i64))
-            .max()
-            .unwrap_or(0);
-        if matches!(shape, Shape::Plain) {
-            (order, end) = trim_to_edit(order, end, &self.track);
-        }
-        // A movie keeps its times: a picture may stand for minutes, and the sound goes on.
-        let longest = match shape {
-            Shape::Plain => Duration::MAX,
-            _ => Duration::from_secs(10),
+        let Tables {
+            fields,
+            labels,
+            lone_tail,
+            pos,
+            order,
+            mut delays,
+        } = Tables::of(self.codec, &self.track, &self.data, shape, interlaced);
+        let mut frame_count = order.len() as u32;
+        // A film listed as it plays has an even row of frames.
+        let unread = match (&self.rest, shape) {
+            (Some(r), Shape::Plain) => Some(Box::new(Unread::new(r))),
+            _ => None,
         };
-        let mut delays: Vec<Duration> = frame_times(&order, end, self.track.timescale)
-            .into_iter()
-            .map(|d| d.min(longest))
-            .collect();
-        if let Some(d) = delays.first_mut().filter(|_| matches!(shape, Shape::Plain)) {
-            *d += Duration::from_micros(self.track.lead_us.max(0).unsigned_abs());
+        if let Some(u) = &unread {
+            delays = u.long.delays();
+            frame_count = delays.len() as u32;
         }
         let info = AnimationInfo {
-            frame_count: Some(order.len() as u32),
+            frame_count: Some(frame_count),
             loop_count: 0,
         };
         let chroma_loc = chroma_loc(&self.track);
@@ -431,9 +393,99 @@ impl Clip {
                 interrupt: None,
                 progressive_h264,
                 dolby,
+                unread,
             },
             info,
         ))
+    }
+}
+
+/// What a sample table says about the frames.
+struct Tables {
+    fields: Vec<SampleFields>,
+    labels: Vec<i64>,
+    lone_tail: Option<i64>,
+    pos: HashMap<i64, usize>,
+    order: Vec<i64>,
+    delays: Vec<Duration>,
+}
+
+impl Tables {
+    fn of(codec: Codec, track: &VideoTrack, data: &[u8], shape: Shape, interlaced: bool) -> Tables {
+        let samples = &track.samples;
+        // A progressive movie of its own has a frame in every sample without reading every
+        // slice header; interlaced ones may hold a field per sample.
+        let fields = if codec == Codec::H264 && (matches!(shape, Shape::Still { .. }) || interlaced)
+        {
+            field_scan(data, track)
+        } else if codec == Codec::Mpeg2 && interlaced {
+            crate::mpeg::field_scan(data, track)
+        } else if codec == Codec::Hevc && crate::hevc_fields::field_seq(&track.config) {
+            crate::hevc_fields::sample_fields(track)
+        } else {
+            Vec::new()
+        };
+        let field = |i: usize| fields.get(i).copied().unwrap_or(ALL_FRAMES);
+        // The time each sample's finished frame comes out under: a second field's frame under
+        // the time of the sample with its first field.
+        let mut labels = Vec::with_capacity(samples.len());
+        let mut open = None;
+        for (i, s) in samples.iter().enumerate() {
+            let f = field(i);
+            labels.push(if f.completes_open {
+                open.unwrap_or(s.cts)
+            } else {
+                s.cts
+            });
+            open = f.leaves_open.then_some(s.cts);
+        }
+        let lone_tail = fields
+            .last()
+            .filter(|f| f.leaves_open && f.starts_frame)
+            .and_then(|_| samples.last())
+            .map(|s| s.cts);
+        let mut pos = HashMap::with_capacity(samples.len());
+        for (i, s) in samples.iter().enumerate() {
+            pos.entry(s.cts).or_insert(i);
+        }
+        // Presentation order: the composition times of the samples that start a frame, sorted;
+        // each frame lasts until the next (the last one until the end of the last sample).
+        let mut order: Vec<i64> = samples
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| field(i).starts_frame)
+            .map(|(_, s)| s.cts)
+            .collect();
+        order.sort_unstable();
+        order.dedup();
+        let mut end = samples
+            .iter()
+            .map(|s| s.cts.saturating_add(s.duration as i64))
+            .max()
+            .unwrap_or(0);
+        if matches!(shape, Shape::Plain) {
+            (order, end) = trim_to_edit(order, end, track);
+        }
+        // A movie keeps its times: a picture may stand for minutes, and the sound goes on.
+        let longest = match shape {
+            Shape::Plain => Duration::MAX,
+            _ => Duration::from_secs(10),
+        };
+        let mut delays: Vec<Duration> = frame_times(&order, end, track.timescale)
+            .into_iter()
+            .map(|d| d.min(longest))
+            .collect();
+        if let Some(d) = delays.first_mut().filter(|_| matches!(shape, Shape::Plain)) {
+            *d += Duration::from_micros(track.lead_us.max(0).unsigned_abs());
+        }
+        Tables {
+            fields,
+            labels,
+            lone_tail,
+            pos,
+            order,
+            delays,
+        }
     }
 }
 
@@ -1009,6 +1061,33 @@ pub struct VideoFrames {
     /// Dolby Vision whose base layer has Dolby's own colours: pictures are turned into
     /// ordinary HDR ones.
     dolby: Option<Painter>,
+    /// A film listed as it plays: what is above is the stretch being watched.
+    unread: Option<Box<Unread>>,
+}
+
+/// Where in a film that is listed as it plays the frames are ([`crate::long`]): an even row
+/// of them, each showing the picture nearest its time.
+struct Unread {
+    long: Arc<Long>,
+    reader: Reader,
+    /// Nothing comes after what is listed.
+    done: bool,
+    /// The next frame of the film to hand out.
+    next: u32,
+    /// The picture the last one showed, when the next one shows it again.
+    again: Option<Raster>,
+}
+
+impl Unread {
+    fn new(r: &Rest) -> Unread {
+        Unread {
+            long: Arc::clone(&r.long),
+            reader: r.reader(None),
+            done: false,
+            next: 0,
+            again: None,
+        }
+    }
 }
 
 /// Raises `max` to the latest composition time of `out`.
@@ -1616,9 +1695,209 @@ impl VideoFrames {
 }
 
 impl Frames for VideoFrames {
+    fn next_frame(&mut self, cancel: &CancelToken) -> Option<Result<Frame, DecodeError>> {
+        match self.unread {
+            Some(_) => self.next_of_film(cancel),
+            None => self.next_listed(cancel),
+        }
+    }
+
+    fn rewind(&mut self) -> Result<(), DecodeError> {
+        match self.unread {
+            Some(_) => self.seek(0).map(|_| ()),
+            None => self.rewind_listed(),
+        }
+    }
+
+    fn seek(&mut self, index: u32) -> Result<bool, DecodeError> {
+        match &mut self.unread {
+            Some(u) => {
+                u.next = index.min(self.delays.len() as u32);
+                u.again = None;
+                Ok(true)
+            }
+            None => self.seek_listed(index),
+        }
+    }
+
+    fn delays(&self) -> Option<Vec<Duration>> {
+        Some(self.delays.clone())
+    }
+
+    /// The frames of the sync samples (where [`Frames::seek`] starts decoding).
+    fn sync_frames(&self) -> Option<Vec<u32>> {
+        if let Some(u) = &self.unread {
+            // About where they are.
+            let every = u.long.every().max(8) as usize;
+            return Some((0..self.delays.len() as u32).step_by(every).collect());
+        }
+        let mut out: Vec<u32> = self
+            .clip
+            .track
+            .samples
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.sync)
+            .filter_map(|(j, _)| self.good_from(j))
+            .filter_map(|cts| self.order.binary_search(&cts).ok())
+            .filter_map(|k| u32::try_from(k).ok())
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        Some(out)
+    }
+
+    fn set_interrupt(&mut self, flag: Arc<AtomicBool>) -> bool {
+        self.interrupt = Some(flag);
+        true
+    }
+}
+
+/// How far ahead of the frame being shown a film is listed, and how far beyond that a jump
+/// goes on listing rather than looking for its place.
+const LISTED: i64 = 3 * 90_000;
+
+impl VideoFrames {
+    /// The next frame of a film listed as it plays.
+    fn next_of_film(&mut self, cancel: &CancelToken) -> Option<Result<Frame, DecodeError>> {
+        let n = self.unread.as_ref()?.next;
+        let delay = *self.delays.get(n as usize)?;
+        let again = self.unread.as_mut().and_then(|u| u.again.take());
+        let raster = match again {
+            Some(r) => r,
+            None => {
+                let k = match self.listed(n) {
+                    Ok(k) => k,
+                    Err(e) => return Some(Err(e)),
+                };
+                // The last picture was shown until its end, and there is nothing after it.
+                if k != self.k
+                    && let Err(e) = self.seek_listed(k as u32)
+                {
+                    return Some(Err(e));
+                }
+                match self.next_listed(cancel)? {
+                    Ok(f) => f.raster,
+                    Err(e) => return Some(Err(e)),
+                }
+            }
+        };
+        let (here, next) = (self.nearest(n), self.nearest(n + 1));
+        let u = self.unread.as_mut()?;
+        u.next = n + 1;
+        // A gap in the pictures (or the sound going on after them) is held through.
+        if here == next && n as usize + 1 < self.delays.len() {
+            u.again = Some(raster.clone());
+        }
+        Some(Ok(Frame {
+            index: n,
+            raster,
+            delay,
+        }))
+    }
+
+    /// Which of the pictures listed frame `n` of the film shows.
+    fn nearest(&self, n: u32) -> usize {
+        let Some(u) = &self.unread else {
+            return n as usize;
+        };
+        let t = u.long.time(n) + u.long.half();
+        self.order.partition_point(|&c| c <= t).saturating_sub(1)
+    }
+
+    /// Lists the film as far as frame `n` needs, or from there; its picture's place.
+    fn listed(&mut self, n: u32) -> Result<usize, DecodeError> {
+        let Some(u) = &self.unread else {
+            return Ok(n as usize);
+        };
+        let (t, half) = (u.long.time(n), u.long.half());
+        let ends = |f: &VideoFrames| (f.order.first().copied(), f.order.last().copied());
+        let (first, last) = ends(self);
+        let before = first.is_none_or(|f| t + half < f) && n > 0;
+        let beyond = !u.done && last.is_none_or(|l| t > l + 4 * LISTED);
+        if before || beyond {
+            self.list_from(t)?;
+        }
+        while self.unread.as_ref().is_some_and(|u| !u.done)
+            && ends(self).1.is_none_or(|l| l < t + LISTED)
+        {
+            self.list_on();
+        }
+        Ok(self.nearest(n))
+    }
+
+    /// Lists the film's next stretch.
+    fn list_on(&mut self) {
+        let Some(u) = &mut self.unread else { return };
+        let Some(v) = u.reader.next().and_then(|m| m.video) else {
+            u.done = true;
+            return;
+        };
+        let deinterlaced = self.clip.interlaced();
+        let t = Tables::of(
+            self.clip.codec,
+            &v,
+            &self.clip.data,
+            self.shape,
+            deinterlaced,
+        );
+        let base = self.clip.track.samples.len();
+        if self.fields.is_empty() != t.fields.is_empty() {
+            self.fields.resize(base, ALL_FRAMES);
+        }
+        self.fields.extend(t.fields);
+        self.labels.extend(t.labels);
+        self.lone_tail = t.lone_tail;
+        for (cts, i) in t.pos {
+            self.pos.entry(cts).or_insert(base + i);
+        }
+        let last = self.order.last().copied().unwrap_or(i64::MIN);
+        self.order.extend(t.order.into_iter().filter(|&c| c > last));
+        self.clip.track.samples.extend(v.samples);
+    }
+
+    /// Lists the film from the key frame before the time `t` on, in place of what was listed.
+    fn list_from(&mut self, t: i64) -> Result<(), DecodeError> {
+        let Some(u) = &mut self.unread else {
+            return Ok(());
+        };
+        let (v, reader) = u
+            .long
+            .pictures(t)
+            .ok_or_else(|| DecodeError::Malformed("no pictures there".into()))?;
+        (u.reader, u.done) = (reader, false);
+        let changed = v.config != self.clip.track.config;
+        self.clip.track.samples = v.samples;
+        if changed && !v.config.is_empty() {
+            self.clip.track.config = v.config;
+        }
+        let interlaced = self.clip.interlaced();
+        let t = Tables::of(
+            self.clip.codec,
+            &self.clip.track,
+            &self.clip.data,
+            self.shape,
+            interlaced,
+        );
+        (self.fields, self.labels, self.pos) = (t.fields, t.labels, t.pos);
+        (self.order, self.lone_tail) = (t.order, t.lone_tail);
+        self.tail = None;
+        self.recovery.clear();
+        let off = self.cache.off;
+        self.cache = SeekCache::new();
+        self.cache.off = off;
+        if changed
+            && let Backend::Hard(dec) = &mut self.dec
+            && let Some(c) = self.clip.hw_codec()
+        {
+            **dec = VideoDecoder::new(c, &self.clip.track.config).map_err(hw_err)?;
+        }
+        self.rewind_listed()
+    }
+
     /// A picture lost to damage keeps its place: the next one that decodes is shown for it
     /// too, so that what follows stays in time with the sound.
-    fn next_frame(&mut self, cancel: &CancelToken) -> Option<Result<Frame, DecodeError>> {
+    fn next_listed(&mut self, cancel: &CancelToken) -> Option<Result<Frame, DecodeError>> {
         if let Some(f) = self.stand_in() {
             return Some(Ok(f));
         }
@@ -1673,14 +1952,14 @@ impl Frames for VideoFrames {
                 Frame {
                     index: from as u32,
                     raster,
-                    delay: self.delays[from],
+                    delay: self.delay(from),
                 }
             }));
         }
         None
     }
 
-    fn rewind(&mut self) -> Result<(), DecodeError> {
+    fn rewind_listed(&mut self) -> Result<(), DecodeError> {
         self.restart(0)?;
         self.k = 0;
         self.held = None;
@@ -1691,7 +1970,7 @@ impl Frames for VideoFrames {
     /// when that reaches the frame from a sync sample already passed, else starts over at the
     /// nearest sync sample before it (one presented no later, so that leading pictures of an
     /// open GOP are not lost) and discards the pictures before it.
-    fn seek(&mut self, index: u32) -> Result<bool, DecodeError> {
+    fn seek_listed(&mut self, index: u32) -> Result<bool, DecodeError> {
         let k = index as usize;
         if self
             .held
@@ -1739,35 +2018,6 @@ impl Frames for VideoFrames {
         Ok(true)
     }
 
-    fn delays(&self) -> Option<Vec<Duration>> {
-        Some(self.delays.clone())
-    }
-
-    /// The frames of the sync samples (where [`Frames::seek`] starts decoding).
-    fn sync_frames(&self) -> Option<Vec<u32>> {
-        let mut out: Vec<u32> = self
-            .clip
-            .track
-            .samples
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.sync)
-            .filter_map(|(j, _)| self.good_from(j))
-            .filter_map(|cts| self.order.binary_search(&cts).ok())
-            .filter_map(|k| u32::try_from(k).ok())
-            .collect();
-        out.sort_unstable();
-        out.dedup();
-        Some(out)
-    }
-
-    fn set_interrupt(&mut self, flag: Arc<AtomicBool>) -> bool {
-        self.interrupt = Some(flag);
-        true
-    }
-}
-
-impl VideoFrames {
     /// The next frame, when a picture already decoded stands in for it.
     fn stand_in(&mut self) -> Option<Frame> {
         let k = self.k;
@@ -1780,8 +2030,12 @@ impl VideoFrames {
         Some(Frame {
             index: k as u32,
             raster,
-            delay: self.delays[k],
+            delay: self.delay(k),
         })
+    }
+
+    fn delay(&self, k: usize) -> Duration {
+        self.delays.get(k).copied().unwrap_or_default()
     }
 
     /// H.264 in a container that marks only IDR pictures as sync samples (as ISO/IEC 14496-15
@@ -1976,7 +2230,11 @@ impl VideoFrames {
     /// When the first frame is presented on the movie's timeline (its edit's empty lead-in,
     /// plus how far the frame is from the edit's start), in microseconds.
     pub fn first_frame_us(&self) -> i64 {
-        presented_at_us(&self.clip.track, self.order.first().copied().unwrap_or(0))
+        let first = match &self.unread {
+            Some(u) => u.long.time(0),
+            None => self.order.first().copied().unwrap_or(0),
+        };
+        presented_at_us(&self.clip.track, first)
     }
 
     /// How many seeks resumed from a decoder snapshot near their target instead of from the

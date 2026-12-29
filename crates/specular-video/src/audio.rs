@@ -59,6 +59,7 @@ use specular_core::Source;
 
 use crate::dsp::{Chain, SoundSettings};
 use crate::levelling::{self, GainTags, Levelling, Meter, Source as LevelSource};
+use crate::long::{Long, Reader};
 use crate::mp4::{AudioCodec, AudioTrack, Movie};
 use crate::speakers::{DeviceOrder, Mapping};
 use crate::stretch::Stretcher;
@@ -1221,7 +1222,23 @@ struct Segment {
     /// (estimated from the track's length).
     pos: u64,
     len: u64,
+    /// A film listed as it plays ([`crate::long`]): the sample table is the stretch being
+    /// heard, and goes on from here.
+    unread: Option<Unread>,
 }
+
+/// The rest of a film's sound.
+struct Unread {
+    long: Arc<Long>,
+    /// The sound stream, when not the default one.
+    picked: Option<u64>,
+    reader: Reader,
+    /// Nothing comes after what is listed.
+    done: bool,
+}
+
+/// How much sound is listed ahead (ticks of a stream's clock).
+const LISTED: u64 = 3 * 90_000;
 
 impl Segment {
     fn new(
@@ -1254,11 +1271,12 @@ impl Segment {
         let len = match track.edit.length_us {
             Some(us) => u128::from(us) * u128::from(format.rate) / 1_000_000,
             None => {
-                let end = track
-                    .samples
-                    .last()
-                    .map_or(0, |s| s.dts.saturating_add(u64::from(s.duration)))
-                    .saturating_sub(track.edit.start.max(0) as u64);
+                let end = match &movie.rest {
+                    Some(_) => track.duration,
+                    None => (track.samples.last())
+                        .map_or(0, |s| s.dts.saturating_add(u64::from(s.duration))),
+                }
+                .saturating_sub(track.edit.start.max(0) as u64);
                 u128::from(end) * u128::from(format.rate) / ts
             }
         } as u64;
@@ -1285,8 +1303,46 @@ impl Segment {
             continues: false,
             pos: 0,
             len,
+            unread: movie.rest.as_ref().map(|r| Unread {
+                long: Arc::clone(&r.long),
+                picked: movie.picked,
+                reader: r.reader(movie.picked),
+                done: false,
+            }),
             track,
         })
+    }
+
+    /// Lists more of a film's sound when what is listed runs out.
+    fn list_on(&mut self) {
+        let Some(u) = &mut self.unread else { return };
+        let samples = &mut self.track.samples;
+        let left = |all: &[crate::mp4::Sample], at: usize| {
+            let end = all.last().map_or(0, |s| s.dts);
+            end.saturating_sub(all.get(at).map_or(end, |s| s.dts))
+        };
+        while !u.done && left(samples, self.cur.sample) < LISTED {
+            match u.reader.next() {
+                Some(m) => samples.extend(m.audio.into_iter().flat_map(|a| a.samples)),
+                None => u.done = true,
+            }
+        }
+    }
+
+    /// Lists a film's sound around the time `ticks`.
+    fn list_from(&mut self, ticks: i128) {
+        let Some(u) = &mut self.unread else { return };
+        let t = i64::try_from(ticks).unwrap_or(0);
+        let samples = &self.track.samples;
+        let known = samples.first().is_some_and(|s| s.cts <= t)
+            && samples.last().is_some_and(|s| t < s.cts);
+        if known {
+            return;
+        }
+        if let Some((a, reader)) = u.long.sound(t, u.picked) {
+            self.track.samples = a.samples;
+            (u.reader, u.done) = (reader, false);
+        }
     }
 
     /// The file's sound for a device of `format` and `order`: as 5.1 or 7.1 when the
@@ -1348,7 +1404,9 @@ impl Segment {
 
     /// Moves to `target_ns` from the first video frame.
     fn seek(&mut self, target_ns: i64, device_rate: u32) {
+        self.list_from(self.ticks(target_ns));
         self.cur = self.locate(target_ns);
+        self.list_on();
         self.pace.since = None;
         self.started = false;
         self.dec.reset();
@@ -1367,6 +1425,7 @@ impl Segment {
             pcm.resize(n as usize * self.ch, 0.0);
             return true;
         }
+        self.list_on();
         let Some(s) = self.track.samples.get(self.cur.sample) else {
             return true;
         };
@@ -1432,6 +1491,14 @@ impl Segment {
         true
     }
 
+    /// The track's own time that is heard at `target_ns` from the first video frame.
+    fn ticks(&self, target_ns: i64) -> i128 {
+        let t = &self.track;
+        let movie_us = i128::from(target_ns / 1000) + i128::from(self.video_first_us);
+        let into = movie_us - i128::from(t.edit.delay_us);
+        into * i128::from(t.timescale.max(1)) / 1_000_000 + i128::from(t.edit.start)
+    }
+
     /// Where to decode from to be heard at `target_ns` from the first video frame.
     fn locate(&self, target_ns: i64) -> Cursor {
         let t = &self.track;
@@ -1452,7 +1519,7 @@ impl Segment {
             }
             .with_start(self, i128::from(t.edit.start));
         }
-        let ticks = (movie_us - delay) * ts / 1_000_000 + i128::from(t.edit.start);
+        let ticks = self.ticks(target_ns);
         let k = t
             .samples
             .partition_point(|s| (s.dts as i128) <= ticks)
@@ -2800,5 +2867,40 @@ mod tests {
         assert_eq!(heard(&near, 0).iter().map(|p| p.1).sum::<usize>(), 4800);
         let slow: Vec<u64> = (0..50).map(|k| k * 104).collect();
         assert_eq!(heard(&slow, 0).iter().map(|p| p.1).sum::<usize>(), 40_000);
+    }
+
+    /// A film listed as it plays sounds as when it is read whole.
+    #[test]
+    fn a_long_film_sounds_the_same() {
+        let format = DeviceFormat {
+            rate: 48_000,
+            channels: 1,
+        };
+        for (name, source, whole, start) in crate::long::tests::films() {
+            let open = |m: &Movie| {
+                let s = Arc::clone(&source);
+                Segment::new(s, m, 0, format, DeviceOrder::Wave, false).unwrap()
+            };
+            let hear = |s: &mut Segment, ms: i64, frames: usize| {
+                s.seek(ms * 1_000_000, 48_000);
+                let (mut all, mut pcm) = (Vec::new(), Vec::new());
+                while !s.at_end() && all.len() < frames {
+                    if s.decode_next(&mut pcm) {
+                        all.extend_from_slice(&pcm);
+                    }
+                }
+                all
+            };
+            let (mut a, mut b) = (open(&whole), open(&start));
+            assert_eq!(a.len / 4800, b.len / 4800, "{name}");
+            assert!(
+                hear(&mut a, 0, usize::MAX) == hear(&mut b, 0, usize::MAX),
+                "{name}"
+            );
+            for ms in [9000, 3210, 15_500, 0, 12_345, 12_400, 40] {
+                let (x, y) = (hear(&mut a, ms, 60_000), hear(&mut b, ms, 60_000));
+                assert!(x == y, "{name} {ms}: {} {}", x.len(), y.len());
+            }
+        }
     }
 }

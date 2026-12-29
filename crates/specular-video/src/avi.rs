@@ -284,7 +284,7 @@ pub(crate) fn subtitles(data: &[u8]) -> Vec<SubStream> {
                     Packet {
                         start_us,
                         dur_us: (end > start_us).then_some(end - start_us),
-                        data: b.to_vec(),
+                        data: b.into(),
                     }
                 })
                 .collect(),

@@ -79,7 +79,10 @@ fn open_movie(source: Arc<Source>, format: Format, movie: Movie) -> Result<Video
             "no video track".into()
         }));
     };
-    let frames = play::plain_timeline_in(source.bytes(), v).len() as u32;
+    let frames = match &movie.rest {
+        Some(r) => r.long.frames(),
+        None => play::plain_timeline_in(source.bytes(), v).len() as u32,
+    };
     let unplayable = unplayable(source.bytes(), v);
     let interlaced = play::track_interlaced(v);
     let mut facts = facts(
@@ -599,6 +602,10 @@ impl VideoSession {
         let clip =
             Clip::from_source(Arc::clone(&self.source), self.movie.clone()).map_err(play_err)?;
         let (mut f, _) = clip.plain_frames().map_err(play_err)?;
+        if self.movie.rest.is_some() {
+            // (Its frames last until the sound ends, too.)
+            return Ok(f);
+        }
         let shown: Duration = f.frame_delays().iter().sum();
         let heard = self.movie.audio.as_ref().map_or(0, sound_end_us) - f.first_frame_us();
         let heard = Duration::from_micros(u64::try_from(heard).unwrap_or(0));

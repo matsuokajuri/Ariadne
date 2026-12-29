@@ -94,12 +94,15 @@ fn matroska_tracks_subtitles_and_chapters() {
     assert_eq!(he.packets.len(), 2);
     assert_eq!(he.packets[0].start_us, 1_000_000);
     assert_eq!(he.packets[0].dur_us, Some(1_500_000));
-    assert_eq!(he.packets[0].data, "שלום".as_bytes());
+    assert_eq!(&*he.packets[0].data, "שלום".as_bytes());
     assert_eq!(he.packets[1].start_us, 3_000_000);
     let en = &x.subtitles[1];
     assert!(en.info.forced);
     assert_eq!(en.info.lang.as_deref(), Some("en-US"));
-    assert_eq!(en.packets[0].data, b"<i>Hi</i>", "stripped header put back");
+    assert_eq!(
+        &*en.packets[0].data, b"<i>Hi</i>",
+        "stripped header put back"
+    );
     assert_eq!(x.chapters.len(), 2, "the hidden chapter is left out");
     assert_eq!(x.chapters[0].name("he"), Some("פתיחה"));
     assert_eq!(x.chapters[0].name("fr"), Some("Opening"));
@@ -410,5 +413,5 @@ fn mp4_closed_caption_track() {
     assert_eq!(s.info.id, crate::captions::ID_608 + 1);
     assert_eq!(s.packets.len(), 5);
     assert_eq!(s.packets[2].start_us, 80_000);
-    assert_eq!(s.packets[2].data, [0, p(b'H'), p(b'I')]);
+    assert_eq!(*s.packets[2].data, [0, p(b'H'), p(b'I')]);
 }

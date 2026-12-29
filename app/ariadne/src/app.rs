@@ -29,6 +29,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::AtomicI64;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
@@ -95,7 +96,7 @@ enum Reply {
     /// 片子旁边的字幕文件，和上次选的那个（还在的话）。
     Near(u64, Vec<subs::Found>, Option<subs::Found>),
     /// 选中的字幕读好了。
-    Cues(u64, String, Result<Cues, String>),
+    Cues(u64, String, usize, Result<Cues, String>),
     /// 放大后重画好了。
     Sharp(u64, Got),
     /// 文件里每一部分（图层、工作表、图纸）的名字和大小。
@@ -290,6 +291,8 @@ pub struct App {
 
     // --- 播放 ---
     playing: Option<Playing>,
+    /// 放到第几微秒了，说给边放边找字幕的听；关掉文件就没有了。
+    watched: Option<Arc<AtomicI64>>,
     /// 换文件也保持；关掉程序就回到 1，除非设置里说了记住。
     speed: f64,
     subs: Option<Subs>,
@@ -484,6 +487,7 @@ impl App {
                 films: None,
                 show: None,
                 playing: None,
+                watched: None,
                 speed: 1.0,
                 subs: None,
                 signs: RefCell::default(),
@@ -923,7 +927,7 @@ impl App {
                     }
                 }
                 Reply::Album(_, a) => self.show_album(a),
-                Reply::Cues(_, key, r) => self.sub_ready(key, r),
+                Reply::Cues(_, key, count, r) => self.sub_ready(key, count, r),
                 Reply::Sharp(seq, _) if seq != self.sharp_seq => {}
                 Reply::Sharp(_, got) => self.sharpened(got),
                 Reply::Names(seq, _) if seq != self.list_seq => {}

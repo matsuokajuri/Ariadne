@@ -809,7 +809,7 @@ pub fn parse(data: &[u8], samples: bool) -> Result<Movie> {
         make: None,
         model: None,
         xmp: None,
-        tags: Vec::new(),
+        ..Movie::default()
     };
     let mut v = VideoTrack {
         timescale: DEFAULT_FPS,

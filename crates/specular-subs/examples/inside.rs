@@ -19,10 +19,7 @@ fn main() {
                 s.private,
                 if i.hearing_impaired { " SDH" } else { "" }
             );
-            let packets = s
-                .packets
-                .iter()
-                .map(|p| (p.start_us, p.dur_us, p.data.as_slice()));
+            let packets = s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data));
             let track = match decode_stream(&i.codec, &s.private, packets) {
                 Ok(t) => t,
                 Err(e) => {
