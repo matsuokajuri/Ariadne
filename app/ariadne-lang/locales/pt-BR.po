@@ -7415,3 +7415,7 @@ msgstr "O gráfico está protegido por senha e não pode ser aberto"
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "Algumas partes do gráfico, como conteúdo PostScript, não podem ser exibidas"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "Documentos CAJ com esta codificação ainda não são compatíveis"

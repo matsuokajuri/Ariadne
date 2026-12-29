@@ -9,6 +9,7 @@ extern crate ariadne_lang;
 mod accents;
 pub mod ass;
 mod book;
+mod caj;
 mod chain;
 mod chm;
 mod code;
@@ -50,6 +51,7 @@ mod remarks;
 mod saved;
 pub mod scratch;
 mod shape;
+mod shelf;
 mod site;
 mod slices;
 pub mod solid;
@@ -368,7 +370,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
         | "vcard") => mail::open(source, e),
         "mpp" | "mpt" | "mpx" => office::project::open(source),
-        "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" => book::open(source),
+        "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" | "umd" | "snb" | "fb3"
+        | "tcr" => book::open(source),
+        // 多半是蛋白质的结构，也可能是 Palm 上的书。
+        "pdb" => book::open(source),
+        "caj" => caj::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,

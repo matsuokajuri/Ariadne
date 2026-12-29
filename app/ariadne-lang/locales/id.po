@@ -7415,3 +7415,7 @@ msgstr "Grafik dilindungi kata sandi dan tidak dapat dibuka"
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "Sebagian isi grafik, seperti konten PostScript, tidak dapat ditampilkan"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "Dokumen CAJ dengan pengodean ini belum didukung"

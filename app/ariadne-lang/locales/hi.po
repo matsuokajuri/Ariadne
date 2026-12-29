@@ -7415,3 +7415,7 @@ msgstr "ग्राफ़िक पासवर्ड से सुरक्ष
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "ग्राफ़िक के कुछ भाग, जैसे PostScript सामग्री, नहीं दिखाए जा सकते"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "इस एन्कोडिंग वाले CAJ दस्तावेज़ अभी समर्थित नहीं हैं"

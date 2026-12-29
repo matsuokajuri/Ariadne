@@ -7415,3 +7415,7 @@ msgstr "The graphic is password-protected and cannot be opened"
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "Some parts of the graphic, such as PostScript content, cannot be shown"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "CAJ documents in this encoding are not supported yet"

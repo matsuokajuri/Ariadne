@@ -7415,3 +7415,7 @@ msgstr "그래픽에 암호가 설정되어 있어 열 수 없습니다"
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "PostScript 등 그래픽의 일부 내용은 표시할 수 없습니다"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "이 인코딩의 CAJ 문서는 아직 지원되지 않습니다"

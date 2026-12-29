@@ -558,7 +558,7 @@ pub const SORTS: &[Sort] = {
         sort(
             key!("文档和电子书"),
             key!("其他文档"),
-            [PAPER[6].list, " xps oxps ofd djvu djv ", ""],
+            [PAPER[6].list, " xps oxps ofd caj djvu djv ", ""],
         ),
         sort(
             key!("文档和电子书"),

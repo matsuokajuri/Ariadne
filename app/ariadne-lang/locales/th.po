@@ -7415,3 +7415,7 @@ msgstr "กราฟิกมีการป้องกันด้วยรห
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "ไม่สามารถแสดงบางส่วนของกราฟิก เช่น เนื้อหา PostScript"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "ยังไม่รองรับเอกสาร CAJ ที่ใช้การเข้ารหัสแบบนี้"

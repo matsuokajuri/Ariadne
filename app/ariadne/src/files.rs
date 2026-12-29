@@ -115,12 +115,12 @@ pub const PAPER: &[Part] = &[
     part(
         key!("固定版式文档"),
         key!("文档"),
-        " pdf xps oxps ofd djvu djv ps eps ai ",
+        " pdf xps oxps ofd caj djvu djv ps eps ai ",
     ),
     part(
         key!("电子书"),
         key!("电子书"),
-        " epub mobi azw azw3 prc kfx fb2 chm ",
+        " epub mobi azw azw3 prc kfx fb2 fb3 umd snb tcr chm ",
     ),
     part(
         key!("文字文档"),

@@ -23,6 +23,7 @@ use specular_textdoc::Charset;
 use crate::coding;
 use crate::plain::{Leaf, Taste, leaf, taste};
 use crate::remarks;
+use crate::shelf;
 use crate::web::{self, Batch, Paper, typesetter};
 
 const HOST: &str = "http://book.invalid/";
@@ -63,7 +64,11 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     } else if specular_epub::is_fb2(b) {
         (Format::Fb2, Book::open_fb2(b, &how))
     } else {
-        return None;
+        let doc = match shelf::convert(source)? {
+            Ok(d) => d,
+            Err(e) => return Some(Err(e)),
+        };
+        (Format::Fb2, Book::open_html(&doc, &how))
     };
     // 打不开的让上游说原因。
     let book = book.ok()?;

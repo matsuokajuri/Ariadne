@@ -7415,3 +7415,7 @@ msgstr "圖形設定了密碼，無法開啟"
 #: ariadne-read/src/wpg/mod.rs
 msgid "图形中的 PostScript 等部分内容无法显示"
 msgstr "圖形中的 PostScript 等部分內容無法顯示"
+
+#: ariadne-read/src/caj.rs
+msgid "暂不支持此种编码的 CAJ 文档"
+msgstr "暫不支援此種編碼的 CAJ 文件"
