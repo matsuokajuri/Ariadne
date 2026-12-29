@@ -11,10 +11,14 @@ use std::sync::Arc;
 use encoding_rs::Encoding;
 use rayon::prelude::*;
 use specular_core::Source;
-use specular_decode::{DecodeError, Format, Result, Session};
+use specular_decode::{DecodeError, Result, Session};
 use specular_epub::{Builder, Toc};
 
 use crate::lzx::{Decoder, FRAME};
+
+mod related;
+
+use related::{Button, Related};
 
 /// 最多解开这么多内容。
 const MOST: u64 = 512 << 20;
@@ -26,9 +30,7 @@ pub fn sniff(b: &[u8]) -> bool {
 }
 
 pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
-    let book = bind(source.bytes())?;
-    let name = source.path().with_extension("epub");
-    crate::registry().open_as(Arc::new(Source::from_vec(name, book)), Format::Epub)
+    crate::book::made(bind(source.bytes())?, source)
 }
 
 fn broken(what: &str) -> DecodeError {
@@ -242,7 +244,7 @@ impl<'a> Chm<'a> {
 }
 
 /// 没有写明编码的网页和目录，按做帮助的人用的语言。
-fn encoding_of(lang: u32) -> &'static Encoding {
+pub fn encoding_of(lang: u32) -> &'static Encoding {
     use encoding_rs::*;
     match (lang & 0xFFFF, lang & 0x3FF) {
         (0x0404 | 0x0C04 | 0x1404, _) => BIG5,
@@ -318,6 +320,15 @@ fn decode(b: &[u8], usual: &'static Encoding) -> String {
     }
     let e = named.filter(|e| *e != encoding_rs::UTF_8).unwrap_or(usual);
     e.decode_without_bom_handling(b).0.into_owned()
+}
+
+/// 改写过的网页、样式表。里面写的还是原来的编码，靠开头的记号说明已经是 UTF-8。
+fn marked(text: &str) -> Vec<u8> {
+    [
+        b"\xEF\xBB\xBF",
+        text.trim_start_matches('\u{FEFF}').as_bytes(),
+    ]
+    .concat()
 }
 
 /// 标签里的一项：在标签里的位置和值。
@@ -578,18 +589,28 @@ fn bind(raw: &[u8]) -> Result<Vec<u8>> {
         return Err(DecodeError::TooLarge);
     }
 
-    let pages: Vec<String> = spine
+    let shop = Shop {
+        related: Related::read(&c, usual, &ids),
+        c: &c,
+        usual,
+        ids,
+    };
+    let ids = &shop.ids;
+    let (pages, framed): (Vec<String>, Vec<Vec<String>>) = spine
         .par_iter()
         .map(|n| {
-            let mut page = relink(&decode(c.read(n).unwrap_or_default(), usual), n, &ids);
+            let text = decode(c.read(n).unwrap_or_default(), usual);
+            let mut framed = Vec::new();
+            let mut page = boxes(&shop.relink(&text, n, Some(&mut framed)));
             if c.hurt(n) {
                 page = page.replace('\0', "");
                 let told = t!("此页数据已损坏，部分内容缺失");
                 let _ = write!(page, "<p><b>{}</b></p>", specular_epub::html_escape(told));
             }
-            page
+            (page, framed)
         })
-        .collect();
+        .unzip();
+    let framed: HashSet<String> = framed.into_iter().flatten().collect();
     let mut book = Builder::default();
     book.meta.title = usual.decode_without_bom_handling(&a.title).0.into_owned();
     if toc.is_empty() {
@@ -600,23 +621,23 @@ fn bind(raw: &[u8]) -> Result<Vec<u8>> {
             }
         }
     }
-    book.toc = links(toc, &ids);
+    book.toc = links(toc, ids);
     let add = |book: &mut Builder, n: &str, kind: &str, b: Vec<u8>, page| {
         book.add(&ids[n], kind, b, page)
             .map_err(|_| DecodeError::TooLarge)
     };
     for (i, (n, p)) in spine.iter().zip(pages).enumerate() {
-        // 目录里没有、又是空壳（只放框架、脚本）的不要。
-        if i >= listed && listed > 0 && hollow(&p) {
+        // 目录里没有、又是空壳（只放框架、脚本）的，已经并进别的页里的，不要。
+        if i >= listed && (listed > 0 && hollow(&p) || framed.contains(*n)) {
             continue;
         }
-        add(&mut book, n, "application/xhtml+xml", p.into_bytes(), true)?;
+        add(&mut book, n, "text/html", marked(&p), true)?;
     }
     for n in kept.iter().filter(|n| !is_page(n)) {
         let b = c.read(n).unwrap_or_default();
         let kind = media(n).unwrap_or_default();
         let b = if kind == "text/css" {
-            decode(b, usual).into_bytes()
+            marked(&decode(b, usual))
         } else {
             b.to_vec()
         };
@@ -671,35 +692,161 @@ fn hollow(html: &str) -> bool {
     true
 }
 
-/// 地址换成新的名字；外面的链接照原样。
-fn relink(html: &str, page: &str, ids: &HashMap<&str, String>) -> String {
-    let mut out = String::with_capacity(html.len() + 256);
-    let mut done = 0;
-    for (from, t) in tags(html) {
-        let (name, end) = name_of(t);
-        let key = match name.as_str() {
-            "a" | "area" | "link" => "href",
-            "img" | "input" => "src",
-            "body" | "table" | "td" => "background",
-            _ => continue,
-        };
-        let Some((at, link)) = attribute(&t[end..], key) else {
-            continue;
-        };
-        if link.starts_with('#') {
-            continue;
+/// 改写网页要用的东西。
+struct Shop<'a> {
+    c: &'a Chm<'a>,
+    usual: &'static Encoding,
+    /// 每个文件的新名字。
+    ids: HashMap<&'a str, String>,
+    related: Related,
+}
+
+impl Shop<'_> {
+    /// 地址换成新的名字，帮助控件换成链接，分框里的网页并进来；外面的链接照原样。
+    /// 并进来的网页记在 `framed` 里；`framed` 是 `None` 时自己就在分框里，不再往下并。
+    fn relink(&self, html: &str, page: &str, mut framed: Option<&mut Vec<String>>) -> String {
+        let mut out = String::with_capacity(html.len() + 256);
+        let mut done = 0;
+        let button = |from: usize, t: &str| related::button(html, from, t, page, self);
+        // 看不见的按钮常常写在按它的字后面。
+        let mut hidden: Option<HashMap<String, Button>> = None;
+        let mut lists: Option<HashMap<String, Button>> = None;
+        for (from, t) in tags(html) {
+            if from < done {
+                continue;
+            }
+            let (name, end) = name_of(t);
+            let get = |k: &str| attribute(&t[end..], k).map_or("", |a| a.1);
+            let after = from + t.len() + 1;
+            let key = match name.as_str() {
+                "a" | "area" | "link" => "href",
+                "img" | "input" => "src",
+                "body" | "table" | "td" => "background",
+                "object" => {
+                    if let Some(b) = button(from + end, &t[end..]) {
+                        out.push_str(&html[done..from - 1]);
+                        out.push_str(&b.html());
+                        done = b.end;
+                    }
+                    continue;
+                }
+                "iframe" => {
+                    if let Some(all) = framed.as_deref_mut()
+                        && let Some((name, inside)) = self.frame(page, get("src"))
+                    {
+                        out.push_str(&html[done..from - 1]);
+                        if !inside.contains("ofVBANavText") {
+                            let _ = write!(
+                                out,
+                                "<div>{}</div>",
+                                self.relink(body(&inside), &name, None)
+                            );
+                        }
+                        all.push(name);
+                        done = html[after..]
+                            .find("</")
+                            .filter(|i| {
+                                let rest = html.as_bytes().get(after + i + 2..after + i + 9);
+                                rest.is_some_and(|r| r.eq_ignore_ascii_case(b"iframe>"))
+                            })
+                            .map_or(after, |i| after + i + 9);
+                    }
+                    continue;
+                }
+                "span" if get("class").eq_ignore_ascii_case("ofvbanavreuse") => {
+                    let all = lists.get_or_insert_with(|| {
+                        tags(html)
+                            .filter(|(_, t)| name_of(t).0 == "iframe")
+                            .find_map(|(_, t)| self.frame(page, attribute(&t[6..], "src")?.1))
+                            .map(|(name, inside)| related::popups(&inside, &name, self))
+                            .unwrap_or_default()
+                    });
+                    let Some(to) = html[after..].find("</") else {
+                        continue;
+                    };
+                    out.push_str(&html[done..from - 1]);
+                    if let Some(b) = all.get(&get("id").to_ascii_lowercase()) {
+                        let _ = write!(out, "{}<br>", b.html());
+                    }
+                    done = (after + to + 7).min(html.len());
+                    while !html.is_char_boundary(done) {
+                        done -= 1;
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
+            let Some((at, link)) = attribute(&t[end..], key) else {
+                continue;
+            };
+            if link.starts_with('#') {
+                continue;
+            }
+            let at = from + end + at;
+            if let Some(id) = related::clicked(link) {
+                let all = hidden.get_or_insert_with(|| {
+                    tags(html)
+                        .filter_map(|(from, t)| {
+                            let (name, end) = name_of(t);
+                            button(from + end, t.get(end..).filter(|_| name == "object")?)
+                        })
+                        .map(|b| (b.id.clone(), b))
+                        .collect()
+                });
+                if let Some(to) = all.get(&id).and_then(Button::to) {
+                    out.push_str(&html[done..at]);
+                    out.push_str(to);
+                    done = at + link.len();
+                }
+                continue;
+            }
+            let Some(id) = resolve(page, link).and_then(|to| self.ids.get(to.as_str())) else {
+                continue;
+            };
+            out.push_str(&html[done..at]);
+            out.push_str(id);
+            out.push_str(fragment(link));
+            done = at + link.len();
         }
-        let Some(id) = resolve(page, link).and_then(|to| ids.get(to.as_str())) else {
-            continue;
-        };
-        let at = from + end + at;
-        out.push_str(&html[done..at]);
-        out.push_str(id);
-        out.push_str(fragment(link));
-        done = at + link.len();
+        out.push_str(&html[done..]);
+        out
     }
-    out.push_str(&html[done..]);
-    out
+
+    /// 分框里的网页：名字和原文。
+    fn frame(&self, page: &str, link: &str) -> Option<(String, String)> {
+        let name = resolve(page, link).filter(|n| n != page && is_page(n))?;
+        let text = decode(self.c.read(&name)?, self.usual);
+        // 几页共用一个大分框的，不一页页地重复。
+        (text.len() < 64 << 10).then_some((name, text))
+    }
+}
+
+/// 正文里的内容。
+fn body(html: &str) -> &str {
+    let at = |tag: &str| tags(html).find(|t| name_of(t.1).0 == tag);
+    let from = at("body").map_or(0, |(i, t)| i + t.len() + 1);
+    let to = at("/body").map_or(html.len(), |(i, _)| i - 1);
+    html.get(from..to).unwrap_or(html)
+}
+
+/// 没有写明照标准来的网页，那时候的浏览器把边和留白算在宽度里面：`width:100%`
+/// 再加留白，照现在的算法就比纸还宽。
+fn boxes(html: &str) -> String {
+    let kind = tags(html.get(..2048.min(html.len())).unwrap_or(html))
+        .map(|t| t.1.to_ascii_lowercase())
+        .find(|t| t.starts_with("!doctype"));
+    let old = kind.is_none_or(|k| {
+        k.contains("//dtd html") && !k.contains("strict") && !k.contains("http://")
+    });
+    let at = |tag: &str| tags(html).find(|t| name_of(t.1).0 == tag);
+    let place = at("head").or_else(|| at("html"));
+    match place {
+        Some((i, t)) if old => {
+            let (a, b) = html.split_at(i + t.len() + 1);
+            format!("{a}<style>*{{box-sizing:border-box}}</style>{b}")
+        }
+        _ => html.to_owned(),
+    }
 }
 
 #[cfg(test)]
@@ -719,18 +866,64 @@ mod tests {
             system.extend(v);
         }
         system.extend([4, 0, 4, 0, 4, 8, 0, 0]);
+        let long = |v: &[u32]| -> Vec<u8> { v.iter().flat_map(|v| v.to_le_bytes()).collect() };
+        // 主题：标题在 #STRINGS 的哪儿、地址在 #URLTBL 的哪儿。
+        let topics = long(&[0, 1, 0, 2, 0, 4, 12, 2]);
+        let urls = long(&[0, 0, 0, 0, 1, 21]);
+        // 关联表：一块，两个关键字；第二个有两个主题。
+        let mut table = vec![0x3B, 0x29, 4, 1, 0, 2];
+        table.resize(0x4C, 0);
+        let mut block = vec![0, 0, 2, 0];
+        block.extend(long(&[u32::MAX; 2]));
+        for (word, to) in [("Next", &[1u32][..]), ("both", &[0, 1])] {
+            block.extend(word.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+            block.extend(long(&[0, 0, 0, to.len() as u32]));
+            block.extend(long(to));
+            block.extend(long(&[1, 0]));
+        }
+        block.resize(512, 0);
+        table.extend(block);
         let files: Vec<(&str, Vec<u8>)> = vec![
             ("/#SYSTEM", system),
             ("/目录.hhc", gbk(hhc)),
             (
                 "/Text/One.htm",
-                gbk(&page("一", "春眠不觉晓 <a href=TWO.htm#b>下一页</a>")),
+                // 写明了编码，字又少得猜不准：改写过的不能再照它读一遍。
+                gbk(&page("一", "春眠不觉晓 <a href=TWO.htm#b>下一页</a>")
+                    .replace("<title>", "<meta charset=gb2312><title>")),
             ),
             (
                 "/Text/Two.htm",
-                gbk(&page("二", "<p>处处闻啼鸟<a name=b></a>")),
+                gbk(&page(
+                    "二",
+                    "<p>处处闻啼鸟<a name=b></a><iframe src=/links/l.htm></iframe><iframe src=/links/plain.htm></iframe>",
+                )),
             ),
             ("/x/frame.htm", gbk(&page("空", "<script>var a</script>"))),
+            (
+                "/links/l.htm",
+                gbk(
+                    "<html><body><div id=seealso style='display:none'><a href=../text/two.htm>二</a>\
+                    <a href='../text/one.htm'>一</a></div><object id=ofVBANavText>\
+                    <param name=DataURL value=t.txt></object></body></html>",
+                ),
+            ),
+            (
+                "/links/t.txt",
+                gbk("INDEX~TEXT\r\nseealso~\"相关项目\"\r\n"),
+            ),
+            (
+                "/links/plain.htm",
+                gbk("<html><body bgcolor=red><a href=../text/two.htm>框里</a></body>"),
+            ),
+            ("/#TOPICS", topics),
+            ("/#STRINGS", gbk("\0一\0二\0")),
+            ("/#URLTBL", urls),
+            (
+                "/#URLSTR",
+                b"\0\0\0\0\0\0\0\0Text/One.htm\0\0\0\0\0\0\0\0\0Text/Two.htm#b\0".to_vec(),
+            ),
+            ("/$WWAssociativeLinks/BTree", table),
         ];
         let number = |v: usize| -> Vec<u8> { vec![(v >> 7) as u8 | 0x80, v as u8 & 0x7F] };
         let (mut list, mut data) = (vec![], vec![]);
@@ -769,13 +962,112 @@ mod tests {
         assert!(sniff(&b));
         let c = Chm::open(&b).unwrap();
         assert_eq!(about(&c).lang, 0x804);
-        assert_eq!(c.files.len(), 5);
+        assert_eq!(c.files.len(), 13);
         let s = open(&Arc::new(Source::from_vec("a.chm", b))).unwrap();
         let toc = s.contents().unwrap();
         let toc: Vec<(&str, u32, Option<u32>)> =
             toc.iter().map(|e| (&*e.title, e.depth, e.page)).collect();
         assert_eq!(toc, [("第一章", 0, Some(0)), ("甲 & 乙", 1, Some(1))]);
-        assert_eq!(s.page_count(), 2, "空壳页不要");
+        assert_eq!(s.page_count(), 2, "空壳页、并进别的页里的不要");
+        let page = s.page_text(&Default::default()).unwrap().unwrap();
+        let text: String = page.chars.iter().collect();
+        assert!(text.contains("春眠不觉晓"), "{text}");
+    }
+
+    #[test]
+    fn buttons_of_the_help_control() {
+        let b = sample();
+        let c = Chm::open(&b).unwrap();
+        let ids: HashMap<&str, String> = [("text/one.htm", "1.x"), ("text/two.htm", "2.x")]
+            .map(|(n, i)| (n, i.to_owned()))
+            .into();
+        let shop = Shop {
+            related: Related::read(&c, encoding_rs::GBK, &ids),
+            c: &c,
+            usual: encoding_rs::GBK,
+            ids,
+        };
+        let see = |body: &str| shop.relink(body, "text/one.htm", None);
+        let object = |id: &str, params: &str| {
+            format!(
+                "<OBJECT id={id} type=\"application/x-oleobject\" \
+                 classid=\"clsid:ADB880A6-D8FF-11CF-9377-00AA003B7A11\">\
+                 <param name=Command value=\"ALink\"><param name=Item1 value=\"\">{params}</OBJECT>"
+            )
+        };
+        let one = object(
+            "h1",
+            "<param name=Text value=\"Text:A&amp;B\"><param name=Item2 value=NEXT>",
+        );
+        assert_eq!(
+            see(&format!("x {one} y")),
+            "x <a href=\"2.x#b\">A&amp;B</a> y"
+        );
+        let two = object(
+            "h2",
+            "<param name=Text value=\"Text:See\"><param name=Item2 value=\"none; Both\">",
+        );
+        assert_eq!(
+            see(&two),
+            "<span>See: <a href=\"1.x\">一</a> | <a href=\"2.x#b\">二</a></span>"
+        );
+        // 看不见的按钮：点前面的字替人按它。
+        let click = "<a href=\"JavaScript:H3.Click()\">字</a>";
+        let three = object("h3", "<param name=Item2 value=next>");
+        assert_eq!(
+            see(&format!("{click}{three}.")),
+            "<a href=\"2.x#b\">字</a>."
+        );
+        assert_eq!(see(click), click);
+        let far = object(
+            "h4",
+            "<param name=Text value=\"Text:Far\"><param name=Item2 value=far>",
+        );
+        assert_eq!(see(&far), "<span>Far</span>");
+        let topics = "<object classid='clsid:adb880a6-d8ff-11cf-9377-00aa003b7a11'>\
+            <param name=Command value='Related Topics, MENU'><param name=Button value='Text:More'>\
+            <param name=Item1 value='T;two.htm#c'></object>";
+        assert_eq!(see(topics), "<a href=\"2.x#c\">More</a>");
+        let flash = "<object classid='clsid:d27cdb6e-ae6d-11cf-96b8-444553540000'>a</object>";
+        assert_eq!(see(flash), flash);
+    }
+
+    #[test]
+    fn frames_become_part_of_the_page() {
+        let b = sample();
+        let c = Chm::open(&b).unwrap();
+        let ids = [("text/one.htm", "1.x"), ("text/two.htm", "2.x")];
+        let shop = Shop {
+            related: Related::default(),
+            c: &c,
+            usual: encoding_rs::GBK,
+            ids: ids.map(|(n, i)| (n, i.to_owned())).into(),
+        };
+        let mut framed = Vec::new();
+        let html = "<span class=\"ofvbanavreuse\" id=\"SeeAlso\">&nbsp;</span>\
+            <span class=ofvbanavreuse id=events>&nbsp;</span>.<IFRAME src=../links/l.htm></IFRAME>!";
+        assert_eq!(
+            shop.relink(html, "text/one.htm", Some(&mut framed)),
+            "<span>相关项目: <a href=\"2.x\">二</a> | <a href=\"1.x\">一</a></span><br>.!"
+        );
+        let html =
+            "a<iframe src='/links/plain.htm'>没有分框</iframe>b<iframe src=http://a.b/></iframe>";
+        assert_eq!(
+            shop.relink(html, "text/one.htm", Some(&mut framed)),
+            "a<div><a href=2.x>框里</a></div>b<iframe src=http://a.b/></iframe>"
+        );
+        assert_eq!(framed, ["links/l.htm", "links/plain.htm"]);
+    }
+
+    #[test]
+    fn old_pages_count_padding_in() {
+        let style = "<style>*{box-sizing:border-box}</style>";
+        let page = |kind: &str| boxes(&format!("{kind}<html><head><title>a</title></head>"));
+        assert!(page("").starts_with(&format!("<html><head>{style}<title>")));
+        assert!(page("<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 3.2 Final//EN\">").contains(style));
+        assert!(!page("<!doctype html>").contains(style));
+        let strict = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\" \"http://www.w3.org/TR/html4/strict.dtd\">";
+        assert!(!page(strict).contains(style));
     }
 
     #[test]

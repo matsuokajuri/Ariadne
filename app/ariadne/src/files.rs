@@ -120,7 +120,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("电子书"),
         key!("电子书"),
-        " epub mobi azw azw3 prc kfx fb2 fb3 umd snb tcr chm ",
+        " epub mobi azw azw3 prc kfx fb2 fb3 umd snb tcr chm hlp ",
     ),
     part(
         key!("文字文档"),

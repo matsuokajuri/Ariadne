@@ -1,0 +1,9 @@
+:Base guide.hlp>main
+:Title Sewing guide
+1 Getting started
+2 Welcome=main
+2 Words\=meaning=gloss
+1 More
+2 Pictures first=pictures@guide.hlp>main
+2 Tables=tables
+2 Elsewhere=foo@other.hlp

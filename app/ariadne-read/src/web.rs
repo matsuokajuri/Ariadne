@@ -829,6 +829,8 @@ struct Bench {
     doc: usize,
     again: bool,
     step: Step,
+    /// 正文都到了。
+    ready: bool,
     /// 等哪一句的回答。
     id: u32,
     /// 看过以后定下的印法。
@@ -849,6 +851,8 @@ enum Step {
 
 /// 最多同时开几页。
 const BENCHES: usize = 6;
+/// 正文到齐了，最多再等这么久。
+const QUIET: Duration = Duration::from_secs(4);
 
 impl Typesetter {
     /// 印一批网页，几份同时印；空白的那份返回 `None`。`n` 不能是 0。
@@ -893,6 +897,7 @@ impl Typesetter {
                 doc: next,
                 again: false,
                 step: Step::Load,
+                ready: false,
                 id: 0,
                 how: Value::Null,
             };
@@ -900,8 +905,24 @@ impl Typesetter {
             next += 1;
             benches.push(d);
         }
+        let mut heard = Instant::now();
         while benches.iter().any(|d| d.step != Step::Done) {
-            let mut m = b.wait(t!("页面输出"), |m| Some(m.take()))?;
+            // 正文都到了、却一直不说装好了：几页同时要一样没有的东西时，它会忘了说。
+            let quiet = |d: &Bench| d.step == Step::Load && d.ready;
+            let end = heard + PATIENCE;
+            let soon = Instant::now() + QUIET;
+            let some = benches.iter().any(quiet) && soon < end;
+            b.until = if some { soon } else { end };
+            let mut m = match b.wait(t!("页面输出"), |m| Some(m.take())) {
+                Ok(m) => m,
+                Err(_) if some && !closing() => {
+                    for d in benches.iter_mut().filter(|d| quiet(d)) {
+                        d.run(&mut b, batch.look(d.doc), Step::Look)?;
+                    }
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             let Some(d) = m["sessionId"]
                 .as_str()
                 .and_then(|s| benches.iter_mut().find(|d| d.page == s))
@@ -913,7 +934,10 @@ impl Typesetter {
                     let id = &m["params"]["requestId"];
                     let what = m["params"]["request"]["url"].as_str().unwrap_or("");
                     let picture = m["params"]["resourceType"] == json!("Image");
-                    match batch.serve(what, picture) {
+                    // 没有的样式表当作空的。
+                    let style = m["params"]["resourceType"] == json!("Stylesheet");
+                    let empty = || style.then(|| (Vec::new(), "text/css".to_owned()));
+                    match batch.serve(what, picture).or_else(empty) {
                         Some((body, kind)) => {
                             let body = base64::engine::general_purpose::STANDARD.encode(body);
                             let answer = json!({
@@ -934,6 +958,7 @@ impl Typesetter {
                 Some("Page.loadEventFired") if d.step == Step::Load => {
                     d.run(&mut b, batch.look(d.doc), Step::Look)?;
                 }
+                Some("Page.domContentEventFired") => d.ready = true,
                 Some("Inspector.targetCrashed") => return Err(failed(t!("浏览器出错"))),
                 Some(_) => {}
                 None if m["id"] == json!(d.id) => {
@@ -941,7 +966,7 @@ impl Typesetter {
                         return Err(failed(&e["message"]));
                     }
                     // 有进展就接着等。
-                    b.until = Instant::now() + PATIENCE;
+                    heard = Instant::now();
                     let r = m["result"].take();
                     // 字母换不成，照原来的印。
                     if matches!(d.step, Step::Ask | Step::Mend) {
@@ -994,6 +1019,7 @@ impl Bench {
         let to = json!({ "url": batch.address(self.doc, self.again) });
         b.tell(&self.page, "Page.navigate", to)?;
         self.step = Step::Load;
+        self.ready = false;
         self.id = 0;
         Ok(())
     }

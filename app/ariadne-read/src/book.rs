@@ -75,6 +75,13 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     Some(show(book, source, format))
 }
 
+/// 别的模块订好的一本 EPUB，当作 `source` 的内容。
+pub fn made(epub: Vec<u8>, source: &Arc<Source>) -> Result<Arc<dyn Session>> {
+    let own = Arc::new(Source::from_vec("made.epub", epub));
+    let book = Book::open(own, &Options::default());
+    show(book.map_err(|_| crate::broken())?, source, Format::Epub)
+}
+
 /// 排好一本书，当作 `source` 的内容。
 fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let texts = Texts::read(&book);

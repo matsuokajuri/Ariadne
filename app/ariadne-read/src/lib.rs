@@ -62,6 +62,7 @@ mod terminal;
 mod turn;
 mod typeset;
 mod web;
+mod winhelp;
 pub mod words;
 mod wpg;
 mod xfa;
@@ -358,6 +359,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dwf" | "w2d" => dwf::open(source),
         "dwfx" => dwf::open_xps(source),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
+        _ if winhelp::sniff(source.bytes()) => Some(winhelp::open(source)),
         "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
         // 同名的游戏模型是二进制的，交给上游。
         "mdx" if !source.bytes().starts_with(b"MDLX") => markdown::open(source),
