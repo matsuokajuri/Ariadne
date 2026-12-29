@@ -392,3 +392,73 @@ fn old_numbers_are_known() {
     assert_eq!(blocks::numbered(234, 0).0, "black_shulker_box");
     assert_eq!(blocks::numbered(162, 1).0, "dark_oak_log");
 }
+
+/// Two boxes, one packed the way Qubicle packs: the depth of a left-handed file runs the
+/// other way.
+#[test]
+fn qubicle() {
+    let head = |packed: u32, right: u32, n: u32| {
+        let mut d = vec![1, 1, 0, 0];
+        for v in [0, right, packed, 0, n] {
+            d.extend(u32::to_le_bytes(v));
+        }
+        d
+    };
+    let matrix = |size: [u32; 3], at: [i32; 3]| {
+        let mut d = b"\x04body".to_vec();
+        size.iter().for_each(|v| d.extend(v.to_le_bytes()));
+        at.iter().for_each(|v| d.extend(v.to_le_bytes()));
+        d
+    };
+    let (red, no) = ([200u8, 10, 20, 255], [0u8; 4]);
+    let mut d = head(0, 1, 1);
+    d.extend(matrix([2, 1, 2], [5, 0, 0]));
+    for c in [red, no, no, no] {
+        d.extend(c);
+    }
+    let m = read_vox(&d, &Limits::default()).unwrap();
+    assert_eq!((m.indices.len() / 3, m.up), (12, Up::Y));
+    assert_eq!(
+        (m.bounds.min, m.bounds.max),
+        ([5.0, 0.0, 0.0], [6.0, 1.0, 1.0])
+    );
+    assert_eq!(m.colors.as_ref().unwrap()[0], [200, 10, 20, 255]);
+
+    let mut d = head(1, 0, 1);
+    d.extend(matrix([3, 1, 2], [0, 0, 1]));
+    // The first layer: three of one colour at once; the second: one, then its end.
+    for w in [2u32.to_le_bytes(), 3u32.to_le_bytes(), red] {
+        d.extend(w);
+    }
+    d.extend(6u32.to_le_bytes());
+    d.extend(red);
+    d.extend(6u32.to_le_bytes());
+    let m = read_vox(&d, &Limits::default()).unwrap();
+    assert_eq!((m.bounds.min[2], m.bounds.max[2]), (-3.0, -1.0));
+    // Four cubes, three pairs of them touching.
+    assert_eq!(m.indices.len() / 3, 36);
+    for n in 0..d.len() {
+        assert!(read_vox(&d[..n], &Limits::default()).is_err());
+    }
+}
+
+#[test]
+fn binvox() {
+    let mut d = b"#binvox 1\ndim 2 2 2\ntranslate 1 0 0\nscale 4\ndata\n".to_vec();
+    // x 0: y 0 and 1 of z 0; nothing else.
+    d.extend([1, 2, 0, 6]);
+    assert!(is_vox(&d));
+    let m = read_vox(&d, &Limits::default()).unwrap();
+    assert_eq!(m.indices.len() / 3, 20);
+    assert_eq!(
+        (m.bounds.min, m.bounds.max),
+        ([1.0, 0.0, 0.0], [3.0, 4.0, 2.0])
+    );
+    assert!(
+        read_vox(
+            b"#binvox 1\ndim 99999 99999 99999\ndata\n",
+            &Limits::default()
+        )
+        .is_err()
+    );
+}

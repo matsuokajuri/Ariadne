@@ -681,6 +681,9 @@ pub enum Format {
     Acis,
     /// FreeCAD document (`.FCStd`); no decoder here, the app reads it.
     FreeCad,
+    /// Slices for a resin printer (`.ctb`, `.goo`, `.sl1`…); no decoder here, the app stacks
+    /// them.
+    Resin,
     /// IFC building model (`.ifc`, `.ifczip`), read by Specular's own IFC reader.
     Ifc,
     /// AutoCAD drawing (`.dwg`), through the ODA File Converter when it is installed and
@@ -1218,6 +1221,7 @@ impl Format {
                 | Format::Brep
                 | Format::Acis
                 | Format::FreeCad
+                | Format::Resin
                 | Format::Ifc
                 | Format::Tiles3d
         )
@@ -1590,6 +1594,7 @@ impl Format {
             Format::Brep => "OpenCASCADE BREP",
             Format::Acis => "ACIS",
             Format::FreeCad => "FreeCAD",
+            Format::Resin => "SLA",
             Format::Ifc => "IFC",
             Format::Dwg => "DWG",
             Format::Braw => "Blackmagic RAW",

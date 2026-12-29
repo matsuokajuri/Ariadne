@@ -1,4 +1,4 @@
-//! 写法不公开的设计文件（SolidWorks、Inventor、CATIA、Revit、InDesign……）：内容读不了，
+//! 写法不公开的设计文件（SolidWorks、Inventor、CATIA、Revit、InDesign、Tableau……）：内容读不了，
 //! 但软件存的时候夹了一张预览图。只拿出这张图，并且说清楚看到的只是预览图。
 
 use std::path::Path;
@@ -18,10 +18,12 @@ use crate::pixels;
 const BOXED: &str = " sldprt sldasm slddrw prtdot asmdot drwdot ipt iam idw ipn ide par psm asm dft pwd prt max \
 rvt rfa rte rft dgn ";
 /// 压缩包里的。
-const ZIPPED: &str = " xd f3d f3z scdoc curve vectornator pxd ggb ggt mscz ";
+const ZIPPED: &str = " xd f3d f3z scdoc curve vectornator pxd ggb ggt mscz goodnotes emmx eddx ";
 /// 开头写着 `V5_CFV2` 的。
 const CATIA: &str = " catpart catproduct catdrawing catshape cgr ";
 const PAGES: &str = " indd indt indl indb ";
+/// Tableau 的工作簿：每张工作表、仪表板各有一张缩略图。
+const SHEETS: &str = " twb twbx ";
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG: &[u8] = b"\xFF\xD8\xFF";
@@ -34,7 +36,7 @@ fn among(all: &str, ext: &str) -> bool {
 
 /// 扩展名是不是这里管的；`prt`、`asm`、`max` 这样的别处也用，内容不像就不管。
 pub fn is_glimpse(ext: &str) -> bool {
-    [BOXED, ZIPPED, CATIA, PAGES]
+    [BOXED, ZIPPED, CATIA, PAGES, SHEETS]
         .iter()
         .any(|all| among(all, ext))
 }
@@ -51,6 +53,13 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
         best(pictures(b)).into_iter().collect()
     } else if b.starts_with(b"\x06\x06\xED\xF5\xD8\x1D\x46\xE5") {
         pages(b)
+    } else if among(SHEETS, ext) {
+        let all = sheets(b)?;
+        // 没有存缩略图的 .twb 是文本，照原文显示。
+        if all.is_empty() && ext == "twb" {
+            return None;
+        }
+        all
     } else {
         return None;
     };
@@ -274,6 +283,37 @@ fn pages(b: &[u8]) -> Vec<Vec<u8>> {
         .unwrap_or_else(|| images(own))
 }
 
+/// Tableau：`<thumbnail …>` 里是 base64 的 PNG；打了包的，工作簿在里面。
+fn sheets(b: &[u8]) -> Option<Vec<Vec<u8>>> {
+    use base64::Engine;
+    let unpacked;
+    let mut rest = if b.starts_with(b"PK") {
+        let pack = Package::open(b.to_vec())?;
+        let name = pack.files().find(|n| n.to_lowercase().ends_with(".twb"));
+        unpacked = pack.read(name?)?;
+        &unpacked[..]
+    } else {
+        memmem::find(b, b"<workbook").map(|_| b)?
+    };
+    let mut out = Vec::new();
+    while let Some(at) = memmem::find(rest, b"<thumbnail ") {
+        rest = &rest[at..];
+        let Some(from) = memchr::memchr(b'>', rest) else {
+            break;
+        };
+        rest = &rest[from + 1..];
+        let own = &rest[..memchr::memchr(b'<', rest).unwrap_or(rest.len())];
+        let plain: Vec<u8> = own
+            .iter()
+            .copied()
+            .filter(|c| !c.is_ascii_whitespace())
+            .collect();
+        let made = base64::engine::general_purpose::STANDARD.decode(plain);
+        out.extend(made.ok().and_then(|b| best(pictures(&b))));
+    }
+    Some(out)
+}
+
 fn images(b: &[u8]) -> Vec<Vec<u8>> {
     use base64::Engine;
     let mut out = Vec::new();
@@ -318,6 +358,31 @@ mod tests {
         assert_eq!(told.len(), 1, "{name}: {told:?}");
         let i = s.info();
         (i.width, i.height)
+    }
+
+    #[test]
+    fn sheets_of_a_workbook() {
+        use base64::Engine;
+        let text = |p: &[u8]| base64::engine::general_purpose::STANDARD.encode(p);
+        let one = |n: &str, p: Vec<u8>| {
+            format!(
+                "<thumbnail height='192' name='{n}' width='192'>\n  {}\n  </thumbnail>",
+                text(&p)
+            )
+        };
+        let (a, b) = (one("A", picture(192, 192)), one("B", picture(192, 100)));
+        let book = |t: &str| {
+            format!("<?xml version='1.0'?><workbook><thumbnails>{t}</thumbnails></workbook>")
+        };
+        assert_eq!(seen("a.twb", book(&a).into_bytes()), (192, 192));
+        let both = book(&(a + &b));
+        let s = crate::open(Arc::new(Source::from_vec(
+            "a.twbx",
+            zip(&[("Data/x.hyper", b""), ("book.twb", both.as_bytes())]),
+        )));
+        assert_eq!(s.unwrap().page_count(), 2);
+        let bare = Arc::new(Source::from_vec("a.twb", book("").into_bytes()));
+        assert!(open(&bare, "twb").is_none());
     }
 
     #[test]

@@ -159,7 +159,7 @@ fn body(kind: Kind, text: &str, desk: &mut Desk) -> String {
 }
 
 /// 文档旁边的一份文字；别的盘、别的电脑上的不读。
-fn beside(own: &Path, rel: &str) -> Option<String> {
+pub(crate) fn beside(own: &Path, rel: &str) -> Option<String> {
     if rel.is_empty() || rel.contains([':', '\0']) || rel.starts_with(['/', '\\']) {
         return None;
     }

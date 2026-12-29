@@ -1793,6 +1793,10 @@ msgstr "लेआउट के लिए Microsoft Edge का उपयोग �
 msgid "文件过大，按纯文本显示"
 msgstr "फ़ाइल बहुत बड़ी है, इसलिए सादे टेक्स्ट के रूप में दिखाई गई है"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n} कोड ब्लॉक नहीं चलाए गए; केवल कोड दिखाया गया है, परिणाम नहीं"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "आरेख बनाने के लिए Microsoft Edge का उपयोग नहीं किया जा सकता। यहाँ फ़ाइल का स्रोत दिखाया गया है"
@@ -7930,3 +7934,47 @@ msgstr "टाइटल {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "टाइटल {n}, कोण {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "पृष्ठभूमि के रूप में प्रयुक्त फ़ाइलें नहीं मिलीं: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "सॉफ़्टवेयर"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "नोड की संख्या"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "एलिमेंट की संख्या"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "गणना का परिणाम"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "समूह"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "परिमित तत्व मेश"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "शामिल की गई फ़ाइल {name} नहीं मिली"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n} एलिमेंट या कीवर्ड समर्थित नहीं हैं, नहीं दिखाए गए: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} एलिमेंट ऐसे नोड का संदर्भ देते हैं जो मौजूद नहीं हैं, नहीं दिखाए गए"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "समय को {zone} समय क्षेत्र के डेलाइट सेविंग के अनुसार समायोजित नहीं किया गया है; एक घंटे का अंतर हो सकता है"

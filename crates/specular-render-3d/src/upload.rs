@@ -69,7 +69,8 @@ struct Vertices {
     uv: Option<wgpu::Buffer>,
 }
 
-/// The quantisation of positions over the canonical box.
+/// The quantisation of positions over the canonical box, and what of lines and points
+/// sticks out of it: flattened onto the box they would lie within the surfaces there.
 #[derive(Clone, Copy)]
 struct Quant {
     offset: [f32; 3],
@@ -80,8 +81,13 @@ struct Quant {
 }
 
 impl Quant {
-    /// For positions in `bounds` (in the canonical frame).
-    fn over(bounds: &Bounds, up: specular_mesh::Up) -> Quant {
+    /// For the positions of `mesh`, whose box is `bounds` in the canonical frame.
+    fn over(bounds: &Bounds, mesh: &Mesh) -> Quant {
+        let mut bounds = *bounds;
+        let thin = mesh.thin.vertices.min(mesh.positions.len());
+        for p in &mesh.positions[mesh.positions.len() - thin..] {
+            bounds.add(canonical(*p, mesh.up));
+        }
         let (offset, ext) = if bounds.is_empty() {
             ([0.0; 3], [0.0; 3])
         } else {
@@ -91,7 +97,7 @@ impl Quant {
             offset,
             inv: ext.map(|e| if e > 0.0 { 65535.0 / e } else { 0.0 }),
             scale: ext.map(|e| e / 65535.0),
-            up,
+            up: mesh.up,
         }
     }
 
@@ -332,7 +338,7 @@ impl MeshRenderer {
         hatch: bool,
     ) -> MeshGpu {
         let bounds = canonical_bounds(mesh);
-        let q = Quant::over(&bounds, mesh.up);
+        let q = Quant::over(&bounds, mesh);
         let plan = plan(mesh, chunk.max(1));
         let any_texture = plan
             .iter()
@@ -474,7 +480,7 @@ impl MeshRenderer {
             return false;
         }
         let bounds = canonical_bounds(mesh);
-        let q = Quant::over(&bounds, mesh.up);
+        let q = Quant::over(&bounds, mesh);
         let at = |i: usize| q.pack(mesh.positions[i]);
         let packed: Vec<[u32; 2]> = (0..n).into_par_iter().with_min_len(4096).map(at).collect();
         gpu.queue

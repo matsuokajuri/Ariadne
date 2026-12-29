@@ -375,6 +375,51 @@ fn stays_in_its_rectangle() {
     assert!(lit(&s) > 400);
 }
 
+/// A line lying on a flat sheet stands out of the sheet's box, and is seen.
+#[test]
+fn lines_lie_on_a_sheet() {
+    let Some(mut h) = Harness::new() else { return };
+    let square = |r: f32, z: f32| [[-r, -r, z], [r, -r, z], [r, r, z], [-r, r, z]];
+    let paint = |c| Material {
+        base_color: c,
+        ..Material::default()
+    };
+    let part = |k: u32, count| Part {
+        first: 2 * k,
+        count,
+        material: Some(k),
+    };
+    let m = Mesh {
+        positions: [square(1.0, 0.0), square(0.3, 0.002), square(0.3, -0.002)].concat(),
+        normals: vec![[0.0, 0.0, 1.0]; 12],
+        indices: (0..3)
+            .flat_map(|k| [0, 1, 2, 0, 2, 3].map(|i| 4 * k + i))
+            .collect(),
+        parts: vec![part(0, 2), part(1, 4)],
+        materials: vec![paint([0.0, 0.0, 1.0, 1.0]), paint([1.0, 0.0, 0.0, 1.0])],
+        up: Up::Z,
+        bounds: Bounds {
+            min: [-1.0, -1.0, 0.0],
+            max: [1.0, 1.0, 0.0],
+        },
+        thin: specular_mesh::Thin {
+            segments: 2,
+            triangles: 4,
+            vertices: 8,
+            ..Default::default()
+        },
+        ..Mesh::default()
+    };
+    for side in [StandardView::Top, StandardView::Iso] {
+        let mut v = view(&m, Shading::Shaded, Projection::Orthographic);
+        let (w, height) = (f64::from(SIZE.0), f64::from(SIZE.1));
+        v.camera.look(side, &canonical_bounds(&m), w, height);
+        let s = shot(&mut h, &m, &[], v);
+        let [r, _, b] = px(&s, SIZE.0 / 2, SIZE.1 / 2);
+        assert!(r > 80 && b < r / 2, "{r} {b}");
+    }
+}
+
 /// The renderer's views of a generated mesh, as goldens (`SPECULAR_BLESS=1` to update).
 #[test]
 fn goldens() {

@@ -1793,6 +1793,10 @@ msgstr "레이아웃에 Microsoft Edge를 사용할 수 없습니다. Mermaid �
 msgid "文件过大，按纯文本显示"
 msgstr "파일이 너무 커서 일반 텍스트로 표시합니다"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "코드 블록 {n}개를 실행하지 않았으므로 코드만 표시하고 실행 결과는 표시하지 않습니다"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Microsoft Edge로 다이어그램을 그릴 수 없습니다. 현재는 파일의 소스가 표시됩니다"
@@ -7930,3 +7934,47 @@ msgstr "타이틀 {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "타이틀 {n}, 앵글 {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "배경으로 사용된 파일을 찾을 수 없습니다: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "소프트웨어"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "절점 수"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "요소 수"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "계산 결과"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "그룹"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "유한 요소 메시"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "포함된 파일 {name}을(를) 찾을 수 없습니다"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "지원되지 않는 요소 또는 키워드 {n}개가 표시되지 않음: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "존재하지 않는 절점을 참조하는 요소 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "시각은 {zone} 시간대의 일광 절약 시간에 맞게 조정되지 않았으므로 1시간 차이가 날 수 있습니다"

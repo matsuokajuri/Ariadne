@@ -1245,6 +1245,8 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("md2", Some("model/x-md2")),
     ("ms3d", Some("model/x-ms3d")),
     ("vox", Some("model/x-magicavoxel")),
+    ("qb", Some("model/x-qubicle")),
+    ("binvox", Some("model/x-binvox")),
     ("schem", Some("application/x-minecraft-schem")),
     ("schematic", Some("application/x-minecraft-schematic")),
     ("litematic", Some("application/x-minecraft-litematic")),

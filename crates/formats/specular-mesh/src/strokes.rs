@@ -228,7 +228,10 @@ impl Strokes {
         // Beside surfaces they are the lesser part of the picture; in great numbers they
         // would cover each other.
         let crowd = |n: usize, few: f32| (few / n.max(1) as f32).powf(0.25).clamp(0.35, 1.0);
-        let thick = size * if alone { 0.0012 } else { 0.0008 } * crowd(segments, 20_000.0);
+        // Lines on a flat sheet show only the half of them that is on this side of it.
+        let flat = (0..3).any(|k| m.bounds.max[k] - m.bounds.min[k] < size * 1e-3);
+        let part = if alone || flat { 0.0012 } else { 0.0008 };
+        let thick = size * part * crowd(segments, 20_000.0);
         let wide = size * (0.02 * (points.max(1) as f32).powf(-0.25)).clamp(0.001, 0.01);
         let wide = if alone { wide } else { wide * 0.5 };
         if m.bounds.radius() <= 0.0 {

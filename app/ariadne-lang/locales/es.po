@@ -1793,6 +1793,10 @@ msgstr "No se puede usar Microsoft Edge para el diseño. Los diagramas Mermaid s
 msgid "文件过大，按纯文本显示"
 msgstr "El archivo es demasiado grande y se muestra como texto sin formato"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n|# bloque de código no se ha ejecutado|# bloques de código no se han ejecutado}; solo se muestra el código, no los resultados"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "No se puede usar Microsoft Edge para dibujar el diagrama. Se muestra el código fuente del archivo"
@@ -7930,3 +7934,47 @@ msgstr "Título {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Título {n}, ángulo {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "No se encontraron los archivos usados como fondo: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Software"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Nodos"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Elementos"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Resultado del cálculo"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Grupos"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Malla de elementos finitos"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "No se encontró el archivo incluido {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n|# elemento o palabra clave no compatible, sin mostrar|# elementos o palabras clave no compatibles, sin mostrar}: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n|# elemento hace referencia a nodos inexistentes y no se muestra|# elementos hacen referencia a nodos inexistentes y no se muestran}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Las horas no se ajustan al horario de verano de la zona horaria {zone} y pueden diferir en una hora"

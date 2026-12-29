@@ -14,7 +14,7 @@ use specular_gis::parquet::{self, Column, File, Leaf, Logical, Physical, Repetit
 use super::{Datum, Made, Records};
 
 /// 解开以后最多占这么多内存，再大的不开。
-const MOST: usize = 2 << 30;
+pub(super) const MOST: usize = 2 << 30;
 /// 留着多少解开了的列。
 const KEEP: usize = 512 << 20;
 
@@ -27,7 +27,7 @@ pub fn is_arrow(b: &[u8]) -> bool {
 }
 
 /// 定点小数：逐位写，不经过浮点数。
-fn decimal(v: i128, scale: i32) -> Datum {
+pub(super) fn decimal(v: i128, scale: i32) -> Datum {
     let digits = v.unsigned_abs().to_string();
     let k = usize::try_from(scale).unwrap_or(0).min(80);
     let digits = format!("{digits:0>w$}", w = k + 1);
@@ -45,7 +45,7 @@ fn decimal(v: i128, scale: i32) -> Datum {
 }
 
 /// 高位在前的补码。
-fn big(b: &[u8]) -> Option<i128> {
+pub(super) fn big(b: &[u8]) -> Option<i128> {
     let skip = b.len().saturating_sub(16);
     let fill = if b.first()? & 0x80 != 0 { 0xFF } else { 0 };
     // 比 128 位还宽的，前面得全是符号位。
@@ -79,14 +79,56 @@ struct Parquet {
     heads: Vec<String>,
     /// 每组从第几行起；最后多一个。
     groups: Vec<u64>,
-    cache: Mutex<Cache>,
+    kept: Kept<Block>,
 }
 
-#[derive(Default)]
-struct Cache {
-    held: HashMap<(usize, usize), (Arc<Block>, u64)>,
+/// 解开过的列，按第几组、第几列找；太多了先丢最久没用的。
+pub(super) struct Kept<T>(Mutex<Cache<T>>);
+
+struct Cache<T> {
+    /// 内容、多大、什么时候用过。
+    held: HashMap<(usize, usize), (Arc<T>, usize, u64)>,
     size: usize,
     clock: u64,
+}
+
+impl<T> Default for Kept<T> {
+    fn default() -> Kept<T> {
+        Kept(Mutex::new(Cache {
+            held: HashMap::new(),
+            size: 0,
+            clock: 0,
+        }))
+    }
+}
+
+impl<T> Kept<T> {
+    pub(super) fn get(&self, key: (usize, usize)) -> Option<Arc<T>> {
+        let mut c = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        c.clock += 1;
+        let now = c.clock;
+        let (b, _, used) = c.held.get_mut(&key)?;
+        *used = now;
+        Some(Arc::clone(b))
+    }
+
+    pub(super) fn put(&self, key: (usize, usize), one: T, size: usize) -> Arc<T> {
+        let one = Arc::new(one);
+        let mut c = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        c.size += size;
+        let now = c.clock;
+        if let Some((_, old, _)) = c.held.insert(key, (Arc::clone(&one), size, now)) {
+            c.size -= old;
+        }
+        while c.size > KEEP && c.held.len() > 1 {
+            let oldest = c.held.iter().min_by_key(|(_, v)| v.2).map(|(k, _)| *k);
+            let Some((_, size, _)) = oldest.and_then(|k| c.held.remove(&k)) else {
+                break;
+            };
+            c.size -= size;
+        }
+        one
+    }
 }
 
 /// 一组里的一列，和每行从第几项起。
@@ -161,7 +203,7 @@ pub fn parquet(source: &Arc<Source>, name: String) -> Made {
         opens,
         heads,
         groups,
-        cache: Mutex::default(),
+        kept: Kept::default(),
     };
     Ok((
         what,
@@ -171,21 +213,11 @@ pub fn parquet(source: &Arc<Source>, name: String) -> Made {
 }
 
 impl Parquet {
-    /// 解开过的。
-    fn held(&self, g: usize, c: usize) -> Option<Arc<Block>> {
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.clock += 1;
-        let now = cache.clock;
-        let (b, used) = cache.held.get_mut(&(g, c))?;
-        *used = now;
-        Some(Arc::clone(b))
-    }
-
     /// 第 `g` 组里的这几列，没解开过的一起解。
     fn blocks(&self, g: usize, cols: Range<usize>) -> Vec<Result<Arc<Block>, String>> {
         let mut out: Vec<Result<Arc<Block>, String>> = cols
             .clone()
-            .map(|c| self.held(g, c).ok_or_else(String::new))
+            .map(|c| self.kept.get((g, c)).ok_or_else(String::new))
             .collect();
         if out.iter().any(Result::is_err) {
             match File::open(self.source.bytes()) {
@@ -205,21 +237,9 @@ impl Parquet {
     }
 
     fn undo(&self, f: &File<'_>, g: usize, c: usize) -> Result<Arc<Block>, String> {
-        let block = Arc::new(Block::new(&self.leaves[c], f.column(g, c, MOST)?));
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.size += block.size;
-        let now = cache.clock;
-        if let Some((old, _)) = cache.held.insert((g, c), (Arc::clone(&block), now)) {
-            cache.size -= old.size;
-        }
-        while cache.size > KEEP && cache.held.len() > 1 {
-            let oldest = cache.held.iter().min_by_key(|(_, v)| v.1).map(|(k, _)| *k);
-            let Some((b, _)) = oldest.and_then(|k| cache.held.remove(&k)) else {
-                break;
-            };
-            cache.size -= b.size;
-        }
-        Ok(block)
+        let block = Block::new(&self.leaves[c], f.column(g, c, MOST)?);
+        let size = block.size;
+        Ok(self.kept.put((g, c), block, size))
     }
 
     fn cell(&self, b: &Block, c: usize, row: usize) -> Datum {

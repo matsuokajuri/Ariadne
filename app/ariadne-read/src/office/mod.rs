@@ -23,7 +23,7 @@ mod hwp;
 pub mod idml;
 mod incell;
 mod light;
-mod link;
+pub(crate) mod link;
 mod looks;
 pub mod lotus;
 mod math;
@@ -50,6 +50,7 @@ mod tablestyles;
 mod vml;
 mod xlsx;
 pub(crate) mod xml;
+pub mod xournal;
 
 pub(crate) use crypt::unknown as unknown_lock;
 pub(crate) use draw::{picture_url, png, web_kind};

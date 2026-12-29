@@ -491,7 +491,7 @@ impl App {
                 searching: false,
                 voice_late: 0,
                 marks: Vec::new(),
-            lead: 0,
+                lead: 0,
                 album: None,
                 piece: None,
                 cue: None,

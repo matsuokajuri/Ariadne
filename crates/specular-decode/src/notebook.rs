@@ -60,6 +60,8 @@ pub struct Notebook {
     pub kernel: Option<String>,
     pub language: Option<String>,
     pub cells: Vec<Cell>,
+    /// Code cells stand without their prompts.
+    pub bare: bool,
 }
 
 /// A JSON string or list of strings (nbformat's "multiline string").
@@ -149,6 +151,7 @@ pub fn read(d: &[u8]) -> std::result::Result<Notebook, String> {
         kernel,
         language,
         cells: Vec::new(),
+        bare: false,
     };
     for c in cells {
         let mut kind = c
@@ -538,9 +541,11 @@ pub fn render(nb: &Notebook, title: &str, how: Formulas) -> Rendered {
             }
             "code" => {
                 let prompt = c.count.map_or_else(|| " ".to_owned(), |n| n.to_string());
+                if !nb.bare {
+                    all.body += &format!("<p class=\"prompt\">In [{}]:</p>\n", esc(&prompt));
+                }
                 all.body += &format!(
-                    "<p class=\"prompt\">In [{}]:</p>\n<pre class=\"code\">{}</pre>\n",
-                    esc(&prompt),
+                    "<pre class=\"code\">{}</pre>\n",
                     painted(nb.language.as_deref().unwrap_or(""), c.source.trim_end())
                 );
                 for (j, o) in c.outputs.iter().enumerate() {

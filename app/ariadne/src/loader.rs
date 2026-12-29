@@ -429,8 +429,10 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
     let mut l = Loaded {
         size: (w as f32, h as f32 * ariadne_read::stretch(&*session)),
         alpha: session.info().has_alpha && desk != Desk::Flash,
-        // 扫描的像素大小没有意义，铺满了看。
-        grow: timeline || matches!(session.info().format, Format::Svg | Format::Swf),
+        // 矢量图和地图的像素大小没有意义，铺满了看。
+        grow: timeline
+            || desk == Desk::Map
+            || matches!(session.info().format, Format::Svg | Format::Swf),
         ..Loaded::new(if timeline { Desk::Video } else { desk }, session)
     };
     if timeline {
@@ -450,7 +452,7 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
     } else {
         l.show(None, cancel)?;
         if l.desk == Desk::Picture {
-            l.clip = motion::clip(&*l.session);
+            l.clip = motion::clip(path, &*l.session);
         }
     }
     Ok(l)

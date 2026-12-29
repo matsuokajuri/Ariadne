@@ -1793,6 +1793,10 @@ msgstr "ไม่สามารถใช้ Microsoft Edge จัดหน้�
 msgid "文件过大，按纯文本显示"
 msgstr "ไฟล์มีขนาดใหญ่เกินไป จึงแสดงเป็นข้อความธรรมดา"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "ไม่ได้เรียกใช้บล็อกโค้ด {n} บล็อก แสดงเฉพาะโค้ด ไม่แสดงผลลัพธ์"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "ไม่สามารถใช้ Microsoft Edge วาดแผนภาพได้ ขณะนี้แสดงซอร์สของไฟล์"
@@ -7930,3 +7934,47 @@ msgstr "ไทเทิล {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "ไทเทิล {n} มุมกล้อง {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "ไม่พบไฟล์ที่ใช้เป็นพื้นหลัง: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "ซอฟต์แวร์"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "จำนวนโหนด"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "จำนวนเอลิเมนต์"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "ผลการคำนวณ"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "กลุ่ม"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "เมชไฟไนต์เอลิเมนต์"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "ไม่พบไฟล์ที่รวมไว้ {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "ไม่รองรับเอลิเมนต์หรือคำสำคัญ {n} รายการ จึงไม่แสดง: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} เอลิเมนต์อ้างอิงโหนดที่ไม่มีอยู่ จึงไม่แสดง"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "เวลาไม่ได้ปรับตามเวลาออมแสงของเขตเวลา {zone} และอาจคลาดเคลื่อนหนึ่งชั่วโมง"

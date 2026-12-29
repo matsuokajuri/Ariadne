@@ -1793,6 +1793,10 @@ msgstr "يتعذر استخدام Microsoft Edge للتخطيط. تُعرض مخ
 msgid "文件过大，按纯文本显示"
 msgstr "الملف كبير جدًا، لذا يُعرض كنص عادي"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "لم تُشغَّل كتل التعليمات البرمجية؛ تُعرض التعليمات فقط دون نتائجها (العدد: {n})"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "يتعذر استخدام Microsoft Edge لرسم المخطط. يظهر حاليًا مصدر الملف"
@@ -7930,3 +7934,47 @@ msgstr "العنوان {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "العنوان {n}، الزاوية {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "لم يُعثر على الملفات المستخدمة كخلفية: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "البرنامج"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "عدد العقد"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "عدد العناصر"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "نتيجة الحساب"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "المجموعات"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "شبكة العناصر المحدودة"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "لم يُعثر على الملف المضمَّن {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n|عنصر أو كلمة مفتاحية واحدة غير مدعومة ولم تُعرض|عنصران أو كلمتان مفتاحيتان غير مدعومة ولم تُعرض|# عناصر أو كلمات مفتاحية غير مدعومة ولم تُعرض|# عنصرًا أو كلمة مفتاحية غير مدعومة ولم تُعرض|# عنصر أو كلمة مفتاحية غير مدعومة ولم تُعرض}: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n|عنصر واحد يشير إلى عقدة غير موجودة ولم يُعرض|عنصران يشيران إلى عقد غير موجودة ولم يُعرضا|# عناصر تشير إلى عقد غير موجودة ولم تُعرض|# عنصرًا يشير إلى عقد غير موجودة ولم يُعرض|# عنصر يشير إلى عقد غير موجودة ولم يُعرض}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "لم تُعدَّل الأوقات وفق التوقيت الصيفي للمنطقة الزمنية {zone}، وقد يكون الفارق ساعة واحدة"

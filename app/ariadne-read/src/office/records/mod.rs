@@ -1,11 +1,13 @@
-//! 数据文件：SQLite、Access、DBF、Parquet、Arrow，和 SPSS、Stata、SAS、R 的数据。一张表一张工作表，第一行是列名，和电子表格一样翻看、
+//! 数据文件：SQLite、Access、DBF、Parquet、Arrow、ORC、Avro，和 SPSS、Stata、SAS、R 的数据。一张表一张工作表，第一行是列名，和电子表格一样翻看、
 //! 查找、复制。翻到哪儿读哪儿，几千万行也马上能看。
 
-mod access;
+pub(crate) mod access;
+mod avro;
 pub(crate) mod coded;
 mod columns;
 mod dbf;
 mod dta;
+mod orc;
 mod rdata;
 mod sas;
 mod sav;
@@ -161,6 +163,10 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         columns::parquet(source, stem)
     } else if columns::is_arrow(bytes) {
         columns::arrow(source, stem)
+    } else if avro::is_avro(bytes) {
+        avro::open(source, stem)
+    } else if orc::is_orc(bytes) || orc::is_cut(bytes) && crate::extension(source.path()) == "orc" {
+        orc::open(source, stem)
     } else if sav::is_sav(bytes) {
         sav::open(source, stem)
     } else if dta::is_dta(bytes) {

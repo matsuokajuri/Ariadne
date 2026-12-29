@@ -1793,6 +1793,10 @@ msgstr "無法使用 Microsoft Edge 編排版面，Mermaid 圖表以原文顯示
 msgid "文件过大，按纯文本显示"
 msgstr "檔案過大，以純文字顯示"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n} 個程式碼區塊未執行，僅顯示程式碼，不顯示執行結果"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "無法使用 Microsoft Edge 繪製圖表，目前顯示檔案原始碼"
@@ -7930,3 +7934,47 @@ msgstr "標題 {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "標題 {n}，視角 {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "找不到作為背景的檔案：{names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "軟體"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "節點數"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "元素數"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "計算結果"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "群組"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "有限元素網格"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "找不到引入的檔案 {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n} 個元素或關鍵字不受支援，未顯示：{names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} 個元素參照了不存在的節點，未顯示"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "時間未依時區 {zone} 的日光節約時間調整，可能相差一小時"

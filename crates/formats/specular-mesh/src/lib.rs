@@ -145,7 +145,7 @@ pub enum MeshFormat {
     Md2,
     /// MilkShape 3D (`.ms3d`).
     Ms3d,
-    /// MagicaVoxel (`.vox`): voxels as cubes.
+    /// Voxels as cubes: MagicaVoxel (`.vox`), Qubicle (`.qb`), binvox (`.binvox`).
     Vox,
     /// Minecraft buildings (`.schem`, `.schematic`, `.litematic`, `.nbt`, `.mcstructure`).
     Blocks,
@@ -289,7 +289,7 @@ impl MeshFormat {
             MeshFormat::Alembic => &["abc"],
             MeshFormat::Md2 => &["md2"],
             MeshFormat::Ms3d => &["ms3d"],
-            MeshFormat::Vox => &["vox"],
+            MeshFormat::Vox => &["vox", "qb", "binvox"],
             MeshFormat::Blocks => &["schem", "schematic", "litematic", "mcstructure", "nbt"],
             MeshFormat::Ac3d => &["ac", "ac3d"],
             MeshFormat::DirectX => &["x"],

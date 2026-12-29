@@ -1793,6 +1793,10 @@ msgstr "Nie można użyć programu Microsoft Edge do utworzenia układu. Diagram
 msgid "文件过大，按纯文本显示"
 msgstr "Plik jest zbyt duży i jest wyświetlany jako zwykły tekst"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "Bloki kodu, których nie uruchomiono: {n}; wyświetlany jest tylko kod, bez wyników"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Nie można użyć programu Microsoft Edge do narysowania diagramu. Wyświetlany jest kod źródłowy pliku"
@@ -7930,3 +7934,47 @@ msgstr "Tytuł {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Tytuł {n}, ujęcie {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Nie znaleziono plików użytych jako tło: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Oprogramowanie"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Liczba węzłów"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Liczba elementów"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Wynik obliczeń"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Grupy"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Siatka elementów skończonych"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "Nie znaleziono dołączonego pliku {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "Nieobsługiwane i niewyświetlone elementy lub słowa kluczowe ({n}): {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "Niewyświetlone elementy odwołujące się do nieistniejących węzłów: {n}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Godziny nie uwzględniają czasu letniego w strefie czasowej {zone} i mogą różnić się o godzinę"

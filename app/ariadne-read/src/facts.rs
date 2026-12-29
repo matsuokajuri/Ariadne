@@ -297,7 +297,7 @@ pub fn size(path: &Path, s: &dyn Session) -> String {
     let own = s.source().len() as u64;
     // 从影碟的目录文件打开的，说的是影片。
     let index = |m: &std::fs::Metadata| {
-        m.len() < own && specular_video::disc::kind(s.source().bytes()).is_some()
+        m.len() < own && s.source().bytes().starts_with(specular_decode::DISC_MAGIC)
     };
     let disk = std::fs::metadata(path).ok();
     let disk = disk.filter(|m| m.is_file() && !index(m));

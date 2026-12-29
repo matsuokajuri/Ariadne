@@ -482,6 +482,7 @@ dependencies = [
  "sha2 0.11.1",
  "skrifa 0.44.0",
  "specular-archive",
+ "specular-blend",
  "specular-cad",
  "specular-cfb",
  "specular-color",

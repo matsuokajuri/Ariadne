@@ -36,6 +36,8 @@ specular-mesh = { path = "../../crates/formats/specular-mesh" }
 acadrust = { version = "0.6.9", default-features = false }
 memchr = "2"
 specular-cad = { path = "../../crates/formats/specular-cad" }
+# 自己叠图层的（.mdp）：混合模式和别的带图层的图片用同一份。
+specular-blend = { path = "../../crates/formats/specular-blend" }
 specular-drawpage = { path = "../../crates/formats/specular-drawpage" }
 # 和电子书用的是同一套排字库。
 parley = "0.11"

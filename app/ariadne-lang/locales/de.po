@@ -1793,6 +1793,10 @@ msgstr "Microsoft Edge kann für das Layout nicht verwendet werden. Mermaid-Diag
 msgid "文件过大，按纯文本显示"
 msgstr "Die Datei ist zu groß und wird als reiner Text angezeigt"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n|# Codeblock wurde|# Codeblöcke wurden} nicht ausgeführt; nur der Code wird angezeigt, nicht die Ergebnisse"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Microsoft Edge kann zum Zeichnen des Diagramms nicht verwendet werden. Hier ist der Quelltext der Datei zu sehen"
@@ -7930,3 +7934,47 @@ msgstr "Titel {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Titel {n}, Blickwinkel {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Als Hintergrund verwendete Dateien nicht gefunden: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Software"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Knoten"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Elemente"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Berechnungsergebnis"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Gruppen"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Finite-Elemente-Netz"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "Die eingebundene Datei {name} wurde nicht gefunden"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n|# Element oder Schlüsselwort wird nicht unterstützt und nicht angezeigt|# Elemente oder Schlüsselwörter werden nicht unterstützt und nicht angezeigt}: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n|# Element verweist auf nicht vorhandene Knoten und wird nicht angezeigt|# Elemente verweisen auf nicht vorhandene Knoten und werden nicht angezeigt}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Zeiten sind nicht an die Sommerzeit der Zeitzone {zone} angepasst und können um eine Stunde abweichen"

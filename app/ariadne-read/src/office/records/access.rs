@@ -409,7 +409,7 @@ fn moment(d: &DateTime, clock: bool) -> String {
 }
 
 /// 带格式的长文本是一段 HTML：只要字，一段一行。
-fn untagged(s: &str) -> String {
+pub(crate) fn untagged(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
     while let Some((text, more)) = rest.split_once('<') {

@@ -155,6 +155,13 @@ fn count(t: &Topic) -> usize {
     1 + t.kids.iter().map(count).chain(more).sum::<usize>()
 }
 
+/// MindNode 的 `contents.xml`。
+pub fn is_node(source: &Source) -> bool {
+    let named = |n: &std::ffi::OsStr| n.eq_ignore_ascii_case("contents.xml");
+    let has = |w: &[u8]| memchr::memmem::find(source.bytes(), w).is_some();
+    source.path().file_name().is_some_and(named) && has(b"mindMaps") && has(b"mainNode")
+}
+
 /// `None`：内容不是思维导图。
 pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
     let book = match read::book(source.bytes(), ext)? {

@@ -15,21 +15,29 @@ pub enum Clip {
     Within(Range<usize>),
     /// 旁边的影片。
     Beside(PathBuf),
+    /// 和照片装在同一个文件里（`.livp`）。
+    Packed,
 }
 
 impl Clip {
     /// 在哪个文件里。
     pub fn file<'a>(&'a self, photo: &'a Path) -> &'a Path {
         match self {
-            Clip::Within(_) => photo,
+            Clip::Within(_) | Clip::Packed => photo,
             Clip::Beside(p) => p,
         }
     }
 
     /// 从那个文件里取出短片；照片换过、短了，取不出来。
     pub fn part(&self, whole: Source) -> Option<Source> {
-        let Clip::Within(at) = self else {
-            return Some(whole);
+        let at = match self {
+            Clip::Within(at) => at,
+            Clip::Beside(_) => return Some(whole),
+            Clip::Packed => {
+                let film = ariadne_read::live_photo::film(whole.bytes())?;
+                let name = whole.path().with_extension("mov");
+                return Some(Source::from_vec(name, film));
+            }
         };
         let name = whole.path().with_extension("mp4");
         let whole = Arc::new(whole);
@@ -38,8 +46,14 @@ impl Clip {
     }
 }
 
-/// 照片带着的短片。
-pub fn clip(s: &dyn Session) -> Option<Clip> {
+/// 照片带着的短片。`photo` 是用户打开的那个文件。
+pub fn clip(photo: &Path, s: &dyn Session) -> Option<Clip> {
+    if photo
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("livp"))
+    {
+        return Some(Clip::Packed);
+    }
     let (b, path) = (s.source().bytes(), s.source().path());
     if !specular_video::may_have_motion(path) || s.animation().is_some() {
         return None;

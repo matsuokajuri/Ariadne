@@ -127,6 +127,38 @@ fn every_program_gives_the_same_tree() {
 }
 
 #[test]
+fn of_mindnode() {
+    let one = |id: &str, title: &str, more: &str| {
+        format!(
+            "<dict><key>nodeID</key><string>{id}</string><key>title</key><dict><key>text</key><string>{title}</string></dict>{more}</dict>"
+        )
+    };
+    let p = "&lt;p style='color: rgba(0, 0, 0, 1.000000);'&gt;A &amp;amp; B&lt;/p&gt;";
+    let kid = one(
+        "k",
+        "kid",
+        "<key>task</key><dict><key>state</key><integer>2</integer></dict><key>note</key><dict><key>text</key><string>&lt;p&gt;n&lt;/p&gt;</string></dict>",
+    );
+    let top = one("t", p, &format!("<key>subnodes</key><array>{kid}</array>"));
+    let map = |n: &str| format!("<dict><key>mainNode</key>{n}</dict>");
+    let text = format!(
+        "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>canvas</key><dict><key>mindMaps</key><array>{}{}</array><key>crossConnections</key><array><dict><key>startNodeID</key><string>t</string><key>endNodeID</key><string>k</string></dict></array></dict></dict></plist>",
+        map(&top),
+        map(&one("o", "other", ""))
+    );
+    let b = read::book(text.as_bytes(), "mindnode").unwrap().unwrap();
+    let s = &b.sheets[0];
+    assert_eq!(shape(&s.root), "A & B(kid)");
+    assert_eq!(s.root.kids[0].note, "n");
+    assert_eq!(s.root.kids[0].marks[0].0, "☑");
+    assert_eq!((s.loose.len(), s.links.len()), (1, 1));
+    let packed = zip(&[("contents.xml", &text)]);
+    assert_eq!(book(&packed, "mindnode").sheets.len(), 1);
+    let own = |n: &str| Source::from_vec(n, text.clone().into_bytes());
+    assert!(is_node(&own("x.mindnode/contents.xml")) && !is_node(&own("a.xml")));
+}
+
+#[test]
 fn a_map_is_drawn() {
     if web::typesetter().is_none() {
         return;

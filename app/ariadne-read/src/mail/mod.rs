@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use specular_core::Source;
-use specular_decode::{ContentsEntry, Result, Session};
+use specular_decode::{ContentsEntry, Format, Result, Session};
 
 use crate::web::{self, Batch, Paper};
 use sealed::open as sealed;
@@ -385,6 +385,8 @@ struct Job<'a> {
     lost: Mutex<HashSet<String>>,
     /// 换过格式的图片。
     made: Mutex<HashMap<(usize, usize), Option<Picture>>>,
+    /// 纸多大由网页自己定的，怎么印。
+    how: Option<Value>,
 }
 
 /// 网页排多宽（CSS 像素）；信里的内容更宽时照它的，但有个头。
@@ -436,6 +438,9 @@ impl Batch for Job<'_> {
     }
 
     fn paper(&self, _: usize, seen: &Value) -> Paper {
+        if let Some(how) = &self.how {
+            return Paper::Print(how.clone());
+        }
         let n = |i: usize| seen[i].as_f64();
         let wide = n(0).unwrap_or(WIDTH).ceil().clamp(WIDTH, WIDEST);
         // 有底色的铺满，免得露出白条。
@@ -454,10 +459,16 @@ impl Batch for Job<'_> {
     }
 }
 
-pub fn print(
+pub fn print(source: &Arc<Source>, pages: &[Page], told: Vec<String>) -> Result<Arc<dyn Session>> {
+    print_on(source, pages, told, None)
+}
+
+/// 同上；`how` 是 `Page.printToPDF` 的参数，有的话照它印，目录用印出来的标题。
+pub fn print_on(
     source: &Arc<Source>,
     pages: &[Page],
     mut told: Vec<String>,
+    how: Option<Value>,
 ) -> Result<Arc<dyn Session>> {
     let setter = web::typesetter();
     let setter =
@@ -466,8 +477,20 @@ pub fn print(
         pages,
         lost: Mutex::default(),
         made: Mutex::default(),
+        how,
     };
     let pdfs = setter.print_all(pages.len(), &job)?;
+    // 目录在每一份自己的书签里。
+    let marks = |pdf: &Vec<u8>| {
+        let own = Source::from_vec(source.path().with_extension("pdf"), pdf.clone());
+        let s = crate::registry().open_as(Arc::new(own), Format::Pdf).ok();
+        s.and_then(|s| s.contents())
+            .map_or_else(Vec::new, |c| c.to_vec())
+    };
+    let marks: Vec<Vec<ContentsEntry>> = match job.how {
+        Some(_) => pdfs.iter().flatten().map(marks).collect(),
+        None => Vec::new(),
+    };
     // 一份也不会是空白的；真有，它的目录也不要。
     let titles: Vec<_> = (pages.iter().zip(&pdfs))
         .filter(|p| p.1.is_some())
@@ -479,6 +502,15 @@ pub fn print(
     };
     let (inner, starts) = crate::chain::bind(source, parts)?;
     web::printed(source, web::tagged());
+    let marks = marks
+        .into_iter()
+        .zip(starts.clone())
+        .flat_map(|(all, from)| {
+            all.into_iter().map(move |e| ContentsEntry {
+                page: e.page.map(|p| p + from),
+                ..e
+            })
+        });
     let contents = titles.into_iter().zip(starts).flat_map(|(all, page)| {
         all.into_iter().map(move |(title, depth)| ContentsEntry {
             title: title.as_str().into(),
@@ -496,7 +528,7 @@ pub fn print(
             n = lost.len()
         ));
     }
-    let contents = contents.collect();
+    let contents = contents.chain(marks).collect();
     Ok(crate::office::covered(source, inner, contents, told))
 }
 

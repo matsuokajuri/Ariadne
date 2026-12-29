@@ -464,6 +464,8 @@ pub const IMAGE_TYPES: &[(&str, &[&str])] = &[
     ("model/x-md2", &["md2"]),
     ("model/x-ms3d", &["ms3d"]),
     ("model/x-magicavoxel", &["vox"]),
+    ("model/x-qubicle", &["qb"]),
+    ("model/x-binvox", &["binvox"]),
     ("application/x-minecraft-schem", &["schem"]),
     ("application/x-minecraft-schematic", &["schematic"]),
     ("application/x-minecraft-litematic", &["litematic"]),

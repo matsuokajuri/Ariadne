@@ -21,6 +21,7 @@ use super::xml::{El, Package};
 use crate::remarks;
 pub(super) use draw::put_picture;
 use draw::{Canvas, Sink, area};
+pub(super) use font::Font;
 use res::{Res, find};
 
 /// 一毫米有多少点。

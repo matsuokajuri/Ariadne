@@ -1793,6 +1793,10 @@ msgstr "Microsoft Edge can’t be used for layout. Mermaid diagrams are shown as
 msgid "文件过大，按纯文本显示"
 msgstr "The file is too large and is shown as plain text"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n|# code block was|# code blocks were} not run; only the code is shown, not the results"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Microsoft Edge can’t be used to draw the diagram. The file’s source is shown"
@@ -7930,3 +7934,47 @@ msgstr "Title {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Title {n}, angle {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Files used as page backgrounds not found: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Software"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Nodes"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Elements"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Result"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Groups"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Finite element mesh"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "The included file {name} was not found"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n|# element or keyword is not supported and is not shown|# elements or keywords are not supported and are not shown}: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n|# element refers to nodes that do not exist and is not shown|# elements refer to nodes that do not exist and are not shown}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Times are not adjusted for daylight saving time in the {zone} time zone and may be off by one hour"

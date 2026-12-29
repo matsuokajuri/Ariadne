@@ -1793,6 +1793,10 @@ msgstr "Impossible d’utiliser Microsoft Edge pour la mise en page. Les diagram
 msgid "文件过大，按纯文本显示"
 msgstr "Le fichier est trop volumineux ; il est affiché en texte brut"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n|# bloc de code n’a pas été exécuté|# blocs de code n’ont pas été exécutés} ; seul le code est affiché, pas les résultats"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Impossible d’utiliser Microsoft Edge pour dessiner le diagramme. Le code source du fichier est affiché"
@@ -7930,3 +7934,47 @@ msgstr "Titre {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Titre {n}, angle {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Fichiers utilisés comme arrière-plan introuvables : {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Logiciel"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Nœuds"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Éléments"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Résultat du calcul"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Groupes"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Maillage par éléments finis"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "Le fichier inclus {name} est introuvable"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n|# élément ou mot-clé non pris en charge, non affiché|# éléments ou mots-clés non pris en charge, non affichés} : {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n|# élément fait référence à des nœuds inexistants et n’est pas affiché|# éléments font référence à des nœuds inexistants et ne sont pas affichés}"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Les heures ne sont pas ajustées à l’heure d’été du fuseau horaire {zone} et peuvent différer d’une heure"

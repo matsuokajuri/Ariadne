@@ -1,19 +1,34 @@
-//! Models made of cubes: MagicaVoxel scenes ([`magica`]) and Minecraft buildings
-//! ([`blocks`]). Both fill [`Cells`], whose outside becomes faces here.
+//! Models made of cubes: MagicaVoxel scenes ([`magica`]), Qubicle and binvox ([`boxes`]) and
+//! Minecraft buildings ([`blocks`]). All fill [`Cells`], whose outside becomes faces here.
 
 mod blocks;
+mod boxes;
 mod magica;
 mod nbt;
 mod shapes;
 mod tints;
 
 pub(crate) use blocks::read_blocks;
-pub(crate) use magica::{is_vox, read_vox};
+
+/// Whether the first bytes are a voxel file's (Qubicle's have no signature).
+pub(crate) fn is_vox(d: &[u8]) -> bool {
+    magica::is_vox(d) || boxes::is_binvox(d)
+}
+
+pub(crate) fn read_vox(d: &[u8], limits: &Limits) -> Result<Mesh> {
+    if magica::is_vox(d) {
+        magica::read_vox(d, limits)
+    } else if boxes::is_binvox(d) {
+        boxes::read_binvox(d, limits)
+    } else {
+        boxes::read_qb(d, limits)
+    }
+}
 
 use std::collections::HashMap;
 
 use crate::builder::Builder;
-use crate::{Material, Result};
+use crate::{Limits, Material, Mesh, Result};
 
 /// What a cube looks like.
 #[derive(Clone, Copy, PartialEq, Debug)]

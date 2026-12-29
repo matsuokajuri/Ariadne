@@ -294,6 +294,7 @@ pub fn meta_of(s: &dyn Session) -> Meta {
         | Format::Brep
         | Format::Acis
         | Format::FreeCad
+        | Format::Resin
         | Format::Dwg
         | Format::Nifti
         | Format::Analyze

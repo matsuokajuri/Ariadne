@@ -242,6 +242,16 @@ const SLICER: &[&str] = &[
     "ideamaker",
 ];
 
+/// 光固化打印的切片软件。
+const RESIN: &[&str] = &[
+    "chitubox",
+    "lychee",
+    "photonworkshop",
+    "photon workshop",
+    "satellite",
+    "uvtools",
+];
+
 /// 绣花软件。
 const STITCH: &[&str] = &[
     "wilcom",
@@ -363,7 +373,19 @@ erf rwl x3f ",
     ),
     craft(" eml msg emlx oft ics vcs vcf vcard ", MAIL),
     craft(" xmind ", &["xmind"]),
+    craft(" xopp xoj ", &["xournal"]),
+    craft(
+        " fdx fountain spmd fadein highland celtx ",
+        &["final draft", "fade in", "trelby", "beat", "celtx"],
+    ),
+    craft(" fdx fountain spmd ", CODE),
+    craft(" rmd qmd ", &["rstudio", "positron"]),
+    craft(" rmd qmd jmd ", CODE),
+    craft(" mlx ", &["matlab"]),
     craft(" mmap mmat ", &["mindmanager"]),
+    craft(" emmx ", &["mindmaster", "edrawmind"]),
+    craft(" eddx ", &["edrawmax"]),
+    craft(" mdp ", &["medibangpaintpro", "medibang", "firealpaca"]),
     craft(" mm ", &["freeplane", "freemind"]),
     craft(" mm opml km ics vcf eml ", CODE),
     craft(
@@ -409,6 +431,29 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     ),
     craft(" gcode gco bgcode 3mf ", SLICER),
     craft(" gcode gco ngc tap cnc ", CODE),
+    craft(" sl1 sl1s ", &["prusa-slicer", "prusaslicer", "uvtools"]),
+    craft(" ctb cbddlp photon goo prz cws ", RESIN),
+    craft(" lbrn lbrn2 ", &["lightburn"]),
+    craft(" msh ", &["gmsh"]),
+    craft(" inp ", &["abaqus"]),
+    craft(" nas ", &["patran", "femap", "hypermesh"]),
+    craft(" k ", &["lsprepost", "ls-prepost", "hypermesh"]),
+    craft(" unv ", &["salome", "gmsh"]),
+    craft(" twb twbx ", &["tableau"]),
+    craft(" qb ", &["qubicle"]),
+    craft(" grd ", &["surfer"]),
+    craft(" pdbqt pqr cml ", &["avogadro", "pymol", "chimerax", "vmd"]),
+    craft(" vasp cif ", &["vesta"]),
+    craft(" gjf ", &["gview", "gaussview", "avogadro"]),
+    craft(" res ", &["olex2", "shelxle"]),
+    craft(
+        " msh inp nas k cdb unv su2 pdbqt pqr cml vasp gjf res ",
+        CODE,
+    ),
+    craft(
+        " pws pw0 pwx dl2p pwmo pwma pwms pwmx pmx2 pwmb pmsq pm3 pm3m pm3r pm3n pm4n pm5 pm5s m5sp px6s ",
+        RESIN,
+    ),
     craft(" las laz pcd xyz e57 ", CLOUD),
     craft(" dwg dxf dwt dws ", PLAN),
     craft(" dwf dwfx ", &["designreview"]),

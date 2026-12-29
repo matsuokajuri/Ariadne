@@ -1793,6 +1793,10 @@ msgstr "Không thể dùng Microsoft Edge để dàn trang. Biểu đồ Mermaid
 msgid "文件过大，按纯文本显示"
 msgstr "Tệp quá lớn nên được hiển thị dưới dạng văn bản thuần"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n} khối mã chưa được chạy; chỉ hiển thị mã, không hiển thị kết quả"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Không thể dùng Microsoft Edge để vẽ biểu đồ. Hiện hiển thị mã nguồn của tệp"
@@ -7930,3 +7934,47 @@ msgstr "Tiêu đề {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Tiêu đề {n}, góc quay {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Không tìm thấy các tệp dùng làm nền: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Phần mềm"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Số nút"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Số phần tử"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Kết quả tính toán"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Nhóm"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Lưới phần tử hữu hạn"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "Không tìm thấy tệp được nhúng {name}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n} phần tử hoặc từ khóa không được hỗ trợ, không hiển thị: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} phần tử tham chiếu đến nút không tồn tại, không hiển thị"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Thời gian chưa được điều chỉnh theo giờ mùa hè của múi giờ {zone} và có thể lệch một giờ"

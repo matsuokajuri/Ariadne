@@ -20,6 +20,7 @@ pub mod annotate;
 mod appear;
 mod binding;
 mod cmaps;
+pub mod embed;
 pub mod eps;
 #[doc(hidden)]
 pub mod fixture;

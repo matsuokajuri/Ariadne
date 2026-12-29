@@ -1,0 +1,12 @@
+<?xml version="1.0" standalone="no"?>
+<xournal creator="Xournal++ 1.2.3" fileversion="4">
+<title>Xournal++ document - see https://xournalpp.github.io/</title>
+<page width="400" height="300"><background type="solid" color="#ffffffff" style="lined"/><layer>
+<stroke tool="pen" color="#000000ff" width="1.41 2 3">40 60 80 70 120 40</stroke>
+<stroke tool="highlighter" color="#ffff007f" width="14">40 60 120 60</stroke>
+<text font="Sans" size="14" x="220" y="180" color="#3333ccff">Hello &lt;b&gt;
+第二行</text></layer></page>
+<page width="200" height="100"><background type="pdf" domain="absolute" filename="C:/somewhere/slides.pdf" pageno="1ll"/><layer/></page>
+<page width="200" height="100"><background type="pdf" pageno="9ll"/><layer/></page>
+<page width="200" height="100"><background type="pixmap" domain="absolute" filename="gone.png"/><layer/></page>
+</xournal>

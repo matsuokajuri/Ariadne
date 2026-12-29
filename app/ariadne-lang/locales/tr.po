@@ -1793,6 +1793,10 @@ msgstr "Düzen için Microsoft Edge kullanılamıyor. Mermaid diyagramları özg
 msgid "文件过大，按纯文本显示"
 msgstr "Dosya çok büyük olduğundan düz metin olarak gösteriliyor"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n} kod bloğu çalıştırılmadı; yalnızca kod gösteriliyor, sonuçlar gösterilmiyor"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Diyagramı çizmek için Microsoft Edge kullanılamıyor. Şu anda dosyanın kaynağı gösteriliyor"
@@ -7930,3 +7934,47 @@ msgstr "Başlık {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Başlık {n}, açı {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Arka plan olarak kullanılan dosyalar bulunamadı: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Yazılım"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Düğüm sayısı"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Eleman sayısı"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Hesaplama sonucu"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Gruplar"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Sonlu eleman ağı"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "Dahil edilen {name} dosyası bulunamadı"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n} eleman veya anahtar sözcük desteklenmiyor, gösterilmedi: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} eleman var olmayan düğümlere başvuruyor, gösterilmedi"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Saatler {zone} saat diliminin yaz saatine göre ayarlanmamıştır ve bir saat farklı olabilir"

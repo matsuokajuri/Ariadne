@@ -1793,6 +1793,10 @@ msgstr "লেআউটের জন্য Microsoft Edge ব্যবহার 
 msgid "文件过大，按纯文本显示"
 msgstr "ফাইলটি অনেক বড়, তাই সাধারণ পাঠ্য হিসেবে দেখানো হচ্ছে"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n}টি কোড ব্লক চালানো হয়নি; শুধু কোড দেখানো হচ্ছে, ফলাফল নয়"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "চিত্রটি আঁকতে Microsoft Edge ব্যবহার করা যাচ্ছে না। এখানে ফাইলের সোর্স দেখানো হয়েছে"
@@ -7930,3 +7934,47 @@ msgstr "শিরোনাম {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "শিরোনাম {n}, কোণ {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "পটভূমি হিসেবে ব্যবহৃত ফাইল পাওয়া যায়নি: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "সফটওয়্যার"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "নোডের সংখ্যা"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "এলিমেন্টের সংখ্যা"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "গণনার ফলাফল"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "গ্রুপ"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "ফাইনাইট এলিমেন্ট মেশ"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "অন্তর্ভুক্ত ফাইল {name} পাওয়া যায়নি"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n}টি এলিমেন্ট বা কীওয়ার্ড সমর্থিত নয়, দেখানো হয়নি: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n}টি এলিমেন্ট অস্তিত্বহীন নোড উল্লেখ করে, দেখানো হয়নি"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "{zone} সময় অঞ্চলের ডেলাইট সেভিং অনুযায়ী সময় সমন্বয় করা হয়নি; এক ঘণ্টার পার্থক্য থাকতে পারে"

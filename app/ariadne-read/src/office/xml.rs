@@ -452,7 +452,9 @@ fn plain(e: &El) -> El {
 }
 
 pub fn truth(v: &str) -> bool {
-    !matches!(v, "0" | "false" | "off" | "none" | "f" | "no")
+    // 规范只有小写的；别的软件写 `False` 的也有。
+    let no = ["0", "false", "off", "none", "f", "no"];
+    !no.iter().any(|n| n.eq_ignore_ascii_case(v))
 }
 
 pub fn number(v: &str) -> Option<f64> {

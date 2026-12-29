@@ -396,7 +396,9 @@ pub fn note(s: &dyn Session) -> Option<String> {
         return Some(tf!("{n} 层", n = grouped(l.len() as u64)));
     }
     if let Some(m) = s.mesh() {
-        Some(tf!("{n} 个面", n = grouped(m.mesh.triangle_count() as u64)))
+        // 画线用的细管不算。
+        let faces = m.mesh.triangle_count() - m.mesh.thin.triangles;
+        (faces > 0).then(|| tf!("{n} 个面", n = grouped(faces as u64)))
     } else if let Some(m) = s.points() {
         Some(tf!("{n} 个点", n = grouped(m.loading.info.total)))
     } else if let Some(m) = s.splats() {

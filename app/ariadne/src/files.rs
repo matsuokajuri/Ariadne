@@ -85,7 +85,7 @@ pub const PICTURE: &[Part] = &[
     part(
         key!("常用格式"),
         key!("图片"),
-        " jpg jpeg png webp heic heif avif gif bmp tif tiff svg ico jxl ",
+        " jpg jpeg png webp heic heif livp avif gif bmp tif tiff svg ico jxl ",
     ),
     part(
         key!("相机 RAW"),
@@ -96,7 +96,7 @@ erf rwl x3f ",
     part(
         key!("绘图和设计软件"),
         key!("设计文件"),
-        " psd psb psp pspimage xcf kra ora pdn procreate ase aseprite afphoto afdesign xd ",
+        " psd psb psp pspimage xcf kra ora pdn mdp procreate ase aseprite afphoto afdesign xd ",
     ),
     part(
         key!("矢量图"),
@@ -144,7 +144,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 enex pub indd indt idml idms icml mpp mpt mpx xer gan planner ",
+        " one onetoc2 enex goodnotes xopp xoj fdx fountain spmd fadein highland celtx pub indd indt idml idms icml mpp mpt mpx xer gan planner twb twbx ",
     ),
     part(
         key!("绘图和公式"),
@@ -159,7 +159,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("思维导图"),
         key!("思维导图"),
-        " xmind mmap mmat mm km opml smmx itmz ",
+        " xmind mindnode mmap mmat mm km opml smmx itmz emmx ",
     ),
     part(key!("棋谱"), key!("棋谱"), " pgn sgf kif kifu csa xqf "),
 ];
@@ -170,26 +170,27 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
-3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d vox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
-sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt ",
+3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d vox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt \
+msh inp nas unv su2 cdb k ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
     part(
         key!("分子和晶体"),
         key!("分子结构"),
-        " pdb cif mol mol2 sdf gro cdxml cdx ",
+        " pdb pdbqt pqr cif mol mol2 sdf gro cml vasp gjf res cdxml cdx ",
     ),
     part(
         key!("图纸和图表"),
         key!("图纸"),
         " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
-mmd mermaid plt hpgl ",
+mmd mermaid eddx plt hpgl ",
     ),
     part(
         key!("地图和轨迹"),
         key!("地图"),
-        " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea ",
+        " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea grd ",
     ),
     part(
         key!("文件类型", "字体"),
@@ -204,7 +205,7 @@ mmd mermaid plt hpgl ",
     part(
         key!("打印和加工路径"),
         key!("打印和加工路径"),
-        " gcode gco bgcode ngc tap cnc ",
+        " gcode gco bgcode ngc tap cnc lbrn lbrn2 sl1 sl1s ctb cbddlp photon goo prz cws pws pw0 pwx dl2p pwmo pwma pwms pwmx pmx2 pwmb pmsq pm3 pm3m pm3r pm3n pm4n pm5 pm5s m5sp px6s ",
     ),
     part(
         key!("绣花图案"),
@@ -224,12 +225,12 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex bib ini ",
+        " txt text md markdown rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex bib ini ",
     ),
     part(
         key!("数据"),
         key!("数据"),
-        " csv tsv json jsonl xml yaml yml toml plist ipynb ",
+        " csv tsv json jsonl xml yaml yml toml plist ipynb mlx ",
     ),
     part(
         key!("网页"),
@@ -239,7 +240,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("数据库和数据表"),
         key!("数据"),
-        " mdb accdb sqlite sqlite3 db3 dbf parquet feather arrow ",
+        " mdb accdb sqlite sqlite3 db3 dbf parquet feather arrow avro orc ",
     ),
     part(
         key!("统计软件的数据"),

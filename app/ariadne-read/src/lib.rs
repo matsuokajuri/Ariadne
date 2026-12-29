@@ -25,6 +25,7 @@ mod emoji;
 #[cfg(windows)]
 mod envelope;
 mod facts;
+mod fem;
 pub mod fields;
 pub mod flash;
 mod fonts;
@@ -33,14 +34,19 @@ mod icons;
 mod keys;
 mod letters;
 mod lexer;
+mod lightburn;
 pub mod links;
+mod live;
+pub mod live_photo;
 mod lzx;
 mod mail;
 mod markdown;
 mod markup;
+mod mdp;
 mod mermaid;
 mod metafile;
 mod mind;
+mod molecule;
 mod names;
 pub mod office;
 mod page;
@@ -51,9 +57,12 @@ pub mod pixels;
 mod plain;
 mod plist;
 mod postscript;
+mod quarto;
 mod remarks;
+mod resin;
 mod saved;
 pub mod scratch;
+mod screenplay;
 mod shape;
 mod shelf;
 mod shortcut;
@@ -62,6 +71,7 @@ mod slices;
 pub mod solid;
 mod stitch;
 mod substitute;
+mod surfer;
 mod terminal;
 mod tone;
 mod torrent;
@@ -365,17 +375,22 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "xml" if is_named_svg(source.bytes()) => as_text(source),
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
+        "grd" if surfer::sniff(source.bytes()) => Some(surfer::open(source)),
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
         "dwf" | "w2d" => dwf::open(source),
         "dwfx" => dwf::open_xps(source),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
         _ if winhelp::sniff(source.bytes()) => Some(winhelp::open(source)),
         "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
+        "textpack" => markdown::open_pack(source),
         // 同名的游戏模型是二进制的，交给上游。
         "mdx" if !source.bytes().starts_with(b"MDLX") => markdown::open(source),
         "mdl" if !source.bytes().starts_with(b"ID") => as_text(source),
         "smd" if !source.bytes().trim_ascii_start().starts_with(b"version") => as_text(source),
+        e if quarto::is(e) => markdown::open_quarto(source),
         "ipynb" => markdown::open_notebook(source),
+        "mlx" => live::open(source),
+        "m" if live::is_plain(source.bytes()) => live::open(source),
         "webarchive" => saved::open_webarchive(source),
         "maff" => Some(saved::open_maff(source)),
         _ if plist::is_binary(source.bytes()) => saved::open_list(source),
@@ -388,20 +403,28 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 多半是地图；写成 graph [ … ] 的是图。
         "gml" => drawn_or_text(source, Format::Graph),
         "torrent" => torrent::open(source),
+        "lbrn" | "lbrn2" => lightburn::open(source).or_else(|| as_text(source)),
+        e if fem::is(e) => fem::open(source, e),
+        e if molecule::is(e) => molecule::open(source, e),
+        "" if molecule::is_named(path) => molecule::open(source, "vasp"),
+        e if resin::is(e) => resin::open(source, e),
+        e if screenplay::is(e) => screenplay::open(source, e),
         "cdxml" | "cdx" => chem::open(source).or_else(|| as_text(source)),
         e @ ("url" | "webloc" | "desktop") => shortcut::open(source, e).or_else(|| as_text(source)),
         e if tone::is_tone(e) => tone::open(source, e),
         "one" | "onetoc2" => office::onenote::open(source),
         // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
-        "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda" | "rdata" => {
-            office::records::open(source)
-        }
+        "avro" | "orc" | "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda"
+        | "rdata" => office::records::open(source),
         "pub" => office::publisher::open(source),
         "ofd" => office::ofd::open(source),
+        "xopp" | "xoj" => office::xournal::open(source),
         "idml" | "idms" | "icml" | "icma" | "icmt" => {
             office::idml::open(source).or_else(|| as_text(source))
         }
-        e @ ("xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {
+        // MindNode 存成的文件夹里，内容是这个。
+        "xml" if mind::is_node(source) => mind::open(source, "mindnode"),
+        e @ ("mindnode" | "xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {
             mind::open(source, e)
         }
         e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
@@ -416,6 +439,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "epub" | "mobi" | "azw" | "azw3" | "azw4" | "kfx" | "prc" | "fb2" | "umd" | "snb"
         | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
         "tgs" => sticker(source),
+        "livp" => live_photo::open(source),
+        "mdp" => mdp::open(source),
         e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa" | "xqf") => board::open(source, e),
         // 同名的多半是漫画压缩包。
         e @ ("cbr" | "cbl") if board::is_bridge(source.bytes()) => board::open(source, e),

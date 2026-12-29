@@ -7,6 +7,7 @@ use specular_decode::Result;
 
 use super::{Book, DEEPEST, Look, Sheet, Topic, Way};
 use crate::office::xml::{El, Package, parse};
+use crate::plist;
 
 /// `None`：不是这种文件。
 pub fn book(b: &[u8], ext: &str) -> Option<Result<Book>> {
@@ -23,6 +24,19 @@ pub fn book(b: &[u8], ext: &str) -> Option<Result<Book>> {
                 "itmz" => thoughts(&pkg)?,
                 _ => manager(&pkg)?,
             }
+        }
+        "mindnode" => {
+            let own = match b.starts_with(b"PK") {
+                true => {
+                    let pkg = Package::open(b.to_vec())?;
+                    let name = pkg
+                        .files()
+                        .find(|n| n.to_lowercase().ends_with("contents.xml"));
+                    pkg.read(name?)?
+                }
+                false => b.to_vec(),
+            };
+            node(&plist::read(&own)?)?
         }
         "km" => minder(&serde_json::from_str(&text()).ok()?)?,
         "opml" => outline(&parse(&text())?)?,
@@ -644,6 +658,76 @@ fn free_topic(
         }
     }
     t
+}
+
+// --- MindNode ---
+
+/// 属性列表：`canvas` 里有几张图，每张从 `mainNode` 起一层套一层。字是一小段 HTML。
+fn node(v: &plist::Value) -> Option<Book> {
+    let canvas = v.get("canvas").unwrap_or(v);
+    let mut sheets: Vec<Sheet> = (canvas.get("mindMaps")?.list().iter())
+        .filter_map(|m| {
+            Some(Sheet {
+                root: node_topic(m.get("mainNode")?, 0),
+                ..Sheet::default()
+            })
+        })
+        .collect();
+    // 几张图在同一块画布上：都放在一页里。
+    let mut first = sheets.drain(..1.min(sheets.len())).next()?;
+    first.loose = sheets.into_iter().map(|s| s.root).collect();
+    let links = canvas.get("crossConnections").map_or(&[][..], |c| c.list());
+    for c in links {
+        let plist::Value::Dict(all) = c else { continue };
+        // 两头的号码叫什么，几个版本不一样。
+        let end = |word: &str| {
+            let own = |(k, v): &&(String, plist::Value)| {
+                k.to_lowercase().contains(word) && v.text().is_some()
+            };
+            Some(all.iter().find(own)?.1.text()?.to_owned())
+        };
+        if let (Some(a), Some(b)) = (end("start"), end("end")) {
+            first.links.push((a, b, node_text(c.get("title"))));
+        }
+    }
+    Some(one(first))
+}
+
+fn node_text(v: Option<&plist::Value>) -> String {
+    let v = v.and_then(|v| v.get("text").or(Some(v)));
+    let html = v.and_then(plist::Value::text).unwrap_or("");
+    crate::office::records::access::untagged(html)
+}
+
+fn node_topic(n: &plist::Value, depth: usize) -> Topic {
+    use plist::Value;
+    let kids = n.get("subnodes").map_or(&[][..], Value::list);
+    let task = n
+        .get("task")
+        .and_then(|t| match t.get("state").unwrap_or(t) {
+            Value::Int(i) => Some(*i),
+            _ => None,
+        });
+    let marks = match task {
+        Some(2) => vec![("☑".to_owned(), "")],
+        Some(1) => vec![("☐".to_owned(), "")],
+        _ => Vec::new(),
+    };
+    Topic {
+        id: n
+            .get("nodeID")
+            .and_then(Value::text)
+            .unwrap_or("")
+            .to_owned(),
+        text: node_text(n.get("title")),
+        note: node_text(n.get("note")),
+        marks,
+        kids: match depth < DEEPEST {
+            true => kids.iter().map(|k| node_topic(k, depth + 1)).collect(),
+            false => Vec::new(),
+        },
+        ..Topic::default()
+    }
 }
 
 // --- MindManager ---

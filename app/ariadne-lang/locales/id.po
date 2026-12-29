@@ -1793,6 +1793,10 @@ msgstr "Microsoft Edge tidak dapat digunakan untuk tata letak. Diagram Mermaid d
 msgid "文件过大，按纯文本显示"
 msgstr "File terlalu besar dan ditampilkan sebagai teks biasa"
 
+#: ariadne-read/src/markdown.rs
+msgid "{n} 个代码块未运行，仅显示代码，不显示运行结果"
+msgstr "{n} blok kode tidak dijalankan; hanya kode yang ditampilkan, bukan hasilnya"
+
 #: ariadne-read/src/mermaid.rs
 msgid "无法使用 Microsoft Edge 绘制图表，当前显示文件源代码"
 msgstr "Microsoft Edge tidak dapat digunakan untuk menggambar diagram. Kode sumber file ditampilkan"
@@ -7930,3 +7934,47 @@ msgstr "Judul {n}"
 #: ariadne/src/disc.rs
 msgid "标题 {n}，视角 {angle}"
 msgstr "Judul {n}, sudut {angle}"
+
+#: ariadne-read/src/office/xournal/mod.rs
+msgid "未找到作为背景的文件：{names}"
+msgstr "Berkas yang dipakai sebagai latar belakang tidak ditemukan: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "软件"
+msgstr "Perangkat lunak"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "节点数"
+msgstr "Jumlah simpul"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "单元数"
+msgstr "Jumlah elemen"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "计算结果"
+msgstr "Hasil perhitungan"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "分组"
+msgstr "Grup"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "有限元网格"
+msgstr "Jaring elemen hingga"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "未找到引入的文件 {name}"
+msgstr "File yang disertakan {name} tidak ditemukan"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元或关键字不受支持，未显示：{names}"
+msgstr "{n} elemen atau kata kunci tidak didukung, tidak ditampilkan: {names}"
+
+#: ariadne-read/src/fem/mod.rs
+msgid "{n} 个单元引用了不存在的节点，未显示"
+msgstr "{n} elemen merujuk ke simpul yang tidak ada, tidak ditampilkan"
+
+#: ariadne-read/src/office/records/orc.rs
+msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
+msgstr "Waktu tidak disesuaikan dengan waktu musim panas di zona waktu {zone} dan mungkin berselisih satu jam"

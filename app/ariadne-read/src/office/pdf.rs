@@ -19,6 +19,11 @@ impl Pdf {
         self.0.len()
     }
 
+    /// 下一个加进来的对象会是几号。
+    pub fn next(&self) -> Id {
+        self.0.len() + 1
+    }
+
     pub fn put(&mut self, id: Id, body: impl Into<Vec<u8>>) {
         self.0[id - 1] = body.into();
     }
