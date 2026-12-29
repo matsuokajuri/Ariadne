@@ -438,7 +438,7 @@ impl Decoder for SoundFileDecoder {
             Format::Ape => &["ape"],
             Format::Mpc => &["mpc", "mp+", "mpp"],
             Format::OggAudio => &["oga", "opus", "spx"],
-            Format::Midi => &["mid", "midi", "kar", "rmi"],
+            Format::Midi => &["mid", "midi", "kar", "rmi", "xmi", "hmi", "hmp", "mus"],
             Format::SoundFont => &["sf2", "sf3"],
             Format::Dls => &["dls"],
             Format::Xi => &["xi"],
@@ -606,10 +606,7 @@ pub fn cd_film(head: &[u8]) -> bool {
     } else {
         return false;
     };
-    let pack = |k: usize| {
-        head.get(base + k * 2352 + 24..)
-            .is_some_and(program_stream)
-    };
+    let pack = |k: usize| head.get(base + k * 2352 + 24..).is_some_and(program_stream);
     (0..600).any(pack)
 }
 

@@ -11,7 +11,7 @@ mod mime;
 mod notes;
 mod pst;
 mod rtf;
-mod sealed;
+pub(crate) mod sealed;
 mod tnef;
 pub(crate) mod view;
 mod words;

@@ -28,6 +28,34 @@ pub struct State {
     under: bool,
 }
 
+/// 一段一行的字。
+fn spoken(e: &El, out: &mut Vec<String>) {
+    fn line(e: &El, out: &mut String) {
+        out.push_str(&e.text);
+        for k in &e.kids {
+            match &*k.name {
+                "s" => {
+                    let n = k.num("c").unwrap_or(1.0).clamp(1.0, 2000.0) as usize;
+                    out.extend(std::iter::repeat_n(' ', n));
+                }
+                "tab" => out.push('\t'),
+                "line-break" => out.push('\n'),
+                "annotation" => {}
+                _ => line(k, out),
+            }
+        }
+    }
+    for k in &e.kids {
+        if k.is("p") || k.is("h") {
+            let mut s = String::new();
+            line(k, &mut s);
+            out.push(s);
+        } else {
+            spoken(k, out);
+        }
+    }
+}
+
 impl Maker<'_> {
     pub fn show(mut self) -> Option<Package> {
         self.parts.link("", "officeDocument", SHOW);
@@ -175,6 +203,7 @@ impl Maker<'_> {
             }
         }
         self.remarks(page);
+        self.speech(page);
         let hidden = if own.at("visibility") == Some("hidden") {
             " show=\"0\""
         } else {
@@ -210,6 +239,38 @@ impl Maker<'_> {
             self.parts.put(&path, format!("<cmLst>{all}</cmLst>"));
             self.parts.link(&self.part, "comments", &path);
         }
+    }
+
+    /// 演讲者备注。
+    fn speech(&mut self, page: &El) {
+        let Some(notes) = page.kid("notes") else {
+            return;
+        };
+        let mut lines = Vec::new();
+        for f in notes.all("frame") {
+            // 备注页上还有页眉、页码这些；没填内容的是提示。
+            if f.at("placeholder") == Some("true")
+                || !matches!(f.at("class"), None | Some("notes" | "outline"))
+            {
+                continue;
+            }
+            if let Some(b) = f.kid("text-box") {
+                spoken(b, &mut lines);
+            }
+        }
+        if lines.iter().all(|l| l.trim().is_empty()) {
+            return;
+        }
+        let path = format!("ppt/notesSlides/notesSlide{}.xml", self.slides.page);
+        let text: String = lines
+            .iter()
+            .map(|l| format!("<p><r><t>{}</t></r></p>", escape(l)))
+            .collect();
+        self.parts.put(
+            &path,
+            format!("<notes {NS}><cSld><spTree><sp><nvSpPr><nvPr><ph type=\"body\"/></nvPr></nvSpPr><txBody>{text}</txBody></sp></spTree></cSld></notes>"),
+        );
+        self.parts.link(&self.part, "notesSlide", &path);
     }
 
     /// 形状里的段落。`e` 是形状，`chain` 是它的样式。

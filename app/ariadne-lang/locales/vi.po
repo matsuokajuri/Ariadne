@@ -2954,6 +2954,50 @@ msgstr "Các khối được hiển thị bằng màu trơn, không dùng họa 
 msgid "部分方块无法识别，显示为灰色"
 msgstr "Một số khối không nhận dạng được và được hiển thị màu xám"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "Mã vạch được hiển thị dưới dạng văn bản"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "Các bo mạch nhúng khác không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "Bộ điều chỉnh chưa được áp dụng: {n}; hình dạng có thể khác bản gốc"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "Ràng buộc chưa được áp dụng: {n}; vị trí có thể không chính xác"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "Đối tượng thuộc loại khác không được hiển thị: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "Đối tượng liên kết từ tệp Blender khác, không được hiển thị: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "Hệ thống hạt không được hiển thị: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "Đối tượng lặp lại không được hiển thị: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "Đối tượng chỉ hiển thị dạng khung dây trong tệp gốc, đã bỏ qua: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "Đường cong có vát cạnh hoặc thu nhỏ chưa được thể hiện đầy đủ: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "Vật liệu thủ tục được hiển thị bằng một màu: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dữ liệu hình ảnh không đầy đủ"
@@ -4369,6 +4413,26 @@ msgstr "Cấu hình màu"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "Đĩa video"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "Dự án tổng hợp giọng hát và nhạc chuông"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "Bài hát"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "Tệp bản dịch và tài liệu tham khảo"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "Bản nhạc"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "Nhật ký, chứng chỉ và dữ liệu khác"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n} phần tử tham chiếu đến nút không tồn tại, không hi�
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "Thời gian chưa được điều chỉnh theo giờ mùa hè của múi giờ {zone} và có thể lệch một giờ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "Văn bản gốc"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "Bản dịch"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "Ngữ cảnh"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "Nội dung"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "Chưa dịch"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "Cần kiểm tra"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "Năm"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "Nguồn"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "Tập, số và trang"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "Liên kết"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "Tóm tắt"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "Bài báo tạp chí"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "Chương sách"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "Bài báo hội nghị"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "Luận văn"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "Báo cáo"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "Bằng sáng chế"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "Sách"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "Văn bản được đặt ở vị trí gần đúng"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "Tệp được mã hóa bởi {name} và chỉ có thể phát trong ứng dụng đó"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "Có nhiều ghi chú nên được hiển thị dưới dạng bảng, không có kiểu thẻ và hình ảnh"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "Không thể dùng Microsoft Edge để dàn trang nên hiển thị dưới dạng bảng"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "Bộ thẻ"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "Ghi chú"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "Thẻ"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "Bộ thẻ trống"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "Hình"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "Bảng"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "Thuật toán"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "Không hiển thị định dạng có điều kiện"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "Không nhận dạng được một số hình, hiển thị dưới dạng hình chữ nhật"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "Chưa hỗ trợ định dạng UOF 2.0"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "Chưa hỗ trợ hiển thị khuông nhạc; hiển thị dưới dạng piano roll"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "Chỉ hiển thị {n} trang web đầu tiên trong tổng số {all}"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "Kho lưu trữ không có trang web nào có thể hiển thị"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "Tệp không có đối tượng nào có thể hiển thị; đang hiển thị hình thu nhỏ"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "Mức độ"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "Nguồn"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "ID sự kiện"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "Tên nhật ký"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "Máy tính"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "Người dùng"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "Chỉ hiển thị dữ liệu được ghi trong sự kiện, không gồm phần mô tả do hệ thống cung cấp"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "Nghiêm trọng"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "Lỗi"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "Cảnh báo"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "Thông tin"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "Chi tiết"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "Kết thúc"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "Tầng chú giải"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "Người nói"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "Giới tính"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "Họ và tên"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "Ngày sinh"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "Nơi sinh"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "Ngày mất"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "Nơi mất"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "Cha"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "Mẹ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "Vợ/chồng"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "Con"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "Nghề nghiệp"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "Chồng"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "Vợ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "Ngày kết hôn"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "Nơi kết hôn"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "Ngày ly hôn"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "Người"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "Gia đình"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "Nam"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "Nữ"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "STT"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "Địa chỉ nguồn"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "Địa chỉ đích"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "Giao thức"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "Độ dài"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "Thời gian"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "Hình dạng"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "Số phần tử"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "Tensor"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "Tổng cộng {n}: {own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "Không hỗ trợ GGUF phiên bản {version}"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "đồ thị con"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "Phiên bản định dạng"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "Phần mềm tạo"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "Phiên bản phần mềm"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "Miền"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "Phiên bản mô hình"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "Bộ toán tử"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "Đầu vào"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "Toán tử"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "Thuộc tính"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "Các bước tính toán"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "Đầu vào và đầu ra"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "Chữ ký số"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "Chống chối bỏ"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "Mã hóa khóa"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "Mã hóa dữ liệu"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "Thỏa thuận khóa"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "Ký chứng chỉ"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "Ký danh sách thu hồi"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "Xác thực máy chủ"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "Xác thực máy khách"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "Ký mã"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "Bảo vệ email"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "Dấu thời gian"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "Mọi mục đích"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "Chứng chỉ của tổ chức cấp chứng chỉ"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "Chứng chỉ"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "Cấp cho"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "Đơn vị cấp"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "Đã hết hạn"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "Chưa có hiệu lực"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "Thời hạn hiệu lực"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "Áp dụng cho các tên"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "Khóa công khai"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "Thuật toán chữ ký"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "Số sê-ri"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "Dấu vân tay SHA-1"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "Dấu vân tay SHA-256"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "Yêu cầu chứng chỉ"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "Người yêu cầu"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "Danh sách thu hồi chứng chỉ"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "Lần cập nhật này"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "Lần cập nhật tiếp theo"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "Chứng chỉ đã thu hồi"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "Thời gian thu hồi"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "Chỉ liệt kê {n} chứng chỉ đầu tiên trong tổng số {all}"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "Khóa riêng"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "Đã mã hóa"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "Không"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "Vì lý do bảo mật, nội dung khóa riêng không được hiển thị"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "Chỉ hiển thị nội dung chứng chỉ; chưa xác minh tính xác thực và độ tin cậy"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "Mục đích"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "Tệp không có dữ liệu dạng sóng"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "Bản ghi không liên tục; các đoạn được hiển thị nối tiếp nhau"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "Bản ghi dạng sóng"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "Đối tượng"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "Thông tin bản ghi"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "Số kênh"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "Tốc độ lấy mẫu"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "Bản ghi dạng sóng, {n} kênh"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "Kết quả giải trình tự"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "Mẫu"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "Số bazơ"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "Sắc ký đồ giải trình tự, {n} bazơ"

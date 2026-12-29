@@ -462,3 +462,66 @@ fn binvox() {
         .is_err()
     );
 }
+
+#[test]
+fn goxel() {
+    let png = |f: &dyn Fn(usize) -> [u8; 4]| {
+        let all: Vec<u8> = (0..4096).flat_map(f).collect();
+        specular_png::encode(64, 64, specular_png::ColorType::Rgba, &all).unwrap()
+    };
+    let chunk = |kind: &[u8; 4], d: &[u8]| {
+        let long = (d.len() as u32).to_le_bytes();
+        [kind, long.as_slice(), d, &[0; 4]].concat()
+    };
+    let layer = |blocks: &[[i32; 4]], shown: u8| {
+        let mut d = (blocks.len() as u32).to_le_bytes().to_vec();
+        for b in blocks {
+            d.extend(b.iter().flat_map(|v| v.to_le_bytes()));
+            d.extend([0; 4]);
+        }
+        d.extend([4, 0, 0, 0]);
+        d.extend(b"name");
+        d.extend([1, 0, 0, 0, b'a']);
+        d.extend([7, 0, 0, 0]);
+        d.extend(b"visible");
+        d.extend([1, 0, 0, 0, shown]);
+        d.extend([0; 4]);
+        chunk(b"LAYR", &d)
+    };
+    // One red cube at (1, 2, 3); a whole green block; one blue cube at the same place.
+    let one = 1 + 2 * 16 + 3 * 256;
+    let red = png(&|i| if i == one { [255, 0, 0, 255] } else { [0; 4] });
+    let green = png(&|_| [0, 255, 0, 255]);
+    let blue = png(&|i| if i == one { [0, 0, 255, 255] } else { [0; 4] });
+    let file = |layers: &[Vec<u8>]| {
+        let mut d = b"GOX \x02\0\0\0".to_vec();
+        for p in [&red, &green, &blue] {
+            d.extend(chunk(b"BL16", p));
+        }
+        d.extend(layers.concat());
+        d
+    };
+    let d = file(&[
+        layer(&[[0, 0, 0, 0], [0, 32, 0, 0]], 1),
+        layer(&[[1, 0, 0, 0]], 0),
+        layer(&[[2, 0, 0, 0]], 1),
+    ]);
+    assert!(is_vox(&d));
+    let m = read_vox(&d, &Limits::default()).unwrap();
+    assert_eq!(m.indices.len() / 3, 24);
+    assert_eq!(
+        (m.bounds.min, m.bounds.max),
+        ([1.0, 2.0, 3.0], [34.0, 3.0, 4.0])
+    );
+    let colors = m.colors.as_ref().unwrap();
+    assert!(colors.iter().any(|c| c[..3] == [0, 0, 255]));
+    assert!(colors.iter().any(|c| c[..3] == [255, 0, 0]));
+    // Far apart: the blocks stay on their own.
+    let far = file(&[layer(&[[1, 0, 0, 0], [1, 1 << 20, 1 << 20, 1 << 20]], 1)]);
+    let m = read_vox(&far, &Limits::default()).unwrap();
+    assert!(m.indices.len() / 3 > 12);
+    assert!(read_vox(b"GOX \x02\0\0\0", &Limits::default()).is_err());
+    for n in (0..d.len()).step_by(37) {
+        drop(read_vox(&d[..n], &Limits::default()));
+    }
+}

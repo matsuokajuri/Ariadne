@@ -108,9 +108,9 @@ fn part_mode(data: &[u8]) -> Option<(u8, bool)> {
     }
 }
 
-/// Whether `d` is a Standard MIDI File or a RIFF MIDI file.
+/// Whether `d` is a Standard MIDI File, a RIFF MIDI file or one of [`crate::games`].
 pub fn is_midi(d: &[u8]) -> bool {
-    d.starts_with(b"MThd") && d.len() >= 14 || is_rmid(d)
+    d.starts_with(b"MThd") && d.len() >= 14 || is_rmid(d) || crate::games::sniff(d).is_some()
 }
 
 pub fn is_rmid(d: &[u8]) -> bool {
@@ -166,7 +166,8 @@ struct Raw {
 }
 
 pub fn parse(d: &[u8]) -> Result<Song> {
-    let (d, _) = unwrap(d);
+    let of_game = crate::games::to_midi(d);
+    let (d, _) = unwrap(of_game.as_deref().unwrap_or(d));
     if !d.starts_with(b"MThd") || d.len() < 14 {
         return Err(bad("not a MIDI file"));
     }

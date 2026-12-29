@@ -2954,6 +2954,50 @@ msgstr "ブロックは単色で表示されています（ゲームのテクス
 msgid "部分方块无法识别，显示为灰色"
 msgstr "一部のブロックは認識できないため、灰色で表示されています"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "バーコードは文字で表示されます"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "埋め込まれた他の基板は表示されません"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "適用されていないモディファイアー: {n}（形状が元のファイルと異なる場合があります）"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "適用されていないコンストレイント: {n}（位置が正確でない場合があります）"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "表示されていないその他の種類のオブジェクト: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "他の Blender ファイルからリンクされ、表示されていないオブジェクト: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "表示されていないパーティクルシステム: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "表示されていない複製オブジェクト: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "元のファイルでワイヤーフレームのみの表示のため省略されたオブジェクト: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "ベベルやテーパーが完全には再現されていないカーブ: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "単色で表示されているプロシージャルマテリアル: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "画像データが不完全です"
@@ -4369,6 +4413,26 @@ msgstr "カラープロファイル"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "ビデオディスク"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "歌声合成プロジェクトと着信音"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "曲"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "翻訳ファイルと文献情報"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "楽譜"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "ログ、証明書、その他のデータ"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n} 件の要素が存在しない節点を参照しているため、�
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "時刻はタイムゾーン {zone} の夏時間に合わせて調整されていないため、1 時間ずれている可能性があります"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "原文"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "訳文"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "コンテキスト"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "内容"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "未翻訳"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "要確認"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "年"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "出典"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "巻・号・ページ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "リンク"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "要旨"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "雑誌論文"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "書籍の章"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "会議論文"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "学位論文"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "報告書"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "特許"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "書籍"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "テキストはおおよその位置に配置されています"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "ファイルは {name} によって暗号化されており、そのアプリでのみ再生できます"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "ノートが多いため、カードのスタイルと画像を省いて表で表示しています"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "Microsoft Edge で組版できないため、表で表示しています"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "デッキ"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "ノート"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "カード"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "デッキは空です"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "図"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "表"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "アルゴリズム"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "条件付き書式は表示されません"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "一部の図形は形状を識別できないため、長方形で表示されます"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "UOF 2.0 形式にはまだ対応していません"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "楽譜の表示にはまだ対応していないため、ピアノロールで表示されます"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "{all} 件のうち最初の {n} 件のウェブページのみ表示されます"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "アーカイブに表示できるウェブページがありません"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "表示できるオブジェクトがないため、サムネイルを表示しています"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "レベル"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "ソース"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "イベント ID"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "ログの名前"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "コンピューター"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "ユーザー"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "イベントに記録されたデータのみを表示しています。システムが提供する説明文は含まれません"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "重大"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "エラー"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "警告"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "情報"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "詳細"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "終了日時"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "注釈層"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "話者"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "性別"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "氏名"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "生年月日"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "出生地"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "没年月日"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "死亡地"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "父"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "母"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "配偶者"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "子"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "職業"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "夫"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "妻"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "婚姻日"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "婚姻地"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "離婚日"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "人物"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "家族"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "男性"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "女性"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "番号"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "送信元アドレス"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "宛先アドレス"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "プロトコル"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "長さ"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "時刻"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "形状"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "要素数"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "テンソル"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "計 {n} 項目: {own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "GGUF バージョン {version} には対応していません"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "サブグラフ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "形式のバージョン"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "作成ソフトウェア"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "ソフトウェアのバージョン"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "ドメイン"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "モデルのバージョン"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "オペレーター セット"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "入力"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "オペレーター"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "属性"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "計算ステップ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "入力と出力"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "デジタル署名"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "否認防止"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "キーの暗号化"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "データの暗号化"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "キー共有"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "証明書の署名"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "CRL の署名"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "サーバー認証"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "クライアント認証"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "コード署名"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "電子メールの保護"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "タイムスタンプ"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "すべての目的"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "証明機関の証明書"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "証明書"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "発行先"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "発行者"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "期限切れ"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "まだ有効ではありません"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "有効期間"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "対象の名前"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "公開キー"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "署名アルゴリズム"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "シリアル番号"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "SHA-1 フィンガープリント"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "SHA-256 フィンガープリント"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "証明書の要求"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "要求元"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "証明書失効リスト"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "今回の更新"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "次回の更新"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "失効した証明書"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "失効日時"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "全 {all} 件中、最初の {n} 件の証明書のみを一覧表示しています"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "秘密キー"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "暗号化"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "いいえ"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "セキュリティ上の理由により、秘密キーの内容は表示されません"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "証明書の内容のみを表示しています。真正性や信頼関係は検証していません"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "用途"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "ファイルに波形データがありません"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "記録は連続していません。各区間をつなげて表示しています"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "波形記録"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "被験者"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "記録情報"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "チャンネル数"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "サンプリング レート"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "波形記録、{n} チャンネル"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "シーケンス結果"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "試料"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "塩基数"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "シーケンス波形、{n} 塩基"

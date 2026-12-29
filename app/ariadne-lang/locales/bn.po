@@ -2954,6 +2954,50 @@ msgstr "ব্লকগুলো একরঙা দেখানো হয়ে
 msgid "部分方块无法识别，显示为灰色"
 msgstr "কিছু ব্লক শনাক্ত করা যায়নি, সেগুলো ধূসর রঙে দেখানো হয়েছে"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "বারকোড পাঠ্য হিসেবে দেখানো হয়েছে"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "এমবেড করা অন্যান্য সার্কিট বোর্ড দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "প্রয়োগ না হওয়া মডিফায়ার: {n}; আকৃতি মূল ফাইল থেকে ভিন্ন হতে পারে"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "প্রয়োগ না হওয়া কনস্ট্রেইন্ট: {n}; অবস্থান সঠিক নাও হতে পারে"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "দেখানো হয়নি এমন অন্য ধরনের বস্তু: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "অন্য Blender ফাইল থেকে যুক্ত, দেখানো হয়নি এমন বস্তু: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "দেখানো হয়নি এমন কণা সিস্টেম: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "দেখানো হয়নি এমন পুনরাবৃত্ত বস্তু: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "মূল ফাইলে শুধু ওয়্যারফ্রেমে দেখানো, বাদ দেওয়া বস্তু: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "বেভেল বা টেপার পুরোপুরি পুনরুদ্ধার হয়নি এমন বক্ররেখা: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "এক রঙে দেখানো প্রসিডিউরাল উপাদান: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "ছবির ডেটা অসম্পূর্ণ"
@@ -4369,6 +4413,26 @@ msgstr "রঙের প্রোফাইল"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "ভিডিও ডিস্ক"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "কণ্ঠ সংশ্লেষণ প্রকল্প ও রিংটোন"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "গান"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "অনুবাদ ফাইল ও গ্রন্থপঞ্জি"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "স্বরলিপি"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "লগ, সার্টিফিকেট ও অন্যান্য ডেটা"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n}টি এলিমেন্ট অস্তিত্বহীন ন
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "{zone} সময় অঞ্চলের ডেলাইট সেভিং অনুযায়ী সময় সমন্বয় করা হয়নি; এক ঘণ্টার পার্থক্য থাকতে পারে"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "মূল পাঠ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "অনুবাদ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "প্রসঙ্গ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "বিষয়বস্তু"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "অননূদিত"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "পর্যালোচনা প্রয়োজন"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "সাল"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "উৎস"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "খণ্ড, সংখ্যা ও পৃষ্ঠা"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "লিংক"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "সারসংক্ষেপ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "জার্নাল প্রবন্ধ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "বইয়ের অধ্যায়"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "সম্মেলন প্রবন্ধ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "অভিসন্দর্ভ"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "প্রতিবেদন"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "পেটেন্ট"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "বই"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "পাঠ আনুমানিক অবস্থানে সাজানো হয়েছে"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "ফাইলটি {name} দ্বারা এনক্রিপ্ট করা এবং কেবল সেই অ্যাপেই চালানো যায়"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "অনেক নোট থাকায় কার্ডের শৈলী ও ছবি ছাড়া সারণি হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "বিন্যাসের জন্য Microsoft Edge ব্যবহার করা যায়নি, তাই সারণি হিসেবে দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "ডেক"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "নোট"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "কার্ড"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "ডেকটি খালি"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "চিত্র"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "সারণি"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "অ্যালগরিদম"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "শর্তসাপেক্ষ বিন্যাস দেখানো হয়নি"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "কিছু আকৃতি চেনা যায়নি, আয়তক্ষেত্র হিসেবে দেখানো হয়েছে"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "UOF 2.0 ফরম্যাট এখনও সমর্থিত নয়"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "স্বরলিপি প্রদর্শন এখনও সমর্থিত নয়, পিয়ানো রোল হিসেবে দেখানো হয়েছে"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "{all}টির মধ্যে প্রথম {n}টি ওয়েবপেজ দেখানো হয়েছে"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "আর্কাইভে দেখানোর মতো কোনো ওয়েবপেজ নেই"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "ফাইলে দেখানোর মতো কোনো বস্তু নেই, থাম্বনেইল দেখানো হচ্ছে"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "ইভেন্টের স্তর"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "ইভেন্টের উৎস"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "ইভেন্ট আইডি"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "লগের নাম"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "কম্পিউটার"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "ব্যবহারকারী"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "শুধু ইভেন্টে রেকর্ড করা ডেটা দেখানো হয়েছে, সিস্টেমের দেওয়া বিবরণ নেই"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "গুরুতর"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "ত্রুটি"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "সতর্কতা"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "তথ্য"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "বিস্তারিত"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "শেষ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "টীকার স্তর"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "বক্তা"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "লিঙ্গ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "পুরো নাম"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "জন্মতারিখ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "জন্মস্থান"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "মৃত্যুর তারিখ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "মৃত্যুর স্থান"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "পিতা"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "মাতা"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "জীবনসঙ্গী"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "সন্তান"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "পেশা"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "স্বামী"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "স্ত্রী"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "বিয়ের তারিখ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "বিয়ের স্থান"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "বিবাহবিচ্ছেদের তারিখ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "ব্যক্তি"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "পরিবার"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "পুরুষ"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "মহিলা"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "ক্রমিক নম্বর"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "উৎসের ঠিকানা"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "গন্তব্যের ঠিকানা"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "প্রোটোকল"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "দৈর্ঘ্য"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "সময়"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "আকার"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "উপাদানের সংখ্যা"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "টেনসর"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "মোট {n}টি: {own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "GGUF সংস্করণ {version} সমর্থিত নয়"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "উপগ্রাফ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "ফরম্যাট সংস্করণ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "তৈরির সফটওয়্যার"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "সফটওয়্যার সংস্করণ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "ডোমেইন"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "মডেল সংস্করণ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "অপারেটর সেট"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "ইনপুট"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "অপারেটর"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "বৈশিষ্ট্য"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "গণনার ধাপ"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "ইনপুট ও আউটপুট"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "ডিজিটাল স্বাক্ষর"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "অস্বীকার অযোগ্যতা"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "কী এনক্রিপশন"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "ডেটা এনক্রিপশন"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "কী সমঝোতা"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "সার্টিফিকেট স্বাক্ষর"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "প্রত্যাহার তালিকা স্বাক্ষর"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "সার্ভার প্রমাণীকরণ"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "ক্লায়েন্ট প্রমাণীকরণ"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "কোড স্বাক্ষর"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "ইমেইল সুরক্ষা"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "টাইমস্ট্যাম্প"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "সব উদ্দেশ্য"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "সার্টিফিকেট কর্তৃপক্ষের সার্টিফিকেট"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "সার্টিফিকেট"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "যাকে ইস্যু করা হয়েছে"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "ইস্যুকারী"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "মেয়াদোত্তীর্ণ"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "এখনও কার্যকর হয়নি"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "মেয়াদ"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "প্রযোজ্য নাম"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "পাবলিক কী"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "স্বাক্ষর অ্যালগরিদম"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "সিরিয়াল নম্বর"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "SHA-1 ফিঙ্গারপ্রিন্ট"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "SHA-256 ফিঙ্গারপ্রিন্ট"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "সার্টিফিকেট অনুরোধ"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "আবেদনকারী"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "সার্টিফিকেট প্রত্যাহার তালিকা"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "এই আপডেট"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "পরবর্তী আপডেট"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "প্রত্যাহার করা সার্টিফিকেট"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "প্রত্যাহারের সময়"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "{all}টির মধ্যে প্রথম {n}টি সার্টিফিকেট তালিকাভুক্ত"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "প্রাইভেট কী"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "এনক্রিপ্ট করা"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "না"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "নিরাপত্তার কারণে প্রাইভেট কী-এর বিষয়বস্তু দেখানো হয় না"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "শুধু সার্টিফিকেটের বিষয়বস্তু দেখানো হয়েছে; এর সত্যতা ও বিশ্বাসযোগ্যতা যাচাই করা হয়নি"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "ব্যবহার"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "ফাইলে কোনো তরঙ্গরূপ ডেটা নেই"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "রেকর্ডিং অবিচ্ছিন্ন নয়; অংশগুলি পরপর জুড়ে দেখানো হয়েছে"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "তরঙ্গরূপ রেকর্ড"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "পরীক্ষাধীন ব্যক্তি"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "রেকর্ডের তথ্য"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "চ্যানেলের সংখ্যা"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "নমুনা হার"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "তরঙ্গরূপ রেকর্ড, {n}টি চ্যানেল"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "সিকোয়েন্সিং ফলাফল"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "নমুনা"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "বেসের সংখ্যা"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "সিকোয়েন্সিং ক্রোমাটোগ্রাম, {n}টি বেস"

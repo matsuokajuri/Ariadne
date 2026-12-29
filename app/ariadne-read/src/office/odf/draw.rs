@@ -220,6 +220,14 @@ fn degrees(s: &str) -> Option<f64> {
 }
 
 /// 一条路径写成 Office 的自画形状。
+/// 只写着 Office 那边叫什么的形状，用那边的画法。
+fn office_shape(e: &El) -> &str {
+    let kind = e.kid("enhanced-geometry").and_then(|g| g.at("type"));
+    kind.and_then(|k| k.strip_prefix("ooxml-"))
+        .filter(|k| k.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .unwrap_or("rect")
+}
+
 fn geometry_xml(parts: &[Part], text: Option<Rect>) -> String {
     let mut o = String::from("<custGeom>");
     if let Some(r) = text {
@@ -461,7 +469,7 @@ impl Maker<'_> {
             Some(p) => geometry_xml(p, text),
             None => format!(
                 "<prstGeom prst=\"{}\"/>",
-                if line { "line" } else { "rect" }
+                if line { "line" } else { office_shape(e) }
             ),
         };
         let fill = if line {

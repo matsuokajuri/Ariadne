@@ -41,7 +41,7 @@ const fn ace(n: u32) -> char {
 const END_NESTED: char = ace(3);
 const NOTE: char = ace(4);
 const RIGHT_TAB: char = ace(8);
-const PAGE: char = ace(18);
+pub const PAGE: char = ace(18);
 const SECTION: char = ace(19);
 
 /// 每段、每截都要说明白的：名字、不说时是什么。最后三样不往里传。
@@ -1445,7 +1445,7 @@ fn reach(all: &[char], from: usize, stop: &str, times: usize, with: bool) -> usi
 }
 
 /// 按 InDesign 的写法（`01, 02, 03…`、`i, ii, iii…`）编号。
-fn number(n: u32, format: &str) -> String {
+pub fn number(n: u32, format: &str) -> String {
     let first = format.split([',', ' ']).next().unwrap_or("1");
     match first {
         "I" => super::super::prose::abw::roman(n).to_uppercase(),

@@ -206,7 +206,8 @@ const DATA: &[&str] = &[
 ];
 
 const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow \
-sav zsav por dta sas7bdat xpt rds rda rdata ";
+sav zsav por dta sas7bdat xpt rds rda rdata \
+evtx pcap pcapng cer crt der p7b p7c crl safetensors gguf onnx ";
 
 const MODEL: &[&str] = &[
     "blender",
@@ -317,6 +318,20 @@ erf rwl x3f ",
         RAW,
     ),
     craft(" mid midi kar rmi ", SCORE),
+    craft(" vsqx vsq vpr ", &["vocaloid"]),
+    craft(" ust ", &["utau"]),
+    craft(" ustx ust ", &["openutau"]),
+    craft(" svp s5p ", &["synthesizer v", "synthv"]),
+    craft(" ccs ccst ", &["cevio"]),
+    craft(" ust ustx rtttl rtx imy ", CODE),
+    craft(
+        " musicxml mxl ",
+        &["musescore", "sibelius", "finale", "dorico"],
+    ),
+    craft(
+        " gp gp3 gp4 gp5 gtp ",
+        &["guitarpro", "guitar pro", "tuxguitar", "musescore"],
+    ),
     craft(
         " mod s3m xm it 669 far med mtm okt stm ult ",
         &["openmpt", "milkytracker", "renoise", "schismtracker"],
@@ -327,6 +342,10 @@ erf rwl x3f ",
         LETTER,
     ),
     craft(" hwp hwpx hwt hwtx ", &["hwp", "hword", "hancom"]),
+    craft(
+        " uof uot uos uop ",
+        &["wps", "et", "wpp", "yozo", "soffice", "swriter"],
+    ),
     craft(
         " wpd wp wp4 wp5 wp6 ",
         &["wpwin", "wordperfect", "swriter", "soffice"],
@@ -396,6 +415,7 @@ erf rwl x3f ",
     craft(" epub azw3 kfx ", BOOK),
     craft(" md markdown ", NOTES),
     craft(" tex bib ", TEX),
+    craft(" lyx ", &["lyx"]),
     craft(" html htm xhtml ", PAGES),
     craft(" sqlite sqlite3 db3 ", DATA),
     craft(" sav zsav por ", &["spss", "pspp"]),
@@ -413,6 +433,32 @@ erf rwl x3f ",
     craft(" max ", &["3dsmax"]),
     craft(" rvt rfa ", &["revit"]),
     craft(" indd indt idml idms ", &["indesign"]),
+    craft(" sla ", &["scribus"]),
+    craft(" apkg colpkg ", &["anki"]),
+    craft(" sdocx ", &["samsung notes", "samsungnotes"]),
+    craft(" pcap pcapng ", &["wireshark"]),
+    craft(" onnx ", &["netron"]),
+    craft(" ged gedcom ", &["gramps", "ancestris"]),
+    craft(" eaf ", &["elan"]),
+    craft(" textgrid ", &["praat"]),
+    craft(" po mo gmo ", &["poedit", "virtaal", "lokalize", "omegat"]),
+    craft(
+        " xlf xliff sdlxliff mqxliff mxliff tmx ",
+        &[
+            "poedit",
+            "sdltradosstudio",
+            "trados",
+            "memoq",
+            "omegat",
+            "virtaal",
+        ],
+    ),
+    craft(" resx resw ", &["devenv", "resxresourcemanager"]),
+    craft(" resx resw strings ", CODE),
+    craft(
+        " ris enw nbib ciw ",
+        &["zotero", "endnote", "mendeley", "jabref"],
+    ),
     craft(" icml ", &["incopy", "indesign"]),
     craft(" xd ", &["adobe xd", "xd"]),
     craft(" icl ", &["icofx", "axialis", "greenfish"]),
@@ -441,6 +487,8 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     craft(" unv ", &["salome", "gmsh"]),
     craft(" twb twbx ", &["tableau"]),
     craft(" qb ", &["qubicle"]),
+    craft(" gox ", &["goxel", "blender"]),
+    craft(" blend ", &["blender"]),
     craft(" grd ", &["surfer"]),
     craft(" pdbqt pqr cml ", &["avogadro", "pymol", "chimerax", "vmd"]),
     craft(" vasp cif ", &["vesta"]),
@@ -466,6 +514,7 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
         &["kicad", "pcbnew", "eeschema"],
     ),
     craft(" brd sch ", &["eagle", "fusion360"]),
+    craft(" pcbdoc schdoc pcblib schlib ", &["altium", "circuitmaker"]),
     craft(" vsd vsdx vdx ", &["visio"]),
     craft(" drawio ", &["draw.io"]),
     craft(" bpmn dmn ", &["camunda modeler"]),
@@ -484,7 +533,7 @@ const fn craft(list: &'static str, tools: &'static [&'static str]) -> Craft {
     Craft { list, tools }
 }
 
-const DISCS: &str = " iso udf ifo mpls ";
+const NONE: &str = " iso udf ifo mpls xmi hmi hmp mus ";
 
 /// 编辑这种格式的软件，在前的优先。`ext` 要小写。
 fn tools(ext: &str) -> Vec<&'static str> {
@@ -501,8 +550,8 @@ fn tools(ext: &str) -> Vec<&'static str> {
         if BINARY.contains(&word) { &[] } else { CODE }
     } else if !v.is_empty() {
         &[]
-    } else if DISCS.contains(&word) {
-        // 影碟是一整张盘，剪辑软件打不开。
+    } else if NONE.contains(&word) {
+        // 影碟是一整张盘，剪辑软件打不开；老游戏的音乐，作曲软件也不认。
         &[]
     } else if files::is_picture(&p) {
         PHOTO
@@ -627,6 +676,12 @@ pub const SORTS: &[Sort] = {
             key!("模块音乐"),
             [SOUND[5].list, "", ""],
         ),
+        sort(
+            key!("视频和音频"),
+            key!("歌声合成工程和铃声"),
+            [SOUND[6].list, "", ""],
+        ),
+        sort(key!("视频和音频"), key!("乐谱"), [SOUND[7].list, "", ""]),
         Sort {
             but: " svg ",
             ..sort(
@@ -694,6 +749,16 @@ pub const SORTS: &[Sort] = {
             key!("文本和数据"),
             key!("数据库和数据表"),
             [TEXT[3].list, TEXT[4].list, ""],
+        ),
+        sort(
+            key!("文本和数据"),
+            key!("翻译文件和文献题录"),
+            [TEXT[5].list, "", ""],
+        ),
+        sort(
+            key!("文本和数据"),
+            key!("日志、证书和其他数据"),
+            [TEXT[6].list, "", ""],
         ),
         sort(
             key!("专业文件"),

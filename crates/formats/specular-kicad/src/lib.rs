@@ -10,8 +10,9 @@
 //! ([`legacy`]), and so are the boards of before S-expressions ([`legacy_board`]).
 //!
 //! EAGLE's boards and schematics go by the same extensions and are read here too
-//! ([`eagle`]).
+//! ([`eagle`]); Altium Designer's boards, schematics and libraries too ([`altium`]).
 
+pub mod altium;
 pub mod eagle;
 pub mod geom;
 pub mod legacy;

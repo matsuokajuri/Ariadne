@@ -1,9 +1,10 @@
-//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD、手册页。
+//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD、手册页、LyX。
 //!
 //! 各自换成网页的写法，和 Markdown 走同一条路排版：图片读旁边的文件，代码着色，公式交给 Edge，
 //! 网上的东西一概不取。认不得的写法照原文写出来，并且说有几处。
 
 mod adoc;
+mod lyx;
 mod man;
 mod org;
 mod pod;
@@ -39,6 +40,7 @@ pub enum Kind {
     Wiki,
     Pod,
     Man,
+    Lyx,
 }
 
 impl Kind {
@@ -50,6 +52,7 @@ impl Kind {
             "textile" => Kind::Textile,
             "wiki" | "mediawiki" => Kind::Wiki,
             "pod" => Kind::Pod,
+            "lyx" => Kind::Lyx,
             "man" | "mdoc" | "roff" | "troff" | "nroff" => Kind::Man,
             // 手册的第几节：1、3p、3pm。
             _ if ext.len() <= 5
@@ -71,6 +74,7 @@ impl Kind {
             Kind::Wiki => "MediaWiki",
             Kind::Pod => "POD",
             Kind::Man => "man",
+            Kind::Lyx => "LyX",
         }
     }
 }
@@ -155,6 +159,7 @@ fn body(kind: Kind, text: &str, desk: &mut Desk) -> String {
         Kind::Wiki => wiki::write(text, desk),
         Kind::Pod => pod::write(text, desk),
         Kind::Man => man::write(text, desk),
+        Kind::Lyx => lyx::write(text, desk),
     }
 }
 

@@ -3,6 +3,7 @@
 //! 每一页写成一页网页：图形用 SVG，文字留给 `flow.js` 流进一个个文本框。
 
 mod page;
+pub mod scribus;
 mod styles;
 mod text;
 

@@ -34,7 +34,7 @@ pub const VIDEO: &[Part] = &[
     part(
         key!("常用格式"),
         key!("视频"),
-        " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp ",
+        " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp mks ",
     ),
     part(
         key!("其他格式"),
@@ -57,11 +57,15 @@ pub const SOUND: &[Part] = &[
         key!("音频"),
         " mp3 flac m4a wav aac ogg opus wma ape m4b aif aiff ",
     ),
-    part(Key("MIDI"), key!("MIDI 音乐"), " mid midi kar rmi "),
+    part(
+        Key("MIDI"),
+        key!("MIDI 音乐"),
+        " mid midi kar rmi xmi hmi hmp mus ",
+    ),
     part(
         key!("其他无损和录音格式"),
         key!("音频"),
-        " wv tta tak mpc dsf dff shn caf w64 rf64 aifc au snd voc oga spx ra m4r amr awb ",
+        " wv tta tak mpc dsf dff shn caf w64 rf64 aifc au snd voc oga spx ra m4r amr awb 3ga ",
     ),
     part(
         key!("影碟格式"),
@@ -77,6 +81,17 @@ pub const SOUND: &[Part] = &[
         key!("模块音乐"),
         key!("模块音乐"),
         " mod s3m xm it 669 far med mtm okt stm ult ",
+    ),
+    part(
+        key!("歌声合成工程和铃声"),
+        key!("歌曲"),
+        " vsqx vsq vpr ust ustx svp s5p ccs ccst rtttl rtx imy ",
+    ),
+    // `.abc` 和 `.gpx` 多半是别的东西，看内容才知道，不列在这里。
+    part(
+        key!("乐谱"),
+        key!("乐谱"),
+        " musicxml mxl gp gp3 gp4 gp5 gtp ",
     ),
 ];
 
@@ -128,23 +143,23 @@ pub const PAPER: &[Part] = &[
         key!("文字文档"),
         key!("文档"),
         " docx doc docm dotx dotm dot wps wpt rtf odt ott oth odm fodt sxw stw sxg hwp hwpx hwt hwtx pages wpd wp wp4 \
-wp5 wp6 wri abw zabw ",
+wp5 wp6 wri abw zabw uof uot ",
     ),
     part(
         key!("表格"),
         key!("表格"),
         " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods sxc stc slk dif numbers gnumeric \
-wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
+wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr uos ",
     ),
     part(
         key!("幻灯片"),
         key!("幻灯片"),
-        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp sxi sti key ",
+        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp sxi sti key uop ",
     ),
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 enex goodnotes xopp xoj fdx fountain spmd fadein highland celtx pub indd indt idml idms icml mpp mpt mpx xer gan planner twb twbx ",
+        " one onetoc2 enex goodnotes sdocx apkg colpkg xopp xoj fdx fountain spmd fadein highland celtx pub indd indt idml idms icml sla mpp mpt mpx xer gan planner twb twbx ",
     ),
     part(
         key!("绘图和公式"),
@@ -170,7 +185,7 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
-3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d vox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d blend vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
 sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt \
 msh inp nas unv su2 cdb k ",
     ),
@@ -184,7 +199,7 @@ msh inp nas unv su2 cdb k ",
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
+        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch pcbdoc schdoc pcblib schlib vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
 mmd mermaid eddx plt hpgl ",
     ),
     part(
@@ -200,7 +215,7 @@ mmd mermaid eddx plt hpgl ",
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 edf ab1 scf ",
     ),
     part(
         key!("打印和加工路径"),
@@ -225,7 +240,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex bib ini ",
+        " txt text md markdown rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex lyx bib ini ",
     ),
     part(
         key!("数据"),
@@ -235,7 +250,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("网页"),
         key!("网页"),
-        " html htm xhtml mhtml mht webarchive maff ",
+        " html htm xhtml mhtml mht webarchive maff warc wacz ",
     ),
     part(
         key!("数据库和数据表"),
@@ -246,6 +261,16 @@ pub const TEXT: &[Part] = &[
         key!("统计软件的数据"),
         key!("数据"),
         " sav zsav por dta sas7bdat xpt rds rda rdata ",
+    ),
+    part(
+        key!("翻译文件和文献题录"),
+        key!("数据"),
+        " po mo gmo xlf xliff sdlxliff mqxliff mxliff tmx resx resw strings ris enw nbib ciw ",
+    ),
+    part(
+        key!("日志、证书和其他数据"),
+        key!("数据"),
+        " evtx pcap pcapng cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx ged gedcom eaf textgrid ",
     ),
 ];
 
@@ -332,7 +357,8 @@ pub fn is_sound(p: &Path) -> bool {
 }
 
 pub fn is_midi(p: &Path) -> bool {
-    extension(p).is_some_and(|e| matches!(&*e, "mid" | "midi" | "kar" | "rmi"))
+    let song = |list: &str, e: &str| list.split(' ').any(|x| x == e);
+    extension(p).is_some_and(|e| song(SOUND[1].list, &e) || song(SOUND[6].list, &e))
 }
 
 pub fn is_lyrics(p: &Path) -> bool {

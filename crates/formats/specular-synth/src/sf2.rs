@@ -540,7 +540,7 @@ mod tests {
     #[test]
     fn packed_samples_wait_to_be_unpacked() {
         // Two "Ogg" pages in place of sample A; what they hold is up to whoever unpacks them.
-        let mut ogg = vec![0u8; 200];
+        let mut ogg = [0u8; 200];
         for (at, frames) in [(0, 10u64), (100, 300)] {
             ogg[at..at + 4].copy_from_slice(b"OggS");
             ogg[at + 6..at + 14].copy_from_slice(&frames.to_le_bytes());

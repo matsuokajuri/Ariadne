@@ -752,6 +752,11 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("kicad_sch", Some("application/x-kicad-schematic")),
     // KiCad 5 and before (Eagle and gEDA name theirs so too, which the content tells apart).
     ("sch", Some("application/x-kicad-schematic")),
+    // Altium Designer's boards, schematics and libraries.
+    ("pcbdoc", None),
+    ("pcblib", None),
+    ("schdoc", None),
+    ("schlib", None),
     // IPC-2581 (Cadence's `.cvg`; other tools write `.xml`, recognised by content). No
     // registered type; the package declares it with the root-element magic. ODB++ jobs are
     // folders or archives, recognised by their paths, not by a name of their own.
@@ -1161,6 +1166,11 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("midi", Some("audio/midi")),
     ("kar", Some("audio/midi")),
     ("rmi", Some("audio/mid")),
+    // Songs of games: Extended MIDI, HMI and HMP, Doom's MUS.
+    ("xmi", Some("audio/x-xmi")),
+    ("hmi", Some("audio/x-hmi")),
+    ("hmp", Some("audio/x-hmp")),
+    ("mus", Some("audio/x-mus")),
     // Playlists (opened as the play queue), by shared-MIME-info's names. A local `.m3u8` is
     // not an HLS stream (application/vnd.apple.mpegurl). `.pls` is above (Gerber's paste
     // layer too): a PLS playlist is told by its `[playlist]` line.
@@ -1245,6 +1255,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("md2", Some("model/x-md2")),
     ("ms3d", Some("model/x-ms3d")),
     ("vox", Some("model/x-magicavoxel")),
+    ("gox", Some("model/x-goxel")),
     ("qb", Some("model/x-qubicle")),
     ("binvox", Some("model/x-binvox")),
     ("schem", Some("application/x-minecraft-schem")),

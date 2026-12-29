@@ -22,6 +22,7 @@ pub mod grid;
 mod hwp;
 pub mod idml;
 mod incell;
+mod leaves;
 mod light;
 pub(crate) mod link;
 mod looks;
@@ -42,11 +43,13 @@ pub mod publisher;
 pub mod records;
 pub mod review;
 mod rules;
+pub mod sdocx;
 mod shapes;
 mod sheaf;
 mod smart;
 pub mod table;
 mod tablestyles;
+mod uof;
 mod vml;
 mod xlsx;
 pub(crate) mod xml;
@@ -148,6 +151,8 @@ fn workbook(source: &Source) -> Result<grid::Book> {
         odf::convert(source.bytes())?
     } else if gnumeric::sniff(source.bytes()) {
         gnumeric::convert(source.bytes())?
+    } else if uof::sniff(source.bytes()) {
+        uof::convert(source.bytes())?
     } else {
         let mut pkg = package(source)?;
         let main = pkg.rels("").of("officeDocument").map(str::to_owned);
@@ -203,6 +208,8 @@ fn make(source: &Arc<Source>) -> Result<Made> {
     }
     let pkg = if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
+    } else if uof::sniff(source.bytes()) {
+        uof::convert(source.bytes())?
     } else if is_flat(source.bytes()) {
         old::unfold(source.bytes())?
     } else {
@@ -239,6 +246,9 @@ fn holds_sheet(source: &Source) -> Option<bool> {
     if gnumeric::sniff(b) {
         return Some(true);
     }
+    if uof::sniff(b) {
+        return Some(uof::is_sheet(b));
+    }
     if !b.starts_with(b"PK") {
         return None;
     }
@@ -260,6 +270,7 @@ pub fn is_genuine(b: &[u8]) -> bool {
         || odf::sniff(b)
         || is_flat(b)
         || gnumeric::sniff(b)
+        || uof::sniff(b)
 }
 
 /// 整份写在一个 XML 里的 Office 文档。
@@ -331,6 +342,9 @@ pub fn is_office(ext: &str) -> bool {
                 | "abw"
                 | "zabw"
                 | "awt"
+                | "uof"
+                | "uot"
+                | "uop"
         )
 }
 
@@ -345,6 +359,7 @@ pub fn is_sheet(ext: &str) -> bool {
             | "xlam"
             | "xls"
             | "xlsb"
+            | "uos"
             | "xlt"
             | "xla"
             | "et"
@@ -387,6 +402,8 @@ pub fn parts(source: &Arc<Source>) -> Result<Vec<(String, Vec<u8>)>> {
         hwp::convert(source.bytes())?
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
+    } else if uof::sniff(source.bytes()) {
+        uof::convert(source.bytes())?
     } else if old::flat(source.bytes()).is_some() {
         old::unfold(source.bytes())?
     } else {
@@ -410,7 +427,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         let b = source.bytes();
         let format = if specular_cfb::sniff(b) {
             Format::MsOffice
-        } else if odf::sniff(b) {
+        } else if odf::sniff(b) || uof::sniff(b) {
             Format::OpenDocument
         } else if is_flat(b) {
             Format::MsOffice

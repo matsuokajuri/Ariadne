@@ -8,9 +8,11 @@ extern crate ariadne_lang;
 
 mod accents;
 pub mod ass;
+mod blender;
 mod board;
 mod book;
 mod caj;
+mod cert;
 mod chain;
 mod chem;
 mod chm;
@@ -63,12 +65,14 @@ mod resin;
 mod saved;
 pub mod scratch;
 mod screenplay;
+mod sealed;
 mod shape;
 mod shelf;
 mod shortcut;
 mod site;
 mod slices;
 pub mod solid;
+mod songs;
 mod stitch;
 mod substitute;
 mod surfer;
@@ -77,6 +81,8 @@ mod tone;
 mod torrent;
 mod turn;
 mod typeset;
+mod warc;
+mod waves;
 mod web;
 mod winhelp;
 pub mod words;
@@ -329,7 +335,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     }
     let path = source.path();
     let open = |kind, format| Some(plain::open(Arc::clone(source), kind, format));
-    match extension(path).as_str() {
+    let ext = extension(path);
+    if let Some(why) = sealed::why(&ext, source.bytes()) {
+        return Some(Err(why));
+    }
+    match ext.as_str() {
         "nfo" | "diz" => open(plain::Kind::Art, Format::Nfo),
         "txt" | "text" => open(plain::Kind::Prose, Format::PlainText),
         // Excel 存成的网页：几张表分在几个文件里，浏览器只看得到第一张。
@@ -393,6 +403,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "m" if live::is_plain(source.bytes()) => live::open(source),
         "webarchive" => saved::open_webarchive(source),
         "maff" => Some(saved::open_maff(source)),
+        "wacz" => Some(warc::open(source)),
+        e if e == "blend" || source.bytes().starts_with(b"BLENDER") => Some(blender::open(source)),
+        _ if warc::is_warc(source.bytes()) => Some(warc::open(source)),
         _ if plist::is_binary(source.bytes()) => saved::open_list(source),
         // 也是 ProjectLibre 的计划，Java 写的。
         "pod" if source.bytes().starts_with(&[0xac, 0xed]) => office::project::open(source),
@@ -403,6 +416,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 多半是地图；写成 graph [ … ] 的是图。
         "gml" => drawn_or_text(source, Format::Graph),
         "torrent" => torrent::open(source),
+        e if cert::is(e) => cert::open(source).or_else(|| as_text(source)),
         "lbrn" | "lbrn2" => lightburn::open(source).or_else(|| as_text(source)),
         e if fem::is(e) => fem::open(source, e),
         e if molecule::is(e) => molecule::open(source, e),
@@ -416,9 +430,24 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
         "avro" | "orc" | "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda"
         | "rdata" => office::records::open(source),
+        e if office::records::pairs::is(e)
+            || e == "ts" && office::records::pairs::is_qt(source.bytes()) =>
+        {
+            office::records::open(source).or_else(|| as_text(source))
+        }
+        _ if waves::is_edf(source.bytes()) || waves::is_trace(source.bytes()) => {
+            Some(waves::open(source))
+        }
+        "evtx" | "pcap" | "pcapng" => office::records::open(source),
+        e if office::records::weights::is(e) || office::records::kin::is(e) => {
+            office::records::open(source).or_else(|| as_text(source))
+        }
         "pub" => office::publisher::open(source),
         "ofd" => office::ofd::open(source),
         "xopp" | "xoj" => office::xournal::open(source),
+        "sdocx" => office::sdocx::open(source),
+        "apkg" | "colpkg" => office::records::anki::open(source),
+        "sla" => office::idml::scribus::open(source).or_else(|| as_text(source)),
         "idml" | "idms" | "icml" | "icma" | "icmt" => {
             office::idml::open(source).or_else(|| as_text(source))
         }
@@ -440,6 +469,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
         "tgs" => sticker(source),
         "livp" => live_photo::open(source),
+        e if songs::is(e) => songs::open(source),
+        "xml" if songs::is_score(source.bytes()) => songs::open(source),
         "mdp" => mdp::open(source),
         e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa" | "xqf") => board::open(source, e),
         // 同名的多半是漫画压缩包。
@@ -508,7 +539,7 @@ fn office_named(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Sessio
         let text = plain::source_file(source, false).ok()?.head_text(4096);
         // .pot 既是 PowerPoint 的模板，也是翻译用的模板。
         if ext == "pot" && text.lines().any(|l| l.starts_with("msgid ")) {
-            return as_text(source);
+            return office::records::open(source).or_else(|| as_text(source));
         }
         Some(if office::is_sheet(ext) {
             office::csv::open(
@@ -1192,10 +1223,10 @@ mod tests {
         assert!(code("a.xml", b"<svg><rect id=\"1\"/></svg>\n"));
         let own = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>";
         assert!(!code("a.xml", own));
-        assert!(code(
-            "a.pot",
-            b"# x\nmsgid \"\"\nmsgstr \"\"\n\nmsgid \"Open\"\nmsgstr \"\"\n"
-        ));
+        // 翻译用的模板，不是演示文稿的模板。
+        let own = b"# x\nmsgid \"\"\nmsgstr \"\"\n\nmsgid \"Open\"\nmsgstr \"\"\n";
+        let own = open(Arc::new(Source::from_vec("a.pot", own.to_vec()))).unwrap();
+        assert!(shape(&*own) == Shape::Table);
     }
 
     /// 做不到的要说清楚缺什么，不能拿别的东西顶替。

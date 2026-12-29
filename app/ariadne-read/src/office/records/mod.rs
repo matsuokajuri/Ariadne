@@ -1,18 +1,25 @@
-//! 数据文件：SQLite、Access、DBF、Parquet、Arrow、ORC、Avro，和 SPSS、Stata、SAS、R 的数据。一张表一张工作表，第一行是列名，和电子表格一样翻看、
+//! 数据文件：SQLite、Access、DBF、Parquet、Arrow、ORC、Avro，SPSS、Stata、SAS、R 的数据，还有抓包、
+//! 事件日志、模型的权重、家谱和语音标注。一张表一张工作表，第一行是列名，和电子表格一样翻看、
 //! 查找、复制。翻到哪儿读哪儿，几千万行也马上能看。
 
 pub(crate) mod access;
+pub(crate) mod anki;
 mod avro;
 pub(crate) mod coded;
 mod columns;
 mod dbf;
 mod dta;
+mod events;
+pub(crate) mod kin;
 mod orc;
+pub(crate) mod pairs;
 mod rdata;
 mod sas;
 mod sav;
 mod sqlite;
 mod study;
+mod traces;
+pub(crate) mod weights;
 
 pub(super) use coded::{Charset, numbered};
 pub(super) use dbf::guess;
@@ -175,6 +182,10 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         sas::open(source, stem)
     } else if sas::is_transport(bytes) {
         sas::open_transport(source)
+    } else if events::is_log(bytes) {
+        events::open(source, stem)
+    } else if traces::is_capture(bytes) {
+        traces::open(source, stem)
     } else if crate::extension(source.path()) == "dbf" {
         dbf::open(source, stem)
     } else if crate::extension(source.path()) == "por" && sav::is_por(bytes) {
@@ -191,18 +202,26 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     ) && sqlite::locked(bytes)
     {
         Err(crate::told(t!("数据库可能已加密，或不是 SQLite 数据库")))
+    } else if pairs::is(&crate::extension(source.path())) || pairs::is_qt(bytes) {
+        pairs::open(source, stem)?
+    } else if weights::is(&crate::extension(source.path())) {
+        weights::open(source, stem)?
+    } else if kin::is(&crate::extension(source.path())) {
+        kin::open(source, stem)?
     } else {
         return None;
     };
-    Some(made.and_then(|(what, list, torn)| {
-        let ledger = Ledger::new(what, list, torn);
-        session(Arc::new(ledger), Arc::clone(source), Format::Csv)
-    }))
+    Some(made.and_then(|whole| given(source, whole)))
 }
 
-/// 说明，和一张张表：名字、数据。
+fn given(source: &Arc<Source>, (what, list, torn): Whole) -> Result<Arc<dyn Session>> {
+    let ledger = Ledger::new(what, list, torn);
+    session(Arc::new(ledger), Arc::clone(source), Format::Csv)
+}
+
 /// 是什么、每张表的名字和数据、哪些读不了。
-type Made = Result<(String, Vec<(String, Box<dyn Records>)>, Vec<String>)>;
+type Whole = (String, Vec<(String, Box<dyn Records>)>, Vec<String>);
+type Made = Result<Whole>;
 
 fn styles() -> Vec<Style> {
     let base = Style {

@@ -1,0 +1,9 @@
+body { margin: 0; font: 20px/1.5 "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif; color: #000; }
+.ariadne-deck { font: 600 20px/1.4 "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif; color: #222; text-align: start; margin: 0; padding: 4px 12px 12px; border-bottom: 1px solid #ccc; overflow-wrap: anywhere; }
+.ariadne-note { padding: 14px 12px; border-bottom: 1px solid #ddd; break-inside: avoid-page; overflow-wrap: anywhere; }
+.ariadne-note img { max-width: 100%; max-height: 900px; height: auto; }
+.ariadne-sound { display: inline-block; font: 13px/1.6 "Segoe UI", sans-serif; color: #666; border: 1px solid #ddd; border-radius: 4px; padding: 0 8px; margin: 2px; }
+.ariadne-field { text-align: start; font-size: 15px; margin: 2px 0; }
+.ariadne-field > b { font-weight: 400; color: #777; margin-inline-end: 8px; }
+.cloze { font-weight: bold; color: #0000ff; }
+rt { font-size: 50%; }

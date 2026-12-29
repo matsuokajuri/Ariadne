@@ -2954,6 +2954,50 @@ msgstr "Bloklar oyunun dokuları olmadan düz renklerle gösteriliyor"
 msgid "部分方块无法识别，显示为灰色"
 msgstr "Bazı bloklar tanınamadı ve gri olarak gösteriliyor"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "Barkodlar metin olarak gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "Gömülü diğer devre kartları gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "Uygulanmayan değiştiriciler: {n}; şekil özgün dosyadan farklı olabilir"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "Uygulanmayan kısıtlamalar: {n}; konumlar hatalı olabilir"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "Gösterilmeyen diğer türden nesneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "Diğer Blender dosyalarından bağlanan ve gösterilmeyen nesneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "Gösterilmeyen parçacık sistemleri: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "Gösterilmeyen yinelenen nesneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "Özgün dosyada yalnızca tel kafes olarak gösterilen ve atlanan nesneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "Pahı veya incelmesi tam olarak gösterilmeyen eğriler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "Tek renkle gösterilen prosedürel malzemeler: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Görüntü verileri eksik"
@@ -4369,6 +4413,26 @@ msgstr "Renk profili"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "Video diski"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "Şarkı sentezi projeleri ve zil sesleri"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "Şarkı"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "Çeviri dosyaları ve kaynakçalar"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "Nota"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "Günlükler, sertifikalar ve diğer veriler"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n} eleman var olmayan düğümlere başvuruyor, gösterilmedi"
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "Saatler {zone} saat diliminin yaz saatine göre ayarlanmamıştır ve bir saat farklı olabilir"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "Kaynak metin"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "Çeviri"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "Bağlam"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "İçerik"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "Çevrilmedi"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "Gözden geçirilecek"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "Yıl"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "Yayın yeri"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "Cilt, sayı ve sayfalar"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "Bağlantı"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "Özet"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "Dergi makalesi"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "Kitap bölümü"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "Konferans bildirisi"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "Tez"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "Rapor"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "Patent"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "Kitap"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "Metin yaklaşık konumlara yerleştirildi"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "Dosya {name} tarafından şifrelenmiştir ve yalnızca bu uygulamada oynatılabilir"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "Çok sayıda not olduğundan kart stili ve resimler olmadan tablo olarak gösteriliyor"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "Dizgi için Microsoft Edge kullanılamıyor; tablo olarak gösteriliyor"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "Deste"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "Notlar"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "Kartlar"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "Deste boş"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "Şekil"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "Tablo"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "Algoritma"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "Koşullu biçimlendirme gösterilmiyor"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "Bazı şekiller tanınamadı ve dikdörtgen olarak gösteriliyor"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "UOF 2.0 biçimi henüz desteklenmiyor"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "Nota yazımı henüz desteklenmiyor; piyano rulosu olarak gösteriliyor"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "{all} web sayfasından yalnızca ilk {n} tanesi gösteriliyor"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "Arşivde gösterilebilecek web sayfası yok"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "Dosyada gösterilebilecek nesne yok; küçük resim gösteriliyor"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "Düzey"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "Kaynak"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "Olay Kimliği"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "Günlük adı"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "Bilgisayar"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "Kullanıcı"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "Yalnızca olaylara kaydedilen veriler gösteriliyor, sistemin sağladığı açıklamalar yer almıyor"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "Kritik"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "Hata"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "Uyarı"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "Bilgi"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "Ayrıntılı"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "Bitiş"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "Açıklama katmanı"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "Konuşmacı"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "Cinsiyet"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "Ad soyad"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "Doğum tarihi"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "Doğum yeri"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "Ölüm tarihi"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "Ölüm yeri"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "Baba"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "Anne"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "Eş"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "Çocuklar"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "Meslek"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "Koca"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "Karı"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "Evlilik tarihi"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "Evlilik yeri"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "Boşanma tarihi"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "Kişiler"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "Aileler"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "Erkek"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "Kadın"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "No."
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "Kaynak adresi"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "Hedef adresi"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "Protokol"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "Uzunluk"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "Zaman"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "Şekil"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "Öğe sayısı"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "Tensörler"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "Toplam {n}: {own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "GGUF {version} sürümü desteklenmiyor"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "alt çizge"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "Biçim sürümü"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "Oluşturan yazılım"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "Yazılım sürümü"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "Etki alanı"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "Model sürümü"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "İşleç kümesi"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "Giriş"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "İşleç"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "Öznitelikler"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "Hesaplama adımları"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "Girişler ve çıkışlar"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "Dijital imza"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "İnkâr edilemezlik"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "Anahtar şifreleme"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "Veri şifreleme"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "Anahtar anlaşması"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "Sertifika imzalama"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "CRL imzalama"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "Sunucu kimlik doğrulaması"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "İstemci kimlik doğrulaması"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "Kod imzalama"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "E-posta koruması"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "Zaman damgası"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "Tüm amaçlar"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "Sertifika yetkilisi sertifikası"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "Sertifika"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "Verilen"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "Veren"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "Süresi dolmuş"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "Henüz geçerli değil"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "Geçerlilik süresi"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "Geçerli olduğu adlar"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "Ortak anahtar"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "İmza algoritması"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "Seri numarası"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "SHA-1 parmak izi"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "SHA-256 parmak izi"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "Sertifika isteği"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "İsteyen"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "Sertifika iptal listesi"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "Bu güncelleştirme"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "Sonraki güncelleştirme"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "İptal edilen sertifikalar"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "İptal zamanı"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "{all} sertifikadan yalnızca ilk {n} tanesi listeleniyor"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "Özel anahtar"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "Şifreli"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "Hayır"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "Güvenlik nedeniyle özel anahtarın içeriği gösterilmez"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "Yalnızca sertifikanın içeriği gösteriliyor; gerçekliği ve güvenilirliği doğrulanmadı"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "Amaç"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "Dosyada dalga biçimi verisi yok"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "Kayıt kesintisiz değil; bölümler uç uca gösteriliyor"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "Dalga biçimi kaydı"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "Denek"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "Kayıt bilgileri"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "Kanal sayısı"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "Örnekleme hızı"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "Dalga biçimi kaydı, {n} kanal"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "Dizileme sonucu"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "Örnek"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "Baz sayısı"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "Dizileme kromatogramı, {n} baz"

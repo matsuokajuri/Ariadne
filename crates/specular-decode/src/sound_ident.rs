@@ -5,6 +5,7 @@
 //! |---|---|---|
 //! | MIDI (`.mid`, `.midi`, `.kar`) | `MThd` and a 6-byte header | magic (certain) |
 //! | RIFF MIDI (`.rmi`) | RIFF type `RMID` | magic (certain) |
+//! | songs of games (`.xmi`, `.hmi`, `.hmp`, `.mus`) | IFF type `XDIR` or `XMID`, `HMI-MIDISONG`, `HMIMIDIP`, `MUS` and 0x1A | magic (certain) |
 //! | SoundFont 2 (`.sf2`) | RIFF type `sfbk` | magic (certain) |
 //! | DLS (`.dls`) | RIFF type `DLS ` | magic (certain) |
 //! | XI (`.xi`) | `Extended Instrument: ` and 0x1A at 43 | magic (certain) |
@@ -25,9 +26,19 @@ pub enum Strength {
     Extension,
 }
 
-/// A Standard MIDI File (`MThd` with its 6-byte header) or RIFF MIDI.
+/// A Standard MIDI File (`MThd` with its 6-byte header), RIFF MIDI or a game's song.
 pub fn is_midi(head: &[u8]) -> bool {
-    (head.len() >= 14 && head.starts_with(b"MThd\0\0\0\x06")) || riff_type(head) == Some(*b"RMID")
+    (head.len() >= 14 && head.starts_with(b"MThd\0\0\0\x06"))
+        || riff_type(head) == Some(*b"RMID")
+        || is_game_song(head)
+}
+
+/// The songs `specular_synth::games` reads: Extended MIDI, HMI and HMP, Doom's MUS.
+fn is_game_song(head: &[u8]) -> bool {
+    let form = head.starts_with(b"FORM") && matches!(head.get(8..12), Some(b"XDIR" | b"XMID"));
+    form || head.starts_with(b"HMI-MIDISONG")
+        || head.starts_with(b"HMIMIDIP")
+        || head.starts_with(b"MUS\x1A")
 }
 
 fn riff_type(head: &[u8]) -> Option<[u8; 4]> {
@@ -104,6 +115,9 @@ mod tests {
         assert!(is_midi(b"MThd\0\0\0\x06\0\x01\0\x02\x01\xE0"));
         assert!(!is_midi(b"MThd\0\0\0\x07\0\x01\0\x02\x01\xE0"));
         assert!(is_midi(b"RIFF\x10\0\0\0RMIDdata"));
+        assert!(is_midi(b"FORM\0\0\0\x0EXDIRINFO"));
+        assert!(!is_midi(b"FORM\0\0\0\x0EAIFFCOMM"));
+        assert!(is_midi(b"MUS\x1A\x10\0"));
         assert!(is_soundfont(b"RIFF\x10\0\0\0sfbkLIST"));
         assert!(is_dls(b"RIFF\x10\0\0\0DLS colh"));
         assert!(!is_dls(b"RIFF\x10\0\0\0WAVEfmt "));

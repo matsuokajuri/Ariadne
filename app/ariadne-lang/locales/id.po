@@ -2954,6 +2954,50 @@ msgstr "Balok ditampilkan dengan warna polos, tanpa tekstur dari gim"
 msgid "部分方块无法识别，显示为灰色"
 msgstr "Beberapa balok tidak dikenali dan ditampilkan berwarna abu-abu"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "Kode batang ditampilkan sebagai teks"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "Papan sirkuit lain yang disematkan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "Modifier yang tidak diterapkan: {n}; bentuk mungkin berbeda dari aslinya"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "Batasan yang tidak diterapkan: {n}; posisi mungkin tidak akurat"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "Objek jenis lain yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "Objek tertaut dari file Blender lain yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "Sistem partikel yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "Objek berulang yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "Objek yang di file asli hanya berupa rangka kawat, dilewati: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "Kurva yang bevel atau penirusannya tidak sepenuhnya ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "Material prosedural yang ditampilkan dalam satu warna: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Data gambar tidak lengkap"
@@ -4369,6 +4413,26 @@ msgstr "Profil warna"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "Cakram video"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "Proyek sintesis nyanyian dan nada dering"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "Lagu"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "Berkas terjemahan dan referensi"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "Partitur"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "Log, sertifikat, dan data lainnya"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n} elemen merujuk ke simpul yang tidak ada, tidak ditampilkan"
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "Waktu tidak disesuaikan dengan waktu musim panas di zona waktu {zone} dan mungkin berselisih satu jam"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "Teks sumber"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "Terjemahan"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "Konteks"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "Isi"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "Belum diterjemahkan"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "Perlu ditinjau"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "Tahun"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "Sumber"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "Volume, nomor, dan halaman"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "Tautan"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "Abstrak"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "Artikel jurnal"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "Bab buku"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "Makalah konferensi"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "Tesis"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "Laporan"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "Paten"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "Buku"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "Teks ditata pada posisi perkiraan"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "Berkas dienkripsi oleh {name} dan hanya dapat diputar di aplikasi tersebut"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "Catatan terlalu banyak sehingga ditampilkan sebagai tabel tanpa gaya kartu dan gambar"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "Microsoft Edge tidak dapat digunakan untuk tata letak sehingga ditampilkan sebagai tabel"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "Dek"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "Catatan"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "Kartu"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "Dek kosong"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "Gambar"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "Tabel"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "Algoritma"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "Pemformatan bersyarat tidak ditampilkan"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "Beberapa bentuk tidak dikenali dan ditampilkan sebagai persegi panjang"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "Format UOF 2.0 belum didukung"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "Notasi belum didukung; ditampilkan sebagai piano roll"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "Hanya {n} dari {all} halaman web pertama yang ditampilkan"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "Arsip tidak berisi halaman web yang dapat ditampilkan"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "File tidak berisi objek yang dapat ditampilkan; gambar mini ditampilkan"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "Tingkat"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "Sumber"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "ID Peristiwa"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "Nama log"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "Komputer"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "Pengguna"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "Hanya data yang tercatat dalam peristiwa yang ditampilkan, tanpa deskripsi dari sistem"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "Kritis"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "Kesalahan"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "Peringatan"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "Informasi"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "Terperinci"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "Selesai"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "Lapisan anotasi"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "Penutur"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "Jenis kelamin"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "Nama lengkap"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "Tanggal lahir"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "Tempat lahir"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "Tanggal wafat"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "Tempat wafat"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "Ayah"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "Ibu"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "Pasangan"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "Anak"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "Pekerjaan"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "Suami"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "Istri"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "Tanggal pernikahan"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "Tempat pernikahan"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "Tanggal perceraian"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "Orang"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "Keluarga"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "Laki-laki"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "Perempuan"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "No."
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "Alamat sumber"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "Alamat tujuan"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "Protokol"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "Panjang"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "Waktu"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "Bentuk"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "Jumlah elemen"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "Tensor"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "Total {n}: {own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "GGUF versi {version} tidak didukung"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "subgraf"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "Versi format"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "Perangkat lunak pembuat"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "Versi perangkat lunak"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "Domain"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "Versi model"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "Kumpulan operator"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "Masukan"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "Operator"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "Atribut"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "Langkah komputasi"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "Masukan dan keluaran"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "Tanda tangan digital"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "Nonrepudiasi"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "Enkripsi kunci"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "Enkripsi data"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "Persetujuan kunci"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "Penandatanganan sertifikat"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "Penandatanganan CRL"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "Autentikasi server"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "Autentikasi klien"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "Penandatanganan kode"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "Perlindungan email"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "Stempel waktu"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "Semua tujuan"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "Sertifikat otoritas sertifikasi"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "Sertifikat"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "Diterbitkan untuk"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "Penerbit"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "Kedaluwarsa"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "Belum berlaku"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "Masa berlaku"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "Berlaku untuk nama"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "Kunci publik"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "Algoritma tanda tangan"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "Nomor seri"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "Sidik jari SHA-1"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "Sidik jari SHA-256"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "Permintaan sertifikat"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "Pemohon"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "Daftar pencabutan sertifikat"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "Pembaruan ini"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "Pembaruan berikutnya"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "Sertifikat yang dicabut"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "Waktu pencabutan"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "Hanya {n} dari {all} sertifikat pertama yang dicantumkan"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "Kunci privat"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "Terenkripsi"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "Tidak"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "Demi keamanan, isi kunci privat tidak ditampilkan"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "Hanya isi sertifikat yang ditampilkan; keaslian dan kepercayaannya belum diverifikasi"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "Kegunaan"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "File tidak berisi data bentuk gelombang"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "Rekaman tidak kontinu; segmennya ditampilkan bersambungan"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "Rekaman bentuk gelombang"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "Subjek"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "Informasi rekaman"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "Jumlah kanal"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "Laju sampel"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "Rekaman bentuk gelombang, {n} kanal"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "Hasil pengurutan"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "Sampel"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "Jumlah basa"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "Kromatogram pengurutan, {n} basa"

@@ -153,3 +153,107 @@ fn damage() {
         sheets(&doc, &mut desk);
     }
 }
+
+/// Scribus 的：两页并排，文章流过三个框，有组、表格、转过的、带在文件里的图片。
+const PIER: &str = include_str!("sample.sla");
+
+#[test]
+fn scribus_pages() {
+    if !crate::web::ready() {
+        return;
+    }
+    let source = Arc::new(Source::from_vec("a.sla", PIER.as_bytes().to_vec()));
+    let s = scribus::open(&source).unwrap().unwrap();
+    assert_eq!(s.page_count(), 2);
+    let none = specular_core::CancelToken::new();
+    let text = |s: &dyn Session| {
+        let t = s.page_text(&none).unwrap().unwrap();
+        t.chars.iter().collect::<String>()
+    };
+    let (one, two) = (text(&*s), text(&*s.open_page(1).unwrap()));
+    assert!(
+        one.contains("Notes from the pier") && one.contains("Second stop"),
+        "{one}"
+    );
+    assert!(
+        one.contains("Harbour iv") && two.contains("Harbour v"),
+        "{one}\n{two}"
+    );
+    assert!(one.contains("a1") && one.contains("b2"), "{one}");
+    assert!(!one.contains("not to be seen"));
+    assert!(two.contains("The end."), "{two}");
+    let d = s
+        .decode(&specular_decode::DecodeRequest::full(4), &none)
+        .unwrap();
+    let (w, h, p) = (d.width as usize, d.height as usize, &d.planes[0]);
+    let at = |x: f64, y: f64| {
+        let (x, y) = (
+            (x / 300.0 * w as f64) as usize,
+            (y / 400.0 * h as f64) as usize,
+        );
+        let i = y * p.stride + x * (p.stride / w);
+        [p.data[i], p.data[i + 1], p.data[i + 2]]
+    };
+    let (red, green, blue) = ([255, 0, 0], [0, 255, 0], [0, 0, 255]);
+    assert_eq!(at(50.0, 40.0), red);
+    assert_eq!(at(20.5, 40.0), blue);
+    // 绕左上角顺时针转了九十度。
+    assert_eq!(at(135.0, 50.0), green);
+    assert_eq!(at(155.0, 25.0), [255; 3]);
+    let [from, to] = [at(165.0, 40.0), at(215.0, 40.0)];
+    assert!(from[0] > 200 && to[2] > 200, "{from:?} {to:?}");
+    // 图片放大两倍，往右下挪了十磅。
+    assert_eq!(at(235.0, 40.0), [255; 3]);
+    assert_eq!([at(250.0, 40.0), at(265.0, 40.0)], [red, blue]);
+    // 组放大了两倍。
+    assert_eq!(at(170.0, 100.0), blue);
+    assert_eq!(at(145.0, 75.0), [255; 3]);
+    assert_eq!(at(270.0, 112.0), green);
+    assert!(
+        crate::missing(&*s, false).is_empty(),
+        "{:?}",
+        crate::missing(&*s, false)
+    );
+}
+
+/// 旧版本：分段是控制字符，框按先后相连，路径是一串点。
+#[test]
+fn old_scribus() {
+    let old = r##"<SCRIBUSUTF8NEW Version="1.3.3"><DOCUMENT>
+<COLOR NAME="Ink" CMYK="#ff000000"/>
+<PAGE NUM="0" MNAM="N" PAGEXPOS="0" PAGEYPOS="0" PAGEWITH="200" PAGEHEIGHT="100"/>
+<PAGEOBJECT PTYPE="4" XPOS="10" YPOS="10" WIDTH="80" HEIGHT="40" OwnPage="0" NEXTITEM="1">
+<ITEXT CH="one&#x5;two&#28;three" FCOLOR="Ink" CSTYLE="8" CSIZE="9"/></PAGEOBJECT>
+<PAGEOBJECT PTYPE="4" XPOS="110" YPOS="10" WIDTH="80" HEIGHT="40" OwnPage="0" NEXTITEM="-1"/>
+<PAGEOBJECT PTYPE="6" XPOS="0" YPOS="0" WIDTH="9" HEIGHT="9" OwnPage="0" PCOLOR="Ink" NUMPO="8"
+ POCOOR="0 0 0 0 9 0 9 0 9 0 9 0 9 9 9 9 9 9 9 9 0 0 0 0"/>
+</DOCUMENT></SCRIBUSUTF8NEW>"##;
+    let (made, told) = scribus::idml(&parse(&scribus::held(old)).unwrap(), &beside_none);
+    assert!(told.is_empty(), "{told:?}");
+    let mut desk = desk(&beside_none);
+    let doc = read(&made, &|_| None, &mut desk);
+    let sheets = sheets(&doc, &mut desk);
+    let html = &sheets[0].html;
+    assert_eq!(sheets.len(), 1);
+    assert_eq!(
+        html.matches("<p").count() - html.matches("<path").count(),
+        2,
+        "{html}"
+    );
+    assert!(
+        html.contains("two<br>three") || html.contains("two\u{2028}three"),
+        "{html}"
+    );
+    assert!(
+        html.contains("underline") && html.contains("data-frames=\"u0 u1\"")
+            || html.contains("data-frames=\"0 1\""),
+        "{html}"
+    );
+    assert!(scribus::open(&Arc::new(Source::from_vec("a.sla", b"PK".to_vec()))).is_none());
+    let early = b"<SCRIBUS><DOCUMENT/></SCRIBUS>".to_vec();
+    assert!(
+        scribus::open(&Arc::new(Source::from_vec("a.sla", early)))
+            .unwrap()
+            .is_err()
+    );
+}

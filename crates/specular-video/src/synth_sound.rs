@@ -559,8 +559,11 @@ pub fn facts(d: &[u8], sfz_names: bool) -> Vec<(&'static str, String)> {
         f.push((
             "midi",
             format!(
-                "format {}, {} track{}, {} notes on {} channel{}",
-                song.format,
+                "{}, {} track{}, {} notes on {} channel{}",
+                match specular_synth::games::sniff(d) {
+                    Some(name) => name.to_owned(),
+                    None => format!("format {}", song.format),
+                },
                 song.tracks,
                 if song.tracks == 1 { "" } else { "s" },
                 song.notes,

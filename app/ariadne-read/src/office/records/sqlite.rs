@@ -69,7 +69,7 @@ fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
-fn wrong(e: &specular_sandbox::Error) -> DecodeError {
+pub(super) fn wrong(e: &specular_sandbox::Error) -> DecodeError {
     use specular_sandbox::{Error, ErrorKind};
     match e {
         Error::Remote {

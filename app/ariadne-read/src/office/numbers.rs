@@ -218,7 +218,7 @@ fn native_korean(n: u32) -> String {
     format!("{}{}", TEN[n as usize / 10], ONE[n as usize % 10])
 }
 
-fn roman(mut n: u32) -> String {
+pub fn roman(mut n: u32) -> String {
     let mut s = String::new();
     for (v, t) in [
         (1000, "m"),

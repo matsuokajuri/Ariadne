@@ -389,3 +389,40 @@ fn broken_texts_are_harmless() {
         }
     }
 }
+
+#[test]
+fn a_lyx_document() {
+    let whole = include_str!("samples/guide.lyx");
+    let (html, raw, lost) = made(Kind::Lyx, whole);
+    sound(&html);
+    assert_eq!((raw, lost), (1, 0));
+    has(
+        &html,
+        &[
+            "<h1 align=\"center\">On tides",
+            "A.\u{a0}Lee",
+            "<h2>1 <a id=\"u-sec:one\"></a>Moon</h2>",
+            "The <strong>moon</strong> pulls<em> hard</em>, see ",
+            "“half” is ",
+            " &amp; 1 &lt; 2.",
+            "<a id=\"u-eq:pull\"></a>",
+            "<h3>1.1 Lists</h3>",
+            "<li>one<ol>\n<li>inner</li>\n</ol>\n</li>",
+            "<dt>Neap</dt><dd>a small tide</dd>",
+            "<h2>Table</h2>",
+            " 1</strong> Heights</p>",
+            "<td align=\"center\" colspan=\"2\">wide</td></tr>",
+            "<td align=\"center\">a</td><td align=\"right\">",
+            "<code>\\unknown{x}</code>",
+            "let a = 1;\na &lt; 2",
+            "<a id=\"u-cite-a\"></a>[1] Lee, Tides.",
+            "<li><a id=\"u-note-1\"></a>Thanks to the harbour.</li>",
+        ],
+    );
+    assert!(!html.contains("SECRET"));
+    let lines: Vec<&str> = whole.lines().collect();
+    for n in 0..lines.len() {
+        sound(&made(Kind::Lyx, &lines[..n].join("\n")).0);
+        sound(&made(Kind::Lyx, &lines[n..].join("\n")).0);
+    }
+}

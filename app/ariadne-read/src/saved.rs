@@ -16,11 +16,12 @@ use crate::web;
 const NOWHERE: &str = "http://file.invalid/";
 
 /// 网页里的一样东西。
-struct Piece {
-    url: String,
-    kind: String,
-    charset: Option<String>,
-    body: Vec<u8>,
+#[derive(Clone)]
+pub struct Piece {
+    pub url: String,
+    pub kind: String,
+    pub charset: Option<String>,
+    pub body: Vec<u8>,
 }
 
 /// 二进制的属性列表：里面是网页的当网页，别的写成 XML 给人看。
@@ -206,7 +207,7 @@ fn kind_of(name: &str) -> &'static str {
 }
 
 /// 头一样是网页本身，写成一个单文件网页。
-fn single(all: &mut [Piece]) -> Vec<u8> {
+pub fn single(all: &mut [Piece]) -> Vec<u8> {
     // 从这台电脑上的文件存的，网址是 `file:///…`，浏览器不肯给，换一个。
     for p in all.iter_mut() {
         if p.url.starts_with("file:") {

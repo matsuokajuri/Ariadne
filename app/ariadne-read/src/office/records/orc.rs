@@ -34,13 +34,13 @@ pub fn is_cut(b: &[u8]) -> bool {
 // ---------------------------------------------------------------- 目录
 
 #[derive(Clone, Copy)]
-enum Item<'a> {
+pub(super) enum Item<'a> {
     Int(u64),
     Bytes(&'a [u8]),
 }
 
 /// 一段 protobuf：一项项的编号和内容。读到坏的地方就停。
-struct Proto<'a>(&'a [u8]);
+pub(super) struct Proto<'a>(pub &'a [u8]);
 
 fn varint(b: &mut &[u8]) -> Option<u64> {
     let mut v = 0u64;
@@ -156,6 +156,7 @@ enum Codec {
     Snappy,
     Lz4,
     Zstd,
+    Brotli,
 }
 
 /// 一块块压缩的，拼起来。
@@ -185,6 +186,7 @@ fn unpack(codec: Codec, chunk: usize, mut b: &[u8]) -> Result<Cow<'_, [u8]>, Str
                 }
                 Codec::Snappy => codec::snappy(own, chunk)?,
                 Codec::Zstd => codec::zstd(own, chunk)?,
+                Codec::Brotli => specular_brotli::decompress(own, chunk).map_err(|_| torn())?,
                 _ => {
                     let mut part = Vec::new();
                     codec::lz4_block_into(own, &mut part, chunk)?;
@@ -897,10 +899,10 @@ pub fn open(source: &Arc<Source>, name: String) -> Made {
         2 => Codec::Snappy,
         4 => Codec::Lz4,
         5 => Codec::Zstd,
+        6 => Codec::Brotli,
         n => {
             let name = match n {
                 3 => "LZO".to_owned(),
-                6 => "Brotli".to_owned(),
                 _ => n.to_string(),
             };
             return Err(crate::told(tf!("不支持 {name} 压缩方式", name)));

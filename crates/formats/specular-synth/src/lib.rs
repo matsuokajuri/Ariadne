@@ -21,6 +21,7 @@
 use std::sync::Arc;
 
 pub mod dls;
+pub mod games;
 mod room;
 pub mod rules;
 pub mod sf2;

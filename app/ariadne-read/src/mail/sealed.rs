@@ -6,10 +6,10 @@ use crate::envelope;
 const DEEPEST: usize = 24;
 
 /// 一段：种类、是不是由几段组成、内容、后面剩下的。长度可以不写，用两个零结尾。
-struct Piece<'a> {
-    kind: u8,
-    body: &'a [u8],
-    rest: &'a [u8],
+pub struct Piece<'a> {
+    pub kind: u8,
+    pub body: &'a [u8],
+    pub rest: &'a [u8],
 }
 
 impl Piece<'_> {
@@ -18,7 +18,7 @@ impl Piece<'_> {
     }
 }
 
-fn piece(b: &[u8], depth: usize) -> Option<Piece<'_>> {
+pub fn piece(b: &[u8], depth: usize) -> Option<Piece<'_>> {
     let (kind, first) = (*b.first()?, usize::from(*b.get(1)?));
     if first == 0x80 {
         if depth > DEEPEST || kind & 0x20 == 0 {

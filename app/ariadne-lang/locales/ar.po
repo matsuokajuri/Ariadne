@@ -2954,6 +2954,50 @@ msgstr "تُعرض الكتل بألوان سادة من دون نقوش الل�
 msgid "部分方块无法识别，显示为灰色"
 msgstr "تعذّر التعرف على بعض الكتل، وهي معروضة باللون الرمادي"
 
+#: ariadne-read/src/partial.rs
+msgid "条形码显示为文字"
+msgstr "تُعرض الرموز الشريطية كنص"
+
+#: ariadne-read/src/partial.rs
+msgid "嵌入的其他电路板未显示"
+msgstr "لم تُعرض لوحات الدوائر الأخرى المضمّنة"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的修改器：{n}，外形可能与原文件不同"
+msgstr "المعدِّلات غير المطبقة: {n}؛ قد يختلف الشكل عن الملف الأصلي"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用的约束：{n}，位置可能不准确"
+msgstr "القيود غير المطبقة: {n}؛ قد لا تكون المواضع دقيقة"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他类型物体：{n}"
+msgstr "كائنات من أنواع أخرى غير معروضة: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "引用自其他 Blender 文件、未显示的物体：{n}"
+msgstr "كائنات مرتبطة من ملفات Blender أخرى وغير معروضة: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的粒子系统：{n}"
+msgstr "أنظمة جسيمات غير معروضة: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的重复物体：{n}"
+msgstr "كائنات مكررة غير معروضة: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "原文件中仅以线框显示、已略去的物体：{n}"
+msgstr "كائنات تظهر في الملف الأصلي كإطار سلكي فقط وتم تجاوزها: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "倒角或锥化未完全还原的曲线：{n}"
+msgstr "منحنيات لم يُستعَد شطف حوافها أو استدقاقها بالكامل: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "以单一颜色显示的程序化材质：{n}"
+msgstr "مواد إجرائية معروضة بلون واحد: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "بيانات الصورة غير مكتملة"
@@ -4369,6 +4413,26 @@ msgstr "ملف تعريف الألوان"
 #: ariadne/src/files.rs
 msgid "影碟"
 msgstr "أقراص الأفلام"
+
+#: ariadne/src/files.rs
+msgid "歌声合成工程和铃声"
+msgstr "مشاريع الغناء الاصطناعي ونغمات الرنين"
+
+#: ariadne/src/files.rs
+msgid "歌曲"
+msgstr "أغنية"
+
+#: ariadne/src/files.rs
+msgid "翻译文件和文献题录"
+msgstr "ملفات الترجمة والمراجع"
+
+#: ariadne/src/files.rs
+msgid "乐谱"
+msgstr "نوتة موسيقية"
+
+#: ariadne/src/files.rs
+msgid "日志、证书和其他数据"
+msgstr "السجلات والشهادات وبيانات أخرى"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7978,3 +8042,626 @@ msgstr "{n|عنصر واحد يشير إلى عقدة غير موجودة ولم
 #: ariadne-read/src/office/records/orc.rs
 msgid "时间未按时区 {zone} 的夏令时调整，可能相差一小时"
 msgstr "لم تُعدَّل الأوقات وفق التوقيت الصيفي للمنطقة الزمنية {zone}، وقد يكون الفارق ساعة واحدة"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "原文"
+msgstr "النص الأصلي"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "译文"
+msgstr "الترجمة"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "上下文"
+msgstr "السياق"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "内容"
+msgstr "المحتوى"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "未翻译"
+msgstr "غير مترجم"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "待核对"
+msgstr "تحتاج إلى مراجعة"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "年份"
+msgstr "السنة"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "出处"
+msgstr "المصدر"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "卷期和页码"
+msgstr "المجلد والعدد والصفحات"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "链接"
+msgstr "الرابط"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "摘要"
+msgstr "الملخص"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "期刊论文"
+msgstr "مقال في دورية"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书章节"
+msgstr "فصل من كتاب"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "会议论文"
+msgstr "ورقة مؤتمر"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "学位论文"
+msgstr "أطروحة"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "报告"
+msgstr "تقرير"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "专利"
+msgstr "براءة اختراع"
+
+#: ariadne-read/src/office/records/pairs.rs
+msgid "图书"
+msgstr "كتاب"
+
+#: ariadne-read/src/office/sdocx/mod.rs
+msgid "文字按近似的位置排列"
+msgstr "النص موضوع في مواضع تقريبية"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件由 {name} 加密，仅可在该软件中播放"
+msgstr "الملف مشفّر بواسطة {name} ولا يمكن تشغيله إلا في هذا التطبيق"
+
+#: ariadne-read/src/sealed.rs
+msgid "网易云音乐"
+msgstr "NetEase Cloud Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷我音乐"
+msgstr "Kuwo Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "酷狗音乐"
+msgstr "KuGou Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "QQ 音乐"
+msgstr "QQ Music"
+
+#: ariadne-read/src/sealed.rs
+msgid "喜马拉雅"
+msgstr "Ximalaya"
+
+#: ariadne-read/src/sealed.rs
+msgid "爱奇艺"
+msgstr "iQIYI"
+
+#: ariadne-read/src/sealed.rs
+msgid "腾讯视频"
+msgstr "Tencent Video"
+
+#: ariadne-read/src/sealed.rs
+msgid "优酷"
+msgstr "Youku"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记较多，以表格显示，不显示卡片样式和图片"
+msgstr "الملاحظات كثيرة، لذا تُعرض كجدول من دون تنسيق البطاقات والصور"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "无法使用 Microsoft Edge 排版，以表格显示"
+msgstr "يتعذر استخدام Microsoft Edge للتنضيد، لذا يُعرض المحتوى كجدول"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组"
+msgstr "رزمة"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "笔记"
+msgstr "ملاحظات"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "卡片"
+msgstr "البطاقات"
+
+#: ariadne-read/src/office/records/anki/mod.rs
+msgid "牌组为空"
+msgstr "الرزمة فارغة"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "图"
+msgstr "الشكل"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "表"
+msgstr "الجدول"
+
+#: ariadne-read/src/markup/lyx.rs
+msgid "算法"
+msgstr "الخوارزمية"
+
+#: ariadne-read/src/office/uof/cells.rs
+msgid "条件格式未显示"
+msgstr "لم يُعرض التنسيق الشرطي"
+
+#: ariadne-read/src/office/uof/flat.rs
+msgid "部分图形的形状无法识别，显示为矩形"
+msgstr "تعذّر التعرّف على بعض الأشكال، وتُعرض كمستطيلات"
+
+#: ariadne-read/src/office/uof/mod.rs
+msgid "暂不支持标文通 2.0 格式"
+msgstr "تنسيق UOF 2.0 غير مدعوم حاليًا"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "暂不支持显示谱面，以钢琴卷帘显示"
+msgstr "عرض النوتة غير مدعوم حاليًا، وتُعرض كلفافة بيانو"
+
+#: ariadne-read/src/warc.rs
+msgid "仅显示前 {n} 个网页，共 {all} 个"
+msgstr "تُعرض أول {n} من الصفحات من أصل {all}"
+
+#: ariadne-read/src/warc.rs
+msgid "归档中没有可显示的网页"
+msgstr "لا توجد في الأرشيف صفحات ويب يمكن عرضها"
+
+#: ariadne-read/src/blender.rs
+msgid "文件中没有可显示的物体，显示为缩略图"
+msgstr "لا يحتوي الملف على كائنات يمكن عرضها، لذا تُعرض الصورة المصغرة"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件级别"
+msgstr "مستوى الحدث"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件来源"
+msgstr "مصدر الحدث"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "事件 ID"
+msgstr "معرّف الحدث"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "日志名称"
+msgstr "اسم السجل"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "计算机"
+msgstr "الكمبيوتر"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "用户"
+msgstr "المستخدم"
+
+#: ariadne-read/src/office/records/events.rs
+msgid "仅显示事件记录的数据，不含系统提供的说明文字"
+msgstr "تُعرض البيانات المسجلة في الأحداث فقط، دون نصوص الوصف التي يوفرها النظام"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "严重"
+msgstr "حرج"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "错误"
+msgstr "خطأ"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "警告"
+msgstr "تحذير"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "信息"
+msgstr "معلومات"
+
+#: ariadne-read/src/office/records/events.rs
+msgctxt "事件日志"
+msgid "详细"
+msgstr "مطوّل"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结束时间"
+msgstr "الانتهاء"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "标注层"
+msgstr "طبقة التعليقات"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "说话人"
+msgstr "المتحدث"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "性别"
+msgstr "الجنس"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "姓名"
+msgstr "الاسم الكامل"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生日期"
+msgstr "تاريخ الميلاد"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "出生地"
+msgstr "مكان الميلاد"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世日期"
+msgstr "تاريخ الوفاة"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "逝世地"
+msgstr "مكان الوفاة"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "父亲"
+msgstr "الأب"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "母亲"
+msgstr "الأم"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "配偶"
+msgstr "الزوج/الزوجة"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "子女"
+msgstr "الأبناء"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "职业"
+msgstr "المهنة"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "丈夫"
+msgstr "الزوج"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "妻子"
+msgstr "الزوجة"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚日期"
+msgstr "تاريخ الزواج"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "结婚地"
+msgstr "مكان الزواج"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "离婚日期"
+msgstr "تاريخ الطلاق"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "人物"
+msgstr "الأشخاص"
+
+#: ariadne-read/src/office/records/kin.rs
+msgid "家庭"
+msgstr "العائلات"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "男"
+msgstr "ذكر"
+
+#: ariadne-read/src/office/records/kin.rs
+msgctxt "性别"
+msgid "女"
+msgstr "أنثى"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "序号"
+msgstr "الرقم"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "源地址"
+msgstr "عنوان المصدر"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "目标地址"
+msgstr "عنوان الوجهة"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "协议"
+msgstr "البروتوكول"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "长度"
+msgstr "الطول"
+
+#: ariadne-read/src/office/records/traces.rs
+msgid "时间"
+msgstr "الوقت"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "形状"
+msgstr "الشكل"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "元素数"
+msgstr "عدد العناصر"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "张量"
+msgstr "الموترات"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "共 {n} 项：{own} …"
+msgstr "العدد الإجمالي {n}: ‏{own} …"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "不支持 GGUF 第 {version} 版"
+msgstr "الإصدار {version} من GGUF غير مدعوم"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "子图"
+msgstr "رسم فرعي"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "格式版本"
+msgstr "إصدار التنسيق"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "生成软件"
+msgstr "برنامج الإنشاء"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "软件版本"
+msgstr "إصدار البرنامج"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "所属域"
+msgstr "النطاق"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "模型版本"
+msgstr "إصدار النموذج"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子集"
+msgstr "مجموعة العمليات"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入"
+msgstr "الإدخال"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "算子"
+msgstr "العملية"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "属性"
+msgstr "السمات"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "计算步骤"
+msgstr "خطوات الحساب"
+
+#: ariadne-read/src/office/records/weights.rs
+msgid "输入和输出"
+msgstr "المدخلات والمخرجات"
+
+#: ariadne-read/src/cert.rs
+msgid "数字签名"
+msgstr "التوقيع الرقمي"
+
+#: ariadne-read/src/cert.rs
+msgid "不可否认"
+msgstr "عدم الإنكار"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥加密"
+msgstr "تشفير المفتاح"
+
+#: ariadne-read/src/cert.rs
+msgid "数据加密"
+msgstr "تشفير البيانات"
+
+#: ariadne-read/src/cert.rs
+msgid "密钥协商"
+msgstr "اتفاق المفاتيح"
+
+#: ariadne-read/src/cert.rs
+msgid "签发证书"
+msgstr "توقيع الشهادات"
+
+#: ariadne-read/src/cert.rs
+msgid "签发吊销列表"
+msgstr "توقيع قائمة الإبطال"
+
+#: ariadne-read/src/cert.rs
+msgid "服务器身份验证"
+msgstr "مصادقة الخادم"
+
+#: ariadne-read/src/cert.rs
+msgid "客户端身份验证"
+msgstr "مصادقة العميل"
+
+#: ariadne-read/src/cert.rs
+msgid "代码签名"
+msgstr "توقيع التعليمات البرمجية"
+
+#: ariadne-read/src/cert.rs
+msgid "电子邮件保护"
+msgstr "حماية البريد الإلكتروني"
+
+#: ariadne-read/src/cert.rs
+msgid "时间戳"
+msgstr "الطابع الزمني"
+
+#: ariadne-read/src/cert.rs
+msgid "所有用途"
+msgstr "جميع الأغراض"
+
+#: ariadne-read/src/cert.rs
+msgid "证书颁发机构的证书"
+msgstr "شهادة مرجع التصديق"
+
+#: ariadne-read/src/cert.rs
+msgid "证书"
+msgstr "شهادة"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发给"
+msgstr "صادرة إلى"
+
+#: ariadne-read/src/cert.rs
+msgid "颁发者"
+msgstr "صادرة عن"
+
+#: ariadne-read/src/cert.rs
+msgid "已过期"
+msgstr "منتهية الصلاحية"
+
+#: ariadne-read/src/cert.rs
+msgid "尚未生效"
+msgstr "غير سارية بعد"
+
+#: ariadne-read/src/cert.rs
+msgid "有效期"
+msgstr "فترة الصلاحية"
+
+#: ariadne-read/src/cert.rs
+msgid "适用的名称"
+msgstr "الأسماء المشمولة"
+
+#: ariadne-read/src/cert.rs
+msgid "公钥"
+msgstr "المفتاح العام"
+
+#: ariadne-read/src/cert.rs
+msgid "签名算法"
+msgstr "خوارزمية التوقيع"
+
+#: ariadne-read/src/cert.rs
+msgid "序列号"
+msgstr "الرقم التسلسلي"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-1 指纹"
+msgstr "بصمة SHA-1"
+
+#: ariadne-read/src/cert.rs
+msgid "SHA-256 指纹"
+msgstr "بصمة SHA-256"
+
+#: ariadne-read/src/cert.rs
+msgid "证书请求"
+msgstr "طلب شهادة"
+
+#: ariadne-read/src/cert.rs
+msgid "申请者"
+msgstr "مقدم الطلب"
+
+#: ariadne-read/src/cert.rs
+msgid "证书吊销列表"
+msgstr "قائمة إبطال الشهادات"
+
+#: ariadne-read/src/cert.rs
+msgid "本次更新"
+msgstr "هذا التحديث"
+
+#: ariadne-read/src/cert.rs
+msgid "下次更新"
+msgstr "التحديث التالي"
+
+#: ariadne-read/src/cert.rs
+msgid "已吊销的证书"
+msgstr "الشهادات المبطلة"
+
+#: ariadne-read/src/cert.rs
+msgid "吊销时间"
+msgstr "وقت الإبطال"
+
+#: ariadne-read/src/cert.rs
+msgid "仅列出前 {n} 张证书，共 {all} 张"
+msgstr "تُسرد أول {n} من الشهادات من أصل {all}"
+
+#: ariadne-read/src/cert.rs
+msgid "私钥"
+msgstr "المفتاح الخاص"
+
+#: ariadne-read/src/cert.rs
+msgid "加密"
+msgstr "مشفّر"
+
+#: ariadne-read/src/cert.rs
+msgid "否"
+msgstr "لا"
+
+#: ariadne-read/src/cert.rs
+msgid "出于安全考虑，不显示私钥的内容"
+msgstr "لأسباب أمنية، لا يُعرض محتوى المفتاح الخاص"
+
+#: ariadne-read/src/cert.rs
+msgid "仅显示证书的内容，未验证其真伪和信任关系"
+msgstr "يُعرض محتوى الشهادة فقط، ولم يُتحقق من صحتها أو الثقة بها"
+
+#: ariadne-read/src/cert.rs
+msgid "用途"
+msgstr "الغرض"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "文件中没有波形数据"
+msgstr "لا يحتوي الملف على بيانات موجية"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录不连续，各段首尾相接显示"
+msgstr "التسجيل غير متصل، وتُعرض مقاطعه متتالية"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录"
+msgstr "التسجيل الموجي"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "受试者"
+msgstr "الشخص المفحوص"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "记录信息"
+msgstr "معلومات التسجيل"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "导联数量"
+msgstr "عدد القنوات"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "采样率"
+msgstr "معدل أخذ العينات"
+
+#: ariadne-read/src/waves/edf.rs
+msgid "波形记录，{n} 个导联"
+msgstr "تسجيل موجي، {n|قناة واحدة|قناتان|# قنوات|# قناة|# قناة}"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序结果"
+msgstr "نتيجة التسلسل"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "样本"
+msgstr "العينة"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "碱基数量"
+msgstr "عدد القواعد"
+
+#: ariadne-read/src/waves/trace.rs
+msgid "测序峰图，{n} 个碱基"
+msgstr "مخطط كروماتوغرافي للتسلسل، {n|قاعدة واحدة|قاعدتان|# قواعد|# قاعدة|# قاعدة}"

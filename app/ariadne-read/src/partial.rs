@@ -142,6 +142,52 @@ const IN_CODING: &[(&str, Key, Key)] = &[
 /// 模型备注里的一句，写法同上；空的是无关紧要、不用说的。
 const IN_NOTES: &[(&str, Key, Key)] = &[
     ("unit: ", NONE, NONE),
+    // Blender 的。
+    (
+        "modifiers not applied",
+        NONE,
+        key!("未应用的修改器：{n}，外形可能与原文件不同"),
+    ),
+    (
+        "constraints not applied",
+        NONE,
+        key!("未应用的约束：{n}，位置可能不准确"),
+    ),
+    (
+        "objects of other kinds not shown",
+        NONE,
+        key!("未显示的其他类型物体：{n}"),
+    ),
+    (
+        "objects from other Blender files",
+        NONE,
+        key!("引用自其他 Blender 文件、未显示的物体：{n}"),
+    ),
+    (
+        "particle systems not shown",
+        NONE,
+        key!("未显示的粒子系统：{n}"),
+    ),
+    (
+        "objects repeated over another",
+        NONE,
+        key!("未显示的重复物体：{n}"),
+    ),
+    (
+        "objects displayed as outlines",
+        NONE,
+        key!("原文件中仅以线框显示、已略去的物体：{n}"),
+    ),
+    (
+        "curves drawn simplified",
+        NONE,
+        key!("倒角或锥化未完全还原的曲线：{n}"),
+    ),
+    (
+        "procedural materials",
+        NONE,
+        key!("以单一颜色显示的程序化材质：{n}"),
+    ),
     ("coordinates shifted", NONE, NONE),
     ("after the last triangle ignored", NONE, NONE),
     ("too many textures", key!("未加载贴图"), NONE),
@@ -283,6 +329,17 @@ const IN_DRAWINGS: &[(&str, Key, Key)] = &[
     (
         "a dimension was not drawn",
         key!("部分尺寸标注未显示"),
+        NONE,
+    ),
+    ("Barcodes are drawn as text", key!("条形码显示为文字"), NONE),
+    (
+        "Boards embedded in this one",
+        key!("嵌入的其他电路板未显示"),
+        NONE,
+    ),
+    (
+        "objects of other kinds are not drawn",
+        key!("部分类型的图形不受支持，未显示"),
         NONE,
     ),
     (

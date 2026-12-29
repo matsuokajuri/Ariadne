@@ -10,6 +10,8 @@
 //!   (`.sch`, with the symbols of the project's cache library beside them).
 //! * EAGLE 6 and later boards (`.brd`) and schematics (`.sch`), which are XML; the binary
 //!   files of EAGLE 5 and before are refused by name.
+//! * Altium Designer boards, schematics and the libraries of both (`.PcbDoc`, `.SchDoc`,
+//!   `.PcbLib`, `.SchLib`).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -461,6 +463,12 @@ impl KicadDecoder {
         specular_kicad::eagle::is_eagle(data)
             && specular_kicad::eagle::is_board(data) == Some(self.0 != Format::KicadSch)
     }
+
+    /// An Altium file of this kind.
+    fn altium(&self, data: &[u8]) -> bool {
+        specular_kicad::altium::what(data)
+            .is_some_and(|w| w.is_schematic() == (self.0 == Format::KicadSch))
+    }
 }
 
 /// Bytes of a schematic's sheet file read at most.
@@ -479,12 +487,14 @@ impl Decoder for KicadDecoder {
     }
     /// Text formats: their signs may come after comments or a long prolog.
     fn probe_file(&self, data: &[u8]) -> bool {
-        self.probe(&data[..data.len().min(crate::PROBE_TEXT)]) || self.eagle(data)
+        self.probe(&data[..data.len().min(crate::PROBE_TEXT)])
+            || self.eagle(data)
+            || self.altium(data)
     }
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
-            Format::KicadSch => &["kicad_sch", "sch"],
-            _ => &["kicad_pcb", "brd"],
+            Format::KicadSch => &["kicad_sch", "sch", "schdoc", "schlib"],
+            _ => &["kicad_pcb", "brd", "pcbdoc", "pcblib"],
         }
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
@@ -496,6 +506,11 @@ impl Decoder for KicadDecoder {
             return Err(DecodeError::Unsupported(
                 "The file is of EAGLE 5 or before, a version kept in a format of its own.".into(),
             ));
+        }
+        if self.altium(data) {
+            let scene = specular_kicad::altium::scene(data, &limits).map_err(kicad_err)?;
+            let parse_ms = t0.elapsed().as_secs_f64() * 1e3;
+            return crate::dxf_dec::session(source, scene, self.0, parse_ms);
         }
         if self.eagle(data) {
             let scene = specular_kicad::eagle::scene(data, &limits).map_err(kicad_err)?;

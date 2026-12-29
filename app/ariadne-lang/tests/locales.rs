@@ -18,7 +18,7 @@ const FOLDERS: [&str; 5] = [
 ];
 
 /// 整个文件里的汉字都不是给用户看的：自动检查用的，和认文件内容、排版时要比对的。
-const DATA: [&str; 14] = [
+const DATA: [&str; 19] = [
     "ariadne/src/script.rs",
     "ariadne/src/shine.rs",
     "ariadne-lang/src/lib.rs",
@@ -33,6 +33,12 @@ const DATA: [&str; 14] = [
     "ariadne-read/src/office/odf/slides.rs",
     "ariadne-read/src/office/old/ppt.rs",
     "ariadne-read/src/office/old/rtf.rs",
+    // 标文通的元素名都是中文。
+    "ariadne-read/src/office/uof/mod.rs",
+    "ariadne-read/src/office/uof/cells.rs",
+    "ariadne-read/src/office/uof/flat.rs",
+    "ariadne-read/src/office/uof/flat/art.rs",
+    "ariadne-read/src/office/uof/flat/pages.rs",
 ];
 
 /// 单独几处不翻译的：在哪个文件，开头是什么。

@@ -11,8 +11,9 @@ use base64::Engine as _;
 use specular_core::Source;
 use specular_decode::{Format, Result, Session};
 
-use super::ofd::{Font, put_picture};
-use super::pdf::{Id, Pdf, num, nums, string};
+use super::leaves::{Leaves, Under};
+use super::ofd::Font;
+use super::pdf::{num, nums};
 use super::xml::{self, El, Package};
 
 /// 解开以后最多读多少。
@@ -64,18 +65,10 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     Some(crate::registry().open_as(made, Format::Pdf))
 }
 
-/// 铺在一页下面的一页 PDF 或者一张图：对象的编号，和它多宽多高。
-type Under = (Id, [f64; 2]);
-
 struct Book<'a> {
     source: &'a Source,
     held: Option<Package>,
-    pdf: Pdf,
-    fonts: Vec<(String, Font)>,
-    /// 每页用到的图片和别的页面，都放在一起。
-    forms: Vec<Id>,
-    /// 透明度，和是不是荧光笔。
-    states: Vec<(u8, bool)>,
+    leaves: Leaves,
     /// 没找到的背景文件。
     lost: Vec<String>,
     pictures: usize,
@@ -133,29 +126,22 @@ impl<'a> Book<'a> {
         Book {
             source,
             held,
-            pdf: Pdf::default(),
-            fonts: Vec::new(),
-            forms: Vec::new(),
-            states: Vec::new(),
+            leaves: Leaves::new(),
             lost: Vec::new(),
             pictures: 0,
         }
     }
 
     fn write(&mut self, root: &El) -> Option<Vec<u8>> {
-        let shared = self.pdf.reserve();
-        let tree = self.pdf.reserve();
         let pages: Vec<&El> = root.all("page").take(MOST_PAGES).collect();
         if pages.is_empty() {
             return None;
         }
         let under = self.backgrounds(&pages);
-        let mut kids = String::new();
         for (p, under) in pages.iter().zip(under) {
             let size = |k: &str| p.num(k).filter(|v| (1.0..1e6).contains(v)).unwrap_or(600.0);
             let (w, h) = (size("width"), size("height"));
-            // 和文件里一样，从左上角数起。
-            let mut o = format!("1 0 0 -1 0 {} cm 1 J 1 j\n", num(h));
+            let mut o = String::new();
             let paper = p.kid("background");
             self.paper(paper, under, [w, h], &mut o);
             for layer in p.all("layer") {
@@ -163,44 +149,11 @@ impl<'a> Book<'a> {
                     self.thing(e, &mut o);
                 }
             }
-            let body = self.pdf.stream("", o.as_bytes());
-            let id = self.pdf.add(format!(
-                "<</Type/Page/Parent {tree} 0 R/MediaBox[0 0 {} {}]/Resources {shared} 0 R\
-                 /Contents {body} 0 R>>",
-                num(w),
-                num(h)
-            ));
-            let _ = write!(kids, "{id} 0 R ");
+            self.leaves.page([w, h], 1.0, &o);
         }
-        let n = pages.len();
-        self.pdf
-            .put(tree, format!("<</Type/Pages/Count {n}/Kids[{kids}]>>"));
-        let own = self.resources();
-        self.pdf.put(shared, own);
         let maker = root.at("creator").unwrap_or("Xournal");
-        let info = self.pdf.add(format!("<</Creator{}>>", string(maker)));
-        let root = self.pdf.add(format!("<</Type/Catalog/Pages {tree} 0 R>>"));
-        Some(std::mem::take(&mut self.pdf).finish(root, info))
-    }
-
-    fn resources(&mut self) -> String {
-        let mut o = String::from("<</Font<<");
-        for (i, (_, f)) in self.fonts.iter().enumerate() {
-            for (n, id) in f.letters.write(&mut self.pdf).into_iter().enumerate() {
-                let _ = write!(o, "/F{i}_{n} {id} 0 R");
-            }
-        }
-        o.push_str(">>/XObject<<");
-        for (i, id) in self.forms.iter().enumerate() {
-            let _ = write!(o, "/X{i} {id} 0 R");
-        }
-        o.push_str(">>/ExtGState<<");
-        for (i, (alpha, marker)) in self.states.iter().enumerate() {
-            let a = num(f64::from(*alpha) / 255.0);
-            let mode = if *marker { "Multiply" } else { "Normal" };
-            let _ = write!(o, "/G{i}<</ca {a}/CA {a}/BM/{mode}>>");
-        }
-        o + ">>>>"
+        let leaves = std::mem::replace(&mut self.leaves, Leaves::new());
+        Some(leaves.finish(maker, ""))
     }
 
     /// 旁边的，或者文件里写的地方的。别的电脑上的不去读。
@@ -261,7 +214,7 @@ impl<'a> Book<'a> {
                         ("clone", Some(n)) => out.get(count(Some(&n))).copied().flatten(),
                         (_, Some(n)) => {
                             let b = self.near(&n, domain == "attach");
-                            let own = b.and_then(|b| self.picture(&b));
+                            let own = b.and_then(|b| self.leaves.picture(&b));
                             if own.is_none() {
                                 self.lost_one(&n);
                             }
@@ -275,7 +228,9 @@ impl<'a> Book<'a> {
         }
         for (name, held, uses) in wanted {
             let pages: Vec<usize> = uses.iter().map(|u| u.1).collect();
-            let got = self.near(&name, held).and_then(|b| self.taken(&b, &pages));
+            let got = self
+                .near(&name, held)
+                .and_then(|b| self.leaves.taken(&b, &pages));
             let Some(got) = got else {
                 self.lost_one(&name);
                 continue;
@@ -294,44 +249,10 @@ impl<'a> Book<'a> {
         }
     }
 
-    /// 别的 PDF 里的几页。
-    fn taken(&mut self, b: &[u8], pages: &[usize]) -> Option<Vec<Option<Under>>> {
-        let got = specular_pdf::embed::take(b, pages, self.pdf.next())?;
-        for o in got.objects {
-            self.pdf.add(o);
-        }
-        Some(got.pages)
-    }
-
-    fn picture(&mut self, b: &[u8]) -> Option<Id> {
-        put_picture(&mut self.pdf, b, None)
-    }
-
-    fn form(&mut self, id: Id) -> usize {
-        let known = self.forms.iter().position(|f| *f == id);
-        known.unwrap_or_else(|| {
-            self.forms.push(id);
-            self.forms.len() - 1
-        })
-    }
-
-    fn state(&mut self, alpha: u8, marker: bool) -> usize {
-        let s = (alpha, marker);
-        let known = self.states.iter().position(|o| *o == s);
-        known.unwrap_or_else(|| {
-            self.states.push(s);
-            self.states.len() - 1
-        })
-    }
-
     /// 纸：底色和印好的线，或者下面的 PDF、图片。
     fn paper(&mut self, e: Option<&El>, under: Option<Under>, [w, h]: [f64; 2], o: &mut String) {
-        if let Some((id, [pw, ph])) = under {
-            let n = self.form(id);
-            // 图片一格见方，PDF 的页按点算。
-            let (kx, ky) = if pw > 0.0 { (w / pw, h / ph) } else { (w, h) };
-            let to = nums(&[kx, 0.0, 0.0, -ky, 0.0, h]);
-            let _ = writeln!(o, "q {to} cm /X{n} Do Q");
+        if let Some(under) = under {
+            self.leaves.place(under, [0.0, 0.0, w, h], o);
             return;
         }
         let Some(e) = e.filter(|e| e.at("type") == Some("solid")) else {
@@ -460,20 +381,17 @@ impl<'a> Book<'a> {
                 s.retain(|c| !c.is_ascii_whitespace() && c != '=');
                 let own = b.decode(s).ok().and_then(|b| {
                     if b.starts_with(b"%PDF") {
-                        self.taken(&b, &[0])?.pop()?
+                        self.leaves.taken(&b, &[0])?.pop()?
                     } else {
-                        Some((self.picture(&b)?, [1.0; 2]))
+                        Some((self.leaves.picture(&b)?, [0.0; 2]))
                     }
                 });
                 let side = |k: &str| e.num(k).unwrap_or(0.0);
                 let (l, t, r, b) = (side("left"), side("top"), side("right"), side("bottom"));
-                let Some((id, [w, h])) = own else {
-                    self.pictures += 1;
-                    return;
-                };
-                let n = self.form(id);
-                let to = nums(&[(r - l) / w, 0.0, 0.0, (t - b) / h, l, b]);
-                let _ = writeln!(o, "q {to} cm /X{n} Do Q");
+                match own {
+                    Some(own) => self.leaves.place(own, [l, t, r, b], o),
+                    None => self.pictures += 1,
+                }
             }
             _ => {}
         }
@@ -495,14 +413,14 @@ impl<'a> Book<'a> {
         let _ = write!(o, "q {0} RG {0} rg ", nums(&c));
         let fill = e.num("fill").filter(|f| *f > 0.0);
         if let Some(f) = fill {
-            let n = self.state((f * f64::from(a) / 255.0) as u8, marker);
+            let n = self.leaves.state((f * f64::from(a) / 255.0) as u8, marker);
             let _ = write!(o, "/G{n} gs {} m ", nums(first));
             for p in &at[1..] {
                 let _ = write!(o, "{} l ", nums(p));
             }
             o.push_str("h f ");
         }
-        let n = self.state(a, marker);
+        let n = self.leaves.state(a, marker);
         let _ = write!(o, "/G{n} gs ");
         match e.at("capStyle") {
             Some("butt") => o.push_str("0 J "),
@@ -542,46 +460,41 @@ impl<'a> Book<'a> {
 
     fn words(&mut self, e: &El, o: &mut String) {
         let name = e.at("font").unwrap_or("Sans").to_owned();
-        let n = match self.fonts.iter().position(|f| f.0 == name) {
-            Some(n) => n,
-            None => {
-                let has = |w: &str| name.split(' ').any(|p| p.eq_ignore_ascii_case(w));
-                let bold = has("bold") || has("semi-bold") || has("heavy") || has("black");
-                let italic = has("italic") || has("oblique");
-                let plain = [
-                    "bold",
-                    "italic",
-                    "oblique",
-                    "regular",
-                    "semi-bold",
-                    "medium",
-                ];
-                let family: Vec<&str> = name
-                    .split(' ')
-                    .filter(|p| !plain.iter().any(|w| p.eq_ignore_ascii_case(w)))
-                    .collect();
-                // 没有指明的，各系统用自己的。
-                let family = match family.join(" ").as_str() {
-                    "Sans" | "" => "Segoe UI".to_owned(),
-                    "Serif" => "Times New Roman".to_owned(),
-                    "Monospace" => "Consolas".to_owned(),
-                    other => other.to_owned(),
-                };
-                // 这个字体里没有的汉字：不是衬线体的，用黑体类的配。
-                let low = family.to_lowercase();
-                let song = ["times", "georgia", "garamond", "song", "ming", "mincho"];
-                let serif = low.contains("serif") && !low.contains("sans")
-                    || song.iter().any(|w| low.contains(w));
-                let kin = if serif { "" } else { "Microsoft YaHei" };
-                self.fonts
-                    .push((name, Font::new(None, &family, kin, bold, italic)));
-                self.fonts.len() - 1
-            }
-        };
+        let n = self.leaves.font(&name, || {
+            let has = |w: &str| name.split(' ').any(|p| p.eq_ignore_ascii_case(w));
+            let bold = has("bold") || has("semi-bold") || has("heavy") || has("black");
+            let italic = has("italic") || has("oblique");
+            let plain = [
+                "bold",
+                "italic",
+                "oblique",
+                "regular",
+                "semi-bold",
+                "medium",
+            ];
+            let family: Vec<&str> = name
+                .split(' ')
+                .filter(|p| !plain.iter().any(|w| p.eq_ignore_ascii_case(w)))
+                .collect();
+            // 没有指明的，各系统用自己的。
+            let family = match family.join(" ").as_str() {
+                "Sans" | "" => "Segoe UI".to_owned(),
+                "Serif" => "Times New Roman".to_owned(),
+                "Monospace" => "Consolas".to_owned(),
+                other => other.to_owned(),
+            };
+            // 这个字体里没有的汉字：不是衬线体的，用黑体类的配。
+            let low = family.to_lowercase();
+            let song = ["times", "georgia", "garamond", "song", "ming", "mincho"];
+            let serif = low.contains("serif") && !low.contains("sans")
+                || song.iter().any(|w| low.contains(w));
+            let kin = if serif { "" } else { "Microsoft YaHei" };
+            Font::new(None, &family, kin, bold, italic)
+        });
         let size = e.num("size").unwrap_or(12.0);
         let (x, y) = (e.num("x").unwrap_or(0.0), e.num("y").unwrap_or(0.0));
         let (c, a) = color(e.at("color").unwrap_or("black"), false);
-        let state = self.state(a, false);
+        let state = self.leaves.state(a, false);
         let _ = write!(o, "q /G{state} gs {0} rg {0} RG BT ", nums(&c));
         let text = e.words();
         for (i, line) in text.trim_end_matches('\n').split('\n').enumerate() {
@@ -589,22 +502,11 @@ impl<'a> Book<'a> {
             let base = y + size * (0.95 + 1.2 * i as f64);
             let mut at = x;
             for ch in line.chars().filter(|c| *c != '\r') {
-                let f = &mut self.fonts[n].1;
                 if ch == '\t' {
                     at += size * 2.0;
                     continue;
                 }
-                let l = f.letter(None, ch.encode_utf8(&mut [0; 4]));
-                let lean = if l.upright { size * 0.2 } else { 0.0 };
-                // 找到的字体不够粗，描一圈边。
-                let thick = if l.thin { "2 Tr 30 w" } else { "0 Tr" };
-                let to = nums(&[size, 0.0, lean, -size, at, base]);
-                let _ = write!(
-                    o,
-                    "/F{n}_{} 1 Tf {thick} {to} Tm <{:02X}> Tj ",
-                    l.set, l.code
-                );
-                at += l.width * size;
+                at += self.leaves.letter(n, ch, size, [at, base], o);
             }
         }
         o.push_str("ET Q\n");

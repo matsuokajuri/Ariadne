@@ -16,14 +16,14 @@ pub(crate) fn is_binvox(d: &[u8]) -> bool {
 
 /// The number of looks a file may use: a cube names one in 16 bits.
 #[derive(Default)]
-struct Palette {
-    looks: Vec<Look>,
+pub(super) struct Palette {
+    pub looks: Vec<Look>,
     known: HashMap<u32, u16>,
 }
 
 impl Palette {
     /// 0 for a cube that is not there; RGB, the last byte says whether it is.
-    fn of(&mut self, c: [u8; 4]) -> u16 {
+    pub fn of(&mut self, c: [u8; 4]) -> u16 {
         if c[3] == 0 {
             return 0;
         }
@@ -53,28 +53,28 @@ impl Palette {
     }
 }
 
-struct Cur<'a> {
-    d: &'a [u8],
-    at: usize,
+pub(super) struct Cur<'a> {
+    pub d: &'a [u8],
+    pub at: usize,
 }
 
 impl<'a> Cur<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+    pub fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         let own = self.d.get(self.at..self.at.saturating_add(n));
         self.at = self.at.saturating_add(n);
         own.ok_or_else(|| Error::Malformed("the file ends early".into()))
     }
 
-    fn word(&mut self) -> Result<[u8; 4]> {
+    pub fn word(&mut self) -> Result<[u8; 4]> {
         Ok(self.take(4)?.try_into().unwrap_or_default())
     }
 
-    fn whole(&mut self) -> Result<u32> {
+    pub fn whole(&mut self) -> Result<u32> {
         Ok(u32::from_le_bytes(self.word()?))
     }
 }
 
-fn volume(size: [usize; 3]) -> Result<usize> {
+pub(super) fn volume(size: [usize; 3]) -> Result<usize> {
     let n = size.iter().try_fold(1usize, |a, b| a.checked_mul(*b));
     match n.filter(|n| *n <= MOST) {
         Some(n) => Ok(n),

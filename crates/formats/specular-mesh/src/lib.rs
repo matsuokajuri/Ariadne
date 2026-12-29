@@ -20,6 +20,7 @@ use std::path::Path;
 pub mod alembic;
 mod amf;
 mod arena;
+mod blend;
 mod bones;
 mod builder;
 mod collada;
@@ -72,6 +73,7 @@ pub fn triangulate_polygon(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<[
     ifc::triangulate(outer, holes)
 }
 
+pub use blend::read as read_blend;
 pub use gltf::{GltfPoints, GltfScene, read_scene as read_gltf_scene};
 pub use motion::{Clip, Motion};
 pub use resolve::{DirResolver, NoResolver, Resolver, relative_climbing, safe_relative};
@@ -145,7 +147,8 @@ pub enum MeshFormat {
     Md2,
     /// MilkShape 3D (`.ms3d`).
     Ms3d,
-    /// Voxels as cubes: MagicaVoxel (`.vox`), Qubicle (`.qb`), binvox (`.binvox`).
+    /// Voxels as cubes: MagicaVoxel (`.vox`), Goxel (`.gox`), Qubicle (`.qb`), binvox
+    /// (`.binvox`).
     Vox,
     /// Minecraft buildings (`.schem`, `.schematic`, `.litematic`, `.nbt`, `.mcstructure`).
     Blocks,
@@ -289,7 +292,7 @@ impl MeshFormat {
             MeshFormat::Alembic => &["abc"],
             MeshFormat::Md2 => &["md2"],
             MeshFormat::Ms3d => &["ms3d"],
-            MeshFormat::Vox => &["vox", "qb", "binvox"],
+            MeshFormat::Vox => &["vox", "gox", "qb", "binvox"],
             MeshFormat::Blocks => &["schem", "schematic", "litematic", "mcstructure", "nbt"],
             MeshFormat::Ac3d => &["ac", "ac3d"],
             MeshFormat::DirectX => &["x"],

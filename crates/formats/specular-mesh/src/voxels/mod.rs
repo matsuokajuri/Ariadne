@@ -1,8 +1,10 @@
-//! Models made of cubes: MagicaVoxel scenes ([`magica`]), Qubicle and binvox ([`boxes`]) and
+//! Models made of cubes: MagicaVoxel scenes ([`magica`]), Goxel ([`goxel`]), Qubicle and
+//! binvox ([`boxes`]) and
 //! Minecraft buildings ([`blocks`]). All fill [`Cells`], whose outside becomes faces here.
 
 mod blocks;
 mod boxes;
+mod goxel;
 mod magica;
 mod nbt;
 mod shapes;
@@ -12,12 +14,14 @@ pub(crate) use blocks::read_blocks;
 
 /// Whether the first bytes are a voxel file's (Qubicle's have no signature).
 pub(crate) fn is_vox(d: &[u8]) -> bool {
-    magica::is_vox(d) || boxes::is_binvox(d)
+    magica::is_vox(d) || boxes::is_binvox(d) || goxel::is_gox(d)
 }
 
 pub(crate) fn read_vox(d: &[u8], limits: &Limits) -> Result<Mesh> {
     if magica::is_vox(d) {
         magica::read_vox(d, limits)
+    } else if goxel::is_gox(d) {
+        goxel::read_gox(d, limits)
     } else if boxes::is_binvox(d) {
         boxes::read_binvox(d, limits)
     } else {
