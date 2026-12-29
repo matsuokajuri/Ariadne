@@ -95,7 +95,7 @@ impl<'a> Part<'a> {
             .map(|h| h.1.as_slice())
     }
 
-    fn head(&self, name: &str) -> Option<String> {
+    pub fn head(&self, name: &str) -> Option<String> {
         let text = header(self.raw(name)?);
         let text = text.trim();
         (!text.is_empty()).then(|| text.to_owned())
@@ -547,6 +547,7 @@ impl Reader {
             id,
             place: p.head("content-location"),
             data: b.into_owned(),
+            size: None,
         });
     }
 

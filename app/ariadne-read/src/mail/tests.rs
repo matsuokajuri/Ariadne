@@ -530,3 +530,136 @@ fn letters_are_laid_out() {
     let s = open("a.vcf", b"BEGIN:VCARD\nFN:Ann Lee\nTEL:12\nEND:VCARD\n");
     assert!(text(&*s).contains("Ann Lee"));
 }
+
+/// 照规范手写的几份邮箱，打在一个包里。
+fn boxes() -> BTreeMap<String, Vec<u8>> {
+    let pack = include_bytes!("samples/boxes.zip").to_vec();
+    let pack = specular_archive::Archive::from_bytes(pack, Default::default()).unwrap();
+    let all = pack.entries().iter().enumerate();
+    all.map(|(i, e)| (e.name.clone(), pack.read(i).unwrap()))
+        .collect()
+}
+
+#[test]
+fn outlook_mailboxes() {
+    let all = boxes();
+    // 新旧三种格式、两种打乱的办法，内容都一样。
+    for name in ["wide.pst", "ansi.pst", "new.ost"] {
+        let folders = pst::read(&all[name], 100).unwrap().unwrap();
+        let names: Vec<(&str, u32)> = folders.iter().map(|f| (f.name.as_str(), f.depth)).collect();
+        let want = [
+            ("个人文件夹顶部", 0),
+            ("收件箱", 0),
+            ("项目", 1),
+            ("二〇二四", 2),
+            ("已发送邮件", 0),
+            ("日历", 0),
+            ("联系人", 0),
+            ("空的", 0),
+        ];
+        assert_eq!(names, want, "{name}");
+        let l = &folders[1].letters[0];
+        assert_eq!(l.subject, "RE: 项目进展");
+        assert_eq!(l.from, [("张三".into(), "zhang@example.com".into())]);
+        assert_eq!((l.to.len(), l.cc.len(), l.bcc.len()), (3, 1, 1));
+        assert_eq!(l.to[2].1, "zhou@example.com");
+        assert_eq!(l.date, Some(1_709_631_000));
+        // 正文比一块长，分在几块里。
+        assert!(bodies(l)[0].ends_with("很长的正文。</p></body></html>"));
+        assert_eq!(l.files[0].id.as_deref(), Some("pic@1"));
+        assert!(l.files[0].data.starts_with(b"\x89PNG"));
+        // 不显示的附件不读进来，只说多大。
+        assert!(l.files[1].data.is_empty() && l.files[1].size > Some(9000));
+        assert_eq!(folders[1].letters[1].inside[0].subject, "里面的信");
+        assert_eq!(folders[1].list[1].who, "王五");
+        assert_eq!(folders[5].letters[0].events[0].place, "三楼会议室");
+        assert!(
+            folders[5].list[0]
+                .when
+                .as_ref()
+                .unwrap()
+                .starts_with("2024-03-08")
+        );
+        assert_eq!(folders[6].letters[0].card.as_ref().unwrap().fields.len(), 4);
+        let few = pst::read(&all[name], 2).unwrap().unwrap();
+        let shown = |i: usize| (few[i].letters.len(), few[i].list.len());
+        assert_eq!([shown(1), shown(4), shown(3)], [(1, 2), (1, 1), (0, 1)]);
+    }
+}
+
+#[test]
+fn a_mailbox_with_a_password_asks_for_it() {
+    let b = &boxes()["locked.pst"];
+    let r = pst::read(b, 10).unwrap();
+    assert!(r.is_err_and(|e| crate::keys::is_locked(&e)));
+    crate::keys::remember("密码1");
+    let r = pst::read(b, 10).unwrap();
+    crate::keys::forget("密码1");
+    assert_eq!(r.unwrap().len(), 8);
+}
+
+#[test]
+fn a_broken_mailbox_is_refused_quietly() {
+    for (name, b) in &boxes() {
+        if !["pst", "ost", "dbx"].contains(&&name[name.len() - 3..]) {
+            continue;
+        }
+        for cut in [
+            16,
+            600,
+            b.len() / 3,
+            b.len() / 2,
+            b.len().saturating_sub(700),
+        ] {
+            let mut b = b.clone();
+            if name.ends_with("dbx") {
+                b.truncate(cut);
+                let _ = boxes::express(&b);
+                continue;
+            }
+            b[cut..].iter_mut().step_by(37).for_each(|c| *c ^= 0x5A);
+            let _ = pst::read(&b, 10);
+            b.truncate(cut);
+            let _ = pst::read(&b, 10);
+        }
+    }
+}
+
+#[test]
+fn mailboxes_of_other_programs() {
+    let all = boxes();
+    let letters = boxes::express(&all["Inbox.dbx"]).unwrap();
+    let subjects: Vec<String> = letters.iter().map(|b| mime::letter(b).subject).collect();
+    assert_eq!(subjects, ["Letter 0", "Letter 1", "Letter 2"]);
+    assert!(letters[0].ends_with(b"More text. "));
+    // 只记着有哪些文件夹的那种。
+    let mut other = all["Inbox.dbx"].clone();
+    other[4] = 0xC6;
+    assert!(boxes::express(&other).is_none());
+
+    let folders = boxes::olm(&all["mac.olm"], 2).unwrap();
+    let names: Vec<(&str, u32)> = folders.iter().map(|f| (f.name.as_str(), f.depth)).collect();
+    assert_eq!(names, [("Inbox", 0), ("Sub", 1), ("Sent Items", 0)]);
+    let l = &folders[0].letters[0];
+    assert_eq!(
+        (l.subject.as_str(), l.from[0].0.as_str()),
+        ("Mac 上的信", "小麦")
+    );
+    assert_eq!(l.date, Some(1_651_820_889));
+    assert!(l.files[0].data.starts_with(b"\x89PNG") && l.files[0].id.as_deref() == Some("a1"));
+    assert_eq!((folders[2].letters.len(), folders[2].list.len()), (0, 1));
+}
+
+#[test]
+fn a_signed_file_opens_as_what_is_inside() {
+    let all = boxes();
+    let open = |name: &str| {
+        let b = all[name].clone();
+        crate::open(Arc::new(Source::from_vec(name, b))).unwrap()
+    };
+    let s = open("pic.png.p7m");
+    assert_eq!(s.info().format, specular_decode::Format::Png);
+    let text = open("note.txt.p7m").page_text(&CancelToken::new());
+    let text: String = text.unwrap().unwrap().chars.iter().collect();
+    assert!(text.contains("签名的文字文件"));
+}

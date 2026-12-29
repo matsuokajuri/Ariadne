@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use super::{Body, Card, Event, Field, File, Letter, Page, Person};
+use super::{Body, Card, Event, Field, File, Folder, Letter, Page, Person};
 use crate::office::{web_kind as known, xml::escape};
 
 const STYLE: &str = include_str!("mail.css");
@@ -157,7 +157,8 @@ fn head(l: &Letter, shown: &[bool]) -> String {
     let files: String = (l.files.iter().zip(shown))
         .filter(|(f, used)| !**used && !f.name.is_empty())
         .map(|(f, _)| {
-            let size = crate::facts::bytes(f.data.len() as u64);
+            let size = f.size.filter(|_| f.data.is_empty());
+            let size = crate::facts::bytes(size.unwrap_or(f.data.len() as u64));
             format!("<u>{} <i>{size}</i></u>", escape(&f.name))
         })
         .collect();
@@ -275,37 +276,130 @@ fn still(html: String) -> String {
     out + &html[from..]
 }
 
+/// 没能排出来的。
+#[derive(Default)]
+struct Left {
+    names: Vec<String>,
+    locked: bool,
+    lost: usize,
+}
+
+impl Left {
+    fn tell(self, told: &mut Vec<String>) {
+        if self.locked {
+            told.push(t!("邮件内容已加密，无法显示").to_owned());
+        }
+        if self.lost > 0 {
+            told.push(t!("文档中的部分内容不受支持，未显示").to_owned());
+        }
+        if !self.names.is_empty() {
+            told.push(tf!(
+                "包含未显示的附件：{files}",
+                files = ariadne_lang::some(&self.names)
+            ));
+        }
+    }
+}
+
 /// 一封封信，夹在里面的跟在后面。
 pub fn letters(all: Vec<Letter>, told: &mut Vec<String>) -> Vec<Page> {
+    let mut left = Left::default();
     let mut out = Vec::new();
-    let mut names = Vec::new();
-    let mut locked = false;
-    let mut lost = 0;
-    let mut stack: Vec<(Letter, u32)> = all.into_iter().rev().map(|l| (l, 0)).collect();
+    laid(all, 0, &mut out, &mut left);
+    left.tell(told);
+    out
+}
+
+fn laid(all: Vec<Letter>, depth: u32, out: &mut Vec<Page>, left: &mut Left) {
+    let mut stack: Vec<(Letter, u32)> = all.into_iter().rev().map(|l| (l, depth)).collect();
     while let Some((mut l, depth)) = stack.pop() {
-        locked |= l.locked;
-        lost += l.lost;
+        left.locked |= l.locked;
+        left.lost += l.lost;
         let inside = std::mem::take(&mut l.inside);
-        let page = one(l, depth, &mut names);
+        let page = one(l, depth, &mut left.names);
         out.push(page);
         if out.len() + stack.len() + inside.len() > super::MOST * 4 {
-            lost += inside.len();
+            left.lost += inside.len();
             continue;
         }
         stack.extend(inside.into_iter().rev().map(|l| (l, depth + 1)));
     }
-    if locked {
-        told.push(t!("邮件内容已加密，无法显示").to_owned());
+}
+
+/// 一份邮箱的目录，一页网页里放多少行。
+const ROWS: usize = 1000;
+/// 目录里一共列多少封。
+const LISTED: usize = 50_000;
+
+/// 整个邮箱：每个文件夹先是目录，再是信。
+pub fn mailbox(folders: Vec<Folder>, told: &mut Vec<String>) -> Vec<Page> {
+    let all: usize = folders.iter().map(|f| f.list.len()).sum();
+    let mut room = LISTED;
+    let shown: usize = folders.iter().map(|f| f.letters.len()).sum();
+    if all > shown {
+        told.push(tf!("仅显示最新的 {n} 项内容，共 {all} 项", n = shown, all));
     }
-    if lost > 0 {
-        told.push(t!("文档中的部分内容不受支持，未显示").to_owned());
+    let mut left = Left::default();
+    let mut out = Vec::new();
+    // 自己没有信、下面的文件夹里有的，和下面第一个有信的排在一起。
+    let mut above: Vec<(String, u32)> = Vec::new();
+    for mut f in folders {
+        let name = f.name.trim();
+        let name = if name.is_empty() {
+            t!("（未命名）")
+        } else {
+            name
+        };
+        above.retain(|a| a.1 < f.depth);
+        above.push((name.to_owned(), f.depth));
+        if f.list.is_empty() {
+            continue;
+        }
+        f.list.sort_by(|a, b| b.when.cmp(&a.when));
+        let listed = &f.list[..f.list.len().min(room.max(1))];
+        room -= listed.len().min(room);
+        for (i, rows) in listed.chunks(ROWS).enumerate() {
+            let mut html = String::new();
+            if i == 0 {
+                let n = f.list.len();
+                let _ = write!(
+                    html,
+                    "<header><h1 dir=\"auto\">{}</h1><i>{}</i></header>",
+                    escape(name),
+                    escape(&tf!("共 {n} 项", n))
+                );
+            }
+            let _ = write!(
+                html,
+                "<table><thead><tr><th>{}<th>{}<th>{}</thead>",
+                escape(t!("日期")),
+                escape(t!("发件人")),
+                escape(t!("邮件", "主题"))
+            );
+            for b in rows {
+                let when = b.when.as_deref().map(date).unwrap_or_default();
+                let subject = match b.subject.trim() {
+                    "" => t!("（无主题）"),
+                    s => s,
+                };
+                let _ = write!(
+                    html,
+                    "<tr><td>{}<td dir=\"auto\">{}<td dir=\"auto\">{}",
+                    escape(&when),
+                    escape(&b.who),
+                    escape(subject)
+                );
+            }
+            html.push_str("</table>");
+            out.push(Page {
+                html: whole(&html),
+                titles: std::mem::take(&mut above),
+                files: Vec::new(),
+            });
+        }
+        laid(f.letters, f.depth + 1, &mut out, &mut left);
     }
-    if !names.is_empty() {
-        told.push(tf!(
-            "包含未显示的附件：{files}",
-            files = ariadne_lang::some(&names)
-        ));
-    }
+    left.tell(told);
     out
 }
 
@@ -386,7 +480,7 @@ fn one(mut l: Letter, depth: u32, names: &mut Vec<String>) -> Page {
     };
     Page {
         html,
-        title: Some((subject.to_owned(), depth)),
+        titles: vec![(subject.to_owned(), depth)],
         files: l.files.into_iter().map(|f| f.data).collect(),
     }
 }
@@ -431,7 +525,7 @@ pub fn events(title: &str, all: &[Event], each: usize) -> Vec<Page> {
         }
         Page {
             html: whole(&out),
-            title: None,
+            titles: Vec::new(),
             files: Vec::new(),
         }
     };
@@ -497,7 +591,7 @@ pub fn cards(all: &[Card], each: usize) -> Vec<Page> {
         }
         Page {
             html: whole(&out),
-            title: None,
+            titles: Vec::new(),
             files,
         }
     };

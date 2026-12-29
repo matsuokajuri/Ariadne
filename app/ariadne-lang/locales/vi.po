@@ -7139,6 +7139,23 @@ msgstr "Nhắn tin tức thời"
 msgid "生日"
 msgstr "Ngày sinh"
 
+#: ariadne-read/src/mail/view.rs
+msgid "仅显示最新的 {n} 项内容，共 {all} 项"
+msgstr "Chỉ hiển thị {n} mục mới nhất trong tổng số {all} mục"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（未命名）"
+msgstr "(Không có tên)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "共 {n} 项"
+msgstr "{n} mục"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "邮件"
+msgid "主题"
+msgstr "Chủ đề"
+
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 页无法读取"
 msgstr "Không đọc được {n} trang"

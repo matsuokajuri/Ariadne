@@ -144,7 +144,7 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("unit: ", NONE, NONE),
     ("coordinates shifted", NONE, NONE),
     ("after the last triangle ignored", NONE, NONE),
-    ("PCX pictures beside the model", key!("未加载贴图"), NONE),
+    ("too many textures", key!("未加载贴图"), NONE),
     ("textures are not loaded", key!("未加载贴图"), NONE),
     ("movie textures", key!("未加载贴图"), NONE),
     ("animation frames", key!("动态模型，仅显示第一帧"), NONE),

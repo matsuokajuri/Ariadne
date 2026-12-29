@@ -1,15 +1,17 @@
 //! Game and hobby model formats, from their public descriptions:
 //!
 //! - Quake II models (`.md2`, "IDP2" version 8): the first frame's vertices (bytes scaled and
-//!   moved per frame), triangles and skin coordinates; skins are not loaded.
+//!   moved per frame), triangles and skin coordinates, wearing the first of its skins lying
+//!   beside it.
 //! - MilkShape 3D (`.ms3d`, "MS3D000000" version 3 or 4): vertices, triangles with their
-//!   normals and groups with their materials' diffuse colours.
+//!   normals and groups with their materials' diffuse colours and textures.
 //! - MagicaVoxel (`.vox`): each model's voxels as cubes (faces between voxels left out),
 //!   coloured from the file's palette (or MagicaVoxel's default), placed by the scene's
 //!   translations.
 
 use crate::builder::Builder;
-use crate::{Limits, Material, Mesh, Result, Up, bad};
+use crate::soup::{Bin, Skins, wearing};
+use crate::{ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 fn u16le(d: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(d.get(at..at + 2)?.try_into().ok()?))
@@ -33,7 +35,7 @@ pub(crate) fn is_vox(d: &[u8]) -> bool {
     d.starts_with(b"VOX ") && d.get(8..12) == Some(b"MAIN")
 }
 
-pub(crate) fn read_md2(d: &[u8], limits: &Limits) -> Result<Mesh> {
+pub(crate) fn read_md2(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     let h = |k: usize| i32le(d, 4 * k).unwrap_or(-1);
     let (sw, sh) = (h(2).max(1) as f32, h(3).max(1) as f32);
     let (nv, nst, ntri, nframes) = (h(6), h(7), h(8), h(10));
@@ -74,6 +76,20 @@ pub(crate) fn read_md2(d: &[u8], limits: &Limits) -> Result<Mesh> {
         ])
     };
     let mut b = Builder::new(limits);
+    let r = Bin(d);
+    let mut skins = Skins::new(resolver);
+    let names = (0..r.len(20).min(32)).map(|i| r.text(r.len(44) + 64 * i, 64));
+    // One named after the model, when the file names none that is here.
+    let own = resolver.stem().map(|s| s + ".pcx");
+    let all: Vec<String> = names.chain(own).filter(|n| !n.is_empty()).collect();
+    let here = |n: &String| resolver.read(n, limits.max_side_file).is_ok();
+    let skin = all.iter().find(|n| here(n)).or(all.first());
+    if let Some(skin) = skin {
+        let t = skins.named(skin, &mut b);
+        let m = wearing(skin.clone(), t, &b);
+        let m = b.add_material(m);
+        b.material(Some(m));
+    }
     b.reserve_vertices(3 * ntri)?;
     b.reserve_triangles(ntri)?;
     for t in 0..ntri {
@@ -93,7 +109,6 @@ pub(crate) fn read_md2(d: &[u8], limits: &Limits) -> Result<Mesh> {
         // Quake's triangles wind clockwise.
         b.triangle(idx[0], idx[2], idx[1])?;
     }
-    b.note("the skins (PCX pictures beside the model) are not loaded");
     if nframes > 1 {
         b.note(format!("first of {nframes} animation frames"));
     }
@@ -113,7 +128,7 @@ pub(crate) fn read_md2(d: &[u8], limits: &Limits) -> Result<Mesh> {
     Ok(m)
 }
 
-pub(crate) fn read_ms3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
+pub(crate) fn read_ms3d(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     let mut at = 14;
     let nv = usize::from(u16le(d, at).ok_or(crate::Error::Malformed("MS3D vertices".into()))?);
     at += 2;
@@ -150,6 +165,8 @@ pub(crate) fn read_ms3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
     let nm = usize::from(u16le(d, at).unwrap_or(0));
     at += 2;
     let mut b = Builder::new(limits);
+    let mut skins = Skins::new(resolver);
+    let text = |at, n| Bin(d).text(at, n);
     for k in 0..nm {
         let o = at + 361 * k;
         let name = String::from_utf8_lossy(
@@ -166,10 +183,17 @@ pub(crate) fn read_ms3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
             f32le(d, o + 56).unwrap_or(0.8),
             f32le(d, o + 340).unwrap_or(1.0).clamp(0.0, 1.0),
         ];
+        let texture = skins.named(&text(o + 105, 128), &mut b);
+        let shown =
+            texture.is_some_and(|t| matches!(b.images[t as usize], ImageData::Bytes { .. }));
         b.add_material(Material {
             name,
-            base_color: diffuse.map(|v| v.clamp(0.0, 1.0)),
-            texture: None,
+            // A texture is shown in its own colours.
+            base_color: match shown {
+                true => [1.0, 1.0, 1.0, diffuse[3].clamp(0.0, 1.0)],
+                false => diffuse.map(|v| v.clamp(0.0, 1.0)),
+            },
+            texture,
             ..Material::default()
         });
     }
@@ -198,9 +222,6 @@ pub(crate) fn read_ms3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
         }
         b.material(g.filter(|&m| (m as usize) < nm));
         b.triangle(idx[0], idx[1], idx[2])?;
-    }
-    if nm > 0 {
-        b.note("textures are not loaded; materials show their diffuse colour");
     }
     b.up = Up::Y;
     b.finish()

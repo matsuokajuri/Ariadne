@@ -79,7 +79,7 @@ pub fn read(b: &[u8], l: &mut Letter) -> bool {
         // 名字只写了八个字符加扩展名的，用属性里的全名。
         put(&mut raw, 0x3704, 0x1E, name);
         put(&mut raw, 0x3701, 0x102, data);
-        (Props::new(raw, own.page()), None)
+        mapi::Attached::new(Props::new(raw, own.page()), None)
     });
     let files = files.collect();
     let mut inner = mapi::letter(&own, &[], files);

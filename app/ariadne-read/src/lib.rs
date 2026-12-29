@@ -351,6 +351,10 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dwfx" => dwf::open_xps(source),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
         "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
+        // 同名的游戏模型是二进制的，交给上游。
+        "mdx" if !source.bytes().starts_with(b"MDLX") => markdown::open(source),
+        "mdl" if !source.bytes().starts_with(b"ID") => as_text(source),
+        "smd" if !source.bytes().trim_ascii_start().starts_with(b"version") => as_text(source),
         "ipynb" => markdown::open_notebook(source),
         "webarchive" => saved::open_webarchive(source),
         "maff" => Some(saved::open_maff(source)),
@@ -368,7 +372,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             mind::open(source, e)
         }
         e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
-        | "vcard") => mail::open(source, e),
+        | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef") => mail::open(source, e),
+        "p7m" => Some(mail::open_sealed(source)),
+        _ if mail::is_packed(source.bytes()) => mail::open(source, "tnef"),
         "mpp" | "mpt" | "mpx" => office::project::open(source),
         "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" | "umd" | "snb" | "fb3"
         | "tcr" => book::open(source),

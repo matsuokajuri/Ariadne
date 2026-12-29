@@ -7139,6 +7139,23 @@ msgstr "메신저"
 msgid "生日"
 msgstr "생일"
 
+#: ariadne-read/src/mail/view.rs
+msgid "仅显示最新的 {n} 项内容，共 {all} 项"
+msgstr "전체 {all}개 중 최신 {n}개 항목만 표시됩니다"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（未命名）"
+msgstr "(이름 없음)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "共 {n} 项"
+msgstr "{n}개 항목"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "邮件"
+msgid "主题"
+msgstr "제목"
+
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 页无法读取"
 msgstr "{n}개 페이지를 읽을 수 없습니다"

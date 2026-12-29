@@ -19,6 +19,7 @@ use std::path::Path;
 
 pub mod alembic;
 mod amf;
+mod arena;
 mod builder;
 mod collada;
 mod curve;
@@ -35,21 +36,25 @@ pub mod ifc;
 pub mod letters;
 mod lwo;
 mod meshopt;
+mod mmd;
 mod obj;
 mod off;
 mod ply;
 mod poly;
 pub mod preview;
+mod quake;
 mod resolve;
 pub mod rhino;
 mod scenes;
 mod smooth;
+mod soup;
 mod stl;
 mod strokes;
 mod text;
 mod three_ds;
 mod threemf;
 mod usd;
+mod valve;
 mod x3d;
 mod xml;
 
@@ -145,10 +150,30 @@ pub enum MeshFormat {
     Draco,
     /// BioVision motion capture (`.bvh`): the skeleton in its rest pose.
     Bvh,
+    /// MikuMikuDance (`.pmx`, `.pmd`).
+    Mmd,
+    /// Quake III model (`.md3`): its first frame.
+    Md3,
+    /// Quake model (`.mdl`): its first frame.
+    Mdl,
+    /// Half-Life and Source engine models (`.mdl`, told from Quake's by their first bytes).
+    Valve,
+    /// Valve's source models (`.smd`, text).
+    Smd,
+    /// Doom 3 model (`.md5mesh`).
+    Md5,
+    /// Inter-Quake model (`.iqm`).
+    Iqm,
+    /// Unreal mesh (`.psk`, `.pskx`).
+    Psk,
+    /// Blitz3D model (`.b3d`).
+    B3d,
+    /// Warcraft III model (`.mdx`).
+    Mdx,
 }
 
 impl MeshFormat {
-    pub const ALL: [MeshFormat; 27] = [
+    pub const ALL: [MeshFormat; 37] = [
         MeshFormat::Stl,
         MeshFormat::Obj,
         MeshFormat::Ply,
@@ -176,6 +201,16 @@ impl MeshFormat {
         MeshFormat::DirectX,
         MeshFormat::Draco,
         MeshFormat::Bvh,
+        MeshFormat::Mmd,
+        MeshFormat::Md3,
+        MeshFormat::Mdl,
+        MeshFormat::Valve,
+        MeshFormat::Smd,
+        MeshFormat::Md5,
+        MeshFormat::Iqm,
+        MeshFormat::Psk,
+        MeshFormat::B3d,
+        MeshFormat::Mdx,
     ];
 
     pub fn name(self) -> &'static str {
@@ -207,6 +242,16 @@ impl MeshFormat {
             MeshFormat::DirectX => "DirectX",
             MeshFormat::Draco => "Draco",
             MeshFormat::Bvh => "BVH",
+            MeshFormat::Mmd => "MikuMikuDance",
+            MeshFormat::Md3 => "MD3",
+            MeshFormat::Mdl => "MDL",
+            MeshFormat::Valve => "Valve MDL",
+            MeshFormat::Smd => "SMD",
+            MeshFormat::Md5 => "MD5",
+            MeshFormat::Iqm => "IQM",
+            MeshFormat::Psk => "PSK",
+            MeshFormat::B3d => "Blitz3D",
+            MeshFormat::Mdx => "Warcraft III",
         }
     }
 
@@ -217,7 +262,7 @@ impl MeshFormat {
             MeshFormat::Obj => &["obj"],
             MeshFormat::Ply => &["ply"],
             MeshFormat::Gltf => &["gltf"],
-            MeshFormat::Glb => &["glb"],
+            MeshFormat::Glb => &["glb", "vrm"],
             MeshFormat::ThreeMf => &["3mf"],
             MeshFormat::Usd => &["usd", "usda", "usdc"],
             MeshFormat::Usdz => &["usdz"],
@@ -240,6 +285,16 @@ impl MeshFormat {
             MeshFormat::DirectX => &["x"],
             MeshFormat::Draco => &["drc"],
             MeshFormat::Bvh => &["bvh"],
+            MeshFormat::Mmd => &["pmx", "pmd"],
+            MeshFormat::Md3 => &["md3"],
+            MeshFormat::Mdl => &["mdl"],
+            MeshFormat::Valve => &[],
+            MeshFormat::Smd => &["smd"],
+            MeshFormat::Md5 => &["md5mesh"],
+            MeshFormat::Iqm => &["iqm"],
+            MeshFormat::Psk => &["psk", "pskx"],
+            MeshFormat::B3d => &["b3d"],
+            MeshFormat::Mdx => &["mdx"],
         }
     }
 
@@ -297,6 +352,26 @@ impl MeshFormat {
             Some(MeshFormat::Draco)
         } else if scenes::is_bvh(head) {
             Some(MeshFormat::Bvh)
+        } else if mmd::is(head) {
+            Some(MeshFormat::Mmd)
+        } else if quake::is_md3(head) {
+            Some(MeshFormat::Md3)
+        } else if quake::is_mdl(head) {
+            Some(MeshFormat::Mdl)
+        } else if valve::is_mdl(head) {
+            Some(MeshFormat::Valve)
+        } else if valve::is_smd(head) {
+            Some(MeshFormat::Smd)
+        } else if arena::is_md5(head) {
+            Some(MeshFormat::Md5)
+        } else if arena::is_iqm(head) {
+            Some(MeshFormat::Iqm)
+        } else if arena::is_psk(head) {
+            Some(MeshFormat::Psk)
+        } else if arena::is_b3d(head) {
+            Some(MeshFormat::B3d)
+        } else if arena::is_mdx(head) {
+            Some(MeshFormat::Mdx)
         } else {
             None
         }
@@ -613,7 +688,7 @@ impl Default for Limits {
             max_triangles: 60_000_000,
             max_vertices: 60_000_000,
             max_side_file: 1 << 30,
-            max_images: 64,
+            max_images: 1024,
             max_unpacked: 4 << 30,
         }
     }
@@ -647,13 +722,23 @@ pub fn read(
         MeshFormat::Amf => amf::read(bytes, limits)?,
         MeshFormat::Off => off::read(bytes, limits)?,
         MeshFormat::Alembic => alembic::read(bytes, limits)?,
-        MeshFormat::Md2 => games::read_md2(bytes, limits)?,
-        MeshFormat::Ms3d => games::read_ms3d(bytes, limits)?,
+        MeshFormat::Md2 => games::read_md2(bytes, resolver, limits)?,
+        MeshFormat::Ms3d => games::read_ms3d(bytes, resolver, limits)?,
         MeshFormat::Vox => games::read_vox(bytes, limits)?,
         MeshFormat::Ac3d => scenes::read_ac3d(bytes, limits)?,
         MeshFormat::DirectX => directx::read(bytes, resolver, limits)?,
         MeshFormat::Draco => draco::read(bytes, limits)?,
         MeshFormat::Bvh => scenes::read_bvh(bytes, limits)?,
+        MeshFormat::Mmd => mmd::read(bytes, resolver, limits)?,
+        MeshFormat::Md3 => quake::read_md3(bytes, resolver, limits)?,
+        MeshFormat::Mdl => quake::read_mdl(bytes, limits)?,
+        MeshFormat::Valve => valve::read_mdl(bytes, resolver, limits)?,
+        MeshFormat::Smd => valve::read_smd(bytes, resolver, limits)?,
+        MeshFormat::Md5 => arena::read_md5(bytes, resolver, limits)?,
+        MeshFormat::Iqm => arena::read_iqm(bytes, resolver, limits)?,
+        MeshFormat::Psk => arena::read_psk(bytes, resolver, limits)?,
+        MeshFormat::B3d => arena::read_b3d(bytes, resolver, limits)?,
+        MeshFormat::Mdx => arena::read_mdx(bytes, resolver, limits)?,
     };
     m.format = Some(format);
     if m.indices.is_empty() {

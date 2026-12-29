@@ -14,6 +14,12 @@ pub trait Resolver: Sync {
     /// The bytes of the side file `name` (as written in the model, already percent-decoded
     /// for URIs), at most `max` bytes; an error is a short reason for the info panel.
     fn read(&self, name: &str, max: usize) -> std::result::Result<Vec<u8>, String>;
+
+    /// The model's own file name without its extension, where files that belong to it are
+    /// named after it.
+    fn stem(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Reads no side files (a model given as bytes alone, or inside an archive).
@@ -30,6 +36,7 @@ pub struct DirResolver {
     dir: PathBuf,
     /// Folders above `dir` a name may climb to with leading `..`.
     climb: usize,
+    stem: Option<String>,
 }
 
 impl DirResolver {
@@ -37,6 +44,7 @@ impl DirResolver {
         DirResolver {
             dir: dir.into(),
             climb: 0,
+            stem: None,
         }
     }
 
@@ -53,11 +61,19 @@ impl DirResolver {
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        DirResolver::new(dir)
+        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+        DirResolver {
+            stem,
+            ..DirResolver::new(dir)
+        }
     }
 }
 
 impl Resolver for DirResolver {
+    fn stem(&self) -> Option<String> {
+        self.stem.clone()
+    }
+
     fn read(&self, name: &str, max: usize) -> std::result::Result<Vec<u8>, String> {
         let first = match relative_climbing(name, self.climb) {
             Some((up, rel)) => match self.within(up, &rel, max) {

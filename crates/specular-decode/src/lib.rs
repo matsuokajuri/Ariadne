@@ -505,6 +505,17 @@ pub enum Format {
     Draco,
     /// BioVision motion capture (`.bvh`): the skeleton in its rest pose.
     Bvh,
+    /// Models of games and MikuMikuDance; see [`specular_mesh::MeshFormat`].
+    Mmd,
+    Md3,
+    Mdl,
+    Valve,
+    Smd,
+    Md5,
+    Iqm,
+    Psk,
+    B3d,
+    Mdx,
     /// EPUB 2 or 3 book, one laid-out page per session page.
     Epub,
     /// HDF5 datasets.
@@ -1171,6 +1182,16 @@ impl Format {
                 | Format::DirectX
                 | Format::Draco
                 | Format::Bvh
+                | Format::Mmd
+                | Format::Md3
+                | Format::Mdl
+                | Format::Valve
+                | Format::Smd
+                | Format::Md5
+                | Format::Iqm
+                | Format::Psk
+                | Format::B3d
+                | Format::Mdx
                 | Format::Alembic
                 | Format::Step
                 | Format::Iges
@@ -1517,6 +1538,16 @@ impl Format {
             Format::DirectX => "DirectX",
             Format::Draco => "Draco",
             Format::Bvh => "BVH",
+            Format::Mmd => "MikuMikuDance",
+            Format::Md3 => "MD3",
+            Format::Mdl => "MDL",
+            Format::Valve => "Valve MDL",
+            Format::Smd => "SMD",
+            Format::Md5 => "MD5",
+            Format::Iqm => "IQM",
+            Format::Psk => "PSK",
+            Format::B3d => "Blitz3D",
+            Format::Mdx => "Warcraft III",
             Format::UsgsDem => "USGS DEM",
             Format::Alembic => "Alembic",
             Format::Blend => "Blender",
@@ -3293,6 +3324,16 @@ impl Default for Registry {
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::DirectX)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Draco)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Bvh)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Mmd)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Md3)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Mdl)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Valve)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Smd)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Md5)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Iqm)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Psk)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::B3d)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Mdx)),
                 // Alembic: "Ogawa" (HDF5-based archives are refused by extension).
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Alembic)),
                 // CAD exchange files ("ISO-10303-21" for STEP and IFC; IGES by extension):

@@ -7139,6 +7139,23 @@ msgstr "Messagerie instantanée"
 msgid "生日"
 msgstr "Anniversaire"
 
+#: ariadne-read/src/mail/view.rs
+msgid "仅显示最新的 {n} 项内容，共 {all} 项"
+msgstr "Seuls les {n} éléments les plus récents sur {all} sont affichés"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（未命名）"
+msgstr "(Sans nom)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "共 {n} 项"
+msgstr "{n|# élément|# éléments}"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "邮件"
+msgid "主题"
+msgstr "Objet"
+
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 页无法读取"
 msgstr "{n|# page n’a|# pages n’ont} pas pu être {n|lue|lues}"

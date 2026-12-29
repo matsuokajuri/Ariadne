@@ -60,6 +60,16 @@ pub fn format_of(f: MeshFormat) -> Format {
         MeshFormat::DirectX => Format::DirectX,
         MeshFormat::Draco => Format::Draco,
         MeshFormat::Bvh => Format::Bvh,
+        MeshFormat::Mmd => Format::Mmd,
+        MeshFormat::Md3 => Format::Md3,
+        MeshFormat::Mdl => Format::Mdl,
+        MeshFormat::Valve => Format::Valve,
+        MeshFormat::Smd => Format::Smd,
+        MeshFormat::Md5 => Format::Md5,
+        MeshFormat::Iqm => Format::Iqm,
+        MeshFormat::Psk => Format::Psk,
+        MeshFormat::B3d => Format::B3d,
+        MeshFormat::Mdx => Format::Mdx,
     }
 }
 
@@ -88,6 +98,16 @@ impl Decoder for MeshDecoder {
                 | MeshFormat::DirectX
                 | MeshFormat::Draco
                 | MeshFormat::Bvh
+                | MeshFormat::Mmd
+                | MeshFormat::Md3
+                | MeshFormat::Mdl
+                | MeshFormat::Valve
+                | MeshFormat::Smd
+                | MeshFormat::Md5
+                | MeshFormat::Iqm
+                | MeshFormat::Psk
+                | MeshFormat::B3d
+                | MeshFormat::Mdx
         ) && MeshFormat::sniff(head) == Some(self.0)
     }
     fn extensions(&self) -> &'static [&'static str] {
@@ -218,12 +238,15 @@ pub(crate) fn session_with_ifc(
 pub(crate) fn session_with_pmi(
     source: Arc<Source>,
     format: Format,
-    mesh: Mesh,
+    mut mesh: Mesh,
     header: Option<crate::HeaderFacts>,
     ifc: Option<Arc<crate::IfcIndex>>,
     pmi: Option<Arc<crate::pmi::Pmi>>,
 ) -> Arc<dyn Session> {
     let textures = decode_textures(&mesh, &source);
+    if format == Format::Mmd {
+        settle_alpha(&mut mesh, &textures);
+    }
     let (w, h) = preview_size(&mesh);
     let tris = mesh.triangle_count();
     let info = ImageInfo {
@@ -291,6 +314,55 @@ pub(crate) fn preview_size_of(b: specular_mesh::Bounds, up: specular_mesh::Up) -
     }
 }
 
+/// MikuMikuDance blends every surface with its texture's alpha and says nowhere which need
+/// it: those whose own part of the texture is clear somewhere are cut out, and those where it
+/// is half clear are blended.
+fn settle_alpha(mesh: &mut Mesh, textures: &[Option<Texture>]) {
+    use specular_mesh::Alpha;
+    let Some(uvs) = &mesh.uvs else { return };
+    let mut tally = vec![[0usize; 3]; mesh.materials.len()];
+    for part in &mesh.parts {
+        let Some(m) = part.material.map(|m| m as usize) else {
+            continue;
+        };
+        let texture = mesh.materials.get(m).and_then(|m| m.texture);
+        let Some(Some(t)) = texture.and_then(|i| textures.get(i as usize)) else {
+            continue;
+        };
+        let first = part.first as usize * 3;
+        let corners = mesh.indices.get(first..first + part.count as usize * 3);
+        // Enough of a large part to tell.
+        let faces = corners.unwrap_or_default().as_chunks::<3>().0;
+        for f in faces.iter().step_by(faces.len() / 20_000 + 1) {
+            let [a, b, c] = f.map(|i| uvs.get(i as usize).copied().unwrap_or_default());
+            let mid = [0, 1].map(|k| (a[k] + b[k] + c[k]) / 3.0);
+            for p in [a, b, c, mid] {
+                let to = |v: f32, n: u32| {
+                    let v = v - v.floor();
+                    ((v * n as f32) as u32).min(n.saturating_sub(1)) as usize
+                };
+                let at = to(p[1], t.height) * t.width as usize + to(p[0], t.width);
+                let alpha = t.rgba.get(4 * at + 3).copied().unwrap_or(255);
+                tally[m][match alpha {
+                    0..=15 => 0,
+                    16..=239 => 1,
+                    _ => 2,
+                }] += 1;
+            }
+        }
+    }
+    for (m, [clear, half, full]) in mesh.materials.iter_mut().zip(tally) {
+        let all = clear + half + full;
+        m.alpha = if m.base_color[3] < 0.99 || half * 10 > all {
+            Alpha::Blend { front: false }
+        } else if clear + half > 0 {
+            Alpha::Mask(0.5)
+        } else {
+            continue;
+        };
+    }
+}
+
 /// Decodes the mesh's images in parallel; an image that fails to decode stays `None` (its
 /// materials draw their colour alone).
 pub(crate) fn decode_textures(mesh: &Mesh, parent: &Source) -> Vec<Option<Texture>> {
@@ -299,11 +371,17 @@ pub(crate) fn decode_textures(mesh: &Mesh, parent: &Source) -> Vec<Option<Textur
         return Vec::new();
     }
     let registry = Registry::default();
+    // Many textures take no more memory than a few large ones.
+    let most = match mesh.images.len() {
+        ..=64 => MAX_TEXTURE_SIDE,
+        65..=256 => MAX_TEXTURE_SIDE / 2,
+        _ => MAX_TEXTURE_SIDE / 4,
+    };
     mesh.images
         .par_iter()
         .map(|img| match img {
             ImageData::Bytes { bytes, mime } => {
-                decode_texture(&registry, bytes, mime.as_deref(), parent)
+                decode_texture(&registry, bytes, mime.as_deref(), parent, most)
             }
             ImageData::Missing { .. } => None,
         })
@@ -315,6 +393,7 @@ fn decode_texture(
     bytes: &[u8],
     mime: Option<&str>,
     parent: &Source,
+    most: u32,
 ) -> Option<Texture> {
     // A name for decoders chosen by extension (TGA); PNG, JPEG, WebP… are recognised by
     // content.
@@ -324,19 +403,23 @@ fn decode_texture(
         Some("image/webp") => "texture.webp",
         Some("image/ktx2") => "texture.ktx2",
         Some("image/vnd-ms.dds") => "texture.dds",
+        Some("image/x-tga") => "texture.tga",
         _ => "texture",
     };
     // Nested below the model (a texture that is itself a model is opened at most a few
     // levels deep), and on rayon threads, so not covered by the opening thread's nesting.
-    let source = Arc::new(Source::from_vec(name, bytes.to_vec()).within(parent));
-    let session = registry.open(source).ok()?;
+    let open = |name| {
+        let source = Source::from_vec(name, bytes.to_vec()).within(parent);
+        registry.open(Arc::new(source)).ok()
+    };
+    let session = open(name).or_else(|| open("texture.tga"))?;
     let info = session.info();
     let long = info.width.max(info.height);
     let scale = info
         .scales
         .iter()
         .copied()
-        .find(|&s| long.div_ceil(s) <= MAX_TEXTURE_SIDE)
+        .find(|&s| long.div_ceil(s) <= most)
         .or_else(|| info.scales.last().copied())
         .unwrap_or(1);
     // A header claiming a huge texture with no reduced scale would be decoded whole.
@@ -348,7 +431,7 @@ fn decode_texture(
         .decode(&DecodeRequest::full(scale), &CancelToken::new())
         .ok()?;
     let mut tex = to_rgba8(&raster)?;
-    while tex.width.max(tex.height) > MAX_TEXTURE_SIDE {
+    while tex.width.max(tex.height) > most {
         tex = halve(&tex);
     }
     Some(tex)
@@ -752,6 +835,7 @@ mod tests {
             &png,
             Some("image/png"),
             &Source::from_vec("m.glb", vec![]),
+            MAX_TEXTURE_SIDE,
         )
         .expect("decoded");
         assert_eq!((t.width, t.height), (4, 2));

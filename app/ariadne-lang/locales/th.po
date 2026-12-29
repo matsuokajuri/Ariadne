@@ -7139,6 +7139,23 @@ msgstr "ข้อความโต้ตอบแบบทันที"
 msgid "生日"
 msgstr "วันเกิด"
 
+#: ariadne-read/src/mail/view.rs
+msgid "仅显示最新的 {n} 项内容，共 {all} 项"
+msgstr "แสดงเฉพาะรายการล่าสุด {n} รายการจากทั้งหมด {all} รายการ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（未命名）"
+msgstr "(ไม่มีชื่อ)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "共 {n} 项"
+msgstr "{n} รายการ"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "邮件"
+msgid "主题"
+msgstr "เรื่อง"
+
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 页无法读取"
 msgstr "อ่านไม่ได้ {n} หน้า"

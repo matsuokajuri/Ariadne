@@ -1,11 +1,13 @@
-//! 邮件（.eml、.msg、.mbox……）、日历（.ics）和名片（.vcf）。
+//! 邮件（.eml、.msg、.mbox……）和整个邮箱（.pst、.ost、.dbx、.olm）、日历（.ics）和名片（.vcf）。
 //!
 //! 每封信换成一个网页，抬头是自己写的，正文是信里的网页或文字，在后台的 Edge 里排好印成 PDF。
 //! 脚本一概不跑；放在网络上的图片不去拿：拿了，发信的人就知道你看过。
 
+mod boxes;
 mod calendar;
 mod mapi;
 mod mime;
+mod pst;
 mod rtf;
 mod sealed;
 mod tnef;
@@ -81,6 +83,40 @@ pub struct File {
     /// 正文里用网址指过来的。
     pub place: Option<String>,
     pub data: Vec<u8>,
+    /// 内容没有读进来的，有多大。
+    pub size: Option<u64>,
+}
+
+/// 邮箱里的一个文件夹。
+#[derive(Default)]
+pub struct Folder {
+    pub name: String,
+    pub depth: u32,
+    /// 每封信的一行，不管排不排出来。
+    pub list: Vec<Brief>,
+    pub letters: Vec<Letter>,
+}
+
+/// 信在目录里的一行。
+pub struct Brief {
+    /// `2023-04-05T10:20`；日历里的事是它开始的时间。
+    pub when: Option<String>,
+    pub who: String,
+    pub subject: String,
+}
+
+impl Letter {
+    fn brief(&self) -> Brief {
+        let who = self.from.first();
+        let who = who.map(|(n, m)| if n.is_empty() { m } else { n });
+        let event = self.events.first();
+        let start = event.and_then(|e| e.start.clone().or(e.due.clone()));
+        Brief {
+            when: start.or(self.date.map(utc)),
+            who: who.cloned().unwrap_or_default(),
+            subject: self.subject.clone(),
+        }
+    }
 }
 
 /// 日历里的一件事。时间写成 `2023-04-05T10:20`，整天的只有日期。
@@ -157,6 +193,17 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
             }
             view::cards(&all, EACH)
         }
+        _ if ext == "olm" || boxes::is_express(b) || pst::sniff(b) => {
+            let folders = match mailbox(source)? {
+                Ok(f) => f,
+                Err(e) => return Some(Err(e)),
+            };
+            let pages = view::mailbox(folders, &mut told);
+            if pages.is_empty() {
+                return Some(Err(crate::told(t!("文件不包含可显示的内容"))));
+            }
+            pages
+        }
         _ => {
             let (letters, all) = letters(b, ext)?;
             if all > letters.len() {
@@ -172,13 +219,78 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
     Some(print(source, &pages, told))
 }
 
+/// 是不是 Outlook 发给别的软件时，把整封信装进去的那种附件（多半叫 winmail.dat）。
+pub fn is_packed(b: &[u8]) -> bool {
+    b.starts_with(&[0x78, 0x9F, 0x3E, 0x22])
+}
+
+/// 签了名或加了密、单独存成一份的（.p7m）：里面可能是信，也可能是任何文件。
+pub fn open_sealed(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
+    let b = source.bytes();
+    let bare = match b.first() {
+        Some(0x30) => None,
+        // 写成文本的，前后可能各有一行 `-----`。
+        _ => {
+            let text = b
+                .split(|c| *c == b'\n')
+                .filter(|l| !l.starts_with(b"-----"));
+            Some(words::base64(&text.collect::<Vec<_>>().concat()))
+        }
+    };
+    let Some(own) = sealed(bare.as_deref().unwrap_or(b)) else {
+        return Err(crate::told(t!(
+            "文件使用证书加密，Windows 证书存储中没有对应的证书，或其私钥需要输入 PIN 才能使用"
+        )));
+    };
+    let part = mime::Part::new(&own);
+    if part.is_letter() || part.head("content-type").is_some() {
+        let mut told = Vec::new();
+        let pages = view::letters(vec![mime::letter(&own)], &mut told);
+        return print(source, &pages, told);
+    }
+    // 名字是在原来的后面加了 .p7m：去掉就是里面那份的。
+    crate::open(Arc::new(Source::from_vec(
+        source.path().with_extension(""),
+        own,
+    )))
+}
+
+/// 整个邮箱；`None`：没有信。
+fn mailbox(source: &Arc<Source>) -> Option<Result<Vec<Folder>>> {
+    let b = source.bytes();
+    if pst::sniff(b) {
+        return pst::read(b, MOST);
+    }
+    if !boxes::is_express(b) {
+        return boxes::olm(b, MOST).map(Ok);
+    }
+    let Some(all) = boxes::express(b) else {
+        return Some(Err(crate::told(t!("文件不包含可显示的内容"))));
+    };
+    let mut all: Vec<Letter> = all.iter().map(|b| mime::letter(b)).collect();
+    all.sort_by_key(|l| std::cmp::Reverse(l.date));
+    let name = source.path().file_stem();
+    Some(Ok(vec![Folder {
+        name: name
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        depth: 0,
+        list: all.iter().map(Letter::brief).collect(),
+        letters: all.into_iter().take(MOST).collect(),
+    }]))
+}
+
 /// 读出每一封，和一共有多少封。
 fn letters(b: &[u8], ext: &str) -> Option<(Vec<Letter>, usize)> {
     if specular_cfb::sniff(b) {
         return Some((vec![mapi::msg(b)?], 1));
     }
+    let mut bare = Letter::default();
+    if tnef::read(b, &mut bare) {
+        return Some((vec![bare], 1));
+    }
     match ext {
-        "msg" | "oft" => None,
+        "msg" | "oft" | "tnef" => None,
         "mbox" | "mbx" => {
             let all = split(b);
             if all.is_empty() {
@@ -250,8 +362,8 @@ fn unquoted(b: &[u8]) -> Vec<u8> {
 /// 一个要印的网页，和它用到的东西。
 pub struct Page {
     pub html: String,
-    /// 目录里叫什么、第几层；`None` 不进目录。
-    pub title: Option<(String, u32)>,
+    /// 目录里叫什么、第几层；空的不进目录。
+    pub titles: Vec<(String, u32)>,
     pub files: Vec<Vec<u8>>,
 }
 
@@ -345,7 +457,7 @@ fn print(source: &Arc<Source>, pages: &[Page], mut told: Vec<String>) -> Result<
     // 一份也不会是空白的；真有，它的目录也不要。
     let titles: Vec<_> = (pages.iter().zip(&pdfs))
         .filter(|p| p.1.is_some())
-        .map(|p| p.0.title.clone())
+        .map(|p| p.0.titles.clone())
         .collect();
     let parts = web::Parts {
         pdfs: pdfs.into_iter().flatten().collect(),
@@ -353,11 +465,10 @@ fn print(source: &Arc<Source>, pages: &[Page], mut told: Vec<String>) -> Result<
     };
     let (inner, starts) = crate::chain::bind(source, parts)?;
     web::printed(source, web::tagged());
-    let contents = titles.into_iter().zip(starts).filter_map(|(t, page)| {
-        let (title, depth) = t?;
-        Some(ContentsEntry {
+    let contents = titles.into_iter().zip(starts).flat_map(|(all, page)| {
+        all.into_iter().map(move |(title, depth)| ContentsEntry {
             title: title.as_str().into(),
-            depth: depth as _,
+            depth,
             page: Some(page),
         })
     });

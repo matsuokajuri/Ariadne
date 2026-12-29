@@ -350,8 +350,12 @@ erf rwl x3f ",
     craft(" step stp iges igs brep ", PART),
     craft(
         " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz splat spz 3ds 3dm wrl x3d iv amf \
-drc lwo vox ",
+drc lwo vox vrm md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d ",
         MODEL,
+    ),
+    craft(
+        " pmx pmd ",
+        &["pmxeditor", "pmxe", "mikumikudance", "blender"],
     ),
     craft(" gcode gco bgcode 3mf ", SLICER),
     craft(" gcode gco ngc tap cnc ", CODE),

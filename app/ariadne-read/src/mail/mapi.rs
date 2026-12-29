@@ -134,10 +134,38 @@ impl Props {
     }
 }
 
+/// 一个附件；夹着的是信的，`letter` 是它。
+#[derive(Default)]
+pub struct Attached {
+    pub props: Props,
+    pub data: Vec<u8>,
+    pub size: Option<u64>,
+    pub letter: Option<Letter>,
+}
+
+impl Attached {
+    pub fn new(props: Props, letter: Option<Letter>) -> Attached {
+        Attached {
+            data: props.bytes(0x3701).unwrap_or(&[]).to_vec(),
+            props,
+            letter,
+            size: None,
+        }
+    }
+}
+
 /// 一封信和它的收件人、附件，换成给人看的。
-pub fn letter(p: &Props, people: &[Props], files: Vec<(Props, Option<Letter>)>) -> Letter {
+pub fn letter(p: &Props, people: &[Props], files: Vec<Attached>) -> Letter {
+    // 邮箱里存的主题，前面可能有两个字符，说“回复：”那样的词有多长。
+    let subject = p.text(0x0037).unwrap_or("");
+    let subject = match subject.strip_prefix('\u{1}') {
+        Some(s) => s
+            .get(s.chars().next().map_or(0, char::len_utf8)..)
+            .unwrap_or(""),
+        None => subject,
+    };
     let mut l = Letter {
-        subject: p.text(0x0037).unwrap_or("").to_owned(),
+        subject: subject.to_owned(),
         date: p.time(0x0039).or_else(|| p.time(0x0E06)),
         ..Letter::default()
     };
@@ -174,14 +202,26 @@ pub fn letter(p: &Props, people: &[Props], files: Vec<(Props, Option<Letter>)>) 
             end: p.time(NAMED | 0x820E).map(super::utc),
             place: p.text(NAMED | 0x8208).unwrap_or("").to_owned(),
             whole_day: p.number(NAMED | 0x8215) == Some(1),
+            repeat: p.text(NAMED | 0x8232).unwrap_or("").to_owned(),
+            ..Event::default()
+        });
+    }
+    // 任务的开始和到期只到日子。
+    if class.starts_with("ipm.task") {
+        let day = |id: u32| p.time(NAMED | id).map(|t| super::stamp(t)[..10].to_owned());
+        l.events.push(Event {
+            start: day(0x8104),
+            due: day(0x8105),
+            whole_day: true,
             ..Event::default()
         });
     }
     if class.starts_with("ipm.contact") {
         l.card = Some(card(p));
     }
-    for (f, inside) in files {
-        if let Some(l2) = inside {
+    for a in files {
+        let f = a.props;
+        if let Some(l2) = a.letter {
             l.inside.push(l2);
             continue;
         }
@@ -191,7 +231,8 @@ pub fn letter(p: &Props, people: &[Props], files: Vec<(Props, Option<Letter>)>) 
             kind: f.text(0x370E).unwrap_or("").to_ascii_lowercase(),
             id: f.text(0x3712).map(str::to_owned),
             place: f.text(0x3713).map(str::to_owned),
-            data: f.bytes(0x3701).unwrap_or(&[]).to_vec(),
+            data: a.data,
+            size: a.size,
         });
     }
     l
@@ -262,6 +303,11 @@ fn names(file: &Cfb<'_>) -> HashMap<u32, u32> {
     let Ok(b) = file.read("__nameid_version1.0/__substg1.0_00030102") else {
         return HashMap::new();
     };
+    named(&b)
+}
+
+/// 每八个字节一条：约定的编号、哪一组、在这份文件里排第几。
+pub fn named(b: &[u8]) -> HashMap<u32, u32> {
     b.chunks_exact(8)
         .filter_map(|e| {
             let id = u32::from_le_bytes([e[0], e[1], e[2], e[3]]);
@@ -351,7 +397,7 @@ fn storage(
         let letter = file.exists(&format!("{inner}__properties_version1.0"));
         let letter = (letter && depth < DEEPEST)
             .then(|| storage(file, &inner, 24, own.page(), names, depth + 1));
-        files.push((p, letter));
+        files.push(Attached::new(p, letter));
     }
     letter(&own, &people, files)
 }

@@ -152,7 +152,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("邮件、日历和名片"),
         key!("文档"),
-        " eml msg emlx mbox mbx oft ics ifb vcs vcf vcard ",
+        " eml msg emlx mbox mbx oft nws tnef p7m pst ost dbx olm ics ifb vcs vcf vcard ",
     ),
     part(
         key!("思维导图"),
@@ -167,7 +167,8 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz step stp iges igs brep splat spz \
-3ds 3dm ifc wrl x3d iv amf drc lwo vox ",
+3ds 3dm ifc wrl x3d iv amf drc lwo vox vrm pmx pmd md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d \
+",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),

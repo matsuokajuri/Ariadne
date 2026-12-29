@@ -7139,6 +7139,23 @@ msgstr "त्वरित संदेश"
 msgid "生日"
 msgstr "जन्मदिन"
 
+#: ariadne-read/src/mail/view.rs
+msgid "仅显示最新的 {n} 项内容，共 {all} 项"
+msgstr "कुल {all} में से केवल नवीनतम {n} आइटम दिखाए जा रहे हैं"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（未命名）"
+msgstr "(अनाम)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "共 {n} 项"
+msgstr "{n} आइटम"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "邮件"
+msgid "主题"
+msgstr "विषय"
+
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 页无法读取"
 msgstr "{n} पृष्ठ पढ़े नहीं जा सके"
