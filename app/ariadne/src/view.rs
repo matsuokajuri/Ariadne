@@ -173,6 +173,30 @@ impl View {
         self.off = self.clamped(s);
     }
 
+    /// 让内容里的一块看得清：至少放大到 `tall` 那么高，摆到窗口中间。已经看得清的不动。
+    /// 左上右下按内容的几分之几给；窗口上边 `bar` 那么高有东西压着。
+    pub fn show(&mut self, area: [f32; 4], tall: f32, bar: f32, s: Space) {
+        let [x0, y0, x1, y1] = area;
+        let now = self.zoom(s);
+        // 竖着写的字，窄的那边才是字的大小。
+        let (w, h) = ((x1 - x0) * s.content.0, (y1 - y0) * s.content.1);
+        let fits = (s.win.0 * 0.6 / w.max(1e-3)).min(s.win.1 * 0.6 / h.max(1e-3));
+        let short = w.min(h).max(1e-3);
+        let zoom = now.max((tall / short).min(fits)).min(s.max);
+        let r = self.rect(s);
+        let clear = r.x + x0 * r.w >= 0.0
+            && r.x + x1 * r.w <= s.win.0
+            && r.y + y0 * r.h >= bar
+            && r.y + y1 * r.h <= s.win.1;
+        if zoom <= now * 1.001 && clear {
+            return;
+        }
+        self.zoom = Zoom::At(zoom);
+        let off = |a: f32, b: f32, long: f32| (0.5 - (a + b) / 2.0) * long * zoom;
+        self.off = (off(x0, x1, s.content.0), off(y0, y1, s.content.1));
+        self.off = self.clamped(s);
+    }
+
     /// 平移；返回是否真的动了（到头了就没动，文档据此翻页）。
     pub fn pan(&mut self, dx: f32, dy: f32, s: Space) -> bool {
         let before = self.clamped(s);
@@ -194,6 +218,25 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shows_a_small_piece_large_enough() {
+        let mut v = View::default();
+        // 内容 4000 × 3000 里 80 × 20 的一小块，适应窗口时只有 4 高。
+        let area = [0.75, 0.5, 0.77, 0.5 + 20.0 / 3000.0];
+        v.show(area, 16.0, 40.0, S);
+        assert!((v.zoom(S) - 0.8).abs() < 1e-3);
+        let r = v.rect(S);
+        let (x, y) = (r.x + 0.76 * r.w, r.y + (area[1] + area[3]) / 2.0 * r.h);
+        assert!(
+            (x - 500.0).abs() < 0.5 && (y - 300.0).abs() < 0.5,
+            "{x} {y}"
+        );
+        // 已经看得清了，下一次不动。
+        let was = v;
+        v.show(area, 16.0, 40.0, S);
+        assert_eq!(v, was);
+    }
 
     const S: Space = Space {
         content: (4000.0, 3000.0),

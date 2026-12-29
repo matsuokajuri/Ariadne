@@ -2909,6 +2909,18 @@ msgstr "Niektóre adnotacje lub kreskowania nie są wyświetlane"
 msgid "{n} 个标注或填充未显示"
 msgstr "{n|1 adnotacja lub kreskowanie nie jest wyświetlane|# adnotacje lub kreskowania nie są wyświetlane|# adnotacji lub kreskowań nie jest wyświetlanych}"
 
+#: ariadne-read/src/partial.rs
+msgid "覆铜区仅显示轮廓：文件未保存填充后的形状"
+msgstr "Obszary miedzi są pokazane tylko jako kontury: plik nie zawiera ich wypełnionego kształtu"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件缺少定义，未显示"
+msgstr "Niektóre elementy nie mają definicji i nie są wyświetlane"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个元件缺少定义，未显示"
+msgstr "Elementy bez definicji, które nie są wyświetlane: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dane obrazu są niekompletne"
@@ -3268,16 +3280,16 @@ msgid "已复制 {size}"
 msgstr "Skopiowano {size}"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持在文档和表格中查找"
-msgstr "Wyszukiwanie jest dostępne tylko w dokumentach i tabelach"
-
-#: ariadne/src/app/find.rs
 msgid "已到达末尾，从开头继续查找"
 msgstr "Osiągnięto koniec. Wyszukiwanie jest kontynuowane od początku"
 
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Osiągnięto początek. Wyszukiwanie jest kontynuowane od końca"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档、表格、图纸和地图中查找"
+msgstr "Wyszukiwanie działa tylko w dokumentach, tabelach, rysunkach i mapach"
 
 #: ariadne/src/app/flash.rs
 msgid "动画请求的文件不可用"
@@ -3450,6 +3462,10 @@ msgstr "Skala {ratio}"
 #: ariadne/src/app/look.rs
 msgid "{n} 公里"
 msgstr "{n} km"
+
+#: ariadne/src/app/look.rs
+msgid "显示线宽"
+msgstr "Pokaż grubości linii"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4284,6 +4300,14 @@ msgstr "Poczta, kalendarze i wizytówki"
 #: ariadne/src/files.rs
 msgid "思维导图"
 msgstr "Mapa myśli"
+
+#: ariadne/src/files.rs
+msgid "统计软件的数据"
+msgstr "Dane programów statystycznych"
+
+#: ariadne/src/files.rs
+msgid "打印和加工路径"
+msgstr "Ścieżki druku i obróbki"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -5241,6 +5265,38 @@ msgstr "Model czaszowy"
 #: ariadne/src/scene.rs
 msgid "地面网格"
 msgstr "Siatka podłoża"
+
+#: ariadne/src/scene.rs
+msgid "耗材 {n}"
+msgstr "Filament {n}"
+
+#: ariadne/src/scene.rs
+msgid "反转剖切方向"
+msgstr "Odwróć kierunek przekroju"
+
+#: ariadne/src/scene.rs
+msgid "第 {n} 层，共 {all} 层"
+msgstr "Warstwa {n} z {all}"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "不剖切"
+msgstr "Bez przekroju"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "水平剖切"
+msgstr "Przekrój poziomy"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "左右剖切"
+msgstr "Przekrój lewo–prawo"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "前后剖切"
+msgstr "Przekrój przód–tył"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"
@@ -6748,6 +6804,14 @@ msgstr "Zwiększ rozmiar czcionki"
 msgid "连续"
 msgstr "Ciągły"
 
+#: ariadne/ui/app.slint
+msgid "复制文字"
+msgstr "Kopiuj tekst"
+
+#: ariadne/ui/app.slint
+msgid "剖切位置"
+msgstr "Położenie przekroju"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Styl wyświetlania"
@@ -7110,3 +7174,220 @@ msgstr "Wideo, odtwarzanie nie jest obsługiwane"
 #: ariadne-read/src/office/hwp/write.rs
 msgid "图片缺失"
 msgstr "Brak obrazu"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "{n} 个三维模型未显示"
+msgstr "{n|1 model 3D nie jest wyświetlany|# modele 3D nie są wyświetlane|# modeli 3D nie jest wyświetlanych}"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "文件仅包含三维模型（W3D），不支持显示"
+msgstr "Plik zawiera tylko model 3D (W3D), którego wyświetlanie nie jest obsługiwane"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "图形使用需要 Autodesk 预置词典的压缩方式，无法解压"
+msgstr "Grafika jest skompresowana metodą wymagającą predefiniowanego słownika Autodesk i nie można jej rozpakować"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "不支持此版本的 DWF"
+msgstr "Ta wersja DWF nie jest obsługiwana"
+
+#: ariadne-read/src/office/records/dta.rs
+msgid "长文字"
+msgstr "Długi tekst"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "值"
+msgstr "Wartość"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "R 数据，{n} 个对象"
+msgstr "Dane R, {n|1 obiekt|# obiekty|# obiektów}"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "对象"
+msgstr "Obiekty"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "{n} 个对象未显示为表格"
+msgstr "{n|1 obiekt nie jest wyświetlany jako tabela|# obiekty nie są wyświetlane jako tabele|# obiektów nie jest wyświetlanych jako tabele}"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "数字"
+msgstr "Liczba"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "文字（{n}）"
+msgstr "Tekst ({n})"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "值标签"
+msgstr "Etykiety wartości"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "缺失值"
+msgstr "Braki danych"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "原始值"
+msgstr "Wartości surowe"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "变量"
+msgstr "Zmienne"
+
+#: ariadne-read/src/path/mod.rs
+msgid "文件中没有刀具或打印头的移动路径"
+msgstr "Plik nie zawiera ruchów narzędzia ani głowicy"
+
+#: ariadne-read/src/path/mod.rs
+msgid "{n} 行使用了变量、子程序或宏，未显示"
+msgstr "{n|1 wiersz ze zmiennymi, podprogramami lub makrami nie jest wyświetlany|# wiersze ze zmiennymi, podprogramami lub makrami nie są wyświetlane|# wierszy ze zmiennymi, podprogramami lub makrami nie jest wyświetlanych}"
+
+#: ariadne-read/src/path/mod.rs
+msgid "路径过多，超出可显示的范围"
+msgstr "Zbyt wiele ścieżek do wyświetlenia"
+
+#: ariadne-read/src/path/mod.rs
+msgid "打印板"
+msgstr "Płyta robocza"
+
+#: ariadne-read/src/path/read.rs
+msgid "外壁"
+msgstr "Ściana zewnętrzna"
+
+#: ariadne-read/src/path/read.rs
+msgid "内壁"
+msgstr "Ściana wewnętrzna"
+
+#: ariadne-read/src/path/read.rs
+msgid "悬垂壁"
+msgstr "Ściana nawisu"
+
+#: ariadne-read/src/path/read.rs
+msgid "稀疏填充"
+msgstr "Wypełnienie rzadkie"
+
+#: ariadne-read/src/path/read.rs
+msgid "实心填充"
+msgstr "Wypełnienie pełne"
+
+#: ariadne-read/src/path/read.rs
+msgid "底面"
+msgstr "Powierzchnia dolna"
+
+#: ariadne-read/src/path/read.rs
+msgid "桥接"
+msgstr "Most"
+
+#: ariadne-read/src/path/read.rs
+msgid "缝隙填充"
+msgstr "Wypełnienie szczelin"
+
+#: ariadne-read/src/path/read.rs
+msgid "熨烫"
+msgstr "Prasowanie"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑"
+msgstr "Podpora"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑接触面"
+msgstr "Warstwa łącząca podpory"
+
+#: ariadne-read/src/path/read.rs
+msgid "裙边"
+msgstr "Obwódka/brim"
+
+#: ariadne-read/src/path/read.rs
+msgid "换料塔"
+msgstr "Wieża czyszcząca"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印路径"
+msgstr "Ścieżka druku"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削"
+msgstr "Skrawanie"
+
+#: ariadne-read/src/path/read.rs
+msgid "钻孔"
+msgstr "Wiercenie"
+
+#: ariadne-read/src/path/read.rs
+msgid "快速移动"
+msgstr "Ruchy szybkie"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削路径"
+msgstr "Ścieżka skrawania"
+
+#: ariadne-read/src/path/read.rs
+msgid "刀具"
+msgstr "Narzędzie"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层数"
+msgstr "Liczba warstw"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层高"
+msgstr "Wysokość warstwy"
+
+#: ariadne-read/src/path/read.rs
+msgid "预计打印时间"
+msgstr "Szacowany czas druku"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材用量"
+msgstr "Zużycie filamentu"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材类型"
+msgstr "Typ filamentu"
+
+#: ariadne-read/src/path/read.rs
+msgid "喷嘴温度"
+msgstr "Temperatura dyszy"
+
+#: ariadne-read/src/path/read.rs
+msgid "热床温度"
+msgstr "Temperatura stołu"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印机"
+msgstr "Drukarka"
+
+#: ariadne-read/src/path/read.rs
+msgctxt "路径"
+msgid "顶面"
+msgstr "Powierzchnia górna"
+
+#: ariadne-read/src/office/lotus/mod.rs
+msgid "字体、颜色和边框保存在同名的格式文件中，未显示"
+msgstr "Czcionki, kolory i obramowania są zapisane w pliku formatu o tej samej nazwie i nie są wyświetlane"
+
+#: ariadne-read/src/office/lotus/nine.rs
+msgid "部分单元格无法读取，未显示"
+msgstr "Niektórych komórek nie udało się odczytać i nie są wyświetlane"
+
+#: ariadne-read/src/office/lotus/records.rs
+msgid "单元格的文字颜色和底纹未显示"
+msgstr "Kolory tekstu i cieniowanie komórek nie są wyświetlane"
+
+#: ariadne-read/src/office/lotus/three.rs
+msgid "单元格边框未显示"
+msgstr "Obramowania komórek nie są wyświetlane"
+
+#: ariadne-read/src/office/gnumeric.rs
+msgid "{n} 个图表未显示"
+msgstr "Wykresy, które nie są wyświetlane: {n}"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 处内容使用了不支持的写法，按原文显示"
+msgstr "Fragmenty z nieobsługiwaną składnią, pokazane jako tekst źródłowy: {n}"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 个引入的文件未找到，内容未显示"
+msgstr "Nieznalezione dołączane pliki, których zawartości nie pokazano: {n}"

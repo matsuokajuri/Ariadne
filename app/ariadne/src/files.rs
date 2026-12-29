@@ -125,17 +125,18 @@ pub const PAPER: &[Part] = &[
     part(
         key!("文字文档"),
         key!("文档"),
-        " docx doc docm dotx dot rtf odt ott oth fodt hwp hwpx hwt hwtx ",
+        " docx doc docm dotx dotm dot wps wpt rtf odt ott oth odm fodt hwp hwpx hwt hwtx pages ",
     ),
     part(
         key!("表格"),
         key!("表格"),
-        " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods slk dif ",
+        " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods slk dif numbers gnumeric \
+wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     ),
     part(
         key!("幻灯片"),
         key!("幻灯片"),
-        " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
+        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp key ",
     ),
     part(
         key!("笔记、出版物和项目"),
@@ -160,16 +161,21 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("三维模型"),
         key!("三维模型"),
-        " stl obj ply gltf glb 3mf off dae fbx usdz step stp iges igs brep splat spz ",
+        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz step stp iges igs brep splat spz \
+3ds 3dm ifc wrl x3d iv amf drc lwo vox ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
-    part(key!("分子和晶体"), key!("分子结构"), " pdb cif mol sdf "),
+    part(
+        key!("分子和晶体"),
+        key!("分子结构"),
+        " pdb cif mol mol2 sdf gro ",
+    ),
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
-mmd mermaid ",
+        " dwg dxf dwt dws dwf dwfx w2d gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
+mmd mermaid plt hpgl ",
     ),
     part(
         key!("地图和轨迹"),
@@ -184,7 +190,12 @@ mmd mermaid ",
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 ",
+    ),
+    part(
+        key!("打印和加工路径"),
+        key!("打印和加工路径"),
+        " gcode gco bgcode ngc tap cnc ",
     ),
 ];
 
@@ -193,18 +204,27 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown log nfo diz tex bib ini ",
+        " txt text md markdown rst adoc asciidoc org textile wiki mediawiki pod log nfo diz tex bib ini ",
     ),
     part(
         key!("数据"),
         key!("数据"),
-        " csv tsv json jsonl xml yaml yml toml ipynb ",
+        " csv tsv json jsonl xml yaml yml toml plist ipynb ",
     ),
-    part(key!("网页"), key!("网页"), " html htm xhtml mhtml "),
+    part(
+        key!("网页"),
+        key!("网页"),
+        " html htm xhtml mhtml mht webarchive maff ",
+    ),
     part(
         key!("数据库和数据表"),
         key!("数据"),
         " mdb accdb sqlite sqlite3 db3 dbf parquet feather arrow ",
+    ),
+    part(
+        key!("统计软件的数据"),
+        key!("数据"),
+        " sav zsav por dta sas7bdat xpt rds rda rdata ",
     ),
 ];
 

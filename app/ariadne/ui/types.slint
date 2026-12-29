@@ -241,6 +241,8 @@ export global Find {
     // 右键点在网址上、选着东西
     in property <string> menu-link;
     in property <bool> menu-chosen;
+    // 图纸上右键点着的那段字
+    in property <string> menu-word;
 
     callback typed(string);
     // 下一处是 true
@@ -403,9 +405,16 @@ export global Side {
     in property <bool> ruler-shown;
     in property <Leaf> ruler-line;
     in property <string> ruler-text;
+    // 图纸、地图上找到的字
+    in property <[Leaf]> spots;
+    in property <[Leaf]> spot-now;
     in property <length> scale-w;
     in property <string> scale-text;
     in property <bool> spinning;
+    // 剖切：一共几格、停在第几格、旁边写什么；0 是没在剖切
+    in property <int> cut-count;
+    in property <int> cut-at;
+    in property <string> cut-text;
     // Flash 动画：键盘交给它了；指着的地方能点
     in property <bool> keyed;
     in property <bool> pointing;
@@ -414,6 +423,7 @@ export global Side {
     callback pick-rail(int);
     callback toggle-panel(int);
     callback pick-tab(int);
+    callback cut-to(float);
     callback pick-film(int);
     callback film-wheel(length);
     callback set-window(float, float);

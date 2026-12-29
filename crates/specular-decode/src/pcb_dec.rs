@@ -7,8 +7,9 @@
 //!   the bottom in board colours, each file a layer of the layers panel.
 //! * KiCad 6–9 boards (`.kicad_pcb`) and schematics (`.kicad_sch`, a page per sheet; the
 //!   sheets' files are read from beside it), and the schematics of KiCad 5 and before
-//!   (`.sch`, with the symbols of the project's cache library beside them). Boards of 2012
-//!   and before are refused by name.
+//!   (`.sch`, with the symbols of the project's cache library beside them).
+//! * EAGLE 6 and later boards (`.brd`) and schematics (`.sch`), which are XML; the binary
+//!   files of EAGLE 5 and before are refused by name.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -454,6 +455,14 @@ fn cache_library(schematic: &Path, dir: &Path) -> Option<std::path::PathBuf> {
 /// KiCad boards (`Format::KicadPcb`) and schematics (`Format::KicadSch`).
 pub struct KicadDecoder(pub Format);
 
+impl KicadDecoder {
+    /// An EAGLE file of this kind: a board or a schematic.
+    fn eagle(&self, data: &[u8]) -> bool {
+        specular_kicad::eagle::is_eagle(data)
+            && specular_kicad::eagle::is_board(data) == Some(self.0 != Format::KicadSch)
+    }
+}
+
 /// Bytes of a schematic's sheet file read at most.
 const MAX_SHEET_BYTES: u64 = 64 << 20;
 
@@ -470,7 +479,7 @@ impl Decoder for KicadDecoder {
     }
     /// Text formats: their signs may come after comments or a long prolog.
     fn probe_file(&self, data: &[u8]) -> bool {
-        self.probe(&data[..data.len().min(crate::PROBE_TEXT)])
+        self.probe(&data[..data.len().min(crate::PROBE_TEXT)]) || self.eagle(data)
     }
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
@@ -482,10 +491,20 @@ impl Decoder for KicadDecoder {
         let t0 = std::time::Instant::now();
         let data = source.bytes();
         let head = &data[..data.len().min(64 << 10)];
+        let limits = specular_kicad::Limits::default();
+        if specular_kicad::eagle::is_binary(head) {
+            return Err(DecodeError::Unsupported(
+                "The file is of EAGLE 5 or before, a version kept in a format of its own.".into(),
+            ));
+        }
+        if self.eagle(data) {
+            let scene = specular_kicad::eagle::scene(data, &limits).map_err(kicad_err)?;
+            let parse_ms = t0.elapsed().as_secs_f64() * 1e3;
+            return crate::dxf_dec::session(source, scene, self.0, parse_ms);
+        }
         if !self.probe(head) {
             return Err(DecodeError::UnsupportedFormat);
         }
-        let limits = specular_kicad::Limits::default();
         let mut scene = match self.0 {
             Format::KicadSch => {
                 let dir = source.path().parent().map(Path::to_path_buf);

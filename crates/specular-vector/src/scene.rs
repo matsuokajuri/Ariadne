@@ -598,6 +598,8 @@ pub struct Sheet {
     /// The part of the file the sheet shows, when a file has several of the same views (an
     /// ODB++ job's step: "pcb", "panel").
     pub group: Option<String>,
+    /// Hyperlinks and the areas they cover, sheet coordinates.
+    pub links: Vec<(Rect, String)>,
 }
 
 /// How a CAD sheet's coordinates measure: its unit, the drawing's model unit (what its
@@ -746,6 +748,7 @@ impl Sheet {
             layer_opacity: None,
             units: None,
             group: None,
+            links: Vec::new(),
         }
     }
 
@@ -766,6 +769,28 @@ impl Sheet {
             (SheetKind::Layout, Some(p), None) => Some(p),
             _ => e,
         }
+    }
+}
+
+impl VectorScene {
+    /// The hyperlinks on a sheet: its own, then those of model space seen through its
+    /// viewports.
+    pub fn links_on(&self, sheet: usize) -> Vec<(Rect, &str)> {
+        let Some(s) = self.sheets.get(sheet) else {
+            return Vec::new();
+        };
+        let mut out: Vec<(Rect, &str)> = s.links.iter().map(|(r, a)| (*r, &**a)).collect();
+        let model = self.sheets.iter().find(|s| s.kind == SheetKind::Model);
+        let links = model.filter(|_| s.kind == SheetKind::Layout);
+        for v in s.viewports.iter().filter(|v| v.view.is_none()) {
+            for (r, a) in links.iter().flat_map(|m| &m.links) {
+                let at = v.transform.transform_rect_bbox(*r).intersect(v.paper);
+                if at.width() > 0.0 || at.height() > 0.0 {
+                    out.push((at, a));
+                }
+            }
+        }
+        out
     }
 }
 

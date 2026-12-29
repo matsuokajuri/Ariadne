@@ -1,0 +1,39 @@
+'''Field guide''' is a ''sample'' with '''''both'''''.<ref name="a">The [https://example.com note].</ref>
+Again.<ref name="a" />
+
+== First steps ==
+* one
+** nested
+* two
+# first
+#: joined
+; Term : its definition
+
+[[Other page|words]]s, [[#Tables]], [https://example.org the site], https://example.net.
+<nowiki>'''kept'''</nowiki> H<sub>2</sub>O and <math>a^2</math>.
+
+ fixed ''width''
+
+=== Tables ===
+{| class="wikitable"
+|+ Prices
+! Name !! Number
+|-
+| a || 1
+|-
+| colspan="2" | wide
+|}
+
+<syntaxhighlight lang="python">
+def f(x):
+    return x * 2
+</syntaxhighlight>
+
+{{Infobox|name=Thing
+|size=3}}
+
+[[File:Missing file.png|thumb|200px|A [[picture]]]]
+<!-- a comment -->
+== References ==
+<references />
+[[Category:Samples]]

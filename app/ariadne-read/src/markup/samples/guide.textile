@@ -1,0 +1,29 @@
+h1. Field guide
+
+A paragraph with *strong*, _slanted_, @code@, -gone-, +new+, H~2~O, x^2^
+and "a link":https://example.com/a_(b). A note[1]. (C)
+
+h2(#second). Lists
+
+* one
+** nested
+* two
+# first
+# second
+
+bq. Said once.
+
+bc.. def f(x):
+    return x * 2
+
+    # still code
+
+p{color:red}. In red.
+
+|_. Name |_. Number |
+| a |>. 1 |
+|\2. wide |
+
+!missing.png(A picture)!
+
+fn1. The note.

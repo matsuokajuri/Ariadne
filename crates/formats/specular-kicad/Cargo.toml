@@ -4,9 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Own readers for KiCad 6-9 boards (.kicad_pcb: tracks, arcs, vias, pads, zones, footprint graphics and text) and schematics (.kicad_sch, and .sch of KiCad 5 with its cache library: wires, buses, symbols from the embedded library, labels, text, hierarchical sheets as pages) with an own S-expression parser; into specular-vector scenes in KiCad's default colours"
+description = "Own readers for KiCad 6-9 boards (.kicad_pcb: tracks, arcs, vias, pads, zones, footprint graphics and text) and schematics (.kicad_sch, and .sch of KiCad 5 with its cache library: wires, buses, symbols from the embedded library, labels, text, hierarchical sheets as pages) with an own S-expression parser; for EAGLE 6+ boards and schematics (.brd, .sch); into specular-vector scenes in KiCad's default colours"
 
 [dependencies]
+roxmltree = "0.21"
 specular-vector = { path = "../../specular-vector" }
 thiserror = "2"
 

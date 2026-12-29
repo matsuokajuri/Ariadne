@@ -452,6 +452,7 @@ impl Session for MapSession {
             dark: false,
             background: paper_colour(false),
             lineweights: false,
+            px_per_mm: None,
             dpi_scale: crate::drawing::raster_line_scale(f64::from(sw.max(sh))),
             layers: &layers,
         };

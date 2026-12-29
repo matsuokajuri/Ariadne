@@ -125,7 +125,7 @@ impl App {
         match (&mut self.reader, &mut self.grid) {
             (Some(r), _) => news = r.take(),
             (_, Some(g)) => cells = g.take(&ui),
-            _ => return,
+            _ => return self.take_plan(),
         }
         if let Some(c) = cells {
             self.put_cells(c);
@@ -577,6 +577,10 @@ impl App {
                 t!("已经是第一页")
             });
         }
+        if self.is_cut() {
+            let on = self.scene().map_or(1, |s| s.onward());
+            return self.step_cut(if forward { on } else { -on });
+        }
         let inside = self
             .item
             .as_ref()
@@ -612,6 +616,8 @@ impl App {
             g.screen(&ui, down);
         } else if self.desk() == Desk::Scan {
             return self.step_slices(if down { 10 } else { -10 });
+        } else if self.is_cut() {
+            return self.step_cut(if down { 10 } else { -10 });
         }
         self.layout();
     }
@@ -644,6 +650,9 @@ impl App {
                 p.seek(Duration::ZERO);
             }
             return self.tick();
+        } else if self.is_cut() {
+            let on = self.scene().map_or(1, |s| s.onward());
+            return self.cut_to(if start == (on > 0) { 0.0 } else { 1.0 }, 0);
         } else if let Some(i) = &self.item {
             return self.go_page(if start { 0 } else { i.pages - 1 });
         }

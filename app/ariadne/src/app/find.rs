@@ -175,7 +175,7 @@ impl App {
     }
 
     /// 点了一个网址；设置里可以说要按着 Ctrl 点才算。
-    fn visit_web(&mut self, to: &str) {
+    pub(super) fn visit_web(&mut self, to: &str) {
         if settings::now().links == 1 && !self.ui().global::<Find>().get_ctrl_held() {
             return self.toast(t!("按住 Ctrl 并单击以打开链接"));
         }
@@ -378,6 +378,10 @@ impl App {
             "copy" => self.act(Act::Copy),
             "all" => self.act(Act::All),
             "find" => self.act(Act::Find),
+            "copy-word" => {
+                let text = self.ui().global::<Find>().get_menu_word();
+                self.put(text.into(), "");
+            }
             "link" => self.browse(&link),
             "copy-link" => {
                 let a = links::shown(&link);
@@ -474,8 +478,8 @@ impl App {
             return;
         }
         let r = self.reader.as_ref().filter(|_| self.desk() != Desk::Font);
-        if r.is_none() && self.grid.is_none() {
-            return self.toast(t!("仅支持在文档和表格中查找"));
+        if r.is_none() && self.grid.is_none() && !self.has_plan() {
+            return self.toast(t!("仅支持在文档、表格、图纸和地图中查找"));
         }
         let f = ui.global::<Find>();
         // 选中了几个字再按查找，就是要找它。
@@ -504,6 +508,8 @@ impl App {
             r.words.find(text, how, page, pages);
         } else if let Some(g) = &mut self.grid {
             g.find(text, how);
+        } else {
+            self.find_in_plan(text, how);
         }
         self.show_found();
         self.layout();
@@ -521,8 +527,10 @@ impl App {
             })
         } else {
             let ui = self.ui();
-            let g = self.grid.as_mut();
-            g.and_then(|g| g.find_step(&ui, forward))
+            match self.grid.as_mut() {
+                Some(g) => g.find_step(&ui, forward),
+                None => self.step_in_plan(forward),
+            }
         };
         let Some(round) = round else { return };
         self.show_found();
@@ -545,14 +553,16 @@ impl App {
         } else if let Some(g) = &mut self.grid {
             g.stop_finding();
         }
+        self.plan = None;
         self.layout();
     }
 
     /// 查找框里的那行小字。
     pub(super) fn show_found(&self) {
-        let (said, found) = match (&self.reader, &self.grid) {
-            (Some(r), _) => r.words.said(),
-            (_, Some(g)) => g.said(),
+        let (said, found) = match (&self.reader, &self.grid, &self.plan) {
+            (Some(r), ..) => r.words.said(),
+            (_, Some(g), _) => g.said(),
+            (.., Some(p)) => p.said(),
             _ => return,
         };
         let ui = self.ui();
@@ -567,6 +577,7 @@ impl App {
         let d = ui.global::<Doc>();
         d.set_pointer(0);
         d.set_address(slint::SharedString::default());
+        self.plan = None;
         let f = ui.global::<Find>();
         if !same || self.reader.is_none() {
             if f.get_open() {

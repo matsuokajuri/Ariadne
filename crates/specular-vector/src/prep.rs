@@ -81,6 +81,8 @@ pub struct Geometry {
     /// The pictures, their unit square → item coordinates, and their opacity.
     pictures: Vec<(Arc<Picture>, Affine, u8)>,
     pub items: Vec<DrawItem>,
+    /// The texts among the items and where they are, in draw order.
+    pub labels: Vec<Label>,
     /// Bounds of everything (instances included), sheet coordinates (cell coordinates for
     /// a layout cell).
     pub bounds: Option<Rect>,
@@ -97,6 +99,16 @@ pub struct Geometry {
     /// Runs of items on one layer draw as groups at these opacities
     /// ([`crate::scene::VectorScene::layer_opacity`]); empty for no groups.
     pub layer_opacity: Vec<f32>,
+}
+
+/// A text as it was laid out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label {
+    pub text: Box<str>,
+    /// Bounds of its glyphs, item coordinates.
+    pub bbox: [f32; 4],
+    pub layer: u32,
+    pub outer: u32,
 }
 
 /// A layout cell placed in a [`Geometry`] (once or as an array).
@@ -156,6 +168,9 @@ impl Geometry {
             + self.placements.len() * 28
             + self.items.len() * std::mem::size_of::<DrawItem>()
             + self.instances.len() * std::mem::size_of::<Instance>()
+            + (self.labels.iter())
+                .map(|l| l.text.len() + std::mem::size_of::<Label>())
+                .sum::<usize>()
             + self
                 .pictures
                 .iter()
@@ -275,6 +290,80 @@ pub struct PreparedSheet {
     /// What fitting shows: the paper and what is drawn (layouts), what is drawn (model).
     pub fit: Option<Rect>,
     pub paper: Option<Rect>,
+}
+
+impl PreparedSheet {
+    /// Whether some line has a lineweight of its own (not the default one).
+    pub fn has_lineweights(&self) -> bool {
+        fn any(g: &Geometry, depth: usize) -> bool {
+            let own = |i: &DrawItem| {
+                let told = 1..crate::scene::LW_SCREEN;
+                i.kind == Kind::Stroke && told.contains(&i.weight) && i.weight != LW_DEFAULT
+            };
+            let below = || g.instances.iter().any(|i| any(&i.geometry, depth + 1));
+            g.items.iter().any(own) || (depth < 32 && below())
+        }
+        self.passes.iter().any(|p| any(&p.geometry, 0))
+    }
+
+    /// The texts seen on the sheet and their bounds in sheet coordinates, `most` at most:
+    /// those of model space once for every viewport that shows them. `shown` are the layers
+    /// that are on, by index; layers past the end are on.
+    pub fn labels(&self, shown: &[bool], most: usize) -> Vec<(&str, Rect)> {
+        let mut out = Vec::new();
+        for p in &self.passes {
+            let on =
+                |l: u32| shown.get(l as usize).copied().unwrap_or(true) && !p.frozen.contains(&l);
+            let seen = |r: Rect| match (&p.clip, p.clip_rect) {
+                (Some(path), Some(all)) => {
+                    all.contains(r.center()) && kurbo::Shape::contains(path, r.center())
+                }
+                _ => true,
+            };
+            labels_of(&p.geometry, p.transform, (&on, &seen), most, 0, &mut out);
+        }
+        out
+    }
+}
+
+type Tests<'a> = (&'a dyn Fn(u32) -> bool, &'a dyn Fn(Rect) -> bool);
+
+fn labels_of<'a>(
+    g: &'a Geometry,
+    to: Affine,
+    tests: Tests<'_>,
+    most: usize,
+    depth: usize,
+    out: &mut Vec<(&'a str, Rect)>,
+) {
+    let (on, seen) = tests;
+    for l in &g.labels {
+        if out.len() >= most {
+            return;
+        }
+        let [x0, y0, x1, y1] = l.bbox.map(f64::from);
+        let at = to.transform_rect_bbox(Rect::new(x0, y0, x1, y1));
+        if on(l.layer) && on(l.outer) && seen(at) {
+            out.push((&l.text, at));
+        }
+    }
+    if depth >= 32 {
+        return;
+    }
+    for i in &g.instances {
+        let (cols, rows, right, up) = i.array.unwrap_or((1, 1, Vec2::ZERO, Vec2::ZERO));
+        for n in 0..u64::from(cols) * u64::from(rows) {
+            let before = out.len();
+            let (c, r) = (n % u64::from(cols), n / u64::from(cols));
+            let step = right * c as f64 + up * r as f64;
+            let place = to * Affine::translate(step) * i.transform;
+            labels_of(&i.geometry, place, tests, most, depth + 1, out);
+            // A cell without texts has none anywhere in the array.
+            if out.len() >= most || (n == 0 && out.len() == before) {
+                break;
+            }
+        }
+    }
 }
 
 /// A whole scene ready to draw.
@@ -809,6 +898,24 @@ impl Builder<'_> {
     }
 
     fn text(&mut self, it: &Item, t: &TextBlock) {
+        let first = self.g.items.len();
+        self.glyphs(it, t);
+        let drawn = self.g.items[first..].iter().map(|d| d.bbox);
+        let all = drawn.reduce(|a, b| {
+            let (low, high) = (|i: usize| a[i].min(b[i]), |i: usize| a[i].max(b[i]));
+            [low(0), low(1), high(2), high(3)]
+        });
+        if let Some(bbox) = all {
+            self.g.labels.push(Label {
+                text: t.plain().into(),
+                bbox,
+                layer: it.layer,
+                outer: it.outer,
+            });
+        }
+    }
+
+    fn glyphs(&mut self, it: &Item, t: &TextBlock) {
         if self.glyph_count >= self.limits.glyphs {
             return;
         }

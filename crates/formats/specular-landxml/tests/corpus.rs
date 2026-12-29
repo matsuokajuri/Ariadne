@@ -29,6 +29,7 @@ fn render(name: &str, scene: specular_vector::VectorScene) {
             dark: false,
             background: [250, 250, 250],
             lineweights: true,
+            px_per_mm: None,
             dpi_scale: 1.0,
             layers: &layers,
         };

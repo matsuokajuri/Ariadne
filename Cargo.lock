@@ -8711,6 +8711,7 @@ dependencies = [
 name = "specular-kicad"
 version = "0.1.7"
 dependencies = [
+ "roxmltree 0.21.2",
  "serde_json",
  "specular-vector",
  "thiserror 2.0.21",

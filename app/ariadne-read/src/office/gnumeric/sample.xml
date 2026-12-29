@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gnm:Workbook xmlns:gnm="http://www.gnumeric.org/v10.dtd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<gnm:Version Epoch="1" Major="12" Minor="55" Full="1.12.55"/>
+<gnm:Names><gnm:Name><gnm:name>Rate</gnm:name><gnm:value>Data!$B$2</gnm:value><gnm:position>A1</gnm:position></gnm:Name></gnm:Names>
+<gnm:Sheets>
+<gnm:Sheet DisplayFormulas="0" HideZero="0" HideGrid="0" Visibility="GNM_SHEET_VISIBILITY_VISIBLE">
+<gnm:Name>Data</gnm:Name>
+<gnm:Styles>
+<gnm:StyleRegion startCol="0" startRow="0" endCol="0" endRow="0"><gnm:Style HAlign="GNM_HALIGN_CENTER" VAlign="GNM_VALIGN_BOTTOM" WrapText="0" Rotation="0" Shade="1" Indent="0" Fore="0:0:0" Back="FFFF:FFFF:0" PatternColor="0:0:0" Format="General"><gnm:Font Unit="14" Bold="1" Italic="0" Underline="0" StrikeThrough="0" Script="0">Serif</gnm:Font><gnm:StyleBorder><gnm:Top Style="0"/><gnm:Bottom Style="1" Color="0:0:0"/></gnm:StyleBorder></gnm:Style></gnm:StyleRegion>
+<gnm:StyleRegion startCol="1" startRow="0" endCol="255" endRow="65535"><gnm:Style HAlign="GNM_HALIGN_GENERAL" VAlign="GNM_VALIGN_BOTTOM" Shade="0" Fore="0:0:0" Back="FFFF:FFFF:FFFF" PatternColor="0:0:0" Format="0.00"><gnm:Font Unit="10" Bold="0">Sans</gnm:Font></gnm:Style></gnm:StyleRegion>
+</gnm:Styles>
+<gnm:Cols DefaultSizePts="48"><gnm:ColInfo No="0" Unit="100" HardSize="1"/></gnm:Cols>
+<gnm:Rows DefaultSizePts="12.75"><gnm:RowInfo No="0" Unit="20" HardSize="1"/></gnm:Rows>
+<gnm:Objects>
+<gnm:CellComment ObjectBound="B2:B2" ObjectOffset="0 0 0 0" Author="me" Text="look"/>
+<gnm:SheetObjectGraph ObjectBound="E2:J12" ObjectOffset="0.5 0 0.5 0" Direction="17">
+<GogObject type="GogGraph"><GogObject role="Chart" type="GogChart">
+<GogObject role="Plot" type="GogBarColPlot"><property name="type">normal</property>
+<GogObject role="Series" type="GogBarColSeries"><data><dimension id="-1" type="GnmGODataScalar">"Sold"</dimension><dimension id="0" type="GnmGODataVector">Data!$A$2:$A$3</dimension><dimension id="1" type="GnmGODataVector">Data!$B$2:$B$3</dimension></data></GogObject>
+</GogObject>
+<GogObject role="X-Axis" type="GogAxis"/><GogObject role="Y-Axis" type="GogAxis"/>
+<GogObject role="Title" type="GogLabel"><data><dimension id="0" type="GnmGODataScalar">"Sales"</dimension></data></GogObject>
+</GogObject></GogObject>
+</gnm:SheetObjectGraph>
+</gnm:Objects>
+<gnm:Cells>
+<gnm:Cell Row="0" Col="0" ValueType="60">Title</gnm:Cell>
+<gnm:Cell Row="1" Col="0" ValueType="60">North</gnm:Cell>
+<gnm:Cell Row="1" Col="1" ValueType="40">3.5</gnm:Cell>
+<gnm:Cell Row="1" Col="2" ExprID="1">=B2*2</gnm:Cell>
+<gnm:Cell Row="2" Col="0" ValueType="60">South</gnm:Cell>
+<gnm:Cell Row="2" Col="1" ValueType="40">4</gnm:Cell>
+<gnm:Cell Row="2" Col="2" ExprID="1"/>
+</gnm:Cells>
+<gnm:MergedRegions><gnm:Merge>A5:B6</gnm:Merge></gnm:MergedRegions>
+<gnm:SheetLayout TopLeft="A1"><gnm:FreezePanes FrozenTopLeft="A1" UnfrozenTopLeft="A2"/></gnm:SheetLayout>
+</gnm:Sheet>
+<gnm:Sheet Visibility="GNM_SHEET_VISIBILITY_HIDDEN"><gnm:Name>Away</gnm:Name><gnm:Cells><gnm:Cell Row="0" Col="0" ValueType="30">1</gnm:Cell></gnm:Cells></gnm:Sheet>
+</gnm:Sheets>
+</gnm:Workbook>

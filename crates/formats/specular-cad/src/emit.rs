@@ -78,6 +78,21 @@ pub(crate) struct Out {
     pub items: Vec<specular_vector::Item>,
     pub viewports: Vec<VpDef>,
     infinite: Vec<(Resolved, Point, Vec2, bool)>,
+    /// Hyperlinks (by [`Props::link`]) and what they cover.
+    pub links: Vec<(u32, Rect)>,
+}
+
+impl Out {
+    /// Notes the hyperlink of what was drawn since item `from`.
+    fn link(&mut self, link: Option<u32>, from: usize) {
+        let drawn = self.items[from..].iter();
+        if let Some(n) = link
+            && let Some(at) =
+                (drawn.filter_map(|i| item_bounds(&i.shape))).reduce(|a, b| a.union(b))
+        {
+            self.links.push((n, at));
+        }
+    }
 }
 
 impl<'n> Emitter<'n> {
@@ -156,6 +171,7 @@ impl<'n> Emitter<'n> {
         stack: &mut Vec<usize>,
     ) -> Result<(), CadError> {
         for n in nodes {
+            let from = out.items.len();
             match n {
                 Node::Draw { props, shapes } => {
                     let r = self.resolve(props, ctx);
@@ -163,6 +179,7 @@ impl<'n> Emitter<'n> {
                         let shape = transform(s, ctx.xf, &r);
                         self.push(out, &r, shape)?;
                     }
+                    out.link(props.link, from);
                 }
                 Node::Insert {
                     props,
@@ -202,6 +219,7 @@ impl<'n> Emitter<'n> {
                         stack.pop();
                     }
                     self.nodes(attribs, ctx, out, stack)?;
+                    out.link(props.link, from);
                 }
                 Node::Infinite {
                     props,

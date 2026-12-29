@@ -312,6 +312,37 @@ fn caps_are_watertight() {
     }
 }
 
+/// Corners written once for every triangle, each rounded on its own.
+#[test]
+fn caps_close_over_seams() {
+    let knot = specular_mesh::fixtures::torus_knot(120, 16);
+    let mut apart = knot.clone();
+    let off = |i: usize| ((i * 7919) % 13) as f32 * 3e-7 * knot.bounds.radius();
+    let own = |i: &u32| knot.positions[*i as usize];
+    apart.positions = knot.indices.iter().map(own).collect();
+    for (i, p) in apart.positions.iter_mut().enumerate() {
+        p[i % 3] += off(i);
+    }
+    apart.indices = (0..knot.indices.len() as u32).collect();
+    apart.normals = vec![[0.0, 0.0, 1.0]; apart.positions.len()];
+    (apart.colors, apart.uvs) = (None, None);
+    let z = f64::from(knot.bounds.min[2] + knot.bounds.max[2]) / 2.0;
+    let s = Sections {
+        planes: vec![SectionPlane::through([0.0, 0.0, z], [0.0, 0.0, 1.0])],
+        section_box: None,
+    };
+    let (whole, c) = (caps(&knot, None, &s), caps(&apart, None, &s));
+    assert!(c.loops.iter().all(|l| l.closed));
+    assert_eq!(c.loops.len(), whole.loops.len());
+    let (got, want) = (c.area[0], whole.area[0]);
+    assert!((got - want).abs() < 1e-3 * want, "{got} {want}");
+    // A sheet with nothing behind it has no inside.
+    let mut open = knot.clone();
+    open.indices.truncate(knot.indices.len() / 7 * 3);
+    let c = caps(&open, None, &s);
+    assert!(c.loops.iter().any(|l| !l.closed));
+}
+
 #[test]
 fn a_section_box_caps_each_face_inside_the_others() {
     let cube = scene(&cuboid([0.0, 0.0, 0.0], [4.0, 4.0, 4.0]));

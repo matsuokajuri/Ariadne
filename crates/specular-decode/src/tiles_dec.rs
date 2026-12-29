@@ -170,6 +170,7 @@ pub fn render_vector_tile(
         dark,
         background,
         lineweights: false,
+        px_per_mm: None,
         dpi_scale: 1.0,
         layers: &layers,
     };

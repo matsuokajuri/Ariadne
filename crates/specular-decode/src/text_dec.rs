@@ -13,7 +13,7 @@ use std::sync::Arc;
 use specular_core::{CancelToken, Raster, Source};
 use specular_epub::{Book, HtmlDoc, HtmlSection, html_escape as esc};
 use specular_subs::{Body, FileKind, Track};
-use specular_textdoc::markdown::Formulas;
+use specular_textdoc::markdown::{Formulas, PictureLoader, Rendered};
 use specular_textdoc::tex::Tex;
 use specular_textdoc::{TableFile, TextFile};
 
@@ -346,24 +346,33 @@ fn open_markdown(source: Arc<Source>) -> Result<Arc<dyn Session>> {
 /// caller chose).
 pub fn open_markdown_text(source: Arc<Source>, file: TextFile) -> Result<Arc<dyn Session>> {
     let text = file.head_text(usize::MAX);
-    let r = markdown_page(&source, &text, Formulas::Source)?;
-    let lines = file.index.len();
+    let page = markdown_page(&source, &text, Formulas::Source)?;
+    open_page(source, file, &page, "Markdown")
+}
+
+/// Opens `source`, a text in the markup language `name`, as the `page` it stands for.
+pub fn open_page(
+    source: Arc<Source>,
+    file: TextFile,
+    page: &Page,
+    name: &str,
+) -> Result<Arc<dyn Session>> {
     let mut summary = vec![
         ("encoding", file.charset.name().to_owned()),
-        ("lines", count(lines)),
+        ("lines", count(file.index.len())),
     ];
-    if !r.doc.pictures.is_empty() {
-        summary.push(("pictures", count(r.doc.pictures.len() as u64)));
+    if !page.doc.pictures.is_empty() {
+        summary.push(("pictures", count(page.doc.pictures.len() as u64)));
     }
-    if r.not_shown > 0 {
-        summary.push(("pictures-not-shown", count(r.not_shown as u64)));
+    if page.not_shown > 0 {
+        summary.push(("pictures-not-shown", count(page.not_shown as u64)));
     }
-    let coding = format!("Markdown, {} text", file.charset.name());
+    let coding = format!("{name}, {} text", file.charset.name());
     let search = Some(file.head_text(SEARCH_BYTES));
     pages(
         source,
         Format::Markdown,
-        &r.doc,
+        &page.doc,
         Some(TextModel::Markdown(Arc::new(file))),
         coding,
         HeaderFacts {
@@ -386,9 +395,20 @@ pub struct Page {
 
 /// The XHTML of `text`, the text of the Markdown file `source`.
 pub fn markdown_page(source: &Arc<Source>, text: &str, how: Formulas) -> Result<Page> {
+    page_of(source, &|load| {
+        let mut r = specular_textdoc::markdown::convert(text, load, how, &mut Tex::default());
+        let own = &mut r.section;
+        own.body = specular_textdoc::markdown::lead_home(&own.body, &own.headings);
+        r
+    })
+}
+
+/// The XHTML of `source`, a file of text in a markup language, as `write` makes it with the
+/// pictures it is given a loader of.
+pub fn page_of(source: &Arc<Source>, write: &dyn Fn(PictureLoader) -> Rendered) -> Result<Page> {
     if source.len() > MAX_DOCUMENT {
         return Err(DecodeError::Unsupported(format!(
-            "Markdown files over {} MB are not laid out",
+            "Markup texts over {} MB are not laid out",
             MAX_DOCUMENT >> 20
         )));
     }
@@ -406,9 +426,7 @@ pub fn markdown_page(source: &Arc<Source>, text: &str, how: Formulas) -> Result<
         let bytes = std::fs::read(&p).ok()?;
         picture_for_book(bytes, &p, source)
     };
-    let mut r = specular_textdoc::markdown::convert(text, &load, how, &mut Tex::default());
-    let own = &mut r.section;
-    own.body = specular_textdoc::markdown::lead_home(&own.body, &own.headings);
+    let r = write(&load);
     Ok(Page {
         doc: HtmlDoc {
             title: r.title.unwrap_or_else(|| file_title(source)),

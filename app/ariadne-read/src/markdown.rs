@@ -46,7 +46,11 @@ pub fn open_notebook(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
 }
 
 /// 有公式、有图表的排好；都没有、排不了的返回 `None`，由内置引擎来。
-fn set(mut page: Page, source: &Arc<Source>, format: Format) -> Option<Arc<dyn Session>> {
+pub(crate) fn set(
+    mut page: Page,
+    source: &Arc<Source>,
+    format: Format,
+) -> Option<Arc<dyn Session>> {
     remarks::put(source, Vec::new());
     let charts = mermaid::count(&page);
     if page.formulas == 0 && charts == 0 {

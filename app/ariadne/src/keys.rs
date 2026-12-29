@@ -202,6 +202,11 @@ fn sheets(d: Desk) -> bool {
     desk::reads(d) || d == Desk::Table
 }
 
+/// 能找字的。
+fn finds(d: Desk) -> bool {
+    sheets(d) || matches!(d, Desk::Drawing | Desk::Map)
+}
+
 /// 分成几组，顺序就是设置页里的顺序。
 pub const GROUPS: &[(Key, &[Command])] = &[
     (
@@ -415,19 +420,19 @@ pub const GROUPS: &[(Key, &[Command])] = &[
                 desk::reads,
                 &["Ctrl+G"],
             ),
-            command("k_find", key!("查找"), Act::Find, sheets, &["Ctrl+F"]),
+            command("k_find", key!("查找"), Act::Find, finds, &["Ctrl+F"]),
             command(
                 "k_match",
                 key!("下一个匹配项"),
                 Act::FindNext(true),
-                sheets,
+                finds,
                 &["F3"],
             ),
             command(
                 "k_unmatch",
                 key!("上一个匹配项"),
                 Act::FindNext(false),
-                sheets,
+                finds,
                 &["Shift+F3"],
             ),
             command(

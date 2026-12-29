@@ -64,6 +64,7 @@ fn render_to_ppm() {
                 dark,
                 background: if dark { [33, 40, 48] } else { [255, 255, 255] },
                 lineweights: false,
+                px_per_mm: None,
                 dpi_scale: 1.0,
                 layers: &layers,
             };

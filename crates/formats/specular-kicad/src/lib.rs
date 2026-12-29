@@ -8,7 +8,11 @@
 //!
 //! KiCad 5 and older schematics are rewritten the way KiCad 6 stores them and read as those
 //! ([`legacy`]), and so are the boards of before S-expressions ([`legacy_board`]).
+//!
+//! EAGLE's boards and schematics go by the same extensions and are read here too
+//! ([`eagle`]).
 
+pub mod eagle;
 pub mod geom;
 pub mod legacy;
 pub mod legacy_board;

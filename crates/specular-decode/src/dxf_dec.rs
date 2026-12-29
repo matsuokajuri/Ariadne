@@ -221,7 +221,8 @@ impl Session for DxfSession {
             size: (w, h),
             dark,
             background: paper_colour(dark),
-            lineweights: false,
+            lineweights: self.page.prepared.scene.lineweight_display,
+            px_per_mm: self.page.paper_scale(s),
             dpi_scale: crate::drawing::raster_line_scale(f64::from(sw.max(sh))),
             layers: &layers,
         };

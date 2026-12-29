@@ -227,7 +227,7 @@ pub(super) fn enough(sample: &[u8]) -> bool {
 }
 
 /// 看字像是哪种编码。
-pub(super) fn guess(sample: &[u8]) -> Option<&'static encoding_rs::Encoding> {
+pub(in crate::office) fn guess(sample: &[u8]) -> Option<&'static encoding_rs::Encoding> {
     if sample.is_empty() {
         return None;
     }
@@ -280,7 +280,7 @@ impl Memo {
 }
 
 #[allow(unsafe_code)]
-fn system(code: u32, b: &[u8]) -> Option<String> {
+pub(super) fn system(code: u32, b: &[u8]) -> Option<String> {
     use windows::Win32::Globalization::{MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
     let mut out = vec![0u16; b.len() + 1];
     // SAFETY: 两块内存的长度都由切片给出，系统不会写过界，也不留指针。

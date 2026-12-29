@@ -167,7 +167,7 @@ pub fn convert(text: &str, load: PictureLoader, how: Formulas, tex: &mut Tex) ->
     body.push_str(&facts);
     blocks(&lines, &mut ctx, &mut body, 0);
     footnotes(&mut ctx, &mut body);
-    ctx.rendered(&body)
+    ctx.rendered(&body, false)
 }
 
 /// [`convert`] for a piece of HTML.
@@ -175,7 +175,63 @@ pub fn convert_html(text: &str, load: PictureLoader, how: Formulas, tex: &mut Te
     let mut ctx = Ctx::new(load, how, tex);
     let mut body = String::with_capacity(text.len());
     ctx.html(text, &mut body);
-    ctx.rendered(&body)
+    ctx.rendered(&body, false)
+}
+
+/// Writes a document in another markup language: the caller makes the XHTML of its words,
+/// and leaves here what takes more than that.
+pub struct Writer<'a>(Ctx<'a>);
+
+impl<'a> Writer<'a> {
+    pub fn new(load: PictureLoader<'a>, how: Formulas, tex: &'a mut Tex) -> Writer<'a> {
+        Writer(Ctx::new(load, how, tex))
+    }
+
+    /// The picture at `src`, or `alt` when it cannot be shown; `attrs` is markup.
+    pub fn image(&mut self, src: &str, alt: &str, attrs: &str, out: &mut String) {
+        self.0.image(src, alt, attrs, out);
+    }
+
+    /// A formula in TeX.
+    pub fn formula(&mut self, tex: &str, display: bool, out: &mut String) {
+        self.0.formula(tex, display, out);
+    }
+
+    /// HTML the document holds.
+    pub fn html(&mut self, raw: &str, out: &mut String) {
+        self.0.html(raw, out);
+    }
+
+    /// Code, in colours where its language is known.
+    pub fn code(&self, lang: &str, code: &str, out: &mut String) {
+        let shown = match lang {
+            "mermaid" => esc(code),
+            _ => painted(lang, code),
+        };
+        let class = match lang {
+            "" => String::new(),
+            _ => format!(" class=\"language-{}\"", esc(lang)),
+        };
+        out.push_str(&format!("<pre><code{class}>{shown}</code></pre>\n"));
+    }
+
+    /// Starts a link to `url`, or to the place `#name` marked by [`anchor`]; how it ends.
+    pub fn link(&self, url: &str, out: &mut String) -> &'static str {
+        open_link(url, out)
+    }
+
+    /// The document with the well-formed `body`: its headings listed, its links to its own
+    /// places led there.
+    pub fn rendered(self, body: &str) -> Rendered {
+        let mut r = self.0.rendered(body, true);
+        r.section.body = lead_home(&r.section.body, &r.section.headings);
+        r
+    }
+}
+
+/// Marks a place of the document that links lead to as `#name`.
+pub fn anchor(name: &str) -> String {
+    format!("<a id=\"u-{}\"></a>", esc(name))
 }
 
 /// What a site's generator reads at the start of a document (YAML between `---`, TOML
@@ -930,7 +986,7 @@ fn blocks(lines: &[&str], ctx: &mut Ctx, out: &mut String, depth: usize) {
 }
 
 /// Where the list of the headings goes; no document writes this itself.
-const TOC: &str = "<div class=\"toc\"></div>\n";
+pub const TOC: &str = "<div class=\"toc\"></div>\n";
 
 fn is_toc(l: &str) -> bool {
     let l = l.trim();
@@ -1388,11 +1444,18 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The document whose body was written.
-    fn rendered(self, body: &str) -> Rendered {
+    /// The document whose body was written. With `below`, a list of contents leaves out the
+    /// headings before it: the document's own title.
+    fn rendered(self, body: &str, below: bool) -> Rendered {
         let (mut body, headings) = number_headings(body);
-        if body.contains(TOC) {
-            body = body.replace(TOC, &contents(&headings));
+        while let Some(at) = body.find(TOC) {
+            let shown = |h: &(String, String, u32)| {
+                let its = format!(" id=\"{}\"", h.1);
+                !below || !body[..at].contains(&its)
+            };
+            let from = headings.iter().take_while(|h| !shown(h)).count();
+            let list = contents(&headings[from..]);
+            body.replace_range(at..at + TOC.len(), &list);
         }
         Rendered {
             title: headings.first().map(|h| h.0.clone()),

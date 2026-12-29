@@ -269,6 +269,7 @@ mod tests {
                 dark: true,
                 background: [0, 0, 0],
                 lineweights: false,
+                px_per_mm: None,
                 dpi_scale: 1.0,
                 layers: &[],
             },
@@ -338,6 +339,7 @@ mod tests {
             dark: false,
             background: [255, 255, 255],
             lineweights: false,
+            px_per_mm: None,
             dpi_scale: 1.0,
             layers: &layers,
         };
@@ -416,6 +418,7 @@ mod tests {
             dark: false,
             background: [255, 255, 255],
             lineweights: false,
+            px_per_mm: None,
             dpi_scale: 1.0,
             layers: &layers,
         };
@@ -531,6 +534,7 @@ mod tests {
             dark: false,
             background: [255, 255, 255],
             lineweights: false,
+            px_per_mm: None,
             dpi_scale: 1.0,
             layers: &layers,
         };

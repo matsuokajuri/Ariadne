@@ -1,0 +1,96 @@
+= Field guide
+A. Writer <a@example.com>
+v1.2, 2024-01-31
+:toc:
+:product: Widget
+:url-site: https://example.com
+
+[abstract]
+A {product} is *strong*, _slanted_, `mono`, #marked#, H~2~O and x^2^.
+It costs "`nothing`" -- really... (C)
+
+[[first]]
+== First steps
+
+Go to {url-site}[the site], https://example.org or <<second>>.footnote:[The note.]
+
+. one
+. two
+.. nested
+* bullet
++
+joined paragraph
+
+* [x] done
+* [ ] open
+
+Term:: Its definition.
+Other::
+Second definition.
+
+.hello.rb
+[source,ruby]
+----
+def f(x) # <1>
+  x * 2
+end
+----
+<1> Defines it.
+
+NOTE: Mind the gap.
+
+[WARNING]
+.Careful
+====
+Two paragraphs.
+
+Really.
+====
+
+[quote,Somebody,A book]
+____
+Said once.
+____
+
+[[second]]
+== Tables
+
+.Prices
+[%header,cols="1,^2,>1m"]
+|===
+|Name |Middle |Right
+
+|a
+|b
+|c
+
+2+|wide |d
+|===
+
+[format=csv]
+|===
+p,q
+"a, b",c
+|===
+
+ifdef::product[shown when set]
+ifndef::product[]
+never shown
+endif::[]
+// a comment
+stem:[sqrt(4) = 2]
+
+[stem]
+++++
+sum_(i=1)^n i = (n(n+1))/2
+++++
+
+image::missing.png[A picture,200]
+
+kbd:[Ctrl+C] and menu:File[Open]
+
+'''
+
+....
+literal <text>
+....

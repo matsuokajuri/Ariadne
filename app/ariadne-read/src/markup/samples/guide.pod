@@ -1,0 +1,59 @@
+=pod
+
+=head1 NAME
+
+Field::Guide - a sample
+
+=head1 FIRST STEPS
+
+A paragraph with B<strong>, I<slanted>, C<< $a <=> $b >>, F<file.txt>,
+E<lt>tagE<gt> and L<the site|https://example.com/>. See L</TABLES> or L<perlpod>.
+
+    use Field::Guide;
+
+    my $x = 1;
+
+=over 4
+
+=item *
+
+one
+
+=item *
+
+two
+
+=over
+
+=item 1.
+
+deep
+
+=back
+
+=back
+
+=over
+
+=item C<new>
+
+Makes one.
+
+=back
+
+=begin html
+
+<p>As <b>HTML</b></p>
+
+=end html
+
+=for comment
+never shown
+
+=head2 TABLES
+
+None.
+
+=cut
+
+my $never = "shown";

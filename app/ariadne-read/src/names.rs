@@ -99,6 +99,11 @@ impl Names {
         (!list.is_empty()).then_some(Names { geo, list })
     }
 
+    /// 每个名字、在存着的画面里占哪儿、在哪个图层。
+    pub fn all(&self) -> impl Iterator<Item = (&str, [f64; 4], usize)> {
+        self.list.iter().map(|n| (&*n.text, n.area, n.layer))
+    }
+
     /// 在画好的一块地图（不透明 RGBA）上写名字。
     pub fn write(&self, data: Vec<u8>, s: &Scale) -> Vec<u8> {
         let ops = self.place(s);

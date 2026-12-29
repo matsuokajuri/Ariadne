@@ -1,0 +1,60 @@
+#+TITLE: Field guide
+#+AUTHOR: A. Writer
+#+OPTIONS: toc:t
+#+LINK: site https://example.com/
+
+* First steps
+:PROPERTIES:
+:CUSTOM_ID: first
+:END:
+A paragraph with *strong*, /slanted/, _under_, +gone+, ~code~ and =kept *so*=.
+H_{2}O, x^2, \alpha, $a+b$ and a note[fn:1]. See [[#second][later]] or [[site:page][the site]].
+
+** TODO [#A] Nested                                              :work:home:
+SCHEDULED: <2024-01-31 Wed>
+- one
+- [X] two
+  - nested
+    1. deep
+- term :: its definition
+
+* Second
+:PROPERTIES:
+:CUSTOM_ID: second
+:END:
+
+#+CAPTION: Prices
+| Name | Number |
+|------+--------|
+| a    |      1 |
+| b    |     20 |
+#+TBLFM: $2=1
+
+#+BEGIN_SRC python
+def f(x):
+    return x * 2
+#+END_SRC
+
+#+begin_quote
+Said once.
+#+end_quote
+
+: fixed <width>
+
+#+BEGIN_NOTE
+Mind the gap.
+#+END_NOTE
+
+\begin{align}
+a &= b
+\end{align}
+
+#+UNKNOWN: thing
+# a comment
+-----
+* COMMENT Hidden
+never shown
+* Last
+[[file:missing.png]]
+
+[fn:1] The note.

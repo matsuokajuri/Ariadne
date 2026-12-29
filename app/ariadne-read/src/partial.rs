@@ -262,6 +262,16 @@ const IN_DRAWINGS: &[(&str, Key, Key)] = &[
     ),
     ("viewports are not shown", key!("部分视口未显示"), NONE),
     (
+        "Copper pours are drawn as outlines",
+        key!("覆铜区仅显示轮廓：文件未保存填充后的形状"),
+        NONE,
+    ),
+    (
+        " parts without a ",
+        key!("部分元件缺少定义，未显示"),
+        key!("{n} 个元件缺少定义，未显示"),
+    ),
+    (
         "a dimension was not drawn",
         key!("部分尺寸标注未显示"),
         NONE,

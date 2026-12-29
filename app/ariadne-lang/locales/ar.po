@@ -2909,6 +2909,18 @@ msgstr "بعض التعليقات التوضيحية أو أنماط التعب�
 msgid "{n} 个标注或填充未显示"
 msgstr "{n|عنصر واحد غير معروض|عنصران غير معروضين|# عناصر غير معروضة|# عنصرًا غير معروض|# عنصر غير معروض} (تعليقات توضيحية أو أنماط تعبئة)"
 
+#: ariadne-read/src/partial.rs
+msgid "覆铜区仅显示轮廓：文件未保存填充后的形状"
+msgstr "تظهر مناطق النحاس كحدود فقط: لا يحفظ الملف شكلها بعد الملء"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件缺少定义，未显示"
+msgstr "بعض المكوّنات بلا تعريف ولم تظهر"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个元件缺少定义，未显示"
+msgstr "مكوّنات بلا تعريف ولم تظهر: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "بيانات الصورة غير مكتملة"
@@ -3268,16 +3280,16 @@ msgid "已复制 {size}"
 msgstr "تم نسخ {size}"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持在文档和表格中查找"
-msgstr "البحث متاح في المستندات والجداول فقط"
-
-#: ariadne/src/app/find.rs
 msgid "已到达末尾，从开头继续查找"
 msgstr "تم الوصول إلى النهاية. يستمر البحث من البداية"
 
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "تم الوصول إلى البداية. يستمر البحث من النهاية"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档、表格、图纸和地图中查找"
+msgstr "البحث متاح في المستندات والجداول والرسومات الهندسية والخرائط فقط"
 
 #: ariadne/src/app/flash.rs
 msgid "动画请求的文件不可用"
@@ -3450,6 +3462,10 @@ msgstr "المقياس {ratio}"
 #: ariadne/src/app/look.rs
 msgid "{n} 公里"
 msgstr "{n} كم"
+
+#: ariadne/src/app/look.rs
+msgid "显示线宽"
+msgstr "عرض سُمك الخطوط"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4284,6 +4300,14 @@ msgstr "البريد والتقويم وبطاقات الاتصال"
 #: ariadne/src/files.rs
 msgid "思维导图"
 msgstr "خريطة ذهنية"
+
+#: ariadne/src/files.rs
+msgid "统计软件的数据"
+msgstr "بيانات البرامج الإحصائية"
+
+#: ariadne/src/files.rs
+msgid "打印和加工路径"
+msgstr "مسارات الطباعة والتشغيل"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -5241,6 +5265,38 @@ msgstr "ملء الفراغ"
 #: ariadne/src/scene.rs
 msgid "地面网格"
 msgstr "شبكة أرضية"
+
+#: ariadne/src/scene.rs
+msgid "耗材 {n}"
+msgstr "الخيط {n}"
+
+#: ariadne/src/scene.rs
+msgid "反转剖切方向"
+msgstr "عكس اتجاه القطع"
+
+#: ariadne/src/scene.rs
+msgid "第 {n} 层，共 {all} 层"
+msgstr "الطبقة {n} من {all}"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "不剖切"
+msgstr "بدون قطع"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "水平剖切"
+msgstr "قطع أفقي"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "左右剖切"
+msgstr "قطع من اليمين إلى اليسار"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "前后剖切"
+msgstr "قطع من الأمام إلى الخلف"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"
@@ -6748,6 +6804,14 @@ msgstr "تكبير حجم الخط"
 msgid "连续"
 msgstr "متواصل"
 
+#: ariadne/ui/app.slint
+msgid "复制文字"
+msgstr "نسخ النص"
+
+#: ariadne/ui/app.slint
+msgid "剖切位置"
+msgstr "موضع القطع"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "طريقة العرض"
@@ -7110,3 +7174,220 @@ msgstr "فيديو، تشغيله غير مدعوم"
 #: ariadne-read/src/office/hwp/write.rs
 msgid "图片缺失"
 msgstr "الصورة مفقودة"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "{n} 个三维模型未显示"
+msgstr "{n|نموذج واحد ثلاثي الأبعاد غير معروض|نموذجان ثلاثيا الأبعاد غير معروضين|# نماذج ثلاثية الأبعاد غير معروضة|# نموذجًا ثلاثي الأبعاد غير معروض|# نموذج ثلاثي الأبعاد غير معروض}"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "文件仅包含三维模型（W3D），不支持显示"
+msgstr "لا يحتوي الملف إلا على نموذج ثلاثي الأبعاد (W3D)، وعرضه غير مدعوم"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "图形使用需要 Autodesk 预置词典的压缩方式，无法解压"
+msgstr "الرسومات مضغوطة بطريقة تتطلب قاموس Autodesk المضمّن مسبقًا، ولا يمكن فك ضغطها"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "不支持此版本的 DWF"
+msgstr "إصدار DWF هذا غير مدعوم"
+
+#: ariadne-read/src/office/records/dta.rs
+msgid "长文字"
+msgstr "نص طويل"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "值"
+msgstr "القيمة"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "R 数据，{n} 个对象"
+msgstr "بيانات R، {n|كائن واحد|كائنان|# كائنات|# كائنًا|# كائن}"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "对象"
+msgstr "الكائنات"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "{n} 个对象未显示为表格"
+msgstr "{n|كائن واحد غير معروض كجدول|كائنان غير معروضين كجداول|# كائنات غير معروضة كجداول|# كائنًا غير معروض كجداول|# كائن غير معروض كجداول}"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "数字"
+msgstr "رقم"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "文字（{n}）"
+msgstr "نص ({n})"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "值标签"
+msgstr "تسميات القيم"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "缺失值"
+msgstr "القيم المفقودة"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "原始值"
+msgstr "القيم الأصلية"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "变量"
+msgstr "المتغيرات"
+
+#: ariadne-read/src/path/mod.rs
+msgid "文件中没有刀具或打印头的移动路径"
+msgstr "لا يحتوي الملف على مسارات حركة للأداة أو رأس الطباعة"
+
+#: ariadne-read/src/path/mod.rs
+msgid "{n} 行使用了变量、子程序或宏，未显示"
+msgstr "{n|سطر واحد يستخدم متغيرات أو برامج فرعية أو وحدات ماكرو ولم يُعرض|سطران يستخدمان متغيرات أو برامج فرعية أو وحدات ماكرو ولم يُعرضا|# أسطر تستخدم متغيرات أو برامج فرعية أو وحدات ماكرو ولم تُعرض|# سطرًا يستخدم متغيرات أو برامج فرعية أو وحدات ماكرو ولم يُعرض|# سطر يستخدم متغيرات أو برامج فرعية أو وحدات ماكرو ولم يُعرض}"
+
+#: ariadne-read/src/path/mod.rs
+msgid "路径过多，超出可显示的范围"
+msgstr "عدد المسارات أكبر مما يمكن عرضه"
+
+#: ariadne-read/src/path/mod.rs
+msgid "打印板"
+msgstr "لوح الطباعة"
+
+#: ariadne-read/src/path/read.rs
+msgid "外壁"
+msgstr "الجدار الخارجي"
+
+#: ariadne-read/src/path/read.rs
+msgid "内壁"
+msgstr "الجدار الداخلي"
+
+#: ariadne-read/src/path/read.rs
+msgid "悬垂壁"
+msgstr "جدار متدلٍّ"
+
+#: ariadne-read/src/path/read.rs
+msgid "稀疏填充"
+msgstr "حشو متفرق"
+
+#: ariadne-read/src/path/read.rs
+msgid "实心填充"
+msgstr "حشو مصمت"
+
+#: ariadne-read/src/path/read.rs
+msgid "底面"
+msgstr "السطح السفلي"
+
+#: ariadne-read/src/path/read.rs
+msgid "桥接"
+msgstr "جسر"
+
+#: ariadne-read/src/path/read.rs
+msgid "缝隙填充"
+msgstr "ملء الفجوات"
+
+#: ariadne-read/src/path/read.rs
+msgid "熨烫"
+msgstr "الكيّ"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑"
+msgstr "دعامة"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑接触面"
+msgstr "سطح تلامس الدعامة"
+
+#: ariadne-read/src/path/read.rs
+msgid "裙边"
+msgstr "الحافة المحيطة"
+
+#: ariadne-read/src/path/read.rs
+msgid "换料塔"
+msgstr "برج التنظيف"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印路径"
+msgstr "مسار الطباعة"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削"
+msgstr "القطع"
+
+#: ariadne-read/src/path/read.rs
+msgid "钻孔"
+msgstr "الثقب"
+
+#: ariadne-read/src/path/read.rs
+msgid "快速移动"
+msgstr "الحركة السريعة"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削路径"
+msgstr "مسار القطع"
+
+#: ariadne-read/src/path/read.rs
+msgid "刀具"
+msgstr "الأداة"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层数"
+msgstr "عدد الطبقات"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层高"
+msgstr "ارتفاع الطبقة"
+
+#: ariadne-read/src/path/read.rs
+msgid "预计打印时间"
+msgstr "وقت الطباعة المقدّر"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材用量"
+msgstr "استهلاك الخيط"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材类型"
+msgstr "نوع الخيط"
+
+#: ariadne-read/src/path/read.rs
+msgid "喷嘴温度"
+msgstr "حرارة الفوهة"
+
+#: ariadne-read/src/path/read.rs
+msgid "热床温度"
+msgstr "حرارة سطح الطباعة"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印机"
+msgstr "الطابعة"
+
+#: ariadne-read/src/path/read.rs
+msgctxt "路径"
+msgid "顶面"
+msgstr "السطح العلوي"
+
+#: ariadne-read/src/office/lotus/mod.rs
+msgid "字体、颜色和边框保存在同名的格式文件中，未显示"
+msgstr "الخطوط والألوان والحدود محفوظة في ملف تنسيق منفصل بالاسم نفسه ولم تظهر"
+
+#: ariadne-read/src/office/lotus/nine.rs
+msgid "部分单元格无法读取，未显示"
+msgstr "تعذرت قراءة بعض الخلايا ولم تظهر"
+
+#: ariadne-read/src/office/lotus/records.rs
+msgid "单元格的文字颜色和底纹未显示"
+msgstr "لم تظهر ألوان نص الخلايا وتظليلها"
+
+#: ariadne-read/src/office/lotus/three.rs
+msgid "单元格边框未显示"
+msgstr "لم تظهر حدود الخلايا"
+
+#: ariadne-read/src/office/gnumeric.rs
+msgid "{n} 个图表未显示"
+msgstr "مخططات لم تظهر: {n}"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 处内容使用了不支持的写法，按原文显示"
+msgstr "الأجزاء المكتوبة بصيغة غير مدعومة والمعروضة كما هي في النص الأصلي: {n}"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 个引入的文件未找到，内容未显示"
+msgstr "الملفات المضمَّنة التي لم يُعثر عليها ولم يُعرض محتواها: {n}"

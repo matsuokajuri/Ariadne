@@ -103,6 +103,7 @@ impl App {
         self.show_page();
         self.show_ways();
         self.layout();
+        self.arrive_spot();
     }
 
     /// 第几页、这一页叫什么。
@@ -354,18 +355,25 @@ impl App {
     // --- 换个样子看 ---
 
     pub(super) fn show_ways(&mut self) {
+        self.show_cut();
         let mut rows: Vec<(Option<Pick>, Choice)> = Vec::new();
         let line = || (None, Choice::default());
         let item = self.item.as_ref();
         if let Some(s) = item.and_then(|i| i.scene.as_ref()) {
             rows.extend(s.ways().into_iter().map(|w| match w {
-                Some((way, name, on)) => (Some(Pick::Way(way)), choice(name, on, None)),
+                Some(r) => (Some(Pick::Way(r.way)), choice(&r.name, r.on, r.ink)),
                 None => line(),
             }));
         } else if let Some(s) = item.and_then(|i| i.sheet.as_ref()) {
+            if let Some(on) = s.thick() {
+                rows.push((Some(Pick::Thick), choice(t!("显示线宽"), on, None)));
+            }
             let layers = s.layers();
             // 只有一层就没什么可选的。
             if layers.len() > 1 {
+                if !rows.is_empty() {
+                    rows.push(line());
+                }
                 let all = layers.iter().all(|l| l.shown);
                 rows.push((Some(Pick::AllLayers), choice(t!("全部图层"), all, None)));
                 rows.push(line());
@@ -414,6 +422,7 @@ impl App {
             (Pick::Way(w), Some(s), _) => s.pick(w),
             (Pick::Layer(i), _, Some(s)) => s.toggle(i),
             (Pick::AllLayers, _, Some(s)) => s.toggle_all(),
+            (Pick::Thick, _, Some(s)) => s.toggle_thick(),
             (Pick::Channel(c), ..) => self.faded ^= 1 << c,
             (Pick::AllLayers, ..) => self.faded = if self.faded == 0 { u16::MAX } else { 0 },
             _ => return,
@@ -421,9 +430,47 @@ impl App {
         if self.item.as_ref().is_some_and(|i| i.sheet.is_some()) {
             self.stale = true;
             self.sharpen();
+            self.find_again();
         }
         self.show_ways();
         self.layout();
+    }
+
+    /// 剖切的滑杆：几格、停在哪儿。
+    pub(super) fn show_cut(&self) {
+        let scene = self.item.as_ref().and_then(|i| i.scene.as_ref());
+        let (all, at, text) = scene.and_then(Scene::cut).unwrap_or_default();
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        side.set_cut_count(all as i32);
+        side.set_cut_at(at as i32);
+        side.set_cut_text(text.into());
+    }
+
+    /// 剖切挪几格。
+    pub(super) fn step_cut(&mut self, d: i64) {
+        let Some((all, at, _)) = self.scene().and_then(|s| s.cut()) else {
+            return;
+        };
+        self.cut_to((i64::from(at) + d) as f32 / (all - 1).max(1) as f32, d);
+    }
+
+    /// 滑杆拖到了几分之几处；`way` 不是 0 时是按键挪的，到头了说一声。
+    pub fn cut_to(&mut self, f: f32, way: i64) {
+        let Some(s) = self.scene() else { return };
+        let all = s.cut().map_or(1, |c| c.0);
+        let moved = s.cut_to((f * (all - 1) as f32).round() as i64);
+        if !moved && way != 0 {
+            let told = s.at_the_end();
+            return self.toast(told);
+        }
+        self.show_cut();
+        self.ui().window().request_redraw();
+    }
+
+    pub(super) fn is_cut(&self) -> bool {
+        let scene = self.item.as_ref().and_then(|i| i.scene.as_ref());
+        scene.is_some_and(|s| s.cut().is_some())
     }
 
     /// 转台：模型自己慢慢转，再按一下停住。
@@ -512,6 +559,7 @@ impl App {
         self.show_slide(ui, s);
         self.watch_detail();
         self.show_ruler();
+        self.show_spots();
         self.show_scale();
         // 停着的视频，字幕自己跟着画面走；在放的下一帧就跟上了。
         if self.playing.as_ref().is_some_and(|p| !p.is_playing()) {
@@ -1008,7 +1056,8 @@ impl App {
         }
         let Some(item) = &self.item else { return };
         let inside = (0.0..=1.0).contains(&at.0) && (0.0..=1.0).contains(&at.1);
-        let text = inside.then(|| spot(&*item.session, at)).flatten();
+        let link = self.hover_plan((x, y));
+        let text = link.or_else(|| inside.then(|| spot(&*item.session, at)).flatten());
         self.ui()
             .global::<Side>()
             .set_readout(text.unwrap_or_default().into());

@@ -171,6 +171,18 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     }
 }
 
+/// What a whole file compressed as one gzip, bzip2, xz or Zstandard stream unpacks to; at most
+/// `limit` bytes of it.
+pub fn unpacked(bytes: &[u8], limit: u64) -> Result<Vec<u8>> {
+    let mut options = Options::default();
+    options.limits.max_total_size = limit;
+    if gz::detect(bytes) {
+        return Ok(gz::inflate(bytes, &options.limits)?.0);
+    }
+    let format = ctar::detect(bytes).ok_or(Error::NotAnArchive)?;
+    Ok(ctar::unpack(format, bytes, &options)?.0)
+}
+
 /// How an entry is stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Method {

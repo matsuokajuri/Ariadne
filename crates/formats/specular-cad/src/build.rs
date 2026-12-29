@@ -51,6 +51,8 @@ pub(crate) struct Props {
     pub lt: LtSpec,
     pub lt_scale: f64,
     pub handle: u64,
+    /// Its hyperlink, one of [`Builder::links`].
+    pub link: Option<u32>,
 }
 
 /// A paper-space viewport as stored.
@@ -112,6 +114,8 @@ pub(crate) struct Builder<'a> {
     pub block_bases: Vec<V3>,
     pub counts: HashMap<String, u64>,
     pub warnings: Vec<String>,
+    /// Addresses of hyperlinks.
+    pub links: Vec<String>,
     /// The pictures' files, by the handle of their definition.
     pub pictures: HashMap<u64, Arc<Picture>>,
     /// The blocks, each converted when it was read, and after them the copies in references
@@ -162,6 +166,7 @@ impl<'a> Builder<'a> {
             block_bases: Vec::new(),
             counts: HashMap::new(),
             warnings: Vec::new(),
+            links: Vec::new(),
             pictures: HashMap::new(),
             templates: Vec::new(),
             blocks: Rc::default(),
@@ -406,7 +411,30 @@ impl<'a> Builder<'a> {
             lt,
             lt_scale: if s > 0.0 { s } else { 1.0 },
             handle: e.handle(),
+            link: self.link_of(e),
         }
+    }
+
+    /// The hyperlink of an entity: extended data of the PE_URL application, the address,
+    /// then what is shown for it and a place inside the document.
+    fn link_of(&mut self, e: &Ent<'a>) -> Option<u32> {
+        let data = e.all.iter().skip(e.g.len());
+        let own = data
+            .skip_while(|g| !(g.code == 1001 && g.is("PE_URL")))
+            .skip(1)
+            .take_while(|g| g.code != 1001);
+        let mut said = own.filter(|g| g.code == 1000).map(|g| g.tbytes());
+        let mut to = self.dec.decode(said.next()?).trim().to_owned();
+        if let Some(place) = said.nth(1).map(|p| self.dec.decode(p))
+            && !place.trim().is_empty()
+        {
+            to = format!("{to}#{}", place.trim().trim_start_matches('#'));
+        }
+        if to.is_empty() {
+            return None;
+        }
+        self.links.push(to);
+        Some(self.links.len() as u32 - 1)
     }
 
     fn count(&mut self, ty: &[u8]) {
@@ -1825,6 +1853,7 @@ impl<'a> Builder<'a> {
                 let was = layers.get(it.layer as usize)?;
                 let mut props = Props {
                     layer: map[it.layer as usize],
+                    link: None,
                     // What it has from its layer follows this drawing's settings for it.
                     color: if it.color == was.color {
                         ColorSpec::ByLayer

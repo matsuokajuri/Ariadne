@@ -50,6 +50,9 @@ pub struct View<'a> {
     pub background: [u8; 3],
     /// Draw lineweights (else every line is a hairline).
     pub lineweights: bool,
+    /// Pixels per millimetre of lineweight, for a sheet of paper: lines keep their printed
+    /// width against the drawing at every zoom. `None`: 96 dpi whatever the zoom.
+    pub px_per_mm: Option<f64>,
     /// Physical pixels per logical pixel (hairlines are one logical pixel).
     pub dpi_scale: f64,
     /// Layers shown, by index; layers past the end are shown.
@@ -109,6 +112,21 @@ pub struct Stats {
 pub fn lineweight_px(w: Lineweight, dpi_scale: f64) -> f64 {
     let mm = f64::from(w.max(0)) / 100.0;
     (mm * 96.0 / 25.4 * dpi_scale).max(dpi_scale)
+}
+
+impl View<'_> {
+    /// The width of a stroke in pixels.
+    fn stroke_px(&self, w: Lineweight) -> f64 {
+        if w >= LW_SCREEN {
+            let px = f64::from(w - LW_SCREEN) / 100.0;
+            return (px * self.dpi_scale).max(0.5);
+        }
+        match self.px_per_mm {
+            _ if !self.lineweights => self.dpi_scale,
+            None => lineweight_px(w, self.dpi_scale),
+            Some(k) => (f64::from(w.max(0)) / 100.0 * k).max(self.dpi_scale),
+        }
+    }
 }
 
 fn rgba(c: Color, view: &View<'_>) -> [u8; 4] {
@@ -281,7 +299,7 @@ impl<S: Sink> Walk<'_, '_, S> {
             }
             let b = it.bbox;
             let pad = if it.kind == Kind::Stroke {
-                hair * 8.0
+                (hair * 8.0).max(view.stroke_px(it.weight) / ppu)
             } else {
                 0.0
             };
@@ -316,12 +334,7 @@ impl<S: Sink> Walk<'_, '_, S> {
                 Kind::Stroke => {
                     let px = match style.and_then(|s| s.line_px) {
                         Some(w) => (w * view.dpi_scale).max(0.5),
-                        None if it.weight >= LW_SCREEN => {
-                            let px = f64::from(it.weight - LW_SCREEN) / 100.0;
-                            (px * view.dpi_scale).max(0.5)
-                        }
-                        None if view.lineweights => lineweight_px(it.weight, view.dpi_scale),
-                        None => view.dpi_scale,
+                        None => view.stroke_px(it.weight),
                     };
                     if small {
                         let c = xf * Point::new(f64::from(b[0]), f64::from(b[1]));
@@ -693,6 +706,7 @@ mod style_tests {
             dark: false,
             background: [255, 255, 255],
             lineweights: false,
+            px_per_mm: None,
             dpi_scale: 2.0,
             layers: &layers,
         };
@@ -733,5 +747,32 @@ mod style_tests {
         let mut log = Log::default();
         draw_styled(&sheet, &view, &own, &mut log);
         assert_eq!(find(&log, "fill").2, [10, 20, 30, 100]);
+    }
+
+    #[test]
+    fn lineweights_zoom_with_the_paper_only() {
+        let sheet = sheet();
+        assert!(!sheet.has_lineweights());
+        let width = |zoom: f64, lineweights: bool, px_per_mm: Option<f64>| {
+            let view = View {
+                transform: Affine::scale(zoom),
+                size: (1000, 1000),
+                dark: false,
+                background: [255, 255, 255],
+                lineweights,
+                px_per_mm,
+                dpi_scale: 1.0,
+                layers: &[],
+            };
+            let mut log = Log::default();
+            draw(&sheet, &view, &mut log);
+            log.0.iter().find(|e| e.0 == "stroke").expect("a stroke").1
+        };
+        // 0.25 mm: on paper at 40 px/mm, never thinner than a hairline, as on a 96 dpi
+        // screen without paper, and thin when lineweights are off.
+        assert!((width(2.0, true, Some(40.0)) - 10.0).abs() < 1e-9);
+        assert!((width(2.0, true, Some(1.0)) - 1.0).abs() < 1e-9);
+        assert!((width(2.0, true, None) - 1.0).abs() < 1e-9);
+        assert!((width(2.0, false, Some(40.0)) - 1.0).abs() < 1e-9);
     }
 }

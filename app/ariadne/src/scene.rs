@@ -15,7 +15,8 @@ use specular_mol::scene::{Stick, build, default_colouring};
 use specular_mol::{Molecule, Style};
 use specular_render_3d::{
     Camera, MeshGpu, MeshRenderer, MoleculeGpu, PointColour, PointRenderer, PointView, PointsGpu,
-    Projection, Shading, SplatRenderer, SplatView, SplatsGpu, StandardView, View,
+    Projection, SectionPlane, Sections, Shading, SplatRenderer, SplatView, SplatsGpu, StandardView,
+    View, section,
 };
 
 /// 拖一个逻辑像素转多少弧度。
@@ -85,7 +86,94 @@ pub enum Way {
     Shading(Shading),
     Colour(PointColour),
     Style(Style),
+    Cut(Option<Side>),
+    Other,
+    Kind(u32),
     Grid,
+}
+
+/// 菜单里的一行写什么、选没选中、前面有没有一块颜色。
+pub struct Row {
+    pub way: Way,
+    pub name: String,
+    pub on: bool,
+    pub ink: Option<[u8; 3]>,
+}
+
+/// 光的强弱换成屏幕上的颜色值。
+fn srgb(v: f32) -> u8 {
+    let v = match v <= 0.003_130_8 {
+        true => v * 12.92,
+        false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
+    };
+    (v * 255.0).round() as u8
+}
+
+/// 沿哪个方向剖切；按菜单里的顺序。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Level,
+    Left,
+    Front,
+}
+
+const SIDES: [(Option<Side>, ariadne_lang::Key); 4] = [
+    (None, key!("剖切", "不剖切")),
+    (Some(Side::Level), key!("剖切", "水平剖切")),
+    (Some(Side::Left), key!("剖切", "左右剖切")),
+    (Some(Side::Front), key!("剖切", "前后剖切")),
+];
+
+/// 三角形比这多的，剖开的口子不封：拖动时要一直重算。
+const CAPPED: usize = 1_500_000;
+/// 从完整的到剖没了，分多少格。
+const STEPS: u32 = 100;
+
+/// 一刀切在哪儿。
+struct Cut {
+    side: Side,
+    /// 反过来，留下另一半。
+    other: bool,
+    /// 第几格；0 是完整的。
+    at: u32,
+    caps: Option<MeshGpu>,
+}
+
+impl Cut {
+    /// 切在这个盒子里的哪个面上；一层层打印的，`layers` 是每一层顶上的高度。
+    fn plane(&self, b: &Bounds, layers: Option<&[f32]>) -> Option<SectionPlane> {
+        if self.at == 0 {
+            return None;
+        }
+        // 上面、右面、前面（朝着人的是 -Y）先切掉。
+        let (axis, way) = match self.side {
+            Side::Level => (2, 1.0),
+            Side::Left => (0, 1.0),
+            Side::Front => (1, -1.0),
+        };
+        let way = if self.other { -way } else { way };
+        let (low, high) = (f64::from(b.min[axis]), f64::from(b.max[axis]));
+        let t = f64::from(self.at) / f64::from(STEPS);
+        let mut at = match way > 0.0 {
+            true => high - (high - low) * t,
+            false => low + (high - low) * t,
+        };
+        if let Some(l) = layers.filter(|_| self.side == Side::Level) {
+            // 正好切在两层之间，稍微高一点，免得和料的顶面重合。
+            let n = l.len() - 1;
+            let k = match self.other {
+                true => (self.at as usize - 1).min(n),
+                false => n.saturating_sub(self.at as usize),
+            };
+            at = f64::from(l[k]) + 0.002;
+        }
+        let mut normal = [0.0; 3];
+        normal[axis] = way;
+        Some(SectionPlane {
+            normal,
+            offset: at * way,
+        })
+    }
 }
 
 enum What {
@@ -140,6 +228,13 @@ pub struct Scene {
     /// 没推近也没挪过：窗口变了要重新装满。
     fitted: bool,
     grid: bool,
+    cut: Option<Cut>,
+    /// 模型本身：剖开的口子要照着它封，藏起几种路径要重新传。
+    model: Option<MeshModel>,
+    /// 打印的每一层顶上有多高。
+    layers: Option<Arc<[f32]>>,
+    /// 藏起来的几种路径（第几种材质）。
+    hidden: Vec<u32>,
     /// 上一次画的是什么；`None` 是要重画。
     drawn: Option<Drawn>,
 }
@@ -155,6 +250,7 @@ pub fn of(s: &dyn Session) -> Option<Scene> {
     if !solid {
         return None;
     }
+    let layers = ariadne_read::path::layers(s);
     // 启动时文件比显卡先准备好（见 `loader::ahead`），等一下。
     let mut stage = STAGE.wait().lock().ok()?;
     let what = if let Some(m) = s.mesh().filter(|m| m.mesh.triangle_count() > 0) {
@@ -193,12 +289,25 @@ pub fn of(s: &dyn Session) -> Option<Scene> {
         base: 1.0,
         fitted: true,
         grid: false,
+        // 打印的一打开就能一层层看。
+        cut: layers.is_some().then(|| Cut {
+            side: Side::Level,
+            other: false,
+            at: 0,
+            caps: None,
+        }),
+        model: s.mesh().cloned(),
+        layers,
+        hidden: Vec::new(),
         drawn: None,
     })
 }
 
 /// 标题旁的一句：有多少个面、点、原子。
 pub fn note(s: &dyn Session) -> Option<String> {
+    if let Some(l) = ariadne_read::path::layers(s) {
+        return Some(tf!("{n} 层", n = grouped(l.len() as u64)));
+    }
     if let Some(m) = s.mesh() {
         Some(tf!("{n} 个面", n = grouped(m.mesh.triangle_count() as u64)))
     } else if let Some(m) = s.points() {
@@ -283,6 +392,10 @@ impl Scene {
         self.base = old.base;
         self.fitted = old.fitted;
         self.grid = old.grid;
+        if self.layers.is_none() && old.layers.is_none() && self.cuts() {
+            self.cut = old.cut.as_ref().map(|c| Cut { caps: None, ..*c });
+            self.close();
+        }
         if let (What::Mesh { shading: a, .. }, What::Mesh { shading: b, .. }) =
             (&mut self.what, &old.what)
         {
@@ -354,7 +467,45 @@ impl Scene {
     }
 
     /// 菜单里的每一行；`None` 是分隔线。
-    pub fn ways(&self) -> Vec<Option<(Way, &'static str, bool)>> {
+    pub fn ways(&self) -> Vec<Option<Row>> {
+        let mut v = self.views();
+        // 打印路径的几种：点一下藏起来、再点一下显示。
+        if let (Some(_), Some(m)) = (&self.layers, &self.model)
+            && m.mesh.materials.len() > 1
+        {
+            v.push(None);
+            v.extend(m.mesh.materials.iter().enumerate().map(|(i, k)| {
+                let i = i as u32;
+                Some(Row {
+                    way: Way::Kind(i),
+                    // 按料上色的没有名字，编上号。
+                    name: match k.name.is_empty() {
+                        true => tf!("耗材 {n}", n = i + 1),
+                        false => k.name.clone(),
+                    },
+                    on: !self.hidden.contains(&i),
+                    ink: Some([0, 1, 2].map(|c| srgb(k.base_color[c]))),
+                })
+            }));
+        }
+        v
+    }
+
+    fn views(&self) -> Vec<Option<Row>> {
+        self.plain_ways()
+            .into_iter()
+            .map(|r| {
+                r.map(|(way, name, on)| Row {
+                    way,
+                    name: name.to_owned(),
+                    on,
+                    ink: None,
+                })
+            })
+            .collect()
+    }
+
+    fn plain_ways(&self) -> Vec<Option<(Way, &'static str, bool)>> {
         let mut v: Vec<_> = ANGLES
             .iter()
             .map(|&(a, name)| {
@@ -401,6 +552,17 @@ impl Scene {
             v.push(None);
             v.extend(more);
         }
+        if self.cuts() {
+            v.push(None);
+            let now = self.cut.as_ref().map(|c| c.side);
+            v.extend(
+                (SIDES.iter())
+                    .map(|&(side, name)| Some((Way::Cut(side), name.text(), now == side))),
+            );
+            if let Some(c) = &self.cut {
+                v.push(Some((Way::Other, t!("反转剖切方向"), c.other)));
+            }
+        }
         v.push(None);
         v.push(Some((Way::Grid, t!("地面网格"), self.grid)));
         v
@@ -413,6 +575,31 @@ impl Scene {
                 self.fitted = true;
             }
             Way::Grid => self.grid = !self.grid,
+            Way::Cut(side) => {
+                let other = self.cut.as_ref().is_some_and(|c| c.other);
+                // 一层层打印的从完整的开始；别的先切到一半，马上看得见。
+                let whole = side == Some(Side::Level) && self.layers.is_some();
+                self.cut = side.map(|side| Cut {
+                    side,
+                    other,
+                    at: if whole { 0 } else { STEPS / 2 },
+                    caps: None,
+                });
+                self.close();
+            }
+            Way::Other => {
+                if let Some(c) = &mut self.cut {
+                    c.other = !c.other;
+                }
+                self.close();
+            }
+            Way::Kind(i) => {
+                match self.hidden.iter().position(|h| *h == i) {
+                    Some(at) => drop(self.hidden.remove(at)),
+                    None => self.hidden.push(i),
+                }
+                self.again();
+            }
             Way::Shading(k) => {
                 if let What::Mesh { shading, .. } = &mut self.what {
                     *shading = k;
@@ -438,6 +625,106 @@ impl Scene {
             }
         }
         self.drawn = None;
+    }
+
+    /// 有的种类藏起来了：只把剩下的传上去。
+    fn again(&mut self) {
+        let (Some(m), What::Mesh { gpu, .. }) = (&self.model, &mut self.what) else {
+            return;
+        };
+        let Some(mut stage) = STAGE.get().and_then(|s| s.lock().ok()) else {
+            return;
+        };
+        let mut mesh = (*m.mesh).clone();
+        mesh.parts
+            .retain(|p| p.material.is_none_or(|k| !self.hidden.contains(&k)));
+        let (g, r) = stage.mesh();
+        *gpu = r.upload(g, &mesh, &m.textures);
+    }
+
+    /// 能不能剖开看。
+    fn cuts(&self) -> bool {
+        matches!(
+            self.what,
+            What::Mesh { .. } | What::Cloud { .. } | What::Tiles(_)
+        )
+    }
+
+    /// 剖切的滑杆一共几格、停在第几格、旁边写什么；没在剖切的是 `None`。
+    pub fn cut(&self) -> Option<(u32, u32, String)> {
+        let c = self.cut.as_ref()?;
+        if let Some(l) = self.layers.as_ref().filter(|_| c.side == Side::Level) {
+            let n = l.len() as u32;
+            let k = if c.other {
+                c.at + 1
+            } else {
+                n - c.at.min(n - 1)
+            };
+            return Some((n, c.at, tf!("第 {n} 层，共 {all} 层", n = k, all = n)));
+        }
+        Some((STEPS, c.at, format!("{}%", STEPS - c.at)))
+    }
+
+    /// 往下一层是往哪边挪一格：打印的从下往上数，滑杆的最上面是最后一层。
+    pub fn onward(&self) -> i64 {
+        let up = |c: &Cut| self.layers.is_some() && c.side == Side::Level && !c.other;
+        if self.cut.as_ref().is_some_and(up) {
+            -1
+        } else {
+            1
+        }
+    }
+
+    /// 到头了说什么。
+    pub fn at_the_end(&self) -> &'static str {
+        let first = self.cut.as_ref().is_none_or(|c| c.at == 0) == (self.onward() > 0);
+        let layered =
+            self.layers.is_some() && (self.cut.as_ref()).is_some_and(|c| c.side == Side::Level);
+        match (layered, first) {
+            (true, true) => t!("已经是第一层"),
+            (true, false) => t!("已经是最后一层"),
+            (false, true) => t!("已到达开头"),
+            (false, false) => t!("已到达末尾"),
+        }
+    }
+
+    /// 切到第几格；到头了返回假。
+    pub fn cut_to(&mut self, at: i64) -> bool {
+        let Some((all, now, _)) = self.cut() else {
+            return false;
+        };
+        let to = at.clamp(0, i64::from(all) - 1) as u32;
+        if let Some(c) = self.cut.as_mut().filter(|_| to != now) {
+            c.at = to;
+            self.close();
+            self.drawn = None;
+        }
+        to != now
+    }
+
+    fn sections(&self) -> Sections {
+        let plane = (self.cut.as_ref()).and_then(|c| c.plane(&self.bounds, self.layers.as_deref()));
+        Sections {
+            planes: plane.into_iter().collect(),
+            section_box: None,
+        }
+    }
+
+    /// 把剖开的口子封上，看得出哪儿是实心的。
+    fn close(&mut self) {
+        let all = self.sections();
+        let mesh = (self.model.as_ref())
+            .filter(|m| self.layers.is_none() && m.mesh.triangle_count() <= CAPPED)
+            .filter(|_| !all.is_empty());
+        let caps = mesh.and_then(|m| {
+            let caps = section::caps(&m.mesh, None, &all).mesh?;
+            let mut stage = STAGE.get()?.lock().ok()?;
+            let (gpu, r) = stage.mesh();
+            Some(r.upload_caps(gpu, &caps))
+        });
+        if let Some(c) = &mut self.cut {
+            c.caps = caps;
+        }
     }
 
     /// 还有数据没传完。
@@ -509,6 +796,7 @@ impl Scene {
     }
 
     fn draw(&mut self, stage: &mut Stage, size: (u32, u32), unit: f32) -> wgpu::Texture {
+        let cuts = self.sections();
         let rect = [0, 0, size.0, size.1];
         let view = |shading| View {
             rect,
@@ -532,11 +820,15 @@ impl Scene {
             edl: true,
             budget: POINTS,
         };
+        // 画完还原：这几套管线所有文件共用。
+        let caps = self.cut.as_ref().and_then(|c| c.caps.as_ref());
         match &mut self.what {
             What::Mesh { gpu: g, shading } => {
                 let r = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
                 r.set_frame(None);
-                r.draw(gpu, &mut enc, &target, size, g, &view(*shading));
+                r.set_sections(&cuts);
+                r.draw_sectioned(gpu, &mut enc, &target, size, g, caps, &view(*shading));
+                r.set_sections(&Sections::default());
             }
             What::Molecule {
                 gpu: g, cartoon, ..
@@ -568,7 +860,9 @@ impl Scene {
                 let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
                 r.set_frame(None);
                 let v = points(g.len(), *colour);
+                r.set_sections(&cuts);
                 r.draw(gpu, &mut enc, &target, size, g, &v);
+                r.set_sections(&Sections::default());
             }
             What::Splats(g) => {
                 let r = stage.splats.get_or_insert_with(|| SplatRenderer::new(gpu));
@@ -584,6 +878,8 @@ impl Scene {
                 let r = stage.points.get_or_insert_with(|| PointRenderer::new(gpu));
                 m.set_frame(Some(self.bounds));
                 r.set_frame(Some(self.bounds));
+                m.set_sections(&cuts);
+                r.set_sections(&cuts);
                 if let Some(g) = &t.mesh {
                     m.draw(gpu, &mut enc, &target, size, g, &view(Shading::Shaded));
                 }
@@ -594,6 +890,8 @@ impl Scene {
                 }
                 m.set_frame(None);
                 r.set_frame(None);
+                m.set_sections(&Sections::default());
+                r.set_sections(&Sections::default());
             }
         }
         let out = show.finish(&gpu.device, &mut enc);
@@ -836,5 +1134,38 @@ mod tests {
         assert_eq!(at(10), 7.0);
         assert!(at(20_000) > at(200_000));
         assert_eq!(at(50_000_000), 1.5);
+    }
+
+    #[test]
+    fn planes_cut_where_the_bar_says() {
+        let b = Bounds {
+            min: [0.0, -10.0, 0.0],
+            max: [10.0, 10.0, 0.6],
+        };
+        let cut = |side, other, at| Cut {
+            side,
+            other,
+            at,
+            caps: None,
+        };
+        let keeps = |c: Cut, l: Option<&[f32]>, p: [f64; 3]| {
+            c.plane(&b, l).is_none_or(|s| s.distance(p) <= 0.0)
+        };
+        assert!(cut(Side::Left, false, 0).plane(&b, None).is_none());
+        let half = |o| cut(Side::Left, o, 50);
+        assert!(keeps(half(false), None, [4.9, 0.0, 0.0]));
+        assert!(!keeps(half(false), None, [5.1, 0.0, 0.0]));
+        assert!(!keeps(half(true), None, [4.9, 0.0, 0.0]));
+        // 前面先切掉。
+        let front = || cut(Side::Front, false, 25);
+        assert!(!keeps(front(), None, [0.0, -6.0, 0.0]));
+        assert!(keeps(front(), None, [0.0, -4.0, 0.0]));
+        // 三层里拿掉顶上一层，剩下的正好到第二层的顶。
+        let l = Some(&[0.2, 0.4, 0.6][..]);
+        let one = |o| cut(Side::Level, o, 1);
+        assert!(keeps(one(false), l, [0.0, 0.0, 0.4]));
+        assert!(!keeps(one(false), l, [0.0, 0.0, 0.41]));
+        assert!(!keeps(one(true), l, [0.0, 0.0, 0.2]));
+        assert!(keeps(one(true), l, [0.0, 0.0, 0.21]));
     }
 }

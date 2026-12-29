@@ -203,10 +203,12 @@ pub fn caps(mesh: &Mesh, scene: Option<&NavScene>, sections: &Sections) -> Caps 
         cand.sort_unstable();
         // Segments by material.
         let mut by_mat: HashMap<Option<u32>, Vec<(V3, V3)>> = HashMap::new();
+        let mut of_mat: HashMap<Option<u32>, Vec<u32>> = HashMap::new();
         for &i in &cand {
             if let Some(sg) = segment(pl, tri_of(i as usize)) {
                 by_mat.entry(mats[i as usize]).or_default().push(sg);
             }
+            of_mat.entry(mats[i as usize]).or_default().push(i);
         }
         let mut keys: Vec<Option<u32>> = by_mat.keys().copied().collect();
         keys.sort();
@@ -214,7 +216,18 @@ pub fn caps(mesh: &Mesh, scene: Option<&NavScene>, sections: &Sections) -> Caps 
         let mut area = 0.0;
         for m in keys {
             let segs = &by_mat[&m];
-            let loops = chain(segs);
+            let mut loops = chain(segs);
+            if loops.iter().any(|l| !l.1) {
+                // Corners the file holds several times, rounded differently each time.
+                let radius = f64::from(mesh.bounds.radius());
+                let mut weld = Weld::new(1e-5 * radius);
+                let own = of_mat.get(&m).map_or(&[][..], Vec::as_slice).iter();
+                let segs: Vec<(V3, V3)> = own
+                    .filter_map(|&i| segment(pl, tri_of(i as usize).map(|p| weld.of(p))))
+                    .collect();
+                loops = chain(&segs);
+                close_gaps(&mut loops, 1e-4 * radius);
+            }
             let mut rings: Vec<Vec<[f64; 2]>> = Vec::new();
             let mut ring3: Vec<Vec<V3>> = Vec::new();
             for (pts, closed) in loops {
@@ -425,6 +438,80 @@ fn inside(ring: &[[f64; 2]], p: [f64; 2]) -> bool {
         j = i;
     }
     c
+}
+
+/// Makes one corner of those that lie within `most` of each other.
+struct Weld {
+    most: f64,
+    cells: HashMap<[i64; 3], Vec<V3>>,
+}
+
+impl Weld {
+    fn new(most: f64) -> Weld {
+        Weld {
+            most: most.max(f64::MIN_POSITIVE),
+            cells: HashMap::new(),
+        }
+    }
+
+    fn of(&mut self, p: V3) -> V3 {
+        // Cells of twice the distance: a near corner is in this one or in the next one on
+        // the side `p` lies in.
+        let at = p.map(|v| v / (2.0 * self.most));
+        let cell = at.map(|v| v.floor() as i64);
+        let side = at.map(|v| if v - v.floor() < 0.5 { -1 } else { 1 });
+        for n in 0..8usize {
+            let near = std::array::from_fn(|k| {
+                let on = i64::from(n >> k & 1 == 1);
+                cell[k].saturating_add(on * side[k])
+            });
+            let all = self.cells.get(&near).into_iter().flatten();
+            if let Some(q) = all.copied().find(|q| len(sub(*q, p)) <= self.most) {
+                return q;
+            }
+        }
+        self.cells.entry(cell).or_default().push(p);
+        p
+    }
+}
+
+/// Closes the outlines of a surface whose sheets do not quite meet: a gap left in a seam.
+/// A chain goes on with the nearest
+/// one that starts within `most` of its end; its own start counts.
+fn close_gaps(loops: &mut Vec<(Vec<V3>, bool)>, most: f64) {
+    /// More are no seam but a surface in pieces.
+    const MOST_OPEN: usize = 2000;
+    let (mut done, open): (Vec<_>, Vec<_>) = std::mem::take(loops).into_iter().partition(|l| l.1);
+    if open.len() > MOST_OPEN {
+        done.extend(open);
+        *loops = done;
+        return;
+    }
+    let mut left: Vec<Vec<V3>> = open.into_iter().map(|l| l.0).collect();
+    while let Some(mut own) = left.pop() {
+        let closed = loop {
+            let Some((&first, &end)) = own.first().zip(own.last()) else {
+                break false;
+            };
+            let far = |p: V3| len(sub(p, end));
+            let next = (0..left.len())
+                .filter_map(|i| left[i].first().map(|p| (i, far(*p))))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .filter(|n| n.1 <= most);
+            let home = far(first);
+            if own.len() > 2 && home <= most && next.is_none_or(|n| home <= n.1) {
+                break true;
+            }
+            let Some((i, _)) = next else { break false };
+            own.extend(left.swap_remove(i));
+        };
+        if closed {
+            // The corner is there twice.
+            own.pop();
+        }
+        done.push((own, closed));
+    }
+    *loops = done;
 }
 
 /// Segments joined end to start into loops (closed) and chains (open).

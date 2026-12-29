@@ -10,16 +10,19 @@ use ariadne_read::{Names, Scale};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Orientation};
 use specular_decode::drawing::specular_vector::draw::View;
-use specular_decode::drawing::specular_vector::kurbo::Affine;
+use specular_decode::drawing::specular_vector::kurbo::{self, Affine};
 use specular_decode::drawing::specular_vector::{SheetKind, raster};
 use specular_decode::drawing::{DrawingPage, paper_colour};
 use specular_decode::{Rect, Session};
 
 use crate::loader::{Levels, halved};
 use crate::pixels::{self, Rgba};
+use crate::plan::{self, Word};
 
 /// 整张图纸先画多大（长边像素）：看全图用，放大了再细画。
 const WHOLE: f64 = 2048.0;
+/// 一张图纸上最多找这么多段字。
+const WORDS: usize = 500_000;
 /// 纸的边长在这个范围里才当真（毫米）：模型空间按一比一算，一栋楼就有几十米。
 const PAPER: std::ops::RangeInclusive<f64> = 20.0..=3000.0;
 
@@ -41,6 +44,18 @@ pub struct Sheet {
     /// 存着的画面有多大，`page.to_stored` 按它算。
     size: (u32, u32),
     shown: Vec<bool>,
+    /// 线条照自己的粗细画，不全画成细线；没有哪条线自己定过粗细的是 `None`。
+    thick: Option<bool>,
+    links: Arc<[Word]>,
+}
+
+/// 图纸坐标里的一块 → 画面的几分之几，`to` 换成存着的画面的像素。
+fn parted(to: Affine, size: (u32, u32)) -> impl Fn(kurbo::Rect) -> plan::Area {
+    let (w, h) = (f64::from(size.0.max(1)), f64::from(size.1.max(1)));
+    move |r| {
+        let r = to.transform_rect_bbox(r);
+        [r.x0 / w, r.y0 / h, r.x1 / w, r.y1 / h]
+    }
 }
 
 /// 图层菜单里的一行。
@@ -58,6 +73,12 @@ impl Sheet {
         let session = Arc::clone(s);
         Some(Sheet {
             names: Arc::new(LazyLock::new(Box::new(move || Names::of(&*session)))),
+            links: (page.prepared.scene.links_on(page.sheet).into_iter())
+                .map(|(at, to)| Word {
+                    text: to.to_owned(),
+                    area: parted(page.to_stored, (s.info().width, s.info().height))(at),
+                })
+                .collect(),
             size: (s.info().width, s.info().height),
             shown: page
                 .prepared
@@ -66,6 +87,8 @@ impl Sheet {
                 .iter()
                 .map(|l| l.visible())
                 .collect(),
+            thick: (page.sheet()?.has_lineweights())
+                .then_some(page.prepared.scene.lineweight_display),
             page: page.clone(),
         })
     }
@@ -116,7 +139,50 @@ impl Sheet {
         // 文件改过以后重新读的，图层还是那几个，也跟过来。
         if Arc::ptr_eq(&self.page.prepared, &old.page.prepared) || names(self) == names(old) {
             self.shown.clone_from(&old.shown);
+            self.thick = self.thick.map(|on| old.thick.unwrap_or(on));
         }
+    }
+
+    /// 线条照不照自己的粗细画；没得选的是 `None`。
+    pub fn thick(&self) -> Option<bool> {
+        self.thick
+    }
+
+    pub fn toggle_thick(&mut self) {
+        self.thick = self.thick.map(|on| !on);
+    }
+
+    /// 第 `n` 张上看得见的字和名字，从上往下排。
+    pub fn words(&self, n: u32) -> Vec<Word> {
+        let n = n as usize;
+        let all = &self.page.prepared;
+        let mut out = Vec::new();
+        if let Some(s) = all.sheets.get(n) {
+            let (size, page) = DrawingPage::new(Arc::clone(all), n, 0.0);
+            let area = parted(page.to_stored, size);
+            let labels = s.labels(&self.shown, WORDS).into_iter();
+            out.extend(labels.map(|(text, at)| Word {
+                text: text.to_owned(),
+                area: area(at),
+            }));
+        }
+        if n == self.page.sheet
+            && let Some(names) = &**self.names
+        {
+            let on = |l: usize| self.shown.get(l).copied().unwrap_or(true);
+            let named = names.all().filter(|(_, _, layer)| on(*layer));
+            let area = parted(Affine::IDENTITY, self.size);
+            out.extend(named.map(|(text, [x0, y0, x1, y1], _)| Word {
+                text: text.to_owned(),
+                area: area(kurbo::Rect::new(x0, y0, x1, y1)),
+            }));
+        }
+        plan::sorted(out)
+    }
+
+    /// 这一张上的链接。
+    pub fn links(&self) -> &[Word] {
+        &self.links
     }
 
     /// 印在纸上有多大，逻辑像素；没有“纸”的（地图、芯片）返回 `None`。
@@ -141,7 +207,8 @@ impl Sheet {
             size: (part.w, part.h),
             dark,
             background: paper_colour(dark),
-            lineweights: false,
+            lineweights: self.thick.unwrap_or(false),
+            px_per_mm: self.page.paper_scale(k),
             dpi_scale: line,
             layers: &self.shown,
         };

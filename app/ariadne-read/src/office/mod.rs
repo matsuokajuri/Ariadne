@@ -16,12 +16,14 @@ mod field;
 mod format;
 mod formula;
 mod geometry;
+mod gnumeric;
 pub mod grid;
 mod hwp;
 mod incell;
 mod light;
 mod link;
 mod looks;
+pub mod lotus;
 mod math;
 mod numbers;
 mod odf;
@@ -139,6 +141,8 @@ fn workbook(source: &Source) -> Result<grid::Book> {
         old::unfold(source.bytes())?
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
+    } else if gnumeric::sniff(source.bytes()) {
+        gnumeric::convert(source.bytes())?
     } else {
         let mut pkg = package(source)?;
         let main = pkg.rels("").of("officeDocument").map(str::to_owned);
@@ -224,6 +228,9 @@ fn holds_sheet(source: &Source) -> Option<bool> {
     if odf::sniff(b) {
         return Some(odf::is_sheet(b));
     }
+    if gnumeric::sniff(b) {
+        return Some(true);
+    }
     if !b.starts_with(b"PK") {
         return None;
     }
@@ -238,7 +245,12 @@ fn holds_sheet(source: &Source) -> Option<bool> {
 
 /// 是不是 Office 自己的格式；有些软件把网页、文本也叫作 .xls、.doc。
 pub fn is_genuine(b: &[u8]) -> bool {
-    specular_cfb::sniff(b) || b.starts_with(b"PK") || old::sniff(b) || odf::sniff(b) || is_flat(b)
+    specular_cfb::sniff(b)
+        || b.starts_with(b"PK")
+        || old::sniff(b)
+        || odf::sniff(b)
+        || is_flat(b)
+        || gnumeric::sniff(b)
 }
 
 /// 整份写在一个 XML 里的 Office 文档。
@@ -312,6 +324,8 @@ pub fn is_sheet(ext: &str) -> bool {
             | "ods"
             | "ots"
             | "fods"
+            | "gnumeric"
+            | "xlr"
     )
 }
 

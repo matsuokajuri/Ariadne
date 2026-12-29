@@ -109,9 +109,8 @@ struct Printed {
 }
 
 impl Printed {
-    fn show(self, source: &Source) -> Result<Arc<dyn Session>> {
-        let name = source.path().with_extension("pdf");
-        let pdf = Arc::new(Source::from_vec(name, self.pdf));
+    /// 要告诉用户的几件事。
+    fn told(&self) -> Vec<String> {
         let mut told = Vec::new();
         if self.lost.pictures > 0 {
             told.push(tf!(
@@ -140,6 +139,13 @@ impl Printed {
                 n = self.folded
             ));
         }
+        told
+    }
+
+    fn show(self, source: &Source) -> Result<Arc<dyn Session>> {
+        let name = source.path().with_extension("pdf");
+        let told = self.told();
+        let pdf = Arc::new(Source::from_vec(name, self.pdf));
         remarks::put(&pdf, told);
         if let Some(name) = self.coding {
             coding::note(&pdf, source, &name);
@@ -205,6 +211,31 @@ pub fn open_disguised(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> 
         page.show(source)
     };
     Some(run())
+}
+
+/// 打开换成了单文件网页的几页，一页接一页。
+pub fn open_saved(source: &Arc<Source>, pages: &[Vec<u8>]) -> Result<Arc<dyn Session>> {
+    let none = || crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到"));
+    let browser = find().ok_or_else(none)?;
+    if let [one] = pages {
+        return packed(&browser, one, false)?.show(source);
+    }
+    let mut told: Vec<String> = Vec::new();
+    let mut pdfs = Vec::new();
+    for p in pages {
+        let mut own = packed(&browser, p, false)?;
+        pdfs.push(std::mem::take(&mut own.pdf));
+        let more = own.told();
+        told.extend(
+            more.into_iter()
+                .filter(|t| !told.contains(t))
+                .collect::<Vec<_>>(),
+        );
+    }
+    let links = Vec::new();
+    let s = crate::chain::open(source, Parts { pdfs, links })?;
+    remarks::put(s.source(), told);
+    Ok(s)
 }
 
 /// 单文件网页只能从文件里开，还得叫这个扩展名，所以在临时目录里放一份。

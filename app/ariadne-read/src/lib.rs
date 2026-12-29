@@ -15,6 +15,7 @@ mod code;
 mod coding;
 pub mod colour;
 mod cut;
+mod dwf;
 mod dwg;
 mod emoji;
 #[cfg(windows)]
@@ -31,6 +32,7 @@ pub mod links;
 mod lzx;
 mod mail;
 mod markdown;
+mod markup;
 mod mermaid;
 mod metafile;
 mod mind;
@@ -38,11 +40,14 @@ mod names;
 pub mod office;
 mod page;
 mod partial;
+pub mod path;
 mod permit;
 pub mod pixels;
 mod plain;
+mod plist;
 mod postscript;
 mod remarks;
+mod saved;
 pub mod scratch;
 mod shape;
 mod site;
@@ -184,7 +189,9 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
         // PDF 的源代码也没法看。
         Err(e) if source.bytes().starts_with(b"%PDF-") => Err(e),
         // 数据库和数据表：里面是地图的上游已经开了，剩下的当表格看。
-        Err(e) => office::records::open(&source)
+        Err(e) => path::sliced(&source)
+            .or_else(|| office::records::open(&source))
+            .or_else(|| office::lotus::open(&source))
             .or_else(|| other(&source, Guess::Sure))
             .or_else(|| {
                 remarks::put(
@@ -308,6 +315,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             .flatten()
             .or_else(|| web::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
+        e if path::is_path(e) => path::open(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
         "swf" if flash::is_video(source.bytes()) => {
             other(source, Guess::Film).or_else(|| flash::open(source))
@@ -320,6 +328,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
         "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
         "dif" | "slk" | "sylk" => office::exchange::open(source),
+        // Works 后来的 .wks、.xlr 其实是 Excel 的。
+        "wks" | "wk1" | "wk3" | "wk4" | "wrk" | "wr1" | "123" | "wq1" | "wq2" | "wb1" | "wb2"
+        | "wb3" | "qpw" => office::lotus::open(source).or_else(|| office_named(source, "xls")),
         "log" if !specular_decode::sniff::is_skyscan_log(path) => {
             open(plain::Kind::Log, Format::PlainText)
         }
@@ -332,11 +343,21 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
+        "dwf" | "w2d" => dwf::open(source),
+        "dwfx" => dwf::open_xps(source),
         _ if chm::sniff(source.bytes()) => Some(chm::open(source)),
         "md" | "markdown" | "mdown" | "mkd" => markdown::open(source),
         "ipynb" => markdown::open_notebook(source),
+        "webarchive" => saved::open_webarchive(source),
+        "maff" => Some(saved::open_maff(source)),
+        _ if plist::is_binary(source.bytes()) => saved::open_list(source),
+        e if markup::Kind::of(e).is_some() => markup::open(source, markup::Kind::of(e)?),
         "mmd" | "mermaid" => mermaid::open(source),
         "one" | "onetoc2" => office::onenote::open(source),
+        // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
+        "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda" | "rdata" => {
+            office::records::open(source)
+        }
         "pub" => office::publisher::open(source),
         "ofd" => office::ofd::open(source),
         e @ ("xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {

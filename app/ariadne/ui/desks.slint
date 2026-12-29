@@ -342,13 +342,18 @@ export component EdgeArrow inherits Rectangle {
 export component SliceBar inherits Rectangle {
     in property <int> count;
     in property <int> at;
+    // 底子是黑的
+    in property <bool> dark: true;
+    in property <string> name: T.t("当前层");
+    in property <string> said;
     callback moved-to(float);
     function go(to: int) { root.moved-to(max(0, min(1, to / max(1, root.count - 1)))); }
     property <length> room: root.height - 48px;
     property <float> value: root.count > 1 ? root.at / (root.count - 1) : 0;
     width: 40px;
     accessible-role: slider;
-    accessible-label: T.t("当前层");
+    accessible-label: root.name;
+    accessible-description: root.said;
     accessible-value: root.at + 1;
     accessible-value-minimum: 1;
     accessible-value-maximum: root.count;
@@ -356,7 +361,7 @@ export component SliceBar inherits Rectangle {
     accessible-orientation: Orientation.vertical;
     accessible-action-increment => { root.go(root.at + 1); }
     accessible-action-decrement => { root.go(root.at - 1); }
-    Rectangle { x: (parent.width - self.width) / 2; y: 24px; width: 3px; height: root.room; border-radius: 1.5px; background: #ffffff30; }
+    Rectangle { x: (parent.width - self.width) / 2; y: 24px; width: 3px; height: root.room; border-radius: 1.5px; background: root.dark ? #ffffff30 : P.line2; }
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: 24px + root.room * root.value - self.height / 2;

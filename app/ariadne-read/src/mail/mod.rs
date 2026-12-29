@@ -12,6 +12,8 @@ mod tnef;
 mod view;
 mod words;
 
+pub(crate) use words::base64;
+
 pub(crate) use words::whole as plain_text;
 
 use std::collections::{HashMap, HashSet};

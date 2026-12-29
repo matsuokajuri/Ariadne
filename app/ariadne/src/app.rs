@@ -17,6 +17,7 @@ mod look;
 mod onward;
 mod options;
 mod outlet;
+mod plans;
 mod play;
 mod probe;
 mod read;
@@ -131,6 +132,8 @@ enum Pick {
     Way(Way),
     Layer(usize),
     AllLayers,
+    /// 图纸的线条照自己的粗细画。
+    Thick,
     /// MIDI 的一个声部。
     Channel(u8),
 }
@@ -243,6 +246,8 @@ pub struct App {
     spinning: Option<Instant>,
     /// 量尺的两头，按画面的几分之几记。
     ruler: Option<[(f64, f64); 2]>,
+    /// 正在图纸、地图上找字。
+    plan: Option<crate::plan::Plan>,
     /// 正拖着量尺：从窗口里哪儿开始，走了多远。
     ruling: Option<((f32, f32), (f32, f32))>,
     probe: probe::Probe,
@@ -448,6 +453,7 @@ impl App {
                 drawn: None,
                 spinning: None,
                 ruler: None,
+                plan: None,
                 ruling: None,
                 probe: probe::Probe::default(),
                 pressed: (0.0, 0.0),
@@ -1474,6 +1480,8 @@ impl App {
         let act = act.map(|a| {
             if self.rolls() {
                 self.along(a, text, shift)
+            } else if self.is_cut() {
+                App::through(a, text)
             } else {
                 a
             }
@@ -1500,6 +1508,18 @@ impl App {
             }
         }
         act.is_some()
+    }
+
+    /// 正一层层看着剖面：翻页键和切片影像一样，一次走十层，头尾两个键到头到尾。
+    fn through(a: Act, text: &str) -> Act {
+        let is = |k: Key| slint::SharedString::from(k) == text;
+        match a {
+            Act::NextFile if is(Key::PageDown) => Act::ScreenDown,
+            Act::PrevFile if is(Key::PageUp) => Act::ScreenUp,
+            Act::FirstFile if is(Key::Home) => Act::Start,
+            Act::LastFile if is(Key::End) => Act::End,
+            a => a,
+        }
     }
 
     /// 看着长图的时候，这个键该做什么。换过的键不在这里面。
@@ -1639,9 +1659,13 @@ impl App {
         if right {
             if self.desk() != Desk::Empty {
                 self.ui().set_copies(self.is_photo());
+                self.plan_menu((x, y));
                 self.ui().invoke_media_menu(x, y);
             }
             return;
+        }
+        if self.has_plan() && !self.ui().global::<Side>().get_ruler() {
+            return self.click_plan((x, y));
         }
         let video = self.desk() == Desk::Video && settings::now().click == 0;
         if video || self.desk() == Desk::Midi {
@@ -1768,6 +1792,7 @@ impl App {
                 || self.subs.as_ref().is_none_or(Subs::idle))
             && self.reader.as_ref().is_none_or(Reader::settled)
             && self.grid.as_ref().is_none_or(Grid::settled)
+            && self.plan.as_ref().is_none_or(|p| !p.busy())
             && self
                 .item
                 .as_ref()

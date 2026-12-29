@@ -205,7 +205,8 @@ const DATA: &[&str] = &[
     "navicat",
 ];
 
-const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow ";
+const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow \
+sav zsav por dta sas7bdat xpt rds rda rdata ";
 
 const MODEL: &[&str] = &[
     "blender",
@@ -227,6 +228,18 @@ const PART: &[&str] = &[
     "rhino",
     "inventor",
     "solid edge",
+];
+
+/// 切片软件。
+const SLICER: &[&str] = &[
+    "prusa-slicer",
+    "prusaslicer",
+    "bambu",
+    "orca",
+    "cura",
+    "superslicer",
+    "simplify3d",
+    "ideamaker",
 ];
 
 const CLOUD: &[&str] = &["cloudcompare", "recap", "meshlab"];
@@ -289,11 +302,20 @@ erf rwl x3f ",
         &["openmpt", "milkytracker", "renoise", "schismtracker"],
     ),
     craft(" pdf ", PDF),
-    craft(" docx doc docm dotx dot rtf odt ott oth fodt ", LETTER),
+    craft(
+        " docx doc docm dotx dotm dot wps wpt rtf odt ott oth odm fodt ",
+        LETTER,
+    ),
     craft(" hwp hwpx hwt hwtx ", &["hwp", "hword", "hancom"]),
     craft(
-        " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods csv tsv slk dif ",
+        " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods csv tsv slk dif ",
         SHEET,
+    ),
+    craft(" gnumeric ", &["gnumeric", "scalc", "soffice"]),
+    // 现在的 Excel 已经不认这些。
+    craft(
+        " wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
+        &["qpw", "scalc", "soffice", "desktopeditors"],
     ),
     craft(
         " csv tsv m3u m3u8 pls xspf wpl zpl asx wax wvx wmx ram dpl mpcpl aimppl4 kpl b4s cue ",
@@ -305,7 +327,7 @@ erf rwl x3f ",
     craft(" mm ", &["freeplane", "freemind"]),
     craft(" mm opml km ics vcf eml ", CODE),
     craft(
-        " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
+        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp ",
         SLIDES,
     ),
     craft(" odg otg fodg odf ", DRAWN),
@@ -314,19 +336,28 @@ erf rwl x3f ",
     craft(" tex bib ", TEX),
     craft(" html htm xhtml ", PAGES),
     craft(" sqlite sqlite3 db3 ", DATA),
+    craft(" sav zsav por ", &["spss", "pspp"]),
+    craft(" dta ", &["stata"]),
+    craft(" sas7bdat xpt ", &["jmp"]),
+    craft(" rds rda rdata ", &["rstudio", "positron"]),
     craft(" gpkg ", MAP),
     craft(" step stp iges igs brep ", PART),
     craft(
-        " stl obj ply gltf glb 3mf off dae fbx usdz splat spz ",
+        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz splat spz 3ds 3dm wrl x3d iv amf \
+drc lwo vox ",
         MODEL,
     ),
+    craft(" gcode gco bgcode 3mf ", SLICER),
+    craft(" gcode gco ngc tap cnc ", CODE),
     craft(" las laz pcd xyz e57 ", CLOUD),
-    craft(" dwg dxf ", PLAN),
+    craft(" dwg dxf dwt dws ", PLAN),
+    craft(" dwf dwfx ", &["designreview"]),
     craft(" gds ", &["klayout"]),
     craft(
         " kicad_pcb brd kicad_sch sch ",
         &["kicad", "pcbnew", "eeschema"],
     ),
+    craft(" brd sch ", &["eagle", "fusion360"]),
     craft(" vsd vsdx vdx ", &["visio"]),
     craft(" drawio ", &["draw.io"]),
     craft(" kml kmz gpx shp geojson topojson osm pbf fgb gml ", MAP),
@@ -546,7 +577,7 @@ pub const SORTS: &[Sort] = {
         sort(
             key!("文本和数据"),
             key!("数据库和数据表"),
-            [TEXT[3].list, "", ""],
+            [TEXT[3].list, TEXT[4].list, ""],
         ),
         sort(
             key!("专业文件"),
@@ -583,6 +614,11 @@ pub const SORTS: &[Sort] = {
             key!("专业文件"),
             key!("医学、天文和显微镜数据"),
             [SPECIAL[7].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("打印和加工路径"),
+            [SPECIAL[8].list, "", ""],
         ),
     ]
 };

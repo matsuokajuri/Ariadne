@@ -301,8 +301,14 @@ pub fn parse_with(
         block_map,
         warnings: bwarn,
         templates,
+        links,
         ..
     } = b;
+
+    let named = |on: Vec<(u32, Rect)>| -> Vec<(Rect, String)> {
+        let name = |(n, at): (u32, Rect)| Some((at, links.get(n as usize)?.clone()));
+        on.into_iter().filter_map(name).collect()
+    };
 
     let mut em = emit::Emitter {
         templates: &templates,
@@ -353,6 +359,7 @@ pub fn parse_with(
     em.sheet(&model_nodes, &mut out)?;
     model.extents = em.finish(&mut out)?;
     model.items = out.items;
+    model.links = named(out.links);
     model.file_extents = header.ext;
     sheets.push(model);
 
@@ -437,6 +444,7 @@ pub fn parse_with(
         };
         s.viewports = emit::viewports(std::mem::take(&mut out.viewports), &clip_of);
         s.items = out.items;
+        s.links = named(out.links);
         s.extents = extents;
         s.paper = paper;
         s.file_extents = stated;

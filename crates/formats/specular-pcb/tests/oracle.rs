@@ -104,6 +104,7 @@ fn our_mask(name: &str, bytes: &[u8], grid: &[f64]) -> Result<(Vec<bool>, Vec<bo
         dark: false,
         background: [255, 255, 255],
         lineweights: false,
+        px_per_mm: None,
         dpi_scale: 1.0,
         layers: &[],
     };

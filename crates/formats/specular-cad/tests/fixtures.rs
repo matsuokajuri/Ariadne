@@ -431,3 +431,46 @@ fn views_from_the_side() {
     assert_eq!(s.layers[0].items, 2);
     assert_eq!(count(&s, "LINE"), 2);
 }
+
+/// Hyperlinks (extended data of PE_URL) cover what their entity draws, blocks included, and
+/// show through a layout's viewports; texts are where they are drawn.
+#[test]
+fn hyperlinks_and_texts_have_their_places() {
+    let url = |to: &str| format!("1001\nPE_URL\n1000\n{to}\n1002\n{{\n1000\nseen\n1002\n}}\n");
+    let dxf = [
+        "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n70\n0\n10\n0\n20\n0\n",
+        "0\nLINE\n8\n0\n10\n0\n20\n0\n11\n2\n21\n1\n0\nENDBLK\n0\nENDSEC\n",
+        "0\nSECTION\n2\nENTITIES\n",
+        "0\nLINE\n8\n0\n10\n10\n20\n10\n11\n30\n21\n20\n",
+        &url("https://example.com/a"),
+        "0\nINSERT\n8\n0\n2\nB\n10\n100\n20\n50\n41\n10\n42\n10\n43\n10\n",
+        &url("b.dwg"),
+        "0\nTEXT\n8\nT\n10\n40\n20\n0\n40\n5\n1\nPUMP 7\n",
+        "0\nENDSEC\n0\nEOF\n",
+    ]
+    .concat();
+    let s = scene(dxf.as_bytes());
+    let links = s.links_on(0);
+    assert_eq!(
+        links,
+        [
+            (Rect::new(10.0, 10.0, 30.0, 20.0), "https://example.com/a"),
+            (Rect::new(100.0, 50.0, 120.0, 60.0), "b.dwg"),
+        ]
+    );
+    let layer = s.layers.iter().position(|l| l.name == "T").unwrap();
+    let fonts = specular_vector::fonts::Fonts::bundled_only();
+    let ready = specular_vector::prep::prepare(std::sync::Arc::new(s), &fonts, Default::default());
+    let all = ready.sheets[0].labels(&[], 10);
+    let [(text, at)] = all[..] else {
+        panic!("{all:?}");
+    };
+    assert_eq!(text, "PUMP 7");
+    assert!(
+        at.x0 > 39.0 && at.x0 < 42.0 && at.y0 > -0.5 && at.y1 < 6.0,
+        "{at:?}"
+    );
+    let mut shown = vec![true; layer + 1];
+    shown[layer] = false;
+    assert!(ready.sheets[0].labels(&shown, 10).is_empty());
+}

@@ -1153,6 +1153,7 @@ pub(in crate::app) fn render(
         dark: frame.dark,
         background: paper_colour(frame.dark),
         lineweights: true,
+        px_per_mm: None,
         dpi_scale,
         layers: &visible,
     };

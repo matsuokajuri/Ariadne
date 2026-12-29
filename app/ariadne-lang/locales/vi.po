@@ -2909,6 +2909,18 @@ msgstr "Một số chú dẫn hoặc mẫu tô không được hiển thị"
 msgid "{n} 个标注或填充未显示"
 msgstr "{n} chú dẫn hoặc mẫu tô không được hiển thị"
 
+#: ariadne-read/src/partial.rs
+msgid "覆铜区仅显示轮廓：文件未保存填充后的形状"
+msgstr "Vùng phủ đồng chỉ hiển thị đường viền: tệp không lưu hình dạng sau khi đổ"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件缺少定义，未显示"
+msgstr "Một số linh kiện không có định nghĩa nên không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个元件缺少定义，未显示"
+msgstr "{n} linh kiện không có định nghĩa nên không được hiển thị"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dữ liệu hình ảnh không đầy đủ"
@@ -3268,16 +3280,16 @@ msgid "已复制 {size}"
 msgstr "Đã sao chép {size}"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持在文档和表格中查找"
-msgstr "Chỉ có thể tìm trong tài liệu và bảng tính"
-
-#: ariadne/src/app/find.rs
 msgid "已到达末尾，从开头继续查找"
 msgstr "Đã đến cuối, tiếp tục tìm từ đầu"
 
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "Đã đến đầu, tiếp tục tìm từ cuối"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档、表格、图纸和地图中查找"
+msgstr "Chỉ có thể tìm trong tài liệu, bảng, bản vẽ và bản đồ"
 
 #: ariadne/src/app/flash.rs
 msgid "动画请求的文件不可用"
@@ -3450,6 +3462,10 @@ msgstr "Tỷ lệ {ratio}"
 #: ariadne/src/app/look.rs
 msgid "{n} 公里"
 msgstr "{n} km"
+
+#: ariadne/src/app/look.rs
+msgid "显示线宽"
+msgstr "Hiển thị độ dày nét"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4284,6 +4300,14 @@ msgstr "Thư, lịch và danh thiếp"
 #: ariadne/src/files.rs
 msgid "思维导图"
 msgstr "Sơ đồ tư duy"
+
+#: ariadne/src/files.rs
+msgid "统计软件的数据"
+msgstr "Dữ liệu phần mềm thống kê"
+
+#: ariadne/src/files.rs
+msgid "打印和加工路径"
+msgstr "Đường in và gia công"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -5241,6 +5265,38 @@ msgstr "Lấp đầy không gian"
 #: ariadne/src/scene.rs
 msgid "地面网格"
 msgstr "Lưới mặt đất"
+
+#: ariadne/src/scene.rs
+msgid "耗材 {n}"
+msgstr "Sợi nhựa {n}"
+
+#: ariadne/src/scene.rs
+msgid "反转剖切方向"
+msgstr "Đảo hướng mặt cắt"
+
+#: ariadne/src/scene.rs
+msgid "第 {n} 层，共 {all} 层"
+msgstr "Lớp {n} / {all}"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "不剖切"
+msgstr "Không cắt"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "水平剖切"
+msgstr "Cắt ngang"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "左右剖切"
+msgstr "Cắt trái-phải"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "前后剖切"
+msgstr "Cắt trước-sau"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"
@@ -6748,6 +6804,14 @@ msgstr "Tăng cỡ chữ"
 msgid "连续"
 msgstr "Liên tục"
 
+#: ariadne/ui/app.slint
+msgid "复制文字"
+msgstr "Sao chép văn bản"
+
+#: ariadne/ui/app.slint
+msgid "剖切位置"
+msgstr "Vị trí mặt cắt"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Kiểu hiển thị"
@@ -7110,3 +7174,220 @@ msgstr "Video, không hỗ trợ phát"
 #: ariadne-read/src/office/hwp/write.rs
 msgid "图片缺失"
 msgstr "Thiếu hình ảnh"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "{n} 个三维模型未显示"
+msgstr "{n} mô hình 3D không được hiển thị"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "文件仅包含三维模型（W3D），不支持显示"
+msgstr "Tệp chỉ chứa mô hình 3D (W3D), hiện chưa hỗ trợ hiển thị"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "图形使用需要 Autodesk 预置词典的压缩方式，无法解压"
+msgstr "Đồ họa được nén bằng phương thức cần từ điển định sẵn của Autodesk nên không thể giải nén"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "不支持此版本的 DWF"
+msgstr "Phiên bản DWF này không được hỗ trợ"
+
+#: ariadne-read/src/office/records/dta.rs
+msgid "长文字"
+msgstr "Văn bản dài"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "值"
+msgstr "Giá trị"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "R 数据，{n} 个对象"
+msgstr "Dữ liệu R, {n} đối tượng"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "对象"
+msgstr "Đối tượng"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "{n} 个对象未显示为表格"
+msgstr "{n} đối tượng không được hiển thị dưới dạng bảng"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "数字"
+msgstr "Số"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "文字（{n}）"
+msgstr "Văn bản ({n})"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "值标签"
+msgstr "Nhãn giá trị"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "缺失值"
+msgstr "Giá trị khuyết"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "原始值"
+msgstr "Giá trị gốc"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "变量"
+msgstr "Biến"
+
+#: ariadne-read/src/path/mod.rs
+msgid "文件中没有刀具或打印头的移动路径"
+msgstr "Tệp không có chuyển động của dao cụ hoặc đầu in"
+
+#: ariadne-read/src/path/mod.rs
+msgid "{n} 行使用了变量、子程序或宏，未显示"
+msgstr "{n} dòng dùng biến, chương trình con hoặc macro không được hiển thị"
+
+#: ariadne-read/src/path/mod.rs
+msgid "路径过多，超出可显示的范围"
+msgstr "Quá nhiều đường để hiển thị"
+
+#: ariadne-read/src/path/mod.rs
+msgid "打印板"
+msgstr "Bàn in"
+
+#: ariadne-read/src/path/read.rs
+msgid "外壁"
+msgstr "Thành ngoài"
+
+#: ariadne-read/src/path/read.rs
+msgid "内壁"
+msgstr "Thành trong"
+
+#: ariadne-read/src/path/read.rs
+msgid "悬垂壁"
+msgstr "Thành nhô ra"
+
+#: ariadne-read/src/path/read.rs
+msgid "稀疏填充"
+msgstr "Lấp đầy thưa"
+
+#: ariadne-read/src/path/read.rs
+msgid "实心填充"
+msgstr "Lấp đầy đặc"
+
+#: ariadne-read/src/path/read.rs
+msgid "底面"
+msgstr "Mặt dưới"
+
+#: ariadne-read/src/path/read.rs
+msgid "桥接"
+msgstr "Cầu nối"
+
+#: ariadne-read/src/path/read.rs
+msgid "缝隙填充"
+msgstr "Lấp khe hở"
+
+#: ariadne-read/src/path/read.rs
+msgid "熨烫"
+msgstr "Ủi phẳng"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑"
+msgstr "Giá đỡ"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑接触面"
+msgstr "Mặt tiếp xúc giá đỡ"
+
+#: ariadne-read/src/path/read.rs
+msgid "裙边"
+msgstr "Viền bao"
+
+#: ariadne-read/src/path/read.rs
+msgid "换料塔"
+msgstr "Tháp xả"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印路径"
+msgstr "Đường in"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削"
+msgstr "Cắt gọt"
+
+#: ariadne-read/src/path/read.rs
+msgid "钻孔"
+msgstr "Khoan"
+
+#: ariadne-read/src/path/read.rs
+msgid "快速移动"
+msgstr "Chạy nhanh"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削路径"
+msgstr "Đường cắt gọt"
+
+#: ariadne-read/src/path/read.rs
+msgid "刀具"
+msgstr "Dao cụ"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层数"
+msgstr "Số lớp"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层高"
+msgstr "Chiều cao lớp"
+
+#: ariadne-read/src/path/read.rs
+msgid "预计打印时间"
+msgstr "Thời gian in ước tính"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材用量"
+msgstr "Lượng sợi nhựa"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材类型"
+msgstr "Loại sợi nhựa"
+
+#: ariadne-read/src/path/read.rs
+msgid "喷嘴温度"
+msgstr "Nhiệt độ đầu phun"
+
+#: ariadne-read/src/path/read.rs
+msgid "热床温度"
+msgstr "Nhiệt độ bàn in"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印机"
+msgstr "Máy in"
+
+#: ariadne-read/src/path/read.rs
+msgctxt "路径"
+msgid "顶面"
+msgstr "Mặt trên"
+
+#: ariadne-read/src/office/lotus/mod.rs
+msgid "字体、颜色和边框保存在同名的格式文件中，未显示"
+msgstr "Phông chữ, màu sắc và đường viền được lưu trong tệp định dạng cùng tên nên không được hiển thị"
+
+#: ariadne-read/src/office/lotus/nine.rs
+msgid "部分单元格无法读取，未显示"
+msgstr "Không đọc được một số ô nên chúng không được hiển thị"
+
+#: ariadne-read/src/office/lotus/records.rs
+msgid "单元格的文字颜色和底纹未显示"
+msgstr "Màu chữ và nền của ô không được hiển thị"
+
+#: ariadne-read/src/office/lotus/three.rs
+msgid "单元格边框未显示"
+msgstr "Đường viền ô không được hiển thị"
+
+#: ariadne-read/src/office/gnumeric.rs
+msgid "{n} 个图表未显示"
+msgstr "{n} biểu đồ không được hiển thị"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 处内容使用了不支持的写法，按原文显示"
+msgstr "{n} phần dùng cú pháp không được hỗ trợ và được hiển thị dưới dạng văn bản gốc"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 个引入的文件未找到，内容未显示"
+msgstr "Không tìm thấy {n} tệp được chèn; nội dung không được hiển thị"

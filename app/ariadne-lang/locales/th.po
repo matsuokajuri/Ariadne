@@ -2909,6 +2909,18 @@ msgstr "คำอธิบายประกอบหรือลายแรเ
 msgid "{n} 个标注或填充未显示"
 msgstr "คำอธิบายประกอบหรือลายแรเงา {n} รายการไม่ได้แสดง"
 
+#: ariadne-read/src/partial.rs
+msgid "覆铜区仅显示轮廓：文件未保存填充后的形状"
+msgstr "พื้นที่ทองแดงแสดงเฉพาะเส้นขอบ: ไฟล์ไม่ได้เก็บรูปร่างหลังเติม"
+
+#: ariadne-read/src/partial.rs
+msgid "部分元件缺少定义，未显示"
+msgstr "ชิ้นส่วนบางรายการไม่มีคำจำกัดความ จึงไม่แสดง"
+
+#: ariadne-read/src/partial.rs
+msgid "{n} 个元件缺少定义，未显示"
+msgstr "ชิ้นส่วน {n} รายการไม่มีคำจำกัดความ จึงไม่แสดง"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "ข้อมูลภาพไม่สมบูรณ์"
@@ -3268,16 +3280,16 @@ msgid "已复制 {size}"
 msgstr "คัดลอก {size} แล้ว"
 
 #: ariadne/src/app/find.rs
-msgid "仅支持在文档和表格中查找"
-msgstr "ค้นหาได้เฉพาะในเอกสารและตาราง"
-
-#: ariadne/src/app/find.rs
 msgid "已到达末尾，从开头继续查找"
 msgstr "ถึงจุดสิ้นสุดแล้ว ค้นหาต่อจากจุดเริ่มต้น"
 
 #: ariadne/src/app/find.rs
 msgid "已到达开头，从末尾继续查找"
 msgstr "ถึงจุดเริ่มต้นแล้ว ค้นหาต่อจากจุดสิ้นสุด"
+
+#: ariadne/src/app/find.rs
+msgid "仅支持在文档、表格、图纸和地图中查找"
+msgstr "ค้นหาได้เฉพาะในเอกสาร ตาราง แบบแปลน และแผนที่"
 
 #: ariadne/src/app/flash.rs
 msgid "动画请求的文件不可用"
@@ -3450,6 +3462,10 @@ msgstr "มาตราส่วน {ratio}"
 #: ariadne/src/app/look.rs
 msgid "{n} 公里"
 msgstr "{n} กม."
+
+#: ariadne/src/app/look.rs
+msgid "显示线宽"
+msgstr "แสดงความหนาของเส้น"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4284,6 +4300,14 @@ msgstr "อีเมล ปฏิทิน และนามบัตร"
 #: ariadne/src/files.rs
 msgid "思维导图"
 msgstr "แผนที่ความคิด"
+
+#: ariadne/src/files.rs
+msgid "统计软件的数据"
+msgstr "ข้อมูลจากซอฟต์แวร์สถิติ"
+
+#: ariadne/src/files.rs
+msgid "打印和加工路径"
+msgstr "เส้นทางการพิมพ์และการตัดเฉือน"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -5241,6 +5265,38 @@ msgstr "เติมเต็มปริมาตร"
 #: ariadne/src/scene.rs
 msgid "地面网格"
 msgstr "กริดพื้น"
+
+#: ariadne/src/scene.rs
+msgid "耗材 {n}"
+msgstr "เส้นพลาสติก {n}"
+
+#: ariadne/src/scene.rs
+msgid "反转剖切方向"
+msgstr "กลับทิศทางภาพตัด"
+
+#: ariadne/src/scene.rs
+msgid "第 {n} 层，共 {all} 层"
+msgstr "ชั้นที่ {n} จาก {all}"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "不剖切"
+msgstr "ไม่ตัด"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "水平剖切"
+msgstr "ตัดแนวนอน"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "左右剖切"
+msgstr "ตัดซ้าย-ขวา"
+
+#: ariadne/src/scene.rs
+msgctxt "剖切"
+msgid "前后剖切"
+msgstr "ตัดหน้า-หลัง"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"
@@ -6748,6 +6804,14 @@ msgstr "เพิ่มขนาดแบบอักษร"
 msgid "连续"
 msgstr "ต่อเนื่อง"
 
+#: ariadne/ui/app.slint
+msgid "复制文字"
+msgstr "คัดลอกข้อความ"
+
+#: ariadne/ui/app.slint
+msgid "剖切位置"
+msgstr "ตำแหน่งภาพตัด"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "รูปแบบการแสดง"
@@ -7110,3 +7174,220 @@ msgstr "วิดีโอ ไม่รองรับการเล่น"
 #: ariadne-read/src/office/hwp/write.rs
 msgid "图片缺失"
 msgstr "ไม่พบรูปภาพ"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "{n} 个三维模型未显示"
+msgstr "ไม่ได้แสดงโมเดล 3 มิติ {n} รายการ"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "文件仅包含三维模型（W3D），不支持显示"
+msgstr "ไฟล์มีเฉพาะโมเดล 3 มิติ (W3D) ซึ่งไม่รองรับการแสดงผล"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "图形使用需要 Autodesk 预置词典的压缩方式，无法解压"
+msgstr "กราฟิกถูกบีบอัดด้วยวิธีที่ต้องใช้พจนานุกรมที่กำหนดไว้ล่วงหน้าของ Autodesk จึงคลายการบีบอัดไม่ได้"
+
+#: ariadne-read/src/dwf/mod.rs
+msgid "不支持此版本的 DWF"
+msgstr "ไม่รองรับ DWF เวอร์ชันนี้"
+
+#: ariadne-read/src/office/records/dta.rs
+msgid "长文字"
+msgstr "ข้อความยาว"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "值"
+msgstr "ค่า"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "R 数据，{n} 个对象"
+msgstr "ข้อมูล R, {n} วัตถุ"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "对象"
+msgstr "วัตถุ"
+
+#: ariadne-read/src/office/records/rdata.rs
+msgid "{n} 个对象未显示为表格"
+msgstr "{n} วัตถุไม่ได้แสดงเป็นตาราง"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "数字"
+msgstr "ตัวเลข"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "文字（{n}）"
+msgstr "ข้อความ ({n})"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "值标签"
+msgstr "ป้ายกำกับค่า"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "缺失值"
+msgstr "ค่าที่ขาดหาย"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "原始值"
+msgstr "ค่าดิบ"
+
+#: ariadne-read/src/office/records/study.rs
+msgid "变量"
+msgstr "ตัวแปร"
+
+#: ariadne-read/src/path/mod.rs
+msgid "文件中没有刀具或打印头的移动路径"
+msgstr "ไฟล์ไม่มีเส้นทางการเคลื่อนที่ของเครื่องมือหรือหัวพิมพ์"
+
+#: ariadne-read/src/path/mod.rs
+msgid "{n} 行使用了变量、子程序或宏，未显示"
+msgstr "{n} บรรทัดที่ใช้ตัวแปร โปรแกรมย่อย หรือแมโครไม่ได้แสดง"
+
+#: ariadne-read/src/path/mod.rs
+msgid "路径过多，超出可显示的范围"
+msgstr "มีเส้นทางมากเกินกว่าจะแสดงได้"
+
+#: ariadne-read/src/path/mod.rs
+msgid "打印板"
+msgstr "แผ่นพิมพ์"
+
+#: ariadne-read/src/path/read.rs
+msgid "外壁"
+msgstr "ผนังด้านนอก"
+
+#: ariadne-read/src/path/read.rs
+msgid "内壁"
+msgstr "ผนังด้านใน"
+
+#: ariadne-read/src/path/read.rs
+msgid "悬垂壁"
+msgstr "ผนังยื่น"
+
+#: ariadne-read/src/path/read.rs
+msgid "稀疏填充"
+msgstr "ไส้ในแบบโปร่ง"
+
+#: ariadne-read/src/path/read.rs
+msgid "实心填充"
+msgstr "ไส้ในแบบทึบ"
+
+#: ariadne-read/src/path/read.rs
+msgid "底面"
+msgstr "ผิวด้านล่าง"
+
+#: ariadne-read/src/path/read.rs
+msgid "桥接"
+msgstr "สะพาน"
+
+#: ariadne-read/src/path/read.rs
+msgid "缝隙填充"
+msgstr "เติมช่องว่าง"
+
+#: ariadne-read/src/path/read.rs
+msgid "熨烫"
+msgstr "การรีดผิว"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑"
+msgstr "ส่วนรองรับ"
+
+#: ariadne-read/src/path/read.rs
+msgid "支撑接触面"
+msgstr "ผิวสัมผัสส่วนรองรับ"
+
+#: ariadne-read/src/path/read.rs
+msgid "裙边"
+msgstr "ขอบรอบชิ้นงาน"
+
+#: ariadne-read/src/path/read.rs
+msgid "换料塔"
+msgstr "หอล้างหัวฉีด"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印路径"
+msgstr "เส้นทางการพิมพ์"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削"
+msgstr "การตัดเฉือน"
+
+#: ariadne-read/src/path/read.rs
+msgid "钻孔"
+msgstr "การเจาะ"
+
+#: ariadne-read/src/path/read.rs
+msgid "快速移动"
+msgstr "การเคลื่อนที่เร็ว"
+
+#: ariadne-read/src/path/read.rs
+msgid "切削路径"
+msgstr "เส้นทางการตัดเฉือน"
+
+#: ariadne-read/src/path/read.rs
+msgid "刀具"
+msgstr "เครื่องมือตัด"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层数"
+msgstr "จำนวนชั้น"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印层高"
+msgstr "ความสูงชั้น"
+
+#: ariadne-read/src/path/read.rs
+msgid "预计打印时间"
+msgstr "เวลาพิมพ์โดยประมาณ"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材用量"
+msgstr "ปริมาณเส้นพลาสติกที่ใช้"
+
+#: ariadne-read/src/path/read.rs
+msgid "耗材类型"
+msgstr "ชนิดเส้นพลาสติก"
+
+#: ariadne-read/src/path/read.rs
+msgid "喷嘴温度"
+msgstr "อุณหภูมิหัวฉีด"
+
+#: ariadne-read/src/path/read.rs
+msgid "热床温度"
+msgstr "อุณหภูมิฐานพิมพ์"
+
+#: ariadne-read/src/path/read.rs
+msgid "打印机"
+msgstr "เครื่องพิมพ์"
+
+#: ariadne-read/src/path/read.rs
+msgctxt "路径"
+msgid "顶面"
+msgstr "ผิวด้านบน"
+
+#: ariadne-read/src/office/lotus/mod.rs
+msgid "字体、颜色和边框保存在同名的格式文件中，未显示"
+msgstr "แบบอักษร สี และเส้นขอบเก็บไว้ในไฟล์รูปแบบชื่อเดียวกัน จึงไม่แสดง"
+
+#: ariadne-read/src/office/lotus/nine.rs
+msgid "部分单元格无法读取，未显示"
+msgstr "อ่านเซลล์บางเซลล์ไม่ได้ จึงไม่แสดง"
+
+#: ariadne-read/src/office/lotus/records.rs
+msgid "单元格的文字颜色和底纹未显示"
+msgstr "ไม่แสดงสีข้อความและการแรเงาของเซลล์"
+
+#: ariadne-read/src/office/lotus/three.rs
+msgid "单元格边框未显示"
+msgstr "ไม่แสดงเส้นขอบของเซลล์"
+
+#: ariadne-read/src/office/gnumeric.rs
+msgid "{n} 个图表未显示"
+msgstr "ไม่แสดงแผนภูมิ {n} รายการ"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 处内容使用了不支持的写法，按原文显示"
+msgstr "มี {n} ส่วนที่ใช้รูปแบบการเขียนที่ไม่รองรับ จึงแสดงเป็นข้อความต้นฉบับ"
+
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 个引入的文件未找到，内容未显示"
+msgstr "ไม่พบไฟล์ที่ถูกอ้างถึงให้รวมเข้ามา {n} ไฟล์ จึงไม่แสดงเนื้อหา"

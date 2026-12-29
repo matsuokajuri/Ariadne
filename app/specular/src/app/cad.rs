@@ -530,6 +530,7 @@ pub(super) fn render(
         dark: frame.dark,
         background: paper_colour(frame.dark),
         lineweights: cad.lineweights,
+        px_per_mm: None,
         dpi_scale,
         layers: &cad.layers,
     };

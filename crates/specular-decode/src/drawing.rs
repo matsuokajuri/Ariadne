@@ -88,6 +88,22 @@ impl DrawingPage {
         self.prepared.sheets.get(self.sheet)
     }
 
+    /// Pixels per millimetre of paper when the stored picture is drawn `k` times as large:
+    /// the scale of lineweights on a sheet of paper. `None` for model space, whose
+    /// lineweights do not zoom.
+    pub fn paper_scale(&self, k: f64) -> Option<f64> {
+        let scene = &self.prepared.scene;
+        let sheet = scene.sheets.get(self.sheet)?;
+        if sheet.kind != SheetKind::Layout {
+            return None;
+        }
+        let mm = match self.drawing_scale().and_then(|s| s.paper_mm_per_px) {
+            Some(mm) => mm,
+            None => SheetUnits::metres(scene.units.code)? * 1e3 / linear_scale(&self.to_stored),
+        };
+        (mm.is_finite() && mm > 0.0).then_some(k / mm)
+    }
+
     /// Where stored point `(x, y)` is in the drawing's own coordinates, in the unit the
     /// region of [`Self::drawing_scale`] with this viewport number (none: the sheet) measures
     /// in. CAD sheets only; one that does not say its unit has coordinates all the same.

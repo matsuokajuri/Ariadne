@@ -1,10 +1,19 @@
-//! 数据文件：SQLite、Access、DBF、Parquet、Arrow。一张表一张工作表，第一行是列名，和电子表格一样翻看、
+//! 数据文件：SQLite、Access、DBF、Parquet、Arrow，和 SPSS、Stata、SAS、R 的数据。一张表一张工作表，第一行是列名，和电子表格一样翻看、
 //! 查找、复制。翻到哪儿读哪儿，几千万行也马上能看。
 
 mod access;
+mod coded;
 mod columns;
 mod dbf;
+mod dta;
+mod rdata;
+mod sas;
+mod sav;
 mod sqlite;
+mod study;
+
+pub(super) use coded::{Charset, numbered};
+pub(super) use dbf::guess;
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -152,8 +161,24 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         columns::parquet(source, stem)
     } else if columns::is_arrow(bytes) {
         columns::arrow(source, stem)
+    } else if sav::is_sav(bytes) {
+        sav::open(source, stem)
+    } else if dta::is_dta(bytes) {
+        dta::open(source, stem)
+    } else if sas::is_table(bytes) {
+        sas::open(source, stem)
+    } else if sas::is_transport(bytes) {
+        sas::open_transport(source)
     } else if crate::extension(source.path()) == "dbf" {
         dbf::open(source, stem)
+    } else if crate::extension(source.path()) == "por" && sav::is_por(bytes) {
+        sav::open_por(source, stem)
+    } else if matches!(
+        crate::extension(source.path()).as_str(),
+        "rds" | "rda" | "rdata" | "rdb"
+    ) && rdata::is_r(bytes)
+    {
+        rdata::open(source, stem)
     } else if matches!(
         crate::extension(source.path()).as_str(),
         "db" | "db3" | "s3db" | "sl3" | "sqlite" | "sqlite3"
