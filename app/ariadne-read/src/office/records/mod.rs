@@ -2,7 +2,7 @@
 //! 查找、复制。翻到哪儿读哪儿，几千万行也马上能看。
 
 mod access;
-mod coded;
+pub(super) mod coded;
 mod columns;
 mod dbf;
 mod dta;

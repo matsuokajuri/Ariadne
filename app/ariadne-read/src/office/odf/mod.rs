@@ -4,6 +4,7 @@
 
 mod chart;
 mod draw;
+mod first;
 mod formula;
 mod sheet;
 mod slides;
@@ -40,7 +41,7 @@ enum Kind {
 pub fn sniff(b: &[u8]) -> bool {
     let has = |n: usize, w: &[u8]| b[..b.len().min(n)].windows(w.len()).any(|x| x == w);
     if b.starts_with(b"PK") {
-        return has(400, b"vnd.oasis.opendocument") || declared(b).is_some();
+        return has(400, b"vnd.oasis.opendocument") || first::sniff(b) || declared(b).is_some();
     }
     has(1024, b"<office:document") && has(16384, b"names:tc:opendocument")
 }
@@ -90,6 +91,7 @@ pub fn is_sheet(b: &[u8]) -> bool {
     let head = &b[..b.len().min(400)];
     if b.starts_with(b"PK") {
         return head.windows(24).any(|w| w == b"opendocument.spreadsheet")
+            || first::is_sheet(b)
             || !head.windows(12).any(|w| w == b"opendocument")
                 && declared(b).is_some_and(|t| t.contains("opendocument.spreadsheet"));
     }
@@ -176,7 +178,10 @@ impl Odf {
             o.settings = root.kid("settings").cloned().unwrap_or_default();
             return o.sorted(&root).ok_or_else(broken);
         }
-        let pkg = Package::open(bytes.to_vec()).ok_or_else(broken)?;
+        let mut pkg = Package::open(bytes.to_vec()).ok_or_else(broken)?;
+        if first::sniff(bytes) {
+            first::renew(&mut pkg);
+        }
         let root = pkg
             .text("content.xml")
             .or_else(|| empty(&pkg))

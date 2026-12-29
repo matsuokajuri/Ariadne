@@ -63,18 +63,10 @@ pub fn sniff(b: &[u8]) -> bool {
         (Some(0xA59B | 0xA59C), Some(20..=40))
             | (Some(0xA5DB), Some(40..=100))
             | (Some(0xA5DC), Some(101..=0xC0))
-    ) || dos(b)
-}
-
-/// Word for DOS 和 Windows 3.x 的 Write。
-fn dos(b: &[u8]) -> bool {
-    b.starts_with(&[0x31, 0xBE, 0, 0, 0, 0xAB])
+    )
 }
 
 pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
-    if dos(b) {
-        return Err(crate::told(t!("不支持 Word for DOS 和 Write 的格式")));
-    }
     if matches!(u16_at(b, 0), Some(0xA59B | 0xA59C)) {
         return Err(crate::told(t!("不支持 Word for Windows 1.x 的格式")));
     }
@@ -2501,12 +2493,8 @@ pub mod tests {
 
     #[test]
     fn older_ones_are_refused() {
-        for b in [
-            &[0x9B, 0xA5, 0x21, 0, 0, 0][..],
-            &[0x31, 0xBE, 0, 0, 0, 0xAB],
-        ] {
-            assert!(sniff(b) && convert(b).is_err());
-        }
+        let b = [0x9B, 0xA5, 0x21, 0, 0, 0];
+        assert!(sniff(&b) && convert(&b).is_err());
         assert!(!sniff(b"plain text"));
     }
 

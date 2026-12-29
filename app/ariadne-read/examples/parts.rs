@@ -5,6 +5,7 @@ fn main() {
     let path = a.next().expect("要一个文件");
     let want = a.next();
     let s = specular_core::Source::open(std::path::Path::new(&path)).expect("打不开");
+    let s = std::sync::Arc::new(s);
     let mut p = ariadne_read::office::parts(&s).expect("换不了");
     p.sort();
     for (n, b) in p {

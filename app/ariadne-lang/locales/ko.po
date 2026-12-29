@@ -1953,10 +1953,6 @@ msgid "文档中的部分内容不受支持，未显示"
 msgstr "문서의 지원되지 않는 일부 내용이 표시되지 않음"
 
 #: ariadne-read/src/office/old/word6.rs
-msgid "不支持 Word for DOS 和 Write 的格式"
-msgstr "Word for DOS 및 Write 형식은 지원되지 않습니다"
-
-#: ariadne-read/src/office/old/word6.rs
 msgid "不支持 Word for Windows 1.x 的格式"
 msgstr "Word for Windows 1.x 형식은 지원되지 않습니다"
 
@@ -7391,3 +7387,31 @@ msgstr "지원되지 않는 문법을 사용한 {n}곳을 원문 그대로 표�
 #: ariadne-read/src/markup/mod.rs
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "포함된 파일 {n}개를 찾을 수 없어 해당 내용을 표시하지 않습니다"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "［对象］"
+msgstr "[개체]"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "日期、文件名等自动更新的内容没有保存结果，未显示"
+msgstr "날짜, 파일 이름 등 자동으로 업데이트되는 내용은 저장된 결과가 없어 표시되지 않습니다"
+
+#: ariadne-read/src/office/prose/wp/mod.rs
+msgid "文档设置了密码，目前无法打开加密的 WordPerfect 文档"
+msgstr "문서에 암호가 설정되어 있습니다. 암호화된 WordPerfect 문서는 현재 열 수 없습니다"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "由 WordPerfect 自动生成的编号、日期等内容未显示"
+msgstr "WordPerfect에서 자동으로 생성하는 번호, 날짜 등의 내용은 표시되지 않습니다"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "图框中的文字、表格和公式未显示"
+msgstr "틀 안의 텍스트, 표, 수식은 표시되지 않습니다"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形设置了密码，无法打开"
+msgstr "그래픽에 암호가 설정되어 있어 열 수 없습니다"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形中的 PostScript 等部分内容无法显示"
+msgstr "PostScript 등 그래픽의 일부 내용은 표시할 수 없습니다"

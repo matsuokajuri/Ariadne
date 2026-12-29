@@ -1953,10 +1953,6 @@ msgid "文档中的部分内容不受支持，未显示"
 msgstr "Một số nội dung trong tài liệu không được hỗ trợ và không được hiển thị"
 
 #: ariadne-read/src/office/old/word6.rs
-msgid "不支持 Word for DOS 和 Write 的格式"
-msgstr "Không hỗ trợ định dạng của Word for DOS và Write"
-
-#: ariadne-read/src/office/old/word6.rs
 msgid "不支持 Word for Windows 1.x 的格式"
 msgstr "Không hỗ trợ định dạng của Word for Windows 1.x"
 
@@ -7391,3 +7387,31 @@ msgstr "{n} phần dùng cú pháp không được hỗ trợ và được hiể
 #: ariadne-read/src/markup/mod.rs
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "Không tìm thấy {n} tệp được chèn; nội dung không được hiển thị"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "［对象］"
+msgstr "[Đối tượng]"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "日期、文件名等自动更新的内容没有保存结果，未显示"
+msgstr "Nội dung tự động cập nhật như ngày tháng, tên tệp không có kết quả được lưu nên không được hiển thị"
+
+#: ariadne-read/src/office/prose/wp/mod.rs
+msgid "文档设置了密码，目前无法打开加密的 WordPerfect 文档"
+msgstr "Tài liệu được bảo vệ bằng mật khẩu; hiện chưa thể mở tài liệu WordPerfect đã mã hóa"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "由 WordPerfect 自动生成的编号、日期等内容未显示"
+msgstr "Nội dung do WordPerfect tự động tạo như số thứ tự, ngày tháng không được hiển thị"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "图框中的文字、表格和公式未显示"
+msgstr "Văn bản, bảng và công thức trong khung không được hiển thị"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形设置了密码，无法打开"
+msgstr "Hình vẽ được bảo vệ bằng mật khẩu nên không thể mở"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形中的 PostScript 等部分内容无法显示"
+msgstr "Không thể hiển thị một số phần của hình vẽ, chẳng hạn như nội dung PostScript"

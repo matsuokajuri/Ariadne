@@ -1953,10 +1953,6 @@ msgid "文档中的部分内容不受支持，未显示"
 msgstr "दस्तावेज़ की कुछ सामग्री समर्थित नहीं है और नहीं दिखाई गई है"
 
 #: ariadne-read/src/office/old/word6.rs
-msgid "不支持 Word for DOS 和 Write 的格式"
-msgstr "Word for DOS और Write के फ़ॉर्मेट समर्थित नहीं हैं"
-
-#: ariadne-read/src/office/old/word6.rs
 msgid "不支持 Word for Windows 1.x 的格式"
 msgstr "Word for Windows 1.x का फ़ॉर्मेट समर्थित नहीं है"
 
@@ -7391,3 +7387,31 @@ msgstr "असमर्थित सिंटैक्स वाले {n} अ�
 #: ariadne-read/src/markup/mod.rs
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "शामिल की गई {n} फ़ाइलें नहीं मिलीं, उनकी सामग्री नहीं दिखाई गई है"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "［对象］"
+msgstr "[ऑब्जेक्ट]"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "日期、文件名等自动更新的内容没有保存结果，未显示"
+msgstr "तारीख, फ़ाइल नाम जैसी अपने आप अपडेट होने वाली सामग्री का परिणाम सहेजा नहीं गया है, इसलिए उसे नहीं दिखाया गया है"
+
+#: ariadne-read/src/office/prose/wp/mod.rs
+msgid "文档设置了密码，目前无法打开加密的 WordPerfect 文档"
+msgstr "दस्तावेज़ पासवर्ड से सुरक्षित है; एन्क्रिप्ट किए गए WordPerfect दस्तावेज़ अभी नहीं खोले जा सकते"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "由 WordPerfect 自动生成的编号、日期等内容未显示"
+msgstr "WordPerfect द्वारा अपने आप बनाई गई क्रम संख्या, तारीख आदि सामग्री नहीं दिखाई गई है"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "图框中的文字、表格和公式未显示"
+msgstr "फ़्रेम के भीतर का पाठ, तालिकाएँ और समीकरण नहीं दिखाए गए हैं"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形设置了密码，无法打开"
+msgstr "ग्राफ़िक पासवर्ड से सुरक्षित है और खोला नहीं जा सकता"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形中的 PostScript 等部分内容无法显示"
+msgstr "ग्राफ़िक के कुछ भाग, जैसे PostScript सामग्री, नहीं दिखाए जा सकते"

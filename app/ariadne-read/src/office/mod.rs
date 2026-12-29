@@ -10,7 +10,7 @@ mod crypt;
 pub(crate) mod csv;
 mod depth;
 mod docx;
-mod draw;
+pub(crate) mod draw;
 pub mod exchange;
 mod field;
 mod format;
@@ -34,6 +34,7 @@ mod pdf;
 mod places;
 mod pptx;
 pub mod project;
+pub(crate) mod prose;
 pub mod publisher;
 pub mod records;
 pub mod review;
@@ -180,7 +181,10 @@ fn package(source: &Source) -> Result<xml::Package> {
     xml::Package::open(source.bytes().to_vec()).ok_or_else(broken)
 }
 
-fn make(source: &Source) -> Result<Made> {
+fn make(source: &Arc<Source>) -> Result<Made> {
+    if prose::knows(source) {
+        return docx::convert(prose::convert(source)?).ok_or_else(broken);
+    }
     if hwp::sniff(source.bytes()) {
         return docx::convert(hwp::convert(source.bytes())?).ok_or_else(broken);
     }
@@ -211,7 +215,7 @@ fn make(source: &Source) -> Result<Made> {
 /// 里面是电子表格还是别的，看内容，不信扩展名；看不出来的返回 `None`。
 fn holds_sheet(source: &Source) -> Option<bool> {
     let b = source.bytes();
-    if hwp::sniff(b) {
+    if hwp::sniff(b) || prose::sniff(b) {
         return Some(false);
     }
     if specular_cfb::sniff(b) {
@@ -245,7 +249,8 @@ fn holds_sheet(source: &Source) -> Option<bool> {
 
 /// 是不是 Office 自己的格式；有些软件把网页、文本也叫作 .xls、.doc。
 pub fn is_genuine(b: &[u8]) -> bool {
-    specular_cfb::sniff(b)
+    prose::sniff(b)
+        || specular_cfb::sniff(b)
         || b.starts_with(b"PK")
         || old::sniff(b)
         || odf::sniff(b)
@@ -298,11 +303,30 @@ pub fn is_office(ext: &str) -> bool {
                 | "odg"
                 | "otg"
                 | "fodg"
+                | "sxw"
+                | "stw"
+                | "sxg"
+                | "sxi"
+                | "sti"
+                | "sxd"
+                | "std"
+                | "sxm"
                 | "odf"
                 | "hwp"
                 | "hwpx"
                 | "hwt"
                 | "hwtx"
+                | "wri"
+                | "wpd"
+                | "wp"
+                | "wp4"
+                | "wp5"
+                | "wp6"
+                | "wp7"
+                | "wpw"
+                | "abw"
+                | "zabw"
+                | "awt"
         )
 }
 
@@ -322,6 +346,8 @@ pub fn is_sheet(ext: &str) -> bool {
             | "et"
             | "ett"
             | "ods"
+            | "sxc"
+            | "stc"
             | "ots"
             | "fods"
             | "gnumeric"
@@ -350,8 +376,10 @@ pub(super) fn local_now() -> f64 {
 }
 
 /// 老格式换成的零件，调试时看。
-pub fn parts(source: &Source) -> Result<Vec<(String, Vec<u8>)>> {
-    let p = if hwp::sniff(source.bytes()) {
+pub fn parts(source: &Arc<Source>) -> Result<Vec<(String, Vec<u8>)>> {
+    let p = if prose::knows(source) {
+        prose::convert(source)?
+    } else if hwp::sniff(source.bytes()) {
         hwp::convert(source.bytes())?
     } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
@@ -366,7 +394,7 @@ pub fn parts(source: &Source) -> Result<Vec<(String, Vec<u8>)>> {
 }
 
 /// 换成的网页，调试时看。
-pub fn html(source: &Source) -> Result<String> {
+pub fn html(source: &Arc<Source>) -> Result<String> {
     make(source).map(|m| m.document())
 }
 

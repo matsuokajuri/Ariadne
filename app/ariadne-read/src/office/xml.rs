@@ -481,7 +481,7 @@ fn better(choice: &roxmltree::Node<'_, '_>, spare: Option<&roxmltree::Node<'_, '
 }
 
 /// 断在半路的 XML：最后半个标签不要，没关的标签都关上。
-fn completed(text: &str) -> Option<String> {
+pub fn completed(text: &str) -> Option<String> {
     let mut open: Vec<&str> = Vec::new();
     let mut at = 0;
     let mut end = 0;

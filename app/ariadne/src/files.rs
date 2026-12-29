@@ -125,25 +125,30 @@ pub const PAPER: &[Part] = &[
     part(
         key!("文字文档"),
         key!("文档"),
-        " docx doc docm dotx dotm dot wps wpt rtf odt ott oth odm fodt hwp hwpx hwt hwtx pages ",
+        " docx doc docm dotx dotm dot wps wpt rtf odt ott oth odm fodt sxw stw sxg hwp hwpx hwt hwtx pages wpd wp wp4 \
+wp5 wp6 wri abw zabw ",
     ),
     part(
         key!("表格"),
         key!("表格"),
-        " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods slk dif numbers gnumeric \
+        " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods sxc stc slk dif numbers gnumeric \
 wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     ),
     part(
         key!("幻灯片"),
         key!("幻灯片"),
-        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp key ",
+        " pptx ppt pptm ppsx ppsm pps potx potm pot thmx dps dpt odp otp fodp sxi sti key ",
     ),
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
         " one onetoc2 pub mpp mpt mpx ",
     ),
-    part(key!("绘图和公式"), key!("文档"), " odg otg fodg odf "),
+    part(
+        key!("绘图和公式"),
+        key!("文档"),
+        " odg otg fodg odf sxd std sxm ",
+    ),
     part(
         key!("邮件、日历和名片"),
         key!("文档"),

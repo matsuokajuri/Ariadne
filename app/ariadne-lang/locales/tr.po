@@ -1953,10 +1953,6 @@ msgid "文档中的部分内容不受支持，未显示"
 msgstr "Belgedeki bazı içerikler desteklenmiyor ve gösterilmiyor"
 
 #: ariadne-read/src/office/old/word6.rs
-msgid "不支持 Word for DOS 和 Write 的格式"
-msgstr "Word for DOS ve Write biçimleri desteklenmiyor"
-
-#: ariadne-read/src/office/old/word6.rs
 msgid "不支持 Word for Windows 1.x 的格式"
 msgstr "Word for Windows 1.x biçimi desteklenmiyor"
 
@@ -7391,3 +7387,31 @@ msgstr "{n} bölüm desteklenmeyen bir yazım kullanıyor ve özgün metin olara
 #: ariadne-read/src/markup/mod.rs
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "Eklenen {n} dosya bulunamadı; içeriği gösterilmiyor"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "［对象］"
+msgstr "[Nesne]"
+
+#: ariadne-read/src/office/prose/abw.rs
+msgid "日期、文件名等自动更新的内容没有保存结果，未显示"
+msgstr "Tarih ve dosya adı gibi otomatik güncellenen içeriğin kayıtlı sonucu olmadığından bu içerik gösterilmiyor"
+
+#: ariadne-read/src/office/prose/wp/mod.rs
+msgid "文档设置了密码，目前无法打开加密的 WordPerfect 文档"
+msgstr "Belge parola korumalı; şifrelenmiş WordPerfect belgeleri şu anda açılamıyor"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "由 WordPerfect 自动生成的编号、日期等内容未显示"
+msgstr "WordPerfect tarafından otomatik oluşturulan numara ve tarih gibi içerikler gösterilmiyor"
+
+#: ariadne-read/src/office/prose/wp/five.rs
+msgid "图框中的文字、表格和公式未显示"
+msgstr "Çerçevelerin içindeki metin, tablo ve denklemler gösterilmiyor"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形设置了密码，无法打开"
+msgstr "Grafik parola korumalı olduğundan açılamıyor"
+
+#: ariadne-read/src/wpg/mod.rs
+msgid "图形中的 PostScript 等部分内容无法显示"
+msgstr "Grafiğin PostScript içeriği gibi bazı bölümleri gösterilemiyor"

@@ -59,6 +59,7 @@ mod turn;
 mod typeset;
 mod web;
 pub mod words;
+mod wpg;
 mod xfa;
 
 use std::collections::HashSet;
@@ -317,6 +318,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if solid::is_solid(e) => solid_or_other(source),
         e if path::is_path(e) => path::open(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
+        "wpg" => wpg::open(source),
         "swf" if flash::is_video(source.bytes()) => {
             other(source, Guess::Film).or_else(|| flash::open(source))
         }
@@ -397,7 +399,7 @@ fn office_named(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Sessio
         // 同上：排得粗一点，但看得到。
         return Some(registry().open_as(Arc::clone(source), Format::OpenDocument));
     }
-    if office::is_genuine(source.bytes()) {
+    if office::is_genuine(source.bytes()) || office::prose::knows(source) {
         return Some(office::open(source, ext));
     }
     if office::is_sheet(ext)
@@ -552,6 +554,11 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         .chain(lost)
         .chain(pictures)
         .collect()
+}
+
+/// 内容不对，解不下去。
+fn broken() -> specular_decode::DecodeError {
+    specular_decode::DecodeError::Malformed("broken data".into())
 }
 
 /// 文件断在半路，没下载完或者没拷完。
