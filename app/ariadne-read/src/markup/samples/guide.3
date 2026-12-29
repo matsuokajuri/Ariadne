@@ -1,0 +1,98 @@
+.\"	$OpenBSD$
+.Dd $Mdocdate: June 7 2024 $
+.Dt GUIDE 3
+.Os
+.Sh NAME
+.Nm guide ,
+.Nm guide_open
+.Nd find the way through a Field
+.Sh LIBRARY
+.Lb libc
+.Sh SYNOPSIS
+.In guide.h
+.Ft int
+.Fn guide "const char *path" "int flags"
+.Ft "struct way *"
+.Fo guide_open
+.Fa "const char *path"
+.Fa "size_t len"
+.Fc
+.Nm guide
+.Op Fl abc
+.Op Fl o Ar file
+.Ar
+.Sh DESCRIPTION
+The
+.Nm
+utility reads
+.Pa /etc/guide.conf ,
+then
+.Dq Li quoted
+words
+.Pq see Xr open 3 .
+A flag
+.Fl Fl long Ns = Ns Ar value
+and
+.Oo
+.Fl x
+.Oc .
+.Pp
+Options:
+.Bl -tag -width indent -compact
+.It Fl a , Fl Fl all
+Everything:
+.Bl -bullet
+.It
+one
+.It
+two
+.El
+.It Xo
+.Fl s
+.Ar size
+.Xc
+Of that size.
+.El
+.Bl -enum
+.It
+first
+.It
+second
+.El
+.Bl -column "Name" "Value"
+.It Sy Name Ta Sy Value
+.It Em a Ta 1
+.El
+.Bd -literal -offset indent
+int main(void);
+	x < y
+.Ed
+.D1 Fl a Ar b
+.Ss Errors
+.Rv -std guide
+.Bl -tag -width Er
+.It Bq Er ENOENT
+Not there; see
+.Sx DESCRIPTION .
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Rs
+.%A A. Writer
+.%A B. Other
+.%T A Paper
+.%J Journal
+.%D 1999
+.Re
+.Sh STANDARDS
+.St -p1003.1-2008
+and
+.St -ansiC .
+.Sh HISTORY
+Came with
+.Bx 4.4
+and
+.Fx 5.0 .
+.An Someone Aq Mt someone@example.org
+.Lk https://example.org/ "the site"

@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<project name="Bridge" company="Field" manager="A. Writer" phase="" project-start="20240603T000000Z" mrproject-version="2" calendar="1">
+  <properties/>
+  <calendars>
+    <day-types>
+      <day-type id="0" name="Working" description=""/>
+      <day-type id="1" name="Nonworking" description=""/>
+      <day-type id="2" name="Use base" description=""/>
+    </day-types>
+    <calendar id="1" name="Default">
+      <default-week mon="0" tue="0" wed="0" thu="0" fri="0" sat="1" sun="1"/>
+      <overridden-day-types>
+        <overridden-day-type id="0"><interval start="0800" end="1200"/><interval start="1300" end="1700"/></overridden-day-type>
+      </overridden-day-types>
+      <days><day date="20240608" type="day-type" id="0"/></days>
+    </calendar>
+  </calendars>
+  <tasks>
+    <task id="1" name="Piers" note="" work="144000" duration="144000" start="20240603T000000Z" end="20240607T170000Z" work-start="20240603T080000Z" percent-complete="0" priority="0" type="normal" scheduling="fixed-work">
+      <task id="2" name="Dig" note="Mind the gap" work="86400" duration="86400" start="20240603T000000Z" end="20240605T170000Z" work-start="20240603T080000Z" percent-complete="40" priority="0" type="normal" scheduling="fixed-work">
+        <constraint type="start-no-earlier-than" time="20240603T000000Z"/>
+      </task>
+      <task id="3" name="Lay stones" note="" work="57600" duration="57600" start="20240605T170000Z" end="20240607T170000Z" work-start="20240606T080000Z" percent-complete="0" priority="0" type="normal" scheduling="fixed-work">
+        <predecessors><predecessor id="1" predecessor-id="2" type="FS" lag="28800"/></predecessors>
+      </task>
+    </task>
+    <task id="4" name="Open" note="" work="0" start="20240607T170000Z" end="20240607T170000Z" percent-complete="0" priority="0" type="milestone" scheduling="fixed-work"/>
+  </tasks>
+  <resource-groups><group id="1" name="Builders" admin-name="" admin-phone="" admin-email=""/></resource-groups>
+  <resources><resource group="1" id="1" name="Mason" short-name="MA" type="1" units="0" email="mason@example.org" note="" std-rate="30"/></resources>
+  <allocations><allocation task-id="2" resource-id="1" units="100"/></allocations>
+</project>

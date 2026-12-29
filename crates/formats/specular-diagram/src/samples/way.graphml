@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml" xmlns:yed="http://www.yworks.com/xml/yed/3">
+  <key for="node" id="d6" yfiles.type="nodegraphics"/>
+  <key for="graphml" id="d7" yfiles.type="resources"/>
+  <key for="edge" id="d10" yfiles.type="edgegraphics"/>
+  <graph edgedefault="directed" id="G">
+    <node id="n0"><data key="d6"><y:ShapeNode>
+      <y:Geometry height="40.0" width="100.0" x="100.0" y="0.0"/><y:Fill color="#FFCC00" transparent="false"/><y:BorderStyle color="#000000" raised="false" type="line" width="1.0"/>
+      <y:NodeLabel alignment="center" fontFamily="Dialog" fontSize="12" fontStyle="bold" hasBackgroundColor="false" hasLineColor="false" height="18.7" textColor="#000000" visible="true" width="30.0" x="35.0" y="10.6">Start<y:LabelModel><y:SmartNodeLabelModel distance="4.0"/></y:LabelModel></y:NodeLabel>
+      <y:Shape type="roundrectangle"/></y:ShapeNode></data></node>
+    <node id="n1" yfiles.foldertype="group"><data key="d6"><y:ProxyAutoBoundsNode><y:Realizers active="0">
+      <y:GroupNode><y:Geometry height="150.0" width="240.0" x="30.0" y="100.0"/><y:Fill color="#F5F5F5" transparent="false"/><y:BorderStyle color="#000000" type="dashed" width="1.0"/><y:NodeLabel alignment="right" backgroundColor="#EBEBEB" fontFamily="Dialog" fontSize="15" fontStyle="plain" hasLineColor="false" height="22.4" textColor="#000000" visible="true" width="240.0" x="0.0" y="0.0">Group</y:NodeLabel><y:Shape type="roundrectangle"/></y:GroupNode>
+      <y:GroupNode><y:Geometry height="50.0" width="50.0" x="0.0" y="60.0"/><y:NodeLabel visible="true" height="20" width="50" x="0" y="0">Folded</y:NodeLabel></y:GroupNode>
+    </y:Realizers></y:ProxyAutoBoundsNode></data>
+      <graph edgedefault="directed" id="n1:">
+        <node id="n1::n0"><data key="d6"><y:GenericNode configuration="com.yworks.flowchart.decision"><y:Geometry height="60.0" width="80.0" x="110.0" y="150.0"/><y:Fill color="#E8EEF7" color2="#B7C9E3" transparent="false"/><y:BorderStyle color="#000000" type="line" width="1.0"/><y:NodeLabel height="18.7" width="30" x="25" y="20">Left?</y:NodeLabel></y:GenericNode></data></node>
+      </graph></node>
+    <node id="n2"><data key="d6"><y:UMLClassNode><y:Geometry height="90.0" width="120.0" x="340.0" y="100.0"/><y:Fill color="#FFFFFF" transparent="false"/><y:BorderStyle color="#000000" type="line" width="1.0"/><y:NodeLabel fontSize="13" fontStyle="bold" height="19.9" width="50" x="35" y="3">Way</y:NodeLabel><y:UML clipContent="true" constraint="" stereotype="" use3DEffect="false"><y:AttributeLabel>+ length: int
+- sign: String</y:AttributeLabel><y:MethodLabel>+ walk()</y:MethodLabel></y:UML></y:UMLClassNode></data></node>
+    <node id="n3"><data key="d6"><y:SVGNode><y:Geometry height="48.0" width="48.0" x="376.0" y="240.0"/><y:Fill hasColor="false" transparent="false"/><y:BorderStyle hasColor="false" type="line" width="1.0"/><y:NodeLabel height="18" width="30" x="9" y="52">Tree</y:NodeLabel><y:SVGModel svgBoundsPolicy="0"><y:SVGContent refid="1"/></y:SVGModel></y:SVGNode></data></node>
+    <edge id="e0" source="n0" target="n1::n0"><data key="d10"><y:PolyLineEdge><y:Path sx="0.0" sy="0.0" tx="0.0" ty="0.0"/><y:LineStyle color="#000000" type="line" width="1.0"/><y:Arrows source="none" target="standard"/><y:EdgeLabel height="18.7" width="40" x="4.0" y="20.0">then</y:EdgeLabel><y:BendStyle smoothed="false"/></y:PolyLineEdge></data></edge>
+    <edge id="e1" source="n1::n0" target="n2"><data key="d10"><y:PolyLineEdge><y:Path sx="0.0" sy="0.0" tx="0.0" ty="0.0"><y:Point x="300.0" y="180.0"/><y:Point x="300.0" y="145.0"/></y:Path><y:LineStyle color="#FF0000" type="dashed" width="2.0"/><y:Arrows source="white_diamond" target="delta"/><y:BendStyle smoothed="true"/></y:PolyLineEdge></data></edge>
+    <edge id="e2" source="n2" target="n3"><data key="d10"><y:PolyLineEdge><y:Path sx="0.0" sy="0.0" tx="0.0" ty="0.0"/><y:LineStyle color="#000000" type="line" width="1.0"/><y:Arrows source="none" target="crows_foot_many"/><y:BendStyle smoothed="false"/></y:PolyLineEdge></data></edge>
+    <edge id="e3" source="n0" target="n0"/>
+  </graph>
+  <data key="d7"><y:Resources><y:Resource id="1" type="java.lang.String">&lt;svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"&gt;&lt;path d="M24 4L44 34H4Z" fill="#2a7"/&gt;&lt;rect x="21" y="34" width="6" height="10" fill="#852"/&gt;&lt;/svg&gt;</y:Resource></y:Resources></data>
+</graphml>

@@ -33,6 +33,7 @@ pub mod old;
 pub mod onenote;
 mod pdf;
 mod places;
+pub mod plans;
 mod pptx;
 pub mod project;
 pub(crate) mod prose;

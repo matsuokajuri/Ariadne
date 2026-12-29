@@ -142,7 +142,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 pub indd indt mpp mpt mpx ",
+        " one onetoc2 pub indd indt mpp mpt mpx xer gan planner ",
     ),
     part(
         key!("绘图和公式"),
@@ -180,7 +180,7 @@ sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa ",
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
+        " dwg dxf dwt dws dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
 mmd mermaid plt hpgl ",
     ),
     part(
@@ -215,7 +215,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown rst adoc asciidoc org textile wiki mediawiki pod log nfo diz tex bib ini ",
+        " txt text md markdown rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex bib ini ",
     ),
     part(
         key!("数据"),

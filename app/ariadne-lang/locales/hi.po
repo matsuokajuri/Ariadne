@@ -7476,3 +7476,7 @@ msgstr "{n} ड्रॉइंग शीट नहीं दिखाई गई�
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n} ऑब्जेक्ट अन्य फ़ाइलों से जुड़े हैं और नहीं दिखाए गए"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "हाइपरलिंक"

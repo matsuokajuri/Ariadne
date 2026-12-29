@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8/API/BusinessObjects" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Currency><Id>USD</Id><Name>US Dollar</Name><ObjectId>1</ObjectId><Symbol>$</Symbol><DecimalPlaces>2</DecimalPlaces></Currency>
+  <Calendar><HoursPerDay>8</HoursPerDay><Name>Usual</Name><ObjectId>5</ObjectId>
+    <StandardWorkWeek>
+      <StandardWorkHours><DayOfWeek>Sunday</DayOfWeek><WorkTime xsi:nil="true"/></StandardWorkHours>
+      <StandardWorkHours><DayOfWeek>Monday</DayOfWeek><WorkTime><Start>08:00:00</Start><Finish>16:59:00</Finish></WorkTime></StandardWorkHours>
+      <StandardWorkHours><DayOfWeek>Friday</DayOfWeek><WorkTime xsi:nil="true"/></StandardWorkHours>
+    </StandardWorkWeek>
+    <HolidayOrExceptions><HolidayOrException><Date>2024-06-10T00:00:00</Date><WorkTime xsi:nil="true"/></HolidayOrException></HolidayOrExceptions>
+  </Calendar>
+  <ActivityCode><CodeTypeName>Crew</CodeTypeName><CodeValue>N</CodeValue><Description>North</Description><ObjectId>7</ObjectId></ActivityCode>
+  <Resource><Id>MA</Id><Name>Mason</Name><ObjectId>3</ObjectId><ResourceType>Labor</ResourceType></Resource>
+  <Project>
+    <ActivityDefaultCalendarObjectId>5</ActivityDefaultCalendarObjectId>
+    <Id>BRG</Id><Name>Bridge</Name><ObjectId>9</ObjectId>
+    <PlannedStartDate>2024-06-03T08:00:00</PlannedStartDate>
+    <WBS><Code>B</Code><Name>Deck</Name><ObjectId>20</ObjectId><ParentObjectId xsi:nil="true"/><SequenceNumber>20</SequenceNumber></WBS>
+    <WBS><Code>A</Code><Name>Piers</Name><ObjectId>15</ObjectId><ParentObjectId xsi:nil="true"/><SequenceNumber>10</SequenceNumber></WBS>
+    <Activity><Code><TypeObjectId>1</TypeObjectId><ValueObjectId>7</ValueObjectId></Code><CalendarObjectId>5</CalendarObjectId><FinishDate>2024-06-06T17:00:00</FinishDate><Id>A1000</Id><Name>Dig</Name><ObjectId>100</ObjectId><PercentComplete>0.25</PercentComplete><PlannedDuration>32</PlannedDuration><PlannedLaborUnits>32</PlannedLaborUnits><PlannedLaborCost>960</PlannedLaborCost><ActualStartDate>2024-06-03T08:00:00</ActualStartDate><StartDate>2024-06-03T08:00:00</StartDate><Status>In Progress</Status><Type>Task Dependent</Type><WBSObjectId>15</WBSObjectId></Activity>
+    <Activity><CalendarObjectId>5</CalendarObjectId><FinishDate>2024-06-20T17:00:00</FinishDate><Id>B1000</Id><Name>Open</Name><ObjectId>101</ObjectId><PlannedDuration>0</PlannedDuration><PrimaryConstraintType>Finish On or Before</PrimaryConstraintType><PrimaryConstraintDate>2024-06-20T17:00:00</PrimaryConstraintDate><Status>Not Started</Status><Type>Finish Milestone</Type><WBSObjectId>20</WBSObjectId></Activity>
+    <ActivityNote><ActivityObjectId>100</ActivityObjectId><RawTextNote>Mind the gap</RawTextNote></ActivityNote>
+    <Relationship><Lag>8</Lag><PredecessorActivityObjectId>100</PredecessorActivityObjectId><SuccessorActivityObjectId>101</SuccessorActivityObjectId><Type>Finish to Start</Type></Relationship>
+    <ResourceAssignment><ActivityObjectId>100</ActivityObjectId><PlannedUnits>32</PlannedUnits><PlannedUnitsPerTime>1</PlannedUnitsPerTime><ResourceObjectId>3</ResourceObjectId></ResourceAssignment>
+  </Project>
+</APIBusinessObjects>

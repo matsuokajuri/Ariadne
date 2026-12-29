@@ -375,6 +375,12 @@ FileExtensions:
   - drawio
   - dio
   - excalidraw
+  - bpmn
+  - dmn
+  - graphml
+  - gexf
+  - dia
+  - tldr
   - lottie
   - swf
   - dvi
@@ -517,12 +523,6 @@ FileExtensions:
   - mka
   - webm
   - mts
-  - m2ts
-  - ts
-  - m2t
-  - tod
-  - trp
-  - tp
 Commands:
   - specular
 Installers:

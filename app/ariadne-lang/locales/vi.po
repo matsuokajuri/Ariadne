@@ -7476,3 +7476,7 @@ msgstr "{n} tờ bản vẽ không được hiển thị"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n} đối tượng liên kết đến tệp khác nên không được hiển thị"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "Siêu liên kết"

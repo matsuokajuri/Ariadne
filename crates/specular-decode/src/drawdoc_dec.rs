@@ -282,9 +282,10 @@ impl Decoder for OdfDecoder {
     }
 }
 
-// ----- draw.io and Excalidraw --------------------------------------------------------------
+// ----- Diagrams ----------------------------------------------------------------------------
 
-/// draw.io (`.drawio`, `.dio`) and Excalidraw (`.excalidraw`) diagrams, drawn cleanly.
+/// Diagrams read by `specular-diagram`, drawn cleanly: draw.io, Excalidraw, BPMN and DMN,
+/// graphs with a layout, Dia and tldraw.
 pub struct DiagramDecoder(pub Format);
 
 impl Decoder for DiagramDecoder {
@@ -294,6 +295,10 @@ impl Decoder for DiagramDecoder {
     fn probe(&self, head: &[u8]) -> bool {
         match self.0 {
             Format::Drawio => specular_diagram::is_drawio(head),
+            Format::Bpmn => specular_diagram::is_bpmn(head),
+            Format::Graph => specular_diagram::is_graph(head),
+            Format::Dia => specular_diagram::is_dia(head),
+            Format::Tldraw => specular_diagram::is_tldraw(head),
             _ => specular_diagram::is_excalidraw(head),
         }
     }
@@ -303,6 +308,10 @@ impl Decoder for DiagramDecoder {
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
             Format::Drawio => &["drawio", "dio"],
+            Format::Bpmn => &["bpmn", "dmn"],
+            Format::Graph => &["graphml", "gexf"],
+            Format::Dia => &["dia"],
+            Format::Tldraw => &["tldr"],
             _ => &["excalidraw"],
         }
     }
@@ -310,16 +319,23 @@ impl Decoder for DiagramDecoder {
         let data = source.bytes();
         let d = match self.0 {
             Format::Drawio => specular_diagram::open_drawio(data, Some(image_decoder())),
+            Format::Bpmn => specular_diagram::open_bpmn(data),
+            Format::Graph => specular_diagram::open_graph(data, Some(image_decoder())),
+            Format::Dia => specular_diagram::open_dia(data),
+            Format::Tldraw => specular_diagram::open_tldraw(data, Some(image_decoder())),
             _ => specular_diagram::open_excalidraw(data, Some(image_decoder())),
         }
         .map_err(|e| match e {
             specular_diagram::Error::Unsupported(s) => DecodeError::Unsupported(s),
             e => DecodeError::Malformed(e.to_string()),
         })?;
-        let what = if self.0 == Format::Drawio {
-            "draw.io diagram"
-        } else {
-            "Excalidraw scene"
+        let what = match self.0 {
+            Format::Drawio => "draw.io diagram",
+            Format::Bpmn => "BPMN or DMN model",
+            Format::Graph => "graph",
+            Format::Dia => "Dia diagram",
+            Format::Tldraw => "tldraw file",
+            _ => "Excalidraw scene",
         };
         let summary = format!(
             "{what}: {} shapes, {} connectors{}{}",

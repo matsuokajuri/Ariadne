@@ -7476,3 +7476,7 @@ msgstr "{n} lembar gambar teknik tidak ditampilkan"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n} objek tertaut ke file lain dan tidak ditampilkan"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "Hyperlink"

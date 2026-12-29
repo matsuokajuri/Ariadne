@@ -42,6 +42,12 @@ pub fn is_drawio(d: &[u8]) -> bool {
     t.starts_with("<mxfile") || t.starts_with("<mxGraphModel")
 }
 
+/// The outline of one of draw.io's own shapes and the lines over it, `w` by `h` from the origin.
+pub(crate) fn outline(name: &str, style: &str, w: f64, h: f64) -> Option<(BezPath, BezPath)> {
+    let f = figure(name, &Style::parse(style, false), w, h)?;
+    Some((f.body, f.lines))
+}
+
 /// An `mxGeometry`.
 #[derive(Default)]
 struct Geometry {

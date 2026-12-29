@@ -7476,3 +7476,7 @@ msgstr "図面シート {n} 枚は表示されていません"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "他のファイルへのリンクである {n} 個のオブジェクトは表示されていません"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "ハイパーリンク"

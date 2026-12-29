@@ -133,6 +133,8 @@ pub struct Task {
     /// An empty row; nothing else is set.
     pub blank: bool,
     pub name: String,
+    /// What people call it by, where that is not the number of its row.
+    pub code: String,
     pub wbs: String,
     /// Has tasks under it.
     pub summary: bool,

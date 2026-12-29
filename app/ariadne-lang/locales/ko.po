@@ -7476,3 +7476,7 @@ msgstr "도면 시트 {n}장이 표시되지 않았습니다"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "다른 파일에 연결된 개체 {n}개가 표시되지 않았습니다"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "하이퍼링크"

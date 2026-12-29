@@ -483,6 +483,14 @@ pub enum Format {
     Drawio,
     /// Excalidraw scenes (`.excalidraw`).
     Excalidraw,
+    /// BPMN processes and DMN decisions (`.bpmn`, `.dmn`), as they are drawn in the file.
+    Bpmn,
+    /// Graphs with a layout: yEd's GraphML, GML, GEXF.
+    Graph,
+    /// Dia diagrams (`.dia`).
+    Dia,
+    /// tldraw's files (`.tldr`).
+    Tldraw,
     /// Lottie animations (Bodymovin `.json` by content, `.lottie` packages).
     Lottie,
     /// Flash movies (`.swf`), their first frame.
@@ -1288,6 +1296,10 @@ impl Format {
                     | Format::Type1Font
                     | Format::Drawio
                     | Format::Excalidraw
+                    | Format::Bpmn
+                    | Format::Graph
+                    | Format::Dia
+                    | Format::Tldraw
                     | Format::Swf
                     | Format::Dvi
                     | Format::Epub
@@ -1471,6 +1483,10 @@ impl Format {
             Format::Notebook => "Jupyter notebook",
             Format::Drawio => "draw.io",
             Format::Excalidraw => "Excalidraw",
+            Format::Bpmn => "BPMN",
+            Format::Graph => "GraphML",
+            Format::Dia => "Dia",
+            Format::Tldraw => "tldraw",
             Format::Lottie => "Lottie",
             Format::Swf => "Flash",
             Format::Mol2 => "MOL2",
@@ -2914,6 +2930,12 @@ impl Default for Registry {
                 // draw.io by its mxfile / mxGraphModel root; Excalidraw by "type": "excalidraw".
                 Box::new(drawdoc_dec::DiagramDecoder(Format::Drawio)),
                 Box::new(drawdoc_dec::DiagramDecoder(Format::Excalidraw)),
+                // BPMN and DMN by their namespaces, graphs by those of yFiles and GEXF or
+                // GML's "graph [", Dia by its own (in gzip), tldraw by its version key.
+                Box::new(drawdoc_dec::DiagramDecoder(Format::Bpmn)),
+                Box::new(drawdoc_dec::DiagramDecoder(Format::Graph)),
+                Box::new(drawdoc_dec::DiagramDecoder(Format::Dia)),
+                Box::new(drawdoc_dec::DiagramDecoder(Format::Tldraw)),
                 // Lottie: a JSON object starting with "v", "fr", "ip", "op", "w", "h", or a
                 // ZIP with manifest.json and animations/.
                 Box::new(lottie_dec::LottieDecoder),

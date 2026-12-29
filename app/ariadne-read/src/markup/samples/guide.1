@@ -1,0 +1,139 @@
+.\" Automatically made; never shown
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent-level +1
+..
+.de UNINDENT
+. RE
+.nr rst2man-indent-level -1
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve
+.ft R
+.fi
+..
+.ds Aq \(aq
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.if t \{\
+.  ds never shown
+never shown
+.\}
+.ie n \{\
+.ds -- \(*W-
+.ds L" ""
+.\}
+.el \{\
+.ds L" ``
+never shown
+.\}
+.tr \(*W-
+.de Twice
+\\$1 and \\$1 again (\\n(.$)
+.if \\n(.$>1 .B \\$2
+..
+.TH GUIDE 1 "2024-06-07" "Field 2.1" "Field Tools Manual"
+.SH NAME
+guide \- all of \fBman\fP in one page
+.SH SYNOPSIS
+.B guide
+[\fB\-v\fR] [\fB\-o\fR \fIfile\fR]
+.IR name ...
+.br
+.BR guide " " \-\-help
+.SH "FIRST PART"
+Plain words with \*(Aqquotes\*(Aq, a dash \*(-- here, \(co 2024, caf\('e, na\[u0069_0308]ve,
+x\u2\d and \fBbold\fP, \fIlean \fBboth\fP words\fR. See
+.BR open (3)
+and
+.BR absent (3),
+or https://example.com/a_b.
+.Twice word more
+.PP
+Joined\c
+\&-up words.
+.UR https://example.org/
+the site
+.UE .
+.MT someone@example.org
+.ME
+.SS Options
+.TP
+.BR \-v ", " \-\-verbose
+Say more.
+.TP
+.BI \-o " file"
+Write to
+.IR file .
+.IP
+A second paragraph.
+.RS
+.IP \(bu 2
+one
+.IP \(bu 2
+two
+.RE
+.TP
+.B \-a
+.TQ
+.B \-\-all
+Everything.
+.PP
+Steps:
+.IP 1. 4
+first
+.IP 2. 4
+second
+.PP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft C
+if (a < b)
+	return\ \e;
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+from another tool
+.RE
+.Vb 1
+\&  verbatim line
+.Ve
+.TS
+allbox tab(:);
+lb cb s
+l r l
+l n l.
+Field:Unit
+_
+length:1:T{
+.B long
+cell
+T}
+width:2:\^
+.TE
+.if '\*(Aq'x' never shown
+.if !'a'b' Compared.
+.if (\n(.H*2=48)&(1>0) Counted.
+.ig
+never shown
+..
+.EQ
+x sup 2
+.EN

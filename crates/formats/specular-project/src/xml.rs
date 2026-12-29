@@ -375,6 +375,7 @@ impl Reader {
         let baseline = baseline.find(|b| b.int("Number").unwrap_or(0) == 0);
         let custom = el.all("ExtendedAttribute").filter_map(|a| self.custom(a));
         self.plan.tasks.push(Task {
+            code: String::new(),
             uid,
             id,
             level: level.clamp(1, i32::from(u16::MAX)) as u16,

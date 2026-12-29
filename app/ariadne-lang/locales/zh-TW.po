@@ -7476,3 +7476,7 @@ msgstr "{n} 張工程圖紙未顯示"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n} 個物件連結到其他檔案，未顯示"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "超連結"

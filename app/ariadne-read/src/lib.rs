@@ -371,8 +371,14 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "webarchive" => saved::open_webarchive(source),
         "maff" => Some(saved::open_maff(source)),
         _ if plist::is_binary(source.bytes()) => saved::open_list(source),
+        // 也是 ProjectLibre 的计划，Java 写的。
+        "pod" if source.bytes().starts_with(&[0xac, 0xed]) => office::project::open(source),
         e if markup::Kind::of(e).is_some() => markup::open(source, markup::Kind::of(e)?),
         "mmd" | "mermaid" => mermaid::open(source),
+        "bpmn" | "dmn" => drawn_or_text(source, Format::Bpmn),
+        "graphml" | "gexf" => drawn_or_text(source, Format::Graph),
+        // 多半是地图；写成 graph [ … ] 的是图。
+        "gml" => drawn_or_text(source, Format::Graph),
         "one" | "onetoc2" => office::onenote::open(source),
         // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
         "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda" | "rdata" => {
@@ -387,7 +393,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef") => mail::open(source, e),
         "p7m" => Some(mail::open_sealed(source)),
         _ if mail::is_packed(source.bytes()) => mail::open(source, "tnef"),
-        "mpp" | "mpt" | "mpx" => office::project::open(source),
+        "mpp" | "mpt" | "mpx" | "xer" | "gan" | "planner" | "mrproject" => {
+            office::project::open(source)
+        }
         "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" | "umd" | "snb" | "fb3"
         | "tcr" => book::open(source),
         // 多半是蛋白质的结构，也可能是 Palm 上的书。
@@ -396,6 +404,15 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
         _ if postscript::is_postscript(source) => postscript::open(source),
         _ => None,
+    }
+}
+
+/// 图表：文件里写了怎么摆的画出来，只写了内容的照原文显示。
+fn drawn_or_text(source: &Arc<Source>, format: Format) -> Option<Result<Arc<dyn Session>>> {
+    match registry().open_as(Arc::clone(source), format) {
+        Err(DecodeError::Unsupported(_)) => as_text(source),
+        Err(_) => None,
+        ok => Some(ok),
     }
 }
 

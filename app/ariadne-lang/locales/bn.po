@@ -7476,3 +7476,7 @@ msgstr "{n}টি নকশার পাতা দেখানো হয়ন�
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n}টি অবজেক্ট অন্য ফাইলের সঙ্গে যুক্ত, তাই দেখানো হয়নি"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "হাইপারলিংক"

@@ -441,6 +441,7 @@ fn one_task(
         _ => (8, 0x20),
     };
     Task {
+        code: String::new(),
         uid: f.owner,
         id: f.int(task::ID).unwrap_or(0),
         level: f.short(task::LEVEL).unwrap_or(1).max(1).cast_unsigned(),

@@ -1,9 +1,10 @@
-//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD。
+//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD、手册页。
 //!
 //! 各自换成网页的写法，和 Markdown 走同一条路排版：图片读旁边的文件，代码着色，公式交给 Edge，
 //! 网上的东西一概不取。认不得的写法照原文写出来，并且说有几处。
 
 mod adoc;
+mod man;
 mod org;
 mod pod;
 mod rst;
@@ -37,6 +38,7 @@ pub enum Kind {
     Textile,
     Wiki,
     Pod,
+    Man,
 }
 
 impl Kind {
@@ -48,6 +50,14 @@ impl Kind {
             "textile" => Kind::Textile,
             "wiki" | "mediawiki" => Kind::Wiki,
             "pod" => Kind::Pod,
+            "man" | "mdoc" | "roff" | "troff" | "nroff" => Kind::Man,
+            // 手册的第几节：1、3p、3pm。
+            _ if ext.len() <= 5
+                && ext.starts_with(|c: char| ('1'..='9').contains(&c))
+                && ext[1..].chars().all(|c| c.is_ascii_lowercase()) =>
+            {
+                Kind::Man
+            }
             _ => return None,
         })
     }
@@ -60,6 +70,7 @@ impl Kind {
             Kind::Textile => "Textile",
             Kind::Wiki => "MediaWiki",
             Kind::Pod => "POD",
+            Kind::Man => "man",
         }
     }
 }
@@ -67,6 +78,9 @@ impl Kind {
 /// 不是文字的返回 `None`。
 pub fn open(source: &Arc<Source>, kind: Kind) -> Option<Result<Arc<dyn Session>>> {
     let file = plain::source_file(source, false).ok()?;
+    if kind == Kind::Man && !man::is(&file.head_text(1 << 16)) {
+        return None;
+    }
     let text = file.head_text(usize::MAX);
     // 公式先当作排得了；没有 Edge 时再照原文写一遍。
     let made = page(source, kind, &text, Formulas::MathMl);
@@ -103,11 +117,16 @@ fn page(source: &Arc<Source>, kind: Kind, text: &str, how: Formulas) -> Result<M
         left.set(left.get().checked_sub(1)?);
         beside(source.path(), rel)
     };
+    let there = |rel: &str| {
+        !rel.contains([':', '\0'])
+            && (source.path().parent()).is_some_and(|p| p.join(rel).is_file())
+    };
     let page = page_of(source, &|load| {
         let mut tex = Tex::default();
         let mut desk = Desk {
             w: Writer::new(load, how, &mut tex),
             near: &near,
+            there: &there,
             raw: 0,
             lost: 0,
         };
@@ -135,6 +154,7 @@ fn body(kind: Kind, text: &str, desk: &mut Desk) -> String {
         Kind::Textile => textile::write(text, desk),
         Kind::Wiki => wiki::write(text, desk),
         Kind::Pod => pod::write(text, desk),
+        Kind::Man => man::write(text, desk),
     }
 }
 
@@ -157,6 +177,8 @@ fn beside(own: &Path, rel: &str) -> Option<String> {
 struct Desk<'a> {
     w: Writer<'a>,
     near: &'a dyn Fn(&str) -> Option<String>,
+    /// 旁边有没有这份文件。
+    there: &'a dyn Fn(&str) -> bool,
     /// 照原文写出来的有几处。
     raw: usize,
     /// 引用的文件，几个没有找到。

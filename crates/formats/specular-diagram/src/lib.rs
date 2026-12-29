@@ -8,18 +8,32 @@
 //!   their box and counted. Hidden layers and folded groups stay hidden.
 //! - Excalidraw (`.excalidraw`): JSON elements: rectangles, ellipses, diamonds, lines,
 //!   arrows, free drawing, text, images (from the file's own data URLs) and frames.
+//! - BPMN and DMN (`.bpmn`, `.dmn`): the drawings kept beside the model, and a page for each
+//!   decision table.
+//! - Graphs whose nodes have places: GraphML of yEd, GML and GEXF.
+//! - Dia (`.dia`): XML, often in gzip.
+//! - tldraw (`.tldr`): JSON records.
 //!
 //! Nothing is fetched: pictures linked by URL are left out and counted.
 
+mod bpmn;
+mod dia;
 mod drawio;
 mod excalidraw;
+mod graphs;
 mod heads;
+mod pen;
 mod rich;
+mod tldraw;
 
 use specular_drawpage::{Affine, HAlign, Op, Page, Paint, Paragraph, Rgba, Run, TextBlock, VAlign};
 
+pub use bpmn::{is_bpmn, open_bpmn};
+pub use dia::{is_dia, open_dia};
 pub use drawio::{is_drawio, open_drawio};
 pub use excalidraw::{is_excalidraw, open_excalidraw};
+pub use graphs::{is_graph, open_graph};
+pub use tldraw::{is_tldraw, open_tldraw};
 
 /// Why a diagram was not read.
 #[derive(Debug, Clone, PartialEq, Eq)]

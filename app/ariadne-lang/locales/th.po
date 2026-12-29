@@ -7476,3 +7476,7 @@ msgstr "ไม่ได้แสดงแผ่นแบบ {n} แผ่น"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "วัตถุ {n} รายการลิงก์ไปยังไฟล์อื่นและไม่ได้แสดง"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "ไฮเปอร์ลิงก์"

@@ -8,6 +8,7 @@ fn made(kind: Kind, text: &str) -> (String, usize, usize) {
     let mut desk = Desk {
         w: Writer::new(&none, Formulas::Source, &mut tex),
         near: &near,
+        there: &|rel| rel == "../man3/open.3",
         raw: 0,
         lost: 0,
     };
@@ -52,6 +53,8 @@ fn samples_come_out_whole() {
         (Kind::Textile, include_str!("samples/guide.textile"), 0, 0),
         (Kind::Wiki, include_str!("samples/guide.wiki"), 1, 0),
         (Kind::Pod, include_str!("samples/guide.pod"), 0, 0),
+        (Kind::Man, include_str!("samples/guide.1"), 1, 0),
+        (Kind::Man, include_str!("samples/guide.3"), 0, 0),
     ] {
         let (html, r, l) = made(kind, text);
         sound(&html);
@@ -59,6 +62,111 @@ fn samples_come_out_whole() {
         assert!(!html.contains("never shown"), "{html}");
         has(&html, &["Field", "<li>", "<h2>"]);
     }
+}
+
+#[test]
+fn manual_pages() {
+    let (html, ..) = made(Kind::Man, include_str!("samples/guide.1"));
+    has(
+        &html,
+        &[
+            "<h1>GUIDE(1)</h1>\n<p>Field Tools Manual</p>",
+            "<b>guide</b> [<b>-v</b>] [<b>-o</b> <em>file</em>] <em>name</em>...<br/>",
+            "'quotes', a dash -- here, \u{a9} 2024, caf\u{e9}, nai\u{308}ve, x<sup>2</sup>",
+            "<b>bold</b>, <em>lean </em><b>both</b><em> words</em>. See",
+            "<a class=\"link\" href=\"beside:../man3/open.3\"><b>open</b>(3)</a>",
+            "<b>absent</b>(3), or <a class=\"link\" href=\"https://example.com/a_b\">",
+            "word and word again (2) <b>more</b></p>",
+            "Joined-up words. <a class=\"link\" href=\"https://example.org/\">the site</a>.",
+            "<a class=\"link\" href=\"mailto:someone@example.org\">someone@example.org</a>",
+            "<dt><b>-v</b>, <b>--verbose</b></dt><dd>Say more.</dd>",
+            "<p>A second paragraph.</p>\n<ul><li>one",
+            "<dt><b>-a</b></dt><dt><b>--all</b></dt><dd>Everything.</dd>",
+            "<ol><li value=\"1\">first",
+            "<pre>if (a &lt; b)\n        return\u{a0}\\;</pre>",
+            "<ul><li>from another tool",
+            "<pre>  verbatim line</pre>",
+            "<th><b>Field</b></th><th colspan=\"2\"",
+            "rowspan=\"2\"><b>long</b> cell</td>",
+            "Compared. Counted.",
+            "Field 2.1 \u{b7} 2024-06-07",
+        ],
+    );
+    let (html, ..) = made(Kind::Man, include_str!("samples/guide.3"));
+    has(
+        &html,
+        &[
+            "<h1>GUIDE(3)</h1>\n<p>Library Functions Manual</p>",
+            "<b>guide</b>, <b>guide_open</b> \u{2013} find the way",
+            "Standard C Library (libc, -lc)",
+            "<b>#include &lt;guide.h&gt;</b><br/>",
+            "<em>int</em><br/><b>guide</b>(<em>const char *path</em>, <em>int flags</em>);<br/>",
+            "<b>guide_open</b>(<em>const char *path</em>, <em>size_t len</em>);<br/>",
+            "<b>guide</b> [<b>-abc</b>] [<b>-o</b> <em>file</em>] <em>file</em> ...",
+            "The <b>guide</b> utility reads <em>/etc/guide.conf</em>, then",
+            "\u{201c}<code>quoted</code>\u{201d} words (see <a class=\"link\"",
+            "open(3)</a>).",
+            "<b>--long</b>=<em>value</em> and [<b>-x</b>].",
+            "<dt><b>-a</b>, <b>--all</b></dt><dd><p>Everything:</p>",
+            "<ul><li>one\n</li>\n<li>two\n</li>\n</ul>",
+            "<dt><b>-s</b> <em>size</em></dt><dd>Of that size.</dd>",
+            "<ol><li>first",
+            "<tr><td><b>Name</b></td><td><b>Value</b></td></tr>",
+            "<pre>int main(void);\n        x &lt; y</pre>",
+            "The <b>guide</b>() function returns the value 0",
+            "[<code>ENOENT</code>]",
+            "utility exits 0 on success, and &gt;0",
+            "A. Writer and B. Other, \u{201c}A Paper\u{201d}, <em>Journal</em>, 1999.",
+            "IEEE Std 1003.1-2008",
+            "4.4BSD and FreeBSD 5.0. Someone &lt;",
+            "href=\"https://example.org/\">the site</a>",
+            "June 7 2024",
+        ],
+    );
+    assert!(man::is(".\\\" x\n.\n.TH A 1\n") && man::is(".Dd x"));
+    assert!(!man::is("10:22 started\n.TH A 1") && !man::is("...\n") && !man::is(""));
+}
+
+/// 列在一份清单里的手册，不进仓库。
+#[test]
+fn listed_manuals() {
+    let Ok(list) = std::env::var("ARIADNE_MANUALS") else {
+        return;
+    };
+    let mut all: std::collections::BTreeMap<String, usize> = Default::default();
+    let list = std::fs::read_to_string(list).unwrap();
+    for f in list.lines() {
+        let f = f
+            .trim()
+            .strip_prefix("/c/")
+            .map_or(f.to_owned(), |f| format!("C:/{f}"));
+        let Ok(b) = std::fs::read(&f) else { continue };
+        let text = String::from_utf8_lossy(&b);
+        if !man::is(&text) {
+            println!("NOT {f}");
+            continue;
+        }
+        let t = std::time::Instant::now();
+        let (html, raw, lost) = made(Kind::Man, &text);
+        sound(&html);
+        if raw > 0 {
+            for c in html.split("<pre><code>").skip(1) {
+                let own = c.split(['\n', ' ', '<']).next().unwrap_or("");
+                *all.entry(own.to_owned()).or_default() += 1;
+            }
+            println!("RAW {raw} {f}");
+        }
+        if lost > 0 {
+            println!("LOST {f}");
+        }
+        if t.elapsed().as_millis() > 200 || html.len() < 300 {
+            println!("LEN {} {} {f}", t.elapsed().as_millis(), html.len());
+        }
+        if std::env::var("ARIADNE_MANUAL_SHOWN").is_ok_and(|n| f.contains(&n)) {
+            println!("{html}");
+        }
+    }
+    println!("{all:?}");
 }
 
 #[test]

@@ -7476,3 +7476,7 @@ msgstr "{n|No se muestra # hoja de dibujo|No se muestran # hojas de dibujo}"
 #: ariadne-read/src/solid/freecad.rs
 msgid "{n} 个对象链接到其他文件，未显示"
 msgstr "{n|# objeto enlaza a otro archivo y no se muestra|# objetos enlazan a otros archivos y no se muestran}"
+
+#: ariadne-read/src/office/plans.rs
+msgid "超链接"
+msgstr "Hipervínculo"

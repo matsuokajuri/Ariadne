@@ -1,4 +1,5 @@
-//! Microsoft Project 的计划（`.mpp`，和拿来交换的 XML、MPX）：任务表和甘特图，另有任务的其他信息、资源各一份表。
+//! Microsoft Project 的计划（`.mpp`，和拿来交换的 XML、MPX），和别家软件的（见 `plans`）：
+//! 任务表和甘特图，另有任务的其他信息、资源各一份表。
 
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -27,9 +28,13 @@ const TITLE: f64 = 40.0;
 /// 所有页上一共画多少条连线；一条线经过几页就算几条。
 const LINES: usize = 300_000;
 
-/// Project 写给别的软件看的 XML。
+/// Project 和 Primavera 写给别的软件看的 XML。
 pub fn is_xml(b: &[u8]) -> bool {
-    b.iter().take(64).any(|c| *c == b'<') && sniff_xml(&xml_text(&b[..b.len().min(8192)]))
+    if !b.iter().take(64).any(|c| *c == b'<') {
+        return false;
+    }
+    let head = xml_text(&b[..b.len().min(8192)]);
+    sniff_xml(&head) || head.contains("<APIBusinessObjects")
 }
 
 /// 照文件的写法读：平常的 `.mpp`，和拿来交换的 XML、MPX。
@@ -37,13 +42,19 @@ fn read(source: &Arc<Source>) -> Option<specular_project::Result<Project>> {
     let b = source.bytes();
     if sniff(b) {
         Some(specular_project::open(b))
-    } else if is_xml(b) {
+    } else if sniff_xml(&xml_text(&b[..b.len().min(8192)])) {
         Some(read_xml(&xml_text(b)))
     } else if b.starts_with(b"MPX") {
         let text = plain::source_file(source, false).ok()?;
         Some(read_mpx(&text.head_text(usize::MAX)))
     } else {
-        None
+        super::plans::read(b, &|| {
+            Some(
+                plain::source_file(source, false)
+                    .ok()?
+                    .head_text(usize::MAX),
+            )
+        })
     }
 }
 
@@ -161,7 +172,7 @@ fn wide(s: &str) -> f64 {
 
 /// 前置任务：“3”“5SS+1 天”。
 fn before(p: &Project) -> HashMap<i32, String> {
-    let ids: HashMap<i32, i32> = p.tasks.iter().map(|t| (t.uid, t.id)).collect();
+    let ids: HashMap<i32, &Task> = p.tasks.iter().map(|t| (t.uid, t)).collect();
     let mut all: HashMap<i32, Vec<(i32, String)>> = HashMap::new();
     for l in &p.links {
         let Some(&id) = ids.get(&l.from) else {
@@ -174,7 +185,15 @@ fn before(p: &Project) -> HashMap<i32, String> {
             LinkKind::StartToStart => "SS",
         };
         let plain = l.kind == LinkKind::FinishToStart && l.lag.value == 0.0;
-        let mut s = id.to_string();
+        let (id, code) = (id.id, &id.code);
+        let mut s = if code.is_empty() {
+            id.to_string()
+        } else {
+            code.clone()
+        };
+        if !code.is_empty() && !(l.kind == LinkKind::FinishToStart && l.lag.value == 0.0) {
+            s.push(' ');
+        }
         if !plain {
             s.push_str(kind);
         }
@@ -297,6 +316,10 @@ fn gantt(p: &Project, staff: &HashMap<i32, String>) -> (Vec<Sheet>, bool) {
         right,
         cells,
     };
+    if tasks.iter().any(|t| !t.code.is_empty()) {
+        columns.insert(1, some(key!("代码"), false, cells(&|t| t.code.clone())));
+    }
+    let names = columns.len() - 4;
     if tasks.iter().any(|t| t.percent > 0) {
         let done = cells(&|t| format!("{}%", t.percent));
         columns.push(some(key!("完成百分比"), true, done));
@@ -308,9 +331,9 @@ fn gantt(p: &Project, staff: &HashMap<i32, String>) -> (Vec<Sheet>, bool) {
         columns.push(some(key!("资源名称"), false, cells(&|t| of(staff, t))));
     }
     for (i, c) in columns.iter_mut().enumerate() {
-        let deep = |k: usize| if i == 1 { indent(&tasks[k]) } else { 0.0 };
+        let deep = |k: usize| if i == names { indent(&tasks[k]) } else { 0.0 };
         let long = c.cells.iter().enumerate().map(|(k, s)| wide(s) + deep(k));
-        let most = if i == 1 { 420.0 } else { 260.0 };
+        let most = if i == names { 420.0 } else { 260.0 };
         let long = long.fold(wide(c.name.text()) * 1.06, f64::max).min(most);
         c.width = (long * 1.04 + 10.0).ceil();
     }
@@ -353,7 +376,7 @@ fn gantt(p: &Project, staff: &HashMap<i32, String>) -> (Vec<Sheet>, bool) {
             let _ = write!(s, "<tr{class}>");
             for (k, c) in columns.iter().enumerate() {
                 let class = if c.right { " class=\"r\"" } else { "" };
-                let deep = if k == 1 { indent(t) } else { 0.0 };
+                let deep = if k == names { indent(t) } else { 0.0 };
                 let style = if deep > 0.0 {
                     format!(" style=\"padding-left:{}pt\"", r2(deep + 4.0))
                 } else {
