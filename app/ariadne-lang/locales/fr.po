@@ -3160,6 +3160,10 @@ msgstr "Contenu incomplet"
 msgid "第 {page} 页"
 msgstr "Page {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "État"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Le pilote graphique a été réinitialisé ; la fenêtre a été rouverte"
@@ -6368,6 +6372,14 @@ msgstr "Réinitialise tous les paramètres et supprime les associations de fichi
 msgid "恢复"
 msgstr "Rétablir"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "Super-résolution vidéo RTX"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Reconstitue les détails avec une carte graphique NVIDIA RTX lorsque la vidéo est agrandie. La consommation d’énergie augmente. Le panneau d’informations indique si la fonction est active"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Aucun périphérique de sortie audio détecté"
@@ -7858,3 +7870,35 @@ msgstr "Seules les {n} premières corrections sur {all} sont affichées"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Certaines étapes de traitement n’ont pas été appliquées ; le résultat diffère du rendu réel"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Activation en cours"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "Active, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "Inactive : l’image n’est pas agrandie"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "Inactive : les vidéos HDR et à gamme étendue ne sont pas traitées"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "Inactive : une carte graphique NVIDIA RTX et un pilote récent sont nécessaires"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "Inactive : Ariadne doit être redémarré"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "Inactive : le pilote graphique ne traite pas les vidéos de cette résolution"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "Inactive : la carte graphique n’est pas assez rapide pour cette vidéo"

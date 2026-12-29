@@ -94,6 +94,7 @@ Ponadto elementy sterujące wideo są wyświetlane na obrazie i znikają, gdy my
 - **Wznawianie od ostatniej pozycji**: program zapamiętuje pozycję w długich plikach wideo, audiobookach, dokumentach i książkach elektronicznych, a także wybrane napisy i ścieżkę dźwiękową.
 - **Dekodowanie sprzętowe**: formaty H.264, HEVC, AV1 i VP9 są dekodowane przez kartę graficzną, a jeśli karta ich nie obsługuje, program automatycznie przełącza się na dekodowanie programowe.
 - **HDR**: gdy na ekranie włączony jest tryb HDR, zdjęcia i wideo HDR są wyświetlane z rzeczywistą jasnością. W przeciwnym razie są konwertowane zgodnie z profilem kolorów ekranu.
+- **Superrozdzielczość wideo RTX**: gdy wideo jest wyświetlane w powiększeniu, karta graficzna NVIDIA RTX odtwarza jego szczegóły. Domyślnie wyłączona, można ją włączyć w ustawieniach; wideo HDR nie jest przetwarzane.
 - **Integracja z systemem**: obsługiwane są motywy ciemny i jasny, tło Mica oraz układy przyciągania przycisku maksymalizacji w systemie Windows 11.
 
 ## Obsługiwane formaty

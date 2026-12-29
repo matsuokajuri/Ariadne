@@ -94,6 +94,7 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 - **Melanjutkan dari posisi terakhir**: posisi dalam video panjang, buku audio, dokumen, dan buku elektronik disimpan, beserta subtitel dan trek audio yang dipilih.
 - **Pendekodean perangkat keras**: H.264, HEVC, AV1, dan VP9 didekode oleh kartu grafis; jika kartu grafis tidak mendukungnya, program otomatis beralih ke pendekodean perangkat lunak.
 - **HDR**: jika HDR diaktifkan pada layar, foto dan video HDR ditampilkan dengan kecerahan sebenarnya; jika tidak, foto dan video tersebut dikonversi sesuai dengan profil warna layar.
+- **Resolusi super video RTX**: saat video ditampilkan lebih besar, kartu grafis NVIDIA RTX merekonstruksi detailnya. Nonaktif secara default dan dapat diaktifkan di pengaturan; video HDR tidak diproses.
 - **Integrasi sistem**: mendukung tema gelap dan terang, latar belakang Mica, serta tata letak Snap pada tombol maksimalkan di Windows 11.
 
 ## Format yang didukung

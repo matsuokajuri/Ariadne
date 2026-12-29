@@ -94,6 +94,7 @@ Darüber hinaus werden bei Videos die Bedienelemente über dem Bild eingeblendet
 - **Fortsetzen an der letzten Position**: Bei langen Videos, Hörbüchern, Dokumenten und E-Books wird die Position gespeichert, ebenso die Auswahl von Untertiteln und Audiospur.
 - **Hardwaredecodierung**: H.264, HEVC, AV1 und VP9 werden von der Grafikkarte decodiert. Wenn die Grafikkarte ein Format nicht unterstützt, wird automatisch auf Softwaredecodierung umgeschaltet.
 - **HDR**: Wenn HDR für den Bildschirm eingeschaltet ist, werden HDR-Fotos und -Videos mit ihrer tatsächlichen Helligkeit angezeigt; andernfalls werden sie anhand des Farbprofils des Bildschirms umgerechnet.
+- **RTX-Videohochskalierung**: Wird ein Video vergrößert wiedergegeben, rekonstruiert eine NVIDIA-RTX-Grafikkarte die Details. Standardmäßig ausgeschaltet, in den Einstellungen einschaltbar; HDR-Videos werden nicht verarbeitet.
 - **Systemintegration**: Unterstützt werden dunkles und helles Design, der Mica-Hintergrund sowie die Andocklayouts der Schaltfläche „Maximieren“ in Windows 11.
 
 ## Unterstützte Formate

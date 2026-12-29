@@ -94,6 +94,7 @@ Além disso, os controles de vídeo são exibidos sobre a imagem e ocultados qua
 - **Retomada da última posição**: a posição em vídeos longos, audiolivros, documentos e e-books é memorizada, assim como as legendas e a faixa de áudio selecionadas.
 - **Decodificação por hardware**: H.264, HEVC, AV1 e VP9 são decodificados pela placa de vídeo, com mudança automática para a decodificação por software quando a placa não oferece suporte a esses formatos.
 - **HDR**: quando o HDR está ativado no monitor, as fotos e os vídeos HDR são exibidos com o brilho real; caso contrário, são convertidos de acordo com o perfil de cores do monitor.
+- **Super-resolução de vídeo RTX**: quando um vídeo é exibido ampliado, uma placa de vídeo NVIDIA RTX reconstrói os detalhes. Desativada por padrão, pode ser ativada nas configurações; vídeos HDR não são processados.
 - **Integração com o sistema**: há suporte para os temas escuro e claro, o plano de fundo Mica e os layouts de ajuste do botão Maximizar do Windows 11.
 
 ## Formatos compatíveis

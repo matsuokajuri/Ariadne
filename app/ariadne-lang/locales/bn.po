@@ -3160,6 +3160,10 @@ msgstr "বিষয়বস্তু অসম্পূর্ণ"
 msgid "第 {page} 页"
 msgstr "পৃষ্ঠা {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "অবস্থা"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "গ্রাফিক্স ড্রাইভার রিসেট হয়েছে; উইন্ডোটি আবার খোলা হয়েছে"
@@ -6368,6 +6372,14 @@ msgstr "সব সেটিংস রিসেট করে এবং ফাই�
 msgid "恢复"
 msgstr "পুনরুদ্ধার করুন"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "RTX ভিডিও সুপার রেজোলিউশন"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "ভিডিও বড় করে দেখানোর সময় NVIDIA RTX গ্রাফিক্স কার্ড খুঁটিনাটি পুনর্গঠন করে; এতে বিদ্যুৎ খরচ বাড়ে। এটি কার্যকর কি না তা তথ্য প্যানেলে দেখা যায়"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "কোনো অডিও আউটপুট ডিভাইস পাওয়া যায়নি"
@@ -7858,3 +7870,35 @@ msgstr "মোট {all}টির মধ্যে কেবল প্রথম {n
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "কিছু প্রক্রিয়াকরণ ধাপ প্রয়োগ করা হয়নি, তাই ফলাফল প্রকৃত থেকে আলাদা"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "চালু করা হচ্ছে"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "কার্যকর, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "কার্যকর নয়: ছবি বড় করে দেখানো হচ্ছে না"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "কার্যকর নয়: HDR ও প্রশস্ত রঙ-পরিসরের ভিডিও প্রক্রিয়া করা হয় না"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "কার্যকর নয়: NVIDIA RTX গ্রাফিক্স কার্ড ও নতুন সংস্করণের ড্রাইভার প্রয়োজন"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "কার্যকর নয়: Ariadne পুনরায় চালু করতে হবে"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "কার্যকর নয়: গ্রাফিক্স ড্রাইভার এই রেজোলিউশনের ভিডিও প্রক্রিয়া করে না"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "কার্যকর নয়: এই ভিডিওর জন্য গ্রাফিক্স কার্ড যথেষ্ট দ্রুত নয়"

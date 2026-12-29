@@ -218,6 +218,13 @@ impl App {
         });
     }
 
+    /// 有一项变了，信息面板开着就重新列一遍。
+    pub(super) fn recount_facts(&mut self) {
+        if self.ui().global::<Side>().get_panel() == INFO {
+            self.ask_facts();
+        }
+    }
+
     pub(super) fn show_facts(&self, all: &[Facts]) {
         self.show_histogram();
         let title = |t: &str| Fact {
@@ -236,6 +243,13 @@ impl App {
             }
         });
         let first = lacks.len() > 0;
+        let upscale = self.upscale_status().map(|s| {
+            let now = Fact {
+                label: t!("状态").into(),
+                value: s.text().into(),
+            };
+            [title(t!("RTX 视频超分")), now]
+        });
         let rows = all.iter().flat_map(|f| {
             std::iter::once(title(&f.title)).chain(f.rows.iter().map(|(k, v)| Fact {
                 label: k.as_str().into(),
@@ -249,6 +263,7 @@ impl App {
                     .then(|| title(t!("内容不完整")))
                     .into_iter()
                     .chain(lacks)
+                    .chain(upscale.into_iter().flatten())
                     .chain(rows),
             )));
         self.ui().invoke_take_keys();

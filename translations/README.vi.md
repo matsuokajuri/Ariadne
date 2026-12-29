@@ -94,6 +94,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 - **Tiếp tục từ vị trí trước**: vị trí trong video dài, sách nói, tài liệu và sách điện tử được ghi nhớ, cùng với phụ đề và rãnh âm thanh đã chọn.
 - **Giải mã bằng phần cứng**: H.264, HEVC, AV1 và VP9 được giải mã bằng card đồ họa; nếu card đồ họa không hỗ trợ, chương trình tự động chuyển sang giải mã bằng phần mềm.
 - **HDR**: khi HDR được bật cho màn hình, ảnh và video HDR hiển thị với độ sáng thực; nếu không, ảnh và video được chuyển đổi theo hồ sơ màu của màn hình.
+- **Siêu phân giải video RTX**: khi video được phóng to, card đồ họa NVIDIA RTX tái tạo các chi tiết. Mặc định tắt, có thể bật trong phần cài đặt; không xử lý video HDR.
 - **Tích hợp với hệ thống**: hỗ trợ chủ đề tối và sáng, nền Mica và bố cục đính cửa sổ (Snap Layouts) của nút phóng to trong Windows 11.
 
 ## Định dạng được hỗ trợ

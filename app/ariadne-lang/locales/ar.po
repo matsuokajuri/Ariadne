@@ -3160,6 +3160,10 @@ msgstr "المحتوى غير مكتمل"
 msgid "第 {page} 页"
 msgstr "الصفحة {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "الحالة"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "أُعيد تعيين برنامج تشغيل بطاقة الرسومات؛ أُعيد فتح النافذة"
@@ -6368,6 +6372,14 @@ msgstr "إعادة تعيين كل الإعدادات وإزالة اقتران�
 msgid "恢复"
 msgstr "استعادة"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "الدقة الفائقة لفيديو RTX"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "تعيد بطاقة NVIDIA RTX بناء التفاصيل عند تكبير الفيديو، ويزداد معها استهلاك الطاقة. تعرض لوحة المعلومات ما إذا كان الخيار ساريًا"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "تعذّر العثور على جهاز إخراج صوت"
@@ -7858,3 +7870,35 @@ msgstr "تُعرض أول {n} تصحيح فقط من أصل {all}"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "لم تُطبّق بعض خطوات المعالجة، لذا يختلف المظهر عن الواقع"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "جارٍ التفعيل"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "سارٍ، {from} ← {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "غير سارٍ: الصورة غير مكبَّرة"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "غير سارٍ: لا تُعالَج مقاطع HDR والفيديو واسع النطاق اللوني"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "غير سارٍ: يلزم وجود بطاقة رسومات NVIDIA RTX وبرنامج تشغيل حديث"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "غير سارٍ: يلزم إعادة تشغيل Ariadne"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "غير سارٍ: لا يعالج برنامج تشغيل بطاقة الرسومات الفيديو بهذه الدقة"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "غير سارٍ: بطاقة الرسومات ليست سريعة بما يكفي لهذا الفيديو"

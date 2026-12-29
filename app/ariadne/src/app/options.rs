@@ -1192,6 +1192,7 @@ impl App {
             "caret",
             "hdr",
             "gpu",
+            "vsr",
             "soundfont",
             // 书和代码的排版，几项一起换上。
             "book_font",
@@ -1358,7 +1359,7 @@ impl App {
             "hide" => self.stirred(),
             "panel" => self.tell_controls(),
             "fill" | "photo_grow" | "photo_fit" => self.layout(),
-            "bright" | "contrast" | "vivid" => self.relight(),
+            "bright" | "contrast" | "vivid" | "vsr" => self.relight(),
             "hdr" => {
                 crate::shine::again();
                 self.ui().window().request_redraw();

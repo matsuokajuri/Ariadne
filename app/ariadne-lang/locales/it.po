@@ -3160,6 +3160,10 @@ msgstr "Contenuto incompleto"
 msgid "第 {page} 页"
 msgstr "Pagina {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "Stato"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Il driver grafico è stato reimpostato; la finestra è stata riaperta"
@@ -6368,6 +6372,14 @@ msgstr "Reimposta tutte le impostazioni e rimuove le associazioni di file. La cr
 msgid "恢复"
 msgstr "Ripristina"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "Super risoluzione video RTX"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Ricostruisce i dettagli con una scheda grafica NVIDIA RTX quando il video viene ingrandito. Il consumo di energia aumenta. Il pannello delle informazioni indica se la funzione è attiva"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Nessun dispositivo di output audio trovato"
@@ -7858,3 +7870,35 @@ msgstr "Sono visualizzate solo le prime {n} correzioni su {all}"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Alcuni passaggi di elaborazione non sono stati applicati, quindi il risultato differisce da quello reale"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Attivazione in corso"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "Attiva, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "Non attiva: l’immagine non è ingrandita"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "Non attiva: i video HDR e ad ampia gamma non vengono elaborati"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "Non attiva: sono necessari una scheda grafica NVIDIA RTX e un driver recente"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "Non attiva: è necessario riavviare Ariadne"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "Non attiva: il driver grafico non elabora i video con questa risoluzione"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "Non attiva: la scheda grafica non è abbastanza veloce per questo video"

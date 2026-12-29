@@ -240,6 +240,10 @@ impl Gpu {
         }
     }
 
+    pub fn device(&self) -> (&wgpu::Device, &wgpu::Queue) {
+        (&self.device, &self.queue)
+    }
+
     /// 按顺序叠画方块（见 [Quad]），底色是 `back`。
     pub fn draw(&mut self, quads: &[Quad], size: (u32, u32), back: [f32; 3]) -> wgpu::Texture {
         self.quads

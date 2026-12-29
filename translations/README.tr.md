@@ -94,6 +94,7 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 - **Kalınan yerden devam etme**: uzun videolarda, sesli kitaplarda, belgelerde ve e-kitaplarda kalınan konum ile seçilen altyazı ve ses parçası hatırlanır.
 - **Donanımla kod çözme**: H.264, HEVC, AV1 ve VP9 videolarının kodu ekran kartıyla çözülür. Ekran kartı ilgili biçimi desteklemiyorsa otomatik olarak yazılımla kod çözmeye geçilir.
 - **HDR**: ekranda HDR açıksa HDR fotoğraf ve videolar gerçek parlaklıklarıyla gösterilir; kapalıysa ekranın renk profiline göre dönüştürülür.
+- **RTX Video Süper Çözünürlük**: video büyütülerek gösterildiğinde NVIDIA RTX ekran kartı ayrıntıları yeniden oluşturur. Varsayılan olarak kapalıdır, ayarlardan açılabilir; HDR videolar işlenmez.
 - **Sistem tümleştirmesi**: koyu ve açık temalar, Mica arka planı ve Windows 11'deki ekranı kapla düğmesinin tutturma düzenleri desteklenir.
 
 ## Desteklenen biçimler

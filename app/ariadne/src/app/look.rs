@@ -597,6 +597,7 @@ impl App {
         self.show_ruler();
         self.show_spots();
         self.show_scale();
+        self.follow_size();
         // 停着的视频，字幕自己跟着画面走；在放的下一帧就跟上了。
         if self.playing.as_ref().is_some_and(|p| !p.is_playing()) {
             self.follow_subs(Instant::now(), None);

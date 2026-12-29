@@ -94,6 +94,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 - **Resuming**: the position in long videos, audiobooks, documents and e-books is remembered, together with the selected subtitles and audio track.
 - **Hardware decoding**: H.264, HEVC, AV1 and VP9 are decoded by the graphics card, with an automatic switch to software decoding when the card does not support them.
 - **HDR**: when HDR is turned on for the display, HDR photos and videos are shown at their actual brightness; otherwise they are converted according to the color profile of the display.
+- **RTX Video Super Resolution**: when a video is shown enlarged, an NVIDIA RTX graphics card reconstructs its detail. Off by default; turn it on in the settings. HDR videos are not processed.
 - **System integration**: dark and light themes, the Mica background, and the snap layouts of the Windows 11 maximize button are supported.
 
 ## Supported formats

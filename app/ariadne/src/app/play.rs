@@ -623,8 +623,9 @@ impl App {
         let plain = pixels::plain(&*item.session);
         let lit = shine::video(&f.raster, &mut self.most);
         let gpu = self.gpu.as_mut().filter(|_| plain);
+        let film = item.desk == Desk::Video;
         // 会动的图不是片子，颜色不调。
-        let grade = if item.desk == Desk::Video {
+        let grade = if film {
             settings::now().grade()
         } else {
             gpu::SAME
@@ -632,9 +633,14 @@ impl App {
         let texture = gpu.and_then(|g| g.convert(&f.raster, o, lit.map(|l| l.0), grade));
         shine::look(lit.filter(|_| texture.is_some()).map(|l| l.1));
         self.frame = Some(f.clone());
+        let session = Arc::clone(&item.session);
+        let texture = match texture {
+            Some(t) if film => Some(self.upscaled(t, lit.is_some())),
+            t => t,
+        };
         let image = match texture.map(Image::try_from) {
             Some(Ok(i)) => i,
-            _ => match pixels::shown(&*item.session, f.raster.clone()) {
+            _ => match pixels::shown(&*session, f.raster.clone()) {
                 Ok(r) => {
                     let mut r = pixels::within_limit(r);
                     gpu::regrade(&mut r.data, grade);

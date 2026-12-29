@@ -3160,6 +3160,10 @@ msgstr "İçerik tam değil"
 msgid "第 {page} 页"
 msgstr "Sayfa {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "Durum"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Grafik sürücüsü sıfırlandı; pencere yeniden açıldı"
@@ -6368,6 +6372,14 @@ msgstr "Tüm ayarları sıfırlar ve dosya ilişkilendirmelerini kaldırır. Ge�
 msgid "恢复"
 msgstr "Geri yükle"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "RTX Video Süper Çözünürlük"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Video büyütülerek gösterilirken ayrıntıları NVIDIA RTX ekran kartıyla yeniden oluşturur. Güç tüketimi artar. Etkin olup olmadığı bilgi panelinde görülür"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Ses çıkış aygıtı bulunamadı"
@@ -7858,3 +7870,35 @@ msgstr "{all} düzeltmeden yalnızca ilk {n} tanesi gösteriliyor"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Bazı işleme adımları uygulanmadı; bu nedenle sonuç gerçeğinden farklı"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Etkinleştiriliyor"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "Etkin, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "Etkin değil: görüntü büyütülmemiş"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "Etkin değil: HDR ve geniş renk gamlı videolar işlenmez"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "Etkin değil: NVIDIA RTX ekran kartı ve güncel bir sürücü gerekir"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "Etkin değil: Ariadne yeniden başlatılmalıdır"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "Etkin değil: grafik sürücüsü bu çözünürlükteki videoları işlemiyor"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "Etkin değil: ekran kartı bu video için yeterince hızlı değil"

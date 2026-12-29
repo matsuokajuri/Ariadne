@@ -9,6 +9,7 @@ mod browse;
 mod controls;
 mod drops;
 mod edit;
+mod enlarge;
 mod find;
 mod fingers;
 mod flash;
@@ -64,6 +65,7 @@ use crate::signs::Sign;
 use crate::strip::{Fit, Flow, Frame, Placed};
 use crate::subs::{self, Now, Screen, Subs, Words as Cues};
 use crate::tracks::{self, Named};
+use crate::upscale::Upscale;
 use crate::view::{MAX_DEEP, MAX_ZOOM, Space, View};
 use crate::voices::Voices;
 use crate::{AppWindow, Choice, Desk, Doc, Edit, Fact, KeyName, Lock, Lyric, Side, Track, Tune};
@@ -228,6 +230,9 @@ pub struct App {
     most: f32,
     /// 正显示着的视频帧，显示器变了好重画。
     frame: Option<FrameRef>,
+    /// 放大着看的视频用显卡超分。
+    upscale: Upscale,
+    upscale_timer: Timer,
     /// 窗口在哪台显示器上，什么时候看的。
     monitor: Option<String>,
     looked: Option<Instant>,
@@ -443,6 +448,8 @@ impl App {
                 lit: None,
                 most: 0.0,
                 frame: None,
+                upscale: Upscale::default(),
+                upscale_timer: Timer::default(),
                 monitor: None,
                 looked: None,
                 want: None,
@@ -789,6 +796,7 @@ impl App {
         self.most = 0.0;
         self.frame = None;
         self.lit = None;
+        self.upscale.anew();
         shine::look(None);
     }
 
@@ -1980,6 +1988,9 @@ impl App {
         let lacks = ui.get_lacks();
         if !lacks.is_empty() {
             s += &format!(" | 没读全「{}」", lacks.replace('\n', "；"));
+        }
+        if let Some(u) = self.upscale.status() {
+            s += &format!(" | 超分 {} 每帧 {:?}", u.text(), self.upscale.took());
         }
         if let Some(p) = &self.playing {
             let (t, heard) = (p.time(now), p.heard(now));

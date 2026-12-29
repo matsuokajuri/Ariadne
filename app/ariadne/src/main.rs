@@ -57,6 +57,7 @@ mod text;
 mod tone;
 mod touch;
 mod tracks;
+mod upscale;
 mod view;
 mod voices;
 mod words;
@@ -249,12 +250,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !mica {
         probe();
     }
-    let (config, glass) = gpu::start(mica).map_err(crash::no_screen)?;
+    // 超分要和 D3D11 共用贴图，界面得走 DX12。
+    let (config, glass) = gpu::start(mica || set.vsr).map_err(crash::no_screen)?;
     if mica {
         probe();
     }
     // 设置里关掉云母，只是窗口不透；显卡还走同一条路，换成 Vulkan 就问不到显示器的 HDR 了。
-    let glass = glass && set.mica;
+    let glass = glass && mica && set.mica;
     let kept = memory::Memory::load(memory::Memory::place()).window();
     let kept = kept.filter(|_| set.window == 0);
     let big = kept.is_some_and(|k| k.2);

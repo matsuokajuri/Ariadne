@@ -74,6 +74,12 @@ windows = { version = "0.62", features = [
     "Storage_Streams",
     "Win32_System_WinRT",
     "Win32_Foundation",
+    # 视频超分走驱动的 D3D11 视频处理器（src/upscale/driver.rs）。
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_Security",
     # 文件名照资源管理器的办法排，快捷方式指着哪里（src/shell.rs）。

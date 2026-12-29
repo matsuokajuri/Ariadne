@@ -3160,6 +3160,10 @@ msgstr "Content incomplete"
 msgid "第 {page} 页"
 msgstr "Page {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "Status"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "The graphics driver was reset; the window has been reopened"
@@ -6368,6 +6372,14 @@ msgstr "Resets all settings and removes file associations. History is not affect
 msgid "恢复"
 msgstr "Restore"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "RTX Video Super Resolution"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Reconstructs detail with an NVIDIA RTX graphics card when a video is shown enlarged. Uses more power. The information panel shows whether it is in effect"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "No audio output device was found"
@@ -7858,3 +7870,35 @@ msgstr "Only the first {n} of {all} corrections are shown"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Some processing steps were not applied, so the result differs from the actual one"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Starting"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "In effect, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "Not in effect: the picture is not enlarged"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "Not in effect: HDR and wide-gamut videos are not processed"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "Not in effect: an NVIDIA RTX graphics card and a recent driver are required"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "Not in effect: Ariadne needs to be restarted"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "Not in effect: the graphics driver does not process videos of this resolution"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "Not in effect: the graphics card is not fast enough for this video"

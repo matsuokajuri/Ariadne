@@ -3160,6 +3160,10 @@ msgstr "Contenido incompleto"
 msgid "第 {page} 页"
 msgstr "Página {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "Estado"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "El controlador de gráficos se restableció; se volvió a abrir la ventana"
@@ -6368,6 +6372,14 @@ msgstr "Restablece toda la configuración y elimina las asociaciones de archivos
 msgid "恢复"
 msgstr "Restaurar"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "Superresolución de vídeo RTX"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Reconstruye los detalles con una tarjeta gráfica NVIDIA RTX cuando el vídeo se muestra ampliado. Aumenta el consumo de energía. El panel de información indica si está en funcionamiento"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "No se encontró ningún dispositivo de salida de audio"
@@ -7858,3 +7870,35 @@ msgstr "Solo se muestran las primeras {n} de {all} correcciones"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Algunos pasos de procesamiento no se han aplicado, por lo que el resultado difiere del real"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Activando"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "En funcionamiento, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "No funciona: la imagen no está ampliada"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "No funciona: los vídeos HDR y de gama amplia no se procesan"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "No funciona: se necesita una tarjeta gráfica NVIDIA RTX y un controlador reciente"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "No funciona: es necesario reiniciar Ariadne"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "No funciona: el controlador gráfico no procesa vídeos de esta resolución"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "No funciona: la tarjeta gráfica no es lo bastante rápida para este vídeo"

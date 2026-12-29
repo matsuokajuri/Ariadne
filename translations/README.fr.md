@@ -94,6 +94,7 @@ En outre, les commandes vidéo s’affichent sur l’image et se masquent lorsqu
 - **Reprise** : la position dans les vidéos longues, les livres audio, les documents et les livres numériques est mémorisée, de même que les sous-titres et la piste audio sélectionnés.
 - **Décodage matériel** : les formats H.264, HEVC, AV1 et VP9 sont décodés par la carte graphique, avec passage automatique au décodage logiciel si celle-ci ne les prend pas en charge.
 - **HDR** : lorsque le HDR est activé pour l’écran, les photos et vidéos HDR s’affichent avec leur luminosité réelle ; sinon, elles sont converties selon le profil de couleurs de l’écran.
+- **Super-résolution vidéo RTX** : lorsqu’une vidéo est agrandie, une carte graphique NVIDIA RTX en reconstitue les détails. Désactivée par défaut, elle s’active dans les paramètres ; les vidéos HDR ne sont pas traitées.
 - **Intégration au système** : les thèmes sombre et clair, l’arrière-plan Mica et les dispositions d’ancrage du bouton Agrandir de Windows 11 sont pris en charge.
 
 ## Formats pris en charge

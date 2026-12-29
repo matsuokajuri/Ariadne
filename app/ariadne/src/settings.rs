@@ -84,6 +84,8 @@ pub struct Settings {
     pub hdr: bool,
     pub deinterlace: bool,
     pub gpu: bool,
+    /// 放大时用 NVIDIA 的视频超分。
+    pub vsr: bool,
 
     // --- 声音 ---
     /// 声卡的编号；空的是系统默认的那个。
@@ -204,6 +206,7 @@ impl Default for Settings {
             hdr: true,
             deinterlace: true,
             gpu: true,
+            vsr: false,
 
             device: String::new(),
             device_name: String::new(),
@@ -984,6 +987,14 @@ pub const TABS: &[Tab] = &[
                             "使用显卡解码以降低功耗、提高流畅度。画面异常时可尝试关闭。下次打开视频时生效"
                         ),
                         Switch(Own(|s| &mut s.gpu)),
+                    ),
+                    row(
+                        "vsr",
+                        key!("RTX 视频超分"),
+                        key!(
+                            "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+                        ),
+                        Switch(Own(|s| &mut s.vsr)),
                     ),
                 ],
             },

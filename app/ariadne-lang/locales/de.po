@@ -3160,6 +3160,10 @@ msgstr "Inhalt unvollständig"
 msgid "第 {page} 页"
 msgstr "Seite {page}"
 
+#: ariadne/src/app/browse.rs
+msgid "状态"
+msgstr "Status"
+
 #: ariadne/src/app/drops.rs
 msgid "显卡驱动程序已重置，已重新打开窗口"
 msgstr "Der Grafiktreiber wurde zurückgesetzt; das Fenster wurde neu geöffnet"
@@ -6368,6 +6372,14 @@ msgstr "Setzt alle Einstellungen zurück und entfernt die Dateizuordnungen. Der 
 msgid "恢复"
 msgstr "Wiederherstellen"
 
+#: ariadne/src/settings.rs
+msgid "RTX 视频超分"
+msgstr "RTX-Videohochskalierung"
+
+#: ariadne/src/settings.rs
+msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
+msgstr "Rekonstruiert Details mit einer NVIDIA-RTX-Grafikkarte, wenn ein Video vergrößert wiedergegeben wird. Der Energieverbrauch steigt. Ob die Funktion wirksam ist, steht im Informationsbereich"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Es wurde kein Audioausgabegerät gefunden"
@@ -7858,3 +7870,35 @@ msgstr "Nur die ersten {n} von {all} Korrekturen werden angezeigt"
 #: ariadne-read/src/tone/lut.rs
 msgid "部分处理步骤未应用，效果与实际不同"
 msgstr "Einige Verarbeitungsschritte wurden nicht angewendet; das Ergebnis weicht vom tatsächlichen ab"
+
+#: ariadne/src/upscale.rs
+msgid "正在启用"
+msgstr "Wird aktiviert"
+
+#: ariadne/src/upscale.rs
+msgid "已生效，{from} → {to}"
+msgstr "Wirksam, {from} → {to}"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：画面没有放大"
+msgstr "Nicht wirksam: Das Bild ist nicht vergrößert"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：不处理 HDR 和广色域视频"
+msgstr "Nicht wirksam: HDR-Videos und Videos mit erweitertem Farbraum werden nicht verarbeitet"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要 NVIDIA RTX 显卡和较新的驱动程序"
+msgstr "Nicht wirksam: Eine NVIDIA-RTX-Grafikkarte und ein aktueller Treiber sind erforderlich"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：需要重新启动 Ariadne"
+msgstr "Nicht wirksam: Ariadne muss neu gestartet werden"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡驱动不处理此分辨率的视频"
+msgstr "Nicht wirksam: Der Grafiktreiber verarbeitet Videos dieser Auflösung nicht"
+
+#: ariadne/src/upscale.rs
+msgid "未生效：显卡来不及处理此视频"
+msgstr "Nicht wirksam: Die Grafikkarte ist für dieses Video nicht schnell genug"
