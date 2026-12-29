@@ -94,7 +94,7 @@ erf rwl x3f ",
     part(
         key!("绘图和设计软件"),
         key!("设计文件"),
-        " psd psb psp pspimage xcf kra ora pdn procreate ase aseprite afphoto afdesign ",
+        " psd psb psp pspimage xcf kra ora pdn procreate ase aseprite afphoto afdesign xd ",
     ),
     part(
         key!("矢量图"),
@@ -105,7 +105,7 @@ erf rwl x3f ",
         key!("其他格式"),
         key!("图片"),
         " jpe jfif apng jng mng jp2 j2k jpx jph jls hif icns tga qoi pnm ppm pgm pbm pam pfm pcx dcx \
-dds ktx ktx2 exr hdr ani cur jxr wdp hdp sgi rgb ras sun xbm xpm xwd dpx cin mpo flif bpg wbmp \
+dds ktx ktx2 exr hdr ani cur icl jxr wdp hdp sgi rgb ras sun xbm xpm xwd dpx cin mpo flif bpg wbmp \
 iff lbm ",
     ),
 ];
@@ -142,7 +142,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 pub mpp mpt mpx ",
+        " one onetoc2 pub indd indt mpp mpt mpx ",
     ),
     part(
         key!("绘图和公式"),
@@ -166,9 +166,9 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("三维模型"),
         key!("三维模型"),
-        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz step stp iges igs brep splat spz \
+        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz step stp iges igs brep brp fcstd splat spz \
 3ds 3dm ifc wrl x3d iv amf drc lwo vox vrm pmx pmd md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d \
-",
+sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
@@ -180,7 +180,7 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dwf dwfx w2d gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
+        " dwg dxf dwt dws dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch vsd vsdx vdx drawio excalidraw \
 mmd mermaid plt hpgl ",
     ),
     part(
@@ -202,6 +202,11 @@ mmd mermaid plt hpgl ",
         key!("打印和加工路径"),
         key!("打印和加工路径"),
         " gcode gco bgcode ngc tap cnc ",
+    ),
+    part(
+        key!("绣花图案"),
+        key!("绣花图案"),
+        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
     ),
 ];
 

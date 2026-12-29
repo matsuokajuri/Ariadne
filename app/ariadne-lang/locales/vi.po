@@ -4305,6 +4305,10 @@ msgstr "Dữ liệu phần mềm thống kê"
 msgid "打印和加工路径"
 msgstr "Đường in và gia công"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Mẫu thêu"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Không có card đồ họa nào khả dụng"
@@ -7436,3 +7440,39 @@ msgstr "Không thể hiển thị một số phần của hình vẽ, chẳng h�
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "Chưa hỗ trợ tài liệu CAJ dùng kiểu mã hóa này"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Kích thước"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Số mũi thêu"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "Chỉ thêu"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n} mũi"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "Tệp không ghi màu chỉ nên hiển thị bằng màu mẫu"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "Tệp không chứa biểu tượng nào"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "Tệp không có ảnh xem trước và chưa hỗ trợ đọc nội dung"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n} tờ bản vẽ không được hiển thị"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n} đối tượng liên kết đến tệp khác nên không được hiển thị"

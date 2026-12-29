@@ -74,8 +74,9 @@ fn size_of(p: &[P]) -> f64 {
     if p.is_empty() { 0.0 } else { dist(a, b) }
 }
 
-/// Lays a closed edge out on the plane of the parameters.
-fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
+/// Lays a closed edge out on the plane of the parameters. `flip`: the solid is on the other side
+/// of the surface.
+fn lay(s: &Surface, points: &[P], tol: f64, flip: bool) -> Option<Ring> {
     let poles = s.poles();
     let size = size_of(points);
     let near = (size * 1e-6).max(tol * 0.02);
@@ -166,8 +167,15 @@ fn lay(s: &Surface, points: &[P], tol: f64) -> Option<Ring> {
             let a = usize::from(period[0].is_none());
             let p = period[a]?;
             let to = jumps.get(1).copied().unwrap_or(dots.len());
-            for d in &mut dots[j..to] {
-                d.t[a] += p;
+            let mut turn = |k: f64| {
+                for d in &mut dots[j..to] {
+                    d.t[a] += k * p;
+                }
+                (area(&dots) < 0.0) != flip
+            };
+            // Which way it starts means nothing here; the face is always inside.
+            if turn(1.0) {
+                turn(-2.0);
             }
         }
     }
@@ -188,7 +196,7 @@ fn regions(face: &Face, tol: f64) -> Option<Vec<Vec<Dot>>> {
     let s = &*face.surface;
     let mut rings = Vec::with_capacity(face.loops.len());
     for l in face.loops.iter().filter(|l| l.len() > 1) {
-        rings.push(lay(s, l, tol)?);
+        rings.push(lay(s, l, tol, face.flip)?);
     }
     let whole = |from: [f64; 2]| -> Option<Vec<Dot>> {
         let (a, b) = (s.range(0)?, s.range(1)?);

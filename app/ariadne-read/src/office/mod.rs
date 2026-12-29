@@ -16,6 +16,7 @@ mod field;
 mod format;
 mod formula;
 mod geometry;
+pub mod glimpse;
 mod gnumeric;
 pub mod grid;
 mod hwp;

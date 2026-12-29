@@ -291,6 +291,8 @@ pub fn meta_of(s: &dyn Session) -> Meta {
         | Format::Sketchup
         | Format::Step
         | Format::Iges
+        | Format::Brep
+        | Format::FreeCad
         | Format::Dwg
         | Format::Nifti
         | Format::Analyze

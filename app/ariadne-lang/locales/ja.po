@@ -4305,6 +4305,10 @@ msgstr "統計ソフトのデータ"
 msgid "打印和加工路径"
 msgstr "造形・加工パス"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "刺しゅうデザイン"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "使用できるグラフィックス カードがありません"
@@ -7436,3 +7440,39 @@ msgstr "PostScript など図形の一部の内容は表示できません"
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "このエンコード方式の CAJ 文書にはまだ対応していません"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "寸法"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "針数"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "糸"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n} 針"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "ファイルに糸の色が記録されていないため、サンプルの色で表示しています"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "ファイルにアイコンが含まれていません"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "ファイルにプレビュー画像が含まれておらず、内容の読み取りにはまだ対応していません"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "図面シート {n} 枚は表示されていません"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "他のファイルへのリンクである {n} 個のオブジェクトは表示されていません"

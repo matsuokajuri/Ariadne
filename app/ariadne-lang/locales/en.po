@@ -4305,6 +4305,10 @@ msgstr "Statistical software data"
 msgid "打印和加工路径"
 msgstr "Print and machining paths"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Embroidery designs"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "No graphics card is available"
@@ -7436,3 +7440,39 @@ msgstr "Some parts of the graphic, such as PostScript content, cannot be shown"
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "CAJ documents in this encoding are not supported yet"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Dimensions"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Stitches"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "Threads"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n|# stitch|# stitches}"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "The file does not record thread colors; sample colors are shown"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "The file contains no icons"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "The file contains no preview image, and reading its content is not supported yet"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n|# drawing sheet is not shown|# drawing sheets are not shown}"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n|# object links to another file and is not shown|# objects link to other files and are not shown}"

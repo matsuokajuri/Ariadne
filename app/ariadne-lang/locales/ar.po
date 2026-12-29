@@ -4305,6 +4305,10 @@ msgstr "بيانات البرامج الإحصائية"
 msgid "打印和加工路径"
 msgstr "مسارات الطباعة والتشغيل"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "تصاميم التطريز"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "لا توجد بطاقة رسومات متاحة"
@@ -7436,3 +7440,39 @@ msgstr "تعذّر عرض بعض أجزاء الرسم، مثل محتوى PostS
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "مستندات CAJ بهذا الترميز غير مدعومة حاليًا"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "الأبعاد"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "عدد الغرز"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "الخيوط"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n|غرزة واحدة|غرزتان|# غرز|# غرزة|# غرزة}"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "لا يسجّل الملف ألوان الخيوط، لذلك تُعرض بألوان افتراضية"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "لا يحتوي الملف على أيقونات"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "لا يحتوي الملف على صورة معاينة، وقراءة محتواه غير مدعومة حاليًا"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n|لم تُعرض لوحة رسم واحدة|لم تُعرض لوحتا رسم|لم تُعرض # لوحات رسم|لم تُعرض # لوحة رسم|لم تُعرض # لوحة رسم}"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n|كائن واحد مرتبط بملف آخر ولم يُعرض|كائنان مرتبطان بملفات أخرى ولم يُعرضا|# كائنات مرتبطة بملفات أخرى ولم تُعرض|# كائنًا مرتبطًا بملفات أخرى ولم تُعرض|# كائن مرتبط بملفات أخرى ولم تُعرض}"

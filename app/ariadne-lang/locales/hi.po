@@ -4305,6 +4305,10 @@ msgstr "सांख्यिकी सॉफ़्टवेयर का डे
 msgid "打印和加工路径"
 msgstr "प्रिंट और मशीनिंग पथ"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "कढ़ाई डिज़ाइन"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "कोई ग्राफ़िक्स कार्ड उपलब्ध नहीं है"
@@ -7436,3 +7440,39 @@ msgstr "ग्राफ़िक के कुछ भाग, जैसे PostSc
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "इस एन्कोडिंग वाले CAJ दस्तावेज़ अभी समर्थित नहीं हैं"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "आयाम"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "टाँके"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "धागे"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n} टाँके"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "फ़ाइल में धागों के रंग दर्ज नहीं हैं, इसलिए नमूना रंग दिखाए जा रहे हैं"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "फ़ाइल में कोई आइकन नहीं है"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "फ़ाइल में कोई पूर्वावलोकन चित्र नहीं है और इसकी सामग्री पढ़ना अभी समर्थित नहीं है"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n} ड्रॉइंग शीट नहीं दिखाई गईं"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n} ऑब्जेक्ट अन्य फ़ाइलों से जुड़े हैं और नहीं दिखाए गए"

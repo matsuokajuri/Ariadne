@@ -26,6 +26,7 @@ pub mod fields;
 pub mod flash;
 mod fonts;
 mod home;
+mod icons;
 mod keys;
 mod letters;
 mod lexer;
@@ -55,6 +56,7 @@ mod shelf;
 mod site;
 mod slices;
 pub mod solid;
+mod stitch;
 mod substitute;
 mod terminal;
 mod turn;
@@ -318,9 +320,15 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             .flatten()
             .or_else(|| web::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
+        "brep" | "brp" | "fcstd" | "fcstd1" => solid::open_shape(source),
+        // 绣花机的 .tap 和刀路的同名。
+        "tap" if source.bytes().starts_with(b"LA:") => stitch::open(source, "tap"),
+        e if stitch::is_stitch(e) && e != "tap" => stitch::open(source, e),
         e if path::is_path(e) => path::open(source),
         "emf" | "wmf" | "emz" | "wmz" => metafile::open(source),
         "wpg" => wpg::open(source),
+        e if office::glimpse::is_glimpse(e) => office::glimpse::open(source, e),
+        "icl" | "exe" | "dll" | "ocx" | "cpl" | "scr" | "mun" => icons::open(source),
         "swf" if flash::is_video(source.bytes()) => {
             other(source, Guess::Film).or_else(|| flash::open(source))
         }

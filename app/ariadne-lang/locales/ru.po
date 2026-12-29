@@ -4305,6 +4305,10 @@ msgstr "Данные статистических программ"
 msgid "打印和加工路径"
 msgstr "Траектории печати и обработки"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Дизайны вышивки"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Нет доступной видеокарты"
@@ -7436,3 +7440,39 @@ msgstr "Некоторые части рисунка, например соде�
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "Документы CAJ в этой кодировке пока не поддерживаются"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Размеры"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Число стежков"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "Нитки"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n|# стежок|# стежка|# стежков}"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "В файле не указаны цвета ниток, показаны примерные цвета"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "В файле нет значков"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "В файле нет изображения предпросмотра, а чтение его содержимого пока не поддерживается"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n|Не показан # лист чертежей|Не показаны # листа чертежей|Не показано # листов чертежей}"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n|# объект ссылается на другой файл и не показан|# объекта ссылаются на другие файлы и не показаны|# объектов ссылаются на другие файлы и не показаны}"

@@ -4305,6 +4305,10 @@ msgstr "Data perangkat lunak statistik"
 msgid "打印和加工路径"
 msgstr "Jalur cetak dan pemesinan"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Desain bordir"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Tidak ada kartu grafis yang tersedia"
@@ -7436,3 +7440,39 @@ msgstr "Sebagian isi grafik, seperti konten PostScript, tidak dapat ditampilkan"
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "Dokumen CAJ dengan pengodean ini belum didukung"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Dimensi"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Jumlah tusukan"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "Benang"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n} tusukan"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "File tidak mencatat warna benang; ditampilkan dengan warna contoh"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "File tidak berisi ikon"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "File tidak berisi gambar pratinjau dan pembacaan isinya belum didukung"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n} lembar gambar teknik tidak ditampilkan"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n} objek tertaut ke file lain dan tidak ditampilkan"

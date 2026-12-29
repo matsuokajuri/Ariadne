@@ -19,6 +19,7 @@ use specular_drawpage::kurbo::{Affine, Point, Rect};
 use super::pdf::{Id, num, string};
 use super::xml::{El, Package};
 use crate::remarks;
+pub(super) use draw::put_picture;
 use draw::{Canvas, Sink, area};
 use res::{Res, find};
 

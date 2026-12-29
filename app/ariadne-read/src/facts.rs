@@ -3,9 +3,10 @@
 //! 照片的拍摄信息和说明文字用 Specular 现成的报告，别的格式直接从会话里取。
 
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use ariadne_lang::grouped;
+use specular_core::Source;
 use specular_decode::{DocumentProperties, Session};
 use specular_metadata::{
     FileFacts, HeaderFacts, Localizer, MedicalFacts, MetadataInput, MetadataReport, TagFacts,
@@ -17,6 +18,23 @@ use specular_metadata::{
 pub struct Facts {
     pub title: String,
     pub rows: Vec<(String, String)>,
+}
+
+/// 打开时就数好了的：换成 SVG 这样的内容以后，从会话里看不出来。
+static OWN: Mutex<Vec<(Weak<Source>, Facts)>> = Mutex::new(Vec::new());
+
+/// 记下 `source` 的一组。
+pub(crate) fn put(source: &Arc<Source>, own: Facts) {
+    let mut all = OWN.lock().unwrap_or_else(PoisonError::into_inner);
+    all.retain(|(w, _)| w.strong_count() > 0);
+    all.push((Arc::downgrade(source), own));
+}
+
+fn own(s: &dyn Session, out: &mut Vec<Facts>) {
+    let at = Arc::as_ptr(s.source());
+    let all = OWN.lock().unwrap_or_else(PoisonError::into_inner);
+    let found = all.iter().filter(|(w, _)| w.as_ptr() == at);
+    out.extend(found.map(|(_, f)| f.clone()));
 }
 
 /// 再长的一条也只显示这么多字。
@@ -86,6 +104,7 @@ pub fn facts(path: &Path, s: &dyn Session) -> Vec<Facts> {
     let r = report(path, s);
     file(path, &r, &size(path, s), &mut out);
     written(s, &mut out);
+    own(s, &mut out);
     office(path, s, &mut out);
     book(s, &mut out);
     font(s, &mut out);

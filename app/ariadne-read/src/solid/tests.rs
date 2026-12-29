@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use specular_core::Source;
 
+use super::{Model, Shape, freecad, geom, occt};
+
 /// 墙的外形是一块四分之一圆柱面：半径 1 米，高 1 米。`surface` 是编号 600 的曲面。
 fn quarter(surface: &str) -> Vec<u8> {
     format!(
@@ -111,4 +113,89 @@ fn swept_faces_of_buildings() {
         let want = std::f64::consts::FRAC_PI_2 * 1e6;
         assert!((area / want - 1.0).abs() < 0.01, "{area} {want}");
     }
+}
+
+/// 每个零件的体积；面的朝向或者边界错了，数就对不上。
+fn volumes(m: &Model) -> Vec<f64> {
+    let one = |s: &Shape| -> f64 {
+        let faces: Vec<_> = s.faces.iter().map(|f| f.0.clone()).collect();
+        let size =
+            specular_mesh::curved::extent(faces.iter().flat_map(|f| f.loops.iter().flatten()));
+        let all = faces
+            .iter()
+            .filter_map(|f| specular_mesh::curved::patch(f, size));
+        all.map(|p| {
+            let one = |t: &[u32; 3]| {
+                let [a, b, c] = t.map(|i| p.at[i as usize]);
+                geom::dot(a, geom::cross(b, c)) / 6.0
+            };
+            p.tri.iter().map(one).sum::<f64>()
+        })
+        .sum()
+    };
+    m.shapes.iter().map(one).collect()
+}
+
+#[test]
+fn shapes_of_opencascade() {
+    // 同样的内容，文字的和二进制的。
+    for b in [
+        &include_bytes!("samples/parts.brep")[..],
+        include_bytes!("samples/parts.bin"),
+    ] {
+        same_parts(&occt::read(b).unwrap());
+    }
+}
+
+fn same_parts(m: &Model) {
+    assert_eq!((m.uses.len(), m.shapes.len(), m.missed), (8, 7, 0));
+    let v = volumes(m);
+    let pi = std::f64::consts::PI;
+    let right = [
+        30.0 * 20.0 * 12.0 - pi * 25.0 * 12.0,
+        pi * 64.0 * 15.0,
+        pi * 81.0 * 16.0 / 3.0,
+        4.0 / 3.0 * pi * 729.0,
+        2.0 * pi * pi * 9.0 * 9.0,
+    ];
+    for (i, (a, b)) in v.iter().zip(right).enumerate() {
+        assert!((a - b).abs() < b * 0.01, "{i}: {a} {b}");
+    }
+    // 花瓣的截面：周期样条的面积在内外两圈之间。
+    assert!(
+        v[5] > pi * 81.0 * 8.0 && v[5] < pi * 169.0 * 8.0,
+        "{}",
+        v[5]
+    );
+    // 最后一个先转 45°，再挪开。
+    let p = m.uses[7].place;
+    let at = p.at([30.0, 0.0, 0.0]);
+    assert!((at[0] - 130.0 - 21.2132).abs() < 1e-3 && (at[1] + 45.0 - 21.2132).abs() < 1e-3);
+}
+
+#[test]
+fn documents_of_freecad() {
+    let m = freecad::read(include_bytes!("samples/model.FCStd"));
+    let m = m.unwrap().unwrap();
+    assert_eq!(m.title.as_deref(), Some("零件样品"));
+    assert_eq!(m.system.as_deref(), Some("FreeCAD 0.21"));
+    let names: Vec<_> = m.uses.iter().filter_map(|u| u.name.as_deref()).collect();
+    // 藏起来的和做法里的一步不画；链接的照原样再画一份。
+    assert_eq!(names, ["主体", "底座", "柱子", "再放一份", "圆锥", "网格"]);
+    let at = |i: usize| m.uses[i].place.at([0.0; 3]);
+    assert_eq!((at(0), at(3)), ([70.0, 10.0, 0.0], [100.0, 10.0, 0.0]));
+    // 圆锥在装配里：先挪 12，再转 45°，再挪 40。
+    let c = at(4);
+    assert!((c[0] - 8.4853).abs() < 1e-3 && (c[1] - 48.4853).abs() < 1e-3);
+    assert_eq!(m.uses[2].colour.map(|c| c[3]), Some(0.5));
+    assert_eq!(m.uses[0].colour, m.uses[3].colour);
+    assert!(m.uses[0].colour.is_some());
+    // 底座每个面有自己的颜色：上面白，孔里黑。
+    let faces = &m.shapes[m.uses[1].shape].faces;
+    let red = |i: usize| (faces[i].1.unwrap()[0] * 255.0).round();
+    assert_eq!(
+        (faces.len(), red(0), red(1), red(6)),
+        (7, 250.0, 200.0, 30.0)
+    );
+    assert_eq!(m.notes.len(), 1);
 }

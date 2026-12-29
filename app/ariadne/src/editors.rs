@@ -242,6 +242,16 @@ const SLICER: &[&str] = &[
     "ideamaker",
 ];
 
+/// 绣花软件。
+const STITCH: &[&str] = &[
+    "wilcom",
+    "hatch",
+    "embrilliance",
+    "pe-design",
+    "pedesign",
+    "inkscape",
+];
+
 const CLOUD: &[&str] = &["cloudcompare", "recap", "meshlab"];
 
 const PLAN: &[&str] = &[
@@ -347,7 +357,22 @@ erf rwl x3f ",
     craft(" sas7bdat xpt ", &["jmp"]),
     craft(" rds rda rdata ", &["rstudio", "positron"]),
     craft(" gpkg ", MAP),
-    craft(" step stp iges igs brep ", PART),
+    craft(" step stp iges igs brep brp ", PART),
+    craft(" fcstd ", &["freecad"]),
+    craft(" sldprt sldasm slddrw ", &["sldworks"]),
+    craft(" ipt iam idw ", &["inventor"]),
+    craft(" psm ", &["solid edge", "edge"]),
+    craft(" f3d ", &["fusion360"]),
+    craft(" catpart catproduct catdrawing ", &["cnext", "catia"]),
+    craft(" max ", &["3dsmax"]),
+    craft(" rvt rfa ", &["revit"]),
+    craft(" indd indt ", &["indesign"]),
+    craft(" xd ", &["adobe xd", "xd"]),
+    craft(" icl ", &["icofx", "axialis", "greenfish"]),
+    craft(
+        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
+        STITCH,
+    ),
     craft(
         " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz splat spz 3ds 3dm wrl x3d iv amf \
 drc lwo vox vrm md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d ",
@@ -629,6 +654,11 @@ pub const SORTS: &[Sort] = {
             key!("专业文件"),
             key!("打印和加工路径"),
             [SPECIAL[8].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("绣花图案"),
+            [SPECIAL[9].list, "", ""],
         ),
     ]
 };

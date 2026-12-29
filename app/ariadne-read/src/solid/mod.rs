@@ -1,6 +1,6 @@
-//! 工程零件：STEP 和 IGES。
+//! 工程零件：STEP、IGES、OpenCASCADE 的 BREP 和 FreeCAD。
 //!
-//! 文件里存的是精确的曲面和边界，不是三角形；`step`、`iges` 读出曲面和装配关系，
+//! 文件里存的是精确的曲面和边界，不是三角形；`step`、`iges`、`occt`、`freecad` 读出曲面和装配关系，
 //! `mesh` 把每个面分成三角形，再交给和别的 3D 模型一样的查看器。
 //! 个别面理不顺时跳过它，把数目写进说明里，不假装是完整的。
 
@@ -11,7 +11,9 @@ use specular_core::Source;
 use specular_decode::{DecodeError, Format, HeaderFacts, Result, Session};
 use specular_mesh::{Bounds, Material, Mesh, Part, Unit, Up};
 
+mod freecad;
 mod iges;
+mod occt;
 mod p21;
 mod step;
 
@@ -84,6 +86,34 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     };
     let model =
         model.ok_or_else(|| DecodeError::Malformed("not a whole STEP or IGES file".into()))?;
+    show(source, format, model, t)
+}
+
+/// OpenCASCADE 的形状，和 FreeCAD 的文档；`None`：不是。
+pub fn open_shape(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let t = std::time::Instant::now();
+    let b = source.bytes();
+    let mut format = Format::Brep;
+    let model = if b.starts_with(b"PK") {
+        format = Format::FreeCad;
+        freecad::read(b)?
+    } else if occt::sniff(b) {
+        occt::read(b)
+    } else {
+        return None;
+    };
+    Some(match model {
+        Some(m) => show(source, format, m, t),
+        None => Err(crate::broken()),
+    })
+}
+
+fn show(
+    source: &Arc<Source>,
+    format: Format,
+    model: Model,
+    t: std::time::Instant,
+) -> Result<Arc<dyn Session>> {
     let facts = facts(&model);
     let mesh = build(model)?;
     specular_log::debug!(target: specular_log::DECODE, "{} triangles in {} ms", mesh.triangle_count(), t.elapsed().as_millis());

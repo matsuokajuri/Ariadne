@@ -4305,6 +4305,10 @@ msgstr "İstatistik yazılımı verileri"
 msgid "打印和加工路径"
 msgstr "Baskı ve işleme yolları"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Nakış desenleri"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Kullanılabilir ekran kartı yok"
@@ -7436,3 +7440,39 @@ msgstr "Grafiğin PostScript içeriği gibi bazı bölümleri gösterilemiyor"
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "Bu kodlamayı kullanan CAJ belgeleri henüz desteklenmiyor"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Boyutlar"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Dikiş sayısı"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "İplikler"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n} dikiş"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "Dosyada iplik renkleri kayıtlı değil; örnek renklerle gösteriliyor"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "Dosyada simge yok"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "Dosyada önizleme görüntüsü yok ve içeriğinin okunması henüz desteklenmiyor"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n} çizim sayfası gösterilmiyor"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n} nesne başka dosyalara bağlı olduğu için gösterilmiyor"

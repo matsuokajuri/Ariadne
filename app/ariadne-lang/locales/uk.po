@@ -4305,6 +4305,10 @@ msgstr "Дані статистичних програм"
 msgid "打印和加工路径"
 msgstr "Траєкторії друку й обробки"
 
+#: ariadne/src/files.rs
+msgid "绣花图案"
+msgstr "Дизайни вишивки"
+
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
 msgstr "Немає доступної відеокарти"
@@ -7436,3 +7440,39 @@ msgstr "Деякі частини рисунка, наприклад вміст 
 #: ariadne-read/src/caj.rs
 msgid "暂不支持此种编码的 CAJ 文档"
 msgstr "Документи CAJ у цьому кодуванні поки не підтримуються"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "尺寸"
+msgstr "Розміри"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "针数"
+msgstr "Кількість стібків"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "绣线"
+msgstr "Нитки"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "{n} 针"
+msgstr "{n|# стібок|# стібки|# стібків}"
+
+#: ariadne-read/src/stitch/mod.rs
+msgid "文件未记录绣线颜色，以示例颜色显示"
+msgstr "У файлі не вказано кольорів ниток, показано приблизні кольори"
+
+#: ariadne-read/src/icons.rs
+msgid "文件不包含图标"
+msgstr "У файлі немає піктограм"
+
+#: ariadne-read/src/office/glimpse.rs
+msgid "文件不包含预览图，暂不支持读取其内容"
+msgstr "У файлі немає зображення попереднього перегляду, а читання його вмісту поки не підтримується"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 张工程图纸未显示"
+msgstr "{n|Не показано # аркуш креслень|Не показано # аркуші креслень|Не показано # аркушів креслень}"
+
+#: ariadne-read/src/solid/freecad.rs
+msgid "{n} 个对象链接到其他文件，未显示"
+msgstr "{n|# об’єкт посилається на інший файл і не показаний|# об’єкти посилаються на інші файли й не показані|# об’єктів посилаються на інші файли й не показані}"

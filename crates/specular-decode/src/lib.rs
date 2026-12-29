@@ -662,6 +662,10 @@ pub enum Format {
     Step,
     /// IGES CAD model, read by OpenCASCADE in the decode host.
     Iges,
+    /// OpenCASCADE's own shape file (`.brep`); no decoder here, the app reads it.
+    Brep,
+    /// FreeCAD document (`.FCStd`); no decoder here, the app reads it.
+    FreeCad,
     /// IFC building model (`.ifc`, `.ifczip`), read by Specular's own IFC reader.
     Ifc,
     /// AutoCAD drawing (`.dwg`), through the ODA File Converter when it is installed and
@@ -1195,6 +1199,8 @@ impl Format {
                 | Format::Alembic
                 | Format::Step
                 | Format::Iges
+                | Format::Brep
+                | Format::FreeCad
                 | Format::Ifc
                 | Format::Tiles3d
         )
@@ -1555,6 +1561,8 @@ impl Format {
             Format::CadExchange => "CAD exchange (STEP, IGES, IFC)",
             Format::Step => "STEP",
             Format::Iges => "IGES",
+            Format::Brep => "OpenCASCADE BREP",
+            Format::FreeCad => "FreeCAD",
             Format::Ifc => "IFC",
             Format::Dwg => "DWG",
             Format::Braw => "Blackmagic RAW",
