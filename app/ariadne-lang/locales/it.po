@@ -2942,6 +2942,14 @@ msgstr "{n|1 componente senza definizione non è mostrato|# componenti senza def
 msgid "部分动画未显示"
 msgstr "Alcune animazioni non sono visualizzate"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "I blocchi sono visualizzati in tinta unita, senza le texture del gioco"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "Alcuni blocchi non sono stati riconosciuti e sono visualizzati in grigio"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "I dati dell’immagine sono incompleti"
@@ -4341,6 +4349,14 @@ msgstr "Partite annotate"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "Animazioni vettoriali"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "Tabelle di ricerca e profili colore"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "Profilo colore"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "Lo sfondo e i bordi decorativi della pagina non vengono mostrati"
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "I bordi decorativi non vengono mostrati"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "Indirizzo web"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "Dimensione totale"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "Numero di file"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "Pubblicato da"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "Tracker"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "Web seed"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "Dimensione delle parti"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "Torrent privato"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "Info hash (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "Info hash (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "Sono elencati solo i primi {n} file su {all}"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "Rosso"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "Nero"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "Vince il Rosso"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "Vince il Nero"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "Patta"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "Il file non contiene disegni visualizzabili"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "Curve tonali"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "Luminosità di ciascun canale"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "Spazio colore"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "Intento di rendering"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "Produttore"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "Modello"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "Punto di bianco"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "Ampiezza della gamma"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "{n}% di sRGB"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "Gamma dei colori rappresentabili (tratteggio: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "Dispositivo di visualizzazione"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "Dispositivo di input (scanner, fotocamera)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "Dispositivo di output (stampante, macchina da stampa)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "Conversione dello spazio colore"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "Collegamento tra dispositivi"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "Effetto astratto"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "Tabella di colori con nome"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "Uso"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "Spazio di connessione"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "Percettivo"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "Colorimetrico relativo"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "Saturazione"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "Colorimetrico assoluto"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "Prima"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "Dopo"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "Curva della scala di grigi"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "Tabella di ricerca 1D"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n|# livello|# livelli}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "Tabella di ricerca 3D"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "Intervallo di ingresso"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "Pendenza (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "Offset"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "Potenza (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "Sono visualizzate solo le prime {n} correzioni su {all}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "Alcuni passaggi di elaborazione non sono stati applicati, quindi il risultato differisce da quello reale"

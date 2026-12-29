@@ -147,7 +147,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
     part(
         key!("绘图和公式"),
         key!("文档"),
-        " odg otg fodg odf sxd std sxm ",
+        " odg otg fodg odf sxd std sxm ggb ",
     ),
     part(
         key!("邮件、日历和名片"),
@@ -159,7 +159,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
         key!("思维导图"),
         " xmind mmap mmat mm km opml smmx itmz ",
     ),
-    part(key!("棋谱"), key!("棋谱"), " pgn sgf kif kifu csa "),
+    part(key!("棋谱"), key!("棋谱"), " pgn sgf kif kifu csa xqf "),
 ];
 
 /// 三维、动画、图纸、地图、字体，和医学、天文、显微镜的数据。
@@ -169,14 +169,14 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
 3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d vox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
-sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa ",
+sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
     part(
         key!("分子和晶体"),
         key!("分子结构"),
-        " pdb cif mol mol2 sdf gro ",
+        " pdb cif mol mol2 sdf gro cdxml cdx ",
     ),
     part(
         key!("图纸和图表"),
@@ -210,6 +210,11 @@ mmd mermaid plt hpgl ",
         " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
     ),
     part(key!("矢量动画"), key!("矢量动画"), " lottie tgs "),
+    part(
+        key!("查找表和色彩配置"),
+        key!("色彩配置文件"),
+        " cube 3dl spi1d spi3d vlt cdl ccc clf icc icm ",
+    ),
 ];
 
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。

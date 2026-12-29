@@ -164,6 +164,16 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
         NONE,
     ),
     ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
+    (
+        "blocks are shown in plain colours",
+        key!("方块显示为纯色，未使用游戏贴图"),
+        NONE,
+    ),
+    (
+        "blocks are of an unknown kind",
+        key!("部分方块无法识别，显示为灰色"),
+        NONE,
+    ),
     ("points and lines", key!("点和线未显示"), NONE),
     ("points, lines and curves", key!("点和线未显示"), NONE),
     ("free-form curves", key!("曲线未显示"), NONE),

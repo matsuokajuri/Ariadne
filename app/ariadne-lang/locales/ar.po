@@ -2942,6 +2942,14 @@ msgstr "مكوّنات بلا تعريف ولم تظهر: {n}"
 msgid "部分动画未显示"
 msgstr "لم تُعرض بعض الحركات"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "تُعرض الكتل بألوان سادة من دون نقوش اللعبة"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "تعذّر التعرف على بعض الكتل، وهي معروضة باللون الرمادي"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "بيانات الصورة غير مكتملة"
@@ -4341,6 +4349,14 @@ msgstr "تدوينات المباريات"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "رسوم متحركة متجهة"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "جداول البحث وملفات تعريف الألوان"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "ملف تعريف الألوان"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7576,11 +7592,11 @@ msgstr "تُعرض أول {n} مباراة فقط من أصل {all}"
 
 #: ariadne-read/src/board/mod.rs
 msgid "{n} 局棋谱中有无法识别的着法，其后的棋盘未显示"
-msgstr "تعذّر التعرف على بعض النقلات في {n|# مباراة|مباراة واحدة|مباراتين|# مباريات|# مباراة}؛ لم تُعرض الرقع التي تليها"
+msgstr "تعذّر التعرف على بعض النقلات في {n|مباراة واحدة|مباراتين|# مباريات|# مباراة|# مباراة}؛ لم تُعرض الرقع التي تليها"
 
 #: ariadne-read/src/board/mod.rs
 msgid "{n} 个变化未显示"
-msgstr "{n|لم يُعرض # تنويع|لم يُعرض تنويع واحد|لم يُعرض تنويعان|لم تُعرض # تنويعات|لم يُعرض # تنويعًا}"
+msgstr "{n|لم يُعرض تنويع واحد|لم يُعرض تنويعان|لم تُعرض # تنويعات|لم يُعرض # تنويعًا|لم يُعرض # تنويع}"
 
 #: ariadne-read/src/board/mod.rs
 msgid "第 {n} 局"
@@ -7621,3 +7637,224 @@ msgstr "لم تُعرض خلفية الصفحة وحدودها الزخرفية"
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "لم تُعرض الحدود الزخرفية"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "عنوان الويب"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "الحجم الإجمالي"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "عدد الملفات"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "الناشر"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "خوادم التتبع"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "مصادر الويب"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "حجم القطعة"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "تورنت خاص"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "التجزئة (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "التجزئة (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "تُعرض أول {n} ملف فقط من أصل {all}"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "الأحمر"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "الأسود"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "فوز الأحمر"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "فوز الأسود"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "تعادل"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "لا يحتوي الملف على أي رسوم يمكن عرضها"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "منحنيات درجات اللون"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "إضاءة كل قناة"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "مساحة اللون"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "هدف العرض"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "الشركة المصنّعة"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "الطراز"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "النقطة البيضاء"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "حجم النطاق اللوني"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "{n}% من sRGB"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "نطاق الألوان الممكن تمثيلها (الخط المتقطع: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "جهاز عرض"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "جهاز إدخال (ماسح ضوئي أو كاميرا)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "جهاز إخراج (طابعة أو مطبعة)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "تحويل مساحة اللون"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "ربط بين جهازين"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "تأثير تجريدي"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "جدول الألوان المسماة"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "الاستخدام"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "مساحة الربط"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "إدراكي"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "قياس لوني نسبي"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "التشبع"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "قياس لوني مطلق"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "قبل التطبيق"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "بعد التطبيق"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "منحنى التدرج الرمادي"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "جدول بحث أحادي البعد"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n|مستوى واحد|مستويان|# مستويات|# مستوى|# مستوى}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "جدول بحث ثلاثي الأبعاد"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "نطاق الإدخال"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "الميل (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "الإزاحة (Offset)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "الأس (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "تُعرض أول {n} تصحيح فقط من أصل {all}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "لم تُطبّق بعض خطوات المعالجة، لذا يختلف المظهر عن الواقع"

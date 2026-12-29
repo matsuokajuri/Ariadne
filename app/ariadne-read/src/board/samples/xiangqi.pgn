@@ -1,0 +1,34 @@
+[Game "Chinese Chess"]
+[Event "春季邀请赛"]
+[Site "广州"]
+[Date "2024.03.02"]
+[Red "甲方"]
+[RedTeam "东队"]
+[Black "乙方"]
+[Result "1/2-1/2"]
+[Opening "中炮对屏风马"]
+[ECCO "C00"]
+
+1. 炮二平五 {最常见} 马８进７ (1... 炮８平５ {顺炮} 2. 马二进三)
+2. 馬二進三 車９平８ 3. 车一平二 马２进３ 4. 兵七进一 卒７进１
+5. 车二进六 炮８平９ 6. 车二平三 炮９退１ 1/2-1/2
+
+[Game "Chinese Chess"]
+[Red "?"]
+[Black "?"]
+[FEN "3k5/4P4/4P4/9/9/9/9/4n4/4A4/3AK1n2 r - - 0 1"]
+[Result "*"]
+
+1. 前兵平六 将４平５ 2. 士五进四 马５退４ *
+
+[Game "Chinese Chess"]
+[Format "WXF"]
+[Result "1-0"]
+
+1. C2=5 H8+7 2. H2+3 R9.8 3. R1.2 H2+3 1-0
+
+[Game "Chinese Chess"]
+[Format "ICCS"]
+[Result "0-1"]
+
+1. H2-E2 H9-G7 2. H0-G2 I9-H9 0-1

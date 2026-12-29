@@ -346,7 +346,21 @@ erf rwl x3f ",
         &["sabaki", "multigo", "drago", "lizzie", "katrain"],
     ),
     craft(" kif kifu csa ", &["shogigui", "shogidokoro", "kifuw"]),
+    craft(" xqf ", &["xqstudio", "ccbridge"]),
     craft(" pgn sgf kif kifu csa enex ", CODE),
+    craft(" ggb ", &["geogebra"]),
+    craft(" cdxml cdx ", &["chemdraw", "marvinsketch"]),
+    craft(" cdxml ", CODE),
+    craft(
+        " schem schematic litematic mcstructure nbt ",
+        &[
+            "amulet",
+            "mcedit",
+            "nbtexplorer",
+            "nbt studio",
+            "blockbench",
+        ],
+    ),
     craft(" eml msg emlx oft ics vcs vcf vcard ", MAIL),
     craft(" xmind ", &["xmind"]),
     craft(" mmap mmat ", &["mindmanager"]),
@@ -400,6 +414,8 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     craft(" dwf dwfx ", &["designreview"]),
     craft(" dgn ", &["ustation", "microstation", "powerdraft"]),
     craft(" gds ", &["klayout"]),
+    craft(" cube 3dl spi1d spi3d vlt cdl ccc clf ", &["resolve"]),
+    craft(" cube 3dl spi1d spi3d vlt cdl ccc clf ", CODE),
     craft(
         " kicad_pcb brd kicad_sch sch ",
         &["kicad", "pcbnew", "eeschema"],
@@ -680,6 +696,11 @@ pub const SORTS: &[Sort] = {
             key!("专业文件"),
             key!("矢量动画"),
             [SPECIAL[10].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("查找表和色彩配置"),
+            [SPECIAL[11].list, "", ""],
         ),
     ]
 };

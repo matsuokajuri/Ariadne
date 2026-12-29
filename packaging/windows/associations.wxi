@@ -1374,6 +1374,16 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ms3d" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.vox\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".vox" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.schem\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".schem" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.schematic\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".schematic" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.litematic\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".litematic" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.mcstructure\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".mcstructure" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.nbt\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".nbt" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.ac\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ac" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.ac3d\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

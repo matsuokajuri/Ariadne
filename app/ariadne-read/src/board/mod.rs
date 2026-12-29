@@ -1,10 +1,14 @@
-//! 棋谱：国际象棋（`.pgn`）、将棋（`.kif`、`.kifu`、`.csa`）和围棋、五子棋（`.sgf`）。
+//! 棋谱：国际象棋（`.pgn`）、中国象棋（`.pgn`、`.xqf`、`.cbr`、`.cbl`）、将棋（`.kif`、`.kifu`、`.csa`）
+//! 和围棋、五子棋（`.sgf`）。
 //!
 //! 照书上的样子排：着法和评注是文字，隔一段一张棋盘。每盘棋一页，在后台的 Edge 里排好。
 
 mod chess;
 mod go;
 mod shogi;
+mod xiangqi;
+
+pub use xiangqi::is_bridge;
 
 use std::fmt::Write;
 use std::sync::Arc;
@@ -40,8 +44,15 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
 }
 
 fn read(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
-    let text = plain_text(source.bytes());
+    let b = source.bytes();
+    let text = match ext {
+        "xqf" | "cbr" | "cbl" => String::new(),
+        _ => plain_text(b),
+    };
     let (kind, mut all) = match ext {
+        "xqf" => ("xiangqi", xiangqi::xqf(b)?),
+        "cbr" | "cbl" => ("xiangqi", xiangqi::bridge(b)?),
+        "pgn" if xiangqi::is_pgn(&text) => ("xiangqi", xiangqi::pgn(&text)),
         "pgn" => ("chess", chess::games(&text)?),
         "sgf" => ("go", go::games(&text)?),
         "csa" => ("shogi", shogi::csa(&text)),

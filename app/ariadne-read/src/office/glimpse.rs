@@ -18,7 +18,7 @@ use crate::pixels;
 const BOXED: &str = " sldprt sldasm slddrw prtdot asmdot drwdot ipt iam idw ipn ide par psm asm dft pwd prt max \
 rvt rfa rte rft dgn ";
 /// 压缩包里的。
-const ZIPPED: &str = " xd f3d f3z scdoc curve vectornator pxd ";
+const ZIPPED: &str = " xd f3d f3z scdoc curve vectornator pxd ggb ggt mscz ";
 /// 开头写着 `V5_CFV2` 的。
 const CATIA: &str = " catpart catproduct catdrawing catshape cgr ";
 const PAGES: &str = " indd indt indl indb ";

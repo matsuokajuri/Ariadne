@@ -12,6 +12,7 @@ mod board;
 mod book;
 mod caj;
 mod chain;
+mod chem;
 mod chm;
 mod code;
 mod coding;
@@ -55,12 +56,15 @@ mod saved;
 pub mod scratch;
 mod shape;
 mod shelf;
+mod shortcut;
 mod site;
 mod slices;
 pub mod solid;
 mod stitch;
 mod substitute;
 mod terminal;
+mod tone;
+mod torrent;
 mod turn;
 mod typeset;
 mod web;
@@ -383,6 +387,10 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "graphml" | "gexf" => drawn_or_text(source, Format::Graph),
         // 多半是地图；写成 graph [ … ] 的是图。
         "gml" => drawn_or_text(source, Format::Graph),
+        "torrent" => torrent::open(source),
+        "cdxml" | "cdx" => chem::open(source).or_else(|| as_text(source)),
+        e @ ("url" | "webloc" | "desktop") => shortcut::open(source, e).or_else(|| as_text(source)),
+        e if tone::is_tone(e) => tone::open(source, e),
         "one" | "onetoc2" => office::onenote::open(source),
         // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
         "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda" | "rdata" => {
@@ -408,7 +416,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "epub" | "mobi" | "azw" | "azw3" | "azw4" | "kfx" | "prc" | "fb2" | "umd" | "snb"
         | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
         "tgs" => sticker(source),
-        e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa") => board::open(source, e),
+        e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa" | "xqf") => board::open(source, e),
+        // 同名的多半是漫画压缩包。
+        e @ ("cbr" | "cbl") if board::is_bridge(source.bytes()) => board::open(source, e),
         // 多半是蛋白质的结构，也可能是 Palm 上的书。
         "pdb" => book::open(source),
         "caj" => caj::open(source),

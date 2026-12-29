@@ -2942,6 +2942,14 @@ msgstr "{n} komponen tidak memiliki definisi dan tidak ditampilkan"
 msgid "部分动画未显示"
 msgstr "Beberapa animasi tidak ditampilkan"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "Balok ditampilkan dengan warna polos, tanpa tekstur dari gim"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "Beberapa balok tidak dikenali dan ditampilkan berwarna abu-abu"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Data gambar tidak lengkap"
@@ -4341,6 +4349,14 @@ msgstr "Catatan permainan"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "Animasi vektor"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "Tabel pencarian dan profil warna"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "Profil warna"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "Latar belakang dan bingkai hias halaman tidak ditampilkan"
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "Bingkai hias tidak ditampilkan"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "Alamat web"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "Ukuran total"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "Jumlah file"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "Diterbitkan oleh"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "Tracker"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "Seed web"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "Ukuran potongan"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "Torrent privat"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "Info hash (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "Info hash (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "Hanya {n} file pertama dari {all} yang dicantumkan"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "Merah"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "Hitam"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "Merah menang"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "Hitam menang"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "Remis"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "File ini tidak berisi gambar yang dapat ditampilkan"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "Kurva nada"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "Kecerahan setiap saluran"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "Ruang warna"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "Maksud perenderan"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "Produsen"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "Model"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "Titik putih"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "Ukuran gamut"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "{n}% dari sRGB"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "Rentang warna yang dapat ditampilkan (garis putus-putus: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "Perangkat tampilan"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "Perangkat input (pemindai, kamera)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "Perangkat output (printer, mesin cetak)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "Konversi ruang warna"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "Tautan perangkat"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "Efek abstrak"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "Tabel warna bernama"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "Kegunaan"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "Ruang penghubung"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "Perseptual"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "Kolorimetrik relatif"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "Saturasi"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "Kolorimetrik absolut"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "Sebelum"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "Sesudah"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "Kurva skala abu-abu"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "Tabel pencarian 1D"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n} tingkat"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "Tabel pencarian 3D"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "Rentang input"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "Kemiringan (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "Offset"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "Pangkat (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "Hanya {n} koreksi pertama dari {all} yang ditampilkan"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "Beberapa langkah pemrosesan tidak diterapkan, sehingga hasilnya berbeda dari yang sebenarnya"

@@ -131,3 +131,55 @@ fn games_are_laid_out() {
         assert_eq!(s.contents().map_or(1, |c| c.len()), pages, "{name}");
     }
 }
+
+const XIANGQI: &str = include_str!("samples/xiangqi.pgn");
+
+/// 中国象棋：两种加密的和不加密的、象棋桥的，读出来是同一盘。
+#[test]
+fn xiangqi_files() {
+    let old = xiangqi::xqf(include_bytes!("samples/old.xqf")).unwrap();
+    let new = xiangqi::xqf(include_bytes!("samples/new.xqf")).unwrap();
+    let bridge = include_bytes!("samples/a.cbr");
+    let other = xiangqi::bridge(bridge).unwrap();
+    assert_eq!(old[0].body, new[0].body);
+    assert_eq!(old[0].body, other[0].body);
+    assert!(!old[0].unread);
+    assert_eq!(old[0].rows.len(), new[0].rows.len());
+    let body = &new[0].body;
+    // 炮二平五 …… 马8进7 (1…炮8平5 顺炮 2.马二进三)
+    assert!(body.contains("<b>1.\u{70AE}\u{4E8C}\u{5E73}\u{4E94}</b>"));
+    assert!(body.contains("\u{9A6C}8\u{8FDB}7"));
+    assert!(body.contains("(1\u{2026}\u{70AE}8\u{5E73}5 \u{987A}\u{70AE} 2.\u{9A6C}\u{4E8C}"));
+    assert!(body.contains("<br>"));
+    assert_eq!(body.matches("<figure>").count(), 1);
+    // 缺一截的不出错，也说得出来。
+    for n in (0..bridge.len()).step_by(11) {
+        xiangqi::bridge(&bridge[..n]);
+    }
+    let whole = include_bytes!("samples/new.xqf");
+    for n in 1024..whole.len() {
+        xiangqi::xqf(&whole[..n]);
+    }
+    assert!(xiangqi::xqf(&whole[..whole.len() - 6]).unwrap()[0].unread);
+}
+
+#[test]
+fn xiangqi_texts() {
+    assert!(xiangqi::is_pgn(XIANGQI));
+    assert!(!xiangqi::is_pgn(PGN));
+    let all = xiangqi::pgn(XIANGQI);
+    assert_eq!(all.len(), 4);
+    assert!(all.iter().all(|g| !g.unread && g.left == 0));
+    // 三种写法说的是同样的几步。
+    let first = |g: &Play| {
+        let own = g.body.split("<figure>").next().unwrap();
+        own.split("<b>").nth(1).unwrap().to_owned() + own.split("<b>").nth(3).unwrap()
+    };
+    assert_eq!(first(&all[2]), first(&all[3]));
+    // 同一列上有两个的写前后。
+    let end = &all[1].body;
+    assert!(end.contains("1.\u{524D}\u{5175}\u{5E73}\u{516D}"), "{end}");
+    assert_eq!(end.matches("<figure>").count(), 2);
+    let bad = xiangqi::pgn("[Game \"Chinese Chess\"]\n\n1. \u{70AE}\u{4E8C}\u{8FDB}\u{4E5D} *\n");
+    assert!(bad[0].unread);
+}

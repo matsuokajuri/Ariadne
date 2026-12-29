@@ -505,6 +505,8 @@ pub enum Format {
     Ms3d,
     /// MagicaVoxel (`.vox`): voxels as cubes.
     Vox,
+    /// Minecraft buildings (`.schem`, `.schematic`, `.litematic`, `.nbt`, `.mcstructure`).
+    Blocks,
     /// AC3D (`.ac`).
     Ac3d,
     /// DirectX model (`.x`).
@@ -1192,6 +1194,7 @@ impl Format {
                 | Format::Md2
                 | Format::Ms3d
                 | Format::Vox
+                | Format::Blocks
                 | Format::Ac3d
                 | Format::DirectX
                 | Format::Draco
@@ -1559,6 +1562,7 @@ impl Format {
             Format::Md2 => "MD2",
             Format::Ms3d => "MilkShape 3D",
             Format::Vox => "MagicaVoxel",
+            Format::Blocks => "Minecraft",
             Format::Ac3d => "AC3D",
             Format::DirectX => "DirectX",
             Format::Draco => "Draco",
@@ -3354,6 +3358,7 @@ impl Default for Registry {
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Md2)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Ms3d)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Vox)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Blocks)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Ac3d)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::DirectX)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Draco)),

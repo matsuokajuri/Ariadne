@@ -2942,6 +2942,14 @@ msgstr "정의가 없는 부품 {n}개가 표시되지 않습니다"
 msgid "部分动画未显示"
 msgstr "일부 애니메이션이 표시되지 않습니다"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "블록은 게임 텍스처 없이 단색으로 표시됩니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "일부 블록은 인식할 수 없어 회색으로 표시됩니다"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "이미지 데이터가 완전하지 않습니다"
@@ -4341,6 +4349,14 @@ msgstr "기보"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "벡터 애니메이션"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "룩업 테이블 및 색상 프로필"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "색상 프로필"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "페이지 배경과 장식 테두리는 표시되지 않습니다"
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "장식 테두리는 표시되지 않습니다"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "웹 주소"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "전체 크기"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "파일 수"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "게시자"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "트래커"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "웹 시드"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "조각 크기"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "비공개 토렌트"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "정보 해시(v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "정보 해시(v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "전체 {all}개 중 처음 {n}개 파일만 나열됩니다"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "홍"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "흑"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "홍 승"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "흑 승"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "무승부"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "파일에 표시할 수 있는 그림이 없습니다"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "톤 곡선"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "채널별 명도"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "색 공간"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "렌더링 의도"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "제조업체"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "모델"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "화이트 포인트"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "색 영역 크기"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "sRGB의 {n}%"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "표현할 수 있는 색 범위(점선: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "디스플레이 장치"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "입력 장치(스캐너, 카메라)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "출력 장치(프린터, 인쇄기)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "색 공간 변환"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "장치 링크"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "추상 효과"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "별색 표"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "용도"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "연결 공간"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "인지적"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "상대 색도계"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "채도 우선"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "절대 색도계"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "적용 전"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "적용 후"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "회색조 곡선"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "1D 룩업 테이블"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n}단계"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "3D 룩업 테이블"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "입력 범위"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "기울기(Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "오프셋(Offset)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "거듭제곱(Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "전체 {all}개 중 처음 {n}개 보정만 표시됩니다"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "일부 처리 단계가 적용되지 않아 실제 결과와 다릅니다"

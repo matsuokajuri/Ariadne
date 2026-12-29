@@ -2942,6 +2942,14 @@ msgstr "Tanımı olmayan {n} bileşen gösterilmiyor"
 msgid "部分动画未显示"
 msgstr "Bazı animasyonlar gösterilmiyor"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "Bloklar oyunun dokuları olmadan düz renklerle gösteriliyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "Bazı bloklar tanınamadı ve gri olarak gösteriliyor"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Görüntü verileri eksik"
@@ -4341,6 +4349,14 @@ msgstr "Oyun kayıtları"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "Vektör animasyonları"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "Arama tabloları ve renk profilleri"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "Renk profili"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "Sayfa arka planı ve süslemeli kenarlıklar gösterilmiyor"
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "Süslemeli kenarlıklar gösterilmiyor"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "Web adresi"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "Toplam boyut"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "Dosya sayısı"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "Yayınlayan"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "İzleyiciler"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "Web kaynakları"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "Parça boyutu"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "Özel torrent"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "Bilgi karması (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "Bilgi karması (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "{all} dosyadan yalnızca ilk {n} tanesi listeleniyor"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "Kırmızı"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "Siyah"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "Kırmızı kazandı"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "Siyah kazandı"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "Berabere"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "Dosyada gösterilebilecek bir çizim yok"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "Ton eğrileri"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "Her kanalın açıklığı"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "Renk uzayı"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "İşleme amacı"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "Üretici"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "Model"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "Beyaz nokta"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "Renk gamı boyutu"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "sRGB’nin %{n} kadarı"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "Gösterilebilen renk aralığı (kesikli çizgi: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "Görüntüleme aygıtı"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "Giriş aygıtı (tarayıcı, kamera)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "Çıkış aygıtı (yazıcı, baskı makinesi)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "Renk uzayı dönüşümü"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "Aygıt bağlantısı"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "Soyut efekt"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "Adlandırılmış renk tablosu"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "Kullanım amacı"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "Bağlantı uzayı"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "Algısal"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "Bağıl kolorimetrik"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "Doygunluk"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "Mutlak kolorimetrik"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "Önce"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "Sonra"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "Gri tonlama eğrisi"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "1B arama tablosu"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n} düzey"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "3B arama tablosu"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "Giriş aralığı"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "Eğim (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "Kaydırma (Offset)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "Kuvvet (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "{all} düzeltmeden yalnızca ilk {n} tanesi gösteriliyor"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "Bazı işleme adımları uygulanmadı; bu nedenle sonuç gerçeğinden farklı"

@@ -170,7 +170,7 @@ fn stamp(t: i64) -> String {
 }
 
 /// 世界时间换成这里的。
-fn utc(t: i64) -> String {
+pub(crate) fn utc(t: i64) -> String {
     crate::office::review::local(&stamp(t))
 }
 

@@ -50,10 +50,14 @@ impl<'a> Bin<'a> {
     pub fn v3(self, at: usize) -> [f32; 3] {
         [self.f32(at), self.f32(at + 4), self.f32(at + 8)]
     }
+    /// As many of `n` bytes as there are.
+    pub fn bytes(self, at: usize, n: usize) -> &'a [u8] {
+        let b = self.0.get(at.min(self.0.len())..).unwrap_or_default();
+        &b[..b.len().min(n)]
+    }
     /// The bytes of a text field up to its first zero.
     pub fn raw(self, at: usize, n: usize) -> &'a [u8] {
-        let b = self.0.get(at.min(self.0.len())..).unwrap_or_default();
-        let b = &b[..b.len().min(n)];
+        let b = self.bytes(at, n);
         &b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]
     }
     pub fn text(self, at: usize, n: usize) -> String {

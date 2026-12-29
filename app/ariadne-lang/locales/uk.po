@@ -2942,6 +2942,14 @@ msgstr "Не показано компонентів без визначення
 msgid "部分动画未显示"
 msgstr "Деякі анімації не показано"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "Блоки показано однотонними, без текстур гри"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "Деякі блоки не розпізнано, їх показано сірим кольором"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Дані зображення неповні"
@@ -4341,6 +4349,14 @@ msgstr "Записи партій"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "Векторна анімація"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "Таблиці перетворення та колірні профілі"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "Колірний профіль"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "Тло та декоративні рамки сторінки не по
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "Декоративні рамки не показано"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "Вебадреса"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "Загальний розмір"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "Кількість файлів"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "Опублікував"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "Трекери"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "Вебсіди"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "Розмір частини"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "Приватний торент"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "Хеш (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "Хеш (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "Показано лише перші {n} файлів із {all}"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "Червоні"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "Чорні"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "Перемога червоних"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "Перемога чорних"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "Нічия"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "У файлі немає малюнків, які можна показати"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "Тонові криві"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "Світлість кожного каналу"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "Колірний простір"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "Спосіб рендерингу"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "Виробник"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "Модель"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "Точка білого"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "Розмір колірного охоплення"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "{n} % від sRGB"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "Діапазон відтворюваних кольорів (пунктир — sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "Пристрій відображення"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "Пристрій введення (сканер, камера)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "Пристрій виведення (принтер, друкарська машина)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "Перетворення колірного простору"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "Зв’язок пристроїв"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "Абстрактний ефект"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "Таблиця іменованих кольорів"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "Призначення"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "Простір зв’язку"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "Перцептивний"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "Відносний колориметричний"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "За насиченістю"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "Абсолютний колориметричний"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "До застосування"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "Після застосування"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "Крива відтінків сірого"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "Одновимірна таблиця"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n|# рівень|# рівні|# рівнів}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "Тривимірна таблиця"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "Діапазон вхідних значень"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "Нахил (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "Зсув (Offset)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "Степінь (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "Показано лише перші {n} корекцій із {all}"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "Деякі кроки обробки не застосовано, тому результат відрізняється від справжнього"

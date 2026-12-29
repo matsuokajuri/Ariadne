@@ -58,6 +58,7 @@ mod three_ds;
 mod threemf;
 mod usd;
 mod valve;
+mod voxels;
 mod x3d;
 mod xml;
 
@@ -146,6 +147,8 @@ pub enum MeshFormat {
     Ms3d,
     /// MagicaVoxel (`.vox`): voxels as cubes.
     Vox,
+    /// Minecraft buildings (`.schem`, `.schematic`, `.litematic`, `.nbt`, `.mcstructure`).
+    Blocks,
     /// AC3D (`.ac`).
     Ac3d,
     /// DirectX model (`.x`).
@@ -177,7 +180,7 @@ pub enum MeshFormat {
 }
 
 impl MeshFormat {
-    pub const ALL: [MeshFormat; 37] = [
+    pub const ALL: [MeshFormat; 38] = [
         MeshFormat::Stl,
         MeshFormat::Obj,
         MeshFormat::Ply,
@@ -201,6 +204,7 @@ impl MeshFormat {
         MeshFormat::Md2,
         MeshFormat::Ms3d,
         MeshFormat::Vox,
+        MeshFormat::Blocks,
         MeshFormat::Ac3d,
         MeshFormat::DirectX,
         MeshFormat::Draco,
@@ -242,6 +246,7 @@ impl MeshFormat {
             MeshFormat::Md2 => "MD2",
             MeshFormat::Ms3d => "MilkShape 3D",
             MeshFormat::Vox => "MagicaVoxel",
+            MeshFormat::Blocks => "Minecraft",
             MeshFormat::Ac3d => "AC3D",
             MeshFormat::DirectX => "DirectX",
             MeshFormat::Draco => "Draco",
@@ -285,6 +290,7 @@ impl MeshFormat {
             MeshFormat::Md2 => &["md2"],
             MeshFormat::Ms3d => &["ms3d"],
             MeshFormat::Vox => &["vox"],
+            MeshFormat::Blocks => &["schem", "schematic", "litematic", "mcstructure", "nbt"],
             MeshFormat::Ac3d => &["ac", "ac3d"],
             MeshFormat::DirectX => &["x"],
             MeshFormat::Draco => &["drc"],
@@ -346,7 +352,7 @@ impl MeshFormat {
             Some(MeshFormat::Md2)
         } else if games::is_ms3d(head) {
             Some(MeshFormat::Ms3d)
-        } else if games::is_vox(head) {
+        } else if voxels::is_vox(head) {
             Some(MeshFormat::Vox)
         } else if scenes::is_ac3d(head) {
             Some(MeshFormat::Ac3d)
@@ -734,7 +740,8 @@ pub fn read(
         MeshFormat::Alembic => alembic::read(bytes, limits)?,
         MeshFormat::Md2 => games::read_md2(bytes, resolver, limits)?,
         MeshFormat::Ms3d => games::read_ms3d(bytes, resolver, limits)?,
-        MeshFormat::Vox => games::read_vox(bytes, limits)?,
+        MeshFormat::Vox => voxels::read_vox(bytes, limits)?,
+        MeshFormat::Blocks => voxels::read_blocks(bytes, limits)?,
         MeshFormat::Ac3d => scenes::read_ac3d(bytes, limits)?,
         MeshFormat::DirectX => directx::read(bytes, resolver, limits)?,
         MeshFormat::Draco => draco::read(bytes, limits)?,

@@ -56,6 +56,7 @@ pub fn format_of(f: MeshFormat) -> Format {
         MeshFormat::Md2 => Format::Md2,
         MeshFormat::Ms3d => Format::Ms3d,
         MeshFormat::Vox => Format::Vox,
+        MeshFormat::Blocks => Format::Blocks,
         MeshFormat::Ac3d => Format::Ac3d,
         MeshFormat::DirectX => Format::DirectX,
         MeshFormat::Draco => Format::Draco,

@@ -2942,6 +2942,14 @@ msgstr "{n} घटकों की परिभाषा नहीं है, �
 msgid "部分动画未显示"
 msgstr "कुछ ऐनिमेशन नहीं दिखाए गए हैं"
 
+#: ariadne-read/src/partial.rs
+msgid "方块显示为纯色，未使用游戏贴图"
+msgstr "ब्लॉक सादे रंगों में दिखाए गए हैं, गेम के टेक्सचर के बिना"
+
+#: ariadne-read/src/partial.rs
+msgid "部分方块无法识别，显示为灰色"
+msgstr "कुछ ब्लॉक पहचाने नहीं गए और धूसर रंग में दिखाए गए हैं"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "छवि डेटा अपूर्ण है"
@@ -4341,6 +4349,14 @@ msgstr "खेल अभिलेख"
 #: ariadne/src/files.rs
 msgid "矢量动画"
 msgstr "वेक्टर एनिमेशन"
+
+#: ariadne/src/files.rs
+msgid "查找表和色彩配置"
+msgstr "लुकअप टेबल और रंग प्रोफ़ाइल"
+
+#: ariadne/src/files.rs
+msgid "色彩配置文件"
+msgstr "रंग प्रोफ़ाइल"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -7621,3 +7637,224 @@ msgstr "पृष्ठ की पृष्ठभूमि और सजाव�
 #: ariadne-read/src/office/prose/works/later.rs
 msgid "图案边框未显示"
 msgstr "सजावटी सीमाएँ नहीं दिखाई गई हैं"
+
+#: ariadne-read/src/shortcut.rs
+msgid "网址"
+msgstr "वेब पता"
+
+#: ariadne-read/src/torrent.rs
+msgid "总大小"
+msgstr "कुल आकार"
+
+#: ariadne-read/src/torrent.rs
+msgid "文件数量"
+msgstr "फ़ाइलों की संख्या"
+
+#: ariadne-read/src/torrent.rs
+msgid "发布者"
+msgstr "प्रकाशक"
+
+#: ariadne-read/src/torrent.rs
+msgid "Tracker 服务器"
+msgstr "ट्रैकर सर्वर"
+
+#: ariadne-read/src/torrent.rs
+msgid "网页下载源"
+msgstr "वेब सीड"
+
+#: ariadne-read/src/torrent.rs
+msgid "分块大小"
+msgstr "खंड का आकार"
+
+#: ariadne-read/src/torrent.rs
+msgid "私有种子"
+msgstr "निजी टॉरेंट"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v1）"
+msgstr "इन्फ़ो हैश (v1)"
+
+#: ariadne-read/src/torrent.rs
+msgid "特征码（v2）"
+msgstr "इन्फ़ो हैश (v2)"
+
+#: ariadne-read/src/torrent.rs
+msgid "仅列出前 {n} 个文件，共 {all} 个"
+msgstr "कुल {all} में से केवल पहली {n} फ़ाइलें सूचीबद्ध हैं"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方"
+msgstr "लाल"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方"
+msgstr "काला"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "红方胜"
+msgstr "लाल की जीत"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "黑方胜"
+msgstr "काले की जीत"
+
+#: ariadne-read/src/board/xiangqi.rs
+msgid "和棋"
+msgstr "ड्रॉ"
+
+#: ariadne-read/src/chem/mod.rs
+msgid "文件中没有可显示的图形"
+msgstr "फ़ाइल में दिखाने योग्य कोई चित्र नहीं है"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色调曲线"
+msgstr "टोन वक्र"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "各通道的明度"
+msgstr "प्रत्येक चैनल की लाइटनेस"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色彩空间"
+msgstr "रंग स्पेस"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "渲染方式"
+msgstr "रेंडरिंग इंटेंट"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "制造商"
+msgstr "निर्माता"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "型号"
+msgstr "मॉडल"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "白点"
+msgstr "व्हाइट पॉइंट"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "色域大小"
+msgstr "गैमट का आकार"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "sRGB 的 {n}%"
+msgstr "sRGB का {n}%"
+
+#: ariadne-read/src/tone/icc.rs
+msgid "可表示的颜色范围（虚线为 sRGB）"
+msgstr "दर्शाए जा सकने वाले रंगों की सीमा (डैश रेखा: sRGB)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "显示设备"
+msgstr "डिस्प्ले डिवाइस"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输入设备（扫描仪、相机）"
+msgstr "इनपुट डिवाइस (स्कैनर, कैमरा)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "输出设备（打印机、印刷机）"
+msgstr "आउटपुट डिवाइस (प्रिंटर, प्रेस)"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "色彩空间转换"
+msgstr "रंग स्पेस रूपांतरण"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "设备链接"
+msgstr "डिवाइस लिंक"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "抽象效果"
+msgstr "अमूर्त प्रभाव"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "专色表"
+msgstr "नामित रंगों की तालिका"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "用途"
+msgstr "उपयोग"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "连接空间"
+msgstr "कनेक्शन स्पेस"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "可感知"
+msgstr "परसेप्चुअल"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "相对比色"
+msgstr "सापेक्ष कलरिमेट्रिक"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "饱和度优先"
+msgstr "संतृप्ति"
+
+#: ariadne-read/src/tone/icc.rs
+msgctxt "色彩配置"
+msgid "绝对比色"
+msgstr "निरपेक्ष कलरिमेट्रिक"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用前"
+msgstr "लागू करने से पहले"
+
+#: ariadne-read/src/tone/look.rs
+msgid "应用后"
+msgstr "लागू करने के बाद"
+
+#: ariadne-read/src/tone/look.rs
+msgid "灰阶曲线"
+msgstr "ग्रेस्केल वक्र"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "一维查找表"
+msgstr "1D लुकअप टेबल"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "{n} 级"
+msgstr "{n} स्तर"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "三维查找表"
+msgstr "3D लुकअप टेबल"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "输入范围"
+msgstr "इनपुट सीमा"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "斜率（Slope）"
+msgstr "ढलान (Slope)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "偏移（Offset）"
+msgstr "ऑफ़सेट (Offset)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "幂（Power）"
+msgstr "घात (Power)"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "仅显示前 {n} 项校正，共 {all} 项"
+msgstr "कुल {all} में से केवल पहले {n} सुधार दिखाए गए हैं"
+
+#: ariadne-read/src/tone/lut.rs
+msgid "部分处理步骤未应用，效果与实际不同"
+msgstr "कुछ प्रोसेसिंग चरण लागू नहीं हुए, इसलिए परिणाम वास्तविक से अलग है"
