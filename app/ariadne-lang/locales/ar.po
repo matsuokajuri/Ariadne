@@ -7090,3 +7090,23 @@ msgstr "عدد الأختام غير المعروضة: {n}"
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
 msgstr "تعذّرت قراءة بعض الخطوط المضمَّنة ({n}) واستُبدلت بخطوط أخرى"
+
+#: ariadne-read/src/office/hwp/mod.rs
+msgid "此文档为 HWP 3.0 或更早版本的格式，不支持打开"
+msgstr "هذا المستند بتنسيق HWP 3.0 أو أقدم، ولا يمكن فتحه"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档设有打开密码，其加密方式未公开，无法打开"
+msgstr "مستند HWP هذا محمي بكلمة مرور، وطريقة تشفيره غير منشورة، لذا يتعذّر فتحه"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档受版权保护或证书加密，无法打开"
+msgstr "مستند HWP هذا محمي بإدارة الحقوق الرقمية أو مشفّر بشهادة، ويتعذّر فتحه"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "视频，不支持播放"
+msgstr "فيديو، تشغيله غير مدعوم"
+
+#: ariadne-read/src/office/hwp/write.rs
+msgid "图片缺失"
+msgstr "الصورة مفقودة"

@@ -440,15 +440,43 @@ const wideOf = e => {
     return b - a;
 };
 
+// Hangul 的行：字和当成一个字的图都靠着行的上沿，多出来的 `more` 在下面。
+// 一栏、一格的最后一行，下面不留这些。
+function lift(p, ts, more) {
+    const half = more / 2 + "px", up = e => { e.style.position = "relative"; e.style.insetBlockStart = "-" + half; };
+    const pics = own(".il", p);
+    for (const e of pics) {
+        const cs = getComputedStyle(e), side = n => parseFloat(cs["margin" + n]) || 0;
+        // 图的底边比字的基线低，低整个高度的百分之十五。
+        const h = e.offsetHeight + side("Top") + side("Bottom");
+        e.style.marginTop = side("Top") + more / 2 + "px";
+        e.style.marginBottom = side("Bottom") + more / 2 + "px";
+        e.style.verticalAlign = -(h * .15 + more / 2) + "px";
+        up(e);
+    }
+    for (const e of own("math", p)) e.style.marginBlock = half;
+    if (pics.length || "x" in p.dataset || p.querySelector(".an")) {
+        for (const t of ts) if (!t.parentElement.closest(".t")) up(t);
+    } else up(p);
+    if (!p.nextElementSibling && p.parentElement?.closest("td,.tx,.hf")) p.style.marginBlockEnd = -more + "px";
+    else p.dataset.s = more;
+}
+
 // data-l：m1.5 几倍行距，x12 固定值，a12 最小值；后面 g15.6 是文档网格的行距。
 // 一行有多高由段落自己撑着，字体不同的字不各撑各的，不然基线对不齐，行会变高。
 function heights(root) {
     measure(root);
     const open = document.body.classList.contains("open"), flow = document.body.classList.contains("flow");
     for (const p of all("[data-l]", root)) {
-        const m = /^([mxa])([\d.]+)(?:g([\d.]+))?/.exec(p.dataset.l);
+        const m = /^([mxahsfl])([\d.]+)(?:g([\d.]+))?/.exec(p.dataset.l);
         const v = +m[2], grid = m[3] ? +m[3] * PX : 0;
-        const of = n => {
+        // Hangul 的行距按字号算，不按字体的行高算；字靠着行的上沿。
+        const top = "hsfl".includes(m[1]);
+        const of = (n, size) => {
+            if (m[1] == "h") return size * v;
+            if (m[1] == "s") return size + v * PX;
+            if (m[1] == "f") return v * PX;
+            if (m[1] == "l") return Math.max(size, v * PX);
             if (m[1] == "x") return v * PX;
             if (grid) {
                 n = Math.max(1, Math.ceil(n / grid - .02)) * grid;
@@ -465,7 +493,7 @@ function heights(root) {
             share.set(t.className, (share.get(t.className) || 0) + n);
         }
         if (!sum) continue;
-        let kinds = [...share].map(([c, n]) => ({ c, n, h: of(natural.get(c).h) }));
+        let kinds = [...share].map(([c, n]) => ({ c, n, h: of(natural.get(c).h, parseFloat(natural.get(c).size)) }));
         const broken = p.querySelector("br") && kinds.length > 1;
         kinds.sort((a, b) => broken ? (b.n >= sum * .2) - (a.n >= sum * .2) || a.h - b.h : b.n - a.n);
         const lead = kinds[0];
@@ -482,8 +510,9 @@ function heights(root) {
         p.style.lineHeight = lead.h + "px";
         // LibreOffice 把多出来的行距全放在字的下面。
         if (SLIDES) seat(p, lead.h, f);
-        const more = open && flow && m[1] == "m" ? lead.h - lead.h / v : 0;
-        if (more > .5 && !p.querySelector("svg,img,.s")) {
+        const more = top ? lead.h - parseFloat(f.size) : open && flow && m[1] == "m" ? lead.h - lead.h / v : 0;
+        if (top && more > .5) lift(p, ts, more);
+        else if (more > .5 && !p.querySelector("svg,img,.s")) {
             // 有底色、边框的，框不动，只把字往上提。
             if ("x" in p.dataset) for (const t of ts) t.style.cssText += `;position:relative;top:${-more / 2}px`;
             else p.style.translate = `0 ${-more / 2}px`;
@@ -1720,7 +1749,7 @@ async function flow() {
             }
             const f = noteRefs(c);
             const fits = (py, more) => {
-                const all = refs.concat(more), at = py - top0.top;
+                const all = refs.concat(more), at = py - top0.top - (+c.dataset.s || 0);
                 if (at + cost(all) <= room + .7) return true;
                 // 注太长：引用它的那一行留在这一页，注放得下多少放多少，后面的正文都到下一页去。
                 const f = more[more.length - 1];

@@ -290,6 +290,7 @@ erf rwl x3f ",
     ),
     craft(" pdf ", PDF),
     craft(" docx doc docm dotx dot rtf odt ott oth fodt ", LETTER),
+    craft(" hwp hwpx hwt hwtx ", &["hwp", "hword", "hancom"]),
     craft(
         " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods csv tsv slk dif ",
         SHEET,
@@ -471,12 +472,7 @@ pub const SORTS: &[Sort] = {
             [VIDEO[0].list, VIDEO[1].list, VIDEO[2].list],
         ),
         Sort {
-            lists: [
-                SOUND[0].list,
-                SOUND[2].list,
-                SOUND[3].list,
-                SOUND[4].list,
-            ],
+            lists: [SOUND[0].list, SOUND[2].list, SOUND[3].list, SOUND[4].list],
             ..sort(key!("视频和音频"), key!("音频"), [""; 3])
         },
         sort(key!("视频和音频"), Key("MIDI"), [SOUND[1].list, "", ""]),

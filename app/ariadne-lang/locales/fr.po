@@ -7090,3 +7090,23 @@ msgstr "{n|# sceau n’est pas affiché|# sceaux ne sont pas affichés}"
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
 msgstr "{n|# police incorporée illisible a été remplacée|# polices incorporées illisibles ont été remplacées}"
+
+#: ariadne-read/src/office/hwp/mod.rs
+msgid "此文档为 HWP 3.0 或更早版本的格式，不支持打开"
+msgstr "Ce document est au format HWP 3.0 ou antérieur, qui n’est pas pris en charge"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档设有打开密码，其加密方式未公开，无法打开"
+msgstr "Ce document HWP est protégé par un mot de passe et sa méthode de chiffrement n’est pas documentée : impossible de l’ouvrir"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档受版权保护或证书加密，无法打开"
+msgstr "Ce document HWP est protégé par DRM ou chiffré avec un certificat : impossible de l’ouvrir"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "视频，不支持播放"
+msgstr "Vidéo, lecture non prise en charge"
+
+#: ariadne-read/src/office/hwp/write.rs
+msgid "图片缺失"
+msgstr "Image manquante"

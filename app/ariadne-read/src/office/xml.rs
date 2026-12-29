@@ -601,6 +601,11 @@ fn grow(n: roxmltree::Node<'_, '_>, out: &mut Vec<El>, depth: usize) {
         .namespace()
         .is_some_and(|x| x.ends_with(":xmlns:text:1.0"))
         && matches!(tag.name(), "p" | "h" | "span" | "a")
+        // Hangul 的一截字里夹着制表符、换行。
+        || tag.name() == "t"
+            && tag.namespace().is_some_and(|x| {
+                x.ends_with("/paragraph") && (x.contains("hwpml") || x.contains("owpml"))
+            })
         || tag.namespace() == Some("http://www.w3.org/TR/REC-html40");
     for k in n.children() {
         if k.is_text() {

@@ -3,8 +3,8 @@
 /// 第 5 位管复制文字。
 const COPY: i64 = 1 << 4;
 
-pub fn forbids_copying(pdf: &[u8]) -> bool {
-    permissions(pdf).is_some_and(|p| p & COPY == 0)
+pub fn forbids_copying(file: &[u8]) -> bool {
+    crate::office::hwp_forbids_copying(file) || permissions(file).is_some_and(|p| p & COPY == 0)
 }
 
 /// `/Encrypt` 后面跟着字典，或者“几号 几代 R”。

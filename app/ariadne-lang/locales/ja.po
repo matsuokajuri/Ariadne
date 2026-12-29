@@ -7090,3 +7090,23 @@ msgstr "{n} 個の印章が表示されていません"
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
 msgstr "{n} 種類の埋め込みフォントを読み取れないため、別のフォントで代用しています"
+
+#: ariadne-read/src/office/hwp/mod.rs
+msgid "此文档为 HWP 3.0 或更早版本的格式，不支持打开"
+msgstr "この文書は HWP 3.0 以前の形式で、対応していません"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档设有打开密码，其加密方式未公开，无法打开"
+msgstr "この HWP 文書はパスワードで保護されています。暗号化方式が公開されていないため、開けません"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档受版权保护或证书加密，无法打开"
+msgstr "この HWP 文書は DRM で保護されているか、証明書で暗号化されているため、開けません"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "视频，不支持播放"
+msgstr "ビデオ（再生には対応していません）"
+
+#: ariadne-read/src/office/hwp/write.rs
+msgid "图片缺失"
+msgstr "画像がありません"

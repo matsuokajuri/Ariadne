@@ -10,8 +10,10 @@ pub fn to_html(e: &El) -> String {
         e.find_all("oMath", &mut all);
     }
     let block = e.is("oMathPara") || e.find("oMathPara").is_some();
+    // 跟着字走、又照单独一行的样子写的。
+    let big = e.flag("big") == Some(true);
     let cx = Cx {
-        display: block,
+        display: block || big,
         small: false,
         deep: false,
     };
@@ -39,6 +41,10 @@ pub fn to_html(e: &El) -> String {
                 v.iter().map(one).collect::<Vec<_>>().join("<br>")
             }
         }
+        None if big => format!(
+            r#"<math displaystyle="true"><mrow>{}</mrow></math>"#,
+            pieces(m, cx).concat()
+        ),
         // 一块一个，行末放不下的时候好断开；单独一行的放得下就不断，由脚本来看。
         None => {
             let v = pieces(m, cx);

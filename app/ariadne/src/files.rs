@@ -125,7 +125,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("文字文档"),
         key!("文档"),
-        " docx doc docm dotx dot rtf odt ott oth fodt ",
+        " docx doc docm dotx dot rtf odt ott oth fodt hwp hwpx hwt hwtx ",
     ),
     part(
         key!("表格"),

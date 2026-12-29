@@ -374,4 +374,4 @@ fn print(source: &Arc<Source>, pages: &[Page], mut told: Vec<String>) -> Result<
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

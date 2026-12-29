@@ -99,6 +99,8 @@ struct Word {
     cell_gap: bool,
     /// 从开放文档换来的。
     open: bool,
+    /// 从 Hangul 换过来的。
+    hangul: bool,
     add_space: bool,
     fields: Vec<Field>,
     /// 一层层套着的超链接指着哪。
@@ -297,6 +299,69 @@ fn shading(e: Option<&El>, look: &Look<'_>) -> Option<Color> {
     let paper = back.unwrap_or(Color::WHITE);
     let mix = [0, 1, 2].map(|i| paper.rgb[i] + (ink.rgb[i] - paper.rgb[i]) * part);
     Some(Color { rgb: mix, a: 1.0 })
+}
+
+/// 字外面的圈：外面一层的样子，和垫在字下面的图。
+fn ring(kind: u32, text: &str, color: &str) -> (String, String) {
+    let dark = matches!(kind, 2 | 4 | 6 | 9);
+    let line = match kind {
+        1 | 2 => r#"<circle cx="50" cy="50" r="46"/>"#,
+        5 | 6 => r#"<path d="M50 4L98 94H2Z"/>"#,
+        // 太阳：一圈光芒。
+        7 => {
+            r#"<circle cx="50" cy="50" r="34"/><path d="M50 2V12M50 88V98M2 50H12M88 50H98M16 16L23 23M77 77L84 84M16 84L23 77M77 23L84 16"/>"#
+        }
+        8 | 9 => r#"<path d="M50 2L98 50L50 98L2 50Z"/>"#,
+        10 => r#"<rect x="4" y="4" width="92" height="92" rx="20"/>"#,
+        // 回收标志：三支首尾相接的箭头。
+        11..=13 => {
+            r#"<path d="M34 28L50 4L66 28M58 20L66 28L74 18M80 48L94 78H66M76 70L66 78L76 87M50 78H8L22 50M13 56L22 50L27 60"/>"#
+        }
+        _ => r#"<rect x="4" y="4" width="92" height="92"/>"#,
+    };
+    // 字多了缩小一些；三角形里面窄，再小一些。
+    let wide: f64 = text
+        .chars()
+        .map(|c| if c.is_ascii() { 0.56 } else { 1.0 })
+        .sum();
+    let most = match kind {
+        5..=9 => 0.52,
+        11..=13 => 0.42,
+        _ => 0.7,
+    };
+    let size = (most / wide.max(0.1)).clamp(0.2, most);
+    // 圈的中心和旁边的字一样高：字的中心在基线上面三分之一多一点。
+    let mut css = format!(
+        "font-size:{size:.3}em;inline-size:{0:.3}em;line-height:{0:.3}em;vertical-align:{1:.3}em;",
+        1.0 / size,
+        0.36 / size - 0.36
+    );
+    if dark {
+        css.push_str("color:#fff;");
+    }
+    if matches!(kind, 5 | 6) {
+        let _ = write!(css, "padding-block-start:{:.2}em;", 0.12 / size);
+    }
+    let fill = if dark { color } else { "none" };
+    (
+        css,
+        format!(
+            r#"<svg viewBox="0 0 100 100" fill="{fill}" stroke="{color}" stroke-width="5">{line}</svg>"#
+        ),
+    )
+}
+
+/// 韩文按词断行，不从词的中间断开；以汉字、假名为主的照平常的办法。
+fn korean(s: &str) -> bool {
+    let (mut hangul, mut other) = (0, 0);
+    for c in s.chars() {
+        match c as u32 {
+            0xAC00..=0xD7A3 | 0x3130..=0x318F => hangul += 1,
+            0x3040..=0x30FF | 0x3400..=0x9FFF => other += 1,
+            _ => {}
+        }
+    }
+    hangul > other
 }
 
 fn json(s: &str) -> String {
@@ -554,7 +619,11 @@ impl Word {
             .kid("u")
             .filter(|u| u.at("val").unwrap_or("single") != "none")
         {
-            deco.push("underline");
+            deco.push(if u.flag("over") == Some(true) {
+                "overline"
+            } else {
+                "underline"
+            });
             let style = match u.at("val").unwrap_or("single") {
                 "double" => "double",
                 "wave" | "wavyHeavy" | "wavyDouble" => "wavy",
@@ -1226,6 +1295,7 @@ impl Word {
             "center" => "text-align:center;",
             "right" | "end" => "text-align:end;",
             "both" | "lowKashida" | "mediumKashida" | "highKashida" => "text-align:justify;",
+            "distributeSpace" => "text-align:justify;text-align-last:justify;",
             "distribute" => {
                 "text-align:justify;text-align-last:justify;text-justify:inter-character;"
             }
@@ -1245,13 +1315,20 @@ impl Word {
         let mut height = match (props.at("spacing", "lineRule"), line) {
             (Some("exact"), Some(v)) => format!("x{}", r2(v / 20.0)),
             (Some("atLeast"), Some(v)) => format!("a{}", r2(v / 20.0)),
+            // 下面四种是 Hangul 的：字靠着行的上沿，多出来的都在下面。
+            (Some("times"), Some(v)) => format!("h{}", r2(v / 1000.0)),
+            (Some("between"), Some(v)) => format!("s{}", r2((v / 20.0).max(0.0))),
+            (Some("fixed"), Some(v)) => format!("f{}", r2(v / 20.0)),
+            (Some("least"), Some(v)) => format!("l{}", r2(v / 20.0)),
             (_, v) => format!("m{}", r2(v.unwrap_or(240.0) / 240.0)),
         };
         if let Some(g) = snap {
             let _ = write!(height, "g{}", r2(g));
         }
         let mut class = format!("p {}", kit.class(&css));
+        let words = review::spoken(p, true);
         for (on, name) in [
+            (props.on("wordWrap") != Some(false) && korean(&words), " ko"),
             (props.on("keepNext") == Some(true), " kn"),
             (props.on("keepLines") == Some(true), " kl"),
             (props.on("widowControl") == Some(false), " nw"),
@@ -1325,7 +1402,6 @@ impl Word {
         let number = list
             .as_ref()
             .map(|(n, l)| self.number(n, *l, &mark, place, look, kit));
-        let words = review::spoken(p, true);
         if let Some(c) = direct.and_then(|d| d.kid("pPrChange")) {
             let what = review::differences(c.kid("pPr"), direct.unwrap_or(c));
             self.review.reshaped(c, what);
@@ -2115,6 +2191,21 @@ impl Word {
                             escape(&text)
                         );
                     }
+                }
+                "ringed" => {
+                    // Hangul 套着圈的字。
+                    let kind = k.num("kind").unwrap_or(1.0) as u32;
+                    let color = run
+                        .kid("color")
+                        .and_then(|c| color_of(c, "val", look))
+                        .unwrap_or(Color::BLACK);
+                    let (css, inner) = ring(kind, &k.text, &color.css());
+                    let _ = write!(
+                        s,
+                        r#"<span class="t {}"><span class="rg" style="{css}">{inner}{}</span></span>"#,
+                        kit.class(&self.run_css(&run, true, place, look)),
+                        escape(&k.text)
+                    );
                 }
                 "ruby" => {
                     let words = |w: &mut Word, n: &str, kit: &mut Kit| {
@@ -3142,7 +3233,7 @@ impl Word {
                     .zip(pad)
                     .map(|((n, a), d)| margin(mar, n, a).or(margin(own_pad, n, a)).unwrap_or(d))
                     .collect();
-                if !self.open {
+                if !self.open && !self.hangul {
                     pads[0] = head;
                 }
                 let _ = write!(
@@ -3180,6 +3271,16 @@ impl Word {
                 }
                 if !slant.is_empty() {
                     let _ = write!(css, "background:{};", slant.join(","));
+                }
+                // 渐变、花纹和图片的底。
+                let mut under = String::new();
+                if let Some(f) = own
+                    .and_then(|o| o.kid("cellFill"))
+                    .and_then(|f| look.fill(f, kit))
+                {
+                    let (more, html) = draw::cell_back(&f, kit);
+                    css.push_str(&more);
+                    under = html;
                 }
                 let v = own
                     .and_then(|o| o.val("vAlign"))
@@ -3248,7 +3349,7 @@ impl Word {
                 if down > 1 {
                     let _ = write!(html, r#" rowspan="{down}""#);
                 }
-                let _ = write!(html, ">{text}</td>");
+                let _ = write!(html, ">{under}{text}</td>");
             }
             if at < columns {
                 let _ = write!(
@@ -3838,6 +3939,7 @@ pub fn convert(pkg: Package) -> Option<Made> {
             .and_then(|c| c.on("doNotUseHTMLParagraphAutoSpacing"))
             .unwrap_or(false),
         open: compat.and_then(|c| c.on("openDocument")).unwrap_or(false),
+        hangul: compat.and_then(|c| c.on("hangulDocument")).unwrap_or(false),
         cell_gap: compat.and_then(|c| c.on("noCellGap")) != Some(true),
         grid_in_tables: compat
             .and_then(|c| c.on("adjustLineHeightInTable"))
@@ -4023,6 +4125,9 @@ pub fn convert(pkg: Package) -> Option<Made> {
             if let Some(c) = color_of(b, "fill", &look(r)) {
                 let _ = write!(css, "background:{};", c.css());
             }
+            if let Some(v) = b.at("vert").filter(|v| matches!(*v, "center" | "end")) {
+                let _ = write!(css, "align-content:{v};");
+            }
             for s in ["top", "right", "bottom", "left"] {
                 if let Some(k) = b.kid(s) {
                     let _ = write!(
@@ -4061,6 +4166,8 @@ pub fn convert(pkg: Package) -> Option<Made> {
     let mut current = 0;
     let all: Vec<El> = body.kids.clone();
     let mut start = 0;
+    // 已经放好了几条尾注，和占着位子的。
+    let (mut noted, mut held) = (0, Vec::new());
     let wrap = |w: &Word, flow: &mut Flow, i: usize, s: &El| {
         let data = w.section(
             s,
@@ -4110,6 +4217,14 @@ pub fn convert(pkg: Package) -> Option<Made> {
             &here,
             &mut kit,
             &mut |w, flow, s| {
+                // 尾注要放在每一节后面的，先占个位子。
+                if note_rule(s, &settings, "endnotePr", "pos") == Some("sectEnd")
+                    && noted < w.used[1].len()
+                {
+                    let _ = write!(flow.out, "<!--{noted} {} {current}-->", w.used[1].len());
+                    held.push((noted, w.used[1].len(), current));
+                    noted = w.used[1].len();
+                }
                 done.push_str(&wrap(w, flow, current, s));
                 current += 1;
                 if let Some(n) = list.get(current) {
@@ -4120,11 +4235,10 @@ pub fn convert(pkg: Package) -> Option<Made> {
         at = current;
         start = end;
     }
-    // 尾注放在最后。
-    let ends = w.used[1].clone();
-    if !ends.is_empty() {
+    let mut ends = |w: &mut Word, from: usize, to: usize, at: usize| {
         let mut out = String::from(r#"<div class="rule"></div>"#);
-        for (i, id) in ends.iter().enumerate() {
+        for i in from..to {
+            let id = &w.used[1][i];
             if let Some(n) = w.notes[1].get(id).cloned() {
                 w.inside = Some((1, i + 1));
                 let p = Place {
@@ -4135,6 +4249,16 @@ pub fn convert(pkg: Package) -> Option<Made> {
             }
         }
         w.inside = None;
+        out
+    };
+    for (a, b, at) in held {
+        let out = ends(&mut w, a, b, at);
+        done = done.replacen(&format!("<!--{a} {b} {at}-->"), &out, 1);
+    }
+    // 别的尾注放在最后。
+    let last = w.used[1].len();
+    if noted < last {
+        let out = ends(&mut w, noted, last, at);
         if let Some(i) = done.rfind("</template>") {
             done.insert_str(i, &out);
         } else {
@@ -4293,6 +4417,48 @@ mod tests {
         assert!(h.contains("background-position:100pt 0"), "{h}");
         assert!(h.contains("2pt solid #00ff00"), "{h}");
         assert_eq!(h.matches("padding-block:10pt 0pt").count(), 1, "{h}");
+    }
+
+    /// 尾注放在每一节后面的，各节跟着自己的；只写在全文设置里的也算。
+    #[test]
+    fn endnotes_after_each_section() {
+        let text = |pos: &str| {
+            let mut p = Parts::default();
+            p.link("", "officeDocument", "word/document.xml");
+            let one = |n: u32, w: &str| {
+                format!(r#"<p><r><t>{w}</t><endnoteReference id="{n}"/></r></p>"#)
+            };
+            p.put(
+                "word/document.xml",
+                format!(
+                    r#"<document xmlns="{W}"><body>{}<p><pPr><sectPr/></pPr></p>{}<sectPr/></body></document>"#,
+                    one(1, "甲"),
+                    one(2, "乙")
+                ),
+            );
+            for (name, body) in [
+                (
+                    "endnotes",
+                    [(1, "丙"), (2, "丁")]
+                        .map(|(n, w)| {
+                            format!(r#"<endnote id="{n}"><p><r><t>{w}</t></r></p></endnote>"#)
+                        })
+                        .concat(),
+                ),
+                ("settings", format!("<endnotePr>{pos}</endnotePr>")),
+            ] {
+                let path = format!("word/{name}.xml");
+                p.link("word/document.xml", name, &path);
+                p.put(&path, format!(r#"<{name} xmlns="{W}">{body}</{name}>"#));
+            }
+            let h = convert(p.finish()).unwrap().html;
+            assert!(!h.contains("<!--"), "{h}");
+            let mut v = ["甲", "乙", "丙", "丁"].map(|w| (h.find(w).unwrap(), w));
+            v.sort_unstable();
+            v.map(|v| v.1).concat()
+        };
+        assert_eq!(text(r#"<pos val="sectEnd"/>"#), "甲丙乙丁");
+        assert_eq!(text(""), "甲乙丙丁");
     }
 
     #[test]

@@ -17,6 +17,7 @@ mod format;
 mod formula;
 mod geometry;
 pub mod grid;
+mod hwp;
 mod incell;
 mod light;
 mod link;
@@ -47,6 +48,7 @@ pub(crate) mod xml;
 pub(crate) use crypt::unknown as unknown_lock;
 pub(crate) use draw::{picture_url, png, web_kind};
 pub(crate) use format::{civil, days};
+pub(crate) use hwp::forbids_copying as hwp_forbids_copying;
 pub(crate) use sheaf::covered;
 
 use std::sync::Arc;
@@ -175,6 +177,9 @@ fn package(source: &Source) -> Result<xml::Package> {
 }
 
 fn make(source: &Source) -> Result<Made> {
+    if hwp::sniff(source.bytes()) {
+        return docx::convert(hwp::convert(source.bytes())?).ok_or_else(broken);
+    }
     if specular_cfb::sniff(source.bytes()) || old::sniff(source.bytes()) {
         let pkg = old::convert(source.bytes())?;
         return if pkg.has("ppt/presentation.xml") {
@@ -202,6 +207,9 @@ fn make(source: &Source) -> Result<Made> {
 /// 里面是电子表格还是别的，看内容，不信扩展名；看不出来的返回 `None`。
 fn holds_sheet(source: &Source) -> Option<bool> {
     let b = source.bytes();
+    if hwp::sniff(b) {
+        return Some(false);
+    }
     if specular_cfb::sniff(b) {
         let file = specular_cfb::Cfb::open(b).ok()?;
         return old::kind(&file).map(|k| k == old::Kind::Excel);
@@ -279,6 +287,10 @@ pub fn is_office(ext: &str) -> bool {
                 | "otg"
                 | "fodg"
                 | "odf"
+                | "hwp"
+                | "hwpx"
+                | "hwt"
+                | "hwtx"
         )
 }
 
@@ -325,7 +337,9 @@ pub(super) fn local_now() -> f64 {
 
 /// 老格式换成的零件，调试时看。
 pub fn parts(source: &Source) -> Result<Vec<(String, Vec<u8>)>> {
-    let p = if odf::sniff(source.bytes()) {
+    let p = if hwp::sniff(source.bytes()) {
+        hwp::convert(source.bytes())?
+    } else if odf::sniff(source.bytes()) {
         odf::convert(source.bytes())?
     } else if old::flat(source.bytes()).is_some() {
         old::unfold(source.bytes())?

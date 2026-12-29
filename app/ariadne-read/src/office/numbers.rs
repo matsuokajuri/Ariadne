@@ -422,6 +422,12 @@ pub fn count(n: i64, kind: &str) -> String {
         ),
         "ganada" => nth("가나다라마바사아자차카타파하", u),
         "chosung" => nth("ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ", u),
+        // Hangul 另有几种套圈的。
+        "circledUpper" => ready(u, 0x24B6, 26),
+        "circledLower" => ready(u, 0x24D0, 26),
+        "circledGanada" => ready(u, 0x326E, 14),
+        "circledChosung" => ready(u, 0x3260, 14),
+        "koreanStems" => nth("갑을병정무기경신임계", u),
         "russianLower" => letters(u, RUSSIAN),
         "russianUpper" => letters(u, RUSSIAN).to_uppercase(),
         "greekLower" => letters(u, GREEK),

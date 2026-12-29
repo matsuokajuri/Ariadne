@@ -42,7 +42,8 @@ pub fn unlock(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
             _ => Ok(None),
         };
     }
-    if super::odf::sniff(bytes) && bytes.starts_with(b"PK") {
+    // Hangul 的 .hwpx 加密的办法和开放文档一样。
+    if bytes.starts_with(b"PK") && (super::odf::sniff(bytes) || super::hwp::sniff(bytes)) {
         return open_document(bytes);
     }
     Ok(None)

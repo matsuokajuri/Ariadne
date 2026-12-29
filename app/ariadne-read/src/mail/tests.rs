@@ -161,7 +161,7 @@ fn signed_and_sealed() {
 }
 
 /// 一份复合文档，每条流都单独占扇区。
-fn compound(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn compound(files: &[(String, Vec<u8>)]) -> Vec<u8> {
     const NONE: u32 = u32::MAX;
     let mut tree: BTreeMap<String, Vec<(String, Option<usize>)>> = BTreeMap::new();
     for (i, (path, _)) in files.iter().enumerate() {

@@ -2766,6 +2766,14 @@ fn twin(n: &str) -> Option<&'static str> {
         _ if has("隶") => "LiSu",
         _ if has("幼圆") => "YouYuan",
         _ if has("明朝") || has("Mincho") => "Yu Mincho",
+        _ if has("바탕") || has("명조") || has("Myungjo") || has("Myeongjo") => "Batang",
+        _ if has("궁서") => "Gungsuh",
+        _ if ["돋움", "고딕", "굴림", "Nanum", "Dotum", "Gulim"]
+            .iter()
+            .any(|k| has(k)) =>
+        {
+            "Malgun Gothic"
+        }
         _ if has("ゴシック") || has("Gothic") || has("Hiragino") => "Yu Gothic",
         "Helvetica" | "Helvetica Neue" | "Liberation Sans" => "Arial",
         "Times" | "Liberation Serif" => "Times New Roman",

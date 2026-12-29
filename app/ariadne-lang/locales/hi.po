@@ -7090,3 +7090,23 @@ msgstr "{n} मुहरें नहीं दिखाई गईं"
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
 msgstr "{n} एम्बेडेड फ़ॉन्ट पढ़े नहीं जा सके, उनकी जगह अन्य फ़ॉन्ट इस्तेमाल किए गए"
+
+#: ariadne-read/src/office/hwp/mod.rs
+msgid "此文档为 HWP 3.0 或更早版本的格式，不支持打开"
+msgstr "यह दस्तावेज़ HWP 3.0 या उससे पुराने फ़ॉर्मैट में है, जो समर्थित नहीं है"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档设有打开密码，其加密方式未公开，无法打开"
+msgstr "यह HWP दस्तावेज़ पासवर्ड से सुरक्षित है और इसकी एन्क्रिप्शन विधि सार्वजनिक नहीं है, इसलिए इसे खोला नहीं जा सकता"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档受版权保护或证书加密，无法打开"
+msgstr "यह HWP दस्तावेज़ DRM से सुरक्षित है या प्रमाणपत्र से एन्क्रिप्ट किया गया है, इसलिए इसे खोला नहीं जा सकता"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "视频，不支持播放"
+msgstr "वीडियो, चलाना समर्थित नहीं है"
+
+#: ariadne-read/src/office/hwp/write.rs
+msgid "图片缺失"
+msgstr "चित्र उपलब्ध नहीं है"

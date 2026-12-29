@@ -7090,3 +7090,23 @@ msgstr "도장 {n}개가 표시되지 않았습니다"
 #: ariadne-read/src/office/ofd/mod.rs
 msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
 msgstr "포함된 글꼴 {n}개를 읽을 수 없어 다른 글꼴로 대체했습니다"
+
+#: ariadne-read/src/office/hwp/mod.rs
+msgid "此文档为 HWP 3.0 或更早版本的格式，不支持打开"
+msgstr "이 문서는 HWP 3.0 이하 형식이며, 지원되지 않습니다"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档设有打开密码，其加密方式未公开，无法打开"
+msgstr "이 HWP 문서에는 열기 암호가 설정되어 있으며, 암호화 방식이 공개되어 있지 않아 열 수 없습니다"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "此 HWP 文档受版权保护或证书加密，无法打开"
+msgstr "이 HWP 문서는 DRM으로 보호되거나 인증서로 암호화되어 있어 열 수 없습니다"
+
+#: ariadne-read/src/office/hwp/five.rs
+msgid "视频，不支持播放"
+msgstr "동영상(재생이 지원되지 않음)"
+
+#: ariadne-read/src/office/hwp/write.rs
+msgid "图片缺失"
+msgstr "그림 없음"
