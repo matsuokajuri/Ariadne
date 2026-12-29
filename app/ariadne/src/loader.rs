@@ -22,6 +22,7 @@ use crate::playing::Reel;
 use crate::roll::Roll;
 use crate::room::{self, Broke};
 use crate::scene::{self, Scene};
+use crate::settings;
 use crate::sharp::Sheet;
 use crate::shine;
 use crate::sleeve;
@@ -530,6 +531,10 @@ impl Loaded {
     /// 准备画面：能转的内容传给显卡，其余解成图片。
     fn show(&mut self, window: Option<Window>, cancel: &CancelToken) -> Result<(), String> {
         self.scene = scene::of(&*self.session);
+        // 和会动的图一样：设置里说先停着的，等人按播放。
+        if let Some(s) = self.scene.as_mut().filter(|_| settings::now().gif != 2) {
+            s.act_on(true);
+        }
         if self.scene.is_some() {
             self.desk = Desk::Model;
             self.alpha = false;

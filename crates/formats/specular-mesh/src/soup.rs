@@ -3,7 +3,8 @@
 
 use std::collections::HashMap;
 
-use crate::builder::{Builder, cross, sub};
+use crate::builder::{Affine, Builder, cross, sub};
+use crate::motion::{self, Frame, Hold, Local};
 use crate::{ImageData, Material, Resolver, Result, bad};
 
 /// Little-endian fields; beyond the end everything is zero, so counts are checked against the
@@ -77,12 +78,14 @@ pub(crate) struct Soup {
     pub uv: Vec<[f32; 2]>,
     pub colors: Vec<[u8; 4]>,
     pub faces: Vec<([u32; 3], Option<u32>)>,
+    /// Which joints of the model's only skin pull at each vertex, or none.
+    pub pull: Vec<Vec<(u32, f32)>>,
 }
 
 impl Soup {
     /// Whether the faces are listed clockwise: against the file's normals, or where it has
     /// none by the volume they enclose.
-    fn inside_out(&self) -> bool {
+    pub fn inside_out(&self) -> bool {
         let mut sum = 0.0f64;
         let known = self.normals.len() == self.at.len();
         let far = |p: [f32; 3]| p.map(f64::from);
@@ -109,6 +112,29 @@ impl Soup {
         Some([p(f[0])?, p(f[1])?, p(f[2])?])
     }
 
+    /// The vertices at other places, with the normals they have there; those with the same
+    /// number in `keys` share one. To be asked before the triangles are poured.
+    pub fn frame(&self, at: Vec<[f32; 3]>, keys: &[u32], turn: bool) -> Frame {
+        let slots = keys.iter().map(|k| *k as usize + 1).max().unwrap_or(0);
+        let mut sum = vec![[0.0f32; 3]; slots];
+        for (f, _) in &self.faces {
+            let p = |i: u32| at.get(i as usize).copied();
+            let (Some(a), Some(b), Some(c)) = (p(f[0]), p(f[1]), p(f[2])) else {
+                continue;
+            };
+            let n = cross(sub(b, a), sub(c, a));
+            for i in f {
+                if let Some(s) = keys.get(*i as usize).map(|k| &mut sum[*k as usize]) {
+                    *s = [0, 1, 2].map(|k| if turn { s[k] - n[k] } else { s[k] + n[k] });
+                }
+            }
+        }
+        Frame {
+            normals: keys.iter().map(|k| sum[*k as usize]).collect(),
+            positions: at,
+        }
+    }
+
     /// Hands the triangles on, counter-clockwise from outside.
     pub fn pour(self, b: &mut Builder) -> Result<()> {
         let turn = self.inside_out();
@@ -131,6 +157,10 @@ impl Soup {
             let [x, y, z] = f.map(|i| first + i);
             let (y, z) = if turn { (z, y) } else { (y, z) };
             b.triangle(x, y, z)?;
+        }
+        if self.pull.len() == self.at.len() && !self.pull.is_empty() {
+            let hold = Hold::skin(0, self.pull.into_iter());
+            b.follow(first, self.at, self.normals, 0, hold);
         }
         Ok(())
     }
@@ -208,6 +238,21 @@ pub(crate) fn wearing(name: String, texture: Option<u32>, b: &Builder) -> Materi
     }
 }
 
+/// Joints given by where they are in the model, each with the one it hangs on; those must
+/// come first.
+pub(crate) fn hang(joints: &[(Option<usize>, Joint)]) -> Vec<motion::Joint> {
+    let whole: Vec<Affine> = joints.iter().map(|j| j.1.affine()).collect();
+    let own = |(i, (up, _)): (usize, &(Option<usize>, Joint))| {
+        let up = up.filter(|p| *p < i);
+        let back = up.and_then(|p| whole[p].inverse());
+        motion::Joint {
+            parent: up.map(|p| p as u32),
+            rest: Local::Whole(back.map_or(whole[i], |b| b.then_after(&whole[i]))),
+        }
+    };
+    joints.iter().enumerate().map(own).collect()
+}
+
 /// Pixels kept in a model, as a TGA file.
 pub(crate) fn tga(w: usize, h: usize, pixels: impl Iterator<Item = [u8; 4]>) -> ImageData {
     let mut d = vec![0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -273,6 +318,12 @@ impl Joint {
     pub fn place(&self, v: [f32; 3]) -> [f32; 3] {
         let p = self.aim(v);
         [0, 1, 2].map(|k| p[k] + self.at[k])
+    }
+
+    pub fn affine(&self) -> Affine {
+        let (m, t) = (&self.turn, self.at);
+        let row = |r: usize| [m[r][0], m[r][1], m[r][2], t[r]].map(f64::from);
+        Affine([row(0), row(1), row(2)])
     }
 
     /// `inner`, given in this one's space.

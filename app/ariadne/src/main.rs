@@ -414,6 +414,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Side.on_toggle_panel, |a, i| a.toggle_panel(i));
     on!(Side.on_pick_tab, |a, i| a.pick_tab(i));
     on!(Side.on_cut_to, |a, f| a.cut_to(f, 0));
+    on!(Side.on_act_to, |a, f| a.act_to(f));
     on!(Side.on_pick_film, |a, i| a.pick_film(i));
     on!(Side.on_film_wheel, |a, d| a.film_wheel(d));
     on!(Side.on_set_window, |a, c, w| a.set_window(c, w));

@@ -10,7 +10,7 @@ import { Track, Lyric, Caption, Picture, Piece, Captions, Song, Sung, TrackList,
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
-import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, SpeedButton, Volume } from "desks.slint";
+import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, ActBar, SpeedButton, Volume } from "desks.slint";
 
 export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T }
 export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
@@ -167,7 +167,8 @@ export component AppWindow inherits Window {
     property <length> panel-w: root.bare || Side.panel == 0 ? 0px : 264px;
     property <length> head-h: root.bare ? 0px : root.desk == Desk.table ? spots.height : root.desk == Desk.font ? 44px : 0px;
     property <length> foot-h: root.bare ? 0px
-        : root.desk == Desk.table || root.draws || (root.desk == Desk.model && Side.tabs.length > 0) ? 36px
+        : root.desk == Desk.model ? (Side.tabs.length > 0 ? 36px : 0px) + (Side.acts ? 48px : 0px)
+        : root.desk == Desk.table || root.draws ? 36px
         : root.desk == Desk.slides && Doc.has-notes ? 96px
         : root.desk == Desk.picture && Side.strip && Side.has-strip ? 80px
         : root.desk == Desk.book ? 32px
@@ -719,6 +720,19 @@ export component AppWindow inherits Window {
             color: P.ink2;
         }
 
+        // 模型自带的动画：全屏时浮在画面上，动一动鼠标才出来
+        if root.desk == Desk.model && Side.acts && root.bare && root.has-picture && !root.idle: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 16px;
+            width: min(parent.width - 32px, 640px);
+            height: 48px;
+            border-radius: 10px;
+            background: P.raised;
+            border-width: 1px;
+            border-color: P.line;
+            ActBar { play => { root.act("play"); } }
+        }
+
         for m in Side.spots: Rectangle { x: m.x - 1px; y: m.y - 1px; width: m.w + 2px; height: m.h + 2px; border-radius: 2px; background: #ffc62e70; }
         for m in Side.spot-now: Rectangle { x: m.x - 3px; y: m.y - 3px; width: m.w + 6px; height: m.h + 6px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
         if root.measures: RulerLine { width: parent.width; height: parent.height; reads: !root.draws; }
@@ -882,7 +896,15 @@ export component AppWindow inherits Window {
 
     // --- 底下 ---
 
-    if root.foot-h > 0px && (root.desk == Desk.table || root.draws || root.desk == Desk.model): Foot {
+    if root.foot-h > 0px && root.desk == Desk.model && Side.acts: Rectangle {
+        x: 0;
+        y: root.height - root.foot-h;
+        width: root.width - root.panel-w;
+        height: 48px;
+        Rectangle { y: 0; height: 1px; background: P.line; }
+        ActBar { play => { root.act("play"); } }
+    }
+    if root.foot-h > 0px && (root.desk == Desk.table || root.draws || (root.desk == Desk.model && Side.tabs.length > 0)): Foot {
         x: 0;
         y: root.height - self.height;
         width: root.width - root.panel-w;
@@ -1139,7 +1161,8 @@ export component AppWindow inherits Window {
                     Rectangle { width: 6px; }
                 }
 
-                if root.desk == Desk.model: Tool { tip: T.t("自动旋转"); keys: "空格"; icon: Icons.spin; lit: Side.spinning; clicked => { root.act("play"); } }
+                if root.desk == Desk.model && !Side.acts: Tool { tip: T.t("自动旋转"); keys: "空格"; icon: Icons.spin; lit: Side.spinning; clicked => { root.act("spin"); } }
+                if root.desk == Desk.model && Side.acts: Tool { tip: T.t("自动旋转"); icon: Icons.spin; lit: Side.spinning; clicked => { root.act("spin"); } }
                 if root.desk == Desk.model && root.ways.length > 0 && !root.full: Tool { tip: T.t("视角和显示方式"); keys: "L"; icon: Icons.cube; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
                 if root.measures: Tool { tip: T.t("测量"); keys: "D"; icon: Icons.ruler; lit: Side.ruler; clicked => { root.act("ruler"); } }
@@ -1378,7 +1401,9 @@ export component AppWindow inherits Window {
             if root.draws && Find.menu-word != "": MenuRow { text: T.t("复制文字"); note: Find.menu-word; clicked => { root.menu = 0; Find.picked("copy-word"); } }
             if root.draws: MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
             if root.draws: MenuLine { }
-            if root.can-play || root.desk == Desk.model: MenuRow {
+            if root.desk == Desk.model && Side.acts: MenuRow { text: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; clicked => { root.menu = 0; root.act("play"); } }
+            if root.desk == Desk.model && Side.acts: MenuRow { text: T.t("自动旋转"); on: Side.spinning; clicked => { root.menu = 0; root.act("spin"); } }
+            if root.can-play || (root.desk == Desk.model && !Side.acts): MenuRow {
                 text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned || root.desk == Desk.flash ? T.t("播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放");
                 keys: "空格";
                 on: root.desk == Desk.model && Side.spinning;

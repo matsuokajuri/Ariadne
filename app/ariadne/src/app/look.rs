@@ -6,6 +6,7 @@ use specular_decode::drawing::specular_measure::P;
 use specular_decode::geo::GeoRef;
 
 use super::*;
+use crate::app::play::fine;
 use crate::scene::Scene;
 
 /// 转台一秒转多少弧度：四十秒一圈，看得清又不晕。
@@ -473,6 +474,41 @@ impl App {
         scene.is_some_and(|s| s.cut().is_some())
     }
 
+    /// 模型自带的动画放到哪儿了。
+    pub(super) fn show_act(&self) {
+        let scene = self.item.as_ref().and_then(|i| i.scene.as_ref());
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let Some((s, (at, all))) = scene.and_then(|s| Some((s, s.act_at()?))) else {
+            side.set_acts(false);
+            return;
+        };
+        side.set_acts(true);
+        side.set_acting(s.acts() == Some(true));
+        side.set_act_at((at.as_secs_f64() / all.as_secs_f64().max(1e-6)) as f32);
+        side.set_act_now(fine(at, all).into());
+        side.set_act_all(fine(all, all).into());
+    }
+
+    pub fn act_to(&mut self, f: f32) {
+        let Some(s) = self.scene() else { return };
+        s.act_to(f64::from(f));
+        self.ui().window().request_redraw();
+    }
+
+    /// 模型自带的动画：停住、接着放。没有动画的返回假。
+    pub(super) fn toggle_act(&mut self) -> bool {
+        let Some(on) = self.scene().and_then(|s| s.acts()) else {
+            return false;
+        };
+        if let Some(s) = self.scene() {
+            s.act_on(!on);
+        }
+        self.show_act();
+        self.ui().window().request_redraw();
+        true
+    }
+
     /// 转台：模型自己慢慢转，再按一下停住。
     pub(super) fn toggle_spin(&mut self) {
         let on = self.spinning.is_none();
@@ -775,6 +811,9 @@ impl App {
             scene.spin(t * SPIN);
             ui.window().request_redraw();
         }
+        if scene.acts() == Some(true) {
+            ui.window().request_redraw();
+        }
         let more = match scene.paint(size, unit) {
             Paint::Same => false,
             Paint::Later => true,
@@ -792,6 +831,7 @@ impl App {
         if scene.lost() {
             self.lack(t!("部分内容无法显示"));
         }
+        self.show_act();
         if more {
             self.after(&self.scene_timer, Duration::from_millis(15), |a| {
                 a.ui().window().request_redraw();

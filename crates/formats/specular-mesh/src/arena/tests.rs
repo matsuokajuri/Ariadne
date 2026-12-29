@@ -155,6 +155,7 @@ fn what_the_file_says() {
     // Without the files beside it there is nothing to show.
     let e = read(MeshFormat::Valve, CRATE, &NoResolver, &Limits::default());
     assert!(matches!(e, Err(Error::Unsupported(w)) if w.contains("\"crate.vvd\"")));
+    // One bone alone shows nothing.
     let e = b"version 1\nnodes\n0 \"a\" -1\nend\nskeleton\ntime 0\n0 0 0 0 0 0 0\nend\n";
     let e = read(MeshFormat::Smd, e, &NoResolver, &Limits::default());
     assert!(matches!(e, Err(Error::Unsupported(_))));

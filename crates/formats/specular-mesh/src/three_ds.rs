@@ -1,14 +1,17 @@
 //! Autodesk 3D Studio (`.3ds`): the chunk tree's objects (vertices, faces with their
 //! materials and smoothing groups, texture coordinates, the local frame), materials (diffuse
-//! colour and texture map) and the keyframer's node hierarchy (pivot and the first key of
-//! position, rotation and scale) for transforms. Without a keyframer the vertices stand as
-//! stored (they are kept in world space).
+//! colour and texture map) and the keyframer's node hierarchy (pivot, and the keys of
+//! position, rotation, scale and hiding: [`moves`]) for transforms. Without a keyframer the
+//! vertices stand as stored (they are kept in world space).
 
 use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder, srgb_to_linear};
+use crate::motion::{Hold, Local, Motion};
 use crate::poly::{Attr, Poly, emit};
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
+
+mod moves;
 
 struct Chunk<'a> {
     id: u16,
@@ -75,9 +78,11 @@ struct Node {
     parent: i32,
     id: Option<u16>,
     pivot: [f32; 3],
-    pos: Option<[f32; 3]>,
-    rot: Option<[f32; 4]>,
-    scale: Option<[f32; 3]>,
+    pos: moves::Curve,
+    /// An angle, then its axis.
+    rot: moves::Curve,
+    scale: moves::Curve,
+    hide: moves::Curve,
 }
 
 fn colour(c: &[u8]) -> Option<[f32; 3]> {
@@ -100,20 +105,6 @@ fn colour(c: &[u8]) -> Option<[f32; 3]> {
     None
 }
 
-/// The first key of a track: its value floats.
-fn first_key(d: &[u8], n: usize) -> Option<Vec<f32>> {
-    // flags u16, two u32 of unknown use, key count u32; each key: frame u32, spline flags
-    // u16 and a float per set flag bit, then the value.
-    let count = u32_at(d, 10)?;
-    if count == 0 {
-        return None;
-    }
-    let mut at = 14 + 4;
-    let flags = u16_at(d, at)?;
-    at += 2 + 4 * (flags & 0x1f).count_ones() as usize;
-    (0..n).map(|k| f32_at(d, at + 4 * k)).collect()
-}
-
 pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     if bytes.len() < 6 || u16_at(bytes, 0) != Some(0x4D4D) {
         return bad("not a 3DS file");
@@ -126,6 +117,8 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     let mut materials: Vec<(String, Material, Option<String>)> = Vec::new();
     let mut nodes: Vec<Node> = Vec::new();
     let mut total = 0usize;
+    // The frames that are played.
+    let mut span = None;
     for c in chunks(main.data) {
         match c.id {
             0x3D3D => {
@@ -271,6 +264,10 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                 // Every node kind (ambient, object, camera and its target, lights) counts in
                 // the hierarchy: a mesh may hang under a camera.
                 for n in chunks(c.data) {
+                    if n.id == 0xB008 {
+                        let at = |k| u32_at(n.data, k).map(|v| v as i32 as f32);
+                        span = at(0).zip(at(4));
+                    }
                     if !(0xB001..=0xB007).contains(&n.id) {
                         continue;
                     }
@@ -294,11 +291,10 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                                     node.pivot = [x, y, z];
                                 }
                             }
-                            0xB020 => node.pos = first_key(k.data, 3).map(|v| [v[0], v[1], v[2]]),
-                            0xB021 => {
-                                node.rot = first_key(k.data, 4).map(|v| [v[0], v[1], v[2], v[3]])
-                            }
-                            0xB022 => node.scale = first_key(k.data, 3).map(|v| [v[0], v[1], v[2]]),
+                            0xB020 => node.pos = moves::curve(k.data, 3),
+                            0xB021 => node.rot = moves::curve(k.data, 4),
+                            0xB022 => node.scale = moves::curve(k.data, 3),
+                            0xB029 => node.hide = moves::curve(k.data, 0),
                             _ => {}
                         }
                     }
@@ -319,26 +315,27 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         let i = b.add_material(m);
         mat_index.insert(name, i);
     }
-    // World transforms of the keyframer's nodes.
-    let worlds = node_worlds(&nodes);
-    let mut used_frames = 0;
+    let (mut motion, joints) = plant(&nodes);
+    // What the nodes show: their number and its joint.
+    let mut shown: Vec<(usize, u32)> = Vec::new();
     for obj in &objects {
         if obj.faces.is_empty() || obj.positions.is_empty() {
             continue;
         }
-        let node = nodes.iter().position(|n| n.name == obj.name);
-        let xf = match (node, obj.frame) {
-            (Some(i), Some(f)) => {
-                used_frames += 1;
-                // Back from the stored (world) vertices to the object's own frame, then to
-                // the node's: world · T(−pivot) · frame⁻¹.
-                let n = &nodes[i];
+        // Back from the stored (world) vertices to the object's own frame, then to the node's:
+        // world · T(−pivot) · frame⁻¹. Several nodes may show it.
+        let mut held = Vec::new();
+        if let Some(f) = obj.frame {
+            let own = nodes.iter().enumerate().filter(|(_, n)| n.name == obj.name);
+            for (i, n) in own {
                 let inv = invert_frame(&f);
                 let piv = translate([-n.pivot[0], -n.pivot[1], -n.pivot[2]].map(f64::from));
-                mul(&worlds[i], &mul(&piv, &inv))
+                let m = mul(&piv, &inv);
+                let j = motion.joint(Some(joints[i]), Local::Whole(Affine([m[0], m[1], m[2]])));
+                shown.push((i, j));
+                held.push(j);
             }
-            _ => IDENT,
-        };
+        }
         let counts = vec![3u32; obj.faces.len()];
         let indices: Vec<u32> = obj.faces.iter().flatten().copied().collect();
         let mut face_mat: Vec<Option<u32>> = vec![None; obj.faces.len()];
@@ -375,10 +372,27 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         }
         p.face_materials = Some(&face_mat);
         p.smooth_keys = Some(&keys);
-        emit(&mut b, &p, &Affine([xf[0], xf[1], xf[2]]))?;
+        if held.is_empty() {
+            emit(&mut b, &p, &Affine::IDENTITY)?;
+        }
+        for j in held {
+            let first = b.vertex_count();
+            b.own = Some(Default::default());
+            emit(&mut b, &p, &Affine::IDENTITY)?;
+            let none = (&[][..], Vec::new());
+            b.hold(first, &obj.positions, j, none, |_| Hold::Joint(j));
+        }
     }
-    if !nodes.is_empty() && used_frames == 0 {
+    if !nodes.is_empty() && shown.is_empty() {
         b.note_once("keyframer nodes name no objects; vertices shown as stored");
+    }
+    if let Some(held) = b.motion.take() {
+        motion.pieces = held.pieces;
+        motion
+            .clips
+            .extend(moves::clip(&nodes, &joints, &shown, span));
+        b.animated = !motion.clips.is_empty();
+        b.motion = Some(motion);
     }
     b.finish()
 }
@@ -459,68 +473,39 @@ fn invert_frame(f: &[[f32; 3]; 4]) -> M4 {
     inv
 }
 
-/// Each node's world transform: its parent's · T(pos) · R(rot) · S(scale).
-fn node_worlds(nodes: &[Node]) -> Vec<M4> {
-    let local: Vec<M4> = nodes
-        .iter()
-        .map(|n| {
-            let mut m = translate(n.pos.unwrap_or([0.0; 3]).map(f64::from));
-            if let Some([angle, x, y, z]) = n.rot {
-                let r = crate::collada::axis_angle(
-                    [f64::from(x), f64::from(y), f64::from(z)],
-                    -f64::from(angle).to_degrees(),
-                );
-                m = mul(&m, &r);
-            }
-            if let Some(s) = n.scale {
-                let mut sm = IDENT;
-                for k in 0..3 {
-                    sm[k][k] = f64::from(s[k]);
-                }
-                m = mul(&m, &sm);
-            }
-            m
-        })
-        .collect();
+/// The joints of all nodes, parents first; for each node its own.
+fn plant(nodes: &[Node]) -> (Motion, Vec<u32>) {
+    let mut motion = Motion::default();
     // Parents by node id where given, else by position.
     let by_id: HashMap<u16, usize> = nodes
         .iter()
         .enumerate()
         .filter_map(|(i, n)| n.id.map(|id| (id, i)))
         .collect();
-    let mut world = vec![None; nodes.len()];
-    fn resolve(
-        i: usize,
-        nodes: &[Node],
-        local: &[M4],
-        by_id: &HashMap<u16, usize>,
-        world: &mut Vec<Option<M4>>,
-        depth: usize,
-    ) -> M4 {
-        if let Some(w) = world[i] {
-            return w;
+    let above = |i: usize| {
+        let p = u16::try_from(nodes[i].parent).ok()?;
+        let j = by_id.get(&p).copied().unwrap_or(usize::from(p));
+        (j < nodes.len() && j != i).then_some(j)
+    };
+    let mut joints: Vec<Option<u32>> = vec![None; nodes.len()];
+    for i in 0..nodes.len() {
+        // Up to one that has its joint, then down again; one that hangs on itself in the end
+        // hangs on nothing.
+        let mut way = vec![i];
+        let mut up = above(i);
+        while let Some(j) = up.filter(|j| joints[*j].is_none() && !way.contains(j)) {
+            way.push(j);
+            up = above(j);
         }
-        let p = nodes[i].parent;
-        let parent = if p < 0 || depth > 64 {
-            None
-        } else {
-            by_id
-                .get(&(p as u16))
-                .copied()
-                .or(Some(p as usize))
-                .filter(|&j| j < nodes.len() && j != i)
-        };
-        let w = match parent {
-            Some(j) => mul(
-                &resolve(j, nodes, local, by_id, world, depth + 1),
-                &local[i],
-            ),
-            None => local[i],
-        };
-        world[i] = Some(w);
-        w
+        for i in way
+            .into_iter()
+            .rev()
+            .filter(|i| joints[*i].is_none())
+            .collect::<Vec<_>>()
+        {
+            let parent = above(i).and_then(|j| joints[j]);
+            joints[i] = Some(motion.joint(parent, moves::rest(&nodes[i])));
+        }
     }
-    (0..nodes.len())
-        .map(|i| resolve(i, nodes, &local, &by_id, &mut world, 0))
-        .collect()
+    (motion, joints.into_iter().flatten().collect())
 }

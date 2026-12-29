@@ -123,7 +123,7 @@ pub(crate) mod limits {
     /// Continuation blocks of one object header.
     pub const MAX_CONTINUATIONS: usize = 4096;
     /// Attributes of one object.
-    pub const MAX_ATTRS: usize = 4096;
+    pub const MAX_ATTRS: usize = 1 << 16;
     /// Elements decoded for one attribute.
     pub const MAX_ATTR_ELEMS: u64 = 1 << 16;
     /// Chunks in one dataset's index.
@@ -321,6 +321,11 @@ impl File {
 
     /// [`File::open`] that stops with [`Error::Cancelled`] when `cancel` returns true.
     pub fn open_with(data: &[u8], cancel: &(dyn Fn() -> bool + Sync)) -> Result<File> {
+        Self::open_most(data, limits::MAX_OBJECTS, cancel)
+    }
+
+    /// [`File::open_with`] that lists at most `most` objects, for files that have many.
+    pub fn open_most(data: &[u8], most: usize, cancel: &(dyn Fn() -> bool + Sync)) -> Result<File> {
         let sb = ohdr::superblock(data)?;
         let mut file = File {
             ctx: sb.ctx,
@@ -340,7 +345,7 @@ impl File {
                 Err(e) => file.warnings.push(format!("shared message table: {e}")),
             }
         }
-        file.walk(data, sb.root, sb.root_symtab, cancel)?;
+        file.walk(data, (sb.root, sb.root_symtab), most, cancel)?;
         file.add_fields();
         Ok(file)
     }
@@ -348,8 +353,8 @@ impl File {
     fn walk(
         &mut self,
         data: &[u8],
-        root: u64,
-        root_symtab: Option<(u64, u64)>,
+        (root, root_symtab): (u64, Option<(u64, u64)>),
+        most: usize,
         cancel: &(dyn Fn() -> bool + Sync),
     ) -> Result<()> {
         let c = self.ctx;
@@ -366,13 +371,15 @@ impl File {
             if cancel() {
                 return Err(Error::Cancelled);
             }
-            if self.objects.len() >= limits::MAX_OBJECTS {
-                self.warnings
-                    .push(format!("stopped after {} objects", limits::MAX_OBJECTS));
+            if self.objects.len() >= most {
+                self.warnings.push(format!("stopped after {most} objects"));
                 break;
             }
             if !visited.insert(addr) {
-                // A second link to an object already listed (or a cycle).
+                // A second link to an object already listed (or a cycle): another name for it.
+                if let Some(&i) = self.by_addr.get(&addr) {
+                    self.by_path.entry(path).or_insert(i);
+                }
                 continue;
             }
             let header = match ohdr::read_header(data, &c, addr, &mut shared) {
@@ -445,11 +452,6 @@ impl File {
             };
             let base = if path == "/" { String::new() } else { path };
             for link in links.into_iter().rev() {
-                if let group::Target::Hard(a, _) = link.target
-                    && visited.contains(&a)
-                {
-                    continue;
-                }
                 links_seen += 1;
                 path_bytes += base.len() + 1 + link.name.len();
                 if links_seen > limits::MAX_WALK_LINKS || path_bytes > limits::MAX_PATH_BYTES {
@@ -458,6 +460,14 @@ impl File {
                     break;
                 }
                 let child = format!("{base}/{}", link.name);
+                if let group::Target::Hard(a, _) = link.target
+                    && visited.contains(&a)
+                {
+                    if let Some(&i) = self.by_addr.get(&a) {
+                        self.by_path.entry(child).or_insert(i);
+                    }
+                    continue;
+                }
                 match link.target {
                     group::Target::Hard(a, hint) => stack.push((child, a, depth + 1, hint)),
                     group::Target::Soft(t) => {

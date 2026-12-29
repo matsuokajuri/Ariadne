@@ -5,7 +5,8 @@
 //! translation, rotation with its order, pre- and post-rotation, pivots and offsets, scaling,
 //! geometric transforms) through the connection graph, `Material` diffuse colours and
 //! textures (files or embedded `Video` content), and the global settings' up axis and unit.
-//! Animation, skinning, cameras and lights are not read. Version 6 names its objects instead
+//! Skins, blend shapes and animations are read in [`moves`]; cameras and lights are not.
+//! Version 6 names its objects instead
 //! of numbering them and keeps the geometry in its model: it is made into the newer form.
 //!
 //! Autodesk's SDK is not used (its licence rules out shipping it); the format is read from
@@ -14,12 +15,14 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use crate::builder::{Affine, Builder};
+use crate::builder::{Affine, Builder, Own};
 use crate::curved::geom::{P as Point, Sheet, Surface};
 use crate::curved::{full, run, spline, untrimmed};
 use crate::poly::{Attr, Poly, emit};
 use crate::strokes::PLAIN;
 use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
+
+mod moves;
 
 const MAGIC: &[u8] = b"Kaydara FBX Binary  \0";
 
@@ -715,17 +718,12 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
         }
     }
     let class = |n: &Node| n.props.get(2).and_then(P::str).unwrap_or("").to_owned();
-    let name_of = |n: &Node| {
-        n.props
-            .get(1)
-            .and_then(P::str)
-            // Binary: "name\0\x01Class"; ASCII: "Class::name".
-            .map(|s| {
-                let s = s.split('\0').next().unwrap_or("");
-                s.split_once("::").map_or(s, |(_, n)| n).to_owned()
-            })
-            .unwrap_or_default()
+    let links = moves::Links {
+        by_id: &by_id,
+        parents: &parents,
+        children: &children,
     };
+    let mut rig = moves::Rig::of(top, objects, links);
     // World transforms of models.
     let mut worlds: HashMap<i64, M4> = HashMap::new();
     fn world_of(
@@ -775,9 +773,13 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
             let world = world_of(model.unwrap_or(0), &by_id, &parents, &mut worlds, 0);
             b.material(None);
             let xf = Affine([world[0], world[1], world[2]]);
+            let (first, from) = (b.vertex_count(), b.strokes.count());
             match curved(geo, &kind, &xf, PLAIN, &mut b) {
                 Some(()) => emitted += 1,
                 None => lost += 1,
+            }
+            if let Some((r, m)) = rig.as_mut().zip(model) {
+                r.string(&mut b, first, from, m, &xf);
             }
             continue;
         }
@@ -1005,7 +1007,12 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
             };
             p.face_materials = face_mats.as_deref();
             p.material = slots.first().copied().flatten();
+            let first = b.vertex_count();
+            b.own = rig.is_some().then(Own::default);
             emit(&mut b, &p, &Affine([xf[0], xf[1], xf[2]]))?;
+            if let Some(r) = &mut rig {
+                r.hold(&mut b, first, &positions, (gid, model, &geo_xf));
+            }
             emitted += 1;
         }
     }
@@ -1022,10 +1029,18 @@ fn scene(top: &[Node], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh>
         let keys = c.floats("KeyValueFloat").unwrap_or_default();
         keys.windows(2).any(|k| (k[0] - k[1]).abs() > 1e-6)
     };
-    if objects.all("AnimationCurve").any(moves) {
-        b.note(crate::STILL);
+    b.animated = objects.all("AnimationCurve").any(moves);
+    if let Some(r) = rig {
+        r.done(&mut b);
     }
     b.finish()
+}
+
+fn name_of(n: &Node) -> String {
+    let name = n.props.get(1).and_then(P::str).unwrap_or("");
+    // Binary: "name\0\x01Class"; ASCII: "Class::name".
+    let s = name.split('\0').next().unwrap_or("");
+    s.split_once("::").map_or(s, |(_, n)| n).to_owned()
 }
 
 /// A texture's image: embedded `Video` content, else the file it names.

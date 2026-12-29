@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "टेक्सचर लोड नहीं किए गए"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "एनिमेटेड मॉडल, केवल पहला फ़्रेम दिखाया गया है"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "मोशन प्लेबैक समर्थित नहीं है। केवल स्केलेटन दिखाया गया है"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "इसमें केवल मोशन डेटा है, जिसे स्केलेटन के रूप में दिखाया गया है"
 
@@ -2916,6 +2908,10 @@ msgstr "कुछ घटकों की परिभाषा नहीं ह�
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "{n} घटकों की परिभाषा नहीं है, वे नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "कुछ ऐनिमेशन नहीं दिखाए गए हैं"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "बाएँ-दाएँ काट"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "आगे-पीछे काट"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "ऐनिमेशन {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

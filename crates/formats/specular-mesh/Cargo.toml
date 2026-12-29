@@ -21,6 +21,9 @@ quick-xml = "0.41"
 specular-png = { path = "../specular-png" }
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+# Alembic's older container.
+specular-hdf5 = { path = "../specular-hdf5" }
+
 # Triangles between the edges of curved faces.
 spade = "2.15"
 
@@ -28,4 +31,5 @@ spade = "2.15"
 workspace = true
 
 [dev-dependencies]
+specular-hdf5 = { path = "../specular-hdf5", features = ["writer"] }  # synthetic HDF5 files
 specular-thread = { path = "../../specular-thread" }

@@ -1,15 +1,16 @@
 //! DirectX models (`.x`): text, binary with 32- or 64-bit numbers, and either compressed
 //! (MSZIP); frames with their matrices, meshes with normals, texture coordinates, vertex
 //! colours (also those in a `DeclData`), and materials with their colour and texture, in
-//! place or by name. Direct3D is left-handed: z is turned round. Skins are shown as they
-//! are bound and animations are not played.
+//! place or by name; skins and animations ([`moves`]). Direct3D is left-handed: z is turned
+//! round.
 
 use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder};
-use crate::poly::{Attr, Poly, emit};
-use crate::scenes::affine_rows;
+use crate::poly::{Attr, Poly};
 use crate::{ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
+
+mod moves;
 
 pub(crate) fn is(d: &[u8]) -> bool {
     d.starts_with(b"xof 0")
@@ -226,6 +227,8 @@ struct Reader<'a> {
     named: HashMap<&'a str, &'a Node>,
     made: HashMap<*const Node, u32>,
     images: HashMap<String, Option<u32>>,
+    /// Set when something may move.
+    rig: Option<moves::Rig<'a>>,
 }
 
 impl<'a> Reader<'a> {
@@ -266,7 +269,8 @@ impl<'a> Reader<'a> {
         i
     }
 
-    fn mesh(&mut self, n: &'a Node, m: &Affine) -> Result<()> {
+    /// A mesh that stands in `frame`.
+    fn mesh(&mut self, n: &'a Node, frame: Option<&'a Node>, m: &Affine) -> Result<()> {
         let mut d = Numbers(&n.data);
         let Some(points) = d.rows::<3>() else {
             return bad(".x vertices");
@@ -333,29 +337,25 @@ impl<'a> Reader<'a> {
         if !slots.is_empty() {
             p.face_materials = Some(&slots);
         }
-        emit(&mut self.b, &p, m)
+        self.put(n, frame, &p, m, &positions)
     }
 
-    fn walk(&mut self, nodes: &'a [Node], m: &Affine) -> Result<()> {
+    fn walk(&mut self, nodes: &'a [Node], frame: Option<&'a Node>, m: &Affine) -> Result<()> {
         for n in nodes {
             match n.kind.as_str() {
                 "Frame" => {
-                    let own = n.all("FrameTransformMatrix").next().and_then(|k| {
-                        let a = k.data.first_chunk::<16>()?;
-                        Some(affine_rows(&a.map(|v| v as f32)))
-                    });
-                    let m = own.map_or(*m, |own| m.then_after(&own));
-                    self.walk(&n.kids, &m)?;
+                    let m = moves::own(n).map_or(*m, |own| m.then_after(&own));
+                    self.walk(&n.kids, Some(n), &m)?;
                     // Meshes may stand at the top and be named here.
                     for r in n.all("") {
                         if let Some(k) = self.named.get(r.name.as_str()).copied()
                             && k.kind == "Mesh"
                         {
-                            self.mesh(k, &m)?;
+                            self.mesh(k, Some(n), &m)?;
                         }
                     }
                 }
-                "Mesh" => self.mesh(n, m)?,
+                "Mesh" => self.mesh(n, frame, m)?,
                 _ => {}
             }
         }
@@ -481,6 +481,7 @@ pub(crate) fn read(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result
         named: HashMap::new(),
         made: HashMap::new(),
         images: HashMap::new(),
+        rig: None,
     };
     collect(&nodes, &mut r.named);
     // One that some frame names is drawn there.
@@ -497,14 +498,15 @@ pub(crate) fn read(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result
         [0.0, 1.0, 0.0, 0.0],
         [0.0, 0.0, -1.0, 0.0],
     ]);
+    r.rig = moves::Rig::plant(&nodes, &mirror);
     for n in &nodes {
         if n.kind != "Mesh" || !named.contains(&&n.name) {
-            r.walk(std::slice::from_ref(n), &mirror)?;
+            r.walk(std::slice::from_ref(n), None, &mirror)?;
         }
     }
     let mut b = r.b;
-    if nodes.iter().any(|n| n.kind == "AnimationSet") {
-        b.note(crate::STILL);
+    if let Some(rig) = r.rig {
+        rig.done(&nodes, &mut b);
     }
     b.up = Up::Y;
     b.finish()

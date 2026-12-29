@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "Les textures n’ont pas été chargées"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "Modèle animé, seule la première image est affichée"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "La lecture des mouvements n’est pas prise en charge. Seul le squelette est affiché"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "Contient uniquement des données de mouvement, affichées sous forme de squelette"
 
@@ -2916,6 +2908,10 @@ msgstr "Certains composants n’ont pas de définition et ne sont pas affichés"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "{n|1 composant sans définition n’est pas affiché|# composants sans définition ne sont pas affichés}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "Certaines animations ne sont pas affichées"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "Coupe gauche-droite"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "Coupe avant-arrière"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "Animation {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

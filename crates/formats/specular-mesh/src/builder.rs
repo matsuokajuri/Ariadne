@@ -7,6 +7,7 @@ use std::hash::{BuildHasherDefault, Hash, Hasher};
 
 use rayon::prelude::*;
 
+use crate::motion::{Hold, Motion, Piece, Shape};
 use crate::strokes::Strokes;
 use crate::{Bounds, Error, ImageData, Limits, Material, Mesh, Part, Result, Thin, Unit, Up};
 
@@ -40,8 +41,25 @@ pub(crate) struct Builder {
     pub near: Near,
     /// Lines and points.
     pub strokes: Strokes,
+    /// What moves, collected beside the model.
+    pub motion: Option<Motion>,
+    /// The file has animations, whether or not they are among [`Builder::motion`].
+    pub animated: bool,
+    /// Set: [`crate::poly::emit`] writes down what each vertex was made from.
+    pub own: Option<Own>,
     /// The memory budget's share of the arrays above, grown as they grow.
     res: specular_core::Reservation,
+}
+
+/// The vertices a mesh was made into, as they were before it was put in its place.
+#[derive(Default)]
+pub(crate) struct Own {
+    /// Which of the mesh's own vertices.
+    pub from: Vec<u32>,
+    /// Empty when it has none.
+    pub normals: Vec<[f32; 3]>,
+    /// These are vertices of the smooth surface it is the control mesh of.
+    pub smooth: bool,
 }
 
 /// Where a model is put when it lies far from zero, as a survey's does (metres in the
@@ -99,6 +117,9 @@ impl Builder {
             missing_normal: false,
             near: Near::default(),
             strokes: Strokes::default(),
+            motion: None,
+            own: None,
+            animated: false,
             res: specular_core::Reservation::none(),
         }
     }
@@ -269,11 +290,16 @@ impl Builder {
             self.normals.resize(self.positions.len(), [0.0; 3]);
             self.missing_normal = true;
         }
+        let motion = self.settle()?;
         self.drop_invalid();
         if self.is_empty() {
             return Err(Error::Empty);
         }
-        self.bring_near();
+        let by = self.bring_near();
+        let mut motion = motion;
+        if let Some(m) = &mut motion {
+            m.shift = [0, 1, 2].map(|i| m.shift[i] + f64::from(by[i]));
+        }
         // Regrouping copies the indices; normals take a pass of their own.
         self.account(self.indices.len() * 4 + self.positions.len() * 12)?;
         let parts = self.group_parts();
@@ -301,20 +327,26 @@ impl Builder {
             title: self.title,
             generator: self.generator,
             thin: Thin::default(),
+            motion: None,
         };
         let mut res = self.res;
-        self.strokes.add_to(&mut m, &self.limits, |more| {
-            Ok(res.grow_to(held.saturating_add(more) as u64)?)
-        })?;
+        self.strokes
+            .add_to(&mut m, motion.as_mut(), &self.limits, |more| {
+                Ok(res.grow_to(held.saturating_add(more) as u64)?)
+            })?;
+        m.motion = motion.filter(Motion::moves).map(std::sync::Arc::new);
+        if self.animated && m.motion.is_none() {
+            m.notes.push(crate::STILL.to_owned());
+        }
         Ok(m)
     }
 
     /// Moves a model that lies many times its own size from zero there: what is drawn is
     /// worked out in single precision as well.
-    fn bring_near(&mut self) {
+    fn bring_near(&mut self) -> [f32; 3] {
         let b = bounds_of(&self.positions, &self.indices).union(&self.strokes.bounds());
         if self.near.fixed || b.is_empty() {
-            return;
+            return [0.0; 3];
         }
         let size = b.size().into_iter().fold(0.0, f32::max);
         let by = [0, 1, 2].map(|i| {
@@ -326,6 +358,89 @@ impl Builder {
             self.positions.par_iter_mut().for_each(|p| *p = sub(*p, by));
             self.strokes.shift(by);
         }
+        by
+    }
+
+    /// Holds the vertices from `first` on, which [`crate::poly::emit`] has just made out of
+    /// `positions`; `hold` is told which of those each was made from. `shapes` speak of
+    /// `positions` too.
+    pub fn hold(
+        &mut self,
+        first: u32,
+        positions: &[[f32; 3]],
+        joint: u32,
+        (shapes, weights): (&[Shape], Vec<f32>),
+        hold: impl FnOnce(&[u32]) -> Hold,
+    ) {
+        let own = self.own.take().unwrap_or_default();
+        let first = first as usize;
+        let n = self.positions.len().saturating_sub(first);
+        if own.from.len() != n || n == 0 {
+            return;
+        }
+        let at = |i: &u32| positions.get(*i as usize).copied().unwrap_or_default();
+        let piece = Piece {
+            first,
+            positions: std::sync::Arc::new(own.from.iter().map(at).collect()),
+            hold: hold(&own.from),
+            shapes: std::sync::Arc::new(shapes.iter().map(|s| s.through(&own.from)).collect()),
+            weights,
+            joint,
+            normals: std::sync::Arc::new(own.normals),
+        };
+        self.motion.get_or_insert_default().pieces.push(piece);
+    }
+
+    /// Holds the vertices from `first` on, which were handed over one by one just as they are
+    /// in `positions` and `normals` (as many, or none).
+    pub fn follow(
+        &mut self,
+        first: u32,
+        positions: Vec<[f32; 3]>,
+        normals: Vec<[f32; 3]>,
+        joint: u32,
+        hold: Hold,
+    ) {
+        let normals = match normals.len() == positions.len() {
+            true => normals,
+            false => Vec::new(),
+        };
+        self.motion.get_or_insert_default().pieces.push(Piece {
+            first: first as usize,
+            positions: std::sync::Arc::new(positions),
+            normals: std::sync::Arc::new(normals),
+            hold,
+            shapes: Default::default(),
+            weights: Vec::new(),
+            joint,
+        });
+    }
+
+    /// The vertices from `first` on, in the model's own coordinates.
+    pub fn since(&self, first: u32) -> impl Iterator<Item = [f64; 3]> {
+        let by = self.near.at.unwrap_or_default();
+        let own = self.positions.get(first as usize..).unwrap_or_default();
+        (own.iter()).map(move |p| [0, 1, 2].map(|k| f64::from(p[k]) + by[k]))
+    }
+
+    /// Puts what is held by joints where they are at rest. What moves is given back.
+    fn settle(&mut self) -> Result<Option<Motion>> {
+        let Some(mut m) = self.motion.take() else {
+            return Ok(None);
+        };
+        m.tidy(self.positions.len());
+        m.shift = self.near.at.unwrap_or_default();
+        self.account(m.bytes())?;
+        if !self.flat {
+            m.fill_normals(
+                &self.indices,
+                self.normal_key.as_deref(),
+                self.positions.len(),
+            );
+            m.fill_frames(&self.indices, self.normal_key.as_deref());
+        }
+        m.pose(None, 0.0, &mut self.positions, &mut self.normals);
+        Ok((m.moves() || self.strokes.tied()).then_some(m))
     }
 
     /// A colour of (nearly) black under a texture that is not there would hide the shape:
@@ -588,6 +703,24 @@ impl Affine {
     pub fn exact(&self, p: [f64; 3]) -> [f64; 3] {
         let m = &self.0;
         [0, 1, 2].map(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3])
+    }
+
+    /// The way back; none for what is flat.
+    pub fn inverse(&self) -> Option<Affine> {
+        let det = self.det();
+        if det == 0.0 || !det.is_finite() || !(1.0 / det).is_finite() {
+            return None;
+        }
+        let n = self.normal_matrix();
+        let mut m = [[0.0; 4]; 3];
+        for (r, row) in m.iter_mut().enumerate() {
+            for c in 0..3 {
+                row[c] = n[c][r] / det;
+            }
+            let t = |k: usize| row[k] * self.0[k][3];
+            row[3] = -(t(0) + t(1) + t(2));
+        }
+        Some(Affine(m))
     }
 
     pub fn det(&self) -> f64 {

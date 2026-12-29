@@ -20,6 +20,7 @@ use std::path::Path;
 pub mod alembic;
 mod amf;
 mod arena;
+mod bones;
 mod builder;
 mod collada;
 mod curve;
@@ -32,11 +33,13 @@ pub mod fixtures;
 mod games;
 mod gltf;
 mod hull;
+mod hung;
 pub mod ifc;
 pub mod letters;
 mod lwo;
 mod meshopt;
 mod mmd;
+pub mod motion;
 mod obj;
 mod off;
 mod ply;
@@ -69,6 +72,7 @@ pub fn triangulate_polygon(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<[
 }
 
 pub use gltf::{GltfPoints, GltfScene, read_scene as read_gltf_scene};
+pub use motion::{Clip, Motion};
 pub use resolve::{DirResolver, NoResolver, Resolver, relative_climbing, safe_relative};
 pub use strokes::{Strand, Thin};
 
@@ -160,11 +164,11 @@ pub enum MeshFormat {
     Valve,
     /// Valve's source models (`.smd`, text).
     Smd,
-    /// Doom 3 model (`.md5mesh`).
+    /// Doom 3 model (`.md5mesh`) or the skeleton of an animation (`.md5anim`).
     Md5,
     /// Inter-Quake model (`.iqm`).
     Iqm,
-    /// Unreal mesh (`.psk`, `.pskx`).
+    /// Unreal mesh (`.psk`, `.pskx`) or the skeleton of animations (`.psa`).
     Psk,
     /// Blitz3D model (`.b3d`).
     B3d,
@@ -290,9 +294,9 @@ impl MeshFormat {
             MeshFormat::Mdl => &["mdl"],
             MeshFormat::Valve => &[],
             MeshFormat::Smd => &["smd"],
-            MeshFormat::Md5 => &["md5mesh"],
+            MeshFormat::Md5 => &["md5mesh", "md5anim"],
             MeshFormat::Iqm => &["iqm"],
-            MeshFormat::Psk => &["psk", "pskx"],
+            MeshFormat::Psk => &["psk", "pskx", "psa"],
             MeshFormat::B3d => &["b3d"],
             MeshFormat::Mdx => &["mdx"],
         }
@@ -380,6 +384,8 @@ impl MeshFormat {
 
 /// The note on a model that moves.
 pub(crate) const STILL: &str = "animations are not played: shown at rest";
+/// The note of a model some of whose animations are.
+pub(crate) const PARTLY: &str = "some animations are not played";
 
 /// Length unit of the coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -642,6 +648,9 @@ pub struct Mesh {
     pub generator: Option<String>,
     /// The lines and points among the triangles.
     pub thin: Thin,
+    /// What moves and how, when the file has animations; `positions` and `normals` are the
+    /// model at rest.
+    pub motion: Option<std::sync::Arc<Motion>>,
 }
 
 impl Mesh {
@@ -667,6 +676,7 @@ impl Mesh {
                     ImageData::Missing { .. } => 0,
                 })
                 .sum::<usize>()
+            + self.motion.as_ref().map_or(0, |m| m.bytes())
     }
 }
 
@@ -728,7 +738,7 @@ pub fn read(
         MeshFormat::Ac3d => scenes::read_ac3d(bytes, limits)?,
         MeshFormat::DirectX => directx::read(bytes, resolver, limits)?,
         MeshFormat::Draco => draco::read(bytes, limits)?,
-        MeshFormat::Bvh => scenes::read_bvh(bytes, limits)?,
+        MeshFormat::Bvh => bones::read_bvh(bytes, limits)?,
         MeshFormat::Mmd => mmd::read(bytes, resolver, limits)?,
         MeshFormat::Md3 => quake::read_md3(bytes, resolver, limits)?,
         MeshFormat::Mdl => quake::read_mdl(bytes, limits)?,

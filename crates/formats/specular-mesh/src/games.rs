@@ -1,16 +1,24 @@
 //! Game and hobby model formats, from their public descriptions:
 //!
-//! - Quake II models (`.md2`, "IDP2" version 8): the first frame's vertices (bytes scaled and
-//!   moved per frame), triangles and skin coordinates, wearing the first of its skins lying
-//!   beside it.
+//! - Quake II models (`.md2`, "IDP2" version 8): the vertices of every frame (bytes scaled
+//!   and moved per frame), triangles and skin coordinates, wearing the first of its skins
+//!   lying beside it.
 //! - MilkShape 3D (`.ms3d`, "MS3D000000" version 3 or 4): vertices, triangles with their
-//!   normals and groups with their materials' diffuse colours and textures.
+//!   normals and groups with their materials' diffuse colours and textures, joints and
+//!   their keys.
 //! - MagicaVoxel (`.vox`): each model's voxels as cubes (faces between voxels left out),
 //!   coloured from the file's palette (or MagicaVoxel's default), placed by the scene's
 //!   translations.
 
+use std::collections::HashMap;
+
+use crate::bones::{self, Place};
 use crate::builder::Builder;
-use crate::soup::{Bin, Skins, wearing};
+use crate::motion::{
+    Clip, Frame, Hold, How, Keys, MOST_FLIPPED, Motion, Part, Track, named_frames,
+};
+use crate::quake::{Stretch, play};
+use crate::soup::{Bin, Joint, Skins, Soup, hang, wearing};
 use crate::{ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 fn u16le(d: &[u8], at: usize) -> Option<u16> {
@@ -45,29 +53,19 @@ pub(crate) fn read_md2(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     }
     let (nv, nst, ntri) = (nv as usize, nst.max(0) as usize, ntri as usize);
     let fr = ofs_frames.max(0) as usize;
-    let scale = [
-        f32le(d, fr).unwrap_or(1.0),
-        f32le(d, fr + 4).unwrap_or(1.0),
-        f32le(d, fr + 8).unwrap_or(1.0),
-    ];
-    let mv = [
-        f32le(d, fr + 12).unwrap_or(0.0),
-        f32le(d, fr + 16).unwrap_or(0.0),
-        f32le(d, fr + 20).unwrap_or(0.0),
-    ];
-    let verts = d
-        .get(fr + 40..fr + 40 + 4 * nv)
-        .ok_or(crate::Error::Malformed("MD2 frame".into()))?;
-    let pos: Vec<[f32; 3]> = verts
-        .chunks_exact(4)
-        .map(|v| {
-            [
-                f32::from(v[0]) * scale[0] + mv[0],
-                f32::from(v[1]) * scale[1] + mv[1],
-                f32::from(v[2]) * scale[2] + mv[2],
-            ]
-        })
+    let r = Bin(d);
+    let each = r.len(16).max(40 + 4 * nv);
+    let frames: Vec<usize> = r
+        .table(fr, 1, 40 + 4 * nv)?
+        .chain((1..nframes as usize).map(|i| fr + i * each))
+        .take_while(|f| f + 40 + 4 * nv <= d.len())
         .collect();
+    let place = |f: usize| -> Vec<[f32; 3]> {
+        let (scale, from) = (r.v3(f), r.v3(f + 12));
+        let own = |v: usize| [0, 1, 2].map(|k| f32::from(r.u8(v + k)) * scale[k] + from[k]);
+        (0..nv).map(|i| own(f + 40 + 4 * i)).collect()
+    };
+    let pos = place(fr);
     let st = |i: usize| -> Option<[f32; 2]> {
         let o = ofs_st.max(0) as usize + 4 * i;
         Some([
@@ -76,7 +74,6 @@ pub(crate) fn read_md2(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         ])
     };
     let mut b = Builder::new(limits);
-    let r = Bin(d);
     let mut skins = Skins::new(resolver);
     let names = (0..r.len(20).min(32)).map(|i| r.text(r.len(44) + 64 * i, 64));
     // One named after the model, when the file names none that is here.
@@ -90,8 +87,10 @@ pub(crate) fn read_md2(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         let m = b.add_material(m);
         b.material(Some(m));
     }
-    b.reserve_vertices(3 * ntri)?;
-    b.reserve_triangles(ntri)?;
+    let mut s = Soup::default();
+    // A vertex with its place in the picture, and the vertex it was made from.
+    let mut made: HashMap<(usize, usize), u32> = HashMap::new();
+    let mut from: Vec<u32> = Vec::new();
     for t in 0..ntri {
         let o = ofs_tris.max(0) as usize + 12 * t;
         let mut idx = [0u32; 3];
@@ -103,28 +102,43 @@ pub(crate) fn read_md2(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             let p = *pos
                 .get(vi)
                 .ok_or(crate::Error::Malformed("MD2 vertex index".into()))?;
-            let uv = (si < nst).then(|| st(si)).flatten();
-            *slot = b.vertex(p, None, None, uv)?;
+            *slot = *made.entry((vi, si)).or_insert_with(|| {
+                s.at.push(p);
+                s.uv.push((si < nst).then(|| st(si)).flatten().unwrap_or_default());
+                from.push(vi as u32);
+                from.len() as u32 - 1
+            });
         }
         // Quake's triangles wind clockwise.
-        b.triangle(idx[0], idx[2], idx[1])?;
+        s.faces.push(([idx[0], idx[2], idx[1]], skin.map(|_| 0)));
     }
-    if nframes > 1 {
-        b.note(format!("first of {nframes} animation frames"));
-    }
+    let turn = s.inside_out();
+    let most = MOST_FLIPPED / 2 / from.len().max(1);
+    let shown = if frames.len() > 1 {
+        frames.len().min(most)
+    } else {
+        0
+    };
+    let all = frames[..shown].iter().map(|f| {
+        let at = place(*f);
+        s.frame(from.iter().map(|v| at[*v as usize]).collect(), &from, turn)
+    });
+    let all: Vec<Frame> = all.collect();
+    let first = b.vertex_count();
+    s.pour(&mut b)?;
+    b.animated = nframes > 1;
+    let flip = Motion::flip(&mut b, first, all);
+    let names: Vec<String> = (frames[..shown].iter())
+        .map(|f| r.text(f + 24, 16))
+        .collect();
+    let list = named_frames(&names).into_iter().map(|(n, a, k)| {
+        let own = a as u32..(a + k) as u32;
+        Stretch::even(n, own, 10.0)
+    });
+    play(&mut b, flip.as_slice(), list.collect());
     b.up = Up::Z;
     let mut m = b.finish()?;
-    m.title = Some(
-        String::from_utf8_lossy(
-            d.get(fr + 24..fr + 40)
-                .unwrap_or_default()
-                .split(|&c| c == 0)
-                .next()
-                .unwrap_or_default(),
-        )
-        .into_owned(),
-    )
-    .filter(|s| !s.is_empty());
+    m.title = Some(r.text(fr + 24, 16)).filter(|s| !s.is_empty());
     Ok(m)
 }
 
@@ -133,7 +147,10 @@ pub(crate) fn read_ms3d(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> R
     let nv = usize::from(u16le(d, at).ok_or(crate::Error::Malformed("MS3D vertices".into()))?);
     at += 2;
     let mut pos = Vec::with_capacity(nv);
+    // The joint of every vertex; some may have up to three more, further down.
+    let mut whose: Vec<Vec<(i8, f32)>> = Vec::with_capacity(nv);
     for _ in 0..nv {
+        whose.push(vec![(Bin(d).u8(at + 13) as i8, 1.0)]);
         pos.push([
             f32le(d, at + 1).unwrap_or(0.0),
             f32le(d, at + 5).unwrap_or(0.0),
@@ -197,6 +214,16 @@ pub(crate) fn read_ms3d(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> R
             ..Material::default()
         });
     }
+    let bones = Ms3dBones::read(Bin(d), at + 361 * nm, &mut whose);
+    let of = |v: &Vec<(i8, f32)>| -> Vec<(u32, f32)> {
+        // A joint's own place, and the one that moves in it.
+        let own = v
+            .iter()
+            .filter(|l| l.0 >= 0 && (l.0 as usize) < bones.own.len());
+        own.map(|l| (2 * l.0 as u32 + 1, l.1)).collect()
+    };
+    let pull: Vec<Vec<(u32, f32)>> = whose.iter().map(of).collect();
+    let (mut at, mut normals, mut own) = (Vec::new(), Vec::new(), Vec::new());
     b.reserve_vertices(3 * nt)?;
     b.reserve_triangles(nt)?;
     for (t, g) in group_of.iter().enumerate() {
@@ -219,12 +246,147 @@ pub(crate) fn read_ms3d(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> R
                 f32le(d, o + 56 + 4 * k).unwrap_or(0.0),
             ];
             *slot = b.vertex(p, Some(n), None, Some(uv))?;
+            at.push(p);
+            normals.push(n);
+            own.push(pull[vi].clone());
         }
         b.material(g.filter(|&m| (m as usize) < nm));
         b.triangle(idx[0], idx[1], idx[2])?;
     }
+    if let Some(m) = bones.motion() {
+        b.motion = Some(m);
+        let hold = Hold::skin(0, own.into_iter());
+        b.follow(0, at, normals, 0, hold);
+    }
     b.up = Up::Y;
     b.finish()
+}
+
+/// MilkShape's joints with their keys.
+struct Ms3dBones {
+    own: Vec<(Option<usize>, Joint)>,
+    /// Turns and moves of each: a time in seconds and three numbers.
+    keys: Vec<[Vec<[f32; 4]>; 2]>,
+    long: f32,
+}
+
+impl Ms3dBones {
+    /// Everything after the materials.
+    fn read(r: Bin<'_>, mut at: usize, whose: &mut [Vec<(i8, f32)>]) -> Ms3dBones {
+        let (fps, frames) = (r.f32(at), r.len(at + 8));
+        let mut out = Ms3dBones {
+            own: Vec::new(),
+            keys: Vec::new(),
+            long: if fps > 0.0 { frames as f32 / fps } else { 0.0 },
+        };
+        let mut names: Vec<String> = Vec::new();
+        let mut ups = Vec::new();
+        let n = usize::from(r.u16(at + 12));
+        at += 14;
+        for _ in 0..n {
+            let (turns, moves) = (usize::from(r.u16(at + 89)), usize::from(r.u16(at + 91)));
+            let keys = [(at + 93, turns), (at + 93 + 16 * turns, moves)].map(|(from, n)| {
+                let four = |k| [0, 4, 8, 12].map(|c| r.f32(k + c));
+                r.table(from, n, 16)
+                    .map_or_else(|_| Vec::new(), |t| t.map(four).collect())
+            });
+            names.push(r.text(at + 1, 32));
+            ups.push(r.text(at + 33, 32));
+            out.own
+                .push((None, Joint::euler(r.v3(at + 77), r.v3(at + 65))));
+            out.keys.push(keys);
+            at += 93 + 16 * (turns + moves);
+            if at > r.0.len() {
+                break;
+            }
+        }
+        for (i, up) in ups.iter().enumerate().filter(|u| !u.1.is_empty()) {
+            out.own[i].0 = names[..i].iter().position(|n| n == up);
+        }
+        // Comments of the groups, materials, joints and the model; then more joints for each
+        // vertex, with parts of a hundred.
+        if r.u32(at) != 1 {
+            return out;
+        }
+        at += 4;
+        for kind in 0..4 {
+            let n = r.len(at);
+            at += 4;
+            for _ in 0..n.min(r.0.len() / 8) {
+                at += if kind < 3 {
+                    8 + r.len(at + 4)
+                } else {
+                    4 + r.len(at)
+                };
+                if at > r.0.len() {
+                    return out;
+                }
+            }
+        }
+        let size = match r.u32(at) {
+            1 => 6,
+            2 => 10,
+            3 => 14,
+            _ => return out,
+        };
+        let Ok(more) = r.table(at + 4, whose.len(), size) else {
+            return out;
+        };
+        for (w, v) in whose.iter_mut().zip(more) {
+            let part = [0, 1, 2].map(|k| f32::from(r.u8(v + 3 + k)) / 100.0);
+            let ids = [0, 1, 2].map(|k| r.u8(v + k) as i8);
+            if part[0] <= 0.0 || ids[0] < 0 {
+                continue;
+            }
+            w[0].1 = part[0];
+            w.extend([(ids[0], part[1]), (ids[1], part[2])]);
+            w.push((ids[2], 1.0 - part.iter().sum::<f32>()));
+        }
+        out
+    }
+
+    /// Every joint twice: where it is, and what moves there. None when nothing does.
+    fn motion(&self) -> Option<Motion> {
+        if self.own.is_empty() || self.keys.iter().flatten().all(|k| k.len() < 2) {
+            return None;
+        }
+        let still = Joint::euler([0.0; 3], [0.0; 3]);
+        let mut both: Vec<(Option<usize>, Joint)> = Vec::new();
+        for (i, (up, j)) in self.own.iter().enumerate() {
+            both.push((up.map(|p| 2 * p + 1), *j));
+            both.push((Some(2 * i), still));
+        }
+        let mut m = Motion::rig(hang(&bones::stand(&both)));
+        let mut tracks = Vec::new();
+        for (i, [turns, moves]) in self.keys.iter().enumerate() {
+            let mut add = |part, width, values: Vec<f32>, keys: &[[f32; 4]]| {
+                if !keys.is_empty() && keys.is_sorted_by_key(|k| k[0]) {
+                    tracks.push(Track::Part {
+                        joint: 2 * i as u32 + 1,
+                        part,
+                        keys: Keys {
+                            times: keys.iter().map(|k| k[0]).collect(),
+                            values,
+                            width,
+                            how: How::Line,
+                        },
+                    });
+                }
+            };
+            let turn = |k: &[f32; 4]| Place::from(&Joint::euler([0.0; 3], [k[1], k[2], k[3]])).turn;
+            add(Part::Turn, 4, turns.iter().flat_map(turn).collect(), turns);
+            let at = moves.iter().flat_map(|k| [k[1], k[2], k[3]]).collect();
+            add(Part::Move, 3, at, moves);
+        }
+        let last = self.keys.iter().flatten().flatten().map(|k| k[0]);
+        let long = if self.long > 0.0 {
+            self.long
+        } else {
+            last.fold(0.0, f32::max)
+        };
+        m.clips.push(Clip::of(String::new(), long, tracks));
+        Some(m)
+    }
 }
 
 /// MagicaVoxel's palette when a file has none (its documented default, ABGR words).

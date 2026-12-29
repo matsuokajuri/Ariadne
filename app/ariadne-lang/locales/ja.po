@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "テクスチャは読み込まれていません"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "アニメーション モデルです。最初のフレームのみを表示しています"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "モーションの再生には対応していません。スケルトンのみを表示しています"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "モーション データのみが含まれているため、スケルトンとして表示しています"
 
@@ -2916,6 +2908,10 @@ msgstr "一部の部品は定義がないため表示されません"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "{n} 個の部品は定義がないため表示されません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "一部のアニメーションは表示されていません"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "左右方向の断面"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "前後方向の断面"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "アニメーション {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

@@ -374,8 +374,8 @@ erf rwl x3f ",
         STITCH,
     ),
     craft(
-        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz splat spz 3ds 3dm wrl x3d iv amf \
-drc lwo vox vrm md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d ",
+        " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz splat spz 3ds 3dm wrl wrz vrml x3d x3dz \
+x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d ",
         MODEL,
     ),
     craft(

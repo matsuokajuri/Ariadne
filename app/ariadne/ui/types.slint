@@ -415,6 +415,12 @@ export global Side {
     in property <int> cut-count;
     in property <int> cut-at;
     in property <string> cut-text;
+    // 模型自带的动画：有没有、在不在放、放到几分之几、时间
+    in property <bool> acts;
+    in property <bool> acting;
+    in property <float> act-at;
+    in property <string> act-now;
+    in property <string> act-all;
     // Flash 动画：键盘交给它了；指着的地方能点
     in property <bool> keyed;
     in property <bool> pointing;
@@ -424,6 +430,7 @@ export global Side {
     callback toggle-panel(int);
     callback pick-tab(int);
     callback cut-to(float);
+    callback act-to(float);
     callback pick-film(int);
     callback film-wheel(length);
     callback set-window(float, float);

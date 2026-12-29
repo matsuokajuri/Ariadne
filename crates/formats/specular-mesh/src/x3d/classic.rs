@@ -2,13 +2,13 @@
 //! that needs no node schema. A field's value is told by its first token: `[` a list, a
 //! number a run of numbers, a string one string, `TRUE`/`FALSE` a boolean, a node type
 //! followed by `{` (or `DEF`/`USE`) a node. PROTO and EXTERNPROTO declarations are kept with
-//! the scene; ROUTEs and the X3D header statements are skipped. In VRML 1.0 nodes stand in
+//! the scene, and so are ROUTEs; the X3D header statements are skipped. In VRML 1.0 nodes stand in
 //! others without a field's name and words are values.
 
 use std::collections::{HashMap, VecDeque};
 
 use super::proto::Proto;
-use super::scene::{SNode, Scene, Val, number};
+use super::scene::{Route, SNode, Scene, Val, number};
 use crate::{Error, Result};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,6 +124,8 @@ struct Parser<'a, 's> {
     old: bool,
     /// Prototypes in prototypes.
     inner: usize,
+    /// Routes read, by the names of their nodes.
+    routes: Vec<[String; 2]>,
 }
 
 /// Parses classic-encoded `bytes` into `scene`; the root nodes.
@@ -138,6 +140,7 @@ pub(crate) fn parse(bytes: &[u8], scene: &mut Scene, old: bool) -> Result<Vec<u3
         defs: HashMap::new(),
         old,
         inner: 0,
+        routes: Vec::new(),
     };
     let mut roots = Vec::new();
     loop {
@@ -156,6 +159,8 @@ pub(crate) fn parse(bytes: &[u8], scene: &mut Scene, old: bool) -> Result<Vec<u3
             }
         }
     }
+    let own = p.routed();
+    scene.routes.extend(own);
     Ok(roots)
 }
 
@@ -197,8 +202,11 @@ impl Parser<'_, '_> {
             }
             b"ROUTE" => {
                 // ROUTE a.b TO c.d
-                for _ in 0..4 {
-                    self.lx.next();
+                self.lx.next();
+                let from = self.lx.next();
+                self.lx.next();
+                if let (Tok::Id(a), Tok::Id(b)) = (from, self.lx.next()) {
+                    self.routes.push([text(a), text(b)]);
                 }
             }
             b"PROFILE" | b"COMPONENT" => {
@@ -234,6 +242,25 @@ impl Parser<'_, '_> {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// The routes read so far, between the nodes named so far.
+    fn routed(&mut self) -> Vec<Route> {
+        let end = |s: &str| {
+            let (node, field) = s.split_once('.')?;
+            Some((*self.defs.get(node)?, field.to_owned()))
+        };
+        let own = std::mem::take(&mut self.routes).into_iter();
+        let own = own.filter_map(|[a, b]| {
+            let ((from, out), (to, into)) = (end(&a)?, end(&b)?);
+            Some(Route {
+                from,
+                out,
+                to,
+                into,
+            })
+        });
+        own.collect()
     }
 
     /// A prototype, after its first word: `name [ interface ] { nodes }`.
@@ -273,6 +300,7 @@ impl Parser<'_, '_> {
         if *self.lx.peek(0) == Tok::Sym(b'{') {
             self.lx.next();
             let mine = std::mem::take(&mut self.defs);
+            let around = std::mem::take(&mut self.routes);
             let mut body = Vec::new();
             loop {
                 match self.lx.peek(0) {
@@ -291,6 +319,8 @@ impl Parser<'_, '_> {
                     }
                 }
             }
+            p.routes = self.routed();
+            self.routes = around;
             self.defs = mine;
             p.body = Some(body);
         }

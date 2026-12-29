@@ -4,6 +4,8 @@
 //! datasets with a single (optionally filtered) chunk or several chunks behind a fixed array
 //! index. Checksums are left zero: the reader does not verify them.
 
+use std::collections::HashMap;
+
 /// A stored element type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ty {
@@ -116,6 +118,11 @@ enum Node {
     Soft {
         name: String,
         target: String,
+    },
+    /// Another name for a node.
+    Hard {
+        name: String,
+        node: usize,
     },
 }
 
@@ -245,6 +252,17 @@ impl Writer {
         )
     }
 
+    /// Another name for a dataset that comes earlier in the file.
+    pub fn hard(&mut self, parent: usize, name: &str, node: usize) -> usize {
+        self.add(
+            parent,
+            Node::Hard {
+                name: name.into(),
+                node,
+            },
+        )
+    }
+
     /// Adds an attribute to a group or dataset.
     pub fn attr(&mut self, node: usize, name: &str, value: AttrValue) {
         match &mut self.nodes[node] {
@@ -269,7 +287,7 @@ impl Writer {
         out[11] = 0;
         out[12..20].copy_from_slice(&0u64.to_le_bytes());
         out[20..28].copy_from_slice(&u64::MAX.to_le_bytes());
-        let root = self.write(ROOT, &mut out);
+        let root = self.write(ROOT, &mut out, &mut HashMap::new());
         let eof = out.len() as u64;
         out[28..36].copy_from_slice(&eof.to_le_bytes());
         out[36..44].copy_from_slice(&root.to_le_bytes());
@@ -277,7 +295,7 @@ impl Writer {
     }
 
     /// Writes a node's data and children, then its header; returns the header address.
-    fn write(&self, id: usize, out: &mut Vec<u8>) -> u64 {
+    fn write(&self, id: usize, out: &mut Vec<u8>, done: &mut HashMap<usize, u64>) -> u64 {
         let mut msgs: Vec<(u8, Vec<u8>)> = Vec::new();
         match &self.nodes[id] {
             Node::Group {
@@ -286,8 +304,9 @@ impl Writer {
                 for &c in children {
                     let (name, kind, body) = match &self.nodes[c] {
                         Node::Group { name, .. } | Node::Dataset { name, .. } => {
-                            (name, 0u8, self.write(c, out).to_le_bytes().to_vec())
+                            (name, 0u8, self.write(c, out, done).to_le_bytes().to_vec())
                         }
+                        Node::Hard { name, node } => (name, 0u8, done[node].to_le_bytes().to_vec()),
                         Node::External { name, file, path } => {
                             let mut v = vec![0u8];
                             v.extend_from_slice(file.as_bytes());
@@ -433,6 +452,7 @@ impl Writer {
             out.extend(body);
         }
         out.extend_from_slice(&[0; 4]);
+        done.insert(id, addr);
         addr
     }
 }

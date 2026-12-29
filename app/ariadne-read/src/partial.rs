@@ -147,10 +147,9 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ("too many textures", key!("未加载贴图"), NONE),
     ("textures are not loaded", key!("未加载贴图"), NONE),
     ("movie textures", key!("未加载贴图"), NONE),
-    ("animation frames", key!("动态模型，仅显示第一帧"), NONE),
     (
-        "frames of motion not played",
-        key!("不支持播放动作，仅显示骨架"),
+        "some animations are not played",
+        key!("部分动画未显示"),
         NONE,
     ),
     (

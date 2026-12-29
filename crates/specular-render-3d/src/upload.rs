@@ -29,6 +29,8 @@ pub struct MeshGpu {
     pub triangles: usize,
     /// GPU memory held (bytes).
     pub bytes: u64,
+    /// The vertices of a model that moves, to be written again.
+    moving: Option<(wgpu::Buffer, Option<wgpu::Buffer>)>,
 }
 
 pub(crate) struct Chunk {
@@ -72,10 +74,27 @@ struct Vertices {
 struct Quant {
     offset: [f32; 3],
     inv: [f32; 3],
+    /// Back from what is stored.
+    scale: [f32; 3],
     up: specular_mesh::Up,
 }
 
 impl Quant {
+    /// For positions in `bounds` (in the canonical frame).
+    fn over(bounds: &Bounds, up: specular_mesh::Up) -> Quant {
+        let (offset, ext) = if bounds.is_empty() {
+            ([0.0; 3], [0.0; 3])
+        } else {
+            (bounds.min, bounds.size())
+        };
+        Quant {
+            offset,
+            inv: ext.map(|e| if e > 0.0 { 65535.0 / e } else { 0.0 }),
+            scale: ext.map(|e| e / 65535.0),
+            up,
+        }
+    }
+
     fn pack(&self, p: [f32; 3]) -> [u32; 2] {
         let c = canonical(p, self.up);
         let q: [u32; 3] = std::array::from_fn(|k| {
@@ -137,7 +156,7 @@ fn filled<T: bytemuck::Pod + Send>(
         size: (bytes.len() as u64)
             .max(16)
             .next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT),
-        usage: wgpu::BufferUsages::STORAGE,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: true,
     });
     // Mapped at creation, so the range is there; a failure leaves zeros.
@@ -313,17 +332,7 @@ impl MeshRenderer {
         hatch: bool,
     ) -> MeshGpu {
         let bounds = canonical_bounds(mesh);
-        let (offset, ext) = if bounds.is_empty() {
-            ([0.0; 3], [0.0; 3])
-        } else {
-            (bounds.min, bounds.size())
-        };
-        let q = Quant {
-            offset,
-            inv: ext.map(|e| if e > 0.0 { 65535.0 / e } else { 0.0 }),
-            up: mesh.up,
-        };
-        let q_scale = ext.map(|e| e / 65535.0);
+        let q = Quant::over(&bounds, mesh.up);
         let plan = plan(mesh, chunk.max(1));
         let any_texture = plan
             .iter()
@@ -445,12 +454,39 @@ impl MeshRenderer {
         }
         MeshGpu {
             chunks,
-            q_scale,
-            q_offset: offset,
+            q_scale: q.scale,
+            q_offset: q.offset,
             bounds,
             triangles: mesh.triangle_count(),
             bytes,
+            moving: (shared.filter(|_| mesh.motion.is_some())).map(|v| (v.pos, v.nrm)),
         }
+    }
+
+    /// Writes the positions, normals and bounds of `mesh` again, uploaded as `to` before:
+    /// what has [`Mesh::motion`] and was moved. False when its vertices are not shared.
+    pub fn repose(&self, gpu: &Gpu, to: &mut MeshGpu, mesh: &Mesh) -> bool {
+        let Some((pos, nrm)) = &to.moving else {
+            return false;
+        };
+        let n = mesh.positions.len();
+        if pos.size() < n as u64 * 8 || mesh.normals.len() != n {
+            return false;
+        }
+        let bounds = canonical_bounds(mesh);
+        let q = Quant::over(&bounds, mesh.up);
+        let at = |i: usize| q.pack(mesh.positions[i]);
+        let packed: Vec<[u32; 2]> = (0..n).into_par_iter().with_min_len(4096).map(at).collect();
+        gpu.queue
+            .write_buffer(pos, 0, bytemuck::cast_slice(&packed));
+        if let Some(nrm) = nrm {
+            let at = |i: usize| oct(canonical(mesh.normals[i], mesh.up));
+            let packed: Vec<u32> = (0..n).into_par_iter().with_min_len(4096).map(at).collect();
+            gpu.queue
+                .write_buffer(nrm, 0, bytemuck::cast_slice(&packed));
+        }
+        (to.q_scale, to.q_offset, to.bounds) = (q.scale, q.offset, bounds);
+        true
     }
 
     /// Whether material `m` has a texture among `textures`.

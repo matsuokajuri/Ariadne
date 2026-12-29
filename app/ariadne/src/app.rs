@@ -1366,7 +1366,11 @@ impl App {
             return;
         }
         match self.desk() {
-            Desk::Model => self.toggle_spin(),
+            Desk::Model => {
+                if !self.toggle_act() {
+                    self.toggle_spin();
+                }
+            }
             Desk::Scan if self.item.as_ref().is_some_and(|i| i.pages > 1) => self.toggle_cine(),
             Desk::Empty | Desk::Video | Desk::Music | Desk::Midi | Desk::Flash => {}
             _ => self.step_file(true),
@@ -1382,6 +1386,7 @@ impl App {
             "song-next" => self.step_track(true),
             "order" => self.step_order(),
             "play" => self.act(Act::PlayPause),
+            "spin" => self.toggle_spin(),
             "mute" => self.act(Act::Mute),
             "full" => self.act(Act::Fullscreen),
             "open" => self.act(Act::OpenDialog),

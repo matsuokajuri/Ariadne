@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<X3D profile="Immersive" version="3.3"><Scene>
+  <Switch DEF="S" whichChoice="0">
+    <Shape><Box size="2 2 2"/></Shape>
+    <Transform translation="10 0 0"><Shape><Box size="4 4 4"/></Shape></Transform>
+  </Switch>
+  <Shape><Box size="1 1 1"/></Shape>
+  <TimeSensor DEF="C" cycleInterval="2" loop="true"/>
+  <IntegerSequencer DEF="I" key="0 0.5" keyValue="0 1"/>
+  <Group><ROUTE fromNode="C" fromField="fraction_changed" toNode="I" toField="set_fraction"/></Group>
+  <ROUTE fromNode="I" fromField="value_changed" toNode="S" toField="whichChoice"/>
+</Scene></X3D>

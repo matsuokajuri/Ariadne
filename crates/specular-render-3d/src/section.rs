@@ -390,6 +390,7 @@ fn cap_mesh(
         title: None,
         generator: None,
         thin: Default::default(),
+        motion: None,
     }
 }
 

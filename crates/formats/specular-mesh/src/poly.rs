@@ -103,6 +103,10 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
         let uv = p.uvs.get(v, corner, face);
         let colour = p.colors.get(v, corner, face);
         let i = b.vertex(pos, normal, colour, uv)?;
+        if let Some(own) = &mut b.own {
+            own.from.push(v as u32);
+            own.normals.extend(p.normals.get(v, corner, face));
+        }
         let key = match p.smooth_keys.and_then(|k| k.get(corner)) {
             Some(&k) => *smooth_slots.entry(k).or_insert_with(|| {
                 next_slot += 1;
@@ -221,18 +225,13 @@ impl Creases {
     }
 }
 
-/// Adds the smooth surface `p` is the control mesh of; the mesh itself, with a note, when it
-/// is too large to be smoothed.
-pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Affine) -> Result<()> {
+/// The control mesh `p`, with four numbers for each of its points.
+fn cage(p: &Poly, creases: &Creases, with: impl Fn(usize) -> [f64; 4]) -> Cage<7> {
     let corners: usize = p.counts.iter().map(|&c| c as usize).sum();
-    let rgba = |c: Option<[u8; 4]>| c.map_or([1.0; 4], |c| c.map(|v| f64::from(v) / 255.0));
-    let cage = Cage {
+    Cage {
         points: (p.positions.iter().enumerate())
             .map(|(i, q)| {
-                let c = match p.colors {
-                    Attr::Vertex(v) => rgba(v.get(i).copied()),
-                    _ => [0.0; 4],
-                };
+                let c = with(i);
                 let q = q.map(f64::from);
                 [q[0], q[1], q[2], c[0], c[1], c[2], c[3]]
             })
@@ -259,7 +258,37 @@ pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Aff
             }
         },
         square: !creases.round,
+    }
+}
+
+/// What four numbers of each point of `p` become along the smooth surface: one for each point
+/// that [`emit_smooth`] makes. None when that cannot be made.
+pub(crate) fn along(
+    p: &Poly,
+    creases: &Creases,
+    with: impl Fn(usize) -> [f64; 4],
+) -> Option<Vec<[f64; 4]>> {
+    let mut p = *p;
+    p.uvs = Attr::None;
+    let made = smooth(cage(&p, creases, with))?;
+    Some(
+        made.points
+            .iter()
+            .map(|v| [v[3], v[4], v[5], v[6]])
+            .collect(),
+    )
+}
+
+/// Adds the smooth surface `p` is the control mesh of; the mesh itself, with a note, when it
+/// is too large to be smoothed.
+pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Affine) -> Result<()> {
+    let corners: usize = p.counts.iter().map(|&c| c as usize).sum();
+    let rgba = |c: Option<[u8; 4]>| c.map_or([1.0; 4], |c| c.map(|v| f64::from(v) / 255.0));
+    let colour = |i: usize| match p.colors {
+        Attr::Vertex(v) => rgba(v.get(i).copied()),
+        _ => [0.0; 4],
     };
+    let cage = cage(p, creases, colour);
     // Colours of single corners have nothing to be smoothed along, unless all that meet at
     // a point are the same.
     if let Attr::Corner(all) = p.colors {
@@ -332,6 +361,9 @@ pub(crate) fn emit_smooth(b: &mut Builder, p: &Poly, creases: &Creases, xf: &Aff
     q.face_materials = materials.as_deref();
     q.material = p.material;
     q.clockwise = p.clockwise;
+    if let Some(own) = &mut b.own {
+        own.smooth = true;
+    }
     emit(b, &q, xf)
 }
 

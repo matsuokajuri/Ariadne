@@ -12,12 +12,16 @@ use std::io::{Cursor, Read};
 use crate::builder::{Affine, Builder};
 use crate::curve::{Basis, Wrap, cubic, steps};
 use crate::curved::geom::{P, add, cross, dot, mul as times, sub, unit};
-use crate::poly::{Attr, Poly, emit};
+use crate::poly::{Attr, Poly};
 use crate::strokes::PLAIN;
 use crate::xml::{Node, parse};
 use crate::{Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad};
 
+mod moves;
+
 const MAX_NODES: usize = 20_000_000;
+
+type M4 = [[f64; 4]; 4];
 
 struct Doc<'a> {
     ids: HashMap<&'a str, &'a Node>,
@@ -28,6 +32,8 @@ struct Doc<'a> {
     floats: HashMap<String, std::rc::Rc<(Vec<f32>, usize)>>,
     /// Nodes visited so far ([`MAX_NODE_VISITS`]).
     visits: usize,
+    /// Set when something may move.
+    rig: Option<moves::Rig<'a>>,
 }
 
 /// Node visits per file, at most: `instance_node` may name a node instancing the next one
@@ -231,45 +237,47 @@ fn see_through(shading: &Node, out: &mut Material) {
 }
 
 /// A node's local transform from its transform children, in document order.
-fn node_transform(n: &Node) -> [[f64; 4]; 4] {
+fn node_transform(n: &Node) -> M4 {
     let mut m = IDENT;
     for c in &n.children {
         let v: Vec<f64> = floats(c.text_trim()).into_iter().map(f64::from).collect();
-        let t = match c.name.as_str() {
-            "matrix" if v.len() >= 16 => {
-                let mut t = IDENT;
-                for r in 0..4 {
-                    for k in 0..4 {
-                        t[r][k] = v[r * 4 + k];
-                    }
-                }
-                t
-            }
-            "translate" if v.len() >= 3 => {
-                let mut t = IDENT;
-                t[0][3] = v[0];
-                t[1][3] = v[1];
-                t[2][3] = v[2];
-                t
-            }
-            "scale" if v.len() >= 3 => {
-                let mut t = IDENT;
-                t[0][0] = v[0];
-                t[1][1] = v[1];
-                t[2][2] = v[2];
-                t
-            }
-            "rotate" if v.len() >= 4 => axis_angle([v[0], v[1], v[2]], v[3]),
-            "skew" if v.len() >= 7 => skew(v[0], [v[1], v[2], v[3]], [v[4], v[5], v[6]]),
-            "lookat" if v.len() >= 9 => {
-                let at = |i: usize| [v[i], v[i + 1], v[i + 2]];
-                look_at(at(0), at(3), at(6))
-            }
-            _ => continue,
-        };
-        m = mul(&m, &t);
+        if let Some(t) = step(&c.name, &v) {
+            m = mul(&m, &t);
+        }
     }
     m
+}
+
+/// One step of a node's transform.
+fn step(name: &str, v: &[f64]) -> Option<M4> {
+    let mut t = IDENT;
+    match name {
+        "matrix" if v.len() >= 16 => {
+            for r in 0..4 {
+                for k in 0..4 {
+                    t[r][k] = v[r * 4 + k];
+                }
+            }
+        }
+        "translate" if v.len() >= 3 => {
+            t[0][3] = v[0];
+            t[1][3] = v[1];
+            t[2][3] = v[2];
+        }
+        "scale" if v.len() >= 3 => {
+            t[0][0] = v[0];
+            t[1][1] = v[1];
+            t[2][2] = v[2];
+        }
+        "rotate" if v.len() >= 4 => t = axis_angle([v[0], v[1], v[2]], v[3]),
+        "skew" if v.len() >= 7 => t = skew(v[0], [v[1], v[2], v[3]], [v[4], v[5], v[6]]),
+        "lookat" if v.len() >= 9 => {
+            let at = |i: usize| [v[i], v[i + 1], v[i + 2]];
+            t = look_at(at(0), at(3), at(6));
+        }
+        _ => return None,
+    }
+    Some(t)
 }
 
 const IDENT: [[f64; 4]; 4] = [
@@ -352,7 +360,7 @@ fn inputs(p: &Node) -> Vec<(String, String, usize, u32)> {
         .collect()
 }
 
-impl Doc<'_> {
+impl<'a> Doc<'a> {
     /// Adds a `<geometry>`'s mesh primitives under `xf`, materials bound by `bind`
     /// (symbol → material url).
     fn geometry(
@@ -360,10 +368,15 @@ impl Doc<'_> {
         g: &Node,
         xf: &Affine,
         bind: &HashMap<String, String>,
+        held: Option<&moves::Held>,
         b: &mut Builder,
     ) -> Result<()> {
         if let Some(s) = g.child("spline") {
+            let from = b.strokes.count();
             self.spline(s, xf, b);
+            if let Some(h) = held {
+                b.strokes.tie(from, h.joint, 0, Vec::new());
+            }
         }
         let Some(mesh) = g.child("mesh").or(g.child("convex_mesh")) else {
             return Ok(());
@@ -393,7 +406,8 @@ impl Doc<'_> {
             let points: Vec<P> = positions.iter().map(|p| p.map(f64::from)).collect();
             let sides = crate::hull::hull(&points);
             let counts = vec![3; sides.len()];
-            return emit(b, &Poly::new(&positions, &counts, sides.as_flattened()), xf);
+            let p = Poly::new(&positions, &counts, sides.as_flattened());
+            return self.put(b, &p, xf, &positions, held);
         }
         for prim in &mesh.children {
             let kind = prim.name.as_str();
@@ -537,6 +551,7 @@ impl Doc<'_> {
                     None if colors.is_some() => [1.0; 4],
                     None => PLAIN,
                 };
+                let from = b.strokes.count();
                 let mut start = 0;
                 for n in counts.iter().map(|&n| n as usize) {
                     let run = start..start + n;
@@ -551,6 +566,9 @@ impl Doc<'_> {
                     let colors = colors.as_ref().map_or(Vec::new(), |c| c[run].to_vec());
                     b.strokes.line(at, colors, base);
                 }
+                if let Some(h) = held {
+                    b.strokes.tie(from, h.joint, 0, Vec::new());
+                }
                 continue;
             }
             let mut p = Poly::new(&positions, &counts, &indices);
@@ -564,7 +582,7 @@ impl Doc<'_> {
                 p.colors = Attr::Corner(c);
             }
             p.material = material;
-            emit(b, &p, xf)?;
+            self.put(b, &p, xf, &positions, held)?;
         }
         Ok(())
     }
@@ -641,8 +659,8 @@ impl Doc<'_> {
 
     fn node(
         &mut self,
-        n: &Node,
-        parent: &[[f64; 4]; 4],
+        n: &'a Node,
+        (parent, moving): (&M4, bool),
         b: &mut Builder,
         depth: usize,
     ) -> Result<()> {
@@ -657,6 +675,9 @@ impl Doc<'_> {
         }
         let m = mul(parent, &node_transform(n));
         let xf = Affine([m[0], m[1], m[2]]);
+        // The number given in `plant`: the first joint is that of the whole scene.
+        let joint = self.visits as u32;
+        let moving = moving || self.moved(n);
         for c in &n.children {
             match c.name.as_str() {
                 "instance_geometry" => {
@@ -671,9 +692,22 @@ impl Doc<'_> {
                             bind.insert(s.to_owned(), t.to_owned());
                         }
                     }
-                    self.geometry(g, &xf, &bind, b)?;
+                    let held = moving.then(|| Doc::held(joint));
+                    self.geometry(g, &xf, &bind, held.as_ref(), b)?;
                 }
                 "instance_controller" => {
+                    let mut bind = HashMap::new();
+                    let mut im = Vec::new();
+                    c.descendants("instance_material", &mut im);
+                    for i in im {
+                        if let (Some(s), Some(t)) = (i.attr("symbol"), i.attr("target")) {
+                            bind.insert(s.to_owned(), t.to_owned());
+                        }
+                    }
+                    if let Some((g, held)) = self.controlled(c, joint) {
+                        self.geometry(g, &xf, &bind, Some(&held), b)?;
+                        continue;
+                    }
                     // A skin or morph: its base geometry (the bind pose).
                     let mut url = c.attr("url").map(str::to_owned);
                     let mut shape = IDENT;
@@ -706,24 +740,16 @@ impl Doc<'_> {
                     if g.name != "geometry" {
                         continue;
                     }
-                    let mut bind = HashMap::new();
-                    let mut im = Vec::new();
-                    c.descendants("instance_material", &mut im);
-                    for i in im {
-                        if let (Some(s), Some(t)) = (i.attr("symbol"), i.attr("target")) {
-                            bind.insert(s.to_owned(), t.to_owned());
-                        }
-                    }
                     let w = mul(&m, &shape);
                     b.note_once("skinned meshes are shown in their bind pose");
-                    self.geometry(g, &Affine([w[0], w[1], w[2]]), &bind, b)?;
+                    self.geometry(g, &Affine([w[0], w[1], w[2]]), &bind, None, b)?;
                 }
                 "instance_node" => {
                     if let Some(t) = c.attr("url").and_then(|u| self.by_url(u)) {
-                        self.node(t, &m, b, depth + 1)?;
+                        self.node(t, (&m, moving), b, depth + 1)?;
                     }
                 }
-                "node" => self.node(c, &m, b, depth + 1)?,
+                "node" => self.node(c, (&m, moving), b, depth + 1)?,
                 _ => {}
             }
         }
@@ -781,6 +807,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         images: HashMap::new(),
         floats: HashMap::new(),
         visits: 0,
+        rig: None,
     };
     let scene = root
         .child("scene")
@@ -793,8 +820,12 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         });
     match scene {
         Some(s) => {
+            doc.plant(&root, s, &top);
             for n in s.all("node") {
-                doc.node(n, &top, &mut b, 0)?;
+                doc.node(n, (&top, false), &mut b, 0)?;
+            }
+            if let Some(r) = doc.rig.take() {
+                r.done(&mut b);
             }
         }
         None => {
@@ -802,14 +833,10 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
             let xf = Affine([top[0], top[1], top[2]]);
             if let Some(lib) = root.child("library_geometries") {
                 for g in lib.all("geometry") {
-                    doc.geometry(g, &xf, &HashMap::new(), &mut b)?;
+                    doc.geometry(g, &xf, &HashMap::new(), None, &mut b)?;
                 }
             }
         }
-    }
-    let moves = root.child("library_animations");
-    if moves.is_some_and(|l| l.child("animation").is_some()) {
-        b.note(crate::STILL);
     }
     b.finish()
 }

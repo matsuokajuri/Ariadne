@@ -2,8 +2,6 @@
 //!
 //! - AC3D (`.ac`, "AC3Db"): materials, then nested objects with a location, a rotation
 //!   matrix, vertices and surfaces (polygons fanned, lines) naming a material.
-//! - BioVision motion capture (`.bvh`): the skeleton in its rest pose, each bone drawn as a
-//!   thin box from its joint to the next; the motion is not played.
 
 use crate::builder::{Affine, Builder};
 use crate::strokes::PLAIN;
@@ -249,123 +247,6 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
     b.finish()
 }
 
-// ---------------------------------------------------------------- BVH
-
-pub(crate) fn read_bvh(d: &[u8], limits: &Limits) -> Result<Mesh> {
-    let text = String::from_utf8_lossy(d);
-    let hierarchy = text.split("MOTION").next().unwrap_or("");
-    let frames = text
-        .split("Frames:")
-        .nth(1)
-        .and_then(|s| s.split_whitespace().next())
-        .and_then(|v| v.parse::<u64>().ok());
-    // Joints' absolute rest positions and the bones between them.
-    let mut stack: Vec<[f32; 3]> = Vec::new();
-    let mut pending: Option<[f32; 3]> = None;
-    let mut bones: Vec<([f32; 3], [f32; 3])> = Vec::new();
-    let toks: Vec<&str> = hierarchy.split_whitespace().collect();
-    let mut i = 0;
-    let mut joints = 0;
-    while i < toks.len() {
-        match toks[i] {
-            "{" => {
-                let p = pending
-                    .take()
-                    .unwrap_or_else(|| stack.last().copied().unwrap_or([0.0; 3]));
-                stack.push(p);
-            }
-            "}" => {
-                stack.pop();
-            }
-            "OFFSET" if i + 3 < toks.len() => {
-                let o = [num(toks[i + 1]), num(toks[i + 2]), num(toks[i + 3])];
-                let base = stack.last().copied().unwrap_or([0.0; 3]);
-                let p = [base[0] + o[0], base[1] + o[1], base[2] + o[2]];
-                // The OFFSET belongs to the node just opened: move it there.
-                if let Some(top) = stack.last_mut() {
-                    let parent = *top;
-                    *top = p;
-                    if stack.len() > 1 && o != [0.0; 3] {
-                        bones.push((parent, p));
-                    }
-                }
-                i += 3;
-            }
-            "ROOT" | "JOINT" => joints += 1,
-            _ => {}
-        }
-        i += 1;
-    }
-    if bones.is_empty() {
-        return bad("a BVH file without bones");
-    }
-    let size = bones
-        .iter()
-        .map(|(a, b)| {
-            ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-        })
-        .fold(0.0f32, f32::max);
-    let r = (size * 0.06).max(1e-3);
-    let mut b = Builder::new(limits);
-    for (p, q) in &bones {
-        let dir = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-        if len <= 0.0 {
-            continue;
-        }
-        let u = [dir[0] / len, dir[1] / len, dir[2] / len];
-        let a = if u[0].abs() < 0.9 {
-            [1.0, 0.0, 0.0]
-        } else {
-            [0.0, 1.0, 0.0]
-        };
-        let cross = |x: [f32; 3], y: [f32; 3]| {
-            [
-                x[1] * y[2] - x[2] * y[1],
-                x[2] * y[0] - x[0] * y[2],
-                x[0] * y[1] - x[1] * y[0],
-            ]
-        };
-        let s = cross(u, a);
-        let sl = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
-        let s = [s[0] / sl * r, s[1] / sl * r, s[2] / sl * r];
-        let t = cross(u, s);
-        // A four-sided prism from p to q, tapering to the child joint.
-        let ring = |c: [f32; 3], k: f32| -> [[f32; 3]; 4] {
-            [
-                [c[0] + (s[0]) * k, c[1] + (s[1]) * k, c[2] + (s[2]) * k],
-                [c[0] + (t[0]) * k, c[1] + (t[1]) * k, c[2] + (t[2]) * k],
-                [c[0] - (s[0]) * k, c[1] - (s[1]) * k, c[2] - (s[2]) * k],
-                [c[0] - (t[0]) * k, c[1] - (t[1]) * k, c[2] - (t[2]) * k],
-            ]
-        };
-        let (r0, r1) = (ring(*p, 1.0), ring(*q, 0.4));
-        let mut v0 = [0u32; 4];
-        let mut v1 = [0u32; 4];
-        for k in 0..4 {
-            v0[k] = b.vertex(r0[k], None, None, None)?;
-            v1[k] = b.vertex(r1[k], None, None, None)?;
-        }
-        for k in 0..4 {
-            let n = (k + 1) % 4;
-            b.triangle(v0[k], v0[n], v1[n])?;
-            b.triangle(v0[k], v1[n], v1[k])?;
-        }
-        b.triangle(v0[0], v0[2], v0[1])?;
-        b.triangle(v0[0], v0[3], v0[2])?;
-        b.triangle(v1[0], v1[1], v1[2])?;
-        b.triangle(v1[0], v1[2], v1[3])?;
-    }
-    b.note(format!(
-        "motion capture skeleton of {joints} joints in its rest pose{}",
-        frames
-            .map(|f| format!("; {f} frames of motion not played"))
-            .unwrap_or_default()
-    ));
-    b.up = Up::Y;
-    b.finish()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,14 +258,5 @@ mod tests {
         assert_eq!(m.indices.len(), 6);
         assert!(m.positions.iter().all(|p| (p[2] - 1.0).abs() < 1e-6));
         assert_eq!(m.materials[0].base_color[0], 1.0);
-    }
-
-    #[test]
-    fn small_bvh() {
-        let b = b"HIERARCHY\nROOT Hips\n{\n OFFSET 0 0 0\n CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation\n JOINT Spine\n {\n  OFFSET 0 10 0\n  CHANNELS 3 Zrotation Xrotation Yrotation\n  End Site\n  {\n   OFFSET 0 5 0\n  }\n }\n}\nMOTION\nFrames: 2\nFrame Time: 0.033\n";
-        assert!(is_bvh(b));
-        let m = read_bvh(b, &Limits::default()).unwrap();
-        let top = m.positions.iter().map(|p| p[1]).fold(0.0f32, f32::max);
-        assert!((top - 15.0).abs() < 1.5, "{top}");
     }
 }

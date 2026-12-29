@@ -4,19 +4,20 @@
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::time::{Duration, Instant};
 
 use ariadne_lang::grouped;
 use slint::wgpu_30::wgpu;
 use specular_core::CancelToken;
 use specular_decode::{MeshModel, PointsModel, Session, Tiles3dModel, Tiles3dView};
 use specular_gfx::Gpu;
-use specular_mesh::Bounds;
+use specular_mesh::{Bounds, Mesh};
 use specular_mol::scene::{Stick, build, default_colouring};
 use specular_mol::{Molecule, Style};
 use specular_render_3d::{
     Camera, MeshGpu, MeshRenderer, MoleculeGpu, PointColour, PointRenderer, PointView, PointsGpu,
     Projection, SectionPlane, Sections, Shading, SplatRenderer, SplatView, SplatsGpu, StandardView,
-    View, section,
+    View, canonical_bounds, section,
 };
 
 /// 拖一个逻辑像素转多少弧度。
@@ -83,6 +84,8 @@ const ANGLES: [(StandardView, ariadne_lang::Key); 4] = [
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Way {
     Angle(StandardView),
+    /// 模型自带的第几段动画。
+    Act(usize),
     Shading(Shading),
     Colour(PointColour),
     Style(Style),
@@ -231,12 +234,94 @@ pub struct Scene {
     cut: Option<Cut>,
     /// 模型本身：剖开的口子要照着它封，藏起几种路径要重新传。
     model: Option<MeshModel>,
+    act: Option<Act>,
     /// 打印的每一层顶上有多高。
     layers: Option<Arc<[f32]>>,
     /// 藏起来的几种路径（第几种材质）。
     hidden: Vec<u32>,
     /// 上一次画的是什么；`None` 是要重画。
     drawn: Option<Drawn>,
+}
+
+/// 模型自带的动画，放到哪儿了。
+struct Act {
+    /// 摆好姿势的模型，不带贴图。
+    posed: Mesh,
+    clip: usize,
+    /// 从这一段的开头算起，秒。
+    at: f64,
+    /// 上一次往前走是什么时候；`None` 是停着。
+    last: Option<Instant>,
+    /// 显卡上的还不是这个姿势。
+    stale: bool,
+}
+
+impl Act {
+    fn of(m: &Mesh) -> Option<Act> {
+        m.motion.as_ref()?;
+        let posed = Mesh {
+            positions: m.positions.clone(),
+            normals: m.normals.clone(),
+            indices: m.indices.clone(),
+            parts: m.parts.clone(),
+            materials: m.materials.clone(),
+            unit: m.unit,
+            up: m.up,
+            bounds: m.bounds,
+            flat: m.flat,
+            motion: m.motion.clone(),
+            ..Mesh::default()
+        };
+        Some(Act {
+            posed,
+            clip: 0,
+            at: 0.0,
+            last: None,
+            stale: true,
+        })
+    }
+
+    fn length(&self) -> f64 {
+        let clips = self.posed.motion.as_ref().map(|m| &m.clips);
+        clips.map_or(0.0, |c| f64::from(c[self.clip].length()))
+    }
+
+    /// 从头到尾都在里面的盒子。
+    fn room(&self) -> Bounds {
+        let m = &self.posed;
+        let Some(motion) = &m.motion else {
+            return canonical_bounds(m);
+        };
+        // 顶点多的少看几眼。
+        let looks = (20_000_000 / m.positions.len().max(1)).clamp(3, 48);
+        let still = Mesh {
+            bounds: motion
+                .reach(self.clip, looks, &m.positions)
+                .union(&m.bounds),
+            up: m.up,
+            ..Mesh::default()
+        };
+        canonical_bounds(&still)
+    }
+
+    /// 该往前走了：返回画面是不是要重画。
+    fn go(&mut self) -> bool {
+        if let Some(last) = &mut self.last {
+            let now = Instant::now();
+            // 窗口挡住一阵子再回来，接着刚才的放。
+            self.at += now.duration_since(*last).as_secs_f64().min(0.1);
+            *last = now;
+            let all = self.length();
+            if self.at >= all {
+                self.at = if all > 0.0 { self.at % all } else { 0.0 };
+            }
+            self.stale = true;
+        }
+        if self.stale {
+            self.posed.move_to(Some(self.clip), self.at as f32);
+        }
+        std::mem::take(&mut self.stale)
+    }
 }
 
 /// 是三维内容就准备好；不是、或者显卡画不了，返回 `None`。
@@ -282,8 +367,10 @@ pub fn of(s: &dyn Session) -> Option<Scene> {
             asked: None,
         }))
     };
+    let act = s.mesh().and_then(|m| Act::of(&m.mesh));
     Some(Scene {
-        bounds: what.bounds(),
+        bounds: act.as_ref().map_or_else(|| what.bounds(), Act::room),
+        act,
         what,
         cam: Camera::default(),
         base: 1.0,
@@ -469,6 +556,24 @@ impl Scene {
     /// 菜单里的每一行；`None` 是分隔线。
     pub fn ways(&self) -> Vec<Option<Row>> {
         let mut v = self.views();
+        let clips = self.act.as_ref().and_then(|a| {
+            let m = a.posed.motion.as_ref()?;
+            (m.clips.len() > 1).then_some((a.clip, &m.clips))
+        });
+        if let Some((now, clips)) = clips {
+            v.push(None);
+            v.extend(clips.iter().enumerate().map(|(i, c)| {
+                Some(Row {
+                    way: Way::Act(i),
+                    name: match c.name.trim().is_empty() {
+                        true => tf!("动画 {n}", n = i + 1),
+                        false => c.name.trim().to_owned(),
+                    },
+                    on: i == now,
+                    ink: None,
+                })
+            }));
+        }
         // 打印路径的几种：点一下藏起来、再点一下显示。
         if let (Some(_), Some(m)) = (&self.layers, &self.model)
             && m.mesh.materials.len() > 1
@@ -574,6 +679,12 @@ impl Scene {
                 (self.cam.right, self.cam.down) = a.basis();
                 self.fitted = true;
             }
+            Way::Act(i) => {
+                let Some(a) = &mut self.act else { return };
+                (a.clip, a.at, a.stale) = (i, 0.0, true);
+                self.bounds = a.room();
+                self.act_on(true);
+            }
             Way::Grid => self.grid = !self.grid,
             Way::Cut(side) => {
                 let other = self.cut.as_ref().is_some_and(|c| c.other);
@@ -640,6 +751,51 @@ impl Scene {
             .retain(|p| p.material.is_none_or(|k| !self.hidden.contains(&k)));
         let (g, r) = stage.mesh();
         *gpu = r.upload(g, &mesh, &m.textures);
+    }
+
+    /// 有没有动画；有的话是不是正在放。
+    pub fn acts(&self) -> Option<bool> {
+        self.act.as_ref().map(|a| a.last.is_some())
+    }
+
+    /// 开始放，或者停住。
+    pub fn act_on(&mut self, on: bool) {
+        let Some(a) = &mut self.act else { return };
+        a.last = on.then(Instant::now);
+        // 放的时候剖开的口子不封，停下来再封。
+        self.close();
+        self.drawn = None;
+    }
+
+    /// 放到哪儿了、一共多长。
+    pub fn act_at(&self) -> Option<(Duration, Duration)> {
+        let a = self.act.as_ref()?;
+        Some((
+            Duration::from_secs_f64(a.at),
+            Duration::from_secs_f64(a.length()),
+        ))
+    }
+
+    /// 停在几分之几的地方。
+    pub fn act_to(&mut self, f: f64) {
+        let Some(a) = &mut self.act else { return };
+        a.at = a.length() * f.clamp(0.0, 1.0);
+        a.last = None;
+        a.go();
+        a.stale = true;
+        self.close();
+        self.drawn = None;
+    }
+
+    /// 停住，往前或往后走一点；到头了返回假。
+    pub fn act_step(&mut self, forward: bool) -> bool {
+        let Some((at, all)) = self.act_at() else {
+            return false;
+        };
+        let (at, all) = (at.as_secs_f64(), all.as_secs_f64());
+        let to = at + if forward { 1.0 } else { -1.0 } / 30.0;
+        self.act_to(to / all.max(1e-6));
+        self.act_at().is_some_and(|t| t.0.as_secs_f64() != at)
     }
 
     /// 能不能剖开看。
@@ -713,11 +869,16 @@ impl Scene {
     /// 把剖开的口子封上，看得出哪儿是实心的。
     fn close(&mut self) {
         let all = self.sections();
-        let mesh = (self.model.as_ref())
-            .filter(|m| self.layers.is_none() && m.mesh.triangle_count() <= CAPPED)
+        let mesh = match &self.act {
+            Some(a) if a.last.is_some() => None,
+            Some(a) => Some(&a.posed),
+            None => self.model.as_ref().map(|m| &*m.mesh),
+        };
+        let mesh = mesh
+            .filter(|m| self.layers.is_none() && m.triangle_count() <= CAPPED)
             .filter(|_| !all.is_empty());
         let caps = mesh.and_then(|m| {
-            let caps = section::caps(&m.mesh, None, &all).mesh?;
+            let caps = section::caps(m, None, &all).mesh?;
             let mut stage = STAGE.get()?.lock().ok()?;
             let (gpu, r) = stage.mesh();
             Some(r.upload_caps(gpu, &caps))
@@ -771,6 +932,10 @@ impl Scene {
 
     /// 把读好的数据分批传上去；画面因此变了就返回真。
     fn feed(&mut self, stage: &mut Stage) -> bool {
+        if let (What::Mesh { gpu: g, .. }, Some(a)) = (&mut self.what, &mut self.act) {
+            let (gpu, r) = stage.mesh();
+            return a.go() && r.repose(gpu, g, &a.posed);
+        }
         let gpu = &stage.gpu;
         match &mut self.what {
             What::Cloud { model, gpu: g, .. } => {
@@ -825,9 +990,11 @@ impl Scene {
         match &mut self.what {
             What::Mesh { gpu: g, shading } => {
                 let r = stage.mesh.get_or_insert_with(|| MeshRenderer::new(gpu));
-                r.set_frame(None);
+                // 会动的，镜头对着整段动画的地方，不跟着姿势变。
+                r.set_frame(self.act.is_some().then_some(self.bounds));
                 r.set_sections(&cuts);
                 r.draw_sectioned(gpu, &mut enc, &target, size, g, caps, &view(*shading));
+                r.set_frame(None);
                 r.set_sections(&Sections::default());
             }
             What::Molecule {

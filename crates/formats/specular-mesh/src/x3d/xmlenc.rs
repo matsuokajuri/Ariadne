@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use super::proto::Proto;
-use super::scene::{SNode, Scene, Val};
+use super::scene::{Route, SNode, Scene, Val};
 use crate::Result;
 use crate::xml::Node;
 
@@ -106,7 +106,37 @@ pub(crate) fn convert(root: &Node, scene: &mut Scene) -> Result<Vec<u32>> {
             roots.push(n);
         }
     }
+    let own = routes(scene_el, &defs);
+    scene.routes.extend(own);
     Ok(roots)
+}
+
+/// The routes in an element, wherever they stand, but not those of prototypes in it.
+fn routes(e: &Node, defs: &HashMap<String, u32>) -> Vec<Route> {
+    let mut out = Vec::new();
+    let mut todo = vec![e];
+    while let Some(e) = todo.pop() {
+        for c in &e.children {
+            if c.name == "ProtoDeclare" {
+                continue;
+            }
+            if c.name != "ROUTE" {
+                todo.push(c);
+                continue;
+            }
+            let node = |a: &str| c.attr(a).and_then(|n| defs.get(n)).copied();
+            let field = |a: &str| c.attr(a).unwrap_or("").to_owned();
+            if let (Some(from), Some(to)) = (node("fromNode"), node("toNode")) {
+                out.push(Route {
+                    from,
+                    out: field("fromField"),
+                    to,
+                    into: field("toField"),
+                });
+            }
+        }
+    }
+    out
 }
 
 /// A `field` or `fieldValue`: its name, and the value or nodes it has.
@@ -148,6 +178,7 @@ fn declared(e: &Node, scene: &mut Scene) -> Result<Proto> {
         for c in &b.children {
             own.extend(element(c, scene, &mut defs)?.map(|(_, n)| n));
         }
+        p.routes = routes(b, &defs);
         p.body = Some(own);
     }
     Ok(p)

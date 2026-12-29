@@ -10,6 +10,7 @@
 
 mod classic;
 mod geom;
+mod moves;
 mod nurbs;
 mod old;
 mod proto;
@@ -150,9 +151,12 @@ fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> 
     let mut b = Builder::new(limits);
     b.up = Up::Y;
     b.unit = Unit::Metre;
+    let moves = moves::Moves::of(&scene);
     let mut w = Walk {
         scene,
         b,
+        moves,
+        held: None,
         resolver,
         limits: *limits,
         looks: HashMap::new(),
@@ -170,8 +174,12 @@ fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> 
         scene,
         mut b,
         skipped,
+        moves,
         ..
     } = w;
+    if let Some(m) = moves {
+        m.done(&scene, &mut b);
+    }
     for s in &skipped {
         b.note(s.clone());
     }
@@ -207,6 +215,10 @@ struct Walk<'a> {
     b: Builder,
     resolver: &'a dyn Resolver,
     limits: Limits,
+    /// Set when something moves.
+    moves: Option<moves::Moves>,
+    /// The joint that what is walked hangs on, and where it is taken to be meanwhile.
+    held: Option<(u32, Affine)>,
     /// Appearance node → its look.
     looks: HashMap<u32, Look>,
     /// Texture name → image index.
@@ -304,9 +316,15 @@ impl Walk<'_> {
         let kind = sc.kind(n).to_owned();
         match kind.as_str() {
             "Transform" | "CADPart" | "HAnimJoint" | "HAnimSite" | "EspduTransform" => {
-                let x = xf.then_after(&transform_of(sc, n));
                 let kids = sc.nodes(n, "children");
-                self.walk_all(kids, &x, depth)
+                let around = self.held;
+                let x = match self.enter(n, xf) {
+                    Some(x) => x,
+                    None => xf.then_after(&transform_of(&self.scene, n)),
+                };
+                let done = self.walk_all(kids, &x, depth);
+                self.held = around;
+                done
             }
             "Group" | "StaticGroup" | "Collision" | "Anchor" | "Billboard" | "CADAssembly"
             | "CADLayer" | "Scene" | "LayerSet" | "Layer" | "LayoutLayer" | "LayoutGroup"
@@ -342,6 +360,9 @@ impl Walk<'_> {
                 if kids.is_empty() {
                     kids = sc.nodes(n, "children");
                 }
+                if self.moves.as_ref().is_some_and(|m| m.switched(n)) {
+                    return self.choices(n, &kids, which as i64, xf, depth);
+                }
                 match usize::try_from(which as i64).ok().and_then(|i| kids.get(i)) {
                     Some(&k) => self.walk(k, xf, depth + 1),
                     None => Ok(()),
@@ -375,7 +396,14 @@ impl Walk<'_> {
             Some(a) => self.look(a),
             None => Look::default(),
         };
-        if !geom::geometry(&self.scene, &mut self.b, g, xf, &look)? {
+        let (first, from) = (self.b.vertex_count(), self.b.strokes.count());
+        self.b.own = self.moves.is_some().then(Default::default);
+        let drawn = geom::geometry(&self.scene, &mut self.b, g, xf, &look)?;
+        match self.b.strokes.count() > from {
+            true => self.string(g, xf, from),
+            false => self.hold(g, xf, first),
+        }
+        if !drawn {
             let what = match self.scene.kind(g) {
                 "Text" => "text is not shown",
                 k if k.starts_with("Nurbs") => "NURBS surfaces are not shown",

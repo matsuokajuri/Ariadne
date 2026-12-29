@@ -1,0 +1,27 @@
+#VRML V2.0 utf8
+PROTO Riser [ field SFTime long 2 field MFNode what [] ] {
+  Group { children [
+    DEF T Transform { children IS what }
+    DEF C TimeSensor { cycleInterval IS long loop TRUE }
+    DEF P PositionInterpolator { key [ 0 0.5 1 ] keyValue [ 0 0 0, 0 4 0, 0 0 0 ] }
+  ] }
+  ROUTE C.fraction_changed TO P.set_fraction
+  ROUTE P.value_changed TO T.set_translation
+}
+Riser { what Shape { geometry Box { size 2 2 2 } } }
+DEF Arm Transform {
+  center 10 0 0 scaleOrientation 0 0 1 0.5 scale 0 0 0
+  children Transform { translation 12 0 0 children DEF B Shape { geometry Box { size 1 1 1 } } }
+}
+DEF Clock TimeSensor { cycleInterval 4 }
+DEF Turn OrientationInterpolator { key [ 0 1 ] keyValue [ 0 0 1 0, 0 0 1 1.5707963 ] }
+DEF Grow PositionInterpolator { key [ 0 1 ] keyValue [ 1 1 1, 2 2 2 ] }
+ROUTE Clock.fraction_changed TO Turn.set_fraction
+ROUTE Clock.fraction_changed TO Grow.set_fraction
+ROUTE Turn.value_changed TO Arm.rotation
+ROUTE Grow.value_changed TO Arm.set_scale
+Shape { geometry IndexedFaceSet {
+  coord DEF Pts Coordinate { point [ 20 0 0, 22 0 0, 20 2 0 ] } coordIndex [ 0 1 2 -1 ] solid FALSE } }
+DEF Bend CoordinateInterpolator { key [ 0 1 ] keyValue [ 20 0 0, 22 0 0, 20 2 0, 20 0 0, 22 0 0, 20 0 2 ] }
+ROUTE Clock.fraction_changed TO Bend.set_fraction
+ROUTE Bend.value_changed TO Pts.set_point

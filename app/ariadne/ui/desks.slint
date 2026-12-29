@@ -238,6 +238,33 @@ export component Foot inherits Rectangle {
     Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
+// 模型自带的动画：停住、接着放，放到哪儿了
+export component ActBar inherits Rectangle {
+    callback play();
+    // 点在条上不当成转模型
+    TouchArea { }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            IconButton { filled: true; icon-size: 22px; tip: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; icon: Side.acting ? Icons.pause : Icons.play; clicked => { root.play(); } }
+        }
+        Label { accessible-role: none; text: Side.act-now; font-size: 12px; min-width: 36px; horizontal-alignment: right; }
+        Slider {
+            horizontal-stretch: 1;
+            label: T.t("进度");
+            said: Side.act-now + " / " + Side.act-all;
+            runs: true;
+            value: Side.act-at;
+            dragged(f) => { Side.act-to(f); }
+            released(f) => { Side.act-to(f); }
+        }
+        Label { accessible-role: none; text: Side.act-all; font-size: 12px; min-width: 36px; color: P.ink3; }
+    }
+}
+
 // 同一个文件夹里的图，排成一条
 export component Strip inherits Rectangle {
     height: 80px;

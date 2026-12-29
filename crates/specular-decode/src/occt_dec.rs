@@ -448,6 +448,7 @@ fn to_mesh(model: CadModel, header: &[(String, String)]) -> Result<Mesh> {
         title,
         generator,
         thin: Default::default(),
+        motion: None,
     })
 }
 

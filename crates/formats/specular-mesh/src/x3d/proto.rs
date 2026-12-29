@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::scene::{SNode, Scene, Val};
+use super::scene::{Route, SNode, Scene, Val};
 use crate::Result;
 
 #[derive(Clone, Debug, Default)]
@@ -12,6 +12,8 @@ pub(crate) struct Proto {
     pub defaults: Vec<(String, Val)>,
     /// Its nodes; `None` for one in another file.
     pub body: Option<Vec<u32>>,
+    /// Between nodes of its body.
+    pub routes: Vec<Route>,
     /// Where that file is, and the name in it after `#`.
     pub urls: Vec<String>,
 }
@@ -95,7 +97,19 @@ impl<'a> Settle<'a> {
         }
         let mut given: HashMap<String, Val> = proto.defaults.into_iter().collect();
         given.extend(self.scene.nodes[n as usize].fields.iter().cloned());
-        let copy = self.copy(first, &given, &mut HashMap::new(), 0)?;
+        let mut made = HashMap::new();
+        let copy = self.copy(first, &given, &mut made, 0)?;
+        for r in proto.routes {
+            let r = Route {
+                from: self.copy(r.from, &given, &mut made, 0)?,
+                to: self.copy(r.to, &given, &mut made, 0)?,
+                ..r
+            };
+            // Copies made of one that is shared are all the same.
+            if !self.scene.routes.contains(&r) {
+                self.scene.routes.push(r);
+            }
+        }
         // Prototypes are made of prototypes.
         self.within.push(name);
         let copy = self.node(copy, depth + 1);

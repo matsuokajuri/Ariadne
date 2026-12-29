@@ -103,3 +103,108 @@ fn patches_and_tetrahedra() {
         .filter(|t| t.iter().all(|&i| m.positions[i as usize][0] >= 40.0));
     assert_eq!(outside.count(), 6);
 }
+
+/// The box around what stands between two values of y.
+fn between(m: &Mesh, y: std::ops::Range<f32>) -> crate::Bounds {
+    let mut b = crate::Bounds::EMPTY;
+    for t in m.indices.chunks_exact(3) {
+        let p = [t[0], t[1], t[2]].map(|i| m.positions[i as usize]);
+        // Only triangles that are there.
+        if p.iter().all(|p| y.contains(&p[1])) && p[0] != p[1] {
+            p.iter().for_each(|p| b.add(*p));
+        }
+    }
+    b
+}
+
+#[test]
+fn everything_that_moves() {
+    let bytes = include_bytes!("samples/moves.usda");
+    let none = MapResolver(HashMap::new());
+    let mut m = read(MeshFormat::Usd, bytes, &none, &Limits::default()).unwrap();
+    assert_eq!(m.notes, Vec::<String>::new());
+    let mesh_at_rest = m.clone();
+    let clips = &m.motion.as_ref().unwrap().clips;
+    assert_eq!(clips.len(), 1);
+    assert!((clips[0].length() - 0.2).abs() < 1e-6);
+    let near = |b: crate::Bounds, min: [f32; 3], max: [f32; 3]| {
+        let both = b.min.iter().zip(&min).chain(b.max.iter().zip(&max));
+        let off = both.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(off < 0.02, "{b:?}, not {min:?} {max:?}");
+    };
+    let man = |m: &Mesh, right: bool| {
+        let mut b = crate::Bounds::EMPTY;
+        for p in m
+            .positions
+            .iter()
+            .filter(|p| p[1] < 100.0 && (p[0] > 50.0) == right)
+        {
+            b.add(*p);
+        }
+        b
+    };
+    // The skeleton says where the box is, not the node it is in.
+    near(man(&m, false), [-10.0, -5.0, 0.0], [10.0, 5.0, 30.0]);
+    near(man(&m, true), [100.0, 0.0, 0.0], [110.0, 10.0, 10.0]);
+    // Without a size at first.
+    assert_eq!(between(&m, 150.0..250.0), crate::Bounds::EMPTY);
+    let soft = between(&m, 290.0..310.0);
+    near(
+        between(&m, 390.0..410.0),
+        [0.0, 400.0, 0.0],
+        [1.0, 401.0, 0.0],
+    );
+    near(
+        between(&m, 490.0..510.0),
+        [-0.5, 499.5, 9.5],
+        [5.5, 500.5, 10.5],
+    );
+
+    m.move_to(Some(0), 0.1);
+    near(man(&m, false), [-10.0, -5.0, 0.0], [15.0, 5.0, 25.0]);
+    near(man(&m, true), [100.0, 0.0, 0.0], [110.0, 10.0, 30.0]);
+    // Half round, the long way.
+    near(
+        between(&m, 150.0..250.0),
+        [-6.0, 199.0, -1.0],
+        [-4.0, 201.0, 1.0],
+    );
+    near(
+        between(&m, 390.0..410.0),
+        [0.0, 400.0, 0.0],
+        [4.0, 404.0, 0.0],
+    );
+    near(
+        between(&m, 490.0..510.0),
+        [-0.5, 499.5, 4.5],
+        [5.5, 500.5, 8.0],
+    );
+
+    m.move_to(Some(0), 0.2);
+    assert_eq!(between(&m, 150.0..250.0), crate::Bounds::EMPTY);
+    // The smooth surface has moved as its control mesh has.
+    let wide = between(&m, 290.0..310.0);
+    assert!(
+        (wide.max[0] - 3.0 * soft.max[0]).abs() < 1e-3,
+        "{wide:?} {soft:?}"
+    );
+    assert!((wide.max[1] - soft.max[1]).abs() < 1e-4);
+    assert!(soft.size()[0] < 1.9 && soft.size()[0] > 1.0, "{soft:?}");
+
+    // Lines go with what they are in and with their own points; sparks come and go.
+    let r = 0.5 * between(&mesh_at_rest, 690.0..720.0).size()[0];
+    let ends = |b: crate::Bounds| [b.min[0], b.max[0], b.max[1], b.max[2]].map(f32::round);
+    let dots = |m: &Mesh| {
+        let mut b = between(m, 690.0..720.0);
+        (b.min, b.max) = (b.min.map(|v| v + r), b.max.map(|v| v - r));
+        ends(b)
+    };
+    assert_eq!(ends(between(&m, 595.0..650.0)), [10.0, 15.0, 610.0, 20.0]);
+    assert_eq!(dots(&m), [18.0, 18.0, 700.0, 5.0]);
+    m.move_to(Some(0), 0.1);
+    assert_eq!(ends(between(&m, 595.0..650.0)), [5.0, 10.0, 605.0, 15.0]);
+    assert_eq!(dots(&m), [5.0, 13.0, 700.0, 5.0]);
+    m.move_to(None, 0.0);
+    assert_eq!(ends(between(&m, 595.0..650.0)), [0.0, 5.0, 600.0, 10.0]);
+    assert_eq!(dots(&m), [0.0, 0.0, 700.0, 0.0]);
+}

@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "Текстуры не загружены"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "Анимированная модель, показан только первый кадр"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "Воспроизведение движений не поддерживается, показан только скелет"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "Содержит только данные движения, показан скелет"
 
@@ -2916,6 +2908,10 @@ msgstr "У некоторых компонентов нет определени
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "Не показано компонентов без определения: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "Некоторые анимации не показаны"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "Сечение слева направо"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "Сечение спереди назад"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "Анимация {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

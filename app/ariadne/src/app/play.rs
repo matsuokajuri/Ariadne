@@ -922,6 +922,15 @@ impl App {
 
     /// 停住，走一帧：视频和会动的图都行。
     pub(super) fn step_frame(&mut self, forward: bool) {
+        if let Some(s) = self.scene().filter(|s| s.acts().is_some()) {
+            if !s.act_step(forward) {
+                self.toast(match forward {
+                    true => t!("已到达末尾"),
+                    false => t!("已到达开头"),
+                });
+            }
+            return self.ui().window().request_redraw();
+        }
         if !matches!(self.desk(), Desk::Video | Desk::Picture) {
             return;
         }
@@ -1572,7 +1581,7 @@ pub(super) fn clock(t: Duration, total: Duration) -> String {
 }
 
 /// 带十分之几秒。
-fn fine(t: Duration, total: Duration) -> String {
+pub(super) fn fine(t: Duration, total: Duration) -> String {
     format!("{}.{}", clock(t, total), t.subsec_millis() / 100)
 }
 

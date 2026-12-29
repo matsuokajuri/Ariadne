@@ -42,6 +42,7 @@ const STUCK: Duration = Duration::from_secs(5);
 const AHEAD: &str = include_str!("web/ahead.js");
 /// 网页还有没有在变：字体装好了没有、有没有动静、有没有脚本、整页多高。
 const STILL: &str = include_str!("web/still.js");
+const SEEN: &str = include_str!("web/seen.js");
 /// 把页内滚动的、折叠的摊开，数一数标题和音视频。
 const UNFOLD: &str = include_str!("web/unfold.js");
 /// 找出要靠网上的程序来排的公式，换成排好的。
@@ -1070,9 +1071,6 @@ fn formulas(b: &mut Browser) -> Result<usize> {
 
 /// `scripts`：网页里的脚本跑不跑。
 fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
-    /// 等两帧，让网页看到窗口变了。
-    const FRAMES: &str = "window.dispatchEvent(new Event('scroll'));\
-        new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))";
     let mut b = Browser::start(exe).map_err(failed)?;
     b.blank()?;
     let site = if scripts { site } else { site.quiet() };
@@ -1111,11 +1109,12 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     let high = seen[3].as_f64().unwrap_or(0.0);
     if seen[2] == json!(1) && high > f64::from(window) && !b.stopped() {
         // 滚动到才出现的内容：把窗口拉到整页那么高，让它们都出来。
+        b.run(SEEN)?;
         b.window(high.min(30_000.0) as u32)?;
-        b.run(FRAMES)?;
+        b.run(SEEN)?;
         b.settle(SETTLE / 2)?;
         b.window(window)?;
-        b.run(FRAMES)?;
+        b.run(SEEN)?;
         b.settle(SETTLE / 2)?;
     }
     let coding = match told {

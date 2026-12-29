@@ -193,18 +193,13 @@ impl Decoder for Hdf5Decoder {
         &["h5", "hdf5", "he5", "emd", "nc", "nc4", "nxs", "nx5", "ims"]
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
-        // An Alembic archive in its older HDF5 container: refused with the reason.
+        // An Alembic archive in its older container.
         if source
             .path()
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("abc"))
         {
-            return Err(
-                match specular_mesh::alembic::read(source.bytes(), &Default::default()) {
-                    Err(specular_mesh::Error::Unsupported(m)) => DecodeError::Unsupported(m),
-                    _ => DecodeError::UnsupportedFormat,
-                },
-            );
+            return crate::mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Alembic).open(source);
         }
         let file = hdf5::File::open(source.bytes()).map_err(map_hdf5)?;
         // NetCDF-4 with an unstructured mesh (UGRID, ICON, MPAS): the mesh's own session.

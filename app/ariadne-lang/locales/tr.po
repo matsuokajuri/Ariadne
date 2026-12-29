@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "Dokular yüklenmedi"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "Hareketli model, yalnızca ilk kare gösteriliyor"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "Hareket oynatma desteklenmiyor. Yalnızca iskelet gösteriliyor"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "Yalnızca hareket verisi içeriyor, iskelet olarak gösteriliyor"
 
@@ -2916,6 +2908,10 @@ msgstr "Bazı bileşenlerin tanımı yok, gösterilmiyor"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "Tanımı olmayan {n} bileşen gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "Bazı animasyonlar gösterilmiyor"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "Sol-sağ kesit"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "Ön-arka kesit"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "Animasyon {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

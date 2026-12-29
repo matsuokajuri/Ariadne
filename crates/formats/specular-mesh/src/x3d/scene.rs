@@ -27,6 +27,15 @@ pub(crate) struct SNode {
     pub fields: Vec<(String, Val)>,
 }
 
+/// `ROUTE a.out TO b.into`, with the nodes found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Route {
+    pub from: u32,
+    pub out: String,
+    pub to: u32,
+    pub into: String,
+}
+
 /// Most nodes in a scene (with its inlined files).
 pub(crate) const MAX_NODES: usize = 8_000_000;
 
@@ -37,6 +46,8 @@ pub(crate) struct Scene {
     /// not drawn, unless they name a node type read here (VRML 97 files declare X3D's CAD
     /// and triangle-set nodes as EXTERNPROTOs).
     pub protos: HashMap<String, Proto>,
+    /// What sends its value where.
+    pub routes: Vec<Route>,
     pub title: Option<String>,
     pub generator: Option<String>,
 }

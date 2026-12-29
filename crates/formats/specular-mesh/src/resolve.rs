@@ -20,6 +20,12 @@ pub trait Resolver: Sync {
     fn stem(&self) -> Option<String> {
         None
     }
+
+    /// The names of the files beside the model that end in `.end`, in order: animations are
+    /// often in files of their own, named after what they show.
+    fn beside(&self, _end: &str) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Reads no side files (a model given as bytes alone, or inside an archive).
@@ -74,6 +80,23 @@ impl Resolver for DirResolver {
         self.stem.clone()
     }
 
+    fn beside(&self, end: &str) -> Vec<String> {
+        let Ok(all) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let named = |n: &String| {
+            let ext = n.rsplit_once('.').map(|(_, e)| e);
+            ext.is_some_and(|e| e.eq_ignore_ascii_case(end))
+        };
+        let mut out: Vec<String> = all
+            .take(MOST_LISTED)
+            .filter_map(|f| f.ok()?.file_name().into_string().ok())
+            .filter(named)
+            .collect();
+        out.sort_by_key(|n| n.to_lowercase());
+        out
+    }
+
     fn read(&self, name: &str, max: usize) -> std::result::Result<Vec<u8>, String> {
         let first = match relative_climbing(name, self.climb) {
             Some((up, rel)) => match self.within(up, &rel, max) {
@@ -91,6 +114,9 @@ impl Resolver for DirResolver {
         }
     }
 }
+
+/// Files of a folder looked through, at most.
+const MOST_LISTED: usize = 20_000;
 
 const NOT_FOUND: &str = "not found";
 

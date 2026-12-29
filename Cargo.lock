@@ -8884,6 +8884,7 @@ dependencies = [
  "serde_json",
  "spade",
  "specular-core",
+ "specular-hdf5",
  "specular-png",
  "specular-subs",
  "specular-thread",

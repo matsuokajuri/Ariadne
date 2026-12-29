@@ -166,8 +166,8 @@ pub const SPECIAL: &[Part] = &[
     part(
         key!("三维模型"),
         key!("三维模型"),
-        " stl obj ply gltf glb 3mf off dae fbx usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
-3ds 3dm ifc wrl x3d iv amf drc lwo vox vrm pmx pmd md2 md3 mdl smd md5mesh iqm psk pskx b3d mdx ms3d \
+        " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
+3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d vox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
 sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf "),

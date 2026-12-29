@@ -1,20 +1,25 @@
-//! Alembic (`.abc`) archives in the Ogawa container: the object hierarchy with each object's
-//! schema, and the first sample of every polygon mesh (`AbcGeom_PolyMesh`, and subdivision
-//! surfaces, smoothed), curve (`AbcGeom_Curve`) and set of points
-//! (`AbcGeom_Points`) placed by its transforms (`AbcGeom_Xform` scale,
-//! translate, rotate and matrix operations). Animation is not played: sample 0 is shown.
-//! Archives in the older HDF5 container are refused.
+//! Alembic (`.abc`) archives: the object hierarchy with each object's
+//! schema, and every polygon mesh (`AbcGeom_PolyMesh`, and subdivision surfaces, smoothed),
+//! curve (`AbcGeom_Curve`) and set of points (`AbcGeom_Points`), with its normals and
+//! colours, placed by its transforms (`AbcGeom_Xform` scale, translate, rotate and matrix
+//! operations). At rest it is at its first sample; [`moves`] has the others.
+//! There are two containers for them, Ogawa and before it HDF5 ([`older`]).
 //!
 //! Ogawa is a tree of groups (lists of child offsets) and data blocks (a size and bytes); the
 //! archive's root group holds the top object, metadata and an indexed-metadata table; each
 //! object group holds its property compound, its children and a block of child headers.
 //! Written from the Alembic file format documentation and by inspecting files.
 
-use crate::builder::{Affine, Builder};
+use crate::builder::{Affine, Builder, linear_to_srgb8};
 use crate::curve::{self, Basis, Wrap};
-use crate::poly::{Creases, Poly, emit, emit_smooth};
+use crate::poly::{Attr, Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Error, Limits, Mesh, Result, Strand, Up, bad};
+use older::Older;
+use std::borrow::Cow;
+
+mod moves;
+mod older;
 
 /// Most children of one group read.
 const MAX_CHILDREN: u64 = 1 << 24;
@@ -98,8 +103,9 @@ struct Rd<'a> {
 
 impl<'a> Rd<'a> {
     fn bytes(&mut self, n: usize) -> Result<&'a [u8]> {
-        let b = self.d.get(self.at..self.at + n).ok_or_else(truncated)?;
-        self.at += n;
+        let end = self.at.checked_add(n).ok_or_else(truncated)?;
+        let b = self.d.get(self.at..end).ok_or_else(truncated)?;
+        self.at = end;
         Ok(b)
     }
     fn u8(&mut self) -> Result<u8> {
@@ -175,9 +181,16 @@ struct Property {
     kind: Kind,
     name: String,
     pod: Option<Pod>,
+    /// How many of them make one value.
+    extent: usize,
     samples: u32,
     /// Its samples are not all alike.
     moves: bool,
+    /// The samples that are not like the one before: from one number to another.
+    changed: [u32; 2],
+    /// Which of the archive's lists of times are its.
+    time: u32,
+    meta: String,
     raw: u64,
 }
 
@@ -205,19 +218,69 @@ fn metadata_pairs(s: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+enum Holder<'a> {
+    Ogawa(Ogawa<'a>),
+    Older(Box<Older<'a>>),
+}
+
 struct Reader<'a> {
-    o: Ogawa<'a>,
+    o: Holder<'a>,
     /// Indexed metadata strings (index 0 is empty).
     indexed: Vec<String>,
+    /// The times samples are at.
+    times: Vec<Times>,
+}
+
+/// When the samples of a property are: at these times, and again after every `cycle`.
+struct Times {
+    at: Vec<f64>,
+    cycle: f64,
+}
+
+impl Times {
+    /// The time of a sample, in seconds.
+    fn of(&self, sample: u32) -> f64 {
+        let (n, i) = (self.at.len(), sample as usize);
+        match self.at.get(i) {
+            Some(t) => *t,
+            None if n == 0 => f64::from(sample),
+            // Without an end they do not repeat.
+            None if self.cycle > 1e100 => self.at[n - 1],
+            None => self.at[i % n] + self.cycle * (i / n) as f64,
+        }
+    }
+
+    fn read(d: &[u8]) -> Vec<Times> {
+        let mut rd = Rd { d, at: 0 };
+        let mut out = Vec::new();
+        let mut one = || -> Result<Times> {
+            rd.u32()?;
+            let real = |b: &[u8]| f64::from_le_bytes(b.try_into().unwrap_or([0; 8]));
+            let cycle = real(rd.bytes(8)?);
+            let n = rd.u32()? as usize;
+            let at = rd.bytes(n.checked_mul(8).ok_or_else(truncated)?)?;
+            Ok(Times {
+                at: at.chunks_exact(8).map(real).collect(),
+                cycle,
+            })
+        };
+        while let Ok(t) = one() {
+            out.push(t);
+        }
+        out
+    }
 }
 
 impl<'a> Reader<'a> {
     fn open(d: &'a [u8]) -> Result<(Reader<'a>, u64, String)> {
         if is_hdf5(d) {
-            return Err(Error::Unsupported(
-                "this Alembic file uses the older HDF5 container; only Ogawa archives are read. Re-export it from the program that made it (Ogawa is the default)."
-                    .into(),
-            ));
+            let (o, top, meta, times) = Older::open(d)?;
+            let r = Reader {
+                o: Holder::Older(Box::new(o)),
+                indexed: Vec::new(),
+                times,
+            };
+            return Ok((r, top, meta));
         }
         if !probe(d) || d.len() < 16 {
             return Err(Error::Malformed("not an Alembic (Ogawa) file".into()));
@@ -247,16 +310,23 @@ impl<'a> Reader<'a> {
                 indexed.push(s);
             }
         }
-        Ok((Reader { o, indexed }, top, meta))
+        let times = kids.get(4).and_then(|r| o.data(*r).ok());
+        let times = times.map(Times::read).unwrap_or_default();
+        let o = Holder::Ogawa(o);
+        Ok((Reader { o, indexed, times }, top, meta))
     }
 
     /// The child objects of the object group `g`: (name, metadata, group).
     fn child_objects(&self, g: u64) -> Result<Vec<(String, String, u64)>> {
-        let kids = self.o.children(g)?;
+        let o = match &self.o {
+            Holder::Ogawa(o) => o,
+            Holder::Older(o) => return Ok(o.objects(g)),
+        };
+        let kids = o.children(g)?;
         if kids.len() < 2 {
             return Ok(Vec::new());
         }
-        let headers = self.o.data(kids[kids.len() - 1])?;
+        let headers = o.data(kids[kids.len() - 1])?;
         let body = &headers[..headers.len().saturating_sub(32)];
         let mut rd = Rd { d: body, at: 0 };
         let mut out = Vec::new();
@@ -277,13 +347,28 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
+    /// The properties of the object `g`.
+    fn own(&self, g: u64) -> Result<Vec<Property>> {
+        match &self.o {
+            Holder::Ogawa(o) => match o.children(g)?.first() {
+                Some(p) if p & DATA_BIT == 0 => self.properties(*p),
+                _ => Ok(Vec::new()),
+            },
+            Holder::Older(o) => Ok(o.properties(o.own(g))),
+        }
+    }
+
     /// The properties of the compound property group `g`.
     fn properties(&self, g: u64) -> Result<Vec<Property>> {
-        let kids = self.o.children(g)?;
+        let o = match &self.o {
+            Holder::Ogawa(o) => o,
+            Holder::Older(o) => return Ok(o.properties(g)),
+        };
+        let kids = o.children(g)?;
         let Some(last) = kids.last() else {
             return Ok(Vec::new());
         };
-        let h = self.o.data(*last)?;
+        let h = o.data(*last)?;
         let mut rd = Rd { d: h, at: 0 };
         let mut out = Vec::new();
         while rd.at < h.len() && out.len() < kids.len() - 1 {
@@ -294,53 +379,99 @@ impl<'a> Reader<'a> {
                 _ => Kind::Array,
             };
             let hint = (info >> 2) & 3;
-            let (mut pod, mut samples) = (None, 0);
+            let (mut pod, mut samples, mut time) = (None, 0u32, 0);
+            let mut changed = [0; 2];
             if kind != Kind::Compound {
                 pod = Pod::from_code((info >> 4) & 15);
                 samples = rd.sized(hint)?;
                 if info & 0x200 != 0 {
-                    rd.sized(hint)?;
-                    rd.sized(hint)?;
+                    changed = [rd.sized(hint)?, rd.sized(hint)?];
+                } else if info & 0x800 == 0 {
+                    changed = [1, samples.saturating_sub(1)];
                 }
                 if info & 0x100 != 0 {
-                    rd.sized(hint)?;
+                    time = rd.sized(hint)?;
                 }
             }
             let n = rd.sized(hint)? as usize;
             let name = rd.string(n)?;
-            if (info >> 20) & 0xFF == 0xFF {
-                let n = rd.sized(hint)? as usize;
-                rd.bytes(n)?;
-            }
+            let meta = match (info >> 20) & 0xFF {
+                0xFF => {
+                    let n = rd.sized(hint)? as usize;
+                    rd.string(n)?
+                }
+                i => self.indexed.get(i as usize).cloned().unwrap_or_default(),
+            };
             out.push(Property {
                 kind,
                 name,
                 pod,
+                extent: (info >> 12 & 0xFF) as usize,
                 samples,
-                moves: samples > 1 && info & 0x800 == 0,
+                moves: samples > 1 && info & 0x800 == 0 && changed[1] >= changed[0].max(1),
+                changed,
+                time,
+                meta,
                 raw: kids[out.len()],
             });
         }
         Ok(out)
     }
 
-    /// Sample 0 of a scalar or array property, as its raw values.
-    fn sample0(&self, p: &Property) -> Result<&'a [u8]> {
-        if p.samples == 0 {
-            return Ok(&[]);
+    /// The times a property has other values at than before, that of its first value to
+    /// begin with; none when it does not change. Their places here are what [`Reader::raw`]
+    /// calls them by.
+    fn keys(&self, p: &Property) -> Vec<f64> {
+        if !p.moves {
+            return Vec::new();
         }
-        let kids = self.o.children(Ogawa::group(p.raw)?)?;
-        let Some(first) = kids.first() else {
-            return Ok(&[]);
+        let [from, to] = p.changed;
+        let kept = match &self.o {
+            Holder::Ogawa(o) => {
+                let kids = Ogawa::group(p.raw).and_then(|g| o.children(g));
+                kids.map_or(0, |k| k.len()) / if p.kind == Kind::Array { 2 } else { 1 }
+            }
+            Holder::Older(o) => o.kept(p),
         };
-        let d = self.o.data(*first)?;
-        // Each sample starts with its 16-byte digest.
-        Ok(d.get(16..).unwrap_or(&[]))
+        let at = |i: u32| {
+            self.times
+                .get(p.time as usize)
+                .map_or(f64::from(i), |t| t.of(i))
+        };
+        let all = (from - 1..=to).take(kept).map(at);
+        let all: Vec<f64> = all.collect();
+        match all.iter().all(|t| t.is_finite()) && all.is_sorted() {
+            true => all,
+            false => Vec::new(),
+        }
     }
 
-    fn f32s(&self, p: &Property) -> Result<Vec<f32>> {
-        let d = self.sample0(p)?;
+    /// One of the different values of a scalar or array property, as it is stored.
+    fn raw(&self, p: &Property, nth: usize) -> Result<Cow<'a, [u8]>> {
+        if p.samples == 0 {
+            return Ok(Cow::Borrowed(&[]));
+        }
+        let o = match &self.o {
+            Holder::Ogawa(o) => o,
+            Holder::Older(o) => return Ok(Cow::Owned(o.raw(p, nth)?)),
+        };
+        let step = if p.kind == Kind::Array { 2 } else { 1 };
+        let kids = o.children(Ogawa::group(p.raw)?)?;
+        let Some(own) = kids.get(nth * step) else {
+            return Ok(Cow::Borrowed(&[]));
+        };
+        let d = o.data(*own)?;
+        // Each sample starts with its 16-byte digest.
+        Ok(Cow::Borrowed(d.get(16..).unwrap_or(&[])))
+    }
+
+    fn f32s(&self, p: &Property, nth: usize) -> Result<Vec<f32>> {
+        let d = self.raw(p, nth)?;
         Ok(match p.pod {
+            Some(Pod::F16) => {
+                let one = |c: &[u8]| half(u16::from_le_bytes([c[0], c[1]]));
+                d.chunks_exact(2).map(one).collect()
+            }
             Some(Pod::F32) => d
                 .chunks_exact(4)
                 .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
@@ -353,14 +484,16 @@ impl<'a> Reader<'a> {
         })
     }
 
-    fn f64s(&self, p: &Property) -> Result<Vec<f64>> {
-        let d = self.sample0(p)?;
+    fn threes(&self, p: &Property, nth: usize) -> Result<Vec<[f32; 3]>> {
+        let all = self.f32s(p, nth)?;
+        Ok(all.as_chunks::<3>().0.to_vec())
+    }
+
+    fn f64s(&self, p: &Property, nth: usize) -> Result<Vec<f64>> {
         Ok(match p.pod {
-            Some(Pod::F32) => d
-                .chunks_exact(4)
-                .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]) as f64)
-                .collect(),
-            Some(Pod::F64) => d
+            Some(Pod::F16 | Pod::F32) => self.f32s(p, nth)?.into_iter().map(f64::from).collect(),
+            Some(Pod::F64) => self
+                .raw(p, nth)?
                 .chunks_exact(8)
                 .map(|c| f64::from_le_bytes(c.try_into().unwrap_or([0; 8])))
                 .collect(),
@@ -368,15 +501,15 @@ impl<'a> Reader<'a> {
         })
     }
 
-    fn ints(&self, p: &Property) -> Result<Vec<i64>> {
-        let d = self.sample0(p)?;
+    fn ints(&self, p: &Property, nth: usize) -> Result<Vec<i64>> {
+        let d = self.raw(p, nth)?;
         let Some(pod) = p.pod else {
             return Ok(Vec::new());
         };
         let s = pod.size();
         Ok(d.chunks_exact(s)
             .map(|c| match pod {
-                Pod::U8 | Pod::Bool => c[0] as i64,
+                Pod::Bool | Pod::U8 => c[0] as i64,
                 Pod::I8 => c[0] as i8 as i64,
                 Pod::U16 => u16::from_le_bytes([c[0], c[1]]) as i64,
                 Pod::I16 => i16::from_le_bytes([c[0], c[1]]) as i64,
@@ -386,6 +519,54 @@ impl<'a> Reader<'a> {
             })
             .collect())
     }
+
+    fn u32s(&self, p: &Property, nth: usize) -> Result<Vec<u32>> {
+        let all = self.ints(p, nth)?;
+        Ok(all
+            .into_iter()
+            .map(|v| u32::try_from(v).unwrap_or(u32::MAX))
+            .collect())
+    }
+
+    /// The properties of the compound of that name.
+    fn within(&self, props: &[Property], name: &str) -> Result<Option<Vec<Property>>> {
+        let own = props
+            .iter()
+            .find(|p| p.name == name && p.kind == Kind::Compound);
+        own.map(|p| self.properties(Ogawa::group(p.raw)?))
+            .transpose()
+    }
+
+    /// The first values of something each point, corner or face has, one for each: they may
+    /// be written once with numbers that say which.
+    fn spread(&self, p: &Property) -> Result<Vec<f32>> {
+        if p.kind != Kind::Compound {
+            return self.f32s(p, 0);
+        }
+        let own = self.properties(Ogawa::group(p.raw)?)?;
+        let find = |n: &str| own.iter().find(|p| p.name == n);
+        let (Some(values), Some(which)) = (find(".vals"), find(".indices")) else {
+            return Ok(Vec::new());
+        };
+        let width = values.extent.max(1);
+        let (all, which) = (self.f32s(values, 0)?, self.u32s(which, 0)?);
+        let one = |i: &u32| {
+            let at = (*i as usize).saturating_mul(width);
+            all.get(at..at.saturating_add(width)).unwrap_or_default()
+        };
+        Ok(which.iter().flat_map(one).copied().collect())
+    }
+}
+
+/// A number of half precision.
+fn half(v: u16) -> f32 {
+    let (e, m) = (i32::from(v >> 10 & 31), f32::from(v & 1023) / 1024.0);
+    let k = match e {
+        0 => m * 2f32.powi(-14),
+        31 => f32::NAN,
+        _ => (1.0 + m) * 2f32.powi(e - 15),
+    };
+    if v >> 15 == 0 { k } else { -k }
 }
 
 /// Lists the objects of an Alembic archive and its metadata.
@@ -420,86 +601,89 @@ pub fn archive(bytes: &[u8]) -> Result<Archive> {
     Ok(out)
 }
 
-/// An `.xform` compound's local transform (sample 0) and whether it inherits its parent's.
-/// Whether a property of the transform changes over time.
-fn turns(r: &Reader, props: &[Property]) -> bool {
-    let x = props.iter().find(|p| p.name == ".xform");
-    let x = x.filter(|p| p.kind == Kind::Compound);
-    let own = x.and_then(|x| r.properties(Ogawa::group(x.raw).ok()?).ok());
-    own.is_some_and(|own| own.iter().any(|p| p.moves))
+/// The transform of an `.xform` compound.
+#[derive(Clone, Debug)]
+struct Turn {
+    /// It goes on from its parent's.
+    inherits: bool,
+    ops: Vec<i64>,
+    values: Vec<f64>,
+    /// Its values, when there are others later.
+    moves: Option<Property>,
 }
 
-fn xform(r: &Reader, props: &[Property]) -> Result<(Affine, bool)> {
-    let Some(x) = props
-        .iter()
-        .find(|p| p.name == ".xform" && p.kind == Kind::Compound)
-    else {
-        return Ok((Affine::IDENTITY, true));
-    };
-    let xp = r.properties(Ogawa::group(x.raw)?)?;
-    let inherits = xp
-        .iter()
-        .find(|p| p.name == ".inherits")
-        .map(|p| r.ints(p).map(|v| v.first().copied().unwrap_or(1) != 0))
-        .transpose()?
-        .unwrap_or(true);
-    let ops = match xp.iter().find(|p| p.name == ".ops") {
-        Some(p) => r.ints(p)?,
-        None => return Ok((Affine::IDENTITY, inherits)),
-    };
-    let vals = match xp.iter().find(|p| p.name == ".vals") {
-        Some(p) => r.f64s(p)?,
-        None => Vec::new(),
-    };
-    let mut m = Affine::IDENTITY;
-    let mut at = 0usize;
-    let v = |n: usize, at: &mut usize| -> Vec<f64> {
-        let s: Vec<f64> = (0..n)
-            .map(|i| vals.get(*at + i).copied().unwrap_or(0.0))
-            .collect();
-        *at += n;
-        s
-    };
-    for op in ops {
-        let a = match (op >> 4) & 15 {
-            0 => {
-                let s = v(3, &mut at);
-                Affine([
-                    [s[0], 0.0, 0.0, 0.0],
-                    [0.0, s[1], 0.0, 0.0],
-                    [0.0, 0.0, s[2], 0.0],
-                ])
-            }
-            1 => {
-                let t = v(3, &mut at);
-                Affine([
-                    [1.0, 0.0, 0.0, t[0]],
-                    [0.0, 1.0, 0.0, t[1]],
-                    [0.0, 0.0, 1.0, t[2]],
-                ])
-            }
-            2 => {
-                let r = v(4, &mut at);
-                rotation([r[0], r[1], r[2]], r[3])
-            }
-            3 => {
-                // Imath row-vector matrix, row major: transposed into column form.
-                let e = v(16, &mut at);
-                Affine([
-                    [e[0], e[4], e[8], e[12]],
-                    [e[1], e[5], e[9], e[13]],
-                    [e[2], e[6], e[10], e[14]],
-                ])
-            }
-            4 => rotation([1.0, 0.0, 0.0], v(1, &mut at)[0]),
-            5 => rotation([0.0, 1.0, 0.0], v(1, &mut at)[0]),
-            6 => rotation([0.0, 0.0, 1.0], v(1, &mut at)[0]),
-            _ => return bad("unknown transform operation"),
+impl Turn {
+    fn of(r: &Reader, props: &[Property]) -> Result<Option<Turn>> {
+        let Some(own) = r.within(props, ".xform")? else {
+            return Ok(None);
         };
-        // The first operation is the outermost.
-        m = m.then_after(&a);
+        let find = |n: &str| own.iter().find(|p| p.name == n);
+        let inherits = find(".inherits").map(|p| r.ints(p, 0)).transpose()?;
+        let values = find(".vals");
+        Ok(Some(Turn {
+            inherits: inherits.and_then(|v| v.first().copied()).unwrap_or(1) != 0,
+            ops: find(".ops")
+                .map(|p| r.ints(p, 0))
+                .transpose()?
+                .unwrap_or_default(),
+            values: values
+                .map(|p| r.f64s(p, 0))
+                .transpose()?
+                .unwrap_or_default(),
+            moves: values.filter(|p| p.moves).cloned(),
+        }))
     }
-    Ok((m, inherits))
+
+    /// The transform with these values.
+    fn affine(&self, values: &[f64]) -> Result<Affine> {
+        let mut m = Affine::IDENTITY;
+        let mut at = 0usize;
+        let mut v = |n: usize| -> Vec<f64> {
+            let all = (at..at + n).map(|i| values.get(i).copied().unwrap_or(0.0));
+            at += n;
+            all.collect()
+        };
+        for op in &self.ops {
+            let a = match (op >> 4) & 15 {
+                0 => {
+                    let s = v(3);
+                    Affine([
+                        [s[0], 0.0, 0.0, 0.0],
+                        [0.0, s[1], 0.0, 0.0],
+                        [0.0, 0.0, s[2], 0.0],
+                    ])
+                }
+                1 => {
+                    let t = v(3);
+                    Affine([
+                        [1.0, 0.0, 0.0, t[0]],
+                        [0.0, 1.0, 0.0, t[1]],
+                        [0.0, 0.0, 1.0, t[2]],
+                    ])
+                }
+                2 => {
+                    let r = v(4);
+                    rotation([r[0], r[1], r[2]], r[3])
+                }
+                3 => {
+                    // Imath row-vector matrix, row major: transposed into column form.
+                    let e = v(16);
+                    Affine([
+                        [e[0], e[4], e[8], e[12]],
+                        [e[1], e[5], e[9], e[13]],
+                        [e[2], e[6], e[10], e[14]],
+                    ])
+                }
+                4 => rotation([1.0, 0.0, 0.0], v(1)[0]),
+                5 => rotation([0.0, 1.0, 0.0], v(1)[0]),
+                6 => rotation([0.0, 0.0, 1.0], v(1)[0]),
+                _ => return bad("unknown transform operation"),
+            };
+            // The first operation is the outermost.
+            m = m.then_after(&a);
+        }
+        Ok(m)
+    }
 }
 
 /// A rotation of `deg` degrees about `axis`.
@@ -531,72 +715,91 @@ pub struct RawMesh {
     pub moves: bool,
     /// A subdivision surface: its creases, corners and holes.
     pub smooth: Option<Creases>,
+    normals: Vec<[f32; 3]>,
+    /// sRGB, one for each point, corner or face.
+    colors: Vec<[u8; 4]>,
+    /// The number of its place among [`Found::places`].
+    place: usize,
+    shape: MeshAt,
 }
 
-/// One curve or set of points as stored (sample 0), in the archive's space.
+/// Where the shape of a mesh is in the file.
+#[derive(Clone, Debug)]
+struct MeshAt {
+    points: Property,
+    corners: Property,
+    counts: Property,
+}
+
+/// One set of curves or points as stored (sample 0).
 struct RawStrand {
     joined: bool,
-    at: Vec<[f64; 4]>,
+    place: usize,
+    props: Vec<Property>,
+}
+
+/// Where something is: a transform, or something that is not there at times.
+#[derive(Debug)]
+struct Place {
+    up: Option<usize>,
+    turn: Option<Turn>,
+    /// Whether it is seen: 0 not, 1 yes, else as what it is in.
+    seen: Option<Property>,
+    /// Where it is at first.
+    world: Affine,
+    /// It or something above it moves or comes and goes.
     moves: bool,
 }
 
 /// Everything a walk through an archive finds.
 struct Found {
+    places: Vec<Place>,
     meshes: Vec<RawMesh>,
     strands: Vec<RawStrand>,
     skipped: Vec<String>,
-    meta: String,
 }
 
 /// The polygon meshes and subdivision surfaces (sample 0) of an archive, the schemas of
 /// the other objects it holds (transforms excluded), and the archive's metadata.
 pub fn meshes(bytes: &[u8]) -> Result<(Vec<RawMesh>, Vec<String>, String)> {
-    let f = find(bytes)?;
-    Ok((f.meshes, f.skipped, f.meta))
+    let (r, top, meta) = Reader::open(bytes)?;
+    let f = find(&r, top)?;
+    Ok((f.meshes, f.skipped, meta))
 }
 
-/// The curves of an `AbcGeom_Curve` or the points of an `AbcGeom_Points`: where they are and
-/// how thick.
-fn strands(
-    r: &Reader,
-    geom: &Property,
-    joined: bool,
-    xf: &Affine,
-    moves: bool,
-    out: &mut Vec<RawStrand>,
-) -> Result<()> {
-    let gp = r.properties(Ogawa::group(geom.raw)?)?;
-    let find = |n: &str| gp.iter().find(|p| p.name == n);
+/// The curves of an `AbcGeom_Curve` or the points of an `AbcGeom_Points` as they are at the
+/// `nth` of their different samples: position and thickness.
+fn lines(r: &Reader, props: &[Property], joined: bool, nth: usize) -> Result<Vec<Vec<[f64; 4]>>> {
+    let find = |n: &str| props.iter().find(|p| p.name == n);
     let plain = |n: &str| find(n).filter(|p| p.kind != Kind::Compound);
     let Some(pp) = find("P") else {
-        return Ok(());
+        return Ok(Vec::new());
     };
-    let flat = r.f32s(pp)?;
-    let widths = match plain(if joined { "width" } else { ".widths" }) {
-        Some(w) => r.f64s(w)?,
+    // What does not change is there once.
+    let own = |p: &Property| if p.moves { nth } else { 0 };
+    let flat = r.threes(pp, own(pp))?;
+    let name = if joined { "width" } else { ".widths" };
+    let widths = match find(name) {
+        Some(w) if w.kind == Kind::Compound => r.spread(w)?.into_iter().map(f64::from).collect(),
+        Some(w) => r.f64s(w, own(w))?,
         None => Vec::new(),
     };
-    let size = xf.det().abs().cbrt() / 2.0;
-    let n = flat.len() / 3;
-    let points: Vec<[f64; 4]> = flat
-        .chunks_exact(3)
-        .enumerate()
+    let n = flat.len();
+    let points: Vec<[f64; 4]> = (flat.iter().enumerate())
         .map(|(i, p)| {
-            let [x, y, z] = xf.exact([p[0], p[1], p[2]].map(f64::from));
-            let w = if widths.len() == n { widths[i] } else { 0.0 };
-            [x, y, z, w * size]
+            let [x, y, z] = p.map(f64::from);
+            let w = match widths.len() {
+                1 => widths[0],
+                k if k == n => widths[i],
+                _ => 0.0,
+            };
+            [x, y, z, w / 2.0]
         })
         .collect();
-    let moves = moves || pp.moves;
     if !joined {
-        out.push(RawStrand {
-            joined,
-            at: points,
-            moves,
-        });
-        return Ok(());
+        return Ok(vec![points]);
     }
-    let ints = |n: &str| plain(n).map(|p| r.ints(p)).transpose();
+    let ints = |n: &str| plain(n).map(|p| r.ints(p, own(p))).transpose();
     let counts = ints("nVertices")?.unwrap_or_else(|| vec![n as i64]);
     let kind = ints("curveBasisAndType")?.unwrap_or_default();
     let kind = |i: usize| kind.get(i).copied().unwrap_or(0);
@@ -612,10 +815,11 @@ fn strands(
         _ => None,
     };
     let orders = ints(".orders")?.unwrap_or_default();
-    let knots = plain(".knots").map(|p| r.f64s(p)).transpose()?;
+    let knots = plain(".knots").map(|p| r.f64s(p, own(p))).transpose()?;
     let knots = knots.unwrap_or_default();
     let steps = curve::steps(n);
     let (mut start, mut knot) = (0usize, 0usize);
+    let mut out = Vec::new();
     for (nth, c) in counts.into_iter().enumerate() {
         let count = usize::try_from(c).unwrap_or(0);
         let Some(own) = points.get(start..start.saturating_add(count)) else {
@@ -633,19 +837,113 @@ fn strands(
         if kind(0) == 1 && wrap == Wrap::Closed {
             at.extend(at.first().copied());
         }
-        out.push(RawStrand { joined, at, moves });
+        out.push(at);
     }
-    Ok(())
+    Ok(out)
 }
 
-fn find(bytes: &[u8]) -> Result<Found> {
-    let (r, top, meta) = Reader::open(bytes)?;
-    let mut lines = Vec::new();
-    let mut out = Vec::new();
-    let mut skipped: Vec<String> = Vec::new();
-    let mut stack = vec![(top, Affine::IDENTITY, String::new(), 0usize, false)];
+/// The colours of a surface: the first there are among what a program has added to it.
+fn colours(r: &Reader, geom: &[Property]) -> Result<Vec<[u8; 4]>> {
+    let Some(own) = r.within(geom, ".arbGeomParams")? else {
+        return Ok(Vec::new());
+    };
+    let rgb = |p: &&Property| {
+        p.meta.contains("interpretation=rgb") || matches!(&*p.name, "Cs" | "Cd" | "Col")
+    };
+    let Some(p) = own.iter().find(rgb) else {
+        return Ok(Vec::new());
+    };
+    let values = match p.kind {
+        Kind::Compound => r.within(&own, &p.name)?.unwrap_or_default(),
+        _ => vec![p.clone()],
+    };
+    let width = values
+        .iter()
+        .find(|p| p.name != ".indices")
+        .map_or(0, |p| p.extent);
+    // Whole numbers are not colours this knows.
+    let all = r.spread(p).unwrap_or_default();
+    let one = |c: &[f32]| {
+        let [x, y, z] = [c[0], c[1], c[2]].map(linear_to_srgb8);
+        let a = c
+            .get(3)
+            .map_or(255, |a| (a.clamp(0.0, 1.0) * 255.0).round() as u8);
+        [x, y, z, a]
+    };
+    Ok(match width {
+        3 | 4 => all.chunks_exact(width).map(one).collect(),
+        _ => Vec::new(),
+    })
+}
+
+/// A mesh with the `.geom` properties `gp`, at `place`.
+fn mesh(
+    r: &Reader,
+    gp: &[Property],
+    round: bool,
+    path: &str,
+    (place, at): (usize, &Place),
+) -> Result<Option<RawMesh>> {
+    let find = |n: &str| gp.iter().find(|p| p.name == n);
+    let (Some(points), Some(corners), Some(counts)) =
+        (find("P"), find(".faceIndices"), find(".faceCounts"))
+    else {
+        return Ok(None);
+    };
+    let ints = |n: &str| find(n).map_or(Ok(Vec::new()), |p| r.u32s(p, 0));
+    let reals = |n: &str| find(n).map_or(Ok(Vec::new()), |p| r.f64s(p, 0));
+    let flat = find(".scheme")
+        .and_then(|p| r.raw(p, 0).ok())
+        .is_some_and(|s| s.starts_with(b"bilinear"));
+    let smooth = match round && !flat {
+        true => Some(Creases {
+            runs: ints(".creaseIndices")?,
+            lengths: ints(".creaseLengths")?,
+            sharpness: reals(".creaseSharpnesses")?,
+            corners: ints(".cornerIndices")?,
+            corner_sharpness: reals(".cornerSharpnesses")?,
+            holes: ints(".holes")?,
+            round: ints(".interpolateBoundary")?.first() == Some(&2),
+        }),
+        false => None,
+    };
+    let normals = find("N").map(|p| r.spread(p)).transpose();
+    let normals = normals.unwrap_or_default().unwrap_or_default();
+    Ok(Some(RawMesh {
+        path: path.to_owned(),
+        positions: r.threes(points, 0)?,
+        counts: r.u32s(counts, 0)?,
+        indices: r.u32s(corners, 0)?,
+        transform: at.world.0,
+        moves: at.moves || points.moves || corners.moves,
+        smooth,
+        normals: normals.as_chunks::<3>().0.to_vec(),
+        colors: colours(r, gp)?,
+        place,
+        shape: MeshAt {
+            points: points.clone(),
+            corners: corners.clone(),
+            counts: counts.clone(),
+        },
+    }))
+}
+
+fn find(r: &Reader, top: u64) -> Result<Found> {
+    let mut out = Found {
+        places: vec![Place {
+            up: None,
+            turn: None,
+            seen: None,
+            world: Affine::IDENTITY,
+            moves: false,
+        }],
+        meshes: Vec::new(),
+        strands: Vec::new(),
+        skipped: Vec::new(),
+    };
+    let mut stack = vec![(top, 0usize, String::new(), 0usize)];
     let mut visited = 0usize;
-    while let Some((g, parent, path, depth, moved)) = stack.pop() {
+    while let Some((g, up, path, depth)) = stack.pop() {
         if depth > MAX_DEPTH {
             continue;
         }
@@ -660,133 +958,80 @@ fn find(bytes: &[u8]) -> Result<Found> {
                 .find(|(k, _)| k == "schema")
                 .map(|(_, v)| v)
                 .unwrap_or_default();
-            let kids = r.o.children(cg)?;
-            let props = match kids.first() {
-                Some(p) if p & DATA_BIT == 0 => r.properties(*p)?,
-                _ => Vec::new(),
+            let props = r.own(cg)?;
+            let turn = match schema.starts_with("AbcGeom_Xform") {
+                true => Turn::of(r, &props)?,
+                false => None,
             };
-            let mut world = parent;
-            let mut moves = moved;
-            if schema.starts_with("AbcGeom_Xform") {
-                let (local, inherits) = xform(&r, &props)?;
-                world = if inherits {
-                    parent.then_after(&local)
-                } else {
-                    local
+            let seen = props
+                .iter()
+                .find(|p| p.name == "visible" && p.kind != Kind::Compound);
+            let mut place = up;
+            if turn.is_some() || seen.is_some() {
+                let above = &out.places[up];
+                let world = match &turn {
+                    Some(t) if t.inherits => above.world.then_after(&t.affine(&t.values)?),
+                    Some(t) => t.affine(&t.values)?,
+                    None => above.world,
                 };
-                moves |= turns(&r, &props);
-            } else if schema.starts_with("AbcGeom_PolyMesh") || schema.starts_with("AbcGeom_SubD") {
-                if let Some(geom) = props.iter().find(|p| p.name == ".geom") {
-                    let gp = r.properties(Ogawa::group(geom.raw)?)?;
-                    let find = |n: &str| gp.iter().find(|p| p.name == n);
-                    if let (Some(pp), Some(fi), Some(fc)) =
-                        (find("P"), find(".faceIndices"), find(".faceCounts"))
-                    {
-                        let flat = r.f32s(pp)?;
-                        let to_u32 = |v: Vec<i64>| -> Vec<u32> {
-                            v.into_iter()
-                                .map(|x| u32::try_from(x).unwrap_or(u32::MAX))
-                                .collect()
-                        };
-                        let ints = |n: &str| -> Result<Vec<u32>> {
-                            find(n).map_or(Ok(Vec::new()), |p| Ok(to_u32(r.ints(p)?)))
-                        };
-                        let reals = |n: &str| find(n).map_or(Ok(Vec::new()), |p| r.f64s(p));
-                        let flat_scheme = find(".scheme")
-                            .and_then(|p| r.sample0(p).ok())
-                            .is_some_and(|s| s.starts_with(b"bilinear"));
-                        let smooth = match schema.starts_with("AbcGeom_SubD") && !flat_scheme {
-                            true => Some(Creases {
-                                runs: ints(".creaseIndices")?,
-                                lengths: ints(".creaseLengths")?,
-                                sharpness: reals(".creaseSharpnesses")?,
-                                corners: ints(".cornerIndices")?,
-                                corner_sharpness: reals(".cornerSharpnesses")?,
-                                holes: ints(".holes")?,
-                                round: ints(".interpolateBoundary")?.first() == Some(&2),
-                            }),
-                            false => None,
-                        };
-                        out.push(RawMesh {
-                            path: path.clone(),
-                            positions: flat.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
-                            counts: to_u32(r.ints(fc)?),
-                            indices: to_u32(r.ints(fi)?),
-                            transform: world.0,
-                            moves: moves || pp.moves,
-                            smooth,
-                        });
-                    }
-                }
-            } else if let Some(geom) = props.iter().find(|p| p.name == ".geom")
-                && (schema.starts_with("AbcGeom_Curve") || schema.starts_with("AbcGeom_Points"))
-            {
-                let joined = schema.starts_with("AbcGeom_Curve");
-                strands(&r, geom, joined, &world, moves, &mut lines)?;
-            } else if !schema.is_empty() && !skipped.contains(&schema) {
-                skipped.push(schema.clone());
+                let own = turn.as_ref().is_some_and(|t| t.moves.is_some());
+                place = out.places.len();
+                out.places.push(Place {
+                    up: Some(up),
+                    moves: above.moves || own || seen.is_some_and(|p| p.moves),
+                    turn,
+                    seen: seen.cloned(),
+                    world,
+                });
             }
-            stack.push((cg, world, path, depth + 1, moves));
+            let geom = r.within(&props, ".geom")?;
+            let is = |what: &str| {
+                schema
+                    .strip_prefix("AbcGeom_")
+                    .is_some_and(|s| s.starts_with(what))
+            };
+            match geom {
+                Some(gp) if is("PolyMesh") || is("SubD") => {
+                    let at = (place, &out.places[place]);
+                    out.meshes.extend(mesh(r, &gp, is("SubD"), &path, at)?);
+                }
+                Some(gp) if is("Curve") || is("Points") => out.strands.push(RawStrand {
+                    joined: is("Curve"),
+                    place,
+                    props: gp,
+                }),
+                // Names for some of the faces of a mesh.
+                _ if is("Xform") || is("PolyMesh") || is("SubD") || is("FaceSet") => {}
+                _ if !schema.is_empty() && !out.skipped.contains(&schema) => {
+                    out.skipped.push(schema.clone());
+                }
+                _ => {}
+            }
+            stack.push((cg, place, path, depth + 1));
         }
     }
-    Ok(Found {
-        meshes: out,
-        strands: lines,
-        skipped,
-        meta,
-    })
+    Ok(out)
 }
 
-/// Reads sample 0 of every polygon mesh and subdivision surface, placed by its transforms.
+/// Reads every polygon mesh and subdivision surface, curve and set of points, placed by its
+/// transforms.
 pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
-    let Found {
-        meshes,
-        strands,
-        skipped,
-        meta,
-    } = find(bytes)?;
-    if meshes.is_empty() && strands.is_empty() {
-        return Err(Error::Unsupported(if skipped.is_empty() {
+    let (r, top, meta) = Reader::open(bytes)?;
+    let found = find(&r, top)?;
+    if found.meshes.is_empty() && found.strands.is_empty() {
+        return Err(Error::Unsupported(if found.skipped.is_empty() {
             "this Alembic archive holds no geometry".into()
         } else {
             format!(
                 "this Alembic archive holds no geometry to show, only {}",
-                skipped.join(", ")
+                found.skipped.join(", ")
             )
         }));
     }
     let mut b = Builder::new(limits);
-    for m in &meshes {
-        let mut poly = Poly::new(&m.positions, &m.counts, &m.indices);
-        // Alembic faces wind clockwise.
-        poly.clockwise = true;
-        match &m.smooth {
-            Some(creases) => emit_smooth(&mut b, &poly, creases, &Affine(m.transform))?,
-            None => emit(&mut b, &poly, &Affine(m.transform))?,
-        }
-    }
-    for s in &strands {
-        let wide = s.at.iter().any(|p| p[3] > 0.0);
-        b.strokes.add(Strand {
-            joined: s.joined,
-            at: s
-                .at
-                .iter()
-                .map(|p| b.near.place([p[0], p[1], p[2]]))
-                .collect(),
-            colors: Vec::new(),
-            radii: match wide {
-                true => s.at.iter().map(|p| p[3].max(0.0) as f32).collect(),
-                false => Vec::new(),
-            },
-            base: PLAIN,
-        });
-    }
-    for s in skipped {
+    moves::build(&r, &found, &mut b)?;
+    for s in found.skipped {
         b.note(format!("{s} objects are not drawn"));
-    }
-    if meshes.iter().any(|m| m.moves) || strands.iter().any(|s| s.moves) {
-        b.note(crate::STILL);
     }
     let mut m = b.finish()?;
     m.up = Up::Y;
@@ -801,6 +1046,41 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         .map(|(_, v)| v.clone())
         .filter(|s| !s.is_empty() && s != "unknown");
     Ok(m)
+}
+
+/// Adds a mesh, as something at `xf`.
+fn put(b: &mut Builder, m: &RawMesh, xf: &Affine) -> Result<()> {
+    let poly = poly(m);
+    match &m.smooth {
+        Some(creases) => emit_smooth(b, &poly, creases, xf),
+        None => emit(b, &poly, xf),
+    }
+}
+
+fn poly(m: &RawMesh) -> Poly<'_> {
+    let mut poly = Poly::new(&m.positions, &m.counts, &m.indices);
+    // Alembic faces wind clockwise.
+    poly.clockwise = true;
+    let n = |len: usize| (len == m.indices.len(), len == m.positions.len());
+    poly.normals = match n(m.normals.len()) {
+        (true, _) => Attr::Corner(&m.normals),
+        (_, true) => Attr::Vertex(&m.normals),
+        _ => Attr::None,
+    };
+    poly.colors = match n(m.colors.len()) {
+        (true, _) => Attr::Corner(&m.colors),
+        (_, true) => Attr::Vertex(&m.colors),
+        _ if m.colors.len() == m.counts.len() => Attr::Face(&m.colors),
+        _ if m.colors.len() == 1 => Attr::Constant(m.colors[0]),
+        _ => Attr::None,
+    };
+    if m.normals.is_empty() || m.positions.is_empty() {
+        poly.normals = Attr::None;
+    }
+    if m.colors.is_empty() {
+        poly.colors = Attr::None;
+    }
+    poly
 }
 
 /// A generated archive for tests elsewhere ([`crate::fixtures::alembic`]).
@@ -835,18 +1115,34 @@ pub mod fixture {
         }
         /// A one-sample property (`kind` 1 scalar, 2 array) of `pod` with `extent`.
         fn prop(&mut self, kind: u32, name: &str, pod: u32, extent: u32, values: &[u8]) -> Prop {
-            let mut sample = vec![0u8; 16];
-            sample.extend_from_slice(values);
-            let s = self.data(&sample);
-            let g = if kind == 2 {
-                let dims = self.data(&[]);
-                self.group(&[s, dims])
-            } else {
-                self.group(&[s])
-            };
-            let info: u32 = kind | (pod << 4) | (extent << 12);
+            self.moving(kind, name, pod, extent, &[values.to_vec()])
+        }
+        /// The same with several samples, at the times of the second list.
+        fn moving(
+            &mut self,
+            kind: u32,
+            name: &str,
+            pod: u32,
+            extent: u32,
+            values: &[Vec<u8>],
+        ) -> Prop {
+            let mut kids = Vec::new();
+            for v in values {
+                let mut sample = vec![0u8; 16];
+                sample.extend_from_slice(v);
+                kids.push(self.data(&sample));
+                if kind == 2 {
+                    kids.push(self.data(&[]));
+                }
+            }
+            let g = self.group(&kids);
+            let timed = u32::from(values.len() > 1) << 8;
+            let info: u32 = kind | (pod << 4) | timed | (extent << 12);
             let mut h = info.to_le_bytes().to_vec();
-            h.push(1); // samples
+            h.push(values.len() as u8);
+            if timed != 0 {
+                h.push(1);
+            }
             h.push(name.len() as u8);
             h.extend_from_slice(name.as_bytes());
             (g, h)
@@ -866,7 +1162,15 @@ pub mod fixture {
             let v = self.data(&1i32.to_le_bytes());
             let lib = self.data(&10703i32.to_le_bytes());
             let meta = self.data(b"_ai_Application=Specular test");
-            let ts = self.data(&[]);
+            // One a second, and one every tenth from one second on.
+            let mut times = Vec::new();
+            for (cycle, start) in [(1.0f64, 0.0f64), (0.1, 1.0)] {
+                times.extend_from_slice(&3u32.to_le_bytes());
+                times.extend_from_slice(&cycle.to_le_bytes());
+                times.extend_from_slice(&1u32.to_le_bytes());
+                times.extend_from_slice(&start.to_le_bytes());
+            }
+            let ts = self.data(&times);
             let idx = self.data(&[]);
             let root = self.group(&[v, lib, top, meta, ts, idx]);
             self.d[8..16].copy_from_slice(&root.to_le_bytes());
@@ -927,6 +1231,123 @@ pub mod fixture {
         w.finish(top)
     }
 
+    /// An archive in which everything there is moves over two tenths of a second: `/xf` turns
+    /// half round z and goes 10 up, on it `/xf/quad` whose points spread and `/xf/ghost` that
+    /// comes at the second sample; `/drop` whose faces change, `/line` and `/dots`.
+    pub fn moving_archive() -> Vec<u8> {
+        let mut w = W {
+            d: b"Ogawa\xff\x00\x01\0\0\0\0\0\0\0\0".to_vec(),
+        };
+        let floats = |v: &[f32]| le(v, f32::to_le_bytes);
+        let ints = |v: &[i32]| le(v, i32::to_le_bytes);
+        let square =
+            |s: f32, x: f32| -> [f32; 12] { [x, 0., 0., x + s, 0., 0., x + s, s, 0., x, s, 0.] };
+        let object = |w: &mut W, props: Vec<Prop>, more: Vec<Prop>| {
+            let geom = w.compound(&props);
+            let mut own = vec![(geom, W::compound_header(".geom"))];
+            own.extend(more);
+            let own = w.compound(&own);
+            let none = w.data(&[0u8; 32]);
+            w.group(&[own, none])
+        };
+        let mesh = |w: &mut W, points: &[[f32; 12]], more: Vec<Prop>| {
+            let own: Vec<Vec<u8>> = points.iter().map(|p| floats(p)).collect();
+            let props = vec![
+                w.moving(2, "P", 10, 3, &own),
+                w.prop(2, ".faceIndices", 6, 1, &ints(&[0, 1, 2, 3])),
+                w.prop(2, ".faceCounts", 6, 1, &ints(&[4])),
+            ];
+            object(w, props, more)
+        };
+        let quad = mesh(
+            &mut w,
+            &[square(1.0, 1.0), square(1.0, 1.0), square(2.0, 1.0)],
+            vec![],
+        );
+        let seen = w.moving(1, "visible", 2, 1, &[vec![0], vec![1], vec![255]]);
+        let ghost = mesh(&mut w, &[square(1.0, 5.0)], vec![seen]);
+        let ops = w.prop(1, ".ops", 1, 2, &[0x10, 0x60]);
+        let turn = |up: f64, by: f64| le(&[0.0, 0.0, up, by], f64::to_le_bytes);
+        let steps = [turn(0.0, 0.0), turn(5.0, 90.0), turn(10.0, 180.0)];
+        let vals = w.moving(1, ".vals", 11, 4, &steps);
+        let xform = w.compound(&[ops, vals]);
+        let props = w.compound(&[(xform, W::compound_header(".xform"))]);
+        let listed = |all: &[(&str, &str)]| {
+            let own = |(n, s): &(&str, &str)| {
+                let mut h = object_header(n, s);
+                h.truncate(h.len() - 32);
+                h
+            };
+            let mut h: Vec<u8> = all.iter().flat_map(own).collect();
+            h.extend_from_slice(&[0; 32]);
+            h
+        };
+        let kids = [
+            ("quad", "AbcGeom_PolyMesh_v1"),
+            ("ghost", "AbcGeom_PolyMesh_v1"),
+        ];
+        let heads = w.data(&listed(&kids));
+        let xf = w.group(&[props, quad, ghost, heads]);
+
+        let small = [100f32, 0., 0., 101., 0., 0., 100., 1., 0.];
+        let props = vec![
+            w.moving(
+                2,
+                "P",
+                10,
+                3,
+                &[floats(&small), floats(&square(3.0, 100.0))],
+            ),
+            w.moving(
+                2,
+                ".faceIndices",
+                6,
+                1,
+                &[ints(&[0, 1, 2]), ints(&[0, 1, 2, 3])],
+            ),
+            w.moving(2, ".faceCounts", 6, 1, &[ints(&[3]), ints(&[4])]),
+        ];
+        let drop = object(&mut w, props, vec![]);
+
+        let lines = [
+            [200f32, 0., 0., 200., 0., 10.],
+            [200., 0., 0., 210., 0., 0.],
+        ];
+        let props = vec![
+            w.moving(2, "P", 10, 3, &[floats(&lines[0]), floats(&lines[1])]),
+            w.prop(2, "nVertices", 6, 1, &ints(&[2])),
+            w.prop(1, "curveBasisAndType", 1, 4, &[1, 0, 0, 0]),
+            w.prop(2, "width", 10, 1, &floats(&[0.2])),
+        ];
+        let line = object(&mut w, props, vec![]);
+
+        let one = [300f32, 0., 0.];
+        let two = [300f32, 0., 5., 308., 0., 0.];
+        let ids = |v: &[u64]| le(v, u64::to_le_bytes);
+        let props = vec![
+            w.moving(
+                2,
+                "P",
+                10,
+                3,
+                &[floats(&one), floats(&two), floats(&[308.0, 0.0, 5.0])],
+            ),
+            w.moving(2, ".pointIds", 7, 1, &[ids(&[7]), ids(&[7, 9]), ids(&[9])]),
+            w.prop(2, ".widths", 10, 1, &floats(&[0.2])),
+        ];
+        let dots = object(&mut w, props, vec![]);
+
+        let none = w.compound(&[]);
+        let heads = w.data(&listed(&[
+            ("xf", "AbcGeom_Xform_v3"),
+            ("drop", "AbcGeom_PolyMesh_v1"),
+            ("line", "AbcGeom_Curve_v2"),
+            ("dots", "AbcGeom_Points_v1"),
+        ]));
+        let top = w.group(&[none, xf, drop, line, dots, heads]);
+        w.finish(top)
+    }
+
     /// An archive of a straight curve, a cubic one that is given as its four points only
     /// (no basis or knots: its points are joined), and two points.
     pub fn strand_archive() -> Vec<u8> {
@@ -959,7 +1380,7 @@ pub mod fixture {
 
 #[cfg(test)]
 mod tests {
-    use super::fixture::quad_archive;
+    use super::fixture::{moving_archive, quad_archive};
     use super::*;
 
     #[test]
@@ -989,12 +1410,65 @@ mod tests {
     }
 
     #[test]
+    fn everything_that_moves() {
+        let d = moving_archive();
+        let mut m = read(&d, &Limits::default()).unwrap();
+        assert_eq!(m.notes, Vec::<String>::new());
+        let clips = &m.motion.as_ref().unwrap().clips;
+        assert_eq!(clips.len(), 1);
+        assert_eq!(clips[0].start, 1.0);
+        assert!((clips[0].length() - 0.2).abs() < 1e-5);
+        // What is there between two places on x, as whole numbers; points and lines without
+        // their thickness.
+        let thick = m.positions.iter().map(|p| 300.0 - p[0]);
+        let thick = thick.filter(|x| *x < 50.0).fold(0.0, f32::max);
+        let around = |m: &Mesh, x: std::ops::Range<f32>| {
+            let mut b = crate::Bounds::EMPTY;
+            for t in m.indices.as_chunks::<3>().0 {
+                let t = t.map(|i| m.positions[i as usize]);
+                if t.iter().all(|p| x.contains(&p[0])) && t[0] != t[1] {
+                    t.iter().for_each(|p| b.add(*p));
+                }
+            }
+            let less = if x.start > 250.0 { thick } else { 0.0 };
+            let whole = |v: f32| if v.is_finite() { v.round() as i32 } else { -99 };
+            [
+                b.min.map(|v| whole(v + less)),
+                b.max.map(|v| whole(v - less)),
+            ]
+        };
+        let near = -50.0..50.0;
+        assert_eq!(around(&m, near.clone()), [[1, 0, 0], [2, 1, 0]]);
+        assert_eq!(around(&m, 90.0..110.0), [[100, 0, 0], [101, 1, 0]]);
+        assert_eq!(around(&m, 195.0..220.0), [[200, 0, 0], [200, 0, 10]]);
+        assert_eq!(around(&m, 295.0..320.0), [[300, 0, 0], [300, 0, 0]]);
+        m.move_to(Some(0), 0.05);
+        // An eighth of a turn, half way to where it is next.
+        let b = around(&m, near.clone());
+        assert!([[2, 2], [3, 3]].contains(&[b[0][2], b[1][2]]), "{b:?}");
+        m.move_to(Some(0), 0.1);
+        assert_eq!(around(&m, near.clone()), [[-1, 1, 5], [0, 6, 5]]);
+        assert_eq!(around(&m, 90.0..110.0), [[100, 0, 0], [103, 3, 0]]);
+        assert_eq!(around(&m, 195.0..220.0), [[200, 0, 0], [210, 0, 0]]);
+        assert_eq!(around(&m, 295.0..320.0), [[300, 0, 0], [308, 0, 5]]);
+        m.move_to(Some(0), 0.2);
+        assert_eq!(around(&m, near), [[-6, -2, 10], [-1, 0, 10]]);
+        assert_eq!(around(&m, 295.0..320.0), [[308, 0, 5], [308, 0, 5]]);
+        // Damage makes nothing worse than an error.
+        for i in (16..d.len()).step_by(7) {
+            let mut x = d.clone();
+            x[i] ^= 0x5A;
+            let _ = read(&x, &Limits::default());
+        }
+        for n in (0..d.len()).step_by(11) {
+            let _ = read(&d[..n], &Limits::default());
+        }
+    }
+
+    #[test]
     fn refusals_and_damage() {
         let hdf5 = b"\x89HDF\r\n\x1a\n\0\0\0\0\0\0\0\0";
-        assert!(matches!(
-            read(hdf5, &Limits::default()),
-            Err(Error::Unsupported(_))
-        ));
+        assert!(read(hdf5, &Limits::default()).is_err());
         let d = quad_archive();
         for n in 0..d.len() {
             let _ = read(&d[..n], &Limits::default());

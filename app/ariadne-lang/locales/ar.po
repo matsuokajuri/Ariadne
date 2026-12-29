@@ -2694,14 +2694,6 @@ msgid "未加载贴图"
 msgstr "لم تُحمَّل الإكساءات"
 
 #: ariadne-read/src/partial.rs
-msgid "动态模型，仅显示第一帧"
-msgstr "نموذج متحرك، المعروض هو الإطار الأول فقط"
-
-#: ariadne-read/src/partial.rs
-msgid "不支持播放动作，仅显示骨架"
-msgstr "تشغيل الحركة غير مدعوم. المعروض هو الهيكل العظمي فقط"
-
-#: ariadne-read/src/partial.rs
 msgid "仅含动作数据，显示为骨架"
 msgstr "يحتوي على بيانات حركة فقط، ويُعرض كهيكل عظمي"
 
@@ -2916,6 +2908,10 @@ msgstr "بعض المكوّنات بلا تعريف ولم تظهر"
 #: ariadne-read/src/partial.rs
 msgid "{n} 个元件缺少定义，未显示"
 msgstr "مكوّنات بلا تعريف ولم تظهر: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分动画未显示"
+msgstr "لم تُعرض بعض الحركات"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -5297,6 +5293,10 @@ msgstr "قطع من اليمين إلى اليسار"
 msgctxt "剖切"
 msgid "前后剖切"
 msgstr "قطع من الأمام إلى الخلف"
+
+#: ariadne/src/scene.rs
+msgid "动画 {n}"
+msgstr "الحركة {n}"
 
 #: ariadne/src/seek.rs
 msgid "正在查找…"

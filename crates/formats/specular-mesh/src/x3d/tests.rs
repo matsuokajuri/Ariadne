@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::*;
-use crate::NoResolver;
+use crate::{MeshFormat, NoResolver};
 
 struct Files(HashMap<&'static str, Vec<u8>>);
 
@@ -705,4 +705,57 @@ fn pixel_textures() {
         let m = vrml(&src).unwrap();
         assert!(m.images.is_empty(), "{bad}");
     }
+}
+
+#[test]
+fn interpolators_move_what_they_are_routed_to() {
+    let read = |d: &[u8], format| crate::read(format, d, &NoResolver, &Limits::default()).unwrap();
+    let mut m = read(include_bytes!("moves.wrl"), MeshFormat::Vrml);
+    let clips = &m.motion.as_ref().unwrap().clips;
+    let names: Vec<_> = clips.iter().map(|c| (&*c.name, c.length())).collect();
+    // One goes round by itself; the other waits for something.
+    assert_eq!(names, [("C", 2.0), ("Clock", 4.0)]);
+    let within = |m: &Mesh, x: std::ops::Range<f32>| {
+        let mut b = crate::Bounds::EMPTY;
+        for p in m.positions.iter().filter(|p| x.contains(&p[0])) {
+            b.add(*p);
+        }
+        b
+    };
+    let near = |a: [f32; 3], b: [f32; 3]| a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1e-3);
+    // The arm has no size yet.
+    assert!(near(within(&m, 5.0..19.0).size(), [0.0; 3]));
+    m.move_to(Some(0), 0.5);
+    let b = within(&m, -2.0..2.0);
+    assert!(
+        near(b.min, [-1.0, 1.0, -1.0]) && near(b.max, [1.0, 3.0, 1.0]),
+        "{b:?}"
+    );
+    m.move_to(Some(1), 4.0);
+    // Two from its centre, twice as large, a quarter round.
+    let b = within(&m, 5.0..19.0);
+    assert!(
+        near(b.min, [9.0, 3.0, -1.0]) && near(b.max, [11.0, 5.0, 1.0]),
+        "{b:?}"
+    );
+    let bent = |m: &Mesh| {
+        let own = m
+            .positions
+            .iter()
+            .zip(&m.normals)
+            .filter(|(p, _)| p[0] > 19.0);
+        own.map(|(p, n)| (*p, *n)).collect::<Vec<_>>()
+    };
+    let b = bent(&m);
+    assert!(b.iter().any(|(p, _)| near(*p, [20.0, 0.0, 2.0])), "{b:?}");
+    assert!(b.iter().all(|(_, n)| near(*n, [0.0, -1.0, 0.0])), "{b:?}");
+    m.move_to(None, 0.0);
+    assert!(bent(&m).iter().all(|(_, n)| near(*n, [0.0, 0.0, 1.0])));
+
+    let mut m = read(include_bytes!("moves.x3d"), MeshFormat::X3d);
+    let size = |m: &Mesh| within(m, -9.0..99.0).max[0];
+    assert!((size(&m) - 1.0).abs() < 1e-6);
+    m.move_to(Some(0), 1.5);
+    assert!((size(&m) - 12.0).abs() < 1e-6);
+    assert!((within(&m, -9.0..5.0).max[0] - 0.5).abs() < 1e-6);
 }

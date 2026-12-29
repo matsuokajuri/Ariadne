@@ -92,7 +92,7 @@ fn points3(sc: &Scene, n: u32, field: &str) -> Vec<[f32; 3]> {
         .collect()
 }
 
-fn coords(sc: &Scene, g: u32) -> Vec<[f32; 3]> {
+pub(super) fn coords(sc: &Scene, g: u32) -> Vec<[f32; 3]> {
     match sc.node(g, "coord") {
         Some(c) if matches!(sc.kind(c), "Coordinate" | "CoordinateDouble") => {
             points3(sc, c, "point")
@@ -336,6 +336,36 @@ fn spread(pos: &[[f32; 3]], look: &Look) -> Own<[f32; 2]> {
             .map(|p| uv_of([of(p, s), of(p, t)], look.tex))
             .collect(),
     )
+}
+
+/// Which of its points each line or set of points of a geometry goes through; None for one
+/// that is no such thing or has them otherwise.
+pub(super) fn runs(sc: &Scene, g: u32, n: usize) -> Option<Vec<Vec<u32>>> {
+    let all = n as u32;
+    let mut runs: Vec<Vec<u32>> = match sc.kind(g) {
+        "PointSet" => return Some(vec![(0..all).collect()]),
+        "LineSet" => {
+            let mut start = 0u32;
+            let mut run = |n: i64| {
+                let from = start;
+                start = start.saturating_add(u32::try_from(n).unwrap_or(0));
+                (from..start.min(all)).collect()
+            };
+            let counts = sc.ints(g, "vertexCount");
+            counts.iter().map(|n| run(*n)).collect()
+        }
+        "IndexedLineSet" => {
+            let index = sc.ints(g, "coordIndex");
+            let own = |run: &[i64]| {
+                let sound = run.iter().filter_map(|i| u32::try_from(*i).ok());
+                sound.filter(|i| *i < all).collect()
+            };
+            index.split(|&i| i < 0).map(own).collect()
+        }
+        _ => return None,
+    };
+    runs.retain(|r| r.len() > 1);
+    Some(runs)
 }
 
 /// Lines and points.

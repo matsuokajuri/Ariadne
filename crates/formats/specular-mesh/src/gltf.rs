@@ -2,17 +2,19 @@
 //! `.glb` (the binary container: a JSON chunk and a BIN chunk). The default scene's node
 //! tree is walked with its transforms; triangle primitives (lists, strips, fans) give
 //! positions, normals, `TEXCOORD_0` and `COLOR_0`; materials give `baseColorFactor` and the
-//! base-colour texture. Points and lines become thin solids ([`crate::strokes`]), morph
-//! targets and skins are shown in their rest pose. Meshopt-compressed buffer views
+//! base-colour texture. Points and lines become thin solids ([`crate::strokes`]). Skins,
+//! morph targets and animations become the model's [`crate::Motion`]. Meshopt-compressed buffer views
 //! (`EXT_meshopt_compression`, `KHR_meshopt_compression`, [`crate::meshopt`]) are decoded up
 //! front, Draco-compressed primitives ([`crate::draco`]) as they are met.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::builder::{Affine, Builder, apply3, linear_to_srgb8};
+use crate::motion::{Clip, Hold, How, Keys, Local, Motion, Part, Piece, Shape, Skin, Track};
 use crate::strokes::PLAIN;
 use crate::{
     Alpha, Error, ImageData, Limits, Material, Mesh, Resolver, Result, Unit, Up, bad, draco,
@@ -278,21 +280,25 @@ fn read_doc(
         skipped_modes: false,
         packed: HashMap::new(),
         failed: None,
+        rig: points.is_none().then(|| Rig::of(&doc)).flatten(),
         points,
     };
     let mut drawn = false;
     if nodes.is_empty() && scene.is_none() {
         // Meshes but no nodes: each mesh once, untransformed.
         for m in 0..arr(&doc, "meshes").len() {
-            mesh(&d, &mut b, &mut state, resolver, m, root)?;
+            mesh(&d, &mut b, &mut state, resolver, m, root, None)?;
             drawn = true;
         }
     }
     // Depth-first with an explicit stack; visits are capped so cycles cannot loop.
-    let mut stack: Vec<(usize, Affine, u32)> =
-        roots.into_iter().rev().map(|r| (r, *root, 0)).collect();
+    let mut stack: Vec<(usize, Affine, u32, Option<Held>)> = roots
+        .into_iter()
+        .rev()
+        .map(|r| (r, *root, 0, None))
+        .collect();
     let mut visits = 0usize;
-    while let Some((n, parent, depth)) = stack.pop() {
+    while let Some((n, parent, depth, above)) = stack.pop() {
         visits += 1;
         if visits > MAX_NODE_VISITS || depth > 128 {
             b.note_once("node tree too deep or cyclic; the rest is not shown");
@@ -300,8 +306,9 @@ fn read_doc(
         }
         let Some(node) = nodes.get(n) else { continue };
         let world = parent.then_after(&local(node));
+        let held = state.rig.as_mut().map(|r| r.node(n, node, above));
         if let Some(m) = idx(node, "mesh") {
-            mesh(&d, &mut b, &mut state, resolver, m, &world)?;
+            mesh(&d, &mut b, &mut state, resolver, m, &world, held)?;
             drawn = true;
         }
         // Children waiting count against the visits too: a node listing itself a million
@@ -313,7 +320,7 @@ fn read_doc(
         }
         for c in kids.iter().rev() {
             if let Some(c) = c.as_u64() {
-                stack.push((c as usize, world, depth + 1));
+                stack.push((c as usize, world, depth + 1, held));
             }
         }
     }
@@ -327,8 +334,9 @@ fn read_doc(
         b.up = Up::Z;
     }
     let moves = |a: &Value| !arr(a, "channels").is_empty();
-    if arr(&doc, "animations").iter().any(moves) {
-        b.note(crate::STILL);
+    b.animated = arr(&doc, "animations").iter().any(moves);
+    if let Some(r) = state.rig.take() {
+        b.motion = Some(r.done(&d));
     }
     if state.skipped_modes {
         b.note("points and lines are not shown");
@@ -359,6 +367,164 @@ struct State<'p> {
     packed: HashMap<usize, std::result::Result<Rc<draco::Model>, String>>,
     /// Why the first primitive left out was: what to say when nothing is left.
     failed: Option<Error>,
+    rig: Option<Rig>,
+}
+
+/// What a mesh hangs on: a joint, and whether that or one above it moves.
+#[derive(Clone, Copy)]
+struct Held {
+    joint: u32,
+    moves: bool,
+    node: usize,
+    skin: Option<u32>,
+    /// An animation changes the shape.
+    shaped: bool,
+}
+
+/// The nodes as joints, and what they hold.
+struct Rig {
+    motion: Motion,
+    /// Joints by node.
+    joints: HashMap<usize, u32>,
+    /// Nodes an animation moves, and those whose shapes it changes.
+    moved: HashSet<usize>,
+    shaped: HashSet<usize>,
+}
+
+impl Rig {
+    /// None for a file in which nothing moves and nothing has a skin or a shape.
+    fn of(doc: &Value) -> Option<Rig> {
+        let mut r = Rig {
+            motion: Motion::default(),
+            joints: HashMap::new(),
+            moved: HashSet::new(),
+            shaped: HashSet::new(),
+        };
+        for c in arr(doc, "animations")
+            .iter()
+            .flat_map(|a| arr(a, "channels"))
+        {
+            let Some(target) = c.get("target") else {
+                continue;
+            };
+            let Some(n) = idx(target, "node") else {
+                continue;
+            };
+            match target.get("path").and_then(Value::as_str) {
+                Some("weights") => r.shaped.insert(n),
+                _ => r.moved.insert(n),
+            };
+        }
+        let shapes = |k: &str| arr(doc, k).iter().any(|m| !arr(m, "weights").is_empty());
+        let any = !r.moved.is_empty()
+            || !r.shaped.is_empty()
+            || !arr(doc, "skins").is_empty()
+            || shapes("meshes")
+            || shapes("nodes");
+        any.then_some(r)
+    }
+
+    fn node(&mut self, n: usize, node: &Value, above: Option<Held>) -> Held {
+        let joint = self.motion.joint(above.map(|a| a.joint), rest(node));
+        self.joints.entry(n).or_insert(joint);
+        Held {
+            joint,
+            moves: above.is_some_and(|a| a.moves) || self.moved.contains(&n),
+            node: n,
+            skin: idx(node, "skin").map(|s| s as u32),
+            shaped: self.shaped.contains(&n),
+        }
+    }
+
+    /// Skins and animations, once every node has its joint.
+    fn done(mut self, d: &Doc) -> Motion {
+        for s in arr(d.json, "skins") {
+            let nodes = arr(s, "joints");
+            let inverse = idx(s, "inverseBindMatrices")
+                .and_then(|i| accessor(d, i, 16).ok())
+                .filter(|a| a.count >= nodes.len());
+            let mut skin = Skin::default();
+            for (k, n) in nodes.iter().enumerate() {
+                let n = n.as_u64().map_or(usize::MAX, |n| n as usize);
+                let joint = match self.joints.get(&n) {
+                    Some(j) => *j,
+                    // Not in the scene, against the rules.
+                    None => {
+                        let own = arr(d.json, "nodes").get(n);
+                        let j = own.map_or(Local::Whole(Affine::IDENTITY), rest);
+                        self.motion.joint(None, j)
+                    }
+                };
+                skin.joints.push(joint);
+                skin.inverse
+                    .push(inverse.as_ref().map_or(Affine::IDENTITY, |a| {
+                        let m = &a.data[k * 16..k * 16 + 16];
+                        Affine([0, 1, 2].map(|r| [0, 1, 2, 3].map(|c| f64::from(m[c * 4 + r]))))
+                    }));
+            }
+            self.motion.skins.push(skin);
+        }
+        for a in arr(d.json, "animations") {
+            let name = a.get("name").and_then(Value::as_str).unwrap_or("");
+            let tracks = arr(a, "channels").iter().filter_map(|c| {
+                let target = c.get("target")?;
+                let joint = *self.joints.get(&idx(target, "node")?)?;
+                let s = arr(a, "samplers").get(idx(c, "sampler")?)?;
+                let how = match s.get("interpolation").and_then(Value::as_str) {
+                    Some("STEP") => How::Step,
+                    Some("CUBICSPLINE") => How::Cubic,
+                    _ => How::Line,
+                };
+                let times = accessor(d, idx(s, "input")?, 1).ok()?.data;
+                let of = |comps| accessor(d, idx(s, "output")?, comps).ok();
+                let part = match target.get("path")?.as_str()? {
+                    "translation" => Part::Move,
+                    "rotation" => Part::Turn,
+                    "scale" => Part::Size,
+                    "weights" => {
+                        let values = of(1)?.data;
+                        let per = if how == How::Cubic { 3 } else { 1 };
+                        let width = values.len().checked_div(times.len() * per)?;
+                        let keys = Keys {
+                            times,
+                            values,
+                            width,
+                            how,
+                        };
+                        return Some(Track::Shapes { joint, keys });
+                    }
+                    _ => return None,
+                };
+                let width = if part == Part::Turn { 4 } else { 3 };
+                let values = of(width)?.data;
+                let keys = Keys {
+                    times,
+                    values,
+                    width,
+                    how,
+                };
+                Some(Track::Part { joint, part, keys })
+            });
+            self.motion.clips.push(Clip::new(name, tracks.collect()));
+        }
+        self.motion
+    }
+}
+
+/// A node's transform, in its parts where the file has them: those can move.
+fn rest(node: &Value) -> Local {
+    if node.get("matrix").is_some() {
+        return Local::Whole(local(node));
+    }
+    let own = |k: &str, i: usize, d: f64| {
+        let v = node.get(k).and_then(|v| v.get(i)).and_then(Value::as_f64);
+        v.unwrap_or(d)
+    };
+    Local::Parts {
+        t: [0, 1, 2].map(|i| own("translation", i, 0.0)),
+        r: [0, 1, 2, 3].map(|i| own("rotation", i, if i == 3 { 1.0 } else { 0.0 })),
+        s: [0, 1, 2].map(|i| own("scale", i, 1.0)),
+    }
 }
 
 /// A node's own transform: `matrix` (column-major) or translation · rotation · scale.
@@ -416,12 +582,14 @@ fn mesh(
     resolver: &dyn Resolver,
     m: usize,
     xf: &Affine,
+    held: Option<Held>,
 ) -> Result<()> {
     let Some(mesh) = arr(d.json, "meshes").get(m) else {
         b.note_once("a node names a mesh that does not exist");
         return Ok(());
     };
-    let flip = xf.det() < 0.0;
+    // A skin's joints say where it is, not the node it hangs on.
+    let flip = xf.det() < 0.0 && held.is_none_or(|h| h.skin.is_none());
     let nm = xf.normals();
     let identity = xf.is_identity();
     for prim in arr(mesh, "primitives") {
@@ -439,8 +607,19 @@ fn mesh(
                 st.skipped_modes = true;
                 continue;
             }
-            0..=3 => strokes(d, b, st, resolver, prim, mode, xf),
-            4..=6 => primitive(d, b, st, resolver, prim, mode, xf, &nm, identity, flip),
+            0..=3 => {
+                let from = b.strokes.count();
+                let made = strokes(d, b, st, resolver, prim, mode, xf);
+                if let Some(h) = held.filter(|h| h.moves && st.rig.is_some()) {
+                    b.strokes.tie(from, h.joint, 0, Vec::new());
+                }
+                made
+            }
+            4..=6 => {
+                let first = b.vertex_count();
+                primitive(d, b, st, resolver, prim, mode, xf, &nm, identity, flip)
+                    .and_then(|()| hold(d, b, st, mesh, prim, held, first))
+            }
             _ => continue,
         };
         match drawn {
@@ -452,6 +631,91 @@ fn mesh(
             }
         }
     }
+    Ok(())
+}
+
+/// Hands the vertices of a primitive, from `first` on, to the joints that move it.
+fn hold(
+    d: &Doc,
+    b: &Builder,
+    st: &mut State,
+    mesh: &Value,
+    prim: &Value,
+    held: Option<Held>,
+    first: u32,
+) -> Result<()> {
+    let (Some(held), Some(attrs)) = (held, prim.get("attributes")) else {
+        return Ok(());
+    };
+    let targets = arr(prim, "targets");
+    let mut weights: Vec<f32> = Vec::new();
+    if !targets.is_empty() {
+        let own = arr(d.json, "nodes").get(held.node);
+        let own = own.map(|n| arr(n, "weights")).filter(|w| !w.is_empty());
+        let all = own.unwrap_or_else(|| arr(mesh, "weights"));
+        weights = all
+            .iter()
+            .map(|w| w.as_f64().unwrap_or(0.0) as f32)
+            .collect();
+    }
+    let packed = packed(d, st, prim)?;
+    let read = |attrs: &Value, name: &str, want| attribute(d, packed.as_ref(), attrs, name, want);
+    let Some(rig) = &mut st.rig else {
+        return Ok(());
+    };
+    let shaped = !targets.is_empty() && (held.shaped || weights.iter().any(|w| *w != 0.0));
+    if !held.moves && held.skin.is_none() && !shaped {
+        return Ok(());
+    }
+    let n = (b.vertex_count() - first) as usize;
+    let threes = |a: Accessor| -> Vec<[f32; 3]> {
+        a.data.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect()
+    };
+    let three = |attrs: &Value, name: &str| -> Result<Option<Vec<[f32; 3]>>> {
+        Ok(read(attrs, name, 3)?.map(threes).filter(|v| v.len() == n))
+    };
+    let Some(positions) = three(attrs, "POSITION")? else {
+        return Ok(());
+    };
+    let mut shapes = Vec::new();
+    for t in targets.iter().filter(|_| shaped) {
+        // Not packed with the rest, whatever that is.
+        let of = |name: &str| idx(t, name).and_then(|i| accessor(d, i, 3).ok());
+        let of = |name: &str| of(name).map(threes).filter(|v| v.len() == n);
+        let moved = of("POSITION").unwrap_or_else(|| vec![[0.0; 3]; n]);
+        shapes.push(Shape::of(&moved, of("NORMAL").as_deref()));
+    }
+    let mut hold = Hold::Joint(held.joint);
+    if let Some(skin) = held.skin {
+        let mut sets = Vec::new();
+        for k in 0..4 {
+            let j = read(attrs, &format!("JOINTS_{k}"), 4)?;
+            let w = read(attrs, &format!("WEIGHTS_{k}"), 4)?;
+            let (Some(j), Some(w)) = (j, w) else { break };
+            if j.count != n || w.count != n {
+                break;
+            }
+            sets.push((j.data, w.data));
+        }
+        if !sets.is_empty() {
+            let one = |i: usize| {
+                let own = sets
+                    .iter()
+                    .flat_map(|(j, w)| (i * 4..i * 4 + 4).map(|k| (j[k] as u32, w[k])));
+                own.filter(|l| l.1 > 0.0).collect()
+            };
+            hold = Hold::skin(skin, (0..n).map(one));
+        }
+    }
+    rig.motion.pieces.push(Piece {
+        first: first as usize,
+        positions: Arc::new(positions),
+        normals: Arc::new(three(attrs, "NORMAL")?.unwrap_or_default()),
+        hold,
+        shapes: Arc::new(shapes),
+        weights,
+        joint: held.joint,
+    });
     Ok(())
 }
 
@@ -1048,6 +1312,7 @@ fn accessor(d: &Doc, i: usize, want: usize) -> Result<Accessor> {
         "VEC2" => 2,
         "VEC3" => 3,
         "VEC4" => 4,
+        "MAT4" => 16,
         t => return Err(Error::Malformed(format!("accessor type {t}"))),
     };
     if want != 0 && comps != want || want == 0 && comps < 3 {

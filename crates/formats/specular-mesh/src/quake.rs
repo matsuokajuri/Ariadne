@@ -1,10 +1,11 @@
 //! Quake's models (`.mdl`, "IDPO" version 6, with their skins and palette) and Quake III's
-//! (`.md3`, "IDP3" version 15; its pictures lie beside it, `.skin` files say which). The first
-//! frame of an animation is shown.
+//! (`.md3`, "IDP3" version 15; its pictures lie beside it, `.skin` files say which). Their
+//! animations are lists of frames with a place for every vertex.
 
 use std::collections::HashMap;
 
 use crate::builder::Builder;
+use crate::motion::{Clip, Frame, MOST_FLIPPED, Motion, Track, named_frames};
 use crate::soup::{Bin, Skins, Soup, tga, wearing};
 use crate::{Limits, Mesh, Resolver, Result, Up, bad};
 
@@ -22,6 +23,8 @@ pub(crate) fn read_md3(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     b.up = Up::Z;
     let mut skins = Skins::new(resolver);
     let worn = skin_file(resolver, limits);
+    let frames = r.len(76).min(1 << 16);
+    let mut flips = Vec::new();
     let mut at = r.len(100);
     for _ in 0..r.len(84).min(1024) {
         if at + 108 > d.len() {
@@ -33,13 +36,23 @@ pub(crate) fn read_md3(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         let mut s = Soup::default();
         let st = at + r.len(at + 96);
         let xyz = at + r.len(at + 100);
-        for (p, t) in r.table(xyz, n, 8)?.zip(r.table(st, n, 8)?) {
-            s.at.push([0, 2, 4].map(|k| f32::from(r.i16(p + k)) / 64.0));
-            let turn = |v: u8| f32::from(v) * std::f32::consts::TAU / 256.0;
-            let ((sa, ca), (sb, cb)) = (turn(r.u8(p + 7)).sin_cos(), turn(r.u8(p + 6)).sin_cos());
-            s.normals.push([ca * sb, sa * sb, cb]);
-            s.uv.push(r.v2(t));
-        }
+        let frame = |k: usize| -> Result<Frame> {
+            let mut f = Frame::default();
+            for p in r.table(xyz.saturating_add(8 * n * k), n, 8)? {
+                f.positions
+                    .push([0, 2, 4].map(|k| f32::from(r.i16(p + k)) / 64.0));
+                let turn = |v: u8| f32::from(v) * std::f32::consts::TAU / 256.0;
+                let (sa, ca) = turn(r.u8(p + 7)).sin_cos();
+                let (sb, cb) = turn(r.u8(p + 6)).sin_cos();
+                f.normals.push([ca * sb, sa * sb, cb]);
+            }
+            Ok(f)
+        };
+        Frame {
+            positions: s.at,
+            normals: s.normals,
+        } = frame(0)?;
+        s.uv = r.table(st, n, 8)?.map(|t| r.v2(t)).collect();
         let picture = worn.get(&name.to_ascii_lowercase()).unwrap_or(&shader);
         let t = skins.named(picture, &mut b);
         let m = wearing(name, t, &b);
@@ -47,20 +60,129 @@ pub(crate) fn read_md3(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
         for f in r.table(at + r.len(at + 88), r.len(at + 84), 12)? {
             s.faces.push(([0, 4, 8].map(|k| r.u32(f + k)), Some(m)));
         }
+        let first = b.vertex_count();
         s.pour(&mut b)?;
+        if frames > 1 && r.len(at + 72) == frames {
+            let all: Result<Vec<Frame>> = (0..frames).map(frame).collect();
+            flips.extend(all.ok().and_then(|all| Motion::flip(&mut b, first, all)));
+        }
         let end = r.len(at + 104);
         if end == 0 {
             break;
         }
         at += end;
     }
-    if r.len(76) > 1 {
-        b.note(format!("first of {} animation frames", r.len(76)));
-    }
+    b.animated = frames > 1;
+    let list = stretches(resolver, limits, frames);
+    let clips = (list.into_iter()).map(|(name, first, count, rate)| Stretch {
+        name,
+        times: (0..count).map(|i| i as f32 / rate).collect(),
+        frames: (0..count).map(|i| (first + i) as u32).collect(),
+    });
+    play(&mut b, &flips, clips.collect());
     let title = r.text(8, 64);
     let mut m = b.finish()?;
     m.title = Some(title).filter(|t| !t.is_empty());
     Ok(m)
+}
+
+/// Some frames of a list, one after another, and when each is reached.
+pub(crate) struct Stretch {
+    name: String,
+    times: Vec<f32>,
+    frames: Vec<u32>,
+}
+
+impl Stretch {
+    /// Even steps that lead back to the first frame.
+    pub fn even(name: String, frames: impl Iterator<Item = u32>, rate: f32) -> Stretch {
+        let mut frames: Vec<u32> = frames.collect();
+        frames.extend(frames.first().copied());
+        Stretch {
+            name,
+            times: (0..frames.len()).map(|i| i as f32 / rate).collect(),
+            frames,
+        }
+    }
+}
+
+/// Every stretch as an animation of all `flips` (see [`Motion::flip`]).
+pub(crate) fn play(b: &mut Builder, flips: &[(u32, u32)], list: Vec<Stretch>) {
+    let Some(m) = b.motion.as_mut().filter(|_| !flips.is_empty()) else {
+        return;
+    };
+    m.clips.extend(list.into_iter().map(|s| {
+        let of = |(joint, from): &(u32, u32)| Track::Frames {
+            joint: *joint,
+            times: s.times.clone(),
+            frames: s.frames.iter().map(|f| from + f).collect(),
+            blend: true,
+        };
+        Clip::new(s.name, flips.iter().map(of).collect())
+    }));
+}
+
+/// The names, first frames, lengths and speeds of an MD3 model's animations: a player's are
+/// in `animation.cfg` for its upper and its lower half.
+fn stretches(
+    resolver: &dyn Resolver,
+    limits: &Limits,
+    frames: usize,
+) -> Vec<(String, usize, usize, f32)> {
+    let half = resolver.stem().unwrap_or_default().to_ascii_lowercase();
+    let whose = match &*half {
+        "upper" => "TORSO",
+        "lower" => "LEGS",
+        _ => "",
+    };
+    let text = match whose {
+        "" => Vec::new(),
+        _ => resolver
+            .read("animation.cfg", limits.max_side_file)
+            .unwrap_or_default(),
+    };
+    let text = String::from_utf8_lossy(&text).into_owned();
+    let mut all: Vec<(&str, [usize; 2], f32)> = Vec::new();
+    for l in text.lines() {
+        let (numbers, name) = l.split_once("//").unwrap_or((l, ""));
+        let v: Vec<f32> = numbers
+            .split_ascii_whitespace()
+            .map_while(|w| w.parse().ok())
+            .collect();
+        if let &[first, count, _, rate, ..] = v.as_slice() {
+            let name = name.split_ascii_whitespace().next().unwrap_or("");
+            let rate = if rate > 0.0 && rate.is_finite() {
+                rate
+            } else {
+                15.0
+            };
+            all.push((
+                name,
+                [first.max(0.0) as usize, count.max(0.0) as usize],
+                rate,
+            ));
+        }
+    }
+    // The frames of the legs are counted on from those of the upper half.
+    let start = |what: &str| all.iter().find(|a| a.0.starts_with(what)).map(|a| a.1[0]);
+    let skip = match (whose, start("LEGS"), start("TORSO")) {
+        ("LEGS", Some(l), Some(t)) => l.saturating_sub(t),
+        _ => 0,
+    };
+    let own = |(name, [first, count], rate): &(&str, [usize; 2], f32)| {
+        let first = match name.starts_with(whose) {
+            true => first.checked_sub(skip)?,
+            false if name.starts_with("BOTH") => *first,
+            false => return None,
+        };
+        let fits = *count > 1 && first + count <= frames;
+        fits.then(|| ((*name).to_owned(), first, *count, *rate))
+    };
+    let found: Vec<_> = all.iter().filter_map(own).collect();
+    if found.is_empty() && frames > 1 {
+        return vec![(String::new(), 0, frames, 15.0)];
+    }
+    found
 }
 
 /// The pictures the surfaces wear, from `<model>_default.skin`.
@@ -128,23 +250,51 @@ pub(crate) fn read_mdl(d: &[u8], limits: &Limits) -> Result<Mesh> {
         .map(|v| (r.u32(v) != 0, r.i32(v + 4) as f32, r.i32(v + 8) as f32))
         .collect();
     let faces = r.table(at + 12 * nv, nt, 16)?;
+    // Every frame alone, or some of them together that go on by themselves at their own times.
     let mut frame = at + 12 * nv + 16 * nt;
-    let mut frames = r.len(68);
-    if r.u32(frame) == 0 {
-        frame += 4;
-    } else {
-        let n = r.len(frame + 4);
-        frames = frames.max(n);
-        frame += 16 + 4 * n.min(d.len());
+    let mut names = Vec::new();
+    let mut single = Vec::new();
+    let mut starts = Vec::new();
+    let mut groups: Vec<(usize, Vec<f32>)> = Vec::new();
+    for _ in 0..r.len(68).min(1 << 16) {
+        let n = match r.u32(frame) {
+            0 => {
+                frame += 4;
+                single.push(starts.len() as u32);
+                names.push(r.text(frame + 8, 16));
+                1
+            }
+            _ => {
+                let n = r.len(frame + 4);
+                let times = r.table(frame + 16, n, 4)?.map(|t| r.f32(t));
+                groups.push((starts.len(), times.collect()));
+                frame += 16 + 4 * n;
+                n
+            }
+        };
+        for _ in 0..n {
+            starts.push(frame);
+            frame += 24 + 4 * nv;
+        }
+        if frame > d.len() {
+            break;
+        }
     }
-    let title = r.text(frame + 8, 16);
-    let at: Vec<[f32; 3]> = r
-        .table(frame + 24, nv, 4)?
-        .map(|v| [0, 1, 2].map(|k| f32::from(r.u8(v + k)) * scale[k] + origin[k]))
-        .collect();
+    let place = |frame: usize| -> Result<Vec<[f32; 3]>> {
+        let all = r.table(frame + 24, nv, 4)?;
+        Ok(all
+            .map(|v| [0, 1, 2].map(|k| f32::from(r.u8(v + k)) * scale[k] + origin[k]))
+            .collect())
+    };
+    let Some(&start) = starts.first() else {
+        return bad("MDL frames");
+    };
+    let title = r.text(start + 8, 16);
+    let at = place(start)?;
     let mut s = Soup::default();
     // A vertex on the seam has two places in the picture: front and back.
     let mut made: HashMap<(usize, bool), u32> = HashMap::new();
+    let mut from: Vec<u32> = Vec::new();
     for f in faces {
         let front = r.u32(f) != 0;
         let mut corner = [u32::MAX; 3];
@@ -157,6 +307,7 @@ pub(crate) fn read_mdl(d: &[u8], limits: &Limits) -> Result<Mesh> {
             *c = *made.entry((v, back)).or_insert_with(|| {
                 let x = if back { x + w as f32 / 2.0 } else { *x };
                 s.at.push(*p);
+                from.push(v as u32);
                 s.uv.push([(x + 0.5) / w as f32, (y + 0.5) / h as f32]);
                 (s.at.len() - 1) as u32
             });
@@ -164,10 +315,35 @@ pub(crate) fn read_mdl(d: &[u8], limits: &Limits) -> Result<Mesh> {
         // Quake lists them clockwise.
         s.faces.push(([corner[0], corner[2], corner[1]], Some(m)));
     }
+    let turn = s.inside_out();
+    let frames = (starts.iter())
+        .map_while(|f| place(*f).ok())
+        .map(|at| from.iter().map(|v| at[*v as usize]).collect())
+        .take(MOST_FLIPPED / 2 / from.len().max(1));
+    let frames: Vec<Frame> = match starts.len() {
+        1 => Vec::new(),
+        _ => frames.map(|at| s.frame(at, &from, turn)).collect(),
+    };
+    let there = frames.len() as u32;
+    let first = b.vertex_count();
     s.pour(&mut b)?;
-    if frames > 1 {
-        b.note(format!("first of {frames} animation frames"));
-    }
+    b.animated = starts.len() > 1;
+    let flip = Motion::flip(&mut b, first, frames);
+    let mut list: Vec<Stretch> = named_frames(&names)
+        .into_iter()
+        .map(|(n, a, k)| Stretch::even(n, single[a..a + k].iter().copied(), 10.0))
+        .collect();
+    list.extend(groups.into_iter().map(|(a, times)| {
+        // A frame is shown until its time comes.
+        let own: Vec<u32> = (a as u32..).take(times.len()).collect();
+        Stretch {
+            name: String::new(),
+            times: [0.0].into_iter().chain(times).collect(),
+            frames: own.iter().chain(own.first()).copied().collect(),
+        }
+    }));
+    list.retain(|s| s.frames.iter().all(|f| *f < there));
+    play(&mut b, flip.as_slice(), list);
     let mut m = b.finish()?;
     m.title = Some(title).filter(|t| !t.is_empty());
     Ok(m)

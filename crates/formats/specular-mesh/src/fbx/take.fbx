@@ -1,0 +1,65 @@
+; FBX 6.1.0 project file
+FBXHeaderExtension:  {
+FBXVersion: 6100
+}
+Objects:  {
+Model: "Model::Box", "Mesh" {
+Version: 232
+Properties60:  {
+Property: "Lcl Translation", "Lcl Translation", "A+",0,0,0
+Property: "Lcl Rotation", "Lcl Rotation", "A+",0,0,0
+Property: "Lcl Scaling", "Lcl Scaling", "A+",1,1,1
+}
+Vertices: 0,0,0,10,0,0,0,0,10,0,10,0
+PolygonVertexIndex: 0,1,-3,0,3,-2,1,3,-3,2,3,-1
+}
+}
+Connections:  {
+Connect: "OO", "Model::Box", "Model::Scene"
+}
+Takes:  {
+Current: "Take 001"
+Take: "Take 001" {
+FileName: "Take_001.tak"
+LocalTime: 0,92372316000
+ReferenceTime: 0,92372316000
+Model: "Model::Box" {
+Version: 1.1
+Channel: "Transform" {
+Channel: "T" {
+Channel: "X" {
+Default: 0
+KeyVer: 4005
+KeyCount: 3
+Key: 0,0,L,46186158000,100,C,s,92372316000,200,L
+Color: 1,0,0
+}
+Channel: "Y" {
+Default: 5
+KeyVer: 4005
+KeyCount: 2
+Key: 0,5,U,s,0,0,n,46186158000,15,U,s,0,0,n
+Color: 1,0,0
+}
+Channel: "Z" {
+Default: 3
+KeyVer: 4005
+KeyCount: 1
+Key: 0,3,L
+Color: 1,0,0
+}
+LayerType: 1
+}
+Channel: "R" {
+Channel: "X" {
+Default: 0
+KeyVer: 4005
+KeyCount: 1
+Key: 0,0,L
+Color: 1,0,0
+}
+}
+}
+}
+}
+}

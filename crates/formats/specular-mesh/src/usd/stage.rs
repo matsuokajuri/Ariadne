@@ -9,17 +9,22 @@
 //! or proxies are left out; volumes are named in a note.
 //!
 //! Composition is simplified: arcs are expanded depth first per contributing spec (local,
-//! inherits, variants, references, payloads, specializes), stronger opinions first. Values are taken at the earliest time: a spec's first sample, else its default.
+//! inherits, variants, references, payloads, specializes), stronger opinions first. Values are
+//! taken at the earliest time (a spec's first sample, else its default); [`moves`] looks at
+//! the others.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+mod moves;
 mod shade;
 mod solids;
 
 use super::value::{Layer, V, child_path, parent_path};
 use crate::builder::{Affine, Builder, linear_to_srgb8};
 use crate::curve::{self, Basis, Wrap};
+use crate::hung::{Held, Net};
+use crate::motion::Track;
 use crate::poly::{Attr, Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Alpha, Error, ImageData, Material, Result, Strand, Unit, Up};
@@ -57,8 +62,11 @@ pub(crate) struct Stage<'a> {
     images: HashMap<String, Option<u32>>,
     skipped: HashMap<String, usize>,
     visited: usize,
-    /// Something drawn has a value that changes over time.
-    moves: std::cell::Cell<bool>,
+    /// The time code values are asked for; the earliest without one.
+    time: std::cell::Cell<Option<f64>>,
+    moves: moves::Moves,
+    /// The joint that what is walked hangs on.
+    held: Held,
 }
 
 const MAX_PRIMS: usize = 2_000_000;
@@ -231,6 +239,7 @@ struct Primvar {
 
 impl<'a> Stage<'a> {
     pub fn open(files: &'a dyn Files, root_id: &str, root: Layer, max_file: usize) -> Stage<'a> {
+        let moves = moves::Moves::of(&root);
         let mut st = Stage {
             files,
             max_file,
@@ -245,7 +254,9 @@ impl<'a> Stage<'a> {
             materials: HashMap::new(),
             images: HashMap::new(),
             skipped: HashMap::new(),
-            moves: std::cell::Cell::new(false),
+            time: std::cell::Cell::new(None),
+            moves,
+            held: None,
             visited: 0,
         };
         st.by_id.insert(root_id.to_owned(), Some(0));
@@ -553,7 +564,8 @@ impl<'a> Stage<'a> {
         out
     }
 
-    /// An attribute's value (the earliest sample, else the default) and the node that gave it.
+    /// An attribute's value (that at [`Stage::time`] or the earliest sample, else the
+    /// default) and the node that gave it.
     fn attr_from(&self, nodes: &[Node], name: &str) -> Option<(V, usize)> {
         for (k, n) in nodes.iter().enumerate() {
             let Some(s) = self.layers[n.layer]
@@ -564,12 +576,12 @@ impl<'a> Stage<'a> {
             };
             // At the earliest time: a spec's samples win over its default.
             if let Some(v) = s.get("timeSamples") {
-                if matches!(v, V::Samples(s) if s.windows(2).any(|w| w[0].1 != w[1].1)) {
-                    self.moves.set(true);
-                }
-                let v = v.first_sample();
-                if *v != V::None {
-                    return Some((v.clone(), k));
+                let v = match (self.time.get(), v) {
+                    (Some(t), V::Samples(s)) => moves::between(s, t),
+                    _ => v.first_sample().clone(),
+                };
+                if v != V::None {
+                    return Some((v, k));
                 }
             }
             if let Some(v) = s.get("default").filter(|v| **v != V::None) {
@@ -712,6 +724,11 @@ impl<'a> Stage<'a> {
         if !self.missing_layers.is_empty() {
             let mut m: Vec<_> = self.missing_layers.iter().cloned().collect();
             m.sort();
+            if b.is_empty() {
+                let name = |m: &String| m.rsplit(['/', '\\']).next().map(str::to_owned);
+                let name = m.first().and_then(name).unwrap_or_default();
+                return Err(Error::Unsupported(format!("{name} is missing")));
+            }
             b.note(format!(
                 "{} layers not found or unreadable: {}",
                 m.len(),
@@ -730,9 +747,7 @@ impl<'a> Stage<'a> {
             }
             b.note(format!("not shown: {}", list.join(", ")));
         }
-        if self.moves.get() {
-            b.note(crate::STILL);
-        }
+        self.done(b);
         Ok(())
     }
 
@@ -767,7 +782,10 @@ impl<'a> Stage<'a> {
         if self.field(&nodes, "active").and_then(V::as_bool) == Some(false) {
             return Ok(());
         }
-        if self.attr(&nodes, "visibility").as_ref().and_then(V::as_str) == Some("invisible") {
+        let blinks = self.blinks(&nodes);
+        if blinks.is_none()
+            && self.attr(&nodes, "visibility").as_ref().and_then(V::as_str) == Some("invisible")
+        {
             return Ok(());
         }
         if matches!(
@@ -781,35 +799,65 @@ impl<'a> Stage<'a> {
             .and_then(V::as_str)
             .unwrap_or("")
             .to_owned();
-        let (local, reset) = self.xform(&nodes);
-        let world = if reset { local } else { mul(parent, &local) };
+        let around = self.held;
+        let (held, world) = self.enter(&nodes, parent, around, blinks, b);
+        self.held = held;
+        let done = self.draw(path, &nodes, &type_name, &world, bound, b, depth);
+        self.held = around;
+        done
+    }
+
+    /// A prim that is there, and those in it.
+    #[allow(clippy::too_many_arguments)]
+    fn draw(
+        &mut self,
+        path: &str,
+        nodes: &[Node],
+        type_name: &str,
+        world: &M4,
+        bound: Option<String>,
+        b: &mut Builder,
+        depth: usize,
+    ) -> Result<()> {
         let bound = self
-            .targets(&nodes, "material:binding", "targetPaths")
+            .targets(nodes, "material:binding", "targetPaths")
             .into_iter()
             .next()
             .or(bound);
-        match type_name.as_str() {
-            "Mesh" => self.mesh(path, &nodes, &world, bound.as_deref(), b)?,
+        let first = b.vertex_count();
+        let solid = !matches!(type_name, "Mesh" | "PointInstancer") && self.held.is_some();
+        if solid {
+            b.own = Some(Default::default());
+        }
+        match type_name {
+            "Mesh" => match &self.turns_over(nodes)[..] {
+                [] => self.mesh(path, nodes, world, bound.as_deref(), b)?,
+                times => self.unfold(path, nodes, world, bound.as_deref(), times, b)?,
+            },
             "Cube" | "Sphere" | "Cylinder" | "Cone" | "Capsule" | "Plane" => {
-                self.implicit(&type_name, &nodes, &world, bound.as_deref(), b)?
+                self.implicit(type_name, nodes, world, bound.as_deref(), b)?
             }
-            "PointInstancer" => return self.instancer(&nodes, &world, bound, b, depth),
+            "PointInstancer" => return self.instancer(nodes, world, bound, b, depth),
             "BasisCurves" | "NurbsCurves" | "HermiteCurves" | "Points" => {
-                self.strands(&type_name, &nodes, &world, bound.as_deref(), b)
+                self.strands(type_name, nodes, world, bound.as_deref(), b)
             }
             "NurbsPatch" => {
-                if self.patch(&nodes, &world, bound.as_deref(), b)?.is_none() {
-                    *self.skipped.entry(type_name.clone()).or_default() += 1;
+                if self.patch(nodes, world, bound.as_deref(), b)?.is_none() {
+                    *self.skipped.entry(type_name.to_owned()).or_default() += 1;
                 }
             }
-            "TetMesh" => self.tetrahedra(&nodes, &world, bound.as_deref(), b)?,
+            "TetMesh" => self.tetrahedra(nodes, world, bound.as_deref(), b)?,
             "Volume" | "OpenVDBAsset" | "Field3DAsset" => {
-                *self.skipped.entry(type_name.clone()).or_default() += 1;
+                *self.skipped.entry(type_name.to_owned()).or_default() += 1;
             }
             _ => {}
         }
-        for c in self.children(&nodes) {
-            self.walk(&child_path(path, &c), &world, bound.clone(), b, depth + 1)?;
+        if solid {
+            b.hang(self.held, &affine(world), first);
+            b.own = None;
+        }
+        for c in self.children(nodes) {
+            self.walk(&child_path(path, &c), world, bound.clone(), b, depth + 1)?;
         }
         Ok(())
     }
@@ -827,17 +875,32 @@ impl<'a> Stage<'a> {
             .attr(nodes, "protoIndices")
             .and_then(|v| v.nums().map(|n| n.into_owned()))
             .unwrap_or_default();
-        let pos = self
-            .attr(nodes, "positions")
-            .and_then(|v| v.nums().map(|n| n.into_owned()))
-            .unwrap_or_default();
-        let ori = self
-            .attr(nodes, "orientations")
-            .and_then(|v| v.nums().map(|n| n.into_owned()));
-        let scl = self
-            .attr(nodes, "scales")
-            .and_then(|v| v.nums().map(|n| n.into_owned()));
-        let n = ids.len().min(pos.len() / 3);
+        let list = |s: &Self, name: &str| {
+            let v = s.attr(nodes, name);
+            v.as_ref()
+                .and_then(V::nums)
+                .unwrap_or_default()
+                .into_owned()
+        };
+        let place = |s: &Self| -> Vec<M4> {
+            let (pos, ori) = (list(s, "positions"), list(s, "orientations"));
+            let scl = list(s, "scales");
+            let one = |(i, p): (usize, &[f64; 3])| {
+                let mut m = translate(*p);
+                if let Some(o) = ori.get(i * 4..i * 4 + 4) {
+                    m = mul(&m, &quat(o));
+                }
+                if let Some(s) = scl.get(i * 3..i * 3 + 3) {
+                    m = mul(&m, &scale([s[0], s[1], s[2]]));
+                }
+                m
+            };
+            pos.as_chunks::<3>().0.iter().enumerate().map(one).collect()
+        };
+        let places = place(self);
+        let n = ids.len().min(places.len());
+        let around = self.held;
+        let joints = self.swarm(nodes, n, world, place, b);
         let budget = b.limits.max_triangles / 2;
         for i in 0..n {
             if b.triangle_count() > budget {
@@ -847,17 +910,15 @@ impl<'a> Stage<'a> {
             let Some(p) = protos.get(ids[i] as usize) else {
                 continue;
             };
-            let mut m = translate([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]);
-            if let Some(o) = ori.as_ref().and_then(|o| o.get(i * 4..i * 4 + 4)) {
-                m = mul(&m, &quat(o));
+            let m = mul(world, &places[i]);
+            if let Some(j) = joints.as_ref().and_then(|j| j.get(i)) {
+                self.held = Some((*j, affine(&m)));
             }
-            if let Some(s) = scl.as_ref().and_then(|s| s.get(i * 3..i * 3 + 3)) {
-                m = mul(&m, &scale([s[0], s[1], s[2]]));
-            }
-            let m = mul(world, &m);
             // The prototype's own transform applies under the instance's; its parent's does
             // not (prototypes sit under the instancer).
-            self.walk(&p.clone(), &m, bound.clone(), b, depth + 1)?;
+            let done = self.walk(&p.clone(), &m, bound.clone(), b, depth + 1);
+            self.held = around;
+            done?;
         }
         Ok(())
     }
@@ -1050,6 +1111,10 @@ impl<'a> Stage<'a> {
         p.material = mat;
         p.face_materials = face_mat.as_deref();
         p.clockwise = left;
+        let first = b.vertex_count();
+        let lively = self.lively(nodes);
+        b.own = lively.then(Default::default);
+        let net = |mesh, creases| Net { mesh, creases };
         let scheme = self.attr(nodes, "subdivisionScheme");
         match scheme.as_ref().and_then(V::as_str) {
             Some("catmullClark") => {
@@ -1069,7 +1134,11 @@ impl<'a> Stage<'a> {
                     holes: ints("holeIndices"),
                     round: edge.as_ref().and_then(V::as_str) == Some("edgeOnly"),
                 };
-                return emit_smooth(b, &p, &creases, &affine(world));
+                emit_smooth(b, &p, &creases, &affine(world))?;
+                if lively {
+                    self.hold(path, nodes, world, first, net(&p, Some(&creases)), b);
+                }
+                return Ok(());
             }
             // Bilinear: the mesh itself.
             None => {}
@@ -1079,12 +1148,20 @@ impl<'a> Stage<'a> {
                     let of = |(f, n): (usize, &u32)| vec![f as u32; *n as usize];
                     let keys: Vec<u32> = counts.iter().enumerate().flat_map(of).collect();
                     p.smooth_keys = Some(&keys);
-                    return emit(b, &p, &affine(world));
+                    emit(b, &p, &affine(world))?;
+                    if lively {
+                        self.hold(path, nodes, world, first, net(&p, None), b);
+                    }
+                    return Ok(());
                 }
             }
             Some(_) => b.note_once("subdivision surfaces are shown as their control cage"),
         }
-        emit(b, &p, &affine(world))
+        emit(b, &p, &affine(world))?;
+        if lively {
+            self.hold(path, nodes, world, first, net(&p, None), b);
+        }
+        Ok(())
     }
 
     /// The materials of parts of a mesh's faces join `looks`; which of them each face has,
@@ -1138,17 +1215,130 @@ impl<'a> Stage<'a> {
         bound: Option<&str>,
         b: &mut Builder,
     ) {
+        let xf = affine(world);
+        let size = xf.det().abs().cbrt() / 2.0;
+        let material = bound.and_then(|m| self.material(m, None, b));
+        let from = b.strokes.count();
+        let held = self.held;
+        let times = self.times(nodes, "points");
+        // At first; the others go the same ways.
+        let start = self.time.get().or(times.first().copied());
+        let rest = self.lines(kind, nodes, material.is_none(), start);
+        let base = match (rest.base, material) {
+            (_, Some(m)) => b.materials[m as usize].base_color,
+            (Some(c), None) => [c[0], c[1], c[2], 1.0],
+            (None, None) if rest.painted => [1.0; 4],
+            (None, None) => PLAIN,
+        };
+        let paint = |p: &[f64; 7]| {
+            let c = [3, 4, 5].map(|k| linear_to_srgb8(p[k] as f32));
+            [c[0], c[1], c[2], 255]
+        };
+        let add = |line: &[[f64; 7]], b: &mut Builder| {
+            let place = |p: &[f64; 7]| b.near.place(xf.exact([p[0], p[1], p[2]]));
+            let at = line.iter().map(place).collect();
+            b.strokes.add(Strand {
+                joined: kind != "Points",
+                at,
+                colors: match rest.painted {
+                    true => line.iter().map(paint).collect(),
+                    false => Vec::new(),
+                },
+                radii: match rest.thick {
+                    true => line.iter().map(|p| (p[6] * size).max(0.0) as f32).collect(),
+                    false => Vec::new(),
+                },
+                base,
+            });
+        };
+        let every = |line: &[[f64; 7]]| -> Vec<[f32; 3]> {
+            line.iter()
+                .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
+                .collect()
+        };
+        let mut done = None;
+        if self.time.get().is_none() && times.len() > 1 {
+            let most: usize = rest.all.iter().map(Vec::len).sum();
+            let picks = b.room(times.len(), most * 8);
+            let when = |k: &usize| times[*k];
+            if kind == "Points" && !picks.is_empty() {
+                let each: Vec<_> = (picks.iter())
+                    .map(|k| self.lines(kind, nodes, material.is_none(), Some(when(k))))
+                    .collect();
+                let points: Vec<Vec<[f32; 3]>> = each
+                    .iter()
+                    .map(|l| l.all.first().map_or(Vec::new(), |l| every(l)))
+                    .collect();
+                let ids: Vec<Vec<i64>> = (picks.iter())
+                    .map(|k| {
+                        let v = self.at(when(k), |s| s.attr(nodes, "ids"));
+                        let v = v.as_ref().and_then(V::nums).unwrap_or_default();
+                        v.iter().map(|v| *v as i64).collect()
+                    })
+                    .collect();
+                let swarm = crate::hung::swarm(&points, &ids);
+                let first = |(k, i): &(usize, usize)| each[*k].all[0][*i];
+                add(&swarm.first.iter().map(first).collect::<Vec<_>>(), b);
+                if b.strokes.count() > from {
+                    let moments = swarm.moments.into_iter().map(|m| vec![m]).collect();
+                    done = b.reel(held, &xf, from, moments).map(|d| (d, swarm.steady));
+                }
+            } else if !picks.is_empty() {
+                let fine = |l: &&Vec<[f64; 7]>| l.len() > 1;
+                rest.all.iter().filter(fine).for_each(|l| add(l, b));
+                let moments = (picks.iter()).map(|k| {
+                    let now = self.lines(kind, nodes, false, Some(when(k)));
+                    let still = |l: &Vec<[f64; 7]>| crate::strokes::Still {
+                        at: every(l),
+                        gone: Vec::new(),
+                    };
+                    now.all.iter().filter(fine).map(still).collect()
+                });
+                let moments = moments.collect();
+                done = b.reel(held, &xf, from, moments).map(|d| (d, true));
+            }
+            if let Some(((joint, first), blend)) = done {
+                self.moves.keep([Track::Frames {
+                    joint,
+                    times: picks.iter().map(|k| self.moves.seconds(when(k))).collect(),
+                    frames: (first..first + picks.len() as u32).collect(),
+                    blend,
+                }]);
+            }
+        }
+        if b.strokes.count() == from {
+            rest.all.iter().for_each(|l| add(l, b));
+        }
+        if done.is_none() {
+            if times.len() > 1 {
+                self.moves.still.set(true);
+            }
+            if held.is_some() {
+                b.string(held, &xf, from);
+            }
+        }
+    }
+
+    /// The lines of curves or the points at a time, before they are put in their place.
+    fn lines(&self, kind: &str, nodes: &[Node], colours: bool, time: Option<f64>) -> Lines {
+        let before = self.time.replace(time);
+        let out = self.lines_now(kind, nodes, colours);
+        self.time.set(before);
+        out
+    }
+
+    fn lines_now(&self, kind: &str, nodes: &[Node], colours: bool) -> Lines {
         let nums = |v: Option<V>| v.and_then(|v| v.nums().map(|n| n.into_owned()));
-        let own = |s: &Self, n: &str| nums(s.attr(nodes, n)).unwrap_or_default();
-        let word = |s: &Self, n: &str| {
-            let v = s.attr(nodes, n);
+        let own = |n: &str| nums(self.attr(nodes, n)).unwrap_or_default();
+        let word = |n: &str| {
+            let v = self.attr(nodes, n);
             v.as_ref().and_then(V::as_str).map(str::to_owned)
         };
-        let pts = own(self, "points");
+        let pts = own("points");
         let n = pts.len() / 3;
         let counts: Vec<usize> = match kind {
             "Points" => vec![n],
-            _ => own(self, "curveVertexCounts")
+            _ => own("curveVertexCounts")
                 .iter()
                 .map(|&c| c.max(0.0) as usize)
                 .collect(),
@@ -1158,30 +1348,33 @@ impl<'a> Stage<'a> {
             .and_then(|p| nums(Some(p.value)))
         {
             Some(w) => w,
-            None => own(self, "widths"),
+            None => own("widths"),
         };
-        let xf = affine(world);
-        let size = xf.det().abs().cbrt();
-        let material = bound.and_then(|m| self.material(m, None, b));
-        let colour = self.primvar(nodes, "displayColor");
+        let colour = colours
+            .then(|| self.primvar(nodes, "displayColor"))
+            .flatten();
         let colour = colour.and_then(|p| expand3(&p, n, n, counts.len()));
-        let base = match (&colour, material) {
-            (_, Some(m)) => b.materials[m as usize].base_color,
-            (Some((Kind::Constant, v)), None) => [v[0][0], v[0][1], v[0][2], 1.0],
-            (Some(_), None) => [1.0; 4],
-            (None, None) => PLAIN,
+        let mut out = Lines {
+            base: match &colour {
+                Some((Kind::Constant, v)) => v.first().copied(),
+                _ => None,
+            },
+            painted: false,
+            thick: widths.iter().any(|w| *w > 0.0),
+            all: Vec::new(),
         };
-        let colour = colour.filter(|c| material.is_none() && c.0 != Kind::Constant);
+        let colour = colour.filter(|c| c.0 != Kind::Constant);
+        out.painted = colour.is_some();
         let (mut start, mut knot) = (0usize, 0usize);
-        let (orders, knots) = (own(self, "order"), own(self, "knots"));
-        let weights = own(self, "pointWeights");
-        let straight = word(self, "type").as_deref() == Some("linear");
-        let basis = match word(self, "basis").as_deref() {
+        let (orders, knots) = (own("order"), own("knots"));
+        let weights = own("pointWeights");
+        let straight = word("type").as_deref() == Some("linear");
+        let basis = match word("basis").as_deref() {
             Some("bspline") => Basis::BSpline,
             Some("catmullRom") => Basis::CatmullRom,
             _ => Basis::Bezier,
         };
-        let wrap = match word(self, "wrap").as_deref() {
+        let wrap = match word("wrap").as_deref() {
             Some("periodic") => Wrap::Closed,
             Some("pinned") => Wrap::Pinned,
             _ => Wrap::Open,
@@ -1204,23 +1397,20 @@ impl<'a> Stage<'a> {
             let ctrl: Vec<[f64; 7]> = run
                 .clone()
                 .map(|i| {
-                    let p = b
-                        .near
-                        .place(xf.exact([pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]]));
                     let c = colour.as_ref().map_or([0.0; 3], |(k, v)| match k {
                         Kind::Face => v[nth],
                         _ => v[i],
                     });
                     let mut out = [0.0; 7];
                     for k in 0..3 {
-                        out[k] = f64::from(p[k]);
+                        out[k] = pts[i * 3 + k];
                         out[k + 3] = f64::from(c[k]);
                     }
-                    out[6] = wide(i) * size / 2.0;
+                    out[6] = wide(i);
                     out
                 })
                 .collect();
-            let line = match kind {
+            out.all.push(match kind {
                 "Points" => ctrl,
                 "NurbsCurves" => {
                     let order = orders.get(nth).map_or(0, |o| o.max(0.0) as usize);
@@ -1237,27 +1427,9 @@ impl<'a> Stage<'a> {
                     }
                     c
                 }
-            };
-            let paint = |p: &[f64; 7]| {
-                let c = [3, 4, 5].map(|k| linear_to_srgb8(p[k] as f32));
-                [c[0], c[1], c[2], 255]
-            };
-            b.strokes.add(Strand {
-                joined: kind != "Points",
-                at: line
-                    .iter()
-                    .map(|p| [0, 1, 2].map(|k| p[k] as f32))
-                    .collect(),
-                colors: colour
-                    .as_ref()
-                    .map_or(Vec::new(), |_| line.iter().map(paint).collect()),
-                radii: match widths.iter().any(|w| *w > 0.0) {
-                    true => line.iter().map(|p| p[6].max(0.0) as f32).collect(),
-                    false => Vec::new(),
-                },
-                base,
             });
         }
+        out
     }
 
     fn implicit(
@@ -1311,6 +1483,16 @@ impl<'a> Stage<'a> {
         p.material = mat;
         emit(b, &p, &affine(world))
     }
+}
+
+/// Curves or points: position, colour and width of each point along them.
+struct Lines {
+    all: Vec<Vec<[f64; 7]>>,
+    /// One colour for all.
+    base: Option<[f32; 3]>,
+    /// Each point has its own.
+    painted: bool,
+    thick: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
