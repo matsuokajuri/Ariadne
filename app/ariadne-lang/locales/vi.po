@@ -1736,6 +1736,10 @@ msgstr "Không hỗ trợ kiểu dữ liệu hoặc độ sâu bit của tệp n
 msgid "文件使用了暂不支持的格式特性"
 msgstr "Tệp dùng một tính năng định dạng chưa được hỗ trợ"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "Âm thanh đã được mã hóa và cần khóa trong trò chơi nên không thể phát"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Kết thúc trình chiếu"
@@ -4264,6 +4268,22 @@ msgstr "Văn bản"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Danh sách phát"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Trò chơi, giám sát và thiết bị chuyên nghiệp"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Trò chơi, điện thoại và máy ghi âm"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "Thư, lịch và danh thiếp"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Sơ đồ tư duy"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Mở rộng nội dung ô"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Không thể chạy một số tập lệnh của biểu mẫu; nội dung có thể khác với trong Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Hằng ngày"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "{n} ngày một lần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Hằng tuần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "{n} tuần một lần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Hằng tháng"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "{n} tháng một lần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Hằng năm"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "{n} năm một lần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "Thứ Hai"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "Thứ Ba"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "Thứ Tư"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "Thứ Năm"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "Thứ Sáu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "Thứ Bảy"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "Chủ Nhật"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "Tổng cộng {n} lần"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "đến {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Chỉ hiển thị {n} thư đầu tiên trong tổng số {all} thư"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Thời gian"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Hạn chót"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Lặp lại"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Địa điểm"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Người tổ chức"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Người tham dự"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Địa chỉ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Trang web"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(Không có chủ đề)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "Từ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "Đến"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Cc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Bcc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "Nội dung thư đã được mã hóa nên không thể hiển thị"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Biệt danh"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Phòng ban"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Chức vụ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Điện thoại"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Fax"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Nhắn tin tức thời"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "Ngày sinh"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "Không đọc được {n} trang"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "Không hiển thị {n} con dấu"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "Không đọc được {n} phông chữ nhúng, đã dùng phông chữ khác thay thế"

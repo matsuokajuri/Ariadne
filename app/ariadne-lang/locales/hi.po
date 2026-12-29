@@ -1736,6 +1736,10 @@ msgstr "इस फ़ाइल का डेटा प्रकार या ब
 msgid "文件使用了暂不支持的格式特性"
 msgstr "फ़ाइल ऐसी फ़ॉर्मेट सुविधा का उपयोग करती है जो अभी समर्थित नहीं है"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "ऑडियो एन्क्रिप्टेड है और गेम की कुंजी चाहिए, इसे चलाया नहीं जा सकता"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "स्लाइड शो समाप्त करें"
@@ -4264,6 +4268,22 @@ msgstr "टेक्स्ट"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "प्लेलिस्ट"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "गेम, निगरानी और पेशेवर उपकरण"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "गेम, टेलीफ़ोन और रिकॉर्डर"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "ईमेल, कैलेंडर और संपर्क कार्ड"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "माइंड मैप"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "सेल की सामग्री विस्तृत करे�
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "फ़ॉर्म की कुछ स्क्रिप्ट नहीं चलाई जा सकीं; सामग्री Adobe Acrobat से अलग हो सकती है"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "हर दिन"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "हर {n} दिन में"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "हर सप्ताह"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "हर {n} सप्ताह में"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "हर महीने"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "हर {n} महीने में"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "हर वर्ष"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "हर {n} वर्ष में"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "सोमवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "मंगलवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "बुधवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "गुरुवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "शुक्रवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "शनिवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "रविवार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "कुल {n} बार"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "{date} तक"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "कुल {all} में से केवल पहले {n} ईमेल दिखाए गए हैं"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "समय"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "नियत तिथि"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "दोहराव"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "स्थान"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "आयोजक"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "प्रतिभागी"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "पता"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "वेबसाइट"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(कोई विषय नहीं)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "प्रेषक"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "प्राप्तकर्ता"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "प्रतिलिपि"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "गुप्त प्रतिलिपि"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "ईमेल की सामग्री एन्क्रिप्टेड है और दिखाई नहीं जा सकती"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "उपनाम"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "विभाग"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "पदनाम"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "फ़ोन"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "फ़ैक्स"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "त्वरित संदेश"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "जन्मदिन"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n} पृष्ठ पढ़े नहीं जा सके"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n} मुहरें नहीं दिखाई गईं"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n} एम्बेडेड फ़ॉन्ट पढ़े नहीं जा सके, उनकी जगह अन्य फ़ॉन्ट इस्तेमाल किए गए"

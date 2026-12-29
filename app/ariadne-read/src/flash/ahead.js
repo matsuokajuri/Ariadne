@@ -39,6 +39,26 @@ let hasten = null;
             once?.after();
         });
 }
+// 声音从哪个设备出来：照名字找，找不到就跟着系统。
+const speakers = { all: [], id: '' };
+{
+    const aim = (c) => c.setSinkId?.(speakers.id).catch(() => {});
+    window.AudioContext = class extends AudioContext {
+        constructor(...how) {
+            super(...how);
+            speakers.all.push(this);
+            if (speakers.id) aim(this);
+        }
+    };
+    speakers.pick = async (name) => {
+        const all = name ? await navigator.mediaDevices.enumerateDevices() : [];
+        const out = all.filter((d) => d.kind == 'audiooutput' && !/^(default|communications)$/.test(d.deviceId));
+        // USB 设备的名字后面还跟着编号。
+        const own = out.find((d) => d.label == name) ?? out.find((d) => d.label.startsWith(`${name} (`));
+        speakers.id = own?.deviceId ?? '';
+        speakers.all.forEach(aim);
+    };
+}
 // 大文件一次给不完，说好分成几段，在这里一段段要来，接成一个。
 {
     const ask = window.fetch.bind(window);

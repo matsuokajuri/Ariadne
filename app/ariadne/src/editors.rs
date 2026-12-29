@@ -259,6 +259,8 @@ const FONT: &[&str] = &[
     "highlogic fontcreator",
 ];
 
+const MAIL: &[&str] = &["outlook", "olk", "thunderbird", "emclient", "foxmail"];
+
 const SCAN: &[&str] = &["fiji", "imagej", "slicer", "itk-snap"];
 
 /// 从上往下，头一个对上的算数；一种格式可以写在几行里，后面几行的接在后面。
@@ -292,7 +294,15 @@ erf rwl x3f ",
         " xlsx xls xlsm xlsb xltx xltm xlam xlt ods ots fods csv tsv slk dif ",
         SHEET,
     ),
-    craft(" csv tsv m3u m3u8 pls xspf cue ", CODE),
+    craft(
+        " csv tsv m3u m3u8 pls xspf wpl zpl asx wax wvx wmx ram dpl mpcpl aimppl4 kpl b4s cue ",
+        CODE,
+    ),
+    craft(" eml msg emlx oft ics vcs vcf vcard ", MAIL),
+    craft(" xmind ", &["xmind"]),
+    craft(" mmap mmat ", &["mindmanager"]),
+    craft(" mm ", &["freeplane", "freemind"]),
+    craft(" mm opml km ics vcf eml ", CODE),
     craft(
         " pptx ppt pptm ppsx pps potx pot thmx odp otp fodp ",
         SLIDES,
@@ -436,16 +446,16 @@ pub fn chosen<'a>(s: &'a Settings, ext: &str) -> Option<&'a Program> {
 pub struct Sort {
     pub group: Key,
     pub name: Key,
-    lists: [&'static str; 3],
+    lists: [&'static str; 4],
     /// 归别的行管的。
     but: &'static str,
 }
 
-const fn sort(group: Key, name: Key, lists: [&'static str; 3]) -> Sort {
+const fn sort(group: Key, name: Key, [a, b, c]: [&'static str; 3]) -> Sort {
     Sort {
         group,
         name,
-        lists,
+        lists: [a, b, c, ""],
         but: "",
     }
 }
@@ -458,18 +468,22 @@ pub const SORTS: &[Sort] = {
         sort(
             key!("视频和音频"),
             key!("视频"),
-            [VIDEO[0].list, VIDEO[1].list, ""],
+            [VIDEO[0].list, VIDEO[1].list, VIDEO[2].list],
         ),
-        sort(
-            key!("视频和音频"),
-            key!("音频"),
-            [SOUND[0].list, SOUND[2].list, SOUND[3].list],
-        ),
+        Sort {
+            lists: [
+                SOUND[0].list,
+                SOUND[2].list,
+                SOUND[3].list,
+                SOUND[4].list,
+            ],
+            ..sort(key!("视频和音频"), key!("音频"), [""; 3])
+        },
         sort(key!("视频和音频"), Key("MIDI"), [SOUND[1].list, "", ""]),
         sort(
             key!("视频和音频"),
             key!("模块音乐"),
-            [SOUND[4].list, "", ""],
+            [SOUND[5].list, "", ""],
         ),
         Sort {
             but: " svg ",
@@ -511,7 +525,17 @@ pub const SORTS: &[Sort] = {
         sort(
             key!("文档和电子书"),
             key!("其他文档"),
-            [PAPER[6].list, " xps oxps djvu djv ", ""],
+            [PAPER[6].list, " xps oxps ofd djvu djv ", ""],
+        ),
+        sort(
+            key!("文档和电子书"),
+            key!("邮件、日历和名片"),
+            [PAPER[7].list, "", ""],
+        ),
+        sort(
+            key!("文档和电子书"),
+            key!("思维导图"),
+            [PAPER[8].list, "", ""],
         ),
         Sort {
             but: " csv tsv ",

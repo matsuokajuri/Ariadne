@@ -1,0 +1,25 @@
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 15px/1.4 "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", "Segoe UI Emoji", sans-serif; color: #222; }
+.sheet { position: relative; overflow: hidden; break-after: page; }
+.sheet:last-child { break-after: auto; }
+.map { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.map > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.t { position: absolute; box-sizing: border-box; max-width: 420px; width: max-content; padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1.5px solid transparent; }
+.t.d0 { font-size: 24px; font-weight: 600; padding: 14px 26px; border-radius: 12px; max-width: 520px; }
+.t.d1 { font-size: 17px; padding: 8px 16px; border-radius: 8px; }
+.t.round { border-radius: 10px; padding: 6px 14px; }
+.t.rect { border-radius: 0; padding: 6px 14px; }
+.t.ellipse { border-radius: 50%; padding: 10px 22px; }
+.t img { display: block; max-width: 380px; margin: 0 auto 4px; }
+.t a { color: inherit; text-decoration: underline; text-decoration-color: #8ab4e8; text-underline-offset: 3px; }
+.m { display: inline-block; margin-inline-end: 5px; font-weight: 600; }
+.m.n { min-width: 1.35em; line-height: 1.35em; border-radius: 1em; color: #fff; text-align: center; font-size: .8em; vertical-align: .08em; }
+.l { display: inline-block; font-size: 12px; font-weight: 400; color: #555; background: #eef1f5; border-radius: 3px; padding: 0 6px; margin: 3px 4px 0 0; }
+.c { display: block; font-size: 13px; font-weight: 400; color: #6b4e00; background: #fff4cf; border-radius: 6px; padding: 3px 8px; margin-bottom: 4px; }
+sup { font-size: 11px; font-weight: 400; color: #0b62b8; line-height: 0; margin-inline-start: 3px; }
+.cap { position: absolute; font-size: 12px; color: #555; background: #fff; padding: 0 5px; white-space: nowrap; }
+@page notes { size: 820px 1160px; margin: 40px 0; }
+.notes { page: notes; padding: 0 48px; }
+.notes h1 { font-size: 22px; font-weight: 600; margin: 0 0 14px; }
+.notes div { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes b { display: block; }

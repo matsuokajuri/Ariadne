@@ -1736,6 +1736,10 @@ msgstr "Le type de données ou la profondeur de bits de ce fichier n’est pas p
 msgid "文件使用了暂不支持的格式特性"
 msgstr "Le fichier utilise une fonctionnalité du format qui n’est pas encore prise en charge"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "Le son est chiffré avec une clé propre au jeu et ne peut pas être lu"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Terminer le diaporama"
@@ -4264,6 +4268,22 @@ msgstr "Texte"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Listes de lecture"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Jeux, vidéosurveillance et matériel professionnel"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Jeux, téléphonie et enregistreurs"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "E-mails, calendriers et cartes de visite"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Carte mentale"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Développer le contenu de la cellule"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Certains scripts du formulaire n’ont pas pu être exécutés ; le contenu peut différer de celui affiché par Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Tous les jours"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "Tous les {n} jours"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Toutes les semaines"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "Toutes les {n} semaines"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Tous les mois"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "Tous les {n} mois"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Tous les ans"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "Tous les {n} ans"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "lundi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "mardi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "mercredi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "jeudi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "vendredi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "samedi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "dimanche"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "{n} fois"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "jusqu’au {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Seuls les {n} premiers messages sur {all} sont affichés"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Date et heure"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Échéance"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Récurrence"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Lieu"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Organisateur"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Participants"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Adresse"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Site web"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(Sans objet)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "De"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "À"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Cc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Cci"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "Le message est chiffré et ne peut pas être affiché"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Pseudonyme"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Service"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Fonction"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Téléphone"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Fax"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Messagerie instantanée"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "Anniversaire"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n|# page n’a|# pages n’ont} pas pu être {n|lue|lues}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n|# sceau n’est pas affiché|# sceaux ne sont pas affichés}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n|# police incorporée illisible a été remplacée|# polices incorporées illisibles ont été remplacées}"

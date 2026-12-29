@@ -1476,6 +1476,28 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".m3u8" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.xspf\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".xspf" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.asx\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".asx" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.wax\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".wax" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.wvx\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".wvx" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.wmx\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".wmx" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.wpl\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".wpl" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.b4s\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".b4s" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.dpl\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".dpl" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.mpcpl\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".mpcpl" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.aimppl4\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".aimppl4" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.ram\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ram" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.kpl\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".kpl" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.rtf\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".rtf" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.vtt\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

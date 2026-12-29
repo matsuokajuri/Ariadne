@@ -1167,6 +1167,20 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("m3u", Some("audio/x-mpegurl")),
     ("m3u8", Some("audio/x-mpegurl")),
     ("xspf", Some("application/xspf+xml")),
+    ("ram", Some("audio/x-pn-realaudio-plugin")),
+    ("asx", Some("audio/x-ms-asx")),
+    ("wax", Some("audio/x-ms-asx")),
+    ("wvx", Some("audio/x-ms-asx")),
+    ("wmx", Some("audio/x-ms-asx")),
+    ("wpl", Some("application/vnd.ms-wpl")),
+    // Zune's, Winamp's, PotPlayer's, MPC's, AIMP's and KMPlayer's: not in shared-MIME-info;
+    // ours (`.zpl` is a label printer's language as well).
+    ("zpl", None),
+    ("b4s", Some("audio/x-winamp-playlist")),
+    ("dpl", Some("audio/x-potplayer-playlist")),
+    ("mpcpl", Some("audio/x-mpc-playlist")),
+    ("aimppl4", Some("audio/x-aimp-playlist")),
+    ("kpl", Some("audio/x-kmplayer-playlist")),
     // Text, tables and Markdown (shared-MIME-info's names; `.diz` has no type of its own and
     // is DOS art like `.nfo`). A Bruker SkyScan `.log` is told by its sections.
     ("rtf", Some("application/rtf")),
@@ -1551,7 +1565,7 @@ pub fn group_of_mime(mime: &str) -> FileGroup {
         "application" if any(MODEL_HINTS) => FileGroup::Models,
         "application" if sub == "mxf" || sub.contains("ms-asf") => FileGroup::Video,
         "application" if sub == "x-shorten" => FileGroup::Sound,
-        "application" if sub.contains("xspf") => FileGroup::Other,
+        "application" if sub.contains("xspf") || sub.contains("wpl") => FileGroup::Other,
         // The rest of application/ is the data of some science: DICOM, NIfTI, HDF, NetCDF,
         // spectra, surface scans, thermal cameras.
         "application" => FileGroup::Science,
@@ -1585,6 +1599,7 @@ impl super::Registry {
                         _ if format.is_mesh() || format.is_points() || format.is_splats() => {
                             FileGroup::Models
                         }
+                        _ if format == super::Format::Playlist => FileGroup::Other,
                         _ => FileGroup::Images,
                     }
                 };

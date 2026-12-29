@@ -72,6 +72,15 @@ impl Flash {
     }
 }
 
+/// 设置里选的输出设备叫什么，跟随系统的是空的。
+fn speaker() -> String {
+    let s = settings::now();
+    if s.device.is_empty() {
+        return String::new();
+    }
+    s.device_name.clone()
+}
+
 /// 100% 以内按平方，和别的声音一样响；再往上直接放大。
 fn loud(volume: f32, muted: bool) -> f32 {
     match volume {
@@ -131,6 +140,7 @@ impl App {
         let start = Start {
             size,
             volume,
+            device: speaker(),
             playing: f.playing,
             silent,
         };
@@ -262,6 +272,13 @@ impl App {
     pub(super) fn loud_flash(&self) {
         if let Some(s) = self.flash.as_ref().and_then(|f| f.stage.as_ref()) {
             s.volume(loud(self.volume, self.muted || self.silent));
+        }
+    }
+
+    /// 换了输出设备。
+    pub(super) fn aim_flash(&self) {
+        if let Some(s) = self.flash.as_ref().and_then(|f| f.stage.as_ref()) {
+            s.device(&speaker());
         }
     }
 

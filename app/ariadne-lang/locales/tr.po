@@ -1736,6 +1736,10 @@ msgstr "Bu dosyanın veri türü veya bit derinliği desteklenmiyor"
 msgid "文件使用了暂不支持的格式特性"
 msgstr "Dosya, henüz desteklenmeyen bir biçim özelliği kullanıyor"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "Ses şifrelenmiş ve oyundaki anahtarı gerektiriyor; oynatılamıyor"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Slayt gösterisini bitir"
@@ -4264,6 +4268,22 @@ msgstr "Metin"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Çalma listeleri"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Oyunlar, güvenlik kameraları ve profesyonel cihazlar"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Oyunlar, telefon ve kayıt cihazları"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "E-posta, takvim ve kartvizitler"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Zihin haritası"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Hücre içeriğini genişlet"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Formdaki bazı betikler çalıştırılamadı; içerik Adobe Acrobat'takinden farklı olabilir"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Her gün"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "Her {n} günde bir"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Her hafta"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "Her {n} haftada bir"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Her ay"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "Her {n} ayda bir"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Her yıl"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "Her {n} yılda bir"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "Pazartesi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "Salı"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "Çarşamba"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "Perşembe"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "Cuma"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "Cumartesi"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "Pazar"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "Toplam {n} kez"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "{date} tarihine kadar"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Toplam {all} iletiden yalnızca ilk {n} tanesi gösteriliyor"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Zaman"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Son tarih"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Yineleme"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Konum"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Düzenleyen"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Katılımcılar"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Adres"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Web sitesi"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(Konu yok)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "Kimden"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "Kime"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Bilgi"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Gizli"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "İleti içeriği şifrelenmiş olduğundan görüntülenemiyor"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Takma ad"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Bölüm"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Unvan"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Telefon"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Faks"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Anlık ileti"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "Doğum günü"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n} sayfa okunamadı"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n} mühür gösterilmiyor"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n} gömülü yazı tipi okunamadı ve başka yazı tipleriyle değiştirildi"

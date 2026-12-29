@@ -110,8 +110,11 @@ fn id(d: &cpal::Device) -> Option<String> {
     Some(d.id().ok()?.to_string())
 }
 
+/// 和 Windows 里写的一样：“扬声器 (Realtek(R) Audio)”。只叫“扬声器”的话，几个设备分不清。
 fn name(d: &cpal::Device) -> Option<String> {
-    Some(d.description().ok()?.name().to_owned())
+    let d = d.description().ok()?;
+    let full = d.extended().iter().find(|l| l.starts_with(d.name()));
+    Some(full.map_or(d.name(), String::as_str).to_owned())
 }
 
 /// 要问一圈驱动，在后台叫。

@@ -24,8 +24,10 @@ mod looks;
 mod math;
 mod numbers;
 mod odf;
+pub mod ofd;
 pub mod old;
 pub mod onenote;
+mod pdf;
 mod places;
 mod pptx;
 pub mod project;
@@ -40,7 +42,12 @@ pub mod table;
 mod tablestyles;
 mod vml;
 mod xlsx;
-mod xml;
+pub(crate) mod xml;
+
+pub(crate) use crypt::unknown as unknown_lock;
+pub(crate) use draw::{picture_url, png, web_kind};
+pub(crate) use format::{civil, days};
+pub(crate) use sheaf::covered;
 
 use std::sync::Arc;
 

@@ -460,3 +460,91 @@ fn read_file_from_disk() {
     ));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Each player's own playlist: the same two items (a file beside it, an address).
+#[test]
+fn players_own_playlists() {
+    let base = Path::new("/music");
+    let names = |text: &str, kind| {
+        let l = read(text.as_bytes(), kind, base).unwrap();
+        let all = l.entries.iter().map(|e| {
+            let at = match &e.location {
+                Location::File(p) => p.to_string_lossy().replace('\\', "/"),
+                Location::Url(u) => u.clone(),
+            };
+            (at, e.title.clone().unwrap_or_default(), e.duration)
+        });
+        (l.title.unwrap_or_default(), all.collect::<Vec<_>>())
+    };
+    let row = |at: &str, title: &str, len: Option<f64>| (at.to_owned(), title.to_owned(), len);
+
+    let asx = "<ASX version=\"3.0\"><Title>All</title><!-- <entry><ref href='x'/></entry> -->\n\
+        <Entry><Title>One &amp; two</Title><Author>Me</Author><Duration value=\"00:01:05.5\"/>\
+        <Ref href=\"a b.wma\" /><ref href=\"other.wma\"></ENTRY>\
+        <entry><ref HREF = 'http://x/y?a=1&b=2'/></entry><entryref href=more.asx /></asx>";
+    assert_eq!(
+        names(asx, Kind::Asx),
+        (
+            "All".to_owned(),
+            vec![
+                row("/music/a b.wma", "Me - One & two", Some(65.5)),
+                row("http://x/y?a=1&b=2", "", None),
+                row("/music/more.asx", "", None),
+            ]
+        )
+    );
+    let old = "[Reference]\r\nRef1=http://x/a.asf?MSWMExt=.asf\r\nRef2=http://y/a.asf\r\n";
+    assert_eq!(names(old, Kind::Asx).1.len(), 2);
+
+    let wpl = "<?wpl version=\"1.0\"?>\r\n<smil><head><meta name=\"Generator\" content=\"x\"/>\
+        <title>Mine</title></head><body><seq><media src=\"..\\b&apos;s.mp3\" tid=\"{1}\"/>\
+        <media src=\"c.mp3\" trackTitle=\"T\" trackArtist=\"A\"/></seq></body></smil>";
+    assert_eq!(Kind::probe(wpl.as_bytes()), Some(Kind::Wpl));
+    let (title, all) = names(wpl, Kind::Wpl);
+    assert_eq!((title.as_str(), all.len()), ("Mine", 2));
+    assert_eq!(all[1], row("/music/c.mp3", "A - T", None));
+    if cfg!(windows) {
+        assert_eq!(all[0].0, "/b's.mp3");
+    }
+
+    let b4s = "<?xml version=\"1.0\"?><WinampXML><playlist num_entries=\"1\" label=\"L\">\
+        <entry Playstring=\"file:d.mp3\"><Name>D</Name><Length>61000</Length></entry>\
+        </playlist></WinampXML>";
+    assert_eq!(
+        names(b4s, Kind::B4s),
+        ("L".to_owned(), vec![row("/music/d.mp3", "D", Some(61.0))])
+    );
+
+    let dpl = "\u{feff}DAUMPLAYLIST\nplaytime=0\n1*file*e.mkv\n1*title*E\n1*duration2*2500\n\
+        2*file*http://x/f.mp4\n";
+    assert_eq!(
+        names(dpl, Kind::Potplayer).1,
+        [
+            row("/music/e.mkv", "E", Some(2.5)),
+            row("http://x/f.mp4", "", None)
+        ]
+    );
+    let mpc = "MPCPLAYLIST\n1,type,0\n1,label,G\n1,filename,g,1.mkv\n1,filename,g.mka\n";
+    assert_eq!(names(mpc, Kind::Mpc).1, [row("/music/g,1.mkv", "G", None)]);
+    let aimp = "#-----SUMMARY-----#\r\nID={1}\r\nName=H\r\n#-----SETTINGS-----#\r\n\
+        Flags=1\r\n#-----CONTENT-----#\r\n-Group|x\r\nh.flac|Title|Artist|Album|||\r\n";
+    let utf16: Vec<u8> = [0xFF, 0xFE]
+        .into_iter()
+        .chain(aimp.encode_utf16().flat_map(u16::to_le_bytes))
+        .collect();
+    let l = read(&utf16, Kind::Aimp, base).unwrap();
+    assert_eq!(l.title.as_deref(), Some("H"));
+    assert_eq!(l.entries.len(), 1);
+    assert_eq!(l.entries[0].title.as_deref(), Some("Artist - Title"));
+
+    for kind in [
+        Kind::Asx,
+        Kind::Wpl,
+        Kind::B4s,
+        Kind::Potplayer,
+        Kind::Mpc,
+        Kind::Aimp,
+    ] {
+        assert!(read(b"<html>no list", kind, base).is_err(), "{kind:?}");
+    }
+}

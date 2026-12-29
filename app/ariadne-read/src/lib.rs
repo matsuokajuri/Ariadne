@@ -29,9 +29,11 @@ mod letters;
 mod lexer;
 pub mod links;
 mod lzx;
+mod mail;
 mod markdown;
 mod mermaid;
 mod metafile;
+mod mind;
 mod names;
 pub mod office;
 mod page;
@@ -260,7 +262,34 @@ fn other(source: &Arc<Source>, how: Guess) -> Option<Result<Arc<dyn Session>>> {
     if source.is_folder() || source.bytes().is_empty() {
         return None;
     }
+    if needs_key(source.bytes()) {
+        let why = t!("音频内容已加密，需要游戏中的密钥，无法播放");
+        return Some(Err(told(why)));
+    }
     OTHER.get().and_then(|f| f(source, how))
+}
+
+/// 游戏里的音频（HCA、ADX），加了密的。没有密钥也解得出声音来，不过全是噪声。
+fn needs_key(b: &[u8]) -> bool {
+    if b.len() < 32 {
+        return false;
+    }
+    // HCA：每段的名字最高位可能是 1；加密的方式在 `ciph` 里，56 是要密钥的。
+    let plain = |at: usize| {
+        let own = b.get(at..at + 4)?;
+        Some([0, 1, 2, 3].map(|i| own[i] & 0x7F))
+    };
+    if plain(0) == Some(*b"HCA\0") {
+        let end = usize::from(u16::from_be_bytes([b[6], b[7]])).min(b.len());
+        let at = (8..end.saturating_sub(5)).find(|i| plain(*i) == Some(*b"ciph"));
+        return at.is_some_and(|i| b[i + 4..i + 6] == [0, 56]);
+    }
+    // ADX：开头写着版权说明从哪儿开始；第 19 个字节是 8 或 9 的加了密。
+    let adx = b.starts_with(&[0x80, 0]) && {
+        let at = usize::from(u16::from_be_bytes([b[2], b[3]]));
+        at >= 6 && b.get(at - 2..at + 4) == Some(b"(c)CRI")
+    };
+    adx && matches!(b.get(19), Some(8 | 9))
 }
 
 /// 自己读得更好的；不归这里管的返回 `None`。
@@ -309,6 +338,12 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "mmd" | "mermaid" => mermaid::open(source),
         "one" | "onetoc2" => office::onenote::open(source),
         "pub" => office::publisher::open(source),
+        "ofd" => office::ofd::open(source),
+        e @ ("xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {
+            mind::open(source, e)
+        }
+        e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
+        | "vcard") => mail::open(source, e),
         "mpp" | "mpt" | "mpx" => office::project::open(source),
         "epub" | "mobi" | "azw" | "azw3" | "kfx" | "prc" | "fb2" => book::open(source),
         // 看内容：EPS、PS、老版本的 AI，还有“打印到文件”得到的。
@@ -1099,6 +1134,32 @@ mod tests {
             let s = open(Arc::new(Source::from_vec(name, b)));
             assert_eq!(shape(&*s.unwrap()), Shape::Font, "{name}");
         }
+    }
+
+    #[test]
+    fn game_sounds_that_need_a_key_are_known() {
+        let hca = |kind: u8, mask: u8| {
+            let mut b = b"HCA\0\x02\0\0\x60fmt\0\x01\0\xAC\x44\0\0\0\x10\0\0\0\0ciph\0".to_vec();
+            b.push(kind);
+            b.resize(0x60, 0);
+            for at in [0, 8, 24] {
+                b[at..at + 3].iter_mut().for_each(|c| *c |= mask);
+            }
+            b
+        };
+        assert!(needs_key(&hca(56, 0)) && needs_key(&hca(56, 0x80)));
+        assert!(!needs_key(&hca(1, 0x80)) && !needs_key(b"HCA\0"));
+        let adx = |flags: u8| {
+            let mut b = vec![
+                0x80, 0, 0, 0x24, 3, 18, 4, 2, 0, 0, 0xAC, 0x44, 0, 0, 0, 0, 1, 0xF4, 4,
+            ];
+            b.push(flags);
+            b.resize(0x22, 0);
+            b.extend(b"(c)CRI");
+            b.resize(64, 0);
+            b
+        };
+        assert!(needs_key(&adx(8)) && !needs_key(&adx(0)));
     }
 
     #[test]

@@ -115,11 +115,13 @@ struct Door {
 }
 
 /// 开头是怎样的。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Start {
     /// 画面多大（物理像素）。
     pub size: (u32, u32),
     pub volume: f32,
+    /// 从哪个设备出声；空的跟着系统。
+    pub device: String,
     pub playing: bool,
     /// 完全不出声，也不碰声音设备（测试用）。
     pub silent: bool,
@@ -175,6 +177,11 @@ impl Stage {
         self.tell(json!({ "own": "run", "js": format!("loud({v})") }));
     }
 
+    /// 换到这个名字的设备上出声，空的跟着系统。
+    pub fn device(&self, name: &str) {
+        self.tell(json!({ "own": "run", "js": pick(name) }));
+    }
+
     /// 停着走一帧；走成了没有，在 [`Seen::stepped`] 里。
     pub fn step(&self, ahead: bool) {
         let js = if ahead {
@@ -222,6 +229,10 @@ impl Stage {
     }
 }
 
+fn pick(device: &str) -> String {
+    format!("speakers.pick({})", json!(device))
+}
+
 impl Drop for Stage {
     fn drop(&mut self) {
         let mut d = lock(&self.door);
@@ -267,6 +278,13 @@ impl Show {
         )?;
         b.ask("Browser.setDownloadBehavior", json!({ "behavior": "deny" }))
             .ok();
+        // 不许可就看不到设备叫什么。只用来看名字，页面里没有东西会录音。
+        let origin = HOME.trim_end_matches('/');
+        b.ask(
+            "Browser.grantPermissions",
+            json!({ "origin": origin, "permissions": ["audioCapture"] }),
+        )
+        .ok();
         // 网页要以为自己正被看着，才收按键。
         b.ask(
             "Emulation.setFocusEmulationEnabled",
@@ -284,6 +302,7 @@ impl Show {
             let to = b.door();
             let first = [
                 json!({ "own": "run", "js": format!("loud({})", start.volume) }),
+                json!({ "own": "run", "js": pick(&start.device) }),
                 json!({ "own": "run", "js": format!("run({})", start.playing) }),
             ];
             // 先装动画，再说别的。
@@ -846,6 +865,7 @@ mod tests {
             let start = Start {
                 size: (200, 160),
                 volume: 0.5,
+                device: String::new(),
                 playing,
                 silent: true,
             };

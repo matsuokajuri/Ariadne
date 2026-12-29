@@ -1,4 +1,4 @@
-//! Playlists (M3U/M3U8, PLS, XSPF; `specular-playlist`). A playlist has no picture: the app
+//! Playlists (M3U/M3U8, PLS, XSPF, ASX, WPL and others; `specular-playlist`). A playlist has no picture: the app
 //! opens it as the play queue. Read here it is a no-preview document whose facts (its title
 //! and how many items it lists) the info panel and the gallery show.
 
@@ -43,6 +43,12 @@ impl Decoder for PlaylistDecoder {
             Kind::M3u => "M3U playlist",
             Kind::Pls => "PLS playlist",
             Kind::Xspf => "XSPF playlist",
+            Kind::Asx => "Windows Media playlist (ASX)",
+            Kind::Wpl => "Windows Media playlist (WPL)",
+            Kind::B4s => "Winamp playlist",
+            Kind::Potplayer => "PotPlayer playlist",
+            Kind::Mpc => "MPC playlist",
+            Kind::Aimp => "AIMP playlist",
         };
         let n = list.entries.len();
         let network = list.entries.iter().filter(|e| !e.playable()).count();

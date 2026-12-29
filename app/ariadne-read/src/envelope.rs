@@ -1,4 +1,4 @@
-//! 用证书加密的 PDF：密钥装在几个信封（PKCS #7）里，各给一张证书，只有带着私钥的人拆得开。
+//! 用证书加密的 PDF 和邮件：密钥装在几个信封（PKCS #7）里，各给一张证书，只有带着私钥的人拆得开。
 //!
 //! 交给 Windows 去拆：证书和私钥都在它的证书存储里，私钥不经过这里。
 
@@ -11,8 +11,8 @@ use windows::Win32::Security::Cryptography::{
 };
 use windows::core::w;
 
-/// 里面只有一个密钥和几个字节的权限。
-const MOST: u32 = 4096;
+/// PDF 的信封里只有一个密钥和几个字节的权限。
+const LEAST: usize = 4096;
 /// 一份文件里最多试这么多个信封。
 const TRIES: usize = 10_000;
 
@@ -85,8 +85,9 @@ fn unseal(store: &Store, envelope: &[u8]) -> Option<Vec<u8>> {
         },
         flags: CRYPT_MESSAGE_SILENT_KEYSET_FLAG,
     };
-    let mut out = vec![0_u8; MOST as usize];
-    let mut long = MOST;
+    // 拆开以后不会比信封大。
+    let mut out = vec![0_u8; envelope.len().max(LEAST)];
+    let mut long = u32::try_from(out.len()).ok()?;
     // SAFETY: 参数和其中的数组在调用期间都在，`cbSize` 说明了多出来的一项；`long` 就是 `out`
     // 的长度，写不过头。
     let done = unsafe {

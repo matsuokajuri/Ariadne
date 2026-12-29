@@ -1736,6 +1736,10 @@ msgstr "The data type or bit depth of this file is not supported"
 msgid "文件使用了暂不支持的格式特性"
 msgstr "The file uses a format feature that is not yet supported"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "The audio is encrypted with a key kept in the game and cannot be played"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "End slide show"
@@ -4264,6 +4268,22 @@ msgstr "Text"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Playlists"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Games, surveillance and professional devices"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Games, telephony and recorders"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "Mail, calendars and contact cards"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Mind map"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Expand cell content"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Some form scripts could not be run; the content may differ from Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Daily"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "Every {n} days"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Weekly"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "Every {n} weeks"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Monthly"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "Every {n} months"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Yearly"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "Every {n} years"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "Monday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "Tuesday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "Wednesday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "Thursday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "Friday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "Saturday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "Sunday"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "{n|# time|# times}"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "until {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Showing only the first {n} of {all} messages"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Time"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Due"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Repeats"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Location"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Organizer"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Attendees"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Address"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Website"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(No subject)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "From"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "To"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Cc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Bcc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "The message is encrypted and cannot be displayed"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Nickname"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Department"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Job title"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Phone"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Fax"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Instant messaging"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "Birthday"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n|# page|# pages} could not be read"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n|# seal is|# seals are} not shown"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n|# embedded font|# embedded fonts} could not be read and {n|was|were} replaced with other fonts"

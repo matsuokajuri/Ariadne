@@ -1736,6 +1736,10 @@ msgstr "このファイルのデータ型またはビット深度には対応し
 msgid "文件使用了暂不支持的格式特性"
 msgstr "ファイルがまだ対応していない形式機能を使用しています"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "音声は暗号化されており、ゲーム内の鍵が必要なため再生できません"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "スライドショーを終了"
@@ -4264,6 +4268,22 @@ msgstr "テキスト"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "プレイリスト"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "ゲーム、監視カメラ、業務用機器"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "ゲーム、電話、録音機器"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "メール、カレンダー、連絡先カード"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "マインドマップ"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "セルの内容を展開"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "フォームの一部のスクリプトを実行できないため、内容が Adobe Acrobat での表示と異なる場合があります"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "毎日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "{n} 日ごと"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "毎週"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "{n} 週ごと"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "毎月"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "{n} か月ごと"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "毎年"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "{n} 年ごと"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "月曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "火曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "水曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "木曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "金曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "土曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "日曜日"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "全 {n} 回"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "{date} まで"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "全 {all} 通のうち、最初の {n} 通のみを表示しています"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "日時"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "期限"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "繰り返し"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "場所"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "開催者"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "参加者"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "住所"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Web サイト"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "（件名なし）"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "差出人"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "宛先"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "CC"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "BCC"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "メールの内容は暗号化されているため表示できません"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "ニックネーム"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "部署"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "役職"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "電話"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "FAX"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "インスタントメッセージ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "誕生日"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n} ページを読み取れませんでした"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n} 個の印章が表示されていません"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n} 種類の埋め込みフォントを読み取れないため、別のフォントで代用しています"

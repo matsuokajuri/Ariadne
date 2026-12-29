@@ -1930,6 +1930,34 @@ pub fn measure(b: &[u8]) -> Option<(f64, f64)> {
     None
 }
 
+/// 浏览器自己认得的图片是什么类型。
+pub fn web_kind(b: &[u8]) -> Option<&'static str> {
+    let head = &b[..b.len().min(400)];
+    Some(match b {
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
+        [b'G', b'I', b'F', b'8', ..] => "image/gif",
+        [b'B', b'M', ..] => "image/bmp",
+        _ if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => "image/webp",
+        _ if memchr::memmem::find(head, b"<svg").is_some() => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// 图片写成 `data:` 网址；浏览器不认识的换成 PNG。
+pub fn picture_url(b: &[u8]) -> Option<String> {
+    let made;
+    let (kind, b) = match web_kind(b) {
+        Some(k) => (k, b),
+        None => {
+            made = png(&crate::pixels::decode_rgba("picture", b)?)?;
+            ("image/png", &made[..])
+        }
+    };
+    let data = base64::engine::general_purpose::STANDARD.encode(b);
+    Some(format!("data:{kind};base64,{data}"))
+}
+
 pub fn png(image: &crate::pixels::Rgba) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut e = png::Encoder::new(&mut out, image.w, image.h);

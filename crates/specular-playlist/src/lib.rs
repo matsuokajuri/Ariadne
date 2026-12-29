@@ -4,13 +4,15 @@
 //!   until every item has played, with a history so Previous goes back) and
 //!   [`Queue::next_item`], which answers "what plays next" without changing anything (for
 //!   gapless and crossfade, which look ahead).
-//! - Own readers for M3U/M3U8 (`#EXTINF`, relative paths, UTF-8 or Latin-1), PLS and XSPF,
-//!   and writers for M3U8 and XSPF. Network addresses in a playlist are kept as
+//! - Own readers for M3U/M3U8 (`#EXTINF`, relative paths, UTF-8 or Latin-1), PLS, XSPF and
+//!   the players' own ones (ASX, WPL, B4S, PotPlayer's, MPC's, AIMP's), and writers for M3U8 and XSPF. Network addresses in a playlist are kept as
 //!   [`Location::Url`]; nothing here fetches anything.
 
 use std::path::{Path, PathBuf};
 
+mod lines;
 mod m3u;
+mod markup;
 mod pls;
 pub mod queue;
 mod uri;
@@ -101,25 +103,48 @@ pub enum Kind {
     Pls,
     /// XSPF ("spiff", XML Shareable Playlist Format).
     Xspf,
+    /// ASX and its kin (Windows Media Player's lists of addresses).
+    Asx,
+    /// WPL and ZPL (Windows Media Player, Zune).
+    Wpl,
+    /// B4S (Winamp 3 and 5).
+    B4s,
+    /// DPL (PotPlayer).
+    Potplayer,
+    /// MPCPL (MPC-HC, MPC-BE).
+    Mpc,
+    /// AIMPPL4 (AIMP).
+    Aimp,
 }
 
 /// The extensions of playlist files, lower case.
-pub const EXTENSIONS: [&str; 4] = ["m3u", "m3u8", "pls", "xspf"];
+pub const EXTENSIONS: [&str; 16] = [
+    "m3u", "m3u8", "pls", "xspf", "asx", "wax", "wvx", "wmx", "wpl", "zpl", "b4s", "dpl", "mpcpl",
+    "aimppl4", "ram", "kpl",
+];
 
 impl Kind {
     /// By the file's extension.
     pub fn of_path(p: &Path) -> Option<Kind> {
         let ext = p.extension()?.to_str()?.to_ascii_lowercase();
         match ext.as_str() {
-            "m3u" | "m3u8" => Some(Kind::M3u),
-            "pls" => Some(Kind::Pls),
+            // RealPlayer's `.ram` is a bare list of addresses.
+            "m3u" | "m3u8" | "ram" => Some(Kind::M3u),
+            // KMPlayer writes PLS under its own name.
+            "pls" | "kpl" => Some(Kind::Pls),
             "xspf" => Some(Kind::Xspf),
+            "asx" | "wax" | "wvx" | "wmx" => Some(Kind::Asx),
+            "wpl" | "zpl" => Some(Kind::Wpl),
+            "b4s" => Some(Kind::B4s),
+            "dpl" => Some(Kind::Potplayer),
+            "mpcpl" => Some(Kind::Mpc),
+            "aimppl4" => Some(Kind::Aimp),
             _ => None,
         }
     }
 
-    /// By the file's first bytes: `#EXTM3U`, `[playlist]`, or an XML `playlist` element in
-    /// the XSPF namespace. A plain M3U (a list of paths) has nothing to tell it by.
+    /// By the file's first bytes: `#EXTM3U`, `[playlist]`, a player's own first line, or an
+    /// XML `playlist` element in the XSPF namespace. A plain M3U (a list of paths) has nothing to tell it by.
     pub fn probe(head: &[u8]) -> Option<Kind> {
         let head = head
             .strip_prefix(b"\xEF\xBB\xBF".as_slice())
@@ -134,6 +159,19 @@ impl Kind {
         }
         if head.len() >= 10 && head[..10].eq_ignore_ascii_case(b"[playlist]") {
             return Some(Kind::Pls);
+        }
+        for (start, kind) in [
+            (&b"DAUMPLAYLIST"[..], Kind::Potplayer),
+            (b"MPCPLAYLIST", Kind::Mpc),
+            (b"<?wpl", Kind::Wpl),
+            (b"<?zpl", Kind::Wpl),
+        ] {
+            if head.starts_with(start) {
+                return Some(kind);
+            }
+        }
+        if head.len() >= 4 && head[..4].eq_ignore_ascii_case(b"<asx") {
+            return Some(Kind::Asx);
         }
         if head.starts_with(b"<") {
             let n = head.len().min(1024);
@@ -179,6 +217,8 @@ pub fn read(data: &[u8], kind: Kind, base: &Path) -> Result<Playlist, Error> {
         Kind::M3u => Ok(m3u::read(&text(data), base)),
         Kind::Pls => Ok(pls::read(&text(data), base)),
         Kind::Xspf => xspf::read(&text(data), base),
+        Kind::Asx | Kind::Wpl | Kind::B4s => markup::read(&text(data), kind, base),
+        Kind::Potplayer | Kind::Mpc | Kind::Aimp => lines::read(&text(data), kind, base),
     }
 }
 

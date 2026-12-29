@@ -1,0 +1,23 @@
+:host, body { font: 15px/1.5 "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif; color: #222; }
+header { padding: 4px var(--edge) 14px; border-bottom: 1px solid #ddd; background: #fff; margin-bottom: 12px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
+h2 { font-size: 17px; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.row { display: flex; gap: 12px; font-size: 13px; line-height: 1.7; }
+.row > b { flex: none; min-width: 72px; font-weight: 400; color: #777; }
+.row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+i { font-style: normal; color: #777; }
+u { text-decoration: none; display: inline-block; border: 1px solid #ddd; border-radius: 4px; padding: 0 8px; margin: 2px 6px 2px 0; }
+a { color: #0b62b8; text-decoration: none; }
+em { font-style: normal; font-size: 13px; color: #b3261e; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px var(--edge) 16px; }
+blockquote { margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid #ccd5e0; color: #555; }
+.note { margin: 0 var(--edge) 16px; padding: 10px 14px; border: 1px dashed #aaa; color: #555; }
+section { padding: 14px var(--edge); border-bottom: 1px solid #e6e6e6; break-inside: avoid-page; background: #fff; }
+section .text { padding: 6px 0 0; font-size: 14px; }
+.off h2 { text-decoration: line-through; color: #777; }
+.card { display: flex; gap: 18px; }
+.card > div { flex: 1; min-width: 0; }
+.card > img { width: 88px; height: 88px; object-fit: cover; border-radius: 6px; flex: none; }
+figure { margin: 12px var(--edge); break-inside: avoid; }
+figure img { max-width: 100%; max-height: 1000px; display: block; }
+figcaption { font-size: 12px; color: #777; padding-top: 4px; }

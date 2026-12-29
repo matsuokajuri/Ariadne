@@ -148,5 +148,6 @@ impl App {
         if let Some(p) = &mut self.playing {
             p.reopen(track);
         }
+        self.aim_flash();
     }
 }

@@ -23,7 +23,7 @@ const MOST_SPINS: u32 = 10_000_000;
 
 type Result<T> = std::result::Result<T, DecodeError>;
 
-pub(super) fn unknown() -> DecodeError {
+pub(crate) fn unknown() -> DecodeError {
     crate::told(t!("不支持此文件的加密方式"))
 }
 

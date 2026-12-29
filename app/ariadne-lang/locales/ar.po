@@ -1736,6 +1736,10 @@ msgstr "نوع البيانات أو عمق البت في هذا الملف غي
 msgid "文件使用了暂不支持的格式特性"
 msgstr "يستخدم الملف ميزة تنسيق غير مدعومة حاليًا"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "الصوت مشفّر ويتطلب مفتاحًا من اللعبة، ولا يمكن تشغيله"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "إنهاء عرض الشرائح"
@@ -4264,6 +4268,22 @@ msgstr "النصوص"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "قوائم التشغيل"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "الألعاب والمراقبة والأجهزة الاحترافية"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "الألعاب والهواتف وأجهزة التسجيل"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "البريد والتقويم وبطاقات الاتصال"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "خريطة ذهنية"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "توسيع محتوى الخلية"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "تعذّر تشغيل بعض برامج النموذج النصية، وقد يختلف المحتوى عمّا يظهر في Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "كل يوم"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "كل {n} يوم"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "كل أسبوع"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "كل {n} أسبوع"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "كل شهر"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "كل {n} شهر"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "كل سنة"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "كل {n} سنة"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "الاثنين"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "الثلاثاء"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "الأربعاء"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "الخميس"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "الجمعة"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "السبت"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "الأحد"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "عدد المرات: {n}"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "حتى {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "تُعرض أول {n} رسالة فقط من أصل {all}"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "الوقت"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "تاريخ الاستحقاق"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "التكرار"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "المكان"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "المنظِّم"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "الحضور"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "العنوان"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "موقع الويب"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(بلا موضوع)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "من"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "إلى"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "نسخة"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "نسخة مخفية"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "محتوى الرسالة مشفّر ولا يمكن عرضه"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "الاسم المستعار"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "القسم"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "المسمى الوظيفي"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "الهاتف"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "الفاكس"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "المراسلة الفورية"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "تاريخ الميلاد"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "عدد الصفحات التي تعذّرت قراءتها: {n}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "عدد الأختام غير المعروضة: {n}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "تعذّرت قراءة بعض الخطوط المضمَّنة ({n}) واستُبدلت بخطوط أخرى"

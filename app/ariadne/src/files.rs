@@ -41,6 +41,11 @@ pub const VIDEO: &[Part] = &[
         " f4v mk3d divx asf trp tp m2t mpe m1v m2v ogv ogm 3g2 mxf dv wtv nut y4m ivf amv \
 h264 264 h265 hevc 265 vvc evc avs2 avs3 ",
     ),
+    part(
+        key!("游戏、监控和专业设备"),
+        key!("视频"),
+        " mjpg mjpeg mj2 obu apv ismv nsv viv gxf cine ser dav kux ifv ivr ty mvi flm cdxl bik smk roq thp usm vqa moflex mods xmv cpk film hnm yop wve 4xm fli flc anm ",
+    ),
 ];
 
 /// 音乐页的曲目列表里列出的类型。
@@ -60,6 +65,11 @@ pub const SOUND: &[Part] = &[
         key!("影碟格式"),
         key!("音频"),
         " ac3 eac3 ec3 dts dtshd mka mp2 thd mlp ",
+    ),
+    part(
+        key!("游戏、电话和录音设备"),
+        key!("音频"),
+        " adx hca brstm bfstm bcstm ast vag xvag msf fsb at3 aa3 oma omg aea ac4 iamf m2a mpa qoa gsm g722 g729 sbc aptx aptxhd qcp dss nist sph sox lc3 osq rka bonk vqf laf wsd dfpwm ",
     ),
     part(
         key!("模块音乐"),
@@ -105,7 +115,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("固定版式文档"),
         key!("文档"),
-        " pdf xps oxps djvu djv ps eps ai ",
+        " pdf xps oxps ofd djvu djv ps eps ai ",
     ),
     part(
         key!("电子书"),
@@ -133,6 +143,16 @@ pub const PAPER: &[Part] = &[
         " one onetoc2 pub mpp mpt mpx ",
     ),
     part(key!("绘图和公式"), key!("文档"), " odg otg fodg odf "),
+    part(
+        key!("邮件、日历和名片"),
+        key!("文档"),
+        " eml msg emlx mbox mbx oft ics ifb vcs vcf vcard ",
+    ),
+    part(
+        key!("思维导图"),
+        key!("思维导图"),
+        " xmind mmap mmat mm km opml smmx itmz ",
+    ),
 ];
 
 /// 三维、动画、图纸、地图、字体，和医学、天文、显微镜的数据。
@@ -192,7 +212,7 @@ pub const TEXT: &[Part] = &[
 pub const LISTS: &[Part] = &[part(
     key!("播放列表"),
     key!("播放列表"),
-    " m3u m3u8 pls xspf cue ",
+    " m3u m3u8 pls xspf wpl zpl asx wax wvx wmx ram dpl mpcpl aimppl4 kpl b4s cue ",
 )];
 
 /// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。

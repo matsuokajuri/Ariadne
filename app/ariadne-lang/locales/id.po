@@ -1736,6 +1736,10 @@ msgstr "Tipe data atau kedalaman bit file ini tidak didukung"
 msgid "文件使用了暂不支持的格式特性"
 msgstr "File ini memakai fitur format yang belum didukung"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "Audio terenkripsi dan memerlukan kunci dari gim, sehingga tidak dapat diputar"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Akhiri peragaan slide"
@@ -4264,6 +4268,22 @@ msgstr "Teks"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Daftar putar"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Gim, kamera pengawas, dan perangkat profesional"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Gim, telepon, dan perekam"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "Email, kalender, dan kartu kontak"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Peta pikiran"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Luaskan isi sel"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Beberapa skrip formulir tidak dapat dijalankan; isinya mungkin berbeda dari Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Setiap hari"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "Setiap {n} hari"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Setiap minggu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "Setiap {n} minggu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Setiap bulan"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "Setiap {n} bulan"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Setiap tahun"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "Setiap {n} tahun"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "Senin"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "Selasa"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "Rabu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "Kamis"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "Jumat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "Sabtu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "Minggu"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "{n} kali"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "hingga {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Hanya menampilkan {n} email pertama dari {all}"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Waktu"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Tenggat"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Pengulangan"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Lokasi"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Penyelenggara"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Peserta"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Alamat"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Situs web"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(Tanpa subjek)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "Dari"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "Kepada"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Cc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Bcc"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "Isi email terenkripsi dan tidak dapat ditampilkan"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Nama panggilan"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Departemen"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Jabatan"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Telepon"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Faks"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Pesan instan"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "Tanggal lahir"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "{n} halaman tidak dapat dibaca"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "{n} stempel tidak ditampilkan"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "{n} font tersemat tidak dapat dibaca dan diganti dengan font lain"

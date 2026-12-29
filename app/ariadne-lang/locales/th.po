@@ -1736,6 +1736,10 @@ msgstr "ไม่รองรับชนิดข้อมูลหรือค
 msgid "文件使用了暂不支持的格式特性"
 msgstr "ไฟล์ใช้คุณลักษณะของรูปแบบที่ยังไม่รองรับ"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "เสียงถูกเข้ารหัสและต้องใช้คีย์จากเกม จึงไม่สามารถเล่นได้"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "จบสไลด์โชว์"
@@ -4264,6 +4268,22 @@ msgstr "ข้อความ"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "เพลย์ลิสต์"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "เกม กล้องวงจรปิด และอุปกรณ์ระดับมืออาชีพ"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "เกม โทรศัพท์ และเครื่องบันทึกเสียง"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "อีเมล ปฏิทิน และนามบัตร"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "แผนที่ความคิด"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "ขยายเนื้อหาเซลล์"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "ไม่สามารถเรียกใช้สคริปต์บางรายการของแบบฟอร์มได้ เนื้อหาอาจแตกต่างจากใน Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "ทุกวัน"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "ทุก {n} วัน"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "ทุกสัปดาห์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "ทุก {n} สัปดาห์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "ทุกเดือน"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "ทุก {n} เดือน"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "ทุกปี"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "ทุก {n} ปี"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "วันจันทร์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "วันอังคาร"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "วันพุธ"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "วันพฤหัสบดี"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "วันศุกร์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "วันเสาร์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "วันอาทิตย์"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "ทั้งหมด {n} ครั้ง"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "จนถึง {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "แสดงเฉพาะอีเมล {n} ฉบับแรกจากทั้งหมด {all} ฉบับ"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "เวลา"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "ครบกำหนด"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "การเกิดซ้ำ"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "สถานที่"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "ผู้จัด"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "ผู้เข้าร่วม"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "ที่อยู่"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "เว็บไซต์"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(ไม่มีหัวเรื่อง)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "จาก"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "ถึง"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "สำเนา"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "สำเนาลับ"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "เนื้อหาอีเมลถูกเข้ารหัสและไม่สามารถแสดงได้"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "ชื่อเล่น"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "แผนก"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "ตำแหน่งงาน"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "โทรศัพท์"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "โทรสาร"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "ข้อความโต้ตอบแบบทันที"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "วันเกิด"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "อ่านไม่ได้ {n} หน้า"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "ไม่ได้แสดงตราประทับ {n} รายการ"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "อ่านแบบอักษรที่ฝังไว้ไม่ได้ {n} แบบ จึงใช้แบบอักษรอื่นแทน"

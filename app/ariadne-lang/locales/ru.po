@@ -1736,6 +1736,10 @@ msgstr "Тип данных или разрядность этого файла 
 msgid "文件使用了暂不支持的格式特性"
 msgstr "В файле используется возможность формата, которая пока не поддерживается"
 
+#: ariadne-read/src/lib.rs
+msgid "音频内容已加密，需要游戏中的密钥，无法播放"
+msgstr "Звук зашифрован, для него нужен ключ из игры; воспроизвести его нельзя"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Завершить слайд-шоу"
@@ -4264,6 +4268,22 @@ msgstr "Текст"
 #: ariadne/src/files.rs
 msgid "播放列表"
 msgstr "Списки воспроизведения"
+
+#: ariadne/src/files.rs
+msgid "游戏、监控和专业设备"
+msgstr "Игры, видеонаблюдение и профессиональная техника"
+
+#: ariadne/src/files.rs
+msgid "游戏、电话和录音设备"
+msgstr "Игры, телефония и диктофоны"
+
+#: ariadne/src/files.rs
+msgid "邮件、日历和名片"
+msgstr "Почта, календари и визитки"
+
+#: ariadne/src/files.rs
+msgid "思维导图"
+msgstr "Интеллект-карта"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6895,3 +6915,178 @@ msgstr "Развернуть содержимое ячейки"
 #: ariadne-read/src/xfa.rs
 msgid "部分表单脚本无法运行，内容可能与 Adobe Acrobat 中不同"
 msgstr "Не удалось выполнить некоторые сценарии формы; содержимое может отличаться от отображаемого в Adobe Acrobat"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每天"
+msgstr "Ежедневно"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 天"
+msgstr "Раз в {n} дн."
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每周"
+msgstr "Еженедельно"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 周"
+msgstr "Раз в {n} нед."
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每月"
+msgstr "Ежемесячно"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 个月"
+msgstr "Раз в {n} мес."
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每年"
+msgstr "Ежегодно"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "每 {n} 年"
+msgstr "Раз в {n} г."
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周一"
+msgstr "понедельник"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周二"
+msgstr "вторник"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周三"
+msgstr "среда"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周四"
+msgstr "четверг"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周五"
+msgstr "пятница"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周六"
+msgstr "суббота"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "周日"
+msgstr "воскресенье"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "共 {n} 次"
+msgstr "Всего повторов: {n}"
+
+#: ariadne-read/src/mail/calendar.rs
+msgid "直到 {date}"
+msgstr "до {date}"
+
+#: ariadne-read/src/mail/mod.rs
+msgid "仅显示前 {n} 封邮件，共 {all} 封"
+msgstr "Показаны только первые письма: {n} из {all}"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "时间"
+msgstr "Время"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "截止"
+msgstr "Срок"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "重复"
+msgstr "Повтор"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "地点"
+msgstr "Место"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "组织者"
+msgstr "Организатор"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "日历"
+msgid "参与者"
+msgstr "Участники"
+
+#: ariadne-read/src/mail/view.rs
+msgctxt "名片"
+msgid "地址"
+msgstr "Адрес"
+
+#: ariadne-read/src/mail/view.rs
+msgid "网站"
+msgstr "Веб-сайт"
+
+#: ariadne-read/src/mail/view.rs
+msgid "（无主题）"
+msgstr "(Без темы)"
+
+#: ariadne-read/src/mail/view.rs
+msgid "发件人"
+msgstr "От"
+
+#: ariadne-read/src/mail/view.rs
+msgid "收件人"
+msgstr "Кому"
+
+#: ariadne-read/src/mail/view.rs
+msgid "抄送"
+msgstr "Копия"
+
+#: ariadne-read/src/mail/view.rs
+msgid "密送"
+msgstr "Скрытая копия"
+
+#: ariadne-read/src/mail/view.rs
+msgid "邮件内容已加密，无法显示"
+msgstr "Содержимое письма зашифровано и не может быть показано"
+
+#: ariadne-read/src/mail/view.rs
+msgid "昵称"
+msgstr "Псевдоним"
+
+#: ariadne-read/src/mail/view.rs
+msgid "部门"
+msgstr "Отдел"
+
+#: ariadne-read/src/mail/view.rs
+msgid "职务"
+msgstr "Должность"
+
+#: ariadne-read/src/mail/view.rs
+msgid "电话"
+msgstr "Телефон"
+
+#: ariadne-read/src/mail/view.rs
+msgid "传真"
+msgstr "Факс"
+
+#: ariadne-read/src/mail/view.rs
+msgid "即时通讯"
+msgstr "Мессенджер"
+
+#: ariadne-read/src/mail/view.rs
+msgid "生日"
+msgstr "День рождения"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 页无法读取"
+msgstr "Не удалось прочитать страниц: {n}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 个印章未显示"
+msgstr "Не показано печатей: {n}"
+
+#: ariadne-read/src/office/ofd/mod.rs
+msgid "{n} 种嵌入字体无法读取，已使用其他字体代替"
+msgstr "Не удалось прочитать встроенных шрифтов: {n}; использованы другие"

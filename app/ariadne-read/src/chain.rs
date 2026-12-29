@@ -11,13 +11,18 @@ use crate::web::Parts;
 
 /// 打开印好的一份或者几份；`source` 是原来的文件。
 pub fn open(source: &Source, made: Parts) -> Result<Arc<dyn Session>> {
+    bind(source, made).map(|b| b.0)
+}
+
+/// 同上，还有每一份从第几页开始。
+pub fn bind(source: &Source, made: Parts) -> Result<(Arc<dyn Session>, Vec<u32>)> {
     let Parts { mut pdfs, links } = made;
     let one = |pdf: Vec<u8>| {
         let name = source.path().with_extension("pdf");
         crate::registry().open_as(Arc::new(Source::from_vec(name, pdf)), Format::Pdf)
     };
     if pdfs.len() == 1 {
-        return one(pdfs.remove(0));
+        return Ok((one(pdfs.remove(0))?, vec![0]));
     }
     let mut pages = 0;
     let mut parts = Vec::new();
@@ -39,7 +44,8 @@ pub fn open(source: &Source, made: Parts) -> Result<Arc<dyn Session>> {
             });
         }
     }
-    page(&Arc::new(whole), 0)
+    let starts = whole.parts.iter().map(|p| p.0).collect();
+    Ok((page(&Arc::new(whole), 0)?, starts))
 }
 
 struct Whole {

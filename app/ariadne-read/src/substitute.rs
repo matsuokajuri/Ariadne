@@ -255,6 +255,43 @@ pub fn find(q: &FallbackFontQuery) -> Option<(FontData, u32)> {
     })
 }
 
+/// 装在这台电脑上的字体，按名字找；没有的按样子找一个能写中文的。第三项是字体本身够不够粗。
+pub fn named(name: &str, family: &str, bold: bool) -> Vec<(FontData, u32, bool)> {
+    let chinese = &SCRIPTS[0];
+    let mut out = Vec::new();
+    let mut add =
+        |file: PathBuf, i: u32, heavy: bool| out.extend(load(file).map(|f| (f, i, heavy)));
+    let heavy = |n: &str| BOLD.iter().any(|w| n.to_lowercase().contains(w));
+    let names = [name, family].into_iter().filter(|n| !n.is_empty());
+    let bolder = |n: &str| (bold && !heavy(n)).then(|| format!("{n}Bold"));
+    let own = (names.clone().filter_map(bolder)).chain(names.map(str::to_owned));
+    if let Some((n, (file, i))) = own
+        .map(|n| (heavy(&n), INSTALLED.get(&plain(&n))))
+        .find_map(|(h, f)| Some((h, f?)))
+    {
+        add(file.clone(), *i, n);
+    }
+    let look = format!("{name} {family}");
+    let list = faces(chinese, &look, bold);
+    let thick = bold
+        && [chinese.bold_song, chinese.bold_hei]
+            .iter()
+            .any(|l| l.first() == list.first());
+    for (n, (file, i)) in list.into_iter().enumerate() {
+        add(folder().join(file), i, thick && n == 0);
+    }
+    // 上面的都没有的字：各国文字、符号、很少用的汉字。
+    for (file, i) in [
+        ("msyh.ttc", 0),
+        ("segoeui.ttf", 0),
+        ("seguisym.ttf", 0),
+        ("simsunb.ttf", 0),
+    ] {
+        add(folder().join(file), i, false);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use specular_core::CancelToken;

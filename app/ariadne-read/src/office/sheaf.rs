@@ -156,3 +156,27 @@ fn session(
         book: Arc::new(book),
     }))
 }
+
+/// 排好的一份，加上目录和没显示出来的。
+pub fn covered(
+    source: &Arc<Source>,
+    inner: Arc<dyn Session>,
+    contents: Vec<ContentsEntry>,
+    torn: Vec<String>,
+) -> Arc<dyn Session> {
+    let book = Book {
+        slides: false,
+        notes: Vec::new(),
+        hidden: Vec::new(),
+        names: Vec::new(),
+        contents: (contents.len() > 1).then(|| contents.into()),
+        markup: None,
+        remarks: Arc::default(),
+        torn,
+    };
+    Arc::new(Leaf {
+        inner,
+        source: Arc::clone(source),
+        book: Arc::new(book),
+    })
+}
