@@ -8,14 +8,18 @@ extern crate ariadne_lang;
 
 mod accents;
 pub mod ass;
+pub mod bearings;
 mod blender;
+mod blockbench;
 mod board;
 mod book;
 mod caj;
+mod cast;
 mod cert;
 mod chain;
 mod chem;
 mod chm;
+pub mod circuit;
 mod code;
 mod coding;
 pub mod colour;
@@ -29,28 +33,35 @@ mod envelope;
 mod facts;
 mod fem;
 pub mod fields;
+mod fla;
 pub mod flash;
 mod fonts;
 mod home;
 mod icons;
 mod keys;
+mod lab;
 mod letters;
 mod lexer;
 mod lightburn;
+pub mod lights;
 pub mod links;
 mod live;
 pub mod live_photo;
 mod lzx;
 mod mail;
+mod maps;
 mod markdown;
 mod markup;
+mod maya;
 mod mdp;
 mod mermaid;
 mod metafile;
 mod mind;
 mod molecule;
+mod montage;
 mod names;
 pub mod office;
+mod packed;
 mod page;
 mod partial;
 pub mod path;
@@ -59,10 +70,12 @@ pub mod pixels;
 mod plain;
 mod plist;
 mod postscript;
+mod presets;
 mod quarto;
 mod remarks;
 mod resin;
 mod saved;
+mod scene;
 pub mod scratch;
 mod screenplay;
 mod sealed;
@@ -73,10 +86,14 @@ mod site;
 mod slices;
 pub mod solid;
 mod songs;
+pub mod spectra;
 mod stitch;
 mod substitute;
 mod surfer;
+mod svga;
+mod tape;
 mod terminal;
+mod tiles;
 mod tone;
 mod torrent;
 mod turn;
@@ -85,6 +102,7 @@ mod warc;
 mod waves;
 mod web;
 mod winhelp;
+mod wolfram;
 pub mod words;
 mod wpg;
 mod xfa;
@@ -99,12 +117,15 @@ pub use coding::{Read, Way, coding, read_as, ways};
 pub use colour::PEAK;
 pub use facts::{Facts, facts, lonlat, size, trim};
 pub use keys::{forget, is_locked, remember};
+pub use lights::Light;
 pub use names::{Names, Scale};
 pub use office::review;
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use permit::forbids_copying;
 pub use plain::{Leaf, Taste, set_leaf, set_taste};
-pub use shape::{Shape, has_notes, line, lines, notes, raw, rows, shape, table, write_with};
+pub use shape::{
+    Shape, has_notes, line, lines, notes, presents, raw, rows, shape, table, write_with,
+};
 pub use slices::{Values, Window, members, values, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
@@ -213,6 +234,7 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
         }
         // 自己认识的图片，坏了就说坏了：交给别人也打不开，还要等上半天。
         Err(e) if is_still(&source) => Err(e),
+        Err(_) if let Some(why) = slices::marks::alone(source.bytes()) => Err(told(&why)),
         // 要密码的，别拿它的源代码给人看。
         Err(e) if keys::is_locked(&e) => Err(e),
         // PDF 的源代码也没法看。
@@ -230,7 +252,7 @@ pub fn open(source: Arc<Source>) -> Result<Arc<dyn Session>> {
                 as_text(&source)
             })
             .or_else(|| other(&source, Guess::Maybe))
-            .unwrap_or(Err(e)),
+            .unwrap_or_else(|| Err(sealed::whose(source.path()).unwrap_or(e))),
     }
 }
 
@@ -340,6 +362,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         return Some(Err(why));
     }
     match ext.as_str() {
+        // 布鲁克导出的数据列；同名的是 WPS 演示的模板。
+        "dpt" if lab::is_columns(source.bytes()) => lab::open(source),
         "nfo" | "diz" => open(plain::Kind::Art, Format::Nfo),
         "txt" | "text" => open(plain::Kind::Prose, Format::PlainText),
         // Excel 存成的网页：几张表分在几个文件里，浏览器只看得到第一张。
@@ -360,6 +384,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dgn" if dgn::sniff(source.bytes()) => dgn::open(source),
         e if office::glimpse::is_glimpse(e) => office::glimpse::open(source, e),
         "icl" | "exe" | "dll" | "ocx" | "cpl" | "scr" | "mun" => icons::open(source),
+        "fla" | "xfl" => fla::open(source),
         "swf" if flash::is_video(source.bytes()) => {
             other(source, Guess::Film).or_else(|| flash::open(source))
         }
@@ -384,8 +409,15 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 名叫 svg 的不一定是图片：说明了是 SVG 的才是，浏览器也这么认。
         "xml" if is_named_svg(source.bytes()) => as_text(source),
         e @ ("eot" | "dfont" | "suit") => fonts::open_wrapped(source, e),
+        e @ ("sfd" | "glyphs" | "glif" | "ufoz" | "ttx") => {
+            fonts::draft(source, e).or_else(|| as_text(source))
+        }
+        "plist" if fonts::in_ufo(source.path()) => {
+            fonts::draft(source, "plist").or_else(|| as_text(source))
+        }
         // 模板 .dwt、备份 .bak 里也是图纸，看内容就行。
         "grd" if surfer::sniff(source.bytes()) => Some(surfer::open(source)),
+        e if presets::is(source.bytes(), e) => Some(presets::open(source, e)),
         _ if dwg::is_dwg(source.bytes()) => Some(dwg::open(source)),
         "dwf" | "w2d" => dwf::open(source),
         "dwfx" => dwf::open_xps(source),
@@ -400,10 +432,12 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if quarto::is(e) => markdown::open_quarto(source),
         "ipynb" => markdown::open_notebook(source),
         "mlx" => live::open(source),
+        "nb" | "cdf" if wolfram::is(source.bytes()) => wolfram::open(source),
         "m" if live::is_plain(source.bytes()) => live::open(source),
         "webarchive" => saved::open_webarchive(source),
         "maff" => Some(saved::open_maff(source)),
         "wacz" => Some(warc::open(source)),
+        "ma" => maya::open(source).or_else(|| as_text(source)),
         e if e == "blend" || source.bytes().starts_with(b"BLENDER") => Some(blender::open(source)),
         _ if warc::is_warc(source.bytes()) => Some(warc::open(source)),
         _ if plist::is_binary(source.bytes()) => saved::open_list(source),
@@ -430,22 +464,44 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 搬运用的那几种是文本，别当文章打开；压缩过的也别去里面找别的。
         "avro" | "orc" | "sav" | "zsav" | "por" | "dta" | "sas7bdat" | "xpt" | "rds" | "rda"
         | "rdata" => office::records::open(source),
+        // 翻译软件的 `.tmx` 是另一回事。
+        "json" | "tmx" if tiles::is_tiled(source.bytes()) => Some(tiles::open(source)),
         e if office::records::pairs::is(e)
             || e == "ts" && office::records::pairs::is_qt(source.bytes()) =>
         {
             office::records::open(source).or_else(|| as_text(source))
         }
-        _ if waves::is_edf(source.bytes()) || waves::is_trace(source.bytes()) => {
-            Some(waves::open(source))
+        // 读不出来的，照文本或别的来。
+        e if lab::is(e, source.bytes()) => lab::open(source),
+        _ if waves::is(source.bytes()) => Some(waves::open(source)),
+        "mseed" | "miniseed" | "ms3" | "seed" | "sac" => Some(waves::open(source)),
+        "las" if waves::well::is(source.bytes()) => waves::well::open(source),
+        "hea" => waves::physio(source).or_else(|| as_text(source)),
+        "vhdr" => waves::brain(source).or_else(|| as_text(source)),
+        "scrivx" => shelf::scriv::open(source).or_else(|| as_text(source)),
+        "evtx" | "pcap" | "pcapng" | "odb" | "prism" | "mks" => office::records::open(source),
+        "pzfx" => office::records::open(source).or_else(|| as_text(source)),
+        e if office::records::genes::is(e, source.bytes()) => office::records::open(source)
+            .filter(Result::is_ok)
+            .or_else(|| as_text(source)),
+        "raw" if specular_decode::specular_jcamp::spice::sniff(source.bytes()) => {
+            office::records::open(source)
         }
-        "evtx" | "pcap" | "pcapng" => office::records::open(source),
-        e if office::records::weights::is(e) || office::records::kin::is(e) => {
+        e if office::records::weights::is(e)
+            || office::records::kin::is(e)
+            || office::records::pickle::is(e) =>
+        {
             office::records::open(source).or_else(|| as_text(source))
         }
         "pub" => office::publisher::open(source),
         "ofd" => office::ofd::open(source),
         "xopp" | "xoj" => office::xournal::open(source),
+        "cdr" | "cdt" | "cmx" => office::corel::open(source),
         "sdocx" => office::sdocx::open(source),
+        "rmdoc" => office::remarkable::open(source),
+        _ if office::remarkable::is_page(source.bytes()) => office::remarkable::open(source),
+        _ if scene::is(source.bytes(), &ext) => Some(scene::open(source)),
+        _ if office::supernote::sniff(source.bytes()) => Some(office::supernote::open(source)),
         "apkg" | "colpkg" => office::records::anki::open(source),
         "sla" => office::idml::scribus::open(source).or_else(|| as_text(source)),
         "idml" | "idms" | "icml" | "icma" | "icmt" => {
@@ -468,9 +524,22 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "epub" | "mobi" | "azw" | "azw3" | "azw4" | "kfx" | "prc" | "fb2" | "umd" | "snb"
         | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
         "tgs" => sticker(source),
+        "svga" => Some(svga::open(source)),
+        "bbmodel" => blockbench::open(source),
         "livp" => live_photo::open(source),
         e if songs::is(e) => songs::open(source),
+        e if tape::is(e) => tape::open(source),
+        e if packed::is(e) => packed::open(source),
         "xml" if songs::is_score(source.bytes()) => songs::open(source),
+        "epro" | "epro2" | "elibz" | "elibz2" => Some(circuit::open(source)),
+        "json" if circuit::like(source) => Some(circuit::open(source)),
+        "ldtk" | "tmj" => Some(tiles::open(source)),
+        "cast" => cast::open(source).or_else(|| as_text(source)),
+        e @ ("wkt" | "ewkt" | "wkb" | "ewkb" | "e00" | "czml" | "qgs" | "qgz") => {
+            maps::open(source, e).or_else(|| as_text(source))
+        }
+        "ttyrec" => Some(cast::open(source).unwrap_or_else(|| Err(broken()))),
+        _ if montage::like(source) => montage::open(source).or_else(|| as_text(source)),
         "mdp" => mdp::open(source),
         e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa" | "xqf") => board::open(source, e),
         // 同名的多半是漫画压缩包。
@@ -744,7 +813,8 @@ fn lacking(s: &dyn Session) -> Vec<String> {
         lost.sort_unstable();
         lost.dedup();
         let lost = some(lost).map(|l| tf!("缺少贴图：{files}", files = l));
-        return told.into_iter().chain(lost).collect();
+        let bare = facts::no_surface(s);
+        return told.into_iter().chain(lost).chain(bare).collect();
     }
     let Some(d) = s.drawing() else {
         let page = s.as_any().and_then(|a| a.downcast_ref());
@@ -756,6 +826,7 @@ fn lacking(s: &dyn Session) -> Vec<String> {
             .into_iter()
             .chain(dolby(s))
             .chain(slices::missing(s))
+            .chain(facts::no_surface(s))
             .chain(left_out(s))
             .chain(unshown(s))
             .collect();
@@ -791,6 +862,7 @@ fn lacking(s: &dyn Session) -> Vec<String> {
         .into_iter()
         .chain(names.map(|n| tf!("未加载外部参照：{files}", files = n)))
         .chain(partial::of_drawing(&others))
+        .chain((s.spectrum().into_iter()).flat_map(|p| partial::of_spectrum(&p.warnings)))
         .chain(fonts.map(|f| tf!("缺少字体：{fonts}", fonts = f)))
         .collect()
 }
@@ -886,6 +958,14 @@ pub fn stretch(s: &dyn Session) -> f32 {
     }
 }
 
+/// 仿真结果按电压、电流分页时，一页叫什么；信号自己的名字照原样。
+fn quantity(name: &str) -> String {
+    match name {
+        "Voltage" | "Current" => spectra::axis(name),
+        _ => name.to_owned(),
+    }
+}
+
 /// 页的名字，写在页码旁边；没有名字、只有页码的返回 `None`。
 pub fn page_name(l: &PageLabel) -> Option<String> {
     let named = |s: &Arc<str>| Some(s.trim().to_owned()).filter(|s| !s.is_empty());
@@ -895,7 +975,7 @@ pub fn page_name(l: &PageLabel) -> Option<String> {
                 "Model" | "model" if *model => t!("模型空间").into(),
                 // KiCad 的顶层原理图没有名字。
                 "/" => t!("图纸", "主图").into(),
-                _ => n,
+                n => circuit::page(n).unwrap_or(n).to_owned(),
             })
         }
         PageLabel::Generated(g) => Some(made(g)),
@@ -918,6 +998,12 @@ pub fn page_name(l: &PageLabel) -> Option<String> {
             .into(),
         ),
         PageLabel::Stereo { right } => Some(if *right { t!("右眼") } else { t!("左眼") }.into()),
+        // 仿真结果和网络参数：一页幅度、一页相位。
+        PageLabel::Map { name } if let Some(n) = name.strip_suffix(" (phase)") => {
+            Some(tf!("{name}（相位）", name = quantity(n)))
+        }
+        PageLabel::Map { name } if matches!(&**name, "Voltage" | "Current") => Some(quantity(name)),
+        PageLabel::Map { name } if &**name == "All" => Some(t!("全部曲线").into()),
         PageLabel::Object { name, .. } | PageLabel::Map { name } | PageLabel::Face { name } => {
             named(name)
         }

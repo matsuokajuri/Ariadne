@@ -16,7 +16,7 @@ use specular_vector::{
     Span, TextBlock, Units, VAlign, VectorScene,
 };
 
-use crate::geom::{TOLERANCE, outline_dashed, place, polygon, round_rect};
+use crate::geom::{TOLERANCE, outline_dashed, place, polygon, round_rect, text_area};
 use crate::{Error, Limits, warn};
 
 /// What the warnings say about polygons ([`VectorScene::warnings`]).
@@ -35,14 +35,14 @@ pub fn is_binary(head: &[u8]) -> bool {
     matches!(head, [0x10, 0x00 | 0x80, ..]) && matches!(head.get(8), Some(3..=5))
 }
 
-/// Whether the file is a board, not a schematic. `None`: a library or no EAGLE file.
+/// Whether the file is a board, not a schematic or a library. `None`: no EAGLE file.
 pub fn is_board(bytes: &[u8]) -> Option<bool> {
     let at = |w: &[u8]| bytes.windows(w.len()).position(|x| x == w);
     match (at(b"<board"), at(b"<schematic")) {
         (Some(b), Some(s)) => Some(b < s),
         (Some(_), None) => Some(true),
         (None, Some(_)) => Some(false),
-        (None, None) => None,
+        (None, None) => at(b"<library").map(|_| false),
     }
 }
 
@@ -320,20 +320,7 @@ impl Painter {
         }
         let around = match &shape {
             Shape::Fill { path, .. } | Shape::Stroke { path, .. } => path.bounding_box(),
-            Shape::Text(t) => {
-                let long = t.paragraphs.iter().map(|p| {
-                    let n: usize = p.spans.iter().map(|s| s.text.chars().count()).sum();
-                    n as f64 * p.spans.first().map_or(0.0, |s| s.height) * 0.6
-                });
-                let w = long.fold(0.0, f64::max);
-                let h = t.paragraphs[0].spans.first().map_or(0.0, |s| s.height);
-                let x = match t.halign {
-                    HAlign::Right => -w,
-                    HAlign::Center => -w / 2.0,
-                    _ => 0.0,
-                };
-                t.transform.transform_rect_bbox(Rect::new(x, 0.0, x + w, h))
-            }
+            Shape::Text(t) => text_area(t),
             _ => return,
         };
         if [around.x0, around.y0, around.x1, around.y1]
@@ -886,10 +873,64 @@ pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
     if let Some(b) = child(drawing, "board") {
         return Ok(board(b, p, &version));
     }
-    match child(drawing, "schematic") {
-        Some(s) => Ok(schematic(s, p, &version)),
-        None => Err(Error::Unsupported("an EAGLE library".into())),
+    if let Some(s) = child(drawing, "schematic") {
+        return Ok(schematic(s, p, &version));
     }
+    let own = child(drawing, "library").ok_or(Error::NotThisFormat)?;
+    library(own, p, &version, limits)
+}
+
+/// The symbols of a library and its packages, a page each.
+fn library(
+    n: El<'_, '_>,
+    mut p: Painter,
+    version: &str,
+    limits: &Limits,
+) -> Result<VectorScene, Error> {
+    let symbols = within(n, "symbols").map(|s| (s, false));
+    let packages = within(n, "packages").map(|s| (s, true));
+    let mut pages = Vec::new();
+    for (own, board) in symbols.chain(packages) {
+        if pages.len() >= limits.sheets {
+            warn(&mut p.warnings, "too many parts: the rest is left out");
+            break;
+        }
+        let at = Place {
+            board,
+            ..Place::HERE
+        };
+        let name = own.attribute("name").unwrap_or_default();
+        let gate = Gate {
+            symbol: own,
+            pads: HashMap::new(),
+        };
+        // What a part will be called stands as the placeholder says it.
+        let names = |w: &str| Some(format!(">{w}"));
+        for e in own.children().filter(El::is_element) {
+            match e.has_tag_name("pin") {
+                true => pin(&mut p, e, at, &gate),
+                false => {
+                    p.draw(e, at, &names);
+                }
+            }
+        }
+        p.count(if board { "package" } else { "symbol" });
+        pages.push(Drawn {
+            name: name.to_owned(),
+            items: std::mem::take(&mut p.items),
+            bounds: p.bounds.take().map(|b| b.inflate(1.27, 1.27)),
+        });
+    }
+    if pages.is_empty() {
+        return Err(Error::Malformed("The library holds no parts".into()));
+    }
+    let info = PcbInfo {
+        kind: PcbKind::KicadSchematic,
+        sheets: pages.len() as u32,
+        components: pages.len() as u64,
+        ..PcbInfo::default()
+    };
+    Ok(crate::library::roomy(p.scene(pages, info, version)))
 }
 
 /// `library` and its `urn`, `name`: how a part names what it is made from.

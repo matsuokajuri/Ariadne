@@ -73,7 +73,7 @@ pub fn to_base64(data: &[u8]) -> String {
     out
 }
 
-fn base64(text: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn base64(text: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut bits, mut n) = (0u32, 0);
     for &c in text.iter().take_while(|c| **c != b'=') {
@@ -453,6 +453,33 @@ pub fn text_block(text: &str, p: Point, deg: f64, fx: &Effects) -> TextBlock {
             })
             .collect(),
     }
+}
+
+/// About where a block of text is drawn, judged by its letters' number: nothing is typeset
+/// here, so it is generous.
+pub fn text_area(t: &TextBlock) -> kurbo::Rect {
+    let width = |p: &Paragraph| -> f64 {
+        let spans = p.spans.iter();
+        spans
+            .map(|s| s.text.chars().count() as f64 * s.height * s.width_factor * 0.85)
+            .sum()
+    };
+    let w = t.paragraphs.iter().map(width).fold(0.0, f64::max);
+    let h = (t.paragraphs.iter().flat_map(|p| &p.spans)).fold(0.0, |h: f64, s| h.max(s.height));
+    let more = t.paragraphs.len().saturating_sub(1) as f64 * h * 5.0 / 3.0 * t.line_spacing;
+    let x = match t.halign {
+        HAlign::Right => -w,
+        HAlign::Center => -w / 2.0,
+        _ => 0.0,
+    };
+    let (low, high) = match t.valign {
+        VAlign::Baseline => (-more, h),
+        VAlign::Bottom => (0.0, h + more),
+        VAlign::Middle => (-(h + more) / 2.0, (h + more) / 2.0),
+        VAlign::Top => (-h - more, 0.0),
+    };
+    let spare = h * 0.45;
+    (t.transform).transform_rect_bbox(kurbo::Rect::new(x, low - spare, x + w, high + spare))
 }
 
 /// A run of text under one markup.

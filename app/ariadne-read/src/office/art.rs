@@ -66,7 +66,12 @@ pub fn moved(mut op: Op, m: Affine) -> Op {
         }
         Op::Image { transform, .. } => *transform = m * *transform,
         Op::PushClip { path, .. } => path.apply_affine(m),
-        Op::Text(_) | Op::PushOpacity(_) | Op::Pop => {}
+        Op::PushMask(own) => {
+            for o in &mut own.ops {
+                *o = moved(o.clone(), m);
+            }
+        }
+        Op::Text(_) | Op::PushOpacity(_) | Op::PushBlend(_) | Op::Pop => {}
     }
     op
 }

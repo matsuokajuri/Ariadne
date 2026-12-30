@@ -34,13 +34,13 @@ pub fn is_cut(b: &[u8]) -> bool {
 // ---------------------------------------------------------------- 目录
 
 #[derive(Clone, Copy)]
-pub(super) enum Item<'a> {
+pub(crate) enum Item<'a> {
     Int(u64),
     Bytes(&'a [u8]),
 }
 
 /// 一段 protobuf：一项项的编号和内容。读到坏的地方就停。
-pub(super) struct Proto<'a>(pub &'a [u8]);
+pub(crate) struct Proto<'a>(pub &'a [u8]);
 
 fn varint(b: &mut &[u8]) -> Option<u64> {
     let mut v = 0u64;

@@ -1045,7 +1045,11 @@ pub(super) fn footprints(
         components: pages.len() as u64,
         ..facts(&r)
     };
-    Ok(r.p.scene(pages, SheetKind::Layout, info))
+    Ok(crate::library::roomy(r.p.scene(
+        pages,
+        SheetKind::Layout,
+        info,
+    )))
 }
 
 /// The texts of a footprint: `ENCODEDTEXT0=65,66,67`.

@@ -471,6 +471,50 @@ impl KicadDecoder {
     }
 }
 
+/// The file of the LTspice symbol `name`: beside the schematic, else among the ones that come
+/// with LTspice when it is installed. A name may say the folder it is in (`OpAmps\LT1001`);
+/// newer versions leave that out.
+fn ltspice_symbol(name: &str, dir: Option<&Path>) -> Option<Vec<u8>> {
+    let name = name.replace("\\\\", "\\").replace('\\', "/");
+    let own = Path::new(&name);
+    let plain = |p: &Path| {
+        p.components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+    };
+    if name.is_empty() || !plain(own) {
+        return None;
+    }
+    let read = |p: std::path::PathBuf| {
+        let m = std::fs::metadata(&p).ok()?;
+        (m.is_file() && m.len() <= 4 << 20)
+            .then(|| std::fs::read(&p).ok())
+            .flatten()
+    };
+    let file = format!("{name}.asy");
+    let last = own.file_name()?.to_str()?;
+    if let Some(b) =
+        dir.and_then(|d| read(d.join(&file)).or_else(|| read(d.join(format!("{last}.asy")))))
+    {
+        return Some(b);
+    }
+    let under = |var: &str, rest: &str| Some(Path::new(&std::env::var_os(var)?).join(rest));
+    let homes = [
+        under("LOCALAPPDATA", "LTspice/lib/sym"),
+        under("ProgramFiles", "ADI/LTspice/lib/sym"),
+        under("ProgramFiles", "LTC/LTspiceXVII/lib/sym"),
+        under("ProgramFiles(x86)", "LTC/LTspiceIV/lib/sym"),
+    ];
+    homes.into_iter().flatten().find_map(|home| {
+        read(home.join(&file)).or_else(|| {
+            let mut all = std::fs::read_dir(&home).ok()?.flatten();
+            all.find_map(|e| {
+                let folder = e.file_type().ok()?.is_dir();
+                folder.then(|| read(e.path().join(&file))).flatten()
+            })
+        })
+    })
+}
+
 /// Bytes of a schematic's sheet file read at most.
 const MAX_SHEET_BYTES: u64 = 64 << 20;
 
@@ -481,7 +525,9 @@ impl Decoder for KicadDecoder {
     fn probe(&self, head: &[u8]) -> bool {
         let old = |what: &str| specular_kicad::legacy_kind(head).is_some_and(|k| k.ends_with(what));
         match self.0 {
-            Format::KicadSch => specular_kicad::is_kicad_sch(head),
+            Format::KicadSch => {
+                specular_kicad::is_kicad_sch(head) || specular_kicad::ltspice::is_ltspice(head)
+            }
             _ => specular_kicad::is_kicad_pcb(head) || old(" board"),
         }
     }
@@ -493,8 +539,16 @@ impl Decoder for KicadDecoder {
     }
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
-            Format::KicadSch => &["kicad_sch", "sch", "schdoc", "schlib"],
-            _ => &["kicad_pcb", "brd", "pcbdoc", "pcblib"],
+            Format::KicadSch => &[
+                "kicad_sch",
+                "sch",
+                "schdoc",
+                "schlib",
+                "kicad_sym",
+                "lbr",
+                "asy",
+            ],
+            _ => &["kicad_pcb", "brd", "pcbdoc", "pcblib", "kicad_mod"],
         }
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
@@ -519,6 +573,19 @@ impl Decoder for KicadDecoder {
         }
         if !self.probe(head) {
             return Err(DecodeError::UnsupportedFormat);
+        }
+        if self.0 == Format::KicadSch && specular_kicad::ltspice::is_ltspice(head) {
+            let dir = source.path().parent();
+            let dir = dir.filter(|_| crate::geo::on_disk(&source));
+            let find = |name: &str| ltspice_symbol(name, dir);
+            let scene = specular_kicad::ltspice::scene(data, &find, &limits).map_err(kicad_err)?;
+            let parse_ms = t0.elapsed().as_secs_f64() * 1e3;
+            return crate::dxf_dec::session(source, scene, self.0, parse_ms);
+        }
+        if self.0 == Format::KicadSch && specular_kicad::library::is_symbols(data) {
+            let scene = specular_kicad::library::symbols(data, &limits).map_err(kicad_err)?;
+            let parse_ms = t0.elapsed().as_secs_f64() * 1e3;
+            return crate::dxf_dec::session(source, scene, self.0, parse_ms);
         }
         let mut scene = match self.0 {
             Format::KicadSch => {

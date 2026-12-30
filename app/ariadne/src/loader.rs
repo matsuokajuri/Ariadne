@@ -11,7 +11,7 @@ use specular_decode::{ContentsEntry, DecodeError, DecodeRequest, Format, Session
 use specular_video::sound_view::SoundSession;
 
 use ariadne_read::scratch::Scratch;
-use ariadne_read::{Window, explain};
+use ariadne_read::{Light, Window, explain};
 
 use crate::disc::{self, Titles};
 use crate::files;
@@ -112,14 +112,21 @@ pub struct Song {
     pub words: Option<Words>,
 }
 
+/// 不照文件原来的明暗画：换一个窗口，或者换一盏灯。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shade {
+    Window(Window),
+    Light(Light),
+}
+
 pub enum Job {
     Open(PathBuf),
     /// 打开正交给别的软件编辑的文件：整个读进内存，不占着它，人家才存得了。
     Loose(PathBuf),
     /// 照片（第一个）带着的短片。
     Clip(PathBuf, Clip),
-    /// 哪一页；扫描还可以换个明暗窗口。
-    Page(Arc<dyn Session>, u32, Option<Window>),
+    /// 哪一页；扫描可以换个明暗窗口，可变光照的图像可以换个方向的光。
+    Page(Arc<dyn Session>, u32, Option<Shade>),
 }
 
 /// 为什么没打开。
@@ -315,7 +322,8 @@ fn note(path: &Path, l: &Loaded) -> String {
     } else if desk::reads(l.desk) {
         v.push(tf!("{n} 页", n = l.pages));
     } else if l.song.is_none() {
-        let (w, h) = l.session.info().display_size();
+        let (w, h) = ariadne_read::flash::stage(&*l.session)
+            .unwrap_or_else(|| l.session.info().display_size());
         v.push(format!("{w} × {h}"));
         if l.pages > 1 {
             v.push(tf!("{n} 幅", n = l.pages));
@@ -371,7 +379,12 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
             ..Loaded::new(desk, session)
         });
     }
-    if session.page_count() > 1 || desk == Desk::Scan || ariadne_read::paper(&*session).is_some() {
+    let lit = ariadne_read::lights::has(&*session);
+    if session.page_count() > 1
+        || desk == Desk::Scan
+        || lit
+        || ariadne_read::paper(&*session).is_some()
+    {
         let n = session.page_index();
         let contents = session.contents();
         let shade = (desk == Desk::Scan)
@@ -461,7 +474,7 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
 fn page(
     doc: Arc<dyn Session>,
     n: u32,
-    window: Option<Window>,
+    shade: Option<Shade>,
     cancel: &CancelToken,
 ) -> Result<Loaded, String> {
     let session = leaf(&doc, n).map_err(|e| explain(&e))?;
@@ -480,7 +493,7 @@ fn page(
         ..Loaded::new(desk::of(&*doc), session)
     };
     l.doc = Some(doc);
-    l.show(window, cancel)?;
+    l.show(shade, cancel)?;
     Ok(l)
 }
 
@@ -545,7 +558,7 @@ impl Loaded {
     }
 
     /// 准备画面：能转的内容传给显卡，其余解成图片。
-    fn show(&mut self, window: Option<Window>, cancel: &CancelToken) -> Result<(), String> {
+    fn show(&mut self, shade: Option<Shade>, cancel: &CancelToken) -> Result<(), String> {
         self.scene = scene::of(&*self.session);
         // 和会动的图一样：设置里说先停着的，等人按播放。
         if let Some(s) = self.scene.as_mut().filter(|_| settings::now().gif != 2) {
@@ -575,7 +588,10 @@ impl Loaded {
             self.sheet = Some(sheet);
             return Ok(());
         }
-        let shaded = window.and_then(|w| ariadne_read::windowed(&*self.session, w, cancel));
+        let shaded = shade.and_then(|s| match s {
+            Shade::Window(w) => ariadne_read::windowed(&*self.session, w, cancel),
+            Shade::Light(l) => ariadne_read::lights::relit(&*self.session, l, cancel),
+        });
         self.levels = match shaded {
             Some(r) => {
                 let r = r.map_err(|e| explain(&e))?;

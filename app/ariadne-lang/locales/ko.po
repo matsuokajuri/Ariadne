@@ -767,6 +767,102 @@ msgstr "스테레오"
 msgid "{n} 声道"
 msgstr "{n}채널"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "캡슐화된 문서"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "검사 종류"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "검사 설명"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "시리즈 설명"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "신경 영상"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "뇌 표면"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "영역 레이블"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "표면의 값"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "뇌 구조"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "표면 형태"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "데이터 의미"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "좌표 공간"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "해당 뇌 표면 파일"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "맵 수"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "시계열"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "뇌 영역"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "복셀"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "평균 길이"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "단계 길이"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "복셀 크기"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "점별 값"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "섬유별 값"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "표시된 섬유"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "다음 구조의 뇌 표면 파일을 찾을 수 없어 해당 값이 표시되지 않습니다: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge가 예기치 않게 종료되었습니다"
@@ -1768,6 +1864,14 @@ msgstr "손상된 요소"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "태그"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name}(위상)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "모든 곡선"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "베벨이나 테이퍼가 완전히 재현되지 않은 커브: {n}"
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "단일 색상으로 표시된 절차적 재질: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "잡음 지수는 표시되지 않습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "일부 데이터가 검사를 통과하지 못했습니다. 파일이 손상되었을 수 있습니다"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "모델링 기록만 저장되어 표시되지 않은 개체: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "로드되지 않은 참조 장면: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "트림 경계 없이 표시된 곡면: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "표시되지 않은 면 안의 구멍: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "이미지 데이터가 완전하지 않습니다"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "프레임"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value}(플래그 비트 {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "면 {n}개는 지원되지 않는 유형이므로 표시되지 않습니다"
@@ -3123,6 +3255,10 @@ msgstr "면 {n}개는 경계가 잘못되어 표시되지 않습니다"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "파일에 표시할 수 있는 면이 없고 선, 점 또는 텍스트만 있습니다"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "치수 및 공차"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} km"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "선 두께 표시"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "좌표축"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "의료, 천문 및 현미경 데이터"
 msgid "程序已不存在"
 msgstr "프로그램이 더 이상 존재하지 않습니다"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "음악 제작 프로젝트"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "브러시, 그라데이션 및 색상 견본"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "주요 형식"
@@ -4433,6 +4581,10 @@ msgstr "악보"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "로그, 인증서 및 기타 데이터"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "게임 맵"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "텍스트 복사"
 msgid "剖切位置"
 msgstr "단면 위치"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "오버레이"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "조명"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "표시 방식"
@@ -6988,6 +7148,14 @@ msgstr "현재 단면"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "재생 속도"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "광원 방위"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "광원 고도"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "지원되지 않는 문법을 사용한 {n}곳을 원문 그대로 표�
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "포함된 파일 {n}개를 찾을 수 없어 해당 내용을 표시하지 않습니다"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "지원되지 않는 명령 {n}종: 안의 텍스트만 표시합니다"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[개체]"
@@ -8115,6 +8287,10 @@ msgstr "특허"
 msgid "图书"
 msgstr "도서"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "인용 키"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "텍스트가 대략적인 위치에 배치되었습니다"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "인증서와 개인 키가 암호로 보호되어 있어 표시할 수 없음"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "이치타로"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "{name}의 독점 형식은 지원되지 않습니다"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "염기 수"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "시퀀싱 크로마토그램, 염기 {n}개"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "적경 {ra}  적위 {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "경도 {lon}  위도 {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "인라인 {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "크로스라인 {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "크로스라인"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "트레이스 {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "트레이스"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "이 위치에는 데이터가 없습니다"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "깊이 {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "시간 {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "깊이"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "데이터 없음"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "포화 또는 결함 픽셀"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "어두운 영역"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "구름 그림자"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "식생"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "식생 없음"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "수역"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "미분류"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "구름(중간 확률)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "구름(높은 확률)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "엷은 권운"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "눈 또는 얼음"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "맑음"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "두꺼운 구름"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "주석"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "좌표 격자"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "분해능 고리"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "메시 모서리"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "원래 색상"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "정반사 하이라이트"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "요철 강조"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "표면 방향"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "텍스트 주석 {n}개는 표시되지 않습니다"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "진직도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "평면도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "진원도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "원통도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "선의 윤곽도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "면의 윤곽도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "경사도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "직각도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "평행도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "위치도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "동축도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "동심도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "대칭도"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "원주 흔들림"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "온 흔들림"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "파수"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "파장"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "라만 이동"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "화학적 이동"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "머무름 시간"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "에너지"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "각도"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "온도"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "다이오드"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "데이터 점"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "스펙트럼 번호"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "광로차"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "투과율"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "흡광도"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "반사율"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "간섭도"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "강도"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "상대 강도"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "존재비"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "상대 존재비"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "계수"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "신호"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "전압"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "전류"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "전력"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "위상"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "크기"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "백분율"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "레벨"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "굴절률"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "소광 계수"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "실수부"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "허수부"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "복소수"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "단일 빔"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "방출"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "적외선 스펙트럼"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "라만 스펙트럼"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "자외선-가시광선 스펙트럼"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "형광 스펙트럼"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "핵자기 공명"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "질량 스펙트럼"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "크로마토그램"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "점이 너무 많아 {part}로 표시합니다"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "자유 유도 감쇠에서 계산, 지수 창 {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "위상 자동 보정됨"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "화학적 이동을 Hz에서 ppm으로 환산({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "MS1 스펙트럼의 총 이온 전류로 그림: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "읽을 수 없는 스펙트럼: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "계열의 첫 번째 자유 유도 감쇠만 표시됩니다"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "허수부는 표시되지 않음"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "점이 너무 많아 일부를 생략했습니다"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "양이온 모드"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "음이온 모드"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "센트로이드"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "프로파일"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "스펙트럼이 너무 많아 일부만 합산했습니다"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "전구 이온 m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "기준 피크 m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "머무름 시간 {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "광음향 신호"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "X선 회절"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "채널"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "이 파일에는 영상의 주석만 있고 영상은 없습니다. 같은 폴더의 영상 파일을 여십시오"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "압축 저장된 Blockbench 모델은 지원되지 않습니다"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "파일에 표시할 개체가 없습니다"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "표시되지 않은 숨겨진 개체: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "파일에 텍스트가 없습니다"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "단체"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "텍스트 아트"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "텍스트 아트, {wide}열 × {high}행"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "애니메이션의 소리는 아직 재생할 수 없습니다"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "파일에 페이지가 없습니다"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "읽을 수 없는 페이지: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "항목이 너무 많아 처음 {n}개만 표시합니다"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "파일에 항목이 없습니다"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "서열"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "시작"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "끝"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "점수"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "GC 함량"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "평균 품질"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "품질"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "동작점"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Photoshop 그라데이션 버전 {version}은 지원되지 않습니다"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "표시되지 않은 노이즈 그라데이션: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "파일에 표시할 사전 설정이 없습니다"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "사전 설정 수"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "사전 설정 수: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "재생되지 않은 오디오 클립: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "PowerClip 프레임 {n}개의 내용이 표시되지 않음"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "텍스트 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "색상 데이터가 없는 별색 {n}개를 회색으로 표시"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "텍스트 배치와 일부 채우기는 근사치로 표시됨"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "전환"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "트랙"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "원본 시작"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "원본 끝"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "미디어 파일"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "클립 목록"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "타임라인"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "마커"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "CapCut 초안"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "프로젝트에 클립이 없습니다"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "클립"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "편집 프로젝트"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "회로 기판"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "회로도"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "심볼"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "풋프린트"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "배선"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "버스"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "부품"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "핀"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "핀 이름"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "넷 라벨"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "접점"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "도형"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "도면 테두리"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "텍스트"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "주석"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "SPICE 지시문"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "상면층"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "하면층"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "상면 실크스크린"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "하면 실크스크린"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "상면 솔더 마스크"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "하면 솔더 마스크"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "상면 페이스트 마스크"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "하면 페이스트 마스크"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "상면 조립"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "하면 조립"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "기판 외곽선"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "다층"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "문서층"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "기계층"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "배선 금지층"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "드릴 도면"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "내층 {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "내부 플레인 {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "기계층 {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "심볼"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "하위 시트"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "평균"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "오차"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "양의 오차"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "음의 오차"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "상한"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "하한"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "행 제목"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "그룹 {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "저장 형식이 아직 지원되지 않아 표시되지 않은 채널: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "채널 {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "정상 박동"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "이 파일의 데이터 인코딩은 아직 지원되지 않습니다"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "지진 기록"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "채널 수"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "샘플 수"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "데이터 끊김 횟수"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "인코딩이 아직 지원되지 않아 표시되지 않은 데이터 블록: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "관측소 위치"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "지진 이름"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "진앙"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "진원 깊이"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "규모"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "진앙 거리"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "카운트"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "전체 기록"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "레벨 수"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "레이어 수"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "타일셋 수"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "파일 버전"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "모든 레벨"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "맵에 내용이 없습니다"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "게임 맵: {n}개"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "등각"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "엇갈림"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "육각형"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "직교"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "맵 크기(칸)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "타일 크기(픽셀)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "배열 방식"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "널 개체"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "조명"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "카메라"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "모양 레이어"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "터미널 녹화"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "녹화에 내용이 없습니다"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "명령"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "녹화 시간"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "터미널 크기"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "터미널 녹화, {wide}열 {high}행"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "파일에 표시할 도형이 없습니다"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "레이어 {n}개가 표시되지 않음: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "압축된 E00 파일은 아직 지원되지 않습니다"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "다각형"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "선"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "텍스트 주기가 표시되지 않음"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "지상 위치가 없는 개체 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "레이어 {n}개의 데이터 파일을 읽을 수 없음: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "데이터가 네트워크, 데이터베이스 또는 기타 원본에 있는 레이어 {n}개를 불러오지 않음: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "QGIS 프로젝트"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "내용이 너무 많아 일부만 표시함"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "내용이 너무 많아 모두 표시할 수 없음"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "지원되지 않는 데이터 형식의 열 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "기타 내용"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "오디오 데이터 폴더 “{name}”이(가) 없어 재생할 수 없음"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "프로젝트에 오디오가 없음"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "누락된 오디오 데이터 파일: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "외부 파일을 참조하여 재생되지 않은 오디오 데이터: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "적용되지 않은 실시간 효과: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "시간 트랙의 속도 변화가 적용되지 않음"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "재생되지 않은 MIDI 트랙: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "제작 소프트웨어"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "트랙 수"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "음소거된 트랙"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "클립 수"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "레이블 수"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Audacity 프로젝트"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "물리검층 기록, 곡선 {n}개"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "파일에 물리검층 데이터가 없음"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "시추공"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "스캔 횟수"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "배경 스캔 횟수"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "여기 파수"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name}(시료)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name}(기준)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "1차 미분"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "2차 미분"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "고차 미분"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "시료 형태"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "광원"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "빔 스플리터"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "검출기"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "표시되지 않은 시계열: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "스캔 {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "단계당 시간"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "양극"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "데이터 열"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "장면에 표시할 수 있는 개체가 없습니다"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "장면에 모델링 기록 또는 다른 파일에 대한 참조만 저장되어 있어 표시할 수 있는 메시가 없습니다"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "LibreOffice 데이터베이스"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Firebird 데이터베이스의 내용 표시는 아직 지원되지 않습니다"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "데이터가 외부 원본에 저장되어 있어 로드되지 않았습니다: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "데이터가 외부 원본에 저장되어 있어 로드되지 않았습니다"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "프로젝트에 문서가 없습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "이 프로젝트는 Flash CS4 이하 버전에서 저장되어 아직 지원되지 않습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "프로젝트 폴더에 {name}이(가) 없습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "스크립트 {n}개가 실행되지 않았습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "동영상 {n}개가 표시되지 않습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "구성 요소 {n}개가 표시되지 않습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "모양 트윈 {n}개의 중간 과정이 표시되지 않습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "뼈대 애니메이션 {n}개의 중간 과정이 표시되지 않습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "그림 {n}개를 읽을 수 없습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "소리 {n}개를 읽을 수 없습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "텍스트 {n}개의 배치가 원본과 다를 수 있습니다"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "개체 {n}개가 표시되지 않습니다"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "그래픽 자막 {n}개가 표시되지 않음"

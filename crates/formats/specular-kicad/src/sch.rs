@@ -149,6 +149,40 @@ pub fn scene(
     Ok(w.finish(&root, version, title))
 }
 
+/// The symbols `all` of the library `root` a page each, the units of one side by side; `names`
+/// has them by their names.
+pub(crate) fn library(
+    root: &Node<'_>,
+    all: &[&Node<'_>],
+    names: &HashMap<&str, &Node<'_>>,
+    limits: &Limits,
+) -> VectorScene {
+    let mut w = Walker {
+        limits: *limits,
+        resolve: &|_| None,
+        library: Library::default(),
+        pages: Vec::new(),
+        items: 0,
+        truncated: false,
+        warnings: Vec::new(),
+        pictures: 0,
+        counts: Counts::default(),
+        instances6: HashMap::new(),
+        pages6: HashMap::new(),
+        layer_items: [0; LAYERS.len()],
+    };
+    for s in all {
+        if w.pages.len() >= limits.sheets {
+            warn(&mut w.warnings, "too many symbols: the rest is left out");
+            break;
+        }
+        w.library_symbol(s, names);
+    }
+    w.counts.symbols = w.pages.len() as u64;
+    let version = root.value_num("version").unwrap_or(0.0) as u64;
+    w.finish(root, version, None)
+}
+
 /// The last lines of a file.
 fn text_end(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(256)..]).into_owned()
@@ -948,6 +982,20 @@ impl Walker<'_> {
             return;
         };
         let units = unit_count(lib);
+        self.body(page, lib, (unit, style), (xf, a), mir * rot);
+        self.fields(page, n, &reference, unit, units, a, mir * rot);
+    }
+
+    /// The drawing and pins of one unit of a library symbol in one body style, put where
+    /// `xf` says, turned by `a` degrees; `turn` is that with the mirroring.
+    fn body(
+        &mut self,
+        page: &mut Page,
+        lib: &Node<'_>,
+        (unit, style): (u32, u32),
+        (xf, a): (Affine, f64),
+        turn: Affine,
+    ) {
         let pin_names = lib.child("pin_names");
         let names_offset = pin_names
             .and_then(|p| p.value_num("offset"))
@@ -997,7 +1045,7 @@ impl Walker<'_> {
                         ta /= 10.0;
                     }
                     let vertical = is_vertical(ta) != turned(a);
-                    let fx = turned_text(fx, is_vertical(ta), mir * rot);
+                    let fx = turned_text(fx, is_vertical(ta), turn);
                     self.text(
                         page,
                         SYMBOLS,
@@ -1015,7 +1063,69 @@ impl Walker<'_> {
         for pin in pins {
             self.pin(page, pin, xf, names_offset, names_hidden, numbers_hidden);
         }
-        self.fields(page, n, &reference, unit, units, a, mir * rot);
+    }
+
+    /// One symbol of a library on a page of its own.
+    fn library_symbol(&mut self, s: &Node<'_>, names: &HashMap<&str, &Node<'_>>) {
+        /// Between two units.
+        const GAP: f64 = 7.62;
+        let lib = resolve_extends(s, names);
+        let units = unit_count(lib);
+        let mut all: Vec<Item> = Vec::new();
+        let mut right = 0.0;
+        for unit in 1..=units {
+            // Its size is known only once it is drawn: a second time where it belongs.
+            let mut x = 0.0;
+            if unit > 1 {
+                let before = (self.items, self.layer_items);
+                let mut page = Page { items: Vec::new() };
+                self.library_unit(&mut page, s, lib, (unit, units), x);
+                (self.items, self.layer_items) = before;
+                x = bounds(&page.items).map_or(right, |b| right + GAP - b.x0);
+            }
+            let mut page = Page { items: Vec::new() };
+            self.library_unit(&mut page, s, lib, (unit, units), x);
+            right = bounds(&page.items).map_or(right, |b| b.x1);
+            all.append(&mut page.items);
+        }
+        let mut sheet = Sheet::new(s.arg(0).unwrap_or_default(), SheetKind::Layout);
+        sheet.extents = bounds(&all).map(|b| b.inflate(2.54, 2.54));
+        sheet.items = all;
+        self.pages.push(sheet);
+    }
+
+    /// The unit `n` of `units` with the fields `s` shows, `x` to the right.
+    fn library_unit(
+        &mut self,
+        page: &mut Page,
+        s: &Node<'_>,
+        lib: &Node<'_>,
+        (n, units): (u32, u32),
+        x: f64,
+    ) {
+        let xf = Affine::translate((x, 0.0));
+        self.body(page, lib, (n, 1), (xf, 0.0), Affine::IDENTITY);
+        for f in s.children("property") {
+            let (Some(k), Some(v)) = (f.arg(0), f.arg(1)) else {
+                continue;
+            };
+            let fx = Effects::of(f);
+            let at = f.child("at");
+            let Some(p) = at.and_then(lib_xy).filter(|_| !fx.hidden) else {
+                continue;
+            };
+            let mut text = v.to_owned();
+            if k == "Reference" && units > 1 && n <= 26 {
+                text.push((b'A' + (n - 1) as u8) as char);
+            }
+            let col = match k {
+                "Reference" | "Value" => colour::REFERENCE,
+                _ => colour::FIELD,
+            };
+            let a = at.and_then(|a| a.num(2)).unwrap_or(0.0);
+            let a = if is_vertical(a) { 90.0 } else { 0.0 };
+            self.text(page, SYMBOLS, col, &text, xf * p, a, &fx);
+        }
     }
 
     /// The placed symbol's shown fields; `turn` is how the symbol is turned and mirrored.
@@ -1521,11 +1631,8 @@ fn bounds(items: &[Item]) -> Option<Rect> {
             Shape::Fill { path, .. } | Shape::Stroke { path, .. } | Shape::Picture { path, .. } => {
                 path.bounding_box()
             }
-            Shape::Text(t) => {
-                let p = t.transform * Point::ORIGIN;
-                Rect::from_points(p, p)
-            }
-            Shape::Point(p) => Rect::from_points(*p, *p),
+            Shape::Text(t) => geom::text_area(t),
+            Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         };
         if b.x0.is_finite() && b.y0.is_finite() && b.x1.is_finite() && b.y1.is_finite() {
             r = Some(r.map_or(b, |r| r.union(b)));

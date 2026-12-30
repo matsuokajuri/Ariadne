@@ -38,6 +38,7 @@ mod hung;
 pub mod ifc;
 pub mod letters;
 mod lwo;
+mod maya;
 mod meshopt;
 mod mmd;
 pub mod motion;
@@ -75,6 +76,7 @@ pub fn triangulate_polygon(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Vec<[
 
 pub use blend::read as read_blend;
 pub use gltf::{GltfPoints, GltfScene, read_scene as read_gltf_scene};
+pub use maya::{is_maya, read as read_maya};
 pub use motion::{Clip, Motion};
 pub use resolve::{DirResolver, NoResolver, Resolver, relative_climbing, safe_relative};
 pub use strokes::{Strand, Thin};
@@ -546,6 +548,9 @@ pub struct Material {
     pub alpha: Alpha,
     /// The colour is the surface's light already: no shading.
     pub unlit: bool,
+    /// Notes standing by the model (its dimensions and tolerances), not a surface of it: a
+    /// viewer may offer to hide them.
+    pub aside: bool,
 }
 
 /// How a run of triangles is put on the picture, from its material and vertex colours.
@@ -598,6 +603,7 @@ impl Default for Material {
             texture: None,
             alpha: Alpha::Auto,
             unlit: false,
+            aside: false,
         }
     }
 }

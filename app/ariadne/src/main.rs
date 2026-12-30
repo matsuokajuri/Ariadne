@@ -9,6 +9,7 @@ extern crate ariadne_lang;
 mod aloud;
 mod anew;
 mod app;
+mod axes;
 mod cells;
 mod crash;
 mod cue;
@@ -422,6 +423,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(Side.on_film_wheel, |a, d| a.film_wheel(d));
     on!(Side.on_set_window, |a, c, w| a.set_window(c, w));
     on!(Side.on_pick_window, |a, i| a.pick_window(i));
+    on!(Side.on_pick_light, |a, i| a.pick_light(i));
+    on!(Side.on_set_light, |a, x, y| a.set_light(x, y, false));
+    on!(Side.on_set_lamp, |a, x, y| a.set_light(x, y, true));
     on!(Side.on_hovered, |a, x, y| a.hovered(x, y));
 
     // 用鼠标改的，键盘停着的框就收起来。

@@ -83,7 +83,7 @@ fn geometry_extents(sheet: &specular_vector::Sheet) -> Option<Rect> {
             Shape::Stroke { path, .. } | Shape::Fill { path, .. } => {
                 Some(kurbo::Shape::bounding_box(path))
             }
-            Shape::Point(p) => Some(Rect::from_points(*p, *p)),
+            Shape::Point(p) | Shape::Dot(p, _) => Some(Rect::from_points(*p, *p)),
             Shape::Text(_) | Shape::Picture { .. } => None,
         })
         .reduce(|a, b| a.union(b))
@@ -345,7 +345,7 @@ fn dump() {
                 specular_vector::Shape::Picture { picture, .. } => {
                     format!("picture {:?}", picture.name)
                 }
-                specular_vector::Shape::Point(_) => "point".to_string(),
+                specular_vector::Shape::Point(_) | specular_vector::Shape::Dot(..) => "point".to_string(),
                 specular_vector::Shape::Text(t) => format!("text {:?}", t.plain()),
             };
             let b = match &it.shape {
@@ -354,7 +354,9 @@ fn dump() {
                 | specular_vector::Shape::Picture { path, .. } => {
                     Some(kurbo::Shape::bounding_box(path))
                 }
-                specular_vector::Shape::Point(p) => Some(Rect::from_points(*p, *p)),
+                specular_vector::Shape::Point(p) | specular_vector::Shape::Dot(p, _) => {
+                    Some(Rect::from_points(*p, *p))
+                }
                 specular_vector::Shape::Text(t) => Some(Rect::from_points(
                     t.transform * kurbo::Point::ZERO,
                     t.transform * kurbo::Point::ZERO,

@@ -289,13 +289,15 @@ impl Browser {
     /// 放动画用的：开着一页，能出声（`silent` 时不出）。
     pub fn stage(silent: bool) -> Result<Browser> {
         let exe = find().ok_or_else(|| failed(t!("无法启动浏览器")))?;
-        let sound = if silent {
-            "--mute-audio"
-        } else {
-            "--autoplay-policy=no-user-gesture-required"
-        };
-        let mut b =
-            Browser::start_with(&exe, &[sound, "--force_high_performance_gpu"]).map_err(failed)?;
+        // 声音的钟得走着：动画跟着自己的声音走，不许自动出声时它停在第一帧。
+        let mut more = vec![
+            "--autoplay-policy=no-user-gesture-required",
+            "--force_high_performance_gpu",
+        ];
+        if silent {
+            more.push("--mute-audio");
+        }
+        let mut b = Browser::start_with(&exe, &more).map_err(failed)?;
         b.blank()?;
         Ok(b)
     }

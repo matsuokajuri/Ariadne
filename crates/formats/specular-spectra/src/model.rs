@@ -16,6 +16,8 @@ pub enum Technique {
     Nmr,
     Mass,
     Chromatogram,
+    /// X-ray powder diffraction.
+    Diffraction,
     #[default]
     Other,
 }
@@ -31,6 +33,7 @@ impl Technique {
             Technique::Nmr => "NMR",
             Technique::Mass => "Mass spectrum",
             Technique::Chromatogram => "Chromatogram",
+            Technique::Diffraction => "X-ray diffraction",
             Technique::Other => "Spectrum",
         }
     }
@@ -43,6 +46,8 @@ pub struct Axis {
     pub title: String,
     pub unit: String,
     pub reversed: bool,
+    /// Drawn with equal ratios equally far apart (a frequency swept over decades).
+    pub log: bool,
 }
 
 impl Axis {
@@ -51,7 +56,13 @@ impl Axis {
             title: title.into(),
             unit: unit.into(),
             reversed,
+            log: false,
         }
+    }
+
+    /// The same axis, logarithmic.
+    pub fn logarithmic(self) -> Axis {
+        Axis { log: true, ..self }
     }
 }
 

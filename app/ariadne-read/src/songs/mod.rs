@@ -1,5 +1,5 @@
 //! 歌声合成的工程（VOCALOID、UTAU、OpenUtau、Synthesizer V、CeVIO）、乐谱（MusicXML、ABC、
-//! Guitar Pro）和手机的铃声。
+//! Guitar Pro、MuseScore）、音乐制作软件的工程和手机的铃声。
 //!
 //! 里面是一个个音和它唱的字，没有声音。换成一份 MIDI，之后和别的 MIDI 一样：钢琴卷帘、歌词、
 //! 用现有的音色放出来。
@@ -10,6 +10,8 @@ use specular_core::Source;
 use specular_decode::{Format, Result, Session};
 
 mod abc;
+mod desk;
+mod muse;
 mod ring;
 mod score;
 mod sung;
@@ -40,6 +42,8 @@ struct Tune {
     long: f64,
     /// 是从乐谱来的。
     staff: bool,
+    /// 没有放出来的。
+    told: Vec<String>,
 }
 
 /// 一拍分成多少份。
@@ -73,6 +77,13 @@ pub fn is(ext: &str) -> bool {
             | "gpx"
             | "gp"
             | "gtp"
+            | "mscz"
+            | "mscx"
+            | "als"
+            | "rpp"
+            | "flp"
+            | "mmp"
+            | "mmpz"
     )
 }
 
@@ -80,20 +91,27 @@ pub fn is(ext: &str) -> bool {
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let tune = read(source.bytes())?;
     let midi = Arc::new(Source::from_vec(source.path(), tune.midi()?));
+    let mut told = tune.told;
     if tune.staff {
-        let told = t!("暂不支持显示谱面，以钢琴卷帘显示");
-        crate::remarks::put(&midi, vec![told.to_owned()]);
+        told.push(t!("暂不支持显示谱面，以钢琴卷帘显示").to_owned());
     }
+    crate::remarks::put(&midi, told);
     Some(crate::registry().open_as(midi, Format::Midi))
 }
 
 fn read(b: &[u8]) -> Option<Tune> {
-    sung::read(b).or_else(|| ring::read(b)).or_else(|| staff(b))
+    desk::read(b)
+        .or_else(|| sung::read(b))
+        .or_else(|| ring::read(b))
+        .or_else(|| staff(b))
 }
 
 /// 乐谱：音和歌词都在，但是谱面还不会排。
 fn staff(b: &[u8]) -> Option<Tune> {
-    let scored = || tab::read(b).or_else(|| score::music_xml(b))?.play();
+    let scored = || {
+        let own = tab::read(b).or_else(|| muse::read(b));
+        own.or_else(|| score::music_xml(b))?.play()
+    };
     let mut tune = abc::read(b).or_else(scored)?;
     tune.staff = true;
     Some(tune)

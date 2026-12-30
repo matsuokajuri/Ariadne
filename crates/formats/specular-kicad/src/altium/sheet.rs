@@ -1211,5 +1211,9 @@ pub(super) fn symbols(
         components: count,
         ..PcbInfo::default()
     };
-    Ok(r.p.scene(pages, SheetKind::Layout, info))
+    Ok(crate::library::roomy(r.p.scene(
+        pages,
+        SheetKind::Layout,
+        info,
+    )))
 }

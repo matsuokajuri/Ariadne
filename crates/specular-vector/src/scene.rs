@@ -687,17 +687,30 @@ pub struct ChartAxis {
     /// The value at the frame's start (left or bottom) and at its end.
     pub start: f64,
     pub end: f64,
+    /// Equal ratios are equally far apart; both ends are above zero then.
+    pub log: bool,
 }
 
 impl ChartAxis {
     /// The fraction 0–1 along the frame of value `v`.
     pub fn fraction(&self, v: f64) -> f64 {
+        if self.log {
+            let d = (self.end / self.start).ln();
+            return if d == 0.0 {
+                0.5
+            } else {
+                (v / self.start).ln() / d
+            };
+        }
         let d = self.end - self.start;
         if d == 0.0 { 0.5 } else { (v - self.start) / d }
     }
 
     /// The value at fraction `f` along the frame.
     pub fn value(&self, f: f64) -> f64 {
+        if self.log {
+            return self.start * (self.end / self.start).powf(f);
+        }
         self.start + (self.end - self.start) * f
     }
 }
@@ -846,6 +859,8 @@ pub enum Shape {
     Text(Box<TextBlock>),
     /// A point entity, drawn as a dot of fixed screen size.
     Point(Point),
+    /// A dot with a radius of its own, in CSS pixels.
+    Dot(Point, f32),
 }
 
 /// A picture a drawing shows. The reader says where it is; whoever opens the drawing decodes

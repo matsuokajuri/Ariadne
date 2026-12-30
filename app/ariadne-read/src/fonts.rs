@@ -1,5 +1,7 @@
 //! 字体样张：每个字体先看整体样子、各种大小、支持的文字，再列出全部字形。
 
+mod drafts;
+
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -15,6 +17,8 @@ use unicode_script::{Script, UnicodeScript};
 
 use crate::page::{Glyphs, Mark, Pages, Rgba, Sheet, session, shifted};
 use crate::typeset::{Look, setter};
+
+pub use drafts::{draft, in_ufo};
 
 const SIZE: (f32, f32) = (900.0, 640.0);
 const MARGIN: f32 = 48.0;

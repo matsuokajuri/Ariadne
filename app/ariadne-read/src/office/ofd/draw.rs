@@ -987,18 +987,8 @@ fn repeat(
 
 /// 照片原样放进去，别的解开；`mask` 里亮的地方才显示。
 pub fn put_picture(out: &mut Pdf, b: &[u8], mask: Option<&pixels::Rgba>) -> Option<Id> {
-    let alpha = |out: &mut Pdf, w: u32, h: u32, a: Vec<u8>| {
-        let dict = format!(
-            "/Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace/DeviceGray/BitsPerComponent 8"
-        );
-        out.stream(&dict, &a)
-    };
-    let mut soft = String::new();
-    if let Some(m) = mask {
-        let bright = m.data.chunks_exact(4).map(|p| p[0]).collect();
-        soft = format!("/SMask {} 0 R", alpha(out, m.w, m.h, bright));
-    }
     if let Some((w, h, n)) = photo(b) {
+        let soft = mask.map_or_else(String::new, |m| veil(out, m, 0));
         let space = if n == 1 { "Gray" } else { "RGB" };
         let dict = format!(
             "/Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace/Device{space}\
@@ -1007,10 +997,27 @@ pub fn put_picture(out: &mut Pdf, b: &[u8], mask: Option<&pixels::Rgba>) -> Opti
         return Some(out.raw(&dict, b));
     }
     let p = pixels::decode_rgba("picture", b)?;
-    if soft.is_empty() && p.data.chunks_exact(4).any(|p| p[3] < 255) {
-        let a = p.data.chunks_exact(4).map(|p| p[3]).collect();
-        soft = format!("/SMask {} 0 R", alpha(out, p.w, p.h, a));
-    }
+    Some(put_pixels(out, &p, mask))
+}
+
+/// 每个点多不透明：取 `m` 的第几种颜色。
+fn veil(out: &mut Pdf, m: &pixels::Rgba, part: usize) -> String {
+    let dict = format!(
+        "/Type/XObject/Subtype/Image/Width {}/Height {}/ColorSpace/DeviceGray/BitsPerComponent 8",
+        m.w, m.h
+    );
+    let a: Vec<u8> = m.data.chunks_exact(4).map(|p| p[part]).collect();
+    format!("/SMask {} 0 R", out.stream(&dict, &a))
+}
+
+/// 解开了的图；没有另给 `mask` 的，用它自己的透明度。
+pub fn put_pixels(out: &mut Pdf, p: &pixels::Rgba, mask: Option<&pixels::Rgba>) -> Id {
+    let clear = p.data.chunks_exact(4).any(|p| p[3] < 255);
+    let soft = match mask {
+        Some(m) => veil(out, m, 0),
+        None if clear => veil(out, p, 3),
+        None => String::new(),
+    };
     let color: Vec<u8> = p
         .data
         .chunks_exact(4)
@@ -1020,7 +1027,7 @@ pub fn put_picture(out: &mut Pdf, b: &[u8], mask: Option<&pixels::Rgba>) -> Opti
         "/Type/XObject/Subtype/Image/Width {}/Height {}/ColorSpace/DeviceRGB/BitsPerComponent 8{soft}",
         p.w, p.h
     );
-    Some(out.stream(&dict, &color))
+    out.stream(&dict, &color)
 }
 
 /// 普通的 JPEG：宽、高、几种颜色。四色的和少见的不算。

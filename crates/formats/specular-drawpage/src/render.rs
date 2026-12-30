@@ -2,14 +2,16 @@
 
 use kurbo::{Affine, BezPath, Rect, Shape, Stroke};
 use vello_cpu::color::{AlphaColor, DynamicColor, Srgb};
-use vello_cpu::peniko::{ColorStop, Extend, Fill, Gradient, ImageQuality, ImageSampler};
+use vello_cpu::peniko::{
+    BlendMode, ColorStop, Compose, Extend, Fill, Gradient, ImageQuality, ImageSampler, Mix,
+};
 use vello_cpu::{
-    Image as VImage, ImageSource, PaintType, PixmapMut, RasterizerSettings, RenderContext,
-    Resources, TargetInit,
+    Image as VImage, ImageSource, Mask as VMask, PaintType, PixmapMut, RasterizerSettings,
+    RenderContext, Resources, TargetInit,
 };
 
 use crate::text::layout;
-use crate::{MAX_LAYERS, Op, Page, Paint, Rgba, Stop};
+use crate::{Blend, MAX_LAYERS, Mask, Op, Page, Paint, Rgba, Stop};
 
 /// Thinnest line drawn, output pixels.
 const MIN_LINE_PX: f64 = 0.75;
@@ -122,9 +124,114 @@ pub(crate) fn render(
         ctx.set_paint(colour(page.background));
         ctx.fill_rect(&Rect::new(0.0, 0.0, page.size.0, page.size.1));
     }
+    let sight = Sight {
+        base,
+        px_per_pt,
+        view,
+        size,
+    };
+    draw(&mut ctx, &page.ops, &sight, 0, cancelled)?;
+    ctx.flush();
+    let len = usize::from(w) * usize::from(h) * 4;
+    let mut buf = Vec::new();
+    buf.try_reserve_exact(len).ok()?;
+    buf.resize(len, 0);
+    ctx.render_with(
+        PixmapMut::new(w, h, &mut buf)?,
+        &mut Resources::default(),
+        RasterizerSettings {
+            target_init: TargetInit::Clear(vello_cpu::color::palette::css::WHITE),
+            ..Default::default()
+        },
+    );
+    // Over opaque white premultiplied is straight; pin alpha.
+    for px in buf.chunks_exact_mut(4) {
+        px[3] = 255;
+    }
+    Some(buf)
+}
+
+/// What of a page is drawn, and how large.
+struct Sight {
+    base: Affine,
+    px_per_pt: f64,
+    view: Rect,
+    size: (u16, u16),
+}
+
+/// Masks in masks drawn; deeper ones hide nothing.
+const MAX_MASKS: usize = 4;
+
+/// The mask as one byte a pixel of what is seen.
+fn mask(m: &Mask, s: &Sight, deep: usize, cancelled: &dyn Fn() -> bool) -> Option<VMask> {
+    let (w, h) = s.size;
+    let mut ctx = RenderContext::new(w, h);
+    draw(&mut ctx, &m.ops, s, deep, cancelled)?;
+    ctx.flush();
+    let len = usize::from(w) * usize::from(h);
+    let mut buf = Vec::new();
+    buf.try_reserve_exact(len * 4).ok()?;
+    buf.resize(len * 4, 0);
+    ctx.render_with(
+        PixmapMut::new(w, h, &mut buf)?,
+        &mut Resources::default(),
+        RasterizerSettings {
+            target_init: TargetInit::Clear(vello_cpu::color::palette::css::TRANSPARENT),
+            ..Default::default()
+        },
+    );
+    let own = buf.as_chunks::<4>().0.iter().map(|&[r, g, b, a]| {
+        // Premultiplied: the brightness already counts the opacity.
+        let v = if m.luminance {
+            let v = u32::from(r) * 54 + u32::from(g) * 183 + u32::from(b) * 19;
+            (v >> 8) as u8
+        } else {
+            a
+        };
+        if m.inverted { 255 - v } else { v }
+    });
+    Some(VMask::from_parts(own.collect(), w, h))
+}
+
+fn blend(b: Blend) -> BlendMode {
+    let mix = match b {
+        Blend::Multiply => Mix::Multiply,
+        Blend::Screen => Mix::Screen,
+        Blend::Overlay => Mix::Overlay,
+        Blend::Darken => Mix::Darken,
+        Blend::Lighten => Mix::Lighten,
+        Blend::ColorDodge => Mix::ColorDodge,
+        Blend::ColorBurn => Mix::ColorBurn,
+        Blend::HardLight => Mix::HardLight,
+        Blend::SoftLight => Mix::SoftLight,
+        Blend::Difference => Mix::Difference,
+        Blend::Exclusion => Mix::Exclusion,
+        Blend::Hue => Mix::Hue,
+        Blend::Saturation => Mix::Saturation,
+        Blend::Color => Mix::Color,
+        Blend::Luminosity => Mix::Luminosity,
+        Blend::Add => return BlendMode::new(Mix::Normal, Compose::Plus),
+    };
+    BlendMode::new(mix, Compose::SrcOver)
+}
+
+/// Draws `ops`, `deep` masks down; nothing when cancelled or out of memory.
+fn draw(
+    ctx: &mut RenderContext,
+    ops: &[Op],
+    sight: &Sight,
+    deep: usize,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<()> {
+    let Sight {
+        base,
+        px_per_pt,
+        view,
+        ..
+    } = *sight;
     // Pushed layers: whether each was really pushed (past MAX_LAYERS they are not).
     let mut layers: Vec<bool> = Vec::new();
-    for (i, op) in page.ops.iter().enumerate() {
+    for (i, op) in ops.iter().enumerate() {
         if i % 256 == 0 && cancelled() {
             return None;
         }
@@ -145,6 +252,20 @@ pub(crate) fn render(
                 }
                 layers.push(real);
             }
+            Op::PushMask(m) => {
+                let real = layers.len() < MAX_LAYERS && deep < MAX_MASKS;
+                if real {
+                    ctx.push_mask_layer(mask(m, sight, deep + 1, cancelled)?);
+                }
+                layers.push(real);
+            }
+            Op::PushBlend(b) => {
+                let real = layers.len() < MAX_LAYERS;
+                if real {
+                    ctx.push_blend_layer(blend(*b));
+                }
+                layers.push(real);
+            }
             Op::Pop => {
                 if layers.pop() == Some(true) {
                     ctx.pop_layer();
@@ -155,7 +276,7 @@ pub(crate) fn render(
                 even_odd,
                 paint,
             } => {
-                if !visible(path, 0.0, &view) || !set_paint(&mut ctx, paint) {
+                if !visible(path, 0.0, &view) || !set_paint(ctx, paint) {
                     continue;
                 }
                 ctx.set_fill_rule(rule(*even_odd));
@@ -166,7 +287,7 @@ pub(crate) fn render(
                 stroke,
                 paint,
             } => {
-                if !visible(path, stroke.width, &view) || !set_paint(&mut ctx, paint) {
+                if !visible(path, stroke.width, &view) || !set_paint(ctx, paint) {
                     continue;
                 }
                 ctx.set_stroke(thin(stroke, px_per_pt));
@@ -212,7 +333,7 @@ pub(crate) fn render(
                 if bbox.intersect(view).is_zero_area() {
                     continue;
                 }
-                draw_text(&mut ctx, base, t);
+                draw_text(ctx, base, t);
             }
         }
     }
@@ -221,24 +342,7 @@ pub(crate) fn render(
             ctx.pop_layer();
         }
     }
-    ctx.flush();
-    let len = usize::from(w) * usize::from(h) * 4;
-    let mut buf = Vec::new();
-    buf.try_reserve_exact(len).ok()?;
-    buf.resize(len, 0);
-    ctx.render_with(
-        PixmapMut::new(w, h, &mut buf)?,
-        &mut Resources::default(),
-        RasterizerSettings {
-            target_init: TargetInit::Clear(vello_cpu::color::palette::css::WHITE),
-            ..Default::default()
-        },
-    );
-    // Over opaque white premultiplied is straight; pin alpha.
-    for px in buf.chunks_exact_mut(4) {
-        px[3] = 255;
-    }
-    Some(buf)
+    Some(())
 }
 
 fn rule(even_odd: bool) -> Fill {

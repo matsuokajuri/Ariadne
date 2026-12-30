@@ -53,6 +53,7 @@ pub mod office_dec;
 pub mod playlist_dec;
 mod sql_host;
 mod tiles_dec;
+pub use gis_dec::{map_drawing, map_features};
 pub use specular_pdf::Binding;
 pub use tiles_dec::{open_tile_file, render_vector_tile, tile_rgba};
 pub mod astro;
@@ -198,6 +199,15 @@ pub fn drawing_session(
 ) -> Result<Arc<dyn Session>> {
     dxf_dec::session(source, scene, format, parse_ms)
 }
+
+/// A session showing spectra read elsewhere (an app's own reader of an instrument's files).
+pub fn spectra_session(
+    source: Arc<Source>,
+    file: Arc<dyn specular_spectra::SpectraFile>,
+    format: Format,
+) -> Result<Arc<dyn Session>> {
+    spectra_dec::session(source, file, format, 0)
+}
 pub use beside::{Readers, Rgba8, set_readers, with_outside};
 pub use ifc_dec::set_tessellator as set_ifc_tessellator;
 pub use meta_locate::{Embedded, embedded_metadata};
@@ -212,12 +222,14 @@ pub use segy_dec::{SeismicCube, seismic_cube};
 pub use spectra_dec::SpectrumFacts;
 pub use specular_epub;
 pub use specular_font;
+pub use specular_jcamp;
 /// Whether a JPEG is hierarchical (T.81 Annex J), for the Info panel.
 pub use specular_jpeg::is_hierarchical as jpeg_is_hierarchical;
 pub use specular_mesh;
 pub use specular_mol;
 pub use specular_points;
 pub use specular_rti;
+pub use specular_spectra;
 pub use specular_splat;
 pub use specular_subs;
 pub use specular_textdoc;

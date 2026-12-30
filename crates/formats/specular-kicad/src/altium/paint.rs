@@ -13,7 +13,7 @@ use crate::geom::outline_dashed;
 
 /// One layer of the drawing: the lower its place, the further down it lies.
 #[derive(Clone, Debug)]
-pub(super) struct Coat {
+pub(crate) struct Coat {
     pub name: String,
     pub color: Color,
     pub place: u32,
@@ -23,7 +23,7 @@ pub(super) struct Coat {
 
 /// Where and how a text stands.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Stand {
+pub(crate) struct Stand {
     /// Text space (x along the line, y up) to the drawing.
     pub to: Affine,
     pub h: HAlign,
@@ -34,7 +34,7 @@ pub(super) struct Stand {
 
 /// How a text looks.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Face {
+pub(crate) struct Face {
     /// Height of its capitals.
     pub cap: f64,
     pub family: Option<String>,
@@ -46,13 +46,13 @@ pub(super) struct Face {
 }
 
 /// One finished page.
-pub(super) struct Page {
+pub(crate) struct Page {
     pub name: String,
     pub items: Vec<(u32, Item)>,
     pub bounds: Option<Rect>,
 }
 
-pub(super) struct Painter {
+pub(crate) struct Painter {
     pub limits: Limits,
     pub coats: HashMap<u32, Coat>,
     pub counts: BTreeMap<&'static str, u64>,
@@ -105,7 +105,7 @@ impl Painter {
                 path.bounding_box()
             }
             Shape::Text(t) => measure(t),
-            Shape::Point(p) => Rect::from_points(*p, *p),
+            Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         };
         let sides = [around.x0, around.y0, around.x1, around.y1];
         // A place no board and no sheet has: a damaged number.
@@ -323,7 +323,7 @@ fn measure(t: &TextBlock) -> Rect {
 
 /// The runs of a name and whether they have a line over them: each letter so marked is
 /// followed by a `\`, or the whole name follows one.
-pub(super) fn barred(line: &str, on: bool) -> Vec<(String, bool)> {
+pub(crate) fn barred(line: &str, on: bool) -> Vec<(String, bool)> {
     if !on || !line.contains('\\') {
         return vec![(line.to_owned(), false)];
     }
@@ -343,7 +343,7 @@ pub(super) fn barred(line: &str, on: bool) -> Vec<(String, bool)> {
 }
 
 /// A line through `points`.
-pub(super) fn through(points: &[Point]) -> BezPath {
+pub(crate) fn through(points: &[Point]) -> BezPath {
     let mut p = BezPath::new();
     for (i, q) in points.iter().enumerate() {
         match i {

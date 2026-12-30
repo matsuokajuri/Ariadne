@@ -26,7 +26,10 @@ mod pen;
 mod rich;
 mod tldraw;
 
-use specular_drawpage::{Affine, HAlign, Op, Page, Paint, Paragraph, Rgba, Run, TextBlock, VAlign};
+use specular_drawpage::kurbo::Vec2;
+use specular_drawpage::{
+    Affine, HAlign, Op, Page, Paragraph, Rgba, Run, TextBlock, VAlign, translate_ops,
+};
 
 pub use bpmn::{is_bpmn, open_bpmn};
 pub use dia::{is_dia, open_dia};
@@ -324,7 +327,7 @@ pub(crate) fn text_block(
 pub(crate) fn page(
     name: String,
     bounds: (f64, f64, f64, f64),
-    ops: Vec<Op>,
+    mut ops: Vec<Op>,
     background: Rgba,
 ) -> Page {
     let (x0, y0, x1, y1) = if bounds.0.is_finite() && bounds.2 > bounds.0 {
@@ -332,63 +335,11 @@ pub(crate) fn page(
     } else {
         (0.0, 0.0, 100.0, 100.0)
     };
-    let shift = Affine::translate((MARGIN - x0, MARGIN - y0));
     let mut p = Page::new(name, (x1 - x0 + 2.0 * MARGIN, y1 - y0 + 2.0 * MARGIN));
     p.background = background;
-    p.ops = ops.into_iter().map(|o| moved(o, shift)).collect();
+    translate_ops(&mut ops, Vec2::new(MARGIN - x0, MARGIN - y0));
+    p.ops = ops;
     p
-}
-
-fn moved(o: Op, a: Affine) -> Op {
-    match o {
-        Op::Fill {
-            path,
-            even_odd,
-            paint,
-        } => Op::Fill {
-            path: a * path,
-            even_odd,
-            paint: moved_paint(paint, a),
-        },
-        Op::Stroke {
-            path,
-            stroke,
-            paint,
-        } => Op::Stroke {
-            path: a * path,
-            stroke,
-            paint: moved_paint(paint, a),
-        },
-        Op::Image {
-            image,
-            transform,
-            opacity,
-        } => Op::Image {
-            image,
-            transform: a * transform,
-            opacity,
-        },
-        Op::Text(mut t) => {
-            t.transform = a * t.transform;
-            Op::Text(t)
-        }
-        Op::PushClip { path, even_odd } => Op::PushClip {
-            path: a * path,
-            even_odd,
-        },
-        o => o,
-    }
-}
-
-fn moved_paint(p: Paint, a: Affine) -> Paint {
-    match p {
-        Paint::Linear { start, end, stops } => Paint::Linear {
-            start: a * start,
-            end: a * end,
-            stops,
-        },
-        p => p,
-    }
 }
 
 /// Grows `b` to take in the point.

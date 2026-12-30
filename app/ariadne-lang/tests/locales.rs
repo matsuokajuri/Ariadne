@@ -131,6 +131,8 @@ fn shipped(code: &str) -> String {
     let end = [
         "#[cfg(test)]\nmod",
         "#[cfg(test)]\npub mod",
+        "#[cfg(test)]\npub(super) mod",
+        "#[cfg(test)]\npub(crate) mod",
         "#[cfg(all(test, windows))]\nmod",
     ]
     .iter()

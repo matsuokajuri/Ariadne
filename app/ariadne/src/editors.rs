@@ -207,7 +207,7 @@ const DATA: &[&str] = &[
 
 const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow \
 sav zsav por dta sas7bdat xpt rds rda rdata \
-evtx pcap pcapng cer crt der p7b p7c crl safetensors gguf onnx ";
+evtx pcap pcapng ttyrec cer crt der p7b p7c crl safetensors gguf onnx pt pth ckpt pkl pickle joblib bson cbor msgpack ans ice cia xb bam wkb spa spg brml bcif mmtf prism ";
 
 const MODEL: &[&str] = &[
     "blender",
@@ -301,7 +301,10 @@ const SCAN: &[&str] = &["fiji", "imagej", "slicer", "itk-snap"];
 const CRAFTS: &[Craft] = &[
     craft(" svg svgz ", VECTOR),
     craft(" svg ", CODE),
-    craft(" ai eps ps cdr cgm emf wmf emz wmz afdesign ", VECTOR),
+    craft(
+        " ai eps ps cdr cdt cmx cgm emf wmf emz wmz afdesign ",
+        VECTOR,
+    ),
     craft(" kra ora ", &["krita"]),
     craft(" xcf ", &["gimp"]),
     craft(" ase aseprite ", &["aseprite"]),
@@ -332,6 +335,12 @@ erf rwl x3f ",
         " gp gp3 gp4 gp5 gtp ",
         &["guitarpro", "guitar pro", "tuxguitar", "musescore"],
     ),
+    craft(" mscz mscx ", &["musescore"]),
+    craft(" als ", &["ableton"]),
+    craft(" rpp ", &["reaper"]),
+    craft(" flp ", &["fl64", "fl studio"]),
+    craft(" mmp mmpz ", &["lmms"]),
+    craft(" aup3 aup ", &["audacity"]),
     craft(
         " mod s3m xm it 669 far med mtm okt stm ult ",
         &["openmpt", "milkytracker", "renoise", "schismtracker"],
@@ -401,6 +410,12 @@ erf rwl x3f ",
     craft(" rmd qmd ", &["rstudio", "positron"]),
     craft(" rmd qmd jmd ", CODE),
     craft(" mlx ", &["matlab"]),
+    craft(" nb cdf ", &["mathematica", "wolfram"]),
+    craft(" scrivx ", &["scrivener"]),
+    craft(
+        " odb ",
+        &["libreoffice base", "openoffice base", "libreoffice"],
+    ),
     craft(" mmap mmat ", &["mindmanager"]),
     craft(" emmx ", &["mindmaster", "edrawmind"]),
     craft(" eddx ", &["edrawmax"]),
@@ -413,16 +428,18 @@ erf rwl x3f ",
     ),
     craft(" odg otg fodg odf sxd std sxm ", DRAWN),
     craft(" epub azw3 kfx ", BOOK),
-    craft(" md markdown ", NOTES),
-    craft(" tex bib ", TEX),
+    craft(" md markdown mdown mkd ", NOTES),
+    craft(" tex ltx latex bib ", TEX),
     craft(" lyx ", &["lyx"]),
     craft(" html htm xhtml ", PAGES),
     craft(" sqlite sqlite3 db3 ", DATA),
     craft(" sav zsav por ", &["spss", "pspp"]),
     craft(" dta ", &["stata"]),
     craft(" sas7bdat xpt ", &["jmp"]),
+    craft(" pzfx prism pzf ", &["prism"]),
     craft(" rds rda rdata ", &["rstudio", "positron"]),
-    craft(" gpkg ", MAP),
+    craft(" gpkg e00 wkb ", MAP),
+    craft(" qgs qgz ", &["qgis"]),
     craft(" step stp iges igs brep brp sat sab smt smb ", PART),
     craft(" fcstd ", &["freecad"]),
     craft(" sldprt sldasm slddrw ", &["sldworks"]),
@@ -489,6 +506,8 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     craft(" qb ", &["qubicle"]),
     craft(" gox ", &["goxel", "blender"]),
     craft(" blend ", &["blender"]),
+    craft(" ma ", &["maya"]),
+    craft(" fla xfl ", &["adobe animate", "animate"]),
     craft(" grd ", &["surfer"]),
     craft(" pdbqt pqr cml ", &["avogadro", "pymol", "chimerax", "vmd"]),
     craft(" vasp cif ", &["vesta"]),
@@ -509,31 +528,59 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     craft(" gds ", &["klayout"]),
     craft(" cube 3dl spi1d spi3d vlt cdl ccc clf ", &["resolve"]),
     craft(" cube 3dl spi1d spi3d vlt cdl ccc clf ", CODE),
+    craft(" edl fcpxml otio ", &["resolve", "adobe premiere pro"]),
+    craft(" mlt ", &["shotcut"]),
+    craft(" kdenlive ", &["kdenlive"]),
+    craft(" ldtk ", &["ldtk"]),
+    craft(" tmj tmx ", &["tiled"]),
+    craft(" ldtk tmj cast ", CODE),
+    craft(" xges ", &["pitivi"]),
+    craft(" prproj ", &["adobe premiere pro"]),
+    craft(" aep aepx ", &["afterfx"]),
+    craft(" osp ", &["openshot-qt"]),
+    craft(" tscproj ", &["camtasiastudio", "camtasia"]),
     craft(
-        " kicad_pcb brd kicad_sch sch ",
+        " edl fcpxml otio mlt kdenlive xges osp tscproj wlmp aepx ",
+        CODE,
+    ),
+    craft(" abr csh acb aco ", &["photoshop", "affinity", "photo"]),
+    craft(" kpp ", &["krita"]),
+    craft(" gpl ", &["gimp", "inkscape", "krita"]),
+    craft(" gpl ", CODE),
+    craft(
+        " kicad_pcb brd kicad_sch sch kicad_sym kicad_mod ",
         &["kicad", "pcbnew", "eeschema"],
     ),
-    craft(" brd sch ", &["eagle", "fusion360"]),
+    craft(" brd sch lbr ", &["eagle", "fusion360"]),
+    craft(" asc asy ", &["ltspice"]),
+    craft(" ans ice cia xb ", &["pablodraw", "moebius"]),
+    craft(" bbmodel ", &["blockbench"]),
     craft(" pcbdoc schdoc pcblib schlib ", &["altium", "circuitmaker"]),
+    craft(" epro epro2 elibz elibz2 ", &["lceda", "easyeda"]),
     craft(" vsd vsdx vdx ", &["visio"]),
     craft(" drawio ", &["draw.io"]),
     craft(" bpmn dmn ", &["camunda modeler"]),
     craft(" mpp mpt mpx ", &["winproj", "projectlibre"]),
     craft(" gan ", &["ganttproject"]),
-    craft(" kml kmz gpx shp geojson topojson osm pbf fgb gml ", MAP),
     craft(
-        " kml gpx geojson topojson osm gml gltf obj drawio excalidraw tldr dia bpmn dmn graphml gexf ",
+        " kml kmz gpx shp geojson topojson osm pbf fgb gml wkt ",
+        MAP,
+    ),
+    craft(
+        " kml gpx geojson topojson osm gml wkt czml qgs gltf obj drawio excalidraw tldr dia bpmn dmn graphml gexf ",
         CODE,
     ),
-    craft(" ttf otf ttc otc woff woff2 pfb pfa ", FONT),
+    craft(" ttf otf ttc otc woff woff2 pfb pfa sfd glif ufoz ", FONT),
+    craft(" sfd glyphs glif ttx ", CODE),
     craft(" dcm nii nrrd mha mhd lif nd2 lsm ", SCAN),
+    craft(" jdx dx jcamp xrdml xy xye chi s1p s2p s3p s4p ", CODE),
 ];
 
 const fn craft(list: &'static str, tools: &'static [&'static str]) -> Craft {
     Craft { list, tools }
 }
 
-const NONE: &str = " iso udf ifo mpls xmi hmi hmp mus ";
+const NONE: &str = " iso udf ifo mpls xmi hmi hmp mus svga rmdoc note ttyrec ";
 
 /// 编辑这种格式的软件，在前的优先。`ext` 要小写。
 fn tools(ext: &str) -> Vec<&'static str> {
@@ -682,6 +729,11 @@ pub const SORTS: &[Sort] = {
             [SOUND[6].list, "", ""],
         ),
         sort(key!("视频和音频"), key!("乐谱"), [SOUND[7].list, "", ""]),
+        sort(
+            key!("视频和音频"),
+            key!("音乐制作工程"),
+            [SOUND[8].list, "", ""],
+        ),
         Sort {
             but: " svg ",
             ..sort(
@@ -761,6 +813,11 @@ pub const SORTS: &[Sort] = {
             [TEXT[6].list, "", ""],
         ),
         sort(
+            key!("文本和数据"),
+            key!("终端录像"),
+            [VIDEO[4].list, "", ""],
+        ),
+        sort(
             key!("专业文件"),
             key!("三维模型"),
             [SPECIAL[0].list, "", ""],
@@ -815,6 +872,21 @@ pub const SORTS: &[Sort] = {
             key!("专业文件"),
             key!("查找表和色彩配置"),
             [SPECIAL[11].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("笔刷、渐变和色板"),
+            [SPECIAL[12].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("剪辑工程"),
+            [SPECIAL[13].list, "", ""],
+        ),
+        sort(
+            key!("专业文件"),
+            key!("游戏地图"),
+            [SPECIAL[14].list, "", ""],
         ),
     ]
 };

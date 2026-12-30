@@ -222,20 +222,20 @@ impl<'a> Scan<'a> {
 
 /// What the clear text says.
 #[derive(Default)]
-struct Top {
-    font_name: String,
-    family: Option<String>,
-    full: Option<String>,
-    weight: Option<String>,
-    notice: Option<String>,
-    italic_angle: f64,
-    fixed_pitch: bool,
-    underline_position: f64,
-    underline_thickness: f64,
-    matrix: Option<Vec<f64>>,
-    bbox: [f64; 4],
+pub(crate) struct Top {
+    pub font_name: String,
+    pub family: Option<String>,
+    pub full: Option<String>,
+    pub weight: Option<String>,
+    pub notice: Option<String>,
+    pub italic_angle: f64,
+    pub fixed_pitch: bool,
+    pub underline_position: f64,
+    pub underline_thickness: f64,
+    pub matrix: Option<Vec<f64>>,
+    pub bbox: [f64; 4],
     /// Code → glyph name.
-    encoding: Vec<(u8, String)>,
+    pub(crate) encoding: Vec<(u8, String)>,
 }
 
 fn read_top(clear: &[u8]) -> Top {
@@ -384,7 +384,7 @@ fn read_private(p: &[u8]) -> Result<Private, Error> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Seg {
+pub(crate) enum Seg {
     Move(f64, f64),
     Line(f64, f64),
     Curve(f64, f64, f64, f64, f64, f64),
@@ -392,9 +392,9 @@ enum Seg {
 
 /// One glyph's outline in font units and its advance.
 #[derive(Default)]
-struct Glyph {
-    segs: Vec<Seg>,
-    width: f64,
+pub(crate) struct Glyph {
+    pub segs: Vec<Seg>,
+    pub width: f64,
 }
 
 struct Run<'a> {
@@ -814,10 +814,58 @@ fn name_table(names: &[(u16, String)]) -> Vec<u8> {
     out
 }
 
-/// A format 4 `cmap` from sorted (code point, glyph) pairs of the BMP.
+/// A `cmap` from sorted (code point, glyph) pairs: format 4 of the BMP, and format 12 of
+/// all when some lie beyond it or are too many.
 fn cmap_table(map: &[(u32, u16)]) -> Vec<u8> {
-    let mut segs: Vec<(u16, u16, u16)> = Vec::new(); // start, end, first glyph
+    let (basic, whole) = (cmap_basic(map), cmap_whole(map));
+    let beyond = basic.is_none() || map.last().is_some_and(|m| m.0 > 0xFFFF);
+    let mut tables: Vec<([u16; 2], Vec<u8>)> = Vec::new();
+    tables.extend(basic.map(|b| ([3, 1], b)));
+    if beyond {
+        tables.push(([3, 10], whole));
+    }
+    let mut out = Vec::new();
+    for v in [0u16, tables.len() as u16] {
+        out.extend_from_slice(&v.to_be_bytes());
+    }
+    let mut at = 4 + 8 * tables.len() as u32;
+    for (id, t) in &tables {
+        for v in id {
+            out.extend_from_slice(&v.to_be_bytes());
+        }
+        out.extend_from_slice(&at.to_be_bytes());
+        at += t.len() as u32;
+    }
+    for (_, t) in &tables {
+        out.extend_from_slice(t);
+    }
+    out
+}
+
+/// A format 12 subtable.
+fn cmap_whole(map: &[(u32, u16)]) -> Vec<u8> {
+    let mut runs: Vec<[u32; 3]> = Vec::new(); // start, end, first glyph
     for &(c, g) in map {
+        let g = u32::from(g);
+        match runs.last_mut() {
+            Some(r) if r[1] + 1 == c && r[2] + (c - r[0]) == g => r[1] = c,
+            _ => runs.push([c, c, g]),
+        }
+    }
+    let mut out = vec![0, 12, 0, 0];
+    for v in [16 + 12 * runs.len() as u32, 0, runs.len() as u32] {
+        out.extend_from_slice(&v.to_be_bytes());
+    }
+    for v in runs.as_flattened() {
+        out.extend_from_slice(&v.to_be_bytes());
+    }
+    out
+}
+
+/// A format 4 subtable, unless there are more runs than one can hold.
+fn cmap_basic(map: &[(u32, u16)]) -> Option<Vec<u8>> {
+    let mut segs: Vec<(u16, u16, u16)> = Vec::new(); // start, end, first glyph
+    for &(c, g) in map.iter().filter(|m| m.0 < 0xFFFF) {
         let c = c as u16;
         match segs.last_mut() {
             Some(s) if s.1.wrapping_add(1) == c && s.2.wrapping_add(c.wrapping_sub(s.0)) == g => {
@@ -827,6 +875,9 @@ fn cmap_table(map: &[(u32, u16)]) -> Vec<u8> {
         }
     }
     segs.push((0xFFFF, 0xFFFF, 0));
+    if segs.len() > 8000 {
+        return None;
+    }
     let n = segs.len() as u16;
     let mut sub = Vec::new();
     let len = 16 + 8 * n;
@@ -860,13 +911,7 @@ fn cmap_table(map: &[(u32, u16)]) -> Vec<u8> {
     for _ in &segs {
         sub.extend_from_slice(&0u16.to_be_bytes());
     }
-    let mut out = Vec::new();
-    for v in [0u16, 1, 3, 1] {
-        out.extend_from_slice(&v.to_be_bytes());
-    }
-    out.extend_from_slice(&12u32.to_be_bytes());
-    out.extend_from_slice(&sub);
-    out
+    Some(sub)
 }
 
 fn weight_class(w: Option<&str>) -> u16 {
@@ -925,6 +970,20 @@ pub(crate) fn to_sfnt(bytes: &[u8]) -> Result<Vec<u8>, Error> {
         let g = run.glyph(i, 0.0, 0.0, 0).unwrap_or_default();
         glyphs.push((p.glyphs[i].0.clone(), g));
     }
+    // Unicode.
+    let mut map: Vec<(u32, u16)> = glyphs
+        .iter()
+        .enumerate()
+        .filter_map(|(gid, g)| unicode_of(&g.0).map(|u| (u, gid as u16)))
+        .filter(|(u, _)| *u < 0xFFFF)
+        .collect();
+    map.sort();
+    map.dedup_by_key(|m| m.0);
+    Ok(build(&top, &glyphs, &map))
+}
+
+/// An OpenType (CFF) SFNT of `glyphs`, the first of which is `.notdef`; `map` is sorted.
+pub(crate) fn build(top: &Top, glyphs: &[(String, Glyph)], map: &[(u32, u16)]) -> Vec<u8> {
     let n = glyphs.len();
     // Strings and SIDs.
     let mut strings: Vec<Vec<u8>> = Vec::new();
@@ -1077,21 +1136,9 @@ pub(crate) fn to_sfnt(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     }
     let mut maxp = 0x0000_5000u32.to_be_bytes().to_vec();
     maxp.extend_from_slice(&(n as u16).to_be_bytes());
-    // Unicode.
-    let mut map: Vec<(u32, u16)> = glyphs
-        .iter()
-        .enumerate()
-        .filter_map(|(gid, g)| unicode_of(&g.0).map(|u| (u, gid as u16)))
-        .filter(|(u, _)| *u < 0xFFFF)
-        .collect();
-    map.sort();
-    map.dedup_by_key(|m| m.0);
     let top_of = |name: &str| {
-        by_name
-            .get(name)
-            .and_then(|_| glyphs.iter().position(|g| g.0 == name))
-            .and_then(|i| gb[i])
-            .map(|b| b[3])
+        let i = glyphs.iter().position(|g| g.0 == name)?;
+        gb[i].map(|b| b[3])
     };
     let mut os2 = Vec::with_capacity(96);
     let avg = {
@@ -1116,8 +1163,8 @@ pub(crate) fn to_sfnt(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     os2.extend_from_slice(b"    ");
     let sel: u16 = if italic { 1 } else { 0 } | if bold { 0x20 } else { 0 };
     os2.extend_from_slice(&(if sel == 0 { 0x40 } else { sel }).to_be_bytes());
-    let first = map.first().map_or(0x20, |m| m.0) as u16;
-    let last = map.last().map_or(0x20, |m| m.0) as u16;
+    let first = map.first().map_or(0x20, |m| m.0.min(0xFFFF)) as u16;
+    let last = map.last().map_or(0x20, |m| m.0.min(0xFFFF)) as u16;
     os2.extend_from_slice(&first.to_be_bytes());
     os2.extend_from_slice(&last.to_be_bytes());
     os2.extend_from_slice(&i16v(bbox[3]));
@@ -1154,7 +1201,7 @@ pub(crate) fn to_sfnt(bytes: &[u8]) -> Result<Vec<u8>, Error> {
         (4, full.clone()),
         (6, top.font_name.clone()),
     ]);
-    Ok(sfnt::write(
+    sfnt::write(
         sfnt::OTTO,
         vec![
             (*b"CFF ", cff),
@@ -1165,9 +1212,9 @@ pub(crate) fn to_sfnt(bytes: &[u8]) -> Result<Vec<u8>, Error> {
             (*b"OS/2", os2),
             (*b"post", post),
             (*b"name", name_table(&names)),
-            (*b"cmap", cmap_table(&map)),
+            (*b"cmap", cmap_table(map)),
         ],
-    ))
+    )
 }
 
 /// A Type 1 font's glyphs by its own encoding, for drawing text set in that encoding (a
@@ -1405,7 +1452,7 @@ fn standard_name(code: u8) -> Option<&'static str> {
 
 /// The Unicode character a glyph name stands for: `uniXXXX`, `uXXXX[XX]`, or an Adobe Glyph
 /// List name of the Latin, punctuation and Greek capitals sets.
-fn unicode_of(name: &str) -> Option<u32> {
+pub(crate) fn unicode_of(name: &str) -> Option<u32> {
     let base = name.split('.').next().unwrap_or(name);
     if let Some(h) = base.strip_prefix("uni")
         && h.len() == 4

@@ -43,6 +43,7 @@ impl App {
         };
         let ui = self.ui();
         let session = self.item.as_ref().map(|i| &i.session);
+        let presents = session.is_none_or(|s| ariadne_read::presents(&**s));
         ui.global::<Doc>()
             .set_has_notes(session.is_some_and(|s| ariadne_read::has_notes(&**s)));
         self.style = self.style_of(desk);
@@ -68,7 +69,7 @@ impl App {
             r.strip.set_fit(Fit::Free(self.style.letters));
         }
         let d = ui.global::<Doc>();
-        d.set_wide_pages(r.wide());
+        d.set_wide_pages(presents && r.wide());
         d.set_chapter(slint::SharedString::default());
         d.set_trial(slint::SharedString::default());
         d.set_trial_print(Image::default());

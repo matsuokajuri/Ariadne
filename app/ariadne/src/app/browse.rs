@@ -8,6 +8,7 @@ const INFO: i32 = 1;
 const WAYS: i32 = 2;
 const PARTS: i32 = 3;
 const SHADES: i32 = 4;
+const LIGHTS: i32 = 5;
 
 /// 左边那一栏的三页。
 const THUMBS: i32 = 0;
@@ -148,6 +149,18 @@ impl App {
 
     // --- 右边的面板 ---
 
+    /// 按 L 打开哪一个：这一类内容自己的；没有的话，图像上叠加的内容也算。
+    pub(super) fn own_panel(&self) -> i32 {
+        let own = desk::panel(self.desk());
+        if self.has_light() {
+            LIGHTS
+        } else if self.probes() && !self.has_panel(own) && self.has_panel(WAYS) {
+            WAYS
+        } else {
+            own
+        }
+    }
+
     fn has_panel(&self, p: i32) -> bool {
         let ui = self.ui();
         match p {
@@ -155,13 +168,19 @@ impl App {
             WAYS => ui.get_ways().row_count() > 0,
             PARTS => ui.get_parts().row_count() > 1,
             SHADES => ui.global::<Side>().get_has_window(),
+            LIGHTS => self.has_light(),
             _ => false,
         }
     }
 
     /// 换了文件：信息开着就还是信息，不然看这一类自己的面板上次开没开着。
     pub(super) fn show_panel(&mut self) {
-        let own = desk::panel(self.desk());
+        let light = self.has_light();
+        let own = if light {
+            LIGHTS
+        } else {
+            desk::panel(self.desk())
+        };
         let parts = self.item.as_ref().is_some_and(|i| i.pages > 1);
         let has = match own {
             // 名字还没读出来，不过一定会有。
@@ -172,7 +191,9 @@ impl App {
         let open = |name: &str, usual| self.memory.rail(name).unwrap_or(usual);
         let p = if open("info", false) {
             INFO
-        } else if has && open(&panel_name(self.desk()), own == PARTS) {
+        } else if light && open("light", true) {
+            LIGHTS
+        } else if has && !light && open(&panel_name(self.desk()), own == PARTS) {
             own
         } else {
             0
@@ -196,6 +217,12 @@ impl App {
         side.set_panel(if on { p } else { 0 });
         if p == INFO {
             self.memory.set_rail("info", on);
+        } else if p == LIGHTS {
+            self.memory.set_rail("light", on);
+            self.memory.set_rail("info", false);
+        } else if p != desk::panel(self.desk()) {
+            // 叠加的内容不是每幅图都有，不记着。
+            self.memory.set_rail("info", false);
         } else {
             self.memory.set_rail(&panel_name(self.desk()), on);
             // 换成别的面板，就不再是一直开着信息。

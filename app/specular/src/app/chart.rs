@@ -396,6 +396,7 @@ mod tests {
             unit: "cm⁻¹".into(),
             start: 4000.0,
             end: 400.0,
+            log: false,
         };
         let (t, _, big) = ticks(&a, 0.0, 1.0, 8);
         assert!(!big);

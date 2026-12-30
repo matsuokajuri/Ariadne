@@ -767,6 +767,102 @@ msgstr "Stéréo"
 msgid "{n} 声道"
 msgstr "{n} canaux"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "Document encapsulé"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "Modalité"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "Description de l’étude"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "Description de la série"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "Neuro-imagerie"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "Surface cérébrale"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "Étiquettes de régions"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "Valeurs sur la surface"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "Structure cérébrale"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "Géométrie de la surface"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "Signification des données"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "Espace de coordonnées"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "Fichier de la surface cérébrale"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "Nombre de cartes"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "Série temporelle"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "Régions cérébrales"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "Voxels"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "Longueur moyenne"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "Longueur du pas"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "Taille des voxels"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "Valeurs par point"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "Valeurs par fibre"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "Fibres affichées"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "Aucun fichier de surface cérébrale trouvé pour ces structures ; leurs valeurs ne sont pas affichées : {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge s’est arrêté de façon inattendue"
@@ -1768,6 +1864,14 @@ msgstr "éléments endommagés"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "étiquettes"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (phase)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "Toutes les courbes"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "Courbes dont le biseau ou l’effilement n’est pas entièrement reprod
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "Matériaux procéduraux affichés en une seule couleur : {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "Les facteurs de bruit ne sont pas affichés"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "Certaines données n’ont pas passé le contrôle ; le fichier est peut-être endommagé"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "Objets enregistrés uniquement sous forme d’historique de construction, non affichés : {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "Scènes référencées non chargées : {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "Surfaces affichées sans leurs limites de découpe : {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "Trous dans des faces non affichés : {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Les données de l’image sont incomplètes"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "Image"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (bits d’indicateur {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "{n|# face d’un type non pris en charge n’est pas affichée|# faces d’un type non pris en charge ne sont pas affichées}"
@@ -3123,6 +3255,10 @@ msgstr "{n|# face au contour non valide n’est pas affichée|# faces au contour
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Le fichier ne contient aucune face affichable, uniquement des lignes, des points ou du texte"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "Cotes et tolérances"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} km"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "Afficher les épaisseurs de ligne"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "Axes"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "Données médicales, astronomiques et de microscopie"
 msgid "程序已不存在"
 msgstr "Le programme n’existe plus"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "Projets de production musicale"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "Pinceaux, dégradés et nuanciers"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "Formats courants"
@@ -4433,6 +4581,10 @@ msgstr "Partition"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "Journaux, certificats et autres données"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "Cartes de jeux"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "Copier le texte"
 msgid "剖切位置"
 msgstr "Position de la coupe"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "Superpositions"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "Éclairage"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Style d’affichage"
@@ -6988,6 +7148,14 @@ msgstr "Coupe actuelle"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Vitesse de lecture"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "Direction de la lumière"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "Hauteur de la lumière"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "{n|# passage utilise|# passages utilisent} une syntaxe non prise en char
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "{n|# fichier inclus est introuvable|# fichiers inclus sont introuvables} ; {n|son|leur} contenu n’est pas affiché"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n|# commande non prise en charge ; seul son texte est affiché|# commandes non prises en charge ; seul leur texte est affiché}"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[Objet]"
@@ -8115,6 +8287,10 @@ msgstr "Brevet"
 msgid "图书"
 msgstr "Livre"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "Clé de citation"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "Le texte est placé à des positions approximatives"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "Le fichier contient un certificat et sa clé privée protégés par mot de passe ; affichage impossible"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "Le format propriétaire de {name} n’est pas pris en charge"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "Bases"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "Chromatogramme de séquençage, {n|# base|# bases}"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "Asc. dr. {ra}  Déc. {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "Longitude {lon}  Latitude {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "Inline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "Crossline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "Crossline"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "Trace {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "Trace"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "Aucune donnée ici"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "Profondeur {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "Temps {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "Profondeur"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "Aucune donnée"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "Pixel saturé ou défectueux"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "Zone sombre"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "Ombre de nuage"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "Végétation"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "Sans végétation"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "Eau"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "Non classé"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "Nuage (probabilité moyenne)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "Nuage (probabilité élevée)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "Cirrus fin"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "Neige ou glace"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "Ciel dégagé"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "Nuage opaque"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "Annotations"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "Grille de coordonnées"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "Anneaux de résolution"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "Arêtes du maillage"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "Couleurs d’origine"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "Reflets spéculaires"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "Relief accentué"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "Orientation de la surface"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n|Une annotation textuelle n’est pas affichée|# annotations textuelles ne sont pas affichées}"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "Rectitude"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "Planéité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "Circularité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "Cylindricité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "Profil d’une ligne"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "Profil d’une surface"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "Inclinaison"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "Perpendicularité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "Parallélisme"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "Localisation"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "Coaxialité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "Concentricité"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "Symétrie"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "Battement circulaire"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "Battement total"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "Nombre d’onde"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "Longueur d’onde"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "Décalage Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "Déplacement chimique"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "Temps de rétention"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "Énergie"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "Angle"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "Température"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "Diode"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "Point de données"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "Numéro du spectre"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "Différence de marche"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "Transmittance"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "Absorbance"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "Réflectance"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "Interférogramme"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "Intensité"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "Intensité relative"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "Abondance"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "Abondance relative"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "Coups"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "Signal"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "Tension"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "Courant"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "Puissance"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "Phase"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "Amplitude"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "Pourcentage"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "Niveau"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "Indice de réfraction"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "Coefficient d’extinction"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "Partie réelle"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "Partie imaginaire"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "Complexe"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "Faisceau simple"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "Émission"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "Spectre infrarouge"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "Spectre Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "Spectre UV-visible"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "Spectre de fluorescence"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "Résonance magnétique nucléaire"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "Spectre de masse"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "Chromatogramme"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "Trop de points ; affichage à {part}"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "Calculé à partir de la décroissance libre d’induction, fenêtre exponentielle de {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "Phase corrigée automatiquement"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "Déplacement chimique converti de Hz en ppm ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "Tracé à partir du courant ionique total des spectres MS1 : {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "Spectres illisibles : {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "Seule la première décroissance libre d’induction de la série est affichée"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "Partie imaginaire non affichée"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "Trop de points ; certains ont été omis"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "Mode ions positifs"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "Mode ions négatifs"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "Centroïdes"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "Profil continu"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "Trop de spectres ; seule une partie a été additionnée"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "Ion précurseur m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "Pic de base m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "Temps de rétention {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "Signal photoacoustique"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "Diffraction des rayons X"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "Canal"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "Ce fichier ne contient que les annotations d’une image, pas l’image elle-même. Ouvrez le fichier image du même dossier"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "Les modèles Blockbench compressés ne sont pas pris en charge"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "Le fichier ne contient aucun objet à afficher"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "Objets masqués non affichés : {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "Le fichier ne contient aucun texte"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "Groupe"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "Art textuel"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "Art textuel, {wide} colonnes × {high} lignes"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "Le son de l’animation ne peut pas encore être lu"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "Le fichier ne contient aucune page"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "Pages illisibles : {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "Trop d’entrées ; seules les {n} premières sont affichées"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "Le fichier ne contient aucune entrée"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "Séquence"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "Début"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "Fin"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "Score"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "Taux de GC"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "Qualité moyenne"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "Qualité"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "Point de fonctionnement"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Les dégradés Photoshop version {version} ne sont pas pris en charge"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "Dégradés de bruit non affichés : {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "Le fichier ne contient aucun préréglage à afficher"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "Nombre de préréglages"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "Préréglages : {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "Clips audio non lus : {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "{n|Le contenu de # cadre PowerClip n’est pas affiché|Le contenu de # cadres PowerClip n’est pas affiché}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "{n|# texte n’est pas affiché|# textes ne sont pas affichés}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "{n|# ton direct sans données de couleur est affiché|# tons directs sans données de couleur sont affichés} en gris"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "La mise en page du texte et certains remplissages sont approximatifs"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "Transition"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "Pistes"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "Début source"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "Fin source"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "Fichier média"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "Liste des clips"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "Timeline"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "Marqueurs"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "Brouillon CapCut"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "Le projet ne contient aucun clip"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "Clips"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "Projet de montage"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "Circuit imprimé"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "Schéma"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "Symboles"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "Empreinte"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "Fils"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "Bus"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "Composants"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "Broches"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "Noms des broches"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "Étiquettes de net"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "Jonctions"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "Graphiques"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "Cadre de la feuille"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "Texte"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "Commentaires"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "Directives SPICE"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "Couche supérieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "Couche inférieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "Sérigraphie supérieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "Sérigraphie inférieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "Vernis épargne supérieur"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "Vernis épargne inférieur"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "Pâte à braser supérieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "Pâte à braser inférieure"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "Assemblage supérieur"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "Assemblage inférieur"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "Contour du circuit"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "Multicouche"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "Documentation"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "Mécanique"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "Zones interdites"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "Plan de perçage"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "Couche interne {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "Plan interne {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "Mécanique {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "Symbole"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "Sous-feuilles"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "Moyenne"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "Erreur"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "Erreur positive"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "Erreur négative"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "Limite supérieure"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "Limite inférieure"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "Titre de ligne"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "Groupe {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "Canaux non affichés, car leur format de stockage n’est pas encore pris en charge : {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "Canal {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "Battements normaux"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "L’encodage des données de ce fichier n’est pas encore pris en charge"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "Enregistrement sismique"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "Canaux"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "Échantillons"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "Interruptions des données"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "Blocs de données non affichés, car leur encodage n’est pas encore pris en charge : {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "Position de la station"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "Nom du séisme"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "Épicentre"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "Profondeur du foyer"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "Magnitude"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "Distance épicentrale"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "coups"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "Enregistrement complet"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "Niveaux"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "Calques"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "Jeux de tuiles"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "Version du fichier"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "Tous les niveaux"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "La carte est vide"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "Cartes de jeux : {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "Isométrique"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "Décalée"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "Hexagonale"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "Orthogonale"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "Taille de la carte (cases)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "Taille des tuiles (pixels)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "Orientation"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "Objet nul"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "Lumière"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "Caméra"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "Calque de forme"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "Enregistrement de terminal"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "L’enregistrement est vide"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "Commande"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "Enregistré le"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "Taille du terminal"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "Enregistrement de terminal, {wide} × {high} caractères"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "Le fichier ne contient aucune forme à afficher"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n|# calque non affiché|# calques non affichés} : {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "Les fichiers E00 compressés ne sont pas encore pris en charge"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "Polygones"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "Lignes"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "Les annotations de texte ne sont pas affichées"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "{n|# objet sans position au sol, non affiché|# objets sans position au sol, non affichés}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "Impossible de lire le fichier de données de {n|# calque|# calques} : {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "{n|# calque non chargé|# calques non chargés} (données provenant du réseau, d’une base de données ou d’une autre source) : {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "Projet QGIS"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "Contenu trop volumineux, tout n’est pas affiché"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "Contenu trop volumineux pour tout afficher"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "{n|# colonne d’un type de données non pris en charge, non affichée|# colonnes d’un type de données non pris en charge, non affichées}"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "Autre contenu"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "Le dossier de données audio « {name} » est introuvable, lecture impossible"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "Le projet ne contient pas d’audio"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "Fichiers de données audio manquants : {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "Données audio de fichiers externes, non lues : {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "Effets en temps réel non appliqués : {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "Les variations de vitesse de la piste de tempo ne sont pas appliquées"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "Pistes MIDI non lues : {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "Créé avec"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "Nombre de pistes"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "Pistes en sourdine"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "Nombre de clips"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "Nombre de marqueurs"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Projet Audacity"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "Diagraphie, {n|# courbe|# courbes}"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "Le fichier ne contient aucune donnée de diagraphie"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "Puits"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "Nombre de balayages"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "Nombre de balayages du fond"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "Nombre d’onde d’excitation"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (échantillon)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (référence)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "Dérivée première"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "Dérivée seconde"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "Dérivée d’ordre supérieur"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "Forme de l’échantillon"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "Source lumineuse"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "Séparatrice"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "Détecteur"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "Séries temporelles non affichées : {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "Balayage {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "Temps par pas"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "Anode"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "Colonnes de données"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "La scène ne contient aucun objet affichable"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "La scène n’enregistre que l’historique de construction ou des références à d’autres fichiers, sans maillage affichable"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "Base de données LibreOffice"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Le contenu des bases de données Firebird n’est pas encore pris en charge"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "Les données se trouvent dans une source externe et n’ont pas été chargées : {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "Les données se trouvent dans une source externe et n’ont pas été chargées"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "Le projet ne contient aucun document"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "Ce projet a été enregistré avec Flash CS4 ou une version antérieure et n’est pas encore pris en charge"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "{name} est absent du dossier du projet"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "{n|# script n’a pas été exécuté|# scripts n’ont pas été exécutés}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "{n|# vidéo n’est pas affichée|# vidéos ne sont pas affichées}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "{n|# composant n’est pas affiché|# composants ne sont pas affichés}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "{n|# interpolation de forme est affichée|# interpolations de forme sont affichées} sans les étapes intermédiaires"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "{n|# animation de squelette est affichée|# animations de squelette sont affichées} sans les étapes intermédiaires"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "{n|# image n’a pas pu être lue|# images n’ont pas pu être lues}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "{n|# son n’a pas pu être lu|# sons n’ont pas pu être lus}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "La mise en page de {n|# texte|# textes} peut différer de l’original"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "{n|# objet n’est pas affiché|# objets ne sont pas affichés}"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n|# piste de sous-titres graphiques n’est pas affichée|# pistes de sous-titres graphiques ne sont pas affichées}"

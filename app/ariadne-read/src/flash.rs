@@ -14,7 +14,7 @@ use std::time::Duration;
 use base64::Engine;
 use serde_json::{Value, json};
 use specular_core::{CancelToken, Source};
-use specular_decode::Format;
+use specular_decode::{Format, Session};
 
 use crate::page::{Pages, Sheet};
 use crate::scratch::closing;
@@ -29,6 +29,14 @@ const ENGINE: &[u8] = include_bytes!("../components/ruffle_web_bg.wasm.gz");
 const BIG: u64 = 256 << 20;
 /// 要过的文件记到这么多个为止，再多的不数了。
 const MOST_ASKED: usize = 1 << 16;
+
+/// 影片自己的宽和高；静态的画面是放大了画的。
+pub fn stage(s: &dyn Session) -> Option<(u32, u32)> {
+    let coding = &s.info().coding;
+    let size = coding.split("; ").find_map(|p| p.strip_prefix("stage "))?;
+    let (w, h) = size.split_once('x')?;
+    Some((w.parse().ok()?, h.parse().ok()?))
+}
 
 /// 这台电脑能不能放。
 pub fn ready() -> bool {

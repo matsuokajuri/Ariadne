@@ -17,6 +17,7 @@ mod iges;
 mod occt;
 mod p21;
 mod step;
+mod tolerances;
 
 pub(crate) use specular_mesh::curved::geom;
 use specular_mesh::curved::{FINE, TURN, extent, mesh, patch};
@@ -62,6 +63,10 @@ pub struct Model {
     notes: Vec<String>,
     /// 读不懂的面。
     missed: usize,
+    /// 画在零件旁边的尺寸和公差，和放在哪几处。
+    remarks: Vec<(Shape, Vec<Place>)>,
+    /// 用文字写着的尺寸和公差。
+    told: Vec<(String, String)>,
 }
 
 /// 一个形状的三角形和颜色。
@@ -140,6 +145,7 @@ fn facts(m: &Model) -> HeaderFacts {
             .take(200)
             .map(|n| (t!("名称").to_owned(), n.clone())),
     );
+    fields.extend(m.told.iter().cloned());
     HeaderFacts {
         fields,
         ..Default::default()
@@ -318,7 +324,69 @@ fn build(mut m: Model) -> Result<Mesh> {
             material,
         });
     }
+    beside(m.remarks, far, &mut out);
     Ok(out)
+}
+
+/// 标注用的颜色，文件没写时。
+const REMARK: Colour = [0.13, 0.42, 0.86, 1.0];
+
+/// 尺寸和公差画在零件旁边：自成一种材质，查看时可以关掉。
+fn beside(all: Vec<(Shape, Vec<Place>)>, far: P, out: &mut Mesh) {
+    // 粗细按零件的大小定。
+    let b = out.bounds;
+    let size = (0..3).map(|i| f64::from(b.max[i] - b.min[i]).powi(2));
+    let thick = size.sum::<f64>().sqrt() / 1400.0;
+    if all.is_empty() || !(thick > 0.0 && thick.is_finite()) {
+        return;
+    }
+    let mut kinds: Vec<([u32; 4], Vec<Patch>)> = Vec::new();
+    for (s, places) in all {
+        let Shape { ready, lines, .. } = s;
+        for at in &places {
+            let r = thick / geom::len(at.m[0]).max(1e-300);
+            let own = lines.iter().map(|(l, c)| (tube(l, r), *c));
+            for (mut p, c) in own.chain(ready.iter().cloned()) {
+                p.at.iter_mut().for_each(|q| *q = at.at(*q));
+                p.normal.iter_mut().for_each(|n| *n = at.turn_normal(*n));
+                let key = c.unwrap_or(REMARK).map(f32::to_bits);
+                match kinds.iter_mut().find(|k| k.0 == key) {
+                    Some(k) => k.1.push(p),
+                    None => kinds.push((key, vec![p])),
+                }
+            }
+        }
+    }
+    let single = |p: P| p.map(|v| v as f32);
+    for (key, all) in kinds {
+        let first = (out.indices.len() / 3) as u32;
+        for p in all {
+            let room = MOST_TRIANGLES.saturating_sub(out.indices.len() / 3);
+            if p.tri.len() > room {
+                break;
+            }
+            let base = out.positions.len() as u32;
+            for (q, n) in p.at.iter().zip(&p.normal) {
+                let q = single(geom::sub(*q, far));
+                out.bounds.add(q);
+                out.positions.push(q);
+                out.normals.push(single(*n));
+            }
+            out.indices.extend(p.tri.iter().flatten().map(|i| base + i));
+        }
+        out.materials.push(Material {
+            name: t!("尺寸和公差").to_owned(),
+            base_color: linear(key.map(f32::from_bits)),
+            unlit: true,
+            aside: true,
+            ..Material::default()
+        });
+        out.parts.push(Part {
+            first,
+            count: (out.indices.len() / 3) as u32 - first,
+            material: Some(out.materials.len() as u32 - 1),
+        });
+    }
 }
 
 /// 只有线框的文件：每条线做成细细的三棱管，也能转着看。

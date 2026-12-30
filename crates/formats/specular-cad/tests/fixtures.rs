@@ -17,7 +17,7 @@ fn bounds(it: &Item) -> Rect {
         Shape::Stroke { path, .. } | Shape::Fill { path, .. } | Shape::Picture { path, .. } => {
             path.bounding_box()
         }
-        Shape::Point(p) => Rect::from_points(*p, *p),
+        Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         Shape::Text(t) => {
             let o = t.transform * Point::ZERO;
             Rect::from_points(o, o)

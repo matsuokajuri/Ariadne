@@ -266,3 +266,74 @@ fn a_whole_file_of_acis() {
     assert!((at[0] - 50.0 - s).abs() < 1e-9 && (at[1] - s).abs() < 1e-9);
     assert_eq!(m.shapes[4].lines.len(), 1);
 }
+
+/// 一块板，旁边画着、也用文字写着尺寸和公差。
+const TOLD: &str = "\
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('plate','',(''),(''),'','','');
+FILE_SCHEMA(('AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF'));
+ENDSEC;
+DATA;
+#2=TRIANGULATED_FACE('',#3,4,((0.,0.,1.)),$,(),((1,2,3),(1,3,4)));
+#3=COORDINATES_LIST('',4,((0.,0.,0.),(100.,0.,0.),(100.,50.,0.),(0.,50.,0.)));
+#10=TESSELLATED_SHAPE_REPRESENTATION('',(#2),#90);
+#20=DRAUGHTING_MODEL('',(#21),#90);
+#21=DRAUGHTING_CALLOUT('Dimension.1',(#22,#23));
+#22=ANNOTATION_CURVE_OCCURRENCE('',(#30),#24);
+#23=TESSELLATED_ANNOTATION_OCCURRENCE('',(#30),#40);
+#24=GEOMETRIC_CURVE_SET('',(#25));
+#25=POLYLINE('',(#26,#27));
+#26=CARTESIAN_POINT('',(0.,0.,10.));
+#27=CARTESIAN_POINT('',(100.,0.,10.));
+#28=CARTESIAN_POINT('',(0.,0.,30.));
+#30=PRESENTATION_STYLE_ASSIGNMENT((#31));
+#31=CURVE_STYLE('',#32,POSITIVE_LENGTH_MEASURE(0.1),#33);
+#32=DRAUGHTING_PRE_DEFINED_CURVE_FONT('continuous');
+#33=COLOUR_RGB('',1.,0.,0.);
+#40=(GEOMETRIC_REPRESENTATION_ITEM()REPOSITIONED_TESSELLATED_ITEM(#41)REPRESENTATION_ITEM('')TESSELLATED_GEOMETRIC_SET((#42))TESSELLATED_ITEM());
+#41=AXIS2_PLACEMENT_3D('',#28,$,$);
+#42=TESSELLATED_CURVE_SET('',#43,((1,2,3)));
+#43=COORDINATES_LIST('',3,((0.,0.,0.),(5.,0.,0.),(5.,5.,0.)));
+#60=DIMENSIONAL_SIZE(#61,'diameter');
+#61=SHAPE_ASPECT('','',#80,.T.);
+#62=SHAPE_DIMENSION_REPRESENTATION('',(#63),#90);
+#63=(LENGTH_MEASURE_WITH_UNIT()MEASURE_REPRESENTATION_ITEM()MEASURE_WITH_UNIT(POSITIVE_LENGTH_MEASURE(10.),#91)REPRESENTATION_ITEM('nominal value'));
+#64=DIMENSIONAL_CHARACTERISTIC_REPRESENTATION(#60,#62);
+#65=PLUS_MINUS_TOLERANCE(#66,#60);
+#66=TOLERANCE_VALUE(#67,#68);
+#67=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(-0.05),#91);
+#68=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.1),#91);
+#70=(GEOMETRIC_TOLERANCE('','',#71,#61)GEOMETRIC_TOLERANCE_WITH_DATUM_REFERENCE((#72))GEOMETRIC_TOLERANCE_WITH_MODIFIERS((.MAXIMUM_MATERIAL_REQUIREMENT.))POSITION_TOLERANCE());
+#71=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.2),#91);
+#72=DATUM_SYSTEM('',$,#80,.F.,(#73,#74));
+#73=DATUM_REFERENCE_COMPARTMENT('',$,#80,.F.,#75,$);
+#74=DATUM_REFERENCE_COMPARTMENT('',$,#80,.F.,#76,(.MAXIMUM_MATERIAL_REQUIREMENT.));
+#75=DATUM('',$,#80,.F.,'A');
+#76=DATUM('',$,#80,.F.,'B');
+#77=TOLERANCE_ZONE('',$,#80,.F.,(#70),#78);
+#78=TOLERANCE_ZONE_FORM('cylindrical or circular');
+#79=FLATNESS_TOLERANCE('','',#71,#61);
+#80=PRODUCT_DEFINITION_SHAPE('','',$);
+#90=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#91))REPRESENTATION_CONTEXT('',''));
+#91=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+ENDSEC;
+END-ISO-10303-21;
+";
+
+#[test]
+fn dimensions_beside_the_part() {
+    let m = super::step::read(TOLD.as_bytes()).unwrap();
+    let lines: Vec<_> = m.remarks.iter().flat_map(|(s, _)| &s.lines).collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].0, [[0.0, 0.0, 10.0], [100.0, 0.0, 10.0]]);
+    assert_eq!(lines[1].0[2], [5.0, 5.0, 30.0]);
+    assert!(lines.iter().all(|l| l.1 == Some([1.0, 0.0, 0.0, 1.0])));
+    let told: Vec<&str> = m.told.iter().map(|t| &*t.1).collect();
+    assert_eq!(told, ["⌀10 +0.1/−0.05 mm", "⌀0.2 mm Ⓜ  A B Ⓜ", "0.2 mm"]);
+    let mesh = super::build(m).unwrap();
+    assert_eq!(mesh.materials.iter().filter(|m| m.aside).count(), 1);
+    assert_eq!(mesh.indices.len() / 3, 2 + 3 * 6);
+    assert!((mesh.bounds.max[2] - 30.0).abs() < 0.2);
+}

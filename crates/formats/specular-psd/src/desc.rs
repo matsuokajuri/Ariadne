@@ -9,8 +9,9 @@ const MAX_DEPTH: usize = 24;
 /// Items or list entries per level, at most.
 const MAX_ITEMS: u32 = 1 << 16;
 
+/// One setting.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Value {
+pub enum Value {
     Num(f64),
     /// A number with its unit (`#Prc`, `#Ang`, `#Pxl`, ...).
     Unit([u8; 4], f64),
@@ -34,8 +35,9 @@ impl Value {
     }
 }
 
+/// A list of named settings.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Desc {
+pub struct Desc {
     pub class: Vec<u8>,
     pub items: Vec<(Vec<u8>, Value)>,
 }

@@ -13,6 +13,8 @@ specular-subs = { path = "../../specular-subs" }
 specular-core = { path = "../../specular-core" }
 thiserror = "2"
 rayon = "1.11"
+# The ends of the commands of Maya scenes.
+memchr = "2"
 # glTF's JSON.
 serde_json = "1"
 # 3MF: an OPC (ZIP) package of XML parts.

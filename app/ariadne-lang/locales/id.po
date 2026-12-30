@@ -767,6 +767,102 @@ msgstr "Stereo"
 msgid "{n} 声道"
 msgstr "{n} saluran"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "Dokumen terbungkus"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "Modalitas"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "Deskripsi pemeriksaan"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "Deskripsi seri"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "Pencitraan saraf"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "Permukaan otak"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "Label wilayah"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "Nilai pada permukaan"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "Struktur otak"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "Bentuk permukaan"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "Makna data"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "Ruang koordinat"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "File permukaan otak"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "Jumlah peta"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "Deret waktu"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "Wilayah otak"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "Voxel"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "Panjang rata-rata"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "Panjang langkah"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "Ukuran voxel"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "Nilai per titik"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "Nilai per serat"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "Serat yang ditampilkan"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "File permukaan otak untuk struktur berikut tidak ditemukan sehingga nilainya tidak ditampilkan: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge berhenti secara tidak terduga"
@@ -1768,6 +1864,14 @@ msgstr "elemen yang rusak"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "tag"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (fase)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "Semua kurva"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "Kurva yang bevel atau penirusannya tidak sepenuhnya ditampilkan: {n}"
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "Material prosedural yang ditampilkan dalam satu warna: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "Angka derau tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "Sebagian data gagal diperiksa; file mungkin rusak"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "Objek yang hanya disimpan sebagai riwayat pemodelan, tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "Adegan referensi yang tidak dimuat: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "Permukaan yang ditampilkan tanpa batas pemangkasan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "Lubang di dalam muka yang tidak ditampilkan: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Data gambar tidak lengkap"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "Bingkai"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (bit penanda {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "{n} bidang memiliki jenis yang tidak didukung dan tidak ditampilkan"
@@ -3123,6 +3255,10 @@ msgstr "{n} bidang memiliki batas yang tidak valid dan tidak ditampilkan"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "File tidak berisi bidang yang dapat ditampilkan, hanya garis, titik, atau teks"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "Dimensi dan toleransi"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} km"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "Tampilkan ketebalan garis"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "Sumbu"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "Data medis, astronomi, dan mikroskopi"
 msgid "程序已不存在"
 msgstr "Program tidak ada lagi"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "Proyek produksi musik"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "Kuas, gradien, dan palet warna"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "Format umum"
@@ -4433,6 +4581,10 @@ msgstr "Partitur"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "Log, sertifikat, dan data lainnya"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "Peta gim"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "Salin teks"
 msgid "剖切位置"
 msgstr "Posisi potongan"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "Hamparan"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "Pencahayaan"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Gaya tampilan"
@@ -6988,6 +7148,14 @@ msgstr "Irisan saat ini"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Kecepatan pemutaran"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "Arah cahaya"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "Ketinggian cahaya"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "{n} bagian menggunakan penulisan yang tidak didukung dan ditampilkan seb
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "{n} file yang disertakan tidak ditemukan; isinya tidak ditampilkan"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n} perintah tidak didukung; hanya teksnya yang ditampilkan"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[Objek]"
@@ -8115,6 +8287,10 @@ msgstr "Paten"
 msgid "图书"
 msgstr "Buku"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "Kunci sitasi"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "Teks ditata pada posisi perkiraan"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "File berisi sertifikat dan kunci pribadi yang dilindungi kata sandi, tidak dapat ditampilkan"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "Format khusus milik {name} tidak didukung"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "Jumlah basa"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "Kromatogram pengurutan, {n} basa"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "Asensio rekta {ra}  Deklinasi {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "Bujur {lon}  Lintang {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "Inline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "Crossline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "Crossline"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "Trace {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "Trace"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "Tidak ada data di sini"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "Kedalaman {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "Waktu {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "Kedalaman"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "Tidak ada data"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "Piksel jenuh atau cacat"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "Area gelap"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "Bayangan awan"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "Vegetasi"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "Tanpa vegetasi"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "Air"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "Tidak terklasifikasi"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "Awan (probabilitas sedang)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "Awan (probabilitas tinggi)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "Sirus tipis"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "Salju atau es"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "Cerah"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "Awan tebal"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "Anotasi"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "Kisi koordinat"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "Cincin resolusi"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "Tepi jaring"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "Warna asli"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "Sorotan spekular"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "Relief diperjelas"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "Orientasi permukaan"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n} anotasi teks tidak ditampilkan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "Kelurusan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "Kerataan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "Kebulatan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "Kesilindrisan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "Profil garis"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "Profil permukaan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "Kemiringan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "Ketegaklurusan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "Kesejajaran"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "Posisi"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "Kesesumbuan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "Kekonsentrisan"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "Kesimetrian"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "Runout melingkar"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "Runout total"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "Bilangan gelombang"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "Panjang gelombang"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "Pergeseran Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "Pergeseran kimia"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "Waktu retensi"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "Energi"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "Sudut"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "Suhu"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "Dioda"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "Titik data"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "Nomor spektrum"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "Beda lintasan optik"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "Transmitansi"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "Absorbansi"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "Reflektansi"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "Interferogram"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "Intensitas"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "Intensitas relatif"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "Kelimpahan"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "Kelimpahan relatif"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "Cacahan"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "Sinyal"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "Tegangan"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "Arus"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "Daya"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "Fase"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "Magnitudo"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "Persen"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "Level"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "Indeks bias"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "Koefisien ekstingsi"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "Bagian real"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "Bagian imajiner"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "Kompleks"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "Berkas tunggal"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "Emisi"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "Spektrum inframerah"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "Spektrum Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "Spektrum UV-tampak"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "Spektrum fluoresensi"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "Resonansi magnetik inti"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "Spektrum massa"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "Kromatogram"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "Terlalu banyak titik; ditampilkan pada {part}"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "Dihitung dari peluruhan induksi bebas, jendela eksponensial {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "Fase dikoreksi otomatis"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "Pergeseran kimia dikonversi dari Hz ke ppm ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "Digambar dari arus ion total spektrum MS1: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "Spektrum yang tidak dapat dibaca: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "Hanya peluruhan induksi bebas pertama dalam seri yang ditampilkan"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "Bagian imajiner tidak ditampilkan"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "Terlalu banyak titik; sebagian dihilangkan"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "Mode ion positif"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "Mode ion negatif"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "Sentroid"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "Profil kontinu"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "Terlalu banyak spektrum; hanya sebagian yang dijumlahkan"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "Ion prekursor m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "Puncak dasar m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "Waktu retensi {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "Sinyal fotoakustik"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "Difraksi sinar-X"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "Kanal"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "File ini hanya berisi anotasi untuk gambar, bukan gambarnya. Buka file gambar di folder yang sama"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "Model Blockbench terkompresi tidak didukung"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "File tidak berisi objek yang dapat ditampilkan"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "Objek tersembunyi yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "File tidak berisi teks"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "Grup"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "Seni teks"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "Seni teks, {wide} kolom × {high} baris"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "Suara dalam animasi belum dapat diputar"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "File tidak berisi halaman"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "Halaman yang tidak dapat dibaca: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "Terlalu banyak entri; hanya {n} pertama yang ditampilkan"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "File tidak berisi entri"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "Sekuens"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "Awal"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "Akhir"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "Skor"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "Kandungan GC"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "Kualitas rata-rata"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "Kualitas"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "Titik kerja"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Gradien Photoshop versi {version} tidak didukung"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "Gradien derau yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "File tidak berisi preset yang dapat ditampilkan"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "Jumlah preset"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "Jumlah preset: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "Klip audio yang tidak diputar: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "Isi {n} bingkai PowerClip tidak ditampilkan"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "{n} teks tidak ditampilkan"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "{n} warna spot tanpa data warna ditampilkan abu-abu"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "Tata letak teks dan sebagian isian hanya perkiraan"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "Transisi"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "Trek"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "Awal sumber"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "Akhir sumber"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "Berkas media"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "Daftar klip"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "Linimasa"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "Penanda"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "Draf CapCut"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "Proyek tidak berisi klip"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "Klip"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "Proyek penyuntingan"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "Papan sirkuit"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "Skematik"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "Simbol"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "Footprint"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "Kabel"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "Bus"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "Komponen"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "Pin"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "Nama pin"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "Label net"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "Simpul"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "Grafik"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "Bingkai lembar"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "Teks"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "Komentar"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "Direktif SPICE"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "Lapisan atas"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "Lapisan bawah"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "Silkscreen atas"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "Silkscreen bawah"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "Solder mask atas"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "Solder mask bawah"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "Paste mask atas"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "Paste mask bawah"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "Perakitan atas"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "Perakitan bawah"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "Garis tepi papan"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "Multilapis"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "Dokumentasi"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "Mekanis"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "Area terlarang"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "Gambar pengeboran"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "Lapisan dalam {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "Plane dalam {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "Mekanis {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "Simbol"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "Sublembar"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "Rata-rata"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "Galat"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "Galat atas"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "Galat bawah"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "Batas atas"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "Batas bawah"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "Judul baris"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "Grup {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "Kanal yang tidak ditampilkan karena format penyimpanannya belum didukung: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "Kanal {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "Detak normal"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "Pengodean data berkas ini belum didukung"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "Rekaman seismik"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "Jumlah kanal"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "Jumlah sampel"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "Jeda data"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "Blok data yang tidak ditampilkan karena pengodeannya belum didukung: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "Lokasi stasiun"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "Nama gempa"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "Episentrum"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "Kedalaman hiposentrum"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "Magnitudo"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "Jarak episentrum"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "hitungan"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "Seluruh rekaman"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "Jumlah level"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "Jumlah lapisan"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "Jumlah tileset"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "Versi berkas"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "Semua level"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "Peta tidak berisi konten"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "Peta gim: {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "Isometrik"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "Berselang-seling"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "Heksagonal"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "Ortogonal"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "Ukuran peta (sel)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "Ukuran ubin (piksel)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "Orientasi"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "Objek null"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "Cahaya"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "Kamera"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "Lapisan bentuk"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "Rekaman terminal"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "Rekaman tidak berisi apa pun"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "Perintah"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "Waktu perekaman"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "Ukuran terminal"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "Rekaman terminal, {wide} × {high} karakter"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "File tidak berisi bentuk yang dapat ditampilkan"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n} lapisan tidak ditampilkan: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "File E00 terkompresi belum didukung"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "Poligon"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "Garis"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "Anotasi teks tidak ditampilkan"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "{n} objek tanpa posisi di permukaan bumi, tidak ditampilkan"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "File data {n} lapisan tidak dapat dibaca: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "{n} lapisan dengan data dari jaringan, basis data, atau sumber lain tidak dimuat: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "Proyek QGIS"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "Isi file terlalu banyak, tidak semuanya ditampilkan"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "Isi file terlalu banyak untuk ditampilkan semuanya"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "{n} kolom dengan tipe data yang tidak didukung tidak ditampilkan"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "Isi lainnya"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "Folder data audio “{name}” tidak ada, tidak dapat diputar"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "Proyek tidak berisi audio"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "File data audio yang hilang: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "Data audio dari file eksternal, tidak diputar: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "Efek waktu nyata yang tidak diterapkan: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "Perubahan kecepatan trek waktu tidak diterapkan"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "Trek MIDI yang tidak diputar: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "Dibuat dengan"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "Jumlah trek"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "Trek yang dibisukan"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "Jumlah klip"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "Jumlah label"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Proyek Audacity"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "Log sumur, {n} kurva"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "File tidak berisi data log sumur"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "Sumur"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "Jumlah pemindaian"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "Jumlah pemindaian latar"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "Bilangan gelombang eksitasi"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (sampel)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (referensi)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "Turunan pertama"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "Turunan kedua"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "Turunan orde tinggi"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "Bentuk sampel"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "Sumber cahaya"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "Pemisah berkas"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "Detektor"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "Deret waktu yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "Pemindaian {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "Waktu per langkah"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "Anoda"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "Kolom data"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "Adegan tidak berisi objek yang dapat ditampilkan"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "Adegan hanya menyimpan riwayat pemodelan atau referensi ke berkas lain, tanpa mesh yang dapat ditampilkan"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "Basis data LibreOffice"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Isi basis data Firebird belum didukung"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "Data disimpan di sumber eksternal dan tidak dimuat: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "Data disimpan di sumber eksternal dan tidak dimuat"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "Proyek tidak berisi dokumen"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "Proyek ini disimpan dengan Flash CS4 atau versi sebelumnya dan belum didukung"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "{name} tidak ada di folder proyek"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "{n} skrip tidak dijalankan"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "{n} video tidak ditampilkan"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "{n} komponen tidak ditampilkan"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "{n} tween bentuk ditampilkan tanpa langkah antara"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "{n} animasi tulang ditampilkan tanpa langkah antara"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "{n} gambar tidak dapat dibaca"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "{n} suara tidak dapat dibaca"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "Tata letak {n} teks mungkin berbeda dari aslinya"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "{n} objek tidak ditampilkan"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n} trek subtitel grafis tidak ditampilkan"

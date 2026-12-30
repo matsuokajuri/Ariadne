@@ -1,6 +1,7 @@
 //! 图片、三维模型、图纸、地图、断层扫描：缩放、挪动、换个样子看、量一量。
 
-use ariadne_read::{lonlat, trim};
+use ariadne_read::lights::{self, Light};
+use ariadne_read::{Window, lonlat, trim};
 use specular_decode::Session;
 use specular_decode::drawing::specular_measure::P;
 use specular_decode::geo::GeoRef;
@@ -250,7 +251,10 @@ impl App {
 
     fn shade_range(&self) -> Option<(Window, (f64, f64))> {
         let (own, range) = self.item.as_ref()?.shade?;
-        Some((self.shade.unwrap_or(own), range))
+        match self.shade {
+            Some(Shade::Window(w)) => Some((w, range)),
+            _ => Some((own, range)),
+        }
     }
 
     /// 常用的几种：片子自己的（没写的自动定）、全部范围，CT 还有各部位的。
@@ -319,15 +323,16 @@ impl App {
                         format!("{} / {}", trim(w.center, 0), trim(w.width, 0))
                     })
                     .into(),
-                on: self.shade == to,
+                on: self.shade == to.map(Shade::Window),
                 ..Choice::default()
             }
         })));
     }
 
-    fn reshade(&mut self, to: Option<Window>) {
+    fn reshade(&mut self, to: Option<Shade>) {
         self.shade = to;
         self.show_windows();
+        self.show_light();
         if let Some(i) = &self.item {
             self.fetch(self.going.unwrap_or(i.page), true);
         }
@@ -338,7 +343,7 @@ impl App {
             .ok()
             .and_then(|i| self.windows().get(i).copied());
         if let Some((_, to)) = to {
-            self.reshade(to);
+            self.reshade(to.map(Shade::Window));
         }
     }
 
@@ -346,11 +351,78 @@ impl App {
     pub fn set_window(&mut self, center: f32, width: f32) {
         if let Some((_, (low, high))) = self.shade_range() {
             let long = (high - low).max(1.0);
-            self.reshade(Some(Window {
+            self.reshade(Some(Shade::Window(Window {
                 center: low + f64::from(center) * long,
                 width: (f64::from(width) * long).max(1.0),
-            }));
+            })));
         }
+    }
+
+    // --- 换个方向的光 ---
+
+    pub(super) fn has_light(&self) -> bool {
+        let still = self.item.as_ref().filter(|i| i.scene.is_none());
+        still.is_some_and(|i| lights::has(&*i.session))
+    }
+
+    fn light(&self) -> Light {
+        match self.shade {
+            Some(Shade::Light(l)) => l,
+            _ => Light::default(),
+        }
+    }
+
+    pub(super) fn show_light(&self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let has = self.has_light();
+        if has != side.get_has_light() {
+            side.set_has_light(has);
+        }
+        if !has {
+            return;
+        }
+        // 图转过来看，灯也跟着转。
+        let own = self.light();
+        let seen = Light {
+            azimuth: (own.azimuth + 90.0 * f32::from(self.turns)).rem_euclid(360.0),
+            ..own
+        };
+        let (x, y) = seen.at();
+        side.set_light_x(x);
+        side.set_light_y(y);
+        side.set_light_azimuth(seen.azimuth / 360.0);
+        side.set_light_height(seen.height / 90.0);
+        let told = |v: f32| slint::format!("{}°", v.round());
+        side.set_light_azimuth_text(told(seen.azimuth));
+        side.set_light_height_text(told(seen.height));
+        let all = lights::WAYS.iter().enumerate();
+        side.set_lights(choices(
+            all.map(|(i, (_, name))| choice(name.text(), i == own.way, None)),
+        ));
+    }
+
+    pub fn pick_light(&mut self, way: i32) {
+        if let Some(way) = usize::try_from(way).ok().filter(|_| self.has_light()) {
+            let own = self.light();
+            self.reshade(Some(Shade::Light(Light { way, ..own })));
+        }
+    }
+
+    /// 灯挪到圆盘的这儿；`polar` 说的是方位和高度各是全程的几分之几。
+    pub fn set_light(&mut self, a: f32, b: f32, polar: bool) {
+        if !self.has_light() {
+            return;
+        }
+        let mut own = self.light();
+        own.azimuth += 90.0 * f32::from(self.turns);
+        if polar {
+            (own.azimuth, own.height) = (a * 360.0, (b * 90.0).clamp(0.0, 90.0));
+        } else {
+            own.put(a, b);
+        }
+        own.azimuth = (own.azimuth - 90.0 * f32::from(self.turns)).rem_euclid(360.0);
+        self.reshade(Some(Shade::Light(own)));
     }
 
     // --- 换个样子看 ---
@@ -385,6 +457,14 @@ impl App {
                     )
                 }));
             }
+        } else if self.probes() {
+            self.ask_overs();
+            if self.overs.frame.is_some() {
+                let on = !self.overs.hide_axes;
+                rows.push((Some(Pick::Axes), choice(t!("坐标轴"), on, None)));
+            }
+            let all = self.overs.all.iter();
+            rows.extend(all.map(|(o, on)| (Some(Pick::Over(*o)), choice(o.name(), *on, None))));
         } else if let Some(r) = self.roll().filter(|r| r.voices.len() > 1) {
             let on = |channel: u8| self.faded >> channel & 1 == 0;
             let all = r.voices.iter().all(|v| on(v.channel));
@@ -425,6 +505,8 @@ impl App {
             (Pick::AllLayers, _, Some(s)) => s.toggle_all(),
             (Pick::Thick, _, Some(s)) => s.toggle_thick(),
             (Pick::Channel(c), ..) => self.faded ^= 1 << c,
+            (Pick::Over(o), ..) => self.pick_over(Some(o)),
+            (Pick::Axes, ..) => self.pick_over(None),
             (Pick::AllLayers, ..) => self.faded = if self.faded == 0 { u16::MAX } else { 0 },
             _ => return,
         }
@@ -596,6 +678,8 @@ impl App {
         self.watch_detail();
         self.show_ruler();
         self.show_spots();
+        self.show_overs();
+        self.show_axes();
         self.show_scale();
         self.follow_size();
         // 停着的视频，字幕自己跟着画面走；在放的下一帧就跟上了。
@@ -1050,6 +1134,9 @@ impl App {
         let Some(s) = self.item.as_ref().map(|i| &i.session) else {
             return String::new();
         };
+        if let Some(t) = self.axes_apart(a, b) {
+            return t;
+        }
         let (a, b) = (stored(&**s, a), stored(&**s, b));
         if let Some(g) = s.geo() {
             return ground(&g, a, b).unwrap_or_else(|| {
@@ -1098,7 +1185,11 @@ impl App {
         let Some(item) = &self.item else { return };
         let inside = (0.0..=1.0).contains(&at.0) && (0.0..=1.0).contains(&at.1);
         let link = self.hover_plan((x, y));
-        let text = link.or_else(|| inside.then(|| spot(&*item.session, at)).flatten());
+        let chart = item.sheet.as_ref().is_some_and(|s| s.chart().is_some());
+        let text = match chart {
+            true => self.read_axes(at),
+            false => link.or_else(|| inside.then(|| spot(&*item.session, at)).flatten()),
+        };
         self.ui()
             .global::<Side>()
             .set_readout(text.unwrap_or_default().into());

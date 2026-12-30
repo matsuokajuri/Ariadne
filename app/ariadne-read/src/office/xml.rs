@@ -79,6 +79,11 @@ impl Package {
         }
     }
 
+    /// 压缩包里写着的名字，大小写照原样。
+    pub fn real(&self, path: &str) -> Option<&str> {
+        self.names.get(&path.to_lowercase()).map(String::as_str)
+    }
+
     /// 坏了的零件，坏的地方以前还能读出来的一截。
     pub fn scraps(&self, path: &str) -> Option<String> {
         let name = self.names.get(&path.to_lowercase())?;

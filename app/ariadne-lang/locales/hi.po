@@ -767,6 +767,102 @@ msgstr "स्टीरियो"
 msgid "{n} 声道"
 msgstr "{n} चैनल"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "संपुटित दस्तावेज़"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "जाँच का प्रकार"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "जाँच का विवरण"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "शृंखला का विवरण"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "तंत्रिका इमेजिंग"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "मस्तिष्क की सतह"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "क्षेत्र लेबल"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "सतह पर मान"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "मस्तिष्क संरचना"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "सतह का आकार"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "डेटा का अर्थ"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "निर्देशांक समष्टि"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "संबंधित मस्तिष्क-सतह फ़ाइल"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "मानचित्रों की संख्या"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "समय शृंखला"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "मस्तिष्क क्षेत्र"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "वॉक्सेल"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "औसत लंबाई"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "चरण लंबाई"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "वॉक्सेल आकार"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "प्रति बिंदु मान"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "प्रति तंतु मान"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "दिखाए गए तंतु"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "इन संरचनाओं की मस्तिष्क-सतह फ़ाइल नहीं मिली, इसलिए उनके मान नहीं दिखाए गए: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge अनपेक्षित रूप से बंद हो गया"
@@ -1768,6 +1864,14 @@ msgstr "क्षतिग्रस्त तत्व"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "टैग"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (कला)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "सभी वक्र"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "वक्र जिनका बेवल या टेपर पूर�
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "एक ही रंग में दिखाई गई प्रोसीजरल सामग्री: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "नॉइज़ फ़िगर नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "कुछ डेटा जाँच में विफल रहा; फ़ाइल क्षतिग्रस्त हो सकती है"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "केवल निर्माण इतिहास के रूप में सहेजे गए, न दिखाए गए ऑब्जेक्ट: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "लोड न किए गए संदर्भित दृश्य: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "बिना ट्रिम सीमाओं के दिखाई गई सतहें: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "फलकों के भीतर न दिखाए गए छेद: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "छवि डेटा अपूर्ण है"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "फ़्रेम"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (फ़्लैग बिट {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "{n|# फलक का प्रकार समर्थित नहीं है, इसलिए वह नहीं दिखाया गया है|# फलकों के प्रकार समर्थित नहीं हैं, इसलिए वे नहीं दिखाए गए हैं}"
@@ -3123,6 +3255,10 @@ msgstr "{n|# फलक की सीमा अमान्य है, इसल�
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "फ़ाइल में दिखाने योग्य कोई फलक नहीं है, केवल रेखाएँ, बिंदु या टेक्स्ट हैं"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "आयाम और सहनशीलता"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} किमी"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "रेखा की मोटाई दिखाएँ"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "अक्ष"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "चिकित्सा, खगोल विज्ञान और म�
 msgid "程序已不存在"
 msgstr "प्रोग्राम अब मौजूद नहीं है"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "संगीत निर्माण प्रोजेक्ट"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "ब्रश, ग्रेडिएंट और स्वॉच"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "प्रचलित फ़ॉर्मेट"
@@ -4433,6 +4581,10 @@ msgstr "स्वरलिपि"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "लॉग, प्रमाणपत्र और अन्य डेटा"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "गेम मानचित्र"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "टेक्स्ट कॉपी करें"
 msgid "剖切位置"
 msgstr "काट की स्थिति"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "ओवरले"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "प्रकाश"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "प्रदर्शन शैली"
@@ -6988,6 +7148,14 @@ msgstr "वर्तमान स्लाइस"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "प्लेबैक गति"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "प्रकाश की दिशा"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "प्रकाश की ऊँचाई"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "असमर्थित सिंटैक्स वाले {n} अ�
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "शामिल की गई {n} फ़ाइलें नहीं मिलीं, उनकी सामग्री नहीं दिखाई गई है"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n} कमांड समर्थित नहीं हैं; केवल उनका पाठ दिखाया गया है"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[ऑब्जेक्ट]"
@@ -8115,6 +8287,10 @@ msgstr "पेटेंट"
 msgid "图书"
 msgstr "पुस्तक"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "उद्धरण कुंजी"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "पाठ अनुमानित स्थानों पर रखा गया है"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "फ़ाइल में पासवर्ड से सुरक्षित प्रमाणपत्र और निजी कुंजी है, दिखाई नहीं जा सकती"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "{name} का स्वामित्व वाला फ़ॉर्मैट समर्थित नहीं है"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "क्षारकों की संख्या"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "अनुक्रमण क्रोमैटोग्राम, {n} क्षारक"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "विषुवांश {ra}  क्रांति {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "देशांतर {lon}  अक्षांश {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "इनलाइन {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "क्रॉसलाइन {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "क्रॉसलाइन"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "ट्रेस {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "ट्रेस"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "यहाँ कोई डेटा नहीं है"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "गहराई {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "समय {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "गहराई"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "कोई डेटा नहीं"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "संतृप्त या दोषपूर्ण पिक्सेल"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "अंधेरा क्षेत्र"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "बादल की छाया"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "वनस्पति"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "वनस्पति रहित"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "जल"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "अवर्गीकृत"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "बादल (मध्यम संभावना)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "बादल (उच्च संभावना)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "पतले पक्षाभ बादल"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "हिम या बर्फ"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "साफ़ आसमान"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "घने बादल"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "टिप्पणियाँ"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "निर्देशांक ग्रिड"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "रिज़ॉल्यूशन वलय"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "मेश के किनारे"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "मूल रंग"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "स्पेक्युलर हाइलाइट"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "उभार उन्नत"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "सतह की दिशा"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n} पाठ टिप्पणियाँ नहीं दिखाई गईं"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "सीधापन"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "समतलता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "गोलाई"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "बेलनाकारता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "रेखा प्रोफ़ाइल"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "सतह प्रोफ़ाइल"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "कोणीयता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "लंबवतता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "समांतरता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "स्थिति"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "समाक्षता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "संकेंद्रता"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "सममिति"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "वृत्तीय रनआउट"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "कुल रनआउट"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "तरंग संख्या"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "तरंगदैर्घ्य"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "रमन विस्थापन"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "रासायनिक विस्थापन"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "अवधारण समय"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "ऊर्जा"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "कोण"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "तापमान"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "डायोड"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "डेटा बिंदु"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "स्पेक्ट्रम क्रमांक"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "प्रकाशीय पथांतर"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "पारगम्यता"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "अवशोषणांक"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "परावर्तकता"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "व्यतिकरण आलेख"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "तीव्रता"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "सापेक्ष तीव्रता"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "बाहुल्य"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "सापेक्ष बाहुल्य"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "गणना"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "संकेत"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "वोल्टता"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "विद्युत धारा"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "शक्ति"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "कला"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "परिमाण"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "प्रतिशत"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "स्तर"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "अपवर्तनांक"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "विलोपन गुणांक"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "वास्तविक भाग"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "काल्पनिक भाग"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "सम्मिश्र"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "एकल किरण पुंज"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "उत्सर्जन"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "अवरक्त स्पेक्ट्रम"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "रमन स्पेक्ट्रम"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "पराबैंगनी-दृश्य स्पेक्ट्रम"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "प्रतिदीप्ति स्पेक्ट्रम"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "नाभिकीय चुंबकीय अनुनाद"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "द्रव्यमान स्पेक्ट्रम"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "क्रोमैटोग्राम"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "बहुत अधिक बिंदु; {part} पर दिखाया गया"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "मुक्त प्रेरण क्षय से परिकलित, घातांकी विंडो {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "कला स्वतः सुधारी गई"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "रासायनिक विस्थापन Hz से ppm में बदला गया ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "MS1 स्पेक्ट्रा की कुल आयन धारा से बनाया गया: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "न पढ़े जा सके स्पेक्ट्रम: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "शृंखला का केवल पहला मुक्त प्रेरण क्षय दिखाया गया है"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "काल्पनिक भाग नहीं दिखाया गया"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "बहुत अधिक बिंदु; कुछ छोड़ दिए गए"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "धनात्मक आयन मोड"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "ऋणात्मक आयन मोड"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "केंद्रकित"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "सतत प्रोफ़ाइल"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "बहुत अधिक स्पेक्ट्रा; केवल कुछ जोड़े गए"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "पूर्ववर्ती आयन m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "आधार शिखर m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "अवधारण समय {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "प्रकाश-ध्वनिक संकेत"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "एक्स-रे विवर्तन"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "चैनल"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "इस फ़ाइल में केवल छवि की टिप्पणियाँ हैं, छवि नहीं। उसी फ़ोल्डर की छवि फ़ाइल खोलें"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "संपीड़ित Blockbench मॉडल समर्थित नहीं हैं"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "फ़ाइल में दिखाने योग्य कोई वस्तु नहीं है"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "न दिखाई गई छिपी वस्तुएँ: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "फ़ाइल में कोई पाठ नहीं है"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "समूह"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "टेक्स्ट कला"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "टेक्स्ट कला, {wide} कॉलम × {high} पंक्तियाँ"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "ऐनिमेशन की ध्वनि अभी नहीं चलाई जा सकती"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "फ़ाइल में कोई पृष्ठ नहीं है"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "न पढ़े जा सके पृष्ठ: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "बहुत अधिक प्रविष्टियाँ; केवल पहली {n} दिखाई गई हैं"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "फ़ाइल में कोई प्रविष्टि नहीं है"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "अनुक्रम"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "आरंभ"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "अंत"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "स्कोर"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "GC मात्रा"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "औसत गुणवत्ता"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "गुणवत्ता"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "प्रचालन बिंदु"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Photoshop ग्रेडिएंट संस्करण {version} समर्थित नहीं है"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "न दिखाए गए नॉइज़ ग्रेडिएंट: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "फ़ाइल में दिखाने योग्य कोई प्रीसेट नहीं है"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "प्रीसेट की संख्या"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "प्रीसेट की संख्या: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "न चलाई गई ऑडियो क्लिप: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "{n} PowerClip फ़्रेम की सामग्री नहीं दिखाई गई"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "{n} पाठ अंश नहीं दिखाए गए"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "{n} स्पॉट रंगों का रंग डेटा नहीं है, धूसर में दिखाए गए"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "पाठ का विन्यास और कुछ भराव अनुमानित हैं"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "ट्रांज़िशन"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "ट्रैक"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "स्रोत आरंभ"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "स्रोत अंत"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "मीडिया फ़ाइल"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "क्लिप सूची"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "टाइमलाइन"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "मार्कर"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "CapCut ड्राफ़्ट"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "प्रोजेक्ट में कोई क्लिप नहीं है"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "क्लिप"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "संपादन प्रोजेक्ट"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "सर्किट बोर्ड"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "स्कीमैटिक"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "प्रतीक"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "फ़ुटप्रिंट"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "तार"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "बस"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "घटक"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "पिन"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "पिन के नाम"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "नेट लेबल"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "जंक्शन"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "ग्राफ़िक्स"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "शीट फ़्रेम"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "पाठ"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "टिप्पणियाँ"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "SPICE निर्देश"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "ऊपरी परत"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "निचली परत"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "ऊपरी सिल्कस्क्रीन"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "निचली सिल्कस्क्रीन"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "ऊपरी सोल्डर मास्क"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "निचला सोल्डर मास्क"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "ऊपरी पेस्ट मास्क"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "निचला पेस्ट मास्क"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "ऊपरी असेंबली"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "निचली असेंबली"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "बोर्ड की रूपरेखा"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "बहु-परत"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "दस्तावेज़ परत"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "यांत्रिक परत"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "निषिद्ध क्षेत्र"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "ड्रिल ड्रॉइंग"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "भीतरी परत {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "भीतरी प्लेन {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "यांत्रिक परत {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "प्रतीक"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "उप-शीट"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "माध्य"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "त्रुटि"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "धनात्मक त्रुटि"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "ऋणात्मक त्रुटि"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "ऊपरी सीमा"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "निचली सीमा"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "पंक्ति शीर्षक"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "समूह {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "संग्रहण प्रारूप अभी समर्थित न होने से न दिखाए गए चैनल: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "चैनल {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "सामान्य धड़कनें"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "इस फ़ाइल की डेटा एन्कोडिंग अभी समर्थित नहीं है"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "भूकंपीय अभिलेख"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "चैनलों की संख्या"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "सैंपलों की संख्या"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "डेटा में रुकावटें"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "एन्कोडिंग अभी समर्थित न होने से न दिखाए गए डेटा ब्लॉक: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "स्टेशन का स्थान"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "भूकंप का नाम"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "अधिकेंद्र"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "उद्गम केंद्र की गहराई"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "परिमाण"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "अधिकेंद्र से दूरी"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "काउंट"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "पूरा अभिलेख"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "स्तरों की संख्या"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "परतों की संख्या"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "टाइलसेट की संख्या"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "फ़ाइल संस्करण"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "सभी स्तर"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "मानचित्र में कोई सामग्री नहीं है"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "गेम मानचित्र: {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "समदूरीक"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "अंतराल-क्रमित"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "षट्कोणीय"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "लंबकोणीय"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "मानचित्र का आकार (खाने)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "टाइल का आकार (पिक्सेल)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "विन्यास"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "नल ऑब्जेक्ट"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "प्रकाश"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "कैमरा"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "आकृति परत"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "टर्मिनल रिकॉर्डिंग"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "रिकॉर्डिंग में कोई सामग्री नहीं है"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "कमांड"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "रिकॉर्ड करने का समय"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "टर्मिनल का आकार"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "टर्मिनल रिकॉर्डिंग, कॉलम: {wide}, पंक्तियाँ: {high}"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "फ़ाइल में दिखाने योग्य कोई आकृति नहीं है"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n} परतें नहीं दिखाई गईं: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "संपीड़ित E00 फ़ाइलें अभी समर्थित नहीं हैं"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "बहुभुज"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "रेखाएँ"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "पाठ टिप्पणियाँ नहीं दिखाई गईं"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "{n} वस्तुओं का भू-स्थान नहीं है, नहीं दिखाई गईं"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "{n} परतों की डेटा फ़ाइल पढ़ी नहीं जा सकी: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "{n} परतों का डेटा नेटवर्क, डेटाबेस या अन्य स्रोत से है, लोड नहीं किया गया: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "QGIS प्रोजेक्ट"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "फ़ाइल में सामग्री बहुत अधिक है, सब सूचीबद्ध नहीं है"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "फ़ाइल में सामग्री इतनी अधिक है कि सब सूचीबद्ध नहीं किया जा सकता"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "असमर्थित डेटा प्रकार वाले {n} कॉलम नहीं दिखाए गए"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "अन्य सामग्री"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "ऑडियो डेटा फ़ोल्डर “{name}” नहीं मिला, चलाया नहीं जा सकता"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "प्रोजेक्ट में कोई ऑडियो नहीं है"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "अनुपलब्ध ऑडियो डेटा फ़ाइलें: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "बाहरी फ़ाइलों का ऑडियो डेटा, नहीं चलाया गया: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "लागू नहीं किए गए रीयल-टाइम प्रभाव: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "समय ट्रैक के गति परिवर्तन लागू नहीं किए गए"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "नहीं चलाए गए MIDI ट्रैक: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "निर्माण सॉफ़्टवेयर"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "ट्रैक की संख्या"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "म्यूट किए गए ट्रैक"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "क्लिप की संख्या"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "लेबल की संख्या"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Audacity प्रोजेक्ट"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "कूप लॉग, {n} वक्र"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "फ़ाइल में कूप लॉग का कोई डेटा नहीं है"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "कूप"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "स्कैन की संख्या"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "पृष्ठभूमि स्कैन की संख्या"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "उत्तेजन तरंग संख्या"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (नमूना)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (संदर्भ)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "प्रथम अवकलज"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "द्वितीय अवकलज"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "उच्च कोटि का अवकलज"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "नमूने का रूप"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "प्रकाश स्रोत"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "किरण विभाजक"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "डिटेक्टर"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "नहीं दिखाई गई समय शृंखलाएँ: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "स्कैन {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "प्रति चरण समय"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "एनोड"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "डेटा कॉलम"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "दृश्य में दिखाने योग्य कोई ऑब्जेक्ट नहीं है"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "दृश्य में केवल निर्माण इतिहास या अन्य फ़ाइलों के संदर्भ सहेजे गए हैं, दिखाने योग्य कोई मेश नहीं है"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "LibreOffice डेटाबेस"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Firebird डेटाबेस की सामग्री दिखाना अभी समर्थित नहीं है"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "डेटा बाहरी स्रोत में सहेजा गया है और लोड नहीं किया गया: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "डेटा बाहरी स्रोत में सहेजा गया है और लोड नहीं किया गया"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "प्रोजेक्ट में कोई दस्तावेज़ नहीं है"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "यह प्रोजेक्ट Flash CS4 या उससे पुराने संस्करण में सहेजा गया है, जो अभी समर्थित नहीं है"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "प्रोजेक्ट फ़ोल्डर में {name} नहीं है"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "{n} स्क्रिप्ट नहीं चलाई गईं"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "{n} वीडियो नहीं दिखाए गए"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "{n} कंपोनेंट नहीं दिखाए गए"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "{n} आकृति ट्वीन के बीच के चरण नहीं दिखाए गए"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "{n} बोन एनिमेशन के बीच के चरण नहीं दिखाए गए"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "{n} चित्र पढ़े नहीं जा सके"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "{n} ध्वनियाँ पढ़ी नहीं जा सकीं"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "{n} पाठों का लेआउट मूल फ़ाइल से अलग हो सकता है"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "{n} ऑब्जेक्ट नहीं दिखाए गए"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n|# चित्र-आधारित उपशीर्षक ट्रैक नहीं दिखाया गया|# चित्र-आधारित उपशीर्षक ट्रैक नहीं दिखाए गए}"

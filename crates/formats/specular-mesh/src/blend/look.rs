@@ -572,6 +572,7 @@ impl<'r> Looks<'r> {
                 Alpha::Auto
             },
             unlit,
+            aside: false,
         });
         Look {
             index: Some(index),

@@ -4,8 +4,9 @@
 
 use std::fmt::Write as _;
 
-use super::ofd::{Font, put_picture};
+use super::ofd::{Font, put_picture, put_pixels};
 use super::pdf::{Id, Pdf, num, nums, string};
+use crate::pixels::Rgba;
 
 /// 铺在一页下面的一页 PDF 或者一张图：对象的编号，和它多宽多高（图片是零）。
 pub type Under = (Id, [f64; 2]);
@@ -17,6 +18,8 @@ pub struct Leaves {
     forms: Vec<Id>,
     /// 透明度，和是不是荧光笔。
     states: Vec<(u8, bool)>,
+    /// 渐变和铺满的图案。
+    patterns: Vec<Id>,
     shared: Id,
     tree: Id,
     kids: String,
@@ -32,6 +35,7 @@ impl Leaves {
             fonts: Vec::new(),
             forms: Vec::new(),
             states: Vec::new(),
+            patterns: Vec::new(),
             shared,
             tree,
             kids: String::new(),
@@ -92,7 +96,31 @@ impl Leaves {
             let mode = if *marker { "Multiply" } else { "Normal" };
             let _ = write!(o, "/G{i}<</ca {a}/CA {a}/BM/{mode}>>");
         }
+        o.push_str(">>/Pattern<<");
+        for (i, id) in self.patterns.iter().enumerate() {
+            let _ = write!(o, "/P{i} {id} 0 R");
+        }
         o + ">>>>"
+    }
+
+    /// 另外往里放东西。
+    pub fn pdf(&mut self) -> &mut Pdf {
+        &mut self.pdf
+    }
+
+    /// 所有页面共用的那份资源。
+    pub fn shared(&self) -> Id {
+        self.shared
+    }
+
+    pub fn pattern(&mut self, id: Id) -> usize {
+        self.patterns.push(id);
+        self.patterns.len() - 1
+    }
+
+    /// 解开了的一张图。
+    pub fn pixels(&mut self, p: &Rgba) -> Id {
+        put_pixels(&mut self.pdf, p, None)
     }
 
     /// 别的 PDF 里的几页。

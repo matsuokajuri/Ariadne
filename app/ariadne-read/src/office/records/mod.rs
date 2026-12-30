@@ -5,14 +5,19 @@
 pub(crate) mod access;
 pub(crate) mod anki;
 mod avro;
+mod base;
 pub(crate) mod coded;
 mod columns;
 mod dbf;
 mod dta;
 mod events;
+pub mod genes;
 pub(crate) mod kin;
-mod orc;
+pub(crate) mod orc;
 pub(crate) mod pairs;
+pub(crate) mod pickle;
+mod prism;
+mod prism10;
 mod rdata;
 mod sas;
 mod sav;
@@ -20,9 +25,11 @@ mod sqlite;
 mod study;
 mod traces;
 pub(crate) mod weights;
+mod words;
 
 pub(super) use coded::{Charset, numbered};
 pub(super) use dbf::guess;
+pub(crate) use sqlite::wrong;
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -204,8 +211,22 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         Err(crate::told(t!("数据库可能已加密，或不是 SQLite 数据库")))
     } else if pairs::is(&crate::extension(source.path())) || pairs::is_qt(bytes) {
         pairs::open(source, stem)?
+    } else if pickle::is(&crate::extension(source.path())) {
+        pickle::open(source, stem)?
     } else if weights::is(&crate::extension(source.path())) {
         weights::open(source, stem)?
+    } else if genes::is(&crate::extension(source.path()), bytes) {
+        genes::open(source, stem)
+    } else if crate::extension(source.path()) == "raw" {
+        genes::points(bytes)?
+    } else if crate::extension(source.path()) == "pzfx" {
+        prism::open(source, &stem)?
+    } else if crate::extension(source.path()) == "prism" {
+        prism10::open(source, &stem)?
+    } else if crate::extension(source.path()) == "mks" {
+        words::open(source)?
+    } else if crate::extension(source.path()) == "odb" {
+        base::open(source)?
     } else if kin::is(&crate::extension(source.path())) {
         kin::open(source, stem)?
     } else {

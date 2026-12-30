@@ -5,7 +5,7 @@
 
 use specular_drawpage::kurbo::{Ellipse, PathEl, RoundedRect};
 use specular_drawpage::{
-    Affine, BezPath, Cap, Join, Op, Page, Paint, Point, Rect, Shape, Stop, Stroke,
+    Affine, BezPath, Cap, Join, Mask, Op, Page, Paint, Point, Rect, Shape, Stop, Stroke,
 };
 
 use crate::prop::Prop;
@@ -69,94 +69,115 @@ fn layer_matrix(layers: &[Layer], l: &Layer, t: f64) -> Affine {
 }
 
 fn draw_layers(anim: &Animation, layers: &[Layer], t: f64, ops: &mut Vec<Op>, depth: usize) {
-    if depth > MAX_DEPTH {
+    for i in (0..layers.len()).rev() {
+        if !layers[i].hidden && !layers[i].is_matte {
+            draw_layer(anim, layers, i, t, ops, depth);
+        }
+    }
+}
+
+/// Draws layer `i`, whether or not it is a matte or hidden.
+fn draw_layer(
+    anim: &Animation,
+    layers: &[Layer],
+    i: usize,
+    t: f64,
+    ops: &mut Vec<Op>,
+    depth: usize,
+) {
+    let l = &layers[i];
+    if depth > MAX_DEPTH || t < l.in_point || t >= l.out_point {
         return;
     }
-    for i in (0..layers.len()).rev() {
-        let l = &layers[i];
-        if l.hidden || l.is_matte || t < l.in_point || t >= l.out_point {
-            continue;
-        }
-        let local = (t - l.start) / l.stretch;
-        let m = layer_matrix(layers, l, t);
-        let opacity = matrix(&l.transform, t).1;
-        if opacity <= 0.0 {
-            continue;
-        }
-        let mut body = Vec::new();
-        match &l.content {
-            Content::Shapes(items) => {
-                let mut seq = Vec::new();
-                walk(items, m, 1.0, t, &mut seq, &[], &[], 0);
-                for s in seq {
-                    s.emit(&mut body);
-                }
+    let local = (t - l.start) / l.stretch;
+    let m = layer_matrix(layers, l, t);
+    let opacity = matrix(&l.transform, t).1;
+    if opacity <= 0.0 {
+        return;
+    }
+    let mut body = Vec::new();
+    match &l.content {
+        Content::Shapes(items) => {
+            let mut seq = Vec::new();
+            walk(items, m, 1.0, t, &mut seq, &[], &[], 0);
+            for s in seq {
+                s.emit(&mut body);
             }
-            Content::Solid { colour, w, h } => body.push(Op::Fill {
-                path: m * Rect::new(0.0, 0.0, *w, *h).to_path(0.1),
-                even_odd: false,
-                paint: Paint::Solid(*colour),
-            }),
-            Content::Image(id) => {
-                if let Some(img) = anim.images.get(id) {
-                    body.push(Op::Image {
-                        image: img.clone(),
-                        transform: m,
-                        opacity: 1.0,
+        }
+        Content::Solid { colour, w, h } => body.push(Op::Fill {
+            path: m * Rect::new(0.0, 0.0, *w, *h).to_path(0.1),
+            even_odd: false,
+            paint: Paint::Solid(*colour),
+        }),
+        Content::Image(id) => {
+            if let Some(img) = anim.images.get(id) {
+                body.push(Op::Image {
+                    image: img.clone(),
+                    transform: m,
+                    opacity: 1.0,
+                });
+            }
+        }
+        Content::Precomp { id, w, h, remap } => {
+            if let Some(sub) = anim.precomps.get(id) {
+                let pt = match remap {
+                    Some(r) => r.num(t) * anim.frame_rate,
+                    None => local,
+                };
+                let mut inner = Vec::new();
+                draw_layers(anim, sub, pt, &mut inner, depth + 1);
+                let mut nested = Vec::new();
+                for o in inner {
+                    nested.push(transform_op(o, m));
+                }
+                if *w > 0.0 && *h > 0.0 {
+                    body.push(Op::PushClip {
+                        path: m * Rect::new(0.0, 0.0, *w, *h).to_path(0.1),
+                        even_odd: false,
                     });
+                    body.extend(nested);
+                    body.push(Op::Pop);
+                } else {
+                    body.extend(nested);
                 }
             }
-            Content::Precomp { id, w, h, remap } => {
-                if let Some(sub) = anim.precomps.get(id) {
-                    let pt = match remap {
-                        Some(r) => r.num(t) * anim.frame_rate,
-                        None => local,
-                    };
-                    let mut inner = Vec::new();
-                    draw_layers(anim, sub, pt, &mut inner, depth + 1);
-                    let mut nested = Vec::new();
-                    for o in inner {
-                        nested.push(transform_op(o, m));
-                    }
-                    if *w > 0.0 && *h > 0.0 {
-                        body.push(Op::PushClip {
-                            path: m * Rect::new(0.0, 0.0, *w, *h).to_path(0.1),
-                            even_odd: false,
-                        });
-                        body.extend(nested);
-                        body.push(Op::Pop);
-                    } else {
-                        body.extend(nested);
-                    }
-                }
-            }
-            Content::Null | Content::Unsupported => {}
         }
-        if body.is_empty() {
-            continue;
-        }
-        let mut pushes = 0;
-        // Track matte: the layer above, when it is one.
-        if l.matte > 0
-            && i > 0
-            && layers[i - 1].is_matte
-            && let Some(clip) = matte_clip(anim, layers, i - 1, t, l.matte)
-        {
-            ops.push(clip);
+        Content::Null | Content::Unsupported => {}
+    }
+    if body.is_empty() {
+        return;
+    }
+    let mut pushes = 0;
+    if let Some(b) = l.blend {
+        ops.push(Op::PushBlend(b));
+        pushes += 1;
+    }
+    // Track matte: the layer it names, or the one above.
+    if l.matte > 0 {
+        let named = |n: i64| layers.iter().position(|l| l.index == Some(n));
+        let above = || i.checked_sub(1).filter(|&k| layers[k].is_matte);
+        if let Some(k) = l.matte_by.map_or_else(above, named).filter(|&k| k != i) {
+            let mut own = Vec::new();
+            draw_layer(anim, layers, k, t, &mut own, depth + 1);
+            ops.push(Op::PushMask(Box::new(Mask {
+                ops: own,
+                luminance: matches!(l.matte, 3 | 4),
+                inverted: matches!(l.matte, 2 | 4),
+            })));
             pushes += 1;
         }
-        for c in mask_clips(l, m, t, anim) {
-            ops.push(c);
-            pushes += 1;
-        }
-        if opacity < 1.0 {
-            ops.push(Op::PushOpacity(opacity as f32));
-            pushes += 1;
-        }
-        ops.extend(body);
-        for _ in 0..pushes {
-            ops.push(Op::Pop);
-        }
+    }
+    for c in mask_clips(l, m, t, anim) {
+        ops.push(c);
+        pushes += 1;
+    }
+    if opacity < 1.0 {
+        ops.push(Op::PushOpacity(opacity as f32));
+        pushes += 1;
+    }
+    ops.extend(body);
+    for _ in 0..pushes {
+        ops.push(Op::Pop);
     }
 }
 
@@ -200,6 +221,10 @@ fn transform_op(o: Op, m: Affine) -> Op {
             path: m * path,
             even_odd,
         },
+        Op::PushMask(mut own) => {
+            own.ops = own.ops.into_iter().map(|o| transform_op(o, m)).collect();
+            Op::PushMask(own)
+        }
         o => o,
     }
 }
@@ -232,84 +257,6 @@ fn comp_rect(anim: &Animation) -> BezPath {
         2.0 * anim.height,
     )
     .to_path(0.1)
-}
-
-/// The clip of a track matte: the matte layer's filled shapes (or its box).
-fn matte_clip(anim: &Animation, layers: &[Layer], mi: usize, t: f64, kind: u8) -> Option<Op> {
-    let ml = &layers[mi];
-    if t < ml.in_point || t >= ml.out_point {
-        return None;
-    }
-    let mut path = BezPath::new();
-    fill_outline(anim, layers, mi, t, Affine::IDENTITY, 0, &mut path)?;
-    let inverted = matches!(kind, 2 | 4);
-    if inverted {
-        let mut p = comp_rect(anim);
-        p.extend(path.elements().iter().copied());
-        path = p;
-    }
-    Some(Op::PushClip {
-        path,
-        even_odd: inverted,
-    })
-}
-
-/// The filled outline of layer `li` at `t` (a precomposition's: its layers'), under `outer`.
-fn fill_outline(
-    anim: &Animation,
-    layers: &[Layer],
-    li: usize,
-    t: f64,
-    outer: Affine,
-    depth: usize,
-    out: &mut BezPath,
-) -> Option<()> {
-    let ml = &layers[li];
-    if depth > MAX_DEPTH || t < ml.in_point || t >= ml.out_point {
-        return Some(());
-    }
-    let local = (t - ml.start) / ml.stretch;
-    let m = outer * layer_matrix(layers, ml, t);
-    let path = match &ml.content {
-        Content::Shapes(items) => {
-            let mut seq = Vec::new();
-            walk(items, m, 1.0, t, &mut seq, &[], &[], 0);
-            let mut all = BezPath::new();
-            for s in seq {
-                if let Slot::Paint {
-                    paths, fill: true, ..
-                } = s
-                {
-                    for p in paths {
-                        all.extend(p.elements().iter().copied());
-                    }
-                }
-            }
-            all
-        }
-        Content::Solid { w, h, .. } => m * Rect::new(0.0, 0.0, *w, *h).to_path(0.1),
-        Content::Precomp { id, remap, .. } => {
-            let sub = anim.precomps.get(id)?;
-            let pt = match remap {
-                Some(r) => r.num(t) * anim.frame_rate,
-                None => local,
-            };
-            let mut all = BezPath::new();
-            for k in 0..sub.len() {
-                if !sub[k].hidden && !sub[k].is_matte {
-                    fill_outline(anim, sub, k, pt, m, depth + 1, &mut all);
-                }
-            }
-            all
-        }
-        Content::Image(id) => {
-            let img = anim.images.get(id)?;
-            m * Rect::new(0.0, 0.0, f64::from(img.width), f64::from(img.height)).to_path(0.1)
-        }
-        _ => return Some(()),
-    };
-    out.extend(path.elements().iter().copied());
-    Some(())
 }
 
 /// The clips of a layer's masks: additive masks together, subtracted ones cut out,
@@ -799,5 +746,35 @@ mod tests {
         // At 45° the square's box is √2 wider.
         let b = box_at(15.0);
         assert!((b.width() - 40.0 * 2f64.sqrt()).abs() < 0.5, "{b:?}");
+    }
+
+    /// A layer's matte is the one above it or the one it names, and lets nothing through
+    /// when it is not there.
+    #[test]
+    fn mattes_mask_softly() {
+        let json = r##"{"v":"5.7.0","fr":10,"ip":0,"op":10,"w":100,"h":100,"assets":[],"layers":[
+            {"ty":1,"ind":1,"td":1,"sc":"#808080","sw":50,"sh":100,"ip":0,"op":5,"ks":{}},
+            {"ty":1,"ind":2,"tt":3,"sc":"#000000","sw":100,"sh":100,"ip":0,"op":10,"ks":{}},
+            {"ty":1,"ind":3,"tt":2,"tp":1,"bm":1,"sc":"#ff0000","sw":100,"sh":100,"ip":0,"op":10,"ks":{}}]}"##;
+        let a = crate::open_json(json.as_bytes(), None, &|_| None).unwrap();
+        let dots = |f: f64| {
+            let req = specular_drawpage::RenderRequest {
+                scale_x: 1.0,
+                scale_y: 1.0,
+                x: 0,
+                y: 0,
+                width: 100,
+                height: 100,
+            };
+            let b = specular_drawpage::render(&frame_page(&a, f), req, &|| false).unwrap();
+            [25, 75].map(|x| [b[(5000 + x) * 4], b[(5000 + x) * 4 + 1]])
+        };
+        let [l, r] = dots(0.0);
+        // Half black over white on the left, where the red is cut out.
+        assert!(
+            l[0].abs_diff(127) < 4 && l[0] == l[1] && r == [255, 0],
+            "{l:?} {r:?}"
+        );
+        assert_eq!(dots(7.0), [[255, 0]; 2]);
     }
 }

@@ -336,6 +336,7 @@ pub(crate) fn moved(s: &Shape, xf: Affine) -> Shape {
             Shape::Text(t)
         }
         Shape::Point(p) => Shape::Point(xf * *p),
+        Shape::Dot(p, r) => Shape::Dot(xf * *p, *r),
     }
 }
 
@@ -366,7 +367,7 @@ pub(crate) fn item_bounds(s: &Shape) -> Option<Rect> {
             }
             path.bounding_box()
         }
-        Shape::Point(p) => Rect::from_points(*p, *p),
+        Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         Shape::Text(t) => return text_bounds(t),
     };
     (b.x0.is_finite() && b.y0.is_finite() && b.x1.is_finite() && b.y1.is_finite()).then_some(b)

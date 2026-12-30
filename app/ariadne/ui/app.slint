@@ -5,15 +5,15 @@
 import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop } from "parts.slint";
-import { Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
+import { Desk, Choice, Coding, Leaf, Tick, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, Sung, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
-import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, ActBar, SpeedButton, Volume } from "desks.slint";
+import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, Axes, Overlay, ActBar, SpeedButton, Volume } from "desks.slint";
 
 export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T }
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
+export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Tick, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -735,7 +735,21 @@ export component AppWindow inherits Window {
 
         for m in Side.spots: Rectangle { x: m.x - 1px; y: m.y - 1px; width: m.w + 2px; height: m.h + 2px; border-radius: 2px; background: #ffc62e70; }
         for m in Side.spot-now: Rectangle { x: m.x - 3px; y: m.y - 3px; width: m.w + 6px; height: m.h + 6px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
+        if root.measures && !root.draws: Overlay { width: parent.width; height: parent.height; }
+        if root.measures && Side.axes.shown: Axes { width: parent.width; height: parent.height; }
         if root.measures: RulerLine { width: parent.width; height: parent.height; reads: !root.draws; }
+        // 图像上的比例尺垫一层深色，读数在它下面
+        if root.measures && !root.draws && Side.scale-w > 0px: Rectangle {
+            x: 12px;
+            // 断层的窗位、窗宽写在左下角，让开它
+            y: parent.height - self.height - (Side.ruler && Side.readout != "" ? 48px : root.desk == Desk.scan && Side.window-text != "" ? 34px : 12px);
+            width: max(Side.scale-w, bar.preferred-width) + 16px;
+            height: 32px;
+            border-radius: 6px;
+            background: #00000090;
+            bar := Label { x: (parent.width - self.width) / 2; y: 4px; height: 15px; text: Side.scale-text; font-size: 11px; color: white; }
+            Rectangle { x: (parent.width - self.width) / 2; y: 22px; width: Side.scale-w; height: 3px; background: white; }
+        }
         // 地图的比例尺
         if root.desk == Desk.map && Side.scale-w > 0px: Rectangle {
             x: 16px;
@@ -1149,6 +1163,8 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.picture && Side.has-strip && !root.full: Tool { tip: T.t("胶片条"); keys: "C"; icon: Icons.film; lit: Side.strip; clicked => { root.act("strip"); } }
                 if root.desk == Desk.picture && root.parts.length > 1 && !root.full: Tool { tip: T.t("图层和尺寸"); keys: "L"; icon: Icons.layers; lit: Side.panel == 3; clicked => { Side.toggle-panel(3); } }
 
+                if (root.desk == Desk.picture || root.desk == Desk.scan) && root.ways.length > 0 && !root.full: Tool { tip: T.t("叠加内容"); keys: (root.desk == Desk.picture && root.parts.length > 1) || (root.desk == Desk.scan && Side.has-window) ? "" : "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
+                if Side.has-light && !root.full: Tool { tip: T.t("光照"); keys: "L"; icon: Icons.light; lit: Side.panel == 5; clicked => { Side.toggle-panel(5); } }
                 if root.desk == Desk.scan && Side.has-window && !root.full: Tool { tip: T.t("窗宽和窗位"); keys: "L"; icon: Icons.contrast; lit: Side.panel == 4; clicked => { Side.toggle-panel(4); } }
 
                 if root.desk == Desk.flash: HorizontalLayout {

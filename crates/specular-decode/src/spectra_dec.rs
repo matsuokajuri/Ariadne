@@ -129,7 +129,11 @@ impl Decoder for SpectraDecoder {
     }
     fn probe(&self, head: &[u8]) -> bool {
         match self.0 {
-            Format::Jcamp => specular_jcamp::jcamp::sniff(head),
+            Format::Jcamp => {
+                specular_jcamp::jcamp::sniff(head)
+                    || specular_jcamp::spice::sniff(head)
+                    || specular_jcamp::touchstone::sniff(head)
+            }
             Format::Spc => specular_jcamp::spc::sniff(head),
             Format::Mzml => specular_mzml::sniff_mzml(head),
             Format::Mzxml => specular_mzml::sniff_mzxml(head),
@@ -147,7 +151,9 @@ impl Decoder for SpectraDecoder {
     }
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
-            Format::Jcamp => &["jdx", "dx", "jcm", "jcamp"],
+            Format::Jcamp => &[
+                "jdx", "dx", "jcm", "jcamp", "s1p", "s2p", "s3p", "s4p", "s5p", "s6p", "s7p", "s8p",
+            ],
             Format::Spc => &["spc"],
             Format::Mzml => &["mzml", "mzml.gz"],
             Format::Mzxml => &["mzxml", "mzxml.gz"],
@@ -157,6 +163,16 @@ impl Decoder for SpectraDecoder {
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let data = source.bytes();
         let file: Arc<dyn SpectraFile> = match self.0 {
+            Format::Jcamp if specular_jcamp::spice::sniff(data) => {
+                let bytes: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(SourceBytes {
+                    source: source.clone(),
+                    _hold: None,
+                });
+                Arc::new(specular_jcamp::spice::open(bytes).map_err(err)?)
+            }
+            Format::Jcamp if specular_jcamp::touchstone::sniff(data) => {
+                Arc::new(specular_jcamp::touchstone::parse(data).map_err(err)?)
+            }
             Format::Jcamp => Arc::new(specular_jcamp::jcamp::parse(data).map_err(err)?),
             // Opened by extension too: the reader refuses what is not SPC (a Shimadzu .spc by
             // name).
@@ -182,7 +198,7 @@ impl Decoder for SpectraDecoder {
 }
 
 /// The session of page `page` of `file`.
-fn session(
+pub(crate) fn session(
     source: Arc<Source>,
     file: Arc<dyn SpectraFile>,
     format: Format,

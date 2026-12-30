@@ -496,6 +496,7 @@ dependencies = [
  "specular-font",
  "specular-gis",
  "specular-jet",
+ "specular-kicad",
  "specular-log",
  "specular-marks",
  "specular-mesh",
@@ -506,6 +507,7 @@ dependencies = [
  "specular-pdf",
  "specular-png",
  "specular-project",
+ "specular-psd",
  "specular-publisher",
  "specular-sandbox",
  "specular-subs",
@@ -8885,6 +8887,7 @@ dependencies = [
 name = "specular-mesh"
 version = "0.1.7"
 dependencies = [
+ "memchr",
  "quick-xml",
  "rayon",
  "serde_json",

@@ -7,6 +7,7 @@ mod bzip;
 mod fb3;
 mod palm;
 mod replica;
+pub mod scriv;
 mod snb;
 mod umd;
 

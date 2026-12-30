@@ -300,6 +300,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".pspmask" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.cdr\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".cdr" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.cdt\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".cdt" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.clip\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".clip" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.npz\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
@@ -1382,6 +1384,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ms3d" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.vox\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".vox" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.gox\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".gox" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.qb\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".qb" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.binvox\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

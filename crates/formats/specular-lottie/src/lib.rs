@@ -7,8 +7,8 @@
 //! layers with embedded pictures, precompositions (with their own time and size), null
 //! layers as parents, layer transforms (anchor, position or split position, scale,
 //! rotation, skew, opacity) through the parent chain, masks (add, subtract, intersect;
-//! lighten and difference as add, darken as intersect) and
-//! track mattes (alpha and inverted alpha; luma mattes as alpha). Keyframes ease along
+//! lighten and difference as add, darken as intersect),
+//! track mattes (alpha and luma, and both inverted) and blend modes. Keyframes ease along
 //! their cubic beziers; positions follow their spatial tangents.
 //!
 //! Not drawn, and counted: text layers, effects, repeaters, merge paths, expressions
@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::Value;
-use specular_drawpage::ImageDecoder;
+use specular_drawpage::{Blend, ImageDecoder};
 
 pub use render::frame_page;
 
@@ -236,8 +236,11 @@ pub(crate) struct Layer {
     pub masks: Vec<Mask>,
     /// Matte type of this layer (1 alpha, 2 inverted alpha, 3 luma, 4 inverted luma).
     pub matte: u8,
+    /// The layer that is this one's matte, by its index (newer exports).
+    pub matte_by: Option<i64>,
     /// This layer is the matte of the next.
     pub is_matte: bool,
+    pub blend: Option<Blend>,
 }
 
 /// A read animation.
@@ -475,10 +478,34 @@ fn parse_layers(v: Option<&Value>, notes: &mut Vec<String>) -> Vec<Layer> {
             hidden: g("hd").and_then(Value::as_bool) == Some(true),
             masks,
             matte: g("tt").and_then(Value::as_u64).unwrap_or(0) as u8,
+            matte_by: g("tp").and_then(Value::as_i64),
             is_matte: g("td").and_then(Value::as_u64).unwrap_or(0) == 1,
+            blend: blend(g("bm").and_then(Value::as_u64).unwrap_or(0)),
         });
     }
     out
+}
+
+fn blend(n: u64) -> Option<Blend> {
+    Some(match n {
+        1 => Blend::Multiply,
+        2 => Blend::Screen,
+        3 => Blend::Overlay,
+        4 => Blend::Darken,
+        5 => Blend::Lighten,
+        6 => Blend::ColorDodge,
+        7 => Blend::ColorBurn,
+        8 => Blend::HardLight,
+        9 => Blend::SoftLight,
+        10 => Blend::Difference,
+        11 => Blend::Exclusion,
+        12 => Blend::Hue,
+        13 => Blend::Saturation,
+        14 => Blend::Color,
+        15 => Blend::Luminosity,
+        16 => Blend::Add,
+        _ => return None,
+    })
 }
 
 fn hex(s: &str) -> Option<[u8; 4]> {

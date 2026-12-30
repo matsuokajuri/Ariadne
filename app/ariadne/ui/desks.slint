@@ -95,7 +95,7 @@ export component Panel inherits Rectangle {
         y: 0;
         height: 44px;
         font-weight: 600;
-        text: Side.panel == 1 ? T.t("信息") : Side.panel == 3 ? T.t("图层和尺寸") : Side.panel == 4 ? T.t("窗宽和窗位") : root.desk == Desk.model ? T.t("显示方式") : root.desk == Desk.midi ? T.t("声部") : T.t("图层");
+        text: Side.panel == 1 ? T.t("信息") : Side.panel == 3 ? T.t("图层和尺寸") : Side.panel == 4 ? T.t("窗宽和窗位") : Side.panel == 5 ? T.t("光照") : root.desk == Desk.model ? T.t("显示方式") : root.desk == Desk.midi ? T.t("声部") : root.desk == Desk.picture || root.desk == Desk.scan ? T.t("叠加内容") : T.t("图层");
     }
     IconButton {
         x: parent.width - self.width - 8px;
@@ -151,6 +151,53 @@ export component Panel inherits Rectangle {
             Slider { x: 16px; y: 26px; width: parent.width - 32px; height: 24px; label: T.t("窗位"); value: Side.window-center; dragged(v) => { Side.set-window(v, Side.window-width); } }
             Label { x: 16px; y: 56px; text: T.t("窗宽（亮度范围）"); font-size: 12px; color: P.ink2; }
             Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: T.t("窗宽"); value: Side.window-width; dragged(v) => { Side.set-window(Side.window-center, v); } }
+        }
+    }
+    if Side.panel == 5: VerticalLayout {
+        x: 0;
+        y: 44px;
+        width: parent.width;
+        alignment: start;
+        for w[i] in Side.lights: MenuRow { free: true; text: w.text; on: w.on; clicked => { Side.pick-light(i); } }
+        MenuLine { }
+        Rectangle {
+            height: 188px;
+            Rectangle {
+                y: 14px;
+                width: 160px;
+                height: 160px;
+                border-radius: 80px;
+                border-width: 1px;
+                border-color: P.line2;
+                background: @radial-gradient(circle, P.raised 0%, P.surface 100%);
+                Rectangle { width: 80px; height: 80px; border-radius: 40px; border-width: 1px; border-color: P.line; }
+                Rectangle { width: 1px; background: P.line; }
+                Rectangle { height: 1px; background: P.line; }
+                Rectangle {
+                    x: 80px + 73px * Side.light-x - self.width / 2;
+                    y: 80px - 73px * Side.light-y - self.height / 2;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: 2px;
+                    border-color: P.raised;
+                    background: P.accent;
+                }
+                pad := TouchArea {
+                    changed pressed => { if (self.pressed) { self.put(); } }
+                    moved => { if (self.pressed) { self.put(); } }
+                    function put() { Side.set-light((self.mouse-x - 80px) / 73px, (80px - self.mouse-y) / 73px); }
+                }
+            }
+        }
+        Rectangle {
+            height: 104px;
+            Label { x: 16px; y: 8px; text: T.t("光源方位"); font-size: 12px; color: P.ink2; }
+            Label { x: parent.width - self.width - 16px; y: 8px; text: Side.light-azimuth-text; font-size: 12px; color: P.ink2; }
+            Slider { x: 16px; y: 26px; width: parent.width - 32px; height: 24px; label: T.t("光源方位"); said: Side.light-azimuth-text; value: Side.light-azimuth; dragged(v) => { Side.set-lamp(v, Side.light-height); } }
+            Label { x: 16px; y: 56px; text: T.t("光源高度"); font-size: 12px; color: P.ink2; }
+            Label { x: parent.width - self.width - 16px; y: 56px; text: Side.light-height-text; font-size: 12px; color: P.ink2; }
+            Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: T.t("光源高度"); said: Side.light-height-text; value: Side.light-height; dragged(v) => { Side.set-lamp(Side.light-azimuth, v); } }
         }
     }
     Rectangle { x: 0; width: 1px; background: P.line; }
@@ -403,6 +450,122 @@ export component SliceBar inherits Rectangle {
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.moved-to(max(0, min(1, (self.mouse-y - 24px) / max(1px, root.room)))); }
         }
         moved => { root.moved-to(max(0, min(1, (self.mouse-y - 24px) / max(1px, root.room)))); }
+    }
+}
+
+// 图像上的标注、坐标网格和病人的方向
+export component Overlay inherits Rectangle {
+    clip: true;
+    for s in Side.strokes: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        commands: s.way;
+        stroke: s.ink;
+        stroke-width: 1.5px;
+    }
+    for n in Side.stroke-names: Rectangle {
+        x: n.x + 4px;
+        y: n.y + 2px;
+        width: text.preferred-width + 8px;
+        height: 17px;
+        border-radius: 4px;
+        background: #00000090;
+        text := Label { x: 4px; text: n.text; font-size: 11px; color: white; }
+    }
+    for n in Side.sides: Rectangle {
+        x: n.x - self.width / 2;
+        y: n.y - self.height / 2;
+        width: max(22px, letter.preferred-width + 10px);
+        height: 22px;
+        border-radius: 5px;
+        background: #00000070;
+        letter := Label { x: (parent.width - self.width) / 2; text: n.text; font-size: 14px; font-weight: 600; color: white; }
+    }
+}
+
+// 坐标轴。曲线图的纸总是白的，字也就不跟着界面变色；图像的写在画面里面，深底浅字
+export component Axes inherits Rectangle {
+    property <Leaf> f: Side.axes;
+    property <bool> over: Side.axis-over;
+    property <color> ink: root.over ? #ffffff : #33383d;
+    property <color> base: root.over ? #000000a8 : #ffffffe8;
+    property <color> rule: root.over ? #ffffff24 : #00000012;
+    // 图框的边在窗口外面时，刻度贴着窗口的边，底下垫一层
+    property <bool> low: root.over || root.f.y + root.f.h > root.height - 40px;
+    property <bool> left: root.over || root.f.x < 56px;
+    property <length> foot: root.over ? root.f.y + root.f.h - 40px : root.low ? root.height - 40px : root.f.y + root.f.h;
+    property <length> side: root.over ? root.f.x + 56px : root.left ? 56px : root.f.x;
+    for t in Side.axis-across: Rectangle { x: t.x; y: root.f.y; width: 1px; height: root.f.h; background: root.rule; }
+    for t in Side.axis-up: Rectangle { x: root.f.x; y: t.y; width: root.f.w; height: 1px; background: root.rule; }
+    for p in Side.axis-peaks: Rectangle {
+        x: p.x - 60px;
+        y: max(root.f.y + 2px, p.y - 24px);
+        width: 120px;
+        height: 22px;
+        Label { y: 0; height: 15px; text: p.text; font-size: 11px; color: root.ink; horizontal-alignment: center; }
+        Rectangle { y: 16px; width: 1px; height: 6px; background: P.accent; }
+    }
+    if root.low: Rectangle { x: root.over ? root.f.x : 0px; y: root.foot; width: root.over ? root.f.w : root.width; height: 40px; background: root.base; }
+    if root.left: Rectangle { x: root.over ? root.f.x : 0px; y: root.over ? root.f.y : 0px; width: root.side - self.x; height: root.foot - self.y; background: root.base; }
+    for t in Side.axis-across: Rectangle {
+        visible: t.x >= root.side - 1px;
+        x: t.x - 50px;
+        y: root.foot;
+        width: 100px;
+        height: 20px;
+        Rectangle { x: 50px; y: 0; width: 1px; height: 4px; background: root.ink; }
+        Label { y: 4px; height: 16px; text: t.text; font-size: 11px; color: root.ink; horizontal-alignment: center; }
+    }
+    for t in Side.axis-up: Rectangle {
+        visible: t.y <= root.foot + 1px;
+        x: root.side - 90px;
+        y: t.y - 8px;
+        width: 90px;
+        height: 16px;
+        Rectangle { x: 86px; y: 8px; width: 4px; height: 1px; background: root.ink; }
+        Label { x: 0; width: 82px; text: t.text; font-size: 11px; color: root.ink; horizontal-alignment: right; }
+    }
+    if Side.axis-x != "": Label {
+        x: root.side;
+        y: root.foot + 21px;
+        width: max(0px, root.f.x + root.f.w - root.side);
+        height: 17px;
+        text: Side.axis-x;
+        font-size: 12px;
+        font-weight: 600;
+        color: root.ink;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    // 上边没有地方时写在图框里面
+    if Side.axis-y != "": Rectangle {
+        x: root.side + (root.over || root.f.y < 22px ? 6px : 0px);
+        y: root.over || root.f.y < 22px ? root.f.y + 4px : root.f.y - 20px;
+        width: up.preferred-width + 8px;
+        height: 18px;
+        background: root.over || root.f.y < 22px ? root.base : transparent;
+        up := Label { text: Side.axis-y; font-size: 12px; font-weight: 600; color: root.ink; }
+    }
+    if Side.legend.length > 0: Rectangle {
+        x: root.f.x + root.f.w - self.width - 10px;
+        y: root.f.y + 10px;
+        width: rows.preferred-width;
+        height: rows.preferred-height;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: #0000001a;
+        background: #fffffff0;
+        rows := VerticalLayout {
+            padding: 8px;
+            spacing: 3px;
+            for l in Side.legend: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { alignment: center; Rectangle { width: 14px; height: 3px; border-radius: 1.5px; background: l.swatch; } }
+                Label { text: l.text; font-size: 11px; color: root.ink; }
+            }
+        }
     }
 }
 

@@ -204,3 +204,78 @@ fn hex_colours() {
     assert_eq!(hex_color("#10203080"), Some([16, 32, 48, 128]));
     assert_eq!(hex_color("red"), None);
 }
+
+#[test]
+fn soft_masks_and_blends() {
+    let fill = |x: (f64, f64), color| Op::Fill {
+        path: Rect::new(x.0, 0.0, x.1, 100.0).to_path(0.1),
+        even_odd: false,
+        paint: Paint::Solid(color),
+    };
+    let ramp = |from, to| Op::Fill {
+        path: Rect::new(0.0, 0.0, 100.0, 100.0).to_path(0.1),
+        even_odd: false,
+        paint: Paint::Linear {
+            start: Point::new(0.0, 0.0),
+            end: Point::new(100.0, 0.0),
+            stops: vec![
+                Stop {
+                    offset: 0.0,
+                    color: from,
+                },
+                Stop {
+                    offset: 1.0,
+                    color: to,
+                },
+            ],
+        },
+    };
+    let show = |mask: Mask| {
+        let mut p = Page::new("p", (100.0, 100.0));
+        p.ops = vec![
+            Op::PushMask(Box::new(mask)),
+            fill((0.0, 80.0), [0, 0, 0, 255]),
+            Op::Pop,
+        ];
+        let b = render(&p, req(100, 100, 1.0), &|| false).unwrap();
+        [10, 40, 70, 90].map(|x| px(&b, 100, x, 50)[0])
+    };
+    let near = |a: [u8; 4], b: [u8; 4]| a.iter().zip(b).all(|(a, b)| a.abs_diff(b) < 6);
+    // More and more opaque, then the same written as brightness, then the other way round.
+    let clear = Mask {
+        ops: vec![ramp([255, 255, 255, 0], [255, 255, 255, 255])],
+        luminance: false,
+        inverted: false,
+    };
+    let grey = Mask {
+        ops: vec![ramp([0, 0, 0, 255], [255, 255, 255, 255])],
+        luminance: true,
+        ..clear.clone()
+    };
+    let turned = Mask {
+        inverted: true,
+        ..grey.clone()
+    };
+    let a = show(clear);
+    assert!(near(a, [229, 152, 75, 255]), "{a:?}");
+    let a = show(grey);
+    assert!(near(a, [229, 152, 75, 255]), "{a:?}");
+    let a = show(turned);
+    assert!(near(a, [27, 103, 180, 255]), "{a:?}");
+
+    let mut p = Page::new("p", (100.0, 100.0));
+    p.ops = vec![
+        fill((0.0, 100.0), [200, 100, 50, 255]),
+        Op::PushBlend(Blend::Multiply),
+        fill((0.0, 50.0), [128, 128, 128, 255]),
+        Op::Pop,
+        Op::PushBlend(Blend::Add),
+        fill((50.0, 100.0), [30, 30, 30, 255]),
+        Op::Pop,
+    ];
+    let b = render(&p, req(100, 100, 1.0), &|| false).unwrap();
+    let [r, g, b2, _] = px(&b, 100, 20, 50);
+    assert!(near([r, g, b2, 0], [100, 50, 25, 0]), "{r} {g} {b2}");
+    let [r, g, b2, _] = px(&b, 100, 80, 50);
+    assert!(near([r, g, b2, 0], [230, 130, 80, 0]), "{r} {g} {b2}");
+}

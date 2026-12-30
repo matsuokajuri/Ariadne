@@ -188,6 +188,28 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
         NONE,
         key!("以单一颜色显示的程序化材质：{n}"),
     ),
+    // Maya 的。
+    (
+        "construction history not shown",
+        NONE,
+        key!("仅保存建模历史、未显示的物体：{n}"),
+    ),
+    (
+        "referenced scenes not loaded",
+        NONE,
+        key!("未加载的引用场景：{n}"),
+    ),
+    (
+        "trimmed surfaces drawn whole",
+        NONE,
+        key!("未按修剪边界显示的曲面：{n}"),
+    ),
+    (
+        "holes in faces drawn closed",
+        NONE,
+        key!("未显示的面内孔洞：{n}"),
+    ),
+    ("curves not shown", key!("曲线未显示"), NONE),
     ("coordinates shifted", NONE, NONE),
     ("after the last triangle ignored", NONE, NONE),
     ("too many textures", key!("未加载贴图"), NONE),
@@ -468,6 +490,24 @@ const IN_DRAWINGS: &[(&str, Key, Key)] = &[
     ("has no definition", key!("已跳过损坏的数据"), NONE),
 ];
 
+/// 谱图、波形的库说的。
+const IN_SPECTRA: &[(&str, Key, Key)] = &[
+    ("noise figures", key!("噪声系数未显示"), NONE),
+    ("nly the first", key!("内容过多，仅显示一部分"), NONE),
+    ("truncated", key!("文件不完整，末尾数据缺失"), NONE),
+    ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
+    ("file ends", key!("文件不完整，末尾数据缺失"), NONE),
+    ("incomplete point", key!("文件不完整，末尾数据缺失"), NONE),
+    ("points but holds", key!("文件不完整，末尾数据缺失"), NONE),
+    ("fewer X values", key!("已跳过损坏的数据"), NONE),
+    ("skipped", key!("已跳过损坏的数据"), NONE),
+    (
+        "failed their",
+        key!("部分数据未通过校验，文件可能已损坏"),
+        NONE,
+    ),
+];
+
 /// 没列在上面、但看得出是缺了东西的说法。
 const LACKS: &[&str] = &[
     "not shown",
@@ -552,6 +592,11 @@ pub(crate) fn of_notes(notes: &[String]) -> Vec<String> {
 /// 图纸和地图的备注里说没读全的地方。
 pub(crate) fn of_drawing(warnings: &[String]) -> Vec<String> {
     told(warnings, IN_DRAWINGS)
+}
+
+/// 谱图的备注里说没读全的地方。
+pub(crate) fn of_spectrum(warnings: &[String]) -> Vec<String> {
+    told(warnings, IN_SPECTRA)
 }
 
 fn told(notes: &[String], known: &[(&str, Key, Key)]) -> Vec<String> {

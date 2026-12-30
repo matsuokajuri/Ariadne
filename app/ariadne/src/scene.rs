@@ -595,6 +595,28 @@ impl Scene {
                 })
             }));
         }
+        // 标在零件旁边的尺寸和公差可以收起来。
+        if let (None, Some(m)) = (&self.layers, &self.model) {
+            let all = m.mesh.materials.iter().enumerate();
+            for (i, k) in all.filter(|(_, k)| k.aside) {
+                let i = i as u32;
+                if !matches!(
+                    v.last(),
+                    Some(Some(Row {
+                        way: Way::Kind(_),
+                        ..
+                    }))
+                ) {
+                    v.push(None);
+                }
+                v.push(Some(Row {
+                    way: Way::Kind(i),
+                    name: k.name.clone(),
+                    on: !self.hidden.contains(&i),
+                    ink: Some([0, 1, 2].map(|c| srgb(k.base_color[c]))),
+                }));
+            }
+        }
         v
     }
 

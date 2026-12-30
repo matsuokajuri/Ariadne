@@ -22,6 +22,7 @@ specular-dicom = { path = "../../crates/formats/specular-dicom" }
 specular-pdf = { path = "../../crates/formats/specular-pdf" }
 specular-font = { path = "../../crates/formats/specular-font" }
 specular-gis = { path = "../../crates/formats/specular-gis" }
+specular-kicad = { path = "../../crates/formats/specular-kicad" }
 specular-brotli = { path = "../../crates/formats/specular-brotli" }
 specular-log = { path = "../../crates/specular-log" }
 # 数据库（GeoPackage、MBTiles、SQLite）：读它的是 C 写的库，放在单独的、关起来的进程里跑。
@@ -39,7 +40,11 @@ memchr = "2"
 specular-cad = { path = "../../crates/formats/specular-cad" }
 # 自己叠图层的（.mdp）：混合模式和别的带图层的图片用同一份。
 specular-blend = { path = "../../crates/formats/specular-blend" }
+# 变速不变调（Audacity 工程里拉长的片段）。
+specular-video = { path = "../../crates/specular-video" }
 specular-drawpage = { path = "../../crates/formats/specular-drawpage" }
+# 笔刷、渐变里的设置和 PSD 里的是同一种写法。
+specular-psd = { path = "../../crates/formats/specular-psd" }
 # 和电子书用的是同一套排字库。
 parley = "0.11"
 # 双击选一个词：中文、日文按词典分。排字库已经带着它。
@@ -95,7 +100,6 @@ two-face = { version = "0.5", default-features = false, features = ["syntect-fan
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Time"] }
 
 [dev-dependencies]
-specular-video = { path = "../../crates/specular-video" }
 specular-png = { path = "../../crates/formats/specular-png" }
 
 [lints]

@@ -767,6 +767,102 @@ msgstr "Stereo"
 msgid "{n} 声道"
 msgstr "{n} kanal"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "Kapsüllenmiş belge"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "Modalite"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "Tetkik açıklaması"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "Seri açıklaması"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "Nörogörüntüleme"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "Beyin yüzeyi"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "Bölge etiketleri"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "Yüzeydeki değerler"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "Beyin yapısı"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "Yüzey geometrisi"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "Verinin anlamı"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "Koordinat uzayı"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "Beyin yüzeyi dosyası"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "Harita sayısı"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "Zaman serisi"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "Beyin bölgeleri"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "Voksel"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "Ortalama uzunluk"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "Adım uzunluğu"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "Voksel boyutu"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "Nokta başına değerler"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "Lif başına değerler"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "Gösterilen lifler"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "Şu yapılar için beyin yüzeyi dosyası bulunamadı, değerleri gösterilmiyor: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge beklenmedik şekilde kapandı"
@@ -1768,6 +1864,14 @@ msgstr "bozuk öğeler"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "etiketler"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (faz)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "Tüm eğriler"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "Pahı veya incelmesi tam olarak gösterilmeyen eğriler: {n}"
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "Tek renkle gösterilen prosedürel malzemeler: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "Gürültü faktörleri gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "Bazı veriler denetimden geçemedi; dosya bozuk olabilir"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "Yalnızca modelleme geçmişi olarak kayıtlı, gösterilmeyen nesneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "Yüklenmeyen başvurulan sahneler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "Kırpma sınırları olmadan gösterilen yüzeyler: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "Gösterilmeyen yüz içi delikler: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Görüntü verileri eksik"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "Kare"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (bayrak bitleri {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "Türü desteklenmeyen {n} yüzey gösterilmiyor"
@@ -3123,6 +3255,10 @@ msgstr "Sınırı geçersiz olan {n} yüzey gösterilmiyor"
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Dosya görüntülenebilir yüzey içermiyor, yalnızca çizgiler, noktalar veya metin var"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "Ölçüler ve toleranslar"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} km"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "Çizgi kalınlıklarını göster"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "Eksenler"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "Tıp, astronomi ve mikroskopi verileri"
 msgid "程序已不存在"
 msgstr "Program artık yok"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "Müzik prodüksiyon projeleri"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "Fırçalar, degradeler ve renk örnekleri"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "Yaygın biçimler"
@@ -4433,6 +4581,10 @@ msgstr "Nota"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "Günlükler, sertifikalar ve diğer veriler"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "Oyun haritaları"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "Metni kopyala"
 msgid "剖切位置"
 msgstr "Kesit konumu"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "Yer paylaşımları"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "Işıklandırma"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Görüntüleme stili"
@@ -6988,6 +7148,14 @@ msgstr "Geçerli kesit"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Oynatma hızı"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "Işık yönü"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "Işık yüksekliği"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "{n} bölüm desteklenmeyen bir yazım kullanıyor ve özgün metin olara
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "Eklenen {n} dosya bulunamadı; içeriği gösterilmiyor"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n} komut desteklenmiyor; yalnızca içindeki metin gösteriliyor"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[Nesne]"
@@ -8115,6 +8287,10 @@ msgstr "Patent"
 msgid "图书"
 msgstr "Kitap"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "Atıf anahtarı"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "Metin yaklaşık konumlara yerleştirildi"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "Dosya parola korumalı bir sertifika ve özel anahtar içeriyor, gösterilemiyor"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "{name} uygulamasına özgü biçim desteklenmiyor"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "Baz sayısı"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "Dizileme kromatogramı, {n} baz"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "Sağ açıklık {ra}  Dik açıklık {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "Boylam {lon}  Enlem {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "Inline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "Crossline {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "Crossline"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "İz {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "İz"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "Burada veri yok"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "Derinlik {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "Zaman {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "Derinlik"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "Veri yok"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "Doymuş veya kusurlu piksel"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "Karanlık alan"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "Bulut gölgesi"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "Bitki örtüsü"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "Bitki örtüsü yok"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "Su"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "Sınıflandırılmamış"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "Bulut (orta olasılık)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "Bulut (yüksek olasılık)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "İnce sirrus"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "Kar veya buz"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "Açık"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "Kalın bulut"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "Ek açıklamalar"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "Koordinat ızgarası"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "Çözünürlük halkaları"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "Ağ kenarları"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "Özgün renkler"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "Aynasal parlaklık"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "Belirginleştirilmiş kabartma"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "Yüzey yönelimi"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n} metin açıklaması gösterilmiyor"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "Doğrusallık"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "Düzlemsellik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "Dairesellik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "Silindiriklik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "Çizgi profili"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "Yüzey profili"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "Eğiklik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "Diklik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "Paralellik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "Konum"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "Eş eksenlilik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "Eş merkezlilik"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "Simetri"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "Dairesel salgı"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "Toplam salgı"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "Dalga sayısı"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "Dalga boyu"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "Raman kayması"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "Kimyasal kayma"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "Alıkonma süresi"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "Enerji"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "Açı"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "Sıcaklık"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "Diyot"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "Veri noktası"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "Spektrum numarası"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "Optik yol farkı"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "Geçirgenlik"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "Absorbans"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "Yansıtma"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "İnterferogram"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "Şiddet"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "Bağıl şiddet"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "Bolluk"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "Bağıl bolluk"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "Sayım"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "Sinyal"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "Gerilim"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "Akım"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "Güç"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "Faz"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "Genlik"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "Yüzde"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "Düzey"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "Kırılma indisi"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "Sönüm katsayısı"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "Gerçel kısım"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "Sanal kısım"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "Karmaşık"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "Tek ışın"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "Emisyon"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "Kızılötesi spektrum"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "Raman spektrumu"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "UV-görünür spektrum"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "Floresans spektrumu"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "Nükleer manyetik rezonans"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "Kütle spektrumu"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "Kromatogram"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "Çok fazla nokta; {part} oranında gösteriliyor"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "Serbest indüksiyon bozunumundan hesaplandı, üstel pencere {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "Faz otomatik olarak düzeltildi"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "Kimyasal kayma Hz’den ppm’e dönüştürüldü ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "MS1 spektrumlarının toplam iyon akımından çizildi: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "Okunamayan spektrumlar: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "Serinin yalnızca ilk serbest indüksiyon bozunumu gösteriliyor"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "Sanal kısım gösterilmiyor"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "Çok fazla nokta; bir kısmı atlandı"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "Pozitif iyon modu"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "Negatif iyon modu"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "Merkezlenmiş"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "Sürekli profil"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "Çok fazla spektrum; yalnızca bir kısmı toplandı"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "Öncül iyon m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "Temel pik m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "Alıkonma süresi {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "Fotoakustik sinyal"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "X-ışını kırınımı"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "Kanal"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "Bu dosya yalnızca bir görüntünün ek açıklamalarını içerir, görüntünün kendisini içermez. Aynı klasördeki görüntü dosyasını açın"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "Sıkıştırılmış Blockbench modelleri desteklenmiyor"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "Dosyada gösterilecek nesne yok"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "Gösterilmeyen gizli nesneler: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "Dosyada metin yok"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "Grup"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "Metin sanatı"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "Metin sanatı, {wide} sütun × {high} satır"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "Animasyondaki sesler henüz çalınamıyor"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "Dosyada sayfa yok"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "Okunamayan sayfalar: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "Çok fazla kayıt var; yalnızca ilk {n} tanesi gösteriliyor"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "Dosyada kayıt yok"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "Dizi"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "Başlangıç"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "Bitiş"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "Puan"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "GC içeriği"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "Ortalama kalite"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "Kalite"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "Çalışma noktası"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Photoshop degrade sürümü {version} desteklenmiyor"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "Gösterilmeyen gürültü degradeleri: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "Dosyada gösterilecek hazır ayar yok"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "Hazır ayar sayısı"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "Hazır ayar sayısı: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "Çalınmayan ses klipleri: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "{n} PowerClip çerçevesinin içeriği gösterilmiyor"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "{n} metin gösterilmiyor"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "Renk verisi olmayan {n} spot renk gri gösteriliyor"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "Metin düzeni ve bazı dolgular yaklaşıktır"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "Geçiş"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "Parçalar"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "Kaynak başlangıcı"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "Kaynak bitişi"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "Medya dosyası"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "Klip listesi"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "Zaman çizelgesi"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "İşaretler"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "CapCut taslağı"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "Projede klip yok"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "Klipler"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "Kurgu projesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "Devre kartı"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "Devre şeması"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "Semboller"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "Ayak izi"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "Teller"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "Veri yolları"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "Bileşenler"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "Pinler"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "Pin adları"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "Ağ etiketleri"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "Bağlantı noktaları"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "Grafikler"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "Sayfa çerçevesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "Metin"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "Yorumlar"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "SPICE yönergeleri"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "Üst katman"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "Alt katman"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "Üst serigrafi"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "Alt serigrafi"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "Üst lehim maskesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "Alt lehim maskesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "Üst krem maskesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "Alt krem maskesi"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "Üst montaj"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "Alt montaj"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "Kart sınırı"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "Çok katmanlı"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "Belgeleme"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "Mekanik"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "Yasak bölge"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "Delik çizimi"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "İç katman {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "İç düzlem {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "Mekanik {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "Sembol"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "Alt sayfalar"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "Ortalama"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "Hata"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "Üst hata"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "Alt hata"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "Üst sınır"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "Alt sınır"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "Satır başlığı"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "Grup {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "Depolama biçimi henüz desteklenmediği için gösterilmeyen kanallar: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "Kanal {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "Normal atımlar"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "Bu dosyanın veri kodlaması henüz desteklenmiyor"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "Sismik kayıt"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "Kanal sayısı"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "Örnek sayısı"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "Veri kesintileri"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "Kodlaması henüz desteklenmediği için gösterilmeyen veri blokları: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "İstasyon konumu"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "Deprem adı"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "Merkez üssü"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "Odak derinliği"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "Büyüklük"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "Merkez üssü uzaklığı"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "sayım"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "Kaydın tamamı"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "Bölüm sayısı"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "Katman sayısı"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "Döşeme kümesi sayısı"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "Dosya sürümü"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "Tüm bölümler"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "Harita boş"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "Oyun haritaları: {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "İzometrik"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "Kaydırmalı"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "Altıgen"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "Dik açılı"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "Harita boyutu (hücre)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "Döşeme boyutu (piksel)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "Yerleşim"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "Boş nesne"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "Işık"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "Kamera"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "Şekil katmanı"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "Terminal kaydı"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "Kayıt boş"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "Komut"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "Kayıt zamanı"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "Terminal boyutu"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "Terminal kaydı, {wide} × {high} karakter"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "Dosyada gösterilecek şekil yok"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n} katman gösterilmiyor: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "Sıkıştırılmış E00 dosyaları henüz desteklenmiyor"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "Çokgenler"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "Çizgiler"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "Metin açıklamaları gösterilmiyor"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "Yer konumu olmayan {n} nesne gösterilmiyor"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "{n} katmanın veri dosyası okunamadı: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "Verileri ağdan, bir veritabanından veya başka bir kaynaktan gelen {n} katman yüklenmedi: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "QGIS projesi"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "İçerik çok fazla, tümü listelenmedi"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "İçerik tümü listelenemeyecek kadar fazla"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "Desteklenmeyen veri türündeki {n} sütun gösterilmiyor"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "Diğer içerik"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "Ses verisi klasörü “{name}” eksik, çalınamıyor"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "Projede ses yok"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "Eksik ses verisi dosyaları: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "Harici dosyalardaki, çalınmayan ses verileri: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "Uygulanmayan gerçek zamanlı efektler: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "Zaman izinin hız değişiklikleri uygulanmadı"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "Çalınmayan MIDI izleri: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "Oluşturan yazılım"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "İz sayısı"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "Sessize alınan izler"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "Klip sayısı"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "Etiket sayısı"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Audacity projesi"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "Kuyu logu, {n} eğri"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "Dosyada kuyu logu verisi yok"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "Kuyu"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "Tarama sayısı"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "Arka plan tarama sayısı"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "Uyarma dalga sayısı"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (numune)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (referans)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "Birinci türev"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "İkinci türev"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "Yüksek dereceli türev"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "Numune biçimi"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "Işık kaynağı"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "Işın bölücü"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "Dedektör"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "Gösterilmeyen zaman serileri: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "Tarama {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "Adım başına süre"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "Anot"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "Veri sütunları"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "Sahnede gösterilebilecek nesne yok"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "Sahnede yalnızca modelleme geçmişi veya diğer dosyalara başvurular kayıtlı, gösterilebilecek örgü yok"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "LibreOffice veritabanı"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Firebird veritabanlarının içeriği henüz desteklenmiyor"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "Veriler harici bir kaynakta saklanıyor ve yüklenmedi: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "Veriler harici bir kaynakta saklanıyor ve yüklenmedi"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "Projede belge yok"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "Bu proje Flash CS4 veya daha eski bir sürümle kaydedilmiş ve henüz desteklenmiyor"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "Proje klasöründe {name} yok"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "{n} betik çalıştırılmadı"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "{n} video gösterilmiyor"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "{n} bileşen gösterilmiyor"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "{n} şekil arası, ara adımlar olmadan gösteriliyor"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "{n} kemik animasyonu, ara adımlar olmadan gösteriliyor"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "{n} resim okunamadı"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "{n} ses okunamadı"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "{n} metnin düzeni özgün dosyadan farklı olabilir"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "{n} nesne gösterilmiyor"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n} grafik altyazı parçası gösterilmiyor"

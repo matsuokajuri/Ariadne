@@ -11,6 +11,7 @@ fn made(kind: Kind, text: &str) -> (String, usize, usize) {
         there: &|rel| rel == "../man3/open.3",
         raw: 0,
         lost: 0,
+        odd: 0,
     };
     let html = body(kind, text, &mut desk);
     (html, desk.raw, desk.lost)
@@ -23,7 +24,7 @@ fn has(html: &str, all: &[&str]) {
 }
 
 /// 开了的都关上了，次序也对。
-fn sound(html: &str) {
+pub(super) fn sound(html: &str) {
     let mut open: Vec<&str> = Vec::new();
     for part in html.split('<').skip(1) {
         let Some((tag, _)) = part.split_once('>') else {

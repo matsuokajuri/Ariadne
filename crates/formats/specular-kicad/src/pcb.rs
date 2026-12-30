@@ -17,11 +17,12 @@ use specular_vector::{
 };
 
 use crate::geom::{
-    self, Effects, TOLERANCE, at, capsule, child_xy, outline, place, pt, pts_path, text_block,
+    self, Effects, TOLERANCE, at, capsule, child_xy, outline, place, pt, pts_path, text_area,
+    text_block,
 };
 use crate::legacy::markup;
 use crate::sexpr::{self, Node};
-use crate::{BOARD_V6_DEV, Error, Limits, board_release, legacy_board, legacy_kind, warn};
+use crate::{BOARD_V6_DEV, Error, Limits, board_release, legacy_board, legacy_kind, library, warn};
 
 /// The drill holes' pseudo-layer.
 pub const HOLES: &str = "Holes";
@@ -39,6 +40,10 @@ pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
         old = true;
         text = Cow::Owned(legacy_board::board(&text));
     }
+    let part = !old && library::is_footprint(bytes);
+    if part {
+        text = Cow::Owned(library::board(&text));
+    }
     let root = sexpr::parse_with_depth(&text, limits.depth)?;
     if !root.is("kicad_pcb") {
         return Err(Error::NotThisFormat);
@@ -47,6 +52,9 @@ pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
     let mut b = Board::new(&root, *limits);
     b.read(&root);
     let mut scene = b.finish(&root, version);
+    if part {
+        scene = library::roomy(scene);
+    }
     if old {
         // Its own format, last written then.
         scene.release = Some("KiCad 2013".into());
@@ -272,6 +280,8 @@ struct Board {
     /// Centre-line bounds of the outline, and of everything.
     edge: Option<Rect>,
     bounds: Option<Rect>,
+    /// About where the texts are: they count for what is shown, not for the size.
+    texts: Option<Rect>,
     /// Only pads and vias are read ([`pad_copper`]).
     pads_only: bool,
     /// Written by KiCad 5 or older.
@@ -360,6 +370,7 @@ impl Board {
             drills: BTreeSet::new(),
             edge: None,
             bounds: None,
+            texts: None,
             pads_only: false,
             old,
             known,
@@ -399,10 +410,11 @@ impl Board {
                 path.bounding_box()
             }
             Shape::Text(t) => {
+                self.texts = union(self.texts, text_area(t));
                 let p = t.transform * Point::ORIGIN;
                 Rect::from_points(p, p)
             }
-            Shape::Point(p) => Rect::from_points(*p, *p),
+            Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         };
         self.bounds = union(self.bounds, b);
         self.items += 1;
@@ -1050,7 +1062,10 @@ impl Board {
         counts.sort();
         let mut sheet = Sheet::new("Board", SheetKind::Model);
         sheet.items = items;
-        sheet.extents = self.bounds;
+        sheet.extents = match (self.bounds, self.texts) {
+            (Some(b), Some(t)) => Some(b.union(t)),
+            (b, _) => b,
+        };
         VectorScene {
             format: "KiCad".into(),
             version: version.to_string(),

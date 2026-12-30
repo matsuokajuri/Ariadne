@@ -83,7 +83,7 @@ pub fn made(epub: Vec<u8>, source: &Arc<Source>) -> Result<Arc<dyn Session>> {
 }
 
 /// 排好一本书，当作 `source` 的内容。
-fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
+pub fn show(book: Book, source: &Arc<Source>, format: Format) -> Result<Arc<dyn Session>> {
     let texts = Texts::read(&book);
     // 好好的 UTF-8 用不着指定编码。
     if let Some(e) = texts.charset.or(book.was_in()) {

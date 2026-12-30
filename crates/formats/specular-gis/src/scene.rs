@@ -100,6 +100,7 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
                     Some(c) => seen(c).unwrap_or(color),
                     None => color,
                 },
+                radius: st.marker_px,
                 width: st.width_px.map(specular_vector::screen_weight),
             };
             n += emit(g, li as u32, ink, &mut passes);
@@ -215,6 +216,8 @@ struct Ink {
     stroke: Option<Color>,
     fill: Option<Color>,
     point: Color,
+    /// The points' radius in CSS pixels.
+    radius: Option<f32>,
     width: Option<specular_vector::Lineweight>,
 }
 
@@ -230,6 +233,11 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
         path,
         weight: ink.width.unwrap_or(weight),
         dash: None,
+    };
+    let dot = |p: &Pt| {
+        let at = Point::new(p[0], p[1]);
+        ink.radius
+            .map_or(Shape::Point(at), |r| Shape::Dot(at, r))
     };
     let polygon = |rings: &[Vec<Pt>], passes: &mut [Vec<Item>; 3]| {
         let p = path_of(rings, true);
@@ -255,12 +263,12 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
     };
     match g {
         Geometry::Point(p) => {
-            passes[2].push(item(ink.point, Shape::Point(Point::new(p[0], p[1]))));
+            passes[2].push(item(ink.point, dot(p)));
             1
         }
         Geometry::MultiPoint(v) => {
             for p in v {
-                passes[2].push(item(ink.point, Shape::Point(Point::new(p[0], p[1]))));
+                passes[2].push(item(ink.point, dot(p)));
             }
             v.len() as u64
         }

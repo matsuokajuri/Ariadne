@@ -71,6 +71,16 @@ mod spot;
 mod vector;
 
 pub use convert::{lab_to_srgb8, linear_to_srgb8};
+pub use desc::{Desc, Value};
+
+/// The action descriptor at the start of `b` and the bytes it takes: Photoshop's preset files
+/// (brushes, gradients, styles) hold their settings in one.
+pub fn descriptor(b: &[u8]) -> Option<(Desc, usize)> {
+    let mut r = parse::Rd::new(b, 0);
+    let own = desc::descriptor(&mut r)?;
+    Some((own, r.pos))
+}
+
 pub use spot::Spot;
 
 use std::ops::Range;

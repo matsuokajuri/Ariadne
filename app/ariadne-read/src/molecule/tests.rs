@@ -93,3 +93,18 @@ fn never_ends_badly() {
         }
     }
 }
+
+#[test]
+fn binary_ones() {
+    for (name, b) in [
+        ("a.bcif", dense::tests::small_bcif()),
+        ("b.mmtf", dense::tests::small_mmtf()),
+    ] {
+        let source = Arc::new(Source::from_vec(name, b));
+        let ext = name.rsplit('.').next().unwrap();
+        let s = open(&source, ext).unwrap().unwrap();
+        let m = &s.molecule().unwrap().molecule;
+        assert_eq!((m.atoms.len(), m.residues.len()), (5, 2), "{name}");
+        assert_eq!(m.atoms[4].pos[0], 40.0);
+    }
+}

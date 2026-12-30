@@ -36,7 +36,7 @@ impl Decoder for CdrDecoder {
         sc::probe_file(data)
     }
     fn extensions(&self) -> &'static [&'static str] {
-        &["cdr"]
+        &["cdr", "cdt"]
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let cdr = sc::parse(source.bytes()).map_err(map_err)?;

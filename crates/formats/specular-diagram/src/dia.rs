@@ -779,7 +779,7 @@ fn table(pen: &mut Pen, o: Of, r: Rect, ink: &Ink) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use specular_drawpage::Op;
+    use specular_drawpage::{Op, Shape as _};
 
     #[test]
     fn a_diagram() {

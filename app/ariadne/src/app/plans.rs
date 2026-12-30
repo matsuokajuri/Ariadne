@@ -3,8 +3,11 @@
 use ariadne_read::links;
 use ariadne_read::words::How;
 
+use specular_decode::drawing::specular_vector::kurbo::{Affine, Point};
+
 use super::*;
 use crate::Find;
+use crate::axes;
 use crate::plan::{self, Area, Plan, Word};
 
 /// 一次最多亮这么多处，再多就是一片。
@@ -112,6 +115,103 @@ impl App {
         let rest = rest.filter(|l| l.shown).take(LIT);
         side.set_spots(ModelRc::new(VecModel::from_iter(rest)));
         side.set_spot_now(ModelRc::new(VecModel::from_iter(now.map(leaf))));
+    }
+
+    /// 曲线图的刻度、峰和图例，跟着画面挪动。
+    pub(super) fn show_axes(&self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let s = self.space();
+        let r = self.view.rect(s);
+        let [x, y, w, h] = [r.x, r.y, r.w, r.h].map(f64::from);
+        let to = Affine::translate((x, y)) * Affine::scale_non_uniform(w, h);
+        let win = (f64::from(s.win.0), f64::from(s.win.1));
+        // 整幅就是一张坐标图的图像；转过来看的不标。
+        let whole = self.probes() && self.turns == 0 && !self.overs.hide_axes;
+        let whole = self.overs.frame.as_ref().filter(|_| whole);
+        let own = if let Some(f) = whole {
+            axes::of(&f.chart, to, win).map(|mut a| {
+                if let Some([across, up]) = &f.ticks {
+                    let inside = |v: f64, a: f64, b: f64| v >= a - 0.5 && v <= b + 0.5;
+                    let mark = |x, y, text: &String| axes::Mark {
+                        x,
+                        y,
+                        text: text.clone(),
+                    };
+                    let all = across.iter().map(|(u, t)| mark(x + u * w, a.frame.y1, t));
+                    a.across = all
+                        .filter(|m| inside(m.x, a.frame.x0, a.frame.x1))
+                        .collect();
+                    let all = up
+                        .iter()
+                        .map(|(v, t)| mark(a.frame.x0, y + (1.0 - v) * h, t));
+                    a.up = all
+                        .filter(|m| inside(m.y, a.frame.y0, a.frame.y1))
+                        .collect();
+                }
+                (a, Vec::new())
+            })
+        } else {
+            self.sheet().and_then(|sheet| {
+                let (chart, own) = sheet.chart()?;
+                Some((axes::of(chart, to * own, win)?, sheet.legend()))
+            })
+        };
+        side.set_axis_over(whole.is_some());
+        let Some((a, legend)) = own else {
+            if side.get_axes().shown {
+                side.set_axes(crate::Leaf::default());
+            }
+            return;
+        };
+        let f = a.frame;
+        side.set_axes(crate::Leaf {
+            x: f.x0 as f32,
+            y: f.y0 as f32,
+            w: f.width() as f32,
+            h: f.height() as f32,
+            shown: true,
+        });
+        let marks = |all: Vec<axes::Mark>| {
+            let all = all.into_iter().map(|m| crate::Tick {
+                x: m.x as f32,
+                y: m.y as f32,
+                text: m.text.into(),
+            });
+            ModelRc::new(VecModel::from_iter(all))
+        };
+        side.set_axis_across(marks(a.across));
+        side.set_axis_up(marks(a.up));
+        side.set_axis_peaks(marks(a.peaks));
+        let [across, up] = a.titles;
+        side.set_axis_x(across.into());
+        side.set_axis_y(up.into());
+        let legend = legend.into_iter().take(16).map(|l| crate::Choice {
+            text: l.name.into(),
+            swatch: slint::Color::from_rgb_u8(l.color[0], l.color[1], l.color[2]),
+            ..crate::Choice::default()
+        });
+        side.set_legend(ModelRc::new(VecModel::from_iter(legend)));
+    }
+
+    /// 曲线图上指着的地方是多少；不是曲线图的，或者指在图框外面，是 `None`。
+    pub(super) fn read_axes(&self, at: (f64, f64)) -> Option<String> {
+        let (chart, to) = self.sheet()?.chart()?;
+        let from = to.inverse();
+        let p = from * Point::new(at.0, at.1);
+        // 屏幕上隔一个像素的地方。
+        let r = self.view.rect(self.space());
+        let near = |v: f32| 1.0 / f64::from(v.max(1.0));
+        let q = from * Point::new(at.0 + near(r.w), at.1 + near(r.h));
+        chart.frame.contains(p).then(|| axes::reading(chart, p, q))
+    }
+
+    /// 曲线图上两处相差多少。
+    pub(super) fn axes_apart(&self, a: (f64, f64), b: (f64, f64)) -> Option<String> {
+        let (chart, to) = self.sheet()?.chart()?;
+        let from = to.inverse();
+        let at = |p: (f64, f64)| from * Point::new(p.0, p.1);
+        Some(axes::apart(chart, at(a), at(b)))
     }
 
     /// 窗口里的一点是画面的几分之几处。

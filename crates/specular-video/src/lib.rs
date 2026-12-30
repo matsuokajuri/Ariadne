@@ -105,7 +105,7 @@ mod speech_files;
 pub mod speech_sound;
 mod speex_sound;
 pub mod stereo;
-mod stretch;
+pub mod stretch;
 pub mod sw_h264;
 pub mod synth_sound;
 mod tracker_sound;

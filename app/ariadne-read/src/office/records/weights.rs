@@ -33,27 +33,27 @@ pub fn open(source: &Arc<Source>, stem: String) -> Option<Made> {
     }
 }
 
-fn shape(d: &[u64]) -> String {
+pub(super) fn shape(d: &[u64]) -> String {
     let d: Vec<String> = d.iter().map(u64::to_string).collect();
     d.join(" × ")
 }
 
 /// 一个张量。
-struct Tensor {
-    name: String,
-    kind: String,
-    dims: Vec<u64>,
-    size: Option<u64>,
+pub(super) struct Tensor {
+    pub name: String,
+    pub kind: String,
+    pub dims: Vec<u64>,
+    pub size: Option<u64>,
 }
 
-type Sheet = (String, Box<dyn Records>);
+pub(super) type Sheet = (String, Box<dyn Records>);
 
 fn sheet(name: &str, heads: Vec<&str>, rows: Vec<Vec<Datum>>) -> Sheet {
     let heads = heads.into_iter().map(str::to_owned).collect();
     (name.to_owned(), Box::new(Flat { heads, rows }))
 }
 
-fn weights(all: &[Tensor]) -> Sheet {
+pub(super) fn weights(all: &[Tensor]) -> Sheet {
     let rows = all.iter().map(|t| {
         let n = t.dims.iter().fold(1u64, |a, b| a.saturating_mul(*b));
         vec![

@@ -11,7 +11,7 @@ use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_core::{CancelToken, Orientation};
 use specular_decode::drawing::specular_vector::draw::View;
 use specular_decode::drawing::specular_vector::kurbo::{self, Affine};
-use specular_decode::drawing::specular_vector::{SheetKind, raster};
+use specular_decode::drawing::specular_vector::{Chart, SheetKind, raster};
 use specular_decode::drawing::{DrawingPage, paper_colour};
 use specular_decode::{Rect, Session};
 
@@ -99,9 +99,25 @@ impl Sheet {
         DARK.load(Ordering::Relaxed) && kind == Some(SheetKind::Model)
     }
 
+    /// 是一张曲线图：图里的坐标变成画面的几分之几。
+    pub fn chart(&self) -> Option<(&Chart, Affine)> {
+        let c = self.page.sheet()?.chart.as_deref()?;
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let part = Affine::scale_non_uniform(1.0 / w.max(1.0), 1.0 / h.max(1.0));
+        Some((c, part * self.page.to_stored))
+    }
+
+    /// 有好几条线的曲线图，各是什么、什么颜色；关掉的不算。
+    pub fn legend(&self) -> Vec<Layer> {
+        let own = self.chart().map_or(&[][..], |(c, _)| &c.legend);
+        let on = |l: &Layer| l.shown && own.contains(&(l.index as u32));
+        self.layers().into_iter().filter(on).collect()
+    }
+
     /// 有内容的图层。
     pub fn layers(&self) -> Vec<Layer> {
         let all = &self.page.prepared.scene.layers;
+        let circuit = self.page.prepared.scene.pcb.is_some();
         let dark = self.dark();
         all.iter()
             .enumerate()
@@ -110,6 +126,8 @@ impl Sheet {
                 index,
                 name: match &l.generated {
                     Some(g) => ariadne_read::made(g),
+                    None if self.chart().is_some() => ariadne_read::spectra::axis(l.name.trim()),
+                    None if circuit => ariadne_read::circuit::layer(l.name.trim()),
                     None => l.name.trim().to_owned(),
                 },
                 color: l.color.on(dark, paper_colour(dark)),

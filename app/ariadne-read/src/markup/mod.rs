@@ -1,9 +1,10 @@
-//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD、手册页、LyX。
+//! 写着记号的文字：reStructuredText、AsciiDoc、Org、Textile、MediaWiki、POD、手册页、LyX、LaTeX。
 //!
 //! 各自换成网页的写法，和 Markdown 走同一条路排版：图片读旁边的文件，代码着色，公式交给 Edge，
 //! 网上的东西一概不取。认不得的写法照原文写出来，并且说有几处。
 
 mod adoc;
+pub(crate) mod latex;
 mod lyx;
 mod man;
 mod org;
@@ -41,6 +42,7 @@ pub enum Kind {
     Pod,
     Man,
     Lyx,
+    Latex,
 }
 
 impl Kind {
@@ -53,6 +55,7 @@ impl Kind {
             "wiki" | "mediawiki" => Kind::Wiki,
             "pod" => Kind::Pod,
             "lyx" => Kind::Lyx,
+            "tex" | "ltx" | "latex" => Kind::Latex,
             "man" | "mdoc" | "roff" | "troff" | "nroff" => Kind::Man,
             // 手册的第几节：1、3p、3pm。
             _ if ext.len() <= 5
@@ -75,6 +78,7 @@ impl Kind {
             Kind::Pod => "POD",
             Kind::Man => "man",
             Kind::Lyx => "LyX",
+            Kind::Latex => "LaTeX",
         }
     }
 }
@@ -86,6 +90,9 @@ pub fn open(source: &Arc<Source>, kind: Kind) -> Option<Result<Arc<dyn Session>>
         return None;
     }
     let text = file.head_text(usize::MAX);
+    if kind == Kind::Latex && !latex::is(&text) {
+        return None;
+    }
     // 公式先当作排得了；没有 Edge 时再照原文写一遍。
     let made = page(source, kind, &text, Formulas::MathMl);
     let (page, told) = match made {
@@ -115,7 +122,7 @@ fn add(source: &Arc<Source>, s: Arc<dyn Session>, told: Vec<String>) -> Arc<dyn 
 type Made = (specular_decode::text_dec::Page, Vec<String>);
 
 fn page(source: &Arc<Source>, kind: Kind, text: &str, how: Formulas) -> Result<Made> {
-    let told = std::cell::Cell::new((0, 0));
+    let told = std::cell::Cell::new((0, 0, 0));
     let left = std::cell::Cell::new(PIECES);
     let near = |rel: &str| -> Option<String> {
         left.set(left.get().checked_sub(1)?);
@@ -127,24 +134,30 @@ fn page(source: &Arc<Source>, kind: Kind, text: &str, how: Formulas) -> Result<M
     };
     let page = page_of(source, &|load| {
         let mut tex = Tex::default();
+        // 论文里的插图多半是 PDF、EPS：照屏幕上够清楚的大小画成图。
+        let load = |rel: &str| drawn(source.path(), rel).or_else(|| load(rel));
         let mut desk = Desk {
-            w: Writer::new(load, how, &mut tex),
+            w: Writer::new(&load, how, &mut tex),
             near: &near,
             there: &there,
             raw: 0,
             lost: 0,
+            odd: 0,
         };
         let body = body(kind, text, &mut desk);
-        told.set((desk.raw, desk.lost));
+        told.set((desk.raw, desk.lost, desk.odd));
         desk.w.rendered(&body)
     })?;
-    let (raw, lost) = told.get();
+    let (raw, lost, odd) = told.get();
     let mut out = Vec::new();
     if raw > 0 {
         out.push(tf!("{n} 处内容使用了不支持的写法，按原文显示", n = raw));
     }
     if lost > 0 {
         out.push(tf!("{n} 个引入的文件未找到，内容未显示", n = lost));
+    }
+    if odd > 0 {
+        out.push(tf!("{n} 种命令不受支持，仅显示其中的文字", n = odd));
     }
     Ok((page, out))
 }
@@ -160,6 +173,7 @@ fn body(kind: Kind, text: &str, desk: &mut Desk) -> String {
         Kind::Pod => pod::write(text, desk),
         Kind::Man => man::write(text, desk),
         Kind::Lyx => lyx::write(text, desk),
+        Kind::Latex => latex::write(text, desk),
     }
 }
 
@@ -178,6 +192,26 @@ pub(crate) fn beside(own: &Path, rel: &str) -> Option<String> {
     Some(file.head_text(usize::MAX))
 }
 
+/// 文档旁边的一幅 PDF、EPS、AI 的头一页，画成 PNG；别的格式返回 `None`。
+fn drawn(own: &Path, rel: &str) -> Option<Vec<u8>> {
+    let ext = crate::extension(Path::new(rel));
+    if !matches!(&*ext, "pdf" | "eps" | "ps" | "epsi" | "ai") || rel.contains([':', '\0']) {
+        return None;
+    }
+    let path = own.parent().filter(|_| own.is_file())?.join(rel);
+    let meta = std::fs::metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > 64 << 20 {
+        return None;
+    }
+    let bytes = std::fs::read(&path).ok()?;
+    let p = crate::pixels::fitted(
+        &path.file_name()?.to_string_lossy(),
+        &bytes,
+        (1400.0, 1000.0),
+    )?;
+    crate::office::draw::png(&p)
+}
+
 /// 写一份文档要用的。
 struct Desk<'a> {
     w: Writer<'a>,
@@ -188,6 +222,8 @@ struct Desk<'a> {
     raw: usize,
     /// 引用的文件，几个没有找到。
     lost: usize,
+    /// 认不得的命令有几种，只写出其中的字。
+    odd: usize,
 }
 
 impl Desk<'_> {

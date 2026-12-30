@@ -298,6 +298,32 @@ impl Session for OverlaySession {
     }
 }
 
+/// The features of a map file on its own (a GeoPackage through the sandboxed host): for a
+/// view that lays several together.
+pub fn map_features(source: &Source) -> Result<Dataset> {
+    let head = &source.bytes()[..source.bytes().len().min(SNIFF)];
+    match specular_gis::sniff(head) {
+        Some(VectorKind::GeoPackage) => {
+            let db = crate::sql_host::HostDb::open(source)?;
+            specular_gis::gpkg::read(&db)
+        }
+        Some(kind) => specular_gis::read(kind, source.path(), source.bytes()),
+        None => return Err(DecodeError::Unsupported("not a map".into())),
+    }
+    .map_err(refusal)
+}
+
+/// Features read elsewhere (an app's own reader) as a map, shown as `format`.
+/// `read_ms` is how long reading took, for the facts panel.
+pub fn map_drawing(
+    source: Arc<Source>,
+    ds: Dataset,
+    format: Format,
+    read_ms: f64,
+) -> Result<Arc<dyn Session>> {
+    map_session(source, ds, format, read_ms, None)
+}
+
 /// A vector dataset as a map session: drawn as one sheet, with the hit-test index;
 /// `tile_meta` for vector tile sets.
 pub(crate) fn map_session(

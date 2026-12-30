@@ -1,7 +1,9 @@
 //! 上游不认得的分子和晶体文件：CML、AutoDock 的 PDBQT、PQR、VASP 的 POSCAR、Gaussian 的输入、
-//! SHELX 的 `.res`、`.ins`。
+//! SHELX 的 `.res`、`.ins`，和两种二进制的（[`dense`]）。
 //!
-//! 都是文本，换成上游认得的写法（PDB、MOL、CIF、XYZ）再交给它。
+//! 换成上游认得的写法（PDB、MOL、CIF、XYZ）再交给它。
+
+mod dense;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -12,7 +14,7 @@ use specular_decode::{Format, Result, Session};
 
 use crate::office::xml::{El, parse};
 
-pub const TYPES: &str = " cml pdbqt pqr vasp poscar contcar gjf gjc com res ins ";
+pub const TYPES: &str = " cml pdbqt pqr vasp poscar contcar gjf gjc com res ins bcif mmtf ";
 
 pub fn is(ext: &str) -> bool {
     TYPES.split_whitespace().any(|t| t == ext)
@@ -26,8 +28,13 @@ pub fn is_named(path: &Path) -> bool {
 
 /// `None`：只是扩展名一样，或者看不懂。
 pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
-    let text = crate::mail::plain_text(source.bytes());
+    let text = match ext {
+        "bcif" | "mmtf" => String::new(),
+        _ => crate::mail::plain_text(source.bytes()),
+    };
     let (made, format, to) = match ext {
+        "bcif" => (dense::bcif(source.bytes())?, Format::Mmcif, "cif"),
+        "mmtf" => (dense::mmtf(source.bytes())?, Format::Mmcif, "cif"),
         "cml" => (cml(&text)?, Format::Sdf, "sdf"),
         "pdbqt" => (pdbqt(&text), Format::Pdb, "pdb"),
         "pqr" => (pqr(&text)?, Format::Pdb, "pdb"),

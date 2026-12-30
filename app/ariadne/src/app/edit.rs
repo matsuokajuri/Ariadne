@@ -10,7 +10,7 @@ use std::time::SystemTime;
 
 use super::*;
 use crate::editors::{self, Found, Program};
-use crate::loader::LOOSE;
+use crate::loader::{LOOSE, Shade};
 
 /// 多久看一次文件和它的文件夹变了没有。
 const LOOK: Duration = Duration::from_millis(400);
@@ -44,7 +44,7 @@ pub struct Stay {
     /// 别的软件存了新的内容；不然只是换个读法，不用声张。
     news: bool,
     turns: u8,
-    shade: Option<Window>,
+    shade: Option<Shade>,
     page: u32,
     /// 放到哪儿，在放着没有。
     at: Option<(Duration, bool)>,

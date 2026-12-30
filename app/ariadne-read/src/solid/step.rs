@@ -32,12 +32,15 @@ pub fn read(b: &[u8]) -> Option<Model> {
         colours: colours(&f),
         units: RefCell::default(),
         shapes: HashMap::new(),
+        at: HashMap::new(),
         missed: 0,
         m: Model::default(),
         f: &f,
     };
     r.run();
+    r.remarks();
     let mut m = r.m;
+    m.told = super::tolerances::read(&f);
     m.missed = r.missed;
     if r.missed > 0 {
         m.notes.push(crate::partial::own(tf!(
@@ -67,6 +70,8 @@ struct Reader<'a> {
     units: RefCell<HashMap<u64, Unit>>,
     /// 实体编号 → 读好的形状。
     shapes: HashMap<u64, Option<usize>>,
+    /// 形状表示放在哪些地方。
+    at: HashMap<u64, Vec<Place>>,
     missed: usize,
     m: Model,
     /// 挨着自由曲面的边。这种面沿直边也在变，直边只留两头的话，中间全错位了。
@@ -340,8 +345,122 @@ impl Reader<'_> {
         else {
             return;
         };
+        self.at.entry(rep).or_default().push(*place);
         for id in items.list().iter().filter_map(Val::id) {
             self.item_at(id, u, place, name, depth);
+        }
+    }
+
+    /// 画在零件旁边的尺寸、公差和文字（AP242、AP203e2 的图形标注）：引线、框和笔画。
+    fn remarks(&mut self) {
+        let f = self.f;
+        // 标注所在的图样 → 它说的是哪个形状。
+        let mut of: HashMap<u64, Vec<u64>> = HashMap::new();
+        for id in f.kind("MECHANICAL_DESIGN_AND_DRAUGHTING_RELATIONSHIP") {
+            let refs: Vec<u64> = f.args(id).iter().filter_map(Val::id).collect();
+            if let [a, b, ..] = refs[..] {
+                of.entry(a).or_default().push(b);
+            }
+        }
+        let mut seen = HashSet::new();
+        let models: Vec<u64> = f.kind("DRAUGHTING_MODEL").collect();
+        let mut letters = 0;
+        for model in models {
+            let u = self.unit(model);
+            let list = f.get(model).iter().flat_map(|e| &e.args);
+            let mut todo: Vec<u64> = list
+                .flat_map(|a| a.list().iter().filter_map(Val::id))
+                .collect();
+            let mut shape = Shape::default();
+            let mut i = 0;
+            while let Some(id) = todo.get(i).copied() {
+                i += 1;
+                if !seen.insert(id) || todo.len() > 1_000_000 {
+                    continue;
+                }
+                let is = |end: &str| f.get(id).iter().any(|e| e.name.ends_with(end));
+                if is("CALLOUT") || is("ANNOTATION_PLANE") {
+                    let list = f.get(id).iter().flat_map(|e| &e.args);
+                    todo.extend(list.flat_map(|a| a.list().iter().filter_map(Val::id)));
+                } else if is("TEXT_OCCURRENCE") {
+                    letters += 1;
+                } else if ["OCCURRENCE", "_CURVE", "TERMINATOR"].iter().any(|n| is(n)) {
+                    let ink = ink(f, id, 0);
+                    let own = f.get(id);
+                    let own = own.iter().find(|e| e.name == "STYLED_ITEM").or(own.first());
+                    let item = own.and_then(|e| e.args.iter().find_map(Val::id));
+                    if let Some(item) = item {
+                        self.strokes(item, u, ink, &mut shape, 0);
+                    }
+                }
+            }
+            if shape.is_empty() {
+                continue;
+            }
+            let mut at = of.get(&model).into_iter().flatten();
+            let at = at.find_map(|r| self.at.get(r)).cloned();
+            self.m.remarks.push((
+                shape,
+                at.unwrap_or_else(|| vec![Place::SAME])
+                    .iter()
+                    .map(|p| p.after(&Place::scale(u.length)))
+                    .collect(),
+            ));
+        }
+        if letters > 0 {
+            let told = tf!("{n} 处文字标注未显示", n = letters);
+            self.m.notes.push(crate::partial::own(told));
+        }
+    }
+
+    /// 一处标注的笔画：曲线、折线，和填满的字。
+    fn strokes(&mut self, id: u64, u: Unit, ink: Option<Colour>, out: &mut Shape, depth: u32) {
+        let f = self.f;
+        if depth > 8 {
+            return;
+        }
+        let from = (out.lines.len(), out.ready.len());
+        for e in f.get(id) {
+            match e.name {
+                "TESSELLATED_CURVE_SET" => out.lines.extend(chains(f, &e.args, ink)),
+                n if n.contains("TRIANGULATED") => {
+                    let own = triangles(f, &e.args, n.starts_with("COMPLEX"));
+                    out.ready.extend(own.map(|p| (p, ink)));
+                }
+                "GEOMETRIC_SET"
+                | "GEOMETRIC_CURVE_SET"
+                | "ANNOTATION_FILL_AREA"
+                | "TESSELLATED_GEOMETRIC_SET" => {
+                    let list = e
+                        .args
+                        .iter()
+                        .flat_map(|a| a.list().iter().filter_map(Val::id));
+                    list.for_each(|r| self.strokes(r, u, ink, out, depth + 1));
+                }
+                "REPOSITIONED_TESSELLATED_ITEM" | "REPOSITIONED_TESSELLATED_GEOMETRIC_SET" => {}
+                "CARTESIAN_POINT" => {}
+                _ if f.get(id).len() == 1 => {
+                    let line = self.curve(id, u, 0).and_then(|c| c.whole());
+                    out.lines.extend(line.map(|l| (l, ink)));
+                }
+                _ => {}
+            }
+        }
+        // 挪过位置的：里面的坐标是在自己的那块平面上写的。
+        let moved = f
+            .get(id)
+            .iter()
+            .find(|e| e.name.starts_with("REPOSITIONED"));
+        let to = moved.and_then(|e| e.args.iter().rev().find_map(Val::id));
+        if let Some(g) = to.and_then(|a| self.frame(a)) {
+            let to = Place::of(&g);
+            for (l, _) in &mut out.lines[from.0..] {
+                l.iter_mut().for_each(|p| *p = to.at(*p));
+            }
+            for (p, _) in &mut out.ready[from.1..] {
+                p.at.iter_mut().for_each(|q| *q = to.at(*q));
+                p.normal.iter_mut().for_each(|n| *n = to.turn_normal(*n));
+            }
         }
     }
 
@@ -1056,6 +1175,54 @@ fn triangles(f: &File, a: &[Val], strips: bool) -> Option<Patch> {
         p.tri.push([from, from + 1, from + 2]);
     }
     (!p.tri.is_empty()).then_some(p)
+}
+
+/// 分好的折线（AP242）：点的坐标，再是一条条线经过哪几个点。
+fn chains<'a>(
+    f: &'a File,
+    a: &'a [Val],
+    ink: Option<Colour>,
+) -> impl Iterator<Item = (Vec<P>, Option<Colour>)> + 'a {
+    let coords = a.iter().find_map(Val::id).map(|id| f.args(id));
+    let points = coords.and_then(|c| c.iter().find(|v| !v.list().is_empty()));
+    let points: Vec<Option<P>> = (points.map(Val::list).unwrap_or_default().iter())
+        .map(|p| {
+            let own: Vec<f64> = p.list().iter().filter_map(Val::num).collect();
+            own.try_into().ok()
+        })
+        .collect();
+    let lines = a.iter().find(|v| !v.list().is_empty());
+    let lines = lines.map(Val::list).unwrap_or_default().iter();
+    lines.filter_map(move |l| {
+        let own = l.list().iter().filter_map(Val::num);
+        let own = own.filter_map(|i| *points.get((i as usize).checked_sub(1)?)?);
+        let own: Vec<P> = own.collect();
+        (own.len() > 1).then_some((own, ink))
+    })
+}
+
+/// 标注的颜色：线的、面的、字的都算。
+fn ink(f: &File, id: u64, depth: u32) -> Option<Colour> {
+    if depth > 10 {
+        return None;
+    }
+    for e in f.get(id) {
+        if matches!(e.name, "COLOUR_RGB" | "DRAUGHTING_PRE_DEFINED_COLOUR") {
+            return shade(f, id, 0);
+        }
+        // 最后一项是图形本身，样式都在列表里或者后面几项里。
+        let top = depth == 0 && e.name.ends_with("OCCURRENCE");
+        let mut refs = Vec::new();
+        for a in &e.args {
+            if !(top && a.id().is_some()) {
+                a.each_ref(&mut |r| refs.push(r));
+            }
+        }
+        if let Some(c) = refs.into_iter().find_map(|r| ink(f, r, depth + 1)) {
+            return Some(c);
+        }
+    }
+    None
 }
 
 /// 每个东西上的颜色。

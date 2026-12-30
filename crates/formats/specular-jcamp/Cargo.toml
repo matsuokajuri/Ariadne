@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Own readers for optical and NMR spectra files: JCAMP-DX 4.24-6.0 (AFFN and ASDF with SQZ/DIF/DUP, XYDATA, XYPOINTS, PEAK TABLE, NTUPLES, LINK blocks) and Galactic/Thermo SPC (old and new formats, single and multi-file, X arrays)"
+description = "Own readers for optical and NMR spectra files: JCAMP-DX 4.24-6.0 (AFFN and ASDF with SQZ/DIF/DUP, XYDATA, XYPOINTS, PEAK TABLE, NTUPLES, LINK blocks) and Galactic/Thermo SPC (old and new formats, single and multi-file, X arrays); and curves of electronics: SPICE raw files of LTspice and ngspice, and Touchstone network parameters"
 
 [dependencies]
 specular-spectra = { path = "../specular-spectra" }

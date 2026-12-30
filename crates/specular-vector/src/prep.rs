@@ -290,6 +290,8 @@ pub struct PreparedSheet {
     /// What fitting shows: the paper and what is drawn (layouts), what is drawn (model).
     pub fit: Option<Rect>,
     pub paper: Option<Rect>,
+    /// [`crate::Sheet::chart`].
+    pub chart: Option<Box<crate::scene::Chart>>,
 }
 
 impl PreparedSheet {
@@ -494,6 +496,11 @@ fn sheet_passes(
     });
     let fit = match (sheet.kind, sheet.paper) {
         (SheetKind::Layout, Some(p)) => Some(bounds.map_or(p, |b| b.union(p))),
+        // A layout without paper: its reader left the room it wants around what is drawn.
+        (SheetKind::Layout, None) => match (bounds, sheet.extents) {
+            (Some(b), Some(e)) => Some(b.union(e)),
+            (b, e) => b.or(e).or(sheet.file_extents),
+        },
         _ => bounds.or_else(|| sheet.fit_rect()),
     };
     PreparedSheet {
@@ -504,6 +511,7 @@ fn sheet_passes(
         passes,
         fit,
         paper: sheet.paper,
+        chart: sheet.chart.clone(),
     }
 }
 
@@ -663,7 +671,7 @@ impl Builder<'_> {
         });
     }
 
-    fn push_dot(&mut self, it: &Item, p: Point) {
+    fn push_dot(&mut self, it: &Item, p: Point, radius: f32) {
         if !(p.x.is_finite() && p.y.is_finite()) {
             return;
         }
@@ -675,7 +683,7 @@ impl Builder<'_> {
             kind: Kind::Dot,
             color: it.color,
             // Dots carry their radius in hundredths of a CSS pixel.
-            weight: (self.scene.dot_radius * 100.0).clamp(0.0, 3000.0) as i16,
+            weight: (radius * 100.0).clamp(0.0, 3000.0) as i16,
             layer: it.layer,
             outer: it.outer,
             start: 0,
@@ -776,6 +784,7 @@ impl Builder<'_> {
             }
             Shape::Text(t) => self.text(it, t),
             Shape::Point(p) => self.point(it, *p),
+            Shape::Dot(p, r) => self.push_dot(it, *p, *r),
         }
     }
 
@@ -832,7 +841,7 @@ impl Builder<'_> {
         let mode = self.scene.point_mode;
         let base = mode & 7;
         if mode == 0 || mode & !(7 | 32 | 64) != 0 {
-            self.push_dot(it, p);
+            self.push_dot(it, p, self.scene.dot_radius);
             return;
         }
         let size = if self.scene.point_size > 0.0 {
@@ -857,7 +866,7 @@ impl Builder<'_> {
         let mut path = BezPath::new();
         match base {
             0 => {
-                self.push_dot(it, p);
+                self.push_dot(it, p, self.scene.dot_radius);
             }
             2 => {
                 path.move_to(p - Vec2::new(r, 0.0));
@@ -1034,7 +1043,7 @@ fn bounds_of_items(items: &[Item]) -> Option<Rect> {
                 let p = t.transform * Point::ORIGIN;
                 Rect::from_points(p, p)
             }
-            Shape::Point(p) => Rect::from_points(*p, *p),
+            Shape::Point(p) | Shape::Dot(p, _) => Rect::from_points(*p, *p),
         };
         r = union(r, b);
     }

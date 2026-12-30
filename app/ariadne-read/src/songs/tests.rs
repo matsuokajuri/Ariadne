@@ -637,3 +637,82 @@ fn guitar_pro_before_six() {
         assert_eq!(t.voices[0].1[0].loud, 95);
     }
 }
+
+/// 每一条的音，写成 `起点+长短@键`。
+fn told(t: &Tune) -> Vec<String> {
+    let own = t.voices.iter().map(|(_, notes)| {
+        let all = notes
+            .iter()
+            .map(|n| format!("{}+{}@{}{}", n.at, n.long, n.key, n.word));
+        all.collect::<Vec<_>>().join(" ")
+    });
+    own.collect()
+}
+
+#[test]
+fn musescore_scores() {
+    let note = |k: u8, more: &str| {
+        format!(
+            "<Chord><durationType>quarter</durationType>{more}<Note><pitch>{k}</pitch></Note></Chord>"
+        )
+    };
+    // 第三、四版：一小节两拍，反复，两个房子，三连音，装饰音，连音线。
+    let word = "<Lyrics><syllabic>begin</syllabic><text>la</text></Lyrics>";
+    let volta = |n: u8| {
+        format!(
+            "<Spanner type=\"Volta\"><Volta><endings>{n}</endings></Volta><next><location><measures>1</measures></location></next></Spanner>"
+        )
+    };
+    let text = format!(
+        r#"<museScore version="4.20"><Score><Division>480</Division>
+<Part><Staff id="1"/><Staff id="2"><linkedTo>1</linkedTo></Staff><trackName>Voice</trackName>
+<Instrument><Channel><program value="52"/></Channel></Instrument></Part>
+<Part><Staff id="3"/><trackName>Drums</trackName><Instrument><useDrumset>1</useDrumset></Instrument></Part>
+<Staff id="1"><VBox/><Measure><voice><TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig>
+<Tempo><tempo>1.5</tempo></Tempo><Dynamic><subtype>f</subtype></Dynamic>{a}{b}</voice></Measure>
+<Measure><endRepeat>2</endRepeat><voice>{one}{c}<location><fractions>1/4</fractions></location></voice></Measure>
+<Measure><voice>{two}<Chord><acciaccatura/><durationType>eighth</durationType><Note><pitch>70</pitch></Note></Chord>
+<Chord><dots>1</dots><durationType>quarter</durationType><Note><pitch>71</pitch></Note></Chord>
+<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>
+<Chord><durationType>eighth</durationType><Note><Spanner type="Tie"><prev/></Spanner><pitch>71</pitch></Note></Chord><endTuplet/>
+</voice></Measure></Staff>
+<Staff id="2"><Measure><voice>{a}</voice></Measure></Staff>
+<Staff id="3"><Measure><voice><Rest><durationType>measure</durationType><duration>2/4</duration></Rest></voice>
+<voice>{d}</voice></Measure></Staff></Score></museScore>"#,
+        a = note(60, word),
+        b = note(62, ""),
+        c = note(64, ""),
+        d = note(36, ""),
+        one = volta(1),
+        two = volta(2),
+    );
+    let t = read(text.as_bytes()).unwrap();
+    assert!(t.staff);
+    assert_eq!(t.pace, [(0.0, 90.0)]);
+    assert_eq!(t.tools, [Some(52), None]);
+    let own = told(&t);
+    assert!(
+        own[0].starts_with("0+1@60la 1+1@62 2+1@64 4+1@60la 5+1@62 5.88+0.12@70 6+1.8"),
+        "{own:?}"
+    );
+    assert_eq!(own[1], "0+1@36 4+1@36");
+    let zipped = zip(&[
+        ("META-INF/container.xml", b"<a/>"),
+        ("x.mscx", text.as_bytes()),
+    ]);
+    assert_eq!(told(&read(&zipped).unwrap()), own);
+
+    // 第二版：没有 `voice`，用 `tick` 换位置，连音线和连音用编号。
+    let text = r#"<museScore version="2.06"><Score><Division>480</Division><Part><Staff id="1"/></Part>
+<Staff id="1"><Measure number="1"><Chord><durationType>half</durationType><Note><Tie id="4"/><pitch>60</pitch></Note></Chord>
+<Tuplet id="1"><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>
+<Chord><Tuplet>1</Tuplet><durationType>quarter</durationType><Note><endSpanner id="4"/><pitch>60</pitch></Note></Chord>
+<tick>0</tick><Chord><track>1</track><durationType>whole</durationType><Note><pitch>48</pitch></Note></Chord></Measure>
+<Measure><tick>1920</tick><RepeatMeasure><durationType>measure</durationType></RepeatMeasure></Measure></Staff></Score></museScore>"#;
+    let own = told(&read(text.as_bytes()).unwrap());
+    assert!(
+        own[0].contains("0+4@48") && own[0].contains("4+4@48"),
+        "{own:?}"
+    );
+    assert!(own[0].starts_with("0+2.666"), "{own:?}");
+}

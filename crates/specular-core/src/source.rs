@@ -240,6 +240,8 @@ pub struct Source {
     _reserved: Option<crate::budget::Reservation>,
     /// The file is still being filled (a stream's web file): reads wait for its bytes.
     _filling: Option<crate::fill::Mapped>,
+    /// What has to outlive `bytes` ([`Source::keeping`]); dropped after them.
+    _kept: Option<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 /// The deepest a file may sit inside other files (a thumbnail inside a document inside an
@@ -295,6 +297,7 @@ impl Source {
                 guard: None,
                 _reserved: None,
                 _filling: None,
+                _kept: None,
             });
         }
         if !kind.is_file() {
@@ -324,6 +327,7 @@ impl Source {
                 guard: None,
                 _reserved: None,
                 _filling: Some(mapped),
+                _kept: None,
             });
         }
         if let Some(f) = &filling
@@ -373,6 +377,7 @@ impl Source {
             guard,
             _reserved: None,
             _filling: None,
+            _kept: None,
         })
     }
 
@@ -444,6 +449,7 @@ impl Source {
             guard: None,
             _reserved: None,
             _filling: None,
+            _kept: None,
         }
     }
 
@@ -470,6 +476,7 @@ impl Source {
             guard: None,
             _reserved: None,
             _filling: None,
+            _kept: None,
         })
     }
 
@@ -499,6 +506,7 @@ impl Source {
             guard: None,
             _reserved: None,
             _filling: None,
+            _kept: None,
         })
     }
 
@@ -513,12 +521,27 @@ impl Source {
             guard: None,
             _reserved: None,
             _filling: None,
+            _kept: None,
         }
     }
 
     /// This source holding `reserved` (the budget's share of its bytes) until it is dropped.
     pub fn with_reservation(mut self, reserved: crate::budget::Reservation) -> Source {
         self._reserved = Some(reserved);
+        self
+    }
+
+    /// This source under another name: a file made for reading `path`, which the viewer
+    /// shows as `path` itself.
+    pub fn named(mut self, path: impl Into<PathBuf>) -> Source {
+        self.path = path.into();
+        self
+    }
+
+    /// This source holding `what` until its bytes are let go (the temporary folder the
+    /// mapped file is in).
+    pub fn keeping(mut self, what: impl std::any::Any + Send + Sync) -> Source {
+        self._kept = Some(Box::new(what));
         self
     }
 

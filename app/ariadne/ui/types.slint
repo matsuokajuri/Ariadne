@@ -75,6 +75,19 @@ export struct Leaf {
     shown: bool,
 }
 
+// 坐标轴上的一个刻度，或者标着字的一个峰
+export struct Tick {
+    x: length,
+    y: length,
+    text: string,
+}
+
+// 盖在图像上的线，一种颜色一条
+export struct Trail {
+    way: string,
+    ink: color,
+}
+
 // 画不出来的一页，和为什么
 export struct Fault {
     at: Leaf,
@@ -400,6 +413,15 @@ export global Side {
     in property <float> window-width;
     in property <string> window-text;
     in property <[Choice]> windows;
+    // 可变光照的图像：灯在圆盘的哪儿（右、上是正的）、方位和高度
+    in property <bool> has-light;
+    in property <float> light-x;
+    in property <float> light-y;
+    in property <float> light-azimuth;
+    in property <float> light-height;
+    in property <string> light-azimuth-text;
+    in property <string> light-height-text;
+    in property <[Choice]> lights;
     // 量尺
     in property <bool> ruler;
     in property <bool> ruler-shown;
@@ -408,6 +430,20 @@ export global Side {
     // 图纸、地图上找到的字
     in property <[Leaf]> spots;
     in property <[Leaf]> spot-now;
+    // 曲线图：图框看得见的那一块、刻度、峰、两根轴的名称、各条线
+    in-out property <Leaf> axes;
+    in property <[Tick]> axis-across;
+    in property <[Tick]> axis-up;
+    in property <[Tick]> axis-peaks;
+    in property <string> axis-x;
+    in property <string> axis-y;
+    in property <[Choice]> legend;
+    // 画在图像里面：底下垫深色，字用浅色
+    in property <bool> axis-over;
+    // 图像上的标注和网格、它们的名字、病人的左右前后
+    in property <[Trail]> strokes;
+    in property <[Tick]> stroke-names;
+    in property <[Tick]> sides;
     in property <length> scale-w;
     in property <string> scale-text;
     in property <bool> spinning;
@@ -435,5 +471,8 @@ export global Side {
     callback film-wheel(length);
     callback set-window(float, float);
     callback pick-window(int);
+    callback pick-light(int);
+    callback set-light(float, float);
+    callback set-lamp(float, float);
     callback hovered(length, length);
 }

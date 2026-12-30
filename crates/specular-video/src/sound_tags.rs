@@ -1012,16 +1012,19 @@ pub(crate) fn chapters(d: &[u8]) -> Vec<Chapter> {
     } else if d.starts_with(b"RIFF") || d.starts_with(b"FORM") {
         // WAVE and AIFF keep an ID3 tag in a chunk.
         let big = d.starts_with(b"FORM");
+        let own = if big { Vec::new() } else { cue_points(d) };
         let mut at = 12;
         while let Some(id) = d.get(at..at + 4) {
             let Some(len) = (if big { be32 } else { le32 })(d, at + 4) else {
                 break;
             };
             if id.eq_ignore_ascii_case(b"id3 ") {
-                return id3_chapters(d.get(at + 8..).unwrap_or_default());
+                let all = id3_chapters(d.get(at + 8..).unwrap_or_default());
+                return if all.is_empty() { own } else { all };
             }
             at = at.saturating_add(8 + len + (len & 1));
         }
+        return own;
     }
     Vec::new()
 }
@@ -1518,6 +1521,71 @@ fn mp4(d: &[u8], t: &mut Tags) {
 
 // --- RIFF and AIFF ---------------------------------------------------------------------------
 
+/// A WAVE file's cue points with their labels (`cue ` and the `adtl` list), in time order.
+/// Points nobody named count only when there are several: one alone marks a sampler's loop.
+fn cue_points(d: &[u8]) -> Vec<Chapter> {
+    if d.get(8..12) != Some(b"WAVE") {
+        return Vec::new();
+    }
+    let (mut rate, mut points, mut at) = (0, Vec::new(), 12);
+    let mut names: Vec<(usize, String)> = Vec::new();
+    let mut longs: Vec<(usize, usize)> = Vec::new();
+    while let (Some(id), Some(len)) = (d.get(at..at + 4), le32(d, at + 4)) {
+        let from = at + 8;
+        let body = d.get(from..from.saturating_add(len).min(d.len()));
+        let body = body.unwrap_or_default();
+        match id {
+            b"fmt " => rate = le32(body, 4).unwrap_or(0),
+            b"cue " => {
+                let list = body.get(4..).unwrap_or_default().as_chunks::<24>().0;
+                points.extend(list.iter().take(10_000).filter_map(|p| {
+                    // Where in the data the point lies, in sample frames.
+                    Some((le32(p, 0)?, le32(p, 20)?))
+                }));
+            }
+            b"LIST" if body.starts_with(b"adtl") => {
+                let mut i = 4;
+                while let (Some(kind), Some(n)) = (body.get(i..i + 4), le32(body, i + 4)) {
+                    let v = body.get(i + 8..(i + 8).saturating_add(n).min(body.len()));
+                    let v = v.unwrap_or_default();
+                    match (kind, le32(v, 0)) {
+                        (b"labl", Some(id)) => {
+                            let v = &v[4..];
+                            let name = match std::str::from_utf8(v) {
+                                Ok(s) => s.to_owned(),
+                                Err(_) => v.iter().map(|&c| char::from(c)).collect(),
+                            };
+                            names.push((id, clean(&name)));
+                        }
+                        (b"ltxt", Some(id)) => longs.extend(le32(v, 4).map(|n| (id, n))),
+                        _ => {}
+                    }
+                    i = i.saturating_add(8 + n + (n & 1));
+                }
+            }
+            _ => {}
+        }
+        at = from.saturating_add(len + (len & 1));
+    }
+    let named = names.iter().any(|n| !n.1.is_empty());
+    if rate == 0 || !named && points.len() < 2 {
+        return Vec::new();
+    }
+    let us = |frames: usize| (frames as u64 * 1_000_000 / rate as u64) as i64;
+    let mut out: Vec<Chapter> = points
+        .into_iter()
+        .map(|(id, at)| Chapter {
+            start_us: us(at),
+            end_us: (longs.iter().find(|l| l.0 == id && l.1 > 0)).map(|l| us(at + l.1)),
+            names: (names.iter().filter(|n| n.0 == id && !n.1.is_empty()).take(1))
+                .map(|n| (String::new(), n.1.clone()))
+                .collect(),
+        })
+        .collect();
+    out.sort_by_key(|c| c.start_us);
+    out
+}
+
 fn riff(d: &[u8], t: &mut Tags) {
     let mut at = 12;
     while at + 8 <= d.len() {
@@ -1828,6 +1896,44 @@ mod tests {
         assert_eq!((&*c.mime, &c.data[..]), ("image/jpeg", &jpeg[..]));
         for n in 0..d.len() {
             let _ = read(&d[..n]);
+        }
+    }
+
+    /// Cue points: 24 bytes each, their names in the `adtl` list by number.
+    #[test]
+    fn wave_cue_points() {
+        let chunk = |id: &[u8; 4], body: &[u8]| {
+            let mut out = id.to_vec();
+            out.extend((body.len() as u32).to_le_bytes());
+            out.extend(body);
+            out.resize(out.len() + (body.len() & 1), 0);
+            out
+        };
+        let words = |v: &[u32]| -> Vec<u8> { v.iter().flat_map(|v| v.to_le_bytes()).collect() };
+        let data = u32::from_le_bytes(*b"data");
+        let point = |id, at| words(&[id, at, data, 0, 0, at]);
+        let mut d = b"RIFF\0\0\0\0WAVE".to_vec();
+        d.extend(chunk(b"fmt ", &words(&[0x0001_0001, 8000, 8000, 0x0008_0001])));
+        let cue = [words(&[2]), point(1, 16_000), point(2, 4_000)].concat();
+        d.extend(chunk(b"cue ", &cue));
+        let label = |id, s: &[u8]| chunk(b"labl", &[&words(&[id])[..], s].concat());
+        let text = chunk(b"ltxt", &words(&[1, 8000, 0, 0, 0]));
+        let list = [&b"adtl"[..], &label(1, b"end\0"), &label(2, b"one\0"), &text].concat();
+        d.extend(chunk(b"LIST", &list));
+        let all = chapters(&d);
+        let own: Vec<_> = all
+            .iter()
+            .map(|c| (c.start_us, c.end_us, c.name("")))
+            .collect();
+        assert_eq!(
+            own,
+            [
+                (500_000, None, Some("one")),
+                (2_000_000, Some(3_000_000), Some("end"))
+            ]
+        );
+        for n in 0..d.len() {
+            let _ = chapters(&d[..n]);
         }
     }
 

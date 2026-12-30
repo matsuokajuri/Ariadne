@@ -55,6 +55,34 @@ pub(crate) struct Stretcher {
     mono: Vec<f32>,
 }
 
+/// `input` (interleaved, `ch` channels) played at `speed` with its pitch kept: `1 / speed`
+/// times as long.
+pub fn stretched(input: &[f32], ch: usize, rate: u32, speed: f64) -> Vec<f32> {
+    let ch = ch.max(1);
+    let frames = input.len() / ch;
+    if frames == 0 || !speed.is_finite() || !(0.05..=20.0).contains(&speed) {
+        return input.to_vec();
+    }
+    let want = (frames as f64 / speed).round() as usize * ch;
+    let mut own = Stretcher::new(ch, rate);
+    own.start(0);
+    // Its first hop starts in the middle of a change of speed; begin at the wanted one.
+    own.hop_speed = speed;
+    let input: VecDeque<f32> = input.iter().copied().collect();
+    let mut out = vec![0.0; want];
+    let mut at = 0;
+    while at < want && own.make_hop(&input, 0, true, speed) {
+        while own.pending() > 0 && at < want {
+            let n = own.take(&mut out[at..]);
+            if n == 0 {
+                return out;
+            }
+            at += n * ch;
+        }
+    }
+    out
+}
+
 impl Stretcher {
     pub(crate) fn new(ch: usize, rate: u32) -> Stretcher {
         let frames = |s: f64| ((f64::from(rate) * s).round() as usize).max(8);

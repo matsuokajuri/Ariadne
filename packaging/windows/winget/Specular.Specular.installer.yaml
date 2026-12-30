@@ -287,6 +287,7 @@ FileExtensions:
   - pspframe
   - pspmask
   - cdr
+  - cdt
   - clip
   - npz
   - ora
@@ -522,7 +523,6 @@ FileExtensions:
   - mk3d
   - mka
   - webm
-  - mts
 Commands:
   - specular
 Installers:

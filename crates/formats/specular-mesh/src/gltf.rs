@@ -1065,6 +1065,7 @@ fn material(
         texture,
         alpha,
         unlit: glows || mat.pointer("/extensions/KHR_materials_unlit").is_some(),
+        aside: false,
     });
     if let Some(slot) = st.materials.get_mut(mi) {
         *slot = Some(m);

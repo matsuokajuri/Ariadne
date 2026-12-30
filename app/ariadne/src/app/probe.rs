@@ -1,5 +1,6 @@
 //! 图片和扫描片上指着的地方：坐标、颜色和数值，两点之间多远；还有信息面板里的直方图。
 
+use ariadne_read::bearings::{self, Over, Step};
 use ariadne_read::{Values, trim};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use specular_decode::Session;
@@ -16,9 +17,33 @@ pub(super) struct Probe {
     /// 是哪一幅的；读着的时候就记下了。
     of: Option<Arc<dyn Session>>,
     values: Option<Values>,
+    /// `values` 就是 `of` 的，不是上一层留下的。
+    fresh: bool,
     /// 指针最后停在画面的哪儿（几分之几）。
     last: Option<(f64, f64)>,
 }
+
+/// 盖在图像上面的东西：标注、坐标网格、坐标轴、比例尺。
+#[derive(Default)]
+pub(super) struct Overs {
+    /// 是哪一幅的。
+    of: Option<Arc<dyn Session>>,
+    /// 能画哪几种，画不画。
+    pub all: Vec<(Over, bool)>,
+    /// 用户自己改过的；有的层没有标注，翻回来时还照着办。
+    chosen: Vec<(Over, bool)>,
+    /// 整幅就是一张坐标图的。
+    pub frame: Option<bearings::Frame>,
+    pub hide_axes: bool,
+    step: Option<Step>,
+    /// 上回画线时画面的样子，没变就不重画。
+    drawn: Option<[f64; 7]>,
+}
+
+/// 一次最多写这么多个名字。
+const NAMES: usize = 60;
+/// 比例尺最长多少个逻辑像素。
+const BAR: f64 = 140.0;
 
 impl App {
     /// 能测量的画面。
@@ -43,19 +68,22 @@ impl App {
         if self.probe.of.as_ref().is_some_and(|o| Arc::ptr_eq(o, &s)) {
             return;
         }
+        // 旧的先留着：同一套扫描方向和比例都一样，免得一层层翻时闪。
         self.probe.of = Some(Arc::clone(&s));
-        self.probe.values = None;
+        self.probe.fresh = false;
         let visit = self.visit;
         self.work("ariadne-values", move || {
-            let v = ariadne_read::values(&*s, &specular_core::CancelToken::new())?;
+            let v = ariadne_read::values(&*s, &specular_core::CancelToken::new());
             Some(Reply::Values(visit, s, v))
         });
     }
 
-    pub(super) fn values_read(&mut self, of: &Arc<dyn Session>, v: Values) {
+    pub(super) fn values_read(&mut self, of: &Arc<dyn Session>, v: Option<Values>) {
         if self.probe.of.as_ref().is_some_and(|o| Arc::ptr_eq(o, of)) {
-            self.probe.values = Some(v);
+            self.probe.values = v;
+            self.probe.fresh = true;
             self.show_ruler();
+            self.show_overs();
             if let Some(at) = self.probe.last {
                 self.probe_at(at);
             }
@@ -93,8 +121,9 @@ impl App {
             let k = of(y, h, lh) as usize * lw as usize + of(x, w, lw) as usize;
             l.as_slice().get(k).copied()
         });
-        let value = self.probe.values.as_ref();
+        let value = self.probe.values.as_ref().filter(|_| self.probe.fresh);
         let value = value.and_then(|v| v.at(x as u32, y as u32));
+        let site = still.and_then(|i| bearings::place(&*i.session, x, y));
         let mut parts = vec![place];
         match (value, colour) {
             (Some(v), _) => parts.push(v),
@@ -104,6 +133,7 @@ impl App {
             }
             (None, None) => {}
         }
+        parts.extend(site);
         self.probe_text(&parts.join("    "), colour);
     }
 
@@ -124,9 +154,264 @@ impl App {
             let about = if rough { "≈ " } else { "" };
             return Some(format!("{about}{} {unit}", neat(d)));
         }
+        let own = self.item.as_ref().map(|i| &*i.session);
+        let own = own.and_then(|s| bearings::apart(s, a, b));
         let (w, h) = ((a.0 - b.0).abs(), (a.1 - b.1).abs());
+        if let Some(own) = own {
+            return Some(format!("{own}    {} × {}", trim(w, 0), trim(h, 0)));
+        }
         let far = tf!("{n} 像素", n = trim(w.hypot(h), 0));
         Some(format!("{far}    {} × {}", trim(w, 0), trim(h, 0)))
+    }
+
+    pub(super) fn drop_overs(&mut self) {
+        self.overs = Overs::default();
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        side.set_strokes(ModelRc::default());
+        side.set_stroke_names(ModelRc::default());
+        side.set_sides(ModelRc::default());
+        side.set_has_light(false);
+    }
+
+    /// 换了一幅：能画什么重新问，开着的还开着。
+    pub(super) fn ask_overs(&mut self) {
+        let still = self.probes() && self.playing.is_none();
+        let s = self.item.as_ref().filter(|i| still && i.scene.is_none());
+        let Some(s) = s.map(|i| Arc::clone(&i.session)) else {
+            return;
+        };
+        if self.overs.of.as_ref().is_some_and(|o| Arc::ptr_eq(o, &s)) {
+            return;
+        }
+        let old = std::mem::take(&mut self.overs);
+        let mut all = bearings::overs(&*s);
+        for (what, on) in &mut all {
+            if let Some((_, was)) = old.chosen.iter().find(|o| o.0 == *what) {
+                *on = *was;
+            }
+        }
+        self.overs = Overs {
+            all,
+            chosen: old.chosen,
+            frame: bearings::frame(&*s),
+            hide_axes: old.hide_axes,
+            step: bearings::step(&*s),
+            of: Some(s),
+            drawn: None,
+        };
+    }
+
+    pub(super) fn pick_over(&mut self, what: Option<Over>) {
+        match what {
+            Some(o) => {
+                if let Some((_, on)) = self.overs.all.iter_mut().find(|a| a.0 == o) {
+                    *on = !*on;
+                    self.overs.chosen.retain(|c| c.0 != o);
+                    self.overs.chosen.push((o, *on));
+                }
+            }
+            None => self.overs.hide_axes ^= true,
+        }
+        self.overs.drawn = None;
+    }
+
+    /// 图上的像素画在窗口的哪儿。
+    fn spot(&self) -> Option<impl Fn((f64, f64)) -> (f64, f64) + use<>> {
+        let (_, (w, h)) = self.pixel((0.0, 0.0))?;
+        let r = self.view.rect(self.space());
+        let turns = self.turns;
+        let [x, y, rw, rh] = [r.x, r.y, r.w, r.h].map(f64::from);
+        Some(move |p: (f64, f64)| {
+            let (u, v) = turned((p.0 / w.max(1.0), p.1 / h.max(1.0)), turns);
+            (x + u * rw, y + v * rh)
+        })
+    }
+
+    /// 标注、网格、病人的方向和比例尺，跟着画面挪动。
+    pub(super) fn show_overs(&mut self) {
+        if !self.probes() {
+            return;
+        }
+        self.ask_overs();
+        let still = self.item.as_ref().filter(|i| i.scene.is_none());
+        let medical = still.is_some_and(|i| i.session.medical().is_some());
+        // 一层层放着的时候不读，停下来再说。
+        if medical && !self.cine && self.playing.is_none() {
+            self.ask_values();
+        }
+        self.show_light();
+        self.show_sides(medical);
+        self.show_strokes();
+        self.show_bar();
+    }
+
+    /// 病人的左右前后写在画面四边的中间。
+    fn show_sides(&self, medical: bool) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let own = || {
+            let v = self.probe.values.as_ref().filter(|_| medical)?;
+            let r = self.view.rect(self.space());
+            let (win_w, win_h) = self.space().win;
+            let (x0, y0) = (r.x.max(0.0), r.y.max(0.0));
+            let (x1, y1) = ((r.x + r.w).min(win_w), (r.y + r.h).min(win_h));
+            if x1 - x0 < 80.0 || y1 - y0 < 80.0 {
+                return None;
+            }
+            let at = |u, v| self.pixel((u, v)).map(|p| p.0);
+            let (o, a, b) = (at(0.0, 0.0)?, at(1.0, 0.0)?, at(0.0, 1.0)?);
+            let (right, down) = ((a.0 - o.0, a.1 - o.1), (b.0 - o.0, b.1 - o.1));
+            let unit = |(x, y): (f64, f64)| {
+                let long = x.hypot(y).max(1e-9);
+                (x / long, y / long)
+            };
+            let (right, down) = (unit(right), unit(down));
+            let (mx, my) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+            let all = [
+                ((-right.0, -right.1), (x0 + 18.0, my)),
+                (right, (x1 - 18.0, my)),
+                ((-down.0, -down.1), (mx, y0 + 18.0)),
+                (down, (mx, y1 - 18.0)),
+            ];
+            let all = all.into_iter().filter_map(|((dx, dy), (x, y))| {
+                let text = v.toward(dx, dy)?.into();
+                Some(crate::Tick { x, y, text })
+            });
+            Some(all.collect::<Vec<_>>())
+        };
+        let all = own().unwrap_or_default();
+        if !all.is_empty() || side.get_sides().row_count() > 0 {
+            side.set_sides(ModelRc::new(VecModel::from(all)));
+        }
+    }
+
+    fn show_strokes(&mut self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let on: Vec<Over> = (self.overs.all.iter().filter(|a| a.1).map(|a| a.0)).collect();
+        let own = self.overs.of.clone().filter(|_| !on.is_empty());
+        let (Some(s), Some(to)) = (own, self.spot()) else {
+            if side.get_strokes().row_count() + side.get_stroke_names().row_count() > 0 {
+                side.set_strokes(ModelRc::default());
+                side.set_stroke_names(ModelRc::default());
+            }
+            self.overs.drawn = None;
+            return;
+        };
+        let space = self.space();
+        let r = self.view.rect(space);
+        let now = [
+            r.x,
+            r.y,
+            r.w,
+            r.h,
+            space.win.0,
+            space.win.1,
+            f32::from(self.turns),
+        ];
+        let now = now.map(f64::from);
+        if self.overs.drawn == Some(now) {
+            return;
+        }
+        self.overs.drawn = Some(now);
+        // 窗口里看得见的是哪一块。
+        let (ww, wh) = (f64::from(space.win.0), f64::from(space.win.1));
+        let back = |x: f64, y: f64| {
+            let (u, v) = (
+                (x - now[0]) / now[2].max(1.0),
+                (y - now[1]) / now[3].max(1.0),
+            );
+            self.pixel((u, v)).map(|p| p.0).unwrap_or_default()
+        };
+        let (a, b) = (back(0.0, 0.0), back(ww, wh));
+        let area = [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)];
+        let fine = (area[2] - area[0]) / if self.turns % 2 == 1 { wh } else { ww }.max(1.0);
+        // 同一种颜色的合成一条路径。
+        let mut ways: Vec<([u8; 3], String)> = Vec::new();
+        let mut names: Vec<crate::Tick> = Vec::new();
+        for l in on
+            .iter()
+            .flat_map(|o| bearings::strokes(&*s, *o, area, fine))
+        {
+            let way = match ways.iter().position(|w| w.0 == l.color) {
+                Some(i) => &mut ways[i].1,
+                None => {
+                    ways.push((l.color, String::new()));
+                    &mut ways.last_mut().expect("just pushed").1
+                }
+            };
+            for (i, p) in l.points.iter().enumerate() {
+                use std::fmt::Write as _;
+                let (x, y) = to(*p);
+                // 差得太远的数会让描线出错。
+                let (x, y) = (x.clamp(-1e4, 3e4), y.clamp(-1e4, 3e4));
+                let step = if i == 0 { 'M' } else { 'L' };
+                let _ = write!(way, "{step}{x:.1} {y:.1}");
+            }
+            if l.closed {
+                way.push('Z');
+            }
+            if l.label.trim().is_empty() || names.len() >= NAMES {
+                continue;
+            }
+            // 名字写在看得见的第一个点旁边。
+            let seen = l
+                .points
+                .iter()
+                .map(|p| to(*p))
+                .find(|(x, y)| (4.0..ww - 24.0).contains(x) && (4.0..wh - 20.0).contains(y));
+            let clash = |x: f64, y: f64| {
+                let near = |n: &crate::Tick| {
+                    (f64::from(n.x) - x).abs() < 60.0 && (f64::from(n.y) - y).abs() < 18.0
+                };
+                names.iter().any(near)
+            };
+            if let Some((x, y)) = seen.filter(|(x, y)| !clash(*x, *y)) {
+                names.push(crate::Tick {
+                    x: x as f32,
+                    y: y as f32,
+                    text: l.label.trim().into(),
+                });
+            }
+        }
+        let ways = ways.into_iter().map(|([r, g, b], way)| crate::Trail {
+            way: way.into(),
+            ink: slint::Color::from_rgb_u8(r, g, b),
+        });
+        side.set_strokes(ModelRc::new(VecModel::from_iter(ways)));
+        side.set_stroke_names(ModelRc::new(VecModel::from(names)));
+    }
+
+    /// 左下角的比例尺。
+    fn show_bar(&self) {
+        let ui = self.ui();
+        let side = ui.global::<Side>();
+        let own = || {
+            let r = self.view.rect(self.space());
+            let (_, (w, h)) = self.pixel((0.0, 0.0))?;
+            // 横着的一个逻辑像素是图上的几个像素。
+            let long = if self.turns % 2 == 1 { h } else { w };
+            let per = long / f64::from(r.w.max(1.0));
+            let (px, text) = match &self.overs.step {
+                Some(s) => s.bar(BAR * per)?,
+                None => {
+                    let v = self.probe.values.as_ref()?;
+                    let (mm, unit, rough) = v.distance((0.0, 0.0), (1.0, 0.0))?;
+                    let step = match unit {
+                        "mm" => Step::Metres(mm / 1000.0),
+                        "cm" => Step::Metres(mm / 100.0),
+                        _ => return None,
+                    };
+                    let (px, text) = step.bar(BAR * per)?;
+                    (px, if rough { format!("≈ {text}") } else { text })
+                }
+            };
+            Some(((px / per) as f32, text))
+        };
+        let (long, text) = own().filter(|b| b.0 >= 8.0).unwrap_or_default();
+        side.set_scale_w(long);
+        side.set_scale_text(text.into());
     }
 
     /// 信息面板里的直方图；没有静止画面的就不要。
@@ -151,6 +436,16 @@ fn turned_back((u, v): (f64, f64), turns: u8) -> (f64, f64) {
         1 => (v, 1.0 - u),
         2 => (1.0 - u, 1.0 - v),
         3 => (1.0 - v, u),
+        _ => (u, v),
+    }
+}
+
+/// 原来的几分之几处，转过 `turns` 个直角以后在哪儿。
+fn turned((u, v): (f64, f64), turns: u8) -> (f64, f64) {
+    match turns % 4 {
+        1 => (1.0 - v, u),
+        2 => (1.0 - u, 1.0 - v),
+        3 => (v, 1.0 - u),
         _ => (u, v),
     }
 }
@@ -221,6 +516,14 @@ mod tests {
 
     fn px(r: u8, g: u8, b: u8, a: u8) -> Rgba8Pixel {
         Rgba8Pixel { r, g, b, a }
+    }
+
+    #[test]
+    fn turning_there_and_back() {
+        for turns in 0..4 {
+            let (u, v) = turned(turned_back((0.2, 0.7), turns), turns);
+            assert!((u - 0.2).abs() < 1e-9 && (v - 0.7).abs() < 1e-9, "{turns}");
+        }
     }
 
     #[test]

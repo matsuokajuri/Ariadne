@@ -110,6 +110,7 @@ pub fn facts(path: &Path, s: &dyn Session) -> Vec<Facts> {
     font(s, &mut out);
     video(s, &mut out);
     solid(s, &mut out);
+    brain(s, &mut out);
     drawing(s, &mut out);
     map(s, &mut out);
     science(s, &mut out);
@@ -501,7 +502,8 @@ fn video(s: &dyn Session, out: &mut Vec<Facts>) {
             }
         }),
     );
-    if let Some(us) = v.duration_us.filter(|d| *d > 0 && v.sound.is_none()) {
+    let coded = v.sound.is_none() && !v.codec.is_empty();
+    if let Some(us) = v.duration_us.filter(|d| *d > 0 && coded) {
         let k = s.source().len() as f64 * 8.0 / (us as f64 / 1e6) / 1e6;
         g.add(t!("平均码率"), format!("{} Mbps", trim(k, 1)));
     }
@@ -626,6 +628,102 @@ fn solid(s: &dyn Session, out: &mut Vec<Facts>) {
     g.done(out);
 }
 
+/// 脑表面、连接矩阵和纤维束的说明，和装在 DICOM 里的文档。
+fn brain(s: &dyn Session, out: &mut Vec<Facts>) {
+    if let Some(e) = s.encapsulated() {
+        let mut g = Group::new(t!("封装的文档"));
+        g.maybe(t!("标题"), e.title.clone());
+        g.add(t!("类型"), e.kind);
+        g.maybe(t!("检查类型"), e.summary.modality.clone());
+        g.maybe(t!("检查说明"), e.summary.study_description.clone());
+        g.maybe(t!("序列说明"), e.summary.series_description.clone());
+        g.done(out);
+    }
+    let Some(n) = s.neuro() else {
+        return;
+    };
+    let mut g = Group::new(t!("神经影像"));
+    // 文件里写成 CORTEX_LEFT、CortexLeft 的名字照样写，只把下划线换掉。
+    let words = |s: &String| s.replace('_', " ");
+    if let Some(f) = &n.gifti {
+        g.add(t!("版本"), format!("GIFTI {}", f.version));
+        let kind = match f.role {
+            "surface" => t!("脑表面"),
+            "labels" => t!("分区标签"),
+            _ => t!("表面上的数值"),
+        };
+        g.add(t!("类型"), kind);
+        g.maybe(t!("脑结构"), f.structure.clone());
+        g.maybe(t!("表面形态"), f.geometry.clone());
+        g.maybe(t!("数据"), f.array.clone());
+        g.maybe(t!("数据含义"), f.intent.clone());
+        g.maybe(t!("数据类型"), f.data_type);
+        g.add(t!("标签"), grouped(f.labels as u64));
+        let space = f.transform.as_ref();
+        g.maybe(t!("坐标空间"), space.map(|(a, b, _)| format!("{a} → {b}")));
+        g.maybe(t!("所在的脑表面文件"), f.surface.clone());
+    }
+    if let Some(f) = &n.cifti {
+        g.add(t!("版本"), format!("CIFTI {}", f.version));
+        g.add(t!("数据含义"), f.intent);
+        let [a, b] = f.shape;
+        g.add(
+            t!("大小"),
+            format!("{} × {}", grouped(a as u64), grouped(b as u64)),
+        );
+        g.add(t!("图的数量"), grouped(f.maps as u64));
+        g.maybe(
+            t!("时间序列"),
+            f.series.as_ref().map(|(start, step, unit)| {
+                let unit = unit.to_lowercase();
+                format!("{} + {} × n ({unit})", trim(*start, 3), trim(*step, 4))
+            }),
+        );
+        g.maybe(t!("脑区"), f.parcels.map(|n| grouped(n as u64)));
+        g.add(t!("体素"), grouped(f.voxels as u64));
+        g.add(
+            t!("脑结构"),
+            ariadne_lang::list(&f.structures.iter().map(words).collect::<Vec<_>>()),
+        );
+        let found: Vec<String> = f.surfaces.iter().filter_map(|s| s.2.clone()).collect();
+        g.add(t!("所在的脑表面文件"), ariadne_lang::list(&found));
+    }
+    if let Some(f) = &n.tracts {
+        g.add(t!("版本"), f.format.clone());
+        g.maybe(
+            t!("平均长度"),
+            f.mean_length.map(|l| format!("{} mm", trim(l, 1))),
+        );
+        g.maybe(t!("步长"), f.step.as_ref().map(|s| format!("{s} mm")));
+        let size = f.voxel_size.map(|v| v.map(|v| trim(f64::from(v), 3)));
+        g.maybe(
+            t!("体素大小"),
+            size.map(|v| format!("{} mm", v.join(" × "))),
+        );
+        g.add(t!("每点的数值"), ariadne_lang::list(&f.scalars));
+        g.add(t!("每条的数值"), ariadne_lang::list(&f.properties));
+        if f.shown_streamlines < f.streamlines {
+            g.add(t!("显示的纤维"), grouped(f.shown_streamlines as u64));
+        }
+    }
+    g.0.rows.retain(|(_, v)| v != "0");
+    g.done(out);
+}
+
+/// 数值要画在脑表面上，而那个表面的文件没找到。
+pub(crate) fn no_surface(s: &dyn Session) -> Option<String> {
+    let f = s.neuro()?.cifti.as_ref()?;
+    let lost = f.surfaces.iter().filter(|s| s.2.is_none());
+    let lost: Vec<String> = lost.map(|s| s.0.replace('_', " ")).collect();
+    (!lost.is_empty()).then(|| {
+        let names = ariadne_lang::list(&lost);
+        tf!(
+            "未找到以下结构的脑表面文件，对应的数值未显示：{names}",
+            names = names
+        )
+    })
+}
+
 fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
     let Some(d) = s.drawing().filter(|_| s.geo().is_none()) else {
         return;
@@ -664,7 +762,7 @@ fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
     if let Some(p) = s.spectrum() {
         let mut g = Group::new(t!("谱图"));
         g.maybe(t!("标题"), p.title.clone());
-        g.add(t!("方法"), p.technique.as_str());
+        g.add(t!("方法"), crate::spectra::method(&p.technique));
         g.maybe(t!("仪器"), p.instrument.clone());
         g.maybe(t!("来源"), p.origin.clone());
         g.maybe(t!("日期"), p.date.clone());
@@ -675,6 +773,7 @@ fn drawing(s: &dyn Session, out: &mut Vec<Facts>) {
         );
         g.maybe(t!("溶剂"), p.solvent.clone());
         g.add(t!("点"), grouped(p.points));
+        g.add(t!("说明"), crate::spectra::notes(&p.notes));
         g.done(out);
     }
 }

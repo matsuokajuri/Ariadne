@@ -464,6 +464,30 @@ fn hollow_ends_and_curves() {
     assert_eq!(bars, Some(18));
 }
 
+/// A gradient from the middle outwards lies in its shape, wherever the page begins.
+#[test]
+fn round_gradients() {
+    let d = read(&vertex(
+        "g",
+        "",
+        "fillColor=#ff0000;gradientColor=#0000ff;gradientDirection=radial;",
+        [-300, 40, 100, 60],
+    ));
+    let (middle, inside) = d.pages[0]
+        .ops
+        .iter()
+        .find_map(|o| match o {
+            Op::Fill {
+                path,
+                paint: Paint::Radial { transform, .. },
+                ..
+            } => Some((*transform * Point::ZERO, path.bounding_box())),
+            _ => None,
+        })
+        .unwrap();
+    assert!((middle - inside.center()).hypot() < 1e-6, "{middle:?}");
+}
+
 /// Damaged or circular files end, and draw what they can.
 #[test]
 fn odd_files() {

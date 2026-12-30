@@ -216,7 +216,41 @@ pub enum Op {
     },
     /// Composites what follows at `opacity` until the matching [`Op::Pop`].
     PushOpacity(f32),
+    /// Shows what follows only where the mask lets it, until the matching [`Op::Pop`].
+    PushMask(Box<Mask>),
+    /// Mixes what follows with what is under it, until the matching [`Op::Pop`].
+    PushBlend(Blend),
     Pop,
+}
+
+/// A soft mask: how opaque (or how bright) its own drawing is at each place.
+#[derive(Debug, Clone)]
+pub struct Mask {
+    pub ops: Vec<Op>,
+    /// Brightness times opacity counts, not opacity alone.
+    pub luminance: bool,
+    pub inverted: bool,
+}
+
+/// How colours mix with those under them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Blend {
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
+    Add,
 }
 
 impl Op {
@@ -226,6 +260,7 @@ impl Op {
             Op::Fill { path, .. } | Op::Stroke { path, .. } | Op::PushClip { path, .. } => {
                 path.elements().len()
             }
+            Op::PushMask(m) => m.ops.iter().map(Op::path_elements).sum(),
             _ => 0,
         }
     }
@@ -360,7 +395,8 @@ pub fn translate_ops(ops: &mut [Op], offset: kurbo::Vec2) {
             Op::PushClip { path, .. } => path.apply_affine(t),
             Op::Image { transform, .. } => *transform = t * *transform,
             Op::Text(b) => b.transform = t * b.transform,
-            Op::PushOpacity(_) | Op::Pop => {}
+            Op::PushMask(m) => translate_ops(&mut m.ops, offset),
+            Op::PushOpacity(_) | Op::PushBlend(_) | Op::Pop => {}
         }
     }
 }

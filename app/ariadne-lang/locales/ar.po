@@ -767,6 +767,102 @@ msgstr "ستيريو"
 msgid "{n} 声道"
 msgstr "{n|قناة واحدة|قناتان|# قنوات|# قناة|# قناة}"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "المستند المضمَّن"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "نوع الفحص"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "وصف الفحص"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "وصف السلسلة"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "التصوير العصبي"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "سطح الدماغ"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "تسميات المناطق"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "القيم على السطح"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "البنية الدماغية"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "شكل السطح الهندسي"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "دلالة البيانات"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "فضاء الإحداثيات"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "ملف سطح الدماغ المرتبط"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "عدد الخرائط"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "السلسلة الزمنية"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "مناطق الدماغ"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "عناصر الحجم (فوكسل)"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "متوسط الطول"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "طول الخطوة"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "حجم الفوكسل"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "القيم لكل نقطة"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "القيم لكل ليف"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "الألياف المعروضة"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "لم يُعثر على ملفات سطح الدماغ للبنى التالية، ولم تُعرض قيمها: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "أُغلق Microsoft Edge بشكل غير متوقع"
@@ -1768,6 +1864,14 @@ msgstr "عناصر تالفة"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "علامات"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (الطور)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "جميع المنحنيات"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "منحنيات لم يُستعَد شطف حوافها أو استدقا
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "مواد إجرائية معروضة بلون واحد: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "معاملات الضوضاء غير معروضة"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "لم تجتز بعض البيانات التحقق؛ قد يكون الملف تالفًا"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "العناصر المحفوظة كسجل نمذجة فقط ولم تُعرض: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "المشاهد المرجعية غير المحمّلة: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "الأسطح المعروضة دون حدود القص: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "الثقوب داخل الأوجه غير المعروضة: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "بيانات الصورة غير مكتملة"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "الإطار"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (بتات العلامات {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "{n|وجه واحد من نوع غير مدعوم، وهو غير معروض|وجهان من نوع غير مدعوم، وهما غير معروضين|# أوجه من نوع غير مدعوم، وهي غير معروضة|# وجهًا من نوع غير مدعوم، وهي غير معروضة|# وجه من نوع غير مدعوم، وهي غير معروضة}"
@@ -3123,6 +3255,10 @@ msgstr "{n|وجه واحد حدوده غير صالحة، وهو غير معرو
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "لا يحتوي الملف على أوجه قابلة للعرض، بل على خطوط أو نقاط أو نصوص فقط"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "الأبعاد والتفاوتات"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} كم"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "عرض سُمك الخطوط"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "المحاور"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "بيانات الطب والفلك والمجاهر"
 msgid "程序已不存在"
 msgstr "لم يعد البرنامج موجودًا"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "مشاريع الإنتاج الموسيقي"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "الفُرش والتدرجات وعينات الألوان"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "التنسيقات الشائعة"
@@ -4433,6 +4581,10 @@ msgstr "نوتة موسيقية"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "السجلات والشهادات وبيانات أخرى"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "خرائط الألعاب"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "نسخ النص"
 msgid "剖切位置"
 msgstr "موضع القطع"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "العناصر المتراكبة"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "الإضاءة"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "طريقة العرض"
@@ -6988,6 +7148,14 @@ msgstr "المقطع الحالي"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "سرعة التشغيل"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "اتجاه مصدر الضوء"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "ارتفاع مصدر الضوء"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "الأجزاء المكتوبة بصيغة غير مدعومة والم�
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "الملفات المضمَّنة التي لم يُعثر عليها ولم يُعرض محتواها: {n}"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n|أمر واحد غير مدعوم؛ يُعرض النص الموجود فيه فقط|أمران غير مدعومين؛ يُعرض النص الموجود فيهما فقط|# أوامر غير مدعومة؛ يُعرض النص الموجود فيها فقط|# أمرًا غير مدعوم؛ يُعرض النص الموجود فيها فقط|# أمر غير مدعوم؛ يُعرض النص الموجود فيها فقط}"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[كائن]"
@@ -8115,6 +8287,10 @@ msgstr "براءة اختراع"
 msgid "图书"
 msgstr "كتاب"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "مفتاح الاستشهاد"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "النص موضوع في مواضع تقريبية"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "يحتوي الملف على شهادة ومفتاح خاص محميين بكلمة مرور، يتعذّر عرضه"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "التنسيق الخاص ببرنامج {name} غير مدعوم"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "عدد القواعد"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "مخطط كروماتوغرافي للتسلسل، {n|قاعدة واحدة|قاعدتان|# قواعد|# قاعدة|# قاعدة}"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "المطلع المستقيم {ra}  الميل {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "خط الطول {lon}  خط العرض {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "الخط الرئيسي {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "الخط العرضي {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "الخط العرضي"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "الأثر الزلزالي {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "الأثر الزلزالي"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "لا توجد بيانات هنا"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "العمق {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "الزمن {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "العمق"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "لا بيانات"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "بكسل مشبع أو معيب"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "منطقة مظلمة"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "ظل سحابة"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "غطاء نباتي"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "بلا غطاء نباتي"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "مسطح مائي"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "غير مصنف"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "سحب (احتمال متوسط)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "سحب (احتمال مرتفع)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "سمحاق رقيق"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "ثلج أو جليد"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "سماء صافية"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "سحب كثيفة"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "التعليقات التوضيحية"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "شبكة الإحداثيات"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "حلقات الدقة"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "حواف الشبكة"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "الألوان الأصلية"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "لمعان مرآوي"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "إبراز التضاريس"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "اتجاه السطح"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n|لم يُعرض تعليق نصي واحد|لم يُعرض تعليقان نصيان|لم تُعرض # تعليقات نصية|لم يُعرض # تعليقًا نصيًا|لم يُعرض # تعليق نصي}"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "الاستقامة"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "الاستواء"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "الاستدارة"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "الأسطوانية"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "شكل الخط"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "شكل السطح"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "الزاوية"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "التعامد"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "التوازي"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "الموضع"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "التمحور"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "التمركز"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "التماثل"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "الانحراف الدائري"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "الانحراف الكلي"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "العدد الموجي"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "الطول الموجي"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "إزاحة رامان"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "الإزاحة الكيميائية"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "زمن الاحتباس"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "الطاقة"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "الزاوية"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "درجة الحرارة"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "الصمام الثنائي"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "نقطة البيانات"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "رقم الطيف"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "فرق المسار البصري"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "النفاذية"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "الامتصاصية"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "الانعكاسية"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "مخطط التداخل"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "الشدة"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "الشدة النسبية"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "الوفرة"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "الوفرة النسبية"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "العدد"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "الإشارة"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "الجهد"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "التيار"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "القدرة"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "الطور"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "المقدار"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "النسبة المئوية"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "المستوى"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "معامل الانكسار"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "معامل الخمود"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "الجزء الحقيقي"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "الجزء التخيلي"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "عدد مركب"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "حزمة مفردة"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "الانبعاث"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "طيف الأشعة تحت الحمراء"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "طيف رامان"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "طيف الأشعة المرئية وفوق البنفسجية"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "طيف الفلورة"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "الرنين المغناطيسي النووي"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "طيف الكتلة"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "مخطط الاستشراب"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "عدد النقاط كبير جدًا؛ تُعرض بنسبة {part}"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "محسوب من إشارة الاضمحلال الحر، بنافذة أسية {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "صُحح الطور تلقائيًا"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "حُوّلت الإزاحة الكيميائية من Hz إلى ppm ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "مرسوم من التيار الأيوني الكلي لأطياف المرحلة الأولى: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "الأطياف التي تعذرت قراءتها: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "تُعرض إشارة الاضمحلال الحر الأولى في السلسلة فقط"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "الجزء التخيلي غير معروض"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "عدد النقاط كبير جدًا؛ حُذف بعضها"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "نمط الأيونات الموجبة"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "نمط الأيونات السالبة"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "مركزي"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "متصل"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "عدد الأطياف كبير جدًا؛ احتُسب بعضها فقط"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "الأيون السلف m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "القمة الأساسية m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "زمن الاحتباس {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "إشارة ضوئية صوتية"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "حيود الأشعة السينية"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "القناة"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "لا يحتوي هذا الملف إلا على تعليقات توضيحية لصورة، وليس على الصورة نفسها. افتح ملف الصورة الموجود في المجلد نفسه"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "نماذج Blockbench المضغوطة غير مدعومة"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "لا توجد في الملف كائنات قابلة للعرض"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "الكائنات المخفية غير المعروضة: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "لا يحتوي الملف على أي نص"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "المجموعة"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "رسم نصي"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "رسم نصي، {wide} × {high} (أعمدة × صفوف)"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "لا يمكن حاليًا تشغيل الأصوات المضمَّنة في الرسوم المتحركة"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "لا يحتوي الملف على أي صفحات"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "الصفحات التي تعذرت قراءتها: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "السجلات كثيرة جدًا؛ يُعرض أولها حتى العدد {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "لا توجد سجلات في الملف"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "التسلسل"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "البداية"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "النهاية"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "الدرجة"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "محتوى GC"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "متوسط الجودة"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "الجودة"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "نقطة التشغيل"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "الإصدار {version} من تدرجات Photoshop غير مدعوم"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "تدرجات التشويش غير المعروضة: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "لا توجد في الملف إعدادات مسبقة قابلة للعرض"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "عدد الإعدادات المسبقة"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "عدد الإعدادات المسبقة: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "المقاطع الصوتية غير المشغَّلة: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "{n|لا يُعرض محتوى إطار PowerClip واحد|لا يُعرض محتوى إطاري PowerClip|لا يُعرض محتوى # إطارات PowerClip|لا يُعرض محتوى # إطار PowerClip|لا يُعرض محتوى # إطار PowerClip}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "النصوص غير المعروضة: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "ألوان بقعية بلا بيانات لون معروضة بالرمادي: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "تخطيط النص وبعض التعبئات تقريبية"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "انتقال"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "المسارات"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "بداية المصدر"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "نهاية المصدر"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "ملف الوسائط"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "قائمة المقاطع"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "المخطط الزمني"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "العلامات"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "مسودة CapCut"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "لا يحتوي المشروع على مقاطع"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "المقاطع"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "مشروع مونتاج"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "لوحة الدارة"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "المخطط الكهربائي"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "رموز المكونات"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "بصمة المكون"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "الأسلاك"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "النواقل"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "المكونات"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "الأطراف"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "أسماء الأطراف"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "تسميات الشبكات"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "نقاط الاتصال"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "الرسومات"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "إطار الورقة"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "النصوص"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "التعليقات"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "توجيهات SPICE"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "الطبقة العلوية"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "الطبقة السفلية"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "الطباعة الحريرية العلوية"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "الطباعة الحريرية السفلية"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "قناع اللحام العلوي"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "قناع اللحام السفلي"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "قناع المعجون العلوي"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "قناع المعجون السفلي"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "تجميع الوجه العلوي"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "تجميع الوجه السفلي"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "حدود اللوحة"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "متعدد الطبقات"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "طبقة التوثيق"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "الطبقة الميكانيكية"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "منطقة حظر التوصيل"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "مخطط الثقوب"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "الطبقة الداخلية {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "المستوى الداخلي {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "الطبقة الميكانيكية {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "رمز المكوّن"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "الأوراق الفرعية"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "المتوسط"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "الخطأ"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "الخطأ الموجب"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "الخطأ السالب"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "الحد الأعلى"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "الحد الأدنى"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "عنوان الصف"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "المجموعة {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "القنوات غير المعروضة لأن صيغة تخزينها غير مدعومة بعد: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "القناة {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "النبضات الطبيعية"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "ترميز البيانات في هذا الملف غير مدعوم بعد"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "تسجيل زلزالي"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "عدد القنوات"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "عدد العينات"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "عدد انقطاعات البيانات"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "كتل البيانات غير المعروضة لأن ترميزها غير مدعوم بعد: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "موقع المحطة"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "اسم الزلزال"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "موقع مركز الزلزال"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "عمق البؤرة"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "قوة الزلزال"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "البعد عن مركز الزلزال"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "عدّات"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "التسجيل كاملًا"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "عدد المراحل"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "عدد الطبقات"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "عدد مجموعات البلاط"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "إصدار الملف"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "كل المراحل"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "لا يوجد محتوى في الخريطة"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "خرائط الألعاب: {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "متساوي القياس"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "متعاقب"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "سداسي"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "متعامد"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "أبعاد الخريطة (خلايا)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "أبعاد البلاطة (بكسل)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "طريقة الترتيب"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "كائن فارغ"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "إضاءة"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "كاميرا"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "طبقة شكل"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "تسجيل الطرفية"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "لا يوجد محتوى في التسجيل"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "الأمر"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "وقت التسجيل"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "حجم الطرفية"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "تسجيل الطرفية، الأعمدة: {wide}، الصفوف: {high}"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "لا يحتوي الملف على أشكال يمكن عرضها"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n|طبقة واحدة غير معروضة|طبقتان غير معروضتين|# طبقات غير معروضة|# طبقة غير معروضة|# طبقة غير معروضة}: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "ملفات E00 المضغوطة غير مدعومة حاليًا"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "مضلعات"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "خطوط"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "التسميات النصية غير معروضة"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "{n|كائن واحد بلا موقع على الأرض، غير معروض|كائنان بلا موقع على الأرض، غير معروضين|# كائنات بلا موقع على الأرض، غير معروضة|# كائنًا بلا موقع على الأرض، غير معروضة|# كائن بلا موقع على الأرض، غير معروضة}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "{n|تعذّرت قراءة ملف بيانات طبقة واحدة|تعذّرت قراءة ملفات بيانات طبقتين|تعذّرت قراءة ملفات بيانات # طبقات|تعذّرت قراءة ملفات بيانات # طبقة|تعذّرت قراءة ملفات بيانات # طبقة}: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "{n|طبقة واحدة بياناتها|طبقتان بياناتهما|# طبقات بياناتها|# طبقة بياناتها|# طبقة بياناتها} من الشبكة أو قاعدة بيانات أو مصدر آخر، لم تُحمَّل: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "مشروع QGIS"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "محتويات الملف كثيرة جدًا، لم تُسرد كلها"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "محتويات الملف كثيرة جدًا، يتعذّر سردها كلها"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "{n|عمود واحد نوع بياناته غير مدعوم، غير معروض|عمودان نوع بياناتهما غير مدعوم، غير معروضين|# أعمدة نوع بياناتها غير مدعوم، غير معروضة|# عمودًا نوع بياناتها غير مدعوم، غير معروضة|# عمود نوع بياناتها غير مدعوم، غير معروضة}"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "محتويات أخرى"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "مجلد بيانات الصوت «{name}» مفقود، يتعذّر التشغيل"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "لا يحتوي المشروع على صوت"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "ملفات بيانات الصوت المفقودة: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "بيانات صوت تشير إلى ملفات خارجية ولم تُشغَّل: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "التأثيرات الفورية غير المطبّقة: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "لم تُطبَّق تغييرات السرعة في مسار الزمن"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "مسارات MIDI غير المشغّلة: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "برنامج الإنشاء"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "عدد المسارات"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "المسارات المكتومة"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "عدد المقاطع"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "عدد التسميات"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "مشروع Audacity"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "سجل بئر، {n|منحنى واحد|منحنيان|# منحنيات|# منحنًى|# منحنى}"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "لا يحتوي الملف على بيانات سجل بئر"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "البئر"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "عدد المسوح"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "عدد مسوح الخلفية"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "العدد الموجي للإثارة"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (العينة)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (المرجع)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "المشتقة الأولى"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "المشتقة الثانية"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "مشتقة عليا"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "شكل العينة"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "مصدر الضوء"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "مقسّم الحزمة"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "الكاشف"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "السلاسل الزمنية غير المعروضة: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "المسح {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "الزمن لكل خطوة"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "المصعد"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "أعمدة بيانات"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "لا يحتوي المشهد على عناصر يمكن عرضها"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "لا يحفظ المشهد سوى سجل النمذجة أو مراجع إلى ملفات أخرى، ولا توجد شبكات يمكن عرضها"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "قاعدة بيانات LibreOffice"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "عرض محتوى قواعد بيانات Firebird غير مدعوم حاليًا"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "البيانات محفوظة في مصدر خارجي ولم تُحمّل: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "البيانات محفوظة في مصدر خارجي ولم تُحمّل"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "لا يحتوي المشروع على أي مستندات"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "حُفظ هذا المشروع في Flash CS4 أو إصدار أقدم، وهو غير مدعوم حاليًا"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "الملف {name} مفقود من مجلد المشروع"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "البرامج النصية التي لم تُشغَّل: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "مقاطع الفيديو غير المعروضة: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "المكوّنات غير المعروضة: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "الانتقالات الشكلية المعروضة بلا مراحل وسيطة: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "حركات العظام المعروضة بلا مراحل وسيطة: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "الصور التي تعذّرت قراءتها: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "المقاطع الصوتية التي تعذّرت قراءتها: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "النصوص التي قد يختلف تنسيقها عن الملف الأصلي: {n}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "العناصر غير المعروضة: {n}"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n|لا يُعرض مسار ترجمة رسومي واحد|لا يُعرض مسارا ترجمة رسوميان|لا تُعرض # مسارات ترجمة رسومية|لا يُعرض # مسار ترجمة رسوميًا|لا يُعرض # مسار ترجمة رسومي}"

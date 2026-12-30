@@ -73,6 +73,11 @@ fn own(s: &dyn Session) -> Option<&PageSession> {
     s.as_any()?.downcast_ref()
 }
 
+/// 横着的页面能不能当幻灯片放映：表格、波形、游戏地图这些自己画的不是一张张讲的。
+pub fn presents(s: &dyn Session) -> bool {
+    own(s).is_none()
+}
+
 /// 整份里有没有写过备注。
 pub fn has_notes(s: &dyn Session) -> bool {
     office::has_notes(s)

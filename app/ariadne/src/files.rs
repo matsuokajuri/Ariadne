@@ -34,7 +34,7 @@ pub const VIDEO: &[Part] = &[
     part(
         key!("常用格式"),
         key!("视频"),
-        " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp mks ",
+        " mp4 mkv mov avi webm wmv flv m4v ts m2ts mts mpg mpeg vob rmvb rm 3gp ",
     ),
     part(
         key!("其他格式"),
@@ -48,6 +48,7 @@ h264 264 h265 hevc 265 vvc evc avs2 avs3 ",
         " mjpg mjpeg mj2 obu apv ismv nsv viv gxf cine ser dav kux ifv ivr ty mvi flm cdxl bik smk roq thp usm vqa moflex mods xmv cpk film hnm yop wve 4xm fli flc anm ",
     ),
     part(key!("影碟"), key!("影碟"), " ifo mpls "),
+    part(key!("终端录像"), key!("终端录像"), " cast ttyrec "),
 ];
 
 /// 音乐页的曲目列表里列出的类型。
@@ -91,7 +92,12 @@ pub const SOUND: &[Part] = &[
     part(
         key!("乐谱"),
         key!("乐谱"),
-        " musicxml mxl gp gp3 gp4 gp5 gtp ",
+        " musicxml mxl mscz mscx gp gp3 gp4 gp5 gtp ",
+    ),
+    part(
+        key!("音乐制作工程"),
+        key!("歌曲"),
+        " als rpp flp mmp mmpz aup3 aup ",
     ),
 ];
 
@@ -116,7 +122,7 @@ erf rwl x3f ",
     part(
         key!("矢量图"),
         key!("矢量图"),
-        " svgz emf wmf emz wmz cdr cgm wpg pct pict pic ",
+        " svgz emf wmf emz wmz cdr cdt cmx cgm wpg pct pict pic ",
     ),
     part(
         key!("其他格式"),
@@ -159,7 +165,7 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr uos ",
     part(
         key!("笔记、出版物和项目"),
         key!("文档"),
-        " one onetoc2 enex goodnotes sdocx apkg colpkg xopp xoj fdx fountain spmd fadein highland celtx pub indd indt idml idms icml sla mpp mpt mpx xer gan planner twb twbx ",
+        " one onetoc2 enex goodnotes sdocx rmdoc note apkg colpkg xopp xoj fdx fountain spmd fadein highland celtx scrivx pub indd indt idml idms icml sla mpp mpt mpx xer gan planner twb twbx ",
     ),
     part(
         key!("绘图和公式"),
@@ -185,37 +191,37 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
-3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d blend vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
-sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt \
+3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d blend ma vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt bbmodel \
 msh inp nas unv su2 cdb k ",
     ),
-    part(key!("Flash 动画"), key!("Flash 动画"), " swf "),
+    part(key!("Flash 动画"), key!("Flash 动画"), " swf fla xfl "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
     part(
         key!("分子和晶体"),
         key!("分子结构"),
-        " pdb pdbqt pqr cif mol mol2 sdf gro cml vasp gjf res cdxml cdx ",
+        " pdb pdbqt pqr cif bcif mmtf mol mol2 sdf gro cml vasp gjf res cdxml cdx ",
     ),
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch pcbdoc schdoc pcblib schlib vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
+        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch kicad_sym kicad_mod lbr pcbdoc schdoc pcblib schlib epro epro2 elibz elibz2 asc asy vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
 mmd mermaid eddx plt hpgl ",
     ),
     part(
         key!("地图和轨迹"),
         key!("地图"),
-        " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea grd ",
+        " kml kmz gpx shp geojson topojson gpkg mbtiles pmtiles osm pbf fgb mvt gml igc nmea grd wkt wkb e00 czml qgs qgz ",
     ),
     part(
         key!("文件类型", "字体"),
         key!("文件类型", "字体"),
-        " ttf otf ttc otc woff woff2 eot dfont pfb pfa ",
+        " ttf otf ttc otc woff woff2 eot dfont pfb pfa sfd glyphs glif ufoz ttx ",
     ),
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 edf ab1 scf ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 edf bdf hea vhdr mseed miniseed ms3 seed sac ab1 scf jdx dx jcamp spc spa spg xrdml brml xy xye chi mzml mzxml s1p s2p s3p s4p ",
     ),
     part(
         key!("打印和加工路径"),
@@ -227,12 +233,23 @@ mmd mermaid eddx plt hpgl ",
         key!("绣花图案"),
         " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
     ),
-    part(key!("矢量动画"), key!("矢量动画"), " lottie tgs "),
+    part(key!("矢量动画"), key!("矢量动画"), " lottie tgs svga "),
     part(
         key!("查找表和色彩配置"),
         key!("色彩配置文件"),
         " cube 3dl spi1d spi3d vlt cdl ccc clf icc icm ",
     ),
+    part(
+        key!("笔刷、渐变和色板"),
+        key!("预设"),
+        " abr csh acb aco gpl brush brushset swatches kpp ",
+    ),
+    part(
+        key!("剪辑工程"),
+        key!("剪辑工程"),
+        " prproj aep aepx otio edl fcpxml mlt kdenlive xges osp tscproj wlmp ",
+    ),
+    part(key!("游戏地图"), key!("游戏地图"), " ldtk tmj "),
 ];
 
 /// 文字类的文件自成一组：看小说、看代码时翻到下一个文字文件，看片时不会停在说明文件上。
@@ -240,12 +257,12 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz tex lyx bib ini ",
+        " txt text md markdown mdown mkd rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz ans ice cia xb tex ltx latex lyx ini ",
     ),
     part(
         key!("数据"),
         key!("数据"),
-        " csv tsv json jsonl xml yaml yml toml plist ipynb mlx ",
+        " csv tsv json jsonl bson cbor msgpack xml yaml yml toml plist ipynb mlx nb cdf ",
     ),
     part(
         key!("网页"),
@@ -255,22 +272,22 @@ pub const TEXT: &[Part] = &[
     part(
         key!("数据库和数据表"),
         key!("数据"),
-        " mdb accdb sqlite sqlite3 db3 dbf parquet feather arrow avro orc ",
+        " mdb accdb odb sqlite sqlite3 db3 dbf parquet feather arrow avro orc ",
     ),
     part(
         key!("统计软件的数据"),
         key!("数据"),
-        " sav zsav por dta sas7bdat xpt rds rda rdata ",
+        " sav zsav por dta sas7bdat xpt pzfx prism rds rda rdata ",
     ),
     part(
         key!("翻译文件和文献题录"),
         key!("数据"),
-        " po mo gmo xlf xliff sdlxliff mqxliff mxliff tmx resx resw strings ris enw nbib ciw ",
+        " po mo gmo xlf xliff sdlxliff mqxliff mxliff tmx resx resw strings ris bib enw nbib ciw ",
     ),
     part(
         key!("日志、证书和其他数据"),
         key!("数据"),
-        " evtx pcap pcapng cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx ged gedcom eaf textgrid ",
+        " evtx pcap pcapng cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx pt pth ckpt pkl pickle joblib ged gedcom eaf textgrid fa fasta fna faa fq fastq gff gff3 gtf bed bedgraph narrowpeak broadpeak sam bam ",
     ),
 ];
 
@@ -282,7 +299,7 @@ pub const LISTS: &[Part] = &[part(
 )];
 
 /// 不单独停的：字幕、播放列表，和打开主文件时一起读了的。
-const WITH: &str = "bup bdmv udf webvtt sts srv mpl2 \
+const WITH: &str = "bup bdmv udf webvtt sts srv mpl2 mks \
 shx prj cpg sbn sbx ids tfw mtl raw img bil bip bsq dat lbl mih vrt gdbtablx wal crc scr";
 
 /// 光盘映像：里面有影片的才列出来，也不登记成默认打开的，双击时系统会把它当光盘装上。

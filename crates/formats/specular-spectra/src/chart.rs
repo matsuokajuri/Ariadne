@@ -232,6 +232,8 @@ fn range(v: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 
 /// An axis spanning `lo..hi` in `a`'s direction.
 fn axis(a: &Axis, lo: f64, hi: f64) -> ChartAxis {
+    // Ends at or under zero have no place on a logarithmic one.
+    let log = a.log && lo > 0.0 && hi > lo;
     let (lo, hi) = if hi > lo {
         (lo, hi)
     } else {
@@ -244,6 +246,7 @@ fn axis(a: &Axis, lo: f64, hi: f64) -> ChartAxis {
         unit: a.unit.clone(),
         start,
         end,
+        log,
     }
 }
 
@@ -257,6 +260,7 @@ pub fn chart_of(plot: &Plot, frame: Rect) -> Chart {
             .iter()
             .flat_map(|g| [g.x_range.0, g.x_range.1].into_iter()),
     );
+    let xs = xs.filter(|v| !plot.x.log || *v > 0.0);
     let (mut x0, mut x1) = range(xs).unwrap_or((0.0, 1.0));
     if plot.traces.iter().any(|t| t.sticks) {
         let pad = if x1 > x0 { (x1 - x0) * 0.05 } else { 1.0 };

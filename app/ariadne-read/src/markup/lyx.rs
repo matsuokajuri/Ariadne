@@ -66,14 +66,15 @@ struct Lyx<'a, 't, 'd> {
 
 /// 一段里此刻的字样；写的时候照次序开、倒着关。
 #[derive(Clone, Default, PartialEq)]
-struct Look {
-    bold: bool,
-    slant: bool,
-    mono: bool,
-    small: bool,
-    under: bool,
-    strike: bool,
-    color: String,
+pub(super) struct Look {
+    pub bold: bool,
+    pub slant: bool,
+    pub mono: bool,
+    pub small: bool,
+    pub under: bool,
+    pub strike: bool,
+    /// 颜色的名字，或者 `#rrggbb`。
+    pub color: String,
 }
 
 impl Look {
@@ -100,13 +101,15 @@ impl Look {
         true
     }
 
-    fn write(&self, words: &str, out: &mut String) {
+    pub fn write(&self, words: &str, out: &mut String) {
         if words.is_empty() {
             return;
         }
         let color = Some(&*self.color).filter(|c| {
             !matches!(*c, "" | "none" | "inherit" | "default")
-                && c.chars().all(|c| c.is_ascii_alphabetic())
+                && c.trim_start_matches('#')
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric())
         });
         let mut ends = Vec::new();
         let mut open = |on: bool, tag: &str, attrs: &str| {

@@ -6,7 +6,7 @@
 //! `|KEY=VALUE`; a board keeps a storage per kind of object, most of them in binary records.
 
 mod board;
-mod paint;
+pub(crate) mod paint;
 mod sheet;
 #[cfg(test)]
 mod tests;

@@ -253,5 +253,22 @@ fn broken_files_are_told() {
     let e = scene(b"<eagle version=\"7\"><drawing>", &Limits::default()).unwrap_err();
     assert!(matches!(e, Error::Malformed(_)));
     let e = scene(&file("<library/>"), &Limits::default()).unwrap_err();
-    assert!(matches!(e, Error::Unsupported(_)));
+    assert!(matches!(e, Error::Malformed(_)));
+}
+
+#[test]
+fn a_library_has_a_page_per_part() {
+    let b = file(
+        r#"<library><packages><package name="R0603">
+<smd name="1" x="-0.8" y="0" dx="0.8" dy="0.9" layer="1"/>
+<text x="0" y="1" size="1.27" layer="25">&gt;NAME</text></package></packages>
+<symbols><symbol name="R"><wire x1="-2" y1="1" x2="2" y2="1" width="0.2" layer="94"/>
+<pin name="A" x="-7.62" y="0" visible="off" length="middle"/></symbol></symbols></library>"#,
+    );
+    assert_eq!(is_board(&b), Some(false));
+    let s = scene(&b, &Limits::default()).unwrap();
+    let names: Vec<_> = s.sheets.iter().map(|s| &*s.name).collect();
+    assert_eq!(names, ["R", "R0603"]);
+    assert_eq!(texts(&s, 1)[0].0, ">NAME");
+    assert_eq!(s.pcb.unwrap().components, 2);
 }

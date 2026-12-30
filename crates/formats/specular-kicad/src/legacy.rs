@@ -277,6 +277,70 @@ impl Library {
     }
 }
 
+/// A whole library `text` as KiCad 6 writes it, its symbols by name.
+pub fn library(text: &str) -> String {
+    let mut all = Library::default();
+    all.add(text);
+    let places = places(text);
+    let mut names: Vec<&String> = all.symbols.keys().collect();
+    names.sort_unstable();
+    let mut out = String::from("(kicad_symbol_lib (version 0)");
+    for n in names {
+        out += &format!("\n(symbol {}", quote(n));
+        if let Some((letter, own)) = places.get(n.as_str()) {
+            let shown = [("Reference", letter), ("Value", n)];
+            for ((name, s), at) in shown.into_iter().zip(own) {
+                out += &format!(" (property \"{name}\" {} {at})", quote(s));
+            }
+        }
+        out += &all.symbols[n];
+    }
+    out + ")"
+}
+
+/// By a symbol's name (aliases too): the letter of its reference, and where its reference and
+/// its value are and how they look.
+fn places(text: &str) -> HashMap<String, (String, Vec<String>)> {
+    let mut out = HashMap::new();
+    let mut names: Vec<String> = Vec::new();
+    let mut own = (String::new(), Vec::new());
+    for line in text.lines() {
+        let f = fields(line);
+        match f.first().map(String::as_str) {
+            Some("DEF") => {
+                names = f.get(1).cloned().into_iter().collect();
+                own = (f.get(2).cloned().unwrap_or_default(), Vec::new());
+            }
+            Some("ALIAS") => names.extend(f.iter().skip(1).cloned()),
+            Some("F0" | "F1") => {
+                let is = |i: usize, s: &str| f.get(i).is_some_and(|f| f == s);
+                let first = |i: usize| f.get(i).and_then(|s| s.chars().next());
+                own.1.push(format!(
+                    "(at {} {} {}) {}",
+                    mm(num(&f, 2)),
+                    mm(num(&f, 3)),
+                    if is(5, "V") { 90 } else { 0 },
+                    effects(
+                        num(&f, 4),
+                        false,
+                        false,
+                        &justify(first(7), first(8)),
+                        is(6, "I")
+                    ),
+                ));
+            }
+            Some("ENDDEF") => {
+                for n in names.drain(..) {
+                    let n = n.trim_start_matches('~').to_owned();
+                    out.entry(n).or_insert_with(|| own.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// One line of a symbol's drawing, as a sub-symbol of its unit and body style.
 fn draw(line: &str, out: &mut String) {
     let f = fields(line);

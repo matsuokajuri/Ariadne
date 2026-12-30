@@ -8,6 +8,7 @@ use specular_core::Source;
 use specular_decode::DecodeError;
 
 use super::{Datum, Made, Records, extent};
+use crate::markup::latex::bib;
 use crate::office::xml::{El, parse};
 
 /// 全在内存里的一张表。
@@ -70,6 +71,7 @@ pub fn is(ext: &str) -> bool {
             | "resw"
             | "strings"
             | "ris"
+            | "bib"
             | "enw"
             | "nbib"
             | "ciw"
@@ -103,6 +105,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Option<Made> {
         "po" | "pot" => ("PO", one(po(&text)?, pair_heads())),
         "strings" => ("Strings", one(strings(&text)?, named_heads())),
         "ris" => ("RIS", one(ris(&text)?, paper_heads())),
+        "bib" => ("BibTeX", one(bibtex(&text)?, keyed_heads())),
         "enw" => ("EndNote", one(enw(&text)?, paper_heads())),
         "nbib" => ("PubMed", one(nbib(&text)?, paper_heads())),
         "ciw" => ("Web of Science", one(ciw(&text)?, paper_heads())),
@@ -561,6 +564,55 @@ fn paper_heads() -> Vec<&'static str> {
         t!("关键词"),
         t!("摘要"),
     ]
+}
+
+/// 前面多一列引用时写的键。
+fn keyed_heads() -> Vec<&'static str> {
+    let mut all = vec![t!("引用键")];
+    all.extend(paper_heads());
+    all
+}
+
+/// `@article{键, …}` 的文献库；一条也没有的当作文字。
+fn bibtex(text: &str) -> Option<Vec<Vec<Datum>>> {
+    let all = bib::read(text);
+    (!all.is_empty()).then(|| {
+        all.iter()
+            .map(|e| {
+                let get = |n: &str| bib::plain(e.get(n).unwrap_or(""));
+                let any = |all: &[&str]| all.iter().map(|n| get(n)).find(|v| !v.is_empty());
+                let people = e.people().into_iter().map(|(last, first)| {
+                    let (last, first) = (bib::plain(&last), bib::plain(&first));
+                    match first.is_empty() {
+                        true => last,
+                        false => format!("{last}, {first}"),
+                    }
+                });
+                let paper = Paper {
+                    title: get("title"),
+                    people: people.collect(),
+                    year: bib::plain(&e.year()),
+                    place: any(&["journal", "journaltitle", "booktitle"]).unwrap_or_default(),
+                    press: any(&["publisher", "school", "institution", "howpublished"])
+                        .unwrap_or_default(),
+                    volume: get("volume"),
+                    issue: get("number"),
+                    pages: [get("pages"), String::new()],
+                    kind: match &*e.kind {
+                        "incollection" | "inbook" => t!("图书章节"),
+                        k => kind(k),
+                    },
+                    doi: get("doi"),
+                    link: get("url"),
+                    keys: any(&["keywords", "keyword"]).into_iter().collect(),
+                    about: get("abstract"),
+                };
+                let mut row = vec![Datum::text(e.key.clone())];
+                row.extend(paper.row());
+                row
+            })
+            .collect()
+    })
 }
 
 /// 一篇文献。

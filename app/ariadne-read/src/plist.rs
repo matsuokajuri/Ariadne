@@ -119,6 +119,119 @@ struct Binary<'a> {
     bytes: usize,
 }
 
+// ───────────── 早先的写法 ─────────────
+
+/// NeXT 时代的写法：`{ 名字 = 值; }`、`( 一, 二 )`、`<十六进制>`，别的都是文字。
+pub fn old(text: &str) -> Option<Value> {
+    let mut left = MOST * 20;
+    let mut at = text.trim_start_matches('\u{feff}');
+    old_value(&mut at, 0, &mut left)
+}
+
+fn old_gap(at: &mut &str) {
+    loop {
+        *at = at.trim_start();
+        if let Some(r) = at.strip_prefix("//") {
+            *at = r.split_once('\n').map_or("", |r| r.1);
+        } else if let Some(r) = at.strip_prefix("/*") {
+            *at = r.split_once("*/").map_or("", |r| r.1);
+        } else {
+            return;
+        }
+    }
+}
+
+fn old_value(at: &mut &str, deep: usize, left: &mut usize) -> Option<Value> {
+    old_gap(at);
+    if deep > DEEPEST || *left == 0 {
+        return None;
+    }
+    *left -= 1;
+    let next = |at: &mut &str, c: char| {
+        old_gap(at);
+        let rest = at.strip_prefix(c);
+        *at = rest.unwrap_or(at);
+        rest.is_some()
+    };
+    match at.chars().next()? {
+        '{' => {
+            *at = &at[1..];
+            let mut all = Vec::new();
+            while !next(at, '}') {
+                let Value::Text(k) = old_value(at, deep + 1, left)? else {
+                    return None;
+                };
+                if !next(at, '=') {
+                    return None;
+                }
+                all.push((k, old_value(at, deep + 1, left)?));
+                next(at, ';');
+            }
+            Some(Value::Dict(all))
+        }
+        '(' => {
+            *at = &at[1..];
+            let mut all = Vec::new();
+            while !next(at, ')') {
+                all.push(old_value(at, deep + 1, left)?);
+                next(at, ',');
+            }
+            Some(Value::List(all))
+        }
+        '<' => {
+            let (own, rest) = at[1..].split_once('>')?;
+            *at = rest;
+            let own: Vec<u8> = own.bytes().filter(u8::is_ascii_hexdigit).collect();
+            let pair = |p: &[u8; 2]| {
+                let one = |c: u8| (c as char).to_digit(16).unwrap_or(0) as u8;
+                one(p[0]) << 4 | one(p[1])
+            };
+            Some(Value::Data(
+                own.as_chunks::<2>().0.iter().map(pair).collect(),
+            ))
+        }
+        q @ ('"' | '\'') => {
+            let mut out = String::new();
+            let mut all = at.char_indices().skip(1);
+            while let Some((i, c)) = all.next() {
+                if c == q {
+                    *at = &at[i + 1..];
+                    return Some(Value::Text(out));
+                }
+                if c != '\\' {
+                    out.push(c);
+                    continue;
+                }
+                match all.next()?.1 {
+                    'n' => out.push('\n'),
+                    't' => out.push('\t'),
+                    'r' => out.push('\r'),
+                    'U' => {
+                        let hex: String = all.by_ref().take(4).map(|c| c.1).collect();
+                        let own = u32::from_str_radix(&hex, 16).ok();
+                        out.push(own.and_then(char::from_u32).unwrap_or('\u{fffd}'));
+                    }
+                    c @ '0'..='7' => {
+                        let more = all.by_ref().take(2).filter_map(|c| c.1.to_digit(8));
+                        let own = more.fold(c.to_digit(8)?, |a, d| a * 8 + d);
+                        out.push(char::from_u32(own).unwrap_or('\u{fffd}'));
+                    }
+                    c => out.push(c),
+                }
+            }
+            None
+        }
+        _ => {
+            let end = at.find(|c: char| {
+                c.is_whitespace() || matches!(c, ';' | ',' | '=' | ')' | '}' | '(' | '{' | '"')
+            });
+            let (own, rest) = at.split_at(end.unwrap_or(at.len()));
+            *at = rest;
+            (!own.is_empty()).then(|| Value::Text(own.to_owned()))
+        }
+    }
+}
+
 fn number(b: &[u8]) -> u64 {
     b.iter().fold(0, |n, c| n << 8 | u64::from(*c))
 }

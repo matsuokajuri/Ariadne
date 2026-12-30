@@ -391,6 +391,8 @@ impl Decoder for SwfDecoder {
             "Flash movie (SWF {}, {} compression), first of {} frames at {} fps",
             f.version, f.compression, f.frame_count, f.frame_rate
         )];
+        let (w, h) = m.page.size;
+        parts.push(format!("stage {w:.0}x{h:.0}"));
         let mut held = Vec::new();
         for (n, what) in [
             (f.shapes, "shapes"),

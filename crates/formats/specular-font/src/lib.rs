@@ -18,6 +18,7 @@ mod bitmap;
 mod cff;
 mod cmap;
 mod colr;
+mod draft;
 mod face;
 mod glyf;
 mod names_std;
@@ -33,6 +34,7 @@ use std::sync::Arc;
 pub use bitmap::{
     BitmapFont, BitmapGlyph, BitmapKind, open_bitmap, sheet, sheet_size, sniff_bitmap,
 };
+pub use draft::{Draft, DraftGlyph};
 pub use face::{
     Axis, Colour, Embedding, Face, Instance, Metrics, Names, OutlineKind, Outliner, Permission,
 };

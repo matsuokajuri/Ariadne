@@ -33,7 +33,7 @@ use std::sync::atomic::AtomicI64;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use ariadne_read::{Facts, Window};
+use ariadne_read::Facts;
 use slint::platform::Key;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel, Weak};
@@ -51,7 +51,7 @@ use crate::glide::Glide;
 use crate::gpu::{self, Gpu};
 use crate::input::{self, Act, Wheel};
 use crate::keys;
-use crate::loader::{self, Fail, Job, Loaded, Song};
+use crate::loader::{self, Fail, Job, Loaded, Shade, Song};
 use crate::lyrics::Words;
 use crate::memory::{self, Left, Memory, Style};
 use crate::notes::{self, Notes};
@@ -104,7 +104,11 @@ enum Reply {
     /// 信息面板。
     Facts(u64, Vec<Facts>),
     /// 这一幅的原始数值，给指着的地方报数用。
-    Values(u64, Arc<dyn specular_decode::Session>, ariadne_read::Values),
+    Values(
+        u64,
+        Arc<dyn specular_decode::Session>,
+        Option<ariadne_read::Values>,
+    ),
     /// 文件里自己写着的标题和说明，念给用屏幕阅读器的人听。
     Told(u64, Vec<String>),
     /// 批注说的是原文里的哪些字。
@@ -140,6 +144,10 @@ enum Pick {
     Thick,
     /// MIDI 的一个声部。
     Channel(u8),
+    /// 画在图像上面的标注、坐标网格……
+    Over(ariadne_read::bearings::Over),
+    /// 图像四边的坐标轴。
+    Axes,
 }
 
 /// 正拖着卷帘。
@@ -247,8 +255,8 @@ pub struct App {
     /// 自己一层层往下放。
     cine: bool,
     /// 换过的明暗窗口；画面上的是照哪个画的。
-    shade: Option<Window>,
-    drawn: Option<Window>,
+    shade: Option<Shade>,
+    drawn: Option<Shade>,
     /// 转台上一次转是什么时候。
     spinning: Option<Instant>,
     /// 量尺的两头，按画面的几分之几记。
@@ -258,6 +266,7 @@ pub struct App {
     /// 正拖着量尺：从窗口里哪儿开始，走了多远。
     ruling: Option<((f32, f32), (f32, f32))>,
     probe: probe::Probe,
+    overs: probe::Overs,
     pressed: (f32, f32),
     hand: fingers::Hand,
     /// 按下时按着 Shift：接着原来的选。
@@ -469,6 +478,7 @@ impl App {
                 plan: None,
                 ruling: None,
                 probe: probe::Probe::default(),
+                overs: probe::Overs::default(),
                 pressed: (0.0, 0.0),
                 hand: fingers::Hand::default(),
                 more: false,
@@ -860,7 +870,9 @@ impl App {
         side.set_ruler(false);
         side.set_ruler_shown(false);
         side.set_scale_w(0.0);
+        side.set_axes(crate::Leaf::default());
         self.drop_probe();
+        self.drop_overs();
     }
 
     fn finish_jobs(&mut self) {
@@ -1325,7 +1337,7 @@ impl App {
             // 只在放映时有。
             Act::Blank(_) => {}
             Act::Rail => self.toggle_rail(),
-            Act::Panel => self.toggle_panel(desk::panel(self.desk())),
+            Act::Panel => self.toggle_panel(self.own_panel()),
             Act::Info => self.toggle_panel(1),
             Act::Rotate => self.rotate(),
             Act::Ruler => self.toggle_ruler(),

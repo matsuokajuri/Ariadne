@@ -1,4 +1,5 @@
-//! 只有原来的软件才放得出来的音乐和影片：看出是哪家加密的，告诉用户。不解密。
+//! 只有原来的软件才打得开的：看出是哪家加密的音乐和影片，或者哪个软件没有公开的格式，
+//! 告诉用户。不解密。
 
 use specular_decode::DecodeError;
 
@@ -32,6 +33,10 @@ fn by(ext: &str, head: &[u8]) -> Option<&'static str> {
 }
 
 pub fn why(ext: &str, b: &[u8]) -> Option<DecodeError> {
+    // 证书连同私钥：打开要密码。
+    if matches!(ext, "p12" | "pfx") && b.starts_with(&[0x30]) {
+        return Some(crate::told(t!("文件保存证书和私钥，受密码保护，无法显示")));
+    }
     let name = by(ext, &b[..b.len().min(64)])?;
     Some(crate::told(tf!(
         "文件由 {name} 加密，仅可在该软件中播放",
@@ -39,12 +44,49 @@ pub fn why(ext: &str, b: &[u8]) -> Option<DecodeError> {
     )))
 }
 
+/// 没有公开、也没有人写过读法的格式，是哪个软件的。谁都没认出来时才问这里。
+pub fn whose(path: &std::path::Path) -> Option<DecodeError> {
+    let name = match crate::extension(path).as_str() {
+        "pzf" => "GraphPad Prism",
+        "opj" | "opju" => "Origin",
+        "ceb" | "cebx" => t!("方正 Apabi"),
+        "jtd" | "jtt" | "jtdc" => t!("一太郎"),
+        "qxd" | "qxp" | "qxt" => "QuarkXPress",
+        "p65" | "pm6" | "pm5" | "pmd" | "pt6" => "Adobe PageMaker",
+        "fh" | "fh4" | "fh5" | "fh7" | "fh8" | "fh9" | "fh10" | "fh11" => "FreeHand",
+        "mb" => "Maya",
+        "c4d" => "Cinema 4D",
+        "ztl" | "zpr" => "ZBrush",
+        "hip" | "hiplc" | "hipnc" => "Houdini",
+        "x_t" | "x_b" => "Parasolid",
+        "veg" | "vf" => "VEGAS Pro",
+        "camproj" | "camrec" => "Camtasia",
+        "prel" => "Adobe Premiere Elements",
+        "sib" => "Sibelius",
+        "musx" => "Finale",
+        "cpr" => "Cubase",
+        "ptx" | "ptf" => "Pro Tools",
+        "cwp" => "Cakewalk",
+        "npr" => "Nuendo",
+        "nrg" => "Nero",
+        "ecw" => "ECW",
+        "sid" => "MrSID",
+        "braw" => "Blackmagic RAW",
+        "r3d" => "REDCODE RAW",
+        "lit" => "Microsoft Reader",
+        "afdesign" | "afphoto" | "afpub" | "af" => "Affinity",
+        "sai2" => "PaintTool SAI 2",
+        _ => return None,
+    };
+    Some(crate::told(tf!("不支持 {name} 的专有格式", name)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn whose() {
+    fn by_whom() {
         assert_eq!(by("ncm", b"CTENFDAM\x01"), Some("网易云音乐"));
         assert_eq!(by("mflac", b"\x12\x34\x56\x78\x9a"), Some("QQ 音乐"));
         assert_eq!(by("mflac", b"fLaC\0\0\0\x22"), None);
@@ -53,5 +95,6 @@ mod tests {
         assert_eq!(by("flac", b"fLaC"), None);
         assert_eq!(by("", b""), None);
         assert!(why("ncm", b"CTENFDAM").is_some());
+        assert!(whose("甲.PZF".as_ref()).is_some() && whose("甲.xyz".as_ref()).is_none());
     }
 }

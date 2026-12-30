@@ -10,13 +10,17 @@
 //! ([`legacy`]), and so are the boards of before S-expressions ([`legacy_board`]).
 //!
 //! EAGLE's boards and schematics go by the same extensions and are read here too
-//! ([`eagle`]); Altium Designer's boards, schematics and libraries too ([`altium`]).
+//! ([`eagle`]); Altium Designer's boards, schematics and libraries too ([`altium`]), and
+//! those of EasyEDA, the standard edition and the professional one ([`easyeda`]).
 
 pub mod altium;
 pub mod eagle;
+pub mod easyeda;
 pub mod geom;
 pub mod legacy;
 pub mod legacy_board;
+pub mod library;
+pub mod ltspice;
 pub mod pcb;
 pub mod sch;
 pub mod sexpr;
@@ -68,15 +72,17 @@ fn skip_ws(head: &[u8]) -> &[u8] {
     &head[n..]
 }
 
-/// Whether `head` (the start of a file) is a KiCad S-expression board.
+/// Whether `head` (the start of a file) is a KiCad S-expression board, or a footprint.
 pub fn is_kicad_pcb(head: &[u8]) -> bool {
-    starts_with_token(skip_ws(head), b"(kicad_pcb")
+    starts_with_token(skip_ws(head), b"(kicad_pcb") || library::is_footprint(head)
 }
 
-/// Whether `head` is a KiCad schematic, KiCad 5's own format included.
+/// Whether `head` is a KiCad schematic or symbol library, KiCad 5's own formats included.
 pub fn is_kicad_sch(head: &[u8]) -> bool {
     let s = skip_ws(head);
-    starts_with_token(s, b"(kicad_sch") || s.starts_with(b"EESchema Schematic File")
+    starts_with_token(s, b"(kicad_sch")
+        || s.starts_with(b"EESchema Schematic File")
+        || library::is_symbols(head)
 }
 
 fn starts_with_token(s: &[u8], tok: &[u8]) -> bool {
@@ -99,7 +105,7 @@ pub fn head_version(head: &[u8]) -> Option<u64> {
 }
 
 /// What a file of before S-expressions is: `EESchema Schematic File` schematics and
-/// `PCBNEW-BOARD` boards, which are read, and symbol libraries, which are not.
+/// `PCBNEW-BOARD` boards, and symbol libraries.
 pub fn legacy_kind(head: &[u8]) -> Option<&'static str> {
     let s = skip_ws(head);
     if s.starts_with(b"PCBNEW-BOARD") {

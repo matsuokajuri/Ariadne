@@ -203,6 +203,8 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("pspframe", Some("image/x-paintshoppro")),
     ("pspmask", Some("image/x-paintshoppro")),
     ("cdr", Some("application/vnd.corel-draw")),
+    // Its templates.
+    ("cdt", Some("application/vnd.corel-draw")),
     // Clip Studio Paint: not in shared-MIME-info.
     ("clip", Some("application/x-clip-studio")),
     // Visio (shared-MIME-info names); `.vst` is a Targa extension here.
@@ -757,6 +759,12 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("pcblib", None),
     ("schdoc", None),
     ("schlib", None),
+    // Libraries of symbols and footprints: KiCad's, and Eagle's of both.
+    ("kicad_sym", None),
+    ("kicad_mod", None),
+    ("lbr", None),
+    // LTspice symbols; its schematics are `.asc`, the name of grids and of PGP armour too.
+    ("asy", None),
     // IPC-2581 (Cadence's `.cvg`; other tools write `.xml`, recognised by content). No
     // registered type; the package declares it with the root-element magic. ODB++ jobs are
     // folders or archives, recognised by their paths, not by a name of their own.
@@ -769,6 +777,15 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("jcm", Some("chemical/x-jcamp-dx")),
     ("jcamp", Some("chemical/x-jcamp-dx")),
     ("spc", None),
+    // Touchstone network parameters.
+    ("s1p", None),
+    ("s2p", None),
+    ("s3p", None),
+    ("s4p", None),
+    ("s5p", None),
+    ("s6p", None),
+    ("s7p", None),
+    ("s8p", None),
     ("mzml", Some("application/x-mzml")),
     ("mzxml", Some("application/x-mzxml")),
     // Whole-file gzip, as PRIDE and MassIVE serve them: the type by name, as for FITS.

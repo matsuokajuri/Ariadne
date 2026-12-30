@@ -767,6 +767,102 @@ msgstr "Stereo"
 msgid "{n} 声道"
 msgstr "{n} kênh"
 
+#: ariadne-read/src/facts.rs
+msgid "封装的文档"
+msgstr "Tài liệu được đóng gói"
+
+#: ariadne-read/src/facts.rs
+msgid "检查类型"
+msgstr "Loại kiểm tra"
+
+#: ariadne-read/src/facts.rs
+msgid "检查说明"
+msgstr "Mô tả kiểm tra"
+
+#: ariadne-read/src/facts.rs
+msgid "序列说明"
+msgstr "Mô tả chuỗi ảnh"
+
+#: ariadne-read/src/facts.rs
+msgid "神经影像"
+msgstr "Hình ảnh thần kinh"
+
+#: ariadne-read/src/facts.rs
+msgid "脑表面"
+msgstr "Bề mặt não"
+
+#: ariadne-read/src/facts.rs
+msgid "分区标签"
+msgstr "Nhãn vùng"
+
+#: ariadne-read/src/facts.rs
+msgid "表面上的数值"
+msgstr "Giá trị trên bề mặt"
+
+#: ariadne-read/src/facts.rs
+msgid "脑结构"
+msgstr "Cấu trúc não"
+
+#: ariadne-read/src/facts.rs
+msgid "表面形态"
+msgstr "Hình dạng bề mặt"
+
+#: ariadne-read/src/facts.rs
+msgid "数据含义"
+msgstr "Ý nghĩa dữ liệu"
+
+#: ariadne-read/src/facts.rs
+msgid "坐标空间"
+msgstr "Không gian tọa độ"
+
+#: ariadne-read/src/facts.rs
+msgid "所在的脑表面文件"
+msgstr "Tệp bề mặt não tương ứng"
+
+#: ariadne-read/src/facts.rs
+msgid "图的数量"
+msgstr "Số bản đồ"
+
+#: ariadne-read/src/facts.rs
+msgid "时间序列"
+msgstr "Chuỗi thời gian"
+
+#: ariadne-read/src/facts.rs
+msgid "脑区"
+msgstr "Vùng não"
+
+#: ariadne-read/src/facts.rs
+msgid "体素"
+msgstr "Voxel"
+
+#: ariadne-read/src/facts.rs
+msgid "平均长度"
+msgstr "Chiều dài trung bình"
+
+#: ariadne-read/src/facts.rs
+msgid "步长"
+msgstr "Độ dài bước"
+
+#: ariadne-read/src/facts.rs
+msgid "体素大小"
+msgstr "Kích thước voxel"
+
+#: ariadne-read/src/facts.rs
+msgid "每点的数值"
+msgstr "Giá trị mỗi điểm"
+
+#: ariadne-read/src/facts.rs
+msgid "每条的数值"
+msgstr "Giá trị mỗi sợi"
+
+#: ariadne-read/src/facts.rs
+msgid "显示的纤维"
+msgstr "Sợi được hiển thị"
+
+#: ariadne-read/src/facts.rs
+msgid "未找到以下结构的脑表面文件，对应的数值未显示：{names}"
+msgstr "Không tìm thấy tệp bề mặt não của các cấu trúc sau nên giá trị tương ứng không được hiển thị: {names}"
+
 #: ariadne-read/src/flash.rs
 msgid "Microsoft Edge 已意外退出"
 msgstr "Microsoft Edge đã đóng đột ngột"
@@ -1768,6 +1864,14 @@ msgstr "phần tử bị hỏng"
 msgctxt "未显示的内容"
 msgid "标签"
 msgstr "thẻ"
+
+#: ariadne-read/src/lib.rs
+msgid "{name}（相位）"
+msgstr "{name} (pha)"
+
+#: ariadne-read/src/lib.rs
+msgid "全部曲线"
+msgstr "Tất cả đường cong"
 
 #: ariadne-read/src/links.rs
 msgid "结束放映"
@@ -2998,6 +3102,30 @@ msgstr "Đường cong có vát cạnh hoặc thu nhỏ chưa được thể hi�
 msgid "以单一颜色显示的程序化材质：{n}"
 msgstr "Vật liệu thủ tục được hiển thị bằng một màu: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "噪声系数未显示"
+msgstr "Hệ số nhiễu không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "部分数据未通过校验，文件可能已损坏"
+msgstr "Một số dữ liệu không qua được kiểm tra; tệp có thể bị hỏng"
+
+#: ariadne-read/src/partial.rs
+msgid "仅保存建模历史、未显示的物体：{n}"
+msgstr "Đối tượng chỉ được lưu dưới dạng lịch sử dựng hình, không hiển thị: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未加载的引用场景：{n}"
+msgstr "Cảnh tham chiếu chưa được tải: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未按修剪边界显示的曲面：{n}"
+msgstr "Bề mặt hiển thị không theo đường cắt: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的面内孔洞：{n}"
+msgstr "Lỗ bên trong mặt không hiển thị: {n}"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Dữ liệu hình ảnh không đầy đủ"
@@ -3112,6 +3240,10 @@ msgctxt "切面"
 msgid "帧"
 msgstr "Khung hình"
 
+#: ariadne-read/src/slices.rs
+msgid "{value}（标志位 {bits}）"
+msgstr "{value} (bit cờ {bits})"
+
 #: ariadne-read/src/solid/iges.rs
 msgid "{n} 个面的类型不受支持，未显示"
 msgstr "{n} mặt thuộc loại không được hỗ trợ nên không được hiển thị"
@@ -3123,6 +3255,10 @@ msgstr "{n} mặt có đường biên không hợp lệ nên không được hi�
 #: ariadne-read/src/solid/mod.rs
 msgid "文件不包含可显示的面，仅有线、点或说明文字"
 msgstr "Tệp không chứa mặt nào có thể hiển thị, chỉ có đường, điểm hoặc văn bản"
+
+#: ariadne-read/src/solid/mod.rs
+msgid "尺寸和公差"
+msgstr "Kích thước và dung sai"
 
 #: ariadne-read/src/web.rs
 msgid "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）"
@@ -3547,6 +3683,10 @@ msgstr "{n} km"
 #: ariadne/src/app/look.rs
 msgid "显示线宽"
 msgstr "Hiển thị độ dày nét"
+
+#: ariadne/src/app/look.rs
+msgid "坐标轴"
+msgstr "Trục tọa độ"
 
 #: ariadne/src/app/options.rs
 msgid "平直"
@@ -4314,6 +4454,14 @@ msgstr "Dữ liệu y tế, thiên văn và hiển vi"
 msgid "程序已不存在"
 msgstr "Chương trình không còn tồn tại"
 
+#: ariadne/src/editors.rs
+msgid "音乐制作工程"
+msgstr "Dự án sản xuất nhạc"
+
+#: ariadne/src/editors.rs
+msgid "笔刷、渐变和色板"
+msgstr "Cọ, dải màu và mẫu màu"
+
 #: ariadne/src/files.rs
 msgid "常用格式"
 msgstr "Định dạng thông dụng"
@@ -4433,6 +4581,10 @@ msgstr "Bản nhạc"
 #: ariadne/src/files.rs
 msgid "日志、证书和其他数据"
 msgstr "Nhật ký, chứng chỉ và dữ liệu khác"
+
+#: ariadne/src/files.rs
+msgid "游戏地图"
+msgstr "Bản đồ trò chơi"
 
 #: ariadne/src/gpu.rs
 msgid "没有可用的显卡"
@@ -6953,6 +7105,14 @@ msgstr "Sao chép văn bản"
 msgid "剖切位置"
 msgstr "Vị trí mặt cắt"
 
+#: ariadne/ui/app.slint
+msgid "叠加内容"
+msgstr "Lớp phủ"
+
+#: ariadne/ui/app.slint
+msgid "光照"
+msgstr "Chiếu sáng"
+
 #: ariadne/ui/desks.slint
 msgid "显示方式"
 msgstr "Kiểu hiển thị"
@@ -6988,6 +7148,14 @@ msgstr "Lát cắt hiện tại"
 #: ariadne/ui/desks.slint
 msgid "倍速"
 msgstr "Tốc độ phát"
+
+#: ariadne/ui/desks.slint
+msgid "光源方位"
+msgstr "Hướng nguồn sáng"
+
+#: ariadne/ui/desks.slint
+msgid "光源高度"
+msgstr "Độ cao nguồn sáng"
 
 #: ariadne/ui/pages.slint
 msgid "曲目"
@@ -7554,6 +7722,10 @@ msgstr "{n} phần dùng cú pháp không được hỗ trợ và được hiể
 msgid "{n} 个引入的文件未找到，内容未显示"
 msgstr "Không tìm thấy {n} tệp được chèn; nội dung không được hiển thị"
 
+#: ariadne-read/src/markup/mod.rs
+msgid "{n} 种命令不受支持，仅显示其中的文字"
+msgstr "{n} lệnh không được hỗ trợ; chỉ hiển thị văn bản bên trong"
+
 #: ariadne-read/src/office/prose/abw.rs
 msgid "［对象］"
 msgstr "[Đối tượng]"
@@ -8115,6 +8287,10 @@ msgstr "Bằng sáng chế"
 msgid "图书"
 msgstr "Sách"
 
+#: ariadne-read/src/office/records/pairs.rs
+msgid "引用键"
+msgstr "Khóa trích dẫn"
+
 #: ariadne-read/src/office/sdocx/mod.rs
 msgid "文字按近似的位置排列"
 msgstr "Văn bản được đặt ở vị trí gần đúng"
@@ -8154,6 +8330,22 @@ msgstr "Tencent Video"
 #: ariadne-read/src/sealed.rs
 msgid "优酷"
 msgstr "Youku"
+
+#: ariadne-read/src/sealed.rs
+msgid "文件保存证书和私钥，受密码保护，无法显示"
+msgstr "Tệp chứa chứng chỉ và khóa riêng được bảo vệ bằng mật khẩu, không thể hiển thị"
+
+#: ariadne-read/src/sealed.rs
+msgid "方正 Apabi"
+msgstr "Founder Apabi"
+
+#: ariadne-read/src/sealed.rs
+msgid "一太郎"
+msgstr "Ichitaro"
+
+#: ariadne-read/src/sealed.rs
+msgid "不支持 {name} 的专有格式"
+msgstr "Không hỗ trợ định dạng độc quyền của {name}"
 
 #: ariadne-read/src/office/records/anki/mod.rs
 msgid "笔记较多，以表格显示，不显示卡片样式和图片"
@@ -8665,3 +8857,1233 @@ msgstr "Số bazơ"
 #: ariadne-read/src/waves/trace.rs
 msgid "测序峰图，{n} 个碱基"
 msgstr "Sắc ký đồ giải trình tự, {n} bazơ"
+
+#: ariadne-read/src/bearings.rs
+msgid "赤经 {ra}  赤纬 {dec}"
+msgstr "Xích kinh {ra}  Xích vĩ {dec}"
+
+#: ariadne-read/src/bearings.rs
+msgid "经度 {lon}  纬度 {lat}"
+msgstr "Kinh độ {lon}  Vĩ độ {lat}"
+
+#: ariadne-read/src/bearings.rs
+msgid "主测线 {n}"
+msgstr "Tuyến dọc {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线 {n}"
+msgstr "Tuyến ngang {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "联络测线"
+msgstr "Tuyến ngang"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道 {n}"
+msgstr "Mạch địa chấn {n}"
+
+#: ariadne-read/src/bearings.rs
+msgid "地震道"
+msgstr "Mạch địa chấn"
+
+#: ariadne-read/src/bearings.rs
+msgid "此处无数据"
+msgstr "Không có dữ liệu tại đây"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度 {value}"
+msgstr "Độ sâu {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "时间 {value}"
+msgstr "Thời gian {value}"
+
+#: ariadne-read/src/bearings.rs
+msgid "深度"
+msgstr "Độ sâu"
+
+#: ariadne-read/src/bearings.rs
+msgid "无数据"
+msgstr "Không có dữ liệu"
+
+#: ariadne-read/src/bearings.rs
+msgid "饱和或缺陷像素"
+msgstr "Điểm ảnh bão hòa hoặc lỗi"
+
+#: ariadne-read/src/bearings.rs
+msgid "暗区"
+msgstr "Vùng tối"
+
+#: ariadne-read/src/bearings.rs
+msgid "云影"
+msgstr "Bóng mây"
+
+#: ariadne-read/src/bearings.rs
+msgid "植被"
+msgstr "Thảm thực vật"
+
+#: ariadne-read/src/bearings.rs
+msgid "无植被"
+msgstr "Không có thảm thực vật"
+
+#: ariadne-read/src/bearings.rs
+msgid "水体"
+msgstr "Mặt nước"
+
+#: ariadne-read/src/bearings.rs
+msgid "未分类"
+msgstr "Chưa phân loại"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（中等概率）"
+msgstr "Mây (xác suất trung bình)"
+
+#: ariadne-read/src/bearings.rs
+msgid "云（高概率）"
+msgstr "Mây (xác suất cao)"
+
+#: ariadne-read/src/bearings.rs
+msgid "薄卷云"
+msgstr "Mây ti mỏng"
+
+#: ariadne-read/src/bearings.rs
+msgid "雪或冰"
+msgstr "Tuyết hoặc băng"
+
+#: ariadne-read/src/bearings.rs
+msgid "晴空"
+msgstr "Quang mây"
+
+#: ariadne-read/src/bearings.rs
+msgid "厚云"
+msgstr "Mây dày"
+
+#: ariadne-read/src/bearings.rs
+msgid "标注"
+msgstr "Chú thích"
+
+#: ariadne-read/src/bearings.rs
+msgid "坐标网格"
+msgstr "Lưới tọa độ"
+
+#: ariadne-read/src/bearings.rs
+msgid "分辨率环"
+msgstr "Vòng phân giải"
+
+#: ariadne-read/src/bearings.rs
+msgid "网格边线"
+msgstr "Cạnh lưới"
+
+#: ariadne-read/src/lights.rs
+msgid "原始色彩"
+msgstr "Màu gốc"
+
+#: ariadne-read/src/lights.rs
+msgid "镜面高光"
+msgstr "Vệt sáng phản chiếu"
+
+#: ariadne-read/src/lights.rs
+msgid "增强起伏"
+msgstr "Tăng cường độ nổi"
+
+#: ariadne-read/src/lights.rs
+msgid "表面朝向"
+msgstr "Hướng bề mặt"
+
+#: ariadne-read/src/solid/step.rs
+msgid "{n} 处文字标注未显示"
+msgstr "{n} chú thích văn bản không được hiển thị"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "直线度"
+msgstr "Độ thẳng"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平面度"
+msgstr "Độ phẳng"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆度"
+msgstr "Độ tròn"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆柱度"
+msgstr "Độ trụ"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "线轮廓度"
+msgstr "Biên dạng đường"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "面轮廓度"
+msgstr "Biên dạng bề mặt"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "倾斜度"
+msgstr "Độ nghiêng"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "垂直度"
+msgstr "Độ vuông góc"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "平行度"
+msgstr "Độ song song"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "位置度"
+msgstr "Độ vị trí"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同轴度"
+msgstr "Độ đồng trục"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "同心度"
+msgstr "Độ đồng tâm"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "对称度"
+msgstr "Độ đối xứng"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "圆跳动"
+msgstr "Độ đảo hướng tròn"
+
+#: ariadne-read/src/solid/tolerances.rs
+msgid "全跳动"
+msgstr "Độ đảo toàn phần"
+
+#: ariadne-read/src/spectra.rs
+msgid "波数"
+msgstr "Số sóng"
+
+#: ariadne-read/src/spectra.rs
+msgid "波长"
+msgstr "Bước sóng"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼位移"
+msgstr "Độ dịch chuyển Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移"
+msgstr "Độ dịch chuyển hóa học"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间"
+msgstr "Thời gian lưu"
+
+#: ariadne-read/src/spectra.rs
+msgid "能量"
+msgstr "Năng lượng"
+
+#: ariadne-read/src/spectra.rs
+msgid "角度"
+msgstr "Góc"
+
+#: ariadne-read/src/spectra.rs
+msgid "温度"
+msgstr "Nhiệt độ"
+
+#: ariadne-read/src/spectra.rs
+msgid "二极管"
+msgstr "Điốt"
+
+#: ariadne-read/src/spectra.rs
+msgid "数据点"
+msgstr "Điểm dữ liệu"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图序号"
+msgstr "Số thứ tự phổ"
+
+#: ariadne-read/src/spectra.rs
+msgid "光程差"
+msgstr "Hiệu quang trình"
+
+#: ariadne-read/src/spectra.rs
+msgid "透射率"
+msgstr "Độ truyền qua"
+
+#: ariadne-read/src/spectra.rs
+msgid "吸光度"
+msgstr "Độ hấp thụ"
+
+#: ariadne-read/src/spectra.rs
+msgid "反射率"
+msgstr "Độ phản xạ"
+
+#: ariadne-read/src/spectra.rs
+msgid "干涉图"
+msgstr "Giao thoa đồ"
+
+#: ariadne-read/src/spectra.rs
+msgid "强度"
+msgstr "Cường độ"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对强度"
+msgstr "Cường độ tương đối"
+
+#: ariadne-read/src/spectra.rs
+msgid "丰度"
+msgstr "Độ phong phú"
+
+#: ariadne-read/src/spectra.rs
+msgid "相对丰度"
+msgstr "Độ phong phú tương đối"
+
+#: ariadne-read/src/spectra.rs
+msgid "计数"
+msgstr "Số đếm"
+
+#: ariadne-read/src/spectra.rs
+msgid "信号"
+msgstr "Tín hiệu"
+
+#: ariadne-read/src/spectra.rs
+msgid "电压"
+msgstr "Điện áp"
+
+#: ariadne-read/src/spectra.rs
+msgid "电流"
+msgstr "Dòng điện"
+
+#: ariadne-read/src/spectra.rs
+msgid "功率"
+msgstr "Công suất"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位"
+msgstr "Pha"
+
+#: ariadne-read/src/spectra.rs
+msgid "幅度"
+msgstr "Biên độ"
+
+#: ariadne-read/src/spectra.rs
+msgid "百分比"
+msgstr "Phần trăm"
+
+#: ariadne-read/src/spectra.rs
+msgid "电平"
+msgstr "Mức"
+
+#: ariadne-read/src/spectra.rs
+msgid "折射率"
+msgstr "Chiết suất"
+
+#: ariadne-read/src/spectra.rs
+msgid "消光系数"
+msgstr "Hệ số tắt"
+
+#: ariadne-read/src/spectra.rs
+msgid "实部"
+msgstr "Phần thực"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部"
+msgstr "Phần ảo"
+
+#: ariadne-read/src/spectra.rs
+msgid "复数"
+msgstr "Số phức"
+
+#: ariadne-read/src/spectra.rs
+msgid "单光束"
+msgstr "Chùm đơn"
+
+#: ariadne-read/src/spectra.rs
+msgid "发射"
+msgstr "Phát xạ"
+
+#: ariadne-read/src/spectra.rs
+msgid "红外光谱"
+msgstr "Phổ hồng ngoại"
+
+#: ariadne-read/src/spectra.rs
+msgid "拉曼光谱"
+msgstr "Phổ Raman"
+
+#: ariadne-read/src/spectra.rs
+msgid "紫外可见光谱"
+msgstr "Phổ tử ngoại khả kiến"
+
+#: ariadne-read/src/spectra.rs
+msgid "荧光光谱"
+msgstr "Phổ huỳnh quang"
+
+#: ariadne-read/src/spectra.rs
+msgid "核磁共振"
+msgstr "Cộng hưởng từ hạt nhân"
+
+#: ariadne-read/src/spectra.rs
+msgid "质谱"
+msgstr "Phổ khối"
+
+#: ariadne-read/src/spectra.rs
+msgid "色谱"
+msgstr "Sắc ký đồ"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，按 {part} 显示"
+msgstr "Quá nhiều điểm; hiển thị ở tỷ lệ {part}"
+
+#: ariadne-read/src/spectra.rs
+msgid "由自由感应衰减信号计算，指数窗 {n} Hz"
+msgstr "Tính từ tín hiệu suy giảm cảm ứng tự do, cửa sổ hàm mũ {n} Hz"
+
+#: ariadne-read/src/spectra.rs
+msgid "相位已自动校正"
+msgstr "Pha đã được hiệu chỉnh tự động"
+
+#: ariadne-read/src/spectra.rs
+msgid "化学位移由 Hz 换算为 ppm（{n} MHz）"
+msgstr "Độ dịch chuyển hóa học được đổi từ Hz sang ppm ({n} MHz)"
+
+#: ariadne-read/src/spectra.rs
+msgid "由一级质谱的总离子流绘制：{n}"
+msgstr "Vẽ từ tổng dòng ion của các phổ MS1: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "无法读取的谱图：{n}"
+msgstr "Số phổ không đọc được: {n}"
+
+#: ariadne-read/src/spectra.rs
+msgid "仅显示系列中的第一个自由感应衰减信号"
+msgstr "Chỉ hiển thị tín hiệu suy giảm cảm ứng tự do đầu tiên của chuỗi"
+
+#: ariadne-read/src/spectra.rs
+msgid "虚部未显示"
+msgstr "Phần ảo không được hiển thị"
+
+#: ariadne-read/src/spectra.rs
+msgid "点数过多，已省略一部分"
+msgstr "Quá nhiều điểm; một phần đã được lược bớt"
+
+#: ariadne-read/src/spectra.rs
+msgid "正离子模式"
+msgstr "Chế độ ion dương"
+
+#: ariadne-read/src/spectra.rs
+msgid "负离子模式"
+msgstr "Chế độ ion âm"
+
+#: ariadne-read/src/spectra.rs
+msgid "棒状图"
+msgstr "Dạng vạch"
+
+#: ariadne-read/src/spectra.rs
+msgid "连续谱"
+msgstr "Dạng liên tục"
+
+#: ariadne-read/src/spectra.rs
+msgid "谱图过多，仅统计了一部分"
+msgstr "Quá nhiều phổ; chỉ cộng một phần"
+
+#: ariadne-read/src/spectra.rs
+msgid "母离子 m/z {v}"
+msgstr "Ion mẹ m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "基峰 m/z {v}"
+msgstr "Đỉnh cơ sở m/z {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "保留时间 {v}"
+msgstr "Thời gian lưu {v}"
+
+#: ariadne-read/src/spectra.rs
+msgid "光声信号"
+msgstr "Tín hiệu quang âm"
+
+#: ariadne-read/src/spectra.rs
+msgid "X 射线衍射"
+msgstr "Nhiễu xạ tia X"
+
+#: ariadne-read/src/spectra.rs
+msgid "通道"
+msgstr "Kênh"
+
+#: ariadne-read/src/slices/marks.rs
+msgid "此文件仅保存影像上的标注，不含影像。请打开同一文件夹中的影像文件"
+msgstr "Tệp này chỉ chứa chú thích của ảnh, không chứa ảnh. Hãy mở tệp ảnh trong cùng thư mục"
+
+#: ariadne-read/src/blockbench.rs
+msgid "不支持压缩保存的 Blockbench 模型"
+msgstr "Không hỗ trợ mô hình Blockbench được lưu nén"
+
+#: ariadne-read/src/blockbench.rs
+msgid "文件中没有可显示的物体"
+msgstr "Tệp không có đối tượng nào để hiển thị"
+
+#: ariadne-read/src/blockbench.rs
+msgid "未显示的隐藏物体：{n}"
+msgstr "Đối tượng ẩn không được hiển thị: {n}"
+
+#: ariadne-read/src/scene.rs
+msgid "文件不包含任何文本"
+msgstr "Tệp không chứa văn bản"
+
+#: ariadne-read/src/scene.rs
+msgid "团体"
+msgstr "Nhóm"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画"
+msgstr "Tranh ký tự"
+
+#: ariadne-read/src/scene.rs
+msgid "字符画，{wide} 列 {high} 行"
+msgstr "Tranh ký tự, {wide} cột × {high} hàng"
+
+#: ariadne-read/src/svga.rs
+msgid "动画中的声音暂不支持播放"
+msgstr "Chưa thể phát âm thanh trong hoạt ảnh"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "文件不包含任何页面"
+msgstr "Tệp không chứa trang nào"
+
+#: ariadne-read/src/office/remarkable.rs
+msgid "无法读取的页面：{n}"
+msgstr "Số trang không đọc được: {n}"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "条目过多，仅显示前 {n} 条"
+msgstr "Quá nhiều mục; chỉ hiển thị {n} mục đầu tiên"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "文件中没有任何条目"
+msgstr "Tệp không có mục nào"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "序列"
+msgstr "Trình tự"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "起点"
+msgstr "Điểm đầu"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "终点"
+msgstr "Điểm cuối"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "得分"
+msgstr "Điểm số"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "GC 含量"
+msgstr "Hàm lượng GC"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "平均质量"
+msgstr "Chất lượng trung bình"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "质量"
+msgstr "Chất lượng"
+
+#: ariadne-read/src/office/records/genes.rs
+msgid "工作点"
+msgstr "Điểm làm việc"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "不支持 Photoshop 渐变第 {version} 版"
+msgstr "Không hỗ trợ dải màu Photoshop phiên bản {version}"
+
+#: ariadne-read/src/presets/gradients.rs
+msgid "未显示的杂色渐变：{n}"
+msgstr "Dải màu nhiễu không được hiển thị: {n}"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "文件中没有可显示的预设"
+msgstr "Tệp không có giá trị đặt sẵn nào để hiển thị"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量"
+msgstr "Số giá trị đặt sẵn"
+
+#: ariadne-read/src/presets/mod.rs
+msgid "预设数量：{n}"
+msgstr "Số giá trị đặt sẵn: {n}"
+
+#: ariadne-read/src/songs/desk.rs
+msgid "未播放的音频片段：{n}"
+msgstr "Đoạn âm thanh không được phát: {n}"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 处图框精确剪裁的内容未显示"
+msgstr "Nội dung của {n} khung PowerClip không được hiển thị"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 段文字未显示"
+msgstr "{n} đoạn văn bản không được hiển thị"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "{n} 种专色没有颜色数据，以灰色显示"
+msgstr "{n} màu pha không có dữ liệu màu, hiển thị bằng màu xám"
+
+#: ariadne-read/src/office/corel/mod.rs
+msgid "文字排版和部分填充为近似效果"
+msgstr "Bố cục văn bản và một số kiểu tô chỉ mang tính gần đúng"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "转场"
+msgstr "Chuyển cảnh"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "轨道"
+msgstr "Rãnh"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材开始"
+msgstr "Bắt đầu nguồn"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材结束"
+msgstr "Kết thúc nguồn"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "素材文件"
+msgstr "Tệp phương tiện"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "片段清单"
+msgstr "Danh sách clip"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "时间线"
+msgstr "Dòng thời gian"
+
+#: ariadne-read/src/montage/draw.rs
+msgid "标记"
+msgstr "Dấu"
+
+#: ariadne-read/src/montage/json.rs
+msgid "剪映草稿"
+msgstr "Bản nháp CapCut"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "工程中没有片段"
+msgstr "Dự án không có clip nào"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "片段"
+msgstr "Clip"
+
+#: ariadne-read/src/montage/mod.rs
+msgid "剪辑工程"
+msgstr "Dự án dựng phim"
+
+#: ariadne-read/src/circuit.rs
+msgid "电路板"
+msgstr "Bảng mạch"
+
+#: ariadne-read/src/circuit.rs
+msgid "原理图"
+msgstr "Sơ đồ nguyên lý"
+
+#: ariadne-read/src/circuit.rs
+msgid "元件符号"
+msgstr "Ký hiệu linh kiện"
+
+#: ariadne-read/src/circuit.rs
+msgid "封装"
+msgstr "Chân linh kiện"
+
+#: ariadne-read/src/circuit.rs
+msgid "导线"
+msgstr "Dây nối"
+
+#: ariadne-read/src/circuit.rs
+msgid "总线"
+msgstr "Bus"
+
+#: ariadne-read/src/circuit.rs
+msgid "元器件"
+msgstr "Linh kiện"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚"
+msgstr "Chân"
+
+#: ariadne-read/src/circuit.rs
+msgid "引脚名称"
+msgstr "Tên chân"
+
+#: ariadne-read/src/circuit.rs
+msgid "网络标签"
+msgstr "Nhãn mạng"
+
+#: ariadne-read/src/circuit.rs
+msgid "节点"
+msgstr "Điểm nối"
+
+#: ariadne-read/src/circuit.rs
+msgid "图形"
+msgstr "Hình vẽ"
+
+#: ariadne-read/src/circuit.rs
+msgid "图框"
+msgstr "Khung bản vẽ"
+
+#: ariadne-read/src/circuit.rs
+msgid "文字"
+msgstr "Văn bản"
+
+#: ariadne-read/src/circuit.rs
+msgid "注释"
+msgstr "Chú thích"
+
+#: ariadne-read/src/circuit.rs
+msgid "SPICE 指令"
+msgstr "Chỉ thị SPICE"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层"
+msgstr "Lớp trên"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层"
+msgstr "Lớp dưới"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层丝印"
+msgstr "In lụa trên"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层丝印"
+msgstr "In lụa dưới"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层阻焊"
+msgstr "Mặt nạ hàn trên"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层阻焊"
+msgstr "Mặt nạ hàn dưới"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层助焊"
+msgstr "Kem hàn trên"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层助焊"
+msgstr "Kem hàn dưới"
+
+#: ariadne-read/src/circuit.rs
+msgid "顶层装配"
+msgstr "Lắp ráp trên"
+
+#: ariadne-read/src/circuit.rs
+msgid "底层装配"
+msgstr "Lắp ráp dưới"
+
+#: ariadne-read/src/circuit.rs
+msgid "板框"
+msgstr "Đường viền bảng mạch"
+
+#: ariadne-read/src/circuit.rs
+msgid "多层"
+msgstr "Nhiều lớp"
+
+#: ariadne-read/src/circuit.rs
+msgid "文档层"
+msgstr "Lớp tài liệu"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层"
+msgstr "Lớp cơ khí"
+
+#: ariadne-read/src/circuit.rs
+msgid "禁止布线层"
+msgstr "Vùng cấm đi dây"
+
+#: ariadne-read/src/circuit.rs
+msgid "钻孔图"
+msgstr "Bản vẽ khoan"
+
+#: ariadne-read/src/circuit.rs
+msgid "内层 {n}"
+msgstr "Lớp trong {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "内电层 {n}"
+msgstr "Mặt phẳng trong {n}"
+
+#: ariadne-read/src/circuit.rs
+msgid "机械层 {n}"
+msgstr "Lớp cơ khí {n}"
+
+#: ariadne-read/src/circuit.rs
+msgctxt "图纸"
+msgid "元件符号"
+msgstr "Ký hiệu linh kiện"
+
+#: ariadne-read/src/circuit.rs
+msgid "子原理图"
+msgstr "Bản vẽ con"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "平均值"
+msgstr "Trung bình"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "误差"
+msgstr "Sai số"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "正误差"
+msgstr "Sai số dương"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "负误差"
+msgstr "Sai số âm"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "上限"
+msgstr "Giới hạn trên"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "下限"
+msgstr "Giới hạn dưới"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "行标题"
+msgstr "Tiêu đề hàng"
+
+#: ariadne-read/src/office/records/prism.rs
+msgid "第 {n} 组"
+msgstr "Nhóm {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "{n} 个通道的存储格式暂不支持，未显示"
+msgstr "Các kênh không hiển thị vì định dạng lưu trữ chưa được hỗ trợ: {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "通道 {n}"
+msgstr "Kênh {n}"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "正常心搏"
+msgstr "Nhịp tim bình thường"
+
+#: ariadne-read/src/waves/leads.rs
+msgid "暂不支持此文件的数据编码"
+msgstr "Mã hóa dữ liệu của tệp này chưa được hỗ trợ"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震记录"
+msgstr "Bản ghi địa chấn"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "通道数量"
+msgstr "Số kênh"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "采样点数"
+msgstr "Số mẫu"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "数据中断次数"
+msgstr "Số lần gián đoạn dữ liệu"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "{n} 个数据块的编码暂不支持，未显示"
+msgstr "Các khối dữ liệu không hiển thị vì mã hóa chưa được hỗ trợ: {n}"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "台站位置"
+msgstr "Vị trí trạm"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "地震名称"
+msgstr "Tên trận động đất"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中位置"
+msgstr "Chấn tâm"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震源深度"
+msgstr "Độ sâu chấn tiêu"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震级"
+msgstr "Độ lớn"
+
+#: ariadne-read/src/waves/quake.rs
+msgid "震中距"
+msgstr "Khoảng cách chấn tâm"
+
+#: ariadne-read/src/waves/quake.rs
+msgctxt "波形"
+msgid "计数"
+msgstr "số đếm"
+
+#: ariadne-read/src/waves/strip.rs
+msgid "全程"
+msgstr "Toàn bộ bản ghi"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "关卡数量"
+msgstr "Số màn"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图层数量"
+msgstr "Số lớp"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "图块集数量"
+msgstr "Số bộ ô"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "文件版本"
+msgstr "Phiên bản tệp"
+
+#: ariadne-read/src/tiles/ldtk.rs
+msgid "全部关卡"
+msgstr "Tất cả các màn"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "地图中没有内容"
+msgstr "Bản đồ không có nội dung"
+
+#: ariadne-read/src/tiles/mod.rs
+msgid "游戏地图，{n} 张"
+msgstr "Bản đồ trò chơi: {n}"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "等距"
+msgstr "Đẳng cự"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "交错"
+msgstr "So le"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "六角"
+msgstr "Lục giác"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "正交"
+msgstr "Trực giao"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "地图尺寸（格）"
+msgstr "Kích thước bản đồ (ô)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "图块尺寸（像素）"
+msgstr "Kích thước ô (pixel)"
+
+#: ariadne-read/src/tiles/tiled.rs
+msgid "排列方式"
+msgstr "Cách sắp xếp"
+
+#: ariadne-read/src/montage/after.rs
+msgid "空对象"
+msgstr "Đối tượng rỗng"
+
+#: ariadne-read/src/montage/after.rs
+msgid "灯光"
+msgstr "Ánh sáng"
+
+#: ariadne-read/src/montage/after.rs
+msgid "摄像机"
+msgstr "Máy quay"
+
+#: ariadne-read/src/montage/after.rs
+msgid "形状图层"
+msgstr "Lớp hình dạng"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像"
+msgstr "Bản ghi thiết bị đầu cuối"
+
+#: ariadne-read/src/cast.rs
+msgid "录像中没有内容"
+msgstr "Bản ghi không có nội dung"
+
+#: ariadne-read/src/cast.rs
+msgid "命令"
+msgstr "Lệnh"
+
+#: ariadne-read/src/cast.rs
+msgid "录制时间"
+msgstr "Thời gian ghi"
+
+#: ariadne-read/src/cast.rs
+msgid "终端尺寸"
+msgstr "Kích thước thiết bị đầu cuối"
+
+#: ariadne-read/src/cast.rs
+msgid "终端录像，{wide} 列 {high} 行"
+msgstr "Bản ghi thiết bị đầu cuối, {wide} cột {high} hàng"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "文件不包含可显示的图形"
+msgstr "Tệp không chứa hình nào để hiển thị"
+
+#: ariadne-read/src/maps/mod.rs
+msgid "{n} 个图层未显示：{names}"
+msgstr "{n} lớp không được hiển thị: {names}"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "暂不支持压缩的 E00 文件"
+msgstr "Chưa hỗ trợ tệp E00 đã nén"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "多边形"
+msgstr "Đa giác"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "线"
+msgstr "Đường"
+
+#: ariadne-read/src/maps/e00.rs
+msgid "文字注记未显示"
+msgstr "Chú thích văn bản không được hiển thị"
+
+#: ariadne-read/src/maps/czml.rs
+msgid "{n} 个对象没有地面位置，未显示"
+msgstr "{n} đối tượng không có vị trí trên mặt đất, không được hiển thị"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据文件无法读取：{names}"
+msgstr "Không đọc được tệp dữ liệu của {n} lớp: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "{n} 个图层的数据来自网络、数据库或其他来源，未加载：{names}"
+msgstr "{n} lớp có dữ liệu từ mạng, cơ sở dữ liệu hoặc nguồn khác chưa được tải: {names}"
+
+#: ariadne-read/src/maps/qgis.rs
+msgid "QGIS 工程"
+msgstr "Dự án QGIS"
+
+#: ariadne-read/src/packed.rs
+msgid "文件内容过多，未全部列出"
+msgstr "Nội dung quá nhiều, chưa liệt kê hết"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "文件内容过多，无法全部列出"
+msgstr "Nội dung quá nhiều, không thể liệt kê hết"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "{n} 列数据的类型不受支持，未显示"
+msgstr "{n} cột có kiểu dữ liệu không được hỗ trợ, không hiển thị"
+
+#: ariadne-read/src/office/records/pickle/mod.rs
+msgid "其他内容"
+msgstr "Nội dung khác"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺少音频数据文件夹“{name}”，无法播放"
+msgstr "Thiếu thư mục dữ liệu âm thanh “{name}”, không thể phát"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "工程中没有音频"
+msgstr "Dự án không có âm thanh"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "缺失的音频数据文件：{n}"
+msgstr "Tệp dữ liệu âm thanh bị thiếu: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "引用外部文件、未播放的音频数据：{n}"
+msgstr "Dữ liệu âm thanh ở tệp bên ngoài, không phát: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用的实时效果：{n}"
+msgstr "Hiệu ứng thời gian thực không được áp dụng: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未应用时间轨道的变速"
+msgstr "Thay đổi tốc độ của rãnh thời gian không được áp dụng"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "未播放的 MIDI 轨道：{n}"
+msgstr "Rãnh MIDI không phát: {n}"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "制作软件"
+msgstr "Phần mềm tạo"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "轨道数"
+msgstr "Số rãnh"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "静音的轨道"
+msgstr "Rãnh bị tắt tiếng"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "片段数"
+msgstr "Số đoạn"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "标签数"
+msgstr "Số nhãn"
+
+#: ariadne-read/src/tape/mod.rs
+msgid "Audacity 工程"
+msgstr "Dự án Audacity"
+
+#: ariadne-read/src/waves/well.rs
+msgid "测井记录，{n} 条曲线"
+msgstr "Nhật ký giếng khoan, {n} đường cong"
+
+#: ariadne-read/src/waves/well.rs
+msgid "文件中没有测井数据"
+msgstr "Tệp không có dữ liệu nhật ký giếng khoan"
+
+#: ariadne-read/src/waves/well.rs
+msgid "井"
+msgstr "Giếng"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "扫描次数"
+msgstr "Số lần quét"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "背景扫描次数"
+msgstr "Số lần quét nền"
+
+#: ariadne-read/src/lab/omnic.rs
+msgid "激发波数"
+msgstr "Số sóng kích thích"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（样品）"
+msgstr "{name} (mẫu)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "{name}（参考）"
+msgstr "{name} (tham chiếu)"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "一阶导数"
+msgstr "Đạo hàm bậc một"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "二阶导数"
+msgstr "Đạo hàm bậc hai"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "高阶导数"
+msgstr "Đạo hàm bậc cao"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "样品形态"
+msgstr "Dạng mẫu"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "光源"
+msgstr "Nguồn sáng"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "分束器"
+msgstr "Bộ tách chùm tia"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "检测器"
+msgstr "Đầu dò"
+
+#: ariadne-read/src/lab/opus.rs
+msgid "未显示的时间序列：{n}"
+msgstr "Chuỗi thời gian không hiển thị: {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "扫描 {n}"
+msgstr "Lần quét {n}"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "每步时间"
+msgstr "Thời gian mỗi bước"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "阳极"
+msgstr "Anốt"
+
+#: ariadne-read/src/lab/powder.rs
+msgid "数据列"
+msgstr "Cột dữ liệu"
+
+#: ariadne-read/src/maya.rs
+msgid "场景不包含可显示的物体"
+msgstr "Cảnh không có đối tượng nào có thể hiển thị"
+
+#: ariadne-read/src/maya.rs
+msgid "场景仅保存了建模历史或对其他文件的引用，没有可显示的网格"
+msgstr "Cảnh chỉ lưu lịch sử dựng hình hoặc tham chiếu đến tệp khác, không có lưới nào có thể hiển thị"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "LibreOffice 数据库"
+msgstr "Cơ sở dữ liệu LibreOffice"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "Firebird 数据库的内容暂不支持显示"
+msgstr "Chưa hỗ trợ hiển thị nội dung cơ sở dữ liệu Firebird"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载：{name}"
+msgstr "Dữ liệu được lưu ở nguồn bên ngoài và chưa được tải: {name}"
+
+#: ariadne-read/src/office/records/base.rs
+msgid "数据保存在外部数据源中，未加载"
+msgstr "Dữ liệu được lưu ở nguồn bên ngoài và chưa được tải"
+
+#: ariadne-read/src/shelf/scriv.rs
+msgid "工程不包含任何文稿"
+msgstr "Dự án không có tài liệu nào"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "此工程由 Flash CS4 或更早版本保存，暂不支持"
+msgstr "Dự án này được lưu bằng Flash CS4 trở về trước và chưa được hỗ trợ"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "工程文件夹中缺少 {name}"
+msgstr "Thư mục dự án thiếu {name}"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段脚本未运行"
+msgstr "{n} tập lệnh không được chạy"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段视频未显示"
+msgstr "{n} video không được hiển thị"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个组件未显示"
+msgstr "{n} thành phần không được hiển thị"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段形状渐变未显示中间过程"
+msgstr "{n} chuyển đổi hình dạng được hiển thị không có các bước trung gian"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段骨骼动画未显示中间过程"
+msgstr "{n} hoạt ảnh xương được hiển thị không có các bước trung gian"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 张图片无法读取"
+msgstr "Không thể đọc {n} hình ảnh"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段声音无法读取"
+msgstr "Không thể đọc {n} âm thanh"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 段文字的排版可能与原文件不同"
+msgstr "Bố cục của {n} văn bản có thể khác với bản gốc"
+
+#: ariadne-read/src/fla/mod.rs
+msgid "{n} 个对象未显示"
+msgstr "{n} đối tượng không được hiển thị"
+
+#: ariadne-read/src/office/records/words.rs
+msgid "{n} 条图形字幕未显示"
+msgstr "{n} phụ đề dạng hình ảnh không được hiển thị"

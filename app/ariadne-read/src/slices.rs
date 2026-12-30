@@ -20,6 +20,10 @@ use specular_dicom::{Rendered, Voi, VoiSource, series};
 
 use crate::page::raster;
 
+pub(crate) mod marks;
+
+use marks::Drawn;
+
 /// 文件里分开的数据超过这么多份时，只翻数据本身，不再展开每份里的层。
 const OUTER: u32 = 256;
 
@@ -40,7 +44,7 @@ pub fn members(s: &dyn Session) -> Vec<PathBuf> {
         .and_then(|a| a.downcast_ref::<Slide>())
         .map(|s| &s.deck.what)
     {
-        Some(What::Files(v)) => v.iter().map(|f| f.0.clone()).collect(),
+        Some(What::Files(v, _)) => v.iter().map(|f| f.0.clone()).collect(),
         _ => Vec::new(),
     }
 }
@@ -53,6 +57,18 @@ pub fn missing(s: &dyn Session) -> Vec<String> {
         all.extend(crate::unshown(&*s.deck.base));
         all
     })
+}
+
+/// 医生画在这一层上的标注。
+pub(crate) fn marks(s: &dyn Session, fine: f64) -> Vec<crate::bearings::Stroke> {
+    let own = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
+    match own.map(|s| (&s.deck.what, s)) {
+        Some((What::Files(_, drawn), s)) => {
+            let size = s.info.display_size();
+            drawn.on(s.at as usize, size, fine)
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// 摊开成一层层的扫描。
@@ -106,8 +122,69 @@ pub fn windowed(s: &dyn Session, w: Window, cancel: &CancelToken) -> Option<Resu
 /// 一层上的原始数值，指到哪里读到哪里。
 pub enum Values {
     Scan(Arc<ModalityFrame>),
-    /// 一起画出来的几个通道，和各自的单位。
-    Planes(Vec<(Arc<NdPlane>, String)>),
+    /// 一起画出来的几个通道和各自的单位；数是什么意思。
+    Planes(Vec<(Arc<NdPlane>, String)>, Meaning),
+}
+
+/// 数值的意思。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Meaning {
+    Amount,
+    /// 是第几类。
+    Class(specular_decode::science::ClassScheme),
+    /// 每一位是一个标志。
+    Flags,
+}
+
+/// 摊开的一页是哪份数据的哪个位置。
+pub(crate) struct Now<'a> {
+    pub session: &'a dyn Session,
+    /// 各轴的位置。
+    pub index: Vec<u32>,
+    /// 合成颜色的那根轴；单看其中一个通道的是第几个。
+    colors: Option<usize>,
+    one: Option<u32>,
+}
+
+/// 不是科学数据的返回 `None`。
+pub(crate) fn now(s: &dyn Session) -> Option<Now<'_>> {
+    let slide = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
+    let own = slide.and_then(|d| match (&d.deck.what, &d.plane) {
+        (What::Grid { parts, .. }, Some((i, index, one))) => {
+            let p = parts.get(*i)?;
+            Some(Now {
+                session: &**p.session.as_ref()?,
+                index: index.clone(),
+                colors: p.colors,
+                one: *one,
+            })
+        }
+        _ => None,
+    });
+    match (own, slide) {
+        (Some(mut own), _) => {
+            if let (Some(a), Some(k)) = (own.colors, own.one)
+                && let Some(at) = own.index.get_mut(a)
+            {
+                *at = k;
+            }
+            Some(own)
+        }
+        // 只有这一层。
+        (None, Some(d)) => now(&**d.whole.as_ref()?),
+        (None, None) => {
+            let c = s.science()?;
+            Some(Now {
+                session: s,
+                index: match c.start.len() == c.axes.len() {
+                    true => c.start.clone(),
+                    false => vec![0; c.axes.len()],
+                },
+                colors: c.channel_axis,
+                one: None,
+            })
+        }
+    }
 }
 
 /// 没有数值的（普通图片）返回 `None`。
@@ -115,23 +192,15 @@ pub fn values(s: &dyn Session, cancel: &CancelToken) -> Option<Values> {
     if let Some(f) = s.modality_frame(cancel) {
         return f.ok().map(Values::Scan);
     }
-    let slide = s.as_any().and_then(|a| a.downcast_ref::<Slide>());
-    let own = slide.and_then(|d| match (&d.deck.what, &d.plane) {
-        (What::Grid { parts, .. }, Some((i, index, one))) => {
-            let p = parts.get(*i)?;
-            Some((&**p.session.as_ref()?, index.clone(), p.colors, *one))
-        }
-        _ => None,
-    });
-    let (s, index, colors, one) = match (own, slide) {
-        (Some(own), _) => own,
-        // 只有这一层。
-        (None, Some(d)) => return values(&**d.whole.as_ref()?, cancel),
-        (None, None) => {
-            let c = s.science()?;
-            (s, vec![0; c.axes.len()], c.channel_axis, None)
-        }
-    };
+    let Now {
+        session: s,
+        index,
+        colors,
+        one,
+    } = now(s)?;
+    if let Some(f) = s.modality_frame(cancel) {
+        return f.ok().map(Values::Scan);
+    }
     let c = s.science()?;
     let shown = match (colors, one) {
         (Some(a), None) => (0..c.axes[a].len.min(4)).map(|k| (a, k)).collect(),
@@ -153,7 +222,12 @@ pub fn values(s: &dyn Session, cancel: &CancelToken) -> Option<Values> {
         };
         shown.iter().map(one).collect()
     };
-    planes.map(Values::Planes)
+    let meaning = match c.classes {
+        Some(scheme) => Meaning::Class(scheme),
+        None if c.flags_at(&index) => Meaning::Flags,
+        None => Meaning::Amount,
+    };
+    planes.map(|p| Values::Planes(p, meaning))
 }
 
 impl Values {
@@ -161,14 +235,35 @@ impl Values {
     pub fn at(&self, x: u32, y: u32) -> Option<String> {
         match self {
             Values::Scan(f) => Some(with_unit(f.value_at(x, y)?, f.unit().unwrap_or_default())),
-            Values::Planes(v) => {
+            Values::Planes(all, meaning) => {
+                if let ([(p, _)], Meaning::Class(scheme)) = (&all[..], meaning) {
+                    let v = p.value(x, y)?;
+                    let name = crate::bearings::class(*scheme, v)?;
+                    return Some(match v.is_finite() {
+                        true => format!("{v}  {name}"),
+                        false => name.to_owned(),
+                    });
+                }
                 let one = |(p, unit): &(Arc<NdPlane>, String)| {
-                    let v = p.value(x, y).filter(|v| v.is_finite());
-                    v.map(|v| with_unit(f64::from(v), unit))
+                    let v = p.value(x, y).filter(|v| v.is_finite())?;
+                    let own = with_unit(f64::from(v), unit);
+                    let bits = (*meaning == Meaning::Flags).then(|| crate::bearings::flags(v));
+                    Some(match bits.flatten() {
+                        Some(bits) => tf!("{value}（标志位 {bits}）", value = own, bits = bits),
+                        None => own,
+                    })
                 };
-                let all: Vec<String> = v.iter().filter_map(one).collect();
+                let all: Vec<String> = all.iter().filter_map(one).collect();
                 (!all.is_empty()).then(|| all.join("  "))
             }
+        }
+    }
+
+    /// 画面上朝这个方向是病人的哪一侧（L、R、A、P、S、I）。
+    pub fn toward(&self, dx: f64, dy: f64) -> Option<String> {
+        match self {
+            Values::Scan(f) => f.patient_axes()?.label(dx, dy),
+            Values::Planes(..) => None,
         }
     }
 
@@ -220,7 +315,7 @@ enum What {
         voi: OnceLock<Option<Voi>>,
     },
     /// 同一次检查的许多文件：文件和其中第几帧。
-    Files(Vec<(PathBuf, u32)>),
+    Files(Vec<(PathBuf, u32)>, Drawn),
     Grid {
         parts: Vec<Part>,
         limits: Mutex<Known>,
@@ -259,14 +354,14 @@ fn frames(s: &Arc<dyn Session>) -> Option<Deck> {
             lacks: Vec::new(),
         });
     }
-    let (files, lacks) = same_series(s)?;
+    let (files, drawn, lacks) = same_series(s)?;
     let own = s.source().path();
     let start = files.iter().position(|f| f.0 == own)?;
     Some(Deck {
         base: Arc::clone(s),
         count: files.len() as u32,
         start: start as u32,
-        what: What::Files(files),
+        what: What::Files(files, drawn),
         contents: Arc::new([]),
         lacks,
     })
@@ -280,8 +375,8 @@ fn one_layer(path: &std::path::Path) -> std::io::Result<Source> {
     Source::light(path, 64 << 20, std::time::Duration::from_millis(100))
 }
 
-/// 一套片子：每一层在哪个文件的第几页；还有缺了什么。
-type Series = (Vec<(PathBuf, u32)>, Vec<String>);
+/// 一套片子：每一层在哪个文件的第几页；画在上面的标注；还有缺了什么。
+type Series = (Vec<(PathBuf, u32)>, Drawn, Vec<String>);
 
 /// CT、核磁共振常常一层一个文件：同一个文件夹里属于同一次扫描的排成一套。
 fn same_series(s: &Arc<dyn Session>) -> Option<Series> {
@@ -307,13 +402,17 @@ fn same_series(s: &Arc<dyn Session>) -> Option<Series> {
                 .then(|| tf!("文件夹中的文件过多，仅读取了前 {n} 个", n = MOST_FILES)),
         )
         .collect();
-    let files: Vec<(PathBuf, u32)> = mine
+    let layers = mine
         .items
         .into_iter()
         .filter(|i| i.instance.has_image())
-        .flat_map(|i| (0..i.instance.frames).map(move |k| (i.key.clone(), k)))
-        .collect();
-    (files.len() > 1).then_some((files, lacks))
+        .flat_map(|i| {
+            (0..i.instance.frames).map(move |k| (i.key.clone(), i.instance.sop_uid.clone(), k))
+        });
+    let (files, sops): (Vec<_>, Vec<_>) =
+        layers.map(|(path, sop, k)| ((path, k), (sop, k))).unzip();
+    let drawn = Drawn::read(&scan.presentations, sops);
+    (files.len() > 1 || !drawn.is_empty()).then_some((files, drawn, lacks))
 }
 
 fn grid(s: &Arc<dyn Session>) -> Option<Deck> {
@@ -478,7 +577,7 @@ impl Deck {
                     layer = at % layers + 1
                 )
             }),
-            What::Files(files) => {
+            What::Files(files, _) => {
                 let (path, frame) = files.get(at as usize).ok_or_else(missing)?;
                 let s = if path == deck.base.source().path() {
                     Arc::clone(&deck.base)

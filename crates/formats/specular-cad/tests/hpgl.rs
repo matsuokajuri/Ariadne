@@ -196,7 +196,7 @@ fn dump(s: &VectorScene) -> String {
                     )
                     .unwrap();
                 }
-                Shape::Point(p) => writeln!(o, "point {},{}", r(p.x), r(p.y)).unwrap(),
+                Shape::Point(p) | Shape::Dot(p, _) => writeln!(o, "point {},{}", r(p.x), r(p.y)).unwrap(),
             }
         }
     }
