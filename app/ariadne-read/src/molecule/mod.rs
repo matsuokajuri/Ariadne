@@ -4,6 +4,7 @@
 //! 换成上游认得的写法（PDB、MOL、CIF、XYZ）再交给它。
 
 mod dense;
+mod parts;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -92,11 +93,7 @@ fn cml(text: &str) -> Option<String> {
     let deep = atoms.iter().any(|a| a.at("x3").is_some());
     // 只写了分数坐标的：要晶胞才放得好。
     let cell = m.kid("crystal").and_then(cell_of);
-    let mut o = format!(
-        "{}\n  \n\n  0  0  0     0  0            999 V3000\n",
-        title.replace(['\r', '\n'], " ")
-    );
-    let mut lines = String::new();
+    let mut own = Vec::new();
     let mut names = std::collections::HashMap::new();
     for (i, a) in atoms.iter().enumerate() {
         let get = |k: &str| a.at(k).and_then(num);
@@ -107,26 +104,14 @@ fn cml(text: &str) -> Option<String> {
         };
         let what = a.at("elementType").unwrap_or("*");
         let charge = a.at("formalCharge").and_then(num).unwrap_or(0.0) as i32;
-        let _ = write!(
-            lines,
-            "M  V30 {} {what} {:.5} {:.5} {:.5} 0",
-            i + 1,
-            p[0],
-            p[1],
-            p[2]
-        );
-        lines.push_str(&match charge {
-            0 => "\n".to_owned(),
-            c => format!(" CHG={c}\n"),
-        });
+        own.push((what.to_owned(), p, charge));
         if let Some(id) = a.at("id") {
             names.insert(id, i + 1);
         }
     }
     let mut bonds = Vec::new();
     every(m, "bond", &mut bonds, 0);
-    let mut joined = String::new();
-    let mut n = 0;
+    let mut joined: Vec<Bond> = Vec::new();
     for b in bonds {
         let mut ends = b.at("atomRefs2").unwrap_or("").split_whitespace();
         let (Some(a), Some(c)) = (ends.next(), ends.next()) else {
@@ -141,19 +126,65 @@ fn cml(text: &str) -> Option<String> {
             "A" | "1.5" => 4,
             _ => 1,
         };
-        n += 1;
-        let _ = writeln!(joined, "M  V30 {n} {order} {a} {c}");
+        joined.push((order, *a, *c));
     }
-    let _ = write!(
-        o,
-        "M  V30 BEGIN CTAB\nM  V30 COUNTS {} {n} 0 0 0\nM  V30 BEGIN ATOM\n{lines}M  V30 END ATOM\n",
-        atoms.len()
+    Some(sdf(&title, &own, &joined))
+}
+
+/// 一根键：几价，连着哪两个原子（从一数起）。
+type Bond = (u8, usize, usize);
+
+/// 写成一份 MOL：每个原子是什么元素、在哪儿、带多少电荷。
+fn sdf(title: &str, atoms: &[(String, [f64; 3], i32)], bonds: &[Bond]) -> String {
+    let mut o = format!(
+        "{}\n  \n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\nM  V30 COUNTS {} {} 0 0 0\nM  V30 BEGIN ATOM\n",
+        title.trim().replace(['\r', '\n'], " "),
+        atoms.len(),
+        bonds.len()
     );
-    if n > 0 {
-        let _ = write!(o, "M  V30 BEGIN BOND\n{joined}M  V30 END BOND\n");
+    for (i, (what, [x, y, z], charge)) in atoms.iter().enumerate() {
+        let _ = write!(o, "M  V30 {} {what} {x:.5} {y:.5} {z:.5} 0", i + 1);
+        if *charge != 0 {
+            let _ = write!(o, " CHG={charge}");
+        }
+        o.push('\n');
+    }
+    o.push_str("M  V30 END ATOM\n");
+    if !bonds.is_empty() {
+        o.push_str("M  V30 BEGIN BOND\n");
+        for (i, (order, a, b)) in bonds.iter().enumerate() {
+            let _ = writeln!(o, "M  V30 {} {order} {a} {b}", i + 1);
+        }
+        o.push_str("M  V30 END BOND\n");
     }
     o.push_str("M  V30 END CTAB\nM  END\n");
-    Some(o)
+    o
+}
+
+/// 没有原子表的 `.cif`：单个配体，或者一段残基合成一个球的模型。
+pub fn open_parts(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let b = source.bytes();
+    let has = |w: &str| memchr::memmem::find(b, w.as_bytes()).is_some();
+    if has("_atom_site") {
+        return None;
+    }
+    if has("_ihm_sphere_obj_site.") {
+        let mesh = parts::coarse(&String::from_utf8_lossy(b))?;
+        let source = Arc::clone(source);
+        return Some(Ok(specular_decode::mesh_session(
+            source,
+            Format::Dae,
+            mesh,
+            None,
+        )));
+    }
+    if !has("_chem_comp_atom.") {
+        return None;
+    }
+    let made = parts::component(&String::from_utf8_lossy(b))?;
+    let name = source.path().with_extension("sdf");
+    let made = Arc::new(Source::from_vec(name, made.into_bytes()));
+    Some(crate::registry().open_as(made, Format::Sdf))
 }
 
 /// 晶胞：三条边和三个角。

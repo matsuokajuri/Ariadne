@@ -104,7 +104,8 @@ fn cell(d: Node<'_, '_>) -> Datum {
     }
     match s.parse::<f64>() {
         Ok(v) if v.is_finite() => Datum {
-            text: s,
+            // 整数也写着小数点。
+            text: s.strip_suffix('.').map_or_else(|| s.clone(), str::to_owned),
             kind: super::Kind::Number(v),
         },
         _ => Datum::text(s),

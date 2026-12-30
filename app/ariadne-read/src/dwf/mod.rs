@@ -114,6 +114,11 @@ struct Put {
     negative: bool,
 }
 
+/// 位置多半从整个文件的开头算起，把前面这行标记也算在内；也有不算的。
+fn unpacked(b: &[u8]) -> Option<Package> {
+    Package::open(b.to_vec()).or_else(|| Package::open(b[12..].to_vec()))
+}
+
 fn package(source: &Arc<Source>) -> Result<Scene> {
     let b = source.bytes();
     // 第一个文件的第一个记号：加了密。
@@ -121,7 +126,7 @@ fn package(source: &Arc<Source>) -> Result<Scene> {
         return Err(refusal(Some(Stop::Locked)));
     }
     let bad = || DecodeError::Malformed("DWF package".into());
-    let pkg = Package::open(b[12..].to_vec()).ok_or_else(bad)?;
+    let pkg = unpacked(b).ok_or_else(bad)?;
     let mut sections = sections(&pkg);
     sections.sort_by(|a, b| a.order.total_cmp(&b.order));
     let mut scene = Scene::default();

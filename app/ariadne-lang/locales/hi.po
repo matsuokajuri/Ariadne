@@ -8443,6 +8443,14 @@ msgstr "UOF 2.0 प्रारूप अभी समर्थित नही�
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "स्वरलिपि दिखाना अभी समर्थित नहीं है, पियानो रोल के रूप में दिखाया गया है"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "फ़ाइल में कोई स्वर नहीं है"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "फ़ाइल में कोई स्वर नहीं है; अभी फ़ाइल का स्रोत कोड दिखाया जा रहा है"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "{all} में से केवल पहले {n} वेब पेज दिखाए गए हैं"
@@ -9719,6 +9727,10 @@ msgstr "सामान्य धड़कनें"
 msgid "暂不支持此文件的数据编码"
 msgstr "इस फ़ाइल की डेटा एन्कोडिंग अभी समर्थित नहीं है"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "फ़ाइल में केवल चैनलों की सूची है, तरंगरूप डेटा नहीं है"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "भूकंपीय अभिलेख"
@@ -10231,3 +10243,11 @@ msgstr "{n|# पाठ या बाइनरी चैनल नहीं द�
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "{n|# चैनल|# चैनलों} का रूपांतरण समर्थित नहीं है, मूल मान दिखाए गए हैं"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "तालिका लंबी है; {n|शेष # पंक्ति नहीं दिखाई गई|शेष # पंक्तियाँ नहीं दिखाई गईं}"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "PowerPoint 3.0 और उससे पुराने संस्करणों के फ़ॉर्मेट समर्थित नहीं हैं"

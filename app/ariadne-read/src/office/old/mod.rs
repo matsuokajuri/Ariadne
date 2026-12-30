@@ -80,6 +80,9 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
     if word6::sniff(bytes) {
         return word6::convert(bytes);
     }
+    if early(bytes) {
+        return Err(crate::told(t!("不支持 PowerPoint 3.0 及更早版本的格式")));
+    }
     let broken = || DecodeError::Malformed("not an Office document".into());
     let file = specular_cfb::Cfb::open(bytes).map_err(|_| broken())?;
     match kind(&file).ok_or_else(broken)? {
@@ -87,6 +90,14 @@ pub fn convert(bytes: &[u8]) -> Result<Package, DecodeError> {
         Kind::Excel => xls::convert(&Streams::new(&file)?),
         Kind::Slides => ppt::convert(&file),
     }
+}
+
+/// PowerPoint 2 和 3 的演示文稿：没有装在复合文件里。
+fn early(b: &[u8]) -> bool {
+    matches!(
+        b,
+        [0xED, 0xDE, 0xAD, 0x0B, 2 | 3, 0, ..] | [0x0B, 0xAD, 0xDE, 0xED, 0, 0, 0, 2 | 3, ..]
+    )
 }
 
 /// Windows 代码页的编号。
@@ -132,7 +143,7 @@ pub fn literal(s: &str) -> String {
 
 /// 不是复合文件，也不是 XML 的老格式。
 pub fn sniff(b: &[u8]) -> bool {
-    rtf::sniff(b) || word6::sniff(b)
+    rtf::sniff(b) || word6::sniff(b) || early(b)
 }
 
 /// 攒零件和它们的关系。
@@ -383,6 +394,18 @@ mod tests {
                 }
                 check(&d);
             }
+        }
+    }
+
+    #[test]
+    fn slides_too_old_to_read() {
+        for head in [
+            &b"\xED\xDE\xAD\x0B\x03\0\0\0"[..],
+            b"\x0B\xAD\xDE\xED\0\0\0\x02",
+        ] {
+            assert!(sniff(head));
+            let e = convert(head).err().unwrap();
+            assert!(crate::explain(&e).contains("3.0"));
         }
     }
 }

@@ -208,10 +208,106 @@ fn ply_all_encodings() {
         let m = read_ok(MeshFormat::Ply, &fixtures::ply(f), &NoResolver);
         check_invariants(&m);
         assert_eq!(m.triangle_count(), 12, "{f}");
-        assert_eq!(m.vertex_count(), 8, "{f}");
+        assert_eq!(m.vertex_count(), 24, "{f}");
         assert!(close(m.bounds.max, [1.0; 3]), "{f}");
         assert_eq!(m.colors.as_ref().unwrap()[1], [30, 128, 225, 255], "{f}");
     }
+}
+
+#[test]
+fn ply_with_carriage_returns_alone() {
+    let mut b = b"ply\rformat binary_little_endian 1.0\relement vertex 3\rproperty float x\r\
+                  property float y\rproperty float z\relement face 1\r\
+                  property list uchar uchar vertex_indices\rend_header\r"
+        .to_vec();
+    // The first byte of the body looks like the other half of a line break.
+    for v in [
+        f32::from_bits(0x3F80_000A),
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+    ] {
+        b.extend(v.to_le_bytes());
+    }
+    b.extend([3, 0, 1, 2]);
+    let m = read_ok(MeshFormat::Ply, &b, &NoResolver);
+    assert_eq!(m.triangle_count(), 1);
+    assert!(close(m.bounds.max, [1.0; 3]));
+}
+
+/// Version 1: things under names, one stride for each accessor, several meshes in a node.
+#[test]
+fn gltf_of_the_first_version() {
+    let json = r#"{"asset":{"version":"1.0"},
+"accessors":{
+ "p":{"bufferView":"v","byteOffset":0,"byteStride":12,"componentType":5126,"count":3,"type":"VEC3"},
+ "i":{"bufferView":"v","byteOffset":36,"byteStride":0,"componentType":5123,"count":3,"type":"SCALAR"}},
+"bufferViews":{"v":{"buffer":"BUFFER","byteOffset":0,"byteLength":42}},
+"buffers":{"BUFFER":{"byteLength":42,"uri":"URI"}},
+"materials":{"red":{"name":"Red","values":{"diffuse":[1,0,0,1]}}},
+"meshes":{"a":{"primitives":[{"attributes":{"POSITION":"p"},"indices":"i","material":"red"}]},
+          "b":{"primitives":[{"attributes":{"POSITION":"p"},"indices":"i","mode":4}]}},
+"nodes":{"top":{"children":["low"],"translation":[0,0,2]},"low":{"meshes":["a","b"]}},
+"scene":"s","scenes":{"s":{"nodes":["top"]}}}"#;
+    let body = "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIA";
+    let uri = format!("data:application/octet-stream;base64,{body}");
+    let text = json.replace("URI", &uri);
+    let m = read_ok(MeshFormat::Gltf, text.as_bytes(), &NoResolver);
+    assert_eq!(m.triangle_count(), 2);
+    assert!(close(m.bounds.max, [1.0, 1.0, 2.0]) && close(m.bounds.min, [0.0, 0.0, 2.0]));
+    let red = m.materials.iter().find(|m| m.name == "Red").unwrap();
+    assert_eq!(red.base_color, [1.0, 0.0, 0.0, 1.0]);
+    // The binary file: the text, then the body.
+    let text = json
+        .replace("BUFFER", "binary_glTF")
+        .replace("URI", "data:,");
+    let mut b = b"glTF".to_vec();
+    for v in [1, (20 + text.len() + 42) as u32, text.len() as u32, 0] {
+        b.extend(v.to_le_bytes());
+    }
+    b.extend(text.as_bytes());
+    for v in [0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        b.extend(v.to_le_bytes());
+    }
+    b.extend([0, 0, 1, 0, 2, 0]);
+    let m = read_ok(MeshFormat::Glb, &b, &NoResolver);
+    assert_eq!(m.triangle_count(), 2);
+    b.truncate(40);
+    assert!(crate::read(MeshFormat::Glb, &b, &NoResolver, &Limits::default()).is_err());
+}
+
+/// A file without normals: a box keeps its edges, a gently bent sheet stays smooth, and a
+/// colour goes along with the vertices made for each side.
+#[test]
+fn sharp_edges_without_normals() {
+    let head = "ply\nformat ascii 1.0\nelement vertex 8\nproperty float x\nproperty float y\n\
+                property float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\n\
+                element face 6\nproperty list uchar int vertex_indices\nend_header\n";
+    let mut text = head.to_owned();
+    for i in 0..8 {
+        text += &format!("{} {} {} {} 0 0\n", i & 1, i >> 1 & 1, i >> 2, i * 20);
+    }
+    text += "4 0 2 3 1\n4 4 5 7 6\n4 0 1 5 4\n4 2 6 7 3\n4 0 4 6 2\n4 1 3 7 5\n";
+    let m = read_ok(MeshFormat::Ply, text.as_bytes(), &map(&[]));
+    assert_eq!((m.positions.len(), m.triangle_count()), (24, 12));
+    assert!(!m.file_normals && !m.flat);
+    for n in &m.normals {
+        assert!(n.iter().filter(|v| v.abs() > 0.999).count() == 1, "{n:?}");
+    }
+    let colors = m.colors.as_ref().unwrap();
+    assert_eq!(colors.len(), 24);
+    for (p, c) in m.positions.iter().zip(colors) {
+        let own = p[0] + p[1] * 2.0 + p[2] * 4.0;
+        assert_eq!(f32::from(c[0]), own * 20.0);
+    }
+    let bent = "OFF\n6 2 0\n0 0 0\n0 1 0\n1 0 0\n1 1 0\n2 0 0.5\n2 1 0.5\n4 0 2 3 1\n4 2 4 5 3\n";
+    let m = read_ok(MeshFormat::Off, bent.as_bytes(), &map(&[]));
+    assert_eq!(m.positions.len(), 6);
 }
 
 #[test]

@@ -81,7 +81,7 @@ impl Score {
     }
 
     /// 照反复展开，排成一条时间。
-    pub fn play(&self) -> Option<Tune> {
+    pub fn play(&self) -> Tune {
         let mut voices: Vec<Vec<Note>> = vec![Vec::new(); self.parts.len()];
         // 每个声部的每条“线”上最后一个音。
         let mut held: HashMap<(usize, i64), usize> = HashMap::new();
@@ -148,7 +148,7 @@ impl Score {
             tune.tools.push(*tone);
         }
         tune.long = now;
-        tune.voices.iter().any(|v| !v.1.is_empty()).then_some(tune)
+        tune
     }
 
     /// 字最多的那个声部。

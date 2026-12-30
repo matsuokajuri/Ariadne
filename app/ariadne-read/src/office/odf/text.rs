@@ -1738,7 +1738,11 @@ impl Maker<'_> {
         let grows = e.is("frame")
             && e.kid("text-box").is_some()
             && e.at("height").and_then(length).is_none();
-        if grows && anchor != "as-char" && self.text.base.key.is_empty() {
+        let sheet = (anchor == "page")
+            .then(|| e.num("anchor-page-number"))
+            .flatten()
+            .filter(|n| *n > 1.0);
+        if grows && anchor != "as-char" && self.text.base.key.is_empty() && sheet.is_none() {
             let t = self.growing(&e, &p, &chain);
             self.text.flow.before.push_str(&t);
             return;
@@ -1794,7 +1798,7 @@ impl Maker<'_> {
         let gap = |n: &str| emu(p.side("margin", n).and_then(length).unwrap_or(0.0));
         let _ = write!(
             out,
-            "<r><drawing><anchor distT=\"{}\" distB=\"{}\" distL=\"{}\" distR=\"{}\" relativeHeight=\"{}\" behindDoc=\"{}\">",
+            "<r><drawing><anchor distT=\"{}\" distB=\"{}\" distL=\"{}\" distR=\"{}\" relativeHeight=\"{}\" behindDoc=\"{}\"{}>",
             gap("top"),
             gap("bottom"),
             gap("left"),
@@ -1802,7 +1806,8 @@ impl Maker<'_> {
             e.num("z-index").unwrap_or(0.0),
             u8::from(
                 p.at("run-through") == Some("background") && p.at("wrap") == Some("run-through")
-            )
+            ),
+            sheet.map_or_else(String::new, |n| format!(" onPage=\"{}\"", n - 1.0))
         );
         let _ = write!(
             out,

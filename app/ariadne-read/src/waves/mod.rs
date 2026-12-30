@@ -25,7 +25,7 @@ const INK: Rgba = [30, 34, 42, 255];
 const SOFT: Rgba = [118, 124, 136, 255];
 const RULE: Rgba = [228, 231, 236, 255];
 
-pub use leads::{brain, physio};
+pub use leads::{brain, described, physio};
 
 /// 看内容就认得出来的。
 pub fn is(b: &[u8]) -> bool {

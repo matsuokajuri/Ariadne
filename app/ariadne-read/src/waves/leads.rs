@@ -34,6 +34,8 @@ enum Kind {
     Three {
         packed: bool,
     },
+    /// 按 FLAC 压缩的，一个数几位；解开以后照 `I32` 取。
+    Flac(u8),
 }
 
 impl Kind {
@@ -64,7 +66,7 @@ impl Kind {
                 let [x, y, z] = some(b, i * 3)?;
                 Some(f64::from(i32::from_le_bytes([0, x, y, z]) >> 8))
             }
-            Self::I32 => Some(f64::from(i32::from_le_bytes(some(b, i * 4)?))),
+            Self::I32 | Self::Flac(_) => Some(f64::from(i32::from_le_bytes(some(b, i * 4)?))),
             Self::F32 => Some(f64::from(f32::from_le_bytes(some(b, i * 4)?))),
             Self::Pair => {
                 let [x, y, z] = some(b, i / 2 * 3)?.map(u32::from);
@@ -135,6 +137,39 @@ fn beside(own: &Path, name: &str) -> Option<Arc<Source>> {
         .then(|| Source::open(path).ok().map(Arc::new))?
 }
 
+/// 打开的是数据或者标注：说明在旁边的 `.hea`、`.vhdr` 里，多半同名，不同名的看它写没写着这个
+/// 文件。
+pub fn described(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
+    let own = source.path();
+    let name = own.file_name()?.to_str()?;
+    let stem = own.file_stem()?.to_str()?;
+    let open = |head: Arc<Source>| match crate::extension(head.path()) == "hea" {
+        true => physio(&head),
+        false => brain(&head),
+    };
+    let same = ["hea", "vhdr"].map(|e| beside(own, &format!("{stem}.{e}")));
+    if let Some(head) = same.into_iter().flatten().next() {
+        return open(head);
+    }
+    let near = std::fs::read_dir(own.parent()?).ok()?.take(2000).flatten();
+    let near = near.filter(|f| {
+        let ext = crate::extension(&f.path());
+        matches!(ext.as_str(), "hea" | "vhdr")
+            && f.metadata().is_ok_and(|m| m.is_file() && m.len() < 1 << 20)
+    });
+    let says = |t: &str| {
+        t.lines().any(|l| {
+            let own = l.trim().strip_prefix("DataFile=").unwrap_or(l);
+            own.trim() == name || own.split_whitespace().next() == Some(name)
+        })
+    };
+    let head = near
+        .take(500)
+        .filter_map(|f| Source::open(f.path()).ok().map(Arc::new))
+        .find(|h| says(&text(h)))?;
+    open(head)
+}
+
 /// 说明里要的、旁边没有的文件。
 #[derive(Default)]
 struct Lost {
@@ -162,7 +197,7 @@ impl Lost {
 
 /// `.hea` 的一行信号。
 #[derive(Clone, Debug)]
-struct Signal {
+pub(super) struct Signal {
     file: String,
     kind: Option<Kind>,
     each: usize,
@@ -173,13 +208,13 @@ struct Signal {
     name: String,
 }
 
-struct Head {
+pub(super) struct Head {
     /// 分成几段的：每段叫什么、多长。
     parts: Vec<(String, usize)>,
     rate: f64,
     count: usize,
     start: Option<f64>,
-    signals: Vec<Signal>,
+    pub(super) signals: Vec<Signal>,
     notes: Vec<String>,
 }
 
@@ -190,7 +225,7 @@ fn number(s: &str) -> (Option<f64>, &str) {
     (head.parse().ok(), rest)
 }
 
-fn head(text: &str) -> Option<Head> {
+pub(super) fn head(text: &str) -> Option<Head> {
     let lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
     let (notes, own): (Vec<&str>, Vec<&str>) = lines.partition(|l| l.starts_with('#'));
     let mut own = own.into_iter();
@@ -241,6 +276,9 @@ fn head(text: &str) -> Option<Head> {
             212 => Some(Kind::Pair),
             310 => Some(Kind::Three { packed: false }),
             311 => Some(Kind::Three { packed: true }),
+            508 => Some(Kind::Flac(8)),
+            516 => Some(Kind::Flac(16)),
+            524 => Some(Kind::Flac(24)),
             _ => None,
         };
         // `x2` 一帧里有两个数、`+128` 前面跳过几个字节。
@@ -277,9 +315,20 @@ fn ways(own: &Path, h: &Head, lost: &mut Lost) -> Vec<(usize, Way)> {
         let group = &h.signals[at..at + long.count()];
         let step: usize = group.iter().map(|s| s.each).sum();
         // 数据写在说明自己后面的叫 `-`，没有数据的通道叫 `~`。
-        let file = if name == "~" { None } else { beside(own, name) };
+        if name == "~" {
+            at += group.len();
+            continue;
+        }
+        let mut file = beside(own, name);
         if file.is_none() && !lost.files.contains(name) {
             lost.files.push(name.clone());
+        }
+        if matches!(group[0].kind, Some(Kind::Flac(_)))
+            && let Some(f) = &mut file
+        {
+            let (data, whole) = unpacked(f.bytes(), group);
+            lost.torn |= !whole;
+            *f = Arc::new(Source::from_vec(f.path(), data));
         }
         let mut first = 0;
         for (i, s) in group.iter().enumerate() {
@@ -299,6 +348,7 @@ fn ways(own: &Path, h: &Head, lost: &mut Lost) -> Vec<(usize, Way)> {
                             Kind::I16 { .. } | Kind::Offset16 => Some(-32768.0),
                             Kind::I24 => Some(-8_388_608.0),
                             Kind::I32 => Some(-2_147_483_648.0),
+                            Kind::Flac(bits) => Some(-f64::from(1u32 << (bits - 1))),
                             _ => None,
                         },
                     },
@@ -311,6 +361,42 @@ fn ways(own: &Path, h: &Head, lost: &mut Lost) -> Vec<(usize, Way)> {
         at += group.len();
     }
     out
+}
+
+/// 解开 FLAC：里面每个通道一条，换成一帧一帧挨着放。第二个值：是不是完整。
+pub(super) fn unpacked(b: &[u8], group: &[Signal]) -> (Vec<u8>, bool) {
+    /// 解开以后最多这么多个数。
+    const LARGE: usize = 1 << 27;
+    let (count, each) = (group.len(), group[0].each);
+    let blocks = b.strip_prefix(b"fLaC").unwrap_or(b);
+    let mut at = 0;
+    // 前面几块写的是采样率、备注一类；最后一块的最高位是 1。
+    while let Some(&[kind, x, y, z]) = blocks.get(at..).and_then(|b| b.first_chunk()) {
+        at += 4 + u32::from_be_bytes([0, x, y, z]) as usize;
+        if kind & 0x80 != 0 {
+            break;
+        }
+    }
+    let info = specular_flac::StreamInfo::from_config(b).ok();
+    let mut d = specular_flac::Decoder::new(info);
+    let mut all: Vec<i32> = Vec::new();
+    let mut whole = info.is_some_and(|i| usize::from(i.channels) == count);
+    for f in specular_flac::frames(blocks.get(at..).unwrap_or_default()) {
+        if !whole || all.len() > LARGE {
+            whole = false;
+            break;
+        }
+        whole = d.decode_i32(f, &mut all).is_ok();
+    }
+    let mut out = Vec::with_capacity(all.len() * 4);
+    for frame in all.chunks_exact(count * each) {
+        for signal in 0..count {
+            for k in 0..each {
+                out.extend(frame[k * count + signal].to_le_bytes());
+            }
+        }
+    }
+    (out, whole)
 }
 
 /// 一次心跳或者别的事用什么字母写。
@@ -431,7 +517,7 @@ pub fn physio(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
                 Kind::Three { .. } => 11,
                 Kind::Pair => 12,
                 Kind::I24 => 24,
-                Kind::I32 | Kind::F32 => 32,
+                Kind::I32 | Kind::F32 | Kind::Flac(_) => 32,
                 _ => 16,
             };
             let frames = held.saturating_sub(w.skip) * 8 / (bits * w.step);
@@ -479,6 +565,10 @@ pub fn physio(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     if leads.is_empty() && !lost.files.is_empty() {
         let all = lost.told().swap_remove(0);
         return Some(Err(crate::told(&all)));
+    }
+    if leads.is_empty() && lost.kinds == 0 {
+        // 分段的记录里，第一段只列出有哪些通道。
+        return Some(Err(crate::told(t!("文件只列出了通道，没有波形数据"))));
     }
     let ends = all.iter().flat_map(|a| a.0.last());
     let whole = ends

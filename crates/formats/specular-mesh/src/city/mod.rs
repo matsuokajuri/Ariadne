@@ -46,8 +46,9 @@ pub fn is_json(d: &[u8]) -> bool {
     let head = &d[..d.len().min(4096)];
     head.trim_ascii_start().starts_with(b"{") && {
         let has = |d: &[u8]| memchr::memmem::find(d, b"\"CityJSON\"").is_some();
-        // The members of an object come in any order.
-        has(head) || has(&d[d.len().saturating_sub(4096)..])
+        // The members of an object come in any order. The schemas of the format name it too.
+        (has(head) || has(&d[d.len().saturating_sub(4096)..]))
+            && memchr::memmem::find(head, b"\"$schema\"").is_none()
     }
 }
 

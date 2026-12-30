@@ -8443,6 +8443,14 @@ msgstr "UOF 2.0 biçimi henüz desteklenmiyor"
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "Nota yazımı henüz desteklenmiyor; piyano rulosu olarak gösteriliyor"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "Dosyada nota yok"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "Dosyada nota yok; dosyanın kaynak kodu gösteriliyor"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "{all} web sayfasından yalnızca ilk {n} tanesi gösteriliyor"
@@ -9719,6 +9727,10 @@ msgstr "Normal atımlar"
 msgid "暂不支持此文件的数据编码"
 msgstr "Bu dosyanın veri kodlaması henüz desteklenmiyor"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "Dosya yalnızca kanalları listeliyor, dalga biçimi verisi içermiyor"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "Sismik kayıt"
@@ -10231,3 +10243,11 @@ msgstr "{n} metin veya ikili kanal gösterilmiyor"
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "{n} kanalın dönüştürme yöntemi desteklenmiyor; ham değerler gösteriliyor"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "Tablo uzun; kalan {n} satır gösterilmiyor"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "PowerPoint 3.0 ve önceki sürümlerin biçimleri desteklenmiyor"

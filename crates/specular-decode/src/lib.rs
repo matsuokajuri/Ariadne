@@ -724,7 +724,7 @@ pub enum Format {
     Cdr,
     /// Clip Studio Paint illustration (`.clip`): its merged canvas.
     Clip,
-    /// Visio drawing: VSDX packages drawn as pages, binary VSD by its embedded preview.
+    /// Visio drawing: VSDX packages, VDX and binary VSD drawn as pages.
     Visio,
     /// WordPerfect Graphics (`.wpg`, versions 1 and 2).
     Wpg,

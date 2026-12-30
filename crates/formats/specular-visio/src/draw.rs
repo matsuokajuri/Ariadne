@@ -541,6 +541,16 @@ fn row_num(r: &Row, n: &str) -> f64 {
 fn geoms(ctx: &mut Ctx, ch: &Chain) -> Vec<Geom> {
     let w = ctx.numd(ch, "Width", 0.0);
     let h = ctx.numd(ch, "Height", 0.0);
+    let own;
+    let ch = match ch.levels.iter().position(|s| s.own_geometry) {
+        Some(i) => {
+            own = Chain {
+                levels: ch.levels[..=i].to_vec(),
+            };
+            &own
+        }
+        None => ch,
+    };
     // Geometry sections of the instance and its master shapes (not styles), by index.
     let mut ixs: Vec<Option<u32>> = Vec::new();
     for s in ch.levels.iter().rev() {
@@ -592,10 +602,13 @@ fn build_path(skipped: &mut Skipped, rows: &[Row], w: f64, h: f64) -> BezPath {
     let mut p = BezPath::new();
     let mut cur: Option<Point> = None;
     let mut start = Point::ZERO;
-    let mut spline: Vec<Point> = Vec::new();
-    let flush_spline = |p: &mut BezPath, spline: &mut Vec<Point>| {
-        for q in spline.drain(..) {
-            p.line_to(q);
+    let mut spline: Option<Curve> = None;
+    let flush_spline = |p: &mut BezPath, spline: &mut Option<Curve>| {
+        if let Some(c) = spline.take() {
+            let end = c.points.last().copied();
+            for q in c.sampled().into_iter().chain(end) {
+                p.line_to(q);
+            }
         }
     };
     for r in rows {
@@ -717,14 +730,30 @@ fn build_path(skipped: &mut Skipped, rows: &[Row], w: f64, h: f64) -> BezPath {
                 p.line_to(pt);
                 cur = Some(pt);
             }
+            // A curve from the point before it: the first, second and last knots and the
+            // degree at the start, a point and a knot in every row after it.
             "SplineStart" => {
                 ensure(&mut p, &mut cur);
-                spline.push(pt);
+                spline = Some(Curve {
+                    points: vec![cur.unwrap_or(Point::ZERO), pt],
+                    knots: vec![row_num(r, "B"), row_num(r, "A")],
+                    weights: vec![1.0; 2],
+                    last: row_num(r, "C"),
+                    degree: (r.num("D").unwrap_or(3.0).round() as usize).clamp(1, 10),
+                });
                 cur = Some(pt);
             }
             "SplineKnot" => {
                 ensure(&mut p, &mut cur);
-                spline.push(pt);
+                match &mut spline {
+                    Some(c) if c.points.len() < 100_000 => {
+                        c.points.push(pt);
+                        c.knots.push(row_num(r, "A"));
+                        c.weights.push(1.0);
+                    }
+                    Some(_) => {}
+                    None => p.line_to(pt),
+                }
                 cur = Some(pt);
             }
             "InfiniteLine" => skipped.geometry += 1,
@@ -851,64 +880,93 @@ fn nurbs_points(r: &Row, p0: Point, p1: Point, w: f64, h: f64) -> Vec<Point> {
     }
     pts.push(p1);
     knots.push(r.num("A").unwrap_or(knot_last));
-    knots.push(knot_last);
     weights.push(r.num("B").unwrap_or(1.0));
-    let n = pts.len();
-    if n <= degree {
-        return pts[1..n - 1].to_vec();
-    }
-    if weights.iter().any(|w| !w.is_finite()) {
-        return pts[1..n - 1].to_vec();
-    }
-    let mut k = knots;
-    k.resize(n + degree + 1, knot_last);
-    let rises = k.windows(2).all(|w| w[1] >= w[0]) && k[n] > k[degree];
-    if !rises {
-        // Knots that make no curve: even ones, from the first point to the last.
-        k = (0..n + degree + 1)
-            .map(|i| i.saturating_sub(degree).min(n - degree) as f64)
-            .collect();
-    }
-    let (t0, t1) = (k[degree], k[n]);
-    let samples = (n * 12).min(4096);
-    let mut out = Vec::with_capacity(samples);
-    for i in 1..samples {
-        let t = t0 + (t1 - t0) * i as f64 / samples as f64;
-        // The knot span.
-        let mut s = degree;
-        while s + 1 < n && k[s + 1] <= t {
-            s += 1;
+    let curve = Curve {
+        points: pts,
+        knots,
+        weights,
+        last: knot_last,
+        degree,
+    };
+    curve.sampled()
+}
+
+/// A curve by its points, their knots and weights; `last` is the knot that ends it.
+struct Curve {
+    points: Vec<Point>,
+    knots: Vec<f64>,
+    weights: Vec<f64>,
+    last: f64,
+    degree: usize,
+}
+
+impl Curve {
+    /// Points along it, without its ends.
+    fn sampled(self) -> Vec<Point> {
+        let Curve {
+            points: pts,
+            knots,
+            weights,
+            last: knot_last,
+            degree,
+        } = self;
+        let n = pts.len();
+        if n <= degree {
+            return pts[1..n - 1].to_vec();
         }
-        // de Boor in homogeneous coordinates.
-        let mut d: Vec<(f64, f64, f64)> = (0..=degree)
-            .map(|j| {
-                let q = pts[s - degree + j];
-                let wt = weights[s - degree + j];
-                (q.x * wt, q.y * wt, wt)
-            })
-            .collect();
-        for rr in 1..=degree {
-            for j in (rr..=degree).rev() {
-                let i0 = s - degree + j;
-                let den = k[i0 + degree + 1 - rr] - k[i0];
-                let a = if den.abs() < 1e-12 {
-                    0.0
-                } else {
-                    (t - k[i0]) / den
-                };
-                d[j] = (
-                    (1.0 - a) * d[j - 1].0 + a * d[j].0,
-                    (1.0 - a) * d[j - 1].1 + a * d[j].1,
-                    (1.0 - a) * d[j - 1].2 + a * d[j].2,
-                );
+        if weights.iter().any(|w| !w.is_finite()) {
+            return pts[1..n - 1].to_vec();
+        }
+        let mut k = knots;
+        k.resize(n + degree + 1, knot_last);
+        let rises = k.windows(2).all(|w| w[1] >= w[0]) && k[n] > k[degree];
+        if !rises {
+            // Knots that make no curve: even ones, from the first point to the last.
+            k = (0..n + degree + 1)
+                .map(|i| i.saturating_sub(degree).min(n - degree) as f64)
+                .collect();
+        }
+        let (t0, t1) = (k[degree], k[n]);
+        let samples = (n * 12).min(4096);
+        let mut out = Vec::with_capacity(samples);
+        for i in 1..samples {
+            let t = t0 + (t1 - t0) * i as f64 / samples as f64;
+            // The knot span.
+            let mut s = degree;
+            while s + 1 < n && k[s + 1] <= t {
+                s += 1;
+            }
+            // de Boor in homogeneous coordinates.
+            let mut d: Vec<(f64, f64, f64)> = (0..=degree)
+                .map(|j| {
+                    let q = pts[s - degree + j];
+                    let wt = weights[s - degree + j];
+                    (q.x * wt, q.y * wt, wt)
+                })
+                .collect();
+            for rr in 1..=degree {
+                for j in (rr..=degree).rev() {
+                    let i0 = s - degree + j;
+                    let den = k[i0 + degree + 1 - rr] - k[i0];
+                    let a = if den.abs() < 1e-12 {
+                        0.0
+                    } else {
+                        (t - k[i0]) / den
+                    };
+                    d[j] = (
+                        (1.0 - a) * d[j - 1].0 + a * d[j].0,
+                        (1.0 - a) * d[j - 1].1 + a * d[j].1,
+                        (1.0 - a) * d[j - 1].2 + a * d[j].2,
+                    );
+                }
+            }
+            let (x, y, wt) = d[degree];
+            if wt.abs() > 1e-12 && (x / wt).is_finite() && (y / wt).is_finite() {
+                out.push(Point::new(x / wt, y / wt));
             }
         }
-        let (x, y, wt) = d[degree];
-        if wt.abs() > 1e-12 && (x / wt).is_finite() && (y / wt).is_finite() {
-            out.push(Point::new(x / wt, y / wt));
-        }
+        out
     }
-    out
 }
 
 /// Subpaths of `p` whose ends meet, closed (what Visio fills).

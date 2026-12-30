@@ -41,6 +41,8 @@ struct AcObject {
     loc: [f32; 3],
     rot: [f32; 9],
     verts: Vec<[f32; 3]>,
+    /// Beside the points in the `.acc` files of racing games.
+    normals: Vec<[f32; 3]>,
     surfs: Vec<AcSurface>,
     kids: usize,
 }
@@ -96,6 +98,7 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                     loc: [0.0; 3],
                     rot: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
                     verts: Vec::new(),
+                    normals: Vec::new(),
                     surfs: Vec::new(),
                     kids: 0,
                 };
@@ -123,6 +126,9 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                                     v.get(1).copied().unwrap_or(0.0),
                                     v.get(2).copied().unwrap_or(0.0),
                                 ]);
+                                if let Some(&[x, y, z]) = v.get(3..6) {
+                                    o.normals.push([x, y, z]);
+                                }
                             }
                             continue;
                         }
@@ -197,6 +203,10 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                     own.0[r][3] = f64::from(o.loc[r]);
                 }
                 let m = parent.then_after(&own);
+                let turned = (o.normals.len() == o.verts.len()).then(|| m.normals());
+                // Points of smooth surfaces share a normal.
+                let key = *b.keys().1;
+                *b.keys().1 += o.verts.len() as u32;
                 for (flags, mat, refs) in &o.surfs {
                     let place = |b: &mut Builder, i: usize| {
                         let p = o.verts.get(i)?;
@@ -214,7 +224,9 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                         b.strokes.line(run, Vec::new(), base);
                         continue;
                     }
-                    if flags & 15 != 0 || refs.len() < 3 {
+                    // A polygon, or in the .acc of racing games a strip of triangles.
+                    let strip = flags & 15 == 4;
+                    if flags & 15 != 0 && !strip || refs.len() < 3 {
                         continue;
                     }
                     b.material((*mat < materials).then_some(*mat));
@@ -223,10 +235,25 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                         let Some(p) = place(&mut b, *i) else {
                             continue;
                         };
-                        idx.push(b.vertex(p, None, None, Some([uv[0], 1.0 - uv[1]]))?);
+                        let n = turned.map(|t| crate::builder::apply3(&t, o.normals[*i]));
+                        idx.push(b.vertex(p, n, None, Some([uv[0], 1.0 - uv[1]]))?);
+                        if let Some(k) = b.keys().0.last_mut().filter(|_| flags & 0x10 != 0) {
+                            *k = key + *i as u32;
+                        }
                     }
                     for k in 1..idx.len().saturating_sub(1) {
-                        b.triangle(idx[0], idx[k], idx[k + 1])?;
+                        let [x, y, z] = if !strip {
+                            [0, k, k + 1]
+                        } else if k % 2 == 1 {
+                            [k - 1, k, k + 1]
+                        } else {
+                            [k, k - 1, k + 1]
+                        };
+                        // Strips are joined by triangles without an area.
+                        let own = [x, y, z].map(|i| refs.get(i).map(|r| r.0));
+                        if own[0] != own[1] && own[1] != own[2] && own[0] != own[2] {
+                            b.triangle(idx[x], idx[y], idx[z])?;
+                        }
                     }
                 }
                 // Pop finished parents, then push this one if it has kids.
@@ -258,5 +285,27 @@ mod tests {
         assert_eq!(m.indices.len(), 6);
         assert!(m.positions.iter().all(|p| (p[2] - 1.0).abs() < 1e-6));
         assert_eq!(m.materials[0].base_color[0], 1.0);
+        // Two faces bent at a right angle, smooth or not, and with normals beside the points.
+        let bent = |points: &str, flags: &str| {
+            let surf = |refs: &str| format!("SURF {flags}\nmat 0\nrefs 4\n{refs}\n");
+            let text = format!(
+                "AC3Db\nMATERIAL \"m\" rgb 1 1 1\nOBJECT poly\nnumvert 6\n{points}\nnumsurf 2\n{}{}kids 0\n",
+                surf("0 0 0\n1 0 0\n2 0 0\n3 0 0"),
+                surf("3 0 0\n2 0 0\n4 0 0\n5 0 0"),
+            );
+            read_ac3d(text.as_bytes(), &Limits::default()).unwrap()
+        };
+        let points = ["0 0 0", "1 0 0", "1 1 0", "0 1 0", "1 1.9 0.3", "0 1.9 0.3"];
+        let soft = bent(&points.join("\n"), "0x10");
+        assert!(soft.normals.iter().any(|n| n[1] < -0.1 && n[1] > -0.25));
+        let hard = bent(&points.join("\n"), "0x0");
+        assert!(hard.normals.iter().all(|n| n[1] > -0.01 || n[1] < -0.3));
+        let given = bent(&points.map(|p| format!("{p} 0 1 0")).join("\n"), "0x10");
+        assert!(given.file_normals && given.normals.iter().all(|n| n[1] > 0.99));
+        // A strip: every second triangle is turned round, those without an area are left out.
+        let strip = b"AC3Db\nOBJECT poly\nnumvert 5\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 2 0\nnumsurf 1\nSURF 0x24\nmat 0\nrefs 6\n0 0 0\n1 0 0\n2 0 0\n3 0 0\n4 0 0\n4 0 0\nkids 0\n";
+        let strip = read_ac3d(strip, &Limits::default()).unwrap();
+        assert_eq!(strip.indices.len(), 9);
+        assert!(strip.normals.iter().all(|n| n[2] > 0.99));
     }
 }

@@ -1284,6 +1284,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("nbt", Some("application/x-minecraft-nbt")),
     ("drc", Some("model/x-draco")),
     ("ac", Some("model/x-ac3d")),
+    ("acc", Some("model/x-ac3d")),
     ("ac3d", Some("model/x-ac3d")),
     ("x", Some("model/x-directx")),
     ("bvh", Some("model/x-bvh")),

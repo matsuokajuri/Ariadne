@@ -1,4 +1,4 @@
-//! 网页归档（WARC，和装着它的 WACZ）：抓取时网站的每一次回应都原样留着。
+//! 网页归档（WARC、它之前的 ARC，和装着 WARC 的 WACZ）：抓取时网站的每一次回应都原样留着。
 //! 挑出其中的网页，各配上用到的图片和样式，换成单文件网页再排版。
 
 use std::collections::HashMap;
@@ -18,9 +18,12 @@ use crate::web;
 const MOST: u64 = 1 << 30;
 const PAGES: usize = 20;
 
+/// ARC 的第一条，说明的是这个文件自己。
+const OLD: &[u8] = b"filedesc://";
+
 pub fn is_warc(b: &[u8]) -> bool {
-    let mut head = [0; 5];
-    let plain = |h: &[u8]| h.starts_with(b"WARC/");
+    let mut head = [0; 11];
+    let plain = |h: &[u8]| h.starts_with(b"WARC/") || h.starts_with(OLD);
     plain(b)
         || b.starts_with(&[0x1F, 0x8B])
             && MultiGzDecoder::new(b).read_exact(&mut head).is_ok()
@@ -85,6 +88,9 @@ impl Web {
         } else {
             b
         };
+        if b.starts_with(OLD) {
+            return self.old(b);
+        }
         let mut at = 0;
         while let Some(from) = memchr::memmem::find(&b[at..], b"WARC/").map(|n| at + n) {
             let Some(end) = blank(&b[from..]).map(|n| from + n) else {
@@ -113,6 +119,40 @@ impl Web {
             if at <= from {
                 break;
             }
+        }
+    }
+
+    /// ARC：每条只有一行头——网址、地址、日期、类型……最后是长度，后面就是网站的回应。
+    fn old(&mut self, b: &[u8]) {
+        // 第二行的头一个数是版本，第二版一行里多几样。
+        let second = b.split(|c| *c == b'\n').nth(1).unwrap_or(b"");
+        let rest = if second.starts_with(b"2") { 9 } else { 4 };
+        let mut at = 0;
+        while at < b.len() {
+            let end = memchr::memchr(b'\n', &b[at..]).map_or(b.len(), |n| at + n);
+            let line = String::from_utf8_lossy(&b[at..end]);
+            let line = line.trim();
+            at = end + 1;
+            if line.is_empty() {
+                continue;
+            }
+            // 网址里可以有空格，从后面数。
+            let own: Vec<&str> = line.rsplitn(rest + 1, ' ').collect();
+            let (Some(long), Some(url)) = (own[0].parse::<usize>().ok(), own.get(rest)) else {
+                // 长度写错了，往后找下一条的头。
+                self.torn = true;
+                continue;
+            };
+            let to = at.saturating_add(long);
+            self.torn |= to > b.len();
+            let body = b.get(at..to.min(b.len())).unwrap_or(&[]);
+            if url.starts_with("http") {
+                match body.starts_with(b"HTTP/") {
+                    true => self.response(url, body),
+                    false => self.put(url, own[rest - 3], body.to_vec()),
+                }
+            }
+            at = to;
         }
     }
 
@@ -449,6 +489,36 @@ mod tests {
         assert!(
             is_warc(&whole) && is_warc(&gz(&whole)) && !is_warc(b"WARP") && !is_warc(&gz(b"x"))
         );
+    }
+
+    #[test]
+    fn the_older_archives() {
+        let page = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>ONE</p>";
+        let first = "filedesc://a.arc.gz 127.0.0.1 20140216050221 text/plain 69\n1 0 Capture\nURL IP-address Archive-date Content-type Archive-length\n\n";
+        let one = format!(
+            "{first}http://e.org/a b 1.2.3.4 20140216050221 text/html {}\n{page}\nhttp://e.org/c.txt 1.2.3.4 20140216050221 text/plain 2\nhi\nhttp://e.org/d 1.2.3.4 2014 text/html abc\n",
+            page.len()
+        );
+        let mut w = Web::default();
+        w.add(one.as_bytes());
+        assert!(is_warc(one.as_bytes()) && is_warc(&gz(one.as_bytes())) && w.torn);
+        assert_eq!(w.all.len(), 2);
+        assert_eq!(
+            (&*w.all[0].url, &*w.all[0].body),
+            ("http://e.org/a b", &b"<p>ONE</p>"[..])
+        );
+        assert_eq!(
+            (&*w.all[1].kind, &*w.all[1].body),
+            ("text/plain", &b"hi"[..])
+        );
+        // 第二版一行里有十样。
+        let two = format!(
+            "filedesc://a.arc 0.0.0.0 2014 text/plain 200 - - 0 a.arc 8\n2 0 x\n\n\nhttp://e.org/ 1.2.3.4 2014 text/html 200 ab12 - 90 a.arc {}\n{page}\n",
+            page.len()
+        );
+        let mut w = Web::default();
+        w.add(&gz(two.as_bytes()));
+        assert_eq!((w.all.len(), w.is_page(0), w.torn), (1, true, false));
     }
 
     #[test]

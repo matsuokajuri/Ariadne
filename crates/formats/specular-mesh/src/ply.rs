@@ -8,7 +8,7 @@
 use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Poly, emit, triangulate};
 use crate::strokes::PLAIN;
-use crate::text::{f64_of, lines, string, tokens, trim};
+use crate::text::{f64_of, string, tokens, trim};
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,14 +144,17 @@ fn header(bytes: &[u8]) -> Result<Header<'_>> {
     let end = find(bytes, b"end_header").ok_or_else(|| Error::Malformed("no end_header".into()))?;
     // The body starts after the end_header line's line break.
     let mut start = end + b"end_header".len();
-    while start < bytes.len() && bytes[start] != b'\n' {
+    // Lines may end with a carriage return alone (Rhinoceros on a Mac).
+    let alone = bytes.get(start) == Some(&b'\r') && !bytes[..end].contains(&b'\n');
+    while !alone && start < bytes.len() && bytes[start] != b'\n' {
         start += 1;
     }
     start = (start + 1).min(bytes.len());
     let mut enc = None;
     let mut elements: Vec<Element> = Vec::new();
     let mut textures = Vec::new();
-    for line in lines(&bytes[..end]) {
+    let broken = |b: &u8| *b == if alone { b'\r' } else { b'\n' };
+    for line in bytes[..end].split(broken) {
         let mut t = tokens(line);
         match t.next() {
             Some(b"format") => {

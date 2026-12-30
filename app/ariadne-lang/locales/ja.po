@@ -8443,6 +8443,14 @@ msgstr "UOF 2.0 形式にはまだ対応していません"
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "楽譜の表示にはまだ対応していないため、ピアノロールで表示されます"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "ファイルに音符がありません"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "ファイルに音符がないため、ファイルのソースコードを表示しています"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "{all} 件のうち最初の {n} 件のウェブページのみ表示されます"
@@ -9719,6 +9727,10 @@ msgstr "正常心拍"
 msgid "暂不支持此文件的数据编码"
 msgstr "このファイルのデータエンコード方式にはまだ対応していません"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "ファイルにはチャンネルの一覧のみが含まれ、波形データはありません"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "地震記録"
@@ -10231,3 +10243,11 @@ msgstr "{n} 個のテキストまたはバイナリのチャンネルは表示�
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "{n} 個のチャンネルの変換方法に対応していないため、元の値を表示しています"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "表が長いため、残りの {n} 行は表示されていません"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "PowerPoint 3.0 以前のバージョンの形式には対応していません"

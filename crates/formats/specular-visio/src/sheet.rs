@@ -83,6 +83,8 @@ pub(crate) struct Sheet {
     pub foreign: Option<String>,
     pub foreign_type: Option<String>,
     pub children: Vec<Sheet>,
+    /// Its geometry stands for the master's altogether, not cell by cell (binary drawings).
+    pub own_geometry: bool,
 }
 
 impl Sheet {

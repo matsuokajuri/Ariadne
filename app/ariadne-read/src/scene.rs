@@ -1,4 +1,5 @@
-//! 字符画：BBS 时代用带颜色的 DOS 字符拼成的画（ANSI `.ans`，XBin `.xb`）。
+//! 字符画：BBS 时代用带颜色的 DOS 字符拼成的画（ANSI `.ans`，XBin `.xb`，Artworx `.adf`，
+//! iCE Draw `.idf`，TundraDraw `.tnd`，PCBoard `.pcb`，不带文件头的 `.bin`）。
 //!
 //! 一格宽 8 高 16。方块、阴影、表格线按格子画，上下左右才接得起来；XBin 里带着字体的，
 //! 照字体的点画。
@@ -65,16 +66,45 @@ struct Art {
     group: String,
 }
 
+/// DOS 的颜色号换成 [`INKS`] 里的：红和蓝对调。
+const SWAPPED: [usize; 16] = [0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15];
+
 pub fn is(b: &[u8], ext: &str) -> bool {
-    b.starts_with(b"XBIN\x1A") || matches!(ext, "ans" | "ice" | "cia") && !b.is_empty()
+    if b.starts_with(b"XBIN\x1A") || b.starts_with(TUNDRA) {
+        return true;
+    }
+    // 这几个扩展名别家也用，认得出里面写的才算。
+    match ext {
+        "ans" | "ice" | "cia" => !b.is_empty(),
+        "adf" => b.first() == Some(&1) && b.len() > ADF && (b.len() - ADF).is_multiple_of(2),
+        "idf" => b.starts_with(ICE) && b.len() > 12 + 4096 + 48,
+        "bin" => sauce(b).is_some_and(|s| s.kind.0 == 5 && s.kind.1 > 0),
+        "pcb" => {
+            let head = &b[..b.len().min(4096)];
+            let code = |at| {
+                head.get(at + 2..at + 4)
+                    .is_some_and(|c: &[u8]| hex(c).is_some())
+            };
+            memchr::memmem::find_iter(head, b"@X").any(code) && !head.contains(&0)
+        }
+        _ => false,
+    }
 }
 
-pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
+pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let b = source.bytes();
     let art = if b.starts_with(b"XBIN\x1A") {
         xbin(b).ok_or_else(crate::broken)?
+    } else if b.starts_with(TUNDRA) {
+        tundra(b)
     } else {
-        ansi(b)
+        match ext {
+            "adf" => artworx(b).ok_or_else(crate::broken)?,
+            "idf" => ice_draw(b).ok_or_else(crate::broken)?,
+            "bin" => plain(b).ok_or_else(crate::broken)?,
+            "pcb" => pcboard(b),
+            _ => ansi(b),
+        }
     };
     if art.cells.is_empty() {
         return Err(crate::told(t!("文件不包含任何文本")));
@@ -103,6 +133,8 @@ struct Sauce {
     words: [String; 3],
     wide: usize,
     bright: bool,
+    /// 哪一类、类里的哪一种。
+    kind: (u8, u8),
 }
 
 fn sauce(b: &[u8]) -> Option<Sauce> {
@@ -114,7 +146,8 @@ fn sauce(b: &[u8]) -> Option<Sauce> {
     Some(Sauce {
         words: [text(7, 35), text(42, 20), text(62, 20)],
         wide: usize::from(u16::from_le_bytes([s[96], s[97]])),
-        bright: s[94] == 1 && s[105] & 1 != 0,
+        bright: matches!(s[94], 1 | 5) && s[105] & 1 != 0,
+        kind: (s[94], s[95]),
     })
 }
 
@@ -211,27 +244,18 @@ impl Pen {
 }
 
 fn ansi(b: &[u8]) -> Art {
-    let own = sauce(b);
-    let wide = own.as_ref().map_or(80, |s| s.wide);
-    let wide = if (1..=1000).contains(&wide) { wide } else { 80 };
-    let bright = own.as_ref().is_some_and(|s| s.bright);
-    let mut art = Art {
-        wide,
-        ..Art::default()
-    };
-    if let Some(s) = own {
-        [art.title, art.author, art.group] = s.words;
-    }
+    let bright = sauce(b).is_some_and(|s| s.bright);
+    let mut d = Desk::new(b);
+    let wide = d.art.wide;
     let mut pen = PLAIN;
-    let (mut x, mut y, mut kept) = (0usize, 0usize, (0, 0));
-    let mut last = 0;
+    let mut kept = (0, 0);
     let mut i = 0;
     while let Some(&c) = b.get(i) {
         i += 1;
         match c {
             0x1A => break,
-            b'\n' => y += 1,
-            b'\r' => x = 0,
+            b'\n' => d.at.1 += 1,
+            b'\r' => d.at.0 = 0,
             0x1B if b.get(i) == Some(&b'[') => {
                 let from = i + 1;
                 let Some(n) = b[from..].iter().position(|c| (0x40..0x7F).contains(c)) else {
@@ -247,6 +271,7 @@ fn ansi(b: &[u8]) -> Art {
                 });
                 let p: Vec<Option<usize>> = own.collect();
                 let get = |k: usize, usual: usize| p.get(k).copied().flatten().unwrap_or(usual);
+                let (x, y) = &mut d.at;
                 match b[from + n] {
                     b'm' => {
                         let all: Vec<usize> = p.iter().map(|v| v.unwrap_or(0)).collect();
@@ -260,42 +285,287 @@ fn ansi(b: &[u8]) -> Art {
                             _ => pen.fore = Err(own),
                         }
                     }
-                    b'A' => y = y.saturating_sub(get(0, 1)),
-                    b'B' => y += get(0, 1),
-                    b'C' => x = (x + get(0, 1)).min(wide - 1),
-                    b'D' => x = x.saturating_sub(get(0, 1)),
+                    b'A' => *y = y.saturating_sub(get(0, 1)),
+                    b'B' => *y += get(0, 1),
+                    b'C' => *x = (*x + get(0, 1)).min(wide - 1),
+                    b'D' => *x = x.saturating_sub(get(0, 1)),
                     b'H' | b'f' => {
-                        y = get(0, 1).max(1) - 1;
-                        x = (get(1, 1).max(1) - 1).min(wide - 1);
+                        *y = get(0, 1).max(1) - 1;
+                        *x = (get(1, 1).max(1) - 1).min(wide - 1);
                     }
                     b'J' if get(0, 0) == 2 => {
-                        art.cells.clear();
-                        (x, y, last) = (0, 0, 0);
+                        d.art.cells.clear();
+                        (d.at, d.last) = ((0, 0), 0);
                     }
-                    b's' => kept = (x, y),
-                    b'u' => (x, y) = kept,
+                    b's' => kept = d.at,
+                    b'u' => d.at = kept,
                     _ => {}
                 }
             }
             c => {
-                if y >= MOST {
+                if !d.put(pen.cell(c, bright)) {
                     break;
-                }
-                let at = y * wide + x;
-                if art.cells.len() <= at {
-                    art.cells.resize((y + 1) * wide, BLANK);
-                }
-                art.cells[at] = pen.cell(c, bright);
-                last = last.max(y + 1);
-                x += 1;
-                if x >= wide {
-                    (x, y) = (0, y + 1);
                 }
             }
         }
     }
-    art.cells.truncate(last * wide);
+    d.done()
+}
+
+/// 六位一份的调色板。
+fn inks(b: &[u8]) -> [[u8; 3]; 16] {
+    let mut out = SWAPPED.map(|i| INKS[i]);
+    for (to, c) in out.iter_mut().zip(b.as_chunks::<3>().0) {
+        *to = c.map(|v| (u16::from(v.min(63)) * 255 / 63) as u8);
+    }
+    out
+}
+
+/// 一个字接一个字，满一行就到下一行；末尾的说明写着标题和作者。
+fn laid(b: &[u8], wide: usize, inks: &[[u8; 3]; 16], all: &[[u8; 2]], bright: bool) -> Art {
+    let mask = if bright { 15 } else { 7 };
+    let one = |[c, a]: &[u8; 2]| Cell {
+        c: *c,
+        fore: inks[usize::from(a & 15)],
+        back: inks[usize::from(a >> 4 & mask)],
+    };
+    let mut art = Art {
+        wide,
+        cells: all.iter().take(MOST * wide).map(one).collect(),
+        ..Art::default()
+    };
+    art.cells
+        .resize(art.cells.len().next_multiple_of(wide), BLANK);
+    if let Some(s) = sauce(b) {
+        [art.title, art.author, art.group] = s.words;
+    }
     art
+}
+
+/// 去掉末尾的说明和它前面的附注。
+fn bare(b: &[u8]) -> &[u8] {
+    let Some(s) = b.last_chunk::<128>().filter(|s| s.starts_with(b"SAUCE")) else {
+        return b;
+    };
+    let notes = match usize::from(s[104]) {
+        0 => 0,
+        n => n * 64 + 5,
+    };
+    let b = &b[..(b.len() - 128).saturating_sub(notes)];
+    b.strip_suffix(b"\x1A").unwrap_or(b)
+}
+
+/// Artworx：版本、64 种颜色、字体，然后是一个个字。
+const ADF: usize = 1 + 192 + 4096;
+
+fn artworx(b: &[u8]) -> Option<Art> {
+    let own = bare(b);
+    let (head, rest) = own.split_at_checked(ADF)?;
+    // 16 种颜色在 64 种里的位置，是显卡的规矩。
+    let at = [0, 1, 2, 3, 4, 5, 20, 7, 56, 57, 58, 59, 60, 61, 62, 63];
+    let used: Vec<u8> = at
+        .iter()
+        .flat_map(|i| head[1 + i * 3..][..3].to_vec())
+        .collect();
+    let mut art = laid(b, 80, &inks(&used), rest.as_chunks::<2>().0, true);
+    art.font = Some((16, head[193..].to_vec()));
+    Some(art)
+}
+
+const ICE: &[u8] = b"\x041.4";
+
+/// iCE Draw：连着一样的合在一起写，末尾是字体和颜色。
+fn ice_draw(b: &[u8]) -> Option<Art> {
+    let own = bare(b);
+    let (rest, tail) = own.split_at_checked(own.len().checked_sub(4096 + 48)?)?;
+    let (left, right) = (rest.get(4..6)?, rest.get(8..10)?);
+    let at = |b: &[u8]| usize::from(u16::from_le_bytes([b[0], b[1]]));
+    let wide = (at(right) + 1)
+        .checked_sub(at(left))
+        .filter(|n| (1..=1000).contains(n))?;
+    let mut all = Vec::new();
+    let mut i = 12;
+    while let Some(v) = rest.get(i..i + 2) {
+        match v {
+            [1, 0] => {
+                let Some(run) = rest.get(i + 2..i + 6) else {
+                    break;
+                };
+                all.extend(std::iter::repeat_n([run[2], run[3]], at(run)));
+                i += 6;
+            }
+            _ => {
+                all.push([v[0], v[1]]);
+                i += 2;
+            }
+        }
+        if all.len() > MOST * wide {
+            break;
+        }
+    }
+    let mut art = laid(b, wide, &inks(&tail[4096..]), &all, true);
+    art.font = Some((16, tail[..4096].to_vec()));
+    Some(art)
+}
+
+/// 什么开头都没有，一行几个字写在末尾的说明里。
+fn plain(b: &[u8]) -> Option<Art> {
+    let s = sauce(b)?;
+    let wide = usize::from(s.kind.1) * 2;
+    let all = bare(b).as_chunks::<2>().0;
+    (wide > 0).then(|| laid(b, wide, &inks(&[]), all, s.bright))
+}
+
+/// 光标走着写的几种共用的纸。
+struct Desk {
+    art: Art,
+    at: (usize, usize),
+    last: usize,
+}
+
+impl Desk {
+    fn new(b: &[u8]) -> Desk {
+        let own = sauce(b);
+        let wide = own.as_ref().map_or(80, |s| s.wide);
+        let wide = if (1..=1000).contains(&wide) { wide } else { 80 };
+        let mut art = Art {
+            wide,
+            ..Art::default()
+        };
+        if let Some(s) = own {
+            [art.title, art.author, art.group] = s.words;
+        }
+        Desk {
+            art,
+            at: (0, 0),
+            last: 0,
+        }
+    }
+
+    /// 写一个字，光标往后一格；写到太下面的是 `false`。
+    fn put(&mut self, cell: Cell) -> bool {
+        let (x, y) = self.at;
+        let wide = self.art.wide;
+        if y >= MOST {
+            return false;
+        }
+        if self.art.cells.len() < (y + 1) * wide {
+            self.art.cells.resize((y + 1) * wide, BLANK);
+        }
+        self.art.cells[y * wide + x] = cell;
+        self.last = self.last.max(y + 1);
+        self.at = if x + 1 < wide { (x + 1, y) } else { (0, y + 1) };
+        true
+    }
+
+    fn done(mut self) -> Art {
+        self.art.cells.truncate(self.last * self.art.wide);
+        self.art
+    }
+}
+
+const TUNDRA: &[u8] = b"\x18TUNDRA24";
+
+/// TundraDraw：每个字可以写明 24 位的前景和背景。
+fn tundra(b: &[u8]) -> Art {
+    let own = bare(b);
+    let mut d = Desk::new(b);
+    let mut pen = Cell {
+        fore: [170; 3],
+        ..BLANK
+    };
+    let mut i = TUNDRA.len();
+    while let Some(&c) = own.get(i) {
+        i += 1;
+        let word = |at: usize| own.get(at..at + 4).map(|v| [v[0], v[1], v[2], v[3]]);
+        match c {
+            1 => {
+                let (Some(y), Some(x)) = (word(i), word(i + 4)) else {
+                    break;
+                };
+                let x = u32::from_be_bytes(x) as usize;
+                d.at = (x.min(d.art.wide - 1), u32::from_be_bytes(y) as usize);
+                i += 8;
+                continue;
+            }
+            2 | 4 | 6 => {
+                let (Some(&own), Some([_, r, g, b])) = (own.get(i), word(i + 1)) else {
+                    break;
+                };
+                i += 5;
+                pen.c = own;
+                match c {
+                    4 => pen.back = [r, g, b],
+                    _ => pen.fore = [r, g, b],
+                }
+                if c == 6 {
+                    let Some([_, r, g, b]) = word(i) else { break };
+                    pen.back = [r, g, b];
+                    i += 4;
+                }
+            }
+            c => pen.c = c,
+        }
+        if !d.put(pen) {
+            break;
+        }
+    }
+    d.done()
+}
+
+fn hex(b: &[u8]) -> Option<usize> {
+    let s = std::str::from_utf8(b).ok()?;
+    let whole = s.bytes().all(|c| c.is_ascii_hexdigit());
+    usize::from_str_radix(s, 16).ok().filter(|_| whole)
+}
+
+/// PCBoard：文字里夹着 `@X` 加背景、前景各一位十六进制。
+fn pcboard(b: &[u8]) -> Art {
+    let own = bare(b);
+    let mut d = Desk::new(b);
+    let mut pen = BLANK;
+    let mut i = 0;
+    while let Some(&c) = own.get(i) {
+        let rest = &own[i..];
+        i += 1;
+        if rest.starts_with(b"@X")
+            && let Some(v) = rest.get(2..4).and_then(hex)
+        {
+            pen.fore = INKS[SWAPPED[v & 15]];
+            pen.back = INKS[SWAPPED[v >> 4]];
+            i += 3;
+            continue;
+        }
+        if rest.starts_with(b"@CLS@") {
+            i += 4;
+            d.art.cells.clear();
+            (d.at, d.last) = ((0, 0), 0);
+            continue;
+        }
+        if let Some(to) = rest.strip_prefix(b"@POS:")
+            && let Some(n) = to.iter().take(4).position(|c| *c == b'@')
+            && let Some(x) = std::str::from_utf8(&to[..n])
+                .ok()
+                .and_then(|n| n.parse().ok())
+        {
+            let x: usize = x;
+            d.at.0 = x.saturating_sub(1).min(d.art.wide - 1);
+            i += 5 + n;
+            continue;
+        }
+        match c {
+            0x1A => break,
+            b'\n' => d.at.1 += 1,
+            b'\r' => d.at.0 = 0,
+            _ => {
+                pen.c = c;
+                if !d.put(pen) {
+                    break;
+                }
+            }
+        }
+    }
+    d.done()
 }
 
 fn xbin(b: &[u8]) -> Option<Art> {
@@ -307,13 +577,11 @@ fn xbin(b: &[u8]) -> Option<Art> {
         return None;
     }
     let mut rest = &b[11..];
-    let mut inks = [0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15].map(|i| INKS[i]);
+    let mut inks = inks(&[]);
     if flags & 1 != 0 {
         let own;
         (own, rest) = rest.split_at_checked(48)?;
-        for (i, c) in own.as_chunks::<3>().0.iter().enumerate() {
-            inks[i] = c.map(|v| (u16::from(v.min(63)) * 255 / 63) as u8);
-        }
+        inks = self::inks(own);
     }
     let mut font = None;
     if flags & 2 != 0 {
@@ -643,7 +911,7 @@ mod tests {
         assert_eq!((art.wide, &*art.title, &*art.author), (40, "Title", "Me"));
         assert_eq!(art.cells[0].back, INKS[9]);
         let source = Arc::new(Source::from_vec("a.ans", b));
-        assert_eq!(open(&source).unwrap().page_count(), 1);
+        assert_eq!(open(&source, "ans").unwrap().page_count(), 1);
         let s = art.draw(0, &CancelToken::default()).unwrap();
         assert!(s.marks.len() > 5 && art.raw(0).unwrap().starts_with("ZA█"));
     }
@@ -668,6 +936,63 @@ mod tests {
         for n in 0..b.len() {
             xbin(&b[..n]);
         }
+    }
+
+    #[test]
+    fn other_painters() {
+        let text = |a: &Art| -> Vec<u8> { a.cells.iter().map(|c| c.c).collect() };
+        // 蓝底白字：DOS 的 1 号是蓝。
+        let mut b = vec![1; 1 + 192];
+        for (i, v) in b[1..].iter_mut().enumerate() {
+            *v = if i / 3 == 1 { 21 } else { 0 };
+        }
+        b.extend([0x80; 4096]);
+        b.extend([b'a', 0x1F, b'b', 0x1F]);
+        assert!(is(&b, "adf") && !is(b"DOS\0", "adf"));
+        let art = artworx(&b).unwrap();
+        assert_eq!(
+            (art.wide, art.cells.len(), art.cells[1].back),
+            (80, 80, [85; 3])
+        );
+        assert!(art.font.is_some());
+
+        let mut b = b"\x041.4\0\0\0\0\x02\0\0\0".to_vec();
+        b.extend([1, 0, 4, 0, b'x', 7, b'y', 0x70]);
+        b.extend([0; 4096]);
+        b.extend([63; 48]);
+        assert!(is(&b, "idf") && !is(b"BOARD_FILE 3.0", "idf"));
+        let art = ice_draw(&b).unwrap();
+        assert_eq!((art.wide, &*text(&art)), (3, &b"xxxxy "[..]));
+        assert_eq!(art.cells[0].fore, [255; 3]);
+
+        let mut b = TUNDRA.to_vec();
+        b.extend([1, 0, 0, 0, 1, 0, 0, 0, 2]);
+        b.extend([6, b'q', 0, 1, 2, 3, 0, 4, 5, 6, b'r', 2, b's', 0, 9, 9, 9]);
+        let art = tundra(&b);
+        assert_eq!(art.cells.len(), 160);
+        assert_eq!(
+            (art.cells[82].fore, art.cells[83].back),
+            ([1, 2, 3], [4, 5, 6])
+        );
+        assert_eq!((art.cells[84].c, art.cells[84].fore), (b's', [9; 3]));
+
+        let b = b"@CLS@@X1Fab@POS:5@c\r\n@X07d@home\x1Azz";
+        assert!(is(b, "pcb") && !is(b"PCB[\"\" 1 2]", "pcb"));
+        let art = pcboard(b);
+        assert_eq!(&text(&art)[..5], b"ab  c");
+        assert_eq!((art.cells[0].fore, art.cells[0].back), (INKS[15], INKS[4]));
+        assert_eq!(&text(&art)[80..86], b"d@home");
+
+        // 一行几个字写在末尾：类里的号乘二。
+        let mut b = vec![b'k', 7, b'l', 7, b'm', 7, b'n', 7, 0x1A];
+        assert!(!is(&b, "bin"));
+        let mut s = b"SAUCE00".to_vec();
+        s.resize(128, 0);
+        s[94..96].copy_from_slice(&[5, 1]);
+        b.extend(s);
+        assert!(is(&b, "bin"));
+        let art = plain(&b).unwrap();
+        assert_eq!((art.wide, &*text(&art)), (2, &b"klmn"[..]));
     }
 
     #[test]

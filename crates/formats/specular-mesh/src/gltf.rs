@@ -22,6 +22,8 @@ use crate::{
 
 const JSON_CHUNK: u32 = 0x4E4F_534A;
 const BIN_CHUNK: u32 = 0x004E_4942;
+mod first;
+
 /// Elements an accessor without a buffer view (all zeros) may declare, at most.
 const MAX_ZERO_ELEMENTS: usize = 1 << 16;
 /// Nodes visited (or waiting to be) per scene, at most.
@@ -43,6 +45,10 @@ fn glb_chunks(bytes: &[u8]) -> Result<(&[u8], Option<&[u8]>)> {
         return bad("not a GLB file");
     }
     let version = u32_at(4).unwrap_or(0);
+    if version == 1 {
+        let own = first::chunks(bytes).map(|(json, body)| (json, Some(body)));
+        return own.ok_or_else(|| Error::Malformed("GLB of version 1 cut short".into()));
+    }
     if version != 2 {
         return Err(Error::Unsupported(format!("glTF version {version}")));
     }
@@ -158,8 +164,15 @@ fn read_doc(
     root: &Affine,
     points: Option<&mut GltfPoints>,
 ) -> Result<Mesh> {
-    let doc: Value =
+    let mut doc: Value =
         serde_json::from_slice(json).map_err(|e| Error::Malformed(format!("glTF JSON: {e}")))?;
+    let old = doc.pointer("/asset/version").and_then(Value::as_str);
+    // The first files say nothing of a version; what is kept under names is as good a sign.
+    if old.is_some_and(|v| v.starts_with('1'))
+        || old.is_none() && doc.get("accessors").is_some_and(Value::is_object)
+    {
+        doc = first::upgraded(&doc);
+    }
     let version = doc
         .pointer("/asset/version")
         .and_then(Value::as_str)

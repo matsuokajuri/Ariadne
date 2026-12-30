@@ -23,7 +23,7 @@ mod sas;
 mod sav;
 mod sqlite;
 mod study;
-mod traces;
+pub mod traces;
 pub(crate) mod weights;
 mod words;
 

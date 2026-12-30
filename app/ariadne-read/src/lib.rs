@@ -48,6 +48,7 @@ pub mod lights;
 pub mod links;
 mod live;
 pub mod live_photo;
+mod loose;
 mod lzx;
 mod mail;
 mod maps;
@@ -364,6 +365,12 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     if let Some(why) = sealed::why(&ext, source.bytes()) {
         return Some(Err(why));
     }
+    // 心电、脑电的数据和标注，说明在旁边。
+    if matches!(ext.as_str(), "dat" | "atr" | "qrs" | "eeg")
+        && let Some(s) = waves::described(source)
+    {
+        return Some(s);
+    }
     match ext.as_str() {
         // 布鲁克导出的数据列；同名的是 WPS 演示的模板。
         "dpt" if lab::is_columns(source.bytes()) => lab::open(source),
@@ -374,6 +381,12 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             .then(|| office::open_web(source))
             .flatten()
             .or_else(|| web::open(source)),
+        // 游戏里的地形，和一种 MIDI 同名。
+        "hmp" if source.bytes().starts_with(b"HMP") && source.bytes().get(4) == Some(&0) => {
+            Some(Err(DecodeError::UnsupportedFormat))
+        }
+        // 脑电的 `.bdf`，和有限元模型、点阵字体同名。
+        "bdf" if waves::is(source.bytes()) => Some(waves::open(source)),
         e if solid::is_solid(e) => solid_or_other(source),
         "brep" | "brp" | "fcstd" | "fcstd1" | "sat" | "sab" | "smt" | "smb" => {
             solid::open_shape(source)
@@ -461,6 +474,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if fem::is(e) => fem::open(source, e),
         e if molecule::is(e) => molecule::open(source, e),
         "" if molecule::is_named(path) => molecule::open(source, "vasp"),
+        "cif" | "mmcif" if let Some(own) = molecule::open_parts(source) => Some(own),
         e if resin::is(e) => resin::open(source, e),
         e if screenplay::is(e) => screenplay::open(source, e),
         "cdxml" | "cdx" => chem::open(source).or_else(|| as_text(source)),
@@ -481,11 +495,19 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e if lab::is(e, source.bytes()) => lab::open(source),
         _ if waves::is(source.bytes()) => Some(waves::open(source)),
         "mseed" | "miniseed" | "ms3" | "seed" | "sac" => Some(waves::open(source)),
-        "las" if waves::well::is(source.bytes()) => waves::well::open(source),
+        // 只有井的说明、没有数据的，说明还是能看。
+        "las" if waves::well::is(source.bytes()) => waves::well::open(source)
+            .filter(Result::is_ok)
+            .or_else(|| as_text(source)),
         "hea" => waves::physio(source).or_else(|| as_text(source)),
         "vhdr" => waves::brain(source).or_else(|| as_text(source)),
         "scrivx" => shelf::scriv::open(source).or_else(|| as_text(source)),
-        "evtx" | "pcap" | "pcapng" | "odb" | "prism" | "mks" => office::records::open(source),
+        "evtx" | "pcap" | "pcapng" | "cap" | "odb" | "prism" | "mks" => {
+            office::records::open(source)
+        }
+        "gz" if let Some(own) = office::records::traces::unpacked(source) => {
+            office::records::open(&own)
+        }
         "pzfx" => office::records::open(source).or_else(|| as_text(source)),
         e if office::records::genes::is(e, source.bytes()) => office::records::open(source)
             .filter(Result::is_ok)
@@ -506,7 +528,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "sdocx" => office::sdocx::open(source),
         "rmdoc" => office::remarkable::open(source),
         _ if office::remarkable::is_page(source.bytes()) => office::remarkable::open(source),
-        _ if scene::is(source.bytes(), &ext) => Some(scene::open(source)),
+        _ if scene::is(source.bytes(), &ext) => Some(scene::open(source, &ext)),
         _ if office::supernote::sniff(source.bytes()) => Some(office::supernote::open(source)),
         "apkg" | "colpkg" => office::records::anki::open(source),
         "sla" => office::idml::scribus::open(source).or_else(|| as_text(source)),

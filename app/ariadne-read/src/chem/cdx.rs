@@ -531,6 +531,11 @@ impl Reader<'_> {
         }
         let mut n = made(object(tag));
         put(&mut n, "id", id.to_string());
+        Some(self.inside(n, deep))
+    }
+
+    /// 一个对象的属性和里面的对象，直到它结束。
+    fn inside(&mut self, mut n: Node, deep: usize) -> Node {
         let mut old = Vec::new();
         let mut new = Vec::new();
         while let Some(tag) = u2(self.b, self.at) {
@@ -608,7 +613,7 @@ impl Reader<'_> {
             }
         }
         n.kids.extend(if new.is_empty() { old } else { new });
-        Some(n)
+        n
     }
 }
 
@@ -623,7 +628,11 @@ pub fn read(b: &[u8]) -> Option<El> {
     if u2(b, HEAD)? == 0x8000 {
         return r.object(0).map(El::new);
     }
+    // 有的开头短六个字节，这里已经是文档的属性了。
     let mut root = made("CDXML");
+    if u2(b, HEAD)? & 0x8000 == 0 {
+        root = r.inside(root, 0);
+    }
     while u2(b, r.at).is_some_and(|t| t & 0x8000 != 0) {
         let Some(k) = r.object(1) else { break };
         root.kids.push(El::new(k));

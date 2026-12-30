@@ -23,7 +23,23 @@ const EPOCH: i64 = 1_420_070_400;
 
 pub fn is_orc(b: &[u8]) -> bool {
     // 末尾是说明有多长，前面紧挨着的是说明里最后一项：标记。
-    b.len() > 16 && b[..b.len() - 1].ends_with(b"ORC") && b.starts_with(b"ORC")
+    b.len() > 16 && b.starts_with(b"ORC") && (b[..b.len() - 1].ends_with(b"ORC") || is_unsigned(b))
+}
+
+/// 最早的写法说明里没有标记，只有几个数，头一个是页脚有多长。
+fn is_unsigned(b: &[u8]) -> bool {
+    let end = b.len() - 1;
+    let from = end.saturating_sub(usize::from(b[end]));
+    let (mut foot, mut how) = (0, 0);
+    for item in Proto(&b[from..end]) {
+        match item {
+            (1, Item::Int(n)) => foot = n,
+            (2, Item::Int(n)) => how = n,
+            (3..=6, Item::Int(_)) => {}
+            _ => return false,
+        }
+    }
+    b[from] == 8 && foot > 0 && foot < from as u64 && how <= 6
 }
 
 /// 开头是，末尾不是：没下载完。
@@ -1190,6 +1206,10 @@ mod tests {
             ];
             assert_eq!(rows, want);
             assert_eq!(t.read(3, 1, 1..2, false)[0][0].text, "kiwi");
+            // 最早的写法，末尾没有标记。
+            let old = [&b[..b.len() - 8], &[b[b.len() - 1] - 7]].concat();
+            let old = open(&Arc::new(Source::from_vec("a.orc", old)), "a".into());
+            assert_eq!(old.unwrap().1[0].1.count(), 4);
             // 坏了的、没下载完的，不出错退出。
             for k in (0..b.len()).step_by(3) {
                 let mut bad = b.clone();

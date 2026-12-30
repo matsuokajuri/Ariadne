@@ -207,7 +207,7 @@ const DATA: &[&str] = &[
 
 const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow \
 sav zsav por dta sas7bdat xpt rds rda rdata \
-evtx pcap pcapng ttyrec cer crt der p7b p7c crl safetensors gguf onnx pt pth ckpt pkl pickle joblib bson cbor msgpack ans ice cia xb bam wkb spa spg brml bcif mmtf prism ";
+evtx pcap pcapng cap ttyrec cer crt der p7b p7c crl safetensors gguf onnx pt pth ckpt pkl pickle joblib bson cbor msgpack ans ice cia xb adf idf tnd bam wkb spa spg brml bcif mmtf prism ";
 
 const MODEL: &[&str] = &[
     "blender",
@@ -454,7 +454,7 @@ erf rwl x3f ",
     craft(" sla ", &["scribus"]),
     craft(" apkg colpkg ", &["anki"]),
     craft(" sdocx ", &["samsung notes", "samsungnotes"]),
-    craft(" pcap pcapng ", &["wireshark"]),
+    craft(" pcap pcapng cap ", &["wireshark"]),
     craft(" onnx ", &["netron"]),
     craft(" ged gedcom ", &["gramps", "ancestris"]),
     craft(" eaf ", &["elan"]),
@@ -481,12 +481,12 @@ erf rwl x3f ",
     craft(" xd ", &["adobe xd", "xd"]),
     craft(" icl ", &["icofx", "axialis", "greenfish"]),
     craft(
-        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
+        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd 10o stx phb phc csd ",
         STITCH,
     ),
     craft(
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz splat spz 3ds 3dm wrl wrz vrml x3d x3dz \
-x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d ",
+x3dv x3dvz iv amf drc lwo ac3d acc vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d ",
         MODEL,
     ),
     craft(
@@ -554,7 +554,7 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     ),
     craft(" brd sch lbr ", &["eagle", "fusion360"]),
     craft(" asc asy ", &["ltspice"]),
-    craft(" ans ice cia xb ", &["pablodraw", "moebius"]),
+    craft(" ans ice cia xb adf idf tnd ", &["pablodraw", "moebius"]),
     craft(" bbmodel ", &["blockbench"]),
     craft(" pcbdoc schdoc pcblib schlib ", &["altium", "circuitmaker"]),
     craft(" epro epro2 elibz elibz2 ", &["lceda", "easyeda"]),

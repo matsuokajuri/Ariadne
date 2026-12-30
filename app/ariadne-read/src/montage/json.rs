@@ -62,7 +62,7 @@ fn span(v: &Value, deep: usize) -> (Option<f64>, f64) {
 }
 
 pub fn otio(text: &str) -> Option<Vec<Cut>> {
-    let root: Value = serde_json::from_str(text).ok()?;
+    let root = crate::loose::json(text)?;
     if kind(&root).is_empty() {
         return None;
     }
@@ -247,7 +247,7 @@ fn said(content: &str) -> String {
 }
 
 pub fn draft(text: &str) -> Option<Vec<Cut>> {
-    let root: Value = serde_json::from_str(text).ok()?;
+    let root = crate::loose::json(text)?;
     let tracks = root["tracks"].as_array()?;
     let stuff = root["materials"].as_object()?;
     // 每样素材：是哪一类、叫什么、在哪儿。
@@ -351,7 +351,7 @@ fn stuff_of<'a>(root: &'a Value, id: &str) -> Option<&'a Value> {
 // ───────────── OpenShot ─────────────
 
 pub fn openshot(text: &str) -> Option<Vec<Cut>> {
-    let root: Value = serde_json::from_str(text).ok()?;
+    let root = crate::loose::json(text)?;
     let clips = root["clips"].as_array()?;
     let num = |v: &Value, k: &str| v[k].as_f64();
     let side = |k: &str| root[k].as_u64().and_then(|v| u32::try_from(v).ok());
@@ -435,7 +435,7 @@ fn ratio(v: &Value) -> Option<f64> {
 
 /// Camtasia 的工程（2018 起的 `.tscproj`）。
 pub fn camtasia(text: &str) -> Option<Vec<Cut>> {
-    let root: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let root = crate::loose::json(text)?;
     let scenes = root["timeline"]["sceneTrack"]["scenes"].as_array()?;
     let beat = root["editRate"]
         .as_f64()

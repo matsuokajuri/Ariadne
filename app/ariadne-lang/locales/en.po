@@ -8443,6 +8443,14 @@ msgstr "The UOF 2.0 format is not supported yet"
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "Notation is not supported yet; shown as a piano roll"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "The file contains no notes"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "The file contains no notes; its source code is shown instead"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "Only the first {n} of {all} web pages are shown"
@@ -9719,6 +9727,10 @@ msgstr "Normal beats"
 msgid "暂不支持此文件的数据编码"
 msgstr "The data encoding of this file is not supported yet"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "The file lists only the channels and contains no waveform data"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "Seismic recording"
@@ -10231,3 +10243,11 @@ msgstr "{n|# text or binary channel is|# text or binary channels are} not shown"
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "The conversion of {n|# channel|# channels} is not supported; raw values are shown"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "The table is long; {n|# more row is|# more rows are} not shown"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "The formats of PowerPoint 3.0 and earlier are not supported"

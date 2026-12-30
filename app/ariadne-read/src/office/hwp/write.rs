@@ -954,6 +954,8 @@ impl<'a> Writer<'a> {
             let _ = write!(out, "<r><rPr>{look}</rPr><t>{}</t></r>", escape(word));
             word.clear();
         };
+        // 这个软件的名字里的古字，韩文字体里另有自己的编号；写成拼字的几个字母，别的字体也有。
+        let t = t.replace('\u{F53A}', "\u{1112}\u{119E}\u{11AB}");
         for c in t.chars() {
             let kind = script(c).or(now);
             if kind != now {

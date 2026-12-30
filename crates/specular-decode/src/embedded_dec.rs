@@ -1,7 +1,8 @@
 //! Design documents shown by an image they embed: Clip Studio Paint (`specular-clip`, the
 //! merged canvas), Figma (`.fig` exports, the thumbnail), OpenDocument presentations,
-//! spreadsheets and text documents (`Thumbnails/thumbnail.png`), binary Visio (`.vsd`, the
-//! summary-information preview) and Sketch files whose pages cannot be drawn (the preview).
+//! spreadsheets and text documents (`Thumbnails/thumbnail.png`), binary Visio that cannot be
+//! read (`.vsd`, the summary-information preview) and Sketch files whose pages cannot be drawn
+//! (the preview).
 //!
 //! The embedded image is opened through the registry by its own signature (PNG, JPEG, WMF,
 //! EMF, BMP) and shown under the document's format; the coding says what the image is

@@ -49,6 +49,14 @@ fn works_for_dos() {
     let (s, _) = body("early-dos.wps", include_bytes!("../samples/early-dos.wps"));
     assert!(s.contains("Works f\u{fc}r DOS"), "{s}");
     assert!(s.contains("\u{2554}\u{2550}\u{2550}\u{2557}"), "{s}");
+    // 没有页眉、页脚，也没有字的一份。
+    let mut b = vec![0; 0x180];
+    b[..2].copy_from_slice(&[1, 0xFE]);
+    b[0x1A..0x22].fill(0xFF);
+    b[0x23] = 1;
+    b[0x26..0x28].copy_from_slice(&[2, 1]);
+    b[0x100..0x102].copy_from_slice(b"\r\n");
+    assert!(sniff(&b));
 }
 
 #[test]

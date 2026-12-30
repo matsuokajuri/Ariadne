@@ -1406,6 +1406,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ac" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.ac3d\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".ac3d" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.acc\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".acc" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.x\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".x" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.drc\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

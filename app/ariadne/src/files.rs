@@ -191,7 +191,7 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
-3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d blend ma vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d acc blend ma vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
 sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt bbmodel \
 msh inp nas unv su2 cdb k citygml cityjson ",
     ),
@@ -231,7 +231,7 @@ mmd mermaid eddx plt hpgl ",
     part(
         key!("绣花图案"),
         key!("绣花图案"),
-        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
+        " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd 10o stx phb phc csd ",
     ),
     part(key!("矢量动画"), key!("矢量动画"), " lottie tgs svga pag "),
     part(
@@ -257,7 +257,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("文本"),
         key!("文本"),
-        " txt text md markdown mdown mkd rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz ans ice cia xb tex ltx latex lyx ini ",
+        " txt text md markdown mdown mkd rmd qmd jmd textpack rst adoc asciidoc org textile wiki mediawiki pod man mdoc roff 1 2 3 4 5 6 7 8 9 log nfo diz ans ice cia xb adf idf tnd tex ltx latex lyx ini ",
     ),
     part(
         key!("数据"),
@@ -267,7 +267,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("网页"),
         key!("网页"),
-        " html htm xhtml mhtml mht webarchive maff warc wacz ",
+        " html htm xhtml mhtml mht webarchive maff warc arc wacz ",
     ),
     part(
         key!("数据库和数据表"),
@@ -287,7 +287,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("日志、证书和其他数据"),
         key!("数据"),
-        " evtx pcap pcapng cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx pt pth ckpt pkl pickle joblib ged gedcom eaf textgrid fa fasta fna faa fq fastq gff gff3 gtf bed bedgraph narrowpeak broadpeak sam bam ",
+        " evtx pcap pcapng cap cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx pt pth ckpt pkl pickle joblib ged gedcom eaf textgrid fa fasta fna faa fq fastq gff gff3 gtf bed bedgraph narrowpeak broadpeak sam bam ",
     ),
 ];
 

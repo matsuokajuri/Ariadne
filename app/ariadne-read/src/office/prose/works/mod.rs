@@ -14,8 +14,8 @@ use crate::office::hwp::pictured;
 use crate::office::old::{u16_at, u32_at};
 use crate::office::xml::Package;
 
-/// 第 5 版起，整份文档在这一条流里，开头写着这几个字。
-const LATER: &[u8] = b"CHNKWKS";
+/// 第 5 版起，整份文档在这一条流里，开头写着这几个字；第一个是第 5 版（Works 2000）的。
+const LATER: [&[u8]; 2] = [b"CHNKINK", b"CHNKWKS"];
 
 /// 每英寸 914400 的长度换成磅。
 fn emu(v: u32) -> f64 {
@@ -32,7 +32,8 @@ fn stream(file: &Cfb<'_>) -> Option<(Vec<u8>, bool)> {
             continue;
         }
         let b = file.read(name).ok()?.into_owned();
-        if later && b.starts_with(LATER) || !later && early::sniff(&b) {
+        let whole = LATER.iter().any(|n| b.starts_with(n));
+        if later && whole || !later && early::sniff(&b) {
             return Some((b, later));
         }
     }

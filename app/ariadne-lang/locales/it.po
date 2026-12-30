@@ -8443,6 +8443,14 @@ msgstr "Il formato UOF 2.0 non è ancora supportato"
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "La visualizzazione della notazione non è ancora supportata; viene mostrato il piano roll"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "Il file non contiene note"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "Il file non contiene note; viene mostrato il codice sorgente"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "Sono mostrate solo le prime {n} pagine web di {all}"
@@ -9719,6 +9727,10 @@ msgstr "Battiti normali"
 msgid "暂不支持此文件的数据编码"
 msgstr "La codifica dei dati di questo file non è ancora supportata"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "Il file elenca solo i canali e non contiene dati di forma d’onda"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "Registrazione sismica"
@@ -10231,3 +10243,11 @@ msgstr "{n|# canale di testo o binario non mostrato|# canali di testo o binari n
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "La conversione di {n|# canale|# canali} non è supportata; vengono mostrati i valori grezzi"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "La tabella è lunga; {n|# altra riga non mostrata|altre # righe non mostrate}"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "I formati di PowerPoint 3.0 e versioni precedenti non sono supportati"

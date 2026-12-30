@@ -42,6 +42,8 @@ specular-cad = { path = "../../crates/formats/specular-cad" }
 specular-blend = { path = "../../crates/formats/specular-blend" }
 # 变速不变调（Audacity 工程里拉长的片段）。
 specular-video = { path = "../../crates/specular-video" }
+# 心电记录里压缩过的通道。
+specular-flac = { path = "../../crates/formats/specular-flac" }
 specular-drawpage = { path = "../../crates/formats/specular-drawpage" }
 # 笔刷、渐变里的设置和 PSD 里的是同一种写法。
 specular-psd = { path = "../../crates/formats/specular-psd" }

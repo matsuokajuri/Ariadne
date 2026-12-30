@@ -30,6 +30,8 @@ pub(crate) struct Builder {
     /// Vertices sharing a key share a computed normal: an OBJ's split vertices (one position,
     /// several texture coordinates) stay smooth across texture seams.
     normal_key: Option<Vec<u32>>,
+    /// The keys say which edges are smooth, as the file has them.
+    pub keyed: bool,
     /// The first key that none has.
     next_key: u32,
     pub title: Option<String>,
@@ -121,6 +123,7 @@ impl Builder {
             own: None,
             animated: false,
             res: specular_core::Reservation::none(),
+            keyed: false,
         }
     }
 
@@ -304,6 +307,9 @@ impl Builder {
         self.account(self.indices.len() * 4 + self.positions.len() * 12)?;
         let parts = self.group_parts();
         let file_normals = self.any_normal && !self.missing_normal;
+        if motion.is_none() {
+            self.crease()?;
+        }
         self.fix_normals();
         self.light_up_missing();
         let bounds = bounds_of(&self.positions, &self.indices);
@@ -556,6 +562,126 @@ impl Builder {
     pub fn set_keys(&mut self, keys: Vec<u32>) {
         self.next_key = keys.iter().max().map_or(0, |k| k + 1);
         self.normal_key = Some(keys);
+        self.keyed = true;
+    }
+
+    /// Where the file gives no normals and faces meet at a sharp edge, each side gets vertices
+    /// of its own: a box computed smooth looks like a ball. Models of millions of triangles are
+    /// scans, smooth throughout, and are left alone.
+    fn crease(&mut self) -> Result<()> {
+        const MOST: usize = 2_000_000;
+        /// Faces turned by more than this many degrees (50) from each other are two surfaces.
+        const SHARP: f32 = 0.642_8;
+        if self.flat || self.keyed || !self.missing_normal || self.indices.len() / 3 > MOST {
+            return Ok(());
+        }
+        if self.normal_key.is_some() {
+            self.keys();
+        }
+        let key = |i: u32| {
+            let own = self.normal_key.as_ref();
+            own.map_or(i, |k| k[i as usize]) as usize
+        };
+        let faces: Vec<Option<[f32; 3]>> = (self.indices.par_chunks_exact(3))
+            .map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| self.positions[i as usize]);
+                let n = cross(sub(b, a), sub(c, a));
+                let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+                (l > 0.0 && l.is_finite()).then(|| n.map(|v| v / l))
+            })
+            .collect();
+        // Which corners are at each key, one key after the other.
+        let slots = self.indices.par_iter().map(|&i| key(i) + 1).max();
+        let mut starts = vec![0u32; slots.unwrap_or(0) + 1];
+        let bare = |i: u32| degenerate(self.normals[i as usize]);
+        for &i in self.indices.iter().filter(|i| bare(**i)) {
+            starts[key(i) + 1] += 1;
+        }
+        for i in 1..starts.len() {
+            starts[i] += starts[i - 1];
+        }
+        let mut at = starts.clone();
+        let mut corners = vec![0u32; *starts.last().unwrap_or(&0) as usize];
+        for (c, &i) in self.indices.iter().enumerate().filter(|c| bare(*c.1)) {
+            let own = &mut at[key(i)];
+            corners[*own as usize] = c as u32;
+            *own += 1;
+        }
+        // Per key with more than one surface, the surface each of its corners is on.
+        let split: Vec<(u32, Vec<u8>)> = (0..starts.len() - 1)
+            .into_par_iter()
+            .filter_map(|k| {
+                let own = &corners[starts[k] as usize..starts[k + 1] as usize];
+                let n = |c: u32| faces[c as usize / 3];
+                let near = |a: Option<[f32; 3]>, b: Option<[f32; 3]>| match (a, b) {
+                    (Some(a), Some(b)) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > SHARP,
+                    _ => true,
+                };
+                let first = own.iter().find_map(|c| n(*c));
+                if own.len() > 64 || own.iter().all(|c| near(first, n(*c))) {
+                    return None;
+                }
+                let mut on = vec![u8::MAX; own.len()];
+                let (mut surfaces, mut open) = (0, Vec::new());
+                for i in 0..own.len() {
+                    if on[i] != u8::MAX {
+                        continue;
+                    }
+                    on[i] = surfaces;
+                    open.push(i);
+                    while let Some(i) = open.pop() {
+                        for j in 0..own.len() {
+                            if on[j] == u8::MAX && near(n(own[i]), n(own[j])) {
+                                on[j] = surfaces;
+                                open.push(j);
+                            }
+                        }
+                    }
+                    surfaces += 1;
+                }
+                (surfaces > 1).then_some((k as u32, on))
+            })
+            .collect();
+        if split.is_empty() {
+            return Ok(());
+        }
+        let more: usize = split.iter().map(|s| s.1.len()).sum();
+        if self.positions.len() + more > self.limits.max_vertices {
+            return Ok(());
+        }
+        self.account(more * 48 + self.positions.len() * 4)?;
+        let mut keys =
+            (self.normal_key.take()).unwrap_or_else(|| (0..self.positions.len() as u32).collect());
+        let mut next = starts.len() as u32;
+        for (k, on) in split {
+            let own = &corners[starts[k as usize] as usize..];
+            let surfaces = u32::from(on.iter().copied().max().unwrap_or(0));
+            // The first surface keeps the vertices there are.
+            let mut made: Vec<(u32, u8, u32)> = Vec::new();
+            for (&c, &on) in own.iter().zip(&on).filter(|c| *c.1 > 0) {
+                let old = self.indices[c as usize];
+                let held = made.iter().find(|m| m.0 == old && m.1 == on);
+                let new = held.map(|m| m.2).unwrap_or_else(|| {
+                    let new = self.positions.len() as u32;
+                    self.positions.push(self.positions[old as usize]);
+                    self.normals.push([0.0; 3]);
+                    if let Some(c) = &mut self.colors {
+                        c.push(c[old as usize]);
+                    }
+                    if let Some(u) = &mut self.uvs {
+                        u.push(u[old as usize]);
+                    }
+                    keys.push(next + u32::from(on) - 1);
+                    made.push((old, on, new));
+                    new
+                });
+                self.indices[c as usize] = new;
+            }
+            next += surfaces;
+        }
+        self.next_key = self.next_key.max(next);
+        self.normal_key = Some(keys);
+        Ok(())
     }
 
     /// Normalises file normals and computes the missing ones (area-weighted).

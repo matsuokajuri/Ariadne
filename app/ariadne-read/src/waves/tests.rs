@@ -301,6 +301,27 @@ fn a_heart_with_its_beats() {
     let about = about(&*s);
     assert!(about.iter().any(|r| r.1 == "1991-02-28 10:05:09"));
     assert!(about.iter().any(|r| r.1 == "69 M"));
+    // 打开的是数据、标注，也找得到说明；写着别的名字的也一样。
+    for name in ["100.dat", "100.atr"] {
+        let own = Arc::new(Source::open(dir.join(name)).unwrap());
+        let s = described(&own).unwrap().unwrap();
+        assert_eq!(s.contents().unwrap().len(), 2, "{name}");
+    }
+    std::fs::rename(dir.join("100.hea"), dir.join("a.hea")).unwrap();
+    let own = Arc::new(Source::open(dir.join("100.dat")).unwrap());
+    let s2 = described(&own).unwrap().unwrap();
+    assert!(words(&s2).ends_with("MLII\nV5"));
+    std::fs::write(dir.join("b.dat"), "x").unwrap();
+    let own = Arc::new(Source::open(dir.join("b.dat")).unwrap());
+    assert!(described(&own).is_none());
+    drop(s2);
+    // 只列出通道的那一段。
+    let layout = "a 1 125 0\n~ 0 83/mV 15 0 -16384 0 0 II\n";
+    let layout = Arc::new(Source::from_vec("a.hea", layout.as_bytes().to_vec()));
+    let Err(e) = physio(&layout).unwrap() else {
+        panic!("nothing to show");
+    };
+    assert!(e.to_string().contains("没有波形数据"), "{e}");
     // 数据不在旁边的，说清楚缺哪个。
     std::fs::remove_file(dir.join("100.dat")).unwrap();
     let Err(e) = physio(&source).unwrap() else {
@@ -314,6 +335,52 @@ fn a_heart_with_its_beats() {
     assert!(physio(&other).is_none());
     drop(s);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// 两个通道、每帧各两个数，原样写在一帧 FLAC 里。
+#[test]
+fn a_heart_in_flac() {
+    let crc = |b: &[u8], poly: u32, bits: u32| {
+        b.iter().fold(0u32, |c, b| {
+            (0..8).fold(c ^ u32::from(*b) << (bits - 8), |c, _| {
+                let top = c >> (bits - 1) & 1;
+                ((c << 1) ^ (top * poly)) & ((1 << bits) - 1)
+            })
+        })
+    };
+    let (a, b) = (
+        [1i16, 2, 3, -4, 5, -32768, 7, 8],
+        [10i16, 20, 30, 40, 50, 60, 70, 80],
+    );
+    let mut frame = vec![0xFF, 0xF8, 0x60, 0x18, 0, a.len() as u8 - 1];
+    frame.push(crc(&frame, 0x07, 8) as u8);
+    for own in [a, b] {
+        frame.push(2);
+        frame.extend(own.iter().flat_map(|v| v.to_be_bytes()));
+    }
+    let sum = crc(&frame, 0x8005, 16) as u16;
+    frame.extend(sum.to_be_bytes());
+    let mut file = b"fLaC\x80\0\0\x22".to_vec();
+    file.extend([0, 8, 0, 8, 0, 0, 0, 0, 0, 0]);
+    // 采样率 8000、2 个通道、16 位、共 8 个。
+    let info = 8000u64 << 44 | 1 << 41 | 15 << 36 | 8;
+    file.extend(info.to_be_bytes());
+    file.extend([0; 16]);
+    file.extend(frame);
+    let text = "f 2 100 4\nf.dat 516x2 1 16 0 0 0 0 A\nf.dat 516x2 10 16 0 0 0 0 B\n";
+    let h = super::leads::head(text).unwrap();
+    let (data, whole) = super::leads::unpacked(&file, &h.signals);
+    assert!(whole);
+    let data: Vec<i32> = data
+        .as_chunks()
+        .0
+        .iter()
+        .map(|c| i32::from_le_bytes(*c))
+        .collect();
+    assert_eq!(data[..8], [1, 2, 10, 20, 3, -4, 30, 40]);
+    assert_eq!(data[8..], [5, -32768, 50, 60, 7, 8, 70, 80]);
+    let cut = file.len() - 9;
+    assert!(!super::leads::unpacked(&file[..cut], &h.signals).1);
 }
 
 #[test]

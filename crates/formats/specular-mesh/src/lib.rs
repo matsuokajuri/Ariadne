@@ -297,7 +297,7 @@ impl MeshFormat {
             MeshFormat::Ms3d => &["ms3d"],
             MeshFormat::Vox => &["vox", "gox", "qb", "binvox"],
             MeshFormat::Blocks => &["schem", "schematic", "litematic", "mcstructure", "nbt"],
-            MeshFormat::Ac3d => &["ac", "ac3d"],
+            MeshFormat::Ac3d => &["ac", "ac3d", "acc"],
             MeshFormat::DirectX => &["x"],
             MeshFormat::Draco => &["drc"],
             MeshFormat::Bvh => &["bvh"],

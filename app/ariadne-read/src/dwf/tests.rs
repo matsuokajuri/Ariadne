@@ -57,13 +57,28 @@ impl Pen {
 }
 
 fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    // 位置从整个文件的开头算起，Autodesk 的程序就是这么写的。
+    let mut all = std::io::Cursor::new(b"(DWF V06.00)".to_vec());
+    all.set_position(12);
+    let mut z = zip::ZipWriter::new(all);
     for (n, b) in files {
         z.start_file(*n, zip::write::SimpleFileOptions::default())
             .unwrap();
         z.write_all(b).unwrap();
     }
-    [b"(DWF V06.00)".to_vec(), z.finish().unwrap().into_inner()].concat()
+    z.finish().unwrap().into_inner()
+}
+
+#[test]
+fn places_counted_from_either_start() {
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    z.start_file("a.xml", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    z.write_all(b"<a/>").unwrap();
+    let after = [&b"(DWF V06.00)"[..], &z.finish().unwrap().into_inner()].concat();
+    for b in [after, zip(&[("a.xml", b"<a/>")])] {
+        assert_eq!(unpacked(&b).unwrap().read("a.xml").unwrap(), b"<a/>");
+    }
 }
 
 fn session(name: &str, b: Vec<u8>) -> Arc<dyn Session> {

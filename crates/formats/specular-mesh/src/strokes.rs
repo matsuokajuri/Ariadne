@@ -296,12 +296,15 @@ impl Strokes {
             if count == 0 {
                 continue;
             }
-            let kind = (s.base, s.radii.is_empty());
+            // White lines, made for a dark ground, would be lost on a light one.
+            let white = s.colors.is_empty() && s.base[..3].iter().all(|c| *c > 0.9);
+            let base = if white { PLAIN } else { s.base };
+            let kind = (base, s.radii.is_empty());
             let look = match looks.iter().find(|l| l.0 == kind) {
                 Some(l) => l.1,
                 None => {
                     m.materials.push(Material {
-                        base_color: s.base,
+                        base_color: base,
                         unlit: kind.1,
                         ..Material::default()
                     });

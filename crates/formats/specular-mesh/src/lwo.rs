@@ -119,6 +119,8 @@ struct Surf {
     colour: [f32; 3],
     transparency: f32,
     image: Option<u32>,
+    /// Neighbouring faces with less between them are smooth; 0 for none.
+    angle: f32,
     uv_map: Option<String>,
 }
 
@@ -297,6 +299,7 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
                                 s.colour = [r, g, b];
                             }
                         }
+                        b"SMAN" => s.angle = sc.f32().unwrap_or(0.0),
                         b"TRAN" => s.transparency = sc.f32().unwrap_or(0.0),
                         b"BLOK" => {
                             // An image block on the colour channel.
@@ -428,6 +431,19 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
                 .collect()
         });
         let mut p = Poly::new(&l.points, &l.counts, &l.indices);
+        // How far each surface is smooth is written with it; a surface that is not in the
+        // file is as others without normals are.
+        let known = l.surf.iter().any(|t| by_tag.contains_key(t));
+        let keys = (known && !l.subpatch).then(|| {
+            crate::poly::keys_by_angle(&p, |f| {
+                let tag = l.surf.get(f).copied().unwrap_or(0);
+                (
+                    by_tag.get(&tag).map_or(0.0, |(_, s)| s.angle),
+                    u32::from(tag),
+                )
+            })
+        });
+        p.smooth_keys = keys.as_deref();
         p.face_materials = Some(&face_mat);
         p.clockwise = true;
         if let Some(u) = &uvs {

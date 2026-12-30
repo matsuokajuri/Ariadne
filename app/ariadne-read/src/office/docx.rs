@@ -2374,7 +2374,7 @@ impl Word {
         } else {
             self.level(d.num("relativeHeight"))
         };
-        self.anchor(
+        let mut s = self.anchor(
             &[&hr, &x, &vr, &y],
             kind,
             (d.flag("behindDoc") == Some(true), level),
@@ -2382,7 +2382,12 @@ impl Word {
             side,
             &style,
             &inner,
-        )
+        );
+        // 开放文档能写明放在第几页。
+        if let Some(n) = d.num("onPage") {
+            s = s.replacen("<span ", &format!("<span data-on=\"{n}\" "), 1);
+        }
+        s
     }
 
     /// 老的 VML 图形：图片、文本框、艺术字（水印）。

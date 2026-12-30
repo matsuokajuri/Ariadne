@@ -57,6 +57,11 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     };
     let (format, book) = if specular_epub::is_epub(b) {
         (Format::Epub, Book::open(Arc::clone(source), &how))
+    } else if b.get(60..68) == Some(b"TEXtTlDc") {
+        // TealDoc 的书只有记着是哪个程序的这几个字节不一样。
+        let mut own = b.to_vec();
+        own[64..68].copy_from_slice(b"REAd");
+        (Format::Mobi, Book::open_mobi(&own, &how))
     } else if specular_epub::is_mobi(b) {
         (Format::Mobi, Book::open_mobi(b, &how))
     } else if specular_epub::is_kfx(b) {

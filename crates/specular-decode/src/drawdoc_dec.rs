@@ -1,5 +1,5 @@
 //! Office and design drawings drawn as vector pages through `specular-drawpage`: Visio
-//! (`specular-visio`: VSDX packages drawn; binary VSD by its embedded preview), WordPerfect
+//! (`specular-visio`: VSDX packages, VDX and binary VSD), WordPerfect
 //! Graphics (`specular-wpg`), OpenDocument Graphics (`specular-odf`) and Sketch
 //! (`specular-sketch`). Pages render like XPS and CGM pages ([`crate::docpage_dec`]): every
 //! scale and region straight from the display list.
@@ -74,6 +74,23 @@ fn visio_error(e: specular_visio::Error) -> DecodeError {
     }
 }
 
+/// A binary drawing that cannot be read, by the picture it keeps of itself.
+fn visio_preview(source: Arc<Source>, p: specular_visio::Preview) -> Result<Arc<dyn Session>> {
+    use specular_visio::PreviewKind as K;
+    let bytes = match p.kind {
+        K::Dib => dib_to_bmp(&p.bytes)
+            .ok_or_else(|| DecodeError::Malformed("damaged Visio preview".into()))?,
+        _ => p.bytes,
+    };
+    let image = Source::from_vec("visio-preview", bytes);
+    open_embedded(
+        source,
+        image,
+        Format::Visio,
+        "Visio drawing (VSD), embedded preview only",
+    )
+}
+
 impl Decoder for VisioDecoder {
     fn format(&self) -> Format {
         Format::Visio
@@ -81,7 +98,7 @@ impl Decoder for VisioDecoder {
     /// A ZIP or compound file like any other from its first bytes: the directory decides. The
     /// XML drawings say it at once.
     fn probe(&self, head: &[u8]) -> bool {
-        specular_visio::probe_vdx(head)
+        specular_visio::probe_vdx(head) || specular_visio::probe_vsd_bare(head)
     }
     fn probe_file(&self, data: &[u8]) -> bool {
         specular_visio::probe_vsdx(data) || specular_visio::probe_vsd_file(data)
@@ -94,13 +111,29 @@ impl Decoder for VisioDecoder {
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let data = source.bytes();
         let vdx = specular_visio::probe_vdx(data);
-        if vdx || data.starts_with(b"PK") {
-            let open = if vdx {
-                specular_visio::open_vdx
+        let bare = specular_visio::probe_vsd_bare(data);
+        let binary = specular_visio::probe_vsd(data);
+        let read = if vdx {
+            Some(specular_visio::open_vdx(data, Some(image_decoder())))
+        } else if data.starts_with(b"PK") {
+            Some(specular_visio::open_vsdx(data, Some(image_decoder())))
+        } else if bare || binary {
+            let doc = specular_visio::open_vsd(data, Some(image_decoder()));
+            // Nothing drawn may be a version not understood: its preview says whether.
+            let empty = |d: &specular_visio::Document| d.pages.iter().all(|p| p.ops.is_empty());
+            if !bare && doc.as_ref().map_or(true, empty) {
+                match specular_visio::vsd_preview(data) {
+                    Ok(p) => return visio_preview(source, p),
+                    Err(e) => Some(doc.map_err(|_| e)),
+                }
             } else {
-                specular_visio::open_vsdx
-            };
-            let mut doc = open(data, Some(image_decoder())).map_err(visio_error)?;
+                Some(doc)
+            }
+        } else {
+            None
+        };
+        if let Some(read) = read {
+            let mut doc = read.map_err(visio_error)?;
             let f = doc.facts.clone();
             let xmp = doc_xmp(
                 f.title.clone(),
@@ -116,22 +149,6 @@ impl Decoder for VisioDecoder {
                 xmp,
             };
             return open_drawing(draw, source, Format::Visio);
-        }
-        if specular_visio::probe_vsd(data) {
-            use specular_visio::PreviewKind as K;
-            let p = specular_visio::vsd_preview(data).map_err(visio_error)?;
-            let bytes = match p.kind {
-                K::Dib => dib_to_bmp(&p.bytes)
-                    .ok_or_else(|| DecodeError::Malformed("damaged Visio preview".into()))?,
-                _ => p.bytes,
-            };
-            let image = Source::from_vec("visio-preview", bytes);
-            return open_embedded(
-                source,
-                image,
-                Format::Visio,
-                "Visio drawing (VSD), embedded preview only",
-            );
         }
         let vsd = source
             .path()

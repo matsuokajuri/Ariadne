@@ -4,13 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Microsoft Visio drawings for Specular: VSDX/VSTX/VSSX packages drawn as pages (ShapeSheet cells, masters, styles, themes, geometry, text, images), binary VSD shown by its embedded preview"
+description = "Microsoft Visio drawings for Specular: VSDX/VSTX/VSSX packages drawn as pages (ShapeSheet cells, masters, styles, themes, geometry, text, images), VDX and binary VSD"
 
 [dependencies]
 specular-drawpage = { path = "../specular-drawpage" }
 specular-ora = { path = "../specular-ora" }  # bounded ZIP reader (OPC packages)
 specular-cfb = { path = "../specular-cfb" }  # compound files (binary VSD)
 specular-vector = { path = "../../specular-vector" }  # text extents (text backgrounds)
+encoding_rs = "0.8"  # code pages of the text of Visio 5 to 2002
 thiserror = "2"
 
 [dev-dependencies]

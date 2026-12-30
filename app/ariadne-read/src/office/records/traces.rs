@@ -1,7 +1,8 @@
-//! 抓包文件（pcap、pcapng）：一个数据包一行，和 Wireshark 的列表一样，写明从哪儿到哪儿、是什么
+//! 抓包文件（pcap、pcapng，和微软网络监视器的 `.cap`）：一个数据包一行，和 Wireshark 的列表一样，写明从哪儿到哪儿、是什么
 //! 协议、说了什么。翻到哪儿解到哪儿。
 
 use std::fmt::Write as _;
+use std::io::Read as _;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::ops::Range;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use specular_core::Source;
 use specular_gis::arrow::timestamp_text;
 
 use super::{Datum, Made, Records, extent};
-use crate::office::review::local;
+use crate::office::{format::days, review::local};
 
 /// 世界时间写成这里的时间；`per` 是一秒分几份。
 pub(super) fn stamp(v: i64, per: u32) -> String {
@@ -33,7 +34,28 @@ pub fn is_capture(b: &[u8]) -> bool {
                 | [0x4D, 0x3C, 0xB2, 0xA1]
                 | [0x0A, 0x0D, 0x0D, 0x0A]
         )
-    )
+    ) || is_monitor(b)
+}
+
+/// 微软网络监视器：第一版和第二版。
+fn is_monitor(b: &[u8]) -> bool {
+    b.starts_with(b"RTSS") || b.starts_with(b"GMBU")
+}
+
+/// 抓包文件常常压成 `.pcap.gz` 存着，抓包软件都直接打开。
+pub fn unpacked(source: &Source) -> Option<Arc<Source>> {
+    let b = source.bytes();
+    let open = || flate2::read::MultiGzDecoder::new(b);
+    let mut head = [0; 4];
+    open().read_exact(&mut head).ok()?;
+    if !b.starts_with(&[0x1F, 0x8B]) || !is_capture(&head) {
+        return None;
+    }
+    let mut all = Vec::new();
+    // 断在半路的，前面解出来的照用。
+    let _ = open().take(1 << 30).read_to_end(&mut all);
+    let name = source.path().with_extension("");
+    Some(Arc::new(Source::from_vec(name, all)))
 }
 
 /// 一个包：数据从哪儿到哪儿、什么时候、哪种网络、原来多长。
@@ -50,6 +72,8 @@ struct Capture {
     source: Arc<Source>,
     heads: Vec<String>,
     all: Vec<Spot>,
+    /// 时间写的就是抓的地方的钟点。
+    clock: bool,
 }
 
 struct Words<'a> {
@@ -77,7 +101,9 @@ impl Words<'_> {
 
 pub fn open(source: &Arc<Source>, stem: String) -> Made {
     let b = source.bytes();
+    let clock = is_monitor(b);
     let (all, torn) = match b.starts_with(&[0x0A, 0x0D, 0x0D, 0x0A]) {
+        _ if clock => monitor(b),
         true => next_generation(b),
         false => plain(b),
     };
@@ -97,8 +123,13 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
         source: Arc::clone(source),
         heads: heads.map(str::to_owned).to_vec(),
         all,
+        clock,
     };
-    let what = extent("PCAP", own.all.len(), own.heads.len());
+    let what = extent(
+        if clock { "NetMon" } else { "PCAP" },
+        own.all.len(),
+        own.heads.len(),
+    );
     let torn = torn.then(|| crate::torn().to_owned()).into_iter().collect();
     Ok((what, vec![(stem, Box::new(own) as Box<dyn Records>)], torn))
 }
@@ -134,6 +165,67 @@ fn plain(b: &[u8]) -> (Vec<Spot>, bool) {
             link,
         });
         at += long as usize;
+    }
+    (all, false)
+}
+
+/// 网络监视器的：开头写着从什么时候起，最后一张表写着每个包在哪儿。
+fn monitor(b: &[u8]) -> (Vec<Spot>, bool) {
+    let w = Words { b, big: false };
+    let half = |at: usize| w.u16(at).unwrap_or(0);
+    let second = b[0] == b'G';
+    let minor = b.get(4).copied().unwrap_or(0);
+    let day = days(half(8).into(), half(10).into(), half(14).into());
+    let clock = [16, 18, 20]
+        .iter()
+        .fold(0, |n, at| n * 60 + i64::from(half(*at)));
+    let start = (day * 86_400 + clock) * 1_000_000 + i64::from(half(22)) * 1000;
+    let (table, long) = (
+        w.u32(24).unwrap_or(0) as usize,
+        w.u32(28).unwrap_or(0) as usize,
+    );
+    let mut all = Vec::new();
+    for i in 0..long / 4 {
+        let spot = || {
+            let from = w.u32(table.checked_add(4 * i)?)? as usize;
+            // 第一版用毫秒，长度也只有一半。
+            let (time, whole, long, at) = match second {
+                true => {
+                    let high = i64::from(w.u32(from.checked_add(4)?)?) << 32;
+                    let time = high | i64::from(w.u32(from)?);
+                    (time, w.u32(from + 8)?, w.u32(from + 12)?, from + 16)
+                }
+                false => {
+                    let time = i64::from(w.u32(from)?) * 1000;
+                    let own = |at| w.u16(at).map(u32::from);
+                    (time, own(from.checked_add(4)?)?, own(from + 6)?, from + 8)
+                }
+            };
+            let end = at.checked_add(long as usize).filter(|e| *e <= b.len())?;
+            // 后来每个包后面各写各的网络。
+            let own = (second && minor >= 1).then(|| w.u16(end)).flatten();
+            let link = match own.unwrap_or(half(6)) {
+                1 => 1,
+                2 => 6,
+                3 => 10,
+                6 => 105,
+                7..=9 => 101,
+                n if n & 0xF000 == 0xE000 => n & 0x0FFF,
+                n => n | 0x8000,
+            };
+            Some(Spot {
+                at,
+                long,
+                whole,
+                time: start.saturating_add(time),
+                per: 1_000_000,
+                link,
+            })
+        };
+        match spot() {
+            Some(s) => all.push(s),
+            None => return (all, true),
+        }
     }
     (all, false)
 }
@@ -241,6 +333,7 @@ impl Records for Capture {
                     let (v, per) = (i128::from(v), i128::from(s.per));
                     stamp((v * 1_000_000 / per) as i64, 1_000_000)
                 }
+                (v, _) if self.clock => timestamp_text(v, s.per).replacen('T', " ", 1),
                 (v, _) => stamp(v, s.per),
             };
             let all = [
@@ -305,6 +398,19 @@ impl Packet {
             }
             187 | 201 => {
                 p.kind = "Bluetooth".into();
+                Some(())
+            }
+            6 => {
+                p.kind = "Token Ring".into();
+                Some(())
+            }
+            10 => {
+                p.kind = "FDDI".into();
+                Some(())
+            }
+            // 网络监视器自己记的：系统的事件、网卡的说明。
+            0x8000.. => {
+                p.kind = if link == 0xFFE0 { "ETW" } else { "NetMon" }.into();
                 Some(())
             }
             n => {
@@ -710,6 +816,70 @@ mod tests {
         );
         for n in 28..b.len() {
             drop(read(&b[..n]));
+        }
+    }
+
+    #[test]
+    fn captures_of_the_network_monitor() {
+        let packet = ip(17, &[0, 53, 0, 53, 0, 0, 0, 0]);
+        let made = |second: bool| {
+            let mut b = if second {
+                *b"GMBU\x01\x02"
+            } else {
+                *b"RTSS\x01\x01"
+            }
+            .to_vec();
+            b.extend(
+                [9u16, 2020, 9, 0, 13, 20, 26, 40, 250]
+                    .map(u16::to_le_bytes)
+                    .concat(),
+            );
+            let long = packet.len() as u32;
+            let table = 128 + 2 * (long + if second { 18 } else { 8 });
+            b.extend([table.to_le_bytes(), 8u32.to_le_bytes()].concat());
+            b.resize(128, 0);
+            let mut at = Vec::new();
+            for (time, link) in [(0u64, 9u16), (2_000_000, 0xFFE0)] {
+                at.extend((b.len() as u32).to_le_bytes());
+                if second {
+                    b.extend(time.to_le_bytes());
+                    b.extend([99u32.to_le_bytes(), long.to_le_bytes()].concat());
+                } else {
+                    b.extend((time as u32 / 1000).to_le_bytes());
+                    b.extend([99u16.to_le_bytes(), (long as u16).to_le_bytes()].concat());
+                }
+                b.extend(&packet);
+                if second {
+                    b.extend(link.to_le_bytes());
+                }
+            }
+            b.extend(at);
+            b
+        };
+        let read = |b: &[u8]| {
+            let source = Arc::new(Source::from_vec("a.cap", b.to_vec()));
+            open(&source, "a".into())
+        };
+        for second in [true, false] {
+            let b = made(second);
+            let own = show(read(&b));
+            assert_eq!(own[0][1], "2020-09-13 20:26:40.25");
+            assert_eq!(own[0][2..6], ["192.168.1.2", "9.9.9.9", "DNS", "99"]);
+            assert_eq!(own[1][1], "2020-09-13 20:26:42.25");
+            assert_eq!(own[1][4], if second { "ETW" } else { "DNS" });
+            for n in 6..b.len() {
+                drop(read(&b[..n]));
+            }
+            // 压缩过的。
+            let mut z = flate2::write::GzEncoder::new(Vec::new(), Default::default());
+            std::io::Write::write_all(&mut z, &b).unwrap();
+            let z = z.finish().unwrap();
+            let inner = unpacked(&Source::from_vec("a.cap.gz", z.clone())).unwrap();
+            assert_eq!(
+                (inner.bytes(), inner.path().to_str()),
+                (&b[..], Some("a.cap"))
+            );
+            assert!(unpacked(&Source::from_vec("a.gz", z[..9].to_vec())).is_none());
         }
     }
 

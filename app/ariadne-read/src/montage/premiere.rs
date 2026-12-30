@@ -254,6 +254,7 @@ pub fn read(b: &[u8]) -> Option<Vec<Cut>> {
         }
     }
     let all = root.children().filter(|k| k.has_tag_name("Sequence"));
-    let all = all.filter(|s| s.attribute("ObjectUID").is_some());
+    // 最早的几版用的是 `ObjectID`。
+    let all = all.filter(|s| s.has_attribute("ObjectUID") || s.has_attribute("ObjectID"));
     Some(all.take(CUTS).map(|s| shelf.sequence(s)).collect())
 }

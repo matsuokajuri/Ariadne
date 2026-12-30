@@ -19,7 +19,7 @@ use crate::facts::{Facts, trim};
 
 /// 认得的扩展名。
 pub const TYPES: &str = " dst tap dsb dsz gt fxy exp pes pec jef sew vp3 xxx hus shv pcs pcd pcq pcm u01 \
-ksm emd zhs ";
+ksm emd zhs 10o stx phb phc csd ";
 
 /// 线有多粗，0.1 毫米。
 const THICK: f64 = 4.0;

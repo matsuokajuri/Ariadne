@@ -67,6 +67,23 @@ fn frame(e: &El, name: &str) -> Option<[f64; 4]> {
     Some([a.min(c), b.min(d), a.max(c), b.max(d)])
 }
 
+/// 首尾相连的几段，接成一圈。
+fn ring(mut all: Vec<(P, P)>) -> Vec<P> {
+    let Some((first, mut last)) = all.pop() else {
+        return Vec::new();
+    };
+    let mut out = vec![first, last];
+    while let Some(i) = all.iter().position(|s| s.0 == last || s.1 == last) {
+        let (a, b) = all.swap_remove(i);
+        last = if a == last { b } else { a };
+        if last == first {
+            break;
+        }
+        out.push(last);
+    }
+    out
+}
+
 /// 写成几个名字的，有没有这一个。
 fn has(e: &El, name: &str, word: &str) -> bool {
     let v = e.at(name).unwrap_or_default();
@@ -270,7 +287,9 @@ impl Pen<'_> {
             "tlcplate" => self.plate(e, &set.under(e, self.colors)),
             "chemicalproperty" | "colortable" | "fonttable" | "s" | "border" | "unknown" | ""
             | "bracketattachment" | "crossingbond" | "geometry" | "constraint" | "represent"
-            | "objecttag" | "annotation" | "templategrid" | "splitter" | "regnum" => {}
+            | "objecttag" | "annotation" | "templategrid" | "splitter" | "regnum"
+            // 连同键一起画了。
+            | "ColoredMolecularArea" => {}
             _ => self.lost = true,
         }
     }
@@ -332,6 +351,13 @@ impl Pen<'_> {
             }
             if let Some(id) = b.at("id") {
                 placed.insert(id, (p, q));
+            }
+        }
+        for a in e.all("ColoredMolecularArea") {
+            let own = a.at("BasisObjects").unwrap_or("").split_whitespace();
+            let own = own.filter_map(|id| placed.get(id).copied()).collect();
+            if let Some(fill) = a.at("bgcolor").and_then(|c| self.colors.of(c)) {
+                self.shape(&ring(own), &fill, "none", 0.0);
             }
         }
         let mut done: Vec<&str> = Vec::new();
@@ -777,15 +803,31 @@ impl Pen<'_> {
                     set,
                 );
                 if own("Shadow") {
-                    let k = set.line * 4.0;
-                    let _ = write!(
-                        self.out,
-                        "<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{radius:.2}\" fill=\"{color}\"/>",
-                        l + k,
-                        t + k,
-                        r - l,
-                        d - t
-                    );
+                    // 只在右边和下面露出来，框里仍旧是空的。
+                    let k = e.num("ShadowSize").unwrap_or(400.0) / 100.0;
+                    let k = (k * set.line).clamp(0.0, 1e4);
+                    let (x, y) = (r + k, d + k);
+                    let shade = if radius > 0.0 {
+                        let round = format!("A{radius:.2} {radius:.2} 0 0");
+                        format!(
+                            "M{r:.2} {:.2}L{x:.2} {:.2}V{:.2}{round} 1 {:.2} {y:.2}H{:.2}L{:.2} {d:.2}H{:.2}{round} 0 {r:.2} {:.2}Z",
+                            t + radius,
+                            t + radius + k,
+                            y - radius,
+                            x - radius,
+                            l + radius + k,
+                            l + radius,
+                            r - radius,
+                            d - radius,
+                        )
+                    } else {
+                        format!(
+                            "M{r:.2} {:.2}H{x:.2}V{y:.2}H{:.2}V{d:.2}H{r:.2}Z",
+                            t + k,
+                            l + k
+                        )
+                    };
+                    let _ = write!(self.out, "<path fill=\"{color}\" d=\"{shade}\"/>");
                 }
                 self.see([l, t], set.line);
                 self.see([r, d], set.line * 5.0);

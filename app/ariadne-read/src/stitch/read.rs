@@ -133,6 +133,14 @@ pub fn read(b: &[u8], ext: &str) -> Option<Design> {
         "ksm" => ksm(b.get(0x200..)?, &mut d),
         "emd" => emd(b, &mut d)?,
         "zhs" => zhs(b, &mut d)?,
+        "10o" if b.starts_with(&[0x8A, 0, 0]) => marked(b.as_chunks::<3>().0, &mut d),
+        "stx" if b.starts_with(b"STX") => {
+            let from = Bin::new(b.get(0x14..)?, 0).u4()?;
+            exp(b.get(from..)?, &mut d)?;
+        }
+        "phb" => phb(b, &mut d)?,
+        "phc" => phc(b, &mut d)?,
+        "csd" => csd(b, &mut d)?,
         _ => return None,
     }
     let sewn = d
@@ -418,7 +426,11 @@ fn pec(b: &[u8], at: usize, d: &mut Design, own: Vec<Thread>) -> Option<()> {
             d.threads.extend(t);
         }
     }
-    let mut r = Bin::new(p, 0x210);
+    pec_steps(Bin::new(p, 0x210), d);
+    Some(())
+}
+
+fn pec_steps(mut r: Bin<'_>, d: &mut Design) {
     // 一个数：短的一个字节七位，长的两个字节十二位，头上几位另有意思。
     let long = |a: usize, b: usize| {
         let v = (a << 8 | b) & 0xFFF;
@@ -467,7 +479,126 @@ fn pec(b: &[u8], at: usize, d: &mut Design, own: Vec<Thread>) -> Option<()> {
             Sew(x, y)
         });
     }
+}
+
+/// 两种 Brother 机器自己的存法用的线：个数在 `at`，后面一个字节一种。
+fn brother(b: &[u8], at: usize, d: &mut Design) -> Option<usize> {
+    let mut r = Bin::new(b, 11);
+    d.title = words(r.take(16)?);
+    r.at = at;
+    let count = r.u2()?;
+    for i in r.take(count)? {
+        let own = (usize::from(*i) % 65).checked_sub(1);
+        d.threads.push(
+            own.and_then(|i| listed(&palette::PEC, i))
+                .unwrap_or_default(),
+        );
+    }
+    Some(count)
+}
+
+fn phb(b: &[u8], d: &mut Design) -> Option<()> {
+    if !b.starts_with(b"#PHB") {
+        return None;
+    }
+    brother(b, 0x71, d)?;
+    // 一段接一段，前一段写着后一段离得多远。
+    let mut r = Bin::new(b, 0x54);
+    r.at = 0x52 + r.u4()?;
+    let from = r.at + 2;
+    r.at = from + r.u4()?;
+    let from = r.at;
+    r.at = from + r.u4()?;
+    r.skip(14)?;
+    let more = r.u1()?;
+    r.skip(more + 0x15)?;
+    pec_steps(r, d);
     Some(())
+}
+
+fn phc(b: &[u8], d: &mut Design) -> Option<()> {
+    if !b.starts_with(b"#PHC") {
+        return None;
+    }
+    brother(b, 0x4D, d)?;
+    // 从 0x2C 算起多远是第一段；每一段都写着自己多长、到文件末尾还有多少。
+    let mut r = Bin::new(b, 0x30);
+    r.at = 0x2E + r.u4()?;
+    let from = r.at;
+    let n = r.u4()?;
+    if from + r.u4()? != b.len() {
+        return None;
+    }
+    r.at = from + 2 + n;
+    let n = r.u4()?;
+    r.skip(n.checked_add(10)?)?;
+    let n = r.u1()?;
+    r.skip(n + 0x1D)?;
+    pec_steps(r, d);
+    Some(())
+}
+
+/// 三个字节一条：是什么、纵向、横向。
+fn marked(all: &[[u8; 3]], d: &mut Design) {
+    for r in all.iter().take(MOST) {
+        let (y, x) = turned(r[1], r[2], r[0] & 0x40 != 0, r[0] & 0x20 != 0);
+        match r[0] {
+            0x8A => {}
+            0x85 => d.steps.push(Colour),
+            0x82 => d.steps.push(Stop),
+            0x81 => d.steps.push(Cut),
+            c if c & 0x1F == 0 => d.steps.push(Sew(x, y)),
+            c if c & 0x1F == 0x10 => d.steps.push(Jump(x, y)),
+            _ => break,
+        }
+    }
+}
+
+/// Singer 的：每个字节照所在的位置打乱过。先是 16 种颜色，再是依次用哪几种。
+fn csd(b: &[u8], d: &mut Design) -> Option<()> {
+    let first = *b.first()?;
+    let plain = first == 0x7C || b.get(2) == Some(&0xC3);
+    let mut seed: u32 = if plain { 12 } else { first.into() };
+    let mut next = || {
+        seed = seed.wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
+        (seed >> 16) as u8
+    };
+    let sub: Vec<u8> = (0..479).map(|_| next()).collect();
+    let mix: Vec<u8> = (0..501).map(|_| next()).collect();
+    let own: Vec<u8> = (b.iter().enumerate())
+        .map(|(n, v)| {
+            let n = if plain { n } else { moved(n) };
+            (v ^ mix[n % 501]).wrapping_sub(sub[n % 479])
+        })
+        .collect();
+    let colours: Vec<[u8; 3]> = own.get(8..56)?.chunks(3).map(rgb).collect();
+    let steps = own.get(72..)?.as_chunks::<3>().0;
+    // 头一条是开始，不是的就不是这种文件。
+    if steps.first()?[0] != 0x8A {
+        return None;
+    }
+    marked(steps, d);
+    let changes = d.steps.iter().filter(|s| matches!(s, Colour)).count();
+    for i in own[58..72].iter().cycle().take(changes + 1) {
+        let own = colours.get(usize::from(*i)).copied();
+        d.threads.push(Thread {
+            rgb: own.unwrap_or_default(),
+            name: String::new(),
+        });
+    }
+    Some(())
+}
+
+/// 另一种打乱的办法里，这个位置的字节用哪个位置的数。
+fn moved(n: usize) -> usize {
+    let (low, high) = (n & 0xFF, n & !0xFF);
+    let back = match high % 0x300 {
+        0x100 => low < 2,
+        0x200 => low == 0,
+        _ => false,
+    };
+    let high = if back { high - 0x100 } else { high };
+    usize::from(palette::MOVED[low]) | high
 }
 
 fn jef(b: &[u8], d: &mut Design) -> Option<()> {

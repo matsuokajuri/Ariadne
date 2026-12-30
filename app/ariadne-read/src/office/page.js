@@ -1736,6 +1736,11 @@ async function flow() {
                 if (kind == "before" && i == 0 && fresh) continue;
                 return done(i, kind == "column" ? "column" : "page");
             }
+            // 指定了放在这一页上的，挂到这一页的头一段里。
+            if (!dry && fresh && i == 0 && bound.has(pages.length - 1) && c.classList.contains("p")) {
+                c.prepend(...bound.get(pages.length - 1));
+                bound.delete(pages.length - 1);
+            }
             if (c.querySelector(".an:not([data-ok])") && wrapAround(c, x, y, w, top0, s, holes)) continue;
             if (!seen.has(c)) {
                 seen.add(c);
@@ -1829,6 +1834,15 @@ async function flow() {
         return ok ? h : null;
     }
 
+    // 写明了在第几页的图形（从 0 数），先收起来，排到那一页再拿出来。
+    const bound = new Map();
+    for (const s of secs) for (const a of all(".an[data-on]", s.content)) {
+        const n = Math.min(+a.dataset.on, 2000);
+        if (!bound.has(n)) bound.set(n, []);
+        bound.get(n).push(a);
+        a.remove();
+    }
+
     for (let si = 0; si < secs.length; si++) {
         let s = secs[si];
         const next = secs[si + 1];
@@ -1881,6 +1895,18 @@ async function flow() {
             page.notesH = b.h;
         }
         feed.el.remove();
+    }
+    // 正文没排到那一页的，补上空页。
+    for (const [n, list] of [...bound].sort((a, b) => a[0] - b[0])) {
+        while (pages.length <= n && secs.length) newPage(secs[secs.length - 1], false);
+        page = pages[n];
+        const s = page.s, p = div("p");
+        turn(s.tb);
+        p.append(...list);
+        stage.append(p);
+        for (const a of list) if (a.querySelector(".an")) nest(a);
+        take([p], s.ml, page.top, s.w - s.ml - s.mr, p.getBoundingClientRect(), s);
+        page = pages[pages.length - 1];
     }
     if (!pages.length) newPage({ w: 794, h: 1123, mt: 96, mb: 96, ml: 96, mr: 96, hd: 48, ft: 48, head: {}, foot: {} }, true);
 

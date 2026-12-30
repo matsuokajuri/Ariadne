@@ -8443,6 +8443,14 @@ msgstr "Chưa hỗ trợ định dạng UOF 2.0"
 msgid "暂不支持显示谱面，以钢琴卷帘显示"
 msgstr "Chưa hỗ trợ hiển thị khuông nhạc; hiển thị dưới dạng piano roll"
 
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符"
+msgstr "Tệp không có nốt nhạc"
+
+#: ariadne-read/src/songs/mod.rs
+msgid "文件中没有音符，当前显示文件源代码"
+msgstr "Tệp không có nốt nhạc; đang hiển thị mã nguồn của tệp"
+
 #: ariadne-read/src/warc.rs
 msgid "仅显示前 {n} 个网页，共 {all} 个"
 msgstr "Chỉ hiển thị {n} trang web đầu tiên trong tổng số {all}"
@@ -9719,6 +9727,10 @@ msgstr "Nhịp tim bình thường"
 msgid "暂不支持此文件的数据编码"
 msgstr "Mã hóa dữ liệu của tệp này chưa được hỗ trợ"
 
+#: ariadne-read/src/waves/leads.rs
+msgid "文件只列出了通道，没有波形数据"
+msgstr "Tệp chỉ liệt kê các kênh và không có dữ liệu dạng sóng"
+
 #: ariadne-read/src/waves/quake.rs
 msgid "地震记录"
 msgstr "Bản ghi địa chấn"
@@ -10231,3 +10243,11 @@ msgstr "{n} kênh văn bản hoặc nhị phân không được hiển thị"
 #: ariadne-read/src/waves/mdf.rs
 msgid "{n} 个通道的换算方式不受支持，显示原始值"
 msgstr "Không hỗ trợ cách chuyển đổi của {n} kênh; hiển thị giá trị gốc"
+
+#: ariadne-read/src/waves/well/list.rs
+msgid "表格较长，其余 {n} 行未显示"
+msgstr "Bảng dài; {n} hàng còn lại không được hiển thị"
+
+#: ariadne-read/src/office/old/mod.rs
+msgid "不支持 PowerPoint 3.0 及更早版本的格式"
+msgstr "Không hỗ trợ định dạng của PowerPoint 3.0 và các phiên bản cũ hơn"

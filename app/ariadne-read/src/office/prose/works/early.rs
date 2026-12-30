@@ -20,8 +20,15 @@ const TEXT: usize = 256;
 /// 页眉、页脚、正文：四个分界的地方。
 fn limits(b: &[u8]) -> Option<[usize; 4]> {
     let t: [usize; 4] = list(b, 0x1A, 4)?.try_into().ok()?;
-    let fine = t.is_sorted() && t[3] > TEXT && t[3] <= b.len();
-    fine.then(|| t.map(|v| v.max(TEXT)))
+    // 没有页眉、页脚的，前两个写着 -1。
+    let t = t.map(|v| {
+        if v == u32::MAX as usize {
+            TEXT
+        } else {
+            v.max(TEXT)
+        }
+    });
+    (t.is_sorted() && t[3] > TEXT && t[3] <= b.len()).then_some(t)
 }
 
 pub fn sniff(b: &[u8]) -> bool {

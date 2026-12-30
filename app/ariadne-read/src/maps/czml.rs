@@ -100,7 +100,7 @@ fn plain(s: &str) -> String {
 }
 
 pub fn read(text: &str, name: String) -> Option<Read> {
-    let all: Json = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    let all = crate::loose::json(text)?;
     let all = all.as_array()?;
     if !all
         .iter()

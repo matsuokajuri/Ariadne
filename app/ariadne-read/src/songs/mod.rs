@@ -90,7 +90,17 @@ pub fn is(ext: &str) -> bool {
 /// `None`：不是这种文件。
 pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let tune = read(source.bytes())?;
-    let midi = Arc::new(Source::from_vec(source.path(), tune.midi()?));
+    let Some(midi) = tune.midi() else {
+        // 空的乐谱、只有录音的工程：是文字的还能看源代码，别的只好说明原因。
+        let head = &source.bytes()[..source.bytes().len().min(4096)];
+        if !head.contains(&0) && !head.starts_with(b"PK") {
+            let why = t!("文件中没有音符，当前显示文件源代码").to_owned();
+            crate::remarks::put(source, vec![why]);
+            return crate::as_text(source);
+        }
+        return Some(Err(crate::told(t!("文件中没有音符"))));
+    };
+    let midi = Arc::new(Source::from_vec(source.path(), midi));
     let mut told = tune.told;
     if tune.staff {
         told.push(t!("暂不支持显示谱面，以钢琴卷帘显示").to_owned());
@@ -110,7 +120,7 @@ fn read(b: &[u8]) -> Option<Tune> {
 fn staff(b: &[u8]) -> Option<Tune> {
     let scored = || {
         let own = tab::read(b).or_else(|| muse::read(b));
-        own.or_else(|| score::music_xml(b))?.play()
+        Some(own.or_else(|| score::music_xml(b))?.play())
     };
     let mut tune = abc::read(b).or_else(scored)?;
     tune.staff = true;

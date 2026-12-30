@@ -9,8 +9,8 @@
 //! connector scheme, theme fonts).
 //!
 //! Drawn: group nesting with pins, local pins, angles and flips; geometry sections (MoveTo,
-//! LineTo, ArcTo, EllipticalArcTo, Ellipse, the relative rows, PolylineTo, NURBSTo, splines as
-//! polylines; NoFill, NoLine, NoShow); fills (solid, patterns as the mix of their colours,
+//! LineTo, ArcTo, EllipticalArcTo, Ellipse, the relative rows, PolylineTo, NURBSTo, splines;
+//! NoFill, NoLine, NoShow); fills (solid, patterns as the mix of their colours,
 //! the legacy and Visio 2013 gradients, transparency); lines (weight, colour, transparency,
 //! dash patterns, caps) and arrowheads; images (foreign shapes, through the caller's decoder,
 //! cropped to the shape); text (character, paragraph and text-block sections: fonts, sizes,
@@ -25,7 +25,9 @@
 //! **VDX** (and VTX, VSX), the XML drawings of Visio 2003 to 2010, hold the same ShapeSheet in
 //! one plain XML document: [`open_vdx`].
 //!
-//! **VSD** (binary, Visio 5 to 2016) is shown by the preview it stores for file browsers:
+//! **VSD** (binary, Visio 5 to 2010) holds the ShapeSheets as records in a tree of its own:
+//! [`open_vsd`]. The layouts of Visio 5 to 2002 are known from their description only. A file
+//! that cannot be read this way still has the preview it stores for file browsers:
 //! [`vsd_preview`] returns that WMF, EMF or DIB for the caller to draw.
 //!
 //! Bounds: [`sheet::MAX_SHAPES`] shapes per part, nesting to [`sheet::MAX_DEPTH`],
@@ -33,12 +35,15 @@
 //! [`specular_drawpage::MAX_IMAGE_PIXELS`] image pixels; hostile files draw less, never
 //! panic or loop (master and background-page cycles are cut).
 
+mod binary;
 mod draw;
 mod ends;
+mod fields;
 mod fills;
 mod opc;
 mod sheet;
 mod theme;
+mod tree;
 mod vdx;
 mod vsd;
 
@@ -66,7 +71,7 @@ pub enum Error {
 pub struct Facts {
     /// "drawing", "template" or "stencil".
     pub kind: &'static str,
-    /// "VSDX", "VSTX", "VSSX", "VSDM", "VSTM", "VSSM" or "VDX".
+    /// "VSDX", "VSTX", "VSSX", "VSDM", "VSTM", "VSSM", "VDX" or "VSD".
     pub extension: &'static str,
     /// Names of the pages shown, in order.
     pub page_names: Vec<String>,
@@ -164,6 +169,17 @@ pub fn probe_vsd(head: &[u8]) -> bool {
 /// A compound file with a `VisioDocument` stream.
 pub fn probe_vsd_file(data: &[u8]) -> bool {
     specular_cfb::Cfb::open(data).is_ok_and(|c| c.exists("VisioDocument"))
+}
+
+/// The document stream as a file of its own, from before Visio used compound files.
+pub fn probe_vsd_bare(head: &[u8]) -> bool {
+    head.starts_with(tree::MAGIC)
+}
+
+/// Reads a binary drawing into pages.
+pub fn open_vsd(data: &[u8], decode: Option<ImageDecoder>) -> Result<Document, Error> {
+    let (parts, images) = binary::read(data)?;
+    parts.draw(&|name| images.get(name).cloned(), decode.as_ref())
 }
 
 /// The preview of a binary Visio file.

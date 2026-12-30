@@ -24,6 +24,9 @@ fn both_kinds_draw_the_same() {
     assert!(a.contains(">SO</tspan>"));
     assert!(a.contains(">NH</tspan>"));
     assert!(b.contains("90 \u{b0}C"));
+    // 开头短六个字节的写法。
+    let short = [&BINARY[..22], &BINARY[28..]].concat();
+    assert_eq!(svg(&cdx::read(&short).unwrap()), b);
     // 有颜色的那个氧。
     assert!(a.contains("#ff0000") && b.contains("#ff0000"));
 }
@@ -51,4 +54,22 @@ fn opens_as_a_picture() {
         let s = open(&source).unwrap().unwrap();
         assert_eq!(s.info().format, Format::Svg);
     }
+}
+
+#[test]
+fn shadows_and_coloured_rings() {
+    let text = r#"<CDXML LineWidth="1"><colortable><color r="1" g="1" b="1"/><color r="0" g="0" b="0"/>
+        <color r="1" g="0.5" b="0"/></colortable><page id="1">
+        <graphic id="2" BoundingBox="110 60 10 10" GraphicType="Rectangle" RectangleType="Shadow" ShadowSize="300"/>
+        <graphic id="3" BoundingBox="110 160 10 110" GraphicType="Rectangle" RectangleType="RoundEdge Shadow"/>
+        <fragment id="4"><n id="5" p="20 20"/><n id="6" p="40 20"/><n id="7" p="30 40"/>
+        <b id="8" B="5" E="6"/><b id="9" B="7" E="6"/><b id="10" B="7" E="5"/>
+        <ColoredMolecularArea id="11" bgcolor="4" BasisObjects="8 9 10"/></fragment></page></CDXML>"#;
+    let art = draw::draw(&parse(text).unwrap());
+    let svg = art.svg.unwrap();
+    assert!(
+        !art.lost && svg.contains("M110.00 13.00H113.00V63.00H13.00V60.00H110.00Z"),
+        "{svg}"
+    );
+    assert!(svg.contains("fill=\"#ff8000\""), "{svg}");
 }

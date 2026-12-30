@@ -71,7 +71,7 @@ const MAX_DEPTH: usize = 32;
 
 /// Whether `d` is a Lottie animation: a JSON object naming the version, frame rate, in and
 /// out points and size near its start, or near its end (exporters that write the assets
-/// first put them last).
+/// first put them last), or some here and some there.
 pub fn is_lottie_json(d: &[u8]) -> bool {
     let h = &d[..d.len().min(4096)];
     let start = h
@@ -80,16 +80,15 @@ pub fn is_lottie_json(d: &[u8]) -> bool {
     if start.is_none_or(|i| h[i] != b'{') {
         return false;
     }
-    let keys = |h: &[u8]| {
-        let has = |k: &[u8]| h.windows(k.len()).any(|w| w == k);
-        has(b"\"v\"")
-            && has(b"\"fr\"")
-            && has(b"\"ip\"")
-            && has(b"\"op\"")
-            && has(b"\"w\"")
-            && has(b"\"h\"")
-    };
-    keys(h) || keys(&d[d.len().saturating_sub(4096)..])
+    let tail = &d[d.len().saturating_sub(4096)..];
+    let has = |h: &[u8], k: &[u8]| h.windows(k.len()).any(|w| w == k);
+    let keys: [&[u8]; 6] = [
+        b"\"v\"", b"\"fr\"", b"\"ip\"", b"\"op\"", b"\"w\"", b"\"h\"",
+    ];
+    keys.iter().all(|k| has(h, k))
+        || keys.iter().all(|k| has(tail, k))
+        // Some at the start and the rest after the layers.
+        || has(h, b"\"layers\"") && keys.iter().all(|k| has(h, k) || has(tail, k))
 }
 
 /// Whether `d` is a `.lottie` package: a ZIP holding `manifest.json` and an animation.

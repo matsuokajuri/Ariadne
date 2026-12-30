@@ -1,5 +1,5 @@
-//! Binary Visio (`.vsd`, `.vss`, `.vst`): the preview in the compound file's summary
-//! information (`PIDSI_THUMBNAIL`, clipboard data).
+//! Binary Visio (`.vsd`, `.vss`, `.vst`): what the compound file's summary information says,
+//! and the preview in it (`PIDSI_THUMBNAIL`, clipboard data).
 
 use specular_cfb::Cfb;
 
@@ -50,6 +50,53 @@ pub(crate) fn thumbnail_property(ps: &[u8]) -> Option<(u32, &[u8])> {
         }
     }
     None
+}
+
+/// The title, subject, author, keywords and comments of a property set stream.
+pub(crate) fn summary(ps: &[u8], facts: &mut crate::Facts) {
+    let mut read = || -> Option<()> {
+        let sec = ps.get(u32_at(ps, 44)? as usize..)?;
+        let count = u32_at(sec, 4)?.min(256) as usize;
+        let of = |id: u32| {
+            let at = (0..count).find(|j| u32_at(sec, 8 + j * 8) == Some(id))?;
+            sec.get(u32_at(sec, 12 + at * 8)? as usize..)
+        };
+        let page = of(1).and_then(|p| u16_at(p, 4)).unwrap_or(1252);
+        let text = |id: u32| {
+            let p = of(id).filter(|p| u32_at(p, 0) == Some(0x1E))?;
+            let b = p.get(8..8usize.checked_add(u32_at(p, 4)? as usize)?)?;
+            let b = b.split(|c| *c == 0).next()?;
+            let s = page_of(page).decode_without_bom_handling(b).0;
+            Some(s.trim().to_string()).filter(|s| !s.is_empty())
+        };
+        facts.title = text(2);
+        facts.subject = text(3);
+        facts.author = text(4);
+        facts.keywords = text(5);
+        facts.description = text(6);
+        Some(())
+    };
+    let _ = read();
+}
+
+fn page_of(n: u16) -> &'static encoding_rs::Encoding {
+    match n {
+        874 => encoding_rs::WINDOWS_874,
+        932 => encoding_rs::SHIFT_JIS,
+        936 => encoding_rs::GBK,
+        949 => encoding_rs::EUC_KR,
+        950 => encoding_rs::BIG5,
+        1250 => encoding_rs::WINDOWS_1250,
+        1251 => encoding_rs::WINDOWS_1251,
+        1253 => encoding_rs::WINDOWS_1253,
+        1254 => encoding_rs::WINDOWS_1254,
+        1255 => encoding_rs::WINDOWS_1255,
+        1256 => encoding_rs::WINDOWS_1256,
+        1257 => encoding_rs::WINDOWS_1257,
+        1258 => encoding_rs::WINDOWS_1258,
+        65001 => encoding_rs::UTF_8,
+        _ => encoding_rs::WINDOWS_1252,
+    }
 }
 
 /// A standalone WMF from `CF_METAFILEPICT` data: the METAFILEPICT header dropped and an
@@ -125,7 +172,7 @@ pub(crate) fn preview(data: &[u8]) -> Result<Preview, Error> {
     }
     let none = || {
         Error::Unsupported(
-            "binary Visio drawing without an embedded preview (only VSDX pages are drawn)".into(),
+            "binary Visio drawing that cannot be read, without an embedded preview".into(),
         )
     };
     let ps = cfb.read("\u{5}SummaryInformation").map_err(|_| none())?;

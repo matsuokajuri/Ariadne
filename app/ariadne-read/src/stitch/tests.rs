@@ -103,6 +103,95 @@ fn opens_as_a_picture() {
     assert_eq!(crate::missing(&*open("plain.dst"), false).len(), 1);
 }
 
+/// Brother、Singer、Toyota 自己的几种：写着一样的几针。
+#[test]
+fn the_less_common_machines() {
+    // 开始、挪到、两针、换线、一针、结束。
+    let marked: Vec<u8> = [
+        [0x8A, 0, 0],
+        [0x90, 10, 20],
+        [0xE0, 30, 5],
+        [0xA0, 7, 6],
+        [0x85, 0, 0],
+        [0x80, 1, 2],
+        [0x87, 0, 0],
+    ]
+    .concat();
+    let want = [
+        Step::Jump(20.0, -10.0),
+        Step::Sew(-5.0, 30.0),
+        Step::Sew(-6.0, -7.0),
+        Step::Colour,
+        Step::Sew(2.0, -1.0),
+    ];
+    assert_eq!(read(&marked, "10o").unwrap().steps, want);
+
+    let mut own = vec![0; 56];
+    own[..3].copy_from_slice(&[0x7C, 0x4B, 0xC3]);
+    own[8..14].copy_from_slice(&[200, 1, 2, 3, 4, 250]);
+    own.extend([0, 0, 1, 0]);
+    own.resize(72, 0);
+    own.extend(&marked);
+    let mut seed = 12u32;
+    let mut all = Vec::new();
+    for _ in 0..980 {
+        seed = seed.wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
+        all.push((seed >> 16) as u8);
+    }
+    let packed: Vec<u8> = (own.iter().enumerate())
+        .map(|(n, v)| match n {
+            0..8 => *v,
+            _ => v.wrapping_add(all[n % 479]) ^ all[479 + n % 501],
+        })
+        .collect();
+    let d = read(&packed, "csd").unwrap();
+    assert_eq!(d.steps, want);
+    let inks: Vec<[u8; 3]> = d.threads.iter().map(|t| t.rgb).collect();
+    assert_eq!(inks, [[3, 4, 250], [200, 1, 2]]);
+    // Csound 的乐谱也叫这个名字。
+    assert!(read(b"<CsoundSynthesizer>\n<CsOptions>\x01\n", "csd").is_none());
+
+    let pec = [
+        0x90, 20, 0x9F, 0xF6, 0x7B, 30, 0x7A, 0x79, 0xFE, 0xB0, 1, 2, 0x7F, 0xFF, 0,
+    ];
+    let mut b = vec![0; 0x5A];
+    b[..11].copy_from_slice(b"#PHB0003LA:");
+    b[11..15].copy_from_slice(b"Star");
+    b[0x54] = 0x40;
+    b.resize(0x71, 0);
+    b.extend([2, 0, 5, 20]);
+    b.resize(0x92, 0);
+    // 后面三段都很短。
+    b.extend([2, 0, 0, 0, 4, 0, 0, 0]);
+    b.resize(0x96 + 4 + 14, 0);
+    b.extend([3; 25]);
+    b.extend(pec);
+    let d = read(&b, "phb").unwrap();
+    assert_eq!((&*d.title, d.threads.len()), ("Star", 2));
+    assert_eq!(d.threads[1].rgb, [0, 0, 0]);
+    assert_eq!(d.steps, want);
+
+    let mut b = vec![0; 0x4D];
+    b[..11].copy_from_slice(b"#PHC0001LA:");
+    b[0x30] = 0x50 - 0x2C;
+    b.extend([1, 0, 5]);
+    b.resize(0x50, 0);
+    // 第一段：它的长度，到末尾还有多少。
+    b.extend([1, 0, 9, 0, 0, 0, 0x3A + pec.len() as u8, 0, 0, 0, 7]);
+    b.extend([1, 0, 2, 0, 0, 0]);
+    b.extend([0; 12]);
+    b.push(1);
+    b.extend([0; 30]);
+    b.extend(pec);
+    assert_eq!(read(&b, "phc").unwrap().steps, want);
+
+    let mut b = b"STX1.00\0".to_vec();
+    b.resize(0x20, 0);
+    b[0x14] = 0x20;
+    b.extend([0x80, 4, 20, 10, 0xFB, 0xE2, 0xFA, 7, 0x80, 1, 0, 0, 2, 1]);
+    assert_eq!(read(&b, "stx").unwrap().steps, want);
+}
+
 /// 扩展名一样的别的文件，不当成绣花。
 #[test]
 fn others_with_the_same_name() {

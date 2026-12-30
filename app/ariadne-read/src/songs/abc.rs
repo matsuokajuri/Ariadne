@@ -52,7 +52,10 @@ pub fn read(b: &[u8]) -> Option<Tune> {
         for l in &lines[..end.map_or(lines.len(), |e| e + 1)] {
             tune.line(l);
         }
-        let Some(t) = tune.score.play() else { continue };
+        let t = tune.score.play();
+        if t.voices.iter().all(|v| v.1.is_empty()) {
+            continue;
+        }
         let from = all.long;
         all.pace.extend(t.pace.iter().map(|p| (p.0 + from, p.1)));
         for (i, ((name, notes), tool)) in t.voices.into_iter().zip(t.tools).enumerate() {
@@ -76,7 +79,7 @@ pub fn read(b: &[u8]) -> Option<Tune> {
             v.0 = n;
         }
     }
-    (!all.voices.is_empty()).then_some(all)
+    Some(all)
 }
 
 /// 正在写的一个声部。

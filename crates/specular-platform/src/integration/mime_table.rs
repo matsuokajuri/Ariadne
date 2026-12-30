@@ -477,7 +477,7 @@ pub const IMAGE_TYPES: &[(&str, &[&str])] = &[
     ("application/x-minecraft-litematic", &["litematic"]),
     ("application/x-minecraft-structure", &["mcstructure"]),
     ("application/x-minecraft-nbt", &["nbt"]),
-    ("model/x-ac3d", &["ac", "ac3d"]),
+    ("model/x-ac3d", &["ac", "ac3d", "acc"]),
     ("model/x-directx", &["x"]),
     ("model/x-draco", &["drc"]),
     ("model/x-bvh", &["bvh"]),

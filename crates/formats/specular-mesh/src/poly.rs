@@ -77,6 +77,60 @@ impl<'a> Poly<'a> {
     }
 }
 
+/// The smoothing keys of faces that are smooth where they meet at no more than an angle (in
+/// radians, `angle` of a face; none at 0) and are of one `group`.
+pub(crate) fn keys_by_angle(p: &Poly, angle: impl Fn(usize) -> (f32, u32)) -> Vec<u32> {
+    let mut faces = Vec::with_capacity(p.counts.len());
+    let mut held: Vec<Vec<(u32, u32)>> = vec![Vec::new(); p.positions.len()];
+    let mut at = 0;
+    for (f, &n) in p.counts.iter().enumerate() {
+        let own = p.indices.get(at..at + n as usize).unwrap_or(&[]);
+        let place = |i: usize| (p.positions.get(own[i] as usize)).map_or([0.0; 3], |p| *p);
+        // Newell's: right for faces of any number of corners.
+        let mut turn = [0f32; 3];
+        for i in 0..own.len() {
+            let (a, b) = (place(i), place((i + 1) % own.len()));
+            for (k, t) in turn.iter_mut().enumerate() {
+                let (u, v) = ((k + 1) % 3, (k + 2) % 3);
+                *t += (a[u] - b[u]) * (a[v] + b[v]);
+            }
+            if let Some(h) = held.get_mut(own[i] as usize) {
+                h.push((f as u32, (at + i) as u32));
+            }
+        }
+        let l = turn.iter().map(|v| v * v).sum::<f32>().sqrt();
+        faces.push((turn.map(|v| v / l.max(1e-20)), angle(f)));
+        at += n as usize;
+    }
+    let mut keys: Vec<u32> = (0..p.indices.len() as u32).collect();
+    for own in held.iter().filter(|h| (2..=64).contains(&h.len())) {
+        let mut open: Vec<usize> = Vec::new();
+        let mut done = vec![false; own.len()];
+        for i in 0..own.len() {
+            if std::mem::replace(&mut done[i], true) {
+                continue;
+            }
+            open.push(i);
+            while let Some(a) = open.pop() {
+                keys[own[a].1 as usize] = own[i].1;
+                let (na, (angle, group)) = faces[own[a].0 as usize];
+                if angle <= 0.0 {
+                    continue;
+                }
+                for b in 0..own.len() {
+                    let (nb, (_, other)) = faces[own[b].0 as usize];
+                    let turned = (0..3).map(|k| na[k] * nb[k]).sum::<f32>();
+                    if !done[b] && other == group && turned >= angle.min(3.2).cos() - 1e-4 {
+                        done[b] = true;
+                        open.push(b);
+                    }
+                }
+            }
+        }
+    }
+    keys
+}
+
 /// Adds `p`, transformed by `xf`, to `b`. Faces with fewer than three corners or a corner
 /// out of range are skipped (noted).
 pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
@@ -96,6 +150,7 @@ pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {
     let mut smooth_slots: std::collections::HashMap<u32, u32> = Default::default();
     let mut next_slot = key_base + n as u32;
     *b.keys().1 = next_slot;
+    b.keyed |= p.smooth_keys.is_some();
     let mut vertex_of = |b: &mut Builder, v: usize, corner: usize, face: usize| -> Result<u32> {
         let pos = xf.exact(p.positions[v].map(f64::from));
         let pos = b.near.place(pos);
