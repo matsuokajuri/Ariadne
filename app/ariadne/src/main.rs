@@ -339,6 +339,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     });
     let stirred = Rc::clone(&app);
     ui.on_stirred(move || stirred.borrow().stirred());
+    let weak = ui.as_weak();
+    ui.on_hide_pointer(move |away| {
+        if let Some(ui) = weak.upgrade() {
+            frame::hide_pointer(ui.window(), away);
+        }
+    });
     on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
         dx,
         dy,
@@ -518,11 +524,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 input::hold(m.control_key(), m.alt_key(), m.shift_key());
             }
             WindowEvent::Focused(false) => {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_active(false);
+                }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.let_flash_go();
                 }
             }
             WindowEvent::Focused(true) => {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_active(true);
+                }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.look_for_reader();
                 }

@@ -250,9 +250,9 @@ mod snap {
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTMAXBUTTON, IsZoomed,
-        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
-        WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WS_MAXIMIZEBOX,
-        WindowFromPoint,
+        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
+        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
+        WS_MAXIMIZEBOX, WindowFromPoint,
     };
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
@@ -343,6 +343,8 @@ mod snap {
         };
         let maximize = w.0 as u32 == HTMAXBUTTON;
         let done = match msg {
+            // 最大化的窗口全屏时，winit 仍按不盖住任务栏来算内容的大小，会空出一条。
+            WM_NCCALCSIZE if w.0 != 0 && super::is_full() => Some(LRESULT(0)),
             WM_NCHITTEST => on_button(hwnd, point(l)).map(|_| LRESULT(HTMAXBUTTON as isize)),
             WM_NCMOUSEMOVE if maximize => {
                 let mut track = TRACKMOUSEEVENT {
@@ -428,7 +430,25 @@ pub fn fullscreen(w: &slint::Window, on: bool) {
     if quiet() {
         return pretend(w, on);
     }
+    #[cfg(windows)]
+    w.with_winit_window(|w| edges(w, !on));
     w.set_fullscreen(on);
+}
+
+/// 窗口四周的圆角和细边框要不要。全屏时留着的话，屏幕四边会露出一圈缝。
+#[cfg(windows)]
+fn edges(w: &Window, on: bool) {
+    use slint::winit_030::winit::platform::windows::{Color, CornerPreference, WindowExtWindows};
+    w.set_corner_preference(match on {
+        true => CornerPreference::Round,
+        false => CornerPreference::DoNotRound,
+    });
+    w.set_border_color(on.then_some(Color::SYSTEM_DEFAULT));
+}
+
+/// 鼠标箭头在这个窗口上看不看得见。
+pub fn hide_pointer(w: &slint::Window, away: bool) {
+    w.with_winit_window(|w| w.set_cursor_visible(!away));
 }
 
 /// 最大化，已经最大化就变回来。

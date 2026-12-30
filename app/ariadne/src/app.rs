@@ -2004,10 +2004,11 @@ impl App {
         }
         s += &format!(" | {} | {}", ui.get_speed(), ui.get_note());
         s += &format!(
-            " | 设置 {} 在最前 {} 收起 {} 深色 {} 窗口 {:.0}x{:.0}",
+            " | 设置 {} 在最前 {} 收起 {} 鼠标收起 {} 深色 {} 窗口 {:.0}x{:.0}",
             self.options.open,
             ui.get_top(),
             ui.get_idle(),
+            ui.get_pointer_away(),
             ui.get_dark_ui(),
             ui.window().size().width as f32 / ui.window().scale_factor(),
             ui.window().size().height as f32 / ui.window().scale_factor(),

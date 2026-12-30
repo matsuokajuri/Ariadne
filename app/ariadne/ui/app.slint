@@ -118,6 +118,8 @@ export component AppWindow inherits Window {
     in property <bool> top;
     // 鼠标停了一会儿：盖在画面上的控件收起来
     in property <bool> idle;
+    // 正在用的是不是这个窗口
+    in property <bool> active: true;
 
     in property <string> speed: "1×";
     in property <[Choice]> speeds;
@@ -219,6 +221,11 @@ export component AppWindow inherits Window {
 
     // 盖在画面上的控件：鼠标不停的话留着；菜单开着、键盘停在上面也留着
     property <bool> stirring: !root.idle || root.menu != 0 || Keys.held;
+    // 全屏、放映时停着不动，鼠标箭头也收起来；菜单、设置页和别的窗口上要用它
+    out property <bool> pointer-away: root.bare && !root.stirring && root.active && !Options.open;
+    // 界面库只在鼠标动的时候换它的样子，停着的时候要另外说一声
+    callback hide-pointer(bool);
+    changed pointer-away => { root.hide-pointer(root.pointer-away); }
     property <bool> bar-shown: !root.show && (!root.full || root.stirring);
     property <bool> controls-shown: root.stirring || !root.playing;
     out property <bool> controls-up: root.controls-shown;
@@ -422,7 +429,7 @@ export component AppWindow inherits Window {
             property <bool> held;
             property <bool> slides;
             property <bool> right;
-            mouse-cursor: root.bare && root.idle ? none : root.measures && Side.ruler ? crosshair
+            mouse-cursor: root.pointer-away ? none : root.measures && Side.ruler ? crosshair
                 : ((root.desk == Desk.flash || root.draws) && Side.pointing) || (root.reads && Doc.pointer == 2) ? pointer : root.reads && Doc.pointer == 1 ? text : default;
             pointer-event(e) => {
                 if (e.kind == PointerEventKind.move) {
@@ -838,7 +845,7 @@ export component AppWindow inherits Window {
         }
         if root.show && root.show-blank != 0: Rectangle {
             background: root.show-blank == 1 ? black : white;
-            TouchArea { mouse-cursor: root.idle ? none : default; clicked => { root.act("show-blank"); } }
+            TouchArea { mouse-cursor: root.pointer-away ? none : default; clicked => { root.act("show-blank"); } }
         }
     }
 
