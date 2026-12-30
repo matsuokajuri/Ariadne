@@ -9,6 +9,7 @@ mod calendar;
 mod mapi;
 mod mime;
 mod notes;
+mod paper;
 mod pst;
 mod rtf;
 pub(crate) mod sealed;
@@ -16,18 +17,16 @@ mod tnef;
 pub(crate) mod view;
 mod words;
 
+pub use paper::{Page, print, print_on, print_with};
 pub(crate) use words::base64;
 
 pub(crate) use words::whole as plain_text;
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
-use serde_json::{Value, json};
 use specular_core::Source;
-use specular_decode::{ContentsEntry, Format, Result, Session};
+use specular_decode::{Result, Session};
 
-use crate::web::{self, Batch, Paper};
 use sealed::open as sealed;
 
 /// 一份里最多排多少封信。
@@ -367,169 +366,6 @@ fn unquoted(b: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&line[cut..]);
     }
     out
-}
-
-/// 一个要印的网页，和它用到的东西。
-pub struct Page {
-    pub html: String,
-    /// 目录里叫什么、第几层；空的不进目录。
-    pub titles: Vec<(String, u32)>,
-    pub files: Vec<Vec<u8>>,
-}
-
-type Picture = Arc<Vec<u8>>;
-
-struct Job<'a> {
-    pages: &'a [Page],
-    /// 要过、没给成的图片。
-    lost: Mutex<HashSet<String>>,
-    /// 换过格式的图片。
-    made: Mutex<HashMap<(usize, usize), Option<Picture>>>,
-    /// 纸多大由网页自己定的，怎么印。
-    how: Option<Value>,
-}
-
-/// 网页排多宽（CSS 像素）；信里的内容更宽时照它的，但有个头。
-const WIDTH: f64 = 820.0;
-const WIDEST: f64 = 2600.0;
-const TALL: f64 = 1.414;
-
-/// 在这个宽度下，内容实际占到多宽、多高，有没有底色。
-const LOOK: &str = include_str!("look.js");
-
-impl Batch for Job<'_> {
-    fn address(&self, i: usize, _: bool) -> String {
-        format!("{}{i}/", crate::site::HOME)
-    }
-
-    fn serve(&self, address: &str, picture: bool) -> Option<(Vec<u8>, String)> {
-        let find = || {
-            let own = address.strip_prefix(crate::site::HOME)?;
-            let (i, file) = own.split_once('/')?;
-            let i: usize = i.parse().ok()?;
-            let page = self.pages.get(i)?;
-            if file.is_empty() {
-                let html = page.html.as_bytes().to_vec();
-                return Some((html, "text/html; charset=utf-8".to_owned()));
-            }
-            let n: usize = file.strip_prefix('p')?.parse().ok()?;
-            let b = page.files.get(n)?;
-            if let Some(kind) = crate::office::web_kind(b) {
-                return Some((b.clone(), kind.to_owned()));
-            }
-            // 浏览器不认识的，换成 PNG。
-            let mut made = self.made.lock().unwrap_or_else(PoisonError::into_inner);
-            let png = made.entry((i, n)).or_insert_with(|| {
-                let p = crate::pixels::decode_rgba("picture", b)?;
-                crate::office::png(&p).map(Arc::new)
-            });
-            png.as_ref().map(|b| (b.to_vec(), "image/png".to_owned()))
-        };
-        let found = find().filter(|f| f.0.len() <= web::MOST);
-        if picture && found.is_none() {
-            let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
-            lost.insert(address.to_owned());
-        }
-        found
-    }
-
-    fn look(&self, _: usize) -> String {
-        LOOK.to_owned()
-    }
-
-    fn paper(&self, _: usize, seen: &Value) -> Paper {
-        if let Some(how) = &self.how {
-            return Paper::Print(how.clone());
-        }
-        let n = |i: usize| seen[i].as_f64();
-        let wide = n(0).unwrap_or(WIDTH).ceil().clamp(WIDTH, WIDEST);
-        // 有底色的铺满，免得露出白条。
-        let edge = if n(2) == Some(1.0) { 0.0 } else { 0.35 };
-        // 短的信，纸也短一些。
-        let long = n(1).unwrap_or(f64::MAX) + edge * 2.0 * 96.0 + 24.0;
-        let wide = wide + edge * 2.0 * 96.0;
-        let tall = long.clamp(wide * 0.5, wide * TALL);
-        Paper::Print(json!({
-            "printBackground": true,
-            "paperWidth": wide / 96.0,
-            "paperHeight": tall / 96.0,
-            "marginTop": edge, "marginBottom": edge, "marginLeft": edge, "marginRight": edge,
-            "generateTaggedPDF": web::tagged(),
-        }))
-    }
-}
-
-pub fn print(source: &Arc<Source>, pages: &[Page], told: Vec<String>) -> Result<Arc<dyn Session>> {
-    print_on(source, pages, told, None)
-}
-
-/// 同上；`how` 是 `Page.printToPDF` 的参数，有的话照它印，目录用印出来的标题。
-pub fn print_on(
-    source: &Arc<Source>,
-    pages: &[Page],
-    mut told: Vec<String>,
-    how: Option<Value>,
-) -> Result<Arc<dyn Session>> {
-    let setter = web::typesetter();
-    let setter =
-        setter.ok_or_else(|| crate::told(t!("排版需要 Microsoft Edge，但未在此计算机上找到")))?;
-    let job = Job {
-        pages,
-        lost: Mutex::default(),
-        made: Mutex::default(),
-        how,
-    };
-    let pdfs = setter.print_all(pages.len(), &job)?;
-    // 目录在每一份自己的书签里。
-    let marks = |pdf: &Vec<u8>| {
-        let own = Source::from_vec(source.path().with_extension("pdf"), pdf.clone());
-        let s = crate::registry().open_as(Arc::new(own), Format::Pdf).ok();
-        s.and_then(|s| s.contents())
-            .map_or_else(Vec::new, |c| c.to_vec())
-    };
-    let marks: Vec<Vec<ContentsEntry>> = match job.how {
-        Some(_) => pdfs.iter().flatten().map(marks).collect(),
-        None => Vec::new(),
-    };
-    // 一份也不会是空白的；真有，它的目录也不要。
-    let titles: Vec<_> = (pages.iter().zip(&pdfs))
-        .filter(|p| p.1.is_some())
-        .map(|p| p.0.titles.clone())
-        .collect();
-    let parts = web::Parts {
-        pdfs: pdfs.into_iter().flatten().collect(),
-        links: Vec::new(),
-    };
-    let (inner, starts) = crate::chain::bind(source, parts)?;
-    web::printed(source, web::tagged());
-    let marks = marks
-        .into_iter()
-        .zip(starts.clone())
-        .flat_map(|(all, from)| {
-            all.into_iter().map(move |e| ContentsEntry {
-                page: e.page.map(|p| p + from),
-                ..e
-            })
-        });
-    let contents = titles.into_iter().zip(starts).flat_map(|(all, page)| {
-        all.into_iter().map(move |(title, depth)| ContentsEntry {
-            title: title.as_str().into(),
-            depth,
-            page: Some(page),
-        })
-    });
-    let lost = job
-        .lost
-        .into_inner()
-        .unwrap_or_else(PoisonError::into_inner);
-    if !lost.is_empty() {
-        told.push(tf!(
-            "{n} 个图片或样式文件未加载（文件不存在，或需要连接网络）",
-            n = lost.len()
-        ));
-    }
-    let contents = contents.chain(marks).collect();
-    Ok(crate::office::covered(source, inner, contents, told))
 }
 
 #[cfg(test)]

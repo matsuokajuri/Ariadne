@@ -194,7 +194,8 @@ pub fn read_zip(bytes: &[u8], max: u64) -> Result<Zipped, String> {
 
 /// Whether bytes are a `.sg-grd-z`: a ZIP naming a `.sgrd` member near its start.
 pub fn sniff_zip(head: &[u8]) -> bool {
-    head.starts_with(b"PK\x03\x04")
+    head.len() >= 30
+        && head.starts_with(b"PK\x03\x04")
         && head
             .get(30..30 + usize::from(u16::from_le_bytes([head[26], head[27]])))
             .is_some_and(|n| n.to_ascii_lowercase().ends_with(b".sgrd"))
@@ -205,6 +206,13 @@ mod tests {
     use super::*;
 
     const HDR: &str = "NAME\t= dem\nDESCRIPTION\t= \nUNIT\t= m\nDATAFILE_OFFSET\t= 0\nDATAFORMAT\t= SHORTINT\nBYTEORDER_BIG\t= TRUE\nPOSITION_XMIN\t= 105.0\nPOSITION_YMIN\t= 205.0\nCELLCOUNT_X\t= 3\nCELLCOUNT_Y\t= 2\nCELLSIZE\t= 10.0\nZ_FACTOR\t= 0.5\nNODATA_VALUE\t= -10;-5\nTOPTOBOTTOM\t= FALSE\n";
+
+    #[test]
+    fn archives_cut_short() {
+        for n in 0..30 {
+            assert!(!sniff_zip(&b"PK\x03\x04                          "[..n]));
+        }
+    }
 
     #[test]
     fn header_and_values() {

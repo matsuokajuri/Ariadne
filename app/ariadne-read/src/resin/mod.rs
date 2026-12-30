@@ -163,7 +163,8 @@ fn solid(s: &Stack<'_>) -> Option<Mesh> {
         .into_par_iter()
         .map(|k| extent(s, pick(k)))
         .collect();
-    let lost = all.iter().filter(|e| e.is_none()).count();
+    let good: Vec<bool> = all.iter().map(Option::is_some).collect();
+    let lost = good.iter().filter(|g| !**g).count();
     if lost == deep {
         return None;
     }
@@ -191,6 +192,10 @@ fn solid(s: &Stack<'_>) -> Option<Mesh> {
         ((e[3] - e[1]) as f32 / per[1]).ceil() as usize,
     );
     let sheet = |k: usize| {
+        // 坏了的那层画到一半，会画出上面量好的范围。
+        if !good[k] {
+            return vec![0; nx * ny];
+        }
         let mut sum = vec![0.0f32; nx * ny];
         let mut put = |y: usize, from: usize, to: usize, grey: u8| {
             let row = (((y - e[1]) as f32 + 0.5) / per[1]) as usize * nx;

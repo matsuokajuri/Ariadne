@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use specular_core::CancelToken;
 
 use super::*;
+use crate::web;
 
 fn bodies(l: &Letter) -> Vec<&str> {
     l.bodies
@@ -529,6 +530,39 @@ fn letters_are_laid_out() {
     );
     let s = open("a.vcf", b"BEGIN:VCARD\nFN:Ann Lee\nTEL:12\nEND:VCARD\n");
     assert!(text(&*s).contains("Ann Lee"));
+}
+
+/// 只有文字的信几封合着印，中间夹着网页的单独印：次序、目录和每封的内容都不乱。
+#[test]
+fn letters_printed_together() {
+    if web::typesetter().is_none() {
+        return;
+    }
+    let mut all = String::new();
+    for i in 0..23 {
+        let (kind, body) = match i {
+            7 | 9 => ("html", format!("<p style='color:red'>Body{i}x")),
+            // 一页放不下的。
+            4 => ("plain", format!("Body{i}x\n") + &"line\n".repeat(90)),
+            _ => ("plain", format!("Body{i}x")),
+        };
+        all += &format!(
+            "From a@b.c Mon Jan  1 00:00:00 2024\nFrom: a@b.c\nSubject: No  {i}\n\
+             Content-Type: text/{kind}\n\n{body}\n\n"
+        );
+    }
+    let source = Arc::new(Source::from_vec("many.mbox", all.into_bytes()));
+    let s = crate::open(source).unwrap();
+    let list = s.contents().unwrap();
+    assert_eq!(list.len(), 23);
+    assert!(s.page_count() > 23);
+    for (i, e) in list.iter().enumerate() {
+        assert!(e.title.ends_with(&format!(" {i}")), "{i} {}", e.title);
+        let page = s.open_page(e.page.unwrap()).unwrap();
+        let words = page.page_text(&CancelToken::new()).unwrap().unwrap();
+        let words: String = words.chars.iter().collect();
+        assert!(words.contains(&format!("Body{i}x")), "{i} {words}");
+    }
 }
 
 /// 照规范手写的几份邮箱，打在一个包里。

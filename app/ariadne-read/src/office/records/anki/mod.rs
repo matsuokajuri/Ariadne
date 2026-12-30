@@ -370,6 +370,7 @@ fn pages(book: &Book, find: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Vec<Page>, Vec
             html,
             titles,
             files: desk.take(),
+            ..Page::default()
         });
         from += count;
     }
@@ -377,7 +378,7 @@ fn pages(book: &Book, find: &dyn Fn(&str) -> Option<Vec<u8>>) -> (Vec<Page>, Vec
         out.push(Page {
             html: format!("<!DOCTYPE html><p>{}</p>", escape(t!("牌组为空"))),
             titles: Vec::new(),
-            files: Vec::new(),
+            ..Page::default()
         });
     }
     (out, desk.told())

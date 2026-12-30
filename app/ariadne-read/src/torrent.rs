@@ -368,7 +368,7 @@ fn page(t: &Torrent, told: &mut Vec<String>) -> Option<Page> {
             apart(&head, &style)
         ),
         titles: vec![(title, 0)],
-        files: Vec::new(),
+        ..Page::default()
     })
 }
 

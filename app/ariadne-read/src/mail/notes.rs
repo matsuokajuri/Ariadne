@@ -318,5 +318,6 @@ fn page(n: Note, names: &mut Vec<String>) -> Page {
         ),
         titles: vec![(title.to_owned(), 0)],
         files: n.files.into_iter().map(|f| f.data).collect(),
+        ..Page::default()
     }
 }

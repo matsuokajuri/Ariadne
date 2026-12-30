@@ -574,7 +574,7 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
     let page = Page {
         html,
         titles: vec![(title, 0)],
-        files: Vec::new(),
+        ..Page::default()
     };
     Some(print(source, &[page], told))
 }

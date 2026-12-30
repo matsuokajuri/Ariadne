@@ -213,6 +213,33 @@ fn every_kind() {
     check("sl1", &s);
 }
 
+/// 中间一层画到一半才发现坏了，画过的地方又在别的层外面。
+#[test]
+fn a_layer_broken_halfway() {
+    let own = Stack {
+        wide: WIDE,
+        tall: TALL,
+        pixel: [0.5; 2],
+        heights: vec![1.0, 2.0, 3.0, 4.0, 5.0],
+        mirrored: false,
+        seconds: 0,
+        machine: String::new(),
+        layer: Box::new(|i, pen| {
+            if i == 2 {
+                pen.run(WIDE * TALL, 255);
+                return None;
+            }
+            for (n, on) in spans() {
+                pen.run(n, if on { 255 } else { 0 });
+            }
+            Some(())
+        }),
+    };
+    let m = solid(&own).unwrap();
+    assert_eq!(m.notes.len(), 1);
+    assert!(m.bounds.max[0] < 5.5 && m.bounds.min[0] > -5.5);
+}
+
 #[test]
 fn opened_whole() {
     let file = |b: Vec<u8>| Arc::new(Source::from_vec("a.ctb", b));

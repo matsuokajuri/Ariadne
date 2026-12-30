@@ -205,7 +205,8 @@ fn known(kind: u8) -> bool {
 
 /// Steim 压缩：64 字节一帧，开头的一个数说后面十五个里各装了几个差。
 fn steim(w: Words<'_>, two: bool, count: usize) -> Vec<f64> {
-    let mut all: Vec<i32> = Vec::with_capacity(count);
+    // 四个字节最多装七个差。
+    let mut all: Vec<i32> = Vec::with_capacity(count.min(w.b.len() * 2));
     let mut first = 0;
     let mut put = |v: u32, bits: u32, n: u32| {
         for i in (0..n).rev() {

@@ -183,7 +183,7 @@ fn set(source: &Arc<Source>, script: &Script) -> Result<Arc<dyn Session>> {
         Page {
             html,
             titles: Vec::new(),
-            files: Vec::new(),
+            ..Page::default()
         }
     };
     let mut pages = Vec::new();
@@ -199,7 +199,7 @@ fn set(source: &Arc<Source>, script: &Script) -> Result<Arc<dyn Session>> {
         "generateTaggedPDF": true,
         "generateDocumentOutline": true,
     });
-    print_on(source, &pages, Vec::new(), Some(how))
+    print_on(source, &pages, Vec::new(), &how)
 }
 
 fn body(paras: &[Para]) -> String {

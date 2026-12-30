@@ -11,13 +11,12 @@ mod xiangqi;
 
 pub use xiangqi::is_bridge;
 
-use std::fmt::Write;
 use std::sync::Arc;
 
 use specular_core::Source;
 use specular_decode::{Result, Session};
 
-use crate::mail::{Page, plain_text, print, view};
+use crate::mail::{Page, plain_text, print_with, view};
 use crate::office::xml::escape;
 
 const STYLE: &str = include_str!("board.css");
@@ -87,7 +86,7 @@ fn read(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
     let pages: Vec<Page> = (all.into_iter().enumerate())
         .map(|(i, p)| page(kind, i, p))
         .collect();
-    Some(print(source, &pages, told))
+    Some(print_with(source, STYLE, &pages, told))
 }
 
 fn page(kind: &str, i: usize, p: Play) -> Page {
@@ -97,17 +96,12 @@ fn page(kind: &str, i: usize, p: Play) -> Page {
         view::row(&mut head, k, &view::linked(v));
     }
     head.push_str("</header>");
-    let mut html = String::new();
-    let _ = write!(
-        html,
-        "<!DOCTYPE html><html><head><style>{STYLE}</style></head><body>{}<main class=\"{kind}\">{}</main></body></html>",
-        view::apart(&head, view::STYLE),
-        p.body
-    );
+    let head = view::apart(&head, view::STYLE);
     Page {
-        html,
+        html: format!("{head}<main class=\"{kind}\">{}</main>", p.body),
         titles: vec![(title, 0)],
-        files: Vec::new(),
+        leaf: true,
+        ..Page::default()
     }
 }
 

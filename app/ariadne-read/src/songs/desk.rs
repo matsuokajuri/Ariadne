@@ -515,7 +515,7 @@ fn notes_of(c: &El, shift: i64, drum: Option<i64>) -> Vec<Note> {
         Note {
             at: get("pos") / TICKS,
             long: long / TICKS,
-            key: drum.unwrap_or(get("key") as i64 + shift),
+            key: drum.unwrap_or((get("key") as i64).saturating_add(shift)),
             loud: (at(n, "vol").unwrap_or(100.0) * 0.9).clamp(1.0, 127.0) as u8,
             word: String::new(),
         }

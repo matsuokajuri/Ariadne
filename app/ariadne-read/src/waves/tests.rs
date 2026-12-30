@@ -202,7 +202,14 @@ fn a_block_of_version_three() {
     let about = about(&*s);
     assert!(about.iter().any(|r| r.1 == "2021-01-01 00:00:01.25 UTC"));
     assert!(about.iter().any(|r| r.1 == "0.1 Hz"));
-    // 坏了的文件：两个数之间短得不能再短，或者长得没有边。
+    // 坏了的文件：说有四十亿个数，其实只有几个。
+    for kind in [3, 11] {
+        let mut b = third(1.0).bytes().to_vec();
+        b[15] = kind;
+        b[24..28].fill(0xFF);
+        assert!(open(&Arc::new(Source::from_vec("a.ms3", b))).is_ok());
+    }
+    // 两个数之间短得不能再短，或者长得没有边。
     for rate in [-2.3e-308, -1e-200, -1e300, 1e-300, 1e300] {
         if let Ok(s) = open(&third(rate)) {
             let _ = s.decode(&DecodeRequest::full(1), &CancelToken::new());

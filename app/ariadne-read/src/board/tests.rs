@@ -1,3 +1,5 @@
+use specular_core::CancelToken;
+
 use super::*;
 use crate::web;
 
@@ -130,6 +132,37 @@ fn games_are_laid_out() {
         let s = crate::open(source).unwrap();
         assert_eq!(s.contents().map_or(1, |c| c.len()), pages, "{name}");
     }
+}
+
+/// 许多盘合成几份印的：每盘还是从自己的一页开始，纸多高照自己的，目录对得上。
+#[test]
+fn many_games_are_laid_out() {
+    if web::typesetter().is_none() {
+        return;
+    }
+    let (long, short) = PGN.split_once("[White \"?\"]").unwrap();
+    let text: String = (0..20)
+        .map(|i| match i % 3 {
+            0 => format!("[White \"No{i}x\"]{short}\n"),
+            _ => long.replace("\"Ann\"", &format!("\"No{i}x\"")),
+        })
+        .collect();
+    let source = Arc::new(Source::from_vec("many.pgn", text.into_bytes()));
+    let s = crate::open(source).unwrap();
+    let all = s.contents().unwrap();
+    assert_eq!(all.len(), 20);
+    let mut tall = Vec::new();
+    for (i, e) in all.iter().enumerate() {
+        assert!(e.title.contains(&format!("No{i}x")), "{i} {}", e.title);
+        assert_eq!(e.depth, 0);
+        let page = s.open_page(e.page.unwrap()).unwrap();
+        let words = page.page_text(&CancelToken::new()).unwrap().unwrap();
+        let words: String = words.chars.iter().collect();
+        assert!(words.contains(&format!("No{i}x")), "{i} {words}");
+        tall.push(page.info().height);
+    }
+    assert!(tall[0] < tall[1] && tall[3] == tall[0], "{tall:?}");
+    assert_eq!(all[19].page.map(|p| p + 1), Some(s.page_count()));
 }
 
 const XIANGQI: &str = include_str!("samples/xiangqi.pgn");

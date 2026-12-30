@@ -394,7 +394,7 @@ pub fn mailbox(folders: Vec<Folder>, told: &mut Vec<String>) -> Vec<Page> {
             out.push(Page {
                 html: whole(&html),
                 titles: std::mem::take(&mut above),
-                files: Vec::new(),
+                ..Page::default()
             });
         }
         laid(f.letters, f.depth + 1, &mut out, &mut left);
@@ -454,6 +454,8 @@ fn one(mut l: Letter, depth: u32, names: &mut Vec<String>) -> Page {
             .map(|(_, f)| f.name.clone())
             .filter(|n| !n.is_empty()),
     );
+    // 只有文字的，都是自己写的网页。
+    let plain = main.is_none() && pictures.is_empty();
     if !pictures.is_empty() {
         more.push_str(&apart(&pictures, STYLE));
     }
@@ -468,6 +470,7 @@ fn one(mut l: Letter, depth: u32, names: &mut Vec<String>) -> Page {
             let at = at.or_else(|| past(&h, "!doctype")).unwrap_or(0);
             format!("{}{fix}{head}{}{more}", &h[..at], &h[at..])
         }
+        None if plain => format!("{head}{more}"),
         None => format!(
             "<!DOCTYPE html><html><head>{fix}</head><body style=\"margin:0\">{head}{more}</body></html>"
         ),
@@ -482,6 +485,7 @@ fn one(mut l: Letter, depth: u32, names: &mut Vec<String>) -> Page {
         html,
         titles: vec![(subject.to_owned(), depth)],
         files: l.files.into_iter().map(|f| f.data).collect(),
+        leaf: plain,
     }
 }
 
@@ -525,8 +529,7 @@ pub fn events(title: &str, all: &[Event], each: usize) -> Vec<Page> {
         }
         Page {
             html: whole(&out),
-            titles: Vec::new(),
-            files: Vec::new(),
+            ..Page::default()
         }
     };
     let all = if all.is_empty() {
@@ -591,8 +594,8 @@ pub fn cards(all: &[Card], each: usize) -> Vec<Page> {
         }
         Page {
             html: whole(&out),
-            titles: Vec::new(),
             files,
+            ..Page::default()
         }
     };
     all.chunks(each).map(page).collect()

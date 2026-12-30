@@ -139,7 +139,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
             apart(&head, STYLE)
         ),
         titles: vec![(title, 0)],
-        files: Vec::new(),
+        ..Page::default()
     };
     Some(print(source, &[page], Vec::new()))
 }
