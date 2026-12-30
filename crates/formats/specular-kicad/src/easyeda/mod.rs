@@ -13,9 +13,9 @@ mod tests;
 
 use std::collections::HashMap;
 
-use specular_vector::kurbo::{Affine, BezPath, Point, Shape as _, Vec2};
+use specular_vector::kurbo::{Affine, BezPath, Point, Rect, Shape as _, Vec2};
 use specular_vector::{
-    Color, HAlign, PcbInfo, PcbKind, Picture, Shape, SheetKind, VAlign, VectorScene,
+    Color, HAlign, Item, PcbInfo, PcbKind, Picture, Shape, SheetKind, VAlign, VectorScene,
 };
 
 use crate::altium::paint::{Coat, Face, Page, Painter, Stand};
@@ -160,7 +160,8 @@ struct Pages {
     p: Painter,
     edition: Edition,
     pages: Vec<Page>,
-    kinds: Vec<SheetKind>,
+    /// Of each page, what it is, and what of it is shown at first if not all.
+    kinds: Vec<(SheetKind, Option<Rect>)>,
     /// Copper layers something lies on.
     copper: std::collections::BTreeSet<u32>,
     drills: std::collections::BTreeSet<u64>,
@@ -275,20 +276,31 @@ impl Pages {
             page.bounds = page.bounds.map(|b| b.inflate(4.0, 4.0));
         }
         self.pages.push(page);
-        self.kinds.push(kind);
+        self.kinds.push((kind, None));
     }
 
     /// Ends the page of a board: how large it is says its outline.
     fn board(&mut self, name: &str) {
         let outline = self.edition.outline();
         let page = self.p.page(name);
+        let of = |i: &Item| match &i.shape {
+            Shape::Fill { path, .. } | Shape::Stroke { path, .. } => Some(path.bounding_box()),
+            _ => None,
+        };
         let edge = (page.items.iter())
             .filter(|(l, _)| *l == outline)
-            .filter_map(|(_, i)| match &i.shape {
-                Shape::Fill { path, .. } | Shape::Stroke { path, .. } => Some(path.bounding_box()),
-                _ => None,
-            })
+            .filter_map(|(_, i)| of(i))
             .reduce(|a, b| a.union(b));
+        // What parts have on their layers for notes can lie far off the board.
+        let core = (page.items.iter())
+            .filter(|(l, _)| *l == outline || self.edition.copper(*l))
+            .filter_map(|(_, i)| of(i))
+            .reduce(|a, b| a.union(b));
+        let shown = page.bounds.zip(core).and_then(|(all, core)| {
+            let far = all.width() > core.width() * 4.0 || all.height() > core.height() * 4.0;
+            let room = core.width().max(core.height()) * 0.1;
+            far.then(|| all.intersect(core.inflate(room, room)))
+        });
         if page.items.is_empty() {
             return;
         }
@@ -296,7 +308,7 @@ impl Pages {
         let whole = edge.or(page.bounds);
         self.size = self.size.or(whole.map(|e| (e.width(), e.height())));
         self.pages.push(page);
-        self.kinds.push(SheetKind::Model);
+        self.kinds.push((SheetKind::Model, shown));
     }
 
     fn scene(mut self, project: Option<String>, nets: usize) -> Result<VectorScene, Error> {
@@ -313,7 +325,7 @@ impl Pages {
             self.p
                 .warn(format!("{frames} images are drawn as their frames"));
         }
-        let sheets = self.kinds.iter().filter(|k| **k == SheetKind::Layout);
+        let sheets = self.kinds.iter().filter(|k| k.0 == SheetKind::Layout);
         let info = PcbInfo {
             kind: match self.boards {
                 0 => PcbKind::KicadSchematic,
@@ -334,8 +346,8 @@ impl Pages {
         };
         let kinds = self.kinds;
         let mut s = self.p.scene(self.pages, SheetKind::Layout, info);
-        for (sheet, kind) in s.sheets.iter_mut().zip(kinds) {
-            sheet.kind = kind;
+        for (sheet, (kind, shown)) in s.sheets.iter_mut().zip(kinds) {
+            (sheet.kind, sheet.shown) = (kind, shown);
         }
         s.format = "EasyEDA".into();
         s.release = None;

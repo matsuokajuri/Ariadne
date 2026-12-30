@@ -4,10 +4,11 @@
 //! counted.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use specular_drawpage::kurbo::Vec2;
 use specular_drawpage::xml::{self, attr, roxmltree::Node};
-use specular_drawpage::{Affine, HAlign, Point, Rect, Rgba, VAlign};
+use specular_drawpage::{Affine, HAlign, Image, ImageDecoder, Point, Rect, Rgba, Shape, VAlign};
 
 use crate::pen::{Bend, Font, Ink, Pen, Tip, measure, middle};
 use crate::{Diagram, Error, MAX_ELEMENTS, colour};
@@ -41,8 +42,33 @@ pub fn is_dia(d: &[u8]) -> bool {
     h.contains("<dia:diagram") || h.contains("lysator.liu.se/~alla/dia")
 }
 
-/// Reads one of Dia's files as one page.
-pub fn open_dia(d: &[u8]) -> Result<Diagram, Error> {
+/// Where a file shown beside its text is: `None` when it is not there.
+pub type Beside<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+
+/// The pictures of a diagram: in it, or files in its folder.
+struct Pictures<'a> {
+    decoder: Option<ImageDecoder>,
+    beside: Beside<'a>,
+}
+
+impl Pictures<'_> {
+    fn of(&self, o: Of) -> Option<Arc<Image>> {
+        let own = o.parts("pixbuf").next().map(|p| {
+            let data = p.all("data").next().map(xml::all_text);
+            crate::base64(&data.unwrap_or_default())
+        });
+        let bytes = own.flatten().or_else(|| {
+            // Often written with the folder of another computer.
+            let name = o.text("file");
+            let name = name.rsplit(['/', '\\']).next().unwrap_or("").trim();
+            (!name.is_empty()).then(|| (self.beside)(name)).flatten()
+        })?;
+        Image::decode(self.decoder.as_ref()?, &bytes).map(Arc::new)
+    }
+}
+
+/// Reads one of Dia's files as one page; `beside` gives the bytes of a file in its folder.
+pub fn open_dia(d: &[u8], images: Option<ImageDecoder>, beside: Beside) -> Result<Diagram, Error> {
     let bad = |s: &str| Error::Malformed(s.to_owned());
     let b = unpacked(d, false).ok_or_else(|| bad("its gzip data is damaged"))?;
     let text = xml::text_of(&b).ok_or_else(|| bad("not text"))?;
@@ -60,9 +86,13 @@ pub fn open_dia(d: &[u8]) -> Result<Diagram, Error> {
     };
     let mut pen = Pen::new();
     let mut left = MAX_ELEMENTS;
+    let pictures = Pictures {
+        decoder: images,
+        beside,
+    };
     for l in xml::children(root, "layer") {
         if attr(l, "visible") != Some("false") {
-            group(&mut pen, l, &mut out, &mut left, 0);
+            group(&mut pen, l, &mut out, &pictures, (&mut left, 0));
         }
     }
     let of = xml::child(root, "diagramdata").and_then(|d| Of(d).colour("background"));
@@ -70,16 +100,22 @@ pub fn open_dia(d: &[u8]) -> Result<Diagram, Error> {
     Ok(out)
 }
 
-fn group(pen: &mut Pen, n: Node, out: &mut Diagram, left: &mut usize, deep: usize) {
+fn group(
+    pen: &mut Pen,
+    n: Node,
+    out: &mut Diagram,
+    pictures: &Pictures,
+    (left, deep): (&mut usize, usize),
+) {
     for o in n.children().filter(Node::is_element) {
         if *left == 0 {
             return;
         }
         match o.tag_name().name() {
-            "group" if deep < 60 => group(pen, o, out, left, deep + 1),
+            "group" if deep < 60 => group(pen, o, out, pictures, (left, deep + 1)),
             "object" => {
                 *left -= 1;
-                object(pen, Of(o), attr(o, "type").unwrap_or(""), out);
+                object(pen, Of(o), attr(o, "type").unwrap_or(""), out, pictures);
             }
             _ => {}
         }
@@ -321,7 +357,7 @@ fn flow(name: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-fn object(pen: &mut Pen, o: Of, kind: &str, out: &mut Diagram) {
+fn object(pen: &mut Pen, o: Of, kind: &str, out: &mut Diagram, pictures: &Pictures) {
     let still = Affine::IDENTITY;
     let ink = o.ink();
     let ways = [
@@ -384,13 +420,21 @@ fn object(pen: &mut Pen, o: Of, kind: &str, out: &mut Diagram) {
     match (lib, name) {
         ("Standard" | "Flowchart", "Box") => pen.rect(r, round, &ink),
         ("Standard", "Image") => {
-            // Always a file of its own; nothing is fetched.
-            out.missing_pictures += 1;
-            pen.rect(
-                r,
-                0.0,
-                &Ink::new(None, [160, 160, 160, 255], 0.75).dashed(&[4.0, 3.0]),
-            );
+            let turn = o.plain("angle").unwrap_or(0.0).to_radians();
+            let turn = Affine::rotate_about(turn, r.center());
+            match pictures.of(o) {
+                Some(image) => {
+                    pen.picture(&image, r, turn, 1.0);
+                    if o.yes("draw_border") {
+                        pen.draw(turn * r.to_path(0.1), &Ink { fill: None, ..ink });
+                    }
+                }
+                None => {
+                    out.missing_pictures += 1;
+                    let ink = Ink::new(None, [160, 160, 160, 255], 0.75);
+                    pen.rect(r, 0.0, &ink.dashed(&[4.0, 3.0]));
+                }
+            }
         }
         ("Standard", _) if name == "Ellipse" => {
             pen.known("ellipse", "", r, still, &ink);
@@ -779,13 +823,49 @@ fn table(pen: &mut Pen, o: Of, r: Rect, ink: &Ink) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use specular_drawpage::{Op, Shape as _};
+    use specular_drawpage::Op;
+
+    #[test]
+    fn pictures() {
+        let one = |own: &str| {
+            format!(
+                r##"<dia:object type="Standard - Image"><dia:attribute name="elem_corner"><dia:point val="1,1"/></dia:attribute><dia:attribute name="elem_width"><dia:real val="2"/></dia:attribute><dia:attribute name="elem_height"><dia:real val="3"/></dia:attribute>{own}</dia:object>"##
+            )
+        };
+        let file = |n: &str| {
+            format!(
+                r##"<dia:attribute name="file"><dia:string>#{n}#</dia:string></dia:attribute>"##
+            )
+        };
+        // "hi" and "yo" stand for the bytes of pictures.
+        let inside = r#"<dia:attribute name="pixbuf"><dia:composite type="pixbuf"><dia:attribute name="data"><dia:data>aG
+k=</dia:data></dia:attribute></dia:composite></dia:attribute>"#;
+        let x = format!(
+            r#"<dia:diagram xmlns:dia="http://www.lysator.liu.se/~alla/dia/"><dia:layer name="a" visible="true">{}{}{}</dia:layer></dia:diagram>"#,
+            one(&(file("") + inside)),
+            one(&file("d:\\far\\there.png")),
+            one(&file("gone.png")),
+        );
+        let decoder: ImageDecoder = Arc::new(|b| match b {
+            b"hi" => Some((1, 1, vec![1; 4])),
+            b"yo" => Some((1, 2, vec![2; 8])),
+            _ => None,
+        });
+        let beside = |n: &str| (n == "there.png").then(|| b"yo".to_vec());
+        let got = open_dia(x.as_bytes(), Some(decoder), &beside).unwrap();
+        assert_eq!((got.shapes, got.missing_pictures), (3, 1));
+        let sizes = got.pages[0].ops.iter().filter_map(|o| match o {
+            Op::Image { image, .. } => Some((image.width, image.height)),
+            _ => None,
+        });
+        assert_eq!(sizes.collect::<Vec<_>>(), [(1, 1), (1, 2)]);
+    }
 
     #[test]
     fn a_diagram() {
         let d = include_bytes!("samples/bridge.dia");
         assert!(is_dia(d));
-        let got = open_dia(d).unwrap();
+        let got = open_dia(d, None, &|_| None).unwrap();
         assert_eq!((got.shapes, got.connectors), (10, 5));
         // The router is of a library, the picture a file of its own.
         assert_eq!((got.approximated, got.missing_pictures), (1, 1));
@@ -831,7 +911,7 @@ mod tests {
                  <dia:point val=\"0,0\"/><dia:point val=\"10,0\"/></dia:attribute>\
                  <dia:attribute name=\"curve_distance\"><dia:real val=\"2\"/></dia:attribute>\
                  </dia:object></dia:layer></dia:diagram>";
-        let got = open_dia(x.as_bytes()).unwrap();
+        let got = open_dia(x.as_bytes(), None, &|_| None).unwrap();
         let Op::Stroke { path, .. } = &got.pages[0].ops[0] else {
             panic!()
         };
@@ -850,11 +930,15 @@ mod tests {
         let d = include_bytes!("samples/bridge.dia");
         let x = specular_png::inflate_gzip(d, 1 << 20).unwrap();
         for i in (0..x.len()).step_by(83) {
-            let _ = open_dia(&x[..i]);
+            let _ = open_dia(&x[..i], None, &|_| None);
             let mut b = x.clone();
             b[i] = b'9';
-            let _ = open_dia(&b);
+            let _ = open_dia(&b, None, &|_| None);
         }
-        assert!(open_dia(&d[..200]).is_err() && open_dia(b"").is_err() && !is_dia(b"<svg/>"));
+        assert!(
+            open_dia(&d[..200], None, &|_| None).is_err()
+                && open_dia(b"", None, &|_| None).is_err()
+                && !is_dia(b"<svg/>")
+        );
     }
 }

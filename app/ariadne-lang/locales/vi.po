@@ -1873,6 +1873,10 @@ msgstr "{name} (pha)"
 msgid "全部曲线"
 msgstr "Tất cả đường cong"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Tất cả đối tượng trong tệp đều bị ẩn"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Kết thúc trình chiếu"
@@ -3169,6 +3173,18 @@ msgstr "Một số dải màu chuyển sắc không được hiển thị"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Chế độ hòa trộn của một số hình không được áp dụng"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Bản đồ ánh sáng không được hiển thị"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Dữ liệu địa hình quá lớn; chỉ hiển thị một phần các điểm mẫu"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Dữ liệu ghi chuyển động; hiển thị vị trí của các điểm đánh dấu"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Siêu phân giải video RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Tái tạo chi tiết bằng card đồ họa NVIDIA RTX khi video được phóng to. Mức tiêu thụ điện sẽ tăng. Bảng thông tin cho biết tính năng có hiệu lực hay không"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Tự động dùng nền tương phản khi màu nội dung gần giống nền đã chọn"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Bảng dài; {n} hàng còn lại không được hiển thị"
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Không hỗ trợ định dạng của PowerPoint 3.0 và các phiên bản cũ hơn"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n} đối tượng ngoài các bảng không được hiển thị"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Chưa hỗ trợ tệp dự án OPJU của Origin 2018 trở lên"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Nhật ký kết quả"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n} đường cong không được hiển thị"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Kiểu thang đo của một số trục không được hỗ trợ; chúng được hiển thị theo thang tuyến tính"

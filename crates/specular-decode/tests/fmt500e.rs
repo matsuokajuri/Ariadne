@@ -341,7 +341,14 @@ fn rgb_of(r: &specular_core::Raster) -> Vec<u8> {
     for y in 0..r.height as usize {
         for x in 0..r.width as usize {
             let o = y * p.stride + x * bpp;
-            out.extend_from_slice(&p.data[o..o + 3]);
+            // Over white, as the references are.
+            let a = if bpp == 4 {
+                u32::from(p.data[o + 3])
+            } else {
+                255
+            };
+            let over = |c: u8| ((u32::from(c) * a + 255 * (255 - a) + 127) / 255) as u8;
+            out.extend(p.data[o..o + 3].iter().map(|c| over(*c)));
         }
     }
     out

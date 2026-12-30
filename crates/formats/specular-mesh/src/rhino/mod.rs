@@ -5,9 +5,9 @@
 //! ([`preview_bmp`]) and its properties ([`facts`]) are read without the geometry.
 //!
 //! Surfaces, polysurfaces and extrusions without saved meshes are divided into triangles here
-//! ([`shapes`]); curves and points are drawn as lines and dots. SubD objects, annotations and
-//! hatches are not drawn: they are counted in the notes, and a model with nothing else is
-//! refused with the reason. Rhino 1 archives are refused.
+//! ([`shapes`]); curves and points are drawn as lines and dots, words at a point upright. SubD
+//! objects, other annotations and hatches are not drawn: they are counted in the notes, and a
+//! model with nothing else is refused with the reason. Rhino 1 archives are refused.
 //! Z is up; the file's unit is kept (units the mesh model has no name for are scaled to one
 //! it has).
 
@@ -23,8 +23,9 @@ use archive::{Cur, Header, Uuid};
 use objects::{Attributes, Layer, Mat, Properties, RMesh};
 
 use crate::builder::{Affine, Builder, apply3, srgb_to_linear};
-use crate::curved::geom::P;
+use crate::curved::geom::{P, add, cross, dist, mul, sub, unit};
 use crate::curved::mesh::Patch;
+use crate::letters::{self, Font};
 use crate::strokes::PLAIN;
 use crate::{Error, Limits, Material, Mesh, Result, Unit, Up};
 
@@ -205,6 +206,10 @@ enum Geo {
     Meshes(Vec<RMesh>, Vec<Patch>, usize),
     Line(Vec<P>),
     Dots(Vec<P>, Vec<[u8; 4]>),
+    /// Words that stand at a place.
+    Words(P, String, String),
+    /// From the end to the tip.
+    Arrow(P, P),
     Instance(Uuid, [f64; 16]),
     /// A SubD object (Rhino saves no mesh with it).
     Subd,
@@ -262,6 +267,14 @@ fn geometry(o: &Obj, age: shapes::Age, limits: &Limits) -> Result<Geo> {
     if class == objects::INSTANCE_REF {
         let (id, x) = objects::read_instance_ref(&mut d)?;
         return Ok(Geo::Instance(id, x));
+    }
+    if class == shapes::TEXT_DOT {
+        let (at, text, font) = shapes::words(&mut d)?;
+        return Ok(Geo::Words(at, text, font));
+    }
+    if class == shapes::ARROW {
+        d.version()?;
+        return Ok(Geo::Arrow(d.f64s()?, d.f64s()?));
     }
     if class == objects::SUBD || o.kind == kind::SUBD {
         return Ok(Geo::Subd);
@@ -388,6 +401,10 @@ struct Emit<'f, 'a> {
     /// Block definitions being placed (outermost first).
     open_blocks: Vec<Uuid>,
     placements: usize,
+    /// The box round all that was drawn.
+    room: [(f64, f64); 3],
+    /// Words, drawn when it is known how large the model is.
+    words: Vec<(P, String, String, Look)>,
 }
 
 impl Emit<'_, '_> {
@@ -500,17 +517,21 @@ impl Emit<'_, '_> {
                 let m = self.material_for(look, &name);
                 self.b.material(m);
                 for mesh in ms {
+                    self.grow(xf, mesh.v.iter().map(|p| p.map(f64::from)));
                     self.mesh(mesh, xf)?;
                 }
                 for p in patches {
+                    self.grow(xf, p.at.iter().copied());
                     crate::curved::add(&mut self.b, p, xf)?;
                 }
             }
             Geo::Line(at) => {
+                self.grow(xf, at.iter().copied());
                 let at = at.iter().map(|p| self.b.near.place(xf.exact(*p))).collect();
                 self.b.strokes.line(at, Vec::new(), Self::ink(look));
             }
             Geo::Dots(at, colours) => {
+                self.grow(xf, at.iter().copied());
                 let at = at.iter().map(|p| self.b.near.place(xf.exact(*p))).collect();
                 let base = match colours.is_empty() {
                     true => Self::ink(look),
@@ -553,9 +574,77 @@ impl Emit<'_, '_> {
                 }
                 self.open_blocks.pop();
             }
+            Geo::Words(at, text, font) => {
+                self.grow(xf, [*at]);
+                let own = (xf.exact(*at), text.clone(), font.clone(), look);
+                self.words.push(own);
+            }
+            Geo::Arrow(from, to) => {
+                self.grow(xf, [*from, *to]);
+                // The tip is two strokes, a sixth as long.
+                let back = mul(sub(*from, *to), 1.0 / 6.0);
+                let up = match back[0].abs() + back[1].abs() > back[2].abs() * 1e-3 {
+                    true => [0.0, 0.0, 1.0],
+                    false => [0.0, 1.0, 0.0],
+                };
+                let side = unit(cross(back, up)).map(|s| mul(s, dist(*from, *to) / 15.0));
+                let mut all = vec![vec![*from, *to]];
+                if let Some(s) = side {
+                    let end = add(*to, back);
+                    all.push(vec![add(end, s), *to, sub(end, s)]);
+                }
+                for l in all {
+                    let at = l.iter().map(|p| self.b.near.place(xf.exact(*p))).collect();
+                    self.b.strokes.line(at, Vec::new(), Self::ink(look));
+                }
+            }
             Geo::Subd => self.subd += 1,
             Geo::NotDrawn => self.not_drawn += 1,
             Geo::Nothing => {}
+        }
+        Ok(())
+    }
+
+    fn grow(&mut self, xf: &Affine, at: impl IntoIterator<Item = P>) {
+        for p in at {
+            for (r, v) in self.room.iter_mut().zip(xf.exact(p)) {
+                *r = (r.0.min(v), r.1.max(v));
+            }
+        }
+    }
+
+    /// Words are as large on the screen however near they are; here they get a size that goes
+    /// with the model's, and stand upright.
+    fn write(&mut self) -> Result<()> {
+        let size = self.room.map(|r| r.1 - r.0).into_iter().fold(0.0, f64::max);
+        let size = if size > 0.0 { size / 40.0 } else { 1.0 };
+        for (at, text, font, look) in std::mem::take(&mut self.words) {
+            let font = Font {
+                family: &font,
+                ..Font::default()
+            };
+            let ink = Self::ink(look);
+            let m = self.b.add_material(Material {
+                base_color: ink,
+                unlit: true,
+                ..Material::default()
+            });
+            self.b.material(Some(m));
+            let lines: Vec<&str> = text.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                let Some(line) = letters::line(l, &font) else {
+                    self.not_drawn += 1;
+                    break;
+                };
+                let down = (lines.len() as f64 / 2.0 - i as f64 - 0.8) * 1.2;
+                let shift = -line.width / 2.0;
+                let xf = Affine([
+                    [size, 0.0, 0.0, at[0] + shift * size],
+                    [0.0, 0.0, -1.0, at[1]],
+                    [0.0, size, 0.0, at[2] + down * size],
+                ]);
+                letters::add(&mut self.b, &line, |p| p, &xf, ink)?;
+            }
         }
         Ok(())
     }
@@ -637,6 +726,8 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         deep: false,
         open_blocks: Vec::new(),
         placements: 0,
+        room: [(f64::MAX, f64::MIN); 3],
+        words: Vec::new(),
     };
     let root = Affine([
         [scale, 0.0, 0.0, 0.0],
@@ -655,6 +746,7 @@ pub fn read(bytes: &[u8], limits: &Limits) -> Result<Mesh> {
         }
         e.draw(i, &root, None, 0)?;
     }
+    e.write()?;
     let Emit {
         mut b,
         unmeshed,

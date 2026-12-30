@@ -1,10 +1,11 @@
-//! 不常见的电子书：UMD、盛大 Bambook（SNB）、FB3、Psion 的 TCR、Palm 上的 zTXT 和 eReader。
+//! 不常见的电子书：UMD、盛大 Bambook（SNB）、FB3、索尼的 LRF、Psion 的 TCR、Palm 上的 zTXT 和 eReader。
 //!
 //! 都换成一章章的 XHTML，交给排电子书的那一套。
 
 mod bitmap;
 mod bzip;
 mod fb3;
+mod lrf;
 mod palm;
 mod replica;
 pub mod scriv;
@@ -36,6 +37,8 @@ pub fn convert(source: &Arc<Source>) -> Option<Result<HtmlDoc>> {
         umd::read(b)
     } else if snb::sniff(b) {
         snb::read(b)
+    } else if lrf::sniff(b) {
+        lrf::read(b)
     } else if palm::sniff(b) {
         match palm::read(source) {
             Err(palm::Locked) => {

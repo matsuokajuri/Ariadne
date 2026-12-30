@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Own readers for KiCad 6-9 boards (.kicad_pcb: tracks, arcs, vias, pads, zones, footprint graphics and text) and schematics (.kicad_sch, and .sch of KiCad 5 with its cache library: wires, buses, symbols from the embedded library, labels, text, hierarchical sheets as pages) with an own S-expression parser; for EAGLE 6+ boards and schematics (.brd, .sch); for Altium Designer boards, schematics and libraries (.PcbDoc, .SchDoc, .PcbLib, .SchLib); for those of EasyEDA (.json, .epro, .epro2); into specular-vector scenes in KiCad's default colours"
+description = "Own readers for KiCad 6-9 boards (.kicad_pcb: tracks, arcs, vias, pads, zones, footprint graphics and text) and schematics (.kicad_sch, and .sch of KiCad 5 with its cache library: wires, buses, symbols from the embedded library, labels, text, hierarchical sheets as pages) with an own S-expression parser; for EAGLE 4+ boards and schematics (.brd, .sch); for Altium Designer boards, schematics and libraries (.PcbDoc, .SchDoc, .PcbLib, .SchLib); for those of EasyEDA (.json, .epro, .epro2); into specular-vector scenes in KiCad's default colours"
 
 [dependencies]
 encoding_rs = "0.8"

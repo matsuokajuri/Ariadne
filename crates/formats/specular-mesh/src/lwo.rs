@@ -1,8 +1,9 @@
 //! LightWave objects: LWO2 (layers, points, `FACE` and sub-patch polygons, those of one or two
 //! points as points and lines, surface tags, UV
 //! and colour vertex maps per point and per polygon, surfaces with their colour and image
-//! texture through clips) and the older LWOB (points, polygons with surface numbers and
-//! detail polygons, surface colours). LightWave is left-handed, y up, with clockwise faces:
+//! texture through clips, laid over it by a UV map or by where it is) and the older LWOB
+//! (points, polygons with surface numbers and detail polygons, surface colours and
+//! pictures). LightWave is left-handed, y up, with clockwise faces:
 //! the model is mirrored in z to a right-handed frame. Modo's LXOB is refused.
 
 use std::collections::HashMap;
@@ -11,6 +12,10 @@ use crate::builder::{Affine, Builder};
 use crate::poly::{Attr, Creases, Poly, emit, emit_smooth};
 use crate::strokes::PLAIN;
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
+
+mod maps;
+
+use maps::{Way, Wrap};
 
 /// UV maps kept per layer (each is as long as the layer's points); later names are ignored.
 const MAX_UV_MAPS: usize = 16;
@@ -39,6 +44,10 @@ impl<'a> Cur<'a> {
 
     fn f32(&mut self) -> Option<f32> {
         self.u32().map(f32::from_bits)
+    }
+
+    fn v3(&mut self) -> Option<[f64; 3]> {
+        Some([self.f32()?, self.f32()?, self.f32()?].map(f64::from))
     }
 
     fn id(&mut self) -> Option<[u8; 4]> {
@@ -122,9 +131,22 @@ struct Surf {
     /// Neighbouring faces with less between them are smooth; 0 for none.
     angle: f32,
     uv_map: Option<String>,
+    /// The picture is laid over it, not by a UV map.
+    wrap: Option<Wrap>,
 }
 
 pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
+    Ok(read_layer(bytes, resolver, limits, None)?.0)
+}
+
+/// One layer of an object (counted from one) where it was modelled, and the point it turns
+/// about; or all of them as they stand together.
+pub(crate) fn read_layer(
+    bytes: &[u8],
+    resolver: &dyn Resolver,
+    limits: &Limits,
+    one: Option<u32>,
+) -> Result<(Mesh, [f32; 3])> {
     if bytes.len() < 12 || &bytes[..4] != b"FORM" {
         return bad("not a LightWave object");
     }
@@ -132,8 +154,8 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     let size = u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
     let body = &bytes[12..(8 + size).min(bytes.len()).max(12)];
     match kind {
-        b"LWO2" | b"LWO3" => read_lwo2(body, resolver, limits),
-        b"LWOB" | b"LWLO" => read_lwob(body, limits),
+        b"LWO2" | b"LWO3" => read_lwo2(body, resolver, limits, one),
+        b"LWOB" | b"LWLO" => Ok((read_lwob(body, resolver, limits)?, [0.0; 3])),
         b"LXOB" => Err(Error::Unsupported(
             "Modo LXOB objects (only LightWave LWO2 and LWOB are read)".into(),
         )),
@@ -144,7 +166,12 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
     }
 }
 
-fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
+fn read_lwo2(
+    body: &[u8],
+    resolver: &dyn Resolver,
+    limits: &Limits,
+    one: Option<u32>,
+) -> Result<(Mesh, [f32; 3])> {
     let mut tags: Vec<String> = Vec::new();
     let mut layers: Vec<Layer> = Vec::new();
     let mut surfs: HashMap<String, Surf> = HashMap::new();
@@ -312,20 +339,53 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
                             }
                             let mut hc = Cur { b: hd, at: 0 };
                             hc.s0();
-                            let colour = chunks(hd.get(hc.at..).unwrap_or(&[]), false)
-                                .iter()
-                                .any(|(i, d)| i == b"CHAN" && d.get(..4) == Some(b"COLR"));
-                            if !colour {
+                            let about = chunks(hd.get(hc.at..).unwrap_or(&[]), false);
+                            let colour = |(i, d): &([u8; 4], &[u8])| {
+                                i == b"CHAN" && d.get(..4) == Some(b"COLR")
+                            };
+                            let off = |(i, d): &([u8; 4], &[u8])| {
+                                i == b"ENAB" && d.get(..2) == Some(&[0, 0])
+                            };
+                            if !about.iter().any(colour) || about.iter().any(off) {
                                 continue;
                             }
+                            let mut wrap = Wrap::default();
+                            let mut way = None;
                             for (bid, bd) in &blocks[1..] {
                                 let mut bc = Cur { b: bd, at: 0 };
                                 match bid {
                                     b"IMAG" => s.image = bc.vx(),
                                     b"VMAP" => s.uv_map = bc.s0(),
+                                    b"PROJ" => {
+                                        way = match bc.u16() {
+                                            Some(0) => Some(Way::Flat),
+                                            Some(1) => Some(Way::Cylinder),
+                                            Some(2) => Some(Way::Sphere),
+                                            Some(3) => Some(Way::Cube),
+                                            _ => None,
+                                        };
+                                    }
+                                    b"AXIS" => {
+                                        wrap.axis = usize::from(bc.u16().unwrap_or(2)).min(2)
+                                    }
+                                    b"WRPW" => wrap.times[0] = bc.f32().map_or(1.0, f64::from),
+                                    b"WRPH" => wrap.times[1] = bc.f32().map_or(1.0, f64::from),
+                                    b"TMAP" => {
+                                        for (tid, td) in chunks(bd, false) {
+                                            let mut tc = Cur { b: td, at: 0 };
+                                            let Some(v) = tc.v3() else { continue };
+                                            match &tid {
+                                                b"CNTR" => wrap.center = v,
+                                                b"SIZE" => wrap.size = v,
+                                                b"ROTA" => wrap.turn = v,
+                                                _ => {}
+                                            }
+                                        }
+                                    }
                                     _ => {}
                                 }
                             }
+                            s.wrap = way.map(|way| Wrap { way, ..wrap });
                         }
                         _ => {}
                     }
@@ -365,7 +425,14 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
         by_tag.insert(i as u16, (m, s.clone()));
     }
     // Left-handed to right-handed: z mirrored.
+    let mut about = [0.0; 3];
     for (li, l) in layers.iter().enumerate() {
+        if one.is_some_and(|n| u32::from(l.number) + 1 != n) {
+            continue;
+        }
+        if one.is_some() {
+            about = l.pivot;
+        }
         if l.counts.is_empty() {
             continue;
         }
@@ -380,7 +447,8 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
                 _ => break,
             }
         }
-        let [px, py, pz] = layers[root].pivot.map(f64::from);
+        let pivot = one.map_or(layers[root].pivot, |_| [0.0; 3]);
+        let [px, py, pz] = pivot.map(f64::from);
         let xf = Affine([
             [1.0, 0.0, 0.0, -px],
             [0.0, 1.0, 0.0, -py],
@@ -391,32 +459,7 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
             .iter()
             .map(|t| by_tag.get(t).map(|(m, _)| *m))
             .collect();
-        // One UV map: the textured surfaces' (or any).
-        let map = by_tag
-            .values()
-            .find_map(|(_, s)| s.uv_map.clone().filter(|m| l.uv.contains_key(m)))
-            .or_else(|| l.uv.keys().min().cloned());
-        let mut uvs = None;
-        if let Some(m) = &map {
-            // Per corner: the polygon's own value where it has one, else the point's.
-            let pt = l.uv.get(m);
-            let mut out = Vec::with_capacity(l.indices.len());
-            let mut at = 0usize;
-            for (p, &n) in l.counts.iter().enumerate() {
-                for k in 0..n as usize {
-                    let v = l.indices.get(at + k).copied().unwrap_or(0);
-                    let uv = l
-                        .uv_poly
-                        .get(&(m.clone(), p as u32, v))
-                        .copied()
-                        .or_else(|| pt.and_then(|t| t.get(v as usize).copied().flatten()))
-                        .unwrap_or([0.0, 0.0]);
-                    out.push(uv);
-                }
-                at += n as usize;
-            }
-            uvs = Some(out);
-        }
+        let uvs = coordinates(l, &by_tag);
         let colors: Option<Vec<[u8; 4]>> = l.rgb.as_ref().map(|c| {
             c.iter()
                 .map(|v| {
@@ -480,7 +523,53 @@ fn read_lwo2(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Me
             }
         }
     }
-    b.finish()
+    Ok((b.finish()?, about))
+}
+
+/// Where every corner is on the picture of its surface: by the surface's own UV map, by how
+/// the picture is laid over it, or by any map there is.
+fn coordinates(l: &Layer, by_tag: &HashMap<u16, (u32, Surf)>) -> Option<Vec<[f32; 2]>> {
+    let laid = l
+        .surf
+        .iter()
+        .any(|t| by_tag.get(t).is_some_and(|(_, s)| s.wrap.is_some()));
+    // Every point counts for a map: a map per polygon has them too.
+    let mut names: Vec<&String> = l.uv.keys().chain(l.uv_poly.keys().map(|k| &k.0)).collect();
+    names.sort_unstable();
+    names.dedup();
+    if names.is_empty() && !laid {
+        return None;
+    }
+    let mut out = Vec::with_capacity(l.indices.len());
+    let mut at = 0usize;
+    for (p, (&n, tag)) in l.counts.iter().zip(&l.surf).enumerate() {
+        let own = l.indices.get(at..at + n as usize).unwrap_or(&[]);
+        at += n as usize;
+        let surf = by_tag.get(tag).map(|(_, s)| s);
+        if let Some(w) = surf.and_then(|s| s.wrap.as_ref()) {
+            let point = |i: &u32| l.points.get(*i as usize).copied().unwrap_or_default();
+            let points: Vec<[f32; 3]> = own.iter().map(point).collect();
+            out.extend(w.corners(&points));
+            continue;
+        }
+        let map = surf
+            .and_then(|s| s.uv_map.as_ref())
+            .filter(|m| names.contains(m))
+            .or(names.first().copied());
+        let by_point = map.and_then(|m| l.uv.get(m));
+        for v in own {
+            // The polygon's own value where it has one, else the point's.
+            let own = map
+                .filter(|_| !l.uv_poly.is_empty())
+                .and_then(|m| l.uv_poly.get(&(m.clone(), p as u32, *v)));
+            let uv = own
+                .copied()
+                .or_else(|| by_point.and_then(|t| t.get(*v as usize).copied().flatten()));
+            out.push(uv.unwrap_or_default());
+        }
+    }
+    out.resize(l.indices.len(), [0.0; 2]);
+    Some(out)
 }
 
 fn read_image(name: &str, resolver: &dyn Resolver, b: &mut Builder) -> Option<u32> {
@@ -505,13 +594,69 @@ fn read_image(name: &str, resolver: &dyn Resolver, b: &mut Builder) -> Option<u3
     })
 }
 
-fn read_lwob(body: &[u8], limits: &Limits) -> Result<Mesh> {
+/// A surface of the older kind.
+struct Old {
+    colour: [f32; 3],
+    transparency: f32,
+    /// The picture of its colour, and how it is laid over it.
+    picture: Option<(String, Wrap)>,
+}
+
+fn old_surface(d: &[u8]) -> Old {
+    let mut out = Old {
+        colour: [0.8; 3],
+        transparency: 0.0,
+        picture: None,
+    };
+    // What says how a picture lies belongs to the texture named before it.
+    let mut colour = false;
+    let mut wrap = Wrap::default();
+    let mut file = None;
+    for (id, d) in chunks(d, false) {
+        let mut c = Cur { b: d, at: 0 };
+        match &id {
+            b"COLR" if d.len() >= 3 => out.colour = [0, 1, 2].map(|k| f32::from(d[k]) / 255.0),
+            b"TRAN" => out.transparency = c.u16().map_or(0.0, |v| f32::from(v) / 256.0),
+            b"VTRN" => out.transparency = c.f32().unwrap_or(0.0),
+            b"CTEX" => {
+                let kind = c.s0().unwrap_or_default();
+                colour = true;
+                wrap.way = match kind.split(' ').next() {
+                    Some("Planar") => Way::Flat,
+                    Some("Cylindrical") => Way::Cylinder,
+                    Some("Spherical") => Way::Sphere,
+                    Some("Cubic") => Way::Cube,
+                    // Made by a formula.
+                    _ => {
+                        colour = false;
+                        continue;
+                    }
+                };
+            }
+            b"DTEX" | b"STEX" | b"RTEX" | b"TTEX" | b"LTEX" | b"BTEX" => colour = false,
+            b"TIMG" if colour => file = c.s0().filter(|n| !n.is_empty() && n != "(none)"),
+            b"TFLG" if colour => {
+                let flags = c.u16().unwrap_or(0);
+                wrap.axis = (0..3).find(|k| flags >> k & 1 != 0).unwrap_or(2);
+            }
+            b"TSIZ" if colour => wrap.size = c.v3().unwrap_or(wrap.size),
+            b"TCTR" if colour => wrap.center = c.v3().unwrap_or(wrap.center),
+            b"TFP0" if colour => wrap.times[0] = c.f32().map_or(1.0, f64::from),
+            b"TFP1" if colour => wrap.times[1] = c.f32().map_or(1.0, f64::from),
+            _ => {}
+        }
+    }
+    out.picture = file.map(|f| (f, wrap));
+    out
+}
+
+fn read_lwob(body: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
     let mut points: Vec<[f32; 3]> = Vec::new();
     let mut counts: Vec<u32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
     let mut surf: Vec<u16> = Vec::new();
     let mut names: Vec<String> = Vec::new();
-    let mut colours: HashMap<String, [f32; 3]> = HashMap::new();
+    let mut colours: HashMap<String, Old> = HashMap::new();
     for (id, d) in chunks(body, true) {
         let mut c = Cur { b: d, at: 0 };
         match &id {
@@ -556,11 +701,7 @@ fn read_lwob(body: &[u8], limits: &Limits) -> Result<Mesh> {
             }
             b"SURF" => {
                 let Some(name) = c.s0() else { continue };
-                for (sid, sd) in chunks(d.get(c.at..).unwrap_or(&[]), false) {
-                    if &sid == b"COLR" && sd.len() >= 3 {
-                        colours.insert(name.clone(), [0, 1, 2].map(|k| f32::from(sd[k]) / 255.0));
-                    }
-                }
+                colours.insert(name, old_surface(d.get(c.at..).unwrap_or(&[])));
             }
             _ => {}
         }
@@ -570,11 +711,18 @@ fn read_lwob(body: &[u8], limits: &Limits) -> Result<Mesh> {
     let mats: Vec<u32> = names
         .iter()
         .map(|n| {
-            let c = colours.get(n).copied().unwrap_or([0.8; 3]);
+            let own = colours.get(n);
+            let [r, g, blue] = own
+                .map_or([0.8; 3], |o| o.colour)
+                .map(crate::builder::srgb_to_linear);
+            let clear = own.map_or(0.0, |o| o.transparency).clamp(0.0, 1.0);
+            let texture = own
+                .and_then(|o| o.picture.as_ref())
+                .and_then(|p| read_image(&p.0, resolver, &mut b));
             b.add_material(Material {
                 name: n.clone(),
-                base_color: [c[0], c[1], c[2], 1.0].map(crate::builder::srgb_to_linear),
-                texture: None,
+                base_color: [r, g, blue, 1.0 - clear],
+                texture,
                 ..Material::default()
             })
         })
@@ -583,9 +731,31 @@ fn read_lwob(body: &[u8], limits: &Limits) -> Result<Mesh> {
         .iter()
         .map(|&s| mats.get(s as usize).copied())
         .collect();
+    let wraps: Vec<Option<&Wrap>> = names
+        .iter()
+        .map(|n| Some(&colours.get(n)?.picture.as_ref()?.1))
+        .collect();
+    let mut uvs: Vec<[f32; 2]> = Vec::new();
+    if wraps.iter().any(Option::is_some) {
+        let mut at = 0;
+        for (&n, s) in counts.iter().zip(&surf) {
+            let own = indices.get(at..at + n as usize).unwrap_or(&[]);
+            at += n as usize;
+            let point = |i: &u32| points.get(*i as usize).copied().unwrap_or_default();
+            let own: Vec<[f32; 3]> = own.iter().map(point).collect();
+            match wraps.get(usize::from(*s)).copied().flatten() {
+                Some(w) => uvs.extend(w.corners(&own)),
+                None => uvs.resize(at, [0.0; 2]),
+            }
+        }
+        uvs.resize(indices.len(), [0.0; 2]);
+    }
     let mut p = Poly::new(&points, &counts, &indices);
     p.face_materials = Some(&face_mat);
     p.clockwise = true;
+    if !uvs.is_empty() {
+        p.uvs = Attr::Corner(&uvs);
+    }
     let mirror = Affine([
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],

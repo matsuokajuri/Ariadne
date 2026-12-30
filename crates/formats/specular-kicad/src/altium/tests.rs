@@ -246,6 +246,7 @@ fn footprints() {
     let file = cfb(&[
         ("FileHeader", b"PCB 6.0 Binary Library File"),
         ("Library/Data", &listed(&["|LAYER1NAME=Upper"])),
+        ("FileVersionInfo/Data", &[9; 40]),
         ("0402/Data", &other),
         ("SO8/Data", &data),
     ]);
@@ -284,6 +285,8 @@ fn a_schematic() -> Vec<u8> {
         "|RECORD=30|LOCATION.X=20|LOCATION.Y=20|CORNER.X=60|CORNER.Y=40|EMBEDIMAGE=T\
          |FILENAME=C:\\logo.bmp",
         "|RECORD=28|LOCATION.X=20|LOCATION.Y=600|CORNER.X=120|CORNER.Y=650|TEXT=one~1two|WORDWRAP=T",
+        "|RECORD=225|COLOR=255|LINESTYLE=1|LOCATIONCOUNT=3|X1=0|Y1=0|X2=50|Y2=0|X3=0|Y3=50",
+        "|RECORD=211|COLOR=255|LOCATION.X=10|LOCATION.Y=10|CORNER.X=30|CORNER.Y=30",
     ]);
     let mut picture = vec![0xd0, 11];
     picture.extend(b"C:\\logo.bmp");

@@ -313,6 +313,10 @@ impl Builder {
         self.fix_normals();
         self.light_up_missing();
         let bounds = bounds_of(&self.positions, &self.indices);
+        // All in one point: there would be nothing to see.
+        if motion.is_none() && self.strokes.is_empty() && bounds.min == bounds.max {
+            return Err(Error::Empty);
+        }
         let held = self.bytes();
         let mut m = Mesh {
             format: None,

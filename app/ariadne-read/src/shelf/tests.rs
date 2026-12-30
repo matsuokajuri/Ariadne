@@ -185,3 +185,185 @@ fn print_replica() {
     let s = crate::open(Arc::new(Source::from_vec("a.azw4", b)));
     assert!(s.is_err());
 }
+
+/// LRF 里的一个记号。
+fn mark(id: u8, own: &[u8]) -> Vec<u8> {
+    [&[id, 0xF5], own].concat()
+}
+
+fn long(s: &str) -> Vec<u8> {
+    let s: Vec<u8> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    [&(s.len() as u16).to_le_bytes()[..], &s].concat()
+}
+
+/// 一个对象；`stream` 压缩过，还盖了一层。
+fn thing(id: u32, kind: u16, tags: &[Vec<u8>], stream: Option<&[u8]>, key: u8) -> Vec<u8> {
+    use std::io::Write;
+    let mut b = mark(0, &[&id.to_le_bytes()[..], &kind.to_le_bytes()].concat());
+    b.extend(tags.concat());
+    if let Some(d) = stream {
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        z.write_all(d).unwrap();
+        let mut d = [&(d.len() as u32).to_le_bytes()[..], &z.finish().unwrap()].concat();
+        let with = (d.len() % usize::from(key)) as u8 + 0x0F;
+        let most = if kind == 0x11 { 0x400 } else { usize::MAX };
+        d.iter_mut().take(most).for_each(|v| *v ^= with);
+        b.extend(mark(0x54, &0x311u16.to_le_bytes()));
+        b.extend(mark(4, &(d.len() as u32).to_le_bytes()));
+        b.extend(mark(5, &[]));
+        b.extend(d);
+        b.extend(mark(6, &[]));
+    }
+    b.extend(mark(1, &[]));
+    b
+}
+
+#[test]
+fn sony_books() {
+    let id = |v: u32| v.to_le_bytes().to_vec();
+    let word = |v: u16| v.to_le_bytes().to_vec();
+    let to = |v: u32| mark(3, &id(v));
+    let said = |s: &str| mark(0xCC, &long(s));
+    let bare = |s: &str| long(s)[2..].to_vec();
+    let pic = crate::office::draw::png(&crate::pixels::Rgba {
+        w: 40,
+        h: 40,
+        data: vec![9; 4 * 40 * 40],
+    });
+    let pic = pic.unwrap();
+    let first = [
+        mark(0xA1, &id(0)),
+        bare("One "),
+        mark(0x15, &word(700)),
+        said("bold & <big>"),
+        mark(0x15, &word(400)),
+        mark(0x81, &[]),
+        said("slanted"),
+        mark(0x82, &[]),
+        mark(0xB7, &[]),
+        said("2"),
+        mark(0xB8, &[]),
+        mark(0xD2, &[]),
+        mark(0xA7, &id(30)),
+        said("go"),
+        mark(0xA8, &[]),
+        mark(0xA9, &[]),
+        said("\u{6F22}"),
+        mark(0xAD, &[]),
+        said("kan"),
+        mark(0xAE, &[]),
+        mark(0xAA, &[]),
+        mark(0xD1, &[word(100), word(100), id(40), id(3)].concat()),
+        mark(0xA2, &[]),
+        mark(0xA1, &id(0)),
+        mark(0xA2, &[]),
+    ]
+    .concat();
+    let second = [mark(0x3C, &word(4)), said("Two")].concat();
+    let toc = {
+        let one = |page, block, s: &str| [id(page), id(block), long(s)].concat();
+        let (a, b) = (one(10, 11, "First"), one(20, 21, "Second"));
+        [id(2), id(0), id(a.len() as u32), a, b].concat()
+    };
+    let key = 0x32;
+    let all: Vec<(u32, Vec<u8>)> = vec![
+        (
+            1,
+            thing(
+                1,
+                1,
+                &[mark(0x5C, &[word(2), id(10), id(20)].concat())],
+                None,
+                key,
+            ),
+        ),
+        (20, thing(20, 2, &[], Some(&to(21)), key)),
+        (10, thing(10, 2, &[], Some(&[to(11), to(41)].concat()), key)),
+        (11, thing(11, 6, &[], Some(&to(12)), key)),
+        (12, thing(12, 0x0A, &[to(50)], Some(&first), key)),
+        (21, thing(21, 6, &[], Some(&to(22)), key)),
+        (22, thing(22, 0x0A, &[to(50)], Some(&second), key)),
+        (
+            30,
+            thing(
+                30,
+                0x13,
+                &[mark(0x6C, &[id(20), id(21)].concat())],
+                None,
+                key,
+            ),
+        ),
+        (
+            40,
+            thing(
+                40,
+                0x0C,
+                &[mark(0x4B, &[40, 0, 40, 0]), mark(0x4C, &id(42))],
+                None,
+                key,
+            ),
+        ),
+        (41, thing(41, 6, &[to(51)], Some(&to(40)), key)),
+        (42, thing(42, 0x11, &[], Some(&pic), key)),
+        (
+            50,
+            thing(
+                50,
+                0x0B,
+                &[mark(0x11, &word(90)), mark(0x1D, &word(180))],
+                None,
+                key,
+            ),
+        ),
+        (51, thing(51, 7, &[mark(0x34, &[0, 1, 2, 3])], None, key)),
+        (60, thing(60, 0x1E, &[], Some(&toc), key)),
+    ];
+    let info = "<Info><BookInfo><Title>Title</Title><Author>Someone</Author></BookInfo>\
+<DocInfo><Language>en</Language></DocInfo></Info>";
+    let info: Vec<u8> = info.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+    std::io::Write::write_all(&mut z, &info).unwrap();
+    let info = z.finish().unwrap();
+    let mut b = vec![0u8; 0x58];
+    b[..6].copy_from_slice(b"L\0R\0F\0");
+    b[8..10].copy_from_slice(&1000u16.to_le_bytes());
+    b[10] = key;
+    b[0x10] = all.len() as u8;
+    b[0x26..0x28].copy_from_slice(&1660u16.to_le_bytes());
+    b[0x4C..0x4E].copy_from_slice(&(info.len() as u16 + 4).to_le_bytes());
+    b.extend(info);
+    let mut list = Vec::new();
+    for (n, d) in &all {
+        list.extend([id(*n), id(b.len() as u32), id(d.len() as u32), id(0)].concat());
+        b.extend(d);
+    }
+    let from = b.len() as u32;
+    b[0x18..0x1C].copy_from_slice(&from.to_le_bytes());
+    b.extend(list);
+
+    let d = doc(&b);
+    sound(&d);
+    assert_eq!((&*d.title, &*d.authors[0]), ("Title", "Someone"));
+    assert_eq!(d.language.as_deref(), Some("en"));
+    assert_eq!(heads(&d), ["First", "Second"]);
+    assert_eq!(d.sections[1].headings[0].1, "o21");
+    assert_eq!(d.pictures.len(), 1);
+    assert!(d.pictures[0].1.starts_with(b"\x89PNG"));
+    let one = &d.sections[0].body;
+    for part in [
+        "<p style=\"text-indent:2.00em\">One <span style=\"font-weight:bold;\">bold &amp; &lt;big&gt;</span>",
+        "<span style=\"font-style:italic;\">slanted</span><sup>2</sup><br/>",
+        "<a href=\"s1.xhtml#o21\">go</a><ruby>\u{6F22}<rt>kan</rt></ruby>",
+        "<img src=\"images/p42.png\" alt=\"\" style=\"width:1.111em\"/></p>",
+        "&#160;</p>",
+        "<div style=\"background:#010203;\"><div class=\"pic\">",
+    ] {
+        assert!(one.contains(part), "{part}\n{one}");
+    }
+    let two = &d.sections[1].body;
+    assert!(two.contains("<a id=\"o21\"></a>") && two.contains("text-align:center"));
+    // 断在哪儿都不能出事。
+    for n in (0..b.len()).step_by(61) {
+        let _ = convert(&Arc::new(Source::from_vec("a.lrf", b[..n].to_vec())));
+    }
+}

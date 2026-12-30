@@ -353,6 +353,24 @@ pub fn render(
     req: RenderRequest,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<u8>, RenderError> {
+    drawn(page, req, true, cancelled)
+}
+
+/// [`render`] with nothing under the page: straight RGBA8 with the page's own opacity.
+pub fn render_clear(
+    page: &Page,
+    req: RenderRequest,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, RenderError> {
+    drawn(page, req, false, cancelled)
+}
+
+fn drawn(
+    page: &Page,
+    req: RenderRequest,
+    on_white: bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, RenderError> {
     let (w, h) = (req.width, req.height);
     if w == 0
         || h == 0
@@ -372,6 +390,7 @@ pub fn render(
         (req.scale_x, req.scale_y),
         (req.x, req.y),
         (w as u16, h as u16),
+        on_white,
         cancelled,
     )
     .ok_or_else(|| {

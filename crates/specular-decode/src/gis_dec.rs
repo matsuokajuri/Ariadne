@@ -357,6 +357,7 @@ pub(crate) fn map_session(
             ds.overlays.retain(|_| there.next() == Some(true));
             let around = |b: [f64; 4]| Rect::new(b[0], b[1], b[2], b[3]);
             sheet.extents = ds.extent().map(around);
+            sheet.shown = ds.view().map(around);
             ds.warn("ground overlays are not shown");
             scene.warnings.clone_from(&ds.warnings);
         }

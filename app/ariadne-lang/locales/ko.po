@@ -1873,6 +1873,10 @@ msgstr "{name}(위상)"
 msgid "全部曲线"
 msgstr "모든 곡선"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "파일의 모든 개체가 숨김으로 설정되어 있습니다"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "슬라이드 쇼 끝내기"
@@ -3169,6 +3173,18 @@ msgstr "일부 그라데이션이 표시되지 않음"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "일부 도형의 혼합 모드가 적용되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "라이트맵이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "지형 데이터가 너무 커서 표본점의 일부만 표시함"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "모션 캡처 데이터로, 각 마커의 위치를 표시함"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "RTX 비디오 슈퍼 해상도"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "비디오를 확대하여 재생할 때 NVIDIA RTX 그래픽 카드로 세부 묘사를 복원합니다. 전력 소비가 늘어납니다. 적용 여부는 정보 패널에서 확인할 수 있습니다"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "콘텐츠의 색이 선택한 배경과 비슷하면 대비가 뚜렷한 배경을 자동으로 사용합니다"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "표가 길어 나머지 {n}개 행이 표시되지 않음"
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "PowerPoint 3.0 이하 버전의 형식은 지원되지 않음"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "표 이외의 개체 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Origin 2018 이상 버전의 OPJU 프로젝트 파일은 아직 지원되지 않음"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "결과 로그"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "곡선 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "일부 축의 눈금 유형이 지원되지 않아 선형 눈금으로 표시함"

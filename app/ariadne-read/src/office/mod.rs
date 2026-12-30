@@ -23,6 +23,7 @@ pub mod grid;
 mod hwp;
 pub mod idml;
 mod incell;
+pub mod iwork;
 mod leaves;
 mod light;
 pub(crate) mod link;
@@ -34,6 +35,7 @@ mod odf;
 pub mod ofd;
 pub mod old;
 pub mod onenote;
+mod origin;
 mod pdf;
 mod places;
 pub mod plans;
@@ -154,8 +156,12 @@ fn workbook(source: &Source) -> Result<grid::Book> {
         odf::convert(source.bytes())?
     } else if gnumeric::sniff(source.bytes()) {
         gnumeric::convert(source.bytes())?
+    } else if origin::sniff(source.bytes()) {
+        origin::convert(source.bytes())?
     } else if uof::sniff(source.bytes()) {
         uof::convert(source.bytes())?
+    } else if iwork::sniff(source.bytes()) {
+        iwork::convert(source.bytes())?
     } else {
         let mut pkg = package(source)?;
         let main = pkg.rels("").of("officeDocument").map(str::to_owned);
@@ -213,6 +219,8 @@ fn make(source: &Arc<Source>) -> Result<Made> {
         odf::convert(source.bytes())?
     } else if uof::sniff(source.bytes()) {
         uof::convert(source.bytes())?
+    } else if iwork::sniff(source.bytes()) {
+        iwork::convert(source.bytes())?
     } else if is_flat(source.bytes()) {
         old::unfold(source.bytes())?
     } else {
@@ -246,11 +254,14 @@ fn holds_sheet(source: &Source) -> Option<bool> {
     if odf::sniff(b) {
         return Some(odf::is_sheet(b));
     }
-    if gnumeric::sniff(b) {
+    if gnumeric::sniff(b) || origin::sniff(b) {
         return Some(true);
     }
     if uof::sniff(b) {
         return Some(uof::is_sheet(b));
+    }
+    if let Some(k) = iwork::is_sheet(b) {
+        return Some(k);
     }
     if !b.starts_with(b"PK") {
         return None;
@@ -273,6 +284,7 @@ pub fn is_genuine(b: &[u8]) -> bool {
         || odf::sniff(b)
         || is_flat(b)
         || gnumeric::sniff(b)
+        || origin::sniff(b)
         || uof::sniff(b)
 }
 
@@ -373,6 +385,8 @@ pub fn is_sheet(ext: &str) -> bool {
             | "ots"
             | "fods"
             | "gnumeric"
+            | "opj"
+            | "opju"
             | "xlr"
     )
 }
@@ -407,6 +421,10 @@ pub fn parts(source: &Arc<Source>) -> Result<Vec<(String, Vec<u8>)>> {
         odf::convert(source.bytes())?
     } else if uof::sniff(source.bytes()) {
         uof::convert(source.bytes())?
+    } else if iwork::sniff(source.bytes()) {
+        iwork::convert(source.bytes())?
+    } else if origin::sniff(source.bytes()) {
+        origin::convert(source.bytes())?
     } else if old::flat(source.bytes()).is_some() {
         old::unfold(source.bytes())?
     } else {
@@ -432,6 +450,8 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
             Format::MsOffice
         } else if odf::sniff(b) || uof::sniff(b) {
             Format::OpenDocument
+        } else if iwork::sniff(b) {
+            Format::Iwork
         } else if is_flat(b) {
             Format::MsOffice
         } else {
@@ -452,8 +472,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         .typeset_all(&made.document(), tagged)?;
     crate::web::printed(source, tagged);
     let inner = crate::chain::open(source, pdf)?;
-    let mut names: Vec<Arc<str>> = Vec::new();
-    let mut contents = Vec::new();
+    let (mut names, mut contents) = (Vec::new(), Vec::new());
     if made.flow {
         for m in seen["marks"].as_array().into_iter().flatten() {
             contents.push(ContentsEntry {
@@ -463,25 +482,12 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
             });
         }
     } else {
-        for (i, p) in made.pages.iter().enumerate() {
-            names.push(p.name.as_str().into());
-            if !p.name.is_empty() {
-                contents.push(ContentsEntry {
-                    title: p.name.as_str().into(),
-                    depth: p.level.into(),
-                    page: Some(i as u32),
-                });
-            }
-        }
+        (names, contents) = titles(&made.pages);
     }
     let book = Arc::new(Book {
         slides: !made.flow && !made.drawing,
         notes: made.pages.iter().map(|p| p.notes.clone()).collect(),
-        hidden: (0..)
-            .zip(&made.pages)
-            .filter(|(_, p)| p.hidden)
-            .map(|(n, _)| n)
-            .collect(),
+        hidden: skipped(&made.pages),
         names,
         contents: (contents.len() > 1).then(|| contents.into()),
         markup: made.review.changed.then_some(made.review.markup),
@@ -493,6 +499,30 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
         source: Arc::clone(source),
         book,
     }))
+}
+
+/// 每页的名字，和用它们做的目录。
+fn titles(pages: &[Page]) -> (Vec<Arc<str>>, Vec<ContentsEntry>) {
+    let names = pages.iter().map(|p| p.name.as_str().into()).collect();
+    let contents = (0..)
+        .zip(pages)
+        .filter(|(_, p)| !p.name.is_empty())
+        .map(|(i, p)| ContentsEntry {
+            title: p.name.as_str().into(),
+            depth: p.level.into(),
+            page: Some(i),
+        })
+        .collect();
+    (names, contents)
+}
+
+/// 放映时跳过的几页。
+fn skipped(pages: &[Page]) -> Vec<u32> {
+    (0..)
+        .zip(pages)
+        .filter(|(_, p)| p.hidden)
+        .map(|(n, _)| n)
+        .collect()
 }
 
 struct Book {
@@ -513,6 +543,32 @@ struct Leaf {
     inner: Arc<dyn Session>,
     source: Arc<Source>,
     book: Arc<Book>,
+}
+
+impl Leaf {
+    /// 现成的 PDF，配上另外读出来的页名和讲稿。
+    fn bound(
+        inner: Arc<dyn Session>,
+        source: &Arc<Source>,
+        pages: &[Page],
+        slides: bool,
+    ) -> Arc<dyn Session> {
+        let (names, contents) = titles(pages);
+        Arc::new(Leaf {
+            inner,
+            source: Arc::clone(source),
+            book: Arc::new(Book {
+                slides,
+                notes: pages.iter().map(|p| p.notes.clone()).collect(),
+                hidden: skipped(pages),
+                names,
+                contents: (contents.len() > 1).then(|| contents.into()),
+                markup: None,
+                remarks: Arc::new([]),
+                torn: Vec::new(),
+            }),
+        })
+    }
 }
 
 impl Session for Leaf {

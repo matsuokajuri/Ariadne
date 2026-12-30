@@ -1873,6 +1873,10 @@ msgstr "{name} (fase)"
 msgid "全部曲线"
 msgstr "Todas las curvas"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Todos los objetos del archivo están ocultos"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Finalizar presentación"
@@ -3169,6 +3173,18 @@ msgstr "Algunos degradados no se muestran"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "No se aplican los modos de fusión de algunas formas"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "No se muestran los mapas de iluminación"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Los datos del terreno son demasiado grandes; solo se muestra una parte de los puntos de muestreo"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Datos de captura de movimiento; se muestran las posiciones de los marcadores"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Superresolución de vídeo RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Reconstruye los detalles con una tarjeta gráfica NVIDIA RTX cuando el vídeo se muestra ampliado. Aumenta el consumo de energía. El panel de información indica si está en funcionamiento"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Se usa automáticamente un fondo contrastado cuando el color del contenido es similar al del fondo seleccionado"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "La tabla es larga; {n|no se muestra # fila más|no se muestran # filas m
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "No se admiten los formatos de PowerPoint 3.0 y versiones anteriores"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|No se muestra # objeto que está fuera de las tablas|No se muestran # objetos que están fuera de las tablas}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Los archivos de proyecto OPJU de Origin 2018 y versiones posteriores aún no son compatibles"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Registro de resultados"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|No se muestra # curva|No se muestran # curvas}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "El tipo de escala de algunos ejes no es compatible; se muestran con escala lineal"

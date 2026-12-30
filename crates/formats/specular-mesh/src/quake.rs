@@ -1,6 +1,7 @@
-//! Quake's models (`.mdl`, "IDPO" version 6, with their skins and palette) and Quake III's
-//! (`.md3`, "IDP3" version 15; its pictures lie beside it, `.skin` files say which). Their
-//! animations are lists of frames with a place for every vertex.
+//! Quake's models (`.mdl`, "IDPO" version 6, with their skins and palette; "MDL3" to "MDL5"
+//! are 3D GameStudio's of the same kind) and Quake III's (`.md3`, "IDP3" version 15; its
+//! pictures lie beside it, `.skin` files say which). Their animations are lists of frames
+//! with a place for every vertex.
 
 use std::collections::HashMap;
 
@@ -14,7 +15,7 @@ pub(crate) fn is_md3(d: &[u8]) -> bool {
 }
 
 pub(crate) fn is_mdl(d: &[u8]) -> bool {
-    d.starts_with(b"IDPO") && Bin(d).u32(4) == 6
+    d.starts_with(b"IDPO") && Bin(d).u32(4) == 6 || studio(d).is_some() && d.len() > 84
 }
 
 pub(crate) fn read_md3(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Result<Mesh> {
@@ -203,7 +204,193 @@ fn skin_file(resolver: &dyn Resolver, limits: &Limits) -> HashMap<String, String
         .collect()
 }
 
+/// The version of a model of 3D GameStudio: `MDL3` and `MDL4` are of A4, `MDL5` of A5.
+fn studio(d: &[u8]) -> Option<u8> {
+    let v = *d.strip_prefix(b"MDL")?.first()?;
+    matches!(v, b'3'..=b'5').then(|| v - b'0')
+}
+
+/// Its pictures have more colours, the places in them are a list of their own, and later ones
+/// have frames of 16 bits a coordinate.
+fn read_studio(d: &[u8], version: u8, limits: &Limits) -> Result<Mesh> {
+    let r = Bin(d);
+    let (mut w, mut h) = (r.len(52), r.len(56));
+    let (nv, nt, places) = (r.len(60), r.len(64), r.len(72));
+    if nv == 0 || nt == 0 {
+        return bad("MDL counts");
+    }
+    let mut b = Builder::new(limits);
+    b.up = Up::Z;
+    let mut at = 84;
+    let mut texture = None;
+    for i in 0..r.len(48) {
+        let kind = r.u32(at);
+        at += 4;
+        let (mut wide, mut high) = (w, h);
+        if version == 5 {
+            (wide, high) = (r.len(at), r.len(at + 4));
+            at += 8;
+        }
+        let each = match kind & 7 {
+            0 => 1,
+            2 | 3 => 2,
+            4 => 3,
+            5 => 4,
+            _ => return bad("MDL skins"),
+        };
+        let Some(count) = wide.checked_mul(high).filter(|n| n * each <= d.len()) else {
+            return bad("MDL skins");
+        };
+        let Some(own) = d.get(at..at + count * each) else {
+            return bad("MDL skins");
+        };
+        at += count * each;
+        if kind >= 8 {
+            // Three smaller ones follow.
+            at += ((count >> 2) + (count >> 4) + (count >> 6)) * each;
+        }
+        if i > 0 || count == 0 {
+            continue;
+        }
+        (w, h) = (wide, high);
+        let pixels = own.chunks_exact(each).map(|p| {
+            let word = || u16::from_le_bytes([p[0], p[1]]);
+            let bits = |at: u16, n: u16| {
+                let most = (1u32 << n) - 1;
+                (u32::from(word() >> at) & most).wrapping_mul(255) / most
+            };
+            match kind & 7 {
+                0 => {
+                    let [r, g, b] = PALETTE[usize::from(p[0])];
+                    [r, g, b, 255]
+                }
+                2 => [bits(11, 5) as u8, bits(5, 6) as u8, bits(0, 5) as u8, 255],
+                3 => [8, 4, 0, 12].map(|at| bits(at, 4) as u8),
+                4 => [p[2], p[1], p[0], 255],
+                _ => [p[2], p[1], p[0], p[3]],
+            }
+        });
+        texture = b.add_image(tga(w, h, pixels));
+    }
+    let m = wearing(String::new(), texture, &b);
+    let m = b.add_material(m);
+    let st: Vec<_> = (r.table(at, places, 4)?)
+        .map(|v| [r.u16(v), r.u16(v + 2)].map(f32::from))
+        .collect();
+    at += 4 * places;
+    let faces = r.table(at, nt, 12)?;
+    at += 12 * nt;
+    // A frame that has 16 bits a coordinate says so; how large it is comes in as many.
+    let mut starts = Vec::new();
+    let mut names = Vec::new();
+    for _ in 0..r.len(68).min(1 << 16) {
+        let fine = r.u32(at) != 0;
+        let name = at + if fine { 20 } else { 12 };
+        let end = name + 16 + nv * if fine { 8 } else { 4 };
+        if end > d.len() {
+            break;
+        }
+        names.push(r.text(name, 16));
+        starts.push((name + 16, fine));
+        at = end;
+    }
+    let (scale, origin) = (r.v3(8), r.v3(20));
+    let place = |n: usize| -> Vec<[f32; 3]> {
+        let (start, fine) = starts[n];
+        let one = |v: usize, k: usize| match fine {
+            true => f32::from(r.u16(start + 8 * v + 2 * k)),
+            false => f32::from(r.u8(start + 4 * v + k)),
+        };
+        (0..nv)
+            .map(|v| [0, 1, 2].map(|k| one(v, k) * scale[k] + origin[k]))
+            .collect()
+    };
+    if starts.is_empty() {
+        return bad("MDL frames");
+    }
+    let first = place(0);
+    let mut s = Soup::default();
+    let mut made: HashMap<(u16, u16), u32> = HashMap::new();
+    let mut from: Vec<u32> = Vec::new();
+    for f in faces {
+        let mut corner = [u32::MAX; 3];
+        for (k, c) in corner.iter_mut().enumerate() {
+            let (v, t) = (r.u16(f + 2 * k), r.u16(f + 6 + 2 * k));
+            let Some(p) = first.get(usize::from(v)) else {
+                continue;
+            };
+            *c = *made.entry((v, t)).or_insert_with(|| {
+                let [x, y] = st.get(usize::from(t)).copied().unwrap_or_default();
+                s.at.push(*p);
+                from.push(u32::from(v));
+                s.uv.push([(x + 0.5) / w.max(1) as f32, (y + 0.5) / h.max(1) as f32]);
+                (s.at.len() - 1) as u32
+            });
+        }
+        s.faces.push(([corner[0], corner[2], corner[1]], Some(m)));
+    }
+    let times = Times {
+        single: (0..starts.len() as u32).collect(),
+        names,
+        groups: Vec::new(),
+    };
+    flipped(b, s, &from, (0..starts.len()).map(place), times)
+}
+
+/// What the frames of a model are called, and which of them go on by themselves.
+struct Times {
+    names: Vec<String>,
+    /// The frames the names are of.
+    single: Vec<u32>,
+    /// From which on, and when each of them ends.
+    groups: Vec<(usize, Vec<f32>)>,
+}
+
+/// A model whose points are elsewhere in every frame: the corners of `s` are the points `from`.
+fn flipped(
+    mut b: Builder,
+    s: Soup,
+    from: &[u32],
+    places: impl ExactSizeIterator<Item = Vec<[f32; 3]>>,
+    times: Times,
+) -> Result<Mesh> {
+    let turn = s.inside_out();
+    let count = places.len();
+    let frames = places
+        .map(|at| from.iter().map(|v| at[*v as usize]).collect())
+        .take(MOST_FLIPPED / 2 / from.len().max(1));
+    let frames: Vec<Frame> = match count {
+        1 => Vec::new(),
+        _ => frames.map(|at| s.frame(at, from, turn)).collect(),
+    };
+    let there = frames.len() as u32;
+    let first = b.vertex_count();
+    s.pour(&mut b)?;
+    b.animated = count > 1;
+    let flip = Motion::flip(&mut b, first, frames);
+    let single = &times.single;
+    let mut list: Vec<Stretch> = named_frames(&times.names)
+        .into_iter()
+        .map(|(n, a, k)| Stretch::even(n, single[a..a + k].iter().copied(), 10.0))
+        .collect();
+    list.extend(times.groups.into_iter().map(|(a, times)| {
+        // A frame is shown until its time comes.
+        let own: Vec<u32> = (a as u32..).take(times.len()).collect();
+        Stretch {
+            name: String::new(),
+            times: [0.0].into_iter().chain(times).collect(),
+            frames: own.iter().chain(own.first()).copied().collect(),
+        }
+    }));
+    list.retain(|s| s.frames.iter().all(|f| *f < there));
+    play(&mut b, flip.as_slice(), list);
+    b.finish()
+}
+
 pub(crate) fn read_mdl(d: &[u8], limits: &Limits) -> Result<Mesh> {
+    if let Some(v) = studio(d) {
+        return read_studio(d, v, limits);
+    }
     let r = Bin(d);
     let (scale, origin) = (r.v3(8), r.v3(20));
     let (skins, w, h) = (r.len(48), r.len(52), r.len(56));
@@ -315,36 +502,14 @@ pub(crate) fn read_mdl(d: &[u8], limits: &Limits) -> Result<Mesh> {
         // Quake lists them clockwise.
         s.faces.push(([corner[0], corner[2], corner[1]], Some(m)));
     }
-    let turn = s.inside_out();
-    let frames = (starts.iter())
-        .map_while(|f| place(*f).ok())
-        .map(|at| from.iter().map(|v| at[*v as usize]).collect())
-        .take(MOST_FLIPPED / 2 / from.len().max(1));
-    let frames: Vec<Frame> = match starts.len() {
-        1 => Vec::new(),
-        _ => frames.map(|at| s.frame(at, &from, turn)).collect(),
+    let whole = starts.iter().take_while(|f| place(**f).is_ok()).count();
+    let places = (starts[..whole].iter()).map(|f| place(*f).unwrap_or_default());
+    let times = Times {
+        names,
+        single,
+        groups,
     };
-    let there = frames.len() as u32;
-    let first = b.vertex_count();
-    s.pour(&mut b)?;
-    b.animated = starts.len() > 1;
-    let flip = Motion::flip(&mut b, first, frames);
-    let mut list: Vec<Stretch> = named_frames(&names)
-        .into_iter()
-        .map(|(n, a, k)| Stretch::even(n, single[a..a + k].iter().copied(), 10.0))
-        .collect();
-    list.extend(groups.into_iter().map(|(a, times)| {
-        // A frame is shown until its time comes.
-        let own: Vec<u32> = (a as u32..).take(times.len()).collect();
-        Stretch {
-            name: String::new(),
-            times: [0.0].into_iter().chain(times).collect(),
-            frames: own.iter().chain(own.first()).copied().collect(),
-        }
-    }));
-    list.retain(|s| s.frames.iter().all(|f| *f < there));
-    play(&mut b, flip.as_slice(), list);
-    let mut m = b.finish()?;
+    let mut m = flipped(b, s, &from, places, times)?;
     m.title = Some(title).filter(|t| !t.is_empty());
     Ok(m)
 }

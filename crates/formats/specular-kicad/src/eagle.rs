@@ -1,11 +1,11 @@
-//! EAGLE 6 and later boards (`.brd`) and schematics (`.sch`), which are XML: read into the
-//! same scenes as KiCad's, with EAGLE's own layers and colours.
+//! EAGLE 4 and later boards (`.brd`) and schematics (`.sch`), which are XML from version 6
+//! on: read into the same scenes as KiCad's, with EAGLE's own layers and colours.
 //!
 //! Boards and schematics share their primitives (wires, circles, rectangles, polygons,
 //! texts), each with a layer number, so one painter draws both: a board places packages,
 //! a schematic's sheets place symbols. Poured copper is not in the file, only the outlines
 //! of the polygons it is poured into; like EAGLE itself before a ratsnest they are drawn
-//! dashed. Files of EAGLE 5 and before are a different, binary format ([`is_binary`]).
+//! dashed. The binary files of EAGLE 4 and 5 ([`is_binary`]) are first written out as XML.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -19,8 +19,11 @@ use specular_vector::{
 use crate::geom::{TOLERANCE, outline_dashed, place, polygon, round_rect, text_area};
 use crate::{Error, Limits, warn};
 
+mod binary;
+
 /// What the warnings say about polygons ([`VectorScene::warnings`]).
 pub const POURS: &str = "Copper pours are drawn as outlines: the file does not hold their fill";
+const CUT: &str = "The file is cut short";
 
 /// Whether `head` is an EAGLE file in XML.
 pub fn is_eagle(head: &[u8]) -> bool {
@@ -37,6 +40,9 @@ pub fn is_binary(head: &[u8]) -> bool {
 
 /// Whether the file is a board, not a schematic or a library. `None`: no EAGLE file.
 pub fn is_board(bytes: &[u8]) -> Option<bool> {
+    if is_binary(bytes) {
+        return Some(binary::is_board(bytes));
+    }
     let at = |w: &[u8]| bytes.windows(w.len()).position(|x| x == w);
     match (at(b"<board"), at(b"<schematic")) {
         (Some(b), Some(s)) => Some(b < s),
@@ -856,16 +862,27 @@ fn vertices(n: El<'_, '_>) -> BezPath {
 
 /// Reads a board or a schematic.
 pub fn scene(bytes: &[u8], limits: &Limits) -> Result<VectorScene, Error> {
+    if is_binary(bytes) {
+        let (text, complete) = binary::to_xml(bytes)?;
+        let mut scene = drawing(&text, limits)?;
+        if !complete {
+            warn(&mut scene.warnings, CUT);
+        }
+        return Ok(scene);
+    }
     if !is_eagle(bytes) {
         return Err(Error::NotThisFormat);
     }
-    let text = crate::text_of(bytes);
+    drawing(&crate::text_of(bytes), limits)
+}
+
+fn drawing(text: &str, limits: &Limits) -> Result<VectorScene, Error> {
     let options = ParsingOptions {
         allow_dtd: true,
         ..ParsingOptions::default()
     };
-    let doc = Document::parse_with_options(&text, options)
-        .map_err(|e| Error::Malformed(e.to_string()))?;
+    let doc =
+        Document::parse_with_options(text, options).map_err(|e| Error::Malformed(e.to_string()))?;
     let root = doc.root_element();
     let version = root.attribute("version").unwrap_or_default().to_owned();
     let drawing = child(root, "drawing").ok_or(Error::NotThisFormat)?;

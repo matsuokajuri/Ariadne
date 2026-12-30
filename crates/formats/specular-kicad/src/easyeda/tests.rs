@@ -171,6 +171,24 @@ fn a_standard_board() {
 }
 
 #[test]
+fn notes_far_off_the_board() {
+    let board = json!({
+        "head": {"docType": "3"},
+        "canvas": "CA~1000~1000~#000000",
+        "shape": [
+            "TRACK~1~10~~4000 3000 4100 3000 4100 3050 4000 3050 4000 3000~gge1~0",
+            "TRACK~2~1~VCC~4010 3010 4050 3010~gge2~0",
+            "LIB~4070~3030~package`X`~90~~gge3~1#@$TRACK~0.2~15~~4070 22400 4090 22430~gge4~0"
+        ]
+    });
+    let s = standard(board.to_string().as_bytes(), &limits()).unwrap();
+    let sheet = &s.sheets[0];
+    assert_eq!(sheet.items.len(), 3, "it is still there");
+    let e = sheet.shown.unwrap();
+    assert!(e.width() < 40.0 && e.height() < 20.0, "{e:?}");
+}
+
+#[test]
 fn a_symbol_with_its_footprint() {
     let part = json!({
         "success": true,

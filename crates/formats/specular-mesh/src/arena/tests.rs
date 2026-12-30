@@ -180,3 +180,66 @@ fn damaged_files_do_no_harm() {
         }
     }
 }
+
+/// One triangle in two frames as 3D GameStudio writes them.
+fn studio(version: u8, kind: u32, picture: &[u8], fine: bool) -> Vec<u8> {
+    let mut d = vec![b'M', b'D', b'L', version];
+    let long = |v: &[u32], d: &mut Vec<u8>| v.iter().for_each(|v| d.extend(v.to_le_bytes()));
+    long(&[0], &mut d);
+    for v in [2.0f32, 1.0, 1.0, -1.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0] {
+        d.extend(v.to_le_bytes());
+    }
+    // One picture of two by one, three vertices, a triangle, two frames, three places.
+    long(&[1, 2, 1, 3, 1, 2, 3, 0, 0, kind], &mut d);
+    if version == b'5' {
+        long(&[2, 1], &mut d);
+    }
+    d.extend(picture);
+    for v in [0u16, 0, 1, 0, 0, 1, 0, 1, 2, 0, 1, 2] {
+        d.extend(v.to_le_bytes());
+    }
+    for (name, high) in [("run1", 0u8), ("run2", 10)] {
+        long(&[if fine { 2 } else { 0 }], &mut d);
+        d.extend([0; 16].iter().take(if fine { 16 } else { 8 }));
+        let mut own = name.as_bytes().to_vec();
+        own.resize(16, 0);
+        d.extend(own);
+        for v in [[0, 0, high], [0, 4, high], [4, 0, high]] {
+            if fine {
+                v.iter().for_each(|v| d.extend(u16::from(*v).to_le_bytes()));
+                d.extend([0, 0]);
+            } else {
+                d.extend(v);
+                d.push(0);
+            }
+        }
+    }
+    d
+}
+
+#[test]
+fn game_studio() {
+    let red = [0x00, 0xF8, 0xE0, 0x07];
+    for d in [
+        studio(b'3', 2, &red, false),
+        studio(b'4', 3, &[0x00, 0xFF, 0xF0, 0xF0], true),
+        studio(b'5', 5, &[0, 0, 255, 255, 0, 255, 0, 255], true),
+    ] {
+        assert!(crate::quake::is_mdl(&d));
+        let m = read(MeshFormat::Mdl, &d, &NoResolver, &Limits::default()).unwrap();
+        assert_eq!(m.indices.len(), 3);
+        assert!(m.positions.contains(&[7.0, 0.0, 0.0]), "{:?}", m.positions);
+        let uvs = m.uvs.as_ref().unwrap();
+        assert!(uvs.contains(&[0.75, 0.5]), "{uvs:?}");
+        let motion = m.motion.as_ref().unwrap();
+        assert_eq!(motion.clips[0].name, "run");
+        let crate::ImageData::Bytes { bytes: own, .. } = &m.images[0] else {
+            panic!("no picture");
+        };
+        // Red, and green beside it.
+        assert_eq!(own[own.len() - 8..], [0, 0, 255, 255, 0, 255, 0, 255]);
+        for n in 0..d.len() {
+            let _ = read(MeshFormat::Mdl, &d[..n], &NoResolver, &Limits::default());
+        }
+    }
+}

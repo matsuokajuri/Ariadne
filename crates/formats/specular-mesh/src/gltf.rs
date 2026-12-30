@@ -205,7 +205,8 @@ fn read_doc(
             | "KHR_texture_transform"
             | "KHR_materials_unlit"
             | "KHR_materials_pbrSpecularGlossiness"
-            | "KHR_materials_emissive_strength" => {}
+            | "KHR_materials_emissive_strength"
+            | "KHR_node_visibility" => {}
             _ => b.note(format!("required extension {e} not applied")),
         }
     }
@@ -311,6 +312,7 @@ fn read_doc(
         .map(|r| (r, *root, 0, None))
         .collect();
     let mut visits = 0usize;
+    let mut hidden = 0usize;
     while let Some((n, parent, depth, above)) = stack.pop() {
         visits += 1;
         if visits > MAX_NODE_VISITS || depth > 128 {
@@ -318,6 +320,10 @@ fn read_doc(
             break;
         }
         let Some(node) = nodes.get(n) else { continue };
+        if node.pointer("/extensions/KHR_node_visibility/visible") == Some(&Value::Bool(false)) {
+            hidden += 1;
+            continue;
+        }
         let world = parent.then_after(&local(node));
         let held = state.rig.as_mut().map(|r| r.node(n, node, above));
         if let Some(m) = idx(node, "mesh") {
@@ -338,6 +344,9 @@ fn read_doc(
         }
     }
     let _ = drawn;
+    if hidden > 0 {
+        b.note(format!("{hidden} hidden objects are not shown"));
+    }
     if let Some(p) = state.points.as_deref_mut()
         && let Some(c) = &mut p.colors
     {

@@ -617,7 +617,7 @@ impl Orc {
         let Some((.., r)) = plan.parts.iter().find(|p| (p.0, p.1) == (id, kind)) else {
             return Ok(None);
         };
-        let b = (self.source.bytes().get(r.clone())).ok_or_else(|| crate::torn().to_owned())?;
+        let b = (self.source.bytes().get(r.clone())).ok_or_else(|| crate::ended().to_owned())?;
         unpack(self.codec, self.chunk, b).map(Some)
     }
 

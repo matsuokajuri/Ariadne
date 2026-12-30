@@ -275,6 +275,17 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
         NONE,
     ),
     ("cut short", key!("文件不完整，末尾数据缺失"), NONE),
+    ("light maps are", key!("光照贴图未显示"), NONE),
+    (
+        "point of the terrain",
+        key!("地形数据过大，仅显示部分采样点"),
+        NONE,
+    ),
+    (
+        "motion capture of",
+        key!("动作捕捉数据，显示各标记点的位置"),
+        NONE,
+    ),
     (
         "blocks are shown in plain colours",
         key!("方块显示为纯色，未使用游戏贴图"),
@@ -371,6 +382,7 @@ const IN_NOTES: &[(&str, Key, Key)] = &[
     ),
     ("too many prims", key!("零件过多，仅显示一部分"), NONE),
     ("too large", key!("零件过多，仅显示一部分"), NONE),
+    (" is missing", key!("缺少引用文件"), NONE),
 ];
 
 /// 图纸和地图的备注，写法同上；先写的先认。

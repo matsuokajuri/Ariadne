@@ -1465,12 +1465,15 @@ impl App {
         if look.get_checks().size().width == 0 {
             look.set_checks(checks());
         }
-        look.set_backdrop(match set.backdrop {
-            settings::CHECKER | settings::NOTHING => slint::Color::default(),
-            i => slint::Color::from_argb_encoded(
-                0xff00_0000 | settings::BACKDROPS[usize::from(i).min(3)],
-            ),
-        });
+        self.lay_under(self.item.as_ref().and_then(|l| l.light));
+    }
+
+    /// 透明的地方垫的颜色，也看内容是深是浅。
+    pub(super) fn lay_under(&self, light: Option<bool>) {
+        let color = settings::under(settings::now().backdrop, light)
+            .map(|c| slint::Color::from_argb_encoded(0xff00_0000 | c));
+        let ui = self.ui();
+        ui.global::<Look>().set_backdrop(color.unwrap_or_default());
     }
 
     /// 深浅色：跟着系统，或者固定一种。

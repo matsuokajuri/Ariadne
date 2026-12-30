@@ -810,6 +810,53 @@ fn curves_and_points_are_lines_and_dots() {
     assert!(colours.contains(&[255, 0, 0, 255]) && colours.contains(&[0, 255, 0, 255]));
 }
 
+/// Rhino 2 and 3 had classes of their own for the same curves and surfaces.
+#[test]
+fn classes_of_old_versions() {
+    const OLD_POLY: Uuid = Uuid::parse("EF638317-154B-11d4-8000-0010830122F0");
+    const OLD_NURBS: Uuid = Uuid::parse("5EAF1119-0B51-11d4-BFFE-0010830122F0");
+    let straight = [
+        vec![0x11],
+        i32s(&[3, 0, 2, 2, 0, 0]),
+        vec![0; 48],
+        numbers(&[0.0, 1.0]),
+        i32s(&[2]),
+        f64s(&[0.0, 0.0, 0.0, 7.0, 0.0, 0.0]),
+    ];
+    let one = [
+        vec![0x10],
+        i32s(&[1, 0, 0]),
+        vec![0; 48],
+        numbers(&[0.0, 1.0]),
+        object(OLD_NURBS, &straight.concat()),
+    ];
+    let m = shown(4, OLD_POLY, &one.concat());
+    assert!(m.thin.segments > 0);
+    near(f64::from(m.bounds.max[0]), 7.0, 0.1);
+}
+
+#[test]
+fn arrows_and_words() {
+    use super::shapes::{ARROW, TEXT_DOT, words};
+    let arrow = [vec![0x10], f64s(&[0.0, 0.0, 0.0, 0.0, 0.0, 6.0])];
+    let m = shown(0x200, ARROW, &arrow.concat());
+    assert_eq!(m.thin.segments, 3);
+    let dot = [
+        vec![0x10],
+        f64s(&[1.0, 2.0, 3.0]),
+        i32s(&[14]),
+        utf16("two\nlines"),
+        utf16("SANS"),
+        i32s(&[0]),
+    ];
+    let dot = dot.concat();
+    let got = words(&mut Cur::new(&dot, 0, false)).unwrap();
+    assert_eq!(got, ([1.0, 2.0, 3.0], "two\nlines".into(), "SANS".into()));
+    for n in 0..dot.len() {
+        let _ = read(&one(0x2000, TEXT_DOT, &dot[..n]), &Limits::default());
+    }
+}
+
 /// Damage anywhere in a shape ends in an error or in less being shown.
 #[test]
 fn damaged_shapes_do_not_panic() {

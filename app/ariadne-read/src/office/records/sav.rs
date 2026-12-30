@@ -539,7 +539,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
     sav.index(told);
     let mut torn = Vec::new();
     if told.is_some_and(|n| n > sav.count) {
-        torn.push(crate::torn().to_owned());
+        torn.push(crate::ended().to_owned());
     }
     let what = [
         super::extent("SPSS", sav.count, columns.len()),

@@ -598,7 +598,8 @@ struct About {
     rows: Vec<(&'static str, String)>,
 }
 
-fn play(tree: &Tree, about: About) -> Option<Play> {
+/// 一盘的样子。`empty`：没有着法的也算，只摆出开头的局面。
+fn play(tree: &Tree, about: About, empty: bool) -> Option<Play> {
     let root = &tree.nodes[0];
     let mut w = Writer {
         tree,
@@ -619,7 +620,10 @@ fn play(tree: &Tree, about: About) -> Option<Play> {
         w.out.push_str("</p>");
     }
     if w.out.is_empty() {
-        return None;
+        if !empty {
+            return None;
+        }
+        w.board(0, "");
     }
     let or = |v: &str| if v.is_empty() { "?" } else { v }.to_owned();
     let pair = (!about.red.is_empty() || !about.black.is_empty())
@@ -807,7 +811,7 @@ pub fn xqf(b: &[u8]) -> Option<Vec<Play>> {
         black: text(0x140, 15),
         rows,
     };
-    Some(play(&tree, about).into_iter().collect())
+    Some(play(&tree, about, true).into_iter().collect())
 }
 
 // ———— 象棋桥 ————
@@ -909,7 +913,7 @@ fn bridged(b: &[u8]) -> Option<Play> {
             (t!("结果"), result(head[2076]).to_owned()),
         ],
     };
-    play(&tree, about)
+    play(&tree, about, true)
 }
 
 // ———— PGN ————
@@ -1014,6 +1018,10 @@ fn one(tags: &[(String, String)], moves: &str) -> Option<Play> {
                 rest = &rest[n..];
                 if matches!(w, "1-0" | "0-1" | "1/2-1/2" | "*") {
                     w.clone_into(&mut end);
+                    // 结果后面是网站自己加的话。
+                    if later.is_empty() {
+                        break;
+                    }
                     continue;
                 }
                 // `12.炮二平五`、`12...`、`$3`、感叹号。
@@ -1024,7 +1032,7 @@ fn one(tags: &[(String, String)], moves: &str) -> Option<Play> {
                 };
                 let w = w.trim_start_matches(['.', '\u{2026}', '\u{3001}']);
                 let w = w.trim_end_matches(['!', '?', '#', '\u{FF01}', '\u{FF1F}']);
-                if w.is_empty() || w.starts_with('$') || w == "=" {
+                if w.starts_with('$') || !w.contains(char::is_alphanumeric) {
                     continue;
                 }
                 before = up;
@@ -1070,5 +1078,5 @@ fn one(tags: &[(String, String)], moves: &str) -> Option<Play> {
     if tree.nodes.len() == 1 && about.red.is_empty() && tag("fen").is_empty() {
         return None;
     }
-    play(&tree, about)
+    play(&tree, about, false)
 }

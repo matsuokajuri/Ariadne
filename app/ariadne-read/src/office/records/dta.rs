@@ -574,7 +574,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
         longs: longs(b, &l),
         charset,
     };
-    let torn = (count < l.count).then(|| crate::torn().to_owned());
+    let torn = (count < l.count).then(|| crate::ended().to_owned());
     Ok((
         ariadne_lang::clauses(&what),
         study::sheets(stem, Arc::new(dta), columns),

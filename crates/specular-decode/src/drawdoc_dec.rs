@@ -150,16 +150,10 @@ impl Decoder for VisioDecoder {
             };
             return open_drawing(draw, source, Format::Visio);
         }
-        let vsd = source
-            .path()
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("vsd") || e.eq_ignore_ascii_case("vss"));
-        if vsd && !data.starts_with(b"\xd0\xcf\x11\xe0") {
+        // The first versions had no container round the drawing.
+        if data.starts_with(b"Visio (TM) Drawing") {
             return Err(DecodeError::Unsupported(
-                "binary Visio drawing in an old or unknown container (not a compound file): \
-                 not supported"
-                    .into(),
+                "a Visio drawing of an early version".into(),
             ));
         }
         Err(DecodeError::Malformed("not a Visio drawing".into()))
@@ -338,7 +332,9 @@ impl Decoder for DiagramDecoder {
             Format::Drawio => specular_diagram::open_drawio(data, Some(image_decoder())),
             Format::Bpmn => specular_diagram::open_bpmn(data),
             Format::Graph => specular_diagram::open_graph(data, Some(image_decoder())),
-            Format::Dia => specular_diagram::open_dia(data),
+            Format::Dia => specular_diagram::open_dia(data, Some(image_decoder()), &|name| {
+                crate::beside::file(&source, name)
+            }),
             Format::Tldraw => specular_diagram::open_tldraw(data, Some(image_decoder())),
             _ => specular_diagram::open_excalidraw(data, Some(image_decoder())),
         }

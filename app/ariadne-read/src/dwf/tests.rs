@@ -161,8 +161,8 @@ fn advanced(x: i32, y: i32, text: &str, size: (i32, i32)) -> Vec<u8> {
     b.extend((units.len() as i32).to_le_bytes());
     b.extend(units.iter().flat_map(|u| u.to_le_bytes()));
     b.push(b'}');
-    // 没有上划线，第一个字有下划线，保留的一项是空的。
-    b.extend([1, 2, 1, 1]);
+    // 没有上划线，第一个字有下划线。
+    b.extend([1, 2, 1]);
     let corners = [(0, 0), (size.0, 0), (0, size.1), (-size.0, 0)];
     b.extend(
         corners
@@ -170,6 +170,8 @@ fn advanced(x: i32, y: i32, text: &str, size: (i32, i32)) -> Vec<u8> {
             .flat_map(|c| [c.0, c.1])
             .flat_map(i32::to_le_bytes),
     );
+    // 保留的一项写在四个角后面，是空的。
+    b.push(1);
     b
 }
 

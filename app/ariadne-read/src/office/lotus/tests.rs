@@ -209,6 +209,55 @@ fn works() {
     assert_eq!(at(&book, 0, 1, 0), "right");
 }
 
+/// Works 的数据库：字段名摆在第一行，报表里的不算。
+#[test]
+fn works_databases() {
+    let field = |name: &[u8], col: u16| {
+        let mut own = name.to_vec();
+        own.resize(16, 0);
+        rec(0x0B, &b!(own, w(col), w(0), w(col), w(0xFFF)))
+    };
+    let dos = b!(
+        rec(0x5420, &w(0)),
+        field(b"name", 0),
+        field(b"date\0te:", 1),
+        rec(0x5417, &[]),
+        rec(0x0F, &b!(old(0xF1, 0, 0), b"'report\0")),
+        rec(0x5418, &[]),
+        rec(0x0F, &b!(old(0xF1, 0, 0), b"'toto\0")),
+        rec(0x0D, &b!(old(0xF2, 1, 0), w(1462))),
+        rec(0x5402, &[0xC1, 0]),
+        rec(1, &[]),
+    );
+    let windows = b!(
+        rec(0x54FF, &w(0)),
+        rec(0x545A, &[6, 2, 0, 0, 0, 0, 0, 0x20, 0, 0]),
+        field(b"name", 0),
+        field(b"date", 1),
+        // 十三个字宽。
+        rec(0x08, &[1, 0, 13]),
+        rec(0x546B, &b!(w(1), w(2070))),
+        rec(0x0F, &b!(new(0, 0, 0, 9), b"toto\0")),
+        rec(0x545B, &b!(new(1, 0, 0, 0), d(0x4096_D800))),
+        rec(1, &[]),
+    );
+    for (b, code) in [(dos, "m/d/yy"), (windows, "m/d/yyyy")] {
+        let book = made("a.wdb", b);
+        assert_eq!(at(&book, 0, 0, 0), "name");
+        assert_eq!(at(&book, 0, 0, 1), "date");
+        assert_eq!(at(&book, 0, 1, 0), "toto");
+        assert_eq!(at(&book, 0, 1, 1), "1462");
+        assert_eq!(&*style(&book, 0, 1, 1).code, code);
+        assert!(style(&book, 0, 0, 0).face.bold);
+        let tab = &book.tabs[0];
+        assert_eq!((tab.frozen, tab.rows.len()), ((1, 0), 2));
+        if code == "m/d/yyyy" {
+            let date = tab.columns.iter().find(|c| c.first == 1);
+            assert_eq!(date.and_then(|c| c.width), Some(103.5));
+        }
+    }
+}
+
 /// 第 3 版起的一格：行、表、列。
 fn three(row: u16, sheet: u8, col: u8) -> Vec<u8> {
     b!(w(row), [sheet, col])

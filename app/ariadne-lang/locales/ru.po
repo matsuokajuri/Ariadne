@@ -1873,6 +1873,10 @@ msgstr "{name} (фаза)"
 msgid "全部曲线"
 msgstr "Все кривые"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Все объекты в файле скрыты"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Завершить слайд-шоу"
@@ -3169,6 +3173,18 @@ msgstr "Некоторые градиенты не показаны"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Режимы наложения некоторых фигур не применены"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Карты освещения не показаны"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Данные рельефа слишком велики; показана только часть точек"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Данные захвата движения; показаны положения маркеров"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Суперразрешение видео RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Восстанавливает детали с помощью видеокарты NVIDIA RTX, когда видео показывается увеличенным. Энергопотребление возрастает. Действует ли функция, показано на панели сведений"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Если цвет содержимого близок к выбранному фону, автоматически используется контрастный фон"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Таблица длинная; {n|не показана ещё # стр�
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Форматы PowerPoint 3.0 и более ранних версий не поддерживаются"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|Не показан # объект вне таблиц|Не показаны # объекта вне таблиц|Не показано # объектов вне таблиц}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Файлы проектов OPJU из Origin 2018 и более поздних версий пока не поддерживаются"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Журнал результатов"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|Не показана # кривая|Не показаны # кривые|Не показано # кривых}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Тип шкалы некоторых осей не поддерживается; они показаны в линейной шкале"

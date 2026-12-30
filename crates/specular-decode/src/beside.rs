@@ -371,6 +371,12 @@ fn dib(d: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The bytes of a file in the folder of `source`, however its path is written.
+pub(crate) fn file(source: &Source, name: &str) -> Option<Vec<u8>> {
+    let dir = source.path().parent();
+    read(dir.filter(|_| crate::geo::on_disk(source))?, name)
+}
+
 fn read(dir: &Path, name: &str) -> Option<Vec<u8>> {
     std::fs::read(find(dir, name)?).ok()
 }

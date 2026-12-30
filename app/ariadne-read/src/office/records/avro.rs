@@ -425,7 +425,7 @@ pub fn open(source: &Arc<Source>, name: String) -> Made {
             (c.take(16)? == mark).then_some((n, from..from + size))
         };
         let Some((n, own)) = next(&mut c) else {
-            torn.push(crate::torn().to_owned());
+            torn.push(crate::ended().to_owned());
             break;
         };
         // 一行至少占一个字节；什么字段也没有的除外。

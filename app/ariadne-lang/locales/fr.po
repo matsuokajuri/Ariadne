@@ -1873,6 +1873,10 @@ msgstr "{name} (phase)"
 msgid "全部曲线"
 msgstr "Toutes les courbes"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Tous les objets du fichier sont masqués"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Terminer le diaporama"
@@ -3169,6 +3173,18 @@ msgstr "Certains dégradés ne sont pas affichés"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Les modes de fusion de certaines formes ne sont pas appliqués"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Les textures d’éclairage ne sont pas affichées"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Les données de terrain sont trop volumineuses ; seule une partie des points est affichée"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Données de capture de mouvement ; les positions des marqueurs sont affichées"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Super-résolution vidéo RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Reconstitue les détails avec une carte graphique NVIDIA RTX lorsque la vidéo est agrandie. La consommation d’énergie augmente. Le panneau d’informations indique si la fonction est active"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Un arrière-plan contrasté est utilisé automatiquement lorsque la couleur du contenu est proche de celle de l’arrière-plan choisi"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Le tableau est long ; {n|# autre ligne n’est pas affichée|# autres li
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Les formats de PowerPoint 3.0 et des versions antérieures ne sont pas pris en charge"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|# objet situé hors des tableaux n’est pas affiché|# objets situés hors des tableaux ne sont pas affichés}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Les fichiers de projet OPJU d’Origin 2018 et des versions ultérieures ne sont pas encore pris en charge"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Journal des résultats"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|# courbe n’est pas affichée|# courbes ne sont pas affichées}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Le type d’échelle de certains axes n’est pas pris en charge ; ils sont affichés avec une échelle linéaire"

@@ -143,7 +143,7 @@ pub const PAPER: &[Part] = &[
     part(
         key!("电子书"),
         key!("电子书"),
-        " epub mobi azw azw3 azw4 prc kfx fb2 fb3 umd snb tcr chm hlp ",
+        " epub mobi azw azw3 azw4 prc kfx fb2 fb3 umd snb lrf tcr chm hlp ",
     ),
     part(
         key!("文字文档"),
@@ -155,7 +155,7 @@ wp5 wp6 wri abw zabw uof uot ",
         key!("表格"),
         key!("表格"),
         " xlsx xls xlsm xlsb xltx xltm xlam xlt xla et ett ods ots fods sxc stc slk dif numbers gnumeric \
-wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr uos ",
+wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr wdb uos ",
     ),
     part(
         key!("幻灯片"),
@@ -192,6 +192,7 @@ pub const SPECIAL: &[Part] = &[
         key!("三维模型"),
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
 3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d acc blend ma vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+ogex nff irrmesh q3o q3s cob ter csm lws \
 sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt bbmodel \
 msh inp nas unv su2 cdb k citygml cityjson ",
     ),
@@ -277,7 +278,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("统计软件的数据"),
         key!("数据"),
-        " sav zsav por dta sas7bdat xpt pzfx prism rds rda rdata ",
+        " sav zsav por dta sas7bdat xpt pzfx prism opj rds rda rdata ",
     ),
     part(
         key!("翻译文件和文献题录"),

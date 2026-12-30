@@ -8,8 +8,8 @@
 //! * KiCad 6–9 boards (`.kicad_pcb`) and schematics (`.kicad_sch`, a page per sheet; the
 //!   sheets' files are read from beside it), and the schematics of KiCad 5 and before
 //!   (`.sch`, with the symbols of the project's cache library beside them).
-//! * EAGLE 6 and later boards (`.brd`) and schematics (`.sch`), which are XML; the binary
-//!   files of EAGLE 5 and before are refused by name.
+//! * EAGLE 4 and later boards (`.brd`) and schematics (`.sch`): the binary files of
+//!   versions 4 and 5, the XML of those after them.
 //! * Altium Designer boards, schematics and the libraries of both (`.PcbDoc`, `.SchDoc`,
 //!   `.PcbLib`, `.SchLib`).
 
@@ -460,8 +460,9 @@ pub struct KicadDecoder(pub Format);
 impl KicadDecoder {
     /// An EAGLE file of this kind: a board or a schematic.
     fn eagle(&self, data: &[u8]) -> bool {
-        specular_kicad::eagle::is_eagle(data)
-            && specular_kicad::eagle::is_board(data) == Some(self.0 != Format::KicadSch)
+        use specular_kicad::eagle;
+        (eagle::is_eagle(data) || eagle::is_binary(data))
+            && eagle::is_board(data) == Some(self.0 != Format::KicadSch)
     }
 
     /// An Altium file of this kind.
@@ -556,11 +557,6 @@ impl Decoder for KicadDecoder {
         let data = source.bytes();
         let head = &data[..data.len().min(64 << 10)];
         let limits = specular_kicad::Limits::default();
-        if specular_kicad::eagle::is_binary(head) {
-            return Err(DecodeError::Unsupported(
-                "The file is of EAGLE 5 or before, a version kept in a format of its own.".into(),
-            ));
-        }
         if self.altium(data) {
             let scene = specular_kicad::altium::scene(data, &limits).map_err(kicad_err)?;
             let parse_ms = t0.elapsed().as_secs_f64() * 1e3;

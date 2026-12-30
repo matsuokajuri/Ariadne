@@ -586,6 +586,8 @@ pub struct Sheet {
     pub extents: Option<Rect>,
     /// The extents the file states (`$EXTMIN`/`$EXTMAX`, `$PEXTMIN`/`$PEXTMAX`), when valid.
     pub file_extents: Option<Rect>,
+    /// What fitting the sheet shows, where some of what is drawn lies far off it.
+    pub shown: Option<Rect>,
     /// Layout cells drawn after the items (sheet coordinates).
     pub refs: Vec<CellRef>,
     /// The sheet is a plot (a spectrum): its axes map sheet coordinates to values.
@@ -756,6 +758,7 @@ impl Sheet {
             paper: None,
             extents: None,
             file_extents: None,
+            shown: None,
             refs: Vec::new(),
             chart: None,
             layer_opacity: None,
@@ -776,6 +779,9 @@ impl Sheet {
     /// What fitting the sheet shows: the paper of a layout, else the computed extents,
     /// else the file's.
     pub fn fit_rect(&self) -> Option<Rect> {
+        if self.shown.is_some() {
+            return self.shown;
+        }
         let e = self.extents.or(self.file_extents);
         match (self.kind, self.paper, e) {
             (SheetKind::Layout, Some(p), Some(e)) => Some(p.union(e)),

@@ -45,6 +45,7 @@ mod mmd;
 pub mod motion;
 mod obj;
 mod off;
+mod others;
 mod ply;
 mod poly;
 pub mod preview;
@@ -183,10 +184,28 @@ pub enum MeshFormat {
     B3d,
     /// Warcraft III model (`.mdx`).
     Mdx,
+    /// 3ds Max's ASCII scene export (`.ase`, told from palettes and sprites by its first line).
+    Ase,
+    /// OpenGEX (`.ogex`).
+    OpenGex,
+    /// The Neutral File Format of ray tracing scenes (`.nff`).
+    Nff,
+    /// Irrlicht's static meshes (`.irrmesh`).
+    Irr,
+    /// Quick3D (`.q3o`, `.q3s`).
+    Quick3d,
+    /// trueSpace (`.cob`, `.scn`; told by their first bytes from COBOL and slide scans).
+    Cob,
+    /// Terragen's terrains (`.ter`).
+    Terragen,
+    /// The points of motion capture (`.csm`).
+    Csm,
+    /// LightWave's scenes (`.lws`) with the objects beside them.
+    LwScene,
 }
 
 impl MeshFormat {
-    pub const ALL: [MeshFormat; 38] = [
+    pub const ALL: [MeshFormat; 47] = [
         MeshFormat::Stl,
         MeshFormat::Obj,
         MeshFormat::Ply,
@@ -225,6 +244,15 @@ impl MeshFormat {
         MeshFormat::Psk,
         MeshFormat::B3d,
         MeshFormat::Mdx,
+        MeshFormat::Ase,
+        MeshFormat::OpenGex,
+        MeshFormat::Nff,
+        MeshFormat::Irr,
+        MeshFormat::Quick3d,
+        MeshFormat::Cob,
+        MeshFormat::Terragen,
+        MeshFormat::Csm,
+        MeshFormat::LwScene,
     ];
 
     pub fn name(self) -> &'static str {
@@ -267,6 +295,15 @@ impl MeshFormat {
             MeshFormat::Psk => "PSK",
             MeshFormat::B3d => "Blitz3D",
             MeshFormat::Mdx => "Warcraft III",
+            MeshFormat::Ase => "3ds Max ASE",
+            MeshFormat::OpenGex => "OpenGEX",
+            MeshFormat::Nff => "NFF",
+            MeshFormat::Irr => "Irrlicht",
+            MeshFormat::Quick3d => "Quick3D",
+            MeshFormat::Cob => "trueSpace",
+            MeshFormat::Terragen => "Terragen",
+            MeshFormat::Csm => "CSM",
+            MeshFormat::LwScene => "LightWave scene",
         }
     }
 
@@ -311,6 +348,15 @@ impl MeshFormat {
             MeshFormat::Psk => &["psk", "pskx", "psa"],
             MeshFormat::B3d => &["b3d"],
             MeshFormat::Mdx => &["mdx"],
+            MeshFormat::Ase => &["ase"],
+            MeshFormat::OpenGex => &["ogex"],
+            MeshFormat::Nff => &["nff"],
+            MeshFormat::Irr => &["irrmesh"],
+            MeshFormat::Quick3d => &["q3o", "q3s"],
+            MeshFormat::Cob => &[],
+            MeshFormat::Terragen => &["ter"],
+            MeshFormat::Csm => &["csm"],
+            MeshFormat::LwScene => &["lws"],
         }
     }
 
@@ -388,6 +434,20 @@ impl MeshFormat {
             Some(MeshFormat::B3d)
         } else if arena::is_mdx(head) {
             Some(MeshFormat::Mdx)
+        } else if others::ase::is(head) {
+            Some(MeshFormat::Ase)
+        } else if others::ogex::is(head) {
+            Some(MeshFormat::OpenGex)
+        } else if others::quick::is(head) {
+            Some(MeshFormat::Quick3d)
+        } else if others::cob::is(head) {
+            Some(MeshFormat::Cob)
+        } else if others::terragen::is(head) {
+            Some(MeshFormat::Terragen)
+        } else if others::csm::is(head) {
+            Some(MeshFormat::Csm)
+        } else if others::lws::is(head) {
+            Some(MeshFormat::LwScene)
         } else {
             None
         }
@@ -766,6 +826,15 @@ pub fn read(
         MeshFormat::Psk => arena::read_psk(bytes, resolver, limits)?,
         MeshFormat::B3d => arena::read_b3d(bytes, resolver, limits)?,
         MeshFormat::Mdx => arena::read_mdx(bytes, resolver, limits)?,
+        MeshFormat::Ase => others::ase::read(bytes, resolver, limits)?,
+        MeshFormat::OpenGex => others::ogex::read(bytes, resolver, limits)?,
+        MeshFormat::Nff => others::nff::read(bytes, resolver, limits)?,
+        MeshFormat::Irr => others::irr::read(bytes, resolver, limits)?,
+        MeshFormat::Quick3d => others::quick::read(bytes, limits)?,
+        MeshFormat::Cob => others::cob::read(bytes, resolver, limits)?,
+        MeshFormat::Terragen => others::terragen::read(bytes, limits)?,
+        MeshFormat::Csm => others::csm::read(bytes, limits)?,
+        MeshFormat::LwScene => others::lws::read(bytes, resolver, limits)?,
     };
     m.format = Some(format);
     if m.indices.is_empty() {

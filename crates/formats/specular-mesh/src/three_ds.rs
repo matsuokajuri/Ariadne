@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::builder::{Affine, Builder, srgb_to_linear};
 use crate::motion::{Hold, Local, Motion};
-use crate::poly::{Attr, Poly, emit};
+use crate::poly::{Attr, Poly, emit, keys_by_group};
 use crate::{Error, ImageData, Limits, Material, Mesh, Resolver, Result, Up, bad};
 
 mod moves;
@@ -347,25 +347,7 @@ pub(crate) fn read(bytes: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                 }
             }
         }
-        // Smoothing groups: corners of a vertex in faces sharing a group share a normal;
-        // group 0 is flat.
-        let mut keys = Vec::with_capacity(indices.len());
-        let mut slot: HashMap<(u32, u32), u32> = HashMap::new();
-        let mut next = 0u32;
-        for (f, tri) in obj.faces.iter().enumerate() {
-            let g = obj.smooth.get(f).copied().unwrap_or(1);
-            for &v in tri {
-                if g == 0 {
-                    keys.push(next);
-                    next += 1;
-                } else {
-                    keys.push(*slot.entry((v, g)).or_insert_with(|| {
-                        next += 1;
-                        next - 1
-                    }));
-                }
-            }
-        }
+        let keys = keys_by_group(&indices, |f| obj.smooth.get(f).copied().unwrap_or(1));
         let mut p = Poly::new(&obj.positions, &counts, &indices);
         if obj.uvs.len() == obj.positions.len() {
             p.uvs = Attr::Vertex(&obj.uvs);

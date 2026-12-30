@@ -5,6 +5,8 @@
 mod cells;
 mod flat;
 
+pub(super) use flat::text as spaced;
+
 use std::collections::HashMap;
 use std::fmt::Write;
 

@@ -579,6 +579,9 @@ mod tests {
         // What is not shown makes no room for itself.
         assert_eq!(d.extent(), Some([0.0, 0.0, 1.0, 1.0]));
         assert_eq!(d.bounds(), Some([0.0, 0.0, 2.0, 2.0]));
+        // The page has room for it, as it can be shown later.
+        let page = d.view().unwrap();
+        assert!(page[2] > 2.0 && page[2] < 2.1, "{page:?}");
         let of = |id: &str| d.styles.get(id).copied();
         let line = of("a").or_else(|| of("p0")).expect("a style");
         assert_eq!(line.stroke, Some([255, 0, 0, 127]));

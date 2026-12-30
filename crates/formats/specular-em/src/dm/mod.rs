@@ -51,6 +51,10 @@ pub fn sniff(head: &[u8]) -> Option<Version> {
     if head.len() >= g + 2 && (head[g] > 1 || head[g + 1] > 1) {
         return None;
     }
+    // And its number of tags is far from what the word could hold.
+    if be(g + 2).is_some_and(|n| n >> 24 != 0 || (dm4 && n != 0)) {
+        return None;
+    }
     Some(Version {
         dm4,
         little: order == 1,

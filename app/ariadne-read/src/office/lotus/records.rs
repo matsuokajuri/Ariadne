@@ -215,6 +215,8 @@ struct Work {
     faded: bool,
     /// 一张表最多几行，公式里差几行要按它绕回来。
     tall: u32,
+    /// Works 的数据库：一行一条记录，字段的名字摆在最上面一行。
+    base: bool,
 }
 
 /// 一格写在哪儿、什么样子，内容从第几个字节起。
@@ -245,7 +247,7 @@ impl Work {
             };
             return Some(Place {
                 sheet: usize::from(*sheet),
-                at: (u32::from(row), u32::from(*col)),
+                at: (u32::from(row) + u32::from(self.base), u32::from(*col)),
                 look: look.cloned().unwrap_or_default(),
                 from: 6,
             });
@@ -253,7 +255,7 @@ impl Work {
         let (code, col, row) = (*b.first()?, u16_at(b, 1)?, u16_at(b, 3)?);
         Some(Place {
             sheet: 0,
-            at: (u32::from(row), u32::from(col & 0xFF)),
+            at: (u32::from(row) + u32::from(self.base), u32::from(col & 0xFF)),
             look: Look {
                 code: code_of(code, self.usual),
                 ..Look::default()
@@ -495,14 +497,29 @@ impl Work {
             }
             0x546B | 0x5465 => {
                 let (n, size) = (u16_at(b, 0)?, u16_at(b, 2)? & 0x7FFF);
+                // 二十分之一点；和 0x08 里的字数对得上。
+                let size = f64::from(size) / 20.0;
+                let head = u32::from(self.base);
                 let (n, b) = (u32::from(n), self.board(sheet));
                 if kind == 0x546B {
-                    b.widths.insert(n, f64::from(size) / 115.0);
+                    b.widths.insert(n, size);
                 } else {
-                    b.heights.insert(n, f64::from(size) / 105.0);
+                    b.heights.insert(n + head, size);
                 }
             }
             0x5402 => self.after(b)?,
+            // 字段的名字。
+            0x0B if self.base => {
+                let name = b.get(..16)?.split(|c| *c == 0).next()?;
+                let look = Look {
+                    bold: true,
+                    ..Look::default()
+                };
+                let (col, name) = (u32::from(u16_at(b, 16)?), phrase(&self.set.text(name)));
+                let b = self.board(sheet);
+                b.head = true;
+                b.put((0, col), look, name);
+            }
             0x5456 => {
                 let flags = *b.first()?;
                 let end = b.len().checked_sub(4)?;
@@ -598,12 +615,14 @@ fn sample(b: &[u8], maker: Maker) -> Vec<u8> {
 
 pub(super) fn read(source: &Arc<Source>, b: &[u8]) -> Result<Read, &'static str> {
     let version = u16_at(b, 4).unwrap_or(0);
+    let base = b[1] == 0x54;
     let works = || Records::new(b, false).any(|r| r.0 >> 8 == 0x54);
     let maker = match version {
         0x5120 => Maker::QuattroOne,
         0x5121 => Maker::QuattroTwo,
         0x1000.. => Maker::QuattroWindows,
         _ if b[0] == 0xFF => Maker::Works,
+        _ if base => Maker::WorksDos,
         0x0404 if works() => Maker::WorksDos,
         _ => Maker::Lotus,
     };
@@ -626,6 +645,7 @@ pub(super) fn read(source: &Arc<Source>, b: &[u8]) -> Result<Read, &'static str>
             (_, 0x0404) => 2048,
             _ => 8192,
         },
+        base,
     };
     // 样子写在格子后面的也有，先把样子都读了。
     if maker.new_place() {
@@ -638,8 +658,13 @@ pub(super) fn read(source: &Arc<Source>, b: &[u8]) -> Result<Read, &'static str>
     let mut all = Records::new(b, false);
     let mut ended = false;
     let mut locked = false;
+    // 数据库里的报表和筛选条件也写成一格格的，不是数据。
+    let mut aside = 0u32;
     for (kind, body) in all.by_ref() {
         match kind & 0x7FFF {
+            0x5410 | 0x5417 if base => aside += 1,
+            0x5411 | 0x5418 if base => aside = aside.saturating_sub(1),
+            k if aside > 0 && k != 1 => {}
             0x01 => {
                 ended = true;
                 break;

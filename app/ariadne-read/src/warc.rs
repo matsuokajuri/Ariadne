@@ -252,7 +252,7 @@ impl Web {
             told.push(tf!("仅显示前 {n} 个网页，共 {all} 个", n, all));
         }
         if self.torn {
-            told.push(crate::torn().to_owned());
+            told.push(t!("文件不完整，末尾数据缺失").to_owned());
         }
         remarks::put(s.source(), told);
         Ok(s)
@@ -350,11 +350,10 @@ fn whole(mut b: &[u8]) -> Option<Vec<u8>> {
 fn opened(way: &str, b: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     match way {
-        "gzip" | "x-gzip" => {
-            MultiGzDecoder::new(b)
-                .take(MOST)
-                .read_to_end(&mut out)
-                .ok()?;
+        // 没有压缩的标记，是存的时候已经解开了，头却没改。
+        "gzip" | "x-gzip" if b.starts_with(&[0x1F, 0x8B]) => {
+            // 后面断了或者多出几个字节的，前面解出来的照样能看。
+            let _ = MultiGzDecoder::new(b).take(MOST).read_to_end(&mut out);
         }
         "deflate" => {
             let zlib = ZlibDecoder::new(b).take(MOST).read_to_end(&mut out);
@@ -489,6 +488,19 @@ mod tests {
         assert!(
             is_warc(&whole) && is_warc(&gz(&whole)) && !is_warc(b"WARP") && !is_warc(&gz(b"x"))
         );
+    }
+
+    #[test]
+    fn packed_pages_with_ragged_ends() {
+        let z = gz(b"<p>WHOLE PAGE</p>");
+        let more = [&z, &b"\0\0\r\n"[..]].concat();
+        assert_eq!(opened("gzip", &more).unwrap(), b"<p>WHOLE PAGE</p>");
+        assert!(
+            opened("gzip", &z[..z.len() - 9])
+                .unwrap()
+                .starts_with(b"<p>")
+        );
+        assert!(opened("gzip", b"<p>").is_none());
     }
 
     #[test]

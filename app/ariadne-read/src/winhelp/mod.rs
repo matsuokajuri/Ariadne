@@ -510,7 +510,7 @@ impl<'a> Desk<'a> {
             .ok()?;
         let mut told = Vec::new();
         if self.torn {
-            told.push(crate::torn().to_owned());
+            told.push(crate::ended().to_owned());
         }
         if p.lost > 0 {
             told.push(tf!("{n} 张图片未显示", n = p.lost));

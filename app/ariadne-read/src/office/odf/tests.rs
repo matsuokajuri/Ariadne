@@ -309,6 +309,34 @@ fn slides_place_their_shapes() {
     }
 }
 
+#[test]
+fn slides_have_notes_and_shapes_may_sit_on_a_page() {
+    let p = made(
+        "presentation",
+        "",
+        r#"<draw:page draw:name="一"><presentation:notes><draw:frame presentation:class="notes"><draw:text-box><text:p>先问好</text:p><text:p>再翻页</text:p></draw:text-box></draw:frame>
+        <draw:frame presentation:class="page-number"><draw:text-box><text:p>9</text:p></draw:text-box></draw:frame></presentation:notes></draw:page>"#,
+    );
+    let n = p.text("ppt/notesSlides/notesSlide1.xml").unwrap();
+    assert!(
+        n.contains("<t>先问好</t>") && n.contains("<t>再翻页</t>") && !n.contains('9'),
+        "{n}"
+    );
+    let shape = |n: u8| {
+        format!(
+            r#"<draw:rect text:anchor-type="page" text:anchor-page-number="{n}" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/>"#
+        )
+    };
+    let p = made(
+        "text",
+        "",
+        &format!("{}{}<text:p>字</text:p>", shape(1), shape(3)),
+    );
+    let d = document(&p);
+    assert_eq!(d.matches("<anchor ").count(), 2, "{d}");
+    assert_eq!(d.matches(" onPage=\"2\"").count(), 1, "{d}");
+}
+
 /// 形状先转再翻；渐变不跟着转；发光、柔边、立体、阴影线、半透明的图片都带过去。
 #[test]
 fn slides_keep_turns_and_effects() {

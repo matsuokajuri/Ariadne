@@ -1762,7 +1762,7 @@ fn pieces(face: u32, text: &str) -> Vec<(u8, String)> {
 }
 
 /// Symbol 字体里的字母对应的希腊字母和记号。
-fn greek(c: char) -> char {
+pub fn greek(c: char) -> char {
     const LOW: &str = "\u{3b1}\u{3b2}\u{3c7}\u{3b4}\u{3b5}\u{3c6}\u{3b3}\u{3b7}\u{3b9}\u{3d5}\u{3ba}\u{3bb}\
         \u{3bc}\u{3bd}\u{3bf}\u{3c0}\u{3b8}\u{3c1}\u{3c3}\u{3c4}\u{3c5}\u{3d6}\u{3c9}\u{3be}\u{3c8}\u{3b6}";
     const UP: &str = "\u{391}\u{392}\u{3a7}\u{394}\u{395}\u{3a6}\u{393}\u{397}\u{399}\u{3d1}\u{39a}\u{39b}\

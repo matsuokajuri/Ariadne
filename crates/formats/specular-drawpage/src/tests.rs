@@ -279,3 +279,110 @@ fn soft_masks_and_blends() {
     let [r, g, b2, _] = px(&b, 100, 80, 50);
     assert!(near([r, g, b2, 0], [230, 130, 80, 0]), "{r} {g} {b2}");
 }
+
+/// What is drawn apart (filters, masks) is only drawn where it is seen: a part of the page
+/// looks the same as in the whole page.
+#[test]
+fn parts_look_like_the_whole() {
+    let fill = |x0: f64, y0: f64, x1: f64, y1: f64, c: Rgba| Op::Fill {
+        path: Rect::new(x0, y0, x1, y1).to_path(0.1),
+        even_odd: false,
+        paint: Paint::Solid(c),
+    };
+    let shadow = |alone: bool, alpha: u8| {
+        Op::PushFilter(Filter::Shadow {
+            dx: 12.0,
+            dy: 5.0,
+            blur: 3.0,
+            color: [0, 0, 200, alpha],
+            alone,
+        })
+    };
+    let mask = |ops: Vec<Op>, inverted: bool| {
+        Op::PushMask(Box::new(Mask {
+            ops,
+            luminance: false,
+            inverted,
+        }))
+    };
+    let red = [255, 0, 0, 255];
+    let mut p = Page::new("p", (100.0, 100.0));
+    p.background = [0; 4];
+    p.ops = vec![
+        shadow(false, 255),
+        fill(10.0, 10.0, 30.0, 30.0, red),
+        Op::Pop,
+        // A shadow of what itself lies outside the page.
+        shadow(true, 255),
+        fill(-12.0, 60.0, 0.0, 80.0, red),
+        Op::Pop,
+        // Nothing but an unseen shadow.
+        shadow(true, 0),
+        fill(0.0, 0.0, 100.0, 5.0, red),
+        Op::Pop,
+        mask(vec![fill(50.0, 10.0, 60.0, 90.0, red)], false),
+        mask(vec![fill(0.0, 40.0, 100.0, 50.0, red)], true),
+        fill(40.0, 20.0, 70.0, 80.0, [0, 160, 0, 255]),
+        Op::Pop,
+        Op::Pop,
+        // The mask is elsewhere: nothing is seen, or all of it.
+        mask(vec![fill(0.0, 0.0, 5.0, 5.0, red)], false),
+        fill(80.0, 0.0, 90.0, 90.0, red),
+        Op::Pop,
+        mask(vec![fill(0.0, 0.0, 5.0, 5.0, red)], true),
+        fill(92.0, 10.0, 98.0, 90.0, red),
+        Op::Pop,
+        // Clipped to a place it does not reach.
+        Op::PushClip {
+            path: Rect::new(75.0, 95.0, 79.0, 99.0).to_path(0.1),
+            even_odd: false,
+        },
+        Op::PushFilter(Filter::Blur { x: 2.0, y: 2.0 }),
+        fill(70.0, 10.0, 80.0, 60.0, red),
+        Op::Pop,
+        Op::Pop,
+        // Opacity where there was none paints the whole page.
+        Op::PushClip {
+            path: Rect::new(0.0, 90.0, 20.0, 100.0).to_path(0.1),
+            even_odd: false,
+        },
+        Op::PushFilter(Filter::Matrix(Box::new({
+            let mut m = [0.0; 20];
+            (m[4], m[19]) = (1.0, 1.0);
+            m
+        }))),
+        Op::Pop,
+        Op::Pop,
+    ];
+    let whole = render(&p, req(200, 200, 2.0), &|| false).unwrap();
+    let at = |x: u32, y: u32| px(&whole, 200, x, y);
+    let white = [255; 4];
+    assert_eq!(at(40, 40), red);
+    let [r, _, b, _] = at(70, 50);
+    assert!(r < 20 && b.abs_diff(200) < 9, "{r} {b}");
+    assert!(at(10, 144)[0] < 80, "{:?}", at(10, 144));
+    assert_eq!([at(100, 4), at(170, 100), at(150, 60)], [white; 3]);
+    assert_eq!([at(110, 60), at(110, 90)], [[0, 160, 0, 255], white]);
+    assert_eq!([at(190, 100), at(20, 190), at(60, 190)], [red, red, white]);
+    let clear = render_clear(&p, req(200, 200, 2.0), &|| false).unwrap();
+    assert_eq!(px(&clear, 200, 40, 40), red);
+    assert_eq!(px(&clear, 200, 100, 4)[3], 0);
+    let [r, _, b, a] = px(&clear, 200, 82, 60);
+    assert!(
+        r < 6 && b.abs_diff(200) < 6 && (40..230).contains(&a),
+        "{r} {b} {a}"
+    );
+    for (x, y) in [(0, 0), (50, 30), (120, 100), (61, 47)] {
+        let part = RenderRequest {
+            x,
+            y,
+            ..req(70, 60, 2.0)
+        };
+        let part = render(&p, part, &|| false).unwrap();
+        for (i, j) in (0..60).flat_map(|j| (0..70).map(move |i| (i, j))) {
+            let (a, b) = (px(&part, 70, i, j), at(x + i, y + j));
+            let same = a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 1);
+            assert!(same, "{x}+{i} {y}+{j}: {a:?} {b:?}");
+        }
+    }
+}

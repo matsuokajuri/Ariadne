@@ -1258,23 +1258,27 @@ impl Reader {
         let text = self.string()?;
         let (mut lines, mut bounds) = (<[Vec<usize>; 2]>::default(), None);
         if more {
-            let lists = if self.revision >= 600 { 3 } else { 2 };
-            for i in 0..lists {
-                let n = self.count()? - 1;
-                let all = (0..n).map(|_| Ok(self.count()? - 1));
-                let all = all.collect::<Step<Vec<_>>>()?;
-                if let Some(l) = lines.get_mut(i) {
-                    *l = all;
-                }
+            for l in &mut lines {
+                *l = self.places()?;
             }
             let mut s = [(0, 0); 4];
             for s in &mut s {
                 *s = self.step(true)?;
             }
             bounds = self.bounds(s);
+            // 6.0 起四个角后面还有一份，眼下都是空的。
+            if self.revision >= 600 {
+                self.places()?;
+            }
         }
         self.write(at, text, bounds, lines);
         Ok(())
+    }
+
+    /// 第几个字到第几个字有线：个数和位置都多写了一。
+    fn places(&mut self) -> Step<Vec<usize>> {
+        let n = self.count()? - 1;
+        (0..n).map(|_| Ok(self.count()? - 1)).collect()
     }
 
     /// 四个角：有的一个接一个地走，有的都从插入点算起；看哪一种围得成平行四边形。

@@ -189,7 +189,7 @@ impl Lost {
             out.push(tf!("{n} 个通道的存储格式暂不支持，未显示", n = n));
         }
         if self.torn {
-            out.push(crate::torn().to_owned());
+            out.push(crate::ended().to_owned());
         }
         out
     }

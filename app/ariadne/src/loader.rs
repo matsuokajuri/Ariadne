@@ -51,6 +51,8 @@ pub struct Loaded {
     pub size: (f32, f32),
     pub paper: bool,
     pub alpha: bool,
+    /// 有透明的地方，看得见的又几乎全是浅色（真）或深色（假）：垫的颜色要分得开。
+    pub light: Option<bool>,
     /// 适应窗口时可以放大。
     pub grow: bool,
     /// 画面；声音文件则是封面，没有封面时为空。
@@ -528,6 +530,7 @@ impl Loaded {
             size: (1.0, 1.0),
             paper: false,
             alpha: false,
+            light: None,
             grow: false,
             levels: Vec::new(),
             glow: Vec::new(),
@@ -615,7 +618,68 @@ impl Loaded {
         if self.glow.len() != self.levels.len() {
             self.glow.clear();
         }
+        if self.alpha {
+            self.light = self.tone(cancel);
+        }
         Ok(())
+    }
+
+    fn tone(&self, cancel: &CancelToken) -> Option<bool> {
+        let mut seen = Tone::default();
+        // 最小的一级已经够看了。
+        seen.add(self.levels.last()?.as_bytes());
+        // 矢量动画每一帧都能直接画：开头可能还没有东西，后面的颜色也可能不一样。
+        let s = &*self.session;
+        if s.info().format == Format::Lottie
+            && let Some(n) = s.animation().and_then(|a| a.frame_count)
+            && let Ok(mut frames) = s.frames(8)
+        {
+            for k in 1..4 {
+                frames.seek(n * k / 4).ok()?;
+                let f = frames.next_frame(cancel)?.ok()?;
+                seen.add(&pixels::shown(s, f.raster).ok()?.data);
+            }
+        }
+        seen.told()
+    }
+}
+
+/// 看得见的内容有多少是浅色、多少是深色。
+#[derive(Default)]
+struct Tone {
+    all: u64,
+    light: u64,
+    dark: u64,
+    /// 多少个像素，里面多少个透得过去。
+    count: u64,
+    clear: u64,
+}
+
+impl Tone {
+    fn add(&mut self, rgba: &[u8]) {
+        for &[r, g, b, a] in rgba.as_chunks::<4>().0 {
+            let weight = u64::from(a);
+            self.all += weight;
+            self.count += 1;
+            self.clear += u64::from(a < 128);
+            if r.min(g).min(b) >= 205 {
+                self.light += weight;
+            } else if r.max(g).max(b) <= 80 {
+                self.dark += weight;
+            }
+        }
+    }
+
+    fn told(&self) -> Option<bool> {
+        if self.all == 0 || self.clear * 20 < self.count {
+            return None;
+        }
+        let most = |n: u64| n * 100 >= self.all * 97;
+        match (most(self.light), most(self.dark)) {
+            (true, _) => Some(true),
+            (_, true) => Some(false),
+            _ => None,
+        }
     }
 }
 
@@ -736,6 +800,24 @@ pub fn halved(mut r: pixels::Rgba) -> Levels {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_seen_is_light_or_dark() {
+        let of = |all: &[([u8; 4], usize)]| {
+            let mut t = Tone::default();
+            for (c, n) in all {
+                t.add(&c.repeat(*n));
+            }
+            t.told()
+        };
+        let clear = ([0; 4], 50);
+        assert_eq!(of(&[clear]), None);
+        assert_eq!(of(&[clear, ([255, 255, 255, 60], 9)]), Some(true));
+        assert_eq!(of(&[clear, ([20, 20, 30, 255], 9)]), Some(false));
+        assert_eq!(of(&[clear, ([255; 4], 9), ([255, 0, 0, 255], 1)]), None);
+        // 没有透明的地方，不用垫。
+        assert_eq!(of(&[([255; 4], 9)]), None);
+    }
 
     /// 交给编辑软件的文件，这边还开着也要能照常存：截短了重写、改名、换成新的。
     #[test]

@@ -9,7 +9,8 @@ const WIDEST: f64 = 400.0;
 pub(crate) fn matters(f: &Filter, px_per_pt: f64) -> bool {
     match f {
         Filter::Blur { x, y } => x.max(*y) * px_per_pt > 0.05,
-        Filter::Shadow { color, .. } => color[3] > 0,
+        // Without the group even an unseen shadow hides it.
+        Filter::Shadow { color, alone, .. } => color[3] > 0 || *alone,
         Filter::Tones { colors, amount } => !colors.is_empty() && *amount > 0.0,
         Filter::Matrix(_) => true,
     }

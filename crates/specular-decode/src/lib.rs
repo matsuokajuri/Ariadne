@@ -541,6 +541,15 @@ pub enum Format {
     Psk,
     B3d,
     Mdx,
+    Ase,
+    OpenGex,
+    Nff,
+    Irr,
+    Quick3d,
+    Cob,
+    Terragen,
+    Csm,
+    LwScene,
     /// EPUB 2 or 3 book, one laid-out page per session page.
     Epub,
     /// HDF5 datasets.
@@ -1227,6 +1236,15 @@ impl Format {
                 | Format::Psk
                 | Format::B3d
                 | Format::Mdx
+                | Format::Ase
+                | Format::OpenGex
+                | Format::Nff
+                | Format::Irr
+                | Format::Quick3d
+                | Format::Cob
+                | Format::Terragen
+                | Format::Csm
+                | Format::LwScene
                 | Format::Alembic
                 | Format::Step
                 | Format::Iges
@@ -1596,6 +1614,15 @@ impl Format {
             Format::Psk => "PSK",
             Format::B3d => "Blitz3D",
             Format::Mdx => "Warcraft III",
+            Format::Ase => "3ds Max ASE",
+            Format::OpenGex => "OpenGEX",
+            Format::Nff => "NFF",
+            Format::Irr => "Irrlicht",
+            Format::Quick3d => "Quick3D",
+            Format::Cob => "trueSpace",
+            Format::Terragen => "Terragen",
+            Format::Csm => "CSM",
+            Format::LwScene => "LightWave scene",
             Format::UsgsDem => "USGS DEM",
             Format::Alembic => "Alembic",
             Format::Blend => "Blender",
@@ -3393,6 +3420,15 @@ impl Default for Registry {
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Psk)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::B3d)),
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Mdx)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Ase)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::OpenGex)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Nff)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Irr)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Quick3d)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Cob)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Terragen)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Csm)),
+                Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::LwScene)),
                 // Alembic: "Ogawa" (HDF5-based archives are refused by extension).
                 Box::new(mesh_dec::MeshDecoder(specular_mesh::MeshFormat::Alembic)),
                 // CAD exchange files ("ISO-10303-21" for STEP and IFC; IGES by extension):

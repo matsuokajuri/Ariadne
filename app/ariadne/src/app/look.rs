@@ -97,6 +97,7 @@ impl App {
         self.level = None;
         self.plain = l.scene.is_some();
         self.ui().set_backdrop(l.alpha);
+        self.lay_under(l.light);
         self.item = Some(l);
         if self.view.is_wide() {
             self.view.set_fit();

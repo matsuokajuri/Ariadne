@@ -411,7 +411,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     facts::put(source, about);
     let mut told = Vec::new();
     if torn {
-        told.push(crate::torn().to_owned());
+        told.push(crate::ended().to_owned());
     }
     if strange > 0 {
         told.push(tf!("{n} 个数据块的编码暂不支持，未显示", n = strange));
@@ -574,7 +574,7 @@ impl Sac {
         }
         let title = t!("地震记录").to_owned();
         facts::put(source, Facts { title, rows });
-        let torn = self.torn.then(|| crate::torn().to_owned());
+        let torn = self.torn.then(|| crate::ended().to_owned());
         remarks::put(source, torn.into_iter().collect());
         let events = self.marks.into_iter().map(|(at, says)| Event {
             at: at - self.first,

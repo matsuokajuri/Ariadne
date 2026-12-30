@@ -103,19 +103,19 @@ Rust で開発された Windows 用のマルチメディア プレーヤー兼�
 
 | | テスト済み | 個別には未テスト |
 |---|---|---|
-| **画像** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、旧バージョンの AI、カメラの RAW、CDR、CMX、MDP、LIVP、WPG、Lottie、PAG、SVGA、TGS、ANS、XBin、ABR、CSH、GRD、ACB、CUBE、ICC |
+| **画像** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF、Lottie、SVGA、ANS、XBin | XCF、KRA、旧バージョンの AI、カメラの RAW、CDR、CMX、MDP、LIVP、WPG、PAG、TGS、ABR、CSH、GRD、ACB、CUBE、ICC |
 | **動画** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 および G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson など 60 種類以上<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 および HD（RMVB の多く）、テレビ録画の字幕、Bink、Smacker、FLA、XFL、DVD、ブルーレイ、VCD のディスク イメージ、動画編集プロジェクトのタイムライン（Premiere Pro、After Effects、Final Cut Pro、Kdenlive、Shotcut、OpenTimelineIO、CapCut） |
-| **オーディオ** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER、LMMS |
-| **MIDI** | MID、KAR、RMI | MusicXML、ABC、Guitar Pro、MuseScore、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
+| **オーディオ** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT、LMMS | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER |
+| **MIDI** | MID、KAR、RMI、MusicXML、Guitar Pro、MuseScore | ABC、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
 | **プレイリスト** | M3U、M3U8、PLS、XSPF（ローカル ファイルのみ対応、ネットワーク アドレスはスキップ） | |
-| **ドキュメント** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | OFD、LaTeX、LyX、WPD、WRI、ABW、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scribus、Scrivener、XMind、FreeMind、reMarkable、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、BibTeX、RIS |
-| **Office ドキュメント** | Word、Excel、PowerPoint（Word 2.0、Excel 97、PowerPoint 95 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office の独自形式、HWP、HWPX、UOF、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、SXW、SXC、SXI、EML、MSG、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject |
-| **データ テーブル** | SQLite、Access、DBF、Parquet、Arrow | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、ORC、Tableau、Anki、GraphPad Prism、LibreOffice Base、BSON、MessagePack、CBOR、PyTorch、ONNX、GGUF、safetensors、EVTX、PCAP、GEDCOM |
-| **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語 | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WARC、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、asciinema、ttyrec |
-| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE | 3DS、3DM、IFC、VRML、X3D、Alembic、Blender、Maya（MA）、SAT、BREP、FCStd、AMF、PMX、PMD、MD2、MD3、MDL、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、CityGML、CityJSON、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
-| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD）、Altium、Eagle、EasyEDA、LTspice、DWF、DGN、ChemDraw、BPMN、GraphML、GEXF、Dia、tldraw、DST、PES、JEF、LightBurn、QGIS、WKT、WKB、E00、CZML、Tiled、LDtk、Surfer |
-| **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | SFD、GLYPHS、UFO、TTX |
-| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | JCAMP-DX、OMNIC、OPUS、XRDML、BRML、MiniSEED、SAC、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、CML、FASTA、FASTQ、BAM、VCF、AB1、SPICE RAW、Touchstone、OIF、OIB、ZVI、MF4 |
+| **ドキュメント** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid、OFD、WPD、WRI、ABW、Scribus、reMarkable、BibTeX、RIS | LaTeX、LyX、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scrivener、XMind、FreeMind、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、LRF |
+| **Office ドキュメント** | Word、Excel、PowerPoint（Word 2.0、Excel 97、PowerPoint 95 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP、PowerPoint 4.0、HWP、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、MSG | WPS Office の独自形式、HWPX、UOF、SXW、SXC、SXI、EML、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject、Pages、Numbers、Keynote |
+| **データ テーブル** | SQLite、Access、DBF、Parquet、Arrow、ORC、GraphPad Prism、LibreOffice Base、ONNX、EVTX、PCAP | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、Tableau、Anki、BSON、MessagePack、CBOR、PyTorch、GGUF、safetensors、GEDCOM、OriginLab OPJ |
+| **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語、WARC、asciinema、ARC | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、ttyrec |
+| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE、3DS、3DM、X3D、Blender、FCStd、AMF、MD2、MDL、CityGML、CityJSON、LWO、LWS | IFC、VRML、Alembic、Maya（MA）、SAT、BREP、PMX、PMD、MD3、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
+| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG、Altium、Eagle、DWF、ChemDraw、BPMN、Dia、DST、PES、JEF、Tiled、LDtk、GML | Visio（VSD）、EasyEDA、LTspice、DGN、GraphML、GEXF、tldraw、LightBurn、QGIS、WKT、WKB、E00、CZML、Surfer |
+| **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB、GLYPHS | SFD、UFO、TTX |
+| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI、OMNIC、MiniSEED、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、FASTA、FASTQ、BAM、AB1、MF4 | JCAMP-DX、OPUS、XRDML、BRML、SAC、CML、VCF、SPICE RAW、Touchstone、OIF、OIB、ZVI |
 
 - Word、PowerPoint、RTF、ODT、ODP、Web ページは、Windows に付属の Edge によってバックグラウンドでレイアウトされます。レイアウト時にネットワークへのアクセスは行われないため、Web ページ内の外部画像は表示されません。Markdown と Jupyter の数式も Edge でレイアウトされ、未対応のコマンドを含む数式は原文のまま表示されます。
 - Flash アニメーション、Mermaid 図、PDF の動的フォーム（XFA）は、同梱の Ruffle、Mermaid、PDF.js をバックグラウンドの Edge で実行して表示します。この場合もネットワークへのアクセスは行われません。動的フォーム内の計算スクリプトは実行されますが、ファイルが変更されることはありません。

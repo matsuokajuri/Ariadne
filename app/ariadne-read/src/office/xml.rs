@@ -613,7 +613,10 @@ fn grow(n: roxmltree::Node<'_, '_>, out: &mut Vec<El>, depth: usize) {
             && tag.namespace().is_some_and(|x| {
                 x.ends_with("/paragraph") && (x.contains("hwpml") || x.contains("owpml"))
             })
-        || tag.namespace() == Some("http://www.w3.org/TR/REC-html40");
+        || tag.namespace() == Some("http://www.w3.org/TR/REC-html40")
+        // 苹果 2009 版的段落。
+        || tag.namespace() == Some("http://developer.apple.com/namespaces/sf")
+            && matches!(tag.name(), "p" | "span" | "link");
     for k in n.children() {
         if k.is_text() {
             let t = k.text().unwrap_or("");

@@ -369,7 +369,7 @@ erf rwl x3f ",
     craft(" gnumeric ", &["gnumeric", "scalc", "soffice"]),
     // 现在的 Excel 已经不认这些。
     craft(
-        " wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr ",
+        " wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr wdb ",
         &["qpw", "scalc", "soffice", "desktopeditors"],
     ),
     craft(
@@ -438,6 +438,7 @@ erf rwl x3f ",
     craft(" dta ", &["stata"]),
     craft(" sas7bdat xpt ", &["jmp"]),
     craft(" pzfx prism pzf ", &["prism"]),
+    craft(" opj ", &["origin", "origin64", "originpro", "labplot"]),
     craft(" rds rda rdata ", &["rstudio", "positron"]),
     craft(" gpkg e00 wkb citygml cityjson ", MAP),
     craft(" qgs qgz ", &["qgis"]),
@@ -486,7 +487,8 @@ erf rwl x3f ",
     ),
     craft(
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz splat spz 3ds 3dm wrl wrz vrml x3d x3dz \
-x3dv x3dvz iv amf drc lwo ac3d acc vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d ",
+x3dv x3dvz iv amf drc lwo ac3d acc vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
+ogex nff irrmesh q3o q3s cob ter csm lws ",
         MODEL,
     ),
     craft(

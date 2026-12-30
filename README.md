@@ -103,19 +103,19 @@
 
 | | 已测试 | 未逐项测试 |
 |---|---|---|
-| **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、旧版 AI、相机 RAW、CDR、CMX、MDP、LIVP、WPG、Lottie、PAG、SVGA、TGS、ANS、XBin、ABR、CSH、GRD、ACB、CUBE、ICC |
+| **图片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF、Lottie、SVGA、ANS、XBin | XCF、KRA、旧版 AI、相机 RAW、CDR、CMX、MDP、LIVP、WPG、PAG、TGS、ABR、CSH、GRD、ACB、CUBE、ICC |
 | **视频** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等六十多种<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 和 HD（多数 RMVB）、电视录像中的字幕、Bink、Smacker、FLA、XFL、DVD、蓝光和 VCD 光盘映像、剪辑工程的时间线（Premiere Pro、After Effects、Final Cut Pro、Kdenlive、Shotcut、OpenTimelineIO、CapCut） |
-| **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER、LMMS |
-| **MIDI** | MID、KAR、RMI | MusicXML、ABC、Guitar Pro、MuseScore、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
+| **音频** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT、LMMS | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER |
+| **MIDI** | MID、KAR、RMI、MusicXML、Guitar Pro、MuseScore | ABC、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
 | **播放列表** | M3U、M3U8、PLS、XSPF（仅支持本地文件，网络地址将被跳过） | |
-| **文档** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | OFD、LaTeX、LyX、WPD、WRI、ABW、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scribus、Scrivener、XMind、FreeMind、reMarkable、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、BibTeX、RIS |
-| **办公文档** | Word、Excel、PowerPoint（Word 2.0、Excel 97 和 PowerPoint 95 至今的新旧格式，包括 XLSB 和 2003 版 XML）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS 专有格式、HWP、HWPX、UOF、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、SXW、SXC、SXI、EML、MSG、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject |
-| **数据表** | SQLite、Access、DBF、Parquet、Arrow | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、ORC、Tableau、Anki、GraphPad Prism、LibreOffice Base、BSON、MessagePack、CBOR、PyTorch、ONNX、GGUF、safetensors、EVTX、PCAP、GEDCOM |
-| **网页和代码** | HTML、MHTML、Jupyter、JSON、常见的编程语言 | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WARC、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、asciinema、ttyrec |
-| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯泼溅、DAE | 3DS、3DM、IFC、VRML、X3D、Alembic、Blender、Maya（MA）、SAT、BREP、FCStd、AMF、PMX、PMD、MD2、MD3、MDL、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、CityGML、CityJSON、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
-| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD）、Altium、Eagle、EasyEDA、LTspice、DWF、DGN、ChemDraw、BPMN、GraphML、GEXF、Dia、tldraw、DST、PES、JEF、LightBurn、QGIS、WKT、WKB、E00、CZML、Tiled、LDtk、Surfer |
-| **字体** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | SFD、GLYPHS、UFO、TTX |
-| **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | JCAMP-DX、OMNIC、OPUS、XRDML、BRML、MiniSEED、SAC、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、CML、FASTA、FASTQ、BAM、VCF、AB1、SPICE RAW、Touchstone、OIF、OIB、ZVI、MF4 |
+| **文档** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid、OFD、WPD、WRI、ABW、Scribus、reMarkable、BibTeX、RIS | LaTeX、LyX、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scrivener、XMind、FreeMind、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、LRF |
+| **办公文档** | Word、Excel、PowerPoint（Word 2.0、Excel 97 和 PowerPoint 95 至今的新旧格式，包括 XLSB 和 2003 版 XML）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP、PowerPoint 4.0、HWP、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、MSG | WPS 专有格式、HWPX、UOF、SXW、SXC、SXI、EML、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject、Pages、Numbers、Keynote |
+| **数据表** | SQLite、Access、DBF、Parquet、Arrow、ORC、GraphPad Prism、LibreOffice Base、ONNX、EVTX、PCAP | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、Tableau、Anki、BSON、MessagePack、CBOR、PyTorch、GGUF、safetensors、GEDCOM、OriginLab OPJ |
+| **网页和代码** | HTML、MHTML、Jupyter、JSON、常见的编程语言、WARC、asciinema、ARC | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、ttyrec |
+| **三维** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯泼溅、DAE、3DS、3DM、X3D、Blender、FCStd、AMF、MD2、MDL、CityGML、CityJSON、LWO、LWS | IFC、VRML、Alembic、Maya（MA）、SAT、BREP、PMX、PMD、MD3、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
+| **图纸和地图** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG、Altium、Eagle、DWF、ChemDraw、BPMN、Dia、DST、PES、JEF、Tiled、LDtk、GML | Visio（VSD）、EasyEDA、LTspice、DGN、GraphML、GEXF、tldraw、LightBurn、QGIS、WKT、WKB、E00、CZML、Surfer |
+| **字体** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB、GLYPHS | SFD、UFO、TTX |
+| **医学和科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI、OMNIC、MiniSEED、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、FASTA、FASTQ、BAM、AB1、MF4 | JCAMP-DX、OPUS、XRDML、BRML、SAC、CML、VCF、SPICE RAW、Touchstone、OIF、OIB、ZVI |
 
 - Word、PowerPoint、RTF、ODT、ODP 和网页由 Windows 自带的 Edge 在后台排版。排版过程不访问网络，因此不显示网页中的外部图片。Markdown 和 Jupyter 中的公式同样由 Edge 排版，包含不支持命令的公式按原文显示。
 - Flash 动画、Mermaid 图表和 PDF 动态表单（XFA）由随附的 Ruffle、Mermaid 和 PDF.js 在后台的 Edge 中显示，同样不访问网络。动态表单中的计算脚本会执行，但不会更改文件。

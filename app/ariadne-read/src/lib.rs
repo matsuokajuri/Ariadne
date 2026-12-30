@@ -407,6 +407,10 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         // 没有 Edge 的，里面的视频还能放。
         "swf" => flash::open(source).or_else(|| other(source, Guess::Film)),
         e if office::is_office(e) => office_named(source, e),
+        // `.key` 也可以是密钥。
+        e if office::iwork::is(e) && office::iwork::sniff(source.bytes()) => {
+            Some(office::iwork::open(source))
+        }
         // 字幕和歌词单独打开，就是一份文字。
         "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" => as_text(source),
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
@@ -414,7 +418,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "dif" | "slk" | "sylk" => office::exchange::open(source),
         // Works 后来的 .wks、.xlr 其实是 Excel 的。
         "wks" | "wk1" | "wk3" | "wk4" | "wrk" | "wr1" | "123" | "wq1" | "wq2" | "wb1" | "wb2"
-        | "wb3" | "qpw" => office::lotus::open(source).or_else(|| office_named(source, "xls")),
+        | "wb3" | "qpw" | "wdb" => {
+            office::lotus::open(source).or_else(|| office_named(source, "xls"))
+        }
         "log" if !specular_decode::sniff::is_skyscan_log(path) => {
             open(plain::Kind::Log, Format::PlainText)
         }
@@ -550,7 +556,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             office::project::open(source)
         }
         "epub" | "mobi" | "azw" | "azw3" | "azw4" | "kfx" | "prc" | "fb2" | "umd" | "snb"
-        | "fb3" | "tcr" => shelf::replica(source).or_else(|| book::open(source)),
+        | "fb3" | "tcr" | "lrf" => shelf::replica(source).or_else(|| book::open(source)),
         "tgs" => sticker(source),
         "svga" => Some(svga::open(source)),
         "bbmodel" => blockbench::open(source),
@@ -751,7 +757,7 @@ fn unshown(s: &dyn Session) -> Vec<String> {
         all: None,
         lacking: 0,
     });
-    let short = short.then(|| t!("文件不完整，末尾数据缺失").to_owned());
+    let short = short.then(|| ended().to_owned());
     let n = s.page_count();
     let pages = whole.map(|all| tf!("共 {all} 页，仅 {n} 页可以显示", all, n));
     let lacking = (lacking > 0).then(|| tf!("{n} 页的内容不完整", n = lacking));
@@ -793,7 +799,7 @@ pub fn cut_short(b: &[u8]) -> bool {
 /// 打开了，但有些东西没画出来：告诉用户缺了什么。`short`：文件后面缺了一截。
 pub fn missing(s: &dyn Session, short: bool) -> Vec<String> {
     let mut all = undrawn(s);
-    let end = t!("文件不完整，末尾数据缺失");
+    let end = ended();
     if short {
         // 断了的文件，别的话多半是它引起的，先说它。
         all.retain(|l| l != end);
@@ -814,6 +820,11 @@ pub fn no_pictures() -> &'static str {
 /// 画面解出来了，但是有一截是空的。
 pub fn torn() -> &'static str {
     t!("图像数据已损坏或不完整，部分画面缺失")
+}
+
+/// 文件断在半路，前面的都读出来了。
+fn ended() -> &'static str {
+    t!("文件不完整，末尾数据缺失")
 }
 
 fn undrawn(s: &dyn Session) -> Vec<String> {
@@ -1193,6 +1204,8 @@ fn unsupported(what: &str) -> Why {
         }
     } else if has(&["without triangles"]) {
         Open(t!("模型不包含可显示的面，可能仅有灯光、骨架或外部引用").into())
+    } else if low.starts_with("every object in this") {
+        Open(t!("文件中的对象均已设为隐藏").into())
     } else if has(&["headerless volume"]) {
         Open(t!("原始数据缺少描述尺寸和类型的头文件").into())
     } else if has(&["no geometry column"]) {
@@ -1218,6 +1231,7 @@ fn unsupported(what: &str) -> Why {
             "without frames",
             "there is no ",
             "holds binary data",
+            "model is empty",
         ])
     {
         Open(t!("文件不包含可显示的内容").into())
@@ -1354,6 +1368,14 @@ mod tests {
             "无法打开：文件已损坏，或内容与扩展名不符"
         );
         assert!(reason("Kindle KFX books can't be opened").contains("KFX"));
+        // 说得清楚的，不带英文原话。
+        for what in [
+            "this Rhino model is empty",
+            "every object in this Rhino model is hidden",
+            "a model without triangles",
+        ] {
+            assert!(!reason(what).contains("技术信息"), "{what}");
+        }
         assert_eq!(
             reason("DjVu document part \"shared_anno.iff\" is missing"),
             "无法打开：缺少配套文件 shared_anno.iff"

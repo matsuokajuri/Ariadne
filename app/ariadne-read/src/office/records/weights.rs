@@ -115,7 +115,7 @@ fn tensors(b: &[u8], stem: String) -> Option<Made> {
     own.sort_by_key(|t| t.0);
     let end = own.iter().map(|t| t.0 + t.1.size.unwrap_or(0)).max();
     let torn = (end.unwrap_or(0) > (b.len() - 8 - head.len()) as u64)
-        .then(|| crate::torn().to_owned())
+        .then(|| crate::ended().to_owned())
         .into_iter()
         .collect();
     let own: Vec<Tensor> = own.into_iter().map(|t| t.1).collect();
@@ -287,7 +287,7 @@ fn gguf(b: &[u8]) -> Option<Made> {
             size,
         });
     }
-    let torn = (end > g.b.0.len() as u64).then(|| crate::torn().to_owned());
+    let torn = (end > g.b.0.len() as u64).then(|| crate::ended().to_owned());
     let mut list = vec![weights(&own)];
     list.extend(notes(all));
     Some(Ok((

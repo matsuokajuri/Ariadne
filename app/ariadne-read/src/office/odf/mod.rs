@@ -10,6 +10,8 @@ mod sheet;
 mod slides;
 mod text;
 
+pub(super) use draw::natural;
+
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;

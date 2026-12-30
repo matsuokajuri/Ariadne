@@ -813,17 +813,18 @@ mod tests {
             let r = last.unwrap().raster;
             let p = &r.planes[0];
             at.iter()
-                .map(|(x, y)| p.data[y * p.stride + x * 4..][..3].to_vec())
+                .map(|(x, y)| p.data[y * p.stride + x * 4..][..4].to_vec())
                 .collect::<Vec<_>>()
         };
-        let (red, white, green) = ([255, 0, 0], [255; 3], [0, 255, 0]);
-        assert_eq!(dot(1, &[(10, 10), (30, 10), (80, 60)]), [red, white, green]);
+        // 空的地方是透明的。
+        let (red, clear, green) = ([255, 0, 0, 255], [0; 4], [0, 255, 0, 255]);
+        assert_eq!(dot(1, &[(10, 10), (30, 10), (80, 60)]), [red, clear, green]);
         // 转过以后占 40–60 × 40–60，只露上面一半。
         assert_eq!(
             dot(1, &[(50, 45), (50, 56), (10, 10), (80, 60)]),
-            [red, white, white, green]
+            [red, clear, clear, green]
         );
-        assert_eq!(dot(1, &[(50, 45), (80, 60)]), [white, green]);
+        assert_eq!(dot(1, &[(50, 45), (80, 60)]), [clear, green]);
         for i in 0..b.len().min(400) {
             let mut b = b.clone();
             b[i] ^= 0x55;

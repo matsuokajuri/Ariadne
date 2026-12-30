@@ -134,6 +134,219 @@ fn a_sequential_file() {
     );
 }
 
+/// The same as the versions before had it: sizes of a fixed length, and the file's versions 1
+/// say what numbers stand for before the numbers.
+#[test]
+fn early_sequential_files() {
+    let new = by_hand();
+    let faces = |version: [u8; 2]| {
+        let mut b = b"DRACO".to_vec();
+        b.extend(version);
+        b.extend([1, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0, 1]);
+        b.extend(&new[14..20]);
+        b
+    };
+    let mut middle = faces([2, 1]);
+    middle.extend(&new[20..]);
+    let (a, b) = (open(&new), open(&middle));
+    assert_eq!(a.faces, b.faces);
+    for (a, b) in a.attributes.iter().zip(&b.attributes) {
+        assert_eq!((a.id, &a.values), (b.id, &b.values));
+    }
+    let mut old = faces([1, 2]);
+    // One attribute, its number in two bytes: scaled, each from the one before.
+    old.extend([1, 1, 0, 0, 0, 0, 9, 3, 0, 5, 0, 2, 0, 1]);
+    for v in [1.0f32, 2.0, 3.0, 15.0] {
+        old.extend(v.to_le_bytes());
+    }
+    old.extend([4, 0, 1]); // four bits; not coded, of one byte
+    old.extend([0, 0, 0, 20, 0, 0, 0, 10, 0, 0, 0, 2]);
+    old.extend(0i32.to_le_bytes());
+    old.extend(10i32.to_le_bytes());
+    let m = open(&old);
+    let p = &m.attributes[0];
+    let rows: Vec<&[f32]> = p.values.chunks(3).collect();
+    assert_eq!(
+        (p.id, rows[0], rows[1]),
+        (5, &[1.0, 2.0, 3.0][..], &[11.0, 2.0, 3.0][..])
+    );
+    assert_eq!(
+        (rows[2], rows[3]),
+        (&[11.0, 7.0, 3.0][..], &[11.0, 7.0, 4.0][..])
+    );
+}
+
+/// Two triangles put together by the edgebreaker, in the layout of version 1.1 and in that
+/// of 2.1.
+#[test]
+fn early_edgebreaker_files() {
+    let wide = |v: u32| v.to_le_bytes().to_vec();
+    let slim = |v: u32| vec![v as u8];
+    for (minor, major) in [(1u8, 1u8), (1, 2)] {
+        let size: &dyn Fn(u32) -> Vec<u8> = if major == 1 { &wide } else { &slim };
+        let mut b = b"DRACO".to_vec();
+        b.extend([major, minor, 1, 1, 0, 0]);
+        b.push(0); // as they are
+        b.extend(size(0));
+        b.extend([size(4), size(2)].concat());
+        b.push(0); // no seams
+        b.extend([size(2), size(0)].concat());
+        // A triangle on its own, then one to its right: 111, then 101.
+        let mut walk = 8u64.to_le_bytes()[..1].to_vec();
+        walk[0] = 1;
+        walk.extend([0; 7]);
+        walk.push(0b101_111);
+        // No triangle to start at.
+        walk.extend(1u64.to_le_bytes());
+        walk.push(0);
+        b.extend(size(walk.len() as u32));
+        b.extend(walk);
+        b.extend(size(0)); // no splits
+        if major == 1 {
+            b.extend(size(0)); // no holes
+        }
+        b.extend([1, 0xFF, 0]); // one group, by vertex
+        if major == 2 {
+            b.push(0); // depth first
+        }
+        b.extend(size(1));
+        b.extend([0, 9, 3, 0, 0]); // positions as they are
+        if major == 1 {
+            b.push(0);
+        }
+        b.push(0);
+        for v in 0..12 {
+            b.extend((v as f32).to_le_bytes());
+        }
+        let m = open(&b);
+        assert_eq!((m.points, m.faces.len()), (4, 2));
+        let shared = m.faces[1].iter().filter(|p| m.faces[0].contains(p));
+        assert_eq!(shared.count(), 2);
+        let mut p = m.attributes[0].values.clone();
+        p.sort_by(f32::total_cmp);
+        assert_eq!(p, (0..12).map(|v| v as f32).collect::<Vec<_>>());
+        for n in 0..b.len() {
+            assert!(decode(&b[..n], &Limits::default()).is_err());
+        }
+    }
+}
+
+/// Bits as [`sorted`] reads them, and a tree written the way it is read.
+#[derive(Default)]
+struct Tree {
+    numbers: Vec<bool>,
+    rest: Vec<bool>,
+    halves: Vec<bool>,
+}
+
+impl Tree {
+    const BITS: u32 = 5;
+
+    fn put(
+        &mut self,
+        mut p: Vec<[u32; 4]>,
+        last: usize,
+        levels: [u32; 4],
+        out: &mut Vec<[u32; 4]>,
+    ) {
+        let axis = (last + 1) % 4;
+        let more = Self::BITS - levels[axis];
+        if more == 0 {
+            out.extend(p);
+            return;
+        }
+        if p.len() <= 2 {
+            for p in p {
+                for k in (axis..4).chain(0..axis) {
+                    let n = Self::BITS - levels[k];
+                    self.rest.extend((0..n).rev().map(|i| p[k] >> i & 1 == 1));
+                }
+                out.push(p);
+            }
+            return;
+        }
+        let upper: Vec<_> = p
+            .extract_if(.., |p| p[axis] >> (more - 1) & 1 == 1)
+            .collect();
+        let n = p.len() + upper.len();
+        let few = p.len().min(upper.len());
+        let k = n / 2 - few;
+        self.numbers
+            .extend((0..n.ilog2()).rev().map(|i| k >> i & 1 == 1));
+        if p.len() != upper.len() {
+            self.halves.push(p.len() < upper.len());
+        }
+        let mut levels = levels;
+        levels[axis] += 1;
+        for part in [upper, p] {
+            if !part.is_empty() {
+                self.put(part, axis, levels, out);
+            }
+        }
+    }
+
+    fn words(b: &[bool]) -> Vec<u8> {
+        let words = b.chunks(32).map(|c| {
+            let bits = c.iter().enumerate();
+            bits.fold(0u32, |v, (i, b)| v | u32::from(*b) << (31 - i))
+        });
+        let mut all: Vec<u32> = words.collect();
+        if all.is_empty() {
+            all.push(0);
+        }
+        let n = all.len() as u32 * 4;
+        [n].iter()
+            .chain(&all)
+            .flat_map(|w| w.to_le_bytes())
+            .collect()
+    }
+}
+
+#[test]
+fn sorted_points() {
+    // Three numbers scaled to real ones and one with a sign.
+    let all: Vec<[u32; 4]> = (0..60u32)
+        .map(|i| [i * 7 % 32, i * i % 32, i / 2, i % 5])
+        .collect();
+    let (mut t, mut want) = (Tree::default(), Vec::new());
+    t.put(all, 0, [0; 4], &mut want);
+    let mut b = b"DRACO\x02\x03\x00\x01\x00\x00".to_vec();
+    b.extend(60u32.to_le_bytes());
+    b.extend([1, 2, 0, 9, 3, 0, 0, 4, 1, 1, 0, 1, 0]);
+    b.extend(5u32.to_le_bytes());
+    b.extend(60u32.to_le_bytes());
+    for bits in [&t.numbers, &t.rest, &Vec::new(), &t.halves] {
+        b.extend(Tree::words(bits));
+    }
+    for v in [10.0f32, 0.0, -1.0, 62.0] {
+        b.extend(v.to_le_bytes());
+    }
+    b.push(5);
+    b.push(3); // from -2 on
+    let m = open(&b);
+    assert_eq!((m.points, m.faces.len()), (60, 0));
+    let p = &m.attributes[0].values;
+    for (p, w) in p.chunks(3).zip(&want) {
+        let w = [
+            w[0] as f32 * 2.0 + 10.0,
+            w[1] as f32 * 2.0,
+            w[2] as f32 * 2.0 - 1.0,
+        ];
+        assert_eq!(p, w);
+    }
+    let last: Vec<f32> = want.iter().map(|w| w[3] as f32 - 2.0).collect();
+    assert_eq!(m.attributes[1].values, last);
+    let dots = read(&b, &Limits::default()).unwrap();
+    assert_eq!(dots.thin.points, 60);
+    for n in 0..b.len() {
+        assert!(decode(&b[..n], &Limits::default()).is_err());
+    }
+    // The coding of the versions before is another one.
+    b[6] = 2;
+    let e = decode(&b, &Limits::default()).err().unwrap();
+    assert!(matches!(e, Error::Unsupported(_)));
+}
+
 #[test]
 fn files_of_their_own() {
     let m = read(&by_hand(), &Limits::default()).unwrap();

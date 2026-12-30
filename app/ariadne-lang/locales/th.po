@@ -1873,6 +1873,10 @@ msgstr "{name} (เฟส)"
 msgid "全部曲线"
 msgstr "เส้นโค้งทั้งหมด"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "วัตถุทั้งหมดในไฟล์ถูกซ่อนไว้"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "จบสไลด์โชว์"
@@ -3169,6 +3173,18 @@ msgstr "ไม่แสดงการไล่ระดับสีบางร
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "ไม่ได้ใช้โหมดผสมของรูปร่างบางรายการ"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "ไม่แสดงแผนที่แสง"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "ข้อมูลภูมิประเทศมีขนาดใหญ่เกินไป แสดงเฉพาะบางจุดตัวอย่าง"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "ข้อมูลจับการเคลื่อนไหว แสดงตำแหน่งของจุดเครื่องหมาย"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "ความละเอียดสูงพิเศษของวิ
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "สร้างรายละเอียดขึ้นใหม่ด้วยการ์ดแสดงผล NVIDIA RTX เมื่อแสดงวิดีโอแบบขยาย การใช้พลังงานจะเพิ่มขึ้น ดูได้ในแผงข้อมูลว่ามีผลอยู่หรือไม่"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "ใช้พื้นหลังที่ตัดกันโดยอัตโนมัติเมื่อสีของเนื้อหาใกล้เคียงกับพื้นหลังที่เลือก"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "ตารางมีความยาวมาก ไม่แสด�
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "ไม่รองรับรูปแบบของ PowerPoint 3.0 และรุ่นก่อนหน้า"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "ไม่แสดงวัตถุ {n} รายการที่อยู่นอกตาราง"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "ยังไม่รองรับไฟล์โครงการ OPJU ของ Origin 2018 และรุ่นที่ใหม่กว่า"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "บันทึกผลลัพธ์"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "ไม่แสดงเส้นโค้ง {n} เส้น"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "ไม่รองรับชนิดมาตราส่วนของแกนบางแกน จึงแสดงด้วยมาตราส่วนเชิงเส้น"

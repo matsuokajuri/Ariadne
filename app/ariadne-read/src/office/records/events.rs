@@ -76,7 +76,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
     let what = extent("EVTX", own.all.len(), own.heads.len());
     let mut said = vec![t!("仅显示事件记录的数据，不含系统提供的说明文字").to_owned()];
     if torn {
-        said.push(crate::torn().to_owned());
+        said.push(crate::ended().to_owned());
     }
     Ok((what, vec![(stem, Box::new(own) as Box<dyn Records>)], said))
 }
@@ -95,7 +95,7 @@ impl Records for Log {
         let one = |(chunk, at): &(usize, usize)| {
             let b = self.source.bytes();
             let c = &b[*chunk..b.len().min(chunk + CHUNK)];
-            let row = event(c, *at).unwrap_or_else(|| vec![Datum::faint(crate::torn())]);
+            let row = event(c, *at).unwrap_or_else(|| vec![Datum::faint(t!("文件不完整或已损坏"))]);
             let cell = |i| row.get(i).cloned().unwrap_or_default();
             cols.clone().map(cell).collect()
         };

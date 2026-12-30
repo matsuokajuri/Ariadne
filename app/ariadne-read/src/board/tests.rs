@@ -161,6 +161,10 @@ fn xiangqi_files() {
         xiangqi::xqf(&whole[..n]);
     }
     assert!(xiangqi::xqf(&whole[..whole.len() - 6]).unwrap()[0].unread);
+    // 一步都还没有走的，摆出开头的局面。
+    let none = &xiangqi::xqf(&whole[..1024]).unwrap()[0];
+    assert_eq!(none.body.matches("<svg").count(), 1);
+    assert!(!none.unread);
 }
 
 #[test]
@@ -182,4 +186,7 @@ fn xiangqi_texts() {
     assert_eq!(end.matches("<figure>").count(), 2);
     let bad = xiangqi::pgn("[Game \"Chinese Chess\"]\n\n1. \u{70AE}\u{4E8C}\u{8FDB}\u{4E5D} *\n");
     assert!(bad[0].unread);
+    // 结果后面、分隔线后面的不是着法。
+    let more = "[Game \"Chinese Chess\"]\n\n1. C2=5 =====\n *\n====\n\u{6B22}\u{8FCE}\n";
+    assert!(!xiangqi::pgn(more)[0].unread);
 }

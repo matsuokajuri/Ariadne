@@ -206,6 +206,8 @@ struct Board {
     notes: BTreeMap<(u32, u32), String>,
     /// 0 不显示。
     hide_zeros: bool,
+    /// 第一行是各列的名字。
+    head: bool,
 }
 
 impl Board {
@@ -311,6 +313,7 @@ impl Board {
             lines: true,
             zeros: !self.hide_zeros,
             formulas,
+            frozen: (u32::from(self.head), 0),
             ..Tab::default()
         }
     }
@@ -421,17 +424,19 @@ pub fn sniff(b: &[u8]) -> bool {
         (0, 14..=64) => matches!(version, 0x1000..=0x100F),
         // Works 3、4。
         (0xFF, 2) => version == 0x0404,
+        // Works 的数据库，DOS 版和 Windows 版的。
+        (0x5420 | 0x54FF, 2) => version == 0,
         (1, 14) => b.get(4..8) == Some(b"QPW9"),
         _ => false,
     }
 }
 
-/// 复合文档里装着的 Quattro Pro 表格。
+/// 复合文档里装着的 Quattro Pro 表格和 Works 的表格、数据库。
 fn inside(b: &[u8]) -> Option<Vec<u8>> {
     let file = specular_cfb::sniff(b)
         .then(|| Cfb::open(b).ok())
         .flatten()?;
-    ["NativeContent_MAIN", "PerfectOffice_MAIN"]
+    ["NativeContent_MAIN", "PerfectOffice_MAIN", "MN0"]
         .iter()
         .find_map(|n| file.read(n).ok())
         .map(|d| d.into_owned())

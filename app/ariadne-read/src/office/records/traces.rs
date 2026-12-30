@@ -130,7 +130,10 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
         own.all.len(),
         own.heads.len(),
     );
-    let torn = torn.then(|| crate::torn().to_owned()).into_iter().collect();
+    let torn = torn
+        .then(|| crate::ended().to_owned())
+        .into_iter()
+        .collect();
     Ok((what, vec![(stem, Box::new(own) as Box<dyn Records>)], torn))
 }
 
@@ -388,37 +391,75 @@ impl Packet {
             0 | 108 => b.get(4..).and_then(|b| p.internet(b)),
             113 => be16(b, 14).and_then(|k| p.inner(k, b.get(16..)?)),
             276 => be16(b, 0).and_then(|k| p.inner(k, b.get(20..)?)),
-            105 | 119 | 127 | 163 => {
-                p.kind = "802.11".into();
-                Some(())
-            }
-            249 | 189 | 220 => {
-                p.kind = "USB".into();
-                Some(())
-            }
-            187 | 201 => {
-                p.kind = "Bluetooth".into();
-                Some(())
-            }
-            6 => {
-                p.kind = "Token Ring".into();
-                Some(())
-            }
-            10 => {
-                p.kind = "FDDI".into();
-                Some(())
-            }
+            9 | 50 => p.dialled(b),
+            252 => p.layer(b),
             // 网络监视器自己记的：系统的事件、网卡的说明。
             0x8000.. => {
                 p.kind = if link == 0xFFE0 { "ETW" } else { "NetMon" }.into();
                 Some(())
             }
             n => {
-                p.kind = format!("LINKTYPE {n}");
+                p.kind = match n {
+                    6 => "Token Ring".into(),
+                    10 => "FDDI".into(),
+                    104 => "HDLC".into(),
+                    105 | 119 | 127 | 163 | 192 => "802.11".into(),
+                    107 => "Frame Relay".into(),
+                    187 | 201 => "Bluetooth".into(),
+                    189 | 220 | 249 | 266 | 288 | 293..=295 => "USB".into(),
+                    195 | 215 | 230 | 283 => "802.15.4".into(),
+                    227 => "CAN".into(),
+                    251 | 256 => "Bluetooth LE".into(),
+                    253 => "Netlink".into(),
+                    n => format!("LINKTYPE {n}"),
+                };
                 Some(())
             }
         };
         p
+    }
+
+    /// 拨号上网的：前面可能多两个字节。
+    fn dialled(&mut self, b: &[u8]) -> Option<()> {
+        self.kind = "PPP".into();
+        let b = b.strip_prefix(&[0xFF, 3]).unwrap_or(b);
+        match be16(b, 0)? {
+            0x21 | 0x57 => self.internet(b.get(2..)?),
+            _ => Some(()),
+        }
+    }
+
+    /// 从别的包里取出来的一层：先是几条说明，写着用什么协议、从哪儿到哪儿。
+    fn layer(&mut self, b: &[u8]) -> Option<()> {
+        self.kind = "PDU".into();
+        let (mut at, mut ports) = (0, [None; 2]);
+        loop {
+            let (what, long) = (be16(b, at)?, usize::from(be16(b, at + 2)?));
+            let own = b.get(at + 4..at + 4 + long)?;
+            at += 4 + long;
+            let text = || {
+                let s = String::from_utf8_lossy(own);
+                s.trim_end_matches('\0').to_owned()
+            };
+            match what {
+                0 => break,
+                12..=14 | 33 => self.kind = text().to_uppercase(),
+                20 => self.from = four(own)?.to_string(),
+                21 => self.to = four(own)?.to_string(),
+                22 => self.from = six(own)?.to_string(),
+                23 => self.to = six(own)?.to_string(),
+                25 | 26 => {
+                    let port = own.first_chunk().map(|p| u32::from_be_bytes(*p));
+                    ports[usize::from(what - 25)] = port;
+                }
+                36 => self.says = text(),
+                _ => {}
+            }
+        }
+        if let ([Some(from), Some(to)], true) = (ports, self.says.is_empty()) {
+            self.says = format!("{from} → {to} Len={}", b.len() - at);
+        }
+        Some(())
     }
 
     fn ethernet(&mut self, b: &[u8]) -> Option<()> {
@@ -817,6 +858,25 @@ mod tests {
         for n in 28..b.len() {
             drop(read(&b[..n]));
         }
+    }
+
+    #[test]
+    fn layers_taken_out_of_packets() {
+        let mut b = vec![0, 12, 0, 8];
+        b.extend(b"rdpdr\0\0\0");
+        b.extend([0, 20, 0, 4, 192, 0, 2, 2, 0, 21, 0, 4, 192, 0, 2, 1]);
+        b.extend([0, 25, 0, 4, 0, 0, 13, 61, 0, 26, 0, 4, 0, 0, 195, 80]);
+        b.extend([0, 0, 0, 0, 1, 2, 3]);
+        let p = Packet::read(252, &b);
+        assert_eq!(
+            [p.from, p.to, p.kind, p.says],
+            ["192.0.2.2", "192.0.2.1", "RDPDR", "3389 → 50000 Len=3"]
+        );
+        for n in 0..b.len() {
+            Packet::read(252, &b[..n]);
+        }
+        let b = [&[0xFF, 3, 0, 0x21][..], &ip(17, &[0, 9, 0, 9, 0, 0, 0, 0])].concat();
+        assert_eq!(Packet::read(9, &b).says, "9 → 9 Len=0");
     }
 
     #[test]

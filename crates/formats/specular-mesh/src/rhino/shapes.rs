@@ -29,6 +29,10 @@ const REV_SURFACE: Uuid = Uuid::parse("A16220D3-163B-11d4-8000-0010830122F0");
 const SUM_SURFACE: Uuid = Uuid::parse("C4CD5359-446D-4690-9FF5-29059732472B");
 const POINT_CLOUD: Uuid = Uuid::parse("2488F347-F8FA-11d3-BFEC-0010830122F0");
 
+pub(crate) const TEXT_DOT: Uuid = Uuid::parse("74198302-CDF4-4F95-9609-6D684F22AB37");
+/// Rhino 2's arrow.
+pub(crate) const ARROW: Uuid = Uuid::parse("8BD94E1A-59E1-11d4-8018-0010830122F0");
+
 /// Curves inside curves followed this far.
 const DEEP: u32 = 8;
 
@@ -105,7 +109,7 @@ fn curve_object(c: &mut Cur, depth: u32) -> Result<Path> {
     match read_object(c)? {
         Some(mut o) => match curve(o.class, &mut o.data, depth)? {
             Some(p) => Ok(p),
-            None => wrong("curve of another kind"),
+            None => wrong(&format!("curve of another kind ({:?})", o.class)),
         },
         None => wrong("curve that is none"),
     }
@@ -255,7 +259,7 @@ fn surface_object(c: &mut Cur) -> Result<Skin> {
     match read_object(c)? {
         Some(mut o) => match surface(o.class, &mut o.data)? {
             Some(s) => Ok(s),
-            None => wrong("surface of another kind"),
+            None => wrong(&format!("surface of another kind ({:?})", o.class)),
         },
         None => wrong("surface that is none"),
     }
@@ -923,6 +927,14 @@ pub(crate) fn extrusion(c: &mut Cur) -> Result<Vec<Option<Face>>> {
 
 fn low_or(loops: &[Vec<P>], other: P) -> P {
     loops.iter().flatten().next().copied().unwrap_or(other)
+}
+
+/// Words at a point, and their font.
+pub(crate) fn words(c: &mut Cur) -> Result<(P, String, String)> {
+    c.version()?;
+    let at = point(c)?;
+    c.i32()?;
+    Ok((at, c.string()?, c.string()?))
 }
 
 /// A single point, or a cloud of them with the colours it has.

@@ -1873,6 +1873,10 @@ msgstr "{name} (fase)"
 msgid "全部曲线"
 msgstr "Tutte le curve"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Tutti gli oggetti nel file sono nascosti"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Termina presentazione"
@@ -3169,6 +3173,18 @@ msgstr "Alcune sfumature non sono visualizzate"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "I metodi di fusione di alcune forme non sono applicati"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Le mappe di illuminazione non sono mostrate"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "I dati del terreno sono troppo grandi; viene mostrata solo una parte dei punti campione"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Dati di motion capture; vengono mostrate le posizioni dei marcatori"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Super risoluzione video RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Ricostruisce i dettagli con una scheda grafica NVIDIA RTX quando il video viene ingrandito. Il consumo di energia aumenta. Il pannello delle informazioni indica se la funzione è attiva"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Se il colore del contenuto è simile a quello dello sfondo selezionato, viene usato automaticamente uno sfondo contrastante"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "La tabella è lunga; {n|# altra riga non mostrata|altre # righe non most
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "I formati di PowerPoint 3.0 e versioni precedenti non sono supportati"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|# oggetto esterno alle tabelle non mostrato|# oggetti esterni alle tabelle non mostrati}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "I file di progetto OPJU di Origin 2018 e versioni successive non sono ancora supportati"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Registro dei risultati"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|# curva non mostrata|# curve non mostrate}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Il tipo di scala di alcuni assi non è supportato; sono mostrati con scala lineare"

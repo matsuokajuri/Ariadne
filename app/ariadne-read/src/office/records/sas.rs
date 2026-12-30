@@ -459,7 +459,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
     if gone > 0 {
         what.push(tf!("另有 {n} 行已标为删除", n = gone));
     }
-    let torn = (seen < told.rows).then(|| crate::torn().to_owned());
+    let torn = (seen < told.rows).then(|| crate::ended().to_owned());
     let sas = Sas {
         source: Arc::clone(source),
         frame,

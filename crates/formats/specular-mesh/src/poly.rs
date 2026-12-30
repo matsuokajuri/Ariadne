@@ -131,6 +131,47 @@ pub(crate) fn keys_by_angle(p: &Poly, angle: impl Fn(usize) -> (f32, u32)) -> Ve
     keys
 }
 
+/// The smoothing keys of triangles in smoothing groups: two of them that meet at a point are
+/// smooth there when they have a group in common (`group` of a face, a bit for each; 0 is
+/// flat).
+pub(crate) fn keys_by_group(indices: &[u32], group: impl Fn(usize) -> u32) -> Vec<u32> {
+    let mut keys: Vec<u32> = (0..indices.len() as u32).collect();
+    let mut order = keys.clone();
+    order.sort_by_key(|k| indices[*k as usize]);
+    for own in order.chunk_by(|a, b| indices[*a as usize] == indices[*b as usize]) {
+        // Which groups go together, and their key: no two have a group in common.
+        let mut sets: Vec<(u32, u32)> = Vec::new();
+        for (n, k) in own.iter().enumerate() {
+            let bits = group(*k as usize / 3);
+            if bits == 0 {
+                continue;
+            }
+            let (mut all, mut key) = (bits, *k);
+            let mut joined = Vec::new();
+            sets.retain(|(other, to)| {
+                if other & bits == 0 {
+                    return true;
+                }
+                all |= other;
+                key = key.min(*to);
+                joined.push(*to);
+                false
+            });
+            if joined.len() > 1 {
+                for k in &own[..n] {
+                    let k = &mut keys[*k as usize];
+                    if joined.contains(k) {
+                        *k = key;
+                    }
+                }
+            }
+            keys[*k as usize] = key;
+            sets.push((all, key));
+        }
+    }
+    keys
+}
+
 /// Adds `p`, transformed by `xf`, to `b`. Faces with fewer than three corners or a corner
 /// out of range are skipped (noted).
 pub(crate) fn emit(b: &mut Builder, p: &Poly, xf: &Affine) -> Result<()> {

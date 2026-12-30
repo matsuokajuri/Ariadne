@@ -1873,6 +1873,10 @@ msgstr "{name} (fase)"
 msgid "全部曲线"
 msgstr "Semua kurva"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Semua objek dalam file disembunyikan"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Akhiri peragaan slide"
@@ -3169,6 +3173,18 @@ msgstr "Beberapa gradasi tidak ditampilkan"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Mode campuran beberapa bentuk tidak diterapkan"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Peta cahaya tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Data medan terlalu besar; hanya sebagian titik sampel yang ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Data tangkapan gerak; posisi setiap penanda ditampilkan"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Resolusi super video RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Merekonstruksi detail dengan kartu grafis NVIDIA RTX saat video ditampilkan lebih besar. Konsumsi daya meningkat. Panel informasi menunjukkan apakah fitur ini aktif"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Latar belakang yang kontras digunakan secara otomatis jika warna konten mirip dengan latar belakang yang dipilih"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Tabel ini panjang; {n} baris lainnya tidak ditampilkan"
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Format PowerPoint 3.0 dan versi sebelumnya tidak didukung"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n} objek di luar tabel tidak ditampilkan"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "File proyek OPJU dari Origin 2018 dan yang lebih baru belum didukung"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Log hasil"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n} kurva tidak ditampilkan"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Jenis skala beberapa sumbu tidak didukung; ditampilkan dengan skala linear"

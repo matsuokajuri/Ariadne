@@ -983,7 +983,7 @@ fn chart(k: E<'_>) -> Option<String> {
 }
 
 pub fn convert(b: &[u8]) -> Result<Package, DecodeError> {
-    let broken = || crate::told(crate::torn());
+    let broken = crate::broken;
     let text = text(b, MOST).ok_or_else(broken)?;
     let doc = roxmltree::Document::parse(&text).map_err(|_| broken())?;
     let root = doc.root_element();

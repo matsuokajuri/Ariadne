@@ -1873,6 +1873,10 @@ msgstr "{name} (الطور)"
 msgid "全部曲线"
 msgstr "جميع المنحنيات"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "جميع العناصر في الملف مخفية"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "إنهاء عرض الشرائح"
@@ -3169,6 +3173,18 @@ msgstr "بعض التدرجات اللونية غير معروضة"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "لم تُطبَّق أوضاع مزج بعض الأشكال"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "لا تُعرض خرائط الإضاءة"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "بيانات التضاريس كبيرة جدًا؛ يُعرض جزء من نقاط العينات فقط"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "بيانات التقاط الحركة؛ تُعرض مواضع نقاط العلامات"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "الدقة الفائقة لفيديو RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "تعيد بطاقة NVIDIA RTX بناء التفاصيل عند تكبير الفيديو، ويزداد معها استهلاك الطاقة. تعرض لوحة المعلومات ما إذا كان الخيار ساريًا"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "تُستخدم خلفية متباينة تلقائيًا عندما يكون لون المحتوى قريبًا من لون الخلفية المحددة"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "الجدول طويل؛ {n|لم يُعرض صف واحد متبقٍّ|ل
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "تنسيقات PowerPoint 3.0 والإصدارات الأقدم غير مدعومة"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|لم يُعرض كائن واحد خارج الجداول|لم يُعرض كائنان خارج الجداول|لم تُعرض # كائنات خارج الجداول|لم يُعرض # كائنًا خارج الجداول|لم يُعرض # كائن خارج الجداول}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "ملفات مشاريع OPJU من Origin 2018 والإصدارات الأحدث غير مدعومة بعد"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "سجل النتائج"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|لم يُعرض منحنى واحد|لم يُعرض منحنيان|لم تُعرض # منحنيات|لم يُعرض # منحنى|لم يُعرض # منحنى}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "أنواع التدريج لبعض المحاور غير مدعومة؛ عُرضت بتدريج خطي"

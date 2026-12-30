@@ -345,7 +345,8 @@ impl Reader {
                     self.end(layer, p, "ENDLINESHAPE", last, second);
                 }
             }
-            7 => self.shape(layer, p, polygon(&points(p))),
+            // A blanket, which gives rules to the nets below, is a polygon too.
+            7 | 225 => self.shape(layer, p, polygon(&points(p))),
             8 => {
                 let r = p.whole("RADIUS").abs();
                 let up = match p.get("SECONDARYRADIUS") {
@@ -382,7 +383,8 @@ impl Reader {
                 let path = through(&[spot(p), corner(p)]);
                 self.dashed(layer, color, path, width(p), dash(p));
             }
-            14 => {
+            // And a mask over what is not compiled a rectangle.
+            14 | 211 => {
                 let r = Rect::from_points(spot(p), corner(p));
                 self.shape(layer, p, r.to_path(TOLERANCE));
             }

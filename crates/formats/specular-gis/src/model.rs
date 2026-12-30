@@ -429,6 +429,32 @@ impl Dataset {
         b
     }
 
+    /// The page of a view of it: the extent and a little around it, so that marks at its
+    /// edge are seen whole and one lone point is in the middle. Pictures are shown as they
+    /// are. Layers not shown at first are on the page too, to be seen when they are shown.
+    pub fn view(&self) -> Option<[f64; 4]> {
+        let mut b = self.extent()?;
+        if let Some(a) = self.bounds() {
+            b = [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[2].max(b[2]),
+                a[3].max(b[3]),
+            ];
+        }
+        let [x0, y0, x1, y1] = b;
+        if !self.overlays.is_empty() {
+            return Some([x0, y0, x1, y1]);
+        }
+        let more = match 0.015 * (x1 - x0).max(y1 - y0) {
+            m if m > 0.0 => m,
+            // Degrees or metres.
+            _ if x0.abs() <= 360.0 && y0.abs() <= 360.0 => 0.01,
+            _ => 100.0,
+        };
+        Some([x0 - more, y0 - more, x1 + more, y1 + more])
+    }
+
     pub fn warn(&mut self, w: impl Into<String>) {
         let w = w.into();
         if !self.warnings.contains(&w) && self.warnings.len() < 32 {

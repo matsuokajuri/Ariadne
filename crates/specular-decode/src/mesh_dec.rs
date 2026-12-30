@@ -71,6 +71,15 @@ pub fn format_of(f: MeshFormat) -> Format {
         MeshFormat::Psk => Format::Psk,
         MeshFormat::B3d => Format::B3d,
         MeshFormat::Mdx => Format::Mdx,
+        MeshFormat::Ase => Format::Ase,
+        MeshFormat::OpenGex => Format::OpenGex,
+        MeshFormat::Nff => Format::Nff,
+        MeshFormat::Irr => Format::Irr,
+        MeshFormat::Quick3d => Format::Quick3d,
+        MeshFormat::Cob => Format::Cob,
+        MeshFormat::Terragen => Format::Terragen,
+        MeshFormat::Csm => Format::Csm,
+        MeshFormat::LwScene => Format::LwScene,
     }
 }
 
@@ -109,6 +118,13 @@ impl Decoder for MeshDecoder {
                 | MeshFormat::Psk
                 | MeshFormat::B3d
                 | MeshFormat::Mdx
+                | MeshFormat::Ase
+                | MeshFormat::OpenGex
+                | MeshFormat::Quick3d
+                | MeshFormat::Cob
+                | MeshFormat::Terragen
+                | MeshFormat::Csm
+                | MeshFormat::LwScene
         ) && MeshFormat::sniff(head) == Some(self.0)
     }
     fn extensions(&self) -> &'static [&'static str] {

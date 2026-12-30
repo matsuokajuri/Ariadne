@@ -1873,6 +1873,10 @@ msgstr "{name}（相位）"
 msgid "全部曲线"
 msgstr "全部曲線"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "檔案中的物件均已設為隱藏"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "結束放映"
@@ -3169,6 +3173,18 @@ msgstr "部分漸層未顯示"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "部分圖形的混合模式未套用"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "光照貼圖未顯示"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "地形資料過大，僅顯示部分取樣點"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "動作捕捉資料，顯示各標記點的位置"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "RTX 影片超解析度"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "放大播放影片時由 NVIDIA RTX 顯示卡重建細節，耗電量會隨之增加。是否生效可在資訊面板中查看"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "內容與所選背景顏色相近時，自動改用對比明顯的背景"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "表格較長，其餘 {n} 列未顯示"
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "不支援 PowerPoint 3.0 及更早版本的格式"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "表格以外的 {n} 個物件未顯示"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "尚不支援 Origin 2018 及更新版本的 OPJU 專案檔"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "結果記錄"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n} 條曲線未顯示"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "部分座標軸的刻度類型不受支援，已按線性刻度顯示"

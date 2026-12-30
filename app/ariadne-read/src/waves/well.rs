@@ -439,7 +439,7 @@ impl Pages for Log {
     fn torn(&self) -> Vec<String> {
         let short = self.own.short;
         short
-            .then(|| crate::torn().to_owned())
+            .then(|| crate::ended().to_owned())
             .into_iter()
             .collect()
     }

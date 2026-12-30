@@ -1873,6 +1873,10 @@ msgstr "{name} (phase)"
 msgid "全部曲线"
 msgstr "All curves"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "All objects in the file are hidden"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "End slide show"
@@ -3169,6 +3173,18 @@ msgstr "Some gradients are not shown"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "The blend modes of some shapes are not applied"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Light maps are not shown"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "The terrain is too large; only some of its sample points are shown"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Motion capture data; the positions of the markers are shown"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "RTX Video Super Resolution"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Reconstructs detail with an NVIDIA RTX graphics card when a video is shown enlarged. Uses more power. The information panel shows whether it is in effect"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "A contrasting background is used automatically when the content is close in color to the selected one"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "The table is long; {n|# more row is|# more rows are} not shown"
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "The formats of PowerPoint 3.0 and earlier are not supported"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|# object outside the tables is|# objects outside the tables are} not shown"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "OPJU project files of Origin 2018 and later are not supported yet"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Results log"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|# curve is|# curves are} not shown"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "The scale type of some axes is not supported; they are shown with a linear scale"

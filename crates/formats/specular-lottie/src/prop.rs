@@ -9,7 +9,7 @@ use serde_json::Value;
 use specular_drawpage::kurbo::{CubicBez, ParamCurve, ParamCurveArclen};
 use specular_drawpage::{Affine, BezPath, Point};
 
-use crate::expr::{Around, Expr, Motion};
+use crate::expr::{Around, Expr, Got, Motion, Times};
 
 /// Easing: the control points out of a key and into the next, x1, y1, x2, y2.
 pub(crate) type Ease = [f64; 4];
@@ -58,7 +58,7 @@ impl Reader<'_> {
         if text.trim().is_empty() {
             return None;
         }
-        let e = Expr::parse(text, &self.around)
+        let e = Expr::parse(text, &self.around, v)
             .filter(|e| e.at(m, 0.0).is_some() && e.at(m, self.around.duration / 2.0).is_some());
         if e.is_none() {
             self.note("expressions");
@@ -76,8 +76,7 @@ impl Reader<'_> {
 
     pub fn path(&self, v: Option<&Value>) -> PathProp {
         let p = PathProp::parse(v);
-        let times = Times(p.times());
-        match v.and_then(|v| self.told(v, &times)) {
+        match v.and_then(|v| self.told(v, &Times(&p))) {
             Some(e) => PathProp::Told(Box::new(p), e),
             None => p,
         }
@@ -173,7 +172,10 @@ impl Prop {
     pub fn at(&self, t: f64) -> Vec<f64> {
         match self {
             Prop::Fixed(v) => v.clone(),
-            Prop::Told(p, e) => e.at(&**p, t).unwrap_or_else(|| p.at(t)),
+            Prop::Told(p, e) => match e.at(&**p, t) {
+                Some(Got::Numbers(v)) => v,
+                _ => p.at(t),
+            },
             Prop::Keys(keys) => {
                 let (a, b, f) = match segment(keys, t, |k| k.t) {
                     Segment::Before => return keys[0].s.clone(),
@@ -485,20 +487,8 @@ pub(crate) struct PathKey {
 pub(crate) enum PathProp {
     Fixed(Bez),
     Keys(Vec<PathKey>),
-    /// An expression that says which time's path to take.
+    /// An expression that gives a path, or says which time's to take.
     Told(Box<PathProp>, Expr),
-}
-
-/// A path's keys, its value at each time the time itself.
-struct Times(Vec<f64>);
-
-impl Motion for Times {
-    fn value(&self, t: f64) -> Vec<f64> {
-        vec![t]
-    }
-    fn keys(&self) -> Vec<f64> {
-        self.0.clone()
-    }
 }
 
 impl PathProp {
@@ -553,7 +543,7 @@ impl PathProp {
         }
     }
 
-    fn times(&self) -> Vec<f64> {
+    pub fn times(&self) -> Vec<f64> {
         match self {
             PathProp::Fixed(_) => Vec::new(),
             PathProp::Keys(k) => k.iter().map(|k| k.t).collect(),
@@ -564,10 +554,11 @@ impl PathProp {
     pub fn at(&self, t: f64) -> Bez {
         match self {
             PathProp::Fixed(b) => b.clone(),
-            PathProp::Told(p, e) => {
-                let to = e.at(&Times(p.times()), t).and_then(|v| v.first().copied());
-                p.at(to.unwrap_or(t))
-            }
+            PathProp::Told(p, e) => match e.at(&Times(p), t) {
+                Some(Got::Path(b)) => b,
+                Some(Got::Numbers(v)) => p.at(v.first().copied().unwrap_or(t)),
+                None => p.at(t),
+            },
             PathProp::Keys(keys) => match segment(keys, t, |k| k.t) {
                 Segment::Before => keys[0].s.clone(),
                 Segment::After => {

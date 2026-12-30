@@ -39,7 +39,7 @@ pub use render::frame_page;
 
 use cut::How;
 use effect::Effect;
-use expr::{Around, Control};
+use expr::{Around, Doc};
 use film::Film;
 use prop::{PathProp, Prop, Reader};
 use text::{Fonts, Text};
@@ -545,42 +545,19 @@ pub(crate) fn parse_items(v: Option<&Value>, depth: usize, rd: &Reader) -> Vec<I
     out
 }
 
-/// The effects of a layer as its expressions see them.
-fn controls(v: Option<&Value>) -> Vec<Control> {
-    let names =
-        |v: &Value| ["nm", "mn"].map(|k| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned());
-    v.and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .map(|e| Control {
-            names: names(e),
-            values: e
-                .get("ef")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .map(|p| (names(p), Prop::parse(p.get("v"), &[0.0])))
-                .collect(),
-        })
-        .collect()
-}
-
 fn parse_layers(v: Option<&Value>, around: &Around, notes: &RefCell<Vec<String>>) -> Vec<Layer> {
     let Some(Value::Array(layers)) = v else {
         return Vec::new();
     };
     let mut out = Vec::with_capacity(layers.len());
-    for l in layers {
+    for (i, l) in layers.iter().enumerate() {
         let g = |k: &str| l.get(k);
         let num = |k: &str, d: f64| g(k).and_then(Value::as_f64).unwrap_or(d);
         let text = |k: &str| g(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let on = |k: &str| g(k).and_then(|v| v.as_i64().or(v.as_bool().map(i64::from))) == Some(1);
         let rd = &Reader {
             around: Arc::new(Around {
-                times: (num("ip", 0.0), num("op", around.duration), num("st", 0.0)),
-                index: num("ind", 0.0),
-                name: text("nm"),
-                controls: controls(g("ef")),
+                layer: i,
                 ..around.clone()
             }),
             notes,
@@ -763,7 +740,11 @@ pub fn open_json(
     if let Some(Value::Object(slots)) = v.get("slots").cloned() {
         fill_slots(&mut v, &slots);
     }
+    // Expressions reach for anything in the file, so it stays with them.
+    let doc = Arc::new(Doc::new(v));
+    let v = &doc.json;
     let around = Around {
+        doc: Arc::clone(&doc),
         frame_rate: fr,
         size: (w, h),
         duration: op - ip,
@@ -773,12 +754,8 @@ pub fn open_json(
     let mut precomps = HashMap::new();
     let mut pics = HashMap::new();
     let mut missing = 0;
-    for a in v
-        .get("assets")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
+    let assets = v.get("assets").and_then(Value::as_array);
+    for (n, a) in assets.into_iter().flatten().enumerate() {
         let Some(id) = a.get("id").and_then(Value::as_str) else {
             continue;
         };
@@ -790,6 +767,10 @@ pub fn open_json(
             continue;
         }
         if let Some(l) = a.get("layers") {
+            let around = Around {
+                asset: Some(n),
+                ..around.clone()
+            };
             precomps.insert(id.to_owned(), parse_layers(Some(l), &around, &notes));
             continue;
         }
@@ -819,7 +800,7 @@ pub fn open_json(
     }
     let layers = parse_layers(v.get("layers"), &around, &notes);
     let fonts = Fonts::read(
-        &v,
+        v,
         &Reader {
             around: Arc::new(around),
             notes: &notes,

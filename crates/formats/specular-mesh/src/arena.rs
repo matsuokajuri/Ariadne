@@ -125,14 +125,18 @@ pub(crate) fn read_md5(d: &[u8], resolver: &dyn Resolver, limits: &Limits) -> Re
                 }
                 // The shader is a name in the game's scripts; the picture is often called the
                 // same, or that and `_d`.
-                let plain = skins.named(&shader, &mut b);
+                let mut named = |n: &str, b: &mut Builder| match shader.is_empty() {
+                    true => None,
+                    false => skins.named(n, b),
+                };
+                let plain = named(&shader, &mut b);
                 let there = |t: &Option<u32>, b: &Builder| {
                     t.is_some_and(|t| matches!(b.images[t as usize], ImageData::Bytes { .. }))
                 };
                 let t = match there(&plain, &b) {
                     true => plain,
                     false => {
-                        let d = skins.named(&format!("{shader}_d"), &mut b);
+                        let d = named(&format!("{shader}_d"), &mut b);
                         if there(&d, &b) { d } else { plain }
                     }
                 };

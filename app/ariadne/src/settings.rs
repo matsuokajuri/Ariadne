@@ -305,6 +305,18 @@ pub const BACKDROPS: [u32; 6] = [0xf2f2f2, 0xffffff, 0x3a3a3a, 0x000000, 0, 0];
 pub const CHECKER: u8 = 4;
 pub const NOTHING: u8 = 5;
 
+/// 透明的地方垫什么颜色；`light` 是看得见的内容几乎全是浅色或深色。
+/// 选的颜色和内容分不开的，换成深浅相反的。
+pub fn under(backdrop: u8, light: Option<bool>) -> Option<u32> {
+    let i = match (backdrop, light) {
+        (CHECKER | NOTHING, _) => return None,
+        (0 | 1, Some(true)) => 2,
+        (2 | 3, Some(false)) => 0,
+        (i, _) => i.min(3),
+    };
+    Some(BACKDROPS[usize::from(i)])
+}
+
 fn at<T: Copy>(list: &[T], i: u8) -> T {
     list[usize::from(i).min(list.len() - 1)]
 }
@@ -1339,7 +1351,7 @@ pub const TABS: &[Tab] = &[
                     row(
                         "backdrop",
                         key!("透明区域的背景"),
-                        Key(""),
+                        key!("内容与所选背景颜色相近时，自动改用对比明显的背景"),
                         Pick(
                             &[
                                 key!("浅灰"),
@@ -1686,6 +1698,22 @@ mod tests {
         ] {
             assert_eq!(names(id), n, "{id}");
         }
+        assert_eq!(
+            [
+                under(0, None),
+                under(0, Some(true)),
+                under(3, Some(false)),
+                under(3, Some(true)),
+                under(CHECKER, Some(true)),
+            ],
+            [
+                Some(0xf2f2f2),
+                Some(0x3a3a3a),
+                Some(0xf2f2f2),
+                Some(0),
+                None
+            ]
+        );
         let s = Settings::default();
         assert_eq!(s.clone().tidied(), s);
         assert_eq!(s.step().as_secs(), 5);

@@ -1873,6 +1873,10 @@ msgstr "{name} (faza)"
 msgid "全部曲线"
 msgstr "Wszystkie krzywe"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Wszystkie obiekty w pliku są ukryte"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Zakończ pokaz slajdów"
@@ -3169,6 +3173,18 @@ msgstr "Niektóre gradienty nie są wyświetlane"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Tryby mieszania niektórych kształtów nie są stosowane"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Mapy oświetlenia nie są wyświetlane"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Dane terenu są zbyt duże; wyświetlana jest tylko część punktów pomiarowych"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Dane przechwytywania ruchu; wyświetlane są położenia znaczników"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "Superrozdzielczość wideo RTX"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Odtwarza szczegóły za pomocą karty graficznej NVIDIA RTX, gdy wideo jest wyświetlane w powiększeniu. Zwiększa zużycie energii. Panel informacji pokazuje, czy funkcja działa"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Gdy kolor zawartości jest zbliżony do wybranego tła, automatycznie używane jest tło kontrastowe"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Tabela jest długa; nie pokazano {n|# kolejnego wiersza|# kolejnych wier
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Formaty programu PowerPoint 3.0 i starszych wersji nie są obsługiwane"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "Nie pokazano {n|# obiektu spoza tabel|# obiektów spoza tabel|# obiektów spoza tabel}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Pliki projektów OPJU z programu Origin 2018 i nowszych nie są jeszcze obsługiwane"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Dziennik wyników"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "Nie pokazano {n|# krzywej|# krzywych|# krzywych}"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Rodzaj skali niektórych osi nie jest obsługiwany; pokazano je w skali liniowej"

@@ -54,6 +54,11 @@ pub(crate) fn rest_after_keyword(line: &[u8]) -> &[u8] {
     }
 }
 
+/// A whole file of text, in whatever character set.
+pub(crate) fn whole(bytes: &[u8]) -> String {
+    specular_subs::charset::decode(bytes, None, None).0
+}
+
 /// Lossy UTF-8 for names.
 pub(crate) fn string(tok: &[u8]) -> String {
     specular_subs::charset::name(tok)

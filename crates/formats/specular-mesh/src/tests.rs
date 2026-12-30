@@ -103,6 +103,16 @@ fn stl_binary_starting_with_solid_is_binary() {
     assert_eq!(m.triangle_count(), 12);
 }
 
+/// Windows opens lists of certificates with the same extension.
+#[test]
+fn other_files_are_not_stl() {
+    let b: Vec<u8> = (0..4000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    let b = [&[0x30, 0x82, 0x0F, 0x9C, 6, 9][..], &b].concat();
+    assert!(read(MeshFormat::Stl, &b, &NoResolver, &Limits::default()).is_err());
+}
+
 #[test]
 fn stl_colours_viscam() {
     let mut b = fixtures::stl_binary(1.0);
@@ -362,6 +372,31 @@ fn glb_container() {
     assert_eq!(MeshFormat::sniff(&b), Some(MeshFormat::Glb));
     let m = read_ok(MeshFormat::Glb, &b, &NoResolver);
     check_two_cubes(&m);
+}
+
+/// A node that is not to be seen, and what hangs on it.
+#[test]
+fn gltf_hidden_nodes() {
+    let bytes = [[0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let bytes: Vec<u8> = bytes
+        .iter()
+        .flatten()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    let bytes: String = bytes.iter().map(|b| format!("%{b:02x}")).collect();
+    let doc = format!(
+        r#"{{"asset":{{"version":"2.0"}},"extensionsRequired":["KHR_node_visibility"],
+        "buffers":[{{"byteLength":36,"uri":"data:application/octet-stream,{bytes}"}}],
+        "bufferViews":[{{"buffer":0,"byteLength":36}}],
+        "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}}],
+        "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}}}}]}}],
+        "nodes":[{{"mesh":0}},{{"mesh":0,"children":[2],
+            "extensions":{{"KHR_node_visibility":{{"visible":false}}}}}},{{"mesh":0}}],
+        "scenes":[{{"nodes":[0,1]}}]}}"#
+    );
+    let m = read_ok(MeshFormat::Gltf, doc.as_bytes(), &NoResolver);
+    assert_eq!(m.triangle_count(), 1);
+    assert_eq!(m.notes, ["1 hidden objects are not shown"]);
 }
 
 #[test]

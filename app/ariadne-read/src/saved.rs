@@ -152,7 +152,7 @@ pub fn open_maff(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     let s = web::open_saved(source, &made)?;
     if torn {
         let mut told = crate::remarks::of(&*s);
-        told.push(crate::torn().to_owned());
+        told.push(crate::ended().to_owned());
         crate::remarks::put(s.source(), told);
     }
     Ok(s)

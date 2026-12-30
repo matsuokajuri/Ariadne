@@ -1229,6 +1229,11 @@ impl Surface {
             } else {
                 [x / aa * 0.5, y / bb * 0.5]
             };
+            // Next to a pole a step round it means nothing and comes out as large as it likes.
+            let step = [0, 1].map(|a| match self.period(a) {
+                Some(p) => step[a].clamp(-0.25 * p, 0.25 * p),
+                None => step[a],
+            });
             let mut k = 1.0;
             let mut moved = false;
             for _ in 0..8 {

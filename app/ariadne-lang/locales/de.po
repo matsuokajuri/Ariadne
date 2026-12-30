@@ -1873,6 +1873,10 @@ msgstr "{name} (Phase)"
 msgid "全部曲线"
 msgstr "Alle Kurven"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "Alle Objekte in der Datei sind ausgeblendet"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "Diashow beenden"
@@ -3169,6 +3173,18 @@ msgstr "Einige Farbverläufe werden nicht angezeigt"
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "Die Füllmethoden einiger Formen werden nicht angewendet"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "Lightmaps werden nicht angezeigt"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "Die Geländedaten sind zu umfangreich; nur ein Teil der Messpunkte wird angezeigt"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "Motion-Capture-Daten; angezeigt werden die Positionen der Marker"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "RTX-Videohochskalierung"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "Rekonstruiert Details mit einer NVIDIA-RTX-Grafikkarte, wenn ein Video vergrößert wiedergegeben wird. Der Energieverbrauch steigt. Ob die Funktion wirksam ist, steht im Informationsbereich"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "Ähnelt die Farbe des Inhalts dem gewählten Hintergrund, wird automatisch ein kontrastreicher Hintergrund verwendet"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "Die Tabelle ist lang; {n|# weitere Zeile wird|# weitere Zeilen werden} n
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "Die Formate von PowerPoint 3.0 und älter werden nicht unterstützt"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "{n|# Objekt außerhalb der Tabellen wird|# Objekte außerhalb der Tabellen werden} nicht angezeigt"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "OPJU-Projektdateien aus Origin 2018 und höher werden noch nicht unterstützt"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "Ergebnisprotokoll"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|# Kurve wird|# Kurven werden} nicht angezeigt"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "Die Skalierung einiger Achsen wird nicht unterstützt; sie werden linear dargestellt"

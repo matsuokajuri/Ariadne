@@ -60,7 +60,7 @@ fn list(
                 out.text.truncate(len);
                 told = Some(match out.full {
                     true => t!("文件内容过多，未全部列出"),
-                    false => crate::torn(),
+                    false => t!("文件不完整或已损坏"),
                 });
                 break;
             }

@@ -1,7 +1,8 @@
 //! Draco-compressed triangle meshes (bitstream 2.2, what `KHR_draco_mesh_compression` asks
-//! for; also files of their own, `.drc`) and points kept in order, written from the published bitstream specification: the sequential and the
-//! edgebreaker connectivity (standard and valence-coded), rANS symbols, and the prediction
-//! schemes with their transforms.
+//! for; also files of their own, `.drc`, from version 1.1 on) and points, in order or sorted
+//! into a k-d tree. Written from the published bitstream specification: the sequential and
+//! the edgebreaker connectivity (standard, predicted and valence-coded), rANS symbols, and
+//! the prediction schemes with their transforms.
 //!
 //! Counts in the file are only believed as far as the bytes behind them could supply, and
 //! every walk over the connectivity is bounded, so a damaged file ends in an error.
@@ -11,6 +12,8 @@ use std::collections::HashMap;
 use crate::builder::Builder;
 use crate::strokes::PLAIN;
 use crate::{Error, Limits, Result, Up};
+
+mod sorted;
 
 /// What an attribute is, from the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,24 +49,30 @@ fn bad(what: &str) -> Error {
 }
 
 pub(crate) fn decode(bytes: &[u8], limits: &Limits) -> Result<Model> {
-    let mut r = Reader { b: bytes, at: 0 };
+    let mut r = Reader {
+        b: bytes,
+        at: 0,
+        version: (0, 0),
+    };
     if r.take(5)? != b"DRACO" {
         return Err(bad("no signature"));
     }
     let (major, minor) = (r.u8()?, r.u8()?);
     let (shape, method) = (r.u8()?, r.u8()?);
     let flags = r.u16()?;
+    r.version = (major, minor);
     // Files of points count on their own.
-    if major != 2 || minor != 2 && !(shape == 0 && minor == 3) {
+    let last = if shape == 0 { 3 } else { 2 };
+    if !matches!(major, 1 | 2) || major == 2 && minor > last {
         return Err(Error::Unsupported(format!(
             "Draco bitstream version {major}.{minor}"
         )));
     }
-    if flags & 0x8000 != 0 {
+    if flags & 0x8000 != 0 && !r.before(1, 3) {
         skip_metadata(&mut r)?;
     }
     match method {
-        0 if shape == 0 => {
+        0 | 1 if shape == 0 => {
             let n = usize::try_from(r.i32()?).map_err(|_| bad("a size out of range"))?;
             if n > limits.max_vertices {
                 return Err(Error::TooLarge("Draco points".into()));
@@ -72,9 +81,15 @@ pub(crate) fn decode(bytes: &[u8], limits: &Limits) -> Result<Model> {
             if n / 4096 > r.left() {
                 return Err(bad("counts that do not fit together"));
             }
-            plain(&mut r, n, Vec::new())
+            match method {
+                0 => plain(&mut r, n, Vec::new()),
+                _ if r.before(2, 3) => {
+                    Err(Error::Unsupported("early sorted Draco point clouds".into()))
+                }
+                _ => sorted::read(&mut r, n),
+            }
         }
-        _ if shape != 1 => Err(Error::Unsupported("sorted Draco point clouds".into())),
+        m if shape != 1 => Err(Error::Unsupported(format!("Draco encoding method {m}"))),
         0 => sequential(&mut r, limits),
         1 => edgebreaker(&mut r, limits),
         m => Err(Error::Unsupported(format!("Draco encoding method {m}"))),
@@ -82,7 +97,7 @@ pub(crate) fn decode(bytes: &[u8], limits: &Limits) -> Result<Model> {
 }
 
 pub(crate) fn is(head: &[u8]) -> bool {
-    head.starts_with(b"DRACO\x02")
+    head.starts_with(b"DRACO\x02") || head.starts_with(b"DRACO\x01")
 }
 
 /// A `.drc` file.
@@ -137,9 +152,15 @@ pub(crate) fn read(bytes: &[u8], limits: &Limits) -> Result<crate::Mesh> {
 struct Reader<'a> {
     b: &'a [u8],
     at: usize,
+    version: (u8, u8),
 }
 
 impl<'a> Reader<'a> {
+    /// The file is of an earlier version.
+    fn before(&self, major: u8, minor: u8) -> bool {
+        self.version < (major, minor)
+    }
+
     fn left(&self) -> usize {
         self.b.len() - self.at
     }
@@ -190,6 +211,35 @@ impl<'a> Reader<'a> {
         u32::try_from(v)
             .map(|v| v as usize)
             .map_err(|_| bad("a count out of range"))
+    }
+
+    /// A number that had four bytes before this version.
+    fn count_since(&mut self, major: u8, minor: u8) -> Result<usize> {
+        if self.before(major, minor) {
+            Ok(self.i32()? as u32 as usize)
+        } else {
+            self.count()
+        }
+    }
+
+    /// The length of what follows, which had eight bytes before this version.
+    fn long_since(&mut self, major: u8, minor: u8) -> Result<usize> {
+        let v = if self.before(major, minor) {
+            let (low, high) = (self.i32()? as u32, self.i32()? as u32);
+            u64::from(high) << 32 | u64::from(low)
+        } else {
+            self.varint()?
+        };
+        usize::try_from(v).map_err(|_| bad("a size out of range"))
+    }
+
+    /// Bits with their length before them.
+    fn bits(&mut self) -> Result<Bits<'a>> {
+        let n = self.long_since(2, 2)?;
+        Ok(Bits {
+            b: self.take(n)?,
+            at: 0,
+        })
     }
 }
 
@@ -272,7 +322,7 @@ impl<'a> RBits<'a> {
 
     fn new(r: &mut Reader<'a>) -> Result<RBits<'a>> {
         let zero = u32::from(r.u8()?);
-        let n = r.count()?;
+        let n = r.count_since(2, 2)?;
         let b = r.take(n)?;
         let (state, at) = ans_start(b, Self::BASE, false)?;
         Ok(RBits {
@@ -316,7 +366,7 @@ impl<'a> RSymbols<'a> {
     fn new(r: &mut Reader<'a>, bit_length: u32) -> Result<RSymbols<'a>> {
         let bits = (3 * bit_length / 2).clamp(12, 20);
         let range = 1u32 << bits;
-        let n = r.count()?;
+        let n = r.count_since(2, 0)?;
         // A byte covers at most 64 symbols that never occur.
         if n / 64 > r.left() {
             return Err(bad("too many symbols"));
@@ -355,7 +405,7 @@ impl<'a> RSymbols<'a> {
                 return Err(bad("probabilities do not add up"));
             }
         }
-        let long = usize::try_from(r.varint()?).map_err(|_| bad("a size out of range"))?;
+        let long = r.long_since(2, 0)?;
         let b = r.take(long)?;
         let (state, at) = if n > 0 {
             ans_start(b, range * 4, true)?
@@ -619,11 +669,21 @@ impl<'a> Seamed<'a> {
 /// How the triangles were taken off the mesh, in the order they are put back.
 enum Walk<'a> {
     Plain(Bits<'a>),
+    /// With a guess at the next triangle, which may be right.
+    Guessed {
+        bits: Bits<'a>,
+        right: RBits<'a>,
+        valence: Vec<i32>,
+        guess: Option<u32>,
+        last: u32,
+    },
     /// Coded by how many triangles meet at the vertex being worked on.
     Valence {
         valence: Vec<i32>,
         /// Symbols of each valence, taken from the back.
         by: [Vec<u32>; 6],
+        /// Those without one, in early files.
+        first: Option<Bits<'a>>,
         context: Option<usize>,
         last: u32,
     },
@@ -635,20 +695,43 @@ const L: u32 = 3;
 const R: u32 = 5;
 const E: u32 = 7;
 
+/// A triangle written as it is.
+fn written(bits: &mut Bits<'_>) -> Result<u32> {
+    if bits.get(1)? == 0 {
+        return Ok(C);
+    }
+    Ok(1 | bits.get(2)? << 1)
+}
+
 impl Walk<'_> {
     fn symbol(&mut self) -> Result<u32> {
         match self {
-            Walk::Plain(bits) => {
-                if bits.get(1)? == 0 {
-                    return Ok(C);
-                }
-                Ok(1 | bits.get(2)? << 1)
+            Walk::Plain(bits) => written(bits),
+            Walk::Guessed {
+                bits,
+                right,
+                guess,
+                last,
+                ..
+            } => {
+                *last = match guess {
+                    Some(g) if right.bit() => *g,
+                    _ => written(bits)?,
+                };
+                Ok(*last)
             }
             Walk::Valence {
-                by, context, last, ..
+                by,
+                context,
+                last,
+                first,
+                ..
             } => {
                 *last = match context {
-                    None => E,
+                    None => match first {
+                        Some(bits) => written(bits)?,
+                        None => E,
+                    },
                     Some(i) => {
                         let s = by[*i].pop();
                         let s = s.ok_or_else(|| bad("the triangles end early"))?;
@@ -663,17 +746,14 @@ impl Walk<'_> {
     }
 
     fn reached(&mut self, t: &Corners, c: u32) {
-        let Walk::Valence {
-            valence,
-            context,
-            last,
-            ..
-        } = self
-        else {
-            return;
+        let (valence, last) = match self {
+            Walk::Plain(_) => return,
+            Walk::Guessed { valence, last, .. } | Walk::Valence { valence, last, .. } => {
+                (valence, *last)
+            }
         };
         let (n, p) = (t.vertex(next(c)), t.vertex(prev(c)));
-        let more: [(u32, i32); 3] = match *last {
+        let more: [(u32, i32); 3] = match last {
             C | S => [(n, 1), (p, 1), (NONE, 0)],
             R => [(t.vertex(c), 1), (n, 1), (p, 2)],
             L => [(t.vertex(c), 1), (n, 2), (p, 1)],
@@ -685,15 +765,36 @@ impl Walk<'_> {
             }
         }
         let now = valence.get(n as usize).copied().unwrap_or(0);
-        *context = Some(now.clamp(2, 7) as usize - 2);
+        match self {
+            Walk::Valence { context, .. } => *context = Some(now.clamp(2, 7) as usize - 2),
+            Walk::Guessed { guess, .. } => {
+                *guess = matches!(last, C | R).then_some(if now < 6 { R } else { C });
+            }
+            Walk::Plain(_) => {}
+        }
     }
 
     fn merged(&mut self, into: u32, from: u32) {
-        if let Walk::Valence { valence, .. } = self {
+        if let Walk::Valence { valence, .. } | Walk::Guessed { valence, .. } = self {
             let more = valence.get(from as usize).copied().unwrap_or(0);
             if let Some(a) = valence.get_mut(into as usize) {
                 *a = a.saturating_add(more);
             }
+        }
+    }
+}
+
+/// Whether each part of the surface starts at a triangle, not at a hole.
+enum Starts<'a> {
+    Plain(Bits<'a>),
+    Coded(RBits<'a>),
+}
+
+impl Starts<'_> {
+    fn bit(&mut self) -> Result<bool> {
+        match self {
+            Starts::Plain(b) => Ok(b.get(1)? == 1),
+            Starts::Coded(b) => Ok(b.bit()),
         }
     }
 }
@@ -704,72 +805,130 @@ struct Split {
     right: bool,
 }
 
+/// Where parts of the surface touch again.
+fn splits(r: &mut Reader<'_>, most: usize) -> Result<Vec<Split>> {
+    let mut events: Vec<Split> = Vec::new();
+    let n = r.count_since(2, 0)?;
+    if n > most || n > r.left() * 8 {
+        return Err(bad("too many splits"));
+    }
+    if r.before(1, 2) {
+        for _ in 0..n {
+            let (split, source) = (r.i32()?, r.i32()?);
+            events.push(Split {
+                source: source as u32 as usize,
+                split: split as u32 as usize,
+                right: r.u8()? & 1 == 1,
+            });
+        }
+    } else {
+        let mut last = 0usize;
+        for _ in 0..n {
+            let source = last + r.count()?;
+            let split = source.checked_sub(r.count()?);
+            let split = split.ok_or_else(|| bad("a split before the start"))?;
+            events.push(Split {
+                source,
+                split,
+                right: false,
+            });
+            last = source;
+        }
+        if n > 0 {
+            let mut bits = Bits {
+                b: &r.b[r.at..],
+                at: 0,
+            };
+            let each = if r.before(2, 2) { 2 } else { 1 };
+            for e in &mut events {
+                e.right = bits.get(each)? & 1 == 1;
+            }
+            r.take((n * each as usize).div_ceil(8))?;
+        }
+    }
+    // Holes were once listed as well, but nothing needs them.
+    if r.before(2, 1) {
+        for _ in 0..r.count_since(2, 0)? {
+            r.count_since(1, 2)?;
+        }
+    }
+    Ok(events)
+}
+
 fn edgebreaker(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
     let kind = r.u8()?;
-    let vertices = r.count()?;
-    let faces = r.count()?;
+    if r.before(2, 2) {
+        // How many vertices are new.
+        r.count_since(2, 0)?;
+    }
+    let vertices = r.count_since(2, 0)?;
+    let faces = r.count_since(2, 0)?;
     let seamed = usize::from(r.u8()?);
-    let count = r.count()?;
-    let splits = r.count()?;
+    let count = r.count_since(2, 0)?;
+    let split = r.count_since(2, 0)?;
     if faces > limits.max_triangles || vertices > limits.max_vertices {
         return Err(Error::TooLarge("Draco mesh".into()));
     }
     // A triangle takes at least a bit of the traversal in the plain coding; in the valence
     // coding a well predicted run takes nearly nothing, but there are never more vertices
     // than corners.
-    if count > faces || splits > count || vertices > faces.saturating_mul(3) {
+    if count > faces || split > count || vertices > faces.saturating_mul(3) {
         return Err(bad("counts that do not fit together"));
     }
     if kind == 0 && count / 8 > r.left() || faces / 4096 > r.left() {
         return Err(bad("more triangles than data"));
     }
-    let mut events: Vec<Split> = Vec::new();
-    let n = r.count()?;
-    if n > count {
-        return Err(bad("too many splits"));
-    }
-    let mut last = 0usize;
-    for _ in 0..n {
-        let source = last + r.count()?;
-        let split = source.checked_sub(r.count()?);
-        let split = split.ok_or_else(|| bad("a split before the start"))?;
-        events.push(Split {
-            source,
-            split,
-            right: false,
-        });
-        last = source;
-    }
-    if n > 0 {
-        let mut bits = Bits {
-            b: &r.b[r.at..],
-            at: 0,
+    // The splits once came after the triangles.
+    let mut after = 0;
+    let events = if r.before(2, 2) {
+        let long = r.count_since(2, 0)?;
+        let mut own = Reader {
+            b: r.b,
+            at: r.at,
+            version: r.version,
         };
-        for e in &mut events {
-            e.right = bits.get(1)? == 1;
-        }
-        r.take(n.div_ceil(8))?;
-    }
-    let plain = match kind {
-        0 => {
-            let n = usize::try_from(r.varint()?).map_err(|_| bad("a size out of range"))?;
-            Some(Bits {
-                b: r.take(n)?,
-                at: 0,
-            })
-        }
-        2 => None,
-        k => return Err(Error::Unsupported(format!("Draco traversal {k}"))),
+        own.take(long)?;
+        let from = own.at;
+        let events = splits(&mut own, count)?;
+        after = own.at - from;
+        events
+    } else {
+        splits(r, count)?
     };
-    let mut starts = RBits::new(r)?;
+    let most = vertices + split;
+    let written = if r.before(2, 2) || kind == 0 {
+        Some(r.bits()?)
+    } else {
+        None
+    };
+    let mut starts = if r.before(2, 2) {
+        Starts::Plain(r.bits()?)
+    } else {
+        Starts::Coded(RBits::new(r)?)
+    };
     let mut seams: Vec<RBits<'_>> = Vec::new();
     for _ in 0..seamed {
         seams.push(RBits::new(r)?);
     }
-    let most = vertices + splits;
-    let mut walk = match plain {
-        Some(bits) => Walk::Plain(bits),
-        None => {
+    let mut walk = match (kind, written) {
+        (0, Some(bits)) => Walk::Plain(bits),
+        (1, Some(bits)) => {
+            r.i32()?;
+            Walk::Guessed {
+                bits,
+                right: RBits::new(r)?,
+                valence: vec![0; most],
+                guess: None,
+                last: E,
+            }
+        }
+        (2, first) => {
+            if r.before(2, 2) {
+                r.count_since(2, 0)?;
+                if r.u8()? != 0 {
+                    return Err(Error::Unsupported("Draco valences of another range".into()));
+                }
+            }
             let mut by: [Vec<u32>; 6] = Default::default();
             for b in &mut by {
                 let n = r.count()?;
@@ -781,11 +940,14 @@ fn edgebreaker(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
             Walk::Valence {
                 valence: vec![0; most],
                 by,
+                first,
                 context: None,
                 last: E,
             }
         }
+        (k, _) => return Err(Error::Unsupported(format!("Draco traversal {k}"))),
     };
+    r.take(after)?;
     let (table, hole) = rebuild(&mut walk, &mut starts, events, count, faces, most, seamed)?;
     let mut cuts: Vec<Vec<u32>> = vec![Vec::new(); seamed];
     if seamed > 0 {
@@ -794,7 +956,7 @@ fn edgebreaker(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
                 let o = table.opposite(c);
                 if o == NONE {
                     cuts.iter_mut().for_each(|s| s.push(c));
-                } else if o / 3 >= first / 3 {
+                } else if o / 3 >= first / 3 || r.before(2, 1) {
                     for (s, bits) in cuts.iter_mut().zip(&mut seams) {
                         if bits.bit() {
                             s.push(c);
@@ -824,7 +986,11 @@ fn edgebreaker(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
     for _ in 0..groups {
         let data = r.u8()? as i8;
         let per_corner = r.u8()? != 0;
-        let by_degree = match r.u8()? {
+        let by_degree = match r.before(1, 2) {
+            true => 0,
+            false => r.u8()?,
+        };
+        let by_degree = match by_degree {
             0 => false,
             1 => true,
             t => return Err(Error::Unsupported(format!("Draco attribute order {t}"))),
@@ -865,7 +1031,7 @@ fn edgebreaker(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
 #[allow(clippy::too_many_arguments)]
 fn rebuild(
     walk: &mut Walk<'_>,
-    starts: &mut RBits<'_>,
+    starts: &mut Starts<'_>,
     mut events: Vec<Split>,
     count: usize,
     faces: usize,
@@ -1000,7 +1166,7 @@ fn rebuild(
     // Where the walk began: at a hole, or at one more triangle.
     let mut made = count;
     while let Some(a) = active.pop() {
-        if !starts.bit() {
+        if !starts.bit()? {
             continue;
         }
         if made >= faces {
@@ -1308,8 +1474,8 @@ impl Order {
 }
 
 fn sequential(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
-    let faces = r.count()?;
-    let points = r.count()?;
+    let faces = r.count_since(2, 2)?;
+    let points = r.count_since(2, 2)?;
     if faces > limits.max_triangles || points > limits.max_vertices {
         return Err(Error::TooLarge("Draco mesh".into()));
     }
@@ -1333,7 +1499,7 @@ fn sequential(r: &mut Reader<'_>, limits: &Limits) -> Result<Model> {
                 .chunks_exact(2)
                 .map(|b| u32::from(u16::from_le_bytes([b[0], b[1]]))),
         ),
-        _ if points < 1 << 21 => {
+        _ if points < 1 << 21 && !r.before(2, 2) => {
             for _ in 0..n {
                 of.push(r.count()? as u32);
             }
@@ -1382,7 +1548,16 @@ struct Spec {
 }
 
 fn attribute_specs(r: &mut Reader<'_>) -> Result<Vec<Spec>> {
-    let n = r.count()?;
+    let mut out = described(r)?;
+    for s in &mut out {
+        s.coding = r.u8()?;
+    }
+    Ok(out)
+}
+
+/// What each attribute is, without how it is coded.
+fn described(r: &mut Reader<'_>) -> Result<Vec<Spec>> {
+    let n = r.count_since(2, 0)?;
     if n > r.left() {
         return Err(bad("too many attributes"));
     }
@@ -1404,19 +1579,21 @@ fn attribute_specs(r: &mut Reader<'_>) -> Result<Vec<Spec>> {
             data,
             comps,
             normalized,
-            id: r.count()? as u32,
+            id: match r.before(1, 3) {
+                true => r.u16()?.into(),
+                false => r.count()? as u32,
+            },
             coding: 0,
         });
-    }
-    for s in &mut out {
-        s.coding = r.u8()?;
     }
     Ok(out)
 }
 
-/// The whole-number positions other attributes are predicted from.
+/// The positions other attributes are predicted from: whole numbers, but in early files what
+/// they stand for.
 struct Positions {
     values: Vec<i32>,
+    real: Vec<f32>,
     of_point: Vec<u32>,
 }
 
@@ -1427,6 +1604,68 @@ impl Positions {
             let v = i.checked_mul(3).and_then(|i| self.values.get(i + k));
             v.map_or(0, |v| i64::from(*v))
         })
+    }
+
+    fn real(&self, point: u32) -> [f32; 3] {
+        if self.real.is_empty() {
+            return self.at(point).map(|v| v as f32);
+        }
+        let i = get(&self.of_point, point) as usize;
+        [0, 1, 2].map(|k| {
+            let v = i.checked_mul(3).and_then(|i| self.real.get(i + k));
+            v.copied().unwrap_or(0.0)
+        })
+    }
+}
+
+/// What makes real numbers of whole ones.
+enum Scale {
+    None,
+    Range { low: Vec<f32>, step: f32 },
+    Direction { most: f32 },
+}
+
+impl Scale {
+    fn read(r: &mut Reader<'_>, coding: u8, comps: usize) -> Result<Scale> {
+        Ok(match coding {
+            2 => {
+                let low: Vec<f32> = (0..comps).map(|_| r.f32()).collect::<Result<_>>()?;
+                let range = r.f32()?;
+                let bits = r.u8()?;
+                if !(1..=30).contains(&bits) {
+                    return Err(bad("a precision out of range"));
+                }
+                let step = range / ((1u32 << bits) - 1) as f32;
+                Scale::Range { low, step }
+            }
+            3 => {
+                let bits = r.u8()?;
+                if !(2..=30).contains(&bits) {
+                    return Err(bad("a precision out of range"));
+                }
+                Scale::Direction {
+                    most: ((1u32 << bits) - 2) as f32,
+                }
+            }
+            _ => Scale::None,
+        })
+    }
+
+    fn put(&self, v: &[i32], data: u8) -> Vec<f32> {
+        match self {
+            Scale::None => v.iter().map(|&v| cast(v, data)).collect(),
+            Scale::Range { low, step } => v
+                .iter()
+                .enumerate()
+                .map(|(i, &v)| v as f32 * step + low[i % low.len()])
+                .collect(),
+            Scale::Direction { most } => {
+                let to = |v: i32| v as f32 * (2.0 / most) - 1.0;
+                v.chunks_exact(2)
+                    .flat_map(|c| unfolded(to(c[0]), to(c[1])))
+                    .collect()
+            }
+        }
     }
 }
 
@@ -1452,71 +1691,48 @@ fn attributes(
     out: &mut Vec<Attribute>,
 ) -> Result<()> {
     let n = order.points.len();
+    // Early files say what the whole numbers stand for before them, later ones after all.
+    let early = r.before(2, 0);
     enum Got {
-        Whole(Vec<i32>, usize),
-        Raw(Vec<f32>),
+        Whole(Vec<i32>),
+        Real(Vec<f32>),
     }
     let mut got = Vec::new();
     for s in &specs {
         got.push(match s.coding {
-            0 => Got::Raw(raw(r, s, n)?),
+            0 => Got::Real(raw(r, s, n)?),
             1..=3 => {
                 let comps = if s.coding == 3 { 2 } else { s.comps };
-                let v = whole(r, n, comps, order, mesh, positions.as_ref())?;
+                let (v, scale) = whole(r, n, (comps, s.coding), order, mesh, positions.as_ref())?;
+                let real = scale.map(|scale| scale.put(&v, s.data));
                 if s.kind == Kind::Position && comps == 3 && positions.is_none() {
                     *positions = Some(Positions {
                         values: v.clone(),
+                        real: real.clone().unwrap_or_default(),
                         of_point: order.of_point.clone(),
                     });
                 }
-                Got::Whole(v, comps)
+                real.map_or(Got::Whole(v), Got::Real)
             }
             c => return Err(Error::Unsupported(format!("Draco attribute coding {c}"))),
         });
+        let places = early && s.coding == 0 && s.kind == Kind::Position && s.comps == 3;
+        if places && let (None, Some(Got::Real(v))) = (&positions, got.last()) {
+            *positions = Some(Positions {
+                values: v.iter().map(|v| *v as i32).collect(),
+                real: v.clone(),
+                of_point: order.of_point.clone(),
+            });
+        }
     }
     for (s, got) in specs.iter().zip(got) {
         // Values by the file's order; one more step puts them by point.
-        let mut comps = s.comps;
+        let comps = if s.coding == 3 { 3 } else { s.comps };
         let values: Vec<f32> = match got {
-            Got::Raw(v) => v,
-            Got::Whole(v, k) => match s.coding {
-                2 => {
-                    let low: Vec<f32> = (0..k).map(|_| r.f32()).collect::<Result<_>>()?;
-                    let range = r.f32()?;
-                    let bits = r.u8()?;
-                    if !(1..=30).contains(&bits) {
-                        return Err(bad("a precision out of range"));
-                    }
-                    let step = range / ((1u32 << bits) - 1) as f32;
-                    v.iter()
-                        .enumerate()
-                        .map(|(i, &v)| v as f32 * step + low[i % k])
-                        .collect()
-                }
-                3 => {
-                    let bits = r.u8()?;
-                    if !(2..=30).contains(&bits) {
-                        return Err(bad("a precision out of range"));
-                    }
-                    comps = 3;
-                    let most = ((1u32 << bits) - 2) as f32;
-                    let to = |v: i32| v as f32 * (2.0 / most) - 1.0;
-                    v.chunks_exact(2)
-                        .flat_map(|c| unfolded(to(c[0]), to(c[1])))
-                        .collect()
-                }
-                _ => v.iter().map(|&v| cast(v, s.data)).collect(),
-            },
+            Got::Real(v) => v,
+            Got::Whole(v) => Scale::read(r, s.coding, s.comps)?.put(&v, s.data),
         };
-        let limit = match s.data {
-            1 => Some(127.0),
-            2 => Some(255.0),
-            3 => Some(32767.0),
-            4 => Some(65535.0),
-            5 => Some(i32::MAX as f32),
-            6 => Some(u32::MAX as f32),
-            _ => None,
-        };
+        let limit = greatest(s.data);
         let mut by_point = Vec::with_capacity(order.of_point.len() * comps);
         for &i in &order.of_point {
             let i = i as usize;
@@ -1538,6 +1754,19 @@ fn attributes(
         });
     }
     Ok(())
+}
+
+/// The greatest value of a whole-number type.
+fn greatest(data: u8) -> Option<f32> {
+    match data {
+        1 => Some(127.0),
+        2 => Some(255.0),
+        3 => Some(32767.0),
+        4 => Some(65535.0),
+        5 => Some(i32::MAX as f32),
+        6 => Some(u32::MAX as f32),
+        _ => None,
+    }
 }
 
 /// A whole number as the type it is stored in reads it.
@@ -1630,7 +1859,7 @@ impl Fix {
             }
             2 | 3 => {
                 let most = r.i32()?;
-                if kind == 3 {
+                if kind == 3 || r.before(2, 2) {
                     r.i32()?;
                 }
                 if !(3..1 << 30).contains(&most) || most % 2 == 0 {
@@ -1734,17 +1963,23 @@ fn inverted(s: i32, t: i32, mid: i32) -> (i32, i32) {
     (us.wrapping_add(ca) / 2, ut.wrapping_add(cb) / 2)
 }
 
-/// `n` groups of `comps` whole numbers, predictions undone.
+/// `n` groups of whole numbers, predictions undone; in early files also what they stand for.
+/// `shape` is how many numbers a group has, and how it is coded.
 fn whole(
     r: &mut Reader<'_>,
     n: usize,
-    comps: usize,
+    shape: (usize, u8),
     order: &Order,
     mesh: Option<&Mesh<'_>>,
     positions: Option<&Positions>,
-) -> Result<Vec<i32>> {
+) -> Result<(Vec<i32>, Option<Scale>)> {
+    let (comps, coding) = shape;
     let method = r.u8()? as i8;
     let kind = if method == -2 { 0 } else { r.u8()? };
+    let scale = match r.before(2, 0) {
+        true => Some(Scale::read(r, coding, comps)?),
+        false => None,
+    };
     let all = n * comps;
     let words: Vec<u32> = if r.u8()? > 0 {
         symbols(r, all, comps)?
@@ -1768,7 +2003,7 @@ fn whole(
         words.into_iter().map(signed).collect()
     };
     if method == -2 {
-        return Ok(v);
+        return Ok((v, scale));
     }
     if octahedron && comps != 2 {
         return Err(bad("directions of an odd size"));
@@ -1777,7 +2012,7 @@ fn whole(
         // Without connectivity every scheme falls back to the value before.
         let fix = Fix::read(r, kind)?;
         previous(&fix, &mut v, comps);
-        return Ok(v);
+        return Ok((v, scale));
     };
     match method {
         0 => {
@@ -1788,7 +2023,21 @@ fn whole(
             let fix = Fix::read(r, kind)?;
             parallelograms(&fix, &mut v, comps, mesh, method == 2);
         }
+        3 => {
+            let k = r.count_since(2, 2)?;
+            let sides = sides(r, k, n)?;
+            let fix = Fix::read(r, kind)?;
+            let positions = positions.ok_or_else(|| bad("no positions to go by"))?;
+            if comps != 2 {
+                return Err(bad("texture coordinates of an odd size"));
+            }
+            early_texture(&fix, &mut v, mesh, positions, sides, !r.before(1, 2))?;
+        }
         4 => {
+            if r.before(2, 2) {
+                // How the parallelograms were chosen; there is one way.
+                r.u8()?;
+            }
             let mut crease: [Vec<bool>; 4] = Default::default();
             for c in &mut crease {
                 let k = r.count()?;
@@ -1805,18 +2054,7 @@ fn whole(
         }
         5 => {
             let k = usize::try_from(r.i32()?).map_err(|_| bad("a count out of range"))?;
-            if k > n {
-                return Err(bad("too many flags"));
-            }
-            let mut bits = RBits::new(r)?;
-            let mut last = true;
-            let mut sides = Vec::with_capacity(k);
-            for _ in 0..k {
-                if !bits.bit() {
-                    last = !last;
-                }
-                sides.push(last);
-            }
+            let sides = sides(r, k, n)?;
             let fix = Fix::read(r, kind)?;
             let positions = positions.ok_or_else(|| bad("no positions to go by"))?;
             if comps != 2 {
@@ -1826,13 +2064,32 @@ fn whole(
         }
         6 => {
             let fix = Fix::read(r, kind)?;
+            // From all the triangles round it, or from one.
+            let all = !r.before(2, 2) || r.u8()? != 0;
             let mut flips = RBits::new(r)?;
             let positions = positions.ok_or_else(|| bad("no positions to go by"))?;
-            normals(&fix, &mut v, mesh, positions, &mut flips)?;
+            normals(&fix, &mut v, mesh, positions, &mut flips, all)?;
         }
         m => return Err(Error::Unsupported(format!("Draco prediction {m}"))),
     }
-    Ok(v)
+    Ok((v, scale))
+}
+
+/// On which side of its edge each texture coordinate lies: `k` of them for `n` values.
+fn sides(r: &mut Reader<'_>, k: usize, n: usize) -> Result<Vec<bool>> {
+    if k > n {
+        return Err(bad("too many flags"));
+    }
+    let mut bits = RBits::new(r)?;
+    let mut last = true;
+    let mut sides = Vec::with_capacity(k);
+    for _ in 0..k {
+        if !bits.bit() {
+            last = !last;
+        }
+        sides.push(last);
+    }
+    Ok(sides)
 }
 
 /// Each value from the one before.
@@ -2043,13 +2300,70 @@ fn texture(
     Ok(())
 }
 
-/// Normals: from the triangles round the vertex.
+/// The same in single precision, as early files have it. `careful`: an edge of no length is
+/// not divided by.
+fn early_texture(
+    fix: &Fix,
+    v: &mut [i32],
+    mesh: &Mesh<'_>,
+    positions: &Positions,
+    mut sides: Vec<bool>,
+    careful: bool,
+) -> Result<()> {
+    // Out of range or no number: the least there is.
+    let to = |v: f64| match v {
+        v if v >= f64::from(i32::MIN) && v <= f64::from(i32::MAX) => v as i32,
+        _ => i32::MIN,
+    };
+    for (p, &c) in mesh.order.corners.iter().enumerate() {
+        let (n, q) = (mesh.value(next(c)), mesh.value(prev(c)));
+        let mut pred = [0i32; 2];
+        if n < p && q < p {
+            let uv = |i: usize| [v[i * 2] as f32, v[i * 2 + 1] as f32];
+            let (nu, qu) = (uv(n), uv(q));
+            if nu == qu {
+                pred = qu.map(|v| to(f64::from(v)));
+            } else {
+                let at = |i: usize| positions.real(mesh.order.points[i]);
+                let (tip, np, qp) = (at(p), at(n), at(q));
+                let minus = |a: [f32; 3], b: [f32; 3]| [0, 1, 2].map(|i| a[i] - b[i]);
+                let times = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                let (edge, own) = (minus(qp, np), minus(tip, np));
+                let long = times(edge, edge);
+                let (s, t) = if !careful || long > 0.0 {
+                    let s = times(edge, own) / long;
+                    let off = minus(own, edge.map(|e| e * s));
+                    (s, (times(off, off) / long).sqrt())
+                } else {
+                    (0.0, 0.0)
+                };
+                let d = [qu[0] - nu[0], qu[1] - nu[1]];
+                let along = [d[0] * s + nu[0], d[1] * s + nu[1]];
+                let side = sides.pop().ok_or_else(|| bad("too few flags"))?;
+                let laid = if side {
+                    [along[0] - d[1] * t, along[1] + d[0] * t]
+                } else {
+                    [along[0] + d[1] * t, along[1] - d[0] * t]
+                };
+                pred = laid.map(|v| to((f64::from(v) + 0.5).floor()));
+            }
+        } else if let Some(i) = if n < p { Some(n) } else { p.checked_sub(1) } {
+            pred = [v[i * 2], v[i * 2 + 1]];
+        }
+        fix.put(&pred, &mut v[p * 2..p * 2 + 2]);
+    }
+    Ok(())
+}
+
+/// Normals: from the triangles round the vertex, or (`all` not set) from the one the vertex
+/// was reached by.
 fn normals(
     fix: &Fix,
     v: &mut [i32],
     mesh: &Mesh<'_>,
     positions: &Positions,
     flips: &mut RBits<'_>,
+    all: bool,
 ) -> Result<()> {
     let Fix::Octahedron { most, mid, .. } = *fix else {
         return Err(bad("directions without their transform"));
@@ -2063,6 +2377,7 @@ fn normals(
         let here = at(start);
         let mut sum = [0i64; 3];
         around(mesh.table, start, |c| {
+            let c = if all { c } else { start };
             let (a, b) = (sub(at(next(c)), here), sub(at(prev(c)), here));
             for (i, s) in sum.iter_mut().enumerate() {
                 let (j, k) = ((i + 1) % 3, (i + 2) % 3);

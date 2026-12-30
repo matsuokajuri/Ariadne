@@ -408,6 +408,41 @@ impl Uuid {
     pub fn is_nil(&self) -> bool {
         self.0 == [0; 16]
     }
+
+    /// The class of today for one of Rhino 2 and 3, which had their own for the same things.
+    fn now(self) -> Uuid {
+        const OLD: [(Uuid, Uuid); 7] = [
+            (
+                Uuid::parse("5EAF1119-0B51-11d4-BFFE-0010830122F0"),
+                Uuid::parse("4ED7D4DD-E947-11d3-BFE5-0010830122F0"),
+            ),
+            (
+                Uuid::parse("76A709D5-1550-11d4-8000-0010830122F0"),
+                Uuid::parse("4ED7D4DD-E947-11d3-BFE5-0010830122F0"),
+            ),
+            (
+                Uuid::parse("EF638317-154B-11d4-8000-0010830122F0"),
+                Uuid::parse("4ED7D4E0-E947-11d3-BFE5-0010830122F0"),
+            ),
+            (
+                Uuid::parse("4760C817-0BE3-11d4-BFFE-0010830122F0"),
+                Uuid::parse("4ED7D4DE-E947-11d3-BFE5-0010830122F0"),
+            ),
+            (
+                Uuid::parse("FA4FD4B5-1613-11d4-8000-0010830122F0"),
+                Uuid::parse("4ED7D4DE-E947-11d3-BFE5-0010830122F0"),
+            ),
+            (
+                Uuid::parse("0A8401B6-4D34-4B99-8615-1B4E723DC4E5"),
+                Uuid::parse("A16220D3-163B-11d4-8000-0010830122F0"),
+            ),
+            (
+                Uuid::parse("665F6331-2A66-4CCE-81D0-B5EEBD9B5417"),
+                Uuid::parse("C4CD5359-446D-4690-9FF5-29059732472B"),
+            ),
+        ];
+        OLD.iter().find(|o| o.0 == self).map_or(self, |o| o.1)
+    }
 }
 
 impl std::fmt::Debug for Uuid {
@@ -455,7 +490,7 @@ pub(crate) fn object_in(body: Cur<'_>) -> Result<Option<Object<'_>>> {
         match ch.tcode {
             TCODE_OPENNURBS_CLASS_UUID => {
                 let mut b = ch.body;
-                class = Some(b.uuid()?);
+                class = Some(b.uuid()?.now());
             }
             TCODE_OPENNURBS_CLASS_DATA => {
                 data = Some(ch.body);

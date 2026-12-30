@@ -495,6 +495,7 @@ fn sheet_passes(
         frozen: Vec::new(),
     });
     let fit = match (sheet.kind, sheet.paper) {
+        _ if sheet.shown.is_some() => sheet.shown,
         (SheetKind::Layout, Some(p)) => Some(bounds.map_or(p, |b| b.union(p))),
         // A layout without paper: its reader left the room it wants around what is drawn.
         (SheetKind::Layout, None) => match (bounds, sheet.extents) {

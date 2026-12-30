@@ -278,6 +278,8 @@ fn along<T: Copy>(v: &[(f64, T)], o: f64, after: bool, mix: impl Fn(T, T, f64) -
 /// The frame `f` (in the animation's frame numbers) as a page.
 pub fn frame_page(anim: &Animation, f: f64) -> Page {
     let mut page = Page::new("frame", (anim.width, anim.height));
+    // What is behind it is not its own.
+    page.background = [0; 4];
     let scene = Scene {
         anim,
         left: Cell::new(MOST_LAYERS),

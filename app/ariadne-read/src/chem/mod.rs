@@ -3,6 +3,8 @@
 mod cdx;
 mod draw;
 
+pub(crate) use draw::greek;
+
 use std::path::Path;
 use std::sync::Arc;
 

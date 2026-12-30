@@ -212,7 +212,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
     let whole = head.whole();
     let mut told = Vec::new();
     if head.torn {
-        told.push(crate::torn().to_owned());
+        told.push(crate::ended().to_owned());
     }
     if head.broken {
         told.push(t!("记录不连续，各段首尾相接显示").to_owned());

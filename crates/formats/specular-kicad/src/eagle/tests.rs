@@ -272,3 +272,265 @@ fn a_library_has_a_page_per_part() {
     assert_eq!(texts(&s, 1)[0].0, ">NAME");
     assert_eq!(s.pcb.unwrap().components, 2);
 }
+
+// ---- EAGLE 4 and 5 ----
+
+type Record = [u8; 24];
+
+/// A record: its kind, then bytes at their places.
+fn record(kind: u8, parts: &[(usize, &[u8])]) -> Record {
+    let mut r = [0; 24];
+    r[0] = kind;
+    r[1] = 0x80;
+    for (at, b) in parts {
+        r[*at..at + b.len()].copy_from_slice(b);
+    }
+    r
+}
+
+/// Tenths of a micrometre.
+fn um(v: &[f64]) -> Vec<u8> {
+    let all = v.iter().map(|v| (v * 10_000.0).round() as i32);
+    all.flat_map(i32::to_le_bytes).collect()
+}
+
+fn half(v: f64) -> [u8; 2] {
+    ((v * 5_000.0).round() as u16).to_le_bytes()
+}
+
+fn line(layer: u8, ends: [f64; 4], width: f64) -> Record {
+    let w = half(width);
+    record(0x22, &[(3, &[layer]), (4, &um(&ends)), (20, &w)])
+}
+
+fn old_file(records: &[Record], pool: &[&str]) -> Vec<u8> {
+    let mut b = Vec::new();
+    let count = records.len() as u32 + 1;
+    b.extend(record(0x10, &[(4, &count.to_le_bytes()), (8, &[5, 11])]));
+    b.extend(records.iter().flatten());
+    let strings: Vec<u8> = pool
+        .iter()
+        .flat_map(|s| s.bytes().chain([0]))
+        .chain([0])
+        .collect();
+    b.extend([0x13, 0x12, 0x99, 0x19]);
+    b.extend((strings.len() as u32).to_le_bytes());
+    b.extend(strings);
+    b.extend([0; 40]);
+    b
+}
+
+fn old_layers() -> Vec<Record> {
+    [
+        (1, "Top"),
+        (16, "Bottom"),
+        (17, "Pads"),
+        (18, "Vias"),
+        (20, "Dimensio"),
+        (21, "tPlace"),
+        (22, "bPlace"),
+        (25, "tNames"),
+        (26, "bNames"),
+        (91, "Nets"),
+        (94, "Symbols"),
+        (95, "Names"),
+        (96, "Values"),
+    ]
+    .iter()
+    .map(|(n, name): &(u8, &str)| record(0x13, &[(2, &[0x0f, *n, 0, 1, 7]), (15, name.as_bytes())]))
+    .collect()
+}
+
+#[test]
+fn reads_boards_of_eagle_5() {
+    let long = &[0x7f, 1, 2, 3, 4][..];
+    let mut all = old_layers();
+    let board = all.len();
+    all.push([0; 24]);
+    let from = all.len();
+    all.push(record(0x19, &[(4, &[5]), (8, &[1]), (16, b"lib")]));
+    all.push(record(0x1e, &[(2, &[4]), (13, long), (18, b"P1")]));
+    all.push(record(
+        0x2b,
+        &[
+            (3, &[1]),
+            (4, &um(&[1.0, 0.0])),
+            (12, &half(1.5)),
+            (14, &half(0.8)),
+            (19, b"1"),
+        ],
+    ));
+    all.push(record(
+        0x2a,
+        &[
+            (2, &[1]),
+            (4, &um(&[-1.0, 0.0])),
+            (12, &half(0.8)),
+            (14, &half(1.6)),
+            (19, long),
+        ],
+    ));
+    let size = half(1.0);
+    all.push(record(
+        0x31,
+        &[(2, &[1, 25]), (12, &size), (14, &[0x20]), (18, b">NAME")],
+    ));
+    // Said in a record of its own.
+    all.push(record(0x32, &[(2, b"never mind")]));
+    let libraries = (all.len() - from) as u8;
+    // Half a circle, clockwise from left to right: over the top.
+    let mut arc = line(20, [0.0, 10.0, 20.0, 10.0], 0.1);
+    arc[23] = 0x7e;
+    all.push(arc);
+    // One whose middle (10, 10) is written: from the right, with the clock, to the left.
+    let mut arc = line(20, [20.0, 10.0, 0.0, 10.0], 0.1);
+    arc[23] = 0x81;
+    let middle = 100_000i32.to_le_bytes();
+    (arc[7], arc[11], arc[15], arc[19]) = (middle[0], middle[1], middle[2], 0);
+    all.push(arc);
+    let from = all.len();
+    // Turned a quarter and on the other side.
+    all.push(record(
+        0x2e,
+        &[
+            (2, &[2]),
+            (4, &um(&[5.0, 6.0])),
+            (12, &[1, 0, 1, 0]),
+            (16, &[0, 0x14, 1]),
+        ],
+    ));
+    all.push(record(0x2f, &[(2, b"R1"), (10, long)]));
+    all.push(record(
+        0x34,
+        &[
+            (2, &[1, 26]),
+            (4, &um(&[7.0, 8.0])),
+            (12, &size),
+            (16, &[0, 0x10]),
+        ],
+    ));
+    let elements = (all.len() - from) as u8;
+    let from = all.len();
+    all.push(record(0x1c, &[(2, &[3]), (16, b"GND")]));
+    all.push(record(0x3e, &[(4, &[1, 0, 1, 0])]));
+    all.push(line(16, [0.0, 0.0, 4.0, 0.0], 0.4));
+    all.push(record(
+        0x29,
+        &[
+            (2, &[1]),
+            (4, &um(&[4.0, 0.0])),
+            (12, &half(0.6)),
+            (16, &[0xf0]),
+        ],
+    ));
+    let signals = (all.len() - from) as u8;
+    all[board] = record(
+        0x1b,
+        &[
+            (2, &[2]),
+            (12, &[libraries]),
+            (16, &[elements]),
+            (20, &[signals]),
+        ],
+    );
+    let b = old_file(&all, &["some words", "2", "10k"]);
+    assert_eq!(is_board(&b), Some(true));
+    let s = scene(&b, &Limits::default()).unwrap();
+    let info = s.pcb.as_ref().unwrap();
+    assert_eq!((info.components, info.nets, info.tracks), (1, 1, 1));
+    let (w, h) = info.size_mm.unwrap();
+    assert!(
+        (w - 20.1).abs() < 0.05 && (h - 20.1).abs() < 0.05,
+        "{w} {h}"
+    );
+    // The pad for soldering went to the bottom, at (5, 6) turned by 90 degrees.
+    let pads = boxes(&s, "Bottom");
+    let want = [4.6, 4.25, 5.4, 5.75];
+    assert!(pads.iter().any(|r| near(*r, want)), "{pads:?}");
+    let told = texts(&s, 0);
+    assert!(
+        told.iter()
+            .any(|t| t.0 == "R1" && (t.1.x - 7.0).abs() < 2.0),
+        "{told:?}"
+    );
+    // A file cut in the middle shows what is there and says so.
+    let s = scene(&b[..b.len() - 40 - 24 * 2 - 40], &Limits::default()).unwrap();
+    assert!(s.warnings.iter().any(|w| w == CUT), "{:?}", s.warnings);
+}
+
+#[test]
+fn reads_schematics_of_eagle_5() {
+    let mut all = old_layers();
+    let top = all.len();
+    all.push([0; 24]);
+    let from = all.len();
+    all.push([0; 24]);
+    // A device of one gate; the package has its pads the other way round.
+    all.push(record(0x17, &[(4, &[4]), (16, b"lib")]));
+    all.push(record(0x37, &[(2, &[1, 0, 2]), (18, b"RES")]));
+    all.push(record(0x36, &[(2, &[1, 0, 1]), (19, b"''")]));
+    all.push(record(0x3c, &[(2, &[0x12, 0x11])]));
+    all.push(record(0x2d, &[(14, &[1]), (16, b"G$1")]));
+    all.push(record(0x18, &[(4, &[4]), (16, b"lib")]));
+    all.push(record(0x1d, &[(2, &[3]), (16, b"R")]));
+    let pin = |x: f64, name: &[u8], turn: u8| {
+        let at = um(&[x, 0.0]);
+        record(
+            0x2c,
+            &[(2, &[0xc0]), (4, &at), (12, &[0x10 | turn]), (14, name)],
+        )
+    };
+    all.push(pin(-5.08, b"A", 0));
+    all.push(pin(5.08, b"B", 0x80));
+    all.push(line(94, [-2.54, 0.0, 2.54, 0.0], 0.25));
+    all.push(record(0x19, &[(4, &[3]), (16, b"lib")]));
+    all.push(record(0x1e, &[(2, &[2]), (18, b"P1")]));
+    all.push(record(0x2a, &[(12, &half(0.8)), (19, b"7")]));
+    all.push(record(0x2a, &[(12, &half(0.8)), (19, b"9")]));
+    let libraries = (all.len() - from) as u8;
+    all[from] = record(0x15, &[(4, &[5]), (8, &[5]), (12, &[4]), (16, b"lib")]);
+    let from = all.len();
+    all.push([0; 24]);
+    all.push(record(
+        0x38,
+        &[(2, &[1, 0, 1, 0, 1, 0, 1]), (11, b"R1"), (16, b"10k")],
+    ));
+    all.push(record(
+        0x30,
+        &[(4, &um(&[50.0, 60.0])), (14, &[1]), (16, &[0, 4])],
+    ));
+    all.push(record(0x1f, &[(2, &[4]), (16, b"N$1")]));
+    all.push(record(0x20, &[(2, &[3])]));
+    all.push(line(91, [50.0, 65.08, 60.0, 65.08], 0.15));
+    all.push(record(0x27, &[(3, &[91]), (4, &um(&[60.0, 65.08]))]));
+    let size = half(1.778);
+    all.push(record(
+        0x33,
+        &[(2, &[1, 95]), (4, &um(&[60.0, 65.08])), (12, &size)],
+    ));
+    let sheets = (all.len() - from) as u8;
+    all[from] = record(0x1a, &[(12, &[2]), (20, &[5])]);
+    all[top] = record(0x14, &[(4, &[libraries]), (8, &[sheets])]);
+    let b = old_file(&all, &[]);
+    assert_eq!(is_board(&b), Some(false));
+    let s = scene(&b, &Limits::default()).unwrap();
+    let info = s.pcb.as_ref().unwrap();
+    assert_eq!((info.components, info.nets, info.tracks), (1, 1, 1));
+    let told = texts(&s, 0);
+    let at = |w: &str| told.iter().find(|t| t.0 == w).map(|t| t.1);
+    assert!(at("N$1").is_some(), "{told:?}");
+    // Turned by a quarter: A below, B above; the second pad is A's.
+    let (seven, nine) = (at("7").unwrap(), at("9").unwrap());
+    assert!(seven.y > 60.0 && nine.y < 60.0, "{told:?}");
+}
+
+#[test]
+fn refuses_eagle_3() {
+    let mut b = old_file(&[], &[]);
+    b[8] = 3;
+    let e = scene(&b, &Limits::default()).unwrap_err();
+    assert!(matches!(e, Error::Unsupported(_)), "{e:?}");
+    // Nothing in it that could be drawn.
+    b[8] = 5;
+    assert!(scene(&b, &Limits::default()).is_err());
+}

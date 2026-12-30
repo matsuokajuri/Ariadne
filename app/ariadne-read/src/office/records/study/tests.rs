@@ -337,13 +337,19 @@ fn stata_old_and_new() {
             [".a", "1960-01-01", ""]
         ]
     );
-    let (what, sheets) = opened("a.dta", dta_new(), dta::open);
-    assert!(what.contains("中文"), "{what}");
-    assert_eq!(sheets[0].1.heads()[0], "价格");
-    assert_eq!(
-        rows(&*sheets[0].1),
-        [["0.1", "1960-01-01 00:00:01", "长文"], [".a", ".", ""]]
-    );
+    // Stata 13 有时把变量说明的位置写成 0。
+    let mut zero = dta_new();
+    let map = memchr::memmem::find(&zero, b"<map>").unwrap() + 5;
+    zero[map + 7 * 8..map + 8 * 8].fill(0);
+    for b in [dta_new(), zero] {
+        let (what, sheets) = opened("a.dta", b, dta::open);
+        assert!(what.contains("中文"), "{what}");
+        assert_eq!(sheets[0].1.heads()[0], "价格");
+        assert_eq!(
+            rows(&*sheets[0].1),
+            [["0.1", "1960-01-01 00:00:01", "长文"], [".a", ".", ""]]
+        );
+    }
 }
 
 // ---- SAS ----

@@ -83,7 +83,8 @@ impl Decoder for LottieDecoder {
             height: h,
             orientation: Orientation::NORMAL,
             icc_profile: None,
-            has_alpha: false,
+            // What is behind an animation is not its own.
+            has_alpha: true,
             bit_depth: 8,
             progressive: false,
             coding: format!(
@@ -139,11 +140,12 @@ fn draw(a: &Animation, k: u32, scale: u32, cancel: &CancelToken) -> Result<Raste
         width: rw,
         height: rh,
     };
-    let px =
-        specular_drawpage::render(&page, req, &|| cancel.is_cancelled()).map_err(|e| match e {
+    let px = specular_drawpage::render_clear(&page, req, &|| cancel.is_cancelled()).map_err(
+        |e| match e {
             specular_drawpage::RenderError::Cancelled => DecodeError::Cancelled,
             e => DecodeError::Malformed(e.to_string()),
-        })?;
+        },
+    )?;
     Ok(whole::interleaved(rw, rh, PixelLayout::Rgba, px, false))
 }
 

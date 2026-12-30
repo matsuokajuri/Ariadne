@@ -1873,6 +1873,10 @@ msgstr "{name} (দশা)"
 msgid "全部曲线"
 msgstr "সব রেখা"
 
+#: ariadne-read/src/lib.rs
+msgid "文件中的对象均已设为隐藏"
+msgstr "ফাইলের সব অবজেক্ট লুকানো আছে"
+
 #: ariadne-read/src/links.rs
 msgid "结束放映"
 msgstr "স্লাইড শো শেষ করুন"
@@ -3169,6 +3173,18 @@ msgstr "কিছু গ্রেডিয়েন্ট দেখানো হ
 #: ariadne-read/src/partial.rs
 msgid "部分图形的混合模式未应用"
 msgstr "কিছু আকৃতির ব্লেন্ড মোড প্রয়োগ করা হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "光照贴图未显示"
+msgstr "লাইট ম্যাপ দেখানো হয়নি"
+
+#: ariadne-read/src/partial.rs
+msgid "地形数据过大，仅显示部分采样点"
+msgstr "ভূখণ্ডের ডেটা অত্যন্ত বড়; শুধু কিছু নমুনা বিন্দু দেখানো হচ্ছে"
+
+#: ariadne-read/src/partial.rs
+msgid "动作捕捉数据，显示各标记点的位置"
+msgstr "মোশন ক্যাপচার ডেটা; চিহ্নিত বিন্দুগুলির অবস্থান দেখানো হচ্ছে"
 
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
@@ -6647,6 +6663,10 @@ msgstr "RTX ভিডিও সুপার রেজোলিউশন"
 #: ariadne/src/settings.rs
 msgid "放大播放视频时由 NVIDIA RTX 显卡重建细节，功耗会随之增加。是否生效可在信息面板中查看"
 msgstr "ভিডিও বড় করে দেখানোর সময় NVIDIA RTX গ্রাফিক্স কার্ড খুঁটিনাটি পুনর্গঠন করে; এতে বিদ্যুৎ খরচ বাড়ে। এটি কার্যকর কি না তা তথ্য প্যানেলে দেখা যায়"
+
+#: ariadne/src/settings.rs
+msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
+msgstr "বিষয়বস্তুর রং নির্বাচিত পটভূমির কাছাকাছি হলে স্বয়ংক্রিয়ভাবে বিপরীত রঙের পটভূমি ব্যবহার করা হয়"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
@@ -10251,3 +10271,23 @@ msgstr "সারণিটি দীর্ঘ; বাকি {n|#টি সার
 #: ariadne-read/src/office/old/mod.rs
 msgid "不支持 PowerPoint 3.0 及更早版本的格式"
 msgstr "PowerPoint 3.0 এবং তার আগের সংস্করণের বিন্যাস সমর্থিত নয়"
+
+#: ariadne-read/src/office/iwork/mod.rs
+msgid "表格以外的 {n} 个对象未显示"
+msgstr "সারণির বাইরের {n|#টি বস্তু|#টি বস্তু} দেখানো হয়নি"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "暂不支持 Origin 2018 及更高版本的 OPJU 项目文件"
+msgstr "Origin 2018 ও পরবর্তী সংস্করণের OPJU প্রকল্প ফাইল এখনও সমর্থিত নয়"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "结果日志"
+msgstr "ফলাফলের লগ"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "{n} 条曲线未显示"
+msgstr "{n|#টি বক্ররেখা|#টি বক্ররেখা} দেখানো হয়নি"
+
+#: ariadne-read/src/office/origin/mod.rs
+msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
+msgstr "কিছু অক্ষের স্কেলের ধরন সমর্থিত নয়; রৈখিক স্কেলে দেখানো হয়েছে"

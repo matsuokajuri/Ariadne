@@ -147,7 +147,9 @@ pub fn to_scene(ds: &Dataset) -> VectorScene {
     sheet.items.extend(polys);
     sheet.items.extend(lines);
     sheet.items.extend(points);
-    sheet.extents = ds.extent().map(|b| Rect::new(b[0], b[1], b[2], b[3]));
+    let around = |b: [f64; 4]| Rect::new(b[0], b[1], b[2], b[3]);
+    sheet.extents = ds.extent().map(around);
+    sheet.shown = ds.view().map(around);
     let units = match &ds.crs {
         Some(c) if c.kind == CrsKind::Projected => {
             match c.unit.as_ref().map_or(0.0, |u| u.metres) {
@@ -236,8 +238,7 @@ fn emit(g: &Geometry, layer: u32, ink: Ink, passes: &mut [Vec<Item>; 3]) -> u64 
     };
     let dot = |p: &Pt| {
         let at = Point::new(p[0], p[1]);
-        ink.radius
-            .map_or(Shape::Point(at), |r| Shape::Dot(at, r))
+        ink.radius.map_or(Shape::Point(at), |r| Shape::Dot(at, r))
     };
     let polygon = |rings: &[Vec<Pt>], passes: &mut [Vec<Item>; 3]| {
         let p = path_of(rings, true);

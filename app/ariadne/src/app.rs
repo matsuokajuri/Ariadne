@@ -1097,6 +1097,7 @@ impl App {
         side.set_tab_at(0);
         ui.set_parts(ModelRc::default());
         ui.set_backdrop(l.alpha);
+        self.lay_under(l.light);
         ui.set_can_play(false);
         ui.set_has_clip(l.clip.is_some());
         self.stale = stay.is_some() && l.sheet.is_some();

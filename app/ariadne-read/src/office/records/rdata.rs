@@ -1004,7 +1004,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
     }
     let mut torn = Vec::new();
     if cut {
-        torn.push(crate::torn().to_owned());
+        torn.push(crate::ended().to_owned());
     }
     if out.skipped > 0 {
         torn.push(tf!("{n} 个对象未显示为表格", n = out.skipped));

@@ -117,7 +117,7 @@ fn storages(file: &Cfb<'_>) -> Vec<String> {
         .list()
         .filter(|(_, e)| e.kind == Kind::Stream)
         .filter_map(|(path, _)| path.trim_start_matches('/').strip_suffix("/Data"))
-        .filter(|s| !s.contains('/') && *s != "Library")
+        .filter(|s| !s.contains('/') && !matches!(*s, "Library" | "FileVersionInfo"))
         .map(str::to_owned)
         .collect();
     all.sort_by_key(|s| s.to_lowercase());
